@@ -196,14 +196,16 @@ async fn dropping_the_run_stops_the_script() {
         Box::pin(async { Ok(String::new()) })
     });
     let fut = run_script(inline("for (;;) { await tools.tick({}); await sleep(20); }"), ScriptLimits::default(), host);
-    let _ = tokio::time::timeout(Duration::from_millis(300), fut).await;
-    tokio::time::sleep(Duration::from_millis(400)).await;
+    let _ = tokio::time::timeout(Duration::from_millis(100), fut).await;
+    // The script calls every 20 ms, so a run that outlived the drop would
+    // make several calls in this window.
+    tokio::time::sleep(Duration::from_millis(50)).await;
     let after_stop = *calls.lock().unwrap();
-    tokio::time::sleep(Duration::from_millis(300)).await;
+    tokio::time::sleep(Duration::from_millis(100)).await;
     assert_eq!(*calls.lock().unwrap(), after_stop, "the script kept calling after it was dropped");
     assert!(after_stop > 0);
     // A busy script is stopped too, and the process survives it.
     let fut = run_script(inline("for (;;) {}"), ScriptLimits::default(), echo_host());
-    let _ = tokio::time::timeout(Duration::from_millis(200), fut).await;
-    tokio::time::sleep(Duration::from_millis(600)).await;
+    let _ = tokio::time::timeout(Duration::from_millis(100), fut).await;
+    tokio::time::sleep(Duration::from_millis(200)).await;
 }

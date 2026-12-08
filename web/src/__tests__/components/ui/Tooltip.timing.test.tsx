@@ -3,9 +3,10 @@
  * the warm window opens at once, a press closes it, and focus opens it only
  * when it came from the keyboard.
  */
-import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
+import { afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { OPEN_DELAY_MS, Tooltip, TooltipContent, TooltipTrigger, WARM_MS, _resetTooltipTimingForTests } from '@/components/ui/tooltip'
+import { useFakeTimers } from '../../fake-timers'
 
 const desktopMedia = ((query: string) => ({
   matches: false, media: query, onchange: null,
@@ -13,17 +14,25 @@ const desktopMedia = ((query: string) => ({
 })) as typeof window.matchMedia
 
 let originalMatchMedia: typeof window.matchMedia
+// The open delay is a timer and the warm window reads performance.now(), so
+// both run on one stepped clock: no real wait, and no stall under load.
+let clock: ReturnType<typeof useFakeTimers>
+let nowSpy: ReturnType<typeof spyOn>
 beforeEach(() => {
   originalMatchMedia = window.matchMedia
   window.matchMedia = desktopMedia
+  clock = useFakeTimers()
+  nowSpy = spyOn(performance, 'now').mockImplementation(clock.now)
   _resetTooltipTimingForTests()
 })
 afterEach(() => {
   cleanup()
+  nowSpy.mockRestore()
+  clock.restore()
   window.matchMedia = originalMatchMedia
 })
 
-const wait = (ms: number) => act(async () => { await new Promise((resolve) => setTimeout(resolve, ms)) })
+const wait = (ms: number) => act(async () => { clock.tick(ms) })
 
 function renderPair() {
   render(
@@ -48,13 +57,9 @@ function renderPair() {
 describe('tooltip timing', () => {
   it('opens a hover after the delay, not before', async () => {
     const { one } = renderPair()
-    const hoveredAt = performance.now()
     fireEvent.mouseEnter(one.parentElement!)
     await wait(OPEN_DELAY_MS - 150)
-    // A loaded CI runner can stall past the delay inside that wait (it did
-    // for 4.7s on main), and then the tooltip has rightly opened: the
-    // "not yet" check only means something while the delay has not run out.
-    if (performance.now() - hoveredAt < OPEN_DELAY_MS) expect(screen.queryByText('First hint')).toBeNull()
+    expect(screen.queryByText('First hint')).toBeNull()
     await wait(200)
     expect(screen.getByText('First hint')).toBeTruthy()
   })

@@ -15,11 +15,8 @@ export type {
   AgentStream,
   CacheInvalidation,
   PendingMessage,
-  QuestionClosedReason,
   ResolvedQuestion,
-  AgentError,
   AgentStoreState,
-  AgentStoreActions,
   AgentStore,
 } from './types'
 

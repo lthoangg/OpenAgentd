@@ -4,8 +4,8 @@
  * "Discard changes?", Cancel, and "Discard changes", with no ×.
  */
 import { afterEach, describe, expect, it, mock } from 'bun:test'
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
+import { renderWithQuery } from '@/__tests__/helpers/comp-nz/scheduler'
 import { SchedulerPanel } from '@/components/SchedulerPanel'
 import { SchedulerDockView } from '@/components/SchedulerPanel/SchedulerDockView'
 import type { ScheduledTaskResponse } from '@/api/types'
@@ -25,11 +25,6 @@ function stubApi(tasks: ScheduledTaskResponse[]) {
   }) as unknown as typeof fetch
 }
 
-function wrap(ui: React.ReactNode) {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
-  return render(<QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>)
-}
-
 afterEach(() => {
   cleanup()
   globalThis.fetch = originalFetch
@@ -39,7 +34,7 @@ describe('scheduler overlay — unsaved task', () => {
   it('closes at once when the form is untouched', async () => {
     stubApi([])
     const onClose = mock(() => {})
-    wrap(<SchedulerPanel open onClose={onClose} contextWorkspace="/repo/app" />)
+    renderWithQuery(<SchedulerPanel open onClose={onClose} contextWorkspace="/repo/app" />)
 
     fireEvent.click(await screen.findByRole('button', { name: 'Close automations' }))
 
@@ -50,7 +45,7 @@ describe('scheduler overlay — unsaved task', () => {
   it('asks before closing over typed input, and Cancel keeps it', async () => {
     stubApi([])
     const onClose = mock(() => {})
-    wrap(<SchedulerPanel open onClose={onClose} contextWorkspace="/repo/app" />)
+    renderWithQuery(<SchedulerPanel open onClose={onClose} contextWorkspace="/repo/app" />)
     fireEvent.change(await screen.findByLabelText('What should it do?'), { target: { value: 'Nightly report' } })
 
     fireEvent.click(screen.getByRole('button', { name: 'Close automations' }))
@@ -76,7 +71,7 @@ describe('scheduler overlay — unsaved task', () => {
   it('closes after Discard', async () => {
     stubApi([])
     const onClose = mock(() => {})
-    wrap(<SchedulerPanel open onClose={onClose} contextWorkspace="/repo/app" />)
+    renderWithQuery(<SchedulerPanel open onClose={onClose} contextWorkspace="/repo/app" />)
     fireEvent.change(await screen.findByLabelText('What should it do?'), { target: { value: 'Summarise the day' } })
 
     fireEvent.click(screen.getByRole('button', { name: 'Close automations' }))
@@ -87,7 +82,7 @@ describe('scheduler overlay — unsaved task', () => {
 
   it('asks before opening another task over unsaved input', async () => {
     stubApi([task('Existing reminder')])
-    wrap(<SchedulerPanel open onClose={() => {}} contextWorkspace="/repo/app" />)
+    renderWithQuery(<SchedulerPanel open onClose={() => {}} contextWorkspace="/repo/app" />)
     // With a task in the list its detail opens first; "New task" shows the form
     fireEvent.click(await screen.findByRole('button', { name: 'New' }))
     fireEvent.change(await screen.findByLabelText('What should it do?'), { target: { value: 'Nightly report' } })
@@ -100,7 +95,7 @@ describe('scheduler overlay — unsaved task', () => {
 
   it('opens the first task, not an empty form, when there are tasks', async () => {
     stubApi([task('Existing reminder')])
-    wrap(<SchedulerPanel open onClose={() => {}} contextWorkspace="/repo/app" />)
+    renderWithQuery(<SchedulerPanel open onClose={() => {}} contextWorkspace="/repo/app" />)
 
     expect(await screen.findByRole('heading', { name: 'Existing reminder' })).toBeInTheDocument()
     expect(screen.queryByLabelText('What should it do?')).toBeNull()
@@ -109,7 +104,7 @@ describe('scheduler overlay — unsaved task', () => {
 
   it('shows the empty form when "New task" is chosen, and a task again when one is picked', async () => {
     stubApi([task('Existing reminder')])
-    wrap(<SchedulerPanel open onClose={() => {}} contextWorkspace="/repo/app" />)
+    renderWithQuery(<SchedulerPanel open onClose={() => {}} contextWorkspace="/repo/app" />)
 
     fireEvent.click(await screen.findByRole('button', { name: 'New' }))
     expect(await screen.findByLabelText('What should it do?')).toBeInTheDocument()
@@ -124,7 +119,7 @@ describe('scheduler overlay — unsaved task', () => {
   it('does not ask once the task has been created', async () => {
     stubApi([])
     const onClose = mock(() => {})
-    wrap(<SchedulerPanel open onClose={onClose} contextWorkspace="/repo/app" />)
+    renderWithQuery(<SchedulerPanel open onClose={onClose} contextWorkspace="/repo/app" />)
     fireEvent.change(await screen.findByLabelText('What should it do?'), { target: { value: 'Nightly report' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(screen.getByLabelText('What should it do?')).toHaveValue(''))
@@ -143,7 +138,7 @@ describe('scheduler dock tab — unsaved task', () => {
 
   it('asks before going back to the list over unsaved input', async () => {
     stubApi([])
-    wrap(<SchedulerDockView contextWorkspace="/repo/app" />)
+    renderWithQuery(<SchedulerDockView contextWorkspace="/repo/app" />)
     fireEvent.click(await newTask())
     fireEvent.change(await screen.findByLabelText('What should it do?'), { target: { value: 'Nightly report' } })
 
@@ -155,7 +150,7 @@ describe('scheduler dock tab — unsaved task', () => {
 
   it('goes back at once from an untouched form', async () => {
     stubApi([])
-    wrap(<SchedulerDockView contextWorkspace="/repo/app" />)
+    renderWithQuery(<SchedulerDockView contextWorkspace="/repo/app" />)
     fireEvent.click(await newTask())
     await screen.findByLabelText('What should it do?')
 

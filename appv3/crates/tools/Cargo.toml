@@ -56,8 +56,10 @@ scraper = "0.29"
 trafilatura = { version = "=0.6.1", default-features = false }
 unicode-normalization = "0.1"
 # PDF/DOCX → Markdown for `read` and `web_fetch`: the same Rust crate v2's
-# `firecrawl-anydoc` wheel wraps.
-anydoc = "=0.2.4"
+# `firecrawl-anydoc` wheel wraps. 0.2.5 is the first release on zip >= 9.0.5
+# (the zip 8 advisories); its only other change is how a table's header row
+# is told from data.
+anydoc = "=0.2.5"
 # Not used directly: pins anydoc's PDF engine. Past the 1.14.2 that v2's
 # anydoc 0.2.4 wheel was built with, so PDF text no longer matches v2 byte
 # for byte (sub/superscripts, de-hyphenation, fenced code); see REPORT.md.

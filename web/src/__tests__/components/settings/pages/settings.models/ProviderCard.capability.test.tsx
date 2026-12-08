@@ -1,8 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import type { ProviderInfo, StoredCredential } from '@/api/client'
-import { ProviderCard } from '@/components/settings/pages/settings.models/ProviderCard'
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import type { ProviderInfo } from '@/api/client'
+import { providerInfo, renderCard, storedCredential as credential } from '@/__tests__/helpers/settings/provider-card'
 
 mock.module('lucide-react', () => new Proxy({}, { get: () => () => null }))
 
@@ -26,59 +25,22 @@ mock.module('@/api/client', () => ({
   configureDefaultModel: () => Promise.resolve({ agents_updated: 0 }),
 }))
 
-function renderCard(provider: ProviderInfo) {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return render(
-    <QueryClientProvider client={queryClient}>
-      <ProviderCard provider={provider} />
-    </QueryClientProvider>,
-  )
-}
-
 /** Opens a credential's "More actions" menu and returns its menu items' names. */
 function openMore(label: string): string[] {
   fireEvent.click(screen.getByRole('button', { name: `More actions for ${label}` }))
   return screen.getAllByRole('menuitem').map((item) => item.textContent ?? '')
 }
 
-function credential(overrides: Partial<StoredCredential>): StoredCredential {
-  return {
-    id: 'cred_a',
-    label: 'Personal',
-    disabled: false,
-    kind: 'api_key',
-    hint: '…a1b2',
-    settings: {},
-    status: 'ready',
-    in_use: false,
-    cooldown_until: null,
-    cooldown_reason: null,
-    ...overrides,
-  }
-}
-
-const base: ProviderInfo = {
+const base: ProviderInfo = providerInfo({
   id: 'plugkey',
   label: 'PlugKey',
   description: 'A plugin provider.',
-  kind: 'api_key',
-  credentials: [],
-  saved_credentials: {},
   env_var: 'PLUG_API_KEY',
   env_vars: ['PLUG_API_KEY'],
-  oauth_command: '',
-  docs_url: '',
-  is_configured: true,
-  is_saved: true,
   is_reachable: true,
-  cached_models: [],
-  visible_models: [],
-  is_disconnected: false,
-  supports_fast_mode: false,
-  public_access: false,
   env_pinned: false,
   stored_credentials: [credential({ id: 'cred_a', label: 'Personal', in_use: true })],
-}
+})
 
 const pluginKey: ProviderInfo = base
 const pluginOauth: ProviderInfo = {

@@ -74,6 +74,20 @@ function deltaHistory(overrides: object = {}) {
 
 import { useAgentStore } from '@/stores/useAgentStore'
 import { runOf } from '@/stores/useAgentStore/run-state'
+import type { ContentBlock } from '@/api/types'
+
+/** The full page with the lead session holding `lead` fields. */
+const leadPage = (lead: object) => fullHistory({ lead: leadSession(lead) })
+
+/** The lead is mid-turn with `blocks` streamed so far. */
+function streamLive(blocks: ContentBlock[]) {
+  useAgentStore.setState((state) => {
+    state.sessionRun = runOf(true)
+    state.agentStreams.lead.status = 'working'
+    state.agentStreams.lead.currentBlocks = blocks
+    return state
+  })
+}
 
 /** Load a baseline page so the watermark and confirmed blocks exist. */
 async function seedLoadedSession() {
@@ -291,14 +305,12 @@ describe('reconcileTurnTail', () => {
       state.sessionRun = runOf(true)
       return state
     })
-    mockSessionHistory.mockImplementation(() => Promise.resolve(fullHistory({
-      lead: leadSession({
-        messages: [
-          { id: 'm1', role: 'user', content: 'hello', created_at: '2026-07-01T00:00:00Z' },
-          { id: 'm2', role: 'assistant', content: 'hi', created_at: '2026-07-01T00:00:01Z' },
-          { id: 'm3', role: 'assistant', content: 'canonical', created_at: '2026-07-01T00:00:05Z' },
-        ],
-      }),
+    mockSessionHistory.mockImplementation(() => Promise.resolve(leadPage({
+      messages: [
+        { id: 'm1', role: 'user', content: 'hello', created_at: '2026-07-01T00:00:00Z' },
+        { id: 'm2', role: 'assistant', content: 'hi', created_at: '2026-07-01T00:00:01Z' },
+        { id: 'm3', role: 'assistant', content: 'canonical', created_at: '2026-07-01T00:00:05Z' },
+      ],
     })))
 
     await useAgentStore.getState().reconcileTurnTail('lead-sess')
@@ -501,17 +513,15 @@ describe('reconcileTurnTail', () => {
 
     // The server persisted the whole turn — pre-compaction reply, the
     // kind: 'summary' row, and the post-compaction reply — as canonical rows.
-    mockSessionHistory.mockImplementation(() => Promise.resolve(fullHistory({
-      lead: leadSession({
-        messages: [
-          { id: 'm1', role: 'user', content: 'hello', created_at: '2026-07-01T00:00:00Z' },
-          { id: 'm2', role: 'assistant', content: 'hi', created_at: '2026-07-01T00:00:01Z' },
-          { id: 'ua', role: 'user', content: 'message A', created_at: '2026-07-01T00:00:02Z' },
-          { id: 'a1', role: 'assistant', content: 'pre-compaction reply', created_at: '2026-07-01T00:00:02.500Z' },
-          { id: 's1', role: 'user', content: 'summary text', kind: 'summary', created_at: '2026-07-01T00:00:03Z' },
-          { id: 'a2', role: 'assistant', content: 'post-compaction reply', created_at: '2026-07-01T00:00:04Z' },
-        ],
-      }),
+    mockSessionHistory.mockImplementation(() => Promise.resolve(leadPage({
+      messages: [
+        { id: 'm1', role: 'user', content: 'hello', created_at: '2026-07-01T00:00:00Z' },
+        { id: 'm2', role: 'assistant', content: 'hi', created_at: '2026-07-01T00:00:01Z' },
+        { id: 'ua', role: 'user', content: 'message A', created_at: '2026-07-01T00:00:02Z' },
+        { id: 'a1', role: 'assistant', content: 'pre-compaction reply', created_at: '2026-07-01T00:00:02.500Z' },
+        { id: 's1', role: 'user', content: 'summary text', kind: 'summary', created_at: '2026-07-01T00:00:03Z' },
+        { id: 'a2', role: 'assistant', content: 'post-compaction reply', created_at: '2026-07-01T00:00:04Z' },
+      ],
     })))
 
     await useAgentStore.getState().reconcileTurnTail('lead-sess')
@@ -565,15 +575,13 @@ describe('reconcileTurnTail', () => {
     useAgentStore.getState()._handleSSEEvent('done', {})
 
     // Canonical page: the summary sorts back at the boundary it marks.
-    mockSessionHistory.mockImplementation(() => Promise.resolve(fullHistory({
-      lead: leadSession({
-        messages: [
-          { id: 'm1', role: 'user', content: 'hello', created_at: '2026-07-01T00:00:00Z' },
-          { id: 's1', role: 'user', content: 'summary text', kind: 'summary', created_at: '2026-07-01T00:00:00.999Z' },
-          { id: 'm2', role: 'assistant', content: 'hi', created_at: '2026-07-01T00:00:01Z' },
-          { id: 'a2', role: 'assistant', content: 'post-compaction reply', created_at: '2026-07-01T00:00:04Z' },
-        ],
-      }),
+    mockSessionHistory.mockImplementation(() => Promise.resolve(leadPage({
+      messages: [
+        { id: 'm1', role: 'user', content: 'hello', created_at: '2026-07-01T00:00:00Z' },
+        { id: 's1', role: 'user', content: 'summary text', kind: 'summary', created_at: '2026-07-01T00:00:00.999Z' },
+        { id: 'm2', role: 'assistant', content: 'hi', created_at: '2026-07-01T00:00:01Z' },
+        { id: 'a2', role: 'assistant', content: 'post-compaction reply', created_at: '2026-07-01T00:00:04Z' },
+      ],
     })))
     // The delta sees the new anchored summary, but cannot place it before m2.
     mockSessionHistorySince.mockImplementation(() => Promise.resolve(deltaHistory({
@@ -605,14 +613,12 @@ describe('reconcileTurnTail', () => {
     await seedLoadedSession()
     addUnsyncedBlock('client-block-1')
 
-    const canonicalPage = fullHistory({
-      lead: leadSession({
-        messages: [
-          { id: 'm1', role: 'user', content: 'hello', created_at: '2026-07-01T00:00:00Z' },
-          { id: 'm2', role: 'assistant', content: 'hi', created_at: '2026-07-01T00:00:01Z' },
-          { id: 'm3', role: 'user', content: 'stop me', created_at: '2026-07-01T00:00:05Z' },
-        ],
-      }),
+    const canonicalPage = leadPage({
+      messages: [
+        { id: 'm1', role: 'user', content: 'hello', created_at: '2026-07-01T00:00:00Z' },
+        { id: 'm2', role: 'assistant', content: 'hi', created_at: '2026-07-01T00:00:01Z' },
+        { id: 'm3', role: 'user', content: 'stop me', created_at: '2026-07-01T00:00:05Z' },
+      ],
     })
     mockSessionHistory.mockImplementation(() => Promise.resolve(canonicalPage))
     mockSessionHistorySince.mockImplementation(async () => {
@@ -690,28 +696,21 @@ describe('mid-turn loadSession reconciliation', () => {
     // why it shows up "sometimes".
     await seedLoadedSession()
 
-    useAgentStore.setState((state) => {
-      state.sessionRun = runOf(true)
-      state.agentStreams.lead.status = 'working'
-      state.agentStreams.lead.currentBlocks = [
-        {
-          id: 'user-optimistic',
-          type: 'user',
-          content: 'message A',
-          // Browser clock: 500ms ahead of the server that persisted the row.
-          timestamp: new Date('2026-07-01T00:00:10.500Z'),
-        },
-      ]
-      return state
-    })
+    streamLive([
+      {
+        id: 'user-optimistic',
+        type: 'user',
+        content: 'message A',
+        // Browser clock: 500ms ahead of the server that persisted the row.
+        timestamp: new Date('2026-07-01T00:00:10.500Z'),
+      },
+    ])
 
-    mockSessionHistory.mockImplementation(() => Promise.resolve(fullHistory({
-      lead: leadSession({
-        running: true,
-        messages: [
-          { id: 'ua', role: 'user', content: 'message A', created_at: '2026-07-01T00:00:10.000Z' },
-        ],
-      }),
+    mockSessionHistory.mockImplementation(() => Promise.resolve(leadPage({
+      running: true,
+      messages: [
+        { id: 'ua', role: 'user', content: 'message A', created_at: '2026-07-01T00:00:10.000Z' },
+      ],
     })))
 
     await useAgentStore.getState().loadSession('lead-sess')
@@ -727,28 +726,21 @@ describe('mid-turn loadSession reconciliation', () => {
     // where the content/time heuristic alone would have failed.
     await seedLoadedSession()
 
-    useAgentStore.setState((state) => {
-      state.sessionRun = runOf(true)
-      state.agentStreams.lead.status = 'working'
-      state.agentStreams.lead.currentBlocks = [
-        {
-          id: 'ua', // already patched to the real server id by sendMessage
-          type: 'user',
-          content: 'message A',
-          // 10s of clock skew — well outside the old heuristic's 5s window.
-          timestamp: new Date('2026-07-01T00:00:20.000Z'),
-        },
-      ]
-      return state
-    })
+    streamLive([
+      {
+        id: 'ua', // already patched to the real server id by sendMessage
+        type: 'user',
+        content: 'message A',
+        // 10s of clock skew — well outside the old heuristic's 5s window.
+        timestamp: new Date('2026-07-01T00:00:20.000Z'),
+      },
+    ])
 
-    mockSessionHistory.mockImplementation(() => Promise.resolve(fullHistory({
-      lead: leadSession({
-        running: true,
-        messages: [
-          { id: 'ua', role: 'user', content: 'message A', created_at: '2026-07-01T00:00:10.000Z' },
-        ],
-      }),
+    mockSessionHistory.mockImplementation(() => Promise.resolve(leadPage({
+      running: true,
+      messages: [
+        { id: 'ua', role: 'user', content: 'message A', created_at: '2026-07-01T00:00:10.000Z' },
+      ],
     })))
 
     await useAgentStore.getState().loadSession('lead-sess')
@@ -765,26 +757,19 @@ describe('mid-turn loadSession reconciliation', () => {
     // iteration as it completes, long before the turn ends.
     await seedLoadedSession()
 
-    useAgentStore.setState((state) => {
-      state.sessionRun = runOf(true)
-      state.agentStreams.lead.status = 'working'
-      state.agentStreams.lead.currentBlocks = [
-        { id: 'user-optimistic', type: 'user', content: 'message A', timestamp: new Date('2026-07-01T00:00:10.000Z') },
-      ]
-      return state
-    })
+    streamLive([
+      { id: 'user-optimistic', type: 'user', content: 'message A', timestamp: new Date('2026-07-01T00:00:10.000Z') },
+    ])
     // First model iteration streams a reply, which the server then persists
     // while the turn keeps running.
     useAgentStore.getState()._handleSSEEvent('message', { agent: 'lead', text: 'step one reply' })
 
-    mockSessionHistory.mockImplementation(() => Promise.resolve(fullHistory({
-      lead: leadSession({
-        running: true,
-        messages: [
-          { id: 'ua', role: 'user', content: 'message A', created_at: '2026-07-01T00:00:10.000Z' },
-          { id: 'a1', role: 'assistant', content: 'step one reply', created_at: '2026-07-01T00:00:11.000Z' },
-        ],
-      }),
+    mockSessionHistory.mockImplementation(() => Promise.resolve(leadPage({
+      running: true,
+      messages: [
+        { id: 'ua', role: 'user', content: 'message A', created_at: '2026-07-01T00:00:10.000Z' },
+        { id: 'a1', role: 'assistant', content: 'step one reply', created_at: '2026-07-01T00:00:11.000Z' },
+      ],
     })))
 
     await useAgentStore.getState().loadSession('lead-sess')
@@ -799,26 +784,19 @@ describe('mid-turn loadSession reconciliation', () => {
     // reconcile. Dropping it would blank out the reply mid-stream.
     await seedLoadedSession()
 
-    useAgentStore.setState((state) => {
-      state.sessionRun = runOf(true)
-      state.agentStreams.lead.status = 'working'
-      state.agentStreams.lead.currentBlocks = [
-        { id: 'user-optimistic', type: 'user', content: 'message A', timestamp: new Date('2026-07-01T00:00:10.000Z') },
-        { id: 'live-1', type: 'text', content: 'step one reply', timestamp: new Date('2026-07-01T00:00:11.000Z') },
-        { id: 'live-2', type: 'text', content: 'partial step two', timestamp: new Date('2026-07-01T00:00:12.000Z') },
-      ]
-      return state
-    })
+    streamLive([
+      { id: 'user-optimistic', type: 'user', content: 'message A', timestamp: new Date('2026-07-01T00:00:10.000Z') },
+      { id: 'live-1', type: 'text', content: 'step one reply', timestamp: new Date('2026-07-01T00:00:11.000Z') },
+      { id: 'live-2', type: 'text', content: 'partial step two', timestamp: new Date('2026-07-01T00:00:12.000Z') },
+    ])
 
     // Server has committed the user row and step one; step two is still live.
-    mockSessionHistory.mockImplementation(() => Promise.resolve(fullHistory({
-      lead: leadSession({
-        running: true,
-        messages: [
-          { id: 'ua', role: 'user', content: 'message A', created_at: '2026-07-01T00:00:10.000Z' },
-          { id: 'a1', role: 'assistant', content: 'step one reply', created_at: '2026-07-01T00:00:11.000Z' },
-        ],
-      }),
+    mockSessionHistory.mockImplementation(() => Promise.resolve(leadPage({
+      running: true,
+      messages: [
+        { id: 'ua', role: 'user', content: 'message A', created_at: '2026-07-01T00:00:10.000Z' },
+        { id: 'a1', role: 'assistant', content: 'step one reply', created_at: '2026-07-01T00:00:11.000Z' },
+      ],
     })))
 
     await useAgentStore.getState().loadSession('lead-sess')
@@ -834,26 +812,19 @@ describe('mid-turn loadSession reconciliation', () => {
     // scan would stop at that mismatch and leave the reply + tools duplicated.
     await seedLoadedSession()
 
-    useAgentStore.setState((state) => {
-      state.sessionRun = runOf(true)
-      state.agentStreams.lead.status = 'working'
-      state.agentStreams.lead.currentBlocks = [
-        { id: 'user-optimistic', type: 'user', content: 'message A', timestamp: new Date('2026-07-01T00:00:10.000Z') },
-        { id: 'live-think', type: 'thinking', content: 'let me think', timestamp: new Date('2026-07-01T00:00:10.500Z') },
-        { id: 'live-text', type: 'text', content: 'step one reply', timestamp: new Date('2026-07-01T00:00:11.000Z') },
-      ]
-      return state
-    })
+    streamLive([
+      { id: 'user-optimistic', type: 'user', content: 'message A', timestamp: new Date('2026-07-01T00:00:10.000Z') },
+      { id: 'live-think', type: 'thinking', content: 'let me think', timestamp: new Date('2026-07-01T00:00:10.500Z') },
+      { id: 'live-text', type: 'text', content: 'step one reply', timestamp: new Date('2026-07-01T00:00:11.000Z') },
+    ])
 
     // Persisted rows carry no reasoning_content — only user + reply.
-    mockSessionHistory.mockImplementation(() => Promise.resolve(fullHistory({
-      lead: leadSession({
-        running: true,
-        messages: [
-          { id: 'ua', role: 'user', content: 'message A', created_at: '2026-07-01T00:00:10.000Z' },
-          { id: 'a1', role: 'assistant', content: 'step one reply', created_at: '2026-07-01T00:00:11.000Z' },
-        ],
-      }),
+    mockSessionHistory.mockImplementation(() => Promise.resolve(leadPage({
+      running: true,
+      messages: [
+        { id: 'ua', role: 'user', content: 'message A', created_at: '2026-07-01T00:00:10.000Z' },
+        { id: 'a1', role: 'assistant', content: 'step one reply', created_at: '2026-07-01T00:00:11.000Z' },
+      ],
     })))
 
     await useAgentStore.getState().loadSession('lead-sess')
@@ -867,25 +838,18 @@ describe('mid-turn loadSession reconciliation', () => {
     // would blank out the reasoning mid-stream and lose the accumulated text.
     await seedLoadedSession()
 
-    useAgentStore.setState((state) => {
-      state.sessionRun = runOf(true)
-      state.agentStreams.lead.status = 'working'
-      state.agentStreams.lead.currentBlocks = [
-        { id: 'user-optimistic', type: 'user', content: 'message A', timestamp: new Date('2026-07-01T00:00:10.000Z') },
-        { id: 'live-text', type: 'text', content: 'step one reply', timestamp: new Date('2026-07-01T00:00:11.000Z') },
-        { id: 'live-think', type: 'thinking', content: 'now for step two', timestamp: new Date('2026-07-01T00:00:12.000Z') },
-      ]
-      return state
-    })
+    streamLive([
+      { id: 'user-optimistic', type: 'user', content: 'message A', timestamp: new Date('2026-07-01T00:00:10.000Z') },
+      { id: 'live-text', type: 'text', content: 'step one reply', timestamp: new Date('2026-07-01T00:00:11.000Z') },
+      { id: 'live-think', type: 'thinking', content: 'now for step two', timestamp: new Date('2026-07-01T00:00:12.000Z') },
+    ])
 
-    mockSessionHistory.mockImplementation(() => Promise.resolve(fullHistory({
-      lead: leadSession({
-        running: true,
-        messages: [
-          { id: 'ua', role: 'user', content: 'message A', created_at: '2026-07-01T00:00:10.000Z' },
-          { id: 'a1', role: 'assistant', content: 'step one reply', created_at: '2026-07-01T00:00:11.000Z' },
-        ],
-      }),
+    mockSessionHistory.mockImplementation(() => Promise.resolve(leadPage({
+      running: true,
+      messages: [
+        { id: 'ua', role: 'user', content: 'message A', created_at: '2026-07-01T00:00:10.000Z' },
+        { id: 'a1', role: 'assistant', content: 'step one reply', created_at: '2026-07-01T00:00:11.000Z' },
+      ],
     })))
 
     await useAgentStore.getState().loadSession('lead-sess')
@@ -938,25 +902,18 @@ describe('mid-turn loadSession reconciliation', () => {
     // own reply, so it cannot align with the head of the live tail.
     await seedLoadedSession()
 
-    useAgentStore.setState((state) => {
-      state.sessionRun = runOf(true)
-      state.agentStreams.lead.status = 'working'
-      state.agentStreams.lead.currentBlocks = [
-        { id: 'user-optimistic', type: 'user', content: 'yes', timestamp: new Date('2026-07-01T00:00:20.000Z') },
-      ]
-      return state
-    })
+    streamLive([
+      { id: 'user-optimistic', type: 'user', content: 'yes', timestamp: new Date('2026-07-01T00:00:20.000Z') },
+    ])
 
     // History still ends with the *first* "yes" turn; the re-send is not
     // persisted yet.
-    mockSessionHistory.mockImplementation(() => Promise.resolve(fullHistory({
-      lead: leadSession({
-        running: true,
-        messages: [
-          { id: 'u1', role: 'user', content: 'yes', created_at: '2026-07-01T00:00:10.000Z' },
-          { id: 'a1', role: 'assistant', content: 'first answer', created_at: '2026-07-01T00:00:11.000Z' },
-        ],
-      }),
+    mockSessionHistory.mockImplementation(() => Promise.resolve(leadPage({
+      running: true,
+      messages: [
+        { id: 'u1', role: 'user', content: 'yes', created_at: '2026-07-01T00:00:10.000Z' },
+        { id: 'a1', role: 'assistant', content: 'first answer', created_at: '2026-07-01T00:00:11.000Z' },
+      ],
     })))
 
     await useAgentStore.getState().loadSession('lead-sess')
@@ -1011,16 +968,14 @@ describe('queued messages mid-turn injection and reconciliation', () => {
     useAgentStore.getState()._handleSSEEvent('message', { agent: 'lead', text: 'second response' })
 
     // Mid-turn reconcile runs:
-    mockSessionHistory.mockImplementation(() => Promise.resolve(fullHistory({
-      lead: leadSession({
-        running: true,
-        messages: [
-          { id: 'u1', role: 'user', content: 'initial prompt', created_at: '2026-07-01T00:00:01Z' },
-          { id: 'a1', role: 'assistant', reasoning_content: 'planning tools', content: 'done with tool', tool_calls: [{ id: 'call-1', function: { name: 'patch', arguments: '{"path": "a.txt"}' } }], created_at: '2026-07-01T00:00:02Z' },
-          { id: 't1', role: 'tool', tool_call_id: 'call-1', content: 'ok', created_at: '2026-07-01T00:00:03Z' },
-          { id: 'queued-msg-1', role: 'user', content: 'run follow-up', created_at: '2026-07-01T00:00:04Z' },
-        ],
-      }),
+    mockSessionHistory.mockImplementation(() => Promise.resolve(leadPage({
+      running: true,
+      messages: [
+        { id: 'u1', role: 'user', content: 'initial prompt', created_at: '2026-07-01T00:00:01Z' },
+        { id: 'a1', role: 'assistant', reasoning_content: 'planning tools', content: 'done with tool', tool_calls: [{ id: 'call-1', function: { name: 'patch', arguments: '{"path": "a.txt"}' } }], created_at: '2026-07-01T00:00:02Z' },
+        { id: 't1', role: 'tool', tool_call_id: 'call-1', content: 'ok', created_at: '2026-07-01T00:00:03Z' },
+        { id: 'queued-msg-1', role: 'user', content: 'run follow-up', created_at: '2026-07-01T00:00:04Z' },
+      ],
     })))
 
     await useAgentStore.getState().loadSession('lead-sess')

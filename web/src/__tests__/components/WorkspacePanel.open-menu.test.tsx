@@ -7,8 +7,8 @@
  * it. Refresh lives in the toolbar of the view it reloads, not in the strip.
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
+import { linuxBrowserPlatform } from '@/__tests__/helpers/comp-nz/module-stubs'
 import { gitDiffResponse } from '../git-diff-mock'
-import type React from 'react'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -24,18 +24,7 @@ import { runOf } from '@/stores/useAgentStore/run-state'
 const WORKSPACE = '/repo/project'
 
 mock.module('@/hooks/useReducedMotion', () => ({ useReducedMotion: () => false }))
-mock.module('@/hooks/use-platform', () => ({
-  usePlatform: () => ({ isTauri: false, os: 'linux', isMacOverlay: false }),
-  getPlatform: () => ({ isTauri: false, os: 'linux', isMacOverlay: false }),
-}))
-mock.module('framer-motion', () => ({
-  motion: {
-    aside: ({ children, className, 'aria-label': ariaLabel }: { children: React.ReactNode; className?: string; 'aria-label'?: string }) => (
-      <aside className={className} aria-label={ariaLabel}>{children}</aside>
-    ),
-  },
-  AnimatePresence: ({ children }: { children: React.ReactNode }) => children,
-}))
+mock.module('@/hooks/use-platform', linuxBrowserPlatform)
 
 const PLAN: SessionPlan = {
   content: '# Ship it\n\n1. Write the migration',

@@ -15,6 +15,7 @@ mock.module('@/hooks/use-platform', () => ({
 import { useSessionBootstrap } from '@/components/AgentChatView/useSessionBootstrap'
 import type { UseSessionBootstrapArgs } from '@/components/AgentChatView/useSessionBootstrap'
 import type { InputComposerHandle } from '@/components/InputComposer'
+import { composerRef } from '@/__tests__/helpers/chatview/composer-handle'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { _resetKeyboardForTests } from '@/lib/keyboard/dispatcher'
 import { requestComposerInsert } from '@/lib/composer-insert'
@@ -96,21 +97,7 @@ afterEach(() => {
 })
 
 describe('useSessionBootstrap type-to-focus', () => {
-  function composer(insertText: (text: string) => void): RefObject<InputComposerHandle | null> {
-    const inputRef = createRef<InputComposerHandle>()
-    inputRef.current = {
-      focus: () => {},
-      setValue: () => {},
-      appendValue: () => {},
-      insertText,
-      setFiles: () => {},
-      addFiles: () => {},
-      restoreLastSubmission: () => {},
-      addDesignFeedback: () => {},
-      addPlanComments: () => {},
-    }
-    return inputRef
-  }
+  const composer = (insertText: (text: string) => void) => composerRef({ insertText })
   const type = (target: EventTarget, key: string) => {
     act(() => { target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })) })
   }
@@ -363,20 +350,9 @@ describe('useSessionBootstrap undo draft-restore', () => {
   // the "Earlier messages summarized" placeholder, and the composer must not be
   // pre-filled with it instead of the human's actual undone text.
   it('skips a leading reverted compaction block and restores the real undone user text', async () => {
-    const inputRef = createRef<InputComposerHandle>()
     const setValueMock = mock(() => {})
     const setFilesMock = mock(() => {})
-    inputRef.current = {
-      focus: () => {},
-      setValue: setValueMock,
-      appendValue: () => {},
-      insertText: () => {},
-      setFiles: setFilesMock,
-      addFiles: () => {},
-      restoreLastSubmission: () => {},
-      addDesignFeedback: () => {},
-      addPlanComments: () => {},
-    }
+    const inputRef = composerRef({ setValue: setValueMock, setFiles: setFilesMock })
 
     const loadSession = mock(async () => {
       useAgentStore.setState({
@@ -415,23 +391,6 @@ describe('useSessionBootstrap undo draft-restore', () => {
 })
 
 describe('useSessionBootstrap remount on screen switch', () => {
-  function composerHandle(overrides: Partial<InputComposerHandle>) {
-    const inputRef = createRef<InputComposerHandle>()
-    inputRef.current = {
-      focus: () => {},
-      setValue: () => {},
-      appendValue: () => {},
-      insertText: () => {},
-      setFiles: () => {},
-      addFiles: () => {},
-      restoreLastSubmission: () => {},
-      addDesignFeedback: () => {},
-      addPlanComments: () => {},
-      ...overrides,
-    }
-    return inputRef
-  }
-
   it('appends terminal text to the draft as its own paragraph and focuses the composer', () => {
     const appendValue = mock((..._args: unknown[]) => {})
     const setValue = mock((..._args: unknown[]) => {})
@@ -440,7 +399,7 @@ describe('useSessionBootstrap remount on screen switch', () => {
       <Harness
         loadSession={mock(async () => {})}
         connectStream={mock(() => new AbortController())}
-        inputRef={composerHandle({ appendValue, setValue, focus })}
+        inputRef={composerRef({ appendValue, setValue, focus })}
       />,
     )
     const setValueCallsBefore = setValue.mock.calls.length
@@ -457,7 +416,7 @@ describe('useSessionBootstrap remount on screen switch', () => {
       <Harness
         loadSession={mock(async () => {})}
         connectStream={mock(() => new AbortController())}
-        inputRef={composerHandle({ appendValue })}
+        inputRef={composerRef({ appendValue })}
       />,
     )
     view.unmount()
@@ -466,19 +425,8 @@ describe('useSessionBootstrap remount on screen switch', () => {
   })
 
   it('adds a file line comment to the composer as a real mention', async () => {
-    const inputRef = createRef<InputComposerHandle>()
     const appendValue = mock((..._args: unknown[]) => {})
-    inputRef.current = {
-      focus: () => {},
-      setValue: () => {},
-      appendValue,
-      insertText: () => {},
-      setFiles: () => {},
-      addFiles: () => {},
-      restoreLastSubmission: () => {},
-      addDesignFeedback: () => {},
-      addPlanComments: () => {},
-    }
+    const inputRef = composerRef({ appendValue })
     let result: ReturnType<typeof useSessionBootstrap> | null = null
     render(
       <Harness
@@ -615,21 +563,7 @@ describe('useSessionBootstrap new-session draft', () => {
   const resolveCalls: unknown[] = []
   const originalFetch = globalThis.fetch
 
-  function composerRef(setValue: (value: string) => void = () => {}): RefObject<InputComposerHandle | null> {
-    const inputRef = createRef<InputComposerHandle>()
-    inputRef.current = {
-      focus: () => {},
-      setValue,
-      appendValue: () => {},
-      insertText: () => {},
-      setFiles: () => {},
-      addFiles: () => {},
-      restoreLastSubmission: () => {},
-      addDesignFeedback: () => {},
-      addPlanComments: () => {},
-    }
-    return inputRef
-  }
+  const draftComposer = (setValue: (value: string) => void = () => {}) => composerRef({ setValue })
 
   beforeEach(() => {
     resolveCalls.length = 0
@@ -658,7 +592,7 @@ describe('useSessionBootstrap new-session draft', () => {
         })}
         connectStream={mock(() => new AbortController())}
         navigate={navigate}
-        inputRef={composerRef()}
+        inputRef={draftComposer()}
         onResult={(r) => { result = r }}
       />,
     )
@@ -680,7 +614,7 @@ describe('useSessionBootstrap new-session draft', () => {
         loadSession={mock(async () => {})}
         connectStream={mock(() => new AbortController())}
         navigate={navigate}
-        inputRef={composerRef()}
+        inputRef={draftComposer()}
         onResult={(r) => { result = r }}
       />,
     )
@@ -697,7 +631,7 @@ describe('useSessionBootstrap new-session draft', () => {
         sessionId={null}
         loadSession={mock(async () => {})}
         connectStream={mock(() => new AbortController())}
-        inputRef={composerRef(setValue)}
+        inputRef={draftComposer(setValue)}
         onResult={(r) => { result = r }}
       />,
     )
@@ -716,7 +650,7 @@ describe('useSessionBootstrap new-session draft', () => {
         workspace="/repo/other"
         loadSession={mock(async () => {})}
         connectStream={mock(() => new AbortController())}
-        inputRef={composerRef(setValue)}
+        inputRef={draftComposer(setValue)}
         onResult={(r) => { result = r }}
       />,
     )
@@ -731,18 +665,11 @@ describe('useSessionBootstrap new-session draft', () => {
 
   function prefillComposer() {
     const calls: string[] = []
-    const inputRef = createRef<InputComposerHandle>()
-    inputRef.current = {
+    const inputRef = composerRef({
       focus: () => { calls.push('focus') },
       setValue: (value: string) => { calls.push(`set ${value}`) },
       appendValue: (text: string, options?: { paragraph?: boolean }) => { calls.push(`append ${text}${options?.paragraph ? ' ¶' : ''}`) },
-      insertText: () => {},
-      setFiles: () => {},
-      addFiles: () => {},
-      restoreLastSubmission: () => {},
-      addDesignFeedback: () => {},
-      addPlanComments: () => {},
-    }
+    })
     return { calls, inputRef }
   }
 
@@ -794,21 +721,7 @@ describe('useSessionBootstrap new-session draft', () => {
 })
 
 describe('useSessionBootstrap draft in two windows', () => {
-  function composerRef(setValue: (value: string) => void): RefObject<InputComposerHandle | null> {
-    const inputRef = createRef<InputComposerHandle>()
-    inputRef.current = {
-      focus: () => {},
-      setValue,
-      appendValue: () => {},
-      insertText: () => {},
-      setFiles: () => {},
-      addFiles: () => {},
-      restoreLastSubmission: () => {},
-      addDesignFeedback: () => {},
-      addPlanComments: () => {},
-    }
-    return inputRef
-  }
+  const draftComposer = (setValue: (value: string) => void) => composerRef({ setValue })
 
   /** Another window on the same origin saved its composer drafts. */
   function otherWindowSaves(pairs: Array<[string, { value: string }]>) {
@@ -826,7 +739,7 @@ describe('useSessionBootstrap draft in two windows', () => {
   it('shows what the other window types while this one is in the background', () => {
     document.hasFocus = () => false
     const setValue = mock((_value: unknown) => {})
-    render(<Harness isMobile={false} loadSession={mock(async () => {})} connectStream={() => new AbortController()} inputRef={composerRef(setValue)} />)
+    render(<Harness isMobile={false} loadSession={mock(async () => {})} connectStream={() => new AbortController()} inputRef={draftComposer(setValue)} />)
     setValue.mockClear()
 
     otherWindowSaves([['session-1', { value: 'typed over there' }], ['session-2', { value: 'elsewhere' }]])
@@ -837,7 +750,7 @@ describe('useSessionBootstrap draft in two windows', () => {
   it('leaves the composer alone in the window the user is typing in', () => {
     document.hasFocus = () => true
     const setValue = mock((_value: unknown) => {})
-    render(<Harness isMobile={false} loadSession={mock(async () => {})} connectStream={() => new AbortController()} inputRef={composerRef(setValue)} />)
+    render(<Harness isMobile={false} loadSession={mock(async () => {})} connectStream={() => new AbortController()} inputRef={draftComposer(setValue)} />)
     setValue.mockClear()
 
     otherWindowSaves([['session-1', { value: 'stale text' }]])

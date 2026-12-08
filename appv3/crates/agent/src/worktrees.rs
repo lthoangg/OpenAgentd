@@ -804,7 +804,7 @@ mod lock_tests {
     /// a stale `.git/index.lock` that blocks every later git command.
     #[tokio::test]
     async fn dropped_request_lets_a_writing_git_finish() {
-        let d = repo_committing_through("sleep 1");
+        let d = repo_committing_through("sleep 0.6");
         let lock = d.path().join(".git/index.lock");
         let dropped = tokio::time::timeout(Duration::from_millis(300), run_git_timeout(d.path(), &["commit", "-aqm", "second"], Duration::from_secs(20))).await;
         assert!(dropped.is_err(), "the commit should still be running");

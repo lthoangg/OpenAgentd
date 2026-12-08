@@ -7,20 +7,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
 import { AgentChatHeader } from '@/components/AgentChatView/AgentChatHeader'
 import { queryKeys } from '@/queries/keys'
+import { headerProps } from '@/__tests__/helpers/chatview/header-props'
 
 function renderHeader(overrides: Partial<ComponentProps<typeof AgentChatHeader>> = {}) {
-  const props: ComponentProps<typeof AgentChatHeader> = {
-    dragHandlers: {},
-    isMacOverlay: false,
-    isMobile: true,
-    workspace: '/Users/name/Workspace A',
-    sessionTitle: 'Fix updater restart',
-    onSidebarToggle: () => undefined,
-    sessionId: 'session-1',
-    workspacePanel: null,
-    onWorkspaceFiles: () => undefined,
-    ...overrides,
-  }
+  const props = headerProps({ isMobile: true, ...overrides })
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
   client.setQueryData(queryKeys.coding.status(props.workspace ?? ''), { is_git_repo: true, branch: 'feat/phone-bar' })
   return render(<AgentChatHeader {...props} />, { wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider> })
@@ -427,18 +417,7 @@ describe('AgentChatHeader: uncommitted changes', () => {
     truncated: false,
   })
   function renderWithChanges(n: number, overrides: Partial<ComponentProps<typeof AgentChatHeader>> = {}) {
-    const props: ComponentProps<typeof AgentChatHeader> = {
-      dragHandlers: {},
-      isMacOverlay: false,
-      isMobile: false,
-      workspace: '/Users/name/Workspace A',
-      sessionTitle: 'Fix updater restart',
-      onSidebarToggle: () => undefined,
-      sessionId: 'session-1',
-      workspacePanel: null,
-      onWorkspaceFiles: () => undefined,
-      ...overrides,
-    }
+    const props = headerProps(overrides)
     const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
     client.setQueryData(queryKeys.coding.status(props.workspace ?? ''), { is_git_repo: true, branch: 'main' })
     client.setQueryData(queryKeys.coding.changes(props.workspace ?? ''), changes(n))

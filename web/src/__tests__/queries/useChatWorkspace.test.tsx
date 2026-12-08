@@ -1,23 +1,10 @@
-import { afterEach, describe, expect, it, mock } from 'bun:test'
-import React from 'react'
+import { describe, expect, it, mock } from 'bun:test'
 import { renderHook, waitFor } from '@testing-library/react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { noRetryClient, queryWrapper } from '@/__tests__/helpers/rest/query'
 import { isChatWorkspacePath, useChatWorkspace, useWorkspaceHasGit, workspaceHasGit } from '@/queries/useChatWorkspace'
+import { restoreFetchAfterEach } from '@/__tests__/helpers/rest/fetch'
 
-const originalFetch = globalThis.fetch
-
-afterEach(() => {
-  globalThis.fetch = originalFetch
-})
-
-function makeClient() {
-  return new QueryClient({ defaultOptions: { queries: { retry: false } } })
-}
-
-function wrapper(client: QueryClient) {
-  return ({ children }: { children: React.ReactNode }) =>
-    React.createElement(QueryClientProvider, { client }, children)
-}
+restoreFetchAfterEach()
 
 describe('useChatWorkspace', () => {
   it('reads the pinned chat entry from the workspace tree', async () => {
@@ -31,7 +18,7 @@ describe('useChatWorkspace', () => {
     ) as typeof fetch
 
     const { result } = renderHook(() => useChatWorkspace(), {
-      wrapper: wrapper(makeClient()),
+      wrapper: queryWrapper(noRetryClient()),
     })
 
     await waitFor(() => expect(result.current).toEqual({ path: '/home/user', name: 'Chat' }))
@@ -43,7 +30,7 @@ describe('useChatWorkspace', () => {
     ) as typeof fetch
 
     const { result } = renderHook(() => useChatWorkspace(), {
-      wrapper: wrapper(makeClient()),
+      wrapper: queryWrapper(noRetryClient()),
     })
 
     await waitFor(() => expect(result.current).toBeNull())
@@ -98,7 +85,7 @@ describe('useWorkspaceHasGit', () => {
       new Response(JSON.stringify({ repositories: [{ path: '/docs/notes', name: 'notes', git: false, worktrees: [] }], chat: null })),
     ) as typeof fetch
 
-    const { result } = renderHook(() => useWorkspaceHasGit('/docs/notes'), { wrapper: wrapper(makeClient()) })
+    const { result } = renderHook(() => useWorkspaceHasGit('/docs/notes'), { wrapper: queryWrapper(noRetryClient()) })
 
     // Not known yet: nothing probes git on a guess.
     expect(result.current).toBeUndefined()
@@ -108,7 +95,7 @@ describe('useWorkspaceHasGit', () => {
   it('reads as Git when the tree cannot be loaded', async () => {
     globalThis.fetch = mock(async () => new Response(null, { status: 500 })) as typeof fetch
 
-    const { result } = renderHook(() => useWorkspaceHasGit('/docs/notes'), { wrapper: wrapper(makeClient()) })
+    const { result } = renderHook(() => useWorkspaceHasGit('/docs/notes'), { wrapper: queryWrapper(noRetryClient()) })
 
     await waitFor(() => expect(result.current).toBe(true))
   })

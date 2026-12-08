@@ -9,6 +9,7 @@
 //! `appv3/contract/tunnel-threats.md`.
 
 pub mod approval;
+mod clients;
 pub mod connector;
 pub mod controller;
 pub mod direct;
@@ -20,6 +21,9 @@ pub mod names;
 pub mod routes;
 pub mod signer;
 mod state;
+
+pub use clients::set_clients_for_tests;
+pub(crate) use clients::{http, http1};
 
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, RwLock};
@@ -309,11 +313,6 @@ fn guest_after(e: &FlowError) -> Status {
 
 fn fingerprint_of(identity: &Identity) -> String {
     identity.keys().map(|k| k.fingerprint()).unwrap_or_default()
-}
-
-/// One HTTP client for the API; relay sockets use an HTTP/1.1-only one.
-pub(crate) fn http() -> reqwest::Client {
-    reqwest::Client::builder().connect_timeout(Duration::from_secs(15)).timeout(Duration::from_secs(30)).build().unwrap_or_default()
 }
 
 /// Module start: a stored, enrolled identity reconnects.
@@ -772,11 +771,22 @@ pub(crate) fn poke_roster() {
 /// presence socket to hear about changes.
 const IDLE_SYNC: Duration = Duration::from_secs(300);
 
-/// Exponential backoff with jitter, 1 s to 60 s.
+/// Exponential backoff with jitter, 1 s to 60 s (in units of
+/// [`set_backoff_unit`], 1 s outside tests).
 fn backoff(attempt: u32) -> Duration {
     let base = 1u64 << attempt.min(6);
     let jitter: [u8; 1] = openagentd_cloud::keys::random_bytes();
-    Duration::from_millis(base.min(60) * 1000 + (jitter[0] as u64) * 4)
+    let unit = BACKOFF_UNIT_MS.load(Ordering::Relaxed);
+    Duration::from_millis(base.min(60) * unit + (jitter[0] as u64) * 4 * unit / 1000)
+}
+
+static BACKOFF_UNIT_MS: AtomicU64 = AtomicU64::new(1000);
+
+/// Shortens the connection loop's backoff: `unit` stands for its 1 s
+/// (tests only).
+#[doc(hidden)]
+pub fn set_backoff_unit(unit: Duration) {
+    BACKOFF_UNIT_MS.store(unit.as_millis() as u64, Ordering::Relaxed);
 }
 
 /// Presence that stayed up this long starts the backoff over. One that
@@ -952,7 +962,7 @@ async fn run(identity: Identity) {
     let mut attempt = 0u32;
     // One HTTP/1.1 client for every presence and data socket: its TLS
     // sessions and connections are reused.
-    let http1 = relay::http1_client();
+    let http1 = http1();
     loop {
         // Bring K up to date (and learn whether the account is usable).
         match member.sync().await {

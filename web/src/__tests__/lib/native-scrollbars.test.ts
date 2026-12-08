@@ -5,10 +5,9 @@
  * popovers) get the same bar with no sideways one.
  */
 import { describe, expect, it } from 'bun:test'
-import { readFileSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
+import { readSrc } from '@/__tests__/helpers/rest/css'
 
-const fullCss = readFileSync(fileURLToPath(new URL('../../index.css', import.meta.url)), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+const fullCss = readSrc('index.css').replace(/\/\*[\s\S]*?\*\//g, '')
 
 /** The ``@utility scroll-y { … }`` block, nested braces included. */
 function scrollYBlock(): string {

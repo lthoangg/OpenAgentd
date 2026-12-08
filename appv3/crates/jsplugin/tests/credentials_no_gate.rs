@@ -40,7 +40,7 @@ fn without_a_gate_a_bundle_gets_no_credentials_for_any_provider() {
     let entry = bundle.join("index.ts");
     std::fs::write(&entry, CODE).unwrap();
     let sandbox = Sandbox { plugin: "acme".into(), root: bundle, data_dir: root.path().join("data"), permissions: Permissions::default() };
-    let p = JsPlugin::load_with(&entry, LoadOptions { sandbox: Some(sandbox) }).unwrap();
+    let p = JsPlugin::load_with(&entry, LoadOptions { sandbox: Some(sandbox), ..Default::default() }).unwrap();
     assert_eq!(p.describe["default"]["provider"]["id"], "mine", "the code loads and declares its provider");
 
     let want = "may not use the credentials of provider mine (no provider accepted";

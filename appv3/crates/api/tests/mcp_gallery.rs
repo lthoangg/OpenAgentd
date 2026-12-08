@@ -4,19 +4,19 @@
 //!
 //! Settings and managers are process-global, so everything runs in one test.
 
-use appv3_api::{create_app, AppState, ConnInfo, Policy};
-use axum::body::Body;
-use axum::extract::{ConnectInfo, State};
-use axum::http::{Request, StatusCode, Uri};
+use crate::local_app;
+
+use appv3_api::{create_app, AppState, Policy};
+use axum::extract::State;
+use axum::http::{StatusCode, Uri};
 use axum::response::{IntoResponse, Response};
 use axum::routing::any;
 use axum::{Json, Router};
 use base64::Engine;
 use ed25519_dalek::{Signer, SigningKey};
-use http_body_util::BodyExt;
+use local_app::call;
 use serde_json::{json, Value};
 use std::sync::{Arc, Mutex};
-use tower::ServiceExt;
 
 /// What the fake cloud serves: the list's bytes and its signature.
 #[derive(Clone, Default)]
@@ -47,22 +47,6 @@ fn publish(c: &Cloud, key: &SigningKey, entries: Value) {
     *c.list.lock().unwrap() = (body, sig);
 }
 
-async fn call(app: &Router, method: &str, uri: &str, body: Option<Value>) -> (StatusCode, Value) {
-    let mut b = Request::builder().method(method).uri(uri);
-    let body = match body {
-        Some(v) => {
-            b = b.header("content-type", "application/json");
-            Body::from(v.to_string())
-        }
-        None => Body::empty(),
-    };
-    let mut req = b.body(body).unwrap();
-    req.extensions_mut().insert(ConnectInfo(ConnInfo { local: Some("127.0.0.1:8000".parse().unwrap()), remote: Some("127.0.0.1:50000".parse().unwrap()) }));
-    let resp = app.clone().oneshot(req).await.unwrap();
-    let (parts, body) = resp.into_parts();
-    (parts.status, serde_json::from_slice(&body.collect().await.unwrap().to_bytes()).unwrap_or(Value::Null))
-}
-
 fn entry<'a>(v: &'a Value, id: &str) -> Option<&'a Value> {
     v["entries"].as_array().unwrap().iter().find(|e| e["id"] == id)
 }
@@ -70,22 +54,8 @@ fn entry<'a>(v: &'a Value, id: &str) -> Option<&'a Value> {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn the_gallery_comes_from_the_signed_cloud_list() {
     let root = tempfile::tempdir().unwrap();
-    for (k, d) in [
-        ("OPENAGENTD_DATA_DIR", "data"),
-        ("OPENAGENTD_CONFIG_DIR", "config"),
-        ("OPENAGENTD_STATE_DIR", "state"),
-        ("OPENAGENTD_CACHE_DIR", "cache"),
-        ("OPENAGENTD_WORKSPACE_DIR", "ws"),
-    ] {
-        std::env::set_var(k, root.path().join(d));
-    }
-    std::env::set_var("HOME", root.path().join("home"));
-    std::env::set_var("OPENAGENTD_ENV", "production");
-    std::env::set_var("OPENAGENTD_MODEL_REGISTRY_REFRESH", "false");
+    local_app::isolated_home(root.path(), &["OPENAGENTD_GALLERY"]);
     std::env::set_var("OPENAGENTD_SNAPSHOT_MAINTENANCE_ENABLED", "false");
-    for k in ["OPENAGENTD_DESKTOP_TOKEN", "OPENAGENTD_ACCESS_KEY", "DATABASE_URL", "OPENAGENTD_DATABASE_URL", "OPENAGENTD_GALLERY"] {
-        std::env::remove_var(k);
-    }
     let cloud = Cloud::default();
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let base = format!("http://{}", listener.local_addr().unwrap());
@@ -95,11 +65,8 @@ async fn the_gallery_comes_from_the_signed_cloud_list() {
     std::env::set_var("OPENAGENTD_GALLERY_URL", format!("{base}/connectors/v1.json"));
     std::env::set_var("OPENAGENTD_GALLERY_KEY", base64::engine::general_purpose::STANDARD.encode(key.verifying_key().to_bytes()));
 
-    appv3_core::settings::install(appv3_core::settings::Settings::from_env());
+    let pool = local_app::migrated_pool().await;
     let s = appv3_core::settings();
-    std::fs::create_dir_all(s.database_path.parent().unwrap()).unwrap();
-    let pool = appv3_db::create_pool(&s.database_path).await.unwrap();
-    appv3_db::migrations::run_migrations(&pool).await.unwrap();
     appv3_api::startup::startup(&pool).await.unwrap();
     let app = create_app(AppState { pool: pool.clone() }, Policy::from_env());
 

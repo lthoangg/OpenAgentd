@@ -3,7 +3,7 @@ import { act, cleanup, render, waitFor } from '@testing-library/react'
 
 import { PreviewKeepAlive } from '@/components/Preview/PreviewKeepAlive'
 import { previewListenerKey, usePreviewKeepAliveStore } from '@/stores/usePreviewKeepAliveStore'
-import { useFakeTimers } from '../../fake-timers'
+import { useFakeTimers, useSkippableTimers } from '../../fake-timers'
 
 const WS = '/Users/me/project'
 const ORIGIN = 'http://127.0.0.1:52011'
@@ -55,6 +55,8 @@ afterEach(() => {
   globalThis.fetch = originalFetch
 })
 
+/** The hidden frame's start delay (``PreviewKeepAlive``'s ``START_DELAY_MS``). */
+const START_DELAY_MS = 1500
 const frames = () => Array.from(document.querySelectorAll<HTMLIFrameElement>('iframe[data-preview-keep-alive]'))
 /**
  * The hidden frame waits 1.5 s before opening, so a closing tab can drop its
@@ -173,27 +175,43 @@ describe('PreviewKeepAlive', () => {
   it("frames the agent's page when its session is not on screen, from the server's list", async () => {
     // Logs: a page failed whenever no view of its session had seen the open.
     serverPreviews = [{ id: 'p1', workspace: WS, kind: 'url', target: 'http://localhost:5173', port: 52011, origin: ORIGIN, path: '/', url: `${ORIGIN}/`, console_errors: 0, agent_page: TARGET }]
-    render(<PreviewKeepAlive />)
-    // The hidden frame opens 1.5 s after the list arrives.
-    await waitFor(() => expect(frames()).toHaveLength(1), { timeout: 3000 })
-    expect(frames()[0]?.getAttribute('src')).toBe(`${ORIGIN}/pricing`)
-    expect(usePreviewKeepAliveStore.getState().agent[KEY]).toMatchObject({ previewId: 'p1', fromServer: true })
+    const timers = useSkippableTimers({ atLeast: START_DELAY_MS })
+    try {
+      render(<PreviewKeepAlive />)
+      // The hidden frame opens 1.5 s after the list arrives.
+      await waitFor(() => {
+        timers.skip(START_DELAY_MS)
+        expect(frames()).toHaveLength(1)
+      })
+      expect(frames()[0]?.getAttribute('src')).toBe(`${ORIGIN}/pricing`)
+      expect(usePreviewKeepAliveStore.getState().agent[KEY]).toMatchObject({ previewId: 'p1', fromServer: true })
 
-    // The server stops listing it (unused for 15 min, or closed): the frame goes.
-    serverPreviews = [{ ...serverPreviews[0], agent_page: null }]
-    act(() => usePreviewKeepAliveStore.getState().serverPagesChanged())
-    await waitFor(() => expect(frames()).toHaveLength(0))
+      // The server stops listing it (unused for 15 min, or closed): the frame goes.
+      serverPreviews = [{ ...serverPreviews[0], agent_page: null }]
+      act(() => usePreviewKeepAliveStore.getState().serverPagesChanged())
+      await waitFor(() => expect(frames()).toHaveLength(0))
+    } finally {
+      timers.restore()
+    }
   })
 
   it("re-reads the server's list when the agent opens a page", async () => {
-    render(<PreviewKeepAlive />)
-    await waitFor(() => expect(listCalls).toBe(1))
-    serverPreviews = [{ id: 'p1', workspace: WS, kind: 'url', target: 'http://localhost:5173', port: 52011, origin: ORIGIN, path: '/', url: `${ORIGIN}/`, console_errors: 0, agent_page: TARGET }]
-    act(() => usePreviewKeepAliveStore.getState().serverPagesChanged())
-    await waitFor(() => expect(listCalls).toBe(2))
-    // The frame opens after the real 1.5 s start delay; leave a busy runner room.
-    await waitFor(() => expect(frames()).toHaveLength(1), { timeout: 10_000 })
-  }, 20_000)
+    const timers = useSkippableTimers({ atLeast: START_DELAY_MS })
+    try {
+      render(<PreviewKeepAlive />)
+      await waitFor(() => expect(listCalls).toBe(1))
+      serverPreviews = [{ id: 'p1', workspace: WS, kind: 'url', target: 'http://localhost:5173', port: 52011, origin: ORIGIN, path: '/', url: `${ORIGIN}/`, console_errors: 0, agent_page: TARGET }]
+      act(() => usePreviewKeepAliveStore.getState().serverPagesChanged())
+      await waitFor(() => expect(listCalls).toBe(2))
+      // The frame opens after the 1.5 s start delay.
+      await waitFor(() => {
+        timers.skip(START_DELAY_MS)
+        expect(frames()).toHaveLength(1)
+      })
+    } finally {
+      timers.restore()
+    }
+  })
 
   it('is off where previews cannot work (a browser on another device)', async () => {
     ;(window as { __OAD_API_BASE_URL__?: string }).__OAD_API_BASE_URL__ = 'https://oad.example.com/api'

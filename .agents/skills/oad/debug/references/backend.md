@@ -48,7 +48,7 @@ appv3/REPORT.md                  index of every deliberate wire or on-disk diffe
 ## Verification
 
 ```bash
-cargo test --manifest-path appv3/Cargo.toml -p appv3-api --test http_api   # focused
+cargo nextest run --manifest-path appv3/Cargo.toml -p appv3-api http_api::   # focused
 make verify-v3                                                              # fmt, clippy -D warnings, all tests
 ```
 

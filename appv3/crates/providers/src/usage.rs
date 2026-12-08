@@ -267,7 +267,7 @@ mod tests {
             s.write_all(raw.as_bytes()).await.unwrap();
             let _ = s.shutdown().await;
         });
-        reqwest::Client::new().get(format!("http://{addr}/usage")).send().await.unwrap()
+        crate::openai::shared_client().get(format!("http://{addr}/usage")).send().await.unwrap()
     }
 
     #[tokio::test]

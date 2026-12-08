@@ -22,6 +22,7 @@ const invoke = mock((..._args: unknown[]) => new Promise<void>((resolve) => { me
 mock.module('@tauri-apps/api/core', () => ({ invoke }))
 
 import { AgentChatHeader } from '@/components/AgentChatView/AgentChatHeader'
+import { headerProps } from '@/__tests__/helpers/chatview/header-props'
 
 beforeEach(() => {
   platform = { isTauri: true, os: 'windows' }
@@ -35,18 +36,7 @@ afterEach(() => {
 })
 
 function renderHeader(overrides: Partial<ComponentProps<typeof AgentChatHeader>> = {}) {
-  const props: ComponentProps<typeof AgentChatHeader> = {
-    dragHandlers: {},
-    isMacOverlay: false,
-    isMobile: false,
-    workspace: '/Users/name/Workspace A',
-    sessionTitle: 'Fix updater restart',
-    onSidebarToggle: () => undefined,
-    sessionId: 'session-1',
-    workspacePanel: null,
-    onWorkspaceFiles: () => undefined,
-    ...overrides,
-  }
+  const props = headerProps(overrides)
   // The header line asks the workspace's status for its branch.
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, enabled: false } } })
   return render(<QueryClientProvider client={client}><AgentChatHeader {...props} /></QueryClientProvider>)

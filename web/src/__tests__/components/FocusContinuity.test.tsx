@@ -1,12 +1,10 @@
 import React, { useState } from 'react'
 import { afterEach, describe, expect, it, mock } from 'bun:test'
+import { mockPlatform } from '@/__tests__/helpers/comp-am/platform'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 
 mock.module('@/hooks/use-mobile', () => ({ useIsMobile: () => false }))
-mock.module('@/hooks/use-platform', () => ({
-  usePlatform: () => ({ isTauri: false, os: 'macos', isMacOverlay: false }),
-  getPlatform: () => ({ isTauri: false, os: 'macos', isMacOverlay: false }),
-}))
+mockPlatform(() => ({ isTauri: false, os: 'macos', isMacOverlay: false }))
 
 import { InputComposer } from '@/components/InputComposer'
 import { useStrandedFocusGuard } from '@/hooks/use-dock-focus'

@@ -7,47 +7,15 @@
 
 use crate::common;
 
-use appv3_agent::loader::ProviderFactory;
 use appv3_agent::manager;
-use appv3_agent::tools::team::TeamTool;
 use appv3_providers::mock::MockProvider;
 use appv3_providers::ChatMessage;
-use appv3_tools::denied::DeniedPaths;
-use appv3_tools::{Tool, ToolContext, ToolOutput};
 use serde_json::{json, Value};
-use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
+use common::lead::start_lead;
 use common::wait_until;
-
-fn setup_roots(root: &Path) {
-    for (k, d) in [
-        ("OPENAGENTD_DATA_DIR", "data"),
-        ("OPENAGENTD_CONFIG_DIR", "config"),
-        ("OPENAGENTD_STATE_DIR", "state"),
-        ("OPENAGENTD_CACHE_DIR", "cache"),
-        ("OPENAGENTD_WORKSPACE_DIR", "ws"),
-    ] {
-        std::env::set_var(k, root.join(d));
-    }
-    std::env::set_var("HOME", root.join("home"));
-    std::env::set_var("USERPROFILE", root.join("home"));
-    std::env::remove_var("CHAT_WORKSPACE_DIR");
-    std::env::set_var("OPENAGENTD_SHELL_SNAPSHOT", "false");
-    std::fs::create_dir_all(root.join("home")).unwrap();
-    std::fs::create_dir_all(root.join("config")).unwrap();
-    std::fs::write(root.join("config").join("settings.yaml"), "title_generation:\n  enabled: false\n").unwrap();
-    appv3_core::settings::install(appv3_core::settings::Settings::from_env());
-    appv3_core::runtime_settings::save_agent_settings(&appv3_core::runtime_settings::AgentSettings { model: Some("mock:lead".into()), thinking_level: None }).unwrap();
-}
-
-fn text(out: ToolOutput) -> String {
-    match out {
-        ToolOutput::Text(t) => t,
-        other => panic!("expected text, got {other:?}"),
-    }
-}
 
 /// The user rows a member's transcript holds that start with `prefix`.
 async fn rows_starting(pool: &appv3_db::DbPool, sid: &str, prefix: &str) -> Vec<appv3_db::SessionMessage> {
@@ -63,7 +31,7 @@ fn sent_from(row: &appv3_db::SessionMessage) -> Option<Value> {
 async fn the_lead_tags_every_message_it_sends_a_member() {
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path();
-    setup_roots(root);
+    common::setup_roots_on(root, "mock:lead");
     let release = root.join("release");
     let block = serde_json::json!({ "command": common::wait_for_file(&release, "done") }).to_string();
     let lead_mock = Arc::new(MockProvider::new(vec![]));
@@ -73,33 +41,11 @@ async fn the_lead_tags_every_message_it_sends_a_member() {
         MockProvider::text("second report"),
         MockProvider::text("third report"),
     ]));
-    let factory: ProviderFactory = common::CopyRouter::factory(lead_mock.clone(), worker_mock.clone());
-    let pool = appv3_db::create_pool(root.join("oad.db")).await.unwrap();
-    manager::init(pool.clone(), factory.clone());
-
-    let dir = root.join("project");
-    std::fs::create_dir_all(&dir).unwrap();
-    let ws = manager::validate_workspace(&dir.display().to_string(), true).unwrap();
-    let id = uuid::Uuid::now_v7();
-    let sid = id.to_string();
-    appv3_db::create_session(&pool, appv3_db::NewSession { id: Some(id), workspace: ws.clone(), ..Default::default() }).await.unwrap();
-    manager::get_or_start_agent_session(&ws, Some(&sid)).await.unwrap().expect("agent configured");
-    let ctx = ToolContext {
-        session_id: Some(sid.clone()),
-        agent_name: "code".into(),
-        tool_call_id: "c1".into(),
-        denied: Arc::new(DeniedPaths::new(&dir, Some(sid.clone()))),
-        workspace: Some(ws.clone()),
-        output: None,
-        metadata: Default::default(),
-        messages: None,
-    };
-    let call = |args: Value| {
-        let (pool, sid, ctx) = (pool.clone(), sid.clone(), &ctx);
-        async move { text(TeamTool::new(sid, pool).run(ctx, args).await.expect("team ran")) }
-    };
+    let lead = start_lead(root, common::CopyRouter::factory(lead_mock.clone(), worker_mock.clone())).await;
+    let (pool, sid, ws) = (&lead.pool, &lead.sid, &lead.ws);
+    let call = |args: Value| lead.team(args);
     // The id the HTTP API gives as `parent_session_id`, which the web client navigates to.
-    let lead_api_id = appv3_db::codec::api_uuid(&sid);
+    let lead_api_id = appv3_db::codec::api_uuid(sid);
     let tag = |row: &appv3_db::SessionMessage| {
         let tag = sent_from(row).unwrap_or_else(|| panic!("no sent_from on {:?}", row.extra));
         assert_eq!(tag["session_id"], json!(lead_api_id), "{tag}");
@@ -109,12 +55,11 @@ async fn the_lead_tags_every_message_it_sends_a_member() {
 
     // The first task.
     call(json!({"message": "check every crate"})).await;
-    let link = appv3_db::get_delegation_by_handle(&pool, &sid, "agent#1").await.unwrap().expect("a link");
-    let child = appv3_db::codec::api_uuid(&link.session_id);
+    let child = lead.delegate_sid("agent#1").await;
     let worker = manager::find_live_session_serving_session(&child).expect("the delegate is live");
     wait_until("the command to start", || !worker_mock.calls.lock().unwrap().is_empty()).await;
     tokio::time::sleep(Duration::from_millis(200)).await;
-    let tasks = rows_starting(&pool, &child, "check every crate").await;
+    let tasks = rows_starting(pool, &child, "check every crate").await;
     assert_eq!(tasks.len(), 1);
     tag(&tasks[0]);
 
@@ -122,13 +67,13 @@ async fn the_lead_tags_every_message_it_sends_a_member() {
     // turn reads it before its next step.
     let queued = call(json!({"target": "agent#1", "message": "queued follow-up"})).await;
     assert!(queued.starts_with("agent#1 is busy: it reads your message before its next step"), "{queued}");
-    let waiting = appv3_db::list_queued_messages(&pool, &child).await.unwrap();
+    let waiting = appv3_db::list_queued_messages(pool, &child).await.unwrap();
     let waiting: Vec<_> = waiting.iter().filter(|r| r.content.as_deref() == Some("queued follow-up")).collect();
     assert_eq!(waiting.len(), 1);
     tag(waiting[0]);
     std::fs::write(&release, "").unwrap();
     wait_until("the turn to end", || !worker.is_busy()).await;
-    let read = rows_starting(&pool, &child, "queued follow-up").await;
+    let read = rows_starting(pool, &child, "queued follow-up").await;
     assert_eq!(read.len(), 1);
     assert_eq!(read[0].kind, "chat", "the follow-up was not promoted");
     tag(&read[0]);
@@ -137,7 +82,7 @@ async fn the_lead_tags_every_message_it_sends_a_member() {
     let sent = call(json!({"target": "agent#1", "message": "idle follow-up"})).await;
     assert!(sent.starts_with("Message delivered to agent#1; it is working on it."), "{sent}");
     wait_until("the idle follow-up's turn to end", || !worker.is_busy() && worker_mock.calls.lock().unwrap().len() >= 3).await;
-    let idle = rows_starting(&pool, &child, "idle follow-up").await;
+    let idle = rows_starting(pool, &child, "idle follow-up").await;
     assert_eq!(idle.len(), 1);
     tag(&idle[0]);
 

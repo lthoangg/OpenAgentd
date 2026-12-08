@@ -18,6 +18,13 @@ mock.module("lucide-react", () => new Proxy({}, { get: () => () => null }))
 
 afterEach(cleanup)
 
+const originalRect = Element.prototype.getBoundingClientRect
+afterEach(() => { Element.prototype.getBoundingClientRect = originalRect })
+/** Every element measures as `rect` until the test ends. */
+function stubRect(rect: object) {
+  Element.prototype.getBoundingClientRect = function () { return rect as DOMRect }
+}
+
 const fixtures: FileRef[] = [
   { path: "src/api.ts", name: "api.ts", type: "file" },
   { path: "src", name: "src", type: "directory" },
@@ -124,43 +131,32 @@ describe("InputComposerSuggestions — position: absolute (desktop)", () => {
     Object.defineProperty(window, "innerHeight", { value: 900, configurable: true })
 
     const RECT = { top: 100, bottom: 140, left: 24, right: 376, width: 352, height: 40, x: 24, y: 100, toJSON: () => ({}) }
-    const original = Element.prototype.getBoundingClientRect
-    Element.prototype.getBoundingClientRect = function () { return RECT as DOMRect }
+    stubRect(RECT)
 
-    try {
-      const listbox = await openMentionPicker()
-      expect(listbox.style.top).toBe("44px")
-      expect(listbox.style.bottom).toBe("")
-      expect(listbox.style.width).toBe("352px")
-    } finally {
-      Element.prototype.getBoundingClientRect = original
-    }
+    const listbox = await openMentionPicker()
+    expect(listbox.style.top).toBe("44px")
+    expect(listbox.style.bottom).toBe("")
+    expect(listbox.style.width).toBe("352px")
   })
 
   it("desktop menu renders above the input when near the bottom", async () => {
     Object.defineProperty(window, "innerHeight", { value: 900, configurable: true })
 
     const RECT = { top: 700, bottom: 740, left: 24, right: 376, width: 352, height: 40, x: 24, y: 700, toJSON: () => ({}) }
-    const original = Element.prototype.getBoundingClientRect
-    Element.prototype.getBoundingClientRect = function () { return RECT as DOMRect }
+    stubRect(RECT)
 
-    try {
-      const listbox = await openMentionPicker()
-      expect(listbox.style.top).toBe("")
-      expect(listbox.style.bottom).toBe("44px")
-      expect(listbox.style.width).toBe("352px")
-    } finally {
-      Element.prototype.getBoundingClientRect = original
-    }
+    const listbox = await openMentionPicker()
+    expect(listbox.style.top).toBe("")
+    expect(listbox.style.bottom).toBe("44px")
+    expect(listbox.style.width).toBe("352px")
   })
 
   it("desktop menu uses actual menu height to choose below when above space is too small", async () => {
     Object.defineProperty(window, "innerHeight", { value: 520, configurable: true })
 
     const RECT = { top: 80, bottom: 120, left: 24, right: 376, width: 352, height: 40, x: 24, y: 80, toJSON: () => ({}) }
-    const original = Element.prototype.getBoundingClientRect
     const originalScrollHeight = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollHeight')
-    Element.prototype.getBoundingClientRect = function () { return RECT as DOMRect }
+    stubRect(RECT)
     Object.defineProperty(HTMLElement.prototype, 'scrollHeight', { configurable: true, get() { return 220 } })
 
     try {
@@ -168,7 +164,6 @@ describe("InputComposerSuggestions — position: absolute (desktop)", () => {
       expect(listbox.style.top).toBe("44px")
       expect(listbox.style.bottom).toBe("")
     } finally {
-      Element.prototype.getBoundingClientRect = original
       if (originalScrollHeight) Object.defineProperty(HTMLElement.prototype, 'scrollHeight', originalScrollHeight)
     }
   })
@@ -177,8 +172,8 @@ describe("InputComposerSuggestions — position: absolute (desktop)", () => {
     Object.defineProperty(window, "innerHeight", { value: 700, configurable: true })
 
     const rectRef = { current: { top: 300, bottom: 340, left: 24, right: 376, width: 352, height: 40, x: 24, y: 300, toJSON: () => ({}) } }
-    const original = Element.prototype.getBoundingClientRect
     const originalScrollHeight = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollHeight')
+    // Read at each call: the test moves the input below.
     Element.prototype.getBoundingClientRect = function () { return rectRef.current as DOMRect }
     Object.defineProperty(HTMLElement.prototype, 'scrollHeight', { configurable: true, get() { return 120 } })
 
@@ -194,7 +189,6 @@ describe("InputComposerSuggestions — position: absolute (desktop)", () => {
       expect(listbox.style.top).toBe("44px")
       expect(listbox.style.bottom).toBe("")
     } finally {
-      Element.prototype.getBoundingClientRect = original
       if (originalScrollHeight) Object.defineProperty(HTMLElement.prototype, 'scrollHeight', originalScrollHeight)
     }
   })
@@ -215,16 +209,11 @@ describe("InputComposerSuggestions — coordinates from getBoundingClientRect (m
     // Stub getBoundingClientRect on all elements to return a controlled rect
     // so we can assert the menu picks up the right value.
     const RECT = { top: 600, bottom: 640, left: 24, right: 376, width: 352, height: 40, x: 24, y: 600, toJSON: () => ({}) }
-    const original = Element.prototype.getBoundingClientRect
-    Element.prototype.getBoundingClientRect = function () { return RECT as DOMRect }
+    stubRect(RECT)
 
-    try {
-      const listbox = await openMentionPicker()
-      // On mobile, left should equal rect.left (24)
-      expect(listbox.style.left).toBe("24px")
-    } finally {
-      Element.prototype.getBoundingClientRect = original
-    }
+    const listbox = await openMentionPicker()
+    // On mobile, left should equal rect.left (24)
+    expect(listbox.style.left).toBe("24px")
   })
 
   it("menu renders above the input (bottom set) when there is more space above than below (mobile)", async () => {
@@ -235,8 +224,7 @@ describe("InputComposerSuggestions — coordinates from getBoundingClientRect (m
     Object.defineProperty(window, "visualViewport", { value: { height: viewportHeight }, configurable: true })
 
     const RECT = { top: 620, bottom: 660, left: 0, right: 400, width: 400, height: 40, x: 0, y: 620, toJSON: () => ({}) }
-    const original = Element.prototype.getBoundingClientRect
-    Element.prototype.getBoundingClientRect = function () { return RECT as DOMRect }
+    stubRect(RECT)
 
     try {
       const listbox = await openMentionPicker()
@@ -246,7 +234,6 @@ describe("InputComposerSuggestions — coordinates from getBoundingClientRect (m
       expect(listbox.style.bottom).toBe("84px")
       expect(listbox.style.top).toBe("")
     } finally {
-      Element.prototype.getBoundingClientRect = original
       Object.defineProperty(window, "visualViewport", { value: undefined, configurable: true })
     }
   })
@@ -255,18 +242,13 @@ describe("InputComposerSuggestions — coordinates from getBoundingClientRect (m
     Object.defineProperty(window, "innerHeight", { value: 900, configurable: true })
 
     const RECT = { top: 100, bottom: 140, left: 0, right: 400, width: 400, height: 40, x: 0, y: 100, toJSON: () => ({}) }
-    const original = Element.prototype.getBoundingClientRect
-    Element.prototype.getBoundingClientRect = function () { return RECT as DOMRect }
+    stubRect(RECT)
 
-    try {
-      const listbox = await openMentionPicker()
-      // spaceAbove=100 < threshold=280 AND spaceBelow=760 > spaceAbove → showBelow=true
-      // top = rect.bottom + GAP = 140 + 4 = 144
-      expect(listbox.style.top).toBe("144px")
-      expect(listbox.style.bottom).toBe("")
-    } finally {
-      Element.prototype.getBoundingClientRect = original
-    }
+    const listbox = await openMentionPicker()
+    // spaceAbove=100 < threshold=280 AND spaceBelow=760 > spaceAbove → showBelow=true
+    // top = rect.bottom + GAP = 140 + 4 = 144
+    expect(listbox.style.top).toBe("144px")
+    expect(listbox.style.bottom).toBe("")
   })
 })
 
@@ -293,8 +275,7 @@ describe("InputComposerSuggestions — visualViewport resize", () => {
     // First rect: input is near the bottom of the full viewport → menu shows
     // above (bottom set). bottom = 800 - 700 + 4 = 104px.
     const rectAbove = { top: 700, bottom: 740, left: 0, right: 400, width: 400, height: 40, x: 0, y: 700, toJSON: () => ({}) }
-    const original = Element.prototype.getBoundingClientRect
-    Element.prototype.getBoundingClientRect = function () { return rectAbove as DOMRect }
+    stubRect(rectAbove)
 
     const listbox = await openMentionPicker()
     // spaceAbove=700, spaceBelow=800-740=60 → showBelow=false → bottom is set
@@ -307,7 +288,7 @@ describe("InputComposerSuggestions — visualViewport resize", () => {
     // now-smaller visible area). bottom = 400 - 320 + 4 = 84px.
     fakeVV.height = 400
     const rectAfterKeyboard = { top: 320, bottom: 360, left: 0, right: 400, width: 400, height: 40, x: 0, y: 320, toJSON: () => ({}) }
-    Element.prototype.getBoundingClientRect = function () { return rectAfterKeyboard as DOMRect }
+    stubRect(rectAfterKeyboard)
 
     act(() => {
       // Fire all registered visualViewport resize listeners.
@@ -319,7 +300,6 @@ describe("InputComposerSuggestions — visualViewport resize", () => {
     expect(listbox.style.bottom).not.toBe(firstBottom)
 
     // Cleanup
-    Element.prototype.getBoundingClientRect = original
     Object.defineProperty(window, "visualViewport", { value: undefined, configurable: true })
     cleanupMobile()
   })

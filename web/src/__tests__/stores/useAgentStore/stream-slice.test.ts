@@ -9,6 +9,7 @@ import { useAgentStore } from "@/stores/useAgentStore"
 import { runOf, isRunLive, isLeadWorking, stopPhase } from '@/stores/useAgentStore/run-state'
 import { linkOf, isLinkOpen } from '@/stores/useAgentStore/link-state'
 import { failureOf } from '@/stores/useAgentStore/failure-state'
+import { historyPage } from '@/__tests__/helpers/stores/history'
 
 beforeEach(resetAsyncStore)
 
@@ -129,23 +130,12 @@ describe("stopAgent", () => {
       },
     })
 
-    mockSessionHistory.mockImplementation(() => Promise.resolve({
-      lead: {
-        id: "lead-sess",
-        agent_name: "lead",
-        title: null,
-        created_at: null,
-        updated_at: null,
-        sub_sessions: [],
-        messages: [
-          makeMessageResponse({ id: "m1", role: "user", content: "message A", created_at: "2024-01-01T00:00:00Z" }),
-          makeMessageResponse({ id: "m2", role: "assistant", content: "final answer", created_at: "2024-01-01T00:00:03Z" }),
-        ],
-      },
-      members: [],
-      has_more: false,
-      next_cursor: null,
-    }))
+    mockSessionHistory.mockImplementation(() => Promise.resolve(historyPage({
+      messages: [
+        makeMessageResponse({ id: "m1", role: "user", content: "message A", created_at: "2024-01-01T00:00:00Z" }),
+        makeMessageResponse({ id: "m2", role: "assistant", content: "final answer", created_at: "2024-01-01T00:00:03Z" }),
+      ],
+    })))
 
     // The reload runs while the turn is still live client-side, so it
     // replaces `blocks` with the server's canonical (already-persisted) turn
@@ -194,16 +184,11 @@ describe("stopAgent", () => {
         agent: "lead", message_ids: ["pm-b"],
       })
       useAgentStore.getState()._handleSSEEvent("message", { agent: "lead", text: "answer B" })
-      return {
-        lead: {
-          id: "lead-sess", agent_name: "lead", title: null, created_at: null,
-          updated_at: null, sub_sessions: [],
-          messages: [
-            makeMessageResponse({ id: "m2", role: "assistant", content: "final answer", created_at: "2024-01-01T00:00:03Z" }),
-          ],
-        },
-        members: [], has_more: false, next_cursor: null,
-      }
+      return historyPage({
+        messages: [
+          makeMessageResponse({ id: "m2", role: "assistant", content: "final answer", created_at: "2024-01-01T00:00:03Z" }),
+        ],
+      })
     })
 
     await useAgentStore.getState().stopAgent()

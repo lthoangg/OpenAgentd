@@ -5,10 +5,11 @@
  * be what its token resolves to in that theme.
  */
 import { describe, expect, it } from 'bun:test'
+import { readSrc } from '@/__tests__/helpers/rest/css'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
-const tokens = readFileSync(fileURLToPath(new URL('../../styles/tokens.css', import.meta.url)), 'utf8')
+const tokens = readSrc('styles/tokens.css')
 const chapter = readFileSync(fileURLToPath(new URL('../../../../design/redesign.md', import.meta.url)), 'utf8')
 
 /** The declarations of the theme rule whose selector list ends in ``selector``. */

@@ -12,10 +12,10 @@
 import type { ComponentPropsWithRef } from 'react'
 import { Loader2 } from 'lucide-react'
 
-import type { StatusView } from '@/lib/status'
+import type { ChipTone, StatusView } from '@/lib/status'
 import { cn } from '@/lib/utils'
 
-export type ChipTone = 'neutral' | 'info' | 'success' | 'warning' | 'error'
+export type { ChipTone }
 
 const SOFT: Record<ChipTone, string> = {
   neutral: 'bg-(--bg-key) text-(--color-text-2)',

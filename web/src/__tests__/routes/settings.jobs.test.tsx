@@ -7,7 +7,8 @@
  * resource.
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClientProvider } from '@tanstack/react-query'
+import { noRetryClient } from '@/__tests__/helpers/rest/query'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { setupServer } from '@/__tests__/msw'
@@ -73,6 +74,23 @@ function baseHandlers(threshold: number | null = null) {
   ]
 }
 
+/** A PUT handler for `/api/settings/<path>` that echoes the body and keeps every one sent. */
+function echoPut(path: string) {
+  const bodies: unknown[] = []
+  const handler = http.put(`http://localhost/api/settings/${path}`, async ({ request }) => {
+    const body = await request.json()
+    bodies.push(body)
+    return HttpResponse.json(body as object)
+  })
+  return { bodies, handler }
+}
+
+/** Wait for a toast of `tone`. */
+const toasted = (tone: Toast['tone']) =>
+  waitFor(() => {
+    expect(useToastStore.getState().toasts.some((t: Toast) => t.tone === tone)).toBe(true)
+  })
+
 beforeEach(() => {
   useToastStore.setState({ toasts: [] })
   server.listen()
@@ -94,12 +112,7 @@ afterEach(() => {
 })
 
 function renderPage(page: ReactNode) {
-  const queryClient = new QueryClient({
-    defaultOptions: {
-      queries: { retry: false },
-      mutations: { retry: false },
-    },
-  })
+  const queryClient = noRetryClient({ defaultOptions: { mutations: { retry: false } } })
   return render(
     <QueryClientProvider client={queryClient}>
       {page}
@@ -169,15 +182,8 @@ describe('Sessions settings: Titles', () => {
   })
 
   it('turns on retitling after compaction', async () => {
-    const bodies: unknown[] = []
-    server.use(
-      ...baseHandlers(null),
-      http.put('http://localhost/api/settings/title-generation', async ({ request }) => {
-        const body = await request.json()
-        bodies.push(body)
-        return HttpResponse.json(body as object)
-      }),
-    )
+    const { bodies, handler } = echoPut('title-generation')
+    server.use(...baseHandlers(null), handler)
     renderPage(<TitlesSettingsPage />)
 
     const toggle = await screen.findByRole('switch', { name: /rename after a summary/i })
@@ -191,15 +197,8 @@ describe('Sessions settings: Titles', () => {
 
 describe('Sessions settings: Summaries', () => {
   it('saves an edited threshold', async () => {
-    const bodies: unknown[] = []
-    server.use(
-      ...baseHandlers(null),
-      http.put('http://localhost/api/settings/summarization', async ({ request }) => {
-        const body = await request.json()
-        bodies.push(body)
-        return HttpResponse.json(body as object)
-      }),
-    )
+    const { bodies, handler } = echoPut('summarization')
+    server.use(...baseHandlers(null), handler)
     renderPage(<ContextSettingsPage />)
 
     const input = await screen.findByLabelText('Summarize when a chat reaches')
@@ -207,9 +206,7 @@ describe('Sessions settings: Summaries', () => {
     await waitFor(() => expect(screen.queryByText('Unsaved changes')).not.toBeNull())
     fireEvent.click(screen.getByRole('button', { name: /^save$/i }))
 
-    await waitFor(() => {
-      expect(useToastStore.getState().toasts.some((t: Toast) => t.tone === 'success')).toBe(true)
-    })
+    await toasted('success')
     expect(bodies).toEqual([{ prompt_token_threshold: 50_000, idle_compaction: false, idle_compaction_percent: null }])
   })
 
@@ -238,9 +235,7 @@ describe('Sessions settings: Summaries', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: /^save$/i }))
 
-    await waitFor(() => {
-      expect(useToastStore.getState().toasts.some((t: Toast) => t.tone === 'success')).toBe(true)
-    })
+    await toasted('success')
   })
 
   it('discards edits after confirming Discard', async () => {
@@ -278,9 +273,7 @@ describe('Sessions settings: Summaries', () => {
     })
     fireEvent.click(await screen.findByRole('button', { name: /^save$/i }))
 
-    await waitFor(() => {
-      expect(useToastStore.getState().toasts.some((t: Toast) => t.tone === 'error')).toBe(true)
-    })
+    await toasted('error')
   })
 
   it('keeps idle compaction off for an older backend, and shows its percent only once the switch is on', async () => {
@@ -302,15 +295,8 @@ describe('Sessions settings: Summaries', () => {
   })
 
   it('turns idle compaction on with a custom percent', async () => {
-    const bodies: unknown[] = []
-    server.use(
-      ...baseHandlers(null),
-      http.put('http://localhost/api/settings/summarization', async ({ request }) => {
-        const body = await request.json()
-        bodies.push(body)
-        return HttpResponse.json(body as object)
-      }),
-    )
+    const { bodies, handler } = echoPut('summarization')
+    server.use(...baseHandlers(null), handler)
     renderPage(<ContextSettingsPage />)
 
     fireEvent.click(await screen.findByRole('switch', { name: /summarize idle chats/i }))
@@ -326,15 +312,8 @@ describe('Sessions settings: Summaries', () => {
   })
 
   it('sends null for an empty percent', async () => {
-    const bodies: unknown[] = []
-    server.use(
-      ...baseHandlers(null),
-      http.put('http://localhost/api/settings/summarization', async ({ request }) => {
-        const body = await request.json()
-        bodies.push(body)
-        return HttpResponse.json(body as object)
-      }),
-    )
+    const { bodies, handler } = echoPut('summarization')
+    server.use(...baseHandlers(null), handler)
     renderPage(<ContextSettingsPage />)
 
     fireEvent.click(await screen.findByRole('switch', { name: /summarize idle chats/i }))

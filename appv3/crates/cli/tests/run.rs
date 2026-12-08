@@ -1,7 +1,7 @@
 //! `agentd run` against the real binary, with a stand-in model provider on a
 //! local port. Nothing here touches real user data or the network.
 
-mod common;
+use crate::common;
 
 use common::mock::*;
 
@@ -213,7 +213,7 @@ fn a_run_past_its_timeout_stops_with_exit_code_4() {
         says("too late")
     });
     let started = Instant::now();
-    let ran = agentd_run(root.path(), &base, true, &["--model", "local:mock-1", "--timeout", "2s", "--output", "result", "hi"]);
+    let ran = agentd_run(root.path(), &base, true, &["--model", "local:mock-1", "--timeout", "1s", "--output", "result", "hi"]);
     assert_eq!(ran.code, 4, "{}", ran.stderr);
     assert!(started.elapsed() < Duration::from_secs(15), "it did not wait for the model: {:?}", started.elapsed());
     assert!(ran.stderr.contains("--timeout"), "{}", ran.stderr);
@@ -300,7 +300,7 @@ fn a_timeout_through_the_server_stops_the_turn() {
     });
     let _server = Server::start(root.path(), &base);
     let started = Instant::now();
-    let ran = agentd_run(root.path(), &base, true, &["--model", "local:mock-1", "--timeout", "2s", "hi"]);
+    let ran = agentd_run(root.path(), &base, true, &["--model", "local:mock-1", "--timeout", "1s", "hi"]);
     assert_eq!(ran.code, 4, "{}", ran.stderr);
     assert!(started.elapsed() < Duration::from_secs(15), "{:?}", started.elapsed());
 }

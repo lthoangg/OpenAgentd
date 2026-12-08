@@ -133,7 +133,7 @@ pub async fn update(base: &str, current: &str, install_dir: &Path) -> Result<Out
     if target == "unsupported" {
         bail!("no prebuilt agentd release for this platform");
     }
-    let client = reqwest::Client::builder().user_agent(format!("openagentd/{current}")).build()?;
+    let client = appv3_providers::http::client_builder().user_agent(format!("openagentd/{current}")).build()?;
     let latest = latest_version(&client, base).await?;
     if !is_newer(&latest, current) {
         return Ok(Outcome::UpToDate(current.to_string()));
@@ -207,6 +207,8 @@ mod tests {
     /// `/download/v<latest>/`, like GitHub.
     #[cfg(unix)]
     async fn fake_releases(latest: &'static str, archive: Vec<u8>, sha: String) -> String {
+        // Plain HTTP: the client need not read the system's roots (seconds on macOS).
+        appv3_providers::http::skip_system_roots_for_tests();
         use axum::{extract::Path as P, response::Redirect, routing::get, Router};
         let name = archive_name(latest, target_triple());
         let app = Router::new()

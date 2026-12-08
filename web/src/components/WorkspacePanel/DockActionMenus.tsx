@@ -16,8 +16,6 @@ import type { ChangedFileInfo } from './diff-helpers'
 import { copyText } from '@/lib/copy-text'
 import type { CommitAction, GitActions, GitActionsEvent } from './git-actions-state'
 
-export type { CommitActionTarget } from './git-actions-state'
-
 export interface DockActionMenusProps {
   /** The workspace's absolute path: "Copy path" joins the file's path onto it. */
   workspace: string

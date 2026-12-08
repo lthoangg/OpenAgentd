@@ -36,6 +36,17 @@ function Harness({ activeDrawer, onLeft, onRight, onClose }: HarnessProps) {
   return <div data-testid="surface" {...handlers}>surface</div>
 }
 
+/** Renders the surface with `activeDrawer` open and a mock for each callback. */
+function mountSurface(activeDrawer: DrawerId) {
+  const onLeft = mock(() => undefined)
+  const onRight = mock(() => undefined)
+  const onClose = mock(() => undefined)
+  const { getByTestId } = render(
+    <Harness activeDrawer={activeDrawer} onLeft={onLeft} onRight={onRight} onClose={onClose} />,
+  )
+  return { el: getByTestId('surface'), onLeft, onRight, onClose }
+}
+
 function touchEvt(x: number, y: number) {
   return { touches: [{ clientX: x, clientY: y }] }
 }
@@ -59,13 +70,7 @@ describe('useEdgeSwipe', () => {
   })
 
   it('opens the left drawer on an inward swipe from the left edge', () => {
-    const onLeft = mock(() => undefined)
-    const onRight = mock(() => undefined)
-    const onClose = mock(() => undefined)
-    const { getByTestId } = render(
-      <Harness activeDrawer={null} onLeft={onLeft} onRight={onRight} onClose={onClose} />,
-    )
-    const el = getByTestId('surface')
+    const { el, onLeft, onRight, onClose } = mountSurface(null)
     fireEvent.touchStart(el, touchEvt(10, 200))
     fireEvent.touchMove(el, touchEvt(120, 205))
     fireEvent.touchEnd(el)
@@ -76,11 +81,7 @@ describe('useEdgeSwipe', () => {
   })
 
   it('waits for release before committing a full left-edge swipe', () => {
-    const onLeft = mock(() => undefined)
-    const { getByTestId } = render(
-      <Harness activeDrawer={null} onLeft={onLeft} onRight={() => undefined} onClose={() => undefined} />,
-    )
-    const el = getByTestId('surface')
+    const { el, onLeft } = mountSurface(null)
     fireEvent.touchStart(el, touchEvt(8, 200))
     fireEvent.touchMove(el, touchEvt(200, 205))
 
@@ -93,13 +94,7 @@ describe('useEdgeSwipe', () => {
   })
 
   it('opens the right drawer on an inward swipe from the right edge', () => {
-    const onLeft = mock(() => undefined)
-    const onRight = mock(() => undefined)
-    const onClose = mock(() => undefined)
-    const { getByTestId } = render(
-      <Harness activeDrawer={null} onLeft={onLeft} onRight={onRight} onClose={onClose} />,
-    )
-    const el = getByTestId('surface')
+    const { el, onLeft, onRight } = mountSurface(null)
     fireEvent.touchStart(el, touchEvt(392, 200))
     fireEvent.touchMove(el, touchEvt(280, 205))
     fireEvent.touchEnd(el)
@@ -109,13 +104,7 @@ describe('useEdgeSwipe', () => {
   })
 
   it('does NOT open the right drawer while the left drawer is open (mutual exclusion)', () => {
-    const onLeft = mock(() => undefined)
-    const onRight = mock(() => undefined)
-    const onClose = mock(() => undefined)
-    const { getByTestId } = render(
-      <Harness activeDrawer="sidebar" onLeft={onLeft} onRight={onRight} onClose={onClose} />,
-    )
-    const el = getByTestId('surface')
+    const { el, onLeft, onRight } = mountSurface('sidebar')
     // Try a right-edge inward open while the sidebar is open.
     fireEvent.touchStart(el, touchEvt(392, 200))
     fireEvent.touchMove(el, touchEvt(300, 205))
@@ -125,13 +114,7 @@ describe('useEdgeSwipe', () => {
   })
 
   it('closes the open left drawer when swiped back toward its edge', () => {
-    const onLeft = mock(() => undefined)
-    const onRight = mock(() => undefined)
-    const onClose = mock(() => undefined)
-    const { getByTestId } = render(
-      <Harness activeDrawer="sidebar" onLeft={onLeft} onRight={onRight} onClose={onClose} />,
-    )
-    const el = getByTestId('surface')
+    const { el, onLeft, onRight, onClose } = mountSurface('sidebar')
     // Swipe leftward (back toward the left edge) to dismiss.
     fireEvent.touchStart(el, touchEvt(200, 200))
     fireEvent.touchMove(el, touchEvt(80, 205))
@@ -143,12 +126,7 @@ describe('useEdgeSwipe', () => {
   })
 
   it('ignores dominantly-vertical gestures (lets the list scroll)', () => {
-    const onLeft = mock(() => undefined)
-    const onClose = mock(() => undefined)
-    const { getByTestId } = render(
-      <Harness activeDrawer={null} onLeft={onLeft} onRight={() => undefined} onClose={onClose} />,
-    )
-    const el = getByTestId('surface')
+    const { el, onLeft } = mountSurface(null)
     fireEvent.touchStart(el, touchEvt(10, 100))
     fireEvent.touchMove(el, touchEvt(30, 260))
 
@@ -157,12 +135,7 @@ describe('useEdgeSwipe', () => {
 
   describe('edge zone', () => {
     it('starts an open gesture within 20px of the edge', () => {
-      const onLeft = mock(() => undefined)
-      const onRight = mock(() => undefined)
-      const { getByTestId } = render(
-        <Harness activeDrawer={null} onLeft={onLeft} onRight={onRight} onClose={() => undefined} />,
-      )
-      const el = getByTestId('surface')
+      const { el, onLeft, onRight } = mountSurface(null)
       fireEvent.touchStart(el, touchEvt(20, 200))
       fireEvent.touchMove(el, touchEvt(140, 203))
       fireEvent.touchEnd(el)
@@ -175,12 +148,7 @@ describe('useEdgeSwipe', () => {
     })
 
     it('ignores a start 21px or more from the edge', () => {
-      const onLeft = mock(() => undefined)
-      const onRight = mock(() => undefined)
-      const { getByTestId } = render(
-        <Harness activeDrawer={null} onLeft={onLeft} onRight={onRight} onClose={() => undefined} />,
-      )
-      const el = getByTestId('surface')
+      const { el, onLeft, onRight } = mountSurface(null)
       fireEvent.touchStart(el, touchEvt(21, 200))
       fireEvent.touchMove(el, touchEvt(160, 203))
       fireEvent.touchEnd(el)
@@ -270,11 +238,7 @@ describe('useEdgeSwipe', () => {
 
     it('springs to open carrying the finger velocity (progress/s)', () => {
       const settle = spySettle()
-      const onLeft = mock(() => undefined)
-      const { getByTestId } = render(
-        <Harness activeDrawer={null} onLeft={onLeft} onRight={() => undefined} onClose={() => undefined} />,
-      )
-      const el = getByTestId('surface')
+      const { el, onLeft } = mountSurface(null)
       fireTouchAt('touchStart', el, 8, 200, 1000)
       fireTouchAt('touchMove', el, 50, 201, 1020)
       fireTouchAt('touchMove', el, 100, 202, 1040)
@@ -291,10 +255,7 @@ describe('useEdgeSwipe', () => {
 
     it('carries no velocity when the finger rested before lifting', () => {
       const settle = spySettle()
-      const { getByTestId } = render(
-        <Harness activeDrawer={null} onLeft={() => undefined} onRight={() => undefined} onClose={() => undefined} />,
-      )
-      const el = getByTestId('surface')
+      const { el } = mountSurface(null)
       fireTouchAt('touchStart', el, 8, 200, 1000)
       fireTouchAt('touchMove', el, 50, 201, 1020)
       fireTouchAt('touchMove', el, 130, 202, 1040)
@@ -304,11 +265,7 @@ describe('useEdgeSwipe', () => {
 
     it('a close fling springs shut with a falling progress', () => {
       const settle = spySettle()
-      const onClose = mock(() => undefined)
-      const { getByTestId } = render(
-        <Harness activeDrawer="sidebar" onLeft={() => undefined} onRight={() => undefined} onClose={onClose} />,
-      )
-      const el = getByTestId('surface')
+      const { el, onClose } = mountSurface('sidebar')
       fireTouchAt('touchStart', el, 250, 200, 1000)
       fireTouchAt('touchMove', el, 200, 201, 1020)
       fireTouchAt('touchMove', el, 150, 202, 1040)
@@ -321,11 +278,7 @@ describe('useEdgeSwipe', () => {
 
     it('an uncommitted drag springs back to where it began', () => {
       const settle = spySettle()
-      const onLeft = mock(() => undefined)
-      const { getByTestId } = render(
-        <Harness activeDrawer={null} onLeft={onLeft} onRight={() => undefined} onClose={() => undefined} />,
-      )
-      const el = getByTestId('surface')
+      const { el, onLeft } = mountSurface(null)
       fireTouchAt('touchStart', el, 8, 200, 1000)
       fireTouchAt('touchMove', el, 30, 201, 1100)
       fireTouchAt('touchMove', el, 38, 202, 1200)
@@ -337,10 +290,7 @@ describe('useEdgeSwipe', () => {
 
     it('a cancelled gesture springs back instead of freezing mid-drag', () => {
       const settle = spySettle()
-      const { getByTestId } = render(
-        <Harness activeDrawer="sidebar" onLeft={() => undefined} onRight={() => undefined} onClose={() => undefined} />,
-      )
-      const el = getByTestId('surface')
+      const { el } = mountSurface('sidebar')
       fireEvent.touchStart(el, touchEvt(250, 200))
       fireEvent.touchMove(el, touchEvt(230, 201))
       fireEvent.touchCancel(el)
@@ -350,10 +300,7 @@ describe('useEdgeSwipe', () => {
 
     it('never settles a gesture that did not lock to horizontal', () => {
       const settle = spySettle()
-      const { getByTestId } = render(
-        <Harness activeDrawer={null} onLeft={() => undefined} onRight={() => undefined} onClose={() => undefined} />,
-      )
-      const el = getByTestId('surface')
+      const { el } = mountSurface(null)
       fireEvent.touchStart(el, touchEvt(10, 100))
       fireEvent.touchMove(el, touchEvt(30, 260))
       fireEvent.touchEnd(el)
@@ -498,11 +445,7 @@ describe('useEdgeSwipe', () => {
     // Regression: dx=10/dy=14 (~55° off horizontal) used to lock as a
     // horizontal drawer drag, so a thumb arcing while scrolling the Plan
     // panel dragged — and could fling — the drawer closed.
-    const onClose = mock(() => undefined)
-    const { getByTestId } = render(
-      <Harness activeDrawer="actions" onLeft={() => undefined} onRight={() => undefined} onClose={onClose} />,
-    )
-    const el = getByTestId('surface')
+    const { el, onClose } = mountSurface('actions')
     fireEvent.touchStart(el, touchEvt(200, 400))
     fireEvent.touchMove(el, touchEvt(210, 386))
     // The rest of the arc drifts far enough right to commit if locked.
@@ -513,11 +456,7 @@ describe('useEdgeSwipe', () => {
   })
 
   it('ignores multi-touch gestures (pinch / two-finger pan)', () => {
-    const onClose = mock(() => undefined)
-    const { getByTestId } = render(
-      <Harness activeDrawer="actions" onLeft={() => undefined} onRight={() => undefined} onClose={onClose} />,
-    )
-    const el = getByTestId('surface')
+    const { el, onClose } = mountSurface('actions')
     fireEvent.touchStart(el, { touches: [{ clientX: 100, clientY: 200 }, { clientX: 200, clientY: 200 }] })
     fireEvent.touchMove(el, { touches: [{ clientX: 250, clientY: 200 }, { clientX: 350, clientY: 200 }] })
     fireEvent.touchEnd(el)
@@ -526,11 +465,7 @@ describe('useEdgeSwipe', () => {
   })
 
   it('abandons the gesture when a second finger lands mid-swipe', () => {
-    const onClose = mock(() => undefined)
-    const { getByTestId } = render(
-      <Harness activeDrawer="actions" onLeft={() => undefined} onRight={() => undefined} onClose={onClose} />,
-    )
-    const el = getByTestId('surface')
+    const { el, onClose } = mountSurface('actions')
     fireEvent.touchStart(el, touchEvt(100, 200))
     fireEvent.touchMove(el, touchEvt(130, 200))
     fireEvent.touchMove(el, { touches: [{ clientX: 250, clientY: 200 }, { clientX: 300, clientY: 220 }] })
@@ -541,11 +476,7 @@ describe('useEdgeSwipe', () => {
 
   it('does nothing on non-mobile shells', () => {
     mobile = false
-    const onLeft = mock(() => undefined)
-    const { getByTestId } = render(
-      <Harness activeDrawer={null} onLeft={onLeft} onRight={() => undefined} onClose={() => undefined} />,
-    )
-    const el = getByTestId('surface')
+    const { el, onLeft } = mountSurface(null)
     fireEvent.touchStart(el, touchEvt(10, 200))
     fireEvent.touchMove(el, touchEvt(90, 205))
 

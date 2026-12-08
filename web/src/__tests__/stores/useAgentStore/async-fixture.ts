@@ -19,6 +19,7 @@ import { RESYNC_IDLE } from '@/stores/useAgentStore/resync-state'
 import { REPLAY_SETTLED } from '@/stores/useAgentStore/replay-state'
 import { REVERT_LIVE } from '@/stores/useAgentStore/revert-state'
 import { NO_FAILURES } from '@/stores/useAgentStore/failure-state'
+import { historyPage } from '@/__tests__/helpers/stores/history'
 
 // NOTE on isolation: ``mock.module("@/api/client", …)`` below patches
 // Bun's global module registry and ``mock.restore()`` does NOT undo
@@ -51,20 +52,7 @@ export const mockAgentStatus = mock(() =>
   })
 ) as any
 export const mockSessionHistory = mock(() =>
-  Promise.resolve({
-    lead: {
-      id: "lead-sess",
-      agent_name: "lead",
-      title: null,
-      created_at: null,
-      updated_at: null,
-      sub_sessions: [],
-      messages: [],
-    },
-    members: [],
-    has_more: false,
-    next_cursor: null,
-  })
+  Promise.resolve(historyPage())
 ) as any
 export const mockSendDesktopNotification = mock(() => Promise.resolve()) as any
 
@@ -174,20 +162,7 @@ export function resetAsyncStore() {
     })
   )
   mockSessionHistory.mockImplementation(() =>
-    Promise.resolve({
-      lead: {
-        id: "lead-sess",
-        agent_name: "lead",
-        title: null,
-        created_at: null,
-        updated_at: null,
-        sub_sessions: [],
-        messages: [],
-      },
-      members: [],
-      has_more: false,
-      next_cursor: null,
-    })
+    Promise.resolve(historyPage())
   )
   mockSendDesktopNotification.mockImplementation(() => Promise.resolve())
 }

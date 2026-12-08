@@ -7,14 +7,11 @@
  * React throws and the chat view is lost.
  */
 import { afterEach, describe, expect, it, mock } from 'bun:test'
-import type React from 'react'
 import { cleanup, renderHook } from '@testing-library/react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useOverlayState, type UseOverlayStateArgs } from '@/components/AgentChatView/useOverlayState'
+import { queryWrapper } from '@/__tests__/helpers/chatview/overlay-harness'
 
-function wrapper({ children }: { children: React.ReactNode }) {
-  return <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>
-}
+const wrapper = queryWrapper
 
 function args(isMobile: boolean): UseOverlayStateArgs {
   return {

@@ -1,8 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import type { ProviderInfo } from '@/api/client'
-import { ProviderCard } from '@/components/settings/pages/settings.models/ProviderCard'
+import { providerInfo, renderCard } from '@/__tests__/helpers/settings/provider-card'
 
 mock.module('lucide-react', () => new Proxy({}, { get: () => () => null }))
 
@@ -23,7 +22,7 @@ mock.module('@/api/client', () => ({
 }))
 
 function localProvider(overrides: Partial<ProviderInfo> = {}): ProviderInfo {
-  return {
+  return providerInfo({
     id: 'local',
     label: 'Local (OpenAI-compatible)',
     description: 'Ollama, LM Studio, Unsloth Studio, llama.cpp, vLLM.',
@@ -32,32 +31,14 @@ function localProvider(overrides: Partial<ProviderInfo> = {}): ProviderInfo {
       { name: 'LOCALAI_BASE_URL', label: 'Base URL', secret: false, required: true, placeholder: 'http://localhost:11434/v1' },
       { name: 'LOCALAI_API_KEY', label: 'API key (optional)', secret: true, required: false, placeholder: 'Leave blank if the server needs no key' },
     ],
-    saved_credentials: {},
     env_var: 'LOCALAI_API_KEY',
-    env_vars: [],
-    oauth_command: '',
-    docs_url: '',
     is_configured: false,
     is_saved: false,
     is_reachable: null,
-    cached_models: [],
-    visible_models: [],
-    is_disconnected: false,
-    supports_fast_mode: false,
-    public_access: false,
     env_pinned: false,
     stored_credentials: [],
     ...overrides,
-  }
-}
-
-function renderCard(provider: ProviderInfo) {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return render(
-    <QueryClientProvider client={queryClient}>
-      <ProviderCard provider={provider} />
-    </QueryClientProvider>,
-  )
+  })
 }
 
 describe('Local provider card', () => {

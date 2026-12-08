@@ -1,9 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import type { ProviderInfo, StoredCredential } from '@/api/client'
-import { ProviderCard } from '@/components/settings/pages/settings.models/ProviderCard'
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import type { ProviderInfo } from '@/api/client'
 import { useToastStore } from '@/stores/useToastStore'
+import { providerInfo, renderCard, storedCredential as credential } from '@/__tests__/helpers/settings/provider-card'
 
 mock.module('lucide-react', () => new Proxy({}, { get: () => () => null }))
 
@@ -37,15 +36,6 @@ let fetchCalls: FetchCall[] = []
 let testReply: () => Response = () => json({ provider: 'openai', models: ['openai:gpt-5.5'], source: 'provider' })
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
 
-function renderCard(provider: ProviderInfo) {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return render(
-    <QueryClientProvider client={queryClient}>
-      <ProviderCard provider={provider} />
-    </QueryClientProvider>,
-  )
-}
-
 function openMore(label: string): string[] {
   fireEvent.click(screen.getByRole('button', { name: `More actions for ${label}` }))
   return screen.getAllByRole('menuitem').map((item) => item.textContent ?? '')
@@ -55,41 +45,14 @@ function rows(listName: string) {
   return within(screen.getByRole('list', { name: listName })).getAllByRole('listitem')
 }
 
-function credential(overrides: Partial<StoredCredential>): StoredCredential {
-  return {
-    id: 'cred_a',
-    label: 'Personal',
-    disabled: false,
-    kind: 'api_key',
-    hint: '…a1b2',
-    settings: {},
-    status: 'ready',
-    in_use: false,
-    cooldown_until: null,
-    cooldown_reason: null,
-    ...overrides,
-  }
-}
-
-const openai: ProviderInfo = {
+const openai: ProviderInfo = providerInfo({
   id: 'openai',
   label: 'OpenAI',
   description: 'GPT models.',
-  kind: 'api_key',
   credentials: [{ name: 'OPENAI_API_KEY', label: 'API key', placeholder: 'sk-…', secret: true, required: true }],
-  saved_credentials: {},
   env_var: 'OPENAI_API_KEY',
   env_vars: ['OPENAI_API_KEY'],
-  oauth_command: '',
-  docs_url: '',
-  is_configured: true,
-  is_saved: true,
   is_reachable: true,
-  cached_models: [],
-  visible_models: [],
-  is_disconnected: false,
-  supports_fast_mode: false,
-  public_access: false,
   env_pinned: false,
   stored_credentials: [
     credential({ id: 'cred_a', label: 'Personal', hint: '…a1b2', in_use: true }),
@@ -102,7 +65,7 @@ const openai: ProviderInfo = {
       cooldown_until: Math.floor(Date.now() / 1000) + 2 * 3600 + 30,
     }),
   ],
-}
+})
 
 const codex: ProviderInfo = {
   ...openai,

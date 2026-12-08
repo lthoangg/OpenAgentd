@@ -1,7 +1,7 @@
 # Makefile for openagentd
 
-.PHONY: all run dev kill-dev-ports verify verify-quick verify-changed verify-scripts verify-web verify-docs verify-version verify-native verify-cloud verify-shell-core verify-desktop verify-mobile health health-json build-web icons clean clean-stale help
-.PHONY: build-v3 verify-v3 guardrails
+.PHONY: all run dev kill-dev-ports verify verify-quick verify-changed verify-scripts verify-signing verify-web verify-docs verify-version verify-native verify-cloud verify-shell-core verify-desktop verify-mobile health health-json build-web icons clean clean-stale help
+.PHONY: build-v3 verify-v3 guardrails fmt-v3 fmt-shell-core fmt-cloud web-static
 
 # Default target
 all: help
@@ -27,11 +27,21 @@ dev: kill-dev-ports ## Start the v3 backend (:8000) and Vite (:5173) together; P
 build-v3: ## Build optimized OpenAgentd v3 release binary
 	cargo build --release --manifest-path appv3/Cargo.toml -p appv3-cli
 
-verify-v3: ## Check and test all appv3 Rust crates
-	cargo fmt --all --check --manifest-path appv3/Cargo.toml
-	cargo clippy --manifest-path appv3/Cargo.toml --all-targets --locked -- -D warnings
+# Heavy verify steps (builds and test runs) take a machine-wide lock, so
+# verifies in several checkouts run one after another instead of side by
+# side, and use half the cores, so the machine stays usable while they run.
+# CI calls cargo directly and is not capped.
+LOCK := python3 "$(CURDIR)/scripts/machine_lock.py"
+JOBS ?= $(shell n=$$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4); echo $$(( n > 3 ? n / 2 : 2 )))
+export CARGO_BUILD_JOBS := $(JOBS)
+
+# verify_changed.py narrows these to the changed crates and their dependents.
+V3_PACKAGES ?= --workspace
+
+verify-v3: fmt-v3 ## Check and test all appv3 Rust crates
+	$(LOCK) cargo clippy --manifest-path appv3/Cargo.toml $(V3_PACKAGES) --all-targets --locked -- -D warnings
 	@cargo nextest --version >/dev/null 2>&1 || { echo "error: cargo-nextest not found; install it with 'cargo install cargo-nextest --locked' or 'brew install cargo-nextest'"; exit 1; }
-	cargo nextest run --manifest-path appv3/Cargo.toml --all-targets --locked
+	$(LOCK) cargo nextest run --manifest-path appv3/Cargo.toml $(V3_PACKAGES) --locked --test-threads $(JOBS)
 
 kill-dev-ports: ## Stop processes listening on this checkout's dev ports (PORT, WEB_PORT)
 	@command -v lsof >/dev/null 2>&1 || { echo "error: 'lsof' not found"; exit 1; }
@@ -58,12 +68,23 @@ verify: verify-v3 verify-scripts verify-web verify-docs verify-version ## Run th
 # Static checks only, so the pre-push hook can afford to run it every time.
 # The command ACL is here because a missing entry compiles, passes every
 # cargo check, and fails at runtime.
-verify-quick: guardrails verify-docs verify-version ## Fast static checks (seconds): guardrails, secrets, portable tests, docs, versions, cargo fmt, web lint + types; the pre-push hook runs it
+verify-quick: guardrails verify-docs verify-version fmt-v3 fmt-shell-core fmt-cloud web-static ## Fast static checks (seconds): guardrails, secrets, portable tests, docs, versions, cargo fmt, web lint + types; the pre-push hook runs it
 	python3 scripts/check_no_secrets.py
 	python3 scripts/check_portable_tests.py
+
+# Steps that several verify-* targets need. Make runs a prerequisite once per
+# invocation, so `verify-changed` (verify-quick plus the selected targets)
+# formats and lints each surface once.
+fmt-v3:
 	cargo fmt --all --check --manifest-path appv3/Cargo.toml
+
+fmt-shell-core:
 	cd native/shell-core && cargo fmt --check
+
+fmt-cloud:
 	cd native/cloud && cargo fmt --check
+
+web-static:
 	cd web && bun run lint
 	cd web && bun run typecheck
 
@@ -86,13 +107,24 @@ $(SCRIPTS_VENV)/bin/python:
 	python3 -m venv $(SCRIPTS_VENV)
 
 verify-scripts: $(SCRIPTS_VENV)/bin/python ## Test maintainer scripts, installers, and release/workflow contracts
-	$(SCRIPTS_VENV)/bin/python -m pip install -q --disable-pip-version-check pytest pyyaml pillow
-	$(SCRIPTS_VENV)/bin/python -m pytest scripts/tests -q
+	$(SCRIPTS_VENV)/bin/python -m pip install -q --disable-pip-version-check pytest pytest-xdist pyyaml pillow
+	$(LOCK) $(SCRIPTS_VENV)/bin/python -m pytest scripts/tests -q -n 4 --ignore=scripts/tests/test_sign_macos_release.py
 
-verify-web: ## Lint, type-check, and test the web frontend
-	cd web && bun run lint
-	cd web && bun run typecheck
-	cd web && bun test --parallel
+# Signs and packs a real app and DMG (about 20 s, macOS only), so it runs
+# when the signing script changes and before a release, not on every verify.
+verify-signing: $(SCRIPTS_VENV)/bin/python ## Test the macOS release signing script (macOS; verify-changed and releases run it)
+	$(SCRIPTS_VENV)/bin/python -m pip install -q --disable-pip-version-check pytest
+	$(LOCK) $(SCRIPTS_VENV)/bin/python -m pytest scripts/tests/test_sign_macos_release.py -q
+
+# verify_changed.py narrows WEB_TESTS to the tests Bun's --changed picks,
+# and lists the tests that read files from disk (Bun cannot see those
+# dependencies) in WEB_DISK_TESTS.
+WEB_TESTS ?=
+WEB_DISK_TESTS ?=
+
+verify-web: web-static ## Lint, type-check, and test the web frontend
+	cd web && $(LOCK) bun test --parallel=$(JOBS) $(WEB_TESTS)
+	$(if $(strip $(WEB_DISK_TESTS)),cd web && $(LOCK) bun test --parallel=$(JOBS) $(WEB_DISK_TESTS))
 
 verify-docs: ## Validate documentation links, metadata, and repository references
 	python3 scripts/validate_docs.py
@@ -105,26 +137,22 @@ verify-version: ## Verify release-facing versions and release docs stay synchron
 
 verify-native: verify-shell-core verify-cloud verify-desktop verify-mobile ## Run shared-crate, cloud, desktop, and mobile Rust checks (requires native build dependencies)
 
-verify-cloud: ## Format-check, lint, and test the OpenAgentd Cloud protocol crate (vectors, flows, release host pin)
-	cd native/cloud && cargo fmt --check
-	cd native/cloud && cargo clippy --all-targets --all-features -- -D warnings
-	cd native/cloud && cargo test --all-features
+verify-cloud: fmt-cloud ## Format-check, lint, and test the OpenAgentd Cloud protocol crate (vectors, flows, release host pin)
+	cd native/cloud && $(LOCK) cargo clippy --all-targets --all-features -- -D warnings
+	cd native/cloud && $(LOCK) cargo test --all-features -- --test-threads $(JOBS)
 
-verify-shell-core: ## Format-check, lint, and test the Rust crate shared by both native shells (no Tauri deps)
-	cd native/shell-core && cargo fmt --check
-	cd native/shell-core && cargo clippy --all-targets -- -D warnings
-	cd native/shell-core && cargo test
+verify-shell-core: fmt-shell-core ## Format-check, lint, and test the Rust crate shared by both native shells (no Tauri deps)
+	cd native/shell-core && $(LOCK) cargo clippy --all-targets -- -D warnings
+	cd native/shell-core && $(LOCK) cargo test -- --test-threads $(JOBS)
 
 verify-desktop: ## Check, test, and lint the desktop Rust crate
 	python3 scripts/check_tauri_commands.py desktop/src-tauri
-	cd desktop/src-tauri && TAURI_CONFIG="$$(cat tauri.dev.conf.json)" cargo check --locked
-	cd desktop/src-tauri && TAURI_CONFIG="$$(cat tauri.dev.conf.json)" cargo test --locked
-	cd desktop/src-tauri && TAURI_CONFIG="$$(cat tauri.dev.conf.json)" cargo clippy --locked --all-targets -- -D warnings
+	cd desktop/src-tauri && TAURI_CONFIG="$$(cat tauri.dev.conf.json)" $(LOCK) cargo test --locked -- --test-threads $(JOBS)
+	cd desktop/src-tauri && TAURI_CONFIG="$$(cat tauri.dev.conf.json)" $(LOCK) cargo clippy --locked --all-targets -- -D warnings
 
 verify-mobile: ## Check and lint the mobile Rust crate
 	python3 scripts/check_tauri_commands.py mobile/src-tauri
-	cd mobile/src-tauri && TAURI_CONFIG='{"bundle":{"icon":["icons/icon.png"]}}' cargo check --locked
-	cd mobile/src-tauri && TAURI_CONFIG='{"bundle":{"icon":["icons/icon.png"]}}' cargo clippy --locked --all-targets -- -D warnings
+	cd mobile/src-tauri && TAURI_CONFIG='{"bundle":{"icon":["icons/icon.png"]}}' $(LOCK) cargo clippy --locked --all-targets -- -D warnings
 
 health: ## Rank web frontend god files + detect circular imports (text report)
 	python3 -m scripts.codehealth --lang ts

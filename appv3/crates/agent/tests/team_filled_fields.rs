@@ -7,64 +7,21 @@
 use crate::common;
 
 use appv3_agent::loader::ProviderFactory;
-use appv3_agent::manager;
 use appv3_agent::tools::team::TeamTool;
 use appv3_providers::mock::MockProvider;
-use appv3_providers::{ChatMessage, LlmProvider, ProviderError};
-use appv3_tools::denied::DeniedPaths;
-use appv3_tools::{Tool, ToolContext, ToolOutput};
+use appv3_providers::{LlmProvider, ProviderError};
+use appv3_tools::{Tool, ToolContext};
 use serde_json::json;
-use std::path::Path;
 use std::sync::Arc;
 
+use common::lead::{start_lead_in, text, user_texts};
 use common::wait_until;
-
-fn setup_roots(root: &Path) {
-    for (k, d) in [
-        ("OPENAGENTD_DATA_DIR", "data"),
-        ("OPENAGENTD_CONFIG_DIR", "config"),
-        ("OPENAGENTD_STATE_DIR", "state"),
-        ("OPENAGENTD_CACHE_DIR", "cache"),
-        ("OPENAGENTD_WORKSPACE_DIR", "ws"),
-    ] {
-        std::env::set_var(k, root.join(d));
-    }
-    std::env::set_var("HOME", root.join("home"));
-    std::env::set_var("USERPROFILE", root.join("home"));
-    std::env::remove_var("CHAT_WORKSPACE_DIR");
-    std::env::set_var("OPENAGENTD_SHELL_SNAPSHOT", "false");
-    std::fs::create_dir_all(root.join("home")).unwrap();
-    std::fs::create_dir_all(root.join("config")).unwrap();
-    std::fs::write(root.join("config").join("settings.yaml"), "title_generation:\n  enabled: false\n").unwrap();
-    appv3_core::settings::install(appv3_core::settings::Settings::from_env());
-    appv3_core::runtime_settings::save_agent_settings(&appv3_core::runtime_settings::AgentSettings { model: Some("mock:lead".into()), thinking_level: None }).unwrap();
-}
-
-fn text(out: ToolOutput) -> String {
-    match out {
-        ToolOutput::Text(t) => t,
-        other => panic!("expected text, got {other:?}"),
-    }
-}
-
-fn user_texts(mock: &MockProvider) -> Vec<String> {
-    mock.calls
-        .lock()
-        .unwrap()
-        .iter()
-        .flat_map(|(messages, _, _)| messages.iter())
-        .filter_map(|m| match m {
-            ChatMessage::User { content: Some(c), .. } => Some(c.clone()),
-            _ => None,
-        })
-        .collect()
-}
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_call_with_every_field_made_up_still_starts_the_agent() {
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path();
-    setup_roots(root);
+    common::setup_roots_on(root, "mock:lead");
     let lead_mock = Arc::new(MockProvider::new(vec![]));
     let copy_mock = Arc::new(MockProvider::new(vec![MockProvider::text("Found 4 callers."), MockProvider::text("Second copy here.")]));
     let router: Arc<dyn LlmProvider> = Arc::new(common::CopyRouter { lead: lead_mock.clone(), copy: copy_mock.clone() });
@@ -74,30 +31,10 @@ async fn a_call_with_every_field_made_up_still_starts_the_agent() {
         Some(m) if m.starts_with("mock:") => Ok(router.clone()),
         other => Err(ProviderError::Invalid(format!("Invalid model format '{}'. Expected 'provider:model' (e.g. 'zai:glm-5-turbo').", other.unwrap_or("")))),
     });
-    let pool = appv3_db::create_pool(root.join("oad.db")).await.unwrap();
-    manager::init(pool.clone(), factory.clone());
-
-    let dir = root.join("project");
-    std::fs::create_dir_all(&dir).unwrap();
-    let ws = manager::validate_workspace(&dir.display().to_string(), true).unwrap();
-    let id = uuid::Uuid::now_v7();
-    let lead = id.to_string();
-    appv3_db::create_session(&pool, appv3_db::NewSession { id: Some(id), workspace: ws.clone(), model: Some("mock:lead".into()), ..Default::default() }).await.unwrap();
-    manager::get_or_start_agent_session(&ws, Some(&lead)).await.unwrap().expect("agent configured");
-    let ctx = ToolContext {
-        session_id: Some(lead.clone()),
-        agent_name: "code".into(),
-        tool_call_id: "c1".into(),
-        denied: Arc::new(DeniedPaths::new(&dir, Some(lead.clone()))),
-        workspace: Some(ws.clone()),
-        output: None,
-        metadata: Arc::new(std::sync::Mutex::new(serde_json::Map::new())),
-        messages: None,
-    };
-    let call = |args: serde_json::Value| {
-        let (pool, lead, ctx) = (pool.clone(), lead.clone(), ctx.clone());
-        async move { text(TeamTool::new(lead, pool).run(&ctx, args).await.expect("team ran")) }
-    };
+    let row = appv3_db::NewSession { model: Some("mock:lead".into()), ..Default::default() };
+    let team = start_lead_in(root, root.join("project"), factory, row).await;
+    let (pool, lead, ctx) = (team.pool.clone(), team.sid.clone(), team.tool_ctx());
+    let call = |args: serde_json::Value| team.team(args);
 
     // The first agent: a handle it will only get once started, '.' for
     // here, and a profile and a model with no provider, both ignored.

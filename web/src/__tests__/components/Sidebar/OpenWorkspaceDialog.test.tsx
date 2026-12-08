@@ -6,6 +6,7 @@ import { useToastStore } from '@/stores/useToastStore'
 import {
   browseResponse,
   cleanupSidebarHarness,
+  codingSession,
   dialogOpen,
   fx,
   navigate,
@@ -89,7 +90,7 @@ describe('Sidebar workspace trust flow', () => {
 
   it('says nothing when the folder was already in the sidebar', async () => {
     useToastStore.setState({ toasts: [] })
-    fx.sessionsData = [{ id: 'session-1', title: 'Old', agent_name: 'lead', created_at: '2026-05-13T00:00:00Z', updated_at: '2026-05-13T00:00:00Z', mode: 'coding', workspace: '/repo/project' }]
+    fx.sessionsData = [codingSession('session-1', 'Old')]
     const user = userEvent.setup()
     await renderSidebar()
     await user.click(screen.getByRole('button', { name: 'Allow and open' }))

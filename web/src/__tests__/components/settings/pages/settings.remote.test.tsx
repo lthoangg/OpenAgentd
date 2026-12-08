@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
-import { setupServer } from '@/__tests__/msw'
 import type { ReactNode } from 'react'
 
 mock.module('@tanstack/react-router', () => ({
@@ -21,9 +20,9 @@ import type { AppBackendStatus } from '@/lib/app-backend'
 import { queryClient as appQueryClient } from '@/lib/query-client'
 import { cloudPollInterval } from '@/queries/cloud'
 import { queryKeys } from '@/queries/keys'
+import { useSettingsServer } from '@/__tests__/helpers/settings/server'
 
-const server = setupServer()
-let originalFetch: typeof fetch | undefined
+const server = useSettingsServer()
 
 const STATUS_URL = 'http://localhost/api/cloud/status'
 const LOGIN_URL = 'http://localhost/api/cloud/login'
@@ -56,29 +55,17 @@ const PHONE_SIGNER = { device_id: 'phone', fingerprint: '9C02 E1B7', signer: tru
 const PHONE_MEMBER = { ...PHONE_SIGNER, signer: false }
 
 beforeEach(() => {
-  server.listen()
   // A connected page lists this computer and no requests unless a test says so.
   server.use(
     http.get(DEVICES_URL, () => HttpResponse.json([SELF])),
     http.get(PENDING_URL, () => HttpResponse.json([])),
   )
-  originalFetch = globalThis.fetch
-  globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
-    if (typeof input === 'string' && input.startsWith('/')) {
-      return originalFetch?.(`http://localhost${input}`, init) ?? Promise.reject(new Error('fetch unavailable'))
-    }
-    return originalFetch?.(input, init) ?? Promise.reject(new Error('fetch unavailable'))
-  }) as typeof fetch
 })
 
 afterEach(() => {
   cleanup()
   // The names a list shows come from the app's own client.
   appQueryClient.clear()
-  server.resetHandlers()
-  if (originalFetch) globalThis.fetch = originalFetch
-  originalFetch = undefined
-  server.close()
 })
 
 function renderPage() {

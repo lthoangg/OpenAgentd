@@ -4,16 +4,14 @@
  * a bottom sheet. Text the user is selecting keeps the system's own menu.
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
+import { mockPlatform } from '@/__tests__/helpers/comp-am/platform'
 import { readFileSync } from 'node:fs'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 
 import { useFakeTimers } from '../fake-timers'
 
 const platform = { isTauri: false, os: 'macos', isMacOverlay: false }
-mock.module('@/hooks/use-platform', () => ({
-  usePlatform: () => platform,
-  getPlatform: () => platform,
-}))
+mockPlatform(() => platform)
 
 // The shell's commands: a menu or sheet of ours never calls one.
 const shellCalls: unknown[] = []

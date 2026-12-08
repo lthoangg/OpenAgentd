@@ -7,67 +7,26 @@
 
 use crate::common;
 
-use appv3_agent::loader::ProviderFactory;
 use appv3_agent::manager;
-use appv3_agent::tools::team::TeamTool;
 use appv3_providers::mock::MockProvider;
 use appv3_providers::ChatMessage;
-use appv3_tools::denied::DeniedPaths;
-use appv3_tools::{Tool, ToolContext, ToolOutput};
+use appv3_tools::ToolContext;
 use serde_json::json;
 use std::collections::HashSet;
-use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
+use common::lead::start_lead_in;
 use common::wait_until;
 
-fn setup_roots(root: &Path) {
-    for (k, d) in [
-        ("OPENAGENTD_DATA_DIR", "data"),
-        ("OPENAGENTD_CONFIG_DIR", "config"),
-        ("OPENAGENTD_STATE_DIR", "state"),
-        ("OPENAGENTD_CACHE_DIR", "cache"),
-        ("OPENAGENTD_WORKSPACE_DIR", "ws"),
-    ] {
-        std::env::set_var(k, root.join(d));
-    }
-    std::env::set_var("HOME", root.join("home"));
-    std::env::set_var("USERPROFILE", root.join("home"));
-    std::env::remove_var("CHAT_WORKSPACE_DIR");
-    std::env::set_var("OPENAGENTD_SHELL_SNAPSHOT", "false");
-    std::fs::create_dir_all(root.join("home")).unwrap();
-    std::fs::create_dir_all(root.join("config")).unwrap();
-    std::fs::write(root.join("config").join("settings.yaml"), "title_generation:\n  enabled: false\n").unwrap();
-    appv3_core::settings::install(appv3_core::settings::Settings::from_env());
-    appv3_core::runtime_settings::save_agent_settings(&appv3_core::runtime_settings::AgentSettings { model: Some("mock:lead".into()), thinking_level: None }).unwrap();
-}
-
+/// Each user message the lead read, once.
 fn user_texts(mock: &MockProvider) -> Vec<String> {
-    mock.calls
-        .lock()
-        .unwrap()
-        .iter()
-        .flat_map(|(messages, _, _)| messages.iter())
-        .filter_map(|m| match m {
-            ChatMessage::User { content: Some(c), .. } => Some(c.clone()),
-            _ => None,
-        })
-        .collect::<HashSet<_>>()
-        .into_iter()
-        .collect()
+    common::lead::user_texts(mock).into_iter().collect::<HashSet<_>>().into_iter().collect()
 }
 
 fn tool_names(mock: &MockProvider, call: usize) -> Vec<String> {
     let calls = mock.calls.lock().unwrap();
     calls[call].1.clone().unwrap_or_default().iter().filter_map(|t| t["function"]["name"].as_str().map(String::from)).collect()
-}
-
-fn text(out: ToolOutput) -> String {
-    match out {
-        ToolOutput::Text(t) => t,
-        other => panic!("expected text, got {other:?}"),
-    }
 }
 
 async fn status(pool: &appv3_db::DbPool, lead: &str, handle: &str) -> String {
@@ -78,7 +37,7 @@ async fn status(pool: &appv3_db::DbPool, lead: &str, handle: &str) -> String {
 async fn a_lead_delegates_follows_up_interrupts_stops_and_plans() {
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path();
-    setup_roots(root);
+    common::setup_roots_on(root, "mock:lead");
     let block = |name: &str| json!({ "command": common::wait_for_file(&root.join(name), "done") }).to_string();
     let lead_mock = Arc::new(MockProvider::new(vec![]));
     // Every copy runs the lead's model, so one mock answers them all, in the
@@ -96,40 +55,15 @@ async fn a_lead_delegates_follows_up_interrupts_stops_and_plans() {
         MockProvider::tool_call("call_p", "patch", r#"{"patch_text": "*** Begin Patch\n*** Add File: x.txt\n+x\n*** End Patch"}"#),
         MockProvider::text("Could not edit in Plan mode."),
     ]));
-    let factory: ProviderFactory = common::CopyRouter::factory(lead_mock.clone(), copy_mock.clone());
-    let pool = appv3_db::create_pool(root.join("oad.db")).await.unwrap();
-    manager::init(pool.clone(), factory.clone());
-
-    let dir = root.join("project");
-    std::fs::create_dir_all(&dir).unwrap();
-    let ws = manager::validate_workspace(&dir.display().to_string(), true).unwrap();
-    let id = uuid::Uuid::now_v7();
-    let lead = id.to_string();
-    appv3_db::create_session(
-        &pool,
-        appv3_db::NewSession { id: Some(id), workspace: ws.clone(), model: Some("mock:sender".into()), thinking_level: Some("high".into()), ..Default::default() },
-    )
-    .await
-    .unwrap();
-    manager::get_or_start_agent_session(&ws, Some(&lead)).await.unwrap().expect("agent configured");
+    let row = appv3_db::NewSession { model: Some("mock:sender".into()), thinking_level: Some("high".into()), ..Default::default() };
+    let team = start_lead_in(root, root.join("project"), common::CopyRouter::factory(lead_mock.clone(), copy_mock.clone()), row).await;
+    let (pool, lead, dir, ws) = (team.pool.clone(), team.sid.clone(), team.dir.clone(), team.ws.clone());
     let ctx = |mode: &str| {
         let mut meta = serde_json::Map::new();
         meta.insert("interaction_mode".into(), json!(mode));
-        ToolContext {
-            session_id: Some(lead.clone()),
-            agent_name: "code".into(),
-            tool_call_id: "c1".into(),
-            denied: Arc::new(DeniedPaths::new(&dir, Some(lead.clone()))),
-            workspace: Some(ws.clone()),
-            output: None,
-            metadata: Arc::new(std::sync::Mutex::new(meta)),
-            messages: None,
-        }
+        ToolContext { metadata: Arc::new(std::sync::Mutex::new(meta)), ..team.tool_ctx() }
     };
-    let call = |args: serde_json::Value, mode: &'static str| {
-        let (pool, lead, ctx) = (pool.clone(), lead.clone(), ctx(mode));
-        async move { text(TeamTool::new(lead, pool).run(&ctx, args).await.expect("team ran")) }
-    };
+    let call = async |args: serde_json::Value, mode: &'static str| team.team_in(&ctx(mode), args).await;
     let reports = |handle: &'static str| {
         let lead_mock = lead_mock.clone();
         move || user_texts(&lead_mock).into_iter().filter(|t| t.contains(&format!("from {handle} in workspace"))).collect::<Vec<_>>()
@@ -172,7 +106,7 @@ async fn a_lead_delegates_follows_up_interrupts_stops_and_plans() {
     // ── interrupt: the cut-off step reports nothing ──────────────────────
     call(json!({"message": "Check every crate.", "fork": false}), "code").await;
     wait_until("the copy's command to start", || copy_mock.calls.lock().unwrap().len() >= 4).await;
-    tokio::time::sleep(Duration::from_millis(200)).await;
+    tokio::time::sleep(Duration::from_millis(100)).await;
     let interrupted = call(json!({"action": "interrupt", "target": "agent#2", "message": "Only check the API crate."}), "code").await;
     assert!(interrupted.starts_with("agent#2 was interrupted and is now working on your message"), "{interrupted}");
     wait_until("the redirected report", || reports("agent#2")().iter().any(|t| t.contains("redirected report"))).await;
@@ -181,13 +115,13 @@ async fn a_lead_delegates_follows_up_interrupts_stops_and_plans() {
     // ── stop: no report, and a message resumes it ────────────────────────
     call(json!({"message": "Run the slow suite."}), "code").await;
     wait_until("the second copy's command to start", || copy_mock.calls.lock().unwrap().len() >= 6).await;
-    tokio::time::sleep(Duration::from_millis(200)).await;
+    tokio::time::sleep(Duration::from_millis(100)).await;
     let stopped = call(json!({"action": "stop", "target": "agent#3"}), "code").await;
     assert!(stopped.starts_with("agent#3 stopped. It sends no report."), "{stopped}");
     let w2 = appv3_db::get_delegation_by_handle(&pool, &lead, "agent#3").await.unwrap().unwrap();
     let w2_sid = appv3_db::codec::api_uuid(&w2.session_id);
     wait_until("the stopped turn to end", || manager::find_live_session_serving_session(&w2_sid).is_some_and(|s| !s.is_busy())).await;
-    tokio::time::sleep(Duration::from_millis(300)).await;
+    tokio::time::sleep(Duration::from_millis(150)).await;
     assert_eq!(status(&pool, &lead, "agent#3").await, "stopped");
     assert!(reports("agent#3")().is_empty(), "a stopped delegate reported: {:?}", reports("agent#3")());
     let again = call(json!({"action": "stop", "target": "agent#3"}), "code").await;

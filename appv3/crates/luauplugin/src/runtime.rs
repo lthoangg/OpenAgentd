@@ -6,8 +6,7 @@
 
 use crate::host;
 use appv3_plugin_host::{
-    CallResult, CommandCtx, HostState, LoadOptions, LoadedPlugin, Mode, PluginError, Policy, RuntimeKind, Target, ToolCtx, ToolSpec, BLOCKING_CALL_TIMEOUT, BUSY_LIMIT,
-    LOAD_TIMEOUT,
+    CallResult, CommandCtx, HostState, LoadOptions, LoadedPlugin, Mode, PluginError, Policy, RuntimeKind, Target, ToolCtx, ToolSpec, BUSY_LIMIT, LOAD_TIMEOUT,
 };
 use async_trait::async_trait;
 use mlua::{Function, Lua, Table, Value as LuaValue, VmState};
@@ -28,10 +27,13 @@ const DISPOSE_TIMEOUT: Duration = Duration::from_secs(5);
 
 thread_local! {
     static INTERRUPTED: Cell<bool> = const { Cell::new(false) };
+    /// This plugin thread's [`Limits::busy`](appv3_plugin_host::Limits), for the timeout message.
+    static BUSY: Cell<Duration> = const { Cell::new(BUSY_LIMIT) };
 }
 
 fn interrupted_error() -> PluginError {
-    PluginError { name: "TimeoutError".into(), message: format!("plugin ran Luau for more than {} s without yielding; interrupted", BUSY_LIMIT.as_secs()), ..Default::default() }
+    let busy = BUSY.with(Cell::get).as_secs_f64();
+    PluginError { name: "TimeoutError".into(), message: format!("plugin ran Luau for more than {busy} s without yielding; interrupted"), ..Default::default() }
 }
 
 type Reply = Box<dyn FnOnce(Result<CallResult, PluginError>) + Send>;
@@ -54,6 +56,7 @@ pub struct LuauPlugin {
     commands: Vec<String>,
     warnings: Vec<String>,
     tx: mpsc::UnboundedSender<Msg>,
+    blocking_call: Duration,
 }
 
 impl std::fmt::Debug for LuauPlugin {
@@ -73,13 +76,14 @@ impl LuauPlugin {
         let stem = path.file_stem().and_then(|n| n.to_str()).unwrap_or("").to_string();
         let label = opts.sandbox.as_ref().map(|s| s.plugin.clone()).unwrap_or_else(|| stem.clone());
         let policy = opts.sandbox.map(|sb| Policy::new(sb, &path)).transpose()?;
+        let limits = opts.limits;
         let (tx, rx) = mpsc::unbounded_channel();
         let (init_tx, init_rx) = std::sync::mpsc::channel::<Result<Value, String>>();
         let p = path.clone();
         std::thread::Builder::new()
             .name(format!("plugin-luau-{label}"))
             .stack_size(THREAD_STACK)
-            .spawn(move || thread_main(p, label, policy, rx, init_tx))
+            .spawn(move || thread_main(p, label, policy, limits.busy, rx, init_tx))
             .map_err(|e| e.to_string())?;
         let describe = match init_rx.recv_timeout(LOAD_TIMEOUT) {
             Ok(r) => r?,
@@ -89,7 +93,7 @@ impl LuauPlugin {
         let tools = parse_tools(&describe);
         let commands = describe.pointer("/default/commands").and_then(Value::as_array).map(|a| a.iter().filter_map(|c| c.as_str().map(String::from)).collect()).unwrap_or_default();
         let warnings = describe.pointer("/default/warnings").and_then(Value::as_array).map(|a| a.iter().filter_map(|w| w.as_str().map(String::from)).collect()).unwrap_or_default();
-        Ok(Arc::new(LuauPlugin { path, file_name, stem, describe, tools, commands, warnings, tx }))
+        Ok(Arc::new(LuauPlugin { path, file_name, stem, describe, tools, commands, warnings, tx, blocking_call: limits.blocking_call }))
     }
 
     fn send(&self, target: &Target, method: &str, args: &[Value], mode: Mode, reply: Reply) {
@@ -185,11 +189,11 @@ impl LoadedPlugin for LuauPlugin {
                 let _ = tx.send(r);
             }),
         );
-        match rx.recv_timeout(BLOCKING_CALL_TIMEOUT) {
+        match rx.recv_timeout(self.blocking_call) {
             Ok(r) => r,
             Err(std::sync::mpsc::RecvTimeoutError::Timeout) => Err(PluginError {
                 name: "TimeoutError".into(),
-                message: format!("plugin call '{method}' timed out after {} s", BLOCKING_CALL_TIMEOUT.as_secs()),
+                message: format!("plugin call '{method}' timed out after {} s", self.blocking_call.as_secs_f64()),
                 ..Default::default()
             }),
             Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => Err(PluginError::new("plugin runtime has stopped")),
@@ -272,7 +276,15 @@ fn call_result(json: &str) -> Result<CallResult, PluginError> {
     })
 }
 
-fn thread_main(path: PathBuf, label: String, policy: Option<Policy>, mut rx: mpsc::UnboundedReceiver<Msg>, init_tx: std::sync::mpsc::Sender<Result<Value, String>>) {
+fn thread_main(
+    path: PathBuf,
+    label: String,
+    policy: Option<Policy>,
+    busy: Duration,
+    mut rx: mpsc::UnboundedReceiver<Msg>,
+    init_tx: std::sync::mpsc::Sender<Result<Value, String>>,
+) {
+    BUSY.with(|b| b.set(busy));
     let rt = match tokio::runtime::Builder::new_current_thread().enable_all().build() {
         Ok(rt) => rt,
         Err(e) => {
@@ -290,7 +302,7 @@ fn thread_main(path: PathBuf, label: String, policy: Option<Policy>, mut rx: mps
                 beat.set(Instant::now());
             }
         });
-        let (lua, bridge, describe) = match init(&path, &label, policy, last_tick.clone()).await {
+        let (lua, bridge, describe) = match init(&path, &label, policy, busy, last_tick.clone()).await {
             Ok(v) => v,
             Err(e) => {
                 let _ = init_tx.send(Err(e));
@@ -357,12 +369,12 @@ async fn call_bridge<A: mlua::IntoLuaMulti>(lua: &Lua, bridge: &Table, last_tick
     call_result(&out)
 }
 
-async fn init(path: &Path, label: &str, policy: Option<Policy>, last_tick: Rc<Cell<Instant>>) -> Result<(Lua, Table, Value), String> {
+async fn init(path: &Path, label: &str, policy: Option<Policy>, busy: Duration, last_tick: Rc<Cell<Instant>>) -> Result<(Lua, Table, Value), String> {
     let lua = Lua::new();
     lua.set_memory_limit(MEMORY_LIMIT).map_err(|e| e.to_string())?;
     let tick = last_tick.clone();
     lua.set_interrupt(move |_| {
-        if !INTERRUPTED.with(|f| f.get()) && tick.get().elapsed() <= BUSY_LIMIT {
+        if !INTERRUPTED.with(|f| f.get()) && tick.get().elapsed() <= busy {
             return Ok(VmState::Continue);
         }
         INTERRUPTED.with(|f| f.set(true));

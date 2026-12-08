@@ -25,7 +25,7 @@ mock.module('@/lib/backend-switch', () => ({ connectAccountComputer, connectExte
 
 const { openSessionOnServer, sessionServerUnknown } = await import('@/lib/open-on-server')
 const { takePendingSessionOpen, PENDING_OPEN_EVENT } = await import('@/lib/pending-session-open')
-const { markPageUnloading, resetPageUnloading } = await import('@/lib/page-unload')
+const { markPageUnloading, resetPageUnloading } = await import('@/lib/page/unload')
 const { useToastStore } = await import('@/stores/useToastStore')
 const { useServersScreenStore } = await import('@/stores/useServersScreenStore')
 

@@ -310,8 +310,8 @@ mod tests {
         let env: HashMap<String, String> = [("HOME", home.path().to_str().unwrap()), ("PATH", "/usr/bin:/bin")].iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
         let dir = home.path().join("snap");
         let cache: &'static Cache = Box::leak(Box::new(Cache::with_max_age(Duration::ZERO)));
-        // A slow rc: each build takes at least half a second.
-        let prefix = "sleep 0.5;";
+        // A slow rc: each build takes 0.4 s, past the 300 ms a served call may take.
+        let prefix = "sleep 0.4;";
         let first = cache.get(Kind::Bash, &bin, prefix, &env, &[], &dir).await.expect("first build");
         let built_at = std::fs::metadata(&first).unwrap().modified().unwrap();
         let t = Instant::now();

@@ -5,12 +5,13 @@ import { loadLastWorkspace } from '@/utils/workspace'
 import { useToastStore } from '@/stores/useToastStore'
 import {
   cleanupSidebarHarness,
+  codingSession,
   deleteSessionMutate,
-  fx,
   invokeMock,
   navigate,
   renderSidebarForSessions,
   resetSidebarHarness,
+  seedSessions,
   updateSessionTitleMutate,
 } from './harness'
 
@@ -19,18 +20,7 @@ describe('Sidebar workspace trust flow', () => {
   afterEach(cleanupSidebarHarness)
 
   it('opens a coding session in a new desktop window on macOS Command+click', async () => {
-    fx.sessionsData = [
-      {
-        id: 'session-1',
-        title: 'Selected session',
-        agent_name: 'lead',
-        created_at: '2026-05-13T00:00:00Z',
-        updated_at: '2026-05-13T00:00:00Z',
-        mode: 'coding',
-        workspace: '/repo/project',
-      },
-    ]
-    fx.workspaceSessionsData = fx.sessionsData
+    seedSessions(codingSession('session-1', 'Selected session'))
 
     await renderSidebarForSessions()
 
@@ -47,18 +37,7 @@ describe('Sidebar workspace trust flow', () => {
 
   it('renames a session in place from its row', async () => {
     const user = userEvent.setup()
-    fx.sessionsData = [
-      {
-        id: 'session-1',
-        title: 'Old title',
-        agent_name: 'lead',
-        created_at: '2026-05-13T00:00:00Z',
-        updated_at: '2026-05-13T00:00:00Z',
-        mode: 'coding',
-        workspace: '/repo/project',
-      },
-    ]
-    fx.workspaceSessionsData = fx.sessionsData
+    seedSessions(codingSession('session-1', 'Old title'))
 
     await renderSidebarForSessions('session-1')
     await user.click(screen.getByLabelText('More actions for Old title'))
@@ -77,18 +56,7 @@ describe('Sidebar workspace trust flow', () => {
 
   it('trims title edits before submitting', async () => {
     const user = userEvent.setup()
-    fx.sessionsData = [
-      {
-        id: 'session-1',
-        title: 'Old title',
-        agent_name: 'lead',
-        created_at: '2026-05-13T00:00:00Z',
-        updated_at: '2026-05-13T00:00:00Z',
-        mode: 'coding',
-        workspace: '/repo/project',
-      },
-    ]
-    fx.workspaceSessionsData = fx.sessionsData
+    seedSessions(codingSession('session-1', 'Old title'))
 
     await renderSidebarForSessions('session-1')
     await user.dblClick(screen.getByText('Old title'))
@@ -104,18 +72,7 @@ describe('Sidebar workspace trust flow', () => {
 
   it('does not submit empty or cancelled title edits', async () => {
     const user = userEvent.setup()
-    fx.sessionsData = [
-      {
-        id: 'session-1',
-        title: 'Old title',
-        agent_name: 'lead',
-        created_at: '2026-05-13T00:00:00Z',
-        updated_at: '2026-05-13T00:00:00Z',
-        mode: 'coding',
-        workspace: '/repo/project',
-      },
-    ]
-    fx.workspaceSessionsData = fx.sessionsData
+    seedSessions(codingSession('session-1', 'Old title'))
 
     await renderSidebarForSessions('session-1')
     await user.click(screen.getByLabelText('More actions for Old title'))
@@ -135,27 +92,7 @@ describe('Sidebar workspace trust flow', () => {
 
   it('selects another coding session after deleting the current one', async () => {
     const user = userEvent.setup()
-    fx.sessionsData = [
-      {
-        id: 'session-1',
-        title: 'Delete me',
-        agent_name: 'lead',
-        created_at: '2026-05-13T00:00:00Z',
-        updated_at: '2026-05-13T00:00:00Z',
-        mode: 'coding',
-        workspace: '/repo/project',
-      },
-      {
-        id: 'session-2',
-        title: 'Keep me',
-        agent_name: 'lead',
-        created_at: '2026-05-12T00:00:00Z',
-        updated_at: '2026-05-12T00:00:00Z',
-        mode: 'coding',
-        workspace: '/repo/project',
-      },
-    ]
-    fx.workspaceSessionsData = fx.sessionsData
+    seedSessions(codingSession('session-1', 'Delete me'), codingSession('session-2', 'Keep me', {}, '2026-05-12T00:00:00Z'))
 
     await renderSidebarForSessions('session-1')
     await user.click(screen.getByLabelText('More actions for Delete me'))
@@ -175,10 +112,7 @@ describe('Sidebar workspace trust flow', () => {
 
   it('offers Undo after a delete, which cancels it and reopens the session', async () => {
     const user = userEvent.setup()
-    fx.sessionsData = [
-      { id: 'session-1', title: 'Delete me', agent_name: 'lead', created_at: '2026-05-13T00:00:00Z', updated_at: '2026-05-13T00:00:00Z', mode: 'coding', workspace: '/repo/project' },
-    ]
-    fx.workspaceSessionsData = fx.sessionsData
+    seedSessions(codingSession('session-1', 'Delete me'))
     useToastStore.setState({ toasts: [] })
 
     await renderSidebarForSessions('session-1')
@@ -198,10 +132,7 @@ describe('Sidebar workspace trust flow', () => {
 
   it('deletes an idle session at once: no dialog, a toast with Undo that stays ten seconds', async () => {
     const user = userEvent.setup()
-    fx.sessionsData = [
-      { id: 'session-1', title: 'Delete me', agent_name: 'lead', created_at: '2026-05-13T00:00:00Z', updated_at: '2026-05-13T00:00:00Z', mode: 'coding', workspace: '/repo/project' },
-    ]
-    fx.workspaceSessionsData = fx.sessionsData
+    seedSessions(codingSession('session-1', 'Delete me'))
     useToastStore.setState({ toasts: [] })
 
     await renderSidebarForSessions('session-1')
@@ -221,10 +152,7 @@ describe('Sidebar workspace trust flow', () => {
 
   it('asks the server to remove the worktree with its last session, and says what became of it', async () => {
     const user = userEvent.setup()
-    fx.sessionsData = [
-      { id: 'session-1', title: 'Delete me', agent_name: 'lead', created_at: '2026-05-13T00:00:00Z', updated_at: '2026-05-13T00:00:00Z', mode: 'coding', workspace: '/repo/project' },
-    ]
-    fx.workspaceSessionsData = fx.sessionsData
+    seedSessions(codingSession('session-1', 'Delete me'))
     useToastStore.setState({ toasts: [] })
 
     await renderSidebarForSessions('session-1')
@@ -248,10 +176,7 @@ describe('Sidebar workspace trust flow', () => {
 
   it('asks before deleting a session whose agent is still working, since Undo does not restart it', async () => {
     const user = userEvent.setup()
-    fx.sessionsData = [
-      { id: 'session-1', title: 'Delete me', agent_name: 'lead', created_at: '2026-05-13T00:00:00Z', updated_at: '2026-05-13T00:00:00Z', mode: 'coding', workspace: '/repo/project', running: true },
-    ]
-    fx.workspaceSessionsData = fx.sessionsData
+    seedSessions(codingSession('session-1', 'Delete me', { running: true }))
 
     await renderSidebarForSessions('session-1')
     await user.click(screen.getByLabelText('More actions for Delete me'))

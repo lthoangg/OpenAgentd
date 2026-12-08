@@ -34,7 +34,9 @@ use std::time::{Duration, Instant};
 
 pub const EVENT: &str = "workspace_files_changed";
 
-const DEBOUNCE: Duration = Duration::from_millis(300);
+/// Shorter in this crate's unit tests, which wait out one debounce per
+/// change they check.
+const DEBOUNCE: Duration = Duration::from_millis(if cfg!(test) { 50 } else { 300 });
 const MAX_BATCH_WAIT: Duration = Duration::from_secs(2);
 const POLL_INTERVAL: Duration = Duration::from_secs(3);
 /// The registry is one per process, and this crate's unit tests share a
@@ -579,7 +581,10 @@ mod tests {
     const EVENT_WAIT: Duration = Duration::from_secs(60);
 
     async fn wait_for(sub: &mut broadcaster::GlobalSubscription, root: &Path, seen: &mut Vec<Value>, done: impl Fn(&[Value]) -> bool) -> bool {
-        let deadline = tokio::time::Instant::now() + EVENT_WAIT;
+        wait_until(tokio::time::Instant::now() + EVENT_WAIT, sub, root, seen, done).await
+    }
+
+    async fn wait_until(deadline: tokio::time::Instant, sub: &mut broadcaster::GlobalSubscription, root: &Path, seen: &mut Vec<Value>, done: impl Fn(&[Value]) -> bool) -> bool {
         while !done(seen) {
             let Ok(Some(ev)) = tokio::time::timeout_at(deadline, sub.next()).await else { return false };
             if ev.event != EVENT {
@@ -591,6 +596,21 @@ mod tests {
             }
         }
         true
+    }
+
+    /// Writes `rel` again until its change is reported: a watch that was
+    /// just added misses what happens before it is live, and how long that
+    /// takes varies with the machine's load, so no fixed wait fits.
+    async fn write_until_reported(sub: &mut broadcaster::GlobalSubscription, root: &Path, seen: &mut Vec<Value>, rel: &str) -> bool {
+        let deadline = tokio::time::Instant::now() + EVENT_WAIT;
+        while tokio::time::Instant::now() < deadline {
+            std::fs::write(root.join(rel), "x").unwrap();
+            let retry = (tokio::time::Instant::now() + Duration::from_millis(300)).min(deadline);
+            if wait_until(retry, sub, root, seen, |s| reported(s, rel)).await {
+                return true;
+            }
+        }
+        false
     }
 
     fn reported(seen: &[Value], path: &str) -> bool {
@@ -612,12 +632,12 @@ mod tests {
         let mut sub = broadcaster::broadcaster().attach();
         let (ctx, _watcher) = start(root.clone(), backend).unwrap();
         remember(&ctx.aliases, Some("~/alias"));
-        tokio::time::sleep(Duration::from_millis(300)).await;
+        let mut seen = vec![];
+        assert!(write_until_reported(&mut sub, &root, &mut seen, "probe.txt").await, "{backend:?}: the watch never went live: {seen:?}");
 
         std::fs::write(root.join("node_modules/pkg.js"), "x").unwrap();
         std::fs::write(root.join("target/new.o"), "x").unwrap();
         std::fs::write(root.join("top.txt"), "x").unwrap();
-        let mut seen = vec![];
         assert!(wait_for(&mut sub, &root, &mut seen, |s| reported(s, "top.txt")).await, "{backend:?}: no event for top.txt: {seen:?}");
         // A small gitignored directory is listed, so its changes are reported.
         std::fs::write(root.join("build/out.o"), "x").unwrap();
@@ -629,11 +649,8 @@ mod tests {
         // A directory created after start is followed (per-directory backends add a watch).
         std::fs::create_dir_all(root.join("fresh/deeper")).unwrap();
         assert!(wait_for(&mut sub, &root, &mut seen, |s| reported(s, "fresh")).await, "{backend:?}: no event for fresh/: {seen:?}");
-        tokio::time::sleep(Duration::from_millis(500)).await;
-        std::fs::write(root.join("fresh/deeper/new.txt"), "hi").unwrap();
-        assert!(wait_for(&mut sub, &root, &mut seen, |s| reported(s, "fresh/deeper/new.txt")).await, "{backend:?}: new dir not followed: {seen:?}");
+        assert!(write_until_reported(&mut sub, &root, &mut seen, "fresh/deeper/new.txt").await, "{backend:?}: new dir not followed: {seen:?}");
 
-        tokio::time::sleep(Duration::from_millis(500)).await;
         for v in &seen {
             for p in v["paths"].as_array().unwrap() {
                 let p = p.as_str().unwrap();
@@ -651,6 +668,7 @@ mod tests {
     }
 
     #[tokio::test]
+    #[cfg_attr(target_os = "macos", ignore = "macOS always watches recursively; per-directory FSEvents never ships and takes seconds")]
     async fn native_per_directory_backend_reports_changes() {
         exercise(Backend::PerDir).await;
     }
@@ -664,6 +682,7 @@ mod tests {
     /// event, so attaching the watch must move the generation itself: a
     /// listing cached in between would otherwise stay without that file.
     #[tokio::test]
+    #[cfg_attr(target_os = "macos", ignore = "macOS always watches recursively; per-directory FSEvents never ships and takes seconds")]
     async fn per_directory_backend_moves_the_generation_once_a_new_directory_is_watched() {
         let dir = tempfile::tempdir().unwrap();
         let root = dunce::canonicalize(dir.path()).unwrap();

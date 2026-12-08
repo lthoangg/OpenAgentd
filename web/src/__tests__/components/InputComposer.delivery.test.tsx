@@ -3,15 +3,13 @@
  * or stop it and go in its place. Keyboard and the split Send offer all three.
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
+import { mockPlatform } from '@/__tests__/helpers/comp-am/platform'
 import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 let mockOS = 'macos'
 let isMobile = false
-mock.module('@/hooks/use-platform', () => ({
-  usePlatform: () => ({ isTauri: false, os: mockOS, isMacOverlay: false }),
-  getPlatform: () => ({ isTauri: false, os: mockOS, isMacOverlay: false }),
-}))
+mockPlatform(() => ({ isTauri: false, os: mockOS, isMacOverlay: false }))
 mock.module('@/hooks/use-mobile', () => ({ useIsMobile: () => isMobile }))
 
 import { InputComposer } from '@/components/InputComposer'

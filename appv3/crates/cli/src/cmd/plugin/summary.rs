@@ -203,7 +203,7 @@ pub(super) fn load_code(b: &Bundle, scratch: &Path) -> Option<Result<CodeReport,
     appv3_jsplugin::register();
     appv3_luauplugin::register();
     let sandbox = Sandbox { plugin: b.name.clone(), root: b.root.clone(), data_dir: scratch.join(data_dir_name(&b.name)), permissions: Permissions::default() };
-    Some(appv3_plugin_host::load_plugin(code, LoadOptions { sandbox: Some(sandbox) }).map(|p| code_report(p.as_ref())))
+    Some(appv3_plugin_host::load_plugin(code, LoadOptions { sandbox: Some(sandbox), ..Default::default() }).map(|p| code_report(p.as_ref())))
 }
 
 pub(super) fn code_lines(code: &Result<CodeReport, String>) -> Vec<Line> {

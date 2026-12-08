@@ -1,11 +1,9 @@
 /** A phone keeps its own scroll indicator: the desktop thumb never draws there. */
 import { afterEach, describe, expect, it, mock } from 'bun:test'
+import { mockPlatform } from '@/__tests__/helpers/comp-am/platform'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 
-mock.module('@/hooks/use-platform', () => ({
-  usePlatform: () => ({ isTauri: false, os: 'ios', isMacOverlay: false }),
-  getPlatform: () => ({ isTauri: false, os: 'ios', isMacOverlay: false }),
-}))
+mockPlatform(() => ({ isTauri: false, os: 'ios', isMacOverlay: false }))
 mock.module('@/hooks/use-mobile', () => ({ useIsMobile: () => true }))
 
 import { InputComposer } from '@/components/InputComposer'

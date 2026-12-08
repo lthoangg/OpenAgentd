@@ -43,8 +43,9 @@ const TAIL_BYTES: usize = 64 * 1024;
 pub const TAIL_LINES: usize = 40;
 const TAIL_CHARS: usize = 8_000;
 /// How long output is still read after the command itself ended: a process
-/// it left behind may hold the pipe open for ever.
-const READER_GRACE: Duration = Duration::from_secs(1);
+/// it left behind may hold the pipe open for ever. This crate's unit tests
+/// wait less for a test that leaves one behind.
+const READER_GRACE: Duration = if cfg!(test) { Duration::from_millis(300) } else { Duration::from_secs(1) };
 
 /// A background command, as started.
 #[derive(Clone, Debug, PartialEq)]
@@ -836,8 +837,8 @@ mod tests {
             }
         });
         let d = tempfile::tempdir().unwrap();
-        let script = "echo started; sleep 1.2; echo done";
-        let job = start(sh(script), Start { wait: true, check_in: Some(Duration::from_millis(250)), ..spec("s-check-in", d.path(), script) }).unwrap();
+        let script = "echo started; sleep 0.7; echo done";
+        let job = start(sh(script), Start { wait: true, check_in: Some(Duration::from_millis(200)), ..spec("s-check-in", d.path(), script) }).unwrap();
         let e = ended(&job).await;
         assert_eq!((e.end, e.code, e.tail.as_str()), (End::Exited, Some(0), "started\ndone"), "the command ran to its end");
         let seen = SEEN.lock().unwrap().clone();

@@ -226,7 +226,7 @@ fn load_code(b: &Bundle) -> Code {
     let Some(path) = &b.code else { return Code::failed(vec![]) };
     let label = code_label(path);
     let sandbox = Sandbox { plugin: b.name.clone(), root: b.root.clone(), data_dir: b.data_dir.clone(), permissions: b.permissions.clone() };
-    let js = match appv3_plugin_host::load_plugin(path, LoadOptions { sandbox: Some(sandbox) }) {
+    let js = match appv3_plugin_host::load_plugin(path, LoadOptions { sandbox: Some(sandbox), ..Default::default() }) {
         Ok(js) => js,
         Err(e) => {
             tracing::warn!("plugin_code_failed plugin={} error={}", b.name, e);

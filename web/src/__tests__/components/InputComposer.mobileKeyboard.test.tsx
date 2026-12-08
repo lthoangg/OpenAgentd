@@ -3,12 +3,10 @@
  * drop the soft keyboard after every message.
  */
 import { afterEach, describe, expect, it, mock } from 'bun:test'
+import { mockPlatform } from '@/__tests__/helpers/comp-am/platform'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 
-mock.module('@/hooks/use-platform', () => ({
-  usePlatform: () => ({ isTauri: true, os: 'ios', isMacOverlay: false }),
-  getPlatform: () => ({ isTauri: true, os: 'ios', isMacOverlay: false }),
-}))
+mockPlatform(() => ({ isTauri: true, os: 'ios', isMacOverlay: false }))
 mock.module('@/hooks/use-mobile', () => ({ useIsMobile: () => true, MOBILE_QUERY: '(max-width: 767px)' }))
 
 import { InputComposer } from '@/components/InputComposer'

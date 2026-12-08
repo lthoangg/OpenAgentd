@@ -70,14 +70,14 @@ oauth-done = 5
 "components -> tray" = 1
 "hooks -> components" = 2
 "hooks -> oauth-done" = 1
-"lib -> components" = 2
+"lib -> components" = 1
 "lib -> island" = 1
 "lib -> pet" = 1
 "lib -> tray" = 1
 "queries -> components" = 1
 "queries -> lib" = 10
 "queries -> stores" = 4
-"stores -> components" = 4
+"stores -> components" = 3
 "stores -> hooks" = 1
 "stores -> lib" = 11
 "utils -> components" = 2
@@ -88,4 +88,4 @@ oauth-done = 5
 # (over 40 warns). These were already wider; the number may only go down.
 [folders]
 "web/src/lib" = 105
-"web/src/components" = 76
+"web/src/components" = 74

@@ -42,7 +42,7 @@ import { accountBridgeDeviceId, accountComputerTitle, getAppBackendStatus } from
 import { apiBaseUrl } from '@/api/base-url'
 import { connectAccountComputer, landOnSwitchedBackend, normalizeServerBaseUrl, reloadForBackendSwitch, reloadOntoMovedBridge } from '@/lib/backend-switch'
 import { sessionOpensSettled, sessionServerOpenInFlight } from '@/lib/open-on-server'
-import { markPageUnloading, pageUnloading, resetPageUnloading } from '@/lib/page-unload'
+import { markPageUnloading, pageUnloading, resetPageUnloading } from '@/lib/page/unload'
 import { noteShellResume, watchShellResume } from '@/lib/shell-resume'
 import { queryClient } from '@/lib/query-client'
 import { queryKeys } from '@/queries/keys'

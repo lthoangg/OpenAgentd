@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { cleanupSidebarHarness, fx, renderSidebarWithProps, resetSidebarHarness } from './harness'
+import { cleanupSidebarHarness, fx, renderSidebarWithProps, resetSidebarHarness, seedSessions } from './harness'
 
 describe('Sidebar workspace trust flow', () => {
   beforeEach(resetSidebarHarness)
@@ -42,8 +42,7 @@ describe('Sidebar workspace trust flow', () => {
 
     it('offers Locate folder… only on a missing workspace', async () => {
       const user = userEvent.setup()
-      fx.sessionsData = []
-      fx.workspaceSessionsData = fx.sessionsData
+      seedSessions()
       serve(false, [])
       await renderSidebarWithProps({ workspace: '/repo/agentd' })
       await user.click(await waitFor(() => screen.getByLabelText('Actions for agentd')))
@@ -53,8 +52,7 @@ describe('Sidebar workspace trust flow', () => {
     it('picks the new folder, shows what moves (and the merge), then moves it', async () => {
       const user = userEvent.setup()
       fx.isTauri = false
-      fx.sessionsData = []
-      fx.workspaceSessionsData = fx.sessionsData
+      seedSessions()
       const calls: Array<{ url: string; body: unknown }> = []
       serve(true, calls)
       localStorage.setItem('oa-coding-workspaces', JSON.stringify([{ id: 'main', path: '/repo/agentd', createdAt: '2026-05-01T00:00:00Z' }]))

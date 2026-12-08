@@ -5,6 +5,8 @@ edition.workspace = true
 license.workspace = true
 # Two binaries (`agentd` and the `openagentd` alias), so `cargo run` needs a default.
 default-run = "agentd"
+# One integration test binary: see tests/main.rs.
+autotests = false
 
 [features]
 # Terminal restore on reattach; see appv3-terminal's `vt-mirror`. Build
@@ -18,9 +20,11 @@ path = "src/main.rs"
 
 # The pre-rename name, kept as a forwarding alias so existing installs,
 # scripts, and `openagentd upgrade` from older releases keep working.
+# It has no tests, so it is not built as a test binary.
 [[bin]]
 name = "openagentd"
 path = "src/bin/openagentd.rs"
+test = false
 
 [dependencies]
 dunce.workspace = true
@@ -73,6 +77,10 @@ windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Storage
 [dev-dependencies]
 # The fake cloud of native/cloud/tests (tests/cloud_join.rs) frames its relay sockets with it.
 futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
+
+[[test]]
+name = "integration"
+path = "tests/main.rs"
 
 [lints]
 workspace = true

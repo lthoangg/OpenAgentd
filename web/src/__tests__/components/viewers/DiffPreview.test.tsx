@@ -12,27 +12,13 @@
  * lines.
  */
 import { afterEach, describe, expect, it, mock } from 'bun:test'
+import { iconStubs } from '@/__tests__/helpers/comp-nz/icons'
 import { cleanup, render } from '@testing-library/react'
 
-const Icon = () => null
 // Named, not a Proxy: DiffPreview is imported after this mock, and Bun reads
 // named imports off the mocked module's keys.
-mock.module('lucide-react', () => ({
-  MoreHorizontal: Icon, SlidersHorizontal: Icon, Check: Icon, ChevronDown: Icon, ChevronLeft: Icon, ChevronRight: Icon, ChevronUp: Icon,
-  Copy: Icon, Download: Icon, ExternalLink: Icon, WrapText: Icon, File: Icon, FileHeadphone: Icon, FileText: Icon,
-  Folder: Icon, FolderOpen: Icon, GitCompare: Icon, Loader2: Icon, Plus: Icon,
-  Pencil: Icon, RefreshCw: Icon, RotateCcw: Icon, Search: Icon,
-  TerminalSquare: Icon, Eraser: Icon, Undo2: Icon, X: Icon,
-  AlertCircle: Icon, FileVideo: Icon, ImageOff: Icon, Maximize2: Icon, Columns2: Icon, Rows2: Icon,
-}))
+mock.module('lucide-react', iconStubs)
 mock.module('@/hooks/useReducedMotion', () => ({ useReducedMotion: () => false }))
-mock.module('framer-motion', () => ({
-  motion: {
-    aside: ({ children, className }: { children: React.ReactNode; className?: string }) => (
-      <aside className={className}>{children}</aside>
-    ),
-  },
-}))
 
 afterEach(cleanup)
 

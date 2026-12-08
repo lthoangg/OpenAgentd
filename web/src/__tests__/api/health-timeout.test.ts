@@ -3,16 +3,13 @@
  * relay link is down answers 503 `link_down`; a hung one answers nothing), so
  * the health query fails and the "Can't reach … · Retrying…" banner shows.
  */
-import { afterEach, describe, expect, it, mock } from 'bun:test'
+import { describe, expect, it, mock } from 'bun:test'
 
 import { ApiValidationError } from '@/api/client/_shared'
 import { HEALTH_TIMEOUT_MS, health, healthWithin } from '@/api/client/misc'
+import { restoreFetchAfterEach } from '@/__tests__/helpers/rest/fetch'
 
-const originalFetch = globalThis.fetch
-
-afterEach(() => {
-  globalThis.fetch = originalFetch
-})
+restoreFetchAfterEach()
 
 /** A fetch that never answers, and rejects like the platform when its signal aborts. */
 function hangingFetch() {

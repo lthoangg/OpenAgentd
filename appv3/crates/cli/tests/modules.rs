@@ -3,7 +3,7 @@
 //! here touches real user data.
 #![cfg(unix)]
 
-mod common;
+use crate::common;
 
 use common::{free_port, sandbox};
 use serde_json::Value;

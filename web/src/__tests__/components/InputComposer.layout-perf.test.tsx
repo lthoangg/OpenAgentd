@@ -22,6 +22,7 @@
  * not a motion element.
  */
 import { describe, it, expect, afterEach, mock } from 'bun:test'
+import { mockPlatform } from '@/__tests__/helpers/comp-am/platform'
 import type React from 'react'
 
 /** Props captured from every rendered `motion.*` element, in render order. */
@@ -57,10 +58,7 @@ mock.module('framer-motion', () => ({
 }))
 
 mock.module('@/hooks/use-mobile', () => ({ useIsMobile: () => false }))
-mock.module('@/hooks/use-platform', () => ({
-  usePlatform: () => ({ isTauri: false, os: 'macos', isMacOverlay: false }),
-  getPlatform: () => ({ isTauri: false, os: 'macos', isMacOverlay: false }),
-}))
+mockPlatform(() => ({ isTauri: false, os: 'macos', isMacOverlay: false }))
 
 const { render, cleanup } = await import('@testing-library/react')
 const { InputComposer } = await import('@/components/InputComposer')

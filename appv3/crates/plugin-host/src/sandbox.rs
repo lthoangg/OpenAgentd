@@ -20,6 +20,7 @@ use std::cell::OnceCell;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock, RwLock};
+use std::time::Duration;
 
 /// Decides whether the plugin bundle named by the first argument may use the
 /// credentials of the provider named by the second.
@@ -125,6 +126,23 @@ pub const SANDBOX_KEY: &str = "$sandbox";
 pub struct LoadOptions {
     /// `None`: a v1 single-file plugin, unrestricted as today.
     pub sandbox: Option<Sandbox>,
+    pub limits: Limits,
+}
+
+/// How long plugin code may run before the runtime gives up on it. The
+/// host always loads with the defaults; tests shorten them.
+#[derive(Debug, Clone, Copy)]
+pub struct Limits {
+    /// Longest code may run on its worker thread without yielding.
+    pub busy: Duration,
+    /// Longest a synchronous `call_blocking` waits for a reply.
+    pub blocking_call: Duration,
+}
+
+impl Default for Limits {
+    fn default() -> Self {
+        Self { busy: crate::BUSY_LIMIT, blocking_call: crate::BLOCKING_CALL_TIMEOUT }
+    }
 }
 
 /// The limits a plugin bundle's code runs under.

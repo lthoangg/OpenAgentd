@@ -3,6 +3,7 @@ import { runInNewContext } from "node:vm"
 import { act, render, screen, cleanup, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import "@testing-library/jest-dom"
+import type { ComponentProps } from "react"
 import { MCPAppResult } from "@/components/MCPAppResult"
 import { FRAME_KEYS_NS } from "@/lib/keyboard/frames"
 
@@ -55,7 +56,24 @@ mock.module("@/api/client", () => ({
   updateMcpAppStorage,
 }))
 
+type App = ComponentProps<typeof MCPAppResult>["mcpApp"]
 
+/** An app whose page arrives inline with the tool result. */
+const INLINE_APP = {
+  tool: "create_view",
+  resourceUri: "ui://excalidraw/mcp-app.html",
+  html: "<html><body>mcp app</body></html>",
+  mimeType: "text/html;profile=mcp-app",
+} satisfies App
+
+/** An app whose page is stored by the server and loaded from an issued address. */
+const STORED_APP = { server: "canvas", tool: "exec", resourceUri: "ui://canvas/app.html", html_sha256: "a".repeat(64) } satisfies App
+
+/** The ids of a result shown inside a session. */
+const IN_SESSION = { sessionId: "session-1", toolCallId: "tool-call-1" }
+
+const renderApp = (mcpApp: App = INLINE_APP, ids: { sessionId?: string; toolCallId?: string } = {}) =>
+  render(<MCPAppResult {...ids} mcpApp={mcpApp} />)
 
 describe("MCPAppResult", () => {
   beforeEach(() => {
@@ -78,13 +96,7 @@ describe("MCPAppResult", () => {
   })
 
   it("waits a moment after the app is initialized before sending tool data", async () => {
-    render(
-      <MCPAppResult
-        sessionId="session-1"
-        toolCallId="tool-call-1"
-        mcpApp={{ server: "canvas", tool: "exec", resourceUri: "ui://canvas/app.html", html_sha256: "a".repeat(64), tool_input: { code: "draw()" } }}
-      />,
-    )
+    renderApp({ ...STORED_APP, tool_input: { code: "draw()" } }, IN_SESSION)
     await waitFor(() => expect(bridgeInstances[0]?.connect).toHaveBeenCalled())
 
     // An app that attaches its handlers after it initializes would miss them.
@@ -96,13 +108,7 @@ describe("MCPAppResult", () => {
   })
 
   it("passes the app's storage writes to the backend in order, as one request", async () => {
-    render(
-      <MCPAppResult
-        sessionId="session-1"
-        toolCallId="tool-call-1"
-        mcpApp={{ server: "canvas", tool: "exec", resourceUri: "ui://canvas/app.html", html_sha256: "a".repeat(64) }}
-      />,
-    )
+    renderApp(STORED_APP, IN_SESSION)
     await waitFor(() => expect(document.body.querySelector("iframe")?.getAttribute("src")).toBe("about:blank?frame=ticket-1"))
     const iframe = document.body.querySelector("iframe") as HTMLIFrameElement
     const fromApp = (data: unknown, source: MessageEventSource | null = iframe.contentWindow) =>
@@ -215,26 +221,14 @@ describe("MCPAppResult", () => {
     issueMcpAppFrameUrl.mockImplementation(async () => {
       throw new Error("MCP app page not found.")
     })
-    render(
-      <MCPAppResult
-        sessionId="session-1"
-        toolCallId="tool-call-1"
-        mcpApp={{ server: "canvas", tool: "exec", resourceUri: "ui://canvas/app.html", html_sha256: "a".repeat(64) }}
-      />,
-    )
+    renderApp(STORED_APP, IN_SESSION)
 
     expect(await screen.findByText("MCP app bridge error: MCP app page not found.")).toBeTruthy()
     expect(document.body.querySelector("iframe")?.getAttribute("src")).toBeNull()
   })
 
   it("passes what the app reports for the model to the backend, keeping only the newest while one is sent", async () => {
-    render(
-      <MCPAppResult
-        sessionId="session-1"
-        toolCallId="tool-call-1"
-        mcpApp={{ server: "canvas", tool: "exec", resourceUri: "ui://canvas/app.html", html_sha256: "a".repeat(64) }}
-      />,
-    )
+    renderApp(STORED_APP, IN_SESSION)
     await waitFor(() => expect(bridgeInstances[0]?.connect).toHaveBeenCalled())
 
     let finishFirst: () => void = () => undefined
@@ -260,16 +254,7 @@ describe("MCPAppResult", () => {
   it("routes open-link requests through openExternalUrl so Tauri shells open the system browser", async () => {
     const openSpy = spyOn(window, "open").mockImplementation(() => null)
 
-    render(
-      <MCPAppResult
-        mcpApp={{
-          tool: "create_view",
-          resourceUri: "ui://excalidraw/mcp-app.html",
-          html: "<html><body>mcp app</body></html>",
-          mimeType: "text/html;profile=mcp-app",
-        }}
-      />,
-    )
+    renderApp()
 
     await waitFor(() => expect(bridgeInstances[0]?.connect).toHaveBeenCalled())
     await act(async () => {
@@ -285,16 +270,7 @@ describe("MCPAppResult", () => {
   it("refuses to open links that are not http or https", async () => {
     const openSpy = spyOn(window, "open").mockImplementation(() => null)
 
-    render(
-      <MCPAppResult
-        mcpApp={{
-          tool: "create_view",
-          resourceUri: "ui://excalidraw/mcp-app.html",
-          html: "<html><body>mcp app</body></html>",
-          mimeType: "text/html;profile=mcp-app",
-        }}
-      />,
-    )
+    renderApp()
 
     await waitFor(() => expect(bridgeInstances[0]?.connect).toHaveBeenCalled())
     for (const url of ["file:///etc/passwd", "javascript:alert(1)", "myapp://open?x=1", "not a url"]) {
@@ -307,20 +283,13 @@ describe("MCPAppResult", () => {
   })
 
   it("renders MCP app HTML from srcdoc so production shells avoid blob/data frame quirks", async () => {
-    render(
-      <MCPAppResult
-        mcpApp={{
-          tool: "create_view",
-          resourceUri: "ui://excalidraw/mcp-app.html",
-          html: "<html><body>mcp app</body></html>",
-          mimeType: "text/html;profile=mcp-app",
-          resourceMeta: { ui: { prefersBorder: true, permissions: { clipboardWrite: true } } },
-          toolMeta: { resourceUri: "ui://excalidraw/mcp-app.html" },
-          tool_input: { title: "diagram" },
-          result: { content: [{ type: "text", text: "Draw a diagram" }] },
-        }}
-      />,
-    )
+    renderApp({
+      ...INLINE_APP,
+      resourceMeta: { ui: { prefersBorder: true, permissions: { clipboardWrite: true } } },
+      toolMeta: { resourceUri: "ui://excalidraw/mcp-app.html" },
+      tool_input: { title: "diagram" },
+      result: { content: [{ type: "text", text: "Draw a diagram" }] },
+    })
 
     await waitFor(() => expect(document.body.querySelector("iframe")?.getAttribute("srcdoc")).toContain("mcp app"))
 
@@ -337,16 +306,7 @@ describe("MCPAppResult", () => {
   })
 
   it("syncs theme changes to the MCP app bridge", async () => {
-    render(
-      <MCPAppResult
-        mcpApp={{
-          tool: "create_view",
-          resourceUri: "ui://excalidraw/mcp-app.html",
-          html: "<html><body>mcp app</body></html>",
-          mimeType: "text/html;profile=mcp-app",
-        }}
-      />,
-    )
+    renderApp()
 
     await waitFor(() => expect(bridgeInstances[0]?.connect).toHaveBeenCalled())
     bridgeInstances[0]?.setHostContext.mockClear()
@@ -360,24 +320,17 @@ describe("MCPAppResult", () => {
   })
 
   it("applies resource CSP domains for externally loaded MCP app modules", async () => {
-    render(
-      <MCPAppResult
-        mcpApp={{
-          tool: "create_view",
-          resourceUri: "ui://excalidraw/mcp-app.html",
-          html: "<html><body>mcp app</body></html>",
-          mimeType: "text/html;profile=mcp-app",
-          resourceMeta: {
-            ui: {
-              csp: {
-                resourceDomains: ["https://esm.sh"],
-                connectDomains: ["https://esm.sh"],
-              },
-            },
+    renderApp({
+      ...INLINE_APP,
+      resourceMeta: {
+        ui: {
+          csp: {
+            resourceDomains: ["https://esm.sh"],
+            connectDomains: ["https://esm.sh"],
           },
-        }}
-      />,
-    )
+        },
+      },
+    })
 
     await waitFor(() => expect(document.body.querySelector("iframe")?.getAttribute("srcdoc")).toContain("mcp app"))
 
@@ -387,23 +340,16 @@ describe("MCPAppResult", () => {
   })
 
   it("drops declared CSP domains that could add their own policy directives", async () => {
-    render(
-      <MCPAppResult
-        mcpApp={{
-          tool: "create_view",
-          resourceUri: "ui://excalidraw/mcp-app.html",
-          html: "<html><body>mcp app</body></html>",
-          mimeType: "text/html;profile=mcp-app",
-          resourceMeta: {
-            ui: {
-              csp: {
-                connectDomains: ["https://ok.example", "https://a.example; script-src *", "'unsafe-eval'", "https://b.example https://c.example"],
-              },
-            },
+    renderApp({
+      ...INLINE_APP,
+      resourceMeta: {
+        ui: {
+          csp: {
+            connectDomains: ["https://ok.example", "https://a.example; script-src *", "'unsafe-eval'", "https://b.example https://c.example"],
           },
-        }}
-      />,
-    )
+        },
+      },
+    })
 
     await waitFor(() => expect(document.body.querySelector("iframe")?.getAttribute("srcdoc")).toContain("mcp app"))
 
@@ -433,13 +379,7 @@ describe("MCPAppResult", () => {
   })
 
   it("gives the app a localStorage that starts from what was kept and reports each write", async () => {
-    render(
-      <MCPAppResult
-        sessionId="session-1"
-        toolCallId="tool-call-1"
-        mcpApp={{ server: "canvas", tool: "exec", resourceUri: "ui://canvas/app.html", html_sha256: "a".repeat(64) }}
-      />,
-    )
+    renderApp(STORED_APP, IN_SESSION)
     await waitFor(() => expect(issueMcpAppFrameUrl).toHaveBeenCalled())
     const head = (issueMcpAppFrameUrl.mock.calls[0][0] as { head: string }).head
     const shim = head.slice(head.indexOf("<script>") + "<script>".length, head.indexOf("</script>"))
@@ -490,16 +430,7 @@ describe("MCPAppResult", () => {
 
   it("leaves fullscreen when the focused app forwards Escape", async () => {
     const user = userEvent.setup()
-    render(
-      <MCPAppResult
-        mcpApp={{
-          tool: "create_view",
-          resourceUri: "ui://excalidraw/mcp-app.html",
-          html: "<html><body>mcp app</body></html>",
-          mimeType: "text/html;profile=mcp-app",
-        }}
-      />,
-    )
+    renderApp()
     await user.click(screen.getByRole("button", { name: "Open create_view fullscreen" }))
     expect(screen.getByRole("dialog", { name: "create_view fullscreen MCP app" })).toBeTruthy()
     const iframe = document.body.querySelector("iframe") as HTMLIFrameElement
@@ -514,18 +445,11 @@ describe("MCPAppResult", () => {
   })
 
   it("starts the bridge transport before loading app HTML so app initialization is not missed", async () => {
-    render(
-      <MCPAppResult
-        mcpApp={{
-          tool: "create_view",
-          resourceUri: "ui://excalidraw/mcp-app.html",
-          html: "<html><body>mcp app</body></html>",
-          mimeType: "text/html;profile=mcp-app",
-          tool_input: { title: "diagram" },
-          result: { content: [{ type: "text", text: "Draw a diagram" }] },
-        }}
-      />,
-    )
+    renderApp({
+      ...INLINE_APP,
+      tool_input: { title: "diagram" },
+      result: { content: [{ type: "text", text: "Draw a diagram" }] },
+    })
 
     await waitFor(() => expect(bridgeInstances[0]?.connect).toHaveBeenCalled())
 
@@ -541,16 +465,7 @@ describe("MCPAppResult", () => {
 
   it("lets users open MCP apps fullscreen from inline mode", async () => {
     const user = userEvent.setup()
-    render(
-      <MCPAppResult
-        mcpApp={{
-          tool: "create_view",
-          resourceUri: "ui://excalidraw/mcp-app.html",
-          html: "<html><body>mcp app</body></html>",
-          mimeType: "text/html;profile=mcp-app",
-        }}
-      />,
-    )
+    renderApp()
 
     await user.click(screen.getByRole("button", { name: "Open create_view fullscreen" }))
 
@@ -562,16 +477,7 @@ describe("MCPAppResult", () => {
   })
 
   it("allows MCP apps to request fullscreen edit mode", async () => {
-    render(
-      <MCPAppResult
-        mcpApp={{
-          tool: "create_view",
-          resourceUri: "ui://excalidraw/mcp-app.html",
-          html: "<html><body>mcp app</body></html>",
-          mimeType: "text/html;profile=mcp-app",
-        }}
-      />,
-    )
+    renderApp()
 
     await waitFor(() => expect(bridgeInstances[0]?.connect).toHaveBeenCalled())
     let result: { mode: string } | undefined
@@ -587,16 +493,7 @@ describe("MCPAppResult", () => {
   })
 
   it("uses the full viewport in fullscreen mode with safe-area padding on mobile shells", async () => {
-    render(
-      <MCPAppResult
-        mcpApp={{
-          tool: "create_view",
-          resourceUri: "ui://excalidraw/mcp-app.html",
-          html: "<html><body>mcp app</body></html>",
-          mimeType: "text/html;profile=mcp-app",
-        }}
-      />,
-    )
+    renderApp()
 
     await waitFor(() => expect(bridgeInstances[0]?.connect).toHaveBeenCalled())
     await act(async () => {
@@ -628,16 +525,7 @@ describe("MCPAppResult", () => {
 
   it("keeps the same iframe mounted when closing fullscreen", async () => {
     const user = userEvent.setup()
-    render(
-      <MCPAppResult
-        mcpApp={{
-          tool: "create_view",
-          resourceUri: "ui://excalidraw/mcp-app.html",
-          html: "<html><body>mcp app</body></html>",
-          mimeType: "text/html;profile=mcp-app",
-        }}
-      />,
-    )
+    renderApp()
 
     await waitFor(() => expect(bridgeInstances[0]?.connect).toHaveBeenCalled())
     const iframe = document.body.querySelector("iframe")
@@ -652,19 +540,7 @@ describe("MCPAppResult", () => {
   })
 
   it("forwards app tool calls with artifact binding for backend same-server authorization", async () => {
-    render(
-      <MCPAppResult
-        sessionId="session-1"
-        toolCallId="tool-call-1"
-        mcpApp={{
-          server: "excalidraw",
-          tool: "create_view",
-          resourceUri: "ui://excalidraw/mcp-app.html",
-          html: "<html><body>mcp app</body></html>",
-          mimeType: "text/html;profile=mcp-app",
-        }}
-      />,
-    )
+    renderApp({ ...INLINE_APP, server: "excalidraw" }, IN_SESSION)
 
     await waitFor(() => expect(bridgeInstances[0]?.connect).toHaveBeenCalled())
     const result = await bridgeInstances[0]?.oncalltool?.({ name: "custom_chart_tool", arguments: { chartId: "chart-1" } })
@@ -680,19 +556,7 @@ describe("MCPAppResult", () => {
   })
 
   it("returns backend denials as failed tool results", async () => {
-    render(
-      <MCPAppResult
-        sessionId="session-1"
-        toolCallId="tool-call-1"
-        mcpApp={{
-          server: "excalidraw",
-          tool: "create_view",
-          resourceUri: "ui://excalidraw/mcp-app.html",
-          html: "<html><body>mcp app</body></html>",
-          mimeType: "text/html;profile=mcp-app",
-        }}
-      />,
-    )
+    renderApp({ ...INLINE_APP, server: "excalidraw" }, IN_SESSION)
 
     callMcpAppTool.mockImplementation(async () => {
       throw new Error("MCP tool 'delete_everything' is not available.")
@@ -714,19 +578,7 @@ describe("MCPAppResult", () => {
   })
 
   it("fails closed when app tool arguments are not objects", async () => {
-    render(
-      <MCPAppResult
-        sessionId="session-1"
-        toolCallId="tool-call-1"
-        mcpApp={{
-          server: "excalidraw",
-          tool: "create_view",
-          resourceUri: "ui://excalidraw/mcp-app.html",
-          html: "<html><body>mcp app</body></html>",
-          mimeType: "text/html;profile=mcp-app",
-        }}
-      />,
-    )
+    renderApp({ ...INLINE_APP, server: "excalidraw" }, IN_SESSION)
 
     await waitFor(() => expect(bridgeInstances[0]?.connect).toHaveBeenCalled())
     const result = await bridgeInstances[0]?.oncalltool?.({ name: "save_checkpoint", arguments: ["bad"] })
@@ -741,16 +593,7 @@ describe("MCPAppResult", () => {
 
 describe("MCPAppResult — mobile edge-swipe exclusion", () => {
   it("does not mark the inline container swipe-ignored", () => {
-    render(
-      <MCPAppResult
-        mcpApp={{
-          tool: "create_view",
-          resourceUri: "ui://excalidraw/mcp-app.html",
-          html: "<html><body>mcp app</body></html>",
-          mimeType: "text/html;profile=mcp-app",
-        }}
-      />,
-    )
+    renderApp()
 
     const iframe = document.body.querySelector("iframe")
     expect(iframe?.closest("[data-swipe-ignore]")).toBeNull()
@@ -762,16 +605,7 @@ describe("MCPAppResult — mobile edge-swipe exclusion", () => {
     // outer useEdgeSwipe drawer controller would read an edge-zone touch
     // on it as an open/close gesture for the sidebar/actions drawer.
     const user = userEvent.setup()
-    render(
-      <MCPAppResult
-        mcpApp={{
-          tool: "create_view",
-          resourceUri: "ui://excalidraw/mcp-app.html",
-          html: "<html><body>mcp app</body></html>",
-          mimeType: "text/html;profile=mcp-app",
-        }}
-      />,
-    )
+    renderApp()
 
     await user.click(screen.getByRole("button", { name: /open create_view fullscreen/i }))
 

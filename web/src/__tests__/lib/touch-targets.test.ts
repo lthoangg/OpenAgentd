@@ -5,6 +5,7 @@
  * evaluate ``pointer: coarse``, so this guards the rules and class strings.
  */
 import { describe, expect, it } from 'bun:test'
+import { readSrc } from '@/__tests__/helpers/rest/css'
 import { readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
@@ -13,7 +14,7 @@ import { ROW_ACTION, rowChipClass } from '@/components/ui/list-row'
 import { MENU_ITEM_CLASS } from '@/components/ui/menu-styles'
 import { segmentedItemClass, segmentedTrackClass } from '@/components/ui/segmented-control'
 
-const css = readFileSync(fileURLToPath(new URL('../../index.css', import.meta.url)), 'utf8')
+const css = readSrc('index.css')
 
 describe('coarse-pointer touch targets', () => {
   it('sets the shared list row and the dock tab strip to 36px on touch, and tightens line height', () => {
@@ -28,9 +29,9 @@ describe('coarse-pointer touch targets', () => {
 
   it('shows every tab close at rest, 24px (the CloseButton primitive at icon-xs), never hidden or faded', () => {
     expect(DOCK_TAB_CLOSE_CLASS).not.toMatch(/(^|\s)(hidden|opacity-\d+|size-5)(\s|$)/)
-    const button = readFileSync(fileURLToPath(new URL('../../components/ui/button.tsx', import.meta.url)), 'utf8')
+    const button = readSrc('components/ui/button.tsx')
     expect(button).toMatch(/'icon-xs':\s*'size-6 /)
-    const tab = readFileSync(fileURLToPath(new URL('../../components/WorkspacePanel/DockTabCloseButton.tsx', import.meta.url)), 'utf8')
+    const tab = readSrc('components/WorkspacePanel/DockTabCloseButton.tsx')
     expect(tab).toContain('size="icon-xs"')
   })
 
@@ -45,7 +46,7 @@ describe('coarse-pointer touch targets', () => {
   })
 
   it('makes default tab triggers 36px on touch and keeps sm tabs inside the 32px toolbar', () => {
-    const tabs = readFileSync(fileURLToPath(new URL('../../components/ui/tabs.tsx', import.meta.url)), 'utf8')
+    const tabs = readSrc('components/ui/tabs.tsx')
     // No padding ring or border around the triggers, so the list is one trigger tall.
     expect(tabs).toMatch(/default: '[^']*pointer-coarse:data-\[orientation=horizontal\]:h-9'/)
     expect(tabs).toMatch(/sm: '[^']*pointer-coarse:data-\[orientation=horizontal\]:h-7[ ']/)

@@ -1,4 +1,5 @@
 import { describe, it, expect, afterEach, beforeEach } from 'bun:test'
+import { fakeMatchMedia } from '@/__tests__/helpers/comp-nz/module-stubs'
 import '@testing-library/jest-dom'
 import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
 import { Tooltip, TooltipTrigger, TooltipContent, OPEN_DELAY_MS } from '@/components/ui/tooltip'
@@ -17,16 +18,7 @@ describe('Tooltip', () => {
   })
 
   it('renders tooltip content on hover on desktop', async () => {
-    window.matchMedia = ((query: string) => ({
-      matches: false,
-      media: query,
-      onchange: null,
-      addListener: () => {},
-      removeListener: () => {},
-      addEventListener: () => {},
-      removeEventListener: () => {},
-      dispatchEvent: () => false,
-    })) as typeof window.matchMedia
+    window.matchMedia = fakeMatchMedia(() => false)
 
     render(
       <Tooltip>
@@ -58,16 +50,7 @@ describe('Tooltip', () => {
   })
 
   it('does NOT render tooltip on mobile', async () => {
-    window.matchMedia = ((query: string) => ({
-      matches: true,
-      media: query,
-      onchange: null,
-      addListener: () => {},
-      removeListener: () => {},
-      addEventListener: () => {},
-      removeEventListener: () => {},
-      dispatchEvent: () => false,
-    })) as typeof window.matchMedia
+    window.matchMedia = fakeMatchMedia(() => true)
 
     render(
       <Tooltip>

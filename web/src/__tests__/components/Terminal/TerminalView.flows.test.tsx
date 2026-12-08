@@ -7,6 +7,7 @@
  */
 import '@testing-library/jest-dom'
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
+import { fakeMatchMedia } from '@/__tests__/helpers/comp-nz/module-stubs'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 
 const fn = (impl: (...args: never[]) => unknown) => mock(impl as unknown as (...args: unknown[]) => unknown)
@@ -78,16 +79,7 @@ const { useDisplayPrefsStore } = await import('@/stores/useDisplayPrefsStore')
 const realMatchMedia = window.matchMedia
 /** A phone (narrow, touch) or a desktop window (wide, mouse). */
 function device(kind: 'phone' | 'desktop') {
-  window.matchMedia = ((query: string) => ({
-    matches: kind === 'phone',
-    media: query,
-    onchange: null,
-    addEventListener: () => {},
-    removeEventListener: () => {},
-    addListener: () => {},
-    removeListener: () => {},
-    dispatchEvent: () => false,
-  })) as unknown as typeof window.matchMedia
+  window.matchMedia = fakeMatchMedia(() => kind === 'phone')
 }
 
 async function openTerminal() {

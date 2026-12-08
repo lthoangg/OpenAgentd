@@ -36,6 +36,17 @@ use std::time::Duration;
 use tokio::sync::watch;
 use tool::{McpTool, SessionProvider};
 
+/// The providers' client builder; this crate's unit tests, like theirs,
+/// skip the system's root certificates (see `appv3_providers::http`).
+pub(crate) fn client_builder() -> reqwest::ClientBuilder {
+    let b = appv3_providers::http::client_builder();
+    if cfg!(test) {
+        b.tls_built_in_native_certs(false)
+    } else {
+        b
+    }
+}
+
 /// `mcp_status_changed` global event: lets the UI follow a server settling
 /// into `ready`/`error`/`stopped` instead of polling while it starts. A
 /// plugin's server also raises it when it is added (`starting`) or removed

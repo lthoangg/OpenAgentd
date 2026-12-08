@@ -8,6 +8,7 @@ import { mockPostAgentChat, mockAgentStatus, mockSessionHistory, makeStream, res
 import { useAgentStore } from "@/stores/useAgentStore"
 import { isRunLive } from '@/stores/useAgentStore/run-state'
 import { failureOf } from '@/stores/useAgentStore/failure-state'
+import { historyPage } from '@/__tests__/helpers/stores/history'
 
 beforeEach(resetAsyncStore)
 
@@ -198,20 +199,7 @@ describe("loadAgentStatus", () => {
       },
     })
     mockSessionHistory.mockImplementation(() =>
-      Promise.resolve({
-        lead: {
-          id: "lead-sess",
-          agent_name: "lead",
-          title: null,
-          created_at: null,
-          updated_at: null,
-          sub_sessions: [],
-          messages: [],
-        },
-        members: [{ name: "worker", session_id: "w-sess", messages: [] }],
-        has_more: false,
-        next_cursor: null,
-      })
+      Promise.resolve(historyPage({}, { members: [{ name: "worker", session_id: "w-sess", messages: [] }] }))
     )
 
     await useAgentStore.getState().loadSession("sess-1")
@@ -227,20 +215,7 @@ describe("loadAgentStatus", () => {
       },
     })
     mockSessionHistory.mockImplementation(() =>
-      Promise.resolve({
-        lead: {
-          id: "lead-sess",
-          agent_name: "lead",
-          title: null,
-          created_at: null,
-          updated_at: null,
-          sub_sessions: [],
-          messages: [],
-        },
-        members: [{ name: "worker", session_id: "w-sess", messages: [] }],
-        has_more: false,
-        next_cursor: null,
-      })
+      Promise.resolve(historyPage({}, { members: [{ name: "worker", session_id: "w-sess", messages: [] }] }))
     )
 
     await useAgentStore.getState().loadSession("sess-1")

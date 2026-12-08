@@ -1,4 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
+import { linuxBrowserPlatform } from '@/__tests__/helpers/comp-nz/module-stubs'
+import { renderWithQueryAct } from '@/__tests__/helpers/comp-nz/render'
+import { iconStubs } from '@/__tests__/helpers/comp-nz/icons'
 import { gitDiffResponse } from '../git-diff-mock'
 import type React from 'react'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
@@ -8,40 +11,9 @@ import { useGitPanelStore } from '@/stores/useGitPanelStore'
 
 const WORKSPACE = '/repo/project'
 
-const Icon = () => null
-mock.module('lucide-react', () => ({
-  MoreHorizontal: Icon, SlidersHorizontal: Icon, AlertTriangle: Icon, CheckCircle2: Icon, Info: Icon,
-  Globe: Icon, ArrowRight: Icon, MousePointerClick: Icon, RotateCw: Icon, Smartphone: Icon, SquareTerminal: Icon, Send: Icon, Bot: Icon,
-  CalendarClock: Icon, Activity: Icon, ListTodo: Icon, MessageCircleQuestion: Icon, Target: Icon, CircleCheck: Icon, Square: Icon, Unlink: Icon, MessageSquarePlus: Icon, FileVideo: Icon, ImageOff: Icon,
-  AlertCircle: Icon, ArrowLeft: Icon, CalendarIcon: Icon, Circle: Icon, Clock: Icon, Minus: Icon,
-  Pause: Icon, Play: Icon, Terminal: Icon, Trash2: Icon, Zap: Icon,
-  ChevronDownIcon: Icon, ChevronLeftIcon: Icon, ChevronRightIcon: Icon,
-  Check: Icon, ChevronDown: Icon, ChevronUp: Icon, ChevronLeft: Icon, ChevronRight: Icon,
-  ChevronsDownUp: Icon, ChevronsUpDown: Icon,
-  Copy: Icon, Download: Icon, ExternalLink: Icon, WrapText: Icon, FileDiff: Icon,
-  File: Icon, FileHeadphone: Icon, FileText: Icon, FileType: Icon,
-  Folder: Icon, FolderOpen: Icon,
-  GitBranch: Icon, GitCommitHorizontal: Icon, GitCompare: Icon,
-  Loader2: Icon, Maximize2: Icon, Columns2: Icon, Rows2: Icon, Minimize2: Icon, PanelRight: Icon, Pencil: Icon, Plus: Icon, RefreshCw: Icon, RotateCcw: Icon, Search: Icon,
-  TerminalSquare: Icon, Eraser: Icon, Undo2: Icon, X: Icon,
-}))
+mock.module('lucide-react', iconStubs)
 mock.module('@/hooks/useReducedMotion', () => ({ useReducedMotion: () => false }))
-mock.module('@/hooks/use-platform', () => ({
-  usePlatform: () => ({ isTauri: false, os: 'linux', isMacOverlay: false }),
-  getPlatform: () => ({ isTauri: false, os: 'linux', isMacOverlay: false }),
-}))
-mock.module('framer-motion', () => ({
-  // The phone's row sheets (ActionSheet → BottomSheet) import it.
-  AnimatePresence: ({ children }: { children: React.ReactNode }) => children,
-  motion: {
-    aside: ({ children, className }: { children: React.ReactNode; className?: string }) => (
-      <aside className={className}>{children}</aside>
-    ),
-    div: ({ children, initial: _initial, animate: _animate, exit: _exit, transition: _transition, ...rest }: Record<string, unknown> & { children?: React.ReactNode }) => (
-      <div {...rest}>{children}</div>
-    ),
-  },
-}))
+mock.module('@/hooks/use-platform', linuxBrowserPlatform)
 
 const commitNoBody = {
   sha: 'aaaaaaaabbbbbbbbcccccccc',
@@ -89,6 +61,29 @@ beforeEach(() => {
 
 afterEach(cleanup)
 
+/** Answers requests whose URL contains `path` with `respond()`; every other request goes to the fetch stubbed before. */
+function answer(path: string, respond: () => Response | Promise<Response> | null) {
+  const previous = globalThis.fetch
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    if (String(input).includes(path)) {
+      const response = await respond()
+      if (response) return response
+    }
+    return previous(input, init)
+  }) as typeof fetch
+}
+
+/** The history endpoint answers `history`; the Changes list and files are empty. */
+function serveHistory(history: typeof historyResponse) {
+  globalThis.fetch = mock(async (input: unknown) => {
+    const url = String(input)
+    if (url.includes('/workspace/git/history')) return new Response(JSON.stringify(history))
+    if (url.includes('/workspace/git-diff')) return gitDiffResponse(url, emptyDiff)
+    if (url.includes('/workspace/files/list')) return new Response(JSON.stringify({ workspace: WORKSPACE, truncated: false, files: [] }))
+    return new Response(null, { status: 404 })
+  }) as typeof fetch
+}
+
 async function renderCommitsTab(mobile = false) {
   const { WorkspacePanel } = await import('@/components/WorkspacePanel')
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -122,13 +117,7 @@ describe('WorkspacePanel – commit body expand/collapse', () => {
   })
 
   it('offers a manual load-more action after a cold history load', async () => {
-    const previous = globalThis.fetch
-    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-      if (String(input).includes('/workspace/git/history')) {
-        return new Response(JSON.stringify({ ...historyResponse, next_cursor: 'older-cursor' }))
-      }
-      return previous(input, init)
-    }) as typeof fetch
+    answer('/workspace/git/history', () => new Response(JSON.stringify({ ...historyResponse, next_cursor: 'older-cursor' })))
     await renderCommitsTab()
     await waitFor(() => expect(screen.getByRole('button', { name: 'Load more commits' })).toBeTruthy())
   })
@@ -172,14 +161,9 @@ describe('WorkspacePanel – commit body expand/collapse', () => {
 
   it('offers Retry when an expanded commit\'s changes fail to load, and Retry reloads them', async () => {
     const user = userEvent.setup()
-    const previous = globalThis.fetch
     let failing = true
-    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-      if (String(input).includes('/workspace/git/commit-diff') && failing) {
-        return new Response('{"detail":"boom"}', { status: 500, headers: { 'Content-Type': 'application/json' } })
-      }
-      return previous(input, init)
-    }) as typeof fetch
+    answer('/workspace/git/commit-diff', () =>
+      failing ? new Response('{"detail":"boom"}', { status: 500, headers: { 'Content-Type': 'application/json' } }) : null)
     await renderCommitsTab()
     await waitFor(() => expect(screen.getByText('fix: handle null session')).toBeTruthy())
 
@@ -242,13 +226,7 @@ describe('WorkspacePanel – commit body expand/collapse', () => {
         subject: 'feat:%20add%20login%20page',
       }],
     }
-    globalThis.fetch = mock(async (input: unknown) => {
-      const url = String(input)
-      if (url.includes('/workspace/git/history')) return new Response(JSON.stringify(encodedHistory))
-      if (url.includes('/workspace/git-diff')) return gitDiffResponse(url, emptyDiff)
-      if (url.includes('/workspace/files/list')) return new Response(JSON.stringify({ workspace: WORKSPACE, truncated: false, files: [] }))
-      return new Response(null, { status: 404 })
-    }) as typeof fetch
+    serveHistory(encodedHistory)
 
     await renderCommitsTab()
 
@@ -266,13 +244,7 @@ describe('WorkspacePanel – commit body expand/collapse', () => {
         subject: 'feat: 100% test coverage',
       }],
     }
-    globalThis.fetch = mock(async (input: unknown) => {
-      const url = String(input)
-      if (url.includes('/workspace/git/history')) return new Response(JSON.stringify(invalidEncodedHistory))
-      if (url.includes('/workspace/git-diff')) return gitDiffResponse(url, emptyDiff)
-      if (url.includes('/workspace/files/list')) return new Response(JSON.stringify({ workspace: WORKSPACE, truncated: false, files: [] }))
-      return new Response(null, { status: 404 })
-    }) as typeof fetch
+    serveHistory(invalidEncodedHistory)
 
     await renderCommitsTab()
 
@@ -343,15 +315,7 @@ describe('WorkspacePanel – commit actions (undo/revert)', () => {
   it('triggers undo last commit when Undo commit is clicked', async () => {
     const user = userEvent.setup()
     const undoMock = mock(() => Promise.resolve(new Response(JSON.stringify({ workspace: WORKSPACE, success: true }))))
-
-    const originalFetch = globalThis.fetch
-    globalThis.fetch = mock(async (input: unknown, init?: unknown) => {
-      const url = String(input)
-      if (url.includes('/workspace/git/undo')) {
-        return undoMock()
-      }
-      return originalFetch(input as RequestInfo | URL, init as RequestInit)
-    }) as typeof fetch
+    answer('/workspace/git/undo', undoMock)
 
     await renderCommitsTab(false)
 
@@ -374,15 +338,7 @@ describe('WorkspacePanel – commit actions (undo/revert)', () => {
   it('triggers revert commit when Revert commit is clicked', async () => {
     const user = userEvent.setup()
     const revertMock = mock(() => Promise.resolve(new Response(JSON.stringify({ workspace: WORKSPACE, sha: commitWithBody.sha, success: true }))))
-
-    const originalFetch = globalThis.fetch
-    globalThis.fetch = mock(async (input: unknown, init?: unknown) => {
-      const url = String(input)
-      if (url.includes('/workspace/git/revert')) {
-        return revertMock()
-      }
-      return originalFetch(input as RequestInfo | URL, init as RequestInit)
-    }) as typeof fetch
+    answer('/workspace/git/revert', revertMock)
 
     await renderCommitsTab(false)
 
@@ -407,14 +363,7 @@ describe('WorkspacePanel – commit actions (undo/revert)', () => {
 describe('WorkspacePanel – git view scroll axes', () => {
   async function scrollerFor(view: 'review' | 'history') {
     const { WorkspacePanel } = await import('@/components/WorkspacePanel')
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    await act(async () => {
-      render(
-        <QueryClientProvider client={queryClient}>
-          <WorkspacePanel workspace={WORKSPACE} open mobile={false} viewRequest={{ view, key: 1 }} />
-        </QueryClientProvider>,
-      )
-    })
+    await renderWithQueryAct(<WorkspacePanel workspace={WORKSPACE} open mobile={false} viewRequest={{ view, key: 1 }} />)
     return await screen.findByRole('region', { name: view === 'review' ? 'Changes' : 'History' })
   }
 
@@ -469,7 +418,6 @@ async function renderWithCommitsSubtab(ahead: number | null, behind: number | nu
 
   return { queryClient }
 }
-
 
 describe('WorkspacePanel – commits_ahead badge', () => {
   beforeEach(() => {

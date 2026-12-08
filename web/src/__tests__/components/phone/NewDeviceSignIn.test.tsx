@@ -4,6 +4,7 @@
  * and every word on the way is plain. The shell is faked at `invoke`.
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
+import { recordingInvoke, type TauriCall, type TauriHandler } from '@/__tests__/helpers/comp-nz/module-stubs'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 
 const realPlatform = await import('@/hooks/use-platform')
@@ -14,18 +15,9 @@ mock.module('uqr', () => ({
   encode: () => ({ data: Array.from({ length: 29 }, () => Array.from({ length: 29 }, () => true)) }),
 }))
 
-type Handler = (args?: Record<string, unknown>) => unknown
-let handlers: Record<string, Handler> = {}
-let calls: Array<{ command: string; args?: Record<string, unknown> }> = []
-
-mock.module('@tauri-apps/api/core', () => ({
-  invoke: async (command: string, args?: Record<string, unknown>) => {
-    calls.push({ command, args })
-    const handler = handlers[command]
-    if (!handler) throw new Error(`unexpected command: ${command}`)
-    return handler(args)
-  },
-}))
+let handlers: Record<string, TauriHandler> = {}
+let calls: TauriCall[] = []
+mock.module('@tauri-apps/api/core', recordingInvoke(() => handlers, () => calls))
 
 const { ServersScreen, ALL_SET } = await import('@/components/phone/ServersScreen')
 const { AddScannedSheet } = await import('@/components/phone/AddScannedSheet')
@@ -54,7 +46,7 @@ let status: PhoneCloudStatus
 let codes = 0
 
 /** A fresh device: no saved computer, a guest; `cloud_sign_in` shows a new code each time. */
-function shell(initial: PhoneCloudStatus, extra: Record<string, Handler> = {}) {
+function shell(initial: PhoneCloudStatus, extra: Record<string, TauriHandler> = {}) {
   status = initial
   codes = 0
   handlers = {

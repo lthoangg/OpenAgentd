@@ -1,8 +1,7 @@
 import { afterEach, describe, expect, it, mock } from 'bun:test'
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import type { ProviderInfo } from '@/api/client'
-import { ProviderCard } from '@/components/settings/pages/settings.models/ProviderCard'
+import { providerInfo, renderCard as renderComponent } from '@/__tests__/helpers/settings/provider-card'
 
 mock.module('lucide-react', () => new Proxy({}, { get: () => () => null }))
 
@@ -14,40 +13,19 @@ mock.module('@/api/client', () => ({
   configureDefaultModel: () => Promise.resolve({ agents_updated: 0 }),
 }))
 
-function renderComponent(provider: ProviderInfo, props: { defaultExpanded?: boolean } = {}) {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  })
-  return render(
-    <QueryClientProvider client={queryClient}>
-      <ProviderCard provider={provider} {...props} />
-    </QueryClientProvider>,
-  )
-}
-
 describe('ProviderCard — OAuth disconnect and reconnect', () => {
   afterEach(cleanup)
 
-  const connectedOAuthProvider: ProviderInfo = {
+  const connectedOAuthProvider: ProviderInfo = providerInfo({
     id: 'copilot',
     label: 'GitHub Copilot',
     description: 'Use your Copilot subscription.',
     kind: 'oauth',
-    credentials: [],
-    saved_credentials: {},
-    env_var: '',
-    env_vars: [],
     oauth_command: 'agentd auth copilot',
-    docs_url: '',
-    is_configured: true,
-    is_saved: true,
     is_reachable: true,
     cached_models: ['copilot:gpt-4.1'],
     visible_models: ['copilot:gpt-4.1'],
-    is_disconnected: false,
-    supports_fast_mode: false,
-    public_access: false,
-  }
+  })
 
   const unconfiguredOAuthProvider: ProviderInfo = {
     ...connectedOAuthProvider,

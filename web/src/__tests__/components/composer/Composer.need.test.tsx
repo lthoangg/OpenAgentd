@@ -1,11 +1,9 @@
 /** A need (question, plan, stopped run) takes the composer's place; the draft waits, hidden. */
 import { afterEach, describe, expect, it, mock } from 'bun:test'
+import { mockPlatform } from '@/__tests__/helpers/comp-am/platform'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 
-mock.module('@/hooks/use-platform', () => ({
-  usePlatform: () => ({ isTauri: false, os: 'macos', isMacOverlay: false }),
-  getPlatform: () => ({ isTauri: false, os: 'macos', isMacOverlay: false }),
-}))
+mockPlatform(() => ({ isTauri: false, os: 'macos', isMacOverlay: false }))
 mock.module('@/hooks/use-mobile', () => ({ useIsMobile: () => false, MOBILE_QUERY: '(max-width: 767px)' }))
 
 const { Composer } = await import('@/components/composer/Composer')

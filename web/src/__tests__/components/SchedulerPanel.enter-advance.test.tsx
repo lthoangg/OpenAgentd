@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { fakeMatchMedia } from '@/__tests__/helpers/comp-nz/module-stubs'
+import { cleanup, fireEvent, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import type { ScheduledTaskResponse } from '@/api/types'
+import { renderWithQuery, scheduledTask } from '@/__tests__/helpers/comp-nz/scheduler'
 import { CreateTaskForm } from '@/components/SchedulerPanel/CreateTaskForm'
 import { EditTaskForm } from '@/components/SchedulerPanel/EditTaskForm'
 import { useAgentStore } from '@/stores/useAgentStore'
@@ -18,18 +18,7 @@ mock.module('@/queries', () => ({
   useUpdateScheduledTaskMutation: () => ({ mutate: updateMutate, isPending: false }),
 }))
 
-function renderWithQuery(ui: React.ReactNode) {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return render(<QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>)
-}
-
-const TASK: ScheduledTaskResponse = {
-  id: 'task-id', slug: 'existing-task', name: 'Existing task', workspace: '/repo/app',
-  schedule_type: 'every', at_datetime: null, every_seconds: 3600, cron_expression: null,
-  timezone: 'UTC', prompt: 'Existing prompt', session_id: null, max_runs: null, enabled: true,
-  status: 'pending', run_count: 0, last_run_at: null, last_error: null, next_fire_at: null,
-  created_at: '2026-08-13T00:00:00Z', updated_at: '2026-08-13T00:00:00Z',
-}
+const TASK = scheduledTask()
 
 /** The next enabled field after `el` inside its form, in DOM order. */
 function nextField(el: HTMLElement): Element | undefined {
@@ -43,16 +32,7 @@ function nextField(el: HTMLElement): Element | undefined {
 const realMatchMedia = window.matchMedia
 /** A touch screen: ``(pointer: fine)`` does not match. */
 function useTouch() {
-  window.matchMedia = ((query: string) => ({
-    matches: false,
-    media: query,
-    onchange: null,
-    addEventListener: () => {},
-    removeEventListener: () => {},
-    addListener: () => {},
-    removeListener: () => {},
-    dispatchEvent: () => false,
-  })) as unknown as typeof window.matchMedia
+  window.matchMedia = fakeMatchMedia(() => false)
 }
 
 describe('scheduler forms on a touch keyboard: Enter moves to the next field', () => {

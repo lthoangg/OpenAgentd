@@ -936,7 +936,7 @@ mod tests {
         {
             let s = create_session(&d.display().to_string(), 24, 80).unwrap();
             let output = drain(&s);
-            s.write(b"sleep 1\n".to_vec()).await.unwrap();
+            s.write(b"sleep 0.4\n".to_vec()).await.unwrap();
             assert!(wait_for(|| s.busy()).await, "running command not reported busy");
             assert!(wait_for(|| !s.busy()).await, "finished command still reported busy");
             s.close().await;

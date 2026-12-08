@@ -13,8 +13,8 @@ use appv3_providers::{AssistantMessage, ChatMessage, ChunkStream, Kwargs, LlmPro
 use std::sync::Arc;
 use std::time::Duration;
 
-/// Answers like `inner`, each request after `delay`: a summary call that
-/// outlasts the stop grace period.
+/// Answers like `inner`; the second request (the summary) only after
+/// `delay`, so it outlasts the stop grace period. The others answer at once.
 struct Slow {
     inner: Arc<MockProvider>,
     delay: Duration,
@@ -38,8 +38,9 @@ impl LlmProvider for Slow {
         self.inner.chat(messages, tools, kwargs).await
     }
     async fn stream(&self, messages: &[ChatMessage], tools: Option<&[ToolSpec]>, kwargs: &Kwargs) -> ProviderResult<ChunkStream> {
-        self.started.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-        tokio::time::sleep(self.delay).await;
+        if self.started.fetch_add(1, std::sync::atomic::Ordering::SeqCst) == 1 {
+            tokio::time::sleep(self.delay).await;
+        }
         self.inner.stream(messages, tools, kwargs).await
     }
 }
@@ -59,7 +60,7 @@ impl Harness {
     }
 }
 
-/// A session whose first turn has ended, on a provider that takes `delay` per request.
+/// A session whose first turn has ended, on a provider whose summary request takes `delay`.
 async fn session_after_one_turn(root: &std::path::Path, turns: Vec<appv3_providers::mock::MockTurn>, delay: Duration) -> Harness {
     common::setup_roots(root);
     let pool = appv3_db::create_pool(root.join("oad.db")).await.unwrap();
@@ -92,7 +93,7 @@ async fn stop_and_send_during_compact_keeps_the_summary() {
     let h = session_after_one_turn(
         tmp.path(),
         vec![MockProvider::text("Hi there."), MockProvider::text("SUMMARY-OF-THE-SESSION"), MockProvider::text("Next answer.")],
-        Duration::from_millis(1200),
+        Duration::from_millis(600),
     )
     .await;
 
@@ -120,7 +121,7 @@ async fn stop_during_auto_compaction_keeps_the_summary() {
     let h = session_after_one_turn(
         tmp.path(),
         vec![MockProvider::text("Hi there."), MockProvider::text("SUMMARY-OF-THE-SESSION"), MockProvider::text("never sent")],
-        Duration::from_millis(1200),
+        Duration::from_millis(600),
     )
     .await;
     // The first turn's prompt already crosses this: the next turn compacts first.

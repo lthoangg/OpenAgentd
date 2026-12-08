@@ -8,10 +8,10 @@
 //! CLI's captured stdout pipe, so `wait_with_output()` never returns.
 #![cfg(unix)]
 
+use crate::common;
 #[path = "../../../../native/cloud/tests/fake_cloud/mod.rs"]
 mod fake_cloud;
 
-use std::path::PathBuf;
 use std::process::{Command, Output, Stdio};
 use std::time::{Duration, Instant};
 
@@ -29,41 +29,14 @@ struct Sandbox {
 
 impl Sandbox {
     fn new() -> Self {
-        let root = tempfile::tempdir().unwrap();
-        std::fs::create_dir_all(root.path().join("home")).unwrap();
-        Sandbox { root }
-    }
-
-    fn path(&self, rel: &str) -> PathBuf {
-        self.root.path().join(rel)
+        Sandbox { root: tempfile::tempdir().unwrap() }
     }
 
     fn command(&self, args: &[&str], cloud: &str) -> Command {
         let mut cmd = Command::new(env!("CARGO_BIN_EXE_agentd"));
         cmd.args(args).current_dir(self.root.path()).stdin(Stdio::null());
-        for (k, d) in [
-            ("OPENAGENTD_DATA_DIR", "data"),
-            ("OPENAGENTD_CONFIG_DIR", "config"),
-            ("OPENAGENTD_STATE_DIR", "state"),
-            ("OPENAGENTD_CACHE_DIR", "cache"),
-            ("OPENAGENTD_WORKSPACE_DIR", "ws"),
-            ("HOME", "home"),
-            ("USERPROFILE", "home"),
-        ] {
-            cmd.env(k, self.path(d));
-        }
-        cmd.env("OPENAGENTD_ENV", "production")
-            .env("NO_COLOR", "1")
-            .env("OPENAGENTD_MODEL_REGISTRY_REFRESH", "false")
-            .env("OPENAGENTD_SNAPSHOT_MAINTENANCE_ENABLED", "false")
-            .env("OPENAGENTD_RELEASES_URL", "http://127.0.0.1:9")
-            .env("OPENAGENTD_CLOUD_API", cloud)
-            .env("OPENAGENTD_CLOUD_ACCOUNT", ACCOUNT_PAGES);
-        for k in
-            ["OPENAGENTD_DESKTOP_TOKEN", "OPENAGENTD_ACCESS_KEY", "OPENAGENTD_HANDSHAKE_FILE", "DATABASE_URL", "OPENAGENTD_DATABASE_URL", "RUST_LOG", "LOG_LEVEL", "AGENTD_AGENT"]
-        {
-            cmd.env_remove(k);
-        }
+        common::sandbox_cli(&mut cmd, self.root.path());
+        cmd.env("OPENAGENTD_CLOUD_API", cloud).env("OPENAGENTD_CLOUD_ACCOUNT", ACCOUNT_PAGES).env("OPENAGENTD_CLOUD_POLL_MS", "50");
         cmd
     }
 
@@ -76,10 +49,16 @@ fn stdout(o: &Output) -> String {
     String::from_utf8_lossy(&o.stdout).into_owned()
 }
 
+/// A client for the fake cloud on plain HTTP. It skips the system's root
+/// certificates, which take up to seconds to read on macOS.
+fn plain_http() -> reqwest::Client {
+    reqwest::Client::builder().tls_built_in_native_certs(false).build().unwrap()
+}
+
 /// A phone that set up `account` (genesis): it approves devices.
 async fn phone_with_account(fake: &fake_cloud::Fake, base: &str) -> (Member, String) {
     let account = fake.new_account();
-    let mut cloud = Cloud::new(reqwest::Client::new(), Endpoints::custom(base, ACCOUNT_PAGES), DeviceKeys::generate(), None);
+    let mut cloud = Cloud::new(plain_http(), Endpoints::custom(base, ACCOUNT_PAGES), DeviceKeys::generate(), None);
     cloud.roles = Roles::CLIENT;
     let code = cloud.device_code().await.unwrap();
     fake.approve(&code.user_code, &account);
@@ -107,6 +86,8 @@ async fn new_code(fake: &fake_cloud::Fake, known: &[String]) -> String {
 fn start_with_cloud_joins_the_account_and_keeps_serving() {
     let rt = tokio::runtime::Runtime::new().unwrap();
     let fake = fake_cloud::Fake::new();
+    // A sign-in poll is answered as soon as the code is approved.
+    fake.0.lock().unwrap().pending_hold = Some(Duration::from_secs(5));
     let base = rt.block_on(fake.serve());
     let (mut phone, account) = rt.block_on(phone_with_account(&fake, &base));
     let known: Vec<String> = fake.0.lock().unwrap().codes.values().map(|r| r.user_code.clone()).collect();

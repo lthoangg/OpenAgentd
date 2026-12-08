@@ -101,6 +101,5 @@ export const pairingStep = (ui: PairingUi, event: PairingEvent): PairingUi => pa
 export const otherWaysOpen = (ui: PairingUi) => ui.kind === 'guest' && ui.otherWays
 export const linkOpen = (ui: PairingUi) => ui.kind === 'guest' && ui.link
 export const codeOpen = (ui: PairingUi) => ui.kind === 'guest' && ui.code
-export const browserWayOpen = (ui: PairingUi) => ui.kind === 'waiting' && ui.browserWay
 export const sheetOf = (ui: PairingUi): PairingSheet => (ui.kind === 'connected' ? ui.sheet : NO_SHEET)
 export const signOutAsked = (ui: PairingUi) => (ui.kind === 'connected' || ui.kind === 'closing') && ui.signOut

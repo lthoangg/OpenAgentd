@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
+import { renderWithQuery } from '@/__tests__/helpers/comp-nz/render'
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -146,12 +147,7 @@ describe('NewSessionScreen', () => {
       }
       return new Promise<Response>(() => {})
     }) as unknown as typeof fetch
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    render(
-      <QueryClientProvider client={client}>
-        <NewSessionScreen workspace={REPO} workspaceName="openagentd" isChat={false} chatWorkspace={CHAT} isMobile={false} onSelectWorkspace={() => {}} onOpenFolder={() => {}} />
-      </QueryClientProvider>,
-    )
+    renderWithQuery(<NewSessionScreen workspace={REPO} workspaceName="openagentd" isChat={false} chatWorkspace={CHAT} isMobile={false} onSelectWorkspace={() => {}} onOpenFolder={() => {}} />)
 
     expect((await screen.findByRole('alert')).textContent).toBe("Couldn't load folders.")
     // The picker still opens, so Open workspace… stays in reach.

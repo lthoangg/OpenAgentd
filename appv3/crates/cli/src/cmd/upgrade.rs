@@ -175,13 +175,24 @@ fn from_server() -> Result<ExitCode> {
         return Ok(ExitCode::SUCCESS);
     }
     // Let the API's 202 reach the client before the server stops.
-    std::thread::sleep(Duration::from_millis(1500));
+    std::thread::sleep(grace());
     println!("── {} upgrade requested by the server (pid {}) ──", chrono::Utc::now().to_rfc3339(), std::process::id());
     let exe = release::current_exe();
     let report = run(&exe).unwrap_or_else(|e| Report { from: appv3_core::VERSION.into(), to: None, ok: false, message: format!("{e:#}") });
     // The run the server recorded keeps its `started_at`, which the device that asked recognises it by.
     let _ = update_run::record(RunEvent::Outcome { ok: report.ok, from: report.from, to: report.to, message: report.message, at: chrono::Utc::now().to_rfc3339() });
     Ok(if report.ok { ExitCode::SUCCESS } else { ExitCode::FAILURE })
+}
+
+/// How long stage two lets the API's answer go out: 1.5 s, or
+/// `OPENAGENTD_UPGRADE_GRACE_MS` in debug builds, so a test against a local
+/// server need not wait it out (release builds compile it out).
+fn grace() -> Duration {
+    #[cfg(debug_assertions)]
+    if let Some(ms) = std::env::var("OPENAGENTD_UPGRADE_GRACE_MS").ok().and_then(|v| v.parse().ok()) {
+        return Duration::from_millis(ms);
+    }
+    Duration::from_millis(1500)
 }
 
 /// Start stage two in a session of its own (no parent the server's stop

@@ -54,7 +54,8 @@ def releases(tmp_path: Path):
             pass
 
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
+    # A short poll interval: shutdown() waits out one poll, 0.5 s by default.
+    threading.Thread(target=server.serve_forever, args=(0.01,), daemon=True).start()
     files["/tag/v9.8.7"] = b"release page"
     yield f"http://127.0.0.1:{server.server_address[1]}", files, asked
     server.shutdown()

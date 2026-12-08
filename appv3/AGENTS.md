@@ -9,10 +9,12 @@ modules, data files, and the reasons behind the rules below:
 ```bash
 make verify-v3            # from the root: fmt --check, clippy -D warnings, all tests
 cargo fmt --all           # from appv3/, while iterating
-cargo test -p appv3-api   # one crate, from appv3/
+cargo nextest run -p appv3-api   # one crate, from appv3/
 ```
 
-Tests run under `cargo nextest` (once: `cargo install cargo-nextest --locked`).
+Tests run under `cargo nextest` (once: `cargo install cargo-nextest --locked`),
+each in its own process; some set process-wide state, so a whole crate's
+integration binary can fail under plain `cargo test`.
 `-p appv3-terminal` alone skips `vt-mirror` unless given `--features vt-mirror`.
 
 ## Never

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, mock } from 'bun:test'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import type { ReactElement } from 'react'
 
 import { FileRefContext, LinkifiedText, MarkdownLink, type FileRefOpener } from '@/components/FileRefLink'
 import { ToolResult } from '@/components/ToolResult'
@@ -8,6 +9,10 @@ import { MarkdownBlock } from '@/utils/markdown'
 import type { FileRef } from '@/utils/file-refs'
 
 afterEach(cleanup)
+
+/** `ui` where files can be opened through `files`. */
+const renderWithFiles = (files: FileRefOpener, ui: ReactElement) =>
+  render(<FileRefContext.Provider value={files}>{ui}</FileRefContext.Provider>)
 
 function opener(): FileRefOpener & { open: ReturnType<typeof mock> } {
   return {
@@ -19,11 +24,7 @@ function opener(): FileRefOpener & { open: ReturnType<typeof mock> } {
 describe('LinkifiedText', () => {
   it('turns locations in output into buttons that open them', () => {
     const files = opener()
-    render(
-      <FileRefContext.Provider value={files}>
-        <pre><LinkifiedText text={'src/a.ts:12:5: error TS2322\n    at x (/elsewhere/b.ts:3:1)'} /></pre>
-      </FileRefContext.Provider>,
-    )
+    renderWithFiles(files, <pre><LinkifiedText text={'src/a.ts:12:5: error TS2322\n    at x (/elsewhere/b.ts:3:1)'} /></pre>)
 
     fireEvent.click(screen.getByRole('button', { name: 'src/a.ts:12:5' }))
     expect(files.open).toHaveBeenCalledWith({ path: 'src/a.ts', line: 12, column: 5 })
@@ -33,11 +34,7 @@ describe('LinkifiedText', () => {
   })
 
   it('links a line that is wholly a file name', () => {
-    render(
-      <FileRefContext.Provider value={opener()}>
-        <LinkifiedText text="package.json" />
-      </FileRefContext.Provider>,
-    )
+    renderWithFiles(opener(), <LinkifiedText text="package.json" />)
     expect(screen.getByRole('button', { name: 'package.json' })).toBeTruthy()
   })
 
@@ -51,11 +48,7 @@ describe('LinkifiedText', () => {
 describe('file references in Markdown', () => {
   it('opens a code span that names a file, at its line', () => {
     const files = opener()
-    render(
-      <FileRefContext.Provider value={files}>
-        <MarkdownBlock content="The bug is in `src/app.ts:42`, not in `config.enabled`." />
-      </FileRefContext.Provider>,
-    )
+    renderWithFiles(files, <MarkdownBlock content="The bug is in `src/app.ts:42`, not in `config.enabled`." />)
 
     fireEvent.click(screen.getByRole('button', { name: 'src/app.ts:42' }))
     expect(files.open).toHaveBeenCalledWith({ path: 'src/app.ts', line: 42 })
@@ -64,11 +57,7 @@ describe('file references in Markdown', () => {
 
   it('opens a code span that names a line range, and says which lines', () => {
     const files = opener()
-    render(
-      <FileRefContext.Provider value={files}>
-        <MarkdownBlock content="See `src/app.ts:42-58`." />
-      </FileRefContext.Provider>,
-    )
+    renderWithFiles(files, <MarkdownBlock content="See `src/app.ts:42-58`." />)
 
     const range = screen.getByRole('button', { name: 'src/app.ts:42-58' })
     expect(range.getAttribute('title')).toBe('Open src/app.ts at lines 42-58')
@@ -78,11 +67,7 @@ describe('file references in Markdown', () => {
 
   it('opens a relative link in the workspace instead of a new tab', () => {
     const files = opener()
-    render(
-      <FileRefContext.Provider value={files}>
-        <MarkdownBlock content="See [the guide](docs/guide.md#L3) and [the site](https://x.dev)." />
-      </FileRefContext.Provider>,
-    )
+    renderWithFiles(files, <MarkdownBlock content="See [the guide](docs/guide.md#L3) and [the site](https://x.dev)." />)
 
     const guide = screen.getByRole('link', { name: 'the guide' })
     expect(guide.getAttribute('target')).toBeNull()
@@ -93,11 +78,7 @@ describe('file references in Markdown', () => {
 
   it('keeps a code span inside a link from nesting a second control', () => {
     const files = opener()
-    render(
-      <FileRefContext.Provider value={files}>
-        <MarkdownBlock content="Edit [`src/a.ts`](src/a.ts) and [`b.ts`](https://x.dev/b.ts)." />
-      </FileRefContext.Provider>,
-    )
+    renderWithFiles(files, <MarkdownBlock content="Edit [`src/a.ts`](src/a.ts) and [`b.ts`](https://x.dev/b.ts)." />)
 
     expect(screen.queryByRole('button')).toBeNull()
     fireEvent.click(screen.getByRole('link', { name: 'src/a.ts' }))
@@ -108,11 +89,7 @@ describe('file references in Markdown', () => {
     'renders a code span naming the document %s as a plain link',
     (path) => {
       const files = opener()
-      const { container } = render(
-        <FileRefContext.Provider value={files}>
-          <MarkdownBlock content={`Read \`${path}\` first.`} />
-        </FileRefContext.Provider>,
-      )
+      const { container } = renderWithFiles(files, <MarkdownBlock content={`Read \`${path}\` first.`} />)
 
       expect(container.querySelector('code')).toBeNull()
       expect(screen.queryByRole('button')).toBeNull()
@@ -123,11 +100,7 @@ describe('file references in Markdown', () => {
 
   it('drops the code box from a document name inside a link', () => {
     const files = opener()
-    const { container } = render(
-      <FileRefContext.Provider value={files}>
-        <MarkdownBlock content="Read [`web/AGENTS.md`](web/AGENTS.md)." />
-      </FileRefContext.Provider>,
-    )
+    const { container } = renderWithFiles(files, <MarkdownBlock content="Read [`web/AGENTS.md`](web/AGENTS.md)." />)
 
     expect(container.querySelector('code')).toBeNull()
     fireEvent.click(screen.getByRole('link', { name: 'web/AGENTS.md' }))
@@ -144,11 +117,7 @@ describe('file references in Markdown', () => {
 
   it('keeps code spans for source files, document lines, and identifiers', () => {
     const files = opener()
-    const { container } = render(
-      <FileRefContext.Provider value={files}>
-        <MarkdownBlock content="See `src/app.ts:42`, `README.md:12`, and `config.enabled`." />
-      </FileRefContext.Provider>,
-    )
+    const { container } = renderWithFiles(files, <MarkdownBlock content="See `src/app.ts:42`, `README.md:12`, and `config.enabled`." />)
 
     const codes = [...container.querySelectorAll('code')].map((c) => c.textContent)
     expect(codes).toEqual(['src/app.ts:42', 'README.md:12', 'config.enabled'])
@@ -166,11 +135,7 @@ describe('local web links in Markdown', () => {
     'http://[::1]:3000',
   ])('opens %s in Preview instead of a browser tab', (url) => {
     const files = { ...opener(), openPreview: mock(() => {}) }
-    render(
-      <FileRefContext.Provider value={files}>
-        <MarkdownBlock content={`See [the app](${url}).`} />
-      </FileRefContext.Provider>,
-    )
+    renderWithFiles(files, <MarkdownBlock content={`See [the app](${url}).`} />)
 
     const link = screen.getByRole('link', { name: 'the app' })
     expect(fireEvent.click(link)).toBe(false)
@@ -184,11 +149,7 @@ describe('local web links in Markdown', () => {
     '<http://localhost:5173/page?q=1#section>',
   ])('opens a bare local URL in Preview: %s', (text) => {
     const files = { ...opener(), openPreview: mock(() => {}) }
-    render(
-      <FileRefContext.Provider value={files}>
-        <MarkdownBlock content={`See ${text}`} />
-      </FileRefContext.Provider>,
-    )
+    renderWithFiles(files, <MarkdownBlock content={`See ${text}`} />)
 
     const url = 'http://localhost:5173/page?q=1#section'
     const link = screen.getByRole('link', { name: url })
@@ -224,11 +185,7 @@ describe('local web links in Markdown', () => {
   it('supports keyboard activation and the app menu Open link action', async () => {
     const url = 'http://localhost:5173/page'
     const files = { ...opener(), openPreview: mock(() => {}) }
-    render(
-      <FileRefContext.Provider value={files}>
-        <MarkdownBlock content={`[the app](${url})`} />
-      </FileRefContext.Provider>,
-    )
+    renderWithFiles(files, <MarkdownBlock content={`[the app](${url})`} />)
     const user = userEvent.setup()
     screen.getByRole('link', { name: 'the app' }).focus()
     await user.keyboard('{Enter}')
@@ -246,11 +203,7 @@ describe('local web links in Markdown', () => {
     'http://localhost@external.example:3000',
   ])('keeps %s as an external link', (url) => {
     const files = { ...opener(), openPreview: mock(() => {}) }
-    render(
-      <FileRefContext.Provider value={files}>
-        <MarkdownBlock content={`[the site](${url})`} />
-      </FileRefContext.Provider>,
-    )
+    renderWithFiles(files, <MarkdownBlock content={`[the site](${url})`} />)
 
     const link = screen.getByRole('link', { name: 'the site' })
     expect(link.getAttribute('target')).toBe('_blank')
@@ -259,21 +212,13 @@ describe('local web links in Markdown', () => {
 
   it('does not route non-HTTP URLs to Preview', () => {
     const files = { ...opener(), openPreview: mock(() => {}) }
-    render(
-      <FileRefContext.Provider value={files}>
-        <MarkdownLink href="ftp://localhost:3000">the site</MarkdownLink>
-      </FileRefContext.Provider>,
-    )
+    renderWithFiles(files, <MarkdownLink href="ftp://localhost:3000">the site</MarkdownLink>)
     expect(screen.getByRole('link', { name: 'the site' }).getAttribute('target')).toBe('_blank')
     expect(files.openPreview).not.toHaveBeenCalled()
   })
 
   it('keeps the browser link when Preview is unavailable', () => {
-    render(
-      <FileRefContext.Provider value={opener()}>
-        <MarkdownBlock content="[the app](http://localhost:5173)" />
-      </FileRefContext.Provider>,
-    )
+    renderWithFiles(opener(), <MarkdownBlock content="[the app](http://localhost:5173)" />)
 
     const link = screen.getByRole('link', { name: 'the app' })
     expect(link.getAttribute('target')).toBe('_blank')
@@ -288,11 +233,7 @@ describe('local web links in Markdown', () => {
 describe('file references in tool output', () => {
   it('links shell output locations', () => {
     const files = opener()
-    render(
-      <FileRefContext.Provider value={files}>
-        <ToolResult toolName="shell" result={'[Failed — exit code 1]\nsrc/a.test.ts:8:3 expected 1'} />
-      </FileRefContext.Provider>,
-    )
+    renderWithFiles(files, <ToolResult toolName="shell" result={'[Failed — exit code 1]\nsrc/a.test.ts:8:3 expected 1'} />)
 
     fireEvent.click(screen.getByRole('button', { name: 'src/a.test.ts:8:3' }))
     expect(files.open).toHaveBeenCalledWith({ path: 'src/a.test.ts', line: 8, column: 3 })
@@ -300,10 +241,9 @@ describe('file references in tool output', () => {
 
   it('links language-server locations', () => {
     const files = opener()
-    render(
-      <FileRefContext.Provider value={files}>
-        <ToolResult toolName="lsp" operation="find_references" result="useThing (function) | src/hooks/useThing.ts:14:17 | export function useThing()" />
-      </FileRefContext.Provider>,
+    renderWithFiles(
+      files,
+      <ToolResult toolName="lsp" operation="find_references" result="useThing (function) | src/hooks/useThing.ts:14:17 | export function useThing()" />,
     )
 
     fireEvent.click(screen.getByRole('button', { name: /src\/hooks\/useThing\.ts/ }))

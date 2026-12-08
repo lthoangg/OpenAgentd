@@ -12,7 +12,6 @@ import { Checkbox } from '@/components/ui/checkbox'
 export type { Roles }
 
 export const COMPUTER_ROLES: Roles = { server: true, client: true }
-export const PHONE_ROLES: Roles = { server: false, client: true }
 
 /** How a device's roles read in lists and details. */
 export function rolesLabel(roles: Roles): string {

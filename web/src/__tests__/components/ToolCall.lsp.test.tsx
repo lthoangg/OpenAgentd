@@ -4,15 +4,9 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 mock.module('lucide-react', () => new Proxy({}, { get: () => () => null }))
 
 import { ToolCall } from "@/components/ToolCall"
+import { getHeader } from '@/__tests__/helpers/comp-nz/tool-call'
 
 afterEach(cleanup)
-
-function getHeader(title: string): HTMLElement {
-  const match = Array.from(document.querySelectorAll<HTMLElement>("[data-tool-label]"))
-    .find((node) => node.getAttribute("data-tool-label") === title)
-  if (!match) throw new Error(`Header with data-tool-label="${title}" not found`)
-  return match
-}
 
 describe("ToolCall - LSP operation display", () => {
   it("shows the definition path and position", () => {

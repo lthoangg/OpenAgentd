@@ -1,39 +1,20 @@
-import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { beforeEach, describe, expect, it } from 'bun:test'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
-import { setupServer } from '@/__tests__/msw'
 
 import type { WebSearchSettings, WebSearchSource } from '@/api/client'
 import { WebSearchSettingsPage } from '@/components/settings/pages/settings.web_search'
 import { TestOutcome } from '@/components/settings/pages/web-search/SourceList'
 import { ToastStack } from '@/components/ToastStack'
 import { useSettingsStore } from '@/stores/useSettingsStore'
-import { useToastStore } from '@/stores/useToastStore'
+import { renderWithQuery, testQueryClient } from '@/__tests__/helpers/settings/query'
+import { useSettingsServer } from '@/__tests__/helpers/settings/server'
 
-const server = setupServer()
-let originalFetch: typeof fetch | undefined
+const server = useSettingsServer()
 let sent: { method: string; path: string; body: unknown }[] = []
 
 beforeEach(() => {
   sent = []
-  useToastStore.setState({ toasts: [] })
-  server.listen()
-  originalFetch = globalThis.fetch
-  globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
-    if (typeof input === 'string' && input.startsWith('/')) {
-      return originalFetch?.(`http://localhost${input}`, init) ?? Promise.reject(new Error('fetch unavailable'))
-    }
-    return originalFetch?.(input, init) ?? Promise.reject(new Error('fetch unavailable'))
-  }) as typeof fetch
-})
-
-afterEach(() => {
-  server.resetHandlers()
-  useToastStore.setState({ toasts: [] })
-  if (originalFetch) globalThis.fetch = originalFetch
-  originalFetch = undefined
-  server.close()
 })
 
 const URL_ = 'http://localhost/api/settings/web-search'
@@ -108,12 +89,12 @@ function backend(start: Partial<State> = {}) {
 }
 
 function renderPage() {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
-  return render(
-    <QueryClientProvider client={queryClient}>
+  return renderWithQuery(
+    <>
       <WebSearchSettingsPage />
       <ToastStack />
-    </QueryClientProvider>,
+    </>,
+    testQueryClient({}, { retry: false }),
   )
 }
 

@@ -3,10 +3,12 @@ import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import {
   cleanupSidebarHarness,
+  codingSession,
   fx,
   navigate,
   renderSidebarWithProps,
   resetSidebarHarness,
+  seedSessions,
 } from './harness'
 
 describe('Sidebar workspace trust flow', () => {
@@ -15,18 +17,7 @@ describe('Sidebar workspace trust flow', () => {
 
   it('searches session titles across workspaces in place of the tree', async () => {
     const user = userEvent.setup()
-    fx.sessionsData = [
-      {
-        id: 'session-1',
-        title: 'Current session',
-        agent_name: 'lead',
-        created_at: '2026-05-13T00:00:00Z',
-        updated_at: '2026-05-13T00:00:00Z',
-        mode: 'coding',
-        workspace: '/repo/project',
-      },
-    ]
-    fx.workspaceSessionsData = fx.sessionsData
+    seedSessions(codingSession('session-1', 'Current session'))
     fx.searchResultsData = [
       {
         id: 'm1',

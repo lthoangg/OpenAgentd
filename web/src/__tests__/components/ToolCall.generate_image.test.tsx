@@ -3,22 +3,7 @@ import React from "react"
 import { render, screen, cleanup } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { ToolCall } from "@/components/ToolCall"
-
-// Mock framer-motion — cache per-tag so React sees stable component references
-const _motionCache: Record<string, React.FC> = {}
-const motionProxy = new Proxy({}, {
-  get: (_t, tag: string) => {
-    if (!_motionCache[tag]) {
-      _motionCache[tag] = ({ children, ...props }: React.HTMLAttributes<HTMLElement>) =>
-        React.createElement(tag, props, children)
-    }
-    return _motionCache[tag]
-  },
-})
-mock.module("framer-motion", () => ({
-  motion: motionProxy,
-  AnimatePresence: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-}))
+import { getHeader } from '@/__tests__/helpers/comp-nz/tool-call'
 
 mock.module("lucide-react", () => new Proxy({}, { get: () => () => null }))
 
@@ -30,19 +15,8 @@ afterEach(cleanup)
 //
 // The row carries `title="generate_image: <file>.png"` (the real tool name,
 // then the target), or just `title="generate_image"` when there is no
-// filename. These helpers locate the row via its `title` attribute and assert
+// filename. getHeader locates the row via that label, and expectPlainArg asserts
 // the argument is rendered without italics.
-
-function getHeader(fullText: string): HTMLElement {
-  // Linear scan by attribute — Happy DOM rejects some CSS.escape outputs
-  const candidates = document.querySelectorAll("[data-tool-label]")
-  for (const node of Array.from(candidates)) {
-    if (node instanceof HTMLElement && node.getAttribute("data-tool-label") === fullText) {
-      return node
-    }
-  }
-  throw new Error(`Header with data-tool-label="${fullText}" not found`)
-}
 
 function expectPlainArg(header: HTMLElement, arg: string) {
   expect(header.querySelector("em")).toBeNull()

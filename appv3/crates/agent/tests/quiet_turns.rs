@@ -41,7 +41,8 @@ fn setup_env(root: &std::path::Path) {
 async fn turn_end(global: &mut broadcaster::GlobalSubscription, sid: &str) -> (Value, bool) {
     let mut completed = None;
     let mut notified = false;
-    while let Ok(Some(e)) = tokio::time::timeout(Duration::from_millis(300), global.next()).await {
+    // The turn has ended: its events are sent, so a short silence ends the drain.
+    while let Ok(Some(e)) = tokio::time::timeout(Duration::from_millis(100), global.next()).await {
         if !e.data.contains(sid) {
             continue;
         }

@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { OAuthLoginEvent, ProviderInfo } from '@/api/client'
 import { OAuthLoginDialog } from '@/components/settings/pages/settings.models/OAuthLoginDialog'
+import { providerInfo } from '@/__tests__/helpers/settings/provider-card'
 
 mock.module('lucide-react', () => new Proxy({}, { get: () => () => null }))
 
@@ -20,25 +21,14 @@ mock.module('@/api/client', () => ({
   configureDefaultModel: () => Promise.resolve({ agents_updated: 0 }),
 }))
 
-const provider: ProviderInfo = {
+const provider: ProviderInfo = providerInfo({
   id: 'plug',
   label: 'Plug',
   description: '',
   kind: 'oauth',
-  credentials: [],
-  saved_credentials: {},
-  env_var: '',
-  env_vars: [],
-  oauth_command: '',
-  docs_url: '',
   is_configured: false,
   is_saved: false,
-  cached_models: [],
-  visible_models: [],
-  is_disconnected: false,
-  supports_fast_mode: false,
-  public_access: false,
-}
+})
 
 // One client for the whole file: a new one per render would restart the stream.
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })

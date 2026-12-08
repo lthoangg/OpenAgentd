@@ -116,14 +116,9 @@ impl LlmProvider for TwoKeys {
 #[tokio::test(start_paused = true)]
 async fn a_locked_account_at_its_limit_moves_on_to_the_next_account() {
     let provider = Arc::new(TwoKeys { pinned: Some("Personal"), ..TwoKeys::new(true, None) });
-    let log = Arc::new(StatusLog::default());
-    let hooks: Vec<HookRef> = vec![log.clone()];
-    let ctx = ctx();
-    let messages = vec![ChatMessage::user("hi")];
-    let mut rs = RetryStream::new(provider.clone(), "codex:gpt-5.4", &messages, None, Kwargs::new(), Some((&hooks, &ctx)), None);
-
     let started = Instant::now();
-    assert_eq!(drain(&mut rs).await.unwrap(), "from work");
+    let (out, log) = drain_logged(provider.clone(), "codex:gpt-5.4", false).await;
+    assert_eq!(out.unwrap(), "from work");
     assert!(started.elapsed() < Duration::from_secs(1), "waited {:?}", started.elapsed());
     assert_eq!(*provider.calls.lock().unwrap(), ["a", "b"]);
     let statuses = log.0.lock().unwrap();
@@ -137,14 +132,9 @@ async fn a_locked_account_at_its_limit_moves_on_to_the_next_account() {
 #[tokio::test(start_paused = true)]
 async fn a_locked_session_waits_only_when_every_account_is_limited() {
     let provider = Arc::new(TwoKeys { pinned: Some("Personal"), ..TwoKeys::new(false, Some(Duration::from_secs(600))) });
-    let log = Arc::new(StatusLog::default());
-    let hooks: Vec<HookRef> = vec![log.clone()];
-    let ctx = ctx();
-    let messages = vec![ChatMessage::user("hi")];
-    let mut rs = RetryStream::new(provider.clone(), "codex:gpt-5.4", &messages, None, Kwargs::new(), Some((&hooks, &ctx)), None);
-
     let started = Instant::now();
-    assert_eq!(drain(&mut rs).await.unwrap(), "from work");
+    let (out, log) = drain_logged(provider.clone(), "codex:gpt-5.4", false).await;
+    assert_eq!(out.unwrap(), "from work");
     let waited = started.elapsed().as_secs_f64();
     assert!((600.0..620.0).contains(&waited), "waited {waited}s");
     let statuses = log.0.lock().unwrap();
@@ -159,14 +149,9 @@ async fn a_locked_session_waits_only_when_every_account_is_limited() {
 #[tokio::test(start_paused = true)]
 async fn a_quota_429_switches_to_the_next_credential_without_waiting() {
     let provider = Arc::new(TwoKeys::new(true, None));
-    let log = Arc::new(StatusLog::default());
-    let hooks: Vec<HookRef> = vec![log.clone()];
-    let ctx = ctx();
-    let messages = vec![ChatMessage::user("hi")];
-    let mut rs = RetryStream::new(provider.clone(), "codex:gpt-5.4", &messages, None, Kwargs::new(), Some((&hooks, &ctx)), None);
-
     let started = Instant::now();
-    assert_eq!(drain(&mut rs).await.unwrap(), "from work");
+    let (out, log) = drain_logged(provider.clone(), "codex:gpt-5.4", false).await;
+    assert_eq!(out.unwrap(), "from work");
     assert!(started.elapsed() < Duration::from_secs(1), "waited {:?}", started.elapsed());
     assert_eq!(*provider.calls.lock().unwrap(), ["a", "b"]);
     let statuses = log.0.lock().unwrap();
@@ -182,14 +167,9 @@ async fn a_quota_429_switches_to_the_next_credential_without_waiting() {
 #[tokio::test(start_paused = true)]
 async fn with_every_credential_cooling_it_waits_for_the_first_to_recover() {
     let provider = Arc::new(TwoKeys::new(false, Some(Duration::from_secs(30))));
-    let log = Arc::new(StatusLog::default());
-    let hooks: Vec<HookRef> = vec![log.clone()];
-    let ctx = ctx();
-    let messages = vec![ChatMessage::user("hi")];
-    let mut rs = RetryStream::new(provider.clone(), "codex:gpt-5.4", &messages, None, Kwargs::new(), Some((&hooks, &ctx)), None);
-
     let started = Instant::now();
-    assert_eq!(drain(&mut rs).await.unwrap(), "from work");
+    let (out, log) = drain_logged(provider.clone(), "codex:gpt-5.4", false).await;
+    assert_eq!(out.unwrap(), "from work");
     let waited = started.elapsed().as_secs_f64();
     assert!((30.0..40.0).contains(&waited), "waited {waited}s");
     assert!(log.0.lock().unwrap().iter().all(|s| s.status != "waiting_quota"));
@@ -205,6 +185,39 @@ async fn drain(rs: &mut RetryStream<'_>) -> Result<String, ModelError> {
     Ok(text)
 }
 
+/// Drains a turn's stream of `provider` for one "hi" under `label`, with a
+/// status log hooked in. `indefinite` retries dropped connections without limit.
+async fn drain_logged(provider: Arc<dyn LlmProvider>, label: &str, indefinite: bool) -> (Result<String, ModelError>, Arc<StatusLog>) {
+    let log = Arc::new(StatusLog::default());
+    let hooks: Vec<HookRef> = vec![log.clone()];
+    let ctx = ctx();
+    let messages = vec![ChatMessage::user("hi")];
+    let rs = RetryStream::new(provider, label, &messages, None, Kwargs::new(), Some((&hooks, &ctx)), None);
+    let mut rs = if indefinite { rs.retry_network_indefinitely() } else { rs };
+    (drain(&mut rs).await, log)
+}
+
+/// `stream_and_assemble` of one request to `provider`, with no hooks or tools.
+async fn assemble(provider: Arc<dyn LlmProvider>, system_prompt: &str, messages: Vec<ChatMessage>) -> (AssistantMessage, Option<Usage>, StreamTiming) {
+    let ctx = ctx();
+    let state = AgentState::new(vec![], String::new());
+    let args = StreamArgs {
+        ctx: &ctx,
+        state: &state,
+        hooks: &[],
+        interrupt: None,
+        hard_cancel: None,
+        system_prompt,
+        messages,
+        tool_defs: &[],
+        provider,
+        label: "mock:mock",
+        agent_name: "lead",
+        agent_id: "lead-id",
+    };
+    stream_and_assemble(args).await.unwrap()
+}
+
 /// A dropped connection is retried on a short, flat interval for as
 /// long as it takes, so the turn resumes within seconds of the network
 /// coming back instead of sitting out an exponential backoff or failing.
@@ -214,14 +227,9 @@ async fn turn_stream_retries_dropped_connections_every_few_seconds_until_back() 
     let mut turns: Vec<MockTurn> = (0..drops).map(|_| dropped()).collect();
     turns.push(MockProvider::text("back online"));
     let provider: Arc<dyn LlmProvider> = Arc::new(MockProvider::new(turns));
-    let log = Arc::new(StatusLog::default());
-    let hooks: Vec<HookRef> = vec![log.clone()];
-    let ctx = ctx();
-    let messages = vec![ChatMessage::user("hi")];
-    let mut rs = RetryStream::new(provider, "mock:mock", &messages, None, Kwargs::new(), Some((&hooks, &ctx)), None).retry_network_indefinitely();
-
     let started = tokio::time::Instant::now();
-    assert_eq!(drain(&mut rs).await.unwrap(), "back online");
+    let (out, log) = drain_logged(provider, "mock:mock", true).await;
+    assert_eq!(out.unwrap(), "back online");
     let waited = started.elapsed().as_secs_f64();
     assert!((drops as f64 * NETWORK_RETRY_MIN_DELAY..=drops as f64 * NETWORK_RETRY_MAX_DELAY).contains(&waited), "waited {waited}s");
     let statuses = log.0.lock().unwrap();
@@ -258,13 +266,8 @@ async fn stop_ends_the_wait_for_the_network() {
 async fn background_streams_give_up_after_the_network_budget() {
     let turns: Vec<MockTurn> = (0..MAX_NETWORK_ATTEMPTS).map(|_| dropped()).collect();
     let provider: Arc<dyn LlmProvider> = Arc::new(MockProvider::new(turns));
-    let log = Arc::new(StatusLog::default());
-    let hooks: Vec<HookRef> = vec![log.clone()];
-    let ctx = ctx();
-    let messages = vec![ChatMessage::user("hi")];
-    let mut rs = RetryStream::new(provider, "mock:mock", &messages, None, Kwargs::new(), Some((&hooks, &ctx)), None);
-
-    let err = drain(&mut rs).await.unwrap_err();
+    let (out, log) = drain_logged(provider, "mock:mock", false).await;
+    let err = out.unwrap_err();
     assert!(matches!(err, ModelError::Transient { ref error_type, .. } if error_type == "RemoteProtocolError"), "{err:?}");
     let statuses = log.0.lock().unwrap();
     assert_eq!(statuses.len() as i64, MAX_NETWORK_ATTEMPTS);
@@ -418,13 +421,8 @@ async fn http_and_network_failures_draw_on_separate_budgets() {
     turns.extend((0..MAX_NETWORK_ATTEMPTS - 1).map(|_| dropped()));
     turns.push(MockProvider::text("answer"));
     let provider: Arc<dyn LlmProvider> = Arc::new(MockProvider::new(turns));
-    let log = Arc::new(StatusLog::default());
-    let hooks: Vec<HookRef> = vec![log.clone()];
-    let ctx = ctx();
-    let messages = vec![ChatMessage::user("hi")];
-    let mut rs = RetryStream::new(provider, "mock:mock", &messages, None, Kwargs::new(), Some((&hooks, &ctx)), None);
-
-    assert_eq!(drain(&mut rs).await.unwrap(), "answer");
+    let (out, log) = drain_logged(provider, "mock:mock", false).await;
+    assert_eq!(out.unwrap(), "answer");
     let statuses = log.0.lock().unwrap();
     assert_eq!(statuses.len() as i64, MAX_RETRIES - 1 + MAX_NETWORK_ATTEMPTS - 1);
     assert!(statuses.iter().all(|s| s.status == "retrying"), "{statuses:?}");
@@ -465,13 +463,8 @@ async fn quota_waits_do_not_charge_the_http_budget() {
     turns.extend((0..MAX_RETRIES - 1).map(|_| server_error()));
     turns.push(MockProvider::text("answer"));
     let provider: Arc<dyn LlmProvider> = Arc::new(MockProvider::new(turns));
-    let log = Arc::new(StatusLog::default());
-    let hooks: Vec<HookRef> = vec![log.clone()];
-    let ctx = ctx();
-    let messages = vec![ChatMessage::user("hi")];
-    let mut rs = RetryStream::new(provider, "mock:mock", &messages, None, Kwargs::new(), Some((&hooks, &ctx)), None);
-
-    assert_eq!(drain(&mut rs).await.unwrap(), "answer");
+    let (out, log) = drain_logged(provider, "mock:mock", false).await;
+    assert_eq!(out.unwrap(), "answer");
     let mut expected = vec!["waiting_quota".to_string(); MAX_QUOTA_WAITS as usize];
     expected.extend(vec!["retrying".to_string(); MAX_RETRIES as usize - 1]);
     assert_eq!(statuses_of(&log), expected);
@@ -483,13 +476,8 @@ async fn quota_waits_do_not_charge_the_http_budget() {
 async fn a_quota_reset_after_the_last_wait_fails_as_rate_limited() {
     let turns: Vec<MockTurn> = (0..MAX_QUOTA_WAITS + 1).map(|_| quota_reset_in_two_minutes()).collect();
     let provider: Arc<dyn LlmProvider> = Arc::new(MockProvider::new(turns));
-    let log = Arc::new(StatusLog::default());
-    let hooks: Vec<HookRef> = vec![log.clone()];
-    let ctx = ctx();
-    let messages = vec![ChatMessage::user("hi")];
-    let mut rs = RetryStream::new(provider, "mock:mock", &messages, None, Kwargs::new(), Some((&hooks, &ctx)), None);
-
-    let err = drain(&mut rs).await.unwrap_err();
+    let (out, log) = drain_logged(provider, "mock:mock", false).await;
+    let err = out.unwrap_err();
     let ModelError::Agent(AgentError::RateLimit(message)) = err else { panic!("{err:?}") };
     assert!(message.contains("rate-limited or quota-exhausted"), "{message}");
     assert_eq!(statuses_of(&log), vec!["waiting_quota".to_string(); MAX_QUOTA_WAITS as usize]);
@@ -565,13 +553,8 @@ impl LlmProvider for EndlessKeys {
 #[tokio::test(start_paused = true)]
 async fn credential_switches_stop_at_their_budget() {
     let provider = Arc::new(EndlessKeys { kw: Kwargs::new(), calls: Mutex::new(0) });
-    let log = Arc::new(StatusLog::default());
-    let hooks: Vec<HookRef> = vec![log.clone()];
-    let ctx = ctx();
-    let messages = vec![ChatMessage::user("hi")];
-    let mut rs = RetryStream::new(provider.clone(), "mock:mock", &messages, None, Kwargs::new(), Some((&hooks, &ctx)), None);
-
-    let err = drain(&mut rs).await.unwrap_err();
+    let (out, log) = drain_logged(provider.clone(), "mock:mock", false).await;
+    let err = out.unwrap_err();
     assert!(matches!(err, ModelError::Agent(AgentError::Auth { .. })), "{err:?}");
     assert_eq!(*provider.calls.lock().unwrap() as i64, MAX_CREDENTIAL_SWITCHES + 1);
     assert_eq!(statuses_of(&log), vec!["switched_credential".to_string(); MAX_CREDENTIAL_SWITCHES as usize]);
@@ -647,24 +630,7 @@ async fn a_retry_before_any_output_is_not_a_restart() {
 #[tokio::test(start_paused = true)]
 async fn the_assembled_message_keeps_only_the_restarted_output() {
     let provider: Arc<dyn LlmProvider> = Arc::new(DropsMidStream { kw: Kwargs::new(), first: vec!["dropped"], calls: Mutex::new(0) });
-    let ctx = ctx();
-    let state = AgentState::new(vec![], String::new());
-    let (msg, _, _) = stream_and_assemble(StreamArgs {
-        ctx: &ctx,
-        state: &state,
-        hooks: &[],
-        interrupt: None,
-        hard_cancel: None,
-        system_prompt: "",
-        messages: vec![ChatMessage::user("hi")],
-        tool_defs: &[],
-        provider,
-        label: "mock:mock",
-        agent_name: "lead",
-        agent_id: "lead-id",
-    })
-    .await
-    .unwrap();
+    let (msg, _, _) = assemble(provider, "", vec![ChatMessage::user("hi")]).await;
     assert_eq!(msg.content.as_deref(), Some("second"));
 }
 
@@ -677,14 +643,9 @@ async fn a_spend_limit_429_fails_at_once_with_what_to_do() {
     let body = r#"{"type":"error","error":{"type":"rate_limit_error","message":"This request would exceed your account's monthly spend limit. Please try again later."}}"#;
     let spend_limit = MockTurn::Error(ProviderError::http(429, "https://api.anthropic.com/v1/messages", body.into(), vec![("retry-after".into(), "3600".into())]));
     let provider: Arc<dyn LlmProvider> = Arc::new(MockProvider::new(vec![spend_limit, MockProvider::text("too late")]));
-    let log = Arc::new(StatusLog::default());
-    let hooks: Vec<HookRef> = vec![log.clone()];
-    let ctx = ctx();
-    let messages = vec![ChatMessage::user("hi")];
-    let mut rs = RetryStream::new(provider, "claude:claude-opus", &messages, None, Kwargs::new(), Some((&hooks, &ctx)), None).retry_network_indefinitely();
-
     let started = tokio::time::Instant::now();
-    let err = drain(&mut rs).await.unwrap_err();
+    let (out, log) = drain_logged(provider, "claude:claude-opus", true).await;
+    let err = out.unwrap_err();
     assert!(started.elapsed() < Duration::from_secs(1), "waited {:?}", started.elapsed());
     let ModelError::Agent(AgentError::RateLimit(message)) = err else { panic!("{err:?}") };
     assert!(message.contains("spend limit"), "{message}");
@@ -761,14 +722,9 @@ async fn a_spend_cap_on_the_last_account_waits_for_another_accounts_reset() {
         ok: MockProvider::new(vec![MockProvider::text("after the reset")]),
         kw: Kwargs::new(),
     });
-    let log = Arc::new(StatusLog::default());
-    let hooks: Vec<HookRef> = vec![log.clone()];
-    let ctx = ctx();
-    let messages = vec![ChatMessage::user("hi")];
-    let mut rs = RetryStream::new(provider.clone(), "claude:claude-opus", &messages, None, Kwargs::new(), Some((&hooks, &ctx)), None).retry_network_indefinitely();
-
     let started = Instant::now();
-    assert_eq!(drain(&mut rs).await.unwrap(), "after the reset");
+    let (out, log) = drain_logged(provider.clone(), "claude:claude-opus", true).await;
+    assert_eq!(out.unwrap(), "after the reset");
     let waited = started.elapsed().as_secs_f64();
     assert!((2958.0..2970.0).contains(&waited), "waited {waited}s");
     assert_eq!(*provider.calls.lock().unwrap(), ["a", "b", "a"]);
@@ -783,14 +739,9 @@ async fn a_spend_cap_on_the_last_account_waits_for_another_accounts_reset() {
 async fn a_429_with_a_60_second_reset_waits_and_retries() {
     let limited = MockTurn::Error(http(429, "{}", Some("60")));
     let provider: Arc<dyn LlmProvider> = Arc::new(MockProvider::new(vec![limited, MockProvider::text("after a minute")]));
-    let log = Arc::new(StatusLog::default());
-    let hooks: Vec<HookRef> = vec![log.clone()];
-    let ctx = ctx();
-    let messages = vec![ChatMessage::user("hi")];
-    let mut rs = RetryStream::new(provider, "mock:mock", &messages, None, Kwargs::new(), Some((&hooks, &ctx)), None).retry_network_indefinitely();
-
     let started = Instant::now();
-    assert_eq!(drain(&mut rs).await.unwrap(), "after a minute");
+    let (out, log) = drain_logged(provider, "mock:mock", true).await;
+    assert_eq!(out.unwrap(), "after a minute");
     let waited = started.elapsed().as_secs_f64();
     assert!((60.0..61.0).contains(&waited), "waited {waited}s");
     assert_eq!(statuses_of(&log), ["retrying"]);
@@ -870,24 +821,7 @@ async fn timing_measures_first_output_and_generation_speed() {
         ])),
         kw: Kwargs::new(),
     });
-    let ctx = ctx();
-    let state = AgentState::new(vec![], String::new());
-    let (msg, _, timing) = stream_and_assemble(StreamArgs {
-        ctx: &ctx,
-        state: &state,
-        hooks: &[],
-        interrupt: None,
-        hard_cancel: None,
-        system_prompt: "",
-        messages: vec![ChatMessage::user("hi")],
-        tool_defs: &[],
-        provider,
-        label: "mock:mock",
-        agent_name: "lead",
-        agent_id: "lead-id",
-    })
-    .await
-    .unwrap();
+    let (msg, _, timing) = assemble(provider, "", vec![ChatMessage::user("hi")]).await;
 
     assert_eq!(msg.content.as_deref(), Some("Hello world"));
     let near = |d: Option<Duration>, secs: f64| (d.unwrap().as_secs_f64() - secs).abs() < 0.01;
@@ -926,24 +860,7 @@ async fn requests_cap_history_images_for_every_provider() {
             meta: Default::default(),
         },
     ];
-    let ctx = ctx();
-    let state = AgentState::new(vec![], String::new());
-    let (msg, _, _) = stream_and_assemble(StreamArgs {
-        ctx: &ctx,
-        state: &state,
-        hooks: &[],
-        interrupt: None,
-        hard_cancel: None,
-        system_prompt: "sys",
-        messages: messages.clone(),
-        tool_defs: &[],
-        provider,
-        label: "mock:mock",
-        agent_name: "lead",
-        agent_id: "lead-id",
-    })
-    .await
-    .unwrap();
+    let (msg, _, _) = assemble(provider, "sys", messages.clone()).await;
     assert_eq!(msg.content.as_deref(), Some("seen"));
     let calls = mock.calls.lock().unwrap();
     let sent = calls[0].0.iter().find_map(|m| if let ChatMessage::Tool { parts: Some(p), .. } = m { Some(p.clone()) } else { None }).unwrap();

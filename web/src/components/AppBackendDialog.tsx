@@ -10,7 +10,7 @@
 import { AppOverlay, OVERLAY_MAX_WIDTH, OverlayHeader } from '@/components/ui/app-overlay'
 import { OVERLAY_BODY } from '@/components/ui/panel-tokens'
 import { AppBackendPanel, type AppBackendPrefill } from '@/components/AppBackendPanel'
-import { useDesktopAccountRows } from '@/components/DesktopAccountRows'
+import { useAccountRows } from '@/components/DesktopAccountRows'
 import { Button } from '@/components/ui/button'
 import { isDesktopShell } from '@/lib/desktop-shell'
 import { useSettingsStore } from '@/stores/useSettingsStore'
@@ -28,7 +28,7 @@ interface AppBackendDialogProps {
 
 export function AppBackendDialog({ open, onOpenChange, prefill = null }: AppBackendDialogProps) {
   // The account's computers, asked for only while the dialog shows.
-  const accountRows = useDesktopAccountRows(open && isDesktopShell(), () => onOpenChange(false))
+  const accountRows = useAccountRows(open && isDesktopShell(), () => onOpenChange(false))
   // Always mounted: AppOverlay owns the enter and exit, so closing fades out
   // like every other overlay instead of snapping shut.
   return (

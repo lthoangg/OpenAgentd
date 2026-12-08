@@ -1357,7 +1357,7 @@ impl OpenAiProvider {
 
 pub fn shared_client() -> reqwest::Client {
     static C: std::sync::OnceLock<reqwest::Client> = std::sync::OnceLock::new();
-    C.get_or_init(|| reqwest::Client::builder().pool_idle_timeout(Duration::from_secs(90)).build().expect("reqwest client")).clone()
+    C.get_or_init(|| crate::http::client_builder().pool_idle_timeout(Duration::from_secs(90)).build().expect("reqwest client")).clone()
 }
 
 pub fn should_use_responses(kw: &Kwargs) -> bool {

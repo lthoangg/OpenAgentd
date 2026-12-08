@@ -87,6 +87,12 @@ async function mount(next: Partial<PetView> = {}) {
   await waitFor(() => expect(handlers.has('pet-notification')).toBe(true))
 }
 
+/** `mount`, then wait until the pet is drawn. */
+async function mountShown(next: Partial<PetView> = {}) {
+  await mount(next)
+  await waitFor(() => expect(petEl()).toBeInTheDocument())
+}
+
 beforeEach(() => {
   calls = []
   handlers.clear()
@@ -116,15 +122,13 @@ describe('Pet', () => {
   })
 
   it('shows the pet and tells the shell where it can be clicked', async () => {
-    await mount()
-    await waitFor(() => expect(petEl()).toBeInTheDocument())
+    await mountShown()
     await waitFor(() => expect(fits().at(-1)?.rects).toHaveLength(1))
     expect(fits().at(-1)?.capture).toBe(false)
   })
 
   it('works while an agent runs and raises an alert when one waits on you', async () => {
-    await mount()
-    await waitFor(() => expect(petEl()).toBeInTheDocument())
+    await mountShown()
     emit('pet-state', { ...view, status: { running: 1, needsInput: 0 } })
     expect(petEl()).toHaveClass('pet--work')
     emit('pet-state', { ...view, status: { running: 1, needsInput: 1 } })
@@ -135,8 +139,7 @@ describe('Pet', () => {
   // A role="img" around the badge made a live button unreachable for
   // assistive technology; what the pet is doing is now a region of its own.
   it('keeps what it says apart from what can be pressed', async () => {
-    await mount()
-    await waitFor(() => expect(petEl()).toBeInTheDocument())
+    await mountShown()
     emit('pet-state', { ...view, status: { running: 0, needsInput: 1 } })
     emit('pet-notification', question({ questionId: 'qid-1' }))
     emit('pet-notification', bubble({ id: 'a', title: 'First' }))
@@ -148,8 +151,7 @@ describe('Pet', () => {
 
   it('folds its laptop away before a walk, carries it, and opens it again when it stops', async () => {
     const busy = { running: 1, needsInput: 0 }
-    await mount({ settings: settings({ movement: 'calm' }), status: busy })
-    await waitFor(() => expect(petEl()).toBeInTheDocument())
+    await mountShown({ settings: settings({ movement: 'calm' }), status: busy })
     const laptop = () => petEl().querySelector('.pet-laptop')
     const timers = useFakeTimers()
     // The longest sit, so the fold starts right at the end of the window.
@@ -188,8 +190,7 @@ describe('Pet', () => {
   })
 
   it('works sitting still at its laptop when told to stay put', async () => {
-    await mount({ status: { running: 1, needsInput: 0 } })
-    await waitFor(() => expect(petEl()).toBeInTheDocument())
+    await mountShown({ status: { running: 1, needsInput: 0 } })
     const timers = useFakeTimers()
     try {
       emit('pet-state', { ...view, status: { running: 1, needsInput: 0 } })
@@ -204,8 +205,7 @@ describe('Pet', () => {
 
   it('never runs about on its own while an agent runs', async () => {
     const busy = { running: 1, needsInput: 0 }
-    await mount({ settings: settings({ movement: 'chaotic' }), status: busy })
-    await waitFor(() => expect(petEl()).toBeInTheDocument())
+    await mountShown({ settings: settings({ movement: 'chaotic' }), status: busy })
     const timers = useFakeTimers()
     try {
       emit('pet-state', { ...view, settings: settings({ movement: 'chaotic' }), status: busy })
@@ -217,8 +217,7 @@ describe('Pet', () => {
   })
 
   it('shows a notification in its bubble and opens the session from it', async () => {
-    await mount()
-    await waitFor(() => expect(petEl()).toBeInTheDocument())
+    await mountShown()
     emit('pet-notification', bubble())
     expect(screen.getByText('Done')).toBeInTheDocument()
     expect(screen.getByText('Fix the flaky login test')).toBeInTheDocument()
@@ -231,8 +230,7 @@ describe('Pet', () => {
   })
 
   it('asks for an answer and keeps the question until it is answered', async () => {
-    await mount()
-    await waitFor(() => expect(petEl()).toBeInTheDocument())
+    await mountShown()
     emit('pet-state', { ...view, status: { running: 0, needsInput: 1 } })
     emit('pet-notification', question())
     expect(screen.getByText('Needs you', { selector: '.pet-chip' })).toBeInTheDocument()
@@ -242,8 +240,7 @@ describe('Pet', () => {
 
   // The pet only tells: a question is answered in the app, never from the bubble.
   it('shows a question with no buttons but Later, and opens its session on a click', async () => {
-    await mount()
-    await waitFor(() => expect(petEl()).toBeInTheDocument())
+    await mountShown()
     emit('pet-state', { ...view, status: { running: 0, needsInput: 1 } })
     emit('pet-notification', question({ questionId: 'qid-1' }))
     expect(within(bubbleEl()).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Open Needs you · api', 'Later'])
@@ -255,8 +252,7 @@ describe('Pet', () => {
   })
 
   it('drops a question that was answered somewhere else', async () => {
-    await mount()
-    await waitFor(() => expect(petEl()).toBeInTheDocument())
+    await mountShown()
     emit('pet-state', { ...view, status: { running: 0, needsInput: 2 } })
     emit('pet-notification', question({ sessionId: 'aa-bb' }))
     emit('pet-notification', question({ id: 'q2', sessionId: 'cc', body: 'Second?' }))
@@ -267,8 +263,7 @@ describe('Pet', () => {
   })
 
   it('dismisses a bubble without opening it', async () => {
-    await mount()
-    await waitFor(() => expect(petEl()).toBeInTheDocument())
+    await mountShown()
     emit('pet-notification', bubble())
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
     expect(screen.queryByText('Fix the flaky login test')).toBeNull()
@@ -279,8 +274,7 @@ describe('Pet', () => {
 
   // The shell reports it seen (no phone ring) but never reads a question away.
   it('only hides a dismissed question and tells the shell it was seen', async () => {
-    await mount()
-    await waitFor(() => expect(petEl()).toBeInTheDocument())
+    await mountShown()
     emit('pet-state', { ...view, status: { running: 0, needsInput: 1 } })
     emit('pet-notification', question({ body: 'Keep v1?' }))
     fireEvent.click(screen.getByRole('button', { name: 'Later' }))
@@ -291,8 +285,7 @@ describe('Pet', () => {
   // × used to throw the question away: the pet still said "!" but showed no
   // bubble, no badge, and listed nothing.
   it('folds a question behind the badge on Later and brings it back from there', async () => {
-    await mount()
-    await waitFor(() => expect(petEl()).toBeInTheDocument())
+    await mountShown()
     emit('pet-state', { ...view, status: { running: 0, needsInput: 1 } })
     emit('pet-notification', question({ body: 'Keep v1?', questionId: 'qid-1' }))
     fireEvent.click(screen.getByRole('button', { name: 'Later' }))
@@ -310,8 +303,7 @@ describe('Pet', () => {
   })
 
   it('shows a newer question even after the older one was put off', async () => {
-    await mount()
-    await waitFor(() => expect(petEl()).toBeInTheDocument())
+    await mountShown()
     emit('pet-state', { ...view, status: { running: 0, needsInput: 1 } })
     emit('pet-notification', question({ body: 'First?' }))
     fireEvent.click(screen.getByRole('button', { name: 'Later' }))
@@ -320,8 +312,7 @@ describe('Pet', () => {
   })
 
   it('lists its questions before what it missed in its right-click menu', async () => {
-    await mount()
-    await waitFor(() => expect(petEl()).toBeInTheDocument())
+    await mountShown()
     emit('pet-state', { ...view, status: { running: 0, needsInput: 1 } })
     emit('pet-notification', bubble({ id: 'a', title: 'First' }))
     emit('pet-notification', question({ title: 'Needs you · api' }))
@@ -330,8 +321,7 @@ describe('Pet', () => {
   })
 
   it('drops the bubbles of a session read somewhere else, keeping its question', async () => {
-    await mount()
-    await waitFor(() => expect(petEl()).toBeInTheDocument())
+    await mountShown()
     emit('pet-notification', bubble({ id: 'a', sessionId: 'aa-bb', title: 'First' }))
     emit('pet-notification', bubble({ id: 'b', sessionId: 'cc', title: 'Second' }))
     emit('pet-notification', bubble({ id: 'c', sessionId: 'AABB', title: 'Third' }))
@@ -343,8 +333,7 @@ describe('Pet', () => {
   })
 
   it('lists what it missed behind a badge, opened by clicking the badge', async () => {
-    await mount()
-    await waitFor(() => expect(petEl()).toBeInTheDocument())
+    await mountShown()
     emit('pet-notification', bubble({ id: 'a', title: 'First' }))
     emit('pet-notification', bubble({ id: 'b', title: 'Second' }))
     const badge = screen.getByRole('button', { name: '1 unread' })
@@ -357,8 +346,7 @@ describe('Pet', () => {
   })
 
   it('is only poked by a click on its body: it hops and meows, opening nothing', async () => {
-    await mount()
-    await waitFor(() => expect(petEl()).toBeInTheDocument())
+    await mountShown()
     emit('pet-notification', bubble({ id: 'a', title: 'First' }))
     emit('pet-notification', bubble({ id: 'b', title: 'Second' }))
     fireEvent.pointerDown(petEl(), { button: 0, clientX: 10, clientY: 10 })
@@ -382,17 +370,23 @@ describe('Pet', () => {
       return 1
     }) as unknown as typeof window.setInterval
     try {
-      await mount()
-      await waitFor(() => expect(petEl()).toBeInTheDocument())
+      await mountShown()
       at += SLEEP_AFTER_MS + 1000
       act(() => tickClock())
       expect(petEl()).toHaveClass('pet--sleep')
-      fireEvent.pointerDown(petEl(), { button: 0, clientX: 10, clientY: 10 })
-      fireEvent.pointerUp(petEl(), { clientX: 10, clientY: 10 })
-      expect(petEl()).toHaveClass('pet--hop')
-      await waitFor(() => expect(petEl()).not.toHaveClass('pet--hop'), { timeout: 3000 })
-      act(() => tickClock())
-      expect(petEl()).not.toHaveClass('pet--sleep')
+      const timers = useFakeTimers()
+      try {
+        fireEvent.pointerDown(petEl(), { button: 0, clientX: 10, clientY: 10 })
+        fireEvent.pointerUp(petEl(), { clientX: 10, clientY: 10 })
+        expect(petEl()).toHaveClass('pet--hop')
+        // Past the 1.7 s hop.
+        act(() => timers.tick(1800))
+        expect(petEl()).not.toHaveClass('pet--hop')
+        act(() => tickClock())
+        expect(petEl()).not.toHaveClass('pet--sleep')
+      } finally {
+        timers.restore()
+      }
     } finally {
       Date.now = realDateNow
       window.setInterval = realInterval
@@ -400,8 +394,7 @@ describe('Pet', () => {
   })
 
   it('opens its menu on a right-click, listing what it missed', async () => {
-    await mount()
-    await waitFor(() => expect(petEl()).toBeInTheDocument())
+    await mountShown()
     emit('pet-notification', bubble({ id: 'a', title: 'First' }))
     emit('pet-notification', bubble({ id: 'b', title: 'Second' }))
     const shown = fireEvent.contextMenu(petEl(), { clientX: 30, clientY: 40 })
@@ -411,16 +404,14 @@ describe('Pet', () => {
   })
 
   it('never shows the browser menu over its bubbles', async () => {
-    await mount()
-    await waitFor(() => expect(petEl()).toBeInTheDocument())
+    await mountShown()
     emit('pet-notification', bubble())
     expect(fireEvent.contextMenu(screen.getByText('Fix the flaky login test'))).toBe(false)
     expect(calls.some(([cmd]) => cmd === 'pet_menu')).toBe(false)
   })
 
   it('drops a notification opened from the menu, and clears them all on request', async () => {
-    await mount()
-    await waitFor(() => expect(petEl()).toBeInTheDocument())
+    await mountShown()
     emit('pet-notification', bubble({ id: 'a', title: 'First' }))
     emit('pet-notification', bubble({ id: 'b', title: 'Second' }))
     emit('pet-notification', bubble({ id: 'c', title: 'Third' }))
@@ -434,8 +425,7 @@ describe('Pet', () => {
   })
 
   it('takes every click while dragged and reports where it was dropped', async () => {
-    await mount()
-    await waitFor(() => expect(petEl()).toBeInTheDocument())
+    await mountShown()
     fireEvent.pointerDown(petEl(), { button: 0, clientX: 100, clientY: 700 })
     fireEvent.pointerMove(petEl(), { clientX: 160, clientY: 700 })
     await waitFor(() => expect(fits().at(-1)?.capture).toBe(true))
@@ -447,8 +437,7 @@ describe('Pet', () => {
   })
 
   it('can be dragged up the screen and reports the height its feet were dropped at', async () => {
-    await mount()
-    await waitFor(() => expect(petEl()).toBeInTheDocument())
+    await mountShown()
     const bottom = window.innerHeight
     fireEvent.pointerDown(petEl(), { button: 0, clientX: 100, clientY: bottom - 10 })
     fireEvent.pointerMove(petEl(), { clientX: 100, clientY: bottom - 310 })
@@ -459,29 +448,25 @@ describe('Pet', () => {
   })
 
   it('opens its bubble below when it stands near the top of the screen', async () => {
-    await mount({ settings: settings({ position: { display: '', x: 0.5, y: 0 } }) })
-    await waitFor(() => expect(petEl()).toBeInTheDocument())
+    await mountShown({ settings: settings({ position: { display: '', x: 0.5, y: 0 } }) })
     emit('pet-notification', bubble())
     expect(bubbleEl()).toHaveClass('pet-bubble--below')
   })
 
   it('opens its bubble above when it stands on the bottom edge', async () => {
-    await mount()
-    await waitFor(() => expect(petEl()).toBeInTheDocument())
+    await mountShown()
     emit('pet-notification', bubble())
     expect(bubbleEl()).not.toHaveClass('pet-bubble--below')
   })
 
   it('draws the chosen colour and size', async () => {
-    await mount({ settings: settings({ size: 'large', colour: 'blue' }) })
-    await waitFor(() => expect(petEl()).toBeInTheDocument())
+    await mountShown({ settings: settings({ size: 'large', colour: 'blue' }) })
     expect(petEl().style.width).toBe(`${64 * 1.4}px`)
     expect(petEl().querySelector('rect[fill="#5AA8E2"]')).not.toBeNull()
   })
 
   it('draws the chosen character, which answers a poke in its own voice', async () => {
-    await mount({ settings: settings({ character: 'duck' }) })
-    await waitFor(() => expect(petEl()).toBeInTheDocument())
+    await mountShown({ settings: settings({ character: 'duck' }) })
     expect(petEl()).toHaveClass('pet--duck')
     fireEvent.pointerDown(petEl(), { button: 0, clientX: 10 })
     fireEvent.pointerUp(petEl(), { clientX: 10 })
@@ -489,8 +474,7 @@ describe('Pet', () => {
   })
 
   it('stands still while its right-click menu is open', async () => {
-    await mount({ settings: settings({ movement: 'playful' }) })
-    await waitFor(() => expect(petEl()).toBeInTheDocument())
+    await mountShown({ settings: settings({ movement: 'playful' }) })
     const timers = useFakeTimers()
     try {
       // Fresh settings restart its sit timer on the fake clock.
@@ -513,8 +497,7 @@ describe('Pet', () => {
   })
 
   it('runs about now and then when chaotic', async () => {
-    await mount({ settings: settings({ movement: 'chaotic' }) })
-    await waitFor(() => expect(petEl()).toBeInTheDocument())
+    await mountShown({ settings: settings({ movement: 'chaotic' }) })
     const timers = useFakeTimers()
     try {
       // Fresh settings restart its timers on the fake clock.
@@ -528,8 +511,7 @@ describe('Pet', () => {
   })
 
   it('celebrates a finished turn by running about once its bubble is gone', async () => {
-    await mount({ settings: settings({ movement: 'playful' }) })
-    await waitFor(() => expect(petEl()).toBeInTheDocument())
+    await mountShown({ settings: settings({ movement: 'playful' }) })
     const timers = useFakeTimers()
     try {
       emit('pet-notification', bubble())
@@ -543,8 +525,7 @@ describe('Pet', () => {
   })
 
   it('never runs about when calm', async () => {
-    await mount({ settings: settings({ movement: 'calm' }) })
-    await waitFor(() => expect(petEl()).toBeInTheDocument())
+    await mountShown({ settings: settings({ movement: 'calm' }) })
     const timers = useFakeTimers()
     try {
       emit('pet-notification', bubble())
@@ -557,8 +538,7 @@ describe('Pet', () => {
   })
 
   it('does not turn to follow the pointer nearby', async () => {
-    await mount()
-    await waitFor(() => expect(petEl()).toBeInTheDocument())
+    await mountShown()
     const { x, y } = petAt()
     const before = petEl().classList.contains('pet--left')
     emit('pet-pointer', { x: x - 80, y })
@@ -584,8 +564,7 @@ describe('Pet', () => {
   })
 
   it('pounces at a pointer that rests beside it', async () => {
-    await mount({ settings: settings({ movement: 'calm' }) })
-    await waitFor(() => expect(petEl()).toBeInTheDocument())
+    await mountShown({ settings: settings({ movement: 'calm' }) })
     const timers = useFakeTimers()
     try {
       const { x, y } = petAt()
@@ -599,8 +578,7 @@ describe('Pet', () => {
   })
 
   it('only watches the pointer when told to stay put', async () => {
-    await mount()
-    await waitFor(() => expect(petEl()).toBeInTheDocument())
+    await mountShown()
     const timers = useFakeTimers()
     try {
       const { x, y } = petAt()
@@ -615,8 +593,7 @@ describe('Pet', () => {
   it('jumps onto an open window, rides along when it moves, and falls when it closes', async () => {
     const random = Math.random
     Math.random = () => 0
-    await mount({ settings: settings({ movement: 'playful' }) })
-    await waitFor(() => expect(petEl()).toBeInTheDocument())
+    await mountShown({ settings: settings({ movement: 'playful' }) })
     const ground = petAt()
     const timers = useFakeTimers()
     try {
@@ -661,8 +638,7 @@ describe('Pet', () => {
   it('stays on the ground when climbing is off', async () => {
     const random = Math.random
     Math.random = () => 0
-    await mount({ settings: settings({ movement: 'playful', climb: false }) })
-    await waitFor(() => expect(petEl()).toBeInTheDocument())
+    await mountShown({ settings: settings({ movement: 'playful', climb: false }) })
     const ground = petAt()
     const timers = useFakeTimers()
     try {

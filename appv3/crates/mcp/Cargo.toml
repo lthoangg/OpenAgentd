@@ -3,6 +3,8 @@ name = "appv3-mcp"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+# Integration tests build as one binary: see tests/main.rs.
+autotests = false
 
 [lints]
 workspace = true
@@ -34,3 +36,12 @@ tempfile = "3"
 anyhow.workspace = true
 appv3-db.workspace = true
 uuid.workspace = true
+
+[[test]]
+name = "integration"
+path = "tests/main.rs"
+
+# It has no tests; built as a test it is one more binary to link and launch.
+[[example]]
+name = "probe_sign_in"
+test = false

@@ -5,12 +5,11 @@
  * and checks every value against the TypeScript module.
  */
 import { describe, it, expect } from 'bun:test'
-import { readFileSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
+import { readSrc } from '@/__tests__/helpers/rest/css'
 
 import { DURATIONS_S, EASINGS } from '@/lib/motion'
 
-const css = readFileSync(fileURLToPath(new URL('../../styles/tokens.css', import.meta.url)), 'utf8')
+const css = readSrc('styles/tokens.css')
 
 /** Read a `--name: value;` custom property out of the stylesheet. */
 function cssVar(name: string): string {

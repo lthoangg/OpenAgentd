@@ -39,7 +39,8 @@ target that covers the paths changed since upstream
 (`python3 scripts/verify_changed.py --list` names them). The targets are
 `make guardrails`, `make verify-v3`, `make verify-web`, `make verify-scripts`,
 `make verify-docs`, `make verify-version`, `make verify-desktop`,
-`make verify-mobile`, `make verify-shell-core`, `make verify-cloud`, and the
+`make verify-mobile`, `make verify-shell-core`, `make verify-cloud`,
+`make verify-signing` (macOS; runs when signing or release workflows change), and the
 bundles `make verify` (portable) and `make verify-native`. `make help`
 describes each. Focused commands per surface are in the nested `AGENTS.md`.
 
@@ -93,6 +94,9 @@ describes each. Focused commands per surface are in the nested `AGENTS.md`.
 - `pre-commit install` adds a commit hook (hygiene, file-size ceilings,
   portable-test and secret scans, `oxlint` and `tsc` for `web/src`) and a
   push hook (`make verify-quick`). Fix what a hook reports; never bypass it.
+- The builds and test runs of the verify targets take turns across every
+  checkout on the machine (`scripts/machine_lock.py`) and use half the cores
+  (`JOBS=…` changes it), so several agents verifying at once do not starve it.
 
 ## Scopes
 

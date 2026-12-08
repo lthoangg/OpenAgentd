@@ -26,7 +26,7 @@ import { useLayoutStore } from '@/stores/useLayoutStore'
 import { APP_SHORTCUTS as KEYS, shortcutLabel } from '@/lib/app-shortcuts'
 import { APP_EVENTS, dispatchAppEvent } from '@/lib/app-events'
 import { openNextNeedsYou } from '@/lib/desktop-commands'
-import { THEME_OPTIONS } from '@/components/ThemeToggle'
+import { THEME_OPTIONS } from '@/components/theme-options'
 
 /** The session's Goal tab as the palette needs it: given whenever it can open. */
 export interface UseAgentCommandsGoal {

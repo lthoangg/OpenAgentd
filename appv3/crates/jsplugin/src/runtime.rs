@@ -8,13 +8,13 @@
 //! falls behind while JavaScript runs without yielding. QuickJS's interrupt
 //! handler aborts the running code once that lasts [`BUSY_LIMIT`]. Waits on
 //! host natives (an unbounded `fetch`) are not JavaScript; blocking callers
-//! are bounded by [`BLOCKING_CALL_TIMEOUT`] instead, async ones by dropping.
+//! are bounded by [`BLOCKING_CALL_TIMEOUT`](appv3_plugin_host::BLOCKING_CALL_TIMEOUT) instead, async ones by dropping.
 
 use crate::host;
 use crate::transpile;
 use appv3_plugin_host::{
-    CallResult, CommandCtx, HostState, ImportJail, LoadOptions, LoadedPlugin, Mode, PluginError as JsError, Policy, RuntimeKind, Target, ToolCtx, ToolSpec, BLOCKING_CALL_TIMEOUT,
-    BUSY_LIMIT, LOAD_TIMEOUT,
+    CallResult, CommandCtx, HostState, ImportJail, LoadOptions, LoadedPlugin, Mode, PluginError as JsError, Policy, RuntimeKind, Target, ToolCtx, ToolSpec, BUSY_LIMIT,
+    LOAD_TIMEOUT,
 };
 use async_trait::async_trait;
 use rquickjs::loader::{ImportAttributes, Loader, Resolver};
@@ -41,10 +41,13 @@ thread_local! {
     /// resulting exception is reported as a timeout (the handler and the
     /// code it interrupts run on the same plugin thread).
     static INTERRUPTED: Cell<bool> = const { Cell::new(false) };
+    /// This plugin thread's [`Limits::busy`](appv3_plugin_host::Limits), for the timeout message.
+    static BUSY: Cell<Duration> = const { Cell::new(BUSY_LIMIT) };
 }
 
 fn interrupted_error() -> JsError {
-    JsError { name: "TimeoutError".into(), message: format!("plugin ran JavaScript for more than {} s without yielding; interrupted", BUSY_LIMIT.as_secs()), ..Default::default() }
+    let busy = BUSY.with(Cell::get).as_secs_f64();
+    JsError { name: "TimeoutError".into(), message: format!("plugin ran JavaScript for more than {busy} s without yielding; interrupted"), ..Default::default() }
 }
 
 type Reply = Box<dyn FnOnce(Result<CallResult, JsError>) + Send>;
@@ -123,6 +126,7 @@ pub struct JsPlugin {
     commands: Vec<String>,
     warnings: Vec<String>,
     tx: mpsc::UnboundedSender<Msg>,
+    blocking_call: Duration,
 }
 
 impl std::fmt::Debug for JsPlugin {
@@ -150,13 +154,14 @@ impl JsPlugin {
         // A bundle's entry file is usually `index.ts`: log under the plugin's name instead.
         let label = opts.sandbox.as_ref().map(|s| s.plugin.clone()).unwrap_or_else(|| stem.clone());
         let policy = opts.sandbox.map(|sb| Policy::new(sb, &path)).transpose()?;
+        let limits = opts.limits;
         let (tx, rx) = mpsc::unbounded_channel();
         let (init_tx, init_rx) = std::sync::mpsc::channel::<Result<Value, String>>();
         let p = path.clone();
         std::thread::Builder::new()
             .name(format!("plugin-{label}"))
             .stack_size(THREAD_STACK)
-            .spawn(move || thread_main(p, label, policy, rx, init_tx))
+            .spawn(move || thread_main(p, label, policy, limits.busy, rx, init_tx))
             .map_err(|e| e.to_string())?;
         let describe = match init_rx.recv_timeout(LOAD_TIMEOUT) {
             Ok(r) => r?,
@@ -166,7 +171,7 @@ impl JsPlugin {
         let tools = parse_tools(&describe);
         let commands = describe.pointer("/default/commands").and_then(Value::as_array).map(|a| a.iter().filter_map(|c| c.as_str().map(String::from)).collect()).unwrap_or_default();
         let warnings = describe.pointer("/default/warnings").and_then(Value::as_array).map(|a| a.iter().filter_map(|w| w.as_str().map(String::from)).collect()).unwrap_or_default();
-        Ok(Arc::new(JsPlugin { path, file_name, stem, describe, tools, commands, warnings, tx }))
+        Ok(Arc::new(JsPlugin { path, file_name, stem, describe, tools, commands, warnings, tx, blocking_call: limits.blocking_call }))
     }
 
     /// The tools of `export default { tools: [...] }`, in declaration order
@@ -263,7 +268,8 @@ impl JsPlugin {
     }
 
     /// Blocking variant of [`call`] for synchronous callers, bounded by
-    /// [`BLOCKING_CALL_TIMEOUT`] (it can run on an async worker thread).
+    /// [`Limits::blocking_call`](appv3_plugin_host::Limits), by default
+    /// [`BLOCKING_CALL_TIMEOUT`](appv3_plugin_host::BLOCKING_CALL_TIMEOUT) (it can run on an async worker thread).
     #[allow(clippy::result_large_err)] // see `call`
     pub fn call_blocking(&self, target: &Target, method: &str, args: &[Value], mode: Mode) -> Result<CallResult, JsError> {
         let (tx, rx) = std::sync::mpsc::channel();
@@ -276,11 +282,13 @@ impl JsPlugin {
                 let _ = tx.send(r);
             }),
         );
-        match rx.recv_timeout(BLOCKING_CALL_TIMEOUT) {
+        match rx.recv_timeout(self.blocking_call) {
             Ok(r) => r,
-            Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
-                Err(JsError { name: "TimeoutError".into(), message: format!("plugin call '{method}' timed out after {} s", BLOCKING_CALL_TIMEOUT.as_secs()), ..Default::default() })
-            }
+            Err(std::sync::mpsc::RecvTimeoutError::Timeout) => Err(JsError {
+                name: "TimeoutError".into(),
+                message: format!("plugin call '{method}' timed out after {} s", self.blocking_call.as_secs_f64()),
+                ..Default::default()
+            }),
             Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => Err(JsError::new("plugin runtime has stopped")),
         }
     }
@@ -355,7 +363,8 @@ fn parse_tools(describe: &Value) -> Vec<ToolSpec> {
         .collect()
 }
 
-fn thread_main(path: PathBuf, label: String, policy: Option<Policy>, rx: mpsc::UnboundedReceiver<Msg>, init_tx: std::sync::mpsc::Sender<Result<Value, String>>) {
+fn thread_main(path: PathBuf, label: String, policy: Option<Policy>, busy: Duration, rx: mpsc::UnboundedReceiver<Msg>, init_tx: std::sync::mpsc::Sender<Result<Value, String>>) {
+    BUSY.with(|b| b.set(busy));
     let rt = match tokio::runtime::Builder::new_current_thread().enable_all().build() {
         Ok(rt) => rt,
         Err(e) => {
@@ -375,7 +384,7 @@ fn thread_main(path: PathBuf, label: String, policy: Option<Policy>, rx: mpsc::U
                 beat.set(Instant::now());
             }
         });
-        let (qrt, ctx, describe) = match init(&path, &label, policy, last_tick).await {
+        let (qrt, ctx, describe) = match init(&path, &label, policy, busy, last_tick).await {
             Ok(v) => v,
             Err(e) => {
                 let _ = init_tx.send(Err(e));
@@ -512,12 +521,12 @@ fn call_result(json: &str) -> Result<CallResult, JsError> {
     })
 }
 
-async fn init(path: &Path, label: &str, policy: Option<Policy>, last_tick: Rc<Cell<Instant>>) -> Result<(AsyncRuntime, AsyncContext, Value), String> {
+async fn init(path: &Path, label: &str, policy: Option<Policy>, busy: Duration, last_tick: Rc<Cell<Instant>>) -> Result<(AsyncRuntime, AsyncContext, Value), String> {
     let rt = AsyncRuntime::new().map_err(|e| e.to_string())?;
     rt.set_memory_limit(MEMORY_LIMIT).await;
     rt.set_max_stack_size(JS_STACK).await;
     rt.set_interrupt_handler(Some(Box::new(move || {
-        if last_tick.get().elapsed() <= BUSY_LIMIT {
+        if last_tick.get().elapsed() <= busy {
             return false;
         }
         // A fresh budget for whatever runs next on this thread (the error

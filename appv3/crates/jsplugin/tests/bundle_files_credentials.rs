@@ -75,7 +75,7 @@ fn load(name: &str, permissions: Permissions) -> Loaded {
     let entry = root.join("index.ts");
     std::fs::write(&entry, SRC).unwrap();
     let sandbox = Sandbox { plugin: name.into(), root, data_dir: dir.path().join("data"), permissions };
-    let plugin = JsPlugin::load_with(&entry, LoadOptions { sandbox: Some(sandbox) }).unwrap();
+    let plugin = JsPlugin::load_with(&entry, LoadOptions { sandbox: Some(sandbox), ..Default::default() }).unwrap();
     Loaded { dir, plugin }
 }
 

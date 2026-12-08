@@ -6,11 +6,12 @@
  * commit-diff query. Both are opened from row actions in the Git review tab.
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
+import { linuxBrowserPlatform } from '@/__tests__/helpers/comp-nz/module-stubs'
+import { renderWithQueryAct } from '@/__tests__/helpers/comp-nz/render'
+import { iconStubs } from '@/__tests__/helpers/comp-nz/icons'
 import { gitDiffResponse } from '../git-diff-mock'
-import type React from 'react'
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useGitPanelStore } from '@/stores/useGitPanelStore'
 import { _resetTerminalStoreForTests } from '@/stores/useTerminalStore'
 
@@ -45,35 +46,9 @@ const commit = {
 }
 const appFile = { path: 'src/app.ts', name: 'app.ts', size: 40, mtime: 1, mime: 'text/plain' }
 
-const Icon = () => null
-mock.module('lucide-react', () => ({
-  MoreHorizontal: Icon, SlidersHorizontal: Icon, AlertTriangle: Icon, CheckCircle2: Icon, Info: Icon,
-  Globe: Icon, ArrowRight: Icon, MousePointerClick: Icon, RotateCw: Icon, Smartphone: Icon, SquareTerminal: Icon, Send: Icon, Bot: Icon,
-  CalendarClock: Icon, Activity: Icon, ListTodo: Icon, MessageCircleQuestion: Icon, Target: Icon, CircleCheck: Icon, Square: Icon, Unlink: Icon, MessageSquarePlus: Icon, FileVideo: Icon, ImageOff: Icon,
-  AlertCircle: Icon, ArrowLeft: Icon, CalendarIcon: Icon, Circle: Icon, Clock: Icon, Minus: Icon,
-  Pause: Icon, Play: Icon, Terminal: Icon, Trash2: Icon, Zap: Icon,
-  ChevronDownIcon: Icon, ChevronLeftIcon: Icon, ChevronRightIcon: Icon,
-  Check: Icon, ChevronDown: Icon, ChevronUp: Icon, ChevronLeft: Icon, ChevronRight: Icon,
-  ChevronsDownUp: Icon, ChevronsUpDown: Icon,
-  Copy: Icon, Download: Icon, ExternalLink: Icon, WrapText: Icon, File: Icon, FileDiff: Icon, FileHeadphone: Icon, FileText: Icon,
-  Folder: Icon, FolderOpen: Icon, GitCommitHorizontal: Icon, GitCompare: Icon, Loader2: Icon,
-  Maximize2: Icon, Columns2: Icon, Rows2: Icon, Minimize2: Icon, PanelRight: Icon, Plus: Icon,
-  Pencil: Icon, RefreshCw: Icon, RotateCcw: Icon, Search: Icon, TerminalSquare: Icon, Eraser: Icon, Undo2: Icon, X: Icon,
-}))
+mock.module('lucide-react', iconStubs)
 mock.module('@/hooks/useReducedMotion', () => ({ useReducedMotion: () => false }))
-mock.module('@/hooks/use-platform', () => ({
-  usePlatform: () => ({ isTauri: false, os: 'linux', isMacOverlay: false }),
-  getPlatform: () => ({ isTauri: false, os: 'linux', isMacOverlay: false }),
-}))
-mock.module('framer-motion', () => ({
-  // The phone's row sheets (ActionSheet → BottomSheet) import it.
-  AnimatePresence: ({ children }: { children: React.ReactNode }) => children,
-  motion: {
-    aside: ({ children, className, 'aria-label': ariaLabel }: { children: React.ReactNode; className?: string; 'aria-label'?: string }) => (
-      <aside className={className} aria-label={ariaLabel}>{children}</aside>
-    ),
-  },
-}))
+mock.module('@/hooks/use-platform', linuxBrowserPlatform)
 mock.module('@/api/terminal', () => ({ connectTerminal: mock(() => new Promise(() => {})) }))
 
 let requestedUrls: string[] = []
@@ -98,14 +73,7 @@ afterEach(cleanup)
 
 async function renderPanel(onFileSelect = mock(() => {}), ready: RegExp | string = /diff for src\/app\.ts/, view: 'review' | 'history' = 'review') {
   const { WorkspacePanel } = await import('@/components/WorkspacePanel')
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  await act(async () => {
-    render(
-      <QueryClientProvider client={queryClient}>
-        <WorkspacePanel workspace={WORKSPACE} open onFileSelect={onFileSelect} viewRequest={{ view, key: 1 }} />
-      </QueryClientProvider>,
-    )
-  })
+  await renderWithQueryAct(<WorkspacePanel workspace={WORKSPACE} open onFileSelect={onFileSelect} viewRequest={{ view, key: 1 }} />)
   await waitFor(() => expect(screen.getByRole('button', { name: ready })).toBeTruthy())
 }
 
@@ -167,18 +135,13 @@ describe('Review dock diff tabs', () => {
 
   it('opens and focuses a diff tab for a diffRequest prop', async () => {
     const { WorkspacePanel } = await import('@/components/WorkspacePanel')
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    await act(async () => {
-      render(
-        <QueryClientProvider client={queryClient}>
-          <WorkspacePanel
-            workspace={WORKSPACE}
-            open
-            diffRequest={{ path: 'src/app.ts', status: 'M', key: 1 }}
-          />
-        </QueryClientProvider>,
-      )
-    })
+    await renderWithQueryAct(
+      <WorkspacePanel
+        workspace={WORKSPACE}
+        open
+        diffRequest={{ path: 'src/app.ts', status: 'M', key: 1 }}
+      />
+    )
 
     const diffTab = await screen.findByRole('button', { name: 'app.ts diff' })
     expect(diffTab.getAttribute('aria-current')).toBe('true')

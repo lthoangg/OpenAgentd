@@ -458,8 +458,9 @@ mod tests {
 
     #[test]
     fn jpeg_stays_jpeg_and_tall_images_fit_too() {
-        let f = fit_image_bytes(&fixtures::jpeg(1100, 2200), MAX_IMAGE_EDGE).unwrap();
-        assert_eq!((f.media_type, f.to), ("image/jpeg", (1000, 2000)));
+        // A small cap keeps the decode and re-encode quick; the rule is the same.
+        let f = fit_image_bytes(&fixtures::jpeg(110, 220), 100).unwrap();
+        assert_eq!((f.media_type, f.to), ("image/jpeg", (50, 100)));
     }
 
     #[test]

@@ -8,6 +8,8 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 /// A one-route HTTP stand-in: answers every request with `status` and
 /// `body`, and keeps each request's raw text.
 async fn stub(status: u16, body: Value) -> (String, Arc<Mutex<Vec<String>>>) {
+    // Plain HTTP: the client need not read the system's roots (seconds on macOS).
+    appv3_providers::http::skip_system_roots_for_tests();
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let base = format!("http://{}", listener.local_addr().unwrap());
     let seen = Arc::new(Mutex::new(vec![]));

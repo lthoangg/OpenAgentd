@@ -2,16 +2,6 @@ import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-qu
 import { listTraces, getTraceDetail, type ObservabilityFilters } from '@/api/client'
 import { queryKeys } from './keys'
 
-/** Paginated list of ``agent_run`` spans (one row per turn). */
-export function useTracesQuery(days: number, limit = 50, offset = 0) {
-  return useQuery({
-    queryKey: queryKeys.observability.traces(days, limit, offset),
-    queryFn: () => listTraces(days, limit, offset),
-    // Traces are append-only — moderate staleness is fine.
-    staleTime: 30_000,
-  })
-}
-
 /** Paginated list of ``agent_run`` spans, newest first. */
 export function useInfiniteTracesQuery(
   days: number,

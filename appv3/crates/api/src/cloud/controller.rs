@@ -34,7 +34,7 @@ use openagentd_cloud::direct::{self, DirectAnswer};
 use openagentd_cloud::flows::Member;
 use openagentd_cloud::keys;
 use openagentd_cloud::link::{DownReason, Link, LinkDeps, LinkError, LinkState, Poke, Route, Target};
-use openagentd_cloud::relay::{self, TunnelEnd};
+use openagentd_cloud::relay::TunnelEnd;
 use serde::Serialize;
 
 /// Longest a bridged request waits for its computer's link.
@@ -89,7 +89,7 @@ fn controller() -> &'static Controller {
         links: tokio::sync::Mutex::new(HashMap::new()),
         opening: Mutex::new(HashMap::new()),
         kinds: Mutex::new(HashMap::new()),
-        http1: relay::http1_client(),
+        http1: super::http1(),
         addresses: Mutex::new(None),
     })
 }
@@ -429,9 +429,15 @@ mod tests {
     use openagentd_cloud::endpoints::Endpoints;
     use openagentd_cloud::keys::DeviceKeys;
 
+    /// A client these tests never send on; skipping the system's root
+    /// certificates saves seconds per test process on macOS.
+    fn unused_client() -> reqwest::Client {
+        reqwest::Client::builder().tls_built_in_native_certs(false).build().unwrap()
+    }
+
     fn ctx(client: bool, servers: &[&str]) -> RelayContext {
         RelayContext {
-            cloud: Arc::new(Cloud::new(reqwest::Client::new(), Endpoints::current(), DeviceKeys::generate(), Some("acct".into()))),
+            cloud: Arc::new(Cloud::new(unused_client(), Endpoints::current(), DeviceKeys::generate(), Some("acct".into()))),
             client,
             servers: servers.iter().map(|s| (s.to_string(), [7; 32])).collect(),
         }
@@ -446,7 +452,7 @@ mod tests {
 
     #[test]
     fn only_a_server_of_the_roster_is_opened_and_only_by_a_client() {
-        let http1 = reqwest::Client::new();
+        let http1 = unused_client();
         let target = target_in(Some(&ctx(true, &["host"])), &http1, "host").map(|t| t.host_box);
         assert_eq!(target.ok(), Some([7; 32]), "the box key comes from the roster");
         assert_eq!(refused(target_in(Some(&ctx(true, &["host"])), &http1, "phone")), "This computer is not in your account.");

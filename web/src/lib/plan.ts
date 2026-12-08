@@ -4,7 +4,7 @@
  * Plan tab, the plan row and the work summary agree.
  */
 import type { SessionGoal, SessionPlan, TodoItem } from '@/api/types'
-import type { ChipTone } from '@/components/ui/chip'
+import type { ChipTone } from '@/lib/status'
 
 export type PlanStatus = 'review' | 'approved' | 'changed' | 'draft' | 'done'
 

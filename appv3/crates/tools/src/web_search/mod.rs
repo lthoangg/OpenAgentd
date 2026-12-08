@@ -87,7 +87,7 @@ pub(crate) fn http_error(name: &str, status: u16) -> SourceError {
 
 fn http() -> &'static reqwest::Client {
     static C: std::sync::OnceLock<reqwest::Client> = std::sync::OnceLock::new();
-    C.get_or_init(reqwest::Client::new)
+    C.get_or_init(|| appv3_providers::http::client_builder().build().expect("http client"))
 }
 
 /// POST a JSON body and read a JSON answer; failures become [`SourceError`]s

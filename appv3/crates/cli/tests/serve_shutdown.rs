@@ -2,19 +2,19 @@
 //! desktop app drives it (handshake on stdout, SIGTERM on quit).
 #![cfg(unix)]
 
-mod common;
+use crate::common;
 
-use common::{free_port, sandbox};
+use common::{free_port, mock, sandbox};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpStream;
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, ChildStdout, Command, ExitStatus, Stdio};
 use std::time::{Duration, Instant};
 
-fn spawn_server(root: &std::path::Path, desktop_token: Option<&str>) -> (Child, BufReader<std::process::ChildStdout>, u16) {
+fn spawn_server(root: &std::path::Path, desktop_token: Option<&str>) -> (Child, BufReader<ChildStdout>, u16) {
     spawn_server_with(root, desktop_token, &[])
 }
 
-fn spawn_server_with(root: &std::path::Path, desktop_token: Option<&str>, extra_env: &[(&str, &str)]) -> (Child, BufReader<std::process::ChildStdout>, u16) {
+fn spawn_server_with(root: &std::path::Path, desktop_token: Option<&str>, extra_env: &[(&str, &str)]) -> (Child, BufReader<ChildStdout>, u16) {
     let mut cmd = Command::new(env!("CARGO_BIN_EXE_agentd"));
     cmd.args(["server", "serve", "--host", "127.0.0.1", "--port", "0", "--handshake"]).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
     sandbox(&mut cmd, root);
@@ -25,12 +25,17 @@ fn spawn_server_with(root: &std::path::Path, desktop_token: Option<&str>, extra_
         cmd.env(k, v);
     }
     let mut child = cmd.spawn().expect("spawn openagentd");
+    let (stdout, port) = handshake(&mut child);
+    (child, stdout, port)
+}
+
+/// Reads the server's handshake line; its stdout after it, and its port.
+fn handshake(child: &mut Child) -> (BufReader<ChildStdout>, u16) {
     let mut line = String::new();
     let mut stdout = BufReader::new(child.stdout.take().unwrap());
     stdout.read_line(&mut line).unwrap();
     let json = line.strip_prefix("OPENAGENTD_HANDSHAKE ").unwrap_or_else(|| panic!("no handshake: {line:?}"));
-    let port = serde_json::from_str::<serde_json::Value>(json).unwrap()["port"].as_u64().unwrap() as u16;
-    (child, stdout, port)
+    (stdout, serde_json::from_str::<serde_json::Value>(json).unwrap()["port"].as_u64().unwrap() as u16)
 }
 
 /// One `Connection: close` GET; returns (status, body).
@@ -48,6 +53,23 @@ fn http_get(port: u16, path: &str, token: Option<&str>) -> (u16, String) {
 fn terminate(child: &mut Child) {
     nix::sys::signal::kill(nix::unistd::Pid::from_raw(child.id() as i32), nix::sys::signal::Signal::SIGTERM).unwrap();
     let _ = child.wait();
+}
+
+/// Sends SIGTERM and waits for the exit; its status, how long it took, and stderr.
+fn sigterm_and_wait(child: &mut Child) -> (ExitStatus, Duration, String) {
+    let started = Instant::now();
+    nix::sys::signal::kill(nix::unistd::Pid::from_raw(child.id() as i32), nix::sys::signal::Signal::SIGTERM).unwrap();
+    let status = loop {
+        if let Some(st) = child.try_wait().unwrap() {
+            break st;
+        }
+        assert!(started.elapsed() < Duration::from_secs(20), "server never exited");
+        std::thread::sleep(Duration::from_millis(20));
+    };
+    let elapsed = started.elapsed();
+    let mut stderr = String::new();
+    child.stderr.take().unwrap().read_to_string(&mut stderr).unwrap();
+    (status, elapsed, stderr)
 }
 
 /// Open `/api/events/stream` and wait for the response head, like the web UI.
@@ -70,19 +92,7 @@ fn sigterm_with_an_open_event_stream_exits_promptly_after_shutdown_hooks() {
     let root = tempfile::tempdir().unwrap();
     let (mut child, _stdout, port) = spawn_server(root.path(), None);
     let _stream = open_event_stream(port);
-
-    let started = Instant::now();
-    nix::sys::signal::kill(nix::unistd::Pid::from_raw(child.id() as i32), nix::sys::signal::Signal::SIGTERM).unwrap();
-    let status = loop {
-        if let Some(st) = child.try_wait().unwrap() {
-            break st;
-        }
-        assert!(started.elapsed() < Duration::from_secs(20), "server never exited");
-        std::thread::sleep(Duration::from_millis(20));
-    };
-    let elapsed = started.elapsed();
-    let mut stderr = String::new();
-    child.stderr.take().unwrap().read_to_string(&mut stderr).unwrap();
+    let (status, elapsed, stderr) = sigterm_and_wait(&mut child);
 
     assert!(status.success(), "{status:?}\n{stderr}");
     // The desktop force-kills after 750 ms on backend restart and 5 s on
@@ -98,18 +108,7 @@ fn sigterm_right_after_the_handshake_still_runs_the_shutdown_hooks() {
     // a SIGTERM with no handler kills the process with nothing shut down.
     let root = tempfile::tempdir().unwrap();
     let (mut child, _stdout, _port) = spawn_server(root.path(), None);
-
-    let started = Instant::now();
-    nix::sys::signal::kill(nix::unistd::Pid::from_raw(child.id() as i32), nix::sys::signal::Signal::SIGTERM).unwrap();
-    let status = loop {
-        if let Some(st) = child.try_wait().unwrap() {
-            break st;
-        }
-        assert!(started.elapsed() < Duration::from_secs(20), "server never exited");
-        std::thread::sleep(Duration::from_millis(20));
-    };
-    let mut stderr = String::new();
-    child.stderr.take().unwrap().read_to_string(&mut stderr).unwrap();
+    let (status, _, stderr) = sigterm_and_wait(&mut child);
 
     assert!(status.success(), "{status:?}\n{stderr}");
     assert!(stderr.contains("server_shutdown"), "shutdown hooks did not run:\n{stderr}");
@@ -227,32 +226,16 @@ fn fake_provider(reply: &'static str) -> (u16, std::sync::Arc<std::sync::atomic:
         let mut held = vec![];
         for stream in listener.incoming() {
             let Ok(mut stream) = stream else { continue };
-            let mut reader = BufReader::new(stream.try_clone().unwrap());
-            let (mut request_line, mut line, mut len) = (String::new(), String::new(), 0usize);
-            let _ = reader.read_line(&mut request_line);
-            while reader.read_line(&mut line).unwrap_or(0) > 0 && line != "\r\n" {
-                if let Some(v) = line.to_ascii_lowercase().strip_prefix("content-length:") {
-                    len = v.trim().parse().unwrap_or(0);
-                }
-                line.clear();
-            }
-            let mut body = vec![0; len];
-            let _ = reader.read_exact(&mut body);
+            let (request_line, _) = mock::read_request(&stream);
             if !request_line.contains("/chat/completions") {
-                let _ = stream.write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+                let _ = stream.write_all(mock::http("404 Not Found", "", "").as_bytes());
                 continue;
             }
             if seen.fetch_add(1, Ordering::SeqCst) == 0 {
                 held.push(stream);
                 continue;
             }
-            let chunk = |delta: &str, finish: &str| {
-                format!(r#"data: {{"id":"c","object":"chat.completion.chunk","created":0,"model":"mock-1","choices":[{{"index":0,"delta":{delta},"finish_reason":{finish}}}]}}"#)
-                    + "\n\n"
-            };
-            let sse = chunk(&format!(r#"{{"role":"assistant","content":"{reply}"}}"#), "null") + &chunk("{}", r#""stop""#) + "data: [DONE]\n\n";
-            let head = format!("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", sse.len());
-            let _ = stream.write_all((head + &sse).as_bytes());
+            let _ = stream.write_all(mock::says(reply).as_bytes());
         }
     });
     (port, count)
@@ -290,51 +273,10 @@ fn wait_until(what: &str, limit: Duration, mut done: impl FnMut() -> bool) {
 }
 
 /// An OpenAI-compatible chat endpoint whose model asks for one `shell` call
-/// running `command`, then answers "done". Returns its port and the body of
+/// running `command`, then answers "done". Returns its base URL and the body of
 /// every chat request (the second carries the command's output).
-fn shell_calling_provider(command: &'static str) -> (u16, std::sync::Arc<std::sync::Mutex<Vec<String>>>) {
-    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    let port = listener.local_addr().unwrap().port();
-    let bodies = std::sync::Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
-    let seen = bodies.clone();
-    std::thread::spawn(move || {
-        for stream in listener.incoming() {
-            let Ok(mut stream) = stream else { continue };
-            let mut reader = BufReader::new(stream.try_clone().unwrap());
-            let (mut request_line, mut line, mut len) = (String::new(), String::new(), 0usize);
-            let _ = reader.read_line(&mut request_line);
-            while reader.read_line(&mut line).unwrap_or(0) > 0 && line != "\r\n" {
-                if let Some(v) = line.to_ascii_lowercase().strip_prefix("content-length:") {
-                    len = v.trim().parse().unwrap_or(0);
-                }
-                line.clear();
-            }
-            let mut body = vec![0; len];
-            let _ = reader.read_exact(&mut body);
-            if !request_line.contains("/chat/completions") {
-                let _ = stream.write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
-                continue;
-            }
-            let first = {
-                let mut all = seen.lock().unwrap();
-                all.push(String::from_utf8_lossy(&body).into_owned());
-                all.len() == 1
-            };
-            let chunk = |delta: &str, finish: &str| {
-                format!(r#"data: {{"id":"c","object":"chat.completion.chunk","created":0,"model":"mock-1","choices":[{{"index":0,"delta":{delta},"finish_reason":{finish}}}]}}"#)
-                    + "\n\n"
-            };
-            let sse = if first {
-                let call = serde_json::json!({"role": "assistant", "tool_calls": [{"index": 0, "id": "call_1", "type": "function", "function": {"name": "shell", "arguments": serde_json::json!({"command": command}).to_string()}}]});
-                chunk(&call.to_string(), "null") + &chunk("{}", r#""tool_calls""#)
-            } else {
-                chunk(r#"{"role":"assistant","content":"done"}"#, "null") + &chunk("{}", r#""stop""#)
-            } + "data: [DONE]\n\n";
-            let head = format!("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", sse.len());
-            let _ = stream.write_all((head + &sse).as_bytes());
-        }
-    });
-    (port, bodies)
+fn shell_calling_provider(command: &'static str) -> (String, std::sync::Arc<std::sync::Mutex<Vec<String>>>) {
+    mock::provider(move |n| if n == 0 { mock::calls("shell", serde_json::json!({ "command": command })) } else { mock::says("done") })
 }
 
 /// The desktop app keeps `agentd` inside its bundle and puts nothing on
@@ -346,8 +288,7 @@ fn the_agents_shell_gets_the_running_agentd_when_path_has_none() {
     let dir = std::fs::canonicalize(env!("CARGO_BIN_EXE_agentd")).unwrap().parent().unwrap().display().to_string();
     for shell in ["/bin/sh", "/bin/zsh"].into_iter().filter(|s| std::path::Path::new(s).exists()) {
         let root = tempfile::tempdir().unwrap();
-        let (fake, chats) = shell_calling_provider(r#"printf '%s\n' "$PATH""#);
-        let base = format!("http://127.0.0.1:{fake}/v1");
+        let (base, chats) = shell_calling_provider(r#"printf '%s\n' "$PATH""#);
         let env = [("LOCALAI_BASE_URL", base.as_str()), ("PATH", "/usr/bin:/bin:/usr/sbin:/sbin"), ("SHELL", shell)];
         let (mut child, _stdout, port) = spawn_server_with(root.path(), None, &env);
         assert_eq!(http(port, "POST", "/api/settings/default-model", None, Some(r#"{"provider_model":"local:mock-1"}"#)).0, 200);
@@ -427,35 +368,18 @@ fn the_approval_key_arrives_on_stdin_and_the_agents_commands_cannot_use_it() {
     // `$PPID` is the server: the agent's shell is its child.
     let command =
         r#"env; echo FD0:; if [ -e /proc/$PPID/fd/0 ]; then readlink /proc/$PPID/fd/0; else lsof -a -p $PPID -d 0 -Fn; fi; echo :FD0; agentd cloud approve; echo "EXIT=$?""#;
-    let (fake, chats) = shell_calling_provider(command);
-    let base = format!("http://127.0.0.1:{fake}/v1");
+    let (base, chats) = shell_calling_provider(command);
 
     let mut cmd = Command::new(env!("CARGO_BIN_EXE_agentd"));
     cmd.args(["server", "serve", "--host", "127.0.0.1", "--port", "0", "--handshake", "--approval-key-stdin"]).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
-    for (k, d) in [
-        ("OPENAGENTD_DATA_DIR", "data"),
-        ("OPENAGENTD_CONFIG_DIR", "config"),
-        ("OPENAGENTD_STATE_DIR", "state"),
-        ("OPENAGENTD_CACHE_DIR", "cache"),
-        ("OPENAGENTD_WORKSPACE_DIR", "ws"),
-        ("HOME", "home"),
-    ] {
-        cmd.env(k, root.path().join(d));
-    }
-    cmd.env("OPENAGENTD_ENV", "production").env("OPENAGENTD_MODEL_REGISTRY_REFRESH", "false").env("OPENAGENTD_SNAPSHOT_MAINTENANCE_ENABLED", "false");
+    sandbox(&mut cmd, root.path());
     cmd.env("LOCALAI_BASE_URL", &base).env("SHELL", "/bin/sh").env("PATH", "/usr/bin:/bin:/usr/sbin:/sbin");
-    for k in ["OPENAGENTD_DESKTOP_TOKEN", "OPENAGENTD_ACCESS_KEY", "DATABASE_URL", "OPENAGENTD_DATABASE_URL", "OPENAGENTD_HANDSHAKE_FILE", "AGENTD_AGENT"] {
-        cmd.env_remove(k);
-    }
     let mut child = cmd.spawn().expect("spawn agentd");
     {
         let mut stdin = child.stdin.take().unwrap();
         stdin.write_all(format!("{encoded}\n").as_bytes()).unwrap();
     }
-    let mut line = String::new();
-    BufReader::new(child.stdout.take().unwrap()).read_line(&mut line).unwrap();
-    let json = line.strip_prefix("OPENAGENTD_HANDSHAKE ").unwrap_or_else(|| panic!("no handshake: {line:?}"));
-    let port = serde_json::from_str::<serde_json::Value>(json).unwrap()["port"].as_u64().unwrap() as u16;
+    let (_, port) = handshake(&mut child);
 
     // The key arrived: the app's proof passes the check (and the route then
     // says this computer is not signed in), anything else is refused.

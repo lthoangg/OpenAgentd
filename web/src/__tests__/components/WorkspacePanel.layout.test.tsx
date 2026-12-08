@@ -3,6 +3,9 @@
  * resizing into the layout store, and hide.
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
+import { linuxBrowserPlatform } from '@/__tests__/helpers/comp-nz/module-stubs'
+import { renderWithQueryAct } from '@/__tests__/helpers/comp-nz/render'
+import { iconStubs } from '@/__tests__/helpers/comp-nz/icons'
 import { gitDiffResponse } from '../git-diff-mock'
 import type React from 'react'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
@@ -14,43 +17,9 @@ import { DOCK_DEFAULT_WIDTH } from '@/lib/workbench-layout'
 
 const WORKSPACE = '/repo/project'
 
-const Icon = () => null
-mock.module('lucide-react', () => ({
-  MoreHorizontal: Icon, SlidersHorizontal: Icon, AlertTriangle: Icon, CheckCircle2: Icon, Info: Icon,
-  Globe: Icon, ArrowRight: Icon, MousePointerClick: Icon, RotateCw: Icon, Smartphone: Icon, SquareTerminal: Icon, Send: Icon, Bot: Icon,
-  CalendarClock: Icon, Activity: Icon, ListTodo: Icon, MessageCircleQuestion: Icon, Target: Icon, CircleCheck: Icon, Square: Icon, Unlink: Icon, MessageSquarePlus: Icon, FileVideo: Icon, ImageOff: Icon,
-  AlertCircle: Icon, ArrowLeft: Icon, CalendarIcon: Icon, Circle: Icon, Clock: Icon, Minus: Icon,
-  Pause: Icon, Play: Icon, Terminal: Icon, Trash2: Icon, Zap: Icon,
-  ChevronDownIcon: Icon, ChevronLeftIcon: Icon, ChevronRightIcon: Icon,
-  Check: Icon, ChevronDown: Icon, ChevronUp: Icon, ChevronLeft: Icon, ChevronRight: Icon,
-  ChevronsDownUp: Icon, ChevronsUpDown: Icon,
-  Copy: Icon, Download: Icon, ExternalLink: Icon, WrapText: Icon, File: Icon, FileDiff: Icon, FileHeadphone: Icon, FileText: Icon,
-  Folder: Icon, FolderOpen: Icon, GitCommitHorizontal: Icon, GitCompare: Icon, Loader2: Icon,
-  Maximize2: Icon, Columns2: Icon, Rows2: Icon, Minimize2: Icon, PanelRight: Icon, Plus: Icon,
-  Pencil: Icon, RefreshCw: Icon, RotateCcw: Icon, Search: Icon, TerminalSquare: Icon, Eraser: Icon, Undo2: Icon, X: Icon,
-}))
+mock.module('lucide-react', iconStubs)
 mock.module('@/hooks/useReducedMotion', () => ({ useReducedMotion: () => false }))
-mock.module('@/hooks/use-platform', () => ({
-  usePlatform: () => ({ isTauri: false, os: 'linux', isMacOverlay: false }),
-  getPlatform: () => ({ isTauri: false, os: 'linux', isMacOverlay: false }),
-}))
-// The mocked aside does not animate; it keeps the inline style the panel
-// sets (desktop widths are a straight cut, not a tween), its ref and the
-// width target a neighbour sizes itself by.
-mock.module('framer-motion', () => ({
-  // The phone's row sheets (ActionSheet → BottomSheet) import it.
-  AnimatePresence: ({ children }: { children: React.ReactNode }) => children,
-  motion: {
-    aside: ({ children, className, 'aria-label': ariaLabel, style, ref, 'data-panel-target-width': target }: {
-      children: React.ReactNode
-      className?: string
-      'aria-label'?: string
-      style?: React.CSSProperties
-      ref?: React.Ref<HTMLElement>
-      'data-panel-target-width'?: number
-    }) => <aside ref={ref} className={className} aria-label={ariaLabel} style={style} data-panel-target-width={target}>{children}</aside>,
-  },
-}))
+mock.module('@/hooks/use-platform', linuxBrowserPlatform)
 
 beforeEach(() => {
   useGitPanelStore.setState({ workspaces: {} })
@@ -75,14 +44,7 @@ async function renderPanel({ centerWidth = 1000, mobile = false, git = false, co
   onRequestClose?: () => void
 } = {}) {
   const { WorkspacePanel } = await import('@/components/WorkspacePanel')
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  await act(async () => {
-    render(
-      <QueryClientProvider client={queryClient}>
-        <WorkspacePanel workspace={WORKSPACE} open centerWidth={centerWidth} mobile={mobile} viewRequest={git ? { view: 'review', key: 1 } : null} coverLead={coverLead} onRequestClose={onRequestClose} />
-      </QueryClientProvider>,
-    )
-  })
+  await renderWithQueryAct(<WorkspacePanel workspace={WORKSPACE} open centerWidth={centerWidth} mobile={mobile} viewRequest={git ? { view: 'review', key: 1 } : null} coverLead={coverLead} onRequestClose={onRequestClose} />)
   return { dock: screen.getByRole('complementary', { name: 'Canvas' }) }
 }
 
@@ -163,14 +125,7 @@ describe('Review dock layout', () => {
 
   it('slides in the first time it opens too (mounted by the toggle), its width easing at base', async () => {
     const { WorkspacePanel } = await import('@/components/WorkspacePanel')
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    await act(async () => {
-      render(
-        <QueryClientProvider client={queryClient}>
-          <WorkspacePanel workspace={WORKSPACE} open slideIn centerWidth={1000} />
-        </QueryClientProvider>,
-      )
-    })
+    await renderWithQueryAct(<WorkspacePanel workspace={WORKSPACE} open slideIn centerWidth={1000} />)
     const dock = screen.getByRole('complementary', { name: 'Canvas' })
     // The column slides its width (and the gap it holds) from 0, so the
     // chat beside it follows the edge; the body keeps its open width.

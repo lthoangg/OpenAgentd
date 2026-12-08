@@ -181,14 +181,6 @@ export async function requestTerminalTicket(
   }
 }
 
-export async function fetchTerminalTicket(
-  target: TerminalTarget,
-  rows = 24,
-  cols = 80,
-): Promise<string> {
-  return (await requestTerminalTicket(target, rows, cols)).ticket
-}
-
 /** Derive the ws(s):// URL for a given /api path from the active base URL. */
 export function terminalWsUrl(ticket: string, protocol: 1 | 2 = 1): string {
   const proto = protocol === 2 ? '&proto=2' : ''

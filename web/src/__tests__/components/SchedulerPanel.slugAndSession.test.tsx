@@ -2,12 +2,10 @@
  * SchedulerPanel: the name's slug and where the reply goes
  */
 
-import { afterEach, beforeEach, describe, it, expect, mock } from 'bun:test'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, it, expect } from 'bun:test'
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import React from 'react'
-import { SchedulerPanel } from '@/components/SchedulerPanel'
+import { renderSchedulerPanel, serveSchedulerTasks } from '@/__tests__/helpers/comp-nz/scheduler'
 import { useAgentStore } from '@/stores/useAgentStore'
 import { useDisplayPrefsStore } from '@/stores/useDisplayPrefsStore'
 import '@testing-library/jest-dom'
@@ -16,17 +14,7 @@ let originalFetch: typeof fetch | undefined
 
 beforeEach(() => {
   originalFetch = globalThis.fetch
-  globalThis.fetch = mock(async (...args: unknown[]) => {
-    const input = args[0] as RequestInfo | URL
-    const url = typeof input === 'string' ? input : input.toString()
-    if (url.includes('/api/scheduler/tasks')) {
-      return new Response(JSON.stringify({ tasks: [] }), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' },
-      })
-    }
-    return new Response('{}', { status: 200 })
-  }) as unknown as typeof fetch
+  serveSchedulerTasks()
 })
 
 afterEach(() => {
@@ -41,21 +29,6 @@ afterEach(() => {
     _workspace: null,
   })
 })
-
-function renderSchedulerPanel() {
-  const queryClient = new QueryClient({
-    defaultOptions: {
-      queries: { retry: false },
-      mutations: { retry: false },
-    },
-  })
-
-  return render(
-    <QueryClientProvider client={queryClient}>
-      <SchedulerPanel open={true} onClose={() => {}} />
-    </QueryClientProvider>
-  )
-}
 
 describe('SchedulerPanel: the name, its slug, and where the reply goes', () => {
   it('shows the slug of a typed name in Full detail only', async () => {

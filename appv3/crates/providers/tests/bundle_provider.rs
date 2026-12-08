@@ -38,6 +38,7 @@ export default {
 /// The root of everything this binary writes. The settings are process-wide,
 /// so they are installed once, before anything reads them.
 fn setup() -> &'static Path {
+    appv3_providers::http::skip_system_roots_for_tests();
     static ROOT: OnceLock<tempfile::TempDir> = OnceLock::new();
     ROOT.get_or_init(|| {
         let root = tempfile::tempdir().unwrap();
@@ -74,7 +75,7 @@ fn load(name: &str, code: &str) -> Arc<JsPlugin> {
     std::fs::create_dir_all(file.parent().unwrap()).unwrap();
     std::fs::write(&file, code).unwrap();
     let sandbox = Sandbox { plugin: name.into(), root, data_dir: setup().join("plugin-data").join(name), permissions: Default::default() };
-    JsPlugin::load_with(&file, LoadOptions { sandbox: Some(sandbox) }).unwrap()
+    JsPlugin::load_with(&file, LoadOptions { sandbox: Some(sandbox), ..Default::default() }).unwrap()
 }
 
 /// What a bundle's module does for providers: hands the kernel its provider

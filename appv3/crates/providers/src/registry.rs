@@ -368,7 +368,7 @@ pub async fn refresh_model_registry(force: bool) {
         clear_model_registry_caches();
         return;
     }
-    let client = reqwest::Client::builder().timeout(std::time::Duration::from_secs(5)).build();
+    let client = crate::http::client_builder().timeout(std::time::Duration::from_secs(5)).build();
     let fetched = match client {
         Ok(c) => match c.get(MODELS_DEV_URL).send().await.and_then(|r| r.error_for_status()) {
             Ok(r) => r.json::<Value>().await.ok(),

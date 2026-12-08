@@ -1,35 +1,22 @@
-import { afterEach, describe, expect, it, mock } from 'bun:test'
-import React from 'react'
+import { describe, expect, it, mock } from 'bun:test'
 import { renderHook, waitFor } from '@testing-library/react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { noRetryClient, queryWrapper } from '@/__tests__/helpers/rest/query'
 import { queryKeys } from '@/queries'
 import { useFileRefsQuery } from '@/queries/useFileRefsQuery'
+import { restoreFetchAfterEach } from '@/__tests__/helpers/rest/fetch'
 
-const originalFetch = globalThis.fetch
-
-afterEach(() => {
-  globalThis.fetch = originalFetch
-})
-
-function wrapper(client: QueryClient) {
-  return ({ children }: { children: React.ReactNode }) =>
-    React.createElement(QueryClientProvider, { client }, children)
-}
-
-function makeClient() {
-  return new QueryClient({ defaultOptions: { queries: { retry: false } } })
-}
+restoreFetchAfterEach()
 
 describe('useFileRefsQuery', () => {
   it('uses the coding workspace files key for coding references', async () => {
     globalThis.fetch = mock(async () =>
       new Response(JSON.stringify({ workspace: '/work/project', files: [], truncated: false })),
     ) as typeof fetch
-    const client = makeClient()
+    const client = noRetryClient()
 
     renderHook(
       () => useFileRefsQuery({ workspace: '/work/project' }),
-      { wrapper: wrapper(client) },
+      { wrapper: queryWrapper(client) },
     )
 
     await waitFor(() =>
@@ -50,11 +37,11 @@ describe('useFileRefsQuery', () => {
         truncated: true,
       })),
     ) as typeof fetch
-    const client = makeClient()
+    const client = noRetryClient()
 
     renderHook(
       () => useFileRefsQuery({ workspace: '/work/project' }),
-      { wrapper: wrapper(client) },
+      { wrapper: queryWrapper(client) },
     )
 
     await waitFor(() =>
@@ -74,11 +61,11 @@ describe('useFileRefsQuery', () => {
         truncated: false,
       })),
     ) as typeof fetch
-    const client = makeClient()
+    const client = noRetryClient()
 
     const { result } = renderHook(
       () => useFileRefsQuery({ workspace: '/work/project' }),
-      { wrapper: wrapper(client) },
+      { wrapper: queryWrapper(client) },
     )
 
     await waitFor(() => expect(result.current.refs.length).toBeGreaterThan(0))
@@ -101,11 +88,11 @@ describe('useFileRefsQuery', () => {
         truncated: false,
       })),
     ) as typeof fetch
-    const client = makeClient()
+    const client = noRetryClient()
 
     const { result } = renderHook(
       () => useFileRefsQuery({ workspace: '/work/project' }),
-      { wrapper: wrapper(client) },
+      { wrapper: queryWrapper(client) },
     )
 
     await waitFor(() => expect(result.current.refs.length).toBeGreaterThan(0))

@@ -8,31 +8,16 @@
  * Review panel to open.
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
-import type React from 'react'
 import { act, cleanup, renderHook } from '@testing-library/react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { SCHEDULER_LINK_SETTLE_MS, useOverlayState, type UseOverlayStateArgs } from '@/components/AgentChatView/useOverlayState'
 import { APP_EVENTS, dispatchAppEvent } from '@/lib/app-events'
 import { useUIStore } from '@/stores/useUIStore'
 import { isOverlayOpen } from '@/stores/overlay-state'
 import { useFakeTimers } from '../../fake-timers'
+import { queryWrapper, renderOverlayWith } from '@/__tests__/helpers/chatview/overlay-harness'
 
-function wrapper({ children }: { children: React.ReactNode }) {
-  return <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>
-}
-
-function renderOverlay(overrides: Partial<UseOverlayStateArgs> = {}) {
-  const args: UseOverlayStateArgs = {
-    isMobile: false,
-    workspace: '/repo/project',
-    toggleScheduler: mock(() => useUIStore.getState().toggleScheduler()),
-    toggleRunPicker: mock(() => {}),
-    togglePalette: mock(() => {}),
-    toggleQuickOpen: mock(() => {}),
-    ...overrides,
-  }
-  return { args, ...renderHook(() => useOverlayState(args), { wrapper }) }
-}
+const wrapper = queryWrapper
+const renderOverlay = (overrides: Partial<UseOverlayStateArgs> = {}) => renderOverlayWith(useOverlayState, overrides)
 
 /** A chat view whose workspace arrives later, as it does at ``/`` while the last one is restored. */
 function renderWithLateWorkspace() {

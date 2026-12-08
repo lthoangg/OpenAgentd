@@ -5,8 +5,10 @@
  * The shell's commands are faked at `invoke`.
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
+import { recordingInvoke, type TauriCall, type TauriHandler } from '@/__tests__/helpers/comp-nz/module-stubs'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { StrictMode } from 'react'
+import { useSkippableTimers } from '@/__tests__/fake-timers'
 
 const realPlatform = await import('@/hooks/use-platform')
 const phone = { isTauri: true, os: 'ios', isMacOverlay: false, isFullscreen: false }
@@ -25,22 +27,14 @@ mock.module('@tauri-apps/plugin-barcode-scanner', () => ({
   Format: { QRCode: 'QR_CODE' },
 }))
 
-type Handler = (args?: Record<string, unknown>) => unknown
-let handlers: Record<string, Handler> = {}
-let calls: Array<{ command: string; args?: Record<string, unknown> }> = []
-
-mock.module('@tauri-apps/api/core', () => ({
-  invoke: async (command: string, args?: Record<string, unknown>) => {
-    calls.push({ command, args })
-    const handler = handlers[command]
-    if (!handler) throw new Error(`unexpected command: ${command}`)
-    return handler(args)
-  },
-}))
+let handlers: Record<string, TauriHandler> = {}
+let calls: TauriCall[] = []
+mock.module('@tauri-apps/api/core', recordingInvoke(() => handlers, () => calls))
 
 const { AddDeviceSheet } = await import('@/components/phone/AddDeviceSheet')
 const { PhoneAccountContent } = await import('@/components/settings/pages/settings.remote.phone')
 const { queryClient } = await import('@/lib/query-client')
+const { INVITE_POLL_MS } = await import('@/components/account/InviteSheet')
 
 import type { InvitePoll } from '@/api/phone-cloud'
 
@@ -90,14 +84,22 @@ describe('AddDeviceSheet', () => {
 
   it('adds a candidate only when the person taps Add', async () => {
     let closed = false
-    render(<AddDeviceSheet onClose={() => { closed = true }} />)
-    await screen.findByRole('img', { name: 'Invitation QR code' })
-    poll = { state: 'candidate', candidate: CANDIDATE }
-    expect((await screen.findByTestId('invite-candidate', {}, { timeout: 4000 })).textContent).toBe('Linux · 9C02 E1B7')
-    expect(screen.getByText('Add it only if the new device shows the same Device ID.')).toBeTruthy()
-    // Seeing a valid candidate adds nothing by itself.
-    await waitFor(() => expect(ran('cloud_invite_poll').length).toBeGreaterThan(1), { timeout: 4000 })
-    expect(ran('cloud_invite_add')).toHaveLength(0)
+    // The sheet looks again every 2 s; the test skips those waits.
+    const timers = useSkippableTimers({ atLeast: INVITE_POLL_MS })
+    try {
+      render(<AddDeviceSheet onClose={() => { closed = true }} />)
+      await screen.findByRole('img', { name: 'Invitation QR code' })
+      poll = { state: 'candidate', candidate: CANDIDATE }
+      await act(async () => { timers.skip(INVITE_POLL_MS) })
+      expect((await screen.findByTestId('invite-candidate')).textContent).toBe('Linux · 9C02 E1B7')
+      expect(screen.getByText('Add it only if the new device shows the same Device ID.')).toBeTruthy()
+      // Seeing a valid candidate adds nothing by itself.
+      await act(async () => { timers.skip(INVITE_POLL_MS) })
+      await waitFor(() => expect(ran('cloud_invite_poll').length).toBeGreaterThan(2))
+      expect(ran('cloud_invite_add')).toHaveLength(0)
+    } finally {
+      timers.restore()
+    }
 
     fireEvent.click(screen.getByRole('button', { name: 'Add' }))
     await waitFor(() => expect(ran('cloud_invite_add')).toHaveLength(1))

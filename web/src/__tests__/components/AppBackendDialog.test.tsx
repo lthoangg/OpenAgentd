@@ -16,7 +16,8 @@ const reloadMock = mock(() => {})
 let failExternalSwitch = false
 let watchStates: Record<string, string> = {}
 let fetchCalls: Array<{ url: string; init?: RequestInit }> = []
-let statusPayload = {
+/** The status a test starts from: the app on a computer added by address, this one stopped. */
+const initialStatus = () => ({
   base_url: 'http://127.0.0.1:5999',
   mode: 'external',
   sidecar_running: false,
@@ -27,7 +28,12 @@ let statusPayload = {
     { base_url: 'http://127.0.0.1:4999', name: null },
   ] as Array<{ base_url: string; name: string | null; enabled?: boolean }>,
   computer_names: {} as Record<string, string>,
-}
+})
+let statusPayload = initialStatus()
+/** The app on this computer's built-in server. */
+const ON_THIS_COMPUTER = { base_url: 'http://127.0.0.1:49545', mode: 'bundled', sidecar_running: true, external: false }
+/** The app on another computer, by its address. */
+const ON_ANOTHER = { base_url: 'http://192.168.1.20:4082', mode: 'external', external: true }
 
 const invokeMock = mock(async (...args: unknown[]) => {
   const command = String(args[0])
@@ -58,13 +64,7 @@ const invokeMock = mock(async (...args: unknown[]) => {
     return { ...statusPayload, base_url: args.baseUrl ?? statusPayload.base_url, mode: 'external', external: true, sidecar_running: false }
   }
   if (command === 'app_use_bundled_backend') {
-    statusPayload = {
-      ...statusPayload,
-      base_url: 'http://127.0.0.1:49545',
-      mode: 'bundled',
-      sidecar_running: true,
-      external: false,
-    }
+    statusPayload = { ...statusPayload, ...ON_THIS_COMPUTER }
     return null
   }
   // Starts the built-in server without moving the window (a switch's slow
@@ -94,18 +94,7 @@ beforeEach(() => {
   watchStates = {}
   reloadMock.mockClear()
   window.location.reload = reloadMock as typeof window.location.reload
-  statusPayload = {
-    base_url: 'http://127.0.0.1:5999',
-    mode: 'external',
-    sidecar_running: false,
-    external: true,
-    supports_bundled: true,
-    servers: [
-      { base_url: 'http://127.0.0.1:4082', name: 'Local CLI' },
-      { base_url: 'http://127.0.0.1:4999', name: null },
-    ] as Array<{ base_url: string; name: string | null; enabled?: boolean }>,
-    computer_names: {},
-  }
+  statusPayload = initialStatus()
   window.__OAD_API_BASE_URL__ = 'http://127.0.0.1:5999'
   const fetchMock = mock((...args: unknown[]) => {
     const url = String(args[0])
@@ -171,13 +160,7 @@ describe('AppBackendDialog', () => {
     const user = userEvent.setup()
     window.__OAD_TOKEN__ = 'bundled-token'
     failExternalSwitch = true
-    statusPayload = {
-      ...statusPayload,
-      base_url: 'http://127.0.0.1:49545',
-      mode: 'bundled',
-      sidecar_running: true,
-      external: false,
-    }
+    statusPayload = { ...statusPayload, ...ON_THIS_COMPUTER }
     render(<AppBackendDialog open onOpenChange={() => {}} />)
 
     await screen.findByText('This computer')
@@ -239,13 +222,7 @@ describe('AppBackendDialog', () => {
 
   it('stops this computer from its Details while the app is on it, after asking', async () => {
     const user = userEvent.setup()
-    statusPayload = {
-      ...statusPayload,
-      base_url: 'http://127.0.0.1:49545',
-      mode: 'bundled',
-      sidecar_running: true,
-      external: false,
-    }
+    statusPayload = { ...statusPayload, ...ON_THIS_COMPUTER }
     render(<AppBackendDialog open onOpenChange={() => {}} />)
 
     await screen.findByText('This computer')
@@ -255,23 +232,12 @@ describe('AppBackendDialog', () => {
     expect(await screen.findByText('Stop OpenAgentd on this computer?')).toBeTruthy()
     await user.click(await screen.findByRole('button', { name: 'Stop server' }))
 
-    await waitFor(() => {
-      expect(invokeCalls).toContainEqual({
-        command: 'app_stop_bundled_backend',
-        args: undefined,
-      })
-    })
+    await waitFor(() => expect(invokeCalls).toContainEqual({ command: 'app_stop_bundled_backend', args: undefined }))
   })
 
   it('stops this computer from its Details while another one is in use', async () => {
     const user = userEvent.setup()
-    statusPayload = {
-      ...statusPayload,
-      base_url: 'http://192.168.1.20:4082',
-      mode: 'external',
-      sidecar_running: true,
-      external: true,
-    }
+    statusPayload = { ...statusPayload, ...ON_ANOTHER, sidecar_running: true }
     render(<AppBackendDialog open onOpenChange={() => {}} />)
 
     await screen.findByText('This computer')
@@ -280,23 +246,12 @@ describe('AppBackendDialog', () => {
     await user.click(within(details).getByRole('button', { name: 'Stop…' }))
     await user.click(await screen.findByRole('button', { name: 'Stop server' }))
 
-    await waitFor(() => {
-      expect(invokeCalls).toContainEqual({
-        command: 'app_stop_bundled_backend',
-        args: undefined,
-      })
-    })
+    await waitFor(() => expect(invokeCalls).toContainEqual({ command: 'app_stop_bundled_backend', args: undefined }))
   })
 
   it('offers Use to switch back to this computer while it runs and another one is in use', async () => {
     const user = userEvent.setup()
-    statusPayload = {
-      ...statusPayload,
-      base_url: 'http://192.168.1.20:4082',
-      mode: 'external',
-      sidecar_running: true,
-      external: true,
-    }
+    statusPayload = { ...statusPayload, ...ON_ANOTHER, sidecar_running: true }
     // A session id from the old server must not be reopened on the new one.
     window.history.replaceState(null, '', '/old-session')
     render(<AppBackendDialog open onOpenChange={() => {}} />)
@@ -304,12 +259,7 @@ describe('AppBackendDialog', () => {
     await screen.findByText('This computer')
     await user.click(await screen.findByRole('button', { name: 'Use this computer' }))
 
-    await waitFor(() => {
-      expect(invokeCalls).toContainEqual({
-        command: 'app_use_bundled_backend',
-        args: undefined,
-      })
-    })
+    await waitFor(() => expect(invokeCalls).toContainEqual({ command: 'app_use_bundled_backend', args: undefined }))
     await waitFor(() => expect(window.__OAD_API_BASE_URL__).toBe('http://127.0.0.1:49545'))
     expect(reloadMock).toHaveBeenCalledTimes(1)
     expect(window.location.pathname).toBe('/')
@@ -317,24 +267,13 @@ describe('AppBackendDialog', () => {
 
   it('lets users recover from an unreachable computer by choosing this one while it is stopped', async () => {
     const user = userEvent.setup()
-    statusPayload = {
-      ...statusPayload,
-      base_url: 'http://192.168.1.20:4082',
-      mode: 'external',
-      sidecar_running: false,
-      external: true,
-    }
+    statusPayload = { ...statusPayload, ...ON_ANOTHER, sidecar_running: false }
     render(<AppBackendDialog open onOpenChange={() => {}} />)
 
     await screen.findByText('This computer')
     await user.click(screen.getByRole('button', { name: 'Start and use' }))
 
-    await waitFor(() => {
-      expect(invokeCalls).toContainEqual({
-        command: 'app_use_bundled_backend',
-        args: undefined,
-      })
-    })
+    await waitFor(() => expect(invokeCalls).toContainEqual({ command: 'app_use_bundled_backend', args: undefined }))
     await waitFor(() => expect(window.__OAD_API_BASE_URL__).toBe('http://127.0.0.1:49545'))
     expect(reloadMock).toHaveBeenCalledTimes(1)
   })
@@ -714,7 +653,7 @@ describe('the list of computers: use, in use, one close', () => {
   it('names this computer from its Details', async () => {
     const user = userEvent.setup()
     statusPayload = {
-      ...statusPayload, base_url: 'http://127.0.0.1:49545', mode: 'bundled', sidecar_running: true, external: false,
+      ...statusPayload, ...ON_THIS_COMPUTER,
       computer_names: { 'built-in': 'studio-mini' },
     }
     window.__OAD_API_BASE_URL__ = 'http://127.0.0.1:49545'

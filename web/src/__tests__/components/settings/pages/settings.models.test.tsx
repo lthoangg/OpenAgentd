@@ -1,83 +1,25 @@
 import { TEXT } from '@/components/ui/panel-tokens'
-import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { describe, expect, it, mock } from 'bun:test'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
-import { setupServer } from '@/__tests__/msw'
 
-import { ToastStack } from '@/components/ToastStack'
 import { ModelsSettingsPage } from '@/components/settings/pages/settings.models'
 import { eagerlyWarmProviderModels } from '@/components/settings/pages/settings.models/eagerModels'
 import { queryKeys } from '@/queries'
-import type { ProvidersListBody } from '@/api/client'
-import { useToastStore } from '@/stores/useToastStore'
+import {
+  providerRow,
+  providersHandler,
+  renderModelsPage as renderPage,
+  useModelsPageServer,
+} from '@/__tests__/helpers/settings/models-page'
+import { renderWithQuery, testQueryClient } from '@/__tests__/helpers/settings/query'
 
-const server = setupServer()
-let originalFetch: typeof fetch | undefined
-const originalOpen = window.open
-const openMock = mock(() => null)
-
-Object.defineProperty(navigator, 'clipboard', {
-  value: {
-    writeText: mock(async () => undefined),
-  },
-  configurable: true,
-})
-
-beforeEach(() => {
-  useToastStore.setState({ toasts: [] })
-  ;(navigator.clipboard.writeText as ReturnType<typeof mock>).mockClear()
-  openMock.mockClear()
-  window.open = openMock
-  server.listen()
-  server.use(
-    http.get('http://localhost/api/settings/providers/:id/usage', ({ params }) =>
-      HttpResponse.json({ provider: params.id, limits: [] }),
-    ),
-  )
-  originalFetch = globalThis.fetch
-  globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
-    if (typeof input === 'string' && input.startsWith('/')) {
-      return originalFetch?.(`http://localhost${input}`, init) ?? Promise.reject(new Error('fetch unavailable'))
-    }
-    return originalFetch?.(input, init) ?? Promise.reject(new Error('fetch unavailable'))
-  }) as typeof fetch
-})
-
-afterEach(() => {
-  server.resetHandlers()
-  useToastStore.setState({ toasts: [] })
-  if (originalFetch) globalThis.fetch = originalFetch
-  originalFetch = undefined
-  window.open = originalOpen
-  server.close()
-})
-
-function renderPage() {
-  const queryClient = new QueryClient({
-    defaultOptions: {
-      queries: { retry: false },
-      mutations: { retry: false },
-    },
-  })
-
-  return render(
-    <QueryClientProvider client={queryClient}>
-      <ModelsSettingsPage />
-      <ToastStack />
-    </QueryClientProvider>,
-  )
-}
+const server = useModelsPageServer({ defaultUsage: true, stubBrowser: true })
 
 describe('ModelsSettingsPage', () => {
   it('warms configured provider models in parallel then invalidates registry once', async () => {
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    const provider = (id: string): ProvidersListBody['providers'][number] => ({
-      id, label: id, description: id, kind: 'api_key', credentials: [],
-      saved_credentials: {}, env_var: '', env_vars: [], oauth_command: '', docs_url: '',
-      is_configured: true, is_saved: true, is_reachable: true, cached_models: [],
-      visible_models: [], is_disconnected: false, supports_fast_mode: false, public_access: false,
-    })
+    const queryClient = testQueryClient()
+    const provider = (id: string) => providerRow(id, { description: id })
     const originalInvalidate = queryClient.invalidateQueries.bind(queryClient)
     const invalidate = mock((...args: unknown[]) => originalInvalidate(...args as Parameters<typeof queryClient.invalidateQueries>)) as unknown as typeof queryClient.invalidateQueries
     queryClient.invalidateQueries = invalidate
@@ -103,27 +45,7 @@ describe('ModelsSettingsPage', () => {
 
   it('shows Connected for saved Codex OAuth when model listing fails', async () => {
     server.use(
-      http.get('http://localhost/api/settings/providers', () => HttpResponse.json({
-        has_any_configured: true,
-        providers: [
-          {
-            id: 'codex',
-            label: 'Codex',
-            description: 'Codex OAuth provider',
-            kind: 'oauth',
-            credentials: [],
-            env_var: '',
-            env_vars: [],
-            oauth_command: '',
-            docs_url: '',
-            is_configured: false,
-            is_saved: true,
-            is_reachable: false,
-            cached_models: [],
-            visible_models: [],
-          },
-        ],
-      })),
+      providersHandler([providerRow('codex', { label: 'Codex', description: 'Codex OAuth provider', kind: 'oauth', is_configured: false, is_reachable: false })]),
       http.post('http://localhost/api/settings/providers/codex/models', () => HttpResponse.json({
         provider: 'codex',
         models: ['gpt-5'],
@@ -144,27 +66,7 @@ describe('ModelsSettingsPage', () => {
 
   it('shows GitHub device-code copy for Copilot OAuth', async () => {
     server.use(
-      http.get('http://localhost/api/settings/providers', () => HttpResponse.json({
-        has_any_configured: true,
-        providers: [
-          {
-            id: 'copilot',
-            label: 'Copilot',
-            description: 'Copilot OAuth provider',
-            kind: 'oauth',
-            credentials: [],
-            env_var: '',
-            env_vars: [],
-            oauth_command: '',
-            docs_url: '',
-            is_configured: false,
-            is_saved: false,
-            is_reachable: false,
-            cached_models: [],
-            visible_models: [],
-          },
-        ],
-      })),
+      providersHandler([providerRow('copilot', { label: 'Copilot', description: 'Copilot OAuth provider', kind: 'oauth', is_configured: false, is_saved: false, is_reachable: false })]),
       http.get('http://localhost/api/auth/copilot/login*', () => new HttpResponse(
         'event: device_code\ndata: {"user_code":"ABCD-1234","verification_uri":"https://github.com/login/device"}\n\n',
         { headers: { 'Content-Type': 'text/event-stream' } },
@@ -189,27 +91,7 @@ describe('ModelsSettingsPage', () => {
 
   it('keeps OAuth dialog connected when mobile reports load failed after success', async () => {
     server.use(
-      http.get('http://localhost/api/settings/providers', () => HttpResponse.json({
-        has_any_configured: true,
-        providers: [
-          {
-            id: 'codex',
-            label: 'Codex',
-            description: 'Codex OAuth provider',
-            kind: 'oauth',
-            credentials: [],
-            env_var: '',
-            env_vars: [],
-            oauth_command: '',
-            docs_url: '',
-            is_configured: false,
-            is_saved: false,
-            is_reachable: null,
-            cached_models: [],
-            visible_models: [],
-          },
-        ],
-      })),
+      providersHandler([providerRow('codex', { label: 'Codex', description: 'Codex OAuth provider', kind: 'oauth', is_configured: false, is_saved: false, is_reachable: null })]),
       http.get('http://localhost/api/auth/codex/login', () => new Response(
         new ReadableStream({
           start(controller) {
@@ -237,27 +119,7 @@ describe('ModelsSettingsPage', () => {
 
   it('keeps provider model rows and copy actions touch-sized before desktop compact sizing', async () => {
     server.use(
-      http.get('http://localhost/api/settings/providers', () => HttpResponse.json({
-        has_any_configured: true,
-        providers: [
-          {
-            id: 'openai',
-            label: 'OpenAI',
-            description: 'OpenAI provider',
-            kind: 'api_key',
-            credentials: [],
-            env_var: 'OPENAI_API_KEY',
-            env_vars: [],
-            oauth_command: '',
-            docs_url: '',
-            is_configured: true,
-            is_saved: true,
-            is_reachable: true,
-            cached_models: [],
-            visible_models: [],
-          },
-        ],
-      })),
+      providersHandler([providerRow('openai', { label: 'OpenAI', description: 'OpenAI provider', env_var: 'OPENAI_API_KEY' })]),
       http.post('http://localhost/api/settings/providers/openai/models', () => HttpResponse.json({
         provider: 'openai',
         models: ['gpt-test'],
@@ -284,27 +146,7 @@ describe('ModelsSettingsPage', () => {
 
   it('shows cached models already returned by the providers payload', async () => {
     server.use(
-      http.get('http://localhost/api/settings/providers', () => HttpResponse.json({
-        has_any_configured: true,
-        providers: [
-          {
-            id: 'openai',
-            label: 'OpenAI',
-            description: 'OpenAI provider',
-            kind: 'api_key',
-            credentials: [],
-            env_var: 'OPENAI_API_KEY',
-            env_vars: [],
-            oauth_command: '',
-            docs_url: '',
-            is_configured: true,
-            is_saved: true,
-            is_reachable: true,
-            cached_models: ['old-model'],
-            visible_models: [],
-          },
-        ],
-      })),
+      providersHandler([providerRow('openai', { label: 'OpenAI', description: 'OpenAI provider', env_var: 'OPENAI_API_KEY', cached_models: ['old-model'] })]),
       http.post('http://localhost/api/settings/providers/openai/models', () => HttpResponse.json({
         provider: 'openai',
         models: ['new-model'],
@@ -322,31 +164,18 @@ describe('ModelsSettingsPage', () => {
 
   it('shows model prices in the model listing', async () => {
     server.use(
-      http.get('http://localhost/api/settings/providers', () => HttpResponse.json({
-        has_any_configured: true,
-        providers: [
-          {
-            id: 'openai',
-            label: 'OpenAI',
-            description: 'OpenAI provider',
-            kind: 'api_key',
-            credentials: [],
-            env_var: 'OPENAI_API_KEY',
-            env_vars: [],
-            oauth_command: '',
-            docs_url: '',
-            is_configured: true,
-            is_saved: true,
-            is_reachable: true,
-            cached_models: ['gpt-5', 'free-model'],
-            visible_models: [],
-            model_costs: {
-              'gpt-5': { input: 1.25, output: 10, cache_read: 0.125 },
-              'free-model': { input: 0, output: 0 },
-            },
+      providersHandler([
+        providerRow('openai', {
+          label: 'OpenAI',
+          description: 'OpenAI provider',
+          env_var: 'OPENAI_API_KEY',
+          cached_models: ['gpt-5', 'free-model'],
+          model_costs: {
+            'gpt-5': { input: 1.25, output: 10, cache_read: 0.125 },
+            'free-model': { input: 0, output: 0 },
           },
-        ],
-      })),
+        }),
+      ]),
       http.post('http://localhost/api/settings/providers/openai/models', () => HttpResponse.json({
         provider: 'openai',
         models: ['gpt-5', 'free-model'],
@@ -370,31 +199,7 @@ describe('ModelsSettingsPage', () => {
 
   it('requires an API key for OpenCode Zen and disables listing without credentials', async () => {
     server.use(
-      http.get('http://localhost/api/settings/providers', () => HttpResponse.json({
-        has_any_configured: false,
-        providers: [
-          {
-            id: 'opencode',
-            label: 'OpenCode Zen',
-            description: 'Curated coding models through the OpenCode Zen gateway.',
-            kind: 'api_key',
-            credentials: [],
-            saved_credentials: {},
-            env_var: 'OPENCODE_ZEN_API_KEY',
-            env_vars: [],
-            oauth_command: '',
-            docs_url: 'https://opencode.ai/docs/zen/',
-            public_access: false,
-            is_configured: false,
-            is_saved: false,
-            is_reachable: null,
-            cached_models: [],
-            visible_models: [],
-            is_disconnected: false,
-            supports_fast_mode: false,
-          },
-        ],
-      })),
+      providersHandler([providerRow('opencode', { label: 'OpenCode Zen', description: 'Curated coding models through the OpenCode Zen gateway.', env_var: 'OPENCODE_ZEN_API_KEY', docs_url: 'https://opencode.ai/docs/zen/', is_configured: false, is_saved: false, is_reachable: null })], false),
     )
 
     renderPage()
@@ -410,31 +215,7 @@ describe('ModelsSettingsPage', () => {
   it('refreshes models for a saved api-key provider without retyping the key', async () => {
     const requestBodies: unknown[] = []
     server.use(
-      http.get('http://localhost/api/settings/providers', () => HttpResponse.json({
-        has_any_configured: true,
-        providers: [
-          {
-            id: 'anthropic',
-            label: 'Anthropic',
-            description: 'Anthropic provider',
-            kind: 'api_key',
-            credentials: [],
-            saved_credentials: {},
-            env_var: 'ANTHROPIC_API_KEY',
-            env_vars: [],
-            oauth_command: '',
-            docs_url: '',
-            public_access: false,
-            is_configured: true,
-            is_saved: true,
-            is_reachable: true,
-            cached_models: ['old-model'],
-            visible_models: [],
-            is_disconnected: false,
-            supports_fast_mode: false,
-          },
-        ],
-      })),
+      providersHandler([providerRow('anthropic', { label: 'Anthropic', description: 'Anthropic provider', env_var: 'ANTHROPIC_API_KEY', cached_models: ['old-model'] })]),
       http.post('http://localhost/api/settings/providers/anthropic/models', async ({ request }) => {
         requestBodies.push(await request.json())
         return HttpResponse.json({
@@ -463,31 +244,7 @@ describe('ModelsSettingsPage', () => {
   it('refreshes models for a saved provider whose stored key stopped working', async () => {
     const requestBodies: unknown[] = []
     server.use(
-      http.get('http://localhost/api/settings/providers', () => HttpResponse.json({
-        has_any_configured: false,
-        providers: [
-          {
-            id: 'anthropic',
-            label: 'Anthropic',
-            description: 'Anthropic provider',
-            kind: 'api_key',
-            credentials: [],
-            saved_credentials: {},
-            env_var: 'ANTHROPIC_API_KEY',
-            env_vars: [],
-            oauth_command: '',
-            docs_url: '',
-            public_access: false,
-            is_configured: false,
-            is_saved: true,
-            is_reachable: false,
-            cached_models: ['old-model'],
-            visible_models: [],
-            is_disconnected: false,
-            supports_fast_mode: false,
-          },
-        ],
-      })),
+      providersHandler([providerRow('anthropic', { label: 'Anthropic', description: 'Anthropic provider', env_var: 'ANTHROPIC_API_KEY', is_configured: false, is_reachable: false, cached_models: ['old-model'] })], false),
       http.post('http://localhost/api/settings/providers/anthropic/models', async ({ request }) => {
         requestBodies.push(await request.json())
         return HttpResponse.json({
@@ -514,49 +271,16 @@ describe('ModelsSettingsPage', () => {
 
   it('hides stale OpenCode Go models when no Go key is configured', async () => {
     server.use(
-      http.get('http://localhost/api/settings/providers', () => HttpResponse.json({
-        has_any_configured: false,
-        providers: [
-          {
-            id: 'opencode-go',
-            label: 'OpenCode Go',
-            description: 'Open coding models through the OpenCode Go subscription.',
-            kind: 'api_key',
-            credentials: [],
-            saved_credentials: {},
-            env_var: 'OPENCODE_GO_API_KEY',
-            env_vars: [],
-            oauth_command: '',
-            docs_url: 'https://opencode.ai/docs/go/',
-            public_access: false,
-            is_configured: false,
-            is_saved: false,
-            is_reachable: null,
-            cached_models: [],
-            visible_models: [],
-            is_disconnected: false,
-            supports_fast_mode: false,
-          },
-        ],
-      })),
+      providersHandler([providerRow('opencode-go', { label: 'OpenCode Go', description: 'Open coding models through the OpenCode Go subscription.', env_var: 'OPENCODE_GO_API_KEY', docs_url: 'https://opencode.ai/docs/go/', is_configured: false, is_saved: false, is_reachable: null })], false),
     )
-    const queryClient = new QueryClient({
-      defaultOptions: {
-        queries: { retry: false },
-        mutations: { retry: false },
-      },
-    })
+    const queryClient = testQueryClient({}, { retry: false })
     queryClient.setQueryData(queryKeys.settings.providerModels('opencode-go'), {
       provider: 'opencode-go',
       models: ['stale-go-model'],
       source: 'provider',
     })
 
-    render(
-      <QueryClientProvider client={queryClient}>
-        <ModelsSettingsPage />
-      </QueryClientProvider>,
-    )
+    renderWithQuery(<ModelsSettingsPage />, queryClient)
 
     expect(await screen.findByText('OpenCode Go')).toBeTruthy()
     expect(screen.queryByText(/Models · \d+ available/)).toBeNull()
@@ -564,27 +288,7 @@ describe('ModelsSettingsPage', () => {
 
   it('shows active usage for any connected OAuth provider', async () => {
     server.use(
-      http.get('http://localhost/api/settings/providers', () => HttpResponse.json({
-        has_any_configured: true,
-        providers: [
-          {
-            id: 'plugin-oauth',
-            label: 'Plugin OAuth',
-            description: 'OAuth provider plugin',
-            kind: 'oauth',
-            credentials: [],
-            env_var: '',
-            env_vars: [],
-            oauth_command: '',
-            docs_url: '',
-            is_configured: true,
-            is_saved: true,
-            is_reachable: true,
-            cached_models: [],
-            visible_models: [],
-          },
-        ],
-      })),
+      providersHandler([providerRow('plugin-oauth', { label: 'Plugin OAuth', description: 'OAuth provider plugin', kind: 'oauth' })]),
       http.post('http://localhost/api/settings/providers/plugin-oauth/models', () => HttpResponse.json({
         provider: 'plugin-oauth',
         models: ['model-a'],
@@ -617,23 +321,10 @@ describe('ModelsSettingsPage', () => {
   it('does not poll usage for a collapsed provider', async () => {
     const hits: string[] = []
     server.use(
-      http.get('http://localhost/api/settings/providers', () => HttpResponse.json({
-        has_any_configured: true,
-        providers: [
-          {
-            id: 'one', label: 'One', description: 'd', kind: 'oauth', credentials: [], saved_credentials: {},
-            env_var: '', env_vars: [], oauth_command: '', docs_url: '', is_configured: true, is_saved: true,
-            is_reachable: true, cached_models: [], visible_models: [], is_disconnected: false,
-            supports_fast_mode: false, public_access: false,
-          },
-          {
-            id: 'two', label: 'Two', description: 'd', kind: 'oauth', credentials: [], saved_credentials: {},
-            env_var: '', env_vars: [], oauth_command: '', docs_url: '', is_configured: true, is_saved: true,
-            is_reachable: true, cached_models: [], visible_models: [], is_disconnected: false,
-            supports_fast_mode: false, public_access: false,
-          },
-        ],
-      })),
+      providersHandler([
+        providerRow('one', { label: 'One', description: 'd', kind: 'oauth' }),
+        providerRow('two', { label: 'Two', description: 'd', kind: 'oauth' }),
+      ]),
       http.get('http://localhost/api/settings/providers/:id/usage', ({ params }) => {
         hits.push(String(params.id))
         return HttpResponse.json({ provider: params.id, limits: [] })
@@ -706,21 +397,10 @@ describe('ModelsSettingsPage', () => {
   })
 
   describe('Provider rows', () => {
-    const provider = (
-      id: string,
-      overrides: Partial<ProvidersListBody['providers'][number]> = {},
-    ): ProvidersListBody['providers'][number] => ({
-      id, label: id, description: `${id} provider`, kind: 'api_key', credentials: [],
-      saved_credentials: {}, env_var: '', env_vars: [], oauth_command: '', docs_url: '',
-      is_configured: true, is_saved: true, is_reachable: true, cached_models: [],
-      visible_models: [], is_disconnected: false, supports_fast_mode: false, public_access: false,
-      ...overrides,
-    })
+    const provider = providerRow
 
-    function useProviders(list: ProvidersListBody['providers']) {
-      server.use(
-        http.get('http://localhost/api/settings/providers', () => HttpResponse.json({ has_any_configured: true, providers: list })),
-      )
+    function useProviders(list: ReturnType<typeof providerRow>[]) {
+      server.use(providersHandler(list))
     }
 
     it('lists several providers collapsed, and opens one on demand', async () => {
@@ -846,28 +526,16 @@ describe('ModelsSettingsPage', () => {
   })
 
   describe('Hidden ones', () => {
-    const provider = (
-      id: string,
-      overrides: Partial<ProvidersListBody['providers'][number]> = {},
-    ): ProvidersListBody['providers'][number] => ({
-      id, label: id, description: `${id} provider`, kind: 'api_key', credentials: [],
-      saved_credentials: {}, env_var: '', env_vars: [], oauth_command: '', docs_url: '',
-      is_configured: true, is_saved: true, is_reachable: true, cached_models: [],
-      visible_models: [], is_disconnected: false, supports_fast_mode: false, public_access: false,
-      ...overrides,
-    })
+    const provider = providerRow
 
     function useMixedProviders() {
       server.use(
-        http.get('http://localhost/api/settings/providers', () => HttpResponse.json({
-          has_any_configured: true,
-          providers: [
-            provider('Alpha'),
-            provider('Bravo', { is_disconnected: true }),
-            provider('Charlie', { is_disconnected: true }),
-            provider('Delta', { is_configured: false, is_saved: false, is_reachable: null }),
-          ],
-        })),
+        providersHandler([
+          provider('Alpha'),
+          provider('Bravo', { is_disconnected: true }),
+          provider('Charlie', { is_disconnected: true }),
+          provider('Delta', { is_configured: false, is_saved: false, is_reachable: null }),
+        ]),
       )
     }
 

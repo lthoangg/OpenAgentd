@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
+import { onePagePdfjs } from '@/__tests__/helpers/comp-nz/module-stubs'
+import { renderWithQueryAct } from '@/__tests__/helpers/comp-nz/render'
+import { iconStubs } from '@/__tests__/helpers/comp-nz/icons'
 import { gitDiffResponse } from '../git-diff-mock'
-import type React from 'react'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -22,41 +24,7 @@ const readmePath = readme.path
 let diffResponse = { workspace: WORKSPACE, is_git_repo: false, diff: '', untracked: [] as string[] }
 let isMacOverlay = false
 
-const Icon = () => null
-mock.module('lucide-react', () => ({
-  MoreHorizontal: Icon, SlidersHorizontal: Icon, AlertTriangle: Icon, CheckCircle2: Icon, Info: Icon,
-  Globe: Icon, ArrowRight: Icon, MousePointerClick: Icon, RotateCw: Icon, Smartphone: Icon, SquareTerminal: Icon, Send: Icon, Bot: Icon,
-  CalendarClock: Icon, Activity: Icon, ListTodo: Icon, MessageCircleQuestion: Icon, Target: Icon, CircleCheck: Icon, Square: Icon, Unlink: Icon, MessageSquarePlus: Icon, FileVideo: Icon, ImageOff: Icon,
-  AlertCircle: Icon, ArrowLeft: Icon, CalendarIcon: Icon, Circle: Icon, Clock: Icon, Minus: Icon,
-  Pause: Icon, Play: Icon, Terminal: Icon, Trash2: Icon, Zap: Icon,
-  ChevronDownIcon: Icon, ChevronLeftIcon: Icon, ChevronRightIcon: Icon,
-  Check: Icon,
-  ChevronDown: Icon, ChevronUp: Icon,
-  ChevronLeft: Icon,
-  ChevronRight: Icon,
-  ChevronsDownUp: Icon,
-  ChevronsUpDown: Icon,
-  Copy: Icon,
-  Download: Icon,
-  ExternalLink: Icon, WrapText: Icon,
-  File: Icon,
-  FileDiff: Icon,
-  FileHeadphone: Icon,
-  FileText: Icon,
-  Folder: Icon,
-  FolderOpen: Icon,
-  GitCommitHorizontal: Icon,
-  GitCompare: Icon,
-  Loader2: Icon,
-  Maximize2: Icon, Columns2: Icon, Rows2: Icon,
-  Minimize2: Icon, PanelRight: Icon,
-  Plus: Icon,
-  RefreshCw: Icon,
-  RotateCcw: Icon,
-  Search: Icon,
-  Pencil: Icon, TerminalSquare: Icon, Eraser: Icon, Undo2: Icon,
-  X: Icon,
-}))
+mock.module('lucide-react', iconStubs)
 mock.module('@/hooks/useReducedMotion', () => ({ useReducedMotion: () => false }))
 mock.module('@/hooks/use-platform', () => ({
   usePlatform: () => ({ isTauri: isMacOverlay, os: isMacOverlay ? 'macos' : 'linux', isMacOverlay }),
@@ -64,30 +32,7 @@ mock.module('@/hooks/use-platform', () => ({
 }))
 // PdfThumbnail renders via pdf.js — stub the shared loader so PDF preview
 // tests don't need real PDF bytes/worker.
-mock.module('@/lib/pdfjs-loader', () => ({
-  loadPdfjs: async () => ({
-    getDocument: () => ({
-      promise: Promise.resolve({
-        numPages: 1,
-        getPage: async () => ({
-          getViewport: ({ scale }: { scale: number }) => ({ width: 100 * scale, height: 140 * scale }),
-          render: () => ({ promise: Promise.resolve(), cancel: () => {} }),
-        }),
-      }),
-    }),
-  }),
-}))
-mock.module('framer-motion', () => ({
-  // The phone's row sheets (ActionSheet → BottomSheet) import it.
-  AnimatePresence: ({ children }: { children: React.ReactNode }) => children,
-  motion: {
-    aside: ({ children, className, 'aria-label': ariaLabel }: { children: React.ReactNode; className?: string; 'aria-label'?: string }) => (
-      <aside className={className} aria-label={ariaLabel}>{children}</aside>
-    ),
-    // The sheet itself: a plain div, without the animation props.
-    div: ({ initial: _i, animate: _a, exit: _e, transition: _t, ...props }: Record<string, unknown>) => <div {...(props as React.ComponentProps<'div'>)} />,
-  },
-}))
+mock.module('@/lib/pdfjs-loader', onePagePdfjs)
 beforeEach(() => {
   useGitPanelStore.setState({ workspaces: {} })
   diffResponse = { workspace: WORKSPACE, is_git_repo: false, diff: '', untracked: [] }
@@ -121,14 +66,7 @@ async function renderWorkspacePanel(onFileSelect = mock(() => {}), selectedFileP
 /** Render a dock file tab (toolbar + preview) on its own. */
 async function renderViewer(file: WorkspaceFileInfo = readme, onAddComment = mock(() => {})) {
   const { FilePreviewSubPanel } = await import('@/components/WorkspacePanel/FilePreviewSubPanel')
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  await act(async () => {
-    render(
-      <QueryClientProvider client={queryClient}>
-        <FilePreviewSubPanel workspace={WORKSPACE} file={file} onAddComment={onAddComment} />
-      </QueryClientProvider>,
-    )
-  })
+  await renderWithQueryAct(<FilePreviewSubPanel workspace={WORKSPACE} file={file} onAddComment={onAddComment} />)
 }
 
 describe('Coding workspace two-layer file preview', () => {
@@ -648,19 +586,14 @@ describe('Links in a rendered markdown file', () => {
     const onOpenFile = mock(() => {})
     const { FilePreviewSubPanel } = await import('@/components/WorkspacePanel/FilePreviewSubPanel')
     // The app is always inside a query client; the toolbar's Copy reads through it.
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    await act(async () => {
-      render(
-        <QueryClientProvider client={queryClient}>
-          <FilePreviewSubPanel
-            workspace={WORKSPACE}
-            file={markdown}
-            onOpenFile={onOpenFile}
-            isListed={(path) => LISTED.has(path)}
-          />
-        </QueryClientProvider>,
-      )
-    })
+    await renderWithQueryAct(
+      <FilePreviewSubPanel
+        workspace={WORKSPACE}
+        file={markdown}
+        onOpenFile={onOpenFile}
+        isListed={(path) => LISTED.has(path)}
+      />
+    )
     await waitFor(() => expect(screen.getByRole('link', { name: 'the guide' })).toBeTruthy())
     return { onOpenFile, user: userEvent.setup() }
   }
@@ -735,14 +668,7 @@ describe('Copying the open file\'s path', () => {
 
   async function renderTab(mobile: boolean) {
     const { FilePreviewSubPanel } = await import('@/components/WorkspacePanel/FilePreviewSubPanel')
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    await act(async () => {
-      render(
-        <QueryClientProvider client={queryClient}>
-          <FilePreviewSubPanel workspace={WORKSPACE} file={nested} mobile={mobile} />
-        </QueryClientProvider>,
-      )
-    })
+    await renderWithQueryAct(<FilePreviewSubPanel workspace={WORKSPACE} file={nested} mobile={mobile} />)
     return document.querySelector('[data-file-preview-path]') as HTMLElement
   }
 
@@ -799,14 +725,7 @@ describe('An .html file tab', () => {
 
   async function renderPage(canRender: boolean) {
     const { FilePreviewSubPanel } = await import('@/components/WorkspacePanel/FilePreviewSubPanel')
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    await act(async () => {
-      render(
-        <QueryClientProvider client={queryClient}>
-          <FilePreviewSubPanel workspace={WORKSPACE} file={page} renderHtml={canRender} />
-        </QueryClientProvider>,
-      )
-    })
+    await renderWithQueryAct(<FilePreviewSubPanel workspace={WORKSPACE} file={page} renderHtml={canRender} />)
   }
 
   it('opens rendered, with its scripts on, through the local preview', async () => {

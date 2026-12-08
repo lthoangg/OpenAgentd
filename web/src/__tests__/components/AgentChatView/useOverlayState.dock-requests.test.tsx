@@ -7,17 +7,14 @@
  * a new key.
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
-import type React from 'react'
 import { act, cleanup, renderHook } from '@testing-library/react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useOverlayState } from '@/components/AgentChatView/useOverlayState'
 import { useAgentStore } from '@/stores/useAgentStore'
 import { useUIStore } from '@/stores/useUIStore'
 import { questionCardOf } from '@/stores/useAgentStore/question-state'
+import { queryWrapper } from '@/__tests__/helpers/chatview/overlay-harness'
 
-function wrapper({ children }: { children: React.ReactNode }) {
-  return <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>
-}
+const wrapper = queryWrapper
 
 const renderOverlay = () =>
   renderHook(

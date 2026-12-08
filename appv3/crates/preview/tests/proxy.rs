@@ -44,7 +44,9 @@ async fn upstream() -> u16 {
 }
 
 fn http() -> reqwest::Client {
-    reqwest::Client::builder().redirect(reqwest::redirect::Policy::none()).no_proxy().build().unwrap()
+    // Plain HTTP only: skip reading the system's root certificates, which
+    // takes seconds on macOS.
+    reqwest::Client::builder().redirect(reqwest::redirect::Policy::none()).no_proxy().tls_built_in_native_certs(false).build().unwrap()
 }
 
 #[tokio::test]

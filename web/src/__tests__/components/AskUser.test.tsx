@@ -30,7 +30,7 @@ mock.module('@/stores/useToastStore', () => ({
 import { AskUser } from '@/components/AskUser'
 import { clearQuestionDrafts } from '@/components/AskUser/draft-cache'
 import { TRANSCRIPT_CARD } from '@/components/ui/panel-tokens'
-import { useAgentStore } from '@/stores/useAgentStore'
+import { useAgentStore, type ResolvedQuestion } from '@/stores/useAgentStore'
 import type { PendingQuestion } from '@/api/question-types'
 import { runOf } from '@/stores/useAgentStore/run-state'
 import { questionCardOf, openQuestion } from '@/stores/useAgentStore/question-state'
@@ -188,6 +188,15 @@ describe('AskUser — waiting state', () => {
   })
 })
 
+/** Call-1's card once its question resolved here, before the tool result is rewritten. */
+function renderResolved(resolved: Omit<ResolvedQuestion, 'questions'>) {
+  useAgentStore.setState({
+    questionCard: questionCardOf(null),
+    resolvedQuestions: { 'call-1': { questions: QUESTION.questions, ...resolved } },
+  })
+  return render(<AskUser toolCallId="call-1" result={PLACEHOLDER} />)
+}
+
 describe('AskUser — resolved state', () => {
   it('shows the answer immediately, before the tool result is rewritten', () => {
     useAgentStore.setState({
@@ -208,27 +217,13 @@ describe('AskUser — resolved state', () => {
   })
 
   it('reports a dismissal', () => {
-    useAgentStore.setState({
-      questionCard: questionCardOf(null),
-      resolvedQuestions: {
-        'call-1': { questions: QUESTION.questions, answers: null, reason: 'dismissed' },
-      },
-    })
-
-    render(<AskUser toolCallId="call-1" result={PLACEHOLDER} />)
+    renderResolved({ answers: null, reason: 'dismissed' })
 
     expect(screen.getByText(/dismissed/i)).toBeInTheDocument()
   })
 
   it('marks a question the user skipped', () => {
-    useAgentStore.setState({
-      questionCard: questionCardOf(null),
-      resolvedQuestions: {
-        'call-1': { questions: QUESTION.questions, answers: [[]], reason: null },
-      },
-    })
-
-    render(<AskUser toolCallId="call-1" result={PLACEHOLDER} />)
+    renderResolved({ answers: [[]], reason: null })
 
     expect(screen.getByText(/skipped/i)).toBeInTheDocument()
   })
@@ -365,6 +360,15 @@ describe('AskUser — resolution ordering', () => {
   })
 })
 
+/** A card rebuilt from its tool row alone: nothing for it in the store. */
+function renderFromRow(
+  result: string,
+  { toolCallId = 'call-1', args = JSON.stringify({ questions: QUESTION.questions }) } = {},
+) {
+  useAgentStore.setState({ questionCard: questionCardOf(null), resolvedQuestions: {} })
+  return render(<AskUser toolCallId={toolCallId} args={args} result={result} />)
+}
+
 /**
  * A question that ended without an answer still has to say *what was asked*.
  * "Dismissed" on its own is unreadable weeks later, and it is the one case
@@ -373,42 +377,21 @@ describe('AskUser — resolution ordering', () => {
  */
 describe('AskUser — closed without an answer', () => {
   it('still lists the questions it asked when dismissed', () => {
-    useAgentStore.setState({
-      questionCard: questionCardOf(null),
-      resolvedQuestions: {
-        'call-1': { questions: QUESTION.questions, answers: null, reason: 'dismissed' },
-      },
-    })
-
-    render(<AskUser toolCallId="call-1" result={PLACEHOLDER} />)
+    renderResolved({ answers: null, reason: 'dismissed' })
 
     expect(screen.getByText('Which package manager?')).toBeInTheDocument()
     expect(screen.getByText(/dismissed/i)).toBeInTheDocument()
   })
 
   it('distinguishes a superseded question from a dismissal', () => {
-    useAgentStore.setState({
-      questionCard: questionCardOf(null),
-      resolvedQuestions: {
-        'call-1': { questions: QUESTION.questions, answers: null, reason: 'superseded' },
-      },
-    })
-
-    render(<AskUser toolCallId="call-1" result={PLACEHOLDER} />)
+    renderResolved({ answers: null, reason: 'superseded' })
 
     expect(screen.getByText('Which package manager?')).toBeInTheDocument()
     expect(screen.getByText(/superseded/i)).toBeInTheDocument()
   })
 
   it('stays minimised — no options and no controls survive the resolution', () => {
-    useAgentStore.setState({
-      questionCard: questionCardOf(null),
-      resolvedQuestions: {
-        'call-1': { questions: QUESTION.questions, answers: null, reason: 'dismissed' },
-      },
-    })
-
-    render(<AskUser toolCallId="call-1" result={PLACEHOLDER} />)
+    renderResolved({ answers: null, reason: 'dismissed' })
 
     expect(screen.queryByRole('radio')).toBeNull()
     expect(screen.queryByRole('button')).toBeNull()
@@ -418,45 +401,21 @@ describe('AskUser — closed without an answer', () => {
   it('recovers the questions from the tool call args on a cold load', () => {
     // Nothing in the store and nothing in the result sentence: the args are the
     // only surviving record of what was asked.
-    useAgentStore.setState({ questionCard: questionCardOf(null), resolvedQuestions: {} })
-
-    render(
-      <AskUser
-        toolCallId="call-1"
-        args={JSON.stringify({ questions: QUESTION.questions })}
-        result="Question(s) being dismissed."
-      />,
-    )
+    renderFromRow('Question(s) being dismissed.')
 
     expect(screen.getByText('Which package manager?')).toBeInTheDocument()
     expect(screen.getByText(/dismissed/i)).toBeInTheDocument()
   })
 
   it('reads a superseded resolution back from the persisted sentence', () => {
-    useAgentStore.setState({ questionCard: questionCardOf(null), resolvedQuestions: {} })
-
-    render(
-      <AskUser
-        toolCallId="call-1"
-        args={JSON.stringify({ questions: QUESTION.questions })}
-        result="Superseded — the user sent a new instruction instead of answering."
-      />,
-    )
+    renderFromRow('Superseded — the user sent a new instruction instead of answering.')
 
     expect(screen.getByText(/superseded/i)).toBeInTheDocument()
     expect(screen.getByText('Which package manager?')).toBeInTheDocument()
   })
 
   it('survives unparseable tool call args', () => {
-    useAgentStore.setState({ questionCard: questionCardOf(null), resolvedQuestions: {} })
-
-    render(
-      <AskUser
-        toolCallId="call-1"
-        args="{not json"
-        result="Question(s) being dismissed."
-      />,
-    )
+    renderFromRow('Question(s) being dismissed.', { args: '{not json' })
 
     expect(screen.getByText(/dismissed/i)).toBeInTheDocument()
   })
@@ -468,17 +427,9 @@ describe('AskUser — closed without an answer', () => {
    * open, so "Closed without an answer" reads as a bug.
    */
   it('labels a budget-refused ask as not asked, not as closed without an answer', () => {
-    useAgentStore.setState({ questionCard: questionCardOf(null), resolvedQuestions: {} })
-
-    const { container } = render(
-      <AskUser
-        toolCallId="call-1"
-        args={JSON.stringify({ questions: QUESTION.questions })}
-        result={
-          'You already used your one interruption for this turn. Continue with your ' +
-          'best judgment, or finish and raise anything outstanding in your reply.'
-        }
-      />,
+    const { container } = renderFromRow(
+      'You already used your one interruption for this turn. Continue with your ' +
+      'best judgment, or finish and raise anything outstanding in your reply.',
     )
 
     expect(container.textContent).not.toContain('Closed without an answer')
@@ -494,17 +445,10 @@ describe('AskUser — closed without an answer', () => {
    * without an answer" for a question the primary card actually carried.
    */
   it('labels a merged duplicate ask as merged, not as closed without an answer', () => {
-    useAgentStore.setState({ questionCard: questionCardOf(null), resolvedQuestions: {} })
-
-    const { container } = render(
-      <AskUser
-        toolCallId="call-2"
-        args={JSON.stringify({ questions: QUESTION.questions })}
-        result={
-          'Merged into your other ask_user call — the user sees a single card ' +
-          'with every question.'
-        }
-      />,
+    const { container } = renderFromRow(
+      'Merged into your other ask_user call — the user sees a single card ' +
+      'with every question.',
+      { toolCallId: 'call-2' },
     )
 
     expect(container.textContent).not.toContain('Closed without an answer')
@@ -522,17 +466,9 @@ describe('AskUser — closed without an answer', () => {
  */
 describe('AskUser — asks that failed before a question opened', () => {
   it('labels an args-validation failure as never asked', () => {
-    useAgentStore.setState({ questionCard: questionCardOf(null), resolvedQuestions: {} })
-
-    const { container } = render(
-      <AskUser
-        toolCallId="call-1"
-        args={JSON.stringify({ questions: QUESTION.questions })}
-        result={
-          "Error: Invalid arguments for tool 'ask_user': questions -> 3 -> " +
-          'options -> 0 -> description: String should have at most 200 characters'
-        }
-      />,
+    const { container } = renderFromRow(
+      "Error: Invalid arguments for tool 'ask_user': questions -> 3 -> " +
+      'options -> 0 -> description: String should have at most 200 characters',
     )
 
     expect(container.textContent).not.toContain('Closed without an answer')
@@ -542,17 +478,9 @@ describe('AskUser — asks that failed before a question opened', () => {
   })
 
   it('labels an undeliverable ask (no tool call id) as never asked', () => {
-    useAgentStore.setState({ questionCard: questionCardOf(null), resolvedQuestions: {} })
-
-    const { container } = render(
-      <AskUser
-        toolCallId="call-1"
-        args={JSON.stringify({ questions: QUESTION.questions })}
-        result={
-          'Your question could not be delivered (no tool call id). ' +
-          'Continue with your best judgment.'
-        }
-      />,
+    const { container } = renderFromRow(
+      'Your question could not be delivered (no tool call id). ' +
+      'Continue with your best judgment.',
     )
 
     expect(container.textContent).not.toContain('Closed without an answer')
@@ -561,15 +489,7 @@ describe('AskUser — asks that failed before a question opened', () => {
   })
 
   it('labels a restart-healed ask as interrupted, not closed without an answer', () => {
-    useAgentStore.setState({ questionCard: questionCardOf(null), resolvedQuestions: {} })
-
-    const { container } = render(
-      <AskUser
-        toolCallId="call-1"
-        args={JSON.stringify({ questions: QUESTION.questions })}
-        result="Tool execution was interrupted before a result could be recorded."
-      />,
-    )
+    const { container } = renderFromRow('Tool execution was interrupted before a result could be recorded.')
 
     expect(container.textContent).not.toContain('Closed without an answer')
     expect(screen.getByText(/interrupted/i)).toBeInTheDocument()
@@ -590,28 +510,14 @@ describe('AskUser — card label', () => {
   })
 
   it('stops asking for input once the question is answered', () => {
-    useAgentStore.setState({
-      questionCard: questionCardOf(null),
-      resolvedQuestions: {
-        'call-1': { questions: QUESTION.questions, answers: [['bun']], reason: null },
-      },
-    })
-
-    render(<AskUser toolCallId="call-1" result={PLACEHOLDER} />)
+    renderResolved({ answers: [['bun']], reason: null })
 
     expect(screen.queryByText(/needs you · a question/i)).toBeNull()
     expect(screen.getByText(/your input/i)).toBeInTheDocument()
   })
 
   it('stops asking for input once the question is dismissed', () => {
-    useAgentStore.setState({
-      questionCard: questionCardOf(null),
-      resolvedQuestions: {
-        'call-1': { questions: QUESTION.questions, answers: null, reason: 'dismissed' },
-      },
-    })
-
-    render(<AskUser toolCallId="call-1" result={PLACEHOLDER} />)
+    renderResolved({ answers: null, reason: 'dismissed' })
 
     expect(screen.queryByText(/needs you · a question/i)).toBeNull()
   })

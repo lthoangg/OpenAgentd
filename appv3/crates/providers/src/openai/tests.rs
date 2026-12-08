@@ -15,7 +15,7 @@ fn codex_request_sends_one_content_type() {
     let headers = vec![("Content-Type".into(), "application/json".into()), ("Authorization".into(), "Bearer t".into())];
     let mut h = ResponsesHandler::new("m", "http://127.0.0.1:1", headers, false);
     h.flavor = Flavor::Codex(Arc::new(CodexTurn { turn_state: Default::default(), supports_reasoning_summary: true }));
-    let req = h.request(&reqwest::Client::new(), &json!({"model": "m"}), &Kwargs::new()).build().unwrap();
+    let req = h.request(&shared_client(), &json!({"model": "m"}), &Kwargs::new()).build().unwrap();
     assert_eq!(content_types(&req), vec!["application/json"]);
 }
 
@@ -23,7 +23,7 @@ fn codex_request_sends_one_content_type() {
 fn completions_request_sends_one_content_type() {
     let headers = vec![("Content-Type".into(), "application/json".into())];
     let h = CompletionsHandler::new("m", "http://127.0.0.1:1", headers, CompletionsDialect::OpenAi);
-    let req = h.request(&reqwest::Client::new(), &json!({"model": "m"}), &Kwargs::new()).build().unwrap();
+    let req = h.request(&shared_client(), &json!({"model": "m"}), &Kwargs::new()).build().unwrap();
     assert_eq!(content_types(&req), vec!["application/json"]);
 }
 
@@ -34,10 +34,10 @@ fn grok_flavor_adds_request_headers_on_both_apis() {
     let has_conv = |req: &reqwest::Request| req.headers().get("x-grok-conv-id").and_then(|v| v.to_str().ok()) == Some("s1");
     let mut c = CompletionsHandler::new("m", "http://127.0.0.1:1", vec![], CompletionsDialect::OpenAi);
     c.flavor = Flavor::Grok;
-    assert!(has_conv(&c.request(&reqwest::Client::new(), &json!({"model": "m"}), &kw).build().unwrap()));
+    assert!(has_conv(&c.request(&shared_client(), &json!({"model": "m"}), &kw).build().unwrap()));
     let mut r = ResponsesHandler::new("m", "http://127.0.0.1:1", vec![], true);
     r.flavor = Flavor::Grok;
-    assert!(has_conv(&r.request(&reqwest::Client::new(), &json!({"model": "m"}), &kw).build().unwrap()));
+    assert!(has_conv(&r.request(&shared_client(), &json!({"model": "m"}), &kw).build().unwrap()));
 }
 
 #[test]
@@ -233,7 +233,7 @@ async fn codex_turn_state_and_stream_assembly() {
     let turn = Arc::new(CodexTurn { turn_state: Default::default(), supports_reasoning_summary: true });
     let mut h = ResponsesHandler::new("gpt-5.4", &base, vec![("Authorization".into(), "Bearer t".into())], false);
     h.flavor = Flavor::Codex(turn.clone());
-    let client = reqwest::Client::new();
+    let client = shared_client();
     let mut kw = Kwargs::new();
     kw.insert("session_id".into(), json!("s1"));
     // Turn start: no sticky token sent; the first response's is captured.

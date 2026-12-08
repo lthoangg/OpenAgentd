@@ -11,7 +11,6 @@ import { useEffect, useState } from 'react'
 import { getDirectSetting, setDirectSetting, type DirectSetting } from '@/api/cloud'
 import { Callout } from '@/components/ui/callout'
 import { PanelRow } from '@/components/ui/panel-row'
-import { PanelSection } from '@/components/ui/panel-section'
 import { Switch } from '@/components/ui/switch'
 import { TEXT } from '@/components/settings/tokens'
 import { getPlatform, type OS } from '@/hooks/use-platform'
@@ -82,14 +81,5 @@ export function DirectSessionsRow() {
         </div>
       ) : null}
     </>
-  )
-}
-
-/** The row in a section of its own, for a host without network access. */
-export function DirectSessionsCard() {
-  return (
-    <PanelSection title="Local network" flush>
-      <DirectSessionsRow />
-    </PanelSection>
   )
 }

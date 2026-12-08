@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
+import { renderWithQuery, renderWithQueryAct } from '@/__tests__/helpers/comp-nz/render'
 import type React from 'react'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -116,6 +117,15 @@ async function renderView(
   frameWindow.postMessage = ((data: Record<string, unknown>) => commands.push(data)) as typeof frameWindow.postMessage
   return { iframe, frameWindow, commands, onSendComments, onOpenTarget }
 }
+
+// A loaded page has 0.8 s to answer before it counts as having no script.
+// Tests that judge a load skip that grace instead of sitting it out.
+let grace: ReturnType<typeof useSkippableTimers> | null = null
+afterEach(() => {
+  grace?.restore()
+  grace = null
+})
+const skippableGrace = () => (grace = useSkippableTimers({ atLeast: 500 }))
 
 function fromPage(frameWindow: Window, data: Record<string, unknown>, origin = ORIGIN) {
   act(() => {
@@ -277,14 +287,7 @@ describe('PreviewTabView', () => {
   })
 
   it('ignores the shortcut while the tab is in the background', async () => {
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    await act(async () => {
-      render(
-        <QueryClientProvider client={queryClient}>
-          <PreviewTabView workspace={WS} tabId="preview:1" target={{ kind: 'url', url: 'http://localhost:5173/pricing' }} navKey={0} active={false} />
-        </QueryClientProvider>,
-      )
-    })
+    await renderWithQueryAct(<PreviewTabView workspace={WS} tabId="preview:1" target={{ kind: 'url', url: 'http://localhost:5173/pricing' }} navKey={0} active={false} />)
     const iframe = await waitFor(() => document.querySelector('iframe') as HTMLIFrameElement)
     fromPage(iframe.contentWindow as Window, { type: 'ready', path: '/pricing', title: 'Pricing', status: 'ok' })
     await waitFor(() => expect((screen.getByRole('button', { name: /^Comment/ }) as HTMLButtonElement).disabled).toBe(false))
@@ -731,7 +734,9 @@ describe('PreviewTabView', () => {
 
   it('names the missing script when the page never answers, and calls the tool Comment', async () => {
     const { iframe } = await renderView()
+    const timers = skippableGrace()
     fireEvent.load(iframe)
+    act(() => timers.skip(800))
     expect(await screen.findByText(/Comment tools and the console are unavailable on this page/, undefined, { timeout: 2000 })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Back' }).getAttribute('aria-description')).toBe("Can't go back on this page: it did not load the OpenAgentd page script")
     expect(screen.getByRole('button', { name: 'Comment (unavailable on this page)' })).toBeTruthy()
@@ -748,25 +753,28 @@ describe('PreviewTabView', () => {
 
   it('keeps the tools when the page reloads again before the first load is judged', async () => {
     const { iframe, frameWindow, commands } = await renderView({ kind: 'url', url: 'http://localhost:5173/#features' })
+    const timers = skippableGrace()
     // Page 1: ready on DOMContentLoaded, then load, answered hello.
     fromPage(frameWindow, { type: 'ready', path: '/', title: 'A', status: 'ok' })
     fireEvent.load(iframe)
     fromPage(frameWindow, { type: 'ready', path: '/', title: 'A', status: 'ok' })
     // Page 2 (a dev-server full reload) lands inside the grace window.
-    await new Promise((resolve) => setTimeout(resolve, 300))
+    act(() => timers.skip(300))
     fromPage(frameWindow, { type: 'ready', path: '/#features', title: 'A', status: 'ok' })
     fireEvent.load(iframe)
     fromPage(frameWindow, { type: 'ready', path: '/#features', title: 'A', status: 'ok' })
     expect(commands.filter((c) => c.type === 'hello')).toHaveLength(2)
     // Past the first load's grace period and the second's.
-    await new Promise((resolve) => setTimeout(resolve, 1000))
+    act(() => timers.skip(1000))
     expect(screen.queryByText(/did not load the OpenAgentd page script/)).toBeNull()
     expect((screen.getByRole('button', { name: /^Comment/ }) as HTMLButtonElement).disabled).toBe(false)
   })
 
   it('says so when a loaded page never answers the inspector', async () => {
     const { iframe } = await renderView()
+    const timers = skippableGrace()
     fireEvent.load(iframe)
+    act(() => timers.skip(800))
     expect(await screen.findByText(/did not load the OpenAgentd page script/, undefined, { timeout: 2000 })).toBeTruthy()
     expect((screen.getByRole('button', { name: /^Comment/ }) as HTMLButtonElement).disabled).toBe(true)
   })
@@ -951,12 +959,7 @@ describe('PreviewTabView', () => {
   it('frames the native relay when the app is connected to a remote server', async () => {
     ;(window as { __OAD_API_BASE_URL__?: string }).__OAD_API_BASE_URL__ = 'http://192.168.1.20:4082'
     ;(window as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__ = {}
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    render(
-      <QueryClientProvider client={queryClient}>
-        <PreviewTabView workspace={WS} tabId="preview:1" target={{ kind: 'url', url: 'http://localhost:5173/pricing' }} navKey={0} />
-      </QueryClientProvider>,
-    )
+    renderWithQuery(<PreviewTabView workspace={WS} tabId="preview:1" target={{ kind: 'url', url: 'http://localhost:5173/pricing' }} navKey={0} />)
     const iframe = await waitFor(() => {
       const el = document.querySelector('iframe')
       if (!el) throw new Error('no iframe yet')
@@ -972,12 +975,7 @@ describe('PreviewTabView', () => {
     ;(window as { __OAD_API_BASE_URL__?: string }).__OAD_API_BASE_URL__ = 'http://192.168.1.20:4082'
     ;(window as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__ = {}
     relayError = "Previews on this device need this server's access key."
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    render(
-      <QueryClientProvider client={queryClient}>
-        <PreviewTabView workspace={WS} tabId="preview:1" target={{ kind: 'url', url: 'http://localhost:5173' }} navKey={0} />
-      </QueryClientProvider>,
-    )
+    renderWithQuery(<PreviewTabView workspace={WS} tabId="preview:1" target={{ kind: 'url', url: 'http://localhost:5173' }} navKey={0} />)
     expect((await screen.findByRole('alert')).textContent).toContain("need this server's access key")
     expect(document.querySelector('iframe')).toBeNull()
   })

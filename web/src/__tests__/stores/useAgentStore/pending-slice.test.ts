@@ -9,6 +9,12 @@ import { useAgentStore } from "@/stores/useAgentStore"
 import { isRunLive, runOf, runSince } from '@/stores/useAgentStore/run-state'
 import { failureOf } from '@/stores/useAgentStore/failure-state'
 
+/** The server queues the message under `messageId` in session-a. */
+const queuedAs = (messageId: string) => () => Promise.resolve({ status: "queued", session_id: "session-a", message_id: messageId })
+/** Session-a's lead is mid-turn. */
+const leadWorking = () =>
+  useAgentStore.setState({ sessionId: "session-a", leadName: "lead", sessionRun: runOf(true), agentStreams: { lead: makeStream({ status: "working" as const }) } })
+
 beforeEach(resetAsyncStore)
 
 // ── sendMessage ───────────────────────────────────────────────────────────────
@@ -292,9 +298,7 @@ describe("sendMessage: queue behaviour", () => {
   // text dropped any steer the session had already said once: "yes",
   // "continue".
   it("queues a steer whose text an earlier message already used", async () => {
-    mockPostAgentChat.mockImplementationOnce(() =>
-      Promise.resolve({ status: "queued", session_id: "session-a", message_id: "srv-yes-2" }),
-    )
+    mockPostAgentChat.mockImplementationOnce(queuedAs("srv-yes-2"))
     useAgentStore.setState({
       sessionId: "session-a",
       leadName: "lead",
@@ -313,14 +317,8 @@ describe("sendMessage: queue behaviour", () => {
   })
 
   it("persists queued messages through the backend when lead is working", async () => {
-    mockPostAgentChat.mockImplementationOnce(() =>
-      Promise.resolve({ status: "queued", session_id: "session-a", message_id: "pm-a" }),
-    )
-    useAgentStore.setState({
-      sessionId: "session-a",
-      leadName: "lead",
-      sessionRun: runOf(true), agentStreams: { lead: makeStream({ status: "working" as const }) },
-    })
+    mockPostAgentChat.mockImplementationOnce(queuedAs("pm-a"))
+    leadWorking()
     await useAgentStore.getState().sendMessage("queued message", undefined, { workspace: "/repo/a" })
     expect(mockPostAgentChat).toHaveBeenCalledTimes(1)
     expect(mockPostAgentChat.mock.calls[0][0]).toBe("queued message")
@@ -335,14 +333,8 @@ describe("sendMessage: queue behaviour", () => {
 
   // "Queue until done": the server holds it, and the chip says so at once.
   it("queues a held message on the server and marks it held", async () => {
-    mockPostAgentChat.mockImplementationOnce(() =>
-      Promise.resolve({ status: "queued", session_id: "session-a", message_id: "pm-held" }),
-    )
-    useAgentStore.setState({
-      sessionId: "session-a",
-      leadName: "lead",
-      sessionRun: runOf(true), agentStreams: { lead: makeStream({ status: "working" as const }) },
-    })
+    mockPostAgentChat.mockImplementationOnce(queuedAs("pm-held"))
+    leadWorking()
     await useAgentStore.getState().sendMessage("then deploy @a.ts", undefined, { workspace: "/repo/a", mentions: ["a.ts"], holdUntilTurnEnd: true })
     expect(mockPostAgentChat.mock.calls[0][12]).toBe(true)
     const [pending] = useAgentStore.getState()._pendingMessages
@@ -350,14 +342,8 @@ describe("sendMessage: queue behaviour", () => {
   })
 
   it("does not ask the server to hold a plain steer", async () => {
-    mockPostAgentChat.mockImplementationOnce(() =>
-      Promise.resolve({ status: "queued", session_id: "session-a", message_id: "pm-steer" }),
-    )
-    useAgentStore.setState({
-      sessionId: "session-a",
-      leadName: "lead",
-      sessionRun: runOf(true), agentStreams: { lead: makeStream({ status: "working" as const }) },
-    })
+    mockPostAgentChat.mockImplementationOnce(queuedAs("pm-steer"))
+    leadWorking()
     await useAgentStore.getState().sendMessage("steer", undefined, { workspace: "/repo/a" })
     expect(mockPostAgentChat.mock.calls[0][12]).toBe(false)
     expect(useAgentStore.getState()._pendingMessages[0].heldUntilTurnEnd).toBeUndefined()
@@ -368,15 +354,9 @@ describe("sendMessage: queue behaviour", () => {
     // (f44b0544), but the frontend kept a stale pre-support guard that
     // rejected them with an error — breaking attach-while-streaming on
     // both desktop and mobile.
-    mockPostAgentChat.mockImplementationOnce(() =>
-      Promise.resolve({ status: "queued", session_id: "session-a", message_id: "pm-file" }),
-    )
+    mockPostAgentChat.mockImplementationOnce(queuedAs("pm-file"))
     const file = new File(["data"], "doc.txt", { type: "text/plain" })
-    useAgentStore.setState({
-      sessionId: "session-a",
-      leadName: "lead",
-      sessionRun: runOf(true), agentStreams: { lead: makeStream({ status: "working" as const }) },
-    })
+    leadWorking()
 
     await useAgentStore.getState().sendMessage("queued with file", [file], { workspace: "/repo/app" })
 
@@ -394,15 +374,9 @@ describe("sendMessage: queue behaviour", () => {
   })
 
   it("categorises queued image attachments as images", async () => {
-    mockPostAgentChat.mockImplementationOnce(() =>
-      Promise.resolve({ status: "queued", session_id: "session-a", message_id: "pm-img" }),
-    )
+    mockPostAgentChat.mockImplementationOnce(queuedAs("pm-img"))
     const image = new File(["data"], "photo.png", { type: "image/png" })
-    useAgentStore.setState({
-      sessionId: "session-a",
-      leadName: "lead",
-      sessionRun: runOf(true), agentStreams: { lead: makeStream({ status: "working" as const }) },
-    })
+    leadWorking()
 
     await useAgentStore.getState().sendMessage("queued image", [image], { workspace: "/repo/app" })
 
@@ -415,11 +389,7 @@ describe("sendMessage: queue behaviour", () => {
     mockPostAgentChat.mockImplementationOnce(() =>
       Promise.resolve({ status: "queued", session_id: "session-a" }),
     )
-    useAgentStore.setState({
-      sessionId: "session-a",
-      leadName: "lead",
-      sessionRun: runOf(true), agentStreams: { lead: makeStream({ status: "working" as const }) },
-    })
+    leadWorking()
 
     await useAgentStore.getState().sendMessage("queued", undefined, { workspace: "/repo/app" })
 
@@ -428,11 +398,7 @@ describe("sendMessage: queue behaviour", () => {
   })
 
   it("starts a turn, not a steer, after an error frame ended the run", async () => {
-    useAgentStore.setState({
-      sessionId: "session-a",
-      leadName: "lead",
-      sessionRun: runOf(true), agentStreams: { lead: makeStream({ status: "working" as const }) },
-    })
+    leadWorking()
     useAgentStore.getState()._handleSSEEvent("error", { message: "boom" })
 
     let resolvePost!: (v: object) => void
@@ -468,9 +434,7 @@ describe("sendMessage: queue behaviour", () => {
   // client's lead status does not). The response status is the authoritative
   // answer and both directions of disagreement are routine.
   it("adopts the backend's queue decision when it queues a send the client thought was immediate", async () => {
-    mockPostAgentChat.mockImplementationOnce(() =>
-      Promise.resolve({ status: "queued", session_id: "session-a", message_id: "srv-1" }),
-    )
+    mockPostAgentChat.mockImplementationOnce(queuedAs("srv-1"))
     useAgentStore.setState({
       sessionId: "session-a",
       leadName: "lead",
@@ -504,11 +468,7 @@ describe("sendMessage: queue behaviour", () => {
     mockPostAgentChat.mockImplementationOnce(() =>
       Promise.resolve({ status: "accepted", session_id: "session-a", message_id: "srv-2" }),
     )
-    useAgentStore.setState({
-      sessionId: "session-a",
-      leadName: "lead",
-      sessionRun: runOf(true), agentStreams: { lead: makeStream({ status: "working" as const }) },
-    })
+    leadWorking()
 
     await useAgentStore.getState().sendMessage("go now", undefined, { workspace: "/repo/app" })
 
@@ -531,11 +491,7 @@ describe("sendMessage: queue behaviour", () => {
           resolvePost = resolve
         }),
     )
-    useAgentStore.setState({
-      sessionId: "session-a",
-      leadName: "lead",
-      sessionRun: runOf(true), agentStreams: { lead: makeStream({ status: "working" as const }) },
-    })
+    leadWorking()
 
     const sendPromise = useAgentStore
       .getState()
@@ -599,14 +555,8 @@ describe("sendMessage: queue behaviour", () => {
   })
 
   it("stores backend queued message ids returned while lead is working", async () => {
-    mockPostAgentChat.mockImplementationOnce(() =>
-      Promise.resolve({ status: "queued", session_id: "session-a", message_id: "message-a" }),
-    )
-    useAgentStore.setState({
-      sessionId: "session-a",
-      leadName: "lead",
-      sessionRun: runOf(true), agentStreams: { lead: makeStream({ status: "working" as const }) },
-    })
+    mockPostAgentChat.mockImplementationOnce(queuedAs("message-a"))
+    leadWorking()
 
     await useAgentStore.getState().sendMessage("queued", undefined, { workspace: "/repo/app" })
 

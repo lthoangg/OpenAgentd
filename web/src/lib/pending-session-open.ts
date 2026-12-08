@@ -4,7 +4,7 @@
  * the reload a server switch does, and opened by the root route (on startup,
  * or at once through `PENDING_OPEN_EVENT`).
  */
-import { pageUnloading } from '@/lib/page-unload'
+import { pageUnloading } from '@/lib/page/unload'
 
 const PENDING_KEY = 'oa-pending-session-open'
 /** A switch that takes longer than this no longer opens the session. */

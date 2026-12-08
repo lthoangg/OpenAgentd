@@ -3,10 +3,9 @@
  * WebKit properties, so this guards the rules themselves.
  */
 import { describe, expect, it } from 'bun:test'
-import { readFileSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
+import { readSrc } from '@/__tests__/helpers/rest/css'
 
-const css = readFileSync(fileURLToPath(new URL('../../index.css', import.meta.url)), 'utf8')
+const css = readSrc('index.css')
 
 describe('long-press callout in the mobile shell', () => {
   it('turns the iOS link and image callout off for app chrome', () => {

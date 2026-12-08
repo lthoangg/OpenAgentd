@@ -183,12 +183,6 @@ export interface WorkspaceFileInfo {
   deleted?: boolean // Synthetic client-side marker for git-deleted files
 }
 
-export interface WorkspaceFilesResponse {
-  session_id: string
-  files: WorkspaceFileInfo[]
-  truncated: boolean
-}
-
 export interface DiscardWorkspaceFileResponse {
   workspace: string
   path: string

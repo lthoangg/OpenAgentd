@@ -12,23 +12,13 @@
 
 use crate::common;
 
-use appv3_agent::loader::ProviderFactory;
-use appv3_agent::manager;
-use appv3_agent::tools::team::TeamTool;
 use appv3_agent::workspace_messages::{self as wm, Delivery, DeliveryMode, SendRequest};
 use appv3_providers::mock::MockProvider;
 use appv3_providers::ChatMessage;
-use appv3_tools::denied::DeniedPaths;
-use appv3_tools::{Tool, ToolContext};
-use std::path::Path;
 use std::sync::Arc;
 
+use common::lead::start_lead;
 use common::{wait_until, wait_until_async};
-
-fn setup_roots(root: &Path) {
-    common::setup_roots(root);
-    appv3_core::runtime_settings::save_agent_settings(&appv3_core::runtime_settings::AgentSettings { model: Some("mock:mock".into()), thinking_level: None }).unwrap();
-}
 
 /// Every user message text the provider was sent, call by call.
 fn user_texts(mock: &MockProvider) -> Vec<String> {
@@ -53,7 +43,7 @@ fn user_texts(mock: &MockProvider) -> Vec<String> {
 async fn a_follow_up_held_while_a_delegate_works_keeps_its_report() {
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path();
-    setup_roots(root);
+    common::setup_roots(root);
     let release = root.join("release");
     let build = serde_json::json!({ "command": common::wait_for_file(&release, "built") }).to_string();
     // The delegate: a build that waits, the task's report, then the follow-up's reply.
@@ -64,40 +54,21 @@ async fn a_follow_up_held_while_a_delegate_works_keeps_its_report() {
     ]));
     // The sender answers "mock" to everything it reads.
     let lead_model = Arc::new(MockProvider::new(vec![]));
-    let factory: ProviderFactory = common::CopyRouter::factory(lead_model.clone(), member.clone());
-    let pool = appv3_db::create_pool(root.join("oad.db")).await.unwrap();
-    manager::init(pool.clone(), factory.clone());
-
-    let dir = root.join("project");
-    std::fs::create_dir_all(&dir).unwrap();
-    let ws = manager::validate_workspace(&dir.display().to_string(), true).unwrap();
-    let id = uuid::Uuid::now_v7();
-    let sid = id.to_string();
-    appv3_db::create_session(&pool, appv3_db::NewSession { id: Some(id), workspace: ws.clone(), ..Default::default() }).await.unwrap();
-    manager::get_or_start_agent_session(&ws, Some(&sid)).await.unwrap().expect("agent configured");
-    let ctx = ToolContext {
-        session_id: Some(sid.clone()),
-        agent_name: "code".into(),
-        tool_call_id: "c1".into(),
-        denied: Arc::new(DeniedPaths::new(&dir, Some(sid.clone()))),
-        workspace: Some(ws.clone()),
-        output: None,
-        metadata: Default::default(),
-        messages: None,
-    };
-    TeamTool::new(sid.clone(), pool.clone()).run(&ctx, serde_json::json!({"message": "run the build"})).await.expect("delegated");
+    let lead = start_lead(root, common::CopyRouter::factory(lead_model.clone(), member.clone())).await;
+    let (pool, sid) = (&lead.pool, &lead.sid);
+    lead.team(serde_json::json!({"message": "run the build"})).await;
     wait_until("the delegate's build to start", || !member.calls.lock().unwrap().is_empty()).await;
-    let link = appv3_db::get_delegation_by_handle(&pool, &sid, "agent#1").await.unwrap().expect("a link");
+    let delegate = lead.delegate_sid("agent#1").await;
 
     // The sender follows up while the delegate is still building, held
     // until the turn ends.
     let sent = wm::send(
-        &pool,
+        pool,
         SendRequest {
             source_session_id: sid.clone(),
-            source_workspace: ws.clone(),
+            source_workspace: lead.ws.clone(),
             message: "ALSO-RUN-THE-TESTS".into(),
-            session_id: Some(appv3_db::codec::api_uuid(&link.session_id)),
+            session_id: Some(delegate),
             reply: true,
             delivery: DeliveryMode::Queue,
             ..Default::default()
@@ -121,6 +92,6 @@ async fn a_follow_up_held_while_a_delegate_works_keeps_its_report() {
     let reply = lead_saw.find("REPLY-TO-THE-FOLLOW-UP").unwrap();
     assert!(report < reply, "{lead_saw}");
     assert!(lead_saw.contains("[Reply from agent#1 in workspace 'project'"), "{lead_saw}");
-    wait_until_async("the link to settle", async || !appv3_agent::delegation::has_waiting(&pool, &sid).await).await;
-    assert_eq!(appv3_db::get_delegation_by_handle(&pool, &sid, "agent#1").await.unwrap().unwrap().status, "answered");
+    wait_until_async("the link to settle", async || !appv3_agent::delegation::has_waiting(pool, sid).await).await;
+    assert_eq!(lead.link_status("agent#1").await, "answered");
 }

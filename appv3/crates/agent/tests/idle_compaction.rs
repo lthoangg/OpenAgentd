@@ -97,7 +97,7 @@ async fn idle_session_compacts_only_when_enabled_and_full_enough() {
     let pool = appv3_db::create_pool(root.join("oad.db")).await.unwrap();
     let ws = root.join("project");
     std::fs::create_dir_all(&ws).unwrap();
-    let short = Duration::from_millis(150);
+    let short = Duration::from_millis(40);
     let mut global = broadcaster::broadcaster().attach();
 
     // Enabled, 10 tokens >= 70% of 12: compacts once, without notifying.
@@ -115,7 +115,8 @@ async fn idle_session_compacts_only_when_enabled_and_full_enough() {
     let mut started = vec![];
     let mut completed = vec![];
     let mut activities = vec![];
-    while let Ok(Some(e)) = tokio::time::timeout(Duration::from_millis(200), global.next()).await {
+    // Every event was sent by now: the drain stops at the first silence.
+    while let Ok(Some(e)) = tokio::time::timeout(Duration::from_millis(50), global.next()).await {
         if e.data.contains(&sid) {
             notifications += usize::from(e.event == "desktop_notification");
             let flagged = || serde_json::from_str::<serde_json::Value>(&e.data).unwrap()["idle_compaction"].as_bool().unwrap_or(false);
@@ -167,7 +168,7 @@ async fn idle_session_compacts_only_when_enabled_and_full_enough() {
 
     // An open question keeps the session from compacting, even at the percent.
     configure(true, 12, None);
-    let delay = Duration::from_millis(300);
+    let delay = Duration::from_millis(100);
     let s = new_session(&pool, &ws, delay);
     let sid = uuid::Uuid::now_v7().to_string();
     turn(&s, &sid, "hi").await;
@@ -179,14 +180,14 @@ async fn idle_session_compacts_only_when_enabled_and_full_enough() {
     // A new turn before the delay cancels the pending timer; the second
     // turn's own timer compacts later.
     configure(true, 12, None);
-    let delay = Duration::from_millis(600);
+    let delay = Duration::from_millis(250);
     let s = new_session(&pool, &ws, delay);
     let sid = uuid::Uuid::now_v7().to_string();
     turn(&s, &sid, "first").await;
     let first_done = tokio::time::Instant::now();
-    tokio::time::sleep(Duration::from_millis(200)).await;
+    tokio::time::sleep(Duration::from_millis(100)).await;
     turn(&s, &sid, "second").await;
-    tokio::time::sleep_until(first_done + delay + Duration::from_millis(100)).await;
+    tokio::time::sleep_until(first_done + delay + Duration::from_millis(50)).await;
     assert_eq!(summaries(&pool, &sid).await, 0, "the first turn's timer fired after a newer turn");
     wait_for_summary(&pool, &sid).await;
     s.wait_turn_finished().await;

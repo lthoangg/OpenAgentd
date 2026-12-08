@@ -6,6 +6,7 @@ use serde_json::json;
 use std::sync::{Arc, Mutex};
 
 fn setup(root: &std::path::Path) {
+    appv3_providers::http::skip_system_roots_for_tests();
     for (key, dir) in [
         ("OPENAGENTD_CONFIG_DIR", "config"),
         ("OPENAGENTD_CACHE_DIR", "cache"),

@@ -4,6 +4,7 @@
 
 #![allow(dead_code, clippy::result_large_err)]
 
+pub mod accounts;
 pub mod proxy;
 pub mod relay;
 
@@ -90,6 +91,9 @@ pub struct Inner {
     pub relay_token_delay: Option<std::time::Duration>,
     /// Holds an offer until the test releases it: (seen, release).
     pub offer_barrier: Option<(Arc<tokio::sync::Notify>, Arc<tokio::sync::Notify>)>,
+    /// Holds a device-code poll this long while the code is pending, so an
+    /// approval answers it at once instead of a poll interval later.
+    pub pending_hold: Option<std::time::Duration>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -242,6 +246,17 @@ async fn device_code(State(f): State<Fake>, Form(form): Form<HashMap<String, Str
 }
 
 async fn device_token(State(f): State<Fake>, Form(form): Form<HashMap<String, String>>) -> Response {
+    let pending = |s: &Inner| form.get("device_code").and_then(|c| s.codes.get(c)).is_some_and(|r| r.status == CodeStatus::Pending);
+    let hold = {
+        let s = f.0.lock().unwrap();
+        s.pending_hold.filter(|_| s.token_failures.is_empty() && pending(&s))
+    };
+    if let Some(hold) = hold {
+        let until = tokio::time::Instant::now() + hold;
+        while tokio::time::Instant::now() < until && pending(&f.0.lock().unwrap()) {
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+    }
     let mut s = f.0.lock().unwrap();
     if let Some((status, code, retry_after)) = s.token_failures.pop_front() {
         let mut r = err(status, code);

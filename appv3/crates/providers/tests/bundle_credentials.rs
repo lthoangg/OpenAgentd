@@ -20,6 +20,7 @@ const PROVIDER: &str = "probe-own";
 
 /// Settings, natives, stored credentials and the gate: process-wide, so set up once.
 fn setup() -> &'static Path {
+    appv3_providers::http::skip_system_roots_for_tests();
     static ROOT: OnceLock<tempfile::TempDir> = OnceLock::new();
     ROOT.get_or_init(|| {
         let root = tempfile::tempdir().unwrap();
@@ -81,7 +82,7 @@ fn load(env: &[&str]) -> Loaded {
     std::fs::write(&entry, BUNDLE_CODE).unwrap();
     let mut sandbox = Sandbox { plugin: PLUGIN.into(), root: bundle, data_dir: dir.path().join("data"), permissions: Default::default() };
     sandbox.permissions.env = env.iter().map(|n| n.to_string()).collect();
-    let js = JsPlugin::load_with(&entry, LoadOptions { sandbox: Some(sandbox) }).unwrap();
+    let js = JsPlugin::load_with(&entry, LoadOptions { sandbox: Some(sandbox), ..Default::default() }).unwrap();
     Loaded { _dir: dir, js }
 }
 

@@ -3,15 +3,12 @@
  * refusal reads. The server answers with the bundle or list as `PluginsResponse`
  * and `PluginBundle` describe them.
  */
-import { afterEach, describe, expect, it } from 'bun:test'
+import { describe, expect, it } from 'bun:test'
 
 import { ApiValidationError, listPlugins, reloadPlugins, setPluginBundleEnabled } from '@/api/client'
+import { restoreFetchAfterEach } from '@/__tests__/helpers/rest/fetch'
 
-const originalFetch = globalThis.fetch
-
-afterEach(() => {
-  globalThis.fetch = originalFetch
-})
+restoreFetchAfterEach()
 
 function answerWith(body: unknown, status = 200) {
   const calls: { url: string; init?: RequestInit }[] = []

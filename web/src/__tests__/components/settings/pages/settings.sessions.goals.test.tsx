@@ -1,9 +1,8 @@
 /** Settings → Chats → Goals: Keep going by default, the turn limit, and the questions opt-in. */
-import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
+import { describe, expect, it, mock } from 'bun:test'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
-import { setupServer } from '@/__tests__/msw'
 import type { ReactNode } from 'react'
 
 mock.module('@tanstack/react-router', () => ({
@@ -16,38 +15,20 @@ mock.module('@/hooks/use-mobile', () => ({
 
 import { SettingsPartsPage } from '@/components/settings/SettingsPartsPage'
 import { useGoalsPart } from '@/components/settings/pages/sessions/goals'
+import { useSettingsServer } from '@/__tests__/helpers/settings/server'
 
 /** The Goals part alone, in the shell the Sessions page gives it. */
 function GoalsSettingsPage() {
   return <SettingsPartsPage title="Chats" description="Names, summaries, goals and history." parts={[useGoalsPart()]} />
 }
 
-const server = setupServer()
-let originalFetch: typeof fetch | undefined
+const server = useSettingsServer()
 
 const GOALS = { max_turns: 50, default_max_turns: 50, allow_questions: false, keep_going_default: false }
 
 function handlers() {
   return [http.get('http://localhost/api/settings/goals', () => HttpResponse.json(GOALS))]
 }
-
-beforeEach(() => {
-  server.listen()
-  originalFetch = globalThis.fetch
-  globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
-    if (typeof input === 'string' && input.startsWith('/')) {
-      return originalFetch?.(`http://localhost${input}`, init) ?? Promise.reject(new Error('fetch unavailable'))
-    }
-    return originalFetch?.(input, init) ?? Promise.reject(new Error('fetch unavailable'))
-  }) as typeof fetch
-})
-
-afterEach(() => {
-  server.resetHandlers()
-  if (originalFetch) globalThis.fetch = originalFetch
-  originalFetch = undefined
-  server.close()
-})
 
 function renderPage() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })

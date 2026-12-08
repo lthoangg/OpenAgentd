@@ -1,10 +1,10 @@
 import { describe, expect, it, beforeEach, afterEach, mock } from 'bun:test'
 
-import { fetchTerminalTicket, handleTerminalFrame, terminalWsUrl } from '@/api/terminal'
+import { handleTerminalFrame, requestTerminalTicket, terminalWsUrl } from '@/api/terminal'
 
 const originalFetch = globalThis.fetch
 
-describe('fetchTerminalTicket', () => {
+describe('requestTerminalTicket', () => {
   afterEach(() => {
     globalThis.fetch = originalFetch
   })
@@ -18,7 +18,7 @@ describe('fetchTerminalTicket', () => {
       })
     }) as typeof fetch
 
-    const ticket = await fetchTerminalTicket({ workspace: '/tmp/ws' }, 40, 120)
+    const { ticket } = await requestTerminalTicket({ workspace: '/tmp/ws' }, 40, 120)
     expect(ticket).toBe('tkt_abc')
     expect(captured!.url).toContain('/api/terminal/ticket')
     const body = JSON.parse(String(captured!.init?.body))
@@ -32,14 +32,14 @@ describe('fetchTerminalTicket', () => {
       })
     }) as typeof fetch
 
-    await expect(fetchTerminalTicket({ workspace: '/nope' })).rejects.toThrow(
+    await expect(requestTerminalTicket({ workspace: '/nope' })).rejects.toThrow(
       'Workspace does not exist',
     )
   })
 
   it('throws generic message when body is not JSON', async () => {
     globalThis.fetch = mock(async () => new Response('oops', { status: 500 })) as typeof fetch
-    await expect(fetchTerminalTicket({ workspace: '/tmp/ws' })).rejects.toThrow(
+    await expect(requestTerminalTicket({ workspace: '/tmp/ws' })).rejects.toThrow(
       'Terminal ticket failed (500)',
     )
   })

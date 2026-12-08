@@ -49,6 +49,7 @@ Then bump and verify:
 ```bash
 scripts/bump_version.sh <version>   # or --from-file after editing appv3/Cargo.toml by hand
 make verify-version                 # versions and features.md metadata agree
+make verify-signing                 # on macOS: the release signing script keeps one stable signature
 ```
 
 `bump_version.sh` updates `appv3/Cargo.toml` + lock, `web/package.json`, the desktop

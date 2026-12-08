@@ -3,6 +3,8 @@ name = "appv3-api"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+# One integration test binary: see tests/main.rs.
+autotests = false
 
 [lints]
 workspace = true
@@ -78,3 +80,7 @@ tempfile = "3"
 tokio = { workspace = true, features = ["test-util"] }
 tokio-tungstenite = "0.30"
 futures-util = "0.3"
+
+[[test]]
+name = "integration"
+path = "tests/main.rs"

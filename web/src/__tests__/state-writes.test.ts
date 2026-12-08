@@ -80,6 +80,67 @@ const PET_SIBLINGS: Record<string, string> = {
   say: 'its reply to a poke: one value its timer clears',
 }
 
+// Components that hold two machines list the same siblings for both.
+const APP_BACKEND_PANEL_HOST: ReducerHost = {
+  file: 'components/AppBackendPanel.tsx',
+  siblings: {
+    panelView: 'the mirror of serverPanel.current for drawing, written only by sendPanel',
+    confirm: 'which confirmation dialog is open (stop, remove): a toggle',
+    rowSheet: "the open row's action sheet on touch: a toggle",
+    details: 'which computer Details is on: a target',
+    detailsOpen: 'whether Details is open: a toggle',
+    serverHealth: 'the last ping of each listed address: status data',
+    listError: 'the last failed list action, shown under the list: data',
+    watchStates: "the desktop's background connection state of each server: status data",
+  },
+}
+const SETTINGS_MEMORY_HOST: ReducerHost = {
+  file: 'components/settings/pages/settings.memory.tsx',
+  siblings: {
+    selectedPath: 'the page open in the editor: a target',
+    draftContent: "the editor's text: form input",
+    newFileName: "the New page dialog's path: form input, kept after a Cancel",
+    dialog: 'the mirror of memoryDialog.current for drawing, set only by move',
+    phoneEditing: "whether a phone's full-screen editor is up: a toggle",
+  },
+}
+const SERVERS_SCREEN_HOST: ReducerHost = {
+  file: 'components/phone/ServersScreen.tsx',
+  siblings: {
+    flow: 'the mirror of accountFlow.current for drawing, set only by move',
+    addComputer: 'the scanned computer Add this computer is open on: a target',
+    addError: 'why a scanned computer was not added: a message',
+    prefill: "a connect link's address and key: form input for the add form",
+    otherWays: 'whether the first screen was set aside for the other ways: a toggle',
+  },
+}
+const ACCOUNT_COMPUTERS_HOST: ReducerHost = {
+  file: 'components/phone/AccountComputers.tsx',
+  siblings: {
+    rowsView: 'the mirror of rowsAction.current for drawing, set only by moveRows',
+    detailsId: 'which computer Details is on: a target, kept while it closes',
+    detailsOpen: 'whether Details is open: a toggle',
+    sheet: "the row whose action sheet is open on touch: a target",
+    removing: 'the computer the removal question is about: a target',
+    promotionView: 'the mirror of promotion.current for drawing, set only by movePromotion',
+  },
+}
+const PROVIDER_CARD_HOST: ReducerHost = {
+  file: 'components/settings/pages/settings.models/ProviderCard.tsx',
+  siblings: {
+    expanded: 'whether the row is open: a toggle',
+    apiKey: 'the key typed: form input',
+    keyLabel: "the new key's name: form input",
+    baseUrl: "the server's address: form input",
+    cloudValues: 'the cloud credential fields typed: form input',
+    saveView: 'the mirror of providerSave.current for drawing, set only by moveSave',
+    oauthTarget: 'the account the sign-in dialog is for, or none: a target',
+    modelsExpanded: 'whether the models list is open: a toggle',
+    modelSearch: 'the models filter: form input',
+    confirmSignOut: 'whether the sign-out question is open: a toggle',
+  },
+}
+
 export const MACHINES: Record<string, MachineEntry> = {
   'session run': {
     file: 'stores/useAgentStore/run-state.ts',
@@ -130,19 +191,7 @@ export const MACHINES: Record<string, MachineEntry> = {
     // Held by ``useReducer(serverFormStep)``.
     fields: ['formState'],
     initial: [],
-    heldIn: {
-      file: 'components/AppBackendPanel.tsx',
-      siblings: {
-        panelView: 'the mirror of serverPanel.current for drawing, written only by sendPanel',
-        confirm: 'which confirmation dialog is open (stop, remove): a toggle',
-        rowSheet: "the open row's action sheet on touch: a toggle",
-        details: 'which computer Details is on: a target',
-        detailsOpen: 'whether Details is open: a toggle',
-        serverHealth: 'the last ping of each listed address: status data',
-        listError: 'the last failed list action, shown under the list: data',
-        watchStates: "the desktop's background connection state of each server: status data",
-      },
-    },
+    heldIn: APP_BACKEND_PANEL_HOST,
   },
   'terminal shell': {
     file: 'stores/terminal-state.ts',
@@ -347,19 +396,7 @@ export const MACHINES: Record<string, MachineEntry> = {
     // now; ``panelView`` mirrors it for drawing.
     fields: ['serverPanel.current'],
     initial: [],
-    heldIn: {
-      file: 'components/AppBackendPanel.tsx',
-      siblings: {
-        panelView: 'the mirror of serverPanel.current for drawing, written only by sendPanel',
-        confirm: 'which confirmation dialog is open (stop, remove): a toggle',
-        rowSheet: "the open row's action sheet on touch: a toggle",
-        details: 'which computer Details is on: a target',
-        detailsOpen: 'whether Details is open: a toggle',
-        serverHealth: 'the last ping of each listed address: status data',
-        listError: 'the last failed list action, shown under the list: data',
-        watchStates: "the desktop's background connection state of each server: status data",
-      },
-    },
+    heldIn: APP_BACKEND_PANEL_HOST,
   },
   'worktree dialog': {
     file: 'components/Sidebar/worktree-dialog-state.ts',
@@ -576,32 +613,14 @@ export const MACHINES: Record<string, MachineEntry> = {
     // A ref, so a second press in one frame finds the request running; ``dialog`` mirrors it.
     fields: ['memoryDialog.current'],
     initial: [],
-    heldIn: {
-      file: 'components/settings/pages/settings.memory.tsx',
-      siblings: {
-        selectedPath: 'the page open in the editor: a target',
-        draftContent: "the editor's text: form input",
-        newFileName: "the New page dialog's path: form input, kept after a Cancel",
-        dialog: 'the mirror of memoryDialog.current for drawing, set only by move',
-        phoneEditing: "whether a phone's full-screen editor is up: a toggle",
-      },
-    },
+    heldIn: SETTINGS_MEMORY_HOST,
   },
   'memory lint': {
     file: 'components/settings/pages/memory-lint-state.ts',
     // Held by ``useReducer(memoryLintStep)``.
     fields: ['memoryLint'],
     initial: [],
-    heldIn: {
-      file: 'components/settings/pages/settings.memory.tsx',
-      siblings: {
-        selectedPath: 'the page open in the editor: a target',
-        draftContent: "the editor's text: form input",
-        newFileName: "the New page dialog's path: form input, kept after a Cancel",
-        dialog: 'the mirror of memoryDialog.current for drawing, set only by move',
-        phoneEditing: "whether a phone's full-screen editor is up: a toggle",
-      },
-    },
+    heldIn: SETTINGS_MEMORY_HOST,
   },
   'release notes': {
     file: 'components/release-notes-state.ts',
@@ -622,107 +641,41 @@ export const MACHINES: Record<string, MachineEntry> = {
     // A ref, so the account's changes are read against the flow as it is now; ``flow`` mirrors it.
     fields: ['accountFlow.current'],
     initial: [],
-    heldIn: {
-      file: 'components/phone/ServersScreen.tsx',
-      siblings: {
-        flow: 'the mirror of accountFlow.current for drawing, set only by move',
-        addComputer: 'the scanned computer Add this computer is open on: a target',
-        addError: 'why a scanned computer was not added: a message',
-        prefill: "a connect link's address and key: form input for the add form",
-        otherWays: 'whether the first screen was set aside for the other ways: a toggle',
-      },
-    },
+    heldIn: SERVERS_SCREEN_HOST,
   },
   'first screen': {
     file: 'components/phone/welcome-state.ts',
     // Held by ``useReducer(welcomeStep)``, moved in render to follow the screen.
     fields: ['firstScreen'],
     initial: [],
-    heldIn: {
-      file: 'components/phone/ServersScreen.tsx',
-      siblings: {
-        flow: 'the mirror of accountFlow.current for drawing, set only by move',
-        addComputer: 'the scanned computer Add this computer is open on: a target',
-        addError: 'why a scanned computer was not added: a message',
-        prefill: "a connect link's address and key: form input for the add form",
-        otherWays: 'whether the first screen was set aside for the other ways: a toggle',
-      },
-    },
+    heldIn: SERVERS_SCREEN_HOST,
   },
   'computer rows': {
     file: 'components/phone/computer-rows-state.ts',
     // A ref, so a second press in one frame finds the first running; ``rowsView`` mirrors it.
     fields: ['rowsAction.current'],
     initial: [],
-    heldIn: {
-      file: 'components/phone/AccountComputers.tsx',
-      siblings: {
-        rowsView: 'the mirror of rowsAction.current for drawing, set only by moveRows',
-        detailsId: 'which computer Details is on: a target, kept while it closes',
-        detailsOpen: 'whether Details is open: a toggle',
-        sheet: "the row whose action sheet is open on touch: a target",
-        removing: 'the computer the removal question is about: a target',
-        promotionView: 'the mirror of promotion.current for drawing, set only by movePromotion',
-      },
-    },
+    heldIn: ACCOUNT_COMPUTERS_HOST,
   },
   'approver promotion': {
     file: 'components/phone/approver-promotion-state.ts',
     fields: ['promotion.current'],
     initial: [],
-    heldIn: {
-      file: 'components/phone/AccountComputers.tsx',
-      siblings: {
-        rowsView: 'the mirror of rowsAction.current for drawing, set only by moveRows',
-        detailsId: 'which computer Details is on: a target, kept while it closes',
-        detailsOpen: 'whether Details is open: a toggle',
-        sheet: "the row whose action sheet is open on touch: a target",
-        removing: 'the computer the removal question is about: a target',
-        promotionView: 'the mirror of promotion.current for drawing, set only by movePromotion',
-      },
-    },
+    heldIn: ACCOUNT_COMPUTERS_HOST,
   },
   'provider check': {
     file: 'components/settings/pages/settings.models/provider-check-state.ts',
     // Held by ``useReducer(providerCheckStep)``.
     fields: ['providerCheck'],
     initial: [],
-    heldIn: {
-      file: 'components/settings/pages/settings.models/ProviderCard.tsx',
-      siblings: {
-        expanded: 'whether the row is open: a toggle',
-        apiKey: 'the key typed: form input',
-        keyLabel: "the new key's name: form input",
-        baseUrl: "the server's address: form input",
-        cloudValues: 'the cloud credential fields typed: form input',
-        saveView: 'the mirror of providerSave.current for drawing, set only by moveSave',
-        oauthTarget: 'the account the sign-in dialog is for, or none: a target',
-        modelsExpanded: 'whether the models list is open: a toggle',
-        modelSearch: 'the models filter: form input',
-        confirmSignOut: 'whether the sign-out question is open: a toggle',
-      },
-    },
+    heldIn: PROVIDER_CARD_HOST,
   },
   'provider save': {
     file: 'components/settings/pages/settings.models/provider-save-state.ts',
     // A ref, so a second Save in one frame finds the first running; ``saveView`` mirrors it.
     fields: ['providerSave.current'],
     initial: [],
-    heldIn: {
-      file: 'components/settings/pages/settings.models/ProviderCard.tsx',
-      siblings: {
-        expanded: 'whether the row is open: a toggle',
-        apiKey: 'the key typed: form input',
-        keyLabel: "the new key's name: form input",
-        baseUrl: "the server's address: form input",
-        cloudValues: 'the cloud credential fields typed: form input',
-        saveView: 'the mirror of providerSave.current for drawing, set only by moveSave',
-        oauthTarget: 'the account the sign-in dialog is for, or none: a target',
-        modelsExpanded: 'whether the models list is open: a toggle',
-        modelSearch: 'the models filter: form input',
-        confirmSignOut: 'whether the sign-out question is open: a toggle',
-      },
-    },
+    heldIn: PROVIDER_CARD_HOST,
   },
   'tray reading': {
     file: 'tray/tray-reading-state.ts',

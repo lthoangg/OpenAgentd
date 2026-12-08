@@ -3,6 +3,7 @@
  * Pause in a bottom bar, and no repeated pane title or close button.
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
+import { fakeMatchMedia } from '@/__tests__/helpers/comp-nz/module-stubs'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import '@testing-library/jest-dom'
@@ -25,16 +26,7 @@ const originalMatchMedia = window.matchMedia
 
 beforeEach(() => {
   // A fresh function, so useIsMobile builds a new (matching) query list.
-  window.matchMedia = ((query: string) => ({
-    matches: true,
-    media: query,
-    onchange: null,
-    addEventListener: () => {},
-    removeEventListener: () => {},
-    addListener: () => {},
-    removeListener: () => {},
-    dispatchEvent: () => false,
-  })) as unknown as typeof window.matchMedia
+  window.matchMedia = fakeMatchMedia(() => true)
 })
 
 afterEach(() => {

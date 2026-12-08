@@ -20,12 +20,6 @@ export type LspToolsStatus = {
   }
 }
 
-export async function getLspToolsStatus(): Promise<LspToolsStatus> {
-  const res = await fetch(`${apiBaseUrl()}/settings/lsp`)
-  if (!res.ok) await parseDetailOrThrow(res, 'GET /settings/lsp')
-  return res.json()
-}
-
 export async function installTypeScriptLsp(): Promise<LspToolsStatus> {
   const res = await fetch(`${apiBaseUrl()}/settings/lsp/typescript/install`, { method: 'POST' })
   if (!res.ok) await parseDetailOrThrow(res, 'POST /settings/lsp/typescript/install')
@@ -325,12 +319,6 @@ export type ProviderVisibleModelsResponse = {
   visible_models: string[]
 }
 
-export type ProviderTestResponse = {
-  ok: boolean
-  latency_ms?: number | null
-  error?: string | null
-}
-
 export type DefaultModelResponse = {
   agents_updated: string[]
   /** The model that was applied. Omitted by older backends. */
@@ -366,19 +354,6 @@ export async function saveProvider(
     body: JSON.stringify(body),
   })
   if (!res.ok) await parseDetailOrThrow(res, `PUT /settings/providers/${providerId}`)
-  return res.json()
-}
-
-export async function testProvider(
-  providerId: string,
-  body: { api_key?: string; model: string; extra?: Record<string, string> },
-): Promise<ProviderTestResponse> {
-  const res = await fetch(`${apiBaseUrl()}/settings/providers/${encodeURIComponent(providerId)}/test`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  })
-  if (!res.ok) await parseDetailOrThrow(res, `POST /settings/providers/${providerId}/test`)
   return res.json()
 }
 

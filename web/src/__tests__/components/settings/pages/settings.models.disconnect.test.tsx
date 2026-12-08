@@ -9,15 +9,17 @@
  * - Pre-fetch skips disconnected providers
  */
 
-import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, describe, expect, it, mock } from 'bun:test'
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
-import { setupServer } from '@/__tests__/msw'
 
-import { cleanup } from '@testing-library/react'
-import { ToastStack } from '@/components/ToastStack'
-import { ModelsSettingsPage } from '@/components/settings/pages/settings.models'
+import {
+  providerRow,
+  providersHandler,
+  renderModelsPage as renderPage,
+  useModelsPageServer,
+  type ProviderRow,
+} from '@/__tests__/helpers/settings/models-page'
 import { useToastStore } from '@/stores/useToastStore'
 
 mock.module('lucide-react', () => new Proxy({}, { get: () => () => null }))
@@ -25,76 +27,19 @@ mock.module('lucide-react', () => new Proxy({}, { get: () => () => null }))
 /** The status chip texts currently on the page. */
 const chipTexts = () => Array.from(document.querySelectorAll('[data-slot="chip"]')).map((chip) => chip.textContent)
 
-const server = setupServer()
-let originalFetch: typeof fetch | undefined
+const server = useModelsPageServer()
+afterEach(cleanup)
 
-// ── helpers ──────────────────────────────────────────────────────────────────
-
-function makeProvider(overrides: Record<string, unknown> = {}) {
-  return {
-    id: 'openai',
-    label: 'OpenAI',
-    description: 'OpenAI provider',
-    kind: 'api_key',
-    credentials: [],
-    saved_credentials: {},
-    env_var: 'OPENAI_API_KEY',
-    env_vars: [],
-    oauth_command: '',
-    docs_url: '',
-    is_configured: true,
-    is_saved: true,
-    is_reachable: true,
-    cached_models: [],
-    visible_models: [],
-    is_disconnected: false,
-    ...overrides,
-  }
-}
-
-function renderPage() {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-  })
-  return render(
-    <QueryClientProvider client={queryClient}>
-      <ModelsSettingsPage />
-      <ToastStack />
-    </QueryClientProvider>,
-  )
-}
-
-// ── setup / teardown ─────────────────────────────────────────────────────────
-
-beforeEach(() => {
-  useToastStore.setState({ toasts: [] })
-  server.listen()
-  originalFetch = globalThis.fetch
-  globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
-    if (typeof input === 'string' && input.startsWith('/')) {
-      return originalFetch?.(`http://localhost${input}`, init) ?? Promise.reject(new Error('fetch unavailable'))
-    }
-    return originalFetch?.(input, init) ?? Promise.reject(new Error('fetch unavailable'))
-  }) as typeof fetch
-})
-
-afterEach(() => {
-  server.resetHandlers()
-  server.close()
-  useToastStore.setState({ toasts: [] })
-  if (originalFetch) globalThis.fetch = originalFetch
-  originalFetch = undefined
-  cleanup()
-})
+/** OpenAI, connected by API key; `overrides` say how it differs. */
+const makeProvider = (overrides: Partial<ProviderRow> = {}) =>
+  providerRow('openai', { label: 'OpenAI', description: 'OpenAI provider', env_var: 'OPENAI_API_KEY', ...overrides })
 
 // ── tests ─────────────────────────────────────────────────────────────────────
 
 describe('ProviderCard — hide / show', () => {
   it('shows Hide from pickers button for a connected provider', async () => {
     server.use(
-      http.get('http://localhost/api/settings/providers', () =>
-        HttpResponse.json({ has_any_configured: true, providers: [makeProvider()] }),
-      ),
+      providersHandler([makeProvider()]),
     )
     renderPage()
     expect(await screen.findByRole('button', { name: 'Hide from pickers' })).toBeTruthy()
@@ -103,12 +48,7 @@ describe('ProviderCard — hide / show', () => {
 
   it('shows Hide from pickers button for an unreachable provider', async () => {
     server.use(
-      http.get('http://localhost/api/settings/providers', () =>
-        HttpResponse.json({
-          has_any_configured: true,
-          providers: [makeProvider({ is_configured: false, is_saved: true, is_reachable: false })],
-        }),
-      ),
+      providersHandler([makeProvider({ is_configured: false, is_saved: true, is_reachable: false })]),
     )
     renderPage()
     // "Unreachable" chip + Hide from pickers button must both be present
@@ -119,12 +59,7 @@ describe('ProviderCard — hide / show', () => {
 
   it('does not show Hide from pickers button for an unconfigured provider', async () => {
     server.use(
-      http.get('http://localhost/api/settings/providers', () =>
-        HttpResponse.json({
-          has_any_configured: false,
-          providers: [makeProvider({ is_configured: false, is_saved: false, is_reachable: null })],
-        }),
-      ),
+      providersHandler([makeProvider({ is_configured: false, is_saved: false, is_reachable: null })], false),
     )
     renderPage()
     await screen.findByText('OpenAI')
@@ -135,20 +70,13 @@ describe('ProviderCard — hide / show', () => {
   it('calls PUT /disconnect with disconnected=true on click', async () => {
     const disconnectRequests: unknown[] = []
     server.use(
-      http.get('http://localhost/api/settings/providers', () =>
-        HttpResponse.json({ has_any_configured: true, providers: [makeProvider()] }),
-      ),
+      providersHandler([makeProvider()]),
       http.put('http://localhost/api/settings/providers/openai/disconnect', async ({ request }) => {
         disconnectRequests.push(await request.json())
         return HttpResponse.json({ provider: 'openai', is_disconnected: true })
       }),
       // invalidation re-fetch
-      http.get('http://localhost/api/settings/providers', () =>
-        HttpResponse.json({
-          has_any_configured: true,
-          providers: [makeProvider({ is_disconnected: true })],
-        }),
-      ),
+      providersHandler([makeProvider({ is_disconnected: true })]),
     )
 
     renderPage()
@@ -161,19 +89,11 @@ describe('ProviderCard — hide / show', () => {
 
   it('shows the Hidden from pickers chip after hiding', async () => {
     server.use(
-      http.get('http://localhost/api/settings/providers', () =>
-        HttpResponse.json({ has_any_configured: true, providers: [makeProvider()] }),
-        { once: true },
-      ),
+      providersHandler([makeProvider()], true, { once: true }),
       http.put('http://localhost/api/settings/providers/openai/disconnect', () =>
         HttpResponse.json({ provider: 'openai', is_disconnected: true }),
       ),
-      http.get('http://localhost/api/settings/providers', () =>
-        HttpResponse.json({
-          has_any_configured: true,
-          providers: [makeProvider({ is_disconnected: true })],
-        }),
-      ),
+      providersHandler([makeProvider({ is_disconnected: true })]),
     )
 
     renderPage()
@@ -185,12 +105,7 @@ describe('ProviderCard — hide / show', () => {
 
   it('shows Show in pickers button when provider is hidden', async () => {
     server.use(
-      http.get('http://localhost/api/settings/providers', () =>
-        HttpResponse.json({
-          has_any_configured: true,
-          providers: [makeProvider({ is_disconnected: true })],
-        }),
-      ),
+      providersHandler([makeProvider({ is_disconnected: true })]),
     )
     renderPage()
     expect(await screen.findByRole('button', { name: 'Show in pickers' })).toBeTruthy()
@@ -200,22 +115,12 @@ describe('ProviderCard — hide / show', () => {
   it('calls PUT /disconnect with disconnected=false on Show in pickers click', async () => {
     const reconnectRequests: unknown[] = []
     server.use(
-      http.get('http://localhost/api/settings/providers', () =>
-        HttpResponse.json({
-          has_any_configured: true,
-          providers: [makeProvider({ is_disconnected: true })],
-        }),
-      ),
+      providersHandler([makeProvider({ is_disconnected: true })]),
       http.put('http://localhost/api/settings/providers/openai/disconnect', async ({ request }) => {
         reconnectRequests.push(await request.json())
         return HttpResponse.json({ provider: 'openai', is_disconnected: false })
       }),
-      http.get('http://localhost/api/settings/providers', () =>
-        HttpResponse.json({
-          has_any_configured: true,
-          providers: [makeProvider({ is_disconnected: false })],
-        }),
-      ),
+      providersHandler([makeProvider({ is_disconnected: false })]),
     )
 
     renderPage()
@@ -228,12 +133,7 @@ describe('ProviderCard — hide / show', () => {
 
   it('hides models panel when provider is disconnected', async () => {
     server.use(
-      http.get('http://localhost/api/settings/providers', () =>
-        HttpResponse.json({
-          has_any_configured: true,
-          providers: [makeProvider({ cached_models: ['gpt-5'], is_disconnected: true })],
-        }),
-      ),
+      providersHandler([makeProvider({ cached_models: ['gpt-5'], is_disconnected: true })]),
     )
     renderPage()
     await screen.findByText('OpenAI')
@@ -243,12 +143,7 @@ describe('ProviderCard — hide / show', () => {
 
   it('shows models panel when provider is connected', async () => {
     server.use(
-      http.get('http://localhost/api/settings/providers', () =>
-        HttpResponse.json({
-          has_any_configured: true,
-          providers: [makeProvider({ cached_models: ['gpt-5'], is_disconnected: false })],
-        }),
-      ),
+      providersHandler([makeProvider({ cached_models: ['gpt-5'], is_disconnected: false })]),
       http.post('http://localhost/api/settings/providers/openai/models', () =>
         HttpResponse.json({ provider: 'openai', models: ['gpt-5'], source: 'provider' }),
       ),
@@ -269,12 +164,7 @@ describe('ProviderCard — hide / show', () => {
       http.put('http://localhost/api/settings/providers/openai/disconnect', () =>
         HttpResponse.json({ provider: 'openai', is_disconnected: true }),
       ),
-      http.get('http://localhost/api/settings/providers', () =>
-        HttpResponse.json({
-          has_any_configured: true,
-          providers: [makeProvider({ is_disconnected: true })],
-        }),
-      ),
+      providersHandler([makeProvider({ is_disconnected: true })]),
     )
 
     renderPage()
@@ -299,12 +189,7 @@ describe('ProviderCard — hide / show', () => {
       http.put('http://localhost/api/settings/providers/openai/disconnect', () =>
         HttpResponse.json({ provider: 'openai', is_disconnected: false }),
       ),
-      http.get('http://localhost/api/settings/providers', () =>
-        HttpResponse.json({
-          has_any_configured: true,
-          providers: [makeProvider({ is_disconnected: false })],
-        }),
-      ),
+      providersHandler([makeProvider({ is_disconnected: false })]),
     )
 
     renderPage()

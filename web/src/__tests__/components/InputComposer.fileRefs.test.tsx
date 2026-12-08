@@ -9,10 +9,10 @@
  *   - Esc dismisses without inserting
  */
 import { describe, it, expect, afterEach } from "bun:test"
-import { render, screen, cleanup, fireEvent, waitFor } from "@testing-library/react"
-import userEvent from "@testing-library/user-event"
+import { screen, cleanup, fireEvent, waitFor } from "@testing-library/react"
 
-import { InputComposer, type FileRef } from "@/components/InputComposer"
+import type { FileRef } from "@/components/InputComposer"
+import { renderComposer } from "@/__tests__/helpers/comp-am/composer"
 import {
   findActiveMention,
   findCommittedMentions,
@@ -359,9 +359,7 @@ const fixtures: FileRef[] = [
 
 describe("InputComposer — @-mention picker", () => {
   it("opens the popover when the user types @", async () => {
-    const user = userEvent.setup()
-    render(<InputComposer onSubmit={() => {}} fileRefs={fixtures} />)
-    const textarea = screen.getByLabelText("Message input") as HTMLTextAreaElement
+    const { user, textarea } = renderComposer({ fileRefs: fixtures })
 
     await user.click(textarea)
     await user.keyboard("@")
@@ -373,9 +371,7 @@ describe("InputComposer — @-mention picker", () => {
   })
 
   it("filters the list as the user types", async () => {
-    const user = userEvent.setup()
-    render(<InputComposer onSubmit={() => {}} fileRefs={fixtures} />)
-    const textarea = screen.getByLabelText("Message input")
+    const { user, textarea } = renderComposer({ fileRefs: fixtures })
 
     await user.click(textarea)
     await user.type(textarea, "@docs")
@@ -387,9 +383,7 @@ describe("InputComposer — @-mention picker", () => {
   })
 
   it("does not open when @ is preceded by a non-whitespace char", async () => {
-    const user = userEvent.setup()
-    render(<InputComposer onSubmit={() => {}} fileRefs={fixtures} />)
-    const textarea = screen.getByLabelText("Message input")
+    const { user, textarea } = renderComposer({ fileRefs: fixtures })
 
     await user.type(textarea, "user@domain")
 
@@ -397,9 +391,7 @@ describe("InputComposer — @-mention picker", () => {
   })
 
   it("inserts the path on Enter and closes the popover", async () => {
-    const user = userEvent.setup()
-    render(<InputComposer onSubmit={() => {}} fileRefs={fixtures} />)
-    const textarea = screen.getByLabelText("Message input") as HTMLTextAreaElement
+    const { user, textarea } = renderComposer({ fileRefs: fixtures })
 
     // ``@sr`` ranks the directory ``src`` (name starts with the query) above
     // its children, so Enter inserts the dir with a trailing slash. ArrowDown
@@ -420,9 +412,7 @@ describe("InputComposer — @-mention picker", () => {
   })
 
   it("ranks the matching directory above its children", async () => {
-    const user = userEvent.setup()
-    render(<InputComposer onSubmit={() => {}} fileRefs={fixtures} />)
-    const textarea = screen.getByLabelText("Message input") as HTMLTextAreaElement
+    const { user, textarea } = renderComposer({ fileRefs: fixtures })
 
     // Typing ``@src`` should put the ``src`` directory at the top of the
     // picker — an exact-name match outranks substring file matches.
@@ -447,9 +437,7 @@ describe("InputComposer — @-mention picker", () => {
         name: `mod${i}.ts`,
         type: "file",
       }))
-      const user = userEvent.setup()
-      render(<InputComposer onSubmit={() => {}} fileRefs={many} />)
-      const textarea = screen.getByLabelText("Message input")
+      const { user, textarea } = renderComposer({ fileRefs: many })
 
       await user.type(textarea, "@pkg")
       // The picker is open with 12 results. ArrowDown five times.
@@ -470,9 +458,7 @@ describe("InputComposer — @-mention picker", () => {
   })
 
   it("dismisses the popover on Esc without inserting", async () => {
-    const user = userEvent.setup()
-    render(<InputComposer onSubmit={() => {}} fileRefs={fixtures} />)
-    const textarea = screen.getByLabelText("Message input") as HTMLTextAreaElement
+    const { user, textarea } = renderComposer({ fileRefs: fixtures })
 
     await user.type(textarea, "@sr")
     await user.keyboard("{Escape}")
@@ -483,9 +469,7 @@ describe("InputComposer — @-mention picker", () => {
   })
 
   it("wires the active file mention option to the textarea", async () => {
-    const user = userEvent.setup()
-    render(<InputComposer onSubmit={() => {}} fileRefs={fixtures} />)
-    const textarea = screen.getByLabelText("Message input") as HTMLTextAreaElement
+    const { user, textarea } = renderComposer({ fileRefs: fixtures })
 
     await user.type(textarea, "@sr")
 
@@ -502,9 +486,7 @@ describe("InputComposer — @-mention picker", () => {
   })
 
   it("does nothing when fileRefs is empty", async () => {
-    const user = userEvent.setup()
-    render(<InputComposer onSubmit={() => {}} fileRefs={[]} />)
-    const textarea = screen.getByLabelText("Message input")
+    const { user, textarea } = renderComposer({ fileRefs: [] })
 
     await user.type(textarea, "@foo")
 
@@ -512,15 +494,8 @@ describe("InputComposer — @-mention picker", () => {
   })
 
   it("Enter inserts the mention rather than submitting the message", async () => {
-    const user = userEvent.setup()
     let submitted = ""
-    render(
-      <InputComposer
-        onSubmit={(text) => { submitted = text }}
-        fileRefs={fixtures}
-      />
-    )
-    const textarea = screen.getByLabelText("Message input") as HTMLTextAreaElement
+    const { user, textarea } = renderComposer({ onSubmit: (text) => { submitted = text }, fileRefs: fixtures })
 
     await user.type(textarea, "look @doc")
     await user.keyboard("{Enter}")
@@ -530,15 +505,8 @@ describe("InputComposer — @-mention picker", () => {
   })
 
   it("closes the picker on submit so it does not linger over an empty textarea", async () => {
-    const user = userEvent.setup()
     let submitted = ""
-    render(
-      <InputComposer
-        onSubmit={(text) => { submitted = text }}
-        fileRefs={fixtures}
-      />
-    )
-    const textarea = screen.getByLabelText("Message input") as HTMLTextAreaElement
+    const { user, textarea } = renderComposer({ onSubmit: (text) => { submitted = text }, fileRefs: fixtures })
 
     // Compose: insert a mention then keep typing so the picker reopens.
     // Ranking now puts the ``src`` directory above its files for the query
@@ -560,9 +528,7 @@ describe("InputComposer — @-mention picker", () => {
   })
 
   it("does not chip the actively-typed mention until it is committed", async () => {
-    const user = userEvent.setup()
-    render(<InputComposer onSubmit={() => {}} fileRefs={fixtures} />)
-    const textarea = screen.getByLabelText("Message input") as HTMLTextAreaElement
+    const { user, textarea } = renderComposer({ fileRefs: fixtures })
 
     // While typing ``@sr`` the picker is open and the token at the caret is
     // *active*, not committed. The overlay must not render a chip there yet
@@ -582,9 +548,7 @@ describe("InputComposer — @-mention picker", () => {
   it("renders one chip per committed mention when several are inserted", async () => {
     // Verifies the overlay enumerates all committed ranges, not just the
     // last one. Two separate Enter inserts.
-    const user = userEvent.setup()
-    render(<InputComposer onSubmit={() => {}} fileRefs={fixtures} />)
-    const textarea = screen.getByLabelText("Message input") as HTMLTextAreaElement
+    const { user, textarea } = renderComposer({ fileRefs: fixtures })
 
     await user.type(textarea, "compare @src")
     await user.keyboard("{Enter}")            // → "compare @src/ "
@@ -603,9 +567,7 @@ describe("InputComposer — @-mention picker", () => {
     // that any subsequent edit or deletion applies to the whole path at once.
     // The picker does NOT reopen in this case — that was superseded by the
     // atomic-selection feature.
-    const user = userEvent.setup()
-    render(<InputComposer onSubmit={() => {}} fileRefs={fixtures} />)
-    const textarea = screen.getByLabelText("Message input") as HTMLTextAreaElement
+    const { user, textarea } = renderComposer({ fileRefs: fixtures })
 
     await user.type(textarea, "@sr")
     await user.keyboard("{ArrowDown}{Enter}") // inserts "@src/api.ts "
@@ -633,9 +595,7 @@ describe("InputComposer — @-mention picker", () => {
     // The picker is one entry point; users can also paste a path or type
     // it manually. The overlay must rely on the value text itself, not on
     // any picker state, so pasted mentions get the same visual treatment.
-    const user = userEvent.setup()
-    render(<InputComposer onSubmit={() => {}} fileRefs={fixtures} />)
-    const textarea = screen.getByLabelText("Message input") as HTMLTextAreaElement
+    const { user, textarea } = renderComposer({ fileRefs: fixtures })
 
     // ``user.paste`` writes via the native input event, so it follows the
     // same code path a real Cmd+V would.
@@ -652,9 +612,7 @@ describe("InputComposer — @-mention picker", () => {
     // Tests the overlay's reactive recompute. Inserting a chip then
     // editing the value back to an active token must transition the
     // mention from committed → active, which removes the chip.
-    const user = userEvent.setup()
-    render(<InputComposer onSubmit={() => {}} fileRefs={fixtures} />)
-    const textarea = screen.getByLabelText("Message input") as HTMLTextAreaElement
+    const { user, textarea } = renderComposer({ fileRefs: fixtures })
 
     await user.type(textarea, "@src")
     await user.keyboard("{Enter}")       // → "@src/ " — chip present
@@ -673,9 +631,7 @@ describe("InputComposer — @-mention picker", () => {
     // We assert the kind via ``data-mention-kind`` (stable contract for
     // tests) and that the class names target different tokens, so a
     // future palette tweak doesn't require an exact-color test rewrite.
-    const user = userEvent.setup()
-    render(<InputComposer onSubmit={() => {}} fileRefs={fixtures} />)
-    const textarea = screen.getByLabelText("Message input") as HTMLTextAreaElement
+    const { user, textarea } = renderComposer({ fileRefs: fixtures })
 
     // Insert one folder (``@src/``) and one file (``@docs/intro.md``).
     await user.type(textarea, "look @src")
@@ -699,9 +655,7 @@ describe("InputComposer — @-mention picker", () => {
 
 describe("InputComposer — atomic mention selection", () => {
   it("selects the whole token when the caret moves into a committed mention", async () => {
-    const user = userEvent.setup()
-    render(<InputComposer onSubmit={() => {}} fileRefs={fixtures} />)
-    const textarea = screen.getByLabelText("Message input") as HTMLTextAreaElement
+    const { user, textarea } = renderComposer({ fileRefs: fixtures })
 
     // Insert a mention and move past it.
     await user.type(textarea, "@sr")
@@ -720,9 +674,7 @@ describe("InputComposer — atomic mention selection", () => {
   })
 
   it("does not select-all when the caret is outside any committed mention", async () => {
-    const user = userEvent.setup()
-    render(<InputComposer onSubmit={() => {}} fileRefs={fixtures} />)
-    const textarea = screen.getByLabelText("Message input") as HTMLTextAreaElement
+    const { user, textarea } = renderComposer({ fileRefs: fixtures })
 
     await user.type(textarea, "@sr")
     await user.keyboard("{ArrowDown}{Enter}") // "@src/api.ts "
@@ -745,9 +697,7 @@ describe("InputComposer — atomic mention selection", () => {
 
 describe("InputComposer — atomic mention deletion", () => {
   it("Backspace inside a committed mention deletes the whole token", async () => {
-    const user = userEvent.setup()
-    render(<InputComposer onSubmit={() => {}} fileRefs={fixtures} />)
-    const textarea = screen.getByLabelText("Message input") as HTMLTextAreaElement
+    const { user, textarea } = renderComposer({ fileRefs: fixtures })
 
     await user.type(textarea, "read @sr")
     await user.keyboard("{ArrowDown}{Enter}") // → "read @src/api.ts "
@@ -766,9 +716,7 @@ describe("InputComposer — atomic mention deletion", () => {
   })
 
   it("Delete inside a committed mention deletes the whole token", async () => {
-    const user = userEvent.setup()
-    render(<InputComposer onSubmit={() => {}} fileRefs={fixtures} />)
-    const textarea = screen.getByLabelText("Message input") as HTMLTextAreaElement
+    const { user, textarea } = renderComposer({ fileRefs: fixtures })
 
     await user.type(textarea, "@sr")
     await user.keyboard("{ArrowDown}{Enter}") // → "@src/api.ts "
@@ -786,9 +734,7 @@ describe("InputComposer — atomic mention deletion", () => {
   it("Backspace on the trailing space does not delete the mention token", async () => {
     // The trailing space is outside the range tracked by mentions, so an
     // ordinary backspace should remove only that space.
-    const user = userEvent.setup()
-    render(<InputComposer onSubmit={() => {}} fileRefs={fixtures} />)
-    const textarea = screen.getByLabelText("Message input") as HTMLTextAreaElement
+    const { user, textarea } = renderComposer({ fileRefs: fixtures })
 
     await user.type(textarea, "@sr")
     await user.keyboard("{Enter}") // → "@src/ "
@@ -808,17 +754,13 @@ describe("InputComposer — mention sync pruning", () => {
     // If the user types over or deletes a mention token, that path must not
     // appear in the submitted list — otherwise the backend would treat a
     // removed reference as still intentional.
-    const user = userEvent.setup()
     const captured: string[] = []
-    render(
-      <InputComposer
-        onSubmit={(_msg: string, _files?: File[], mentionedFiles?: string[]) => {
-          if (mentionedFiles) captured.push(...mentionedFiles)
-        }}
-        fileRefs={fixtures}
-      />
-    )
-    const textarea = screen.getByLabelText("Message input") as HTMLTextAreaElement
+    const { user, textarea } = renderComposer({
+      onSubmit: (_msg, _files, mentionedFiles) => {
+        if (mentionedFiles) captured.push(...mentionedFiles)
+      },
+      fileRefs: fixtures,
+    })
 
     // Insert a mention then delete it by selecting-all and retyping.
     await user.type(textarea, "@sr")
@@ -835,17 +777,11 @@ describe("InputComposer — mention sync pruning", () => {
     // Two mentions inserted; one is then manually cleared by selecting and
     // deleting its token. Only the surviving one should arrive in
     // ``mentionedFiles``.
-    const user = userEvent.setup()
     let capturedMentions: string[] | undefined
-    render(
-      <InputComposer
-        onSubmit={(_msg: string, _files?: File[], mentionedFiles?: string[]) => {
-          capturedMentions = mentionedFiles
-        }}
-        fileRefs={fixtures}
-      />
-    )
-    const textarea = screen.getByLabelText("Message input") as HTMLTextAreaElement
+    const { user, textarea } = renderComposer({
+      onSubmit: (_msg, _files, mentionedFiles) => { capturedMentions = mentionedFiles },
+      fileRefs: fixtures,
+    })
 
     await user.type(textarea, "@src")
     await user.keyboard("{Enter}")           // → "@src/ "

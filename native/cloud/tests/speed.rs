@@ -16,54 +16,15 @@ mod fake_cloud;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use fake_cloud::accounts::{account, cloud_via};
 use fake_cloud::Fake;
-use openagentd_cloud::api::Cloud;
-use openagentd_cloud::endpoints::Endpoints;
-use openagentd_cloud::flows::{self, GenesisDraft, Member, Pace};
-use openagentd_cloud::keys::{DeviceKeys, Roles};
 use openagentd_cloud::mux::Stream;
 use openagentd_cloud::relay::{self, HostHandler, Join, Sessions, Tunnel};
 use openagentd_cloud::roster::Roster;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
-const FAST: Pace = Pace { every: Duration::from_millis(20), timeout: Duration::from_secs(10) };
-
 fn env_ms(name: &str, default: u64) -> u64 {
     std::env::var(name).ok().and_then(|v| v.parse().ok()).unwrap_or(default)
-}
-
-fn cloud(base: &str) -> Cloud {
-    Cloud::new(reqwest::Client::new(), Endpoints::custom(base, "https://account.openagentd.dev"), DeviceKeys::generate(), None)
-}
-
-fn cloud_via(member: &Member, base: &str) -> Cloud {
-    Cloud::new(reqwest::Client::new(), Endpoints::custom(base, "https://account.openagentd.dev"), member.cloud.keys.clone(), member.cloud.account_id.clone())
-}
-
-async fn sign_in(fake: &Fake, c: &Cloud, account: &str) -> flows::Session {
-    let code = c.device_code().await.unwrap();
-    fake.approve(&code.user_code, account);
-    flows::wait_for_session(c, &code).await.unwrap()
-}
-
-async fn account(fake: &Fake, base: &str) -> (Member, Member) {
-    let account = fake.new_account();
-    let mut phone = Member::new(cloud(base), None);
-    phone.cloud.roles = Roles::CLIENT;
-    let s = sign_in(fake, &phone.cloud, &account).await;
-    flows::genesis(&mut phone, &s, GenesisDraft::new()).await.unwrap();
-    let mut server = Member::new(cloud(base), None);
-    server.cloud.roles = Roles::SERVER;
-    let s = sign_in(fake, &server.cloud, &account).await;
-    let req = flows::request_to_join(&mut server, &s).await.unwrap();
-    let p = phone.cloud.pending_list().await.unwrap().remove(0);
-    let mut a = flows::begin_approval(&mut phone, p).await.unwrap();
-    let jc = flows::await_signer(&mut server, &req, FAST).await.unwrap();
-    flows::await_reveal(&mut phone, &mut a, FAST).await.unwrap();
-    let (r1, r2) = tokio::join!(flows::confirm_approval(&mut phone, a, flows::Grant { signer: false, roles: Roles::SERVER }), flows::await_added(&mut server, jc, &req, FAST));
-    r1.unwrap();
-    r2.unwrap();
-    (phone, server)
 }
 
 /// A stand-in computer. A stream's request is one line:

@@ -1,6 +1,7 @@
 import { describe, it, expect, afterEach, beforeEach, mock } from "bun:test"
 import { render, screen, cleanup, fireEvent, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
+import type { ComponentProps } from "react"
 import { CommandPalette, QuickOpen } from "@/components/CommandPalette"
 import type { Command, PaletteSession, PaletteSessions } from "@/components/CommandPalette"
 import type { WorkspaceFileInfo } from "@/api/types"
@@ -19,6 +20,18 @@ function makeCommands(overrides: Partial<Command>[] = []): Command[] {
     { id: "agent-info", label: "Agent Info", description: "View agent details", action: () => {} },
   ]
   return overrides.length ? overrides.map((o, i) => ({ ...defaults[i % defaults.length], ...o })) : defaults
+}
+
+/** A user-event session and the palette, closing to nothing unless a test passes `onClose`. */
+function renderPalette(props: Omit<ComponentProps<typeof CommandPalette>, "onClose"> & { onClose?: () => void }) {
+  const user = userEvent.setup()
+  const view = render(<CommandPalette onClose={() => {}} {...props} />)
+  return {
+    ...view,
+    user,
+    /** The root list's search field. */
+    get input() { return screen.getByPlaceholderText("Search commands…") as HTMLInputElement },
+  }
 }
 
 describe("CommandPalette", () => {
@@ -123,10 +136,7 @@ describe("CommandPalette", () => {
   // ── search filtering ────────────────────────────────────────────────────────
 
   it("filters commands by label query", async () => {
-    const user = userEvent.setup()
-    render(<CommandPalette commands={makeCommands()} onClose={() => {}} />)
-
-    const input = screen.getByPlaceholderText("Search commands…")
+    const { user, input } = renderPalette({ commands: makeCommands() })
     await user.type(input, "new")
 
     expect(screen.getByText("New chat")).toBeTruthy()
@@ -134,10 +144,7 @@ describe("CommandPalette", () => {
   })
 
   it("filters commands by description query", async () => {
-    const user = userEvent.setup()
-    render(<CommandPalette commands={makeCommands()} onClose={() => {}} />)
-
-    const input = screen.getByPlaceholderText("Search commands…")
+    const { user, input } = renderPalette({ commands: makeCommands() })
     await user.type(input, "sidebar")
 
     expect(screen.getByText("Toggle sidebar")).toBeTruthy()
@@ -182,30 +189,21 @@ describe("CommandPalette", () => {
   })
 
   it("shows no-match message when query has no results", async () => {
-    const user = userEvent.setup()
-    render(<CommandPalette commands={makeCommands()} onClose={() => {}} />)
-
-    const input = screen.getByPlaceholderText("Search commands…")
+    const { user, input } = renderPalette({ commands: makeCommands() })
     await user.type(input, "xyznotfound")
 
     expect(screen.getByText(/No commands match/)).toBeTruthy()
   })
 
   it("shows Clear button when query is non-empty", async () => {
-    const user = userEvent.setup()
-    render(<CommandPalette commands={makeCommands()} onClose={() => {}} />)
-
-    const input = screen.getByPlaceholderText("Search commands…")
+    const { user, input } = renderPalette({ commands: makeCommands() })
     await user.type(input, "new")
 
     expect(screen.getByText("Clear")).toBeTruthy()
   })
 
   it("clears query when Clear button is clicked", async () => {
-    const user = userEvent.setup()
-    render(<CommandPalette commands={makeCommands()} onClose={() => {}} />)
-
-    const input = screen.getByPlaceholderText("Search commands…") as HTMLInputElement
+    const { user, input } = renderPalette({ commands: makeCommands() })
     await user.type(input, "new")
     expect(input.value).toBe("new")
 
@@ -216,11 +214,8 @@ describe("CommandPalette", () => {
   // ── keyboard navigation ─────────────────────────────────────────────────────
 
   it("calls onClose when Escape is pressed", async () => {
-    const user = userEvent.setup()
     let closed = false
-    render(<CommandPalette commands={makeCommands()} onClose={() => { closed = true }} />)
-
-    const input = screen.getByPlaceholderText("Search commands…")
+    const { user, input } = renderPalette({ commands: makeCommands(), onClose: () => { closed = true } })
     await user.click(input)
     await user.keyboard("{Escape}")
 
@@ -245,11 +240,8 @@ describe("CommandPalette", () => {
   })
 
   it("navigates down with ArrowDown", async () => {
-    const user = userEvent.setup()
     const commands = makeCommands()
-    const { container } = render(<CommandPalette commands={commands} onClose={() => {}} />)
-
-    const input = screen.getByPlaceholderText("Search commands…")
+    const { user, container, input } = renderPalette({ commands })
     await user.click(input)
     await user.keyboard("{ArrowDown}")
 
@@ -258,11 +250,8 @@ describe("CommandPalette", () => {
   })
 
   it("navigates up with ArrowUp (stays at 0 when at top)", async () => {
-    const user = userEvent.setup()
     const commands = makeCommands()
-    render(<CommandPalette commands={commands} onClose={() => {}} />)
-
-    const input = screen.getByPlaceholderText("Search commands…")
+    const { user, input } = renderPalette({ commands })
     await user.click(input)
     await user.keyboard("{ArrowUp}") // already at 0 — should not go negative
     await user.keyboard("{Enter}") // should still run first command
@@ -286,11 +275,8 @@ describe("CommandPalette", () => {
   })
 
   it("calls onClose when backdrop is clicked", async () => {
-    const user = userEvent.setup()
     let closed = false
-    const { container } = render(
-      <CommandPalette commands={makeCommands()} onClose={() => { closed = true }} />
-    )
+    const { user, container } = renderPalette({ commands: makeCommands(), onClose: () => { closed = true } })
 
     // Me backdrop is the fixed inset-0 div
     const backdrop = container.querySelector(".fixed.inset-0") as HTMLElement
@@ -555,9 +541,8 @@ describe("CommandPalette — nested pages", () => {
   }
 
   it("opens a page in place instead of running and closing", async () => {
-    const user = userEvent.setup()
     let closed = false
-    render(<CommandPalette commands={pageCommands()} onClose={() => { closed = true }} />)
+    const { user } = renderPalette({ commands: pageCommands(), onClose: () => { closed = true } })
 
     await user.click(screen.getByText("Switch Session…"))
 
@@ -568,10 +553,9 @@ describe("CommandPalette — nested pages", () => {
   })
 
   it("filters and runs a page item, then closes", async () => {
-    const user = userEvent.setup()
     const picked: string[] = []
     let closed = false
-    render(<CommandPalette commands={pageCommands((id) => picked.push(id))} onClose={() => { closed = true }} />)
+    const { user } = renderPalette({ commands: pageCommands((id) => picked.push(id)), onClose: () => { closed = true } })
 
     await user.click(screen.getByText("Switch Session…"))
     await user.type(screen.getByPlaceholderText("Search chats…"), "refac")
@@ -582,8 +566,7 @@ describe("CommandPalette — nested pages", () => {
   })
 
   it("returns to the root list on Backspace in an empty query", async () => {
-    const user = userEvent.setup()
-    render(<CommandPalette commands={pageCommands()} onClose={() => {}} />)
+    const { user } = renderPalette({ commands: pageCommands() })
 
     await user.click(screen.getByText("Switch Session…"))
     await user.keyboard("{Backspace}")
@@ -593,9 +576,8 @@ describe("CommandPalette — nested pages", () => {
   })
 
   it("steps back out of a page on Escape before closing", async () => {
-    const user = userEvent.setup()
     let closed = false
-    render(<CommandPalette commands={pageCommands()} onClose={() => { closed = true }} />)
+    const { user } = renderPalette({ commands: pageCommands(), onClose: () => { closed = true } })
 
     await user.click(screen.getByText("Switch Session…"))
     await user.keyboard("{Escape}")
@@ -607,8 +589,7 @@ describe("CommandPalette — nested pages", () => {
   })
 
   it("names the open page next to the search field", async () => {
-    const user = userEvent.setup()
-    render(<CommandPalette commands={pageCommands()} onClose={() => {}} />)
+    const { user } = renderPalette({ commands: pageCommands() })
 
     await user.click(screen.getByText("Switch Session…"))
 
@@ -618,9 +599,8 @@ describe("CommandPalette — nested pages", () => {
   // ── ←/→ ─────────────────────────────────────────────────────────────────────
 
   it("opens the highlighted page on ArrowRight", async () => {
-    const user = userEvent.setup()
     let closed = false
-    render(<CommandPalette commands={pageCommands()} onClose={() => { closed = true }} />)
+    const { user } = renderPalette({ commands: pageCommands(), onClose: () => { closed = true } })
 
     await user.keyboard("{ArrowDown}{ArrowRight}")
 
@@ -645,9 +625,7 @@ describe("CommandPalette — nested pages", () => {
   })
 
   it("moves the caret with ArrowRight until it reaches the end of the query", async () => {
-    const user = userEvent.setup()
-    render(<CommandPalette commands={pageCommands()} onClose={() => {}} />)
-    const input = screen.getByPlaceholderText("Search commands…") as HTMLInputElement
+    const { user, input } = renderPalette({ commands: pageCommands() })
 
     await user.type(input, "switch")
     await user.keyboard("{Home}{ArrowRight}")
@@ -659,8 +637,7 @@ describe("CommandPalette — nested pages", () => {
   })
 
   it("ignores ArrowRight with a modifier held", async () => {
-    const user = userEvent.setup()
-    render(<CommandPalette commands={pageCommands()} onClose={() => {}} />)
+    const { user } = renderPalette({ commands: pageCommands() })
 
     await user.keyboard("{ArrowDown}{Shift>}{ArrowRight}{/Shift}")
 
@@ -668,8 +645,7 @@ describe("CommandPalette — nested pages", () => {
   })
 
   it("returns to the root list on ArrowLeft in an empty query", async () => {
-    const user = userEvent.setup()
-    render(<CommandPalette commands={pageCommands()} onClose={() => {}} />)
+    const { user } = renderPalette({ commands: pageCommands() })
 
     await user.click(screen.getByText("Switch Session…"))
     await user.keyboard("{ArrowLeft}")
@@ -679,8 +655,7 @@ describe("CommandPalette — nested pages", () => {
   })
 
   it("moves the caret with ArrowLeft while the page query has text", async () => {
-    const user = userEvent.setup()
-    render(<CommandPalette commands={pageCommands()} onClose={() => {}} />)
+    const { user } = renderPalette({ commands: pageCommands() })
 
     await user.click(screen.getByText("Switch Session…"))
     const input = screen.getByPlaceholderText("Search chats…") as HTMLInputElement
@@ -693,8 +668,7 @@ describe("CommandPalette — nested pages", () => {
   })
 
   it("highlights the command that opened a page after leaving it", async () => {
-    const user = userEvent.setup()
-    const { container } = render(<CommandPalette commands={pageCommands()} onClose={() => {}} />)
+    const { user, container } = renderPalette({ commands: pageCommands() })
 
     await user.keyboard("{ArrowDown}{ArrowRight}{ArrowLeft}")
     expect(container.querySelector("[data-idx='1']")?.hasAttribute("data-highlighted")).toBe(true)
@@ -708,8 +682,7 @@ describe("CommandPalette — nested pages", () => {
   })
 
   it("hints → while a page command is highlighted and ← inside a page", async () => {
-    const user = userEvent.setup()
-    render(<CommandPalette commands={pageCommands()} onClose={() => {}} />)
+    const { user } = renderPalette({ commands: pageCommands() })
 
     expect(screen.queryByText("open")).toBeNull()
     await user.keyboard("{ArrowDown}")
@@ -757,8 +730,7 @@ describe("CommandPalette — pages inside pages", () => {
     Array.from(container.querySelectorAll("[data-idx]")).find((row) => row.hasAttribute("data-highlighted"))?.textContent
 
   it("walks down three levels with → and back up with ←, one level at a time", async () => {
-    const user = userEvent.setup()
-    const { container } = render(<CommandPalette commands={nested()} onClose={() => {}} />)
+    const { user, container } = renderPalette({ commands: nested() })
 
     await user.keyboard("{ArrowDown}{ArrowRight}{ArrowDown}{ArrowRight}")
     expect(screen.getByPlaceholderText("Search chats in app…")).toBeTruthy()
@@ -782,9 +754,8 @@ describe("CommandPalette — pages inside pages", () => {
   })
 
   it("steps back one level on Escape and Backspace", async () => {
-    const user = userEvent.setup()
     let closed = false
-    render(<CommandPalette commands={nested()} onClose={() => { closed = true }} />)
+    const { user } = renderPalette({ commands: nested(), onClose: () => { closed = true } })
 
     await user.keyboard("{ArrowDown}{Enter}{ArrowDown}{Enter}")
     await user.keyboard("{Escape}")
@@ -795,8 +766,7 @@ describe("CommandPalette — pages inside pages", () => {
   })
 
   it("shows the trail in the back chip, which steps back one level", async () => {
-    const user = userEvent.setup()
-    render(<CommandPalette commands={nested()} onClose={() => {}} />)
+    const { user } = renderPalette({ commands: nested() })
 
     await user.keyboard("{ArrowDown}{ArrowRight}{ArrowDown}{ArrowRight}")
     const chip = screen.getByRole("button", { name: "Back to Switch workspace/chat" })
@@ -808,8 +778,7 @@ describe("CommandPalette — pages inside pages", () => {
   })
 
   it("lists a browse-only row first with an empty query and hides it while searching", async () => {
-    const user = userEvent.setup()
-    const { container } = render(<CommandPalette commands={nested()} onClose={() => {}} />)
+    const { user, container } = renderPalette({ commands: nested() })
 
     await user.keyboard("{ArrowDown}{ArrowRight}{ArrowDown}{ArrowRight}")
     expect(container.querySelector("[data-idx='0']")?.textContent).toContain("New Session")
@@ -819,10 +788,9 @@ describe("CommandPalette — pages inside pages", () => {
   })
 
   it("calls onOpenPage and shows rows that arrive after the page opened", async () => {
-    const user = userEvent.setup()
     let opened = 0
     const onOpen = () => { opened += 1 }
-    const { rerender } = render(<CommandPalette commands={nested({ sessions: [], onOpen })} onClose={() => {}} />)
+    const { user, rerender } = renderPalette({ commands: nested({ sessions: [], onOpen }) })
 
     await user.keyboard("{ArrowDown}{ArrowRight}{ArrowDown}{ArrowRight}")
     expect(opened).toBe(1)
@@ -834,8 +802,7 @@ describe("CommandPalette — pages inside pages", () => {
   })
 
   it("falls back to the deepest page that still exists when a command disappears", async () => {
-    const user = userEvent.setup()
-    const { rerender } = render(<CommandPalette commands={nested()} onClose={() => {}} />)
+    const { user, rerender } = renderPalette({ commands: nested() })
 
     await user.keyboard("{ArrowDown}{ArrowRight}{ArrowDown}{ArrowRight}")
     const withoutApp = nested()
@@ -903,9 +870,8 @@ describe("CommandPalette — opening on a page", () => {
   })
 
   it("opens on the page it is given and steps back one level at a time", async () => {
-    const user = userEvent.setup()
     let opened = 0
-    render(<CommandPalette commands={commands([app(() => { opened += 1 })])} initialPagePath={["switch", "ws:app"]} onClose={() => {}} />)
+    const { user } = renderPalette({ commands: commands([app(() => { opened += 1 })]), initialPagePath: ["switch", "ws:app"] })
     expect(screen.getByPlaceholderText("Search chats in app…")).toBeTruthy()
     expect(opened).toBe(1)
 
@@ -1405,8 +1371,7 @@ describe("CommandPalette — > scopes to commands", () => {
   })
 
   it("searches commands alone, in the full palette too", async () => {
-    const user = userEvent.setup()
-    render(<CommandPalette commands={makeCommands()} sessions={sessions()} workspaceFiles={files} onFileOpen={() => {}} onClose={() => {}} />)
+    const { user } = renderPalette({ commands: makeCommands(), sessions: sessions(), workspaceFiles: files, onFileOpen: () => {} })
 
     await user.type(screen.getByPlaceholderText("Search commands, chats and files…"), ">side")
 
@@ -1444,8 +1409,7 @@ describe("CommandPalette — loading rows", () => {
   const loading = () => screen.queryByRole("status", { name: "Loading…" })
 
   it("shows polite placeholder rows, not 'Nothing here yet', on a page still loading", async () => {
-    const user = userEvent.setup()
-    const { rerender } = render(<CommandPalette commands={loadingPage()} onClose={() => {}} />)
+    const { user, rerender } = renderPalette({ commands: loadingPage() })
     await user.click(screen.getByText("Switch Session…"))
 
     const row = loading()!
@@ -1462,9 +1426,8 @@ describe("CommandPalette — loading rows", () => {
   })
 
   it("ends a page that already has rows with placeholder rows", async () => {
-    const user = userEvent.setup()
     const commands = loadingPage({ commands: [{ id: "s1", label: "Fix login bug", action: () => {} }] })
-    render(<CommandPalette commands={commands} onClose={() => {}} />)
+    const { user } = renderPalette({ commands })
     await user.click(screen.getByText("Switch Session…"))
 
     const list = screen.getByText("Fix login bug").closest("button")!.parentElement!
@@ -1473,8 +1436,7 @@ describe("CommandPalette — loading rows", () => {
   })
 
   it("shows Loading… instead of 'no results' while a loading page is searched", async () => {
-    const user = userEvent.setup()
-    render(<CommandPalette commands={loadingPage()} onClose={() => {}} />)
+    const { user } = renderPalette({ commands: loadingPage() })
     await user.click(screen.getByText("Switch Session…"))
     await user.type(screen.getByPlaceholderText("Search chats…"), "zzz")
     expect(loading()).toBeTruthy()
@@ -1482,9 +1444,8 @@ describe("CommandPalette — loading rows", () => {
   })
 
   it("is not a row: the arrows and Enter pass over it", async () => {
-    const user = userEvent.setup()
     const onClose = mock(() => {})
-    const { container } = render(<CommandPalette commands={loadingPage()} onClose={onClose} />)
+    const { user, container } = renderPalette({ commands: loadingPage(), onClose })
     await user.click(screen.getByText("Switch Session…"))
 
     await user.keyboard("{ArrowDown}{Enter}")

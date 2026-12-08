@@ -4,7 +4,9 @@
 //! The tool definitions and the system prompt open the cached prompt
 //! prefix, so a change to how tools are assembled must not move a byte of
 //! them for a user who installed nothing. Machine-specific text (the temp
-//! root, ids, the shell's environment line) is normalised first. After a
+//! root, ids, the shell's environment line) is normalised first. The tool
+//! list is stored once at the top level; a scenario carries its own `tools`
+//! only when they differ from the lead's. After a
 //! deliberate prompt or tool change, rewrite the snapshot with
 //! `UPDATE_REQUEST_SNAPSHOT=1 cargo test -p appv3-agent --test integration request_snapshot::`.
 
@@ -169,7 +171,14 @@ async fn requests_match_the_snapshot() {
     let lead = lead_request("code", "agent:\n  model: mock:mock\n", false).await;
     let copy = copy_request().await;
     let goal = lead_request("goal", "agent:\n  model: mock:mock\n", true).await;
-    let got = serde_json::to_string_pretty(&json!({"lead": lead, "copy": copy, "goal": goal})).unwrap() + "\n";
+    let tools = lead["tools"].clone();
+    let shared = |mut scenario: Value| {
+        if scenario["tools"] == tools {
+            scenario.as_object_mut().expect("a request is an object").remove("tools");
+        }
+        scenario
+    };
+    let got = serde_json::to_string_pretty(&json!({"tools": tools, "lead": shared(lead), "copy": shared(copy), "goal": shared(goal)})).unwrap() + "\n";
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(SNAPSHOT);
     if std::env::var_os("UPDATE_REQUEST_SNAPSHOT").is_some() {
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();

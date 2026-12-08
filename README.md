@@ -32,7 +32,7 @@
 
 ## Why OpenAgentd
 
-- **Nothing happens off-screen.** Tool calls, reasoning, shell output, file edits, todos, tokens and cost stream into one transcript. Collapse it to just the answers with Reader mode when you only want the result.
+- **Nothing happens off-screen.** Tool calls, reasoning, shell output, file edits, tokens and cost stream into one transcript. Collapse it to just the answers with Reader mode when you only want the result.
 - **You decide when code changes.** Plan mode explores read-only and writes a plan you can comment on, then approve. Approve with **Keep going** and the agent works until the plan's *Done when* is proven. In Code mode you can steer, queue, or stop a running turn.
 - **Made for real repositories.** Git changes, history and graph, worktrees, a real terminal, a live preview of your web app, and language-server diagnostics after edits.
 - **Your models, your keys.** 19 built-in providers: Anthropic, OpenAI, Gemini, OpenRouter, Bedrock, DeepSeek and more, your existing ChatGPT, Copilot or Grok subscription, and local models through any OpenAI-compatible server (Ollama, LM Studio, Unsloth Studio). Plugins can add others. When a task needs an API key, the agent asks for it on a card and uses it without ever seeing it.

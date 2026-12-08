@@ -38,7 +38,7 @@ because nothing it does is hidden and nothing lands without their say.
 OpenAgentd is open source (Apache 2.0), so no mechanism is exclusive to it;
 the position is the combination it commits to, not a moat:
 
-- **Shows its work.** Tool calls, reasoning, shell output, edits, todos,
+- **Shows its work.** Tool calls, reasoning, shell output, edits,
   tokens and cost stream into one transcript.
 - **The developer decides when code changes.** Plan mode explores read-only
   and writes a plan to comment on and approve; Code mode can be steered,

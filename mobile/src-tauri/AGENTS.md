@@ -6,7 +6,7 @@ normalization, the keyring and download limits are shared with desktop in
 
 ## Commands
 
-From the root, `make verify-mobile` (host check and clippy). Focused, from
+From the root, `make verify-mobile` (host clippy, which also type-checks). Focused, from
 this directory, as CI runs them:
 
 ```bash

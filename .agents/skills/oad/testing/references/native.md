@@ -2,7 +2,7 @@
 
 Covers `desktop/src-tauri/` (binary crate, no `[lib]`), `mobile/src-tauri/`
 (lib + thin `main.rs`), and `native/shell-core/` (Tauri-free crate shared by both
-shells). The backend sidecar is `appv3/` and is tested with `cargo test` there.
+shells). The backend sidecar is `appv3/` and is tested with `cargo nextest run` there.
 
 ## Run commands
 
@@ -19,7 +19,7 @@ TAURI_CONFIG="$(cat tauri.dev.conf.json)" cargo clippy --locked --all-targets
 cd native/shell-core && cargo test <filter>
 ```
 
-Full gates: `make verify-desktop`, `make verify-mobile` (check and clippy, no
+Full gates: `make verify-desktop`, `make verify-mobile` (clippy, no
 tests; the mobile crate's tests live in `src/lib.rs`), `make verify-shell-core`, or all three with
 `make verify-native`. Native builds grow `target/` to several GB; run
 `cargo clean` in the crate when space matters.

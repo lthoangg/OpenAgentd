@@ -27,7 +27,7 @@ make android-install             # adb install the dist APK
 make build                       # generic Tauri bundle
 ```
 
-From the root, `make verify-mobile` (CI's locked cargo check and clippy). CI
+From the root, `make verify-mobile` (locked clippy, which also type-checks). CI
 builds no iOS or Android app and checks no device behaviour: for a native
 change run the smallest simulator, emulator or device flow (for Android at
 least `make android-apk`), and report tooling you did not have.

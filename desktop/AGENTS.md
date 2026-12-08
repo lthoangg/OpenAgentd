@@ -15,7 +15,7 @@ make -C desktop dev                       # dev shell; needs Vite on :5173 (cd w
 make -C desktop dev-bundled               # use the bundled sidecar explicitly
 make -C desktop build                     # release bundle
 make -C desktop icons                     # app and tray icons from documents/assets/brand/
-make verify-desktop                       # CI's locked check, test and clippy
+make verify-desktop                       # locked test and clippy
 ```
 
 ## Never

@@ -2,13 +2,19 @@
 // Feature notes: ../../features/review.md
 import { execFileSync } from "node:child_process"
 
-export default async function review({ page, expect, step, newSessionInDemo, send, openInReviewPanel, run, demo }) {
+export default async function review({ page, expect, step, newSessionInDemo, send, openInReviewPanel, run, demo, phone, hold }) {
   const line = `export const greeting = "hi from ${run}"`
 
   await step("ask for a change", async () => {
     await newSessionInDemo()
     await send(`drive:shell printf '${line}\\n' > greeting.ts`)
-    await expect(page.getByRole("button", { name: /^Expand shell details/ })).toBeVisible()
+    // A phone can fold a finished turn's calls into "1 command" (a turn it
+    // watched live keeps them open); a tap opens the fold.
+    const shellRow = page.getByRole("button", { name: /^Expand shell details/ })
+    const fold = page.getByRole("button", { name: "1 command", exact: true })
+    await expect(shellRow.or(fold).first()).toBeVisible()
+    if (phone && (await fold.isVisible())) await fold.click()
+    await expect(shellRow).toBeVisible()
     await expect(page.getByLabel("Transcript").getByText("Stub (chat): the tool finished.")).toBeVisible()
   })
 
@@ -31,11 +37,30 @@ export default async function review({ page, expect, step, newSessionInDemo, sen
     expect(diff).toContain('-export const greeting = "hello"')
   })
 
+  const subject = execFileSync("git", ["-C", demo, "log", "-1", "--format=%s"]).toString().trim()
+  const shortSha = execFileSync("git", ["-C", demo, "log", "-1", "--format=%h"]).toString().trim()
+  let history
   await step("History, a tab of its own, lists the branch's commits", async () => {
-    const history = await openInReviewPanel("History", (p) => p.getByRole("region", { name: "History" }))
-    const subject = execFileSync("git", ["-C", demo, "log", "-1", "--format=%s"]).toString().trim()
+    history = await openInReviewPanel("History", (p) => p.getByRole("region", { name: "History" }))
     await expect(history.getByRole("list", { name: "Commits" }).getByText(subject, { exact: true }).first()).toBeVisible()
     // Changes stays open beside it.
     await expect(history.getByRole("button", { name: "Changes", exact: true })).toBeVisible()
+  })
+
+  await step("a commit row has no hover button; its menu opens it in a tab", async () => {
+    const row = history.getByRole("list", { name: "Commits" }).getByRole("listitem").filter({ hasText: subject }).first()
+    const rowButton = row.getByRole("button", { name: new RegExp(subject.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")) })
+    if (phone) {
+      // A hold reads the row's box once: wait until the row stops moving.
+      await rowButton.click({ trial: true })
+      await hold(rowButton)
+      await page.getByRole("dialog").getByRole("button", { name: /Open in tab/ }).click()
+    } else {
+      await rowButton.hover()
+      await expect(row.getByRole("button")).toHaveCount(1)
+      await rowButton.click({ button: "right" })
+      await page.getByRole("menuitem", { name: /Open in tab/ }).click()
+    }
+    await expect(page.getByRole("button", { name: `Commit ${shortSha}`, exact: true })).toBeVisible()
   })
 }

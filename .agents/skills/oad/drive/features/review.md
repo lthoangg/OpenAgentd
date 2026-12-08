@@ -23,7 +23,8 @@ See what the agent changed: the files it touched and each file's diff.
 - `ctx.openInReviewPanel("Changes", (p) => p.getByRole("region", { name: "Changes" }))`
   handles the three panel states and returns the panel.
 - History the same way: `ctx.openInReviewPanel("History", (p) => p.getByRole("region", { name: "History" }))`;
-  its commits are the list "Commits".
+  its commits are the list "Commits". A commit row is one button; "Open in
+  tab" is on its menu (right-click on desktop, `ctx.hold` on a phone).
 - The changed files are the list "Changed files".
 - The prompt `drive:shell printf '…' > greeting.ts` makes the change.
 - Cross-check: `git -C <demo> diff -- greeting.ts`.
@@ -36,3 +37,8 @@ See what the agent changed: the files it touched and each file's diff.
   session's panel can open on "Terminal 1" instead of the launcher.
 - `code/demo` keeps earlier runs' changes until the next `up`; the journey
   checks the line it wrote, tagged with `ctx.run`.
+- On a phone a finished turn may fold its calls into "1 command" (a turn it
+  watched live keeps them open): accept either, then tap the fold.
+- `ctx.hold` reads the box once; right after a tab opens the row is still
+  settling and the hold lands as a tap (the commit expands, no sheet). Wait
+  with `click({ trial: true })` first.

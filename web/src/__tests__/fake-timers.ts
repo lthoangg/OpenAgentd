@@ -20,6 +20,8 @@ export function useFakeTimers() {
     timers.delete(id)
   }) as typeof clearTimeout
   return {
+    /** The fake clock, in ms since it started; stub ``performance.now`` with it when the code reads the time too. */
+    now: () => now,
     /** Advance the clock, running every timer that falls due (and any they schedule). */
     tick(ms: number) {
       const until = now + ms

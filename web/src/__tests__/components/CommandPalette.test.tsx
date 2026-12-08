@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, beforeEach, mock } from "bun:test"
-import { render, screen, cleanup, fireEvent, within } from "@testing-library/react"
+import { render, screen, cleanup, fireEvent, within, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import type { ComponentProps } from "react"
 import { CommandPalette, QuickOpen } from "@/components/CommandPalette"
@@ -423,8 +423,10 @@ describe("CommandPalette", () => {
     )
     // "dockcom" is not a substring of the path, only an ordered subsequence.
     await user.type(screen.getByPlaceholderText("Find file…"), "dockcom")
+    // The list filters on a query debounced by 60 ms; on a busy machine it can
+    // fire mid-typing, so wait for the list to settle on the whole query.
+    await waitFor(() => expect(screen.queryByText("README.md")).toBeNull())
     expect(screen.getByText("docker-compose.yml")).toBeTruthy()
-    expect(screen.queryByText("README.md")).toBeNull()
   })
 
   it("ranks the closest file match first", async () => {

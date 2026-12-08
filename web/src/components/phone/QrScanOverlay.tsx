@@ -38,10 +38,10 @@ export function QrScanOverlay({
         className="relative aspect-[3/4] w-full max-w-sm rounded-panel outline-solid outline-[200vmax] outline-(--bg-page)"
       >
         <div data-qr-frame="" aria-hidden="true" className="absolute inset-0 m-auto aspect-square w-3/5">
-          <span className={`${CORNER} top-0 left-0 rounded-tl-lg border-t-[3px] border-l-[3px]`} />
-          <span className={`${CORNER} top-0 right-0 rounded-tr-lg border-t-[3px] border-r-[3px]`} />
-          <span className={`${CORNER} bottom-0 left-0 rounded-bl-lg border-b-[3px] border-l-[3px]`} />
-          <span className={`${CORNER} right-0 bottom-0 rounded-br-lg border-r-[3px] border-b-[3px]`} />
+          <span className={`${CORNER} top-0 left-0 rounded-tl-surface border-t-[3px] border-l-[3px]`} />
+          <span className={`${CORNER} top-0 right-0 rounded-tr-surface border-t-[3px] border-r-[3px]`} />
+          <span className={`${CORNER} bottom-0 left-0 rounded-bl-surface border-b-[3px] border-l-[3px]`} />
+          <span className={`${CORNER} right-0 bottom-0 rounded-br-surface border-r-[3px] border-b-[3px]`} />
         </div>
       </div>
       <p className="relative text-center text-xs text-(--color-text-2)">

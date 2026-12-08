@@ -105,7 +105,7 @@ export const NOTICES: Record<CloudNotice, NoticeCopy> = {
     tone: 'warning',
   },
   failed: {
-    body: 'Something went wrong while signing in on this device. Sign in again to start over.',
+    body: "Couldn't sign in on this device. Sign in again to start over.",
     tone: 'warning',
   },
 }

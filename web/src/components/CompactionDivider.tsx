@@ -92,7 +92,7 @@ export function CompactionDivider({ state, error, summary, sessionId, isStreamin
             anchorRef.current?.focus({ preventScroll: true })
           }}
           aria-controls={bodyId}
-          className="mt-1 inline-flex items-center gap-1.5 py-1 text-xs text-(--color-text-muted) transition-colors duration-(--motion-instant) pointer-coarse:min-h-9 hover:text-(--color-text) focus-visible:outline-2"
+          className="mt-1 inline-flex items-center gap-1.5 py-1 text-xs text-(--color-text-muted) transition-colors duration-(--motion-instant) pointer-coarse:min-h-9 hover:text-(--color-text)"
         >
           <ChevronUp size={13} aria-hidden className="shrink-0" />
           <span>Collapse</span>

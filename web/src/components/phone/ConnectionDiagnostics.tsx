@@ -38,7 +38,7 @@ export function ConnectionDiagnosticsRow() {
           ROW_PAD,
           // No hover fill: on touch it sticks after the tap.
           'transition-colors duration-(--motion-instant) pointer-fine:hover:bg-(--color-fill-hover) active:bg-(--bg-key)',
-          'focus-visible:outline-2 focus-visible:-outline-offset-2',
+          'focus-visible:-outline-offset-2',
         )}
       >
         <span className={cn(TEXT.label, 'min-w-0 flex-1 truncate text-(--color-accent)')}>Copy diagnostics</span>

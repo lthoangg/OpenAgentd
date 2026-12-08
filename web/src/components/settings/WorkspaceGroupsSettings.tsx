@@ -43,7 +43,7 @@ const SWATCH_CLASS = cn(
   '[&::-webkit-color-swatch-wrapper]:p-0',
   '[&::-webkit-color-swatch]:rounded-full [&::-webkit-color-swatch]:border [&::-webkit-color-swatch]:border-(--color-border-strong)',
   '[&::-moz-color-swatch]:rounded-full [&::-moz-color-swatch]:border [&::-moz-color-swatch]:border-(--color-border-strong)',
-  'focus-visible:outline-2 focus-visible:outline-offset-2',
+  'focus-visible:outline-offset-2',
 )
 
 /** Row actions stay visible (they are the only way to edit); muted until the row is hovered. */

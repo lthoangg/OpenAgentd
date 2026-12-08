@@ -43,7 +43,7 @@ const URL_RE = /https?:\/\/[^\s<>"')\]]+/g
 /** Sentence punctuation after a URL stays text, as in agent replies. */
 const TRAILING_PUNCTUATION = /[.,!?;:]+$/
 
-const LINK_CLASS = 'text-(--color-text) underline [text-decoration-color:var(--color-border-strong)] [text-decoration-thickness:1px] underline-offset-[3px] transition-colors duration-(--motion-instant) hover:[text-decoration-color:currentColor] focus-visible:outline-2 focus-visible:outline-offset-2 rounded-control break-all'
+const LINK_CLASS = 'text-(--color-text) underline [text-decoration-color:var(--color-border-strong)] [text-decoration-thickness:1px] underline-offset-[3px] transition-colors duration-(--motion-instant) hover:[text-decoration-color:currentColor] focus-visible:outline-offset-2 rounded-control break-all'
 
 /**
  * Split a plain string into text and URL segments and render URLs as links.
@@ -505,7 +505,7 @@ export const UserBubble = memo(function UserBubble({ content, timestamp, attachm
               aria-expanded={reportExpanded}
               aria-controls={reportExpanded ? reportBodyId : undefined}
               aria-label={`${reportExpanded ? 'Collapse' : 'Expand'} ${reply ? 'reply' : 'report'} from ${fromAgent}`}
-              className="-mx-1 flex min-w-0 items-center gap-1.5 rounded-xs px-1 py-0.5 text-left transition-colors duration-(--motion-instant) hover:bg-(--color-fill-hover) focus-visible:outline-2 pointer-coarse:min-h-9"
+              className="-mx-1 flex min-w-0 items-center gap-1.5 rounded-xs px-1 py-0.5 text-left transition-colors duration-(--motion-instant) hover:bg-(--color-fill-hover) pointer-coarse:min-h-9"
             >
               {!reply && <span className="shrink-0 text-meta text-(--color-text-subtle)">Report from</span>}
               {!senderLink && (

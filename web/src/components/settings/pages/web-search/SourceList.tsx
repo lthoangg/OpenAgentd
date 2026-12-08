@@ -127,7 +127,7 @@ function SourceRow({ source, rank, canTurnOff, saving, dragging, rowRef, handle,
             aria-pressed={dragging}
             title="Drag to reorder"
             className={cn(
-              '-ml-1.5 flex size-9 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-(--color-text-subtle) transition-colors select-none hover:bg-(--color-fill-hover) hover:text-(--color-text) focus-visible:outline-2 active:cursor-grabbing md:size-7',
+              '-ml-1.5 flex size-9 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-(--color-text-subtle) transition-colors select-none hover:bg-(--color-fill-hover) hover:text-(--color-text) active:cursor-grabbing md:size-7',
               dragging && 'bg-(--bg-key) text-(--color-text)',
             )}
           >

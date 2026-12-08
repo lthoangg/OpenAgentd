@@ -59,7 +59,7 @@ export function ReadView({ args, result, loading = false, onCollapse }: ReadView
         <button
           type="button"
           onClick={handleCollapse}
-          className="flex min-w-0 flex-1 items-center gap-2 px-3 py-1.5 text-left transition-colors hover:text-(--color-text) pointer-coarse:min-h-9 focus-visible:outline-2"
+          className="flex min-w-0 flex-1 items-center gap-2 px-3 py-1.5 text-left transition-colors hover:text-(--color-text) pointer-coarse:min-h-9"
           aria-expanded={expanded}
           aria-label="Collapse read result"
         >

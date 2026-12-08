@@ -666,7 +666,7 @@ describe('RemoteSettingsPage', () => {
     ['account_closing', 'Account scheduled for deletion.', 'Sign in'],
     ['account_unavailable', 'Account unavailable.', 'Sign in'],
     ['unreachable', "Couldn't reach OpenAgentd. Check your network and try again.", 'Sign in'],
-    ['failed', /Something went wrong while signing in on this device/, 'Sign in'],
+    ['failed', /Couldn't sign in on this device/, 'Sign in'],
     ['wrong_recovery_code', "That recovery code doesn't match this account.", 'Sign in'],
     ['wrong_number', "Not added: that wasn't the matching number. Try again.", 'Sign in'],
   ] as const)('shows the %s notice to a guest', async (notice, text, button) => {

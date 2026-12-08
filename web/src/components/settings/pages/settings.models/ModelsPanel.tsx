@@ -138,7 +138,7 @@ export function ModelsPanel({
           'flex min-h-9 w-full items-center justify-between gap-2 px-3 py-2.5 text-left md:min-h-0 md:px-4',
           'text-xs md:text-meta text-(--color-text-muted) transition-colors',
           'hover:bg-(--color-fill-hover) hover:text-(--color-text)',
-          'focus-visible:outline-2 focus-visible:-outline-offset-2',
+          'focus-visible:-outline-offset-2',
         )}
       >
         <span className="min-w-0 flex-1 space-y-0.5">

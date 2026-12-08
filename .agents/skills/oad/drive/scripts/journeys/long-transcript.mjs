@@ -104,7 +104,7 @@ export default async function longTranscript({ page, expect, step, run, sandbox,
   })
 
   await step("in Simple view, a fold opened near the end is still open after reading far up and back", async () => {
-    await open("/settings/general")
+    await open("/settings/chat")
     await page.getByRole("radiogroup", { name: "Detail" }).getByRole("radio", { name: "Simple" }).click()
     await open(`/${id}`)
     await expect(page.getByLabel("Transcript").getByText(`Final turn ${run}`)).toBeVisible()

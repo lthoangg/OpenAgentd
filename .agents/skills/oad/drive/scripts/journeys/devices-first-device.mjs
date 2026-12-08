@@ -37,7 +37,8 @@ export default async function devicesFirstDevice(ctx) {
     await dialog.getByLabel("Type group 2").fill("EFGH")
     await dialog.getByLabel("Type group 5").fill("STUV")
     await dialog.getByRole("button", { name: "Confirm" }).click()
-    await expect(dialog.getByText("This computer", { exact: true }).last()).toBeVisible()
+    // Signed in: the page says so (this computer itself is on Local servers).
+    await expect(dialog.getByText(/Signed in to your account/)).toBeVisible()
     await expect(dialog.getByText("Only this computer can add devices.")).toBeVisible()
     expect(cloud.calls.find((c) => c.key === "POST /recovery").body).toEqual({ first: "EFGH", second: "STUV" })
   })

@@ -249,8 +249,8 @@
 @layer components {
   .oa-popover {
     width: min(18rem, calc(100vw - 1rem));
-    gap: calc(var(--spacing) * 2.5);
-    padding: calc(var(--spacing) * 3.5);
+    gap: 0.625rem;      /* gap-2.5 */
+    padding: 0.875rem;  /* p-3.5 */
     border-color: var(--color-border-subtle);
     background-color: var(--bg-card);
   }

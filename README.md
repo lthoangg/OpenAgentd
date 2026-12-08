@@ -15,6 +15,7 @@
 <p align="center">
   <a href="https://openagentd.dev">Website</a> ·
   <a href="#install">Install</a> ·
+  <a href="#a-quick-tour">Tour</a> ·
   <a href="https://openagentd.dev/features/">Features</a> ·
   <a href="https://discord.gg/cz6GQHQUMg">Discord</a> ·
   <a href="CONTRIBUTING.md">Contribute</a>
@@ -28,6 +29,47 @@
 </picture>
 
 <sub>A real session, unedited: the agent added rate limiting to a small Bun service, ran the suite, and left the changes uncommitted for review.</sub>
+
+## A quick tour
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="documents/assets/readme/plan-dark.webp">
+        <img src="documents/assets/readme/plan-light.webp" alt="A plan open in the Plan tab beside the chat, with Approve and Keep going in its footer">
+      </picture>
+      <h3>Plan first, then build</h3>
+      In Plan mode the agent explores without editing and writes a plan, which opens in the Plan tab. Select any passage to comment on it, then <b>Approve</b>, or <b>Keep going</b> to let it work until the plan is done. <kbd>Shift</kbd>+<kbd>Tab</kbd> in the message box switches between Build and Plan.
+    </td>
+    <td width="50%" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="documents/assets/readme/subagents-dark.webp">
+        <img src="documents/assets/readme/subagents-light.webp" alt="An agent summarising the report of the agent it started">
+      </picture>
+      <h3>Hand work to other agents</h3>
+      The agent hands focused jobs to copies of itself, in this folder, on a worktree of their own, or in another repository. Each one is a chat of its own, and its report comes back into the conversation.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="documents/assets/readme/btw-dark.webp">
+        <img src="documents/assets/readme/btw-light.webp" alt="A side question answered beside the running chat">
+      </picture>
+      <h3>Ask on the side</h3>
+      Type <code>/btw</code> to ask about the work without interrupting it. The answer never enters the agent's context.
+    </td>
+    <td width="50%" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="documents/assets/readme/phone-dark.webp">
+        <img src="documents/assets/readme/phone-light.webp" alt="The same chat on a phone">
+      </picture>
+      <h3>Take it with you</h3>
+      Connect the phone app by scanning a QR code. It shows the same chats, notifies you when the agent needs you, and lets you reply, approve or stop.
+    </td>
+  </tr>
+</table>
 
 ## Install
 

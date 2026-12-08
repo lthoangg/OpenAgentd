@@ -242,7 +242,10 @@ async fn fixture(root: &std::path::Path) -> Fixture {
         std::fs::create_dir_all(&d).unwrap();
         std::fs::canonicalize(d).unwrap().display().to_string()
     };
-    Fixture { addr, ws: dir("proj"), other_ws: dir("other"), http: reqwest::Client::builder().no_proxy().build().unwrap() }
+    // Plain HTTP only: skip reading the system's root certificates (most of
+    // a second on macOS).
+    let http = reqwest::Client::builder().no_proxy().tls_built_in_native_certs(false).build().unwrap();
+    Fixture { addr, ws: dir("proj"), other_ws: dir("other"), http }
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -277,8 +280,8 @@ async fn session_survives_a_disconnect_and_replays_what_was_missed(f: &Fixture) 
     assert_eq!(f.req("GET", "/api/terminal/sessions", None).await.0, 422);
 
     // ── disconnect with a command still to print ────────────────────────────
-    c.input("sleep 1; echo oad_$((40+2))_b\n").await;
-    c.until("sleep 1; echo oad_").await;
+    c.input("sleep 0.3; echo oad_$((40+2))_b\n").await;
+    c.until("sleep 0.3; echo oad_").await;
     let since = c.seq;
     drop(c);
     let listed = f.wait_for_sessions("the session to detach", |s| s.len() == 1 && s[0]["attached"] == json!(false)).await;
@@ -370,9 +373,20 @@ async fn acks_window_the_output(f: &Fixture) {
     c.input("head -c 3000000 /dev/zero | tr '\\0' x; echo oad_$((40+2))_done\n").await;
 
     // Without acks the server stops once more than HIGH_WATER is in flight
-    // (by at most one 64 KiB frame).
+    // (by at most one 64 KiB frame): read past it, then nothing more comes.
+    // The shell writes the whole 3 MB at once, so a server that did not stop
+    // would send more within the quiet window.
+    let started = Instant::now();
+    while c.seq <= HIGH_WATER {
+        assert!(started.elapsed() < Duration::from_secs(20), "stalled early, after {} bytes", c.seq);
+        match c.ev(Duration::from_secs(5)).await {
+            Ev::Bin(seq, p) => c.take(seq, &p),
+            Ev::Idle | Ev::Text(_) => {}
+            Ev::Close(code) => panic!("closed early: {code:?}"),
+        }
+    }
     loop {
-        match c.ev(Duration::from_millis(800)).await {
+        match c.ev(Duration::from_millis(300)).await {
             Ev::Bin(seq, p) => c.take(seq, &p),
             Ev::Idle => break,
             Ev::Text(_) => {}
@@ -384,7 +398,18 @@ async fn acks_window_the_output(f: &Fixture) {
 
     // Acking down to just above the low water is not enough to resume…
     c.send(json!({"type": "ack", "seq": stalled_at - LOW_WATER - 1})).await;
-    assert!(matches!(c.ev(Duration::from_millis(500)).await, Ev::Idle), "resumed above the low water");
+    // Output only: the `busy` poll (every 500 ms) may report the stalled
+    // command meanwhile.
+    let quiet_until = Instant::now() + Duration::from_millis(300);
+    let resumed = loop {
+        match c.ev(quiet_until.saturating_duration_since(Instant::now())).await {
+            Ev::Text(_) => {}
+            Ev::Idle => break false,
+            Ev::Bin(..) => break true,
+            Ev::Close(code) => panic!("closed early: {code:?}"),
+        }
+    };
+    assert!(!resumed, "resumed above the low water");
     // …at the low water it is.
     c.send(json!({"type": "ack", "seq": stalled_at - LOW_WATER})).await;
     match c.ev(Duration::from_secs(5)).await {

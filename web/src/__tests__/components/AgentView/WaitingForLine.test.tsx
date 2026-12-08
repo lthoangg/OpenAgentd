@@ -121,14 +121,16 @@ describe('WaitingForLine', () => {
   it('counts a background command the session waits for beside its sessions', () => {
     renderLine([WORKER, BUILD, SERVER])
     expect(line()?.textContent).toBe('Waiting for 1 chat and 1 command')
+    // Something is coming back: the live mark, as a running step has.
+    expect(line()?.querySelector('[data-live-mark]')).not.toBeNull()
   })
 
   it('does not say it waits for a server: it only says it runs', () => {
     renderLine([SERVER])
     expect(line()).toBeNull()
     const running = screen.getByRole('button', { name: /^1 command running/ })
-    // No live dot: nothing is coming back.
-    expect(running.querySelector('.animate-pulse')).toBeNull()
+    // No live mark: nothing is coming back.
+    expect(running.querySelector('[data-live-mark]')).toBeNull()
     fireEvent.click(running)
     expect(screen.getByRole('dialog', { name: 'Running commands' }).textContent).toMatch(/^make devCommand 2 · \d\d:\d\d · keeps runningStop$/)
   })

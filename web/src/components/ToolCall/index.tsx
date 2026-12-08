@@ -58,6 +58,7 @@ import { todoProgress } from '../ToolResult/TodoListResult'
 import { useToolArguments, useToolResult } from './useToolResult'
 import { toolFileTargets } from './fileTargets'
 import { formatMetaDuration } from '@/components/ui/meta-row'
+import { LiveMark } from '@/components/ui/live-mark'
 import type { ToolCallState } from './types'
 import { canonicalToolName, isPlanSubmission, isSecretRequest, opensConfirmation } from '@/utils/tool-names'
 import { GoalClaimCard } from '../GoalClaimCard'
@@ -412,6 +413,8 @@ export const ToolCall = memo(function ToolCall({ name, args, done, liveOutput, r
             ) : elapsedMs !== undefined ? <span>{formatMetaDuration(elapsedMs)}</span> : null
           }
         >
+          {/* Running: the live mark leads and the meta column's timer counts; no word blinks. */}
+          {state === 'running' && <LiveMark className="mr-0.5" />}
           {todoCount ? (
             // The task list stays in the thread as one row; it opens to the board.
             // A new element per count, so a change fades in at fast.
@@ -429,9 +432,7 @@ export const ToolCall = memo(function ToolCall({ name, args, done, liveOutput, r
               {scriptRun.stopped ? ' · stopped' : ''}
             </span>
           )}
-          {state === 'running' ? (
-            <span className="oa-shimmer shrink-0">running…</span>
-          ) : null}
+          {state === 'running' && <span className="sr-only">running</span>}
           {shellStarted && <span className="shrink-0 text-(--color-text-muted)">started · command {shellStarted.number}</span>}
           {teamTarget && <TeamMemberChip result={teamTarget} />}
         </ToolRow>

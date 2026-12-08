@@ -194,7 +194,6 @@ const RULES: Rule[] = [
       'components/ui/skeleton.tsx': 1,
       // Live dots and marks, not text.
       'components/AgentChatView/FileDropOverlay.tsx': 1,
-      'components/AgentView/WaitingForLine.tsx': 1,
       'components/ui/status-dot.tsx': 1,
       'components/WorkSummary.tsx': 1,
       // The download icon while a file downloads.

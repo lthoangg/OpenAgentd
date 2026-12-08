@@ -1,6 +1,7 @@
 /**
  * RunBar — the left of a phone's status line above the composer while the
- * agent works: the running mark Sessions uses, the step it is on and the time
+ * agent works: the live mark the transcript's running rows use
+ * (``ui/live-mark``), the step it is on and the time
  * the turn has taken (mockup J4 4.1). The line itself (``PhoneStatusLine``)
  * also holds the side questions' "btw" pill. Stop is the Send slot's ■ under it. Steps count the
  * turn's tool calls, and the time runs from the turn's prompt. Hidden off a
@@ -13,7 +14,7 @@ import { useIsPhone } from '@/hooks/use-is-phone'
 import { useAgentStore } from '@/stores/useAgentStore'
 import { isLeadWorking, runSince } from '@/stores/useAgentStore/run-state'
 import { useSimpleDetail } from '@/stores/useDisplayPrefsStore'
-import { SessionStatusMark } from '@/components/Sidebar/SessionStatusMark'
+import { LiveMark } from '@/components/ui/live-mark'
 
 /**
  * "Running · step 7 · 3:12"; no step before the first tool call. With the
@@ -92,7 +93,7 @@ export function RunBar() {
   if (!visible) return null
   return (
     <div data-run-bar="" className="oa-fade-in flex min-w-0 flex-1 items-center gap-2 text-meta text-(--color-text-muted) tabular-nums">
-      <SessionStatusMark status="running" label={simple ? 'Working' : 'Running'} />
+      <span className="flex size-3 shrink-0 items-center justify-center"><LiveMark label={simple ? 'Working' : 'Running'} /></span>
       <span className="min-w-0 truncate">{runBarLabel(steps, startedAt ? now - startedAt : 0, simple)}</span>
     </div>
   )

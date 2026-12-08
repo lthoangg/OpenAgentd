@@ -23,6 +23,7 @@ import { useElapsedClock } from '@/components/ToolCall/useElapsedClock'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { Button } from '@/components/ui/button'
 import { Chip } from '@/components/ui/chip'
+import { LiveMark } from '@/components/ui/live-mark'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { useIsPhone } from '@/hooks/use-is-phone'
 import { STATUS, type StatusView } from '@/lib/status'
@@ -44,22 +45,25 @@ const STATE: Record<WaitingItem['state'], StatusView> = {
   idle: STATUS.idle,
 }
 
-/** The same pill as the footer's files toggle: 24px, 36px on touch, 28px on a phone. */
-const TRIGGER_CLASS = 'relative touch-hit inline-flex h-6 min-w-0 max-w-full items-center gap-1.5 rounded-xs px-1.5 text-xs text-(--color-text-2) transition-colors duration-(--motion-instant) hover:bg-(--color-fill-hover) hover:text-(--color-text) aria-expanded:bg-(--bg-key) aria-expanded:text-(--color-text) focus-visible:outline-none pointer-coarse:h-9 pointer-coarse:px-2.5 max-md:pointer-coarse:h-7 max-md:pointer-coarse:px-1.5'
+/**
+ * The footer's pill size (24px, 36px on touch, 28px on a phone), on the
+ * keycap wash at rest so it reads as a control, not as a stray line of text.
+ */
+const TRIGGER_CLASS = 'relative touch-hit inline-flex h-6 min-w-0 max-w-full items-center gap-2 rounded-full bg-(--bg-key) pr-2 pl-2.5 text-xs text-(--color-text-2) transition-colors duration-(--motion-instant) hover:bg-(--color-fill-hover) hover:text-(--color-text) aria-expanded:bg-(--color-fill-hover) aria-expanded:text-(--color-text) focus-visible:outline-none pointer-coarse:h-9 pointer-coarse:px-3 max-md:pointer-coarse:h-7 max-md:pointer-coarse:pl-2.5 max-md:pointer-coarse:pr-2'
 const ROW_CLASS = 'flex min-h-9 w-full items-center gap-3 rounded-sm px-2 py-1 text-left max-md:pointer-coarse:min-h-(--phone-control)'
 const ROW_BUTTON_CLASS = 'transition-colors duration-(--motion-instant) pointer-fine:hover:bg-(--color-fill-hover) active:bg-(--bg-key) focus-visible:outline-none'
 
 /**
  * `Waiting for 3 sessions and 1 command`, and `· 1 needs you` when a session
- * is stopped on the person. The dot is live only while something is coming
- * back; servers alone (`1 command running`) get a still one.
+ * is stopped on the person. The live mark shows while something is coming
+ * back; servers alone (`1 command running`) get a still dot.
  */
 function TriggerText({ text, counts }: { text: string; counts: WaitingCounts }) {
   const awaiting = counts.sessions + counts.commands > 0
   const needYou = counts.needYou
   return (
     <>
-      <span aria-hidden="true" className={cn('size-1.5 shrink-0 rounded-full', awaiting ? 'bg-(--color-text) animate-pulse motion-reduce:animate-none' : 'bg-(--color-text-muted)')} />
+      {awaiting ? <LiveMark /> : <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-(--color-text-muted)" />}
       <span className="truncate">
         {text}
         {needYou > 0 && <span className="text-(--accent-orange-text)"> · {needYou} {needYou === 1 ? 'needs' : 'need'} you</span>}

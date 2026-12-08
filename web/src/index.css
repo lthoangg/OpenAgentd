@@ -1505,6 +1505,20 @@ html[data-app-hidden="true"] *::after {
 .oa-icon-in {
   animation: oa-icon-in var(--motion-base) var(--ease-spring-soft) backwards;
 }
+/* Something running right now (a step, a turn, a command): a ring breathes
+ * out of a still 6px ink dot (``ui/live-mark.tsx``). The dot never moves and
+ * no text blinks; under reduced motion the ring does not show. */
+@keyframes oa-live-ring {
+  0%   { opacity: 0.5; scale: 1; }
+  70%  { opacity: 0; scale: 2.75; }
+  100% { opacity: 0; scale: 2.75; }
+}
+.oa-live-ring {
+  animation: oa-live-ring var(--motion-loop) var(--ease-out) infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .oa-live-ring { display: none; }
+}
 /* Work in progress said in words ("running…", "Thinking…"): a light passes
  * over the label, as Apple Intelligence marks it. The words stay the muted
  * tone (AA) with the ink tone sweeping across; under reduced motion the

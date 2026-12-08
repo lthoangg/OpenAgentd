@@ -114,23 +114,21 @@ describe("ToolCall generate_video display", () => {
     expect(screen.queryByText(/pending/i)).toBeNull();
   });
 
-  it("shows no pulse, running dot or 'running…' when done=true", () => {
+  it("shows no live mark when done=true", () => {
     renderVideo(VIDEO);
 
     const btn = screen.getByRole("button");
-    expect(btn.querySelector(".oa-breathe")).toBeNull();
-    expect(btn.querySelector("[data-running-dot]")).toBeNull();
-    expect(btn.textContent).not.toContain("running…");
+    expect(btn.querySelector("[data-live-mark]")).toBeNull();
+    expect(btn.textContent).not.toContain("running");
   });
 
-  it("shows 'running…' when done=false, with no dot or pulse", () => {
+  it("shows the live mark when done=false, with no blinking word", () => {
     renderVideo(VIDEO, { done: false });
 
     const btn = screen.getByRole("button");
-    expect(btn.querySelector("[data-running-dot]")).toBeNull();
-    expect(btn.querySelector(".oa-breathe")).toBeNull();
+    expect(btn.querySelector("[data-live-mark]")).not.toBeNull();
+    expect(btn.querySelector(".oa-shimmer")).toBeNull();
     expect(btn.textContent).toContain("video.mp4");
-    expect(btn.textContent).toContain("running…");
   });
 
   it("handles absent first_frame gracefully", async () => {

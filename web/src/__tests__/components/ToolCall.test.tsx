@@ -47,10 +47,12 @@ describe("ToolCall — header", () => {
     // Running state: no pending badge, no result section until expanded details exist
     const btn = screen.getByRole("button")
     expect(btn).toBeTruthy()
-    // Running reads "running…" (no summary yet), with no coloured dot or pulse
-    expect(btn.querySelector("[data-running-dot]")).toBeNull()
-    expect(btn.querySelector(".oa-breathe")).toBeNull()
-    expect(btn.textContent).toContain("running…")
+    // Running: the live mark leads the row (DESIGN.md → Transcript rows), no
+    // word blinks, and "running" is said to screen readers only.
+    expect(btn.querySelector("[data-live-mark]")).not.toBeNull()
+    expect(btn.querySelector(".oa-shimmer")).toBeNull()
+    expect(btn.textContent).not.toContain("running…")
+    expect(btn.querySelector(".sr-only")?.textContent).toBe("running")
   })
 
   it("shows success state when done without failed result", () => {
@@ -59,8 +61,8 @@ describe("ToolCall — header", () => {
     // Success state: no pending badge
     const btn = screen.getByRole("button")
     expect(btn).toBeTruthy()
-    expect(btn.querySelector("[data-running-dot]")).toBeNull()
-    expect(btn.textContent).not.toContain("running…")
+    expect(btn.querySelector("[data-live-mark]")).toBeNull()
+    expect(btn.textContent).not.toContain("running")
   })
 
   it("displays persisted duration_ms when done", () => {

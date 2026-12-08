@@ -10,8 +10,13 @@ meta column of tabular mono numbers (`33 ms`, `2.4 s`, `exit 1`), so values
 line up down the transcript. 28px, 36px on touch. No icon gutter: the real
 tool name in mono leads (`shell`, `grep`, `team_spawn`), then the target in
 mono, then a short result summary in muted sans. A running row has a 6px
-dot before the name and a live timer in the meta column; text never
-blinks. A failed row shows its summary in error colour and an `exit 1` or
+live mark before the name (`ui/live-mark`: a still ink dot with a ring
+breathing out of it) and a live timer in the meta column; text never
+blinks. The same mark leads the Working row of a folded turn ("Working" in
+sans, the step in mono), a phone's run bar above the composer, a running
+call inside a script, and the waiting line while something is coming back
+(that line is a pill on the keycap wash). The sidebar keeps its spinner.
+A failed row shows its summary in error colour and an `exit 1` or
 `error` chip. Rows without details render as a `div`, not a button.
 A delegated agent's row is a button to its session, with its state in words
 (Running, Done, Failed, Needs you, Stopped) and a live clock. A team

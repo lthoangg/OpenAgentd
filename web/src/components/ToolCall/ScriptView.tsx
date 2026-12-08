@@ -3,6 +3,7 @@ import { tokenizeCode } from '@/utils/code-highlight'
 import { cn } from '@/lib/utils'
 import { DockLinesSkeleton } from '@/components/WorkspacePanel/DockSkeleton'
 import { CopyButton } from '@/components/ui/copy-button'
+import { LiveMark } from '@/components/ui/live-mark'
 import { SectionHeader } from './SectionHeader'
 import { parsePartialJSON } from './displayText'
 import { parseScriptLive, parseScriptResult, scriptSource, type ScriptCall } from './scriptTrace'
@@ -42,8 +43,8 @@ const Code = memo(function Code({ code }: { code: string }) {
 })
 
 function CallLine({ call }: { call: ScriptCall }) {
-  const detail =
-    call.status === 'running' ? 'running…' : call.status === 'cancelled' ? 'cancelled' : call.status === 'error' ? `error: ${call.detail}` : call.detail
+  const running = call.status === 'running'
+  const detail = running ? null : call.status === 'cancelled' ? 'cancelled' : call.status === 'error' ? `error: ${call.detail}` : call.detail
   return (
     <li
       data-call-status={call.status}
@@ -52,14 +53,18 @@ function CallLine({ call }: { call: ScriptCall }) {
         call.status === 'cancelled' && 'text-(--color-text-subtle) line-through',
       )}
     >
-      <span aria-hidden="true" className="text-(--color-text-muted)">→</span>
+      {/* A running call takes the live mark in its arrow's place, as a running step does. */}
+      {running ? (
+        <span className="flex h-[1lh] items-center"><LiveMark label="running" /></span>
+      ) : (
+        <span aria-hidden="true" className="text-(--color-text-muted)">→</span>
+      )}
       <span className={call.status === 'error' ? 'text-(--color-error)' : 'text-(--color-text)'}>{call.name}</span>
       <span className="truncate text-(--color-text-2)">{call.target}</span>
       <span
         className={cn(
           'max-w-[24rem] truncate text-right',
           call.status === 'error' ? 'text-(--color-error)' : 'text-(--color-text-muted)',
-          call.status === 'running' && 'oa-shimmer',
         )}
       >
         {detail}

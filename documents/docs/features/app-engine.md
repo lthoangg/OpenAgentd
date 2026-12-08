@@ -13,7 +13,7 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
   It shares v2's DB, config and plugin dirs. Cold start takes 27–38 ms (26–35x faster)
   and idle memory is ~20 MB (8x less). User plugins are TypeScript/JavaScript files run in
   an embedded QuickJS runtime. v3 does not load `.py` plugins; `openagentd.d.ts` in the
-  plugin dir types the API. Measurements and remaining differences: `appv3/REPORT.md`.
+  plugin dir types the API.
 - **Safer local server and backend auto-restart (v3)** `[v3.0.0]` — without an
   access key, the server refuses requests from other websites and from foreign
   `Host` names, so a page open in your browser cannot drive your agent. The

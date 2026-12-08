@@ -58,7 +58,7 @@ unicode-normalization = "0.1"
 anydoc = "=0.2.5"
 # Not used directly: pins anydoc's PDF engine. Past the 1.14.2 that v2's
 # anydoc 0.2.4 wheel was built with, so PDF text no longer matches v2 byte
-# for byte (sub/superscripts, de-hyphenation, fenced code); see REPORT.md.
+# for byte (sub/superscripts, de-hyphenation, fenced code).
 pdf-inspector = "=1.27.1"
 urlencoding = "2"
 toml = "1.1"

@@ -65,7 +65,6 @@ openagentd/
 ├── appv3/                  # Rust backend (shipped): API, agent runtime, CLI
 │   ├── crates/             # core, db, api, agent, tools, providers, cli, …
 │   │   └── */data/         # Data each crate compiles in (SSE events, prompts, …)
-│   └── report/             # Wire and on-disk compatibility log (REPORT.md is its index)
 ├── web/                    # React 19 frontend (Vite + Bun)
 ├── desktop/, mobile/       # Tauri shells (desktop bundles the appv3 binary)
 ├── native/                 # Rust shared by the shells: shell-core, cloud (remote control)

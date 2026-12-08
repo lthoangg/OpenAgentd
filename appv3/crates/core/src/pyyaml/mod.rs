@@ -1,7 +1,7 @@
 //! PyYAML-compatible YAML: `safe_load` ([`load`], a port of PyYAML's
 //! pure-Python SafeLoader) and `safe_dump` ([`dump`], a port of its
 //! SafeRepresenter/Serializer/Emitter). Both matched PyYAML 6.0.3
-//! byte-for-byte in differential fuzzing (see `appv3/REPORT.md`).
+//! byte-for-byte in differential fuzzing during the v2 port.
 
 mod dump;
 mod load;

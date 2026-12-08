@@ -8,8 +8,7 @@ are in [AGENTS.md](AGENTS.md); this file explains them.
 binary and as the desktop sidecar (`desktop/sidecar-bundle/bin/agentd`).
 It reads the database and config files of the end-of-life Python v2 backend,
 whose source is no longer in this tree. Its HTTP/SSE/WebSocket API started as
-v2's and now differs where `REPORT.md` says. `REPORT.md` is an index; record a
-wire or on-disk change at the top of `report/changes.md`.
+v2's and has since moved on; the code and its tests are the reference.
 
 ## Crate map
 

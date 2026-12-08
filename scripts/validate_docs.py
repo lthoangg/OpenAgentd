@@ -27,16 +27,14 @@ AGENTS_PATH_RE = re.compile(r"(?<![\w:/.-])([\w.\-/]+/AGENTS\.md)\b")
 # A Markdown file is read whole by an agent with a limited context window.
 MAX_MARKDOWN_BYTES = 50_000
 # These describe what shipped in a past release, so they name files that are gone.
-HISTORY_PREFIXES = ("documents/docs/features/", "appv3/report/")
+HISTORY_PREFIXES = ("documents/docs/features/",)
 # An index and the folder of parts it must link, so no part is orphaned.
 INDEXED_FOLDERS: tuple[tuple[str, str], ...] = (
     ("DESIGN.md", "design"),
-    ("appv3/REPORT.md", "appv3/report"),
     ("documents/docs/features.md", "documents/docs/features"),
 )
 # `DESIGN.md`, an arrow, a rule's name; or `DESIGN.md`, a comma, the name in quotes.
 DESIGN_CITATION_RE = re.compile(r"DESIGN\.md(?:\s*(?:→|->)\s*|,\s*(?=[\"“]))")
-REPORT_CITATION_RE = re.compile(r"REPORT(?:\.md)?,?\s+§\s*(\d+[A-Za-z]*)")
 HEADING_RE = re.compile(r"^#{1,6}\s+(.+?)\s*$", re.MULTILINE)
 BULLET_NAME_RE = re.compile(r"^\s*(?:[-*]|\d+\.)\s+\*\*(.+?)\*\*", re.MULTILINE)
 # The comment leader of a citation that wraps onto the next line.
@@ -84,9 +82,9 @@ def tracked_markdown_files(root: Path) -> list[Path]:
 
 
 def tracked_citing_files(root: Path) -> list[Path]:
-    """Return tracked text files that cite a design rule or a report section."""
+    """Return tracked text files that cite a design rule."""
     result = subprocess.run(
-        ["git", "-C", str(root), "grep", "-lIz", "-E", "-e", r"DESIGN\.md|REPORT(\.md)?,? +§"],
+        ["git", "-C", str(root), "grep", "-lIz", "-e", "DESIGN.md"],
         check=False,
         capture_output=True,
     )
@@ -216,38 +214,25 @@ def _citation_errors(root: Path, citing_files: list[Path]) -> list[str]:
     errors: list[str] = []
     design = [root / "DESIGN.md", *sorted((root / "design").glob("*.md"))]
     names = _rule_names([path.read_text(encoding="utf-8") for path in design if path.is_file()])
-    report = root / "appv3" / "REPORT.md"
-    sections = (
-        set(re.findall(r"^## (\d+)\. ", report.read_text(encoding="utf-8"), re.MULTILINE))
-        if report.is_file()
-        else set()
-    )
+    if not names:
+        return errors
     for path in sorted(citing_files, key=lambda item: _relative(root, item)):
         relative = _relative(root, path)
         if relative.startswith(HISTORY_PREFIXES):
             continue
         text = path.read_text(encoding="utf-8", errors="replace")
-        if names:
-            for line, cited in _cited_design_rules(text):
-                candidates = cited.split("\n")
-                # Every part of `A → B` must name a rule, in the long or the short reading.
-                if not any(
-                    all(_names_a_rule(part, names) for part in re.split(r"→|->", candidate))
-                    for candidate in candidates
-                ):
-                    errors.append(
-                        f"{relative}:{line}: no design rule is named {_rule_name(candidates[-1])!r}: "
-                        "cite a heading of DESIGN.md or design/*.md "
-                        "(grep -rn '^#' DESIGN.md design/), and end the name with punctuation"
-                    )
-        if sections:
-            for match in REPORT_CITATION_RE.finditer(text):
-                if match.group(1) not in sections:
-                    line = text.count("\n", 0, match.start()) + 1
-                    errors.append(
-                        f"{relative}:{line}: appv3/REPORT.md has no section {match.group(1)}: "
-                        f"its sections are {', '.join('§' + n for n in sorted(sections))}"
-                    )
+        for line, cited in _cited_design_rules(text):
+            candidates = cited.split("\n")
+            # Every part of `A → B` must name a rule, in the long or the short reading.
+            if not any(
+                all(_names_a_rule(part, names) for part in re.split(r"→|->", candidate))
+                for candidate in candidates
+            ):
+                errors.append(
+                    f"{relative}:{line}: no design rule is named {_rule_name(candidates[-1])!r}: "
+                    "cite a heading of DESIGN.md or design/*.md "
+                    "(grep -rn '^#' DESIGN.md design/), and end the name with punctuation"
+                )
     return errors
 
 
@@ -344,41 +329,8 @@ def validate_repository(
                 errors.append(f"AGENTS.md: Make target is not documented: {target}")
     errors.extend(_tunnel_contract_errors(root))
     errors.extend(_citation_errors(root, citing_files or []))
-    errors.extend(_test_citation_errors(root))
     errors.extend(_design_token_errors(root))
     return sorted(errors)
-
-
-# `Tests: `agent/src/goal.rs`, `api/tests/http_api.rs`.` in the backend report.
-TEST_CITATION_RE = re.compile(r"\bTests?:\s(.*?)(?:\.\s|\n\n|\Z)", re.DOTALL)
-CITED_RUST_FILE_RE = re.compile(r"`([a-z_]+/(?:src|tests)/[\w/.]+\.rs)`")
-RUST_TEST_RE = re.compile(r"#\[(?:tokio::)?test\b")
-
-
-def _test_citation_errors(root: Path) -> list[str]:
-    """A Rust file the backend report cites for its tests exists and holds tests."""
-    errors: list[str] = []
-    crates = root / "appv3" / "crates"
-    for path in sorted((root / "appv3" / "report").glob("*.md")):
-        text = path.read_text(encoding="utf-8")
-        for sentence in TEST_CITATION_RE.finditer(text):
-            for cited in CITED_RUST_FILE_RE.finditer(sentence.group(1)):
-                name = cited.group(1)
-                source = crates / name
-                line = text.count("\n", 0, sentence.start(1) + cited.start()) + 1
-                where = f"{_relative(root, path)}:{line}"
-                if not source.is_file():
-                    errors.append(f"{where}: cited test file does not exist: {name}")
-                elif not RUST_TEST_RE.search(source.read_text(encoding="utf-8")):
-                    # Inline test modules move to `<module>/tests.rs`, or `tests.rs` beside `lib.rs`.
-                    moved = [
-                        candidate
-                        for candidate in (source.with_suffix("") / "tests.rs", source.parent / "tests.rs")
-                        if candidate.is_file()
-                    ]
-                    hint = f": cite {moved[0].relative_to(crates).as_posix()}" if moved else ""
-                    errors.append(f"{where}: {name} is cited for its tests but holds none{hint}")
-    return errors
 
 
 TUNNEL_SPEC = Path("appv3/contract/tunnel.md")

@@ -29,7 +29,7 @@ pub fn coding_prompt() -> &'static str {
 pub fn coding_description() -> &'static str {
     s("coding_description")
 }
-/// Rules the runtime appends for every agent (v3 only; see REPORT.md §3).
+/// Rules the runtime appends for every agent (v3 only).
 pub fn runtime_protocol() -> &'static str {
     s("runtime_protocol")
 }

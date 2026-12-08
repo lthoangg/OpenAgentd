@@ -147,9 +147,6 @@ def test_an_ignored_path_may_be_absent_as_in_a_fresh_clone(tmp_path):
 
 
 ARROW = "\u2192"
-SECTION = "\u00a7"
-
-
 def _write_design(tmp_path: Path) -> None:
     (tmp_path / "design").mkdir()
     (tmp_path / "DESIGN.md").write_text("# Paper\n\n## Map\n\n[Motion](design/motion.md)\n")
@@ -157,11 +154,9 @@ def _write_design(tmp_path: Path) -> None:
         "# Design: motion\n\n## Motion\n\n### Rulebook 4: Icons\n\n"
         "### Panels and management surfaces\n\n- **One name per thing.** Workspace.\n"
     )
-    (tmp_path / "appv3").mkdir()
-    (tmp_path / "appv3" / "REPORT.md").write_text("# Log\n\n## 1. Parity\n\n## 3. Differences\n")
 
 
-def test_a_citation_must_name_a_design_rule_or_a_report_section(tmp_path):
+def test_a_citation_must_name_a_design_rule(tmp_path):
     module = _load_module()
     tracked = _write_repo(tmp_path)
     _write_design(tmp_path)
@@ -173,14 +168,12 @@ def test_a_citation_must_name_a_design_rule_or_a_report_section(tmp_path):
         f"// A bullet's bold name counts (DESIGN.md, \"One name per thing\"): Retry.\n"
         f"// {ARROW} first words are enough: DESIGN.md {ARROW} Panels\nconst x = 1\n"
         f"// Nested: DESIGN.md {ARROW} Motion {ARROW} Rulebook 4.\n"
-        f"// Additive key (see REPORT.md {SECTION}3); also REPORT {SECTION}1.\n"
         "// Read DESIGN.md before changing this.\n"
     )
     stale = tmp_path / "stale.css"
     stale.write_text(
         f"/* Phone (DESIGN.md {ARROW} Touch density): 15px. */\n"
         f"/* DESIGN.md {ARROW} Rulebook 40. */\n"
-        f"/* see REPORT {SECTION}3b */\n"
     )
 
     hint = (
@@ -190,34 +183,7 @@ def test_a_citation_must_name_a_design_rule_or_a_report_section(tmp_path):
     assert module.validate_repository(tmp_path, tracked, [good, stale]) == [
         f"stale.css:1: no design rule is named 'touch density': {hint}",
         f"stale.css:2: no design rule is named 'rulebook 40': {hint}",
-        f"stale.css:3: appv3/REPORT.md has no section 3b: its sections are {SECTION}1, {SECTION}3",
     ]
-
-
-def test_a_file_the_report_cites_for_its_tests_holds_tests(tmp_path):
-    module = _load_module()
-    markdown_files = _write_repo(tmp_path)
-    agent = tmp_path / "appv3" / "crates" / "agent"
-    (agent / "src" / "goal").mkdir(parents=True)
-    (agent / "tests").mkdir()
-    (agent / "src" / "goal.rs").write_text("pub fn start() {}\n#[cfg(test)]\nmod tests;\n")
-    (agent / "src" / "goal" / "tests.rs").write_text("#[test]\nfn starts() {}\n")
-    (agent / "tests" / "goal_loop.rs").write_text("#[tokio::test]\nasync fn loops() {}\n")
-    report = tmp_path / "appv3" / "report"
-    report.mkdir()
-    (report / "runtime.md").write_text(
-        "# Runtime\n\n- Goals (`agent/src/goal.rs`).\n  Tests: `agent/tests/goal_loop.rs`, unit tests in\n"
-        "  `agent/src/goal.rs`, `agent/src/gone.rs`. More prose about `agent/src/goal.rs`.\n"
-    )
-
-    assert module.validate_repository(tmp_path, markdown_files) == [
-        "appv3/report/runtime.md:5: agent/src/goal.rs is cited for its tests but holds none: "
-        "cite agent/src/goal/tests.rs",
-        "appv3/report/runtime.md:5: cited test file does not exist: agent/src/gone.rs",
-    ]
-
-    (report / "runtime.md").write_text("# Runtime\n\nTests: `agent/src/goal/tests.rs`.\n")
-    assert module.validate_repository(tmp_path, markdown_files) == []
 
 
 def test_an_index_must_link_every_part_in_its_folder(tmp_path):

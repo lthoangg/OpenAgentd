@@ -164,7 +164,7 @@ impl Hook for StreamPublisherHook {
             let ms = appv3_core::pymath::py_round(s.elapsed().as_secs_f64() * 1000.0, 3);
             resp.meta.extra.get_or_insert_with(Default::default).insert("duration_ms".into(), json!(ms));
         }
-        // Additive v3 key (see REPORT.md §3); v2 readers ignore it.
+        // Additive v3 key; v2 readers ignore it.
         if let (Some(from), until) = *self.reasoning_span.lock().unwrap() {
             let elapsed = until.unwrap_or_else(Instant::now).duration_since(from);
             let ms = appv3_core::pymath::py_round(elapsed.as_secs_f64() * 1000.0, 3);

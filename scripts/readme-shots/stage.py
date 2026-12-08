@@ -27,7 +27,7 @@ SESSIONS_FILE = f"{SHOTS_DIR}/sessions.json"
 HERO_PROMPT = (
     "Add per-IP rate limiting to POST /api/shorten: at most 10 requests per minute per client, then respond "
     "429 with a Retry-After header. Keep it dependency-free in its own module, add tests, and run the full "
-    "suite. Track your steps with todos. Leave the changes uncommitted so I can review them."
+    "suite. Leave the changes uncommitted so I can review them."
 )
 SIDE_QUESTION = "Why a fixed window instead of a token bucket here?"
 
@@ -52,18 +52,35 @@ def chat(workspace: str, message: str, mode: str = "code", thinking: str | None 
     return json.loads(out)["session_id"]
 
 
-def settled(sid: str) -> bool:
+def agent_reports(messages: list[dict]) -> list[dict]:
+    """Reports from agents this session started (`team`), not a background command's end report."""
+    return [
+        m for m in messages
+        if m["role"] == "user" and (m.get("extra") or {}).get("from_agent") not in (None, "", "shell")
+    ]
+
+
+def settled(sid: str, needs_report: bool = False) -> bool:
     h = req("GET", f"/agent/{sid}/history")
     lead = h["lead"]
-    return (not lead["running"]) or lead.get("needs_input") or bool(h.get("pending_question"))
+    if h.get("pending_question"):
+        return True
+    if lead["running"] or any(m["running"] for m in h.get("members", [])):
+        return False
+    if not needs_report:
+        return True
+    # The lead's turn ends while the agent it started works; its report starts the next turn.
+    messages = lead["messages"]
+    reports = agent_reports(messages)
+    return bool(reports) and messages[-1]["role"] == "assistant"
 
 
-def wait(sids: dict[str, str], timeout: float = 900) -> None:
+def wait(sids: dict[str, str], timeout: float = 900, needs_report: tuple[str, ...] = ()) -> None:
     pending = dict(sids)
     deadline = time.time() + timeout
     while pending and time.time() < deadline:
         for name, sid in list(pending.items()):
-            if settled(sid):
+            if settled(sid, name in needs_report):
                 print(f"  ✓ {name}", flush=True)
                 del pending[name]
         time.sleep(3)
@@ -75,12 +92,6 @@ def run_hero() -> str:
     """The main screenshot. Low thinking keeps reasoning summaries short, so tool rows and diffs carry the story."""
     sid = chat(LINKLY, HERO_PROMPT, thinking="low")
     wait({"hero": sid})
-    todos = req("GET", f"/agent/sessions/{sid}/todos")["todos"]
-    if not todos or any(t["status"] != "completed" for t in todos):
-        sys.exit(
-            "hero session left its task list unfinished (model slip). For clean Telemetry, start over:\n"
-            "  scripts/readme-shots/run.sh up && scripts/readme-shots/run.sh stage"
-        )
     req("POST", f"/agent/sessions/{sid}/btw", {"question": SIDE_QUESTION})
     req("PATCH", f"/agent/sessions/{sid}", {"pinned": True})
     return sid
@@ -105,10 +116,10 @@ def stage_all() -> dict[str, str]:
     )
     sessions["audit"] = chat(
         LINKLY,
-        "Hand this to the explorer agent: audit how slugs are generated and validated in src/slug.ts and "
-        "src/server.ts. Can collisions, modulo bias, or ambiguous characters slip through? Wait for its report "
-        "without messaging it again, then summarise the findings for me with file:line references. Don't change "
-        "any code.",
+        "Hand this to another agent with the team tool: audit how slugs are generated and validated in "
+        "src/slug.ts and src/server.ts. Can collisions, modulo bias, or ambiguous characters slip through? Wait "
+        "for its report without messaging it again, then summarise the findings for me with file:line "
+        "references. Don't change any code.",
     )
     sessions["plan"] = chat(
         LINKLY,
@@ -117,9 +128,9 @@ def stage_all() -> dict[str, str]:
         "atomically, and tests.",
         mode="plan",
     )
-    wait({k: v for k, v in sessions.items() if k != "hero"})
+    wait({k: v for k, v in sessions.items() if k != "hero"}, needs_report=("audit",))
     messages = req("GET", f"/agent/{sessions['audit']}/history")["lead"]["messages"]
-    reports = [m for m in messages if m["role"] == "user" and (m.get("extra") or {}).get("from_agent")]
+    reports = agent_reports(messages)
     if len(reports) != 1:
         sys.exit(
             f"audit session got {len(reports)} agent reports instead of 1 (the lead kept messaging it). "

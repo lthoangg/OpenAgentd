@@ -33,6 +33,14 @@ log() { printf '\033[2m[shots]\033[0m %s\n' "$*"; }
 
 stop_pid() { [[ -f "$1" ]] && kill "$(cat "$1")" 2>/dev/null || true; rm -f "$1"; }
 
+# Wait for a URL to answer while the process in pidfile $2 lives; on its death, show its log $3.
+wait_up() {
+  until curl -sf "$1" >/dev/null 2>&1; do
+    kill -0 "$(cat "$2")" 2>/dev/null || { tail -20 "$3" >&2; echo "exited before $1 answered" >&2; exit 1; }
+    sleep 0.2
+  done
+}
+
 cmd_down() {
   stop_pid "$SHOTS_DIR/api.pid"
   stop_pid "$SHOTS_DIR/web.pid"
@@ -68,25 +76,19 @@ cmd_up() {
     exec "$ROOT/appv3/target/debug/agentd" server serve --port "$API_PORT"
   ) >"$SHOTS_DIR/api.log" 2>&1 &
   echo $! >"$SHOTS_DIR/api.pid"
-  until curl -sf "$API/health" >/dev/null 2>&1 || curl -sf "$API/agent/sessions" >/dev/null 2>&1; do sleep 0.2; done
+  wait_up "$API/health/ready" "$SHOTS_DIR/api.pid" "$SHOTS_DIR/api.log"
 
-  # Point the seeded agents at the demo model. Responses API + a thinking level
-  # is what current OpenAI reasoning models require for tool calls.
-  for f in "$SHOTS_DIR"/config/agents/*.md; do
-    python3 - "$f" "$MODEL" "$THINKING" <<'PY'
-import re, sys
-path, model, thinking = sys.argv[1:]
-text = open(path).read()
-text = re.sub(r"^model: .*$", f"model: {model}\nthinking_level: {thinking}\nresponses_api: true", text, count=1, flags=re.M)
-open(path, "w").write(text)
-PY
-  done
+  # The agent's default model and thinking level live in settings.yaml (agent:).
+  curl -sf -X PUT "$API/agent/settings" -H 'Content-Type: application/json' \
+    -d "{\"model\": \"$MODEL\", \"thinking_level\": \"$THINKING\"}" >/dev/null \
+    || { echo "the backend did not take $MODEL as the default model" >&2; exit 1; }
 
   log "starting web UI on :$WEB_PORT"
-  (cd "$ROOT/web" && VITE_API_PROXY_TARGET="http://127.0.0.1:$API_PORT" exec bun x vite --port "$WEB_PORT" --strictPort) \
+  # --bypass-lock: run beside your own `make dev` or a drive sandbox on another port.
+  (cd "$ROOT/web" && VITE_API_PROXY_TARGET="http://127.0.0.1:$API_PORT" exec bun x vite --port "$WEB_PORT" --strictPort --bypass-lock) \
     >"$SHOTS_DIR/web.log" 2>&1 &
   echo $! >"$SHOTS_DIR/web.pid"
-  until curl -sf "http://localhost:$WEB_PORT/" >/dev/null 2>&1; do sleep 0.2; done
+  wait_up "http://localhost:$WEB_PORT/" "$SHOTS_DIR/web.pid" "$SHOTS_DIR/web.log"
   log "ready → http://localhost:$WEB_PORT (sandbox: $SHOTS_DIR)"
 }
 

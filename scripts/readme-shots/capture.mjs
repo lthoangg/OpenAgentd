@@ -13,6 +13,7 @@ import { frameShot, toWebp, PHONE_HOME_AREA, PHONE_STATUS_BAR } from "./frame.mj
 
 const SHOTS_DIR = process.env.SHOTS_DIR ?? "/tmp/oad-demo"
 const WEB_URL = process.env.WEB_URL ?? "http://localhost:5199"
+const API = process.env.API ?? "http://127.0.0.1:8787/api"
 const OUT_DIR = process.env.OUT_DIR ?? `${SHOTS_DIR}/out`
 const THEMES = (process.env.THEMES ?? "light,dark").split(",")
 const RAW_DIR = `${SHOTS_DIR}/raw`
@@ -42,9 +43,14 @@ async function runCommand(page, label) {
   await settle(page)
 }
 
-/** Reader mode folds each finished turn to its answer: the cleanest transcript to show. */
-async function readerMode(page) {
-  await runCommand(page, "Toggle Reader Mode")
+/** Simple view folds each finished turn's work under its answer: the cleanest transcript to show. */
+async function simpleView(page) {
+  await runCommand(page, "Toggle simple view")
+}
+
+/** Tour shots sit two to a row in the README: give the chat and the canvas the whole window. */
+async function hideSidebar(page) {
+  await runCommand(page, "Toggle sidebar")
 }
 
 async function scrollTranscriptToEnd(page) {
@@ -71,6 +77,14 @@ async function tryClick(locator) {
   } catch {}
 }
 
+/** Terminals live on the server, so a fresh page reopens them as canvas tabs: close them between scenes. */
+async function closeTerminals() {
+  const workspace = `${SHOTS_DIR}/code/linkly`
+  const res = await fetch(`${API}/terminal/sessions?workspace=${encodeURIComponent(workspace)}`)
+  if (!res.ok) throw new Error(`listing terminals failed: ${res.status} ${await res.text()}`)
+  for (const t of (await res.json()).sessions) await fetch(`${API}/terminal/sessions/${t.session_id}`, { method: "DELETE" })
+}
+
 // Each scene leaves the page in the state to photograph.
 const scenes = {
   async hero(page) {
@@ -78,7 +92,7 @@ const scenes = {
     // The BTW chip floats over the transcript and would cover the agent's last
     // line; the btw scene shows the feature itself.
     await page.addStyleTag({ content: 'button[aria-label^="Show side questions"] { visibility: hidden }' })
-    await runCommand(page, "Open Git")
+    await runCommand(page, "Open Changes")
     await page.getByRole("button", { name: "Expand diff for src/server.ts" }).click()
     await settle(page)
     await scrollTranscriptToEnd(page)
@@ -87,8 +101,11 @@ const scenes = {
 
   async plan(page) {
     await open(page, `/${S.plan}`)
+    await hideSidebar(page)
+    await simpleView(page)
     await runCommand(page, "Open plan")
     await settle(page, 1200)
+    await scrollTranscriptToEnd(page)
     await blur(page)
   },
 
@@ -102,7 +119,8 @@ const scenes = {
 
   async palette(page) {
     await open(page, `/${S.hero}`)
-    await runCommand(page, "Open Git")
+    await hideSidebar(page)
+    await runCommand(page, "Open Changes")
     await scrollTranscriptToEnd(page)
     await page.keyboard.press(`${mod}+K`)
     await page.getByRole("dialog").waitFor()
@@ -111,6 +129,7 @@ const scenes = {
 
   async btw(page) {
     await open(page, `/${S.hero}`)
+    await hideSidebar(page)
     await page.getByRole("button", { name: /Show side questions/ }).click()
     await settle(page, 1200)
     await scrollTranscriptToEnd(page)
@@ -119,6 +138,7 @@ const scenes = {
 
   async terminal(page) {
     await open(page, `/${S.hero}`)
+    await hideSidebar(page)
     await runCommand(page, "Open Terminal")
     const term = page.locator(".xterm").first()
     await term.waitFor()
@@ -137,15 +157,17 @@ const scenes = {
 
   async telemetry(page) {
     await open(page, `/${S.hero}`)
-    await runCommand(page, "Open Telemetry")
+    await runCommand(page, "Open Usage")
+    await runCommand(page, "Maximize the canvas")
     await settle(page, 2500)
     await blur(page)
   },
 
   async providers(page) {
     await open(page, `/${S.hero}`)
+    // Opens on Models & keys.
     await runCommand(page, "Open Settings")
-    await page.getByRole("dialog").getByText("Models", { exact: true }).first().click()
+    await page.getByRole("heading", { name: "Models & keys" }).first().waitFor()
     await settle(page, 1200)
     await blur(page)
   },
@@ -153,7 +175,7 @@ const scenes = {
   async "new-session"(page) {
     await open(page, `/${S.hero}`)
     // From the hero session, so the new session starts in linkly.
-    await page.getByRole("button", { name: /^New session/ }).first().click()
+    await page.getByRole("button", { name: "New chat", exact: true }).first().click()
     await settle(page, 1500)
     await blur(page)
   },
@@ -172,7 +194,7 @@ const scenes = {
     async (page) => {
       await open(page, `/${S.hero}`)
       await runCommand(page, "Toggle sidebar")
-      await runCommand(page, "Open Git")
+      await runCommand(page, "Open Changes")
       await page.getByRole("button", { name: "Expand diff for src/server.ts" }).click()
       await settle(page)
       await scrollTranscriptToEnd(page)
@@ -183,23 +205,8 @@ const scenes = {
   ),
 }
 
-// Tour shots sit two to a row in the README, so crop each to what it is about.
-// All 16:10, in CSS px of the 1600x1000 desktop viewport.
-// Starting at the sidebar's border (x=264) and below the app header (y=37) keeps real UI edges
-// on the crop instead of cut-off words.
-const MAIN = { x: 264, y: 37, width: 1336, height: 835 } // transcript + review dock
-const DIALOG = { x: 180, y: 56, width: 1240, height: 775 } // centred overlays (Settings, Telemetry)
-const CROPS = {
-  plan: MAIN,
-  btw: MAIN,
-  terminal: MAIN,
-  palette: MAIN,
-  telemetry: DIALOG,
-  providers: DIALOG,
-  subagents: { x: 0, y: 156, width: 1350, height: 844 },
-  "new-session": { x: 0, y: 56, width: 1300, height: 812 },
-}
-
+// Every shot is the whole window: the sidebar and the canvas are inset cards, so a
+// fixed crop cuts through their edges. Scenes hide what is not their subject instead.
 mkdirSync(RAW_DIR, { recursive: true })
 mkdirSync(OUT_DIR, { recursive: true })
 const wanted = process.argv.slice(2).filter((a) => !a.startsWith("-"))
@@ -210,6 +217,7 @@ try {
     const scene = scenes[name]
     if (!scene) throw new Error(`unknown scene: ${name}`)
     for (const theme of THEMES) {
+      await closeTerminals()
       const viewport = scene.viewport ?? DESKTOP
       const ctx = await browser.newContext({ viewport, deviceScaleFactor: 2, colorScheme: theme, reducedMotion: "reduce" })
       // Headless screenshots miss xterm's WebGL canvas; without WebGL it falls back to the DOM renderer.
@@ -222,7 +230,7 @@ try {
       const page = await ctx.newPage()
       await scene(page)
       const raw = `${RAW_DIR}/${name}-${theme}.png`
-      await page.screenshot({ path: raw, clip: CROPS[name] })
+      await page.screenshot({ path: raw })
       const out = `${scene.outDir ?? OUT_DIR}/${name}-${theme}.webp`
       if (scene.frame === false) toWebp(raw, out)
       else await frameShot(browser, { input: raw, output: out, device: viewport === PHONE ? "phone" : "desktop" })

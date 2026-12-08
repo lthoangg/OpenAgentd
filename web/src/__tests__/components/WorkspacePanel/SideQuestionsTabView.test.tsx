@@ -56,6 +56,12 @@ beforeEach(() => {
   installFetch()
 })
 
+/** Delete side questions… lives in the ⋯ menu (rulebook 8: no bare Delete icon in a header). */
+async function chooseDelete() {
+  fireEvent.click(screen.getByRole('button', { name: 'More side question actions' }))
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete side questions…' }))
+}
+
 afterEach(() => {
   cleanup()
   globalThis.fetch = originalFetch
@@ -116,20 +122,19 @@ describe('SideQuestionsTabView', () => {
     expect(screen.queryByRole('status', { name: 'Loading side questions' })).toBeNull()
   })
 
-  it('says why Clear is off while there is nothing to clear', async () => {
+  it('turns Delete off in the menu while there is nothing to delete', async () => {
     items = []
     renderTab()
-    const clear = await screen.findByRole('button', { name: 'Delete side questions…' })
-    expect((clear as HTMLButtonElement).disabled).toBe(true)
-    fireEvent.mouseEnter(clear.parentElement!)
-    expect((await screen.findByRole('tooltip')).textContent).toBe('No side questions yet')
+    fireEvent.click(await screen.findByRole('button', { name: 'More side question actions' }))
+    expect((await screen.findByRole('menuitem', { name: 'Delete side questions…' })).hasAttribute('disabled')).toBe(true)
   })
 
-  it('names the action in its tooltip once there are side questions', async () => {
+  it('keeps Delete in the ⋯ menu, never as a bare icon in the toolbar (rulebook 8)', async () => {
     renderTab()
     await screen.findByText('question a')
-    fireEvent.mouseEnter(screen.getByRole('button', { name: 'Delete side questions…' }).parentElement!)
-    expect((await screen.findByRole('tooltip')).textContent).toBe('Delete side questions…')
+    expect(screen.queryByRole('button', { name: 'Delete side questions…' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'More side question actions' }))
+    expect(await screen.findByRole('menuitem', { name: 'Delete side questions…' })).toBeTruthy()
   })
 
   it('shows Thinking for the live answer, and its Stop stops it', async () => {
@@ -158,7 +163,7 @@ describe('SideQuestionsTabView', () => {
     renderTab()
     await screen.findByText('second answer')
     // "…": the button opens a confirmation.
-    fireEvent.click(screen.getByRole('button', { name: 'Delete side questions…' }))
+    await chooseDelete()
 
     expect(await screen.findByText('Delete all side questions?')).toBeTruthy()
     expect(calls.some((c) => c.method === 'DELETE')).toBe(false)
@@ -170,7 +175,7 @@ describe('SideQuestionsTabView', () => {
   it('keeps every side question when the dialog is cancelled', async () => {
     renderTab()
     await screen.findByText('second answer')
-    fireEvent.click(screen.getByRole('button', { name: 'Delete side questions…' }))
+    await chooseDelete()
     await screen.findByText('Delete all side questions?')
 
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))

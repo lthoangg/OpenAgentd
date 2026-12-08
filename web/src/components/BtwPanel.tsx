@@ -17,7 +17,7 @@
  */
 import { failureToast } from '@/lib/failure-toast'
 import { useState } from 'react'
-import { ChevronLeft, ChevronRight, MessageCircleQuestion, Trash2 } from 'lucide-react'
+import { ChevronLeft, ChevronRight, MessageCircleQuestion } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { useIsPhone } from '@/hooks/use-is-phone'
@@ -34,7 +34,7 @@ import { DockLinesSkeleton } from '@/components/WorkspacePanel/DockSkeleton'
 import { useSideQuestions, type BtwExchange } from '@/queries/useSideQuestionsQuery'
 import { useBtwStore } from '@/stores/useBtwStore'
 import { useToastStore } from '@/stores/useToastStore'
-import { ExchangeView, SIDE_QUESTIONS_COPY as COPY } from './BtwExchangeView'
+import { ExchangeView, SideQuestionsMenu, SIDE_QUESTIONS_COPY as COPY } from './BtwExchangeView'
 
 interface BtwPanelProps {
   sessionId: string | null
@@ -168,9 +168,7 @@ export function BtwPanel({ sessionId, countEnabled, chipOnly = false, onReopen }
           </>
         )}
         <CopyButton label="Copy response" size="toolbar" text={current?.answer ?? ''} disabled={!current?.answer} />
-        <IconButton size="xs" label={COPY.clearLabel} disabled={count === 0} disabledReason={COPY.emptyTitle} onClick={() => setConfirmClear(true)}>
-          <Trash2 aria-hidden="true" />
-        </IconButton>
+        <SideQuestionsMenu size="icon-xs" count={count} onDelete={() => setConfirmClear(true)} />
         <CloseButton size="icon-xs" label="Close side questions" onClick={() => store.dismiss(sessionId)} />
       </header>
       <div className={cn('min-h-0 scroll-y overscroll-contain touch-pan-y px-3 py-2', !isPhone && 'max-h-[calc(var(--app-vh,100vh)*0.4)]')}>

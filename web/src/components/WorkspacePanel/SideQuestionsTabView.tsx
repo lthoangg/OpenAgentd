@@ -11,14 +11,13 @@
  */
 import { failureToast } from '@/lib/failure-toast'
 import { useEffect, useRef, useState } from 'react'
-import { MessageCircleQuestion, Trash2 } from 'lucide-react'
+import { MessageCircleQuestion } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { CopyButton } from '@/components/ui/copy-button'
 import { EmptyState } from '@/components/ui/empty-state'
-import { IconButton } from '@/components/ui/icon-button'
 import { CanvasToolbar } from '@/components/ui/toolbar'
-import { ExchangeView, SIDE_QUESTIONS_COPY as COPY } from '@/components/BtwExchangeView'
+import { ExchangeView, SideQuestionsMenu, SIDE_QUESTIONS_COPY as COPY } from '@/components/BtwExchangeView'
 import { useSideQuestions, type BtwExchange } from '@/queries/useSideQuestionsQuery'
 import { useBtwStore } from '@/stores/useBtwStore'
 import { useToastStore } from '@/stores/useToastStore'
@@ -66,16 +65,7 @@ export function SideQuestionsTabView({ sessionId, active }: SideQuestionsTabView
       <CanvasToolbar
         title={COPY.title}
         meta={<span className="truncate text-meta text-(--color-text-muted)">{COPY.note}</span>}
-        actions={
-          <IconButton
-            label={COPY.clearLabel}
-            disabled={exchanges.length === 0}
-            disabledReason={COPY.emptyTitle}
-            onClick={() => setConfirmClear(true)}
-          >
-            <Trash2 aria-hidden="true" />
-          </IconButton>
-        }
+        actions={<SideQuestionsMenu count={exchanges.length} onDelete={() => setConfirmClear(true)} />}
       />
       <ConfirmDialog
         open={confirmClear}

@@ -1,3 +1,8 @@
+import { MoreHorizontal } from 'lucide-react'
+import { buttonVariants } from '@/components/ui/button'
+import { Dropdown, DropdownItem } from '@/components/ui/dropdown'
+import { MENU_ITEM_DANGER } from '@/components/ui/menu-styles'
+import { cn } from '@/lib/utils'
 import type { BtwExchange } from '@/queries/useSideQuestionsQuery'
 import { MarkdownBlock } from '@/utils/markdown'
 
@@ -32,3 +37,29 @@ export const SIDE_QUESTIONS_COPY = {
   confirmBody: "Every side question and answer of this chat is deleted. They were never part of the chat, and this can't be undone.",
   confirmLabel: 'Delete side questions',
 } as const
+
+/**
+ * The side questions' ⋯ menu, last before Close on both surfaces. Delete
+ * lives here, never as a bare icon in the header (DESIGN.md → Rulebook 8).
+ */
+export function SideQuestionsMenu({ count, onDelete, size = 'icon-dense' }: {
+  count: number
+  onDelete: () => void
+  /** `icon-xs` in the panel's 24px header row. */
+  size?: 'icon-dense' | 'icon-xs'
+}) {
+  return (
+    <Dropdown
+      trigger={<MoreHorizontal size={14} aria-hidden="true" />}
+      aria-label="More side question actions"
+      align="end"
+      dense
+      className={cn(buttonVariants({ variant: 'quiet', size }), '[&>svg]:hidden')}
+      panelClassName="w-52"
+    >
+      <DropdownItem className={`${MENU_ITEM_DANGER} text-(--color-error)`} disabled={count === 0} onSelect={onDelete}>
+        {SIDE_QUESTIONS_COPY.clearLabel}
+      </DropdownItem>
+    </Dropdown>
+  )
+}

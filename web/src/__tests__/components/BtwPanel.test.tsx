@@ -54,6 +54,12 @@ beforeEach(() => {
   installFetch()
 })
 
+/** Delete side questions… lives in the ⋯ menu (rulebook 8: no bare Delete icon in a header). */
+async function chooseDelete() {
+  fireEvent.click(screen.getByRole('button', { name: 'More side question actions' }))
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete side questions…' }))
+}
+
 afterEach(() => {
   cleanup()
   globalThis.fetch = originalFetch
@@ -111,15 +117,14 @@ describe('BtwPanel', () => {
     expect(onReopen).toHaveBeenCalledTimes(1)
   })
 
-  it('says why Clear is off while there is nothing to clear', async () => {
+  it('turns Delete off in the menu while there is nothing to delete', async () => {
     items = []
     renderPanel(false)
     open()
     await screen.findByText(/Type/)
-    const clear = screen.getByRole('button', { name: 'Delete side questions…' })
-    expect(clear.hasAttribute('disabled')).toBe(true)
-    fireEvent.mouseEnter(clear.parentElement!)
-    expect((await screen.findByRole('tooltip')).textContent).toBe('No side questions yet')
+    expect(screen.queryByRole('button', { name: 'Delete side questions…' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'More side question actions' }))
+    expect((await screen.findByRole('menuitem', { name: 'Delete side questions…' })).hasAttribute('disabled')).toBe(true)
   })
 
   it('opens on the newest exchange and steps back through earlier ones', async () => {
@@ -179,7 +184,7 @@ describe('BtwPanel', () => {
     open()
     await screen.findByText('second answer')
     // "…": the button opens a confirmation.
-    fireEvent.click(screen.getByRole('button', { name: 'Delete side questions…' }))
+    await chooseDelete()
 
     expect(await screen.findByText('Delete all side questions?')).toBeTruthy()
     expect(calls.some((c) => c.method === 'DELETE')).toBe(false)
@@ -192,7 +197,7 @@ describe('BtwPanel', () => {
     renderPanel(false)
     open()
     await screen.findByText('second answer')
-    fireEvent.click(screen.getByRole('button', { name: 'Delete side questions…' }))
+    await chooseDelete()
     await screen.findByText('Delete all side questions?')
     // The old two-press Clear gave up after 3 seconds; a dialog waits for an answer.
     await new Promise((resolve) => setTimeout(resolve, 60))
@@ -212,7 +217,7 @@ describe('BtwPanel', () => {
     renderPanel(false)
     open()
     await screen.findByText('second answer')
-    fireEvent.click(screen.getByRole('button', { name: 'Delete side questions…' }))
+    await chooseDelete()
     await screen.findByText('Delete all side questions?')
 
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })

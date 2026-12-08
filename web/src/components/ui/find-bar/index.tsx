@@ -11,7 +11,7 @@
  */
 import type { KeyboardEvent, ReactNode, Ref } from 'react'
 
-import { FindBarButtons } from '@/components/ui/find-bar-buttons'
+import { FindBarButtons } from '@/components/ui/find-bar/buttons'
 import { cn } from '@/lib/utils'
 
 export function FindBar({

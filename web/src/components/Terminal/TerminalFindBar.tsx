@@ -14,7 +14,7 @@ import { CaseSensitive } from 'lucide-react'
 
 import { cn } from '@/lib/utils'
 import { FindBar } from '@/components/ui/find-bar'
-import { FindBarButton } from '@/components/ui/find-bar-buttons'
+import { FindBarButton } from '@/components/ui/find-bar/buttons'
 import { formatMatchStatus, searchDecorations, type TerminalSearch } from './terminal-search'
 import type { TerminalResolvedTheme } from './terminal-themes'
 

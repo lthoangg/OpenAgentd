@@ -48,7 +48,7 @@ export function BackendSwitchBack({ onBack, placement }: { onBack: () => void; p
           data-backend-switch-back=""
           className="relative touch-hit h-(--phone-control) gap-0.5 bg-transparent! pl-0 font-normal text-(--color-accent)! active:opacity-50"
         >
-          <ChevronLeft size={20} strokeWidth={2.25} aria-hidden="true" className="size-5" />
+          <ChevronLeft size={20} aria-hidden="true" className="size-5" />
           Back
         </Button>
       </div>

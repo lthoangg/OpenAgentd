@@ -112,11 +112,7 @@ const RULES: Rule[] = [
     name: 'third-weight',
     why: 'two weights per view: 600 for titles, 400 for everything else, label and hint told apart by colour (redesign → Stage type)',
     pattern: /(?<![\w-])(?:[\w-]+:)*font-(?:medium|bold)(?![\w-])/g,
-    allow: {
-      // Phone large titles are bold, as on iOS.
-      'components/phone/PhoneNavBar.tsx': 1,
-      'components/SchedulerPanel.tsx': 1,
-    },
+    allow: {},
   },
   {
     name: 'animated-layout-motion',
@@ -385,6 +381,19 @@ const RULES: Rule[] = [
     why: 'an icon keeps its size on desktop; a 10px glyph is under the scale',
     pattern: /(?<![\w:-])md:h-2\.5 md:w-2\.5(?![\w-])/g,
     allow: {},
+  },
+  {
+    name: 'icon-stroke',
+    why: 'icons share one stroke width, Lucide\'s 2 (DESIGN.md → Rulebook 4); a 1.8 header and 2.25 chevrons read as two icon sets',
+    pattern: /(?<![\w-])strokeWidth=\{/g,
+    allow: {
+      // The menu-bar popup and the island are their own small windows,
+      // drawn to the menu bar's weights.
+      'tray/TrayPopup.tsx': 4,
+      'tray/ProviderCard.tsx': 1,
+      'tray/ServerPicker.tsx': 3,
+      'island/Island.tsx': 5,
+    },
   },
   {
     name: 'x-glyph-size',

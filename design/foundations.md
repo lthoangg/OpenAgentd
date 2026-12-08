@@ -226,7 +226,8 @@ dense for long passages. Tool output, diffs and file views stay on `code-md` / `
 
 **Icons** (lucide) use a fixed scale: 12, 13, 14, 16px; 20px only in a
 phone's bars and for empty-state illustration. 14px is the default inside
-buttons (Rulebook 4; the `icon-off-scale` lint holds it).
+buttons (Rulebook 4; the `icon-off-scale` lint holds it). Every icon keeps
+Lucide's own 2px stroke (`icon-stroke`).
 
 ## Shapes
 

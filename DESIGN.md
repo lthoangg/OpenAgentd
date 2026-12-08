@@ -460,8 +460,8 @@ citation that names nothing, so rename a rule and its citations together.
 - Do size reading text (messages, labels, controls) with the rem scale so it
   follows Dynamic Type on iOS; keep px sizes for dense metadata only.
 - Don't stack more than two font weights in one view: 600 for titles, 400 for
-  everything else; label and hint differ by colour (a phone's large title may
-  be bold, as iOS draws it).
+  everything else; label and hint differ by colour. A phone's large title is
+  600 too.
 
 **Layout & depth**
 

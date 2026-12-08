@@ -115,7 +115,7 @@ function CanvasToggle({ dockOpen, onClick, os, changeCount }: { dockOpen: boolea
         onClick={onClick}
         className={HEADER_LEAD_FOCUS}
       >
-        <PanelRight strokeWidth={1.8} aria-hidden="true" />
+        <PanelRight aria-hidden="true" />
       </IconButton>
       {count > 0 && (
         <span
@@ -251,7 +251,7 @@ function AppMenuButton({ hidden, altKey = true }: {
             aria-haspopup="menu"
             className={HEADER_LEAD_FOCUS}
           >
-            <Menu size={14} strokeWidth={1.8} aria-hidden="true" />
+            <Menu size={14} aria-hidden="true" />
           </Button>
         }
       />
@@ -325,9 +325,9 @@ export const AgentChatHeader = memo(function AgentChatHeader({
             >
               {/* Phones open a drawer (menu); desktop folds a rail (panel). */}
               {isMobile ? (
-                <Menu size={14} strokeWidth={1.8} aria-hidden="true" />
+                <Menu size={14} aria-hidden="true" />
               ) : (
-                <PanelLeft size={14} strokeWidth={1.8} aria-hidden="true" />
+                <PanelLeft size={14} aria-hidden="true" />
               )}
             </Button>
           }

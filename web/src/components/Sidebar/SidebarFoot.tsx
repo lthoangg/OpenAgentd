@@ -63,12 +63,12 @@ export function SidebarFoot({ layout = 'stage', onClose, onOpenPalette }: {
       </button>
       {drawer && onOpenPalette && (
         <IconButton label="Command palette" size="md" onClick={() => { onClose?.(); onOpenPalette() }}>
-          <Command strokeWidth={1.8} aria-hidden="true" />
+          <Command aria-hidden="true" />
         </IconButton>
       )}
       {drawer && (
         <IconButton label="Usage" size="md" onClick={() => { openTelemetry(); onClose?.() }}>
-          <Activity strokeWidth={1.8} aria-hidden="true" />
+          <Activity aria-hidden="true" />
         </IconButton>
       )}
       <IconButton
@@ -77,7 +77,7 @@ export function SidebarFoot({ layout = 'stage', onClose, onOpenPalette }: {
         size="md"
         onClick={() => { openSettings(); onClose?.() }}
       >
-        <Settings strokeWidth={1.8} aria-hidden="true" />
+        <Settings aria-hidden="true" />
       </IconButton>
       {!phone && <AppBackendDialog open={dialogOpen} onOpenChange={setDialogOpen} />}
     </div>

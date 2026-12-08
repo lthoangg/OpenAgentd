@@ -153,7 +153,7 @@ export function OverlayHeader({
         {android ? (
           <ArrowLeft size={20} aria-hidden="true" className="size-5" />
         ) : (
-          <ChevronLeft size={20} strokeWidth={2.25} aria-hidden="true" className="-ml-1 size-5" />
+          <ChevronLeft size={20} aria-hidden="true" className="-ml-1 size-5" />
         )}
       </Button>
     )

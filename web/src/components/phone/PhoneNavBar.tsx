@@ -42,7 +42,7 @@ export function PhoneLargeTitle({ titleRef, wrap = false, children, className }:
   className?: string
 }) {
   return (
-    <h1 ref={titleRef} className={cn(wrap ? 'text-pretty' : 'truncate', 'px-4 pb-1 pt-0.5 text-large-title font-bold text-(--color-text)', className)}>
+    <h1 ref={titleRef} className={cn(wrap ? 'text-pretty' : 'truncate', 'px-4 pb-1 pt-0.5 text-large-title font-semibold text-(--color-text)', className)}>
       {children}
     </h1>
   )
@@ -87,7 +87,7 @@ export function PhoneBackButton({ label, onBack }: { label: string; onBack: () =
       {android ? (
         <ArrowLeft aria-hidden="true" />
       ) : (
-        <ChevronLeft strokeWidth={2.25} aria-hidden="true" className="-ml-1" />
+        <ChevronLeft aria-hidden="true" className="-ml-1" />
       )}
     </PhoneBarButton>
   )

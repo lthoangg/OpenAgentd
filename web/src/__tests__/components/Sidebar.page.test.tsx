@@ -244,7 +244,7 @@ describe('Sidebar page mode: the Sessions screen', () => {
     const page = pageEl(view.container)
 
     expect(screen.getByRole('heading', { level: 1 }).className).toContain('text-large-title')
-    expect(screen.getByRole('heading', { level: 1 }).className).toContain('font-bold')
+    expect(screen.getByRole('heading', { level: 1 }).className).toContain('font-semibold')
     const classes = page.className.split(/\s+/)
     expect(classes).toEqual(expect.arrayContaining(['flex', 'h-full', 'w-full', 'flex-col']))
     expect(classes).not.toContain('fixed')

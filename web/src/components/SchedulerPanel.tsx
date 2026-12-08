@@ -130,7 +130,7 @@ export function SchedulerPanel({
           <div className={`flex flex-col bg-(--bg-sidebar) ${isMobile ? 'w-full' : 'w-96 shrink-0 border-r border-(--color-border)'}`}>
             {largeTitle && (
               <div className="px-4 pt-2 pb-2">
-                <h1 className="text-large-title font-bold text-(--color-text)">Automations</h1>
+                <h1 className="text-large-title font-semibold text-(--color-text)">Automations</h1>
                 <p className="text-xs text-pretty text-(--color-text-muted)">{computerLine}</p>
               </div>
             )}

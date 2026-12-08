@@ -34,7 +34,7 @@ export function SidebarButtons({ os, hideLabel = 'Hide sidebar', onToggleSidebar
           tooltip={`${hideLabel} (${shortcutLabel(APP_SHORTCUTS.sidebar, os)})${waiting ? `. ${waiting}` : ''}`}
           onClick={onToggleSidebar}
         >
-          <PanelLeft strokeWidth={1.8} aria-hidden="true" />
+          <PanelLeft aria-hidden="true" />
         </IconButton>
         {waiting && (
           <span
@@ -47,10 +47,10 @@ export function SidebarButtons({ os, hideLabel = 'Hide sidebar', onToggleSidebar
         )}
       </span>
       <IconButton size="md" label="Search" tooltip={`Search (${shortcutLabel(APP_SHORTCUTS.commandPalette, os)})`} onClick={onSearch}>
-        <Search strokeWidth={1.8} aria-hidden="true" />
+        <Search aria-hidden="true" />
       </IconButton>
       <IconButton size="md" label="New chat" tooltip={`New chat (${shortcutLabel(APP_SHORTCUTS.newSession, os)})`} onClick={onNewChat}>
-        <SquarePen strokeWidth={1.8} aria-hidden="true" />
+        <SquarePen aria-hidden="true" />
       </IconButton>
     </>
   )

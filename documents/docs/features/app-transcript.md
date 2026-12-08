@@ -22,11 +22,12 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
   "Thought for" fold), tool rows drop the coloured running dot ("running…"
   and the timer remain), and long tool results no longer end in a Collapse
   bar; the pinned tool row closes them.
-- **One live mark** `[v3.68.0]` — a running tool row, Simple's **Working**
-  row, the phone's run line and a background command waiting line all lead
-  with the same small dot and a slowly breathing ring (still with Reduce
-  Motion on), in place of the sweeping "running…", a still grey dot, or a
-  spinner. The text no longer moves; the timer stays. The background
+- **One live mark** `[v3.68.0]` — Simple's **Working** row, the phone's run
+  line and a background command waiting line lead with the same small dot
+  and a slowly breathing ring (still with Reduce Motion on), in place of a
+  still grey dot or a spinner. A running tool row (and a running call inside
+  a script) drops the "running…" word: a light sweeps over the tool's name
+  and target instead, and the timer counts. The background
   commands pill sits on a key-coloured wash, so it reads as a button.
   Shell rows show only test counts or "no output" — no exit-code or error
   chip.

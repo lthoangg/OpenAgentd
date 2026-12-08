@@ -89,7 +89,7 @@ for layout (no `translateX(-50%)` centering) — center fixed elements with
   (`oa-focus-ring-in`). Snapping a resize onto its default width ticks the
   trackpad on macOS.
 - **Live words shimmer, never pulse.** A label the agent is still working on
-  ("Thinking…", "running…") carries a light sweep (`oa-shimmer`) over a
+  ("Thinking…", a running tool's name and target) carries a light sweep (`oa-shimmer`) over a
   muted base that keeps AA contrast; a dot, mark or skeleton breathes
   (`oa-breathe`); text never fades in and out. A finished task's strike draws
   left to right (`oa-strike`).

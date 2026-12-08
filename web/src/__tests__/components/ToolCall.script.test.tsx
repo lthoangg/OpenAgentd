@@ -108,6 +108,10 @@ describe("the script row", () => {
     expect(screen.getByText("calls · 2")).toBeTruthy()
     const lines = [...document.querySelectorAll("[data-call-status]")].map((l) => l.getAttribute("data-call-status"))
     expect(lines).toEqual(["ok", "running"])
+    // The running call's name and target carry the sweep; the finished one's do not.
+    const [finished, running] = document.querySelectorAll("[data-call-status]")
+    expect(finished.querySelector(".oa-shimmer")).toBeNull()
+    expect(running.querySelectorAll(".oa-shimmer")).toHaveLength(2)
     expect(screen.queryByText("result")).toBeNull()
   })
 

@@ -1505,7 +1505,7 @@ html[data-app-hidden="true"] *::after {
 .oa-icon-in {
   animation: oa-icon-in var(--motion-base) var(--ease-spring-soft) backwards;
 }
-/* Something running right now (a step, a turn, a command): a ring breathes
+/* Something running right now (a turn, a command): a ring breathes
  * out of a still 6px ink dot (``ui/live-mark.tsx``). The dot never moves and
  * no text blinks; under reduced motion the ring does not show. */
 @keyframes oa-live-ring {
@@ -1519,8 +1519,8 @@ html[data-app-hidden="true"] *::after {
 @media (prefers-reduced-motion: reduce) {
   .oa-live-ring { display: none; }
 }
-/* Work in progress said in words ("running…", "Thinking…"): a light passes
- * over the label, as Apple Intelligence marks it. The words stay the muted
+/* Work in progress said in words ("Thinking…", a running tool's name and
+ * target): a light passes over the label, as Apple Intelligence marks it. The words stay the muted
  * tone (AA) with the ink tone sweeping across; under reduced motion the
  * animation is zeroed and the label rests on the muted tone. */
 @keyframes oa-shimmer {

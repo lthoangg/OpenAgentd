@@ -47,12 +47,15 @@ describe("ToolCall — header", () => {
     // Running state: no pending badge, no result section until expanded details exist
     const btn = screen.getByRole("button")
     expect(btn).toBeTruthy()
-    // Running: the live mark leads the row (DESIGN.md → Transcript rows), no
-    // word blinks, and "running" is said to screen readers only.
-    expect(btn.querySelector("[data-live-mark]")).not.toBeNull()
-    expect(btn.querySelector(".oa-shimmer")).toBeNull()
+    // Running: a light sweeps over the name and its target as one run of
+    // words (DESIGN.md → Transcript rows), no "running…" word shows, and
+    // "running" is said to screen readers only.
+    const live = btn.querySelector(".oa-shimmer")
+    expect(live?.textContent).toBe("readx running")
+    expect(btn.querySelectorAll(".oa-shimmer")).toHaveLength(1)
+    expect(btn.querySelector("[data-live-mark]")).toBeNull()
     expect(btn.textContent).not.toContain("running…")
-    expect(btn.querySelector(".sr-only")?.textContent).toBe("running")
+    expect(btn.querySelector(".sr-only")?.textContent?.trim()).toBe("running")
   })
 
   it("shows success state when done without failed result", () => {
@@ -61,7 +64,7 @@ describe("ToolCall — header", () => {
     // Success state: no pending badge
     const btn = screen.getByRole("button")
     expect(btn).toBeTruthy()
-    expect(btn.querySelector("[data-live-mark]")).toBeNull()
+    expect(btn.querySelector(".oa-shimmer")).toBeNull()
     expect(btn.textContent).not.toContain("running")
   })
 
@@ -260,7 +263,7 @@ describe("ToolCall — web_fetch display", () => {
     // Nothing cut, so nothing for the details to add: the running row has none.
     expect(header.hasAttribute("title")).toBe(false)
     expect(screen.queryByRole("button", { name: "Expand web_fetch details" })).toBeNull()
-    // The target span is the whole URL, uncut (the row's own "running…" is a separate span)
+    // The target span is the whole URL, uncut (a screen reader's "running" is its own span)
     const target = screen.getByText("example.com/docs/guides/getting-started/installation")
     expect(target.textContent).not.toContain("…")
   })

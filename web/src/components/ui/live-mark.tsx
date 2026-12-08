@@ -1,9 +1,9 @@
 /**
  * LiveMark — the one mark for "running right now" inside a chat: a still
  * 6px dot in the ink tone with a ring breathing out of it (``oa-live-ring``).
- * A running tool step, the Working row, a phone's run bar and the waiting
- * line all use it, so the same thing looks the same wherever it runs. Text
- * beside it never blinks (DESIGN.md → Transcript rows).
+ * The Working row, a phone's run bar and the waiting line all use it, so
+ * the same thing looks the same wherever it runs. A running tool row has
+ * no mark: a light sweeps over its words instead (DESIGN.md → Transcript rows).
  *
  * The sidebar keeps its spinner: a list of chats, not one running row.
  */

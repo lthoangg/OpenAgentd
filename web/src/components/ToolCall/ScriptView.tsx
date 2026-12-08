@@ -3,7 +3,6 @@ import { tokenizeCode } from '@/utils/code-highlight'
 import { cn } from '@/lib/utils'
 import { DockLinesSkeleton } from '@/components/WorkspacePanel/DockSkeleton'
 import { CopyButton } from '@/components/ui/copy-button'
-import { LiveMark } from '@/components/ui/live-mark'
 import { SectionHeader } from './SectionHeader'
 import { parsePartialJSON } from './displayText'
 import { parseScriptLive, parseScriptResult, scriptSource, type ScriptCall } from './scriptTrace'
@@ -53,14 +52,13 @@ function CallLine({ call }: { call: ScriptCall }) {
         call.status === 'cancelled' && 'text-(--color-text-subtle) line-through',
       )}
     >
-      {/* A running call takes the live mark in its arrow's place, as a running step does. */}
-      {running ? (
-        <span className="flex h-[1lh] items-center"><LiveMark label="running" /></span>
-      ) : (
-        <span aria-hidden="true" className="text-(--color-text-muted)">→</span>
-      )}
-      <span className={call.status === 'error' ? 'text-(--color-error)' : 'text-(--color-text)'}>{call.name}</span>
-      <span className="truncate text-(--color-text-2)">{call.target}</span>
+      <span aria-hidden="true" className="text-(--color-text-muted)">→</span>
+      {/* A running call: a light sweeps over its name and target, as over a running step's. */}
+      <span className={running ? 'oa-shimmer' : call.status === 'error' ? 'text-(--color-error)' : 'text-(--color-text)'}>{call.name}</span>
+      <span className={cn('truncate', running ? 'oa-shimmer' : 'text-(--color-text-2)')}>
+        {call.target}
+        {running && <span className="sr-only"> running</span>}
+      </span>
       <span
         className={cn(
           'max-w-[24rem] truncate text-right',

@@ -29,9 +29,12 @@
 .th-link                         { color: var(--color-syn-function); }
 .th-type,
 .th-operator                     { color: var(--color-syn-operator); }
+/* The highlighter has no class for a TS, Rust or Python variable; .th-variable
+ * is a shell or template variable. Meta lines and inline code are ink, not an
+ * error red; a deleted diff line is the diff red. */
 .th-meta,
-.th-code-inline                  { color: var(--color-syn-variable); }
-.th-deleted                      { color: var(--color-syn-variable); }
+.th-code-inline                  { color: var(--color-text-2); }
+.th-deleted                      { color: var(--color-diff-del-text); }
 
 @custom-variant dark (&:is(.dark *));
 /* Keyboard focus the user steered, not focus a script handed over quietly

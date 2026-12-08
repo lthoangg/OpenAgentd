@@ -78,7 +78,6 @@ colors:
   syn-comment: "#6B5F51"
   syn-keyword: "#7A3B8F"
   syn-function: "#026F9E"
-  syn-variable: "#B91C1C"
   syn-string: "#15702F"
   syn-number: "#8A5A00"
   syn-type: "#A04A07"

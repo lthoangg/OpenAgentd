@@ -26,6 +26,8 @@ const { chromium, expect } = createRequire(`${ROOT}/scripts/readme-shots/`)("pla
 
 const WIDTHS = {
   phone: { viewport: { width: 402, height: 874 }, hasTouch: true, isMobile: true },
+  // An iPad held upright: touch, so the coarse-pointer sizes apply, with the wide layout.
+  tablet: { viewport: { width: 820, height: 1180 }, hasTouch: true, isMobile: true },
   desktop: { viewport: { width: 1440, height: 900 } },
 }
 

@@ -71,10 +71,18 @@ serves. `run` calls it before driving. A `FAIL` line means: run `up` again.
 .agents/skills/oad/drive/scripts/drive.sh run                 # every journey, phone and desktop
 .agents/skills/oad/drive/scripts/drive.sh run review terminal # only these
 WIDTHS=phone .agents/skills/oad/drive/scripts/drive.sh run    # one width
+WIDTHS=tablet .agents/skills/oad/drive/scripts/drive.sh run message review # an iPad, upright
 ```
 
 A journey is one file in `scripts/journeys/`. It runs once per width in a
 fresh browser profile: `phone` is 402×874 with touch, `desktop` is 1440×900.
+`tablet` (820×1180 with touch: an iPad held upright, so the touch sizes with
+the wide layout) runs only when `WIDTHS` names it. Journeys are written for
+phone and desktop, and `ctx.phone` is false on a tablet, so a journey that
+expects the desktop sidebar on screen (sidebar, settings, phone-nav,
+ui-states) or the chat beside the canvas (plan-review, links) fails there: at 820px the sidebar is a
+drawer and the canvas covers the chat. Read such a failure as a journey that
+does not know the tablet yet, not as an app bug, before fixing either.
 The whole set takes about half a minute. The feature map in
 [`features/`](features/README.md) says what each journey covers and how a user
 reaches the same thing; read the feature's file before changing its journey.

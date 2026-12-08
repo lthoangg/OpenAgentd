@@ -101,8 +101,9 @@ drawer and full-screen sheet.
   element each frame of a slide. Phones keep one bar.
 - **Zoning is tonal in dark mode.** There the header, sidebar and status bar
   sit on the recessed `bg-sidebar`; in light mode they share the chat's
-  `bg-page`, so the app reads as one sheet of paper. The dock tab bar
-  follows the same rule. Working surfaces (chat, dock content) sit on
+  `bg-page`, so the app reads as one sheet of paper. The dock tab bar is
+  part of the canvas's working surface: `bg-page` in both themes, with no
+  hairline under it. Working surfaces (chat, dock content) sit on
   `bg-page`. The zones meet at hairline borders, never shadows.
 - **One selection language.** The open dock tab is marked exactly like the
   sidebar's open session (`listRowSurface`: a keycap wash, medium weight,

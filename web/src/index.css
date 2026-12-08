@@ -103,7 +103,7 @@
 
     /* Workbench chrome (see DESIGN.md → Workbench layout). */
     --spacing-status-bar: 1.75rem; /* 28px desktop status footer */
-    --spacing-tab-bar: 2.3125rem;  /* 28px tab pills, 4px around, 1px hairline */
+    --spacing-tab-bar: 2.3125rem;  /* 28px tab pills, 4px around, 1px spare */
     --spacing-toolbar: 2rem;       /* 32px view toolbar under a tab bar */
     --spacing-list-row: 1.75rem;   /* 28px sidebar / dock list row */
 
@@ -1764,7 +1764,7 @@ html[data-app-hidden="true"] *::after {
   :root {
     --spacing-list-row: 2.25rem;
     --leading-relaxed: 1.5;
-    --spacing-tab-bar: 2.8125rem; /* 36px tab pills, 4px around, 1px hairline */
+    --spacing-tab-bar: 2.8125rem; /* 36px tab pills, 4px around, 1px spare */
     --spacing-status-bar: 2.3125rem; /* 36px items and the 1px hairline */
   }
   .oa-prose {

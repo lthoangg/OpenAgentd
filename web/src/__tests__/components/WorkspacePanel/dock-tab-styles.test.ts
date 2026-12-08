@@ -1,8 +1,8 @@
 /**
  * The Review panel's tab strip speaks the sidebar's language (DESIGN.md →
- * Editor tabs): it sits on the same chrome tone as the sidebar, header and
- * status bar, and its open tab is marked the way the sidebar marks the open
- * session, so the two side columns read as one design.
+ * Editor tabs): it sits on the chat's page tone with no hairline under it,
+ * and its open tab is marked the way the sidebar marks the open session, so
+ * the two side columns read as one design.
  */
 import { describe, expect, it } from 'bun:test'
 
@@ -10,11 +10,11 @@ import { listRowSurface } from '@/components/ui/list-row'
 import { DOCK_TAB_CLOSE_CLASS, DOCK_TAB_STRIP_CLASS, dockTabClass } from '@/components/WorkspacePanel/dock-tab-styles'
 
 describe('Review panel tab strip', () => {
-  it('sits on the chrome tone: the page in light, the recessed rail in dark', () => {
+  it("sits on the chat's page tone in both themes, with no hairline under it", () => {
     const classes = DOCK_TAB_STRIP_CLASS.split(' ')
     expect(classes).toContain('bg-(--bg-page)')
-    expect(classes).toContain('dark:bg-(--bg-sidebar)')
-    expect(classes).not.toContain('bg-(--bg-sidebar)')
+    expect(DOCK_TAB_STRIP_CLASS).not.toContain('bg-sidebar')
+    expect(classes).not.toContain('border-b')
   })
 
   it("marks the open tab like the sidebar's open session: its wash and ink text, at the regular weight", () => {

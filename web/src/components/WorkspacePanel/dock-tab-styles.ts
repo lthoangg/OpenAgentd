@@ -2,19 +2,18 @@
  * Shared class strings for the review dock's editor-tab strip.
  *
  * Fewer borders (DESIGN.md → Editor tabs): tabs are borderless pills on the
- * chrome tone the sidebar, header and status bar share (the page in light,
- * the recessed rail in dark). The open tab is marked the way the sidebar
- * marks the open session (``listRowSurface``): a keycap wash, medium weight,
- * the main text colour, no coloured edge. The strip draws the one hairline
- * between it and the content. Tabs are text only (a running terminal adds a
- * spinner). Nothing fades by opacity: a strip at 50% left its labels at
+ * page tone the chat sits on, in both themes, with no hairline under the
+ * strip: the canvas is one sheet with the chat. The open tab is marked the
+ * way the sidebar marks the open session (``listRowSurface``): a keycap
+ * wash, medium weight, the main text colour, no coloured edge. Tabs are
+ * text only (a running terminal adds a spinner). Nothing fades by opacity: a strip at 50% left its labels at
  * 2.1–2.3:1.
  */
 import { listRowSurface } from '@/components/ui/list-row'
 
-/** The strip: one tab-bar row on the chrome tone. */
+/** The strip: one tab-bar row on the page tone. */
 export const DOCK_TAB_STRIP_CLASS =
-  'flex h-(--spacing-tab-bar) min-w-0 shrink-0 border-b border-(--color-border-subtle) bg-(--bg-page) dark:bg-(--bg-sidebar)'
+  'flex h-(--spacing-tab-bar) min-w-0 shrink-0 bg-(--bg-page)'
 
 /** Tab wrapper. Holds the activate button and, when closable, a close button. */
 export function dockTabClass(active: boolean): string {

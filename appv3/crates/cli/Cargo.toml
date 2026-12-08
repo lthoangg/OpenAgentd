@@ -20,9 +20,11 @@ path = "src/main.rs"
 
 # The pre-rename name, kept as a forwarding alias so existing installs,
 # scripts, and `openagentd upgrade` from older releases keep working.
+# It has no tests, so it is not built as a test binary.
 [[bin]]
 name = "openagentd"
 path = "src/bin/openagentd.rs"
+test = false
 
 [dependencies]
 dunce.workspace = true

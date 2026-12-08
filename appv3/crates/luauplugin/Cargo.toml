@@ -7,6 +7,10 @@ license.workspace = true
 [lints]
 workspace = true
 
+# Its tests are in tests/; the library alone has none to build a binary for.
+[lib]
+test = false
+
 [dependencies]
 async-trait.workspace = true
 appv3-plugin-host.workspace = true

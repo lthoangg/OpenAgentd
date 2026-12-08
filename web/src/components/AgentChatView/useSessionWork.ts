@@ -1,16 +1,12 @@
 /**
- * The session's work: its task list, its plan (and whether it waits for
- * review), and its goal, with what the header, the palette and the task
- * panel show of them.
+ * The session's work: its plan (and whether it waits for review) and its
+ * goal, with what the palette shows of them.
  */
 import { useCallback, useEffect, useMemo, useRef } from 'react'
 import type { SessionGoal } from '@/api/types'
-import { useGoalSessionState } from '@/hooks/useGoalSessionState'
 import { failureToast } from '@/lib/failure-toast'
-import { goalHeaderState } from '@/lib/work'
-import { useGoalControls, useSessionGoalQuery } from '@/queries/useSessionGoalQuery'
+import { useSessionGoalQuery } from '@/queries/useSessionGoalQuery'
 import { useClearSessionPlanMutation, useSessionPlanQuery } from '@/queries/useSessionPlanQuery'
-import { useTodosQuery } from '@/queries/useTodosQuery'
 import { useAgentStore } from '@/stores/useAgentStore'
 import { openQuestion } from '@/stores/useAgentStore/question-state'
 import { useToastStore } from '@/stores/useToastStore'
@@ -51,8 +47,6 @@ export function useSessionWork({ sessionId, workspace, handleOpenResult }: {
   handleOpenResult: () => void
 }) {
   const pushToast = useToastStore((s) => s.push)
-  const { data: todosData } = useTodosQuery(sessionId)
-  const todos = todosData?.todos ?? []
   const { data: planData } = useSessionPlanQuery(sessionId)
   const plan = planData?.plan ?? null
   const planAwaitingReview = useAgentStore((s) => openQuestion(s)?.kind === 'plan_review')
@@ -74,10 +68,6 @@ export function useSessionWork({ sessionId, workspace, handleOpenResult }: {
     () => (workspace ? { onShow: handleOpenResult, active: Boolean(goal && goal.status !== 'cleared') } : undefined),
     [workspace, goal, handleOpenResult],
   )
-  // The header's Task list button shows the live goal as a ring and tooltip.
-  const goalSession = useGoalSessionState(sessionId, goal)
-  const headerGoalState = useMemo(() => goalHeaderState(goal, goalSession, todosData?.todos ?? []), [goal, goalSession, todosData])
-  const goalControls = useGoalControls(sessionId)
 
-  return { todos, plan, planAwaitingReview, handleClearPlan, goal, paletteGoal, headerGoalState, goalControls }
+  return { plan, planAwaitingReview, handleClearPlan, goal, paletteGoal }
 }

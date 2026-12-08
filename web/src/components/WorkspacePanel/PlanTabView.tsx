@@ -33,7 +33,7 @@ import { useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useStat
 import { flushSync } from 'react-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { ChevronRight, ExternalLink, FileText, MessageSquarePlus, MoreHorizontal, Pencil, Unlink } from 'lucide-react'
-import type { SessionPlan, TodoItem } from '@/api/types'
+import type { SessionPlan } from '@/api/types'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Chip } from '@/components/ui/chip'
 import { CopyButton } from '@/components/ui/copy-button'
@@ -131,8 +131,6 @@ export interface PlanTabViewProps {
   onOpenPreview?: (path: string) => void
   /** The workspace root, for links written as absolute paths. */
   workspace?: string | null
-  /** The task board, so a plan whose tasks are all finished reads Done. */
-  todos?: readonly TodoItem[]
   /** Reply in chat: moves the review's comments into the chat composer and focuses it. */
   onSendPlanComments?: (handoff: PlanCommentsHandoff) => void
   /**
@@ -161,7 +159,7 @@ export function planFileOpener(
   }
 }
 
-export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPreview, workspace = null, todos, onSendPlanComments, onPostPlanComments }: PlanTabViewProps) {
+export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPreview, workspace = null, onSendPlanComments, onPostPlanComments }: PlanTabViewProps) {
   const pendingQuestion = useAgentStore((s) => openQuestion(s))
   const review = pendingQuestion?.kind === 'plan_review' ? pendingQuestion : null
   const reviewId = review?.id ?? null
@@ -325,8 +323,8 @@ export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPr
     )
   }
 
-  const status = planStatus(plan, Boolean(review), { todos, goal: goalData?.goal })
-  const chipLabel = workStatusLabel(plan, Boolean(review), { todos, goal: goalData?.goal })
+  const status = planStatus(plan, Boolean(review), { goal: goalData?.goal })
+  const chipLabel = workStatusLabel(plan, Boolean(review), { goal: goalData?.goal })
   // A server without plan revisions (v2) has no edit route.
   const canEdit = plan.revision !== undefined && Boolean(sessionId)
   const unsavedEdits = hasUnsavedEdits(planEditor, plan.content)

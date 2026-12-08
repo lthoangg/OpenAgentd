@@ -14,9 +14,8 @@ the script logged or returned.
   and size) and "result".
 - The same row after a reload, rebuilt from the stored result.
 - Panels a nested call changes refresh as a direct call's would
-  (`script-effects` journey): a nested `patch` lists its file in Git and a
-  nested `todo` puts its task on the board, with no reload and still one
-  script row. The live feed carries a `nested_tool_end` per nested call.
+  (`script-effects` journey): a nested `patch` lists its file in Git, with
+  no reload and still one script row. The live feed carries a `nested_tool_end` per nested call.
 
 ## How to get to it (user POV)
 

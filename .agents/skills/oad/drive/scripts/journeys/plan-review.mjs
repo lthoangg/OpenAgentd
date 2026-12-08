@@ -4,7 +4,7 @@
 // from the plan's Approach steps.
 // Feature notes: ../../features/plan-review.md
 
-export default async function planReview({ page, expect, step, newSessionInDemo, send, run, api, history, sessionId, modelRequests, phone, openInReviewPanel }) {
+export default async function planReview({ page, expect, step, newSessionInDemo, send, run, api, history, sessionId, modelRequests, phone }) {
   const passage = `Write the migration ${run}`
   const planArgs = (rev) => JSON.stringify({
     action: "write",
@@ -130,20 +130,9 @@ export default async function planReview({ page, expect, step, newSessionInDemo,
     expect(goal?.objective).toContain(`the endpoint answers ${run}`)
   })
 
-  await step("the Tasks view already lists the plan's steps, the first in progress", async () => {
-    // The server seeded the board, and the model was told not to create the tasks again.
-    const { todos } = await api("GET", `/agent/sessions/${sessionId()}/todos`)
-    expect(todos.map((t) => [t.content, t.status])).toEqual([[passage, "in_progress"], [`Wire the endpoint ${run}`, "pending"]])
+  await step("the approval tells the model to work through the plan's steps, with no task board", async () => {
     const resumed = JSON.stringify(modelRequests().filter((r) => r.stream).map((r) => r.request))
-    expect(resumed).toContain("Do not create these tasks again")
-    // A phone has no Tasks view of its own (the list stays in the thread).
-    if (phone) return
-    // The header's Tasks button is gone: the canvas's Tasks tab opens from "+".
-    const panel = await openInReviewPanel("Tasks", (p) => p.getByRole("list", { name: "Tasks" }))
-    const items = panel.getByRole("list", { name: "Tasks" }).last().getByRole("listitem")
-    await expect(items).toHaveCount(2)
-    // In-progress tasks sort first.
-    await expect(items.first()).toContainText(passage)
-    await expect(items.nth(1)).toContainText(`Wire the endpoint ${run}`)
+    expect(resumed).toContain("from its first step, in order, verifying each step before the next")
+    expect(resumed).not.toContain("task_board")
   })
 }

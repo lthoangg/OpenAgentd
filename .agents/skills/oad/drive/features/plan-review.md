@@ -48,8 +48,7 @@ and replies in the chat.
   **Change turns** (the keep-going button's ⌄); a phone's Plan tab shows it
   on a row above its deck.
 - Cross-checks: the stored user message (`/agent/<id>/history`), the last
-  model request (`modelRequests()`), `/agent/sessions/<id>/goal`, and
-  `/agent/sessions/<id>/todos`.
+  model request (`modelRequests()`) and `/agent/sessions/<id>/goal`.
 
 ## Gotchas
 

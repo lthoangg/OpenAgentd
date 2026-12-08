@@ -127,8 +127,8 @@ describe('WorkspacePanel in a folder without Git', () => {
 
     expect(launcherRow('Changes')).toBeNull()
     const names = Array.from(document.querySelectorAll('[data-dock-launcher] button'), (row) => row.querySelector('span')?.textContent)
-    expect(names).toEqual(['Find file…', 'Browser', 'Terminal', 'Tasks', 'Automations', 'Usage'])
-    // Tools lead, so the hairline sits between Terminal and Tasks.
+    expect(names).toEqual(['Find file…', 'Browser', 'Terminal', 'Automations', 'Usage'])
+    // Tools lead, so the hairline sits between Terminal and Automations.
     const divider = document.querySelector('[data-launcher-divider]') as HTMLElement
     expect(divider.previousElementSibling?.textContent).toContain('Terminal')
   })
@@ -145,7 +145,7 @@ describe('WorkspacePanel in a folder without Git', () => {
   it('keeps Changes first in a repository', async () => {
     await renderPanel(false)
     const names = Array.from(document.querySelectorAll('[data-dock-launcher] button'), (row) => row.querySelector('span')?.textContent)
-    expect(names).toEqual(['Changes', 'History', 'Tasks', 'Automations', 'Usage', 'Terminal', 'Browser', 'Find file…'])
+    expect(names).toEqual(['Changes', 'History', 'Automations', 'Usage', 'Terminal', 'Browser', 'Find file…'])
   })
 })
 
@@ -155,7 +155,7 @@ describe('WorkspacePanel launcher rows for things a session may not have', () =>
     await renderPanel(false, { sessionId: 's1' })
     expect(launcherRow('Result')).toBeNull()
     expect(launcherRow('Side questions')).toBeNull()
-    expect(launcherRow('Tasks')).toBeTruthy()
+    expect(launcherRow('Automations')).toBeTruthy()
   })
 
   it('lists Result once the session has a goal, and Side questions once it has one', async () => {

@@ -21,7 +21,6 @@ mock.module('@tanstack/react-query', () => ({
   useMutation: () => ({ mutate: () => {} }),
   QueryClientProvider: ({ children }: { children: unknown }) => children,
 }))
-mock.module('@/queries/useTodosQuery', () => ({ useTodosQuery: () => ({ data: { todos: [] } }) }))
 mock.module('@/queries/useSessionPlanQuery', () => ({
   useSessionPlanQuery: () => ({ data: { plan: null } }),
   useClearSessionPlanMutation: () => ({ mutate: () => {} }),
@@ -102,7 +101,6 @@ mock.module('@/components/AgentChatView/useOverlayState', () => ({
     sidebarCollapsed: false,
     setSidebarCollapsed: () => {},
     openWorkspaceDialogKey: 0,
-    showTodos: false,
     handleWorkspaceFiles: () => {},
     handleSidebarToggle: () => {},
     handleOpenWorkspaceDialog: () => {},
@@ -111,7 +109,6 @@ mock.module('@/components/AgentChatView/useOverlayState', () => ({
     handleToggleRunPicker: () => {},
     handleToggleScheduler: () => {},
     handleTogglePalette: () => {},
-    handleSetShowTodos: () => {},
     handleToggleFilesPanel: () => {},
     handleOpenTerminal: () => {},
     openLeftDrawer: () => {},

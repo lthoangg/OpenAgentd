@@ -4,7 +4,7 @@ import type { ScriptRunSummary } from '@/api/types'
  * The `script` tool's two text formats (see `appv3/crates/agent/src/tools/script.rs`):
  *
  * - the live output, one line per nested-call event while the script runs:
- *   `▸ 3 grep "TODO"` (started), `✓ 3 41 ms · 11 lines`, `✗ 3 error: …`;
+ *   `▸ 3 shell rg -n TODO` (started), `✓ 3 41 ms · 11 lines`, `✗ 3 error: …`;
  * - the result the model reads and history keeps:
  *   `calls (7, 1.8 s):`, a `→ name target · …` line per call, `output:` and
  *   the logs and return value, then an optional `error: …` and a

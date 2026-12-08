@@ -526,7 +526,7 @@ mod tests {
         assert_eq!(call_target("shell", &json!({"command": "rg -n TODO crates/agent"})), "rg -n TODO crates/agent");
         assert_eq!(call_target("mcp", &json!({"action": "call", "server": "github", "tool": "list_issues"})), "call github/list_issues");
         assert_eq!(call_target("read", &json!({"path": "a.txt"})), "a.txt");
-        assert_eq!(call_target("todo", &json!({})), "");
+        assert_eq!(call_target("schedule", &json!({})), "");
         assert_eq!(call_target("shell", &json!({"command": "x".repeat(100)})).chars().count(), 60);
     }
 

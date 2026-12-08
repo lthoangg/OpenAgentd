@@ -16,7 +16,7 @@ export default async function search({ page, expect, step, newSessionInDemo, sen
     if (await folded.last().isVisible()) await folded.last().click()
     await row(tool, "Expand").last().click()
   }
-  const removed = "Tool 'grep' was removed: search file contents with `shell` instead"
+  const removed = "Tool 'grep' was removed. Search file contents with `shell` instead"
   const finished = page.getByLabel("Transcript").getByText("Stub (chat): the tool finished.")
 
   await step("start a new session in demo", async () => {

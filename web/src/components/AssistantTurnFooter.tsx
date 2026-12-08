@@ -25,7 +25,6 @@ import { useQuestionAwaitsUser } from '@/components/AskUser'
 import { WorkSummaryRow } from '@/components/ReaderTurn'
 import { readerSegments, toolRunSegments, turnChangedFiles } from '@/components/ReaderTurn/segments'
 import { useIsPhone } from '@/hooks/use-is-phone'
-import { todoProgress } from '@/components/ToolResult/TodoListResult'
 import type { ChangedFileInfo } from '@/components/WorkspacePanel/diff-helpers'
 import { TurnFileList } from '@/components/AgentView/TurnFileList'
 import { TurnActionButton } from '@/components/AgentView/TurnActionButton'
@@ -383,18 +382,6 @@ export const AssistantTurn = memo(function AssistantTurn({
     return -1
   }, [reader, blocks])
 
-  // How far the turn's task list is, for the working row.
-  const tasks = useMemo(() => {
-    if (!reader || !turnIsWorking) return null
-    for (let i = blocks.length - 1; i >= 0; i--) {
-      if (blocks[i].type === 'tool' && blocks[i].toolName === 'todo') {
-        const progress = todoProgress(blocks[i].toolResult)
-        if (progress) return progress
-      }
-    }
-    return null
-  }, [reader, turnIsWorking, blocks])
-
   const renderAt = (j: number) => {
     const block = blocks[j]
     const absoluteIdx = startIndex + j
@@ -433,7 +420,6 @@ export const AssistantTurn = memo(function AssistantTurn({
         live={live}
         startedAt={startedAt}
         currentStep={live && lastIndex === blocks.length - 1 ? blocks[lastIndex] : null}
-        tasks={live ? tasks : null}
       >
         <WindowedList keys={work.map((block) => block.id)} cacheKey={pieceKeys[p]} renderRow={(k) => renderAt(segment.indices[k])} />
       </WorkSummaryRow>

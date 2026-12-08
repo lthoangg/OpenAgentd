@@ -2,11 +2,23 @@
 
 Part of the compatibility log. [`REPORT.md`](../REPORT.md) is its index and keeps the section numbers.
 
+## The `todo` tool and the task board are gone (v3.68.0)
+
+- **Removed.** `GET /api/agent/sessions/{id}/todos`.
+- **Tools.** `todo` is no longer offered; `tools.json` lists it under
+  `retired` and drops the `todo_manage` former name. A call fails with
+  `Tool 'todo' was removed. There is no task list: …`.
+- **On disk.** A session's `.todos.json` is left in place and not read.
+- **Model-facing text.** Plan approval, compaction (`<session_plan>` no
+  longer carries `<task_board>` or `status="tasks_finished"`), goal
+  reminders and the goal check no longer mention a task board; compaction
+  writes no `extra.task_board` note.
+
 ## `grep`, `glob` and the `lsp` tool are gone (v3.68.0)
 
 - **Tools.** `grep` and `glob` are no longer offered, and `tools.json` lists
   them under `retired`. A call to either fails with `Tool '<name>' was
-  removed: …`, naming the `shell` command to use instead. The unregistered
+  removed. …`, naming the `shell` command to use instead. The unregistered
   `lsp` navigation tool's code is gone; the post-edit `[LSP Diagnostics]`
   block stays.
 - **Transcripts.** Old `grep`, `glob` and `lsp` rows keep their stored

@@ -85,8 +85,8 @@ describe('applyCacheInvalidations — working-tree diffs', () => {
       { kind: 'coding_workspace_paths', workspace: WS, paths: ['a'] },
       { kind: 'coding_workspace_paths', workspace: WS, paths: ['b', 'a'] },
       { kind: 'coding_workspace_paths', workspace: WS, paths: ['c'] },
-      { kind: 'todos', sessionId: 's1' },
-      { kind: 'todos', sessionId: 's1' },
+      { kind: 'plan', sessionId: 's1' },
+      { kind: 'plan', sessionId: 's1' },
     ])
 
     for (const queryKey of [
@@ -94,7 +94,7 @@ describe('applyCacheInvalidations — working-tree diffs', () => {
       queryKeys.coding.files(WS),
       queryKeys.coding.status(WS),
       queryKeys.coding.fileDiff(WS, 'a'),
-      queryKeys.todos('s1'),
+      queryKeys.plan('s1'),
     ]) {
       expect(keys.filter((k) => k === key(queryKey))).toHaveLength(1)
     }

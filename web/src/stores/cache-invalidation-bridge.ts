@@ -45,9 +45,6 @@ export function applyCacheInvalidations(
       case 'scheduler':
         invalidate(queryKeys.scheduler.list())
         break
-      case 'todos':
-        invalidate(queryKeys.todos(event.sessionId))
-        break
       case 'plan':
         invalidate(queryKeys.plan(event.sessionId))
         break

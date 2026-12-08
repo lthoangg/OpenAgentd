@@ -16,7 +16,6 @@ pub mod read;
 pub mod shell;
 mod shell_env;
 pub mod shell_snapshot;
-pub mod todo;
 pub mod web;
 pub mod web_search;
 pub mod worktree_folder;
@@ -316,10 +315,7 @@ const TOOL_ALIASES: &[(&str, &str)] = &[
     ("view", "read"),
     ("find", "shell"),
     ("search", "shell"),
-    ("todos", "todo"),
-    ("todo_write", "todo"),
     ("load_skill", "skill"),
-    ("todo_manage", "todo"),
     ("schedule_task", "schedule"),
     ("send_to_workspace", "team"),
     ("workspace", "team"),
@@ -368,8 +364,10 @@ pub fn resolve_tool_alias(tools: &ToolSet, name: &str, raw_args: &str) -> Option
 /// Built-in tools that no longer exist, with what to do instead. Older
 /// sessions still call them from their history, and so do scripts.
 const REMOVED_TOOLS: &[(&str, &str)] = &[
-    ("grep", "search file contents with `shell` instead: `rg -n PATTERN DIR` (or `grep -rn`; `Select-String` in PowerShell)."),
-    ("glob", "find files with `shell` instead: `rg --files -g 'GLOB' DIR` (or `find`; `Get-ChildItem -Recurse` in PowerShell)."),
+    ("grep", "Search file contents with `shell` instead: `rg -n PATTERN DIR` (or `grep -rn`; `Select-String` in PowerShell)."),
+    ("glob", "Find files with `shell` instead: `rg --files -g 'GLOB' DIR` (or `find`; `Get-ChildItem -Recurse` in PowerShell)."),
+    ("todo", "There is no task list: work through the steps in order and say in your reply which one you are on."),
+    ("todo_manage", "There is no task list: work through the steps in order and say in your reply which one you are on."),
 ];
 
 /// `Tool 'x' not found.`, plus the tool the model most likely meant and the
@@ -378,7 +376,7 @@ const REMOVED_TOOLS: &[(&str, &str)] = &[
 pub fn unknown_tool_message(tools: &ToolSet, name: &str) -> String {
     let names = tools.names();
     let mut msg = match REMOVED_TOOLS.iter().find(|(n, _)| *n == name) {
-        Some((_, instead)) => format!("Tool '{name}' was removed: {instead}"),
+        Some((_, instead)) => format!("Tool '{name}' was removed. {instead}"),
         None => format!("Tool '{name}' not found."),
     };
     if let Some(g) = intended_tool(tools, name).filter(|_| !msg.contains("was removed")) {
@@ -501,31 +499,33 @@ mod tests {
     /// model most likely meant and the ones it can call.
     #[tokio::test]
     async fn unknown_tool_error_suggests_the_intended_tool() {
-        let set = named(&["read", "shell", "patch", "todo", "skill"]);
+        let set = named(&["read", "shell", "patch", "schedule", "skill"]);
         let d = tempfile::tempdir().unwrap();
         let run = |name: &'static str| {
             let (set, ctx) = (set.clone(), ctx(d.path()));
             async move { execute(&set, &ctx, name, "{}").await.unwrap().text }
         };
-        assert_eq!(run("bash").await, "Error: Tool 'bash' not found. Did you mean 'shell'? Available tools: read, shell, patch, todo, skill.");
-        assert!(run("mcp_Todo_manage").await.contains("Did you mean 'todo'?"));
+        assert_eq!(run("bash").await, "Error: Tool 'bash' not found. Did you mean 'shell'? Available tools: read, shell, patch, schedule, skill.");
+        assert!(run("mcp_Schedule").await.contains("Did you mean 'schedule'?"));
         assert!(run("Read").await.contains("Did you mean 'read'?"));
         assert!(run("load_skill").await.contains("Did you mean 'skill'?"));
-        assert_eq!(run("teleport").await, "Error: Tool 'teleport' not found. Available tools: read, shell, patch, todo, skill.");
+        assert_eq!(run("teleport").await, "Error: Tool 'teleport' not found. Available tools: read, shell, patch, schedule, skill.");
     }
 
-    /// `grep` and `glob` are gone; a call from an old session's history or a
-    /// script says so and names the shell command to use instead.
+    /// `grep`, `glob` and `todo` are gone; a call from an old session's
+    /// history or a script says so and what to do instead.
     #[tokio::test]
     async fn a_removed_tool_says_what_replaces_it() {
         let set = named(&["read", "shell"]);
         let d = tempfile::tempdir().unwrap();
         let grep = execute(&set, &ctx(d.path()), "grep", r#"{"pattern": "x"}"#).await.unwrap().text;
-        assert!(grep.starts_with("Error: Tool 'grep' was removed: search file contents with `shell` instead: `rg -n"), "{grep}");
+        assert!(grep.starts_with("Error: Tool 'grep' was removed. Search file contents with `shell` instead: `rg -n"), "{grep}");
         assert!(!grep.contains("Did you mean"), "{grep}");
         let glob = execute(&set, &ctx(d.path()), "glob", "{}").await.unwrap().text;
-        assert!(glob.contains("was removed: find files with `shell` instead"), "{glob}");
+        assert!(glob.contains("was removed. Find files with `shell` instead"), "{glob}");
         assert!(glob.ends_with("Available tools: read, shell."), "{glob}");
+        let todo = execute(&set, &ctx(d.path()), "todo", "{}").await.unwrap().text;
+        assert!(todo.starts_with("Error: Tool 'todo' was removed. There is no task list"), "{todo}");
     }
 
     fn real_tools() -> ToolSet {
@@ -533,7 +533,6 @@ mod tests {
         set.add(Arc::new(read::ReadTool));
         set.add(Arc::new(shell::ShellTool));
         set.add(Arc::new(patch::PatchTool));
-        set.add(Arc::new(todo::TodoTool));
         set
     }
 
@@ -555,7 +554,6 @@ mod tests {
         let set = real_tools();
         assert_eq!(resolve_tool_alias(&set, "str_replace", r#"{"path": "a", "old_string": "x", "new_string": "y"}"#), None);
         assert_eq!(resolve_tool_alias(&set, "edit", r#"{"file_path": "a"}"#), None);
-        assert_eq!(resolve_tool_alias(&set, "todo_write", r#"{"todos": []}"#), None);
         assert_eq!(resolve_tool_alias(&set, "bash", "{}"), None, "shell requires command");
         assert_eq!(resolve_tool_alias(&set, "bash", "not json"), None);
         assert_eq!(resolve_tool_alias(&set, "teleport", "{}"), None);
@@ -574,19 +572,13 @@ mod tests {
     /// history; the error points it to the new one.
     #[tokio::test]
     async fn a_former_tool_name_points_to_its_new_name() {
-        let set = named(&["todo", "schedule", "team", "plan", "browser"]);
+        let set = named(&["schedule", "team", "plan", "browser"]);
         let d = tempfile::tempdir().unwrap();
-        for (old, new) in [
-            ("todo_manage", "todo"),
-            ("schedule_task", "schedule"),
-            ("send_to_workspace", "team"),
-            ("workspace", "team"),
-            ("delegate", "team"),
-            ("submit_plan", "plan"),
-            ("preview", "browser"),
-        ] {
+        for (old, new) in
+            [("schedule_task", "schedule"), ("send_to_workspace", "team"), ("workspace", "team"), ("delegate", "team"), ("submit_plan", "plan"), ("preview", "browser")]
+        {
             let text = execute(&set, &ctx(d.path()), old, "{}").await.unwrap().text;
-            assert_eq!(text, format!("Error: Tool '{old}' not found. Did you mean '{new}'? Available tools: todo, schedule, team, plan, browser."));
+            assert_eq!(text, format!("Error: Tool '{old}' not found. Did you mean '{new}'? Available tools: schedule, team, plan, browser."));
         }
     }
 

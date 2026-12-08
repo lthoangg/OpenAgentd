@@ -22,7 +22,6 @@ import { LspDiagnosticsView, parseLspDiagnostics } from './LspDiagnostics'
 import { ScheduleTaskListResult } from './ScheduleTaskListResult'
 import { ShellResult } from './ShellResult'
 import { TeamToolResult } from './TeamToolResult'
-import { TodoListResult } from './TodoListResult'
 import { WebSearchResult } from './WebSearchResult'
 
 function ToolResultInner({ toolName: rawName, result, headerAction, onCollapse }: { toolName: string; result: string; headerAction?: ReactNode; onCollapse?: () => void }) {
@@ -41,9 +40,6 @@ function ToolResultInner({ toolName: rawName, result, headerAction, onCollapse }
   }
   if (toolName === 'read') {
     return <FileReadResult result={result} />
-  }
-  if (toolName === 'todo') {
-    return <TodoListResult result={result} />
   }
   if (toolName === 'team') {
     return <TeamToolResult result={result} />

@@ -538,78 +538,8 @@ describe("ToolCall — skill display", () => {
 })
 
 // ---------------------------------------------------------------------------
-// Custom tool display — todo_manage / schedule_task
+// Custom tool display — plan / schedule_task
 // ---------------------------------------------------------------------------
-
-describe("ToolCall — todo_manage display", () => {
-  it("shows create summary and simplified action args", async () => {
-    const user = userEvent.setup()
-    const args = JSON.stringify({
-      actions: [{
-        action: "create",
-        content: "Audit backend tools",
-        status: "pending",
-        priority: "high",
-        assigned_to: "explorer#1",
-        dependencies: ["task_1"],
-      }],
-    })
-    render(<ToolCall name="todo_manage" args={args} done={false} />)
-
-    expectPlainArg(getHeader('todo_manage: add "Audit backend tools"'), 'add "Audit backend tools"')
-    await user.click(screen.getByRole("button"))
-    expect(screen.getByText(/create \[pending\] \(high\).*Audit backend tools/)).toBeTruthy()
-    expect(screen.queryByText(/"actions"/)).toBeNull()
-  })
-
-  it("summarizes batched todo actions without raw JSON", async () => {
-    const user = userEvent.setup()
-    const args = JSON.stringify({
-      actions: [
-        { action: "update", task_id: "task_1", status: "completed" },
-        { action: "claim", task_id: "task_2" },
-      ],
-    })
-    render(<ToolCall name="todo_manage" args={args} done={false} />)
-
-    expectPlainArg(getHeader("todo_manage: 2 actions"), "2 actions")
-    await user.click(screen.getByRole("button"))
-    expect(screen.getByText(/update task_1: status=completed/)).toBeTruthy()
-    expect(screen.getByText(/claim task_2/)).toBeTruthy()
-    expect(screen.queryByText(/"task_id"/)).toBeNull()
-  })
-
-  it("hides redundant read args", async () => {
-    const user = userEvent.setup()
-    const args = JSON.stringify({ actions: [{ action: "read" }] })
-    render(<ToolCall name="todo_manage" args={args} done={false} />)
-
-    expect(getHeader("todo_manage: list")).toBeTruthy()
-    // Nothing to open for a bare read: a plain row, not a button
-    expect(screen.queryByRole("button")).toBeNull()
-    await user.click(screen.getByLabelText("todo_manage (no details)"))
-    expect(screen.queryByText("arguments")).toBeNull()
-  })
-
-  it("shows concise clear summary", async () => {
-    const user = userEvent.setup()
-    const args = JSON.stringify({ actions: [{ action: "clear", status: "finished" }] })
-    render(<ToolCall name="todo_manage" args={args} done={false} />)
-
-    expect(getHeader("todo_manage: clear finished")).toBeTruthy()
-    // A clear carries no args to show, so the row has nothing to open
-    expect(screen.queryByRole("button")).toBeNull()
-    await user.click(screen.getByLabelText("todo_manage (no details)"))
-    expect(screen.queryByText("arguments")).toBeNull()
-  })
-
-  it("reads a bare clear as clearing every todo", () => {
-    const args = JSON.stringify({ actions: [{ action: "clear" }] })
-    render(<ToolCall name="todo_manage" args={args} done={false} />)
-
-    expect(getHeader("todo_manage: clear all")).toBeTruthy()
-  })
-})
 
 describe("ToolCall — plan display", () => {
   it("shows a write as the plan Markdown, under the same target before and after it finishes", async () => {

@@ -1,12 +1,11 @@
 // Calls a `script` makes refresh the panels a direct call would: a nested
-// patch shows in Git and a nested todo on the task board, with the panel
-// already open and no reload, and the turn keeps one script row.
+// patch shows in Git, with the panel already open and no reload, and the
+// turn keeps one script row.
 // Feature notes: ../../features/script.md
 import { readFileSync } from "node:fs"
 
-export default async function scriptEffects({ page, expect, step, phone, newSessionInDemo, send, openInReviewPanel, run, demo, api, sessionId }) {
+export default async function scriptEffects({ page, expect, step, phone, newSessionInDemo, send, openInReviewPanel, run, demo }) {
   const file = `nested-${run}.txt`
-  const task = `task from a script ${run}`
   const finished = page.getByLabel("Transcript").getByText("Stub (chat): the tool finished.")
   const scriptRows = page.getByRole("button", { name: /^(Expand|Collapse) script details/ })
   const folded = page.getByRole("button", { name: "1 script", exact: true })
@@ -43,24 +42,5 @@ export default async function scriptEffects({ page, expect, step, phone, newSess
     if (await folded.isVisible()) await folded.click()
     await expect(scriptRows).toHaveCount(1)
     await expect(page.getByRole("button", { name: /^(Expand|Collapse) patch details/ })).toHaveCount(0)
-  })
-
-  // Desktop: Tasks is a Review panel view. A phone has no Tasks view (the
-  // list stays in the thread, and a script's nested todo shows only as its
-  // code), so there the check is the server's board.
-  await step("open Tasks before the agent plans", async () => {
-    if (phone) return
-    panel = await openInReviewPanel("Tasks", (p) => p.getByText("No tasks yet"))
-  })
-
-  await step("a script adds a task and the board shows it without a reload", async () => {
-    await send(`drive:script await tools.todo({ actions: [{ action: "create", content: "${task}" }] }); return "added";`)
-    await expect(finished).toHaveCount(2)
-    if (phone) {
-      const { todos } = await api("GET", `/agent/sessions/${sessionId()}/todos`)
-      expect(todos.map((t) => t.content)).toContain(task)
-      return
-    }
-    await expect(panel.getByText(task, { exact: true })).toBeVisible()
   })
 }

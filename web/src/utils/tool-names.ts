@@ -4,7 +4,6 @@
  * {@link canonicalToolName} and both render and refresh alike.
  */
 const FORMER_TOOL_NAMES: Record<string, string> = {
-  todo_manage: 'todo',
   schedule_task: 'schedule',
   workspace: 'team',
   send_to_workspace: 'team',

@@ -28,9 +28,6 @@ import {
   mcpArguments,
   shortUrl,
   patchPaths,
-  actionList,
-  formatTodoAction,
-  clearScope,
   formatSchedule,
   planDisplay,
   previewPageActionLabel,
@@ -221,66 +218,6 @@ function getToolDisplayInternal(name: string, parsed: Record<string, unknown>): 
       headerTitle: null,
       formattedArgs: str(parsed, 'content'),
     }
-  }
-
-  // ── todo: the action as the target (`add "Add tests"`, `complete
-  //    task_1`), worded so it reads the same running or finished ─────────
-  if (name === 'todo') {
-    const actions = actionList(parsed)
-    const first = actions[0]
-    const firstAction = first ? str(first, 'action') : null
-    if (actions.length === 1 && firstAction === 'read') {
-      return { header: <Arg>list</Arg>, headerTitle: 'list', formattedArgs: null }
-    }
-    if (actions.length === 1 && firstAction === 'clear') {
-      const header = `clear ${clearScope(first)}`
-      return { header: <Arg>{header}</Arg>, headerTitle: header, formattedArgs: null }
-    }
-    if (actions.length === 1 && firstAction === 'claim') {
-      const taskId = str(first, 'task_id')
-      return {
-        header: <Arg>{taskId ? `claim ${taskId}` : 'claim'}</Arg>,
-        headerTitle: taskId ? `claim ${taskId}` : 'claim',
-        formattedArgs: null,
-      }
-    }
-    if (actions.length === 1 && firstAction === 'delete') {
-      const taskId = str(first, 'task_id')
-      return {
-        header: <Arg>{taskId ? `delete ${taskId}` : 'delete'}</Arg>,
-        headerTitle: taskId ? `delete ${taskId}` : 'delete',
-        formattedArgs: null,
-      }
-    }
-    if (actions.length === 1 && firstAction === 'create') {
-      const content = str(first, 'content')
-      const truncated = content ? trunc(content) : null
-      return {
-        header: <Arg>{truncated ? `add "${truncated}"` : 'add'}</Arg>,
-        headerTitle: truncated ? `add "${truncated}"` : 'add',
-        formattedArgs: formatTodoAction(first),
-      }
-    }
-    if (actions.length === 1 && firstAction === 'update') {
-      const taskId = str(first, 'task_id')
-      // Completion is the board's key transition (records the result and
-      // wakes the agent and unblocked tasks) — label it precisely.
-      const isCompleting = str(first, 'status') === 'completed'
-      const verb = isCompleting ? 'complete' : 'update'
-      return {
-        header: <Arg>{taskId ? `${verb} ${taskId}` : verb}</Arg>,
-        headerTitle: taskId ? `${verb} ${taskId}` : verb,
-        formattedArgs: formatTodoAction(first),
-      }
-    }
-    if (actions.length > 1) {
-      return {
-        header: <Arg>{`${actions.length} actions`}</Arg>,
-        headerTitle: `${actions.length} actions`,
-        formattedArgs: actions.map(formatTodoAction).join('\n'),
-      }
-    }
-    return { header: null, headerTitle: null, formattedArgs: null }
   }
 
   // ── schedule: action summary in header, prompt/schedule as args ───

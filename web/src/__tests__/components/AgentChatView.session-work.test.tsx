@@ -23,9 +23,6 @@ mock.module('framer-motion', () => ({
   AnimatePresence: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }))
 mockChatViewModules({
-  '@/queries/useTodosQuery': () => ({
-    useTodosQuery: (sessionId: string | null) => ({ data: { todos: sessionId ? [{ task_id: 't1', content: 'Write the test', status: 'in_progress' }] : [] } }),
-  }),
   '@/queries/useSessionPlanQuery': () => ({
     useSessionPlanQuery: () => ({ data: { plan: '# Ship it' } }),
     useClearSessionPlanMutation: () => ({
@@ -38,7 +35,6 @@ mockChatViewModules({
   '@/queries/useSessionGoalQuery': () => ({
     useSessionGoalQuery: () => ({ data: goal ? { goal } : undefined }),
     useGoalActionMutation: () => ({ mutate: () => {} }),
-    useGoalControls: () => undefined,
   }),
   // Selector-aware on purpose: components read this store as
   // ``useToastStore((s) => s.push)``, so a mock that ignores the selector hands
@@ -87,18 +83,16 @@ beforeEach(() => {
 })
 
 describe("AgentChatView and the session's work", () => {
-  // The task list no longer goes to a header button or a popover: it stays
-  // in the thread. The plan reaches the canvas; Clear plan goes through here.
-  it('renders the chat without handing the task list to the header or the panels', () => {
+  // The plan reaches the canvas; Clear plan goes through here.
+  it('renders the chat with its header and panels', () => {
     render(<AgentChatView sessionId="test-session" workspace="/repo/project" />)
     expect(screen.getByTestId('header').textContent).toBe('header')
     expect(screen.getByTestId('panels')).toBeTruthy()
   })
 
-  it("reads the session's tasks, plan and goal, and clears the plan on the server", () => {
+  it("reads the session's plan and goal, and clears the plan on the server", () => {
     goal = activeGoal
     const { result } = renderHook(() => useSessionWork({ sessionId: 'test-session', workspace: '/repo/project', handleOpenResult: () => {} }))
-    expect(result.current.todos.map((t) => t.content)).toEqual(['Write the test'])
     expect(String(result.current.plan)).toBe('# Ship it')
     expect(result.current.goal?.objective).toBe('Make the suite green')
     act(() => result.current.handleClearPlan())

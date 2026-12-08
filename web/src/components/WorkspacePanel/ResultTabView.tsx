@@ -3,7 +3,7 @@
  * the dock drawer on phones): how the goal's check came out, or what the
  * goal does right now; each line of the objective (the approved plan's Done
  * when), the evidence the agent claimed (its latest ``update_goal`` call),
- * what changed (files, tasks), the plan it runs, how far the goal has got
+ * what changed (files), the plan it runs, how far the goal has got
  * against its limits, what the last check found or why it paused, and Pause,
  * Resume and Clear. It opens by itself when a check ends (``useSessionWork``).
  *
@@ -18,7 +18,7 @@ import { failureToast } from '@/lib/failure-toast'
 import { Target } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useScrollMemory } from '@/hooks/useScrollMemory'
-import type { SessionGoal, SessionPlan, TodoItem } from '@/api/types'
+import type { SessionGoal, SessionPlan } from '@/api/types'
 import { InlineCodeText } from '@/components/InlineCodeText'
 import { Button } from '@/components/ui/button'
 import { Chip, type ChipTone } from '@/components/ui/chip'
@@ -39,7 +39,7 @@ import {
   type GoalSessionState,
   type GoalTone,
 } from '@/lib/goal'
-import { nextTask, planStatus, planStatusTone, type PlanStatus } from '@/lib/plan'
+import { planStatus, planStatusTone, planTitle, type PlanStatus } from '@/lib/plan'
 import { workStatusLabel } from '@/lib/work'
 import { cn } from '@/lib/utils'
 import { formatDurationWords, formatRelativeDate } from '@/utils/format'
@@ -49,7 +49,6 @@ import { useAgentStore } from '@/stores/useAgentStore'
 import { openQuestion } from '@/stores/useAgentStore/question-state'
 import { useSimpleDetail } from '@/stores/useDisplayPrefsStore'
 import { useToastStore } from '@/stores/useToastStore'
-import { planTitle } from '../ActivePlanSection'
 import { LoadError } from '@/components/ui/load-error'
 import { DockLinesSkeleton } from './DockSkeleton'
 
@@ -153,10 +152,9 @@ function GoalPlanSection({ plan, status, label, onOpenPlan }: {
   )
 }
 
-/** The plan section's inputs: the plan and its task board, and how to open it. */
+/** The plan section's inputs: the plan, and how to open it. */
 export interface GoalPlanContext {
   plan: SessionPlan
-  todos: TodoItem[]
   /** Whether the plan's review is open. */
   reviewing: boolean
   onOpenPlan?: () => void
@@ -176,13 +174,7 @@ export function GoalStatusPanel({ goal, session, busy, onAction, plan, evidence 
   changedFiles?: readonly string[]
   onOpenFile?: (path: string) => void
 }) {
-  const baseNow = goalNow(goal, session)
-  const next = plan ? nextTask(plan.todos) : null
-  // While the goal works with nothing else to say, the Now line names the
-  // task its turns point at, as the turn reminders do.
-  const now = baseNow && baseNow.tone === 'active' && !baseNow.note && next
-    ? { ...baseNow, note: `Next task: ${next.content}` }
-    : baseNow
+  const now = goalNow(goal, session)
   // Simple detail says the numbers in words and drops the token count, which
   // nothing limits; Full shows all three, as numbers.
   const simple = useSimpleDetail()
@@ -193,8 +185,6 @@ export function GoalStatusPanel({ goal, session, busy, onAction, plan, evidence 
   const met = goal.status === 'achieved'
   const lines = evidenceItems(goal.objective)
   const title = (plan && planTitle(plan.plan.content)) ?? null
-  const todos = plan?.todos ?? []
-  const done = todos.filter((t) => t.status === 'completed').length
   const files = changedFiles ?? []
   return (
     <div className="flex flex-col gap-4 text-xs" data-goal-panel={goal.status}>
@@ -228,29 +218,27 @@ export function GoalStatusPanel({ goal, session, busy, onAction, plan, evidence 
           </ul>
         </section>
       )}
-      {(files.length > 0 || todos.length > 0) && (
+      {files.length > 0 && (
         <section aria-label="What changed" className="flex flex-col gap-1.5">
           <h3 className="text-xs text-(--color-text-muted)">What changed</h3>
           <p className="text-(--color-text-2)">
-            {[files.length > 0 && `${files.length} ${files.length === 1 ? 'file' : 'files'}`, todos.length > 0 && `${done} of ${todos.length} tasks`].filter(Boolean).join(' · ')}
+            {`${files.length} ${files.length === 1 ? 'file' : 'files'}`}
           </p>
-          {files.length > 0 && (
-            <div className="flex flex-wrap items-center gap-1">
-              {files.slice(0, SHOWN_FILES).map((path) => (
-                <Button key={path} type="button" size="xs" variant="secondary" className="font-mono" disabled={!onOpenFile} onClick={() => onOpenFile?.(path)}>
-                  {path}
-                </Button>
-              ))}
-              {files.length > SHOWN_FILES && <span className="text-meta text-(--color-text-muted)">+{files.length - SHOWN_FILES} more</span>}
-            </div>
-          )}
+          <div className="flex flex-wrap items-center gap-1">
+            {files.slice(0, SHOWN_FILES).map((path) => (
+              <Button key={path} type="button" size="xs" variant="secondary" className="font-mono" disabled={!onOpenFile} onClick={() => onOpenFile?.(path)}>
+                {path}
+              </Button>
+            ))}
+            {files.length > SHOWN_FILES && <span className="text-meta text-(--color-text-muted)">+{files.length - SHOWN_FILES} more</span>}
+          </div>
         </section>
       )}
       {plan && (
         <GoalPlanSection
           plan={plan.plan}
-          status={planStatus(plan.plan, plan.reviewing, { todos: plan.todos, goal })}
-          label={workStatusLabel(plan.plan, plan.reviewing, { todos: plan.todos, goal })}
+          status={planStatus(plan.plan, plan.reviewing, { goal })}
+          label={workStatusLabel(plan.plan, plan.reviewing, { goal })}
           onOpenPlan={plan.onOpenPlan}
         />
       )}
@@ -290,7 +278,6 @@ export interface ResultTabViewProps {
   sessionId: string | null
   /** The session plan; its section sits under the objective. */
   plan?: SessionPlan | null
-  todos?: TodoItem[]
   /** Open the plan in the Plan tab. */
   onOpenPlan?: () => void
   /** The workspace's changed files, for What changed. */
@@ -298,7 +285,7 @@ export interface ResultTabViewProps {
   onOpenFile?: (path: string) => void
 }
 
-export function ResultTabView({ sessionId, plan = null, todos = [], onOpenPlan, changedFiles, onOpenFile }: ResultTabViewProps) {
+export function ResultTabView({ sessionId, plan = null, onOpenPlan, changedFiles, onOpenFile }: ResultTabViewProps) {
   const scrollRef = useScrollMemory(sessionId ? `goal:${sessionId}` : null)
   const { data, isLoading, isError, isFetching, refetch } = useSessionGoalQuery(sessionId)
   const goal = data?.goal && data.goal.status !== 'cleared' ? data.goal : null
@@ -342,7 +329,7 @@ export function ResultTabView({ sessionId, plan = null, todos = [], onOpenPlan, 
               session={session}
               busy={mutation.isPending}
               onAction={onAction}
-              plan={plan ? { plan, todos, reviewing, onOpenPlan } : null}
+              plan={plan ? { plan, reviewing, onOpenPlan } : null}
               evidence={evidence}
               changedFiles={changedFiles}
               onOpenFile={onOpenFile}

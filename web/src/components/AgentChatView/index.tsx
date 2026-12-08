@@ -228,7 +228,6 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
     handleTogglePalette,
     handleSwitchModel,
     handleToggleQuickOpen,
-    handleToggleTasks,
     handleOpenPlan,
     handleOpenSideQuestions,
     handleOpenResult,
@@ -255,7 +254,6 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
   const historyPrompts = useMemo(() => composerHistoryPrompts(leadBlocks), [leadBlocks])
 
   const {
-    todos,
     plan,
     planAwaitingReview,
     handleClearPlan,
@@ -403,7 +401,6 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
     handleOpenHistory: workspace && canOpenGit ? handleOpenHistory : undefined,
     handleSidebarToggle,
     handleToggleRunPicker,
-    handleToggleTasks,
     handleTogglePalette,
     handleToggleQuickOpen,
     handleToggleScheduler,
@@ -412,7 +409,6 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
     handleOpenPlan,
     hasPlan: Boolean(plan),
     planAwaitingReview,
-    hasTasks: todos.length > 0,
     handleOpenPreview: workspace && previewsAvailable() ? handleOpenNewPreview : undefined,
     handleOpenSideQuestions,
     goal: paletteGoal,
@@ -699,7 +695,6 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
               onSendPlanComments={handleSendPlanComments}
               onPostPlanComments={handlePostPlanComments}
               onActiveViewChange={setDockActiveView}
-              todos={todos}
               sessionId={sessionIdState}
               plan={plan}
               onClearPlan={handleClearPlan}

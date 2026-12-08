@@ -66,7 +66,6 @@ fn some(t: impl Tool + 'static) -> Option<ToolRef> {
 
 pub static TOOLS: &[ToolEntry] = &[
     ToolEntry { name: "skill", plan_mode: true, offer: Offer::Always(|| Arc::new(crate::skills::SkillTool)) },
-    ToolEntry { name: "todo", plan_mode: false, offer: Offer::Base(|| Arc::new(appv3_tools::todo::TodoTool)) },
     ToolEntry { name: "schedule", plan_mode: false, offer: Offer::Base(|| Arc::new(crate::scheduler::ScheduleTaskTool)) },
     // Plan mode checks each nested call the script makes, like a direct one.
     ToolEntry { name: "script", plan_mode: true, offer: Offer::Always(|| Arc::new(crate::tools::script::ScriptTool)) },
@@ -176,7 +175,7 @@ mod tests {
         let mut allowed: Vec<&str> = plan_mode_tools().collect();
         allowed.sort();
         assert_eq!(allowed, ["ask_user", "browser", "mcp", "patch", "plan", "read", "script", "shell", "skill", "team", "web_fetch", "web_search"]);
-        assert!(!allowed_in_plan_mode("todo") && !allowed_in_plan_mode("some_custom_tool"));
+        assert!(!allowed_in_plan_mode("schedule") && !allowed_in_plan_mode("some_custom_tool"));
     }
 
     #[test]
@@ -193,13 +192,13 @@ mod tests {
 
     #[test]
     fn every_lead_gets_script_after_the_other_base_tools() {
-        assert_eq!(base_tools().collect::<Vec<_>>(), ["skill", "todo", "schedule", "script"]);
+        assert_eq!(base_tools().collect::<Vec<_>>(), ["skill", "schedule", "script"]);
     }
 
     /// Every built-in tool is always on, in the order agent files used to
     /// list them, so the cached tools block is the one older releases sent.
     #[test]
     fn the_agent_holds_every_built_in_tool_in_a_fixed_order() {
-        assert_eq!(own_tool_names(), ["skill", "todo", "schedule", "script", "patch", "read", "shell", "web_fetch", "web_search"]);
+        assert_eq!(own_tool_names(), ["skill", "schedule", "script", "patch", "read", "shell", "web_fetch", "web_search"]);
     }
 }

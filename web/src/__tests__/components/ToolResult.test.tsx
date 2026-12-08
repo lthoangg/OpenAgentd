@@ -395,110 +395,19 @@ describe("ToolResult — LSP Diagnostics", () => {
 })
 
 // ---------------------------------------------------------------------------
-// todo_manage renderer — structured board-state view
+// An old session's todo call: the tool is gone, its result reads as text
 // ---------------------------------------------------------------------------
 
-describe("ToolResult — todo_manage", () => {
-  const boardResult = [
-    "[task_1] [completed] (high) assigned=executor#1 claimed=executor#1 Write a concurrency haiku",
-    "    instructions: Create haiku.txt and verify it exists.",
-    "    result: Created haiku.txt. Exact text:",
-    "Threads weave in tandem",
-    "[task_2] [pending] (medium) deps=[task_1] assigned=executor#2 Reverse the haiku",
-    "[task_3] [in_progress] (low) claimed=executor#3 Unrelated work",
-  ].join("\n")
-
-  it("renders one row per task with its content", () => {
-    render(<ToolResult toolName="todo_manage" result={boardResult} />)
-    expect(screen.getByText(/Write a concurrency haiku/)).toBeTruthy()
-    expect(screen.getByText(/Reverse the haiku/)).toBeTruthy()
-    expect(screen.getByText(/Unrelated work/)).toBeTruthy()
-  })
-
-  it("shows task ids and status metadata", () => {
-    render(<ToolResult toolName="todo_manage" result={boardResult} />)
-    expect(screen.getByText("task_1")).toBeTruthy()
-    expect(screen.getByText("task_2")).toBeTruthy()
-    expect(screen.getByText(/executor#2/)).toBeTruthy()
-  })
-
-  it("shows dependency metadata", () => {
-    render(<ToolResult toolName="todo_manage" result={boardResult} />)
-    expect(screen.getByText("after task_1")).toBeTruthy()
-    expect(screen.queryByText(/deps: /)).toBeNull()
-  })
-
-  it("orders task meta as status, priority, agent, dependencies, then the task id", () => {
-    render(<ToolResult toolName="todo_manage" result={boardResult} />)
-    const meta = screen.getByText("task_2").parentElement as HTMLElement
-    expect(Array.from(meta.children).map((node) => node.textContent)).toEqual([
-      "To do",
-      "medium",
-      "executor#2",
-      "after task_1",
-      "task_2",
-    ])
-  })
-
-  it("renders instructions and result sub-lines including continuations", () => {
-    render(<ToolResult toolName="todo_manage" result={boardResult} />)
-    expect(screen.getByText(/Create haiku\.txt and verify it exists\./)).toBeTruthy()
-    expect(screen.getByText(/Threads weave in tandem/)).toBeTruthy()
-  })
-
-  it("renders the empty board as an inline empty state: sentence case, no trailing period", () => {
-    render(<ToolResult toolName="todo_manage" result="No todos." />)
-    const title = screen.getByText("No tasks")
-    expect(title.tagName).toBe("H2")
-    // Inline (``fill={false}``): it does not stretch to fill the parent.
-    expect(title.closest("[class*='h-full']")).toBeNull()
-    expect(screen.queryByText("No todos.")).toBeNull()
-  })
-
-  it("renders claim result with outcome line and claimed task card", () => {
-    const claimResult = [
-      "claimed task_1",
-      "[task_1] [in_progress] (high) claimed=executor#1 Write a concurrency haiku",
-      "    instructions: Create haiku.txt and verify it exists.",
-    ].join("\n")
-
-    render(<ToolResult toolName="todo_manage" result={claimResult} />)
-    // The outcome names the task's words first, its id trailing
-    expect(screen.getByText('claimed "Write a concurrency haiku" · task_1')).toBeTruthy()
-    expect(screen.queryByText("claimed task_1")).toBeNull()
-    // …and the task card itself still lists the content and the id
-    expect(screen.getAllByText(/Write a concurrency haiku/).length).toBe(2)
-    expect(screen.getByText("task_1")).toBeTruthy()
-    expect(screen.getByText("high")).toBeTruthy()
-    expect(screen.getByText(/Create haiku\.txt and verify it exists\./)).toBeTruthy()
-  })
-
-  it("renders outcome lines from mutations cleanly", () => {
-    const outcomesResult = [
-      "created task_1, task_2",
-      "cleared 1 completed",
-      "blocked task_3: waiting for task_1",
-    ].join("\n")
-
-    render(<ToolResult toolName="todo_manage" result={outcomesResult} />)
-    expect(screen.getByText("created task_1, task_2")).toBeTruthy()
-    expect(screen.getByText("cleared 1 completed")).toBeTruthy()
-    expect(screen.getByText("blocked task_3: waiting for task_1")).toBeTruthy()
-  })
-
-  it("leaves an outcome line unchanged when its task is not in the list", () => {
-    render(<ToolResult toolName="todo_manage" result={"claimed task_9\n[task_1] [pending] (low) Other work"} />)
-    expect(screen.getByText("claimed task_9")).toBeTruthy()
-  })
-
-  it("tolerates trailing newlines and blank lines", () => {
-    render(<ToolResult toolName="todo_manage" result={boardResult + "\n\n"} />)
-    expect(screen.getByText(/Write a concurrency haiku/)).toBeTruthy()
-  })
-
-  it("falls back to generic text for unparseable results", () => {
-    render(<ToolResult toolName="todo_manage" result="something unexpected" />)
-    expect(screen.getByText("something unexpected")).toBeTruthy()
+describe("ToolResult — an old session's todo call", () => {
+  it("shows the stored board as plain text", () => {
+    const board = "[task_1] [completed] Write the migration\n[task_2] [pending] Wire the endpoint"
+    for (const name of ["todo", "todo_manage"]) {
+      const { unmount } = render(<ToolResult toolName={name} result={board} />)
+      expect(screen.getByText(/Wire the endpoint/)).toBeTruthy()
+      // No board view: no empty state, no status icons, the text as stored.
+      expect(screen.queryByText("No tasks")).toBeNull()
+      unmount()
+    }
   })
 })
 

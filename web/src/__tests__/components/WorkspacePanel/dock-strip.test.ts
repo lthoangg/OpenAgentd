@@ -19,7 +19,7 @@ import {
   syncTerminalTabs,
   type DockStrip,
 } from '@/components/WorkspacePanel/dock-strip'
-import { BROWSER_TAB_ID, PLAN_TAB, REVIEW_TAB, TASKS_TAB, type DockTab } from '@/components/WorkspacePanel/dock-tabs'
+import { BROWSER_TAB_ID, PLAN_TAB, REVIEW_TAB, type DockTab } from '@/components/WorkspacePanel/dock-tabs'
 
 const file = (path: string): DockTab => ({ id: `file:${path}`, type: 'file', title: path, file: { path, name: path, size: 1, mtime: 0, mime: 'text/plain' } })
 const diff = (path: string): DockTab => ({ id: `diff:${path}`, type: 'diff', title: path, path, status: 'M' })
@@ -34,7 +34,7 @@ function withTabs(...tabs: DockTab[]): DockStrip {
 
 describe('the strip', () => {
   it('lists views before documents, whatever the opening order', () => {
-    expect(strip(withTabs(file('a.ts'), REVIEW_TAB, diff('b.ts'), TASKS_TAB))).toEqual(['review', 'tasks', 'file:a.ts', 'diff:b.ts'])
+    expect(strip(withTabs(file('a.ts'), REVIEW_TAB, diff('b.ts'), PLAN_TAB))).toEqual(['review', 'plan', 'file:a.ts', 'diff:b.ts'])
   })
 
   it('opens a new tab after the one on show, and shows it', () => {
@@ -185,5 +185,12 @@ describe('memory', () => {
     const saved = JSON.parse(JSON.stringify(serializeDockStrip(withTabs(REVIEW_TAB))))
     saved.tabs[0].title = 'Git'
     expect(restoreDockStrip(saved)!.tabs[0]).toEqual(REVIEW_TAB)
+  })
+
+  it('drops a remembered Tasks tab, which no longer exists', () => {
+    const saved = { v: 3, tabs: [{ id: 'tasks', type: 'tasks', title: 'Tasks' }, file('x.ts')], active: 'file:x.ts', preview: null }
+    const restored = restoreDockStrip(saved)!
+    expect(restored.tabs.map((tab) => tab.id)).toEqual(['file:x.ts'])
+    expect(restored.active).toBe('file:x.ts')
   })
 })

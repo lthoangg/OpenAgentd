@@ -3,7 +3,6 @@ import { canonicalToolName, isPlanSubmission, opensConfirmation } from '@/utils/
 
 describe('canonicalToolName', () => {
   it('maps former tool names to the current ones', () => {
-    expect(canonicalToolName('todo_manage')).toBe('todo')
     expect(canonicalToolName('schedule_task')).toBe('schedule')
     expect(canonicalToolName('send_to_workspace')).toBe('team')
     expect(canonicalToolName('workspace')).toBe('team')

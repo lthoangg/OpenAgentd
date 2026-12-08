@@ -277,7 +277,7 @@ function AgentLayoutBase() {
 
       // Cache-invalidation bridge: the SSE reducer enqueues domain
       // events on ``cacheInvalidations`` (memory, workspace_files,
-      // scheduler, todos) rather than calling
+      // scheduler, plan) rather than calling
       // ``queryClient.invalidateQueries`` directly, so the store
       // stays free of TanStack imports.  Drain the queue and hand
       // the events to the bridge helper, which owns the mapping.

@@ -1,7 +1,7 @@
-/** Where a session plan stands, read with its task board and the goal that runs it. */
+/** Where a session plan stands, read with the goal that runs it. */
 import { describe, expect, it } from 'bun:test'
-import type { SessionGoal, SessionPlan, TodoItem } from '@/api/types'
-import { nextTask, planStatus, planStatusTone } from '@/lib/plan'
+import type { SessionGoal, SessionPlan } from '@/api/types'
+import { planStatus, planStatusTone, planTitle } from '@/lib/plan'
 
 const PLAN: SessionPlan = {
   content: '# Ship it\n\n## Done when\n\nIt ships.',
@@ -20,8 +20,6 @@ function goal(overrides: Partial<SessionGoal> = {}): SessionGoal {
   }
 }
 
-const task = (task_id: string, status: TodoItem['status']): TodoItem => ({ task_id, content: task_id, status })
-
 describe('planStatus', () => {
   it('reads review, draft, approved and changed since approval from the revisions', () => {
     expect(planStatus(PLAN, true)).toBe('review')
@@ -30,29 +28,14 @@ describe('planStatus', () => {
     expect(planStatus({ ...PLAN, approved_revision: 1 }, false)).toBe('changed')
   })
 
-  it('is done once every task is finished, cancelled ones included', () => {
-    expect(planStatus(PLAN, false, { todos: [task('a', 'completed'), task('b', 'cancelled')] })).toBe('done')
-    expect(planStatus(PLAN, false, { todos: [task('a', 'completed'), task('b', 'pending')] })).toBe('approved')
-    expect(planStatus(PLAN, false, { todos: [] })).toBe('approved')
-  })
-
-  it('follows the goal that runs it rather than the board', () => {
-    const finished = [task('a', 'completed')]
-    expect(planStatus(PLAN, false, { todos: finished, goal: goal() })).toBe('approved')
-    expect(planStatus(PLAN, false, { todos: [task('a', 'pending')], goal: goal({ status: 'achieved' }) })).toBe('done')
+  it('is done once the goal that runs it is achieved, and approved while it runs', () => {
+    expect(planStatus(PLAN, false, { goal: goal() })).toBe('approved')
+    expect(planStatus(PLAN, false, { goal: goal({ status: 'achieved' }) })).toBe('done')
   })
 
   it('ignores a goal with another objective', () => {
     const other = goal({ objective: 'Something else.', status: 'achieved' })
-    expect(planStatus(PLAN, false, { todos: [task('a', 'pending')], goal: other })).toBe('approved')
-  })
-})
-
-describe('nextTask', () => {
-  it('picks the task in progress, else the first pending one', () => {
-    expect(nextTask([task('a', 'pending'), task('b', 'in_progress')])?.task_id).toBe('b')
-    expect(nextTask([task('a', 'completed'), task('b', 'pending'), task('c', 'pending')])?.task_id).toBe('b')
-    expect(nextTask([task('a', 'completed')])).toBeNull()
+    expect(planStatus(PLAN, false, { goal: other })).toBe('approved')
   })
 })
 
@@ -64,5 +47,13 @@ describe('planStatusTone', () => {
     expect(planStatusTone('done')).toBe('success')
     expect(planStatusTone('changed')).toBe('neutral')
     expect(planStatusTone('draft')).toBe('neutral')
+  })
+})
+
+describe('planTitle', () => {
+  it("reads the plan's first `# ` heading, if it has one", () => {
+    expect(planTitle('Intro\n\n# Ship it\n\n## Approach')).toBe('Ship it')
+    expect(planTitle('## Only a section\n\nText')).toBeNull()
+    expect(planTitle('')).toBeNull()
   })
 })

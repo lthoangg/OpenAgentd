@@ -26,7 +26,6 @@ export const CHAT_VIEW_MODULES: Record<string, Factory> = {
     useInfiniteQuery: () => ({ data: undefined, isLoading: false }),
     QueryClientProvider: ({ children }: { children: unknown }) => children,
   }),
-  '@/queries/useTodosQuery': () => ({ useTodosQuery: () => ({ data: { todos: [] } }) }),
   '@/queries/useSessionPlanQuery': () => ({
     useSessionPlanQuery: () => ({ data: { plan: null } }),
     useClearSessionPlanMutation: () => ({ mutate: () => {} }),
@@ -34,7 +33,6 @@ export const CHAT_VIEW_MODULES: Record<string, Factory> = {
   '@/queries/useSessionGoalQuery': () => ({
     useSessionGoalQuery: () => ({ data: undefined }),
     useGoalActionMutation: () => ({ mutate: () => {} }),
-    useGoalControls: () => undefined,
   }),
   '@/queries': () => ({ useProvidersQuery: () => ({ data: { providers: [] } }) }),
   '@/queries/useCommandsQuery': () => ({ useCommandsQuery: () => ({ data: { commands: [] } }) }),

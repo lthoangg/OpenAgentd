@@ -80,7 +80,7 @@ fn recorder() -> &'static Arc<Recorder> {
 }
 
 fn tools() -> Vec<ToolRef> {
-    vec![Arc::new(appv3_agent::tools::script::ScriptTool), Arc::new(appv3_tools::read::ReadTool), Arc::new(appv3_tools::todo::TodoTool)]
+    vec![Arc::new(appv3_agent::tools::script::ScriptTool), Arc::new(appv3_tools::read::ReadTool), Arc::new(appv3_agent::scheduler::ScheduleTaskTool)]
 }
 
 struct Run {
@@ -206,17 +206,17 @@ return counts;
 async fn each_nested_call_tells_the_live_feed_it_ended_without_a_card_of_its_own() {
     let ws = workspace("nested-events");
     let code = r#"
-await tools.todo({ actions: [{ action: "create", content: "from a script" }] });
+await tools.read({ path: "src/a.txt" });
 await tools.read({ path: "src/b.txt" });
 "#;
     let run = turn("nested-events", &ws, "code", &[("s1", "script", &script(code))]).await;
     assert!(!run.result("s1").contains("error:"), "{}", run.result("s1"));
     let nested: Vec<&Value> = run.events.iter().filter(|(e, _)| e == "nested_tool_end").map(|(_, d)| d).collect();
     assert_eq!(nested.len(), 2, "{:?}", run.events);
-    assert_eq!(nested[0]["name"], "todo");
+    assert_eq!(nested[0]["name"], "read");
     assert_eq!(nested[0]["tool_call_id"], "s1.1");
     assert_eq!(nested[0]["agent"], "code");
-    assert!(nested[0]["arguments"].as_str().unwrap_or_default().contains("from a script"), "{}", nested[0]);
+    assert!(nested[0]["arguments"].as_str().unwrap_or_default().contains("src/a.txt"), "{}", nested[0]);
     assert_eq!(nested[1]["name"], "read");
     assert_eq!(nested[1]["tool_call_id"], "s1.2");
     // The script keeps the only card: no tool_start or tool_end for the nested calls.
@@ -228,14 +228,14 @@ await tools.read({ path: "src/b.txt" });
 async fn plan_mode_refuses_a_nested_call_exactly_as_a_direct_one() {
     let ws = workspace("plan");
     let code = r#"
-try { await tools.todo({ actions: [{ action: "read" }] }); } catch (e) { console.log("todo:", e.message); }
+try { await tools.schedule({ action: "list" }); } catch (e) { console.log("schedule:", e.message); }
 console.log("read:", (await tools.read({ path: "src/b.txt" })).includes("TODO three"));
 "#;
-    let run = turn("plan", &ws, "plan", &[("s1", "script", &script(code)), ("d1", "todo", r#"{"actions":[{"action":"read"}]}"#)]).await;
+    let run = turn("plan", &ws, "plan", &[("s1", "script", &script(code)), ("d1", "schedule", r#"{"action":"list"}"#)]).await;
     let direct = run.result("d1");
-    assert_eq!(direct, "Error: Tool 'todo' is unavailable in Plan mode.");
+    assert_eq!(direct, "Error: Tool 'schedule' is unavailable in Plan mode.");
     let text = run.result("s1");
-    assert!(text.contains("todo: Tool 'todo' is unavailable in Plan mode.\nread: true"), "{text}");
+    assert!(text.contains("schedule: Tool 'schedule' is unavailable in Plan mode.\nread: true"), "{text}");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -266,7 +266,7 @@ try { await tools.grep({ pattern: "TODO", directory: "src" }); } catch (e) { con
     let text = run.result("s1");
     assert!(text.contains("read: true\nprefixed: true\n"), "{text}");
     assert!(text.contains("foreign: Tool 'Read' not found. Did you mean 'read'?"), "{text}");
-    assert!(text.contains("removed: Tool 'grep' was removed: search file contents with `shell` instead"), "{text}");
+    assert!(text.contains("removed: Tool 'grep' was removed. Search file contents with `shell` instead"), "{text}");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -491,15 +491,7 @@ return "x".repeat(42000);
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn multimodal_script_masks_stored_secrets_in_parts_text() {
     let ws = workspace("images-mask");
-    appv3_core::credentials::update(|f| {
-        appv3_core::agent_secrets::set(
-            f,
-            "SCRIPT_IMG_TEST_KEY",
-            appv3_core::agent_secrets::Change { value: Some("script_img_mask_val_9182".into()), projects: Some(vec!["*".into()]), source: "chat".into(), ..Default::default() },
-        )
-    })
-    .unwrap()
-    .unwrap();
+    appv3_core::credentials::update(|f| f.secrets.insert("SCRIPT_IMG_TEST_KEY".into(), "script_img_mask_val_9182".into())).unwrap();
     let mut list = tools();
     list.push(Arc::new(FakeShotTool));
     let code = r#"

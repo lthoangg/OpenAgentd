@@ -85,7 +85,7 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
     Since `[v3.32.0]` the plan reads **Done** once its goal is achieved or,
     without a goal, once every task is finished, and approving a plan asks
     the agent for one task per milestone, named after it.
-    Since `[v3.67.0]` approving fills the task board itself, one task per
+    Since `[v3.67.0]` *(deprecated in v3.68.0: there is no task board; an approval tells the agent to work through the plan's steps in order, and compaction always restates the plan)* approving fills the task board itself, one task per
     numbered step under the plan's **Approach** (the first in progress), so
     the Tasks tab shows them at once and the agent only updates their status.
     Open tasks from before a revised plan stay for the agent to reconcile;
@@ -115,8 +115,7 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
     default, two turns in a row without tool calls, or three rejected claims in
     a row. Since `[v3.58.0]` a goal has no token budget: spending tokens never
     pauses it, and the Settings field for one is gone. A rejected
-    claim's reason goes back to the agent. The check also reads the task board,
-    where unfinished tasks need a stated reason, and the runtime's own log of
+    claim's reason goes back to the agent. The check also reads the runtime's own log of
     the commands the goal ran, with their exit codes, and the files it changed,
     so a claim cannot cite a run that failed, never happened, or came before
     later edits. Claiming again with nothing run since a rejection is turned

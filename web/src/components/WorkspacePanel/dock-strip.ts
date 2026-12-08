@@ -4,7 +4,7 @@
  *
  * Editor style: one reusable *preview* tab (italic) that the next file or
  * diff opened from a list replaces, until it is kept (double-click, Keep
- * open, an edit, a move). The strip lists its views (Git, Plan, Tasks…)
+ * open, an edit, a move). The strip lists its views (Git, Plan, Result…)
  * before its documents. Closing the open tab shows the tab used before it,
  * else its right neighbour; that history (``recent``) lasts for the session
  * only. Terminals are tabs like any other.
@@ -236,8 +236,11 @@ export function restoreDockStrip(saved: unknown): DockStrip | null {
   const value = saved as Record<string, unknown>
   if (!Array.isArray(value.tabs) || !value.tabs.every(isTab)) return null
   // A view tab takes today's name, not the one saved with it (the one Git
-  // tab of before is Changes); the Goal tab of before is the Result tab.
-  const tabs = (value.tabs as DockTab[]).map((tab) => (isViewTab(tab) ? viewTab(tab.type) : (tab.type as string) === 'goal' ? RESULT_TAB : tab))
+  // tab of before is Changes); the Goal tab of before is the Result tab, and
+  // the Tasks tab of before is gone.
+  const tabs = (value.tabs as DockTab[])
+    .filter((tab) => (tab.type as string) !== 'tasks')
+    .map((tab) => (isViewTab(tab) ? viewTab(tab.type) : (tab.type as string) === 'goal' ? RESULT_TAB : tab))
   if (value.v === 3) return stripFrom(tabs, tabs.map((tab) => tab.id), value.active, value.preview)
   if (value.v === 2) {
     // Split panes: every pane's tabs in layout order; the focused pane's

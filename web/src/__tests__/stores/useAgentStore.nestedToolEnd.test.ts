@@ -5,7 +5,7 @@ import { resetToolStore } from "@/__tests__/helpers/stores/tool-events"
 /**
  * A ``script`` runs its tool calls without cards of their own; each one
  * that ends sends ``nested_tool_end``. The panels a direct call refreshes
- * (files, Git, todos, schedules) refresh the same way.
+ * (files, Git, schedules) refresh the same way.
  */
 
 function startScript(agent = "lead", id = "s1") {
@@ -48,13 +48,6 @@ describe("useAgentStore — nested_tool_end (calls inside a script)", () => {
     expect(useAgentStore.getState().cacheInvalidations).toEqual([{ kind: "coding_workspace", workspace: "/tmp/proj" }])
   })
 
-  it("refreshes the todo board after a nested todo", () => {
-    resetToolStore({ sessionId: "sess-1" })
-    startScript()
-    nestedEnd("todo", { actions: [{ action: "create", content: "x" }] })
-    expect(useAgentStore.getState().cacheInvalidations).toEqual([{ kind: "todos", sessionId: "sess-1" }])
-  })
-
   it("refreshes the schedule list after a nested schedule", () => {
     resetToolStore({ sessionId: "sess-1" })
     startScript()
@@ -65,14 +58,14 @@ describe("useAgentStore — nested_tool_end (calls inside a script)", () => {
   it("refreshes nothing after a read-only nested call", () => {
     resetToolStore({ sessionId: "sess-1", _workspace: "/tmp/proj" })
     startScript()
-    nestedEnd("grep", { pattern: "TODO" })
+    nestedEnd("read", { path: "a.ts" })
     expect(useAgentStore.getState().cacheInvalidations).toEqual([])
   })
 
   it("leaves the script as the only card, still running", () => {
     resetToolStore({ sessionId: "sess-1", _workspace: "/tmp/proj" })
     startScript()
-    nestedEnd("todo", { actions: [] }, "s1.1")
+    nestedEnd("read", { path: "a.ts" }, "s1.1")
     nestedEnd("shell", { command: "ls" }, "s1.2")
     const tools = toolBlocks()
     expect(tools.map((b) => [b.toolName, b.toolDone ?? false])).toEqual([["script", false]])

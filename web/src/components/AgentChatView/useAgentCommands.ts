@@ -38,8 +38,6 @@ export interface UseAgentCommandsGoal {
 
 interface UseAgentCommandsArgs {
   toggleRunPicker: () => void
-  /** Opens the task list (dock Tasks tab on desktop, popover otherwise). */
-  toggleTasks: () => void
   /** Opens scheduled tasks (dock Schedule tab with a workspace, overlay otherwise). */
   toggleScheduler: () => void
   handleWorkspaceFiles: () => void
@@ -59,14 +57,12 @@ interface UseAgentCommandsArgs {
   /** Desktop with a workspace: split the Review panel's focused pane right (⌘\) or down (⌘⇧\). */
   /** Desktop: find in this session's transcript (⌘F). */
   handleFindInSession?: () => void
-  /** Opens the plan (dock Plan tab, or the task popover without a workspace). */
+  /** Opens the plan (the dock's Plan tab). */
   handleOpenPlan?: () => void
   /** The session has a plan; Open plan is listed only then (or while one waits for review). */
   hasPlan?: boolean
   /** The plan is waiting for the user's review. */
   planAwaitingReview?: boolean
-  /** The agent keeps a task list in this session; Tasks is listed only then. */
-  hasTasks?: boolean
   /** Opens a web preview tab in the review dock (workspace + local backend). */
   handleOpenPreview?: () => void
   /** Once the session exists: reopens its ``/btw`` side questions. */
@@ -94,7 +90,6 @@ function goalCommands(goal: UseAgentCommandsArgs['goal']): Command[] {
 
 export function useAgentCommands({
   toggleRunPicker,
-  toggleTasks,
   toggleScheduler,
   handleWorkspaceFiles,
   handleOpenGit,
@@ -107,7 +102,6 @@ export function useAgentCommands({
   handleOpenPlan,
   hasPlan = false,
   planAwaitingReview = false,
-  hasTasks = false,
   handleOpenPreview,
   handleOpenSideQuestions,
   goal,
@@ -124,11 +118,8 @@ export function useAgentCommands({
     { id: 'new-chat', group: 'Chat', label: 'New chat', description: 'Start a fresh conversation', shortcut: shortcutLabel(KEYS.newSession, os), action: handleNewSession },
     ...goalCommands(goal),
     { id: 'agent-info',       group: 'Chat',    label: 'Model and thinking…', description: 'Model, thinking level and account for the next message', keywords: 'model thinking account key reasoning provider switch', shortcut: shortcutLabel(KEYS.sessionSettings, os), action: toggleRunPicker },
-    // Only what applies here (DESIGN.md, "Where you are decides"): no Tasks
-    // before the agent keeps a list, no Open plan before there is a plan.
-    ...(hasTasks
-      ? [{ id: 'todos', group: 'View' as const, label: 'Tasks', description: "The agent's task list and progress", keywords: 'todos task list progress', action: toggleTasks }]
-      : []),
+    // Only what applies here (DESIGN.md, "Where you are decides"): no Open
+    // plan before there is a plan.
     ...(handleOpenPlan && (hasPlan || planAwaitingReview)
       ? [{
           id: 'open-plan',
@@ -229,5 +220,5 @@ export function useAgentCommands({
     ...(isTauri
       ? [{ id: 'reload-window', group: 'View', label: 'Reload window', description: 'Reload the app UI (the server and running turns are unaffected)', action: () => window.location.reload() }]
       : []),
-  ], [os, isTauri, router, toggleRunPicker, toggleTasks, toggleScheduler, handleWorkspaceFiles, handleOpenGit, handleOpenHistory, handleToggleDockMaximized, handleFindInSession, handleOpenPlan, hasPlan, planAwaitingReview, hasTasks, handleOpenPreview, handleOpenSideQuestions, goal, handleSidebarToggle, handleNewSession, handleOpenTerminal, openSettings, theme, setTheme, readerMode, toggleReaderMode, textSize, setTextSize])
+  ], [os, isTauri, router, toggleRunPicker, toggleScheduler, handleWorkspaceFiles, handleOpenGit, handleOpenHistory, handleToggleDockMaximized, handleFindInSession, handleOpenPlan, hasPlan, planAwaitingReview, handleOpenPreview, handleOpenSideQuestions, goal, handleSidebarToggle, handleNewSession, handleOpenTerminal, openSettings, theme, setTheme, readerMode, toggleReaderMode, textSize, setTextSize])
 }

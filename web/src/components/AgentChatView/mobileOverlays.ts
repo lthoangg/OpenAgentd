@@ -2,7 +2,7 @@
  * mobileOverlays — the single-overlay rule for the mobile chat layout.
  *
  * On mobile every large surface (session sidebar, workspace panel,
- * session settings, scheduler, todos, files panel,
+ * session settings, scheduler, files panel,
  * command palette) is a full-screen or near-full-screen overlay. Two open
  * at once is always a layering bug, so opening any one closes the rest.
  *
@@ -15,7 +15,6 @@
 export type MobileOverlay =
   | 'sidebar'
   | 'workspace-panel'
-  | 'todos'
   | 'files'
   | 'scheduler'
   | 'capabilities'
@@ -26,7 +25,6 @@ const DRAWER_OVERLAYS: MobileOverlay[] = ['sidebar', 'workspace-panel']
 
 const ALL_OVERLAYS: MobileOverlay[] = [
   ...DRAWER_OVERLAYS,
-  'todos',
   'files',
   'scheduler',
   'capabilities',

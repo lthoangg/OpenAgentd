@@ -129,7 +129,6 @@ export const queryKeys = {
     all: () => ['scheduler'] as const,
     list: () => ['scheduler', 'list'] as const,
   },
-  todos: (sessionId: string) => ['todos', sessionId] as const,
   plan: (sessionId: string) => ['plan', sessionId] as const,
   /** A session's newest goal (``session_goal`` events write it in place). */
   goal: (sessionId: string) => ['goal', sessionId] as const,

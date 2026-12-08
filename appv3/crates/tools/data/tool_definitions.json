@@ -210,67 +210,6 @@
       }
     }
   },
-  "todo": {
-    "type": "function",
-    "function": {
-      "name": "todo",
-      "description": "Track work of 3 or more steps as a task list and keep it current: at most one task in_progress, and mark each completed as soon as it is verified. Batch several actions in one call, and send it alongside your next tool call, not in a response of its own.",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "actions": {
-            "description": "Actions, applied in order.",
-            "items": {
-              "description": "One action on the task list.",
-              "properties": {
-                "action": {
-                  "description": "What to do; 'read' returns the list.",
-                  "enum": [
-                    "create",
-                    "update",
-                    "delete",
-                    "read",
-                    "clear"
-                  ],
-                  "type": "string"
-                },
-                "task_id": {
-                  "type": "string",
-                  "default": null,
-                  "description": "[update, delete] The task's id, e.g. 'task_1'."
-                },
-                "content": {
-                  "type": "string",
-                  "default": null,
-                  "description": "[create, update] The task's title; omit on update to keep it."
-                },
-                "status": {
-                  "enum": [
-                    "pending",
-                    "in_progress",
-                    "completed",
-                    "cancelled",
-                    "finished"
-                  ],
-                  "type": "string",
-                  "default": null,
-                  "description": "'pending', 'in_progress' (at most one), 'completed' (verified) or 'cancelled'. [clear] Omit to remove every task, or remove only the tasks in this state ('finished': completed and cancelled)."
-                }
-              },
-              "required": [
-                "action"
-              ],
-              "type": "object"
-            },
-            "type": "array"
-          }
-        },
-        "required": [
-          "actions"
-        ]
-      }
-    }
-  },
   "web_search": {
     "type": "function",
     "function": {

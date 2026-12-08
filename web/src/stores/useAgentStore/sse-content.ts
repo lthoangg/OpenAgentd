@@ -17,7 +17,6 @@ import {
   FS_MUTATING_TOOLS,
   PLAN_MUTATING_TOOLS,
   SCHEDULER_MUTATING_TOOLS,
-  TODO_MUTATING_TOOLS,
   ensureAgent,
   extractToolPaths,
 } from './helpers'
@@ -249,7 +248,7 @@ export function onToolEnd(set: StoreSet, get: StoreGet, d: Record<string, unknow
   const block = FS_MUTATING_TOOLS.has(toolName)
     ? stream?.currentBlocks.find(matchesEndedTool) ?? stream?.blocks.find(matchesEndedTool)
     : undefined
-  queueToolEndInvalidations(set, get, toolName, block?.toolArgs, result)
+  queueToolEndInvalidations(set, get, toolName, block?.toolArgs)
 }
 
 /**
@@ -259,7 +258,7 @@ export function onToolEnd(set: StoreSet, get: StoreGet, d: Record<string, unknow
 export function onNestedToolEnd(set: StoreSet, get: StoreGet, d: Record<string, unknown>) {
   const toolName = d.name as string
   if (!toolName) return
-  queueToolEndInvalidations(set, get, toolName, typeof d.arguments === 'string' ? d.arguments : undefined, undefined)
+  queueToolEndInvalidations(set, get, toolName, typeof d.arguments === 'string' ? d.arguments : undefined)
 }
 
 /** The caches a finished ``toolName`` call with ``toolArgs`` made stale. */
@@ -268,7 +267,6 @@ function queueToolEndInvalidations(
   get: StoreGet,
   toolName: string,
   toolArgs: string | undefined,
-  result: string | undefined,
 ) {
   const events: CacheInvalidation[] = []
   if (FS_MUTATING_TOOLS.has(toolName)) {
@@ -293,15 +291,9 @@ function queueToolEndInvalidations(
   if (SCHEDULER_MUTATING_TOOLS.has(tool)) {
     events.push({ kind: 'scheduler' })
   }
-  if (TODO_MUTATING_TOOLS.has(tool)) {
-    const sid = get().sessionId
-    if (sid) events.push({ kind: 'todos', sessionId: sid })
-  }
   if (PLAN_MUTATING_TOOLS.has(toolName)) {
     const sid = get().sessionId
     if (sid) events.push({ kind: 'plan', sessionId: sid })
-    // Starting a new plan drops the finished tasks from the board.
-    if (sid && typeof result === 'string' && result.startsWith('Started a new plan')) events.push({ kind: 'todos', sessionId: sid })
   }
   if (tool === 'team') {
     const sid = get().sessionId

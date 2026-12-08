@@ -40,7 +40,7 @@ use appv3_core::runtime_settings::{self as rs, GoalSettings, MAX_GOAL_MAX_TURNS}
 use appv3_db::codec::{db_id, json_col};
 use appv3_db::{self as db, DbPool, NewMessage, SessionGoal, GOAL_ACHIEVED, GOAL_CLEARED, GOAL_PAUSED};
 use appv3_providers::AssistantMessage;
-use appv3_tools::{denied, todo};
+use appv3_tools::denied;
 use async_trait::async_trait;
 use serde_json::{json, Map, Value};
 use state::GoalEvent;
@@ -120,30 +120,20 @@ pub fn note_text(objective: &str, allow_questions: bool) -> String {
 pub struct PlanWork {
     /// The plan file, as tool results name it.
     pub plan: Option<String>,
-    /// The task in progress, else the first pending one.
-    pub next_task: Option<String>,
-    /// The task board, one task per line; empty without tasks.
-    pub board: String,
     /// What a reminder says about the session's background commands still
     /// running; `None` when none is.
     pub running_commands: Option<String>,
 }
 
-/// The plan and task board of `session_id`, read from its artifacts, and its
-/// background commands still running.
+/// The plan of `session_id`, read from its artifacts, and its background
+/// commands still running.
 pub fn plan_work(session_id: &str) -> PlanWork {
     PlanWork { running_commands: crate::background_commands::reminder_line(session_id), ..plan_work_in(&denied::session_artifacts_dir(Some(session_id))) }
 }
 
 /// [`plan_work`] for the session whose artifacts dir is `dir`.
 fn plan_work_in(dir: &std::path::Path) -> PlanWork {
-    let plan = crate::plan::sync(dir).map(|d| d.display_path());
-    let store = todo::load_store(&todo::todos_path(dir));
-    let items = store["items"].as_array().cloned().unwrap_or_default();
-    let with = |s: &str| items.iter().find(|i| i["status"].as_str() == Some(s));
-    let next_task = with("in_progress").or_else(|| with("pending")).and_then(|i| i["content"].as_str()).map(String::from);
-    let board = if items.is_empty() { String::new() } else { todo::format_items(&items) };
-    PlanWork { plan, next_task, board, running_commands: None }
+    PlanWork { plan: crate::plan::sync(dir).map(|d| d.display_path()), running_commands: None }
 }
 
 /// The message that starts continuation turn `turn`.
@@ -159,9 +149,6 @@ pub fn reminder_text(goal: &SessionGoal, turn: i64, resumed: bool, work: &PlanWo
     }
     if let Some(p) = &work.plan {
         line(&crate::prompts::s("goal_reminder_plan").replace("{path}", &fence(p, &REMINDER_TAGS)));
-    }
-    if let Some(t) = &work.next_task {
-        line(&crate::prompts::s("goal_reminder_next_task").replace("{task}", &fence(t, &REMINDER_TAGS)));
     }
     if let Some(c) = &work.running_commands {
         line(c);

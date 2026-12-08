@@ -4,11 +4,11 @@
 //! A `complete` claim is checked by one extra model request over the
 //! session's own history and request frame, plus a hidden `<goal_check>`
 //! message with the objective, the claimed evidence, the [`runtime_log`] of
-//! what actually ran, and the task board. The verdict goes on the goal row;
+//! what actually ran. The verdict goes on the goal row;
 //! nothing of the check is saved to the transcript.
 
 use super::state::{CheckEvent, GoalEvent};
-use super::{end, fence, pause, plan_work, publish, reason, save, spent, GOAL_NOTE_KEY, GOAL_TURN_KEY, MAX_CHECK_FAILURES, MAX_REJECTED_CLAIMS};
+use super::{end, fence, pause, publish, reason, save, spent, GOAL_NOTE_KEY, GOAL_TURN_KEY, MAX_CHECK_FAILURES, MAX_REJECTED_CLAIMS};
 use crate::hooks::otel::{set_usage_span_attributes, GOAL_ID_ATTR, WORKSPACE_ATTR};
 use crate::session::AgentSession;
 use crate::streaming::{fit_request_images, merge_consecutive_user_messages, ModelError, RetryItem, RetryStream};
@@ -29,16 +29,12 @@ const CHECK_TIMEOUT: Duration = Duration::from_secs(300);
 /// slip back into the agent's role); a second miss is a failed check.
 const CHECK_ATTEMPTS: usize = 2;
 /// The hidden message that asks the completion check for a verdict.
-/// `log` is the [`runtime_log`], fenced already; `board` the task board.
-pub(super) fn check_text(objective: &str, evidence: &str, log: &str, board: &str) -> String {
+/// `log` is the [`runtime_log`], fenced already.
+pub(super) fn check_text(objective: &str, evidence: &str, log: &str) -> String {
     let (objective, evidence) = (fence(objective.trim(), &CHECK_TAGS), fence(evidence.trim(), &CHECK_TAGS));
-    let tasks = if board.trim().is_empty() { NO_TASKS.to_string() } else { fence(board.trim(), &CHECK_TAGS) };
     let notes = crate::prompts::s("runtime_notes");
-    fill(crate::prompts::s("goal_check"), &[("objective", &objective), ("evidence", &evidence), ("log", log), ("tasks", &tasks), ("runtime_notes", notes)])
+    fill(crate::prompts::s("goal_check"), &[("objective", &objective), ("evidence", &evidence), ("log", log), ("runtime_notes", notes)])
 }
-
-/// The check's task board when the agent tracked no tasks.
-pub(super) const NO_TASKS: &str = "No tasks were tracked.";
 
 /// `template` with each `{key}` of `values` filled in one pass, so text put
 /// in (an objective, evidence, a command) is never filled in turn.
@@ -64,7 +60,7 @@ fn fill(template: &str, values: &[(&str, &str)]) -> String {
 }
 
 /// Tags of the check message that text inserted into it must not open or close.
-const CHECK_TAGS: [&str; 5] = ["goal_check", "claimed_evidence", "objective", "runtime_log", "task_board"];
+const CHECK_TAGS: [&str; 4] = ["goal_check", "claimed_evidence", "objective", "runtime_log"];
 /// [`spent`] from a provider reply's usage (the completion check).
 fn call_tokens(u: &Usage) -> i64 {
     spent(u.prompt_tokens, u.cached_tokens.unwrap_or(0), u.completion_tokens)
@@ -108,7 +104,7 @@ const REJECTED_PREFIX: &str = "The check did not accept the claim:";
 /// message. Ending on the claim's words keeps the check a request of its
 /// own: merged into the user's last message, a model can read it as more of
 /// the task and answer that instead.
-pub(super) fn check_messages(system_prompt: &str, history: &[ChatMessage], objective: &str, evidence: &str, log: &str, board: &str) -> Vec<ChatMessage> {
+pub(super) fn check_messages(system_prompt: &str, history: &[ChatMessage], objective: &str, evidence: &str, log: &str) -> Vec<ChatMessage> {
     let cut = history.iter().rposition(|m| matches!(m, ChatMessage::Assistant(_))).unwrap_or(history.len());
     let claim_text = match history.get(cut) {
         Some(ChatMessage::Assistant(AssistantMessage { content: Some(c), .. })) if !c.trim().is_empty() => Some(c.trim().to_string()),
@@ -125,7 +121,7 @@ pub(super) fn check_messages(system_prompt: &str, history: &[ChatMessage], objec
         None if after_user => msgs.push(ChatMessage::assistant(CLAIM_STAND_IN)),
         None => {}
     }
-    msgs.push(ChatMessage::user(check_text(objective, evidence, log, board)));
+    msgs.push(ChatMessage::user(check_text(objective, evidence, log)));
     merge_consecutive_user_messages(msgs)
 }
 
@@ -551,8 +547,7 @@ impl AgentSession {
         };
         let label = model.clone().unwrap_or_else(|| "goal_check".into());
         let log = runtime_log(history, &goal.id);
-        let board = plan_work(sid).board;
-        let messages = fit_request_images(check_messages(&frame.system_prompt, history, &goal.objective, evidence, &log, &board), &label).await;
+        let messages = fit_request_images(check_messages(&frame.system_prompt, history, &goal.objective, evidence, &log), &label).await;
         let tools = if frame.tool_defs.is_empty() { None } else { Some(frame.tool_defs.as_slice()) };
         let mut kwargs = Kwargs::new();
         if crate::streaming::routes_by_session(provider.provider_name()) {

@@ -1,4 +1,4 @@
-// Sessions, messages, history pages, transcript blocks, todos, plans and goals.
+// Sessions, messages, history pages, transcript blocks, plans and goals.
 import type { PendingQuestionResponse } from '../question-types'
 
 /** ``DELETE /sessions/{id}?remove_worktree=true``: what became of its worktree. */
@@ -279,16 +279,6 @@ export interface ContentBlock {
   timestamp?: Date
   /** File attachments (images, documents, etc.) — for user blocks */
   attachments?: MessageAttachment[]
-}
-
-export interface TodoItem {
-  task_id: string
-  content: string
-  status: 'pending' | 'in_progress' | 'completed' | 'cancelled'
-}
-
-export interface TodosResponse {
-  todos: TodoItem[]
 }
 
 /** The session plan the lead writes with the ``plan`` tool; v3 only. */

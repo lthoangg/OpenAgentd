@@ -91,7 +91,6 @@ export function readerSegments(blocks: readonly ContentBlock[], awaitsUser: Awai
   // Messages from ``shell`` that end the turn: shown, not folded.
   let end = blocks.length
   while (end > 0 && isShellNote(blocks[end - 1])) end--
-  // A task list folds with the work; the working row carries "Tasks N of M".
   const works = (index: number) => isWork(blocks[index], awaitsUser)
   let lastWork = -1
   for (let i = end - 1; i >= 0 && lastWork < 0; i--) if (works(i)) lastWork = i
@@ -156,6 +155,7 @@ export const STEP_KIND: Record<string, StepKind> = {
   patch: 'edits',
   plan: 'plans',
   submit_plan: 'plans',
+  // Retired, but old transcripts hold it.
   todo: 'plans',
   schedule: 'plans',
   ask_user: 'questions',

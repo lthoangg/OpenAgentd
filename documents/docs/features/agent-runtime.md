@@ -403,7 +403,7 @@ executes tools, manages its task list, and inspects workspace repositories.
   customized tuning. Profile-scoped tools for member agents, which filtered out
   lead-only tools and supplied fallback toolsets for them, are gone *(deprecated
   in v3.67.0: agent profiles are removed; a copy has its sender's tools)*.
-- **Clean taskboard checklist** `[v1.127.0, updated v2.1.0]` — the todo taskboard
+- **Clean taskboard checklist** `[v1.127.0, updated v2.1.0]` *(deprecated in v3.68.0: the `todo` tool and its task board are gone)* — the todo taskboard
   serves as a flat, user-readable checklist of tasks and statuses (`pending`,
   `in_progress`, `completed`, `cancelled`). A `clear` without a status empties
   the board, so a new plan no longer inherits the unfinished tasks of an
@@ -561,3 +561,12 @@ executes tools, manages its task list, and inspects workspace repositories.
  v3.68.0: no `agents/code.md` is created)* — application startup creates the
  editable runtime configuration directly from code. No separate initialization command or
  downloaded template bundle is required, and existing user files are preserved.
+- **No task list** `[v3.68.0]` — the `todo` tool, the task board and
+  everything drawn from it are gone: the Tasks tab and popover, the
+  "Tasks 2 of 5" progress line, the task count in the Result tab, the plan's
+  "All tasks done · checking" status, and the task board in compaction notes,
+  goal reminders and the goal's completion check. Approving a plan tells the
+  agent to work through its steps in order, verifying each, and compaction
+  restates the plan in full. A `todo` call from an older session fails with
+  a note saying there is no task list, and its row reads as any other
+  tool's; a session's `.todos.json` is left on disk and not read.

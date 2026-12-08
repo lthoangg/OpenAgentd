@@ -11,18 +11,18 @@ import { DockOpenMenu } from '@/components/WorkspacePanel/DockOpenMenu'
 afterEach(cleanup)
 
 const run = () => {}
-const everything = { onOpenChanges: run, onOpenHistory: run, onOpenPlan: run, onOpenResult: run, onOpenTasks: run, onOpenSideQuestions: run, onOpenSchedule: run, onOpenTerminal: run, onOpenPreview: run, onOpenFile: run }
+const everything = { onOpenChanges: run, onOpenHistory: run, onOpenPlan: run, onOpenResult: run, onOpenSideQuestions: run, onOpenSchedule: run, onOpenTerminal: run, onOpenPreview: run, onOpenFile: run }
 
 describe('dockOpenItems', () => {
   it('lists views, then tools', () => {
     expect(dockOpenItems('macos', everything).map((row) => row.label)).toEqual([
-      'Changes', 'History', 'Plan', 'Result', 'Tasks', 'Side questions', 'Automations', 'Terminal', 'Browser', 'Find file…',
+      'Changes', 'History', 'Plan', 'Result', 'Side questions', 'Automations', 'Terminal', 'Browser', 'Find file…',
     ])
   })
 
   it('leads with files, preview and terminal where there is no Git', () => {
-    const rows = dockOpenItems('macos', { onOpenTasks: run, onOpenSchedule: run, onOpenTerminal: run, onOpenPreview: run, onOpenFile: run }, new Set(), {}, { toolsFirst: true })
-    expect(rows.map((row) => row.label)).toEqual(['Find file…', 'Browser', 'Terminal', 'Tasks', 'Automations'])
+    const rows = dockOpenItems('macos', { onOpenPlan: run, onOpenSchedule: run, onOpenTerminal: run, onOpenPreview: run, onOpenFile: run }, new Set(), {}, { toolsFirst: true })
+    expect(rows.map((row) => row.label)).toEqual(['Find file…', 'Browser', 'Terminal', 'Plan', 'Automations'])
   })
 
   it('drops a row whose handler is missing', () => {

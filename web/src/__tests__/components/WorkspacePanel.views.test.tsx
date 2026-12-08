@@ -1,5 +1,5 @@
 /**
- * Review dock view tabs — the desktop Tasks and Schedule tabs.
+ * Review dock view tabs — the desktop Plan, side questions and Schedule tabs.
  *
  * The shell asks the dock to open a view through a keyed request that stays
  * pending until the dock reports it took it up (``dock-requests-state``),
@@ -14,7 +14,7 @@ import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useGitPanelStore } from '@/stores/useGitPanelStore'
 import { _resetTerminalStoreForTests, useTerminalStore } from '@/stores/useTerminalStore'
-import type { ScheduledTaskResponse, SessionPlan, TodoItem } from '@/api/types'
+import type { ScheduledTaskResponse, SessionPlan } from '@/api/types'
 import type { DockView, DockViewRequest } from '@/components/WorkspacePanel/dock-tabs'
 import { useDockHost } from './dock-request-host'
 
@@ -51,11 +51,6 @@ const TASK: ScheduledTaskResponse = {
   updated_at: '2026-01-01T00:00:00Z',
 } as unknown as ScheduledTaskResponse
 
-const TODOS: TodoItem[] = [
-  { task_id: '1', content: 'Write the migration', status: 'completed' },
-  { task_id: '2', content: 'Wire the endpoint and update every caller that reads the legacy field', status: 'in_progress' },
-]
-
 beforeEach(() => {
   _resetTerminalStoreForTests()
   useGitPanelStore.setState({ workspaces: {} })
@@ -82,7 +77,6 @@ afterEach(cleanup)
 
 interface RenderOptions {
   request?: DockViewRequest | null
-  todos?: TodoItem[]
   sessionId?: string | null
   plan?: SessionPlan | null
   onActiveViewChange?: (view: DockView | null) => void
@@ -97,7 +91,6 @@ async function renderPanel(options: RenderOptions = {}) {
         workspace={WORKSPACE}
         open
         viewRequest={opts.request ?? null}
-        todos={opts.todos ?? TODOS}
         sessionId={opts.sessionId === undefined ? 'session-1' : opts.sessionId}
         plan={opts.plan ?? null}
         onActiveViewChange={opts.onActiveViewChange}
@@ -117,7 +110,7 @@ async function renderHosted() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   let host!: ReturnType<typeof useDockHost>
   function Host({ mounted }: { mounted: boolean }) {
-    host = useDockHost([{ slot: 'view', type: 'post', payload: { view: 'tasks' } }])
+    host = useDockHost([{ slot: 'view', type: 'post', payload: { view: 'btw' } }])
     return (
       <QueryClientProvider client={queryClient}>
         {mounted && (
@@ -126,7 +119,6 @@ async function renderHosted() {
             open
             viewRequest={host.panelProps.viewRequest}
             onRequestHandled={host.panelProps.onRequestHandled}
-            todos={TODOS}
             sessionId="session-1"
             plan={null}
           />
@@ -139,90 +131,71 @@ async function renderHosted() {
   return { host: () => host, setMounted: (mounted: boolean) => act(async () => { view.rerender(<Host mounted={mounted} />) }) }
 }
 
-describe('Review dock Tasks tab', () => {
-  it('opens and focuses the Tasks tab for a tasks request and reports the active view', async () => {
-    const reported: (DockView | null)[] = []
-    await renderPanel({ request: { view: 'tasks', key: 1 }, onActiveViewChange: (v) => reported.push(v) })
-
-    const tab = await screen.findByRole('button', { name: 'Tasks' })
-    expect(tab.getAttribute('aria-current')).toBe('true')
-    expect(await screen.findByText('1/2 done')).toBeTruthy()
-    // Rows wrap in the dock instead of truncating behind a tooltip.
-    const active = screen.getByText(/Wire the endpoint/).closest('p')!
-    expect(active.className).toContain('break-words')
-    expect(active.className).not.toContain('truncate')
-    expect(reported.at(-1)).toBe('tasks')
-  })
-
-  it('shows an empty state that explains where tasks come from', async () => {
-    await renderPanel({ request: { view: 'tasks', key: 1 }, todos: [] })
-    expect(await screen.findByText('No tasks yet')).toBeTruthy()
-  })
-
+describe('Review dock view requests', () => {
   it('does not replay a handled request when the dock remounts', async () => {
     const shell = await renderHosted()
-    await screen.findByRole('button', { name: 'Tasks' })
+    await screen.findByRole('button', { name: 'Side questions' })
     expect(shell.host().requests.view?.kind).toBe('delivered')
     // Closed before the remount: the session's remembered tabs no longer
     // hold it, so only a replayed request could bring it back.
-    await act(async () => { screen.getByRole('button', { name: 'Close Tasks' }).click() })
+    await act(async () => { screen.getByRole('button', { name: 'Close Side questions' }).click() })
     await shell.setMounted(false)
 
     await shell.setMounted(true)
-    // The tab is gone (the empty launcher still lists Tasks).
-    expect(screen.queryByRole('button', { name: 'Close Tasks' })).toBeNull()
+    // The tab is gone (the empty launcher still lists Side questions).
+    expect(screen.queryByRole('button', { name: 'Close Side questions' })).toBeNull()
   })
 
   it('a request made while the dock is closed waits for it, and is taken up once it mounts', async () => {
     const shell = await renderHosted()
-    await screen.findByRole('button', { name: 'Tasks' })
+    await screen.findByRole('button', { name: 'Side questions' })
     // Closed, so only the new request can bring the tab back.
-    await act(async () => { screen.getByRole('button', { name: 'Close Tasks' }).click() })
+    await act(async () => { screen.getByRole('button', { name: 'Close Side questions' }).click() })
     await shell.setMounted(false)
     // Another request with no dock mounted stays pending until one is.
-    await act(async () => { shell.host().post({ slot: 'view', type: 'post', payload: { view: 'tasks' } }) })
-    expect(shell.host().requests.view).toEqual({ kind: 'pending', request: { view: 'tasks', key: 2 } })
+    await act(async () => { shell.host().post({ slot: 'view', type: 'post', payload: { view: 'btw' } }) })
+    expect(shell.host().requests.view).toEqual({ kind: 'pending', request: { view: 'btw', key: 2 } })
 
     await shell.setMounted(true)
-    expect(await screen.findByRole('button', { name: 'Tasks' })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: 'Side questions' })).toBeTruthy()
     expect(shell.host().requests.view?.kind).toBe('delivered')
   })
 
   it('remembers the session\'s tabs across a remount', async () => {
     const shell = await renderHosted()
-    await screen.findByRole('button', { name: 'Tasks' })
+    await screen.findByRole('button', { name: 'Side questions' })
     await shell.setMounted(false)
 
     await shell.setMounted(true)
-    expect(screen.getByRole('button', { name: 'Tasks' }).getAttribute('aria-current')).toBe('true')
+    expect(screen.getByRole('button', { name: 'Side questions' }).getAttribute('aria-current')).toBe('true')
   })
 
   it('shows another session\'s own tabs, and the first session\'s again on return', async () => {
-    const view = await renderPanel({ request: { view: 'tasks', key: 1 } })
-    await screen.findByRole('button', { name: 'Tasks' })
+    const view = await renderPanel({ request: { view: 'btw', key: 1 } })
+    await screen.findByRole('button', { name: 'Side questions' })
 
     await act(async () => { view.rerenderWith({ sessionId: 'session-2', request: null }) })
-    // The tab is gone (the empty launcher still lists Tasks).
-    expect(screen.queryByRole('button', { name: 'Close Tasks' })).toBeNull()
+    // The tab is gone (the empty launcher still lists Side questions).
+    expect(screen.queryByRole('button', { name: 'Close Side questions' })).toBeNull()
 
     await act(async () => { view.rerenderWith({ sessionId: 'session-1', request: null }) })
-    expect(screen.getByRole('button', { name: 'Close Tasks' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Close Side questions' })).toBeTruthy()
   })
 
   it('reports null when the view tab is closed or the dock unmounts', async () => {
     const user = userEvent.setup()
     const reported: (DockView | null)[] = []
-    const view = await renderPanel({ request: { view: 'tasks', key: 1 }, onActiveViewChange: (v) => reported.push(v) })
-    await screen.findByRole('button', { name: 'Tasks' })
+    const view = await renderPanel({ request: { view: 'btw', key: 1 }, onActiveViewChange: (v) => reported.push(v) })
+    await screen.findByRole('button', { name: 'Side questions' })
 
-    await user.click(screen.getByRole('button', { name: 'Close Tasks' }))
-    // The tab is gone (the empty launcher still lists Tasks).
-    expect(screen.queryByRole('button', { name: 'Close Tasks' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Close Side questions' }))
+    // The tab is gone (the empty launcher still lists Side questions).
+    expect(screen.queryByRole('button', { name: 'Close Side questions' })).toBeNull()
     expect(reported.at(-1)).toBeNull()
 
-    view.rerenderWith({ request: { view: 'tasks', key: 2 } })
-    await screen.findByRole('button', { name: 'Tasks' })
-    expect(reported.at(-1)).toBe('tasks')
+    view.rerenderWith({ request: { view: 'btw', key: 2 } })
+    await screen.findByRole('button', { name: 'Side questions' })
+    expect(reported.at(-1)).toBe('btw')
     view.unmount()
     expect(reported.at(-1)).toBeNull()
   })

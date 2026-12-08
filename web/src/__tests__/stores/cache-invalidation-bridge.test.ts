@@ -68,15 +68,6 @@ describe('applyCacheInvalidations', () => {
     })
   })
 
-  it('maps `todos` event to todos(sessionId)', () => {
-    const client = makeMockClient()
-    applyCacheInvalidations(client, [{ kind: 'todos', sessionId: 'sid-abc' }])
-    expect(client.invalidateQueries).toHaveBeenCalledTimes(1)
-    expect(client.invalidateQueries).toHaveBeenCalledWith({
-      queryKey: queryKeys.todos('sid-abc'),
-    })
-  })
-
   it('maps `team` event to the roster, what the session waits for, and the session list (a new child row)', () => {
     const client = makeMockClient()
     applyCacheInvalidations(client, [{ kind: 'team', sessionId: 'lead-123' }])
@@ -106,13 +97,6 @@ describe('applyCacheInvalidations', () => {
     expect(call.queryKey).toEqual(['session', 'files', 'sid-xyz'])
   })
 
-  it('uses the exact key shape ["todos", sessionId] (regression guard)', () => {
-    const client = makeMockClient()
-    applyCacheInvalidations(client, [{ kind: 'todos', sessionId: 'sid-xyz' }])
-    const call = client.invalidateQueries.mock.calls[0][0] as { queryKey: readonly unknown[] }
-    expect(call.queryKey).toEqual(['todos', 'sid-xyz'])
-  })
-
   it('maps `plan` event to the exact key ["plan", sessionId]', () => {
     const client = makeMockClient()
     applyCacheInvalidations(client, [{ kind: 'plan', sessionId: 'sid-plan' }])
@@ -128,7 +112,7 @@ describe('applyCacheInvalidations', () => {
     const events: CacheInvalidation[] = [
       { kind: 'scheduler' },
       { kind: 'workspace_files', sessionId: 'sid-1' },
-      { kind: 'todos', sessionId: 'sid-1' },
+      { kind: 'plan', sessionId: 'sid-1' },
     ]
     applyCacheInvalidations(client, events)
     expect(client.invalidateQueries).toHaveBeenCalledTimes(3)
@@ -139,7 +123,7 @@ describe('applyCacheInvalidations', () => {
       queryKey: queryKeys.session.files('sid-1'),
     })
     expect(client.invalidateQueries.mock.calls[2][0]).toEqual({
-      queryKey: queryKeys.todos('sid-1'),
+      queryKey: queryKeys.plan('sid-1'),
     })
   })
 
@@ -163,7 +147,7 @@ describe('applyCacheInvalidations', () => {
     applyCacheInvalidations(client, [
       { kind: 'workspace_files', sessionId: 'sid-A' },
       { kind: 'workspace_files', sessionId: 'sid-B' },
-      { kind: 'todos', sessionId: 'sid-A' },
+      { kind: 'plan', sessionId: 'sid-A' },
     ])
     expect(client.invalidateQueries).toHaveBeenCalledTimes(3)
     expect(client.invalidateQueries.mock.calls[0][0]).toEqual({
@@ -173,7 +157,7 @@ describe('applyCacheInvalidations', () => {
       queryKey: queryKeys.session.files('sid-B'),
     })
     expect(client.invalidateQueries.mock.calls[2][0]).toEqual({
-      queryKey: queryKeys.todos('sid-A'),
+      queryKey: queryKeys.plan('sid-A'),
     })
   })
 

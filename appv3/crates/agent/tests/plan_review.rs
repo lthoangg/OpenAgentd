@@ -81,7 +81,7 @@ async fn harness(name: &str, mode: &str, ws: Option<PathBuf>, turns: Vec<MockTur
     let p: Arc<dyn LlmProvider> = provider.clone();
     let p2 = p.clone();
     let factory: ProviderFactory = Arc::new(move |_, _| Ok(p2.clone()));
-    let agent = Agent::new(p, "code", "You are a test agent.", vec![Arc::new(UserEdit), Arc::new(appv3_tools::todo::TodoTool)], Some("mock:mock".into()));
+    let agent = Agent::new(p, "code", "You are a test agent.", vec![Arc::new(UserEdit)], Some("mock:mock".into()));
     let session = AgentSession::new(agent, None, Some(ws.display().to_string()), pool.clone(), factory, None);
     let id = uuid::Uuid::now_v7();
     let new = appv3_db::NewSession { id: Some(id), workspace: ws.display().to_string(), interaction_mode: Some(mode.into()), ..Default::default() };
@@ -334,23 +334,19 @@ async fn different_work_after_approval_starts_a_new_plan() {
     assert_eq!(std::fs::read_to_string(h.ws.join(&a)).unwrap(), "# Feature A\n1. a\n", "the approved plan is kept");
 }
 
-/// "Approve and keep going": the approval seeds the board from the plan's
-/// steps and starts a goal from its Done when, the resumed turn is its
-/// first, and the next turn is pointed at the plan and the next unfinished task.
+/// "Approve and keep going": the approval starts a goal from the plan's Done
+/// when, the resumed turn is its first, and the next turn is pointed at the
+/// plan.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn approving_with_keep_going_runs_the_plan_as_a_goal() {
     let content = "# Ship it\n\n## Approach\n1. Build\n2. Test\n\n**Done when:** `bun test` passes.";
-    let tasks =
-        json!({"actions": [{"action": "update", "task_id": "task_1", "status": "completed"}, {"action": "update", "task_id": "task_2", "status": "in_progress"}]}).to_string();
     let h = harness(
         "keep_going",
         "plan",
         None,
         vec![
             MockProvider::tool_call("c1", "plan", &json!({"action": "write", "content": content, "submit": true}).to_string()),
-            MockProvider::tool_call("t1", "todo", &tasks),
             MockProvider::text("Built it."),
-            MockProvider::tool_call("t2", "todo", r#"{"actions": [{"action": "read"}]}"#),
             MockProvider::text("Testing next."),
         ],
     )
@@ -371,17 +367,13 @@ async fn approving_with_keep_going_runs_the_plan_as_a_goal() {
     let result = resumed.iter().position(|m| matches!(m, ChatMessage::Tool { tool_call_id, .. } if tool_call_id == "c1")).expect("the plan call keeps its result");
     assert!(result < rules, "the rules follow the approved call's result");
     let approval = h.last_tool_result(1);
-    assert!(approval.contains("<task_board>\n[task_1] [in_progress] Build\n[task_2] [pending] Test\n</task_board>") && approval.contains("keep going until done"), "{approval}");
-    assert!(!approval.contains("one `todo` task per milestone"), "{approval}");
-    let board = appv3_tools::todo::load_store(&appv3_tools::todo::todos_path(&h.data_dir()));
-    let items = board["items"].as_array().cloned().unwrap();
-    assert_eq!(appv3_tools::todo::format_items(&items), "[task_1] [completed] Build\n[task_2] [in_progress] Test", "the model updated the seeded tasks, it did not add any");
+    assert!(approval.contains("from its first step, in order") && approval.contains("keep going until done"), "{approval}");
+    assert!(!approval.contains("todo") && !approval.contains("task_board"), "{approval}");
 
-    // The next goal turn names the plan file and the next unfinished task.
+    // The next goal turn names the plan file.
     let rows = appv3_db::llm_window_rows(&h.pool, &h.sid, false).await.unwrap();
     let reminder = rows.iter().find(|r| r.extra_json().is_some_and(|e| e.get("goal_turn").is_some())).and_then(|r| r.content.clone()).expect("a goal reminder");
     assert!(reminder.contains(&format!("Follow the plan in `.agents/plans/ship-it-{}.md`.", h.id8())), "{reminder}");
-    assert!(reminder.contains("Next task on the board: Test"), "{reminder}");
 }
 
 /// A goal ends (here: out of turns), then a new plan is approved with keep

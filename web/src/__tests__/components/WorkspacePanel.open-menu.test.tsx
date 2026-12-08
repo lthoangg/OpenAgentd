@@ -91,7 +91,7 @@ describe('Review dock "+" menu', () => {
     const menu = await openMenu()
     // Opening things only. No Result or Side questions row: this session
     // has neither yet.
-    expect(rowNames(menu)).toEqual(['Changes', 'History', 'Plan (open)', 'Tasks', 'Automations', 'Usage', 'Terminal', 'Browser', 'Find file…'])
+    expect(rowNames(menu)).toEqual(['Changes', 'History', 'Plan (open)', 'Automations', 'Usage', 'Terminal', 'Browser', 'Find file…'])
 
     await userEvent.setup().click(within(menu).getByRole('menuitem', { name: 'Changes' }))
     expect(screen.queryByRole('menu')).toBeNull()
@@ -140,8 +140,8 @@ describe('Review dock "+" menu', () => {
     expect(screen.getByRole('button', { name: 'Open in canvas' })).toBeTruthy()
     // Icon only on phones: the + carries the name, no "Open…" text.
     expect(screen.getByRole('button', { name: 'Open in canvas' }).textContent).toBe('')
-    // Tasks and side questions open above the chat on phones, not in the
-    // dock; the plan and the goal open here everywhere.
+    // Side questions open above the chat on phones, not in the dock; the
+    // plan and the goal open here everywhere.
     expect(rowNames(await openMenu())).toEqual(['Changes', 'History', 'Plan (open)', 'Automations', 'Usage', 'Terminal', 'Browser', 'Find file…'])
   })
 
@@ -186,7 +186,7 @@ describe('Review dock "+" menu', () => {
     const client = await renderPanel({ goal: GOAL })
     await act(async () => { client.setQueryData(queryKeys.sideQuestions.count('session-1'), { total: 1 }) })
     await screen.findByRole('button', { name: 'Plan' })
-    expect(rowNames(await openMenu())).toEqual(['Changes', 'History', 'Plan (open)', 'Result', 'Tasks', 'Side questions', 'Automations', 'Usage', 'Terminal', 'Browser', 'Find file…'])
+    expect(rowNames(await openMenu())).toEqual(['Changes', 'History', 'Plan (open)', 'Result', 'Side questions', 'Automations', 'Usage', 'Terminal', 'Browser', 'Find file…'])
   })
 
   // The phone has no More sheet: terminal, find file and scheduled tasks open
@@ -272,11 +272,11 @@ describe('Review dock "+" menu', () => {
     await renderPanel({ plan: null })
     const launcher = screen.getByRole('group', { name: 'Open in canvas' })
     const names = within(launcher).getAllByRole('button').map((row) => row.getAttribute('aria-label')?.replace(/ \(.*\)$/, ''))
-    expect(names).toEqual(['Changes', 'History', 'Tasks', 'Automations', 'Usage', 'Terminal', 'Browser', 'Find file…'])
+    expect(names).toEqual(['Changes', 'History', 'Automations', 'Usage', 'Terminal', 'Browser', 'Find file…'])
     expect(launcher.querySelectorAll('[data-launcher-divider]')).toHaveLength(1)
 
-    await userEvent.setup().click(within(launcher).getByRole('button', { name: 'Tasks' }))
-    expect(screen.getByRole('button', { name: 'Tasks' }).getAttribute('aria-current')).toBe('true')
+    await userEvent.setup().click(within(launcher).getByRole('button', { name: 'Automations' }))
+    expect(screen.getByRole('button', { name: 'Automations' }).getAttribute('aria-current')).toBe('true')
   })
 
   it('opened by the user with nothing in it, puts focus on the launcher, and the arrows move down its rows', async () => {

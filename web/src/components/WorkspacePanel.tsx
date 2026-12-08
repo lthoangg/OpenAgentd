@@ -2,8 +2,8 @@
  * WorkspacePanel — the review dock.
  *
  * One editor-style tab strip (Git's Changes and History, file previews, full-height diffs,
- * commits, web previews, terminals, the session's Plan and Goal, and on
- * desktop the agent Tasks, `/btw` side questions, and Schedule views) over
+ * commits, web previews, terminals, the session's Plan and Result, and on
+ * desktop `/btw` side questions and Schedule views) over
  * its content; a terminal is a tab like any other. Desktop geometry is the remembered width (StageLayout) beside the shell's center
  * region (measured by ``useDockFrame`` from ``centerRef``) in ``side`` mode, or the whole
  * center in ``overlay`` mode (maximized, or a window too narrow for a
@@ -45,15 +45,14 @@ import { stageCanvasGapClass, stagePanelClass } from '@/components/stage/StageLa
 import { useGitPanelStore } from '@/stores/useGitPanelStore'
 import { useLayoutStore } from '@/stores/useLayoutStore'
 import { useUIStore } from '@/stores/useUIStore'
-import { useGoalControls, useSessionGoalQuery } from '@/queries/useSessionGoalQuery'
-import type { SessionPlan, TodoItem, WorkspaceFileInfo } from '@/api/types'
+import { useSessionGoalQuery } from '@/queries/useSessionGoalQuery'
+import type { SessionPlan, WorkspaceFileInfo } from '@/api/types'
 import { type PreviewTarget, lastPreviewUrl, previewsAvailable } from '@/api/preview'
 import {
   type ChangedFileInfo,
 } from './WorkspacePanel/diff-helpers'
 
 import { FilePreviewSubPanel } from './WorkspacePanel/FilePreviewSubPanel'
-import { TasksTabView } from './WorkspacePanel/TasksTabView'
 import { SideQuestionsTabView } from './WorkspacePanel/SideQuestionsTabView'
 import type { DesignFeedback } from '@/lib/design-feedback'
 import type { PlanCommentsBlock, PlanCommentsHandoff } from './PlanReview/plan-comments-block'
@@ -86,7 +85,6 @@ import {
   HISTORY_TAB_ID,
   SCHEDULE_TAB,
   USAGE_TAB,
-  TASKS_TAB,
   basename,
   fileTabId,
   resolveFileTabInfo,
@@ -95,7 +93,6 @@ import type { DockRequestSlot } from './WorkspacePanel/dock-requests-state'
 import { usePluginDockPanels } from './WorkspacePanel/usePluginDockPanels'
 import { AttachmentTabView, CommandTabView, CommitTabView, DiffTabView, ResultTabView, PlanTabView, SchedulerDockView, TerminalSubPanel, UsageDockView } from './WorkspacePanel/lazy-tab-views'
 
-const EMPTY_TODOS: TodoItem[] = []
 /** Dev server a new preview tab opens when the workspace has no last URL. */
 const DEFAULT_PREVIEW_URL = 'http://localhost:5173'
 /** Stable empty ref: with no center element the width falls back to the viewport. */
@@ -118,7 +115,6 @@ export function WorkspacePanel({
   launcherFocusKey = 0,
   onRequestHandled,
   onActiveViewChange,
-  todos = EMPTY_TODOS,
   sessionId = null,
   plan = null,
   onClearPlan,
@@ -154,7 +150,7 @@ export function WorkspacePanel({
   terminalOpenKey?: number
   /** Shell request to run a shell code block's command in a terminal. */
   terminalRunRequest?: TerminalRunRequest | null
-  /** Shell request to open (or focus) the Tasks / Schedule / Plan tab. */
+  /** Shell request to open (or focus) the Schedule / Plan / Result tab. */
   viewRequest?: DockViewRequest | null
   /** Shell request to open (or focus) a diff tab. */
   diffRequest?: DiffTabRequest | null
@@ -175,10 +171,8 @@ export function WorkspacePanel({
   onRequestHandled?: (slot: DockRequestSlot, key: number) => void
   /** Reports the focused view tab (``null`` for other tabs or on unmount). */
   onActiveViewChange?: (view: DockView | null) => void
-  /** Agent task list for the Tasks tab. */
-  todos?: TodoItem[]
   sessionId?: string | null
-  /** The session plan: the Plan tab, and a row above the Tasks tab's list. */
+  /** The session plan, for the Plan and Result tabs. */
   plan?: SessionPlan | null
   onClearPlan?: () => void
   onFileSelect?: (file: WorkspaceFileInfo | null) => void
@@ -345,16 +339,15 @@ export function WorkspacePanel({
   }, [openPreviewTab])
   const openPreviewTarget = useCallback((target: PreviewTarget) => openPreviewTab(target), [openPreviewTab])
   const openQuickOpen = () => useUIStore.getState().openQuickOpen('')
-  const goalControls = useGoalControls(sessionId)
   const openResult = sessionId ? () => openTab(RESULT_TAB) : undefined
   // Empty things take no room: the launcher and the "+" menu list Result and
   // Side questions once the session has one (the palette opens either before).
   const sideQuestions = useSideQuestions(sessionId, { countEnabled: open && !mobile, listEnabled: false })
   const hasSideQuestions = sideQuestions.total > 0 || sideQuestions.live !== null
   // The tab strip's "+" menu: every view and tool this dock can open, so one
-  // is a tap away while other tabs are open. Tasks and side questions open
-  // above the chat on phones, so only desktop lists them here; the plan and
-  // the goal open here everywhere.
+  // is a tap away while other tabs are open. Side questions open above the
+  // chat on phones, so only desktop lists them here; the plan and the goal
+  // open here everywhere.
   const openIds = new Set(visibleTabs.map((tab) => tab.id))
   const pluginDock = usePluginDockPanels(Boolean(workspace), openTab)
   const openItems = dockOpenItems(os, {
@@ -362,7 +355,6 @@ export function WorkspacePanel({
     onOpenHistory: noGit ? undefined : () => openHistoryTab(),
     onOpenResult: openResult && hasGoal ? openResult : undefined,
     onOpenPlan: plan ? () => openTab(PLAN_TAB) : undefined,
-    onOpenTasks: mobile ? undefined : () => openTab(TASKS_TAB),
     onOpenSideQuestions: mobile || !sessionId || !hasSideQuestions ? undefined : () => openTab(BTW_TAB),
     onOpenSchedule: () => openTab(SCHEDULE_TAB),
     onOpenUsage: () => openTab(USAGE_TAB),
@@ -490,25 +482,11 @@ export function WorkspacePanel({
         // the terminal store, and a detached terminal can be closed by the
         // idle reaper.
         return open ? <TerminalSubPanel key={tab.termId} termId={tab.termId} /> : null
-      case 'tasks':
-        return (
-          <TasksTabView
-            todos={todos}
-            sessionId={sessionId}
-            plan={plan}
-            onClearPlan={onClearPlan}
-            onOpenPlan={() => openTab(PLAN_TAB)}
-            goal={goal}
-            onOpenGoal={openResult}
-            onGoalAction={goalControls}
-          />
-        )
       case 'plan':
         return (
           <PlanTabView
             plan={plan}
             sessionId={sessionId}
-            todos={todos}
             onClearPlan={onClearPlan}
             onOpenFile={openChangedFile}
             onOpenPreview={canPreview ? openFilePreview : undefined}
@@ -524,7 +502,6 @@ export function WorkspacePanel({
           <ResultTabView
             sessionId={sessionId}
             plan={plan}
-            todos={todos}
             onOpenPlan={plan ? () => openTab(PLAN_TAB) : undefined}
             changedFiles={changedFiles.map((file) => file.path)}
             onOpenFile={openChangedFile}

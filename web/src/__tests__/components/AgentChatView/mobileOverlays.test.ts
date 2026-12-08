@@ -2,7 +2,7 @@ import { describe, expect, it } from 'bun:test'
 import { overlaysToClose, type MobileOverlay } from '@/components/AgentChatView/mobileOverlays'
 
 const ALL: MobileOverlay[] = [
-  'sidebar', 'workspace-panel', 'todos', 'files', 'scheduler', 'capabilities', 'palette',
+  'sidebar', 'workspace-panel', 'files', 'scheduler', 'capabilities', 'palette',
 ]
 const DRAWERS: MobileOverlay[] = ['sidebar', 'workspace-panel']
 
@@ -24,8 +24,8 @@ describe('overlaysToClose', () => {
     for (const drawer of DRAWERS) expect(closed).toContain(drawer)
   })
 
-  it('opening todos closes the workspace panel, sidebar and session settings', () => {
-    const closed = overlaysToClose('todos')
+  it('opening the files panel closes the workspace panel, sidebar and session settings', () => {
+    const closed = overlaysToClose('files')
     expect(closed).toContain('workspace-panel')
     expect(closed).toContain('sidebar')
     expect(closed).toContain('capabilities')
@@ -36,17 +36,16 @@ describe('overlaysToClose', () => {
     // that), but SHOULD close every non-drawer overlay.
     const closed = overlaysToClose('sidebar')
     expect(closed).not.toContain('workspace-panel')
-    expect(closed).toContain('todos')
     expect(closed).toContain('files')
     expect(closed).toContain('scheduler')
     expect(closed).toContain('capabilities')
     expect(closed).toContain('palette')
   })
 
-  it('opening the coding panel closes session settings, todos and palette', () => {
+  it('opening the coding panel closes session settings, files and palette', () => {
     const closed = overlaysToClose('workspace-panel')
     expect(closed).toContain('capabilities')
-    expect(closed).toContain('todos')
+    expect(closed).toContain('files')
     expect(closed).toContain('palette')
     // but not the sibling drawers
     expect(closed).not.toContain('sidebar')

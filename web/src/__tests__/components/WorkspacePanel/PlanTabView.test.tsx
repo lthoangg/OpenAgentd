@@ -471,16 +471,6 @@ describe('PlanTabView', () => {
     await waitFor(() => expect(onClearPlan).toHaveBeenCalledTimes(1))
   })
 
-  it('reads Done once every task on the board is finished', () => {
-    renderTab({
-      plan: { ...PLAN, approved_revision: 2 },
-      todos: [
-        { task_id: 't1', content: 'Write the migration', status: 'completed' },
-        { task_id: 't2', content: 'Wire the endpoint', status: 'cancelled' },
-      ],
-    })
-    expect(screen.getByText('Done')).toBeTruthy()
-  })
 })
 
 describe('PlanTabView — Run as goal', () => {

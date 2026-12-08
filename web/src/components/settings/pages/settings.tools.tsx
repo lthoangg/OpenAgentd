@@ -22,7 +22,7 @@ import type { SettingsSection } from '@/stores/useSettingsStore'
 const GROUPS: { title: string; tools: string[] }[] = [
   { title: 'Files', tools: ['read', 'patch'] },
   { title: 'Commands and web', tools: ['shell', 'script', 'web_search', 'web_fetch', 'browser'] },
-  { title: 'Planning and teamwork', tools: ['todo', 'plan', 'update_goal', 'team', 'schedule', 'ask_user'] },
+  { title: 'Planning and teamwork', tools: ['plan', 'update_goal', 'team', 'schedule', 'ask_user'] },
   { title: 'Extensions', tools: ['skill', 'mcp', 'secret'] },
 ]
 

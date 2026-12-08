@@ -1,7 +1,6 @@
 /**
  * Drives the agent store's tool lifecycle through `_handleSSEEvent`, for the
- * suites that check what a finished tool refreshes (files, Git, todos,
- * schedules).
+ * suites that check what a finished tool refreshes (files, Git, schedules).
  */
 import { useAgentStore } from "@/stores/useAgentStore"
 import { runOf } from "@/stores/useAgentStore/run-state"

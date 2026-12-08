@@ -84,12 +84,11 @@ describe("applyQuestionResolution", () => {
     expect(draft.resolvedQuestions["call-a"]?.reason).toBe("superseded")
   })
 
-  it("refreshes the plan and the task board when a plan review closes", () => {
+  it("refreshes the plan when a plan review closes", () => {
     const draft = draftWith(questionCardOf(q("r", "plan_review")))
     applyQuestionResolution(draft, "r", [["Approve"]], null)
     expect(draft.cacheInvalidations).toEqual([
       { kind: "plan", sessionId: "s" },
-      { kind: "todos", sessionId: "s" },
     ])
   })
 })

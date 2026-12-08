@@ -59,7 +59,6 @@ export type CacheInvalidation =
   | { kind: 'coding_workspace'; workspace: string }
   | { kind: 'coding_workspace_paths'; workspace: string; paths: string[] }
   | { kind: 'scheduler' }
-  | { kind: 'todos'; sessionId: string }
   /** The session plan may have changed (``plan`` tool, closed plan review). */
   | { kind: 'plan'; sessionId: string }
   /** The session handed work to another agent (``team`` tool): its roster, waiting list, and the session list changed. */

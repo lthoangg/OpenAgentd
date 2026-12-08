@@ -1,11 +1,8 @@
-import { failureToast } from '@/lib/failure-toast'
-import { useCallback } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { clearSessionGoal, getSessionGoal, pauseSessionGoal, resumeSessionGoal, startSessionGoal } from '@/api/client'
 import type { SessionGoal, SessionGoalResponse } from '@/api/types'
 import type { GoalAction } from '@/lib/goal'
 import { patchSessionGoalStatus } from '@/stores/cache-invalidation-bridge'
-import { useToastStore } from '@/stores/useToastStore'
 import { queryKeys } from './keys'
 
 /**
@@ -19,22 +16,6 @@ export function useSessionGoalQuery(sessionId: string | null | undefined) {
     enabled: !!sessionId,
     staleTime: 30_000,
   })
-}
-
-/**
- * Pause and Resume for the status line that heads the Tasks view, with the
- * error toast the Goal tab gives. ``undefined`` without a session.
- */
-export function useGoalControls(sessionId: string | null | undefined): ((action: 'pause' | 'resume') => void) | undefined {
-  const { mutate } = useGoalActionMutation()
-  const pushToast = useToastStore((s) => s.push)
-  const run = useCallback((action: 'pause' | 'resume') => {
-    if (!sessionId) return
-    mutate({ sessionId, action }, {
-      onError: (err) => pushToast(failureToast(`Couldn't ${action} the goal`, err)),
-    })
-  }, [sessionId, mutate, pushToast])
-  return sessionId ? run : undefined
 }
 
 /** Run the session's approved plan as a goal; the answer lands in the goal cache at once. */

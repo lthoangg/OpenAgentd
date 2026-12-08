@@ -194,9 +194,9 @@ describe('summarizeWork', () => {
   })
 
   it('groups a tool saved under its former name with its current one', () => {
-    const blocks = [tool('d1', 'delegate'), tool('t1', 'todo_manage'), tool('s1', 'schedule_task'), tool('w1', 'send_to_workspace')]
+    const blocks = [tool('d1', 'delegate'), tool('s1', 'schedule_task'), tool('w1', 'send_to_workspace')]
 
-    expect(workSummaryDetail(summarizeWork(blocks))).toBe('2 plan updates, 2 delegations')
+    expect(workSummaryDetail(summarizeWork(blocks))).toBe('1 plan update, 2 delegations')
   })
 
   it('says nothing about steps for a trace that only thought', () => {

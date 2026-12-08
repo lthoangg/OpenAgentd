@@ -89,7 +89,6 @@ describe('ToolCall team display', () => {
       ['workspace', 'team', { worktree: 'auth', message: 'Add a queue' }],
       ['workspace', 'team', { action: 'list', workspace: 'infra' }],
       ['schedule_task', 'schedule', { action: 'list' }],
-      ['todo_manage', 'todo', { actions: [{ action: 'create', content: 'Ship it' }] }],
     ]
     for (const [former, current, args] of pairs) {
       const before = getToolDisplay(former, JSON.stringify(args))

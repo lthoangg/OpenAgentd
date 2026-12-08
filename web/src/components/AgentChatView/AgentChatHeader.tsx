@@ -472,11 +472,6 @@ export const AgentChatHeader = memo(function AgentChatHeader({
 })
 
 /**
- * The phone stack's chat bar: ‹ Sessions, the title left-aligned (a tap
- * opens the session's info, with its branch), then Tasks and Workspace as
- * direct buttons.
- */
-/**
  * The title's place while the session is on its way (Rulebook 10): a bar of
  * the title's height, not "Choose a workspace" or "Untitled chat".
  */
@@ -484,6 +479,11 @@ function TitlePlaceholder() {
   return <Skeleton role="status" aria-label="Loading the chat's title" data-title-placeholder="" className="my-0.5 h-3.5 w-32 max-w-full" />
 }
 
+/**
+ * The phone stack's chat bar: ‹ Sessions, the title left-aligned (a tap
+ * opens the session's info, with its branch), then its actions as direct
+ * buttons.
+ */
 function PhoneChatNavBar({ onBack, workspace, workspaceName, sessionId, sessionTitle, titlePending = false, actions }: {
   onBack: () => void
   workspace: string | null

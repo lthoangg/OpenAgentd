@@ -1,10 +1,10 @@
 /**
- * useOverlayState — dock views (Tasks / Schedule / Plan).
+ * useOverlayState — dock views (Schedule / Git / Plan).
  *
- * On desktop with a workspace, Tasks / Scheduled Tasks open review-dock tabs; a second press
+ * On desktop with a workspace, Scheduled Tasks open a review-dock tab; a second press
  * while that tab is focused hides the dock. Phones with a workspace open the
- * scheduler in the dock sheet too but keep the Tasks popover; without a
- * workspace both fall back to the popover / overlay. The Plan tab opens in the
+ * scheduler in the dock sheet too; without a workspace it falls back to the
+ * overlay. The Plan tab opens in the
  * dock (or the mobile sheet) whenever there is a workspace, and a new plan
  * review brings it forward on desktop.
  */
@@ -46,30 +46,30 @@ const planReview = (id: string): PendingQuestion => ({
 })
 
 describe('useOverlayState dock views', () => {
-  it('opens the dock with a tasks request on desktop instead of the popover', () => {
+  it('opens the dock with a schedule request on desktop instead of the overlay', () => {
     const { result } = renderOverlay()
     expect(result.current.dockViewsEnabled).toBe(true)
 
-    act(() => result.current.handleToggleTasks())
+    act(() => result.current.handleToggleScheduler())
 
     expect(result.current.workspacePanel).toBe('changed')
-    expect(result.current.dockViewRequest).toEqual({ view: 'tasks', key: 1 })
+    expect(result.current.dockViewRequest).toEqual({ view: 'schedule', key: 1 })
   })
 
   it('hides the dock on a second press while that view is focused', () => {
     const { result } = renderOverlay()
-    act(() => result.current.handleToggleTasks())
+    act(() => result.current.handleToggleScheduler())
     // The mounted dock reports its focused view back.
-    act(() => result.current.setDockActiveView('tasks'))
+    act(() => result.current.setDockActiveView('schedule'))
 
-    act(() => result.current.handleToggleTasks())
+    act(() => result.current.handleToggleScheduler())
     expect(result.current.workspacePanel).toBeNull()
   })
 
   it('switches views without hiding when another view is focused', () => {
     const { result } = renderOverlay()
-    act(() => result.current.handleToggleTasks())
-    act(() => result.current.setDockActiveView('tasks'))
+    act(() => result.current.handleOpenGit())
+    act(() => result.current.setDockActiveView('review'))
 
     act(() => result.current.handleToggleScheduler())
     expect(result.current.workspacePanel).toBe('changed')
@@ -77,13 +77,10 @@ describe('useOverlayState dock views', () => {
     expect(isOverlayOpen(useUIStore.getState(), 'scheduler')).toBe(false)
   })
 
-  it('has no tasks popover on mobile (the list stays in the thread) but opens the scheduler in the dock sheet', () => {
+  it('opens the scheduler in the dock sheet on mobile', () => {
     const { result, args } = renderOverlay({ isMobile: true })
     expect(result.current.dockViewsEnabled).toBe(false)
     expect(result.current.schedulerInDock).toBe(true)
-
-    act(() => result.current.handleToggleTasks())
-    expect(result.current.dockViewRequest).toBeNull()
 
     act(() => result.current.handleToggleScheduler())
     expect(args.toggleScheduler).not.toHaveBeenCalled()

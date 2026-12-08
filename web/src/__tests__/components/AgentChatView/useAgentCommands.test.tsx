@@ -35,7 +35,6 @@ function makeArgs(overrides: Partial<Parameters<typeof useAgentCommands>[0]> = {
   const noop = () => {}
   return {
     toggleRunPicker: noop,
-    toggleTasks: noop,
     toggleScheduler: noop,
     handleWorkspaceFiles: noop,
     handleSidebarToggle: noop,
@@ -91,16 +90,6 @@ describe("useAgentCommands — shortcut labels", () => {
     expect(toggle).toHaveBeenCalledTimes(1)
   })
 
-  it("Tasks runs the shared tasks toggle (dock tab or popover)", () => {
-    const toggleTasks = mock(() => {})
-    const { result } = renderHook(() => useAgentCommands(makeArgs({ toggleTasks, hasTasks: true })))
-    expect(byId(result.current, "todos").shortcut).toBeUndefined()
-    expect(byId(result.current, "todos").label).toBe("Tasks")
-    expect(byId(result.current, "todos").description).toBe("The agent's task list and progress")
-    byId(result.current, "todos").action()
-    expect(toggleTasks).toHaveBeenCalledTimes(1)
-  })
-
   it("lists Open plan only while the session has a plan", () => {
     const noPlan = renderHook(() => useAgentCommands(makeArgs()))
     expect(noPlan.result.current.find((c) => c.id === "open-plan")).toBeUndefined()
@@ -114,10 +103,9 @@ describe("useAgentCommands — shortcut labels", () => {
     expect(handleOpenPlan).toHaveBeenCalledTimes(1)
   })
 
-  it("lists no Open plan or Tasks before the chat has one: an entry that only explains is absent", () => {
-    const { result } = renderHook(() => useAgentCommands(makeArgs({ handleOpenPlan: () => {}, hasPlan: false, hasTasks: false })))
+  it("lists no Open plan before the chat has one: an entry that only explains is absent", () => {
+    const { result } = renderHook(() => useAgentCommands(makeArgs({ handleOpenPlan: () => {}, hasPlan: false })))
     expect(result.current.find((c) => c.id === "open-plan")).toBeUndefined()
-    expect(result.current.find((c) => c.id === "todos")).toBeUndefined()
   })
 
   it("lists Open plan while a plan waits for review, even before it is saved", () => {

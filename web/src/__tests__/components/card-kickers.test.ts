@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url'
 const read = (path: string) => readFileSync(fileURLToPath(new URL(`../../components/${path}`, import.meta.url)), 'utf8')
 
 describe('card and menu kickers', () => {
-  for (const path of ['GoalClaimCard.tsx', 'DoneWhenRow.tsx', 'InputComposer/suggestions.tsx']) {
+  for (const path of ['GoalClaimCard.tsx', 'InputComposer/suggestions.tsx']) {
     it(`${path} heads in sentence case`, () => {
       expect(read(path)).not.toContain('label-caps')
     })

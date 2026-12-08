@@ -3,7 +3,7 @@
  *
  * Owns every "big surface" toggle in the chat layout: the session
  * sidebar, the workspace panel + detached file viewer, the
- * workspace files panel, todos popover, mobile chat-actions
+ * workspace files panel, mobile chat-actions
  * menu, and the mobile edge-swipe drawer controller that ties sidebar /
  * actions / workspace-panel together as a single-open-at-a-time group.
  *
@@ -11,24 +11,24 @@
  *
  * On mobile every large surface — the session sidebar, chat-actions menu,
  * workspace panel, session settings (agent capabilities), the
- * scheduler, todos, the files panel and the command palette
+ * scheduler, the files panel and the command palette
  * — is a full-screen or near-full-screen overlay. Having two open at once
  * is always a layering bug, so opening any one closes all the others.
  *
  * ``useUIStore`` already enforces this *among* scheduler / capabilities /
  * palette, and ``useEdgeSwipe`` enforces it among the drawers — but the
- * two islands plus todos / files panel never coordinated across each
+ * two islands plus the files panel never coordinated across each
  * other. ``closeOtherMobileOverlays`` is the cross-island bridge.
  *
  * Mobile-only: sidebar / chat-actions / workspace-panel are full-screen
  * overlays that shouldn't stack — guarded behind ``isMobile``.
- * Todos / files / capabilities / scheduler / palette are shared surfaces
+ * Files / capabilities / scheduler / palette are shared surfaces
  * that must not stack on *either* platform, so those run unconditionally.
  *
  * ── Desktop dock views ──────────────────────────────────────────────────
  *
- * On desktop with a workspace, the agent task list and the scheduler open
- * as review-dock tabs instead of the popover / overlay. Every way in (the
+ * On desktop with a workspace, the scheduler opens as a review-dock tab
+ * instead of the overlay. Every way in (the
  * sidebar's Scheduled section, the command palette, the menu and ⌘ shortcut,
  * a ``/scheduler`` or deep link) goes through the same opener, so scheduled
  * tasks never open as an overlay while a Review panel can: the overlay is
@@ -42,11 +42,10 @@
  *
  * Phones with a workspace open the scheduler in the dock sheet as well: it
  * is full-screen either way, and the sheet adds swipe-to-close and the
- * Changes / Files / Terminal tabs. Tasks stay in the popover there, the one
- * surface that leaves the chat visible while the agent works.
+ * Changes / Files / Terminal tabs.
  *
- * `/btw` side questions follow Tasks: a dock tab on desktop with a
- * workspace, otherwise the panel above the composer.
+ * `/btw` side questions are a dock tab on desktop with a workspace,
+ * otherwise the panel above the composer.
  *
  * The session plan opens as a Plan tab on every platform with a workspace
  * (the dock sheet on phones). Desktop brings it forward by itself once per
@@ -160,7 +159,7 @@ export interface UseOverlayStateResult {
   /** Dock view tab currently focused in the mounted dock, else ``null``. */
   dockActiveView: DockView | null
   setDockActiveView: Dispatch<SetStateAction<DockView | null>>
-  /** True when the agent task list opens as a dock tab (desktop + workspace). */
+  /** True when dock views (Plan, side questions…) open as dock tabs (desktop + workspace). */
   dockViewsEnabled: boolean
   /**
    * True when the scheduler opens as a dock tab (any platform + workspace);
@@ -205,12 +204,7 @@ export interface UseOverlayStateResult {
   /** Open Session Settings to pick another model. */
   handleSwitchModel: () => void
   handleToggleQuickOpen: () => void
-  /** ⌘T, the header Tasks button, and the palette's Task List command. */
-  handleToggleTasks: () => void
-  /**
-   * Show the session plan: the dock's Plan tab with a workspace, else the
-   * Tasks popover, whose plan row opens it as a document.
-   */
+  /** Show the session plan: the dock's Plan tab. */
   handleOpenPlan: () => void
   /**
    * Show the session's `/btw` side questions: the dock's BTW tab on desktop
@@ -501,7 +495,7 @@ export function useOverlayState({
   useEffect(() => onOpenWorkspaceFileRequest((ref) => { void handleFileRefOpen(ref) }), [handleFileRefOpen])
 
   // Cross-platform overlay toggles: when opening one overlay, close the rest.
-  // closeOtherMobileOverlays now coordinates todos/files/capabilities on both
+  // closeOtherMobileOverlays now coordinates files/capabilities on both
   // desktop and mobile; the drawer guards stay mobile-only.
   const handleToggleRunPicker = useCallback(() => {
     if (!isOverlayOpen(useUIStore.getState(), 'runPicker')) closeOtherMobileOverlays('capabilities')
@@ -596,12 +590,6 @@ export function useOverlayState({
     if (!isOverlayOpen(useUIStore.getState(), 'quickOpen')) closeOtherMobileOverlays('palette')
     toggleQuickOpen()
   }, [closeOtherMobileOverlays, toggleQuickOpen])
-
-  // ⌘⇧… and the palette's Tasks: the dock's Tasks tab (the task list
-  // otherwise stays in the thread, as the todo step's folded result).
-  const handleToggleTasks = useCallback(() => {
-    if (dockViewsEnabled) toggleDockView('tasks')
-  }, [dockViewsEnabled, toggleDockView])
 
   const handleOpenPlan = useCallback(() => openDockView('plan'), [openDockView])
 
@@ -773,7 +761,6 @@ export function useOverlayState({
     handleTogglePalette,
     handleSwitchModel,
     handleToggleQuickOpen,
-    handleToggleTasks,
     handleOpenPlan,
     handleOpenSideQuestions,
     handleOpenResult,

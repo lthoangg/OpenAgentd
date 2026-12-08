@@ -75,26 +75,6 @@ describe('tool content is at least 12px', () => {
     expectContentSize(screen.getByText(/PID 9 not found/))
   })
 
-  it('reads todo notes and outcomes, LSP rows and source excerpts at text-xs', () => {
-    const board = [
-      'claimed task_1',
-      '[task_1] [in_progress] (high) claimed=executor#1 Write the haiku',
-      '    instructions: Create haiku.txt first.',
-      '    result: Created haiku.txt.',
-    ].join('\n')
-    const todo = render(<ToolResult toolName="todo" result={board} />)
-    expectContentSize(screen.getByText(/Create haiku\.txt first\./))
-    expectContentSize(screen.getByText(/Created haiku\.txt\./))
-    expectContentSize(screen.getByText(/claimed "Write the haiku"/))
-    todo.unmount()
-
-    const empty = render(<ToolResult toolName="todo" result="No todos." />)
-    // An empty board is an empty state (a title), not a line of result text.
-    expect(screen.getByText('No tasks')).toBeTruthy()
-    empty.unmount()
-
-  })
-
   it('reads diagnostics and the scheduled-task table at text-xs', () => {
     const diagnostics = render(
       <ToolResult toolName="write" result={'Wrote a.py\n\n[LSP Diagnostics]\n- a.py:1:1: error: Expected expression (pyright)'} />,

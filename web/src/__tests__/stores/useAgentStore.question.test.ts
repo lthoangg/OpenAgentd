@@ -257,7 +257,7 @@ describe("useAgentStore — ask_user", () => {
     expect(pending?.planRevision).toBeUndefined()
   })
 
-  it("refreshes the plan and the task board once when a plan review closes", () => {
+  it("refreshes the plan once when a plan review closes", () => {
     ask({ kind: "plan_review", plan_revision: 2 })
     // Opening the review refreshed it already (covered above); count the close.
     useAgentStore.setState({ cacheInvalidations: [] })
@@ -272,7 +272,6 @@ describe("useAgentStore — ask_user", () => {
 
     expect(useAgentStore.getState().cacheInvalidations).toEqual([
       { kind: "plan", sessionId: SESSION_ID },
-      { kind: "todos", sessionId: SESSION_ID },
     ])
   })
 

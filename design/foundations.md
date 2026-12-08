@@ -281,8 +281,8 @@ refuses any other number, and these three outside their own files.
 
 ### One menu at a time
 
-**One menu at a time**, as in a native app. Menus, dropdowns, popovers, the
-Tasks popover and the desktop sidebar drawer are transient layers
+**One menu at a time**, as in a native app. Menus, dropdowns, popovers and
+the desktop sidebar drawer are transient layers
 (`lib/keyboard/layers.ts`): anything that opens over the app (another menu,
 a dialog, Settings, the palette) closes them, unless it opened from inside one
 (`KeyLayerScope` marks a layer's content, through portals); an app shortcut

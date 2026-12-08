@@ -123,7 +123,7 @@ describe('Review dock preview tabs', () => {
     const { rerender } = await renderPanel({ target: { kind: 'url', url: 'http://localhost:5173/' }, key: 1 })
     await waitFor(() => expect(document.querySelector('iframe')?.getAttribute('src')).toBeTruthy())
     const frame = document.querySelector('iframe')
-    await rerender(null, { view: 'tasks', key: 1 })
+    await rerender(null, { view: 'schedule', key: 1 })
     await waitFor(() => expect(frame?.closest('.hidden')).toBeTruthy())
     // The same node, never re-created.
     expect(document.querySelector('iframe')).toBe(frame)

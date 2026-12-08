@@ -1,9 +1,9 @@
 /**
- * Where the session plan stands, read with its task board and goal: a draft,
- * awaiting review, approved, changed since approval, or done. Pure, so the
- * Plan tab, the plan row and the work summary agree.
+ * Where the session plan stands, read with its goal: a draft, awaiting
+ * review, approved, changed since approval, or done. Pure, so the Plan tab,
+ * the Result tab and the plan row agree.
  */
-import type { SessionGoal, SessionPlan, TodoItem } from '@/api/types'
+import type { SessionGoal, SessionPlan } from '@/api/types'
 import type { ChipTone } from '@/lib/status'
 
 export type PlanStatus = 'review' | 'approved' | 'changed' | 'draft' | 'done'
@@ -28,9 +28,8 @@ export function planStatusTone(status: PlanStatus): ChipTone {
   return 'neutral'
 }
 
-/** The task board and goal a plan is read with. */
+/** The goal a plan is read with. */
 export interface PlanProgress {
-  todos?: readonly TodoItem[]
   goal?: SessionGoal | null
 }
 
@@ -40,24 +39,18 @@ export function isPlanGoal(goal: SessionGoal | null | undefined, plan: SessionPl
   return Boolean(goal && goal.status !== 'cleared' && doneWhen && goal.objective.trim() === doneWhen)
 }
 
-/**
- * The plan's status. An approved plan is done once its goal is achieved, or,
- * with no goal still running it, once every task on the board is finished.
- */
+/** The plan's status. An approved plan is done once its goal is achieved. */
 export function planStatus(plan: SessionPlan, reviewing: boolean, progress: PlanProgress = {}): PlanStatus {
   if (reviewing) return 'review'
   const approved = plan.approved_revision
   if (approved === null || approved === undefined) return 'draft'
   if (plan.revision !== undefined && plan.revision > approved) return 'changed'
   const goal = isPlanGoal(progress.goal, plan) ? progress.goal : null
-  if (goal?.status === 'achieved') return 'done'
-  if (goal) return 'approved'
-  const todos = progress.todos ?? []
-  const finished = todos.length > 0 && todos.every((t) => t.status === 'completed' || t.status === 'cancelled')
-  return finished ? 'done' : 'approved'
+  return goal?.status === 'achieved' ? 'done' : 'approved'
 }
 
-/** The task a goal works on next: the one in progress, else the first pending one. */
-export function nextTask(todos: readonly TodoItem[]): TodoItem | null {
-  return todos.find((t) => t.status === 'in_progress') ?? todos.find((t) => t.status === 'pending') ?? null
+/** The plan's `# ` title, if it has one. */
+export function planTitle(content: string): string | null {
+  const line = content.split('\n').find((l) => /^#\s+\S/.test(l))
+  return line ? line.replace(/^#\s+/, '').trim() : null
 }

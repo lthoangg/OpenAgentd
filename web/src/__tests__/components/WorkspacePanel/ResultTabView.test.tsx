@@ -8,7 +8,7 @@ import { act, cleanup, render, screen, waitFor, within } from '@testing-library/
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { setApiBaseUrl } from '@/api/base-url'
-import type { SessionGoal, SessionPlan, TodoItem } from '@/api/types'
+import type { SessionGoal, SessionPlan } from '@/api/types'
 import { ResultTabView } from '@/components/WorkspacePanel/ResultTabView'
 import { queryKeys } from '@/queries/keys'
 import { useAgentStore } from '@/stores/useAgentStore'
@@ -47,14 +47,7 @@ const PLAN: SessionPlan = {
   done_when: 'All web tests pass and `tsc -b` is clean.',
 }
 
-const TODOS: TodoItem[] = [
-  { task_id: 't1', content: 'Export endpoint', status: 'completed' },
-  { task_id: 't2', content: 'Download button', status: 'completed' },
-  { task_id: 't3', content: 'Attachments as links', status: 'pending' },
-  { task_id: 't4', content: 'Docs', status: 'pending' },
-]
-
-function renderTab(goal: SessionGoal | null, sessionId: string | null = 's1', extra: { plan?: SessionPlan; todos?: TodoItem[]; onOpenPlan?: () => void; changedFiles?: string[]; onOpenFile?: (path: string) => void } = {}) {
+function renderTab(goal: SessionGoal | null, sessionId: string | null = 's1', extra: { plan?: SessionPlan; onOpenPlan?: () => void; changedFiles?: string[]; onOpenFile?: (path: string) => void } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
   client.setQueryData(queryKeys.goal('s1'), { goal })
   client.setQueryData(queryKeys.session.waiting('s1'), { items: [] })
@@ -165,25 +158,22 @@ describe('ResultTabView', () => {
     expect(now()?.textContent).toContain('Needs you · plan to review')
   })
 
-  it('shows the plan the goal runs as one line, with its status and a link, and the next task', async () => {
+  it('shows the plan the goal runs as one line, with its status and a link', async () => {
     useAgentStore.setState({ sessionRun: runOf(true) })
     const onOpenPlan = mock(() => {})
     const user = userEvent.setup()
-    renderTab(makeGoal(), 's1', { plan: PLAN, todos: TODOS, onOpenPlan })
+    renderTab(makeGoal(), 's1', { plan: PLAN, onOpenPlan })
 
-    expect(now()?.textContent).toContain('Next task: Attachments as links')
     const plan = screen.getByRole('region', { name: 'Plan' })
     expect(plan.textContent).toContain('Export sessions as Markdown')
     expect(plan.textContent).toContain('Approved · Running')
-    // Task progress lives in the Tasks view, not here.
-    expect(plan.textContent).not.toContain('Tasks 2/4')
 
     await user.click(screen.getByRole('button', { name: 'Open plan' }))
     expect(onOpenPlan).toHaveBeenCalledTimes(1)
   })
 
   it('reads the plan Done once its goal is achieved', () => {
-    renderTab(makeGoal({ status: 'achieved', turns_used: 3 }), 's1', { plan: PLAN, todos: TODOS })
+    renderTab(makeGoal({ status: 'achieved', turns_used: 3 }), 's1', { plan: PLAN })
     expect(screen.getByRole('region', { name: 'Plan' }).textContent).toContain('Done')
   })
 
@@ -302,7 +292,7 @@ describe('ResultTabView once the check is done', () => {
     renderTab(
       makeGoal({ status: 'achieved', objective: '- All web tests pass\n- `tsc -b` is clean', detail: 'Both commands pass.', turns_used: 3 }),
       's1',
-      { plan: PLAN, todos: TODOS, changedFiles: ['cart/coupon.ts', 'cart/total.ts', 'checkout/CodeField.tsx', 'a.ts', 'b.ts'], onOpenFile },
+      { plan: PLAN, changedFiles: ['cart/coupon.ts', 'cart/total.ts', 'checkout/CodeField.tsx', 'a.ts', 'b.ts'], onOpenFile },
     )
 
     const outcome = screen.getByRole('region', { name: 'Outcome' })
@@ -319,7 +309,6 @@ describe('ResultTabView once the check is done', () => {
 
     const changed = screen.getByRole('region', { name: 'What changed' })
     expect(changed.textContent).toContain('5 files')
-    expect(changed.textContent).toContain('2 of 4 tasks')
     expect(changed.textContent).toContain('+2 more')
     await user.click(within(changed).getByRole('button', { name: 'cart/coupon.ts' }))
     expect(onOpenFile).toHaveBeenCalledWith('cart/coupon.ts')

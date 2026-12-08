@@ -54,7 +54,6 @@ import { McpSignInChips } from './McpSignInChips'
 import { getDiffStats } from './diffUtils'
 import { isFailedResult } from './toolResultStatus'
 import { parseBackgroundStart, parseShellOutcome } from './summary'
-import { todoProgress } from '../ToolResult/TodoListResult'
 import { useToolArguments, useToolResult } from './useToolResult'
 import { toolFileTargets } from './fileTargets'
 import { formatMetaDuration } from '@/components/ui/meta-row'
@@ -326,7 +325,6 @@ export const ToolCall = memo(function ToolCall({ name, args, done, liveOutput, r
   // tooltip: what it cuts, the open row shows (``ToolDisplay.fullTarget``).
   const label = headerTitle ? `${displayName}: ${headerTitle}` : displayName
   const elapsedMs = durationMs ?? (!done && startedAt ? now - startedAt : undefined)
-  const todoCount = name === 'todo' ? todoProgress(shownResult) : null
 
   // The row's right-click menu and touch long-press sheet open files: each
   // one a patch left in place, the file a read read (``fileTargets``), named
@@ -405,11 +403,7 @@ export const ToolCall = memo(function ToolCall({ name, args, done, liveOutput, r
             ) : elapsedMs !== undefined ? <span>{formatMetaDuration(elapsedMs)}</span> : null
           }
         >
-          {todoCount ? (
-            // The task list stays in the thread as one row; it opens to the board.
-            // A new element per count, so a change fades in at fast.
-            <span key={`${todoCount.done}/${todoCount.total}`} className="oa-stage-fade shrink-0 text-(--color-text-2)" data-todo-progress="">Tasks {todoCount.done} of {todoCount.total}</span>
-          ) : state === 'running' ? (
+          {state === 'running' ? (
             // Running: a light sweeps over the name and its target, as one
             // run of words so the sweep crosses both at once; the meta
             // column's timer counts. The target sits where it will rest.
@@ -421,7 +415,7 @@ export const ToolCall = memo(function ToolCall({ name, args, done, liveOutput, r
           ) : (
             <span className="shrink-0 font-mono text-(--color-text-muted)">{displayName}</span>
           )}
-          {!todoCount && state !== 'running' && visibleHeader && (
+          {state !== 'running' && visibleHeader && (
             <span className="min-w-0 truncate font-mono text-(--color-text-2)">{visibleHeader}</span>
           )}
           {scriptRun && (

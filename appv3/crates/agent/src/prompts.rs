@@ -128,7 +128,7 @@ mod key_tests {
         let prompt = coding_prompt();
         assert!(prompt.starts_with("You are OpenAgentd, an agent working with the user"), "{prompt}");
         assert!(!prompt.contains("coding agent"), "{prompt}");
-        for mechanic in ["`script`", "`team`", "`patch`", "`todo`", "AGENTS.md", "summarized automatically"] {
+        for mechanic in ["`script`", "`team`", "`patch`", "AGENTS.md", "summarized automatically"] {
             assert!(!prompt.contains(mechanic), "{mechanic} belongs in the runtime protocol: {prompt}");
             assert!(runtime_protocol().contains(mechanic), "{mechanic} missing from the runtime protocol");
         }

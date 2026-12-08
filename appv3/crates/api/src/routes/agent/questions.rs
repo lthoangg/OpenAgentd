@@ -1,4 +1,4 @@
-//! `questions.py`, `todos.py`, and the v3 session plan.
+//! `questions.py` and the v3 session plan.
 
 use super::helpers::{get_or_start, goal_err, resolve_agent_for_existing_session};
 use crate::error::{loc, verr, ApiError, ApiResult};
@@ -21,7 +21,6 @@ pub fn router() -> Router<AppState> {
         .route("/{session_id}/question", get(get_question))
         .route("/{session_id}/question/{question_id}/answer", post(answer))
         .route("/{session_id}/seen", post(seen))
-        .route("/sessions/{session_id}/todos", get(todos))
         .route("/sessions/{session_id}/plan", get(get_plan).put(put_plan).delete(delete_plan))
 }
 
@@ -309,27 +308,6 @@ async fn answer_plan_review(pool: &DbPool, sid: &str, qid: &str, row: &db::Pendi
     }
     tracing::info!("plan_review_answered session_id={} question_id={} approved={} keep_going={} resumed={}", sid, qid, outcome.approved, goal.is_some(), resumed);
     Ok(json(json!({"status": "ok", "resumed": resumed})))
-}
-
-async fn todos(AxPath(sid): AxPath<String>) -> ApiResult<Response> {
-    if py_uuid(&sid).is_none() {
-        return Err(ApiError::bad_request("Invalid session id."));
-    }
-    let path = appv3_tools::todo::todos_path(&appv3_tools::denied::session_artifacts_dir(Some(&sid)));
-    if !path.exists() {
-        return Ok(json(json!({"todos": []})));
-    }
-    let parsed = || -> Option<Vec<Value>> {
-        let data: Value = serde_json::from_str(&std::fs::read_to_string(&path).ok()?).ok()?;
-        let items = data.get("items").and_then(|v| v.as_array()).cloned().unwrap_or_default();
-        let mut out = vec![];
-        for it in items.iter().filter(|i| i.is_object()) {
-            let f = |k: &str| it.get(k).and_then(|v| v.as_str()).map(String::from);
-            out.push(json!({"task_id": f("task_id")?, "content": f("content")?, "status": f("status")?}));
-        }
-        Some(out)
-    };
-    Ok(json(json!({"todos": parsed().unwrap_or_default()})))
 }
 
 fn plan_json(doc: &PlanDoc) -> Value {

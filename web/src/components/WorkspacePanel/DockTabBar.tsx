@@ -10,7 +10,7 @@
  * icons and words), file names in mono; a view may carry a count (Changes 3);
  * a terminal running a command shows a spinner. While the strip overflows,
  * its clipped edge fades, so a cut tab never reads as a whole word.
- * Views (Git, Plan, Tasks…) come before a hairline and documents after it, as
+ * Views (Git, Plan, Result…) come before a hairline and documents after it, as
  * in an editor; the preview tab is set in italics until it is kept.
  * Hiding the canvas lives on the header's toggle (and ⌘D).
  * While the canvas covers the chat, its strip is the panel's only header: it

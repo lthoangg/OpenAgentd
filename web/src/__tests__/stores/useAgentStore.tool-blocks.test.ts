@@ -3,26 +3,14 @@ import { useAgentStore } from "@/stores/useAgentStore"
 import { endTool, primeBlock, resetToolStore } from "@/__tests__/helpers/stores/tool-events"
 
 /**
- * todo_manage tool rendering and todos-event tests.
+ * Tool blocks at the store level, and the caches a finished call refreshes.
  *
- * The todo board is the team's coordination backbone: board mutations wake
- * agents and carry delegation briefs / results, so todo_manage tool calls are
- * rendered in the transcript like any other tool (they used to be
- * suppressed).
- *
- * Behavior at the store level:
- * 1. tool_call / tool_start for todo_manage → block created (same as any tool)
- * 2. tool_end for todo_manage → block completed with the board-state result
- * 3. tool_end for todo_manage ALSO pushes ``{ kind: 'todos', sessionId }``
- *    onto ``cacheInvalidations`` (when sessionId is set) so the task list
- *    query refreshes.
- *
- * The React-side bridge translates the invalidation into a
- * ``queryClient.invalidateQueries({ queryKey: todos(sid) })`` call (covered
- * by the cache-invalidation-bridge tests).
+ * The todo tool is gone, but old sessions hold ``todo_manage`` calls: they
+ * render as blocks like any other tool and refresh nothing. A finished
+ * ``plan`` call refreshes the session plan, ``schedule`` the scheduler.
  */
 
-describe("useAgentStore — todo_manage rendering and event emission", () => {
+describe("useAgentStore — rendering an old session's todo_manage calls, and what a finished call refreshes", () => {
   beforeEach(() => resetToolStore({ sessionId: "sess-123" }))
 
   // ── tool_call rendering ──────────────────────────────────────────────────
@@ -180,37 +168,13 @@ describe("useAgentStore — todo_manage rendering and event emission", () => {
     })
   })
 
-  // ── tool_end: todos event for todo_manage ──────────────────────
+  // ── tool_end: what a finished call refreshes ───────────────────
 
-  describe("tool_end event: todos event emission", () => {
-    it("emits todos event when tool_end fires with name: 'todo_manage'", () => {
+  describe("tool_end event: cache refreshes", () => {
+    it("refreshes nothing for an old session's todo_manage call", () => {
       endTool("lead", "todo_manage", "tc-todo-1", "Todo created")
-      expect(useAgentStore.getState().cacheInvalidations).toEqual([
-        { kind: "todos", sessionId: "sess-123" },
-      ])
-    })
-
-    it("uses the correct sessionId from store state", () => {
-      useAgentStore.setState({ sessionId: "sess-custom-456" })
-      endTool("lead", "todo_manage", "tc-todo-1", "Todo updated")
-      expect(useAgentStore.getState().cacheInvalidations).toEqual([
-        { kind: "todos", sessionId: "sess-custom-456" },
-      ])
-    })
-
-    it("does NOT emit todos when sessionId is null", () => {
-      useAgentStore.setState({ sessionId: null })
-      endTool("lead", "todo_manage", "tc-todo-1", "Todo created")
+      endTool("lead", "todo", "tc-todo-2", "Todo updated")
       expect(useAgentStore.getState().cacheInvalidations).toEqual([])
-    })
-
-    it("queues one event per todo_manage mutation in sequence", () => {
-      endTool("lead", "todo_manage", "tc-todo-1", "Todo 1 created")
-      endTool("lead", "todo_manage", "tc-todo-2", "Todo 2 updated")
-      expect(useAgentStore.getState().cacheInvalidations).toEqual([
-        { kind: "todos", sessionId: "sess-123" },
-        { kind: "todos", sessionId: "sess-123" },
-      ])
     })
 
     it("emits NOTHING when tool_end fires with a non-todo tool (no path match)", () => {
@@ -219,10 +183,9 @@ describe("useAgentStore — todo_manage rendering and event emission", () => {
       expect(useAgentStore.getState().cacheInvalidations).toEqual([])
     })
 
-    it("emits scheduler event (not todos) for schedule_task", () => {
+    it("emits a scheduler event for schedule_task", () => {
       primeBlock("lead", "schedule_task", "tc-sched-1", { task: "daily_standup" })
       endTool("lead", "schedule_task", "tc-sched-1", "Task scheduled")
-      // schedule_task emits scheduler, not todos
       expect(useAgentStore.getState().cacheInvalidations).toEqual([{ kind: "scheduler" }])
     })
   })
@@ -235,13 +198,10 @@ describe("useAgentStore — todo_manage rendering and event emission", () => {
       expect(useAgentStore.getState().cacheInvalidations).toEqual([{ kind: "plan", sessionId: "sess-123" }])
     })
 
-    it("also refreshes the task board when a new plan starts", () => {
+    it("refreshes only the plan when a new plan starts", () => {
       primeBlock("lead", "plan", "tc-plan-2", { action: "new", content: "# Next" })
       endTool("lead", "plan", "tc-plan-2", "Started a new plan as revision 1 (1 line) at plan.md.")
-      expect(useAgentStore.getState().cacheInvalidations).toEqual([
-        { kind: "plan", sessionId: "sess-123" },
-        { kind: "todos", sessionId: "sess-123" },
-      ])
+      expect(useAgentStore.getState().cacheInvalidations).toEqual([{ kind: "plan", sessionId: "sess-123" }])
     })
 
     it("does not refetch the plan when a turn ends", () => {

@@ -34,7 +34,6 @@ export interface DockOpenActions {
   onOpenHistory?: () => void
   onOpenPlan?: () => void
   onOpenResult?: () => void
-  onOpenTasks?: () => void
   onOpenSideQuestions?: () => void
   onOpenSchedule?: () => void
   onOpenUsage?: () => void
@@ -70,7 +69,6 @@ export function dockOpenItems(
   view('history', 'History', actions.onOpenHistory)
   view('plan', 'Plan', actions.onOpenPlan)
   view('result', 'Result', actions.onOpenResult)
-  view('tasks', 'Tasks', actions.onOpenTasks)
   view('btw', 'Side questions', actions.onOpenSideQuestions)
   view('schedule', 'Automations', actions.onOpenSchedule)
   view('usage', 'Usage', actions.onOpenUsage)

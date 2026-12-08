@@ -409,53 +409,6 @@ async fn compaction_restates_the_saved_plan_before_the_summary() {
     assert!(request.last().unwrap().content().unwrap().ends_with(plan::PLAN_SUMMARY_RULE));
 }
 
-/// Without a plan nothing restated the board, so after compaction the agent
-/// lost its steps (92 sessions in the todo audit). Only open work is carried.
-#[tokio::test]
-async fn compaction_without_a_plan_carries_an_open_board_after_the_summary() {
-    let dir = tempfile::tempdir().unwrap();
-    let todos = appv3_tools::todo::todos_path(dir.path());
-    let create = |content: &str, status: &str| json!({"action": "create", "content": content, "status": status});
-    appv3_tools::todo::apply(&todos, &[create("Fix the parser", "completed"), create("Add the test", "in_progress"), create("Update docs", "pending")]).unwrap();
-    let provider = Arc::new(MockProvider::new(vec![MockProvider::text("Summary one."), MockProvider::text("Summary two.")]));
-    let hook = hook_with(provider, 0).with_plan_dir(dir.path().to_path_buf());
-    let mut state = compact_with(&hook, vec![ChatMessage::user("Fix the parser."), ChatMessage::assistant("Working.")]).await;
-
-    let notes = |state: &AgentState| state.messages.iter().enumerate().filter(|(_, m)| extra_truthy(m, TASK_BOARD_KEY)).map(|(i, m)| (i, m.clone())).collect::<Vec<_>>();
-    let first = notes(&state);
-    assert_eq!(first.len(), 1);
-    let (at, note) = &first[0];
-    assert_eq!(*at, summary_index(&state) + 1, "the board is read after the summary");
-    assert_eq!((note.meta().kind.as_str(), note.meta().pinned, extra_truthy(note, "hidden_from_user")), ("note", false, true));
-    let text = note.content().unwrap();
-    assert!(text.starts_with("<task_board>\n[task_1] [completed] Fix the parser\n[task_2] [in_progress] Add the test\n[task_3] [pending] Update docs\n</task_board>\n"), "{text}");
-    assert!(plan_notes(&state).is_empty());
-
-    // Once every task is finished, the next compaction carries none.
-    appv3_tools::todo::apply(
-        &todos,
-        &[json!({"action": "update", "task_id": "task_2", "status": "completed"}), json!({"action": "update", "task_id": "task_3", "status": "cancelled"})],
-    )
-    .unwrap();
-    state.messages.push(ChatMessage::user("Go on."));
-    state.messages.push(ChatMessage::assistant("Done."));
-    assert!(hook.summarise(&ctx(), &mut state, "sys").await);
-    assert!(notes(&state).iter().all(|(_, m)| m.meta().exclude_from_context), "a finished board stayed in context");
-}
-
-/// With a plan, the plan note already holds the board: no second copy.
-#[tokio::test]
-async fn compaction_with_a_plan_does_not_repeat_the_board() {
-    let dir = tempfile::tempdir().unwrap();
-    save_plan(dir.path(), PLAN);
-    appv3_tools::todo::apply(&appv3_tools::todo::todos_path(dir.path()), &[json!({"action": "create", "content": "Build", "status": "in_progress"})]).unwrap();
-    let provider = Arc::new(MockProvider::new(vec![MockProvider::text("Summary.")]));
-    let hook = hook_with(provider, 0).with_plan_dir(dir.path().to_path_buf());
-    let state = compact_with(&hook, vec![ChatMessage::user("Plan it."), ChatMessage::assistant("Implementing.")]).await;
-    assert!(!state.messages.iter().any(|m| extra_truthy(m, TASK_BOARD_KEY)));
-    assert!(plan_notes(&state)[0].1.content().unwrap().contains("<task_board>\n[task_1] [in_progress] Build\n</task_board>"));
-}
-
 #[tokio::test]
 async fn a_later_compaction_replaces_the_plan_note() {
     let dir = tempfile::tempdir().unwrap();

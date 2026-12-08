@@ -31,7 +31,6 @@ import type {
   WorkspaceCommitDiffResponse,
   AgentCommandResponse,
   CodingWorkspaceFilesResponse,
-  TodosResponse,
   SessionPlanResponse,
   AgentChatResponse,
   DiscardWorkspaceFileResponse,
@@ -737,12 +736,6 @@ export function codingWorkspaceFileUrl(workspace: string, path: string, options?
   const params = new URLSearchParams({ workspace, path })
   if (options?.download) params.set('download', '1')
   return withTokenParam(apiUrl(`/agent/workspace/files/read?${params}`))
-}
-
-export async function getTodos(sessionId: string): Promise<TodosResponse> {
-  const res = await fetch(`${apiBaseUrl()}/agent/sessions/${encodeURIComponent(sessionId)}/todos`)
-  if (!res.ok) await parseDetailOrThrow(res, 'getTodos')
-  return res.json()
 }
 
 /** The session's saved plan. A v2 backend has no such route: 404 is "no plan". */

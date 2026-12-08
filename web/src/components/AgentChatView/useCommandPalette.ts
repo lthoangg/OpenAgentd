@@ -48,8 +48,6 @@ export interface UseCommandPaletteArgs {
   handleOpenHistory?: () => void
   handleSidebarToggle: () => void
   handleToggleRunPicker: () => void
-  /** Desktop + workspace: the dock's Tasks tab; otherwise the popover. */
-  handleToggleTasks: () => void
   handleTogglePalette: () => void
   handleToggleQuickOpen: () => void
   handleToggleScheduler: () => void
@@ -62,8 +60,6 @@ export interface UseCommandPaletteArgs {
   handleOpenPlan?: () => void
   hasPlan?: boolean
   planAwaitingReview?: boolean
-  /** The session has a task list; Tasks is listed only then. */
-  hasTasks?: boolean
   /** Workspace with a local backend only: opens a web preview tab. */
   handleOpenPreview?: () => void
   /** Shows the session's ``/btw`` side questions (dock tab or composer panel). */
@@ -99,7 +95,6 @@ export function useCommandPalette({
   handleOpenHistory,
   handleSidebarToggle,
   handleToggleRunPicker,
-  handleToggleTasks,
   handleTogglePalette,
   handleToggleQuickOpen,
   handleToggleScheduler,
@@ -108,7 +103,6 @@ export function useCommandPalette({
   handleOpenPlan,
   hasPlan,
   planAwaitingReview,
-  hasTasks,
   handleOpenPreview,
   handleOpenSideQuestions: openSideQuestions,
   goal,
@@ -138,7 +132,6 @@ export function useCommandPalette({
 
   const agentCommands = useAgentCommands({
     toggleRunPicker: handleToggleRunPicker,
-    toggleTasks: handleToggleTasks,
     toggleScheduler: handleToggleScheduler,
     handleWorkspaceFiles,
     handleOpenGit,
@@ -151,7 +144,6 @@ export function useCommandPalette({
     handleOpenPlan,
     hasPlan,
     planAwaitingReview,
-    hasTasks,
     handleOpenPreview,
     handleOpenSideQuestions,
     goal,

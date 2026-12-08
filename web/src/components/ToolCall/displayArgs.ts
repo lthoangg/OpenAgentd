@@ -1,6 +1,6 @@
 /**
  * Plain formatters behind `getToolDisplay` (display.tsx): argument readers and
- * the per-tool header text for todos, schedules, plans and preview actions.
+ * the per-tool header text for schedules, plans and preview actions.
  */
 
 import type { ToolDisplay } from './types'
@@ -61,62 +61,6 @@ export function patchPaths(patchText: string): string[] {
     diff.moveTo ? [diff.path, diff.moveTo] : [diff.path]
   ))
   return [...new Set(paths)]
-}
-
-export function actionList(parsed: Record<string, unknown>): Record<string, unknown>[] {
-  return Array.isArray(parsed.actions)
-    ? (parsed.actions as unknown[]).filter((item): item is Record<string, unknown> => (
-        typeof item === 'object' && item !== null && !Array.isArray(item)
-      ))
-    : []
-}
-
-export function formatTodoAction(action: Record<string, unknown>): string {
-  const type = str(action, 'action')
-  const taskId = str(action, 'task_id')
-  if (type === 'create') {
-    const content = str(action, 'content') ?? 'Untitled task'
-    const status = str(action, 'status')
-    const priority = str(action, 'priority')
-    const assignedTo = str(action, 'assigned_to')
-    const dependencies = Array.isArray(action.dependencies)
-      ? (action.dependencies as unknown[]).map(String).filter(Boolean)
-      : []
-    const metadata = [
-      status ? `[${status}]` : null,
-      priority ? `(${priority})` : null,
-      assignedTo ? `assigned=${assignedTo}` : null,
-      dependencies.length > 0 ? `deps=[${dependencies.join(', ')}]` : null,
-    ].filter(Boolean).join(' ')
-    return `create${metadata ? ` ${metadata}` : ''}: ${content}`
-  }
-  if (type === 'update') {
-    const fields = ['status', 'priority', 'content', 'assigned_to']
-      .map((key) => {
-        const value = str(action, key)
-        return value ? `${key}=${value}` : null
-      })
-      .filter(Boolean)
-    const dependencies = Array.isArray(action.dependencies)
-      ? (action.dependencies as unknown[]).map(String).filter(Boolean)
-      : []
-    if (dependencies.length > 0) fields.push(`dependencies=[${dependencies.join(', ')}]`)
-    return `update ${taskId ?? 'todo'}${fields.length > 0 ? `: ${fields.join(', ')}` : ''}`
-  }
-  if (type === 'claim') return `claim ${taskId ?? 'todo'}`
-  if (type === 'delete') return `delete ${taskId ?? 'todo'}`
-  if (type === 'read') return 'read todos'
-  if (type === 'clear') return `clear ${clearScope(action)} todos`
-  return type ? `${type} ${taskId ?? ''}`.trim() : JSON.stringify(action)
-}
-
-/** Which todos a `clear` removes: a bare clear empties the board. */
-export function clearScope(action: Record<string, unknown>): string {
-  const status = str(action, 'status')
-  if (status) return status
-  // Older boards filtered with a `statuses` list.
-  const statuses = Array.isArray(action.statuses) ? action.statuses.map(String).join('/') : ''
-  return statuses || 'all'
 }
 
 export function formatSchedule(parsed: Record<string, unknown>): string | null {

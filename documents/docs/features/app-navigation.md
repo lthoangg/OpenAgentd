@@ -20,8 +20,7 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
   widens it to all three, and a leading `>` searches commands only. A list
   that is still loading shows Loading… instead of "Nothing here yet", and the
   field is 16px on touch phones so iOS does not zoom `[v3.40.0]`.
-  Since `[v3.68.0]` it lists **Tasks** only once the agent keeps a task list
-  and **Open plan** only once there is a plan (or one waits for review),
+  Since `[v3.68.0]` it lists **Open plan** only once there is a plan (or one waits for review),
   and the highlighted row no longer adds a ↵ (the footer says "↵ run").
   A file query ending in `:line` or `:start-end` (`Button.tsx:42-58`)
   opens the pick with those lines selected `[v3.0.0]`.

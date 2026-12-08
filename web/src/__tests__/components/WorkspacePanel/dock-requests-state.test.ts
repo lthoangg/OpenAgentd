@@ -33,11 +33,11 @@ describe('dock request', () => {
   it('keys each request one past the last of its slot, delivered or not', () => {
     let requests: DockRequests = dockRequestsStep(NO_DOCK_REQUESTS, { slot: 'view', type: 'post', payload: { view: 'plan' } })
     expect(pendingRequest(requests, 'view')).toEqual({ view: 'plan', key: 1 })
-    requests = dockRequestsStep(requests, { slot: 'view', type: 'post', payload: { view: 'tasks' } })
-    expect(pendingRequest(requests, 'view')).toEqual({ view: 'tasks', key: 2 })
+    requests = dockRequestsStep(requests, { slot: 'view', type: 'post', payload: { view: 'btw' } })
+    expect(pendingRequest(requests, 'view')).toEqual({ view: 'btw', key: 2 })
     requests = dockRequestsStep(requests, { slot: 'view', type: 'deliver', key: 2 })
-    requests = dockRequestsStep(requests, { slot: 'view', type: 'post', payload: { view: 'tasks' } })
-    expect(pendingRequest(requests, 'view')).toEqual({ view: 'tasks', key: 3 })
+    requests = dockRequestsStep(requests, { slot: 'view', type: 'post', payload: { view: 'btw' } })
+    expect(pendingRequest(requests, 'view')).toEqual({ view: 'btw', key: 3 })
   })
 
   it('keeps the slots apart', () => {

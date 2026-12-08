@@ -22,7 +22,7 @@ export function NoticeLine({ text, detail, busy = false, children, ...rest }: {
     <div
       role="status"
       data-swipe-ignore
-      className="pointer-events-auto flex max-w-full flex-wrap items-center justify-end gap-x-3 gap-y-1 rounded-sm border border-(--color-border) bg-(--bg-card) py-1.5 pr-1.5 pl-3 text-sm text-(--color-text) shadow-(--shadow-depth)"
+      className="pointer-events-auto flex max-w-full flex-wrap items-center justify-end gap-x-3 gap-y-1 rounded-control border border-(--color-border) bg-(--bg-card) py-1.5 pr-1.5 pl-3 text-sm text-(--color-text) shadow-(--shadow-depth)"
       {...rest}
     >
       <span className="flex min-w-0 flex-1 items-center gap-2 py-0.5" title={detail}>

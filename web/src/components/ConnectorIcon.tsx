@@ -30,7 +30,7 @@ export function ConnectorIcon({ name, icon, size = 'md', className }: ConnectorI
       aria-hidden="true"
       data-connector-icon={icon ? 'logo' : 'monogram'}
       className={cn(
-        'flex shrink-0 items-center justify-center rounded-sm bg-(--bg-key) font-semibold text-(--color-text-muted)',
+        'flex shrink-0 items-center justify-center rounded-md bg-(--bg-key) font-semibold text-(--color-text-muted)',
         size === 'sm' ? 'size-6 text-[0.5625rem]' : 'size-8 text-[0.625rem]',
         className,
       )}

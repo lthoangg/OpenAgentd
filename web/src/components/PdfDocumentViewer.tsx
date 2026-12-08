@@ -69,7 +69,7 @@ function PdfPage({
     }
   }, [containerRef, document, onError, onRendered, pageNumber])
 
-  return <canvas ref={canvasRef} className="block rounded-sm bg-white shadow-sm" />
+  return <canvas ref={canvasRef} className="block rounded-control bg-white shadow-sm" />
 }
 
 /**

@@ -334,7 +334,7 @@ export function SwipeRow({ actions, disabled = false, children, className }: Swi
         ref={actionsRef}
         // Behind the content, clipped to what the content has uncovered. Inert
         // while shut so a tap on the row's right edge can never land on one.
-        className={cn('absolute inset-y-0 right-0 flex overflow-hidden rounded-r-sm', !open && 'pointer-events-none')}
+        className={cn('absolute inset-y-0 right-0 flex overflow-hidden rounded-r-control', !open && 'pointer-events-none')}
       >
         {actions.map(({ id, label, tone, onAction }) => (
           <button

@@ -181,7 +181,7 @@ export function FileLightboxImage({ item, imgRef, panZoom, onShown }: ImageProps
             data-revealed={revealProps['data-revealed']}
             onLoad={reveal}
             onError={() => setError(true)}
-            className={cn(revealProps.className, 'block h-auto w-auto max-h-full max-w-full rounded-sm object-contain cursor-zoom-in')}
+            className={cn(revealProps.className, 'block h-auto w-auto max-h-full max-w-full rounded-control object-contain cursor-zoom-in')}
             style={{ willChange: 'transform' }}
             onClick={(e) => e.stopPropagation()}
           />
@@ -203,7 +203,7 @@ export function FileLightboxVideo({ item }: { item: FileLightboxItem }) {
         src={item.src}
         controls
         playsInline
-        className="max-h-full max-w-full rounded-sm"
+        className="max-h-full max-w-full rounded-control"
       />
     </div>
   )

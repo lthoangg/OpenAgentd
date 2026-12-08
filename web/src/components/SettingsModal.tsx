@@ -95,7 +95,7 @@ function SidebarRow({
             onClick={onClick}
             aria-current={active ? 'page' : undefined}
             className={cn(
-              'group flex h-8 w-full items-center gap-2.5 rounded-sm px-2.5 text-left text-xs transition-colors duration-(--motion-instant) pointer-coarse:h-9',
+              'group flex h-8 w-full items-center gap-2.5 rounded-control px-2.5 text-left text-xs transition-colors duration-(--motion-instant) pointer-coarse:h-9',
               'settings-rail:justify-center settings-rail:px-0',
               'text-(--color-text-2) hover:bg-(--color-fill-hover) hover:text-(--color-text)',
               'focus-visible:outline-2 focus-visible:-outline-offset-2',

@@ -22,7 +22,7 @@ function Skeleton({ className, tone = 'page', ...props }: SkeletonProps) {
   return (
     <div
       data-slot="skeleton"
-      className={cn('oa-breathe rounded-sm', TONE[tone], className)}
+      className={cn('oa-breathe rounded-control', TONE[tone], className)}
       {...props}
     />
   )

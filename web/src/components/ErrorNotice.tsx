@@ -84,7 +84,7 @@ export function ComposerError({ message, detail, onRetry, onSwitchModel, onReply
         </>
       )}
     >
-      {detail && <p className="mx-0.5 rounded-sm bg-(--bg-page) px-2.5 py-2 font-mono text-meta break-words text-(--color-text-muted)">{detail}</p>}
+      {detail && <p className="mx-0.5 rounded-control bg-(--bg-page) px-2.5 py-2 font-mono text-meta break-words text-(--color-text-muted)">{detail}</p>}
     </NeedFrame>
   )
 }

@@ -115,7 +115,7 @@ function ImagePreviewBody({ file, url, open, setOpen }: { file: WorkspaceFileInf
           data-revealed={revealProps['data-revealed']}
           onLoad={reveal}
           onError={reveal}
-          className={cn(revealProps.className, 'block max-h-full max-w-full rounded-sm border border-(--color-border) object-contain')}
+          className={cn(revealProps.className, 'block max-h-full max-w-full rounded-control border border-(--color-border) object-contain')}
         />
       </button>
       <FileLightbox
@@ -144,7 +144,7 @@ function VideoPreview({ workspace, file }: { workspace: string; file: WorkspaceF
         controls
         preload="metadata"
         playsInline
-        className="block max-h-full max-w-full rounded-sm border border-(--color-border) bg-black object-contain"
+        className="block max-h-full max-w-full rounded-control border border-(--color-border) bg-black object-contain"
       />
     </div>
   )
@@ -169,7 +169,7 @@ function PdfPreview({ workspace, file }: { workspace: string; file: WorkspaceFil
         <PdfThumbnail
           src={url}
           className="flex h-full w-full items-center justify-center"
-          canvasClassName="max-h-full max-w-full rounded-sm border border-(--color-border) object-contain"
+          canvasClassName="max-h-full max-w-full rounded-control border border-(--color-border) object-contain"
         />
       </button>
       <FileLightbox

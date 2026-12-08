@@ -219,7 +219,7 @@ export const AssistantTurnFooter = memo(function AssistantTurnFooter({
             aria-label={`Turn details: ${summary}`}
             aria-haspopup="dialog"
             onClick={() => setDetailsOpen(true)}
-            className="relative inline-flex min-h-11 min-w-0 max-w-full items-center gap-1 whitespace-nowrap rounded-sm px-1 font-mono text-meta tabular-nums text-(--color-text-muted)"
+            className="relative inline-flex min-h-11 min-w-0 max-w-full items-center gap-1 whitespace-nowrap rounded-control px-1 font-mono text-meta tabular-nums text-(--color-text-muted)"
           >
             {parts.flatMap((part, i) => (i === 0 ? [part] : [<span key={`sep-${i}`} aria-hidden className="shrink-0 opacity-60">·</span>, part]))}
           </button>
@@ -247,7 +247,7 @@ export const AssistantTurnFooter = memo(function AssistantTurnFooter({
             <button
               type="button"
               onClick={openInUsage}
-              className="self-start rounded-sm text-xs text-(--color-text) underline decoration-(--color-border-strong) underline-offset-2 hover:decoration-current focus-visible:outline-none pointer-coarse:min-h-9"
+              className="self-start rounded-control text-xs text-(--color-text) underline decoration-(--color-border-strong) underline-offset-2 hover:decoration-current focus-visible:outline-none pointer-coarse:min-h-9"
             >
               Open chat in Usage
             </button>
@@ -260,7 +260,7 @@ export const AssistantTurnFooter = memo(function AssistantTurnFooter({
           <PopoverTrigger
             aria-label={`Turn details: ${summary}`}
             aria-haspopup="dialog"
-            className="relative touch-hit inline-flex min-w-0 max-w-full items-center gap-1.5 whitespace-nowrap rounded-sm px-1 font-mono text-meta tabular-nums text-(--color-text-muted) transition-colors hover:bg-(--color-fill-hover) hover:text-(--color-text-2) focus-visible:outline-none pointer-coarse:min-h-9 max-md:pointer-coarse:min-h-7 max-md:pointer-coarse:gap-1"
+            className="relative touch-hit inline-flex min-w-0 max-w-full items-center gap-1.5 whitespace-nowrap rounded-control px-1 font-mono text-meta tabular-nums text-(--color-text-muted) transition-colors hover:bg-(--color-fill-hover) hover:text-(--color-text-2) focus-visible:outline-none pointer-coarse:min-h-9 max-md:pointer-coarse:min-h-7 max-md:pointer-coarse:gap-1"
           >
             {parts.flatMap((part, i) => (i === 0 ? [part] : [<span key={`sep-${i}`} aria-hidden className="shrink-0 opacity-60">·</span>, part]))}
           </PopoverTrigger>
@@ -287,7 +287,7 @@ export const AssistantTurnFooter = memo(function AssistantTurnFooter({
             <button
               type="button"
               onClick={openInUsage}
-              className="self-start rounded-sm text-xs text-(--color-text) underline decoration-(--color-border-strong) underline-offset-2 hover:decoration-current focus-visible:outline-none pointer-coarse:min-h-9"
+              className="self-start rounded-control text-xs text-(--color-text) underline decoration-(--color-border-strong) underline-offset-2 hover:decoration-current focus-visible:outline-none pointer-coarse:min-h-9"
             >
               Open chat in Usage
             </button>

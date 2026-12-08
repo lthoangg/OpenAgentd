@@ -871,7 +871,7 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
           <div
             ref={frameBoxRef}
             // White, a browser's default page, behind pages that set no background.
-            className={cn('relative shrink-0 overflow-hidden bg-white', size ? 'rounded-sm border border-(--color-border) shadow-sm' : 'h-full w-full')}
+            className={cn('relative shrink-0 overflow-hidden bg-white', size ? 'rounded-control border border-(--color-border) shadow-sm' : 'h-full w-full')}
             style={size ? { width: size.width * scale, height: size.height * scale } : undefined}
           >
             {src && (

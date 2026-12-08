@@ -23,7 +23,7 @@ function Checkbox({ className, onChange, onCheckedChange, checkClassName, ...pro
         type="checkbox"
         data-slot="checkbox"
         className={cn(
-          'peer size-4.5 appearance-none rounded-sm border-[1.5px] border-(--color-text-subtle) bg-(--bg-page) outline-none',
+          'peer size-4.5 appearance-none rounded-xs border-[1.5px] border-(--color-text-subtle) bg-(--bg-page) outline-none',
           // Fill and edge crossfade at ``fast``; the press dip is ``instant``.
           'transition-[background-color,border-color,scale] [transition-duration:var(--motion-fast),var(--motion-fast),var(--motion-instant)] ease-(--ease-out)',
           'enabled:active:scale-90',

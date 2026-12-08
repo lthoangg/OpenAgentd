@@ -158,7 +158,6 @@ typography:
 rounded:
   none: 0px
   xs: 4px
-  sm: 6px
   md: 8px
   lg: 12px
   xl: 16px
@@ -472,8 +471,8 @@ citation that names nothing, so rename a rule and its citations together.
   hairline border.
 - Don't mix radius families in one view: corners shrink as things nest
   (panel 16, menu 14, surface 12, control 10, a pill for chips); a pill
-  inside a `rounded-surface` card is correct, `rounded-panel` next to
-  `rounded-sm` is not. Nothing is rounder than a panel (lint:
+  inside a `rounded-surface` card is correct, a `rounded-panel` box
+  inside a `rounded-surface` card is not. Nothing is rounder than a panel (lint:
   `off-scale-radius`).
 - Don't let the document scroll. Internal regions own scrolling.
 - Do put a section's title above its card on management surfaces; keep caps

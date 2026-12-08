@@ -53,7 +53,7 @@ function QueuedMessageContent({ content: raw, attachments }: { content: string; 
     : content
 
   return (
-    <div className="relative overflow-hidden rounded-sm border border-(--color-border-subtle) bg-(--bg-card) px-4 py-3 text-sm leading-relaxed text-(--color-text) opacity-75">
+    <div className="relative overflow-hidden rounded-control border border-(--color-border-subtle) bg-(--bg-card) px-4 py-3 text-sm leading-relaxed text-(--color-text) opacity-75">
       {needsCollapse && (
         <Tooltip className="absolute top-1.5 right-1.5 z-10">
           <TooltipTrigger
@@ -198,7 +198,7 @@ function QueuedPhoneBubble({ id, content, label, onEdit }: {
         aria-label={`Edit queued message: ${text.replace(/\s+/g, ' ')}`}
         onClick={() => { void onEdit() }}
         disabled={busy}
-        className="min-w-0 max-w-[85%] rounded-sm bg-(--bg-key) px-3 py-2.5 text-left text-sm leading-relaxed text-(--color-text) transition-transform duration-(--motion-instant) active:scale-[0.98] motion-reduce:active:scale-100"
+        className="min-w-0 max-w-[85%] rounded-control bg-(--bg-key) px-3 py-2.5 text-left text-sm leading-relaxed text-(--color-text) transition-transform duration-(--motion-instant) active:scale-[0.98] motion-reduce:active:scale-100"
       >
         <span className="line-clamp-4 break-words whitespace-pre-wrap [overflow-wrap:anywhere]">{text}</span>
       </button>

@@ -29,7 +29,7 @@ function ImageView({ item }: { item: FileLightboxItem }) {
   }
   return (
     <div className="flex h-full items-center justify-center overflow-auto p-4">
-      <img key={attempt} src={item.src} alt={item.name} decoding="async" onError={() => setError(true)} className="max-h-full max-w-full rounded-sm object-contain" />
+      <img key={attempt} src={item.src} alt={item.name} decoding="async" onError={() => setError(true)} className="max-h-full max-w-full rounded-control object-contain" />
     </div>
   )
 }
@@ -59,7 +59,7 @@ function AttachmentBody({ item }: { item: FileLightboxItem }) {
     case 'video':
       return (
         <div className="flex h-full items-center justify-center p-4">
-          <video src={item.src} controls playsInline className="max-h-full max-w-full rounded-sm" />
+          <video src={item.src} controls playsInline className="max-h-full max-w-full rounded-control" />
         </div>
       )
     case 'audio':

@@ -139,7 +139,7 @@ export function CommentComposer({
       ref={ref}
       role="group"
       aria-label="New comment"
-      className="shadow-(--shadow-depth) absolute z-20 rounded-sm border border-(--color-border) bg-(--bg-card) p-2"
+      className="shadow-(--shadow-depth) absolute z-20 rounded-control border border-(--color-border) bg-(--bg-card) p-2"
       style={!anchor ? undefined : { top: anchor.top + 6, left: overlayLeft(anchor, width), width }}
     >
       <p className="mb-1.5 line-clamp-2 border-l-2 border-(--color-border-strong) pl-2 text-xs leading-relaxed text-(--color-text-muted)">
@@ -180,7 +180,7 @@ export function CommentList({
   return (
     <ul aria-label="Comments on the plan" className="max-h-36 space-y-1 scroll-y overscroll-contain">
       {comments.map((comment, index) => (
-        <li key={comment.id} className="flex items-start gap-1 rounded-sm bg-(--bg-key) py-1 pr-1 pl-2">
+        <li key={comment.id} className="flex items-start gap-1 rounded-control bg-(--bg-key) py-1 pr-1 pl-2">
           <div className="min-w-0 flex-1">
             <Tooltip className="w-full">
               <TooltipTrigger

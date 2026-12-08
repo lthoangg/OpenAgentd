@@ -41,7 +41,7 @@ const URL_RE = /https?:\/\/[^\s<>"')\]]+/g
 /** Sentence punctuation after a URL stays text, as in agent replies. */
 const TRAILING_PUNCTUATION = /[.,!?;:]+$/
 
-const LINK_CLASS = 'text-(--color-text) underline [text-decoration-color:var(--color-border-strong)] [text-decoration-thickness:1px] underline-offset-[3px] transition-colors duration-(--motion-instant) hover:[text-decoration-color:currentColor] focus-visible:outline-2 focus-visible:outline-offset-2 rounded-sm break-all'
+const LINK_CLASS = 'text-(--color-text) underline [text-decoration-color:var(--color-border-strong)] [text-decoration-thickness:1px] underline-offset-[3px] transition-colors duration-(--motion-instant) hover:[text-decoration-color:currentColor] focus-visible:outline-2 focus-visible:outline-offset-2 rounded-control break-all'
 
 /**
  * Split a plain string into text and URL segments and render URLs as links.
@@ -230,7 +230,7 @@ function renderMentionSegments(content: string, onMentionFileOpen?: (path: strin
         type="button"
         data-mention-kind="file"
         onClick={() => onMentionFileOpen(path)}
-        className="inline rounded-sm text-(--color-text) underline decoration-(--color-border-strong) underline-offset-2 hover:decoration-current focus-visible:outline-none"
+        className="inline rounded-control text-(--color-text) underline decoration-(--color-border-strong) underline-offset-2 hover:decoration-current focus-visible:outline-none"
       >
         {token}
       </button>
@@ -322,11 +322,11 @@ function AttachmentThumb({ item, onOpen }: { item: FileLightboxItem; onOpen: () 
       <button
         type="button"
         onClick={onOpen}
-        className="overflow-hidden rounded-sm focus-visible:outline-none"
+        className="overflow-hidden rounded-control focus-visible:outline-none"
         aria-label={`Preview ${item.name}`}
       >
         {imgError
-          ? <div className="flex h-30 w-30 items-center justify-center rounded-sm border border-(--color-border) bg-(--bg-card) text-xs text-(--color-text-muted)">Couldn't load</div>
+          ? <div className="flex h-30 w-30 items-center justify-center rounded-control border border-(--color-border) bg-(--bg-card) text-xs text-(--color-text-muted)">Couldn't load</div>
           : (
             <img
               src={item.src}
@@ -339,7 +339,7 @@ function AttachmentThumb({ item, onOpen }: { item: FileLightboxItem; onOpen: () 
               onError={() => setImgError(true)}
               // Held at the failed tile's 120px until the first load, so the
               // bubble does not grow from 0px under the reader.
-              className={cn('h-auto max-h-50 max-w-50 rounded-sm object-cover', box.pending && 'min-h-30 min-w-30 bg-(--bg-key)')}
+              className={cn('h-auto max-h-50 max-w-50 rounded-control object-cover', box.pending && 'min-h-30 min-w-30 bg-(--bg-key)')}
             />
           )
         }
@@ -353,7 +353,7 @@ function AttachmentThumb({ item, onOpen }: { item: FileLightboxItem; onOpen: () 
       type="button"
       onClick={onOpen}
       title={item.name}
-      className="flex items-center gap-2 rounded-sm bg-(--bg-key) px-2.5 py-1.5 text-xs text-(--color-text) transition-colors hover:bg-(--color-fill-key-hover) focus-visible:outline-none"
+      className="flex items-center gap-2 rounded-control bg-(--bg-key) px-2.5 py-1.5 text-xs text-(--color-text) transition-colors hover:bg-(--color-fill-key-hover) focus-visible:outline-none"
     >
       <span className="shrink-0 text-(--color-text-muted)">
         <FileTypeIcon name={item.name} size={14} />
@@ -536,7 +536,7 @@ export const UserBubble = memo(function UserBubble({ content, timestamp, attachm
             </Button>
           </div>
           <Collapsible open={reportExpanded} id={reportBodyId} className="max-w-full">
-            <div className="min-w-0 max-w-full rounded-sm border border-(--color-border) bg-(--bg-card) px-3.5 py-2.5 text-sm leading-relaxed text-(--color-text)">
+            <div className="min-w-0 max-w-full rounded-control border border-(--color-border) bg-(--bg-card) px-3.5 py-2.5 text-sm leading-relaxed text-(--color-text)">
               <MarkdownBlock content={content} />
             </div>
           </Collapsible>
@@ -569,7 +569,7 @@ export const UserBubble = memo(function UserBubble({ content, timestamp, attachm
               floating layer (see DESIGN.md — Elevation & Depth). It clips
               rather than hides overflow, so the collapse button can pin. */}
           {text && (
-          <div className="relative min-w-0 max-w-full overflow-clip rounded-sm bg-(--bg-key) px-3 py-2.5 text-sm leading-relaxed text-(--color-text) selectable-text">
+          <div className="relative min-w-0 max-w-full overflow-clip rounded-control bg-(--bg-key) px-3 py-2.5 text-sm leading-relaxed text-(--color-text) selectable-text">
            {/* Expand / collapse button — top-right inside the bubble, on a rail
                as tall as the bubble so an expanded message keeps it in view. */}
            {needsCollapse && (

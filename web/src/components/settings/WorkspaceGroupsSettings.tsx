@@ -97,7 +97,7 @@ function ColorField({ value, onChange, onValidChange }: {
     <div className="flex flex-col gap-1">
       <div
         className={cn(
-          'flex h-9 items-center gap-2 rounded-sm border bg-(--bg-input) pr-2.5 pl-2 transition-colors sm:w-36',
+          'flex h-9 items-center gap-2 rounded-control border bg-(--bg-input) pr-2.5 pl-2 transition-colors sm:w-36',
           invalid ? 'border-(--color-error) ring-2 ring-(--color-error)/20' : 'border-(--color-border) focus-within:border-(--color-text-subtle)',
         )}
       >
@@ -293,7 +293,7 @@ export function WorkspaceGroupsSettings() {
                   {members.length > 0 && (
                     <ul className="contents" aria-label={`Members of ${group.name}`}>
                       {members.map((repo) => (
-                        <li key={repo.path} title={repo.path} className="inline-flex h-7 items-center gap-1 rounded-sm border border-(--color-border) bg-(--bg-card) pr-1 pl-2.5 text-xs text-(--color-text-2) pointer-coarse:h-9 pointer-coarse:pr-0">
+                        <li key={repo.path} title={repo.path} className="inline-flex h-7 items-center gap-1 rounded-control border border-(--color-border) bg-(--bg-card) pr-1 pl-2.5 text-xs text-(--color-text-2) pointer-coarse:h-9 pointer-coarse:pr-0">
                           <span className="max-w-40 truncate">{repo.name}</span>
                           <button
                             type="button"

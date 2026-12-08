@@ -488,7 +488,7 @@ export const InputComposer = forwardRef<InputComposerHandle, InputComposerProps>
   // on desktop, 32px in a narrow mouse window, 36px on touch (a phone too,
   // where the touch area grows to 44px).
   const actionBtnClass =
-    'relative touch-hit flex size-8 shrink-0 items-center justify-center rounded-sm text-(--color-text-muted) transition-[color,background-color,scale] duration-(--motion-instant) hover:bg-(--color-fill-hover) hover:text-(--color-text) active:bg-(--color-border-subtle) dark:active:bg-(--color-border) pointer-coarse:active:scale-90 motion-reduce:active:scale-100 disabled:cursor-not-allowed disabled:opacity-50 md:size-7 pointer-coarse:size-9'
+    'relative touch-hit flex size-8 shrink-0 items-center justify-center rounded-control text-(--color-text-muted) transition-[color,background-color,scale] duration-(--motion-instant) hover:bg-(--color-fill-hover) hover:text-(--color-text) active:bg-(--color-border-subtle) dark:active:bg-(--color-border) pointer-coarse:active:scale-90 motion-reduce:active:scale-100 disabled:cursor-not-allowed disabled:opacity-50 md:size-7 pointer-coarse:size-9'
 
   const stopClick = (e: React.MouseEvent) => e.stopPropagation()
 

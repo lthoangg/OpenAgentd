@@ -21,7 +21,7 @@ export function TurnFileList({ id, files }: { id: string; files: readonly Change
     <ul
       id={id}
       aria-label="Files changed this turn"
-      className="my-1 divide-y divide-(--color-border-subtle) overflow-clip rounded-sm border border-(--color-border-subtle) bg-(--bg-card)"
+      className="my-1 divide-y divide-(--color-border-subtle) overflow-clip rounded-control border border-(--color-border-subtle) bg-(--bg-card)"
     >
       {files.map((file) => {
         const content = (

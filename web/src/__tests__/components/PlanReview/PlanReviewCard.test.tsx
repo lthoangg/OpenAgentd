@@ -291,7 +291,7 @@ describe('PlanReviewCard — look', () => {
 
     const frame = container.firstElementChild as HTMLElement
     expect(frame.className).toContain('border-(--color-border-subtle)')
-    // The transcript's one card token: rounded-sm, not rounded-md.
+    // The transcript's one card token: rounded-control, not rounded-md.
     for (const token of TRANSCRIPT_CARD.split(' ')) expect(frame.className.split(/\s+/)).toContain(token)
     expect(frame.className).not.toContain('rounded-md')
     expect(Array.from(frame.querySelectorAll('*')).filter((el) => BORDER.test(el.getAttribute('class') ?? '')).map((el) => el.tagName)).toEqual([])

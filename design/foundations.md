@@ -241,7 +241,8 @@ things nest, so a part inside another always has the smaller corner.
 - `control` (10px) — buttons, icon buttons, rows, fields, segmented tracks,
   strips (Callout, LoadError) and menu rows.
 - `md` (8px) — 24px controls (`xs` buttons, row actions), tooltips.
-- `xs` (4px) — keycaps and inline code.
+- `xs` (4px) — keycaps, inline code and checkboxes. There is no 6px corner
+  (lint: `off-scale-radius`).
 - `full` — pills only: every chip, switches, the send button, avatars.
 - `composer` (14px) — the composer only: the menu's corner. Nothing is
   rounder than a panel; `rounded-2xl` and up build nothing.

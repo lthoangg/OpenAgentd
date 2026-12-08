@@ -104,7 +104,7 @@ desktop, 32px in a narrow mouse window, 36px on touch. A phone keeps the
 composer compact: its controls stay 36px (the deck's "+" skips the phone's
 Button floor) and `touch-hit` grows their touch area to 44px; the message
 is 15px and the deck's labels 13px, the phone scale's Default steps. All
-are rounded `radius-sm` (6px) but Send, a full
+are rounded `rounded-control` (10px) but Send, a full
 circle. The context ring keeps its percentage on a phone too: a near-empty
 ring alone reads as an unticked radio button. With a mouse, the
 stacked chip (below) is 36px: its two lines need it.

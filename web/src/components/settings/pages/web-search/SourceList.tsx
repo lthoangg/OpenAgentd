@@ -115,7 +115,7 @@ function SourceRow({ source, rank, canTurnOff, saving, dragging, rowRef, handle,
       data-dragging={dragging || undefined}
       className={cn(
         'group/row relative flex flex-col gap-2 border-t border-(--color-border-subtle) bg-(--bg-card) px-3 py-3 first:border-t-0 md:px-4',
-        dragging && 'z-10 rounded-sm border-transparent bg-(--color-surface) shadow-(--shadow-depth) ring-1 ring-(--color-border)',
+        dragging && 'z-10 rounded-control border-transparent bg-(--color-surface) shadow-(--shadow-depth) ring-1 ring-(--color-border)',
       )}
     >
       <div className="flex items-center gap-2 md:gap-3">

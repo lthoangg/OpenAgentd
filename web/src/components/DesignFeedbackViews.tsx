@@ -31,7 +31,7 @@ export function DesignFeedbackStrip({ items, onRemove, below = false }: { items:
               <Tooltip>
                 <TooltipTrigger
                   render={
-                    <div className="flex items-center gap-2 rounded-sm border border-(--color-border) bg-(--bg-card) px-2.5 py-1.5 text-xs text-(--color-text)">
+                    <div className="flex items-center gap-2 rounded-control border border-(--color-border) bg-(--bg-card) px-2.5 py-1.5 text-xs text-(--color-text)">
                       <MousePointerClick size={14} className="shrink-0 text-(--color-text-muted)" aria-hidden="true" />
                       <span>{designFeedbackSummary(feedback)}</span>
                       <span className="max-w-40 truncate font-mono text-meta text-(--color-text-subtle)">{shortWhere(feedback.where)}</span>
@@ -56,7 +56,7 @@ export function DesignFeedbackStrip({ items, onRemove, below = false }: { items:
                   event.stopPropagation()
                   onRemove(index)
                 }}
-                className="touch-hit absolute -top-2 -right-2 z-10 flex h-7 w-7 items-center justify-center rounded-sm bg-(--bg-card) text-(--color-text-muted) opacity-100 shadow-(--shadow-depth) transition-colors hover:bg-(--color-fill-hover) hover:text-(--color-text) md:-top-1.5 md:-right-1.5 md:h-6 md:w-6"
+                className="touch-hit absolute -top-2 -right-2 z-10 flex h-7 w-7 items-center justify-center rounded-control bg-(--bg-card) text-(--color-text-muted) opacity-100 shadow-(--shadow-depth) transition-colors hover:bg-(--color-fill-hover) hover:text-(--color-text) md:-top-1.5 md:-right-1.5 md:h-6 md:w-6"
               >
                 <X size={12} aria-hidden="true" />
               </button>
@@ -73,7 +73,7 @@ export function DesignFeedbackCard({ feedback, onMentionFileOpen }: { feedback: 
   return (
     <section
       aria-label={designFeedbackSummary(feedback)}
-      className="w-full min-w-0 rounded-sm border border-(--color-border) bg-(--bg-card) px-3 py-2.5 text-left text-xs text-(--color-text)"
+      className="w-full min-w-0 rounded-control border border-(--color-border) bg-(--bg-card) px-3 py-2.5 text-left text-xs text-(--color-text)"
     >
       <p className="flex min-w-0 items-center gap-1.5 text-(--color-text-muted)">
         <MousePointerClick size={12} className="shrink-0" aria-hidden="true" />
@@ -100,7 +100,7 @@ export function DesignFeedbackCard({ feedback, onMentionFileOpen }: { feedback: 
                       type="button"
                       data-mention-kind="file"
                       onClick={() => onMentionFileOpen(fileRef)}
-                      className="rounded-sm text-(--color-text) underline decoration-(--color-border-strong) underline-offset-2 hover:decoration-current focus-visible:outline-none"
+                      className="rounded-control text-(--color-text) underline decoration-(--color-border-strong) underline-offset-2 hover:decoration-current focus-visible:outline-none"
                     >
                       {item.source}
                     </button>

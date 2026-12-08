@@ -1,6 +1,6 @@
 /**
  * Sidebar and dock list rows (DESIGN.md → Fixed geometry): 28px (36px on touch,
- * via ``--spacing-list-row``) ``rounded-sm`` rows in ``text-xs``, a keycap
+ * via ``--spacing-list-row``) ``rounded-control`` rows in ``text-xs``, a keycap
  * wash on hover and a deeper one on the current row. Touch has no hover, so
  * a finger press shows the current-row wash right away instead; a mouse
  * press does not, since the click selects the row at once.

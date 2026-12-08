@@ -107,7 +107,7 @@ describe('the run deck is one height per device', () => {
 
   it('rounds every control as a pill, Send too (design/redesign.md → Stage shape and depth)', () => {
     const { plus, mode, chip, context } = deck()
-    // "+" is a ui/button, whose small size brings rounded-sm: the pill wins with !.
+    // "+" is a ui/button, whose small size brings rounded-control: the pill wins with !.
     expect(classes(plus)).toContain('rounded-full!')
     for (const el of [mode, chip, context]) {
       expect(classes(el)).toContain('rounded-full')

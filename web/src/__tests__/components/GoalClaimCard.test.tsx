@@ -25,7 +25,7 @@ describe('GoalClaimCard', () => {
 
     const card = screen.getByRole('region', { name: /Goal check/ })
     expect(card.className).toContain('border-(--color-border-subtle)')
-    // The transcript's one card token: rounded-sm, not rounded-md.
+    // The transcript's one card token: rounded-control, not rounded-md.
     for (const token of TRANSCRIPT_CARD.split(' ')) expect(card.className.split(/\s+/)).toContain(token)
     expect(card.className).not.toContain('rounded-md')
     // Inline code in the evidence is rendered content (InlineCodeText), not card chrome.

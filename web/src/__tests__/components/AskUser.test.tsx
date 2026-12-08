@@ -615,7 +615,7 @@ describe('AskUser — frame and type', () => {
 
     const frame = container.querySelector('[data-question-waiting]') as HTMLElement
     expect(frame.className).toContain('border-(--color-border-subtle)')
-    // The transcript's one card token: rounded-sm, not rounded-md.
+    // The transcript's one card token: rounded-control, not rounded-md.
     for (const token of TRANSCRIPT_CARD.split(' ')) expect(frame.className.split(/\s+/)).toContain(token)
     expect(frame.className).not.toContain('rounded-md')
     // Only the frame carries a border class: not the header, the steps, the options or the footer.

@@ -65,7 +65,7 @@ export const OVERLAY_BODY =
 
 /**
  * The one bordered card in the transcript (a question, a plan review, a goal
- * check, the Undo notice): a hairline frame on the card fill, `rounded-sm`.
+ * check, the Undo notice): a hairline frame on the card fill, `rounded-control`.
  * Add the margin (`my-2`) and any entrance motion at the call site.
  */
-export const TRANSCRIPT_CARD = 'overflow-hidden rounded-sm border border-(--color-border-subtle) bg-(--bg-card)'
+export const TRANSCRIPT_CARD = 'overflow-hidden rounded-control border border-(--color-border-subtle) bg-(--bg-card)'

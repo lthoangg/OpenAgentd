@@ -43,7 +43,7 @@ const RULES: Rule[] = [
   },
   {
     name: 'bare-rounded',
-    why: 'bare `rounded` is Tailwind\'s un-themed radius; use rounded-xs/sm/md',
+    why: 'bare `rounded` is Tailwind\'s un-themed radius; use rounded-xs, rounded-md or a Stage token',
     pattern: /(?<![\w:-])rounded(?![\w-])/g,
     allow: {},
   },
@@ -89,7 +89,7 @@ const RULES: Rule[] = [
   },
   {
     name: 'px-radius',
-    why: 'corners come from the radius tokens (rounded-control, -surface, -menu, -panel, xs/sm/md), never rounded-[7px]',
+    why: 'corners come from the radius tokens (rounded-control, -surface, -menu, -panel, xs/md), never rounded-[7px]',
     pattern: /(?<![\w-])rounded(?:-[trblse]{1,2})?-\[\d+(?:\.\d+)?px\]/g,
     allow: {
       // A 6px category swatch: square with the corner just softened.
@@ -174,8 +174,8 @@ const RULES: Rule[] = [
   },
   {
     name: 'off-scale-radius',
-    why: 'corners come from the Stage shape (rounded-panel, -menu, -surface, -control); the 2xl to 4xl radii are unset and build nothing',
-    pattern: /(?<![\w-])(?:[\w-]+:)*rounded(?:-[tblrse]{1,2})?-(?:2xl|3xl|4xl)(?![\w-])/g,
+    why: 'corners come from the Stage shape (rounded-panel, -menu, -surface, -control); the 6px sm and the 2xl to 4xl radii are unset and build nothing',
+    pattern: /(?<![\w-])(?:[\w-]+:)*rounded(?:-[tblrse]{1,2})?-(?:sm|2xl|3xl|4xl)(?![\w-])/g,
     allow: {},
   },
   {

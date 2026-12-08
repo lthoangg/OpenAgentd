@@ -56,7 +56,7 @@ export function FileCard({
             <button
               onClick={handleClick}
               disabled={!clickable}
-              className={`flex items-center gap-2 rounded-sm border border-(--color-border) bg-(--bg-card) px-2.5 py-1.5 text-xs text-(--color-text) transition-colors ${
+              className={`flex items-center gap-2 rounded-control border border-(--color-border) bg-(--bg-card) px-2.5 py-1.5 text-xs text-(--color-text) transition-colors ${
                 clickable ? 'cursor-pointer hover:border-(--color-border-strong) hover:bg-(--color-fill-hover)' : ''
               }`}
             >
@@ -79,7 +79,7 @@ export function FileCard({
                   e.stopPropagation()
                   onRemove()
                 }}
-                className="touch-hit relative flex h-7 w-7 items-center justify-center rounded-sm bg-(--bg-card) text-(--color-text-muted) shadow-(--shadow-depth) opacity-100 transition-colors hover:bg-(--color-fill-hover) hover:text-(--color-text) md:h-6 md:w-6"
+                className="touch-hit relative flex h-7 w-7 items-center justify-center rounded-control bg-(--bg-card) text-(--color-text-muted) shadow-(--shadow-depth) opacity-100 transition-colors hover:bg-(--color-fill-hover) hover:text-(--color-text) md:h-6 md:w-6"
                 aria-label="Remove file"
               >
                 <X size={12} />

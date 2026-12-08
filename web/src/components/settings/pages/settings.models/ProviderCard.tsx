@@ -39,7 +39,7 @@ type CheckResult = { ok: true; count: number } | { ok: false; title: string; mes
 /** A failed check, inline under the form: why, with Retry and Save anyway. */
 function SaveFailure({ message, onRetry, onSaveAnyway, busy }: { message: string; onRetry: () => void; onSaveAnyway: () => void; busy: boolean }) {
   return (
-    <div role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-sm bg-(--color-error-subtle) px-3 py-2">
+    <div role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-control bg-(--color-error-subtle) px-3 py-2">
       <p className="min-w-0 flex-1 basis-48 text-xs text-(--color-error)">{message}</p>
       <div className="flex shrink-0 items-center gap-1">
         <Button type="button" size="sm" variant="secondary" onClick={onRetry} disabled={busy}>Retry</Button>

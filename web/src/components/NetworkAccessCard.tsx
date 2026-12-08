@@ -286,7 +286,7 @@ export function NetworkAccessCard({ extraRows }: {
                   {qrLink ? 'Hide QR' : 'Show QR'}
                 </Button>
                 {qrLink ? (
-                  <div className="flex flex-col items-center gap-3 rounded-sm border border-(--color-border) bg-(--bg-page) p-5">
+                  <div className="flex flex-col items-center gap-3 rounded-control border border-(--color-border) bg-(--bg-page) p-5">
                     <ConnectQrCode value={qrLink} />
                     <p className={cn('max-w-xs text-center', TEXT.hint)}>
                       Scan with your phone&apos;s camera to open OpenAgentd and connect. The code contains the access key.
@@ -367,4 +367,4 @@ export function NetworkAccessCard({ extraRows }: {
   )
 }
 
-const CODE_BOX = 'min-w-0 flex-1 truncate rounded-sm border border-(--color-border) bg-(--bg-page) px-2.5 py-2 font-mono text-xs text-(--color-text) select-text'
+const CODE_BOX = 'min-w-0 flex-1 truncate rounded-control border border-(--color-border) bg-(--bg-page) px-2.5 py-2 font-mono text-xs text-(--color-text) select-text'

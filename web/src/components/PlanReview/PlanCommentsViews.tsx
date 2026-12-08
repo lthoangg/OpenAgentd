@@ -25,7 +25,7 @@ export function PlanCommentsChip({ block, onRemove, below = false }: { block: Pl
                 <div
                   data-plan-comments-chip=""
                   // Room on the right for the x that sits over the chip's corner.
-                  className="flex min-w-0 items-center gap-2 rounded-sm border border-(--color-border) bg-(--bg-card) py-1.5 pr-6 pl-2.5 text-xs text-(--color-text) md:pr-5"
+                  className="flex min-w-0 items-center gap-2 rounded-control border border-(--color-border) bg-(--bg-card) py-1.5 pr-6 pl-2.5 text-xs text-(--color-text) md:pr-5"
                 >
                   <FileText size={14} className="shrink-0 text-(--color-text-muted)" aria-hidden="true" />
                   <span className="truncate">{planCommentsSummary(block)}</span>
@@ -52,7 +52,7 @@ export function PlanCommentsChip({ block, onRemove, below = false }: { block: Pl
               event.stopPropagation()
               onRemove()
             }}
-            className="touch-hit absolute -top-2 -right-2 z-10 flex h-7 w-7 items-center justify-center rounded-sm bg-(--bg-card) text-(--color-text-muted) opacity-100 shadow-(--shadow-depth) transition-colors hover:bg-(--color-fill-hover) hover:text-(--color-text) md:-top-1.5 md:-right-1.5 md:h-6 md:w-6"
+            className="touch-hit absolute -top-2 -right-2 z-10 flex h-7 w-7 items-center justify-center rounded-control bg-(--bg-card) text-(--color-text-muted) opacity-100 shadow-(--shadow-depth) transition-colors hover:bg-(--color-fill-hover) hover:text-(--color-text) md:-top-1.5 md:-right-1.5 md:h-6 md:w-6"
           >
             <X size={12} aria-hidden="true" />
           </button>
@@ -68,7 +68,7 @@ export function PlanCommentsCard({ block }: { block: PlanCommentsBlock }) {
     <section
       aria-label={planCommentsSummary(block)}
       data-plan-comments-card=""
-      className="w-full min-w-0 rounded-sm border border-(--color-border) bg-(--bg-card) px-3 py-2.5 text-left text-xs text-(--color-text)"
+      className="w-full min-w-0 rounded-control border border-(--color-border) bg-(--bg-card) px-3 py-2.5 text-left text-xs text-(--color-text)"
     >
       <p className="flex min-w-0 items-center gap-1.5 text-(--color-text-muted)">
         <FileText size={12} className="shrink-0" aria-hidden="true" />

@@ -18,7 +18,7 @@ export const DOCK_TAB_STRIP_CLASS =
 /** Tab wrapper. Holds the activate button and, when closable, a close button. */
 export function dockTabClass(active: boolean): string {
   return [
-    'group/tab relative flex h-full max-w-48 shrink-0 items-center rounded-sm text-xs transition-colors duration-(--motion-instant)',
+    'group/tab relative flex h-full max-w-48 shrink-0 items-center rounded-control text-xs transition-colors duration-(--motion-instant)',
     listRowSurface(active),
     active
       ? 'text-(--color-text)'
@@ -29,7 +29,7 @@ export function dockTabClass(active: boolean): string {
 /** Activate button filling the tab. ``closable`` tabs leave room for the ×. */
 export function dockTabButtonClass(closable: boolean): string {
   return [
-    'flex h-full min-w-0 items-center gap-1.5 rounded-sm outline-none focus-key:bg-(--bg-key)/60',
+    'flex h-full min-w-0 items-center gap-1.5 rounded-control outline-none focus-key:bg-(--bg-key)/60',
     closable ? 'pl-2.5 pr-1' : 'px-2.5',
   ].join(' ')
 }

@@ -141,7 +141,7 @@ describe('RevertNotice', () => {
 
     const frame = screen.getByText(/Undid the last 2 messages/).parentElement as HTMLElement
     expect(frame.className).toContain('border-(--color-border-subtle)')
-    // The transcript's one card token: rounded-sm, not rounded-md.
+    // The transcript's one card token: rounded-control, not rounded-md.
     for (const token of TRANSCRIPT_CARD.split(' ')) expect(frame.className.split(/\s+/)).toContain(token)
     expect(frame.className).not.toContain('rounded-md')
     const bordered = Array.from(container.querySelectorAll('*')).filter((el) => /(?<![\w-:])border(?:-[btlrxy])?(?![\w-])/.test(el.getAttribute('class') ?? ''))

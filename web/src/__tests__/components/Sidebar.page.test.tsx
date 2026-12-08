@@ -585,12 +585,12 @@ describe('Sidebar page mode: swipe actions', () => {
   })
 
   it('does not wrap a subagent row', async () => {
-    const child = session('child', 'explorer#1: List files', { parent_session_id: 's-1', running: true })
+    const child = session('child', 'explorer#1', { parent_session_id: 's-1', agent_name: 'explorer#1', running: true })
     workspaceSessionsData = [session('s-1', 'Fix login redirect loop', { subagents: [child] })]
     // The open subagent keeps its lead's list unfolded.
     await renderPage({ currentSessionId: 'child' })
 
-    const subagent = screen.getByText('List files').closest('button') as HTMLElement
+    const subagent = screen.getByText('explorer#1').closest('button') as HTMLElement
     expect(subagent).toBeTruthy()
     expect(subagent.closest('[data-swipe-row]')).toBeNull()
     expect(swipeRowOf('Fix login redirect loop')).toBeTruthy()

@@ -189,7 +189,7 @@ export function CommentList({
                   <button
                     type="button"
                     onClick={() => onShow(comment)}
-                    className="block w-full truncate border-l-2 border-(--color-border-strong) pl-1.5 text-left text-xs leading-relaxed text-(--color-text-muted) hover:text-(--color-text) focus-visible:outline-2 focus-visible:outline-(--focus-ring) pointer-coarse:min-h-9"
+                    className="block w-full truncate border-l-2 border-(--color-border-strong) pl-1.5 text-left text-xs leading-relaxed text-(--color-text-muted) hover:text-(--color-text) focus-visible:outline-2 pointer-coarse:min-h-9"
                   >
                     {comment.quote}
                   </button>

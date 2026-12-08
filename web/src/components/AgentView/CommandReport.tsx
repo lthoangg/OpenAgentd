@@ -51,7 +51,7 @@ export function CommandReport({ exit, content, timestamp }: { exit: CommandExit;
             aria-expanded={open}
             aria-controls={open ? bodyId : undefined}
             aria-label={`${open ? 'Collapse' : 'Expand'} output of command ${exit.number}`}
-            className="-mx-1 flex min-w-0 items-center gap-1.5 rounded-xs px-1 py-0.5 text-left transition-colors duration-(--motion-instant) hover:bg-(--color-fill-hover) focus-visible:outline-2 focus-visible:outline-(--focus-ring) pointer-coarse:min-h-9"
+            className="-mx-1 flex min-w-0 items-center gap-1.5 rounded-xs px-1 py-0.5 text-left transition-colors duration-(--motion-instant) hover:bg-(--color-fill-hover) focus-visible:outline-2 pointer-coarse:min-h-9"
           >
             <span data-command-report-head="" className="flex min-w-0 items-center gap-1.5">
               <span className="text-meta text-(--color-text-subtle)">Command</span>

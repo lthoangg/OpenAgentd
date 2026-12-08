@@ -13,8 +13,8 @@ reserved almost entirely for *meaning*. Nothing is decorative.
   user's content, not the chrome.
 - **Secondary (#6B5F51) — "Sepia."** Utility text: metadata, timestamps,
   placeholders, inactive labels. Passes AA on every paper surface.
-- **Tertiary (#5AA8E2) — "Signal Blue."** The logo's dot (the agent) and
-  keyboard focus, nothing else. Blue is used for the focus ring instead of
+- **Tertiary (#5AA8E2) — "Signal Blue."** The logo's dot (the agent), and in
+  a deeper tone (`focus-outline`) keyboard focus, nothing else. Blue is used for the focus ring instead of
   Bark because a near-ink ring reads as a hard rectangle rather than an
   affordance. Links and file names are ink with a `border-strong` underline;
   info chips and callouts are ink on the keycap wash; checked boxes, radios
@@ -115,7 +115,7 @@ Front-matter tokens carry the canonical light values; substitute these when
 | `primary` (accent) | `#2A231C` | `#F5EBD8` |
 | `logo-signal` (Signal Blue: the logo dot, the pet, the island) | `#5AA8E2` | `#7CC2F0` |
 | `accent-blue` | `#3B82C2` | `#7CC2F0` |
-| `focus-ring` | `#2569A0` | `#7CC2F0` |
+| `focus-ring` (= `focus-outline`) | `#174A73` | `#9DD0F5` |
 | `accent-green` (solid / soft / text) | `#368F5B` / `#E2F2E5` / `#15573D` | `#5DC487` / `#1F3A2A` / `#92E0B0` |
 | `accent-orange` (solid / soft / text) | `#BF6F26` / `#FFF1D8` / `#873E05` | `#FDB75D` / `#3D2D14` / `#FCC780` |
 | `accent-pink` / `accent-purple` / `accent-red` | `#C65584` / `#8569D0` / `#C9544A` | `#E58AB0` / `#B9A0E0` / `#E8806F` |
@@ -160,9 +160,10 @@ each pair in both themes, and the lint enforces the rules below:
   themes (2.25:1 on paper, 2.5:1 on a dark card; the lighter `border` tone
   left it at 1.5:1, its thumb lost in it); with the OS's Increase contrast
   setting it darkens to 5.6:1, and a switch always carries a text label.
-- **Keyboard focus** is 3:1 on every surface, a chosen segment included: the
-  light ring is Signal Blue a step deeper (`#2569A0`; `#5AA8E2` was 2.4:1 on
-  paper). The logo keeps `#5AA8E2`.
+- **Keyboard focus** is 3:1 on every surface, a chosen segment included: one
+  colour, `focus-outline` (`#174A73` light, `#9DD0F5` dark; `#5AA8E2` was
+  2.4:1 on paper). `focus-ring` is the same value under its older name, used
+  by the tray, pet and island. The logo keeps `#5AA8E2`.
 - **Terminal** output is whatever programs print (ANSI black is the dark
   background), so xterm's `minimumContrastRatio` (4.5) lifts any colour under
   AA against its cell, as VS Code does.
@@ -304,7 +305,8 @@ Keyboard focus is one solid 2px outline in `--focus-outline` (`#174A73` in
 light mode, `#9DD0F5` in dark mode), with a 2px offset, drawn by index.css on
 every button, link, select, checkbox, radio and `[tabindex]`. A component never
 draws a focus ring of its own on top (lint: `focus-ring-class`); two rings in
-two blues was the old state. A control drawn flush
+two blues was the old state. Nor does it set the outline colour (lint:
+`focus-colour-class`): the global rule overrides it. A control drawn flush
 in a parent that clips (a segment in its track, a tab in its strip, a menu,
 palette or list row in a scroller, a status-bar item, the header's 32px
 buttons) insets the outline 2px instead, so it is never cut to a stray bar:

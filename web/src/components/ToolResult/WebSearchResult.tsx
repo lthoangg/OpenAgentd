@@ -59,7 +59,7 @@ export function WebSearchResult({ result }: { result: string }) {
                   href={link}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="touch-hit relative min-w-0 flex-1 text-xs font-medium leading-snug break-words text-(--color-text) underline decoration-(--color-border-strong) underline-offset-2 hover:decoration-current focus-visible:outline-2 focus-visible:outline-(--focus-ring)"
+                  className="touch-hit relative min-w-0 flex-1 text-xs font-medium leading-snug break-words text-(--color-text) underline decoration-(--color-border-strong) underline-offset-2 hover:decoration-current focus-visible:outline-2"
                 >
                   {title}
                 </a>

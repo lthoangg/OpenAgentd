@@ -93,8 +93,8 @@ colors:
   marker-violet: "#8569D0"
 
   # ── Utility ────────────────────────────────────────────────────────────────
-  focus-ring: "#2569A0"         # Signal Blue, a step deeper: 3:1 on every paper surface
-  focus-outline: "#174A73"     # Solid keyboard-focus contrast on paper
+  focus-ring: "#174A73"         # = focus-outline: one focus colour everywhere
+  focus-outline: "#174A73"     # Solid keyboard-focus outline, 3:1 on every paper surface
   overlay: "rgba(26, 23, 20, 0.40)"
 
 typography:
@@ -450,7 +450,8 @@ citation that names nothing, so rename a rule and its citations together.
 **Color**
 
 - Do let content carry the color; keep chrome in the neutral ramp.
-- Do keep `tertiary` (Signal Blue) for the logo and keyboard focus only, and
+- Do keep blue for the logo (`tertiary`, Signal Blue) and keyboard focus
+  (`focus-outline`, a deeper blue) only, and
   `bg-send` as the only inverted surface. Selections fill with `fill-selected`, never the
   accent: in dark mode the accent is near-white.
 - Don't introduce a new hue for emphasis — step the surface ramp or the text

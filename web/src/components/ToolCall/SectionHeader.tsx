@@ -36,7 +36,7 @@ export function SectionHeader({ label, controls, onCollapse, action, divided = f
         aria-controls={controls}
         aria-label={`Collapse ${label}`}
         onClick={(event) => onCollapse(event.currentTarget)}
-        className="flex min-h-6 min-w-0 flex-1 items-center self-stretch text-left text-(--color-text-muted) transition-colors duration-(--motion-instant) hover:text-(--color-text) focus-visible:outline-2 focus-visible:outline-(--focus-ring) pointer-coarse:min-h-9"
+        className="flex min-h-6 min-w-0 flex-1 items-center self-stretch text-left text-(--color-text-muted) transition-colors duration-(--motion-instant) hover:text-(--color-text) focus-visible:outline-2 pointer-coarse:min-h-9"
       >
         <span className="label-caps">{label}</span>
       </button>

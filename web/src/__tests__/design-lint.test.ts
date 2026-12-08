@@ -177,6 +177,12 @@ const RULES: Rule[] = [
     allow: {},
   },
   {
+    name: 'focus-colour-class',
+    why: 'the global focus rule (index.css) sets the outline colour on every control and overrides a component’s; a colour class on top only suggests a second blue',
+    pattern: /(?<![\w-])focus-visible:outline-\(--focus-(?:ring|outline)\)/g,
+    allow: {},
+  },
+  {
     name: 'blue-field-focus',
     why: 'a clicked text field shows focus with a stronger edge (the subtle text tone); a blue glow on every click is not native (the ring is for keyboard focus)',
     pattern: /(?:focus|focus-within|focus-visible):border-\(--focus-ring\)|(?:focus|focus-within):ring-(?:[1-9]|\(--focus-ring\))|(?<![\w:-])ring-\(--focus-ring\)\/\d+/g,

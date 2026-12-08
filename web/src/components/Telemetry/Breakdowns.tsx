@@ -159,7 +159,7 @@ function BreakdownRow({
       title={selectHint ? `Filter: ${selectHint}` : undefined}
       className={cn(
         className,
-        'transition-colors duration-(--motion-instant) hover:bg-(--bg-page) focus-key:bg-(--bg-page) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus-ring)',
+        'transition-colors duration-(--motion-instant) hover:bg-(--bg-page) focus-key:bg-(--bg-page) focus-visible:outline-2 focus-visible:-outline-offset-2',
       )}
     >
       {body}

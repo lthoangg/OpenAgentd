@@ -84,7 +84,7 @@ export function TeamRow({ handle, status, running = false, sessionId, workspace,
       data-subagent-row=""
       aria-label={`Open ${handle} chat${view ? `, ${view.label}` : ''}`}
       onClick={() => openTeamSession(sessionId, workspace)}
-      className={cn(listRowClass(), 'cursor-pointer focus-visible:outline-2 focus-visible:outline-(--focus-ring)', className)}
+      className={cn(listRowClass(), 'cursor-pointer focus-visible:outline-2', className)}
     >
       {body}
     </button>

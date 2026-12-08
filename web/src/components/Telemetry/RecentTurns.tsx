@@ -164,7 +164,7 @@ function TurnRow({
               open()
             }}
             aria-label={`Open turn from ${when}${turn.error ? ', failed' : ''}`}
-            className="rounded-xs text-left focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-(--focus-ring)"
+            className="rounded-xs text-left focus-visible:outline-2 focus-visible:outline-offset-1"
           >
             <span className="block text-(--color-text-2) tabular-nums">{shortDateTime(turn.start_ms)}</span>
             <span className="block text-meta leading-tight text-(--color-text-muted)">{when}</span>
@@ -219,7 +219,7 @@ function TurnCard({
         type="button"
         onClick={() => onOpen(turn.trace_id)}
         aria-label={`Open turn from ${when}${turn.error ? ', failed' : ''}`}
-        className="flex min-h-14 w-full flex-col gap-1 px-3 py-2.5 text-left text-xs transition-colors hover:bg-(--bg-page) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus-ring)"
+        className="flex min-h-14 w-full flex-col gap-1 px-3 py-2.5 text-left text-xs transition-colors hover:bg-(--bg-page) focus-visible:outline-2 focus-visible:-outline-offset-2"
       >
         <span className="flex items-center justify-between gap-2">
           <span className="text-(--color-text-2) tabular-nums">

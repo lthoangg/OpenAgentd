@@ -65,7 +65,7 @@ function SheetRow({ title, line, onOpen }: { title: string; line: string; onOpen
         'flex min-h-(--phone-control) w-full items-center gap-3 text-left',
         ROW_PAD,
         'transition-colors duration-(--motion-instant) pointer-fine:hover:bg-(--color-fill-hover) active:bg-(--bg-key)/60',
-        'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus-ring)',
+        'focus-visible:outline-2 focus-visible:-outline-offset-2',
       )}
     >
       <span className="min-w-0 flex-1">

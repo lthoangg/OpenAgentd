@@ -177,7 +177,7 @@
      * paper accent is near-black (light) / near-white (dark), so a ring
      * derived from it reads as a hard rectangle. Blue gives the standard
      * focus affordance while staying inside the brand palette. */
-    --focus-ring:   var(--accent-blue);
+    --focus-ring:   var(--focus-outline);
     /* The keyboard outline every control draws (index.css): the AA text
      * tone of the same blue, solid, so it reads on any fill. */
     --focus-outline: #9DD0F5;
@@ -303,7 +303,7 @@
     /* Focus + depth (see dark-mode comment). Signal Blue itself is 2.4:1 on
      * paper, so the light ring takes a deeper step of the same blue: 3:1 or
      * more on every paper surface, a chosen segment included. */
-    --focus-ring:   #2569A0;
+    --focus-ring:   var(--focus-outline);
     --focus-outline: #174A73;
     --shadow-depth: 0 1px 2px rgba(28, 23, 18, 0.04), 0 2px 8px rgba(28, 23, 18, 0.05);
     /* The logo's dot (the agent) is Signal Blue (components/brand/Logo.tsx),

@@ -262,7 +262,7 @@
 @layer base {
   * {
     border-color: var(--color-border);
-    outline-color: color-mix(in srgb, var(--focus-ring) 50%, transparent);
+    outline-color: var(--focus-ring);
     /* Eliminate 300ms tap delay on mobile without blocking scroll */
     touch-action: manipulation;
     /* Remove iOS blue tap flash */

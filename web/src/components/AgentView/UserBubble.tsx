@@ -20,6 +20,7 @@ import { resolveApiUrl } from '@/api/client'
 import { formatTime, formatFullDateTime } from '@/utils/format'
 import { ModelName } from '@/components/ui/model-name'
 import { Button } from '@/components/ui/button'
+import { CopyButton } from '@/components/ui/copy-button'
 import { Collapsible } from '@/components/ui/collapsible'
 import type { MessageAttachment } from '@/api/types'
 import { cn } from '@/lib/utils'
@@ -523,17 +524,7 @@ export const UserBubble = memo(function UserBubble({ content, timestamp, attachm
                 className={cn('shrink-0 transition-transform duration-(--motion-fast) ease-(--ease-out)', reportExpanded && 'rotate-90')}
               />
             </button>
-            <Button
-              type="button"
-              variant="quiet"
-              size="icon-xs"
-              onClick={handleCopy}
-              className="ml-0.5"
-              title="Copy report"
-              aria-label="Copy report"
-            >
-              {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
-            </Button>
+            <CopyButton label="Copy report" text={content} className="ml-0.5" />
           </div>
           <Collapsible open={reportExpanded} id={reportBodyId} className="max-w-full">
             <div className="min-w-0 max-w-full rounded-control border border-(--color-border-subtle) bg-(--bg-card) px-3.5 py-2.5 text-sm leading-relaxed text-(--color-text)">

@@ -6,11 +6,11 @@
  */
 
 import { useMemo, type ReactNode } from 'react'
-import { useCopyFeedback } from '@/hooks/use-copy-feedback'
-import { Check, ChevronRight, Copy, X } from 'lucide-react'
+import { ChevronRight, X } from 'lucide-react'
 import type { SpanDetail } from '@/api/client'
 import { Button } from '@/components/ui/button'
 import { Chip } from '@/components/ui/chip'
+import { CopyButton } from '@/components/ui/copy-button'
 import { Term } from '@/components/ui/term'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
@@ -32,18 +32,7 @@ function Kv({ label, value, mono = true }: { label: ReactNode; value: ReactNode;
 }
 
 function CopyAttrButton({ value, label }: { value: string; label: string }) {
-  const { copied: done, copy } = useCopyFeedback()
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      onClick={() => void copy(value)}
-      className="inline-flex size-6 shrink-0 items-center justify-center rounded-xs text-(--color-text-subtle) transition-colors hover:text-(--color-text) pointer-coarse:size-9 pointer-coarse:opacity-100"
-    >
-      {done ? <Check size={12} aria-hidden="true" /> : <Copy size={12} aria-hidden="true" />}
-    </button>
-  )
+  return <CopyButton label={label} text={value} />
 }
 
 function AttrRow({ k, v }: { k: string; v: string }) {

@@ -388,6 +388,18 @@ const RULES: Rule[] = [
     },
   },
   {
+    name: 'hand-copy',
+    why: 'Copy is one control, ui/copy-button (a ✓ that swaps in, "Copied" read aloud, a toast when the clipboard refuses); six hand-made ones each did part of that',
+    pattern: /<Copy\b/g,
+    allow: {
+      'components/ui/copy-button.tsx': 1,
+      // Copies a file it must fetch first, so it has a busy state.
+      'components/FileViewerPanel.tsx': 1,
+      // The prompt's turn action, beside Edit, in the turn-action row's own control.
+      'components/AgentView/UserBubble.tsx': 1,
+    },
+  },
+  {
     name: 'hand-kbd',
     why: 'a key on screen is Kbd (a keycap), MenuShortcut (the end of a menu row) or KeyHints (a hint row), from ui/kbd; hand-made ones drew four keycap looks, one with a border',
     pattern: /<kbd\b/g,

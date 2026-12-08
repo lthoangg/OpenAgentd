@@ -18,9 +18,10 @@
  */
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { AlertCircle, Check, Copy, Maximize2, X } from 'lucide-react'
+import { AlertCircle, Maximize2 } from 'lucide-react'
 import type { MountOptions, Mounted } from 'pele/lazy'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { CloseButton } from '@/components/ui/close-button'
+import { COPY_BUTTON_CLASS, CopyButton } from '@/components/ui/copy-button'
 import { useChatMenu } from '@/components/ChatContextMenu'
 import { copyText } from '@/lib/copy-text'
 import { useKeyLayer } from '@/lib/keyboard/hooks'
@@ -49,8 +50,6 @@ function reason(cause: unknown): string {
 type View = 'diagram' | 'code'
 
 const TOGGLE_CLASS = 'h-5 rounded-xs px-1.5 text-meta text-(--color-text-muted) hover:text-(--color-text) aria-pressed:bg-(--bg-card) aria-pressed:text-(--color-text)'
-
-const HEADER_BUTTON_CLASS = 'flex h-7 w-7 items-center justify-center rounded-md text-(--color-text-muted) opacity-100 transition-[color,background-color,opacity] duration-(--motion-instant) ease-(--ease-in-out) hover:bg-(--color-fill-hover) hover:text-(--color-text-2) md:h-6 md:w-6 md:rounded-xs'
 
 function MermaidFullscreen({ source, onClose }: { source: string; onClose: () => void }) {
   const hostRef = useRef<HTMLDivElement>(null)
@@ -86,7 +85,7 @@ function MermaidFullscreen({ source, onClose }: { source: string; onClose: () =>
 
   return createPortal(
     <div
-      className="mobile-safe-overlay below-window-caption fixed inset-0 z-50 flex flex-col bg-(--color-overlay) backdrop-blur-xs reduce-transparency:backdrop-blur-none"
+      className="mobile-safe-overlay below-window-caption fixed inset-0 z-50 flex flex-col bg-(--color-overlay)"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
@@ -97,16 +96,8 @@ function MermaidFullscreen({ source, onClose }: { source: string; onClose: () =>
         className="flex w-full shrink-0 items-center justify-between gap-2 px-[max(1rem,env(safe-area-inset-right,0px))] pt-[max(1rem,env(safe-area-inset-top,0px))] pb-2 [[data-mobile-shell='ios']_&]:pt-[max(4rem,calc(env(safe-area-inset-top)+1rem))]"
         onClick={(e) => e.stopPropagation()}
       >
-        <span className="rounded-xs bg-(--bg-card) px-2 py-1 font-mono text-meta text-(--color-text-muted)">mermaid</span>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close full screen"
-          title="Close (Esc)"
-          className="flex h-9 w-9 items-center justify-center rounded-md bg-(--bg-card) text-(--color-text-muted) transition-colors hover:bg-(--color-fill-hover) hover:text-(--color-text)"
-        >
-          <X size={14} />
-        </button>
+        {/* On the card fill, so it reads over the scrim. */}
+        <CloseButton label="Close full screen" className="ml-auto bg-(--bg-card)" onClick={onClose} />
       </div>
       <div className="flex min-h-0 flex-1 items-center justify-center px-2 pb-[max(0.5rem,env(safe-area-inset-bottom,0px))] sm:px-6 sm:pb-6">
         <div
@@ -124,7 +115,6 @@ function MermaidFullscreen({ source, onClose }: { source: string; onClose: () =>
 export function MermaidBlock({ source }: { source: string }) {
   const [view, setView] = useState<View>('diagram')
   const [state, setState] = useState<{ status: 'loading' | 'ready' } | { status: 'error'; reason: string }>({ status: 'loading' })
-  const [copied, setCopied] = useState(false)
   const [fullscreen, setFullscreen] = useState(false)
   const hostRef = useRef<HTMLDivElement>(null)
   const chatMenu = useChatMenu('Actions for mermaid diagram', () => [{ label: 'Copy code', run: () => { void copyText(source) } }])
@@ -157,12 +147,6 @@ export function MermaidBlock({ source }: { source: string }) {
     }
   }, [source])
 
-  useEffect(() => {
-    if (!copied) return
-    const timer = setTimeout(() => setCopied(false), 1500)
-    return () => clearTimeout(timer)
-  }, [copied])
-
   const failed = state.status === 'error'
   const showCode = view === 'code' || failed
 
@@ -185,32 +169,12 @@ export function MermaidBlock({ source }: { source: string }) {
         </div>
         <div className="flex items-center gap-0.5">
           {!showCode && state.status === 'ready' && (
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <button type="button" onClick={() => setFullscreen(true)} className={HEADER_BUTTON_CLASS} aria-label="Full screen">
-                    <Maximize2 size={13} />
-                  </button>
-                }
-              />
-              <TooltipContent>Full screen</TooltipContent>
-            </Tooltip>
+            // Drawn like the code block's Run: a row control on the header's wash.
+            <button type="button" onClick={() => setFullscreen(true)} className={COPY_BUTTON_CLASS} aria-label="Full screen" title="Full screen">
+              <Maximize2 size={12} aria-hidden="true" />
+            </button>
           )}
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <button
-                  type="button"
-                  onClick={() => void navigator.clipboard?.writeText(source).then(() => setCopied(true), () => {})}
-                  className={HEADER_BUTTON_CLASS}
-                  aria-label="Copy code"
-                >
-                  {copied ? <Check size={13} className="text-(--accent-green-text)" /> : <Copy size={13} />}
-                </button>
-              }
-            />
-            <TooltipContent>Copy</TooltipContent>
-          </Tooltip>
+          <CopyButton label="Copy code" text={source} />
         </div>
       </div>
       {failed && (

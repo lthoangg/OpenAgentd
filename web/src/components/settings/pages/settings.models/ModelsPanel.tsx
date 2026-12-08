@@ -8,6 +8,7 @@ import { SearchBar } from '@/components/ui/search-bar'
 import { CONTEXT_MENU_ITEM_CLASS, ContextMenu } from '@/components/ui/context-menu'
 import { ActionSheet } from '@/components/ui/action-sheet'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { CopyButton } from '@/components/ui/copy-button'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { usePlatform } from '@/hooks/use-platform'
 import { isMobileApp } from '@/lib/mobile-app'
@@ -345,21 +346,7 @@ function ModelRow({
 
       {/* Copy: shown at rest on every platform (24px, 36px on touch); the
           right-click / long-press menu has it too, but is not the only way. */}
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <button
-              type="button"
-              onClick={() => void onCopy(qualifiedId)}
-              aria-label={`Copy ${qualifiedId}`}
-              className="flex size-6 shrink-0 items-center justify-center rounded-xs text-(--color-text-muted) transition-colors hover:bg-(--bg-card) hover:text-(--color-text) pointer-coarse:size-9"
-            >
-              <Copy size={12} aria-hidden="true" />
-            </button>
-          }
-        />
-        <TooltipContent>Copy model ID</TooltipContent>
-      </Tooltip>
+      <CopyButton label={`Copy ${qualifiedId}`} text={qualifiedId} />
 
       {/* Context menu: an action sheet in the phone app, where a long press opens it. */}
       {isTauriMobile ? (

@@ -35,12 +35,12 @@ describe("CodeBlock", () => {
     )
     const outerDiv = container.firstElementChild as HTMLElement
     expect(outerDiv.className).toContain("border")
-    expect(outerDiv.className).toContain("border-(--color-border)")
+    expect(outerDiv.className).toContain("border-(--color-border-subtle)")
     expect(outerDiv.className).toContain("rounded-control")
 
     const headerDiv = screen.getByText("typescript").closest("div") as HTMLElement
     expect(headerDiv.className).toContain("border-b")
-    expect(headerDiv.className).toContain("border-(--color-border)")
+    expect(headerDiv.className).toContain("border-(--color-border-subtle)")
     expect(headerDiv.className).not.toContain("rounded")
   })
 

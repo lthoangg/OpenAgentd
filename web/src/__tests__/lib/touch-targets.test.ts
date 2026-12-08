@@ -72,7 +72,8 @@ describe('coarse-pointer touch targets', () => {
       ['SchedulerPanel/TaskListItem.tsx', /className=\{ROW_ACTION\}\s*aria-haspopup="menu"\s*aria-label=\{`More actions for/],
       ['Preview/PreviewAddress.tsx', /aria-label="Browser address"[\s\S]{0,1600}pointer-coarse:h-9/],
       ['settings/pages/settings.models/ModelsPanel.tsx', /aria-pressed=\{selected\}[\s\S]{0,500}pointer-coarse:h-9/],
-      ['settings/pages/settings.models/ModelsPanel.tsx', /aria-label=\{`Copy \$\{qualifiedId\}`\}\s*className="[^"]*pointer-coarse:size-9/],
+      // CopyButton's row size is 24px and pointer-coarse:size-9 (COPY_BUTTON_CLASS).
+      ['settings/pages/settings.models/ModelsPanel.tsx', /<CopyButton label=\{`Copy \$\{qualifiedId\}`\}/],
     ]
     for (const [file, pattern] of cases) expect([file, pattern.test(src(file))]).toEqual([file, true])
   })

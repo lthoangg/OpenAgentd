@@ -12,12 +12,12 @@
  * it opens the output card. Copy and Open full output work either way.
  */
 import { useId } from 'react'
-import { Check, ChevronRight, Copy, SquareTerminal } from 'lucide-react'
+import { ChevronRight, SquareTerminal } from 'lucide-react'
 
 import { LinkifiedText } from '@/components/FileRefLink'
 import { Button } from '@/components/ui/button'
+import { CopyButton } from '@/components/ui/copy-button'
 import { Collapsible } from '@/components/ui/collapsible'
-import { useCopyFeedback } from '@/hooks/use-copy-feedback'
 import { useStickyFold } from '@/hooks/useStickyFold'
 import { formatGoalDuration } from '@/lib/goal'
 import { cn } from '@/lib/utils'
@@ -32,7 +32,6 @@ const TONE = {
 } as const
 
 export function CommandReport({ exit, content, timestamp }: { exit: CommandExit; content: string; timestamp?: Date }) {
-  const { copied, copy } = useCopyFeedback()
   const openCommand = useOpenCommand()
   // Closed until the user opens it; closing leaves the header where it was pressed.
   const { open, setOpen, close, anchorRef } = useStickyFold()
@@ -66,9 +65,7 @@ export function CommandReport({ exit, content, timestamp }: { exit: CommandExit;
               className={cn('shrink-0 transition-transform duration-(--motion-fast) ease-(--ease-out)', open && 'rotate-90')}
             />
           </button>
-          <Button type="button" variant="quiet" size="icon-xs" onClick={() => copy(output || content)} className="ml-0.5" title="Copy output" aria-label="Copy output">
-            {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
-          </Button>
+          <CopyButton label="Copy output" text={() => output || content} className="ml-0.5" />
           {openCommand && (
             <Button type="button" variant="quiet" size="icon-xs" onClick={() => openCommand(exit.number, exit.description || exit.command)} title="Open full output" aria-label={`Open full output of command ${exit.number}`}>
               <SquareTerminal size={14} aria-hidden="true" />

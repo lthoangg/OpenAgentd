@@ -7,13 +7,13 @@
  * across all views.
  */
 
-import { createContext, memo, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { createContext, memo, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { Markdown } from '@tanstack/markdown/react'
 import { parseMarkdown } from '@tanstack/markdown'
 import { streamingMarkdownExtension } from '@tanstack/markdown/extensions/streaming'
 import { autolinksExtension } from '@tanstack/markdown/extensions/autolinks'
-import { ImageOff, FileVideo, Check, Copy } from 'lucide-react'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { ImageOff, FileVideo } from 'lucide-react'
+import { CopyButton } from '@/components/ui/copy-button'
 import { resolveApiUrl } from '@/api/client'
 import { apiUrl } from '@/api/base-url'
 import { withTokenParam } from '@/api/auth'
@@ -570,14 +570,6 @@ export const MarkdownTable = memo(function MarkdownTable(
 ) {
   const tableRef = useRef<HTMLTableElement>(null)
   const wrapRef = useRef<HTMLDivElement>(null)
-  const [copied, setCopied] = useState(false)
-  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-
-  useEffect(() => {
-    return () => {
-      if (timeoutRef.current) clearTimeout(timeoutRef.current)
-    }
-  }, [])
 
   // While the table runs past the wrap's right edge, ``data-clipped-end``
   // lets the CSS fade that edge (index.css). An attribute, not state: a
@@ -599,46 +591,14 @@ export const MarkdownTable = memo(function MarkdownTable(
     }
   }, [])
 
-  const handleCopy = useCallback(async () => {
-    const table = tableRef.current
-    if (!table) return
-    const text = tableToMarkdown(table)
-    if (!text) return
-    try {
-      await navigator.clipboard.writeText(text)
-      setCopied(true)
-      if (timeoutRef.current) clearTimeout(timeoutRef.current)
-      timeoutRef.current = setTimeout(() => setCopied(false), 1500)
-    } catch {
-      // Clipboard access is best-effort.
-    }
-  }, [])
-
   return (
     <div className="oa-table-container group/table relative">
       {/* Hidden at rest; hovering this table or focusing the button reveals
           it. Touch has no hover, so it always shows there. The named group
           keeps a hovered ancestor `group` (a message row) from revealing it. */}
       <div className="absolute top-1 right-1 z-10 opacity-0 transition-opacity duration-(--motion-fast) group-hover/table:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100">
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <button
-                type="button"
-                onClick={handleCopy}
-                className="touch-hit relative flex size-6 items-center justify-center rounded-xs bg-(--bg-key) text-(--color-text-muted) transition-colors hover:text-(--color-text-2)"
-                aria-label={copied ? 'Copied' : 'Copy table'}
-              >
-                {copied ? (
-                  <Check size={12} className="text-(--accent-green-text)" />
-                ) : (
-                  <Copy size={12} />
-                )}
-              </button>
-            }
-          />
-          <TooltipContent>{copied ? 'Copied' : 'Copy table'}</TooltipContent>
-        </Tooltip>
+        {/* On the wash: it floats over the table's cells. */}
+        <CopyButton label="Copy table" text={() => (tableRef.current ? tableToMarkdown(tableRef.current) : '')} className="bg-(--bg-key)" />
       </div>
       <div ref={wrapRef} className="oa-table-wrap">
         <table ref={tableRef} {...props} />

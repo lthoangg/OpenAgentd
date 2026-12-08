@@ -481,7 +481,8 @@ describe("MarkdownBlock tables", () => {
         ["| Name | Age |", "| --- | --- |", "| Alice | 30 |", "| Bob | 25 |"].join("\n"),
       ),
     );
-    await waitFor(() => expect(screen.getByRole("button", { name: "Copied" })).toBeTruthy());
+    // CopyButton keeps its name and says "Copied" through its live region.
+    await waitFor(() => expect(screen.getByText("Copied")).toBeTruthy());
   });
 
   it("copies column alignments in the separator row", async () => {

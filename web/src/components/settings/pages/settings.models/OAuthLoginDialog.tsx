@@ -1,18 +1,17 @@
 import { failureToast } from '@/lib/failure-toast'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Check, CheckCircle2, Copy, Loader2, TerminalSquare } from 'lucide-react'
+import { CheckCircle2, Loader2, TerminalSquare } from 'lucide-react'
+import { CopyButton } from '@/components/ui/copy-button'
 import { useQueryClient } from '@tanstack/react-query'
 
 import { configureDefaultModel, oauthLoginStream, submitOAuthCallback, type OAuthLoginEvent, type ProviderInfo } from '@/api/client'
 import { Button } from '@/components/ui/button'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { queryKeys } from '@/queries'
 import { forgetProviderUsageKey } from '@/queries/providerUsageCache'
 import { invalidateModelSetup } from '@/queries/model-setup'
 import { openExternalUrl } from '@/lib/open-external'
-import { useCopyFeedback } from '@/hooks/use-copy-feedback'
 import { useToastStore } from '@/stores/useToastStore'
 import {
   justSignedIn,
@@ -50,7 +49,6 @@ export function OAuthLoginDialog({
 }) {
   const [code, setCode] = useState('')
   // The shared copy feedback: "Copied" for a moment, its timer stopped with the dialog.
-  const { copied: codeCopied, copy } = useCopyFeedback()
   // The login (oauth-login-state). A ref, so the stream's callbacks read
   // where it is now and a move says what it left; ``login`` mirrors it.
   const oauthLogin = useRef(NO_LOGIN)
@@ -93,12 +91,6 @@ export function OAuthLoginDialog({
   const deviceEvent = events.find((event) => event.event === 'device_code')
   const isSuccess = login.kind === 'signed-in'
   const isWorking = loginWorking(login)
-
-  const copyDeviceCode = async () => {
-    if (!deviceEvent?.user_code) return
-    // Copy is best-effort; the code remains visible for manual entry.
-    await copy(deviceEvent.user_code)
-  }
 
   const stream = streamOf(login)
   const streamN = stream?.n
@@ -201,22 +193,7 @@ export function OAuthLoginDialog({
                 <p className="text-meta text-(--color-text-muted)">Code to enter</p>
                 <div className="mt-2 flex flex-col items-center justify-center gap-3 sm:flex-row">
                   <p className="min-w-0 max-w-full break-all font-mono text-stat font-semibold tracking-[0.12em] text-(--color-text) sm:tracking-[0.18em]">{deviceEvent.user_code}</p>
-                  <Tooltip>
-                    <TooltipTrigger
-                      render={
-                        <Button
-                          type="button"
-                          onClick={() => { void copyDeviceCode() }}
-                          variant="secondary"
-                          size="icon-sm"
-                          aria-label="Copy code"
-                        >
-                          {codeCopied ? <Check size={14} className="text-(--accent-green-text)" /> : <Copy size={14} />}
-                        </Button>
-                      }
-                    />
-                    <TooltipContent>Copy code</TooltipContent>
-                  </Tooltip>
+                  <CopyButton label="Copy code" text={deviceEvent.user_code} size="toolbar" />
                 </div>
                 <p className="mx-auto mt-2 max-w-sm text-xs leading-relaxed text-(--color-text-muted)">
                   {deviceCodeHelp(provider.id)}

@@ -7,6 +7,7 @@ import { usePlatform } from '@/hooks/use-platform'
 import { APP_SHORTCUTS, shortcutLabel } from '@/lib/app-shortcuts'
 import { MENU_PANEL_CLASS } from '@/components/ui/menu-styles'
 import { KeyHints, MenuShortcut } from '@/components/ui/kbd'
+import { Chip } from '@/components/ui/chip'
 
 /**
  * Render half of the InputComposer suggestion system. The engine
@@ -240,9 +241,7 @@ export function InputComposerSuggestions({
 
   const categoryBadge = (category?: string) =>
     category ? (
-      <span className="shrink-0 rounded-full bg-(--bg-key) px-1.5 py-0.5 font-mono text-xs md:text-meta text-(--color-text-muted)">
-        {category}
-      </span>
+      <Chip mono>{category}</Chip>
     ) : null
 
   return (

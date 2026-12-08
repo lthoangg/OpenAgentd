@@ -23,6 +23,7 @@ import { Button } from '@/components/ui/button'
 import { CopyButton } from '@/components/ui/copy-button'
 import { Collapsible } from '@/components/ui/collapsible'
 import type { MessageAttachment } from '@/api/types'
+import { Chip, chipClass } from '@/components/ui/chip'
 import { cn } from '@/lib/utils'
 import { PINNED_HEADER, useStickyFold } from '@/hooks/useStickyFold'
 import { useImageBox } from '@/lib/image-size'
@@ -482,7 +483,7 @@ export const UserBubble = memo(function UserBubble({ content, timestamp, attachm
       <button
         type="button"
         onClick={() => onOpenSession(reply.sessionId, reply.workspace)}
-        className="inline-flex min-h-5 items-center gap-1 rounded-xs bg-(--bg-key) px-1.5 py-0.5 font-mono text-meta font-semibold text-(--color-text) transition-colors hover:bg-(--color-fill-hover) pointer-coarse:min-h-9"
+        className={cn(chipClass({ mono: true }), 'touch-hit relative transition-colors hover:bg-(--color-fill-key-hover) hover:text-(--color-text)')}
         title={reply.workspace}
         aria-label={`Open the replying chat in ${reply.workspaceName}`}
       >
@@ -508,9 +509,7 @@ export const UserBubble = memo(function UserBubble({ content, timestamp, attachm
             >
               {!reply && <span className="shrink-0 text-meta text-(--color-text-subtle)">Report from</span>}
               {!senderLink && (
-                <span className="min-w-0 truncate rounded-xs bg-(--bg-key) px-1.5 py-0.5 font-mono text-meta font-semibold text-(--color-text)">
-                  {fromAgent}
-                </span>
+                <Chip mono className="min-w-0">{fromAgent}</Chip>
               )}
               {reply && <span className="shrink-0 text-meta text-(--color-text-subtle)">{replyLabel(reply)}</span>}
               {timestamp && (

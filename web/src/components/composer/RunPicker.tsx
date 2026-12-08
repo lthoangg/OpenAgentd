@@ -34,7 +34,8 @@ import { Check, ChevronDown, Search } from 'lucide-react'
 
 import type { StoredCredential } from '@/api/client'
 import { Button } from '@/components/ui/button'
-import { Chip } from '@/components/ui/chip'
+import { Chip, StatusChip } from '@/components/ui/chip'
+import { STATUS } from '@/lib/status'
 import { MENU_GROUP_CLASS, MENU_GROUP_HEADING_CLASS, MENU_ITEM_CLASS } from '@/components/ui/menu-styles'
 import { MODEL_LINE_CLASS, ModelPart } from '@/components/ui/model-name'
 import { SegmentedControl } from '@/components/ui/segmented-control'
@@ -596,7 +597,7 @@ function AccountRow({
             >
               <span className="min-w-0 flex-1 truncate text-(--color-text)">{account.label}</span>
               {movedTo?.id === account.id && (
-                <span data-in-use="" className="shrink-0 rounded-full border border-(--color-border) px-1.5 text-meta leading-4 text-(--color-text-2)">in use</span>
+                <StatusChip status={STATUS.inUse} data-in-use="" />
               )}
               <AccountState account={account} providerId={providerId} usage={usage} />
               <Check size={13} aria-hidden="true" className={checked === account.id ? 'opacity-100' : 'opacity-0'} />

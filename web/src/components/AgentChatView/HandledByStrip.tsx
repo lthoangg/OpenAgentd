@@ -12,7 +12,6 @@
  * driving it and is the way back.
  */
 import { useQuery } from '@tanstack/react-query'
-import { Bot } from 'lucide-react'
 
 import type { SessionSentFrom } from '@/api/types'
 import { sessionDetailQueryOptions } from '@/queries/session-detail'
@@ -28,7 +27,7 @@ interface HandledByStripProps {
 }
 
 const STRIP_CLASS = 'flex min-w-0 items-center gap-1.5 px-1 pb-1.5 text-xs text-(--color-text-muted)'
-const LINK_CLASS = 'touch-hit relative font-mono font-semibold text-(--color-text) underline-offset-2 hover:underline focus-visible:underline'
+const LINK_CLASS = 'touch-hit relative font-mono text-(--color-text) underline-offset-2 hover:underline focus-visible:underline'
 
 function ParentStrip({ parentSessionId, onOpenParent }: { parentSessionId: string; onOpenParent?: () => void }) {
   // The parent's title; usually already cached (the sidebar list, or the
@@ -38,7 +37,6 @@ function ParentStrip({ parentSessionId, onOpenParent }: { parentSessionId: strin
   const label = title ?? 'the chat that started it'
   return (
     <div role="status" data-handled-by={parentSessionId} className={STRIP_CLASS}>
-      <Bot size={13} aria-hidden="true" className="shrink-0" />
       {/* The title gives way, not "Started by": a button does not truncate inside a truncating span. */}
       <span className="shrink-0">Started by</span>{' '}
       {onOpenParent ? (
@@ -52,7 +50,7 @@ function ParentStrip({ parentSessionId, onOpenParent }: { parentSessionId: strin
           {label}
         </button>
       ) : (
-        <span className="min-w-0 truncate font-semibold text-(--color-text)">{label}</span>
+        <span className="min-w-0 truncate text-(--color-text)">{label}</span>
       )}
     </div>
   )
@@ -65,7 +63,6 @@ export function HandledByStrip({ sentFrom, parentSessionId = null, onOpenSession
   const name = workspaceLabel(sentFrom.workspace)
   return (
     <div role="status" data-handled-by={sentFrom.session_id} className={STRIP_CLASS}>
-      <Bot size={13} aria-hidden="true" className="shrink-0" />
       <span className="min-w-0 truncate">
         Handled by the agent in{' '}
         <button

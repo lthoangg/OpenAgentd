@@ -510,7 +510,7 @@ describe('RunPicker', () => {
       wrap(<RunPicker settings={settings({ accounts, providerInfo, credentialId: 'work', pinnedAccount: accounts[0], inUseAccount: accounts[1] })} focus="model" onDone={() => {}} />)
       open()
       expect(screen.getByRole('radio', { name: /Work/ }).getAttribute('aria-checked')).toBe('true')
-      expect(screen.getByRole('radio', { name: /Home/ }).querySelector('[data-in-use]')?.textContent).toBe('in use')
+      expect(screen.getByRole('radio', { name: /Home/ }).querySelector('[data-in-use]')?.textContent).toBe('In use')
       expect(screen.getByText('Back on Work when its limit resets.')).toBeTruthy()
     })
 

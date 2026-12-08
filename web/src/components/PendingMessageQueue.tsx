@@ -1,6 +1,7 @@
 import { memo, useMemo, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { ChevronDown, ChevronUp, Paperclip, Pencil } from 'lucide-react'
+import { ChevronDown, ChevronUp, Pencil } from 'lucide-react'
+import { chipClass } from '@/components/ui/chip'
 import { useIsPhone } from '@/hooks/use-is-phone'
 import { Button } from '@/components/ui/button'
 import { CloseButton } from '@/components/ui/close-button'
@@ -25,9 +26,8 @@ function QueuedAttachmentList({ attachments }: { attachments: MessageAttachment[
       {attachments.map((att, i) => (
         <span
           key={`${att.original_name ?? att.filename ?? 'file'}-${i}`}
-          className="inline-flex max-w-full items-center gap-1 rounded-xs bg-(--bg-key) px-1.5 py-0.5 text-meta text-(--color-text-2)"
+          className={chipClass()}
         >
-          <Paperclip size={12} aria-hidden="true" className="shrink-0" />
           <Tooltip className="min-w-0">
             <TooltipTrigger
               className="min-w-0"

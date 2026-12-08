@@ -20,6 +20,7 @@ import { CopyButton } from '@/components/ui/copy-button'
 import { Collapsible } from '@/components/ui/collapsible'
 import { useStickyFold } from '@/hooks/useStickyFold'
 import { formatGoalDuration } from '@/lib/goal'
+import { Chip } from '@/components/ui/chip'
 import { cn } from '@/lib/utils'
 import { commandOutcome, commandOutput, type CommandExit } from '@/utils/command-report'
 import { formatTime } from '@/utils/format'
@@ -54,7 +55,7 @@ export function CommandReport({ exit, content, timestamp }: { exit: CommandExit;
           >
             <span data-command-report-head="" className="flex min-w-0 items-center gap-1.5">
               <span className="text-meta text-(--color-text-subtle)">Command</span>
-              <span className="min-w-0 truncate rounded-xs bg-(--bg-key) px-1.5 py-0.5 font-mono text-meta font-semibold text-(--color-text)">{exit.description || exit.command}</span>
+              <Chip mono className="min-w-0">{exit.description || exit.command}</Chip>
               <span className={`shrink-0 font-mono text-meta ${TONE[outcome.tone]}`}>{outcome.text}</span>
               <span className="shrink-0 text-meta text-(--color-text-subtle)">· {formatGoalDuration(exit.ranSeconds)}</span>
             </span>

@@ -17,7 +17,6 @@ import { useQuery } from '@tanstack/react-query'
 import {
   ArrowLeft,
   ArrowRight,
-  Bot,
   ExternalLink,
   Globe,
   MoreHorizontal,
@@ -31,6 +30,7 @@ import { useToastStore } from '@/stores/useToastStore'
 import { type PreviewInfo, type PreviewTarget, addRecentPreviewUrl, openPreview, previewMode, previewTargetKey, recentPreviewUrls } from '@/api/preview'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Kbd } from '@/components/ui/kbd'
+import { Chip } from '@/components/ui/chip'
 import { Dropdown, DropdownItem } from '@/components/ui/dropdown'
 import { EmptyState } from '@/components/ui/empty-state'
 import { openExternalUrl } from '@/lib/open-external'
@@ -739,15 +739,10 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
           onEdit={() => setAddressError(null)}
         />
         {agentAction && (
-          <span
-            role="status"
-            title={`The agent is using this page (${agentAction})`}
-            className="flex h-5 shrink-0 items-center gap-1 rounded-full bg-(--bg-key) px-2 text-meta text-(--color-text-2)"
-          >
-            <Bot size={12} aria-hidden="true" />
-            <span className="hidden @lg:inline">Agent</span>
-            <span className="sr-only">is using this page: {agentAction}</span>
-          </span>
+          <Chip role="status" title={`The agent is using this page (${agentAction})`}>
+            Agent
+            <span className="sr-only"> is using this page: {agentAction}</span>
+          </Chip>
         )}
         <Dropdown
           aria-label="Device size"

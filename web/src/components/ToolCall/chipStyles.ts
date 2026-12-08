@@ -1,6 +1,9 @@
+import { buttonVariants } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
+
 /**
- * A small action chip beside a tool row's header (Open in Browser, Open plan,
- * View image). 18px of chip on desktop, a 36px target on touch.
+ * A small action beside a tool row's header (Open in Browser, Open plan,
+ * View image): a secondary xs button, 24px on desktop and 36px on touch. An
+ * action, so a button's look, not a chip's (chips are labels).
  */
-export const TOOL_CHIP_CLASS =
-  'ml-2 inline-flex items-center gap-1 rounded-xs bg-(--bg-key) px-1.5 py-0.5 align-middle text-meta text-(--color-text-2) transition-colors hover:bg-(--color-fill-key-hover) hover:text-(--color-text) focus-visible:outline-2 pointer-coarse:min-h-9'
+export const TOOL_CHIP_CLASS = cn(buttonVariants({ variant: 'secondary', size: 'xs' }), 'ml-2 align-middle pointer-coarse:min-h-9')

@@ -32,3 +32,6 @@ make verify-desktop                       # CI's locked check, test and clippy
 - `desktop/Makefile`, the Tauri configs, packaging scripts and release
   workflows are the authority on the bundle matrix, signing, notarization and
   update artifacts.
+- `make -C desktop build` stops at `bundle_dmg.sh` when the shell has no
+  Automation permission for Finder; the `.app` in
+  `src-tauri/target/release/bundle/macos/` is still built.

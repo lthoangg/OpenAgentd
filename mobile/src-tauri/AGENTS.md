@@ -18,7 +18,8 @@ Run the tests when `src/lib.rs` behaviour changes; `make verify-mobile` does
 not. The host check compiles no iOS or Android code: after changing a
 `cfg(target_os = ...)` block also run `cargo check --locked --target
 aarch64-apple-ios`, and `--target aarch64-linux-android` with the NDK's clang
-as `CC_aarch64_linux_android` and linker.
+as `CC_aarch64_linux_android` and linker, and its `llvm-ar` as
+`AR_aarch64_linux_android`.
 
 ## Never
 

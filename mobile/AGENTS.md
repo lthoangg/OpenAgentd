@@ -22,7 +22,7 @@ make ios-build                   # production iOS build
 make android-init                # generate the local Gradle project
 make android-dev [device]        # device/emulator against Vite
 make android-apk                 # signed release APK in dist/ (ANDROID_KEYSTORE* env)
-make android-release             # android-apk + upload to v<version> (DRY_RUN=1 to preview)
+make android-release             # android-apk + upload to v<version>; from the tagged commit, clean tree (DRY_RUN=1 to preview)
 make android-install             # adb install the dist APK
 make build                       # generic Tauri bundle
 ```
@@ -52,7 +52,9 @@ least `make android-apk`), and report tooling you did not have.
 
 - A server a phone reaches must have an access key (it refuses a LAN bind
   without one) and has no TLS: HTTPS needs a reverse proxy.
-- `make ios-init` and device targets need local Apple tooling and signing; the
-  public Apple team is set in `src-tauri/tauri.conf.json`.
+- `make ios-init` and device targets need Xcode, CocoaPods (`brew install
+  cocoapods`; without it Tauri tries `sudo gem install`) and signing; the
+  public Apple team is set in `src-tauri/tauri.conf.json`. `make ios-build`
+  needs `ios-init` first.
 - Android needs `JAVA_HOME` (JDK 17+), `ANDROID_HOME` and an NDK.
 - `make ios-web` owns the web build for native packaging.

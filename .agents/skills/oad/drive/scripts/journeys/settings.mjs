@@ -1,11 +1,13 @@
-// The sidebar's pages, Extensions split by kind under its heading; find a
-// setting by search, change it, and see it kept. Screens also go to
+// Every page a row under its heading (General, Agent, Remote control,
+// Extensions), About last; find a setting by search, change it, and see it
+// kept. Screens also go to
 // STAGE_SHOTS/5.1 in both themes.
 // Feature notes: ../../features/settings.md
 import { mkdirSync } from "node:fs"
 
 const SHOTS = process.env.STAGE_SHOTS
-const PAGES = ["General", "Models & keys", "Agent", "Devices", "Skills", "Connectors", "About"]
+const PAGES = ["Appearance", "Chat", "Models & keys", "Tools", "Web search", "Memory", "Chats", "Workspaces", "Local servers", "Skills", "Connectors", "About"]
+const HEADINGS = ["General", "Agent", "Remote control", "Extensions"]
 
 export default async function settings({ page, expect, step, open, phone }) {
   const dialog = page.getByRole("dialog", { name: "Settings" })
@@ -22,18 +24,18 @@ export default async function settings({ page, expect, step, open, phone }) {
     await page.emulateMedia({ colorScheme: null })
   }
   // A page's row: on a phone the list's button, on a desktop the sidebar's.
-  const pageRow = (name) => dialog.getByRole("button", { name: new RegExp(`^${name.replace(/[&]/g, "\\$&")}\\b`) }).first()
+  const pageRow = (name) => dialog.getByRole("button", { name: new RegExp(`^${name.replace(/[&]/g, "\\$&")}(?![\\w])`) }).first()
   const openSettings = async () => {
     await page.getByRole("button", { name: "Settings", exact: true }).click()
     await expect(dialog.getByRole("searchbox", { name: "Search settings" })).toBeVisible()
   }
 
-  await step("open Settings: the pages, Extensions by kind under its heading, About last", async () => {
+  await step("open Settings: every page under its heading, About last", async () => {
     await open("/")
     await openSettings()
     for (const name of PAGES) await expect(pageRow(name)).toBeVisible()
-    await expect(dialog.getByText("Extensions", { exact: true }).first()).toBeVisible()
-    for (const old of ["Extensions", "Tools", "Memory", "Blocked files", "Secrets"]) {
+    for (const heading of HEADINGS) await expect(dialog.getByText(heading, { exact: true }).first()).toBeVisible()
+    for (const old of ["General", "Agent", "Devices", "Extensions", "Blocked files", "Secrets"]) {
       await expect(dialog.getByRole("button", { name: old, exact: true })).toHaveCount(0)
     }
     await shot("index")
@@ -47,18 +49,14 @@ export default async function settings({ page, expect, step, open, phone }) {
     await shot("skills")
   })
 
-  await step("Agent: rows open Tools and come back to Agent; no Blocked files row", async () => {
+  await step("Tools is a row of its own under Agent, with no Back to a hub; no Blocked files row", async () => {
     if (phone) await dialog.getByRole("button", { name: "Back to Settings" }).click()
-    await pageRow("Agent").click()
-    await expect(dialog.getByRole("heading", { name: "Agent", level: 1 })).toBeVisible()
-    await expect(dialog.getByRole("button", { name: /^Tools\b/ })).toBeVisible()
+    await pageRow("Tools").click()
+    await expect(dialog.getByRole("heading", { name: "Tools", level: 1 })).toBeVisible()
+    await expect(dialog.getByRole("button", { name: "Back to Agent" })).toHaveCount(0)
     // The path denylist is gone, and with it its page.
     await expect(dialog.getByRole("button", { name: /^Blocked files\b/ })).toHaveCount(0)
-    await shot("agent")
-    await dialog.getByRole("button", { name: /^Tools\b/ }).click()
-    await expect(dialog.getByRole("heading", { name: "Tools", level: 1 })).toBeVisible()
-    await dialog.getByRole("button", { name: "Back to Agent" }).filter({ visible: true }).click()
-    await expect(dialog.getByRole("heading", { name: "Agent", level: 1 })).toBeVisible()
+    await shot("tools")
     if (phone) await dialog.getByRole("button", { name: "Back to Settings" }).click()
   })
 
@@ -74,8 +72,8 @@ export default async function settings({ page, expect, step, open, phone }) {
 
   await step("search lands on the setting it names", async () => {
     await dialog.getByRole("searchbox", { name: "Search settings" }).fill("text size")
-    await dialog.getByRole("list", { name: "Search results" }).getByRole("button", { name: "Text size, in General" }).click()
-    await expect(dialog.getByRole("heading", { name: "General", level: 1 })).toBeVisible()
+    await dialog.getByRole("list", { name: "Search results" }).getByRole("button", { name: "Text size, in Appearance" }).click()
+    await expect(dialog.getByRole("heading", { name: "Appearance", level: 1 })).toBeVisible()
     await expect(dialog.getByRole("radiogroup", { name: "Text size" })).toBeVisible()
   })
 
@@ -94,7 +92,7 @@ export default async function settings({ page, expect, step, open, phone }) {
     await page.reload({ waitUntil: "load" })
     await expect(page.locator("html")).toHaveClass(/(^| )dark( |$)/)
     await openSettings()
-    if (phone) await dialog.getByRole("button", { name: "General", exact: true }).click()
+    if (phone) await pageRow("Appearance").click()
     await expect(dialog.getByRole("radiogroup", { name: "Text size" }).getByRole("radio", { name: "Large" })).toBeChecked()
     await expect(dialog.getByRole("radiogroup", { name: "Theme" }).getByRole("radio", { name: "Dark" })).toBeChecked()
   })

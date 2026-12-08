@@ -44,10 +44,8 @@ export default async function defaultModel({ page, expect, step, open, phone, ap
 
   await step("Tools lists the built-in tools, with nothing to change", async () => {
     if (phone) await page.reload({ waitUntil: "load" })
-    // Tools is a row of Agent.
-    await openSection("Agent")
-    await dialog.getByRole("button", { name: /^Tools\b/ }).click()
-    await expect(dialog.getByRole("heading", { name: "Tools", level: 1 })).toBeVisible()
+    // Tools is its own row, under the Agent heading.
+    await openSection("Tools")
     for (const group of ["Files", "Commands and web", "Planning and teamwork", "Extensions"]) {
       await expect(dialog.getByRole("heading", { name: group })).toBeVisible()
     }

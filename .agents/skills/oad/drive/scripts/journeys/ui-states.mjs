@@ -252,9 +252,8 @@ export default async function uiStates({ page, expect, step, open, phone, run, d
     await home()
     await page.getByRole("button", { name: "Settings", exact: true }).click()
     const dialog = page.getByRole("dialog", { name: "Settings" })
-    // Workspaces is a row of Agent (Settings in six pages).
-    await dialog.getByRole("button", { name: "Agent", exact: true }).first().click()
-    await dialog.getByRole("button", { name: /^Workspaces\b/ }).click()
+    // Workspaces is its own row, under the Agent heading.
+    await dialog.getByRole("button", { name: /^Workspaces\b/ }).first().click()
     await dialog.getByRole("button", { name: "New group" }).click()
     await dialog.getByRole("textbox", { name: "Group name" }).fill(group)
     await dialog.getByRole("button", { name: "Create group" }).click()

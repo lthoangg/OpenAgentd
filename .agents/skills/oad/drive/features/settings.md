@@ -4,11 +4,14 @@ Find a setting, change it, and have it stay changed.
 
 ## Sub-features
 
-- The Settings dialog and its six pages: General, Models & keys, Extensions,
-  Agent, Devices, and About apart at the bottom. Agent's rows (Tools, Web
-  search, Memory, Titles/summaries/goals, History, Workspaces) open their own page with "Back to Agent".
+- The Settings dialog: every page a row under its heading. General
+  (Appearance, Chat, Desktop app in the desktop app), Agent (Models & keys,
+  Tools, Web search, Memory, Chats, Workspaces), Remote control (Local
+  servers, Account devices), Extensions (Skills, Connectors, Plugins), and
+  About apart at the bottom. No page is a hub of links; only an editor has
+  a Back to its list.
 - Search, whose results name a section or a setting inside one.
-- Device settings on the General page: theme and text size.
+- Device settings on the Appearance page: theme and text size.
 
 ## How to get to it (user POV)
 
@@ -30,7 +33,11 @@ Find a setting, change it, and have it stay changed.
 ## Gotchas
 
 - The This Mac settings (login, notch, pet) are found by search only inside
-  the desktop app; Plugins only when the server has them.
+  the desktop app (the Desktop app page); Plugins only when the server has
+  them; Account devices only when the server has the account (`api.cloud`)
+  or in the desktop and phone apps. The drive backend advertises the
+  account (its calls are answered by `scripts/cloud-stand-in.mjs`), so
+  Account devices shows there.
 
 - On a phone, Settings reopens on the section list, not on the last page.
 - Settings stored on the server (models, agents) are not

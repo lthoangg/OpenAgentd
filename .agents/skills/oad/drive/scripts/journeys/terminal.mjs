@@ -212,7 +212,7 @@ export default async function terminal({ page, expect, step, seedSession, open, 
   await step("a long press opens the terminal menu: four rows", async () => {
     await hold(panel.locator(".xterm-screen"))
     const menu = page.getByRole("dialog", { name: "Terminal" })
-    await expect(menu.getByRole("button")).toHaveText(["Select Text", "Paste", "Find", "Clear"])
+    await expect(menu.getByRole("button")).toHaveText(["Select text", "Paste", "Find", "Clear"])
     await page.keyboard.press("Escape")
     await expect(menu).toHaveCount(0)
   })

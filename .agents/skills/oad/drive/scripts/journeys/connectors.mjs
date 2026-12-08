@@ -91,7 +91,7 @@ export default async function connectors({ page, expect, step, open, api, newSes
     await expect(row(handAdded).getByText("Off", { exact: true })).toBeVisible({ timeout: 15_000 })
     await row(handAdded).getByRole("button", { name: new RegExp(`^${handAdded}`) }).click()
     await dialog.getByRole("button", { name: "Delete…" }).click()
-    const confirm = page.getByRole("dialog", { name: `Delete “${handAdded}”?` })
+    const confirm = page.getByRole("dialog", { name: `Delete "${handAdded}"?` })
     await confirm.getByRole("button", { name: "Delete connector" }).click()
     await expect.poll(async () => (await api("GET", "/mcp/servers")).servers.some((s) => s.name === handAdded), { timeout: 15_000 }).toBe(false)
   })

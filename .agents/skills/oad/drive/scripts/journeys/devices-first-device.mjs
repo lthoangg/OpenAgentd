@@ -1,19 +1,19 @@
 // The first device of an account: a computer with no phone signs in from
-// Settings → Devices without opening a fold, and creates the account.
+// Settings → Account devices without opening a fold, and creates the account.
 // Feature notes: ../../features/devices.md
-import { SIGNING_IN, cloudStandIn, connected, openDevices } from "../cloud-stand-in.mjs"
+import { SIGNING_IN, cloudStandIn, connected, openAccountDevices } from "../cloud-stand-in.mjs"
 
 export default async function devicesFirstDevice(ctx) {
   const { page, expect, step } = ctx
   const cloud = await cloudStandIn(page)
   let dialog
 
-  await step("open Settings → Devices: Remote control offers Sign in, roles folded", async () => {
-    dialog = await openDevices(ctx)
+  await step("open Settings → Account devices: Remote control offers Sign in, roles folded", async () => {
+    dialog = await openAccountDevices(ctx)
     await expect(dialog.getByRole("heading", { level: 2, name: "Remote control" })).toBeVisible()
     await expect(dialog.getByText("Use as: server and client")).toBeVisible()
-    // The one list has no heading of its own (the page is Devices); this computer's row leads it.
-    await expect(dialog.locator("[data-server-row]").first()).toBeVisible()
+    // Signed out, the account has no list yet; this computer is on Local servers.
+    await expect(dialog.locator("[data-device-row]")).toHaveCount(0)
   })
 
   await step("Sign in leads with the browser way, no fold to open; the QR code is second", async () => {

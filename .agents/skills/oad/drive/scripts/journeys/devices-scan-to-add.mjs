@@ -2,7 +2,7 @@
 // phone scans the code beside the browser way, and the person picks the
 // matching number on the computer.
 // Feature notes: ../../features/devices.md
-import { ME, PHONE, SIGNING_IN, cloudStandIn, connected, openDevices } from "../cloud-stand-in.mjs"
+import { ME, PHONE, SIGNING_IN, cloudStandIn, connected, openAccountDevices } from "../cloud-stand-in.mjs"
 
 export default async function devicesScanToAdd(ctx) {
   const { page, expect, step } = ctx
@@ -10,7 +10,7 @@ export default async function devicesScanToAdd(ctx) {
   let dialog
 
   await step("a sign-in under way shows the QR code beside the browser way", async () => {
-    dialog = await openDevices(ctx)
+    dialog = await openAccountDevices(ctx)
     await expect(dialog.getByRole("img", { name: "Sign-in QR code" })).toBeVisible()
     await expect(dialog.getByText("Already use OpenAgentd on a phone?")).toBeVisible()
   })

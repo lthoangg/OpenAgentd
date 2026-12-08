@@ -1,8 +1,8 @@
 // A scripted stand-in for the OpenAgentd account cloud, for the Devices
-// journeys. The drive backend has no account (its environment is cleared
+// journeys (Settings → Account devices). The drive backend has no account (its environment is cleared
 // and it reaches no cloud), so the page's `/api/cloud/*` calls are answered
 // here, the way `stub_model.py` answers for the model. Everything else
-// (the Settings dialog, the Devices page, the server's health and its list
+// (the Settings dialog, the Account devices page, the server's health and its list
 // of computers) is the real app.
 //
 // `cloud.status` is what GET /status answers; a journey moves it on to play
@@ -48,12 +48,12 @@ export async function cloudStandIn(page, initial = { state: "guest", notice: nul
   return cloud
 }
 
-/** Settings → Devices, the way a person opens it at either width. */
-export async function openDevices({ page, expect, open }) {
+/** Settings → Remote control → Account devices, the way a person opens it at either width. */
+export async function openAccountDevices({ page, expect, open }) {
   await open("/")
   await page.getByRole("button", { name: "Settings", exact: true }).click()
   const dialog = page.getByRole("dialog", { name: "Settings" })
-  await dialog.getByRole("button", { name: "Devices", exact: true }).first().click()
-  await expect(dialog.getByRole("heading", { level: 1, name: "Devices" })).toBeVisible()
+  await dialog.getByRole("button", { name: /^Account devices(?![\w])/ }).first().click()
+  await expect(dialog.getByRole("heading", { level: 1, name: "Account devices" })).toBeVisible()
   return dialog
 }

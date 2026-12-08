@@ -2,7 +2,7 @@
 // joining computer says to Review on "a device in your account", not only a
 // phone, and shows the matching code to compare.
 // Feature notes: ../../features/devices.md
-import { SIGNING_IN, cloudStandIn, connected, openDevices } from "../cloud-stand-in.mjs"
+import { SIGNING_IN, cloudStandIn, connected, openAccountDevices } from "../cloud-stand-in.mjs"
 
 export default async function devicesJoinFromComputer(ctx) {
   const { page, expect, step } = ctx
@@ -10,7 +10,7 @@ export default async function devicesJoinFromComputer(ctx) {
   let dialog
 
   await step("signed in on the account page: told where to approve, with any device that can add devices", async () => {
-    dialog = await openDevices(ctx)
+    dialog = await openAccountDevices(ctx)
     cloud.status = { state: "joining", fingerprint: SIGNING_IN.fingerprint, code: null }
     await expect(dialog.getByText("On a device in your account that can add devices, open Remote control and choose Review. Add this computer there.")).toBeVisible({ timeout: 15_000 })
     await expect(dialog.getByText(/On a phone that can add devices/)).toHaveCount(0)

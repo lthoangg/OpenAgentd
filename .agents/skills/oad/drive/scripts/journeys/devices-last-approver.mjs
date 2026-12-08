@@ -2,7 +2,7 @@
 // letting another device add devices, and signs out only once the person
 // says they keep the recovery code.
 // Feature notes: ../../features/devices.md
-import { ME, PHONE, cloudStandIn, connected, openDevices } from "../cloud-stand-in.mjs"
+import { ME, PHONE, cloudStandIn, connected, openAccountDevices } from "../cloud-stand-in.mjs"
 
 export default async function devicesLastApprover(ctx) {
   const { page, expect, step } = ctx
@@ -11,7 +11,7 @@ export default async function devicesLastApprover(ctx) {
   let dialog
 
   await step("signed in, the only device that can add devices", async () => {
-    dialog = await openDevices(ctx)
+    dialog = await openAccountDevices(ctx)
     await expect(dialog.getByText("Only this computer can add devices.")).toBeVisible()
   })
 

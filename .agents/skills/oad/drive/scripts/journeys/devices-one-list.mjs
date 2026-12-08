@@ -1,11 +1,11 @@
-// Settings → Devices as one list (redesign 5.2, gallery page 4): signed
-// out, the account's Sign in sits above the list; signed in, one sentence
-// above it, the account's phone is a row of it, and Sign out is at the foot.
-// The sidebar foot opens the list of computers, whose Devices… opens this
-// page. Screens also go to STAGE_SHOTS/5.2 in both themes.
+// Settings → Remote control → Account devices: signed out, the account's
+// Sign in and no list; signed in, one sentence above the list, the
+// account's phone a row of it, and Sign out at the foot. Local servers holds
+// this computer and nothing of the account. The sidebar foot opens the list
+// of computers, whose Local servers… opens that page. Screens also go to STAGE_SHOTS/5.2 in both themes.
 // Feature notes: ../../features/devices.md
 import { mkdirSync } from "node:fs"
-import { ME, PHONE, cloudStandIn, connected, openDevices } from "../cloud-stand-in.mjs"
+import { ME, PHONE, cloudStandIn, connected, openAccountDevices } from "../cloud-stand-in.mjs"
 
 const SHOTS = process.env.STAGE_SHOTS
 
@@ -26,20 +26,17 @@ export default async function devicesOneList(ctx) {
   const cloud = await cloudStandIn(page)
   let dialog
 
-  await step("signed out: Sign in above the one list", async () => {
-    dialog = await openDevices(ctx)
-    const signIn = dialog.getByRole("button", { name: "Sign in", exact: true })
-    await expect(signIn).toBeVisible()
-    const firstRow = dialog.locator("[data-server-row]").first()
-    await expect(firstRow).toBeVisible()
-    expect(await signIn.evaluate((el, row) => Boolean(el.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING), await firstRow.elementHandle())).toBe(true)
+  await step("signed out: Sign in, and no list of the account's devices", async () => {
+    dialog = await openAccountDevices(ctx)
+    await expect(dialog.getByRole("button", { name: "Sign in", exact: true })).toBeVisible()
+    await expect(dialog.locator("[data-device-row]")).toHaveCount(0)
     await shot("signed-out")
   })
 
   await step("signed in: one sentence, the phone a row of the list, Sign out at the foot", async () => {
     cloud.status = connected()
     cloud.devices = [ME, PHONE]
-    dialog = await openDevices(ctx)
+    dialog = await openAccountDevices(ctx)
     await expect(dialog.getByText(/Signed in to your account/)).toBeVisible({ timeout: 15_000 })
     const phoneRow = dialog.locator("[data-device-row]").filter({ hasText: "Drive iPhone" })
     await expect(phoneRow).toBeVisible()
@@ -54,16 +51,25 @@ export default async function devicesOneList(ctx) {
     await shot("signed-in")
   })
 
+  await step("Local servers: this computer, and nothing of the account", async () => {
+    await dialog.getByRole("button", { name: phone ? "Back to Settings" : /^Local servers(?![\w])/ }).first().click()
+    if (phone) await dialog.getByRole("button", { name: /^Local servers(?![\w])/ }).first().click()
+    await expect(dialog.getByRole("heading", { level: 1, name: "Local servers" })).toBeVisible()
+    await expect(dialog.locator("[data-server-row]").first()).toBeVisible()
+    await expect(dialog.getByText("Drive iPhone")).toHaveCount(0)
+    await expect(dialog.getByRole("button", { name: "Add a computer by address" })).toBeVisible()
+  })
+
   if (!phone) {
-    await step("the sidebar foot opens the computers; Devices… opens this page", async () => {
+    await step("the sidebar foot opens the computers; Local servers… opens that page", async () => {
       await page.keyboard.press("Escape")
       await expect(dialog).toHaveCount(0)
       await page.getByRole("button", { name: /Change computer$/ }).click()
       const computers = page.getByRole("dialog", { name: "Computers" })
       await expect(computers.locator("[data-server-row]").first()).toBeVisible()
       await shot("computers")
-      await computers.getByRole("button", { name: "Devices…" }).click()
-      await expect(page.getByRole("dialog", { name: "Settings" }).getByRole("heading", { level: 1, name: "Devices" })).toBeVisible()
+      await computers.getByRole("button", { name: "Local servers…" }).click()
+      await expect(page.getByRole("dialog", { name: "Settings" }).getByRole("heading", { level: 1, name: "Local servers" })).toBeVisible()
     })
   }
 }

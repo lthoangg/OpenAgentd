@@ -15,6 +15,7 @@ import type { ReactNode } from 'react'
 
 import type { CloudNotice } from '@/api/cloud'
 import { isAndroidDevice } from '@/lib/device-words'
+import { formatCompactDate } from '@/utils/format'
 
 export const GUEST_DESCRIPTION = 'Optional. Everything works without an account.'
 
@@ -178,7 +179,7 @@ export function ClosingCopy({ deletesAt }: { deletesAt: number | null }) {
     <p>
       <strong className="text-(--color-text)">
         Account scheduled for deletion
-        {deletesAt !== null && ` on ${new Date(deletesAt).toLocaleDateString(undefined, { dateStyle: 'long' })}`}.
+        {deletesAt !== null && ` on ${formatCompactDate(new Date(deletesAt))}`}.
       </strong>{' '}
       {FEATURE_NAME} is paused. To keep your account, sign in at account.openagentd.dev and choose Keep account.
       Everything here keeps working.

@@ -443,6 +443,15 @@ const RULES: Rule[] = [
     pattern: /['"`]dd\/MM/g,
     allow: {},
   },
+  {
+    name: 'system-locale-date',
+    why: 'dates and times read in English whatever the system locale, from utils/format.ts (DESIGN.md → Dates); toLocaleTimeString gave "2:05 PM" on one Mac and "14.05" on the next',
+    pattern: /\.toLocale(?:Date|Time)String\(|new Intl\.DateTimeFormat\((?:undefined|\[\]|\))/g,
+    allow: {
+      // A data attribute for the day grid, not text.
+      'components/ui/calendar.tsx': 1,
+    },
+  },
   // ── Desktop system (DESIGN.md → Desktop system) ──────────────────────────
   {
     name: 'mac-glyph-in-copy',

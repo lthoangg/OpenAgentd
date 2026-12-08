@@ -21,6 +21,7 @@ import { useBackendStatusQuery, useHealthQuery } from '@/queries/useHealthQuery'
 import { useObservabilitySummaryQuery } from '@/queries/useObservabilitySummaryQuery'
 import { useScheduledTasksQuery } from '@/queries/useSchedulerQuery'
 import type { ScheduledTaskResponse } from '@/api/types'
+import { formatCompactUpcoming } from '@/utils/format'
 import { formatSpend } from '@/utils/telemetryFormat'
 
 /** The computer the list belongs to, as the Chats screen names it. */
@@ -141,15 +142,14 @@ function EndRow({ label, line, onClick }: { label: string; line: string; onClick
   )
 }
 
-/** "Next: Nightly tests at 02:00", or what there is instead. */
-function automationsLine(tasks: readonly ScheduledTaskResponse[] | undefined): string {
+/** "Next: Nightly tests · 02:00" (the Automations list's own time), or what there is instead. */
+export function automationsLine(tasks: readonly ScheduledTaskResponse[] | undefined, now: Date = new Date()): string {
   if (!tasks) return 'Loading…'
   const next = tasks
     .filter((task) => task.enabled && task.next_fire_at)
     .sort((a, b) => Date.parse(a.next_fire_at!) - Date.parse(b.next_fire_at!))[0]
   if (next) {
-    const at = new Date(next.next_fire_at!).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-    return `Next: ${next.name} at ${at}`
+    return `Next: ${next.name} · ${formatCompactUpcoming(next.next_fire_at, now)}`
   }
   return tasks.length === 0 ? 'None yet; ask in any chat to set one up' : 'Nothing scheduled to run'
 }

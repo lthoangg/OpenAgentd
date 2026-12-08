@@ -1,5 +1,5 @@
 import { describe, it, expect } from "bun:test";
-import { formatRelativeDate, formatCompactRelative, formatCompactDate, formatCompactUpcoming, isSleepMessage, extractSleepPrefix, shortId, formatTime, formatFullDateTime, lastTurnText, finalAnswerBlocks, getTimezoneOffsetMinutes, wallClockToISO, isoToWallClock, formatInTimezone, formatDurationWords } from "@/utils/format";
+import { formatRelativeDate, formatCompactRelative, formatCompactDate, formatCompactUpcoming, isSleepMessage, extractSleepPrefix, shortId, formatTime, formatDateTime, formatFullDateTime, lastTurnText, finalAnswerBlocks, getTimezoneOffsetMinutes, wallClockToISO, isoToWallClock, formatInTimezone, formatDurationWords } from "@/utils/format";
 import { formatCommitTime } from "@/components/WorkspacePanel/diff-helpers";
 
 // ---------------------------------------------------------------------------
@@ -43,10 +43,19 @@ describe("formatCommitTime", () => {
   });
 });
 
-describe("formatTime matches toLocaleTimeString", () => {
-  it("renders the same string as the per-call locale call", () => {
-    const date = new Date(2024, 0, 15, 7, 3, 0);
-    expect(formatTime(date)).toBe(date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit", hour12: false }));
+describe("formatTime", () => {
+  it("reads HH:mm, as every other time does, whatever the system locale", () => {
+    expect(formatTime(new Date(2024, 0, 15, 7, 3, 0))).toBe("07:03");
+    expect(formatTime(new Date(2024, 0, 15, 19, 45, 0))).toBe("19:45");
+  });
+});
+
+describe("formatDateTime", () => {
+  it("reads like formatRelativeDate, from a Date", () => {
+    const now = new Date(2024, 0, 20, 12, 0);
+    expect(formatDateTime(new Date(2024, 0, 20, 7, 1), now)).toBe("Today 07:01");
+    expect(formatDateTime(new Date(2024, 0, 15, 9, 5), now)).toBe("Jan 15, 09:05");
+    expect(formatDateTime(new Date(2023, 2, 5, 8, 3), now)).toBe("Mar 5, 2023, 08:03");
   });
 });
 

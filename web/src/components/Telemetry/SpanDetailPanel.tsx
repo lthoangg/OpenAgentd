@@ -18,7 +18,7 @@ import { formatInt, formatMs, formatTps, formatUsd } from '@/utils/telemetryForm
 import { categorizeSpan } from '@/utils/traceTree'
 import { copyText } from '@/lib/copy-text'
 import { SpanTypeChip } from './categories'
-import { shortDateTimeSeconds } from './ModelId'
+import { formatFullDateTime } from '@/utils/format'
 
 const SECTION_LABEL_CLASS = 'mb-1.5 mt-4 text-meta text-(--color-text-muted)'
 
@@ -165,7 +165,7 @@ export function SpanDetailPanel({
           {speed.tokensPerSecond !== null && (
             <Kv label={<Term definition="tokPerSec">Output speed</Term>} value={formatTps(speed.tokensPerSecond)} />
           )}
-          <Kv label="Started" value={shortDateTimeSeconds(span.start_ms)} mono={false} />
+          <Kv label="Started" value={formatFullDateTime(new Date(span.start_ms))} mono={false} />
         </dl>
 
         {isError && (

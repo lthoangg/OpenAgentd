@@ -18,17 +18,9 @@ export function shortId(id: string): string {
   return id.slice(0, 8)
 }
 
-// Building an ``Intl`` formatter costs far more than using one, and the
-// transcript formats a time per message on every render. Build each once.
-let timeFormatter: Intl.DateTimeFormat | undefined
-
+/** A message's time, "07:03": 24-hour and zero-padded whatever the system locale (DESIGN.md → Dates). */
 export function formatTime(date: Date): string {
-  timeFormatter ??= new Intl.DateTimeFormat(undefined, {
-    hour: 'numeric',
-    minute: '2-digit',
-    hour12: false,
-  })
-  return timeFormatter.format(date)
+  return format(date, 'HH:mm')
 }
 
 /**
@@ -85,11 +77,16 @@ function dayAndTime(date: Date, now: Date, timePattern: string): string {
 }
 
 /** "Today 14:32", "Yesterday 09:01", "Oct 29, 14:32", "Oct 29, 2024, 14:32". */
+export function formatDateTime(date: Date, now: Date = new Date()): string {
+  return dayAndTime(date, now, 'HH:mm')
+}
+
+/** ``formatDateTime`` from an ISO string; empty for none or a bad one. */
 export function formatRelativeDate(dateStr: string | null, now: Date = new Date()): string {
   if (!dateStr) return ''
   const date = new Date(dateStr)
   if (Number.isNaN(date.getTime())) return ''
-  return dayAndTime(date, now, 'HH:mm')
+  return formatDateTime(date, now)
 }
 
 /**

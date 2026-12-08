@@ -14,7 +14,8 @@ import { SectionCard, SectionCardHeader } from '@/components/ui/section-card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { formatCompact, formatMs, formatSpend, timeAgo } from '@/utils/telemetryFormat'
 import { workspaceName } from './model'
-import { ModelId, shortDateTime } from './ModelId'
+import { ModelId } from './ModelId'
+import { formatDateTime } from '@/utils/format'
 
 export interface RecentTurnsProps {
   turns: TraceListItem[]
@@ -166,7 +167,7 @@ function TurnRow({
             aria-label={`Open turn from ${when}${turn.error ? ', failed' : ''}`}
             className="rounded-xs text-left focus-visible:outline-2 focus-visible:outline-offset-1"
           >
-            <span className="block text-(--color-text-2) tabular-nums">{shortDateTime(turn.start_ms)}</span>
+            <span className="block text-(--color-text-2) tabular-nums">{formatDateTime(new Date(turn.start_ms))}</span>
             <span className="block text-meta leading-tight text-(--color-text-muted)">{when}</span>
           </button>
         </span>
@@ -223,7 +224,7 @@ function TurnCard({
       >
         <span className="flex items-center justify-between gap-2">
           <span className="text-(--color-text-2) tabular-nums">
-            {shortDateTime(turn.start_ms)} <span className="text-(--color-text-muted)">· {when}</span>
+            {formatDateTime(new Date(turn.start_ms))} <span className="text-(--color-text-muted)">· {when}</span>
           </span>
           <StatusChip status={turn.error ? STATUS.failed : STATUS.done} />
         </span>

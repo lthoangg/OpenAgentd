@@ -74,6 +74,7 @@ import { BUILT_IN_NAME_KEY, computerNameKey } from '@/lib/app-backend'
 import { canApproveHere } from '@/lib/approval-proof'
 import { renameAccountComputer, renameAccountDevice, renameComputerInUse, renameHintFor, serverInUseKeepsName } from '@/lib/computer-rename'
 import { isDesktopShell } from '@/lib/desktop-shell'
+import { formatCompactUpcoming } from '@/utils/format'
 import {
   useCloudCancelMutation,
   useCloudConfirmRecovery,
@@ -103,9 +104,9 @@ function relayText(relay: RelayState): string {
     case 'taken_over':
       return 'Another copy of this computer is using its account. Retrying every few minutes'
     case 'paused': {
-      const until = relay.until === null
-        ? ''
-        : ` until ${new Date(relay.until).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`
+      // "until 23:59" today, "until Tue 00:00" later; nothing once the time has passed.
+      const when = relay.until === null ? '' : formatCompactUpcoming(new Date(relay.until).toISOString())
+      const until = when && when !== 'due' ? ` until ${when}` : ''
       return `Paused: today's allowance is used up${until}`
     }
   }

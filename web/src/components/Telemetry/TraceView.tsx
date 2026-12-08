@@ -15,11 +15,11 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Term } from '@/components/ui/term'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { useTraceDetailQuery } from '@/queries'
-import { formatFullDateTime } from '@/utils/format'
+import { formatDateTime, formatFullDateTime } from '@/utils/format'
 import { formatCompact, formatMs, formatShortId, formatSpend } from '@/utils/telemetryFormat'
 import { useTelemetryStore } from '@/stores/useTelemetryStore'
 import { traceSummary, workspaceName } from './model'
-import { ModelId, shortDateTime } from './ModelId'
+import { ModelId } from './ModelId'
 import { SpanDetailPanel } from './SpanDetailPanel'
 import { Waterfall } from './Waterfall'
 
@@ -87,7 +87,7 @@ export function TraceView({
           <p className="min-w-0 truncate text-xs text-(--color-text-muted)">
             {summary.agentName && <span className="font-mono text-(--color-text)">{summary.agentName}</span>}
             {summary.agentName && ' · '}
-            {shortDateTime(summary.startMs)}
+            {formatDateTime(new Date(summary.startMs))}
           </p>
           <div className="flex items-center gap-2">
             {/* The id stays readable when the clipboard is unavailable (an insecure context). */}
@@ -108,7 +108,7 @@ export function TraceView({
           className="grid shrink-0 grid-cols-2 gap-px overflow-hidden rounded-surface border border-(--color-border-subtle) bg-(--color-border-subtle) @xl:grid-cols-4 @5xl:grid-cols-7"
         >
           <Fact label="Started" title={formatFullDateTime(new Date(summary.startMs))}>
-            {shortDateTime(summary.startMs)}
+            {formatDateTime(new Date(summary.startMs))}
           </Fact>
           <Fact label="Workspace" title={summary.workspace ?? undefined}>
             {summary.workspace === undefined ? '-' : workspaceName(summary.workspace)}

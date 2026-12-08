@@ -243,7 +243,8 @@ things nest, so a part inside another always has the smaller corner.
 - `md` (8px) — 24px controls (`xs` buttons, row actions), tooltips.
 - `xs` (4px) — keycaps and inline code.
 - `full` — pills only: every chip, switches, the send button, avatars.
-- `composer` (18px) — the composer only.
+- `composer` (14px) — the composer only: the menu's corner. Nothing is
+  rounder than a panel; `rounded-2xl` and up build nothing.
 
 Write corners with these tokens (`rounded-control`, `rounded-surface`,
 `rounded-menu`, `rounded-panel`); the `px-radius` lint refuses

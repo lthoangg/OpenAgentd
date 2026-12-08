@@ -167,14 +167,11 @@ rounded:
   md: 8px
   lg: 12px
   xl: 16px
-  2xl: 20px
-  3xl: 24px
-  4xl: 28px
   control: 10px               # Stage shape: buttons, rows, fields, segmented tracks, strips
   surface: 12px               # A card or surface inside a panel
   menu: 14px                  # Menus, popovers, toasts, action sheets
   panel: 16px                 # Stage panels, dialogs, overlays
-  composer: 18px
+  composer: 14px              # The composer: a menu's corner on the page's largest field
   full: 9999px
 
 spacing:
@@ -480,8 +477,9 @@ citation that names nothing, so rename a rule and its citations together.
   hairline border.
 - Don't mix radius families in one view: corners shrink as things nest
   (panel 16, menu 14, surface 12, control 10, a pill for chips); a pill
-  inside a `rounded-surface` card is correct, `rounded-2xl` next to
-  `rounded-sm` is not.
+  inside a `rounded-surface` card is correct, `rounded-panel` next to
+  `rounded-sm` is not. Nothing is rounder than a panel (lint:
+  `off-scale-radius`).
 - Don't let the document scroll. Internal regions own scrolling.
 - Do put a section's title above its card on management surfaces; keep caps
   header strips for dense data surfaces.

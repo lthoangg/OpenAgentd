@@ -35,7 +35,7 @@ export function QrScanOverlay({
       {/* The camera window: its huge outline paints the page around it. */}
       <div
         data-qr-window=""
-        className="relative aspect-[3/4] w-full max-w-sm rounded-2xl outline-solid outline-[200vmax] outline-(--bg-page)"
+        className="relative aspect-[3/4] w-full max-w-sm rounded-panel outline-solid outline-[200vmax] outline-(--bg-page)"
       >
         <div data-qr-frame="" aria-hidden="true" className="absolute inset-0 m-auto aspect-square w-3/5">
           <span className={`${CORNER} top-0 left-0 rounded-tl-lg border-t-[3px] border-l-[3px]`} />

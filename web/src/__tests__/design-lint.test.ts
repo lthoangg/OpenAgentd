@@ -173,6 +173,12 @@ const RULES: Rule[] = [
     allow: {},
   },
   {
+    name: 'off-scale-radius',
+    why: 'corners come from the Stage shape (rounded-panel, -menu, -surface, -control); the 2xl to 4xl radii are unset and build nothing',
+    pattern: /(?<![\w-])(?:[\w-]+:)*rounded(?:-[tblrse]{1,2})?-(?:2xl|3xl|4xl)(?![\w-])/g,
+    allow: {},
+  },
+  {
     name: 'blue-field-focus',
     why: 'a clicked text field shows focus with a stronger edge (the subtle text tone); a blue glow on every click is not native (the ring is for keyboard focus)',
     pattern: /(?:focus|focus-within|focus-visible):border-\(--focus-ring\)|(?:focus|focus-within):ring-(?:[1-9]|\(--focus-ring\))|(?<![\w:-])ring-\(--focus-ring\)\/\d+/g,

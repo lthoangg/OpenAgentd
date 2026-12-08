@@ -81,14 +81,16 @@
     --radius-md: 8px;
     --radius-lg: 12px;
     --radius-xl: 16px;
-    --radius-2xl: 20px;
-    --radius-3xl: 24px;
-    --radius-4xl: 28px;
+    /* Nothing rounder than a panel: Tailwind's larger radii are unset
+     * (design-lint → off-scale-radius). */
+    --radius-2xl: initial;
+    --radius-3xl: initial;
+    --radius-4xl: initial;
     /* Stage shape (design/redesign.md → Stage shape and depth): corners
-     * shrink as things nest. Panel 16, menu 14 (the composer 18), surface 12,
+     * shrink as things nest. Panel 16, menu and composer 14, surface 12,
      * control 10. */
     --radius-panel: 16px;
-    --radius-composer: 18px;
+    --radius-composer: 14px;
     --radius-menu: 14px;
     --radius-surface: 12px;
     --radius-control: 10px;

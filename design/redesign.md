@@ -81,8 +81,8 @@ place only: the captions inside an opened step.
 
 ## Stage shape and depth
 
-Corners shrink as things nest: 16 panel and dialog, 14 menu and popover (the
-composer 18), 12 a surface inside the canvas, 10 controls, rows, fields and step
+Corners shrink as things nest: 16 panel and dialog, 14 menu, popover and the
+composer, 12 a surface inside the canvas, 10 controls, rows, fields and step
 boxes, pill for chips, send and switches. Spacing steps by 4: 4, 8, 12, 16, 20,
 28. Depth: stage, panel, raised (inside a panel, no shadow), floating (menus,
 dialogs, toasts, with a shadow). Motion keeps today's tokens

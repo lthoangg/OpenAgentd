@@ -29,10 +29,23 @@ pub fn isolated_home(root: &Path, unset: &[&str]) {
         std::env::set_var(k, root.join(d));
     }
     std::env::set_var("HOME", root.join("home"));
+    quick_tls_roots();
     std::env::set_var("OPENAGENTD_ENV", "production");
     std::env::set_var("OPENAGENTD_MODEL_REGISTRY_REFRESH", "false");
     for k in ["OPENAGENTD_DESKTOP_TOKEN", "OPENAGENTD_ACCESS_KEY", "DATABASE_URL", "OPENAGENTD_DATABASE_URL"].iter().chain(unset) {
         std::env::remove_var(k);
+    }
+}
+
+/// On macOS, TLS roots from the system's PEM bundle instead of the keychain,
+/// which costs the first HTTP client of a process from 0.1 s to a few
+/// seconds on a loaded machine; these tests reach only local plain-HTTP
+/// servers. The roots stay real (`rustls-native-certs` honours
+/// `SSL_CERT_FILE`), so HTTPS would still work.
+pub fn quick_tls_roots() {
+    const BUNDLE: &str = "/etc/ssl/cert.pem";
+    if cfg!(target_os = "macos") && Path::new(BUNDLE).is_file() {
+        std::env::set_var("SSL_CERT_FILE", BUNDLE);
     }
 }
 

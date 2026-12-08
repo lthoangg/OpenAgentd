@@ -4,6 +4,8 @@
 //!
 //! Settings and managers are process-global, so everything runs in one test.
 
+mod local_app;
+
 use appv3_api::{create_app, AppState, ConnInfo, Policy};
 use axum::body::Body;
 use axum::extract::ConnectInfo;
@@ -27,6 +29,7 @@ fn setup_env(root: &std::path::Path, mock: SocketAddr) {
         std::env::set_var(k, root.join(d));
     }
     std::env::set_var("HOME", root.join("home"));
+    local_app::quick_tls_roots();
     std::env::set_var("OPENAGENTD_ENV", "production");
     std::env::set_var("OPENAGENTD_MODEL_REGISTRY_REFRESH", "false");
     std::env::set_var("OPENAGENTD_SNAPSHOT_MAINTENANCE_ENABLED", "false");

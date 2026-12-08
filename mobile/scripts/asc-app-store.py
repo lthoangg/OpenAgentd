@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Submit a processed iOS build for App Store review.
 
-Run by ``submit-app-store.yml`` once ``release-ios.yml`` (channel ``public``)
+Run by ``submit-app-store.yml`` once ``release-ios.yml``
 has uploaded the build and testers have tried it. It:
 
 1. stops early if the version is already waiting for, in, or past review;

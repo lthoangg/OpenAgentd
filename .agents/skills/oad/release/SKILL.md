@@ -79,13 +79,13 @@ gh pr create --base main --title "<title>" --body "<bullets>"
   `gh pr create`, on the PR branch, in the background:
 
   ```bash
-  gh workflow run release-ios.yml --ref <branch> -f channel=internal   # iOS: CI build + TestFlight Internal
+  make -C mobile ios-testflight                        # iOS: build HEAD + TestFlight Internal (oad/ios-store)
   source ~/.android/openagentd-release-env.sh          # JAVA_HOME, keystore, Keychain password
   DRY_RUN=1 make -C mobile android-release             # build + sign APK, no upload
   ```
 
-  The iOS run links the real binary in CI and puts it on your phone through
-  TestFlight Internal. `DRY_RUN=1` builds and signs the APK but uploads nothing;
+  The iOS build links the real binary from the checked-out PR branch and puts it
+  on your phone through TestFlight Internal. `DRY_RUN=1` builds and signs the APK but uploads nothing;
   before the tag exists it skips the tag and release checks with a warning.
   If either fails, fix it on the PR branch before merging. Do not merge on a build
   that only CI has checked.
@@ -150,7 +150,7 @@ Ship iOS from CI while `release-desktop.yml` runs. Dispatch the Public Beta
 **on the tag**:
 
 ```bash
-gh workflow run release-ios.yml --ref v<version> -f channel=public -f confirm=release-ios
+gh workflow run release-ios.yml --ref v<version> -f confirm=release-ios
 ```
 
 - `build` archives the app unsigned (no secrets). `sign` waits for your approval of

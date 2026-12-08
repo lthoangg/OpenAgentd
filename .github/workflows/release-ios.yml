@@ -1,39 +1,33 @@
 name: Release iOS
 
-# Builds the iOS app in CI and uploads it to App Store Connect / TestFlight.
-# One binary goes to TestFlight and, once tested, is submitted unchanged to
-# the App Store from App Store Connect; the app itself has no update check.
+# Builds a release of the iOS app in CI and sends it to the TestFlight Public
+# Beta. One binary goes to TestFlight and, once tested, is submitted unchanged
+# to the App Store (submit-app-store.yml); the app itself has no update check.
 #
-# Channels (input ``channel``):
-#   internal  any branch or commit, no confirmation and no approval. The build
-#             reaches the TestFlight Internal group (turn on its automatic
-#             distribution in App Store Connect). Start it from anywhere:
-#             ``gh workflow run release-ios.yml --ref <branch> -f channel=internal``.
-#   public    a release tag ``v<X.Y.Z>`` only, typed confirmation and the
-#             ``release-ios`` environment approval. After upload the build is
-#             added to the "Public Beta" TestFlight group and sent to Beta App
-#             Review (mobile/scripts/asc-public-beta.py).
+# From the release tag ``v<X.Y.Z>`` only, with a typed confirmation and the
+# ``release-ios`` environment approval:
+#   ``gh workflow run release-ios.yml --ref v<X.Y.Z> -f confirm=release-ios``.
+# After upload the build is added to the "Public Beta" TestFlight group and
+# sent to Beta App Review (mobile/scripts/asc-public-beta.py).
+#
+# TestFlight Internal builds are not made here: the maintainer builds, signs
+# and uploads them from a Mac (``make -C mobile ios-testflight``).
 #
 # Jobs:
 #   build  (no secrets): ``cargo tauri ios build --archive-only --no-sign``.
-#   sign   (environment ``testflight-internal`` or ``release-ios``): signs the
-#          app with the Apple Distribution certificate and the two App Store
-#          profiles (mobile/scripts/sign-ipa-appstore.sh), validates and
-#          uploads it, then deletes the keychain and keys.
+#   sign   (environment ``release-ios``): signs the app with the Apple
+#          Distribution certificate and the three App Store profiles
+#          (mobile/scripts/sign-ipa-appstore.sh), validates and uploads it,
+#          sends it to the Public Beta, then deletes the keychain and keys.
 # Build jobs must never get signing secrets or an ``environment:``.
-# Runbook (certificates, profiles, keys, renewal, channels): mobile/AGENTS.md.
+# Runbook (certificates, profiles, keys, renewal): .agents/skills/oad/ios-store.
 
 on:
   workflow_dispatch:
     inputs:
-      channel:
-        description: "internal (any branch, TestFlight Internal) or public (release tag, Public Beta)"
-        type: choice
-        options: [internal, public]
-        default: internal
       confirm:
-        description: "public only: type 'release-ios' to confirm"
-        required: false
+        description: "type 'release-ios' to confirm"
+        required: true
 
 permissions:
   contents: read
@@ -44,9 +38,7 @@ env:
 jobs:
   build:
     name: Build iOS archive (unsigned)
-    if: >-
-      inputs.channel == 'internal' ||
-      (inputs.confirm == 'release-ios' && startsWith(github.ref, 'refs/tags/v'))
+    if: inputs.confirm == 'release-ios' && startsWith(github.ref, 'refs/tags/v')
     # App Store Connect requires the iOS 27 SDK from April 2027 (ITMS-90725);
     # macos-26 only has Xcode 26. The Package step checks the SDK used.
     runs-on: xcode-27
@@ -59,14 +51,13 @@ jobs:
       - name: Show the Xcode in use
         run: xcodebuild -version && xcrun --sdk iphoneos --show-sdk-version
 
-      - name: Check the ref for this channel
+      - name: Check the ref is the release tag
         env:
-          CHANNEL: ${{ inputs.channel }}
           REF: ${{ github.ref }}
         run: |
           set -euo pipefail
-          if [ "$CHANNEL" = public ] && [ "$REF" != "refs/tags/v$(scripts/release_version.sh)" ]; then
-            echo "::error::public builds run from the release tag v$(scripts/release_version.sh), not $REF"; exit 1
+          if [ "$REF" != "refs/tags/v$(scripts/release_version.sh)" ]; then
+            echo "::error::release builds run from the release tag v$(scripts/release_version.sh), not $REF"; exit 1
           fi
 
       - id: version
@@ -159,12 +150,12 @@ jobs:
 
 
   sign:
-    name: Sign and upload to TestFlight (${{ inputs.channel }})
+    name: Sign and upload to the TestFlight Public Beta
     needs: build
     runs-on: macos-26
     timeout-minutes: 120
-    # internal: no reviewers, any branch. public: approval, main and v* only.
-    environment: ${{ inputs.channel == 'public' && 'release-ios' || 'testflight-internal' }}
+    # Maintainer approval; deploys from main and v* only.
+    environment: release-ios
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -187,7 +178,7 @@ jobs:
           set -euo pipefail
           for v in IOS_DIST_CERTIFICATE IOS_DIST_CERTIFICATE_PASSWORD IOS_PROFILE_APP \
                    IOS_PROFILE_WIDGET IOS_PROFILE_NOTIFICATIONS KEYCHAIN_PASSWORD ASC_API_KEY ASC_API_KEY_P8; do
-            [ -n "${!v}" ] || { echo "::error::secret $v is not set in this environment (testflight-internal or release-ios; see mobile/AGENTS.md)"; exit 1; }
+            [ -n "${!v}" ] || { echo "::error::secret $v is not set in the release-ios environment (see .agents/skills/oad/ios-store)"; exit 1; }
           done
           umask 077
           KEYCHAIN_PATH="$RUNNER_TEMP/signing.keychain-db"
@@ -248,10 +239,9 @@ jobs:
           fi
           cat "$RUNNER_TEMP/validate.log"
           xcrun altool --upload-app -f "$ipa" -t ios --apiKey "$ASC_API_KEY" --apiIssuer "$ASC_API_ISSUER"
-          echo "Uploaded build ${{ github.run_number }} of ${{ needs.build.outputs.version }} to App Store Connect (${{ inputs.channel }})." >> "$GITHUB_STEP_SUMMARY"
+          echo "Uploaded build ${{ github.run_number }} of ${{ needs.build.outputs.version }} to App Store Connect." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Add to the Public Beta group and submit for Beta App Review
-        if: inputs.channel == 'public'
         env:
           ASC_API_KEY: ${{ secrets.ASC_API_KEY }}
           ASC_API_ISSUER: ${{ secrets.ASC_API_ISSUER }}

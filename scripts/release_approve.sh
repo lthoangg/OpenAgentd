@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Approve a workflow run's pending environment deployments (release-macos,
-# release-ios, testflight-internal) once its sign job is waiting for them.
+# release-ios) once its sign job is waiting for them.
 #
 #   scripts/release_approve.sh <run-id> [<run-id>...]
 #

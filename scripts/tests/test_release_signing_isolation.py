@@ -23,11 +23,9 @@ SIGNING_SECRET = re.compile(
 # workflow -> {signing job: environment, or None for none}
 SIGNING_JOBS = {
     "release-desktop.yml": {"sign": "release-macos", "sign-windows": None},
-    # internal builds sign in an unreviewed environment, public ones in the
-    # approved one; the build job still never sees a secret.
-    "release-ios.yml": {
-        "sign": "${{ inputs.channel == 'public' && 'release-ios' || 'testflight-internal' }}"
-    },
+    # Public Beta only: TestFlight Internal is built and signed on the
+    # maintainer's Mac (mobile/scripts/ios-testflight.sh), never in CI.
+    "release-ios.yml": {"sign": "release-ios"},
     # sends a build that is already uploaded to the Public Beta: it reads the
     # App Store Connect key only, behind the same approval as a public build.
     "publish-ios-beta.yml": {"publish": "release-ios"},

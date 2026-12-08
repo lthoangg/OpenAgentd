@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Send an uploaded iOS build to the TestFlight Public Beta.
 
-Run by ``release-ios.yml`` (channel ``public``) after ``altool`` uploads the
+Run by ``release-ios.yml`` after ``altool`` uploads the
 build. It waits until App Store Connect has processed the build, adds it to
 the external TestFlight group (default "Public Beta"), and submits it for
 Beta App Review. A build already in review or approved is not an error.

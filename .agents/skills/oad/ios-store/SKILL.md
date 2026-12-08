@@ -1,39 +1,52 @@
 ---
 name: oad/ios-store
-description: OpenAgentd iOS distribution — TestFlight Internal and Public Beta builds from CI, App Store Connect setup and secrets, triaging a failed release-ios run, Beta App Review and App Store submission (review notes, demo video, screenshots, privacy). Use when shipping, debugging, or submitting the iOS app.
+description: OpenAgentd iOS distribution — TestFlight Internal builds from this Mac, Public Beta builds from CI, App Store Connect setup and secrets, triaging a failed release-ios run, Beta App Review and App Store submission (review notes, demo video, screenshots, privacy). Use when shipping, debugging, or submitting the iOS app.
 ---
 
-iOS ships only through App Store Connect, from `.github/workflows/release-ios.yml`,
-never from a local Mac. One binary goes to TestFlight and, once tested, unchanged
-to the App Store. The app has no in-app update check: TestFlight and the App Store
-deliver updates. Version releases (tag, desktop, Android) follow `oad/release`.
+iOS ships only through App Store Connect. TestFlight Internal builds are made,
+signed and uploaded on the maintainer's Mac (`make -C mobile ios-testflight`);
+Public Beta builds come only from `.github/workflows/release-ios.yml`, and one of
+those goes, once tested, unchanged to the App Store. The app has no in-app update
+check: TestFlight and the App Store deliver updates. Version releases (tag,
+desktop, Android) follow `oad/release`.
 
 ## 1. Channels
 
 | Channel | How | Environment |
 |---|---|---|
 | Dev | `make -C mobile ios-install-device <name>` on your own device | none |
-| Internal | `gh workflow run release-ios.yml --ref <branch> -f channel=internal` | `testflight-internal` (maintainer approval; `main`, `oad/*`, `release/*`, `v*`) |
-| Public Beta | `gh workflow run release-ios.yml --ref v<X.Y.Z> -f channel=public -f confirm=release-ios` | `release-ios` (maintainer approval; `main` and `v*`) |
+| Internal | `make -C mobile ios-testflight` on the maintainer's Mac: builds the committed HEAD | none: the maintainer's keychain, profiles and App Store Connect key |
+| Public Beta | `gh workflow run release-ios.yml --ref v<X.Y.Z> -f confirm=release-ios` | `release-ios` (maintainer approval; `main` and `v*`) |
 | App Store | `gh workflow run submit-app-store.yml --ref main -f version=<X.Y.Z> -f build=<run number> -f whats_new="…" -f dry_run=<true\|false> -f confirm=submit-app-store` submits the tested Public Beta build for review | `release-ios` (maintainer approval) |
 
 - The Internal group has access to every build, including public ones, with no
   review. `mobile/scripts/asc-public-beta.py` adds a public build to the
   "Public Beta" group and submits it for Beta App Review.
-- Both environments wait for an approval at `sign`. The agent approves only when
-  the maintainer says so (`gh api -X POST .../runs/<id>/pending_deployments`).
+- `ios-testflight` reads its keys and profiles from the environment variables at
+  the top of `mobile/scripts/ios-testflight.sh`; the files stay outside the
+  repository. It checks them, the signing identity, tauri-cli against the
+  lockfile and the iOS SDK before it builds. It archives HEAD unsigned in a
+  worktree under `$TMPDIR/oad-ios-testflight` (the Rust target is kept), signs
+  with the same `sign-ipa-appstore.sh` as CI, validates, then uploads;
+  `DRY_RUN=1` stops after validating. Uncommitted changes are not in the build.
+- The `release-ios` environment waits for an approval at `sign`. The agent
+  approves only when the maintainer says so
+  (`gh api -X POST .../runs/<id>/pending_deployments`).
   A branch outside the list fails `sign` in seconds with no steps and no logs;
   the job's annotation says "not allowed to deploy".
 - The `build` job has no secrets (`cargo tauri ios build --archive-only --no-sign`);
   only `sign` signs (`mobile/scripts/sign-ipa-appstore.sh`), validates with
   `altool --validate-app`, and uploads. Never give `build` a secret or an
   `environment:` (`scripts/tests/test_release_signing_isolation.py`).
-- Build number = workflow run number, so uploads never clash. The version comes
-  from `appv3/Cargo.toml`. Once Apple approves X.Y.Z on the App Store its train
-  closes and the run stops with "bump the version" (`scripts/bump_version.sh`).
-  Beta App Review does not close a train.
-- Away from the Mac, the maintainer can ask the agent (through the OpenAgentd
-  app) to dispatch the Internal command for a branch.
+- Build numbers: a CI run uses its run number (69); a local build the next
+  sub-number of the highest build on App Store Connect (69.1, 69.2…, from
+  `mobile/scripts/asc-next-build.py`), so it sorts after every build and before
+  CI's next run. The version comes from `appv3/Cargo.toml`. Once Apple approves
+  X.Y.Z on the App Store its train closes: the CI run stops with "bump the
+  version" (`scripts/bump_version.sh`), and `ios-testflight` refuses before
+  building. For an Internal build ahead of the bump, `VERSION=<next>` builds as
+  that version without changing the repository. Beta App Review does not close
+  a train.
 - Timing: about 20 min build cold (less with the Rust cache), 3–5 min sign, then
   5–30 min Apple processing before TestFlight shows the build.
 - Public TestFlight builds expire after 90 days: ship a public build at least
@@ -112,8 +125,7 @@ Store* profile for each; an App Store Connect record with an Internal group (aut
 distribution on) and an external group `Public Beta` with a public link
 (linked from openagentd.dev/download/ios).
 
-The same secrets in `testflight-internal` and `release-ios`
-(`gh secret set <NAME> --env <environment>`):
+Secrets in the `release-ios` environment (`gh secret set <NAME> --env release-ios`):
 
 | Secret | Value |
 |---|---|

@@ -5,7 +5,7 @@ OpenAgentd API; it never starts or bundles a backend. Android code, remote
 control, push and widgets: [ARCHITECTURE.md](ARCHITECTURE.md). Rust rules:
 `src-tauri/AGENTS.md`. iOS releases (TestFlight, App Store, CI secrets, App
 Review): `.agents/skills/oad/ios-store/SKILL.md`; an internal build from any
-branch is `gh workflow run release-ios.yml --ref <branch> -f channel=internal`.
+commit is `make -C mobile ios-testflight` on the maintainer's Mac (it builds HEAD).
 
 ## Commands
 

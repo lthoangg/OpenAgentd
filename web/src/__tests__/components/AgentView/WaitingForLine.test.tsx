@@ -57,6 +57,11 @@ describe('WaitingForLine', () => {
       'Port the settings testsworker#1Running',
       'Add the offer routecode#1Needs you',
     ])
+    // Running wears the live mark, not a spinner chip; Needs you keeps its chip.
+    expect(rows[0].querySelector('[data-live-mark]')).not.toBeNull()
+    expect(rows[0].querySelector('[data-slot="chip"]')).toBeNull()
+    expect(rows[1].querySelector('[data-live-mark]')).toBeNull()
+    expect(rows[1].querySelector('[data-slot="chip"]')).not.toBeNull()
   })
 
   it('leaves idle sessions out of the count and the list', () => {
@@ -141,6 +146,9 @@ describe('WaitingForLine', () => {
     const rows = Array.from(list()!.querySelectorAll('li')).map((row) => row.textContent)
     expect(rows[0]).toMatch(/^Run the backend checkCommand 3 · 02:1\dRunningStop$/)
     expect(rows[1]).toMatch(/^make devCommand 2 · 12:0\d · keeps runningStop$/)
+    const [awaited, server] = Array.from(list()!.querySelectorAll('li'))
+    expect(awaited.querySelector('[data-live-mark]')).not.toBeNull()
+    expect(server.querySelector('[data-live-mark]')).toBeNull()
   })
 
   it('stops a command from its row and reads the list again', async () => {

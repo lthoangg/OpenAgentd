@@ -16,7 +16,7 @@
  */
 import { useContext, useState } from 'react'
 import { QueryClient, QueryClientContext, useQuery } from '@tanstack/react-query'
-import { ChevronDown, ChevronRight } from 'lucide-react'
+import { ChevronDown } from 'lucide-react'
 
 import type { WaitingItem } from '@/api/types'
 import { useElapsedClock } from '@/components/ToolCall/useElapsedClock'
@@ -26,7 +26,7 @@ import { Chip } from '@/components/ui/chip'
 import { LiveMark } from '@/components/ui/live-mark'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { useIsPhone } from '@/hooks/use-is-phone'
-import { STATUS, type StatusView } from '@/lib/status'
+import { STATUS } from '@/lib/status'
 import { cn } from '@/lib/utils'
 import { countWaiting, waitingText, type WaitingCounts } from '@/lib/waiting'
 import { activeWaiting, sessionWaitingQuery, useStopCommand } from '@/queries/useSessionsQuery'
@@ -39,19 +39,28 @@ import { useOpenCommand } from './open-command-context'
  */
 const NO_CLIENT = new QueryClient()
 
-const STATE: Record<WaitingItem['state'], StatusView> = {
-  working: STATUS.running,
-  needs_input: STATUS.needsYou,
-  idle: STATUS.idle,
-}
-
 /**
  * The footer's pill size (24px, 36px on touch, 28px on a phone), on the
  * keycap wash at rest so it reads as a control, not as a stray line of text.
  */
 const TRIGGER_CLASS = 'relative touch-hit inline-flex h-6 min-w-0 max-w-full items-center gap-2 rounded-full bg-(--bg-key) pr-2 pl-2.5 text-xs text-(--color-text-2) transition-colors duration-(--motion-instant) hover:bg-(--color-fill-hover) hover:text-(--color-text) aria-expanded:bg-(--color-fill-hover) aria-expanded:text-(--color-text) focus-visible:outline-none pointer-coarse:h-9 pointer-coarse:px-3 max-md:pointer-coarse:h-7 max-md:pointer-coarse:pl-2.5 max-md:pointer-coarse:pr-2'
-const ROW_CLASS = 'flex min-h-9 w-full items-center gap-3 rounded-sm px-2 py-1 text-left max-md:pointer-coarse:min-h-(--phone-control)'
-const ROW_BUTTON_CLASS = 'transition-colors duration-(--motion-instant) pointer-fine:hover:bg-(--color-fill-hover) active:bg-(--bg-key) focus-visible:outline-none'
+/**
+ * A row, as a menu row: the wash under the pointer covers the whole row,
+ * Stop included, so the row and its Stop read as one thing.
+ */
+const ROW_CLASS = 'flex min-h-10 min-w-0 items-center gap-1 rounded-control pr-1 transition-colors duration-(--motion-instant) pointer-fine:hover:bg-(--color-fill-hover) has-[button:active]:bg-(--bg-key) max-md:pointer-coarse:min-h-(--phone-control)'
+/** The row's main part: words on the left, its state on the right. */
+const ROW_BODY_CLASS = 'flex min-w-0 flex-1 items-center gap-3 self-stretch rounded-control py-1 pl-2 text-left focus-visible:-outline-offset-2'
+
+/** Running: the live mark and the word, muted; the one mark everything running wears. */
+function RunningState() {
+  return (
+    <span className="flex shrink-0 items-center gap-1.5 text-meta text-(--color-text-muted)">
+      <LiveMark />
+      {STATUS.running.label}
+    </span>
+  )
+}
 
 /**
  * `Waiting for 3 sessions and 1 command`, and `· 1 needs you` when a session
@@ -81,29 +90,27 @@ function TriggerText({ text, counts }: { text: string; counts: WaitingCounts }) 
 function CommandRow({ item, onOpen, onStop, stopping }: { item: WaitingItem; onOpen: ((item: WaitingItem) => void) | null; onStop: (number: number) => void; stopping: boolean }) {
   const clock = useElapsedClock(typeof item.started_at === 'number' ? item.started_at * 1000 : null, true)
   const number = item.number ?? 0
-  const text = (
-    <span className="min-w-0 flex-1">
-      <span className={cn('block truncate text-xs font-medium text-(--color-text)', !item.title && 'font-mono')}>{item.title || item.label}</span>
-      <span className="block truncate text-meta text-(--color-text-muted)">
-        Command {number}{clock ? ` · ${clock}` : ''}{item.waited ? '' : ' · keeps running'}
+  const body = (
+    <>
+      <span className="min-w-0 flex-1">
+        <span className={cn('block truncate text-xs text-(--color-text)', !item.title && 'font-mono')}>{item.title || item.label}</span>
+        <span className="block truncate text-meta text-(--color-text-muted)">
+          Command {number}{clock ? ` · ${clock}` : ''}{item.waited ? '' : ' · keeps running'}
+        </span>
       </span>
-    </span>
+      {item.waited && <RunningState />}
+    </>
   )
   return (
-    <li className="flex items-center gap-1">
+    <li className={ROW_CLASS}>
       {onOpen ? (
-        <button type="button" aria-label={`Show output of command ${number}: ${item.title || item.label}`} onClick={() => onOpen(item)} className={cn(ROW_CLASS, ROW_BUTTON_CLASS, 'min-w-0 flex-1')}>
-          {text}
-          {item.waited && <Chip tone={STATUS.running.tone} spinner>{STATUS.running.label}</Chip>}
-          <ChevronRight size={12} aria-hidden="true" className="shrink-0 text-(--color-text-muted)" />
+        <button type="button" aria-label={`Show output of command ${number}: ${item.title || item.label}`} onClick={() => onOpen(item)} className={ROW_BODY_CLASS}>
+          {body}
         </button>
       ) : (
-        <span className={cn(ROW_CLASS, 'min-w-0 flex-1')}>
-          {text}
-          {item.waited && <Chip tone={STATUS.running.tone} spinner>{STATUS.running.label}</Chip>}
-        </span>
+        <span className={ROW_BODY_CLASS}>{body}</span>
       )}
-      <Button type="button" size="xs" disabled={stopping} aria-label={`Stop command ${number}`} onClick={() => onStop(number)}>Stop</Button>
+      <Button type="button" variant="quiet" size="xs" disabled={stopping} aria-label={`Stop command ${number}`} onClick={() => onStop(number)}>Stop</Button>
     </li>
   )
 }
@@ -113,19 +120,17 @@ function WaitingRows({ items, onOpen, onOpenCommand, onStop, stopping }: { items
     <ul className="flex flex-col">
       {items.map((item) => {
         if (item.kind === 'command') return <CommandRow key={`command-${item.number}`} item={item} onOpen={onOpenCommand} onStop={onStop} stopping={stopping === item.number} />
-        const status = STATE[item.state]
         return (
-          <li key={item.session_id}>
-            <button
-              type="button"
-              onClick={() => onOpen(item)}
-              className={cn(ROW_CLASS, ROW_BUTTON_CLASS)}
-            >
+          <li key={item.session_id} className={ROW_CLASS}>
+            <button type="button" onClick={() => onOpen(item)} className={cn(ROW_BODY_CLASS, 'pr-1')}>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-xs font-medium text-(--color-text)">{item.title || 'Untitled chat'}</span>
+                <span className="block truncate text-xs text-(--color-text)">{item.title || 'Untitled chat'}</span>
                 <span className="block truncate text-meta text-(--color-text-muted)">{item.label}</span>
               </span>
-              <Chip tone={status.tone} spinner={status.spinner} dot={item.state === 'needs_input'}>{status.label}</Chip>
+              {/* Running wears the live mark; a chat stopped on the person keeps its chip, the one thing here to act on. */}
+              {item.state === 'needs_input'
+                ? <Chip tone={STATUS.needsYou.tone} dot>{STATUS.needsYou.label}</Chip>
+                : item.state === 'working' ? <RunningState /> : <span className="shrink-0 text-meta text-(--color-text-muted)">{STATUS.idle.label}</span>}
             </button>
           </li>
         )
@@ -183,7 +188,7 @@ export function WaitingForLine({ sessionId }: { sessionId: string | undefined })
         <PopoverTrigger aria-haspopup="dialog" className={TRIGGER_CLASS}>
           <TriggerText text={text} counts={counts} />
         </PopoverTrigger>
-        <PopoverContent align="start" side="top" role="dialog" aria-label={listLabel} className={cn('w-[min(22rem,calc(100vw-1rem))] gap-1 p-1.5')}>
+        <PopoverContent align="start" side="top" role="dialog" aria-label={listLabel} className="w-[min(22rem,calc(100vw-1rem))] gap-0 p-1">
           {rows}
         </PopoverContent>
       </Popover>

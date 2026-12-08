@@ -1,0 +1,35 @@
+# Composer overlays
+
+What opens from the composer and the live end of the transcript, in the dark
+theme: a running tool row, the waiting line's list, the "@" list, the "+"
+menu and the run picker, and the canvas strip beside the chat. The journey
+keeps a close-up of each beside the full-page shot, for the eye.
+
+## Sub-features
+
+- A running tool row has no "running…" word: a light sweeps over its name
+  and target, and the timer counts.
+- The waiting list is a menu: a running command wears the live mark, Stop is
+  quiet.
+- A popover's own padding (the "+" menu's 4px) wins over the default 14px.
+- The "@" list's lit row keeps its inset on both sides.
+- The canvas tab strip sits on the chat's tone with no line under it.
+
+## How to get to it (user POV)
+
+- Send anything that runs a tool; a background command the agent waits for
+  shows "Waiting for 1 command" under the transcript.
+- Type "@" in the message box; "+" and the model chip sit under it.
+- The canvas button in the chat header.
+
+## Driving it with Playwright
+
+- Close-ups land as `composer-overlays-<width>-closeup-<name>.png` in the
+  evidence folder (`OUT_DIR`).
+- Screenshots run with reduced motion, so the sweep rests on the muted tone;
+  the check is the `.oa-shimmer` element, not the picture.
+
+## Gotchas
+
+- The demo repository has two files, so the "@" list does not scroll; a
+  scroll bar's room shows only with a mouse attached on a real Mac.

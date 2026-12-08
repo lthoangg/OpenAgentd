@@ -21,7 +21,7 @@ import { Dropdown, DropdownItem } from '@/components/ui/dropdown'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
-import { groupColor, groupColorHex, parseHexColor, suggestedGroupColor } from '@/components/Sidebar/groupColor'
+import { groupColor, groupColorHex, groupColorText, parseGroupColor, suggestedGroupColor } from '@/components/Sidebar/groupColor'
 import { Field } from '@/components/ui/field'
 import { ICON_SIZE, ICON_SIZE_INLINE, TEXT } from '@/components/settings/tokens'
 import { cn } from '@/lib/utils'
@@ -66,30 +66,31 @@ function workspaces(count: number): string {
 interface GroupFields {
   name: string
   brief: string
-  /** `#rrggbb`. */
+  /** A palette name (`green`) or `#rrggbb`. */
   color: string
 }
 
 /**
- * A colour as a swatch that opens the system picker beside a hex field. A
- * typed or pasted hex applies as soon as it parses, so the swatch follows
- * along; on blur the field settles to the `#rrggbb` it stands for.
+ * A colour as a swatch that opens the system picker beside a text field. A
+ * typed palette name or a typed or pasted hex applies as soon as it parses,
+ * so the swatch follows along; on blur the field settles to the name or the
+ * `#rrggbb` it stands for. A name is saved as a name, so it follows the theme.
  */
 function ColorField({ value, onChange, onValidChange }: {
-  /** Last valid colour, `#rrggbb`. */
+  /** Last valid colour: a palette name or `#rrggbb`. */
   value: string
-  onChange: (hex: string) => void
+  onChange: (color: string) => void
   onValidChange: (valid: boolean) => void
 }) {
   const [text, setText] = useState(value)
   const errorId = useId()
-  const invalid = parseHexColor(text) === null
+  const invalid = parseGroupColor(text) === null
 
   const setTyped = (next: string) => {
     setText(next)
-    const hex = parseHexColor(next)
-    onValidChange(hex !== null)
-    if (hex) onChange(hex)
+    const color = parseGroupColor(next)
+    onValidChange(color !== null)
+    if (color) onChange(color)
   }
 
   return (
@@ -102,7 +103,7 @@ function ColorField({ value, onChange, onValidChange }: {
       >
         <input
           type="color"
-          value={value}
+          value={groupColorHex({ id: '', color: value })}
           onChange={(e) => setTyped(e.target.value)}
           aria-label="Pick group color"
           className={SWATCH_CLASS}
@@ -116,13 +117,13 @@ function ColorField({ value, onChange, onValidChange }: {
           aria-invalid={invalid || undefined}
           aria-describedby={invalid ? errorId : undefined}
           maxLength={9}
-          placeholder="#a78bfa"
+          placeholder="green or #a78bfa"
           autoComplete="off"
           spellCheck={false}
           className="min-w-0 flex-1 bg-transparent font-mono text-xs text-(--color-text) outline-none placeholder:text-(--color-text-muted)"
         />
       </div>
-      {invalid && <p id={errorId} className="text-meta text-(--color-error)">Use a hex colour such as #a78bfa.</p>}
+      {invalid && <p id={errorId} className="text-meta text-(--color-error)">Use green, orange, purple, pink, blue or a hex colour such as #a78bfa.</p>}
     </div>
   )
 }
@@ -252,7 +253,7 @@ export function WorkspaceGroupsSettings() {
               return (
                 <li key={group.id} className="bg-(--bg-card) px-4 py-4">
                   <GroupForm
-                    initial={{ name: group.name, brief: group.brief ?? '', color: groupColorHex(group) }}
+                    initial={{ name: group.name, brief: group.brief ?? '', color: groupColorText(group) }}
                     submitLabel="Save"
                     busy={updateGroup.isPending}
                     onCancel={() => sendForm({ type: 'cancel' })}

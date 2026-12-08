@@ -358,7 +358,9 @@ executes tools, manages its task list, and inspects workspace repositories.
   repositories that say which workspaces belong together. Set them up in
   **Settings → Workspaces → Groups**: create a group, give it a
   name, any colour (from the colour picker, or typed or pasted as a hex code
-  such as `#3b82f6`), and a **brief** (a short note such as "web = Next.js
+  such as `#3b82f6`; since `[v3.68.0]` a new group starts on the next palette
+  colour, saved by name, such as `green`, so it follows light and dark mode),
+  and a **brief** (a short note such as "web = Next.js
   frontend, api = Rust backend" that agents see in `send_to_workspace`
   listings, `team(action='list')` since v3.67.0), and add or remove its repositories, all on one screen. A
   repository can be in several groups. Its actions menu in the sidebar

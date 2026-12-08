@@ -29,7 +29,8 @@ pub struct WorkspaceGroup {
     pub id: String,
     pub name: String,
     pub brief: Option<String>,
-    /// `#rrggbb`, or `None` for a colour the UI derives from the id.
+    /// A palette name (`GROUP_COLOR_NAMES`), `#rrggbb`, or `None` for a
+    /// colour the UI derives from the id.
     pub color: Option<String>,
     pub created_at: String,
     pub updated_at: String,
@@ -73,14 +74,23 @@ pub fn clean_brief(brief: Option<&str>) -> GroupResult<Option<String>> {
     Ok(Some(b.to_string()))
 }
 
-/// A `#rrggbb` hex colour, stored lowercase.
+/// The app palette colours a group can take by name. A name follows the
+/// theme (the web draws `var(--accent-<name>)`); red is left out, so a group
+/// never reads as an error. The web's `GROUP_COLOR_NAMES` is the same list.
+pub const GROUP_COLOR_NAMES: [&str; 5] = ["green", "orange", "purple", "pink", "blue"];
+
+/// A palette name or a `#rrggbb` hex colour, stored lowercase.
 fn clean_color(color: Option<&str>) -> GroupResult<Option<String>> {
     let Some(c) = color.map(str::trim).filter(|c| !c.is_empty()) else { return Ok(None) };
+    let c = c.to_ascii_lowercase();
+    if GROUP_COLOR_NAMES.contains(&c.as_str()) {
+        return Ok(Some(c));
+    }
     let hex = c.strip_prefix('#').unwrap_or("");
     if hex.len() != 6 || !hex.chars().all(|ch| ch.is_ascii_hexdigit()) {
-        return Err(GroupError::Invalid("Group colour must be a hex colour such as #3b82f6.".into()));
+        return Err(GroupError::Invalid("Group colour must be green, orange, purple, pink or blue, or a hex colour such as #3b82f6.".into()));
     }
-    Ok(Some(c.to_ascii_lowercase()))
+    Ok(Some(c))
 }
 
 async fn ensure_unique_name(pool: &DbPool, name: &str, except: Option<&str>) -> GroupResult<()> {
@@ -213,6 +223,11 @@ mod tests {
         }
         let other = create_workspace_group(&pool, "Billing", None, None).await.unwrap();
         assert_eq!(other.color, None);
+        // A palette colour is saved by name, so it follows the theme.
+        let named = create_workspace_group(&pool, "Named", None, Some(" Purple ")).await.unwrap();
+        assert_eq!(named.color.as_deref(), Some("purple"));
+        let named = update_workspace_group(&pool, &named.id, None, None, Some(Some("blue"))).await.unwrap();
+        assert_eq!(named.color.as_deref(), Some("blue"));
         assert!(update_workspace_group(&pool, &other.id, Some("ACME"), None, None).await.is_err());
         // Renaming a group to a new spelling of its own name is fine.
         let g2 = update_workspace_group(&pool, &api_uuid(&g.id), Some("ACME"), Some(None), None).await.unwrap();
@@ -225,7 +240,7 @@ mod tests {
         assert!(matches!(update_workspace_group(&pool, &g.id, None, None, Some(Some("red"))).await, Err(GroupError::Invalid(_))));
         assert!(matches!(update_workspace_group(&pool, &new_id(), Some("x"), None, None).await, Err(GroupError::NotFound)));
         let names: Vec<String> = list_workspace_groups(&pool).await.unwrap().into_iter().map(|g| g.name).collect();
-        assert_eq!(names, ["ACME", "Billing"]);
+        assert_eq!(names, ["ACME", "Billing", "Named"]);
     }
 
     #[tokio::test]

@@ -147,18 +147,32 @@ describe('WorkspaceGroupsSettings', () => {
     expect(members('acme')).toEqual(['web', 'api'])
   })
 
-  it('creates a group in a suggested colour, without tagging any workspace', async () => {
+  it('creates a group in the next palette colour, saved by name, without tagging any workspace', async () => {
     const user = userEvent.setup()
     await renderSettings()
     await user.click(screen.getByRole('button', { name: /new group/i }))
-    expect(colorInput().value).toBe(suggestedGroupColor(2))
+    expect(colorInput().value).toBe('purple')
+    expect(suggestedGroupColor(2)).toBe('purple')
     await user.type(screen.getByLabelText('Group name'), 'billing')
     await user.type(screen.getByLabelText('Notes for agents'), 'invoices')
     await user.click(screen.getByRole('button', { name: 'Create group' }))
     await screen.findByText('billing')
-    expect(calls.find((c) => c.method === 'POST')?.body).toEqual({ name: 'billing', brief: 'invoices', color: suggestedGroupColor(2) })
+    expect(calls.find((c) => c.method === 'POST')?.body).toEqual({ name: 'billing', brief: 'invoices', color: 'purple' })
     expect(puts()).toEqual([])
     expect(screen.queryByLabelText('Group name')).toBeNull()
+  })
+
+  it('takes a typed palette name', async () => {
+    const user = userEvent.setup()
+    await renderSettings()
+    await user.click(screen.getByRole('button', { name: /new group/i }))
+    await user.type(screen.getByLabelText('Group name'), 'billing')
+    await user.clear(colorInput())
+    await user.type(colorInput(), 'Pink')
+    await user.tab()
+    expect(colorInput().value).toBe('pink')
+    await user.click(screen.getByRole('button', { name: 'Create group' }))
+    await waitFor(() => expect(calls.find((c) => c.method === 'POST')?.body).toEqual({ name: 'billing', brief: null, color: 'pink' }))
   })
 
   it('creates a group in any picked colour', async () => {
@@ -195,7 +209,7 @@ describe('WorkspaceGroupsSettings', () => {
     await user.clear(colorInput())
     await user.type(colorInput(), '#12')
     expect(colorInput().getAttribute('aria-invalid')).toBe('true')
-    expect(screen.getByText('Use a hex colour such as #a78bfa.')).toBeTruthy()
+    expect(screen.getByText('Use green, orange, purple, pink, blue or a hex colour such as #a78bfa.')).toBeTruthy()
     expect((screen.getByRole('button', { name: 'Create group' }) as HTMLButtonElement).disabled).toBe(true)
     await user.type(colorInput(), '3')
     expect(colorInput().getAttribute('aria-invalid')).toBeNull()

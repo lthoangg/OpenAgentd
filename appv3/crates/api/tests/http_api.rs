@@ -440,7 +440,11 @@ async fn http_api_end_to_end() {
     assert!(v["detail"].as_str().unwrap().contains("already exists"), "{v}");
     let (st, v) = c.json("POST", "/api/agent/workspace/groups", Some(json!({"name": "teal", "color": "teal"}))).await;
     assert_eq!(st, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
-    assert!(v["detail"].as_str().unwrap().contains("must be a hex colour"), "{v}");
+    assert!(v["detail"].as_str().unwrap().contains("green, orange, purple, pink or blue, or a hex colour"), "{v}");
+    let (st, v) = c.json("POST", "/api/agent/workspace/groups", Some(json!({"name": "named", "color": "Green"}))).await;
+    assert_eq!((st, v["color"].clone()), (StatusCode::OK, json!("green")), "{v}");
+    let (st, _) = c.json("DELETE", &format!("/api/agent/workspace/groups/{}", v["id"].as_str().unwrap()), None).await;
+    assert_eq!(st, StatusCode::OK);
     let (st, _) = c.json("POST", "/api/agent/workspace/groups", Some(json!({"brief": "x"}))).await;
     assert_eq!(st, StatusCode::UNPROCESSABLE_ENTITY);
     let wt_dir = tempfile::tempdir().unwrap();

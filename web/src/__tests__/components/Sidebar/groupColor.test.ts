@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { groupColor, groupColorHex, parseHexColor, suggestedGroupColor } from '@/components/Sidebar/groupColor'
+import { GROUP_COLOR_NAMES, groupColor, groupColorHex, parseGroupColor, parseHexColor, suggestedGroupColor } from '@/components/Sidebar/groupColor'
 
 const ids = Array.from({ length: 50 }, (_, i) => `01a157c2-6a6a-74e7-88c4-${String(i).padStart(12, '0')}`)
 
@@ -7,6 +7,12 @@ describe('groupColor', () => {
   it('uses the picked colour', () => {
     expect(groupColor({ id: 'g-1', color: '#a78bfa' })).toBe('#a78bfa')
     expect(groupColorHex({ id: 'g-1', color: '#A78BFA' })).toBe('#a78bfa')
+  })
+
+  it('draws a colour saved by name in its theme token, so it follows light and dark', () => {
+    for (const name of GROUP_COLOR_NAMES) expect(groupColor({ id: 'g-1', color: name })).toBe(`var(--accent-${name})`)
+    // The colour input still gets a hex for a named colour.
+    expect(groupColorHex({ id: 'g-1', color: 'green' })).toMatch(/^#[0-9a-f]{6}$/)
   })
 
   it('derives a stable accent from the id when none is picked or the colour is unusable: never red, never Signal Blue', () => {
@@ -33,9 +39,14 @@ describe('groupColor', () => {
     }
   })
 
-  it('suggests distinct hex colours for consecutive new groups', () => {
-    const suggested = Array.from({ length: 8 }, (_, i) => suggestedGroupColor(i))
-    for (const c of suggested) expect(c).toMatch(/^#[0-9a-f]{6}$/)
-    expect(new Set(suggested).size).toBe(suggested.length)
+  it('suggests the next palette colour by name, never red, wrapping after blue', () => {
+    const suggested = Array.from({ length: 7 }, (_, i) => suggestedGroupColor(i))
+    expect(suggested).toEqual(['green', 'orange', 'purple', 'pink', 'blue', 'green', 'orange'])
+  })
+
+  it('reads a typed palette name or a hex colour', () => {
+    expect(parseGroupColor(' Purple ')).toBe('purple')
+    expect(parseGroupColor('#F0a')).toBe('#ff00aa')
+    for (const bad of ['red', 'teal', '#12', '']) expect(parseGroupColor(bad)).toBeNull()
   })
 })

@@ -105,7 +105,7 @@ make ios-build
 
 ### Release
 
-iOS ships through TestFlight and the App Store only, from CI. The user guide is [INSTALL-IOS.md](INSTALL-IOS.md); the channels and the signing runbook are in [AGENTS.md](AGENTS.md#ios-release-testflight--app-store-runbook).
+iOS ships through TestFlight and the App Store only, from CI. The user guide is [openagentd.dev/download/ios](https://openagentd.dev/download/ios/); the channels and the signing runbook are in [AGENTS.md](AGENTS.md#ios-release-testflight--app-store-runbook).
 
 If iOS blocks the first launch, trust the developer profile on the phone in **Settings → General → VPN & Device Management**.
 
@@ -152,7 +152,7 @@ same key.
 `android-release` refuses to run without `ANDROID_KEYSTORE`, and
 `scripts/publish-apk.sh` refuses a debug-signed APK. It needs a clean tree
 with HEAD at the `v<version>` tag and an existing GitHub release. The user
-guide is [INSTALL-ANDROID.md](INSTALL-ANDROID.md).
+guide is [openagentd.dev/download/android](https://openagentd.dev/download/android/).
 
 Android-specific native pieces live in the `android-plugin/` Tauri plugin
 (included only in Android builds):

@@ -1,6 +1,6 @@
 # Maintainer scripts
 
-What each script and folder does: [README.md](README.md). Scripts run with
+Each script says what it does in its header comment. Scripts run with
 `python3` and the standard library (plus Pillow for `generate_icons.py`);
 there is no Python project. Keep them non-interactive by default,
 relative to the repository root, and portable.

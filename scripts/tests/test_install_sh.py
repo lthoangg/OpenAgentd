@@ -411,9 +411,6 @@ class TestDocsConsistency:
 # Module-level sanity: the script's directory must exist alongside this test.
 def test_script_path_assumption_holds():
     assert SCRIPT.exists(), f"install.sh not found at expected location: {SCRIPT}"
-    # And the docs sibling must exist (it's referenced by Tauri bundle
-    # resources in tauri.conf.json).
-    assert (SCRIPT.parent / "INSTALL.md").exists()
 
 
 # Belt-and-braces: ``shutil.which("bash")`` must work; otherwise none of

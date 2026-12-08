@@ -80,7 +80,6 @@
     "resources": {
       "../sidecar-bundle/": "sidecar/",
       "../scripts/install.sh": "install.sh",
-      "../scripts/INSTALL.md": "INSTALL.md",
       "entitlements.plist": "entitlements.plist"
     },
     "macOS": {

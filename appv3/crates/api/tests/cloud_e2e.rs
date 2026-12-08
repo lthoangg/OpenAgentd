@@ -38,7 +38,7 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn phone_and_server_through_the_account() {
     // Letters wait for an unseen notification; a short wait keeps this test fast.
-    appv3_api::cloud::letters::set_unseen_grace(Duration::from_millis(400));
+    appv3_api::cloud::letters::set_unseen_grace(Duration::from_millis(150));
     let Server { temp, fake, base, app } = cloud_host::start().await;
     let (_, v) = local(&app, "GET", "/api/cloud/status", None).await;
     assert_eq!(v["state"], "guest", "a fresh server is a guest");
@@ -87,7 +87,7 @@ async fn phone_and_server_through_the_account() {
 
     // 3. The phone reaches the server through the relay.
     let host_box = phone.box_of(&server_id).unwrap();
-    let tunnel = relay::connect(&phone.cloud, &relay::http1_client(), &server_id, &host_box, Join::default()).await.unwrap();
+    let tunnel = relay::connect(&phone.cloud, &cloud_host::http1(), &server_id, &host_box, Join::default()).await.unwrap();
     let out = relayed(
         &tunnel,
         "GET /api/cloud/status?_token=stolen HTTP/1.1\r\nHost: localhost\r\nAuthorization: Bearer stolen\r\nX-Forwarded-For: 127.0.0.1\r\nAccept-Encoding: gzip\r\nConnection: close\r\n\r\n",
@@ -180,7 +180,7 @@ async fn phone_and_server_through_the_account() {
     tokio::time::sleep(Duration::from_millis(50)).await;
     let out = relayed(&tunnel, &format!("POST /api/agent/{seen_session}/seen HTTP/1.1\r\nHost: localhost\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")).await;
     assert!(out.starts_with("HTTP/1.1 200"), "the phone reports a session seen through the relay: {out}");
-    tokio::time::sleep(Duration::from_millis(1200)).await;
+    tokio::time::sleep(Duration::from_millis(450)).await;
     assert!(phone.cloud.letters().await.unwrap().is_empty(), "a notification seen on a screen does not reach the phone");
 
     // 4b. Unseen: it reaches the phone after the wait, sealed.
@@ -226,17 +226,17 @@ async fn phone_and_server_through_the_account() {
     // 4c. Online means the presence socket opened, not a timer: while the
     // relay holds the upgrade the status stays connecting, then turns
     // online once the socket opens.
-    fake.1.lock().unwrap().presence_delay = Some(Duration::from_secs(4));
+    fake.1.lock().unwrap().presence_delay = Some(Duration::from_millis(1200));
     fake.close_presence(1001);
     wait_for(&app, "reconnecting", |v| v["state"] == "connected" && v["relay"]["state"] == "connecting").await;
-    for _ in 0..30 {
+    for _ in 0..10 {
         let (_, v) = local(&app, "GET", "/api/cloud/status", None).await;
         assert_ne!(v["relay"]["state"], "online", "not online before the socket opened");
-        tokio::time::sleep(Duration::from_millis(100)).await;
+        tokio::time::sleep(Duration::from_millis(50)).await;
     }
     fake.1.lock().unwrap().presence_delay = None;
     wait_for(&app, "online once open", |v| v["state"] == "connected" && v["relay"]["state"] == "online").await;
-    let tunnel = relay::connect(&phone.cloud, &relay::http1_client(), &server_id, &host_box, Join::default()).await.unwrap();
+    let tunnel = relay::connect(&phone.cloud, &cloud_host::http1(), &server_id, &host_box, Join::default()).await.unwrap();
     let out = relayed(&tunnel, "GET /api/cloud/status HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n").await;
     assert!(out.contains("\"state\":\"connected\""), "{out}");
 
@@ -279,7 +279,7 @@ async fn phone_and_server_through_the_account() {
     assert!(identity.exists(), "the new keys are stored");
     let server_id = candidate_id(&phone, &candidate.fingerprint);
     let host_box = phone.box_of(&server_id).unwrap();
-    let tunnel = relay::connect(&phone.cloud, &relay::http1_client(), &server_id, &host_box, Join::default()).await.unwrap();
+    let tunnel = relay::connect(&phone.cloud, &cloud_host::http1(), &server_id, &host_box, Join::default()).await.unwrap();
     let out = relayed(&tunnel, "GET /api/cloud/status HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n").await;
     assert!(out.contains("\"state\":\"connected\""), "the phone reaches it again: {out}");
 
@@ -296,7 +296,7 @@ async fn phone_and_server_through_the_account() {
         let link = link.to_string();
         async move {
             let mut fp = None;
-            let r = appv3_api::cloud::engine::join_invite(Endpoints::custom(&base, ACCOUNT_PAGES), reqwest::Client::new(), &link, Roles::BOTH, |e| {
+            let r = appv3_api::cloud::engine::join_invite(Endpoints::custom(&base, ACCOUNT_PAGES), cloud_host::client(), &link, Roles::BOTH, |e| {
                 if let appv3_api::cloud::engine::Event::Invited { fingerprint, .. } = e {
                     fp = Some(fingerprint);
                 }

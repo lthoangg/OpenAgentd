@@ -45,7 +45,7 @@ async fn a_client_only_computer_runs_no_connector() {
     assert!(!me.server);
     assert_eq!(phone.roster.as_ref().unwrap().body.servers().count(), 0);
     tokio::time::sleep(Duration::from_millis(500)).await;
-    let r = relay::connect(&phone.cloud, &relay::http1_client(), &me.id, &me.box_key(), Join::default()).await;
+    let r = relay::connect(&phone.cloud, &cloud_host::http1(), &me.id, &me.box_key(), Join::default()).await;
     assert!(r.is_err(), "no connector answers");
     phone.cloud.leave().await.ok();
 }

@@ -71,7 +71,7 @@ async fn a_signer_drops_departed_devices_and_the_recovery_code_brings_the_accoun
     let other = add_by_invite(&mut phone, &base).await;
     let other_id = other.keys().unwrap().id();
     assert!(roster_ids(&fake, &account).contains(&other_id));
-    Cloud::new(reqwest::Client::new(), Endpoints::custom(&base, ACCOUNT_PAGES), other.keys().unwrap(), other.account_id.clone()).leave().await.unwrap();
+    Cloud::new(cloud_host::client(), Endpoints::custom(&base, ACCOUNT_PAGES), other.keys().unwrap(), other.account_id.clone()).leave().await.unwrap();
     let version = fake.account(&account).version;
     eventually("the roster without the device that left", || async {
         nudge(&fake, &account);

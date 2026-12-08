@@ -38,7 +38,7 @@ use serde_json::{json, Value};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 fn cloud(base: &str, keys: DeviceKeys, account: Option<String>) -> Cloud {
-    Cloud::new(reqwest::Client::new(), Endpoints::custom(base, ACCOUNT_PAGES), keys, account)
+    Cloud::new(cloud_host::client(), Endpoints::custom(base, ACCOUNT_PAGES), keys, account)
 }
 
 /// The host stand-in: answers every request with what it received, or,
@@ -147,7 +147,7 @@ async fn this_server_opens_another_computer_of_its_account() {
     let (_stop, stop_rx) = tokio::sync::oneshot::channel();
     let (opened_tx, mut opened) = tokio::sync::watch::channel(false);
     let host_cloud = Arc::new(cloud(&base, host.cloud.keys.clone(), host.cloud.account_id.clone()));
-    tokio::spawn(relay::host_with(host_cloud, relay::http1_client(), handler, Sessions::default(), stop_rx, HostOptions { opened: Some(opened_tx), ..HostOptions::default() }));
+    tokio::spawn(relay::host_with(host_cloud, cloud_host::http1(), handler, Sessions::default(), stop_rx, HostOptions { opened: Some(opened_tx), ..HostOptions::default() }));
     tokio::time::timeout(Duration::from_secs(10), opened.wait_for(|o| *o)).await.expect("presence opened").unwrap();
 
     let (s, devices) = local(&app, "GET", "/api/cloud/devices", None).await;
@@ -184,7 +184,7 @@ async fn this_server_opens_another_computer_of_its_account() {
         raw(&origin, format!("GET /api/health HTTP/1.1\r\nHost: 127.0.0.1\r\nOrigin: https://attacker.example\r\nAuthorization: Bearer {key}\r\nConnection: close\r\n\r\n")).await;
     assert!(out.starts_with("HTTP/1.1 403"), "{out}");
     let me = devices.as_array().unwrap().iter().find(|d| d["me"] == true).unwrap()["device_id"].as_str().unwrap().to_string();
-    let tunnel = relay::connect(&phone.cloud, &relay::http1_client(), &me, &phone.box_of(&me).unwrap(), Join::default()).await.unwrap();
+    let tunnel = relay::connect(&phone.cloud, &cloud_host::http1(), &me, &phone.box_of(&me).unwrap(), Join::default()).await.unwrap();
     let body = json!({ "device_id": host_id }).to_string();
     let req = format!("POST /api/cloud/open HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
     let out = relayed(&tunnel, &req).await;

@@ -233,7 +233,7 @@ pub async fn approve_begin(enrollment_id: &str) -> Result<ApprovalView, SignerEr
     }
     let pending = m.cloud.pending(enrollment_id).await?;
     let mut approval = flows::begin_approval(&mut m, pending).await?;
-    let pace = Pace { every: Duration::from_secs(1), timeout: Duration::from_secs(180) };
+    let pace = super::engine::paced(Pace { every: Duration::from_secs(1), timeout: Duration::from_secs(180) });
     let code = flows::await_reveal(&mut m, &mut approval, pace).await?;
     let mut open = approvals().lock().expect("approvals");
     if open.len() >= MAX_OPEN_APPROVALS && !open.contains_key(enrollment_id) {

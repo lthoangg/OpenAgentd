@@ -34,7 +34,7 @@ use openagentd_cloud::direct::{self, DirectAnswer};
 use openagentd_cloud::flows::Member;
 use openagentd_cloud::keys;
 use openagentd_cloud::link::{DownReason, Link, LinkDeps, LinkError, LinkState, Poke, Route, Target};
-use openagentd_cloud::relay::{self, TunnelEnd};
+use openagentd_cloud::relay::TunnelEnd;
 use serde::Serialize;
 
 /// Longest a bridged request waits for its computer's link.
@@ -89,7 +89,7 @@ fn controller() -> &'static Controller {
         links: tokio::sync::Mutex::new(HashMap::new()),
         opening: Mutex::new(HashMap::new()),
         kinds: Mutex::new(HashMap::new()),
-        http1: relay::http1_client(),
+        http1: super::http1(),
         addresses: Mutex::new(None),
     })
 }

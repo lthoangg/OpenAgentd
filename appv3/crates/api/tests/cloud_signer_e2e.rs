@@ -171,14 +171,14 @@ async fn a_computer_creates_the_account_and_approves_the_others() {
     let hosts: Vec<_> = phone.roster.as_ref().unwrap().body.servers().map(|d| d.id.clone()).collect();
     assert_eq!(hosts, vec![server_id.clone()], "the phone lists only servers");
     let host_box = phone.box_of(&server_id).unwrap();
-    let tunnel = relay::connect(&phone.cloud, &relay::http1_client(), &server_id, &host_box, Join::default()).await;
+    let tunnel = relay::connect(&phone.cloud, &cloud_host::http1(), &server_id, &host_box, Join::default()).await;
     assert!(tunnel.is_ok(), "{:?}", tunnel.err());
 
     // 4. A server-only device joins, and cannot open sessions here.
     let (mut ci, req) = ask_to_join(&fake, cloud(&base, Roles::SERVER), &account).await;
     approve_on_server(&app, &mut ci, &req, json!({ "signer": false, "server": true, "client": false })).await;
     assert!(ci.is_server() && !ci.is_client());
-    let r = relay::connect(&ci.cloud, &relay::http1_client(), &server_id, &host_box, Join::default()).await;
+    let r = relay::connect(&ci.cloud, &cloud_host::http1(), &server_id, &host_box, Join::default()).await;
     assert!(matches!(r, Err(RelayError::Handshake) | Err(RelayError::Closed(4002))), "{:?}", r.err());
     let ci_id = ci.cloud.device_id();
     // 4b. Letting it approve too needs the app's proof for exactly that device.

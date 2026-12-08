@@ -111,7 +111,7 @@ async fn names_follow_the_account_and_departed_devices_are_hidden() {
     let other_id = other.keys().unwrap().id();
     let (_, rows) = local(&app, "GET", "/api/cloud/devices", None).await;
     assert!(rows.as_array().unwrap().iter().any(|d| d["device_id"] == other_id.as_str()), "{rows}");
-    Cloud::new(reqwest::Client::new(), Endpoints::custom(&base, ACCOUNT_PAGES), other.keys().unwrap(), other.account_id.clone()).leave().await.unwrap();
+    Cloud::new(cloud_host::client(), Endpoints::custom(&base, ACCOUNT_PAGES), other.keys().unwrap(), other.account_id.clone()).leave().await.unwrap();
     let (s, rows) = local(&app, "GET", "/api/cloud/devices", None).await;
     assert_eq!(s, StatusCode::OK, "{rows}");
     let rows = rows.as_array().unwrap();

@@ -36,7 +36,7 @@ impl Sandbox {
         let mut cmd = Command::new(env!("CARGO_BIN_EXE_agentd"));
         cmd.args(args).current_dir(self.root.path()).stdin(Stdio::null());
         common::sandbox_cli(&mut cmd, self.root.path());
-        cmd.env("OPENAGENTD_CLOUD_API", cloud).env("OPENAGENTD_CLOUD_ACCOUNT", ACCOUNT_PAGES);
+        cmd.env("OPENAGENTD_CLOUD_API", cloud).env("OPENAGENTD_CLOUD_ACCOUNT", ACCOUNT_PAGES).env("OPENAGENTD_CLOUD_POLL_MS", "50");
         cmd
     }
 
@@ -49,10 +49,16 @@ fn stdout(o: &Output) -> String {
     String::from_utf8_lossy(&o.stdout).into_owned()
 }
 
+/// A client for the fake cloud on plain HTTP. It skips the system's root
+/// certificates, which take up to seconds to read on macOS.
+fn plain_http() -> reqwest::Client {
+    reqwest::Client::builder().tls_built_in_native_certs(false).build().unwrap()
+}
+
 /// A phone that set up `account` (genesis): it approves devices.
 async fn phone_with_account(fake: &fake_cloud::Fake, base: &str) -> (Member, String) {
     let account = fake.new_account();
-    let mut cloud = Cloud::new(reqwest::Client::new(), Endpoints::custom(base, ACCOUNT_PAGES), DeviceKeys::generate(), None);
+    let mut cloud = Cloud::new(plain_http(), Endpoints::custom(base, ACCOUNT_PAGES), DeviceKeys::generate(), None);
     cloud.roles = Roles::CLIENT;
     let code = cloud.device_code().await.unwrap();
     fake.approve(&code.user_code, &account);
@@ -80,6 +86,8 @@ async fn new_code(fake: &fake_cloud::Fake, known: &[String]) -> String {
 fn start_with_cloud_joins_the_account_and_keeps_serving() {
     let rt = tokio::runtime::Runtime::new().unwrap();
     let fake = fake_cloud::Fake::new();
+    // A sign-in poll is answered as soon as the code is approved.
+    fake.0.lock().unwrap().pending_hold = Some(Duration::from_secs(5));
     let base = rt.block_on(fake.serve());
     let (mut phone, account) = rt.block_on(phone_with_account(&fake, &base));
     let known: Vec<String> = fake.0.lock().unwrap().codes.values().map(|r| r.user_code.clone()).collect();

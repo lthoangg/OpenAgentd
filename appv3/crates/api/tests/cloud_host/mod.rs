@@ -64,6 +64,14 @@ pub async fn start() -> Server {
     }
     appv3_core::settings::install(appv3_core::settings::Settings::from_env());
     let fake = Fake::new();
+    // The cloud's waits cost time, not coverage: a sign-in poll is answered
+    // as soon as the code is approved, joins poll every 50 ms, the clients
+    // skip the system's root certificates, and a dropped presence
+    // reconnects within a second.
+    fake.0.lock().unwrap().pending_hold = Some(Duration::from_secs(5));
+    std::env::set_var("OPENAGENTD_CLOUD_POLL_MS", "50");
+    appv3_api::cloud::set_clients_for_tests(client(), http1());
+    appv3_api::cloud::set_backoff_unit(Duration::from_millis(100));
     let base = fake.serve().await;
     // Debug builds only: point this server at the fake cloud.
     std::env::set_var("OPENAGENTD_CLOUD_API", &base);
@@ -139,9 +147,21 @@ pub async fn eventually<T, F: Future<Output = Option<T>>>(what: &str, mut f: imp
     panic!("timed out waiting for {what}");
 }
 
+/// An HTTP client for the fake cloud. It skips the system's root
+/// certificates, which take up to seconds to read on macOS: the fake
+/// serves plain HTTP.
+pub fn client() -> reqwest::Client {
+    reqwest::Client::builder().tls_built_in_native_certs(false).build().unwrap()
+}
+
+/// [`client`] for relay sockets, HTTP/1.1 only like `relay::http1_client`.
+pub fn http1() -> reqwest::Client {
+    reqwest::Client::builder().tls_built_in_native_certs(false).http1_only().build().unwrap()
+}
+
 /// A device's client of the fake cloud with new keys and `roles`.
 pub fn cloud(base: &str, roles: Roles) -> Cloud {
-    let mut c = Cloud::new(reqwest::Client::new(), Endpoints::custom(base, ACCOUNT_PAGES), DeviceKeys::generate(), None);
+    let mut c = Cloud::new(client(), Endpoints::custom(base, ACCOUNT_PAGES), DeviceKeys::generate(), None);
     c.roles = roles;
     c
 }
@@ -177,7 +197,7 @@ pub async fn add_by_invite(phone: &mut Member, base: &str) -> openagentd_cloud::
     let link = invite.link().to_string();
     let joiner = tokio::spawn({
         let base = base.to_string();
-        async move { engine::join_invite(Endpoints::custom(&base, ACCOUNT_PAGES), reqwest::Client::new(), &link, Roles::BOTH, |_| {}).await }
+        async move { engine::join_invite(Endpoints::custom(&base, ACCOUNT_PAGES), client(), &link, Roles::BOTH, |_| {}).await }
     });
     let candidate = eventually("the claim", || async {
         match flows::check_candidates(phone, &invite).await.unwrap() {

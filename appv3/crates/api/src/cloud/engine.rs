@@ -19,6 +19,17 @@ use tokio::sync::oneshot;
 
 use super::Notice;
 
+/// `pace`, polling every `OPENAGENTD_CLOUD_POLL_MS` ms instead when that
+/// is set: debug builds only, so a test against a local fake cloud need not
+/// wait out the real interval (release builds compile it out).
+pub(crate) fn paced(pace: Pace) -> Pace {
+    #[cfg(debug_assertions)]
+    if let Some(ms) = std::env::var("OPENAGENTD_CLOUD_POLL_MS").ok().and_then(|v| v.parse().ok()) {
+        return Pace { every: std::time::Duration::from_millis(ms), ..pace };
+    }
+    pace
+}
+
 /// Progress a UI shows.
 pub enum Event<'a> {
     /// Show the user code, the page and this device's fingerprint, and the
@@ -158,7 +169,7 @@ async fn join_signed_in(cloud: Cloud, session: Session, fingerprint: &str, on: &
     let mut member = Member::new(cloud, None);
     // A request that does not end in joining is withdrawn (also when this
     // future is dropped: the person closed the sheet).
-    let joined = flows::join_with_code(&mut member, &session, Pace::default(), |step| match step {
+    let joined = flows::join_with_code(&mut member, &session, paced(Pace::default()), |step| match step {
         JoinStep::Requested => on(Event::Joining { fingerprint: fingerprint.to_string(), code: None }),
         JoinStep::Code(code) => on(Event::Joining { fingerprint: fingerprint.to_string(), code: Some(code.to_string()) }),
     })
@@ -215,7 +226,7 @@ async fn join_scanned(
     let claim = flows::claim_offer(&mut member, scan, offer).await?;
     let withdraw = Withdraw::scanned(&member.cloud, &claim.enrollment_id);
     on(Event::Scanned { fingerprint: fingerprint.to_string() });
-    let scanned = match flows::await_scanned(&mut member, claim, Pace::default()).await {
+    let scanned = match flows::await_scanned(&mut member, claim, paced(Pace::default())).await {
         Ok(s) => {
             withdraw.keep();
             s
@@ -258,7 +269,7 @@ pub async fn join_invite(endpoints: Endpoints, http: reqwest::Client, link: &str
     let claim = flows::claim_invite(&mut member, link).await?;
     let withdraw = Withdraw::arm(&member.cloud, &claim.enrollment_id);
     on(Event::Invited { fingerprint, kind: openagentd_cloud::api::this_kind() });
-    match flows::await_invited(&mut member, claim, Pace::default()).await {
+    match flows::await_invited(&mut member, claim, paced(Pace::default())).await {
         Ok(roster) => {
             withdraw.keep();
             Ok(Outcome::Joined(identity_of(&member, &roster)))

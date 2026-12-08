@@ -370,6 +370,15 @@ const RULES: Rule[] = [
     allow: {},
   },
   {
+    name: 'italic-text',
+    why: 'italics mark one thing, the preview tab that the next file replaces (rulebook → Editor Tabs); a note or a pending state reads in the muted colour or with a mark',
+    pattern: /(?<![\w-])(?:[\w-]+:)*italic(?![\w-])/g,
+    allow: {
+      // The preview tab, on the strip and in its overflow list.
+      'components/WorkspacePanel/DockTabBar.tsx': 2,
+    },
+  },
+  {
     name: 'three-dot-ellipsis',
     why: 'UI text uses the ellipsis character "…", not three dots',
     // A string that reads as words and ends in "...": 'Loading release notes...'.

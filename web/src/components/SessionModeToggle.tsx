@@ -56,9 +56,9 @@ export function SessionModeToggle({
           ? 'bg-(--accent-orange-soft) text-(--accent-orange-text)'
           : 'bg-(--bg-key) text-(--color-text-2) hover:text-(--color-text)',
         disabled ? 'cursor-not-allowed opacity-50' : 'pointer-coarse:active:scale-95 motion-reduce:active:scale-100',
-        pending && 'italic',
       )}
     >
+      {pending && <span data-pending-dot="" aria-hidden="true" className="absolute top-0.5 right-0.5 size-1.5 rounded-full bg-current" />}
       {(['code', 'plan'] as const).map((word) => (
         <span
           key={word}

@@ -45,27 +45,27 @@ export function FileDiffBody({ kind, moveTo, lines, oldStart = 1, newStart = 1 }
   if (linesWithNumbers.length === 0) {
     if (kind === 'delete') {
       return (
-        <div className="flex items-center justify-center gap-2 px-3 py-4 font-mono text-xs text-(--color-diff-del-text) bg-(--color-diff-del-bg)/30 italic">
+        <div className="flex items-center justify-center gap-2 px-3 py-4 font-mono text-xs text-(--color-diff-del-text) bg-(--color-diff-del-bg)/30">
           <span>File deleted</span>
         </div>
       )
     }
     if (moveTo) {
       return (
-        <div className="flex items-center justify-center gap-2 px-3 py-4 font-mono text-xs text-(--color-accent) bg-(--bg-key) italic">
+        <div className="flex items-center justify-center gap-2 px-3 py-4 font-mono text-xs text-(--color-accent) bg-(--bg-key)">
           <span>File moved to {moveTo} (no content changes)</span>
         </div>
       )
     }
     if (kind === 'add') {
       return (
-        <div className="flex items-center justify-center gap-2 px-3 py-4 font-mono text-xs text-(--color-diff-add-text) bg-(--color-diff-add-bg)/30 italic">
+        <div className="flex items-center justify-center gap-2 px-3 py-4 font-mono text-xs text-(--color-diff-add-text) bg-(--color-diff-add-bg)/30">
           <span>Empty file created</span>
         </div>
       )
     }
     return (
-      <div className="px-3 py-4 text-center text-(--color-text-muted) italic font-mono text-xs">
+      <div className="px-3 py-4 text-center text-(--color-text-muted) font-mono text-xs">
         No content changes
       </div>
     )

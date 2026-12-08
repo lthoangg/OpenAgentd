@@ -399,7 +399,7 @@ function AnswerList({ pairs }: { pairs: { question: string; answer: string }[] }
               {answer}
             </span>
           ) : (
-            <span className="text-xs leading-relaxed text-(--color-text-muted) italic">
+            <span className="text-xs leading-relaxed text-(--color-text-muted)">
               Skipped
             </span>
           )}

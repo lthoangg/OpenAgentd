@@ -60,7 +60,9 @@ describe('SessionModeToggle', () => {
 
     const queued = screen.getByRole('button', { name: 'Plan (applies after the current turn). Switch to Build' })
     expect(queued.getAttribute('title')).toBe('Applies when the current turn finishes')
-    expect(classes(queued)).toContain('italic')
+    // A dot in the corner, as on the deck's "+": italics are the preview tab's mark.
+    expect(queued.querySelector('[data-pending-dot]')).not.toBeNull()
+    expect(classes(queued)).not.toContain('italic')
   })
 
   test('does not annotate the mode when nothing is queued', () => {
@@ -68,7 +70,7 @@ describe('SessionModeToggle', () => {
 
     const active = screen.getByRole('button', { name: 'Plan. Switch to Build' })
     expect(active.getAttribute('title')).toBeNull()
-    expect(classes(active)).not.toContain('italic')
+    expect(active.querySelector('[data-pending-dot]')).toBeNull()
   })
 
   test('ignores a tap while disabled, but stays pressable so a press never steals focus', () => {

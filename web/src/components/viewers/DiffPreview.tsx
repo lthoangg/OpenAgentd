@@ -25,7 +25,7 @@ import { findShortcut, ViewerFind } from './ViewerFind'
 const ROW_HEIGHT_PX = 22
 
 const SEPARATOR_CLASS = 'flex min-w-0 items-center select-none border-y border-(--color-border)/20 bg-(--bg-page)'
-const SEPARATOR_TEXT_CLASS = 'min-w-0 px-3 py-0.5 text-xs md:text-meta italic text-(--color-text-subtle) [overflow-wrap:anywhere]'
+const SEPARATOR_TEXT_CLASS = 'min-w-0 px-3 py-0.5 text-xs md:text-meta text-(--color-text-subtle) [overflow-wrap:anywhere]'
 
 export function DiffPreview({ diff, autoScroll = true, wrap = true, layout = 'unified', findable = false, findRequest = 0 }: {
   diff: string

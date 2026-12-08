@@ -116,7 +116,7 @@ export function CommandTabView({ sessionId, number, title, workspace, active }: 
           <span className="select-none text-(--color-text-muted)">$ </span>
           <ShellCommand command={info.command} />
         </span>
-        {out.earlierHidden && <span className="block pb-1 font-sans italic text-(--color-text-muted)">Earlier output not shown.</span>}
+        {out.earlierHidden && <span className="block pb-1 font-sans text-(--color-text-muted)">Earlier output not shown.</span>}
         {out.logGone ? (
           <span className="font-sans text-(--color-text-muted)">Output no longer available.</span>
         ) : text ? (

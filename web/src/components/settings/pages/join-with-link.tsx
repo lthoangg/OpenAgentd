@@ -56,7 +56,7 @@ export function InvitedCopy({ label }: { label: string }) {
         On the inviting device, check that it shows this device:{' '}
         <strong className="font-mono text-(--color-text)">{label}</strong>. Then choose Add.
       </p>
-      <p className="italic">Waiting for the inviting device…</p>
+      <p>Waiting for the inviting device…</p>
     </>
   )
 }

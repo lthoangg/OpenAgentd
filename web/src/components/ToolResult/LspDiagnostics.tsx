@@ -91,7 +91,7 @@ export function LspDiagnosticsView({
         )
       })}
       {overflowCount > 0 && (
-        <div className="font-mono text-xs md:text-meta leading-tight text-(--color-text-muted) italic">
+        <div className="font-mono text-xs md:text-meta leading-tight text-(--color-text-muted)">
           +{overflowCount} more
         </div>
       )}

@@ -66,8 +66,10 @@ def _fake_app(macos_dir: Path) -> Path:
     return app
 
 
-@pytest.fixture
-def bundle_dir(tmp_path: Path) -> Path:
+@pytest.fixture(scope="module")
+def built_bundle(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """The bundle Tauri leaves behind, built once: `hdiutil create` takes seconds."""
+    tmp_path = tmp_path_factory.mktemp("built")
     bundle = tmp_path / "bundle"
     macos_dir = bundle / "macos"
     macos_dir.mkdir(parents=True)
@@ -88,6 +90,14 @@ def bundle_dir(tmp_path: Path) -> Path:
         ],
         check=True,
     )
+    return bundle
+
+
+@pytest.fixture
+def bundle_dir(built_bundle: Path, tmp_path: Path) -> Path:
+    """A fresh copy of the built bundle for the script to change."""
+    bundle = tmp_path / "bundle"
+    subprocess.run(["ditto", str(built_bundle), str(bundle)], check=True)
     return bundle
 
 

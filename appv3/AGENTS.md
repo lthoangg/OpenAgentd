@@ -148,7 +148,7 @@ Every crate opts into `[workspace.lints]` in `Cargo.toml` (`dbg!`, `todo!`,
 `unimplemented!` are denied); a new crate adds `[lints] workspace = true`.
 
 While iterating, run `cargo fmt --all` (see `rustfmt.toml`) and focused
-crates, e.g. `cargo test -p appv3-api`, from this directory. Integration
+crates, e.g. `cargo nextest run -p appv3-api`, from this directory. Integration
 tests that spawn `server serve` (`crates/cli/tests/`) build the binary and
 use throw-away `HOME`/XDG roots; never point tests at real user data.
 API or event changes also need `make verify-web`.

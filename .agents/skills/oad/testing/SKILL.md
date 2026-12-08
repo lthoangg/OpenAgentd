@@ -20,7 +20,7 @@ implementation, fix the root cause, then run the surface's full suite.
 
 | Surface | Focused | Full gate |
 |---|---|---|
-| Backend `appv3/` | `cargo test --manifest-path appv3/Cargo.toml -p <crate> [name_filter]` | `make verify-v3` (fmt check, clippy `-D warnings`, all tests under `cargo nextest`) |
+| Backend `appv3/` | `cargo nextest run --manifest-path appv3/Cargo.toml -p <crate> [name_filter]` | `make verify-v3` (fmt check, clippy `-D warnings`, all tests under `cargo nextest`) |
 | Web `web/` | `cd web && bun test --parallel src/__tests__/<path>.test.tsx` | `make verify-web` (oxlint, `tsc -b` incl. tests, full suite) |
 | Shared native crate | `cd native/shell-core && cargo test <filter>` | `make verify-shell-core` |
 | Desktop shell | see `references/native.md` | `make verify-desktop` |
@@ -28,9 +28,12 @@ implementation, fix the root cause, then run the surface's full suite.
 | Scripts, installers, workflows | `.venv/bin/python -m pytest scripts/tests/<file> -q` | `make verify-scripts` |
 
 Crates are named `appv3-<dir>` (`appv3-api`, `appv3-agent`, `appv3-tools`, …);
-integration files run with `--test <file_stem>`, except in `appv3-agent`, whose
-files build as one binary (`tests/main.rs` lists them; add a new file there):
-`cargo nextest run -p appv3-agent <file_stem>::`. `make verify` runs the portable
+integration files run with `--test <file_stem>`, except in `appv3-agent`,
+`appv3-api` and `appv3-cli`, whose files build as one binary per crate
+(`tests/main.rs` lists them; add a new file there): run
+`cargo nextest run -p <crate> <file_stem>::`. Use nextest for these three: plain
+`cargo test` runs their tests as threads of one process, and tests that set
+process-wide state (home folder, settings) then collide. `make verify` runs the portable
 set (v3, scripts, web, docs, version); `make verify-native` runs the four native targets.
 On macOS the first run of each newly linked test binary can wait for a malware
 scan. Adding the terminal or app that runs cargo under
@@ -43,7 +46,7 @@ API or SSE changes need both backend and web checks, and event types must match
 
 - **Rust**: unit tests in `#[cfg(test)] mod tests` beside the code; behavior that
   crosses modules in `appv3/crates/<crate>/tests/<topic>.rs` (e.g. `api/tests/http_api.rs`;
-  in `agent/tests/`, also add `mod <topic>;` to `main.rs`).
+  in `agent/tests/`, `api/tests/` and `cli/tests/`, also add `mod <topic>;` to `main.rs`).
 - **Web**: mirror the source path under `web/src/__tests__/`
   (`src/components/Foo.tsx` → `src/__tests__/components/Foo.test.tsx`); split a
   large component by concern (`AgentView.scroll.test.tsx`).

@@ -447,66 +447,6 @@ function getToolDisplayInternal(name: string, parsed: Record<string, unknown>): 
     }
   }
 
-  // ── generate_image: filename in header, prompt as args, hide result ──
-  // Retired (now the openagentd-media plugin, called through `mcp`), but old
-  // sessions hold these calls.
-  // Result is the markdown ``![alt](file.png)`` which the assistant already
-  // includes in its reply — rendering it again in the tool panel is noise.
-  if (name === 'generate_image') {
-    const prompt = str(parsed, 'prompt')
-    const rawFilename = str(parsed, 'filename')
-    // Strip any trailing extension to match backend sanitiser (which always saves as .png).
-    const filename = rawFilename ? `${rawFilename.replace(/\.[^.]+$/, '')}.png` : null
-    // Edit-mode inputs: list the source filenames above the prompt so the
-    // user can tell the agent is editing vs. generating from scratch.
-    const images = Array.isArray(parsed.images)
-      ? (parsed.images as unknown[]).map(String).filter((s) => s.length > 0)
-      : []
-    const argsBody = images.length > 0
-      ? `images: ${images.join(', ')}\n\n${prompt}`
-      : prompt
-    return {
-      header: filename
-        ? <Arg>{filename}</Arg>
-        : null,
-      headerTitle: filename,
-      formattedArgs: argsBody,
-      suppressResult: true,
-    }
-  }
-
-  // ── generate_video: filename in header, prompt + inputs as args, hide result ──
-  // Mirrors generate_image — the final ``![alt](clip.mp4)`` markdown is already
-  // rendered inline by the assistant reply via MarkdownVideo, so repeating it
-  // in the tool result accordion would just duplicate the player.
-  if (name === 'generate_video') {
-    const prompt = str(parsed, 'prompt')
-    const rawFilename = str(parsed, 'filename')
-    // Backend always writes .mp4 today; show the sanitised name for parity
-    // with generate_image so the user sees the final on-disk filename.
-    const filename = rawFilename ? `${rawFilename.replace(/\.[^.]+$/, '')}.mp4` : null
-    const firstFrame = str(parsed, 'first_frame')
-    const lastFrame = str(parsed, 'last_frame')
-    const references = Array.isArray(parsed.reference_images)
-      ? (parsed.reference_images as unknown[]).map(String).filter((s) => s.length > 0)
-      : []
-    const extendVideo = str(parsed, 'extend_video')
-    const inputLines: string[] = []
-    if (extendVideo) inputLines.push(`extend_video: ${extendVideo}`)
-    if (firstFrame) inputLines.push(`first_frame: ${firstFrame}`)
-    if (lastFrame) inputLines.push(`last_frame: ${lastFrame}`)
-    if (references.length > 0) inputLines.push(`references: ${references.join(', ')}`)
-    const argsBody = inputLines.length > 0
-      ? `${inputLines.join('\n')}\n\n${prompt}`
-      : prompt
-    return {
-      header: filename ? <Arg>{extendVideo ? `extend ${filename}` : filename}</Arg> : extendVideo ? <Arg>extend</Arg> : null,
-      headerTitle: filename ? (extendVideo ? `extend ${filename}` : filename) : extendVideo ? 'extend' : null,
-      formattedArgs: argsBody,
-      suppressResult: true,
-    }
-  }
-
   // ── team: hand work to a copy of this agent, which may run in another workspace ──
   // A send without a ``target`` starts a copy of the sender (``fork``: with
   // a copy of its conversation); with one it messages that agent. Old

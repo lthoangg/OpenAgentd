@@ -23,9 +23,8 @@ export interface ToolDisplay {
   /** When set, render args as a code block with this language label. */
   language?: 'bash' | null
   /**
-   * Hide the result section entirely.  Useful for tools whose result is
-   * already rendered inline in the assistant reply (e.g. ``generate_image``
-   * embeds a Markdown image, ``generate_video`` embeds a Markdown video).
+   * Hide the result section entirely, for a tool whose result says nothing
+   * the row and the reply do not.
    */
   suppressResult?: boolean
 }

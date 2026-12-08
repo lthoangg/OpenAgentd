@@ -129,7 +129,6 @@ export interface WorkSummary {
   reports: number
   previews: number
   mcpCalls: number
-  generations: number
   /** Goal completion claims the check did not accept. */
   checks: number
   /** Tools no group knows, e.g. a plugin's or an MCP server's own. */
@@ -165,9 +164,6 @@ export const STEP_KIND: Record<string, StepKind> = {
   team: 'delegations',
   browser: 'previews',
   mcp: 'mcpCalls',
-  // Retired (now a plugin reached through `mcp`), but old transcripts hold them.
-  generate_image: 'generations',
-  generate_video: 'generations',
   secret: 'questions',
   [UPDATE_GOAL_TOOL]: 'checks',
 }
@@ -191,7 +187,7 @@ function stepKind(block: ContentBlock): StepKind {
 export function summarizeWork(blocks: readonly ContentBlock[]): WorkSummary {
   const summary: WorkSummary = {
     reads: 0, searches: 0, fetches: 0, commands: 0, scripts: 0, edits: 0, plans: 0, questions: 0, delegations: 0,
-    reports: 0, previews: 0, mcpCalls: 0, generations: 0, checks: 0, other: 0, thought: false,
+    reports: 0, previews: 0, mcpCalls: 0, checks: 0, other: 0, thought: false,
   }
   for (const block of blocks) {
     if (block.type === 'thinking' && block.content.trim()) summary.thought = true
@@ -219,7 +215,6 @@ export function workSummaryDetail(summary: WorkSummary): string {
     count(summary.reports, 'report'),
     count(summary.previews, 'browser action'),
     count(summary.mcpCalls, 'connector call'),
-    count(summary.generations, 'generation'),
     count(summary.checks, 'goal check'),
     summary.other ? `${summary.other} other` : '',
   ].filter(Boolean).join(', ')

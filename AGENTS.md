@@ -175,13 +175,18 @@ make verify-signing  # macOS: the release signing script test (verify-changed an
 make verify-web      # oxlint, app/test TypeScript (tsc -b), Bun tests
 make verify-docs     # Markdown links/frontmatter/Make references
 make verify-version  # synchronized release versions and catalogue metadata
-make verify-desktop  # command ACL, locked desktop cargo check/test/clippy
-make verify-mobile   # command ACL, locked mobile cargo check and clippy -D warnings
+make verify-desktop  # command ACL, locked desktop cargo test and clippy
+make verify-mobile   # command ACL, locked mobile cargo clippy -D warnings
 make verify-shell-core # shared native crate fmt/clippy/test
 make verify-cloud    # OpenAgentd Cloud protocol crate fmt/clippy/test
 make verify          # portable v3 + scripts + web + docs + version checks
 make verify-native   # shell-core + cloud + desktop + mobile; native system dependencies required
 ```
+
+The builds and test runs of these targets wait for each other across every
+checkout on the machine (`scripts/machine_lock.py`), and use half the cores
+(`JOBS=…` to change it), so several agents verifying at once take turns
+instead of starving the machine.
 
 Use focused checks while iterating, then run the applicable target above.
 A change is checked by every surface that compiles or reads it, not only the

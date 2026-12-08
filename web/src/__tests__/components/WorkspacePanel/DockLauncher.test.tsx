@@ -37,6 +37,14 @@ describe('rows are words only', () => {
     for (const row of screen.getAllByRole('button')) expect(row.querySelector('svg')).toBeNull()
   })
 
+  // By input, not width: a touch tablet is wider than md and has no keys to press.
+  it('hides its keycaps on touch at any width', () => {
+    render(<DockLauncher items={dockOpenItems('macos', everything)} />)
+    const keys = [...document.querySelectorAll('kbd')]
+    expect(keys.length).toBeGreaterThan(0)
+    for (const kbd of keys) expect(kbd.className).toContain('pointer-coarse:hidden')
+  })
+
   it('in the "+" menu', () => {
     render(<DockOpenMenu at={{ x: 0, y: 0 }} items={dockOpenItems('macos', everything)} onDismiss={run} />)
     for (const row of screen.getAllByRole('menuitem')) expect(row.querySelector('svg')).toBeNull()

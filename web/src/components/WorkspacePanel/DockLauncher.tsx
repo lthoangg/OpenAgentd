@@ -151,8 +151,8 @@ export function DockLauncher({ items, phone = false }: { items: DockOpenItem[]; 
             >
               <span className="flex-1">{row.label}</span>
               {row.shortcut && (
-                // Phones have no keyboard to press it with.
-                <span aria-hidden="true" className="contents"><Kbd className="max-md:hidden">{row.shortcut}</Kbd></span>
+                // Hidden on touch, as menu shortcuts are: a phone or tablet has no keyboard to press it with.
+                <span aria-hidden="true" className="contents"><Kbd className="pointer-coarse:hidden">{row.shortcut}</Kbd></span>
               )}
             </button>
           </Fragment>

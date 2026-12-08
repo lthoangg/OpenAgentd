@@ -6,7 +6,13 @@ import { describe, expect, it } from 'bun:test'
 import { blockFrom, readSrc, stripComments } from '@/__tests__/helpers/rest/css'
 
 const css = stripComments(readSrc('index.css'))
-const block = (media: string) => blockFrom(css, css.indexOf(`@media ${media} {`))
+/** Every block for exactly `media`, joined: the query opens more than one (the base layer has its own). */
+const block = (media: string) => {
+  const open = `@media ${media} {`
+  const blocks: string[] = []
+  for (let at = css.indexOf(open); at >= 0; at = css.indexOf(open, at + open.length)) blocks.push(blockFrom(css, at))
+  return blocks.join('\n')
+}
 
 describe('touch floors', () => {
   it('gives every button 36px on a touch screen', () => {

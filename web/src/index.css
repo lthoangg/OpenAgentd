@@ -295,6 +295,16 @@
   html[data-platform="mac-overlay"].dark {
     -webkit-font-smoothing: antialiased;
   }
+  /* Touch has no hover, so a control drawn with only a hover wash showed
+   * nothing under the finger until its action landed. It now answers the
+   * press with the keycap wash, as list rows and link rows do
+   * (DESIGN.md → Motion). In the base layer, so a control's own background
+   * or ``active:`` utility still wins: this only fills the gap. */
+  @media (pointer: coarse) {
+    :is(button, [role="button"], [role="menuitem"], [role="tab"], [role="option"], summary):active:not(:disabled, [aria-disabled="true"]) {
+      background-color: var(--bg-key);
+    }
+  }
 }
 
 /* ─────────────────────────────────────────────────────────────
@@ -1378,9 +1388,12 @@ html[data-app-hidden="true"] *::after {
   text-underline-offset: 3px;
   transition: text-decoration-color var(--motion-instant) var(--ease-out), color var(--motion-instant) var(--ease-out);
 }
-.oa-prose a:hover {
-  color: var(--color-accent);
-  text-decoration-color: currentColor;
+/* Only where hover exists: a tapped link on a phone kept the accent. */
+@media (hover: hover) {
+  .oa-prose a:hover {
+    color: var(--color-accent);
+    text-decoration-color: currentColor;
+  }
 }
 .oa-prose a:focus-visible {
   outline: 2px solid var(--focus-ring);

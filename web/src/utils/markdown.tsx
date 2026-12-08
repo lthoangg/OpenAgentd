@@ -1,10 +1,13 @@
 // size-ceiling: 951 — 18 components: move the element renderers into utils/markdown/
 /**
- * Shared markdown rendering utilities.
+ * Markdown for model-authored text: streamed replies, questions, plans.
  *
- * Used by AgentView (single-agent) and AgentPane (split/unified).
- * Keeps syntax highlighting, CodeBlock styling, and fixNestedFences in sync
- * across all views.
+ * Model output is untrusted, so it never reaches ``dangerouslySetInnerHTML``
+ * as arbitrary HTML: code renders as React text (``HighlightedCode``), math
+ * through the controlled KaTeX path in ``markdown-math``, raw HTML through
+ * the allowlist in ``readme-html``. The one SVG exception is
+ * ``MermaidBlock``. Tables overflow on the ``.oa-table-wrap`` wrapper, never
+ * on ``<table>`` itself.
  */
 
 import { createContext, memo, useContext, useEffect, useMemo, useRef, useState } from 'react'

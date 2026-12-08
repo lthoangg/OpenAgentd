@@ -26,6 +26,12 @@
  *     release spring keeps the finger's speed.
  *   - **Haptics** — a short tick when a gesture commits.
  *
+ * A new mobile panel joins this controller rather than owning its own
+ * ``onTouch*`` handlers, which would fight it for the same touches. Its
+ * drawer carries ``data-edge-drawer="<id>"`` (and its scrim
+ * ``data-edge-drawer-scrim="<id>"``) and binds with ``useDrawerMotion``. An
+ * overlay that should win over an open drawer carries ``data-swipe-ignore``.
+ *
  * Only active on Tauri iOS/Android shells — desktop pointer swipes are
  * owned by ``useHistorySwipeNavigation`` and must not be hijacked.
  */

@@ -1,8 +1,7 @@
 # Frontend source
 
-Which folder a change touches, and how gestures, overlays, Markdown and state
-machines work here: [ARCHITECTURE.md](ARCHITECTURE.md). Commands are in
-`../AGENTS.md`.
+How gestures, overlays, focus, Markdown and state machines work is in the
+module doc of each file named below. Commands are in `../AGENTS.md`.
 
 ## Never
 
@@ -31,8 +30,8 @@ machines work here: [ARCHITECTURE.md](ARCHITECTURE.md). Commands are in
 
 A lifecycle (a run, a connection, a question card, an update, a pairing flow)
 is a `defineMachine` table (`utils/machine.ts`) in `<name>-state.ts` beside
-its store or hook. [ARCHITECTURE.md](ARCHITECTURE.md) has the shape and
-examples.
+its store or hook. The module doc of `utils/machine.ts` has the shape, how a
+store, component or hook holds one, and examples.
 
 - Keep it in one field, changed only as
   `field = machine.transition(field, event)`. Flags are selectors over it,
@@ -46,3 +45,10 @@ examples.
   follow gets one writer function, listed in `SINGLE_WRITER`.
 - Test its moves as a table, each illegal move that matters, and the real
   store or hook driven through events.
+
+## Tests
+
+- Seed a Zustand store with `setState`, drive its public action or SSE path,
+  and assert with `getState`. Wrap a query consumer in a test
+  `QueryClientProvider`.
+- Shared browser and module stubs live in `__tests__/setup.ts`.

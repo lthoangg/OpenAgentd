@@ -2,8 +2,7 @@
 
 The Bun/Vite React app shared by browsers and both Tauri shells: strict
 TypeScript, Tailwind, TanStack Router/Query and Zustand, with Bun, Happy DOM
-and Testing Library for tests. Source rules: `src/AGENTS.md`; which folder
-owns what: `src/ARCHITECTURE.md`.
+and Testing Library for tests. Source rules: `src/AGENTS.md`.
 
 ## Commands
 

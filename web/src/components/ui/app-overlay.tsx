@@ -26,6 +26,12 @@
  *     (no mobile-viewport — overlays are fixed and track the visual
  *     viewport naturally; mobile-viewport is only for the main app shell)
  *   - `aria-modal`, `role="dialog"`, `data-modal-focus`
+ *   - `data-swipe-ignore` on backdrop and panel, so a phone drawer's edge
+ *     swipe does not start under an open overlay
+ *
+ * Do not centre the panel with a CSS transform: framer-motion owns
+ * `transform`. Do not add backdrop blur: on iOS WebKit it repaints every
+ * frame over a streaming surface.
  *
  * ## Usage
  *

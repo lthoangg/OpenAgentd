@@ -16,6 +16,38 @@
  *   so a test catches it. A stale event that is fine to drop is listed as a
  *   move that returns the state unchanged, with a comment saying why.
  * - ``moves`` lists the table, for tests and for reading.
+ *
+ * Writing one: put it in ``<name>-state.ts`` beside the store or hook that
+ * holds it, and register it in ``MACHINES`` in
+ * ``__tests__/state-writes.test.ts``, which fails on an unregistered machine
+ * and on a write that is not a transition.
+ *
+ * - A store names the field after the machine (``sessionRun``,
+ *   ``streamLink``), not ``status`` or ``run``, so that test can find its
+ *   writes. Data a machine reads that any value may follow (an agent's
+ *   status, mirrored from the server) gets one writer function instead,
+ *   listed in ``SINGLE_WRITER``.
+ * - A component holds it with ``useReducer(step)``, where
+ *   ``step = (s, e) => machine.transition(s, e)``. A hook that must not
+ *   re-render keeps it in a ref changed in one ``move(event)`` (registered
+ *   as ``name.current``).
+ * - A state that follows a prop or a query (a status, a route) is moved in
+ *   render when they disagree, so its first frame is right.
+ * - Timers and requests are effects the caller runs after a transition,
+ *   keyed to the state they were started for, not states of their own.
+ *
+ * Examples: ``stores/useAgentStore/run-state.ts`` (with ``reconcileSnapshot``
+ * as a pure verdict for a history page) and ``question-state.ts`` for a
+ * store, with their selectors (``isRunLive``, ``openQuestion``);
+ * ``components/settings/pages/pairing-ui-state.ts`` for a component, its
+ * sub-flags kept inside the screen they belong to; ``hooks/follow-state.ts``
+ * for a hook's ref.
+ *
+ * Test a machine with a table of its moves, one test per illegal move that
+ * matters, and a test that drives the real store or hook through events.
+ * The web run state is held to the backend's session states
+ * (``appv3/crates/agent/data/session_states.json``) by
+ * ``__tests__/api/session-states-contract.test.ts``.
  */
 
 type Kinded = { kind: string }

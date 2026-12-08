@@ -12,6 +12,9 @@
  * This is the app's only highlighter — chat fences, ``FileViewerPanel``
  * and the ``ToolCall`` shell command all resolve their grammars here, so a
  * language added below lights up in every one of those surfaces at once.
+ * A new grammar also needs its cases in ``code-highlight.test.ts`` and its
+ * extensions in ``EXT_TO_LANG`` (``TextPreview``) and, for a new text type,
+ * ``utils/file-extensions.ts``.
  */
 
 import {

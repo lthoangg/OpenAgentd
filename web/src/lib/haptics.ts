@@ -8,8 +8,8 @@ import { isMobileApp } from '@/lib/mobile-app'
  * (UIImpactFeedbackGenerator on iOS, Vibrator/VibrationEffect on
  * Android) so the tap feels like a real system long-press. Outside
  * the shell — or if the plugin call fails — we fall back to the web
- * Vibration API. Long-press behavior must never depend on haptics
- * succeeding, so every path swallows errors.
+ * Vibration API. Haptics are an enhancement: no interaction may depend on
+ * them succeeding, so every path swallows errors.
  */
 
 function webVibrate(durationMs: number): void {

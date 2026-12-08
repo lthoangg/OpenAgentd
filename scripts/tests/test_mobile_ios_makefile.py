@@ -49,6 +49,18 @@ def test_ios_makefile_has_no_sideload_targets():
     assert "package-ipa" not in makefile
 
 
+def test_testflight_internal_builds_on_this_mac_unsigned_then_signs_validates_and_uploads():
+    makefile = MOBILE_MAKEFILE.read_text()
+    script = (REPO_ROOT / "mobile" / "scripts" / "ios-testflight.sh").read_text()
+
+    assert _target_recipe(makefile, "ios-testflight") == "./scripts/ios-testflight.sh"
+    # The same split as CI: archive unsigned, then the one signer.
+    assert "cargo tauri ios build --archive-only --no-sign --ci" in script
+    assert "sign-ipa-appstore.sh" in script
+    assert script.index("altool --validate-app") < script.index("altool --upload-app")
+    assert script.index('DRY_RUN:-0}" = 1') < script.index("altool --upload-app")
+
+
 def test_ios_screenshots_target_runs_the_simulator_script():
     makefile = MOBILE_MAKEFILE.read_text()
     script = (REPO_ROOT / "mobile" / "scripts" / "ios-screenshots.sh").read_text()

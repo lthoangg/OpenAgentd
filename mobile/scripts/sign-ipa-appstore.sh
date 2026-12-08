@@ -13,7 +13,8 @@
 #                            Service Extension (<bundle id>.notifications,
 #                            with the same App Group)
 #   IOS_BUILD_NUMBER         CFBundleVersion for this upload (must grow
-#                            for every upload; CI passes the run number)
+#                            for every upload; CI passes the run number,
+#                            a local build a sub-number such as 69.1)
 #
 # Release CI archives the app with code signing disabled (the build job has
 # no certificate), so this script is the only place the app is signed:
@@ -35,7 +36,7 @@ widget_profile=${IOS_PROFILE_WIDGET_PATH:?IOS_PROFILE_WIDGET_PATH is required}
 nse_profile=${IOS_PROFILE_NOTIFICATIONS_PATH:?IOS_PROFILE_NOTIFICATIONS_PATH is required}
 build_number=${IOS_BUILD_NUMBER:?IOS_BUILD_NUMBER is required}
 [ -d "$src_app" ] || die "no app at $src_app"
-[[ "$build_number" =~ ^[0-9]+$ ]] || die "IOS_BUILD_NUMBER must be an integer: $build_number"
+[[ "$build_number" =~ ^[0-9]+(\.[0-9]+){0,2}$ ]] || die "IOS_BUILD_NUMBER must be one to three whole numbers joined by dots: $build_number"
 
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT

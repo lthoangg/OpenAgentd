@@ -1,4 +1,4 @@
-.PHONY: dev ios-init ios-icons ios-icons-force ios-web ios-dev ios-dev-device ios-install-device ios-install-device-fast ios-screenshots ios-build ios-clean android-init android-icons android-dev android-apk android-release android-install android-clean build clean
+.PHONY: dev ios-init ios-icons ios-icons-force ios-web ios-dev ios-dev-device ios-install-device ios-install-device-fast ios-screenshots ios-build ios-testflight ios-clean android-init android-icons android-dev android-apk android-release android-install android-clean build clean
 
 IOS_DEVICE ?= $(word 2,$(MAKECMDGOALS))
 IOS_DEV_IDENTIFIER ?= com.dev.openagentd.mobile
@@ -123,6 +123,9 @@ ios-build: ## Build the iOS app
 	./scripts/patch-ios-widget.sh
 	./scripts/patch-xcode-project.sh
 	cd src-tauri && cargo tauri ios build
+
+ios-testflight: ## Build HEAD, sign it and upload it to TestFlight Internal from this Mac (env: scripts/ios-testflight.sh)
+	./scripts/ios-testflight.sh
 
 ios-clean: ## Remove generated iOS/Xcode state (keeps gen/android)
 	rm -rf src-tauri/gen/apple ~/Library/Developer/Xcode/DerivedData/openagentd-mobile-*

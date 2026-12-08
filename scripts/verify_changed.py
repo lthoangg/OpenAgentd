@@ -55,6 +55,14 @@ RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("mobile/src-tauri/src/**", ("verify-web",)),
     ("mobile/ios-widget/**", ("verify-web",)),
     ("mobile/android-plugin/**", ("verify-web",)),
+    # First paint (lib/surface-parity.test.ts): every layer that paints before
+    # the page is held to the page colour.
+    ("mobile/scripts/patch-launch-screen.sh", ("verify-web",)),
+    ("mobile/scripts/patch-android-theme.sh", ("verify-web",)),
+    ("desktop/src-tauri/tauri.conf.json", ("verify-web",)),
+    ("mobile/src-tauri/tauri.conf.json", ("verify-web",)),
+    ("appv3/crates/preview/src/proxy.rs", ("verify-web",)),
+    ("native/shell-core/src/preview_relay.rs", ("verify-web",)),
     # The Stage chapter: the token tests hold web/ to its values.
     ("design/redesign.md", ("verify-web",)),
     # Files the pytest contracts in scripts/tests guard.

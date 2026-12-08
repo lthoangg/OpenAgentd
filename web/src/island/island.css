@@ -249,7 +249,7 @@ button:focus-visible {
 
 /* A goal achieved takes the blue accent; one paused waits quietly. */
 .island-mark--goal {
-  color: var(--accent-blue);
+  color: var(--logo-signal);
 }
 
 .island-mark--paused {
@@ -270,7 +270,7 @@ button:focus-visible {
   height: 12px;
   border-radius: 9999px;
   border: 2px solid var(--island-spinner-track);
-  border-top-color: var(--accent-blue);
+  border-top-color: var(--logo-signal);
   animation: island-spin var(--motion-glacial) var(--ease-linear) infinite;
 }
 

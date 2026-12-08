@@ -113,17 +113,25 @@ Front-matter tokens carry the canonical light values; substitute these when
 | `on-surface-muted` | `#6B5F51` | `#AF9F85` |
 | `on-surface-subtle` | `#75685A` | `#A4937B` |
 | `primary` (accent) | `#2A231C` | `#F5EBD8` |
-| `accent-blue` | `#5AA8E2` | `#7CC2F0` |
+| `logo-signal` (Signal Blue: the logo dot, the pet, the island) | `#5AA8E2` | `#7CC2F0` |
+| `accent-blue` | `#3B82C2` | `#7CC2F0` |
 | `focus-ring` | `#2569A0` | `#7CC2F0` |
-| `accent-green` (solid / soft / text) | `#3DA66A` / `#E2F2E5` / `#15573D` | `#5DC487` / `#1F3A2A` / `#92E0B0` |
-| `accent-orange` (solid / soft / text) | `#F59E3B` / `#FFF1D8` / `#873E05` | `#FDB75D` / `#3D2D14` / `#FCC780` |
-| `diff-add` (bg / text) | `rgba(22, 163, 74, 0.16)` / `#166534` | `rgba(16, 185, 129, 0.10)` / `#86EFAC` |
-| `diff-del` (bg / text) | `rgba(185, 28, 28, 0.14)` / `#991B1B` | `rgba(239, 68, 68, 0.10)` / `#FCA5A5` |
-| `error` | `#B91C1C` | `#F87171` |
-| `overlay` | `rgba(26,23,20,.40)` | `#00000099` |
+| `accent-green` (solid / soft / text) | `#368F5B` / `#E2F2E5` / `#15573D` | `#5DC487` / `#1F3A2A` / `#92E0B0` |
+| `accent-orange` (solid / soft / text) | `#BF6F26` / `#FFF1D8` / `#873E05` | `#FDB75D` / `#3D2D14` / `#FCC780` |
+| `accent-pink` / `accent-purple` / `accent-red` | `#C65584` / `#8569D0` / `#C9544A` | `#E58AB0` / `#B9A0E0` / `#E8806F` |
+| `diff-add` (bg / text) | `rgba(22, 163, 74, 0.16)` / `#166534` | `rgba(16, 185, 129, 0.10)` / `#9BD8A8` |
+| `diff-del` (bg / text) | `rgba(185, 28, 28, 0.14)` / `#991B1B` | `rgba(239, 68, 68, 0.10)` / `#F0A598` |
+| `error` | `#A71C24` | `#E8806F` (= `accent-red`) |
+| `overlay` | `rgba(26,23,20,.40)` | `#0B090799` (the Stage, never pure black) |
 
-Agent and syntax hues brighten and desaturate in dark mode (e.g. `accent-blue`
-`#5AA8E2` → `#7CC2F0`); soft containers become deep tints of the same hue.
+The six agent hues sit at one weight: 3.6–4.1:1 on the light page, so no
+agent reads louder than another (`styles/token-pairs.test.ts` holds them to
+3.4–4.3:1). Agent and syntax hues brighten and desaturate in dark mode (e.g.
+`accent-blue` `#3B82C2` → `#7CC2F0`); soft containers become deep tints of the
+same hue. Error is one red family: `accent-red` in dark, a deeper `#A71C24` in
+light so words in it reach AA. Shadows and scrims are tinted with ink, never
+pure black. The eight chart series stay at least 45 RGB apart; `marker-mint` is
+a teal (`#20858F`) and `marker-yellow` an olive (`#8A8420`) for that reason.
 
 ### Contrast with the palette we have
 

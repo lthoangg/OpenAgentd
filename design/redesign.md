@@ -52,10 +52,10 @@ is "look at this" (Needs you, Plan, warnings), Error is failed.
 | Ink 2 | #D3C5AD | #473D33 | `--color-text-2` |
 | Muted | #AF9F85 | #6B5F51 | `--color-text-muted` |
 | Primary | #F5EBD8 | #241E18 | `--bg-send` |
-| Live | #7CC2F0 | #5AA8E2 | `--accent-blue` |
+| Live | #7CC2F0 | #3B82C2 | `--accent-blue` |
 | Done | #92E0B0 | #15573D | `--accent-green-text` |
 | Attention | #FCC780 | #873E05 | `--accent-orange-text` |
-| Error | #FCA5A5 | #991B1B | `--color-diff-del-text` |
+| Error | #F0A598 | #991B1B | `--color-diff-del-text` |
 
 Each status colour has a soft twin for chips and strips (today's `-soft`
 tokens). Live text keeps to ink: Signal Blue is the logo and keyboard focus

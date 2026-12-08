@@ -358,7 +358,7 @@ button:focus-visible {
 }
 
 .pet-mark--pant {
-  background: var(--accent-blue);
+  background: var(--logo-signal);
   color: var(--color-text);
 }
 
@@ -473,7 +473,7 @@ button:focus-visible {
   content: "";
   position: absolute;
   inset: 2px;
-  background: var(--accent-blue);
+  background: var(--logo-signal);
   animation: pet-screen var(--pet-step) steps(2) infinite;
 }
 
@@ -583,7 +583,7 @@ button:focus-visible {
 }
 
 @keyframes pet-screen-off {
-  0% { background: var(--accent-blue); visibility: visible; }
+  0% { background: var(--logo-signal); visibility: visible; }
   15%, 74% { background: var(--color-text); visibility: visible; }
   75%, 100% { background: var(--color-text); visibility: hidden; }
 }
@@ -591,7 +591,7 @@ button:focus-visible {
 @keyframes pet-screen-on {
   0%, 30% { background: var(--color-text); visibility: hidden; }
   31%, 80% { background: var(--color-text); visibility: visible; }
-  95%, 100% { background: var(--accent-blue); visibility: visible; }
+  95%, 100% { background: var(--logo-signal); visibility: visible; }
 }
 
 /* The clack as the lid shuts, and the spark as the screen comes on. */
@@ -633,7 +633,7 @@ button:focus-visible {
 .pet-laptop-spark {
   left: 50%;
   bottom: 100%;
-  color: var(--accent-blue);
+  color: var(--logo-signal);
   font: 700 11px/1 "JetBrains Mono Variable", ui-monospace, monospace;
 }
 

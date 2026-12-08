@@ -18,7 +18,7 @@ this repository. Files and regeneration: `documents/assets/brand/README.md`.
 - **The wordmark**: "OpenAgentd" with the font's A replaced by the same open A
   and dot. Used in Settings → About and the tray popup.
 - **Color**: the ink is `currentColor`, set to `--color-text`; the dot is
-  `--logo-signal`, which is `--accent-blue`. Both follow the theme. No tile,
+  `--logo-signal` (`#5AA8E2` light, `#7CC2F0` dark). Both follow the theme. No tile,
   rounding, or shadow around the Seal in the app.
 - **Type**: the wordmark is outlines, so the app needs no extra font. The OS's UI
   font and JetBrains Mono stay the only UI faces; Schibsted Grotesk appears only inside

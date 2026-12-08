@@ -48,7 +48,7 @@ DESIGN_TOKEN_CSS = ("web/src/styles/tokens.css", "web/src/index.css")
 DESIGN_COLOR_VARIABLES = {
     "primary": "color-accent",
     "secondary": "color-text-muted",
-    "tertiary": "accent-blue",
+    "tertiary": "logo-signal",
     "neutral": "bg-page",
     "on-surface": "color-text",
     "on-surface-2": "color-text-2",

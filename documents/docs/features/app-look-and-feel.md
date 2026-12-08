@@ -107,6 +107,12 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
     ramp; an achieved goal and a met Done when are green; a working goal, the
     streaming caret and live dots are ink; groups that have not picked a
     colour are never blue; autofilled fields keep the field colour.
+  - **Agent colours at one weight** `[v3.68.0]`. The six agent
+    colours are evened out so no dot or chip reads louder than another, and
+    the eight chart series are told apart more easily. Errors use one red
+    family (a terracotta in dark mode). Code, diffs and shadows in dark mode
+    are warmer, never neon or pure black. The pet and island keep the logo's
+    Signal Blue.
   - Review panel tabs are borderless pills; the open tab is filled with the
     page colour and set in medium weight, with no coloured edge.
   - Dialog buttons follow the operating system: Cancel then the action on

@@ -10,7 +10,7 @@ colors:
   # ── Semantic roles (spec convention) ───────────────────────────────────────
   primary: "#2A231C"          # Bark — UI accent / ink
   secondary: "#6B5F51"        # Sepia — muted utility text
-  tertiary: "#5AA8E2"         # Signal Blue — the logo dot and keyboard focus only
+  tertiary: "#5AA8E2"         # Signal Blue — the logo dot and the agent's own marks (pet, island)
   neutral: "#FBF9F5"          # Paper — page foundation
 
   # ── Surfaces ───────────────────────────────────────────────────────────────
@@ -49,25 +49,26 @@ colors:
   tooltip-border: "#D6CDBE"   # A hairline edge in both themes
 
   # ── Agent identity chips ───────────────────────────────────────────────────
-  accent-blue: "#5AA8E2"
-  accent-green: "#3DA66A"
+  # Six hues at one weight: 3.6–4.1:1 on bg-page, so no agent reads louder.
+  accent-blue: "#3B82C2"
+  accent-green: "#368F5B"
   accent-green-soft: "#E2F2E5"
   accent-green-text: "#15573D"
-  accent-orange: "#F59E3B"
+  accent-orange: "#BF6F26"
   accent-orange-soft: "#FFF1D8"
   accent-orange-text: "#873E05"
-  accent-pink: "#A21D52"
-  accent-purple: "#5A34D1"
-  accent-red: "#A71C24"
+  accent-pink: "#C65584"
+  accent-purple: "#8569D0"
+  accent-red: "#C9544A"
 
   # ── Semantic state ─────────────────────────────────────────────────────────
-  success: "#3DA66A"
+  success: "#368F5B"
   success-subtle: "#E2F2E5"
-  warning: "#F59E3B"
+  warning: "#BF6F26"
   warning-subtle: "#FFF1D8"
-  error: "#B91C1C"
-  error-subtle: "rgba(185, 28, 28, 0.08)"
-  error-container: "#F5E5DB"  # error-subtle flattened over bg-page
+  error: "#A71C24"
+  error-subtle: "rgba(167, 28, 36, 0.08)"
+  error-container: "#F4E7E4"  # error-subtle flattened over bg-page
   diff-add-text: "#166534"
   diff-add-bg: "rgba(22, 163, 74, 0.16)"
   diff-del-text: "#991B1B"
@@ -75,7 +76,7 @@ colors:
 
   # ── Syntax highlighting ────────────────────────────────────────────────────
   syn-comment: "#6B5F51"
-  syn-keyword: "#7C3AED"
+  syn-keyword: "#7A3B8F"
   syn-function: "#026F9E"
   syn-variable: "#B91C1C"
   syn-string: "#15702F"
@@ -84,12 +85,13 @@ colors:
   syn-operator: "#473D33"
 
   # ── Chart markers ──────────────────────────────────────────────────────────
-  marker-blue: "#0284C7"
-  marker-mint: "#16A34A"
-  marker-orange: "#D06519"
-  marker-pink: "#DB2777"
-  marker-yellow: "#B77900"
-  marker-violet: "#7C3AED"
+  # Eight series at least 45 RGB apart; mint is a teal so it parts from green.
+  marker-blue: "#3B82C2"
+  marker-mint: "#20858F"
+  marker-orange: "#BF6F26"
+  marker-pink: "#C65584"
+  marker-yellow: "#8A8420"
+  marker-violet: "#8569D0"
 
   # ── Utility ────────────────────────────────────────────────────────────────
   focus-ring: "#2569A0"         # Signal Blue, a step deeper: 3:1 on every paper surface

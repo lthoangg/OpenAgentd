@@ -93,7 +93,8 @@
 
     /* Accent (UI) */
     --color-accent:  #F5EBD8;
-    --color-overlay: #00000099;
+    /* The scrim is the stage's brown-black, not pure black. */
+    --color-overlay: #0B090799;
 
     /* Selection fills: a chosen segment or tab, the highlighted menu row, a
      * tooltip. A warm tone clearly above the track (1.47:1, so a chosen
@@ -119,7 +120,7 @@
     --color-tooltip-text:    #F5EBD8;
     --color-tooltip-border:  #4D3E2D;
 
-    /* Agent chips */
+    /* Agent chips. Warm tints of the light set, not stock pastels. */
     --accent-blue:        #7CC2F0;
 
     --accent-green:       #5DC487;
@@ -130,43 +131,45 @@
     --accent-orange-soft: #3D2D14;
     --accent-orange-text: #FCC780;
 
-    --accent-pink:        #F472B6;
+    --accent-pink:        #E58AB0;
 
-    --accent-purple:      #A78BFA;
+    --accent-purple:      #B9A0E0;
 
-    --accent-red:         #F87171;
+    --accent-red:         #E8806F;
 
     /* A switch that is on: the warm accent, like a checked box; its thumb
      * takes the ink that sits on the accent (components/ui/switch.tsx). */
     --switch-on:          var(--color-accent);
 
-    /* Markers (charts) */
-    --color-marker-blue:   #38BDF8;
-    --color-marker-mint:   #4ADE80;
+    /* Markers (charts). Mint is a teal, apart from the agent green that the
+     * chart series also use (token-pairs.test.ts keeps the series apart). */
+    --color-marker-blue:   #7CC2F0;
+    --color-marker-mint:   #56BFCB;
     --color-marker-orange: #FCC352;
-    --color-marker-pink:   #F472B6;
-    --color-marker-yellow: #FBBF24;
-    --color-violet:        #A78BFA;
+    --color-marker-pink:   #E58AB0;
+    --color-marker-yellow: #CFCB55;
+    --color-violet:        #B9A0E0;
 
-    /* Semantic state (re-use chip palette so the system stays small) */
+    /* Semantic state (re-use chip palette so the system stays small; an
+     * error is the agent red, so the app has one red) */
     --color-success:        var(--accent-green);
     --color-success-subtle: var(--accent-green-soft);
     --color-warning:        var(--accent-orange);
     --color-warning-subtle: var(--accent-orange-soft);
-    --color-error:          #F87171;
-    --color-error-subtle:   rgba(248, 113, 113, 0.12);
+    --color-error:          var(--accent-red);
+    --color-error-subtle:   rgba(232, 128, 111, 0.12);
     --color-diff-add-bg:    rgba(16, 185, 129, 0.10);
-    --color-diff-add-text:  #86EFAC;
+    --color-diff-add-text:  #9BD8A8;
     --color-diff-del-bg:    rgba(239, 68, 68, 0.10);
-    --color-diff-del-text:  #FCA5A5;
+    --color-diff-del-text:  #F0A598;
 
-    /* Syntax highlighting */
+    /* Syntax highlighting: warm tints, not stock pastels */
     --color-syn-comment:  #AF9F85;
-    --color-syn-keyword:  #A78BFA;
-    --color-syn-function: #38BDF8;
+    --color-syn-keyword:  #C9A8E0;
+    --color-syn-function: #8EC3E6;
     --color-syn-variable: #F87171;
-    --color-syn-string:   #4ADE80;
-    --color-syn-number:   #FBBF24;
+    --color-syn-string:   #A9D18E;
+    --color-syn-number:   #E6BE6A;
     --color-syn-type:     #FCC780;
     --color-syn-operator: #D3C5AD;
 
@@ -179,9 +182,11 @@
     /* The keyboard outline every control draws (index.css): the AA text
      * tone of the same blue, solid, so it reads on any fill. */
     --focus-outline: #9DD0F5;
-    --shadow-depth: 0 1px 2px rgba(0, 0, 0, 0.3), 0 2px 8px rgba(0, 0, 0, 0.25);
-    /* The logo's dot (the agent) is Signal Blue (components/brand/Logo.tsx). */
-    --logo-signal:  var(--accent-blue);
+    /* Shadows take the stage's brown-black: a warm ink lighter than the page would glow. */
+    --shadow-depth: 0 1px 2px rgba(11, 9, 7, 0.3), 0 2px 8px rgba(11, 9, 7, 0.25);
+    /* The logo's dot (the agent) is Signal Blue (components/brand/Logo.tsx),
+     * its own value: the agent blue may move without moving the logo. */
+    --logo-signal:  #7CC2F0;
 }
 
 /* ─────────────────────────────────────────────────────────────
@@ -246,40 +251,42 @@
     --color-tooltip-text:    #1C1712;
     --color-tooltip-border:  #D6CDBE;
 
-    /* Agent chips */
-    --accent-blue:        #5AA8E2;
+    /* Agent chips: one weight, 3.6–4.1:1 on paper, so no dot outweighs
+     * another (token-pairs.test.ts). */
+    --accent-blue:        #3B82C2;
 
-    --accent-green:       #3DA66A;
+    --accent-green:       #368F5B;
     --accent-green-soft:  #E2F2E5;
     --accent-green-text:  #15573D;
 
-    --accent-orange:      #F59E3B;
+    --accent-orange:      #BF6F26;
     --accent-orange-soft: #FFF1D8;
     --accent-orange-text: #873E05;
 
-    --accent-pink:        #A21D52;
+    --accent-pink:        #C65584;
 
-    --accent-purple:      #5A34D1;
+    --accent-purple:      #8569D0;
 
-    --accent-red:         #A71C24;
+    --accent-red:         #C9544A;
 
     --switch-on:          var(--color-accent);
 
-    /* Markers (charts) */
-    --color-marker-blue:   #0284C7;
-    --color-marker-mint:   #16A34A;
-    --color-marker-orange: #D06519;
-    --color-marker-pink:   #DB2777;
-    --color-marker-yellow: #B77900;
-    --color-violet:        #7C3AED;
+    /* Markers (charts): the agent hues, a teal mint and an olive yellow, each
+     * apart from the others (token-pairs.test.ts). */
+    --color-marker-blue:   #3B82C2;
+    --color-marker-mint:   #20858F;
+    --color-marker-orange: #BF6F26;
+    --color-marker-pink:   #C65584;
+    --color-marker-yellow: #8A8420;
+    --color-violet:        #8569D0;
 
     /* Semantic */
     --color-success:        var(--accent-green);
     --color-success-subtle: var(--accent-green-soft);
     --color-warning:        var(--accent-orange);
     --color-warning-subtle: var(--accent-orange-soft);
-    --color-error:          #B91C1C;
-    --color-error-subtle:   rgba(185, 28, 28, 0.08);
+    --color-error:          #A71C24;
+    --color-error-subtle:   rgba(167, 28, 36, 0.08);
     --color-diff-add-bg:    rgba(22, 163, 74, 0.16);
     --color-diff-add-text:  #166534;
     --color-diff-del-bg:    rgba(185, 28, 28, 0.14);
@@ -287,7 +294,7 @@
 
     /* Syntax */
     --color-syn-comment:  #6B5F51;
-    --color-syn-keyword:  #7C3AED;
+    --color-syn-keyword:  #7A3B8F;
     --color-syn-function: #026F9E;
     --color-syn-variable: #B91C1C;
     --color-syn-string:   #15702F;
@@ -300,9 +307,10 @@
      * more on every paper surface, a chosen segment included. */
     --focus-ring:   #2569A0;
     --focus-outline: #174A73;
-    --shadow-depth: 0 1px 2px rgba(0, 0, 0, 0.04), 0 2px 8px rgba(0, 0, 0, 0.05);
-    /* The logo's dot (the agent) is Signal Blue (components/brand/Logo.tsx). */
-    --logo-signal:  var(--accent-blue);
+    --shadow-depth: 0 1px 2px rgba(28, 23, 18, 0.04), 0 2px 8px rgba(28, 23, 18, 0.05);
+    /* The logo's dot (the agent) is Signal Blue (components/brand/Logo.tsx),
+     * its own value: the agent blue may move without moving the logo. */
+    --logo-signal:  #5AA8E2;
 }
 
 /* ─────────────────────────────────────────────────────────────
@@ -327,7 +335,7 @@
         --color-text-on-highlight: #FFFDF7;
         --color-fill-key-hover:   #E3D6BA;
         --color-fill-hover:       var(--bg-key);
-        --color-fill-danger:      #B91C1C;
+        --color-fill-danger:      #A71C24;
         --color-text-on-danger:   #FFFDF7;
     }
 
@@ -344,7 +352,7 @@
         --color-text-on-highlight: #15110D;
         --color-fill-key-hover:   #4A3B2D;
         --color-fill-hover:       var(--bg-key);
-        --color-fill-danger:      #F87171;
+        --color-fill-danger:      #E8806F;
         --color-text-on-danger:   #15110D;
     }
 }

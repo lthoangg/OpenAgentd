@@ -11,11 +11,15 @@ import { contrast, luminance, readSrc } from '@/__tests__/helpers/rest/css'
 const tokens = readSrc('styles/tokens.css')
 const base = tokens.slice(0, tokens.indexOf('@media (prefers-contrast: more)'))
 
-function themeProps(selector: RegExp): Record<string, string> {
+function rawThemeProps(selector: RegExp): Record<string, string> {
   const match = selector.exec(base)
   if (!match) throw new Error(`no rule for ${selector}`)
   const body = base.slice(base.indexOf('{', match.index) + 1, base.indexOf('\n}', match.index))
-  const raw = Object.fromEntries([...body.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]))
+  return Object.fromEntries([...body.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]))
+}
+
+function themeProps(selector: RegExp): Record<string, string> {
+  const raw = rawThemeProps(selector)
   // Follow `var(--x)` aliases (the semantic tokens reuse the chip palette).
   const resolve = (value: string): string => {
     const alias = /^var\((--[\w-]+)\)$/.exec(value)
@@ -23,6 +27,25 @@ function themeProps(selector: RegExp): Record<string, string> {
   }
   return Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, resolve(v)]))
 }
+
+/** Straight-line distance in sRGB: how far apart two series colours sit. */
+function rgbDistance(a: string, b: string): number {
+  const [x, y] = [a, b].map((hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)))
+  return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2])
+}
+
+/** Hue in degrees, 0–360. */
+function hue(hex: string): number {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+  const max = Math.max(r, g, b)
+  const d = max - Math.min(r, g, b)
+  if (d === 0) return 0
+  const h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4
+  return (h * 60 + 360) % 360
+}
+
+/** The chart series in order (`--pele-series-N` in index.css). */
+const SERIES = [...readSrc('index.css').matchAll(/--pele-series-\d+:\s*var\((--[\w-]+)\)/g)].map((m) => m[1])
 
 /**
  * APCA lightness contrast (|Lc|, 0.0.98G constants). WCAG 2 overstates
@@ -42,11 +65,11 @@ function apca(text: string, bg: string): number {
 }
 
 const THEMES = [
-  { name: 'light', t: themeProps(/:root,\s*:root\.light\s*\{/) },
-  { name: 'dark', t: themeProps(/:root\.dark\s*\{/) },
+  { name: 'light', t: themeProps(/:root,\s*:root\.light\s*\{/), raw: rawThemeProps(/:root,\s*:root\.light\s*\{/) },
+  { name: 'dark', t: themeProps(/:root\.dark\s*\{/), raw: rawThemeProps(/:root\.dark\s*\{/) },
 ]
 
-describe.each(THEMES)('token pairs ($name)', ({ name, t }) => {
+describe.each(THEMES)('token pairs ($name)', ({ name, t, raw }) => {
   it('keeps secondary text AA on every surface it sits on', () => {
     for (const surface of ['--bg-page', '--bg-sidebar', '--bg-card', '--bg-key', '--color-surface']) {
       expect({ surface, ratio: contrast(t['--color-text-muted'], t[surface]) >= 4.5 }).toEqual({ surface, ratio: true })
@@ -195,6 +218,46 @@ describe.each(THEMES)('token pairs ($name)', ({ name, t }) => {
   it('draws chart markers at 3:1 on the card, as data graphics', () => {
     for (const marker of ['--color-marker-blue', '--color-marker-mint', '--color-marker-orange', '--color-marker-pink', '--color-marker-yellow', '--color-violet']) {
       expect({ marker, ratio: contrast(t[marker], t['--bg-card']) >= 3 }).toEqual({ marker, ratio: true })
+    }
+  })
+
+  it('draws the six agent hues at one weight on paper, so no dot outweighs another', () => {
+    if (name !== 'light') return
+    for (const hue of ['blue', 'green', 'orange', 'pink', 'purple', 'red']) {
+      const ratio = contrast(t[`--accent-${hue}`], t['--bg-page'])
+      expect({ hue, even: ratio >= 3.4 && ratio <= 4.3 }).toEqual({ hue, even: true })
+    }
+  })
+
+  it('keeps every chart series apart from the others', () => {
+    expect(SERIES.length).toBe(8)
+    for (let i = 0; i < SERIES.length; i++) {
+      for (let j = i + 1; j < SERIES.length; j++) {
+        const pair = `${SERIES[i]} ${SERIES[j]}`
+        expect({ pair, apart: rgbDistance(t[SERIES[i]], t[SERIES[j]]) >= 45 }).toEqual({ pair, apart: true })
+      }
+    }
+  })
+
+  it('reports an error in the accent red, so one red means something went wrong', () => {
+    if (name === 'dark') {
+      expect(t['--color-error']).toBe(t['--accent-red'])
+      return
+    }
+    // Light: the same red a step deeper, so words in it reach AA on paper.
+    const apart = Math.abs(hue(t['--color-error']) - hue(t['--accent-red']))
+    expect(Math.min(apart, 360 - apart)).toBeLessThan(12)
+    expect(contrast(t['--color-error'], t['--bg-page'])).toBeGreaterThan(contrast(t['--accent-red'], t['--bg-page']))
+  })
+
+  it('keeps the logo dot Signal Blue, apart from the agent blue', () => {
+    expect(raw['--logo-signal']).toBe(name === 'light' ? '#5AA8E2' : '#7CC2F0')
+  })
+
+  it('casts shadows and scrims in a warm tone, never pure black', () => {
+    for (const token of ['--shadow-depth', '--shadow-panel', '--color-overlay']) {
+      const black = /rgba?\(\s*0\s*,\s*0\s*,\s*0\b|#000000/i.test(raw[token])
+      expect({ token, black }).toEqual({ token, black: false })
     }
   })
 })

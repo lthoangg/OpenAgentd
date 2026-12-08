@@ -3,6 +3,12 @@
 //! Payloads are JSON maps in v2 Pydantic field order (serde_json
 //! `preserve_order`); every typed event carries `type` first and `metadata`
 //! last, with `None` fields serialised as `null` like `model_dump(mode="json")`.
+//!
+//! `data/sse_events.json` lists every event type per stream and is shared
+//! with the web client: [`check_contract`] panics in debug builds on an
+//! event it does not list, and `web/src/__tests__/api/sse-contract.test.ts`
+//! checks the web unions against it. A new event needs the JSON entry, its
+//! Rust producer, and its web type and handler.
 
 use serde_json::{json, Map, Value};
 use std::sync::{Arc, OnceLock};

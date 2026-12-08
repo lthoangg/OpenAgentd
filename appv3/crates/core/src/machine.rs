@@ -1,6 +1,11 @@
 //! One lifecycle, one state value, one table of moves (`appv3/AGENTS.md` →
 //! State machines).
 //!
+//! A lifecycle (a session's turn, a scheduled task, a goal, a delegation, a
+//! connection, an update) is written as a machine rather than spread over
+//! flags, `Option`s and status strings, so every legal move can be read in
+//! one table. `grep -rn "impl Machine for" crates` lists them all.
+//!
 //! A machine is an enum of states (data inside the variant that owns it), an
 //! enum of events, a written table of the allowed moves, and one function,
 //! [`Machine::step`], that makes them. Nothing else changes the state: keep
@@ -16,6 +21,23 @@
 //!   event does, so tests catch it.
 //! - [`check_table`] is the test: `step` must allow exactly the moves in
 //!   [`Machine::TRANSITIONS`], landing where the table says.
+//!   Add a test per illegal move that matters, and a race test where two
+//!   callers can move the machine at once. A row whose target depends on
+//!   the event's data writes `a|b` as its `to`; `check_table` compares one
+//!   kind, so such a machine checks itself as `agent::scheduler::state`'s
+//!   test does.
+//!
+//! The status string the API, SSE or a database column carries is derived
+//! from the variant (`as_str`), never stored beside it, so the two cannot
+//! disagree. A status column accepts only its list in
+//! `db::migrations::STATUS_VALUES` (triggers from migration 00000034): a new
+//! machine that stores one adds its list there with a migration, and its
+//! tests hold its states to that list.
+//!
+//! When the state lives in a database row's columns (`agent::scheduler`,
+//! `goal` and `delegation` `state.rs`), one `transition(row, event)` writes
+//! every column it encodes, and a test in the module scans its callers'
+//! source for any other write to them.
 
 /// A lifecycle written as one state value and one table of allowed moves.
 pub trait Machine {

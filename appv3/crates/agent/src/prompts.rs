@@ -35,7 +35,10 @@ pub fn runtime_protocol() -> &'static str {
 }
 /// What the app renders and makes clickable in a reply.
 /// The only place this is stated: tool descriptions and other prompts must
-/// not repeat any of it.
+/// not repeat any of it (`tests/runtime_protocol.rs` fails when one does).
+/// `web/src/__tests__/api/app-guide-contract.test.tsx` renders each thing it
+/// promises. After editing it, rewrite the request snapshot
+/// (`tests/request_snapshot.rs`).
 pub fn app_guide() -> &'static str {
     s("app_guide")
 }

@@ -13,6 +13,9 @@
 //! replaces everything it registered. The kernel knows nothing about tools,
 //! hooks or routes: consumers define the contribution types and read them
 //! with [`Kernel::contributions`].
+//!
+//! Test a module by booting a [`Kernel::new`] with only the modules it
+//! needs, as `tests.rs` does.
 #![forbid(unsafe_code)]
 
 use std::any::{Any, TypeId};

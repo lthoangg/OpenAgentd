@@ -5,8 +5,8 @@
 
 # Backend crates, lowest layer first. A crate may depend (in any section,
 # dev-dependencies included) only on crates in a lower layer; crates in the
-# same layer may not depend on each other. Changing the layering also
-# updates the crate map in appv3/ARCHITECTURE.md.
+# same layer may not depend on each other. A new crate gets its layer here,
+# and an entry in [unsafe] below.
 [crates]
 layers = [
   ["core", "kernel", "plugins"],

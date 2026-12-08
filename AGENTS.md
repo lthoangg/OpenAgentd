@@ -18,7 +18,8 @@ what is in the way. The maintainer owns product direction and everything public.
 - Tests, the running app, debugging, review, commits, releases, the iOS store:
   the skills in `.agents/skills/oad/` (`testing`, `drive`, `debug`, `review`,
   `commit`, `release`, `ios-store`).
-- How a subtree is built: the `ARCHITECTURE.md` beside its `AGENTS.md`.
+- How a module works and why: the doc comment at its top. The code is the
+  reference; write no document that only restates it.
 - PR policy and vulnerability reports: `CONTRIBUTING.md`, `SECURITY.md`.
 
 ## Commands

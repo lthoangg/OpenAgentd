@@ -12,6 +12,7 @@ workspace = true
 # gets the rebuilt screen instead of the tail of the raw output. On by default
 # through `appv3-cli`; building it needs Zig 0.17 and, the first time, network
 # access (libghostty-vt-sys fetches Ghostty's source).
+# `scripts/bench/terminal-vt/` has the measurements behind it.
 vt-mirror = ["dep:libghostty-vt"]
 
 [dependencies]

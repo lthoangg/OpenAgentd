@@ -259,4 +259,6 @@ GitHub issues are the roadmap. What shipped is in the
 
 The code, its tests and `agentd --help` are the reference. Users read
 [openagentd.dev](https://openagentd.dev); contributors read this file, the
-`AGENTS.md` and `ARCHITECTURE.md` beside each subtree, and `DESIGN.md` for UI.
+`AGENTS.md` beside each subtree, the doc comment at the top of the module
+they change, and `DESIGN.md` for UI. A note that only restates the code is
+left out: it goes stale while the code stays right.

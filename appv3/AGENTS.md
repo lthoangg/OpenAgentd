@@ -1,8 +1,9 @@
 # Rust backend (v3)
 
-The `agentd` backend: the CLI release binary and the desktop sidecar. Crates,
-modules, data files, and the reasons behind the rules below:
-[ARCHITECTURE.md](ARCHITECTURE.md).
+The `agentd` backend: the CLI release binary and the desktop sidecar. The
+reasons behind the rules below are in the doc comments of the code they
+govern: `core/src/machine.rs`, `kernel/src/lib.rs`, `api/src/modules.rs`,
+`agent/src/events.rs`, and `scripts/layers.toml` for the crate layers.
 
 ## Commands
 
@@ -47,7 +48,7 @@ integration binary can fail under plain `cargo test`.
 
 A lifecycle (a turn, a scheduled task, a goal, a delegation, a connection, an
 update) is an `impl appv3_core::machine::Machine` with a written `TRANSITIONS`
-table and a pure `step`. [ARCHITECTURE.md](ARCHITECTURE.md) has the shape.
+table and a pure `step`. `core/src/machine.rs` has the shape.
 
 - Keep the state field private to its module. Move with `machine::apply`;
   call `step` directly only where a refusal is ordinary, and check and move

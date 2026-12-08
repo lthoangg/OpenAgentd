@@ -1,5 +1,7 @@
 //! The server's built-in modules: the startup and shutdown steps the
-//! server always had, each wrapped as it was.
+//! server always had, each wrapped as it was. Every service the server
+//! starts is a kernel module; `GET /api/modules` and `agentd doctor` show
+//! their state.
 //!
 //! They are listed in start order. `deps` names only hard requirements
 //! (restarting a module restarts what depends on it); the rest of the
@@ -7,6 +9,12 @@
 //! shutdown order the server relies on: restart resume marks first, the
 //! scheduler stops before the session manager, and member agents finish
 //! their last saves before MCP, LSP and the database go away.
+//!
+//! Place a new entry where its stop belongs.
+//! `builtin_modules_stop_in_the_servers_shutdown_order` pins that order:
+//! change it only for a deliberate change. Mark a module `critical` only
+//! when the server must not run without it; any other failure leaves the
+//! rest running.
 
 use appv3_agent::{loader, manager, scheduler};
 use appv3_core::settings;

@@ -96,15 +96,12 @@ describe("ToolCall — shell display", () => {
     expect(screen.getByRole("button", { name: "Copy arguments" })).toBeTruthy()
   })
 
-  it("shows a cut search query and grep pattern whole in the open row", async () => {
+  it("shows a cut search query whole in the open row", async () => {
     const user = userEvent.setup()
     const long = `find ${"words ".repeat(15)}here`
-    for (const [name, args] of [["web_search", { query: long }], ["grep", { pattern: long }]] as const) {
-      const { unmount } = render(<ToolCall name={name} args={JSON.stringify(args)} done={false} />)
-      await user.click(screen.getByRole("button", { name: new RegExp(`^Expand ${name} details$`) }))
-      expect(screen.getByText(long)).toBeTruthy()
-      unmount()
-    }
+    render(<ToolCall name="web_search" args={JSON.stringify({ query: long })} done={false} />)
+    await user.click(screen.getByRole("button", { name: /^Expand web_search details$/ }))
+    expect(screen.getByText(long)).toBeTruthy()
   })
 
 

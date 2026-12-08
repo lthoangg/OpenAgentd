@@ -143,6 +143,7 @@ export const STEP_KIND: Record<string, StepKind> = {
   read: 'reads',
   // Loading a skill reads its instructions.
   skill: 'reads',
+  // ``grep``, ``glob``, ``lsp`` and ``recall`` are retired, but old transcripts hold them.
   grep: 'searches',
   glob: 'searches',
   lsp: 'searches',

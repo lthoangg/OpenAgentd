@@ -1,6 +1,6 @@
 //! Git's ignore rules as seen from a search root, the way
-//! `git ls-files --exclude-standard` applies them (so `grep` / `glob` agree
-//! with the panel's listing): every `.gitignore` from a path's directory up to
+//! `git ls-files --exclude-standard` applies them (so the file tree and the
+//! file watcher agree with git): every `.gitignore` from a path's directory up to
 //! the repository root, the deepest deciding first, then `.git/info/exclude`,
 //! then the user's global excludes file. Outside a repository only the
 //! `.gitignore`s from the search root down apply.
@@ -14,6 +14,71 @@ use ignore::Match;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, RwLock};
+
+/// Dependency, cache and VCS directories the file tree folds away.
+pub const NOISE_DIR_NAMES: &[&str] = &[
+    ".git",
+    "node_modules",
+    ".venv",
+    "venv",
+    "__pycache__",
+    ".mypy_cache",
+    ".ruff_cache",
+    ".pytest_cache",
+    ".tox",
+    ".nox",
+    ".next",
+    ".nuxt",
+    ".svelte-kit",
+    ".turbo",
+    ".parcel-cache",
+    ".gradle",
+    ".terraform",
+];
+
+/// A gitignored directory holding more files than this is build output or a
+/// cache (`target/`, `dist/`); smaller ignored directories (`out/`, local
+/// notes) are treated like the visible tree.
+pub const MAX_IGNORED_DIR_FILES: usize = 500;
+
+/// Git's ignore rules for a tree rooted at `root` (see [`Ignores`]).
+pub fn load_gitignore(root: &Path) -> Ignores {
+    Ignores::load(root)
+}
+
+/// Whether `rel` (relative to the root) or a directory above it is
+/// gitignored.
+pub fn is_gitignored(gi: &Ignores, rel: &str, is_dir: bool) -> bool {
+    gi.matched_or_any_parent(rel, is_dir)
+}
+
+/// Whether the gitignored directory `dir` is small: at most
+/// [`MAX_IGNORED_DIR_FILES`] files outside noise directories. Counts with
+/// `readdir` alone and stops at the limit, so a huge `target/` costs little.
+pub fn is_searchable_ignored_dir(dir: &Path) -> bool {
+    let mut files = 0usize;
+    let mut stack = vec![dir.to_path_buf()];
+    while let Some(d) = stack.pop() {
+        let Ok(rd) = std::fs::read_dir(&d) else { continue };
+        for e in rd.flatten() {
+            match e.file_type() {
+                Ok(t) if t.is_dir() => {
+                    if !NOISE_DIR_NAMES.contains(&e.file_name().to_string_lossy().as_ref()) {
+                        stack.push(e.path());
+                    }
+                }
+                Ok(_) => {
+                    files += 1;
+                    if files > MAX_IGNORED_DIR_FILES {
+                        return false;
+                    }
+                }
+                Err(_) => {}
+            }
+        }
+    }
+    true
+}
 
 /// Cheap to clone; clones share the per-directory cache.
 #[derive(Clone)]

@@ -175,31 +175,6 @@ describe("ToolCall — diff stats", () => {
 
 })
 
-describe("ToolCall — file search display", () => {
-  it("hides glob args already shown in the header", async () => {
-    const user = userEvent.setup()
-    const args = JSON.stringify({ pattern: "web/src/**/*.tsx", directory: "web", match: "name" })
-    render(<ToolCall name="glob" args={args} done={false} />)
-
-    expectPlainArg(getHeader("glob: web/src/**/*.tsx in web (by name)"), "web/src/**/*.tsx")
-    // No args, no result: nothing to open, so the row is not a button
-    expect(screen.queryByRole("button")).toBeNull()
-    await user.click(screen.getByLabelText("glob (no details)"))
-    expect(screen.queryByText("arguments")).toBeNull()
-  })
-
-  it("hides grep args already shown in the header", async () => {
-    const user = userEvent.setup()
-    const args = JSON.stringify({ pattern: "useEffect", directory: "web/src", include: "*.tsx" })
-    render(<ToolCall name="grep" args={args} done={false} />)
-
-    expectPlainArg(getHeader('grep: "useEffect" in web/src (*.tsx)'), '"useEffect" in web/src (*.tsx)')
-    expect(screen.queryByRole("button")).toBeNull()
-    await user.click(screen.getByLabelText("grep (no details)"))
-    expect(screen.queryByText("arguments")).toBeNull()
-  })
-})
-
 // ---------------------------------------------------------------------------
 // Custom tool display — web_fetch
 // ---------------------------------------------------------------------------

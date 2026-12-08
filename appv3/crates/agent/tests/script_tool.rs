@@ -80,13 +80,7 @@ fn recorder() -> &'static Arc<Recorder> {
 }
 
 fn tools() -> Vec<ToolRef> {
-    vec![
-        Arc::new(appv3_agent::tools::script::ScriptTool),
-        Arc::new(appv3_tools::read::ReadTool),
-        Arc::new(appv3_tools::grep::GrepTool),
-        Arc::new(appv3_tools::glob::GlobTool),
-        Arc::new(appv3_tools::todo::TodoTool),
-    ]
+    vec![Arc::new(appv3_agent::tools::script::ScriptTool), Arc::new(appv3_tools::read::ReadTool), Arc::new(appv3_tools::todo::TodoTool)]
 }
 
 struct Run {
@@ -186,10 +180,10 @@ fn script(code: &str) -> String {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn one_script_call_chains_glob_and_reads_and_returns_a_short_result() {
+async fn one_script_call_chains_a_listing_and_reads_and_returns_a_short_result() {
     let ws = workspace("chain");
     let code = r#"
-const files = (await tools.glob({ pattern: "src/*.txt" })).split("\n").filter(f => f.endsWith(".txt"));
+const files = (await tools.read({ path: "src" })).split("\n").map(l => /^\[f\] (\S+\.txt)/.exec(l)?.[1]).filter(Boolean).map(f => `src/${f}`);
 const texts = await Promise.all(files.map(path => tools.read({ path })));
 const counts = files.map((f, i) => [f, (texts[i].match(/TODO/g) || []).length]);
 console.log(`${files.length} files`);
@@ -197,12 +191,10 @@ return counts;
 "#;
     let run = turn("chain", &ws, "code", &[("s1", "script", &script(code))]).await;
     let text = run.result("s1");
-    // glob and read show the platform's separator.
-    let a = format!("src{}a.txt", std::path::MAIN_SEPARATOR);
     assert!(text.starts_with("calls (3, "), "{text}");
-    assert!(text.contains("→ glob src/*.txt · "), "{text}");
-    assert!(text.contains(&format!("→ read {a} · ")), "{text}");
-    assert!(text.contains(&format!("output:\n2 files\n[\n  [\n    {},\n    2\n  ],", json!(a))), "{text}");
+    assert!(text.contains("→ read src · "), "{text}");
+    assert!(text.contains("→ read src/a.txt · "), "{text}");
+    assert!(text.contains("output:\n2 files\n[\n  [\n    \"src/a.txt\",\n    2\n  ],"), "{text}");
     assert!(!text.contains("error:"), "{text}");
     // Only the script call reached the transcript, and a reload reads the same text.
     let rows = appv3_db::llm_window_rows(&run.pool, &run.sid, false).await.unwrap();
@@ -258,20 +250,23 @@ async fn denied_paths_stop_a_nested_call_exactly_as_a_direct_one() {
 }
 
 /// A nested call by another case or prefix of a tool's name (`Read`,
-/// `mcp_Grep`) runs that tool, as a direct call does; one whose arguments do
-/// not fit still gets the "Did you mean" error.
+/// `mcp_Read`) runs that tool, as a direct call does; one whose arguments do
+/// not fit still gets the "Did you mean" error, and a removed tool says what
+/// replaces it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_nested_call_by_an_alias_runs_the_tool_it_means() {
     let ws = workspace("nested-alias");
     let code = r#"
 console.log("read:", (await tools.Read({ path: "src/b.txt" })).includes("TODO three"));
-console.log("grep:", (await tools.mcp_Grep({ pattern: "TODO two", directory: "src" })).includes("a.txt"));
+console.log("prefixed:", (await tools.mcp_Read({ path: "src" })).includes("a.txt"));
 try { await tools.Read({ file_path: "src/b.txt" }); } catch (e) { console.log("foreign:", e.message); }
+try { await tools.grep({ pattern: "TODO", directory: "src" }); } catch (e) { console.log("removed:", e.message); }
 "#;
     let run = turn("nested-alias", &ws, "code", &[("s1", "script", &script(code))]).await;
     let text = run.result("s1");
-    assert!(text.contains("read: true\ngrep: true\n"), "{text}");
+    assert!(text.contains("read: true\nprefixed: true\n"), "{text}");
     assert!(text.contains("foreign: Tool 'Read' not found. Did you mean 'read'?"), "{text}");
+    assert!(text.contains("removed: Tool 'grep' was removed: search file contents with `shell` instead"), "{text}");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -313,8 +308,8 @@ async fn a_saved_script_runs_again_in_a_new_session_by_path_and_by_name() {
     let ws = workspace("saved");
     let code = r#"// @arg pattern  What to count. Default "TODO".
 const pattern = args.pattern ?? "TODO";
-const hits = await tools.grep({ pattern, directory: "src" });
-return hits.split("\n").filter(l => l.includes(pattern)).length;"#;
+const texts = await Promise.all(["src/a.txt", "src/b.txt"].map(path => tools.read({ path })));
+return texts.flatMap(t => t.split("\n")).filter(l => l.includes(pattern)).length;"#;
     let save = json!({ "description": "Count matches in src", "code": code, "save_as": "count-hits" }).to_string();
     let run = turn("saved-1", &ws, "code", &[("s1", "script", &save)]).await;
     let text = run.result("s1");
@@ -362,7 +357,7 @@ async fn any_workspace_file_the_agent_wrote_runs_by_path() {
     std::fs::write(ws.join("tools/lib/fmt.ts"), "export const fmt = (n: number): string => `${n} files`;").unwrap();
     std::fs::write(
         ws.join("tools/count.ts"),
-        "import { fmt } from './lib/fmt';\nconst g = await tools.glob({ pattern: 'src/*.txt' });\nreturn fmt(g.split('\\n').filter(l => l.endsWith('.txt')).length);",
+        "import { fmt } from './lib/fmt';\nconst g = await tools.read({ path: 'src' });\nreturn fmt(g.split('\\n').filter(l => /\\.txt\\b/.test(l)).length);",
     )
     .unwrap();
     let run = turn("by-path", &ws, "code", &[("p1", "script", r#"{"path": "tools/count.ts"}"#)]).await;

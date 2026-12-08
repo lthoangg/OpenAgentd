@@ -359,7 +359,7 @@ agent against it.
   list. The section is hidden when nothing is scheduled.
   Since `[v3.43.0]` it stays pinned at the bottom of the sidebar while the
   session list scrolls above it, and scrolls on its own past 224 px.
-- **Anchored & regex-optimized filesystem search** `[v2.0.0]` — `glob` pattern matching
+- **Anchored & regex-optimized filesystem search** `[v2.0.0]` *(deprecated in v3.68.0: the agent searches with `shell`)* — `glob` pattern matching
   anchors walks at the literal prefix (up to 50x faster), `grep` pre-filters files using
   literal scanning and streams matches asynchronously off the main loop, and non-ignored
   paths are filtered using a compiled union regex.

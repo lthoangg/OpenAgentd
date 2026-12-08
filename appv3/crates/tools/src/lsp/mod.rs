@@ -1,10 +1,9 @@
-//! Language-server support plus the (currently
-//! unregistered, as in v2) `lsp` navigation tool.
+//! Language servers for the diagnostics shown after an edit, and the
+//! managed TypeScript server.
 
 pub mod client;
 pub mod managed;
 pub mod manager;
-pub mod tool;
 
 use serde_json::Value;
 use std::sync::OnceLock;

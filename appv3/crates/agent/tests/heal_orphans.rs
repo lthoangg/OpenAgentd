@@ -35,7 +35,7 @@ async fn transcript(pool: &appv3_db::DbPool, sid: &str) -> Vec<(String, Option<S
 async fn orphaned_calls_get_an_interrupted_result_right_after_their_assistant() {
     let (_d, pool, sid) = fresh().await;
     save_message(&pool, &sid, NewMessage::user("go")).await.unwrap();
-    assistant_calling(&pool, &sid, &[("c1", "read"), ("c2", "grep")]).await;
+    assistant_calling(&pool, &sid, &[("c1", "read"), ("c2", "shell")]).await;
     save_message(&pool, &sid, NewMessage::tool("c1", "read", "file body")).await.unwrap();
     save_message(&pool, &sid, NewMessage::user("next")).await.unwrap();
 

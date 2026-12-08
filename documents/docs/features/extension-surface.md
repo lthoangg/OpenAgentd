@@ -243,7 +243,7 @@ Four orthogonal ways to add capability.
   - **Bundled `self-healing` skill with references** `[v3.3.0]` — one bundled skill covers the
     agent's own setup: its `SKILL.md` is an index linking reference files for agents, MCP servers,
     skills, plugins (with the `openagentd` plugin API typings), and image/video generation. It
-    replaces the separate `skill-installer` skill. `read`, `grep`, and `glob` may open bundled
+    replaces the separate `skill-installer` skill. `read` (and, before v3.68.0, `grep` and `glob`) may open bundled
     skill files, while write tools and `shell` still cannot touch them.
     References for slash commands (where the files go, `$ARGUMENTS`, names
     to avoid) and workspace groups were added, so "make a /review command for

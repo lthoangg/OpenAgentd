@@ -238,15 +238,4 @@ describe('file references in tool output', () => {
     fireEvent.click(screen.getByRole('button', { name: 'src/a.test.ts:8:3' }))
     expect(files.open).toHaveBeenCalledWith({ path: 'src/a.test.ts', line: 8, column: 3 })
   })
-
-  it('links language-server locations', () => {
-    const files = opener()
-    renderWithFiles(
-      files,
-      <ToolResult toolName="lsp" operation="find_references" result="useThing (function) | src/hooks/useThing.ts:14:17 | export function useThing()" />,
-    )
-
-    fireEvent.click(screen.getByRole('button', { name: /src\/hooks\/useThing\.ts/ }))
-    expect(files.open).toHaveBeenCalledWith({ path: 'src/hooks/useThing.ts', line: 14, column: 17 })
-  })
 })

@@ -1,4 +1,3 @@
-// size-ceiling: 1072 — one type, LspManager: split server lifecycle from request routing
 //! LSP server manager.
 
 use super::client::{path_as_uri, py_list_repr, Event, LspClient};
@@ -552,7 +551,7 @@ impl LspManager {
         }
     }
 
-    pub async fn detect_commands(&self, lang_id: &str, project_root: Option<&Path>, semantic_only: bool) -> Vec<Vec<String>> {
+    pub async fn detect_commands(&self, lang_id: &str, project_root: Option<&Path>) -> Vec<Vec<String>> {
         let user_path = get_user_path(false).await;
         let declared: Vec<(String, Option<String>)> = match (lang_id, project_root) {
             ("python", Some(r)) => detect_project_python_tool_versions(r),
@@ -573,10 +572,8 @@ impl LspManager {
             }
             None
         };
-        let semantic_ok = |cmd: &Vec<String>| lang_id != "python" || !is_ruff(cmd);
         if let Some(root) = project_root {
-            let project_cmds =
-                || -> Vec<Vec<String>> { detect_project_lsp_commands(lang_id, root).iter().filter_map(&resolve_cmd).filter(|r| !semantic_only || semantic_ok(r)).collect() };
+            let project_cmds = || -> Vec<Vec<String>> { detect_project_lsp_commands(lang_id, root).iter().filter_map(&resolve_cmd).collect() };
             let first = project_cmds();
             if !first.is_empty() {
                 // Every diagnostics pass resolves this; debug keeps it out of the info log.
@@ -602,14 +599,14 @@ impl LspManager {
                 } else if custom.is_empty() && lang_id == "javascriptreact" {
                     custom = cfg.lsp.get("javascript").cloned().unwrap_or_default();
                 }
-                if !custom.is_empty() && (!semantic_only || semantic_ok(&custom)) {
+                if !custom.is_empty() {
                     return vec![custom];
                 }
             }
             Err(e) => tracing::warn!("Failed to load runtime settings for LSP command: {}", e),
         }
         if lang_id == "python" {
-            return python_multi_servers().iter().filter_map(&resolve_cmd).filter(|r| !semantic_only || semantic_ok(r)).collect();
+            return python_multi_servers().iter().filter_map(&resolve_cmd).collect();
         }
         for cmd in lsp_commands(lang_id) {
             if resolve_cmd(&cmd).is_some() {
@@ -625,7 +622,7 @@ impl LspManager {
         vec![]
     }
 
-    pub async fn get_clients(&self, workspace_root: &Path, lang_id: &str, semantic_only: bool) -> Vec<Arc<LspClient>> {
+    pub async fn get_clients(&self, workspace_root: &Path, lang_id: &str) -> Vec<Arc<LspClient>> {
         if self.is_unsupported(lang_id) {
             return vec![];
         }
@@ -635,16 +632,16 @@ impl LspManager {
         if !self.life.accepts_work() {
             return vec![];
         }
-        let cmds = self.detect_commands(lang_id, Some(workspace_root), semantic_only).await;
+        let cmds = self.detect_commands(lang_id, Some(workspace_root)).await;
         if cmds.is_empty() {
             tracing::info!("No LSP server found for language: {}", lang_id);
-            if !semantic_only && !ts_family(lang_id) {
+            if !ts_family(lang_id) {
                 self.mark_unsupported(lang_id);
             }
             return vec![];
         }
         let clients = start_servers(lang_id, cmds, |cmd| self.start_client(&ws, workspace_root, lang_id, cmd)).await;
-        if clients.is_empty() && !semantic_only {
+        if clients.is_empty() {
             self.mark_unsupported(lang_id);
         }
         clients
@@ -681,7 +678,7 @@ impl LspManager {
         };
         let (f, w) = (file_path.to_path_buf(), workspace_root.to_path_buf());
         let proj_root = tokio::task::spawn_blocking(move || find_project_root(&f, &w, lang_id)).await.unwrap_or_else(|_| workspace_root.to_path_buf());
-        let clients = self.get_clients(&proj_root, lang_id, false).await;
+        let clients = self.get_clients(&proj_root, lang_id).await;
         if clients.is_empty() {
             return vec![];
         }
@@ -719,117 +716,6 @@ impl LspManager {
             tracing::warn!("Failed to send didClose to LSP: {}", e);
         }
         diags
-    }
-
-    /// Compact, read-only navigation request against LSP clients.
-    pub async fn navigation(&self, operation: &str, workspace_root: &Path, file_path: Option<&Path>, line: i64, character: i64, query: &str) -> Vec<Value> {
-        let method = match operation {
-            "go_to_definition" => "textDocument/definition",
-            "find_references" => "textDocument/references",
-            "document_symbol" => "textDocument/documentSymbol",
-            "workspace_symbol" => "workspace/symbol",
-            "hover" => "textDocument/hover",
-            "find_implementations" => "textDocument/implementation",
-            _ => return vec![],
-        };
-        let Some(file_path) = file_path else {
-            return vec![];
-        };
-        let Some(lang_id) = lang_for_path(file_path) else {
-            return vec![];
-        };
-        let project_root = find_project_root(file_path, workspace_root, lang_id);
-        let clients = self.get_clients(&project_root, lang_id, true).await;
-        if clients.is_empty() {
-            return vec![];
-        }
-        let uri = path_as_uri(&resolve(file_path));
-        let Ok(bytes) = std::fs::read(file_path) else {
-            return vec![];
-        };
-        let Ok(content) = String::from_utf8(bytes) else {
-            return vec![];
-        };
-        let params = match operation {
-            "workspace_symbol" => json!({"query": query}),
-            "document_symbol" => json!({"textDocument": {"uri": uri}}),
-            _ => {
-                let mut p = json!({"textDocument": {"uri": uri}, "position": {"line": line, "character": character}});
-                if operation == "find_references" {
-                    p["context"] = json!({"includeDeclaration": true});
-                }
-                p
-            }
-        };
-        let request = |client: Arc<LspClient>, m: &'static str| {
-            let (uri, content, params) = (uri.clone(), content.clone(), params.clone());
-            async move {
-                let lock = client.diagnostics_lock(&uri);
-                let _g = lock.lock().await;
-                let r = async {
-                    client.open_or_update_document(&uri, lang_id, &content).await?;
-                    match tokio::time::timeout(Duration::from_secs(5), client.send_request(m, Some(params))).await {
-                        Ok(r) => r,
-                        Err(_) => Err("TimeoutError".to_string()),
-                    }
-                }
-                .await;
-                let _ = client.close_document(&uri).await;
-                r
-            }
-        };
-        let collect = |responses: &[Result<Value, String>]| -> Vec<Value> {
-            let mut out = vec![];
-            fn flatten(op: &str, uri: &str, symbol: &Map<String, Value>, out: &mut Vec<Value>) {
-                let mut symbol = symbol.clone();
-                if op == "document_symbol" && !symbol.contains_key("location") {
-                    let range = symbol.get("selectionRange").or_else(|| symbol.get("range")).cloned();
-                    if let Some(r @ Value::Object(_)) = range {
-                        symbol.insert("location".into(), json!({"uri": uri, "range": r}));
-                    }
-                }
-                let children = symbol.get("children").cloned();
-                out.push(Value::Object(symbol));
-                if op == "document_symbol" {
-                    if let Some(Value::Array(ch)) = children {
-                        for c in ch {
-                            if let Value::Object(c) = c {
-                                flatten(op, uri, &c, out);
-                            }
-                        }
-                    }
-                }
-            }
-            for r in responses.iter().flatten() {
-                match r {
-                    Value::Array(items) => {
-                        for i in items {
-                            if let Value::Object(o) = i {
-                                flatten(operation, &uri, o, &mut out);
-                            }
-                        }
-                    }
-                    Value::Object(o) => flatten(operation, &uri, o, &mut out),
-                    _ => {}
-                }
-            }
-            out
-        };
-        let responses = futures::future::join_all(clients.iter().map(|c| request(c.clone(), method))).await;
-        let has_exc = responses.iter().any(|r| r.is_err());
-        let mut results = collect(&responses);
-        if operation == "go_to_definition" && results.is_empty() && !has_exc {
-            let mut futs = vec![];
-            for c in &clients {
-                futs.push(request(c.clone(), "textDocument/declaration"));
-            }
-            for c in &clients {
-                futs.push(request(c.clone(), "textDocument/typeDefinition"));
-            }
-            let fb = futures::future::join_all(futs).await;
-            results = collect(&fb);
-        }
-        results
     }
 
     pub async fn stop(&self) {

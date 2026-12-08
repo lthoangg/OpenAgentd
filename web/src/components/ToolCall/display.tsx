@@ -47,8 +47,6 @@ const HIDE_ARGS_TOOLS = new Set([
   'read',
   'web_search',
   'web_fetch',
-  'glob',
-  'grep',
   'bg',
   'skill',
 ])
@@ -136,79 +134,6 @@ function getToolDisplayInternal(name: string, parsed: Record<string, unknown>): 
       headerTitle: truncated ? `"${truncated}"` : null,
       fullTarget: cutFull(query),
       formattedArgs: null,
-    }
-  }
-
-  // ── lsp: operation-specific semantic navigation summary ───────────
-  if (name === 'lsp') {
-    const operation = str(parsed, 'operation')
-    const path = str(parsed, 'path')
-    const query = str(parsed, 'query')
-    const kind = str(parsed, 'kind')
-    const line = typeof parsed.line === 'number' ? parsed.line : 1
-    const character = typeof parsed.character === 'number' ? parsed.character : 1
-    const location = path ? `${path}:${line}:${character}` : null
-
-    if (operation === 'go_to_definition') {
-      const label = location ? `Definition at ${location}` : 'Definition'
-      return {
-        header: <Arg>{label}</Arg>,
-        headerTitle: label,
-        formattedArgs: path ? `file: ${path}\nposition: ${line}:${character}` : null,
-      }
-    }
-    if (operation === 'find_references') {
-      const label = location ? `References at ${location}` : 'References'
-      return {
-        header: <Arg>{label}</Arg>,
-        headerTitle: label,
-        formattedArgs: path ? `file: ${path}\nposition: ${line}:${character}` : null,
-      }
-    }
-    if (operation === 'find_implementations') {
-      const label = location ? `Implementations at ${location}` : 'Implementations'
-      return {
-        header: <Arg>{label}</Arg>,
-        headerTitle: label,
-        formattedArgs: path ? `file: ${path}\nposition: ${line}:${character}` : null,
-      }
-    }
-    if (operation === 'hover') {
-      const label = location ? `Hover at ${location}` : 'Hover'
-      return {
-        header: <Arg>{label}</Arg>,
-        headerTitle: label,
-        formattedArgs: path ? `file: ${path}\nposition: ${line}:${character}` : null,
-      }
-    }
-    if (operation === 'document_symbol') {
-      const kindPrefix = kind ? `${kind.charAt(0).toUpperCase()}${kind.slice(1)} symbols` : 'Symbols'
-      const label = path ? `${kindPrefix} in ${path}` : (kind ? kindPrefix : 'Document symbols')
-      return {
-        header: <Arg>{label}</Arg>,
-        headerTitle: label,
-        formattedArgs: [path ? `file: ${path}` : null, kind ? `kind: ${kind}` : null]
-          .filter(Boolean)
-          .join('\n') || null,
-      }
-    }
-    if (operation === 'workspace_symbol') {
-      const queryLabel = query ? `"${trunc(query)}"` : 'all symbols'
-      const kindSuffix = kind ? ` (${kind})` : ''
-      const label = path
-        ? `Workspace symbols ${queryLabel}${kindSuffix} via ${path}`
-        : `Workspace symbols ${queryLabel}${kindSuffix}`
-      return {
-        header: <Arg>{label}</Arg>,
-        headerTitle: label,
-        formattedArgs: [
-          query ? `query: ${query}` : null,
-          kind ? `kind: ${kind}` : null,
-          path ? `language file: ${path}` : null,
-        ]
-          .filter(Boolean)
-          .join('\n') || null,
-      }
     }
   }
 
@@ -409,41 +334,6 @@ function getToolDisplayInternal(name: string, parsed: Record<string, unknown>): 
       header: summary ? <Arg>{summary}</Arg> : 'patch',
       headerTitle: summary ?? 'patch',
       formattedArgs: patchText,
-    }
-  }
-
-  // ── glob: pattern in header, hide redundant args ─────
-  if (name === 'glob') {
-    const pattern = str(parsed, 'pattern')
-    const directory = str(parsed, 'directory')
-    const match = str(parsed, 'match')
-    const hasScope = directory && directory !== '.' && directory !== './'
-    const scope = hasScope ? ` in ${directory}` : ''
-    const modeSuffix = match === 'name' ? ' (by name)' : ''
-    const truncatedPattern = pattern ? trunc(pattern) : null
-    return {
-      header: truncatedPattern ? <Arg>{`${truncatedPattern}${scope}${modeSuffix}`}</Arg> : null,
-      headerTitle: truncatedPattern ? `${truncatedPattern}${scope}${modeSuffix}` : null,
-      fullTarget: cutFull(pattern),
-      formattedArgs: null,
-    }
-  }
-
-  // ── grep: pattern in header, hide redundant args ───
-  if (name === 'grep') {
-    const pattern = str(parsed, 'pattern')
-    const directory = str(parsed, 'directory')
-    const include = str(parsed, 'include')
-    const hasScope = directory && directory !== '.' && directory !== './'
-    const scope = hasScope ? ` in ${directory}` : ''
-    const hasFilter = include && include !== '*'
-    const filter = hasFilter ? ` (${include})` : ''
-    const truncatedPattern = pattern ? trunc(pattern) : null
-    return {
-      header: truncatedPattern ? <Arg>{`"${truncatedPattern}"${scope}${filter}`}</Arg> : null,
-      headerTitle: truncatedPattern ? `"${truncatedPattern}"${scope}${filter}` : null,
-      fullTarget: cutFull(pattern),
-      formattedArgs: null,
     }
   }
 

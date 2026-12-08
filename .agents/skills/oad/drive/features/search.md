@@ -1,45 +1,38 @@
-# Search result card
+# Searching files
 
-The agent's `grep` tool searches file contents. Its row in the transcript
-shows what it found: the matching lines, the lines around each one when the
-call asked for them, and a note when the result stops at its limit.
+The agent has no search tool of its own: it searches file contents and lists
+files with `shell` (`rg -n PATTERN DIR`, `rg --files -g GLOB`, or `grep` and
+`find` where `rg` is missing). The `grep` and `glob` tools were removed; a
+call to either, from an older session's history or a script, fails with a
+result that names the shell command to use instead.
 
 ## Sub-features
 
-- The count is of matches ("1 match", "3 matches"), not of lines shown.
-- A match reads `file:12: text` and opens the file at that line. The lines
-  around it read `file-11- text`, quieter, and a thin rule separates groups
-  that are not next to each other.
-- A result cut at `max_results` ends with a note under the list: how many
-  lines match in all, and which files hold the rest.
-- A search that found nothing, or an old result that is a plain list, shows
-  as a list of entries as before.
+- A search is a `shell` row: the command in the header, its output when the
+  row is open.
+- An old `grep` or `glob` row renders as any other tool's row: the name, the
+  raw arguments and the result text. Its result says the tool was removed and
+  what replaces it.
 
 ## How to get to it (user POV)
 
-- The row appears in the turn where the agent called `grep`. Click or tap it
-  to open it.
-- In Simple detail the turn's work is folded behind one line first ("1
-  search"); open that line to reach the row.
+- The row appears in the turn where the agent searched. Click or tap it to
+  open it.
+- In Simple detail the turn's work is folded first ("1 command", "1 search");
+  open that line to reach the row.
 
 ## Driving it with Playwright
 
-- `drive:grep <JSON arguments>` in a prompt makes the stub call `grep` with
-  them, e.g. `{"pattern": "needle", "context": 2}`.
-- The row is button "Expand grep details". A session with two searches has
-  two; the journey opens the last one.
-- The prompt bubble holds the pattern too, so check a result line by its
-  whole text (`file:3: …`), which the prompt never contains.
-- Rows carry `data-line` ("match", "context", "gap") for counting kinds; a
-  line's text is the user-visible check.
+- `drive:shell rg -n <needle> <file>` makes the stub run the search.
+- `drive:retired grep <JSON arguments>` makes the stub call `grep` although
+  the request does not offer it, as an old session's history does.
+- The rows are buttons "Expand shell details" and "Expand grep details".
 - Cross-check: read the stored result from history, or from
   `/agent/<session>/tool-results/<tool_call_id>` when history left it out.
 
 ## Gotchas
 
-- An instance with no sessions starts in Simple detail, and one with
-  sessions in Full. The journey opens the fold when it is there.
+- The prompt bubble holds the needle too, so check the result by text only
+  the output has (`2:the needle line`, with rg's line number).
 - Search for text that only the journey's own files hold (put `ctx.run` in
   it): the demo repository keeps earlier runs' files.
-- The pattern of the cut search ends in a space, so it matches the file's
-  lines and not the prompt saved in any transcript file.

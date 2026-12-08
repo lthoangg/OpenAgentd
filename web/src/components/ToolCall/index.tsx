@@ -211,13 +211,6 @@ export const ToolCall = memo(function ToolCall({ name, args, done, liveOutput, r
     () => (fullArgs === undefined ? { formattedArgs: null } : getToolDisplay(name, fullArgs)),
     [name, fullArgs],
   )
-  const toolOperation = useMemo(() => {
-    if (name !== 'lsp' || !args) return undefined
-    const parsed = tryParseJSON(args)
-    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return undefined
-    const operation = (parsed as Record<string, unknown>).operation
-    return typeof operation === 'string' ? operation : undefined
-  }, [name, args])
   const usesDiffView = name === 'patch'
   const usesReadView = name === 'read'
   const usesScriptView = name === SCRIPT_TOOL
@@ -631,9 +624,9 @@ export const ToolCall = memo(function ToolCall({ name, args, done, liveOutput, r
                   )}
                   {shownResult && !isShellTerminal && (
                     isBackgroundProcess ? (
-                      <ToolResult toolName={name} operation={toolOperation} result={shownResult} headerAction={resultCopyButton} onCollapse={() => setManualExpanded(false)} />
+                      <ToolResult toolName={name} result={shownResult} headerAction={resultCopyButton} onCollapse={() => setManualExpanded(false)} />
                     ) : isScheduleTaskList ? (
-                      <ToolResult toolName={name} operation={toolOperation} result={shownResult} />
+                      <ToolResult toolName={name} result={shownResult} />
                     ) : (
                       <div>
                         <SectionHeader
@@ -644,7 +637,7 @@ export const ToolCall = memo(function ToolCall({ name, args, done, liveOutput, r
                           action={resultCopyButton}
                         />
                         <div className="bg-(--bg-input) px-3 py-2.5 text-xs leading-relaxed text-(--color-text)">
-                          <ToolResult toolName={name} operation={toolOperation} result={shownResult} />
+                          <ToolResult toolName={name} result={shownResult} />
                         </div>
                       </div>
                     )

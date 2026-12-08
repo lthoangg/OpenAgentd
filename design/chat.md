@@ -8,7 +8,7 @@ Part of the design system. [`DESIGN.md`](../DESIGN.md) holds the tokens and the 
 operations share one row: the content on the left and a right-aligned 96px
 meta column of tabular mono numbers (`33 ms`, `2.4 s`, `exit 1`), so values
 line up down the transcript. 28px, 36px on touch. No icon gutter: the real
-tool name in mono leads (`shell`, `grep`, `team_spawn`), then the target in
+tool name in mono leads (`shell`, `read`, `team`), then the target in
 mono, then a short result summary in muted sans. A running row says so
 with no word: a light sweeps over its name and target (`oa-shimmer`, one
 run of words so the sweep crosses both at once), as over a running call

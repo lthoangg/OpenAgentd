@@ -32,9 +32,10 @@ message:
 - a user message holding ``drive:read <JSON arguments>``: one ``read`` tool
   call with those arguments, e.g. ``{"path": "README.md"}`` (only when the
   request offers ``read``)
-- a user message holding ``drive:grep <JSON arguments>``: one ``grep`` tool
-  call with those arguments, e.g. ``{"pattern": "TODO", "context": 2}`` (only
-  when the request offers ``grep``)
+- a user message holding ``drive:retired <name> <JSON arguments>``: one call
+  of the tool ``name`` with those arguments even though the request does not
+  offer it, as an old session's history holds a call of a removed tool, e.g.
+  ``drive:retired grep {"pattern": "TODO"}``
 - a user message holding ``drive:team <JSON arguments>``: one ``team`` tool
   call with those arguments, e.g. ``{"message": "…"}``
   (only when the request offers ``team``). In a delegated copy's message only
@@ -94,9 +95,11 @@ from typing import Any
 
 MODEL = "stub"
 # A directive names the tool to call; the rest of its line is the tool's input.
-DIRECTIVE = re.compile(r"drive:(shell|script|browser|secret|plan|read|grep|team|mcp|todo)\s+(.+)")
+DIRECTIVE = re.compile(r"drive:(shell|script|browser|secret|plan|read|team|mcp|todo)\s+(.+)")
+# A call of a tool the request does not offer: a removed one.
+RETIRED = re.compile(r"drive:retired\s+(\w+)\s+(\{.+)")
 # Directives whose input is the tool call's JSON arguments as written.
-JSON_DIRECTIVES = ("browser", "secret", "plan", "read", "grep", "team", "mcp", "todo")
+JSON_DIRECTIVES = ("browser", "secret", "plan", "read", "team", "mcp", "todo")
 # A 1x1 PNG, what the OpenAI Images stand-in returns.
 PNG_1X1 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
 LIMIT = re.compile(r"drive:limit\s+(\d+)")
@@ -185,6 +188,9 @@ def plan(protocol: str, body: dict[str, Any]) -> tuple[str, str]:
     if headers:
         user = user[headers[-1].end() :]
     user = WORKSPACE_NOTE.sub("", user)
+    retired = RETIRED.search(user)
+    if retired and retired.group(1) not in offered:
+        return retired.group(1), retired.group(2).strip()
     directive = DIRECTIVE.search(user)
     if directive and directive.group(1) in offered:
         return directive.group(1), directive.group(2).strip()
@@ -193,7 +199,7 @@ def plan(protocol: str, body: dict[str, Any]) -> tuple[str, str]:
 
 def tool_arguments(kind: str, value: str) -> str:
     """The JSON arguments of the tool call a directive asks for."""
-    if kind in JSON_DIRECTIVES or (kind == "shell" and value.lstrip().startswith("{")):
+    if kind in JSON_DIRECTIVES or value.lstrip().startswith("{"):
         return json.dumps(json.loads(value))
     return json.dumps({"command": value} if kind == "shell" else {"description": "Drive script", "code": value})
 

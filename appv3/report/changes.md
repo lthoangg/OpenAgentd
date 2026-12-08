@@ -2,6 +2,16 @@
 
 Part of the compatibility log. [`REPORT.md`](../REPORT.md) is its index and keeps the section numbers.
 
+## `grep`, `glob` and the `lsp` tool are gone (v3.68.0)
+
+- **Tools.** `grep` and `glob` are no longer offered, and `tools.json` lists
+  them under `retired`. A call to either fails with `Tool '<name>' was
+  removed: …`, naming the `shell` command to use instead. The unregistered
+  `lsp` navigation tool's code is gone; the post-edit `[LSP Diagnostics]`
+  block stays.
+- **Transcripts.** Old `grep`, `glob` and `lsp` rows keep their stored
+  arguments and results, and the web client draws them as plain tool rows.
+
 ## The Browser tab is local only (v3.68.0)
 
 - **Removed.** `GET`/`PUT /api/browser/sites`, and the site-page routes

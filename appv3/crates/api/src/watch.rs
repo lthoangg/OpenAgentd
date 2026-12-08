@@ -22,7 +22,7 @@
 //!   layout on notify's poll backend. `OPENAGENTD_FS_WATCH=off` disables it.
 
 use appv3_agent::broadcaster;
-use appv3_tools::grep::{is_gitignored, is_searchable_ignored_dir, load_gitignore, Ignores, NOISE_DIR_NAMES};
+use appv3_tools::ignores::{is_gitignored, is_searchable_ignored_dir, load_gitignore, Ignores, NOISE_DIR_NAMES};
 use notify::{Config, Event, EventKind, PollWatcher, RecommendedWatcher, RecursiveMode, Watcher};
 use serde_json::json;
 use std::collections::{BTreeSet, HashMap};
@@ -626,7 +626,7 @@ mod tests {
         std::fs::create_dir_all(root.join("node_modules")).unwrap();
         // Too big to list: changes inside are not reported.
         std::fs::create_dir_all(root.join("target")).unwrap();
-        for i in 0..=appv3_tools::grep::MAX_IGNORED_DIR_FILES {
+        for i in 0..=appv3_tools::ignores::MAX_IGNORED_DIR_FILES {
             std::fs::write(root.join(format!("target/f{i}.o")), "x").unwrap();
         }
         let mut sub = broadcaster::broadcaster().attach();

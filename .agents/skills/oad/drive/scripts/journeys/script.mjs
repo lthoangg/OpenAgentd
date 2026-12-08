@@ -3,7 +3,7 @@
 // Feature notes: ../../features/script.md
 export default async function script({ page, expect, step, newSessionInDemo, send, run, api, history, sessionId, modelRequests }) {
   const marker = `script-${run}`
-  const code = `const readme = await tools.read({ path: "README.md" }); const files = await tools.glob({ pattern: "*.md" }); console.log("${marker}"); return files.includes("README.md") && readme.includes("demo");`
+  const code = `const readme = await tools.read({ path: "README.md" }); const files = await tools.shell({ command: "ls" }); console.log("${marker}"); return files.includes("README.md") && readme.includes("demo");`
   const row = (state) => page.getByRole("button", { name: `${state} script details` })
   const calls = page.getByRole("list", { name: "Nested tool calls" }).getByRole("listitem")
   // Simple detail (what an instance with no sessions starts in) folds a
@@ -17,10 +17,10 @@ export default async function script({ page, expect, step, newSessionInDemo, sen
   // The prompt holds the code and the marker too, so each check names the element that shows it.
   const openRowShowsTheRun = async () => {
     await row("Expand").click()
-    await expect(page.getByRole("code").filter({ hasText: "tools.glob" })).toBeVisible()
+    await expect(page.getByRole("code").filter({ hasText: "tools.shell" })).toBeVisible()
     await expect(calls).toHaveCount(2)
     await expect(calls.nth(0)).toContainText("read")
-    await expect(calls.nth(1)).toContainText("glob")
+    await expect(calls.nth(1)).toContainText("shell")
     await expect(page.getByText(`${marker} true`, { exact: true })).toBeVisible()
     await expect(row("Collapse")).toContainText("2 calls")
   }

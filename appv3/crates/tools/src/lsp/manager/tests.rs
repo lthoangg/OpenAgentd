@@ -207,7 +207,7 @@ async fn two_concurrent_stops_take_turns_and_leave_the_manager_usable() {
     a.unwrap();
     b.unwrap();
     assert!(m.life.accepts_work());
-    assert!(m.get_clients(Path::new("/no/such/ws"), "no-such-language", false).await.is_empty());
+    assert!(m.get_clients(Path::new("/no/such/ws"), "no-such-language").await.is_empty());
 }
 
 /// While a stop runs, the manager starts no server.
@@ -215,7 +215,7 @@ async fn two_concurrent_stops_take_turns_and_leave_the_manager_usable() {
 async fn a_manager_that_is_stopping_starts_no_server() {
     let m = LspManager::new();
     let stopping = m.life.begin_stop();
-    assert!(m.get_clients(Path::new("/w"), "python", false).await.is_empty());
+    assert!(m.get_clients(Path::new("/w"), "python").await.is_empty());
     assert!(!m.is_unsupported("python"), "refused for the stop, not for the language");
     drop(stopping);
 }

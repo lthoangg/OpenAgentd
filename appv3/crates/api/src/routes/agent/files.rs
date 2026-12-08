@@ -9,7 +9,7 @@ use crate::AppState;
 use appv3_agent::manager;
 use appv3_agent::session::session_workspace_dir;
 use appv3_db as db;
-use appv3_tools::grep::{load_gitignore, MAX_IGNORED_DIR_FILES, NOISE_DIR_NAMES};
+use appv3_tools::ignores::{load_gitignore, MAX_IGNORED_DIR_FILES, NOISE_DIR_NAMES};
 use axum::extract::{Path as AxPath, State};
 use axum::http::HeaderMap;
 use axum::response::Response;
@@ -27,8 +27,8 @@ mod git;
 const MAX_FILES_LISTED: usize = 5_000;
 // A gitignored directory holding more than `MAX_IGNORED_DIR_FILES` is build
 // output or a cache (`target/`, `dist/`), not something to browse, so it is
-// left out whole rather than crowding out other ignored files. The agent's
-// `grep` / `glob` and the file watcher use the same cap.
+// left out whole rather than crowding out other ignored files. The file
+// watcher uses the same cap.
 const JUNK_FILE_NAMES: &[&str] = &[".DS_Store", "Thumbs.db", "desktop.ini"];
 
 /// Ignored files never listed: OS clutter, and `.env` / `.env.*` secrets,

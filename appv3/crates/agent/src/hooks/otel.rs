@@ -574,7 +574,7 @@ mod tests {
         let prev = RequestFingerprint::of("sys", &tools, &[ChatMessage::user("a"), ChatMessage::user("b")]);
         let edited = RequestFingerprint::of("sys v2", &tools, &[ChatMessage::user("a"), ChatMessage::user("b")]);
         assert_eq!(edited.change_since(&prev).as_deref(), Some("system"));
-        let more_tools = RequestFingerprint::of("sys", &[json!({"name": "read"}), json!({"name": "grep"})], &[ChatMessage::user("a"), ChatMessage::user("b")]);
+        let more_tools = RequestFingerprint::of("sys", &[json!({"name": "read"}), json!({"name": "shell"})], &[ChatMessage::user("a"), ChatMessage::user("b")]);
         assert_eq!(more_tools.change_since(&prev).as_deref(), Some("tools"));
         let rewritten = RequestFingerprint::of("sys", &tools, &[ChatMessage::user("a"), ChatMessage::user("B"), ChatMessage::user("c")]);
         assert_eq!(rewritten.change_since(&prev).as_deref(), Some("messages@1"));

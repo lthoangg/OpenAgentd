@@ -2,7 +2,7 @@
   "about": "The built-in tools by name, and the names they had before. tool_registry.rs is the source: a test there holds this file to it, and web/src/__tests__/api/tools-contract.test.ts holds the web client to this file.",
   "tools": [
     "skill", "todo", "schedule", "script",
-    "read", "grep", "glob", "patch", "shell", "web_search", "web_fetch",
+    "read", "patch", "shell", "web_search", "web_fetch",
     "mcp",
     "ask_user", "team", "plan", "update_goal", "browser",
     "secret"
@@ -16,5 +16,5 @@
     "submit_plan": "plan",
     "preview": "browser"
   },
-  "retired": ["lsp", "ask_lead", "generate_image", "generate_video"]
+  "retired": ["lsp", "ask_lead", "generate_image", "generate_video", "grep", "glob"]
 }

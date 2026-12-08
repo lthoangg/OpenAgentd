@@ -1,5 +1,5 @@
 //! `script`: run JavaScript / TypeScript that calls the agent's own tools
-//! (`await tools.grep({...})`), so a chain of calls costs one model round
+//! (`await tools.shell({...})`), so a chain of calls costs one model round
 //! trip and only what the script logs or returns reaches the context.
 //!
 //! The code runs in a fresh QuickJS sandbox (`appv3_jsplugin::script`) with
@@ -185,15 +185,10 @@ fn clip(s: &str, n: usize) -> String {
     }
 }
 
-/// What a nested call works on, in a few words (`"TODO" in crates/agent`).
+/// What a nested call works on, in a few words (`rg -n TODO crates/agent`).
 pub fn call_target(name: &str, args: &Value) -> String {
     let s = |k: &str| args.get(k).and_then(Value::as_str).filter(|v| !v.is_empty());
     let t = match name {
-        "grep" => match (s("pattern"), s("directory").filter(|d| *d != ".")) {
-            (Some(p), Some(d)) => format!("\"{p}\" in {d}"),
-            (Some(p), None) => format!("\"{p}\""),
-            _ => String::new(),
-        },
         "mcp" => {
             let action = s("action").unwrap_or("call");
             match (s("server"), s("tool"), s("query")) {
@@ -265,7 +260,7 @@ impl ImageCollector {
 }
 
 impl CallRecord {
-    /// The line in the result: `→ grep "TODO" · 41 ms · 11 lines`.
+    /// The line in the result: `→ shell rg -n TODO · 41 ms · 11 lines`.
     fn line(&self) -> String {
         let head = if self.target.is_empty() { format!("→ {}", self.name) } else { format!("→ {} {}", self.name, self.target) };
         match &self.end {
@@ -528,7 +523,7 @@ mod tests {
 
     #[test]
     fn targets_are_short() {
-        assert_eq!(call_target("grep", &json!({"pattern": "TODO", "directory": "crates/agent"})), "\"TODO\" in crates/agent");
+        assert_eq!(call_target("shell", &json!({"command": "rg -n TODO crates/agent"})), "rg -n TODO crates/agent");
         assert_eq!(call_target("mcp", &json!({"action": "call", "server": "github", "tool": "list_issues"})), "call github/list_issues");
         assert_eq!(call_target("read", &json!({"path": "a.txt"})), "a.txt");
         assert_eq!(call_target("todo", &json!({})), "");
@@ -540,7 +535,7 @@ mod tests {
         for (name, args) in [("script", json!({})), ("ask_user", json!({})), ("plan", json!({})), ("team", json!({})), ("update_goal", json!({}))] {
             assert!(refused_in_script(name, &args).is_some(), "{name}");
         }
-        assert!(refused_in_script("grep", &json!({})).is_none());
+        assert!(refused_in_script("shell", &json!({})).is_none());
     }
 
     #[test]
@@ -556,7 +551,7 @@ mod tests {
     #[test]
     fn the_result_lists_calls_then_output_then_the_error() {
         let calls = vec![
-            CallRecord { name: "glob".into(), target: "*.toml".into(), end: Some(CallEnd::Ok { ms: 8, size: "14 lines".into() }) },
+            CallRecord { name: "shell".into(), target: "ls *.toml".into(), end: Some(CallEnd::Ok { ms: 8, size: "14 lines".into() }) },
             CallRecord { name: "read".into(), target: "x".into(), end: Some(CallEnd::Failed { error: "File not found: x".into() }) },
             CallRecord { name: "mcp".into(), target: "call a/b".into(), end: None },
         ];
@@ -570,7 +565,7 @@ mod tests {
         let text = render(&o, &calls, Duration::from_millis(1800), None, 0, 0);
         assert!(
             text.starts_with(
-                "calls (3, 1.8 s):\n→ glob *.toml · 8 ms · 14 lines\n→ read x · error: File not found: x\n→ mcp call a/b · cancelled\noutput:\nhi\n42\nerror: stopped after 270 s"
+                "calls (3, 1.8 s):\n→ shell ls *.toml · 8 ms · 14 lines\n→ read x · error: File not found: x\n→ mcp call a/b · cancelled\noutput:\nhi\n42\nerror: stopped after 270 s"
             ),
             "{text}"
         );

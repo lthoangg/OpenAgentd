@@ -60,30 +60,6 @@ pub fn path_as_uri(p: &Path) -> String {
     out
 }
 
-/// `Path.from_uri()` (Python 3.13+), POSIX flavour.
-pub fn path_from_uri(uri: &str) -> Result<PathBuf, String> {
-    let repr = crate::py_repr_str(uri);
-    let Some(mut path) = uri.strip_prefix("file:") else {
-        return Err(format!("URI does not start with 'file:': {repr}"));
-    };
-    if let Some(rest) = path.strip_prefix("//localhost/") {
-        path = &path[path.len() - rest.len() - 1..];
-    } else if path.starts_with("//") {
-        let rest = &path[2..];
-        if rest.starts_with('/') {
-            path = rest;
-        } else {
-            return Err("file:// scheme is supported only on localhost".into());
-        }
-    }
-    let decoded = urlencoding::decode_binary(path.as_bytes());
-    let decoded = String::from_utf8_lossy(&decoded).into_owned();
-    if !decoded.starts_with('/') {
-        return Err(format!("URI is not absolute: {repr}"));
-    }
-    Ok(PathBuf::from(decoded))
-}
-
 #[derive(Default)]
 struct Inner {
     id: i64,

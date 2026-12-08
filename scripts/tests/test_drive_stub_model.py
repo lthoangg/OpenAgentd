@@ -114,21 +114,12 @@ READ_TOOL = {
 
 
 @pytest.mark.parametrize("protocol", PROTOCOLS)
-def test_the_grep_directive_becomes_a_grep_call_with_its_arguments(server: str, protocol: str) -> None:
-    prompt = 'drive:grep {"pattern": "needle", "context": 2}'
+def test_the_retired_directive_calls_a_tool_the_request_does_not_offer(server: str, protocol: str) -> None:
+    prompt = 'drive:retired grep {"pattern": "needle"}'
     body = user_turn(protocol, prompt)
-    body["tools"] = body["tools"] + [GREP_TOOL[protocol]]
-    assert stub.plan(protocol, body) == ("grep", '{"pattern": "needle", "context": 2}')
-    assert stub.plan(protocol, user_turn(protocol, prompt))[0] == "text"
+    assert stub.plan(protocol, body) == ("grep", '{"pattern": "needle"}')
     events = stream_events(post(server + PATHS[protocol], body))
-    assert tool_call(protocol, events) == ("grep", {"pattern": "needle", "context": 2})
-
-
-GREP_TOOL = {
-    "chat": {"type": "function", "function": {"name": "grep"}},
-    "responses": {"type": "function", "name": "grep"},
-    "messages": {"name": "grep", "input_schema": {}},
-}
+    assert tool_call(protocol, events) == ("grep", {"pattern": "needle"})
 
 
 @pytest.mark.parametrize("protocol", PROTOCOLS)

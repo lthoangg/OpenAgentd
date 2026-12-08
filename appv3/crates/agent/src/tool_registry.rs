@@ -71,8 +71,6 @@ pub static TOOLS: &[ToolEntry] = &[
     // Plan mode checks each nested call the script makes, like a direct one.
     ToolEntry { name: "script", plan_mode: true, offer: Offer::Always(|| Arc::new(crate::tools::script::ScriptTool)) },
     ToolEntry { name: "read", plan_mode: true, offer: Offer::Listed(|| Arc::new(appv3_tools::read::ReadTool)) },
-    ToolEntry { name: "grep", plan_mode: true, offer: Offer::Listed(|| Arc::new(appv3_tools::grep::GrepTool)) },
-    ToolEntry { name: "glob", plan_mode: true, offer: Offer::Listed(|| Arc::new(appv3_tools::glob::GlobTool)) },
     ToolEntry { name: "patch", plan_mode: true, offer: Offer::Listed(|| Arc::new(appv3_tools::patch::PatchTool)) },
     ToolEntry { name: "shell", plan_mode: true, offer: Offer::Listed(|| Arc::new(appv3_tools::shell::ShellTool)) },
     ToolEntry { name: "web_search", plan_mode: true, offer: Offer::Listed(|| Arc::new(appv3_tools::web_search::WebSearchTool)) },
@@ -177,7 +175,7 @@ mod tests {
     fn plan_mode_allows_the_tools_it_always_allowed() {
         let mut allowed: Vec<&str> = plan_mode_tools().collect();
         allowed.sort();
-        assert_eq!(allowed, ["ask_user", "browser", "glob", "grep", "mcp", "patch", "plan", "read", "script", "shell", "skill", "team", "web_fetch", "web_search"]);
+        assert_eq!(allowed, ["ask_user", "browser", "mcp", "patch", "plan", "read", "script", "shell", "skill", "team", "web_fetch", "web_search"]);
         assert!(!allowed_in_plan_mode("todo") && !allowed_in_plan_mode("some_custom_tool"));
     }
 
@@ -202,6 +200,6 @@ mod tests {
     /// list them, so the cached tools block is the one older releases sent.
     #[test]
     fn the_agent_holds_every_built_in_tool_in_a_fixed_order() {
-        assert_eq!(own_tool_names(), ["skill", "todo", "schedule", "script", "glob", "grep", "patch", "read", "shell", "web_fetch", "web_search"]);
+        assert_eq!(own_tool_names(), ["skill", "todo", "schedule", "script", "patch", "read", "shell", "web_fetch", "web_search"]);
     }
 }

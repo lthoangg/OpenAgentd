@@ -8,8 +8,6 @@
 pub mod arg_check;
 pub mod args;
 pub mod denied;
-pub mod glob;
-pub mod grep;
 pub mod ignores;
 pub mod jobs;
 pub mod lsp;
@@ -316,8 +314,8 @@ const TOOL_ALIASES: &[(&str, &str)] = &[
     ("ls", "read"),
     ("cat", "read"),
     ("view", "read"),
-    ("find", "glob"),
-    ("search", "grep"),
+    ("find", "shell"),
+    ("search", "shell"),
     ("todos", "todo"),
     ("todo_write", "todo"),
     ("load_skill", "skill"),
@@ -367,13 +365,23 @@ pub fn resolve_tool_alias(tools: &ToolSet, name: &str, raw_args: &str) -> Option
     fits.then_some(target)
 }
 
+/// Built-in tools that no longer exist, with what to do instead. Older
+/// sessions still call them from their history, and so do scripts.
+const REMOVED_TOOLS: &[(&str, &str)] = &[
+    ("grep", "search file contents with `shell` instead: `rg -n PATTERN DIR` (or `grep -rn`; `Select-String` in PowerShell)."),
+    ("glob", "find files with `shell` instead: `rg --files -g 'GLOB' DIR` (or `find`; `Get-ChildItem -Recurse` in PowerShell)."),
+];
+
 /// `Tool 'x' not found.`, plus the tool the model most likely meant and the
 /// ones it can call, so the next turn recovers instead of guessing again.
+/// A removed built-in says so and what replaces it.
 pub fn unknown_tool_message(tools: &ToolSet, name: &str) -> String {
     let names = tools.names();
-    let guess = intended_tool(tools, name);
-    let mut msg = format!("Tool '{name}' not found.");
-    if let Some(g) = guess {
+    let mut msg = match REMOVED_TOOLS.iter().find(|(n, _)| *n == name) {
+        Some((_, instead)) => format!("Tool '{name}' was removed: {instead}"),
+        None => format!("Tool '{name}' not found."),
+    };
+    if let Some(g) = intended_tool(tools, name).filter(|_| !msg.contains("was removed")) {
         msg.push_str(&format!(" Did you mean '{g}'?"));
     }
     if !names.is_empty() {
@@ -468,7 +476,7 @@ mod tests {
                 "t.list[].inner: no description".to_string(),
             ]
         );
-        assert!(schema_problems(&contract_definition("glob").unwrap()).is_empty());
+        assert!(schema_problems(&contract_definition("read").unwrap()).is_empty());
     }
 
     fn named(names: &[&str]) -> ToolSet {
@@ -504,6 +512,20 @@ mod tests {
         assert!(run("Read").await.contains("Did you mean 'read'?"));
         assert!(run("load_skill").await.contains("Did you mean 'skill'?"));
         assert_eq!(run("teleport").await, "Error: Tool 'teleport' not found. Available tools: read, shell, patch, todo, skill.");
+    }
+
+    /// `grep` and `glob` are gone; a call from an old session's history or a
+    /// script says so and names the shell command to use instead.
+    #[tokio::test]
+    async fn a_removed_tool_says_what_replaces_it() {
+        let set = named(&["read", "shell"]);
+        let d = tempfile::tempdir().unwrap();
+        let grep = execute(&set, &ctx(d.path()), "grep", r#"{"pattern": "x"}"#).await.unwrap().text;
+        assert!(grep.starts_with("Error: Tool 'grep' was removed: search file contents with `shell` instead: `rg -n"), "{grep}");
+        assert!(!grep.contains("Did you mean"), "{grep}");
+        let glob = execute(&set, &ctx(d.path()), "glob", "{}").await.unwrap().text;
+        assert!(glob.contains("was removed: find files with `shell` instead"), "{glob}");
+        assert!(glob.ends_with("Available tools: read, shell."), "{glob}");
     }
 
     fn real_tools() -> ToolSet {
@@ -580,16 +602,14 @@ mod tests {
             let c = c.clone();
             let tool: ToolRef = match tool {
                 "read" => Arc::new(read::ReadTool),
-                "grep" => Arc::new(grep::GrepTool),
-                _ => Arc::new(glob::GlobTool),
+                _ => unreachable!(),
             };
             async move { tool.run(&c, args).await.unwrap_err().to_string() }
         };
         let hint = "is an absolute path. Did you mean `oad-hint-DESIGN.md` (workspace-relative)?";
         assert!(call("read", serde_json::json!({"path": "/oad-hint-DESIGN.md"})).await.contains(hint));
         let dir_hint = "is an absolute path. Did you mean `oad-hint-web/src` (workspace-relative)?";
-        assert!(call("grep", serde_json::json!({"pattern": "x", "directory": "/oad-hint-web/src"})).await.contains(dir_hint));
-        assert!(call("glob", serde_json::json!({"pattern": "*", "directory": "/oad-hint-web/src"})).await.contains(dir_hint));
+        assert!(call("read", serde_json::json!({"path": "/oad-hint-web/src"})).await.contains(dir_hint));
         // Nothing in the workspace by that name: no hint. (Windows shows the
         // resolved `C:\…` path, so only the message shape is checked.)
         let missing = call("read", serde_json::json!({"path": "/oad-hint-missing.md"})).await;

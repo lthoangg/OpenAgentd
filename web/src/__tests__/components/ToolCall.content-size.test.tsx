@@ -37,18 +37,12 @@ describe('tool content is at least 12px', () => {
     expectContentSize(screen.getByText(/hi from the shell/))
   })
 
-  it('reads shell, file-list, file and generic result bodies at text-xs, with the status word and the count meta', () => {
+  it('reads shell, file and generic result bodies at text-xs, with the status word as meta', () => {
     const shell = render(<ToolResult toolName="shell" result={'[Succeeded]\n\nbuilt in 2s'} />)
     expectContentSize(screen.getByText(/built in 2s/))
     // The outcome is a status word: meta.
     expect(screen.getByText('exit 0').className).toContain('text-meta')
     shell.unmount()
-
-    const list = render(<ToolResult toolName="glob" result={'src/a.ts\nsrc/b.ts'} />)
-    expectContentSize(screen.getByText('src/a.ts'))
-    // The count is metadata: it keeps the meta size on desktop.
-    expect(screen.getByText('2 entries').className).toContain('md:text-meta')
-    list.unmount()
 
     const read = render(<ToolResult toolName="read" result={'const answer = 42'} />)
     expectContentSize(screen.getByText(/const answer = 42/))
@@ -99,13 +93,6 @@ describe('tool content is at least 12px', () => {
     expect(screen.getByText('No tasks')).toBeTruthy()
     empty.unmount()
 
-    const lsp = render(<ToolResult toolName="lsp" operation="find_references" result={'app/main.py:12:5 | print(answer())'} />)
-    expectContentSize(screen.getByText('print(answer())'))
-    expectContentSize(screen.getByText('app/main.py'))
-    lsp.unmount()
-
-    render(<ToolResult toolName="lsp" operation="find_references" result="No results." />)
-    expectContentSize(screen.getByText('No references found.'))
   })
 
   it('reads diagnostics and the scheduled-task table at text-xs', () => {

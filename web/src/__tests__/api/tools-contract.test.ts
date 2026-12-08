@@ -32,7 +32,7 @@ describe('built-in tools', () => {
     // Add a `name === '<tool>'` branch to ToolCall/display.tsx, or name the
     // tool's card in OWN_CARD above.
     expect(missing).toEqual([])
-    expect(contract.tools.length).toBeGreaterThanOrEqual(18)
+    expect(contract.tools.length).toBeGreaterThanOrEqual(10)
   })
 
   it('keeps no card entry for a tool the backend dropped', () => {
@@ -49,9 +49,10 @@ describe('built-in tools', () => {
   })
 
   it('still draws the rows of a retired tool in old sessions', () => {
-    // Image and video generation moved to the openagentd-media plugin: an old
-    // session's call shows as any other tool's row (the maintainer's call).
-    const generic = new Set(['generate_image', 'generate_video'])
+    // Image and video generation moved to the openagentd-media plugin, and
+    // search and the lsp tool moved to `shell`: an old session's call shows as
+    // any other tool's row (the maintainer's call).
+    const generic = new Set(['generate_image', 'generate_video', 'grep', 'glob', 'lsp'])
     expect(contract.retired.filter((tool) => !generic.has(tool) && !display.includes(`name === '${tool}'`))).toEqual([])
   })
 

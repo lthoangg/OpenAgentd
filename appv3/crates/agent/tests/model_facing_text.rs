@@ -284,7 +284,8 @@ async fn shell_and_team_text_steer_away_from_common_waste() {
             .map(String::from)
     };
     let shell = describe("shell").expect("a lead gets shell");
-    assert!(shell.contains("use read, grep, glob and patch rather than cat, sed -n, rg, find or scripted edits"), "{shell}");
+    assert!(shell.contains("To read or change a file, use read and patch rather than cat, sed -n or scripted edits"), "{shell}");
+    assert!(shell.contains("Search with `rg -n PATTERN DIR`"), "{shell}");
     // Without this line a model blocks in the foreground until the time
     // limit, or loops on `sleep N; tail log` while a background command runs.
     assert!(shell.contains("a message tells you when it exits, so do not poll with sleep"), "{shell}");

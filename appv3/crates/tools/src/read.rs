@@ -87,7 +87,7 @@ fn cap_for_context(text: &str, rel: &str) -> String {
     }
     let preview: String = text.chars().take(MAX_CONTEXT_CHARS).collect();
     format!(
-        "{}\n\n[read output truncated for LLM context: {rel} is {} characters; shown first {}. Use offset and limit to read a smaller line range, or grep to find the lines you need.]",
+        "{}\n\n[read output truncated for LLM context: {rel} is {} characters; shown first {}. Use offset and limit to read a smaller line range, or search with shell (`rg -n`) to find the lines you need.]",
         preview.trim_end(),
         thousands(n),
         thousands(MAX_CONTEXT_CHARS)
@@ -182,7 +182,11 @@ pub fn format_directory(resolved: &Path) -> std::io::Result<String> {
         .collect();
     let mut out = shown.join("\n");
     if entries.len() > MAX_DIR_ENTRIES {
-        out.push_str(&format!("\n\n[{} more entries not shown ({} in total). Use glob with a pattern to find specific files.]", entries.len() - MAX_DIR_ENTRIES, entries.len()));
+        out.push_str(&format!(
+            "\n\n[{} more entries not shown ({} in total). List specific files with shell (`rg --files -g GLOB`).]",
+            entries.len() - MAX_DIR_ENTRIES,
+            entries.len()
+        ));
     }
     Ok(out)
 }
@@ -452,7 +456,7 @@ mod tests {
         let big = "abcdefghi\n".repeat(MAX_CONTEXT_CHARS / 5);
         let out = cap_for_context(&big, "big.txt");
         assert!(out.starts_with("abcdefghi\n"), "{}", &out[..20]);
-        assert!(out.ends_with(&format!("[read output truncated for LLM context: big.txt is {} characters; shown first 50,000. Use offset and limit to read a smaller line range, or grep to find the lines you need.]", thousands(MAX_CONTEXT_CHARS * 2))));
+        assert!(out.ends_with(&format!("[read output truncated for LLM context: big.txt is {} characters; shown first 50,000. Use offset and limit to read a smaller line range, or search with shell (`rg -n`) to find the lines you need.]", thousands(MAX_CONTEXT_CHARS * 2))));
         assert_eq!(cap_for_context("small", "s"), "small");
     }
 
@@ -481,7 +485,10 @@ mod tests {
         assert_eq!(lines.len(), MAX_DIR_ENTRIES + 2, "entries, a blank line, the note");
         assert_eq!(lines[0], "[d] d00/");
         assert_eq!(lines[10], "[f] f0000  (0 bytes)");
-        assert_eq!(lines[MAX_DIR_ENTRIES + 1], format!("[100 more entries not shown ({} in total). Use glob with a pattern to find specific files.]", MAX_DIR_ENTRIES + 100));
+        assert_eq!(
+            lines[MAX_DIR_ENTRIES + 1],
+            format!("[100 more entries not shown ({} in total). List specific files with shell (`rg --files -g GLOB`).]", MAX_DIR_ENTRIES + 100)
+        );
     }
 
     #[test]

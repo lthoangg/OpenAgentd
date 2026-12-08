@@ -12,7 +12,7 @@ MCP.
 
 | Category | Tools |
 |---|---|
-| Filesystem | `read` (files + directory listings), `patch` (create/edit/delete/move), `glob`, `grep` |
+| Filesystem | `read` (files + directory listings), `patch` (create/edit/delete/move); search with `shell` (`rg`) `[v3.68.0]`; *(deprecated in v3.68.0: `shell` with `rg`)* `glob`, `grep` |
 | Shell | `shell` (supports `background=true` `[v2.0.0]`, which saves the output to a log and reports the exit, with `wait` for a result the session waits for `[v3.63.0]`; read-only in Plan mode `[v2.17.0]`) |
 | Web | `web_search`, `web_fetch` (fast HTML extraction via `trafilatura` `[v2.0.0]`) |
 | Generation | *(deprecated in v3.68.0: the `openagentd-media` plugin, set up under Settings → Plugins)* `generate_image`, `generate_video`; agent files that still list them load without them |
@@ -299,7 +299,7 @@ MCP.
   npm packages, a cross-surface install prompt (styled as a floating, non-blocking, draggable and minimizable notification card `[v2.12.0]`), and `agentd lsp` status/install
   commands. Managed tools live under the regeneratable cache and do not modify
   the user's project.
-- **Semantic LSP navigation** `[v1.133.0]` — coding agents can find definitions,
+- **Semantic LSP navigation** `[v1.133.0]` *(deprecated in v3.68.0: the unregistered `lsp` tool's code and its transcript rendering are gone; diagnostics after an edit stay)* — coding agents can find definitions,
   references, document symbols, and workspace symbols through the language server,
   using compact workspace-relative results instead of text search for code navigation.
   Results include a readable symbol kind (`Widget (class)`, `run (function)`) when the
@@ -372,7 +372,7 @@ MCP.
 - **Tool result offload** `[since v1.0]` — bulky tool outputs (large file
   reads, shell spills) move to `{OPENAGENTD_DATA_DIR}/sessions/{id}/.tool_results/` and the inspector
   links to them.
-- **`.gitignore`-aware file tools** `[v1.20.1, v1.131.3, v2.0.0, v3.14.0, v3.20.0, updated v3.63.0]` — `glob`, `grep`, and
+- **`.gitignore`-aware file tools** `[v1.20.1, v1.131.3, v2.0.0, v3.14.0, v3.20.0, updated v3.63.0]` *(the `glob` and `grep` parts are deprecated in v3.68.0; the workspace listings keep them)* — `glob`, `grep`, and
   workspace file browsing respect `.gitignore` and skip dependency and cache
   directories. Workspace file listings (file tagging, the command palette, the
   files sidebar) come from git itself in a git work tree, so tracked files no
@@ -403,7 +403,7 @@ MCP.
   `grep`'s `include` filter understands `{ts,tsx}` braces as `glob` does, and
   a filter that names no file (a comma list, a path) says nothing was
   searched instead of answering "No matches" `[v3.63.0]`.
-- **Search answers in one step** `[v3.63.0]` — `grep` takes `context` (0 to
+- **Search answers in one step** `[v3.63.0]` *(deprecated in v3.68.0: `grep` is gone; old rows render as plain tool rows)* — `grep` takes `context` (0 to
   50 lines), so a search returns the lines around each match and the agent
   no longer opens the file at that spot in a second call. A result cut at
   `max_results` ends with a note: how many lines match in all and which files
@@ -411,3 +411,9 @@ MCP.
   The search card in the transcript counts matches, shows the lines around
   them in a quieter colour with a rule between groups, and shows the note
   under the list.
+- **Search through `shell`** `[v3.68.0]` — the agent has no `grep` or
+  `glob` tool any more: it searches file contents with `rg -n` and lists files
+  with `rg --files -g` (or `grep` and `find`) through `shell`, as its
+  instructions and the `shell` description say. A call to `grep` or `glob`,
+  from an older session or a script, fails with a result naming the shell
+  command to use, and its row in an old transcript reads as any other tool's.

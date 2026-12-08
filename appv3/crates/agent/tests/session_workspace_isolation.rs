@@ -57,10 +57,10 @@ async fn tools_stay_in_the_session_workspace() {
     let mock = Arc::new(MockProvider::new(vec![
         // 1. a Code-mode continue.
         // `ls` runs in sh and PowerShell alike; the marker it lists names the cwd.
-        MockProvider::tool_calls(&[("c1", "shell", r#"{"command": "ls"}"#), ("g1", "glob", r#"{"pattern": "marker-*.txt", "directory": "."}"#)]),
+        MockProvider::tool_calls(&[("c1", "shell", r#"{"command": "ls"}"#), ("g1", "read", r#"{"path": "."}"#)]),
         MockProvider::text("done"),
         // 2. after a Plan → Code switch (what plan approval does).
-        MockProvider::tool_calls(&[("c2", "shell", r#"{"command": "ls"}"#), ("g2", "glob", r#"{"pattern": "marker-*.txt", "directory": "."}"#)]),
+        MockProvider::tool_calls(&[("c2", "shell", r#"{"command": "ls"}"#), ("g2", "read", r#"{"path": "."}"#)]),
         MockProvider::text("done"),
     ]));
     let provider: Arc<dyn LlmProvider> = mock.clone();
@@ -101,8 +101,8 @@ async fn tools_stay_in_the_session_workspace() {
     run().await;
     let ls = tool_result(&pool, &sid, "c1").await;
     assert!(ls.contains("marker-a.txt") && !ls.contains("marker-b.txt"), "shell ran outside a: {ls}");
-    let glob = tool_result(&pool, &sid, "g1").await;
-    assert!(glob.contains("marker-a.txt") && !glob.contains("marker-b.txt"), "glob searched outside a: {glob}");
+    let listing = tool_result(&pool, &sid, "g1").await;
+    assert!(listing.contains("marker-a.txt") && !listing.contains("marker-b.txt"), "read listed outside a: {listing}");
 
     // ── 2. Plan → Code, then resume ─────────────────────────────────────
     appv3_db::update_session(&pool, &sid, appv3_db::SessionUpdate { interaction_mode: Some("plan".into()), ..Default::default() }).await.unwrap();
@@ -112,6 +112,6 @@ async fn tools_stay_in_the_session_workspace() {
     assert_only_in(&sid, &ws_a);
     let ls = tool_result(&pool, &sid, "c2").await;
     assert!(ls.contains("marker-a.txt") && !ls.contains("marker-b.txt"), "shell ran outside a after the mode switch: {ls}");
-    let glob = tool_result(&pool, &sid, "g2").await;
-    assert!(glob.contains("marker-a.txt") && !glob.contains("marker-b.txt"), "glob searched outside a after the mode switch: {glob}");
+    let listing = tool_result(&pool, &sid, "g2").await;
+    assert!(listing.contains("marker-a.txt") && !listing.contains("marker-b.txt"), "read listed outside a after the mode switch: {listing}");
 }

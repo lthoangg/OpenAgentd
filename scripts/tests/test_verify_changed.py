@@ -140,3 +140,49 @@ def test_the_change_is_commits_since_the_base_plus_uncommitted_and_untracked_fil
     assert mod.default_base(tmp_path) == "origin/main"
     with pytest.raises(RuntimeError, match="no merge base with origin/main"):
         mod.changed_files(tmp_path, "origin/main")
+
+
+CRATES = {
+    "core": ("appv3-core", set()),
+    "db": ("appv3-db", {"appv3-core"}),
+    "agent": ("appv3-agent", {"appv3-core", "appv3-db"}),
+    "api": ("appv3-api", {"appv3-agent"}),
+    "terminal": ("appv3-terminal", {"appv3-core"}),
+}
+
+
+def test_a_crate_change_tests_that_crate_and_every_crate_that_depends_on_it():
+    assert mod.v3_packages(["appv3/crates/agent/src/lib.rs"], CRATES) == ["appv3-agent", "appv3-api"]
+    assert mod.v3_packages(["appv3/crates/db/tests/x.rs", "web/src/App.tsx"], CRATES) == ["appv3-agent", "appv3-api", "appv3-db"]
+    assert mod.v3_packages(["appv3/crates/terminal/src/pty.rs"], CRATES) == ["appv3-terminal"]
+
+
+def test_a_workspace_file_or_a_path_dependency_tests_every_crate():
+    assert mod.v3_packages(["appv3/Cargo.lock"], CRATES) is None
+    assert mod.v3_packages(["appv3/contract/tunnel.md"], CRATES) is None
+    assert mod.v3_packages(["native/cloud/src/lib.rs"], CRATES) is None
+    assert mod.v3_packages(["appv3/crates/new-crate/src/lib.rs"], CRATES) is None
+
+
+def test_the_real_workspace_maps_every_crate_folder_to_its_package():
+    crates = mod.workspace_crates(REPO_ROOT)
+    assert crates["agent"][0] == "appv3-agent"
+    assert "appv3-core" in crates["agent"][1]
+    assert mod.v3_packages(["appv3/crates/cli/src/main.rs"], crates) == ["appv3-cli"]
+
+
+def test_web_tests_follow_imports_unless_the_preload_or_a_non_source_file_changed():
+    preload = mod.preload_closure(REPO_ROOT)
+    assert "web/src/__tests__/setup.ts" in preload
+    assert "web/src/utils/machine.ts" in preload
+    assert mod.web_tests_changed_only(["web/src/lib/utils.ts", "appv3/crates/api/src/lib.rs"], REPO_ROOT)
+    assert not mod.web_tests_changed_only(["web/src/utils/machine.ts"], REPO_ROOT)
+    assert not mod.web_tests_changed_only(["web/package.json"], REPO_ROOT)
+    assert not mod.web_tests_changed_only(["web/src/lib/utils.ts", "web/bunfig.toml"], REPO_ROOT)
+
+
+def test_tests_that_read_files_from_disk_always_run():
+    disk = mod.disk_reading_tests(REPO_ROOT)
+    assert "src/__tests__/design-lint.test.ts" in disk
+    assert "src/__tests__/api/sse-contract.test.ts" in disk
+    assert all(path.startswith("src/__tests__/") for path in disk)

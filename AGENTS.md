@@ -165,7 +165,8 @@ since the upstream branch (`python3 scripts/verify_changed.py --list` prints
 them without running). The targets:
 
 ```bash
-make verify-changed # verify-quick, then the targets the changed paths select
+make verify-changed # verify-quick, then the targets the changed paths select, testing only the changed
+                    # appv3 crates and their dependents and the web tests that import a changed file
 make verify-quick   # seconds: guardrails, secret scan, portable tests, docs, versions, cargo fmt, web lint + types
 make guardrails     # about a second: crate and web layers, unsafe policy, folder width, file sizes, Tauri command ACL
 make verify-v3       # v3 Rust: cargo fmt check, clippy -D warnings, tests (cargo nextest)

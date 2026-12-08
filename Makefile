@@ -27,10 +27,13 @@ dev: kill-dev-ports ## Start the v3 backend (:8000) and Vite (:5173) together; P
 build-v3: ## Build optimized OpenAgentd v3 release binary
 	cargo build --release --manifest-path appv3/Cargo.toml -p appv3-cli
 
+# verify_changed.py narrows these to the changed crates and their dependents.
+V3_PACKAGES ?= --workspace
+
 verify-v3: fmt-v3 ## Check and test all appv3 Rust crates
-	cargo clippy --manifest-path appv3/Cargo.toml --all-targets --locked -- -D warnings
+	cargo clippy --manifest-path appv3/Cargo.toml $(V3_PACKAGES) --all-targets --locked -- -D warnings
 	@cargo nextest --version >/dev/null 2>&1 || { echo "error: cargo-nextest not found; install it with 'cargo install cargo-nextest --locked' or 'brew install cargo-nextest'"; exit 1; }
-	cargo nextest run --manifest-path appv3/Cargo.toml --all-targets --locked
+	cargo nextest run --manifest-path appv3/Cargo.toml $(V3_PACKAGES) --all-targets --locked
 
 kill-dev-ports: ## Stop processes listening on this checkout's dev ports (PORT, WEB_PORT)
 	@command -v lsof >/dev/null 2>&1 || { echo "error: 'lsof' not found"; exit 1; }
@@ -105,8 +108,15 @@ verify-signing: $(SCRIPTS_VENV)/bin/python ## Test the macOS release signing scr
 	$(SCRIPTS_VENV)/bin/python -m pip install -q --disable-pip-version-check pytest
 	$(SCRIPTS_VENV)/bin/python -m pytest scripts/tests/test_sign_macos_release.py -q
 
+# verify_changed.py narrows WEB_TESTS to the tests Bun's --changed picks,
+# and lists the tests that read files from disk (Bun cannot see those
+# dependencies) in WEB_DISK_TESTS.
+WEB_TESTS ?=
+WEB_DISK_TESTS ?=
+
 verify-web: web-static ## Lint, type-check, and test the web frontend
-	cd web && bun test --parallel
+	cd web && bun test --parallel $(WEB_TESTS)
+	$(if $(strip $(WEB_DISK_TESTS)),cd web && bun test --parallel $(WEB_DISK_TESTS))
 
 verify-docs: ## Validate documentation links, metadata, and repository references
 	python3 scripts/validate_docs.py

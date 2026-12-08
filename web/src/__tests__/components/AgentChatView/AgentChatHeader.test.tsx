@@ -424,20 +424,17 @@ describe('AgentChatHeader: uncommitted changes', () => {
     return render(<AgentChatHeader {...props} />, { wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider> })
   }
 
-  it('counts them on the canvas button while the canvas is hidden, and in the line', async () => {
-    const onOpenChanges = mock(() => {})
-    const { container } = renderWithChanges(3, { onOpenChanges })
+  it('counts them on the canvas button while the canvas is hidden, and not in the title line', () => {
+    const { container } = renderWithChanges(3)
     const canvas = screen.getByRole('button', { name: 'Canvas' })
     expect(canvas).toHaveAttribute('aria-description', '3 changed files')
     expect(container.querySelector('[data-canvas-change-count]')).toHaveTextContent('3')
-    await userEvent.click(screen.getByRole('button', { name: '3 changed files: open Changes' }))
-    expect(onOpenChanges).toHaveBeenCalledTimes(1)
+    expect(container.querySelector('[data-header-crumb]')).not.toHaveTextContent('changed')
   })
 
   it('drops the count from the button while the canvas shows, and with nothing changed', () => {
     const open = renderWithChanges(3, { workspacePanel: 'changed' })
     expect(open.container.querySelector('[data-canvas-change-count]')).toBeNull()
-    expect(open.container.querySelector('[data-header-crumb]')).toHaveTextContent('3 changed')
     open.unmount()
     const clean = renderWithChanges(0)
     expect(clean.container.querySelector('[data-canvas-change-count]')).toBeNull()

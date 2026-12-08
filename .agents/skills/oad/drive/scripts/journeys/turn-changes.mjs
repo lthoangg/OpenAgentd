@@ -1,8 +1,7 @@
 // A turn that changed files through `shell` or `script` lists them under
 // its reply ("N files changed"), from the workspace on disk, and each opens
 // its diff in the canvas. While the canvas is hidden, its button counts the
-// uncommitted files, and the desktop header line ends on "N changed", which
-// opens Changes. The list survives a reload.
+// uncommitted files; the header line does not. The list survives a reload.
 // Feature notes: ../../features/turn-changes.md
 import { readFileSync } from "node:fs"
 
@@ -24,15 +23,15 @@ export default async function turnChanges({ page, expect, step, phone, newSessio
     await expect(filesButton("1 file changed, 2 lines added")).toBeVisible()
   })
 
-  await step("the canvas button and the header count the uncommitted files", async () => {
+  await step("the canvas button counts the uncommitted files, and the header line does not", async () => {
     const total = await uncommitted()
     expect(total).toBeGreaterThan(0)
+    await expect(page.getByRole("button", { name: /open Changes$/ })).toHaveCount(0)
     if (phone) {
       await expect(canvasButton).toContainText(String(Math.min(total, 9) === total ? total : "9+"))
       return
     }
     await expect(canvasButton).toHaveAttribute("aria-description", files(total))
-    await expect(page.getByRole("button", { name: `${files(total)}: open Changes`, exact: true })).toBeVisible()
   })
 
   await step("a script that writes through patch lists its file too", async () => {
@@ -56,14 +55,5 @@ export default async function turnChanges({ page, expect, step, phone, newSessio
     await open(`/${id}`)
     await expect(filesButton("1 file changed, 2 lines added")).toBeVisible()
     await expect(filesButton("1 file changed, 1 line added")).toBeVisible()
-  })
-
-  await step("the header's count opens Changes", async () => {
-    if (phone) return
-    const total = await uncommitted()
-    const canvas = page.getByRole("complementary", { name: "Canvas" })
-    if (await canvas.isVisible()) await canvasButton.click()
-    await page.getByRole("button", { name: `${files(total)}: open Changes`, exact: true }).click()
-    await expect(page.getByRole("complementary", { name: "Canvas" }).getByRole("region", { name: "Changes" })).toBeVisible()
   })
 }

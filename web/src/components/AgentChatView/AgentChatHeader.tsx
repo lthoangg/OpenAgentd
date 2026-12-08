@@ -69,8 +69,6 @@ interface AgentChatHeaderProps {
   sessionId: string | null
   workspacePanel: null | 'changed' | 'files'
   onWorkspaceFiles: () => void
-  /** Opens the Changes tab: the header's "3 changed" does. */
-  onOpenChanges?: () => void
   /** Optional plugin status chips rendered beside the topbar actions. */
   pluginStatus?: ReactNode
 }
@@ -283,7 +281,6 @@ export const AgentChatHeader = memo(function AgentChatHeader({
   sessionId,
   workspacePanel,
   onWorkspaceFiles,
-  onOpenChanges,
   pluginStatus,
 }: AgentChatHeaderProps) {
   const platform = usePlatform()
@@ -302,8 +299,7 @@ export const AgentChatHeader = memo(function AgentChatHeader({
   const workspaceTooltip = isChatWorkspace ? workspaceName : workspace
   const dockOpen = workspacePanel !== null
   const sidebarShortcut = shortcutLabel(APP_SHORTCUTS.sidebar, os)
-  // The Changes tab's count: on the canvas button while the canvas is hidden,
-  // and as "3 changed" in the desktop line.
+  // The Changes tab's count, on the canvas button while the canvas is hidden.
   const changeCount = useWorkspaceChangeCount(workspace, isChatWorkspace)
 
   const leadButtons = (
@@ -377,8 +373,6 @@ export const AgentChatHeader = memo(function AgentChatHeader({
                 onOpenParent={onOpenParent}
                 sentFrom={sentFrom}
                 onOpenSession={onOpenSession}
-                changeCount={changeCount}
-                onOpenChanges={onOpenChanges}
               />
             ) : null}
           </div>

@@ -541,7 +541,6 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
       sessionId={sessionIdState}
       workspacePanel={workspacePanel}
       onWorkspaceFiles={handleWorkspaceFiles}
-      onOpenChanges={workspace && canOpenGit ? handleOpenGit : undefined}
       pluginStatus={<PluginStatusChips workspace={workspace ?? null} sessionId={sessionIdState ?? null} />}
     />
   )

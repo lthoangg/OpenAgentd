@@ -17,16 +17,14 @@ never knows less than the Changes tab.
 - The canvas button: while the canvas is hidden, a count of the uncommitted
   files (the Changes tab's own query, `git-diff/files`), with the tip "Show
   canvas (⌘D) · 3 changed files". A phone's Canvas button carries the count too.
-- The desktop header line: `demo · title · main · 3 changed`; "3 changed"
-  opens the Changes tab. Left out in a clean tree and outside git.
+- The desktop header line does not count them: `demo · title · main`.
 - The count refreshes when a turn ends and when the workspace's files change.
 
 ## How to get to it (user POV)
 
 - Ask the agent to change a file in a git workspace. When the turn ends, its
   footer shows the file count; tap it for the list.
-- With the canvas hidden, look at the Canvas button (top right) and, on a
-  desktop, the end of the header line.
+- With the canvas hidden, look at the Canvas button (top right).
 
 ## Driving it with Playwright
 

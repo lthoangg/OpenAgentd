@@ -4,6 +4,7 @@
  * (and on a phone's Plan tab, a row of its own above its compact deck). The
  * count is the review's, so a change here is what ⌘⇧↵ sends too.
  */
+import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
 import { MAX_GOAL_TURNS, type PlanDecision } from './usePlanDecision'
 
@@ -21,7 +22,7 @@ export function KeepGoingTurns({
   return (
     <label className={cn('flex min-w-0 items-center gap-1 text-meta text-(--color-text-muted)', className)}>
       Keep going for
-      <input
+      <Input
         type="number"
         inputMode="numeric"
         min={1}
@@ -33,7 +34,9 @@ export function KeepGoingTurns({
         onChange={(event) => decision.setTurnsText(event.target.value)}
         onFocus={() => onTurnsFocusChange?.(true)}
         onBlur={() => onTurnsFocusChange?.(false)}
-        className="h-6 w-14 rounded-md border border-(--color-border) bg-(--bg-page) px-1.5 text-right font-mono text-meta text-(--color-text) outline-none focus:border-(--color-text-subtle) aria-invalid:border-(--color-error) pointer-coarse:h-9"
+        compact
+        fullWidth={false}
+        className="w-14 text-right font-mono"
       />
       turns
     </label>

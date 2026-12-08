@@ -18,9 +18,12 @@ type InputProps = ComponentPropsWithRef<'input'> & {
   /** Fill the row (default). `false` leaves the width to the caller's class (a
    *  number field's `w-20`): `cn` does not merge, so w-full would fight it. */
   fullWidth?: boolean
+  /** A 24px field for a number inside a sentence ("Keep going for [3] turns");
+   *  36px on touch. Its own padding and size, so nothing needs overriding. */
+  compact?: boolean
 }
 
-function Input({ className, ref, fullWidth = true, ...props }: InputProps) {
+function Input({ className, ref, fullWidth = true, compact = false, ...props }: InputProps) {
   const inner = useRef<HTMLInputElement | null>(null)
   const setRefs = useCallback((node: HTMLInputElement | null) => {
     inner.current = node
@@ -48,7 +51,8 @@ function Input({ className, ref, fullWidth = true, ...props }: InputProps) {
         // Surface
         'border-(--color-border) bg-(--bg-input)',
         // Typography
-        'px-2.5 py-1.5 text-xs text-(--color-text)',
+        compact ? 'h-6 px-1.5 py-0 text-meta pointer-coarse:h-9' : 'px-2.5 py-1.5 text-xs',
+        'text-(--color-text)',
         // Placeholder
         'placeholder:text-(--color-text-muted)',
         // Interaction

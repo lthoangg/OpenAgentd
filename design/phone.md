@@ -47,8 +47,8 @@ Back at a time.
 
 - **Computers** (`/servers`, `components/phone/ServersScreen`, loaded lazily)
   is the bottom level: a large **Computers** title over one list, the
-  account's computers and those added by address together, the same list as
-  Settings → Server (`AppBackendPanel`). The row in use offers
+  account's computers and those added by address together. Settings splits
+  them: Local servers (`AppBackendPanel`) and Account devices. The row in use offers
   **Sessions ›** back up to its list; **Use** on another switches the app to
   it and lands on that computer's Sessions. While a computer answers, a swipe
   left anywhere on Computers pulls Sessions in (the reverse of Back); with

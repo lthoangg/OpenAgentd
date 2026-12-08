@@ -112,7 +112,7 @@ Menus):
   `scroll-y`. Every scroller goes up and down only; long lines wrap.
 - **Global shortcuts** (Show OpenAgentd, Next session that needs you) are
   off until "Global Shortcuts" is ticked in the OpenAgentd menu.
-- **Open at login** is one switch (Settings → Desktop → Startup), off until
+- **Open at login** is one switch (Settings → Desktop app → Startup), off until
   turned on. The app then starts in the background when you sign in to the
   computer: the backend, the tray, the notch and the pet, and no window.
   Scheduled tasks run and the account's other devices can reach the

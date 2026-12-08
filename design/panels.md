@@ -65,8 +65,9 @@ primitives in `components/ui/`:
   `CAN_ADD_DEVICES`, `CANT_ADD_DEVICES`, `JOINING_COPY`); the phone shell's
   own messages in `mobile/src-tauri/src/cloud.rs` match them. The account
   site (account.openagentd.dev) uses the same glossary. Remote control has
-  one home per platform: a section of Settings → Devices on the desktop,
-  the account sheet on the phone's Computers screen.
+  one home per platform: Settings → Account devices on the desktop (under
+  the Remote control heading, beside Local servers), the account sheet on
+  the phone's Computers screen.
 
   | Instead of | Say |
   |---|---|
@@ -110,13 +111,19 @@ Settings adds its own shell on top:
   and right-aligned actions) and a `max-w-3xl` body column with `px-4
   md:px-8` insets (`SettingsPage`, `PAGE_BODY`). The save bar spans the
   pane, with its words and buttons in that same column.
-- **Pages.** General, Models & keys, Agent and Devices; then the
-  **Extensions** group, a sidebar label over Skills, Connectors and Plugins
-  (each its own page, no filter between them); About apart at the bottom.
-  A page under one of them (Tools, Memory and Chats under Agent) opens with
-  a "‹ {parent}" Back, quiet and small; on a phone the overlay header's
-  Back does it. A sentence that names a page uses its sidebar name and
-  opens it (`SettingsPageLink`).
+- **Pages.** Every page is a row of the sidebar, under a heading for what
+  it is about; no page is a list of links to others. **General**:
+  Appearance, Chat, and Desktop app in the desktop app. **Agent**: Models
+  & keys, Tools, Web search, Memory, Chats, Workspaces. **Remote control**:
+  Local servers (this computer, the ones added by address, the local
+  network) and Account devices (the account's computers and phones; shown
+  where the server has the account, and always in the desktop and phone
+  apps). **Extensions**: Skills, Connectors, Plugins. About sits apart at
+  the bottom. The phone's Settings list has the same headings and rows.
+  Only an editor (a skill, a connector) opens with Back to its list. A
+  sentence that names a page uses its sidebar name and opens it
+  (`SettingsPageLink`); a path names the heading too ("Agent → Web
+  search", `pagePath`).
 - **Header.** The overlay header (`OverlayHeader`), its strip a window
   drag in the desktop app as the chat header is (`useTauriDrag`); in dark
   mode it is `bg-page` with no bottom line, so it reads as the card's top.
@@ -159,9 +166,10 @@ Settings adds its own shell on top:
 - **Long lists are rows, not cards.** Models is one bordered list of
   rows (name, a subline such as "API key · 1 key · 13 models", a status
   chip); a row opens in place. Secondary row actions go in a "More" menu.
-- **Devices.** The same `AppBackendPanel` appears in Settings → Devices and
-  as the Server dialog. The dialog is used before the app is ready, from the
-  footer health dot, and for scanned connect links.
+- **Local servers.** The same `AppBackendPanel` appears in Settings →
+  Local servers and as the Computers dialog (with the account's computers
+  added). The dialog is used before the app is ready, from the footer
+  health dot, and for scanned connect links.
 
 ## Scheduled tasks
 

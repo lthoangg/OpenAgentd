@@ -435,7 +435,6 @@ export function WorkspacePanel({
       commits={commits}
       status={workspaceStatus.data}
       onRefresh={handleRefresh}
-      openCommitTab={openCommitPreview}
       onCommitActions={openCommitActions}
       onFileActions={openFileActions}
     />

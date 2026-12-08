@@ -285,9 +285,10 @@ describe('Review dock Changes list', () => {
 describe('Review dock commit tabs', () => {
   it('opens a commit as a tab with its header and file patches', async () => {
     const user = userEvent.setup()
-    await renderPanel(undefined, 'Open commit aaaaaaa in tab', 'history')
+    await renderPanel(undefined, /docs: refresh readme/, 'history')
 
-    await user.click(screen.getByRole('button', { name: 'Open commit aaaaaaa in tab' }))
+    fireEvent.contextMenu(screen.getByRole('button', { name: /docs: refresh readme/ }))
+    await user.click(await screen.findByRole('menuitem', { name: /Open in tab/ }))
 
     const commitTab = await screen.findByRole('button', { name: 'Commit aaaaaaa' })
     expect(commitTab.getAttribute('aria-current')).toBe('true')
@@ -298,16 +299,6 @@ describe('Review dock commit tabs', () => {
     expect(screen.getByRole('button', { name: /README\.md/ }).getAttribute('aria-expanded')).toBe('true')
   })
 
-  it('offers "Open in tab" from the desktop commit context menu', async () => {
-    const user = userEvent.setup()
-    await renderPanel(undefined, 'Open commit aaaaaaa in tab', 'history')
-
-    const row = (await screen.findByText('docs: refresh readme')).closest('button')!
-    fireEvent.contextMenu(row)
-    await user.click(await screen.findByRole('menuitem', { name: /Open in tab/ }))
-
-    expect(await screen.findByRole('button', { name: 'Commit aaaaaaa' })).toBeTruthy()
-  })
 })
 
 describe('Git view toolbar', () => {

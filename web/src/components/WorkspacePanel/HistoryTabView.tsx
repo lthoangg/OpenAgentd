@@ -27,7 +27,6 @@ export function HistoryTabView({
   commits,
   status,
   onRefresh,
-  openCommitTab,
   onCommitActions,
   onFileActions,
 }: {
@@ -41,7 +40,6 @@ export function HistoryTabView({
   commits: GitCommit[]
   status: WorkspaceStatusResponse | undefined
   onRefresh: () => void
-  openCommitTab: (commit: GitCommit) => void
   onCommitActions: CommitHistorySubPanelProps['onCommitActions']
   onFileActions: CommitHistorySubPanelProps['onFileActions']
 }) {
@@ -125,7 +123,6 @@ export function HistoryTabView({
           commitChangedFiles={commitChangedFiles}
           commitDiffSections={commitDiffSections}
           commitsScrollRef={commitsScrollRef}
-          openCommitTab={openCommitTab}
           mobile={mobile}
           onCommitActions={onCommitActions}
           onFileActions={onFileActions}

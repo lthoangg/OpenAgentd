@@ -43,7 +43,6 @@ const base: Omit<Props, 'commits'> = {
   commitChangedFiles: [],
   commitDiffSections: new Map(),
   commitsScrollRef: { current: null },
-  openCommitTab: noop,
   mobile: true,
   onCommitActions: noop,
   onFileActions: noop,

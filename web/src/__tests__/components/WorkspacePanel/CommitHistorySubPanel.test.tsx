@@ -31,7 +31,6 @@ function renderPanel(overrides: Partial<CommitHistorySubPanelProps> = {}) {
     commitChangedFiles: [],
     commitDiffSections: new Map(),
     commitsScrollRef: { current: null },
-    openCommitTab: noop,
     mobile: true,
     onCommitActions: noop,
     onFileActions: noop,
@@ -56,6 +55,15 @@ describe('CommitHistorySubPanel commit row', () => {
   it('draws ref labels as soft fills, with no border', () => {
     renderPanel()
     expect(screen.getByText('origin/main').className).not.toMatch(/(^|\s)border(-\w+)?(\s|$)/)
+  })
+
+  // "Open in tab" lives in the row's menu (right-click, ⇧F10); the row has no
+  // hover button for it.
+  it('is one button on the desktop, with no hover action beside it', () => {
+    renderPanel({ mobile: false })
+    const row = screen.getByRole('listitem')
+    expect(row.querySelectorAll('button')).toHaveLength(1)
+    expect(screen.queryByRole('button', { name: /in tab/ })).toBeNull()
   })
 })
 

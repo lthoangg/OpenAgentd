@@ -1,11 +1,11 @@
 import { memo, useEffect, useRef } from 'react'
 import { flushSync } from 'react-dom'
-import { ExternalLink, GitCommitHorizontal } from 'lucide-react'
+import { GitCommitHorizontal } from 'lucide-react'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { LongPressButton } from '@/components/ui/long-press-button'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
-import { ROW_ACTION, listRowSurface } from '@/components/ui/list-row'
+import { listRowSurface } from '@/components/ui/list-row'
 import { isMenuKey, menuPointFor } from '@/lib/focus/item-keys'
 import { cn } from '@/lib/utils'
 import type { GitCommit } from '@/api/types'
@@ -53,7 +53,6 @@ export interface CommitHistorySubPanelProps {
   commitChangedFiles: ChangedFileInfo[]
   commitDiffSections: Map<string, DiffFileSection>
   commitsScrollRef: React.RefObject<HTMLDivElement | null>
-  openCommitTab: (commit: GitCommit) => void
   mobile?: boolean
   /** Opens a commit's actions: at the pointer, or (with no point) a phone's sheet. */
   onCommitActions: (commit: CommitTarget, at?: Point) => void
@@ -73,7 +72,6 @@ function CommitHistorySubPanelView({
   commitChangedFiles,
   commitDiffSections,
   commitsScrollRef,
-  openCommitTab,
   mobile = false,
   onCommitActions,
   onFileActions,
@@ -136,7 +134,6 @@ function CommitHistorySubPanelView({
               commit={commit}
               mobile={mobile}
               commitsScrollRef={commitsScrollRef}
-              openCommitTab={openCommitTab}
               setExpandedCommitSha={setExpandedCommitSha}
               setExpandedCommitFiles={setExpandedCommitFiles}
               onCommitActions={onCommitActions}
@@ -186,7 +183,6 @@ interface CommitRowProps {
   /** The open commit's changes; null on a closed row. */
   detail: React.ReactNode
   commitsScrollRef: React.RefObject<HTMLDivElement | null>
-  openCommitTab: (commit: GitCommit) => void
   setExpandedCommitSha: CommitHistorySubPanelProps['setExpandedCommitSha']
   setExpandedCommitFiles: CommitHistorySubPanelProps['setExpandedCommitFiles']
   onCommitActions: CommitHistorySubPanelProps['onCommitActions']
@@ -203,7 +199,6 @@ const CommitRow = memo(function CommitRow({
   mobile,
   detail,
   commitsScrollRef,
-  openCommitTab,
   setExpandedCommitSha,
   setExpandedCommitFiles,
   onCommitActions,
@@ -231,7 +226,8 @@ const CommitRow = memo(function CommitRow({
 
   return (
     <li data-commit-sha={commit.sha} className={cn(isExpanded && 'bg-(--bg-card)')}>
-      <div className={cn('group/row flex items-center transition-colors duration-(--motion-instant)', listRowSurface())}>
+      {/* "Open in tab" is in the row's menu (right-click, ⇧F10, a phone's long press). */}
+      <div className={cn('flex items-center transition-colors duration-(--motion-instant)', listRowSurface())}>
         <LongPressButton
           type="button"
           aria-expanded={isExpanded}
@@ -279,19 +275,6 @@ const CommitRow = memo(function CommitRow({
             <span className="ml-auto shrink-0">{formatCommitTime(commit.timestamp)}</span>
           </span>
         </LongPressButton>
-        {!mobile && (
-          <div className="hidden shrink-0 pr-2 md:group-hover/row:flex md:group-focus-within/row:flex">
-            <button
-              type="button"
-              onClick={() => openCommitTab(commit)}
-              className={ROW_ACTION}
-              aria-label={`Open commit ${commit.short_sha} in tab`}
-              title="Open in tab"
-            >
-              <ExternalLink size={12} aria-hidden="true" />
-            </button>
-          </div>
-        )}
       </div>
 
       {isExpanded && (

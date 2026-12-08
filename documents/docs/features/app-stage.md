@@ -86,7 +86,9 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
   upstream. `⌘⇧G` / `Ctrl+Shift+G` and **Open Changes** in `⌘K` open
   Changes, **Open History** in `⌘K` opens History, and the launcher and
   **+** list both. A tab's menu has **Show in Changes** (was Reveal in
-  Git), and a Git tab a chat remembered opens as Changes.
+  Git), and a Git tab a chat remembered opens as Changes. A History row
+  has no hover button: **Open in tab** is on its right-click and
+  long-press menu.
 - **A tab strip that says what it holds** `[v3.68.0]` — the Changes tab
   carries its count (**Changes 3**). When the tabs do not fit, the cut edge
   of the strip fades instead of ending a tab mid-word, and the tab list

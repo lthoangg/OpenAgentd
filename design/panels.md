@@ -110,11 +110,16 @@ Settings adds its own shell on top:
   and right-aligned actions) and a `max-w-3xl` body column with `px-4
   md:px-8` insets (`SettingsPage`, `PAGE_BODY`). The save bar spans the
   pane, with its words and buttons in that same column.
-- **Pages.** Six pages (General, Models & keys, Extensions, Agent, Devices,
-  About). A page under one of them (Tools, Memory and Chats under Agent;
-  Plugins under Extensions) opens with a "‹ {parent}" Back, quiet and
-  small; on a phone the overlay header's Back does it. A sentence that names
-  a page uses its sidebar name and opens it (`SettingsPageLink`).
+- **Pages.** General, Models & keys, Agent and Devices; then the
+  **Extensions** group, a sidebar label over Skills, Connectors and Plugins
+  (each its own page, no filter between them); About apart at the bottom.
+  A page under one of them (Tools, Memory and Chats under Agent) opens with
+  a "‹ {parent}" Back, quiet and small; on a phone the overlay header's
+  Back does it. A sentence that names a page uses its sidebar name and
+  opens it (`SettingsPageLink`).
+- **Header.** The overlay header (`OverlayHeader`), its strip a window
+  drag in the desktop app as the chat header is (`useTauriDrag`); in dark
+  mode it is `bg-page` with no bottom line, so it reads as the card's top.
 - **Rows.** A row that opens a page is a `PanelLinkRow`: label, hint, a
   count on the right, then a chevron (the external-link mark for a page
   outside the app). A right-hand chevron always means "opens a page". A row

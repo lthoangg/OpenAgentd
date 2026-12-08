@@ -535,7 +535,7 @@ export function pluginNoticeText(data: PluginsResponse): { key: string; descript
   }
 }
 
-/** The heads-up toast, with a button that opens Extensions → Plugins. */
+/** The heads-up toast, with a button that opens Settings → Plugins. */
 export function pluginNoticeToast(description: string): Omit<Toast, 'id'> {
   return {
     tone: 'info',

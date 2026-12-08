@@ -9,7 +9,7 @@ Journey: [`cli.mjs`](../scripts/journeys/cli.mjs).
   without a reload, and the stored prompt carries `extra.one_shot_run`.
 - A run to a session whose turn is still running is refused ("busy with
   another turn") and nothing is queued.
-- `agentd mcp add` / `remove` change the list in Settings → Extensions
+- `agentd mcp add` / `remove` change the list in Settings → Connectors
   (region "MCP servers").
 - `agentd schedule pause` / `resume` / `rm`: a paused task's row in the
   Automations tab reads paused, and its next run again when resumed.
@@ -17,7 +17,7 @@ Journey: [`cli.mjs`](../scripts/journeys/cli.mjs).
 ## How to get to it (user POV)
 
 - A terminal with this install's server running (`agentd server start`).
-- The app: any session; Settings → Extensions; the canvas "+" →
+- The app: any session; Settings → Connectors; the canvas "+" →
   Automations.
 
 ## Driving it with Playwright

@@ -7,12 +7,12 @@ MCP servers a repository ships in `<project>/.agents/mcp.json`, approved once pe
 - The composer's "+" menu lists the workspace's servers; the status line under the name reads "Needs approval · from this workspace" with **Allow**, then "Ready · N tools · from this workspace" with **Revoke**.
 - Allow starts the server for that workspace only; the agent reaches it by its plain name through `mcp`.
 - A changed entry needs approval again; deleting the file stops its servers.
-- Settings → Extensions lists the open workspace's servers; their editor says "from this workspace" and is read-only with Allow/Revoke.
+- Settings → Connectors lists the open workspace's servers; their editor says "from this workspace" and is read-only with Allow/Revoke.
 - When the agent searches or calls an unapproved one, a confirm card asks (covered by `appv3/crates/mcp/tests/project_servers.rs`, not this journey).
 
 ## How to get to it (user POV)
 
-- **Desktop:** the "+" in the message box → Connectors section. Settings → Extensions.
+- **Desktop:** the "+" in the message box → Connectors section. Settings → Connectors.
 - **Phone:** the "+" → Connectors (a page of its own in the sheet).
 
 ## Driving it with Playwright

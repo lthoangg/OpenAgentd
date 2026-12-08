@@ -95,14 +95,17 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
   strip's ⋯ menu, which held only Refresh, is gone. Terminal tabs are named
   in the same type as the other views; only file names and commits are
   set in mono.
-- **Settings in six pages** `[v3.68.0]` — General, Models & keys (with the
-  keys the agent uses), Extensions, Agent, Devices and About.
-  - Extensions is one list of skills, connectors and plugins with a filter;
-    adding one is a chat message, and a failed one has **Fix**, which starts
-    a chat with the error for the agent.
+- **Settings by what you came to change** `[v3.68.0]` — General, Models &
+  keys (with the keys the agent uses), Agent, Devices, an **Extensions**
+  group and About.
+  - Extensions holds Skills, Connectors and Plugins, each its own page in
+    the sidebar; adding one is a chat message, and a failed one has
+    **Fix**, which starts a chat with the error for the agent.
   - Agent holds Tools, Web search, Blocked files, Memory, Chats (titles,
     summaries and goals), History and Workspaces.
   - Devices lists each computer and phone once.
+  - In the desktop app, Settings' header moves the window like the chat's
+    header; in dark mode it is the colour of the page, with no line under it.
 - **Error lines** `[v3.68.0]` — an error says what failed and what to do next
   in one line; the raw text (a server's message, a service's JSON) is
   behind **Details**.
@@ -134,8 +137,8 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
   - Keyboard focus is one 2px outline on every control.
   - Controls and rows have 10px corners, menus 14px and dialogs 16px;
     chips are pills. Titles are semibold and everything else regular.
-  - Back in Settings goes to the page you came from (**‹ Extensions** from
-    Plugins).
+  - Back in Settings goes to the page you came from (**‹ Agent** from
+    Tools).
 - **Text and icons** `[v3.68.0]` — text that does a job is at least 11px
   (the phone's meta text went from 10 to 11px). Icons sit only on buttons
   with no words; tabs, menus, tool steps, file headers and the mode chip

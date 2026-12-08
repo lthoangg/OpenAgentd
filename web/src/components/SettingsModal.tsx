@@ -33,7 +33,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { cn } from '@/lib/utils'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog'
-import { useSettingsStore, type SettingsSection } from '@/stores/useSettingsStore'
+import { parentSection as listOf, useSettingsStore, type SettingsSection } from '@/stores/useSettingsStore'
 import {
   SETTINGS_GROUPS,
   isTopLevel,
@@ -46,6 +46,7 @@ import {
 import { useSettingsSectionCounts, useVisibleSettingsSections } from '@/components/settings/useVisibleSections'
 import { PhoneStack } from '@/components/phone/PhoneStack'
 import { useIsPhone } from '@/hooks/use-is-phone'
+import { useTauriDrag } from '@/hooks/use-tauri-drag'
 import { ICON_SIZE } from '@/components/settings/tokens'
 import { SettingsMobileIndex } from '@/components/settings/SettingsMobileIndex'
 import { SettingsSearchField, SettingsSearchResults, useSettingsSearch } from '@/components/settings/SettingsSearch'
@@ -261,15 +262,13 @@ function SectionContent({
   switch (section) {
     case 'general':
       return <GeneralSettingsPage />
-    case 'extensions':
-      return <ExtensionsSettingsPage onOpen={setSection} />
     case 'agent':
       return <AgentSettingsPage onOpen={openAt} />
     case 'switch_computer':
       return <SwitchComputerSettingsPage />
     case 'tools':
       return <ToolsSettingsPage />
-    // Extensions of one kind: the same list, filtered (an editor's Back lands here).
+    // The Extensions group: a page per kind (an editor's Back lands on its list).
     case 'skills':
       return <ExtensionsSettingsPage kind="skills" onOpen={setSection} />
     case 'skills-new':
@@ -369,6 +368,8 @@ export function SettingsModal() {
   // (Android's included, which reaches the overlay as Escape) climbs a level
   // before it closes the sheet.
   const phone = useIsPhone()
+  // The desktop app: the header's bare strip moves the window, as the chat header does.
+  const dragHandlers = useTauriDrag()
 
   const page = (
     <main
@@ -383,10 +384,10 @@ export function SettingsModal() {
     >
       {/* Keyed by the page, so a new section fades in (``fast``). */}
       <div key={`${section}:${selectedName ?? ''}`} className="oa-fade-in-fast min-h-0 flex-1 overflow-hidden flex flex-col">
-        {/* A page under one of the six (a row of Agent, Plugins under
-            Extensions): on a desktop, a way back to it (the sidebar shows
-            the parent; a phone has the header's Back). Editors draw their own. */}
-        {!phone && backTarget !== 'index' && isTopLevel(backTarget) && (
+        {/* A page under one in the sidebar (a row of Agent): on a desktop,
+            a way back to it (the sidebar shows the parent; a phone has the
+            header's Back). Editors draw their own. */}
+        {!phone && backTarget !== 'index' && isTopLevel(backTarget) && listOf(section) === section && (
           <div className="max-md:hidden mx-auto w-full max-w-3xl px-8 pt-4">
             <Button type="button" variant="quiet" size="sm" className="-ml-2" aria-label={`Back to ${pageLabel(backTarget)}`} onClick={goBack}>
               <ChevronLeft size={ICON_SIZE} aria-hidden="true" />
@@ -435,6 +436,7 @@ export function SettingsModal() {
           }
           onClose={closeSettings}
           closeLabel="Close settings"
+          dragHandlers={dragHandlers}
           back={atIndex ? undefined : {
             label: backTarget === 'index' ? 'Settings' : pageLabel(backTarget),
             onBack: goBack,

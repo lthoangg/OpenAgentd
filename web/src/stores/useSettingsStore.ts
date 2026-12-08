@@ -15,18 +15,18 @@ import { immer } from 'zustand/middleware/immer'
 import { useUIStore, _registerCloseSettings } from './useUIStore'
 
 /**
- * Every page Settings can show: the six in the sidebar, then the pages under
+ * Every page Settings can show: the ones in the sidebar, then the pages under
  * them (`sections.ts`). `-new` / `-edit` are the drill-down editors of a list.
  */
 export const SETTINGS_SECTION_IDS = [
-  // The six pages (redesign 5.1): General, Models & keys, Extensions, Agent, Devices, About.
+  // The sidebar: General, Models & keys, Agent, Devices, the Extensions
+  // group (Skills, Connectors, Plugins), About.
   'general',
   'models',
-  'extensions',
   'agent',
   'switch_computer',
   'about',
-  // Extensions by kind, and the editors a row opens.
+  // Extensions, one page per kind, and the editors a row opens.
   'skills',
   'skills-new',
   'skills-edit',
@@ -185,8 +185,8 @@ export const useSettingsStore = create<SettingsStore>()(
       merge: (persisted, current) => {
         const saved = (persisted as { section?: unknown } | undefined)?.section
         // Pages that joined another: Remote control (Devices), Desktop (General),
-        // Secrets (Models & keys).
-        const moved: Record<string, SettingsSection> = { remote: 'switch_computer', desktop: 'general', secrets: 'models' }
+        // Secrets (Models & keys); Extensions split into its kinds, Skills first.
+        const moved: Record<string, SettingsSection> = { remote: 'switch_computer', desktop: 'general', secrets: 'models', extensions: 'skills' }
         if (typeof saved === 'string' && moved[saved]) return { ...current, section: moved[saved] }
         return { ...current, section: isSettingsSection(saved) ? parentSection(saved) : 'general' }
       },

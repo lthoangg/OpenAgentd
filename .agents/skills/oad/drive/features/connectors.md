@@ -1,10 +1,10 @@
 # Connectors
 
-Connectors the agent added are listed in Settings → Extensions; adding one is a chat message. Account ones sign in from their editor, from any device.
+Connectors the agent added are listed in Settings → Connectors (under the sidebar's Extensions heading); adding one is a chat message. Account ones sign in from their editor, from any device.
 
 ## Sub-features
 
-- Settings → Extensions: skills, connectors and plugins in one list, with a "Show" filter (All, Skills, Connectors, Plugins, each with a count) and the ask-in-chat hint. A connector's row reads "Connector · N tools · connected", "· off", "· needs sign-in", "· waiting for your approval" or "· couldn't start: …" (with Fix, which prefills a new chat). A connector you own has a switch.
+- Settings → Connectors: the connectors alone (Skills and Plugins have their own pages), with the ask-in-chat hint. A row reads "N tools · connected", "Off", "Needs sign-in", "Waiting for your approval" or "Couldn't start. Fix asks the agent to sort it out." (with Fix, which prefills a new chat). A connector you own has a switch.
 - A row opens the connector's editor: status, Sign in while it needs one (with "Waiting for sign-in in your browser…" and Cancel), its configuration, and Delete… at the foot.
 - `GET /api/mcp/servers` names each connector's gallery entry (`gallery: {id, name, icon}`), so the list shows the service's name. The gallery itself has no screen now; `POST /api/mcp/gallery/<id>/enable` is what the agent (or a journey precondition) calls.
 - Sign-in driven by the client: the server hands back the service's page, and the code returns to localhost (a browser on the server's machine) or through the relay page (`account.openagentd.dev/oauth/callback`) to `oauth-done.html` or `openagentd://mcp-oauth`.
@@ -12,12 +12,12 @@ Connectors the agent added are listed in Settings → Extensions; adding one is 
 
 ## How to get to it (user POV)
 
-- **Desktop:** Settings in the sidebar foot → Extensions.
-- **Phone:** Settings in the Sessions toolbar → Extensions.
+- **Desktop:** Settings in the sidebar foot → Connectors.
+- **Phone:** Settings in the Sessions toolbar → Connectors.
 
 ## Driving it with Playwright
 
-- Dialog "Settings", button `/^Extensions\b/` (its name may carry "1 needs sign-in"), radiogroup "Show" with radios like "Connectors 3".
+- Dialog "Settings", button `/^Connectors\b/` (its name may carry "2 connectors" or "1 needs sign-in"), then the heading "Connectors" (level 1).
 - A row is a list item whose button starts with the connector's name (the service's name for a gallery one); its switch is "Turn off <name>" / "Turn on <name>", and a failed one has "Fix <name>".
 - In the editor: button "Sign in" (exact), "Cancel" while waiting, "Delete…", then the dialog "Delete “<name>”?" with "Delete connector".
 - Context7 needs the internet; a turned-on one reads "connected", and `GET /api/mcp/servers` lists it as ready.

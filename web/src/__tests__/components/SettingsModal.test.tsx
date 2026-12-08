@@ -61,7 +61,7 @@ mock.module('@/components/settings/pages/settings.general', () => ({
 mock.module('@/components/settings/pages/settings.switch_computer', () => ({ SwitchComputerSettingsPage: () => <div>connection</div> }))
 mock.module('@/components/settings/pages/settings.tools', () => ({ ToolsSettingsPage: () => <div>tools</div> }))
 mock.module('@/components/settings/pages/settings.extensions', () => ({
-  ExtensionsSettingsPage: ({ kind }: { kind?: string }) => <div>{`extensions:${kind ?? 'all'}`}</div>,
+  ExtensionsSettingsPage: ({ kind }: { kind: string }) => <div>{`extensions:${kind}`}</div>,
 }))
 mock.module('@/components/settings/pages/settings.agent', () => ({ AgentSettingsPage: () => <div>agent</div> }))
 mock.module('@/components/settings/pages/settings.skills.new', () => ({ NewSkillPage: () => <div>new-skill</div> }))
@@ -241,17 +241,20 @@ describe('SettingsModal — prefers-reduced-motion', () => {
 })
 
 describe('SettingsModal — nav search and groups', () => {
-  it('lists six pages, with About apart at the bottom', () => {
+  it('lists the pages, then Extensions by kind under its label, with About apart at the bottom', () => {
     useSettingsStore.setState({ open: true, section: 'about', selectedName: null })
     renderModal()
 
     const nav = screen.getByRole('navigation', { name: 'Settings categories' })
-    const group = nav.querySelector('[role=group]') as HTMLElement
-    expect(within(group).getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent))
-      .toEqual(['General', 'Models & keys', 'Extensions', 'Agent', 'Devices'])
+    const names = (group: HTMLElement) => within(group).getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)
+    expect(names(within(nav).getByRole('group', { name: 'Pages' })))
+      .toEqual(['General', 'Models & keys', 'Agent', 'Devices'])
+    // Plugins shows only when the server has them; this one advertises nothing.
+    expect(names(within(nav).getByRole('group', { name: 'Extensions' }))).toEqual(['Skills', 'Connectors'])
+    expect(within(nav).getByText('Extensions')).toBeTruthy()
     // About sits under the group, in none.
     expect(within(nav).getByRole('button', { name: 'About' }).closest('[role=group]')).toBeNull()
-    for (const old of ['Tools', 'Skills', 'Connectors', 'Plugins', 'Memory', 'Sessions', 'Blocked files', 'Secrets', 'Desktop']) {
+    for (const old of ['Tools', 'Memory', 'Sessions', 'Blocked files', 'Secrets', 'Desktop']) {
       expect(within(nav).queryByRole('button', { name: old })).toBeNull()
     }
   })
@@ -267,12 +270,14 @@ describe('SettingsModal — nav search and groups', () => {
     expect(useSettingsStore.getState().section).toBe('agent')
   })
 
-  it('shows Plugins under Extensions, with Back to Extensions', () => {
-    useSettingsStore.setState({ open: true, section: 'plugins', selectedName: null })
+  it('marks a skill editor under Skills, with its own Back and no second one', () => {
+    useSettingsStore.setState({ open: true, section: 'skills-edit', selectedName: 'review' })
     renderModal()
 
-    act(() => within(screen.getByRole('main')).getByRole('button', { name: 'Back to Extensions' }).click())
-    expect(useSettingsStore.getState().section).toBe('extensions')
+    expect(screen.getByText('skill-edit')).toBeTruthy()
+    const nav = screen.getByRole('navigation', { name: 'Settings categories' })
+    expect(within(nav).getByRole('button', { name: 'Skills' })).toHaveAttribute('aria-current', 'page')
+    expect(within(screen.getByRole('main')).queryByRole('button', { name: 'Back to Skills' })).toBeNull()
   })
 
   /** The sidebar's own search: the phone section list has one too, hidden by CSS from 768px up. */

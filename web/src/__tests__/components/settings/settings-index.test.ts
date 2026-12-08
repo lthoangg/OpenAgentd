@@ -126,7 +126,9 @@ describe('searchSettings', () => {
   })
 
   it('finds Plugins only when the server has them', () => {
-    expect(searchSettings('plugin folders', SETTINGS_SECTIONS)).toEqual([])
+    // Without the capability, Plugins is not among the visible sections (useVisibleSettingsSections).
+    const without = SETTINGS_SECTIONS.filter((s) => s.id !== 'plugins')
+    expect(searchSettings('plugin folders', without, PLUGINS)).toEqual([])
     expect(labelsFor('plugin folders')).toContain('setting:plugins:Plugin folders')
   })
 

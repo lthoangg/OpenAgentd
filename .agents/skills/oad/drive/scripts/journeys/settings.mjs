@@ -1,10 +1,11 @@
-// Six pages (redesign 5.1, gallery page 6); find a setting by search, change
-// it, and see it kept. Screens also go to STAGE_SHOTS/5.1 in both themes.
+// The sidebar's pages, Extensions split by kind under its heading; find a
+// setting by search, change it, and see it kept. Screens also go to
+// STAGE_SHOTS/5.1 in both themes.
 // Feature notes: ../../features/settings.md
 import { mkdirSync } from "node:fs"
 
 const SHOTS = process.env.STAGE_SHOTS
-const SIX = ["General", "Models & keys", "Extensions", "Agent", "Devices", "About"]
+const PAGES = ["General", "Models & keys", "Agent", "Devices", "Skills", "Connectors", "About"]
 
 export default async function settings({ page, expect, step, open, phone }) {
   const dialog = page.getByRole("dialog", { name: "Settings" })
@@ -27,22 +28,23 @@ export default async function settings({ page, expect, step, open, phone }) {
     await expect(dialog.getByRole("searchbox", { name: "Search settings" })).toBeVisible()
   }
 
-  await step("open Settings: six pages, About last", async () => {
+  await step("open Settings: the pages, Extensions by kind under its heading, About last", async () => {
     await open("/")
     await openSettings()
-    for (const name of SIX) await expect(pageRow(name)).toBeVisible()
-    for (const old of ["Tools", "Skills", "Connectors", "Memory", "Blocked files", "Secrets"]) {
+    for (const name of PAGES) await expect(pageRow(name)).toBeVisible()
+    await expect(dialog.getByText("Extensions", { exact: true }).first()).toBeVisible()
+    for (const old of ["Extensions", "Tools", "Memory", "Blocked files", "Secrets"]) {
       await expect(dialog.getByRole("button", { name: old, exact: true })).toHaveCount(0)
     }
     await shot("index")
   })
 
-  await step("Extensions: one list with a Show filter, and adding is done in chat", async () => {
-    await pageRow("Extensions").click()
-    await expect(dialog.getByRole("heading", { name: "Extensions", level: 1 })).toBeVisible()
-    await expect(dialog.getByRole("radiogroup", { name: "Show" })).toBeVisible()
+  await step("Skills: its own page with no filter, and adding is done in chat", async () => {
+    await pageRow("Skills").click()
+    await expect(dialog.getByRole("heading", { name: "Skills", level: 1 })).toBeVisible()
+    await expect(dialog.getByRole("radiogroup", { name: "Show" })).toHaveCount(0)
     await expect(dialog.getByText(/To add one, ask in any chat/)).toBeVisible()
-    await shot("extensions")
+    await shot("skills")
   })
 
   await step("Agent: rows open Tools and come back to Agent", async () => {

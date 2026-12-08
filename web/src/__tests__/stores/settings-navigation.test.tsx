@@ -52,4 +52,9 @@ it('reopens the last visited section, and General when its id no longer exists',
   window.localStorage.setItem('oa.settingsStore', JSON.stringify({ state: { section: 'titles' }, version: 0 }))
   await useSettingsStore.persist.rehydrate()
   expect(useSettingsStore.getState().section).toBe('general')
+
+  // Extensions split by kind: it reopens on Skills.
+  window.localStorage.setItem('oa.settingsStore', JSON.stringify({ state: { section: 'extensions' }, version: 0 }))
+  await useSettingsStore.persist.rehydrate()
+  expect(useSettingsStore.getState().section).toBe('skills')
 })

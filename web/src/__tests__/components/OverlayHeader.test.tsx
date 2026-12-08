@@ -57,6 +57,20 @@ describe('OverlayHeader', () => {
     expect(onBack).toHaveBeenCalledTimes(1)
   })
 
+  test("takes the window drag's handlers on its strip, as the chat header does", () => {
+    const startDrag = mock(() => {})
+    render(<OverlayHeader title="Settings" onClose={() => {}} dragHandlers={{ onMouseDown: startDrag }} />)
+    fireEvent.mouseDown(screen.getByRole('heading', { name: 'Settings' }).closest('header')!)
+    expect(startDrag).toHaveBeenCalledTimes(1)
+  })
+
+  test('in dark mode takes the page colour and drops its bottom line', () => {
+    render(<OverlayHeader title="Settings" />)
+    const header = screen.getByRole('heading', { name: 'Settings' }).closest('header')!
+    expect(header.className).toContain('dark:bg-(--bg-page)')
+    expect(header.className).toContain('dark:border-transparent')
+  })
+
   describe('on a phone', () => {
     test('is the sheet\'s bar: ‹ and the parent\'s name, the title centred, Done', () => {
       phone = true

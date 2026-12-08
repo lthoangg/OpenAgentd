@@ -315,6 +315,9 @@ scrim.
 Modal panels open with an `OverlayHeader`: a 44px `bg-sidebar` strip with the
 title (the Title step, `text-title` semibold) and no icon, an optional one-line
 subtitle, actions, and a quiet `icon-sm` close button ("Close (Esc)").
+In dark mode the strip is `bg-page` with no bottom line, so it reads as the
+top of the card. An app-level panel (Settings) passes `useTauriDrag`'s
+handlers, so its bare strip moves the desktop app's window.
 
 `Dialog` width and padding are props (`size="xs|sm|md|lg|none"`,
 `padding="default|compact|none"`), not className overrides: `cn` does not merge

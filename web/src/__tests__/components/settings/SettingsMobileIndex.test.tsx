@@ -50,11 +50,17 @@ describe('SettingsMobileIndex', () => {
     }
   })
 
-  it('lists the six pages, About last', () => {
-    renderIndex()
+  it('lists the pages, then Extensions by kind under its heading, About last', () => {
+    renderIndex(['api.plugins'])
     const nav = screen.getByRole('navigation', { name: 'Settings sections' })
     const rows = within(nav).getAllByRole('button').map((b) => b.querySelector('span span')?.textContent)
-    expect(rows).toEqual(['General', 'Models & keys', 'Extensions', 'Agent', 'Devices', 'About'])
+    expect(rows).toEqual(['General', 'Models & keys', 'Agent', 'Devices', 'Skills', 'Connectors', 'Plugins', 'About'])
+    expect(screen.getByRole('heading', { name: 'Extensions' })).toBeInTheDocument()
+  })
+
+  it('hides Plugins when the server has none', () => {
+    renderIndex()
+    expect(screen.queryByRole('button', { name: /^Plugins/ })).toBeNull()
   })
 
   it('hides desktop-only sections outside the desktop app', () => {
@@ -62,9 +68,10 @@ describe('SettingsMobileIndex', () => {
     expect(screen.queryByRole('button', { name: /^Network access/ })).toBeNull()
   })
 
-  it('describes Extensions by what it holds: skills, connectors, plugins', () => {
+  it('describes each kind of extension on its own row', () => {
     renderIndex()
-    expect(screen.getByRole('button', { name: /^Extensions/ })).toHaveTextContent('Skills, connectors, plugins')
+    expect(screen.getByRole('button', { name: /^Skills/ })).toHaveTextContent('Reusable instruction packs')
+    expect(screen.getByRole('button', { name: /^Connectors/ })).toHaveTextContent('Outside tools and services the agent can use')
   })
 
   it('opens the section that was tapped', async () => {
@@ -119,8 +126,8 @@ describe('SettingsMobileIndex', () => {
   it('on a phone: a large title, an icon tile per row, and no descriptions', () => {
     renderIndex([], () => {}, undefined, true)
     expect(screen.getByRole('heading', { level: 1, name: 'Settings' })).toBeInTheDocument()
-    const extensions = screen.getByRole('button', { name: /^Extensions/ })
-    expect(extensions.querySelector('[data-settings-tile]')).not.toBeNull()
-    expect(extensions).not.toHaveTextContent('Skills, connectors, plugins')
+    const skills = screen.getByRole('button', { name: /^Skills/ })
+    expect(skills.querySelector('[data-settings-tile]')).not.toBeNull()
+    expect(skills).not.toHaveTextContent('Reusable instruction packs')
   })
 })

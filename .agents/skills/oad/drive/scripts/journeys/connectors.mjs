@@ -1,4 +1,4 @@
-// Settings → Extensions lists the connectors you have; adding one is a chat
+// Settings → Connectors lists the connectors you have; adding one is a chat
 // message, so the journey adds them through the API (as the agent would).
 // Use one in a chat, switch one off and on, sign in to an account connector
 // from its editor and cancel, delete a hand-added server, and see the page a
@@ -20,12 +20,11 @@ export default async function connectors({ page, expect, step, open, api, newSes
     await open("/")
     await page.getByRole("button", { name: "Settings", exact: true }).click()
     // The row's name carries a status hint ("1 needs sign-in").
-    await dialog.getByRole("button", { name: /^Extensions\b/ }).click()
-    await expect(dialog.getByRole("heading", { name: "Extensions", level: 1 })).toBeVisible()
-    await dialog.getByRole("radio", { name: /^Connectors \d+$/ }).click()
+    await dialog.getByRole("button", { name: /^Connectors\b/ }).first().click()
+    await expect(dialog.getByRole("heading", { name: "Connectors", level: 1 })).toBeVisible()
   }
 
-  await step("Settings → Extensions lists a connector the agent added, and says to ask in chat for more", async () => {
+  await step("Settings → Connectors lists a connector the agent added, and says to ask in chat for more", async () => {
     await remove("context7")
     await remove("notion")
     await remove(handAdded)
@@ -33,14 +32,14 @@ export default async function connectors({ page, expect, step, open, api, newSes
     await openConnectors()
     await expect(dialog.getByText(/To add one, ask in any chat/)).toBeVisible()
     await expect(dialog.getByRole("heading", { name: "Add a connector" })).toHaveCount(0) // no gallery
-    await expect(row("Context7").getByText(/^Connector · \d+ tools? · connected$/)).toBeVisible({ timeout: 30_000 })
+    await expect(row("Context7").getByText(/^\d+ tools? · connected$/)).toBeVisible({ timeout: 30_000 })
     const { servers } = await api("GET", "/mcp/servers")
     expect(servers.find((s) => s.name === "context7").state).toBe("ready")
   })
 
   await step("its switch turns it off and back on", async () => {
     await row("Context7").getByRole("switch", { name: "Turn off Context7" }).click()
-    await expect(row("Context7").getByText("Connector · off")).toBeVisible({ timeout: 15_000 })
+    await expect(row("Context7").getByText("Off", { exact: true })).toBeVisible({ timeout: 15_000 })
     await expect.poll(async () => (await api("GET", "/mcp/servers")).servers.find((s) => s.name === "context7").enabled).toBe(false)
     await row("Context7").getByRole("switch", { name: "Turn on Context7" }).click()
     await expect(row("Context7").getByText(/connected$/)).toBeVisible({ timeout: 30_000 })
@@ -60,7 +59,7 @@ export default async function connectors({ page, expect, step, open, api, newSes
   await step("Notion needs sign-in: its row opens its editor, where Sign in opens Notion's page", async () => {
     await api("POST", "/mcp/gallery/notion/enable")
     await openConnectors()
-    await expect(row("Notion").getByText("Connector · needs sign-in")).toBeVisible({ timeout: 15_000 })
+    await expect(row("Notion").getByText("Needs sign-in", { exact: true })).toBeVisible({ timeout: 15_000 })
     await row("Notion").getByRole("button", { name: /^Notion\b/ }).click()
     const popup = page.waitForEvent("popup")
     await dialog.getByRole("button", { name: "Sign in", exact: true }).click()
@@ -89,7 +88,7 @@ export default async function connectors({ page, expect, step, open, api, newSes
   await step("a server added by hand is listed by its name, and Delete in its editor removes it", async () => {
     await api("POST", "/mcp/servers", { name: handAdded, server: { transport: "stdio", command: "npx", args: ["-y", "drive-tools"], env: {}, enabled: false } })
     await openConnectors()
-    await expect(row(handAdded).getByText("Connector · off")).toBeVisible({ timeout: 15_000 })
+    await expect(row(handAdded).getByText("Off", { exact: true })).toBeVisible({ timeout: 15_000 })
     await row(handAdded).getByRole("button", { name: new RegExp(`^${handAdded}`) }).click()
     await dialog.getByRole("button", { name: "Delete…" }).click()
     const confirm = page.getByRole("dialog", { name: `Delete “${handAdded}”?` })

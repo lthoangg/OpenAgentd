@@ -44,7 +44,7 @@ describe('/settings', () => {
     expect(useSettingsStore.getState()).toMatchObject({ open: true, section: 'memory' })
   })
 
-  it('opens a page under one of the six, not the last section viewed', () => {
+  it('opens a page under one in the sidebar, not the last section viewed', () => {
     useSettingsStore.setState({ section: 'about' })
     for (const section of ['tools', 'web_search', 'blocked_files', 'memory', 'sessions', 'workspaces', 'skills', 'connectors', 'plugins']) {
       params = { section }
@@ -52,6 +52,12 @@ describe('/settings', () => {
       expect(useSettingsStore.getState()).toMatchObject({ open: true, section })
       cleanup()
     }
+  })
+
+  it('opens Skills from an old link to Extensions, which split by kind', () => {
+    params = { section: 'extensions' }
+    render(<SettingsPage />)
+    expect(useSettingsStore.getState()).toMatchObject({ open: true, section: 'skills' })
   })
 
   it('does not open an editor without the item it edits', () => {

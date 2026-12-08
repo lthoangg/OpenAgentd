@@ -52,13 +52,19 @@
  * ## Header
  *
  * Modal panels open with an ``OverlayHeader``: a 44px ``bg-sidebar`` strip
- * with the title, optional icon / subtitle / actions, and the close button.
+ * with the title, optional icon / subtitle / actions, and the close button;
+ * in dark mode it takes the page's colour and drops its bottom line, so it
+ * reads as the top of the card. Given ``dragHandlers`` (``useTauriDrag``'s,
+ * as Settings passes), a press on its bare strip moves the desktop app's
+ * window, as on the chat header. The caller imports the hook: this module is
+ * under nearly every component, and the hook's Tauri window import would
+ * follow it everywhere.
  * On a phone it is the sheet's navigation bar instead: ‹ and the parent's
  * name on the left, the title centred (left-aligned after a ← on Android),
  * the actions and Done on the right, as an iOS sheet reads.
  */
 
-import { type ReactNode } from 'react'
+import { type HTMLAttributes, type ReactNode } from 'react'
 import { motion, AnimatePresence, useDragControls, type PanInfo } from 'framer-motion'
 import { ArrowLeft, ChevronLeft } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -99,6 +105,8 @@ interface OverlayHeaderProps {
   closeLabel?: string
   /** Tooltip of the close button. */
   closeTooltip?: ReactNode
+  /** ``useTauriDrag``'s handlers: a press on the bare desktop header moves the window. */
+  dragHandlers?: HTMLAttributes<HTMLElement>
   className?: string
 }
 
@@ -125,6 +133,7 @@ export function OverlayHeader({
   onClose,
   closeLabel = 'Close',
   closeTooltip = 'Close (Esc)',
+  dragHandlers,
   className,
 }: OverlayHeaderProps) {
   const phone = useIsPhone()
@@ -179,9 +188,11 @@ export function OverlayHeader({
   }
   return (
     <header
+      {...dragHandlers}
       data-slot="overlay-header"
       className={cn(
         'flex min-h-11 shrink-0 items-center justify-between gap-2 border-b border-(--color-border) bg-(--bg-sidebar) px-2 select-none sm:px-4',
+        'dark:border-transparent dark:bg-(--bg-page)',
         subtitle != null && 'py-2',
         className,
       )}

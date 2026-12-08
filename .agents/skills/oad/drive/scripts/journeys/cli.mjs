@@ -83,12 +83,11 @@ export default async function cli({ page, expect, step, newSessionInDemo, send, 
   const openConnectors = async () => {
     await open("/")
     await page.getByRole("button", { name: "Settings", exact: true }).click()
-    await settings.getByRole("button", { name: /^Extensions\b/ }).click()
-    await expect(settings.getByRole("heading", { name: "Extensions", level: 1 })).toBeVisible()
-    await settings.getByRole("radio", { name: /^Connectors \d+$/ }).click()
+    await settings.getByRole("button", { name: /^Connectors\b/ }).first().click()
+    await expect(settings.getByRole("heading", { name: "Connectors", level: 1 })).toBeVisible()
   }
 
-  await step("an MCP server added with `agentd mcp add` is listed in Settings → Extensions", async () => {
+  await step("an MCP server added with `agentd mcp add` is listed in Settings → Connectors", async () => {
     const added = await agentd(["mcp", "add", name, "--", "sh", "-c", "exit 3"])
     expect(added.code, added.stdout + added.stderr).toBe(1) // added, but it cannot start
     expect(added.stdout).toContain("failed to start")

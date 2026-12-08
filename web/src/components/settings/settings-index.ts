@@ -17,7 +17,7 @@ import { pageLabel, parentSection, SETTINGS_PAGES, type SettingsSectionDef } fro
 import { parentSection as listOf, type SettingsSection } from '@/stores/useSettingsStore'
 
 export interface SettingEntry {
-  /** The page that shows it: one of the six, or a page under one. */
+  /** The page that shows it: one in the sidebar, or a page under one. */
   section: SettingsSection
   /** The setting's name as its page shows it. */
   label: string
@@ -58,8 +58,8 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   // Default model, tools, skills, connectors, plugins, memory
   { section: 'models', label: 'Default model', keywords: ['model', 'thinking', 'thinking level', 'reasoning', 'effort', 'default agent', 'main agent'], anchor: 'Default model' },
   { section: 'tools', label: 'Built-in tools', keywords: ['tools', 'read', 'shell', 'patch', 'browser', 'capabilities'], anchor: 'Files' },
-  { section: 'extensions', label: 'Skill instructions', keywords: ['skill.md', 'instruction pack', 'new skill', 'create skill'], anchor: 'Extensions' },
-  { section: 'extensions', label: 'Connector tools', keywords: ['mcp server', 'model context protocol', 'stdio', 'http', 'oauth', 'restart', 'new server', 'new connector', 'tool'], anchor: 'Extensions' },
+  { section: 'skills', label: 'Skill instructions', keywords: ['skill.md', 'instruction pack', 'new skill', 'create skill'], anchor: 'Skills' },
+  { section: 'connectors', label: 'Connector tools', keywords: ['mcp server', 'model context protocol', 'stdio', 'http', 'oauth', 'restart', 'new server', 'new connector', 'tool'], anchor: 'Connectors' },
   { section: 'plugins', label: 'Plugin folders', keywords: ['folder', 'bundle', 'skills', 'mcp servers', 'connectors', 'tools', 'permissions', 'enable', 'disable', 'reload', 'install', 'add plugin', 'agentd plugin add', 'commands', 'panels', 'plugin settings'] },
   { section: 'plugins', label: 'Single-file plugins', keywords: ['hooks', 'extensions', 'python', 'typescript', 'javascript', 'provider', 'legacy', 'migrate'] },
   { section: 'memory', label: 'Memory pages', keywords: ['wiki', 'knowledge base', 'markdown', 'notes', 'remember'], anchor: 'Memory' },
@@ -113,7 +113,7 @@ export function searchSettings(
   const byId = new Map(sections.map((s) => [s.id, s]))
   const visiblePages = SETTINGS_PAGES.filter((p) => byId.has(p.parent) && (!p.capability || capabilities.includes(p.capability)))
   const hidden = new Set<SettingsSection>(SETTINGS_PAGES.filter((p) => !visiblePages.includes(p)).map((p) => p.id))
-  // The six pages, then the pages under a shown one ("Tools", "Skills"):
+  // The sidebar's pages, then the pages under a shown one ("Tools", "Memory"):
   // each is still found by the name it had before.
   const pages: Array<{ id: SettingsSection; label: string; description: string; keywords?: readonly string[] }> = [
     ...sections,

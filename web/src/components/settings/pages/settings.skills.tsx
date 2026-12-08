@@ -1,6 +1,6 @@
 /**
- * Skills in Settings are rows of Extensions (`settings.extensions.tsx`); a
- * row opens the skill's editor. This names where a skill file lives.
+ * Settings → Skills lists them (`settings.extensions.tsx`); a row opens the
+ * skill's editor. This names where a skill file lives.
  */
 
 /** Where a skill file lives, in words. */

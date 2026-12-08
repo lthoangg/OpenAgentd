@@ -33,9 +33,8 @@ export function useSettingsSectionCounts(): Partial<Record<SettingsSection, stri
   const skills = skillsQ.data?.skills.length
   const rules = deniedPathsQ.data?.denied_patterns.length
   return {
-    // Extensions in the sidebar: what needs you first, else nothing (its page counts each kind).
-    extensions: signIn > 0 ? `${signIn} needs sign-in` : null,
     skills: pluralOrNull(skills, 'skill'),
+    // What needs you first, else how many.
     connectors: signIn > 0 ? `${signIn} needs sign-in` : pluralOrNull(servers?.length, 'connector'),
     blocked_files: pluralOrNull(rules, 'rule'),
   }

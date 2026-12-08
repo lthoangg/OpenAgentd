@@ -21,7 +21,7 @@ export default async function connectorsRemote({ page, expect, step, open, api, 
     await api("POST", "/mcp/gallery/linear/enable")
     await open("/")
     await page.getByRole("button", { name: "Settings", exact: true }).click()
-    await dialog.getByRole("button", { name: /^Extensions\b/ }).click()
+    await dialog.getByRole("button", { name: /^Connectors\b/ }).first().click()
     await dialog.getByRole("button", { name: /^Linear\b/ }).click()
     const popup = page.waitForEvent("popup")
     await dialog.getByRole("button", { name: "Sign in", exact: true }).click()

@@ -10,8 +10,12 @@ import { LoadingSplash } from '@/components/LoadingSplash'
 import { SETTINGS_PAGES, SETTINGS_SECTIONS } from '@/components/settings/sections'
 import { useSettingsStore, type SettingsSection } from '@/stores/useSettingsStore'
 
-/** The six pages and the pages under them; an editor needs its item, so links never name one. */
+/** Links to a page that split or moved: Extensions is its kinds now, Skills first. */
+const MOVED: Record<string, SettingsSection> = { extensions: 'skills' }
+
+/** The sidebar's pages and the pages under them; an editor needs its item, so links never name one. */
 function sectionFrom(value: unknown): SettingsSection | undefined {
+  if (typeof value === 'string' && MOVED[value]) return MOVED[value]
   return SETTINGS_SECTIONS.find((s) => s.id === value)?.id ?? SETTINGS_PAGES.find((p) => p.id === value)?.id
 }
 

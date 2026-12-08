@@ -134,6 +134,8 @@ gh workflow run release-desktop.yml -f confirm=release-desktop -f channel=stable
   `scripts/release_approve.sh <run-id>` once the maintainer has approved). It signs with
   the Developer ID, notarizes and staples the app and DMG, and writes the updater
   `.sig` files. A notarization failure prints `notarytool log` in that job.
+  Signing secrets, renewal, revocation and Windows signing (SignPath):
+  [references/desktop-signing.md](references/desktop-signing.md).
 - `release-desktop.yml` also takes `platform` (`all`, `windows`, `macos`, `linux`) and
   `run_id` (republish artifacts of an earlier run). It bundles the CLI archive
   `release.yml` published, so run it second.

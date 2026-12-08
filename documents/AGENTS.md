@@ -1,23 +1,17 @@
-# documents/ — Agent Instructions
+# documents/
 
-Product documentation is intentionally small.
+The public feature catalogue (`docs/`) and brand, README and screenshot
+assets (`assets/`). Product documentation is small on purpose.
 
-## Layout
+## Commands
 
+```bash
+make verify-docs   # after any documentation, README or Markdown-link change
 ```
-docs/     Version-cited feature catalogue and its minimal entry point
-assets/   Brand, README, and screenshot assets
-```
 
-## Rules
+## Never
 
-- `docs/features.md` and the area files under `docs/features/` are the canonical catalogue of shipped user-visible features.
-- Keep behavior, implementation detail, configuration, and operational guidance in code, tests, CLI help, and the UI rather than duplicating them here.
-- Add an inline source comment only when it explains a non-obvious invariant or decision; do not restate ordinary control flow.
-- Keep user-facing installation and product overview in `../README.md`.
-- Keep non-obvious rationale beside the implementation; rely on git history for historical decisions.
-- Assets remain referenced from the README or app source; do not remove an asset without checking its incoming references.
-
-## Checks
-
-Run `make verify-docs` after documentation, README, or Markdown-link changes.
+- Write behaviour, implementation detail, configuration or operations here:
+  code, tests, CLI help and the UI hold them, and non-obvious rationale goes
+  beside the code. Installation and the product overview are `../README.md`.
+- Remove an asset before checking what references it (README or app source).

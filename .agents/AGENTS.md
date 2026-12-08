@@ -1,39 +1,25 @@
-# Repository Agent Assets
+# .agents/
 
-This subtree contains tracked commands, snippets, and skills used while
-working on OpenAgentd. It does not contain the application's user-owned runtime
-configuration.
+Tracked commands, snippets and skills for working on OpenAgentd. It is not
+the app's user-owned runtime configuration.
 
-## Layout
-
-- `commands/*.md`: slash commands (`$ARGUMENTS` is the user's argument).
-- `snippets/**/*.md`: one-line shell snippets.
-- `skills/oad/<name>/SKILL.md`: repository workflows — `commit`, `debug`
-  (including logs and telemetry), `drive` (the running app at two widths, with
-  its feature map in `features/`), `ios-store`, `release`, `review`, `testing`
-  (including test-first). `skills/guidelines/` holds general coding behavior.
-- `plans/`: OpenAgentd session plans; ignored through its own `.gitignore`.
-- `backlog/`: the owner's local backlog, one file per item; ignored by the
-  root `.gitignore`. Root `AGENTS.md` (Ownership) gives its format.
-
-## File contracts
-
-- Command and snippet Markdown files require YAML frontmatter with a
-  `description` field.
-- Every skill entry point is a `SKILL.md` with `name` (matching its path, e.g.
-  `oad/testing`) and `description` frontmatter. Keep detailed supporting
-  material in that skill's `references/` or `scripts/` directory (Agent
-  Skills spec folder names), and keep
-  commands and paths in skills true to the Makefiles and scripts they name.
-- Commands delegate to skills rather than restating them.
-- Keep commands non-destructive by default. Never embed credentials,
-  machine-local paths, or copied `.env` values.
-- Do not edit ignored `.agents/plans/`, the local `.openagentd/` runtime tree
-  (`dev/`, `sessions/`, `state/`, …), or other runtime output as repository
-  source.
-
-## Checks
+## Commands
 
 ```bash
 make verify-docs
 ```
+
+## Never
+
+- Add a command (`commands/*.md`, where `$ARGUMENTS` is the user's argument)
+  or a snippet (`snippets/**/*.md`) without YAML frontmatter that has a
+  `description`.
+- Add a skill without a `SKILL.md` whose `name` matches its path (e.g.
+  `oad/testing`) and a `description`. Supporting material goes in the skill's
+  `references/` or `scripts/`, and every command and path it names must match
+  the Makefiles and scripts.
+- Restate a skill in a command: commands delegate to skills.
+- Make a command destructive by default, or embed credentials, machine-local
+  paths or copied `.env` values.
+- Treat `plans/` or `backlog/` as source: both are ignored local state
+  (`oad/upkeep` gives the backlog format).

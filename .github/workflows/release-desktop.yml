@@ -27,7 +27,7 @@ name: Release Desktop
 # The repository variable ``SIGNPATH_SIGNING_POLICY_SLUG`` selects Windows
 # signing: unset or ``off`` sends no request; ``test-signing`` signs only
 # ``platform: windows`` runs, which never publish; ``release-signing`` signs
-# every MSI. Runbook: desktop/src-tauri/AGENTS.md.
+# every MSI. Runbook: .agents/skills/oad/release/references/desktop-signing.md.
 
 on:
   workflow_dispatch:
@@ -462,7 +462,7 @@ jobs:
   #     (signing changes the MSI's bytes, so the .sig is made afterwards).
   # ``platform: windows`` runs skip it: they never publish.
   # Runbook (certificates, keys, renewal, revocation):
-  # desktop/src-tauri/AGENTS.md.
+  # .agents/skills/oad/release/references/desktop-signing.md.
   sign:
     needs: [prepare, build, sign-windows]
     if: ${{ !cancelled() && github.event.inputs.run_id == '' && needs.build.result == 'success' && (needs.sign-windows.result == 'success' || needs.sign-windows.result == 'skipped') && github.event.inputs.platform != 'linux' && github.event.inputs.platform != 'windows' }}

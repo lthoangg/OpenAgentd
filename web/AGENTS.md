@@ -1,10 +1,11 @@
-# Web Frontend Guide
+# Web frontend
 
-This Bun/Vite React application is shared by browsers and both Tauri shells.
-It uses strict TypeScript, Tailwind, TanStack Router/Query, and Zustand. Tests
-run with Bun, Happy DOM, and Testing Library.
+The Bun/Vite React app shared by browsers and both Tauri shells: strict
+TypeScript, Tailwind, TanStack Router/Query and Zustand, with Bun, Happy DOM
+and Testing Library for tests. Source rules: `src/AGENTS.md`; which folder
+owns what: `src/ARCHITECTURE.md`.
 
-## Development
+## Commands
 
 From `web/`:
 
@@ -16,64 +17,35 @@ bun run typecheck
 bunx tsc -p tsconfig.test.json --noEmit
 bun test --parallel
 bun test --parallel src/__tests__/path/to/file.test.tsx
-bun run build
+bun run build        # tsc build, Vite bundle, chunk-cycle guard
 ```
 
-Always run `bun test` with `--parallel`: `mock.module()` patches a registry
-shared by the whole process, and `--parallel` gives each file its own.
+Before finishing, run `make verify-web` from the root; the root Makefile owns
+the pre-merge contract, not `web/Makefile`.
 
-`bun run build` includes the TypeScript build, Vite production bundle, and the
-chunk-cycle guard. The root `make build-web` performs a frozen install before
-building packaging assets. Do not edit `web/dist/` directly.
+## Never
 
-Before finishing frontend changes, run `make verify-web` from the repository
-root. The `web/Makefile` is a convenience wrapper for package scripts; the root
-Makefile owns the pre-merge contract.
+- Add a file to the `fetch` exemption list in `.oxlintrc.json`: move the
+  backend call into `src/api/`.
+- Attach native access tokens to arbitrary remote URLs, or break same-origin
+  `/api` desktop-token injection or the auth and base-URL behaviour of
+  browser, desktop and remote mobile connections.
+- Add a colour, spacing, type, radius, elevation or motion value before
+  checking `src/styles/tokens.css` (palette, motion), `src/index.css` (theme,
+  radius, spacing) and the existing primitives.
+- Cite a design rule except by its heading, as `DESIGN.md → Motion`;
+  `make verify-docs` fails on a name no chapter has.
+- Bring shadcn, Base UI, CVA, clsx or tailwind-merge into the dependency-free
+  primitives of `src/components/ui/`.
+- Give a mobile drawer component-local touch handlers: gestures go through
+  the shared edge-swipe controller.
 
-## Architecture
+## Gotchas
 
-- `src/api/` owns backend URLs, auth injection, request/response handling, and
-  SSE parsing.
-- `src/queries/` owns TanStack Query hooks/mutations and cache updates for
-  server state.
-- `src/stores/` owns client state and streamed session state.
-- `src/routes/` contains pages; register and validate route/search state in
-  `src/router.ts`.
-- `src/components/` owns shared and feature UI; `src/hooks/` owns reusable
-  behavior. Prefer colocated feature hooks/modules before expanding a large
-  component.
-
-Use static ESM imports and the `@/` alias for application modules. Keep
-same-origin `/api` desktop-token injection intact; do not attach native access
-tokens to arbitrary remote URLs.
-
-`bun run lint` enforces part of this: `fetch` is refused outside `src/api/`
-(the files that predate the rule are listed in `.oxlintrc.json`; move a
-backend call into `src/api/` rather than adding to that list), import cycles
-fail, and app code may not use `any` or call a hook conditionally. Import
-a module directly instead of through a barrel when the barrel would close a
-cycle.
-
-## UI constraints
-
-- Read root `DESIGN.md` from its `# OpenAgentd Paper` heading (grep its
-  frontmatter for a token) and the chapter under `design/` its map names for
-  what you change. Reuse tokens from `src/styles/tokens.css` (palette, motion) and
-  `src/index.css` (Tailwind theme, radius, spacing) and existing primitives
-  before adding colors, spacing, type, radius, elevation, or motion.
-- Cite a design rule in a comment or a lint message by its heading, as
-  `DESIGN.md → Motion`; `make verify-docs` fails on a name that no chapter has.
-- Build the shared UI mobile-first. Gate platform behavior through existing
-  `useIsMobile()` / `usePlatform()` hooks, account for safe areas and desktop
-  chrome, and provide touch equivalents for hover/right-click behavior.
-- Check a visual or interaction change at a phone width and a desktop width
-  with the `oad/drive` skill, and look at its screenshots; this is not
-  covered by `make verify-web`.
-- `src/components/ui/` contains intentionally dependency-free primitives. Do
-  not introduce shadcn/Base UI/CVA/clsx/tailwind-merge for those primitives;
-  follow the local maps and class helpers.
-- Route mobile drawer gestures through the shared edge-swipe controller rather
-  than adding competing component-local touch handlers.
-
-Backend API/SSE changes require matching frontend client/store tests and both
-`make verify-v3` and `make verify-web`.
+- `bun test` needs `--parallel` because `mock.module()` patches one registry
+  for the whole process.
+- Gate platform behaviour with `useIsMobile()` / `usePlatform()`. Build
+  mobile-first, account for safe areas and desktop chrome, and give hover and
+  right-click a touch equivalent.
+- Use static ESM imports and the `@/` alias. Import a module directly when a
+  barrel would close an import cycle.

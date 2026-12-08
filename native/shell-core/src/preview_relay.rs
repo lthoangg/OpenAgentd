@@ -262,8 +262,8 @@ fn error_page(reason: &str) -> String {
     .replace('&', "\\u0026");
     format!(
         "<!doctype html><html><head><meta charset=\"utf-8\">{RELAY_ERROR_MARKER}<title>Preview unavailable</title>\
-<style>:root{{color-scheme:light dark}}body{{font:14px/1.5 system-ui,sans-serif;color:#6e604f;display:grid;place-items:center;height:100vh;margin:0;padding:0 24px;background:#faf6ec}}\
-@media (prefers-color-scheme:dark){{body{{color:#b8a47e;background:#1a1714}}}}</style></head>\
+<style>:root{{color-scheme:light dark}}body{{font:14px/1.5 system-ui,sans-serif;color:#6b5f51;display:grid;place-items:center;height:100vh;margin:0;padding:0 24px;background:#fbf9f5}}\
+@media (prefers-color-scheme:dark){{body{{color:#af9f85;background:#15110d}}}}</style></head>\
 <body><p>{}</p><script>try{{parent.postMessage({message},'*')}}catch(e){{}}</script></body></html>",
         escape_html(reason)
     )

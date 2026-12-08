@@ -2,7 +2,7 @@
 # Recolor the generated iOS launch screen from the system default (white
 # in light mode, black in dark mode) to the app's paper tones, so launch
 # hands off to the app with no flash in either appearance. The tones match
-# index.html's pre-paint CSS: #FAF6EC in light mode, #15110D in dark mode.
+# index.html's pre-paint CSS: #FBF9F5 in light mode, #15110D in dark mode.
 #
 # A storyboard colour is a static value, so the dark variant has to come
 # from a named colour in the asset catalog (LaunchBackground.colorset),
@@ -31,8 +31,8 @@ import sys
 from pathlib import Path
 
 NAME = "LaunchBackground"
-# sRGB components of #FAF6EC (paper) and #15110D (dark paper).
-LIGHT = ("0.980392157", "0.964705882", "0.925490196")
+# sRGB components of #FBF9F5 (paper) and #15110D (dark paper).
+LIGHT = ("0.984313725", "0.976470588", "0.960784314")
 DARK = ("0.082352941", "0.066666667", "0.050980392")
 
 

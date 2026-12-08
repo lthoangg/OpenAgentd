@@ -33,4 +33,17 @@ describe('tray.css', () => {
     expect(CSS).not.toMatch(/var\(--color-(?:success|warning)\)/)
     expect(CSS).toMatch(/\.row-percent\[data-tone="warn"\]\s*\{\s*color:\s*var\(--accent-orange-text\);/)
   })
+
+  // The glass is the app's paper at 94%, and shadows are tinted with ink as
+  // the app's are (styles/tokens.css → --shadow-depth), never pure black.
+  it('builds the glass from the page colour and casts warm shadows', () => {
+    const tokens = readSrc('styles/tokens.css')
+    const page = (theme: string) => {
+      const hex = new RegExp(`:root\\.${theme}\\s*\\{[^}]*?--bg-page:\\s*#([0-9A-Fa-f]{6})`).exec(tokens)![1]!
+      return [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')
+    }
+    const glass = [...CSS.matchAll(/--tray-glass:\s*rgba\(([\d, ]+), 0\.94\);/g)].map((m) => m[1])
+    expect(glass).toEqual([page('light'), page('dark')])
+    expect(CSS).not.toMatch(/rgba\(0, 0, 0,/)
+  })
 })

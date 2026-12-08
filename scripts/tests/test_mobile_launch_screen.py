@@ -90,7 +90,7 @@ def test_launch_screen_is_paper_in_light_mode_and_ink_in_dark_mode(tmp_path: Pat
     assert '<capability name="Named colors" minToolsVersion="9.0"/>' in storyboard
     # The same tones as index.html's pre-paint CSS, so launch hands off to the
     # app with no flash in either appearance.
-    assert _colorset(mobile) == {"any": "#FAF6EC", "dark": "#15110D"}
+    assert _colorset(mobile) == {"any": "#FBF9F5", "dark": "#15110D"}
 
 
 def test_launch_screen_patch_upgrades_the_light_only_patch(tmp_path: Path):

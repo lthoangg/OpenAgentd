@@ -131,7 +131,7 @@ class ShellPlugin(private val activity: Activity) : Plugin(activity) {
 
     /** The boot page's paper tone (web/index.html) for an appearance. */
     private fun paper(dark: Boolean): Int =
-        if (dark) 0xFF15110D.toInt() else 0xFFFAF6EC.toInt()
+        if (dark) 0xFF15110D.toInt() else 0xFFFBF9F5.toInt()
 
     private fun systemIsDark(): Boolean =
         (activity.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==

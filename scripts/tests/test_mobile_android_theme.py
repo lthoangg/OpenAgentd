@@ -57,7 +57,7 @@ def test_window_and_splash_are_paper_in_light_mode_and_ink_in_dark_mode(tmp_path
     _run(mobile)
 
     # The same tones as index.html's pre-paint CSS and the iOS launch screen.
-    assert _color(mobile, "values") == "#FFFAF6EC"
+    assert _color(mobile, "values") == "#FFFBF9F5"
     assert _color(mobile, "values-night") == "#FF15110D"
     for variant in ("values", "values-night"):
         themes = (_res(mobile) / variant / "themes.xml").read_text()

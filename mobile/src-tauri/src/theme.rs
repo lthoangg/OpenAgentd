@@ -106,7 +106,7 @@ fn paper(dark: bool) -> tauri::window::Color {
     if dark {
         tauri::window::Color(0x15, 0x11, 0x0d, 0xff)
     } else {
-        tauri::window::Color(0xfa, 0xf6, 0xec, 0xff)
+        tauri::window::Color(0xfb, 0xf9, 0xf5, 0xff)
     }
 }
 

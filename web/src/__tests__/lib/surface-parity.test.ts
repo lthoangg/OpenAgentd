@@ -95,3 +95,59 @@ describe('the widgets', () => {
     expect(androidMinutes).toBe(iosMinutes)
   })
 })
+
+/**
+ * Before the page paints, the OS shows a window, a launch screen or a splash.
+ * Each is painted the app's page colour (--bg-page) in both themes, so a launch
+ * never flashes a second paper (design/desktop.md → Boot surface).
+ */
+describe('first paint', () => {
+  const tokens = read('web/src/styles/tokens.css')
+  const page = (theme: 'light' | 'dark') =>
+    (new RegExp(`:root\\.${theme}\\s*\\{[^}]*?--bg-page:\\s*(#[0-9A-Fa-f]{6})`).exec(tokens)?.[1] ?? '').toUpperCase()
+  const light = page('light')
+  const dark = page('dark')
+  const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
+  /** Every Color(0x.., 0x.., 0x.., 0xff) in a Rust source, as #RRGGBB. */
+  const rustColours = (src: string) =>
+    [...src.matchAll(/Color\(0x([0-9a-f]{2}), 0x([0-9a-f]{2}), 0x([0-9a-f]{2}), 0xff\)/gi)].map((m) => `#${m[1]}${m[2]}${m[3]}`.toUpperCase())
+
+  it('reads the page colours it holds the shells to', () => {
+    expect([light, dark]).toEqual(['#FBF9F5', '#15110D'])
+  })
+
+  it('opens the desktop and mobile windows on paper', () => {
+    for (const conf of ['desktop/src-tauri/tauri.conf.json', 'mobile/src-tauri/tauri.conf.json']) {
+      const colour = (/"backgroundColor":\s*"(#[0-9A-Fa-f]{6})"/.exec(read(conf))?.[1] ?? '').toUpperCase()
+      expect({ conf, colour }).toEqual({ conf, colour: light })
+    }
+    expect(rustColours(read('desktop/src-tauri/src/window.rs'))).toEqual([dark, light])
+    expect(rustColours(read('mobile/src-tauri/src/theme.rs'))).toEqual([dark, light])
+    const kotlin = /if \(dark\) 0xFF([0-9A-F]{6})\.toInt\(\) else 0xFF([0-9A-F]{6})\.toInt\(\)/.exec(read('mobile/android-plugin/android/src/main/java/ShellPlugin.kt'))
+    expect([`#${kotlin?.[1]}`, `#${kotlin?.[2]}`]).toEqual([dark, light])
+  })
+
+  it('paints the launch screen and the splash the same paper', () => {
+    const ios = read('mobile/scripts/patch-launch-screen.sh')
+    const components = (name: string) =>
+      (new RegExp(`^${name} = \\(([^)]*)\\)`, 'm').exec(ios)?.[1] ?? '').split(',').map((v) => Math.round(Number(v.trim().replace(/"/g, '')) * 255))
+    expect([components('LIGHT'), components('DARK')]).toEqual([rgb(light), rgb(dark)])
+    expect(read('mobile/scripts/patch-android-theme.sh')).toContain(`TONES = {"values": "#FF${light.slice(1)}", "values-night": "#FF${dark.slice(1)}"}`)
+  })
+
+  it('shows a preview that is still loading on paper', () => {
+    for (const file of ['appv3/crates/preview/src/proxy.rs', 'native/shell-core/src/preview_relay.rs']) {
+      const backgrounds = [...read(file).matchAll(/background:(#[0-9a-fA-F]{6})/g)].map((m) => m[1].toUpperCase())
+      expect({ file, backgrounds }).toEqual({ file, backgrounds: [light, dark] })
+    }
+  })
+
+  it('draws the boot loader Seal in the app ink', () => {
+    const ink = (theme: 'light' | 'dark') =>
+      (new RegExp(`:root\\.${theme}\\s*\\{[^}]*?--color-text:\\s*(#[0-9A-Fa-f]{6})`).exec(tokens)?.[1] ?? '').toUpperCase()
+    const html = read('web/index.html')
+    const logo = (selector: string) =>
+      (new RegExp(`${selector}\\s*\\{[^}]*?color:\\s*(#[0-9A-Fa-f]{6})`).exec(html)?.[1] ?? '').toUpperCase()
+    expect([logo('\\n      \\.app-boot-loader__logo'), logo('html\\.dark \\.app-boot-loader__logo')]).toEqual([ink('light'), ink('dark')])
+  })
+})

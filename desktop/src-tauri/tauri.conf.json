@@ -28,7 +28,7 @@
         "decorations": true,
         "visible": false,
         "transparent": false,
-        "backgroundColor": "#FAF6EC",
+        "backgroundColor": "#FBF9F5",
         "titleBarStyle": "Overlay",
         "hiddenTitle": true,
         "dragDropEnabled": false,

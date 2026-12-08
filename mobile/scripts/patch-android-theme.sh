@@ -2,7 +2,7 @@
 # Paint the generated Android app's window and Android 12+ splash screen in
 # the app's paper tones, so launch hands off to the app with no flash in
 # either appearance. The tones match index.html's pre-paint CSS and the iOS
-# launch screen (patch-launch-screen.sh): #FAF6EC in light mode, #15110D in
+# launch screen (patch-launch-screen.sh): #FBF9F5 in light mode, #15110D in
 # dark mode. Android picks values-night/ in dark mode.
 #
 # `cargo tauri android init` regenerates `src-tauri/gen/android/` from a
@@ -26,7 +26,7 @@ import sys
 from pathlib import Path
 
 NAME = "openagentd_launch_background"
-TONES = {"values": "#FFFAF6EC", "values-night": "#FF15110D"}
+TONES = {"values": "#FFFBF9F5", "values-night": "#FF15110D"}
 ITEMS = (
     f'        <item name="android:windowBackground">@color/{NAME}</item>\n'
     f'        <item name="android:windowSplashScreenBackground" tools:targetApi="31">@color/{NAME}</item>\n'

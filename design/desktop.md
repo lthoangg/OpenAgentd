@@ -17,13 +17,16 @@ color. Four layers sit in front of the app, and each one must be paper:
 
 | Layer | Owner | Light / Dark | Status |
 |---|---|---|---|
-| iOS launch screen | `gen/apple/LaunchScreen.storyboard`, pointed at a `LaunchBackground` named colour by `mobile/scripts/patch-launch-screen.sh` | `#FAF6EC` / `#15110D` | ✓ correct |
-| Android window + splash | `gen/android` `themes.xml`, pointed at an `openagentd_launch_background` colour by `mobile/scripts/patch-android-theme.sh` | `#FAF6EC` / `#15110D` | ✓ correct |
-| Window background | `tauri.conf.json` → `app.windows[]` `backgroundColor`, repainted by desktop `window.rs`, iOS `theme.rs`, and Android `ShellPlugin.kt` (saved pick or system theme) | `#FAF6EC` / `#15110D` | ✓ correct |
-| Browser / OS chrome | `index.html` `theme-color` + `lib/theme.ts` | `#FAF6EC` / `#15110D` | ✓ correct |
-| Pre-paint CSS | `index.html` `<style>` | `#FAF6EC` / `#15110D` | ✓ correct |
+| iOS launch screen | `gen/apple/LaunchScreen.storyboard`, pointed at a `LaunchBackground` named colour by `mobile/scripts/patch-launch-screen.sh` | `#FBF9F5` / `#15110D` | ✓ correct |
+| Android window + splash | `gen/android` `themes.xml`, pointed at an `openagentd_launch_background` colour by `mobile/scripts/patch-android-theme.sh` | `#FBF9F5` / `#15110D` | ✓ correct |
+| Window background | `tauri.conf.json` → `app.windows[]` `backgroundColor`, repainted by desktop `window.rs`, iOS `theme.rs`, and Android `ShellPlugin.kt` (saved pick or system theme) | `#FBF9F5` / `#15110D` | ✓ correct |
+| Browser / OS chrome | `index.html` `theme-color` + `lib/theme.ts` | `#FBF9F5` / `#15110D` | ✓ correct |
+| Pre-paint CSS | `index.html` `<style>` | `#FBF9F5` / `#15110D` | ✓ correct |
 | Theme class | `public/theme-init.js` | sets `.light`/`.dark` on `<html>` | ✓ correct |
-| Boot loader | `index.html` inline Seal (generated) | ink + Signal Blue under `html.dark` | ✓ correct |
+| Boot loader | `index.html` inline Seal (generated) | ink (`#1C1712` / `#F5EBD8`) + Signal Blue | ✓ correct |
+
+`lib/surface-parity.test.ts` (first paint) holds each layer, the tray's glass
+and the preview's loading page to `--bg-page` and the boot loader to the ink.
 
 Every layer has both tones. The config's `backgroundColor` is a single static
 value, so the shells repaint it before the page paints: from the theme pick the

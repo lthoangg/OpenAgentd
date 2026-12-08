@@ -11,13 +11,21 @@
 //! (NULL: none yet). [`Announcement`] is the state it encodes, and
 //! [`transition`] its only writer, which saves the note in the same
 //! transaction (a test scans the crate for any other write).
+//!
+//! The project's `AGENTS.md` rides along as a hidden `<project_instructions>`
+//! note right after the first
+//! `<workspace>` note, and again after a move to another repository. A
+//! move within the repository (a worktree) keeps what was said. Chat has
+//! no project instructions. The note is part of the history, so it is
+//! written once and only ever followed by later messages: the cached
+//! prompt prefix holds across turns, restarts and edits to the file.
 
 use appv3_core::machine::Machine;
 use appv3_db::{self as db, DbPool, NewMessage};
 use serde_json::{json, Map};
 use std::path::Path;
 
-pub use appv3_db::WORKSPACE_NOTE_KEY;
+pub use appv3_db::{PROJECT_INSTRUCTIONS_KEY, WORKSPACE_NOTE_KEY};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Announcement {
@@ -108,23 +116,62 @@ pub async fn transition(pool: &DbPool, sid: &str, event: AnnounceEvent) -> anyho
     let state = Announcement::of(&row);
     let Some(next) = AnnouncementMachine::step(&state, &event) else { return Ok(false) };
     let to = next.path().unwrap_or_default();
-    let text = match (&state, &event) {
-        (_, AnnounceEvent::Inherit { .. }) => None,
-        (Announcement::Unannounced, AnnounceEvent::Sync { .. }) => Some(first_note(to, is_chat(to))),
-        (Announcement::Announced { path: from }, AnnounceEvent::Sync { .. }) => Some(moved_note(from, to, same_repo(from, to).await, is_chat(to))),
+    let chat = is_chat(to);
+    // The note to save, and whether the project's instructions go with it.
+    let (text, instructions) = match (&state, &event) {
+        (_, AnnounceEvent::Inherit { .. }) => (None, false),
+        (Announcement::Unannounced, AnnounceEvent::Sync { .. }) => (Some(first_note(to, chat)), !chat),
+        (Announcement::Announced { path: from }, AnnounceEvent::Sync { .. }) => {
+            let same = same_repo(from, to).await;
+            (Some(moved_note(from, to, same, chat)), !chat && !same)
+        }
     };
-    let note = text.map(|text| {
-        let mut extra = Map::new();
-        extra.insert("hidden_from_user".into(), json!(true));
-        extra.insert("hidden_from_summary".into(), json!(true));
-        extra.insert(WORKSPACE_NOTE_KEY.into(), json!(to));
-        NewMessage { kind: Some(db::kind::NOTE.into()), pinned: Some(true), extra: Some(extra), ..NewMessage::user(text) }
-    });
-    let moved = db::move_announced_workspace(pool, sid, state.path(), to, note).await?;
+    let mut notes: Vec<NewMessage> = text.map(|text| note(WORKSPACE_NOTE_KEY, to, text)).into_iter().collect();
+    if instructions {
+        if let Some((source, body)) = project_instructions(Path::new(to)) {
+            let replaces = matches!(state, Announcement::Announced { .. });
+            notes.push(note(PROJECT_INSTRUCTIONS_KEY, to, instructions_note(source, &body, replaces)));
+        }
+    }
+    let moved = db::move_announced_workspace(pool, sid, state.path(), to, notes).await?;
     if moved {
         tracing::info!("workspace_announced session_id={} from={} event={} to={}", sid, AnnouncementMachine::state_kind(&state), AnnouncementMachine::event_kind(&event), to);
     }
     Ok(moved)
+}
+
+/// A hidden, pinned note marked with `key` (naming `workspace`).
+fn note(key: &str, workspace: &str, text: String) -> NewMessage {
+    let mut extra = Map::new();
+    extra.insert("hidden_from_user".into(), json!(true));
+    extra.insert("hidden_from_summary".into(), json!(true));
+    extra.insert(key.into(), json!(workspace));
+    NewMessage { kind: Some(db::kind::NOTE.into()), pinned: Some(true), extra: Some(extra), ..NewMessage::user(text) }
+}
+
+/// Where a project's instructions may be, in the order they are looked for.
+const INSTRUCTION_FILES: [&str; 2] = ["AGENTS.md", ".agents/AGENTS.md"];
+
+/// `workspace`'s instructions file (its name from the root) and text: the
+/// first that has any. The global `AGENTS.md` is never one of them (a
+/// workspace at `~` holds it): the system prompt already has it.
+pub fn project_instructions(workspace: &Path) -> Option<(&'static str, String)> {
+    let global = crate::hooks::basic::global_instructions_path();
+    INSTRUCTION_FILES.into_iter().find_map(|name| {
+        let path = workspace.join(name);
+        if crate::hooks::basic::same_file(&path, &global) {
+            return None;
+        }
+        let text = crate::hooks::basic::read_instructions_file(&path);
+        (!text.is_empty()).then_some((name, text))
+    })
+}
+
+/// The note holding a project's instructions. After a move to another
+/// repository it says the earlier ones no longer apply.
+pub fn instructions_note(source: &str, body: &str, replaces: bool) -> String {
+    let lead = if replaces { "These replace any project instructions given earlier in this conversation.\n\n" } else { "" };
+    format!("<project_instructions source=\"{source}\">\n{lead}{body}\n</project_instructions>")
 }
 
 fn is_chat(path: &str) -> bool {

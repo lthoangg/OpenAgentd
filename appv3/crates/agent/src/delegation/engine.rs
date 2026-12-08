@@ -60,30 +60,6 @@ pub async fn create_session(pool: &DbPool, sender: &str, workspace: &str, task: 
     Ok((sid, link.handle))
 }
 
-/// The workspace whose `AGENTS.md` a session's system prompt shows (the
-/// path itself is a `<workspace>` note, `crate::workspace_note`). A
-/// delegated session on another checkout of the repository its sender
-/// works in shows its sender's (recursively), so a copy's prompt stays its
-/// sender's byte for byte; everywhere else, its own.
-pub async fn prompt_workspace(pool: &DbPool, row: &db::ChatSession) -> String {
-    let Some(parent) = row.parent_session_id.as_deref() else { return row.workspace.clone() };
-    match db::get_session(pool, parent).await.ok().flatten() {
-        Some(p) => Box::pin(prompt_workspace_of(pool, &row.workspace, &p)).await,
-        None => row.workspace.clone(),
-    }
-}
-
-/// [`prompt_workspace`] of a session in `workspace` sent by `sender`.
-async fn prompt_workspace_of(pool: &DbPool, workspace: &str, sender: &db::ChatSession) -> String {
-    if crate::workspace_messages::same_path(workspace, &sender.workspace) {
-        return Box::pin(prompt_workspace(pool, sender)).await;
-    }
-    if workspace.is_empty() || sender.workspace.is_empty() || workspace_note::repo_of(workspace).await != workspace_note::repo_of(&sender.workspace).await {
-        return workspace.to_string();
-    }
-    Box::pin(prompt_workspace(pool, sender)).await
-}
-
 /// The rows a fork of `from` starts with, from `from`'s LLM window:
 ///
 /// - cut before the last step that is still running (an assistant row whose

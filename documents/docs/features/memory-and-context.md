@@ -92,12 +92,24 @@ OpenAgentd carries context across sessions via rolling-window summarization.
   `~/.agents/AGENTS.md` `[v3.17.0]` (before: `{config dir}/AGENTS.md`, now read only
   when the home file is missing) is injected into every turn ahead of the
   workspace's `AGENTS.md`, so cross-project
-  preferences live in one place. Matches how pi, OpenCode, and Codex order
+  preferences live in one place. Matches how pi and OpenCode order
   global → project guidance.
 - **`AGENTS.md` read once per session** `[v3.28.0]` — the global and workspace
   `AGENTS.md` are read at a session's first turn and kept for the rest of it, so
   editing them mid-session no longer throws away the provider prompt cache.
   Edits (and a newly created file) apply from the next session.
+- **Project `AGENTS.md` sent as the conversation's opening note** `[v3.68.0]` —
+  a project's `AGENTS.md` (or `.agents/AGENTS.md`) is no longer in the system
+  prompt. The model gets it in a hidden
+  `<project_instructions>` note right after the `<workspace>` note, before the
+  first prompt. The global `~/.agents/AGENTS.md` stays in the system prompt.
+  Every project's sessions now share one system prompt. The note is saved with
+  the session, so a server restart no longer re-reads the file. It is not
+  summarized away: compaction keeps the newest `<workspace>` and
+  `<project_instructions>` notes where they are (before, the `<workspace>` note
+  was lost at the first compaction). A move to another repository adds that
+  repository's file, saying it replaces the earlier one. Chat sessions get none.
+  Sessions started before the update keep running without their project file.
 - **Host environment in the shell tool** `[v2.10.0]` — the shell tool schema
   states the OS, CPU architecture, and shell binary the command runs under
   (e.g. `Darwin arm64, shell=zsh`), so the model stops guessing platform

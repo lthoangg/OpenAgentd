@@ -15,6 +15,11 @@ pub const SEQ_STEP: i64 = 1024;
 /// `chat_sessions.announced_workspace` stays true to the history.
 pub const WORKSPACE_NOTE_KEY: &str = "workspace_note";
 
+/// `extra` key of a `<project_instructions>` note (`agent::workspace_note`):
+/// the workspace whose `AGENTS.md` it holds. Saved with a `<workspace>`
+/// note and kept by an undo like one.
+pub const PROJECT_INSTRUCTIONS_KEY: &str = "project_instructions";
+
 /// `session_messages.kind` values.
 pub mod kind {
     pub const CHAT: &str = "chat";

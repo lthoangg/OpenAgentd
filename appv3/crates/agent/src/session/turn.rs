@@ -359,15 +359,11 @@ impl AgentSession {
         let mut runtime_model = opts.runtime_model.clone().filter(|m| !m.is_empty());
         let mut runtime_thinking = opts.runtime_thinking_level.clone().filter(|m| !m.is_empty());
         let mut credential = None;
-        let mut prompt_workspace = workspace.clone();
         db::cleanup_reverted_tail(&self.pool, &sid).await.map_err(dberr)?;
         // A turn no user message started (a delegated task, a scheduled
         // run, a restart) is told its workspace here.
         crate::workspace_note::transition(&self.pool, &sid, crate::workspace_note::AnnounceEvent::sync(&workspace)).await.map_err(dberr)?;
         if let Some(row) = db::get_session(&self.pool, &sid).await.map_err(dberr)? {
-            if self.parent_session_id.is_some() {
-                prompt_workspace = crate::delegation::engine::prompt_workspace(&self.pool, &row).await;
-            }
             interaction = interaction_mode::normalize(&row.interaction_mode).to_string();
             if interaction == "plan" {
                 interaction_mode::ensure_prompt(&self.pool, &sid, &interaction).await.map_err(dberr)?;
@@ -441,10 +437,10 @@ impl AgentSession {
         } else {
             hooks.push(Arc::new(crate::delegation::stall::StallHook::new(&sid, self.pool.clone())));
         }
-        // A copy on another checkout reads its sender's `AGENTS.md` here (see
-        // `delegation::engine::prompt_workspace`); its `<workspace>` note
-        // names its own folder.
-        hooks.push(Arc::new(WorkspaceInstructionsHook::new(Some(&prompt_workspace), agent_mode == "coding")));
+        // The project's `AGENTS.md` is a note in the conversation
+        // (`crate::workspace_note`), so this prompt is the same in every
+        // workspace and a copy's is its sender's.
+        hooks.push(Arc::new(WorkspaceInstructionsHook::new(Some(&workspace))));
         if let Some(g) = &goal {
             let counters = Arc::new(crate::goal::TurnCounters::default());
             hooks.push(Arc::new(crate::goal::GoalTurnHook { counters: counters.clone() }));

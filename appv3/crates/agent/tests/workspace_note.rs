@@ -8,7 +8,7 @@ use crate::common;
 use appv3_agent::delegation::engine;
 use appv3_agent::loader::{self, ProviderFactory};
 use appv3_agent::session::{AgentSession, UserMessage};
-use appv3_agent::workspace_note::{self, first_note, moved_note, AnnounceEvent, WORKSPACE_NOTE_KEY};
+use appv3_agent::workspace_note::{self, first_note, instructions_note, moved_note, AnnounceEvent, WORKSPACE_NOTE_KEY};
 use appv3_agent::worktrees as wt;
 use appv3_providers::mock::MockProvider;
 use appv3_providers::{ChatMessage, LlmProvider};
@@ -46,6 +46,129 @@ async fn session(pool: &appv3_db::DbPool, workspace: &str) -> String {
 async fn notes(pool: &appv3_db::DbPool, sid: &str) -> Vec<String> {
     let rows = appv3_db::llm_window_rows(pool, sid, true).await.unwrap();
     rows.into_iter().filter(|r| r.extra_json().is_some_and(|e| e.get(WORKSPACE_NOTE_KEY).is_some())).filter_map(|r| r.content).collect()
+}
+
+/// Everything in the session's model window, oldest first.
+async fn window(pool: &appv3_db::DbPool, sid: &str) -> Vec<String> {
+    appv3_db::llm_window_rows(pool, sid, true).await.unwrap().into_iter().filter_map(|r| r.content).collect()
+}
+
+/// The note holding a project's root `AGENTS.md`.
+fn rules(body: &str, replaces: bool) -> String {
+    instructions_note("AGENTS.md", body, replaces)
+}
+
+/// A repository whose committed `AGENTS.md` says `rule`.
+fn init_repo_with_rules(dir: &Path, rule: &str) {
+    init_repo(dir);
+    std::fs::write(dir.join("AGENTS.md"), rule).unwrap();
+    git(dir, &["add", "."]);
+    git(dir, &["commit", "-qm", "rules"]);
+}
+
+/// A lead in repository `app` (rule "App rule.") that has been told its
+/// workspace and asked one thing, plus a worktree of `app` whose
+/// `AGENTS.md` was edited on its branch, and another repository.
+struct Team {
+    _tmp: tempfile::TempDir,
+    pool: appv3_db::DbPool,
+    lead: String,
+    app: String,
+    worktree: String,
+    other: String,
+    chat: String,
+}
+
+async fn team() -> Team {
+    let tmp = tempfile::tempdir().unwrap();
+    common::setup_roots(tmp.path());
+    let pool = appv3_db::create_pool(tmp.path().join("oad.db")).await.unwrap();
+    let (app, wt_dir, other) = (tmp.path().join("app"), tmp.path().join("app-wt"), tmp.path().join("other"));
+    init_repo_with_rules(&app, "App rule.");
+    git(&app, &["worktree", "add", "-q", "-b", "feature", wt_dir.to_str().unwrap()]);
+    std::fs::write(wt_dir.join("AGENTS.md"), "Branch rule.").unwrap();
+    init_repo_with_rules(&other, "Other rule.");
+    // Chat's folder is the home directory; its `AGENTS.md` is never read.
+    std::fs::write(tmp.path().join("home").join("AGENTS.md"), "Home rule.").unwrap();
+    let (app, worktree, other, chat) = (ws(&app), ws(&wt_dir), ws(&other), ws(&tmp.path().join("home")));
+    let lead = session(&pool, &app).await;
+    workspace_note::transition(&pool, &lead, AnnounceEvent::sync(&app)).await.unwrap();
+    appv3_db::save_message(&pool, &lead, appv3_db::NewMessage::user("map the code")).await.unwrap();
+    Team { _tmp: tmp, pool, lead, app, worktree, other, chat }
+}
+
+/// S1, S2: a lead is given its project's `AGENTS.md` after the
+/// `<workspace>` note; in Chat, none.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_lead_gets_its_projects_instructions_and_chat_gets_none() {
+    let t = team().await;
+    assert_eq!(window(&t.pool, &t.lead).await, [first_note(&t.app, false), rules("App rule.", false), "map the code".into()]);
+
+    let chat = session(&t.pool, &t.chat).await;
+    workspace_note::transition(&t.pool, &chat, AnnounceEvent::sync(&t.chat)).await.unwrap();
+    assert_eq!(window(&t.pool, &chat).await, [first_note(&t.chat, true)]);
+}
+
+/// S4, S5, S11: in the sender's checkout a fork starts with the sender's
+/// rows (its instructions among them) and hears nothing new; a fresh copy
+/// is told its root and the same file. A copy of a copy follows the same
+/// rules.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn copies_in_the_same_checkout_hold_the_instructions_once() {
+    let t = team().await;
+    let lead_window = window(&t.pool, &t.lead).await;
+
+    let (fork, _) = engine::create_session(&t.pool, &t.lead, &t.app, "fix it", false, true).await.unwrap();
+    assert_eq!(window(&t.pool, &fork).await, lead_window, "a fork is its sender's conversation, nothing added");
+    let (fresh, _) = engine::create_session(&t.pool, &t.lead, &t.app, "list callers", false, false).await.unwrap();
+    assert_eq!(window(&t.pool, &fresh).await, [first_note(&t.app, false), rules("App rule.", false)]);
+
+    let (nested_fork, _) = engine::create_session(&t.pool, &fork, &t.app, "dig deeper", false, true).await.unwrap();
+    assert_eq!(window(&t.pool, &nested_fork).await, lead_window, "a fork of a fork");
+    let (nested_fresh, _) = engine::create_session(&t.pool, &fork, &t.app, "check one file", false, false).await.unwrap();
+    assert_eq!(window(&t.pool, &nested_fresh).await, [first_note(&t.app, false), rules("App rule.", false)]);
+}
+
+/// S6, S7: on a worktree of the same repository a fresh copy reads the
+/// file in its own checkout; a fork keeps the instructions it inherited
+/// and is told only that it moved.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn copies_on_a_worktree_read_their_own_checkout_or_keep_the_inherited_rules() {
+    let t = team().await;
+
+    let (fresh, _) = engine::create_session(&t.pool, &t.lead, &t.worktree, "build it", false, false).await.unwrap();
+    assert_eq!(window(&t.pool, &fresh).await, [first_note(&t.worktree, false), rules("Branch rule.", false)]);
+
+    let (fork, _) = engine::create_session(&t.pool, &t.lead, &t.worktree, "try it on a branch", false, true).await.unwrap();
+    assert_eq!(window(&t.pool, &fork).await, [first_note(&t.app, false), rules("App rule.", false), "map the code".into(), moved_note(&t.app, &t.worktree, true, false)]);
+}
+
+/// S8, S9: in another repository a fresh copy gets that repository's
+/// file; a fork gets it after the move, saying it replaces the earlier one.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn copies_in_another_repository_get_its_instructions() {
+    let t = team().await;
+
+    let (fresh, _) = engine::create_session(&t.pool, &t.lead, &t.other, "port it", false, false).await.unwrap();
+    assert_eq!(window(&t.pool, &fresh).await, [first_note(&t.other, false), rules("Other rule.", false)]);
+
+    let (fork, _) = engine::create_session(&t.pool, &t.lead, &t.other, "port it with context", false, true).await.unwrap();
+    assert_eq!(
+        window(&t.pool, &fork).await,
+        [first_note(&t.app, false), rules("App rule.", false), "map the code".into(), moved_note(&t.app, &t.other, false, false), rules("Other rule.", true)]
+    );
+}
+
+/// S10: a copy in Chat gets no project instructions, fresh or forked.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn copies_in_chat_get_no_project_instructions() {
+    let t = team().await;
+
+    let (fresh, _) = engine::create_session(&t.pool, &t.lead, &t.chat, "draft an email", false, false).await.unwrap();
+    assert_eq!(window(&t.pool, &fresh).await, [first_note(&t.chat, true)]);
+
+    let (fork, _) = engine::create_session(&t.pool, &t.lead, &t.chat, "draft it with context", false, true).await.unwrap();
+    assert_eq!(window(&t.pool, &fork).await, [first_note(&t.app, false), rules("App rule.", false), "map the code".into(), moved_note(&t.app, &t.chat, false, true)]);
 }
 
 /// A member started on a worktree hears its own root, and nothing says
@@ -158,6 +281,8 @@ async fn an_existing_session_is_told_on_its_next_turn() {
 /// The prompt cache holds: across turns, and across a move to another
 /// folder, each request repeats the one before it byte for byte (system
 /// prompt included) and only appends. A note never edits what was sent.
+/// The project's `AGENTS.md` is said once, and edited mid-session it is not
+/// said again; the other folder's is appended with the move.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn every_request_extends_the_one_before_even_after_a_move() {
     let tmp = tempfile::tempdir().unwrap();
@@ -166,6 +291,8 @@ async fn every_request_extends_the_one_before_even_after_a_move() {
     let (first_dir, second_dir) = (tmp.path().join("first"), tmp.path().join("second"));
     std::fs::create_dir_all(&first_dir).unwrap();
     std::fs::create_dir_all(&second_dir).unwrap();
+    std::fs::write(first_dir.join("AGENTS.md"), "First rule.").unwrap();
+    std::fs::write(second_dir.join("AGENTS.md"), "Second rule.").unwrap();
     let (first, second) = (ws(&first_dir), ws(&second_dir));
     let sid = uuid::Uuid::now_v7().to_string();
 
@@ -175,9 +302,12 @@ async fn every_request_extends_the_one_before_even_after_a_move() {
     let md = appv3_core::settings::settings().runtime_settings_path();
     let agent = loader::rebuild_agent_from_disk(&md, &factory).unwrap();
     let live = AgentSession::new(agent, None, Some(first.clone()), pool.clone(), factory, None);
-    for (content, workspace) in [("one", None), ("two", None), ("three", Some(second.clone()))] {
+    for (i, (content, workspace)) in [("one", None), ("two", None), ("three", Some(second.clone()))].into_iter().enumerate() {
         live.handle_user_message(UserMessage { content: content.into(), session_id: sid.clone(), origin: "user".into(), workspace, ..Default::default() }).await.unwrap();
         tokio::time::timeout(Duration::from_secs(20), live.wait_turn_finished()).await.expect("turn finishes");
+        if i == 0 {
+            std::fs::write(first_dir.join("AGENTS.md"), "First rule, edited.").unwrap();
+        }
     }
 
     let calls = mock.calls.lock().unwrap();
@@ -189,6 +319,11 @@ async fn every_request_extends_the_one_before_even_after_a_move() {
         assert_eq!(&after[..before.len()], &before[..], "a request must start with the one before it, unchanged:\nbefore: {before:#?}\nafter: {after:#?}");
     }
     let tail = sent[2].last().unwrap().1.clone();
-    assert!(tail.starts_with(&moved_note(&first, &second, false, false)) && tail.ends_with("three"), "the move is said with the new prompt: {tail}");
+    let moved = format!("{}\n\n{}", moved_note(&first, &second, false, false), workspace_note::instructions_note("AGENTS.md", "Second rule.", true));
+    assert!(tail.starts_with(&moved) && tail.ends_with("three"), "the move is said with the new prompt: {tail}");
     assert_eq!(sent[2].iter().filter(|(role, _)| role != "system").map(|(_, c)| c.matches("<workspace>\n").count()).sum::<usize>(), 2, "one first note, one move");
+    let all: String = sent[2].iter().map(|(_, c)| c.as_str()).collect::<Vec<_>>().join("\n");
+    assert_eq!(all.matches("<project_instructions").count(), 2, "one for each project: {all}");
+    assert!(all.contains("First rule.") && !all.contains("First rule, edited."), "an edit mid-session is not sent: {all}");
+    assert!(!sent[0][0].1.contains("First rule") && !sent[2][0].1.contains("Second rule"), "neither file is in the system prompt");
 }

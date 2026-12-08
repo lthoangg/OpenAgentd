@@ -484,6 +484,21 @@ fn active_mode_note(messages: &[ChatMessage], pool: &[usize]) -> Option<usize> {
     pool.iter().rev().copied().find(|&i| extra_truthy(&messages[i], "interaction_mode_prompt"))
 }
 
+/// The newest `<workspace>` note and the newest `<project_instructions>`
+/// note in `pool` (`crate::workspace_note`).
+///
+/// Each is written once, and again only when the workspace moves, so
+/// compacting them away would leave the agent without its root and its
+/// project's `AGENTS.md` for the rest of the session. Kept in place, they
+/// also keep the opening of every later request (system prompt, then these
+/// notes) the same bytes, so that part of the prompt cache still hits.
+/// Older ones are superseded and compact like anything else.
+fn workspace_notes(messages: &[ChatMessage], pool: &[usize]) -> impl Iterator<Item = usize> {
+    let newest =
+        |key: &str| pool.iter().rev().copied().find(|&i| messages[i].meta().kind == appv3_db::kind::NOTE && messages[i].meta().extra.as_ref().is_some_and(|e| e.contains_key(key)));
+    [newest(appv3_db::WORKSPACE_NOTE_KEY), newest(appv3_db::PROJECT_INSTRUCTIONS_KEY)].into_iter().flatten()
+}
+
 /// Restate the session plan in a pinned note just before the summary at
 /// `summary_at`, so the summary (latest progress and request) is still read
 /// last and the plan survives the reload window like the mode note does.
@@ -756,6 +771,7 @@ impl SummarizationHook {
         // A mode note already in the kept window stays where it is; retaining
         // it would move the summary below it.
         retained.extend(active_mode_note(&state.messages, &eligible).filter(|i| to_ids.contains(i)));
+        retained.extend(workspace_notes(&state.messages, &eligible).filter(|i| to_ids.contains(i)));
         let to_summarise: Vec<usize> = eligible.iter().copied().filter(|i| to_ids.contains(i)).collect();
         if to_summarise.is_empty() {
             tracing::debug!("summarization_skipped_all_messages_in_keep_window session_id={:?}", ctx.session_id);

@@ -57,12 +57,14 @@ executes tools, manages its task list, and inspects workspace repositories.
     with `worktree` or `workspace`, starts it with only the message. Copied
     messages do not count toward the fork's cost, and its transcript shows a
     **Forked from <sender> · N messages** divider in place of them.
-  - A copy on a worktree of the same repository keeps its sender's system
-    prompt (`AGENTS.md` as the sender saw it), so the prompt cache still hits.
-    The workspace path is not in the system prompt: every session learns it
-    from a hidden `<workspace>` note, and a copy on another folder gets a note
-    naming its own path. A copy in another repository's workspace uses its own
-    prompt.
+  - Every copy has its sender's system prompt, so the prompt cache still
+    hits. Neither the workspace path nor the project's `AGENTS.md` is in it:
+    every session learns them from hidden `<workspace>` and
+    `<project_instructions>` notes `[v3.68.0]`. A fork has its sender's notes.
+    A copy on another folder gets a note naming its own path. A fresh copy
+    reads the `AGENTS.md` in its own checkout. A fork on a worktree of the same
+    repository keeps the instructions it inherited. A copy in another
+    repository gets that repository's file, and a copy in Chat gets none.
   - `target` (its handle, such as `agent#1`, or its session id) sends a
     follow-up, which a working agent reads before its next step; `interrupt`
     replaces its current step, `stop` ends its work without a report, `list`

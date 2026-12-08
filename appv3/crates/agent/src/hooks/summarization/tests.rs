@@ -272,6 +272,84 @@ fn summariser_request(provider: &MockProvider, call: usize) -> Vec<ChatMessage> 
     provider.calls.lock().unwrap()[call].0.clone()
 }
 
+/// A `<workspace>` or `<project_instructions>` note as
+/// `workspace_note::transition` saves it and history loading yields it.
+fn workspace_note(key: &str, text: &str) -> ChatMessage {
+    let mut m = ChatMessage::user(text);
+    let meta = m.meta_mut();
+    meta.kind = "note".into();
+    meta.pinned = true;
+    let mut extra = Map::new();
+    extra.insert("hidden_from_user".into(), json!(true));
+    extra.insert("hidden_from_summary".into(), json!(true));
+    extra.insert(key.into(), json!("/repo"));
+    meta.extra = Some(extra);
+    m
+}
+
+const WS: &str = "<workspace>\nYour workspace root is `/repo`.\n</workspace>";
+const RULES: &str = "<project_instructions source=\"AGENTS.md\">\nRun make verify.\n</project_instructions>";
+
+/// The workspace root and the project's `AGENTS.md` are said once, so a
+/// summary must not take them away: both stay where they were, pinned,
+/// before the summary, through every compaction.
+#[tokio::test]
+async fn workspace_and_project_instructions_stay_through_compaction() {
+    let provider = Arc::new(MockProvider::new(vec![MockProvider::text("Summary one."), MockProvider::text("Summary two.")]));
+    let hook = hook_with(provider.clone(), 0);
+    let mut state = compact_with(
+        &hook,
+        vec![
+            workspace_note(appv3_db::WORKSPACE_NOTE_KEY, WS),
+            workspace_note(appv3_db::PROJECT_INSTRUCTIONS_KEY, RULES),
+            ChatMessage::user("Fix it."),
+            ChatMessage::assistant("Fixed."),
+        ],
+    )
+    .await;
+    state.messages.push(ChatMessage::user("Now test it."));
+    state.messages.push(ChatMessage::assistant("Tests pass."));
+    let main = main_turn_wire(&state, "sys");
+    assert!(hook.summarise(&ctx(), &mut state, "sys").await);
+
+    assert_extends_main_turn(&summariser_request(&provider, 1), &main);
+    let llm = state.messages_for_llm();
+    let texts: Vec<&str> = llm.iter().filter_map(|m| m.content()).collect();
+    assert_eq!(&texts[..2], [WS, RULES], "the conversation still opens with both notes: {texts:?}");
+    for text in [WS, RULES] {
+        let (i, kept) = find(&state, text);
+        assert!(kept.meta().pinned && i < summary_index(&state), "{text}");
+    }
+    assert!(!visible(&state, "Fix it.") && !visible(&state, "Now test it."));
+}
+
+/// After a move to another repository the newest notes are the ones that
+/// hold; the earlier ones compact like any message.
+#[tokio::test]
+async fn only_the_newest_workspace_and_instructions_notes_survive_compaction() {
+    let (ws2, rules2) = ("<workspace>\nYour workspace is now `/other`.\n</workspace>", "<project_instructions source=\"AGENTS.md\">\nOther rule.\n</project_instructions>");
+    let state = compact(
+        0,
+        vec![
+            workspace_note(appv3_db::WORKSPACE_NOTE_KEY, WS),
+            workspace_note(appv3_db::PROJECT_INSTRUCTIONS_KEY, RULES),
+            ChatMessage::user("Fix it."),
+            ChatMessage::assistant("Fixed."),
+            workspace_note(appv3_db::WORKSPACE_NOTE_KEY, ws2),
+            workspace_note(appv3_db::PROJECT_INSTRUCTIONS_KEY, rules2),
+            ChatMessage::user("Port it."),
+            ChatMessage::assistant("Ported."),
+        ],
+    )
+    .await;
+
+    assert!(visible(&state, ws2) && visible(&state, rules2));
+    for old in [WS, RULES] {
+        assert!(!visible(&state, old), "{old}");
+        assert!(!find(&state, old).1.meta().pinned, "{old}");
+    }
+}
+
 /// The summary records what the agent said it started; only the runtime
 /// knows what still runs.
 #[cfg(unix)]

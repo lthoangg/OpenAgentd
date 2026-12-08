@@ -67,6 +67,7 @@ async fn a_fork_starts_with_the_conversation_and_a_copy_with_the_message_alone()
 
     let dir = root.join("project");
     std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("AGENTS.md"), "Run make verify.").unwrap();
     let ws = manager::validate_workspace(&dir.display().to_string(), true).unwrap();
     let id = uuid::Uuid::now_v7();
     let lead = id.to_string();
@@ -76,8 +77,10 @@ async fn a_fork_starts_with_the_conversation_and_a_copy_with_the_message_alone()
     )
     .await
     .unwrap();
-    // The lead's first turn was told its workspace before its prompt.
+    // The lead's first turn was told its workspace and its project's
+    // `AGENTS.md` before its prompt.
     workspace_note::transition(&pool, &lead, AnnounceEvent::sync(&ws)).await.unwrap();
+    let opening = format!("{}\n\n{}", workspace_note::first_note(&ws, false), workspace_note::instructions_note("AGENTS.md", "Run make verify.", false));
     // What the lead did so far: a finished step, an answer whose usage it
     // paid for, then the step that is calling `team` right now.
     appv3_db::save_message(&pool, &lead, NewMessage::user("Read src/lib.rs and fix the bug")).await.unwrap();
@@ -111,10 +114,11 @@ async fn a_fork_starts_with_the_conversation_and_a_copy_with_the_message_alone()
     wait_until("the fork's first request", || !copy_mock.calls.lock().unwrap().is_empty()).await;
     let fork_call = copy_mock.calls.lock().unwrap()[0].clone();
     let users = user_texts(&fork_call);
-    // The fork reads the lead's own `<workspace>` note, and no other: it works
-    // in the same checkout.
-    assert_eq!(users[0], format!("{}\n\nRead src/lib.rs and fix the bug", workspace_note::first_note(&ws, false)), "{users:?}");
+    // The fork reads the lead's own `<workspace>` and instructions notes,
+    // and no others: it works in the same checkout.
+    assert_eq!(users[0], format!("{opening}\n\nRead src/lib.rs and fix the bug"), "{users:?}");
     assert_eq!(users.iter().map(|u| u.matches("<workspace>\n").count()).sum::<usize>(), 1, "{users:?}");
+    assert_eq!(users.iter().map(|u| u.matches("<project_instructions").count()).sum::<usize>(), 1, "{users:?}");
     let task = users.last().unwrap();
     // The task follows the sender's last prompt, which it called `team` in
     // answer to; consecutive user messages go out as one.
@@ -128,13 +132,19 @@ async fn a_fork_starts_with_the_conversation_and_a_copy_with_the_message_alone()
     assert_eq!(row.title.as_deref(), Some("agent#1: Fix the bug on line 3"));
     let copied: Vec<Value> =
         appv3_db::llm_window_rows(&pool, &child, true).await.unwrap().iter().filter_map(|r| r.extra_json()).filter(|e| e.get("forked_from").is_some()).collect();
-    assert_eq!(copied.len(), 6, "the lead's `<workspace>` note and its five rows: {copied:?}");
+    assert_eq!(copied.len(), 7, "the lead's two notes and its five rows: {copied:?}");
     assert!(copied.iter().all(|e| e["forked_from"] == json!(lead) && e.get("usage").is_none()), "{copied:?}");
 
     // The lead reads the report; its request and the fork's open alike.
     wait_until("the lead's turn on the report", || !lead_mock.calls.lock().unwrap().is_empty()).await;
     let lead_call = lead_mock.calls.lock().unwrap()[0].clone();
     assert_eq!(system(&fork_call), system(&lead_call), "a copy's system prompt is its sender's");
+    // Up to the fork's own task, its request is the lead's, byte for byte:
+    // it reads the lead's prompt cache.
+    let wire = |call: &appv3_providers::mock::MockCall| call.0.iter().map(|m| (m.role().to_string(), m.content().unwrap_or_default().to_string())).collect::<Vec<_>>();
+    let (fork_wire, lead_wire) = (wire(&fork_call), wire(&lead_call));
+    let shared = fork_wire.len() - 1;
+    assert_eq!(fork_wire[..shared], lead_wire[..shared], "the fork's request must open with the lead's");
     assert_eq!(tool_names(&fork_call), tool_names(&lead_call), "a copy's tools are its sender's");
     assert!(tool_names(&fork_call).iter().any(|t| t == "ask_user"), "{:?}", tool_names(&fork_call));
 
@@ -145,8 +155,8 @@ async fn a_fork_starts_with_the_conversation_and_a_copy_with_the_message_alone()
     let copy_call = copy_mock.calls.lock().unwrap()[1].clone();
     let users = user_texts(&copy_call);
     assert_eq!(users.len(), 1, "{users:?}");
-    // Its own `<workspace>` note, then the request.
-    let request = users[0].strip_prefix(&format!("{}\n\n", workspace_note::first_note(&ws, false))).unwrap_or_else(|| panic!("{users:?}"));
+    // Its own `<workspace>` and instructions notes, then the request.
+    let request = users[0].strip_prefix(&format!("{opening}\n\n")).unwrap_or_else(|| panic!("{users:?}"));
     assert!(request.starts_with("[You are a copy of the agent") && request.ends_with("\nList the callers of main"), "{users:?}");
     assert_eq!(system(&copy_call), system(&lead_call));
 }

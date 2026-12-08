@@ -48,8 +48,8 @@ fn root() -> &'static Path {
     .path()
 }
 
-/// The system prompt of the first model call of one turn.
-async fn system_prompt(name: &str, prompt: &str, delegated: bool) -> String {
+/// The messages of the first model call of one turn ("hi").
+async fn first_request(name: &str, prompt: &str, delegated: bool) -> Vec<ChatMessage> {
     let root = root();
     let pool = appv3_db::create_pool(root.join(format!("{name}.db"))).await.unwrap();
     let ws = root.join("project");
@@ -77,7 +77,12 @@ async fn system_prompt(name: &str, prompt: &str, delegated: bool) -> String {
     tokio::time::timeout(Duration::from_secs(10), session.wait_turn_finished()).await.expect("turn finishes");
     let calls = mock.calls.lock().unwrap();
     let (messages, _, _) = calls.first().expect("the model was called");
-    match &messages[0] {
+    messages.clone()
+}
+
+/// The system prompt of the first model call of one turn.
+async fn system_prompt(name: &str, prompt: &str, delegated: bool) -> String {
+    match &first_request(name, prompt, delegated).await[0] {
         ChatMessage::System { content, .. } => content.clone().unwrap_or_default(),
         other => panic!("first message is not the system prompt: {other:?}"),
     }
@@ -114,16 +119,28 @@ async fn lead_agents_get_the_app_guide_once() {
     }
 }
 
-/// `~/.agents/AGENTS.md` applies to every workspace and `{workspace}/AGENTS.md`
-/// to its own; both reach the prompt, global first.
+/// `~/.agents/AGENTS.md` applies to every workspace and sits in the system
+/// prompt; `{workspace}/AGENTS.md` applies to its own and is a hidden note
+/// that opens the conversation, before what the user said.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn global_and_workspace_agents_md_are_both_loaded() {
-    let prompt = system_prompt("instructed", "You are a lead.", false).await;
-    let global = at(&prompt, "## Global Instructions");
-    at(&prompt, "Global rule: write plain prose.");
-    let workspace = at(&prompt, "## Workspace Instructions\n\nWorkspace rule: run make verify.");
-    assert!(global < workspace, "global instructions come first");
+    let messages = first_request("instructed", "You are a lead.", false).await;
+    let ChatMessage::System { content: Some(prompt), .. } = &messages[0] else { panic!("no system prompt first: {messages:?}") };
+    at(prompt, "## Global Instructions");
+    at(prompt, "Global rule: write plain prose.");
+    assert!(!prompt.contains("Workspace rule: run make verify."), "the project's file is not in the system prompt:\n{prompt}");
     assert!(!prompt.contains("Legacy config-dir rule."), "`~/.agents/AGENTS.md` wins over the config-dir file:\n{prompt}");
+    let users: Vec<&str> = messages
+        .iter()
+        .filter_map(|m| match m {
+            ChatMessage::User { content: Some(c), .. } => Some(c.as_str()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(users.len(), 1, "the notes go out with the prompt as one user message: {users:?}");
+    let first = users[0];
+    let (workspace, instructions) = (at(first, "<workspace>"), at(first, "<project_instructions source=\"AGENTS.md\">\nWorkspace rule: run make verify.\n</project_instructions>"));
+    assert!(workspace < instructions && first.ends_with("</project_instructions>\n\nhi"), "{first}");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

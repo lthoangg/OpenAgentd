@@ -94,7 +94,7 @@ pub(crate) async fn rebuild_frame(session: &AgentSession, agent: &Agent, sid: &s
     MemoryContextHook { content: session.memory_context().await }.before_agent(&ctx, &mut state).await;
     let mut prompt = state.system_prompt.clone();
     prompt = CurrentDateHook.wrap_system_prompt(&ctx, &state, prompt).await;
-    prompt = WorkspaceInstructionsHook::new(Some(workspace), agent_mode == "coding").wrap_system_prompt(&ctx, &state, prompt).await;
+    prompt = WorkspaceInstructionsHook::new(Some(workspace)).wrap_system_prompt(&ctx, &state, prompt).await;
 
     let mut tools = agent.tools.clone();
     for t in session.injected_tools(sid, &agent.name, workspace, agent_mode) {

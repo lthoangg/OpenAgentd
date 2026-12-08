@@ -22,13 +22,13 @@
 //!   layout on notify's poll backend. `OPENAGENTD_FS_WATCH=off` disables it.
 
 use appv3_agent::broadcaster;
-use appv3_tools::grep::{Ignores, NOISE_DIR_NAMES, is_gitignored, is_searchable_ignored_dir, load_gitignore};
+use appv3_tools::grep::{is_gitignored, is_searchable_ignored_dir, load_gitignore, Ignores, NOISE_DIR_NAMES};
 use notify::{Config, Event, EventKind, PollWatcher, RecommendedWatcher, RecursiveMode, Watcher};
 use serde_json::json;
 use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
+use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex, OnceLock, RwLock, Weak};
 use std::time::{Duration, Instant};
 
@@ -441,11 +441,9 @@ struct Entry {
 fn registry() -> &'static Mutex<HashMap<PathBuf, Entry>> {
     static R: OnceLock<Mutex<HashMap<PathBuf, Entry>>> = OnceLock::new();
     R.get_or_init(|| {
-        let _ = std::thread::Builder::new().name("oad-fs-watch-sweep".into()).spawn(|| {
-            loop {
-                std::thread::sleep(SWEEP_EVERY);
-                sweep();
-            }
+        let _ = std::thread::Builder::new().name("oad-fs-watch-sweep".into()).spawn(|| loop {
+            std::thread::sleep(SWEEP_EVERY);
+            sweep();
         });
         Mutex::default()
     })

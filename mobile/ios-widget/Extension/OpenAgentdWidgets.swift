@@ -46,20 +46,22 @@ private extension Color {
         self.init(UIColor { $0.userInterfaceStyle == .dark ? color(dark) : color(light) })
     }
 
-    static let widgetBackground = Color(light: 0xFFFBF1, dark: 0x1F1914)
-    static let widgetBorder = Color(light: 0xE7DCBF, dark: 0x3A2F25)
-    static let widgetText = Color(light: 0x1A1714, dark: 0xF3EDE0)
-    static let widgetMuted = Color(light: 0x7A6A54, dark: 0xA8987F)
-    static let buttonBackground = Color(light: 0x2D241B, dark: 0xFAF6EC)
-    static let buttonText = Color(light: 0xFFFDF7, dark: 0x1A1714)
-    static let needsBackground = Color(light: 0xFFF1D8, dark: 0x4A3112)
-    static let needsText = Color(light: 0x873E05, dark: 0xF5C27A)
-    static let runningBackground = Color(light: 0xDCEEFB, dark: 0x17324A)
-    static let runningText = Color(light: 0x174A73, dark: 0x9CCBF0)
-    static let idleBackground = Color(light: 0xF0E9D4, dark: 0x2E261D)
-    static let idleText = Color(light: 0x6E604F, dark: 0xC9BBA0)
-    static let failedBackground = Color(light: 0xFBE3EC, dark: 0x4A1A2C)
-    static let failedText = Color(light: 0xA21D52, dark: 0xF2A0BE)
+    // The app's tokens (web/src/styles/tokens.css), as the Android widget
+    // resources are; widget-vocabulary.test.ts holds the pills to Android's.
+    static let widgetBackground = Color(light: 0xFFFEFB, dark: 0x1C1813)
+    static let widgetBorder = Color(light: 0xE9E3D9, dark: 0x2C231A)
+    static let widgetText = Color(light: 0x1C1712, dark: 0xF5EBD8)
+    static let widgetMuted = Color(light: 0x6B5F51, dark: 0xAF9F85)
+    static let buttonBackground = Color(light: 0x2A231C, dark: 0xF5EBD8)
+    static let buttonText = Color(light: 0xFFFEFB, dark: 0x15110D)
+    static let needsBackground = Color(light: 0xFFF1D8, dark: 0x3D2D14)
+    static let needsText = Color(light: 0x873E05, dark: 0xFCC780)
+    static let runningBackground = Color(light: 0xF0ECE4, dark: 0x2A2219)
+    static let runningText = Color(light: 0x473D33, dark: 0xD3C5AD)
+    static let idleBackground = Color(light: 0xFFFEFB, dark: 0x1C1813)
+    static let idleText = Color(light: 0x6B5F51, dark: 0xAF9F85)
+    static let failedBackground = Color(light: 0xF8ECEA, dark: 0x34241E)
+    static let failedText = Color(light: 0xA71C24, dark: 0xE8806F)
 }
 
 private extension View {

@@ -14,7 +14,7 @@
     <color name="openagentd_widget_needs_text">#873E05</color>
     <color name="openagentd_widget_running_bg">#F0ECE4</color>
     <color name="openagentd_widget_running_text">#473D33</color>
-    <color name="openagentd_widget_idle_bg">#00000000</color>
+    <color name="openagentd_widget_idle_bg">#FFFEFB</color>
     <color name="openagentd_widget_idle_text">#6B5F51</color>
     <color name="openagentd_widget_failed_bg">#F8ECEA</color>
     <color name="openagentd_widget_failed_text">#A71C24</color>

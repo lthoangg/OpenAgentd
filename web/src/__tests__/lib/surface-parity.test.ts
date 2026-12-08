@@ -132,7 +132,7 @@ describe('the widgets', () => {
           needs_text: t('--accent-orange-text'),
           running_bg: t('--bg-key'),
           running_text: t('--color-text-2'),
-          idle_bg: '#00000000',
+          idle_bg: t('--bg-card'),
           idle_text: t('--color-text-muted'),
           failed_bg: flatten(t('--color-error-subtle'), t('--bg-card')),
           failed_text: t('--color-error'),

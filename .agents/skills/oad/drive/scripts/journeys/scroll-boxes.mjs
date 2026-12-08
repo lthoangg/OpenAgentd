@@ -1,6 +1,7 @@
 // Scroll boxes go up and down only: a shell result, a background command's
-// end report, a bg tool result and the command palette, each holding one very
-// long unbroken line, wrap it and never scroll sideways.
+// end report, a generic tool result (an old saved `bg` call) and the command
+// palette, each holding one very long unbroken line, wrap it and never scroll
+// sideways.
 // Feature notes: ../../features/scroll-boxes.md
 import { mkdirSync, writeFileSync } from "node:fs"
 
@@ -35,9 +36,10 @@ export default async function scrollBoxes({ page, expect, step, newSessionInDemo
     expect(box.wider).toBe(false)
     expect(box.bar).toBe("thin")
   }
-  // Simple detail folds a finished turn's work behind one line; Full shows it.
+  // Simple detail folds a finished turn's work behind one line ("1 command",
+  // or "1 other" for a tool no group knows); Full shows it.
   const openFolds = async () => {
-    for (const fold of await page.getByRole("button", { name: /^\d+ commands?(, \d+ reports?)?$/ }).all()) {
+    for (const fold of await page.getByRole("button", { name: /^\d+ (commands?(, \d+ reports?)?|other)$/ }).all()) {
       if ((await fold.getAttribute("aria-expanded")) !== "true") await fold.click()
     }
   }
@@ -71,10 +73,11 @@ export default async function scrollBoxes({ page, expect, step, newSessionInDemo
     await upAndDownOnly(output)
   })
 
-  // The backend has no `bg` tool; its card shows for sessions saved with one
-  // (older history). Precondition: a finished session whose one shell call
-  // the history and tool-result responses present as such a `bg` call.
-  await step("a bg result's long captured output wraps and scrolls only up and down", async () => {
+  // The backend and the web UI no longer know `bg`; a session saved with one
+  // (older history) shows it in the generic tool card. Precondition: a
+  // finished session whose one shell call the history and tool-result
+  // responses present as such a `bg` call.
+  await step("an old bg call's long result shows in the generic card and scrolls only up and down", async () => {
     const id = await seedSession(`drive:shell printf %s bg-${run}`)
     const bgResult = `PID 4312: exited (code 0)\nFinal output:\n${bgLine}\n`
     await page.route(new RegExp(`/agent/${id}/history(\\?|$)`), async (route) => {
@@ -96,7 +99,6 @@ export default async function scrollBoxes({ page, expect, step, newSessionInDemo
     await page.getByRole("button", { name: "Expand bg details" }).click()
     const output = page.locator("pre").filter({ hasText: bgLine }).last()
     await expect(output).toBeVisible()
-    await expect(page.getByRole("button", { name: "pid 4312 exited (code 0)" })).toBeVisible()
     await upAndDownOnly(output)
   })
 

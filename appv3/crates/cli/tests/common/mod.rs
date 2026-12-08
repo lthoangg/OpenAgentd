@@ -7,7 +7,9 @@ use std::path::Path;
 use std::process::Command;
 
 /// Point `cmd` at throw-away `HOME`/XDG roots under `root`, and drop every
-/// variable that could aim it at real data or hand it a real secret.
+/// variable that could aim it at real data or hand it a real secret. No
+/// release lookups either (a closed port answers at once): `doctor` would
+/// ask GitHub.
 pub fn sandbox(cmd: &mut Command, root: &Path) {
     std::fs::create_dir_all(root.join("home")).unwrap();
     for (k, d) in [
@@ -20,7 +22,11 @@ pub fn sandbox(cmd: &mut Command, root: &Path) {
     ] {
         cmd.env(k, root.join(d));
     }
-    cmd.env("OPENAGENTD_ENV", "production").env("OPENAGENTD_MODEL_REGISTRY_REFRESH", "false").env("OPENAGENTD_SNAPSHOT_MAINTENANCE_ENABLED", "false").env("NO_COLOR", "1");
+    cmd.env("OPENAGENTD_ENV", "production")
+        .env("OPENAGENTD_MODEL_REGISTRY_REFRESH", "false")
+        .env("OPENAGENTD_SNAPSHOT_MAINTENANCE_ENABLED", "false")
+        .env("NO_COLOR", "1")
+        .env("OPENAGENTD_RELEASES_URL", "http://127.0.0.1:9");
     for k in [
         "OPENAGENTD_DESKTOP_TOKEN",
         "OPENAGENTD_ACCESS_KEY",
@@ -44,13 +50,24 @@ pub fn sandbox(cmd: &mut Command, root: &Path) {
     ] {
         cmd.env_remove(k);
     }
+    quick_tls_roots(cmd);
 }
 
-/// `sandbox`, plus Windows' home and no release lookups (a closed port
-/// answers at once), for commands run the way a person runs them.
+/// On macOS, TLS roots from the system's PEM bundle instead of the
+/// keychain: reading the keychain costs every `agentd` process 0.1 to 3 s,
+/// and these tests only reach local plain-HTTP servers. The roots stay real
+/// (`rustls-native-certs` honours `SSL_CERT_FILE`), so HTTPS would still work.
+pub fn quick_tls_roots(cmd: &mut Command) {
+    const BUNDLE: &str = "/etc/ssl/cert.pem";
+    if cfg!(target_os = "macos") && Path::new(BUNDLE).is_file() {
+        cmd.env("SSL_CERT_FILE", BUNDLE);
+    }
+}
+
+/// `sandbox`, plus Windows' home, for commands run the way a person runs them.
 pub fn sandbox_cli(cmd: &mut Command, root: &Path) {
     sandbox(cmd, root);
-    cmd.env("USERPROFILE", root.join("home")).env("OPENAGENTD_RELEASES_URL", "http://127.0.0.1:9");
+    cmd.env("USERPROFILE", root.join("home"));
 }
 
 /// A port nothing listens on right now.

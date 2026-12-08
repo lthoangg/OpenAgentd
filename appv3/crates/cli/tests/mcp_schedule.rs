@@ -72,7 +72,21 @@ fn post(root: &std::path::Path, path: &str, body: Value) -> u16 {
     let yaml = std::fs::read_to_string(root.join("config/server.yaml")).unwrap();
     let port = yaml.lines().find_map(|l| l.strip_prefix("port: ")).unwrap().trim().to_string();
     let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
-    rt.block_on(async { reqwest::Client::builder().no_proxy().build().unwrap().post(format!("http://127.0.0.1:{port}{path}")).json(&body).send().await.unwrap().status().as_u16() })
+    // Plain HTTP: no system roots, whose first load costs seconds on macOS.
+    rt.block_on(async {
+        reqwest::Client::builder()
+            .no_proxy()
+            .tls_built_in_native_certs(false)
+            .build()
+            .unwrap()
+            .post(format!("http://127.0.0.1:{port}{path}"))
+            .json(&body)
+            .send()
+            .await
+            .unwrap()
+            .status()
+            .as_u16()
+    })
 }
 
 /// A task made through the API, as the app or the agent makes one, on the

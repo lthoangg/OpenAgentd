@@ -3,6 +3,8 @@
 //! POST, and the server coming back after the binary was swapped.
 #![cfg(unix)]
 
+mod common;
+
 use std::io::{Read, Write};
 use std::net::TcpStream;
 use std::path::{Path, PathBuf};
@@ -28,16 +30,27 @@ fn command(bin: &Path, root: &Path, releases: &str) -> Command {
         .env("NO_COLOR", "1")
         .env("OPENAGENTD_MODEL_REGISTRY_REFRESH", "false")
         .env("OPENAGENTD_SNAPSHOT_MAINTENANCE_ENABLED", "false")
-        .env("OPENAGENTD_RELEASES_URL", releases);
+        .env("OPENAGENTD_RELEASES_URL", releases)
+        // The upgrade's stage two waits 1.5 s for the API's answer to go out;
+        // a local client has it at once.
+        .env("OPENAGENTD_UPGRADE_GRACE_MS", "100")
+        .env("PATH", path_without_brew());
     for k in ["OPENAGENTD_DESKTOP_TOKEN", "OPENAGENTD_ACCESS_KEY", "DATABASE_URL", "OPENAGENTD_DATABASE_URL", "OPENAGENTD_HANDSHAKE_FILE", "OPENAGENTD_UPGRADE_STAGE"] {
         cmd.env_remove(k);
     }
+    common::quick_tls_roots(&mut cmd);
     cmd
 }
 
-fn free_port() -> u16 {
-    std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port()
+/// `PATH` without the folders that hold `brew`: these tests check a release
+/// install, and asking a developer's Homebrew whether it installed agentd
+/// costs each server about a second.
+fn path_without_brew() -> std::ffi::OsString {
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    std::env::join_paths(std::env::split_paths(&path).filter(|dir| !dir.join("brew").is_file())).unwrap()
 }
+
+use common::free_port;
 
 /// One `Connection: close` request → (status, body); `None` while nothing answers.
 fn http(port: u16, method: &str, path: &str, token: Option<&str>) -> Option<(u16, serde_json::Value)> {
@@ -65,7 +78,7 @@ fn wait_for<T>(what: &str, timeout: Duration, mut f: impl FnMut() -> Option<T>) 
             return v;
         }
         assert!(start.elapsed() < timeout, "timed out waiting for {what}");
-        std::thread::sleep(Duration::from_millis(250));
+        std::thread::sleep(Duration::from_millis(50));
     }
 }
 
@@ -230,11 +243,15 @@ fn status_file(root: &Path) -> Option<serde_json::Value> {
 fn one_click_update_swaps_the_binary_and_restarts_the_background_server() {
     let root = tempfile::tempdir().unwrap();
     let root = root.path();
-    // A copy to swap, so the test never touches the build's binary.
+    // A link to swap, so the test never touches the build's binary: the
+    // update renames a new file over the path. A hard link, not a copy,
+    // because macOS scans each new executable on its first run (1-4 s).
     let bin_dir = root.join("bin");
     std::fs::create_dir_all(&bin_dir).unwrap();
     let bin: PathBuf = bin_dir.join("agentd");
-    std::fs::copy(env!("CARGO_BIN_EXE_agentd"), &bin).unwrap();
+    if std::fs::hard_link(env!("CARGO_BIN_EXE_agentd"), &bin).is_err() {
+        std::fs::copy(env!("CARGO_BIN_EXE_agentd"), &bin).unwrap();
+    }
     let releases = fake_releases("99.0.0", release_archive(Path::new(env!("CARGO_BIN_EXE_agentd"))));
     let port = free_port();
 

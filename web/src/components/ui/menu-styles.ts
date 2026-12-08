@@ -35,8 +35,15 @@ export const MENU_SEPARATOR_CLASS = 'my-1 border-t border-(--color-border-subtle
 export const BACK_CHIP_CLASS =
   'inline-flex min-w-0 items-center gap-0.5 rounded-md bg-(--bg-key) py-0.5 pl-0.5 pr-1.5 text-(--color-text-2) transition-colors hover:text-(--color-text)'
 
-/** A small heading over a group of menu rows: a provider's models, Thinking, Account. */
-export const MENU_GROUP_HEADING_CLASS = 'px-2 pb-0.5 pt-2 text-meta text-(--color-text-subtle) select-none first:pt-1'
+/**
+ * A small heading over a group of menu rows (a provider's models). It sits
+ * first in its group, so the space above a later group is the group's own
+ * (``MENU_GROUP_CLASS``), not the heading's.
+ */
+export const MENU_GROUP_HEADING_CLASS = 'px-2 pb-0.5 pt-1 text-meta text-(--color-text-subtle) select-none'
+
+/** A group of menu rows under a heading: apart from the group above it. */
+export const MENU_GROUP_CLASS = 'not-first:mt-1.5'
 
 /**
  * A menu group's label ("Group by", "Groups", "Folders"): sentence case in

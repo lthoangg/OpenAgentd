@@ -35,7 +35,7 @@ import { Check, ChevronDown, Search } from 'lucide-react'
 import type { StoredCredential } from '@/api/client'
 import { Button } from '@/components/ui/button'
 import { Chip } from '@/components/ui/chip'
-import { MENU_GROUP_HEADING_CLASS, MENU_ITEM_CLASS } from '@/components/ui/menu-styles'
+import { MENU_GROUP_CLASS, MENU_GROUP_HEADING_CLASS, MENU_ITEM_CLASS } from '@/components/ui/menu-styles'
 import { MODEL_LINE_CLASS, ModelPart } from '@/components/ui/model-name'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { hoverIntent } from '@/hooks/use-hover-intent'
@@ -350,7 +350,10 @@ export function RunPicker({ settings, focus, onDone, touch = false }: RunPickerP
         role="listbox"
         aria-label="Models"
         aria-busy={settings.modelsLoading || undefined}
-        className={cn('scroll-y overscroll-contain px-1 py-1', touch ? 'max-h-[36dvh]' : 'max-h-64')}
+        // No side padding: the rows line up with the footer below. A scroll
+        // bar that takes room (a mouse attached) takes it on both sides, so
+        // the rows stay centred.
+        className={cn('scroll-y overscroll-contain py-1 [scrollbar-gutter:stable_both-edges]', touch ? 'max-h-[36dvh]' : 'max-h-64')}
         style={searchHeight ? { minHeight: searchHeight } : undefined}
       >
         {settings.modelsLoading && rows.length === 0 ? (
@@ -397,7 +400,7 @@ export function RunPicker({ settings, focus, onDone, touch = false }: RunPickerP
           // name the provider in each row instead.
           if (group === null) return options
           return (
-            <div key={`group:${group}:${start}`} role="group" aria-label={providerLabel(group)}>
+            <div key={`group:${group}:${start}`} role="group" aria-label={providerLabel(group)} className={MENU_GROUP_CLASS}>
               <div aria-hidden="true" className={MENU_GROUP_HEADING_CLASS}>{providerLabel(group)}</div>
               {options}
             </div>

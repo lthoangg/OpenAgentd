@@ -51,13 +51,13 @@ export function ScheduleTaskListResult({ result }: { result: string }) {
   return (
     <div className="oa-table-wrap">
       <table className="w-full min-w-max font-mono text-xs leading-relaxed text-(--color-text-2)">
-        <thead className="border-b border-(--color-border) bg-(--bg-key) text-left label-caps text-(--color-text-muted)">
+        <thead className="border-b border-(--color-border-subtle) bg-(--bg-key) text-left font-sans text-meta text-(--color-text-muted)">
           <tr>
-            <th className="px-3 py-1.5 font-semibold">Task</th>
-            <th className="px-3 py-1.5 font-semibold">Schedule</th>
-            <th className="px-3 py-1.5 font-semibold">Status</th>
-            <th className="px-3 py-1.5 font-semibold">Runs</th>
-            <th className="px-3 py-1.5 font-semibold">Next</th>
+            <th className="px-3 py-1.5 font-normal">Task</th>
+            <th className="px-3 py-1.5 font-normal">Schedule</th>
+            <th className="px-3 py-1.5 font-normal">Status</th>
+            <th className="px-3 py-1.5 font-normal">Runs</th>
+            <th className="px-3 py-1.5 font-normal">Next</th>
           </tr>
         </thead>
         <tbody>

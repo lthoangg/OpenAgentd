@@ -97,7 +97,7 @@ function MermaidFullscreen({ source, onClose }: { source: string; onClose: () =>
         className="flex w-full shrink-0 items-center justify-between gap-2 px-[max(1rem,env(safe-area-inset-right,0px))] pt-[max(1rem,env(safe-area-inset-top,0px))] pb-2 [[data-mobile-shell='ios']_&]:pt-[max(4rem,calc(env(safe-area-inset-top)+1rem))]"
         onClick={(e) => e.stopPropagation()}
       >
-        <span className="rounded-xs bg-(--bg-card) px-2 py-1 font-mono label-caps text-(--color-text-muted)">mermaid</span>
+        <span className="rounded-xs bg-(--bg-card) px-2 py-1 font-mono text-meta text-(--color-text-muted)">mermaid</span>
         <button
           type="button"
           onClick={onClose}
@@ -175,7 +175,7 @@ export function MermaidBlock({ source }: { source: string }) {
     >
       <div className="flex items-center justify-between gap-3 bg-(--bg-key) py-0.5 pr-1.5 pl-3">
         <div className="flex min-w-0 items-center gap-2">
-          <span className="font-mono label-caps text-(--color-text-muted)">mermaid</span>
+          <span className="font-mono text-meta text-(--color-text-muted)">mermaid</span>
           {!failed && (
             <div role="group" aria-label="Mermaid view" className="flex items-center gap-0.5">
               <button type="button" aria-pressed={view === 'diagram'} onClick={() => setView('diagram')} className={TOGGLE_CLASS}>Diagram</button>

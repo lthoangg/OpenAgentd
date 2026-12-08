@@ -431,7 +431,7 @@ describe("MCPAppResult", () => {
   it("leaves fullscreen when the focused app forwards Escape", async () => {
     const user = userEvent.setup()
     renderApp()
-    await user.click(screen.getByRole("button", { name: "Open create_view fullscreen" }))
+    await user.click(screen.getByRole("button", { name: "Open create_view full screen" }))
     expect(screen.getByRole("dialog", { name: "create_view fullscreen MCP app" })).toBeTruthy()
     const iframe = document.body.querySelector("iframe") as HTMLIFrameElement
     iframe.focus()
@@ -467,7 +467,7 @@ describe("MCPAppResult", () => {
     const user = userEvent.setup()
     renderApp()
 
-    await user.click(screen.getByRole("button", { name: "Open create_view fullscreen" }))
+    await user.click(screen.getByRole("button", { name: "Open create_view full screen" }))
 
     expect(screen.getByRole("dialog", { name: "create_view fullscreen MCP app" })).toBeTruthy()
     expect(bridgeInstances[0]?.setHostContext).toHaveBeenCalledWith({
@@ -607,7 +607,7 @@ describe("MCPAppResult — mobile edge-swipe exclusion", () => {
     const user = userEvent.setup()
     renderApp()
 
-    await user.click(screen.getByRole("button", { name: /open create_view fullscreen/i }))
+    await user.click(screen.getByRole("button", { name: /open create_view full screen/i }))
 
     const iframe = document.body.querySelector("iframe")
     expect(iframe?.closest("[data-swipe-ignore]")).not.toBeNull()

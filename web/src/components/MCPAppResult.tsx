@@ -13,7 +13,8 @@ import {
   type Resource,
   type Tool,
 } from '@modelcontextprotocol/client'
-import { ExternalLink, Maximize2, X } from 'lucide-react'
+import { ExternalLink, X } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { callMcpAppTool, callPluginPanelTool, issueMcpAppFrameUrl, updateMcpAppModelContext, updateMcpAppStorage } from '@/api/client'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useKeyLayer } from '@/lib/keyboard/hooks'
@@ -496,14 +497,16 @@ export function MCPAppResult({ mcpApp: latest, sessionId, toolCallId }: MCPAppRe
         ) : (
           <span className="min-w-0 truncate">{title}</span>
         )}
-        <button
+        <Button
           type="button"
+          variant="secondary"
+          size="xs"
+          className="shrink-0"
           onClick={() => setDisplayMode(FULLSCREEN_DISPLAY_MODE)}
-          className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full bg-(--bg-key) px-1.5 py-0.5 text-xs md:text-meta uppercase tracking-wide transition-colors hover:bg-(--color-fill-key-hover)"
-          aria-label={`Open ${title} fullscreen`}
+          aria-label={`Open ${title} full screen`}
         >
-          <Maximize2 size={12} aria-hidden /> MCP App
-        </button>
+          Full screen
+        </Button>
       </div>
       {error && (
         <p className="rounded-md border border-(--color-error) px-2 py-1 font-mono text-xs md:text-meta text-(--color-error)">

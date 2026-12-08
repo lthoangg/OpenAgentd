@@ -54,7 +54,7 @@ export function CodeBlock({ children, language, rawText, noHeader = false, runna
       {/* Every block has a header with Copy at rest (muted), the same
           control the tool sections use; a bare fence is captioned "text". */}
       <div className="flex items-center justify-between gap-3 border-b border-(--color-border) bg-(--bg-key) py-0.5 pr-1.5 pl-3">
-        <span className="font-mono label-caps text-(--color-text-muted)">
+        <span className="font-mono text-meta text-(--color-text-muted)">
           {language || 'text'}
         </span>
         <span className="flex shrink-0 items-center gap-0.5">

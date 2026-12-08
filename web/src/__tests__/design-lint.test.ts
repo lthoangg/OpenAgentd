@@ -379,6 +379,15 @@ const RULES: Rule[] = [
     },
   },
   {
+    name: 'upper-case-label',
+    why: 'upper case appears in one place, the captions inside an opened step (redesign → Stage type); every other label is sentence case at the meta step',
+    pattern: /(?<![\w-])(?:[\w-]+:)*(?:label-caps|uppercase)(?![\w-])/g,
+    allow: {
+      // The captions inside an opened tool step.
+      'components/ToolCall/SectionHeader.tsx': 1,
+    },
+  },
+  {
     name: 'three-dot-ellipsis',
     why: 'UI text uses the ellipsis character "…", not three dots',
     // A string that reads as words and ends in "...": 'Loading release notes...'.

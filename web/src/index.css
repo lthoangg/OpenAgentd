@@ -988,9 +988,8 @@ html[data-mobile-shell][data-vp-rise] [data-bottom-sheet] {
   }
 }
 
-/* label-caps (DESIGN.md → Typography): section-card headers and group labels,
- * the only uppercase style. Type only — callers pick the colour
- * (text-muted on card headers, text-subtle on nav/group labels). */
+/* label-caps (redesign → Stage type): the captions inside an opened tool step,
+ * the only upper-case style (design-lint → upper-case-label). Type only. */
 @utility label-caps {
   font-size: calc(0.6875rem * var(--oa-text-scale));
   font-weight: 600;

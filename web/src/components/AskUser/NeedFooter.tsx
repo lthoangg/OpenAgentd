@@ -1,5 +1,5 @@
 /**
- * The footer of a card that needs the user (a question, a secret request):
+ * The footer of a card that needs the user (a question, a confirmation):
  * the hint at the left, the actions at the right, laid out like
  * ``NeedFrame``'s own footer under a plan, so every "needs you" card ends
  * the same way whether it is pinned above the composer or in the

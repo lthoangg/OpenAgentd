@@ -37,6 +37,9 @@ pub fn ensure_workspace_initialized() -> anyhow::Result<()> {
 /// unreadable `settings.yaml`.
 pub async fn startup(pool: &DbPool) -> anyhow::Result<()> {
     tracing::info!("server_starting version={} app_env={}", appv3_core::VERSION, settings().app_env);
+    if let Err(e) = appv3_agent::question::close_removed_cards(pool).await {
+        tracing::warn!("removed_cards_close_failed error={}", e);
+    }
     let k = appv3_kernel::global();
     for m in crate::modules::builtin(pool) {
         k.add(m)?;

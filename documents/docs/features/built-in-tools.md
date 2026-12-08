@@ -25,10 +25,10 @@ MCP.
 | Session goal | `update_goal` (lead agent; claims the goal of a plan approved with Keep going complete or blocked) `[v3.32.0]` |
 | Web preview | `browser` (lead agent with a workspace, Chat included; `preview` before v3.62.0) `[v3.3.0]` |
 | Scripted tool calls | `script` (every agent) `[v3.57.0]` |
-| Secrets | `secret` (lead agent with a workspace); `shell` takes `secrets` `[v3.59.0]` |
+| Secrets | *(deprecated in v3.68.0: the agent asks you to make a key available to commands yourself)* `secret` (lead agent with a workspace); `shell` takes `secrets` `[v3.59.0]` |
 | Utility | `skill` |
 
-- **`secret` — ask for API keys without seeing them** `[v3.59.0]` — when a
+- **`secret` — ask for API keys without seeing them** `[v3.59.0]` *(deprecated in v3.68.0: the tool, its card, `shell`'s `secrets` and `${NAME}` lookup of these keys in connector configs are gone; saved keys stay in `credentials.yaml`, unread but still masked, and a card left open is dismissed when the server starts)* — when a
   task needs keys, the agent names them (up to 8 on one card, with a reason
   and an optional link to where each is made). The card in the chat, on
   desktop or phone, has a masked field per key; each value goes straight to

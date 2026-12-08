@@ -163,13 +163,11 @@ async fn a_session_waiting_for_its_command_reads_as_waiting_until_the_report_tur
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_stored_credential_in_a_commands_output_is_masked_in_its_report() {
-    use appv3_core::agent_secrets::{self, Change};
     let tmp = tempfile::tempdir().unwrap();
     let release = tmp.path().join("release");
     let l = lead(tmp.path(), vec![]).await;
-    // Saved the way `PUT /api/secrets` saves one.
-    let change = Change { value: Some("mask_me_bg_value_4321".into()), projects: Some(vec!["*".into()]), source: "chat".into(), ..Default::default() };
-    appv3_core::credentials::update(|f| agent_secrets::set(f, "BG_API_KEY", change)).unwrap().unwrap();
+    // A connector secret, saved the way Settings saves one.
+    appv3_core::credentials::update(|f| f.secrets.insert("BG_API_KEY".into(), "mask_me_bg_value_4321".into())).unwrap();
     // The command prints the value, and the model typed it into the command.
     l.script(l.background("c1", &release, "key=mask_me_bg_value_4321", true));
     l.script(MockProvider::text("Deploying."));

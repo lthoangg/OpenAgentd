@@ -20,7 +20,7 @@ const P = 'components/settings/pages'
 const DESKTOP = [`${P}/settings.desktop.tsx`, 'components/settings/PetSettingsSection.tsx', 'components/settings/StartupSection.tsx']
 const PAGE_SOURCES: Record<TopLevelSection | (typeof SETTINGS_PAGES)[number]['id'], readonly string[]> = {
   general: [`${P}/settings.general.tsx`, ...DESKTOP],
-  models: [`${P}/settings.models.tsx`, 'components/settings/DefaultModelCard.tsx', `${P}/settings.secrets.tsx`],
+  models: [`${P}/settings.models.tsx`, 'components/settings/DefaultModelCard.tsx'],
   agent: [`${P}/settings.agent.tsx`],
   switch_computer: [`${P}/settings.switch_computer.tsx`, 'components/AppBackendPanel.tsx', 'components/computers/ComputersList.tsx', 'components/NetworkAccessCard.tsx', 'components/DirectSessionsCard.tsx', `${P}/settings.remote.tsx`, 'components/account/DeviceRows.tsx'],
   about: [`${P}/settings.about.tsx`],

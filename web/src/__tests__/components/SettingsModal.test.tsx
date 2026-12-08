@@ -413,7 +413,6 @@ describe('SettingsModal — one name for the switch computer section', () => {
       return within(nav.getByRole('list', { name: 'Search results' })).getAllByRole('button')[0]?.textContent ?? ''
     }
     expect(first('providers')).toContain('Models & keys')
-    expect(first('secrets')).toContain('Models & keys')
     expect(first('mcp')).toContain('Connectors')
     expect(first('denied')).toContain('Blocked files')
     expect(first('retention')).toContain('Chats')

@@ -29,7 +29,6 @@ pub mod restart_resume;
 pub mod retry;
 pub mod revert;
 pub mod scheduler;
-pub mod secret_request;
 pub mod service;
 pub mod session;
 pub mod session_activity;

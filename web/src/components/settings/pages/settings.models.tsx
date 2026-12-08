@@ -16,7 +16,6 @@ import { cn } from '@/lib/utils'
 import { useIsPhone } from '@/hooks/use-is-phone'
 import { ProviderCard } from './settings.models/ProviderCard'
 import { DefaultModelCard } from '@/components/settings/DefaultModelCard'
-import { SecretsSection } from './settings.secrets'
 
 // ─── Filter types ───────────────────────────────────────────────────────────
 
@@ -83,7 +82,7 @@ export function ModelsSettingsPage() {
   return (
     <SettingsPage
       title="Models & keys"
-      description="The default model, the accounts and API keys models come from, and the keys the agent uses for your workspaces. Keys stay on this computer."
+      description="The default model, and the accounts and API keys models come from. Keys stay on this computer."
     >
       <DefaultModelCard />
 
@@ -155,9 +154,6 @@ export function ModelsSettingsPage() {
           </>
         )}
       </section>
-
-      {/* Today's Secrets page, as the last group (Models & keys). */}
-      <SecretsSection />
     </SettingsPage>
   )
 }

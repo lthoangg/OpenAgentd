@@ -7,7 +7,7 @@ description: "The Settings dialog: its pages, search, and how changes are saved.
 
 Part of the [feature catalogue](../features.md), under *1. The desktop coding workspace*. The index explains the version tags.
 
-- **Secrets page** `[v3.59.0]` — Settings → Secrets lists the keys you
+- **Secrets page** `[v3.59.0]` *(deprecated in v3.68.0: the `secret` tool is gone, and so is the list of keys given to the agent; keys saved before stay in `credentials.yaml`, unread but still masked in tool output)* — Settings → Secrets lists the keys you
   gave the agent, one row per value, with the projects that use it (or All
   projects), when it was saved and whether from chat or Settings, and a
   **folder missing** tag for a project that moved. Add a key, replace a

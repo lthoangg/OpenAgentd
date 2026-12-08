@@ -8,7 +8,6 @@ mod browser_view;
 pub mod goal;
 pub mod plan;
 pub mod script;
-pub mod secret;
 pub mod team;
 
 use crate::broadcaster;

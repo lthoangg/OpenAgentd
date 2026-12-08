@@ -164,6 +164,26 @@ pub async fn close(pool: &DbPool, question_id: &str, why: Closed) -> anyhow::Res
     Ok(closed)
 }
 
+/// Kinds of card whose tool is gone (`secret`, v3.68.0). Shown as a plain
+/// question, a secret request would ask for a key in the chat's text field,
+/// so one an older version left open is dismissed instead.
+const REMOVED_KINDS: &[&str] = &["secret_request"];
+
+/// Dismiss every open card of a [`REMOVED_KINDS`] kind; run at startup,
+/// before any session reads its question. Returns how many it closed.
+pub async fn close_removed_cards(pool: &DbPool) -> anyhow::Result<usize> {
+    let mut closed = 0;
+    for kind in REMOVED_KINDS {
+        for id in db::pending_question_ids_of_kind(pool, kind).await? {
+            if close(pool, &id, Closed::Dismissed).await?.is_some() {
+                tracing::info!("removed_card_dismissed kind={} question_id={}", kind, id);
+                closed += 1;
+            }
+        }
+    }
+    Ok(closed)
+}
+
 /// Move the open question `hold` holds by `event` and write the status the
 /// table lands on: the only writer of `pending_questions.status` after the
 /// insert. Only a `Pending` question moves here, so another resolution wins

@@ -92,17 +92,6 @@ pub static TOOLS: &[ToolEntry] = &[
     ToolEntry { name: "update_goal", plan_mode: false, offer: Offer::Session(|s| some(crate::tools::goal::UpdateGoalTool { session: s.session.clone() })) },
     // Chat gets it too: a public site is as useful there as in a project.
     ToolEntry { name: "browser", plan_mode: true, offer: Offer::Session(|s| if s.workspace.is_empty() { None } else { some(crate::tools::browser::BrowserTool) }) },
-    // Last, so the cached tools block before it keeps its order.
-    ToolEntry {
-        name: "secret",
-        plan_mode: false,
-        offer: Offer::Session(|s| {
-            if s.workspace.is_empty() {
-                return None;
-            }
-            some(crate::tools::secret::SecretTool { session_id: s.sid.to_string(), pool: s.pool.clone() })
-        }),
-    },
 ];
 
 fn entry(name: &str) -> Option<&'static ToolEntry> {

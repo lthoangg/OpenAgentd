@@ -1,7 +1,6 @@
 //! Core configuration, paths, auth policy, path locking, and error primitives.
 #![deny(unsafe_code)]
 
-pub mod agent_secrets;
 pub mod auth;
 pub mod credentials;
 pub mod env;

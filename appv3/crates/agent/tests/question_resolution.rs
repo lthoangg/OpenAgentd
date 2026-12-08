@@ -128,3 +128,23 @@ async fn dismissing_an_old_question_does_not_hide_a_new_question() {
     assert_eq!(h.session.state(), "waiting_input", "an old resolution cannot change the current interaction");
     assert_eq!(h.pending().await.id, current.id);
 }
+
+/// A `secret` card an older version left open (the tool is gone) is
+/// dismissed at startup; an `ask_user` card stays open.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn startup_dismisses_an_open_card_of_a_removed_tool() {
+    let h = Harness::new("removed_card", vec![ask("ask_1")]).await;
+    let asked = h.pending().await;
+    let other_id = uuid::Uuid::now_v7();
+    let other = other_id.to_string();
+    appv3_db::create_session(&h.pool, appv3_db::NewSession { id: Some(other_id), ..Default::default() }).await.unwrap();
+    let payload = json!({"kind": "secret_request", "questions": [{"question": "STRIPE_SECRET_KEY", "header": "Key"}], "secret": {"keys": []}});
+    let old = appv3_db::create_pending_question_with(&h.pool, &other, "c_secret", "secret", &payload).await.unwrap();
+
+    assert_eq!(appv3_agent::question::close_removed_cards(&h.pool).await.unwrap(), 1);
+
+    assert_eq!(appv3_db::get_question(&h.pool, &old.id).await.unwrap().unwrap().status, "dismissed");
+    assert!(appv3_db::get_pending_question(&h.pool, &other).await.unwrap().is_none());
+    assert_eq!(h.pending().await.id, asked.id, "an ask_user card stays open");
+    assert_eq!(appv3_agent::question::close_removed_cards(&h.pool).await.unwrap(), 0);
+}

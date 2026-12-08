@@ -526,10 +526,7 @@ impl Tool for ShellTool {
         let timeout_s = a.opt_int(&["timeout_seconds"], Some(1), None).map(|n| n as u64).unwrap_or(DEFAULT_TIMEOUT_SECONDS).min(MAX_TIMEOUT_SECONDS);
         let background = a.bool_or(&["background"], false);
         let wait = a.bool_or(&["wait"], false);
-        let secret_names = shell_env::secret_names(a.raw(&["secrets"]));
         a.finish()?;
-        let secret_names = secret_names.map_err(|e| ToolError::Argument(format!("Invalid arguments for tool 'shell': secrets: {e}")))?;
-        let secrets = shell_env::resolve_secrets(ctx, &secret_names)?;
         let cwd = match &workdir {
             None => ctx.denied.workspace_root.clone(),
             Some(w) => {
@@ -569,11 +566,6 @@ impl Tool for ShellTool {
         shell_env::scrubbed_env(&mut cmd);
         if let Some(p) = shell_env::command_path() {
             cmd.env("PATH", p);
-        }
-        // Only the secrets this call names, after the scrub, so none leaks
-        // into commands that did not ask for it.
-        for (name, value) in &secrets {
-            cmd.env(name, value);
         }
         #[cfg(unix)]
         cmd.process_group(0);

@@ -50,10 +50,10 @@ describe('built-in tools', () => {
 
   it('still draws the rows of a retired tool in old sessions', () => {
     // Image and video generation moved to the openagentd-media plugin,
-    // search and the lsp tool moved to `shell`, and the todo task board is
-    // gone: an old session's call shows as any other tool's row (the
-    // maintainer's call).
-    const generic = new Set(['generate_image', 'generate_video', 'grep', 'glob', 'lsp', 'todo'])
+    // search and the lsp tool moved to `shell`, and the todo task board and
+    // the secret card are gone: an old session's call shows as any other
+    // tool's row (the maintainer's call).
+    const generic = new Set(['generate_image', 'generate_video', 'grep', 'glob', 'lsp', 'todo', 'secret'])
     expect(contract.retired.filter((tool) => !generic.has(tool) && !display.includes(`name === '${tool}'`))).toEqual([])
   })
 

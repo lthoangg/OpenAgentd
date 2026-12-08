@@ -165,6 +165,7 @@ export const STEP_KIND: Record<string, StepKind> = {
   team: 'delegations',
   browser: 'previews',
   mcp: 'mcpCalls',
+  // Retired, but old transcripts hold it.
   secret: 'questions',
   [UPDATE_GOAL_TOOL]: 'checks',
 }

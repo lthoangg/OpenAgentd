@@ -34,9 +34,11 @@ pub struct CredentialsFile {
     pub providers: IndexMap<String, Vec<Credential>>,
     #[serde(default, deserialize_with = "scalar_map")]
     pub secrets: IndexMap<String, String>,
-    /// Secrets the user gave the agent, by name (see [`crate::agent_secrets`]).
-    #[serde(default, skip_serializing_if = "IndexMap::is_empty", deserialize_with = "null_default")]
-    pub agent_secrets: IndexMap<String, Vec<crate::agent_secrets::AgentSecret>>,
+    /// Keys the user gave the agent's removed `secret` tool (v3.59.0 to
+    /// v3.67.0), kept as written so a rewrite or a downgrade loses none.
+    /// Nothing reads them; their values are still masked in tool output.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent_secrets: Option<Value>,
 }
 
 fn default_version() -> u32 {
@@ -101,12 +103,7 @@ impl std::fmt::Debug for Credential {
 
 impl std::fmt::Debug for CredentialsFile {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("CredentialsFile")
-            .field("version", &self.version)
-            .field("providers", &self.providers)
-            .field("secrets", &self.secrets.keys().collect::<Vec<_>>())
-            .field("agent_secrets", &self.agent_secrets.keys().collect::<Vec<_>>())
-            .finish()
+        f.debug_struct("CredentialsFile").field("version", &self.version).field("providers", &self.providers).field("secrets", &self.secrets.keys().collect::<Vec<_>>()).finish()
     }
 }
 
@@ -579,6 +576,20 @@ mod tests {
         assert_eq!(CredentialsFile::parse("").unwrap().providers.len(), 0);
     }
 
+    /// `agent_secrets` (written by v3.59.0 to v3.67.0) is not read any more,
+    /// but a rewrite for another change keeps it as it was.
+    #[test]
+    fn a_rewrite_keeps_the_agent_secrets_section() {
+        let text = "agent_secrets:\n  GH_TOKEN:\n  - id: s1\n    value: ghp_kept_value_0001\n    projects:\n    - '*'\n    source: chat\n";
+        let mut f = CredentialsFile::parse(text).unwrap();
+        let before = f.agent_secrets.clone().expect("kept");
+        f.secrets.insert("OTHER".into(), "x".into());
+        let again = CredentialsFile::parse(&f.to_yaml()).unwrap();
+        assert_eq!(again.agent_secrets, Some(before));
+        assert_eq!(CredentialsFile::parse("version: 1\n").unwrap().agent_secrets, None);
+        assert!(!CredentialsFile::default().to_yaml().contains("agent_secrets"));
+    }
+
     /// The message goes to the log, which the agent may read, and to HTTP
     /// answers. It says where the file is wrong and repeats none of it.
     #[test]
@@ -593,7 +604,6 @@ mod tests {
             ("providers:\n  openai: SECRET\n", "providers.openai"),
             ("providers:\n  openai:\n  - id: a\n    disabled: SECRET\n", "providers.openai[0].disabled"),
             ("providers:\n  openai:\n  - id: a\n    values: SECRET\n", "providers.openai[0].values"),
-            ("agent_secrets:\n  GH_TOKEN:\n  - id: s\n    value: [SECRET]\n", "agent_secrets.GH_TOKEN[0].value"),
             ("version: SECRET\n", "version"),
             ("secrets: SECRET\n", "secrets"),
         ];

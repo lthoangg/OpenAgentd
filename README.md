@@ -135,7 +135,7 @@ agentd completions zsh > ~/.zfunc/_agentd
   </tr>
 </table>
 
-The [full tour](https://openagentd.dev/features/) covers agent teams, goals, the scheduler, web preview, secrets, plugins, MCP and skills, memory, telemetry and more. The [feature catalogue](documents/docs/features.md) lists every shipped capability with the release that introduced it.
+The [full tour](https://openagentd.dev/features/) covers agent teams, goals, the scheduler, web preview, plugins, MCP and skills, memory, telemetry and more. The [feature catalogue](documents/docs/features.md) lists every shipped capability with the release that introduced it.
 
 ## Community
 

@@ -374,7 +374,7 @@ export function QuestionCard({
 }
 
 /**
- * One selectable option (the secret card's choices use it too).
+ * One selectable option.
  *
  * A real ``input`` carries the role, checked state and keyboard behaviour, so
  * radio/checkbox semantics come from the platform rather than ARIA guesswork;

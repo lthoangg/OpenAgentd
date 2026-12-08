@@ -59,8 +59,10 @@ impl Masker {
     /// Masker over every value in `f`.
     pub fn from_file(f: &CredentialsFile) -> Self {
         let mut values: Vec<(String, String)> = vec![];
-        for (name, list) in &f.agent_secrets {
-            values.extend(list.iter().map(|s| (name.clone(), s.value.clone())));
+        // `agent_secrets` kept from before v3.68.0: name → [{value, …}].
+        for (name, list) in f.agent_secrets.as_ref().and_then(|v| v.as_object()).into_iter().flatten() {
+            let found = list.as_array().into_iter().flatten().filter_map(|s| s.get("value")?.as_str());
+            values.extend(found.map(|v| (name.clone(), v.to_string())));
         }
         values.extend(f.secrets.iter().map(|(k, v)| (k.clone(), v.clone())));
         for (provider, creds) in &f.providers {
@@ -183,6 +185,14 @@ mod tests {
     fn masker() -> Arc<Masker> {
         let stripe = "sk_live_abcdef123456".to_string(); // gitleaks:allow (synthetic fixture)
         Arc::new(Masker::new([("STRIPE_SECRET_KEY".to_string(), stripe), ("SHORT".to_string(), "abc".to_string())]))
+    }
+
+    /// Keys saved for the removed `secret` tool stay in the file, and a value
+    /// of theirs in output is still masked.
+    #[test]
+    fn kept_agent_secret_values_are_masked() {
+        let f = CredentialsFile::parse("agent_secrets:\n  GH_TOKEN:\n  - id: s1\n    value: ghp_kept_value_0001\n    projects: ['*']\n").unwrap();
+        assert_eq!(Masker::from_file(&f).mask("token ghp_kept_value_0001"), "token [secret GH_TOKEN]");
     }
 
     #[test]

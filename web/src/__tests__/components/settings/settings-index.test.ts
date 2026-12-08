@@ -140,7 +140,6 @@ describe('searchSettings', () => {
 
   it('finds the old page names under the page that holds them now', () => {
     expect(searchSettings('tools', SETTINGS_SECTIONS)[0]).toMatchObject({ kind: 'section', section: 'tools', label: 'Tools' })
-    expect(labelsFor('secrets')).toContain('section:models:Models & keys')
   })
 
   it('indexes only sections that exist', () => {

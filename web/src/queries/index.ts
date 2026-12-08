@@ -58,11 +58,6 @@ export {
   useSaveWebSearchKeyMutation,
 } from './useWebSearchSettingsQuery'
 export {
-  useSecretsQuery,
-  useSaveSecretMutation,
-  useDeleteSecretMutation,
-} from './useSecretsQuery'
-export {
   useProvidersQuery,
   useProviderModelsMutation,
   useProviderUsageQuery,

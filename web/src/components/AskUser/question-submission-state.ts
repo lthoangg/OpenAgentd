@@ -2,8 +2,7 @@ import { defineMachine } from '@/utils/machine'
 
 /**
  * One answer on its way to the server (``useQuestionResolver``): a
- * question's Send, a confirmation's Approve or Deny, a plan's Approve, a
- * secret's Save.
+ * question's Send, a confirmation's Approve or Deny, a plan's Approve.
  *
  * - ``idle``: nothing in flight. A failure's message stays shown until the
  *   next try.

@@ -24,8 +24,6 @@ message:
 - a user message holding ``drive:browser <JSON arguments>``: one ``browser``
   tool call with those arguments, e.g. ``{"action": "open", "path": "a.html"}``
   (only when the request offers a ``browser`` tool)
-- a user message holding ``drive:secret <JSON arguments>``: one ``secret``
-  tool call with those arguments (only when the request offers ``secret``)
 - a user message holding ``drive:plan <JSON arguments>``: one ``plan`` tool
   call with those arguments, e.g. ``{"action": "write", "content": "# T",
   "submit": true}`` (only when the request offers ``plan``)
@@ -92,11 +90,11 @@ from typing import Any
 
 MODEL = "stub"
 # A directive names the tool to call; the rest of its line is the tool's input.
-DIRECTIVE = re.compile(r"drive:(shell|script|browser|secret|plan|read|team|mcp)\s+(.+)")
+DIRECTIVE = re.compile(r"drive:(shell|script|browser|plan|read|team|mcp)\s+(.+)")
 # A call of a tool the request does not offer: a removed one.
 RETIRED = re.compile(r"drive:retired\s+(\w+)\s+(\{.+)")
 # Directives whose input is the tool call's JSON arguments as written.
-JSON_DIRECTIVES = ("browser", "secret", "plan", "read", "team", "mcp")
+JSON_DIRECTIVES = ("browser", "plan", "read", "team", "mcp")
 # A 1x1 PNG, what the OpenAI Images stand-in returns.
 PNG_1X1 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
 LIMIT = re.compile(r"drive:limit\s+(\d+)")

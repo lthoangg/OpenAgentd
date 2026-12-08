@@ -488,3 +488,27 @@ describe("useAgentStore — ask_user", () => {
     expect(openQuestion(useAgentStore.getState())).toBeNull()
   })
 })
+
+/**
+ * The retired ``secret`` tool asked with ``kind: "secret_request"``. The server
+ * no longer sends one and dismisses any left pending, but a replayed event or
+ * an older server may still. The store drops it without throwing: shown as a
+ * plain question it would invite the user to type a key into the chat. Any
+ * other kind it does not know is shown as a plain question.
+ */
+describe("useAgentStore — question_asked with a kind this client does not know", () => {
+  beforeEach(resetStore)
+
+  it("drops an old secret request instead of showing a card", () => {
+    expect(() => ask({ kind: "secret_request", secret: { project: "/repo", keys: [{ name: "STRIPE_KEY", state: "new", values: [] }] } })).not.toThrow()
+    expect(openQuestion(useAgentStore.getState())).toBeNull()
+  })
+
+  it("shows any other unknown kind as a plain question", () => {
+    expect(() => ask({ kind: "something_newer" })).not.toThrow()
+    const pending = openQuestion(useAgentStore.getState())
+    expect(pending?.id).toBe(QUESTION_ID)
+    expect(pending?.kind).toBeUndefined()
+    expect(pending?.questions[0].header).toBe("Package manager")
+  })
+})

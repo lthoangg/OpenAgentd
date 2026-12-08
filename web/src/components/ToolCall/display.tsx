@@ -20,7 +20,6 @@ import { pathBasename } from '@/utils/workspace'
 import { parsePartialJSON } from './displayText'
 import { canonicalToolName } from '@/utils/tool-names'
 import { scriptSource } from './scriptTrace'
-import { secretHeaderLabel } from './secretArgs'
 import {
   str,
   trunc,
@@ -310,11 +309,6 @@ function getToolDisplayInternal(name: string, parsed: Record<string, unknown>): 
       formattedArgs = Object.keys(groups).length > 0 ? JSON.stringify(groups, null, 2) : null
     }
     return { header, headerTitle: title, formattedArgs }
-  }
-
-  if (name === 'secret') { // a request has its own card; this is its row
-    const label = trunc(secretHeaderLabel(parsed))
-    return { header: <Arg>{label}</Arg>, headerTitle: label, formattedArgs: null }
   }
 
   // ── mcp: one tool for every MCP server — search, or call server · tool ──

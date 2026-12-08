@@ -2,6 +2,22 @@
 
 Part of the compatibility log. [`REPORT.md`](../REPORT.md) is its index and keeps the section numbers.
 
+## The `secret` tool is gone (v3.68.0)
+
+- **Removed.** `GET /api/secrets`, `PUT /api/secrets/{name}` and
+  `DELETE /api/secrets/{name}/{id}`. `question_asked` never carries
+  `kind: "secret_request"` or `secret`, a question row no longer reports
+  `secret`, and the answer route takes no `secret` body.
+- **Questions.** A `secret_request` card left pending by an older version is
+  dismissed at server startup (`question::close_removed_cards`), not answered
+  as a plain question, which would ask for a key in the chat's text field.
+- **Tools.** `secret` is retired; a call fails with `Tool 'secret' was
+  removed. …`. `shell` no longer takes `secrets`.
+- **On disk.** `credentials.yaml` keeps its `agent_secrets` section as
+  written: nothing reads it, a rewrite keeps it, and its values are still
+  masked in tool output. Connector configs no longer resolve `${NAME}` from
+  it, only from the environment and the connector's named secrets.
+
 ## The `todo` tool and the task board are gone (v3.68.0)
 
 - **Removed.** `GET /api/agent/sessions/{id}/todos`.

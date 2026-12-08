@@ -52,7 +52,7 @@ export interface SettingsSectionDef {
   description: string
   /**
    * Words search also finds the section by and the page never shows: the
-   * names of the pages it took in (Secrets, Desktop, Providers…).
+   * names of the pages it took in (Desktop, Providers…).
    */
   keywords?: readonly string[]
   icon: LucideIcon
@@ -65,7 +65,7 @@ export interface SettingsSectionDef {
 
 const SECTION_DEFS = {
   general: { label: 'General', description: 'Theme, text size, how chats show', keywords: ['appearance', 'look'], icon: SlidersHorizontal, group: 'main' },
-  models: { label: 'Models & keys', description: 'Default model, providers, keys', keywords: ['models', 'providers', 'provider', 'default model', 'thinking level', 'secrets', 'api keys', 'tokens', 'credentials', 'environment variables'], icon: KeyRound, group: 'main' },
+  models: { label: 'Models & keys', description: 'Default model, providers, keys', keywords: ['models', 'providers', 'provider', 'default model', 'thinking level', 'api keys', 'tokens', 'credentials', 'environment variables'], icon: KeyRound, group: 'main' },
   agent: { label: 'Agent', description: 'Tools, memory, chats', keywords: ['tools', 'web search', 'blocked files', 'memory', 'sessions', 'workspaces', 'history', 'titles', 'summaries', 'goals'], icon: Bot, group: 'main' },
   // One home: the computers, Remote control (the account) and the local network.
   switch_computer: { label: 'Devices', description: 'Computers, phones, your account', keywords: ['computers', 'server', 'connection', 'backend', 'switch computer', 'remote control', 'account', 'cloud', 'sign in', 'connect your phone'], icon: MonitorSmartphone, group: 'main' },

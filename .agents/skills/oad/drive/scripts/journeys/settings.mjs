@@ -59,10 +59,12 @@ export default async function settings({ page, expect, step, open, phone }) {
     if (phone) await dialog.getByRole("button", { name: "Back to Settings" }).click()
   })
 
-  await step("Models & keys holds the keys the agent uses", async () => {
+  await step("Models & keys lists the providers and no keys given to the agent", async () => {
     await pageRow("Models & keys").click()
     await expect(dialog.getByRole("heading", { name: "Models & keys", level: 1 })).toBeVisible()
-    await expect(dialog.getByRole("heading", { name: "Keys the agent uses" })).toBeVisible({ timeout: 15_000 })
+    await expect(dialog.getByRole("heading", { name: "Providers", level: 2 })).toBeVisible({ timeout: 15_000 })
+    // The `secret` tool is gone, and with it the list of keys it saved.
+    await expect(dialog.getByRole("heading", { name: "Keys the agent uses" })).toHaveCount(0)
     await shot("models")
     if (phone) await dialog.getByRole("button", { name: "Back to Settings" }).click()
   })

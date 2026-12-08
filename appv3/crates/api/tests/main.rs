@@ -29,7 +29,6 @@ mod plugin_bundles;
 mod plugin_host;
 mod plugin_ui;
 mod provider_credentials;
-mod secrets_api;
 mod terminal_ws;
 mod usage_rate_limit;
 mod web_search_api;

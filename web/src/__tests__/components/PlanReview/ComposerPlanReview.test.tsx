@@ -10,7 +10,7 @@ import { questionCardOf } from '@/stores/useAgentStore/question-state'
 
 const answer = mock((..._args: unknown[]) => {})
 mock.module('@/components/AskUser/useQuestionResolver', () => ({
-  useQuestionResolver: () => ({ submitting: false, error: null, answer, answerSecret: () => {} }),
+  useQuestionResolver: () => ({ submitting: false, error: null, answer }),
 }))
 mock.module('@/queries/useSessionPlanQuery', () => ({
   useSessionPlanQuery: () => ({ data: { plan: { content: '# Add coupon codes\n\n1. Model', updated_at: '', done_when: 'A code takes its discount off.' } } }),

@@ -35,8 +35,8 @@ Single-user trust model. The host is trusted. The operator is the user.
   sees the app's `production`, and a development build started from the
   agent's shell no longer opens the installed app's database.
 - **Stored credentials masked in tool output** `[v3.59.0]` — any value in
-  `credentials.yaml` (the agent's secrets, provider keys, connector secrets,
-  OAuth tokens) that shows up in a tool's result or live output reads
+  `credentials.yaml` (provider keys, connector secrets, OAuth tokens, keys
+  saved for the removed `secret` tool) that shows up in a tool's result or live output reads
   `[secret NAME]` before the model, the transcript, the event stream or
   telemetry sees it, including a value split across output chunks. Values
   under 8 characters are not masked, and a value the agent deliberately
@@ -56,7 +56,7 @@ Single-user trust model. The host is trusted. The operator is the user.
   malformed store is an error, never read as empty. The error says where the
   file is wrong (a line and column, or a field such as `providers.openai`) and
   repeats no value from it, in the log and in Settings alike `[v3.63.0]`;
-  Settings → Secrets shows it as the provider pages do. Agent file tools and
+  the provider pages show it. Agent file tools and
   shell commands are denied the store, its lock, and the backup. It is
   plaintext, so shell tools running as the user could still read it outside
   those checks.

@@ -123,7 +123,6 @@ fn session_tool_summary(name: &str) -> &'static str {
         "plan" => "Write a plan for you to review and approve.",
         "update_goal" => "Report on the goal of an approved plan.",
         "browser" => "Use a page in the Browser tab.",
-        "secret" => "Ask you for an API key without seeing its value.",
         _ => "",
     }
 }

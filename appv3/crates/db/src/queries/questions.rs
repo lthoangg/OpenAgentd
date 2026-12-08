@@ -77,6 +77,11 @@ pub async fn get_pending_question(pool: &DbPool, session_id: &str) -> Result<Opt
         .await?)
 }
 
+/// The ids of the open questions whose `payload.kind` is `kind`.
+pub async fn pending_question_ids_of_kind(pool: &DbPool, kind: &str) -> Result<Vec<String>> {
+    Ok(sqlx::query_scalar("SELECT id FROM pending_questions WHERE status = 'pending' AND json_extract(payload, '$.kind') = ?").bind(kind).fetch_all(pool).await?)
+}
+
 /// Every session id (on-disk form) with an open question.
 pub async fn sessions_awaiting_input(pool: &DbPool) -> Result<std::collections::HashSet<String>> {
     let rows: Vec<String> = sqlx::query_scalar("SELECT session_id FROM pending_questions WHERE status = 'pending'").fetch_all(pool).await?;

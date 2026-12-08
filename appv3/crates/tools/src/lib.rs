@@ -368,6 +368,7 @@ const REMOVED_TOOLS: &[(&str, &str)] = &[
     ("glob", "Find files with `shell` instead: `rg --files -g 'GLOB' DIR` (or `find`; `Get-ChildItem -Recurse` in PowerShell)."),
     ("todo", "There is no task list: work through the steps in order and say in your reply which one you are on."),
     ("todo_manage", "There is no task list: work through the steps in order and say in your reply which one you are on."),
+    ("secret", "Ask the user to make the key available to commands themselves (an environment variable or a file the project reads); never ask them to paste it in chat."),
 ];
 
 /// `Tool 'x' not found.`, plus the tool the model most likely meant and the

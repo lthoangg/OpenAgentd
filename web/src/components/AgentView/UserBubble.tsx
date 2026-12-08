@@ -41,7 +41,7 @@ const URL_RE = /https?:\/\/[^\s<>"')\]]+/g
 /** Sentence punctuation after a URL stays text, as in agent replies. */
 const TRAILING_PUNCTUATION = /[.,!?;:]+$/
 
-const LINK_CLASS = 'text-(--color-text) font-medium underline [text-decoration-color:var(--color-border-strong)] [text-decoration-thickness:1px] underline-offset-[3px] transition-colors duration-(--motion-instant) hover:[text-decoration-color:currentColor] focus-visible:outline-2 focus-visible:outline-offset-2 rounded-sm break-all'
+const LINK_CLASS = 'text-(--color-text) underline [text-decoration-color:var(--color-border-strong)] [text-decoration-thickness:1px] underline-offset-[3px] transition-colors duration-(--motion-instant) hover:[text-decoration-color:currentColor] focus-visible:outline-2 focus-visible:outline-offset-2 rounded-sm break-all'
 
 /**
  * Split a plain string into text and URL segments and render URLs as links.
@@ -358,7 +358,7 @@ function AttachmentThumb({ item, onOpen }: { item: FileLightboxItem; onOpen: () 
       <span className="shrink-0 text-(--color-text-muted)">
         <FileTypeIcon name={item.name} size={14} />
       </span>
-      <span className="max-w-40 truncate font-medium">{item.name}</span>
+      <span className="max-w-40 truncate">{item.name}</span>
     </button>
   )
 }

@@ -48,7 +48,7 @@ function reason(cause: unknown): string {
 
 type View = 'diagram' | 'code'
 
-const TOGGLE_CLASS = 'h-5 rounded-xs px-1.5 text-meta font-medium text-(--color-text-muted) hover:text-(--color-text) aria-pressed:bg-(--bg-card) aria-pressed:text-(--color-text) focus-visible:outline-none'
+const TOGGLE_CLASS = 'h-5 rounded-xs px-1.5 text-meta text-(--color-text-muted) hover:text-(--color-text) aria-pressed:bg-(--bg-card) aria-pressed:text-(--color-text) focus-visible:outline-none'
 
 const HEADER_BUTTON_CLASS = 'flex h-7 w-7 items-center justify-center rounded-md text-(--color-text-muted) opacity-100 transition-[color,background-color,opacity] duration-(--motion-instant) ease-(--ease-in-out) hover:bg-(--color-fill-hover) hover:text-(--color-text-2) md:h-6 md:w-6 md:rounded-xs'
 

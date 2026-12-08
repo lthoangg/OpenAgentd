@@ -56,7 +56,7 @@ export function CommandReport({ exit, content, timestamp }: { exit: CommandExit;
             <span data-command-report-head="" className="flex min-w-0 items-center gap-1.5">
               <span className="text-meta text-(--color-text-subtle)">Command</span>
               <span className="min-w-0 truncate rounded-xs bg-(--bg-key)/70 px-1.5 py-0.5 font-mono text-meta font-semibold text-(--color-text)">{exit.description || exit.command}</span>
-              <span className={`shrink-0 font-mono text-meta font-medium ${TONE[outcome.tone]}`}>{outcome.text}</span>
+              <span className={`shrink-0 font-mono text-meta ${TONE[outcome.tone]}`}>{outcome.text}</span>
               <span className="shrink-0 text-meta text-(--color-text-subtle)">· {formatGoalDuration(exit.ranSeconds)}</span>
             </span>
             {timestamp && <span className="shrink-0 text-meta text-(--color-text-subtle)">· {formatTime(timestamp)}</span>}

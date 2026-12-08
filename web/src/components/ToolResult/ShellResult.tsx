@@ -28,7 +28,7 @@ export function ShellResult({ result }: { result: string }) {
   return (
     <div className="flex flex-col gap-1">
       {/* Status line — plain text, coloured by outcome */}
-      <span className={`font-mono text-meta font-medium ${tone}`}>
+      <span className={`font-mono text-meta ${tone}`}>
         {statusText}
       </span>
 

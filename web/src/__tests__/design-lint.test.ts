@@ -104,22 +104,6 @@ const RULES: Rule[] = [
       // Phone large titles are bold, as on iOS.
       'components/phone/PhoneNavBar.tsx': 1,
       'components/SchedulerPanel.tsx': 1,
-      // The chat transcript, left as it is in the consistency sweep.
-      'components/GoalClaimCard.tsx': 4,
-      'components/PlanReview/PlanReviewCard.tsx': 3,
-      'components/AskUser/index.tsx': 3,
-      'components/ToolResult/WebSearchResult.tsx': 2,
-      'components/PlanReview/PlanCommentsViews.tsx': 2,
-      'components/DesignFeedbackViews.tsx': 2,
-      'components/AssistantTurnFooter.tsx': 2,
-      'components/AgentView/UserBubble.tsx': 2,
-      'components/AgentView/ForkDivider.tsx': 2,
-      'components/AgentView/CommandReport.tsx': 1,
-      'components/ToolResult/ShellResult.tsx': 1,
-      'components/ToolResult/LspDiagnostics.tsx': 1,
-      'components/ToolCall/TeamRow.tsx': 1,
-      'components/FileCard.tsx': 1,
-      'utils/MermaidBlock.tsx': 1,
     },
   },
   {
@@ -550,6 +534,14 @@ describe('design lint', () => {
       // The connector monogram is a mark drawn in letters (aria-hidden), not text that does a job.
       expect(offenders).toEqual({ 'components/ConnectorIcon.tsx': ['0.5625rem', '0.625rem'] })
     })
+  })
+
+  // The third-weight rule above, for the stylesheets: the app, the tray, the
+  // pet and the island set text in 400 or 600 only.
+  it('third-weight in the CSS: no stylesheet sets weight 500', () => {
+    const sheets = ['index.css', 'tray/tray.css', 'pet/pet.css', 'island/island.css', 'highlights.css']
+    const medium = sheets.filter((sheet) => /font-weight:\s*500\b/.test(readFileSync(join(SRC, sheet), 'utf8')))
+    expect(medium).toEqual([])
   })
 })
 

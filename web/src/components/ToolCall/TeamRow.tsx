@@ -53,7 +53,7 @@ export function TeamRow({ handle, status, running = false, sessionId, workspace,
 
   const body = (
     <>
-      <span className="min-w-0 truncate font-mono font-medium text-(--color-text)">{handle}</span>
+      <span className="min-w-0 truncate font-mono text-(--color-text)">{handle}</span>
       {view && (
         <Chip tone={view.tone} spinner={view.spinner} dot={view.waiting} data-subagent-status={view.label}>
           {view.label}

@@ -106,8 +106,8 @@ drawer and full-screen sheet.
   hairline under it. Working surfaces (chat, dock content) sit on
   `bg-page`. The zones meet at hairline borders, never shadows.
 - **One selection language.** The open dock tab is marked exactly like the
-  sidebar's open session (`listRowSurface`: a keycap wash, medium weight,
-  ink text), so the two side columns read as one design.
+  sidebar's open session (`listRowSurface`: a keycap wash
+  and ink text), so the two side columns read as one design.
 - **Geometry lives in one place.** `lib/workbench-layout.ts` owns the math and
   `useLayoutStore` (`oa.layout.v1`) persists the choices. The sidebar defaults
   to 264px (220–440px) and opens expanded on first run at ≥1280px. The dock is

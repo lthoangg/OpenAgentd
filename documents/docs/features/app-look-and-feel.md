@@ -114,7 +114,7 @@ Part of the [feature catalogue](../features.md), under *1. The desktop coding wo
     are warmer, never neon or pure black. The pet and island keep the logo's
     Signal Blue.
   - Review panel tabs are borderless pills; the open tab is filled with the
-    page colour and set in medium weight, with no coloured edge.
+    page colour, with no coloured edge or heavier weight.
   - Dialog buttons follow the operating system: Cancel then the action on
     macOS, iOS and Linux, the action first on Windows. The footer has no
     border or fill of its own.

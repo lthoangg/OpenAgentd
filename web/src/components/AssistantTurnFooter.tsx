@@ -247,7 +247,7 @@ export const AssistantTurnFooter = memo(function AssistantTurnFooter({
             <button
               type="button"
               onClick={openInUsage}
-              className="self-start rounded-sm text-xs font-medium text-(--color-text) underline decoration-(--color-border-strong) underline-offset-2 hover:decoration-current focus-visible:outline-none pointer-coarse:min-h-9"
+              className="self-start rounded-sm text-xs text-(--color-text) underline decoration-(--color-border-strong) underline-offset-2 hover:decoration-current focus-visible:outline-none pointer-coarse:min-h-9"
             >
               Open chat in Usage
             </button>
@@ -287,7 +287,7 @@ export const AssistantTurnFooter = memo(function AssistantTurnFooter({
             <button
               type="button"
               onClick={openInUsage}
-              className="self-start rounded-sm text-xs font-medium text-(--color-text) underline decoration-(--color-border-strong) underline-offset-2 hover:decoration-current focus-visible:outline-none pointer-coarse:min-h-9"
+              className="self-start rounded-sm text-xs text-(--color-text) underline decoration-(--color-border-strong) underline-offset-2 hover:decoration-current focus-visible:outline-none pointer-coarse:min-h-9"
             >
               Open chat in Usage
             </button>

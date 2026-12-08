@@ -274,7 +274,7 @@ function QuestionShell({
 }) {
   return (
     <div data-question-waiting={open ? '' : undefined} className={cn('tool-row-enter my-2', TRANSCRIPT_CARD)}>
-      <div className="flex items-center gap-1.5 px-3 pt-2 pb-1 text-xs font-medium text-(--color-text-muted)">
+      <div className="flex items-center gap-1.5 px-3 pt-2 pb-1 text-xs text-(--color-text-muted)">
         {waiting ? 'Needs you · a question' : 'Your input'}
       </div>
       {children}
@@ -371,7 +371,7 @@ function ClosedQuestions({
 }) {
   return (
     <div className="flex flex-col gap-1 px-3 pt-1 pb-2.5">
-      <span className="text-xs leading-relaxed font-medium text-(--color-text-muted)">
+      <span className="text-xs leading-relaxed text-(--color-text-muted)">
         {(reason && REASON_LABEL[reason]) ?? 'Closed without an answer'}
       </span>
       {questions.map((item, index) => (
@@ -395,7 +395,7 @@ function AnswerList({ pairs }: { pairs: { question: string; answer: string }[] }
             {question}
           </span>
           {answer && answer !== 'Unanswered' ? (
-            <span className="text-xs leading-relaxed font-medium break-words text-(--color-text) [overflow-wrap:anywhere]">
+            <span className="text-xs leading-relaxed break-words text-(--color-text) [overflow-wrap:anywhere]">
               {answer}
             </span>
           ) : (

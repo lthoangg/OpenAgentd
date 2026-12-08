@@ -219,7 +219,7 @@ export function PlanReviewCard({
   const canOpen = state.kind !== 'submitting' && state.kind !== 'not_submitted' && state.kind !== 'merged' && state.kind !== 'failed'
 
   const title = (
-    <div className="flex items-center gap-1.5 text-xs font-medium text-(--color-text-muted)">
+    <div className="flex items-center gap-1.5 text-xs text-(--color-text-muted)">
       Plan review
       {revision !== null && <span className="font-mono tabular-nums">rev {revision}</span>}
     </div>
@@ -238,7 +238,7 @@ export function PlanReviewCard({
     return (
       <div data-question-waiting="" className={cn('tool-row-enter my-2', TRANSCRIPT_CARD)}>
         <div className="flex min-h-9 items-center gap-3 py-1 pr-1.5 pl-3">
-          <span className="min-w-0 flex-1 truncate text-xs font-medium text-(--accent-orange-text)">{stateLabel(state, revision)}</span>
+          <span className="min-w-0 flex-1 truncate text-xs text-(--accent-orange-text)">{stateLabel(state, revision)}</span>
           {!shownElsewhere && openPlan}
         </div>
       </div>
@@ -252,7 +252,7 @@ export function PlanReviewCard({
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <span
             className={cn(
-              'text-xs leading-relaxed font-medium',
+              'text-xs leading-relaxed',
               waiting && 'text-(--accent-orange-text)',
               state.kind === 'approved' && 'text-(--accent-green-text)',
               state.kind === 'submitting' && 'text-(--color-text-muted)',

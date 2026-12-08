@@ -1371,7 +1371,7 @@ html[data-app-hidden="true"] *::after {
 
 .oa-prose a {
   color: var(--color-text);
-  font-weight: 500;
+  font-weight: 400;
   text-decoration: underline;
   text-decoration-color: var(--color-border-strong);
   text-decoration-thickness: 1px;

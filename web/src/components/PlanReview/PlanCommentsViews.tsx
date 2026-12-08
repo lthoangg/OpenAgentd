@@ -28,7 +28,7 @@ export function PlanCommentsChip({ block, onRemove, below = false }: { block: Pl
                   className="flex min-w-0 items-center gap-2 rounded-sm border border-(--color-border) bg-(--bg-card) py-1.5 pr-6 pl-2.5 text-xs text-(--color-text) md:pr-5"
                 >
                   <FileText size={14} className="shrink-0 text-(--color-text-muted)" aria-hidden="true" />
-                  <span className="truncate font-medium">{planCommentsSummary(block)}</span>
+                  <span className="truncate">{planCommentsSummary(block)}</span>
                   <Revision revision={block.revision} />
                 </div>
               }
@@ -72,7 +72,7 @@ export function PlanCommentsCard({ block }: { block: PlanCommentsBlock }) {
     >
       <p className="flex min-w-0 items-center gap-1.5 text-(--color-text-muted)">
         <FileText size={12} className="shrink-0" aria-hidden="true" />
-        <span className="min-w-0 truncate font-medium">{planCommentsSummary(block)}</span>
+        <span className="min-w-0 truncate">{planCommentsSummary(block)}</span>
         <Revision revision={block.revision} />
       </p>
       <ol className="mt-2 space-y-2">

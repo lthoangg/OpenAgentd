@@ -18,7 +18,7 @@ filled edge to edge with `fill-selected` (a sand in light, a raised warm
 tone in dark; see Colors → Selection fills) and its text turns `on-selected`; the
 highlighted menu item takes the softer `fill-highlight`; the track
 has no border and no inset. In a long list (sidebar rows, the dock's tab strip)
-the open row keeps a wash and gains medium weight and the main text colour,
+the open row keeps a wash and takes the main text colour (no third weight),
 never a coloured bar. Borders are left for three jobs only: the boundary
 between large regions, text inputs, and one `border-subtle` hairline around a
 container (card, menu, popover, dialog). Nothing inside a framed container

@@ -33,7 +33,7 @@ export function DesignFeedbackStrip({ items, onRemove, below = false }: { items:
                   render={
                     <div className="flex items-center gap-2 rounded-sm border border-(--color-border) bg-(--bg-card) px-2.5 py-1.5 text-xs text-(--color-text)">
                       <MousePointerClick size={14} className="shrink-0 text-(--color-text-muted)" aria-hidden="true" />
-                      <span className="font-medium">{designFeedbackSummary(feedback)}</span>
+                      <span>{designFeedbackSummary(feedback)}</span>
                       <span className="max-w-40 truncate font-mono text-meta text-(--color-text-subtle)">{shortWhere(feedback.where)}</span>
                     </div>
                   }
@@ -77,7 +77,7 @@ export function DesignFeedbackCard({ feedback, onMentionFileOpen }: { feedback: 
     >
       <p className="flex min-w-0 items-center gap-1.5 text-(--color-text-muted)">
         <MousePointerClick size={12} className="shrink-0" aria-hidden="true" />
-        <span className="shrink-0 font-medium">{designFeedbackSummary(feedback)}</span>
+        <span className="shrink-0">{designFeedbackSummary(feedback)}</span>
         <span className="min-w-0 truncate font-mono text-meta text-(--color-text-subtle)">
           {shortWhere(feedback.where)}
           {feedback.device ? ` · ${feedback.device}` : ''}

@@ -78,7 +78,7 @@ export function LspDiagnosticsView({
 
         return (
           <div key={i} className={`flex items-baseline gap-1.5 px-2.5 font-mono text-xs leading-tight ${isError ? 'bg-(--color-error-subtle)' : ''}`}>
-            <span className={`${labelColor} shrink-0 font-sans font-medium`}>
+            <span className={`${labelColor} shrink-0 font-sans`}>
               {label}
             </span>
             <span className={`${locationColor} shrink-0`}>

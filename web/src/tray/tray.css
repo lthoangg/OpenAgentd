@@ -125,7 +125,7 @@ button:focus-visible {
   gap: 6px;
   margin-right: auto;
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 400;
   color: var(--color-text-muted);
 }
 
@@ -202,7 +202,7 @@ button:focus-visible {
   background: var(--bg-card);
   color: var(--color-text-2);
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 400;
   transition: background-color var(--motion-instant), border-color var(--motion-instant), color var(--motion-instant);
 }
 
@@ -297,7 +297,7 @@ button:focus-visible {
 }
 
 .option-name {
-  font-weight: 500;
+  font-weight: 400;
 }
 
 .option-detail {
@@ -396,7 +396,7 @@ button:focus-visible {
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;
-  font-weight: 500;
+  font-weight: 400;
 }
 
 .row-owner {
@@ -503,7 +503,7 @@ button:focus-visible {
 }
 
 .line-value {
-  font-weight: 500;
+  font-weight: 400;
   font-variant-numeric: tabular-nums;
   color: var(--color-text-2);
 }
@@ -526,7 +526,7 @@ button:focus-visible {
   border-radius: 6px;
   background: var(--color-surface);
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 400;
   color: var(--color-text);
   transition: background-color var(--motion-instant);
 }
@@ -674,7 +674,7 @@ button:focus-visible {
 }
 
 .action[data-primary] {
-  font-weight: 500;
+  font-weight: 400;
   color: var(--color-text);
 }
 

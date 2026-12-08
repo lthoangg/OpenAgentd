@@ -82,7 +82,7 @@ export const GoalClaimCard = memo(function GoalClaimCard({ args, result, done, a
   if (claim.kind === 'other') {
     return (
       <p className="my-2 py-1 font-mono text-xs text-(--color-text-muted)">
-        <span className="font-medium text-(--color-text)">Goal check</span> {claim.text.split('\n')[0]}
+        <span className="text-(--color-text)">Goal check</span> {claim.text.split('\n')[0]}
       </p>
     )
   }
@@ -126,7 +126,7 @@ export const GoalClaimCard = memo(function GoalClaimCard({ args, result, done, a
       className={cn('my-2', TRANSCRIPT_CARD, animatesIn && 'tool-row-enter')}
     >
       <div className="flex items-center justify-between gap-2 px-3 pt-2 pb-1">
-        <span className="text-xs font-medium text-(--color-text-muted)">Goal check</span>
+        <span className="text-xs text-(--color-text-muted)">Goal check</span>
         <Chip tone={outcome.tone} dot={outcome.dot} role={claim.kind === 'checking' ? 'status' : undefined}>{outcomeLabel}</Chip>
       </div>
       <div className="flex min-w-0 flex-col gap-1.5 px-3 pt-1 pb-2.5">
@@ -183,7 +183,7 @@ function PhoneGoalRow({ kind, outcomeLabel, tone, dot, reason, evidence, animate
         aria-controls={hasBody ? bodyId : undefined}
         className="flex min-h-11 w-full items-center gap-2 px-3 text-left text-sm text-(--color-text)"
       >
-        <span className="font-medium">Goal</span>
+        <span className="font-semibold">Goal</span>
         <span className="text-(--color-text-muted)">·</span>
         <Chip tone={tone} dot={dot} role={kind === 'checking' ? 'status' : undefined}>{outcomeLabel}</Chip>
         <span className="flex-1" />
@@ -197,7 +197,7 @@ function PhoneGoalRow({ kind, outcomeLabel, tone, dot, reason, evidence, animate
             {reason && <p className="py-1 text-sm leading-relaxed break-words text-(--color-text) selectable-text"><InlineCodeText text={reason} /></p>}
             {evidence.length > 0 && (
               <>
-                <span aria-hidden className={cn('text-xs font-medium text-(--color-text-muted)', reason ? 'pt-2 pb-1' : 'pb-1')}>{`Evidence · ${evidence.length}`}</span>
+                <span aria-hidden className={cn('text-xs text-(--color-text-muted)', reason ? 'pt-2 pb-1' : 'pb-1')}>{`Evidence · ${evidence.length}`}</span>
                 <ul data-evidence-list="phone" aria-label="Evidence" className="divide-y divide-(--color-border) text-sm text-(--color-text-2) selectable-text">
                   {/* The row is a flex box only to centre a one-line row in its
                     * 44pt; the text and its code spans share one block, or each

@@ -63,7 +63,7 @@ export function FileCard({
               <span className="flex-shrink-0 text-(--color-text-muted)">
                 {getFileIcon(mediaType)}
               </span>
-              <span className="flex-shrink-0 font-medium">{displayName}</span>
+              <span className="flex-shrink-0">{displayName}</span>
             </button>
           }
         />

@@ -49,7 +49,10 @@ describe('built-in tools', () => {
   })
 
   it('still draws the rows of a retired tool in old sessions', () => {
-    expect(contract.retired.filter((tool) => !display.includes(`name === '${tool}'`))).toEqual([])
+    // Image and video generation moved to the openagentd-media plugin: an old
+    // session's call shows as any other tool's row (the maintainer's call).
+    const generic = new Set(['generate_image', 'generate_video'])
+    expect(contract.retired.filter((tool) => !generic.has(tool) && !display.includes(`name === '${tool}'`))).toEqual([])
   })
 
   it('counts every backend tool under a named group in Simple view, not "other"', () => {

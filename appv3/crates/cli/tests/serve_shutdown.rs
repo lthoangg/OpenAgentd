@@ -2,7 +2,7 @@
 //! desktop app drives it (handshake on stdout, SIGTERM on quit).
 #![cfg(unix)]
 
-mod common;
+use crate::common;
 
 use common::{free_port, mock, sandbox};
 use std::io::{BufRead, BufReader, Read, Write};

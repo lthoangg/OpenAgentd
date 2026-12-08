@@ -1,7 +1,7 @@
 //! `agentd` commands against the real binary in throw-away `HOME`/XDG
 //! roots. Nothing here touches real user data.
 
-mod common;
+use crate::common;
 
 use std::path::PathBuf;
 use std::process::{Command, Output, Stdio};

@@ -8,7 +8,7 @@
 //! CLI's captured stdout pipe, so `wait_with_output()` never returns.
 #![cfg(unix)]
 
-mod common;
+use crate::common;
 #[path = "../../../../native/cloud/tests/fake_cloud/mod.rs"]
 mod fake_cloud;
 

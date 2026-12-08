@@ -1,7 +1,7 @@
 //! `agentd sessions` and `agentd models` against the real binary, with a
 //! stand-in model provider and this install's own background server.
 
-mod common;
+use crate::common;
 
 use common::mock::*;
 use serde_json::Value;

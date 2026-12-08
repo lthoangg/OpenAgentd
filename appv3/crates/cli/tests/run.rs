@@ -1,7 +1,7 @@
 //! `agentd run` against the real binary, with a stand-in model provider on a
 //! local port. Nothing here touches real user data or the network.
 
-mod common;
+use crate::common;
 
 use common::mock::*;
 

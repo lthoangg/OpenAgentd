@@ -3,7 +3,7 @@
 //! POST, and the server coming back after the binary was swapped.
 #![cfg(unix)]
 
-mod common;
+use crate::common;
 
 use std::io::{Read, Write};
 use std::net::TcpStream;

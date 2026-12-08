@@ -1,5 +1,7 @@
-//! Helpers shared by this crate's integration tests. Each test file is its
-//! own binary and uses only some of them.
+//! Helpers shared by this crate's integration tests.
+
+// Some helpers serve only the `#![cfg(unix)]` test files, so a Windows build
+// has no caller for them.
 #![allow(dead_code)]
 
 use std::net::TcpListener;

@@ -1,7 +1,7 @@
 //! `agentd mcp` and `agentd schedule` against this install's own background
 //! server, with a stand-in model provider.
 
-mod common;
+use crate::common;
 
 #[cfg(unix)]
 use common::mock::*;

@@ -88,7 +88,7 @@ export function WindowCaptionButtons() {
   if (!shown) return null
 
   const glyphTone = focused ? 'text-(--color-text)' : 'text-(--color-text-muted)'
-  const quiet = cn(BUTTON, glyphTone, 'hover:bg-(--color-fill-hover) active:bg-(--bg-key)/70')
+  const quiet = cn(BUTTON, glyphTone, 'hover:bg-(--color-fill-hover) active:bg-(--bg-key)')
   const maximizeLabel = maximized ? 'Restore Down' : 'Maximize'
 
   return (

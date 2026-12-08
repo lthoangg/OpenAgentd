@@ -47,7 +47,7 @@ export const ROW_TEXT_ACTION =
  */
 export function rowChipClass(active = false): string {
   return `relative inline-flex h-5 shrink-0 items-center gap-0.5 rounded-full px-1.5 font-mono text-meta leading-4 transition-colors duration-(--motion-instant) hover:bg-(--color-fill-hover) hover:text-(--color-text) pointer-fine:before:absolute pointer-fine:before:inset-x-0 pointer-fine:before:-inset-y-0.5 pointer-coarse:h-9 pointer-coarse:min-w-9 pointer-coarse:justify-center pointer-coarse:rounded-md pointer-coarse:px-2.5 phone:h-(--phone-control) phone:min-w-(--phone-control) ${
-    active ? 'bg-(--bg-key) text-(--color-text)' : 'bg-(--bg-key)/60 text-(--color-text-muted)'
+    active ? 'bg-(--bg-key) text-(--color-text)' : 'bg-(--bg-key) text-(--color-text-muted)'
   }`
 }
 

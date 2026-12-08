@@ -18,7 +18,7 @@ export const FOLD_CHEVRON_CLASS = 'transition-transform duration-(--motion-fast)
 
 /** The row button's look: one line at the list-row height, quiet until hovered. */
 export const CHANGED_FILE_BUTTON_CLASS =
-  'flex h-full min-w-0 flex-1 cursor-pointer items-center gap-2 pl-1 text-left text-xs outline-none hover:text-(--color-text) focus-key:bg-(--bg-key)/60'
+  'flex h-full min-w-0 flex-1 cursor-pointer items-center gap-2 pl-1 text-left text-xs outline-none hover:text-(--color-text) focus-key:bg-(--color-fill-hover)'
 
 /** One cap for a diff peeked open under its row; the tab shows it at full height. */
 export const DIFF_PEEK_CLASS = 'max-h-[60vh] min-h-0 overflow-x-hidden overflow-y-auto touch-pan-y'

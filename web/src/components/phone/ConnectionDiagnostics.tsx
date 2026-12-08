@@ -37,7 +37,7 @@ export function ConnectionDiagnosticsRow() {
           'flex min-h-(--phone-control) w-full items-center gap-3 text-left',
           ROW_PAD,
           // No hover fill: on touch it sticks after the tap.
-          'transition-colors duration-(--motion-instant) pointer-fine:hover:bg-(--color-fill-hover) active:bg-(--bg-key)/60',
+          'transition-colors duration-(--motion-instant) pointer-fine:hover:bg-(--color-fill-hover) active:bg-(--bg-key)',
           'focus-visible:outline-2 focus-visible:-outline-offset-2',
         )}
       >

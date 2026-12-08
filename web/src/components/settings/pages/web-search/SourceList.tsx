@@ -281,7 +281,7 @@ export function SourceList({
       </ul>
       {off.length > 0 && (
         <div>
-          <p aria-hidden className="bg-(--bg-key)/40 px-3 py-1.5 text-meta text-(--color-text-muted) md:px-4">Off · not tried</p>
+          <p aria-hidden className="bg-(--bg-key) px-3 py-1.5 text-meta text-(--color-text-muted) md:px-4">Off · not tried</p>
           <ul aria-label="Turned off" className="flex flex-col border-t border-(--color-border-subtle)">
             {off.map((s) => rowFor(s, null, false))}
           </ul>

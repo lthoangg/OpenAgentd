@@ -52,7 +52,7 @@ export function FileDiffBody({ kind, moveTo, lines, oldStart = 1, newStart = 1 }
     }
     if (moveTo) {
       return (
-        <div className="flex items-center justify-center gap-2 px-3 py-4 font-mono text-xs text-(--color-accent) bg-(--bg-key)/50 italic">
+        <div className="flex items-center justify-center gap-2 px-3 py-4 font-mono text-xs text-(--color-accent) bg-(--bg-key) italic">
           <span>File moved to {moveTo} (no content changes)</span>
         </div>
       )

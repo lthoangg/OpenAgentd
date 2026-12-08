@@ -29,7 +29,7 @@ export function dockTabClass(active: boolean): string {
 /** Activate button filling the tab. ``closable`` tabs leave room for the ×. */
 export function dockTabButtonClass(closable: boolean): string {
   return [
-    'flex h-full min-w-0 items-center gap-1.5 rounded-control outline-none focus-key:bg-(--bg-key)/60',
+    'flex h-full min-w-0 items-center gap-1.5 rounded-control outline-none focus-key:bg-(--color-fill-hover)',
     closable ? 'pl-2.5 pr-1' : 'px-2.5',
   ].join(' ')
 }

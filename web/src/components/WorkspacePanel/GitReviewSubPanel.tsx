@@ -220,7 +220,7 @@ function GitReviewSubPanelView({
         <button
           type="button"
           onClick={() => setShownRows((n) => n + CHANGED_ROWS_PAGE)}
-          className={cn('flex h-(--spacing-list-row) w-full cursor-pointer items-center px-3 text-left text-xs text-(--color-text-subtle) outline-none hover:text-(--color-text) focus-key:bg-(--bg-key)/60', listRowSurface())}
+          className={cn('flex h-(--spacing-list-row) w-full cursor-pointer items-center px-3 text-left text-xs text-(--color-text-subtle) outline-none hover:text-(--color-text) focus-key:bg-(--color-fill-hover)', listRowSurface())}
         >
           Show {Math.min(hiddenRows, CHANGED_ROWS_PAGE).toLocaleString()} more ({hiddenRows.toLocaleString()} not shown)
         </button>

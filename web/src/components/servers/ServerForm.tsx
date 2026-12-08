@@ -67,7 +67,6 @@ export function ServerForm({
       role="group"
       aria-label={title}
       data-server-form={mode}
-      className="bg-(--bg-key)/20"
       noValidate
       onSubmit={(event) => {
         event.preventDefault()

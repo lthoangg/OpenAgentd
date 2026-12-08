@@ -88,6 +88,12 @@ const RULES: Rule[] = [
     allow: {},
   },
   {
+    name: 'partial-keycap-wash',
+    why: 'the keycap wash has one strength; five alphas (/20 to /80) made the same strip five shades. Keyboard focus fills like hover (--color-fill-hover), a press takes the full wash',
+    pattern: /(?<![\w-])(?:[\w-]+:)*bg-\(--bg-key\)\/\d+/g,
+    allow: {},
+  },
+  {
     name: 'px-radius',
     why: 'corners come from the radius tokens (rounded-control, -surface, -menu, -panel, xs/md), never rounded-[7px]',
     pattern: /(?<![\w-])rounded(?:-[trblse]{1,2})?-\[\d+(?:\.\d+)?px\]/g,

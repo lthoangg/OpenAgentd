@@ -14,7 +14,7 @@ interface SkeletonProps extends ComponentPropsWithRef<'div'> {
 }
 
 const TONE = {
-  page: 'bg-(--bg-key)/70',
+  page: 'bg-(--bg-key)',
   filled: 'bg-(--color-text-muted)/25',
 } as const
 

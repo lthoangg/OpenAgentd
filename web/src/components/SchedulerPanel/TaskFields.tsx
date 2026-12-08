@@ -147,7 +147,7 @@ export function TaskFields({
             {!simple && values.title && (
               <div className="mt-2 flex items-center gap-1.5 text-meta text-(--color-text-muted)">
                 <span>Slug:</span>
-                <code className="rounded-xs border border-(--color-border-subtle) bg-(--bg-key)/80 px-1.5 py-0.5 font-mono text-xs md:text-meta text-(--color-text-2)">
+                <code className="rounded-xs border border-(--color-border-subtle) bg-(--bg-key) px-1.5 py-0.5 font-mono text-xs md:text-meta text-(--color-text-2)">
                   {slugify(values.title)}
                 </code>
               </div>

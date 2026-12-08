@@ -43,7 +43,7 @@ function SectionCardHeader({ className, flush = false, ...props }: SectionCardHe
   return (
     <div
       className={cn(
-        'border-b border-(--color-border-subtle) bg-(--bg-key)/30',
+        'border-b border-(--color-border-subtle) bg-(--bg-key)',
         !flush && 'px-3 py-1.5',
         'text-xs text-(--color-text-muted)',
         'select-none',

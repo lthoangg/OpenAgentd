@@ -71,7 +71,7 @@ function Group({ title, count, children, collapsible = false }: { title: string;
       <span className="ml-auto font-sans text-(--color-text-subtle)">{count}</span>
     </>
   )
-  const headerClass = 'flex h-7 items-center gap-1.5 bg-(--bg-key)/50 px-2 font-mono text-meta text-(--color-text-2)'
+  const headerClass = 'flex h-7 items-center gap-1.5 bg-(--bg-key) px-2 font-mono text-meta text-(--color-text-2)'
   if (collapsible) {
     return (
       <details className="group/grp overflow-hidden rounded-surface border border-(--color-border-subtle)">

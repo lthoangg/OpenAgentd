@@ -400,6 +400,12 @@ const RULES: Rule[] = [
     },
   },
   {
+    name: 'backdrop-blur',
+    why: 'scrims are --color-overlay with no blur and popovers do not blur what is under them (foundations → Elevation); a control over a scrim sits on ScrimTile',
+    pattern: /(?<![\w-])(?:[\w-]+:)*backdrop-blur(?:-\w+)?(?![\w-])/g,
+    allow: {},
+  },
+  {
     name: 'hand-kbd',
     why: 'a key on screen is Kbd (a keycap), MenuShortcut (the end of a menu row) or KeyHints (a hint row), from ui/kbd; hand-made ones drew four keycap looks, one with a border',
     pattern: /<kbd\b/g,

@@ -29,6 +29,8 @@ import { cn } from '@/lib/utils'
 import { useDeferredUnmount } from '@/components/ui/_use-deferred-unmount'
 import { Button } from '@/components/ui/button'
 import { CloseButton } from '@/components/ui/close-button'
+import { IconButton } from '@/components/ui/icon-button'
+import { ScrimTile } from '@/components/ui/scrim-tile'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -117,15 +119,6 @@ export async function triggerDownload(item: FileLightboxItem): Promise<void> {
 }
 
 // ─── Shared UI primitives ─────────────────────────────────────────────────────
-
-/**
- * A floating control over the scrim: the shared ``Button`` / ``CloseButton`` on
- * a card tile, so the muted ghost glyph keeps its contrast on the dark scrim in
- * both themes.
- */
-function ScrimTile({ children }: { children: React.ReactNode }) {
-  return <div className="rounded-surface bg-(--bg-card) shadow-(--shadow-depth)">{children}</div>
-}
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
 
@@ -631,22 +624,21 @@ function OpenFileLightbox({ items, index = 0, isOpen: open, closing = false, onC
       {/* ── Prev / next chevrons ── desktop only; mobile uses swipe ─────────── */}
       {hasMultiple && (
         <>
-          <button
-            type="button"
-            aria-label={prevLabel}
-            onClick={(e) => { e.stopPropagation(); goPrev() }}
-            className="absolute left-[max(0.75rem,env(safe-area-inset-left,0px))] top-1/2 z-10 hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-(--bg-card) text-(--color-text) shadow-(--shadow-depth) transition-colors hover:bg-(--color-fill-hover) sm:flex"
-          >
-            <ChevronLeft size={16} aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            aria-label={nextLabel}
-            onClick={(e) => { e.stopPropagation(); goNext() }}
-            className="absolute right-[max(0.75rem,env(safe-area-inset-right,0px))] top-1/2 z-10 hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-(--bg-card) text-(--color-text) shadow-(--shadow-depth) transition-colors hover:bg-(--color-fill-hover) sm:flex"
-          >
-            <ChevronRight size={16} aria-hidden="true" />
-          </button>
+          {/* A column the height of the view, centring each tile without a transform; clicks pass through it. */}
+          <div className="pointer-events-none absolute inset-y-0 left-[max(0.75rem,env(safe-area-inset-left,0px))] z-10 hidden items-center sm:flex">
+            <ScrimTile className="pointer-events-auto">
+              <IconButton size="md" label={prevLabel} onClick={(e) => { e.stopPropagation(); goPrev() }}>
+                <ChevronLeft size={16} aria-hidden="true" />
+              </IconButton>
+            </ScrimTile>
+          </div>
+          <div className="pointer-events-none absolute inset-y-0 right-[max(0.75rem,env(safe-area-inset-right,0px))] z-10 hidden items-center sm:flex">
+            <ScrimTile className="pointer-events-auto">
+              <IconButton size="md" label={nextLabel} onClick={(e) => { e.stopPropagation(); goNext() }}>
+                <ChevronRight size={16} aria-hidden="true" />
+              </IconButton>
+            </ScrimTile>
+          </div>
         </>
       )}
 
@@ -706,7 +698,7 @@ function OpenFileLightbox({ items, index = 0, isOpen: open, closing = false, onC
           <div className="flex flex-col items-center gap-2">
             {/* Counter pill */}
             <div
-              className="rounded-full border border-(--color-border-subtle) bg-(--bg-card)/80 px-3 py-0.5 font-mono text-xs text-(--color-text-muted) backdrop-blur reduce-transparency:bg-(--bg-card) reduce-transparency:backdrop-blur-none"
+              className="rounded-full bg-(--bg-card) px-3 py-0.5 font-mono text-xs text-(--color-text-muted)"
               aria-live="polite"
             >
               {current + 1} / {items.length}

@@ -21,6 +21,7 @@ import { createPortal } from 'react-dom'
 import { AlertCircle, Maximize2 } from 'lucide-react'
 import type { MountOptions, Mounted } from 'pele/lazy'
 import { CloseButton } from '@/components/ui/close-button'
+import { ScrimTile } from '@/components/ui/scrim-tile'
 import { COPY_BUTTON_CLASS, CopyButton } from '@/components/ui/copy-button'
 import { useChatMenu } from '@/components/ChatContextMenu'
 import { copyText } from '@/lib/copy-text'
@@ -96,8 +97,9 @@ function MermaidFullscreen({ source, onClose }: { source: string; onClose: () =>
         className="flex w-full shrink-0 items-center justify-between gap-2 px-[max(1rem,env(safe-area-inset-right,0px))] pt-[max(1rem,env(safe-area-inset-top,0px))] pb-2 [[data-mobile-shell='ios']_&]:pt-[max(4rem,calc(env(safe-area-inset-top)+1rem))]"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* On the card fill, so it reads over the scrim. */}
-        <CloseButton label="Close full screen" className="ml-auto bg-(--bg-card)" onClick={onClose} />
+        <ScrimTile className="ml-auto">
+          <CloseButton label="Close full screen" onClick={onClose} />
+        </ScrimTile>
       </div>
       <div className="flex min-h-0 flex-1 items-center justify-center px-2 pb-[max(0.5rem,env(safe-area-inset-bottom,0px))] sm:px-6 sm:pb-6">
         <div

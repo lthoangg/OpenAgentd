@@ -27,12 +27,17 @@ describe('reduced transparency', () => {
     render(<FileLightbox items={items} index={0} isOpen onClose={() => {}} />)
 
     for (const button of screen.getAllByRole('button', { name: /previous|next/i })) {
-      // Floating over the image: an opaque card fill and a shadow, no border, no blur to drop.
-      const classes = button.className.split(' ')
+      // Floating over the image on a ScrimTile: an opaque card fill and a shadow, no border, no blur to drop.
+      let tile: HTMLElement | null = button
+      while (tile && !tile.className.split(' ').includes('shadow-(--shadow-depth)')) tile = tile.parentElement
+      const classes = (tile?.className ?? '').split(' ')
       expect(classes).toEqual(expect.arrayContaining(['bg-(--bg-card)', 'shadow-(--shadow-depth)']))
       expect(classes).not.toContain('border')
       expect(classes).not.toContain('backdrop-blur')
     }
-    expect(screen.getByText('1 / 2').className.split(' ')).toEqual(expect.arrayContaining(['reduce-transparency:bg-(--bg-card)', 'reduce-transparency:backdrop-blur-none']))
+    // Opaque at all times now: there is no blur for the preference to drop.
+    const counter = screen.getByText('1 / 2').className.split(' ')
+    expect(counter).toContain('bg-(--bg-card)')
+    expect(counter.some((c) => c.includes('backdrop-blur'))).toBe(false)
   })
 })

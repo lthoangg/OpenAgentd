@@ -13,7 +13,9 @@ import {
   type Resource,
   type Tool,
 } from '@modelcontextprotocol/client'
-import { ExternalLink, X } from 'lucide-react'
+import { ExternalLink } from 'lucide-react'
+import { CloseButton } from '@/components/ui/close-button'
+import { ScrimTile } from '@/components/ui/scrim-tile'
 import { Button } from '@/components/ui/button'
 import { callMcpAppTool, callPluginPanelTool, issueMcpAppFrameUrl, updateMcpAppModelContext, updateMcpAppStorage } from '@/api/client'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -523,14 +525,9 @@ export function MCPAppResult({ mcpApp: latest, sessionId, toolCallId }: MCPAppRe
           {iframe}
         </div>
         {isFullscreen ? (
-          <button
-            type="button"
-            onClick={() => setDisplayMode(INLINE_DISPLAY_MODE)}
-            className="absolute right-4 top-4 flex h-9 w-9 cursor-pointer items-center justify-center rounded-control bg-(--bg-card) text-(--color-text) shadow-(--shadow-depth) transition-colors hover:bg-(--color-fill-hover) [[data-mobile-shell]_&]:top-[max(4rem,calc(env(safe-area-inset-top)+1rem))]"
-            aria-label="Close fullscreen MCP app"
-          >
-            <X size={14} aria-hidden />
-          </button>
+          <ScrimTile className="absolute right-4 top-4 [[data-mobile-shell]_&]:top-[max(4rem,calc(env(safe-area-inset-top)+1rem))]">
+            <CloseButton label="Close fullscreen MCP app" onClick={() => setDisplayMode(INLINE_DISPLAY_MODE)} />
+          </ScrimTile>
         ) : null}
       </div>
       <p className={isFullscreen ? 'hidden' : 'flex items-center gap-1 font-mono text-xs md:text-meta text-(--color-text-muted)'}>

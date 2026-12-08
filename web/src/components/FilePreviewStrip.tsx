@@ -19,8 +19,8 @@
  */
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { X } from 'lucide-react'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { RemoveBadge } from '@/components/ui/remove-badge'
 import { TEXT_FILE_EXTENSIONS } from '@/utils/file-extensions'
 import { useImageReveal } from '@/hooks/useImageReveal'
 import { cn } from '@/lib/utils'
@@ -85,23 +85,7 @@ function itemTypeOf(file: File): FileLightboxItemType {
 // ─── Shared remove button ──────────────────────────────────────────────────────
 
 function RemoveButton({ onRemove, label = 'Remove file' }: { onRemove: () => void; label?: string }) {
-  return (
-    <Tooltip className="absolute -right-2 -top-2 z-10 md:-right-1.5 md:-top-1.5">
-      <TooltipTrigger
-        render={
-          <button
-            type="button"
-            onClick={(e) => { e.stopPropagation(); onRemove() }}
-            className="flex h-7 w-7 items-center justify-center rounded-md bg-(--bg-card) text-(--color-text-muted) shadow-(--shadow-depth) opacity-100 transition-colors hover:bg-(--color-fill-hover) hover:text-(--color-text) md:h-6 md:w-6"
-            aria-label={label}
-          >
-            <X size={12} />
-          </button>
-        }
-      />
-      <TooltipContent>Remove</TooltipContent>
-    </Tooltip>
-  )
+  return <RemoveBadge label={label} onRemove={onRemove} />
 }
 
 // ─── Per-type preview cards ────────────────────────────────────────────────────

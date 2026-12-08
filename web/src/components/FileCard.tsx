@@ -1,5 +1,6 @@
-import { FileText, FileType, File as FileIcon, X } from 'lucide-react'
+import { FileText, FileType, File as FileIcon } from 'lucide-react'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { RemoveBadge } from '@/components/ui/remove-badge'
 import { openExternalUrl } from '@/lib/open-external'
 
 interface FileCardProps {
@@ -70,25 +71,7 @@ export function FileCard({
         <TooltipContent>{name}</TooltipContent>
       </Tooltip>
 
-      {removable && onRemove && (
-        <Tooltip className="absolute -right-2 -top-2 z-10 md:-right-1.5 md:-top-1.5">
-          <TooltipTrigger
-            render={
-              <button
-                onClick={(e) => {
-                  e.stopPropagation()
-                  onRemove()
-                }}
-                className="touch-hit relative flex h-7 w-7 items-center justify-center rounded-control bg-(--bg-card) text-(--color-text-muted) shadow-(--shadow-depth) opacity-100 transition-colors hover:bg-(--color-fill-hover) hover:text-(--color-text) md:h-6 md:w-6"
-                aria-label="Remove file"
-              >
-                <X size={12} />
-              </button>
-            }
-          />
-          <TooltipContent>Remove</TooltipContent>
-        </Tooltip>
-      )}
+      {removable && onRemove && <RemoveBadge label="Remove file" onRemove={onRemove} />}
     </div>
   )
 }

@@ -70,7 +70,8 @@ memory. The lint (`design-lint.test.ts`) holds the rules it can check.
 5. **Buttons.** Only the primitives (`Button`, `CloseButton`), never a
    hand-rolled icon `<button>`. Dialog footer buttons are 36px, toolbar icon
    buttons 32px (`icon-sm`), row buttons 24px (`icon-xs`) with the touch floor
-   widening their target.
+   widening their target. A control over a scrim or full-screen content sits
+   on a `ScrimTile`; the × on an attachment's corner is `RemoveBadge`.
 
 #### Rulebook 6: Close
 

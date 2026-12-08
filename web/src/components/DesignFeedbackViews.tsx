@@ -2,8 +2,9 @@
  * Design feedback from the Browser tab: the removable chip in the composer
  * and the card a sent message shows instead of the raw block.
  */
-import { MousePointerClick, X } from 'lucide-react'
+import { MousePointerClick } from 'lucide-react'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { RemoveBadge } from '@/components/ui/remove-badge'
 import { cn } from '@/lib/utils'
 import { type DesignFeedback, designFeedbackSummary } from '@/lib/design-feedback'
 
@@ -49,17 +50,7 @@ export function DesignFeedbackStrip({ items, onRemove, below = false }: { items:
                   </ol>
                 </TooltipContent>
               </Tooltip>
-              <button
-                type="button"
-                aria-label="Remove design feedback"
-                onClick={(event) => {
-                  event.stopPropagation()
-                  onRemove(index)
-                }}
-                className="touch-hit absolute -top-2 -right-2 z-10 flex h-7 w-7 items-center justify-center rounded-control bg-(--bg-card) text-(--color-text-muted) opacity-100 shadow-(--shadow-depth) transition-colors hover:bg-(--color-fill-hover) hover:text-(--color-text) md:-top-1.5 md:-right-1.5 md:h-6 md:w-6"
-              >
-                <X size={12} aria-hidden="true" />
-              </button>
+              <RemoveBadge label="Remove design feedback" onRemove={() => onRemove(index)} />
             </li>
           ))}
         </ul>

@@ -3,8 +3,9 @@
  * and the card a sent message shows instead of the raw block. They look like
  * the Browser tab's design feedback (``DesignFeedbackViews``).
  */
-import { FileText, X } from 'lucide-react'
+import { FileText } from 'lucide-react'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { RemoveBadge } from '@/components/ui/remove-badge'
 import { cn } from '@/lib/utils'
 import { planCommentsSummary, type PlanCommentsBlock } from './plan-comments-block'
 
@@ -44,18 +45,7 @@ export function PlanCommentsChip({ block, onRemove, below = false }: { block: Pl
               </ol>
             </TooltipContent>
           </Tooltip>
-          <button
-            type="button"
-            aria-label="Put the comments back in the plan"
-            title="Put the comments back in the plan"
-            onClick={(event) => {
-              event.stopPropagation()
-              onRemove()
-            }}
-            className="touch-hit absolute -top-2 -right-2 z-10 flex h-7 w-7 items-center justify-center rounded-control bg-(--bg-card) text-(--color-text-muted) opacity-100 shadow-(--shadow-depth) transition-colors hover:bg-(--color-fill-hover) hover:text-(--color-text) md:-top-1.5 md:-right-1.5 md:h-6 md:w-6"
-          >
-            <X size={12} aria-hidden="true" />
-          </button>
+          <RemoveBadge label="Put the comments back in the plan" onRemove={onRemove} />
         </div>
       </div>
     </div>

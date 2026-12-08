@@ -9,7 +9,7 @@ import { DockLinesSkeleton } from '@/components/WorkspacePanel/DockSkeleton'
 import { codingWorkspaceFileUrl } from '@/api/client'
 import { cn } from '@/lib/utils'
 import { EmptyState } from '@/components/ui/empty-state'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { IconButton } from '@/components/ui/icon-button'
 import { useScrollMemory } from '@/hooks/useScrollMemory'
 import { useFileRevealStore } from '@/stores/useFileRevealStore'
 import { formatBytes } from '@/utils/format'
@@ -144,26 +144,20 @@ const FileLine = memo(function FileLine({
       )}
     >
       {comment ? (
-        <span className="absolute top-1 z-10" style={{ left: `calc(0.75rem + ${gutterCh}ch + 0.25rem)` }}>
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <button
-                type="button"
-                onMouseDown={(event) => event.stopPropagation()}
-                onClick={(event) => {
-                  event.stopPropagation()
-                  comment.onAdd(comment.start, comment.end)
-                }}
-                className="flex h-4 w-4 items-center justify-center rounded-xs bg-(--bg-card) text-(--color-text-muted) shadow-(--shadow-depth) hover:bg-(--color-fill-hover) hover:text-(--color-text)"
-                aria-label={comment.start === comment.end ? `Add comment for line ${comment.start}` : `Add comment for lines ${comment.start}-${comment.end}`}
-              >
-                <Plus size={13} aria-hidden="true" />
-              </button>
-            }
-          />
-          <TooltipContent>{comment.start === comment.end ? `Comment line ${comment.start}` : `Comment lines ${comment.start}-${comment.end}`}</TooltipContent>
-        </Tooltip>
+        <span className="absolute top-0 z-10" style={{ left: `calc(0.75rem + ${gutterCh}ch + 0.25rem)` }}>
+        <IconButton
+          size="xs"
+          variant="secondary"
+          label={comment.start === comment.end ? `Add comment for line ${comment.start}` : `Add comment for lines ${comment.start}-${comment.end}`}
+          tooltip={comment.start === comment.end ? `Comment line ${comment.start}` : `Comment lines ${comment.start}-${comment.end}`}
+          onMouseDown={(event) => event.stopPropagation()}
+          onClick={(event) => {
+            event.stopPropagation()
+            comment.onAdd(comment.start, comment.end)
+          }}
+        >
+          <Plus aria-hidden="true" />
+        </IconButton>
         </span>
       ) : null}
       {/* Mouse handling is delegated to the scroller (``data-select-line``). */}

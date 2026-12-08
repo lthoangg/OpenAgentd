@@ -52,9 +52,9 @@ export const MENU_LAYER_CLASS = 'z-70'
 const MENU_CLASS = `fixed text-xs text-(--color-text) ${MENU_PANEL_CLASS}`
 
 export const CONTEXT_MENU_ITEM_CLASS =
-  `${MENU_ITEM_CLASS} text-(--color-text) focus-visible:outline-none disabled:cursor-default disabled:opacity-50`
+  `${MENU_ITEM_CLASS} text-(--color-text) disabled:cursor-default disabled:opacity-50`
 export const CONTEXT_MENU_ITEM_DANGER_CLASS =
-  `${MENU_ITEM_CLASS} ${MENU_ITEM_DANGER} text-(--color-error) focus-visible:outline-none disabled:cursor-default disabled:opacity-50`
+  `${MENU_ITEM_CLASS} ${MENU_ITEM_DANGER} text-(--color-error) disabled:cursor-default disabled:opacity-50`
 
 export function ContextMenuSeparator() {
   return <div role="separator" className={MENU_SEPARATOR_CLASS} />

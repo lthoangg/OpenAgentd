@@ -195,7 +195,7 @@ const WaterfallRow = memo(function WaterfallRow({
       aria-label={`${span.name}${summary ? `, ${summary}` : ''}, ${isError ? 'error' : 'ok'}, duration ${formatMs(span.duration_ms)}`}
       className={cn(
         COLS,
-        'min-h-9 w-full px-3 pt-1.5 text-left md:pt-0 text-xs transition-colors hover:bg-(--color-fill-hover) focus-visible:outline-none focus-visible:ring-inset md:min-h-7',
+        'min-h-9 w-full px-3 pt-1.5 text-left md:pt-0 text-xs transition-colors hover:bg-(--color-fill-hover) focus-visible:ring-inset md:min-h-7',
         selected && 'bg-(--bg-key)',
       )}
     >

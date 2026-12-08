@@ -53,7 +53,7 @@ export function SidebarFoot({ layout = 'stage', onClose, onOpenPalette }: {
           else setDialogOpen(true)
         }}
         aria-label={`${name}, ${detail ?? reachabilityLabel(state).replace(/…$/, '')}. Change computer`}
-        className="flex min-w-0 flex-1 flex-col items-start rounded-control px-2 py-1.5 text-left transition-colors hover:bg-(--color-fill-hover) focus-visible:outline-none focus-visible:ring-inset"
+        className="flex min-w-0 flex-1 flex-col items-start rounded-control px-2 py-1.5 text-left transition-colors hover:bg-(--color-fill-hover) focus-visible:ring-inset"
       >
         <span className="w-full truncate text-sm text-(--color-text)">{name}</span>
         <span className="flex w-full min-w-0 items-center gap-1.5 text-meta text-(--color-text-muted)">

@@ -144,7 +144,7 @@ function SourceChip({ label, title, ariaLabel, onOpen, dataAttr }: {
     <button
       type="button"
       onClick={onOpen}
-      className={cn(SOURCE_CHIP_CLASS, 'transition-colors hover:bg-(--color-fill-hover) hover:text-(--color-text-2) focus-visible:outline-none')}
+      className={cn(SOURCE_CHIP_CLASS, 'transition-colors hover:bg-(--color-fill-hover) hover:text-(--color-text-2)')}
       title={title}
       aria-label={ariaLabel}
       {...marker}
@@ -230,7 +230,7 @@ function renderMentionSegments(content: string, onMentionFileOpen?: (path: strin
         type="button"
         data-mention-kind="file"
         onClick={() => onMentionFileOpen(path)}
-        className="inline rounded-control text-(--color-text) underline decoration-(--color-border-strong) underline-offset-2 hover:decoration-current focus-visible:outline-none"
+        className="inline rounded-control text-(--color-text) underline decoration-(--color-border-strong) underline-offset-2 hover:decoration-current"
       >
         {token}
       </button>
@@ -322,7 +322,7 @@ function AttachmentThumb({ item, onOpen }: { item: FileLightboxItem; onOpen: () 
       <button
         type="button"
         onClick={onOpen}
-        className="overflow-hidden rounded-control focus-visible:outline-none"
+        className="overflow-hidden rounded-control"
         aria-label={`Preview ${item.name}`}
       >
         {imgError
@@ -353,7 +353,7 @@ function AttachmentThumb({ item, onOpen }: { item: FileLightboxItem; onOpen: () 
       type="button"
       onClick={onOpen}
       title={item.name}
-      className="flex items-center gap-2 rounded-control bg-(--bg-key) px-2.5 py-1.5 text-xs text-(--color-text) transition-colors hover:bg-(--color-fill-key-hover) focus-visible:outline-none"
+      className="flex items-center gap-2 rounded-control bg-(--bg-key) px-2.5 py-1.5 text-xs text-(--color-text) transition-colors hover:bg-(--color-fill-key-hover)"
     >
       <span className="shrink-0 text-(--color-text-muted)">
         <FileTypeIcon name={item.name} size={14} />
@@ -482,7 +482,7 @@ export const UserBubble = memo(function UserBubble({ content, timestamp, attachm
       <button
         type="button"
         onClick={() => onOpenSession(reply.sessionId, reply.workspace)}
-        className="inline-flex min-h-5 items-center gap-1 rounded-xs bg-(--bg-key) px-1.5 py-0.5 font-mono text-meta font-semibold text-(--color-text) transition-colors hover:bg-(--color-fill-hover) focus-visible:outline-none pointer-coarse:min-h-9"
+        className="inline-flex min-h-5 items-center gap-1 rounded-xs bg-(--bg-key) px-1.5 py-0.5 font-mono text-meta font-semibold text-(--color-text) transition-colors hover:bg-(--color-fill-hover) pointer-coarse:min-h-9"
         title={reply.workspace}
         aria-label={`Open the replying chat in ${reply.workspaceName}`}
       >

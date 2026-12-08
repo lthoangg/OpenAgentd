@@ -598,7 +598,7 @@ export const InputComposer = forwardRef<InputComposerHandle, InputComposerProps>
         // it wrap a few characters earlier than the overlay mirror (which
         // has no scrollbar), and the spellcheck squiggle drifts off its word.
         className={cn(
-          'block w-full resize-none scrollbar-none overscroll-contain bg-transparent p-0 align-middle break-words caret-(--color-text) placeholder-(--color-text-muted) selection:bg-(--color-accent)/30 selection:text-(--color-text) outline-none focus:outline-none focus-visible:outline-none disabled:opacity-50',
+          'block w-full resize-none scrollbar-none overscroll-contain bg-transparent p-0 align-middle break-words caret-(--color-text) placeholder-(--color-text-muted) selection:bg-(--color-accent)/30 selection:text-(--color-text) outline-none focus:outline-none disabled:opacity-50',
           // Shared with the mirror, so the caret stays on the painted text.
           COMPOSER_TEXT_CLASS,
           isComposing ? 'text-(--color-text)' : 'text-transparent',

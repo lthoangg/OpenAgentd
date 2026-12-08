@@ -100,7 +100,7 @@ function QueuedSenderChip({ sender }: { sender: QueuedSender }) {
     <button
       type="button"
       onClick={() => requestOpenSession({ sessionId: sender.sessionId, workspace: sender.workspace })}
-      className="inline-flex min-h-6 max-w-full items-center gap-1 rounded-xs px-1.5 text-meta text-(--color-text-muted) transition-colors hover:bg-(--color-fill-hover) hover:text-(--color-text-2) focus-visible:outline-none pointer-coarse:min-h-9"
+      className="inline-flex min-h-6 max-w-full items-center gap-1 rounded-xs px-1.5 text-meta text-(--color-text-muted) transition-colors hover:bg-(--color-fill-hover) hover:text-(--color-text-2) pointer-coarse:min-h-9"
       title={`Sent by the agent in ${sender.workspace || sender.workspaceName}`}
       aria-label={`Open the sending chat in ${sender.workspaceName}`}
       data-sent-from

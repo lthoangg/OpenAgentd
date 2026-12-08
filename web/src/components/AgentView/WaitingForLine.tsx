@@ -43,7 +43,7 @@ const NO_CLIENT = new QueryClient()
  * The footer's pill size (24px, 36px on touch, 28px on a phone), on the
  * keycap wash at rest so it reads as a control, not as a stray line of text.
  */
-const TRIGGER_CLASS = 'relative touch-hit inline-flex h-6 min-w-0 max-w-full items-center gap-2 rounded-full bg-(--bg-key) pr-2 pl-2.5 text-xs text-(--color-text-2) transition-colors duration-(--motion-instant) hover:bg-(--color-fill-hover) hover:text-(--color-text) aria-expanded:bg-(--color-fill-hover) aria-expanded:text-(--color-text) focus-visible:outline-none pointer-coarse:h-9 pointer-coarse:px-3 max-md:pointer-coarse:h-7 max-md:pointer-coarse:pl-2.5 max-md:pointer-coarse:pr-2'
+const TRIGGER_CLASS = 'relative touch-hit inline-flex h-6 min-w-0 max-w-full items-center gap-2 rounded-full bg-(--bg-key) pr-2 pl-2.5 text-xs text-(--color-text-2) transition-colors duration-(--motion-instant) hover:bg-(--color-fill-hover) hover:text-(--color-text) aria-expanded:bg-(--color-fill-hover) aria-expanded:text-(--color-text) pointer-coarse:h-9 pointer-coarse:px-3 max-md:pointer-coarse:h-7 max-md:pointer-coarse:pl-2.5 max-md:pointer-coarse:pr-2'
 /**
  * A row, as a menu row: the wash under the pointer covers the whole row,
  * Stop included, so the row and its Stop read as one thing.

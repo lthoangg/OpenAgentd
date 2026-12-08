@@ -169,6 +169,12 @@ const RULES: Rule[] = [
     allow: {},
   },
   {
+    name: 'dead-focus-outline',
+    why: 'the keyboard outline is unlayered CSS (index.css), so focus-visible:outline-none or an outline colour class does nothing; a control that shows focus another way sets data-focus-ring="off"',
+    pattern: /(?<![\w-])focus-visible:outline-(?:none|\(--color-accent\))(?![\w-])/g,
+    allow: {},
+  },
+  {
     name: 'focus-colour-class',
     why: 'the global focus rule (index.css) sets the outline colour on every control and overrides a component’s; a colour class on top only suggests a second blue',
     pattern: /(?<![\w-])focus-visible:outline-\(--focus-(?:ring|outline)\)/g,

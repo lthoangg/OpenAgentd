@@ -63,7 +63,7 @@ export function ReviewTextarea({
       value={value}
       rows={1}
       className={cn(
-        'block max-h-[6lh] w-full resize-none overscroll-contain bg-transparent p-0 text-sm leading-relaxed text-(--color-text) caret-(--color-text) outline-none placeholder:text-(--color-text-muted) focus:outline-none focus-visible:outline-none disabled:opacity-50 phone:text-xs',
+        'block max-h-[6lh] w-full resize-none overscroll-contain bg-transparent p-0 text-sm leading-relaxed text-(--color-text) caret-(--color-text) outline-none placeholder:text-(--color-text-muted) focus:outline-none disabled:opacity-50 phone:text-xs',
         className,
       )}
     />

@@ -78,7 +78,7 @@ function SessionsServerLine({ onOpenServers }: { onOpenServers: () => void }) {
       onClick={onOpenServers}
       data-sessions-server=""
       aria-label={`${name}, ${reachabilityLabel(state).replace(/…$/, '')}. Show computers`}
-      className="relative touch-hit -mt-0.5 mb-2 flex max-w-full items-center rounded-control px-4 text-left text-subhead text-(--color-text-muted) transition-transform duration-(--motion-instant) pointer-coarse:active:scale-[0.98] focus-visible:outline-none"
+      className="relative touch-hit -mt-0.5 mb-2 flex max-w-full items-center rounded-control px-4 text-left text-subhead text-(--color-text-muted) transition-transform duration-(--motion-instant) pointer-coarse:active:scale-[0.98]"
     >
       <StatusDot state={state} showLabel />
     </button>
@@ -113,7 +113,7 @@ export function SessionsPageHeader({
         ref={searchRef}
         type="button"
         onClick={onSearch}
-        className="flex h-(--phone-control) w-full items-center gap-1.5 rounded-control bg-(--bg-key) px-2.5 text-left text-xs text-(--color-text-muted) transition-colors hover:bg-(--color-fill-key-hover) focus-visible:outline-none"
+        className="flex h-(--phone-control) w-full items-center gap-1.5 rounded-control bg-(--bg-key) px-2.5 text-left text-xs text-(--color-text-muted) transition-colors hover:bg-(--color-fill-key-hover)"
       >
         <Search size={16} aria-hidden="true" className="shrink-0" />
         <span className="min-w-0 truncate">Search chats</span>
@@ -130,7 +130,7 @@ function EndRow({ label, line, onClick }: { label: string; line: string; onClick
       type="button"
       onClick={onClick}
       aria-label={`${label}. ${line}`}
-      className="flex min-h-(--phone-control) w-full items-center gap-3 px-3 py-2 text-left transition-colors active:bg-(--bg-key) focus-visible:outline-none focus-visible:ring-inset"
+      className="flex min-h-(--phone-control) w-full items-center gap-3 px-3 py-2 text-left transition-colors active:bg-(--bg-key) focus-visible:ring-inset"
     >
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm text-(--color-text)">{label}</span>

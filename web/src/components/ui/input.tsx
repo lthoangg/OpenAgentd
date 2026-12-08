@@ -47,7 +47,7 @@ function Input({ className, ref, ...props }: InputProps) {
         // Placeholder
         'placeholder:text-(--color-text-muted)',
         // Interaction
-        'outline-none transition-colors focus:outline-none focus-visible:outline-none',
+        'outline-none transition-colors focus:outline-none',
         // A clicked field shows focus the composer's way: a stronger edge,
         // no blue glow (the blue ring marks keyboard focus).
         'focus:border-(--color-text-subtle)',

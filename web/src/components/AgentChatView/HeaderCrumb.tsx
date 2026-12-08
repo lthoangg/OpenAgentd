@@ -72,7 +72,7 @@ function ParentLink({ title, onOpen }: { title: string; onOpen?: () => void }) {
       onClick={onOpen}
       aria-label={label}
       title={label}
-      className="shrink-0 truncate rounded-xs underline-offset-2 hover:text-(--color-text) hover:underline focus-visible:underline focus-visible:outline-none"
+      className="shrink-0 truncate rounded-xs underline-offset-2 hover:text-(--color-text) hover:underline focus-visible:underline"
     >
       {title}
     </button>
@@ -91,7 +91,7 @@ function ChangesLink({ count, onOpen }: { count: number; onOpen?: () => void }) 
       onClick={onOpen}
       aria-label={label}
       title={label}
-      className="shrink-0 rounded-xs tabular-nums underline-offset-2 hover:text-(--color-text) hover:underline focus-visible:underline focus-visible:outline-none"
+      className="shrink-0 rounded-xs tabular-nums underline-offset-2 hover:text-(--color-text) hover:underline focus-visible:underline"
     >
       {text}
     </button>

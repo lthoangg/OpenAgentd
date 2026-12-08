@@ -39,7 +39,7 @@ function CopyAttrButton({ value, label }: { value: string; label: string }) {
       aria-label={label}
       title={label}
       onClick={() => void copy(value)}
-      className="inline-flex size-6 shrink-0 items-center justify-center rounded-xs text-(--color-text-subtle) transition-colors hover:text-(--color-text) focus-visible:outline-none pointer-coarse:size-9 pointer-coarse:opacity-100"
+      className="inline-flex size-6 shrink-0 items-center justify-center rounded-xs text-(--color-text-subtle) transition-colors hover:text-(--color-text) pointer-coarse:size-9 pointer-coarse:opacity-100"
     >
       {done ? <Check size={12} aria-hidden="true" /> : <Copy size={12} aria-hidden="true" />}
     </button>

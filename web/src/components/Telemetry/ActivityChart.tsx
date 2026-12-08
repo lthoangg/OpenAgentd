@@ -123,7 +123,7 @@ export function ActivityChart({ points, hasCost }: { points: DayPoint[]; hasCost
                       tabIndex={index === focusIndex ? 0 : -1}
                       onFocus={() => setFocusDay(point.day)}
                       onClick={() => setPicked((d) => (d === point.day ? null : point.day))}
-                      className="group flex h-full min-w-0 flex-1 items-end rounded-t-xs focus-visible:outline-none"
+                      className="group flex h-full min-w-0 flex-1 items-end rounded-t-xs"
                     >
                       <div
                         className="flex w-full flex-col-reverse overflow-hidden rounded-t-xs bg-(--color-text-subtle) transition-colors duration-(--motion-instant) group-hover:bg-(--color-accent) group-focus-visible:bg-(--color-accent)"

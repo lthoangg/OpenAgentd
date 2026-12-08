@@ -40,7 +40,7 @@ export function HealthDot({ className }: { className?: string } = {}) {
               type="button"
               onClick={() => (isPhone ? openServersScreen() : setDialogOpen(true))}
               className={cn(
-                'touch-hit relative flex h-8 max-w-full items-center gap-2 rounded-full bg-(--bg-key) px-3 text-subhead text-(--color-text-2) transition-colors hover:bg-(--color-fill-key-hover) hover:text-(--color-text) focus-visible:outline-none',
+                'touch-hit relative flex h-8 max-w-full items-center gap-2 rounded-full bg-(--bg-key) px-3 text-subhead text-(--color-text-2) transition-colors hover:bg-(--color-fill-key-hover) hover:text-(--color-text)',
                 className,
               )}
               aria-label={`${word}. Change computer`}

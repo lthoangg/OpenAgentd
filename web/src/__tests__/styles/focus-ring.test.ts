@@ -1,7 +1,7 @@
 /**
  * Keyboard focus (DESIGN.md → Focus): a solid 2px outline, 2px out. The
- * outline rule is unlayered so a component's `focus-visible:outline-none`
- * cannot drop it, which also overrides any offset a component sets. Controls
+ * outline rule is unlayered, so no component class can drop it (design-lint
+ * → dead-focus-outline), and it overrides any offset a component sets. Controls
  * drawn with an inset ring (a segment in its track, a tab in its strip, a row
  * flush in a scroller, a confirm's footer button) inset the outline with
  * them; outset, the track or the scroller clips it to a stray bar on one side.
@@ -36,6 +36,13 @@ describe('keyboard focus ring', () => {
   it('keeps the inset rule out of every @layer, so it beats the outline it adjusts', () => {
     const layered = css.match(/@layer[^{]*\{[\s\S]*?\n\}/g) ?? []
     for (const block of layered) expect(block).not.toContain('focus-visible:is(')
+  })
+
+  it('draws no ring on a text field, which shows focus with its edge instead', () => {
+    const rule = css.match(/:where\(input, textarea\):focus-visible\s*\{([^}]*)\}/)
+    expect(rule?.[1]).toContain('outline: none')
+    const layered = css.match(/@layer[^{]*\{[\s\S]*?\n\}/g) ?? []
+    for (const block of layered) expect(block).not.toContain(':where(input, textarea):focus-visible')
   })
 
   // Tab scrolls a control in a scroller only to the nearest edge; without a

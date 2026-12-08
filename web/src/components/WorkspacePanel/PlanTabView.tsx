@@ -453,7 +453,7 @@ export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPr
       aria-expanded={appendixOpen}
       aria-controls={appendixId}
       onClick={() => toggleAppendix(!appendixOpen)}
-      className="flex w-full min-w-0 items-center gap-1.5 rounded-control py-1 text-left text-xs focus-visible:outline-none pointer-coarse:min-h-9"
+      className="flex w-full min-w-0 items-center gap-1.5 rounded-control py-1 text-left text-xs pointer-coarse:min-h-9"
     >
       <ChevronRight
         size={12}

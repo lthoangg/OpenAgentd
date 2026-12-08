@@ -51,7 +51,7 @@ export function SessionModeToggle({
       className={cn(
         'relative touch-hit inline-grid shrink-0 place-items-center rounded-full px-3 text-xs whitespace-nowrap select-none',
         'h-8 md:h-7 pointer-coarse:h-9 phone:text-subhead',
-        'transition-colors duration-(--motion-instant) focus-visible:outline-none',
+        'transition-colors duration-(--motion-instant)',
         mode === 'plan'
           ? 'bg-(--accent-orange-soft) text-(--accent-orange-text)'
           : 'bg-(--bg-key) text-(--color-text-2) hover:text-(--color-text)',

@@ -42,7 +42,6 @@ describe("CommandPalette", () => {
     const input = screen.getByPlaceholderText("Search commands…")
     expect(input).toBeTruthy()
     expect(input.className).toContain("focus:outline-none")
-    expect(input.className).toContain("focus-visible:outline-none")
   })
 
   it("renders all commands initially", () => {
@@ -342,7 +341,6 @@ describe("CommandPalette", () => {
     const input = screen.getByPlaceholderText("Find file…")
     expect(input).toBeTruthy()
     expect(input.className).toContain("focus:outline-none")
-    expect(input.className).toContain("focus-visible:outline-none")
   })
 
   it("labels the Files scope beside the field instead of heading a lone group", () => {

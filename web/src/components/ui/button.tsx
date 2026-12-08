@@ -24,7 +24,7 @@ import { cn } from '@/lib/utils'
 const BASE = [
   'inline-flex shrink-0 items-center justify-center gap-1.5',
   'whitespace-nowrap select-none cursor-pointer',
-  'transition-[color,background-color,opacity] duration-(--motion-instant) ease-(--ease-in-out) focus-visible:outline-none',
+  'transition-[color,background-color,opacity] duration-(--motion-instant) ease-(--ease-in-out)',
   'disabled:cursor-not-allowed disabled:opacity-50',
   '[&_svg]:pointer-events-none [&_svg]:shrink-0',
   "[&_svg:not([class*='size-'])]:size-3.5",

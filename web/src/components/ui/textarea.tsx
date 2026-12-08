@@ -16,7 +16,7 @@ function Textarea({ className, ...props }: React.ComponentProps<"textarea">) {
         // Placeholder
         "placeholder:text-(--color-text-muted)",
         // Interaction — no hover border jump
-        "outline-none transition-colors focus:outline-none focus-visible:outline-none",
+        "outline-none transition-colors focus:outline-none",
         "focus:border-(--color-text-subtle)",
         // States
         "disabled:cursor-not-allowed disabled:opacity-50",

@@ -436,7 +436,7 @@ function MarkdownImage({
       <button
         type="button"
         onClick={() => setLightboxOpen(true)}
-        className="block focus-visible:outline-none"
+        className="block"
         aria-label={alt ? `Open image preview: ${alt}` : 'Open image preview'}
       >
         <img

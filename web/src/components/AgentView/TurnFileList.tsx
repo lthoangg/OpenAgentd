@@ -12,7 +12,7 @@ import { ChangeCounts } from '../WorkspacePanel/ChangeCounts'
 import type { ChangedFileInfo } from '../WorkspacePanel/diff-helpers'
 
 const ROW = 'flex h-(--spacing-list-row) w-full min-w-0 items-center gap-2 px-3 text-left text-xs text-(--color-text-2)'
-const ROW_HOVER = 'transition-colors duration-(--motion-instant) hover:bg-(--color-fill-hover) hover:text-(--color-text) focus-key:bg-(--color-fill-hover) focus-visible:outline-none'
+const ROW_HOVER = 'transition-colors duration-(--motion-instant) hover:bg-(--color-fill-hover) hover:text-(--color-text) focus-key:bg-(--color-fill-hover)'
 
 export function TurnFileList({ id, files }: { id: string; files: readonly ChangedFileInfo[] }) {
   const opener = useContext(FileRefContext)

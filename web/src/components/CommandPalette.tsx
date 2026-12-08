@@ -640,7 +640,7 @@ export function CommandPalette({
                 type="button"
                 onClick={widenScope}
                 aria-label="Files only. Search everything instead"
-                className="inline-flex shrink-0 items-center gap-1 rounded-md bg-(--bg-key) py-0.5 pl-1.5 pr-1 text-meta text-(--color-text-2) transition-colors hover:text-(--color-text) focus-visible:outline-none"
+                className="inline-flex shrink-0 items-center gap-1 rounded-md bg-(--bg-key) py-0.5 pl-1.5 pr-1 text-meta text-(--color-text-2) transition-colors hover:text-(--color-text)"
               >
                 <span>Files</span>
                 <X size={12} className="shrink-0" aria-hidden="true" />
@@ -655,7 +655,7 @@ export function CommandPalette({
               autoCapitalize="off"
               spellCheck={false}
               enterKeyHint="search"
-              className="min-w-0 flex-1 border-none bg-transparent text-xs text-(--color-text) placeholder-(--color-text-muted) outline-none ring-0 focus:border-none focus:outline-none focus:ring-0 focus-visible:border-none focus-visible:outline-none md:text-sm"
+              className="min-w-0 flex-1 border-none bg-transparent text-xs text-(--color-text) placeholder-(--color-text-muted) outline-none ring-0 focus:border-none focus:outline-none focus:ring-0 focus-visible:border-none md:text-sm"
               aria-label={searchLabel}
             />
             {query && (
@@ -758,7 +758,7 @@ export function CommandPalette({
  * keyed: a parked pointer does not light a second row (``oa-menu-item-keyed``).
  */
 const PALETTE_ROW_CLASS =
-  'oa-menu-item oa-menu-item-keyed group relative flex w-full min-w-0 items-center justify-between gap-3 rounded-control px-2.5 py-1.5 text-left text-(--color-text-2) focus:outline-none focus-visible:outline-none pointer-coarse:min-h-9'
+  'oa-menu-item oa-menu-item-keyed group relative flex w-full min-w-0 items-center justify-between gap-3 rounded-control px-2.5 py-1.5 text-left text-(--color-text-2) focus:outline-none pointer-coarse:min-h-9'
 
 interface FileRowProps {
   file: WorkspaceFileInfo

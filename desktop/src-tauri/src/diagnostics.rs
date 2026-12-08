@@ -4,8 +4,9 @@
 //!
 //! The backend log records shell-tool commands and provider requests, which
 //! can carry the user's own API keys and tokens, so every copied line goes
-//! through [`redact_secrets`] first. Redaction is best-effort; `about.txt`
-//! asks the user to look the files over before sharing them.
+//! through [`redact_secrets`] first, and so must a log source added later.
+//! Redaction is best-effort; `about.txt` asks the user to look the files
+//! over before sharing them.
 
 use std::io;
 use std::path::{Path, PathBuf};

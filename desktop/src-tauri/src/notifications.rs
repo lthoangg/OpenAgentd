@@ -368,7 +368,8 @@ pub fn show_desktop_notification(
     let sender = window.label().to_string();
     let server = crate::servers::window_server(&sender, &crate::servers::external_map(&app));
     // The OS notification alone says which computer: the pet's bubble and
-    // the island keep the title as the server sent it.
+    // the island keep the title as the server sent it (the island reads the
+    // workspace from it).
     let summary = crate::servers::notification_title(&app, &server, &crate::pet::bubbles::display_title(&payload.kind, &payload.title));
     std::thread::spawn(move || {
         #[cfg(target_os = "macos")]

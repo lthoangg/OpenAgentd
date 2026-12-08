@@ -1,3 +1,11 @@
+//! Update checks, the download, and the install.
+//!
+//! `install()` (tauri-plugin-updater >= 2.14) checks the bytes it is given
+//! against the published signature, so the download goes in exactly as it
+//! came: never re-sign or repack it here. One install at a time holds the
+//! lease (`AppState::update_install`); see [`InstallLease`] and
+//! [`install_verified`] for the order and why the app restarts only once.
+
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};

@@ -2,6 +2,10 @@
 //! (`desktop-windows.json`): each window's label, frame, the computer it was
 //! on and the session it showed.
 //!
+//! The file is read as untrusted: a label, session id or frame this app
+//! could not have written is dropped, and a saved server that is no longer
+//! in the server list is not connected to.
+//!
 //! Written wherever the app is about to go away (quit, restart, an update,
 //! the last window closing) and when a window is closed by hand, which takes
 //! it off the list. A save with no window open keeps the file as it is: on

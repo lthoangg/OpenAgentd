@@ -6,7 +6,8 @@
 //! user's choice (`network-access.json`: on/off + preferred port), keeps the
 //! access key in a user-only file (`network-access-key`, not the macOS
 //! keychain: an ad hoc signed app loses access to its own keychain items on
-//! every update), and re-applies the choice after every sidecar start
+//! every update; moving the key there now needs a migration for installs
+//! that have the file), and re-applies the choice after every sidecar start
 //! (launch, watchdog restart, "use builtin", reload).
 
 use anyhow::{Context, Result};

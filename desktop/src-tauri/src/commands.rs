@@ -20,7 +20,8 @@ use crate::shutdown_sidecar_now;
 
 // Access keys live in `access-keys.json`, a user-only file in the app config
 // dir, keyed by canonical origin (see `openagentd_shell_core::access_key` for
-// why not the macOS keychain). The commands still run the file I/O on the
+// why not the macOS keychain; moving them there now needs a migration for
+// installs that have the file). The commands still run the file I/O on the
 // blocking pool, off the main thread.
 
 async fn off_main_thread<T: Send + 'static>(

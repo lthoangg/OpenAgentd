@@ -1,7 +1,7 @@
 # Desktop Rust/Tauri
 
-Which module owns what, and the reason behind each rule below:
-[ARCHITECTURE.md](ARCHITECTURE.md). Signing secrets, renewal and revocation:
+Which module owns what, and the reason behind each rule below: the `//!` doc
+at the top of each file in `src/`. Signing secrets, renewal and revocation:
 `.agents/skills/oad/release/references/desktop-signing.md`.
 
 ## Commands
@@ -20,9 +20,9 @@ TAURI_CONFIG="$(cat tauri.dev.conf.json)" cargo clippy --locked --all-targets
 - Grow `src/main.rs` past orchestration: a new command or behaviour goes in
   its owning module, changed together with the frontend bridge and every
   Tauri config variant.
-- Expose the sidecar token or handshake, or break process-tree cleanup (POSIX
-  process groups, Windows Job Objects). A watchdog restart reuses the same
-  desktop token so open windows stay authenticated.
+- Expose the sidecar token or handshake, or break process-tree cleanup
+  (`--parent-pid` on POSIX, a Job Object on Windows). A watchdog restart
+  reuses the same desktop token so open windows stay authenticated.
 - Re-sign or repack an update on the client: `install()` verifies the bytes it
   is given, so pass the download unchanged and restart exactly once after it.
   A second install or download is refused while `update_install` is held.

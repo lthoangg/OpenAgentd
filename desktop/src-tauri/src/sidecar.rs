@@ -2,17 +2,16 @@
 //! Backend sidecar supervisor for the native `agentd` binary.
 //!
 //! Spawns `<runtime> server serve --handshake --generate-token
-//! --parent-pid <us>`, where `<runtime>` is the bundled `agentd`. It
-//! parses the first JSON handshake line from stdout and exposes the child
-//! for graceful shutdown.
+//! --parent-pid <us>`, where `<runtime>` is the bundled `agentd`
+//! (`sidecar/bin/agentd[.exe]` under the resources dir; the web UI is
+//! Tauri's `frontendDist`). It parses the first JSON handshake line from
+//! stdout and exposes the child for graceful shutdown.
 //!
-//! Layout expectations (paths relative to the bundled resources dir):
-//!
-//! - `sidecar/bin/agentd` (`agentd.exe` on Windows): the backend.
-//!   The web UI is Tauri's `frontendDist`, not part of the sidecar.
-//!
-//! Windows uses a Job Object with kill-on-close semantics so the sidecar cannot
-//! outlive the desktop shell, including after a crash.
+//! The handshake's token is the backend's bearer secret: logs redact it
+//! (`redact_handshake_token`), overlays never get it, and a restart reuses
+//! it so open windows stay signed in. The child must not outlive the shell,
+//! even after a crash: `--parent-pid` on POSIX, a kill-on-close Job Object
+//! on Windows; keep both paths when changing spawn or shutdown.
 //!
 //! Windows handshake delivery is dual-channel: stdout (primary) raced
 //! against a JSON file the child writes via ``OPENAGENTD_HANDSHAKE_FILE``

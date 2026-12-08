@@ -13,7 +13,7 @@ fn load(dir: &Path, src: &str, sandboxed: bool) -> Result<Arc<JsPlugin>, String>
     let entry = root.join("index.ts");
     std::fs::write(&entry, src).unwrap();
     let sandbox = sandboxed.then(|| Sandbox { plugin: "notes".into(), root, data_dir: dir.join("data"), permissions: Permissions::default() });
-    JsPlugin::load_with(&entry, LoadOptions { sandbox })
+    JsPlugin::load_with(&entry, LoadOptions { sandbox, ..Default::default() })
 }
 
 const COMMANDS: &str = r#"

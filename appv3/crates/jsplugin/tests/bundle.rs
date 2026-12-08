@@ -1,6 +1,6 @@
 //! Plugin API v2: tools, `defineTool`, and the permissions of a plugin bundle.
 
-use appv3_jsplugin::{register_native, JsError, JsPlugin, LoadOptions, Mode, Sandbox, Target, ToolCtx, ToolSpec};
+use appv3_jsplugin::{register_native, JsError, JsPlugin, Limits, LoadOptions, Mode, Sandbox, Target, ToolCtx, ToolSpec};
 use appv3_plugins::{Net, Permissions};
 use serde_json::{json, Value};
 use std::io::{Read, Write};
@@ -32,11 +32,16 @@ impl Bundle {
         self.dir.path().join("data")
     }
     fn options(&self, permissions: Permissions) -> LoadOptions {
-        LoadOptions { sandbox: Some(Sandbox { plugin: "changelog-tools".into(), root: self.root(), data_dir: self.data(), permissions }) }
+        LoadOptions { sandbox: Some(Sandbox { plugin: "changelog-tools".into(), root: self.root(), data_dir: self.data(), permissions }), ..Default::default() }
     }
     fn load(&self, src: &str, permissions: Permissions) -> Result<Arc<JsPlugin>, String> {
         let entry = write(&self.root(), "index.ts", src);
         JsPlugin::load_with(&entry, self.options(permissions))
+    }
+    /// Loaded with short limits, so a test of the watchdog takes well under a second.
+    fn load_limited(&self, src: &str, limits: Limits) -> Arc<JsPlugin> {
+        let entry = write(&self.root(), "index.ts", src);
+        JsPlugin::load_with(&entry, LoadOptions { limits, ..self.options(Permissions::default()) }).unwrap()
     }
     /// The same source loaded as a v1 plugin: no sandbox.
     fn load_unrestricted(&self, src: &str) -> Arc<JsPlugin> {
@@ -243,11 +248,12 @@ export default {
 };
 "#;
     let b = Bundle::new();
-    let p = b.load(src, Permissions::default()).unwrap();
+    let limits = Limits { busy: std::time::Duration::from_millis(400), ..Default::default() };
+    let p = b.load_limited(src, limits);
     let started = std::time::Instant::now();
     let e = run(&p, "spin", json!({})).await.unwrap_err();
     assert_eq!(e.name, "TimeoutError", "{e:?}");
-    assert!(started.elapsed() < appv3_jsplugin::BUSY_LIMIT * 2, "took {:?}", started.elapsed());
+    assert!(started.elapsed() < limits.busy * 2, "took {:?}", started.elapsed());
     assert_eq!(run(&p, "ok", json!({})).await.unwrap(), json!("fine"));
 }
 
@@ -970,7 +976,8 @@ fn the_data_folder_is_created_and_a_bad_one_fails_the_load() {
     let b = Bundle::new();
     let entry = write(&b.root(), "index.ts", "export default { tools: [] };");
     let blocker = write(b.dir.path(), "file.txt", "x");
-    let opts = LoadOptions { sandbox: Some(Sandbox { plugin: "p".into(), root: b.root(), data_dir: blocker.join("data"), permissions: Permissions::default() }) };
+    let opts =
+        LoadOptions { sandbox: Some(Sandbox { plugin: "p".into(), root: b.root(), data_dir: blocker.join("data"), permissions: Permissions::default() }), ..Default::default() };
     let e = JsPlugin::load_with(&entry, opts).err().unwrap();
     assert!(e.contains("plugin p: cannot create its data folder"), "{e}");
     let opts = LoadOptions {
@@ -980,6 +987,7 @@ fn the_data_folder_is_created_and_a_bad_one_fails_the_load() {
             data_dir: b.data().join("nested/deeper"),
             permissions: Permissions { fs: vec!["rel".into()], ..Default::default() },
         }),
+        ..Default::default()
     };
     let e = JsPlugin::load_with(&entry, opts).err().unwrap();
     assert!(e.contains("must be an absolute path"), "{e}");

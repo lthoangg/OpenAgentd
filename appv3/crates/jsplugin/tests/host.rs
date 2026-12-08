@@ -1,6 +1,7 @@
-use appv3_jsplugin::{plugin_files, Callback, JsPlugin, Mode, Target};
+use appv3_jsplugin::{plugin_files, Callback, JsPlugin, Limits, LoadOptions, Mode, Target};
 use serde_json::{json, Value};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 fn write(dir: &std::path::Path, name: &str, src: &str) -> std::path::PathBuf {
     let p = dir.join(name);
@@ -279,12 +280,14 @@ export function never() { return new Promise(() => {}); }
 #[tokio::test(flavor = "multi_thread")]
 async fn busy_loop_in_a_call_is_interrupted() {
     let d = tempfile::tempdir().unwrap();
-    let p = JsPlugin::load(&write(d.path(), "spin.ts", SPIN)).unwrap();
+    // Well above the watchdog's 250 ms heartbeat, so only the spin trips it.
+    let limits = Limits { busy: Duration::from_millis(400), ..Default::default() };
+    let p = JsPlugin::load_with(&write(d.path(), "spin.ts", SPIN), LoadOptions { limits, ..Default::default() }).unwrap();
     for method in ["spin", "spinLater"] {
         let t = std::time::Instant::now();
         let e = p.call(&Target::export(""), method, &[], Mode::Value).await.unwrap_err();
         assert_eq!(e.name, "TimeoutError", "{method}: {e:?}");
-        assert!(t.elapsed() < appv3_jsplugin::BUSY_LIMIT * 2, "{method} took {:?}", t.elapsed());
+        assert!(t.elapsed() < limits.busy * 2, "{method} took {:?}", t.elapsed());
         // The plugin's thread is usable again.
         assert_eq!(p.call(&Target::export(""), "ok", &[], Mode::Value).await.unwrap().value, json!(1));
     }
@@ -293,15 +296,17 @@ async fn busy_loop_in_a_call_is_interrupted() {
 #[test]
 fn busy_loop_at_top_level_fails_the_load() {
     let d = tempfile::tempdir().unwrap();
-    let e = JsPlugin::load(&write(d.path(), "top.ts", "while (true) {}\nexport const x = 1;\n")).unwrap_err();
+    let limits = Limits { busy: Duration::from_millis(400), ..Default::default() };
+    let e = JsPlugin::load_with(&write(d.path(), "top.ts", "while (true) {}\nexport const x = 1;\n"), LoadOptions { limits, ..Default::default() }).unwrap_err();
     assert!(e.contains("without yielding") || e.contains("to load"), "{e}");
 }
 
 #[test]
 fn blocking_call_times_out_on_a_promise_that_never_settles() {
     let d = tempfile::tempdir().unwrap();
-    let p = JsPlugin::load(&write(d.path(), "never.ts", SPIN)).unwrap();
+    let limits = Limits { blocking_call: Duration::from_millis(300), ..Default::default() };
+    let p = JsPlugin::load_with(&write(d.path(), "never.ts", SPIN), LoadOptions { limits, ..Default::default() }).unwrap();
     let e = p.call_blocking(&Target::export(""), "never", &[], Mode::Value).unwrap_err();
     assert_eq!(e.name, "TimeoutError");
-    assert!(e.message.contains("'never' timed out"), "{}", e.message);
+    assert!(e.message.contains("'never' timed out after 0.3 s"), "{}", e.message);
 }

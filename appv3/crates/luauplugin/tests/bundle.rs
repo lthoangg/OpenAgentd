@@ -1,5 +1,5 @@
 use appv3_luauplugin::LuauPlugin;
-use appv3_plugin_host::{set_settings_source, CommandCtx, LoadOptions, LoadedPlugin, Mode, Sandbox, Target, ToolCtx};
+use appv3_plugin_host::{set_settings_source, CommandCtx, Limits, LoadOptions, LoadedPlugin, Mode, Sandbox, Target, ToolCtx};
 use appv3_plugins::Permissions;
 use serde_json::{json, Value};
 use std::path::Path;
@@ -13,11 +13,15 @@ fn write(path: &Path, text: &str) {
 }
 
 fn load_bundle(dir: &Path, name: &str, code: &str, permissions: Permissions) -> Result<Arc<LuauPlugin>, String> {
+    load_bundle_with(dir, name, code, permissions, Limits::default())
+}
+
+fn load_bundle_with(dir: &Path, name: &str, code: &str, permissions: Permissions, limits: Limits) -> Result<Arc<LuauPlugin>, String> {
     let root = dir.join(name);
     let entry = root.join("dev.openagentd/plugin.luau");
     write(&entry, code);
     let data_dir = dir.join("data").join(name);
-    LuauPlugin::load_with(&entry, LoadOptions { sandbox: Some(Sandbox { plugin: name.into(), root, data_dir, permissions }) })
+    LuauPlugin::load_with(&entry, LoadOptions { sandbox: Some(Sandbox { plugin: name.into(), root, data_dir, permissions }), limits })
 }
 
 #[tokio::test]
@@ -79,7 +83,9 @@ return {
     );
     set_settings_source(Arc::new(|plugin| if plugin == "demo" { json!({"greeting": "luau"}) } else { json!({}) }));
     let data_dir = d.path().join("data/demo");
-    let p = LuauPlugin::load_with(&entry, LoadOptions { sandbox: Some(Sandbox { plugin: "demo".into(), root, data_dir, permissions: Permissions::default() }) }).unwrap();
+    let p =
+        LuauPlugin::load_with(&entry, LoadOptions { sandbox: Some(Sandbox { plugin: "demo".into(), root, data_dir, permissions: Permissions::default() }), ..Default::default() })
+            .unwrap();
 
     assert_eq!(p.tools().len(), 1);
     assert_eq!(p.tools()[0].name, "say_hi");
@@ -193,7 +199,8 @@ return {
 #[tokio::test]
 async fn busy_luau_loop_is_interrupted_even_inside_pcall() {
     let d = tempfile::tempdir().unwrap();
-    let p = load_bundle(
+    let limits = Limits { busy: std::time::Duration::from_millis(400), ..Default::default() };
+    let p = load_bundle_with(
         d.path(),
         "spin",
         r#"
@@ -215,12 +222,13 @@ return {
 }
 "#,
         Permissions::default(),
+        limits,
     )
     .unwrap();
     let started = std::time::Instant::now();
     let err = p.run_tool("spin", Value::Null, ToolCtx::default()).await.unwrap_err();
     assert_eq!(err.name, "TimeoutError", "{err:?}");
-    assert!(started.elapsed() < appv3_plugin_host::BUSY_LIMIT * 2, "took {:?}", started.elapsed());
+    assert!(started.elapsed() < limits.busy * 2, "took {:?}", started.elapsed());
 }
 
 struct Folder(std::path::PathBuf);

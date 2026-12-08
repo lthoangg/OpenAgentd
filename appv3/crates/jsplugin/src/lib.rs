@@ -22,7 +22,7 @@ pub mod transpile;
 
 pub use appv3_plugin_host::{
     is_plain_provider_id, parse_iso_ts, parse_qs, problems, register_native, report_problem, set_credentials_gate, set_settings_source, url_query, which, CallResult, Callback,
-    CallbackFn, CommandCtx, CredentialsGate, LoadOptions, LoadedPlugin, Mode, NativeFn, PluginError, PluginRuntime, RuntimeKind, Sandbox, SettingsSource, Target, ToolCtx,
+    CallbackFn, CommandCtx, CredentialsGate, Limits, LoadOptions, LoadedPlugin, Mode, NativeFn, PluginError, PluginRuntime, RuntimeKind, Sandbox, SettingsSource, Target, ToolCtx,
     ToolSpec, BLOCKING_CALL_TIMEOUT, BUSY_LIMIT, LOAD_TIMEOUT,
 };
 pub use runtime::JsPlugin;

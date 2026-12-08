@@ -395,13 +395,16 @@ describe('SettingsModal — icon rail below 900px with a mouse', () => {
   })
 })
 
-describe('SettingsModal — one name for the switch computer section', () => {
-  it('calls it Devices in the sidebar, with no separate Remote control page', () => {
+describe('SettingsModal — Remote control', () => {
+  it('lists Local servers under Remote control, and Account devices only where the server has the account', () => {
     useSettingsStore.setState({ open: true, section: 'about', selectedName: null })
     renderModal()
-    expect(within(screen.getByRole('navigation', { name: 'Settings categories' })).getByRole('button', { name: 'Devices' })).toBeTruthy()
-    expect(within(screen.getByRole('navigation', { name: 'Settings categories' })).queryByRole('button', { name: 'Remote control' })).toBeNull()
-    expect(within(screen.getByRole('navigation', { name: 'Settings categories' })).queryByRole('button', { name: 'Server' })).toBeNull()
+    const group = within(within(screen.getByRole('navigation', { name: 'Settings categories' })).getByRole('group', { name: 'Remote control' }))
+    // This browser's server advertises nothing, so its account is not offered.
+    expect(group.getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual(['Local servers'])
+    for (const old of ['Devices', 'Remote control', 'Server']) {
+      expect(within(screen.getByRole('navigation', { name: 'Settings categories' })).queryByRole('button', { name: old })).toBeNull()
+    }
   })
 
   it('finds each section by the name it had before', () => {
@@ -416,10 +419,10 @@ describe('SettingsModal — one name for the switch computer section', () => {
     expect(first('providers')).toContain('Models & keys')
     expect(first('mcp')).toContain('Connectors')
     expect(first('retention')).toContain('Chats')
-    expect(first('server')).toContain('Devices')
-    expect(first('computers')).toContain('Devices')
-    expect(first('switch computer')).toContain('Devices')
-    expect(first('connect your phone')).toContain('Devices')
+    expect(first('server')).toContain('Local servers')
+    expect(first('computers')).toContain('Local servers')
+    expect(first('switch computer')).toContain('Local servers')
+    expect(first('devices')).toContain('Local servers')
   })
 })
 

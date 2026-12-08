@@ -1,6 +1,6 @@
 /**
  * The account's computers as rows of the Server panel's one list.
- * Settings → Devices (desktop and phone) and the Server dialog (the status
+ * Settings → Account devices (desktop and phone) and the Server dialog (the status
  * bar's server button) draw them, so every list holds the same computers.
  */
 import { AccountComputerRows, useAccountComputers } from '@/components/phone/AccountComputers'
@@ -17,7 +17,7 @@ import { useSettingsStore } from '@/stores/useSettingsStore'
 export function useAccountRows(
   active: boolean,
   onOpened: () => void,
-  /** Remove and Let it add devices in a computer's Details, for an approver (Settings → Devices). */
+  /** Remove and Let it add devices in a computer's Details, for an approver (Settings → Account devices). */
   actions: { onRemove?: (deviceId: string) => Promise<unknown>; onMakeApprover?: (deviceId: string) => Promise<unknown> } = {},
 ) {
   const { computers, devices, connected, canOpen, builtinStopped, app, route, reloadApp } = useAccountComputers(active)

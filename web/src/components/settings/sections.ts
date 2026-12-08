@@ -23,6 +23,7 @@ import {
   Palette,
   Plug,
   Puzzle,
+  Server,
   Sparkles,
   Wrench,
   type LucideIcon,
@@ -70,6 +71,11 @@ export interface SettingsSectionDef {
   capability?: string
   /** Shown only inside the desktop app (it controls the builtin backend). */
   desktopOnly?: boolean
+  /**
+   * Shown in the desktop and phone apps whatever the server offers (they
+   * reach the account themselves); elsewhere only with `capability`.
+   */
+  inApps?: boolean
 }
 
 const SECTION_DEFS = {
@@ -84,8 +90,9 @@ const SECTION_DEFS = {
   memory: { label: 'Memory', description: 'Markdown pages shared by every chat', keywords: ['agent'], icon: BookOpen, group: 'agent' },
   sessions: { label: 'Chats', description: 'Titles, summaries and goals, and how long history is kept', keywords: ['agent', 'sessions', 'session titles', 'context', 'goals', 'retention', 'history'], icon: MessagesSquare, group: 'agent' },
   workspaces: { label: 'Workspaces', description: 'Messages and groups across workspaces', keywords: ['agent'], icon: FolderTree, group: 'agent' },
-  // One home: the computers, Remote control (the account) and the local network.
-  switch_computer: { label: 'Devices', description: 'Computers, phones, your account', keywords: ['computers', 'server', 'connection', 'backend', 'switch computer', 'remote control', 'account', 'cloud', 'sign in', 'connect your phone'], icon: MonitorSmartphone, group: 'remote' },
+  // Remote control: the computers this app reaches without the account, then the account's.
+  local_servers: { label: 'Local servers', description: 'This computer, the ones added by address, your network', keywords: ['devices', 'computers', 'server', 'connection', 'backend', 'switch computer', 'local network', 'lan'], icon: Server, group: 'remote' },
+  account_devices: { label: 'Account devices', description: "Your account's computers and phones", keywords: ['devices', 'remote control', 'account', 'cloud', 'sign in', 'connect your phone', 'add a device', 'phones'], icon: MonitorSmartphone, group: 'remote', capability: 'api.cloud', inApps: true },
   skills: { label: 'Skills', description: 'Reusable instruction packs', keywords: ['extensions', 'skill.md', 'instructions'], icon: Sparkles, group: 'extensions' },
   connectors: { label: 'Connectors', description: 'Outside tools and services the agent can use', keywords: ['extensions', 'mcp servers', 'mcp', 'model context protocol'], icon: Plug, group: 'extensions' },
   plugins: { label: 'Plugins', description: 'Skills, connectors and tools from plugins', keywords: ['extensions', 'bundles'], icon: Puzzle, group: 'extensions', capability: 'api.plugins' },

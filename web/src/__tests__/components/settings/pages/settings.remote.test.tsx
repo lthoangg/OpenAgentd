@@ -80,7 +80,7 @@ function serveStatus(status: CloudStatus) {
 const FORBIDDEN = { detail: 'Only this computer can change its account.' }
 
 describe('RemoteSettingsPage', () => {
-  it('heads the signed-out section Remote control, once, on the Devices page', async () => {
+  it('heads the signed-out section Remote control, once, on the Account devices page', async () => {
     serveStatus({ state: 'guest', notice: null })
     renderPage()
 
@@ -697,8 +697,8 @@ describe('RemoteSettingsPage', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'Sign in' }))
 
-    // Where to change it instead: the Devices page on that computer, the CLI only without the app.
-    expect(await screen.findByText(/Change this computer's Remote control in Settings → Devices on that computer/)).toBeTruthy()
+    // Where to change it instead: the Account devices page on that computer, the CLI only without the app.
+    expect(await screen.findByText(/Change this computer's Remote control in Settings → Account devices on that computer/)).toBeTruthy()
     expect(screen.getByText('agentd remote login')).toBeTruthy()
     // The status stays; only the actions go.
     expect(screen.getByText('Sign in to reach this computer from your other devices, anywhere.')).toBeTruthy()
@@ -718,7 +718,7 @@ describe('RemoteSettingsPage', () => {
     if (!confirm) throw new Error('no confirm button')
     fireEvent.click(confirm)
 
-    expect(await screen.findByText(/Change this computer's Remote control in Settings → Devices on that computer/)).toBeTruthy()
+    expect(await screen.findByText(/Change this computer's Remote control in Settings → Account devices on that computer/)).toBeTruthy()
     expect(screen.getByText('Signed in')).toBeTruthy()
     expect(screen.getByText('Reachable from your devices')).toBeTruthy()
   })

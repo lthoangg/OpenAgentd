@@ -1,5 +1,5 @@
 /**
- * The signed-in Account screen's one list (Remote control on Settings → Devices, and the phone's account sheet, on a
+ * The signed-in Account screen's one list (Remote control on Settings → Account devices, and the phone's account sheet, on a
  * computer and on a phone): every device of the account by its name, this
  * one first with Sign out, the others with one status line and Remove where
  * this device may remove. What used to be a separate Account panel (status,
@@ -15,7 +15,7 @@
  * Above the list, while only one device can approve new devices: a short
  * note, with a button that lets another device approve too.
  *
- * Settings → Devices on a computer draws one list of everything (redesign
+ * Settings → Account devices on a computer draws one list of everything (redesign
  * 5.2): there the note (`part="note"`) and the rows (`part="rows"`, the
  * phones, between the computers and the saved servers) are drawn apart.
  */
@@ -266,7 +266,7 @@ export function DeviceRows({
   )
   if (part === 'note') return noteAndError
   const shown = only ? list.filter(only) : list
-  // In the one list of Settings → Devices a row says what it is ("Phone").
+  // In the one list of Settings → Account devices a row says what it is ("Phone").
   const lineOf = (device: ListedDevice) => {
     if (device.me) return [named(device) ? selfLabel : null, selfLine].filter(Boolean).join(' · ') || undefined
     if (part !== 'rows') return otherLine(device)

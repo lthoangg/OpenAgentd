@@ -2,7 +2,7 @@
 /**
  * AppBackendPanel — choose which computer's OpenAgentd this app talks to.
  *
- * One panel, three hosts: Settings → Devices renders it as a page,
+ * One panel, three hosts: Settings → Local servers renders it as a page,
  * `AppBackendDialog` wraps it for the places that need it before or outside
  * Settings (the loading screen, the footer health dot, a scanned connect
  * link), and the phone's Computers screen shows it as its list. All
@@ -140,8 +140,6 @@ interface AppBackendPanelProps {
   active: boolean
   /** Fill the form and test it; the user still confirms with Connect. */
   prefill?: AppBackendPrefill | null
-  /** Settings → Devices: Add a device, before Add a computer by address. */
-  footerActions?: ReactNode
   /**
    * The account's computers, as rows of this list (`AccountComputerRows`),
    * after this computer and before the ones added by address.
@@ -166,7 +164,7 @@ export interface AppBackendPanelControl {
   refresh: () => Promise<void>
 }
 
-export function AppBackendPanel({ active, prefill = null, accountRows = null, footerActions = null, untitled = false, onOpenInUse, controlRef, onScanQr }: AppBackendPanelProps) {
+export function AppBackendPanel({ active, prefill = null, accountRows = null, untitled = false, onOpenInUse, controlRef, onScanQr }: AppBackendPanelProps) {
   // The list's own life (``server-panel-state.ts``): not loaded until the
   // shell has answered once (a phone with no server would flash the browser
   // build's placeholder rows), then idle or running one action. The machine
@@ -353,7 +351,7 @@ export function AppBackendPanel({ active, prefill = null, accountRows = null, fo
     } else if (outcome.kind === 'scanned') {
       const link = parseConnectLink(outcome.text)
       if (!link) {
-        setListError('That QR code is not an OpenAgentd connect code. Scan the one under Local network on your computer (Settings → Devices).')
+        setListError('That QR code is not an OpenAgentd connect code. Scan the one under Local network on your computer (Settings → Local servers).')
         return
       }
       const url = await pickReachableUrl(link.urls)
@@ -720,7 +718,6 @@ export function AppBackendPanel({ active, prefill = null, accountRows = null, fo
         })}
         {form?.kind === 'add' ? serverForm(form) : (
           <div className={cn(ROW_PAD, 'flex flex-wrap items-center gap-1')}>
-            {footerActions}
             <Button ref={addButtonRef} type="button" variant="quiet" size="sm" onClick={openAdd} disabled={pending}>
               Add a computer by address
             </Button>

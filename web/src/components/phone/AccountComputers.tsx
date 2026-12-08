@@ -1,7 +1,7 @@
 /**
  * The account's computers, as rows of the one list of computers
  * (`AppBackendPanel`'s `accountRows`): the phone's Computers screen and the
- * desktop app's Settings → Devices.
+ * desktop app's Settings → Account devices.
  *
  * One row per server of the account (spec 3.4: sessions open only on
  * devices with the server role; this device and clients left out). A
@@ -121,7 +121,7 @@ export function AccountComputerRows({
   cannotOpen?: boolean
   /** A computer was renamed: the host reads the app's status again. */
   onRenamed?: () => void | Promise<void>
-  /** Removes a computer from the account; absent where this device may not (Settings → Devices, an approver). */
+  /** Removes a computer from the account; absent where this device may not (Settings → Account devices, an approver). */
   onRemove?: (deviceId: string) => Promise<unknown>
   /** Lets a computer add devices too; absent where this device may not. */
   onMakeApprover?: (deviceId: string) => Promise<unknown>
@@ -200,8 +200,8 @@ export function AccountComputerRows({
           icon={Laptop}
           title="No computers in your account yet"
           body={isDesktopShell()
-            ? 'On another computer, open OpenAgentd, go to Settings → Devices and sign in under Remote control.'
-            : 'On your computer, open OpenAgentd, go to Settings → Devices and sign in under Remote control. Then scan its code from this phone.'}
+            ? 'On another computer, open OpenAgentd, go to Settings → Account devices and sign in.'
+            : 'On your computer, open OpenAgentd, go to Settings → Account devices and sign in. Then scan its code from this phone.'}
           className={ROW_PAD}
         />
       </div>

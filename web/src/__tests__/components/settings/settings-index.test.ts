@@ -63,9 +63,10 @@ describe('searchSettings', () => {
     expect(firstSection('mcp servers')).toMatchObject({ section: 'connectors', label: 'Connectors' })
     expect(firstSection('provider')).toMatchObject({ section: 'models', label: 'Models & keys' })
     expect(firstSection('providers')).toMatchObject({ section: 'models', label: 'Models & keys' })
-    expect(firstSection('server')).toMatchObject({ section: 'switch_computer', label: 'Devices' })
-    expect(firstSection('switch computer')).toMatchObject({ section: 'switch_computer', label: 'Devices' })
-    expect(firstSection('remote control')).toMatchObject({ section: 'switch_computer', label: 'Devices' })
+    expect(firstSection('server')).toMatchObject({ section: 'local_servers', label: 'Local servers' })
+    expect(firstSection('switch computer')).toMatchObject({ section: 'local_servers', label: 'Local servers' })
+    expect(firstSection('remote control')).toMatchObject({ section: 'account_devices', label: 'Account devices' })
+    expect(firstSection('connect your phone')).toMatchObject({ section: 'account_devices', label: 'Account devices' })
     expect(firstSection('about openagentd')).toMatchObject({ section: 'about', label: 'About' })
   })
 
@@ -81,11 +82,11 @@ describe('searchSettings', () => {
 
   it('finds the list of computers by the words the Server page used, and names each result as the page does', () => {
     const settingsFor = (query: string) => searchSettings(query, SETTINGS_SECTIONS).filter((hit) => hit.kind === 'setting')
-    expect(settingsFor('built-in server')).toContainEqual(expect.objectContaining({ section: 'switch_computer', label: 'This computer', anchor: 'Computers' }))
+    expect(settingsFor('built-in server')).toContainEqual(expect.objectContaining({ section: 'local_servers', label: 'This computer', anchor: 'This computer' }))
     for (const query of ['saved server', 'server url', 'add a server', 'computer']) {
-      expect({ query, hits: settingsFor(query) }).toEqual({ query, hits: expect.arrayContaining([expect.objectContaining({ section: 'switch_computer', label: 'Add a computer by address', anchor: 'Add a computer by address' })]) })
+      expect({ query, hits: settingsFor(query) }).toEqual({ query, hits: expect.arrayContaining([expect.objectContaining({ section: 'local_servers', label: 'Add a computer by address', anchor: 'Add a computer by address' })]) })
     }
-    const labels = SETTINGS_INDEX.filter((entry) => entry.section === 'switch_computer').map((entry) => entry.label)
+    const labels = SETTINGS_INDEX.filter((entry) => entry.section === 'local_servers').map((entry) => entry.label)
     expect(labels.filter((label) => /server/i.test(label))).toEqual([])
   })
 
@@ -96,7 +97,7 @@ describe('searchSettings', () => {
 
   it('lists matching sections first, then settings whose name starts with the query', () => {
     const hits = searchSettings('server', SETTINGS_SECTIONS)
-    expect(hits[0]).toMatchObject({ kind: 'section', section: 'switch_computer', label: 'Devices' })
+    expect(hits[0]).toMatchObject({ kind: 'section', section: 'local_servers', label: 'Local servers' })
     const settings = searchSettings('add', SETTINGS_SECTIONS).filter((hit) => hit.kind === 'setting').map((hit) => hit.label)
     expect(settings[0]).toBe('Add a computer by address')
     expect(settings.length).toBeGreaterThan(1)
@@ -116,9 +117,9 @@ describe('searchSettings', () => {
   })
 
   it('skips settings of a section this app does not show', () => {
-    const without = SETTINGS_SECTIONS.filter((s) => s.id !== 'switch_computer')
-    expect(labelsFor('local network', without).some((l) => l.includes(':switch_computer:'))).toBe(false)
-    expect(labelsFor('local network').some((l) => l.includes(':switch_computer:'))).toBe(true)
+    const without = SETTINGS_SECTIONS.filter((s) => s.id !== 'local_servers')
+    expect(labelsFor('local network', without).some((l) => l.includes(':local_servers:'))).toBe(false)
+    expect(labelsFor('local network').some((l) => l.includes(':local_servers:'))).toBe(true)
   })
 
   it('finds Plugins only when the server has them', () => {

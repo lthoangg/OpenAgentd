@@ -2,10 +2,10 @@
  * AppBackendDialog — the list of computers in an overlay, for places that
  * need it outside Settings: the sidebar foot and ⌘K → Switch computer, the
  * loading screen (no server yet), the footer health dot, and a scanned
- * `openagentd://connect` link. Settings → Devices renders the same
+ * `openagentd://connect` link. Settings → Local servers renders the same
  * `AppBackendPanel` as a page, with the same account computers in the
  * desktop app, and holds the rest (the account's phones, the network
- * switches): Devices… at the foot opens it. One close button, in the header.
+ * switches): Local servers… at the foot opens it. One close button, in the header.
  */
 import { AppOverlay, OVERLAY_MAX_WIDTH, OverlayHeader } from '@/components/ui/app-overlay'
 import { OVERLAY_BODY } from '@/components/ui/panel-tokens'
@@ -44,10 +44,10 @@ export function AppBackendDialog({ open, onOpenChange, prefill = null }: AppBack
             size="sm"
             onClick={() => {
               onOpenChange(false)
-              useSettingsStore.getState().openSettings('switch_computer')
+              useSettingsStore.getState().openSettings('local_servers')
             }}
           >
-            Devices…
+            Local servers…
           </Button>
         </div>
       </div>

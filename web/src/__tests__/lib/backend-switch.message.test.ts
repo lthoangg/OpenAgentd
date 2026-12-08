@@ -9,7 +9,7 @@ describe('connectionFailureMessage', () => {
   it('names the setting that lets another device in, for a server on another computer', () => {
     const message = connectionFailureMessage('http://192.168.1.20:4082')
     expect(message).toContain('Local network')
-    expect(message).toContain('Settings → Devices')
+    expect(message).toContain('Settings → Local servers')
     expect(message).toContain('same network')
     expect(message).not.toContain('--host')
     expect(message).not.toContain('LAN IP')

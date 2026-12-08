@@ -15,6 +15,8 @@ describe('settings sections', () => {
     expect(under('general')).toEqual(['Appearance', 'Chat', 'Desktop app'])
     expect(SETTINGS_SECTIONS.find((s) => s.id === 'desktop')?.desktopOnly).toBe(true)
     expect(under('agent')).toEqual(['Models & keys', 'Tools', 'Web search', 'Memory', 'Chats', 'Workspaces'])
+    expect(under('remote')).toEqual(['Local servers', 'Account devices'])
+    expect(SETTINGS_SECTIONS.find((s) => s.id === 'account_devices')).toMatchObject({ capability: 'api.cloud', inApps: true })
     expect(under('extensions')).toEqual(['Skills', 'Connectors', 'Plugins'])
     expect(under('footer')).toEqual(['About'])
     expect(SETTINGS_SECTIONS.some((s) => s.label === 'Agent')).toBe(false)
@@ -51,7 +53,7 @@ describe('settings sections', () => {
   it('finds every indexed setting, and every old page by its name', () => {
     const missing = SETTINGS_INDEX.filter((entry) => !searchSettings(entry.label, SETTINGS_SECTIONS, { desktop: true }).some((hit) => hit.label === entry.label))
     expect(missing.map((entry) => entry.label)).toEqual([])
-    for (const old of ['Tools', 'Skills', 'Connectors', 'Plugins', 'Memory', 'Web search', 'Sessions', 'Workspaces', 'Agent', 'General']) {
+    for (const old of ['Tools', 'Skills', 'Connectors', 'Plugins', 'Memory', 'Web search', 'Sessions', 'Workspaces', 'Agent', 'General', 'Devices']) {
       expect([old, searchSettings(old, SETTINGS_SECTIONS).length > 0]).toEqual([old, true])
     }
   })

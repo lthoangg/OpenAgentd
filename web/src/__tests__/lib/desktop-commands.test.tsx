@@ -369,7 +369,7 @@ describe('useDesktopCommands', () => {
 
       listener?.({ payload: 'settings_connection' })
 
-      expect(openSettings).toHaveBeenCalledWith('switch_computer')
+      expect(openSettings).toHaveBeenCalledWith('local_servers')
     } finally {
       useSettingsStore.setState({ openSettings: originalOpenSettings })
     }

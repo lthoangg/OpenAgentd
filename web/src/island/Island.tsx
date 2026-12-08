@@ -170,7 +170,7 @@ function SessionRow({ session, actions }: { session: IslandSession; actions: Row
 /**
  * A server that dropped off: a click on the row tries to reach it again.
  * One that refused the saved access key would refuse it again, so its row
- * opens Settings → Devices, where the key is fixed.
+ * opens Settings → Local servers, where the key is fixed.
  */
 function ServerRow({ server, hit, onRetry, onFixKey, onLater }: {
   server: UnreachableServer

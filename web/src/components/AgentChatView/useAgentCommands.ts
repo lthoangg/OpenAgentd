@@ -172,8 +172,9 @@ export function useAgentCommands({
     { id: 'open-workspace', group: 'Navigation', label: 'Open workspace…', description: 'Add a folder as a workspace', keywords: 'folder project repo add', shortcut: shortcutLabel(KEYS.openWorkspace, os), action: () => dispatchAppEvent(APP_EVENTS.openWorkspace) },
     { id: 'next-needs-you', group: 'Navigation', label: 'Next chat that needs you', description: 'Jump to the next chat waiting for an answer or a review', keywords: 'waiting attention ask question approve', shortcut: shortcutLabel(KEYS.nextNeedsYou, os), action: () => openNextNeedsYou(router) },
     { id: 'go-telemetry', group: 'Navigation', label: 'Open Usage', description: 'Spend, turns and traces by workspace and model', keywords: 'telemetry usage spend cost traces', action: () => openTelemetry() },
-    // Remote control's one home: opens the page, starts nothing.
-    { id: 'go-devices', group: 'Navigation', label: 'Open Devices', description: 'Computers, Remote control and the local network', keywords: 'connect your phone pair qr account mobile remote control iphone scan sign in add a device switch computer server', action: () => openSettings('switch_computer') },
+    // Remote control's two pages: each opens the page and starts nothing.
+    { id: 'go-local-servers', group: 'Navigation', label: 'Open Local servers', description: 'This computer, the ones added by address, and your network', keywords: 'devices remote control computers switch computer server address local network lan qr scan', action: () => openSettings('local_servers') },
+    { id: 'go-account-devices', group: 'Navigation', label: 'Open Account devices', description: "Your account's computers and phones", keywords: 'devices remote control connect your phone pair qr account mobile iphone scan sign in add a device', action: () => openSettings('account_devices') },
     { id: 'keyboard-shortcuts', group: 'Navigation', label: 'Keyboard shortcuts', description: 'Every shortcut, by where it works', keywords: 'keys hotkeys keybindings', shortcut: shortcutLabel(KEYS.shortcutsHelp, os), action: () => useUIStore.getState().toggleShortcutsHelp() },
     {
       // Theme and text size on one page (they were two commands).

@@ -269,18 +269,23 @@ describe("useAgentCommands — navigation", () => {
     expect(openSettings).toHaveBeenCalledWith("models")
   })
 
-  it("offers Open Devices, Remote control's one home, and starts no sign-in", () => {
+  it("opens each Remote control page, Local servers and Account devices, and starts no sign-in", () => {
     const openSettings = mock(() => {})
     useSettingsStore.setState({ openSettings })
     const { result } = renderHook(() => useAgentCommands(makeArgs()))
     expect(result.current.some((c) => c.id === "connect-phone")).toBe(false)
-    const cmd = byId(result.current, "go-devices")
-    expect(cmd.label).toBe("Open Devices")
-    expect(cmd.group).toBe("Navigation")
-    expect(cmd.keywords).toContain("connect your phone")
-    expect(cmd.keywords).toContain("qr")
-    cmd.action()
-    expect(openSettings).toHaveBeenCalledWith("switch_computer")
+    const local = byId(result.current, "go-local-servers")
+    expect(local.label).toBe("Open Local servers")
+    expect(local.group).toBe("Navigation")
+    expect(local.keywords).toContain("switch computer")
+    local.action()
+    expect(openSettings).toHaveBeenLastCalledWith("local_servers")
+    const account = byId(result.current, "go-account-devices")
+    expect(account.label).toBe("Open Account devices")
+    expect(account.keywords).toContain("connect your phone")
+    expect(account.keywords).toContain("qr")
+    account.action()
+    expect(openSettings).toHaveBeenLastCalledWith("account_devices")
   })
 
   it("go-telemetry asks for Usage (a canvas tab, or the overlay without a workspace)", () => {

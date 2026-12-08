@@ -1,7 +1,7 @@
 /**
  * Settings → About OpenAgentd — app identity, this app's version, app
  * updates (desktop and mobile shells), and community links. The server's
- * version and its update sit on its row in Settings → Devices.
+ * version and its update sit on its row in Settings → Local servers.
  */
 import { useEffect, useRef, useState } from 'react'
 import { AlertTriangle } from 'lucide-react'

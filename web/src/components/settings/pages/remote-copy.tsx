@@ -21,8 +21,10 @@ export const GUEST_DESCRIPTION = 'Optional. Everything works without an account.
 
 /** The one name of the feature, wherever a person reads it (DESIGN.md, "Plain words"). */
 export const FEATURE_NAME = 'Remote control'
-/** The settings page that holds it, with the computers and the local network. */
-export const DEVICES_PAGE = 'Devices'
+/** The settings page that holds it: the account's computers and phones (under the Remote control heading). */
+export const ACCOUNT_DEVICES_PAGE = 'Account devices'
+/** The settings page of the computers reached without the account: this one, the ones added by address, the local network. */
+export const LOCAL_SERVERS_PAGE = 'Local servers'
 /** The one expiry wording, wherever a code ran out. */
 export const CODE_TIMED_OUT = 'This sign-in code timed out. Show a new one.'
 /** The one wording for a matching number that was not the approver's. */

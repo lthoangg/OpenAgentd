@@ -53,7 +53,8 @@ import { revealSetting, type SettingsHit } from '@/components/settings/settings-
 import { AboutSettingsPage } from '@/components/settings/pages/settings.about'
 import { AppearanceSettingsPage, ChatSettingsPage } from '@/components/settings/pages/settings.general'
 import { DesktopSettingsPage } from '@/components/settings/pages/settings.desktop'
-import { SwitchComputerSettingsPage } from '@/components/settings/pages/settings.switch_computer'
+import { AccountDevicesSettingsPage } from '@/components/settings/pages/settings.account_devices'
+import { LocalServersSettingsPage } from '@/components/settings/pages/settings.local_servers'
 import { ToolsSettingsPage } from '@/components/settings/pages/settings.tools'
 import { NewSkillPage } from '@/components/settings/pages/settings.skills.new'
 import { SkillEditorPage } from '@/components/settings/pages/settings.skills.$name'
@@ -261,8 +262,10 @@ function SectionContent({
       return <ChatSettingsPage />
     case 'desktop':
       return <DesktopSettingsPage />
-    case 'switch_computer':
-      return <SwitchComputerSettingsPage />
+    case 'local_servers':
+      return <LocalServersSettingsPage />
+    case 'account_devices':
+      return <AccountDevicesSettingsPage />
     case 'tools':
       return <ToolsSettingsPage />
     // The Extensions group: a page per kind (an editor's Back lands on its list).

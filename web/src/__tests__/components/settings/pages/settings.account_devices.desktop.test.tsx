@@ -1,6 +1,7 @@
 /**
- * Settings → Devices in the desktop app: "Your computers" above the servers,
- * then Remote control and the local network.
+ * Settings → Remote control in the desktop app: Account devices lists the
+ * account's computers and phones; Local servers lists this computer, the
+ * ones added by address and the local network, and nothing of the account.
  * The account is the built-in server's, so its calls go through the shell
  * (`desktop_cloud_call`) even while the window shows another computer; the
  * list holds the account's servers but not this computer, with their dots
@@ -28,7 +29,8 @@ mock.module('@tauri-apps/api/core', () => ({
   },
 }))
 
-const { SwitchComputerSettingsPage } = await import('@/components/settings/pages/settings.switch_computer')
+const { AccountDevicesSettingsPage } = await import('@/components/settings/pages/settings.account_devices')
+const { LocalServersSettingsPage } = await import('@/components/settings/pages/settings.local_servers')
 const { AppBackendDialog } = await import('@/components/AppBackendDialog')
 const { BUILTIN_STOPPED_COMPUTERS, CANNOT_OPEN_COMPUTERS } = await import('@/components/phone/AccountComputers')
 const { queryClient } = await import('@/lib/query-client')
@@ -122,7 +124,15 @@ afterEach(() => {
 function page() {
   return render(
     <QueryClientProvider client={queryClient}>
-      <SwitchComputerSettingsPage />
+      <AccountDevicesSettingsPage />
+    </QueryClientProvider>,
+  )
+}
+
+function localServers() {
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <LocalServersSettingsPage />
     </QueryClientProvider>,
   )
 }
@@ -141,7 +151,7 @@ describe('the Server dialog on the desktop', () => {
     )
   }
 
-  it('lists the account’s computers, as Settings → Switch computer does', async () => {
+  it('lists the account’s computers, as Settings → Account devices does', async () => {
     shell()
     dialog(true)
     expect(await screen.findByText('Linux · 9C02 E1B7')).toBeTruthy()
@@ -158,7 +168,7 @@ describe('the Server dialog on the desktop', () => {
 })
 
 describe('the account’s computers on the desktop', () => {
-  it('lists the account’s computers in the one list, after this computer, with their status and the one in use', async () => {
+  it('lists the account’s computers, with their status and the one in use', async () => {
     backend = ON_LINUX
     shell()
     page()
@@ -175,11 +185,12 @@ describe('the account’s computers on the desktop', () => {
     const windows = rowOf('Windows · 1111 2222')
     expect(within(windows).getByText("Can't reach · from your account")).toBeTruthy()
     expect(within(windows).getByRole('button', { name: 'Use Windows · 1111 2222' })).toBeTruthy()
-    // One list, no heading of its own (the page is Devices): this computer first, then the account's.
-    const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)
+    // One list, no heading of its own (the page names it), and no This computer: that is on Local servers.
+    const headings = screen.queryAllByRole('heading', { level: 2 }).map((h) => h.textContent)
     expect(headings.filter((heading) => /computers|servers/i.test(heading ?? ''))).toEqual([])
     const titles = Array.from(linux.parentElement!.querySelectorAll('[data-server-row]')).map((row) => row.querySelector('span.truncate')?.textContent)
-    expect(titles.slice(0, 3)).toEqual(['This computer', 'Linux · 9C02 E1B7', 'Windows · 1111 2222'])
+    expect(titles.slice(0, 2)).toEqual(['Linux · 9C02 E1B7', 'Windows · 1111 2222'])
+    expect(screen.queryByText('This computer')).toBeNull()
   })
 
   it('asks this computer for the account while the window shows another one', async () => {
@@ -210,9 +221,9 @@ describe('the account’s computers on the desktop', () => {
     expect(await within(linux.closest('[data-server-row]') as HTMLElement).findByText('On your network')).toBeTruthy()
   })
 
-  it('puts the direct sessions switch with network access, under one Local network heading', async () => {
+  it('puts the direct sessions switch with network access on Local servers, under one Local network heading', async () => {
     shell()
-    page()
+    localServers()
     const toggle = await screen.findByRole('switch', { name: /connect directly on this network/i })
     await waitFor(() => expect(toggle.getAttribute('aria-checked')).toBe('true'))
     expect(ran('desktop_cloud_call').some((call) => call.args?.path === '/direct/setting')).toBe(true)
@@ -225,18 +236,19 @@ describe('the account’s computers on the desktop', () => {
     }
   })
 
-  it('is one list: this computer, then the computers, then the phones, then the ones saved by address', async () => {
+  it('lists the account’s computers, then its phones, each once, under the page title', async () => {
     backend = app({ servers: [{ base_url: 'http://192.168.1.40:4082', name: 'Lab server' }] })
     shell()
     queryClient.setQueryData(['health'], { status: 'ok', version: '3.64.0', capabilities: ['api.cloud'] })
     page()
-    expect(screen.getByRole('heading', { level: 1, name: 'Devices' })).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 1, name: 'Account devices' })).toBeTruthy()
     const phone = await screen.findByText('iOS · CC33 DD44')
     const rows = Array.from(document.querySelectorAll('[data-server-row]'))
     const titles = rows.map((row) => row.querySelector('span.truncate')?.textContent)
-    expect(titles).toEqual(['This computer', 'Linux · 9C02 E1B7', 'Windows · 1111 2222', 'iOS · CC33 DD44', 'Lab server'])
-    // Each device once: no second list of the account's devices.
+    expect(titles).toEqual(['Linux · 9C02 E1B7', 'Windows · 1111 2222', 'iOS · CC33 DD44'])
+    // Each device once: no second list of the account's devices, and nothing added by address.
     expect(screen.getAllByText('iOS · CC33 DD44')).toHaveLength(1)
+    expect(screen.queryByText('Lab server')).toBeNull()
     expect(screen.queryByRole('heading', { name: 'Remote control' })).toBeNull()
     const phoneRow = phone.closest('[data-device-row]') as HTMLElement
     expect(within(phoneRow).getByText('Phone · Can add devices')).toBeTruthy()
@@ -245,18 +257,31 @@ describe('the account’s computers on the desktop', () => {
     expect(screen.getByText(/Signed in to your account/)).toBeTruthy()
   })
 
-  it('has one Add a device, beside Add a computer by address, and Sign out at the foot', async () => {
+  it('has one Add a device at the foot of the list, and Sign out after it', async () => {
     shell()
     queryClient.setQueryData(['health'], { status: 'ok', version: '3.64.0', capabilities: ['api.cloud'] })
     page()
-    await screen.findByText('iOS · CC33 DD44')
+    const phone = await screen.findByText('iOS · CC33 DD44')
     const add = screen.getAllByRole('button', { name: 'Add a device' })
     expect(add).toHaveLength(1)
-    const byAddress = screen.getByRole('button', { name: 'Add a computer by address' })
-    expect(add[0].parentElement).toBe(byAddress.parentElement)
-    const local = screen.getByRole('heading', { level: 2, name: 'Local network' })
+    expect(phone.compareDocumentPosition(add[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Add a computer by address' })).toBeNull()
     const signOut = screen.getByRole('button', { name: 'Sign out' })
-    expect(local.compareDocumentPosition(signOut) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(add[0].compareDocumentPosition(signOut) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('keeps Local servers to this computer, the ones added by address and the local network', async () => {
+    backend = app({ servers: [{ base_url: 'http://192.168.1.40:4082', name: 'Lab server' }] })
+    shell()
+    queryClient.setQueryData(['health'], { status: 'ok', version: '3.64.0', capabilities: ['api.cloud'] })
+    localServers()
+    expect(screen.getByRole('heading', { level: 1, name: 'Local servers' })).toBeTruthy()
+    expect(await screen.findByText('Lab server')).toBeTruthy()
+    const titles = Array.from(document.querySelectorAll('[data-server-row]')).map((row) => row.querySelector('span.truncate')?.textContent)
+    expect(titles).toEqual(['This computer', 'Lab server'])
+    expect(screen.getByRole('button', { name: 'Add a computer by address' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Add a device' })).toBeNull()
+    expect(screen.getByRole('heading', { level: 2, name: 'Local network' })).toBeTruthy()
   })
 
   it('offers Remove and Let it add devices in an account computer\'s Details', async () => {
@@ -332,12 +357,12 @@ describe('the account’s computers on the desktop', () => {
     expect(ran('desktop_cloud_call').map((call) => call.args?.path)).not.toContain('/devices')
   })
 
-  it('shows nothing of the account to a guest', async () => {
+  it('says there is no account here to a guest, and lists nothing of one', async () => {
     cloudStatus = { state: 'guest', notice: null }
     shell()
     page()
-    await screen.findByText('This computer')
     await waitFor(() => expect(ran('desktop_cloud_call').length).toBeGreaterThan(0))
+    expect(await screen.findByText('No account here')).toBeTruthy()
     expect(screen.queryByText(/from your account/i)).toBeNull()
     expect(document.querySelector('[data-account-note]')).toBeNull()
   })

@@ -1,5 +1,5 @@
 /**
- * Remote control on Settings → Devices — this computer's optional account.
+ * Remote control on Settings → Account devices: this computer's optional account.
  * Guest is the default and is never blocked or nagged.
  *
  * Signed out: one sentence, **Sign in**, and the roles folded under it
@@ -39,7 +39,7 @@ import { ConnectQrCode } from '@/components/ConnectQrCode'
 import {
   Body,
   ClosingCopy,
-  DEVICES_PAGE,
+  ACCOUNT_DEVICES_PAGE,
   FEATURE_NAME,
   GUEST_DESCRIPTION,
   groupCode,
@@ -119,7 +119,7 @@ const FAILED_ACTION_NOUN = ['signing in', 'joining', 'cancelling', 'signing out'
 const isForbidden = (error: unknown) => error instanceof ApiValidationError && error.status === 403
 
 /** A window that is not this computer's own: where its account is changed instead. */
-export const CHANGE_ON_THAT_COMPUTER = `Change this computer's ${FEATURE_NAME} in Settings → ${DEVICES_PAGE} on that computer. Without the app there, run`
+export const CHANGE_ON_THAT_COMPUTER = `Change this computer's ${FEATURE_NAME} in Settings → ${ACCOUNT_DEVICES_PAGE} on that computer. Without the app there, run`
 
 /** "Use as" while signed out: both roles on, folded (tunnel.md §4). */
 function RolesFold({ roles, onChange, disabled }: { roles: Roles; onChange: (roles: Roles) => void; disabled: boolean }) {
@@ -268,7 +268,7 @@ function BrowserWay({ status, readOnly, cancel = null }: { status: Extract<Cloud
   )
 }
 
-/** Remote control: the account's part of Settings → Devices. */
+/** Remote control: the account's part of Settings → Account devices. */
 /**
  * What the page's one list needs from the account (redesign 5.2): what goes
  * above the list (the state, the note, requests waiting), the rows of the
@@ -289,7 +289,7 @@ export const SIGNED_IN_LINE = 'Signed in to your account. Any device here can op
 const notAComputer = (device: ListedDevice) => !device.me && !device.server
 
 export function RemoteControlSection({ around }: {
-  /** Settings → Devices: draws the parts around its one list; without it, the section stands alone. */
+  /** Settings → Account devices: draws the parts around its one list; without it, the section stands alone. */
   around?: (parts: RemoteControlParts) => ReactNode
 } = {}) {
   const statusQ = useCloudStatusQuery()
@@ -383,7 +383,7 @@ export function RemoteControlSection({ around }: {
                         <JoinWithLink
                           busy={busy}
                           onJoin={(link) => join.mutate({ link, roles })}
-                          hint={`On another computer in your account, open Settings → ${DEVICES_PAGE} → Add a device, choose Can't scan? Use a link, and paste the link here.`}
+                          hint={`On another computer in your account, open Settings → ${ACCOUNT_DEVICES_PAGE} → Add a device, choose Can't scan? Use a link, and paste the link here.`}
                         />
                       ) : (
                         <p>

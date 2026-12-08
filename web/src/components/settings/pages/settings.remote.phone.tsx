@@ -5,7 +5,7 @@
  * phone scans (`NewDeviceSignIn`), with Sign in with Google and the
  * recovery code as links under it; nothing here blocks or nags. It is
  * shown in one place, the sheet the Computers screen opens (`AccountSheet`),
- * which Settings → Devices opens too, and on a new device's first screen.
+ * which Settings → Account devices opens too, and on a new device's first screen.
  *
  * Signed in: one list of the account's devices (`DeviceRows`), this phone
  * first with Sign out; key and role are under each device's Details. The

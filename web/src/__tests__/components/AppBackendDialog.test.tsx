@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import userEvent from '@testing-library/user-event'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { AppBackendDialog } from '@/components/AppBackendDialog'
-import { SwitchComputerSettingsPage } from '@/components/settings/pages/settings.switch_computer'
+import { LocalServersSettingsPage } from '@/components/settings/pages/settings.local_servers'
 import { queryClient } from '@/lib/query-client'
 import { queryKeys } from '@/queries/keys'
 import { useSettingsStore } from '@/stores/useSettingsStore'
@@ -557,10 +557,10 @@ describe('AppBackendDialog', () => {
     expect(screen.queryByText(/Scanned from another device/)).toBeNull()
   })
 
-  it('renders the same list as the Settings → Devices page', async () => {
-    render(<QueryClientProvider client={queryClient}><SwitchComputerSettingsPage /></QueryClientProvider>)
+  it('renders the same list as the Settings → Local servers page', async () => {
+    render(<QueryClientProvider client={queryClient}><LocalServersSettingsPage /></QueryClientProvider>)
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Devices' })).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 1, name: 'Local servers' })).toBeTruthy()
     expect(await screen.findByText('This computer')).toBeTruthy()
     expect(screen.getByText('Local CLI')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Add a computer by address' })).toBeTruthy()
@@ -581,17 +581,17 @@ describe('the list of computers: use, in use, one close', () => {
     expect(onOpenChange).toHaveBeenCalledWith(false)
   })
 
-  it('names the dialog Computers, and Devices… opens Settings → Devices', async () => {
+  it('names the dialog Computers, and Local servers… opens Settings → Local servers', async () => {
     const onOpenChange = mock((..._args: unknown[]) => {})
     render(<AppBackendDialog open onOpenChange={onOpenChange} />)
     await screen.findByText('This computer')
     expect(screen.getByRole('dialog', { name: 'Computers' })).toBeTruthy()
     expect(screen.queryByText('Backend connection')).toBeNull()
-    // The network switches live on Settings → Devices, not in this list.
+    // The network switches live on Settings → Local servers, not in this list.
     expect(screen.queryByRole('heading', { name: 'Local network' })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Devices…' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Local servers…' }))
     expect(onOpenChange).toHaveBeenCalledWith(false)
-    expect(useSettingsStore.getState()).toMatchObject({ open: true, section: 'switch_computer' })
+    expect(useSettingsStore.getState()).toMatchObject({ open: true, section: 'local_servers' })
   })
 
   it('says what this computer is doing in its row, with nothing to edit', async () => {

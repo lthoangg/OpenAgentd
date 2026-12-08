@@ -23,7 +23,9 @@ export const SETTINGS_SECTION_IDS = [
   'appearance',
   'chat',
   'desktop',
-  'switch_computer',
+  // Remote control: Local servers, Account devices.
+  'local_servers',
+  'account_devices',
   'about',
   // Agent: Models & keys, then what the agent uses and remembers.
   'models',
@@ -51,13 +53,15 @@ export function isSettingsSection(value: unknown): value is SettingsSection {
 
 /**
  * Pages that joined or split into others, by their old id, for a saved
- * section and a `/settings/<page>` link: Remote control (Devices), Secrets
- * (Models & keys); General, Extensions and Agent split into their pages,
- * each opening on its first (Appearance, Skills, Models & keys); Blocked
- * files is gone, so Tools opens.
+ * section and a `/settings/<page>` link: Secrets (Models & keys); General,
+ * Devices, Extensions and Agent split into their pages, each opening on its
+ * first (Appearance, Local servers, Skills, Models & keys), and the old
+ * Remote control page is Account devices; Blocked files is gone, so Tools
+ * opens.
  */
 export const MOVED_SECTIONS: Readonly<Record<string, SettingsSection>> = {
-  remote: 'switch_computer',
+  remote: 'account_devices',
+  switch_computer: 'local_servers',
   secrets: 'models',
   general: 'appearance',
   extensions: 'skills',

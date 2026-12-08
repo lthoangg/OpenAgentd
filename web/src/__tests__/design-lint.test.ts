@@ -113,7 +113,6 @@ const RULES: Rule[] = [
       'components/PlanReview/PlanCommentsViews.tsx': 2,
       'components/DesignFeedbackViews.tsx': 2,
       'components/AssistantTurnFooter.tsx': 2,
-      'components/AgentView/WaitingForLine.tsx': 2,
       'components/AgentView/UserBubble.tsx': 2,
       'components/AgentView/ForkDivider.tsx': 2,
       'components/AgentView/CommandReport.tsx': 1,

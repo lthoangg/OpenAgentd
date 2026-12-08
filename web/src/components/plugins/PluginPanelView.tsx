@@ -139,7 +139,7 @@ export function PluginPanelView({ plugin, panel, title, version = 0, mode = 'pan
   return (
     <div className="flex h-full min-h-0 flex-col">
       {error && (
-        <p role="alert" className="m-2 rounded-md border border-(--color-error) px-2 py-1 font-mono text-xs md:text-meta text-(--color-error)">
+        <p role="alert" className="m-2 rounded-control bg-(--color-error-subtle) px-2 py-1 font-mono text-xs md:text-meta text-(--color-error)">
           {`The ${title} panel could not load: ${error}`}
         </p>
       )}

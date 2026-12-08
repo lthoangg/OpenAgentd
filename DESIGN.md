@@ -335,7 +335,7 @@ components:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.on-surface}"
     typography: "{typography.code-md}"
-    rounded: "{rounded.sm}"
+    rounded: "{rounded.control}"
     padding: 12px
   dialog:
     backgroundColor: "{colors.bg-card}"

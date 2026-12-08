@@ -73,7 +73,7 @@ export function PlanCommentsCard({ block }: { block: PlanCommentsBlock }) {
             </span>
             <div className="min-w-0 flex-1">
               {comment.quote && (
-                <p className="line-clamp-2 border-l-2 border-(--color-border-strong) pl-1.5 leading-relaxed break-words text-(--color-text-muted)">
+                <p className="line-clamp-2 leading-relaxed break-words text-(--color-text-muted)">
                   {comment.quote.replace(/\s+/g, ' ')}
                 </p>
               )}

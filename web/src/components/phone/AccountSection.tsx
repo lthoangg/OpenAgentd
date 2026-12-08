@@ -86,7 +86,7 @@ function Notice({ status }: { status: PhoneCloudStatus }) {
 /** A request to join, for a phone that can add devices. */
 function PendingCard({ row, onReview }: { row: PendingRow; onReview: () => void }) {
   return (
-    <div data-pending-card="" className={cn('flex items-center gap-3 border-l-2 border-l-(--color-accent)', ROW_PAD)}>
+    <div data-pending-card="" className={cn('flex items-center gap-3', ROW_PAD)}>
       <span className="min-w-0 flex-1">
         <span className={cn('block', TEXT.label)}>{`A new ${kindNoun(row.kind)} wants to join`}</span>
         <span className={cn('mt-0.5 block truncate', TEXT.hint)}>{pendingLabel(row)}</span>

@@ -145,7 +145,7 @@ function ReviewFeedback({ feedback }: { feedback: string }) {
       {shown.map((comment, index) => (
         <div key={index} className="flex min-w-0 flex-col gap-0.5">
           {comment.quote && (
-            <span className="truncate border-l-2 border-(--color-border-strong) pl-1.5 text-xs leading-relaxed text-(--color-text-muted)">
+            <span className="truncate text-xs leading-relaxed text-(--color-text-muted)">
               {comment.quote.replace(/\s+/g, ' ')}
             </span>
           )}

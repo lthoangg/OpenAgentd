@@ -511,7 +511,7 @@ export function MCPAppResult({ mcpApp: latest, sessionId, toolCallId }: MCPAppRe
         </Button>
       </div>
       {error && (
-        <p className="rounded-md border border-(--color-error) px-2 py-1 font-mono text-xs md:text-meta text-(--color-error)">
+        <p className="rounded-control bg-(--color-error-subtle) px-2 py-1 font-mono text-xs md:text-meta text-(--color-error)">
           MCP app bridge error: {error}
         </p>
       )}

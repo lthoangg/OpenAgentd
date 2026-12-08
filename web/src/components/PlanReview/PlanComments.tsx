@@ -105,7 +105,7 @@ export function CommentComposer({
     // The chat composer's shape: the passage, the text, its actions inside.
     return (
       <ReviewPill {...overlay} role="group" aria-label="New comment">
-        <p className="mb-1.5 line-clamp-2 border-l-2 border-(--color-border-strong) pl-2 text-xs leading-relaxed text-(--color-text-muted) phone:text-subhead">
+        <p className="mb-1.5 line-clamp-2 text-xs leading-relaxed text-(--color-text-muted) phone:text-subhead">
           {quote}
         </p>
         <ReviewTextarea
@@ -140,7 +140,7 @@ export function CommentComposer({
       className="shadow-(--shadow-depth) absolute z-20 rounded-control border border-(--color-border-subtle) bg-(--bg-card) p-2"
       style={!anchor ? undefined : { top: anchor.top + 6, left: overlayLeft(anchor, width), width }}
     >
-      <p className="mb-1.5 line-clamp-2 border-l-2 border-(--color-border-strong) pl-2 text-xs leading-relaxed text-(--color-text-muted)">
+      <p className="mb-1.5 line-clamp-2 text-xs leading-relaxed text-(--color-text-muted)">
         {quote}
       </p>
       <Textarea
@@ -187,7 +187,7 @@ export function CommentList({
                   <button
                     type="button"
                     onClick={() => onShow(comment)}
-                    className="block w-full truncate border-l-2 border-(--color-border-strong) pl-1.5 text-left text-xs leading-relaxed text-(--color-text-muted) hover:text-(--color-text) focus-visible:outline-2 pointer-coarse:min-h-9"
+                    className="block w-full truncate text-left text-xs leading-relaxed text-(--color-text-muted) hover:text-(--color-text) focus-visible:outline-2 pointer-coarse:min-h-9"
                   >
                     {comment.quote}
                   </button>

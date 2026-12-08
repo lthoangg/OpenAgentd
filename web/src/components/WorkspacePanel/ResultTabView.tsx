@@ -55,9 +55,9 @@ import { DockLinesSkeleton } from './DockSkeleton'
 const NOW_CLASS: Record<GoalTone, string> = {
   active: 'bg-(--bg-key) text-(--color-text)',
   achieved: 'bg-(--color-success-subtle) text-(--accent-green-text)',
-  wait: 'border-(--accent-orange)/40 bg-(--accent-orange-soft) text-(--accent-orange-text)',
-  paused: 'border-(--color-border) bg-(--bg-card) text-(--color-text-2)',
-  blocked: 'border-(--color-error)/30 bg-(--color-error-subtle) text-(--color-error)',
+  wait: 'bg-(--accent-orange-soft) text-(--accent-orange-text)',
+  paused: 'bg-(--bg-key) text-(--color-text-2)',
+  blocked: 'bg-(--color-error-subtle) text-(--color-error)',
 }
 
 const NO_GOAL_BODY = 'Choose Approve and keep going on a plan and the agent works through it turn after turn until a check confirms its Done when. The result shows here.'
@@ -66,7 +66,7 @@ const SHOWN_FILES = 3
 
 function NowLine({ now }: { now: GoalNow }) {
   return (
-    <div role="status" data-goal-now={now.tone} className={cn('rounded-surface border px-3 py-2.5', NOW_CLASS[now.tone])}>
+    <div role="status" data-goal-now={now.tone} className={cn('rounded-surface px-3 py-2.5', NOW_CLASS[now.tone])}>
       <div className="min-w-0">
         <p className="text-sm font-semibold leading-snug">{now.text}</p>
         {now.note && <p className="mt-0.5 text-xs leading-relaxed text-(--color-text-2)">{now.note}</p>}

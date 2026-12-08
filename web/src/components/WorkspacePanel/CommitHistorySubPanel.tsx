@@ -280,7 +280,7 @@ const CommitRow = memo(function CommitRow({
       {isExpanded && (
         <div className="px-3 pb-2">
           {commit.body && (
-            <p className="max-h-32 scroll-y touch-pan-y whitespace-pre-wrap break-words border-l-2 border-(--color-border) py-0.5 pl-2 text-meta leading-relaxed text-(--color-text-2)">
+            <p className="max-h-32 scroll-y touch-pan-y whitespace-pre-wrap break-words text-meta leading-relaxed text-(--color-text-2)">
               {commit.body}
             </p>
           )}

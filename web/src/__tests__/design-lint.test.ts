@@ -94,6 +94,15 @@ const RULES: Rule[] = [
     allow: {},
   },
   {
+    name: 'side-bar',
+    why: 'a state or a quote is carried by words, colour and fills, never a coloured or grey bar down one side (rulebook → Fewer borders)',
+    pattern: /(?<![\w-])(?:[\w-]+:)*border-[lr]-(?:2|4|\[\d+px\])(?![\w-])/g,
+    allow: {
+      // The camera viewfinder's corner brackets.
+      'components/phone/QrScanOverlay.tsx': 4,
+    },
+  },
+  {
     name: 'strong-container-frame',
     why: 'a card, notice or attachment on the card fill or the wash has one border-subtle hairline; the stronger --color-border is for text fields (rulebook → Fewer borders)',
     pattern: /(?<![\w-])border border-\(--color-border\) (?:[\w-]+ )*?bg-\(--bg-(?:card|key)\)/g,

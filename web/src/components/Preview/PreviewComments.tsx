@@ -72,7 +72,7 @@ export function PreviewCommentComposer({
       className={cn('rounded-surface border border-(--color-border-subtle) bg-(--bg-card) p-2', anchor ? 'shadow-(--shadow-depth) absolute z-20' : 'm-2 max-w-md shrink-0')}
       style={anchor ? { top, left, width } : undefined}
     >
-      <p className="mb-1.5 truncate border-l-2 border-(--color-border-strong) pl-2 font-mono text-meta leading-relaxed text-(--color-text-subtle)">
+      <p className="mb-1.5 truncate font-mono text-meta leading-relaxed text-(--color-text-subtle)">
         {elementLabel(element)}
         {element.text ? ` ${element.text}` : ''}
       </p>

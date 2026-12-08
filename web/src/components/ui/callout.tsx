@@ -14,10 +14,10 @@ type Tone = 'neutral' | 'info' | 'success' | 'warning' | 'error'
 
 const TONE: Record<Tone, string> = {
   neutral: 'border-(--color-border-subtle) bg-(--bg-card) text-(--color-text-muted)',
-  info: 'border-(--color-border-subtle) bg-(--bg-key) text-(--color-text-2)',
-  success: 'border-(--color-success)/30 bg-(--color-success-subtle) text-(--accent-green-text)',
-  warning: 'border-(--color-warning)/30 bg-(--color-warning-subtle) text-(--accent-orange-text)',
-  error: 'border-(--color-error)/25 bg-(--color-error-subtle) text-(--color-error)',
+  info: 'border-transparent bg-(--bg-key) text-(--color-text-2)',
+  success: 'border-transparent bg-(--color-success-subtle) text-(--accent-green-text)',
+  warning: 'border-transparent bg-(--color-warning-subtle) text-(--accent-orange-text)',
+  error: 'border-transparent bg-(--color-error-subtle) text-(--color-error)',
 }
 
 const ICON: Record<Tone, typeof Info> = {

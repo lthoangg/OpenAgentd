@@ -32,7 +32,7 @@ import { failureToast } from '@/lib/failure-toast'
 import { useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { useQueryClient } from '@tanstack/react-query'
-import { ChevronRight, ExternalLink, FileText, MessageSquarePlus, MoreHorizontal, Pencil, Unlink } from 'lucide-react'
+import { ChevronRight, ExternalLink, FileText, MoreHorizontal, Pencil, Unlink } from 'lucide-react'
 import type { SessionPlan } from '@/api/types'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Chip } from '@/components/ui/chip'
@@ -658,7 +658,6 @@ export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPr
               }}
               aria-label="Comment on selection"
             >
-              <MessageSquarePlus size={12} aria-hidden="true" />
               Comment on selection
             </Button>
           </div>

@@ -23,7 +23,7 @@ import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { groupColor, groupColorHex, groupColorText, parseGroupColor, suggestedGroupColor } from '@/components/Sidebar/groupColor'
 import { Field } from '@/components/ui/field'
-import { ICON_SIZE, ICON_SIZE_INLINE, TEXT } from '@/components/settings/tokens'
+import { ICON_SIZE_INLINE, TEXT } from '@/components/settings/tokens'
 import { cn } from '@/lib/utils'
 import {
   useCreateWorkspaceGroupMutation,
@@ -352,7 +352,6 @@ export function WorkspaceGroupsSettings() {
           )}
           data-focus-ring="inset"
         >
-          <Plus size={ICON_SIZE} aria-hidden="true" />
           New group
         </button>
       )}

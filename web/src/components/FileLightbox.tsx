@@ -22,7 +22,7 @@ import {
   useCallback, useEffect, useLayoutEffect, useRef, useState,
 } from 'react'
 import { createPortal } from 'react-dom'
-import { ChevronLeft, ChevronRight, Download, ExternalLink, File } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Download, File } from 'lucide-react'
 import { haptic } from '@/lib/haptics'
 import { DURATIONS_S } from '@/lib/motion'
 import { cn } from '@/lib/utils'
@@ -254,7 +254,6 @@ export function FileLightboxPdf({ item }: { item: FileLightboxItem }) {
         className="flex shrink-0 items-center gap-1.5 text-xs text-(--color-text-muted) hover:text-(--color-text)"
         onClick={(e) => e.stopPropagation()}
       >
-        <ExternalLink size={12} />
         Open in new tab
       </a>
     </div>
@@ -374,7 +373,6 @@ export function FileLightboxGeneric({ item }: { item: FileLightboxItem }) {
             rel="noopener noreferrer"
             className="flex items-center gap-1.5 text-xs text-(--color-text-muted) hover:text-(--color-text)"
           >
-            <ExternalLink size={12} aria-hidden="true" />
             Open in new tab
           </a>
         }

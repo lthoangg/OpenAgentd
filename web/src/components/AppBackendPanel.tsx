@@ -31,7 +31,7 @@
  * back up to its session list, and a tap on a row uses it; ⋯ holds the rest.
  */
 import { Fragment, useEffect, useImperativeHandle, useReducer, useRef, useState, type ReactNode, type Ref } from 'react'
-import { ChevronRight, Info, Pencil, Plus, ScanQrCode, Trash2 } from 'lucide-react'
+import { ChevronRight, Info, Pencil, Trash2 } from 'lucide-react'
 import { cancelQrScan, canScanQr, scanQrCode } from '@/lib/qr-scan'
 import { QrScanOverlay } from '@/components/phone/QrScanOverlay'
 import { parseConnectLink } from '@/lib/connect-link'
@@ -722,12 +722,10 @@ export function AppBackendPanel({ active, prefill = null, accountRows = null, fo
           <div className={cn(ROW_PAD, 'flex flex-wrap items-center gap-1')}>
             {footerActions}
             <Button ref={addButtonRef} type="button" variant="quiet" size="sm" onClick={openAdd} disabled={pending}>
-              <Plus size={ICON_SIZE_INLINE} aria-hidden="true" />
               Add a computer by address
             </Button>
             {canScanQr() && (
               <Button type="button" variant="quiet" size="sm" onClick={() => { if (onScanQr) onScanQr(); else void scanConnectCode() }} disabled={pending || (!loaded && !onScanQr)}>
-                <ScanQrCode size={ICON_SIZE_INLINE} aria-hidden="true" />
                 Scan QR code
               </Button>
             )}
@@ -799,7 +797,6 @@ export function AppBackendPanel({ active, prefill = null, accountRows = null, fo
                 Remove…
               </Button>
               <Button type="button" variant="secondary" size="sm" onClick={() => { setDetailsOpen(false); openEdit(detailsSaved, detailsSavedActive) }} disabled={pending}>
-                <Pencil size={ICON_SIZE_INLINE} aria-hidden="true" />
                 Edit
               </Button>
             </div>

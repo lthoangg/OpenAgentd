@@ -1,6 +1,6 @@
 import { useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, memo } from 'react'
 import { useCopyFeedback } from '@/hooks/use-copy-feedback'
-import { ArrowUpRight, Check, ChevronDown, ChevronRight, ChevronUp, Copy, Pencil, Undo2 } from 'lucide-react'
+import { Check, ChevronDown, ChevronRight, ChevronUp, Copy, Pencil, Undo2 } from 'lucide-react'
 import { ActionSheet, type ActionSheetItem } from '@/components/ui/action-sheet'
 import { useIsPhone } from '@/hooks/use-is-phone'
 import { useLongPress } from '@/hooks/use-long-press'
@@ -151,7 +151,6 @@ function SourceChip({ label, title, ariaLabel, onOpen, dataAttr }: {
       {...marker}
     >
       {label}
-      <ArrowUpRight size={12} aria-hidden="true" className="shrink-0" />
     </button>
   )
 }
@@ -488,7 +487,6 @@ export const UserBubble = memo(function UserBubble({ content, timestamp, attachm
         aria-label={`Open the replying chat in ${reply.workspaceName}`}
       >
         {fromAgent}
-        <ArrowUpRight size={12} aria-hidden="true" />
       </button>
     ) : null
     return (

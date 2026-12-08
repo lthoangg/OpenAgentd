@@ -1,6 +1,6 @@
 import { memo, useMemo, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { ArrowUpRight, ChevronDown, ChevronUp, Paperclip, Pencil } from 'lucide-react'
+import { ChevronDown, ChevronUp, Paperclip, Pencil } from 'lucide-react'
 import { useIsPhone } from '@/hooks/use-is-phone'
 import { Button } from '@/components/ui/button'
 import { CloseButton } from '@/components/ui/close-button'
@@ -107,7 +107,6 @@ function QueuedSenderChip({ sender }: { sender: QueuedSender }) {
     >
       <span className="shrink-0">From</span>
       <span className="min-w-0 truncate font-mono font-semibold text-(--color-text)">{sender.workspaceName}</span>
-      <ArrowUpRight size={12} aria-hidden="true" className="shrink-0" />
     </button>
   )
 }

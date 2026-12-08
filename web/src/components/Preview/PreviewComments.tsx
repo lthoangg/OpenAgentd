@@ -3,7 +3,7 @@
  * element and the numbered list with **Send to agent**.
  */
 import { useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
-import { ChevronDown, ChevronUp, Pencil, Send } from 'lucide-react'
+import { ChevronDown, ChevronUp, Pencil } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { CloseButton } from '@/components/ui/close-button'
 import { Textarea } from '@/components/ui/textarea'
@@ -150,7 +150,6 @@ export function PreviewCommentList({
           </Button>
         )}
         <Button type="button" variant="primary" size="xs" className="gap-1 pointer-coarse:h-9" onClick={onSend}>
-          <Send size={12} aria-hidden="true" />
           Send to agent ({comments.length})
         </Button>
       </div>

@@ -10,7 +10,8 @@
 import { memo, useCallback, useId, useMemo, useState, type ReactNode } from 'react'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { useCopyFeedback } from '@/hooks/use-copy-feedback'
-import { Check, Copy, FileDiff, type LucideIcon } from 'lucide-react'
+import { Check, Copy, type LucideIcon } from 'lucide-react'
+import { plural } from '@/lib/plural'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Collapsible } from '@/components/ui/collapsible'
 import { Term } from '@/components/ui/term'
@@ -199,8 +200,7 @@ export const AssistantTurnFooter = memo(function AssistantTurnFooter({
               onClick={(event) => (filesFold.open ? filesFold.close(event.currentTarget) : filesFold.setOpen(true))}
               className={FILES_CLASS}
             >
-              <FileDiff size={13} aria-hidden="true" />
-              <span className="font-mono tabular-nums">{changedFiles.length}</span>
+              <span className="tabular-nums">{plural(changedFiles.length, 'file')}</span>
               {(additions > 0 || deletions > 0) && (
                 <span className="flex items-center gap-1 font-mono tabular-nums">
                   {additions > 0 && <span className="text-(--color-diff-add-text)">+{additions}</span>}

@@ -6,12 +6,7 @@
  * edits asks first. A phone edits a page full screen, with Save in its bar.
  */
 import { useState, useEffect, useReducer, useRef } from 'react'
-import {
-  Brain,
-  FileText,
-  Plus,
-  RefreshCw,
-} from 'lucide-react'
+import { Brain, FileText } from 'lucide-react'
 
 import {
   useMemoryTreeQuery,
@@ -36,7 +31,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { ICON_SIZE_INLINE } from '@/components/settings/tokens'
 import { Callout } from '@/components/ui/callout'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
@@ -254,7 +248,6 @@ export function MemorySettingsPage() {
       draft={draft}
       actions={
         <Button variant="secondary" size="sm" onClick={handleRunLint} pending={linting}>
-          {!linting && <RefreshCw size={ICON_SIZE_INLINE} className="shrink-0" aria-hidden="true" />}
           {linting ? 'Checking…' : 'Check links'}
         </Button>
       }
@@ -301,7 +294,6 @@ export function MemorySettingsPage() {
               Pages <span className="tabular-nums">{treeData?.pages.length ?? 0}</span>
             </span>
             <Button variant="quiet" size="sm" onClick={() => move({ type: 'new_page' })}>
-              <Plus size={12} aria-hidden="true" />
               New page
             </Button>
           </div>
@@ -322,7 +314,6 @@ export function MemorySettingsPage() {
                 title="No memory pages yet"
                 action={(
                   <Button variant="secondary" size="sm" onClick={() => move({ type: 'new_page' })}>
-                    <Plus size={12} aria-hidden="true" />
                     Create page
                   </Button>
                 )}

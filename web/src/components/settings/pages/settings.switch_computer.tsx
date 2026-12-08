@@ -17,7 +17,7 @@
  * The sidebar foot and ⌘K → Switch computer show the same list of computers.
  */
 import { useState, type ReactNode } from 'react'
-import { ChevronRight, Plus } from 'lucide-react'
+import { ChevronRight } from 'lucide-react'
 
 import { isPhoneCloudShell } from '@/api/phone-cloud'
 import { AppBackendPanel } from '@/components/AppBackendPanel'
@@ -28,7 +28,6 @@ import { AccountSheet } from '@/components/phone/AccountSheet'
 import { SettingsPage } from '@/components/settings/SettingsPage'
 import { DEVICES_PAGE, FEATURE_NAME } from '@/components/settings/pages/remote-copy'
 import { RemoteControlSection, type RemoteControlParts } from '@/components/settings/pages/settings.remote'
-import { ICON_SIZE_INLINE } from '@/components/settings/tokens'
 import { Button } from '@/components/ui/button'
 import { PanelRow } from '@/components/ui/panel-row'
 import { PanelSection } from '@/components/ui/panel-section'
@@ -94,7 +93,6 @@ export function SwitchComputerSettingsPage() {
         accountRows={<>{accountRows}{parts?.rows}</>}
         footerActions={parts?.addDevice ? (
           <Button type="button" variant="quiet" size="sm" onClick={parts.addDevice}>
-            <Plus size={ICON_SIZE_INLINE} aria-hidden="true" />
             Add a device
           </Button>
         ) : null}

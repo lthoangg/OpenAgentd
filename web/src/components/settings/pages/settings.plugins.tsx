@@ -9,7 +9,7 @@
  * backend log — load errors, and v2 Python plugins that v3 does not run.
  */
 import { Fragment, useEffect, useId, useState, type ReactNode } from 'react'
-import { Puzzle, RefreshCw } from 'lucide-react'
+import { Puzzle } from 'lucide-react'
 
 import type {
   PluginBundle,
@@ -41,7 +41,7 @@ import { SettingsListSkeleton, SettingsLoadError, SettingsPage } from '@/compone
 import { PluginSettingsForm } from '@/components/settings/PluginSettingsForm'
 import { PluginPanelView } from '@/components/plugins/PluginPanelView'
 import { usePluginContributionsQuery } from '@/queries/usePluginContributionsQuery'
-import { ICON_SIZE_INLINE, TEXT } from '@/components/settings/tokens'
+import { TEXT } from '@/components/settings/tokens'
 import { commandLine } from '@/utils/command-line'
 import { failureToast } from '@/lib/failure-toast'
 import { cn } from '@/lib/utils'
@@ -421,7 +421,6 @@ export function PluginsSettingsPage() {
           <TooltipTrigger
             render={
               <Button variant="secondary" size="sm" onClick={() => void handleReload()} pending={reload.isPending}>
-                {!reload.isPending && <RefreshCw size={ICON_SIZE_INLINE} className="shrink-0" aria-hidden="true" />}
                 {reload.isPending ? 'Reloading…' : 'Reload'}
               </Button>
             }

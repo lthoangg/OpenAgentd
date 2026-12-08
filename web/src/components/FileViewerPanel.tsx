@@ -8,7 +8,7 @@ import { useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { useCopyFeedback } from '@/hooks/use-copy-feedback'
 import { FileLightbox } from './LazyFileLightbox'
-import { Check, Copy, Download, ExternalLink, FileHeadphone, FileText, Loader2 } from 'lucide-react'
+import { Check, Copy, FileHeadphone, FileText, Loader2 } from 'lucide-react'
 import { codingWorkspaceFileUrl } from '@/api/client'
 import { downloadWorkspaceFile } from '@/lib/workspace-download'
 import { cn } from '@/lib/utils'
@@ -211,10 +211,10 @@ function BinaryPreview({ workspace, file }: { workspace: string; file: Workspace
       action={
         <div className="flex items-center gap-2">
           <a href={url} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: 'primary', size: 'sm' })}>
-            <ExternalLink size={12} aria-hidden="true" /> Open in new tab
+            Open in new tab
           </a>
           <Button type="button" size="sm" onClick={() => void downloadWorkspaceFile(workspace, file)}>
-            <Download size={12} aria-hidden="true" /> Download
+            Download
           </Button>
         </div>
       }

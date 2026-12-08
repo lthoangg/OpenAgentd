@@ -8,7 +8,7 @@
  * user has trusted it ("Let agents work in …?").
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { CornerLeftUp, Folder } from 'lucide-react'
+import { Folder } from 'lucide-react'
 import { workspaceLabel } from '@/utils/workspace'
 import { Button } from '@/components/ui/button'
 import { LIST_ROW_GEOMETRY, listRowSurface, listRowText } from '@/components/ui/list-row'
@@ -235,7 +235,6 @@ export function OpenWorkspaceDialog({
                     className={cn(LIST_ROW_GEOMETRY, listRowSurface(), listRowText())}
                     onClick={() => browse(parentPath)}
                   >
-                    <CornerLeftUp size={12} className="shrink-0" aria-hidden="true" />
                     <span className="min-w-0 truncate">Up one folder</span>
                   </button>
                 )}

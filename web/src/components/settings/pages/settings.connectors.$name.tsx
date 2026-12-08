@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react'
-import { RotateCw } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { formatFullDateTime } from '@/utils/format'
 
@@ -452,7 +451,6 @@ function RestartCard({
           onClick={onRestart} disabled={!enabled} pending={pending}
           aria-label={pending ? 'Restarting' : 'Restart connector'}
         >
-          {!pending && <RotateCw size={12} aria-hidden="true" />}
           {pending ? 'Restarting…' : 'Restart'}
         </Button>
       </PanelRow>

@@ -1,7 +1,6 @@
 import { failureToast } from '@/lib/failure-toast'
 import { useMemo, useReducer, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { ExternalLink, ShieldCheck } from 'lucide-react'
 
 import type { ProviderInfo, ProvidersListBody } from '@/api/client'
 import { Button } from '@/components/ui/button'
@@ -442,7 +441,7 @@ export function ProviderCard({ provider, defaultExpanded = true }: { provider: P
               variant="quiet"
               onClick={() => void openExternalUrl(provider.docs_url)}
             >
-              Docs <ExternalLink size={12} aria-hidden="true" className="ml-1" />
+              Docs
             </Button>
           )}
         </div>
@@ -551,7 +550,6 @@ export function ProviderCard({ provider, defaultExpanded = true }: { provider: P
         <div className="flex flex-wrap items-center gap-2 sm:justify-end">
           {hasStoredAccounts ? (
             <Button type="button" size="sm" className="w-full sm:w-auto" onClick={() => setOauthTarget({})}>
-              <ShieldCheck size={12} aria-hidden="true" className="mr-1.5" />
               Add account
             </Button>
           ) : hasSavedCredentials ? (
@@ -562,7 +560,6 @@ export function ProviderCard({ provider, defaultExpanded = true }: { provider: P
                 className="w-full sm:w-auto"
                 onClick={() => setOauthTarget({})}
               >
-                <ShieldCheck size={12} aria-hidden="true" className="mr-1.5" />
                 Reconnect
               </Button>
               <Button
@@ -591,7 +588,6 @@ export function ProviderCard({ provider, defaultExpanded = true }: { provider: P
               className="w-full sm:w-auto"
               onClick={() => setOauthTarget({})}
             >
-              <ShieldCheck size={12} aria-hidden="true" className="mr-1.5" />
               Connect
             </Button>
           )}
@@ -690,7 +686,6 @@ export function ProviderCard({ provider, defaultExpanded = true }: { provider: P
                           onClick={() => void openExternalUrl(credential.help_url!)}
                         >
                           Open<span className="sr-only"> where to get the {credential.label}</span>
-                          <ExternalLink size={12} aria-hidden="true" />
                         </button>
                       </>
                     )}

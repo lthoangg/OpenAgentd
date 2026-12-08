@@ -16,7 +16,6 @@
  */
 import { useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { RotateCcw, Save } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
@@ -100,7 +99,6 @@ export function SaveBar({
             onClick={() => setConfirmDiscard(true)}
             disabled={draft.isSaving}
           >
-            <RotateCcw size={12} aria-hidden="true" />
             Discard…
           </Button>
           <Tooltip>
@@ -113,7 +111,6 @@ export function SaveBar({
                   disabled={!draft.canSave}
                   pending={draft.isSaving}
                 >
-                  {!draft.isSaving && <Save size={12} aria-hidden="true" />}
                   {draft.isSaving ? 'Saving…' : saveLabel}
                 </Button>
               }

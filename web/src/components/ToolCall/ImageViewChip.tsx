@@ -1,6 +1,5 @@
 import { useContext } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Image } from 'lucide-react'
 
 import { FileRefContext, type FileRefOpener } from '../FileRefLink'
 import { WORKSPACE_FILES_STALE_MS, workspaceFileListQueryOptions } from '@/queries/workspace-files'
@@ -29,7 +28,6 @@ function ListedImageChip({ opener, workspace, path }: { opener: FileRefOpener; w
   if (!listed) return null
   return (
     <button type="button" onClick={() => opener.open({ path })} title={`Open ${path} in the panel`} className={TOOL_CHIP_CLASS}>
-      <Image size={12} aria-hidden="true" />
       View image
     </button>
   )

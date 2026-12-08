@@ -30,7 +30,6 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
-import { MessageSquarePlus } from 'lucide-react'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { useKeyboardOpen } from '@/hooks/use-keyboard-open'
 import { useTouchFirst } from '@/hooks/use-touch-first'
@@ -391,7 +390,6 @@ export function TerminalView({ sessionId }: TerminalViewProps) {
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={addToChat}
               >
-                <MessageSquarePlus size={14} aria-hidden="true" />
                 Add to chat
               </Button>
             )}

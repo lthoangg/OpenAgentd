@@ -20,7 +20,7 @@
  */
 
 import { useContext, useEffect, useId, useRef, useState, useMemo, useCallback, memo } from 'react'
-import { FileText, GitBranch, SquareTerminal } from 'lucide-react'
+import { FileText, GitBranch } from 'lucide-react'
 import { previewsAvailable } from '@/api/preview'
 import { APP_EVENTS, dispatchAppEvent } from '@/lib/app-events'
 import { ToolResult } from '../ToolResult'
@@ -428,7 +428,6 @@ export const ToolCall = memo(function ToolCall({ name, args, done, liveOutput, r
             className={TOOL_CHIP_CLASS}
             aria-label={`Open output of command ${commandOutputNumber}`}
           >
-            <SquareTerminal size={12} aria-hidden="true" />
             Open output
           </button>
         )}

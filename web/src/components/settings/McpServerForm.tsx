@@ -16,7 +16,7 @@
  */
 import { useEffect } from 'react'
 import { useForm } from '@tanstack/react-form'
-import { Plus, Trash2 } from 'lucide-react'
+import { Trash2 } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -374,7 +374,6 @@ function PairListField({
           disabled={disabled}
           aria-label={`Add ${label.toLowerCase()}`}
         >
-          <Plus size={12} aria-hidden="true" />
           Add
         </Button>
       </div>

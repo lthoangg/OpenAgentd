@@ -4,7 +4,6 @@
  * highlights that keep each commented passage marked in the plan.
  */
 import { useEffect, useLayoutEffect, useRef, type KeyboardEvent, type RefObject } from 'react'
-import { MessageSquarePlus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { CloseButton } from '@/components/ui/close-button'
 import { Textarea } from '@/components/ui/textarea'
@@ -43,7 +42,6 @@ export function CommentButton({ selection, onComment }: { selection: PlanSelecti
       style={{ top: selection.top + 6, left: overlayLeft(selection, COMMENT_BUTTON_WIDTH) }}
       aria-label="Comment on selection"
     >
-      <MessageSquarePlus size={12} aria-hidden="true" />
       Comment
     </Button>
   )

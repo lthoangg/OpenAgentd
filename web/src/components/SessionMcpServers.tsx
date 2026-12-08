@@ -19,7 +19,6 @@
  * approves them (Allow), so their row offers Allow or Revoke instead of a
  * switch; one replaces the agent's server of the same name here.
  */
-import { Plus } from 'lucide-react'
 import type { ReactNode } from 'react'
 
 import type { ConnectorIconData, ServerStatus } from '@/api/client'
@@ -418,7 +417,6 @@ export function SessionMcpServers({ agentServers, workspace = null, onServersCha
         </div>
         {body}
         <button type="button" className={cn(MENU_ITEM_CLASS, 'text-(--color-text-muted)')} onClick={() => openSettings('connectors')}>
-          <Plus size={14} aria-hidden="true" />
           Add a connector
         </button>
       </section>

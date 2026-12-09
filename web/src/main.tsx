@@ -24,8 +24,8 @@ installSessionReadSync()
 installAndroidBackButton()
 if (!backgroundSuspendsSockets()) enableSharedStreams()
 
-// Animation features stay out of the startup bundle (`lib/motion-features`).
-const loadMotionFeatures = () => import('./lib/motion-features').then((module) => module.default)
+// Animation features stay out of the startup bundle (`motion-features.ts`).
+const loadMotionFeatures = () => import('./motion-features').then((module) => module.default)
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

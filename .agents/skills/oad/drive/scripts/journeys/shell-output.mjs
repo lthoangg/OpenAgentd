@@ -44,7 +44,11 @@ export default async function shellOutput({ page, expect, step, newSessionInDemo
   })
 
   await step("the file path in the output opens the file", async () => {
-    await terminal.getByRole("button", { name: "greeting.ts:1", exact: true }).click()
+    const ref = terminal.getByRole("button", { name: "greeting.ts:1", exact: true })
+    // Inline, so a long path wraps with the text instead of moving to a
+    // centred box of its own (as a <button>, an inline-block, did).
+    expect(await ref.evaluate((el) => getComputedStyle(el).display)).toBe("inline")
+    await ref.click()
     const panel = page.getByRole("complementary", { name: "Canvas" })
     await expect(panel).toBeVisible()
     await expect(panel.getByText('export const greeting', { exact: false }).first()).toBeVisible()

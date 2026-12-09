@@ -229,7 +229,7 @@ export function TextPreview({
       const isInside = containerRef.current?.contains(target)
 
       // If clicking a button inside our container, keep the selection
-      if (isInside && target.closest('button')) {
+      if (isInside && target.closest('button, [role="button"]')) {
         return
       }
 

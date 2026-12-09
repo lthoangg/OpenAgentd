@@ -41,7 +41,12 @@ function refTitle(ref: FileRef): string {
   return ref.endLine ? `Open ${ref.path} at lines ${ref.line}-${ref.endLine}` : `Open ${ref.path} at line ${ref.line}`
 }
 
-/** A button that opens ``fileRef``; its text stays its accessible name. */
+/**
+ * A button that opens ``fileRef``; its text stays its accessible name. It is
+ * a ``span`` with the button role, not a ``<button>``: a button lays out as an
+ * inline-block, so a long path wrapping inside one became a centred box on
+ * lines of its own instead of flowing with the text around it.
+ */
 export function FileRefButton({ fileRef, opener, className, children }: {
   fileRef: FileRef
   opener: FileRefOpener
@@ -49,15 +54,21 @@ export function FileRefButton({ fileRef, opener, className, children }: {
   children: ReactNode
 }) {
   return (
-    <button
-      type="button"
+    <span
+      role="button"
+      tabIndex={0}
       data-file-ref=""
       title={refTitle(fileRef)}
       onClick={() => opener.open(fileRef)}
+      onKeyDown={(event) => {
+        if (event.key !== 'Enter' && event.key !== ' ') return
+        event.preventDefault()
+        opener.open(fileRef)
+      }}
       className={className ? `${REF_CLASS} ${className}` : REF_CLASS}
     >
       {children}
-    </button>
+    </span>
   )
 }
 

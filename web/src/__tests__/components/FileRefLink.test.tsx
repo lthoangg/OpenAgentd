@@ -38,6 +38,19 @@ describe('LinkifiedText', () => {
     expect(screen.getByRole('button', { name: 'package.json' })).toBeTruthy()
   })
 
+  it('keeps a reference inline in the text, so a long path wraps with it', () => {
+    // A <button> lays out as an inline-block: a long path wrapping inside it
+    // became a centred box on lines of its own.
+    const files = opener()
+    renderWithFiles(files, <pre><LinkifiedText text="at /x src/a/very/long/path.ts: replacing" /></pre>)
+    const ref = screen.getByRole('button', { name: 'src/a/very/long/path.ts' })
+    expect(ref.tagName).toBe('SPAN')
+    expect(ref.tabIndex).toBe(0)
+    fireEvent.keyDown(ref, { key: 'Enter' })
+    fireEvent.keyDown(ref, { key: ' ' })
+    expect(files.open).toHaveBeenCalledTimes(2)
+  })
+
   it('stays plain text where nothing can open files', () => {
     render(<LinkifiedText text="src/a.ts:12" />)
     expect(screen.queryByRole('button')).toBeNull()

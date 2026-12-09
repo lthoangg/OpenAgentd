@@ -52,9 +52,11 @@ import { useToastStore } from '@/stores/useToastStore'
 import { LoadError } from '@/components/ui/load-error'
 import { DockLinesSkeleton } from './DockSkeleton'
 
+// A met goal is green once, on its Met chip; the Now line says how it ended
+// in ink, as Done does everywhere (design/rulebook.md → Status).
 const NOW_CLASS: Record<GoalTone, string> = {
   active: 'bg-(--bg-key) text-(--color-text)',
-  achieved: 'bg-(--color-success-subtle) text-(--accent-green-text)',
+  achieved: 'bg-(--bg-key) text-(--color-text)',
   wait: 'bg-(--accent-orange-soft) text-(--accent-orange-text)',
   paused: 'bg-(--bg-key) text-(--color-text-2)',
   blocked: 'bg-(--color-error-subtle) text-(--color-error)',

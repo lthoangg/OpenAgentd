@@ -50,6 +50,11 @@ const MAX_ALIASES: usize = 32;
 const IDLE_NO_CLIENTS: Duration = Duration::from_secs(120);
 const IDLE_MAX: Duration = Duration::from_secs(30 * 60);
 const SWEEP_EVERY: Duration = Duration::from_secs(30);
+/// A watcher that failed to start is tried again on a touch this long
+/// after the failure, doubling per failure up to [`RETRY_AFTER_MAX`]: a
+/// watch limit can be raised, and a big walk is not repeated on every read.
+const RETRY_AFTER_FIRST_FAILURE: Duration = Duration::from_millis(if cfg!(test) { 20 } else { 10_000 });
+const RETRY_AFTER_MAX: Duration = Duration::from_secs(10 * 60);
 /// How long a gitignored directory's "too big to list" verdict is trusted.
 const BIG_DIR_TTL: Duration = Duration::from_secs(30);
 
@@ -322,7 +327,7 @@ fn new_ctx(root: PathBuf, backend: Backend) -> Arc<Ctx> {
 #[cfg(test)]
 pub(crate) fn watch_without_events(root: &Path) -> PathBuf {
     let root = dunce::canonicalize(root).unwrap();
-    let entry = Entry { ctx: Some(new_ctx(root.clone(), Backend::Recursive)), _watcher: None, last_touch: Instant::now() };
+    let entry = Entry { watch: Watch::Running { ctx: new_ctx(root.clone(), Backend::Recursive), _watcher: None }, last_touch: Instant::now() };
     registry().lock().unwrap().insert(root.clone(), entry);
     root
 }
@@ -431,11 +436,90 @@ fn run(rx: Receiver<Msg>, ctx: Arc<Ctx>, watcher: Weak<Mutex<Box<dyn Watcher + S
 
 // ── registry ────────────────────────────────────────────────────────────────
 
+/// One workspace's watcher: starting on its own thread, running, or failed
+/// and due a retry on a later touch. Starts are numbered: a start that
+/// finishes after its entry was evicted, or after a newer start began, is
+/// dropped rather than written into the entry that replaced it.
+enum Watch {
+    Starting {
+        attempt: u64,
+        failures: u32,
+    },
+    /// `watcher` is `None` only for a test's entry with no OS watcher.
+    Running {
+        ctx: Arc<Ctx>,
+        _watcher: Option<SharedWatcher>,
+    },
+    Failed {
+        at: Instant,
+        failures: u32,
+    },
+}
+
+enum WatchEvent {
+    Started { attempt: u64, ctx: Arc<Ctx>, watcher: SharedWatcher },
+    StartFailed { attempt: u64, at: Instant },
+    Retry { attempt: u64, now: Instant },
+}
+
+/// How long after its `failures`-th failure a start is tried again.
+fn retry_after(failures: u32) -> Duration {
+    RETRY_AFTER_FIRST_FAILURE.saturating_mul(1 << failures.saturating_sub(1).min(16)).min(RETRY_AFTER_MAX)
+}
+
+impl appv3_core::machine::Machine for Watch {
+    const NAME: &'static str = "fs_watch";
+    const TRANSITIONS: &'static [(&'static str, &'static str, &'static str)] =
+        &[("starting", "started", "running"), ("starting", "start_failed", "failed"), ("failed", "retry", "starting")];
+    type State = Watch;
+    type Event = WatchEvent;
+    fn state_kind(s: &Watch) -> &'static str {
+        match s {
+            Watch::Starting { .. } => "starting",
+            Watch::Running { .. } => "running",
+            Watch::Failed { .. } => "failed",
+        }
+    }
+    fn event_kind(e: &WatchEvent) -> &'static str {
+        match e {
+            WatchEvent::Started { .. } => "started",
+            WatchEvent::StartFailed { .. } => "start_failed",
+            WatchEvent::Retry { .. } => "retry",
+        }
+    }
+    /// A start's result lands only on its own attempt; a retry only once
+    /// the backoff after the last failure has passed.
+    fn step(s: &Watch, e: &WatchEvent) -> Option<Watch> {
+        match (s, e) {
+            (Watch::Starting { attempt, .. }, WatchEvent::Started { attempt: a, ctx, watcher }) if a == attempt => {
+                Some(Watch::Running { ctx: ctx.clone(), _watcher: Some(watcher.clone()) })
+            }
+            (Watch::Starting { attempt, failures }, WatchEvent::StartFailed { attempt: a, at }) if a == attempt => Some(Watch::Failed { at: *at, failures: failures + 1 }),
+            (Watch::Failed { at, failures }, WatchEvent::Retry { attempt, now }) if now.saturating_duration_since(*at) >= retry_after(*failures) => {
+                Some(Watch::Starting { attempt: *attempt, failures: *failures })
+            }
+            _ => None,
+        }
+    }
+}
+
 struct Entry {
-    ctx: Option<Arc<Ctx>>,
-    /// Kept only to own the watcher; `None` while starting or after a failure.
-    _watcher: Option<SharedWatcher>,
+    watch: Watch,
     last_touch: Instant,
+}
+
+impl Entry {
+    fn ctx(&self) -> Option<&Arc<Ctx>> {
+        match &self.watch {
+            Watch::Running { ctx, .. } => Some(ctx),
+            _ => None,
+        }
+    }
+}
+
+fn next_attempt() -> u64 {
+    static NEXT: AtomicU64 = AtomicU64::new(1);
+    NEXT.fetch_add(1, Ordering::Relaxed)
 }
 
 fn registry() -> &'static Mutex<HashMap<PathBuf, Entry>> {
@@ -481,7 +565,7 @@ fn next_generation() -> u64 {
 /// directories unwatched. `.git/index` is not watched (see [`classify`]).
 pub fn generation(root: &Path) -> Option<u64> {
     let reg = registry().lock().unwrap();
-    let ctx = reg.get(root)?.ctx.as_ref()?;
+    let ctx = reg.get(root)?.ctx()?;
     if matches!(ctx.backend, Backend::Poll(_)) || ctx.limit_warned.load(Ordering::Relaxed) {
         return None;
     }
@@ -499,41 +583,76 @@ pub fn touch_session(root: &Path, session_id: &str) {
 }
 
 fn touch(root: &Path, alias: Option<&str>, session: Option<&str>) {
+    touch_with(root, alias, session, start);
+}
+
+type Starter = fn(PathBuf, Backend) -> notify::Result<(Arc<Ctx>, SharedWatcher)>;
+
+fn touch_with(root: &Path, alias: Option<&str>, session: Option<&str>, start: Starter) {
     let Ok(root) = dunce::canonicalize(root) else { return };
     if !root.is_dir() {
         return;
     }
     let mut reg = registry().lock().unwrap();
+    let now = Instant::now();
+    let attempt = next_attempt();
     if let Some(e) = reg.get_mut(&root) {
-        e.last_touch = Instant::now();
-        if let Some(ctx) = &e.ctx {
+        e.last_touch = now;
+        if let Some(ctx) = e.ctx() {
             remember(&ctx.aliases, alias);
             remember(&ctx.sessions, session);
+            return;
         }
-        // Still starting, or failed to start: retried only after the idle sweep.
-        return;
-    }
-    let Some(backend) = backend_for(&root) else { return };
-    if reg.len() >= MAX_WATCHED_WORKSPACES {
-        if let Some(oldest) = reg.iter().min_by_key(|(_, e)| e.last_touch).map(|(k, _)| k.clone()) {
-            reg.remove(&oldest);
+        // Starting: its own thread finishes it. Failed: start again once
+        // the backoff has passed.
+        let Some(next) = <Watch as appv3_core::machine::Machine>::step(&e.watch, &WatchEvent::Retry { attempt, now }) else { return };
+        let Some(backend) = backend_for(&root) else { return };
+        e.watch = next;
+        drop(reg);
+        spawn_start(root, backend, attempt, alias, session, start);
+    } else {
+        let Some(backend) = backend_for(&root) else { return };
+        if reg.len() >= MAX_WATCHED_WORKSPACES {
+            if let Some(oldest) = reg.iter().min_by_key(|(_, e)| e.last_touch).map(|(k, _)| k.clone()) {
+                reg.remove(&oldest);
+            }
         }
+        reg.insert(root.clone(), Entry { watch: Watch::Starting { attempt, failures: 0 }, last_touch: now });
+        drop(reg);
+        spawn_start(root, backend, attempt, alias, session, start);
     }
-    reg.insert(root.clone(), Entry { ctx: None, _watcher: None, last_touch: Instant::now() });
-    drop(reg);
+}
+
+/// Start `root`'s watcher on its own thread as `attempt`.
+fn spawn_start(root: PathBuf, backend: Backend, attempt: u64, alias: Option<&str>, session: Option<&str>, start: Starter) {
     let (alias, session) = (alias.map(String::from), session.map(String::from));
+    let thread_root = root.clone();
     // The per-directory walk can take a moment on big trees: never on the request path.
-    let _ = std::thread::Builder::new().name("oad-fs-watch-start".into()).spawn(move || match start(root.clone(), backend) {
+    let spawned = std::thread::Builder::new().name("oad-fs-watch-start".into()).spawn(move || match start(thread_root.clone(), backend) {
         Ok((ctx, watcher)) => {
             remember(&ctx.aliases, alias.as_deref());
             remember(&ctx.sessions, session.as_deref());
-            if let Some(e) = registry().lock().unwrap().get_mut(&root) {
-                e.ctx = Some(ctx);
-                e._watcher = Some(watcher);
-            }
+            settle(&thread_root, WatchEvent::Started { attempt, ctx, watcher });
         }
-        Err(e) => tracing::warn!("fs_watch_unavailable workspace={} backend={:?} err={}", root.display(), backend, e),
+        Err(e) => {
+            tracing::warn!("fs_watch_unavailable workspace={} backend={:?} err={}", thread_root.display(), backend, e);
+            settle(&thread_root, WatchEvent::StartFailed { attempt, at: Instant::now() });
+        }
     });
+    if let Err(e) = spawned {
+        tracing::warn!("fs_watch_unavailable workspace={} err={}", root.display(), e);
+        settle(&root, WatchEvent::StartFailed { attempt, at: Instant::now() });
+    }
+}
+
+/// Land a start's result on `root`'s entry, if that entry is still waiting
+/// on this attempt; otherwise the result (and its watcher) is dropped.
+fn settle(root: &Path, event: WatchEvent) {
+    let mut reg = registry().lock().unwrap();
+    let Some(e) = reg.get_mut(root) else { return };
+    if let Some(next) = <Watch as appv3_core::machine::Machine>::step(&e.watch, &event) {
+        e.watch = next;
+    }
 }
 
 #[cfg(test)]
@@ -572,6 +691,83 @@ mod tests {
         assert_eq!(mount_fstype(mounts, Path::new("/mnt/nfs/p")).as_deref(), Some("nfs4"));
         assert_eq!(mount_fstype(mounts, Path::new("/mnt/c/Users/p")).as_deref(), Some("drvfs"));
         assert_eq!(mount_fstype(mounts, Path::new("/mnt/my share/p")).as_deref(), Some("cifs"));
+    }
+
+    /// Fails the first start of each root, then starts with no OS watcher.
+    fn fail_once(root: PathBuf, backend: Backend) -> notify::Result<(Arc<Ctx>, SharedWatcher)> {
+        static FAILED: Mutex<BTreeSet<PathBuf>> = Mutex::new(BTreeSet::new());
+        if FAILED.lock().unwrap().insert(root.clone()) {
+            return Err(notify::Error::generic("inotify limit"));
+        }
+        Ok((new_ctx(root, backend), Arc::new(Mutex::new(Box::new(notify::NullWatcher)))))
+    }
+
+    fn wait_for_generation(root: &Path, deadline: Duration) -> Option<u64> {
+        let end = Instant::now() + deadline;
+        loop {
+            if let Some(g) = generation(root) {
+                return Some(g);
+            }
+            if Instant::now() > end {
+                return None;
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+
+    /// A watcher that failed to start (an inotify limit, a thread that would
+    /// not spawn) is started again once the UI keeps reading the workspace,
+    /// instead of staying off until the idle sweep.
+    #[test]
+    fn a_failed_start_is_retried_on_a_later_touch() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dunce::canonicalize(dir.path()).unwrap();
+        touch_with(&root, Some("~/ws"), None, fail_once);
+        // The failed start leaves nothing to vouch for listings.
+        assert_eq!(wait_for_generation(&root, Duration::from_millis(200)), None);
+        std::thread::sleep(RETRY_AFTER_FIRST_FAILURE);
+        touch_with(&root, Some("~/ws"), None, fail_once);
+        assert!(wait_for_generation(&root, Duration::from_secs(10)).is_some(), "the watcher was never started again");
+    }
+
+    fn null_watcher() -> SharedWatcher {
+        Arc::new(Mutex::new(Box::new(notify::NullWatcher)))
+    }
+
+    #[test]
+    fn watch_machine_follows_its_table() {
+        use appv3_core::machine::check_table;
+        let ctx = new_ctx(PathBuf::from("/nowhere"), Backend::Recursive);
+        let long_ago = Instant::now();
+        let later = long_ago + RETRY_AFTER_MAX;
+        check_table::<Watch>(
+            &[Watch::Starting { attempt: 1, failures: 0 }, Watch::Running { ctx: ctx.clone(), _watcher: None }, Watch::Failed { at: long_ago, failures: 3 }],
+            &[WatchEvent::Started { attempt: 1, ctx, watcher: null_watcher() }, WatchEvent::StartFailed { attempt: 1, at: later }, WatchEvent::Retry { attempt: 2, now: later }],
+        );
+    }
+
+    /// A start that finishes after a newer one began (its entry was evicted
+    /// and touched again) does not land on the newer entry.
+    #[test]
+    fn a_stale_start_lands_nowhere() {
+        use appv3_core::machine::Machine;
+        let ctx = new_ctx(PathBuf::from("/nowhere"), Backend::Recursive);
+        let newer = Watch::Starting { attempt: 2, failures: 0 };
+        assert!(Watch::step(&newer, &WatchEvent::Started { attempt: 1, ctx, watcher: null_watcher() }).is_none());
+        assert!(Watch::step(&newer, &WatchEvent::StartFailed { attempt: 1, at: Instant::now() }).is_none());
+    }
+
+    /// A failed start is not walked again on every read: the next try waits
+    /// out a backoff that doubles per failure, up to a cap.
+    #[test]
+    fn a_retry_waits_out_a_growing_backoff() {
+        use appv3_core::machine::Machine;
+        let at = Instant::now();
+        let failed = Watch::Failed { at, failures: 2 };
+        assert!(Watch::step(&failed, &WatchEvent::Retry { attempt: 3, now: at + RETRY_AFTER_FIRST_FAILURE }).is_none());
+        assert!(Watch::step(&failed, &WatchEvent::Retry { attempt: 3, now: at + RETRY_AFTER_FIRST_FAILURE * 2 }).is_some());
+        assert_eq!(retry_after(1), RETRY_AFTER_FIRST_FAILURE);
+        assert_eq!(retry_after(40), RETRY_AFTER_MAX);
     }
 
     /// Collect `workspace_files_changed` events for `root` until `done` holds.

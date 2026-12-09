@@ -110,13 +110,82 @@ pub fn turn_running(session_id: &str) -> TurnRunning {
     }
 }
 
+/// The server's facts about every session, read once: which run a turn,
+/// which wait on the user, which are owed work. The session list asks it
+/// for many rows and an event for one, so both derive the same activity.
+/// Ids are kept in their API form; any form may be asked.
+pub struct Snapshot {
+    running: HashSet<String>,
+    awaiting: HashSet<String>,
+    owed: HashSet<String>,
+}
+
+impl Snapshot {
+    pub async fn read(pool: &DbPool) -> anyhow::Result<Self> {
+        let api = |ids: Vec<String>| ids.iter().map(|id| db::codec::api_uuid(id)).collect::<HashSet<_>>();
+        Ok(Self {
+            running: api(store().running_session_ids()),
+            awaiting: api(db::sessions_awaiting_input(pool).await?.into_iter().collect()),
+            owed: api(crate::delegation::sessions_with_pending_work(pool).await.into_iter().collect()),
+        })
+    }
+
+    /// Which turn `id` runs, if any.
+    pub fn turn(&self, id: &str) -> TurnRunning {
+        let id = db::codec::api_uuid(id);
+        if !self.running.contains(&id) {
+            TurnRunning::None
+        } else if is_housekeeping(&id) {
+            TurnRunning::Housekeeping
+        } else {
+            TurnRunning::Conversation
+        }
+    }
+
+    /// Whether a question or plan review of `id` is open.
+    pub fn question_open(&self, id: &str) -> bool {
+        self.awaiting.contains(&db::codec::api_uuid(id))
+    }
+
+    /// Whether `id` waits for a command, a delegate or another workspace.
+    pub fn owed_work(&self, id: &str) -> bool {
+        self.owed.contains(&db::codec::api_uuid(id))
+    }
+
+    /// Every session that may be active, as API ids: running a conversation
+    /// turn (one only compacting while idle is not), waiting on the user, or
+    /// owed work. A child counted only through its lead is not among them.
+    pub fn active_ids(&self) -> Vec<String> {
+        let working = self.running.iter().filter(|id| !is_housekeeping(id));
+        let mut ids: Vec<String> = working.chain(&self.awaiting).chain(&self.owed).cloned().collect();
+        ids.sort();
+        ids.dedup();
+        ids
+    }
+
+    fn facts(&self, id: &str, owed_work: bool) -> Facts {
+        Facts { turn: self.turn(id), question_open: self.question_open(id), owed_work: owed_work || self.owed_work(id) }
+    }
+
+    /// The activity of `id`, whose child sessions are `children`. A child
+    /// at work (its own activity `working`, not waiting on the user) runs
+    /// its lead again with its report, so the lead waits for it.
+    pub fn activity<'a>(&self, id: &str, children: impl IntoIterator<Item = &'a str>) -> SessionActivity {
+        let child_working = children.into_iter().any(|c| SessionActivity::derive(self.facts(c, false)) == SessionActivity::Working);
+        SessionActivity::derive(self.facts(id, child_working))
+    }
+}
+
 /// The activity of `session_id` now, read from the server's state.
 pub async fn current(pool: &DbPool, session_id: &str) -> SessionActivity {
-    let question_open = db::get_pending_question(pool, session_id).await.ok().flatten().is_some();
     let children = db::list_child_sessions(pool, &[session_id.to_string()]).await.unwrap_or_default();
-    let child_running = children.iter().any(|c| turn_running(&c.id) == TurnRunning::Conversation);
-    let owed_work = child_running || crate::delegation::has_pending_work(pool, session_id).await;
-    SessionActivity::derive(Facts { turn: turn_running(session_id), question_open, owed_work })
+    match Snapshot::read(pool).await {
+        Ok(snapshot) => snapshot.activity(session_id, children.iter().map(|c| c.id.as_str())),
+        Err(e) => {
+            tracing::warn!("session_activity_read_failed session_id={} error={}", session_id, e);
+            SessionActivity::derive(Facts { turn: turn_running(session_id), question_open: false, owed_work: false })
+        }
+    }
 }
 
 /// `payload` (a turn or command event of `session_id`) with the session's

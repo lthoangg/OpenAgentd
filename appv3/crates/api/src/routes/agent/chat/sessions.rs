@@ -9,7 +9,7 @@ use super::workspaces::register_session_workspace;
 use crate::error::{loc, verr, verr_ctx, ApiError, ApiResult};
 use crate::util::*;
 use crate::AppState;
-use appv3_agent::session_activity::{self, Facts, SessionActivity, TurnRunning};
+use appv3_agent::session_activity::{self, Snapshot, TurnRunning};
 use appv3_agent::{manager, store};
 use appv3_core::settings;
 use appv3_db::api::{session_response, MessagesView, SessionOverlay};
@@ -33,11 +33,9 @@ pub(super) async fn list_sessions(State(st): State<AppState>, q: Qs) -> ApiResul
     // ignores it. A `workspace` value joins the same list.
     let mut workspaces: Vec<String> = q.opt("workspace").into_iter().collect();
     workspaces.extend(q.get_all("workspaces"));
-    let running = running_set();
-    let awaiting = db::sessions_awaiting_input(&st.pool).await?;
-    // Sessions whose turn ended while delegates (or background commands)
-    // still work for them: not finished, so the active list keeps them.
-    let pending = appv3_agent::delegation::sessions_with_pending_work(&st.pool).await;
+    // Which sessions run, wait on the user, or are owed work (delegates,
+    // background commands): read once, and every row's activity from it.
+    let snapshot = Snapshot::read(&st.pool).await?;
     // `sort` and `pinned` are v3 additions (the sidebar's view options); v2
     // ignores them. `sort=activity` orders by `last_message_at`; `pinned=true` is
     // every pinned session in one page, `pinned=false` leaves them out.
@@ -60,10 +58,8 @@ pub(super) async fn list_sessions(State(st): State<AppState>, q: Qs) -> ApiResul
     let mut remaining: Option<i64> = None;
     let (sessions, next_cursor, has_more) = if q.opt("active").as_deref() == Some("true") {
         // A session only compacting while idle is not active (its activity
-        // stays `idle`); one compacting while it waits is, through `pending`.
-        let working = running.iter().filter(|id| !session_activity::is_housekeeping(id));
-        let ids: Vec<String> = working.chain(awaiting.iter()).chain(pending.iter()).cloned().collect();
-        let mut rows = db::get_sessions_by_ids(&st.pool, &ids).await?;
+        // stays `idle`); one compacting while it waits is, as owed work.
+        let mut rows = db::get_sessions_by_ids(&st.pool, &snapshot.active_ids()).await?;
         rows.retain(|s| s.parent_session_id.is_none() && (workspaces.is_empty() || workspaces.contains(&s.workspace)));
         rows.sort_by(|a, b| (&b.created_at, &b.id).cmp(&(&a.created_at, &a.id)));
         (rows, None, false)
@@ -86,28 +82,14 @@ pub(super) async fn list_sessions(State(st): State<AppState>, q: Qs) -> ApiResul
     let linked = db::list_linked_sessions(&st.pool, &ids).await?;
     let senders = sent_from_by_id(&st.pool, sessions.iter().chain(linked.iter().map(|(_, s)| s))).await?;
     let goals = db::live_goal_summaries(&st.pool, &ids).await?;
-    // Which turn each session runs: a housekeeping one (idle compaction)
-    // does not make it `working`.
-    let turn_of = |s: &db::ChatSession| {
-        if !running.contains(&db::codec::api_uuid(&s.id)) {
-            TurnRunning::None
-        } else if session_activity::is_housekeeping(&s.id) {
-            TurnRunning::Housekeeping
-        } else {
-            TurnRunning::Conversation
-        }
-    };
-    let question_open = |s: &db::ChatSession| awaiting.contains(&s.id) || awaiting.contains(&db::codec::api_uuid(&s.id));
     let activity = |s: &db::ChatSession| {
-        // A child session still at work runs its lead again with its report.
-        let child_working = children.iter().any(|c| c.parent_session_id.as_deref() == Some(s.id.as_str()) && turn_of(c) == TurnRunning::Conversation && !question_open(c));
-        let owed_work = pending.contains(&db::codec::api_uuid(&s.id)) || child_working;
-        SessionActivity::derive(Facts { turn: turn_of(s), question_open: question_open(s), owed_work })
+        let own = children.iter().filter(|c| c.parent_session_id.as_deref() == Some(s.id.as_str()));
+        snapshot.activity(&s.id, own.map(|c| c.id.as_str()))
     };
     let overlay = |s: &db::ChatSession| SessionOverlay {
-        running: running.contains(&db::codec::api_uuid(&s.id)),
-        needs_input: question_open(s),
-        background_work: pending.contains(&db::codec::api_uuid(&s.id)),
+        running: snapshot.turn(&s.id) != TurnRunning::None,
+        needs_input: snapshot.question_open(&s.id),
+        background_work: snapshot.owed_work(&s.id),
         activity: Some(activity(s).as_str()),
         goal_status: goals.get(&s.id).map(|g| g.status.clone()),
         goal_turns: goals.get(&s.id).map(|g| (g.turns_used, g.max_turns)),

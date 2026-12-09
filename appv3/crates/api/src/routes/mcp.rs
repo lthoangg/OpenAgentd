@@ -323,11 +323,20 @@ async fn connect_oauth(AxPath(name): AxPath<String>) -> ApiResult<Response> {
     if mcp_manager().get_status(&name).is_some_and(|s| s.state == "needs_approval") {
         return Err(ApiError::conflict(format!("MCP server '{name}' needs approval before it can sign in.")));
     }
-    oauth::allow_interactive_oauth(&name);
+    let gate = oauth::allow_interactive_oauth(&name);
     oauth::clear_cached_oauth(&name);
-    let res = mcp_manager().restart_server(&name, Duration::from_secs(300)).await;
-    oauth::disallow_interactive_oauth(&name);
-    let st = res.map_err(internal)?;
+    // In its own task, owning the gate: a request dropped mid-sign-in still
+    // lets the restart settle and closes the gate after it, so no later
+    // background restart signs in interactively.
+    let task = {
+        let name = name.clone();
+        tokio::spawn(async move {
+            let res = mcp_manager().restart_server(&name, Duration::from_secs(300)).await;
+            drop(gate);
+            res
+        })
+    };
+    let st = task.await.map_err(|e| internal(e.to_string()))?.map_err(internal)?;
     if st.state != "ready" {
         return Err(ApiError::conflict(st.error.clone().unwrap_or_else(|| format!("MCP server '{name}' did not connect."))));
     }

@@ -70,13 +70,63 @@ fn models() {
 /// Cancel it sends before the flow starts waiting must still reach the flow.
 #[tokio::test]
 async fn a_client_code_or_cancel_that_beats_the_wait_still_reaches_it() {
-    let waiting = callback::expect_client("early-finish", "state-early-finish");
+    let (_gate, _) = allow_client_oauth("early-finish", None);
+    let waiting = expect_client_for("early-finish", "state-early-finish");
     assert_eq!(finish_client_oauth("state-early-finish", "the-code", None), Ok("early-finish".to_string()));
     assert_eq!(waiting.wait().await.unwrap().code, "the-code");
     assert_eq!(finish_client_oauth("state-early-finish", "the-code", None), Err(FinishError::Unknown), "single use");
 
-    let waiting = callback::expect_client("early-cancel", "state-early-cancel");
+    let (_gate, _) = allow_client_oauth("early-cancel", None);
+    let waiting = expect_client_for("early-cancel", "state-early-cancel");
     cancel_client_oauth("early-cancel");
     let err = waiting.wait().await.err().expect("a cancelled sign-in fails");
     assert!(err.to_string().contains("was cancelled"), "{err}");
+}
+
+/// Register a code wait for the client sign-in that holds `server`'s gate.
+fn expect_client_for(server: &str, state: &str) -> callback::ClientWait {
+    let mode = callback::mode(server).expect("a gate is open");
+    let Mode::Client(c) = &*mode else { panic!("not a client sign-in") };
+    callback::expect_client(server, c, state)
+}
+
+/// A request that opened the gate and was dropped mid-sign-in (the client
+/// went away) must not leave it open: a background restart would then sign
+/// in interactively and open a browser on this machine.
+#[test]
+fn dropping_a_flows_guard_closes_its_gate() {
+    let gate = allow_interactive_oauth("dropped-flow");
+    assert!(interactive_oauth_allowed("dropped-flow"));
+    drop(gate);
+    assert!(!interactive_oauth_allowed("dropped-flow"));
+}
+
+/// A flow that ends after a newer one replaced it (a desktop Connect that
+/// finishes while a phone's sign-in is open) leaves the newer flow's gate
+/// open and its code waiting.
+#[tokio::test]
+async fn an_older_flow_ending_leaves_a_newer_flow_alone() {
+    let older = allow_interactive_oauth("two-flows");
+    let (newer, _announced) = allow_client_oauth("two-flows", None);
+    assert!(!older.is_current() && newer.is_current());
+    let waiting = expect_client_for("two-flows", "state-two-flows");
+    drop(older);
+    assert!(interactive_oauth_allowed("two-flows"), "the older flow closed the newer one's gate");
+    assert_eq!(finish_client_oauth("state-two-flows", "the-code", None), Ok("two-flows".to_string()));
+    assert_eq!(waiting.wait().await.unwrap().code, "the-code");
+    drop(newer);
+    assert!(!interactive_oauth_allowed("two-flows"));
+}
+
+/// A flow replaced before it registered its code wait gets nothing: its
+/// wait fails as cancelled instead of holding a code slot.
+#[tokio::test]
+async fn a_replaced_flow_waits_for_nothing() {
+    let (_older, _) = allow_client_oauth("replaced-flow", None);
+    let older_mode = callback::mode("replaced-flow").unwrap();
+    let (_newer, _) = allow_client_oauth("replaced-flow", None);
+    let Mode::Client(c) = &*older_mode else { panic!("not a client sign-in") };
+    let waiting = callback::expect_client("replaced-flow", c, "state-replaced");
+    assert_eq!(finish_client_oauth("state-replaced", "the-code", None), Err(FinishError::Unknown));
+    assert!(waiting.wait().await.err().expect("cancelled").to_string().contains("was cancelled"));
 }

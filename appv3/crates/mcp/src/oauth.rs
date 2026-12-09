@@ -13,7 +13,7 @@ use std::time::Duration;
 
 mod callback;
 pub use callback::{
-    allow_client_oauth, allow_interactive_oauth, cancel_client_oauth, disallow_interactive_oauth, finish_client_oauth, interactive_oauth_allowed, FinishError, Relay,
+    allow_client_oauth, allow_interactive_oauth, cancel_client_oauth, disallow_interactive_oauth, finish_client_oauth, interactive_oauth_allowed, FinishError, Relay, SignInGuard,
     CLIENT_SIGN_IN_TIMEOUT,
 };
 use callback::{open_browser, Loopback, Mode};
@@ -1160,7 +1160,7 @@ impl OAuthProvider {
                 self.callback.wait().await?
             }
             Mode::Client(c) if c.relay.is_none() => {
-                let from_client = callback::expect_client(&self.name, &state);
+                let from_client = callback::expect_client(&self.name, c, &state);
                 c.announce(&url);
                 // The browser reaches the loopback listener; a pasted address or Cancel, the client.
                 tokio::select! {
@@ -1169,7 +1169,7 @@ impl OAuthProvider {
                 }
             }
             Mode::Client(c) => {
-                let from_client = callback::expect_client(&self.name, &state);
+                let from_client = callback::expect_client(&self.name, c, &state);
                 c.announce(&url);
                 from_client.wait().await?
             }

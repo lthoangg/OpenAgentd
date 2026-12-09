@@ -123,7 +123,7 @@ fn browser() -> reqwest::Client {
 #[tokio::test]
 async fn a_client_on_another_device_signs_in_through_the_relay_page() {
     let (url, fake) = serve().await;
-    let announced = oauth::allow_client_oauth("t-relay", Some(relay()));
+    let (_gate, announced) = oauth::allow_client_oauth("t-relay", Some(relay()));
     let c = client("t-relay", &url);
     let init = tokio::spawn(async move {
         let r = c.initialize().await;
@@ -150,7 +150,7 @@ async fn a_client_on_another_device_signs_in_through_the_relay_page() {
 #[tokio::test]
 async fn a_cancelled_sign_in_fails_instead_of_waiting() {
     let (url, _fake) = serve().await;
-    let announced = oauth::allow_client_oauth("t-cancel", Some(relay()));
+    let (_gate, announced) = oauth::allow_client_oauth("t-cancel", Some(relay()));
     let c = client("t-cancel", &url);
     let init = tokio::spawn(async move { c.initialize().await });
     announced.await.unwrap();
@@ -171,7 +171,7 @@ async fn a_cancelled_sign_in_fails_instead_of_waiting() {
 async fn a_local_sign_in_can_be_cancelled_or_finished_by_a_pasted_code() {
     let (url, fake) = serve().await;
     // Cancelled: the flow fails instead of waiting on localhost.
-    let announced = oauth::allow_client_oauth("t-local-cancel", None);
+    let (_gate, announced) = oauth::allow_client_oauth("t-local-cancel", None);
     let c = client("t-local-cancel", &url);
     let init = tokio::spawn(async move { c.initialize().await });
     announced.await.unwrap();
@@ -186,7 +186,7 @@ async fn a_local_sign_in_can_be_cancelled_or_finished_by_a_pasted_code() {
     oauth::disallow_interactive_oauth("t-local-cancel");
 
     // Finished from a pasted address: the code arrives through the client, not localhost.
-    let announced = oauth::allow_client_oauth("t-local-paste", None);
+    let (_gate, announced) = oauth::allow_client_oauth("t-local-paste", None);
     let c = client("t-local-paste", &url);
     let init = tokio::spawn(async move { c.initialize().await.map(|_| c) });
     let (code, state, redirect) = approve(&fake, &announced.await.unwrap());
@@ -207,7 +207,7 @@ async fn a_local_sign_in_can_be_cancelled_or_finished_by_a_pasted_code() {
 #[tokio::test]
 async fn a_browser_on_this_machine_signs_in_through_localhost() {
     let (url, fake) = serve().await;
-    let announced = oauth::allow_client_oauth("t-local", None);
+    let (_gate, announced) = oauth::allow_client_oauth("t-local", None);
     let c = client("t-local", &url);
     let init = tokio::spawn(async move {
         let r = c.initialize().await;
@@ -230,7 +230,7 @@ async fn a_browser_on_this_machine_signs_in_through_localhost() {
 async fn a_registration_for_localhost_is_not_reused_for_the_relay_page() {
     let (url, fake) = serve().await;
     // First a local sign-in registers a client for localhost…
-    let announced = oauth::allow_client_oauth("t-switch", None);
+    let (_gate, announced) = oauth::allow_client_oauth("t-switch", None);
     let c = client("t-switch", &url);
     let init = tokio::spawn(async move { c.initialize().await.map(|_| c) });
     let (code, state, redirect) = approve(&fake, &announced.await.unwrap());
@@ -240,7 +240,7 @@ async fn a_registration_for_localhost_is_not_reused_for_the_relay_page() {
 
     // …then the token stops working, and the next sign-in comes from another device.
     fake.codes.lock().unwrap().clear();
-    let announced = oauth::allow_client_oauth("t-switch", Some(relay()));
+    let (_gate, announced) = oauth::allow_client_oauth("t-switch", Some(relay()));
     let cache = std::env::var("OPENAGENTD_CACHE_DIR").unwrap();
     let file = std::path::Path::new(&cache).join("mcp-oauth/t-switch.json");
     let mut stored: Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();

@@ -7,11 +7,20 @@
 //! listens on localhost) or [`allow_client_oauth`] (the client opens the
 //! page; the code returns to localhost, or through the relay page when the
 //! client is elsewhere).
+//!
+//! Each open gate is one sign-in flow with its own id, held by the
+//! [`SignInGuard`] its opener keeps. Dropping the guard closes the gate and
+//! drops the codes that flow waits for, but only while the gate is still
+//! that flow's: a request that is dropped mid-sign-in cannot leave the gate
+//! open (a background restart would then open a browser on this machine),
+//! and an older flow ending cannot close or cancel a newer one. Opening a
+//! gate replaces the flow before it, whose codes are cancelled.
 
 use super::{required, urlsplit, CALLBACK_PATH};
 use crate::client::McpError;
 use appv3_providers::plugin::{parse_qs, qs_first};
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 use tokio::sync::oneshot;
@@ -30,6 +39,8 @@ pub(super) enum Mode {
 }
 
 pub(super) struct ClientSignIn {
+    /// The flow that opened this gate: the codes it expects carry it.
+    flow: u64,
     /// `None`: the code returns to the loopback listener (the browser is on
     /// this machine).
     pub relay: Option<Relay>,
@@ -55,27 +66,70 @@ impl ClientSignIn {
     }
 }
 
-fn gates() -> &'static Mutex<HashMap<String, Arc<Mode>>> {
-    static S: OnceLock<Mutex<HashMap<String, Arc<Mode>>>> = OnceLock::new();
+/// An open gate: the flow that opened it, and how it reaches the user.
+struct Gate {
+    flow: u64,
+    mode: Arc<Mode>,
+}
+
+fn gates() -> &'static Mutex<HashMap<String, Gate>> {
+    static S: OnceLock<Mutex<HashMap<String, Gate>>> = OnceLock::new();
     S.get_or_init(Default::default)
 }
 
+/// Keeps one sign-in flow's gate open. Dropping it closes the gate and
+/// cancels the codes the flow waits for, unless a newer flow replaced it.
+#[must_use = "the gate closes when the guard is dropped"]
+#[derive(Debug)]
+pub struct SignInGuard {
+    name: String,
+    flow: u64,
+}
+
+impl SignInGuard {
+    /// Whether this flow still holds the gate (no newer flow replaced it).
+    pub fn is_current(&self) -> bool {
+        gates().lock().unwrap().get(&self.name).is_some_and(|g| g.flow == self.flow)
+    }
+}
+
+impl Drop for SignInGuard {
+    fn drop(&mut self) {
+        // Gates, then pending (as `expect_client` locks them): a code
+        // registered for this flow cannot slip in between.
+        let mut g = gates().lock().unwrap();
+        if g.get(&self.name).is_some_and(|gate| gate.flow == self.flow) {
+            g.remove(&self.name);
+        }
+        pending().lock().unwrap().retain(|_, f| f.flow != self.flow);
+    }
+}
+
+/// Open `name`'s gate for a new flow, replacing (and cancelling) any before it.
+fn open_gate(name: &str, mode: impl FnOnce(u64) -> Mode) -> SignInGuard {
+    static NEXT: AtomicU64 = AtomicU64::new(1);
+    let flow = NEXT.fetch_add(1, Ordering::Relaxed);
+    cancel_client_oauth(name);
+    gates().lock().unwrap().insert(name.to_string(), Gate { flow, mode: Arc::new(mode(flow)) });
+    SignInGuard { name: name.to_string(), flow }
+}
+
 /// This machine opens the sign-in page itself (desktop "Sign in" of old).
-pub fn allow_interactive_oauth(name: &str) {
-    gates().lock().unwrap().insert(name.to_string(), Arc::new(Mode::ServerBrowser));
+pub fn allow_interactive_oauth(name: &str) -> SignInGuard {
+    open_gate(name, |_| Mode::ServerBrowser)
 }
 
 /// The client opens the sign-in page: the receiver gets its address once the
 /// flow has one. `relay: None` keeps the loopback return (the client is on
 /// this machine).
-pub fn allow_client_oauth(name: &str, relay: Option<Relay>) -> oneshot::Receiver<String> {
+pub fn allow_client_oauth(name: &str, relay: Option<Relay>) -> (SignInGuard, oneshot::Receiver<String>) {
     let (tx, rx) = oneshot::channel();
-    cancel_client_oauth(name);
-    let mode = Mode::Client(ClientSignIn { relay, announce: Mutex::new(Some(tx)) });
-    gates().lock().unwrap().insert(name.to_string(), Arc::new(mode));
-    rx
+    let guard = open_gate(name, |flow| Mode::Client(ClientSignIn { flow, relay, announce: Mutex::new(Some(tx)) }));
+    (guard, rx)
 }
 
+/// Close `name`'s gate whichever flow holds it, and cancel its codes (sign-out,
+/// removing the server).
 pub fn disallow_interactive_oauth(name: &str) {
     gates().lock().unwrap().remove(name);
     cancel_client_oauth(name);
@@ -86,13 +140,14 @@ pub fn interactive_oauth_allowed(name: &str) -> bool {
 }
 
 pub(super) fn mode(name: &str) -> Option<Arc<Mode>> {
-    gates().lock().unwrap().get(name).cloned()
+    gates().lock().unwrap().get(name).map(|g| g.mode.clone())
 }
 
 // ── codes a client brings back ──────────────────────────────────────────────
 
 struct Pending {
     server: String,
+    flow: u64,
     tx: oneshot::Sender<CodeResult>,
     at: Instant,
 }
@@ -111,11 +166,17 @@ pub(super) struct ClientWait {
     rx: oneshot::Receiver<CodeResult>,
 }
 
-pub(super) fn expect_client(server: &str, state: &str) -> ClientWait {
+pub(super) fn expect_client(server: &str, sign_in: &ClientSignIn, state: &str) -> ClientWait {
     let (tx, rx) = oneshot::channel();
+    // A flow that was replaced or closed meanwhile waits for nothing: its
+    // wait fails as cancelled at once.
+    let gates = gates().lock().unwrap();
+    let current = gates.get(server).is_some_and(|g| g.flow == sign_in.flow);
     let mut p = pending().lock().unwrap();
     p.retain(|_, f| f.at.elapsed() < CLIENT_SIGN_IN_TIMEOUT && !f.tx.is_closed());
-    p.insert(state.to_string(), Pending { server: server.to_string(), tx, at: Instant::now() });
+    if current {
+        p.insert(state.to_string(), Pending { server: server.to_string(), flow: sign_in.flow, tx, at: Instant::now() });
+    }
     ClientWait { server: server.to_string(), state: state.to_string(), rx }
 }
 

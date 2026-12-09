@@ -14,7 +14,7 @@ async fn probe(i: usize, url: String) -> String {
     let relay = Relay { redirect_uri: "https://account.openagentd.dev/oauth/callback".into(), return_to: "openagentd://mcp-oauth".into() };
     // `PROBE_LOCAL=1`: register for localhost instead, as a browser on the server's machine does.
     let local = std::env::var("PROBE_LOCAL").is_ok_and(|v| v == "1");
-    let announced = oauth::allow_client_oauth(&name, (!local).then_some(relay));
+    let (_gate, announced) = oauth::allow_client_oauth(&name, (!local).then_some(relay));
     let provider = match build_oauth_provider(&name, &url, Some(&OAuthConfig { client_id: None, client_secret: Option::None })) {
         Ok(p) => p,
         Err(e) => return format!("FAIL {url}  {e}"),

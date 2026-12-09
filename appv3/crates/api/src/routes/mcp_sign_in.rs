@@ -24,7 +24,6 @@ use axum::{Extension, Router};
 use bytes::Bytes;
 use serde_json::{json, Value};
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 use tokio::sync::watch;
@@ -83,7 +82,6 @@ enum Outcome {
 }
 
 struct SignIn {
-    id: u64,
     outcome: watch::Receiver<Outcome>,
 }
 
@@ -137,20 +135,17 @@ async fn start(AxPath(name): AxPath<String>, peer: Option<Extension<Peer>>, raw:
     };
     let relayed = relay.is_some();
 
-    static NEXT: AtomicU64 = AtomicU64::new(1);
-    let id = NEXT.fetch_add(1, Ordering::Relaxed);
-    let mut announced = oauth::allow_client_oauth(&name, relay);
+    let (gate, mut announced) = oauth::allow_client_oauth(&name, relay);
     oauth::clear_cached_oauth(&name);
     let (tx, mut rx) = watch::channel(Outcome::Waiting);
-    sign_ins().lock().unwrap().insert(name.clone(), SignIn { id, outcome: rx.clone() });
+    sign_ins().lock().unwrap().insert(name.clone(), SignIn { outcome: rx.clone() });
     {
         let name = name.clone();
+        // The task owns the gate: it closes when the restart settles, even
+        // if this request is gone, and never closes a newer sign-in's.
         tokio::spawn(async move {
             let res = mcp_manager().restart_server(&name, oauth::CLIENT_SIGN_IN_TIMEOUT + Duration::from_secs(30)).await;
-            let current = sign_ins().lock().unwrap().get(&name).is_some_and(|s| s.id == id);
-            if current {
-                oauth::disallow_interactive_oauth(&name);
-            }
+            drop(gate);
             let outcome = match res {
                 Ok(st) if st.state == "ready" => {
                     if let Some(cfg) = &user_cfg {

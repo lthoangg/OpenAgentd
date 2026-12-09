@@ -238,7 +238,6 @@ function SessionRowView({
   const pinned = Boolean(session.pinned_at)
   // Only top-level sessions can be pinned.
   const canPin = Boolean(onSessionPinToggle) && !session.parent_session_id
-  const pinLabel = `${pinned ? 'Unpin' : 'Pin'} chat ${sessionTitle}`
   // The Sessions screen (``page``): Pin and Delete behind a left swipe, Delete
   // last, at the edge. A session still asks before it is deleted, and the
   // row stays put while it is renamed or a chat covers the screen.
@@ -495,21 +494,7 @@ function SessionRowView({
           </span>
         )}
         <div className={`shrink-0 items-center ${isEditing ? 'hidden' : actionsVisibility}`}>
-          {canPin && (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation()
-                onSessionPinToggle?.(session)
-              }}
-              // Touch: Pin is in the row's More menu, so the title keeps the room.
-              className={`${ROW_ACTION} pointer-coarse:hidden`}
-              aria-label={pinLabel}
-              title={pinned ? 'Unpin' : 'Pin'}
-            >
-              {pinned ? <PinOff size={12} aria-hidden="true" /> : <Pin size={12} aria-hidden="true" />}
-            </button>
-          )}
+          {/* One action on hover: Pin is in More, so the title keeps the room. */}
           <button
             type="button"
             onClick={(e) => {

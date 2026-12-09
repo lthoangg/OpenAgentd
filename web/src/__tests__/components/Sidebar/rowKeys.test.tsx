@@ -39,7 +39,6 @@ describe('Sidebar workspace trust flow', () => {
         row('First'),
         row('Second'),
         screen.getByLabelText('Open workspace project'),
-        screen.getByLabelText('Pin chat First'),
         screen.getByLabelText('More actions for First'),
         screen.getByLabelText('Actions for project'),
       ]) expect(el.tabIndex).toBe(0)

@@ -80,11 +80,12 @@ function row(
 }
 
 describe('SessionRow actions', () => {
-  it('offers Pin and More, and More opens the row actions', () => {
+  it('offers More alone on hover, and More opens the row actions', () => {
     const onContext = mock(() => {})
     render(row(onContext))
 
-    expect(screen.getByLabelText('Pin chat Refactor sidebar rows')).toBeTruthy()
+    // Pin lives in More; the row shows no pin button of its own.
+    expect(screen.queryByLabelText('Pin chat Refactor sidebar rows')).toBeNull()
     expect(screen.queryByLabelText('Edit session Refactor sidebar rows')).toBeNull()
     expect(screen.queryByLabelText('Delete chat Refactor sidebar rows')).toBeNull()
 
@@ -391,10 +392,11 @@ describe('SessionRow weight and icons', () => {
     expect(container.innerHTML).not.toContain('font-medium')
   })
 
-  it('draws every glyph at 12px, in the row and in its pin mark', () => {
+  it('draws every glyph at 12px, in the row and in its actions', () => {
     const { container } = render(row(() => {}, { ...idle, pinned_at: '2026-09-01T10:00:00Z', running: true }, { isCurrent: false }))
     const sizes = Array.from(container.querySelectorAll('svg')).map((svg) => svg.getAttribute('width'))
-    expect(sizes.length).toBeGreaterThan(2)
+    // The running mark and More (Pin is in More, not on the row).
+    expect(sizes.length).toBeGreaterThanOrEqual(2)
     expect(new Set(sizes)).toEqual(new Set(['12']))
   })
 })

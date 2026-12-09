@@ -613,15 +613,14 @@ describe('Sidebar workspace trust flow', () => {
       expect(screen.queryByRole('menuitem', { name: 'Open in new window' })).toBeNull()
     })
 
-    it('pins from the row action left of More', async () => {
+    it('pins from the row\'s More menu, with no pin button on the row', async () => {
       seedSessions(projectSession('session-1', 'Feature'))
 
       await renderSidebarForSessions('session-1')
 
-      const pin = screen.getByRole('button', { name: 'Pin chat Feature' })
-      const more = screen.getByRole('button', { name: 'More actions for Feature' })
-      expect(pin.compareDocumentPosition(more) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-      fireEvent.click(pin)
+      expect(screen.queryByRole('button', { name: 'Pin chat Feature' })).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: 'More actions for Feature' }))
+      fireEvent.click(await screen.findByRole('menuitem', { name: 'Pin' }))
       expect(setSessionPinnedMutate).toHaveBeenCalledWith(
         { id: 'session-1', pinned: true },
         expect.anything(),
@@ -658,13 +657,14 @@ describe('Sidebar workspace trust flow', () => {
       expect(navigate).toHaveBeenLastCalledWith({ to: '/$sessionId', params: { sessionId: 'session-1' } })
     })
 
-    it('unpins a pinned session from its row action', async () => {
+    it('unpins a pinned session from its More menu', async () => {
       fx.pinnedSessionsData = [projectSession('pinned-1', 'Pinned review', { pinned_at: '2026-10-18T00:00:00Z' })]
       seedSessions(projectSession('session-1', 'Feature'))
 
       await renderSidebarForSessions('session-1')
 
-      fireEvent.click(screen.getByRole('button', { name: 'Unpin chat Pinned review' }))
+      fireEvent.click(screen.getByRole('button', { name: 'More actions for Pinned review' }))
+      fireEvent.click(await screen.findByRole('menuitem', { name: 'Unpin' }))
       expect(setSessionPinnedMutate).toHaveBeenCalledWith(
         { id: 'pinned-1', pinned: false },
         expect.anything(),
@@ -679,7 +679,7 @@ describe('Sidebar workspace trust flow', () => {
       await renderSidebarWithProps({ currentSessionId: 'session-1', workspace: '/repo/project', mobileOpen: true })
 
       // The inline actions never show; long-press opens the action sheet.
-      const actions = screen.getByLabelText('Pin chat Feature').parentElement!
+      const actions = screen.getByLabelText('More actions for Feature').parentElement!
       expect(actions.className.split(' ')).toContain('hidden')
       expect(actions.className).not.toContain('group-hover/row:flex')
     })

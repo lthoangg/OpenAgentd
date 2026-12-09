@@ -69,6 +69,21 @@ impl Harness {
     }
 }
 
+/// The question tool's name before the rename, still in older sessions'
+/// history: a call by it opens the question, saved under the new name.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_call_by_the_former_name_asks_the_question() {
+    let old = MockProvider::tool_call("ask_1", "ask_user", r#"{"questions":[{"question":"Which file?","header":"File"}]}"#);
+    let h = Harness::new("former_name", vec![old]).await;
+
+    let question = h.pending().await;
+    assert_eq!(question.questions()[0]["question"], json!("Which file?"));
+    assert_eq!(h.session.state(), "waiting_input");
+    let names: Vec<String> =
+        sqlx::query_scalar("SELECT name FROM session_messages WHERE session_id = ? AND role = 'tool'").bind(appv3_db::codec::db_id(&h.sid)).fetch_all(&h.pool).await.unwrap();
+    assert_eq!(names, ["ask_human"]);
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn answering_an_already_resolved_question_does_not_start_another_turn() {
     let h = Harness::new("duplicate_answer", vec![ask("ask_1"), MockProvider::text("Done.")]).await;

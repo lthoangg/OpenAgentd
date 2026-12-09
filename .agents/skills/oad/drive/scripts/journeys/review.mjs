@@ -63,4 +63,14 @@ export default async function review({ page, expect, step, newSessionInDemo, sen
     }
     await expect(page.getByRole("button", { name: `Commit ${shortSha}`, exact: true })).toBeVisible()
   })
+
+  await step("the commit's tab shows its header and its files", async () => {
+    // The tab button alone appears before the body draws: check the body.
+    await expect(page.getByRole("button", { name: "Copy commit ID", exact: true })).toBeVisible()
+    const files = execFileSync("git", ["-C", demo, "show", "--name-only", "--format=", shortSha]).toString().trim().split("\n")
+    for (const file of files) {
+      const name = new RegExp(`^${file.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} `)
+      await expect(page.getByRole("button", { name }).first()).toBeVisible()
+    }
+  })
 }

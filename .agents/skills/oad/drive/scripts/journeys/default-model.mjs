@@ -46,8 +46,11 @@ export default async function defaultModel({ page, expect, step, open, phone, ap
     if (phone) await page.reload({ waitUntil: "load" })
     // Tools is its own row, under the Agent heading.
     await openSection("Tools")
+    // On a phone the section list stays mounted under the page and is hidden
+    // from assistive tech only once the push settles; read the page itself.
+    const tools = dialog.getByRole("main")
     for (const group of ["Files", "Commands and web", "Planning and teamwork", "Extensions"]) {
-      await expect(dialog.getByRole("heading", { name: group })).toBeVisible()
+      await expect(tools.getByRole("heading", { name: group })).toBeVisible()
     }
     await expect(dialog.getByText("read", { exact: true })).toBeVisible()
     await expect(dialog.getByRole("switch")).toHaveCount(0)

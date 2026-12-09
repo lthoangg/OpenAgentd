@@ -6,8 +6,10 @@ Part of the design system. [`DESIGN.md`](../DESIGN.md) holds the tokens and the 
 
 **Sidebar sections.** On the desktop stage the sidebar's header holds Hide
 sidebar, Search (the command palette) and **New chat** (⌘N), and its foot
-the computer (a status dot and the shared word: Connected, Connecting…,
-Can't reach) and Settings (`Sidebar/SidebarFoot.tsx`). A narrow window's
+the computer and Settings (`Sidebar/SidebarFoot.tsx`). The computer is one
+list row: a status dot in the chevron column, the name, and a muted word
+only when it is news (Connecting…, Can't reach, or which computer this is);
+Connected is the dot alone. Like the header, the foot draws no rule. A narrow window's
 drawer keeps a **New chat** row atop the list instead, and the same foot
 with the command palette and Usage beside Settings. Between them the
 session list scrolls (Needs you, Pinned, then Workspaces), and the

@@ -27,6 +27,18 @@ describe('SidebarFoot', () => {
     expect(screen.getByRole('button', { name: 'Studio Mac, Connecting. Change computer' })).toBeTruthy()
   })
 
+  // The row is one line: Connected is the dot alone, so a long name keeps its room.
+  it('shows a word beside the name only when it is news', () => {
+    health = { isError: false, isSuccess: true }
+    render(<SidebarFoot />)
+    // One copy: the dot's screen-reader word, nothing beside the name.
+    expect(screen.getAllByText('Connected')).toHaveLength(1)
+    cleanup()
+    health = { isError: true, isSuccess: false }
+    render(<SidebarFoot />)
+    expect(screen.getAllByText("Can't reach")).toHaveLength(2)
+  })
+
   it('adds the palette and Usage in the drawer only', () => {
     health = { isError: false, isSuccess: true }
     render(<SidebarFoot layout="drawer" onOpenPalette={() => {}} />)

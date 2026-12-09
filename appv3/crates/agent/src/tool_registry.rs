@@ -66,7 +66,7 @@ fn some(t: impl Tool + 'static) -> Option<ToolRef> {
 
 pub static TOOLS: &[ToolEntry] = &[
     ToolEntry { name: "skill", plan_mode: true, offer: Offer::Always(|| Arc::new(crate::skills::SkillTool)) },
-    ToolEntry { name: "schedule", plan_mode: false, offer: Offer::Base(|| Arc::new(crate::scheduler::ScheduleTaskTool)) },
+    ToolEntry { name: "schedule", plan_mode: false, offer: Offer::Base(|| Arc::new(crate::scheduler::tool::ScheduleTaskTool)) },
     // Plan mode checks each nested call the script makes, like a direct one.
     ToolEntry { name: "script", plan_mode: true, offer: Offer::Always(|| Arc::new(crate::tools::script::ScriptTool)) },
     ToolEntry { name: "read", plan_mode: true, offer: Offer::Listed(|| Arc::new(appv3_tools::read::ReadTool)) },

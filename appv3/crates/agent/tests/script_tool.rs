@@ -80,7 +80,7 @@ fn recorder() -> &'static Arc<Recorder> {
 }
 
 fn tools() -> Vec<ToolRef> {
-    vec![Arc::new(appv3_agent::tools::script::ScriptTool), Arc::new(appv3_tools::read::ReadTool), Arc::new(appv3_agent::scheduler::ScheduleTaskTool)]
+    vec![Arc::new(appv3_agent::tools::script::ScriptTool), Arc::new(appv3_tools::read::ReadTool), Arc::new(appv3_agent::scheduler::tool::ScheduleTaskTool)]
 }
 
 struct Run {

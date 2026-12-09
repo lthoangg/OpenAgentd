@@ -182,12 +182,18 @@ struct Active {
     task: JoinHandle<()>,
 }
 
+/// Where network access stands. The policy holds the access key only while
+/// it is [`Net::Listening`]: every move out of that state goes through
+/// [`Controller::stop_locked`], which revokes the key first.
 #[derive(Default)]
-struct Inner {
-    active: Option<Active>,
-    enabled: bool,
-    requested_port: Option<u16>,
-    error: Option<String>,
+enum Net {
+    #[default]
+    Off,
+    /// Serving on `active.port`, asked for on `requested`.
+    Listening { requested: u16, active: Active },
+    /// Turned on, but not listening: no key, the bind failed, or the
+    /// listener stopped on its own.
+    Failed { requested: u16, error: String },
 }
 
 pub struct Controller {
@@ -195,7 +201,7 @@ pub struct Controller {
     policy: Policy,
     private_port: u16,
     host: String,
-    inner: tokio::sync::Mutex<Inner>,
+    inner: tokio::sync::Mutex<Net>,
 }
 
 impl Controller {
@@ -218,17 +224,13 @@ impl Controller {
     /// sessions authenticated with an old key are cut off.
     pub async fn apply(&self, enabled: bool, preferred: u16, key: Option<String>) -> Status {
         let mut inner = self.inner.lock().await;
-        let previous = inner.active.as_ref().map(|a| a.port);
-        self.stop_locked(&mut inner).await;
-        inner.enabled = enabled;
-        inner.requested_port = enabled.then_some(preferred);
-        inner.error = None;
+        let previous = self.stop_locked(&mut inner).await;
         if !enabled {
             tracing::info!("network_access_disabled");
             return snapshot(&inner);
         }
         let Some(key) = key.filter(|k| !k.is_empty()) else {
-            inner.error = Some("An access key is required.".into());
+            *inner = Net::Failed { requested: preferred, error: "An access key is required.".into() };
             return snapshot(&inner);
         };
         match bind_with_fallback(&self.host, &candidate_ports(preferred, previous, self.private_port)).await {
@@ -244,11 +246,11 @@ impl Controller {
                     }
                 });
                 tracing::info!("network_access_enabled host={} port={} requested_port={}", self.host, port, preferred);
-                inner.active = Some(Active { port, cancel, task });
+                *inner = Net::Listening { requested: preferred, active: Active { port, cancel, task } };
             }
             Err(e) => {
                 tracing::warn!("network_access_bind_failed requested_port={} error={}", preferred, e);
-                inner.error = Some(e);
+                *inner = Net::Failed { requested: preferred, error: e };
             }
         }
         snapshot(&inner)
@@ -257,9 +259,13 @@ impl Controller {
     pub async fn status(&self) -> Status {
         let mut inner = self.inner.lock().await;
         // The accept loop only ends on its own when the listener broke.
-        if inner.active.as_ref().is_some_and(|a| a.task.is_finished()) {
+        let broke = match &*inner {
+            Net::Listening { requested, active } if active.task.is_finished() => Some(*requested),
+            _ => None,
+        };
+        if let Some(requested) = broke {
             self.stop_locked(&mut inner).await;
-            inner.error = Some("The network listener stopped unexpectedly.".into());
+            *inner = Net::Failed { requested, error: "The network listener stopped unexpectedly.".into() };
         }
         snapshot(&inner)
     }
@@ -268,30 +274,28 @@ impl Controller {
     pub async fn shutdown(&self) {
         let mut inner = self.inner.lock().await;
         self.stop_locked(&mut inner).await;
-        inner.enabled = false;
     }
 
     /// Revoke the key, kill every connection, and wait until the listening
-    /// socket is closed so the port can be bound again at once.
-    async fn stop_locked(&self, inner: &mut Inner) {
+    /// socket is closed so the port can be bound again at once. Leaves it
+    /// [`Net::Off`] and returns the port it was listening on.
+    async fn stop_locked(&self, inner: &mut Net) -> Option<u16> {
         self.policy.set_network_key(None);
-        if let Some(a) = inner.active.take() {
-            a.cancel.cancel();
-            a.task.abort();
-            let _ = a.task.await;
-        }
+        let Net::Listening { active, .. } = std::mem::take(inner) else { return None };
+        active.cancel.cancel();
+        active.task.abort();
+        let _ = active.task.await;
+        Some(active.port)
     }
 }
 
-fn snapshot(inner: &Inner) -> Status {
-    let port = inner.active.as_ref().map(|a| a.port);
-    Status {
-        enabled: inner.enabled,
-        requested_port: inner.requested_port,
-        port,
-        fallback: port.is_some() && port != inner.requested_port,
-        listening: port.is_some(),
-        error: inner.error.clone(),
+fn snapshot(net: &Net) -> Status {
+    match net {
+        Net::Off => Status::default(),
+        Net::Listening { requested, active } => {
+            Status { enabled: true, requested_port: Some(*requested), port: Some(active.port), fallback: active.port != *requested, listening: true, error: None }
+        }
+        Net::Failed { requested, error } => Status { enabled: true, requested_port: Some(*requested), port: None, fallback: false, listening: false, error: Some(error.clone()) },
     }
 }
 

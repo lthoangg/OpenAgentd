@@ -184,11 +184,21 @@ export interface TraceSummary {
 
 /**
  * Header facts for one trace, computed from its spans with the same rules
- * as the backend's trace list: the ``agent_run`` span names the turn, and
- * usage sums over every other span (LLM calls, summarization, titles).
+ * as the backend's trace list: the first ``agent_run`` span names the turn,
+ * and usage sums over the turn's other spans (LLM calls, summarization,
+ * titles). A sub-agent's turn is written into its lead's trace; its spans
+ * carry their own ``run_id`` and count toward its own row, not this one.
  */
 export function traceSummary(spans: SpanDetail[]): TraceSummary {
-  const run = spans.find((s) => s.name.startsWith('agent_run'))
+  const runs = spans.filter((s) => s.name.startsWith('agent_run'))
+  const run = runs[0]
+  const runId = run ? attrString(run.attributes, 'run_id') : null
+  const ownSpan = (span: SpanDetail): boolean => {
+    if (!run) return true
+    const id = attrString(span.attributes, 'run_id')
+    // Spans recorded without a run id belong to the trace's only turn.
+    return id === null ? runs.length === 1 : id === runId
+  }
   let startMs = Infinity
   let endMs = -Infinity
   let inputTokens = 0
@@ -197,7 +207,7 @@ export function traceSummary(spans: SpanDetail[]): TraceSummary {
   for (const span of spans) {
     startMs = Math.min(startMs, span.start_ms)
     endMs = Math.max(endMs, span.end_ms)
-    if (span === run) continue
+    if (span.name.startsWith('agent_run') || !ownSpan(span)) continue
     inputTokens += attrNumber(span.attributes, 'gen_ai.usage.input_tokens')
     outputTokens += attrNumber(span.attributes, 'gen_ai.usage.output_tokens')
     cost += attrNumber(span.attributes, 'gen_ai.usage.estimated_cost_usd')

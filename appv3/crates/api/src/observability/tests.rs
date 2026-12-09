@@ -1,3 +1,4 @@
+use super::traces::list_traces;
 use super::*;
 
 #[test]
@@ -331,4 +332,83 @@ fn by_session_ranks_by_spend_and_skips_runs_outside_sessions() {
     assert_eq!(top["last_active_ms"], ns_to_ms(&json!(base + DAY_NS)));
     // The title span counts toward its session.
     assert!((sessions[2]["estimated_cost_usd"].as_f64().unwrap() - 0.26).abs() < 1e-9);
+}
+
+/// A lead turn and a sub-agent turn it started: the sub-agent's run is
+/// written into the lead's trace. Each run's spans carry its `run_id`.
+fn lead_and_sub_agent() -> Vec<Map<String, Value>> {
+    let base = 1_700_000_000e9;
+    let run = |id: &str, session: &str, model: &str, ws: &str, end: f64| {
+        let mut s = span(
+            &format!("agent_run {id}"),
+            "0xt",
+            "OK",
+            end,
+            json!({"run_id": id, "gen_ai.conversation.id": session, "gen_ai.agent.name": id, "gen_ai.provider.name": "openai", "gen_ai.request.model": model, WORKSPACE_ATTR: ws}),
+        );
+        s.insert("span_id".into(), json!(format!("span-{id}")));
+        s
+    };
+    let chat = |id: &str, run: &str, session: &str, input: i64, cost: f64| {
+        let mut s = span(
+            "chat m",
+            "0xt",
+            "OK",
+            base,
+            json!({"run_id": run, "gen_ai.conversation.id": session, "gen_ai.usage.input_tokens": input, "gen_ai.usage.output_tokens": 1, "gen_ai.usage.estimated_cost_usd": cost}),
+        );
+        s.insert("span_id".into(), json!(id));
+        s
+    };
+    vec![
+        chat("c-lead", "r-lead", "s-lead", 1000, 1.0),
+        chat("c-sub", "r-sub", "s-sub", 10, 0.01),
+        run("r-sub", "s-sub", "mini", "/w/sub", base + 1e9),
+        // Written last: the lead's run ends after its sub-agent's.
+        run("r-lead", "s-lead", "gpt", "/w/lead", base + 2e9),
+    ]
+}
+
+#[test]
+fn a_sub_agent_turn_in_the_lead_trace_keeps_its_own_spend() {
+    let spans = lead_and_sub_agent();
+    let v = summary_for(&spans, &Filters::default());
+    let session = |id: &str| v["by_session"].as_array().unwrap().iter().find(|s| s["session_id"] == id).cloned().unwrap_or_else(|| panic!("{}", v["by_session"]));
+    assert_eq!(session("s-lead")["input_tokens"], 1000);
+    assert_eq!(session("s-sub")["input_tokens"], 10);
+    assert_eq!(session("s-sub")["model"], "openai:mini");
+    assert!((cost(workspace_row(&v, Some("/w/sub")).unwrap()) - 0.01).abs() < 1e-9, "{}", v["by_workspace"]);
+
+    let sub = summary_for(&spans, &Filters { sessions: Some(BTreeSet::from(["s-sub".to_string()])), ..Default::default() });
+    assert_eq!(sub["totals"]["turns"], 1);
+    assert_eq!(sub["totals"]["input_tokens"], 10);
+    let mini = summary_for(&spans, &Filters { model: Some("openai:mini".into()), ..Default::default() });
+    assert_eq!(mini["totals"]["input_tokens"], 10);
+}
+
+#[test]
+fn each_turn_row_counts_only_its_own_run() {
+    let spans = lead_and_sub_agent();
+    let turns = TurnIndex::build(&spans);
+    let r = Resolver { index: &turns, known: &KnownWorkspaces::new() };
+    let all: Vec<&Map<String, Value>> = spans.iter().collect();
+    let (items, total) = list_traces(&all, &r, 50, 0, false);
+    assert_eq!(total, 2);
+    let row = |run: &str| items.iter().find(|i| i["run_id"] == run).unwrap();
+    assert_eq!(row("r-lead")["input_tokens"], 1000);
+    assert_eq!(row("r-lead")["llm_calls"], 1);
+    assert_eq!(row("r-sub")["input_tokens"], 10);
+    assert_eq!(row("r-sub")["workspace"], "/w/sub");
+}
+
+/// A sub-agent still running when its lead's turn ended has no run span
+/// yet: its calls stay its own, not the lead turn's.
+#[test]
+fn calls_of_a_run_not_yet_written_are_not_charged_to_another_turn_in_the_trace() {
+    let spans: Vec<_> = lead_and_sub_agent().into_iter().filter(|s| s["name"] != "agent_run r-sub").collect();
+    let v = summary_for(&spans, &Filters::default());
+    let sub = v["by_session"].as_array().unwrap().iter().find(|s| s["session_id"] == "s-sub").cloned().unwrap_or_else(|| panic!("{}", v["by_session"]));
+    assert_eq!(sub["input_tokens"], 10);
+    let lead = summary_for(&spans, &Filters { sessions: Some(BTreeSet::from(["s-lead".to_string()])), ..Default::default() });
+    assert_eq!(lead["totals"]["input_tokens"], 1000);
 }

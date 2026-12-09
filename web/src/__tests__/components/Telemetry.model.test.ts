@@ -158,7 +158,7 @@ describe('telemetry model', () => {
           'gen_ai.request.model': 'gpt-5',
           'gen_ai.conversation.id': 'sess-1',
           'openagentd.workspace': '/w/app',
-          // The turn span repeats the last call's usage; it must not double count.
+          // The turn span totals its calls' usage; it must not double count.
           'gen_ai.usage.input_tokens': 999,
         },
       }),
@@ -177,6 +177,17 @@ describe('telemetry model', () => {
       failed: true,
     })
     expect(s.cost).toBeCloseTo(0.03)
+  })
+
+  it('counts only the turn’s own calls when a sub-agent turn shares its trace', () => {
+    const s = traceSummary([
+      span({ span_id: 'lead', name: 'agent_run lead', attributes: { run_id: 'r-lead', 'gen_ai.usage.input_tokens': 1000 } }),
+      span({ span_id: 'c1', parent_span_id: 'lead', attributes: { run_id: 'r-lead', 'gen_ai.usage.input_tokens': 1000, 'gen_ai.usage.estimated_cost_usd': 1 } }),
+      span({ span_id: 'sub', parent_span_id: 'team', name: 'agent_run explorer', attributes: { run_id: 'r-sub', 'gen_ai.usage.input_tokens': 50 } }),
+      span({ span_id: 'c2', parent_span_id: 'sub', attributes: { run_id: 'r-sub', 'gen_ai.usage.input_tokens': 50, 'gen_ai.usage.estimated_cost_usd': 0.5 } }),
+    ])
+    expect(s.inputTokens).toBe(1000)
+    expect(s.cost).toBeCloseTo(1)
   })
 
   it('treats runs outside a session and pre-v3 turns as unknown', () => {

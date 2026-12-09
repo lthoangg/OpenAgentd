@@ -2,6 +2,11 @@
 //! for every agent run. The `wrap_model_call` / `wrap_tool_call` halves are
 //! driven from `Agent::run` via [`Hook::as_otel`] so the span can be made
 //! current for the wrapped future.
+//!
+//! A `chat` span's `gen_ai.usage.*` is that call's; an `agent_run` span's
+//! is the total of the run's `chat` calls (compaction and title calls have
+//! spans of their own). Run spans written up to v3.67 carried the last
+//! call's input and output instead; the readers skip run-span usage.
 
 use super::{AgentState, Hook, ModelRequest, RunContext};
 use crate::streaming::StreamTiming;
@@ -172,6 +177,39 @@ pub enum RunEnd<'a> {
     Err(&'a str, &'a str, &'a str),
 }
 
+/// What a run's model calls used together, for its `agent_run` span.
+#[derive(Default)]
+struct RunUsage {
+    input: i64,
+    output: i64,
+    cache: i64,
+    cache_write: i64,
+    thoughts: i64,
+    tool_use: i64,
+    cost: f64,
+}
+
+impl RunUsage {
+    /// Adds one call's usage dict (from `usage_to_dict`).
+    fn add(&mut self, usage: &Value) {
+        let int = |k: &str| usage.get(k).and_then(Value::as_i64).unwrap_or(0);
+        self.input += int("input");
+        self.output += int("output");
+        self.cache += int("cache");
+        self.cache_write += int("cache_write");
+        self.thoughts += int("thoughts");
+        self.tool_use += int("tool_use");
+        self.cost += usage.pointer("/cost/estimated_usd").and_then(Value::as_f64).unwrap_or(0.0);
+    }
+
+    fn as_dict(&self) -> Value {
+        json!({
+            "input": self.input, "output": self.output, "cache": self.cache, "cache_write": self.cache_write,
+            "thoughts": self.thoughts, "tool_use": self.tool_use, "cost": {"estimated_usd": self.cost},
+        })
+    }
+}
+
 pub struct OtelHook {
     agent_name: String,
     provider: String,
@@ -183,12 +221,23 @@ pub struct OtelHook {
     run_start: Mutex<Option<Instant>>,
     /// Extra `agent_run` span attributes (a goal turn's goal).
     run_attrs: Vec<(&'static str, Value)>,
+    /// The current run's model calls so far.
+    run_usage: Mutex<RunUsage>,
 }
 
 impl OtelHook {
     pub fn new(agent_name: &str, model_id: Option<&str>) -> Self {
         let (provider, model) = parse_model_id(model_id);
-        Self { agent_name: agent_name.into(), provider, model, agent_span: Mutex::new(None), token: Mutex::new(None), run_start: Mutex::new(None), run_attrs: Vec::new() }
+        Self {
+            agent_name: agent_name.into(),
+            provider,
+            model,
+            agent_span: Mutex::new(None),
+            token: Mutex::new(None),
+            run_start: Mutex::new(None),
+            run_attrs: Vec::new(),
+            run_usage: Mutex::new(RunUsage::default()),
+        }
     }
 
     /// Adds `attrs` to every `agent_run` span this hook starts.
@@ -212,6 +261,8 @@ impl OtelHook {
     /// do nothing.
     pub fn end_run(&self, outcome: RunEnd<'_>) {
         let Some(span) = self.agent_span.lock().unwrap().clone().filter(Span::is_recording) else { return };
+        // Every way a run ends spent what its calls used.
+        set_usage_span_attributes(&span, &self.run_usage.lock().unwrap().as_dict());
         match outcome {
             RunEnd::Ok => {
                 span.set_ok();
@@ -282,6 +333,7 @@ impl OtelHook {
             ModelOutcome::Ok(result, timing) => {
                 let usage = result.meta.extra.as_ref().and_then(|e| e.get("usage")).cloned().unwrap_or(json!({}));
                 set_usage_span_attributes(span, &usage);
+                self.run_usage.lock().unwrap().add(&usage);
                 if let Some(m) = result.meta.extra.as_ref().and_then(|e| e.get("model")).filter(|m| crate::util::truthy(m)) {
                     span.set_attr("gen_ai.response.model", m.clone());
                 }
@@ -338,6 +390,7 @@ impl Hook for OtelHook {
 
     async fn before_agent(&self, ctx: &RunContext, _state: &mut AgentState) {
         *self.run_start.lock().unwrap() = Some(Instant::now());
+        *self.run_usage.lock().unwrap() = RunUsage::default();
         let mut attrs = vec![
             ("gen_ai.agent.name", json!(self.agent_name)),
             ("gen_ai.provider.name", json!(self.provider)),
@@ -352,15 +405,7 @@ impl Hook for OtelHook {
         *self.agent_span.lock().unwrap() = Some(span);
     }
 
-    async fn after_agent(&self, ctx: &RunContext, state: &mut AgentState, _resp: &AssistantMessage) {
-        if let Some(span) = self.run_span() {
-            if state.usage.last_prompt_tokens != 0 {
-                span.set_attr("gen_ai.usage.input_tokens", state.usage.last_prompt_tokens);
-            }
-            if state.usage.last_completion_tokens != 0 {
-                span.set_attr("gen_ai.usage.output_tokens", state.usage.last_completion_tokens);
-            }
-        }
+    async fn after_agent(&self, ctx: &RunContext, _state: &mut AgentState, _resp: &AssistantMessage) {
         let elapsed = self.run_start.lock().unwrap().map(|t| t.elapsed().as_secs_f64()).unwrap_or(0.0);
         tracing::debug!("otel_agent_run_complete agent={} session={:?} elapsed_s={:.3}", self.agent_name, ctx.session_id, elapsed);
     }
@@ -542,6 +587,41 @@ mod tests {
         let mut a = AssistantMessage::default();
         a.meta.extra = Some(serde_json::Map::from_iter([("usage".to_string(), json!({"input": 10, "output": output_tokens}))]));
         a
+    }
+
+    /// The run span's `gen_ai.usage.*` is what the run's model calls used
+    /// together, whichever way the run ends, not its last call's.
+    #[tokio::test]
+    async fn run_span_usage_totals_every_model_call_of_the_run() {
+        let usage = |input: i64, output: i64, cache: i64, cost: f64| {
+            let mut a = AssistantMessage::default();
+            a.meta.extra = Some(serde_json::Map::from_iter([(
+                "usage".to_string(),
+                json!({"input": input, "output": output, "cache": cache, "cache_write": 5, "cost": {"estimated_usd": cost}}),
+            )]));
+            a
+        };
+        for stopped in [false, true] {
+            let hook = OtelHook::new("lead", Some("mock:mock"));
+            let ctx = RunContext { session_id: Some("s-1".into()), run_id: "r".into(), agent_name: "lead".into(), workspace: None };
+            let req = ModelRequest { messages: vec![], system_prompt: String::new() };
+            let mut state = AgentState::new(vec![], String::new());
+            appv3_core::otel::scope(None, async {
+                hook.before_agent(&ctx, &mut state).await;
+                for (input, output, cache, cost) in [(1000, 10, 900, 0.25), (1200, 20, 1000, 0.5)] {
+                    let span = hook.start_model_span(&ctx, &req);
+                    hook.end_model_span(&span, ModelOutcome::Ok(&usage(input, output, cache, cost), StreamTiming::default()));
+                }
+                hook.end_run(if stopped { RunEnd::Cancelled } else { RunEnd::Ok });
+            })
+            .await;
+            let span = hook.run_span().unwrap();
+            assert_eq!(span.attr("gen_ai.usage.input_tokens"), Some(json!(2200)), "stopped={stopped}");
+            assert_eq!(span.attr("gen_ai.usage.output_tokens"), Some(json!(30)));
+            assert_eq!(span.attr("gen_ai.usage.cache_read.input_tokens"), Some(json!(1900)));
+            assert_eq!(span.attr("gen_ai.usage.cache_creation.input_tokens"), Some(json!(10)));
+            assert_eq!(span.attr("gen_ai.usage.estimated_cost_usd"), Some(json!(0.75)));
+        }
     }
 
     #[test]

@@ -548,7 +548,7 @@ async fn obs_traces(State(st): State<AppState>, q: Qs) -> ApiResult<Response> {
     let mut filters = obs_filters(&q);
     with_subagent_sessions(&st.pool, &mut filters).await;
     let known = known_workspaces(&st.pool).await;
-    let (items, total) = tokio::task::spawn_blocking(move || crate::observability::list_traces_with_count(days, limit, offset, &filters, errors_only, &known))
+    let (items, total) = tokio::task::spawn_blocking(move || crate::observability::traces::list_traces_with_count(days, limit, offset, &filters, errors_only, &known))
         .await
         .map_err(|e| ApiError::internal(e.to_string()))?;
     Ok(json(json!({"traces": items, "limit": limit, "offset": offset, "total": total, "has_next": offset + limit < total})))
@@ -561,7 +561,7 @@ async fn obs_trace(AxPath(trace_id): AxPath<String>, q: Qs) -> ApiResult<Respons
         return Err(ApiError::unprocessable("Invalid trace_id: expected a hex string."));
     }
     let tid = trace_id.clone();
-    match tokio::task::spawn_blocking(move || crate::observability::get_trace(&tid, days)).await.map_err(|e| ApiError::internal(e.to_string()))? {
+    match tokio::task::spawn_blocking(move || crate::observability::traces::get_trace(&tid, days)).await.map_err(|e| ApiError::internal(e.to_string()))? {
         Some(v) => Ok(json(v)),
         None => Err(ApiError::with_detail(404, json!({"reason": "trace_not_found", "trace_id": trace_id}))),
     }

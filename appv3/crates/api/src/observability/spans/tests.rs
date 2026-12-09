@@ -1,5 +1,6 @@
 use super::super::tests::{fixture, span, turn, DAY_NS};
-use super::super::{apply_filters, attrs_of, facets, list_traces, run_queries, trace_detail, trace_json, Filters, KnownWorkspaces, Resolver};
+use super::super::traces::{list_traces, trace_detail, trace_json};
+use super::super::{apply_filters, attrs_of, facets, run_queries, Filters, KnownWorkspaces, Resolver};
 use super::*;
 use chrono::TimeZone;
 
@@ -27,7 +28,7 @@ fn span_window_is_reused_until_the_selection_or_a_file_changes() {
 
     let first = cache.get(&dir, &sigs, at(base - 3600e9), at(base + 120e9));
     assert_eq!(first.spans.len(), 4);
-    assert!(first.index.by_trace.contains_key("0xb"));
+    assert!(first.index.trace_runs.contains_key("0xb"));
 
     // A later window that selects the same spans (a filter change, the
     // trace list, the next poll) reuses the parse.
@@ -38,7 +39,7 @@ fn span_window_is_reused_until_the_selection_or_a_file_changes() {
     let aged = cache.get(&dir, &sigs, at(base + 30e9), at(base + 300e9));
     assert!(!Arc::ptr_eq(&first, &aged));
     assert_eq!(aged.spans.len(), 2);
-    assert!(!aged.index.by_trace.contains_key("0xa"));
+    assert!(!aged.index.trace_runs.contains_key("0xa"));
 
     // An earlier start would bring the aged-out span back, so no reuse.
     let wider = cache.get(&dir, &sigs, at(base - 60e9), at(base + 300e9));
@@ -49,7 +50,7 @@ fn span_window_is_reused_until_the_selection_or_a_file_changes() {
     let grown = write_spans(&path, &spans);
     let fresh = cache.get(&dir, &grown, at(base - 60e9), at(base + 300e9));
     assert_eq!(fresh.spans.len(), 6);
-    assert!(fresh.index.by_trace.contains_key("0xc"));
+    assert!(fresh.index.trace_runs.contains_key("0xc"));
 }
 
 /// While an agent runs, only the live hour's file changes; the closed
@@ -72,7 +73,7 @@ fn only_changed_span_files_are_parsed_again() {
     let grown = [closed_sig.clone(), write_spans(&live, &live_spans)].concat();
     let next = cache.get(&dir, &grown, start, end);
     assert_eq!(next.spans.len(), 6);
-    assert!(next.index.by_trace.contains_key("0xc"));
+    assert!(next.index.trace_runs.contains_key("0xc"));
     let span_of = |w: &SpanWindow, trace: &str| w.spans.iter().find(|s| s.get("trace_id") == Some(&json!(trace))).unwrap().clone();
     assert!(Arc::ptr_eq(&span_of(&first, "0xa"), &span_of(&next, "0xa")), "the closed file was parsed again");
     assert!(!Arc::ptr_eq(&span_of(&first, "0xb"), &span_of(&next, "0xb")), "the live file was not re-read");
@@ -128,7 +129,10 @@ fn as_written(mut s: Map<String, Value>, parent: Option<&str>) -> Map<String, Va
     attrs.insert("openagentd.request.system_sha".into(), json!("abc"));
     attrs.insert(TTFT_ATTR.into(), json!(0.25));
     attrs.insert(OUTPUT_TPS_ATTR.into(), json!(40.0));
-    attrs.insert("run_id".into(), json!("r1"));
+    // One run per trace, as the fixture's turns are.
+    let run_id = format!("r-{}", s["trace_id"].as_str().unwrap());
+    let attrs = s["attributes"].as_object_mut().unwrap();
+    attrs.insert("run_id".into(), json!(run_id));
     attrs.insert("gen_ai.agent.name".into(), json!("lead"));
     attrs.insert("empty".into(), Value::Null);
     s

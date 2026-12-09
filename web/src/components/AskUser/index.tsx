@@ -25,7 +25,7 @@
  * breakpoint rather than switching to a separate mobile presentation. It is
  * one thin frame with nothing bordered inside, and no icon before the label.
  */
-import { useCallback, useLayoutEffect, type ReactNode } from 'react'
+import { useCallback, useLayoutEffect, useMemo, type ReactNode } from 'react'
 
 import { useAgentStore } from '@/stores/useAgentStore'
 import { isRunLive } from '@/stores/useAgentStore/run-state'
@@ -42,6 +42,7 @@ import { Button } from '@/components/ui/button'
 import { NeedFrame } from '@/components/composer/NeedFrame'
 import { useIsPhone } from '@/hooks/use-is-phone'
 import { cn } from '@/lib/utils'
+import { isUserGated } from '@/utils/tool-names'
 
 /** Mirrors ``question_service.PLACEHOLDER_RESULT``. */
 const PLACEHOLDER_PREFIX = 'Waiting for the user to answer'
@@ -88,12 +89,15 @@ function selectInLiveTurn(state: AgentStoreState, toolCallId: string | undefined
   )
 }
 
-/** ``|``-joined tool call ids of the running turn (a stable selector value). */
-function selectLiveTurnCallIds(state: AgentStoreState): string {
-  if (!isRunLive(state.sessionRun)) return ''
+/**
+ * ``|``-joined ids of the running turn's calls among ``among`` (a stable
+ * selector value): it changes only when one of those calls comes or goes.
+ */
+function selectLiveCallIdsAmong(state: AgentStoreState, among: ReadonlySet<string>): string {
+  if (among.size === 0 || !isRunLive(state.sessionRun)) return ''
   const ids: string[] = []
   for (const stream of Object.values(state.agentStreams)) {
-    for (const block of stream.currentBlocks) if (block.toolCallId) ids.push(block.toolCallId)
+    for (const block of stream.currentBlocks) if (block.toolCallId && among.has(block.toolCallId)) ids.push(block.toolCallId)
   }
   return ids.join('|')
 }
@@ -120,11 +124,21 @@ export function useShowsConfirmationCard(enabled: boolean, toolCallId: string | 
  * them). Reader mode keeps such a card out of the work fold and folds it once
  * it settles. A call from an earlier turn is never waiting — that turn could
  * not have ended with it open.
+ *
+ * ``blocks``: the turn asking. Its user-gated calls are the only ones asked
+ * about, so it follows only whether those are in the running turn (a steer
+ * can leave one in the turn before the last); a tool call opening as the
+ * reply streams re-renders no turn through here.
  */
-export function useQuestionAwaitsUser(): (block: ContentBlock) => boolean {
+export function useQuestionAwaitsUser(blocks: readonly ContentBlock[]): (block: ContentBlock) => boolean {
   const openCallId = useAgentStore(selectOpenQuestionCallId)
   const resolvedQuestions = useAgentStore((state) => state.resolvedQuestions)
-  const liveCallIds = useAgentStore(selectLiveTurnCallIds)
+  const gatedIds = useMemo(() => {
+    const ids = new Set<string>()
+    for (const block of blocks) if (block.toolCallId && isUserGated(block)) ids.add(block.toolCallId)
+    return ids
+  }, [blocks])
+  const liveCallIds = useAgentStore((state) => selectLiveCallIdsAmong(state, gatedIds))
   return useCallback(
     (block: ContentBlock) => {
       const id = block.toolCallId

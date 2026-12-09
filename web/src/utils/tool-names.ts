@@ -33,3 +33,12 @@ export function opensConfirmation(name: string | undefined, args: string | undef
   }
   return typeof action === 'string' && actions.includes(action.trim())
 }
+
+/**
+ * Calls that pause the turn on the user: ``ask_user``, a plan submitted for
+ * review, a change to confirm. Their cards stay out of the work fold while
+ * they wait (``useQuestionAwaitsUser``).
+ */
+export function isUserGated(block: { toolName?: string; toolArgs?: string }): boolean {
+  return block.toolName === 'ask_user' || isPlanSubmission(block.toolName, block.toolArgs) || opensConfirmation(block.toolName, block.toolArgs)
+}

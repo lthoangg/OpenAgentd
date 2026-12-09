@@ -43,6 +43,24 @@ describe("countBlocksAfter", () => {
 // ---------------------------------------------------------------------------
 
 describe("mergeBlocks", () => {
+  it("reads the confirmed history once, not on every streamed update", () => {
+    // A long confirmed turn: 300 tool steps since the prompt.
+    const rows: ContentBlock[] = [{ id: "u1", type: "user", content: "go" }]
+    for (let i = 0; i < 300; i++) rows.push({ id: `t${i}`, type: "tool", content: "", toolCallId: `c${i}`, toolDone: true })
+    let reads = 0
+    const blocks = new Proxy(rows, {
+      get(target, key, receiver) {
+        if (typeof key === "string" && /^\d+$/.test(key)) reads += 1
+        return Reflect.get(target, key, receiver)
+      },
+    })
+    liveBlockTail(blocks, [{ id: "live", type: "text", content: "Th" }])
+    reads = 0
+    // The next flush: the history is the same array, the live text grew.
+    liveBlockTail(blocks, [{ id: "live", type: "text", content: "Thinking" }])
+    expect(reads).toBeLessThan(10)
+  });
+
   it("returns finalized blocks by reference when current blocks are empty", () => {
     const blocks: ContentBlock[] = [{ id: "b1", type: "text", content: "done" }];
     const result = mergeBlocks(blocks, []);

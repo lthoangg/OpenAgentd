@@ -40,12 +40,17 @@ const MIN_DUPLICATE_TEXT = 20
 /** How far back the confirmed turn is scanned; a turn is rarely longer. */
 const TURN_SCAN_LIMIT = 400
 
+/** By ``blocks`` identity, as ``confirmedIdCache``: a streamed update leaves ``blocks`` as it was. */
+const confirmedTurnCache = new WeakMap<ContentBlock[], { toolCallIds: Set<string>; texts: Set<string> }>()
+
 /**
  * Tool-call ids and text of the confirmed rows since the last user row: the
  * turn a live block can duplicate. A replay that re-sends a step the client
  * already confirmed gives the copy a new id, so ids alone miss it.
  */
 function confirmedTurnContent(blocks: ContentBlock[]): { toolCallIds: Set<string>; texts: Set<string> } {
+  const cached = confirmedTurnCache.get(blocks)
+  if (cached) return cached
   const toolCallIds = new Set<string>()
   const texts = new Set<string>()
   const stop = Math.max(0, blocks.length - TURN_SCAN_LIMIT)
@@ -57,7 +62,9 @@ function confirmedTurnContent(blocks: ContentBlock[]): { toolCallIds: Set<string
       texts.add(`${block.type}\u0000${block.content}`)
     }
   }
-  return { toolCallIds, texts }
+  const content = { toolCallIds, texts }
+  confirmedTurnCache.set(blocks, content)
+  return content
 }
 
 const warnedDuplicates = new Set<string>()

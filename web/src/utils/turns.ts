@@ -107,13 +107,25 @@ export function turnModel(blocks: ContentBlock[]): { model: string; thinkingLeve
   return undefined
 }
 
+/**
+ * ``turnAccount`` by ``blocks`` identity: the composer asks on every store
+ * update, and a history that names no account was scanned whole each time.
+ * Store arrays are replaced, never changed in place, so identity is a sound key.
+ */
+const accountCache = new WeakMap<ContentBlock[], string | null>()
+
 /** The account (key or sign-in) that answered a turn, when the provider has several. */
 export function turnAccount(blocks: ContentBlock[]): string | undefined {
-  for (let i = blocks.length - 1; i >= 0; i--) {
-    const label = blocks[i].extra?.credential_label
-    if (typeof label === 'string' && label) return label
+  let label = accountCache.get(blocks)
+  if (label === undefined) {
+    label = null
+    for (let i = blocks.length - 1; i >= 0 && label === null; i--) {
+      const found = blocks[i].extra?.credential_label
+      if (typeof found === 'string' && found) label = found
+    }
+    accountCache.set(blocks, label)
   }
-  return undefined
+  return label ?? undefined
 }
 
 /**

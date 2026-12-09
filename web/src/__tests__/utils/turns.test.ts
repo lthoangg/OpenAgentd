@@ -1,6 +1,32 @@
 import { describe, expect, it } from "bun:test"
 import type { ContentBlock } from "@/api/types"
-import { appendCurrentTurns, getVisibleTurnWindow, partitionTurns } from "@/utils/turns"
+import { appendCurrentTurns, getVisibleTurnWindow, partitionTurns, turnAccount } from "@/utils/turns"
+
+describe("turnAccount", () => {
+  it("scans a history that names no account once, not on every store update", () => {
+    const rows: ContentBlock[] = Array.from({ length: 2000 }, (_, i) => ({ id: `b${i}`, type: "text", content: `${i}` }))
+    let reads = 0
+    const blocks = new Proxy(rows, {
+      get(target, key, receiver) {
+        if (typeof key === "string" && /^\d+$/.test(key)) reads += 1
+        return Reflect.get(target, key, receiver)
+      },
+    })
+    expect(turnAccount(blocks)).toBeUndefined()
+    reads = 0
+    expect(turnAccount(blocks)).toBeUndefined()
+    expect(reads).toBe(0)
+  })
+
+  it("names the newest account a block carries", () => {
+    const blocks: ContentBlock[] = [
+      { id: "a", type: "text", content: "", extra: { credential_label: "Work" } },
+      { id: "b", type: "text", content: "", extra: { credential_label: "Home" } },
+      { id: "c", type: "text", content: "" },
+    ]
+    expect(turnAccount(blocks)).toBe("Home")
+  })
+})
 
 function user(id: string): ContentBlock {
   return { id, type: "user", content: id }

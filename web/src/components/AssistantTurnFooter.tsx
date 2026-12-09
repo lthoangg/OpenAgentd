@@ -398,7 +398,7 @@ export const AssistantTurn = memo(function AssistantTurn({
   const turnIsOpen = isTurnOpen && isTrailingTurn
   // Narrower: an open turn waiting on ``ask_user`` is not being worked on.
   const turnIsWorking = isWorking && isTrailingTurn
-  const awaitsUser = useQuestionAwaitsUser()
+  const awaitsUser = useQuestionAwaitsUser(blocks)
   // A phone's detailed transcript folds runs of finished tool calls too.
   const isPhone = useIsPhone()
   const segments = useMemo(

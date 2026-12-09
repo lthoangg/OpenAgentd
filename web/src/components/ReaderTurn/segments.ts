@@ -30,7 +30,7 @@ import type { ContentBlock } from '@/api/types'
 import { isGoalOutcome, UPDATE_GOAL_TOOL } from '@/lib/goal'
 import { isShellNote } from '@/utils/command-report'
 import { isAgentReport } from '@/utils/turns'
-import { isPlanSubmission, opensConfirmation } from '@/utils/tool-names'
+import { isUserGated } from '@/utils/tool-names'
 
 import { patchFileStats } from '../ToolCall/diffUtils'
 import { isFailedResult } from '../ToolCall/toolResultStatus'
@@ -43,11 +43,6 @@ export type ReaderSegment =
 
 /** Whether an ``ask_user`` / plan review block's card still waits on the user. */
 export type AwaitsUser = (block: ContentBlock) => boolean
-
-/** Calls that pause the turn on the user; see ``useQuestionAwaitsUser``. */
-function isUserGated(block: ContentBlock): boolean {
-  return block.toolName === 'ask_user' || isPlanSubmission(block.toolName, block.toolArgs) || opensConfirmation(block.toolName, block.toolArgs)
-}
 
 function isWork(block: ContentBlock, awaitsUser: AwaitsUser): boolean {
   if (block.type === 'thinking') return true

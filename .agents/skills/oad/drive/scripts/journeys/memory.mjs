@@ -2,24 +2,31 @@
 // page is, Undo takes it back on disk, Open page shows it in Settings →
 // Memory with its room, and the model made one call, no read.
 // Feature notes: ../../features/memory.md
-import { readFileSync, writeFileSync } from "node:fs"
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 
 export default async function memory({ page, expect, step, newSessionInDemo, send, run, api, phone, modelRequests, sandbox }) {
   const fact = `- Shell: fish on Linux (${run}).`
   const row = page.getByRole("button", { name: "Expand memory details" })
   const folded = page.getByRole("button", { name: "1 memory update", exact: true })
-  const unfold = async () => {
-    await row.or(folded).first().waitFor()
-    if (await folded.isVisible()) await folded.click()
+  // A phone folds a turn's tool rows into "1 memory update"; each save is a
+  // new turn, so open the newest group when this turn's row is not shown yet.
+  const unfold = async (rowsBefore) => {
+    await expect(async () => {
+      if ((await row.count()) > rowsBefore) return
+      const newest = folded.last()
+      if ((await newest.getAttribute("aria-expanded")) !== "true") await newest.click()
+      expect(await row.count()).toBeGreaterThan(rowsBefore)
+    }).toPass()
   }
   const userPage = async () => (await api("GET", "/agent/memory/file?path=user.md").catch(() => ({ content: "" }))).content ?? ""
   const finished = page.getByLabel("Transcript").getByText("Stub (chat): the tool finished.")
   const save = async () => {
     // Each save is its own turn: wait for this one's answer, not the last one's.
     const before = await finished.count()
+    const rowsBefore = await row.count()
     await send(`drive:memory {"page": "user.md", "text": "${fact}"}`)
     await expect(finished).toHaveCount(before + 1)
-    await unfold()
+    await unfold(rowsBefore)
   }
 
   await step("start a new session in demo", async () => {
@@ -46,10 +53,14 @@ export default async function memory({ page, expect, step, newSessionInDemo, sen
   })
 
   // The sandbox's memory is every journey's: leave it as this one found it.
+  // A fresh sandbox has no pages yet, and Undo of the first save deletes the
+  // page it made, so "as found" may mean "absent".
   const prefs = `${sandbox}/config/memory/preferences.md`
   const user = `${sandbox}/config/memory/user.md`
-  const prefsBefore = readFileSync(prefs, "utf8")
-  const userBefore = readFileSync(user, "utf8")
+  const snapshot = (path) => (existsSync(path) ? readFileSync(path, "utf8") : null)
+  const restore = (path, text) => (text === null ? rmSync(path, { force: true }) : writeFileSync(path, text))
+  const prefsBefore = snapshot(prefs)
+  const userBefore = snapshot(user)
   try {
     await step("Open page shows the saved page in Settings with its room", async () => {
       await save()
@@ -69,7 +80,7 @@ export default async function memory({ page, expect, step, newSessionInDemo, sen
       await expect(page.getByText(/Each session shows only the first 1,500 characters of this page/)).toBeVisible()
     })
   } finally {
-    writeFileSync(prefs, prefsBefore)
-    writeFileSync(user, userBefore)
+    restore(prefs, prefsBefore)
+    restore(user, userBefore)
   }
 }

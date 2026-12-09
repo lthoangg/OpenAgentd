@@ -1,11 +1,11 @@
 /**
- * Models on a phone: the two status segments pinned over
- * the list, Hidden in the footer, no type picker.
+ * Models on a phone: the same two lists as on a desktop, the connected ones
+ * first and the ones to add after, with the filter across the width.
  */
 import { describe, expect, it, mock } from 'bun:test'
 
 mock.module('@/hooks/use-is-phone', () => ({ useIsPhone: () => true }))
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import {
   providerRow as provider,
   providersHandler,
@@ -16,7 +16,7 @@ import {
 const server = useModelsPageServer({ defaultUsage: true, stubBrowser: true })
 
 describe('Providers on a phone', () => {
-  it('pins the two segments and keeps Hidden in the footer', async () => {
+  it('splits Connected from Add a provider, with no status segments', async () => {
     server.use(
       providersHandler([
         provider('Alpha'),
@@ -25,12 +25,12 @@ describe('Providers on a phone', () => {
       ]),
     )
     renderPage()
-    const filter = await screen.findByRole('radiogroup', { name: 'Filter by status' })
-    expect(filter.closest('[data-provider-filter]')!.className).toContain('sticky')
-    const labels = Array.from(filter.querySelectorAll('[role="radio"]')).map((el) => el.textContent)
-    expect(labels).toEqual(['All 3', 'Connected 1'])
+    const connected = await screen.findByRole('region', { name: 'Connected 2' })
+    expect(within(connected).getByText('Alpha')).toBeTruthy()
+    expect(within(connected).getByText('Bravo')).toBeTruthy()
+    const add = screen.getByRole('region', { name: 'Add a provider 1' })
+    expect(within(add).getByText('Connect')).toBeTruthy()
+    expect(screen.queryByRole('radiogroup', { name: 'Filter by status' })).toBeNull()
     expect(screen.queryByRole('combobox', { name: 'Filter by type' })).toBeNull()
-    fireEvent.click(await screen.findByRole('button', { name: '1 hidden' }))
-    await waitFor(() => expect(screen.getByText('Bravo')).toBeTruthy())
   })
 })

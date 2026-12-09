@@ -63,7 +63,9 @@ describe('ProviderCard — hide / show', () => {
     )
     renderPage()
     await screen.findByText('OpenAI')
-    expect(chipTexts()).toContain('Not connected')
+    // The only provider opens by itself, so its form's Connect is the one on screen.
+    expect(screen.getByRole('button', { name: 'Connect' })).toBeDefined()
+    expect(screen.queryByText('Not connected')).toBeNull()
     expect(screen.queryByRole('button', { name: /Hide from pickers/i })).toBeNull()
   })
 

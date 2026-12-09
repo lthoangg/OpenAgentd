@@ -12,11 +12,15 @@ Find a setting, change it, and have it stay changed.
   a Back to its list.
 - Search, whose results name a section or a setting inside one.
 - Device settings on the Appearance page: theme and text size.
+- Models & keys: providers you have under "Connected N", then "Add a
+  provider N" with a filter, four shown, "Show N more" for the rest, and a
+  Connect button on each (no "Not connected" chip).
 
 ## How to get to it (user POV)
 
 - **Desktop:** "Settings" in the status bar at the bottom. Sections are on the
-  left, the page on the right.
+  left under a "Settings" heading, the page on the right with a × "Close
+  settings" in its top-right corner; there is no title band.
 - **Phone:** "Settings" in the toolbar of the Sessions list. Sections are a
   list; a section opens as its own screen with "Back to Settings".
 
@@ -24,6 +28,8 @@ Find a setting, change it, and have it stay changed.
 
 - Dialog "Settings", searchbox "Search settings", list "Search results".
 - A result for a setting is named "<setting>, in <page>" ("…, in Models & keys").
+- Models & keys: regions "Connected" and "Add a provider", searchbox
+  "Filter N providers", button "Show N more".
 - A page's row: a button whose name starts with the page's name (the
   sidebar's may carry a count, "Extensions 1 needs sign-in").
 - Theme: `html` gains the class `dark`. Text size: `html` gets

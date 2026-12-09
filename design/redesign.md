@@ -71,7 +71,8 @@ hierarchy; four sizes, a mono, and one display size for a number.
 
 | Step | Size | Used for |
 |---|---|---|
-| Title | 15 / 600 (`text-title`, the `text-sm` step) | Settings pages, dialogs, canvas documents |
+| Page title | 21.7 / 600 (`text-page-title`, the stat's size) | A Settings page's `h1`, a skill or connector editor's name |
+| Title | 15 / 600 (`text-title`, the `text-sm` step) | Dialogs, canvas documents, a group heading on a Settings page |
 | Stat | 21.7 / 600 (`text-stat`) | The one number a card is about: a Telemetry total, a sign-in code, a number to match |
 | Interface | 13 | Rows, buttons, menus, tabs |
 | Small | 12 | Times, counts, captions |

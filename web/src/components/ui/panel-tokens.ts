@@ -31,7 +31,7 @@ export const ICON_SIZE_INLINE = 12
 
 export const TEXT = {
   /** Page heading (one per page). */
-  pageTitle: 'text-title font-semibold tracking-tight text-(--color-text)',
+  pageTitle: 'text-page-title font-semibold tracking-tight text-(--color-text)',
   /** Section / page heading. */
   title: 'text-xs font-semibold text-(--color-text)',
   /** Form control label. */

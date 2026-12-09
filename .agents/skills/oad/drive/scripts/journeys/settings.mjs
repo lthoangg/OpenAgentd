@@ -41,6 +41,16 @@ export default async function settings({ page, expect, step, open, phone }) {
     await shot("index")
   })
 
+  if (!phone) {
+    await step("a desktop Settings has no title band: Settings heads the sidebar, Close sits in the page", async () => {
+      const nav = dialog.getByRole("navigation", { name: "Settings categories" })
+      await expect(nav.getByRole("heading", { name: "Settings" })).toBeVisible()
+      await expect(dialog.getByRole("main").getByRole("button", { name: "Close settings" })).toBeVisible()
+      // The open page reads at a glance in the sidebar.
+      await expect(nav.locator('[aria-current="page"]')).toHaveCount(1)
+    })
+  }
+
   await step("Skills: its own page with no filter, and adding is done in chat", async () => {
     await pageRow("Skills").click()
     await expect(dialog.getByRole("heading", { name: "Skills", level: 1 })).toBeVisible()
@@ -60,13 +70,31 @@ export default async function settings({ page, expect, step, open, phone }) {
     if (phone) await dialog.getByRole("button", { name: "Back to Settings" }).click()
   })
 
-  await step("Models & keys lists the providers and no keys given to the agent", async () => {
+  await step("Models & keys lists the connected providers first, then the ones to add, and no keys given to the agent", async () => {
     await pageRow("Models & keys").click()
     await expect(dialog.getByRole("heading", { name: "Models & keys", level: 1 })).toBeVisible()
-    await expect(dialog.getByRole("heading", { name: "Providers", level: 2 })).toBeVisible({ timeout: 15_000 })
+    await expect(dialog.getByRole("heading", { name: /^Connected \d+$/, level: 2 })).toBeVisible({ timeout: 15_000 })
+    const add = dialog.getByRole("region", { name: /^Add a provider \d+$/ })
+    await expect(add).toBeVisible()
+    // One to add says what to do: Connect, not "Not connected".
+    await expect(add.getByText("Connect", { exact: true }).first()).toBeVisible()
+    await expect(dialog.getByText("Not connected", { exact: true })).toHaveCount(0)
+    await expect(dialog.getByRole("radiogroup", { name: "Filter by status" })).toHaveCount(0)
     // The `secret` tool is gone, and with it the list of keys it saved.
     await expect(dialog.getByRole("heading", { name: "Keys the agent uses" })).toHaveCount(0)
     await shot("models")
+    if (phone) await dialog.getByRole("button", { name: "Back to Settings" }).click()
+  })
+
+  await step("Add a provider shows a few, then Show more lists the rest", async () => {
+    await pageRow("Models & keys").click()
+    const add = dialog.getByRole("region", { name: /^Add a provider \d+$/ })
+    const more = add.getByRole("button", { name: /^Show \d+ more$/ })
+    const rows = add.locator("[data-provider]")
+    const before = await rows.count()
+    await more.click()
+    await expect(more).toHaveCount(0)
+    expect(await rows.count()).toBeGreaterThan(before)
     if (phone) await dialog.getByRole("button", { name: "Back to Settings" }).click()
   })
 

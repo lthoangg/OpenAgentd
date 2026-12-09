@@ -71,10 +71,20 @@ describe('ProviderCard — OAuth disconnect and reconnect', () => {
     await waitFor(() => expect(screen.queryByText('Reconnect')).toBeNull())
   })
 
-  it('labels the chip Not connected for an OAuth provider that is not signed in', () => {
-    renderComponent(unconfiguredOAuthProvider)
+  it('offers Connect, not a Not connected chip, for an OAuth provider that is not signed in', () => {
+    renderComponent(unconfiguredOAuthProvider, { defaultExpanded: false })
     const header = screen.getByRole('button', { name: /GitHub Copilot/ })
-    expect(within(header).getByText('Not connected').closest('[data-slot="chip"]')?.getAttribute('data-tone')).toBe('neutral')
+    expect(within(header).getByText('Connect').hasAttribute('data-provider-connect')).toBe(true)
+    expect(header.querySelector('[data-slot="chip"]')).toBeNull()
+  })
+
+  it('drops the row’s Connect once open, where the form has its own', () => {
+    renderComponent(unconfiguredOAuthProvider, { defaultExpanded: false })
+    const header = screen.getByRole('button', { name: /GitHub Copilot/ })
+    expect(header.querySelector('[data-provider-connect]')).not.toBeNull()
+    fireEvent.click(header)
+    expect(header.getAttribute('aria-expanded')).toBe('true')
+    expect(header.querySelector('[data-provider-connect]')).toBeNull()
   })
 
   it('tests the sign-in with a plain Test button, not List models or Test sign-in', () => {
@@ -128,7 +138,7 @@ describe('ProviderCard — OAuth disconnect and reconnect', () => {
 
   it('renders Connect button when OAuth is not connected', () => {
     renderComponent(unconfiguredOAuthProvider)
-    expect(screen.getByText('Connect')).toBeDefined()
+    expect(screen.getByRole('button', { name: 'Connect' })).toBeDefined()
     expect(screen.queryByText('Reconnect')).toBeNull()
   })
 })

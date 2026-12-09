@@ -107,10 +107,14 @@ primitives in `components/ui/`:
 Settings adds its own shell on top:
 
 - **Layout.** From `md:` up a 240px sidebar of inset 32px rows sits beside
-  the page. Each page has an `h1` header (`TEXT.pageTitle`, a description,
-  and right-aligned actions) and a `max-w-3xl` body column with `px-4
-  md:px-8` insets (`SettingsPage`, `PAGE_BODY`). The save bar spans the
-  pane, with its words and buttons in that same column.
+  the page. The open page's row has the selected fill and bold text; the
+  headings over the rows are small muted labels (`text-meta`, subtle), not
+  titles. Each page has an `h1` header (`TEXT.pageTitle`, `text-page-title`,
+  a description, and right-aligned actions) and a body column that starts
+  36px from the sidebar and stops at 640px of content, left-aligned, never
+  centred (`SettingsPage`, `PAGE_BODY`; `PAGE_BODY_WIDE` drops the cap).
+  The save bar spans the pane, with its words and buttons in that same
+  column.
 - **Pages.** Every page is a row of the sidebar, under a heading for what
   it is about; no page is a list of links to others. **General**:
   Appearance, Chat, and Desktop app in the desktop app. **Agent**: Models
@@ -124,9 +128,18 @@ Settings adds its own shell on top:
   sentence that names a page uses its sidebar name and opens it
   (`SettingsPageLink`); a path names the heading too ("Agent → Web
   search", `pagePath`).
-- **Header.** The overlay header (`OverlayHeader`), its strip a window
-  drag in the desktop app as the chat header is (`useTauriDrag`); in dark
-  mode it is `bg-page` with no bottom line, so it reads as the card's top.
+- **Header.** On a desktop there is no title band: "Settings" is the
+  sidebar's own heading (a window drag in the desktop app, `useTauriDrag`)
+  and Close is a × in the page's top-right corner. A phone, or a window too
+  narrow or short for the sidebar, keeps the overlay header
+  (`OverlayHeader`) with Back and Done; in dark mode it is `bg-page` with
+  no bottom line, so it reads as the card's top.
+- **Models & keys.** Providers split in two: **Connected** (a key, a
+  sign-in or a running local server, hidden ones included with their chip)
+  first, then **Add a provider**: a filter, the first four, and "Show N
+  more" for the rest. A provider to add shows a Connect button where the
+  status chip would be, never a "Not connected" chip. Phones have the same
+  split.
 - **Rows.** A row that opens a page is a `PanelLinkRow`: label, hint, a
   count on the right, then a chevron (the external-link mark for a page
   outside the app). A right-hand chevron always means "opens a page". A row

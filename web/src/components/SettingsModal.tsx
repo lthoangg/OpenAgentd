@@ -24,10 +24,11 @@
  * The frame is the shared `AppOverlay` (wide, app-level): the same card, gap
  * above the status bar, border and motion as every other overlay.
  */
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type HTMLAttributes } from 'react'
 import { Search } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
+import { CloseButton } from '@/components/ui/close-button'
 import { AppOverlay, OVERLAY_MAX_WIDTH, OverlayHeader } from '@/components/ui/app-overlay'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
@@ -45,6 +46,7 @@ import {
 import { useSettingsSectionCounts, useVisibleSettingsSections } from '@/components/settings/useVisibleSections'
 import { PhoneStack } from '@/components/phone/PhoneStack'
 import { useIsPhone } from '@/hooks/use-is-phone'
+import { useIsMobile } from '@/hooks/use-mobile'
 import { useTauriDrag } from '@/hooks/use-tauri-drag'
 import { ICON_SIZE } from '@/components/settings/tokens'
 import { SettingsMobileIndex } from '@/components/settings/SettingsMobileIndex'
@@ -97,9 +99,11 @@ function SidebarRow({
             className={cn(
               'group flex h-8 w-full items-center gap-2.5 rounded-control px-2.5 text-left text-xs transition-colors duration-(--motion-instant) pointer-coarse:h-9',
               'settings-rail:justify-center settings-rail:px-0',
-              'text-(--color-text-2) hover:bg-(--color-fill-hover) hover:text-(--color-text)',
               'focus-visible:-outline-offset-2',
-              active && 'bg-(--bg-key) text-(--color-text) hover:bg-(--color-fill-hover)',
+              // The open page reads at a glance: the selected fill, in bold.
+              active
+                ? 'bg-(--color-fill-selected) font-semibold text-(--color-text-on-selected)'
+                : 'text-(--color-text-2) hover:bg-(--color-fill-hover) hover:text-(--color-text)',
             )}
           >
             <Icon size={ICON_SIZE} aria-hidden="true" className="shrink-0 settings-list:hidden" />
@@ -123,7 +127,8 @@ function SidebarRow({
 
 function GroupLabel({ children, first = false }: { children: string; first?: boolean }) {
   return (
-    <p className={cn('px-2.5 pb-1 text-xs font-semibold text-(--color-text) select-none settings-rail:hidden', first ? 'pt-1' : 'pt-4')}>
+    // A small muted label over its rows, not a bold row of its own.
+    <p className={cn('px-2.5 pb-1 text-meta text-(--color-text-subtle) select-none settings-rail:hidden', first ? 'pt-1' : 'pt-4')}>
       {children}
     </p>
   )
@@ -169,10 +174,16 @@ function ModalSidebar({
   section,
   onSelect,
   onOpenHit,
+  titled,
+  dragHandlers,
 }: {
   section: SettingsSection
   onSelect: (s: TopLevelSection) => void
   onOpenHit: (hit: SettingsHit) => void
+  /** Heads the sidebar with "Settings" (a desktop window has no title band). */
+  titled: boolean
+  /** The title's strip moves the desktop app's window, as the band did. */
+  dragHandlers?: HTMLAttributes<HTMLElement>
 }) {
   const sections = useVisibleSettingsSections()
   const counts = useSettingsSectionCounts()
@@ -187,6 +198,9 @@ function ModalSidebar({
         'settings-list:w-60 settings-list:px-2',
       )}
     >
+      {titled && (
+        <h2 {...dragHandlers} className="px-2.5 pt-2 pb-3 text-title font-semibold text-(--color-text) settings-rail:sr-only">Settings</h2>
+      )}
       {/* The search field's own gap sits over the first heading (General). */}
       <SettingsSearchField search={search} onOpen={onOpenHit} wrapperClassName="mb-3 settings-rail:hidden" />
       <RailSearch onOpen={onOpenHit} />
@@ -363,6 +377,10 @@ export function SettingsModal() {
   // (Android's included, which reaches the overlay as Escape) climbs a level
   // before it closes the sheet.
   const phone = useIsPhone()
+  // A desktop window has no title band (mockup 7, option 1): "Settings" heads
+  // the sidebar and Close sits in the page's corner. A phone, and a narrow or
+  // short window where the page list stands alone, keep the band and its Back.
+  const banded = useIsMobile() || phone
   // The desktop app: the header's bare strip moves the window, as the chat header does.
   const dragHandlers = useTauriDrag()
 
@@ -372,11 +390,14 @@ export function SettingsModal() {
       // Focusable, so Settings can open with focus in the page.
       tabIndex={-1}
       className={cn(
-        'flex min-w-0 flex-1 flex-col overflow-hidden bg-(--bg-page) outline-none',
+        'relative flex min-w-0 flex-1 flex-col overflow-hidden bg-(--bg-page) outline-none',
         atIndex && !phone && 'max-md:hidden',
         phone && 'h-full',
       )}
     >
+      {!banded && (
+        <CloseButton className="absolute top-3 right-3 z-10" onClick={closeSettings} label="Close settings" />
+      )}
       {/* Keyed by the page, so a new section fades in (``fast``). */}
       <div key={`${section}:${selectedName ?? ''}`} className="oa-fade-in-fast min-h-0 flex-1 overflow-hidden flex flex-col">
         <SectionContent
@@ -407,7 +428,7 @@ export function SettingsModal() {
           overlay's mobile Back hides while one is shown (one Back only).
           Settings pages scope their own shortcuts (⌘S) to this root. */}
       <div data-settings-modal="" className="group/settings flex min-h-0 flex-1 flex-col">
-        <OverlayHeader
+        {banded && <OverlayHeader
           title={
             // A phone's index carries a large title of its own.
             atIndex ? (phone ? '' : 'Settings') : phone ? sectionLabel : (
@@ -425,7 +446,7 @@ export function SettingsModal() {
             onBack: goBack,
             className: 'md:hidden group-has-[[data-editor-kind]]/settings:hidden',
           }}
-        />
+        />}
 
         {/* Body */}
         {phone ? (
@@ -445,7 +466,7 @@ export function SettingsModal() {
           </div>
         ) : (
         <div className="flex min-h-0 flex-1 overflow-hidden">
-          <ModalSidebar section={section} onSelect={(s) => setSection(s)} onOpenHit={openHit} />
+          <ModalSidebar section={section} onSelect={(s) => setSection(s)} onOpenHit={openHit} titled={!banded} dragHandlers={dragHandlers} />
 
           {atIndex && (
             <div className="flex min-w-0 flex-1 flex-col overflow-hidden md:hidden">

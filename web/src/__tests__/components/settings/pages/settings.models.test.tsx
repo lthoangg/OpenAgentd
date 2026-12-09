@@ -435,7 +435,6 @@ describe('ModelsSettingsPage', () => {
       useProviders([
         provider('Alpha', { cached_models: ['m1', 'm2'] }),
         provider('Bravo', { is_configured: false, is_saved: true, is_reachable: false }),
-        provider('Charlie', { is_disconnected: true }),
         provider('Delta', { is_configured: false, is_saved: false, is_reachable: null }),
         provider('Echo', { kind: 'oauth' }),
         provider('Foxtrot', { kind: 'local', is_configured: false, is_saved: false, is_reachable: null }),
@@ -443,21 +442,24 @@ describe('ModelsSettingsPage', () => {
       renderPage()
       const header = async (name: string) => screen.findByRole('button', { name: new RegExp(name) })
       const chipText = (el: HTMLElement) => el.querySelector('[data-slot="chip"]')?.textContent
+      const connectText = (el: HTMLElement) => el.querySelector('[data-provider-connect]')?.textContent
 
       const alpha = await header('Alpha')
       expect(chipText(alpha)).toBe('Connected')
       expect(alpha.textContent).toContain('API key · 2 models')
       expect(chipText(await header('Bravo'))).toBe('Unreachable')
-      expect(chipText(await header('Charlie'))).toBe('Hidden from pickers')
-      expect(chipText(await header('Delta'))).toBe('Not connected')
+      // One not set up says what to do, Connect, not what it is not.
+      const delta = await header('Delta')
+      expect(chipText(delta)).toBeUndefined()
+      expect(connectText(delta)).toBe('Connect')
       const echo = await header('Echo')
       expect(echo.textContent).toContain('Sign-in')
-      expect(chipText(await header('Foxtrot'))).toBe('Not detected')
+      expect(connectText(await header('Foxtrot'))).toBe('Connect')
       expect((await header('Foxtrot')).textContent).toContain('Local server')
     })
 
     it('puts the status chip under the subline on phones, beside it from md', async () => {
-      useProviders([provider('Charlie', { is_disconnected: true }), provider('Delta')])
+      useProviders([provider('Charlie', { is_configured: false, is_reachable: false }), provider('Delta')])
       renderPage()
       const row = await screen.findByRole('button', { name: /Charlie/ })
       const grid = row.querySelector('[data-slot="chip"]')?.parentElement?.parentElement as HTMLElement
@@ -479,20 +481,65 @@ describe('ModelsSettingsPage', () => {
       expect((row.querySelector('[data-provider-subline]') as HTMLElement).className).toContain('text-meta')
     })
 
-    it('offers one filter, All or Connected, and no type picker', async () => {
+    it('lists the connected ones first, then the ones to add, with no status or type filter', async () => {
       useProviders([
         provider('Alpha'),
         provider('Echo', { kind: 'oauth' }),
+        provider('Bravo', { is_configured: false, is_saved: true, is_reachable: false }),
         provider('Delta', { is_configured: false, is_saved: false, is_reachable: null }),
       ])
       renderPage()
-      const filter = await screen.findByRole('radiogroup', { name: 'Filter by status' })
-      expect(Array.from(filter.querySelectorAll('[role="radio"]')).map((el) => el.textContent)).toEqual(['All 3', 'Connected 2'])
+      const connected = await screen.findByRole('region', { name: 'Connected 3' })
+      // A saved one that does not answer is still yours: it stays with the connected ones.
+      expect(Array.from(connected.querySelectorAll('[data-provider]')).map((row) => row.getAttribute('data-provider'))).toEqual(['Alpha', 'Echo', 'Bravo'])
+      const add = screen.getByRole('region', { name: 'Add a provider 1' })
+      expect(within(add).getByRole('button', { name: /Delta/ })).toBeTruthy()
+      expect(screen.queryByRole('radiogroup', { name: 'Filter by status' })).toBeNull()
       expect(screen.queryByRole('button', { name: 'Filter by type' })).toBeNull()
+    })
 
-      fireEvent.click(screen.getByRole('radio', { name: 'Connected 2' }))
-      expect(screen.getByRole('button', { name: /Echo/ })).toBeTruthy()
-      expect(screen.queryByRole('button', { name: /Delta/ })).toBeNull()
+    it('shows a few providers to add, then Show N more', async () => {
+      useProviders([
+        provider('Alpha'),
+        ...['Delta', 'Golf', 'Hotel', 'India', 'Juliet', 'Kilo'].map((id) => provider(id, { is_configured: false, is_saved: false, is_reachable: null })),
+      ])
+      renderPage()
+      const add = await screen.findByRole('region', { name: 'Add a provider 6' })
+      expect(within(add).queryByRole('button', { name: /Juliet/ })).toBeNull()
+      fireEvent.click(within(add).getByRole('button', { name: 'Show 2 more' }))
+      expect(within(add).getByRole('button', { name: /Juliet/ })).toBeTruthy()
+      expect(within(add).getByRole('button', { name: /Kilo/ })).toBeTruthy()
+      expect(within(add).queryByRole('button', { name: /Show \d+ more/ })).toBeNull()
+    })
+
+    it('filters the providers to add by name, and says when none match', async () => {
+      useProviders([
+        provider('Alpha'),
+        ...['Delta', 'Golf', 'Hotel', 'India', 'Juliet', 'Kilo'].map((id) => provider(id, { is_configured: false, is_saved: false, is_reachable: null })),
+      ])
+      renderPage()
+      const field = await screen.findByPlaceholderText('Filter 6 providers')
+      fireEvent.change(field, { target: { value: 'kil' } })
+      const add = screen.getByRole('region', { name: /Add a provider/ })
+      expect(within(add).getByRole('button', { name: /Kilo/ })).toBeTruthy()
+      expect(within(add).queryByRole('button', { name: /Delta/ })).toBeNull()
+      // The connected list is not filtered.
+      expect(screen.getByRole('button', { name: /Alpha/ })).toBeTruthy()
+
+      fireEvent.change(field, { target: { value: 'zzz' } })
+      expect(screen.getByText('Nothing matches')).toBeTruthy()
+      fireEvent.click(screen.getByRole('button', { name: 'Clear filter' }))
+      expect(within(add).getByRole('button', { name: /Delta/ })).toBeTruthy()
+    })
+
+    it('opens a provider to add when Connect is chosen, with its key form', async () => {
+      useProviders([provider('Alpha'), provider('Delta', { is_configured: false, is_saved: false, is_reachable: null })])
+      renderPage()
+      const delta = await screen.findByRole('button', { name: /Delta/ })
+      expect(delta.getAttribute('aria-expanded')).toBe('false')
+      fireEvent.click(delta)
+      expect(delta.getAttribute('aria-expanded')).toBe('true')
+      expect(screen.getByText('Delta provider')).toBeTruthy()
     })
 
     it('shows a loading skeleton while the providers load', async () => {
@@ -539,50 +586,15 @@ describe('ModelsSettingsPage', () => {
       )
     }
 
-    const segments = () =>
-      Array.from(screen.getByRole('radiogroup', { name: 'Filter by status' }).querySelectorAll('[role="radio"]')).map((el) => el.textContent)
-
-    it('keeps hidden ones out of the filter: a link under the list says how many', async () => {
+    it('keeps a hidden one with the connected ones, saying so', async () => {
       useMixedProviders()
       renderPage()
-      expect(await screen.findByText('Alpha')).toBeTruthy()
-
-      expect(segments()).toEqual(['All 4', 'Connected 1'])
-      expect(screen.getByRole('radio', { name: 'All 4' }).getAttribute('aria-checked')).toBe('true')
-      expect(screen.getByRole('button', { name: '2 hidden' })).toBeTruthy()
-      // The count is the segment's; the page header no longer repeats it.
+      const connected = await screen.findByRole('region', { name: 'Connected 3' })
+      // Hiding a provider does not make its row jump away: it stays in its place, with its chip.
+      expect(Array.from(connected.querySelectorAll('[data-provider]')).map((row) => row.getAttribute('data-provider'))).toEqual(['Alpha', 'Bravo', 'Charlie'])
+      expect(within(connected).getAllByText('Hidden from pickers')).toHaveLength(2)
+      expect(screen.getByRole('region', { name: 'Add a provider 1' })).toBeTruthy()
       expect(screen.queryByText('1 connected')).toBeNull()
-    })
-
-    it('shows only the hidden ones from the link, with a segment that says so, and All goes back', async () => {
-      useMixedProviders()
-      renderPage()
-      expect(await screen.findByText('Alpha')).toBeTruthy()
-
-      fireEvent.click(screen.getByRole('button', { name: '2 hidden' }))
-      expect(segments()).toEqual(['All 4', 'Connected 1', 'Hidden 2'])
-      expect(screen.getByRole('radio', { name: 'Hidden 2' }).getAttribute('aria-checked')).toBe('true')
-      expect(screen.queryByRole('button', { name: '2 hidden' })).toBeNull()
-      expect(screen.queryByText('Alpha')).toBeNull()
-      expect(screen.queryByText('Delta')).toBeNull()
-      expect(screen.getByText('Bravo')).toBeTruthy()
-      expect(screen.getByText('Charlie')).toBeTruthy()
-
-      fireEvent.click(screen.getByRole('radio', { name: 'All 4' }))
-      expect(screen.getByText('Alpha')).toBeTruthy()
-      expect(screen.getByText('Delta')).toBeTruthy()
-      expect(segments()).toEqual(['All 4', 'Connected 1'])
-    })
-
-    it('composes Hidden with the search box', async () => {
-      useMixedProviders()
-      renderPage()
-      expect(await screen.findByText('Alpha')).toBeTruthy()
-
-      fireEvent.click(screen.getByRole('button', { name: '2 hidden' }))
-      fireEvent.change(screen.getByPlaceholderText('Filter providers…'), { target: { value: 'brav' } })
-      expect(screen.getByText('Bravo')).toBeTruthy()
-      expect(screen.queryByText('Charlie')).toBeNull()
     })
   })
 })

@@ -103,7 +103,12 @@ typography:
     fontSize: 21.7px
     fontWeight: 600
     lineHeight: 1.4
-  title:                      # Settings pages, dialogs, canvas documents (design/redesign.md → Stage type)
+  page-title:                 # A Settings page's h1 and an editor's name (text-page-title; the stat's size, for words)
+    fontFamily: System UI
+    fontSize: 21.7px
+    fontWeight: 600
+    lineHeight: 1.4
+  title:                      # Dialogs, canvas documents, Settings section groups (design/redesign.md → Stage type)
     fontFamily: System UI
     fontSize: 15px
     fontWeight: 600

@@ -119,9 +119,10 @@ describe('MemorySettingsPage', () => {
     expect(header.className).toContain(PAGE_BODY)
     const pane = screen.getByText('Pages', { selector: 'span' }).closest('[data-memory-pane]') as HTMLElement
     expect((pane.parentElement as HTMLElement).className).toContain(PAGE_BODY_WIDE)
-    // The wide body measures the edge from the same column width.
-    expect(PAGE_BODY).toContain('max-w-3xl')
-    expect(PAGE_BODY_WIDE).toContain('48rem')
+    // Both start 36px from the sidebar (mockup 7, option 1): left-aligned, not centred.
+    expect(PAGE_BODY).toContain('md:pl-9')
+    expect(PAGE_BODY_WIDE).toContain('md:pl-9')
+    expect(PAGE_BODY).not.toContain('mx-auto')
     // The pane takes its inset from the body, not a margin of its own.
     expect(pane.className).not.toMatch(/(^|\s)(md:)?mx-/)
   })

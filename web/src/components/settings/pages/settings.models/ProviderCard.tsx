@@ -3,7 +3,7 @@ import { useMemo, useReducer, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 
 import type { ProviderInfo, ProvidersListBody } from '@/api/client'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Field } from '@/components/ui/field'
 import { InlineCode } from '@/components/ui/inline-code'
@@ -381,13 +381,16 @@ export function ProviderCard({ provider, defaultExpanded = true }: { provider: P
     provider.env_pinned ? 'from environment' : null,
     modelCount > 0 ? plural(modelCount, 'model') : null,
   ].filter(Boolean).join(' · ')
-  const status: { label: string; tone: ChipTone; dot: boolean } = isConfiguredButUnreachable
+  // One not set up says what to do (Connect), not what it is not; the
+  // whole row is the button, so "Connect" is its label's last word, drawn
+  // as a button, not a control inside one.
+  const status: { label: string; tone: ChipTone; dot: boolean } | null = isConfiguredButUnreachable
     ? { label: 'Unreachable', tone: 'warning', dot: true }
     : provider.is_disconnected
       ? { label: 'Hidden from pickers', tone: 'neutral', dot: false }
       : isConnected
         ? { label: 'Connected', tone: 'success', dot: true }
-        : { label: provider.kind === 'local' ? 'Not detected' : 'Not connected', tone: 'neutral', dot: false }
+        : null
   const bodyId = `provider-${provider.id}-details`
 
   return (
@@ -407,7 +410,12 @@ export function ProviderCard({ provider, defaultExpanded = true }: { provider: P
             <span data-provider-subline="" className="block text-meta text-(--color-text-muted) md:truncate">{subline}</span>
           </span>
           <span className="justify-self-start">
-            <Chip tone={status.tone} dot={status.dot}>{status.label}</Chip>
+            {status ? (
+              <Chip tone={status.tone} dot={status.dot}>{status.label}</Chip>
+            ) : expanded ? null : (
+              // Open, the form below has the real Connect; one is enough.
+              <span data-provider-connect="" className={buttonVariants({ variant: 'secondary', size: 'xs', className: 'pointer-events-none' })}>Connect</span>
+            )}
           </span>
         </span>
       </DisclosureButton>

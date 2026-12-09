@@ -163,6 +163,12 @@
      * 21.7px at Default. */
     --text-stat: calc(1.25rem * var(--oa-text-scale));
     --text-stat--line-height: calc(28 / 20);
+    /* A desktop Settings page's one heading (DESIGN.md → typography,
+     * page-title): the stat's size in title weight, so a page has a clear
+     * top above its 13px section titles. A phone names the page in its bar
+     * and keeps this heading for screen readers only. */
+    --text-page-title: var(--text-stat);
+    --text-page-title--line-height: calc(28 / 20);
     /* The phone's page title (Sessions, Servers): 28px bold under the
      * navigation bar, 26px at Compact, 34px at Large. Only a phone screen
      * uses it, so there is no desktop value. */

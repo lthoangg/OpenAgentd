@@ -9,7 +9,8 @@ import { SearchBar } from '@/components/ui/search-bar'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { SectionCard } from '@/components/ui/section-card'
-import { SegmentedControl } from '@/components/ui/segmented-control'
+import { DisclosureButton } from '@/components/ui/link-row'
+import { plural } from '@/lib/plural'
 import { SettingsListSkeleton, SettingsLoadError, SettingsPage } from '@/components/settings/SettingsPage'
 import { TEXT } from '@/components/settings/tokens'
 import { cn } from '@/lib/utils'
@@ -17,15 +18,15 @@ import { useIsPhone } from '@/hooks/use-is-phone'
 import { ProviderCard } from './settings.models/ProviderCard'
 import { DefaultModelCard } from '@/components/settings/DefaultModelCard'
 
-// ─── Filter types ───────────────────────────────────────────────────────────
+// ─── Groups ──────────────────────────────────────────────────────────────────
 
-type ProviderStatus = 'connected' | 'hidden' | 'not-connected'
-type StatusFilter = 'all' | ProviderStatus
-
-/** Every provider sits in exactly one status bucket; hidden wins. */
-function providerStatus(p: ProviderInfo): ProviderStatus {
-  if (p.is_disconnected) return 'hidden'
-  return p.is_configured ? 'connected' : 'not-connected'
+/**
+ * Yours (signed in, a key saved, or found on its own) or one to add. A hidden
+ * one stays with its group, chip and all, so hiding it does not move its row.
+ * A saved one that does not answer is still yours ("Unreachable").
+ */
+function isYours(p: ProviderInfo): boolean {
+  return p.is_configured || p.is_saved
 }
 
 function matchesQuery(p: ProviderInfo, query: string): boolean {
@@ -36,6 +37,9 @@ function matchesQuery(p: ProviderInfo, query: string): boolean {
     p.description.toLowerCase().includes(q)
 }
 
+/** Providers to add shown before "Show N more" while the filter is empty. */
+export const ADD_PROVIDERS_SHOWN = 4
+
 // ─── Page ───────────────────────────────────────────────────────────────────
 
 export function ModelsSettingsPage() {
@@ -43,7 +47,7 @@ export function ModelsSettingsPage() {
   const queryClient = useQueryClient()
 
   const [query, setQuery] = useState('')
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
+  const [showAll, setShowAll] = useState(false)
   const isPhone = useIsPhone()
 
   const providers = useMemo(() => providersQ.data?.providers ?? [], [providersQ.data?.providers])
@@ -55,29 +59,14 @@ export function ModelsSettingsPage() {
     void eagerlyWarmProviderModels(providersQ.data.providers, queryClient)
   }, [providersQ.data, queryClient])
 
-  // Counts follow the search box, not the status filter, so a segment keeps
-  // its number while it is the one chosen.
-  const statusCounts = useMemo(() => {
-    const counts: Record<ProviderStatus, number> = { connected: 0, hidden: 0, 'not-connected': 0 }
-    for (const p of providers) if (matchesQuery(p, query)) counts[providerStatus(p)] += 1
-    return counts
-  }, [providers, query])
-
-  const filtered = useMemo(() => {
-    return providers.filter((p) => {
-      if (statusFilter !== 'all' && providerStatus(p) !== statusFilter) return false
-      return matchesQuery(p, query)
-    })
-  }, [providers, statusFilter, query])
-
-  const hasFilters = query.trim() !== '' || statusFilter !== 'all'
-
-  const clearFilters = () => {
-    setQuery('')
-    setStatusFilter('all')
-  }
-
-  const showFilterBar = !providersQ.isLoading && providers.length > 0
+  const connected = useMemo(() => providers.filter(isYours), [providers])
+  const toAdd = useMemo(() => providers.filter((p) => !isYours(p)), [providers])
+  const filtering = query.trim() !== ''
+  const matching = useMemo(() => toAdd.filter((p) => matchesQuery(p, query)), [toAdd, query])
+  const shown = filtering || showAll ? matching : matching.slice(0, ADD_PROVIDERS_SHOWN)
+  const more = matching.length - shown.length
+  // The only provider on the page opens by itself: there is nothing else to pick.
+  const onlyOne = connected.length + shown.length === 1
 
   return (
     <SettingsPage
@@ -86,74 +75,80 @@ export function ModelsSettingsPage() {
     >
       <DefaultModelCard />
 
-      <section aria-labelledby="providers-title" className="space-y-2 md:space-y-3">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <h2 id="providers-title" className={cn('min-w-0 flex-1 select-none', TEXT.title)}>Providers</h2>
-          {/* One filter on every width: All, or what is connected. Hidden ones
-              are a link under the list, and a third segment only while chosen. */}
-          {showFilterBar && (
-            <div data-provider-filter="" className={isPhone ? 'sticky top-0 z-10 -mx-1 w-full bg-(--bg-page) px-1 py-1' : 'flex'}>
-              <SegmentedControl
-                label="Filter by status"
-                value={statusFilter}
-                onChange={setStatusFilter}
-                fill={isPhone}
-                options={[
-                  { value: 'all' as const, label: `All ${providers.filter((p) => matchesQuery(p, query)).length}` },
-                  { value: 'connected' as const, label: `Connected ${statusCounts.connected}` },
-                  ...(statusFilter === 'hidden' ? [{ value: 'hidden' as const, label: `Hidden ${statusCounts.hidden}` }] : []),
-                ]}
-              />
-            </div>
+      {providersQ.isLoading ? (
+        <SettingsListSkeleton label="Loading models" rows={4} />
+      ) : providersQ.error ? (
+        <SettingsLoadError
+          message="Couldn't load your models."
+          error={providersQ.error}
+          onRetry={() => void providersQ.refetch()}
+          retrying={providersQ.isFetching}
+        />
+      ) : (
+        <>
+          {connected.length > 0 && (
+            <section aria-labelledby="providers-connected" className="space-y-2 md:space-y-3">
+              <ProvidersHeading id="providers-connected" title="Connected" count={connected.length} />
+              <SectionCard>
+                <div className="divide-y divide-(--color-border-subtle)">
+                  {connected.map((provider) => (
+                    <ProviderCard key={`${provider.id}:${onlyOne}`} provider={provider} defaultExpanded={onlyOne} />
+                  ))}
+                </div>
+              </SectionCard>
+              <p className={TEXT.hint}>Open one to manage its keys, hide it from pickers, or choose which models show.</p>
+            </section>
           )}
-        </div>
-        {showFilterBar && (
-          <SearchBar placeholder="Filter providers…" value={query} onChange={(e) => setQuery(e.target.value)} />
-        )}
 
-        {providersQ.isLoading ? (
-          <SettingsListSkeleton label="Loading models" rows={4} />
-        ) : providersQ.error ? (
-          <SettingsLoadError
-            message="Couldn't load your models."
-            error={providersQ.error}
-            onRetry={() => void providersQ.refetch()}
-            retrying={providersQ.isFetching}
-          />
-        ) : filtered.length === 0 ? (
-          <SectionCard>
-            <EmptyState
-              fill={false}
-              className="py-6"
-              icon={Search}
-              title="Nothing matches"
-              body={hasFilters ? 'No provider has that name or that state.' : undefined}
-              action={hasFilters ? <Button size="sm" variant="secondary" onClick={clearFilters}>Clear filters</Button> : undefined}
-            />
-          </SectionCard>
-        ) : (
-          <>
-            <SectionCard>
-              <div className="divide-y divide-(--color-border-subtle)">
-                {filtered.map((provider) => (
-                  <ProviderCard key={`${provider.id}:${filtered.length === 1}`} provider={provider} defaultExpanded={filtered.length === 1} />
-                ))}
+          {toAdd.length > 0 && (
+            <section aria-labelledby="providers-add" className="space-y-2 md:space-y-3">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                <ProvidersHeading id="providers-add" title="Add a provider" count={toAdd.length} />
+                <SearchBar
+                  placeholder={`Filter ${plural(toAdd.length, 'provider')}`}
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  wrapperClassName={isPhone ? 'w-full' : 'w-56'}
+                />
               </div>
-            </SectionCard>
-            <p className={TEXT.hint}>
-              Open one to manage its keys, hide it from pickers, or choose which models show.
-              {statusCounts.hidden > 0 && statusFilter !== 'hidden' && (
-                <>
-                  {' '}
-                  <Button variant="link" size="inline" onClick={() => setStatusFilter('hidden')}>
-                    {`${statusCounts.hidden} hidden`}
-                  </Button>
-                </>
+              {matching.length === 0 ? (
+                <SectionCard>
+                  <EmptyState
+                    fill={false}
+                    className="py-6"
+                    icon={Search}
+                    title="Nothing matches"
+                    body="No provider to add has that name."
+                    action={<Button size="sm" variant="secondary" onClick={() => setQuery('')}>Clear filter</Button>}
+                  />
+                </SectionCard>
+              ) : (
+                <SectionCard>
+                  <div id="providers-add-list" className="divide-y divide-(--color-border-subtle)">
+                    {shown.map((provider) => (
+                      <ProviderCard key={`${provider.id}:${onlyOne}`} provider={provider} defaultExpanded={onlyOne} />
+                    ))}
+                    {more > 0 && (
+                      <DisclosureButton open={false} controls="providers-add-list" onClick={() => setShowAll(true)} className="min-h-11 items-center px-3 md:px-4">
+                        <span className={TEXT.label}>{`Show ${more} more`}</span>
+                      </DisclosureButton>
+                    )}
+                  </div>
+                </SectionCard>
               )}
-            </p>
-          </>
-        )}
-      </section>
+            </section>
+          )}
+        </>
+      )}
     </SettingsPage>
+  )
+}
+
+/** A provider group's heading with its size after its name ("Connected 2"). */
+function ProvidersHeading({ id, title, count }: { id: string; title: string; count: number }) {
+  return (
+    <h2 id={id} className={cn('min-w-0 flex-1 select-none', TEXT.title)}>
+      {title} <span className="font-normal tabular-nums text-(--color-text-muted)">{count}</span>
+    </h2>
   )
 }

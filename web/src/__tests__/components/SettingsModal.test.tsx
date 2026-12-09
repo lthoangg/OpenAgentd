@@ -158,6 +158,7 @@ describe('SettingsModal — phone navigation', () => {
   })
 
   it('goes Back from a section to the list, and from an editor to its list', () => {
+    phone = true
     useSettingsStore.setState({ open: false })
     act(() => useSettingsStore.getState().openSettings('skills-edit', 'review'))
     renderModal()
@@ -173,6 +174,28 @@ describe('SettingsModal — phone navigation', () => {
 })
 
 describe('SettingsModal — one overlay frame', () => {
+  // Mockup 7, option 1: no title band on a desktop. "Settings" heads the
+  // sidebar and Close sits in the page's corner; a phone keeps its bar.
+  it('has no title band on a desktop: Settings heads the sidebar, Close sits in the page', () => {
+    useSettingsStore.setState({ open: true, section: 'appearance', selectedName: null })
+    renderModal()
+
+    const dialog = screen.getByRole('dialog', { name: 'Settings' })
+    expect(dialog.querySelector('[data-slot="overlay-header"]')).toBeNull()
+    const nav = screen.getByRole('navigation', { name: 'Settings categories' })
+    expect(within(nav).getByRole('heading', { name: 'Settings' })).toBeTruthy()
+    const close = screen.getByRole('button', { name: 'Close settings' })
+    expect(within(dialog).getByRole('main').contains(close)).toBe(true)
+  })
+
+  it('keeps the bar with Done on a phone', () => {
+    phone = true
+    useSettingsStore.setState({ open: true, section: 'appearance', selectedName: null, mobileView: 'section' })
+    renderModal()
+
+    expect(screen.getByRole('dialog', { name: 'Settings' }).querySelector('[data-slot="overlay-header"]')).not.toBeNull()
+  })
+
   it('is the shared AppOverlay card: wide, and mounted at the app level', () => {
     useSettingsStore.setState({ open: true, section: 'about', selectedName: null })
     renderModal()
@@ -252,7 +275,10 @@ describe('SettingsModal — nav search and groups', () => {
     // Plugins shows only when the server has them; this one advertises nothing.
     expect(names(within(nav).getByRole('group', { name: 'Extensions' }))).toEqual(['Skills', 'Connectors'])
     for (const heading of ['General', 'Agent', 'Remote control', 'Extensions']) {
-      expect(within(nav).getByText(heading, { selector: 'p' })).toBeTruthy()
+      const label = within(nav).getByText(heading, { selector: 'p' })
+      // A group heading is a small muted label, not a bold row.
+      expect(label.className).toContain('text-meta')
+      expect(label.className).not.toContain('font-semibold')
     }
     // About sits under the group, in none.
     expect(within(nav).getByRole('button', { name: 'About' }).closest('[role=group]')).toBeNull()
@@ -268,6 +294,10 @@ describe('SettingsModal — nav search and groups', () => {
     expect(screen.getByText('tools')).toBeTruthy()
     const nav = screen.getByRole('navigation', { name: 'Settings categories' })
     expect(within(nav).getByRole('button', { name: 'Tools' })).toHaveAttribute('aria-current', 'page')
+    // The open page reads at a glance: the selected fill, in bold.
+    expect(within(nav).getByRole('button', { name: 'Tools' }).className).toContain('bg-(--color-fill-selected)')
+    expect(within(nav).getByRole('button', { name: 'Tools' }).className).toContain('font-semibold')
+    expect(within(nav).getByRole('button', { name: 'Memory' }).className).not.toContain('font-semibold')
     expect(within(screen.getByRole('main')).queryByRole('button', { name: /^Back to/ })).toBeNull()
   })
 

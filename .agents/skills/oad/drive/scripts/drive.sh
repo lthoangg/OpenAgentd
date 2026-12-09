@@ -138,7 +138,9 @@ cmd_up() {
   done
 
   log "starting web UI on :$WEB_PORT"
-  (cd "$ROOT/web" && VITE_API_PROXY_TARGET="http://127.0.0.1:$API_PORT" exec bun x vite --port "$WEB_PORT" --strictPort) \
+  # --bypass-lock: Vite refuses a second dev server for one project, but two
+  # drive sandboxes (DRIVE_DIR, ports) in one checkout are meant to run side by side.
+  (cd "$ROOT/web" && VITE_API_PROXY_TARGET="http://127.0.0.1:$API_PORT" exec bun x vite --port "$WEB_PORT" --strictPort --bypass-lock) \
     >"$DRIVE_DIR/web.log" 2>&1 &
   echo $! >"$DRIVE_DIR/web.pid"
   wait_for "web UI" "$WEB/" web

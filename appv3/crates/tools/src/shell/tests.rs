@@ -204,3 +204,27 @@ async fn stopped_call_kills_what_ignores_sigterm() {
     wait_until(TERM_GRACE + Duration::from_secs(5), || kill(pid, None).is_err()).await;
     assert!(kill(pid, None).is_err(), "a SIGTERM-ignoring child outlived the stopped call");
 }
+
+/// Prod: 9 timeouts a week were commands that had finished, but left a
+/// process running in the background (`server &`, `(sleep 1e5 > fifo &)`)
+/// that still held the output pipe. The call returns when the shell exits,
+/// and leaves that process running.
+#[cfg(unix)]
+#[tokio::test]
+async fn returns_when_the_command_exits_and_leaves_its_background_process_running() {
+    use nix::sys::signal::{kill, Signal};
+    use nix::unistd::Pid;
+    let d = tempfile::tempdir().unwrap();
+    let pidfile = d.path().join("pid");
+    let c = ctx(d.path());
+    let command = format!("sleep 30 & echo $! > '{}'; echo done", pidfile.display());
+    let started = std::time::Instant::now();
+    let out = ShellTool.run(&c, serde_json::json!({"command": command, "timeout_seconds": 20})).await.unwrap();
+    let ToolOutput::Text(t) = out else { panic!() };
+    assert!(started.elapsed() < Duration::from_secs(5), "waited {:?} for a process the command left running", started.elapsed());
+    assert!(t.starts_with("[Succeeded]\n\ndone\n"), "{t}");
+    assert!(t.contains("still running in the background"), "{t}");
+    let pid = Pid::from_raw(std::fs::read_to_string(&pidfile).unwrap().trim().parse().unwrap());
+    assert!(kill(pid, None).is_ok(), "the background process was ended with the call");
+    let _ = kill(pid, Signal::SIGKILL);
+}

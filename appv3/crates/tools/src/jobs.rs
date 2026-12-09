@@ -45,7 +45,7 @@ const TAIL_CHARS: usize = 8_000;
 /// How long output is still read after the command itself ended: a process
 /// it left behind may hold the pipe open for ever. This crate's unit tests
 /// wait less for a test that leaves one behind.
-const READER_GRACE: Duration = if cfg!(test) { Duration::from_millis(300) } else { Duration::from_secs(1) };
+pub(crate) const READER_GRACE: Duration = if cfg!(test) { Duration::from_millis(300) } else { Duration::from_secs(1) };
 
 /// A background command, as started.
 #[derive(Clone, Debug, PartialEq)]
@@ -311,12 +311,12 @@ pub fn end_command(job: &Job) -> String {
 /// blocked thread, so giving up on it (a process the command left behind
 /// keeps the pipe open) leaves nothing behind.
 #[cfg(unix)]
-fn output_reader(pipe: os_pipe::PipeReader) -> std::io::Result<tokio::net::unix::pipe::Receiver> {
+pub(crate) fn output_reader(pipe: os_pipe::PipeReader) -> std::io::Result<tokio::net::unix::pipe::Receiver> {
     tokio::net::unix::pipe::Receiver::from_owned_fd(pipe.into())
 }
 
 #[cfg(not(unix))]
-fn output_reader(pipe: os_pipe::PipeReader) -> std::io::Result<tokio::fs::File> {
+pub(crate) fn output_reader(pipe: os_pipe::PipeReader) -> std::io::Result<tokio::fs::File> {
     Ok(tokio::fs::File::from_std(crate::shell::unsafe_file_from_reader(pipe)))
 }
 

@@ -11,6 +11,7 @@ use std::collections::VecDeque;
 use std::ffi::OsStr;
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 use tokio::io::AsyncReadExt;
@@ -585,10 +586,11 @@ impl Tool for ShellTool {
         drop(cmd); // closes our copies of the write ends
         let pid = child.id().unwrap_or(0);
         let mut group_guard = GroupGuard { pid, armed: true };
-        let mut out = tokio::fs::File::from_std(unsafe_file_from_reader(reader));
+        let mut out = jobs::output_reader(reader).map_err(|e| ToolError::Execution(format!("Command execution failed: {e}")))?;
         let spill_dir = ctx.artifacts_dir().join(".tool_results").join("shell");
         let collector = Arc::new(Mutex::new(Collector::new(spill_dir)));
         let pending = Arc::new(Mutex::new(String::new()));
+        let detached = Arc::new(AtomicBool::new(false));
         let sink = ctx.output.clone();
         let flush = {
             let pending = pending.clone();
@@ -619,12 +621,15 @@ impl Tool for ShellTool {
         let read_all = {
             let collector = collector.clone();
             let pending = pending.clone();
+            let detached = detached.clone();
             async move {
                 let mut buf = vec![0u8; 8192];
                 let mut carry: Vec<u8> = vec![];
                 loop {
                     match out.read(&mut buf).await {
                         Ok(0) | Err(_) => break,
+                        // The call returned: drain for the process left holding the pipe, so its writes do not fail.
+                        Ok(_) if detached.load(Ordering::Relaxed) => {}
                         Ok(n) => {
                             collector.lock().unwrap().add(&buf[..n]);
                             let mut p = pending.lock().unwrap();
@@ -639,23 +644,35 @@ impl Tool for ShellTool {
                 if !carry.is_empty() {
                     pending.lock().unwrap().push_str(&String::from_utf8_lossy(&carry));
                 }
-                out
             }
         };
         let mut aborted = false;
+        let mut reading = tokio::spawn(read_all);
+        // The call ends when the shell does. A process it left running in
+        // the background (`server &`) may hold the pipe open for ever: after
+        // a short grace, its output is no longer collected and it runs on.
+        let mut left_running = false;
         let status = match tokio::time::timeout(Duration::from_secs(timeout_s), async {
-            let out = read_all.await;
             let st = child.wait().await;
-            (out, st)
+            let held = tokio::time::timeout(jobs::READER_GRACE, &mut reading).await.is_err();
+            (st, held)
         })
         .await
         {
-            Ok((_out, st)) => st.ok(),
+            Ok((st, held)) => {
+                left_running = held;
+                st.ok()
+            }
             Err(_) => {
                 aborted = true;
-                terminate(pid, &mut child).await
+                let st = terminate(pid, &mut child).await;
+                if tokio::time::timeout(jobs::READER_GRACE, &mut reading).await.is_err() {
+                    reading.abort();
+                }
+                st
             }
         };
+        detached.store(true, Ordering::Relaxed);
         drop(live);
         group_guard.armed = false;
         let (code, signal) = exit_parts(status);
@@ -687,6 +704,11 @@ impl Tool for ShellTool {
         if aborted {
             result.push_str(&timeout_hint(timeout_s));
         }
+        if left_running {
+            result.push_str(
+                "\n\n<shell_metadata>\nThe command exited, but a process it started is still running in the background and holds its output; that output is not shown. Send a long-running process's output to a file (`cmd > out.log 2>&1 &`), or start it with background=true.\n</shell_metadata>",
+            );
+        }
         Ok(ToolOutput::Text(result))
     }
 }
@@ -704,14 +726,6 @@ fn timeout_hint(timeout_s: u64) -> String {
         )
     };
     format!("\n\n<shell_metadata>\nCommand timed out after {timeout_s}s. {advice}\n</shell_metadata>")
-}
-
-#[cfg(unix)]
-#[allow(unsafe_code)]
-fn unsafe_file_from_reader(r: os_pipe::PipeReader) -> std::fs::File {
-    use std::os::fd::{FromRawFd, IntoRawFd};
-    // SAFETY: `into_raw_fd` hands over sole ownership of an open descriptor.
-    unsafe { std::fs::File::from_raw_fd(r.into_raw_fd()) }
 }
 
 #[cfg(windows)]

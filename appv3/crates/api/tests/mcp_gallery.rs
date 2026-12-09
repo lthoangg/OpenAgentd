@@ -132,7 +132,7 @@ async fn the_gallery_comes_from_the_signed_cloud_list() {
     std::env::set_var("OPENAGENTD_GALLERY", "off");
     let (_, v) = call(&app, "GET", "/api/mcp/gallery?refresh=1", None).await;
     assert_eq!(v["source"], "bundled", "{v}");
-    assert!(entry(&v, "notion").is_some() && entry(&v, "context7").is_some(), "{v}");
+    assert!(entry(&v, "notion").is_some() && entry(&v, "tldraw").is_some(), "{v}");
 
     // ── the agent's `mcp servers`: added servers by default, the gallery on request
     let hub = appv3_mcp::hub::McpHubTool::new(appv3_mcp::mcp_manager());

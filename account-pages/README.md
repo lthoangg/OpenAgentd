@@ -22,12 +22,15 @@ The signing key's public half is `DEFAULT_PUBLIC_KEY` in `appv3/crates/api/src/g
 
 ```json
 {"type": "connector", "id": "notion", "name": "Notion", "category": "work",
- "description": "Search, read and write pages and databases.",
+ "description": "Pages and databases in your workspace.",
+ "example": "Write today's release notes into the Changelog page.",
  "url": "https://mcp.notion.com/mcp", "auth": "oauth",
  "previous_urls": ["https://mcp.notion.com/sse"], "min_app": "3.60.0"}
 ```
 
 - `auth`: `"none"` (works without an account), `"oauth"` (signs in at the service), or a key: `{"header": "Authorization", "template": "Bearer {key}", "key_url": "https://…", "key_label": "Personal access token"}`.
+- `example` (optional, at most 160 characters): one thing a user might ask once the connector is added. Settings → Connectors shows it under the description.
+- `category`: `dev`, `work` or `design` today. The app groups unknown categories under Other.
 - `url` must be `https`. An entry never runs a program.
 - `previous_urls`: addresses the connector used before. Installs still on one are offered "Update".
 - `min_app`: older apps hide the entry. Apps also hide entry types and auth kinds they don't know.

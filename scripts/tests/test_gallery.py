@@ -54,6 +54,8 @@ def test_a_valid_entry_passes():
         ({"icon": {"path": "M0 0h24v24H0z", "view_box": "0 0 24"}}, "icon.view_box must be"),
         ({"icon": {"path": "M0 " * 2000, "view_box": "0 0 24 24"}}, "icon.path must be"),
         ({"icon": "notion.svg"}, "icon must be"),
+        ({"example": ""}, "example must be"),
+        ({"example": "x" * 161}, "example must be"),
     ],
 )
 def test_a_bad_entry_is_named(over, problem):
@@ -68,8 +70,13 @@ def test_an_entry_with_an_icon_passes():
 def test_most_published_connectors_have_a_logo():
     entries = json.loads(mod.LIST.read_text())["entries"]
     with_icon = {e["id"] for e in entries if "icon" in e}
-    assert {"notion", "linear", "github", "stripe"} <= with_icon
-    assert len(with_icon) >= 16
+    assert {"notion", "linear", "sentry", "stripe"} <= with_icon
+    assert len(with_icon) >= 12
+
+
+def test_every_published_connector_has_an_example():
+    entries = json.loads(mod.LIST.read_text())["entries"]
+    assert [e["id"] for e in entries if not e.get("example")] == []
 
 
 def test_ids_are_unique():

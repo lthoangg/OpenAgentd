@@ -81,6 +81,10 @@ def validate(doc: Any) -> list[str]:
             v = e.get(field)
             if not isinstance(v, str) or not v.strip() or len(v) > limit:
                 problems.append(f"{where}: {field} is required, at most {limit} characters")
+        if "example" in e:
+            v = e["example"]
+            if not isinstance(v, str) or not v.strip() or len(v) > 160:
+                problems.append(f"{where}: example must be text, at most 160 characters")
         if not _https(e.get("url")):
             problems.append(f"{where}: url must be https")
         for u in e.get("previous_urls", []):

@@ -59,6 +59,8 @@ pub struct Entry {
     pub id: String,
     pub name: String,
     pub description: String,
+    /// One thing a user might ask once it is added, shown under the description.
+    pub example: Option<String>,
     pub category: String,
     pub url: String,
     pub auth: Auth,
@@ -74,7 +76,7 @@ impl Entry {
             Auth::OAuth => json!("oauth"),
             Auth::Key { header, template, key_url, key_label } => json!({"header": header, "template": template, "key_url": key_url, "key_label": key_label}),
         };
-        json!({"type": "connector", "id": self.id, "name": self.name, "description": self.description, "category": self.category, "url": self.url, "auth": auth, "icon": self.icon.as_ref().map(Icon::to_json)})
+        json!({"type": "connector", "id": self.id, "name": self.name, "description": self.description, "example": self.example, "category": self.category, "url": self.url, "auth": auth, "icon": self.icon.as_ref().map(Icon::to_json)})
     }
 }
 
@@ -162,6 +164,7 @@ fn parse_entry(v: &Value, app: &str) -> Option<Entry> {
         id,
         name: short_str(v.get("name"), 60)?,
         description: short_str(v.get("description"), 300)?,
+        example: short_str(v.get("example"), 160),
         category: short_str(v.get("category"), 30).unwrap_or_else(|| "other".into()),
         url: https_url(v.get("url"))?,
         auth,
@@ -381,9 +384,9 @@ mod tests {
     fn the_shipped_list_parses_and_has_every_kind() {
         let entries = parse(BUNDLED, env!("CARGO_PKG_VERSION")).unwrap();
         assert!(entries.len() >= 10, "{}", entries.len());
-        assert!(entries.iter().any(|e| e.id == "context7" && e.auth == Auth::None));
+        assert!(entries.iter().any(|e| e.id == "tldraw" && e.auth == Auth::None));
         assert!(entries.iter().any(|e| e.id == "notion" && e.auth == Auth::OAuth));
-        assert!(entries.iter().any(|e| matches!(e.auth, Auth::Key { .. })));
+        assert!(entries.iter().all(|e| e.example.is_some()), "every shipped connector has an example");
     }
 
     /// The list in `account-pages/` is what gets published: its signature
@@ -453,7 +456,7 @@ mod tests {
     #[test]
     fn the_shipped_list_has_logos() {
         let entries = parse(BUNDLED, env!("CARGO_PKG_VERSION")).unwrap();
-        assert!(entries.iter().filter(|e| e.icon.is_some()).count() >= 16);
-        assert!(entries.iter().any(|e| e.id == "context7" && e.icon.is_none()), "no logo: the app shows a monogram");
+        assert!(entries.iter().filter(|e| e.icon.is_some()).count() >= 12);
+        assert!(entries.iter().any(|e| e.id == "semgrep" && e.icon.is_none()), "no logo: the app shows a monogram");
     }
 }

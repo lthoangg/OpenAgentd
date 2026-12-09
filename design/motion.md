@@ -154,7 +154,7 @@ for layout (no `translateX(-50%)` centering) — center fixed elements with
   `base` on `ease-out` (`data-stage-drop`), while its row opens and closes
   on the same curve (`ui/collapsible`): the strip rides the row's edge and
   the chat below moves with it. "esc again to stop" fades in at `fast`
-  (`.oa-stage-fade`). The Build/Plan chip's amber is a colour change at `instant`.
+  (`.oa-stage-fade`).
   A page that replaces the one in the Preview tab crossfades in, and the
   Result tab's content fades in as the tab arrives, both at `fast`.
 - **Reduced motion snaps.** Every animation drops to ~0ms and transitions are

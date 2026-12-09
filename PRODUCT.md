@@ -40,9 +40,9 @@ the position is the combination it commits to, not a moat:
 
 - **Shows its work.** Tool calls, reasoning, shell output, edits,
   tokens and cost stream into one transcript.
-- **The developer decides when code changes.** Plan mode explores read-only
-  and writes a plan to comment on and approve; Build mode can be steered,
-  queued or stopped mid-turn; changes are reviewed before commit.
+- **The developer decides when code changes.** Asked for a plan, the agent
+  writes one to comment on and approve; a turn can be steered, queued or
+  stopped mid-turn; changes are reviewed before commit.
 - **Local-first and owned.** One native Rust backend (`agentd`), sessions,
   settings and telemetry on the user's machine, the user's own models and
   keys. Other devices connect only when the user turns on network access or
@@ -73,8 +73,8 @@ the position is the combination it commits to, not a moat:
   user's rights and can read them, and known key values are masked in tool
   output before the model sees it (`SECURITY.md`).
 - Detail setting: Simple (default on a new install) or Full.
-- Terminology in use: workspace, session, turn, transcript, Plan mode,
-  Build mode (`code` in the API), Simple and Full detail, canvas, worktree,
+- Terminology in use: workspace, session, turn, transcript, plan, goal,
+  Simple and Full detail, canvas, worktree,
   remote control, OpenAgentd Cloud. A conversation is a session (New
   session, Settings → Sessions); "Chat" names only the workspace kind
   without a folder.

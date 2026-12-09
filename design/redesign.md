@@ -93,9 +93,9 @@ dialogs, toasts, with a shadow). Motion keeps today's tokens
 ## Stage icons and words
 
 - Icons only on buttons that have no words: the sidebar header, +, send,
-  Settings, close, the fold chevron, Copy. Tabs, menus, tool steps, the mode
-  chip, file headers and file lists are text only.
-- Words: **Build** and **Plan** for the modes; **session** (changed back from chat); **canvas** for the right
+  Settings, close, the fold chevron, Copy. Tabs, menus, tool steps, file
+  headers and file lists are text only.
+- Words: **session** (changed back from chat); **canvas** for the right
   panel; **Automations**; **Usage**.
 - No em-dashes or en-dashes in UI text.
 
@@ -125,9 +125,9 @@ sizes of at least 44 on a phone) stays as today.
 
 ## Stage keys
 
-Seven keys to learn: ⌘K everything, ⌘J next session that needs you, ⌘↵ say yes
+Six keys to learn: ⌘K everything, ⌘J next session that needs you, ⌘↵ say yes
 (⌘⇧↵ approve and keep going; Stop and send while a run goes), esc esc stop (the
-first esc shows "esc again to stop" for two seconds), ⇧Tab Build or Plan, ⌘B
+first esc shows "esc again to stop" for two seconds), ⌘B
 sidebar, ⌘1 to ⌘9 canvas tabs. Removed with split panes and the Tasks popover:
 ⌘\, ⌘⇧\, ⌃⌥ with an arrow, ⌘T. Every other key stays
 ([`keyboard.md`](keyboard.md)).

@@ -127,14 +127,14 @@ phone keeps the system's indicator. Under the text sits the run deck, which
 says how the next message runs:
 
 ```
-[+•] [Build]          (ring 42%) [model · Level · Account ▾] [Send]
+[+•]                  (ring 42%) [model · Level · Account ▾] [Send]
 ```
 
 Every control in the deck is one height, the same steps as Send: 28px on
 desktop, 32px in a narrow mouse window, 36px on touch. A phone keeps the
 composer compact: its controls stay 36px (the deck's "+" skips the phone's
 Button floor), Send is a 32px circle, and `touch-hit` grows their touch
-area to 44px; on a phone the ring and the run chip sit by the mode, away
+area to 44px; on a phone the ring and the run chip sit by the "+", away
 from Send; the message
 is 15px and the deck's labels 13px, the phone scale's Default steps. All
 are rounded `rounded-control` (10px) but Send, a full
@@ -148,13 +148,6 @@ stacked chip (below) is 36px: its two lines need it.
   button: while one needs the user, "+" carries a 6px dot in the orange
   text tone (its description names the connector) and opens at that
   section.
-- **Build/Plan** is one toggle button naming the mode in force; a tap (or
-  ⇧Tab in the message field) switches to the other. Build, the default, sits
-  on the keycap wash; Plan takes the amber warning pair, so you always know
-  you are planning. Both
-  words hold the slot, so a switch moves nothing beside it. A switch queued
-  behind a running turn is italic until it applies. Plan mode changes the
-  placeholder to say the agent reads and proposes without editing.
 - **The run chip** names the model in sans (`claude-sonnet-4-6`), a label
   rather than an ID to copy, then the thinking level and a pinned account in
   words. The `provider:model` ID is in mono in its tooltip

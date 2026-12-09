@@ -93,7 +93,7 @@ primitives in `components/ui/`:
   identifiers, hostnames, API paths and storage keys keep "cloud".
 - **One name per thing.** Workspace (not project or repo), Worktree,
   Rename, Automations (not scheduled tasks), canvas (not Review panel),
-  Build and Plan (the modes), Changes and History (the two Git
+  Changes and History (the two Git
   tabs), Side questions, Find file, session (not chat; Chat is the workspace without a folder),
   Computer and This computer (not server; a browser page says "This
   server" of the one it was loaded from), Models, Connectors,

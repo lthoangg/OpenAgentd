@@ -172,8 +172,7 @@ in `.agents/plans/phone-ux-sweep-one-design-system-end-to-end-a0dfe956/mockups/`
   its file bar wraps them.
 - **The composer.** It opens three lines tall in a new chat and two in a
   chat, grows to six lines, then scrolls inside. The
-  Build/Plan toggle and the model chip are separate controls, so mode is one
-  tap; the model chip's sheet picks the model and, under it, the thinking
+  model chip's sheet picks the model and, under it, the thinking
   level (the label stacked above the levels so six fit an iPhone mini).
   The context ring is a thin gauge, never a spinner; it follows the run
   controls on the left, away from Send, and Send (or Stop) is drawn at

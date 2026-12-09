@@ -1935,8 +1935,18 @@ async fn background_commands_flow(c: &Client, pool: &appv3_db::DbPool) {
     assert_eq!(st, StatusCode::UNPROCESSABLE_ENTITY);
     let (_, v) = c.json("GET", &uri, None).await;
     assert_eq!(v, json!({"items": [item(&server, Value::Null)]}), "{v}");
-    assert!(!active().await, "a server alone does not keep a session on the active list");
-    assert_eq!(row_activity().await, Some(json!("idle")), "nobody waits for a server");
+    // The stopped build's end report is in flight until its row is saved,
+    // and the session rightly waits for it until then: wait for it to land.
+    let mut settled = (true, None);
+    for _ in 0..100 {
+        settled = (active().await, row_activity().await);
+        if settled == (false, Some(json!("idle"))) {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    assert!(!settled.0, "a server alone does not keep a session on the active list");
+    assert_eq!(settled.1, Some(json!("idle")), "nobody waits for a server");
 
     // Deleting the session ends what is left.
     let (st, _) = c.json("DELETE", &format!("/api/agent/sessions/{sid}"), None).await;

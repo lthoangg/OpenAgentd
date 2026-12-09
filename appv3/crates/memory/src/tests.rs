@@ -1,0 +1,164 @@
+use super::*;
+
+#[test]
+fn compose_empty_and_catalog() {
+    let d = tempfile::tempdir().unwrap();
+    let root = d.path();
+    let s = compose_memory_context(&compile_global_snapshot(root), root);
+    // v2 renders `global_root.as_posix()`.
+    assert_eq!(
+        s,
+        format!("<openagentd_memory>\n  <memory_roots>\n    <global_root>{}</global_root>\n  </memory_roots>\n</openagentd_memory>", root.to_string_lossy().replace('\\', "/"))
+    );
+    std::fs::write(root.join("preferences.md"), "Use tabs <always>").unwrap();
+    std::fs::write(root.join("db.md"), "---\ntitle: Database\n---\nPostgres notes").unwrap();
+    let snap = compile_global_snapshot(root);
+    assert_eq!(snap.preferences_content, "Use tabs <always>");
+    assert_eq!(snap.knowledge_catalog, "- db.md: Database — Postgres notes");
+    let s = compose_memory_context(&snap, root);
+    assert!(s.contains("  <global_preferences>\nUse tabs &lt;always&gt;\n  </global_preferences>\n"));
+    assert!(s.contains("  <global_knowledge>\n    - db.md: Database — Postgres notes\n  </global_knowledge>\n"));
+}
+
+#[test]
+fn preferences_are_pinned_up_to_1500_chars() {
+    let d = tempfile::tempdir().unwrap();
+    let root = d.path();
+    let long = "p".repeat(1400);
+    std::fs::write(root.join("preferences.md"), &long).unwrap();
+    assert_eq!(compile_global_snapshot(root).preferences_content, long);
+    std::fs::write(root.join("preferences.md"), "q".repeat(1600)).unwrap();
+    let pref = compile_global_snapshot(root).preferences_content;
+    assert_eq!(pref.chars().count(), 1500);
+    assert!(pref.ends_with("..."));
+}
+
+/// `user.md` is who the user is: the agent should know it from the first
+/// turn, not find a one-line catalog entry and have to go read the page.
+#[test]
+fn user_profile_is_pinned_in_full_and_left_out_of_the_catalog() {
+    let d = tempfile::tempdir().unwrap();
+    let root = d.path();
+    std::fs::write(root.join("user.md"), "---\ntitle: About the user\n---\n# About the user\n\n- Name: Hoang\n- Role: maintains <OpenAgentd>\n- Time zone: Asia/Ho_Chi_Minh\n")
+        .unwrap();
+    std::fs::write(root.join("db.md"), "# Database\n\nPostgres notes").unwrap();
+    let snap = compile_global_snapshot(root);
+    assert_eq!(snap.user_profile, "# About the user\n\n- Name: Hoang\n- Role: maintains <OpenAgentd>\n- Time zone: Asia/Ho_Chi_Minh");
+    assert_eq!(snap.knowledge_catalog, "- db.md: Database — Postgres notes");
+    let s = compose_memory_context(&snap, root);
+    assert!(s.contains("  <user_profile>\n# About the user\n\n- Name: Hoang\n- Role: maintains &lt;OpenAgentd&gt;\n- Time zone: Asia/Ho_Chi_Minh\n  </user_profile>\n"), "{s}");
+    assert!(!s.contains("user.md"), "{s}");
+}
+
+#[test]
+fn user_profile_is_pinned_up_to_1000_chars() {
+    let d = tempfile::tempdir().unwrap();
+    let root = d.path();
+    std::fs::write(root.join("user.md"), "u".repeat(1000)).unwrap();
+    assert_eq!(compile_global_snapshot(root).user_profile, "u".repeat(1000));
+    std::fs::write(root.join("user.md"), "v".repeat(1200)).unwrap();
+    let profile = compile_global_snapshot(root).user_profile;
+    assert_eq!(profile.chars().count(), 1000);
+    assert!(profile.ends_with("..."));
+}
+
+#[test]
+fn memory_block_fits_its_budget_with_a_full_profile_and_catalog() {
+    let d = tempfile::tempdir().unwrap();
+    let root = d.path();
+    std::fs::write(root.join("preferences.md"), "r".repeat(1400)).unwrap();
+    std::fs::write(root.join("user.md"), "s".repeat(1000)).unwrap();
+    for i in 0..40 {
+        std::fs::write(root.join(format!("topic{i:02}.md")), format!("# Topic {i}\n\nNotes about topic number {i} and its details.")).unwrap();
+    }
+    let s = compose_memory_context(&compile_global_snapshot(root), root);
+    assert!(s.chars().count() <= 4000, "block is {} chars", s.chars().count());
+    assert!(s.contains(&"r".repeat(1400)), "preferences were truncated");
+    assert!(s.contains(&"s".repeat(1000)), "the user profile was truncated");
+    // Pinned pages must still leave room for the catalog.
+    assert!(s.contains("- topic00.md: Topic 0"));
+    // The model cannot run the `/memory` slash command; it searches with its own tools.
+    assert!(s.contains("... more pages in global_root: list or search them with `ls` or `rg` in shell"), "{s}");
+    assert!(!s.contains("/memory search"), "{s}");
+}
+
+/// A pinned page past its limit used to be saved and then cut in every
+/// session, without a word to anyone (a credentials rule lost its end).
+#[test]
+fn check_page_refuses_a_pinned_page_past_its_limit() {
+    let err = check_page("preferences.md", &format!("# User Preferences\n\n{}", "p".repeat(1560))).unwrap_err();
+    assert!(err.starts_with(REFUSAL_PREFIX), "{err}");
+    assert!(err.contains("preferences.md would be 1,580 chars, and each session shows only the first 1,500"), "{err}");
+    assert!(check_page("user.md", &"u".repeat(1001)).unwrap_err().contains("first 1,000"));
+    // Frontmatter does not count: the session shows the body.
+    assert_eq!(check_page("user.md", &format!("---\ntitle: Me\n---\n{}", "u".repeat(1000))), Ok(None));
+    assert_eq!(check_page("preferences.md", "- Use Bun."), Ok(None));
+}
+
+#[test]
+fn check_page_saves_a_large_topic_page_with_a_note() {
+    assert_eq!(check_page("projects/tv.md", "# TV\n\nfacts"), Ok(None));
+    let note = check_page("projects/bench.md", &"x".repeat(21_000)).unwrap().unwrap();
+    assert!(note.contains("projects/bench.md is now 21 KB"), "{note}");
+    assert!(note.contains("current facts, not a log"), "{note}");
+}
+
+#[test]
+fn lint_flags_pinned_pages_past_their_limit_and_log_sized_pages() {
+    let d = tempfile::tempdir().unwrap();
+    let root = d.path();
+    std::fs::write(root.join("preferences.md"), "p".repeat(1574)).unwrap();
+    std::fs::write(root.join("user.md"), "Name: Hoang").unwrap();
+    std::fs::create_dir_all(root.join("projects")).unwrap();
+    std::fs::write(root.join("projects/bench.md"), "x".repeat(9000)).unwrap();
+    let codes: Vec<(String, String)> = lint(root).iter().map(|f| (f["code"].as_str().unwrap().to_string(), f["path"].as_str().unwrap().to_string())).collect();
+    assert_eq!(codes, vec![("PINNED_PAGE_TOO_LONG".to_string(), "preferences.md".to_string()), ("PAGE_IS_A_LOG".to_string(), "projects/bench.md".to_string())]);
+    let msg = lint(root).iter().find(|f| f["code"] == "PINNED_PAGE_TOO_LONG").unwrap()["message"].as_str().unwrap().to_string();
+    assert_eq!(msg, "preferences.md is 1,574 chars, and each session shows only the first 1,500: the rest is cut.");
+}
+
+/// Summaries are cached per page; an edit made outside the app (a new
+/// size or mtime) or a deleted page must show on the next compile.
+#[test]
+fn catalog_follows_edits_and_deletes() {
+    let d = tempfile::tempdir().unwrap();
+    let root = d.path();
+    std::fs::write(root.join("db.md"), "# Database\n\nPostgres notes").unwrap();
+    std::fs::write(root.join("ops.md"), "# Ops\n\nDeploy notes").unwrap();
+    assert_eq!(compile_global_snapshot(root).knowledge_catalog, "- db.md: Database — Postgres notes\n- ops.md: Ops — Deploy notes");
+    std::fs::write(root.join("db.md"), "# Database\n\nSQLite notes, longer").unwrap();
+    std::fs::remove_file(root.join("ops.md")).unwrap();
+    assert_eq!(compile_global_snapshot(root).knowledge_catalog, "- db.md: Database — SQLite notes, longer");
+}
+
+/// Telemetry reads these: a pinned page cut to its limit, and pages
+/// that did not fit the list, must be counted, not guessed.
+#[test]
+fn block_stats_count_cut_pinned_pages_and_pages_left_out() {
+    let d = tempfile::tempdir().unwrap();
+    let root = canon(d.path());
+    std::fs::write(root.join("preferences.md"), "p".repeat(1600)).unwrap();
+    std::fs::write(root.join("user.md"), "Name: Hoang").unwrap();
+    for i in 0..60 {
+        std::fs::write(root.join(format!("topic{i:02}.md")), format!("# Topic {i}\n\nNotes about topic number {i} and its many details.")).unwrap();
+    }
+    let block = render_block(&root);
+    assert_eq!(block.stats.truncated, vec!["preferences.md".to_string()]);
+    assert_eq!(block.stats.chars, block.text.chars().count());
+    let listed = block.text.lines().filter(|l| l.trim_start().starts_with("- topic")).count();
+    assert!(listed > 0 && listed < 60, "{listed}");
+    assert_eq!(block.stats.pages, 2 + listed);
+    assert_eq!(block.stats.left_out, 60 - listed);
+}
+
+#[test]
+fn page_under_names_memory_pages_only() {
+    let d = tempfile::tempdir().unwrap();
+    let root = canon(d.path());
+    std::fs::create_dir_all(root.join("projects")).unwrap();
+    assert_eq!(page_under(&root, &root.join("projects/tv.md")).as_deref(), Some("projects/tv.md"));
+    assert_eq!(page_under(&root, &root.join("user.md")).as_deref(), Some("user.md"));
+    assert_eq!(page_under(&root, &root.join("notes.txt")), None);
+    assert_eq!(page_under(&root, &root), None);
+    assert_eq!(page_under(&root, Path::new("/elsewhere/user.md")), None);
+}

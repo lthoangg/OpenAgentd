@@ -51,12 +51,12 @@ Back at a time.
   use), **Local servers** (this computer and those added by address) and
   **Account devices**. Settings splits them: Local servers
   (`AppBackendPanel`) and Account devices. The row in use offers
-  **Chats ›** back up to its list; **Use** on another switches the app to
+  **Sessions ›** back up to its list; **Use** on another switches the app to
   it and lands on that computer's Sessions. While a computer answers, a swipe
   left anywhere on Computers pulls Sessions in (the reverse of Back); with
   none connected it gives a little and springs back with an error tick. On
-  every platform a row keeps one button (Use, Start and use, Chats ›, or
-  Details on the one in use where there is no Chats); Details, Edit and
+  every platform a row keeps one button (Use, Start and use, Sessions ›, or
+  Details on the one in use where there is no Sessions); Details, Edit and
   Remove are under ⋯ (an action sheet on touch, also from a long press; a
   menu with a pointer). **Add by address** and **Scan QR code** sit at the
   bottom of the screen; Add by address asks for Address, Access key and
@@ -68,7 +68,7 @@ Back at a time.
   the computer in use is renamed. A key shows on a row only for a device
   the app has never been on, and after a name while two share it; it always
   shows in full where a device is approved or removed.
-- **Chats** (`/sessions`, the sidebar's `page` mode, `Sidebar/SessionsPage`)
+- **Sessions** (`/sessions`, the sidebar's `page` mode, `Sidebar/SessionsPage`)
   is the first screen the app opens on: ‹ Computers in the bar with
   **Search** and **Settings** at its right, a 28px title naming the computer
   (`text-large-title`) that hands over to the bar's small title as it
@@ -77,8 +77,8 @@ Back at a time.
   (Running is the phone page's own section; the desktop sidebar keeps only
   Needs you), and at the end **On <computer>**: Automations and Usage.
   Each workspace is a group, not a fold: its name as a small heading (a tap
-  or a hold opens its action sheet: New chat there, worktrees, Hide), the
-  worktree chip beside it, and its three latest chats in a card, then
+  or a hold opens its action sheet: New session there, worktrees, Hide), the
+  worktree chip beside it, and its three latest sessions in a card, then
   **Show all N** (and **Show fewer**). Every card on the screen has the
   same 6px inset. Empty workspaces are hidden.
   **Pull down**: a pull of 24px or more reveals the search field under the
@@ -90,10 +90,10 @@ Back at a time.
   medium tap (backing off gives a soft one) and letting go deletes. Delete
   asks nothing either way: the row leaves with a "Chat deleted" toast and
   Undo. A long press opens a row's menu, so rows have no ⋯ here.
-  **New chat** is a round 52px primary button floating at the bottom right,
+  **New session** is a round 52px primary button floating at the bottom right,
   under the thumb, over the list (the list's end leaves room for it). It
   taps a soft haptic and pushes a draft that is already built; held, it
-  opens **New chat in…**, an action sheet of Chat and the recent
+  opens **New session in…**, an action sheet of Chat and the recent
   workspaces (the current one last). It steps aside while searching, so it
   never rides up on the soft keyboard.
   **Search** happens in place: the field moves under the bar with a
@@ -104,7 +104,7 @@ Back at a time.
   hardware keyboard.
 - **A chat or a draft is pushed** over it from the right; Sessions drifts a
   third of the way left under a scrim. The chat's bar is `PhoneNavBar`:
-  ‹ Chats in the accent, the title over its workspace (a tap opens Chat
+  ‹ Sessions in the accent, the title over its workspace (a tap opens Chat
   info), and canvas on the right (a 20px glyph in the accent, with the
   count of uncommitted files while the canvas is closed).
 - **Back is by level, not by history**: ‹, a swipe from the left edge (it
@@ -145,7 +145,7 @@ in `.agents/plans/phone-ux-sweep-one-design-system-end-to-end-a0dfe956/mockups/`
   marks: running is the small spinner (Signal Blue stays the logo and focus
   ring, lint `stray-blue`), needs-you is orange (a question, a plan to
   approve, a sign-in), error is red, done-and-unread is the accent dot,
-  idle is hollow. Chats puts Needs you and Running above the
+  idle is hollow. Sessions puts Needs you and Running above the
   workspaces. The connection dot is never green while the server does not
   answer.
 - **One thumb.** Rows and controls are 40px (44px in the Android app), and
@@ -202,7 +202,7 @@ in `.agents/plans/phone-ux-sweep-one-design-system-end-to-end-a0dfe956/mockups/`
   The root reads like iOS Settings: a large title, one neutral icon tile per
   row (`--bg-key`, `--color-text-2`; per-section hues read as noise), no
   descriptions; each section's page carries its own.
-- **The chat bar.** ‹ Chats, the title and canvas (Mobile
+- **The chat bar.** ‹ Sessions, the title and canvas (Mobile
   shell). A tap on the title opens Chat info.
 - **Long press is the context menu.** A prompt, an agent's reply (Copy,
   Select text, Retry, Details), a session row, a server row and a workspace

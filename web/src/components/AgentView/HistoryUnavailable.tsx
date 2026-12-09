@@ -21,8 +21,8 @@ export function HistoryUnavailable() {
       className="py-16"
       icon={failure.transient ? WifiOff : AlertCircle}
       tone={failure.transient ? 'muted' : 'error'}
-      title={failure.transient ? "Can't reach the server" : "Couldn't load this chat"}
-      body={failure.transient ? 'This chat loads once the server answers.' : failure.error}
+      title={failure.transient ? "Can't reach the server" : "Couldn't load this session"}
+      body={failure.transient ? 'This session loads once the server answers.' : failure.error}
       action={
         <Button type="button" onClick={() => void retry()}>
           Retry

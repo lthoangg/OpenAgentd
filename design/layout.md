@@ -81,7 +81,7 @@ dock. Phones keep their navigation stack ([`phone.md`](phone.md)).
 ```
 
 - **Each panel has its own header.** The sidebar's holds the macOS traffic
-  lights' room, then Hide sidebar, Search and New chat; its foot the
+  lights' room, then Hide sidebar, Search and New session; its foot the
   computer and Settings ([`navigation.md`](navigation.md)). The chat's
   36px header leads with those three buttons only while the sidebar is
   hidden, then workspace · title, then the canvas toggle, which counts the

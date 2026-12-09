@@ -30,7 +30,7 @@ export default async function preview({ page, expect, step, newSessionInDemo, se
 
   await step("the user starts another session and the app reloads on it", async () => {
     if (phone) await newSessionInDemo()
-    else await page.getByRole("button", { name: "New chat", exact: true }).click()
+    else await page.getByRole("button", { name: "New session", exact: true }).click()
     await send(`hello ${run}`)
     await expect(page.getByLabel("Transcript").getByText(`Stub reply (chat): hello ${run}`)).toBeVisible()
     expect(sessionId() ?? first).not.toBe(first)

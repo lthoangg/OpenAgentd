@@ -5,7 +5,7 @@ import { isMissingSessionError } from '@/lib/session-errors'
 
 describe('isMissingSessionError', () => {
   it('reads a 404 and an id the server rejects (422) as a session that is not there', () => {
-    expect(isMissingSessionError(new ApiValidationError(404, 'Chat not found.'))).toBe(true)
+    expect(isMissingSessionError(new ApiValidationError(404, 'Session not found.'))).toBe(true)
     expect(isMissingSessionError(new ApiValidationError(422, 'Input should be a valid UUID'))).toBe(true)
   })
 

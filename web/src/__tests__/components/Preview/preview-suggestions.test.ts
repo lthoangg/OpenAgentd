@@ -14,7 +14,7 @@ describe('shortAddress', () => {
 })
 
 describe('addressSuggestions', () => {
-  it('lists this chat\'s pages, then recent ones, then the workspace\'s in the order given', () => {
+  it('lists this session\'s pages, then recent ones, then the workspace\'s in the order given', () => {
     const list = addressSuggestions({
       mentioned: ['http://localhost:3000/admin', 'docs/mockup.html'],
       recent: ['site/pricing.html', 'http://localhost:4000/'],

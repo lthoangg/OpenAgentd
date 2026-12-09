@@ -162,14 +162,14 @@ export function ServerUpdateNote({ ownApp = false }: { ownApp?: boolean }) {
   if (data?.available && data.can_upgrade && byDesktopApp) {
     return (
       <Note tone="hint">
-        Updates OpenAgentd on that computer and restarts it. Running chats resume. A few minutes.
+        Updates OpenAgentd on that computer and restarts it. Running sessions resume. A few minutes.
         {data.confirm_on_computer ? ' Windows may ask to confirm it on the computer.' : null}
         {releaseLink}
       </Note>
     )
   }
   if (data?.available && data.can_upgrade) {
-    return <Note tone="hint">Downloads the release, restarts the server, and resumes running chats. About a minute.{releaseLink}</Note>
+    return <Note tone="hint">Downloads the release, restarts the server, and resumes running sessions. About a minute.{releaseLink}</Note>
   }
   if (data?.available) return <Note tone="warn">{blockedAdvice(data)}</Note>
   return null

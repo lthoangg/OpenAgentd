@@ -9,8 +9,8 @@ afterEach(cleanup)
 function setup(initial = 'Old title') {
   const onSubmit = mock((..._args: unknown[]) => {})
   const onCancel = mock(() => {})
-  render(<InlineTitleInput initial={initial} label="Chat title" onSubmit={onSubmit} onCancel={onCancel} />)
-  return { onSubmit, onCancel, input: screen.getByLabelText('Chat title') as HTMLInputElement }
+  render(<InlineTitleInput initial={initial} label="Session title" onSubmit={onSubmit} onCancel={onCancel} />)
+  return { onSubmit, onCancel, input: screen.getByLabelText('Session title') as HTMLInputElement }
 }
 
 describe('InlineTitleInput', () => {

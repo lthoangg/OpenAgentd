@@ -144,7 +144,7 @@ describe('switching servers', () => {
     let switching!: ReturnType<typeof connectBundledBackend>
     act(() => { switching = connectBundledBackend('http://127.0.0.1:5999') })
 
-    expect(screen.getByRole('status', { name: 'Switching to this computer' }).textContent).toContain("Running chats continue once it's up.")
+    expect(screen.getByRole('status', { name: 'Switching to this computer' }).textContent).toContain("Running sessions continue once it's up.")
 
     bundledStart.resolve(null)
     const result = await act(() => switching)

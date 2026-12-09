@@ -6,7 +6,7 @@
  * message, whose ``POST /agent/chat`` (no session id) creates the session.
  * The layout then swaps the URL for ``/<session id>``. The sidebar's "+",
  * ⌘N, the palette, the desktop menu, ``/new`` and the empty route all come
- * through here, so an abandoned "New chat" leaves no empty session
+ * through here, so an abandoned "New session" leaves no empty session
  * behind.
  */
 import { useAgentStore } from '@/stores/useAgentStore'

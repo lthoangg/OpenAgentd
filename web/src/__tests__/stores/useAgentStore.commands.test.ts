@@ -132,7 +132,7 @@ describe('setSessionInteractionMode', () => {
     expect(useAgentStore.getState().sessionInteractionMode).toBe('code')
   })
 
-  it('remembers the pick, so a new chat in the project starts in the last mode', async () => {
+  it('remembers the pick, so a new session in the project starts in the last mode', async () => {
     localStorage.clear()
     useAgentStore.setState({ sessionId: null, sessionInteractionMode: 'code', sessionRun: runOf(false), _workspace: '/repo' })
     await useAgentStore.getState().setSessionInteractionMode('plan')

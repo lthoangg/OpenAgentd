@@ -182,7 +182,7 @@ function renderView(props: Parameters<typeof TelemetryView>[0] = {}) {
 }
 
 /** The breakdowns show one at a time behind a switch. */
-async function showBreakdown(name: 'Workspaces' | 'Chats' | 'Models' | 'Tools') {
+async function showBreakdown(name: 'Workspaces' | 'Sessions' | 'Models' | 'Tools') {
   fireEvent.click(within(await screen.findByRole('radiogroup', { name: 'Breakdown' })).getByRole('radio', { name }))
 }
 
@@ -227,7 +227,7 @@ describe('TelemetryView overview', () => {
     expect(screen.getAllByText('Workspaces').length).toBeGreaterThan(0)
     expect(screen.getByText('Unknown workspace')).toBeTruthy()
     expect(screen.queryByText('Not recorded')).toBeNull()
-    expect(screen.getByText('Turns from before workspaces were tracked, or from deleted chats')).toBeTruthy()
+    expect(screen.getByText('Turns from before workspaces were tracked, or from deleted sessions')).toBeTruthy()
     expect(screen.getByRole('radio', { name: 'Models' })).toBeTruthy()
 
     // Recent turns: a table row and a phone card per turn (both are in the DOM)
@@ -250,8 +250,8 @@ describe('TelemetryView overview', () => {
       Array.from(card(title).querySelectorAll('[aria-hidden="true"].hidden > span')).map((node) => node.textContent)
 
     expect(headers('Workspaces')).toEqual(['Workspace', 'Turns', 'Failed', 'Spend', ''])
-    await showBreakdown('Chats')
-    expect(headers('Chats')).toEqual(['Chat', 'Turns', 'Failed', 'From cache', 'Spend', ''])
+    await showBreakdown('Sessions')
+    expect(headers('Sessions')).toEqual(['Session', 'Turns', 'Failed', 'From cache', 'Spend', ''])
     await showBreakdown('Models')
     expect(headers('Models')).toEqual(['Model', 'Calls', 'TTFT p50', 'tok/s', 'From cache', 'Spend', ''])
     await showBreakdown('Tools')
@@ -406,7 +406,7 @@ describe('TelemetryView overview', () => {
     })
     renderView()
 
-    expect(await screen.findByText('All turns are in one workspace (site). All turns are in one chat (Fix login redirect).')).toBeTruthy()
+    expect(await screen.findByText('All turns are in one workspace (site). All turns are in one session (Fix login redirect).')).toBeTruthy()
     expect(screen.queryByText('Workspaces')).toBeNull()
   })
 
@@ -510,12 +510,12 @@ describe('TelemetryView sessions', () => {
     const onOpenSession = mock(() => {})
     const user = userEvent.setup()
     renderView({ onOpenSession: onOpenSession as (sessionId: string) => void })
-    await showBreakdown('Chats')
+    await showBreakdown('Sessions')
 
-    const rows = await screen.findAllByRole('button', { name: /show only this chat/ })
+    const rows = await screen.findAllByRole('button', { name: /show only this session/ })
     expect(rows.map((row) => row.textContent)).toEqual([
       expect.stringContaining('Fix login redirect'),
-      expect.stringContaining('Deleted chat'),
+      expect.stringContaining('Deleted session'),
     ])
     // Sessions are a table too: turns, failed, from cache, spend
     expect(rows[0].textContent).toContain('From cache 52%')
@@ -527,19 +527,19 @@ describe('TelemetryView sessions', () => {
 
     // The per-session view: a heading, no workspace or session breakdowns.
     expect(await screen.findByRole('heading', { name: 'Fix login redirect' })).toBeTruthy()
-    expect(screen.queryByText('Chats')).toBeNull()
+    expect(screen.queryByText('Sessions')).toBeNull()
     expect(screen.queryByText('Workspaces')).toBeNull()
     expect(screen.queryByRole('columnheader', { name: 'Workspace' })).toBeNull()
 
-    await user.click(screen.getByRole('button', { name: 'Open chat' }))
+    await user.click(screen.getByRole('button', { name: 'Open session' }))
     expect(onOpenSession).toHaveBeenCalledWith('sess-1')
 
-    await user.click(screen.getByRole('button', { name: 'Remove chat filter' }))
+    await user.click(screen.getByRole('button', { name: 'Remove session filter' }))
     expect(useTelemetryStore.getState().session).toBeNull()
-    await screen.findAllByText('Chats')
+    await screen.findAllByText('Sessions')
   })
 
-  it('lists a sub-agent session under the chat that started it', async () => {
+  it('lists a sub-agent session under the session that started it', async () => {
     useHandlers({
       summary: () => summaryFixture({
         by_session: [
@@ -550,9 +550,9 @@ describe('TelemetryView sessions', () => {
       }),
     })
     renderView()
-    await showBreakdown('Chats')
+    await showBreakdown('Sessions')
 
-    const rows = await screen.findAllByRole('button', { name: /show only this chat/ })
+    const rows = await screen.findAllByRole('button', { name: /show only this session/ })
     expect(rows.map((row) => row.textContent)).toEqual([
       expect.stringContaining('Fix login redirect'),
       expect.stringContaining('explorer sub-agent'),
@@ -577,7 +577,7 @@ describe('TelemetryView sessions', () => {
     expect(await screen.findByRole('heading', { name: 'Fix login redirect' })).toBeTruthy()
     expect(screen.getByText('Totals include 1 sub-agent session.')).toBeTruthy()
     // The session itself is listed for comparison, not as a shortcut to itself.
-    const shortcuts = screen.getAllByRole('button', { name: /show only this chat/ })
+    const shortcuts = screen.getAllByRole('button', { name: /show only this session/ })
     expect(shortcuts.map((row) => row.textContent)).toEqual([expect.stringContaining('explorer sub-agent')])
     // ...and is marked as the current one.
     const current = document.querySelector('[aria-current="true"]')
@@ -594,8 +594,8 @@ describe('TelemetryView sessions', () => {
     useHandlers({ summary: () => summaryFixture({ by_session: [sessionRow({ session_id: 'sess-2', title: null, deleted: true })] }) })
     renderView({ onOpenSession: () => {} })
 
-    expect(await screen.findByRole('heading', { name: 'Deleted chat' })).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'Open chat' })).toBeNull()
+    expect(await screen.findByRole('heading', { name: 'Deleted session' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Open session' })).toBeNull()
   })
 
   it('does not offer to open a session it has no row for (no turns in range, or already purged)', async () => {
@@ -603,8 +603,8 @@ describe('TelemetryView sessions', () => {
     useHandlers({ summary: () => summaryFixture({ by_session: [] }) })
     renderView({ onOpenSession: () => {} })
 
-    expect(await screen.findByRole('heading', { name: /^Chat / })).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'Open chat' })).toBeNull()
+    expect(await screen.findByRole('heading', { name: /^Session / })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Open session' })).toBeNull()
   })
 })
 
@@ -670,7 +670,7 @@ describe('TelemetryView trace', () => {
     expect(screen.getByText('lead', { selector: 'span.font-mono' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Copy trace ID' }).closest('[data-trace-id]')?.textContent).toBe('trace trace-1')
 
-    await user.click(screen.getByRole('button', { name: 'Open chat' }))
+    await user.click(screen.getByRole('button', { name: 'Open session' }))
     expect(onOpenSession).toHaveBeenCalledWith('sess-1')
   })
 
@@ -712,7 +712,7 @@ describe('TelemetryView trace', () => {
     useTelemetryStore.setState({ traceId: 'expired' })
     renderView()
     expect(await screen.findByText('Trace not found')).toBeTruthy()
-    expect(screen.getByText("It isn't in the last 7 days. It may be older, or already removed by Settings → Chats.")).toBeTruthy()
+    expect(screen.getByText("It isn't in the last 7 days. It may be older, or already removed by Settings → Sessions.")).toBeTruthy()
   })
 
   it('offers to search the last 90 days for a trace that is not in the range', async () => {
@@ -726,7 +726,7 @@ describe('TelemetryView trace', () => {
     // Nothing wider to offer once the longest range was searched
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Search the last 90 days' })).toBeNull())
     expect(await screen.findByText('Trace not found')).toBeTruthy()
-    expect(screen.getByText('It may have been removed by Settings → Chats.')).toBeTruthy()
+    expect(screen.getByText('It may have been removed by Settings → Sessions.')).toBeTruthy()
   })
 
   it('says so when a turn cannot be loaded, and retries', async () => {
@@ -772,7 +772,7 @@ describe('TelemetryView as the Usage tab', () => {
     renderView()
 
     const breakdown = await screen.findByRole('radiogroup', { name: 'Breakdown' })
-    expect(within(breakdown).getAllByRole('radio').map((radio) => radio.textContent)).toEqual(['Workspaces', 'Chats', 'Models', 'Tools'])
+    expect(within(breakdown).getAllByRole('radio').map((radio) => radio.textContent)).toEqual(['Workspaces', 'Sessions', 'Models', 'Tools'])
     expect(screen.getAllByRole('button', { name: /show only this workspace/ })).toHaveLength(2)
     expect(screen.queryByText('tool_0')).toBeNull()
 

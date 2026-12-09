@@ -89,7 +89,7 @@ beforeEach(() => {
   useAgentStore.setState({ sessionId: null, sessionRun: runOf(false) })
 })
 
-describe('AgentChatView draft → chat hand-off', () => {
+describe('AgentChatView draft → session hand-off', () => {
   it('glides the composer from the centered screen and fades the hero out over the chat', () => {
     const { rerender } = render(<AgentChatView workspace="/repo/handoff" />)
     expect(screen.getByTestId('new-session-screen')).toBeTruthy()

@@ -61,7 +61,7 @@ describe('failureToast', () => {
   })
 
   it('shows the title alone when the failure carries no text', () => {
-    expect(failureToast("Couldn't pin chat", undefined)).toEqual({ tone: 'error', title: "Couldn't pin chat" })
+    expect(failureToast("Couldn't pin session", undefined)).toEqual({ tone: 'error', title: "Couldn't pin session" })
   })
 
   it('pushes a toast that stays until it is closed', () => {

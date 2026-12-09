@@ -20,7 +20,7 @@ import type { SlashCommand } from '@/components/InputComposer/commands'
 afterEach(cleanup)
 
 const COMMANDS: SlashCommand[] = [
-  { id: 'new', label: 'New chat', description: 'Start a fresh agent conversation' },
+  { id: 'new', label: 'New session', description: 'Start a fresh agent conversation' },
   {
     id: 'design',
     label: 'design',

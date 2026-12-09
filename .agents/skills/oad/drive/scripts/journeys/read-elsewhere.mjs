@@ -7,7 +7,7 @@ export default async function readElsewhere({ page, expect, step, seedSession, o
   const id = await seedSession(title)
   const list = page.getByRole("complementary").first()
   const row = () => list.getByRole("button", { name: title, exact: true })
-  const unreadMark = () => list.getByRole("img", { name: "Unread chat" })
+  const unreadMark = () => list.getByRole("img", { name: "Unread session" })
   /** The demo group, expanded; it may already be. */
   const showDemo = async () => {
     // A phone's Chats lists demo as a group heading over its latest chats, with nothing to fold.

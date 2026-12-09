@@ -85,9 +85,9 @@ describe('SessionRow actions', () => {
     render(row(onContext))
 
     // Pin lives in More; the row shows no pin button of its own.
-    expect(screen.queryByLabelText('Pin chat Refactor sidebar rows')).toBeNull()
+    expect(screen.queryByLabelText('Pin session Refactor sidebar rows')).toBeNull()
     expect(screen.queryByLabelText('Edit session Refactor sidebar rows')).toBeNull()
-    expect(screen.queryByLabelText('Delete chat Refactor sidebar rows')).toBeNull()
+    expect(screen.queryByLabelText('Delete session Refactor sidebar rows')).toBeNull()
 
     fireEvent.click(screen.getByLabelText('More actions for Refactor sidebar rows'))
     expect(onContext).toHaveBeenCalledTimes(1)
@@ -99,7 +99,7 @@ describe('SessionRow actions', () => {
     const onContext = mock(() => {})
     render(row(onContext))
 
-    expect(screen.queryByLabelText('Delete chat explorer#1')).toBeNull()
+    expect(screen.queryByLabelText('Delete session explorer#1')).toBeNull()
     fireEvent.click(screen.getByLabelText('Expand 1 agent'))
     fireEvent.click(screen.getByLabelText('More actions for agent explorer#1'))
     const [session] = onContext.mock.calls[0] as unknown as [SessionResponse]
@@ -151,7 +151,7 @@ describe('SessionRow state marks', () => {
     render(row(() => {}, { ...idle, running: true }))
 
     noWords()
-    expect(screen.getByRole('img', { name: 'Chat running' })).toBeTruthy()
+    expect(screen.getByRole('img', { name: 'Session running' })).toBeTruthy()
     expect(screen.queryByText('3h')).toBeNull()
   })
 
@@ -165,7 +165,7 @@ describe('SessionRow state marks', () => {
     const { container } = render(row(() => {}, { ...idle, running: true, needs_input: true }))
 
     noWords()
-    expect(screen.getByRole('img', { name: 'Chat needs your input' })).toBeTruthy()
+    expect(screen.getByRole('img', { name: 'Session needs your input' })).toBeTruthy()
     expect(screen.getByText('3h')).toBeTruthy()
     expect(tooltipOf(container)).toContain('Needs you')
   })
@@ -175,7 +175,7 @@ describe('SessionRow state marks', () => {
     render(row(() => {}, idle))
 
     noWords()
-    expect(screen.getByRole('img', { name: 'Unread chat' })).toBeTruthy()
+    expect(screen.getByRole('img', { name: 'Unread session' })).toBeTruthy()
     expect(screen.getByText('3h')).toBeTruthy()
 
     act(() => useUnreadStore.setState({ ids: [] }))
@@ -196,19 +196,19 @@ describe('SessionRow state marks', () => {
     render(row(() => {}, idle))
 
     noWords()
-    expect(screen.getByRole('img', { name: 'Chat failed' })).toBeTruthy()
+    expect(screen.getByRole('img', { name: 'Session failed' })).toBeTruthy()
     expect(screen.getByText('3h')).toBeTruthy()
   })
 
   it('keeps the mark when Show details is off, which hides only the age', () => {
     render(row(() => {}, { ...idle, needs_input: true }, { showDetails: false }))
 
-    expect(screen.getByRole('img', { name: 'Chat needs your input' })).toBeTruthy()
+    expect(screen.getByRole('img', { name: 'Session needs your input' })).toBeTruthy()
     expect(screen.getByText('3h').className.split(/\s+/)).toContain('hidden')
   })
 })
 
-describe('SessionRow chats in other workspaces', () => {
+describe('SessionRow sessions in other workspaces', () => {
   const linkedSession = (id: string, title: string, workspace: string, extra: Partial<SessionResponse> = {}): SessionResponse => ({
     id,
     title,
@@ -238,11 +238,11 @@ describe('SessionRow chats in other workspaces', () => {
     const timers = useFakeTimers()
     try {
       render(row(() => {}, origin, { isCurrent: false, currentSessionId: 'other' }))
-      const toggle = screen.getByRole('button', { name: 'Expand 2 chats in other workspaces' })
+      const toggle = screen.getByRole('button', { name: 'Expand 2 sessions in other workspaces' })
       expect(toggle.getAttribute('aria-expanded')).toBe('false')
       expect(toggle.textContent).toContain('2')
       // Folded, the pill still says one of them waits on you.
-      expect(screen.getByRole('img', { name: 'A chat in another workspace needs you' })).toBeTruthy()
+      expect(screen.getByRole('img', { name: 'A session in another workspace needs you' })).toBeTruthy()
       // Folded rows are not mounted.
       expect(document.querySelector('[data-linked-session]')).toBeNull()
 
@@ -252,7 +252,7 @@ describe('SessionRow chats in other workspaces', () => {
       expect(rows.map((r) => r.querySelector('[data-linked-workspace]')?.textContent)).toEqual(['infra', 'web'])
       expect(screen.getByRole('button', { name: 'Orders table, in infra, Running' })).toBeTruthy()
       expect(screen.getByRole('button', { name: 'Orders page, in web, Needs you' })).toBeTruthy()
-      expect(screen.queryByRole('img', { name: 'A chat in another workspace needs you' })).toBeNull()
+      expect(screen.queryByRole('img', { name: 'A session in another workspace needs you' })).toBeNull()
     } finally {
       timers.restore()
     }
@@ -276,7 +276,7 @@ describe('SessionRow chats in other workspaces', () => {
     const calls: [SessionResponse, string][] = []
     const onSelect = (selected: SessionResponse, path: string) => { calls.push([selected, path]) }
     render(row(() => {}, origin, { isCurrent: false, currentSessionId: 'other', onSessionSelect: onSelect }))
-    fireEvent.click(screen.getByRole('button', { name: 'Expand 2 chats in other workspaces' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Expand 2 sessions in other workspaces' }))
     fireEvent.click(screen.getByRole('button', { name: 'Orders page, in web, Needs you' }))
     expect(calls).toHaveLength(1)
     expect(calls[0][0].id).toBe('web-1')
@@ -285,7 +285,7 @@ describe('SessionRow chats in other workspaces', () => {
 
   it('stays open while one of them is the open session', () => {
     render(row(() => {}, origin, { isCurrent: false, currentSessionId: 'infra-1' }))
-    const toggle = screen.getByRole('button', { name: 'Collapse 2 chats in other workspaces' })
+    const toggle = screen.getByRole('button', { name: 'Collapse 2 sessions in other workspaces' })
     expect(toggle.getAttribute('aria-expanded')).toBe('true')
     expect(screen.getByRole('button', { name: 'Orders table, in infra, Running' }).getAttribute('aria-current')).toBe('page')
   })
@@ -295,7 +295,7 @@ describe('SessionRow chats in other workspaces', () => {
     const onSelect = (selected: SessionResponse, path: string) => { calls.push([selected, path]) }
     const started = linkedSession('infra-1', 'Orders table', '/r/infra')
     render(row(() => {}, started, { isCurrent: false, currentSessionId: 'other', path: '/r/infra', onSessionSelect: onSelect }))
-    const mark = screen.getByRole('button', { name: 'Open the chat that sent this, in app' })
+    const mark = screen.getByRole('button', { name: 'Open the session that sent this, in app' })
     expect(mark.textContent).toBe('app')
     expect(mark.getAttribute('title')).toBe('Sent from "Orders API" in app')
     fireEvent.click(mark)
@@ -422,7 +422,7 @@ describe('SessionRow count pills and child rows', () => {
 
     const [subagents, linked] = Array.from(container.querySelectorAll<HTMLElement>('[data-count-chip]'))
     expect(subagents.getAttribute('aria-label')).toBe('Expand 1 agent')
-    expect(linked.getAttribute('aria-label')).toBe('Expand 1 chat in other workspaces')
+    expect(linked.getAttribute('aria-label')).toBe('Expand 1 session in other workspaces')
     // Same shape, tone and size (muted, 20px mono pill, 36px on touch).
     expect(subagents.className).toBe(linked.className)
     expect(subagents.className).toContain('text-(--color-text-muted)')
@@ -438,7 +438,7 @@ describe('SessionRow count pills and child rows', () => {
   it('gives child rows the geometry and text of every other row, with the name as their one emphasis', () => {
     const { container } = render(row(() => {}, parent, { isCurrent: false, currentSessionId: 'other' }))
     fireEvent.click(screen.getByLabelText('Expand 1 agent'))
-    fireEvent.click(screen.getByLabelText('Expand 1 chat in other workspaces'))
+    fireEvent.click(screen.getByLabelText('Expand 1 session in other workspaces'))
 
     const children = [
       container.querySelector('[data-linked-session]') as HTMLElement,
@@ -467,7 +467,7 @@ describe('SessionRow count pills and child rows', () => {
   it('indents child rows by the tree indent, the same constant the workspace guide uses', () => {
     const { container } = render(row(() => {}, parent, { isCurrent: false, currentSessionId: 'other' }))
     fireEvent.click(screen.getByLabelText('Expand 1 agent'))
-    fireEvent.click(screen.getByLabelText('Expand 1 chat in other workspaces'))
+    fireEvent.click(screen.getByLabelText('Expand 1 session in other workspaces'))
 
     const subagentRows = screen.getByLabelText('More actions for agent explorer#1').closest('.space-y-px') as HTMLElement
     expect(subagentRows.style.paddingLeft).toBe(`${TREE_INDENT_PX}px`)
@@ -517,7 +517,7 @@ describe('SessionRow delegated sessions and the team roster', () => {
     expect(screen.getByRole('img', { name: 'Agent ended with an error' })).toBeTruthy()
   })
 
-  it('draws no mark for one that answered, but reads Running when the user chats in it again', () => {
+  it('draws no mark for one that answered, but reads Running when the user sessions in it again', () => {
     teamRoster = { team: [member({ status: 'answered' })] }
     const { rerender } = open(parentOf([child()]))
     expect(screen.queryByRole('img', { name: /Subagent/ })).toBeNull()
@@ -582,10 +582,10 @@ describe('SessionRow delegated sessions and the team roster', () => {
 })
 
 describe('DraftSessionRow', () => {
-  it('reads "New chat" upright in the row\'s regular weight (two weights a view)', () => {
+  it('reads "New session" upright in the row\'s regular weight (two weights a view)', () => {
     const { container } = render(<DraftSessionRow label="acme" />)
 
-    const title = screen.getByText('New chat')
+    const title = screen.getByText('New session')
     expect(title.className).not.toContain('font-medium')
     expect(title.className).not.toContain('italic')
     expect(title.className).not.toContain('font-semibold')

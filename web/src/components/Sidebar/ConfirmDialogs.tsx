@@ -49,9 +49,9 @@ export function SidebarConfirmDialogs({
       <ConfirmDialog
         open={deleteTarget !== null}
         onOpenChange={(open) => { if (!open) setDeleteTarget(null) }}
-        title="Delete this chat?"
-        description={`The agent in "${deleteTarget?.title || 'Untitled'}" is still working. Deleting stops it and deletes the chat's messages.`}
-        confirmLabel="Delete chat"
+        title="Delete this session?"
+        description={`The agent in "${deleteTarget?.title || 'Untitled'}" is still working. Deleting stops it and deletes the session's messages.`}
+        confirmLabel="Delete session"
         onConfirm={onConfirmSessionDelete}
       />
 

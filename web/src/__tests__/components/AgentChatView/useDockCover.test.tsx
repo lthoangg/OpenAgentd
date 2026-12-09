@@ -36,7 +36,7 @@ describe('useDockCover', () => {
     expect(at(true, false, true, true)).toBe('covers-narrow')
   })
 
-  it('restores a maximized canvas beside a chat with room for both, and keeps it open', () => {
+  it('restores a maximized canvas beside a session with room for both, and keeps it open', () => {
     act(() => { useLayoutStore.setState({ dockMaximized: true }) })
     const closeDock = mock(() => {})
     const result = cover(closeDock)

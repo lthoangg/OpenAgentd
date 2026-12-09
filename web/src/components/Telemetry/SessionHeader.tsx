@@ -37,7 +37,7 @@ export function SessionHeader({
     <div className="flex flex-wrap items-center justify-between gap-2">
       <div className="min-w-0">
         <h3 className="truncate text-title font-semibold text-(--color-text)">
-          {row ? sessionName(row) : `Chat ${formatShortId(sessionId)}`}
+          {row ? sessionName(row) : `Session ${formatShortId(sessionId)}`}
         </h3>
         {facts.length > 0 && <p className="truncate text-xs text-(--color-text-muted)">{facts.join(', ')}</p>}
         {subAgentCount > 0 && (
@@ -49,7 +49,7 @@ export function SessionHeader({
       </div>
       {canOpen && (
         <Button size="sm" variant="secondary" className="shrink-0" onClick={() => onOpenSession(sessionId)}>
-          Open chat
+          Open session
         </Button>
       )}
     </div>

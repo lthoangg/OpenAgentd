@@ -155,7 +155,7 @@ describe('useTranscriptWindow', () => {
   })
 })
 
-describe('useTranscriptWindow: opening a chat', () => {
+describe('useTranscriptWindow: opening a session', () => {
   /**
    * The chat view: the scroller has its height from the first commit, and
    * the view sits at the end (auto-follow) before the window looks.

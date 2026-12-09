@@ -78,7 +78,7 @@ describe('Create task validation timing', () => {
     renderWithQuery(<CreateTaskForm contextWorkspace="/repo/app" onSuccess={() => {}} />)
     expect(screen.getByLabelText('Time')).toHaveAttribute('enterkeyhint', 'next')
     fireEvent.click(screen.getByRole('button', { name: 'More options' }))
-    expect(screen.getByLabelText('Chat ID')).toHaveAttribute('enterkeyhint', 'done')
+    expect(screen.getByLabelText('Session ID')).toHaveAttribute('enterkeyhint', 'done')
     expect(screen.getByLabelText('Name')).toHaveAttribute('enterkeyhint', 'next')
   })
 })

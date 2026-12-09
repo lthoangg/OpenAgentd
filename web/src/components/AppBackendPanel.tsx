@@ -590,8 +590,8 @@ export function AppBackendPanel({ active, prefill = null, accountRows = null, ad
   // The one action of the computer in use: its chats when the host can go
   // back to them (the phone's Computers screen), else its Details.
   const inUseAction = (label: string, onDetails: (() => void) | null) => onOpenInUse ? (
-    <Button type="button" variant="secondary" size="sm" aria-label={`Open chats on ${label}`} onClick={onOpenInUse} data-open-in-use="">
-      Chats
+    <Button type="button" variant="secondary" size="sm" aria-label={`Open sessions on ${label}`} onClick={onOpenInUse} data-open-in-use="">
+      Sessions
       <ChevronRight size={ICON_SIZE_INLINE} aria-hidden="true" />
     </Button>
   ) : onDetails ? (

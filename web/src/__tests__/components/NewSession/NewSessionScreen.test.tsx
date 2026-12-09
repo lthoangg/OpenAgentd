@@ -51,7 +51,7 @@ function renderScreen({
   here?: SessionResponse[]
   everywhere?: SessionResponse[]
   phone?: boolean
-  /** Whether any chat exists (the starters); ``undefined``: not known yet. */
+  /** Whether any session exists (the starters); ``undefined``: not known yet. */
 } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
   client.setQueryData(queryKeys.coding.tree(), tree)

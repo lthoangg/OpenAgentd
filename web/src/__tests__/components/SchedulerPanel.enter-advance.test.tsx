@@ -66,7 +66,7 @@ describe('scheduler forms on a touch keyboard: Enter moves to the next field', (
     renderWithQuery(<CreateTaskForm contextWorkspace="/repo/app" onSuccess={() => {}} />)
     fireEvent.change(screen.getByLabelText('What should it do?'), { target: { value: 'Valid prompt' } })
     fireEvent.click(screen.getByRole('button', { name: 'More options' }))
-    const sessionId = screen.getByLabelText('Chat ID') as HTMLInputElement
+    const sessionId = screen.getByLabelText('Session ID') as HTMLInputElement
 
     await user.click(sessionId)
     await user.keyboard('{Enter}')

@@ -105,7 +105,7 @@ export function FlatSessionGroups({
       {all.isLoading && <SessionRowsSkeleton rows={5} />}
       {groups.length === 0 && !all.isLoading && !all.isError && !draftWorkspace && (
         // The icon sits in the status-mark slot, so the words line up with the titles.
-        <EmptyState compact icon={MessageCircle} title="No chats yet" className="px-1.5 py-1" />
+        <EmptyState compact icon={MessageCircle} title="No sessions yet" className="px-1.5 py-1" />
       )}
       {groupBy === 'none'
         ? groups[0] && <div className="space-y-px">{groups[0].sessions.map(renderRow)}</div>
@@ -134,7 +134,7 @@ export function FlatSessionGroups({
       {/* Under the working sessions, which come from their own request and may have loaded. */}
       {all.isError && sessions.length === 0 && (
         <LoadError
-          message="Couldn't load chats."
+          message="Couldn't load sessions."
           retrying={all.isRefetching}
           onRetry={() => { void all.refetch() }}
           className="my-1"

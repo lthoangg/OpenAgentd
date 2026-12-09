@@ -59,10 +59,10 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   { section: 'plugins', label: 'Single-file plugins', keywords: ['hooks', 'extensions', 'python', 'typescript', 'javascript', 'provider', 'legacy', 'migrate'] },
   { section: 'memory', label: 'Memory pages', keywords: ['wiki', 'knowledge base', 'markdown', 'notes', 'remember'], anchor: 'Memory' },
   // Sessions: titles, summaries, goals, history
-  { section: 'sessions', label: 'Name chats automatically', keywords: ['session name', 'rename', 'title', 'generate titles'] },
+  { section: 'sessions', label: 'Name sessions automatically', keywords: ['session name', 'rename', 'title', 'generate titles'] },
   { section: 'sessions', label: 'Rename after a summary', keywords: ['session name', 'summary', 'update title after summarizing'] },
-  { section: 'sessions', label: 'Summarize when a chat reaches', keywords: ['token threshold', 'summarize', 'summarization', 'compact', 'context window', 'long sessions'] },
-  { section: 'sessions', label: 'Summarize idle chats', keywords: ['idle', 'summary', 'cache', 'idle trigger', 'percent'] },
+  { section: 'sessions', label: 'Summarize when a session reaches', keywords: ['token threshold', 'summarize', 'summarization', 'compact', 'context window', 'long sessions'] },
+  { section: 'sessions', label: 'Summarize idle sessions', keywords: ['idle', 'summary', 'cache', 'idle trigger', 'percent'] },
   { section: 'sessions', label: 'Keep going after approval', keywords: ['goal', 'plan', 'approve', 'continue', 'autonomous', 'by default'] },
   { section: 'sessions', label: 'Turns per goal', keywords: ['goal', 'limit', 'max turns'] },
   { section: 'sessions', label: 'Allow questions during goals', keywords: ['goal', 'ask', 'questions', 'interrupt'] },

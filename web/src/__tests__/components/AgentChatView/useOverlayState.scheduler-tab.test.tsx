@@ -19,7 +19,7 @@ import { queryWrapper, renderOverlayWith } from '@/__tests__/helpers/chatview/ov
 const wrapper = queryWrapper
 const renderOverlay = (overrides: Partial<UseOverlayStateArgs> = {}) => renderOverlayWith(useOverlayState, overrides)
 
-/** A chat view whose workspace arrives later, as it does at ``/`` while the last one is restored. */
+/** A session view whose workspace arrives later, as it does at ``/`` while the last one is restored. */
 function renderWithLateWorkspace() {
   const toggleScheduler = mock(() => useUIStore.getState().toggleScheduler())
   const hook = renderHook(
@@ -184,7 +184,7 @@ describe('scheduled tasks on a phone', () => {
     expect(isOverlayOpen(useUIStore.getState(), 'scheduler')).toBe(true)
   })
 
-  it('a /scheduler link opens the sheet over Chats at once: a phone never restores a workspace to wait for', () => {
+  it('a /scheduler link opens the sheet over Sessions at once: a phone never restores a workspace to wait for', () => {
     const timers = useFakeTimers()
     try {
       renderOverlay({ isMobile: true, workspace: null })

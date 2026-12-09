@@ -56,7 +56,7 @@ describe('ServerUpdate', () => {
   it('offers the update and says what it does', () => {
     show()
     expect(screen.getByRole('button', { name: 'Update to v3.51.0' })).toBeTruthy()
-    expect(screen.getByRole('status').textContent).toContain('restarts the server, and resumes running chats')
+    expect(screen.getByRole('status').textContent).toContain('restarts the server, and resumes running sessions')
     expect(screen.getByRole('button', { name: "What's new" })).toBeTruthy()
   })
 
@@ -119,7 +119,7 @@ describe('ServerUpdate for a desktop app’s server', () => {
     show()
     expect(screen.getByRole('button', { name: 'Update to v3.51.0' })).toBeTruthy()
     const note = screen.getByRole('status').textContent
-    expect(note).toContain('Updates OpenAgentd on that computer and restarts it. Running chats resume.')
+    expect(note).toContain('Updates OpenAgentd on that computer and restarts it. Running sessions resume.')
     expect(note).not.toContain('Windows')
   })
 

@@ -401,7 +401,7 @@ async function loadSessionImpl(
       // toast; the transcript says it could not load and offers Retry
       // (``history-load-state.ts``), since nothing may reload it on its own.
       const transient = isTransientNetworkError(err)
-      const error = err instanceof Error ? err.message : "Couldn't load chat"
+      const error = err instanceof Error ? err.message : "Couldn't load session"
       if (!transient) applyFailure(draft, 'load', { type: 'fail', error })
       applyHistoryLoad(draft, { type: 'failed', error, transient })
     })

@@ -60,20 +60,20 @@ describe('WorkspaceSessionList — first load', () => {
     // Never resolves: the list stays loading.
     globalThis.fetch = mock(() => new Promise<Response>(() => {})) as unknown as typeof fetch
     renderList({ path: '/loading/workspace' })
-    expect(screen.getByRole('status', { name: 'Loading chats' })).toBeTruthy()
-    expect(screen.queryByText('No chats yet')).toBeNull()
+    expect(screen.getByRole('status', { name: 'Loading sessions' })).toBeTruthy()
+    expect(screen.queryByText('No sessions yet')).toBeNull()
   })
 
-  it('says "No chats yet" as a compact empty state once the list loaded empty', async () => {
+  it('says "No sessions yet" as a compact empty state once the list loaded empty', async () => {
     globalThis.fetch = mock(async () => new Response(JSON.stringify({ data: [], has_more: false, next_cursor: null }))) as unknown as typeof fetch
     renderList({ path: '/empty/workspace' })
 
     // Sentence case, no trailing period, at row scale (no centred 48px chip).
-    const title = await screen.findByText('No chats yet')
+    const title = await screen.findByText('No sessions yet')
     const empty = title.closest('[data-empty-state="compact"]') as HTMLElement
     expect(empty).toBeTruthy()
     expect(empty.className).toContain('px-1.5')
-    expect(screen.queryByText('No chats yet.')).toBeNull()
+    expect(screen.queryByText('No sessions yet.')).toBeNull()
   })
 
   it('says how many sessions Show more adds: the next page, or fewer when that is all', () => {
@@ -341,8 +341,8 @@ describe('WorkspaceSessionList — the open session', () => {
     globalThis.fetch = mock(async () => new Response('boom', { status: 500 })) as unknown as typeof fetch
     renderList({ path: '/broken/workspace' })
 
-    expect((await screen.findByRole('alert')).textContent).toContain("Couldn't load chats.")
+    expect((await screen.findByRole('alert')).textContent).toContain("Couldn't load sessions.")
     expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy()
-    expect(screen.queryByText('No chats yet')).toBeNull()
+    expect(screen.queryByText('No sessions yet')).toBeNull()
   })
 })

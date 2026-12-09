@@ -29,10 +29,10 @@ describe('the sidebar folded', () => {
     const onNewChat = mock(() => {})
     renderHeader({ sidebarShown: false, onSidebarToggle, onSearch, onNewChat })
     const lead = document.querySelector('[data-header-lead]') as HTMLElement
-    expect(within(lead).getAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual(['Show sidebar', 'Search', 'New chat'])
+    expect(within(lead).getAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual(['Show sidebar', 'Search', 'New session'])
     fireEvent.click(within(lead).getByRole('button', { name: 'Show sidebar' }))
     fireEvent.click(within(lead).getByRole('button', { name: 'Search' }))
-    fireEvent.click(within(lead).getByRole('button', { name: 'New chat' }))
+    fireEvent.click(within(lead).getByRole('button', { name: 'New session' }))
     expect([onSidebarToggle, onSearch, onNewChat].map((fn) => fn.mock.calls.length)).toEqual([1, 1, 1])
   })
 
@@ -40,7 +40,7 @@ describe('the sidebar folded', () => {
     renderHeader({ sidebarShown: false, needsYouCount: 2 })
     const badge = document.querySelector('[data-needs-you-count]') as HTMLElement
     expect(badge.textContent).toBe('2')
-    expect(screen.getByRole('button', { name: 'Show sidebar' }).getAttribute('aria-description')).toBe('2 chats need you')
+    expect(screen.getByRole('button', { name: 'Show sidebar' }).getAttribute('aria-description')).toBe('2 sessions need you')
   })
 
   it('shows no count when nothing waits, and none of the three while the sidebar shows', () => {
@@ -49,7 +49,7 @@ describe('the sidebar folded', () => {
     view.unmount()
     renderHeader({ sidebarShown: true, needsYouCount: 3 })
     expect(screen.queryByRole('button', { name: 'Show sidebar' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'New chat' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'New session' })).toBeNull()
   })
 
   // The buttons fold with the sidebar's slide, so the title glides with the

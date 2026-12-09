@@ -32,7 +32,7 @@ function renderAnswer(content: string) {
 
 const items = () => screen.getAllByRole('menuitem').map((item) => item.textContent)
 
-describe('chat right-click menus', () => {
+describe('session right-click menus', () => {
   it('leaves an assistant message to the native menu: no app menu of its own', () => {
     renderAnswer('Some **bold** words')
     const paragraph = screen.getByText('bold').closest('p')!

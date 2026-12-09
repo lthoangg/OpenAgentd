@@ -24,13 +24,13 @@ function renderFind(onClose = () => {}) {
 describe('TranscriptFind', () => {
   it('counts matches in the transcript, ignoring case', () => {
     renderFind()
-    fireEvent.change(screen.getByRole('searchbox', { name: 'Find in chat' }), { target: { value: 'pool' } })
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Find in session' }), { target: { value: 'pool' } })
     expect(screen.getByRole('status').textContent).toBe('1 of 2')
   })
 
   it('steps forward with Enter and back with Shift+Enter, wrapping around', () => {
     renderFind()
-    const input = screen.getByRole('searchbox', { name: 'Find in chat' })
+    const input = screen.getByRole('searchbox', { name: 'Find in session' })
     fireEvent.change(input, { target: { value: 'rotate' } })
     fireEvent.keyDown(input, { key: 'Enter' })
     expect(screen.getByRole('status').textContent).toBe('2 of 2')
@@ -42,14 +42,14 @@ describe('TranscriptFind', () => {
 
   it('says so when nothing matches', () => {
     renderFind()
-    fireEvent.change(screen.getByRole('searchbox', { name: 'Find in chat' }), { target: { value: 'quota' } })
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Find in session' }), { target: { value: 'quota' } })
     expect(screen.getByRole('status').textContent).toBe('No results')
   })
 
   it('closes on Escape and from its close button', () => {
     const onClose = mock(() => {})
     renderFind(onClose)
-    fireEvent.keyDown(screen.getByRole('searchbox', { name: 'Find in chat' }), { key: 'Escape' })
+    fireEvent.keyDown(screen.getByRole('searchbox', { name: 'Find in session' }), { key: 'Escape' })
     const close = screen.getByRole('button', { name: 'Close find' })
     // The shared ×, 28px like the bar's other buttons.
     expect(close.hasAttribute('data-close-button')).toBe(true)
@@ -60,7 +60,7 @@ describe('TranscriptFind', () => {
 
   it('steps with shared Button icon buttons, and reads its input at text-xs', () => {
     renderFind()
-    const input = screen.getByRole('searchbox', { name: 'Find in chat' })
+    const input = screen.getByRole('searchbox', { name: 'Find in session' })
     expect(input.className).toContain('text-xs')
     expect(input.className).not.toContain('text-sm')
     const previous = screen.getByRole('button', { name: /Previous match/ })

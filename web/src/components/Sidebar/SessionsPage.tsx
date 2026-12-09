@@ -125,7 +125,7 @@ export function SessionsPageHeader({
             className="flex h-(--phone-control) w-full items-center gap-1.5 rounded-control bg-(--bg-key) px-2.5 text-left text-xs text-(--color-text-muted) transition-colors hover:bg-(--color-fill-key-hover)"
           >
             <Search size={16} aria-hidden="true" className="shrink-0" />
-            <span className="min-w-0 truncate">Search chats</span>
+            <span className="min-w-0 truncate">Search sessions</span>
           </button>
         </div>
       </Collapsible>
@@ -160,7 +160,7 @@ export function automationsLine(tasks: readonly ScheduledTaskResponse[] | undefi
   if (next) {
     return `Next: ${next.name} · ${formatCompactUpcoming(next.next_fire_at, now)}`
   }
-  return tasks.length === 0 ? 'None yet; ask in any chat to set one up' : 'Nothing scheduled to run'
+  return tasks.length === 0 ? 'None yet; ask in any session to set one up' : 'Nothing scheduled to run'
 }
 
 /**
@@ -241,7 +241,7 @@ export function SessionsNewChatButton({
         variant="primary"
         size="icon"
         onClick={onNewSession}
-        aria-label="New chat"
+        aria-label="New session"
         aria-haspopup={canPickWorkspace ? 'dialog' : undefined}
         aria-expanded={canPickWorkspace ? pickerOpen : undefined}
         data-sessions-new=""
@@ -257,7 +257,7 @@ export function SessionsNewChatButton({
       <ActionSheet
         open={pickerOpen}
         onClose={() => setPickerOpen(false)}
-        title="New chat in…"
+        title="New session in…"
         cancel
         items={newSessionChoices.map((choice) => ({
           id: choice.path,
@@ -273,7 +273,7 @@ export function SessionsNewChatButton({
 /** Search, top right before Settings: opens the search in place, and takes focus back when it closes. */
 export function SessionsSearchButton({ onSearch, searchRef }: { onSearch: () => void; searchRef: Ref<HTMLButtonElement> }) {
   return (
-    <PhoneBarButton ref={searchRef} onClick={onSearch} label="Search chats">
+    <PhoneBarButton ref={searchRef} onClick={onSearch} label="Search sessions">
       <Search aria-hidden="true" />
     </PhoneBarButton>
   )

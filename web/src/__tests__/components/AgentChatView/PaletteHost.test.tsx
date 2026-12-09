@@ -1,7 +1,7 @@
 /**
  * The palette's Sessions group wired to the app's data: session titles from
  * every workspace (the sidebar's recent list and title search), opened the
- * way the Switch Workspace/Chat… pages open them.
+ * way the Switch Workspace/Session… pages open them.
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
@@ -67,7 +67,7 @@ function open(props: { sessionId?: string | null; onClose?: () => void } = {}) {
       <PaletteHost sessionId={props.sessionId ?? 'current'} commands={[]} onClose={props.onClose ?? (() => {})} />
     </QueryClientProvider>,
   )
-  return { user, input: screen.getByPlaceholderText('Search commands and chats…') }
+  return { user, input: screen.getByPlaceholderText('Search commands and sessions…') }
 }
 
 beforeEach(() => {
@@ -95,7 +95,7 @@ describe('PaletteHost — Sessions group', () => {
     const { user, input } = open()
 
     await user.type(input, 'login')
-    const group = await screen.findByRole('group', { name: 'Chats' })
+    const group = await screen.findByRole('group', { name: 'Sessions' })
     await within(group).findByText('Fix login bug')
 
     // The title that starts with the word first; a subagent, the open session
@@ -138,20 +138,20 @@ describe('PaletteHost — Sessions group', () => {
   it('shows Loading… until the title search answers, and the recent sessions meanwhile', async () => {
     let release!: () => void
     const gate = new Promise<void>((resolve) => { release = resolve })
-    serve({ recent: [session('r1', 'Old login chat')], found: [session('s1', 'Fix login bug'), session('r1', 'Old login chat')], gate })
+    serve({ recent: [session('r1', 'Old login session')], found: [session('s1', 'Fix login bug'), session('r1', 'Old login session')], gate })
     const { user, input } = open()
     // The recent list is the sidebar's: it is there before anything is typed.
     await waitFor(() => expect(globalThis.fetch).toHaveBeenCalled())
 
     await user.type(input, 'login')
-    const group = await screen.findByRole('group', { name: 'Chats' })
-    await within(group).findByText('Old login chat')
+    const group = await screen.findByRole('group', { name: 'Sessions' })
+    await within(group).findByText('Old login session')
     expect(within(group).queryByText('Fix login bug')).toBeNull()
 
     release()
     await within(group).findByText('Fix login bug')
     // One row for a session in both lists.
-    expect(within(group).getAllByText('Old login chat')).toHaveLength(1)
+    expect(within(group).getAllByText('Old login session')).toHaveLength(1)
   })
 
   it('shows lone placeholder rows while nothing is known yet', async () => {
@@ -162,7 +162,7 @@ describe('PaletteHost — Sessions group', () => {
 
     await user.type(input, 'login')
 
-    const group = await screen.findByRole('group', { name: 'Chats' })
+    const group = await screen.findByRole('group', { name: 'Sessions' })
     expect(within(group).getByRole('status', { name: 'Loading…' }).getAttribute('aria-live')).toBe('polite')
     expect(screen.queryByText(/No results match/)).toBeNull()
 
@@ -200,11 +200,11 @@ describe('PaletteHost — Sessions group', () => {
   })
 
   it('does not search the server before anything is typed', async () => {
-    const fetchMock = serve({ recent: [session('r1', 'Old login chat')], found: [] })
+    const fetchMock = serve({ recent: [session('r1', 'Old login session')], found: [] })
     open()
     await waitFor(() => expect(fetchMock).toHaveBeenCalled())
     expect(searched(fetchMock)).toEqual([])
-    expect(screen.queryByText('Old login chat')).toBeNull()
+    expect(screen.queryByText('Old login session')).toBeNull()
   })
 })
 

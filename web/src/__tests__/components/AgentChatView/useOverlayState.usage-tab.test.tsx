@@ -98,7 +98,7 @@ describe('the Usage tab', () => {
     }
   })
 
-  it('opens the sheet over Chats at once on a phone: a phone never restores a workspace to wait for', () => {
+  it('opens the sheet over Sessions at once on a phone: a phone never restores a workspace to wait for', () => {
     const timers = useFakeTimers()
     try {
       const { result } = renderOverlay(null, true)

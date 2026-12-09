@@ -57,7 +57,7 @@ describe('AgentChatHeader', () => {
     expect(main.children[0]).toHaveTextContent('Fix updater restart')
   })
 
-  describe('inside the chat panel on the desktop stage', () => {
+  describe('inside the session panel on the desktop stage', () => {
     it('leaves the sidebar button to the sidebar while it shows', () => {
       renderHeader({ isMobile: false, sidebarShown: true })
       expect(screen.queryByRole('button', { name: 'Show sidebar' })).toBeNull()
@@ -157,7 +157,7 @@ describe('AgentChatHeader', () => {
 
       expect(screen.queryByRole('button', { name: /rename/i })).not.toBeInTheDocument()
       await user.dblClick(screen.getByText('Fix updater restart'))
-      expect(screen.queryByLabelText('Chat title')).not.toBeInTheDocument()
+      expect(screen.queryByLabelText('Session title')).not.toBeInTheDocument()
     })
 
     it('leaves a press on the title to the window: it drags, and a double-click maximizes', () => {
@@ -185,7 +185,7 @@ describe('AgentChatHeader', () => {
 
       expect(screen.queryByRole('button', { name: /rename/i })).not.toBeInTheDocument()
       await user.dblClick(screen.getByText('Fix updater restart'))
-      expect(screen.queryByLabelText('Chat title')).not.toBeInTheDocument()
+      expect(screen.queryByLabelText('Session title')).not.toBeInTheDocument()
     })
   })
 
@@ -209,7 +209,7 @@ describe('AgentChatHeader', () => {
     expect(buttons.map((el) => el.getAttribute('aria-label'))).toEqual([
       'Show sidebar',
       'Search',
-      'New chat',
+      'New session',
       'Canvas',
     ])
     for (const el of buttons) {
@@ -247,7 +247,7 @@ describe('AgentChatHeader', () => {
     const cases: Array<[string, RegExp]> = [
       ['Show sidebar', /^Show sidebar \((⌘B|Ctrl\+B)\)$/],
       ['Search', /^Search \((⌘K|Ctrl\+K)\)$/],
-      ['New chat', /^New chat \((⌘N|Ctrl\+N)\)$/],
+      ['New session', /^New session \((⌘N|Ctrl\+N)\)$/],
       ['Canvas', /^Show canvas \((⌘D|Ctrl\+D)\)$/],
     ]
     for (const [name, form] of cases) {
@@ -345,9 +345,9 @@ describe('AgentChatHeader', () => {
   describe('on a phone stack', () => {
     it('holds the title\'s place while the session is on its way, not "Choose a workspace"', () => {
       renderHeader({ onBack: () => undefined, workspace: null, sessionTitle: null, titlePending: true })
-      expect(screen.getByRole('status', { name: "Loading the chat's title" })).toBeTruthy()
+      expect(screen.getByRole('status', { name: "Loading the session's title" })).toBeTruthy()
       expect(screen.queryByText('Choose a workspace')).toBeNull()
-      expect(screen.queryByText('Untitled chat')).toBeNull()
+      expect(screen.queryByText('Untitled session')).toBeNull()
     })
 
     it('trades the sidebar toggle for ‹ Sessions, which goes back', async () => {
@@ -355,14 +355,14 @@ describe('AgentChatHeader', () => {
       const onSidebarToggle = mock(() => {})
       renderHeader({ onBack, onSidebarToggle })
       expect(screen.queryByRole('button', { name: 'Toggle sidebar' })).toBeNull()
-      const back = screen.getByRole('button', { name: 'Back to Chats' })
+      const back = screen.getByRole('button', { name: 'Back to Sessions' })
       expect(back.textContent).toBe('')
       await userEvent.setup().click(back)
       expect(onBack).toHaveBeenCalledTimes(1)
       expect(onSidebarToggle).not.toHaveBeenCalled()
     })
 
-    it('left-aligns the title (a tap opens Chat info) and its workspace, then Review panel', () => {
+    it('left-aligns the title (a tap opens Session info) and its workspace, then Review panel', () => {
       const { container } = renderHeader({ onBack: () => undefined })
       const title = container.querySelector('[data-phone-nav-title]')!
       expect(title).toHaveTextContent('Fix updater restart')
@@ -370,12 +370,12 @@ describe('AgentChatHeader', () => {
       expect(title.className).toContain('text-left')
       expect(title.className).not.toContain('text-center')
       const names = Array.from(container.querySelectorAll<HTMLElement>('header button')).map((el) => el.getAttribute('aria-label'))
-      expect(names).toEqual(['Back to Chats', 'Chat info', 'Canvas'])
+      expect(names).toEqual(['Back to Sessions', 'Session info', 'Canvas'])
     })
 
     it('draws the tappable title as the bar title, not as a 40px muted button', () => {
       renderHeader({ onBack: () => undefined })
-      const trigger = screen.getByRole('button', { name: 'Chat info' })
+      const trigger = screen.getByRole('button', { name: 'Session info' })
       // The phone button floor would stand the title over its workspace line.
       expect(trigger.className).toContain('min-h-0!')
       // ``cn`` does not merge: the bar's type has to win over the ghost's.
@@ -398,7 +398,7 @@ describe('AgentChatHeader', () => {
       await user.click(screen.getByRole('button', { name: 'Canvas' }))
       expect(onWorkspaceFiles).toHaveBeenCalledTimes(1)
 
-      await user.click(screen.getByRole('button', { name: 'Chat info' }))
+      await user.click(screen.getByRole('button', { name: 'Session info' }))
       const info = document.querySelector('[data-session-info]')!
       expect(info).toHaveTextContent('Fix updater restart')
       expect(info).toHaveTextContent('Workspace A')

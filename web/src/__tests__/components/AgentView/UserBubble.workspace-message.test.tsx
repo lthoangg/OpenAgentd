@@ -36,7 +36,7 @@ describe("AgentView — workspace messages", () => {
     render(<AgentView blocks={[request]} currentBlocks={[]} isWorking={false} onOpenSession={onOpenSession} />)
 
     expect(screen.getByText("Create the orders queue.")).toBeTruthy()
-    const chip = screen.getByRole("button", { name: "Open the sending chat in app" })
+    const chip = screen.getByRole("button", { name: "Open the sending session in app" })
     expect(chip).toHaveTextContent("From")
     expect(chip).toHaveTextContent("· Orders service")
     expect(chip.className).toContain("pointer-coarse:min-h-9")
@@ -77,7 +77,7 @@ describe("AgentView — workspace messages", () => {
 
   it("renders the chip as plain text without a navigation handler", () => {
     const { container } = render(<AgentView blocks={[request]} currentBlocks={[]} isWorking={false} />)
-    expect(screen.queryByRole("button", { name: /Open the sending chat/ })).toBeNull()
+    expect(screen.queryByRole("button", { name: /Open the sending session/ })).toBeNull()
     expect(container.querySelector("span[data-sent-from]")).toBeTruthy()
   })
 
@@ -87,7 +87,7 @@ describe("AgentView — workspace messages", () => {
 
     expect(screen.getByText("Reply")).toBeTruthy()
     expect(screen.queryByText("Report from")).toBeNull()
-    await userEvent.setup().click(screen.getByRole("button", { name: "Open the replying chat in infra" }))
+    await userEvent.setup().click(screen.getByRole("button", { name: "Open the replying session in infra" }))
     expect(onOpenSession).toHaveBeenCalledWith("infra-session", "/r/infra")
   })
 
@@ -112,11 +112,11 @@ describe("AgentView — workspace messages", () => {
     render(<AgentView blocks={[request, answer, reply("completed")]} currentBlocks={[]} isWorking={false} onOpenSession={onOpenSession} />)
 
     const user = userEvent.setup()
-    await user.click(screen.getByRole("button", { name: "Open the sending chat in app" }))
+    await user.click(screen.getByRole("button", { name: "Open the sending session in app" }))
     expect(onOpenSession).toHaveBeenLastCalledWith("app-session", "/r/app")
     // Reader mode folds a reply with the turn's other work: opening the fold shows it.
     await user.click(screen.getByRole("button", { name: /report/ }))
-    await user.click(screen.getByRole("button", { name: "Open the replying chat in infra" }))
+    await user.click(screen.getByRole("button", { name: "Open the replying session in infra" }))
     expect(onOpenSession).toHaveBeenLastCalledWith("infra-session", "/r/infra")
   })
 })
@@ -136,7 +136,7 @@ describe("AgentView — work a parent session handed to a delegated session", ()
     render(<AgentView blocks={[fromParent]} currentBlocks={[]} isWorking={false} onOpenSession={onOpenSession} />)
 
     expect(screen.getByText("Find the flaky test.")).toBeTruthy()
-    const chip = screen.getByRole("button", { name: "Open the sending chat in app" })
+    const chip = screen.getByRole("button", { name: "Open the sending session in app" })
     expect(chip).toHaveTextContent("· Fix CI")
     await userEvent.setup().click(chip)
     expect(onOpenSession).toHaveBeenCalledWith("parent-session", "/r/app")

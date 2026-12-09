@@ -92,14 +92,14 @@ describe('the phone stack in the app layout', () => {
     expect(chatViewProps.at(-1)?.phoneStack?.atSessions).toBe(true)
   })
 
-  it('opens a linked chat pushed, with Sessions under it', () => {
+  it('opens a linked session pushed, with Sessions under it', () => {
     params = { sessionId: 'linked' }
     pathname = '/linked'
     renderLayout()
     expect(chatViewProps.at(-1)).toMatchObject({ sessionId: 'linked', phoneStack: { atSessions: false } })
   })
 
-  it('keeps the chat it popped from under Sessions', () => {
+  it('keeps the session it popped from under Sessions', () => {
     params = { sessionId: 'open-chat' }
     pathname = '/open-chat'
     const { rerender } = renderLayout()
@@ -131,7 +131,7 @@ describe('the phone stack in the app layout', () => {
     expect(navigate).toHaveBeenLastCalledWith({ to: '/sessions', replace: true })
   })
 
-  it('keeps Sessions and the chat it popped from under Servers', () => {
+  it('keeps Sessions and the session it popped from under Servers', () => {
     params = { sessionId: 'open-chat' }
     pathname = '/open-chat'
     const { rerender } = renderLayout()

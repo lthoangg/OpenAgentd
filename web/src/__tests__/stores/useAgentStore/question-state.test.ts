@@ -33,7 +33,7 @@ function draftWith(card: QuestionCard) {
 }
 
 describe("question card machine", () => {
-  it("says a message would replace only this chat's open question, not a plan", () => {
+  it("says a message would replace only this session's open question, not a plan", () => {
     expect(steeringReplacesQuestion({ questionCard: questionCardOf(q("a")), sessionId: "s" })).toBe(true)
     expect(steeringReplacesQuestion({ questionCard: questionCardOf(q("a", "plan_review")), sessionId: "s" })).toBe(false)
     expect(steeringReplacesQuestion({ questionCard: questionCardOf(q("a")), sessionId: "other" })).toBe(false)

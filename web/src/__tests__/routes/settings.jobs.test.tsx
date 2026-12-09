@@ -32,10 +32,10 @@ import { useSummariesPart } from '@/components/settings/pages/sessions/summaries
 
 /** One part alone, in the shell the Sessions page gives it. */
 function TitlesSettingsPage() {
-  return <SettingsPartsPage title="Chats" description="Names, summaries, goals and history." parts={[useTitlesPart()]} />
+  return <SettingsPartsPage title="Sessions" description="Names, summaries, goals and history." parts={[useTitlesPart()]} />
 }
 function ContextSettingsPage() {
-  return <SettingsPartsPage title="Chats" description="Names, summaries, goals and history." parts={[useSummariesPart()]} />
+  return <SettingsPartsPage title="Sessions" description="Names, summaries, goals and history." parts={[useSummariesPart()]} />
 }
 
 const server = setupServer()
@@ -157,9 +157,9 @@ describe('Sessions settings: Titles', () => {
     server.use(...baseHandlers(null))
     renderPage(<TitlesSettingsPage />)
 
-    const enabled = await screen.findByRole('switch', { name: /name chats automatically/i })
+    const enabled = await screen.findByRole('switch', { name: /name sessions automatically/i })
     expect(enabled.closest('[class~="min-h-(--phone-control)"]')).not.toBeNull()
-    expect(document.querySelector(`label[for="${enabled.id}"]`)?.textContent).toMatch(/name chats automatically/i)
+    expect(document.querySelector(`label[for="${enabled.id}"]`)?.textContent).toMatch(/name sessions automatically/i)
 
     fireEvent.click(screen.getByRole('switch', { name: /rename after a summary/i }))
 
@@ -175,7 +175,7 @@ describe('Sessions settings: Titles', () => {
     server.use(...baseHandlers(null))
     renderPage(<TitlesSettingsPage />)
 
-    const enabled = await screen.findByRole('switch', { name: /name chats automatically/i })
+    const enabled = await screen.findByRole('switch', { name: /name sessions automatically/i })
     await waitFor(() => expect(enabled.getAttribute('aria-checked')).toBe('true'))
     fireEvent.click(enabled)
     await waitFor(() => expect(screen.queryByRole('switch', { name: /rename after a summary/i })).toBeNull())
@@ -201,7 +201,7 @@ describe('Sessions settings: Summaries', () => {
     server.use(...baseHandlers(null), handler)
     renderPage(<ContextSettingsPage />)
 
-    const input = await screen.findByLabelText('Summarize when a chat reaches')
+    const input = await screen.findByLabelText('Summarize when a session reaches')
     fireEvent.change(input, { target: { value: '50000' } })
     await waitFor(() => expect(screen.queryByText('Unsaved changes')).not.toBeNull())
     fireEvent.click(screen.getByRole('button', { name: /^save$/i }))
@@ -214,7 +214,7 @@ describe('Sessions settings: Summaries', () => {
     server.use(...baseHandlers(null))
     renderPage(<ContextSettingsPage />)
 
-    fireEvent.change(await screen.findByLabelText('Summarize when a chat reaches'), { target: { value: '50000' } })
+    fireEvent.change(await screen.findByLabelText('Summarize when a session reaches'), { target: { value: '50000' } })
     expect(await screen.findByText(/Now 50,000 tokens\./)).toBeTruthy()
   })
 
@@ -229,7 +229,7 @@ describe('Sessions settings: Summaries', () => {
     )
     renderPage(<ContextSettingsPage />)
 
-    const input = await screen.findByLabelText('Summarize when a chat reaches')
+    const input = await screen.findByLabelText('Summarize when a session reaches')
     await waitFor(() => expect((input as HTMLInputElement).value).toBe('80000'))
     fireEvent.change(input, { target: { value: '' } })
 
@@ -242,7 +242,7 @@ describe('Sessions settings: Summaries', () => {
     server.use(...baseHandlers(80_000))
     renderPage(<ContextSettingsPage />)
 
-    const input = (await screen.findByLabelText('Summarize when a chat reaches')) as HTMLInputElement
+    const input = (await screen.findByLabelText('Summarize when a session reaches')) as HTMLInputElement
     await waitFor(() => expect(input.value).toBe('80000'))
     fireEvent.change(input, { target: { value: '1234' } })
 
@@ -250,13 +250,13 @@ describe('Sessions settings: Summaries', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Discard…' }))
     // Nothing is lost until the confirmation.
-    expect((screen.getByLabelText('Summarize when a chat reaches') as HTMLInputElement).value).toBe('1234')
+    expect((screen.getByLabelText('Summarize when a session reaches') as HTMLInputElement).value).toBe('1234')
     fireEvent.click(await screen.findByRole('button', { name: 'Discard changes' }))
 
     await waitFor(() => {
       expect(screen.queryByText('Unsaved changes')).toBeNull()
     })
-    expect((screen.getByLabelText('Summarize when a chat reaches') as HTMLInputElement).value).toBe('80000')
+    expect((screen.getByLabelText('Summarize when a session reaches') as HTMLInputElement).value).toBe('80000')
   })
 
   it('reports a failed save as an error toast', async () => {
@@ -268,7 +268,7 @@ describe('Sessions settings: Summaries', () => {
     )
     renderPage(<ContextSettingsPage />)
 
-    fireEvent.change(await screen.findByLabelText('Summarize when a chat reaches'), {
+    fireEvent.change(await screen.findByLabelText('Summarize when a session reaches'), {
       target: { value: '30000' },
     })
     fireEvent.click(await screen.findByRole('button', { name: /^save$/i }))
@@ -281,11 +281,11 @@ describe('Sessions settings: Summaries', () => {
     server.use(...baseHandlers(null))
     renderPage(<ContextSettingsPage />)
 
-    const toggle = await screen.findByRole('switch', { name: /summarize idle chats/i })
+    const toggle = await screen.findByRole('switch', { name: /summarize idle sessions/i })
     expect(toggle.getAttribute('aria-checked')).toBe('false')
     // A row that cannot be used takes no room (it read "Turn on … to change this").
     expect(screen.queryByLabelText('Only once it is this full')).toBeNull()
-    expect(screen.queryByText(/Turn on Summarize idle chats/)).toBeNull()
+    expect(screen.queryByText(/Turn on Summarize idle sessions/)).toBeNull()
     expect(screen.queryByText('Unsaved changes')).toBeNull()
 
     fireEvent.click(toggle)
@@ -299,7 +299,7 @@ describe('Sessions settings: Summaries', () => {
     server.use(...baseHandlers(null), handler)
     renderPage(<ContextSettingsPage />)
 
-    fireEvent.click(await screen.findByRole('switch', { name: /summarize idle chats/i }))
+    fireEvent.click(await screen.findByRole('switch', { name: /summarize idle sessions/i }))
     const percent = await screen.findByLabelText('Only once it is this full')
     fireEvent.change(percent, { target: { value: '55' } })
     fireEvent.click(await screen.findByRole('button', { name: /^save$/i }))
@@ -316,7 +316,7 @@ describe('Sessions settings: Summaries', () => {
     server.use(...baseHandlers(null), handler)
     renderPage(<ContextSettingsPage />)
 
-    fireEvent.click(await screen.findByRole('switch', { name: /summarize idle chats/i }))
+    fireEvent.click(await screen.findByRole('switch', { name: /summarize idle sessions/i }))
     fireEvent.click(await screen.findByRole('button', { name: /^save$/i }))
     await waitFor(() =>
       expect(bodies).toEqual([
@@ -336,7 +336,7 @@ describe('Sessions settings: Summaries', () => {
     )
     renderPage(<ContextSettingsPage />)
 
-    fireEvent.click(await screen.findByRole('switch', { name: /summarize idle chats/i }))
+    fireEvent.click(await screen.findByRole('switch', { name: /summarize idle sessions/i }))
     fireEvent.change(await screen.findByLabelText('Only once it is this full'), { target: { value } })
 
     expect(await screen.findByText(/whole number from 1 to 100/i)).toBeTruthy()

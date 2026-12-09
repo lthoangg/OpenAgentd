@@ -71,8 +71,8 @@ export function MissingFolderBanner({ workspace, onOpenFolder }: MissingFolderBa
         <ActionSheet
           open={sheetOpen}
           onClose={() => setSheetOpen(false)}
-          title="This chat's folder was moved or deleted."
-          description={`${workspace} is not on disk. You can read this chat, but new messages need the folder back.`}
+          title="This session's folder was moved or deleted."
+          description={`${workspace} is not on disk. You can read this session, but new messages need the folder back.`}
           items={[
             { id: 'open', label: 'Open workspace…', run: onOpenFolder },
             { id: 'hide', label: 'Hide from sidebar', run: () => { void hideWorkspace() } },
@@ -100,7 +100,7 @@ export function MissingFolderBanner({ workspace, onOpenFolder }: MissingFolderBa
         />
         {/* A long path breaks anywhere rather than run out of the tooltip. */}
         <TooltipContent>
-          <span className="font-mono [overflow-wrap:anywhere]">{workspace}</span> is not on disk. You can read this chat.
+          <span className="font-mono [overflow-wrap:anywhere]">{workspace}</span> is not on disk. You can read this session.
         </TooltipContent>
       </Tooltip>
       <Button size="xs" onClick={onOpenFolder}>Open workspace…</Button>

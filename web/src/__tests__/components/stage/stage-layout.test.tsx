@@ -46,7 +46,7 @@ describe('stage panel sizes', () => {
     expect([CHAT_MIN_WIDTH, DOCK_DEFAULT_WIDTH, DOCK_MIN_WIDTH, STAGE_GAP]).toEqual([520, 470, 360, 8])
   })
 
-  it('opens the canvas at 470 and caps it at 60% of the window, leaving the chat 520', () => {
+  it('opens the canvas at 470 and caps it at 60% of the window, leaving the session 520', () => {
     // 1440: the center is the window less the stage edges and the sidebar with its gap.
     const center = 1440 - 2 * STAGE_GAP - (SIDEBAR_DEFAULT_WIDTH + STAGE_GAP)
     expect(resolveDockLayout({ centerWidth: center, width: DOCK_DEFAULT_WIDTH, maximized: false, viewportWidth: 1440 }))

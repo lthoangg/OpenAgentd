@@ -27,7 +27,7 @@ const DESCRIPTIONS: Record<SpanCategory, string> = {
   tool: 'One tool call.',
   goal: 'A goal completion check.',
   summarization: 'Context summarization before a model call.',
-  title: 'Chat title generation.',
+  title: 'Session title generation.',
   other: 'Any other span.',
 }
 

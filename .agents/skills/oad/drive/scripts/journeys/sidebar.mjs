@@ -31,12 +31,12 @@ export default async function sidebar({ page, expect, step, seedSession, open, p
   })
 
   await step("search finds the other session", async () => {
-    if (phone) await page.getByRole("button", { name: "Back to Chats" }).click()
+    if (phone) await page.getByRole("button", { name: "Back to Sessions" }).click()
     // The phone's Chats has a Search chats field; the desktop's Search is
     // the palette, and ⌘⇧F searches the sidebar.
-    if (phone) await page.getByRole("button", { name: "Search chats" }).click()
+    if (phone) await page.getByRole("button", { name: "Search sessions" }).click()
     else await page.keyboard.press("ControlOrMeta+Shift+F")
-    await page.getByRole("searchbox", { name: "Search chats" }).fill("Bravo cleanup " + run)
+    await page.getByRole("searchbox", { name: "Search sessions" }).fill("Bravo cleanup " + run)
     const results = page.getByRole("region", { name: "Search results" })
     await expect(results.getByRole("button", { name: new RegExp(`^${bravo}`) })).toBeVisible()
     await expect(results.getByRole("button", { name: new RegExp(`^${alpha}`) })).toHaveCount(0)
@@ -51,7 +51,7 @@ export default async function sidebar({ page, expect, step, seedSession, open, p
   const renamed = `Renamed ${run}`
   await step("a session's menu renames it", async () => {
     if (phone) {
-      await page.getByRole("button", { name: "Back to Chats" }).click()
+      await page.getByRole("button", { name: "Back to Sessions" }).click()
       await hold(list.getByRole("button", { name: alpha, exact: true }))
       await page.getByRole("dialog").getByRole("button", { name: "Rename", exact: true }).click()
     } else {
@@ -59,7 +59,7 @@ export default async function sidebar({ page, expect, step, seedSession, open, p
       await list.getByRole("button", { name: `More actions for ${alpha}`, exact: true }).click()
       await page.getByRole("menuitem", { name: "Rename", exact: true }).click()
     }
-    const title = page.getByRole("textbox", { name: "Chat title" })
+    const title = page.getByRole("textbox", { name: "Session title" })
     await title.fill(renamed)
     await title.press("Enter")
     await expect(list.getByRole("button", { name: renamed, exact: true })).toBeVisible()

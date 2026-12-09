@@ -94,7 +94,7 @@ primitives in `components/ui/`:
 - **One name per thing.** Workspace (not project or repo), Worktree,
   Rename, Automations (not scheduled tasks), canvas (not Review panel),
   Build and Plan (the modes), Changes and History (the two Git
-  tabs), Side questions, Find file, chat (not session),
+  tabs), Side questions, Find file, session (not chat; Chat is the workspace without a folder),
   Computer and This computer (not server; a browser page says "This
   server" of the one it was loaded from), Models, Connectors,
   Default agent / agent profile, Run now, Usage (the spend and trace overlay), Usage
@@ -119,8 +119,8 @@ Settings adds its own shell on top:
   column.
 - **Pages.** Every page is a row of the sidebar, under a heading for what
   it is about; no page is a list of links to others. **General**:
-  Appearance, Chat, and Desktop app in the desktop app. **Agent**: Models
-  & keys, Tools, Web search, Memory, Chats, Workspaces. **Remote control**:
+  Appearance, Session view, and Desktop app in the desktop app. **Agent**: Models
+  & keys, Tools, Web search, Memory, Sessions, Workspaces. **Remote control**:
   Local servers (this computer, the ones added by address, the local
   network) and Account devices (the account's computers and phones; shown
   where the server has the account, and always in the desktop and phone
@@ -219,7 +219,7 @@ Comment keeps a button of its own.
 
 - **Address.** At rest it shows the address without `http://` (`https://`
   stays); focused, the whole address, selected, over three groups of eight
-  rows at most: **Mentioned in this chat** (HTML files and local addresses
+  rows at most: **Mentioned in this session** (HTML files and local addresses
   from the messages, the `preview` calls and the files `patch` wrote,
   newest first), **Recent** (addresses and files, per workspace, on this
   device) and **Pages in this workspace** (its HTML files, shallowest

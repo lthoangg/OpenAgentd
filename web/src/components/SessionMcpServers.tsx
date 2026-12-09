@@ -203,7 +203,7 @@ function ServerRow({
         disabled={!toggleable}
         onCheckedChange={() => onToggle(server)}
         aria-label={`${server.enabled ? 'Turn off' : 'Turn on'} ${title}`}
-        title={server.plugin ? `From the plugin ${server.plugin}. Turn it on or off in Plugins.` : 'On or off for every chat'}
+        title={server.plugin ? `From the plugin ${server.plugin}. Turn it on or off in Plugins.` : 'On or off for every session'}
       />
     </RowShell>
   )

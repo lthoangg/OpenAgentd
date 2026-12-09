@@ -54,7 +54,7 @@ describe('ExtensionsSettingsPage', () => {
   it('lists only connectors on the Connectors page, says to add one by asking, with no filter', () => {
     renderPage('connectors')
     expect(screen.getByRole('heading', { level: 1, name: 'Connectors' })).toBeInTheDocument()
-    expect(screen.getByText(/To add one, ask in any chat/)).toBeInTheDocument()
+    expect(screen.getByText(/To add one, ask in any session/)).toBeInTheDocument()
     expect(screen.queryByRole('radiogroup')).toBeNull()
     expect(screen.getAllByRole('listitem').map((row) => row.textContent)).toEqual([
       expect.stringContaining('GitHub2 tools · connected'),
@@ -112,7 +112,7 @@ describe('ExtensionsSettingsPage', () => {
     expect(within(row).getByText(/YAML parse error/)).toBeInTheDocument()
   })
 
-  it('has Fix only on a failed one, which starts a chat with the error and closes Settings', () => {
+  it('has Fix only on a failed one, which starts a session with the error and closes Settings', () => {
     useSettingsStore.setState({ open: true })
     renderPage('connectors')
     expect(screen.getAllByRole('button', { name: /^Fix/ })).toHaveLength(1)

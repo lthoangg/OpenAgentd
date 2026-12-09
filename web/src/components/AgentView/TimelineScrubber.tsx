@@ -199,7 +199,7 @@ export function TimelineScrubber({ scrollRef, contentRef }: {
         ref={thumbRef}
         data-scrubber-thumb=""
         // Hidden from assistive tech (prompt navigation covers it); a hover hint says what the marks are.
-        title="Your prompts in this chat · drag to scroll"
+        title="Your prompts in this session · drag to scroll"
         // As slim as the app's native scrollbars (index.css); the rail
         // around it (the gap, on the stage) stays wider so it is still easy
         // to grab: the thumb's ::before fills the rail's width.

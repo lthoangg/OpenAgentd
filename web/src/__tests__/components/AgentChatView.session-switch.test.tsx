@@ -80,23 +80,23 @@ beforeEach(() => {
 })
 
 describe('AgentChatView — switching sessions', () => {
-  it('keeps the chat and a disabled composer while the next session\'s workspace is looked up', () => {
+  it('keeps the session and a disabled composer while the next session\'s workspace is looked up', () => {
     useAgentStore.setState({ sessionId: 'session-a', _workspace: '/repo/a' })
     render(<AgentChatView sessionId="session-b" workspace={null} sessionLoading />)
 
     expect(screen.getByTestId('transcript')).toBeTruthy()
     expect(screen.getByTestId('composer').hasAttribute('data-disabled')).toBe(true)
-    expect(screen.queryByRole('status', { name: 'Opening chat…' })).toBeNull()
+    expect(screen.queryByRole('status', { name: 'Opening session…' })).toBeNull()
   })
 
-  it('shows the conversation outline when there is no chat to keep on screen', () => {
+  it('shows the conversation outline when there is no session to keep on screen', () => {
     const { container } = render(<AgentChatView sessionId="session-b" workspace={null} sessionLoading />)
 
-    const status = screen.getByRole('status', { name: 'Opening chat…' })
+    const status = screen.getByRole('status', { name: 'Opening session…' })
     // Rulebook 10: the transcript's shape, not a spinner and a sentence.
     expect(status.querySelectorAll('[data-slot="skeleton"]').length).toBeGreaterThan(0)
     expect(container.querySelector('.animate-spin')).toBeNull()
-    expect(screen.queryByText('Opening chat…')).toBeNull()
+    expect(screen.queryByText('Opening session…')).toBeNull()
     expect(screen.queryByTestId('transcript')).toBeNull()
     // No workspace yet, so no real composer: its place is drawn instead.
     expect(screen.queryByTestId('composer')).toBeNull()
@@ -111,7 +111,7 @@ describe('AgentChatView — switching sessions', () => {
     expect(container.querySelector('[data-opening-composer]')).toBeNull()
   })
 
-  it('keeps the chat while another workspace\'s agents load', () => {
+  it('keeps the session while another workspace\'s agents load', () => {
     agentsLoading = true
     useAgentStore.setState({ sessionId: 'session-b', _workspace: '/repo/b' })
     render(<AgentChatView sessionId="session-b" workspace="/repo/b" />)
@@ -131,10 +131,10 @@ describe('AgentChatView — switching sessions', () => {
   it('says the session is not found instead of asking for a workspace', () => {
     render(<AgentChatView sessionId="gone" workspace={null} sessionNotFound />)
 
-    expect(screen.getByText('Chat not found')).toBeTruthy()
+    expect(screen.getByText('Session not found')).toBeTruthy()
     // Words only: no icon chip above the title.
-    expect(screen.getByRole('heading', { name: 'Chat not found' }).parentElement?.previousElementSibling).toBeNull()
-    expect(screen.getByRole('button', { name: 'New chat' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Session not found' }).parentElement?.previousElementSibling).toBeNull()
+    expect(screen.getByRole('button', { name: 'New session' })).toBeTruthy()
     expect(screen.queryByText('No workspace attached')).toBeNull()
   })
 
@@ -196,7 +196,7 @@ describe('AgentChatView — switching sessions', () => {
     expect(screen.getByTestId('transcript').hasAttribute('data-composer-tray')).toBe(true)
   })
 
-  it('names the chat that started a delegated one in the header, not above the composer, and opens it', () => {
+  it('names the session that started a delegated one in the header, not above the composer, and opens it', () => {
     useAgentStore.setState({ sessionId: 'session-sub', parentSessionId: 'session-main', _workspace: '/repo/b' })
     render(<AgentChatView sessionId="session-sub" workspace="/repo/b" />)
 

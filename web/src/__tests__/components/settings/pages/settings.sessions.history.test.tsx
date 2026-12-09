@@ -1,4 +1,4 @@
-/** Settings → Chats, History: how many days local traces are kept. */
+/** Settings → Sessions, History: how many days local traces are kept. */
 import { describe, expect, it, mock } from 'bun:test'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
@@ -18,7 +18,7 @@ import { useHistoryPart } from '@/components/settings/pages/sessions/history'
 
 /** The History part alone, in the shell the Sessions page gives it. */
 function TelemetrySettingsPage() {
-  return <SettingsPartsPage title="Chats" description="Names, summaries, goals and history." parts={[useHistoryPart()]} />
+  return <SettingsPartsPage title="Sessions" description="Names, summaries, goals and history." parts={[useHistoryPart()]} />
 }
 import { ToastStack } from '@/components/ToastStack'
 import { useToastStore } from '@/stores/useToastStore'
@@ -42,7 +42,7 @@ describe('Sessions settings: History', () => {
     )
     renderPage()
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Chats' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Sessions' })).toBeTruthy()
     expect(await screen.findByRole('heading', { name: 'History' })).toBeTruthy()
     expect(screen.queryByText('Retention')).toBeNull()
     const input = await screen.findByLabelText('Days to keep usage history') as HTMLInputElement

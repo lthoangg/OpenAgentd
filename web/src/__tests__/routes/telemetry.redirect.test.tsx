@@ -44,7 +44,7 @@ describe('/telemetry', () => {
     expect(useUIStore.getState().overlayRequest.kind === 'usage').toBe(true)
   })
 
-  it('only asks: the chat view opens it, at once on a phone (useOverlayState)', () => {
+  it('only asks: the session view opens it, at once on a phone (useOverlayState)', () => {
     search = { days: 30 }
     render(<TelemetryPage />)
 

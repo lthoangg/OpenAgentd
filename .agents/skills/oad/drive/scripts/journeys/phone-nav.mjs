@@ -33,10 +33,10 @@ export default async function phoneNav({ page, expect, step, open, phone, newSes
 
   // Only on a fresh server: once any journey has made a chat, the list has one.
   if ((await api("GET", "/agent/sessions?limit=1")).data.length === 0) {
-    await step("with no chats anywhere, Chats says to start one instead of a bare heading", async () => {
+    await step("with no sessions anywhere, Sessions says to start one instead of a bare heading", async () => {
       await open("/")
-      await expect(page.getByText("No chats yet")).toBeVisible()
-      await expect(page.getByRole("button", { name: "Start a chat" })).toBeVisible()
+      await expect(page.getByText("No sessions yet")).toBeVisible()
+      await expect(page.getByRole("button", { name: "Start a session" })).toBeVisible()
       await shot("chats-empty")
     })
   }
@@ -47,15 +47,15 @@ export default async function phoneNav({ page, expect, step, open, phone, newSes
     await expect(page.getByLabel("Transcript").getByText(`Stub reply (chat): Phone nav ${run}`)).toBeVisible()
   })
 
-  await step("‹ Chats goes up to the Chats screen: the computer's name, Search and Settings top right, New chat floating bottom right, no toolbar", async () => {
-    await page.getByRole("button", { name: "Back to Chats" }).click()
+  await step("‹ Sessions goes up to the Sessions screen: the computer's name, Search and Settings top right, New session floating bottom right, no toolbar", async () => {
+    await page.getByRole("button", { name: "Back to Sessions" }).click()
     const bar = page.locator("[data-sessions-page-bar]")
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible()
-    await expect(bar.getByRole("button", { name: "Search chats" })).toBeVisible()
+    await expect(bar.getByRole("button", { name: "Search sessions" })).toBeVisible()
     await expect(bar.getByRole("button", { name: "Settings" })).toBeVisible()
-    await expect(bar.getByRole("button", { name: "New chat" })).toHaveCount(0)
-    // New chat floats in the lower right, under the thumb.
-    const fab = page.locator("[data-sessions-new-float]").getByRole("button", { name: "New chat" })
+    await expect(bar.getByRole("button", { name: "New session" })).toHaveCount(0)
+    // New session floats in the lower right, under the thumb.
+    const fab = page.locator("[data-sessions-new-float]").getByRole("button", { name: "New session" })
     await expect(fab).toBeVisible()
     const box = await fab.boundingBox()
     const viewport = page.viewportSize()
@@ -65,7 +65,7 @@ export default async function phoneNav({ page, expect, step, open, phone, newSes
     await expect(page.getByRole("button", { name: /^Theme:/ })).toHaveCount(0)
     // Only projects that have chats: demo shows, no empty project row.
     await expect(page.getByRole("heading", { name: "Actions for demo" })).toBeVisible()
-    await expect(page.getByText("No chats yet").filter({ visible: true })).toHaveCount(0)
+    await expect(page.getByText("No sessions yet").filter({ visible: true })).toHaveCount(0)
     await shot("chats")
   })
 
@@ -94,7 +94,7 @@ export default async function phoneNav({ page, expect, step, open, phone, newSes
     // The computer in use, alone in "Connected to", goes back to its chats.
     const connected = page.getByRole("group", { name: "Connected to" })
     await expect(connected.locator("[data-server-row]")).toHaveCount(1)
-    await expect(connected.getByRole("button", { name: /^Open chats on / })).toBeVisible()
+    await expect(connected.getByRole("button", { name: /^Open sessions on / })).toBeVisible()
     await expect(page.locator("[data-computers-actions]").getByRole("button", { name: "Add by address" })).toBeVisible()
     await shot("computers")
   })

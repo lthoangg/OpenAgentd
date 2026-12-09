@@ -38,7 +38,7 @@ describe('checkoutLabel', () => {
     expect(formatCheckoutLabel(checkoutLabel('/code/openagentd', repositories, null))).toBe('openagentd')
   })
 
-  it('falls back to the basename, or Chat, for paths the tree does not know', () => {
+  it('falls back to the basename, or Session, for paths the tree does not know', () => {
     expect(formatCheckoutLabel(checkoutLabel('/elsewhere/tool', repositories, null))).toBe('tool')
     expect(formatCheckoutLabel(checkoutLabel('/home/me', undefined, { path: '/home/me', name: 'Chat' }))).toBe('Chat')
   })

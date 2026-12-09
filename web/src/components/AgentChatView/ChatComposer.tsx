@@ -210,7 +210,7 @@ export function ChatComposer({
       case 'not-btw':
         return false
       case 'no-session':
-        pushToast({ tone: 'info', title: 'Start a conversation first', description: 'Side questions answer from what the chat already holds.' })
+        pushToast({ tone: 'info', title: 'Start a conversation first', description: 'Side questions answer from what the session already holds.' })
         giveBack()
         break
       case 'attachments':

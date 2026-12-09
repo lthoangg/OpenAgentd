@@ -930,7 +930,7 @@ describe('PreviewTabView', () => {
       expect(screen.queryByRole('listbox')).toBeNull()
     })
 
-    it('puts the pages this chat mentioned first, by name with their folder apart', async () => {
+    it('puts the pages this session mentioned first, by name with their folder apart', async () => {
       useAgentStore.setState({
         _workspace: WS,
         leadName: 'code',
@@ -943,7 +943,7 @@ describe('PreviewTabView', () => {
         fireEvent.focus(screen.getByRole('textbox', { name: 'Preview address' }))
         const list = await screen.findByRole('listbox', { name: 'Suggested addresses' })
         await waitFor(() => expect(Array.from(list.querySelectorAll('[role="option"]')).map((o) => o.getAttribute('aria-label'))).toEqual(['.agents/plans/p/mockup.html', 'index.html']))
-        expect(list.textContent).toContain('Mentioned in this chat')
+        expect(list.textContent).toContain('Mentioned in this session')
         expect(screen.getByRole('option', { name: '.agents/plans/p/mockup.html' }).textContent).toBe('mockup.html.agents/plans/p/')
       } finally {
         useAgentStore.setState({ _workspace: null, leadName: null, agentStreams: {} })

@@ -32,7 +32,7 @@ function renderCrumb(props: Partial<ComponentProps<typeof HeaderCrumb>> = {}, st
 }
 
 describe('HeaderCrumb', () => {
-  it('reads project · chat title · branch', () => {
+  it('reads project · session title · branch', () => {
     const { text } = renderCrumb()
     expect(text()).toBe('storefront · Fix checkout total rounding · main')
   })
@@ -57,18 +57,18 @@ describe('HeaderCrumb', () => {
     }
   })
 
-  it('reads project · parent › chat for a chat another chat started, and the parent opens it', () => {
+  it('reads project · parent › session for a session another session started, and the parent opens it', () => {
     const onOpenParent = mock(() => {})
     const { text } = renderCrumb({ parentSessionId: 'parent-1', onOpenParent })
     expect(text()).toBe('storefront · Plan the checkout › Fix checkout total rounding · main')
-    fireEvent.click(screen.getByRole('button', { name: 'Open Plan the checkout, which started this chat' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Open Plan the checkout, which started this session' }))
     expect(onOpenParent).toHaveBeenCalledTimes(1)
   })
 
-  it('names a sender in another project by its chat and opens it there', () => {
+  it('names a sender in another project by its session and opens it there', () => {
     const onOpenSession = mock(() => {})
     renderCrumb({ sentFrom: { session_id: 'other-1', workspace: '/Users/name/api', title: 'Rate limits' }, onOpenSession })
-    fireEvent.click(screen.getByRole('button', { name: 'Open Rate limits, which started this chat' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Open Rate limits, which started this session' }))
     expect(onOpenSession).toHaveBeenCalledWith('other-1', '/Users/name/api')
   })
 

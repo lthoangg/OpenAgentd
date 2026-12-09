@@ -1,4 +1,4 @@
-/** Settings → Chats → Questions: what an unanswered question does when it expires. */
+/** Settings → Sessions → Questions: what an unanswered question does when it expires. */
 import { describe, expect, it, mock } from 'bun:test'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'

@@ -1,4 +1,4 @@
-/** Settings → Chats → Goals: Keep going by default, the turn limit, and the questions opt-in. */
+/** Settings → Sessions → Goals: Keep going by default, the turn limit, and the questions opt-in. */
 import { describe, expect, it, mock } from 'bun:test'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
@@ -19,7 +19,7 @@ import { useSettingsServer } from '@/__tests__/helpers/settings/server'
 
 /** The Goals part alone, in the shell the Sessions page gives it. */
 function GoalsSettingsPage() {
-  return <SettingsPartsPage title="Chats" description="Names, summaries, goals and history." parts={[useGoalsPart()]} />
+  return <SettingsPartsPage title="Sessions" description="Names, summaries, goals and history." parts={[useGoalsPart()]} />
 }
 
 const server = useSettingsServer()

@@ -54,7 +54,7 @@ describe('AgentChatView coding workspace panel', () => {
 })
 
 describe('AgentChatView drag-and-drop files', () => {
-  it('marks the chat column as a drop zone so the global guard lets drops through', () => {
+  it('marks the session column as a drop zone so the global guard lets drops through', () => {
     const { container } = render(<AgentChatView sessionId="test-session" />)
 
     // usePreventStrayFileDrop swallows file drops outside [data-file-drop-zone]
@@ -123,7 +123,7 @@ describe('AgentChatView drag-and-drop files', () => {
     expect(calledFiles[0].name).toBe('hello.txt')
   })
 
-  it('accepts a drop anywhere in the window, not only on the chat column', () => {
+  it('accepts a drop anywhere in the window, not only on the session column', () => {
     const { container, queryByText } = render(<AgentChatView sessionId="test-session" workspace="/repo/project" />)
     // The app shell around the header, sidebar, chat and dock.
     const shell = container.querySelector<HTMLElement>('.mobile-safe-shell')
@@ -141,7 +141,7 @@ describe('AgentChatView drag-and-drop files', () => {
     expect((addFilesMock.mock.calls[0][0] as File[])[0].name).toBe('notes.md')
   })
 
-  it('leaves drops to the stray-drop guard while a maximized dock covers the chat', async () => {
+  it('leaves drops to the stray-drop guard while a maximized dock covers the session', async () => {
     try {
       const { container, queryByText } = render(<AgentChatView sessionId="test-session" workspace="/repo/project" />)
       fireEvent.click(screen.getByRole('button', { name: 'Toggle workspace panel' }))

@@ -82,7 +82,7 @@ describe('RelocateWorkspaceDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Use this folder' }))
     expect(checks.map((c) => [c.to, c.dryRun])).toEqual([['/code/new', true]])
     await act(async () => { checks[0].gate.resolve(preview('/code/new')) })
-    expect(screen.getByText('2 chats')).toBeTruthy()
+    expect(screen.getByText('2 sessions')).toBeTruthy()
 
     fireEvent.click(screen.getByRole('button', { name: 'Move workspace' }))
     expect(screen.getByRole('button', { name: 'Back' }).hasAttribute('disabled')).toBe(true)

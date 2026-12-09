@@ -48,7 +48,7 @@ describe("historyLoad", () => {
     expect(failureOf(useAgentStore.getState(), 'load')).toBe("offline")
   })
 
-  it("does not pass a saved chat that a dropped connection kept from loading off as empty", async () => {
+  it("does not pass a saved session that a dropped connection kept from loading off as empty", async () => {
     mockSessionHistory.mockImplementation(() => Promise.reject(new Error("Load failed")))
     useAgentStore.getState().beginResolvedSession("session-b", { workspace: "/repo" })
 
@@ -58,7 +58,7 @@ describe("historyLoad", () => {
     expect(useAgentStore.getState().isEmptyIdleSession()).toBe(false)
   })
 
-  it("loads the chat again on Retry", async () => {
+  it("loads the session again on Retry", async () => {
     mockSessionHistory.mockImplementation(() => Promise.reject(new Error("Load failed")))
     useAgentStore.getState().beginResolvedSession("session-b", { workspace: "/repo" })
     await useAgentStore.getState().loadSession("session-b", "/repo")

@@ -23,7 +23,7 @@ export function SidebarButtons({ os, hideLabel = 'Hide sidebar', onToggleSidebar
   /** Chats waiting on you: a count on the sidebar button (while the sidebar is hidden). */
   needsYouCount?: number
 }) {
-  const waiting = needsYouCount > 0 ? `${needsYouCount} ${needsYouCount === 1 ? 'chat needs' : 'chats need'} you` : undefined
+  const waiting = needsYouCount > 0 ? `${needsYouCount} ${needsYouCount === 1 ? 'session needs' : 'sessions need'} you` : undefined
   return (
     <>
       <span className="relative inline-flex">
@@ -49,7 +49,7 @@ export function SidebarButtons({ os, hideLabel = 'Hide sidebar', onToggleSidebar
       <IconButton size="md" label="Search" tooltip={`Search (${shortcutLabel(APP_SHORTCUTS.commandPalette, os)})`} onClick={onSearch}>
         <Search aria-hidden="true" />
       </IconButton>
-      <IconButton size="md" label="New chat" tooltip={`New chat (${shortcutLabel(APP_SHORTCUTS.newSession, os)})`} onClick={onNewChat}>
+      <IconButton size="md" label="New session" tooltip={`New session (${shortcutLabel(APP_SHORTCUTS.newSession, os)})`} onClick={onNewChat}>
         <SquarePen aria-hidden="true" />
       </IconButton>
     </>

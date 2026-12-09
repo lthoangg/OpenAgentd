@@ -52,7 +52,7 @@ export interface PhoneNavBarProps extends Omit<ComponentPropsWithRef<'header'>, 
   title: ReactNode
   /** A second line under the title (a session's workspace). */
   subtitle?: ReactNode
-  /** Back to the parent screen, named by its title ("Chats"). */
+  /** Back to the parent screen, named by its title ("Sessions"). */
   back?: { label: string; onBack: () => void }
   /** Shown where back would be, on a root screen. */
   leading?: ReactNode

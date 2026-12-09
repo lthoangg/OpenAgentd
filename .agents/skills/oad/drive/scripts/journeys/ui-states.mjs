@@ -10,7 +10,7 @@ export default async function uiStates({ page, expect, step, open, phone, run, d
   const home = async () => {
     await open("/")
     if (!phone) return
-    const back = page.getByRole("button", { name: "Back to Chats" })
+    const back = page.getByRole("button", { name: "Back to Sessions" })
     const chats = page.locator("[data-sessions-page-header] h1")
     await back.or(chats).first().waitFor()
     if (await back.isVisible()) await back.click()
@@ -48,12 +48,12 @@ export default async function uiStates({ page, expect, step, open, phone, run, d
     if (phone) {
       // A phone's Chats has no workspace row that opens its last chat: the
       // group's own list says it could not load (WorkspaceSessionList).
-      await expect(list.getByText("Couldn't load chats.").first()).toBeVisible({ timeout: 20_000 })
+      await expect(list.getByText("Couldn't load sessions.").first()).toBeVisible({ timeout: 20_000 })
       await page.unroute(/\/agent\/sessions\?/)
       return
     }
     await list.getByRole("button", { name: "Open workspace demo", exact: true }).click()
-    const toast = page.getByText("Couldn't open the last chat")
+    const toast = page.getByText("Couldn't open the last session")
     await expect(toast).toBeInViewport({ timeout: 20_000 })
     await settled()
     await page.unroute(/\/agent\/sessions\?/)
@@ -72,7 +72,7 @@ export default async function uiStates({ page, expect, step, open, phone, run, d
   }
 
   const listed = `Listed ${run}`
-  await step("sessions in one list that cannot be read say so, not \"No chats yet\"", async () => {
+  await step("sessions in one list that cannot be read say so, not \"No sessions yet\"", async () => {
     await seedSession(listed)
     await home()
     await groupSessionsBy("Date")
@@ -80,9 +80,9 @@ export default async function uiStates({ page, expect, step, open, phone, run, d
     // Opened again, as after the app was away: nothing cached to fall back on.
     await home()
     const list = page.getByRole("complementary").first()
-    await expect(list.getByText("Couldn't load chats.")).toBeVisible({ timeout: 20_000 })
+    await expect(list.getByText("Couldn't load sessions.")).toBeVisible({ timeout: 20_000 })
     await expect(list.getByRole("button", { name: "Retry", exact: true })).toBeVisible()
-    await expect(list.getByText("No chats yet")).toHaveCount(0)
+    await expect(list.getByText("No sessions yet")).toHaveCount(0)
   })
 
   await step("Retry lists them", async () => {
@@ -90,7 +90,7 @@ export default async function uiStates({ page, expect, step, open, phone, run, d
     const list = page.getByRole("complementary").first()
     await list.getByRole("button", { name: "Retry", exact: true }).click()
     await expect(list.getByText(listed).first()).toBeVisible()
-    await expect(list.getByText("Couldn't load chats.")).toHaveCount(0)
+    await expect(list.getByText("Couldn't load sessions.")).toHaveCount(0)
     await groupSessionsBy("Workspace")
   })
 
@@ -133,17 +133,17 @@ export default async function uiStates({ page, expect, step, open, phone, run, d
     if (phone) await page.getByRole("dialog", { name: "Usage" }).getByRole("button", { name: /^Filters/ }).click()
     else {
       const filters = page.getByRole("button", { name: /^Filters/ })
-      await filters.or(page.getByRole("status", { name: "Loading the chat's title" })).first().waitFor()
+      await filters.or(page.getByRole("status", { name: "Loading the session's title" })).first().waitFor()
       if (await filters.isVisible()) await filters.click()
     }
-    await expect(page.getByRole("status", { name: "Loading the chat's title" })).toBeVisible()
+    await expect(page.getByRole("status", { name: "Loading the session's title" })).toBeVisible()
     await expect(page.getByText("Loading…")).toHaveCount(0)
     // Nothing is known about the server yet, so it is not told to update.
     await expect(page.getByText("Update the server to filter by project or model.")).toHaveCount(0)
   })
 
   await step("then the session's name", async () => {
-    await expect(page.getByRole("status", { name: "Loading the chat's title" })).toHaveCount(0, { timeout: 10_000 })
+    await expect(page.getByRole("status", { name: "Loading the session's title" })).toHaveCount(0, { timeout: 10_000 })
     await page.unroute("**/observability/summary*")
   })
 
@@ -203,21 +203,21 @@ export default async function uiStates({ page, expect, step, open, phone, run, d
     const about = new RegExp(`/agent/(sessions/)?${id}`)
     await page.route(about, late(6000))
     await open(`/${id}`)
-    await expect(page.getByRole("status", { name: /^(Opening chat…|Loading conversation)$/ }).first()).toBeVisible()
+    await expect(page.getByRole("status", { name: /^(Opening session…|Loading conversation)$/ }).first()).toBeVisible()
     // Placeholders wait a beat before they fade in: let them, so the photo shows them.
     await settled()
     // Named for screen readers only: no sentence, no spinner word.
-    await expect(page.getByText("Opening chat…", { exact: true })).toHaveCount(0)
+    await expect(page.getByText("Opening session…", { exact: true })).toHaveCount(0)
     await expect(page.getByText("Loading…", { exact: true })).toHaveCount(0)
     // Nor a wrong title: the title's place is held too.
     await expect(page.getByText("Choose a workspace", { exact: true })).toHaveCount(0)
-    await expect(page.getByText("Untitled chat", { exact: true })).toHaveCount(0)
+    await expect(page.getByText("Untitled session", { exact: true })).toHaveCount(0)
   })
 
   await step("then the conversation lands where the outline was", async () => {
     // In the transcript: a phone's Chats, under the pushed chat, lists the row by that name too.
     await expect(page.getByLabel("Transcript").getByText(`Outline for ${run}`).first()).toBeVisible({ timeout: 15_000 })
-    await expect(page.getByRole("status", { name: /^(Opening chat…|Loading conversation)$/ })).toHaveCount(0)
+    await expect(page.getByRole("status", { name: /^(Opening session…|Loading conversation)$/ })).toHaveCount(0)
     // Released only now: unroute waits for the held requests, and the photo
     // of the step before must show the screen while they are held.
     await page.unrouteAll({ behavior: "ignoreErrors" })
@@ -318,25 +318,25 @@ export default async function uiStates({ page, expect, step, open, phone, run, d
     await expect(page.getByRole("button", { name: "Open the scanner" })).toBeFocused()
   })
 
-  await step("a link to a chat that is gone says Chat not found, with a way back", async () => {
+  await step("a link to a session that is gone says Session not found, with a way back", async () => {
     // A well-formed id no session has, unique to this run.
     const hex = Buffer.from(run).toString("hex").padEnd(12, "0").slice(0, 12)
     await open(`/00000000-0000-7000-8000-${hex}`)
-    await expect(page.getByRole("heading", { name: "Chat not found" })).toBeVisible()
-    await expect(page.getByRole("main").getByRole("button", { name: phone ? "Back to Chats" : "New chat", exact: true })).toBeVisible()
+    await expect(page.getByRole("heading", { name: "Session not found" })).toBeVisible()
+    await expect(page.getByRole("main").getByRole("button", { name: phone ? "Back to Sessions" : "New session", exact: true })).toBeVisible()
   })
 
   await step("its own button, under the words, takes the user back", async () => {
-    const way = page.getByRole("main").getByRole("button", { name: phone ? "Back to Chats" : "New chat", exact: true })
+    const way = page.getByRole("main").getByRole("button", { name: phone ? "Back to Sessions" : "New session", exact: true })
     await way.click()
-    await expect(page.getByRole("heading", { name: "Chat not found" })).toHaveCount(0)
+    await expect(page.getByRole("heading", { name: "Session not found" })).toHaveCount(0)
   })
 
   if (phone) {
     await step("holding ✎ opens a sheet of folders with a Cancel row", async () => {
       await home()
-      await hold(page.getByRole("button", { name: "New chat", exact: true }))
-      const sheet = page.getByRole("dialog", { name: "New chat in…" })
+      await hold(page.getByRole("button", { name: "New session", exact: true }))
+      const sheet = page.getByRole("dialog", { name: "New session in…" })
       await expect(sheet.getByRole("button", { name: /demo/ }).first()).toBeVisible()
       await expect(sheet.getByRole("button", { name: "Cancel", exact: true })).toBeInViewport({ ratio: 1 })
       await settled()
@@ -345,8 +345,8 @@ export default async function uiStates({ page, expect, step, open, phone, run, d
     })
 
     await step("Cancel closes it", async () => {
-      await page.getByRole("dialog", { name: "New chat in…" }).getByRole("button", { name: "Cancel", exact: true }).click()
-      await expect(page.getByRole("dialog", { name: "New chat in…" })).toHaveCount(0)
+      await page.getByRole("dialog", { name: "New session in…" }).getByRole("button", { name: "Cancel", exact: true }).click()
+      await expect(page.getByRole("dialog", { name: "New session in…" })).toHaveCount(0)
     })
   }
 }

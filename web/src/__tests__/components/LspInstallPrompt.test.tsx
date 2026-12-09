@@ -132,7 +132,7 @@ it('uses narrow-layout-safe markup', () => {
   expect(screen.getByRole('status')).toHaveAttribute('data-swipe-ignore')
 })
 
-it('renders as a non-blocking line that does not interfere with chat', () => {
+it('renders as a non-blocking line that does not interfere with session', () => {
   const { container } = render(<LspInstallPrompt />)
 
   // Placement belongs to the shared FloatingNotices column; the line itself

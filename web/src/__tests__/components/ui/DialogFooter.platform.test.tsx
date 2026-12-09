@@ -35,7 +35,7 @@ function renderFooter() {
   render(
     <Dialog open onOpenChange={() => {}}>
       <DialogContent>
-        <DialogTitle>Delete this chat?</DialogTitle>
+        <DialogTitle>Delete this session?</DialogTitle>
         <DialogFooter data-testid="footer">
           <button type="button">Cancel</button>
           <button type="button">Delete</button>
@@ -99,7 +99,7 @@ describe('ConfirmDialog default button', () => {
 
   it('never makes a destructive confirm the default: Cancel takes focus', async () => {
     setPlatform('MacIntel')
-    render(<ConfirmDialog open onOpenChange={() => {}} title="Delete this chat?" confirmLabel="Delete" onConfirm={() => {}} />)
+    render(<ConfirmDialog open onOpenChange={() => {}} title="Delete this session?" confirmLabel="Delete" onConfirm={() => {}} />)
     const cancel = screen.getByRole('button', { name: 'Cancel' })
     await focusLandsOn(cancel)
     expect(screen.getByRole('button', { name: 'Delete' }).dataset.variant).toBe('danger')

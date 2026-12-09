@@ -68,13 +68,13 @@ describe('clampSidebarWidth', () => {
     expect(clampSidebarWidth(300, 1920)).toBe(300)
   })
 
-  it('never exceeds what leaves room for the chat and the canvas, but never drops below the minimum', () => {
+  it('never exceeds what leaves room for the session and the canvas, but never drops below the minimum', () => {
     const roomy = EDGES + STAGE_GAP + CHAT_MIN_WIDTH + STAGE_GAP + DOCK_MIN_WIDTH
     expect(clampSidebarWidth(360, roomy + 300)).toBe(300)
     expect(clampSidebarWidth(360, 900)).toBe(SIDEBAR_MIN_WIDTH)
   })
 
-  it('only keeps room for the chat while the canvas is closed', () => {
+  it('only keeps room for the session while the canvas is closed', () => {
     expect(clampSidebarWidth(360, 800, { dockOpen: false })).toBe(800 - EDGES - STAGE_GAP - CHAT_MIN_WIDTH)
     expect(clampSidebarWidth(268, 1100, { dockOpen: false })).toBe(268)
   })
@@ -98,7 +98,7 @@ describe('resolveDockLayout', () => {
     expect(resolveDockLayout({ centerWidth: 2400, width: 2000, maximized: false, viewportWidth: 2500 }).width).toBe(1500)
   })
 
-  it('overlays the chat when maximized, below 1024 or when the center is too narrow for both', () => {
+  it('overlays the session when maximized, below 1024 or when the center is too narrow for both', () => {
     expect(resolveDockLayout({ centerWidth: 1016, width: 470, maximized: true, viewportWidth: 1300 })).toEqual({ mode: 'overlay', width: 1016 })
     expect(resolveDockLayout({ centerWidth: 1000, width: 470, maximized: false, viewportWidth: 1016 })).toEqual({ mode: 'overlay', width: 1000 })
     const split = CHAT_MIN_WIDTH + STAGE_GAP + DOCK_MIN_WIDTH

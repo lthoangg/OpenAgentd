@@ -6,7 +6,7 @@ import { CodeBlock } from "@/components/CodeBlock"
 import { registerTerminalRunner } from "@/lib/terminal-run"
 
 let withdrawRunner: (() => void) | null = null
-/** Stand in for the chat shell with a workspace: a terminal can take commands. */
+/** Stand in for the session shell with a workspace: a terminal can take commands. */
 function offerTerminal() {
   const commands: string[] = []
   withdrawRunner = registerTerminalRunner((command) => commands.push(command))

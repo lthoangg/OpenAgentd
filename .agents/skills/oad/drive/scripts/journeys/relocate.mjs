@@ -38,7 +38,7 @@ export default async function relocate({ page, expect, step, open, phone, run, s
     await expect(dialog.getByTitle(newPath)).toBeVisible()
     await dialog.getByRole("button", { name: "Use this folder" }).click()
     await expect(dialog.getByRole("heading", { name: `Move "${before}" to this folder?` })).toBeVisible()
-    await expect(dialog.getByText("1 chat", { exact: true })).toBeVisible()
+    await expect(dialog.getByText("1 session", { exact: true })).toBeVisible()
   })
 
   await step("Back returns to the same folder", async () => {

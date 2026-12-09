@@ -10,7 +10,7 @@ const running = { id: 's1', title: 'Fix the build' } as SessionResponse
 
 describe('SidebarConfirmDialogs', () => {
   // A hand-built dialog let a double click on Delete chat fire twice.
-  it('deletes a running chat once, however fast the button is pressed', async () => {
+  it('deletes a running session once, however fast the button is pressed', async () => {
     let finish: () => void = () => {}
     const onConfirm = mock(() => new Promise<void>((resolve) => { finish = resolve }))
     render(
@@ -24,7 +24,7 @@ describe('SidebarConfirmDialogs', () => {
         onConfirmRemoveWorktree={() => {}}
       />,
     )
-    const remove = screen.getByRole('button', { name: 'Delete chat' })
+    const remove = screen.getByRole('button', { name: 'Delete session' })
     fireEvent.click(remove)
     fireEvent.click(remove)
     expect(onConfirm).toHaveBeenCalledTimes(1)
@@ -44,6 +44,6 @@ describe('SidebarConfirmDialogs', () => {
         onConfirmRemoveWorktree={() => {}}
       />,
     )
-    expect(screen.getByText(/Deleting stops it and deletes the chat's messages/)).toBeTruthy()
+    expect(screen.getByText(/Deleting stops it and deletes the session's messages/)).toBeTruthy()
   })
 })

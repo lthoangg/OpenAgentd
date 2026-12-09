@@ -39,7 +39,7 @@ describe('/scheduler', () => {
     expect(useUIStore.getState().overlayRequest).toEqual({ kind: 'scheduler', taskId: null })
   })
 
-  it('only asks: the chat view opens it, at once on a phone (useOverlayState)', () => {
+  it('only asks: the session view opens it, at once on a phone (useOverlayState)', () => {
     render(<SchedulerPage />)
 
     expect(useUIStore.getState().uiOverlay).toEqual(NO_OVERLAY)

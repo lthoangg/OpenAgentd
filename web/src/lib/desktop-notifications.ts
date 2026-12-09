@@ -127,7 +127,7 @@ async function shouldNotify(
     // iOS pauses a backgrounded app's JavaScript, so most mobile notifications
     // are sent while the app is open. Skip only the one repeating the screen.
     return options.sessionOnScreen && document.visibilityState === 'visible'
-      ? { status: 'disabled', message: 'Mobile notifications are skipped for the chat on screen.' }
+      ? { status: 'disabled', message: 'Mobile notifications are skipped for the session on screen.' }
       : null
   }
 

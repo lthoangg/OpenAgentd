@@ -75,7 +75,9 @@ the position is the combination it commits to, not a moat:
 - Detail setting: Simple (default on a new install) or Full.
 - Terminology in use: workspace, session, turn, transcript, Plan mode,
   Build mode (`code` in the API), Simple and Full detail, canvas, worktree,
-  remote control, OpenAgentd Cloud.
+  remote control, OpenAgentd Cloud. A conversation is a session (New
+  session, Settings → Sessions); "Chat" names only the workspace kind
+  without a folder.
 - Security-sensitive boundaries (network guard, secret handling, workspace
   validation) are defined in `AGENTS.md` and must not be loosened by UI work.
 - Undecided: whether this record also governs the marketing site,

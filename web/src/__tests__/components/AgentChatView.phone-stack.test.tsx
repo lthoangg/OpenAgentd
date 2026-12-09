@@ -85,7 +85,7 @@ mockChatViewModules({
   '@/components/AgentChatView/AgentChatHeader': () => ({
     AgentChatHeader: ({ onWorkspaceFiles, onBack }: { onWorkspaceFiles: () => void; onBack?: () => void }) => (
       <header>
-        {onBack && <button type="button" onClick={onBack}>Back to Chats</button>}
+        {onBack && <button type="button" onClick={onBack}>Back to Sessions</button>}
         <button type="button" onClick={onWorkspaceFiles}>Toggle workspace panel</button>
       </header>
     ),
@@ -103,7 +103,7 @@ const pageLayer = () => document.querySelector('[data-phone-stack-page]') as HTM
 const rootLayer = () => document.querySelector('[data-phone-stack-root]') as HTMLElement
 
 describe('the phone navigation stack', () => {
-  it('shows Sessions on top with the chat waiting under it', () => {
+  it('shows Sessions on top with the session waiting under it', () => {
     render(<AgentChatView sessionId="test-session" workspace="/repo/project" phoneStack={{ atSessions: true, onBack: () => {} }} />)
     expect(stack()).not.toBeNull()
     const sessions = screen.getByTestId('sessions')
@@ -113,7 +113,7 @@ describe('the phone navigation stack', () => {
     expect(pageLayer().hasAttribute('inert')).toBe(true)
   })
 
-  it('pushes the chat over Sessions, whose list is closed to touch', () => {
+  it('pushes the session over Sessions, whose list is closed to touch', () => {
     render(<AgentChatView sessionId="test-session" workspace="/repo/project" phoneStack={{ atSessions: false, onBack: () => {} }} />)
     expect(pageLayer().hasAttribute('inert')).toBe(false)
     expect(pageLayer().contains(screen.getByRole('textbox', { name: 'Message input' }))).toBe(true)
@@ -123,7 +123,7 @@ describe('the phone navigation stack', () => {
   it('goes back up to Sessions from the header', () => {
     const onBack = mock(() => {})
     render(<AgentChatView sessionId="test-session" workspace="/repo/project" phoneStack={{ atSessions: false, onBack }} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Back to Chats' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Sessions' }))
     expect(onBack).toHaveBeenCalledTimes(1)
   })
 
@@ -141,7 +141,7 @@ describe('the phone navigation stack', () => {
     render(<AgentChatView sessionId="test-session" workspace="/repo/project" />)
     expect(stack()).toBeNull()
     expect(screen.getByTestId('sessions').dataset.page).toBe('false')
-    expect(screen.queryByRole('button', { name: 'Back to Chats' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Back to Sessions' })).toBeNull()
   })
 })
 
@@ -162,7 +162,7 @@ describe('the Servers level under Sessions', () => {
     return handlers
   }
 
-  it('puts Servers under Sessions, Sessions and the chat its page', () => {
+  it('puts Servers under Sessions, Sessions and the session its page', () => {
     levels({ atSessions: true, atServers: true })
     const [outer, inner] = stacks()
     expect(stacks()).toHaveLength(2)
@@ -220,7 +220,7 @@ describe('the Servers level under Sessions', () => {
     }
   })
 
-  it('swipes a pushed chat back to Sessions only, never on down to Servers', () => {
+  it('swipes a pushed session back to Sessions only, never on down to Servers', () => {
     const { onBack, onBackToServers } = levels({ atSessions: false, atServers: false })
     // Two levels down under a chat, Servers rests.
     expect(screen.getByTestId('servers').dataset.active).toBe('false')

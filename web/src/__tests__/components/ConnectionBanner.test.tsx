@@ -76,7 +76,7 @@ describe('ConnectionBanner', () => {
     health = { isSuccess: false, isError: true, isPending: false }
     external = true
     render(<ConnectionBanner />)
-    expect(screen.getByRole('alert').textContent).toContain("192.168.1.20 is offline. Its chats can't run until it's back.")
+    expect(screen.getByRole('alert').textContent).toContain("192.168.1.20 is offline. Its sessions can't run until it's back.")
   })
 
   it('opens the backend connection dialog from Switch computer', async () => {
@@ -129,7 +129,7 @@ describe('ConnectionBanner', () => {
     const strips = document.querySelectorAll('[data-problem-strip]')
     expect(strips).toHaveLength(1)
     expect(strips[0].getAttribute('data-problem-strip')).toBe('error')
-    expect(strips[0].textContent).toContain("192.168.1.20 is offline. Its chats can't run until it's back. · OpenAgentd 4.0 is ready")
+    expect(strips[0].textContent).toContain("192.168.1.20 is offline. Its sessions can't run until it's back. · OpenAgentd 4.0 is ready")
     expect(screen.queryByRole('button', { name: 'Restart to update' })).toBeNull()
   })
 

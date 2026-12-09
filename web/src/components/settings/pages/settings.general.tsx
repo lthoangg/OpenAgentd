@@ -69,7 +69,7 @@ export function ChatSettingsPage() {
   const previewOpen = useDisplayPrefsStore((s) => s.previewOpen)
   const setPreviewOpen = useDisplayPrefsStore((s) => s.setPreviewOpen)
   return (
-    <SettingsPage title="Chat" description="How chats show on this device. Each change applies at once.">
+    <SettingsPage title="Session view" description="How sessions show on this device. Each change applies at once.">
       <Rows>
         <PanelRow label="Detail" description="Simple shows answers and folds the work. Full shows every step and number.">
           <SegmentedChoice label="Detail" options={TRANSCRIPT_STYLES} value={transcriptStyle} onChange={setTranscriptStyle} />

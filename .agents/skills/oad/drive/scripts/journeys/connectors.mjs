@@ -30,7 +30,7 @@ export default async function connectors({ page, expect, step, open, api, newSes
     await remove(handAdded)
     await api("POST", "/mcp/gallery/context7/enable")
     await openConnectors()
-    await expect(dialog.getByText(/To add one, ask in any chat/)).toBeVisible()
+    await expect(dialog.getByText(/To add one, ask in any session/)).toBeVisible()
     await expect(dialog.getByRole("heading", { name: "Add a connector" })).toHaveCount(0) // no gallery
     await expect(row("Context7").getByText(/^\d+ tools? · connected$/)).toBeVisible({ timeout: 30_000 })
     const { servers } = await api("GET", "/mcp/servers")

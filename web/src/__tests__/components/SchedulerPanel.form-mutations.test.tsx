@@ -48,8 +48,8 @@ describe('scheduler TanStack Form mutations', () => {
     expect(screen.getByLabelText('When?').textContent).toContain('Every day')
     expect(screen.getByLabelText('Time')).toHaveValue('09:00')
     expect(screen.getByLabelText('Where?').textContent).toContain('app')
-    expect(screen.getAllByRole('radio').map((radio) => radio.getAttribute('aria-label'))).toEqual(['A new chat each time', 'The same chat'])
-    for (const label of ['Name', 'Stop after', 'Time zone', 'Chat ID', 'Cron expression', 'Interval']) {
+    expect(screen.getAllByRole('radio').map((radio) => radio.getAttribute('aria-label'))).toEqual(['A new session each time', 'The same session'])
+    for (const label of ['Name', 'Stop after', 'Time zone', 'Session ID', 'Cron expression', 'Interval']) {
       expect(screen.queryByLabelText(label)).toBeNull()
     }
   })
@@ -59,7 +59,7 @@ describe('scheduler TanStack Form mutations', () => {
     renderWithQuery(<CreateTaskForm contextWorkspace="/repo/app" onSuccess={() => {}} />)
 
     fireEvent.change(screen.getByLabelText(PROMPT), { target: { value: 'Check the build' } })
-    fireEvent.click(screen.getByRole('radio', { name: 'This chat' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'This session' }))
     expect(screen.getByText('Every run adds to "Fix the build".')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
@@ -256,7 +256,7 @@ describe('scheduler TanStack Form mutations', () => {
 
       fireEvent.click(screen.getByRole('button', { name: 'More options' }))
       expect(screen.getByRole('heading', { name: 'More options' })).toBeInTheDocument()
-      for (const label of ['Name', 'Stop after', 'Time zone', 'Chat ID']) expect(screen.getByLabelText(label)).toBeInTheDocument()
+      for (const label of ['Name', 'Stop after', 'Time zone', 'Session ID']) expect(screen.getByLabelText(label)).toBeInTheDocument()
       expect(screen.queryByLabelText(PROMPT)).toBeNull()
 
       fireEvent.click(screen.getByRole('button', { name: 'Back' }))
@@ -319,7 +319,7 @@ describe('scheduler TanStack Form mutations', () => {
     await chooseDropdown(/Interval unit/, /^minutes$/)
     fireEvent.change(screen.getByLabelText('Interval'), { target: { value: '2' } })
     fireEvent.change(screen.getByLabelText(PROMPT), { target: { value: 'Updated prompt' } })
-    fireEvent.click(screen.getByRole('radio', { name: 'The same chat' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'The same session' }))
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
     expect(updateMutate).toHaveBeenCalledTimes(1)

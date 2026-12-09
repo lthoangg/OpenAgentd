@@ -127,7 +127,7 @@ describe('TimelineScrubber', () => {
     expect(prompt.className).toContain('group-data-hover/rail:opacity-100')
     const question = container.querySelector<HTMLElement>('[data-scrubber-mark="question"]')!
     expect(question.className.split(' ')).not.toContain('opacity-0')
-    expect(container.querySelector('[data-scrubber-thumb]')!.getAttribute('title')).toBe('Your prompts in this chat · drag to scroll')
+    expect(container.querySelector('[data-scrubber-thumb]')!.getAttribute('title')).toBe('Your prompts in this session · drag to scroll')
   })
 
   it('shows the prompt marks while the pointer is over the transcript', () => {

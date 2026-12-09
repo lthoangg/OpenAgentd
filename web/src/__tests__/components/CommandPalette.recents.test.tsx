@@ -9,7 +9,7 @@ import { CommandPalette, type Command, type PaletteSessions } from '@/components
 import { PALETTE_RECENTS_KEY } from '@/lib/palette-recents'
 
 const COMMANDS: Command[] = [
-  { id: 'new-chat', label: 'New chat', group: 'Chat', action: () => {} },
+  { id: 'new-chat', label: 'New session', group: 'Chat', action: () => {} },
   { id: 'toggle-sidebar', label: 'Toggle sidebar', group: 'View', action: () => {} },
   { id: 'agent-info', label: 'Agent Info', group: 'View', action: () => {} },
 ]
@@ -60,7 +60,7 @@ describe('CommandPalette — Recent', () => {
   it('drops a recent command that no longer exists', () => {
     localStorage.setItem(PALETTE_RECENTS_KEY, JSON.stringify(['gone', 'new-chat']))
     open()
-    expect(within(recent()!).getAllByRole('button').map((row) => row.querySelector('span')?.textContent)).toEqual(['New chat'])
+    expect(within(recent()!).getAllByRole('button').map((row) => row.querySelector('span')?.textContent)).toEqual(['New session'])
   })
 })
 

@@ -225,8 +225,8 @@ export function SessionsCard({
   ]
   return (
     <SectionCard>
-      <Header title="Chats" aside={`${SORTED(byCost, 'turns')} · select to filter`} />
-      <BreakdownTable nameHeader="Chat" columns={columns} filterable>
+      <Header title="Sessions" aside={`${SORTED(byCost, 'turns')} · select to filter`} />
+      <BreakdownTable nameHeader="Session" columns={columns} filterable>
         {visible.map(({ row, depth }) => {
           const metrics: Metric[] = [
             { value: formatCompact(row.turns), tone: 'muted' },
@@ -250,7 +250,7 @@ export function SessionsCard({
               depth={depth}
               selected={sessionKey(row.session_id) === selectedKey}
               onSelect={sessionKey(row.session_id) === selectedKey ? undefined : () => onSelect(row.session_id)}
-              selectHint="show only this chat"
+              selectHint="show only this session"
             />
           )
         })}
@@ -284,7 +284,7 @@ export function WorkspacesCard({
         {rows.map((row) => {
           const path = row.workspace
           const detail = path === null
-            ? 'Turns from before workspaces were tracked, or from deleted chats'
+            ? 'Turns from before workspaces were tracked, or from deleted sessions'
             : isChatWorkspacePath(path) ? undefined : <span className="font-mono" title={path}>{tailPath(path)}</span>
           const metrics: Metric[] = [
             { value: formatCompact(row.turns), tone: 'muted' },

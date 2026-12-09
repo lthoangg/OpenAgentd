@@ -58,7 +58,7 @@ describe('Sidebar workspace trust flow', () => {
     await user.click(screen.getByRole('menuitem', { name: 'Hide from sidebar' }))
 
     const toast = useToastStore.getState().toasts.find((t) => t.title === 'Hid project from the sidebar')
-    expect(toast?.description).toBe('Its chats are kept. Open workspace… brings it back.')
+    expect(toast?.description).toBe('Its sessions are kept. Open workspace… brings it back.')
     expect(toast?.action?.label).toBe('Undo')
 
     act(() => toast?.action?.onAction())
@@ -191,7 +191,7 @@ describe('Sidebar workspace trust flow', () => {
 
     await renderSidebarForSessions('session-1')
     await user.click(screen.getByLabelText('Actions for project'))
-    await user.click(screen.getByRole('menuitem', { name: /new chat/i }))
+    await user.click(screen.getByRole('menuitem', { name: /new session/i }))
 
     expect(fetchSpy).not.toHaveBeenCalledWith('/api/agent/sessions/resolve', expect.anything())
     expect(navigate).toHaveBeenCalledWith({ to: '/', search: { workspace: '/repo/project' }, replace: false })
@@ -247,9 +247,9 @@ describe('Sidebar workspace trust flow', () => {
     useSettingsStore.setState({ openSettings: realOpenSettings })
   })
 
-  it('offers a new chat session from the long-press action list on touch', async () => {
+  it('offers a new session from the long-press action list on touch', async () => {
     // On a touch build the inline "+" is hidden, so the pinned Chat row is the
-    // only affordance left — long-pressing it has to surface "New chat"
+    // only affordance left — long-pressing it has to surface "New session"
     // rather than bailing out the way repository-only actions do.
     fx.isMobile = true
     fx.platformOs = 'ios'
@@ -278,7 +278,7 @@ describe('Sidebar workspace trust flow', () => {
     const newSession = await waitFor(
       () => {
         // Not the sidebar's own New session row: the one in the action sheet.
-        const inSheet = screen.getAllByRole('button', { name: 'New chat' }).find((el) => !el.hasAttribute('data-sidebar-new-session'))
+        const inSheet = screen.getAllByRole('button', { name: 'New session' }).find((el) => !el.hasAttribute('data-sidebar-new-session'))
         if (!inSheet) throw new Error('no action sheet yet')
         return inSheet
       },

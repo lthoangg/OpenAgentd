@@ -112,7 +112,7 @@ describe('Review dock layout', () => {
     expect(dock.style.transition).toContain('width')
   })
 
-  it('slides the width when Escape gives the chat back', async () => {
+  it('slides the width when Escape gives the session back', async () => {
     useLayoutStore.setState({ dockMaximized: true })
     const { dock } = await renderPanel({ centerWidth: 1000 })
     expect(dock.style.transition).toBe('')
@@ -346,7 +346,7 @@ describe('Review dock layout', () => {
     expect(dock.querySelector<HTMLElement>('[data-review-dock]')!.parentElement!.style.width).toBe('100%')
   })
 
-  it('takes focus stranded in the covered chat so keyboard users land on the active tab', async () => {
+  it('takes focus stranded in the covered session so keyboard users land on the active tab', async () => {
     const chat = document.createElement('main')
     chat.setAttribute('inert', '')
     const composer = document.createElement('textarea')
@@ -397,7 +397,7 @@ describe('Review dock layout', () => {
   // Covering the chat, the canvas is the panel's one header row: it sits over
   // the chat header (not under it), and its strip carries the header's lead
   // and a Hide canvas button in the header toggle's place.
-  it('covers the chat header too, its strip taking the lead and the canvas toggle', async () => {
+  it('covers the session header too, its strip taking the lead and the canvas toggle', async () => {
     const user = userEvent.setup()
     const close = mock(() => {})
     const { dock } = await renderPanel({
@@ -420,7 +420,7 @@ describe('Review dock layout', () => {
     expect(close).toHaveBeenCalledTimes(1)
   })
 
-  it('covers the whole chat in a narrow window too, header and composer', async () => {
+  it('covers the whole session in a narrow window too, header and composer', async () => {
     const { dock } = await renderPanel({ centerWidth: 600, coverLead: <span>lead</span>, onRequestClose: () => {} })
 
     // Top to bottom: one panel at a time, so no composer shows under it.

@@ -92,11 +92,11 @@ export function TaskDetailView({
   const showExpression = task.schedule_type === 'cron' && !!task.cron_expression && (!simple || isCronLabel(scheduleLabel))
 
   const sessionLabel = !task.session_id
-    ? 'A new chat each time'
+    ? 'A new session each time'
     : task.session_id === 'auto'
-      ? 'The same chat every time'
+      ? 'The same session every time'
       : task.session_id === currentSessionId
-        ? 'This chat'
+        ? 'This session'
         : null
 
   const pausePending = pauseMutation.isPending || resumeMutation.isPending

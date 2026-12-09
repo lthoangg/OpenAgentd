@@ -51,8 +51,8 @@ afterEach(() => {
   document.body.innerHTML = ''
 })
 
-describe('⌘J: the next chat that needs you', () => {
-  it('cycles through two waiting chats in different projects', () => {
+describe('⌘J: the next session that needs you', () => {
+  it('cycles through two waiting sessions in different projects', () => {
     waiting([{ id: 'checkout', workspace: '/work/storefront' }, { id: 'toggle', workspace: '/work/docs-site' }])
     render(<Harness />)
 
@@ -81,7 +81,7 @@ describe('⌘J: the next chat that needs you', () => {
     await waitFor(() => expect(document.activeElement).toBe(first))
   })
 
-  it('puts focus back when the chat draws its question again as it loads', async () => {
+  it('puts focus back when the session draws its question again as it loads', async () => {
     waiting([{ id: 'checkout', workspace: '/work/storefront' }])
     render(<Harness />)
     const pin = () => {
@@ -101,7 +101,7 @@ describe('⌘J: the next chat that needs you', () => {
     await waitFor(() => expect(document.activeElement).toBe(again.field))
   })
 
-  it('does nothing when no chat needs you', () => {
+  it('does nothing when no session needs you', () => {
     waiting([])
     render(<Harness />)
     pressJ()

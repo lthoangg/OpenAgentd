@@ -51,11 +51,11 @@ describe('SchedulerPanel: the name, its slug, and where the reply goes', () => {
     renderSchedulerPanel()
 
     expect(screen.getByRole('radiogroup', { name: 'Where does the reply go?' })).toBeInTheDocument()
-    expect(screen.getByRole('radio', { name: 'A new chat each time' })).toBeChecked()
-    expect(screen.getByText('Each run starts its own chat.')).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: 'A new session each time' })).toBeChecked()
+    expect(screen.getByText('Each run starts its own session.')).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('radio', { name: 'The same chat' }))
-    expect(screen.getByText('Every run adds to one chat kept for this automation.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('radio', { name: 'The same session' }))
+    expect(screen.getByText('Every run adds to one session kept for this automation.')).toBeInTheDocument()
     // No session is open here, and no ID is set: two choices.
     expect(screen.getAllByRole('radio')).toHaveLength(2)
   })
@@ -66,12 +66,12 @@ describe('SchedulerPanel: the name, its slug, and where the reply goes', () => {
 
     await user.type(screen.getByLabelText('What should it do?'), 'Hello future self')
     fireEvent.click(screen.getByRole('button', { name: 'More options' }))
-    await user.type(screen.getByLabelText('Chat ID'), 'invalid-uuid-abc')
+    await user.type(screen.getByLabelText('Session ID'), 'invalid-uuid-abc')
 
     // Back on the first page the ID is the chosen target.
     fireEvent.click(screen.getByRole('button', { name: 'Back' }))
-    expect(screen.getByRole('radio', { name: 'A specific chat' })).toBeChecked()
-    expect(screen.getByText('Every run adds to the chat whose ID is in More options.')).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: 'A specific session' })).toBeChecked()
+    expect(screen.getByText('Every run adds to the session whose ID is in More options.')).toBeInTheDocument()
 
     // No workspace is chosen either, so the first page keeps the focus; the
     // ID's problem is waiting on its own page.
@@ -87,11 +87,11 @@ describe('SchedulerPanel: the name, its slug, and where the reply goes', () => {
     renderSchedulerPanel()
 
     fireEvent.click(screen.getByRole('button', { name: 'More options' }))
-    fireEvent.change(screen.getByLabelText('Chat ID'), { target: { value: '123e4567-e89b-12d3-a456-426614174000' } })
-    fireEvent.change(screen.getByLabelText('Chat ID'), { target: { value: '' } })
+    fireEvent.change(screen.getByLabelText('Session ID'), { target: { value: '123e4567-e89b-12d3-a456-426614174000' } })
+    fireEvent.change(screen.getByLabelText('Session ID'), { target: { value: '' } })
     fireEvent.click(screen.getByRole('button', { name: 'Back' }))
 
-    expect(screen.getByRole('radio', { name: 'A new chat each time' })).toBeChecked()
-    expect(screen.queryByRole('radio', { name: 'A specific chat' })).toBeNull()
+    expect(screen.getByRole('radio', { name: 'A new session each time' })).toBeChecked()
+    expect(screen.queryByRole('radio', { name: 'A specific session' })).toBeNull()
   })
 })

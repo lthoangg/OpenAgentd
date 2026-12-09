@@ -84,7 +84,7 @@ describe('Composer (docked)', () => {
   })
 
   // On a phone the box opens taller than one line: three in a new chat (docked there), two in a session.
-  it('opens the phone box three lines tall in a new chat and two in a session', () => {
+  it('opens the phone box three lines tall in a new session and two in a session', () => {
     mobile = true
     wrap(<Composer onSubmit={() => {}} fresh />)
     expect(screen.getByRole('textbox').className).toContain('min-h-[3lh]')

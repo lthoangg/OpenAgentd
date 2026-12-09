@@ -43,7 +43,7 @@ describe("AgentView — provider notes without a card", () => {
       { id: "u1", type: "user", content: "hi" },
       { id: "p1", type: "provider_status", content: "", extra: { status: "pin_released" } },
     ])
-    expect(screen.getByText("The account this chat started on is gone, so it uses the provider's next available account.")).toBeInTheDocument()
+    expect(screen.getByText("The account this session started on is gone, so it uses the provider's next available account.")).toBeInTheDocument()
   })
 
   it("shows the server's own words for a released pin when it sends them", () => {

@@ -29,8 +29,8 @@ export default async function team({ page, expect, step, api, history, run, newS
     // The call's row and the report both name the new agent, and it reads as
     // done. A phone folds a short turn's rows (see Gotchas), so desktop only.
     if (!phone) {
-      await expect(page.getByRole("button", { name: "Open agent#1 chat, Done" })).toBeVisible()
-      await expect(page.getByRole("button", { name: "Open the replying chat in demo" }).filter({ hasText: "agent#1" })).toBeVisible()
+      await expect(page.getByRole("button", { name: "Open agent#1 session, Done" })).toBeVisible()
+      await expect(page.getByRole("button", { name: "Open the replying session in demo" }).filter({ hasText: "agent#1" })).toBeVisible()
     }
     // Cross-check: the new agent's own session got the task and answered it.
     const { team } = await api("GET", `/agent/sessions/${lead}/team`)
@@ -121,7 +121,7 @@ export default async function team({ page, expect, step, api, history, run, newS
   })
 
   await step("the agent is nested under the lead in the sidebar and opens", async () => {
-    if (phone) await page.getByRole("button", { name: "Back to Chats" }).click()
+    if (phone) await page.getByRole("button", { name: "Back to Sessions" }).click()
     const list = page.getByRole("complementary").first()
     // Earlier runs leave leads with the same toggle label, so open this
     // lead's children from its own row: ArrowRight expands a row.
@@ -138,15 +138,15 @@ export default async function team({ page, expect, step, api, history, run, newS
     // The phone keeps the Started by strip over the composer; the desktop
     // header names the lead instead (HeaderCrumb).
     if (phone) await expect(page.getByRole("status").filter({ hasText: "Started by" })).toBeVisible()
-    else await expect(page.getByRole("button", { name: new RegExp(`^Open Team check ${run}.*which started this chat$`) })).toBeVisible()
+    else await expect(page.getByRole("button", { name: new RegExp(`^Open Team check ${run}.*which started this session$`) })).toBeVisible()
     // A fork shows its copy of the lead's conversation as one divider.
     await expect(page.getByRole("note").filter({ hasText: "Forked from" })).toBeVisible()
-    await expect(page.getByRole("button", { name: new RegExp(`^Open the chat this was forked from: Team check ${run}`) })).toBeVisible()
+    await expect(page.getByRole("button", { name: new RegExp(`^Open the session this was forked from: Team check ${run}`) })).toBeVisible()
     await expect(page.getByRole("textbox").last()).toBeVisible()
   })
 
   await step("the Started by strip opens the lead again", async () => {
-    await page.getByRole("button", { name: phone ? /^Open the chat that started this/ : new RegExp(`^Open Team check ${run}.*which started this chat$`) }).click()
+    await page.getByRole("button", { name: phone ? /^Open the session that started this/ : new RegExp(`^Open Team check ${run}.*which started this session$`) }).click()
     await until("the lead to open", async () => sessionId() === lead)
     await expect(page.getByLabel("Transcript").getByText(`Stub reply (chat): Thanks ${run}`)).toBeVisible()
   })

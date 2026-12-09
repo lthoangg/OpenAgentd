@@ -115,9 +115,9 @@ export function useAgentCommands({
   const { os, isTauri } = usePlatform()
   const router = useRouter()
   return useMemo<Command[]>(() => [
-    { id: 'new-chat', group: 'Chat', label: 'New chat', description: 'Start a fresh conversation', shortcut: shortcutLabel(KEYS.newSession, os), action: handleNewSession },
+    { id: 'new-chat', group: 'Session', label: 'New session', description: 'Start a fresh conversation', shortcut: shortcutLabel(KEYS.newSession, os), action: handleNewSession },
     ...goalCommands(goal),
-    { id: 'agent-info',       group: 'Chat',    label: 'Model and thinking…', description: 'Model, thinking level and account for the next message', keywords: 'model thinking account key reasoning provider switch', shortcut: shortcutLabel(KEYS.sessionSettings, os), action: toggleRunPicker },
+    { id: 'agent-info',       group: 'Session',    label: 'Model and thinking…', description: 'Model, thinking level and account for the next message', keywords: 'model thinking account key reasoning provider switch', shortcut: shortcutLabel(KEYS.sessionSettings, os), action: toggleRunPicker },
     // Only what applies here (DESIGN.md, "Where you are decides"): no Open
     // plan before there is a plan.
     ...(handleOpenPlan && (hasPlan || planAwaitingReview)
@@ -127,7 +127,7 @@ export function useAgentCommands({
           label: 'Open plan',
           description: planAwaitingReview
             ? 'Needs you · approve, or reply in chat with changes'
-            : "View or edit this chat's plan",
+            : "View or edit this session's plan",
           keywords: 'plan review approve request changes reply comment',
           action: handleOpenPlan,
         }]
@@ -138,7 +138,7 @@ export function useAgentCommands({
           id: 'side-questions',
           group: 'View' as const,
           label: 'Side questions',
-          description: 'Reopen this chat\'s /btw questions and answers',
+          description: 'Reopen this session\'s /btw questions and answers',
           keywords: 'btw by the way aside side question answer',
           action: handleOpenSideQuestions,
         }]
@@ -153,9 +153,9 @@ export function useAgentCommands({
       ? [{ id: 'maximize-dock', group: 'View' as const, label: 'Maximize the canvas', description: 'Give the canvas the full width for diffs, files and terminals', keywords: 'dock', shortcut: shortcutLabel(KEYS.maximizeDock, os), action: handleToggleDockMaximized }]
       : []),
     ...(handleFindInSession
-      ? [{ id: 'find-in-session', group: 'Chat' as const, label: 'Find in chat', description: 'Search this conversation', keywords: 'search text transcript', shortcut: shortcutLabel(KEYS.findInSession, os), action: handleFindInSession }]
+      ? [{ id: 'find-in-session', group: 'Session' as const, label: 'Find in session', description: 'Search this conversation', keywords: 'search text transcript', shortcut: shortcutLabel(KEYS.findInSession, os), action: handleFindInSession }]
       : []),
-    { id: 'collapse-sidebar', group: 'View', label: 'Toggle sidebar', description: 'Collapse or expand workspaces and chats', shortcut: shortcutLabel(KEYS.sidebar, os), action: handleSidebarToggle },
+    { id: 'collapse-sidebar', group: 'View', label: 'Toggle sidebar', description: 'Collapse or expand workspaces and sessions', shortcut: shortcutLabel(KEYS.sidebar, os), action: handleSidebarToggle },
     { id: 'scheduled-tasks',  group: 'View',       label: 'Automations',       description: 'Create, pause and run automations', keywords: 'scheduler schedule cron timed', action: toggleScheduler },
     ...(handleOpenPreview
       ? [{
@@ -170,7 +170,7 @@ export function useAgentCommands({
     { id: 'open-terminal', group: 'View' as const, label: 'Open Terminal', description: 'The last terminal, or a new shell in the workspace (runs on the connected server)', keywords: 'shell console', action: handleOpenTerminal },
     { id: 'go-settings', group: 'Navigation', label: 'Open Settings',  description: 'Models, appearance, tools and more', keywords: 'preferences providers connectors mcp', shortcut: shortcutLabel(KEYS.settings, os), action: () => openSettings('models') },
     { id: 'open-workspace', group: 'Navigation', label: 'Open workspace…', description: 'Add a folder as a workspace', keywords: 'folder project repo add', shortcut: shortcutLabel(KEYS.openWorkspace, os), action: () => dispatchAppEvent(APP_EVENTS.openWorkspace) },
-    { id: 'next-needs-you', group: 'Navigation', label: 'Next chat that needs you', description: 'Jump to the next chat waiting for an answer or a review', keywords: 'waiting attention ask question approve', shortcut: shortcutLabel(KEYS.nextNeedsYou, os), action: () => openNextNeedsYou(router) },
+    { id: 'next-needs-you', group: 'Navigation', label: 'Next session that needs you', description: 'Jump to the next session waiting for an answer or a review', keywords: 'waiting attention ask question approve', shortcut: shortcutLabel(KEYS.nextNeedsYou, os), action: () => openNextNeedsYou(router) },
     { id: 'go-telemetry', group: 'Navigation', label: 'Open Usage', description: 'Spend, turns and traces by workspace and model', keywords: 'telemetry usage spend cost traces', action: () => openTelemetry() },
     // Remote control's two pages: each opens the page and starts nothing.
     { id: 'go-local-servers', group: 'Navigation', label: 'Open Local servers', description: 'This computer, the ones added by address, and your network', keywords: 'devices remote control computers switch computer server address local network lan qr scan', action: () => openSettings('local_servers') },

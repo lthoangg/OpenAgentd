@@ -26,7 +26,7 @@ const spans: SpanDetail[] = Array.from({ length: 300 }, (_, i) => ({
   span_id: `s${i}`,
   parent_span_id: i ? `s${Math.floor((i - 1) / 4)}` : null,
   trace_id: 't',
-  name: i % 2 ? 'chat gpt-5' : 'execute_tool read',
+  name: i % 2 ? 'session gpt-5' : 'execute_tool read',
   kind: 'INTERNAL',
   start_ms: i,
   end_ms: i + 5,

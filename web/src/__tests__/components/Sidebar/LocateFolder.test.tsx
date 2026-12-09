@@ -72,7 +72,7 @@ describe('Sidebar workspace trust flow', () => {
       const box = confirm.closest('[data-dialog-content]') as HTMLElement
       expect(calls.find((c) => c.url.includes('/relocate'))?.body).toEqual({ from: '/repo/agentd', to: '/repo', dry_run: true })
       expect(Array.from(box.querySelectorAll('[data-relocate-moves] li')).map((li) => li.textContent)).toEqual([
-        '42 chats',
+        '42 sessions',
         '2 worktrees (links repaired)',
         '3 automations',
         'Groups: backend, release',

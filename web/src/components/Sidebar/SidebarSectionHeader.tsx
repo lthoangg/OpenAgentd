@@ -52,13 +52,13 @@ export function SidebarSectionHeader({
   return (
     <div className="sticky top-0 z-10 shrink-0 bg-(--bg-page)">
       <SidebarHeading
-        label={project ? 'Workspaces' : 'Chats'}
+        label={project ? 'Workspaces' : 'Sessions'}
         actions={(
           <>
           {!page && (searchOpen || !searchInHeader) && (
             <IconButton
-              label="Search chats"
-              tooltip={`Search chats (${shortcutLabel(APP_SHORTCUTS.searchSessions, os)})`}
+              label="Search sessions"
+              tooltip={`Search sessions (${shortcutLabel(APP_SHORTCUTS.searchSessions, os)})`}
               pressed={searchOpen}
               ref={searchButtonRef}
               onClick={onToggleSearch}

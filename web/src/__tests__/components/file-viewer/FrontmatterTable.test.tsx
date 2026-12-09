@@ -98,7 +98,7 @@ describe('FilePreviewContent — frontmatter', () => {
   })
 })
 
-describe('chat markdown', () => {
+describe('session markdown', () => {
   it('does not tabulate frontmatter in agent responses', () => {
     const { container } = render(<MarkdownBlock content={withFrontmatter} />)
     expect(screen.queryByRole('region', { name: 'Frontmatter' })).toBeNull()

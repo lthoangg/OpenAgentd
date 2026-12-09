@@ -788,7 +788,7 @@ describe('handleGlobalEvent', () => {
     expect(data.pages[0].data[0].running).toBe(true)
   })
 
-  it('lifts a session cached only as the open chat detail to the top of its workspace list', async () => {
+  it('lifts a session cached only as the open session detail to the top of its workspace list', async () => {
     const client = new QueryClient()
     useAgentStore.setState({ sessionId: 'other', loadSession: mock(async () => {}) })
     const row = (id: string) => ({ id, title: id, agent_name: 'code', created_at: null, updated_at: null, workspace: '/repo-b' })

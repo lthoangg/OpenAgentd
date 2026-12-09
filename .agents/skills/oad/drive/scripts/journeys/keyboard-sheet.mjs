@@ -44,13 +44,13 @@ export default async function keyboardSheet({ page, expect, step, open, phone })
   await step("⌘J sits under Moving around, the yes keys under Chat", async () => {
     const sheet = page.getByRole("dialog", { name: "Keyboard shortcuts" })
     const section = (title) => sheet.locator("section").filter({ has: page.getByRole("heading", { name: title, exact: true }) })
-    await expect(section("Moving around").getByText("Next chat that needs you")).toBeVisible()
-    await expect(section("App").getByText("Next chat that needs you")).toHaveCount(0)
+    await expect(section("Moving around").getByText("Next session that needs you")).toBeVisible()
+    await expect(section("App").getByText("Next session that needs you")).toHaveCount(0)
     await expect(section("Chat").getByText("Approve or answer")).toBeVisible()
     await expect(section("Canvas").getByText("Comment on an element (toggle)")).toBeVisible()
     if (!phone) {
       await sheet.getByRole("searchbox", { name: "Search shortcuts" }).or(sheet.getByLabel("Search shortcuts")).first().fill("needs you")
-      await expect(section("Moving around").getByText("Next chat that needs you")).toBeVisible()
+      await expect(section("Moving around").getByText("Next session that needs you")).toBeVisible()
       await shot("search")
     } else {
       await section("Moving around").scrollIntoViewIfNeeded()

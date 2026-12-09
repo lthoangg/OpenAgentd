@@ -434,7 +434,7 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
   // canvas is a page of its own, so the strip stays there.
   usePlanTabShown(!isMobile && dockViewsEnabled && workspacePanel !== null && dockActiveView === 'plan')
   // What the chat is called where the canvas stands in for it (its covering strip, a phone's canvas page).
-  const chatTitle = sessionTitle || (sessionIdState ? 'Untitled chat' : 'New chat')
+  const chatTitle = sessionTitle || (sessionIdState ? 'Untitled session' : 'New session')
   // A desktop app always has a focused control: never leave focus on
   // <body>, and start in the composer once a session is on screen (with a
   // mouse or trackpad; a touch tablet waits for a tap, see useStartInComposer).

@@ -183,7 +183,7 @@ describe('useOverlayState Plan view', () => {
     }
   })
 
-  it('leaves the chat on screen for a plan review on mobile', () => {
+  it('leaves the session on screen for a plan review on mobile', () => {
     const { result } = renderOverlay({ isMobile: true })
 
     act(() => useAgentStore.setState({ questionCard: questionCardOf(planReview('q-1')) }))

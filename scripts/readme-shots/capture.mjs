@@ -183,7 +183,7 @@ const scenes = {
   async "new-session"(page) {
     await open(page, `/${S.hero}`)
     // From the hero session, so the new session starts in linkly.
-    await page.getByRole("button", { name: "New chat", exact: true }).first().click()
+    await page.getByRole("button", { name: "New session", exact: true }).first().click()
     await settle(page, 1500)
     await blur(page)
   },

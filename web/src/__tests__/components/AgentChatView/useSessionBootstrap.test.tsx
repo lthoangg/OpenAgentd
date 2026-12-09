@@ -27,7 +27,7 @@ import { runOf, isRunLive } from '@/stores/useAgentStore/run-state'
 import { linkOf, isLinkOpen } from '@/stores/useAgentStore/link-state'
 import { revertedAt } from '@/stores/useAgentStore/revert-state'
 
-/** The load of a chat that just came on screen waits for its first paint. */
+/** The load of a session that just came on screen waits for its first paint. */
 const FIRST_PAINT_HOLD = { holdUntil: expect.any(Promise) }
 
 function Harness({
@@ -114,7 +114,7 @@ describe('useSessionBootstrap type-to-focus', () => {
       <>
         <Harness isMobile={false} loadSession={mock(async () => {})} connectStream={() => new AbortController()} inputRef={composer(insertText)} />
         <Dialog open onOpenChange={() => {}}>
-          <DialogContent><DialogTitle>Delete chat?</DialogTitle><button type="button">Cancel</button></DialogContent>
+          <DialogContent><DialogTitle>Delete session?</DialogTitle><button type="button">Cancel</button></DialogContent>
         </Dialog>
       </>,
     )
@@ -143,7 +143,7 @@ describe('useSessionBootstrap opening a session', () => {
     await act(async () => { finish() })
   })
 
-  it('holds the transcript of a chat that just came on screen until it has painted once', async () => {
+  it('holds the transcript of a session that just came on screen until it has painted once', async () => {
     const loadSession = mock(async (..._args: unknown[]) => {})
     useAgentStore.setState({ streamLink: linkOf(false), sessionRun: runOf(false) })
     render(<Harness loadSession={loadSession} connectStream={() => new AbortController()} />)
@@ -155,7 +155,7 @@ describe('useSessionBootstrap opening a session', () => {
     await options?.holdUntil
   })
 
-  it('does not hold a switch to another session: the chat is already on screen', async () => {
+  it('does not hold a switch to another session: the session is already on screen', async () => {
     const loadSession = mock(async (..._args: unknown[]) => {})
     const connectStream = () => new AbortController()
     useAgentStore.setState({ streamLink: linkOf(false), sessionRun: runOf(false) })

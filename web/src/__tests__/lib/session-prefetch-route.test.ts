@@ -57,7 +57,7 @@ describe("warming a session on route enter", () => {
     expect(mockSessionHistory).toHaveBeenCalledTimes(1)
   })
 
-  it("does nothing for the session already on screen (a draft's first message, a chat kept under the phone's list)", () => {
+  it("does nothing for the session already on screen (a draft's first message, a session kept under the phone's list)", () => {
     useAgentStore.setState({ sessionId: "s1" })
     warmSessionRoute("s1")
     expect(mockGetSession).not.toHaveBeenCalled()

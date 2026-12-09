@@ -123,7 +123,7 @@ export function TranscriptFind({ onClose }: { onClose: () => void }) {
 
   return (
     <FindBar
-      label="Find in chat"
+      label="Find in session"
       query={query}
       onQueryChange={(next) => { setQuery(next); setCurrent(0) }}
       status={status}

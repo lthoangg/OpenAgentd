@@ -20,7 +20,7 @@ afterEach(() => {
   delete document.documentElement.dataset.textSize
 })
 
-describe('General: Appearance and Chat', () => {
+describe('General: Appearance and Session view', () => {
   it('gives Appearance its own page: theme and text size, in one card under its title', () => {
     render(<AppearanceSettingsPage />)
     expect(screen.getByRole('heading', { level: 1, name: 'Appearance' })).toBeInTheDocument()
@@ -30,9 +30,9 @@ describe('General: Appearance and Chat', () => {
     expect(screen.queryByRole('radiogroup', { name: 'Detail' })).toBeNull()
   })
 
-  it('gives Chat its own page: detail and the Preview tab', () => {
+  it('gives Session view its own page: detail and the Preview tab', () => {
     render(<ChatSettingsPage />)
-    expect(screen.getByRole('heading', { level: 1, name: 'Chat' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Session view' })).toBeInTheDocument()
     expect(screen.getByRole('radiogroup', { name: 'Detail' })).toBeInTheDocument()
     expect(screen.getByRole('radiogroup', { name: 'Open the Preview tab' })).toBeInTheDocument()
     expect(screen.queryByRole('radiogroup', { name: 'Theme' })).toBeNull()

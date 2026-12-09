@@ -143,13 +143,13 @@ export function WorkspaceSessionList({
       {draftActive && <DraftSessionRow />}
       {!collapsed && sessions.isLoading && <SessionRowsSkeleton />}
       {!collapsed && sessions.isError && workspaceSessions.length === 0 && (
-        <LoadError message="Couldn't load chats." retrying={sessions.isRefetching} onRetry={() => { void sessions.refetch() }} className="my-1" />
+        <LoadError message="Couldn't load sessions." retrying={sessions.isRefetching} onRetry={() => { void sessions.refetch() }} className="my-1" />
       )}
       {workspaceSessions.length === 0 && !collapsed && !sessions.isLoading && !sessions.isError && !draftActive && (
         // The icon sits in the status-mark slot, so the words line up with the titles.
         // ``data-workspace-empty``: the phone hides the whole workspace (index.css).
         <div data-workspace-empty="" className="contents">
-          <EmptyState compact icon={MessageCircle} title="No chats yet" className="px-1.5 py-1" />
+          <EmptyState compact icon={MessageCircle} title="No sessions yet" className="px-1.5 py-1" />
         </div>
       )}
       {rows.map((session, index) => {
@@ -179,7 +179,7 @@ export function WorkspaceSessionList({
           type="button"
           data-workspace-show-all=""
           onClick={() => setShowAll(!showAll)}
-          aria-label={showAll ? `Show fewer chats in ${label ?? path}` : `Show all${total !== null ? ` ${total}` : ''} chats in ${label ?? path}`}
+          aria-label={showAll ? `Show fewer sessions in ${label ?? path}` : `Show all${total !== null ? ` ${total}` : ''} sessions in ${label ?? path}`}
           className="flex h-(--spacing-list-row) w-full items-center gap-1.5 rounded-control px-1.5 text-left text-meta text-(--color-text-muted) transition-colors active:bg-(--bg-key)"
         >
           {/* The status-mark slot, so the words line up with the titles. */}

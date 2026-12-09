@@ -104,7 +104,7 @@ async function renderPanel(options: RenderOptions = {}) {
   return { ...view, rerenderWith: (next: RenderOptions) => view.rerender(element({ ...options, ...next })) }
 }
 
-/** The dock under a shell that keeps its requests (as the chat view does), so it can be unmounted and mounted again. */
+/** The dock under a shell that keeps its requests (as the session view does), so it can be unmounted and mounted again. */
 async function renderHosted() {
   const { WorkspacePanel } = await import('@/components/WorkspacePanel')
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })

@@ -30,7 +30,7 @@ export default async function previewAddress({ page, expect, step, newSessionInD
 
   await step("focusing the address offers the chat's page and the plan mockup", async () => {
     await address().click()
-    await expect(list().getByText("Mentioned in this chat")).toBeVisible()
+    await expect(list().getByText("Mentioned in this session")).toBeVisible()
     await expect(list().getByRole("option", { name: mentioned })).toBeVisible()
     await expect(list().getByText("Pages in this workspace")).toBeVisible()
     await expect(list().getByRole("option", { name: mockup })).toBeVisible()

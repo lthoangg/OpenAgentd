@@ -121,7 +121,7 @@ describe("tokenizeCode — csv", () => {
 });
 
 describe("tokenizeCode — bundled grammars", () => {
-  it("covers every language the chat renderer advertises", () => {
+  it("covers every language the session renderer advertises", () => {
     const cases: Array<[string, string, string]> = [
       ["shell", "echo hi", "command:echo"],
       ["python", "import os", "keyword:import"],

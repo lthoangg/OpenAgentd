@@ -117,21 +117,21 @@ describe('Sidebar workspace trust flow', () => {
       )
     }
 
-    it('starts a new chat from the header the way ⌘N does', async () => {
+    it('starts a new session from the header the way ⌘N does', async () => {
       twoWorkspaces()
       const onNewSession = mock(() => {})
       await renderSidebarWithProps({ currentSessionId: 'session-1', workspace: '/repo/project', onNewSession })
 
-      fireEvent.click(screen.getByRole('button', { name: 'New chat' }))
+      fireEvent.click(screen.getByRole('button', { name: 'New session' }))
       expect(onNewSession).toHaveBeenCalledTimes(1)
       expect(navigate).not.toHaveBeenCalled()
     })
 
-    it('opens a draft in the current workspace when the chat has no handler', async () => {
+    it('opens a draft in the current workspace when the session has no handler', async () => {
       twoWorkspaces()
       await renderSidebarWithProps({ currentSessionId: 'session-1', workspace: '/repo/project' })
 
-      fireEvent.click(screen.getByRole('button', { name: 'New chat' }))
+      fireEvent.click(screen.getByRole('button', { name: 'New session' }))
       expect(navigate).toHaveBeenCalledWith({ to: '/', search: { workspace: '/repo/project' }, replace: false })
     })
 
@@ -193,7 +193,7 @@ describe('Sidebar workspace trust flow', () => {
       await renderSidebarForSessions('session-1')
 
       fireEvent.click(await screen.findByRole('button', { name: 'Open workspace empty' }))
-      await waitFor(() => expect(useToastStore.getState().toasts.map((t) => t.title)).toEqual(["Couldn't open the last chat"]))
+      await waitFor(() => expect(useToastStore.getState().toasts.map((t) => t.title)).toEqual(["Couldn't open the last session"]))
       expect(navigate).not.toHaveBeenCalled()
 
       failList = false
@@ -278,7 +278,7 @@ describe('Sidebar workspace trust flow', () => {
       expect(scroller.className).toContain('overflow-y-auto')
       expect(scroller.contains(screen.getByRole('region', { name: 'Pinned' }))).toBe(true)
       // The header's buttons stay put above it.
-      expect(scroller.contains(screen.getByRole('button', { name: 'New chat' }))).toBe(false)
+      expect(scroller.contains(screen.getByRole('button', { name: 'New session' }))).toBe(false)
       // The sticky section header stays inside the session scroller.
       const stickyHeader = scroller.querySelector('.sticky') as HTMLElement
       expect(stickyHeader).toBeTruthy()
@@ -307,8 +307,8 @@ describe('Sidebar workspace trust flow', () => {
 
     await renderSidebarForSessions('session-1')
 
-    expect(screen.getAllByLabelText('Unread chat')).toHaveLength(1)
-    expect(screen.getByText('Finished elsewhere').closest('button')?.querySelector('[aria-label="Unread chat"]')).toBeTruthy()
+    expect(screen.getAllByLabelText('Unread session')).toHaveLength(1)
+    expect(screen.getByText('Finished elsewhere').closest('button')?.querySelector('[aria-label="Unread session"]')).toBeTruthy()
   })
 
   it('shows a waiting or running state instead of the unread mark', async () => {
@@ -320,9 +320,9 @@ describe('Sidebar workspace trust flow', () => {
 
     await renderSidebarForSessions(undefined)
 
-    expect(screen.getByLabelText('Chat needs your input')).toBeTruthy()
-    expect(screen.getByLabelText('Chat running')).toBeTruthy()
-    expect(screen.queryByLabelText('Unread chat')).toBeNull()
+    expect(screen.getByLabelText('Session needs your input')).toBeTruthy()
+    expect(screen.getByLabelText('Session running')).toBeTruthy()
+    expect(screen.queryByLabelText('Unread session')).toBeNull()
   })
 
   describe('sections and view options', () => {
@@ -333,12 +333,12 @@ describe('Sidebar workspace trust flow', () => {
       useSidebarViewStore.setState({ groupBy: 'project', showDetails: true, pinnedCollapsed: false, collapsedGroups: [] })
     })
 
-    it('has New chat only in the sidebar header in Project mode, and keeps Collapse all in View options', async () => {
+    it('has New session only in the sidebar header in Project mode, and keeps Collapse all in View options', async () => {
       seedSessions(projectSession('session-1', 'Feature'))
       await renderSidebarForSessions('session-1')
 
       // One entry per place: the header's button, not the section header.
-      expect(screen.getAllByRole('button', { name: 'New chat' }).map((el) => el.closest('[data-sidebar-header]') !== null)).toEqual([true])
+      expect(screen.getAllByRole('button', { name: 'New session' }).map((el) => el.closest('[data-sidebar-header]') !== null)).toEqual([true])
       fireEvent.click(screen.getByRole('button', { name: 'View options' }))
       expect(screen.getByRole('menuitem', { name: 'Collapse all workspaces' })).toBeTruthy()
       expect(fx.allSessionsQueryArgs).toEqual([])
@@ -365,7 +365,7 @@ describe('Sidebar workspace trust flow', () => {
 
       await renderSidebarWithProps({ currentSessionId: 'session-1', workspace: '/repo/project', mobileOpen: true })
 
-      expect(screen.getAllByRole('button', { name: 'New chat' }).map((el) => el.hasAttribute('data-sidebar-new-session'))).toEqual([true])
+      expect(screen.getAllByRole('button', { name: 'New session' }).map((el) => el.hasAttribute('data-sidebar-new-session'))).toEqual([true])
       for (const name of ['Settings', 'Usage']) {
         const button = screen.getByRole('button', { name })
         expect(button.textContent).toBe('')
@@ -401,7 +401,7 @@ describe('Sidebar workspace trust flow', () => {
 
       fireEvent.click(screen.getByRole('button', { name: 'More actions for A session title far too long for a phone row' }))
       // The sheet names the session in full (tooltips never show on touch).
-      expect(screen.queryByText('Choose a chat action.')).toBeNull()
+      expect(screen.queryByText('Choose a session action.')).toBeNull()
       expect(screen.getAllByText('A session title far too long for a phone row').length).toBeGreaterThan(1)
       expect(screen.queryByRole('menu')).toBeNull()
       // A bottom sheet, as the phone's own long-press menus are, not a
@@ -409,7 +409,7 @@ describe('Sidebar workspace trust flow', () => {
       const sheet = screen.getByRole('dialog', { name: 'A session title far too long for a phone row' })
       expect(sheet.hasAttribute('data-bottom-sheet')).toBe(true)
       // Delete reads as destructive at rest, as the desktop menu's does.
-      expect(within(sheet).getByRole('button', { name: 'Delete chat' }).className).toContain('text-(--color-error)')
+      expect(within(sheet).getByRole('button', { name: 'Delete session' }).className).toContain('text-(--color-error)')
     })
 
     it("opens a session's actions as a bottom sheet in the Android app", async () => {
@@ -424,7 +424,7 @@ describe('Sidebar workspace trust flow', () => {
       const sheet = screen.getByRole('dialog', { name: 'Feature' })
       expect(sheet.hasAttribute('data-bottom-sheet')).toBe(true)
       fireEvent.click(within(sheet).getByRole('button', { name: 'Rename' }))
-      await waitFor(() => expect(screen.getByRole('textbox', { name: 'Chat title' })).toBeTruthy())
+      await waitFor(() => expect(screen.getByRole('textbox', { name: 'Session title' })).toBeTruthy())
       const calls = invokeMock.mock.calls as unknown as Array<[string]>
       expect(calls.some(([command]) => command === 'pick_one')).toBe(false)
     })
@@ -441,7 +441,7 @@ describe('Sidebar workspace trust flow', () => {
       const sheet = screen.getByRole('dialog', { name: 'Feature' })
       expect(sheet.hasAttribute('data-bottom-sheet')).toBe(true)
       fireEvent.click(within(sheet).getByRole('button', { name: 'Rename' }))
-      await waitFor(() => expect(screen.getByRole('textbox', { name: 'Chat title' })).toBeTruthy())
+      await waitFor(() => expect(screen.getByRole('textbox', { name: 'Session title' })).toBeTruthy())
       const calls = invokeMock.mock.calls as unknown as Array<[string]>
       expect(calls.some(([command]) => command === 'pick_one')).toBe(false)
     })
@@ -476,7 +476,7 @@ describe('Sidebar workspace trust flow', () => {
         'Open in new window',
         'Rename',
         'Pin',
-        'Delete chat',
+        'Delete session',
       ])
       fireEvent.click(within(screen.getByRole('menu')).getByRole('menuitem', { name: 'Pin' }))
       expect(setSessionPinnedMutate).toHaveBeenCalledWith(
@@ -503,7 +503,7 @@ describe('Sidebar workspace trust flow', () => {
       it('shows no key hints beside any action', async () => {
         const { menu } = await openMenu()
 
-        for (const name of ['Rename', 'Pin', 'Delete chat']) {
+        for (const name of ['Rename', 'Pin', 'Delete session']) {
           const item = within(menu).getByRole('menuitem', { name })
           expect(item.querySelector('kbd')).toBeNull()
           expect(item.hasAttribute('aria-keyshortcuts')).toBe(false)
@@ -517,7 +517,7 @@ describe('Sidebar workspace trust flow', () => {
         fireEvent.keyDown(menu, { key: 'Escape' })
 
         fireEvent.keyDown(row, { key: 'F2' })
-        expect(screen.queryByRole('textbox', { name: 'Chat title' })).toBeNull()
+        expect(screen.queryByRole('textbox', { name: 'Session title' })).toBeNull()
         fireEvent.keyDown(screen.getByRole('button', { name: /^Feature/ }), deleteKey)
         expect(deleteSessionMutate).not.toHaveBeenCalled()
       })
@@ -548,13 +548,13 @@ describe('Sidebar workspace trust flow', () => {
 
       fireEvent.click(await screen.findByLabelText('Actions for notes'))
       let menu = screen.getByRole('menu', { name: 'Actions for notes' })
-      expect(rows(menu)).toEqual(['New chat', '|', 'Copy path', '|', 'Hide from sidebar'])
+      expect(rows(menu)).toEqual(['New session', '|', 'Copy path', '|', 'Hide from sidebar'])
       fireEvent.keyDown(menu, { key: 'Escape' })
 
       // A repository keeps its worktree entry; still no Groups block.
       fireEvent.click(await screen.findByLabelText('Actions for project'))
       menu = screen.getByRole('menu', { name: 'Actions for project' })
-      expect(rows(menu)).toEqual(['New chat', '|', 'Copy path', 'Create worktree…', '|', 'Hide from sidebar'])
+      expect(rows(menu)).toEqual(['New session', '|', 'Copy path', 'Create worktree…', '|', 'Hide from sidebar'])
     })
 
     it('shows the Groups block in a workspace menu once a group exists', async () => {
@@ -583,21 +583,21 @@ describe('Sidebar workspace trust flow', () => {
 
       fireEvent.click(screen.getByLabelText('Actions for project'))
       let menu = screen.getByRole('menu', { name: 'Actions for project' })
-      const newSession = within(menu).getByRole('menuitem', { name: 'New chat' })
+      const newSession = within(menu).getByRole('menuitem', { name: 'New session' })
       // ⌘N starts a session in the workspace on screen, which is this one.
       expect(newSession.querySelector('kbd')?.textContent).toBe('⌘N')
       expect(newSession.getAttribute('aria-keyshortcuts')).toBe('Meta+N')
       // Entries are grouped by separators: New session · Copy path, Create worktree · Groups · Hide.
       const kinds = Array.from(menu.children).map((el) => (el.getAttribute('role') === 'separator' ? '|' : el.textContent?.replace(/⌘N$/, '')))
-      expect(kinds.slice(0, 5)).toEqual(['New chat', '|', 'Copy path', 'Create worktree…', '|'])
+      expect(kinds.slice(0, 5)).toEqual(['New session', '|', 'Copy path', 'Create worktree…', '|'])
       expect(kinds.at(-2)).toBe('|')
       expect(kinds.at(-1)).toBe('Hide from sidebar')
       fireEvent.keyDown(menu, { key: 'Escape' })
 
-      // Another workspace's "New chat" would not be what ⌘N does: no key shown.
+      // Another workspace's "New session" would not be what ⌘N does: no key shown.
       fireEvent.click(await screen.findByLabelText('Actions for other'))
       menu = screen.getByRole('menu', { name: 'Actions for other' })
-      const other = within(menu).getByRole('menuitem', { name: 'New chat' })
+      const other = within(menu).getByRole('menuitem', { name: 'New session' })
       expect(other.querySelector('kbd')).toBeNull()
       expect(other.hasAttribute('aria-keyshortcuts')).toBe(false)
     })
@@ -618,7 +618,7 @@ describe('Sidebar workspace trust flow', () => {
 
       await renderSidebarForSessions('session-1')
 
-      expect(screen.queryByRole('button', { name: 'Pin chat Feature' })).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Pin session Feature' })).toBeNull()
       fireEvent.click(screen.getByRole('button', { name: 'More actions for Feature' }))
       fireEvent.click(await screen.findByRole('menuitem', { name: 'Pin' }))
       expect(setSessionPinnedMutate).toHaveBeenCalledWith(
@@ -637,7 +637,7 @@ describe('Sidebar workspace trust flow', () => {
       fireEvent.click(screen.getByRole('button', { name: 'More actions for agent explorer#1' }))
       const menu = screen.getByRole('menu')
       expect(within(menu).queryByRole('menuitem', { name: 'Rename' })).toBeNull()
-      expect(within(menu).getByRole('menuitem', { name: 'Delete chat' })).toBeTruthy()
+      expect(within(menu).getByRole('menuitem', { name: 'Delete session' })).toBeTruthy()
     })
 
     it('lists a session another workspace ran under its sender, and its mark opens the sender', async () => {
@@ -647,13 +647,13 @@ describe('Sidebar workspace trust flow', () => {
 
       await renderSidebarForSessions('session-1')
 
-      const [toggle] = screen.getAllByRole('button', { name: 'Expand 1 chat in other workspaces' })
-      expect(within(toggle).getByRole('img', { name: 'A chat in another workspace is running' })).toBeTruthy()
+      const [toggle] = screen.getAllByRole('button', { name: 'Expand 1 session in other workspaces' })
+      expect(within(toggle).getByRole('img', { name: 'A session in another workspace is running' })).toBeTruthy()
       fireEvent.click(toggle)
       fireEvent.click(screen.getByRole('button', { name: 'Orders table, in infra, Running' }))
       expect(navigate).toHaveBeenLastCalledWith({ to: '/$sessionId', params: { sessionId: 'infra-1' } })
 
-      fireEvent.click(screen.getAllByRole('button', { name: 'Open the chat that sent this, in project' })[0])
+      fireEvent.click(screen.getAllByRole('button', { name: 'Open the session that sent this, in project' })[0])
       expect(navigate).toHaveBeenLastCalledWith({ to: '/$sessionId', params: { sessionId: 'session-1' } })
     })
 

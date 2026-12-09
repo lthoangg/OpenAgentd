@@ -5,22 +5,22 @@ Part of the design system. [`DESIGN.md`](../DESIGN.md) holds the tokens and the 
 ## Sidebar sections
 
 **Sidebar sections.** On the desktop stage the sidebar's header holds Hide
-sidebar, Search (the command palette) and **New chat** (⌘N), and its foot
+sidebar, Search (the command palette) and **New session** (⌘N), and its foot
 the computer and Settings (`Sidebar/SidebarFoot.tsx`). The computer is one
 list row: a status dot in the chevron column, the name, and a muted word
 only when it is news (Connecting…, Can't reach, or which computer this is);
 Connected is the dot alone. Like the header, the foot draws no rule. A narrow window's
-drawer keeps a **New chat** row atop the list instead, and the same foot
+drawer keeps a **New session** row atop the list instead, and the same foot
 with the command palette and Usage beside Settings. Between them the
 session list scrolls (Needs you, Pinned, then Workspaces), and the
 Workspaces header sticks to the top so its actions stay in reach. Automations
-live in the canvas and on the phone's Chats screen, not in the sidebar.
+live in the canvas and on the phone's Sessions screen, not in the sidebar.
 Every section uses one header (`Sidebar/SidebarHeading.tsx`): the name in
 sentence case, `text-xs` semibold muted, a count, and a chevron that is
 always visible when the section folds. Needs you counts in a warning chip
 with words ("2 waiting"), so colour is never the only signal. Sections are
 separated by their headers, not by rules. The Workspaces header holds the
-icon buttons (`IconButton`): Search chats and **View options** (which holds
+icon buttons (`IconButton`): Search sessions and **View options** (which holds
 Collapse all and Open workspace…). The workspace tree shows placeholder rows
 while it first loads and the one load error (`LoadError`, "Couldn't load
 workspaces." and Retry) when it fails; "No workspaces yet" means the tree
@@ -38,7 +38,7 @@ weight; a row's hover and press wash is the list row's (`listRowSurface`).
 
 **Session menu.** ⋯, right-click and the phone's long-press sheet show one
 list in one order, in words only: Open in new window (desktop app), Rename,
-Pin, then a separator and Delete chat (Delete chat… while it is working,
+Pin, then a separator and Delete session (Delete session… while it is working,
 since that one asks first). Rows take no keys of their own, so the menu shows
 none; a menu whose item does have a key shows it (`MenuShortcut`). Every
 phone menu is the shared action sheet (`ui/action-sheet.tsx`): a title,
@@ -54,7 +54,7 @@ title. A delegated session's title is its handle (`agent#1`), never the
 message it was sent, and is read-only, like its sidebar row, which shows the
 handle alone. A narrow mouse window keeps the sidebar toggle,
 the title over its workspace, and canvas; a phone's bar is
-‹ Chats, the title, and canvas (Mobile shell). The canvas toggle counts the
+‹ Sessions, the title, and canvas (Mobile shell). The canvas toggle counts the
 workspace's uncommitted files while the canvas is hidden (the Changes tab's
 count); the title line carries no count of its own. Every header
 control is 36px on touch and the phone's control step on a phone (40px at
@@ -90,7 +90,7 @@ which gives way first when the row is narrow.
 global focus ring, 36px on touch. They take the place of the row's meta (age,
 tags) on hover or keyboard focus and hold no room at rest, so titles and
 folder names keep the row; touch shows them always. The pin mark stays on a
-pinned row, except on the phone's Chats screen, where Pinned and the swipe's
+pinned row, except on the phone's Sessions screen, where Pinned and the swipe's
 Unpin already say it. Session rows offer **More** (Pin is in it, and in the
 phone's swipe), subagent rows **More**, folder rows **+** and **More**. More
 opens the same menu as right-click, so destructive actions are never one

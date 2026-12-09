@@ -44,17 +44,17 @@ afterEach(cleanup)
 
 describe('PhoneStack', () => {
   it('shows the root and keeps the page inert and hidden until one is pushed', () => {
-    render(<PhoneStack root={<p>Sessions</p>} page={<p>Chat</p>} pushed={false} onBack={() => {}} />)
+    render(<PhoneStack root={<p>Sessions</p>} page={<p>Session</p>} pushed={false} onBack={() => {}} />)
     const { root, page } = layers()
     expect(root.inert).toBe(false)
     expect(page.inert).toBe(true)
     expect(page.className).toContain('invisible')
-    expect(screen.getByText('Chat')).toBeTruthy()
+    expect(screen.getByText('Session')).toBeTruthy()
   })
 
   it('pushes the page over the root, and keeps both mounted', () => {
-    const { rerender } = render(<PhoneStack root={<p>Sessions</p>} page={<p>Chat</p>} pushed={false} onBack={() => {}} />)
-    rerender(<PhoneStack root={<p>Sessions</p>} page={<p>Chat</p>} pushed onBack={() => {}} />)
+    const { rerender } = render(<PhoneStack root={<p>Sessions</p>} page={<p>Session</p>} pushed={false} onBack={() => {}} />)
+    rerender(<PhoneStack root={<p>Sessions</p>} page={<p>Session</p>} pushed onBack={() => {}} />)
     const { root, page } = layers()
     expect(page.inert).toBe(false)
     expect(page.className).not.toContain('invisible')
@@ -64,14 +64,14 @@ describe('PhoneStack', () => {
 
   it('pops on a swipe from the left edge past a third of the width', () => {
     const onBack = mock(() => {})
-    render(<PhoneStack root={<p>Sessions</p>} page={<p>Chat</p>} pushed onBack={onBack} />)
+    render(<PhoneStack root={<p>Sessions</p>} page={<p>Session</p>} pushed onBack={onBack} />)
     swipe(EDGE_ZONE - 10, 220, { ms: 60 })
     expect(onBack).toHaveBeenCalledTimes(1)
   })
 
   it('pops on a short flick, but springs back from a slow short drag', () => {
     const onBack = mock(() => {})
-    render(<PhoneStack root={<p>Sessions</p>} page={<p>Chat</p>} pushed onBack={onBack} />)
+    render(<PhoneStack root={<p>Sessions</p>} page={<p>Session</p>} pushed onBack={onBack} />)
     swipe(10, 90, { ms: 60 })
     expect(onBack).not.toHaveBeenCalled()
     expect(layers().page.style.translate).toBe('')
@@ -81,7 +81,7 @@ describe('PhoneStack', () => {
 
   it('ignores a swipe that starts away from the edge, or a vertical one', () => {
     const onBack = mock(() => {})
-    render(<PhoneStack root={<p>Sessions</p>} page={<p>Chat</p>} pushed onBack={onBack} />)
+    render(<PhoneStack root={<p>Sessions</p>} page={<p>Session</p>} pushed onBack={onBack} />)
     swipe(EDGE_ZONE + 40, 330)
     swipe(10, 30, { y: 200 })
     expect(onBack).not.toHaveBeenCalled()
@@ -89,7 +89,7 @@ describe('PhoneStack', () => {
 
   it('does not pop while back is off (a sheet is up)', () => {
     const onBack = mock(() => {})
-    render(<PhoneStack root={<p>Sessions</p>} page={<p>Chat</p>} pushed backEnabled={false} onBack={onBack} />)
+    render(<PhoneStack root={<p>Sessions</p>} page={<p>Session</p>} pushed backEnabled={false} onBack={onBack} />)
     swipe(10, 300)
     expect(handleBackPress(true)).toBe('history')
     expect(onBack).not.toHaveBeenCalled()
@@ -97,10 +97,10 @@ describe('PhoneStack', () => {
 
   it('pops on Android Back while a page is pushed, and leaves Back alone at the root', () => {
     const onBack = mock(() => {})
-    const { rerender } = render(<PhoneStack root={<p>Sessions</p>} page={<p>Chat</p>} pushed onBack={onBack} />)
+    const { rerender } = render(<PhoneStack root={<p>Sessions</p>} page={<p>Session</p>} pushed onBack={onBack} />)
     expect(handleBackPress(true)).toBe('handler')
     expect(onBack).toHaveBeenCalledTimes(1)
-    rerender(<PhoneStack root={<p>Sessions</p>} page={<p>Chat</p>} pushed={false} onBack={onBack} />)
+    rerender(<PhoneStack root={<p>Sessions</p>} page={<p>Session</p>} pushed={false} onBack={onBack} />)
     expect(handleBackPress(false)).toBe('background')
   })
 })

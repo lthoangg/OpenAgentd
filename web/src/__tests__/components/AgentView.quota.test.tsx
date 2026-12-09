@@ -215,7 +215,7 @@ describe("AgentView — waiting_quota status rendering", () => {
     }
   })
 
-  it("does not keep the quota wait notice after chat activity resumes", () => {
+  it("does not keep the quota wait notice after session activity resumes", () => {
     render(
       <AgentView
         blocks={[makeQuotaBlock("q-old"), makeUserBlock("u-next")]}

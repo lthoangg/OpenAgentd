@@ -177,7 +177,7 @@ describe('openSessionOnServer', () => {
   it('opens nothing for a server it no longer knows, says why and shows Servers', async () => {
     const before = useServersScreenStore.getState().request
     expect(await sessionServerUnknown()).toBe('failed')
-    expect(useToastStore.getState().toasts[0]).toMatchObject({ tone: 'error', title: "Couldn't open that chat" })
+    expect(useToastStore.getState().toasts[0]).toMatchObject({ tone: 'error', title: "Couldn't open that session" })
     expect(useServersScreenStore.getState().request).toBe(before + 1)
     expect(takePendingSessionOpen()).toBeNull()
   })

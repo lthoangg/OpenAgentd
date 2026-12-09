@@ -54,7 +54,7 @@ describe('Sidebar workspace trust flow', () => {
     expect(navigate).toHaveBeenCalledWith({ to: '/$sessionId', params: { sessionId: 'ask-2' } })
   })
 
-  it('says how long each chat has waited, beside its workspace', async () => {
+  it('says how long each session has waited, beside its workspace', async () => {
     const asked = new Date(Date.now() - 5 * 60_000).toISOString()
     fx.activeSessionsData = [
       {

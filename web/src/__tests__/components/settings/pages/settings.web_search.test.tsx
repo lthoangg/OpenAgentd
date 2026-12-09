@@ -80,7 +80,7 @@ function backend(start: Partial<State> = {}) {
         agents: [], skills: [], tools: [],
         models: [
           { id: 'codex:gpt-5.4-mini', provider: 'codex', model: 'gpt-5.4-mini', vision: true },
-          { id: 'deepseek:chat', provider: 'deepseek', model: 'chat', vision: false },
+          { id: 'deepseek:session', provider: 'deepseek', model: 'chat', vision: false },
         ],
       }),
     ),

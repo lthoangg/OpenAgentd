@@ -126,7 +126,7 @@ function WaitingRows({ items, onOpen, onOpenCommand, onStop, stopping }: { items
           <li key={item.session_id} className={ROW_CLASS}>
             <button type="button" onClick={() => onOpen(item)} className={cn(ROW_BODY_CLASS, 'pr-1')}>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-xs text-(--color-text)">{ownTitle || item.task || 'Untitled chat'}</span>
+                <span className="block truncate text-xs text-(--color-text)">{ownTitle || item.task || 'Untitled session'}</span>
                 <span className="block truncate text-meta text-(--color-text-muted)">{item.label}</span>
               </span>
               {/* Running wears the live mark; a chat stopped on the person keeps its chip, the one thing here to act on. */}
@@ -176,7 +176,7 @@ export function WaitingForLine({ sessionId }: { sessionId: string | undefined })
         </button>
         <BottomSheet open={open} onClose={() => setOpen(false)} label={listLabel}>
           <div data-waiting-sheet="" className="flex flex-col gap-2 px-2 pb-4">
-            {awaiting && <p className="px-2 text-xs text-(--color-text-muted)">This chat goes on when these report back.</p>}
+            {awaiting && <p className="px-2 text-xs text-(--color-text-muted)">This session goes on when these report back.</p>}
             {rows}
           </div>
         </BottomSheet>

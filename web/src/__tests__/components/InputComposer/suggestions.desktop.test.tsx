@@ -24,7 +24,7 @@ const FILES: FileRef[] = [
   { path: 'web/src/components/composer', name: 'composer', type: 'directory' },
 ]
 const COMMANDS: SlashCommand[] = [
-  { id: 'new', label: 'New chat', description: 'Start a fresh agent conversation', shortcut: 'newSession' },
+  { id: 'new', label: 'New session', description: 'Start a fresh agent conversation', shortcut: 'newSession' },
   { id: 'compact', label: 'Compact', description: 'Summarize and compact this session' },
   { id: 'impeccable', label: 'impeccable', displayName: 'impeccable', description: 'Design UI', category: 'skill', keepInputOpen: true, argumentHint: '[command] [target]' },
 ]

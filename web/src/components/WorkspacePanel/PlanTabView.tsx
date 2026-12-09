@@ -14,7 +14,7 @@
  * the change by content and tells the agent once.
  *
  * Beside Approve, "Approve and keep going" also starts a goal that runs the
- * plan turn after turn until a check confirms its Done when. Settings → Chats
+ * plan turn after turn until a check confirms its Done when. Settings → Sessions
  * decides whether it starts ticked and the turn count it starts with; the
  * turns can be changed here for this plan. While it is on, Approve reads
  * "Approve and keep going (N turns)".
@@ -521,7 +521,7 @@ export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPr
           open={confirmClear}
           onOpenChange={setConfirmClear}
           title="Clear this plan?"
-          description="The chat stops following this plan and the agent no longer sees it. The plan file stays on disk."
+          description="The session stops following this plan and the agent no longer sees it. The plan file stays on disk."
           confirmLabel="Clear plan"
           onConfirm={onClearPlan}
         />
@@ -550,7 +550,7 @@ export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPr
               }
             />
             <TooltipContent side="bottom">
-              {`The agent works through the plan turn after turn until a check confirms its Done when, up to ${decision.defaultTurns} turns (Settings → Chats).`}
+              {`The agent works through the plan turn after turn until a check confirms its Done when, up to ${decision.defaultTurns} turns (Settings → Sessions).`}
             </TooltipContent>
           </Tooltip>
         )}

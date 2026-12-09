@@ -143,7 +143,7 @@ export function useSlashCommands({
   const handleSlashCommand = useCallback((id: string) => {
     // A new-session draft has no session yet: say so instead of failing.
     if (SESSION_COMMANDS.has(id) && !useAgentStore.getState().sessionId) {
-      pushToast({ tone: 'info', title: 'Start a conversation first', description: `/${id} works on a chat, and this one starts with your first message.` })
+      pushToast({ tone: 'info', title: 'Start a conversation first', description: `/${id} works on a session, and this one starts with your first message.` })
       return
     }
     switch (id) {

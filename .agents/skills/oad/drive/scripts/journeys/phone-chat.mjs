@@ -40,7 +40,7 @@ export default async function phoneChat({ page, expect, step, phone, newSessionI
   }
 
   await step("the header has one canvas button beside the title", async () => {
-    const bar = page.locator("header").filter({ has: page.getByRole("button", { name: "Back to Chats" }) })
+    const bar = page.locator("header").filter({ has: page.getByRole("button", { name: "Back to Sessions" }) })
     await expect(bar.getByRole("button")).toHaveCount(3)
     await expect(bar.getByRole("button", { name: "Canvas" })).toBeVisible()
     await shot("chat")

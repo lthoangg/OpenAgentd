@@ -72,12 +72,12 @@ describe('searchSettings', () => {
 
   it('finds Sessions by each of the four pages it replaced, and their settings by the old names', () => {
     for (const query of ['session titles', 'context', 'goals', 'retention']) {
-      expect(searchSettings(query, SETTINGS_SECTIONS).find((hit) => hit.kind === 'section')).toMatchObject({ section: 'sessions', label: 'Chats' })
+      expect(searchSettings(query, SETTINGS_SECTIONS).find((hit) => hit.kind === 'section')).toMatchObject({ section: 'sessions', label: 'Sessions' })
     }
-    expect(labelsFor('token threshold')).toContain('setting:sessions:Summarize when a chat reaches')
-    expect(labelsFor('idle trigger')).toContain('setting:sessions:Summarize idle chats')
+    expect(labelsFor('token threshold')).toContain('setting:sessions:Summarize when a session reaches')
+    expect(labelsFor('idle trigger')).toContain('setting:sessions:Summarize idle sessions')
     expect(labelsFor('keep forever')).toContain('setting:sessions:Keep usage history forever')
-    expect(labelsFor('generate titles')).toContain('setting:sessions:Name chats automatically')
+    expect(labelsFor('generate titles')).toContain('setting:sessions:Name sessions automatically')
   })
 
   it('finds the list of computers by the words the Server page used, and names each result as the page does', () => {

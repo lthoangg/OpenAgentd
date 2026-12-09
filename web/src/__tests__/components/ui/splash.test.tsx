@@ -30,7 +30,7 @@ describe('NotFound', () => {
     const router = createRouter({ routeTree: createRootRoute({ component: NotFound }), history: createMemoryHistory({ initialEntries: ['/nope'] }) })
     render(<RouterProvider router={router} />)
     expect((await screen.findByRole('alert')).textContent).toContain('Page not found')
-    const link = screen.getByRole('link', { name: 'Go to chats' })
+    const link = screen.getByRole('link', { name: 'Go to sessions' })
     expect(link.querySelector('svg')).toBeNull()
     expect(screen.queryByText('404')).toBeNull()
   })

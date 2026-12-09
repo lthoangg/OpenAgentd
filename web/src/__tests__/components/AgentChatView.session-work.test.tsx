@@ -84,7 +84,7 @@ beforeEach(() => {
 
 describe("AgentChatView and the session's work", () => {
   // The plan reaches the canvas; Clear plan goes through here.
-  it('renders the chat with its header and panels', () => {
+  it('renders the session with its header and panels', () => {
     render(<AgentChatView sessionId="test-session" workspace="/repo/project" />)
     expect(screen.getByTestId('header').textContent).toBe('header')
     expect(screen.getByTestId('panels')).toBeTruthy()

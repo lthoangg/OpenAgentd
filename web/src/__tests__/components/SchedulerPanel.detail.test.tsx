@@ -253,12 +253,12 @@ describe('TaskDetailView "Runs in"', () => {
     expect(screen.queryByText('Delivery')).toBeNull()
     expect(screen.queryByText('Coding agent')).toBeNull()
     expect(row('Workspace').textContent).toContain('linkly')
-    expect(within(row('Replies go to')).getByText('The same chat every time')).toBeInTheDocument()
+    expect(within(row('Replies go to')).getByText('The same session every time')).toBeInTheDocument()
   })
 
   it('says a new session each time for a task with no session, and shows a specific ID as it is', () => {
     renderDetail({ session_id: null })
-    expect(within(row('Replies go to')).getByText('A new chat each time')).toBeInTheDocument()
+    expect(within(row('Replies go to')).getByText('A new session each time')).toBeInTheDocument()
 
     cleanup()
     renderDetail({ session_id: '123e4567-e89b-12d3-a456-426614174000' })

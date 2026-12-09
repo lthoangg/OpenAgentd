@@ -15,7 +15,7 @@ beforeEach(() => localStorage.removeItem(PALETTE_RECENTS_KEY))
 // Me factory for quick commands
 function makeCommands(overrides: Partial<Command>[] = []): Command[] {
   const defaults: Command[] = [
-    { id: "new-chat", label: "New chat", description: "Start a new chat", shortcut: "Ctrl+N", action: () => {} },
+    { id: "new-chat", label: "New session", description: "Start a new session", shortcut: "Ctrl+N", action: () => {} },
     { id: "toggle-sidebar", label: "Toggle sidebar", description: "Show or hide sidebar", shortcut: "Ctrl+B", action: () => {} },
     { id: "agent-info", label: "Agent Info", description: "View agent details", action: () => {} },
   ]
@@ -46,14 +46,14 @@ describe("CommandPalette", () => {
 
   it("renders all commands initially", () => {
     render(<CommandPalette commands={makeCommands()} onClose={() => {}} />)
-    expect(screen.getByText("New chat")).toBeTruthy()
+    expect(screen.getByText("New session")).toBeTruthy()
     expect(screen.getByText("Toggle sidebar")).toBeTruthy()
     expect(screen.getByText("Agent Info")).toBeTruthy()
   })
 
   it("renders command descriptions", () => {
     render(<CommandPalette commands={makeCommands()} onClose={() => {}} />)
-    expect(screen.getByText("Start a new chat")).toBeTruthy()
+    expect(screen.getByText("Start a new session")).toBeTruthy()
   })
 
   it("draws a session's status mark at the start of its row", () => {
@@ -69,7 +69,7 @@ describe("CommandPalette", () => {
     )
     const row = (label: string) => screen.getByText(label).closest("button")!
 
-    expect(within(row("Plan release")).getByRole("img", { name: "Chat needs your input" })).toBeTruthy()
+    expect(within(row("Plan release")).getByRole("img", { name: "Session needs your input" })).toBeTruthy()
     // An idle session keeps the slot, so titles line up; a command has none.
     expect(row("Old notes").querySelector("[data-session-status-mark]")).toBeTruthy()
     expect(row("Toggle sidebar").querySelector("[data-session-status-mark]")).toBeNull()
@@ -138,7 +138,7 @@ describe("CommandPalette", () => {
     const { user, input } = renderPalette({ commands: makeCommands() })
     await user.type(input, "new")
 
-    expect(screen.getByText("New chat")).toBeTruthy()
+    expect(screen.getByText("New session")).toBeTruthy()
     expect(screen.queryByText("Toggle sidebar")).toBeNull()
   })
 
@@ -147,24 +147,24 @@ describe("CommandPalette", () => {
     await user.type(input, "sidebar")
 
     expect(screen.getByText("Toggle sidebar")).toBeTruthy()
-    expect(screen.queryByText("New chat")).toBeNull()
+    expect(screen.queryByText("New session")).toBeNull()
   })
 
   it("matches every word of the query across label, description, and keywords", async () => {
     const user = userEvent.setup()
     const commands: Command[] = [
       { id: "reader", label: "Toggle simple view", description: "Fold each turn", keywords: "reader compact transcript detailed", action: () => {} },
-      { id: "new-chat", label: "New chat", description: "Start a new chat", action: () => {} },
+      { id: "new-chat", label: "New session", description: "Start a new session", action: () => {} },
     ]
     render(<CommandPalette commands={commands} onClose={() => {}} />)
     const input = screen.getByPlaceholderText("Search commands…")
 
     await user.type(input, "reader view")
     expect(screen.getByText("Toggle simple view")).toBeTruthy()
-    expect(screen.queryByText("New chat")).toBeNull()
+    expect(screen.queryByText("New session")).toBeNull()
 
     await user.clear(input)
-    await user.type(input, "reader chat")
+    await user.type(input, "reader session")
     expect(screen.queryByText("Toggle simple view")).toBeNull()
   })
 
@@ -256,7 +256,7 @@ describe("CommandPalette", () => {
     await user.keyboard("{Enter}") // should still run first command
 
     // Me no error means test passes — navigation clamped at 0
-    expect(screen.getByText("New chat")).toBeTruthy()
+    expect(screen.getByText("New session")).toBeTruthy()
   })
 
   // ── click to run ────────────────────────────────────────────────────────────
@@ -320,7 +320,7 @@ describe("CommandPalette", () => {
 
     expect(screen.getByPlaceholderText("Find file…")).toBeTruthy()
     expect(screen.getByText("App.tsx")).toBeTruthy()
-    expect(screen.queryByText("New chat")).toBeNull()
+    expect(screen.queryByText("New session")).toBeNull()
   })
 
   it("keeps the Find file affordance when the workspace is empty", () => {
@@ -524,13 +524,13 @@ describe("CommandPalette", () => {
 describe("CommandPalette — nested pages", () => {
   function pageCommands(onPick: (id: string) => void = () => {}): Command[] {
     return [
-      { id: "new-chat", label: "New chat", action: () => {} },
+      { id: "new-chat", label: "New session", action: () => {} },
       {
         id: "switch-session",
         label: "Switch Session…",
         action: () => {},
         page: {
-          placeholder: "Search chats…",
+          placeholder: "Search sessions…",
           commands: [
             { id: "s1", label: "Fix login bug", action: () => onPick("s1") },
             { id: "s2", label: "Refactor store", action: () => onPick("s2") },
@@ -547,9 +547,9 @@ describe("CommandPalette — nested pages", () => {
     await user.click(screen.getByText("Switch Session…"))
 
     expect(closed).toBe(false)
-    expect(screen.getByPlaceholderText("Search chats…")).toBeTruthy()
+    expect(screen.getByPlaceholderText("Search sessions…")).toBeTruthy()
     expect(screen.getByText("Fix login bug")).toBeTruthy()
-    expect(screen.queryByText("New chat")).toBeNull()
+    expect(screen.queryByText("New session")).toBeNull()
   })
 
   it("filters and runs a page item, then closes", async () => {
@@ -558,7 +558,7 @@ describe("CommandPalette — nested pages", () => {
     const { user } = renderPalette({ commands: pageCommands((id) => picked.push(id)), onClose: () => { closed = true } })
 
     await user.click(screen.getByText("Switch Session…"))
-    await user.type(screen.getByPlaceholderText("Search chats…"), "refac")
+    await user.type(screen.getByPlaceholderText("Search sessions…"), "refac")
     await user.keyboard("{Enter}")
 
     expect(picked).toEqual(["s2"])
@@ -572,7 +572,7 @@ describe("CommandPalette — nested pages", () => {
     await user.keyboard("{Backspace}")
 
     expect(screen.getByPlaceholderText("Search commands…")).toBeTruthy()
-    expect(screen.getByText("New chat")).toBeTruthy()
+    expect(screen.getByText("New session")).toBeTruthy()
   })
 
   it("steps back out of a page on Escape before closing", async () => {
@@ -582,7 +582,7 @@ describe("CommandPalette — nested pages", () => {
     await user.click(screen.getByText("Switch Session…"))
     await user.keyboard("{Escape}")
     expect(closed).toBe(false)
-    expect(screen.getByText("New chat")).toBeTruthy()
+    expect(screen.getByText("New session")).toBeTruthy()
 
     await user.keyboard("{Escape}")
     expect(closed).toBe(true)
@@ -605,7 +605,7 @@ describe("CommandPalette — nested pages", () => {
     await user.keyboard("{ArrowDown}{ArrowRight}")
 
     expect(closed).toBe(false)
-    expect(screen.getByPlaceholderText("Search chats…")).toBeTruthy()
+    expect(screen.getByPlaceholderText("Search sessions…")).toBeTruthy()
     expect(screen.getByText("Fix login bug")).toBeTruthy()
   })
 
@@ -633,7 +633,7 @@ describe("CommandPalette — nested pages", () => {
     expect(input.selectionStart).toBe(1)
 
     await user.keyboard("{End}{ArrowRight}")
-    expect(screen.getByPlaceholderText("Search chats…")).toBeTruthy()
+    expect(screen.getByPlaceholderText("Search sessions…")).toBeTruthy()
   })
 
   it("ignores ArrowRight with a modifier held", async () => {
@@ -651,18 +651,18 @@ describe("CommandPalette — nested pages", () => {
     await user.keyboard("{ArrowLeft}")
 
     expect(screen.getByPlaceholderText("Search commands…")).toBeTruthy()
-    expect(screen.getByText("New chat")).toBeTruthy()
+    expect(screen.getByText("New session")).toBeTruthy()
   })
 
   it("moves the caret with ArrowLeft while the page query has text", async () => {
     const { user } = renderPalette({ commands: pageCommands() })
 
     await user.click(screen.getByText("Switch Session…"))
-    const input = screen.getByPlaceholderText("Search chats…") as HTMLInputElement
+    const input = screen.getByPlaceholderText("Search sessions…") as HTMLInputElement
     await user.type(input, "fix")
     await user.keyboard("{ArrowLeft}")
 
-    expect(screen.getByPlaceholderText("Search chats…")).toBeTruthy()
+    expect(screen.getByPlaceholderText("Search sessions…")).toBeTruthy()
     expect(input.value).toBe("fix")
     expect(input.selectionStart).toBe(2)
   })
@@ -675,7 +675,7 @@ describe("CommandPalette — nested pages", () => {
 
     // Enter runs the highlighted page command again, not New Chat.
     await user.keyboard("{Enter}")
-    expect(screen.getByPlaceholderText("Search chats…")).toBeTruthy()
+    expect(screen.getByPlaceholderText("Search sessions…")).toBeTruthy()
 
     await user.keyboard("{Escape}")
     expect(container.querySelector("[data-idx='1']")?.hasAttribute("data-highlighted")).toBe(true)
@@ -699,7 +699,7 @@ describe("CommandPalette — nested pages", () => {
 describe("CommandPalette — pages inside pages", () => {
   function nested(opts: { sessions?: Command[]; onOpen?: () => void } = {}): Command[] {
     return [
-      { id: "new-chat", label: "New chat", action: () => {} },
+      { id: "new-chat", label: "New session", action: () => {} },
       {
         id: "switch",
         label: "Switch workspace/chat…",
@@ -707,14 +707,14 @@ describe("CommandPalette — pages inside pages", () => {
         page: {
           placeholder: "Search workspaces…",
           commands: [
-            { id: "ws:docs", label: "docs", action: () => {}, page: { placeholder: "Search chats in docs…", commands: [] } },
+            { id: "ws:docs", label: "docs", action: () => {}, page: { placeholder: "Search sessions in docs…", commands: [] } },
             {
               id: "ws:app",
               label: "app",
               action: () => {},
               onOpenPage: opts.onOpen,
               page: {
-                placeholder: "Search chats in app…",
+                placeholder: "Search sessions in app…",
                 commands: [
                   { id: "new:app", label: "New Session", browseOnly: true, action: () => {} },
                   ...(opts.sessions ?? [{ id: "s1", label: "Fix login bug", action: () => {} }]),
@@ -733,7 +733,7 @@ describe("CommandPalette — pages inside pages", () => {
     const { user, container } = renderPalette({ commands: nested() })
 
     await user.keyboard("{ArrowDown}{ArrowRight}{ArrowDown}{ArrowRight}")
-    expect(screen.getByPlaceholderText("Search chats in app…")).toBeTruthy()
+    expect(screen.getByPlaceholderText("Search sessions in app…")).toBeTruthy()
     expect(screen.getByText("Fix login bug")).toBeTruthy()
 
     await user.keyboard("{ArrowLeft}")
@@ -747,7 +747,7 @@ describe("CommandPalette — pages inside pages", () => {
 
   it("focuses the search box, not the back chip, when opened on a page", async () => {
     render(<CommandPalette commands={nested()} onClose={() => {}} initialPagePath={["switch", "ws:app"]} />)
-    const input = screen.getByPlaceholderText("Search chats in app…")
+    const input = screen.getByPlaceholderText("Search sessions in app…")
     // The overlay's focus helper runs a frame after mount; wait past it.
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(null))))
     expect(document.activeElement).toBe(input)
@@ -783,7 +783,7 @@ describe("CommandPalette — pages inside pages", () => {
     await user.keyboard("{ArrowDown}{ArrowRight}{ArrowDown}{ArrowRight}")
     expect(container.querySelector("[data-idx='0']")?.textContent).toContain("New Session")
 
-    await user.type(screen.getByPlaceholderText("Search chats in app…"), "new")
+    await user.type(screen.getByPlaceholderText("Search sessions in app…"), "new")
     expect(screen.queryByText("New Session")).toBeNull()
   })
 
@@ -797,7 +797,7 @@ describe("CommandPalette — pages inside pages", () => {
     expect(screen.queryByText("Refactor store")).toBeNull()
 
     rerender(<CommandPalette commands={nested({ sessions: [{ id: "s2", label: "Refactor store", action: () => {} }], onOpen })} onClose={() => {}} />)
-    expect(screen.getByPlaceholderText("Search chats in app…")).toBeTruthy()
+    expect(screen.getByPlaceholderText("Search sessions in app…")).toBeTruthy()
     expect(screen.getByText("Refactor store")).toBeTruthy()
   })
 
@@ -858,7 +858,7 @@ describe("CommandPalette — hover follows the mouse, not the layout", () => {
 
 describe("CommandPalette — opening on a page", () => {
   const commands = (workspaces: Command[]): Command[] => [
-    { id: "new-chat", label: "New chat", action: () => {} },
+    { id: "new-chat", label: "New session", action: () => {} },
     { id: "switch", label: "Switch workspace/chat…", action: () => {}, page: { placeholder: "Search workspaces…", commands: workspaces } },
   ]
   const app = (onOpen?: () => void): Command => ({
@@ -866,13 +866,13 @@ describe("CommandPalette — opening on a page", () => {
     label: "app",
     action: () => {},
     onOpenPage: onOpen,
-    page: { placeholder: "Search chats in app…", commands: [{ id: "new", label: "New Session", browseOnly: true, action: () => {} }] },
+    page: { placeholder: "Search sessions in app…", commands: [{ id: "new", label: "New Session", browseOnly: true, action: () => {} }] },
   })
 
   it("opens on the page it is given and steps back one level at a time", async () => {
     let opened = 0
     const { user } = renderPalette({ commands: commands([app(() => { opened += 1 })]), initialPagePath: ["switch", "ws:app"] })
-    expect(screen.getByPlaceholderText("Search chats in app…")).toBeTruthy()
+    expect(screen.getByPlaceholderText("Search sessions in app…")).toBeTruthy()
     expect(opened).toBe(1)
 
     await user.keyboard("{Escape}")
@@ -886,7 +886,7 @@ describe("CommandPalette — opening on a page", () => {
     expect(screen.getByPlaceholderText("Search workspaces…")).toBeTruthy()
 
     rerender(<CommandPalette commands={commands([app()])} initialPagePath={["switch", "ws:app"]} onClose={() => {}} />)
-    expect(screen.getByPlaceholderText("Search chats in app…")).toBeTruthy()
+    expect(screen.getByPlaceholderText("Search sessions in app…")).toBeTruthy()
   })
 })
 
@@ -899,11 +899,11 @@ describe("QuickOpen — > command mode", () => {
     const user = userEvent.setup()
     render(<QuickOpen workspaceFiles={files} commands={makeCommands()} onFileOpen={() => {}} onClose={() => {}} />)
 
-    expect(screen.queryByText("New chat")).toBeNull()
+    expect(screen.queryByText("New session")).toBeNull()
     await user.type(screen.getByPlaceholderText("Find file…"), ">side")
 
     expect(screen.getByText("Toggle sidebar")).toBeTruthy()
-    expect(screen.queryByText("New chat")).toBeNull()
+    expect(screen.queryByText("New session")).toBeNull()
     expect(screen.queryByText("App.tsx")).toBeNull()
   })
 
@@ -933,7 +933,7 @@ describe("QuickOpen — > command mode", () => {
         id: "switch-session",
         label: "Switch Session…",
         action: () => {},
-        page: { placeholder: "Search chats…", commands: [{ id: "s1", label: "Fix login bug", action: () => {} }] },
+        page: { placeholder: "Search sessions…", commands: [{ id: "s1", label: "Fix login bug", action: () => {} }] },
       },
     ]
     render(<QuickOpen workspaceFiles={files} commands={commands} onFileOpen={() => {}} onClose={() => {}} />)
@@ -941,7 +941,7 @@ describe("QuickOpen — > command mode", () => {
     await user.type(screen.getByPlaceholderText("Find file…"), ">switch")
     await user.keyboard("{ArrowRight}")
 
-    expect(screen.getByPlaceholderText("Search chats…")).toBeTruthy()
+    expect(screen.getByPlaceholderText("Search sessions…")).toBeTruthy()
   })
 })
 
@@ -1033,12 +1033,12 @@ describe("CommandPalette — names and placeholders", () => {
     const both = render(
       <CommandPalette commands={makeCommands()} sessions={sessionsOf([])} workspaceFiles={[]} onFileOpen={() => {}} onClose={() => {}} />,
     )
-    expect(screen.getByPlaceholderText("Search commands, chats and files…")).toBeTruthy()
-    expect(screen.getByLabelText("Search commands, chats and files")).toBeTruthy()
+    expect(screen.getByPlaceholderText("Search commands, sessions and files…")).toBeTruthy()
+    expect(screen.getByLabelText("Search commands, sessions and files")).toBeTruthy()
     both.unmount()
 
     const sessionsOnly = render(<CommandPalette commands={makeCommands()} sessions={sessionsOf([])} onClose={() => {}} />)
-    expect(screen.getByPlaceholderText("Search commands and chats…")).toBeTruthy()
+    expect(screen.getByPlaceholderText("Search commands and sessions…")).toBeTruthy()
     sessionsOnly.unmount()
 
     const filesOnly = render(<CommandPalette commands={makeCommands()} workspaceFiles={[]} onFileOpen={() => {}} onClose={() => {}} />)
@@ -1060,7 +1060,7 @@ describe("CommandPalette — names and placeholders", () => {
 describe("CommandPalette — grouped results", () => {
   const commands: Command[] = [
     { id: "terminal", label: "Open Terminal", action: () => {} },
-    { id: "chat", label: "New chat", action: () => {} },
+    { id: "chat", label: "New session", action: () => {} },
   ]
   const sessions = () => sessionsOf([sessionRow("s1", "Terminal output parsing"), sessionRow("s2", "Plan the release")])
   const files = [file("src/terminal.ts"), file("src/app.ts")]
@@ -1079,7 +1079,7 @@ describe("CommandPalette — grouped results", () => {
   it("lists commands, sessions and files under their headings, in that order", () => {
     render(palette())
 
-    expect(screen.getAllByRole("group").map((group) => group.querySelector("p")?.textContent)).toEqual(["Commands", "Chats", "Files"])
+    expect(screen.getAllByRole("group").map((group) => group.querySelector("p")?.textContent)).toEqual(["Commands", "Sessions", "Files"])
     expect(rowTexts()[0]).toContain("Open Terminal")
     expect(rowTexts()[1]).toContain("Terminal output parsing")
     expect(rowTexts()[2]).toContain("terminal.ts")
@@ -1087,29 +1087,29 @@ describe("CommandPalette — grouped results", () => {
 
   it("shows a session's workspace and age under its title", () => {
     render(palette())
-    expect(within(screen.getByRole("group", { name: "Chats" })).getByText("app · 3h")).toBeTruthy()
+    expect(within(screen.getByRole("group", { name: "Sessions" })).getByText("app · 3h")).toBeTruthy()
   })
 
   it("styles the headings as the one menu group label (regular, subtle meta) and keeps them out of the rows", () => {
     const { container } = render(palette())
-    const heading = screen.getByText("Chats")
+    const heading = screen.getByText("Sessions")
     expect(heading.className).toContain("text-meta text-(--color-text-subtle)")
     expect(heading.className).not.toContain("font-medium")
     expect(heading.hasAttribute("data-idx")).toBe(false)
-    expect(screen.queryByRole("button", { name: "Chats" })).toBeNull()
+    expect(screen.queryByRole("button", { name: "Sessions" })).toBeNull()
     expect(container.querySelectorAll("[data-idx]")).toHaveLength(3)
   })
 
   it("leaves out a group with no match", () => {
     render(palette({ initialQuery: "plan" }))
-    expect(screen.getAllByRole("group").map((group) => group.querySelector("p")?.textContent)).toEqual(["Chats"])
+    expect(screen.getAllByRole("group").map((group) => group.querySelector("p")?.textContent)).toEqual(["Sessions"])
     expect(screen.queryByText("Files")).toBeNull()
   })
 
   it("browses commands alone while the query is empty", () => {
     render(palette({ initialQuery: "" }))
     expect(rowTexts().map((text) => text.split(" ")[0])).toEqual(["Open", "New"])
-    expect(screen.queryByText("Chats")).toBeNull()
+    expect(screen.queryByText("Sessions")).toBeNull()
     expect(screen.queryByText("Files")).toBeNull()
     expect(screen.queryByText("Terminal output parsing")).toBeNull()
   })
@@ -1154,7 +1154,7 @@ describe("CommandPalette — grouped results", () => {
       />,
     )
     expect(groupRows("Commands")).toHaveLength(8)
-    expect(groupRows("Chats")).toHaveLength(8)
+    expect(groupRows("Sessions")).toHaveLength(8)
     expect(groupRows("Files")).toHaveLength(20)
   })
 
@@ -1175,7 +1175,7 @@ describe("CommandPalette — grouped results", () => {
     // The title starting with the word beats the two with it later; those
     // tie, so the newer one is first. The non-match is not listed.
     // Each title as read: a search draws it marked beside a plain copy (ui/match-marks).
-    expect(groupRows("Chats").map((row) => row.querySelector(".sr-only")?.textContent)).toEqual([
+    expect(groupRows("Sessions").map((row) => row.querySelector(".sr-only")?.textContent)).toEqual([
       "Login page redesign",
       "Debug the login flow",
       "Fix login bug",
@@ -1228,12 +1228,12 @@ describe("CommandPalette — grouped results", () => {
     render(palette({ initialQuery: "", sessions: sessionsOf([], { onSearch }) }))
     expect(onSearch).toHaveBeenLastCalledWith("")
 
-    await user.type(screen.getByPlaceholderText("Search commands, chats and files…"), " plan ")
+    await user.type(screen.getByPlaceholderText("Search commands, sessions and files…"), " plan ")
     expect(onSearch).toHaveBeenLastCalledWith("plan")
 
     // Commands scope: Sessions is not showing.
-    await user.clear(screen.getByPlaceholderText("Search commands, chats and files…"))
-    await user.type(screen.getByPlaceholderText("Search commands, chats and files…"), ">plan")
+    await user.clear(screen.getByPlaceholderText("Search commands, sessions and files…"))
+    await user.type(screen.getByPlaceholderText("Search commands, sessions and files…"), ">plan")
     expect(onSearch).toHaveBeenLastCalledWith("")
   })
 
@@ -1257,7 +1257,7 @@ describe("CommandPalette — Find file scope (⌘P)", () => {
     expect(scopeLabel()?.textContent).toBe("Files")
     expect(screen.getByPlaceholderText("Find file…")).toBeTruthy()
     expect(rowTexts().map((text) => text.split("src/")[0])).toEqual(["App.tsx", "main.tsx"])
-    expect(screen.queryByText("New chat")).toBeNull()
+    expect(screen.queryByText("New session")).toBeNull()
     expect(screen.queryByText("Fix the App")).toBeNull()
   })
 
@@ -1268,14 +1268,14 @@ describe("CommandPalette — Find file scope (⌘P)", () => {
     await user.keyboard("{Backspace}")
 
     expect(scopeLabel()).toBeNull()
-    const input = screen.getByPlaceholderText("Search commands, chats and files…")
+    const input = screen.getByPlaceholderText("Search commands, sessions and files…")
     expect(document.activeElement).toBe(input)
     // Browsing again: the commands.
-    expect(screen.getByText("New chat")).toBeTruthy()
+    expect(screen.getByText("New session")).toBeTruthy()
     expect(screen.queryByText("App.tsx")).toBeNull()
 
     await user.type(input, "app")
-    expect(screen.getAllByRole("group").map((group) => group.querySelector("p")?.textContent)).toEqual(["Chats", "Files"])
+    expect(screen.getAllByRole("group").map((group) => group.querySelector("p")?.textContent)).toEqual(["Sessions", "Files"])
   })
 
   it("deletes text first and widens only once the query is empty", async () => {
@@ -1301,8 +1301,8 @@ describe("CommandPalette — Find file scope (⌘P)", () => {
     await user.click(scopeLabel()!)
 
     expect(scopeLabel()).toBeNull()
-    expect((screen.getByPlaceholderText("Search commands, chats and files…") as HTMLInputElement).value).toBe("App")
-    expect(screen.getAllByRole("group").map((group) => group.querySelector("p")?.textContent)).toEqual(["Chats", "Files"])
+    expect((screen.getByPlaceholderText("Search commands, sessions and files…") as HTMLInputElement).value).toBe("App")
+    expect(screen.getAllByRole("group").map((group) => group.querySelector("p")?.textContent)).toEqual(["Sessions", "Files"])
   })
 
   it("hints Backspace in the footer only while the query is empty", async () => {
@@ -1315,11 +1315,11 @@ describe("CommandPalette — Find file scope (⌘P)", () => {
 
   it("does not widen a Backspace that steps back out of a page", async () => {
     const user = userEvent.setup()
-    const withPage: Command[] = [{ id: "sw", label: "Switch Session…", action: () => {}, page: { placeholder: "Search chats…", commands: [] } }]
+    const withPage: Command[] = [{ id: "sw", label: "Switch Session…", action: () => {}, page: { placeholder: "Search sessions…", commands: [] } }]
     render(scoped({ commands: withPage }))
     await user.type(screen.getByPlaceholderText("Find file…"), ">switch")
     await user.keyboard("{ArrowRight}")
-    expect(screen.getByPlaceholderText("Search chats…")).toBeTruthy()
+    expect(screen.getByPlaceholderText("Search sessions…")).toBeTruthy()
 
     await user.keyboard("{Backspace}")
 
@@ -1369,7 +1369,7 @@ describe("CommandPalette — > scopes to commands", () => {
   it("searches commands alone, in the full palette too", async () => {
     const { user } = renderPalette({ commands: makeCommands(), sessions: sessions(), workspaceFiles: files, onFileOpen: () => {} })
 
-    await user.type(screen.getByPlaceholderText("Search commands, chats and files…"), ">side")
+    await user.type(screen.getByPlaceholderText("Search commands, sessions and files…"), ">side")
 
     expect(rowTexts()).toHaveLength(1)
     expect(screen.getByText("Toggle sidebar")).toBeTruthy()
@@ -1399,7 +1399,7 @@ describe("CommandPalette — > scopes to commands", () => {
 
 describe("CommandPalette — loading rows", () => {
   const loadingPage = (over: Partial<NonNullable<Command["page"]>> = {}): Command[] => [
-    { id: "switch", label: "Switch Session…", action: () => {}, page: { placeholder: "Search chats…", commands: [], loading: true, ...over } },
+    { id: "switch", label: "Switch Session…", action: () => {}, page: { placeholder: "Search sessions…", commands: [], loading: true, ...over } },
   ]
   // Rows of a row's shape, named "Loading…" for screen readers (Rulebook 10).
   const loading = () => screen.queryByRole("status", { name: "Loading…" })
@@ -1434,7 +1434,7 @@ describe("CommandPalette — loading rows", () => {
   it("shows Loading… instead of 'no results' while a loading page is searched", async () => {
     const { user } = renderPalette({ commands: loadingPage() })
     await user.click(screen.getByText("Switch Session…"))
-    await user.type(screen.getByPlaceholderText("Search chats…"), "zzz")
+    await user.type(screen.getByPlaceholderText("Search sessions…"), "zzz")
     expect(loading()).toBeTruthy()
     expect(screen.queryByText(/No results match/)).toBeNull()
   })
@@ -1472,7 +1472,7 @@ describe("CommandPalette — loading rows", () => {
         initialQuery="app"
       />,
     )
-    for (const name of ["Chats", "Files"]) expect(within(screen.getByRole("group", { name })).getByRole("status", { name: "Loading…" })).toBeTruthy()
+    for (const name of ["Sessions", "Files"]) expect(within(screen.getByRole("group", { name })).getByRole("status", { name: "Loading…" })).toBeTruthy()
     expect(screen.queryByRole("group", { name: "Commands" })).toBeNull()
     expect(screen.queryByText(/No results match/)).toBeNull()
   })

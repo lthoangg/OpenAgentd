@@ -324,7 +324,7 @@ describe('App backend bootstrap', () => {
   })
 
   it('keeps saying where a server switch is going after its reload, until the server is up', async () => {
-    window.sessionStorage.setItem('openagentd.backendSwitch', JSON.stringify({ name: 'the built-in server', detail: "Running chats continue once it's up.", at: Date.now() }))
+    window.sessionStorage.setItem('openagentd.backendSwitch', JSON.stringify({ name: 'the built-in server', detail: "Running sessions continue once it's up.", at: Date.now() }))
     statusPayload = { base_url: TEST_BACKEND_URL, sidecar_running: false, external: false }
 
     render(<App />)

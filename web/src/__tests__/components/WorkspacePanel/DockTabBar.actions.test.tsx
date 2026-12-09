@@ -358,7 +358,7 @@ describe('moving the window by the strip', () => {
     expect(onMouseDown).not.toHaveBeenCalled()
   })
 
-  it('hands a double-click on the free end to the window, as the chat header does, and opens no menu', () => {
+  it('hands a double-click on the free end to the window, as the session header does, and opens no menu', () => {
     const onMouseDown = mock((..._args: unknown[]) => {})
     const { container } = renderStrip({ dragHandlers: { onMouseDown } })
     const gap = container.querySelector('[data-dock-strip-gap]')!

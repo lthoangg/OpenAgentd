@@ -113,7 +113,7 @@ function bare(text: string): string {
 }
 
 /** "X failed" that names a state, not an action that failed: a session's status word, a count of failures. */
-const FAILED_STATES = new Set(['Chat failed', 'None failed'])
+const FAILED_STATES = new Set(['Session failed', 'None failed'])
 
 /** Text the app matches in the server's own output (a tool result, a closed question), never shows. */
 const SERVER_TEXT = new Set(['Not submitted for review: a scheduled task', 'Scheduled tasks ('])
@@ -219,7 +219,7 @@ describe('the scanner', () => {
       "const hint = 'Works offline too'",
       "push({ tone: 'error', title: 'Save failed' })",
       "draft.error = { title: 'Undo failed', message }",
-      "const note = 'Chat failed'",
+      "const note = 'Session failed'",
       "<p>Switch to Code mode first</p>",
       "const hint = 'You are in plan mode'",
       "<Button aria-label=\"Review panel\" />",

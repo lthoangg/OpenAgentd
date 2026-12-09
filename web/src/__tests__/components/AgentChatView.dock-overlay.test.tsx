@@ -65,20 +65,20 @@ const transcriptInert = () => screen.getByRole('button', { name: 'Transcript con
 const composerInert = () => screen.getByRole('textbox', { name: 'Message input', hidden: true }).closest('[inert]') !== null
 
 describe('Review panel over the chat', () => {
-  it('leaves transcript and composer alone beside a wide chat', async () => {
+  it('leaves transcript and composer alone beside a wide session', async () => {
     await openDock()
     expect(transcriptInert()).toBe(false)
     expect(composerInert()).toBe(false)
   })
 
-  it('covers the whole chat over a narrow chat, composer included', async () => {
+  it('covers the whole session over a narrow session, composer included', async () => {
     centerWidth = 600
     await openDock()
     expect(transcriptInert()).toBe(true)
     expect(composerInert()).toBe(true)
   })
 
-  it('covers the whole chat when maximized', async () => {
+  it('covers the whole session when maximized', async () => {
     centerWidth = 600
     await openDock()
     await act(async () => { useLayoutStore.setState({ dockMaximized: true }) })

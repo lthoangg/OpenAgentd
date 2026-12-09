@@ -103,7 +103,7 @@ describe('AgentChatView /btw from the composer', () => {
     expect(sentMessages).toEqual([])
   })
 
-  it('sends anything else as a chat message', async () => {
+  it('sends anything else as a session message', async () => {
     render(<AgentChatView sessionId="test-session" workspace="/repo/project" />)
     submit('hello team')
     await waitFor(() => expect(sentMessages).toEqual(['hello team']))

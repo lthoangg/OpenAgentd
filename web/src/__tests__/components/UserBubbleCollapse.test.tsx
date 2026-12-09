@@ -650,7 +650,7 @@ describe("AgentView — UserBubble folds by rendered lines", () => {
   it("folds when the bubble narrows past 8 lines and unfolds when it widens again", async () => {
     const { act } = await import("@testing-library/react")
     height = 5 * LINE
-    const prompt = "a fairly long single paragraph prompt that wraps to a few lines in a wide chat and to many more once the sidebar and the dock are both open"
+    const prompt = "a fairly long single paragraph prompt that wraps to a few lines in a wide session and to many more once the sidebar and the dock are both open"
     renderView([{ id: "1", type: "user", content: prompt }])
     expect(document.querySelector("p[data-collapsed]")).toBeNull()
 
@@ -663,7 +663,7 @@ describe("AgentView — UserBubble folds by rendered lines", () => {
     expect(document.querySelector("p[data-collapsed]")).toBeNull()
   })
 
-  it("ignores a zero-width reading from a hidden chat column", async () => {
+  it("ignores a zero-width reading from a hidden session column", async () => {
     const { act } = await import("@testing-library/react")
     height = 3 * LINE
     renderView([{ id: "1", type: "user", content: "Reply with exactly: purple elephant, then list the three files you changed and say which test covers each of them" }])

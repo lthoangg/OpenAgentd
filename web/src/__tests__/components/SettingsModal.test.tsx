@@ -271,7 +271,7 @@ describe('SettingsModal — nav search and groups', () => {
     const nav = screen.getByRole('navigation', { name: 'Settings categories' })
     const names = (group: HTMLElement) => within(group).getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)
     expect(names(within(nav).getByRole('group', { name: 'Agent' })))
-      .toEqual(['Models & keys', 'Tools', 'Web search', 'Memory', 'Chats', 'Workspaces'])
+      .toEqual(['Models & keys', 'Tools', 'Web search', 'Memory', 'Sessions', 'Workspaces'])
     // Plugins shows only when the server has them; this one advertises nothing.
     expect(names(within(nav).getByRole('group', { name: 'Extensions' }))).toEqual(['Skills', 'Connectors'])
     for (const heading of ['General', 'Agent', 'Remote control', 'Extensions']) {
@@ -282,7 +282,7 @@ describe('SettingsModal — nav search and groups', () => {
     }
     // About sits under the group, in none.
     expect(within(nav).getByRole('button', { name: 'About' }).closest('[role=group]')).toBeNull()
-    for (const old of ['Agent', 'Sessions', 'Blocked files', 'Secrets', 'Desktop']) {
+    for (const old of ['Agent', 'Blocked files', 'Secrets', 'Desktop']) {
       expect(within(nav).queryByRole('button', { name: old })).toBeNull()
     }
   })
@@ -448,7 +448,7 @@ describe('SettingsModal — Remote control', () => {
     }
     expect(first('providers')).toContain('Models & keys')
     expect(first('mcp')).toContain('Connectors')
-    expect(first('retention')).toContain('Chats')
+    expect(first('retention')).toContain('Sessions')
     expect(first('server')).toContain('Local servers')
     expect(first('computers')).toContain('Local servers')
     expect(first('switch computer')).toContain('Local servers')

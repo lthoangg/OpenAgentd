@@ -430,7 +430,7 @@ describe('SessionMcpServers', () => {
 
     const github = await waitFor(() => row('^github$'))
     expect((within(github).getByRole('switch') as HTMLButtonElement).disabled).toBe(false)
-    expect(within(github).getByRole('switch').getAttribute('title')).toBe('On or off for every chat')
+    expect(within(github).getByRole('switch').getAttribute('title')).toBe('On or off for every session')
   })
 
   it('flags a server the agent declares but mcp.json does not define', async () => {

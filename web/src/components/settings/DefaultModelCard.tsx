@@ -60,7 +60,7 @@ export function DefaultModelCard() {
   return (
     <PanelSection
       title="Default model"
-      description="New chats start with this. The model picker in a chat changes it for that chat only."
+      description="New sessions start with this. The model picker in a chat changes it for that session only."
       flush
     >
       {settings.isLoading ? (

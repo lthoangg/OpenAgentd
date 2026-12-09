@@ -57,7 +57,7 @@ afterEach(() => {
 })
 
 describe('reconciling after the connection dropped', () => {
-  it('leaves a chat stream that reattached and delivered since the drop', async () => {
+  it('leaves a session stream that reattached and delivered since the drop', async () => {
     useAgentStore.getState().connectStream()
     deliver(0)
     const droppedAt = Date.now()
@@ -71,7 +71,7 @@ describe('reconciling after the connection dropped', () => {
     expect(live.signal.aborted).toBe(false)
   })
 
-  it('reattaches a chat stream that has delivered nothing since the drop', async () => {
+  it('reattaches a session stream that has delivered nothing since the drop', async () => {
     useAgentStore.getState().connectStream()
     deliver(0)
     const droppedAt = Date.now() + 1

@@ -70,7 +70,7 @@ the last (or only) question (unanswered questions go out as skipped, the
 caption says how many) and keys 1–9 for its options. A plain question says
 beside its caption that it "Expires after 4 minutes without a reply";
 once it has, the card reads "Expired without a reply" and still lists the
-question (what then happens is Settings → Chats → Questions). A
+question (what then happens is Settings → Sessions → Questions). A
 confirmation or a plan review shows no expiry. A plan review is the
 exception: its card shows the outcome and **Open plan**; while the review is
 open it is one line (**Needs you · plan rev N**, and **Open plan** only while

@@ -75,7 +75,7 @@ describe('postAgentChat', () => {
     await expect(postAgentChat('hello', null, false, '/repo/app')).rejects.toThrow('message is required when interrupt=false.')
   })
 
-  it('sends workspace with the chat form', async () => {
+  it('sends workspace with the session form', async () => {
     const sent = recordFetch(() => new Response(JSON.stringify({ status: 'accepted', session_id: 'sid' })))
 
     await postAgentChat('hello', null, false, '/repo/app')

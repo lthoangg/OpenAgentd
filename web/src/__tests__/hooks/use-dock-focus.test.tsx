@@ -33,7 +33,7 @@ describe('isFocusStranded', () => {
 })
 
 describe('useClaimStrandedFocus', () => {
-  it('moves focus stranded in the covered chat to the target', () => {
+  it('moves focus stranded in the covered session to the target', () => {
     const { rerender } = render(<ClaimHarness active={false} />)
     screen.getByRole('textbox', { name: 'Composer' }).focus()
     rerender(<ClaimHarness active />)
@@ -104,7 +104,7 @@ describe('useReturnFocusFromDock', () => {
     expect(onReturn).toHaveBeenCalledTimes(1)
   })
 
-  it('only rescues stranded focus when the dock stops covering the chat but stays open', () => {
+  it('only rescues stranded focus when the dock stops covering the session but stays open', () => {
     const onReturn = mock(() => {})
     const { rerender } = render(<ReturnHarness open covered onReturn={onReturn} />)
     screen.getByRole('button', { name: 'Dock tab' }).focus()

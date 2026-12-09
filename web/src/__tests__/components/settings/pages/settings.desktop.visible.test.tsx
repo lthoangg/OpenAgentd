@@ -23,11 +23,11 @@ function generalRows(): string[] {
 describe('the Desktop app page', () => {
   it('is listed under General in the desktop app', () => {
     shell = true
-    expect(generalRows()).toEqual(['Appearance', 'Chat', 'Desktop app'])
+    expect(generalRows()).toEqual(['Appearance', 'Session view', 'Desktop app'])
   })
 
   it('is not listed in a browser', () => {
     shell = false
-    expect(generalRows()).toEqual(['Appearance', 'Chat'])
+    expect(generalRows()).toEqual(['Appearance', 'Session view'])
   })
 })

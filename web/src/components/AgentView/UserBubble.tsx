@@ -170,7 +170,7 @@ function SentFromChip({ source, onOpenSession }: { source: SentFrom; onOpenSessi
     <SourceChip
       label={label}
       title={`Sent by the agent in ${source.workspace || source.workspaceName}${source.reply ? '; its final answer goes back there' : ''}`}
-      ariaLabel={`Open the sending chat in ${source.workspaceName}`}
+      ariaLabel={`Open the sending session in ${source.workspaceName}`}
       onOpen={onOpenSession ? () => onOpenSession(source.sessionId, source.workspace) : undefined}
       dataAttr="data-sent-from"
     />
@@ -485,7 +485,7 @@ export const UserBubble = memo(function UserBubble({ content, timestamp, attachm
         onClick={() => onOpenSession(reply.sessionId, reply.workspace)}
         className={cn(chipClass({ mono: true }), 'touch-hit relative transition-colors hover:bg-(--color-fill-key-hover) hover:text-(--color-text)')}
         title={reply.workspace}
-        aria-label={`Open the replying chat in ${reply.workspaceName}`}
+        aria-label={`Open the replying session in ${reply.workspaceName}`}
       >
         {fromAgent}
       </button>

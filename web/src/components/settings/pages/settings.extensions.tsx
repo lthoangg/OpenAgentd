@@ -54,7 +54,7 @@ const PAGE: Record<ExtensionKind, { title: string; noun: string; icon: LucideIco
     icon: Sparkles,
     description: (
       <>
-        Instructions the agent loads when a task needs them. To add one, ask in any chat:
+        Instructions the agent loads when a task needs them. To add one, ask in any session:
         &ldquo;Install the skill at github.com/…&rdquo;, &ldquo;Make a /review command&rdquo;. It appears here when it is ready.
       </>
     ),
@@ -65,7 +65,7 @@ const PAGE: Record<ExtensionKind, { title: string; noun: string; icon: LucideIco
     icon: Plug,
     description: (
       <>
-        Outside tools and services the agent can use. To add one, ask in any chat:
+        Outside tools and services the agent can use. To add one, ask in any session:
         &ldquo;Add the GitHub connector&rdquo;. It appears here when it is ready.
       </>
     ),
@@ -176,7 +176,7 @@ export function ExtensionsSettingsPage({
             className="py-6"
             icon={page.icon}
             title={`No ${page.noun} yet`}
-            body="Ask for one in any chat; it shows here when it is ready."
+            body="Ask for one in any session; it shows here when it is ready."
           />
         </SectionCard>
       ) : (

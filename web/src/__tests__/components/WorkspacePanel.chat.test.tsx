@@ -65,7 +65,7 @@ async function renderPanel(chatWorkspace: boolean, { openGit = false, sessionId 
 const launcherRow = (name: string) => screen.queryByRole('button', { name: new RegExp(`^${name}( \\(|$)`) })
 
 describe('WorkspacePanel chat workspace', () => {
-  it('never offers Git or probes git for a chat root, even when asked to open it', async () => {
+  it('never offers Git or probes git for a session root, even when asked to open it', async () => {
     await renderPanel(true, { openGit: true })
 
     expect(screen.queryByRole('button', { name: 'Changes' })).toBeNull()
@@ -96,7 +96,7 @@ describe('WorkspacePanel chat workspace', () => {
     expect(launcherRow('Changes')).toBeTruthy()
   })
 
-  it('offers Git again when the open dock moves from Chat to a project', async () => {
+  it('offers Git again when the open dock moves from Session to a project', async () => {
     // The dock stays open across workspace switches, so the same panel
     // instance receives the new workspace.
     const { WorkspacePanel } = await import('@/components/WorkspacePanel')
@@ -119,7 +119,7 @@ describe('WorkspacePanel chat workspace', () => {
   })
 })
 
-/** Where you are decides: a folder without Git gets no Git view, as Chat does. */
+/** Where you are decides: a folder without Git gets no Git view, as Session does. */
 describe('WorkspacePanel in a folder without Git', () => {
   it('offers no Changes row and leads with what it can show: files, preview, terminal', async () => {
     workspaceIsGit = false

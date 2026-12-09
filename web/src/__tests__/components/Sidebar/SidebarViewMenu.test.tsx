@@ -37,13 +37,13 @@ describe('SidebarSectionHeader', () => {
 
   it('has no New session button: sessions start from a folder, ⌘N or the palette', () => {
     renderHeader('project')
-    expect(screen.queryByRole('button', { name: 'New chat' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'New session' })).toBeNull()
   })
 
-  it('names a flat view Chats, with no Collapse all', async () => {
+  it('names a flat view Sessions, with no Collapse all', async () => {
     const user = userEvent.setup()
     renderHeader('date')
-    expect(screen.getByText('Chats')).toBeTruthy()
+    expect(screen.getByText('Sessions')).toBeTruthy()
     await user.click(screen.getByRole('button', { name: 'View options' }))
     expect(screen.queryByRole('menuitem', { name: 'Collapse all workspaces' })).toBeNull()
   })

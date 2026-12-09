@@ -31,7 +31,7 @@ and closes with its ×; reopening brings back its tabs.
   back over the chat.
 - Below 1024 px: one panel at a time. The canvas slides over the chat; the
   sidebar slides in from the left.
-- Phone: Computers › Chats › Chat › Canvas, one screen each
+- Phone: Computers › Sessions › Session › Canvas, one screen each
   ([`phone.md`](phone.md)).
 
 ## Stage colour roles
@@ -95,7 +95,7 @@ dialogs, toasts, with a shadow). Motion keeps today's tokens
 - Icons only on buttons that have no words: the sidebar header, +, send,
   Settings, close, the fold chevron, Copy. Tabs, menus, tool steps, the mode
   chip, file headers and file lists are text only.
-- Words: **Build** and **Plan** for the modes; **chat**; **canvas** for the right
+- Words: **Build** and **Plan** for the modes; **session** (changed back from chat); **canvas** for the right
   panel; **Automations**; **Usage**.
 - No em-dashes or en-dashes in UI text.
 
@@ -125,7 +125,7 @@ sizes of at least 44 on a phone) stays as today.
 
 ## Stage keys
 
-Seven keys to learn: ⌘K everything, ⌘J next chat that needs you, ⌘↵ say yes
+Seven keys to learn: ⌘K everything, ⌘J next session that needs you, ⌘↵ say yes
 (⌘⇧↵ approve and keep going; Stop and send while a run goes), esc esc stop (the
 first esc shows "esc again to stop" for two seconds), ⇧Tab Build or Plan, ⌘B
 sidebar, ⌘1 to ⌘9 canvas tabs. Removed with split panes and the Tasks popover:

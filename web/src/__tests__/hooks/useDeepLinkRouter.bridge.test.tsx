@@ -180,7 +180,7 @@ describe('useDeepLinkRouter Tauri deep-link bridge', () => {
     expect(startNewSession).not.toHaveBeenCalled()
   })
 
-  it('asks the chat view to open the scheduler on the linked task', async () => {
+  it('asks the session view to open the scheduler on the linked task', async () => {
     getCurrent.mockImplementation(() => Promise.resolve(['openagentd://scheduler?task=task-7']))
 
     render(<DeepLinkRouter />)

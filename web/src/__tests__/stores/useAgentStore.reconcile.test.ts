@@ -678,7 +678,7 @@ describe('reconcileTurnTail', () => {
 })
 
 describe('mid-turn loadSession reconciliation', () => {
-  /** What the chat area actually renders for an agent: confirmed rows + live tail. */
+  /** What the session area actually renders for an agent: confirmed rows + live tail. */
   const rendered = (agent = 'lead') => {
     const stream = useAgentStore.getState().agentStreams[agent]
     return [...stream.blocks, ...stream.currentBlocks].map((b) => b.content)
@@ -1135,7 +1135,7 @@ describe('queued messages mid-turn injection and reconciliation', () => {
     expect(pending.map((m) => m.id)).toEqual(['q-msg'])
   })
 
-  it('loads correct chat history when switching between subsession and lead session', async () => {
+  it('loads correct session history when switching between subsession and lead session', async () => {
     // 1. Load subagent session
     mockSessionHistory.mockImplementationOnce(() => Promise.resolve({
       lead: {

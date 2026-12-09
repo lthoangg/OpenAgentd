@@ -57,7 +57,7 @@ describe('OverlayHeader', () => {
     expect(onBack).toHaveBeenCalledTimes(1)
   })
 
-  test("takes the window drag's handlers on its strip, as the chat header does", () => {
+  test("takes the window drag's handlers on its strip, as the session header does", () => {
     const startDrag = mock(() => {})
     render(<OverlayHeader title="Settings" onClose={() => {}} dragHandlers={{ onMouseDown: startDrag }} />)
     fireEvent.mouseDown(screen.getByRole('heading', { name: 'Settings' }).closest('header')!)

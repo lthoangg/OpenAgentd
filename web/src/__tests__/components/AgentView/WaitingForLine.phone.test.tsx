@@ -20,7 +20,7 @@ describe('WaitingForLine on a phone', () => {
     })
     render(<QueryClientProvider client={client}><WaitingForLine sessionId="lead-1" /></QueryClientProvider>)
     expect(document.querySelector('[data-waiting-sheet]')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: /^Waiting for 1 chat/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Waiting for 1 session/ }))
     const sheet = document.querySelector('[data-waiting-sheet]')
     expect(sheet?.textContent).toContain('Port the settings tests')
   })

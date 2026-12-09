@@ -285,8 +285,8 @@ export function AccountComputerRows({
             >
               {inUse ? (
                 openChats ? (
-                  <Button type="button" variant="secondary" size="sm" aria-label={`Open chats on ${computer.label}`} onClick={onOpenSessions} data-open-in-use="">
-                    Chats
+                  <Button type="button" variant="secondary" size="sm" aria-label={`Open sessions on ${computer.label}`} onClick={onOpenSessions} data-open-in-use="">
+                    Sessions
                     <ChevronRight size={ICON_SIZE_INLINE} aria-hidden="true" />
                   </Button>
                 ) : (

@@ -82,7 +82,7 @@ export function TeamRow({ handle, status, running = false, sessionId, workspace,
     <button
       type="button"
       data-subagent-row=""
-      aria-label={`Open ${handle} chat${view ? `, ${view.label}` : ''}`}
+      aria-label={`Open ${handle} session${view ? `, ${view.label}` : ''}`}
       onClick={() => openTeamSession(sessionId, workspace)}
       className={cn(listRowClass(), 'cursor-pointer', className)}
     >

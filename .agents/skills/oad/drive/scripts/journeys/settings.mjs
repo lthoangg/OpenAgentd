@@ -6,7 +6,7 @@
 import { mkdirSync } from "node:fs"
 
 const SHOTS = process.env.STAGE_SHOTS
-const PAGES = ["Appearance", "Chat", "Models & keys", "Tools", "Web search", "Memory", "Chats", "Workspaces", "Local servers", "Skills", "Connectors", "About"]
+const PAGES = ["Appearance", "Session view", "Models & keys", "Tools", "Web search", "Memory", "Sessions", "Workspaces", "Local servers", "Skills", "Connectors", "About"]
 const HEADINGS = ["General", "Agent", "Remote control", "Extensions"]
 
 export default async function settings({ page, expect, step, open, phone }) {
@@ -51,11 +51,11 @@ export default async function settings({ page, expect, step, open, phone }) {
     })
   }
 
-  await step("Skills: its own page with no filter, and adding is done in chat", async () => {
+  await step("Skills: its own page with no filter, and adding is done by asking in a session", async () => {
     await pageRow("Skills").click()
     await expect(dialog.getByRole("heading", { name: "Skills", level: 1 })).toBeVisible()
     await expect(dialog.getByRole("radiogroup", { name: "Show" })).toHaveCount(0)
-    await expect(dialog.getByText(/To add one, ask in any chat/)).toBeVisible()
+    await expect(dialog.getByText(/To add one, ask in any session/)).toBeVisible()
     await shot("skills")
   })
 

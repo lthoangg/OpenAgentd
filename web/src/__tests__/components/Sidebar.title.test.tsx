@@ -17,8 +17,8 @@ import { normalizeWorkspaceInput, workspaceLabel } from "@/utils/workspace"
 
 describe("Sidebar: title animation logic", () => {
   it("uses the title as animation key when present", () => {
-    const session = { title: "My Chat" }
-    expect(session.title ?? "untitled").toBe("My Chat")
+    const session = { title: "My Session" }
+    expect(session.title ?? "untitled").toBe("My Session")
   })
 
   it("falls back to untitled animation key when title is null", () => {

@@ -45,7 +45,7 @@ export function SideQuestionsTabView({ sessionId, active }: SideQuestionsTabView
   }, [newestKey, newestQuestion])
 
   if (!sessionId) {
-    return <EmptyState icon={MessageCircleQuestion} title="No chat yet" body="Start a conversation, then ask a side question with /btw." />
+    return <EmptyState icon={MessageCircleQuestion} title="No session yet" body="Start a conversation, then ask a side question with /btw." />
   }
   const store = useBtwStore.getState()
 

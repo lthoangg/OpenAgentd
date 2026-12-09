@@ -66,7 +66,7 @@ mock.module('@/components/composer/ContextMeter', () => ({
     <div data-testid="context-meter" data-props={Object.keys(props).sort().join(',')} data-cost={typeof props.sessionCostUsd === 'number' ? props.sessionCostUsd.toFixed(2) : undefined} />
   ),
 }))
-/** The composer's ``onHistoryRecall``, as the mounted chat view passed it. */
+/** The composer's ``onHistoryRecall``, as the mounted session view passed it. */
 let recall: ((prompt: string | null) => void) | undefined
 
 mock.module('@/components/composer/Composer', () => ({

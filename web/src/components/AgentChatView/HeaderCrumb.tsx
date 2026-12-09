@@ -59,7 +59,7 @@ function useRepoPart(workspace: string, checkoutName: string | null | undefined,
 }
 
 function ParentLink({ title, onOpen }: { title: string; onOpen?: () => void }) {
-  const label = `Open ${title}, which started this chat`
+  const label = `Open ${title}, which started this session`
   return onOpen ? (
     <button
       type="button"
@@ -93,7 +93,7 @@ export function HeaderCrumb({
   const parent = useQuery({ ...sessionDetailQueryOptions(parentSessionId ?? ''), enabled: Boolean(parentSessionId) && !sentFrom }).data
   const parentTitle = sentFrom
     ? sentFrom.title?.trim() || `the agent in ${workspaceLabel(sentFrom.workspace)}`
-    : parentSessionId ? parent?.title?.trim() || 'the chat that started it' : null
+    : parentSessionId ? parent?.title?.trim() || 'the session that started it' : null
   const openParent = sentFrom
     ? onOpenSession && (() => onOpenSession(sentFrom.session_id, sentFrom.workspace))
     : onOpenParent

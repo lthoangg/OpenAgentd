@@ -69,8 +69,8 @@ export function TraceView({
         icon={SearchX}
         title="Trace not found"
         body={days < 90
-          ? `It isn't in the last ${days === 1 ? '24 hours' : `${days} days`}. It may be older, or already removed by Settings → Chats.`
-          : 'It may have been removed by Settings → Chats.'}
+          ? `It isn't in the last ${days === 1 ? '24 hours' : `${days} days`}. It may be older, or already removed by Settings → Sessions.`
+          : 'It may have been removed by Settings → Sessions.'}
         action={days < 90 && (
           <Button size="sm" variant="secondary" onClick={() => setDays(90)}>
             Search the last 90 days
@@ -97,7 +97,7 @@ export function TraceView({
             </span>
             {summary.sessionId && onOpenSession && (
               <Button size="sm" variant="secondary" onClick={() => onOpenSession(summary.sessionId!)}>
-                Open chat
+                Open session
               </Button>
             )}
           </div>

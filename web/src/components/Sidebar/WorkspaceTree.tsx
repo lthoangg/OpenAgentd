@@ -188,14 +188,14 @@ export function WorkspaceTree({
 
       {!noChatsOnPhone && sourceWorkspaces.map((path) => {
         // Chat is pinned and not a repository: no worktrees, no rename, no
-        // removal — only the expand toggle and "New chat" apply.
+        // removal — only the expand toggle and "New session" apply.
         const sourceIsChat = isChatPath(path)
         const sourceLabel = sourceIsChat ? (chatWorkspace?.name ?? path) : workspaceLabel(path)
         const sourceGroups = sourceIsChat ? NO_GROUPS : groupsOf(path)
         const checkouts = repositoryCheckouts(path, workspaceByPath.get(path), removedWorktreePaths, checkoutFilter[path])
         const { worktrees, selectedWorktree } = checkouts
         const allCheckoutPaths = [path, ...worktrees.map((item) => item.path)]
-        // "New chat" starts where the list points: the selected checkout.
+        // "New session" starts where the list points: the selected checkout.
         const sessionTarget = checkouts.selected ?? path
         const sourceIsActive = path === activeWorkspace || path === activeWorktreeSource
         const sourceIsExpanded = expandedWorkspaces.has(path)
@@ -237,7 +237,7 @@ export function WorkspaceTree({
           return (
             <div key={path} className="relative mt-1" data-sidebar-workspace-group="" data-hide-when-empty="">
               {/* The group's heading: the name is the way to its actions
-                  (New chat here, worktrees, Hide), a tap or a hold, as rows
+                  (New session here, worktrees, Hide), a tap or a hold, as rows
                   on a phone have no ⋯. Lined up with the other headings. */}
               <div className="flex h-(--spacing-list-row) items-center gap-1 pr-3">
                 <h3 className="flex h-full min-w-0 flex-1">
@@ -401,13 +401,13 @@ export function WorkspaceTree({
                       // Like session rows, the actions take no room at rest,
                       // so the folder name keeps the whole row.
                       className={`ml-1 ${ROW_ACTION} ${mobileLongPressActions ? 'hidden' : rowActionsReveal('')}`}
-                      aria-label={selectedWorktree ? `New chat in worktree ${selectedWorktree.name}` : `New chat in ${sourceLabel}`}
+                      aria-label={selectedWorktree ? `New session in worktree ${selectedWorktree.name}` : `New session in ${sourceLabel}`}
                     >
                       <Plus size={12} aria-hidden="true" />
                     </button>
                   }
                 />
-                <TooltipContent>{selectedWorktree ? `New chat in ${selectedWorktree.name}` : 'New chat'}</TooltipContent>
+                <TooltipContent>{selectedWorktree ? `New session in ${selectedWorktree.name}` : 'New session'}</TooltipContent>
               </Tooltip>
               {sourceIsChat ? (
                 // Chat has no actions menu; hold its slot so the + lines up
@@ -479,12 +479,12 @@ export function WorkspaceTree({
         <EmptyState
           compact
           icon={MessageCircle}
-          title="No chats yet"
+          title="No sessions yet"
           body="Start one and it shows here."
           className="px-3 py-3"
           action={(
             <Button type="button" size="sm" onClick={() => { newSessionIn(chatWorkspace?.path ?? sourceWorkspaces[0]) }}>
-              Start a chat
+              Start a session
             </Button>
           )}
         />

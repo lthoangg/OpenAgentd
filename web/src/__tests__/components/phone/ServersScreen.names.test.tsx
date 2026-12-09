@@ -106,7 +106,7 @@ const rowOf = (name: string) => {
   if (!row) throw new Error(`no row titled ${name}`)
   return row
 }
-/** Details of a computer: under its row's ⋯ (the row's own action is Use, or Chats on the one in use). */
+/** Details of a computer: under its row's ⋯ (the row's own action is Use, or Sessions on the one in use). */
 const openDetails = async (name: string) => {
   fireEvent.click(await screen.findByRole('button', { name: `More actions for ${name}` }))
   fireEvent.click(await screen.findByRole('menuitem', { name: 'Details' }))

@@ -97,7 +97,7 @@ export function CommandTabView({ sessionId, number, title, workspace, active }: 
 
   let body: React.ReactNode
   if (out.missing) {
-    body = <p className="p-4 text-xs text-(--color-text-muted)">This command is not part of the chat any more.</p>
+    body = <p className="p-4 text-xs text-(--color-text-muted)">This command is not part of the session any more.</p>
   } else if (!info && out.error) {
     body = <div className="flex h-full items-center justify-center"><LoadError message="Couldn't load the command's output." onRetry={out.refresh} className="m-3" /></div>
   } else if (!info) {

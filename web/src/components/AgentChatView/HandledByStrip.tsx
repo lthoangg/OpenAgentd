@@ -34,7 +34,7 @@ function ParentStrip({ parentSessionId, onOpenParent }: { parentSessionId: strin
   // session the user just came from).
   const parent = useQuery(sessionDetailQueryOptions(parentSessionId)).data
   const title = parent?.title?.trim() || null
-  const label = title ?? 'the chat that started it'
+  const label = title ?? 'the session that started it'
   return (
     <div role="status" data-handled-by={parentSessionId} className={STRIP_CLASS}>
       {/* The title gives way, not "Started by": a button does not truncate inside a truncating span. */}
@@ -43,7 +43,7 @@ function ParentStrip({ parentSessionId, onOpenParent }: { parentSessionId: strin
         <button
           type="button"
           onClick={onOpenParent}
-          aria-label={title ? `Open the chat that started this: ${title}` : 'Open the chat that started this'}
+          aria-label={title ? `Open the session that started this: ${title}` : 'Open the session that started this'}
           title={title ?? undefined}
           className={`${LINK_CLASS} min-w-0 truncate`}
         >
@@ -68,7 +68,7 @@ export function HandledByStrip({ sentFrom, parentSessionId = null, onOpenSession
         <button
           type="button"
           onClick={() => onOpenSession(sentFrom.session_id, sentFrom.workspace)}
-          aria-label={`Open the chat handling this, in ${name}`}
+          aria-label={`Open the session handling this, in ${name}`}
           title={sentFrom.title ? `"${sentFrom.title}" in ${sentFrom.workspace}` : sentFrom.workspace}
           className={LINK_CLASS}
         >

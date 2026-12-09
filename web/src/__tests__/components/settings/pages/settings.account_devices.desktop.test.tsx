@@ -181,7 +181,7 @@ describe('the account’s computers on the desktop', () => {
     expect(linux.hasAttribute('data-in-use')).toBe(true)
     expect(await within(linux).findByText('Through your account')).toBeTruthy()
     expect(ran('cloud_link_route').at(-1)?.args).toEqual({ deviceId: 'dev-linux' })
-    expect(within(linux).getByRole('button', { name: 'Open chats on Linux · 9C02 E1B7' })).toBeTruthy()
+    expect(within(linux).getByRole('button', { name: 'Open sessions on Linux · 9C02 E1B7' })).toBeTruthy()
     const windows = rowOf('Windows · 1111 2222')
     expect(within(windows).getByText("Can't reach · from your account")).toBeTruthy()
     expect(within(windows).getByRole('button', { name: 'Use Windows · 1111 2222' })).toBeTruthy()

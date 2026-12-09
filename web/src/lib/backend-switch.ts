@@ -114,7 +114,7 @@ export async function landOnSwitchedBackend(): Promise<'started' | 'reloading'> 
 /** What the switching screen calls the builtin sidecar. */
 export const BUILTIN_SWITCH_TARGET: BackendSwitchTarget = {
   name: 'this computer',
-  detail: "Running chats continue once it's up.",
+  detail: "Running sessions continue once it's up.",
 }
 
 function serverLabel(name: string, baseUrl: string): string {

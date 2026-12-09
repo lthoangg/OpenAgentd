@@ -161,9 +161,9 @@ export function FilterBar({
 
       {session !== null && (
         <span className="flex h-7 max-w-64 shrink-0 items-center gap-1 rounded-control bg-(--bg-key) pr-0.5 pl-2 text-xs text-(--color-text) pointer-coarse:min-h-9">
-          <span className="text-(--color-text-muted)">Chat</span>
-          {sessionLabel ? <span className="min-w-0 truncate">{sessionLabel}</span> : <Skeleton role="status" aria-label="Loading the chat's title" tone="filled" className="h-3 w-20" />}
-          <IconButton label="Remove chat filter" size="xs" onClick={() => onSessionChange(null)}>
+          <span className="text-(--color-text-muted)">Session</span>
+          {sessionLabel ? <span className="min-w-0 truncate">{sessionLabel}</span> : <Skeleton role="status" aria-label="Loading the session's title" tone="filled" className="h-3 w-20" />}
+          <IconButton label="Remove session filter" size="xs" onClick={() => onSessionChange(null)}>
             <X aria-hidden="true" />
           </IconButton>
         </span>

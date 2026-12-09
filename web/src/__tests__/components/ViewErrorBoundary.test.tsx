@@ -67,7 +67,7 @@ describe('ViewErrorBoundary', () => {
     quiet.mockRestore()
   })
 
-  it('wraps the chat column and the Review panel, reset by the session', () => {
+  it('wraps the session column and the Review panel, reset by the session', () => {
     const view = readFileSync(fileURLToPath(new URL('../../components/AgentChatView/index.tsx', import.meta.url)), 'utf8')
     expect(view).toMatch(/<ViewErrorBoundary resetKey=\{sessionIdState\}>/)
   })

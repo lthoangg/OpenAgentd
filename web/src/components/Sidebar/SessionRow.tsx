@@ -306,7 +306,7 @@ function SessionRowView({
   const isLinkedExpanded = isLinkedCurrent || (linkedOverride ?? false)
   const linkedWaiting = linked.some((s) => sessionActivity(s) === 'needs_input')
   const linkedWorking = linked.some(sessionWorking)
-  const linkedToggleLabel = `${isLinkedExpanded ? 'Collapse' : 'Expand'} ${linked.length} ${linked.length === 1 ? 'chat' : 'chats'} in other workspaces`
+  const linkedToggleLabel = `${isLinkedExpanded ? 'Collapse' : 'Expand'} ${linked.length} ${linked.length === 1 ? 'session' : 'sessions'} in other workspaces`
   const sentFrom = session.sent_from ?? null
   const sentFromName = sentFrom ? workspaceLabel(sentFrom.workspace) : null
   const selectLinked = (target: SessionResponse, event: React.MouseEvent) => onSessionSelect(target, target.workspace ?? path, event)
@@ -342,7 +342,7 @@ function SessionRowView({
             <SessionStatusMark status={status} />
             <InlineTitleInput
               initial={session.title || ''}
-              label="Chat title"
+              label="Session title"
               onSubmit={(title) => onSessionRename(session, title)}
               onCancel={onSessionRenameCancel}
               className="h-6 flex-1"
@@ -429,7 +429,7 @@ function SessionRowView({
             mark={!isLinkedExpanded && (linkedWaiting || linkedWorking) ? (
               <SessionStatusMark
                 status={linkedWaiting ? 'needs_input' : 'running'}
-                label={linkedWaiting ? 'A chat in another workspace needs you' : 'A chat in another workspace is running'}
+                label={linkedWaiting ? 'A session in another workspace needs you' : 'A session in another workspace is running'}
               />
             ) : undefined}
             onClick={(e) => {
@@ -477,7 +477,7 @@ function SessionRowView({
               )
             }}
             className="ml-1 inline-flex min-w-8 max-w-24 shrink-2 items-center gap-0.5 rounded-md font-mono text-meta text-(--color-text-muted) hover:text-(--color-text)"
-            aria-label={`Open the chat that sent this, in ${sentFromName}`}
+            aria-label={`Open the session that sent this, in ${sentFromName}`}
             title={`Sent from ${sentFrom.title ? `"${sentFrom.title}" in ` : ''}${sentFromName}`}
           >
             <span className="truncate">{sentFromName}</span>
@@ -660,7 +660,7 @@ const SKELETON_TITLE_WIDTHS = ['w-3/4', 'w-1/2', 'w-2/3']
  */
 export function SessionRowsSkeleton({ rows = 3 }: { rows?: number }) {
   return (
-    <div role="status" aria-label="Loading chats" data-session-skeleton className="oa-fade-in-late space-y-px">
+    <div role="status" aria-label="Loading sessions" data-session-skeleton className="oa-fade-in-late space-y-px">
       {Array.from({ length: rows }, (_, index) => (
         <div key={index} aria-hidden="true" className="flex h-(--spacing-list-row) items-center gap-1.5 px-1.5">
           <span className="flex size-3 shrink-0 items-center justify-center">
@@ -685,7 +685,7 @@ export function DraftSessionRow({ label = null }: { label?: string | null }) {
       className={`${LIST_ROW_GEOMETRY} ${listRowSurface(true)} ${listRowText(true)}`}
     >
       <span className="size-3 shrink-0" aria-hidden="true" />
-      <span className="min-w-0 flex-1 truncate">New chat</span>
+      <span className="min-w-0 flex-1 truncate">New session</span>
       {label && <span className="max-w-[40%] shrink-0 truncate font-mono text-meta text-(--color-text-muted)">{label}</span>}
     </div>
   )

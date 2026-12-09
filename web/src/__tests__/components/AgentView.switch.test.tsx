@@ -84,7 +84,7 @@ describe("AgentView — switching sessions", () => {
     expect(hold(container)?.getAttribute("data-session-hold")).toBe("recent")
   })
 
-  it("does not hold anything for a new chat", () => {
+  it("does not hold anything for a new session", () => {
     useAgentStore.setState({ sessionId: "a", historyLoad: { kind: "loaded" as const } })
     const { rerender } = render(view(A))
     act(() => {

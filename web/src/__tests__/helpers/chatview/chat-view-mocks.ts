@@ -94,7 +94,7 @@ export function mockChatViewModules(overrides: Record<string, Factory> = {}, { r
   }
 }
 
-/** The agent store an idle chat view reads, with `extra` fields added or replaced. */
+/** The agent store an idle session view reads, with `extra` fields added or replaced. */
 export function chatAgentState<E extends object = object>(extra?: E) {
   const base = {
     connectStream: () => null,

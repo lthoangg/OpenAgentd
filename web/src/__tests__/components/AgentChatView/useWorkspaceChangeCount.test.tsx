@@ -23,7 +23,7 @@ function setup(status: object, changes?: object) {
 }
 
 describe('useWorkspaceChangeCount', () => {
-  it("is the Changes tab's total in a git workspace, and nothing in Chat or outside git", () => {
+  it("is the Changes tab's total in a git workspace, and nothing in Session or outside git", () => {
     const { wrapper } = setup({ is_git_repo: true, branch: 'main' }, { workspace: WS, is_git_repo: true, files: [], total: 4, truncated: false })
     expect(renderHook(() => useWorkspaceChangeCount(WS, false), { wrapper }).result.current).toBe(4)
     expect(renderHook(() => useWorkspaceChangeCount(WS, true), { wrapper }).result.current).toBeNull()

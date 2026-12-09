@@ -43,7 +43,7 @@ describe('turn_ended', () => {
     expect([...live.cacheInvalidations, ...idle.cacheInvalidations]).toEqual([])
   })
 
-  it('names no workspace for a chat without one', () => {
+  it('names no workspace for a session without one', () => {
     const draft = draftOf(true, null)
     applyRun(draft, { type: 'end' })
     expect(draft.cacheInvalidations).toEqual([TURN_ENDED(null)])
@@ -59,7 +59,7 @@ describe('turn_ended', () => {
     ])
   })
 
-  it('reads again only the accounts when the chat has no workspace', () => {
+  it('reads again only the accounts when the session has no workspace', () => {
     const invalidateQueries = mock(() => Promise.resolve())
     const client = { invalidateQueries, setQueryData: mock(), setQueriesData: mock() }
     applyCacheInvalidations(client as never, [{ kind: 'turn_ended', workspace: null }])

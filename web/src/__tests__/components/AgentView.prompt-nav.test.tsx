@@ -122,7 +122,7 @@ describe('AgentView — prompt navigation', () => {
     expect(useTranscriptFollowStore.getState().showPrompt).toBeNull()
   })
 
-  it('steps between prompts without a keyboard, for the mobile chat actions, while mounted', () => {
+  it('steps between prompts without a keyboard, for the mobile session actions, while mounted', () => {
     const { container, unmount } = render(<AgentView blocks={BLOCKS} currentBlocks={[]} isWorking={false} />)
     const scrollTo = layOut(container, { u1: -900, u2: -300, u3: 500 })
 

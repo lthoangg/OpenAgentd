@@ -116,7 +116,7 @@ function OverviewPane({ onOpenSession }: TelemetryViewProps) {
       workspace === null && session === null && workspaces.length === 1
         ? `All turns are in one workspace (${workspaceName(workspaces[0].workspace)}).`
         : null,
-      session === null && sessions.length === 1 ? `All turns are in one chat (${sessionName(sessions[0])}).` : null,
+      session === null && sessions.length === 1 ? `All turns are in one session (${sessionName(sessions[0])}).` : null,
     ].filter(Boolean).join(' ')
     body = (
       <div className="flex flex-col gap-4 p-3 sm:p-4">
@@ -150,7 +150,7 @@ function OverviewPane({ onOpenSession }: TelemetryViewProps) {
           onChange={setBreakdown}
           options={[
             ...(showWorkspaces ? [{ value: 'workspaces' as const, label: 'Workspaces' }] : []),
-            ...(showSessions ? [{ value: 'chats' as const, label: 'Chats' }] : []),
+            ...(showSessions ? [{ value: 'chats' as const, label: 'Sessions' }] : []),
             { value: 'models' as const, label: 'Models' },
             { value: 'tools' as const, label: 'Tools' },
           ]}

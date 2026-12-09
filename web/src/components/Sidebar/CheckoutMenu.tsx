@@ -135,10 +135,10 @@ function checkoutSheetItems({
       return {
         id: `checkout:${row.path ?? 'all'}`,
         label: row.name,
-        hint: `${row.kind}${rowSessions.length} ${rowSessions.length === 1 ? 'chat' : 'chats'}${running > 0 ? ` · ${running} running` : ''}`,
+        hint: `${row.kind}${rowSessions.length} ${rowSessions.length === 1 ? 'session' : 'sessions'}${running > 0 ? ` · ${running} running` : ''}`,
         role: 'radio',
         checked: repository.selected === row.path,
-        section: index === 0 ? 'Show chats from' : undefined,
+        section: index === 0 ? 'Show sessions from' : undefined,
         run: () => selectCheckout(repo, row.path),
       }
     }),

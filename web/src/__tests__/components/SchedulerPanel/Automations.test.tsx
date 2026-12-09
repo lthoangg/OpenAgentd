@@ -44,7 +44,7 @@ function serve(tasks: unknown[] | 'error') {
   )
 }
 
-const hint = /^Or say it in any chat: .every weekday at 9, check the build and tell me if it broke\.. The agent sets it up and it shows here\.$/
+const hint = /^Or say it in any session: .every weekday at 9, check the build and tell me if it broke\.. The agent sets it up and it shows here\.$/
 
 describe('Automations', () => {
   it('is the canvas tab and launcher name', () => {
@@ -96,6 +96,6 @@ describe('Automations', () => {
       expect(screen.getByRole('button', { name }).querySelector('svg')).toBeNull()
     }
     expect(screen.getByRole('heading', { name: 'Does' })).toBeInTheDocument()
-    expect(screen.getByText('A new chat each time')).toBeInTheDocument()
+    expect(screen.getByText('A new session each time')).toBeInTheDocument()
   })
 })

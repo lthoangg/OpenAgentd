@@ -23,7 +23,7 @@ import { MenuShortcut } from '@/components/ui/kbd'
 import { WorkspaceGroupToggles, useWorkspaceGroupSheetItems } from './WorkspaceGroupToggles'
 import { copyText } from '@/lib/copy-text'
 
-/** Who a workspace menu is for. ``path`` is the repository; "New chat" starts in ``sessionPath``, the checkout its list shows. */
+/** Who a workspace menu is for. ``path`` is the repository; "New session" starts in ``sessionPath``, the checkout its list shows. */
 export interface WorkspaceMenuTarget {
   path: string
   sessionPath: string
@@ -66,7 +66,7 @@ export function WorkspaceActionsSheet({
       : 'Workspace actions'
   const repository = target?.kind === 'main' ? workspaceByPath.get(target.path) : undefined
   const items: ActionSheetItem[] = !target ? [] : [
-    { id: 'new', label: 'New chat', run: () => newSessionIn(target.sessionPath) },
+    { id: 'new', label: 'New session', run: () => newSessionIn(target.sessionPath) },
     // Chat's root is the home directory: the path is noise there, and there
     // is no repository to act on.
     ...(target.kind === 'chat' ? [] : [{ id: 'copy', label: 'Copy path', run: () => { void copyText(target.path) } }]),
@@ -121,7 +121,7 @@ export function WorkspaceActionsContextMenu({
             newSessionIn(action.sessionPath)
           }}
         >
-          <span className="min-w-0 flex-1 truncate">New chat</span>
+          <span className="min-w-0 flex-1 truncate">New session</span>
           {desktopWorkspaceActions.sessionPath === activeWorkspace && (
             <MenuShortcut>{shortcutLabel(APP_SHORTCUTS.newSession, os)}</MenuShortcut>
           )}

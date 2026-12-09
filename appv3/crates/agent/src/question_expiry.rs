@@ -3,7 +3,7 @@
 //! step reuses the cached prompt instead of paying for it again when the
 //! user comes back.
 //!
-//! What that step is follows `questions.on_no_reply` (Settings → Chats →
+//! What that step is follows `questions.on_no_reply` (Settings → Sessions →
 //! Questions), told to the agent as the question's tool result
 //! ([`expired_text`]):
 //!

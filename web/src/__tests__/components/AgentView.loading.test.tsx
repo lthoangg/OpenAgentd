@@ -48,7 +48,7 @@ describe("AgentView — opening a saved session", () => {
     expect(screen.queryByRole("status", { name: "Loading conversation" })).toBeNull()
   })
 
-  it("says the server cannot be reached, not that the chat is empty, when its history did not come", () => {
+  it("says the server cannot be reached, not that the session is empty, when its history did not come", () => {
     useAgentStore.setState({ sessionId: "s1", historyLoad: { kind: "unavailable" as const, error: "Load failed", transient: true } })
     renderTranscript()
 
@@ -61,7 +61,7 @@ describe("AgentView — opening a saved session", () => {
     useAgentStore.setState({ sessionId: "s1", retryHistory, historyLoad: { kind: "unavailable" as const, error: "Session is corrupt", transient: false } })
     renderTranscript()
 
-    expect(screen.getByText("Couldn't load this chat")).toBeTruthy()
+    expect(screen.getByText("Couldn't load this session")).toBeTruthy()
     expect(screen.getByText("Session is corrupt")).toBeTruthy()
     fireEvent.click(screen.getByRole("button", { name: "Retry" }))
     expect(retryHistory).toHaveBeenCalledTimes(1)

@@ -398,7 +398,7 @@ each rule extends something every surface already does.
   each offer only what they can use. A view, menu item or command that could
   only explain why it does not apply here (a Changes view outside Git,
   "Create worktree…" in a plain folder, `/init` in Chat) is not shown.
-- **One Detail setting: Simple or Full** (Settings → Chat → Detail). A
+- **One Detail setting: Simple or Full** (Settings → Session view → Detail). A
   new install starts in Simple. Full is the app as this document describes
   it. Simple folds each turn's work into one row and words the numbers
   around the chat: the phone's run line says "Working · 3:12", a retry

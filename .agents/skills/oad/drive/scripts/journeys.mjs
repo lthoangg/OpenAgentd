@@ -109,16 +109,16 @@ async function runJourney(browser, name, run, width, report) {
       await page.goto(WEB_URL + path, { waitUntil: "load" })
     },
     /**
-     * Start a new chat in the demo repository, opening the folder through
+     * Start a new session in the demo repository, opening the folder through
      * the Open workspace dialog the first time and from the folder list after.
      */
     async newSessionInDemo() {
       await ctx.open("/")
-      if (ctx.phone) await page.getByRole("button", { name: "New chat", exact: true }).click()
+      if (ctx.phone) await page.getByRole("button", { name: "New session", exact: true }).click()
       const project = page.getByRole("button", { name: /^Workspace: .*Change workspace$/ })
       // A desktop `/` can reopen the last chat (route restore): start a new one.
       if (!ctx.phone && !(await project.waitFor({ timeout: 3000 }).then(() => true, () => false))) {
-        await page.getByRole("button", { name: "New chat", exact: true }).click()
+        await page.getByRole("button", { name: "New session", exact: true }).click()
       }
       await project.click()
       await page.getByRole("listbox", { name: "Workspaces" }).waitFor()

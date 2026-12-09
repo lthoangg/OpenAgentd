@@ -37,7 +37,7 @@ export default async function mediaPlugin({ page, expect, step, open, send, newS
     await dialog.getByRole("button", { name: "Reload" }).click()
     await expect(row.getByText("Running")).toBeVisible()
     await row.getByRole("button").first().click()
-    await expect(row.getByText("reads and writes files in the chat's workspace")).toBeVisible()
+    await expect(row.getByText("reads and writes files in the session's workspace")).toBeVisible()
     await expect(row.getByText("googlegenai", { exact: true })).toBeVisible()
   })
 

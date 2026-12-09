@@ -64,7 +64,7 @@ describe("useAgentCommands — shortcut labels", () => {
     expect(byId(result.current, "scheduled-tasks").shortcut).toBeUndefined()
     expect(byId(result.current, "collapse-sidebar").shortcut).toBe("Ctrl+B")
     expect(byId(result.current, "go-settings").shortcut).toBe("Ctrl+,")
-    expect(byId(result.current, "new-chat").label).toBe("New chat")
+    expect(byId(result.current, "new-chat").label).toBe("New session")
     expect(result.current.find((c) => c.id === "go-home")).toBeUndefined()
   })
 
@@ -98,12 +98,12 @@ describe("useAgentCommands — shortcut labels", () => {
     const withPlan = renderHook(() => useAgentCommands(makeArgs({ handleOpenPlan, hasPlan: true })))
     const cmd = byId(withPlan.result.current, "open-plan")
     expect(cmd.label).toBe("Open plan")
-    expect(cmd.description).toBe("View or edit this chat's plan")
+    expect(cmd.description).toBe("View or edit this session's plan")
     cmd.action()
     expect(handleOpenPlan).toHaveBeenCalledTimes(1)
   })
 
-  it("lists no Open plan before the chat has one: an entry that only explains is absent", () => {
+  it("lists no Open plan before the session has one: an entry that only explains is absent", () => {
     const { result } = renderHook(() => useAgentCommands(makeArgs({ handleOpenPlan: () => {}, hasPlan: false })))
     expect(result.current.find((c) => c.id === "open-plan")).toBeUndefined()
   })
@@ -153,7 +153,7 @@ describe("useAgentCommands — shortcut labels", () => {
     expect(onShow).toHaveBeenCalledTimes(1)
   })
 
-  it("lists no Result entry while the chat has no goal", () => {
+  it("lists no Result entry while the session has no goal", () => {
     const { result } = renderHook(() => useAgentCommands(makeArgs({ goal: { onShow: mock(() => {}), active: false } })))
     expect(result.current.find((c) => c.id === "result-open")).toBeUndefined()
   })
@@ -254,7 +254,7 @@ describe("useAgentCommands — navigation", () => {
   it("offers the next session that needs you, with its in-app shortcut", () => {
     const { result } = renderHook(() => useAgentCommands(makeArgs()))
     const cmd = byId(result.current, "next-needs-you")
-    expect(cmd.label).toBe("Next chat that needs you")
+    expect(cmd.label).toBe("Next session that needs you")
     // It runs the same openNextNeedsYou as ⌘J and the global shortcut (covered
     // in useNextNeedsYouShortcut.test.tsx); this hook test has no router to navigate.
     expect(cmd.shortcut).toMatch(/J$/)

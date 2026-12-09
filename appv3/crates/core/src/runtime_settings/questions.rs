@@ -1,5 +1,5 @@
 //! `questions` in `settings.yaml`: what an `ask_human` question nobody
-//! answers does when it expires (Settings → Chats → Questions).
+//! answers does when it expires (Settings → Sessions → Questions).
 
 use super::load_runtime_settings;
 use serde::{Deserialize, Serialize};

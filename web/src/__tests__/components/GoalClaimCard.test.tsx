@@ -54,7 +54,7 @@ describe('GoalClaimCard', () => {
     expect(rejected.className).not.toContain('text-meta')
   })
 
-  it('ends a goal chat with one "Goal met" line, not a card', () => {
+  it('ends a goal session with one "Goal met" line, not a card', () => {
     render(<GoalClaimCard args={CLAIM} result={ACHIEVED} done />)
     const line = screen.getByRole('region', { name: 'Goal met' })
     expect(line.textContent).toContain('Goal met')

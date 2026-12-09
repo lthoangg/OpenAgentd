@@ -51,7 +51,7 @@ describe('desktop notification library integration', () => {
     await runWorker('mobile plugin send')
   })
 
-  it('skips a mobile notification for the chat on screen only while the page is visible', async () => {
+  it('skips a mobile notification for the session on screen only while the page is visible', async () => {
     await runWorker('mobile on-screen skip')
   })
 

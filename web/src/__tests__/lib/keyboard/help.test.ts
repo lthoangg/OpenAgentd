@@ -63,9 +63,9 @@ describe('shortcutHelp', () => {
     }
   })
 
-  it('puts ⌘J under Moving around, and the composer yes keys under Chat', () => {
+  it('puts ⌘J under Moving around, and the composer yes keys under Session', () => {
     const group = (label: string) => shortcutHelp('macos').find((g) => g.entries.some((e) => e.label === label))?.title
-    expect(group('Next chat that needs you')).toBe('Moving around')
+    expect(group('Next session that needs you')).toBe('Moving around')
     expect(find('macos', 'Approve or answer')?.keys).toEqual(['⌘↵'])
     expect(find('macos', 'Approve and keep going')?.keys).toEqual(['⌘⇧↵'])
     expect(group('Approve or answer')).toBe('Chat')
@@ -78,9 +78,9 @@ describe('shortcutHelp', () => {
     expect(find('ios', 'Tab 1 to 8, and the last')?.keys).toEqual(['⌘1', '⌘9'])
   })
 
-  it('lists Search chats on ⌘⇧F', () => {
-    expect(find('macos', 'Search chats')?.keys).toEqual(['⌘⇧F'])
-    expect(find('windows', 'Search chats')?.keys).toEqual(['Ctrl+Shift+F'])
+  it('lists Search sessions on ⌘⇧F', () => {
+    expect(find('macos', 'Search sessions')?.keys).toEqual(['⌘⇧F'])
+    expect(find('windows', 'Search sessions')?.keys).toEqual(['Ctrl+Shift+F'])
   })
 
   it('lists the layout keys: terminals, find, areas; no split or pane keys', () => {
@@ -93,7 +93,7 @@ describe('shortcutHelp', () => {
     // No terminal key: the palette and the panel's "+" menu open terminals.
     expect(find('macos', 'Show the terminal, or start one')).toBeUndefined()
     expect(find('macos', 'Focus mode')).toBeUndefined()
-    expect(find('macos', 'Find in chat')?.keys).toEqual(['⌘F'])
+    expect(find('macos', 'Find in session')?.keys).toEqual(['⌘F'])
     expect(find('macos', 'Next and previous area')?.keys).toEqual(['F6', '⇧F6'])
     // The composer no longer minimizes.
     expect(find('macos', 'Minimize the input')).toBeUndefined()
@@ -138,8 +138,8 @@ describe('shortcutHelp', () => {
     expect(find('macos', 'Show OpenAgentd', true)?.keys).toEqual(['⌥⌘O'])
     // The same action in the app is ⌘J; from any app it adds ⌥.
     const global = shortcutHelp('windows', { desktopApp: true }).find((group) => group.title.startsWith('From any app'))
-    expect(global?.entries.find((entry) => entry.label === 'Next chat that needs you')?.keys).toEqual(['Ctrl+Alt+J'])
-    expect(find('windows', 'Next chat that needs you')?.keys).toEqual(['Ctrl+J'])
+    expect(global?.entries.find((entry) => entry.label === 'Next session that needs you')?.keys).toEqual(['Ctrl+Alt+J'])
+    expect(find('windows', 'Next session that needs you')?.keys).toEqual(['Ctrl+J'])
     // A browser has no global shortcuts to list.
     expect(find('windows', 'Show OpenAgentd')).toBeUndefined()
   })

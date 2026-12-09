@@ -13,7 +13,7 @@ import { cn } from '@/lib/utils'
 import { type AddressSuggestion, type SuggestionGroup, addressSuggestions, shortAddress } from './preview-suggestions'
 
 const GROUP_TITLE: Record<SuggestionGroup, string> = {
-  mentioned: 'Mentioned in this chat',
+  mentioned: 'Mentioned in this session',
   recent: 'Recent',
   page: 'Pages in this workspace',
 }

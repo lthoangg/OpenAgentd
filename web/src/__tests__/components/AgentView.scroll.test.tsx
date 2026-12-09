@@ -159,7 +159,7 @@ describe("AgentView — scroll-to-bottom button", () => {
     expect(container.querySelector('button[aria-label^="Jump to latest"]')).toBeNull()
   })
 
-  it("hides stale button when chat resets to empty", async () => {
+  it("hides stale button when session resets to empty", async () => {
     const { container, rerender } = renderStream({ blocks: [makeTextBlock("b1", "Hi")] })
     const el = container.querySelector(".overflow-y-auto") as HTMLDivElement
     await fireScroll(el, 200)
@@ -360,7 +360,7 @@ describe("attach-to-stream — smooth scroll no-op fallback (WKWebView)", () => 
   })
 })
 
-describe("chat layout resize", () => {
+describe("session layout resize", () => {
   for (const [name, viewportWidth, renderChat] of [
     ["AgentView on desktop", 1440, () => renderStream({ blocks: [makeTextBlock("b1", "Hi")] })],
     ["AgentView on mobile", 390, () => renderStream({ blocks: [makeTextBlock("b1", "Hi")] })],

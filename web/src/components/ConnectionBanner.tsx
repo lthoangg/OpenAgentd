@@ -80,7 +80,7 @@ export function ConnectionBanner({ retry = true }: {
     actions.push({ label: 'Switch computer', run: () => (isPhone ? openServersScreen() : send({ type: 'pick' })) })
     // A phone strip stays one line beside Switch computer, so it says less.
     connection = status?.external
-      ? { severity: 'error', text: isPhone ? `${label} is offline` : `${label} is offline. Its chats can't run until it's back.`, actions }
+      ? { severity: 'error', text: isPhone ? `${label} is offline` : `${label} is offline. Its sessions can't run until it's back.`, actions }
       : { severity: 'warn', busy: true, text: isPhone
           ? (label === 'built-in' ? 'Stopped on this computer' : `Can't reach ${label}`)
           : `${label === 'built-in' ? 'OpenAgentd stopped on this computer' : `Lost the connection to ${label}`}. Trying again…`, actions }

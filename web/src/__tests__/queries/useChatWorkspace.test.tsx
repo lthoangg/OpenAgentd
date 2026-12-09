@@ -7,7 +7,7 @@ import { restoreFetchAfterEach } from '@/__tests__/helpers/rest/fetch'
 restoreFetchAfterEach()
 
 describe('useChatWorkspace', () => {
-  it('reads the pinned chat entry from the workspace tree', async () => {
+  it('reads the pinned session entry from the workspace tree', async () => {
     globalThis.fetch = mock(async () =>
       new Response(
         JSON.stringify({
@@ -24,7 +24,7 @@ describe('useChatWorkspace', () => {
     await waitFor(() => expect(result.current).toEqual({ path: '/home/user', name: 'Chat' }))
   })
 
-  it('returns null when the response carries no chat entry', async () => {
+  it('returns null when the response carries no session entry', async () => {
     globalThis.fetch = mock(async () =>
       new Response(JSON.stringify({ repositories: [] })),
     ) as typeof fetch
@@ -40,7 +40,7 @@ describe('useChatWorkspace', () => {
 describe('isChatWorkspacePath', () => {
   const chat = { path: '/home/user', name: 'Chat' }
 
-  it('matches the chat root, tolerating a trailing separator', () => {
+  it('matches the session root, tolerating a trailing separator', () => {
     expect(isChatWorkspacePath('/home/user', chat)).toBe(true)
     expect(isChatWorkspacePath('/home/user/', chat)).toBe(true)
   })

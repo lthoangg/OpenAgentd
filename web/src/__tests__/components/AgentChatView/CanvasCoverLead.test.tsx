@@ -30,7 +30,7 @@ function renderLead(onBackToChat = () => {}) {
 }
 
 describe('CanvasCoverLead', () => {
-  it('names the covered chat and gives it back', () => {
+  it('names the covered session and gives it back', () => {
     const back = mock(() => {})
     renderLead(back)
     const button = screen.getByRole('button', { name: 'Back to the chat: Fix the login loop' })
@@ -39,7 +39,7 @@ describe('CanvasCoverLead', () => {
     expect(back).toHaveBeenCalledTimes(1)
   })
 
-  it('says Running while the chat works, and Needs you while it waits on an answer', () => {
+  it('says Running while the session works, and Needs you while it waits on an answer', () => {
     useAgentStore.setState({ sessionRun: runOf(true) })
     const { rerender, container } = renderLead()
     expect(container.querySelector('[data-cover-chat]')!.textContent).toContain('Running')
@@ -53,20 +53,20 @@ describe('CanvasCoverLead', () => {
     expect(container.querySelector('[data-cover-chat]')!.textContent).toContain('Needs you')
   })
 
-  it('shows no state while the chat is idle', () => {
+  it('shows no state while the session is idle', () => {
     const { container } = renderLead()
     expect(container.querySelector('[data-slot="chip"]')).toBeNull()
   })
 })
 
 describe('PhoneReviewBar', () => {
-  it('names a phone\'s canvas page for its chat, with the open tab under it', () => {
+  it('names a phone\'s canvas page for its session, with the open tab under it', () => {
     render(<PhoneReviewBar phone items={[]} stripShown chatTitle="Fix the login loop" tabTitle="Plan" onRequestClose={() => {}} />)
     expect(screen.getByRole('heading', { name: 'Fix the login loop' })).toBeTruthy()
     expect(screen.getByText('Canvas · Plan')).toBeTruthy()
   })
 
-  it('says Canvas when it has no chat to name', () => {
+  it('says Canvas when it has no session to name', () => {
     render(<PhoneReviewBar phone items={[]} stripShown={false} onRequestClose={() => {}} />)
     expect(screen.getByRole('heading', { name: 'Canvas' })).toBeTruthy()
   })

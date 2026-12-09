@@ -60,7 +60,7 @@ afterEach(cleanup)
 describe('useOverlayState edge swipes on a phone', () => {
   // The state lives at the chat's root: a render per touchmove re-rendered the
   // whole chat per frame. The drawers follow the finger through the DOM now.
-  it('does not re-render the chat view while a drawer follows the finger', () => {
+  it('does not re-render the session view while a drawer follows the finger', () => {
     const surface = renderSurface('/repo/project')
     fireEvent.touchStart(surface, { touches: [{ clientX: 10, clientY: 200 }] })
     fireEvent.touchMove(surface, { touches: [{ clientX: 40, clientY: 203 }] })

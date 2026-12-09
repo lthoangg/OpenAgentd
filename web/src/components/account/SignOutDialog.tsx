@@ -15,7 +15,7 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { deviceLabel, deviceTitles, type ComputerNames } from '@/lib/app-backend'
 import { HANDOVER_IDLE, handoverMachine, type HandoverEvent } from './handover-state'
 
-export const SIGN_OUT_BODY = 'This device stops being reachable through your account. Local chats and settings stay.'
+export const SIGN_OUT_BODY = 'This device stops being reachable through your account. Local sessions and settings stay.'
 
 export function SignOutDialog({ open, onOpenChange, devices, names, self, onMakeApprover, onSignOut }: {
   open: boolean

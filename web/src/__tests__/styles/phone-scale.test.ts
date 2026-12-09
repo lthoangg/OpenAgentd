@@ -35,7 +35,7 @@ describe('phone scale', () => {
     expect(css).toMatch(new RegExp(`@custom-variant phone \\{\\s*@media ${PHONE.replace(/[()]/g, '\\$&')} \\{\\s*@slot;\\s*\\}\\s*\\}`))
   })
 
-  it('reads the phone steps for UI text and chat, second lines and code, and times', () => {
+  it('reads the phone steps for UI text and session, second lines and code, and times', () => {
     expect(phone).toMatch(/--text-xs:\s*var\(--oa-phone-body\);/)
     expect(phone).toMatch(/--text-sm:\s*var\(--oa-phone-body\);/)
     expect(phone).toMatch(/--text-subhead:\s*var\(--oa-phone-subhead\);/)

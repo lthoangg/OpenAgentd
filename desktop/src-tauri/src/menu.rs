@@ -144,7 +144,7 @@ pub fn install_desktop_menus(app: &tauri::App) -> Result<()> {
     let file_new_session = MenuItem::with_id(
         app,
         MENU_NEW_SESSION,
-        "New Chat",
+        "New Session",
         true,
         Some("CmdOrCtrl+N"),
     )?;
@@ -179,14 +179,14 @@ pub fn install_desktop_menus(app: &tauri::App) -> Result<()> {
     let view_switch_workspace = MenuItem::with_id(
         app,
         MENU_SWITCH_WORKSPACE,
-        "Switch Workspace/Chat…",
+        "Switch Workspace/Session…",
         true,
         Some("CmdOrCtrl+L"),
     )?;
     let view_workspace_sessions = MenuItem::with_id(
         app,
         MENU_WORKSPACE_SESSIONS,
-        "Chats in This Workspace…",
+        "Sessions in This Workspace…",
         true,
         Some("CmdOrCtrl+Shift+L"),
     )?;

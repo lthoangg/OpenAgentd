@@ -65,8 +65,8 @@ function useTeamTarget(result: TeamResult) {
   const workspaceName = member?.workspace_name || result.workspaceName || null
   const handle = member?.handle ?? result.handle
   const label = view
-    ? `Open ${handle} chat, ${view.label}`
-    : workspaceName ? `Open in ${workspaceName}` : `Open ${handle} chat`
+    ? `Open ${handle} session, ${view.label}`
+    : workspaceName ? `Open in ${workspaceName}` : `Open ${handle} session`
   return { view, sessionId, workspace, label, handle }
 }
 
@@ -82,7 +82,7 @@ export function TeamMemberChip({ result }: { result: TeamResult }) {
   return (
     <RowLinkChip
       onOpen={sessionId ? () => openTeamSession(sessionId, workspace) : undefined}
-      title={sessionId ? `Open ${handle}'s chat` : undefined}
+      title={sessionId ? `Open ${handle}'s session` : undefined}
     >
       {view ? (
         <Chip tone={view.tone} spinner={view.spinner} dot={view.waiting} data-subagent-status={view.label}>

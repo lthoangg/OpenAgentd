@@ -42,7 +42,7 @@ export default async function automations({ page, expect, step, newSessionInDemo
     // The canvas names the computer on New's row and when they run under it; a phone's sheet says both in one line.
     await expect(panel.getByText(/^On this /)).toBeVisible()
     await expect(panel.getByText(/They run while it is awake, with or without a window\.$/)).toBeVisible()
-    await expect(panel.getByText(/^Or say it in any chat: /)).toBeVisible()
+    await expect(panel.getByText(/^Or say it in any session: /)).toBeVisible()
     await shot("list")
   })
 
@@ -66,7 +66,7 @@ export default async function automations({ page, expect, step, newSessionInDemo
     await expect(panel.locator("p", { hasText: prompt })).toBeVisible()
     await expect(panel.getByRole("button", { name: "Edit", exact: true })).toBeVisible()
     await expect(panel.getByRole("button", { name: "Run now", exact: true })).toBeVisible()
-    await expect(panel.getByText("A new chat each time")).toBeVisible()
+    await expect(panel.getByText("A new session each time")).toBeVisible()
     await shot("detail")
     const { tasks } = await api("GET", "/scheduler/tasks")
     await api("DELETE", `/scheduler/tasks/${tasks.find((t) => t.prompt === prompt).slug}`)

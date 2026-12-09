@@ -79,16 +79,16 @@ export interface SettingsSectionDef {
 }
 
 const SECTION_DEFS = {
-  // General: how the app looks and how chats show on this device, then the desktop app's own.
+  // General: how the app looks and how sessions show on this device, then the desktop app's own.
   appearance: { label: 'Appearance', description: 'Theme and text size', keywords: ['general', 'look', 'dark mode'], icon: Palette, group: 'general' },
-  chat: { label: 'Chat', description: 'How much detail chats show, and when previews open', keywords: ['general', 'transcript'], icon: MessageSquare, group: 'general' },
+  chat: { label: 'Session view', description: 'How much detail sessions show, and when previews open', keywords: ['general', 'transcript'], icon: MessageSquare, group: 'general' },
   desktop: { label: 'Desktop app', description: 'Open at login, the notch', keywords: ['general', 'desktop', 'this mac', 'startup'], icon: AppWindow, group: 'general', desktopOnly: true },
   // Agent: what it runs on, then what it may use and what it remembers.
   models: { label: 'Models & keys', description: 'Default model, providers, keys', keywords: ['agent', 'models', 'providers', 'provider', 'default model', 'thinking level', 'api keys', 'tokens', 'credentials', 'environment variables'], icon: KeyRound, group: 'agent' },
   tools: { label: 'Tools', description: 'Built-in tools the agent can use', keywords: ['agent', 'built-in tools', 'capabilities'], icon: Wrench, group: 'agent' },
   web_search: { label: 'Web search', description: 'Free search, Exa, Firecrawl and your models, in order', keywords: ['agent', 'exa', 'firecrawl', 'search api key', 'search engine', 'duckduckgo', 'google search', 'fallback'], icon: Globe, group: 'agent' },
-  memory: { label: 'Memory', description: 'Markdown pages shared by every chat', keywords: ['agent'], icon: BookOpen, group: 'agent' },
-  sessions: { label: 'Chats', description: 'Titles, summaries and goals, and how long history is kept', keywords: ['agent', 'sessions', 'session titles', 'context', 'goals', 'retention', 'history'], icon: MessagesSquare, group: 'agent' },
+  memory: { label: 'Memory', description: 'Markdown pages shared by every session', keywords: ['agent'], icon: BookOpen, group: 'agent' },
+  sessions: { label: 'Sessions', description: 'Titles, summaries and goals, and how long history is kept', keywords: ['agent', 'sessions', 'session titles', 'context', 'goals', 'retention', 'history'], icon: MessagesSquare, group: 'agent' },
   workspaces: { label: 'Workspaces', description: 'Messages and groups across workspaces', keywords: ['agent'], icon: FolderTree, group: 'agent' },
   // Remote control: the computers this app reaches without the account, then the account's.
   local_servers: { label: 'Local servers', description: 'This computer, the ones added by address, your network', keywords: ['devices', 'computers', 'server', 'connection', 'backend', 'switch computer', 'local network', 'lan'], icon: Server, group: 'remote' },

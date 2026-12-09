@@ -146,7 +146,7 @@ export const createStreamSlice: StateCreator<
   compactAgent: async () => {
     const { sessionId, _sessionGeneration: generation } = get()
     if (!sessionId) {
-      set((draft) => { applyFailure(draft, 'run', { type: 'fail', error: 'No active chat to compact' }) })
+      set((draft) => { applyFailure(draft, 'run', { type: 'fail', error: 'No active session to compact' }) })
       return
     }
 
@@ -175,7 +175,7 @@ export const createStreamSlice: StateCreator<
   undoAgent: async ({ restoreDraft = true, keepFiles = false } = {}) => {
     const { sessionId, _sessionGeneration: generation, _workspace: workspace } = get()
     if (!sessionId) {
-      set((draft) => { applyFailure(draft, 'revert', { type: 'fail', error: { title: "Couldn't undo", message: 'No active chat to undo' } }) })
+      set((draft) => { applyFailure(draft, 'revert', { type: 'fail', error: { title: "Couldn't undo", message: 'No active session to undo' } }) })
       return
     }
     // Reverting mid-stream orphans the in-flight assistant tokens
@@ -275,7 +275,7 @@ export const createStreamSlice: StateCreator<
   redoAgent: async () => {
     const { sessionId, _sessionGeneration: generation, _workspace: workspace } = get()
     if (!sessionId) {
-      set((draft) => { applyFailure(draft, 'revert', { type: 'fail', error: { title: "Couldn't redo", message: 'No active chat to redo' } }) })
+      set((draft) => { applyFailure(draft, 'revert', { type: 'fail', error: { title: "Couldn't redo", message: 'No active session to redo' } }) })
       return undefined
     }
     if (isRunLive(get().sessionRun)) {
@@ -326,7 +326,7 @@ export const createStreamSlice: StateCreator<
   redoAllAgent: async () => {
     const { sessionId, _sessionGeneration: generation, _workspace: workspace } = get()
     if (!sessionId) {
-      set((draft) => { applyFailure(draft, 'revert', { type: 'fail', error: { title: "Couldn't redo", message: 'No active chat to redo' } }) })
+      set((draft) => { applyFailure(draft, 'revert', { type: 'fail', error: { title: "Couldn't redo", message: 'No active session to redo' } }) })
       return
     }
     if (isRunLive(get().sessionRun)) {
@@ -416,7 +416,7 @@ export const createStreamSlice: StateCreator<
     })
     try {
       if (!workspace) {
-        fail('No workspace for this chat')
+        fail('No workspace for this session')
         return
       }
       await postAgentChat(null, sessionId, true, workspace, undefined, undefined, undefined, false, undefined, undefined, options?.keepGoal === true)

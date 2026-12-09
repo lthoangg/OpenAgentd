@@ -1,5 +1,5 @@
 // A question nobody answers expires, and the agent goes on as Settings →
-// Chats → Questions says: "Stop where it blocks" (the default) or "Use its
+// Sessions → Questions says: "Stop where it blocks" (the default) or "Use its
 // recommendation". Start the backend with a short window, debug builds only:
 //   DRIVE_SERVER_ENV="OPENAGENTD_QUESTION_REPLY_WINDOW_MS=6000" drive.sh up
 // Feature notes: ../../features/question-expiry.md
@@ -40,7 +40,7 @@ export default async function questionExpiry({ page, expect, step, open, phone, 
     await expect(card).toBeVisible()
   }
 
-  await step("Settings → Chats → Questions: Stop where it blocks is the default", async () => {
+  await step("Settings → Sessions → Questions: Stop where it blocks is the default", async () => {
     await api("PUT", "/settings/questions", { on_no_reply: "stop" })
     await openQuestionsSettings()
     await expect(choice("Stop where it blocks")).toBeChecked()

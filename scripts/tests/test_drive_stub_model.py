@@ -168,6 +168,27 @@ def test_the_project_instructions_merged_into_a_prompt_are_not_echoed(protocol: 
     assert stub.plan(protocol, user_turn(protocol, prompt)) == ("text", f"Stub reply ({protocol}): Hello there")
 
 
+@pytest.mark.parametrize("protocol", PROTOCOLS)
+def test_the_memory_note_merged_into_a_prompt_is_not_echoed(protocol: str) -> None:
+    prompt = (
+        "<workspace>\nYour workspace root is `/repo`.\n</workspace>\n\n"
+        "<openagentd_memory>\n  <global_preferences>\nUse Bun.\n  </global_preferences>\n</openagentd_memory>\n\nHello there"
+    )
+    assert stub.plan(protocol, user_turn(protocol, prompt)) == ("text", f"Stub reply ({protocol}): Hello there")
+
+
+@pytest.mark.parametrize("protocol", PROTOCOLS)
+def test_the_memory_directive_becomes_a_memory_call_with_its_arguments(protocol: str) -> None:
+    prompt = 'drive:memory {"page": "user.md", "text": "- Shell: fish"}'
+    body = user_turn(protocol, prompt)
+    offered = {"chat": {"type": "function", "function": {"name": "memory"}}, "responses": {"type": "function", "name": "memory"}, "messages": {"name": "memory", "input_schema": {}}}
+    body["tools"] = body["tools"] + [offered[protocol]]
+    kind, value = stub.plan(protocol, body)
+    assert kind == "memory"
+    assert json.loads(stub.tool_arguments(kind, value)) == {"page": "user.md", "text": "- Shell: fish"}
+    assert stub.plan(protocol, user_turn(protocol, prompt))[0] == "text"
+
+
 TEAM_TOOL = {
     "chat": {"type": "function", "function": {"name": "team"}},
     "responses": {"type": "function", "name": "team"},

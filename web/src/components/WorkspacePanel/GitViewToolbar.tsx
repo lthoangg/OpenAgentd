@@ -6,6 +6,7 @@
 import type { ReactNode } from 'react'
 import { ChevronsDownUp, ChevronsUpDown, RefreshCw } from 'lucide-react'
 import { IconButton } from '@/components/ui/icon-button'
+import { RollingNumber } from '@/components/ui/swap'
 import { CanvasToolbar } from '@/components/ui/toolbar'
 import { CommitSyncBadge } from './CommitDetail'
 
@@ -25,6 +26,9 @@ function ToolbarActions({ children }: { children: ReactNode }) {
 
 export interface ChangesToolbarProps {
   changedCount: number
+  /** Lines added and removed across every changed file: the rows' counts summed. */
+  additions?: number
+  deletions?: number
   /** ``null`` when there is nothing to expand. */
   allExpanded: boolean | null
   onToggleExpandAll: () => void
@@ -32,11 +36,29 @@ export interface ChangesToolbarProps {
   onRefresh?: () => void
 }
 
-export function ChangesToolbar({ changedCount, allExpanded, onToggleExpandAll, onRefresh }: ChangesToolbarProps) {
+/** ``+N -N`` over all the changes, in the rows' colours, rolling as the agent edits. */
+function ChangeTotals({ additions, deletions }: { additions: number; deletions: number }) {
+  if (additions === 0 && deletions === 0) return null
+  const spoken = [
+    additions > 0 && `${additions} ${additions === 1 ? 'line' : 'lines'} added`,
+    deletions > 0 && `${deletions} ${deletions === 1 ? 'line' : 'lines'} removed`,
+  ].filter(Boolean).join(', ')
+  return (
+    <span data-change-totals="" className="flex items-center gap-1.5 font-mono text-xs md:text-meta">
+      <span aria-hidden="true" className="flex items-center gap-1.5">
+        {additions > 0 && <span className="inline-flex text-(--color-diff-add-text)">+<RollingNumber text={String(additions)} value={additions} /></span>}
+        {deletions > 0 && <span className="inline-flex text-(--color-diff-del-text)">-<RollingNumber text={String(deletions)} value={deletions} /></span>}
+      </span>
+      <span className="sr-only">{spoken}</span>
+    </span>
+  )
+}
+
+export function ChangesToolbar({ changedCount, additions = 0, deletions = 0, allExpanded, onToggleExpandAll, onRefresh }: ChangesToolbarProps) {
   // With none, the list below says so.
   const title = changedCount === 0 ? 'Changes' : `${changedCount} changed ${changedCount === 1 ? 'file' : 'files'}`
   return (
-    <CanvasToolbar title={title}>
+    <CanvasToolbar title={title} meta={changedCount > 0 && (additions > 0 || deletions > 0) ? <ChangeTotals additions={additions} deletions={deletions} /> : undefined}>
       <ToolbarActions>
         {allExpanded !== null && (
           <IconButton label={allExpanded ? 'Collapse all diffs' : 'Expand all diffs'} onClick={onToggleExpandAll}>

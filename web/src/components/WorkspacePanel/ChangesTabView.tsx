@@ -61,12 +61,18 @@ export function ChangesTabView({
   const toggleExpandAll = () => {
     useGitPanelStore.getState().setExpandedDiffs(workspace, allExpanded ? [] : changedFiles.map((f) => f.path))
   }
+  const totals = useMemo(() => changedFiles.reduce(
+    (sum, f) => ({ additions: sum.additions + f.additions, deletions: sum.deletions + f.deletions }),
+    { additions: 0, deletions: 0 },
+  ), [changedFiles])
 
   return (
     <div className="flex h-full min-h-0 flex-col">
       {changes.data?.is_git_repo && (
         <ChangesToolbar
           changedCount={changedFiles.length}
+          additions={totals.additions}
+          deletions={totals.deletions}
           allExpanded={changedFiles.length > 0 ? allExpanded : null}
           onToggleExpandAll={toggleExpandAll}
           onRefresh={onRefresh}

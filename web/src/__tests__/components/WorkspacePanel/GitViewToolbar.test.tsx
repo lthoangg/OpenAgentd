@@ -18,6 +18,22 @@ describe('ChangesToolbar', () => {
     expect(screen.queryByRole('button', { name: /all diffs/ })).toBeNull()
   })
 
+  it('totals the lines added and removed, and says them to a screen reader', () => {
+    const { container } = render(<ChangesToolbar changedCount={3} additions={120} deletions={45} allExpanded={false} onToggleExpandAll={() => {}} />)
+    const totals = container.querySelector('[data-change-totals]')
+    expect(totals?.querySelector('[aria-hidden="true"]')?.textContent).toBe('+120-45')
+    expect(screen.getByText('120 lines added, 45 lines removed')).toBeTruthy()
+  })
+
+  it('shows only the side that changed, and no totals with no changes', () => {
+    const { container } = render(<ChangesToolbar changedCount={1} additions={1} deletions={0} allExpanded={false} onToggleExpandAll={() => {}} />)
+    expect(screen.getByText('1 line added')).toBeTruthy()
+    expect(container.textContent).not.toContain('-0')
+    cleanup()
+    const empty = render(<ChangesToolbar changedCount={0} allExpanded={null} onToggleExpandAll={() => {}} />)
+    expect(empty.container.querySelector('[data-change-totals]')).toBeNull()
+  })
+
   it('has no View menu, tabs or graph', () => {
     render(<ChangesToolbar changedCount={3} allExpanded={false} onToggleExpandAll={() => {}} />)
     expect(screen.queryByRole('tablist')).toBeNull()

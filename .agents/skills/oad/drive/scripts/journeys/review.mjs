@@ -24,6 +24,21 @@ export default async function review({ page, expect, step, newSessionInDemo, sen
     await expect(panel.getByRole("list", { name: "Changed files" }).getByRole("button", { name: /diff for greeting\.ts/ })).toBeVisible()
   })
 
+  await step("the toolbar totals the lines the rows add and remove", async () => {
+    const rows = panel.getByRole("list", { name: "Changed files" }).getByRole("listitem")
+    let added = 0
+    let removed = 0
+    for (const row of await rows.all()) {
+      // A row ends with its counts and status letter: "+ 3 - 1 M" (the digits roll apart).
+      const text = await row.innerText()
+      added += Number(text.match(/(?:^|\s)\+\s*(\d+)/)?.[1] ?? 0)
+      removed += Number(text.match(/(?:^|\s)-\s*(\d+)/)?.[1] ?? 0)
+    }
+    expect(added + removed).toBeGreaterThan(0)
+    const words = [added && `${added} ${added === 1 ? "line" : "lines"} added`, removed && `${removed} ${removed === 1 ? "line" : "lines"} removed`].filter(Boolean).join(", ")
+    await expect(page.getByText(words, { exact: true })).toHaveCount(1)
+  })
+
   await step("its diff shows the old and the new line", async () => {
     await panel.getByRole("button", { name: "Expand diff for greeting.ts" }).click()
     const file = panel.getByRole("list", { name: "Changed files" }).getByRole("listitem").filter({ hasText: "greeting.ts" })

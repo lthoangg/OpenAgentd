@@ -1,11 +1,11 @@
-# Design: Settings, panels, Scheduled tasks and Preview
+# Design: Settings, panels, Automations and Preview
 
 Part of the design system. [`DESIGN.md`](../DESIGN.md) holds the tokens and the map of chapters.
 
 ## Panels and management surfaces
 
-**Panels and management surfaces** (Settings, Scheduled tasks, Session
-settings, Keyboard shortcuts, the Server dialog) are roomier than
+**Panels and management surfaces** (Settings, Automations, Chat info,
+Keyboard shortcuts, the Computers dialog) are roomier than
 the working surfaces. Text stays at the same sizes. They compose the shared
 primitives in `components/ui/`:
 
@@ -43,7 +43,7 @@ primitives in `components/ui/`:
   dotted-underline `Term` whose tooltip defines it.
   First run and Settings are the first screens a newcomer reads, so they use
   everyday words: Models (not providers), Connectors (not MCP servers),
-  Blocked files (not denied paths), Computer (not server), "Sign in" (not
+  Computer (not server), "Sign in" (not
   OAuth or device code), a folder picker (not a glob), "How does it
   connect?" (not stdio / HTTP / SSE). Settings search and the palette still
   find each page by its earlier word.
@@ -92,10 +92,11 @@ primitives in `components/ui/`:
   "Your OpenAgentd account" stays the name of what a person signs in to. Code
   identifiers, hostnames, API paths and storage keys keep "cloud".
 - **One name per thing.** Workspace (not project or repo), Worktree,
-  Rename, Tasks, Scheduled tasks, canvas, Changes and History (the two Git
-  tabs), Side questions, Find file, Session,
+  Rename, Automations (not scheduled tasks), canvas (not Review panel),
+  Build and Plan (the modes), Changes and History (the two Git
+  tabs), Side questions, Find file, chat (not session),
   Computer and This computer (not server; a browser page says "This
-  server" of the one it was loaded from), Models, Connectors, Blocked files,
+  server" of the one it was loaded from), Models, Connectors,
   Default agent / agent profile, Run now, Usage (the spend and trace overlay), Usage
   limits (a provider's quota), Detail: Simple / Full, Summarize, Comment (on
   a Preview page), Needs you / Running / Done / Failed / Can't reach
@@ -188,10 +189,10 @@ Settings adds its own shell on top:
   (signed out: a Sign in row, or none where the host has no account), and
   its footer holds Add by address and Local servers….
 
-## Scheduled tasks
+## Automations
 
-**Scheduled tasks** use the same primitives in the overlay and the review
-dock's Schedule tab. Spacing there keys off container queries (`@xl:`), not
+**Automations** use the same primitives in the overlay and the canvas's
+Automations tab. Spacing there keys off container queries (`@xl:`), not
 the viewport, so the narrow dock stays usable. The task list is full-bleed
 `divide-y` rows on the rail tone; a task's detail reads Status tiles, then
 Runs in, Schedule, Prompt and Dates sections. The schedule is said in
@@ -217,10 +218,14 @@ as a pill above the tools; Console and Open in browser share "⋯", and
 Comment keeps a button of its own.
 
 - **Address.** At rest it shows the address without `http://` (`https://`
-  stays); focused, the whole address, selected, over a list of **Recent**
-  addresses (five per workspace, on this device) and **Pages in this
-  workspace** (its HTML files, shallowest first, eight at most). Typing
-  filters both; ↑ ↓ and ↵ choose. On a phone the list opens upward in 44pt
+  stays); focused, the whole address, selected, over three groups of eight
+  rows at most: **Mentioned in this chat** (HTML files and local addresses
+  from the messages, the `preview` calls and the files `patch` wrote,
+  newest first), **Recent** (addresses and files, per workspace, on this
+  device) and **Pages in this workspace** (its HTML files, shallowest
+  first). A page shows once, in its first group; a file row is its name
+  with its folder muted after it. Typing filters every group by the whole
+  address; ↑ ↓ and ↵ choose. On a phone the list opens upward in 44pt
   rows. The size's name and the agent's chip give way by the panel's width
   (`@lg`), not the window's.
 - **Commenting says it is on.** While picking, a line in the notice slot

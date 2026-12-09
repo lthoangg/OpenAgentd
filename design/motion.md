@@ -71,9 +71,9 @@ for layout (no `translateX(-50%)` centering) — center fixed elements with
 - **Lists move, not cut.** Reordered rows and dock tabs slide with FLIP
   (`hooks/useFlipReorder`, vertical or horizontal) from where they are drawn;
   a new tab fades in; a dragged tab lifts (scale 1.02 and a shadow) and lands
-  on a spring. Session rows fold one by one (`ui/collapsible`). New panes fade
-  in; panes never animate their size (terminals and previews would relayout
-  each frame).
+  on a spring. Session rows fold one by one (`ui/collapsible`). A canvas tab
+  never animates its size (terminals and previews would relayout each
+  frame).
 - **Replacing in place.** An icon that changes with state (Copy → ✓, Send ↔
   Stop, a session's status mark) swaps the SF Symbols way: the old one shrinks
   and fades as the new one springs up (`IconSwap`, `oa-icon-in`). A number
@@ -91,8 +91,7 @@ for layout (no `translateX(-50%)` centering) — center fixed elements with
 - **Live words shimmer, never pulse.** A label the agent is still working on
   ("Thinking…", a running tool's name and target) carries a light sweep (`oa-shimmer`) over a
   muted base that keeps AA contrast; a dot, mark or skeleton breathes
-  (`oa-breathe`); text never fades in and out. A finished task's strike draws
-  left to right (`oa-strike`).
+  (`oa-breathe`); text never fades in and out.
 - **Whole-window changes crossfade.** Light ↔ dark and a text-size change run
   through the View Transitions API at `base` (`lib/view-transition`); an
   engine without it changes at once.
@@ -154,10 +153,9 @@ for layout (no `translateX(-50%)` centering) — center fixed elements with
   show). A plan waits for the plan to load, so its card arrives whole. The problem strip slides down, and back up once the problem is fixed, at
   `base` on `ease-out` (`data-stage-drop`), while its row opens and closes
   on the same curve (`ui/collapsible`): the strip rides the row's edge and
-  the chat below moves with it. "esc again to stop" and the
-  thread's "Tasks N of M" fade in at `fast` (`.oa-stage-fade`, a new element
-  per count). The Build/Plan chip's amber is a colour change at `instant`.
-  A page that replaces the one in the Browser tab crossfades in, and the
+  the chat below moves with it. "esc again to stop" fades in at `fast`
+  (`.oa-stage-fade`). The Build/Plan chip's amber is a colour change at `instant`.
+  A page that replaces the one in the Preview tab crossfades in, and the
   Result tab's content fades in as the tab arrives, both at `fast`.
 - **Reduced motion snaps.** Every animation drops to ~0ms and transitions are
   off (`0s`, not a tiny duration: an element that declares no transition has

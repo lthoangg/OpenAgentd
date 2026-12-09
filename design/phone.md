@@ -104,8 +104,9 @@ Back at a time.
   hardware keyboard.
 - **A chat or a draft is pushed** over it from the right; Sessions drifts a
   third of the way left under a scrim. The chat's bar is `PhoneNavBar`:
-  ‹ Sessions in the accent, the title centred over its workspace, Tasks and
-  canvas on the right (20px glyphs in the accent).
+  ‹ Chats in the accent, the title over its workspace (a tap opens Chat
+  info), and canvas on the right (a 20px glyph in the accent, with the
+  count of uncommitted files while the canvas is closed).
 - **Back is by level, not by history**: ‹, a swipe from the left edge (it
   follows the finger and springs on with its speed) and Android Back all go
   to the parent: a chat to Sessions, Sessions to Computers. A link, a
@@ -119,9 +120,9 @@ Back at a time.
   (`touch-action: pan-x pinch-zoom`, the field too while it has nothing to
   scroll): a vertical pan cancels the pointer, and focus without that
   user activation raises no keyboard (measured on Android Chrome).
-- **Review** is a page pushed over the chat (‹ Chat, full screen). **Tasks**,
-  the "+" menu and the model picker are sheets with two detents (half and
-  nearly full height; `BottomSheet` `detents`). Settings, Scheduled tasks and
+- **The canvas** is a page pushed over the chat (‹ Chat, full screen). The
+  "+" menu and the model picker are sheets with two detents (half and
+  nearly full height; `BottomSheet` `detents`). Settings, Automations and
   Usage are sheets: the full width, 12px top corners, a grabber, the bar's
   ‹ parent on the left, the title centred and **Done** on the right; a
   Settings section is pushed over the list and swipes back. Android puts a
@@ -144,7 +145,7 @@ in `.agents/plans/phone-ux-sweep-one-design-system-end-to-end-a0dfe956/mockups/`
   marks: running is the small spinner (Signal Blue stays the logo and focus
   ring, lint `stray-blue`), needs-you is orange (a question, a plan to
   approve, a sign-in), error is red, done-and-unread is the accent dot,
-  idle is hollow. Sessions puts Needs you and Running above the
+  idle is hollow. Chats puts Needs you and Running above the
   workspaces. The connection dot is never green while the server does not
   answer.
 - **One thumb.** Rows and controls are 40px (44px in the Android app), and
@@ -169,8 +170,9 @@ in `.agents/plans/phone-ux-sweep-one-design-system-end-to-end-a0dfe956/mockups/`
   Tables scroll sideways as a whole (no pinned column) and shade the right edge only while it is
   clipped. A diff keeps lines whole and scrolls sideways; **Wrap lines** in
   its file bar wraps them.
-- **The composer.** It grows to six lines, then scrolls inside. The
-  Code/Plan toggle and the model chip are separate controls, so mode is one
+- **The composer.** It opens three lines tall in a new chat and two in a
+  chat, grows to six lines, then scrolls inside. The
+  Build/Plan toggle and the model chip are separate controls, so mode is one
   tap; the model chip's sheet picks the model and, under it, the thinking
   level (the label stacked above the levels so six fit an iPhone mini).
   The context ring is a thin gauge, never a spinner; it follows the run
@@ -200,8 +202,8 @@ in `.agents/plans/phone-ux-sweep-one-design-system-end-to-end-a0dfe956/mockups/`
   The root reads like iOS Settings: a large title, one neutral icon tile per
   row (`--bg-key`, `--color-text-2`; per-section hues read as noise), no
   descriptions; each section's page carries its own.
-- **The chat bar.** ‹ Sessions, the title, Tasks and canvas (Mobile
-  shell). A tap on the title opens Session info.
+- **The chat bar.** ‹ Chats, the title and canvas (Mobile
+  shell). A tap on the title opens Chat info.
 - **Long press is the context menu.** A prompt, an agent's reply (Copy,
   Select text, Retry, Details), a session row, a server row and a workspace
   row open an action sheet on a hold, with one medium haptic. Destructive
@@ -211,8 +213,9 @@ in `.agents/plans/phone-ux-sweep-one-design-system-end-to-end-a0dfe956/mockups/`
 - **Folded cards.** A goal check is one 44pt row, "Goal · achieved ›";
   evidence opens as 44pt rows under an "Evidence · N" label, each row one
   wrapped sentence with its code inline.
-- **Lists read like iOS.** The canvas page (Changes, Files, Terminal,
-  Preview) and the worktree sheet are grouped 44pt rows with counts; a
+- **Lists read like iOS.** The empty canvas page (views: Changes, History,
+  Plan…; tools: Terminal, Preview, Find file) and the worktree sheet are
+  grouped 44pt rows with counts; a
   scheduled task has an on/off switch and its schedule as a sentence;
   filters that pin over a list fit in one line (three segments at most),
   and every Settings list (Models, Agents, Skills, Connectors) pins its filter.

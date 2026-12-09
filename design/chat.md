@@ -25,6 +25,11 @@ The Working row of a folded turn has no mark: "Working" (sans, the step
 after it in mono) says it in words.
 A failed row shows its summary in error colour and an `exit 1` or
 `error` chip. Rows without details render as a `div`, not a button.
+What a command printed is coloured as well as the command (`utils/output-highlight.ts`):
+error words red, warnings orange, ok and passed green, numbers and
+durations, and `+` / `-` / `@@` lines only when the output is a unified
+diff; prose and numbers inside paths stay plain, and output past 64 KB is
+left plain. A file path in it is a link that wraps with its line.
 A delegated agent's row is a button to its session, with its state in words
 (Running, Done, Failed, Needs you, Stopped) and a live clock. A team
 call carries its "open it" control in its own row, never on a
@@ -62,7 +67,11 @@ waiting or stopped turn, the undo notice): one `border-subtle` frame, no
 icon before the title, nothing framed inside. The decision sits on the card:
 a question has only **Back** and **Next**, with **Send** in Next's place on
 the last (or only) question (unanswered questions go out as skipped, the
-caption says how many) and keys 1–9 for its options. A plan review is the
+caption says how many) and keys 1–9 for its options. A plain question says
+beside its caption that it "Expires after 4 minutes without a reply";
+once it has, the card reads "Expired without a reply" and still lists the
+question (what then happens is Settings → Chats → Questions). A
+confirmation or a plan review shows no expiry. A plan review is the
 exception: its card shows the outcome and **Open plan**; while the review is
 open it is one line (**Needs you · plan rev N**, and **Open plan** only while
 nothing else shows the plan), because the decision is elsewhere: only in
@@ -94,9 +103,12 @@ one open tab has no tab strip under the bar.
 **Touch menus.** A long press on a link or a `patch` / `read` row (Open the
 file) opens the same items as right-click, as a bottom sheet with a
 light haptic, the app's own sheet in the iOS and Android apps alike, and so
-is a session row's menu. Messages (yours and the agent's), code blocks and
-other tool rows have no app menu, on desktop or touch: they keep the system
-menu and native text selection, and their Copy / Edit buttons.
+is a session row's menu. On touch, holding an agent's reply opens "Actions
+for reply" with a medium haptic: Copy, Select text (its text stays out of
+the system selection until then), Retry (the latest turn only) and Details.
+Your messages, code blocks and other tool rows have no app menu, on desktop
+or touch, and neither does a reply on desktop: they keep the system menu
+and native text selection, and their Copy / Edit buttons.
 
 ## Composer and run deck
 
@@ -104,7 +116,10 @@ menu and native text selection, and their Copy / Edit buttons.
 the foot of the chat column on every screen, in the column's flow (never
 floating over the transcript), up to the 768px prose measure, always open:
 no drag, no collapse, no saved position. It is one framed field (one
-`border-subtle` hairline, no shadow); nothing inside it has a border. The
+`border` hairline that steps to `border-strong` on focus, no shadow; a
+14px `rounded-composer` corner); nothing inside it has a border. The empty
+box opens four lines tall in the desktop new chat, three in a phone's new
+chat, two in a phone chat and one in a desktop chat (`minLines`). The
 message box grows to six lines, then scrolls inside. Its own scrollbar stays
 hidden (it would narrow the text under the highlight mirror), so from a
 pointer a 3px thumb just past the text's right edge shows the scroll; a
@@ -112,13 +127,15 @@ phone keeps the system's indicator. Under the text sits the run deck, which
 says how the next message runs:
 
 ```
-[+•] [Code] [model · Level · Account ▾]   (ring 42%) [Send]
+[+•] [Build]          (ring 42%) [model · Level · Account ▾] [Send]
 ```
 
 Every control in the deck is one height, the same steps as Send: 28px on
 desktop, 32px in a narrow mouse window, 36px on touch. A phone keeps the
 composer compact: its controls stay 36px (the deck's "+" skips the phone's
-Button floor) and `touch-hit` grows their touch area to 44px; the message
+Button floor), Send is a 32px circle, and `touch-hit` grows their touch
+area to 44px; on a phone the ring and the run chip sit by the mode, away
+from Send; the message
 is 15px and the deck's labels 13px, the phone scale's Default steps. All
 are rounded `rounded-control` (10px) but Send, a full
 circle. The context ring keeps its percentage on a phone too: a near-empty
@@ -131,9 +148,10 @@ stacked chip (below) is 36px: its two lines need it.
   button: while one needs the user, "+" carries a 6px dot in the orange
   text tone (its description names the connector) and opens at that
   section.
-- **Code/Plan** is one toggle button naming the mode in force; a tap (or Tab
-  in the message field) switches to the other. Code, the default, sits on the
-  keycap wash; Plan takes the selection fill, so it shows at a glance. Both
+- **Build/Plan** is one toggle button naming the mode in force; a tap (or
+  ⇧Tab in the message field) switches to the other. Build, the default, sits
+  on the keycap wash; Plan takes the amber warning pair, so you always know
+  you are planning. Both
   words hold the slot, so a switch moves nothing beside it. A switch queued
   behind a running turn is italic until it applies. Plan mode changes the
   placeholder to say the agent reads and proposes without editing.
@@ -176,8 +194,10 @@ stacked chip (below) is 36px: its two lines need it.
   edge (`ui/popover`), so a change of height never leaves it hanging.
 - **The context ring** opens the numbers and "Summarize now".
 - **Send** is a keycap fill until there is something to send, then Bark. It is
-  36px on touch like the controls beside it, so splitting into Steer and the
-  delivery chevron mid-turn changes no height.
+  36px on a touch tablet like the controls beside it (32px on a phone), so
+  splitting into Steer and the delivery chevron mid-turn changes no height.
+  While a run goes it is the ■ Stop; a first Escape shows "esc again to
+  stop" beside it, and a second one stops.
 - **The tray** above the text holds what waits on the composer: the side
   question, the Undo notice and the "↓ N new" chip. Queued messages (each
   with Remove) wait at the bottom of the transcript, under the running turn,

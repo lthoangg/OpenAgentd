@@ -184,8 +184,7 @@ spacing:
   gutter: 8px
   card-padding: 12px
   app-header: 36px
-  status-bar: 28px
-  tab-bar: 36px
+  tab-bar: 37px
   toolbar: 32px
   list-row: 28px
   mac-traffic-inset: 82px
@@ -380,9 +379,9 @@ Three deliberate tensions define the personality:
 
 - **Dense, not cramped.** Default UI text is 13px and rows are 28–36px tall. The
   system earns that density with a strict 11px legibility floor and generous
-  horizontal padding. Working surfaces (transcript, sidebar, review dock,
-  Telemetry) stay dense; management surfaces (Settings, Scheduled tasks,
-  Keyboard shortcuts, the Server dialog) keep the same type
+  horizontal padding. Working surfaces (transcript, sidebar, canvas,
+  Usage) stay dense; management surfaces (Settings, Automations,
+  Keyboard shortcuts, the Computers dialog) keep the same type
   scale but trade height for room to breathe.
 - **Flat, not sterile.** Hierarchy comes from tonal steps and hairline borders,
   never from drop shadows. Only true overlays cast a shadow.
@@ -401,9 +400,10 @@ each rule extends something every surface already does.
   "Create worktree…" in a plain folder, `/init` in Chat) is not shown.
 - **One Detail setting: Simple or Full** (Settings → Chat → Detail). A
   new install starts in Simple. Full is the app as this document describes
-  it. Simple folds each turn's work into one row and drops the numbers
-  around the chat: the model chip names the model only, the status bar
-  shows no spend, a retry reads as a sentence. The context ring shows from
+  it. Simple folds each turn's work into one row and words the numbers
+  around the chat: the phone's run line says "Working · 3:12", a retry
+  reads as a sentence, the Result tab spells its turns and time and drops
+  tokens, and an automation shows its schedule in words. The context ring shows from
   the first message in both, since hiding it hid Summarize now and the
   session's cost. Nothing else forks on it: the line under a reply, Turn details,
   the working row, cards and every control are the same in both.
@@ -419,12 +419,12 @@ chapter for what you change. Do not load every chapter.
 | You are changing | Read |
 |---|---|
 | A colour, a type step, a radius, a shadow or a layer | [`design/foundations.md`](design/foundations.md) |
-| Spacing, fixed sizes, safe areas, or the desktop workbench (sidebar, dock, panes) | [`design/layout.md`](design/layout.md) |
+| Spacing, fixed sizes, safe areas, or the desktop stage (sidebar, chat, canvas) | [`design/layout.md`](design/layout.md) |
 | Anything that moves, fades or resizes | [`design/motion.md`](design/motion.md) |
 | A button, input, menu, tab, chip, badge, status, date, dialog or overlay, and the twelve numbered rules every screen follows | [`design/rulebook.md`](design/rulebook.md) |
 | The transcript (tool rows, cards, the turn footer), the composer and its run controls, or a bottom sheet | [`design/chat.md`](design/chat.md) |
 | The sidebar, the header, notices or the command palette | [`design/navigation.md`](design/navigation.md) |
-| Settings, a management panel, Scheduled tasks or the web preview, and the wording rules | [`design/panels.md`](design/panels.md) |
+| Settings, a management panel, Automations or the web preview, and the wording rules | [`design/panels.md`](design/panels.md) |
 | The phone layout, the iOS or Android app, or anything touched by a finger (the touch sizes are `Phone scale` in the rulebook) | [`design/phone.md`](design/phone.md) |
 | The desktop app's window, title bar, tray, notch or notifications, and what each OS draws itself | [`design/desktop.md`](design/desktop.md) |
 | Where keyboard focus goes | [`design/keyboard.md`](design/keyboard.md) |
@@ -457,7 +457,7 @@ citation that names nothing, so rename a rule and its citations together.
 
 **Typography**
 
-- Do treat `body-sm` (12px) as the default UI size, not an exception.
+- Do treat `body-sm` (13px at Default) as the default UI size, not an exception.
 - Do use `code-md` / `code-sm` for anything copyable or column-scannable — paths,
   IDs, token counts, diffs.
 - Don't render UI text below 11px; the floor is enforced in CSS, so specifying

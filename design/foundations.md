@@ -284,11 +284,10 @@ caption buttons, the QR scanner), 9999 tooltips. Menus render into
 that opened them, whose own layer would cap theirs. Write numeric layers as
 `z-60`, not `z-[60]`.
 
-Three values sit between two layers on purpose, each for one element: 11 the
-pinned fold header (over in-block controls, under a panel's chrome), 25 the
-desktop drawer's backdrop (over a panel's chrome, under the drawer), 9998 the
-dock's drop zone while a tab is carried (under tooltips). `design-lint`
-refuses any other number, and these three outside their own files.
+Two values sit between two layers on purpose, each for one element: 11 the
+pinned fold header (over in-block controls, under a panel's chrome) and 25
+the desktop drawer's backdrop (over a panel's chrome, under the drawer).
+`design-lint` refuses any other number, and these two outside their own files.
 
 ### One menu at a time
 
@@ -310,7 +309,7 @@ draws a focus ring of its own on top (lint: `focus-ring-class`); two rings in
 two blues was the old state. Nor does it set the outline colour (lint:
 `focus-colour-class`): the global rule overrides it. A control drawn flush
 in a parent that clips (a segment in its track, a tab in its strip, a menu,
-palette or list row in a scroller, a status-bar item, the header's 32px
+palette or list row in a scroller, the header's 32px
 buttons) insets the outline 2px instead, so it is never cut to a stray bar:
 `focus-visible:ring-inset` (or `data-focus-ring="inset"`) does both, and
 `styles/focus-ring.test.ts` holds the rule. Tab in a modal stays in it,

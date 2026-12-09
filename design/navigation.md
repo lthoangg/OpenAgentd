@@ -54,8 +54,9 @@ title. A delegated session's title is its handle (`agent#1`), never the
 message it was sent, and is read-only, like its sidebar row, which shows the
 handle alone. A narrow mouse window keeps the sidebar toggle,
 the title over its workspace, and canvas; a phone's bar is
-‹ Chats, the title, and canvas (Mobile shell). Tasks open from the command
-palette and the canvas. Every header
+‹ Chats, the title, and canvas (Mobile shell). The canvas toggle counts the
+workspace's uncommitted files while the canvas is hidden (the Changes tab's
+count); the title line carries no count of its own. Every header
 control is 36px on touch and the phone's control step on a phone (40px at
 Default), with a 44px touch area.
 
@@ -88,11 +89,10 @@ which gives way first when the row is narrow.
 24px, borderless, `rounded-md`, subtle glyph, keycap wash on hover, the
 global focus ring, 36px on touch. They take the place of the row's meta (age,
 tags) on hover or keyboard focus and hold no room at rest, so titles and
-folder names keep the row; touch shows them always, except Pin, which stays
-in More on touch so the title keeps the room; the pin mark itself stays on
-touch, except on the phone's Sessions screen, where Pinned and the swipe's
-Unpin already say it. Session rows offer **Pin**
-and **More**, subagent rows **More**, folder rows **+** and **More**. More
+folder names keep the row; touch shows them always. The pin mark stays on a
+pinned row, except on the phone's Chats screen, where Pinned and the swipe's
+Unpin already say it. Session rows offer **More** (Pin is in it, and in the
+phone's swipe), subagent rows **More**, folder rows **+** and **More**. More
 opens the same menu as right-click, so destructive actions are never one
 click from a row. Text actions in rows ("Show all") use `ROW_TEXT_ACTION`
 (24px), and count chips (subagents, worktrees) one 20px mono pill

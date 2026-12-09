@@ -12,12 +12,12 @@ them is: **warm paper surface · fills, not borders · muted text · keycap hove
 
 **Fewer borders, one frame at most.** Controls carry no border of their own:
 a primary action is filled with Bark (`--color-accent`), a secondary one with
-the keycap wash (`bg-key`), a quiet one is text only. In a small group (Code /
-Plan, a question's options) the chosen item is
+the keycap wash (`bg-key`), a quiet one is text only. In a small group (a
+segmented control, a question's options) the chosen item is
 filled edge to edge with `fill-selected` (a sand in light, a raised warm
 tone in dark; see Colors → Selection fills) and its text turns `on-selected`; the
 highlighted menu item takes the softer `fill-highlight`; the track
-has no border and no inset. In a long list (sidebar rows, the dock's tab strip)
+has no border and no inset. In a long list (sidebar rows, the canvas's tab strip)
 the open row keeps a wash and takes the main text colour (no third weight),
 never a coloured bar. Borders are left for three jobs only: the boundary
 between large regions, text inputs, and one `border-subtle` hairline around a
@@ -43,9 +43,10 @@ memory. The lint (`design-lint.test.ts`) holds the rules it can check.
 
 #### Rulebook 1: Titles
 
-1. **Titles.** An overlay, dialog, page or pane title is the Title step,
-   `text-title font-semibold` (15/600; `TEXT.pageTitle`). A heading above a
-   card is `TEXT.title`. A group label in a menu or a dense card is sentence
+1. **Titles.** An overlay, dialog or canvas document title is the Title
+   step, `text-title font-semibold` (15/600). A Settings page's `h1` is the
+   page title (`TEXT.pageTitle`, `text-page-title`, 21.7/600). A heading
+   above a card is `TEXT.title`. A group label in a menu or a dense card is sentence
    case at the meta step; the sidebar's section header is `text-xs` semibold
    muted ([`navigation.md`](navigation.md)). Upper case lives only in the
    captions inside an opened step.
@@ -149,7 +150,7 @@ hand-rolled `<button>`.
 
 #### Phone scale
 
-**Phone scale**: a phone (the `phone:` variant: touch, and narrow or a landscape phone, the same test as `useIsMobile`) reads at the composer's size. At Default: **15px** for row titles, buttons, menus, fields, chat and bar titles (`text-xs`, `text-sm`, `text-title`), **13px** for a row's second line, status words and code (`text-subhead`, `text-code`), **12px** for times and captions (`text-meta`). Rows and every `Button` are **40px** (4px more in the Android app); controls drawn outside `Button` (sheet rows, a sheet's bar buttons, ‹ Back) read the same step from `--phone-control`; the header stays **44px**; the large title is 28px. Bar buttons add `touch-hit`, so they and prose links keep a **44px** touch area; the switch is 51×31. **Text size picks the step** (the `--oa-phone-*` tokens in `index.css`): Compact 14px text and 36px rows and buttons (a 40px header, a 26px title), Large Apple's own 17px and 44px (a 34px title), with Dynamic Type on top. A narrow phone (under 390pt: iPhone 13 mini, SE) drops every step one notch: Default reads as Compact, Compact 13px and 34px, Large 15px and 40px. The composer keeps its size at Default: 15px message text (`phone:text-xs`), 13px deck labels (`phone:text-subhead`), 36px controls (Send a 36px circle) whose touch area grows to 44px (Composer and run deck). Tablets and narrow mouse windows keep the dense scale below.
+**Phone scale**: a phone (the `phone:` variant: touch, and narrow or a landscape phone, the same test as `useIsMobile`) reads at the composer's size. At Default: **15px** for row titles, buttons, menus, fields, chat and bar titles (`text-xs`, `text-sm`, `text-title`), **13px** for a row's second line, status words and code (`text-subhead`, `text-code`), **12px** for times and captions (`text-meta`). Rows and every `Button` are **40px** (4px more in the Android app); controls drawn outside `Button` (sheet rows, a sheet's bar buttons, ‹ Back) read the same step from `--phone-control`; the header stays **44px**; the large title is 28px. Bar buttons add `touch-hit`, so they and prose links keep a **44px** touch area; the switch is 51×31. **Text size picks the step** (the `--oa-phone-*` tokens in `index.css`): Compact 14px text and 36px rows and buttons (a 40px header, a 26px title), Large Apple's own 17px and 44px (a 34px title), with Dynamic Type on top. A narrow phone (under 390pt: iPhone 13 mini, SE) drops every step one notch: Default reads as Compact, Compact 13px and 34px, Large 15px and 40px. The composer keeps its size at Default: 15px message text (`phone:text-xs`), 13px deck labels (`phone:text-subhead`), 36px controls (Send a 32px circle, since a filled circle reads larger) whose touch area grows to 44px (Composer and run deck). Tablets and narrow mouse windows keep the dense scale below.
 
 #### Mobile Touch Parity Scaling
 
@@ -157,15 +158,14 @@ hand-rolled `<button>`.
 
 - `Button` gets this automatically: a coarse-pointer rule sets `min-height`/`min-width: 36px` on `[data-slot="button"]` (40px in the Android app). Prefer `Button` over a bare `<button>` for icon actions.
 - `--spacing-list-row` becomes 36px on coarse pointers, so sidebar and dock list rows (sessions, sub-sessions, group headers, workspaces) grow with it. Size such rows from the token (`pointer-coarse:h-(--spacing-list-row)`), not a fixed `h-9`. Inline row actions add `pointer-coarse:size-9` (36px) to fill the row. Every touch target is 36px on a tablet; a phone takes its own step (Phone scale above), with a 44px touch area on bar buttons and Send.
-- `--spacing-tab-bar` (the review panel's tab strip) grows to 45px on coarse pointers, so each tab and its close control are 36px pills with 4px around them and 1px spare. On a phone the pills take the phone's step (`--phone-control` + 9px).
-- `--spacing-status-bar` grows to 37px on coarse pointers, so the server, the branch, spend and Settings are 36px targets. With a mouse the bar stays 28px with 24px items, and the server's target runs to the bar's edges, so the pointer can rest on the window's bottom edge.
+- `--spacing-tab-bar` (the canvas's tab strip) grows to 45px on coarse pointers, so each tab and its close control are 36px pills with 4px around them and 1px spare. On a phone the pills take the phone's step (`--phone-control` + 9px).
 - **A phone reads one step everywhere.** Whatever is a row or a control on a phone takes `--phone-control` (40px, 44px in the Android app), not the tablet's 36px: menu and sheet rows (`MENU_ITEM_CLASS`), default segmented controls, search and filter fields, row actions and chips (`ROW_ACTION`, `rowChipClass`). Put the phone height in the shared class with `phone:`, after its `pointer-coarse:` one: `cn` does not merge, so a caller's plain `min-h-*` loses to the shared class.
 - **A target is what a finger can reach, not what is drawn.** Nothing may lie over a control's box: a sheet's bar buttons sit above its grabber strip (`z-20` over `z-10`), and two 28px icons side by side need 16px between them, or reach away from each other (Edit and Copy under a prompt), so their 44px targets do not overlap. A title that opens something takes the bar's whole title block as its target.
 - **No name may depend on a tooltip on touch.** Settings' sidebar is an icon rail only in a narrow mouse window (`settings-rail:`); every touch screen keeps the labelled list (`settings-list:`).
 - Line height tightens on coarse pointers: `leading-relaxed` is 1.5 (1.625 on desktop) and chat/plan prose (`.oa-prose`) is 1.6 (1.75 on desktop), so phone screens read denser. Text sizes do not change.
 - On phones the header is 40px with 36px controls (`max-md:pointer-coarse:size-9`). On wider touch screens, controls inside the 36px header stay within that height (`pointer-coarse:size-9`), because overlays are positioned from `--spacing-app-header`.
 - Tabs (`ui/tabs`) are 36px per trigger on touch: the list grows to 42px around them.
-- A narrow mouse window keeps the drawer: its footer has Settings, Usage, the command palette and theme as icons, and the server as its dot plus name, and its header has the sidebar toggle, the title, Task list and Review panel. A phone has no drawer: its **Sessions** screen and navigation stack are under Mobile shell. Model, thinking, account and context live in the run deck under the composer on every screen, never in the header or status bar. On a phone the canvas page's bar holds "+" and the open tab's own actions as icons (the plan's ⋯), and the tab strip shows only while two or more tabs are open.
+- A narrow mouse window keeps the drawer: its foot has the computer as its dot plus name, then the command palette, Usage and Settings as icons, and the chat header has the sidebar's buttons, the title and the canvas toggle. A phone has no drawer: its **Chats** screen and navigation stack are under Mobile shell. Model, thinking, account and context live in the run deck under the composer on every screen, never in a header. On a phone the canvas page's bar holds "+" and the open tab's own actions as icons (the plan's ⋯), and the tab strip shows only while two or more tabs are open.
 - Grow the control itself wherever the layout allows. Two exceptions extend an invisible hit area with a `::before` instead, because growing the element would reflow text or a dense strip: links and file references inside prose (`.oa-prose a`, `[data-file-ref]`, 36px tall) and small icon buttons in code-block and tool-detail headers and in the 32px view toolbar (`.touch-hit` on a positioned element, 36×36 around it; `DOCK_ACTION_BUTTON_CLASS` is 28px on touch, 36px in the tab bar). Keep such targets apart so neighbours do not steal each other's taps.
 - Rows with a long-press action sheet set `-webkit-touch-callout: none` (`LongPressButton` does this while enabled).
 
@@ -213,19 +213,19 @@ on a box that holds a pinned control: a hidden-overflow box stops it pinning.
 - **Active Segment**: filled with `fill-selected` edge to edge (a sand in light, a raised warm tone in dark), `text-(--color-text-on-selected)`, regular weight. Nothing else marks it: no border, no inner card, no shadow.
 - **Inactive Segment**: square inside the track, `text-(--color-text-muted)`, hover `text-(--color-text-2)` and a keycap step. Keyboard focus is an inset ring so it never spills past the track.
 - **Sizes**: `TabsList size="sm"` is the 24px variant for dense panel toolbars (12px label, no shadow); on touch it is 28px so it still fits the 32px toolbar (the `default` list grows to 42px on touch).
-- **Primitive**: pick-one controls use `SegmentedControl` (`ui/segmented-control.tsx`) — radio semantics with arrow-key roving, `default` (32px, 36px on touch), and `sm` (24px, 28px on touch so it fits the 32px toolbar, like `TabsList size="sm"`). The composer's Code / Plan is not one: it is a single toggle button (Composer and run deck). Controls that need toggle-button semantics reuse its `segmentedTrackClass` / `segmentedItemClass`. `TabsList` stays for real tab panels.
+- **Primitive**: pick-one controls use `SegmentedControl` (`ui/segmented-control.tsx`) — radio semantics with arrow-key roving, `default` (32px, 36px on touch), and `sm` (24px, 28px on touch so it fits the 32px toolbar, like `TabsList size="sm"`). The composer's Build / Plan is not one: it is a single toggle button (Composer and run deck). Controls that need toggle-button semantics reuse its `segmentedTrackClass` / `segmentedItemClass`. `TabsList` stays for real tab panels.
 
 #### Editor Tabs
 
-**Editor Tabs** (review dock tab bar):
-- **Strip**: `tab-bar` height (37px, 45px on touch) on `bg-page` in both themes, the chat's tone, with no hairline below (`DOCK_TAB_STRIP_CLASS`); tabs are 28px pills (36px on touch) 4px from its edges, scroll horizontally, and the actions stay pinned right.
-- **Order**: views (Git, Plan, Tasks…) first, a hairline, then documents (files, diffs, commits, terminals, previews). A tab moves only among its own kind.
-- **Preview tab**: a file, diff or attachment opened from a list, a link or Quick Open opens as the focused pane's one preview tab, title in *italics*, and the next one replaces it. Double-click, Keep Open, a comment on it, or moving it keeps it. Its tooltip and `aria-description` say so; its name stays the file's.
-- **Drag**: a tab slides along its strip; carried out, a floating copy follows the pointer and a `focus-ring` caret or tint shows where it lands (another strip, a pane's middle, or the half an edge split takes). See Layout → Tabs drag between panes.
-- **Overflow**: when the strip cannot show every tab, a `N ⌄` button lists them all (`menuitemradio`, the open one checked).
-- **Menu** (right-click, Shift+F10), in groups: Close, Close others, Close to the right | Close all | Keep open, Split right, Split down, Move to next pane | Copy path, Show in Changes. The close items act on the tab's own pane; Close all closes the pane with them. Left and up splits, and moving along the strip, are the drag's and the keys' (`⌃⌥←/↑`, `⌥⇧←/→`).
+**Editor Tabs** (the canvas's tab strip, `DockTabBar`):
+- **Strip**: `tab-bar` height (37px, 45px on touch) on `bg-page` in both themes, the chat's tone, with no hairline below (`DOCK_TAB_STRIP_CLASS`); tabs are 28px pills (36px on touch) 4px from its edges, text only (file names in mono), scroll horizontally with the clipped edge faded, and the actions ("+", maximize) stay pinned right. A view may carry a count (Changes 3).
+- **Order**: views (Changes, History, Plan, Result…) first, a hairline, then documents (files, diffs, commits, terminals, the Preview page). A tab moves only among its own kind.
+- **Provisional tab**: a file, diff or attachment opened from a list, a link or Quick Open opens as the canvas's one provisional tab, title in *italics*, and the next one replaces it. Double-click, Keep open, a comment on it, or moving it keeps it. Its tooltip and `aria-description` say so; its name stays the file's.
+- **Drag**: a tab slides along the strip (mouse and pen; touch scrolls it) and its neighbours make room; Escape puts it back. There is one strip and no panes.
+- **Overflow**: when the strip cannot show every tab, a `N ⌄` button lists them all (`menuitemradio`, the open one checked), N being how many are out of sight.
+- **Menu** (right-click, Shift+F10), in groups: Close, Close others, Close to the right | Close all | Keep open | Copy path, Show in Changes. Moving along the strip is the drag's and `⌥⇧←/→`'s. A right-click on the strip's free end opens the "+" menu there.
 - **Stepping**: `Ctrl+Tab` / `Ctrl+Shift+Tab` everywhere, plus the platform's pair: `⌘⇧]` / `⌘⇧[` on macOS, `Ctrl+PageDown` / `Ctrl+PageUp` elsewhere.
-- **Active Tab**: the sidebar's current-row wash (`listRowSurface(true)`, full `bg-key`), `text-(--color-text)`. No coloured edge, no border. In a pane without focus (with several on screen) it steps back to a 35% wash and `text-2`; nothing on the strip fades.
+- **Active Tab**: the sidebar's current-row wash (`listRowSurface(true)`, full `bg-key`), `text-(--color-text)`. No coloured edge, no border.
 - **Inactive Tab**: no fill, `text-(--color-text-muted)`, the sidebar row's hover wash.
 - **Close**: a sibling `<button>` (never nested in the tab button), always visible: full strength on the open tab, dimmed on the others; middle-click also closes.
 - **Semantics**: tabs are buttons with `aria-current`, not an ARIA `tablist` — terminal tabs carry their own context menu and sheet.
@@ -251,7 +251,7 @@ full-radius triplet).
 #### Status
 
 **Status** (`lib/status.ts`, `StatusChip`): one vocabulary, so a state reads
-with the same word and tone on every surface (sidebar, Scheduled tasks,
+with the same word and tone on every surface (sidebar, Automations,
 subagents, MCP, providers, servers, Usage). Colour is kept for what needs a
 look:
 

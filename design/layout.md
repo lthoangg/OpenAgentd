@@ -37,9 +37,9 @@ desktop-first and walk styles back down.
 **Fixed geometry:**
 
 - `app-header` (36px) — the shared top bar across every platform shell.
-- `status-bar` (28px) — the desktop status footer; its items are 24px and
-  every one is a Tab stop.
-- `tab-bar` (36px) — the review dock's editor-tab strip.
+  On the desktop stage it is the chat panel's and the sidebar panel's
+  header.
+- `tab-bar` (37px) — the canvas's tab strip: 28px tab pills, 4px around.
 - `toolbar` (32px) — the single view toolbar under a tab bar.
 - `list-row` (28px) — sidebar and dock list rows (`ui/list-row.ts` holds the
   shared geometry and the hover / current washes). Touch has no hover, so a
@@ -48,10 +48,10 @@ desktop-first and walk styles back down.
 - `mac-traffic-inset` (82px) — left inset, from the stage panel's edge, that
   clears the macOS traffic lights (they end 74px in, plus an 8px gap).
 - `content-max` (768px) — reading measure for transcripts and prose.
-  The Plan tab's review footer (comments, feedback, Approve and Request
-  changes) keeps the plan's text column (`oa-review-column`), not the dock's
+  The Plan tab's review footer (comments, Approve and Reply in chat) keeps
+  the plan's text column (`oa-review-column`), not the canvas's
   width: its band and top line run full width, its content lines up with
-  the prose, 88ch in a maximized dock.
+  the prose, 88ch in a maximized canvas.
 - `overlay-max` (860px) — default modal width cap; `palette-max` (600px) for the
   command palette.
 
@@ -64,71 +64,58 @@ height change mid-animation causes visible reflow.
 
 ### Workbench layout (desktop)
 
-From `md:` up the coding view is a workbench: header, sidebar, a center region
-holding the chat and the canvas, and a status bar. There is no bottom
-dock: two areas sit around the chat, the sidebar on the left (`Mod+B`) and the
-canvas on the right (`Mod+D`), full window height. Mobile keeps its
-drawer and full-screen sheet.
+From `md:` up the coding view is the Stage ([`redesign.md`](redesign.md) →
+Stage layout): three panels float on the stage colour, 8px apart and 8px
+from the window's edge: the sidebar (`Mod+B`), the chat and the canvas
+(`Mod+D`), each full window height. There is no status bar and no bottom
+dock. Phones keep their navigation stack ([`phone.md`](phone.md)).
 
 ```
-┌─────────────┬── app-header 36 ────────────────┬──────────────────────────────┐
-│ sidebar cap │ workspace · title              │ canvas cap:  Tasks ▣         │
-│ lights ⌘B   ├────────────────────────────────┼──────────────────────────────┤
-│ sidebar 264 │ chat · bg-page (≥ 400)         │ canvas (≥ 340)               │
-│ page / rail │ transcript (prose ≤ 768,       │ one tab strip 36             │
-│ 28px rows   │   code/tables/tools = column)  │ toolbar 32 · one view        │
-│             │                                │                              │
-│             │ composer + run deck (≤ 768)    │                              │
-└────────────── status-bar 24 · bg-page (light) / bg-sidebar (dark) ─────────┘
+8 ┌ sidebar 268 ──┐ 8 ┌ chat (≥ 520) ─────────────────┐ 8 ┌ canvas 470 ─────────┐ 8
+  │ lights ⇤ ⌕ ✎  │   │ header 36: workspace · title ▣│   │ tab strip 37        │
+  │ Needs you     │   │ transcript (prose ≤ 768,      │   │ toolbar 32 · a view │
+  │ Pinned        │   │   code/tables/tools = column) │   │                     │
+  │ Workspaces    │   │                               │   │                     │
+  │ computer · ⚙  │   │ composer + run deck (≤ 768)   │   │                     │
+  └───────────────┘   └───────────────────────────────┘   └─────────────────────┘
 ```
 
-- **Columns run to the top.** The desktop header has a sidebar cap (the
-  traffic lights, ☰ and the sidebar toggle, 90px into the panel on macOS so it keeps a
-  native gap from the lights), the title, and a canvas cap as wide as
-  the panel (Tasks, the panel toggle; on Windows the caption buttons).
-  Only the canvas cap lines up with its panel: the sidebar cap is as
-  wide as its buttons, so the title sits right after the sidebar toggle
-  whatever the sidebar does (opening it does not move the title). The
-  command palette has no button there: `Mod+K`, the View menu and the phone
-  drawer footer's palette icon open it. The caps draw no edge of their own (the column lines
-  start under the header), and the header's bottom line runs the full width
-  of the window, over the sidebar too, so the header reads as one bar.
-  The dock width comes from the panel itself (`ResizableAside`
-  `publishWidthAs` → `--oa-dock-w`), so the cap follows a drag and a slide;
-  a hidden panel, a drawer or an overlay publishes none, and the cap
-  shrinks to its buttons. The width is written on the dock cap only, never
-  on `<html>`: a custom property changed on the root restyles every
-  element each frame of a slide. Phones keep one bar.
-- **Zoning is tonal in dark mode.** There the header, sidebar and status bar
-  sit on the recessed `bg-sidebar`; in light mode they share the chat's
-  `bg-page`, so the app reads as one sheet of paper. The dock tab bar is
-  part of the canvas's working surface: `bg-page` in both themes, with no
-  hairline under it. Working surfaces (chat, dock content) sit on
-  `bg-page`. The zones meet at hairline borders, never shadows.
-- **One selection language.** The open dock tab is marked exactly like the
+- **Each panel has its own header.** The sidebar's holds the macOS traffic
+  lights' room, then Hide sidebar, Search and New chat; its foot the
+  computer and Settings ([`navigation.md`](navigation.md)). The chat's
+  36px header leads with those three buttons only while the sidebar is
+  hidden, then workspace · title, then the canvas toggle, which counts the
+  uncommitted files while the canvas is hidden. The canvas's header is its
+  tab strip. The command palette has no button: `Mod+K`, the View menu and
+  the narrow drawer's foot open it. In the desktop app the bare stage, the
+  headers and the strip's free end move the window, and a double-click
+  there zooms it.
+- **The stage zones the window.** Panels sit on `--bg-stage` (`#E7E2D9`
+  paper, `#0B0907` dark) with 16px corners, a `border-subtle` hairline and,
+  on paper only, the faint `--shadow-panel`. Inside, every panel is
+  `bg-page`; the canvas's tab strip is part of its surface, with no hairline
+  under it.
+- **One selection language.** The open canvas tab is marked exactly like the
   sidebar's open session (`listRowSurface`: a keycap wash
   and ink text), so the two side columns read as one design.
 - **Geometry lives in one place.** `lib/workbench-layout.ts` owns the math and
-  `useLayoutStore` (`oa.layout.v1`) persists the choices. The sidebar defaults
-  to 264px (220–440px) and opens expanded on first run at ≥1280px, or at
+  `useLayoutStore` (`oa.layout.v1`) persists the choices. The sidebar is
+  268px (220–360px) and opens expanded on first run at ≥1280px, or at
   ≥1180px on a touch tablet (an iPad in landscape keeps its sidebar, as
-  iPadOS apps do). The dock is
-  stored as a ratio of the center (default 45%), clamped so the dock keeps
-  340px and the chat keeps 400px in a desktop window (520px on a touch
-  tablet, where the run deck would stack).
+  iPadOS apps do). The canvas is 470px (360px to 60% of the window), kept
+  in pixels; the chat keeps at least 520px.
   Open/closed and sizes are per window (`sessionStorage`); the tabs per
   session (`oa.dockTabs.v1`); terminals per workspace.
   Reset Layout puts the sizes back.
-- **Narrow windows.** A desktop window behaves like a desktop app: the
-  sidebar pushes the chat and the canvas sits beside it while each keeps
-  its minimum (the panel splits down to 740px of center). When the Review
-  panel is open and the sidebar no longer fits beside the chat and the panel,
-  the sidebar becomes a drawer over the content (scrim; a click outside or
-  Escape closes it) and the column choice is left alone. The drawer takes no
-  room: the chat and the panel keep their widths under it, and its scrim
-  covers the panel too, even maximized. A touch tablet
-  follows iPadOS instead: the sidebar is a drawer below 1180px and the panel
-  covers the transcript below 860px of center (an 820px tablet in portrait).
+- **Narrow windows.** From 1280px the three panels sit side by side. From
+  1024px opening the canvas folds the sidebar into a drawer over the chat
+  (scrim; a click outside or Escape closes it), and `Mod+B` brings it back
+  there; the column choice is left alone. Below 1024px one panel shows at
+  a time: the sidebar is a drawer and the canvas covers the chat. The
+  sidebar is also a drawer whenever its narrowest width would leave the
+  chat (and an open canvas) under their minimums. The drawer takes no
+  room: the chat and the canvas keep their widths under it, and its scrim
+  covers the canvas too, even maximized.
   Covering (a center too narrow for both, or maximized with `Mod+Shift+D`),
   the panel covers the whole chat, composer included: one panel at a time,
   so a plan or a question answers in one place. Its strip then leads with
@@ -166,8 +153,7 @@ drawer and full-screen sheet.
 - **Find in session** (`Mod+F`, while focus is in the chat) searches the loaded
   turns and paints matches with the CSS Custom Highlight API.
 - **F6 areas.** F6 / Shift+F6 move focus sidebar → transcript → composer →
-  the canvas → status bar
-  (`lib/focus-regions.ts`, `data-focus-region`, `data-focus-order`),
+  the canvas (`lib/focus-regions.ts`, `data-focus-region`),
   returning to where focus was in each.
 - **Separators are controls.** Resize handles are 6px, keyboard-focusable
   `role="separator"` elements (arrows ±16px, Shift ±64px, Home/End, Enter or
@@ -183,16 +169,20 @@ drawer and full-screen sheet.
   thumb has the gap's 8px to grab. Only the thumb takes the pointer there:
   the rest of the gap still resizes the sidebar and drags the window. A
   phone keeps its native scrolling.
-- **The canvas holds views, not just files.** Besides Git, file, diff,
-  commit, and terminal tabs, the Plan (only while there is a plan), Result,
-  Side questions, Automations and Usage open as closable tabs. The header's canvas button
-  (`Mod+D`) is the one show/hide control; the panel never covers the header.
-  Inline diff peeks never scroll their ancestors.
+- **The canvas holds views, not just files.** Views: Changes and History
+  (the two Git tabs, only in a repository), Plan (only while there is a
+  plan), Result (only while the chat has a goal), Side questions,
+  Automations, Usage and a plugin's panels. Documents: files, diffs,
+  commits, terminals, the Preview page, attachments and a background
+  command's output. Every one is a closable tab, and "+" (or the empty
+  canvas's list) opens them. The chat header's canvas button (`Mod+D`) is
+  the one show/hide control. Inline diff peeks never scroll their
+  ancestors.
 - **One tab strip.** The canvas has one strip of tabs and no split panes
-  (cut in the Stage redesign, v3.68.0). Along the strip a tab drags to a new
+  (cut in the Stage redesign, v4.0.0). Along the strip a tab drags to a new
   place (mouse and pen; touch scrolls the strip) and its neighbours make
   room; Escape puts it back. Closing the open tab shows the tab used before
-  it, else its right neighbour. The Browser tab's page sits in a layer over
+  it, else its right neighbour. The Preview tab's page sits in a layer over
   the views, so it and its unsent comments survive a switch of tab.
 - **Terminals are tabs like any other.** A shell opens right after the open
   tab, and documents open beside it. There is no terminal pane and nothing

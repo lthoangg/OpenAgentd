@@ -118,7 +118,7 @@ Menus):
 - **Open at login** is one switch (Settings → Desktop app → Startup), off until
   turned on. The app then starts in the background when you sign in to the
   computer: the backend, the tray and the notch, and no window.
-  Scheduled tasks run and the account's other devices can reach the
+  Automations run and the account's other devices can reach the
   computer; the window opens when you ask for the app (the Dock, the tray,
   a second launch). There is no second switch for "with a window": one
   press opens it. The system holds the state (a login item), so the switch
@@ -204,8 +204,8 @@ this file wins.
   desktop test beside the phone's, and the phone's tests do not change.
 - **Status in one second.** The session states are the same words on every
   surface: Needs you, Running, Done, Failed, Can't reach, in the sidebar,
-  the ⌘L switcher, notifications, the tray, the notch island, the status bar
-  and the banner. A sidebar session row shows the state as its leading mark
+  the ⌘L switcher, notifications, the tray, the notch island, the sidebar's
+  computer row and the banner. A sidebar session row shows the state as its leading mark
   alone (spinner Running, dot Done or Failed, each with an accessible
   label; a Needs you row draws none, its section says it) and keeps its age;
   the word is in its tooltip, and a
@@ -219,19 +219,20 @@ this file wins.
   transcript card says "Answer below"), then a plan awaiting approval as one
   bar, "Plan awaiting approval · View", where View brings the Plan tab
   forward. Nothing floats over the transcript.
-- **Run control stays quiet.** Stop is the ■ in the Send slot; there is no
-  run status line, no Esc-to-stop and no Stopped toast on desktop. Queued
+- **Run control stays quiet.** Stop is the ■ in the Send slot, and Escape
+  twice stops (the first shows "esc again to stop" for two seconds); there
+  is no run status line and no Stopped toast on desktop. Queued
   and steer messages wait in the chat, under the turn they follow, never
   above the composer.
 - **Trouble is told where it happens.** When the server stops answering
-  the status bar says **Can't reach** beside a red dot, the banner offers
+  the sidebar's computer row says **Can't reach** beside a red dot, the banner offers
   **Retry** and, in the desktop app, **Start it**, and Send is
   disabled with the reason while the draft stays (nothing is queued
   offline). A moved folder is one line under the header with one way out
   each (**Open workspace…**, **Hide from sidebar**). An MCP call refused for
   sign-in offers **Sign in to {server}** under the call. A view that fails
   to render says so in its own place (**Retry**, **Copy error details**)
-  while the header, sidebar and status bar keep working.
+  while the header and sidebar keep working.
 - **Reading.** The model chip names the model in sans; the `provider:model`
   ID stays mono in its tooltip and the picker. Full keeps
   one row per tool call (folding is Simple's job), and a failed

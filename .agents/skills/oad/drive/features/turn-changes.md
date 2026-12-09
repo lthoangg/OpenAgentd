@@ -19,6 +19,8 @@ never knows less than the Changes tab.
   canvas (⌘D) · 3 changed files". A phone's Canvas button carries the count too.
 - The desktop header line does not count them: `demo · title · main`.
 - The count refreshes when a turn ends and when the workspace's files change.
+- A `patch` row in the transcript: its lines added and removed (`+1 −1`)
+  right after its file, the time it took at the row's right edge.
 
 ## How to get to it (user POV)
 
@@ -29,7 +31,8 @@ never knows less than the Changes tab.
 ## Driving it with Playwright
 
 - `drive:shell <command>` writes a file through the shell; `drive:script await
-  tools.patch({...})` through a script's nested call.
+  tools.patch({...})` through a script's nested call; `drive:patch {"patch_text":
+  "…"}` through a `patch` call of its own (its row is "Expand patch details").
 - The footer's toggle is a button named "1 file changed, 2 lines added"; its
   list is "Files changed this turn" with "Open diff for <path>" rows.
 - The canvas button is "Canvas" with `aria-description` "N changed files"

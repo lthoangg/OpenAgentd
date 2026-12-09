@@ -65,6 +65,14 @@ describe("tool arguments fetched on demand", () => {
     expect(fetched).toEqual(["c2"])
   })
 
+  it("puts a patch's line counts right after its files and keeps its time at the end", () => {
+    render(<ToolCall name="patch" args={SHORT_PATCH} done durationMs={1200} toolCallId="c4" result="Patch applied successfully." />)
+    const text = row().textContent ?? ""
+    expect(text.indexOf("a.ts")).toBeLessThan(text.indexOf("+2"))
+    expect(text.indexOf("−1")).toBeLessThan(text.indexOf("1.2 s"))
+    expect(text.trimEnd().endsWith("1.2 s")).toBe(true)
+  })
+
   it("fetches nothing for the row's menu: a shell row has none", () => {
     full.c3 = JSON.stringify({ command: "rm -rf build && make", description: "Rebuild" })
     render(<ToolCall name="shell" args='{"description":"Rebuild"}' argsBytes={60} done toolCallId="c3" result="[Succeeded]\n" />)

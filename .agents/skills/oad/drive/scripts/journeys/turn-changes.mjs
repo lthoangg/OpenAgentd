@@ -56,4 +56,19 @@ export default async function turnChanges({ page, expect, step, phone, newSessio
     await expect(filesButton("1 file changed, 2 lines added")).toBeVisible()
     await expect(filesButton("1 file changed, 1 line added")).toBeVisible()
   })
+
+  await step("a patch row shows its lines added and removed right after its file, its time at the end", async () => {
+    await send(`drive:patch {"patch_text": "*** Begin Patch\\n*** Update File: ${shellFile}\\n@@\\n one\\n-two\\n+2\\n*** End Patch"}`)
+    await expect(finished).toHaveCount(3)
+    expect(readFileSync(`${demo}/${shellFile}`, "utf8")).toBe("one\n2\n")
+    // A phone folds a finished turn's steps a moment after it ends: open the
+    // fold whenever it is there.
+    const fold = transcript.getByRole("button", { name: "1 edit", exact: true })
+    const row = transcript.getByRole("button", { name: "Expand patch details" })
+    const order = new RegExp(`${shellFile.replace(/\./g, "\\.")}\\s*\\+1\\s*−1.*\\d+(\\.\\d)? m?s$`)
+    await expect(async () => {
+      if (await fold.isVisible()) await fold.click()
+      await expect(row).toHaveText(order, { timeout: 1000 })
+    }).toPass({ timeout: 10_000 })
+  })
 }

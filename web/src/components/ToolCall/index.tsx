@@ -380,15 +380,10 @@ export const ToolCall = memo(function ToolCall({ name, args, done, liveOutput, r
             : { 'aria-label': `${displayName} (no details)` })}
           data-tool-label={label}
           className="group"
-          // The result at the right edge (lines added and removed, a failed
-          // exit code), else the time it took. No icon: the row is words.
+          // A failed exit code at the right edge, else the time it took. No
+          // icon: the row is words.
           meta={
-            diffStats && (diffStats.additions > 0 || diffStats.deletions > 0) ? (
-              <span className="inline-flex shrink-0 items-center gap-1 select-none">
-                {diffStats.additions > 0 && <span className="text-(--color-diff-add-text)">+{diffStats.additions}</span>}
-                {diffStats.deletions > 0 && <span className="text-(--color-diff-del-text)">−{diffStats.deletions}</span>}
-              </span>
-            ) : shellParsed?.exitCode ? (
+            shellParsed?.exitCode ? (
               <span className="text-(--color-diff-del-text)">exit {shellParsed.exitCode}</span>
             ) : elapsedMs !== undefined ? <span>{formatMetaDuration(elapsedMs)}</span> : null
           }
@@ -407,6 +402,14 @@ export const ToolCall = memo(function ToolCall({ name, args, done, liveOutput, r
           )}
           {state !== 'running' && visibleHeader && (
             <span className="min-w-0 truncate font-mono text-(--color-text-2)">{visibleHeader}</span>
+          )}
+          {/* A file edit's lines added and removed sit right after what it
+              changed; the time stays at the right edge. */}
+          {diffStats && (diffStats.additions > 0 || diffStats.deletions > 0) && (
+            <span className="inline-flex shrink-0 items-center gap-1 font-mono text-meta tabular-nums select-none" data-diff-stats="">
+              {diffStats.additions > 0 && <span className="text-(--color-diff-add-text)">+{diffStats.additions}</span>}
+              {diffStats.deletions > 0 && <span className="text-(--color-diff-del-text)">−{diffStats.deletions}</span>}
+            </span>
           )}
           {scriptRun && (
             <span className="shrink-0 font-mono text-(--color-text-muted)" data-script-summary="">

@@ -30,6 +30,9 @@ message:
 - a user message holding ``drive:read <JSON arguments>``: one ``read`` tool
   call with those arguments, e.g. ``{"path": "README.md"}`` (only when the
   request offers ``read``)
+- a user message holding ``drive:patch <JSON arguments>``: one ``patch`` tool
+  call with those arguments, e.g. ``{"patch_text": "*** Begin Patch\\n…"}``
+  (only when the request offers ``patch``)
 - a user message holding ``drive:retired <name> <JSON arguments>``: one call
   of the tool ``name`` with those arguments even though the request does not
   offer it, as an old session's history holds a call of a removed tool, e.g.
@@ -93,11 +96,11 @@ from typing import Any
 
 MODEL = "stub"
 # A directive names the tool to call; the rest of its line is the tool's input.
-DIRECTIVE = re.compile(r"drive:(shell|script|preview|plan|read|team|mcp|ask_user)\s+(.+)")
+DIRECTIVE = re.compile(r"drive:(shell|script|preview|plan|read|patch|team|mcp|ask_user)\s+(.+)")
 # A call of a tool the request does not offer: a removed one.
 RETIRED = re.compile(r"drive:retired\s+(\w+)\s+(\{.+)")
 # Directives whose input is the tool call's JSON arguments as written.
-JSON_DIRECTIVES = ("preview", "plan", "read", "team", "mcp", "ask_user")
+JSON_DIRECTIVES = ("preview", "plan", "read", "patch", "team", "mcp", "ask_user")
 # A 1x1 PNG, what the OpenAI Images stand-in returns.
 PNG_1X1 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
 LIMIT = re.compile(r"drive:limit\s+(\d+)")

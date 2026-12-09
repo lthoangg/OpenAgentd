@@ -60,16 +60,18 @@ Full instructions the agent reads when it calls skill("skill-name").
   substitutes the skill's directory when the skill loads.
 - Optional Agent Skills fields (`license`, `compatibility`, `metadata`,
   `allowed-tools`) may stay in the frontmatter. OpenAgentd uses `name`,
-  `description` and `disable-model-invocation`, so keep the others when
-  installing a skill.
+  `description`, `disable-model-invocation`, `user-invocable` and
+  `argument-hint`, so keep the others when installing a skill.
 - A skill with actions (`/<skill> polish`, `/<skill> audit`) lists them
   under a `## Commands` heading as a table whose first column is the action
   in a code span with its arguments (`` `polish [target]` ``) and that has a
   `Description` column (and optionally `Category`): the `/` menu offers
   them after `/<skill> `.
 - `disable-model-invocation: true` leaves the skill out of the model's skill
-  list: the user runs it from the `/` menu (every skill is listed there), and
-  the `skill` tool still loads it by name.
+  list: the user runs it from the `/` menu, and the `skill` tool still loads
+  it by name. `user-invocable: false` does the opposite: the skill stays out
+  of the `/` menu and only the model loads it. `argument-hint` is shown after
+  the skill's name in the `/` menu.
 - Never overwrite an existing skill without reading it first and confirming
   with the user.
 

@@ -131,7 +131,7 @@ Declare them in `plugin.json`, next to `permissions`:
   code's `commands` export: `commands: { draftNotes(ctx) { … } }`. `ctx` has
   `settings`, `workspace`, `toast(text)`, `openPanel(id)` and
   `composeMessage(text)` (it fills the composer; the user sends it).
-- A **panel** is a tab in the Review panel showing `dev.openagentd/<entry>`
+- A **panel** is a tab in the canvas showing `dev.openagentd/<entry>`
   in a sandboxed frame. It speaks the MCP Apps protocol (`ui/initialize`, then
   `tools/call`) and reaches only this plugin's tools. `csp` lists the https
   origins it may fetch from (`connectDomains`) or load files from
@@ -214,7 +214,7 @@ provider. Required: `id`, `label`, `description`, `kind` (`"api_key"` or
 `{ base: "anthropic", options: {...} }` to reuse the built-in Anthropic client,
 or `{ base: "http", request, streamParser, parseResponse }` for a custom
 protocol. Declare `credentials` fields so the user can fill them in Settings →
-Providers. Models are then addressed as `<id>:<model>`. A file that exports
+Models & keys. Models are then addressed as `<id>:<model>`. A file that exports
 `provider` is only a provider plugin.
 
 By default a provider plugin has one credential. Set

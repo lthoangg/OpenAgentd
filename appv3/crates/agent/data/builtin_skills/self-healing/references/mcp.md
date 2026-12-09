@@ -4,7 +4,7 @@ MCP servers are global: the agent the user chats with has one `mcp` tool for all
 `action='search'` finds a server's tools and returns their input schemas;
 `action='call'` runs one by `server`, `tool` and `arguments`. In Plan mode only
 tools the server marks `readOnlyHint: true` can be called. Agents started with
-`team` get no MCP tools. Don't add `mcp:` (legacy, ignored) or MCP tool names to an agent's `tools:`.
+`team` have the same `mcp` tool.
 
 The app calls an MCP server a connector: the user sees them under Settings →
 Connectors and in the message box's "+" menu. Use that word with the user.
@@ -14,7 +14,7 @@ Connectors and in the message box's "+" menu. Use that word with the user.
 `mcp(action='servers')` lists every added server with its state (`ready`,
 `starting`, `error`, `auth_required`, disabled), its error, its tools, and its
 config. Secrets show as `********`. It works in Plan mode too. Use it instead
-of reading `mcp.json` or calling the API; the file tools cannot open `mcp.json`.
+of reading `mcp.json` or calling the API: only it knows each server's state.
 
 `status` narrows it: `['active']` (enabled servers, whatever their state),
 `['disabled']`, or `['available']`: the ready-made connectors from the gallery
@@ -87,8 +87,8 @@ A repository can ship servers for everyone who opens it in
 stdio server runs in the project folder. Write or edit that file with `patch`
 when the user wants servers for this project only, or shared with their team;
 `save` and `remove` do not apply to it. The file is committed, so never write
-a secret in it: use a `${NAME}` the user sets in their environment or as a
-named secret (a model provider's stored key is not read for these servers).
+a secret in it: use a `${NAME}` the user sets in their environment (a model
+provider's stored key is not read for these servers).
 
 They run only in that workspace, and only once the user approves each one as
 its entry is: searching or calling one that waits (`needs_approval` in

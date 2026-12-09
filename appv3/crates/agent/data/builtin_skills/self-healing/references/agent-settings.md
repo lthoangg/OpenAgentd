@@ -7,8 +7,8 @@ and no `model`. An `agents/` folder or `code.md` left from earlier releases
 is ignored. Don't create or edit them.
 
 What the user can change is the **default model** and **thinking level**,
-under `agent:` in `<CONFIG_DIR>/settings.yaml` (Settings → Models → Default
-model in the app):
+under `agent:` in `<CONFIG_DIR>/settings.yaml` (Settings → Models & keys →
+Default model in the app):
 
 ```yaml
 agent:
@@ -48,4 +48,4 @@ skill, not in a prompt file.
 
 - **Model without `:`**: invalid; suggest `provider:model`.
 - **Provider not configured**: the next turn reports "not configured". Offer to
-  revert, or point the user to Settings → Models.
+  revert, or point the user to Settings → Models & keys.

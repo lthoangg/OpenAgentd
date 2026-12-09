@@ -22,6 +22,7 @@ import { pushPluginUiEvent } from '@/stores/usePluginPanelStore'
 import { useUnreadStore } from '@/stores/useUnreadStore'
 import { markAutoTitle } from '@/lib/auto-title'
 import { forgetPrefetchedHistory } from '@/lib/session-prefetch'
+import { FEED_CONNECTING, globalFeedMachine, resumeReconnects, type GlobalFeedEvent } from './global-feed-state'
 
 const notifiedIds = new Set<string>()
 const MAX_NOTIFIED_IDS = 200
@@ -544,8 +545,9 @@ export function useGlobalEventStream(): void {
     let retryTimer: ReturnType<typeof setTimeout> | null = null
     let attempts = 0
     let controller: AbortController | null = null
-    // True between onOpen and the next onError/onDone: the socket is known live.
-    let opened = false
+    // Where the connection is (``global-feed-state``): what a resume does.
+    let globalFeed = FEED_CONNECTING
+    const moveFeed = (event: GlobalFeedEvent) => { globalFeed = globalFeedMachine.transition(globalFeed, event) }
     // When the last connection dropped: the catch-up after a reconnect
     // leaves a chat stream that has delivered since then.
     let droppedAt: number | undefined
@@ -584,12 +586,12 @@ export function useGlobalEventStream(): void {
       clearSettleTimer()
       controller?.abort()
       controller = new AbortController()
-      opened = false
+      moveFeed({ type: 'connect' })
       awaitingResume = null
       sharedGlobalEventStream({
         onOpen: (resume) => {
           if (disposed || generation !== connectionGeneration) return
-          opened = true
+          moveFeed({ type: 'opened' })
           resetGlobalReplay()
           recheckFailedHealth()
           // The backoff resets on the first real event, or once the link has
@@ -618,7 +620,7 @@ export function useGlobalEventStream(): void {
           }
           settleTimer = setTimeout(() => {
             settleTimer = null
-            if (disposed || generation !== connectionGeneration || !opened) return
+            if (disposed || generation !== connectionGeneration || globalFeed.kind !== 'open') return
             attempts = 0
             resync(generation)
           }, GLOBAL_RECONNECT_SETTLE_MS)
@@ -635,19 +637,22 @@ export function useGlobalEventStream(): void {
         },
         onError: (error) => {
           if (disposed || generation !== connectionGeneration) return
-          opened = false
           resetGlobalReplay()
           droppedAt = Date.now()
           clearSettleTimer()
           recheckHealth()
           // Old servers do not have this optional endpoint; leave them alone.
-          if (/GET \/events\/stream failed: 404/.test(error.message)) return
+          if (/GET \/events\/stream failed: 404/.test(error.message)) {
+            moveFeed({ type: 'refused' })
+            return
+          }
+          moveFeed({ type: 'dropped' })
           const delay = Math.min(30_000, 1_500 * 2 ** attempts++)
           retryTimer = setTimeout(connect, delay)
         },
         onDone: () => {
           if (disposed || generation !== connectionGeneration) return
-          opened = false
+          moveFeed({ type: 'dropped' })
           resetGlobalReplay()
           droppedAt = Date.now()
           clearSettleTimer()
@@ -666,7 +671,8 @@ export function useGlobalEventStream(): void {
       // is still open and nothing is waiting to retry, there is nothing to
       // recover; reconnecting would tear down a live stream and refetch every
       // global query on the next onOpen — on desktop that is every alt-tab.
-      if (opened && retryTimer === null && !backgroundSuspendsSockets()) return
+      // A server without the feed is not asked again until a server switch.
+      if (!resumeReconnects(globalFeed, retryTimer !== null, backgroundSuspendsSockets())) return
       connect()
     }
     const onVisibilityChange = () => {

@@ -196,6 +196,13 @@ export const MACHINES: Record<string, MachineEntry> = {
       siblings: { retryKey: 'a counter that restarts the bootstrap effect after Retry' },
     },
   },
+  'global feed': {
+    file: 'hooks/global-feed-state.ts',
+    // A local of the hook's effect: each mount starts its own connection.
+    fields: ['globalFeed'],
+    initial: [],
+    initialValues: ['FEED_CONNECTING'],
+  },
   'cloud pairing ui': {
     file: 'components/settings/pages/pairing-ui-state.ts',
     // Held by ``useReducer(pairingStep)``, so it has no write to look for.

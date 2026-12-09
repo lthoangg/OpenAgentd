@@ -112,6 +112,21 @@ describe('resume on visibility / online', () => {
     window.dispatchEvent(new Event('online'))
     expect(globalEventStream).toHaveBeenCalledTimes(2)
   })
+
+  it('stays off on a server without the feed until the app switches server', () => {
+    // An old server answers 404: asking again on every focus only repeats it.
+    type Callbacks = GlobalCallbacks & { onError?: (error: Error) => void }
+    mount()
+    ;(globalCallbacks as Callbacks | null)?.onError?.(new Error('GET /events/stream failed: 404'))
+
+    document.dispatchEvent(new Event('visibilitychange'))
+    window.dispatchEvent(new Event('pageshow'))
+    window.dispatchEvent(new Event('online'))
+    expect(globalEventStream).toHaveBeenCalledTimes(1)
+
+    setApiBaseUrl('http://other-server:8000')
+    expect(globalEventStream).toHaveBeenCalledTimes(2)
+  })
 })
 
 it('replaces the global stream on a backend switch and ignores old-backend LSP events', async () => {

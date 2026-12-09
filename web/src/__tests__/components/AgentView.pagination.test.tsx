@@ -20,9 +20,7 @@ const mockLoadOlderMessages = mock(() => Promise.resolve())
 
 const storeState = {
   sessionId: "sess-1",
-  hasMore: false,
-  nextCursor: null as string | null,
-  _loadingOlder: false,
+  historyPaging: { kind: "idle", cursor: null, epoch: 0 } as HistoryPaging,
   _pendingMessages: [] as unknown[],
   loadOlderMessages: mockLoadOlderMessages,
   // A prompt-less page seeks its prompt on mount; not what these tests cover.
@@ -48,6 +46,7 @@ import { AgentView } from "@/components/AgentView"
 import { questionCardOf } from '@/stores/useAgentStore/question-state'
 import { runOf } from '@/stores/useAgentStore/run-state'
 import { REVERT_LIVE } from "@/stores/useAgentStore/revert-state"
+import type { HistoryPaging } from "@/stores/useAgentStore/history-paging-state"
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -90,15 +89,13 @@ async function scrollTo(el: HTMLDivElement, scrollTop: number) {
 afterEach(() => {
   cleanup()
   mockLoadOlderMessages.mockClear()
-  storeState.hasMore = false
-  storeState.nextCursor = null
-  storeState._loadingOlder = false
+  storeState.historyPaging = { kind: "idle", cursor: null, epoch: 0 }
   document.documentElement.removeAttribute("data-keyboard-open")
 })
 
 describe("AgentView — scroll-to-top pagination", () => {
-  it("does not call loadOlderMessages when hasMore is false", async () => {
-    storeState.hasMore = false
+  it("does not call loadOlderMessages when nothing older is left", async () => {
+    storeState.historyPaging = { kind: "idle", cursor: null, epoch: 0 }
     const { container } = render(
       <AgentView blocks={[block("b1")]} currentBlocks={[]} isWorking={false} />,
     )
@@ -108,9 +105,8 @@ describe("AgentView — scroll-to-top pagination", () => {
     expect(mockLoadOlderMessages).not.toHaveBeenCalled()
   })
 
-  it("calls loadOlderMessages when scrollTop is within threshold and hasMore is true", async () => {
-    storeState.hasMore = true
-    storeState.nextCursor = "cursor-1"
+  it("calls loadOlderMessages when scrollTop is within threshold and older history is left", async () => {
+    storeState.historyPaging = { kind: "idle", cursor: "cursor-1", epoch: 0 }
     const { container } = render(
       <AgentView blocks={[block("b1")]} currentBlocks={[]} isWorking={false} />,
     )
@@ -121,8 +117,7 @@ describe("AgentView — scroll-to-top pagination", () => {
   })
 
   it("loads older messages at the top while the mobile keyboard is open", async () => {
-    storeState.hasMore = true
-    storeState.nextCursor = "cursor-1"
+    storeState.historyPaging = { kind: "idle", cursor: "cursor-1", epoch: 0 }
     document.documentElement.setAttribute("data-keyboard-open", "")
     const { container } = render(
       <AgentView blocks={[block("b1")]} currentBlocks={[]} isWorking={false} />,
@@ -134,8 +129,7 @@ describe("AgentView — scroll-to-top pagination", () => {
   })
 
   it("does not call loadOlderMessages when scrollTop is beyond the threshold", async () => {
-    storeState.hasMore = true
-    storeState.nextCursor = "cursor-1"
+    storeState.historyPaging = { kind: "idle", cursor: "cursor-1", epoch: 0 }
     const { container } = render(
       <AgentView blocks={[block("b1")]} currentBlocks={[]} isWorking={false} />,
     )
@@ -156,8 +150,7 @@ describe("AgentView — scroll-to-top pagination", () => {
   })
 
   it("calls showEarlierTurns (not loadOlderMessages) when hiddenTurnCount > 0", async () => {
-    storeState.hasMore = true
-    storeState.nextCursor = "cursor-1"
+    storeState.historyPaging = { kind: "idle", cursor: "cursor-1", epoch: 0 }
     const manyBlocks = makeTurns(90)
     const { container } = render(
       <AgentView blocks={manyBlocks} currentBlocks={[]} isWorking={false} />,
@@ -173,8 +166,7 @@ describe("AgentView — scroll-to-top pagination", () => {
   })
 
   it("calls loadOlderMessages after all local hidden turns are revealed (stale-closure regression)", async () => {
-    storeState.hasMore = true
-    storeState.nextCursor = "cursor-1"
+    storeState.historyPaging = { kind: "idle", cursor: "cursor-1", epoch: 0 }
 
     // makeTurns(n) produces 2n TurnItems (one user + one assistant per iteration).
     // INITIAL_RENDERED_TURNS=80 so we need ≤40 turns to keep hiddenTurnCount=0 initially.
@@ -224,8 +216,7 @@ describe("AgentView — scroll-to-top pagination", () => {
   })
 
   it("does not snap back to bottom after scroll-position restore (unpin regression)", async () => {
-    storeState.hasMore = true
-    storeState.nextCursor = "cursor-1"
+    storeState.historyPaging = { kind: "idle", cursor: "cursor-1", epoch: 0 }
 
     // Resolve immediately so we can observe the post-restore state synchronously
     mockLoadOlderMessages.mockImplementation(() => Promise.resolve())
@@ -265,7 +256,7 @@ describe("AgentView — scroll-to-top pagination", () => {
 
 describe("AgentView — the row for earlier messages loading", () => {
   it("says earlier messages are loading while an older page is on its way, above the first turn", () => {
-    storeState._loadingOlder = true
+    storeState.historyPaging = { kind: "loading", cursor: "cursor-1", epoch: 0 }
     const { container } = render(
       <AgentView blocks={[block("b1", "user"), block("b2")]} currentBlocks={[]} isWorking={false} />,
     )
@@ -280,7 +271,7 @@ describe("AgentView — the row for earlier messages loading", () => {
   // Its coming and going must not move the turns: a pill in a box of no
   // height, pinned to the top, outside the spaced list of turns.
   it("takes no room in the list, so the turns never shift for it", () => {
-    storeState._loadingOlder = true
+    storeState.historyPaging = { kind: "loading", cursor: "cursor-1", epoch: 0 }
     const { container } = render(
       <AgentView blocks={[block("b1", "user"), block("b2")]} currentBlocks={[]} isWorking={false} />,
     )
@@ -292,8 +283,7 @@ describe("AgentView — the row for earlier messages loading", () => {
   })
 
   it("shows nothing when no older page is loading, even when more exist", () => {
-    storeState.hasMore = true
-    storeState.nextCursor = "cursor-1"
+    storeState.historyPaging = { kind: "idle", cursor: "cursor-1", epoch: 0 }
     const { container } = render(
       <AgentView blocks={[block("b1", "user"), block("b2")]} currentBlocks={[]} isWorking={false} />,
     )
@@ -339,8 +329,7 @@ describe("AgentView — earlier turns landing above the view", () => {
   }
 
   it("keeps the view where the reader was when a page loads at the top", async () => {
-    storeState.hasMore = true
-    storeState.nextCursor = "cursor-1"
+    storeState.historyPaging = { kind: "idle", cursor: "cursor-1", epoch: 0 }
     const blocks = makeTurns(3)
     const { container, rerender } = render(<AgentView blocks={blocks} currentBlocks={[]} isWorking={false} />)
     const el = getScrollEl(container)
@@ -358,8 +347,7 @@ describe("AgentView — earlier turns landing above the view", () => {
   // The hold compensates for the page itself; native anchoring (on while
   // reading) would shift the view a second time, so it pauses for the hold.
   it("pauses native anchoring while a page loads above the reader", async () => {
-    storeState.hasMore = true
-    storeState.nextCursor = "cursor-1"
+    storeState.historyPaging = { kind: "idle", cursor: "cursor-1", epoch: 0 }
     const blocks = makeTurns(3)
     const { container, rerender } = render(<AgentView blocks={blocks} currentBlocks={[]} isWorking={false} />)
     const el = getScrollEl(container)
@@ -412,8 +400,7 @@ describe("AgentView — earlier turns landing above the view", () => {
     const originalMatchMedia = window.matchMedia
     beforeEach(() => {
       window.matchMedia = ((query: string) => ({ matches: query.includes("coarse"), media: query, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, onchange: null, dispatchEvent: () => false })) as unknown as typeof window.matchMedia
-      storeState.hasMore = true
-      storeState.nextCursor = "cursor-1"
+      storeState.historyPaging = { kind: "idle", cursor: "cursor-1", epoch: 0 }
     })
     afterEach(() => {
       window.matchMedia = originalMatchMedia
@@ -436,7 +423,7 @@ describe("AgentView — earlier turns landing above the view", () => {
     })
 
     it("brings in earlier turns when the newest ones leave nothing to scroll up to", async () => {
-      storeState.hasMore = false
+      storeState.historyPaging = { kind: "idle", cursor: null, epoch: 0 }
       const { container } = render(<AgentView blocks={makeTurns(45)} currentBlocks={[]} isWorking={false} />)
       // Short turns: everything drawn fits, so the reader cannot scroll.
       const el = getScrollEl(container)
@@ -498,7 +485,7 @@ describe("AgentView — earlier turns landing above the view", () => {
       await rest()
       expect(runwayOf(container)).toBe("1500px")
 
-      storeState.hasMore = false
+      storeState.historyPaging = { kind: "idle", cursor: null, epoch: 0 }
       await scrollTo(el, 4400)
       const before = firstTop(container, "u0")
       await rest()

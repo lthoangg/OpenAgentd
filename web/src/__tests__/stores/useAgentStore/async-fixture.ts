@@ -87,15 +87,13 @@ export const INITIAL_STATE = {
   _pendingMessages: [] as import('@/stores/useAgentStore').PendingMessage[],
   queuedCancels: NO_QUEUED_CHANGES,
   _sessionGeneration: 0,
-  hasMore: false,
-  nextCursor: null,
+  historyPaging: { kind: "idle" as const, cursor: null, epoch: 0 },
   isLoadingHistory: false,
   revertState: REVERT_LIVE,
   _workspace: null,
   // Set by connectStream until the first content frame; leaking it between
   // tests turns a later queued_turn_start into an attach replay.
   streamReplay: REPLAY_SETTLED,
-  _loadingOlder: false,
   pinnedPrompt: null,
   _resolvedSessionReadyId: null,
   _unloading: false,

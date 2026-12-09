@@ -91,8 +91,7 @@ describe("loadOlderMessages", () => {
   it("keeps the pinned prompt until the page holding it lands", async () => {
     useAgentStore.setState({
       sessionId: "sess-1",
-      hasMore: true,
-      nextCursor: "c1",
+      historyPaging: { kind: "idle", cursor: "c1", epoch: 0 },
       leadName: "lead",
       pinnedPrompt: { id: "p1", type: "user", content: "keep going" },
       agentStreams: { lead: makeStream({ blocks: [{ id: "a9", type: "text" as const, content: "step 900" }] }) },
@@ -107,26 +106,26 @@ describe("loadOlderMessages", () => {
     expect(useAgentStore.getState().agentStreams.lead.blocks.map((b) => b.id)).toContain("p1")
   })
 
-  it("does nothing when hasMore is false", async () => {
-    useAgentStore.setState({ sessionId: "sess-1", hasMore: false, nextCursor: "2024-01-01T00:00:00Z" })
+  it("does nothing when the oldest row is loaded", async () => {
+    useAgentStore.setState({ sessionId: "sess-1", historyPaging: { kind: "idle", cursor: null, epoch: 0 } })
     await useAgentStore.getState().loadOlderMessages()
     expect(mockSessionHistory).not.toHaveBeenCalled()
   })
 
-  it("does nothing when nextCursor is null", async () => {
-    useAgentStore.setState({ sessionId: "sess-1", hasMore: true, nextCursor: null })
+  it("does nothing while a page is already on its way", async () => {
+    useAgentStore.setState({ sessionId: "sess-1", historyPaging: { kind: "loading", cursor: "c-older", epoch: 0 } })
     await useAgentStore.getState().loadOlderMessages()
     expect(mockSessionHistory).not.toHaveBeenCalled()
   })
 
   it("does nothing when sessionId is null", async () => {
-    useAgentStore.setState({ sessionId: null, hasMore: true, nextCursor: "2024-01-01T00:00:00Z" })
+    useAgentStore.setState({ sessionId: null, historyPaging: { kind: "idle", cursor: "2024-01-01T00:00:00Z", epoch: 0 } })
     await useAgentStore.getState().loadOlderMessages()
     expect(mockSessionHistory).not.toHaveBeenCalled()
   })
 
-  it("calls sessionHistory with the current nextCursor", async () => {
-    useAgentStore.setState({ sessionId: "sess-1", hasMore: true, nextCursor: "2024-01-01T00:00:00Z", leadName: "lead" })
+  it("calls sessionHistory with the current cursor", async () => {
+    useAgentStore.setState({ sessionId: "sess-1", historyPaging: { kind: "idle", cursor: "2024-01-01T00:00:00Z", epoch: 0 }, leadName: "lead" })
     mockSessionHistory.mockImplementation(() =>
       Promise.resolve(historyPage())
     )
@@ -134,21 +133,35 @@ describe("loadOlderMessages", () => {
     expect(mockSessionHistory).toHaveBeenCalledWith("sess-1", "2024-01-01T00:00:00Z")
   })
 
-  it("updates hasMore and nextCursor from the response", async () => {
-    useAgentStore.setState({ sessionId: "sess-1", hasMore: true, nextCursor: "2024-02-01T00:00:00Z", leadName: "lead" })
+  it("moves the cursor to the one the response names", async () => {
+    useAgentStore.setState({ sessionId: "sess-1", historyPaging: { kind: "idle", cursor: "2024-02-01T00:00:00Z", epoch: 0 }, leadName: "lead" })
     mockSessionHistory.mockImplementation(() =>
       Promise.resolve(historyPage({}, { has_more: true, next_cursor: "2024-01-01T00:00:00Z" }))
     )
     await useAgentStore.getState().loadOlderMessages()
-    expect(useAgentStore.getState().hasMore).toBe(true)
-    expect(useAgentStore.getState().nextCursor).toBe("2024-01-01T00:00:00Z")
+    expect(useAgentStore.getState().historyPaging.cursor).toBe("2024-01-01T00:00:00Z")
+  })
+
+  it("ends the cursor when the response says nothing older is left", async () => {
+    useAgentStore.setState({ sessionId: "sess-1", historyPaging: { kind: "idle", cursor: "c1", epoch: 0 }, leadName: "lead" })
+    mockSessionHistory.mockImplementation(() =>
+      Promise.resolve(historyPage({}, { has_more: false, next_cursor: "ignored" }))
+    )
+    await useAgentStore.getState().loadOlderMessages()
+    expect(useAgentStore.getState().historyPaging).toEqual({ kind: "idle", cursor: null, epoch: 0 })
+  })
+
+  it("can ask again after a page fails", async () => {
+    useAgentStore.setState({ sessionId: "sess-1", historyPaging: { kind: "idle", cursor: "c1", epoch: 0 }, leadName: "lead" })
+    mockSessionHistory.mockImplementation(() => Promise.reject(new Error("offline")))
+    await expect(useAgentStore.getState().loadOlderMessages()).rejects.toThrow("offline")
+    expect(useAgentStore.getState().historyPaging).toEqual({ kind: "idle", cursor: "c1", epoch: 0 })
   })
 
   it("prepends older blocks to lead stream", async () => {
     useAgentStore.setState({
       sessionId: "sess-1",
-      hasMore: true,
-      nextCursor: "2024-02-01T00:00:00Z",
+      historyPaging: { kind: "idle", cursor: "2024-02-01T00:00:00Z", epoch: 0 },
       leadName: "lead",
       agentStreams: {
         lead: makeStream({
@@ -238,8 +251,7 @@ describe("loadOlderMessages", () => {
   it("does not re-add older-page usage after the server restored the full-session total", async () => {
     useAgentStore.setState({
       sessionId: "sess-1",
-      hasMore: true,
-      nextCursor: "2024-02-01T00:00:00Z",
+      historyPaging: { kind: "idle", cursor: "2024-02-01T00:00:00Z", epoch: 0 },
       leadName: "lead",
       agentStreams: {
         lead: makeStream({
@@ -273,6 +285,63 @@ describe("loadOlderMessages", () => {
     expect(usage.completionTokens).toBe(139633)
     expect(usage.totalTokens).toBe(139733)
   })
+
+  it("drops a page that lands after a switch to another session", async () => {
+    useAgentStore.setState({
+      sessionId: "sess-a",
+      historyPaging: { kind: "idle", cursor: "a-cursor", epoch: 0 },
+      leadName: "lead",
+      agentStreams: { lead: makeStream({ blocks: [{ id: "a-new", type: "user" as const, content: "A newest" }] }) },
+    })
+    let resolvePage!: (v: unknown) => void
+    mockSessionHistory.mockImplementation(() => new Promise((res) => { resolvePage = res }))
+    const loading = useAgentStore.getState().loadOlderMessages()
+
+    // Switch to B, whose own first page says it has older history of its own.
+    useAgentStore.getState().beginResolvedSession("sess-b", { workspace: "/repo" })
+    mockSessionHistory.mockImplementation(() => Promise.resolve(historyPage({
+      messages: [makeMessageResponse({ id: "b-new", role: "user", content: "B newest" })],
+    }, { has_more: true, next_cursor: "b-cursor" })))
+    await useAgentStore.getState().loadSession("sess-b", "/repo")
+
+    resolvePage(olderPage(["a-old"]))
+    await loading
+
+    const ids = useAgentStore.getState().agentStreams.lead.blocks.map((b) => b.id)
+    expect(ids).not.toContain("a-old")
+    // B's next page is still B's.
+    mockSessionHistory.mockClear()
+    mockSessionHistory.mockImplementation(() => Promise.resolve(historyPage()))
+    await useAgentStore.getState().loadOlderMessages()
+    expect(mockSessionHistory).toHaveBeenCalledWith("sess-b", "b-cursor")
+  })
+
+  it("drops a page that lands after the same session reloaded its first page", async () => {
+    useAgentStore.setState({
+      sessionId: "sess-1",
+      historyPaging: { kind: "idle", cursor: "c-stale", epoch: 0 },
+      leadName: "lead",
+      agentStreams: { lead: makeStream({ blocks: [{ id: "m9", type: "user" as const, content: "newest" }] }) },
+    })
+    let resolvePage!: (v: unknown) => void
+    mockSessionHistory.mockImplementation(() => new Promise((res) => { resolvePage = res }))
+    const loading = useAgentStore.getState().loadOlderMessages()
+
+    // A resync reload installs the first page again.
+    mockSessionHistory.mockImplementation(() => Promise.resolve(historyPage({
+      messages: [makeMessageResponse({ id: "m9", role: "user", content: "newest" })],
+    }, { has_more: true, next_cursor: "c-fresh" })))
+    await useAgentStore.getState().loadSession("sess-1")
+
+    resolvePage(olderPage(["m-stale"]))
+    await loading
+
+    expect(useAgentStore.getState().agentStreams.lead.blocks.map((b) => b.id)).toEqual(["m9"])
+    mockSessionHistory.mockClear()
+    mockSessionHistory.mockImplementation(() => Promise.resolve(historyPage()))
+    await useAgentStore.getState().loadOlderMessages()
+    expect(mockSessionHistory).toHaveBeenCalledWith("sess-1", "c-fresh")
+  })
 })
 
 // ── loadOlderUntilPrompt ──────────────────────────────────────────────────────
@@ -288,8 +357,7 @@ describe("loadOlderUntilPrompt", () => {
   function seed() {
     useAgentStore.setState({
       sessionId: "sess-1",
-      hasMore: true,
-      nextCursor: "c0",
+      historyPaging: { kind: "idle", cursor: "c0", epoch: 0 },
       leadName: "lead",
       agentStreams: { lead: makeStream({ blocks: [{ id: "newest", type: "user" as const, content: "newest prompt" }] }) },
     })
@@ -326,8 +394,8 @@ describe("loadOlderUntilPrompt", () => {
     const ids = useAgentStore.getState().agentStreams.lead.blocks.map((b) => b.id)
     expect(ids.indexOf("p1")).toBeLessThan(ids.indexOf("report"))
     expect(ids.at(-1)).toBe("newest")
-    expect(useAgentStore.getState().nextCursor).toBe("c3")
-    expect(useAgentStore.getState()._loadingOlder).toBe(false)
+    expect(useAgentStore.getState().historyPaging.cursor).toBe("c3")
+    expect(useAgentStore.getState().historyPaging.kind).toBe("idle")
   })
 
   it("stops after the page limit, or when history runs out, without a prompt", async () => {
@@ -345,7 +413,7 @@ describe("loadOlderUntilPrompt", () => {
     mockSessionHistory.mockImplementation(() => Promise.resolve(page([], null)))
     expect(await useAgentStore.getState().loadOlderUntilPrompt()).toBe(false)
     expect(mockSessionHistory).toHaveBeenCalledTimes(1)
-    expect(useAgentStore.getState().hasMore).toBe(false)
+    expect(useAgentStore.getState().historyPaging.cursor).toBeNull()
   })
 
   it("passes a goal's own turns and stops at the prompt the user wrote", async () => {
@@ -364,7 +432,7 @@ describe("loadOlderUntilPrompt", () => {
   it("drops the pages when the session changes while they load", async () => {
     seed()
     mockSessionHistory.mockImplementation(async () => {
-      useAgentStore.setState((state) => ({ _sessionGeneration: (state._sessionGeneration ?? 0) + 1 }))
+      useAgentStore.setState((state) => ({ historyPaging: { kind: "idle", cursor: null, epoch: state.historyPaging.epoch + 1 } }))
       return page([makeMessageResponse({ id: "p1", role: "user", content: "older prompt" })], null)
     })
 

@@ -181,7 +181,7 @@ describe('AgentView — previous prompt that is not loaded yet', () => {
 
   afterEach(() => {
     HTMLElement.prototype.getBoundingClientRect = originalRect
-    useAgentStore.setState({ hasMore: false, loadOlderMessages, loadOlderUntilPrompt })
+    useAgentStore.setState({ historyPaging: { kind: "idle", cursor: null, epoch: 0 }, loadOlderMessages, loadOlderUntilPrompt })
   })
 
   const turn = (id: string): ContentBlock[] => [
@@ -261,11 +261,11 @@ describe('AgentView — previous prompt that is not loaded yet', () => {
     const older: ContentBlock[] = [...turn('older'), { id: 'older:a2', type: 'text', content: 'the rest of a long answer' }]
     const loadOlderUntilPrompt = mock(async () => {
       view.rerender(<AgentView blocks={[...older, ...BLOCKS]} currentBlocks={[]} isWorking={false} />)
-      useAgentStore.setState({ hasMore: false })
+      useAgentStore.setState({ historyPaging: { kind: "idle", cursor: null, epoch: 0 } })
       return true
     })
     const loadOlderPage = mock(async () => {})
-    useAgentStore.setState({ hasMore: true, loadOlderUntilPrompt, loadOlderMessages: loadOlderPage })
+    useAgentStore.setState({ historyPaging: { kind: "idle", cursor: "c-older", epoch: 0 }, loadOlderUntilPrompt, loadOlderMessages: loadOlderPage })
 
     await act(async () => { pressPrevious() })
 
@@ -284,7 +284,7 @@ describe('AgentView — previous prompt that is not loaded yet', () => {
       view.rerender(<AgentView blocks={[...turn('older'), ...blocks]} currentBlocks={[]} isWorking={false} />)
       return true
     })
-    useAgentStore.setState({ hasMore: true, loadOlderUntilPrompt })
+    useAgentStore.setState({ historyPaging: { kind: "idle", cursor: "c-older", epoch: 0 }, loadOlderUntilPrompt })
 
     await act(async () => { pressPrevious() })
 
@@ -297,7 +297,7 @@ describe('AgentView — previous prompt that is not loaded yet', () => {
     const { container } = render(<AgentView blocks={BLOCKS} currentBlocks={[]} isWorking={false} />)
     const { scrollTo } = scroller(container)
     const loadOlderUntilPrompt = mock(async () => false)
-    useAgentStore.setState({ hasMore: true, loadOlderUntilPrompt })
+    useAgentStore.setState({ historyPaging: { kind: "idle", cursor: "c-older", epoch: 0 }, loadOlderUntilPrompt })
 
     await act(async () => { pressPrevious() })
     await act(async () => {})
@@ -319,7 +319,7 @@ describe('AgentView — previous prompt that is not loaded yet', () => {
         resolve(true)
       }
     }))
-    useAgentStore.setState({ hasMore: true, loadOlderUntilPrompt })
+    useAgentStore.setState({ historyPaging: { kind: "idle", cursor: "c-older", epoch: 0 }, loadOlderUntilPrompt })
     el.scrollTop = 2_000
 
     act(() => pressPrevious())
@@ -342,7 +342,7 @@ describe('AgentView — previous prompt that is not loaded yet', () => {
         resolve(true)
       }
     }))
-    useAgentStore.setState({ hasMore: true, loadOlderUntilPrompt })
+    useAgentStore.setState({ historyPaging: { kind: "idle", cursor: "c-older", epoch: 0 }, loadOlderUntilPrompt })
     el.scrollTop = 2_000
 
     act(() => pressPrevious())
@@ -360,7 +360,7 @@ describe('AgentView — previous prompt that is not loaded yet', () => {
     const { el } = scroller(container)
     const loadOlderUntilPrompt = mock(() => new Promise<boolean>(() => {}))
     const loadOlderPage = mock(async () => {})
-    useAgentStore.setState({ hasMore: true, loadOlderUntilPrompt, loadOlderMessages: loadOlderPage })
+    useAgentStore.setState({ historyPaging: { kind: "idle", cursor: "c-older", epoch: 0 }, loadOlderUntilPrompt, loadOlderMessages: loadOlderPage })
 
     act(() => pressPrevious())
     scrollNearTop(el)
@@ -382,13 +382,13 @@ describe('AgentView — a loaded page holding no prompt', () => {
   })
 
   afterEach(() => {
-    useAgentStore.setState({ hasMore: false, loadOlderUntilPrompt })
+    useAgentStore.setState({ historyPaging: { kind: "idle", cursor: null, epoch: 0 }, loadOlderUntilPrompt })
     useDisplayPrefsStore.setState({ transcriptStyle: 'detailed' })
   })
 
   it('loads back to the nearest prompt once, without a scroll', async () => {
     const loadOlder = mock(async () => true)
-    useAgentStore.setState({ hasMore: true, loadOlderUntilPrompt: loadOlder })
+    useAgentStore.setState({ historyPaging: { kind: "idle", cursor: "c-older", epoch: 0 }, loadOlderUntilPrompt: loadOlder })
 
     const view = render(<AgentView blocks={RUN} currentBlocks={[]} isWorking={false} />)
     await act(async () => {})
@@ -400,7 +400,7 @@ describe('AgentView — a loaded page holding no prompt', () => {
 
   it('seeks only a few pages, not the manual jump budget', async () => {
     const loadOlder = mock(async (..._args: unknown[]) => true)
-    useAgentStore.setState({ hasMore: true, loadOlderUntilPrompt: loadOlder })
+    useAgentStore.setState({ historyPaging: { kind: "idle", cursor: "c-older", epoch: 0 }, loadOlderUntilPrompt: loadOlder })
 
     render(<AgentView blocks={RUN} currentBlocks={[]} isWorking={false} />)
     await act(async () => {})
@@ -414,7 +414,7 @@ describe('AgentView — a loaded page holding no prompt', () => {
   it('leaves history alone in the detailed transcript, which scrolls to load', async () => {
     useDisplayPrefsStore.setState({ transcriptStyle: 'detailed' })
     const loadOlder = mock(async () => true)
-    useAgentStore.setState({ hasMore: true, loadOlderUntilPrompt: loadOlder })
+    useAgentStore.setState({ historyPaging: { kind: "idle", cursor: "c-older", epoch: 0 }, loadOlderUntilPrompt: loadOlder })
 
     render(<AgentView blocks={RUN} currentBlocks={[]} isWorking={false} />)
     await act(async () => {})
@@ -424,7 +424,7 @@ describe('AgentView — a loaded page holding no prompt', () => {
 
   it('leaves history alone when a prompt is already loaded', async () => {
     const loadOlder = mock(async () => true)
-    useAgentStore.setState({ hasMore: true, loadOlderUntilPrompt: loadOlder })
+    useAgentStore.setState({ historyPaging: { kind: "idle", cursor: "c-older", epoch: 0 }, loadOlderUntilPrompt: loadOlder })
 
     render(<AgentView blocks={BLOCKS} currentBlocks={[]} isWorking={false} />)
     await act(async () => {})
@@ -434,7 +434,7 @@ describe('AgentView — a loaded page holding no prompt', () => {
 
   it('leaves history alone when there is none older', async () => {
     const loadOlder = mock(async () => true)
-    useAgentStore.setState({ hasMore: false, loadOlderUntilPrompt: loadOlder })
+    useAgentStore.setState({ historyPaging: { kind: "idle", cursor: null, epoch: 0 }, loadOlderUntilPrompt: loadOlder })
 
     render(<AgentView blocks={RUN} currentBlocks={[]} isWorking={false} />)
     await act(async () => {})
@@ -444,7 +444,7 @@ describe('AgentView — a loaded page holding no prompt', () => {
 
   it('leaves history alone when the server pinned the prompt', async () => {
     const loadOlder = mock(async () => true)
-    useAgentStore.setState({ hasMore: true, loadOlderUntilPrompt: loadOlder, pinnedPrompt: { id: 'p1', type: 'user', content: 'keep going' } })
+    useAgentStore.setState({ historyPaging: { kind: "idle", cursor: "c-older", epoch: 0 }, loadOlderUntilPrompt: loadOlder, pinnedPrompt: { id: 'p1', type: 'user', content: 'keep going' } })
 
     render(<AgentView blocks={RUN} currentBlocks={[]} isWorking={false} />)
     await act(async () => {})
@@ -464,11 +464,11 @@ describe('AgentView — a pinned prompt', () => {
   const PINNED: ContentBlock = { id: 'p1', type: 'user', content: 'keep going', timestamp: new Date(startedAt) }
 
   beforeEach(() => {
-    useAgentStore.setState({ hasMore: true, pinnedPrompt: PINNED })
+    useAgentStore.setState({ historyPaging: { kind: "idle", cursor: "c-older", epoch: 0 }, pinnedPrompt: PINNED })
   })
 
   afterEach(() => {
-    useAgentStore.setState({ hasMore: false, pinnedPrompt: null, revertState: REVERT_LIVE })
+    useAgentStore.setState({ historyPaging: { kind: "idle", cursor: null, epoch: 0 }, pinnedPrompt: null, revertState: REVERT_LIVE })
     useDisplayPrefsStore.setState({ transcriptStyle: 'detailed' })
   })
 

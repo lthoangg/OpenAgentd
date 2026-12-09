@@ -263,6 +263,12 @@ export const MACHINES: Record<string, MachineEntry> = {
     fields: ['streamReplay'],
     initial: ['stores/useAgentStore/stream-slice.ts'],
   },
+  'history paging': {
+    file: 'stores/useAgentStore/history-paging-state.ts',
+    fields: ['historyPaging'],
+    initial: [],
+    initialValues: ['HISTORY_PAGING_START'],
+  },
   'approval sheet': {
     file: 'components/account/approval-sheet-state.ts',
     // A ref beside a state that mirrors it for drawing (``ApprovalSheet``).

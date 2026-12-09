@@ -50,6 +50,7 @@ import { TranscriptRows } from './TranscriptRows'
 import { TranscriptWindowContext } from './WindowedList'
 import { isTypedPromptBlock } from '@/stores/useAgentStore/helpers'
 import { revertBoundaryTime } from '@/stores/useAgentStore/revert-state'
+import { canRequestOlder, hasOlderHistory, isLoadingOlder } from '@/stores/useAgentStore/history-paging-state'
 import { FileRefContext, type FileRefOpener } from '../FileRefLink'
 import { EmptyState } from '@/components/ui/empty-state'
 import { olderZonePx, useAutoFollowScroll } from '@/hooks/useAutoFollowScroll'
@@ -217,7 +218,6 @@ export function AgentView({
   // that prompt is pinned above the loaded rows until its own page lands.
   const shownPinnedPrompt = hold ? hold.snapshot.pinnedPrompt : storePinnedPrompt
   const pinnedPrompt = shownPinnedPrompt && pinnedPromptShows(shownPinnedPrompt, hold ? null : leadRevertTime) ? shownPinnedPrompt : null
-  const loadingOlderRef = useRef(false)
   const hiddenTurnCountRef = useRef(0)
   const onLoadOlderTopRef = useRef<(moving?: boolean) => void>(() => {})
   // Touch history loading, with its runway (see ``loadOlderOnTouch``).
@@ -302,9 +302,9 @@ export function AgentView({
   // renders that run in full, so it scrolls and loads older pages on its own.
   // The seek is capped well below the manual jump's budget: every page it
   // lands renders at once, as one turn, before the reader asked for any of it.
-  const hasMoreHistory = useAgentStore((s) => s.hasMore)
+  const hasMoreHistory = useAgentStore((s) => hasOlderHistory(s.historyPaging))
   // An earlier page is on its way in above the first row (scrolling up, or a prompt jump).
-  const loadingOlder = useAgentStore((s) => s._loadingOlder)
+  const loadingOlder = useAgentStore((s) => isLoadingOlder(s.historyPaging))
   const hasLoadedPrompt = useMemo(
     () => turnItems.some((item) => item.kind === 'user' && isTypedPromptBlock(item.block)),
     [turnItems],
@@ -316,7 +316,7 @@ export function AgentView({
     if (!readerTranscript || !hasMoreHistory || hasLoadedPrompt || hasPinnedPrompt || !hasTurns) return
     const state = useAgentStore.getState()
     // A page already on its way lands new turns, which runs this again.
-    if (state._loadingOlder || promptSeekedForRef.current === (sessionId ?? '')) return
+    if (isLoadingOlder(state.historyPaging) || promptSeekedForRef.current === (sessionId ?? '')) return
     promptSeekedForRef.current = sessionId ?? ''
     void state.loadOlderUntilPrompt(AUTO_PROMPT_SEEK_PAGES).catch(() => false)
   }, [hasLoadedPrompt, hasMoreHistory, hasPinnedPrompt, hasTurns, readerTranscript, sessionId, turnItems])
@@ -535,14 +535,12 @@ export function AgentView({
       requestAnimationFrame(() => { revealBusyRef.current = false })
       return true
     }
-    if (!useAgentStore.getState().hasMore || loadingOlderRef.current) return false
-    loadingOlderRef.current = true
+    if (!canRequestOlder(useAgentStore.getState().historyPaging)) return false
     // The page's turns land past the render window, to come in as above.
     const lengthBefore = turnItemsLengthRef.current
     setRenderedTurnCount((count) => Math.min(count, lengthBefore))
     const release = holdView()
     void useAgentStore.getState().loadOlderMessages().finally(() => {
-      loadingOlderRef.current = false
       release()
       // The reader may be resting near the top, with no scroll to ask
       // again. Only when the page brought turns: an empty one would ask forever.
@@ -561,7 +559,7 @@ export function AgentView({
   const fillAtRest = useCallback(() => {
     const root = scrollRef.current
     if (!touchHistory || !root || viewHoldRef.current || promptJumpRef.current || !isScrollAtRest()) return
-    const more = hiddenTurnCountRef.current > 0 || useAgentStore.getState().hasMore
+    const more = hiddenTurnCountRef.current > 0 || hasOlderHistory(useAgentStore.getState().historyPaging)
     const current = runwayPx()
     const target = more && !isFollowing() ? RUNWAY_SCREENS * root.clientHeight : 0
     if (more ? target > current : current > 0) {
@@ -586,11 +584,9 @@ export function AgentView({
       loadOlderOnTouch(moving)
     } else if (hiddenTurnCountRef.current > 0) {
       showEarlierTurns()
-    } else if (useAgentStore.getState().hasMore && !loadingOlderRef.current) {
-      loadingOlderRef.current = true
+    } else if (canRequestOlder(useAgentStore.getState().historyPaging)) {
       const release = holdView()
       void useAgentStore.getState().loadOlderMessages().finally(() => {
-        loadingOlderRef.current = false
         release()
       })
     }
@@ -647,7 +643,7 @@ export function AgentView({
     }
     // Above the first turn in the page: dropped turns first, then hidden ones.
     const target = previousPromptTurn(turnItems, drawnFrom)
-    if (target < 0 && !useAgentStore.getState().hasMore) {
+    if (target < 0 && !hasOlderHistory(useAgentStore.getState().historyPaging)) {
       // No earlier prompt at all: show whatever earlier turns remain.
       onLoadOlderTopRef.current()
       return

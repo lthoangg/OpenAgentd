@@ -16,6 +16,7 @@ import { memberStreamKey, revokeBlobUrlsFromBlocks, splitAtBoundary } from './he
 import { applyQuestion, applyQuestionResolution, openQuestion } from './question-state'
 import { settingsMovedSince } from './run-settings-state'
 import { applyRevert } from './revert-state'
+import { applyHistoryPaging } from './history-paging-state'
 import { applyRun, isRunLive, markRowRunning, markRowStopped, reconcileSnapshot, runSince, setAgentStatus } from './run-state'
 import {
   dropSnapshotAlignedPrefix,
@@ -372,8 +373,8 @@ async function loadSessionImpl(
         restoreUsage(memberStream, messagesBeforeTime(member.messages, leadRevertTime), member, memberHadNewerActivity)
       })
 
-      draft.hasMore = history.has_more
-      draft.nextCursor = history.next_cursor
+      // Any older page still on its way was asked for above the page this replaces.
+      applyHistoryPaging(draft, { type: 'installed', cursor: history.has_more ? history.next_cursor : null })
       draft.pinnedPrompt = history.latest_prompt ? parseAgentBlocks([history.latest_prompt])[0] ?? null : null
       draft.isLoadingHistory = false
       applyRevert(draft, { type: 'sync', boundary: leadRevertTime, keepsFiles: history.lead.revert?.keep_files === true, hidden: hiddenByStream })
@@ -384,7 +385,6 @@ async function loadSessionImpl(
         stream._unsyncedBlockIds = []
       })
       draft._workspace = workspace ?? null
-      draft._loadingOlder = false
       draft._resolvedSessionReadyId = null
       // The sidebar row follows the same verdict as the transcript, so a
       // session opened mid-turn (or reloaded before a stream frame) is marked

@@ -16,16 +16,15 @@ import { revertBoundaryTime } from './revert-state'
 import { dropSnapshotAlignedPrefix } from './history-alignment'
 import { deltaRows, holdsUnseenRows, messagesBeforeTime, newestMessageAt, queuedMessagesFromHistory, toolResultsOf } from './history-rows'
 import { forgetInflightLoad, loadSessionOnce } from './load-session'
+import { applyHistoryPaging, canRequestOlder, HISTORY_PAGING_START, isCurrentPage } from './history-paging-state'
 import type { AgentStream, AgentStore } from './types'
 import type { ContentBlock, MessageResponse, SessionHistoryResponse } from '@/api/types'
 
 /** Pages ⌥⌘↑ may fetch looking for an earlier prompt, e.g. across one long agent turn. */
 const OLDER_PROMPT_PAGE_LIMIT = 10
 
-/** Prepend one older history page to the lead and member streams. */
+/** Prepend one older history page to the lead and member streams (the paging cursor is the caller's). */
 function prependOlderPage(draft: AgentStore, history: SessionHistoryResponse, revertTime: number | null) {
-  draft.hasMore = history.has_more
-  draft.nextCursor = history.next_cursor
   const pinnedId = draft.pinnedPrompt?.id
   if (pinnedId && history.lead.messages.some((msg) => msg.id === pinnedId)) draft.pinnedPrompt = null
   const prepend = (stream: AgentStream, messages: MessageResponse[]) => {
@@ -75,12 +74,10 @@ function hasUnsyncedCompaction(stream: AgentStream): boolean {
 
 export type HistorySlice = Pick<
   AgentStore,
-  | 'hasMore'
-  | 'nextCursor'
+  | 'historyPaging'
   | 'pinnedPrompt'
   | 'isLoadingHistory'
   | '_syncedThrough'
-  | '_loadingOlder'
   | 'loadSession'
   | 'reconcileTurnTail'
   | 'fillAttachGap'
@@ -96,12 +93,10 @@ export const createHistorySlice: StateCreator<
   [],
   HistorySlice
 > = (set, get) => ({
-  hasMore: false,
-  nextCursor: null,
+  historyPaging: HISTORY_PAGING_START,
   pinnedPrompt: null,
   isLoadingHistory: false,
   _syncedThrough: null,
-  _loadingOlder: false,
 
   loadSession: async (sessionId, workspace, options) => loadSessionOnce(get, set, sessionId, workspace, options),
 
@@ -364,7 +359,7 @@ export const createHistorySlice: StateCreator<
       // Deliberately untouched here — a delta carries no information about them:
       //  * usage: maintained live by SSE `usage` events; recomputing from a
       //    partial message set would undercount. Re-derived on the next full load.
-      //  * hasMore / nextCursor: describe *older* history, which a delta never sees.
+      //  * historyPaging: describes *older* history, which a delta never sees.
       //  * the revert boundary: its boundary message is usually outside the delta,
       //    so recomputing would clear the boundary and resurrect reverted blocks.
       const newest = newestMessageAt(delta)
@@ -375,36 +370,40 @@ export const createHistorySlice: StateCreator<
   },
 
   loadOlderMessages: async () => {
-    const { sessionId, nextCursor, hasMore, _loadingOlder } = get()
+    const { sessionId, historyPaging } = get()
     const boundaryTime = revertBoundaryTime(get().revertState)
-    if (!sessionId || !hasMore || !nextCursor || _loadingOlder) return
-    set((draft) => { draft._loadingOlder = true })
+    if (!sessionId || historyPaging.cursor === null || !canRequestOlder(historyPaging)) return
+    const { epoch, cursor: from } = historyPaging
+    set((draft) => { applyHistoryPaging(draft, { type: 'request' }) })
     try {
-      const history = await sessionHistory(sessionId, nextCursor)
+      const history = await sessionHistory(sessionId, from)
       set((draft) => {
-        draft._loadingOlder = false
-        prependOlderPage(draft, history, boundaryTime)
+        // A switch or a reload since the request: the page belongs to history no longer shown.
+        if (isCurrentPage(draft.historyPaging, epoch, from)) prependOlderPage(draft, history, boundaryTime)
+        applyHistoryPaging(draft, { type: 'landed', epoch, from, cursor: history.has_more ? history.next_cursor : null })
       })
     } catch (err) {
-      set((draft) => { draft._loadingOlder = false })
+      set((draft) => { applyHistoryPaging(draft, { type: 'failed', epoch, from }) })
       throw err
     }
   },
 
   loadOlderUntilPrompt: async (maxPages = OLDER_PROMPT_PAGE_LIMIT) => {
-    const { sessionId, nextCursor, hasMore, _loadingOlder, _sessionGeneration: generation } = get()
+    const { sessionId, historyPaging } = get()
     const boundaryTime = revertBoundaryTime(get().revertState)
-    if (!sessionId || !hasMore || !nextCursor || _loadingOlder) return false
-    set((draft) => { draft._loadingOlder = true })
+    if (!sessionId || historyPaging.cursor === null || !canRequestOlder(historyPaging)) return false
+    const { epoch, cursor: from } = historyPaging
+    set((draft) => { applyHistoryPaging(draft, { type: 'request' }) })
     const pages: SessionHistoryResponse[] = []
-    let cursor: string | null = nextCursor
+    let cursor: string | null = from
     let found = false
+    const current = () => isCurrentPage(get().historyPaging, epoch, from)
     try {
       // Cursor pages are sequential; fetch them all, then prepend once, so a
       // run of prompt-less pages (one long agent turn) costs one render.
       while (cursor && !found && pages.length < maxPages) {
         const history = await sessionHistory(sessionId, cursor)
-        if (get()._sessionGeneration !== generation) return false
+        if (!current()) return false
         pages.push(history)
         found = messagesBeforeTime(history.lead.messages, boundaryTime).some(isPromptMessage)
         cursor = history.has_more ? history.next_cursor : null
@@ -412,9 +411,14 @@ export const createHistorySlice: StateCreator<
     } finally {
       // Keep whatever arrived, even when a later page failed.
       set((draft) => {
-        if (draft._sessionGeneration !== generation) return
-        draft._loadingOlder = false
-        for (const history of pages) prependOlderPage(draft, history, boundaryTime)
+        if (pages.length === 0) {
+          applyHistoryPaging(draft, { type: 'failed', epoch, from })
+          return
+        }
+        if (isCurrentPage(draft.historyPaging, epoch, from)) {
+          for (const history of pages) prependOlderPage(draft, history, boundaryTime)
+        }
+        applyHistoryPaging(draft, { type: 'landed', epoch, from, cursor })
       })
     }
     return found

@@ -69,7 +69,7 @@ describe("a member named like the session itself", () => {
   it("an older page lands on the session's stream, and the member's on its own", async () => {
     mockSessionHistory.mockImplementation(() => Promise.resolve(history(["l2"], ["m2"])))
     await useAgentStore.getState().loadSession("sess-1")
-    useAgentStore.setState({ hasMore: true, nextCursor: "c1" })
+    useAgentStore.setState({ historyPaging: { kind: "idle", cursor: "c1", epoch: 0 } })
 
     mockSessionHistory.mockImplementation(() => Promise.resolve(history(["l1"], ["m1"])))
     await useAgentStore.getState().loadOlderMessages()

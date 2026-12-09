@@ -369,12 +369,12 @@ describe('reconcileTurnTail', () => {
 
   it('keeps the older-history pagination cursor a delta knows nothing about', async () => {
     await seedLoadedSession()
-    expect(useAgentStore.getState().hasMore).toBe(true)
+    expect(useAgentStore.getState().historyPaging.cursor).not.toBeNull()
 
     await useAgentStore.getState().reconcileTurnTail('lead-sess')
 
-    expect(useAgentStore.getState().hasMore).toBe(true)
-    expect(useAgentStore.getState().nextCursor).toBe('older-cursor')
+    expect(useAgentStore.getState().historyPaging.cursor).not.toBeNull()
+    expect(useAgentStore.getState().historyPaging.cursor).toBe('older-cursor')
   })
 
   it('keeps an active revert boundary instead of recomputing it from a delta', async () => {

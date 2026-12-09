@@ -110,11 +110,9 @@ const INITIAL_STATE = {
   setupRequired: null,
   _pendingMessages: [] as import("@/stores/useAgentStore").PendingMessage[],
   _sessionGeneration: 0,
-  hasMore: false,
-  nextCursor: null,
+  historyPaging: { kind: "idle" as const, cursor: null, epoch: 0 },
   revertState: REVERT_LIVE,
   _workspace: null,
-  _loadingOlder: false,
   cacheInvalidations: [],
 }
 

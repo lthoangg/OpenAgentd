@@ -14,6 +14,7 @@ import { applyRun, isRunLive, setAgentStatus } from './run-state'
 import { applyLink } from './link-state'
 import { applyFailure, clearFailures } from './failure-state'
 import { REVERT_LIVE, applyRevert } from './revert-state'
+import { applyHistoryPaging } from './history-paging-state'
 import { resetQueuedMessages } from './queued-message-state'
 import { MODE_SETTLED, applyModeSwitch } from './mode-switch-state'
 import { SETTINGS_CONFIRMED, applySettings, applySettingsFailed, applySettingsSave, applySettingsSaved, isSettingsConfirmed } from './run-settings-state'
@@ -75,15 +76,13 @@ function resetSessionState(
   state._silentStreamAttempts = 0
   state._sessionGeneration = (state._sessionGeneration ?? 0) + 1
   state.cacheInvalidations = []
-  state.hasMore = false
-  state.nextCursor = null
+  applyHistoryPaging(state, { type: 'reset' })
   state.pinnedPrompt = null
   // A saved session's history is not here yet; a draft has none to wait for.
   state.isLoadingHistory = options.sessionId !== null
   applyRevert(state, { type: 'reset' })
   state._syncedThrough = null
   state._workspace = options.workspace ?? null
-  state._loadingOlder = false
   state._resolvedSessionReadyId = null
   state.agentNames = leadName ? [leadName] : []
   state.liveAgentNames = leadName ? [leadName] : null

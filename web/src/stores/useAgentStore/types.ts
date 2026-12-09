@@ -18,6 +18,7 @@ import type { ModeSwitch } from './mode-switch-state'
 import type { SessionSettings } from './run-settings-state'
 import type { StreamReplay } from './replay-state'
 import type { StreamResync } from './resync-state'
+import type { HistoryPaging } from './history-paging-state'
 
 /**
  * The session states the backend sends as ``agent_status``, in the order of
@@ -230,8 +231,13 @@ export interface AgentStoreState {
    */
   queuedCancels: Record<string, QueuedMessage>
   _sessionGeneration: number
-  hasMore: boolean
-  nextCursor: string | null
+  /**
+   * Where the next older history page starts and whether one is on its way
+   * (``history-paging-state.ts``). Read it with ``hasOlderHistory``,
+   * ``isLoadingOlder`` and ``canRequestOlder``; change it only with
+   * ``applyHistoryPaging``.
+   */
+  historyPaging: HistoryPaging
   /**
    * True from opening a saved session until its first history page lands (or
    * fails), so the transcript can say "loading" rather than show the empty
@@ -252,7 +258,6 @@ export interface AgentStoreState {
    */
   _syncedThrough: string | null
   _workspace: string | null
-  _loadingOlder: boolean
   /**
    * The latest prompt, when the run since it is longer than the first history
    * page (the server sends ``latest_prompt``). The transcript pins it above

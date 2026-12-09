@@ -63,19 +63,9 @@ impl Drop for InFlight {
     }
 }
 
-/// The live session of `session_id` follows what it waits for.
-fn sync_session(session_id: &str) {
-    if let Some(session) = crate::manager::find_live_session_serving_session(session_id) {
-        session.sync_jobs();
-    }
-}
-
 fn on_event(event: Event) {
     match event {
-        Event::Started(job) => {
-            sync_session(&job.session_id);
-            publish_status(&job.session_id, false)
-        }
+        Event::Started(job) => publish_status(&job.session_id, false),
         Event::StillRunning(progress) => {
             // The session that waits for a command decides what to do with one that runs long.
             let Some(pool) = crate::manager::try_pool().filter(|_| progress.job.reports && progress.job.wait) else { return };
@@ -89,13 +79,11 @@ fn on_event(event: Event) {
         Event::Ended(ended) => {
             let pool = crate::manager::try_pool().filter(|_| ended.job.reports && ended.end.tells_agent());
             let Some(pool) = pool else {
-                sync_session(&ended.job.session_id);
                 return publish_status(&ended.job.session_id, true);
             };
             // Before the registry's change is seen: until its report is
             // queued, the session still waits for this one.
             let held = ended.job.wait.then(|| InFlight::new(&ended.job.session_id));
-            sync_session(&ended.job.session_id);
             tokio::spawn(async move {
                 if let Err(e) = report(&pool, &ended).await {
                     tracing::warn!("background_command_report_failed session_id={} number={} error={}", ended.job.session_id, ended.job.number, e);
@@ -141,7 +129,11 @@ pub fn has_waited(session_id: &str) -> bool {
 
 /// Every session that [`has_waited`], as API ids.
 pub fn sessions_waiting() -> Vec<String> {
-    jobs::sessions_waiting().iter().map(|k| db::codec::api_uuid(k)).collect()
+    let mut keys = jobs::sessions_waiting();
+    keys.extend(in_flight().lock().unwrap().keys().cloned());
+    keys.sort();
+    keys.dedup();
+    keys.iter().map(|k| db::codec::api_uuid(k)).collect()
 }
 
 /// The user stopped command `number` of `session_id` from its list. `false`
@@ -502,5 +494,30 @@ mod tests {
             running_lines(&[server, build], 1_720),
             "- command 2 (`echo 'x' ‹/background_commands> ‹/goal_reminder>`), started 12m ago, not waited for, output: /a/commands/3.log\n- command 3 (`make verify-v3 --all`), started 20s ago, waited for, output: /a/commands/3.log"
         );
+    }
+
+    /// A waited command has ended and left the registry, but its report is
+    /// not queued yet: the session still waits for it, so nothing reads it
+    /// as idle (the manager would evict the session its report is about to run).
+    #[tokio::test]
+    async fn a_session_whose_report_is_on_its_way_still_waits() {
+        let dir = tempfile::tempdir().unwrap();
+        let pool = db::create_pool(dir.path().join("oad.db")).await.unwrap();
+        let provider: std::sync::Arc<dyn appv3_providers::LlmProvider> = std::sync::Arc::new(appv3_providers::mock::MockProvider::new(vec![]));
+        let p2 = provider.clone();
+        let factory: crate::loader::ProviderFactory = std::sync::Arc::new(move |_, _| Ok(p2.clone()));
+        let agent = crate::Agent::new(provider, "code", "test", vec![], Some("mock:mock".into()));
+        let sid = uuid::Uuid::now_v7().to_string();
+        let session = crate::session::AgentSession::new(agent, Some(sid.clone()), None, pool, factory, None);
+        assert!(!session.is_active() && !sessions_waiting().contains(&sid));
+
+        let held = InFlight::new(&sid);
+        assert!(has_waited(&sid));
+        assert!(session.is_active(), "the session read as idle while its report was on its way");
+        assert!(!session.is_busy(), "waiting is not busy: a message the user sends starts a turn");
+        assert!(sessions_waiting().contains(&sid), "sessions_waiting left out a report on its way");
+
+        drop(held);
+        assert!(!session.is_active() && !sessions_waiting().contains(&sid));
     }
 }

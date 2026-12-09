@@ -390,15 +390,12 @@ impl AgentSession {
         self.control.lock().unwrap().is_busy()
     }
     /// Busy, or waiting for a background command whose end report will start
-    /// a turn (see [`control::Jobs`]).
+    /// a turn: one still running, or one whose report is on its way
+    /// ([`crate::background_commands::has_waited`], read here rather than
+    /// copied, so it cannot go stale). Not busy: a user may start a turn
+    /// while a command runs.
     pub fn is_active(&self) -> bool {
-        self.control.lock().unwrap().is_active()
-    }
-    /// Follow the background commands this session waits for: called when one
-    /// starts or ends, and when the session is bound to its id.
-    pub(crate) fn sync_jobs(&self) {
-        let waits = appv3_tools::jobs::has_waited(&self.session_id());
-        self.control.lock().unwrap().project_jobs(waits);
+        self.is_busy() || crate::background_commands::has_waited(&self.session_id())
     }
     pub fn has_active_user_turn(&self) -> bool {
         self.is_busy()
@@ -594,7 +591,6 @@ impl AgentSession {
         if let Some(w) = workspace {
             *self.workspace.lock().unwrap() = w.to_string();
         }
-        self.sync_jobs();
         self.ensure_db_session(title).await
     }
 

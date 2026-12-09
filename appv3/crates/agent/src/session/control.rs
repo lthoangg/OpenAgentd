@@ -21,7 +21,7 @@
 //! claim are one step, so two callers can never both start a turn.
 
 use super::StopCause;
-use appv3_core::machine::{self, Machine};
+use appv3_core::machine::Machine;
 
 /// Whether a Stop is pending, and why.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -112,68 +112,15 @@ impl Transition {
     }
 }
 
-/// Whether the session waits for a background command (`appv3_tools::jobs`):
-/// its end report starts the session's next turn, so the session is not
-/// finished though no turn runs. Projected from the commands' own state
-/// ([`JobState::waits`](appv3_tools::jobs::JobState::waits)) by
-/// [`ControlState::project_jobs`], and moved only by [`JobsWait`].
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(super) enum Jobs {
-    #[default]
-    Clear,
-    Waiting,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum JobsEvent {
-    /// A command the session waits for runs.
-    Wait,
-    /// None does.
-    Settle,
-}
-
-pub(super) struct JobsWait;
-
-impl Machine for JobsWait {
-    const NAME: &'static str = "session_jobs";
-    #[rustfmt::skip]
-    const TRANSITIONS: &'static [(&'static str, &'static str, &'static str)] = &[
-        ("clear", "wait", "waiting"),
-        ("waiting", "wait", "waiting"),
-        ("waiting", "settle", "clear"),
-        ("clear", "settle", "clear"),
-    ];
-    type State = Jobs;
-    type Event = JobsEvent;
-
-    fn state_kind(s: &Jobs) -> &'static str {
-        match s {
-            Jobs::Clear => "clear",
-            Jobs::Waiting => "waiting",
-        }
-    }
-
-    fn event_kind(e: &JobsEvent) -> &'static str {
-        match e {
-            JobsEvent::Wait => "wait",
-            JobsEvent::Settle => "settle",
-        }
-    }
-
-    fn step(_: &Jobs, e: &JobsEvent) -> Option<Jobs> {
-        Some(match e {
-            JobsEvent::Wait => Jobs::Waiting,
-            JobsEvent::Settle => Jobs::Clear,
-        })
-    }
-}
-
+/// Whether the session waits for a background command is not part of this
+/// state: [`AgentSession::is_active`](super::AgentSession::is_active) reads
+/// [`crate::background_commands::has_waited`] directly, so no copy of it can
+/// go stale while a command's end report is on its way.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(super) struct ControlState {
     status: SessionStatus,
     owned: bool,
     stop: Stop,
-    jobs: Jobs,
 }
 
 impl ControlState {
@@ -187,25 +134,6 @@ impl ControlState {
 
     pub(super) fn is_busy(&self) -> bool {
         self.owned || matches!(self.status, SessionStatus::Working | SessionStatus::WaitingInput { .. })
-    }
-
-    /// The session waits for a background command that has not ended.
-    pub(super) fn is_waiting_on_jobs(&self) -> bool {
-        self.jobs == Jobs::Waiting
-    }
-
-    /// Busy, or waiting for a command whose end report will start a turn:
-    /// the session is still on something. [`Self::is_busy`] stays what
-    /// refuses a second turn: a user may start one while a command runs.
-    pub(super) fn is_active(&self) -> bool {
-        self.is_busy() || self.is_waiting_on_jobs()
-    }
-
-    /// Follow the commands: `waits` is whether any the session waits for
-    /// still runs. Legal in every state, so it never refuses.
-    pub(super) fn project_jobs(&mut self, waits: bool) {
-        let event = if waits { JobsEvent::Wait } else { JobsEvent::Settle };
-        let _ = machine::apply::<JobsWait>(&mut self.jobs, &event);
     }
 
     /// A Stop is pending on the turn that owns the session.
@@ -344,7 +272,7 @@ impl Machine for Control {
     fn step(s: &ControlState, e: &Transition) -> Option<ControlState> {
         use SessionStatus as S;
         let stopping = s.is_stopping();
-        let to = |status: SessionStatus, owned: bool, stop: Stop| Some(ControlState { status, owned, stop, jobs: s.jobs });
+        let to = |status: SessionStatus, owned: bool, stop: Stop| Some(ControlState { status, owned, stop });
         match (e, &s.status, s.owned) {
             // A new claim starts with no Stop pending.
             (Transition::Begin, S::Idle | S::Error, false) => to(S::Working, true, Stop::Live),
@@ -407,11 +335,11 @@ mod tests {
     use appv3_core::machine::{apply, check_table};
 
     fn state(status: SessionStatus, owned: bool) -> ControlState {
-        ControlState { status, owned, stop: Stop::Live, jobs: Jobs::Clear }
+        ControlState { status, owned, stop: Stop::Live }
     }
 
     fn stopping(status: SessionStatus, owned: bool, cause: StopCause) -> ControlState {
-        ControlState { status, owned, stop: Stop::Requested(cause), jobs: Jobs::Clear }
+        ControlState { status, owned, stop: Stop::Requested(cause) }
     }
 
     fn every_state() -> Vec<ControlState> {
@@ -517,37 +445,6 @@ mod tests {
     /// Ownership is the one answer to "is a turn alive": it holds from the
     /// claim to the release, through a Stop, and nothing else (a status, a
     /// task handle) moves it.
-    #[test]
-    fn the_jobs_projection_makes_exactly_the_moves_in_its_table() {
-        check_table::<JobsWait>(&[Jobs::Clear, Jobs::Waiting], &[JobsEvent::Wait, JobsEvent::Settle]);
-    }
-
-    /// A session that waits for a command looks idle by status and
-    /// ownership, but is still active; it is not busy, so a message the user
-    /// sends starts a turn instead of queueing behind a command.
-    #[test]
-    fn waiting_on_a_command_keeps_a_session_active_without_making_it_busy() {
-        let mut s = state(SessionStatus::Idle, false);
-        assert!(!s.is_active());
-        s.project_jobs(true);
-        assert!(s.is_active() && s.is_waiting_on_jobs() && !s.is_busy());
-        assert_eq!(Control::step(&s, &Transition::Begin).map(|n| n.is_waiting_on_jobs()), Some(true), "a turn started meanwhile does not end the wait");
-        // Every move of the session keeps the projection as it was.
-        for from in every_state() {
-            let mut waiting = from.clone();
-            waiting.project_jobs(true);
-            for event in every_event() {
-                if let Some(next) = Control::step(&waiting, &event) {
-                    assert!(next.is_waiting_on_jobs(), "{} --{:?}--> dropped the wait", Control::state_kind(&from), event);
-                }
-            }
-        }
-        s.project_jobs(false);
-        assert!(!s.is_active());
-        s.project_jobs(false);
-        assert!(!s.is_active(), "settling twice is not a move that matters");
-    }
-
     #[test]
     fn a_turn_is_alive_from_its_claim_to_its_release() {
         let mut s = state(SessionStatus::Idle, false);

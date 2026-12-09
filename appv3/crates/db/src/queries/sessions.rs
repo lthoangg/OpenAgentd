@@ -15,7 +15,6 @@ pub struct NewSession {
     pub workspace: String,
     pub model: Option<String>,
     pub thinking_level: Option<String>,
-    pub interaction_mode: Option<String>,
     pub credential_id: Option<String>,
 }
 
@@ -26,9 +25,9 @@ pub async fn create_session(pool: &DbPool, new: NewSession) -> Result<ChatSessio
         r#"INSERT INTO chat_sessions
            (id, parent_session_id, agent_name, title, scheduled_task_name,
             created_at, updated_at, workspace, revert, model, thinking_level,
-            history_revision, history_structure_revision, interaction_mode,
+            history_revision, history_structure_revision,
             last_message_at, credential_id)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'null', ?, ?, 0, 0, ?, ?, ?)"#,
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'null', ?, ?, 0, 0, ?, ?)"#,
     )
     .bind(&id)
     .bind(new.parent_session_id.as_deref().map(db_id))
@@ -40,7 +39,6 @@ pub async fn create_session(pool: &DbPool, new: NewSession) -> Result<ChatSessio
     .bind(new.workspace)
     .bind(new.model)
     .bind(new.thinking_level)
-    .bind(new.interaction_mode.unwrap_or_else(|| "code".into()))
     .bind(&now)
     .bind(new.credential_id)
     .execute(pool)
@@ -296,7 +294,6 @@ pub async fn get_latest_top_level_session(pool: &DbPool, workspace: &str) -> Res
 #[derive(Debug, Default, Clone)]
 pub struct SessionUpdate {
     pub title: Option<Option<String>>,
-    pub interaction_mode: Option<String>,
     pub model: Option<Option<String>>,
     pub thinking_level: Option<Option<String>>,
     pub agent_name: Option<Option<String>>,
@@ -331,9 +328,6 @@ pub async fn update_session(pool: &DbPool, id: &str, upd: SessionUpdate) -> Resu
     };
     if let Some(t) = upd.title {
         push("title", t, cur.title.clone());
-    }
-    if let Some(m) = upd.interaction_mode {
-        push("interaction_mode", Some(m), Some(cur.interaction_mode.clone()));
     }
     if let Some(m) = upd.model {
         push("model", m, cur.model.clone());

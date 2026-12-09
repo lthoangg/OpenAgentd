@@ -21,7 +21,6 @@ export const SSE_EVENT_TYPES = [
   'provider_status',
   'agent_status',
   'agent_not_configured',
-  'interaction_mode',
   'queued_turn_start',
   'question_asked',
   'question_answered',

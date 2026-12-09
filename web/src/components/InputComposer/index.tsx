@@ -17,7 +17,7 @@ import { InputComposerSuggestions } from './suggestions'
 import { useInputComposerSuggestionEngine } from './suggestionEngine'
 import { composerMaxHeight, useComposerScrollThumb, useTextareaAutosize } from './autosize'
 import type { SlashCommand, SnippetCommand } from './commands'
-import type { AgentCapabilities, SessionInteractionMode } from '@/api/types'
+import type { AgentCapabilities } from '@/api/types'
 import { buildAcceptString } from './files'
 import { useInputComposerAttachments } from './attachments'
 import { useKeepKeyboard } from './keepKeyboard'
@@ -25,11 +25,9 @@ import { cn } from '@/lib/utils'
 import { designFeedbackMentions, type DesignFeedback } from '@/lib/design-feedback'
 import { usePromptHistory } from './history'
 import { useIsMobile } from '@/hooks/use-mobile'
-import { selectionHapticFeedback } from '@/lib/haptics'
 import { useIsPhone } from '@/hooks/use-is-phone'
 import { deliveryForKey, type SendDelivery } from './deliveries'
 import { SendButton } from './sendButton'
-import { SessionModeToggle } from '../SessionModeToggle'
 import type { ComposerActions } from '../composer/PlusMenu'
 import { useComposerActions } from './plusActions'
 import { useComposerHandle, type ComposerSubmission } from './handle'
@@ -72,11 +70,6 @@ export interface InputComposerProps {
   placeholder?: string
   autoFocus?: boolean
   capabilities?: AgentCapabilities
-  interactionMode?: SessionInteractionMode
-  /** True while `interactionMode` is a queued switch waiting on the active turn. */
-  interactionModePending?: boolean
-  onInteractionModeChange?: (mode: SessionInteractionMode) => void
-  interactionModeDisabled?: boolean
   /**
    * When true, the component renders only the inner rounded pill (no
    * top border, no background row chrome). The parent (``Composer``)
@@ -180,10 +173,6 @@ export const InputComposer = forwardRef<InputComposerHandle, InputComposerProps>
   placeholder = 'Message OpenAgentd…',
   autoFocus,
   capabilities,
-  interactionMode = 'code',
-  interactionModePending = false,
-  onInteractionModeChange,
-  interactionModeDisabled = false,
   floating = false,
   filesBelow = false,
   suggestionsBelow,
@@ -378,23 +367,6 @@ export const InputComposer = forwardRef<InputComposerHandle, InputComposerProps>
     if (handleAtomicMentionDeletion(e)) return
     if (handleMenuKeyDown(e)) return
     if (handleHistoryKeyDown(e)) return
-
-    if (
-      // ⇧Tab flips Build / Plan; plain Tab moves focus on, as anywhere.
-      e.key === 'Tab' &&
-      !e.repeat &&
-      e.shiftKey &&
-      !e.altKey &&
-      !e.ctrlKey &&
-      !e.metaKey &&
-      onInteractionModeChange &&
-      !interactionModeDisabled
-    ) {
-      e.preventDefault()
-      selectionHapticFeedback()
-      onInteractionModeChange(interactionMode === 'code' ? 'plan' : 'code')
-      return
-    }
 
     if (e.key === 'Enter' && !e.shiftKey && !isMobile) {
       e.preventDefault()
@@ -669,16 +641,8 @@ export const InputComposer = forwardRef<InputComposerHandle, InputComposerProps>
           onClick={isMobile ? refocusAfterTap : undefined}
         >
           {plusEl}
-          {onInteractionModeChange && (
-            <SessionModeToggle
-              mode={interactionMode}
-              pending={interactionModePending}
-              onChange={onInteractionModeChange}
-              disabled={interactionModeDisabled}
-            />
-          )}
         </div>
-        {/* Context and model on the right; a phone keeps them by the mode, away from Send. */}
+        {/* Context and model on the right; a phone keeps them by the plus, away from Send. */}
         {isPhone && deck}
         {isPhone && deckEnd}
         <div className="min-w-0 flex-1" />

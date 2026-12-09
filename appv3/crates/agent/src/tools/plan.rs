@@ -1,8 +1,8 @@
 //! `plan` — the lead's session plan and its review gate.
 //!
-//! `action` writes the plan file ([`crate::plan`]) in either mode: `write`
-//! and `edit` revise the current plan, `new` closes it (its file stays) and
-//! starts a fresh one for different work;
+//! `action` writes the plan file ([`crate::plan`]): `write` and `edit`
+//! revise the current plan, `new` closes it (its file stays) and starts a
+//! fresh one for different work;
 //! `submit: true` then opens a plan review, a `pending_questions` row with
 //! `payload.kind = "plan_review"`, and pauses the turn like `ask_human`. The
 //! answer route closes it ([`crate::plan::resolve_review`]). A failed save
@@ -11,7 +11,6 @@
 
 use super::{invalid_args, lax_bool, publish_input_needed};
 use crate::events;
-use crate::interaction_mode::InteractionMode;
 use crate::plan::{self, PlanChange, PlanEdit, PlanTarget, APPROVE_LABEL, PLAN_REVIEW_KIND, REQUEST_CHANGES_LABEL};
 use crate::stream_store::store;
 use appv3_db::DbPool;
@@ -158,7 +157,7 @@ fn parse_plan_args(args: &Value) -> Result<PlanArgs, Vec<String>> {
     }
 }
 
-/// The lead's session plan and its review (both modes).
+/// The lead's session plan and its review.
 pub struct PlanTool {
     pub session_id: String,
     /// A project workspace: the plan lives in `.agents/plans/`.
@@ -167,8 +166,7 @@ pub struct PlanTool {
 }
 
 /// Save a `plan` call's change and describe the result for the model.
-/// `hints` adds the Plan-mode next steps (attachments, then submit).
-fn save_plan(dir: &Path, target: PlanTarget, parsed: &PlanArgs, hints: bool) -> Result<String, plan::PlanError> {
+fn save_plan(dir: &Path, target: PlanTarget, parsed: &PlanArgs) -> Result<String, plan::PlanError> {
     let change = match parsed {
         PlanArgs::Write(body) => PlanChange::Write(body),
         PlanArgs::Edit(edits) => PlanChange::Edit(edits),
@@ -191,12 +189,6 @@ fn save_plan(dir: &Path, target: PlanTarget, parsed: &PlanArgs, hints: bool) -> 
     if out.included_user_edits {
         text.push_str(" This revision includes the user's edits.");
     }
-    if hints {
-        if let Some(dir) = doc.attachments_dir() {
-            text.push_str(&format!(" Put its mockups and diagrams in {dir}/ (write them with patch) and link them by that path."));
-        }
-        text.push_str(" Call plan with submit: true when it is ready for review.");
-    }
     tracing::info!("plan_saved dir={} revision={} path={}", dir.display(), doc.revision, doc.path.display());
     Ok(text)
 }
@@ -215,8 +207,7 @@ impl Tool for PlanTool {
         let saved = match &call.change {
             Some(change) => {
                 let target = if self.coding { PlanTarget::Workspace { root: &ctx.paths.workspace_root, session_id: &self.session_id } } else { PlanTarget::DataDir };
-                let hints = InteractionMode::of_call(ctx) == InteractionMode::Plan && (!call.submit || held.is_some());
-                Some(save_plan(&dir, target, change, hints).map_err(ToolError::exec)?)
+                Some(save_plan(&dir, target, change).map_err(ToolError::exec)?)
             }
             None => None,
         };
@@ -255,8 +246,7 @@ impl PlanTool {
         if ctx.tool_call_id.is_empty() {
             return Ok(ToolOutput::text("The plan could not be submitted (no tool call id). Ask the user to review it in the Plan panel."));
         }
-        let in_plan = InteractionMode::of_call(ctx) == InteractionMode::Plan;
-        let payload = review_payload(doc.revision, summary.as_deref(), in_plan);
+        let payload = review_payload(doc.revision, summary.as_deref());
         let row = appv3_db::create_pending_question_with(&self.pool, &self.session_id, &ctx.tool_call_id, PLAN_TOOL, &payload).await.map_err(ToolError::exec)?;
         let sid = appv3_db::codec::api_uuid(&appv3_db::codec::db_id(&self.session_id));
         let qid = appv3_db::codec::api_uuid(&row.id);
@@ -283,13 +273,11 @@ fn agent_only_submit_text(sender: Option<&Value>, path: &str) -> String {
 }
 
 /// The `pending_questions` payload of a plan review.
-pub fn review_payload(revision: u64, summary: Option<&str>, in_plan_mode: bool) -> Value {
+pub fn review_payload(revision: u64, summary: Option<&str>) -> Value {
     let question = match summary {
         Some(s) => format!("Review plan revision {revision}. {s}"),
         None => format!("Review plan revision {revision}."),
     };
-    let approve_desc = if in_plan_mode { "Switch to Code mode and implement this plan." } else { "Approve and implement this plan." };
-    let changes_desc = if in_plan_mode { "Stay in Plan mode and describe what to change." } else { "Describe what to change in the plan." };
     json!({
         "kind": PLAN_REVIEW_KIND,
         "plan_revision": revision,
@@ -298,8 +286,8 @@ pub fn review_payload(revision: u64, summary: Option<&str>, in_plan_mode: bool) 
             "question": question,
             "header": "Plan review",
             "options": [
-                {"label": APPROVE_LABEL, "description": approve_desc, "recommended": false},
-                {"label": REQUEST_CHANGES_LABEL, "description": changes_desc, "recommended": false},
+                {"label": APPROVE_LABEL, "description": "Approve and implement this plan.", "recommended": false},
+                {"label": REQUEST_CHANGES_LABEL, "description": "Describe what to change in the plan.", "recommended": false},
             ],
             "multiple": false,
             "custom": true,
@@ -374,17 +362,15 @@ mod tests {
 
     #[test]
     fn the_review_payload_offers_approve_and_request_changes() {
-        let p = review_payload(3, Some("Now with tests."), true);
+        let p = review_payload(3, Some("Now with tests."));
         assert_eq!(p["kind"], "plan_review");
         assert_eq!(p["plan_revision"], 3);
         assert_eq!(p["questions"][0]["question"], "Review plan revision 3. Now with tests.");
         let labels: Vec<&str> = p["questions"][0]["options"].as_array().unwrap().iter().map(|o| o["label"].as_str().unwrap()).collect();
         assert_eq!(labels, ["Approve", "Request changes"]);
-        assert_eq!(review_payload(1, None, true)["summary"], Value::Null);
-
-        let code_p = review_payload(1, None, false);
-        assert_eq!(code_p["questions"][0]["options"][0]["description"], "Approve and implement this plan.");
-        assert_eq!(code_p["questions"][0]["options"][1]["description"], "Describe what to change in the plan.");
+        assert_eq!(review_payload(1, None)["summary"], Value::Null);
+        assert_eq!(p["questions"][0]["options"][0]["description"], "Approve and implement this plan.");
+        assert_eq!(p["questions"][0]["options"][1]["description"], "Describe what to change in the plan.");
     }
 
     #[test]
@@ -393,18 +379,15 @@ mod tests {
         let (dir, root) = (d.path().join("sid"), d.path().join("ws"));
         std::fs::create_dir_all(&root).unwrap();
         let ws = || PlanTarget::Workspace { root: &root, session_id: SID };
-        let wrote = save_plan(&dir, ws(), &args(json!({"action": "write", "content": "# Ship it\n1. a"})), true).unwrap();
-        assert_eq!(
-            wrote,
-            "Plan saved as revision 1 (2 lines) at .agents/plans/ship-it-16df61f9.md. Put its mockups and diagrams in .agents/plans/ship-it-16df61f9/ (write them with patch) and link them by that path. Call plan with submit: true when it is ready for review."
-        );
-        let same = save_plan(&dir, ws(), &args(json!({"action": "edit", "edits": [{"old": "1. a", "new": "1. a"}]})), false).unwrap();
+        let wrote = save_plan(&dir, ws(), &args(json!({"action": "write", "content": "# Ship it\n1. a"}))).unwrap();
+        assert_eq!(wrote, "Plan saved as revision 1 (2 lines) at .agents/plans/ship-it-16df61f9.md.");
+        let same = save_plan(&dir, ws(), &args(json!({"action": "edit", "edits": [{"old": "1. a", "new": "1. a"}]}))).unwrap();
         assert_eq!(same, "Plan unchanged (revision 1).");
-        let edited = save_plan(&dir, ws(), &args(json!({"action": "edit", "edits": [{"old": "1. a", "new": "1. b"}]})), false).unwrap();
+        let edited = save_plan(&dir, ws(), &args(json!({"action": "edit", "edits": [{"old": "1. a", "new": "1. b"}]}))).unwrap();
         assert_eq!(edited, "Plan saved as revision 2 (2 lines) at .agents/plans/ship-it-16df61f9.md.");
-        let missing = save_plan(&dir, ws(), &args(json!({"action": "edit", "edits": [{"old": "zzz", "new": "y"}]})), false).unwrap_err();
+        let missing = save_plan(&dir, ws(), &args(json!({"action": "edit", "edits": [{"old": "zzz", "new": "y"}]}))).unwrap_err();
         assert_eq!(missing.to_string(), "edits -> 0: old text not found in the plan.");
-        let started = save_plan(&dir, ws(), &args(json!({"action": "new", "content": "# Next thing"})), false).unwrap();
+        let started = save_plan(&dir, ws(), &args(json!({"action": "new", "content": "# Next thing"}))).unwrap();
         assert_eq!(started, "Started a new plan as revision 1 (1 line) at .agents/plans/next-thing-16df61f9.md. The previous plan stays at .agents/plans/ship-it-16df61f9.md.");
     }
 
@@ -412,10 +395,10 @@ mod tests {
     fn the_write_guard_refuses_once_over_user_edits() {
         let d = tempfile::tempdir().unwrap();
         let write = |body: &str| args(json!({"action": "write", "content": body}));
-        save_plan(d.path(), PlanTarget::DataDir, &write("# P\n1. a"), true).unwrap();
+        save_plan(d.path(), PlanTarget::DataDir, &write("# P\n1. a")).unwrap();
         let path = plan::data_plan_path(d.path());
         std::fs::write(&path, "# P\n1. a (user)").unwrap();
-        let refused = save_plan(d.path(), PlanTarget::DataDir, &write("# P\n1. mine"), true).unwrap_err();
+        let refused = save_plan(d.path(), PlanTarget::DataDir, &write("# P\n1. mine")).unwrap_err();
         assert_eq!(
             refused.to_string(),
             format!(
@@ -423,11 +406,11 @@ mod tests {
                 path.display()
             )
         );
-        let replaced = save_plan(d.path(), PlanTarget::DataDir, &write("# P\n1. mine"), true).unwrap();
+        let replaced = save_plan(d.path(), PlanTarget::DataDir, &write("# P\n1. mine")).unwrap();
         assert!(replaced.starts_with("Plan saved as revision 3 "), "{replaced}");
 
         std::fs::write(&path, "# P\n1. mine\n2. theirs").unwrap();
-        let merged = save_plan(d.path(), PlanTarget::DataDir, &args(json!({"action": "edit", "edits": [{"old": "mine", "new": "ours"}]})), false).unwrap();
+        let merged = save_plan(d.path(), PlanTarget::DataDir, &args(json!({"action": "edit", "edits": [{"old": "mine", "new": "ours"}]}))).unwrap();
         assert!(merged.ends_with(" This revision includes the user's edits."), "{merged}");
     }
 
@@ -435,7 +418,7 @@ mod tests {
     fn submitting_needs_a_plan() {
         let d = tempfile::tempdir().unwrap();
         assert_eq!(reviewable(d.path()).unwrap_err().to_string(), "There is no plan to submit. Write it first (action \"write\").");
-        save_plan(d.path(), PlanTarget::DataDir, &args(json!({"action": "write", "content": "# P"})), true).unwrap();
+        save_plan(d.path(), PlanTarget::DataDir, &args(json!({"action": "write", "content": "# P"}))).unwrap();
         assert_eq!(reviewable(d.path()).unwrap().revision, 1);
     }
 

@@ -1,7 +1,7 @@
 /**
  * The run deck (the composer's action row) is one height on each kind of
  * device: 28px on desktop, 36px on any touch screen, phones included (32px
- * in a narrow mouse window). "+", Build/Plan, the model chip, the context ring
+ * in a narrow mouse window). "+", the model chip, the context ring
  * and Send all take the same steps, and all are pills (Stage chips). On a phone the controls stay 36px (the composer is compact)
  * and their touch area grows to 44px; the text is the phone's Default:
  * 15px for the message (``text-xs``), 13px on the deck (``text-subhead``).
@@ -35,7 +35,6 @@ mock.module('@/queries/useMcpQuery', () => ({
 const { RunChip } = await import('@/components/composer/RunChip')
 const { PlusMenu } = await import('@/components/composer/PlusMenu')
 const { ContextMeter } = await import('@/components/composer/ContextMeter')
-const { SessionModeToggle } = await import('@/components/SessionModeToggle')
 const { InputComposer } = await import('@/components/InputComposer')
 type RunSettings = import('@/components/composer/useRunSettings').RunSettings
 
@@ -62,14 +61,12 @@ function deck() {
   wrap(
     <div>
       <PlusMenu actions={{ attach: () => {}, startToken: () => {}, setDraft: () => {} }} workspace="/repo" />
-      <SessionModeToggle mode="code" onChange={() => {}} />
       <RunChip settings={settings} />
       <ContextMeter input={1000} output={10} trigger={50000} canSummarize />
     </div>,
   )
   return {
     plus: screen.getByRole('button', { name: 'Add to message' }),
-    mode: screen.getByRole('button', { name: /^Build\. Switch/ }),
     chip: document.querySelector('[data-run-chip]') as HTMLElement,
     context: document.querySelector('[data-context-meter]') as HTMLElement,
   }
@@ -86,30 +83,30 @@ describe('the run deck is one height per device', () => {
     }
   })
 
-  it('gives Build/Plan, the model chip and the context ring the same heights', () => {
-    const { mode, chip, context } = deck()
-    for (const el of [mode, chip, context]) {
+  it('gives the model chip and the context ring the same heights', () => {
+    const { chip, context } = deck()
+    for (const el of [chip, context]) {
       expect(classes(el)).toEqual(expect.arrayContaining(steps('h')))
       expect(noPhoneStep(el)).toEqual([])
     }
     // Not held at 28px on a touch tablet.
-    expect(classes(mode)).not.toContain('max-md:pointer-coarse:h-9')
+    expect(classes(chip)).not.toContain('max-md:pointer-coarse:h-9')
   })
 
   it('grows the touch area of every control to 44px on a phone', () => {
-    const { plus, mode, chip, context } = deck()
+    const { plus, chip, context } = deck()
     render(<InputComposer onSubmit={() => {}} />)
     const send = screen.getByRole('button', { name: 'Send message' })
-    for (const el of [plus, mode, chip, context, send]) {
+    for (const el of [plus, chip, context, send]) {
       expect(classes(el)).toEqual(expect.arrayContaining(['relative', 'touch-hit']))
     }
   })
 
   it('rounds every control as a pill, Send too (design/redesign.md → Stage shape and depth)', () => {
-    const { plus, mode, chip, context } = deck()
+    const { plus, chip, context } = deck()
     // "+" is a ui/button, whose small size brings rounded-control: the pill wins with !.
     expect(classes(plus)).toContain('rounded-full!')
-    for (const el of [mode, chip, context]) {
+    for (const el of [chip, context]) {
       expect(classes(el)).toContain('rounded-full')
       expect(classes(el)).not.toContain('rounded-sm')
     }
@@ -132,9 +129,9 @@ describe('the phone composer\'s text, the phone\'s Default steps', () => {
     expect(field).not.toContain('max-md:pointer-coarse:text-base')
   })
 
-  it('labels Build/Plan, the model chip and the context ring at 13px on a phone', () => {
-    const { mode, chip, context } = deck()
-    for (const el of [mode, chip, context]) {
+  it('labels the model chip and the context ring at 13px on a phone', () => {
+    const { chip, context } = deck()
+    for (const el of [chip, context]) {
       expect(classes(el)).toContain('phone:text-subhead')
       expect(classes(el)).not.toContain('phone:text-meta')
     }

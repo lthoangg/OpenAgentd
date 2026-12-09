@@ -649,25 +649,18 @@ async fn pausing_or_clearing_drops_a_queued_continuation() {
     assert_eq!(h.calls(), 0);
 }
 
+/// A session an older release left in Plan mode keeps its stored
+/// `interaction_mode`; nothing reads it now, so its goal takes turns.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_goal_waits_in_plan_mode_and_starts_in_code_mode() {
-    let turns = vec![MockProvider::text("Here is a plan."), MockProvider::tool_call("a", "work", "{}"), MockProvider::text("Built it.")];
-    let h = harness("plan-mode", turns, Arc::default()).await;
+async fn a_goal_in_a_session_stored_in_plan_mode_takes_turns() {
+    let h = harness("plan-mode", vec![MockProvider::tool_call("a", "work", "{}"), MockProvider::text("Built it.")], Arc::default()).await;
     h.ensure_session().await;
-    appv3_db::update_session(&h.pool, &h.sid, appv3_db::SessionUpdate { interaction_mode: Some("plan".into()), ..Default::default() }).await.unwrap();
+    sqlx::query("UPDATE chat_sessions SET interaction_mode = 'plan' WHERE id = ?").bind(appv3_db::codec::db_id(&h.sid)).execute(&h.pool).await.unwrap();
     h.start_goal("build it", 1).await;
     h.finish().await;
 
     let g = h.goal().await;
-    assert_eq!((g.status.as_str(), g.turns_used), ("active", 0), "a Plan mode turn is not a goal turn");
-    assert_eq!(h.calls(), 1);
-
-    appv3_agent::interaction_mode::set_mode(&h.pool, &h.sid, "code").await.unwrap();
-    assert!(h.session.kick_goal(&h.sid, false).await);
-    h.finish().await;
-    let g = h.goal().await;
     assert_eq!((g.turns_used, g.pause_reason.as_deref()), (1, Some(goal::reason::TURN_LIMIT)));
-    assert_eq!(h.user_rows().await.iter().map(|u| u.1).collect::<Vec<_>>(), [None, Some(1)]);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

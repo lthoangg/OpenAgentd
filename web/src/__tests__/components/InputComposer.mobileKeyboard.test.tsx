@@ -38,25 +38,12 @@ describe('InputComposer on a phone — keyboard stays up', () => {
     expect(fireEvent.pointerDown(screen.getByRole('button', { name: 'Send message' }))).toBe(true)
   })
 
-  it('holds the press on Code / Plan, so a switch keeps the keyboard', () => {
-    const onChange = mock((..._args: unknown[]) => {})
-    render(<InputComposer onSubmit={() => {}} interactionMode="code" onInteractionModeChange={onChange} />)
+  it('holds the press on +, so it keeps the keyboard', () => {
+    render(<InputComposer onSubmit={() => {}} />)
     const box = screen.getByLabelText('Message input') as HTMLTextAreaElement
     box.focus()
 
-    const toggle = screen.getByRole('button', { name: 'Build. Switch to Plan' })
-    expect(fireEvent.pointerDown(toggle)).toBe(false)
-    fireEvent.click(toggle)
-    expect(onChange).toHaveBeenCalledWith('plan')
-    expect(document.activeElement).toBe(box)
-  })
-
-  it('keeps holding the press while a switch is in flight', () => {
-    render(<InputComposer onSubmit={() => {}} interactionMode="code" interactionModeDisabled onInteractionModeChange={() => {}} />)
-    const box = screen.getByLabelText('Message input') as HTMLTextAreaElement
-    box.focus()
-
-    expect(fireEvent.pointerDown(screen.getByRole('button', { name: 'Build. Switch to Plan' }))).toBe(false)
+    expect(fireEvent.pointerDown(screen.getByRole('button', { name: 'Attach file' }))).toBe(false)
     expect(document.activeElement).toBe(box)
   })
 })

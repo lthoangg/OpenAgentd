@@ -51,8 +51,8 @@ async fn get_goal(State(st): State<AppState>, AxPath(raw): AxPath<String>) -> Ap
 /// and the turn limit comes from the body's `max_turns` or Settings. The
 /// plan must be approved at its current revision (an edit since approval
 /// needs a new review), and the session must have no live goal. The goal
-/// starts its first turn when the session is idle and in Code mode; a running
-/// turn continues it when it ends.
+/// starts its first turn when the session is idle; a running turn continues
+/// it when it ends.
 async fn start_goal(State(st): State<AppState>, AxPath(raw): AxPath<String>, body: Bytes) -> ApiResult<Response> {
     let sid = lead_session_id(&st.pool, &raw).await?;
     let body = if body.is_empty() { json!({}) } else { body_value(&body)? };

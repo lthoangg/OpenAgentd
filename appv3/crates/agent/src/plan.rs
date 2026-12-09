@@ -17,7 +17,6 @@
 mod review;
 
 use self::review::{ReviewEvent, ReviewMachine, ReviewState};
-use crate::interaction_mode::InteractionMode;
 use appv3_core::machine::{self, Machine};
 use appv3_core::secret_files::write_atomic;
 use appv3_db::{self as db, DbPool, NewMessage, PendingQuestion};
@@ -55,7 +54,7 @@ pub const PLAN_EDIT_NOTE_KEY: &str = "plan_edit_note";
 /// records progress against the plan instead of a second, lossy copy.
 pub const PLAN_SUMMARY_RULE: &str = "A `<session_plan>` note keeps this session's plan file verbatim next to this summary. Do not restate its steps: refer to them by number or title when recording progress, and record any user-requested changes to the plan. Under Open Work From the User, list only items the plan does not cover.";
 
-const CARRY_GUIDANCE: &str = "This is the session's latest plan, restated verbatim after context compaction; the summary records progress. The plan outranks the summary on scope and step order. In Code mode, continue from the first unfinished step; in Plan mode, revise it with the `plan` tool and resubmit it with `submit: true`. If the user has since redirected the work, follow the user; for different work, start a fresh plan with `action: \"new\"`. Change the plan with the `plan` tool only when the user changes its scope.";
+const CARRY_GUIDANCE: &str = "This is the session's latest plan, restated verbatim after context compaction; the summary records progress. The plan outranks the summary on scope and step order. If the user has since redirected the work, follow the user; for different work, start a fresh plan with `action: \"new\"`. Change the plan with the `plan` tool only when the user changes its scope.";
 
 /// Every read-modify-write of a plan and its state holds this, so parallel
 /// `plan` calls and the HTTP routes never lose an update. Held only for the
@@ -566,7 +565,7 @@ pub fn review_decision(answers: &[Vec<String>]) -> Result<ReviewDecision, String
 /// The submitting `plan` call's result a review answer writes. `doc` is the plan
 /// now; when the user edited it, the text carries their version. `keep_going`:
 /// the approval also started a goal that runs the plan.
-pub fn review_result_text(decision: &ReviewDecision, doc: Option<&PlanDoc>, submitted_revision: u64, in_plan_mode: bool, keep_going: bool) -> String {
+pub fn review_result_text(decision: &ReviewDecision, doc: Option<&PlanDoc>, submitted_revision: u64, keep_going: bool) -> String {
     let n = doc.map(|d| d.revision).unwrap_or(submitted_revision);
     let path = doc.map(PlanDoc::display_path).unwrap_or_else(|| "the session plan".into());
     let mut text = String::new();
@@ -575,14 +574,12 @@ pub fn review_result_text(decision: &ReviewDecision, doc: Option<&PlanDoc>, subm
     }
     text.push_str(&match decision {
         ReviewDecision::Approve => {
-            let switched = if in_plan_mode { " The session is now in Code mode with full tool access." } else { "" };
             let goal = if keep_going { KEEP_GOING_NOTE } else { "" };
-            format!("The user approved plan revision {n}.{switched} Implement the plan in `{path}` from its first step, in order, verifying each step before the next.{goal}")
+            format!("The user approved plan revision {n}. Implement the plan in `{path}` from its first step, in order, verifying each step before the next.{goal}")
         }
         ReviewDecision::Changes(Some(feedback)) => {
-            let still = if in_plan_mode { "You are still in Plan mode. " } else { "" };
             format!(
-                "The user requested changes to plan revision {n}:\n\n{feedback}\n\n{still}Address every point, update the plan with the `plan` tool, then submit it again with `submit: true`."
+                "The user requested changes to plan revision {n}:\n\n{feedback}\n\nAddress every point, update the plan with the `plan` tool, then submit it again with `submit: true`."
             )
         }
         ReviewDecision::Changes(None) => {
@@ -631,13 +628,11 @@ pub fn done_when(content: &str) -> Option<String> {
 
 pub struct ReviewOutcome {
     pub approved: bool,
-    /// Approval switched the session to Code mode (it was not already).
-    pub mode_changed: bool,
 }
 
-/// Close an open plan review with the user's decision. On approval the
-/// session switches to Code mode and the plan is marked approved. `None`
-/// when the review was already closed (lost race); do not resume then.
+/// Close an open plan review with the user's decision. On approval the plan
+/// is marked approved. `None` when the review was already closed (lost
+/// race); do not resume then.
 /// `keep_going`: the caller starts a goal for the approved plan
 /// ([`crate::session::AgentSession::start_goal_from_plan`]) before resuming.
 pub async fn resolve_review(
@@ -650,19 +645,15 @@ pub async fn resolve_review(
 ) -> anyhow::Result<Option<ReviewOutcome>> {
     let dir = paths::session_artifacts_dir(Some(session_id));
     let doc = sync(&dir);
-    let session = db::get_session(pool, session_id).await?.ok_or_else(|| anyhow::anyhow!("Session not found."))?;
-    let in_plan = InteractionMode::parse(&session.interaction_mode) == InteractionMode::Plan;
+    db::get_session(pool, session_id).await?.ok_or_else(|| anyhow::anyhow!("Session not found."))?;
     let keep_going = keep_going && *decision == ReviewDecision::Approve;
-    // Held from the check to the close, and the mode switches before the
-    // review closes: a switch that fails leaves the review open to answer
-    // again, instead of an approved review on a session still in Plan mode.
+    // Held from the check to the close, so nothing else answers it between.
     let hold = db::hold_question(&question.id).await;
     if !db::get_question(pool, &question.id).await?.is_some_and(|q| crate::question::QuestionState::of(&q).is_pending()) {
         return Ok(None);
     }
     let approved = *decision == ReviewDecision::Approve;
-    let text = review_result_text(decision, doc.as_ref(), question.plan_revision().unwrap_or(0), in_plan, keep_going);
-    let mode_changed = if approved { crate::interaction_mode::set_mode(pool, session_id, "code").await?.1 } else { false };
+    let text = review_result_text(decision, doc.as_ref(), question.plan_revision().unwrap_or(0), keep_going);
     // The decision is recorded before the question closes, and taken back if
     // the close fails: the question is held, so nothing else resolves it
     // between, and a failure leaves the review open as it was.
@@ -681,7 +672,7 @@ pub async fn resolve_review(
         }
         return closed.map(|_| None);
     }
-    Ok(Some(ReviewOutcome { approved, mode_changed }))
+    Ok(Some(ReviewOutcome { approved }))
 }
 
 /// The note that shows the agent the user's edits to the plan.

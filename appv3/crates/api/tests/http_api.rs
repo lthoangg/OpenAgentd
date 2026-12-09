@@ -272,7 +272,7 @@ async fn http_api_end_to_end() {
     assert_eq!(v["status"], "accepted");
     let sid = v["session_id"].as_str().unwrap().to_string();
     let (_, v) = c.json("GET", &format!("/api/agent/sessions/{sid}"), None).await;
-    assert_eq!(v["interaction_mode"], "code", "{v}");
+    assert!(v.get("interaction_mode").is_none() && v.get("pending_interaction_mode").is_none(), "{v}");
 
     // ── session plan (v3 only) ───────────────────────────────────────────
     let plan_uri = format!("/api/agent/sessions/{sid}/plan");
@@ -722,7 +722,7 @@ async fn http_api_end_to_end() {
     preview_routes(&c, root.path()).await;
     site_preview_routes(&c, root.path()).await;
     preview_tunnel(&c, &pool, root.path()).await;
-    first_chat_mode_flow(&c, root.path()).await;
+    old_mode_fields_flow(&c, root.path()).await;
     skill_slash_command_flow(&c, &pool, root.path()).await;
     concurrent_first_chat_flow(&c, &pool, root.path()).await;
     server_name_flow(&c).await;
@@ -946,15 +946,15 @@ async fn goal_flow(c: &Client, pool: &appv3_db::DbPool, root: &std::path::Path) 
     let (_, v) = c.json("PUT", uri, Some(json!({"max_turns": null, "allow_questions": false}))).await;
     assert_eq!((v["max_turns"].clone(), v["allow_questions"].clone(), v["keep_going_default"].clone()), (json!(50), json!(false), json!(true)));
 
-    // A Plan-mode session with a plan under review.
+    // A session with a plan under review.
     let ws = root.join("goal-ws");
     std::fs::create_dir_all(&ws).unwrap();
-    let new = appv3_db::NewSession { workspace: ws.display().to_string(), interaction_mode: Some("plan".into()), ..Default::default() };
+    let new = appv3_db::NewSession { workspace: ws.display().to_string(), ..Default::default() };
     let sid = appv3_db::codec::api_uuid(&appv3_db::create_session(pool, new).await.unwrap().id);
     let dir = appv3_tools::paths::session_artifacts_dir(Some(&sid));
     let target = || PlanTarget::Workspace { root: &ws, session_id: &sid };
     plan::save_agent(&dir, target(), PlanChange::Write("# Tests\n\n## Approach\n1. Fix them")).unwrap();
-    let qid = open_review(pool, &sid, "call-goal-1", 1, true).await;
+    let qid = open_review(pool, &sid, "call-goal-1", 1).await;
     let answer_uri = format!("/api/agent/{sid}/question/{qid}/answer");
 
     // Keeping going needs a Done when, and a sane turn count; the review stays open.
@@ -1061,21 +1061,21 @@ async fn goal_flow(c: &Client, pool: &appv3_db::DbPool, root: &std::path::Path) 
     assert_eq!(st, StatusCode::NOT_FOUND);
 }
 
-/// A first message can start its session in Plan mode (the new-session
-/// screen's Code / Plan toggle, picked before any session exists).
-async fn first_chat_mode_flow(c: &Client, root: &std::path::Path) {
-    let ws = root.join("first-chat-mode-ws");
+/// Clients from before the Build/Plan switch was removed still send
+/// `interaction_mode`: the chat form ignores it, and a PATCH with nothing
+/// else to change is refused.
+async fn old_mode_fields_flow(c: &Client, root: &std::path::Path) {
+    let ws = root.join("old-mode-fields-ws");
     std::fs::create_dir_all(&ws).unwrap();
     let wss = ws.display().to_string();
-    let (st, v) = c.form("/api/agent/chat", &[("message", "hi"), ("workspace", &wss), ("interaction_mode", "build")]).await;
-    assert_eq!(st, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
-    assert_eq!(v["detail"][0]["loc"], json!(["body", "interaction_mode"]), "{v}");
     let (st, v) = c.form("/api/agent/chat", &[("message", "plan it"), ("workspace", &wss), ("interaction_mode", "plan")]).await;
     assert_eq!(st, StatusCode::ACCEPTED, "{v}");
     let sid = v["session_id"].as_str().unwrap().to_string();
-    let (_, v) = c.json("GET", &format!("/api/agent/sessions/{sid}"), None).await;
-    assert_eq!(v["interaction_mode"], "plan", "{v}");
     wait_idle(&sid).await;
+    let (st, v) = c.json("PATCH", &format!("/api/agent/sessions/{sid}"), Some(json!({"interaction_mode": "plan"}))).await;
+    assert_eq!(st, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
+    let (_, v) = c.json("GET", &format!("/api/agent/sessions/{sid}"), None).await;
+    assert!(v.get("interaction_mode").is_none(), "{v}");
 }
 
 /// `/name args` runs that skill as Claude Code does: the message stays as
@@ -1314,10 +1314,10 @@ async fn preview_tunnel(c: &Client, pool: &appv3_db::DbPool, root: &std::path::P
 }
 
 /// Open a plan review as `submit_plan` does: the call, then its pending row.
-async fn open_review(pool: &appv3_db::DbPool, sid: &str, call: &str, revision: u64, in_plan_mode: bool) -> String {
+async fn open_review(pool: &appv3_db::DbPool, sid: &str, call: &str, revision: u64) -> String {
     let tool_calls = json!([{"id": call, "type": "function", "function": {"name": "submit_plan", "arguments": "{}"}}]);
     appv3_db::save_message(pool, sid, appv3_db::NewMessage { tool_calls: Some(tool_calls), ..appv3_db::NewMessage::assistant(None) }).await.unwrap();
-    let payload = appv3_agent::tools::plan::review_payload(revision, None, in_plan_mode);
+    let payload = appv3_agent::tools::plan::review_payload(revision, None);
     let q = appv3_db::create_pending_question_with(pool, sid, call, "submit_plan", &payload).await.unwrap();
     appv3_db::codec::api_uuid(&q.id)
 }
@@ -1794,7 +1794,7 @@ async fn workspace_isolation_flow(c: &Client, pool: &appv3_db::DbPool, ws: &std:
     std::fs::create_dir_all(other).unwrap();
     let ws_a = manager::validate_workspace(&ws.display().to_string(), true).unwrap();
     let ws_b = manager::validate_workspace(&other.display().to_string(), true).unwrap();
-    let new = appv3_db::NewSession { workspace: ws_a.clone(), interaction_mode: Some("plan".into()), ..Default::default() };
+    let new = appv3_db::NewSession { workspace: ws_a.clone(), ..Default::default() };
     let sid = appv3_db::codec::api_uuid(&appv3_db::create_session(pool, new).await.unwrap().id);
     let serving = || manager::all_sessions().iter().filter(|s| s.session_id() == sid).map(|s| s.workspace()).collect::<Vec<_>>();
 
@@ -1806,11 +1806,10 @@ async fn workspace_isolation_flow(c: &Client, pool: &appv3_db::DbPool, ws: &std:
 
     let dir = appv3_tools::paths::session_artifacts_dir(Some(&sid));
     plan::save_agent(&dir, PlanTarget::Workspace { root: ws, session_id: &sid }, PlanChange::Write("# Isolate")).unwrap();
-    let qid = open_review(pool, &sid, "call-iso-1", 1, true).await;
+    let qid = open_review(pool, &sid, "call-iso-1", 1).await;
     let (st, v) = c.json("POST", &format!("/api/agent/{sid}/question/{qid}/answer"), Some(json!({"answers": [["Approve"]]}))).await;
     assert_eq!((st, v["resumed"].clone()), (StatusCode::OK, json!(true)), "{v}");
     wait_idle(&sid).await;
-    assert_eq!(appv3_db::get_session(pool, &sid).await.unwrap().unwrap().interaction_mode, "code");
     assert_eq!(manager::find_live_session_serving_session(&sid).expect("live").workspace(), ws_a, "plan approval resumed outside a");
     assert_eq!(serving(), vec![ws_a], "exactly one session serves {sid}");
     let (st, _) = c.json("DELETE", &format!("/api/agent/sessions/{sid}"), None).await;
@@ -1946,7 +1945,6 @@ async fn background_commands_flow(c: &Client, pool: &appv3_db::DbPool) {
     assert!(!dir.exists(), "the session's logs outlived it");
 }
 
-/// Plan routes and plan-review answers on a Plan-mode session in `ws`.
 /// Sessions a workspace send started (v3 addition): the list nests them,
 /// down a chain, under the session that sent them (`linked_sessions`), and
 /// each names its sender (`sent_from`), in the list and in its detail.
@@ -1995,8 +1993,10 @@ async fn linked_sessions_flow(c: &Client, pool: &appv3_db::DbPool) {
 
 async fn plan_review_flow(c: &Client, pool: &appv3_db::DbPool, ws: &std::path::Path) {
     use appv3_agent::plan::{self, PlanChange, PlanTarget};
-    let new = appv3_db::NewSession { workspace: ws.display().to_string(), interaction_mode: Some("plan".into()), ..Default::default() };
+    let new = appv3_db::NewSession { workspace: ws.display().to_string(), ..Default::default() };
     let psid = appv3_db::codec::api_uuid(&appv3_db::create_session(pool, new).await.unwrap().id);
+    // An older release left this session in Plan mode; nothing reads that now.
+    sqlx::query("UPDATE chat_sessions SET interaction_mode = 'plan' WHERE id = ?").bind(appv3_db::codec::db_id(&psid)).execute(pool).await.unwrap();
     let dir = appv3_tools::paths::session_artifacts_dir(Some(&psid));
     let saved = plan::save_agent(&dir, PlanTarget::Workspace { root: ws, session_id: &psid }, PlanChange::Write("# Ship it\n1. Build")).unwrap();
     let plan_uri = format!("/api/agent/sessions/{psid}/plan");
@@ -2008,7 +2008,7 @@ async fn plan_review_flow(c: &Client, pool: &appv3_db::DbPool, ws: &std::path::P
     assert_eq!(v["plan"]["path"], json!(saved.doc.path.display().to_string()));
 
     // ── a review is open ─────────────────────────────────────────────────
-    let qid = open_review(pool, &psid, "call-plan-1", 1, true).await;
+    let qid = open_review(pool, &psid, "call-plan-1", 1).await;
     let (_, v) = c.json("GET", &format!("/api/agent/{psid}/question"), None).await;
     assert_eq!((v["question"]["kind"].clone(), v["question"]["plan_revision"].clone()), (json!("plan_review"), json!(1)), "{v}");
     // A client that attaches to the parked session gets the review card from
@@ -2042,10 +2042,9 @@ async fn plan_review_flow(c: &Client, pool: &appv3_db::DbPool, ws: &std::path::P
         assert_eq!(st, StatusCode::UNPROCESSABLE_ENTITY, "{bad}: {v}");
     }
 
-    // ── approval: Code mode, the edited plan in the result ───────────────
+    // ── approval: the edited plan in the result ──────────────────────────
     let (st, v) = c.json("POST", &answer_uri, Some(json!({"answers": [["Approve"]]}))).await;
     assert_eq!(st, StatusCode::OK, "{v}");
-    assert_eq!(appv3_db::get_session(pool, &psid).await.unwrap().unwrap().interaction_mode, "code");
     let result = tool_result(pool, &psid, "call-plan-1").await;
     assert!(result.starts_with("The user edited the plan during review; this is revision 2"), "{result}");
     assert!(result.contains("<plan>\n# Ship it\n1. Build\n2. Test\n</plan>\n\nThe user approved plan revision 2."), "{result}");
@@ -2055,25 +2054,12 @@ async fn plan_review_flow(c: &Client, pool: &appv3_db::DbPool, ws: &std::path::P
     let (_, v) = c.json("GET", &plan_uri, None).await;
     assert_eq!(v["plan"]["approved_revision"], 2, "{v}");
 
-    // ── a Code-mode approval keeps a mode switch queued during the review ─
-    let qid = open_review(pool, &psid, "call-plan-code", 2, false).await;
-    let live = appv3_agent::manager::find_live_session_serving_session(&psid).expect("the resumed session is live");
-    live.suspend_on_question(&qid);
-    assert!(live.queue_interaction_mode("plan"), "the paused review keeps the session busy");
-    let (st, v) = c.json("POST", &format!("/api/agent/{psid}/question/{qid}/answer"), Some(json!({"answers": [["Approve"]]}))).await;
-    assert_eq!(st, StatusCode::OK, "{v}");
-    let result = tool_result(pool, &psid, "call-plan-code").await;
-    assert!(result.starts_with("The user approved plan revision 2. Implement the plan in"), "{result}");
-    wait_idle(&psid).await;
-    assert_eq!(appv3_db::get_session(pool, &psid).await.unwrap().unwrap().interaction_mode, "plan", "the switch queued during the review applies");
-
-    // ── a change request keeps Plan mode ─────────────────────────────────
-    let qid = open_review(pool, &psid, "call-plan-2", 2, true).await;
+    // ── a change request ─────────────────────────────────────────────────
+    let qid = open_review(pool, &psid, "call-plan-2", 2).await;
     let (st, v) = c.json("POST", &format!("/api/agent/{psid}/question/{qid}/answer"), Some(json!({"answers": [["Split step 2."]]}))).await;
     assert_eq!(st, StatusCode::OK, "{v}");
-    assert_eq!(appv3_db::get_session(pool, &psid).await.unwrap().unwrap().interaction_mode, "plan");
     let result = tool_result(pool, &psid, "call-plan-2").await;
-    assert!(result.starts_with("The user requested changes to plan revision 2:\n\nSplit step 2.\n\nYou are still in Plan mode."), "{result}");
+    assert!(result.starts_with("The user requested changes to plan revision 2:\n\nSplit step 2.\n\nAddress every point,"), "{result}");
     wait_idle(&psid).await;
 
     // ── clearing detaches; the workspace file stays ──────────────────────

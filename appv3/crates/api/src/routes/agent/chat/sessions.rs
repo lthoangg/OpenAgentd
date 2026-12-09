@@ -197,15 +197,11 @@ pub(super) async fn session_detail(State(st): State<AppState>, AxPath(raw): AxPa
     let sid = path_uuid("session_id", &raw)?;
     let Some(root) = db::get_session(&st.pool, &sid).await? else { return Err(ApiError::not_found("Session not found.")) };
     let (lead, _, _) = db::history_page(&st.pool, &sid, None).await?;
-    let pending = manager::find_live_session_serving_session(&sid).and_then(|s| s.pending_interaction_mode());
     let goal = db::live_session_goal(&st.pool, &sid).await?;
     let (goal_status, goal_turns) = (goal.as_ref().map(|g| g.status.clone()), goal.as_ref().map(|g| (g.turns_used, g.max_turns)));
     let sent_from = sent_from_by_id(&st.pool, std::iter::once(&root)).await?.into_values().next();
     let activity = Some(session_activity::current(&st.pool, &sid).await.as_str());
-    let m = session_json(
-        &root,
-        &SessionOverlay { running: store().is_running(&sid), activity, pending_interaction_mode: pending, goal_status, goal_turns, sent_from, ..Default::default() },
-    );
+    let m = session_json(&root, &SessionOverlay { running: store().is_running(&sid), activity, goal_status, goal_turns, sent_from, ..Default::default() });
     Ok(json_status(StatusCode::OK, &WithMessages { session: m, messages: MessagesView(&lead) }))
 }
 
@@ -229,14 +225,6 @@ pub(super) async fn update_session(State(st): State<AppState>, AxPath(raw): AxPa
         }
         Some(o) => {
             errs.push(verr("string_type", &loc(&["body", "title"]), "Input should be a valid string", o.clone()));
-            None
-        }
-    };
-    let mode = match b.get("interaction_mode") {
-        None | Some(Value::Null) => None,
-        Some(Value::String(m)) if m == "code" || m == "plan" => Some(m.clone()),
-        Some(o) => {
-            errs.push(verr_ctx("literal_error", &loc(&["body", "interaction_mode"]), "Input should be 'code' or 'plan'", o.clone(), json!({"expected": "'code' or 'plan'"})));
             None
         }
     };
@@ -269,8 +257,8 @@ pub(super) async fn update_session(State(st): State<AppState>, AxPath(raw): AxPa
     if !errs.is_empty() {
         return Err(ApiError::validation(errs));
     }
-    if title.is_none() && mode.is_none() && pinned.is_none() && model.is_none() && thinking.is_none() && credential.is_none() {
-        return Err(value_error("Provide a title, interaction_mode, pinned, model, thinking_level or credential_id.", b));
+    if title.is_none() && pinned.is_none() && model.is_none() && thinking.is_none() && credential.is_none() {
+        return Err(value_error("Provide a title, pinned, model, thinking_level or credential_id.", b));
     }
     if let Some(Some(m)) = &model {
         validate_model_settings(Some(m), None)?;
@@ -287,7 +275,6 @@ pub(super) async fn update_session(State(st): State<AppState>, AxPath(raw): AxPa
             }
         }
     };
-    let live = mode.as_ref().and_then(|_| manager::find_live_session_serving_session(&sid));
     let row = db::get_session(&st.pool, &sid).await?.filter(|s| s.parent_session_id.is_none()).ok_or_else(|| ApiError::not_found("Session not found."))?;
     // Pinning never touches `updated_at`, so it runs first and the other
     // updates below return the row with the new pin.
@@ -295,34 +282,12 @@ pub(super) async fn update_session(State(st): State<AppState>, AxPath(raw): AxPa
         Some(p) => db::set_session_pinned(&st.pool, &sid, p).await?.unwrap_or(row),
         None => row,
     };
-    let queued = match (&live, &mode) {
-        (Some(l), Some(m)) => l.queue_interaction_mode(m).then(|| m.clone()),
-        _ => None,
-    };
-    if let Some(m) = queued {
-        let mut row = row;
-        if let Some(t) = clean_title(&title)? {
-            row = db::update_session(&st.pool, &sid, db::SessionUpdate::user_title(t)).await?.unwrap_or(row);
-        }
-        if model.is_some() || thinking.is_some() || credential.is_some() {
-            row = save_run_settings(&st.pool, &sid, row, model, thinking, credential).await?;
-        }
-        let resp = session_json(&row, &SessionOverlay { running: store().is_running(&sid), pending_interaction_mode: Some(m), ..Default::default() });
-        return Ok(json(Value::Object(resp)));
-    }
     let mut row = row;
     if let Some(t) = clean_title(&title)? {
         row = db::update_session(&st.pool, &sid, db::SessionUpdate::user_title(t)).await?.unwrap_or(row);
     }
     if model.is_some() || thinking.is_some() || credential.is_some() {
         row = save_run_settings(&st.pool, &sid, row, model, thinking, credential).await?;
-    }
-    if let Some(m) = &mode {
-        row = appv3_agent::interaction_mode::set_mode(&st.pool, &sid, m).await?.0;
-        // A goal waits in Plan mode; switching to Code starts its next turn.
-        if m == "code" && appv3_agent::goal::has_active_goal(&st.pool, &sid).await? {
-            resolve_agent_for_existing_session(&st.pool, &sid).await?.goal_after_code_mode(&sid);
-        }
     }
     Ok(json(Value::Object(session_json(&row, &SessionOverlay { running: store().is_running(&sid), ..Default::default() }))))
 }

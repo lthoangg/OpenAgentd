@@ -3,7 +3,7 @@ import type { AgentCommandResponse, ContentBlock } from '@/api/types'
 import { runOf } from '@/stores/useAgentStore/run-state'
 import { linkOf } from '@/stores/useAgentStore/link-state'
 import { REVERT_LIVE, hiddenTail, revertBoundaryTime, revertedAt, revertedCountOf, revertedMessagesOf } from '@/stores/useAgentStore/revert-state'
-import { NO_FAILURES, failureOf } from '@/stores/useAgentStore/failure-state'
+import { NO_FAILURES } from '@/stores/useAgentStore/failure-state'
 
 const postAgentCommand = mock(async (): Promise<AgentCommandResponse> => ({
   status: 'accepted',
@@ -12,17 +12,11 @@ const postAgentCommand = mock(async (): Promise<AgentCommandResponse> => ({
 }))
 const postAgentChat = mock(async () => ({ status: 'accepted', session_id: 'session-1' }))
 const sessionHistory = mock(async () => { throw new Error('not used') })
-const updateSessionInteractionMode = mock(async () => ({
-  id: 'session-1',
-  interaction_mode: 'plan' as const,
-  running: false,
-}))
 
 mock.module('@/api/client', () => ({
   cancelQueuedMessage: mock(async () => {}),
   postAgentChat,
   postAgentCommand,
-  updateSessionInteractionMode,
   updateSessionRunSettings: mock(async () => { throw new Error('not used') }),
   sessionHistory,
   sessionHistorySince: mock(async () => { throw new Error('not used') }),
@@ -49,7 +43,6 @@ function makeStream(overrides: object = {}) {
 beforeEach(() => {
   postAgentCommand.mockClear()
   postAgentChat.mockClear()
-  updateSessionInteractionMode.mockClear()
   sessionHistory.mockClear()
   postAgentCommand.mockImplementation(async () => ({
     status: 'accepted', session_id: 'session-1', command: 'compact',
@@ -61,7 +54,6 @@ beforeEach(() => {
     agentNames: [],
     liveAgentNames: null,
     sessionId: null,
-    sessionInteractionMode: 'code',
     sessionRun: runOf(false),
     streamLink: linkOf(false),
     failureSlots: NO_FAILURES,
@@ -73,89 +65,6 @@ beforeEach(() => {
     cacheInvalidations: [],
     _abortController: null,
     _reconnectTimer: null,
-  })
-})
-
-describe('setSessionInteractionMode', () => {
-  it('persists the selected mode and adopts the response', async () => {
-    updateSessionInteractionMode.mockImplementation(async () => ({
-      id: 'session-1',
-      interaction_mode: 'plan' as const,
-      running: false,
-    }))
-    useAgentStore.setState({ sessionId: 'session-1', sessionInteractionMode: 'code' })
-
-    const result = await useAgentStore.getState().setSessionInteractionMode('plan')
-
-    expect(result).toBe(true)
-    expect(updateSessionInteractionMode).toHaveBeenCalledWith('session-1', 'plan')
-    expect(useAgentStore.getState().sessionInteractionMode).toBe('plan')
-  })
-
-  it('returns true when mode is already active without calling backend', async () => {
-    updateSessionInteractionMode.mockClear()
-    useAgentStore.setState({ sessionId: 'session-1', sessionInteractionMode: 'code' })
-
-    const result = await useAgentStore.getState().setSessionInteractionMode('code')
-
-    expect(result).toBe(true)
-    expect(updateSessionInteractionMode).not.toHaveBeenCalled()
-  })
-
-  it('returns false and records error when updateSessionInteractionMode fails', async () => {
-    updateSessionInteractionMode.mockImplementation(async () => {
-      throw new Error('Network error')
-    })
-    useAgentStore.setState({ sessionId: 'session-1', sessionInteractionMode: 'plan', failureSlots: NO_FAILURES })
-
-    const result = await useAgentStore.getState().setSessionInteractionMode('code')
-
-    expect(result).toBe(false)
-    expect(useAgentStore.getState().sessionInteractionMode).toBe('plan')
-    expect(failureOf(useAgentStore.getState(), 'mode')).toBe('Network error')
-  })
-
-  it('keeps the pick locally on the new-session draft, before a session exists', async () => {
-    useAgentStore.setState({ sessionId: null, sessionInteractionMode: 'code' })
-
-    const result = await useAgentStore.getState().setSessionInteractionMode('plan')
-
-    expect(result).toBe(true)
-    expect(updateSessionInteractionMode).not.toHaveBeenCalled()
-    expect(useAgentStore.getState().sessionInteractionMode).toBe('plan')
-  })
-
-  it('refuses a session-less switch while the first message is in flight', async () => {
-    useAgentStore.setState({ sessionId: null, sessionInteractionMode: 'code', sessionRun: runOf(true) })
-
-    expect(await useAgentStore.getState().setSessionInteractionMode('plan')).toBe(false)
-    expect(useAgentStore.getState().sessionInteractionMode).toBe('code')
-  })
-
-  it('remembers the pick, so a new session in the project starts in the last mode', async () => {
-    localStorage.clear()
-    useAgentStore.setState({ sessionId: null, sessionInteractionMode: 'code', sessionRun: runOf(false), _workspace: '/repo' })
-    await useAgentStore.getState().setSessionInteractionMode('plan')
-
-    useAgentStore.getState().newSession()
-    useAgentStore.getState().beginResolvedSession(null, { workspace: '/repo' })
-    expect(useAgentStore.getState().sessionInteractionMode).toBe('plan')
-
-    // Another project has no pick yet: Build.
-    useAgentStore.getState().newSession()
-    useAgentStore.getState().beginResolvedSession(null, { workspace: '/elsewhere' })
-    expect(useAgentStore.getState().sessionInteractionMode).toBe('code')
-  })
-
-  it('sends the draft mode with the message that creates the session, not with later ones', async () => {
-    useAgentStore.setState({ sessionId: null, sessionInteractionMode: 'plan' })
-    await useAgentStore.getState().sendMessage('plan it', undefined, { workspace: '/repo' })
-    expect((postAgentChat.mock.calls[0] as unknown[])[9]).toBe('plan')
-
-    postAgentChat.mockClear()
-    useAgentStore.setState({ sessionId: 'session-1', sessionRun: runOf(false) })
-    await useAgentStore.getState().sendMessage('next', undefined, { workspace: '/repo' })
-    expect((postAgentChat.mock.calls[0] as unknown[])[9]).toBeUndefined()
   })
 })
 

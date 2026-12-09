@@ -22,7 +22,6 @@ pub struct SessionOverlay {
     /// `needs_input`, `waiting`, `idle`; see the agent's
     /// `session_activity`). v3 addition, omitted when unknown.
     pub activity: Option<&'static str>,
-    pub pending_interaction_mode: Option<String>,
     pub estimated_cost_usd: Option<f64>,
     pub completion_tokens: Option<i64>,
     pub agent_name: Option<String>,
@@ -57,9 +56,6 @@ pub fn session_response(s: &ChatSession, o: &SessionOverlay) -> Map<String, Valu
     put(&mut m, "agent_name", agent_name.map(Value::String));
     put(&mut m, "scheduled_task_name", s.scheduled_task_name.clone().map(Value::String));
     m.insert("workspace".into(), Value::String(s.workspace.clone()));
-    let mode = if s.interaction_mode == "plan" { "plan" } else { "code" };
-    m.insert("interaction_mode".into(), Value::String(mode.into()));
-    put(&mut m, "pending_interaction_mode", o.pending_interaction_mode.clone().map(Value::String));
     put(&mut m, "model", s.model.clone().map(Value::String));
     put(&mut m, "thinking_level", s.thinking_level.clone().map(Value::String));
     // v3 addition, omitted on Auto: the credential the session is pinned to.

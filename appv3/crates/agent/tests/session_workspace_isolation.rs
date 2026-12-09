@@ -77,7 +77,7 @@ async fn tools_stay_in_the_session_workspace() {
 
     let id = uuid::Uuid::now_v7();
     let sid = id.to_string();
-    appv3_db::create_session(&pool, appv3_db::NewSession { id: Some(id), workspace: ws_a.clone(), interaction_mode: Some("plan".into()), ..Default::default() }).await.unwrap();
+    appv3_db::create_session(&pool, appv3_db::NewSession { id: Some(id), workspace: ws_a.clone(), ..Default::default() }).await.unwrap();
     manager::get_or_start_agent_session(&ws_a, Some(&sid)).await.unwrap().expect("agent configured");
 
     // The UI asks about this session while showing workspace b.
@@ -96,22 +96,19 @@ async fn tools_stay_in_the_session_workspace() {
         }
     };
 
-    // ── 1. continue in Code mode ────────────────────────────────────────
-    appv3_db::update_session(&pool, &sid, appv3_db::SessionUpdate { interaction_mode: Some("code".into()), ..Default::default() }).await.unwrap();
+    // ── 1. continue ─────────────────────────────────────────────────────
     run().await;
     let ls = tool_result(&pool, &sid, "c1").await;
     assert!(ls.contains("marker-a.txt") && !ls.contains("marker-b.txt"), "shell ran outside a: {ls}");
     let listing = tool_result(&pool, &sid, "g1").await;
     assert!(listing.contains("marker-a.txt") && !listing.contains("marker-b.txt"), "read listed outside a: {listing}");
 
-    // ── 2. Plan → Code, then resume ─────────────────────────────────────
-    appv3_db::update_session(&pool, &sid, appv3_db::SessionUpdate { interaction_mode: Some("plan".into()), ..Default::default() }).await.unwrap();
+    // ── 2. resume again ─────────────────────────────────────────────────
     assert!(manager::get_or_start_agent_session(&ws_b, Some(&sid)).await.is_err());
-    appv3_db::update_session(&pool, &sid, appv3_db::SessionUpdate { interaction_mode: Some("code".into()), ..Default::default() }).await.unwrap();
     run().await;
     assert_only_in(&sid, &ws_a);
     let ls = tool_result(&pool, &sid, "c2").await;
-    assert!(ls.contains("marker-a.txt") && !ls.contains("marker-b.txt"), "shell ran outside a after the mode switch: {ls}");
+    assert!(ls.contains("marker-a.txt") && !ls.contains("marker-b.txt"), "shell ran outside a on resume: {ls}");
     let listing = tool_result(&pool, &sid, "g2").await;
-    assert!(listing.contains("marker-a.txt") && !listing.contains("marker-b.txt"), "read listed outside a after the mode switch: {listing}");
+    assert!(listing.contains("marker-a.txt") && !listing.contains("marker-b.txt"), "read listed outside a on resume: {listing}");
 }

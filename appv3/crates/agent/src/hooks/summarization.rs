@@ -473,17 +473,6 @@ fn skill_tool_pairs(messages: &[ChatMessage], pool: &[usize]) -> HashSet<usize> 
     expand_tool_pairs(messages, pool, ids)
 }
 
-/// The newest Plan/Code instruction note in `pool`, if any.
-///
-/// The note is appended once per mode switch and is not re-added while it
-/// exists in history, so compacting it away would leave the model without
-/// the active mode's rules (Plan mode's read-only workflow and
-/// plan tools) until the next switch. Older notes are
-/// superseded and compact like anything else.
-fn active_mode_note(messages: &[ChatMessage], pool: &[usize]) -> Option<usize> {
-    pool.iter().rev().copied().find(|&i| extra_truthy(&messages[i], "interaction_mode_prompt"))
-}
-
 /// The newest `<workspace>` note and the newest `<project_instructions>`
 /// note in `pool` (`crate::workspace_note`).
 ///
@@ -765,9 +754,6 @@ impl SummarizationHook {
             });
             retained.extend(brief.filter(|i| to_ids.contains(i)));
         }
-        // A mode note already in the kept window stays where it is; retaining
-        // it would move the summary below it.
-        retained.extend(active_mode_note(&state.messages, &eligible).filter(|i| to_ids.contains(i)));
         retained.extend(workspace_notes(&state.messages, &eligible).filter(|i| to_ids.contains(i)));
         let to_summarise: Vec<usize> = eligible.iter().copied().filter(|i| to_ids.contains(i)).collect();
         if to_summarise.is_empty() {

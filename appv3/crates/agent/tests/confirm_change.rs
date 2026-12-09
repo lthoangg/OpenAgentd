@@ -190,7 +190,7 @@ async fn a_brief_names_one_group_and_fits_the_limit() {
     let sid = uuid::Uuid::now_v7();
     appv3_db::create_session(&pool, appv3_db::NewSession { id: Some(sid), workspace: r.api.clone(), ..Default::default() }).await.unwrap();
     let tool = TeamTool::new(sid.to_string(), pool.clone());
-    let c = ctx(&r.api, &sid.to_string(), None);
+    let c = ctx(&r.api, &sid.to_string());
     let t = text(&tool, &c, json!({"action": "set_groups", "workspace": "api", "join": ["a", "b"], "brief": "x"})).await;
     assert!(t.contains("brief describes one group"), "{t}");
     let t = text(&tool, &c, json!({"action": "set_groups", "workspace": "api", "join": ["a"], "brief": "x".repeat(501)})).await;
@@ -289,11 +289,8 @@ async fn one_change_is_confirmed_at_a_time() {
     assert_eq!(deferred.as_deref(), Some(CONFIRM_DEFERRED));
 }
 
-fn ctx(ws: &str, sid: &str, mode: Option<&str>) -> ToolContext {
-    let mut metadata = serde_json::Map::new();
-    if let Some(m) = mode {
-        metadata.insert("interaction_mode".into(), json!(m));
-    }
+fn ctx(ws: &str, sid: &str) -> ToolContext {
+    let metadata = serde_json::Map::new();
     ToolContext {
         session_id: Some(sid.into()),
         agent_name: "code".into(),
@@ -315,14 +312,14 @@ async fn text(tool: &TeamTool, c: &ToolContext, args: Value) -> String {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn unregistered_chat_and_plan_mode_are_refused() {
+async fn unregistered_and_chat_workspaces_are_refused() {
     let root = root();
     let pool = appv3_db::create_pool(root.join("refused.db")).await.unwrap();
     let r = repos(&pool, "refused").await;
     let sid = uuid::Uuid::now_v7();
     appv3_db::create_session(&pool, appv3_db::NewSession { id: Some(sid), workspace: r.api.clone(), ..Default::default() }).await.unwrap();
     let tool = TeamTool::new(sid.to_string(), pool.clone());
-    let code = ctx(&r.api, &sid.to_string(), None);
+    let code = ctx(&r.api, &sid.to_string());
 
     let unregistered: PathBuf = root.join("refused").join("elsewhere");
     let t = text(&tool, &code, json!({"action": "set_groups", "workspace": unregistered.display().to_string(), "join": ["acme"]})).await;
@@ -338,12 +335,5 @@ async fn unregistered_chat_and_plan_mode_are_refused() {
     assert!(t.contains("no group named 'nope'"), "{t}");
     assert!(appv3_db::get_pending_question(&pool, &sid.to_string()).await.unwrap().is_none(), "no card for a refused change");
 
-    let plan = ctx(&r.api, &sid.to_string(), Some("plan"));
-    let t = text(&tool, &plan, json!({"action": "set_groups", "workspace": "api", "join": ["acme"]})).await;
-    assert!(t.contains("Changes are unavailable in Plan mode"), "{t}");
-    let t = text(&tool, &plan, json!({"worktree": "spike", "message": "hi"})).await;
-    assert!(t.contains("a worktree cannot be created or used in Plan mode"), "{t}");
-    let t = text(&tool, &plan, json!({"action": "list"})).await;
-    assert!(t.contains("No agent works for this session yet.") && t.contains("Workspaces you can message"), "{t}");
     assert!(groups_of(&pool, &r.api).await.is_empty());
 }

@@ -522,34 +522,6 @@ fn is_memory_path(p: &Path) -> bool {
 
 pub const MAX_MEMORY_PAGE_BYTES: usize = 256 * 1024;
 
-/// Where Plan mode lets `patch` write, relative to the workspace root: the
-/// plans folder, one folder down (a plan's attachments).
-pub const PLAN_ATTACHMENTS_ROOT: &str = ".agents/plans";
-
-/// Why Plan mode refuses to write `resolved`, or `None` when it is a plan
-/// attachment (a file inside a folder under `<root>/.agents/plans/`) or a
-/// page under the global `memory_root`. Memory lives outside the project,
-/// and the memory rules have the lead save in the same turn in every mode.
-/// The plan files themselves (`.agents/plans/*.md`) belong to the `plan`
-/// tool, which tracks their revisions. `resolved` must already be resolved
-/// (symlinks followed), as [`WorkspacePaths::validate_path`] returns it.
-pub fn plan_mode_refusal(root: &Path, resolved: &Path, memory_root: &Path) -> Option<String> {
-    if resolved.starts_with(crate::paths::resolve(memory_root)) {
-        return None;
-    }
-    let root = crate::paths::resolve(root);
-    let plans = crate::paths::resolve(&root.join(PLAN_ATTACHMENTS_ROOT));
-    let inside = plans.starts_with(&root).then(|| resolved.strip_prefix(&plans).ok()).flatten();
-    let shown = resolved.strip_prefix(&root).map(|r| r.display().to_string()).unwrap_or_else(|_| resolved.display().to_string());
-    match inside.map(|rel| rel.components().count()) {
-        Some(n) if n >= 2 => None,
-        Some(_) => Some(format!("In Plan mode, write the plan itself with the plan tool; patch only writes its attachments (files in .agents/plans/<plan-name>/), not '{shown}'.")),
-        None => Some(format!(
-            "In Plan mode, patch only writes plan attachments: files in .agents/plans/<plan-name>/ (for example a mockup or diagram). '{shown}' is outside it; project files stay unchanged until the plan is approved."
-        )),
-    }
-}
-
 /// Synchronous apply (caller holds path locks). Returns (result text, changed paths).
 pub fn apply_patch(paths: &WorkspacePaths, patch_text: &str) -> Result<(String, Vec<PathBuf>), ToolError> {
     let patches = parse_patch(patch_text)?;
@@ -742,18 +714,11 @@ impl Tool for PatchTool {
             }
         };
         a.finish()?;
-        let plan_mode = ctx.metadata.lock().unwrap().get("interaction_mode").and_then(Value::as_str) == Some("plan");
         let mut paths: Vec<PathBuf> = vec![];
         for p in parse_patch(&text)? {
             paths.push(ctx.paths.resolve_input(&p.path)?);
             if let Some(m) = &p.move_to {
                 paths.push(ctx.paths.resolve_input(m)?);
-            }
-        }
-        if plan_mode {
-            let memory_root = appv3_core::settings().config_dir.join("memory");
-            if let Some(refusal) = paths.iter().find_map(|p| plan_mode_refusal(&ctx.paths.workspace_root, p, &memory_root)) {
-                return Err(ToolError::Execution(refusal));
             }
         }
         paths.sort();

@@ -16,7 +16,6 @@ const session = (id: string, title: string): SessionResponse => ({
   id,
   title,
   workspace: '/w',
-  interaction_mode: 'code',
   created_at: new Date().toISOString(),
   updated_at: null,
   agent_name: 'code',

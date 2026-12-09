@@ -58,7 +58,6 @@ function childRows(session: SessionResponse, team: readonly TeamMember[] | undef
       parent_session_id: session.id,
       title: member.title,
       workspace: member.workspace,
-      interaction_mode: 'code',
       running: member.running,
       created_at: member.created_at,
       agent_name: member.handle,

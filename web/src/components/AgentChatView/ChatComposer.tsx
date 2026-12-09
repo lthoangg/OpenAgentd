@@ -57,10 +57,6 @@ interface ChatComposerProps {
   serverDown: boolean
   needsModelSetup: boolean
   capabilities: AgentCapabilities | undefined
-  interactionMode: AgentStoreState['sessionInteractionMode']
-  pendingInteractionMode: AgentStoreState['sessionPendingInteractionMode']
-  isSwitchingInteractionMode: boolean
-  onInteractionModeChange: NonNullable<ComposerProps['onInteractionModeChange']>
   slashCommands: NonNullable<ComposerProps['slashCommands']>
   snippetCommands: NonNullable<ComposerProps['snippetCommands']>
   onSlashCommand: (id: string) => unknown
@@ -113,10 +109,6 @@ export function ChatComposer({
   serverDown,
   needsModelSetup,
   capabilities,
-  interactionMode,
-  pendingInteractionMode,
-  isSwitchingInteractionMode,
-  onInteractionModeChange,
   slashCommands,
   snippetCommands,
   onSlashCommand,
@@ -229,7 +221,6 @@ export function ChatComposer({
     return true
   }, [composerRef, sessionId, pushToast, onOpenSideQuestions])
 
-  const composerMode = pendingInteractionMode ?? interactionMode
   const canAskSideQuestion = Boolean(sessionId) && (hasVisibleBlocks || hasLiveBlocks)
   const renderPlus = useCallback((actions: ComposerActions) => (
     <PlusMenu
@@ -300,20 +291,9 @@ export function ChatComposer({
         // While a turn runs the composer shows its own queue/stop hint.
         isDraft && needsModelSetup
           ? 'Connect a model to start'
-          : composerMode === 'plan'
-            // Says what Plan does before the first message does it.
-            ? 'Plan: the agent reads and writes a plan. It changes no files.'
-            : isDraft ? 'What should we work on?' : 'Ask anything…'
+          : isDraft ? 'What should we work on?' : 'Ask anything…'
       }
       capabilities={capabilities}
-      // A switch requested mid-turn is queued server-side, so the toggle
-      // shows what the user picked while the turn finishes under the old
-      // mode.
-      interactionMode={composerMode}
-      interactionModePending={pendingInteractionMode !== null}
-      onInteractionModeChange={onInteractionModeChange}
-      // The new-session draft picks a mode locally; the first message carries it.
-      interactionModeDisabled={isSwitchingInteractionMode || (!sessionId && !isDraft)}
       revertedCount={revertedCount}
       revertedMessages={revertedMessages}
       revertKeptFiles={revertKeptFiles}
@@ -321,16 +301,7 @@ export function ChatComposer({
       onRedoAll={() => { void onSlashCommand('redo-all') }}
       renderPlus={renderPlus}
       deck={(
-        <RunChip
-          settings={runSettings}
-          disabled={isSessionLoading}
-          mode={{
-            value: composerMode,
-            pending: pendingInteractionMode !== null,
-            disabled: isSwitchingInteractionMode || (!sessionId && !isDraft),
-            onChange: onInteractionModeChange,
-          }}
-        />
+        <RunChip settings={runSettings} disabled={isSessionLoading} />
       )}
       deckEnd={sessionId ? (
         <ContextMeter

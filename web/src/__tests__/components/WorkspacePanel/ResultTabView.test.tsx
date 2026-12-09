@@ -63,8 +63,6 @@ beforeEach(() => {
     sessionId: 's1',
     sessionRun: runOf(false),
     questionCard: questionCardOf(null),
-    sessionInteractionMode: 'code',
-    sessionPendingInteractionMode: null,
     _pendingMessages: [],
   })
 })
@@ -141,12 +139,7 @@ describe('ResultTabView', () => {
     expect(now()?.textContent).toContain('Needs you · a question')
     cleanup()
 
-    useAgentStore.setState({ sessionRun: runOf(false), questionCard: questionCardOf(null), sessionPendingInteractionMode: 'plan' })
-    renderTab(makeGoal())
-    expect(now()?.textContent).toContain('Waiting for Build')
-    cleanup()
-
-    useAgentStore.setState({ sessionRun: runOf(true), sessionPendingInteractionMode: null, _pendingMessages: [{ id: 'm1', content: 'also fix lint' }] })
+    useAgentStore.setState({ sessionRun: runOf(true), questionCard: questionCardOf(null), _pendingMessages: [{ id: 'm1', content: 'also fix lint' }] })
     renderTab(makeGoal())
     expect(now()?.textContent).toBe("Working · turn 7/501 queued message runs before the goal's next turn.")
   })

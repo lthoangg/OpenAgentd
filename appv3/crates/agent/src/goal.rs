@@ -9,16 +9,16 @@
 //!   follows that note. The note is released (unpinned, summarizable) once
 //!   the goal is no longer live, and a short `<goal_ended>` note follows it
 //!   ([`release_ended_notes`]).
-//! - **Turns:** a lead turn that starts in Code mode while the goal is active
-//!   is a goal turn (the turn the approval resumes is the first). It runs
+//! - **Turns:** a lead turn that starts while the goal is active is a goal
+//!   turn (the turn the approval resumes is the first). It runs
 //!   unattended unless `goals.allow_questions` is on, and [`GoalTurnHook`]
 //!   counts its tokens and tool calls.
 //! - **Continuing:** when a turn ends, the session accounts it and, if the
 //!   goal is still active, queues a `<goal_reminder>` message and runs it
 //!   like a steer ([`AgentSession::goal_turn_ended`]); the reminder names the
-//!   plan and the next unfinished task. Queued messages, running subagents,
-//!   an open question, and Plan mode make it wait; limits and turns without
-//!   tool calls pause it.
+//!   plan and the next unfinished task. Queued messages, running subagents
+//!   and an open question make it wait; limits and turns without tool calls
+//!   pause it.
 //! - **Done:** the agent calls `update_goal`. A `complete` claim is checked
 //!   by one extra model request over the session's own history and request
 //!   frame (system prompt and tools), so the provider's prompt cache covers
@@ -34,7 +34,6 @@ mod state;
 
 use crate::hooks::otel::{GOAL_ID_ATTR, GOAL_TURN_ATTR};
 use crate::hooks::{AgentState, Hook, RunContext};
-use crate::interaction_mode::InteractionMode;
 use crate::session::AgentSession;
 use anyhow::{anyhow, Result};
 use appv3_core::runtime_settings::{self as rs, GoalSettings, MAX_GOAL_MAX_TURNS};
@@ -350,7 +349,7 @@ pub fn note_extra(goal: &SessionGoal) -> Map<String, Value> {
 }
 
 /// Whether `session_id` has an active goal (one that takes turns now, or
-/// waits only for Code mode, queued messages or subagents).
+/// waits only for queued messages or subagents).
 pub async fn has_active_goal(pool: &DbPool, session_id: &str) -> Result<bool> {
     Ok(db::live_session_goal(pool, session_id).await?.is_some_and(|g| g.is_active()))
 }
@@ -537,20 +536,9 @@ impl AgentSession {
         Ok(goal)
     }
 
-    /// The session switched to Code mode: an active goal that waited in Plan
-    /// mode starts its next turn (in the background; a running turn
-    /// continues the goal itself when it ends).
-    pub fn goal_after_code_mode(self: &Arc<Self>, session_id: &str) {
-        let (session, sid) = (self.clone(), session_id.to_string());
-        tokio::spawn(async move {
-            session.kick_goal(&sid, false).await;
-        });
-    }
-
-    /// The active goal a lead turn starting now in `interaction` mode works
-    /// on, if any.
-    pub(crate) async fn goal_for_turn(&self, session_id: &str, interaction: InteractionMode) -> Option<SessionGoal> {
-        if self.parent_session_id.is_some() || interaction != InteractionMode::Code {
+    /// The active goal a lead turn starting now works on, if any.
+    pub(crate) async fn goal_for_turn(&self, session_id: &str) -> Option<SessionGoal> {
+        if self.parent_session_id.is_some() {
             return None;
         }
         match db::live_session_goal(&self.pool, session_id).await {
@@ -624,10 +612,6 @@ impl AgentSession {
         if self.has_open_question().await {
             return Ok(false);
         }
-        let mode = db::get_session(pool, session_id).await?.map(|r| r.interaction_mode).unwrap_or_default();
-        if InteractionMode::parse(&mode) != InteractionMode::Code {
-            return Ok(false);
-        }
         match next_step(&goal) {
             Next::Continue(n) => {
                 queue_reminder(pool, session_id, &goal, n, resumed, local.check.failures() > 0).await?;
@@ -645,8 +629,7 @@ impl AgentSession {
     }
 
     /// Start the active goal's next turn when the session is idle (after a
-    /// resume or a switch to Code mode). A running turn continues the goal
-    /// itself when it ends.
+    /// resume). A running turn continues the goal itself when it ends.
     pub async fn kick_goal(&self, session_id: &str, resumed: bool) -> bool {
         let _guard = self.user_message_lock.lock().await;
         if self.has_active_user_turn() || self.parent_session_id.is_some() {

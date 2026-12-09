@@ -97,7 +97,6 @@ async fn uninstall() {
 
 struct Lead {
     session: Arc<AgentSession>,
-    pool: appv3_db::DbPool,
     sid: String,
     mock: Arc<MockProvider>,
 }
@@ -117,7 +116,7 @@ impl Lead {
         let session = AgentSession::new(agent, None, Some(ws.display().to_string()), pool.clone(), factory, None);
         let id = uuid::Uuid::now_v7();
         appv3_db::create_session(&pool, appv3_db::NewSession { id: Some(id), workspace: ws.display().to_string(), ..Default::default() }).await.unwrap();
-        Lead { session, pool, sid: id.to_string(), mock }
+        Lead { session, sid: id.to_string(), mock }
     }
 
     /// One user turn in which the model answers with `turns`.
@@ -204,16 +203,5 @@ async fn a_reloaded_plugin_runs_its_new_code_and_the_session_request_stays_the_s
     assert_eq!(lead.tool_results(), [r#"v1 {"since":"v1.2.0"}"#, r#"v2 {"since":"v1.2.0"}"#, r#"published {"since":"v1.2.0"}"#]);
     let blocks = lead.tools_blocks();
     assert!(blocks.iter().all(|b| *b == blocks[0]), "every request of the session sends the same tools block");
-    uninstall().await;
-}
-
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn plan_mode_runs_only_the_plugin_tools_marked_read_only() {
-    let _g = serial().lock().await;
-    install(vec![tool("notes", true, "notes ran"), tool("publish", false, "published")]).await;
-    let lead = Lead::new("plans").await;
-    appv3_agent::interaction_mode::set_mode(&lead.pool, &lead.sid, "plan").await.unwrap();
-    lead.turn(vec![call("c1", "publish"), call("c2", "notes"), MockProvider::text("Done.")]).await;
-    assert_eq!(lead.tool_results(), ["Error: Plugin tool 'test-kit.publish' is not marked read-only, so it is unavailable in Plan mode.", r#"notes ran {"since":"v1.2.0"}"#]);
     uninstall().await;
 }

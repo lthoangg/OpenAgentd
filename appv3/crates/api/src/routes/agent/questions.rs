@@ -227,10 +227,9 @@ fn parse_keep_going(b: &Value) -> ApiResult<Option<Option<i64>>> {
     }
 }
 
-/// Close a plan review. Approval switches a Plan-mode session to Code mode
-/// before the turn resumes, so the resumed turn implements with full tool
-/// access. `keep_going` (an approval only): also start a goal that runs the
-/// plan to its Done when, so the resumed turn is the goal's first.
+/// Close a plan review. `keep_going` (an approval only): also start a goal
+/// that runs the plan to its Done when, so the resumed turn is the goal's
+/// first.
 async fn answer_plan_review(pool: &DbPool, sid: &str, qid: &str, row: &db::PendingQuestion, answers: &[Vec<String>], keep_going: Option<Option<i64>>) -> ApiResult<Response> {
     validate_answers(&row.questions(), answers, plan::PLAN_REVIEW_MAX_ANSWER_CHARS)?;
     let decision = plan::review_decision(answers).map_err(ApiError::unprocessable)?;
@@ -244,23 +243,11 @@ async fn answer_plan_review(pool: &DbPool, sid: &str, qid: &str, row: &db::Pendi
         }
         None => None,
     };
-    let live = manager::find_live_session_serving_session(sid);
-    if decision == ReviewDecision::Approve && db::get_session(pool, sid).await?.is_some_and(|s| s.interaction_mode == "plan") {
-        // A toggle queued during the review would undo the approval's switch
-        // when the resumed turn ends. A Code-mode approval switches nothing,
-        // so a queued toggle still applies when that turn ends.
-        if let Some(a) = &live {
-            a.clear_pending_interaction_mode();
-        }
-    }
     let av = json!(answers);
     let Some(outcome) = plan::resolve_review(pool, sid, row, &decision, &av, goal.is_some()).await? else {
         return Err(ApiError::conflict("Question already resolved."));
     };
     store().push_event(sid, &events::question_answered(qid, sid, &av), true);
-    if outcome.mode_changed {
-        store().push_event(sid, &events::interaction_mode(&live.as_ref().map(|a| a.name()).unwrap_or_default(), "code"), true);
-    }
     let goal_agent = match &goal {
         Some((objective, max_turns)) => {
             let agent = resolve_agent_for_existing_session(pool, sid).await?;
@@ -362,7 +349,7 @@ mod tests {
         assert_eq!(check(&[vec![], vec![]]).unwrap_err().detail, json!("Expected at most 1 answer groups, got 2."));
 
         // Plan-review feedback may be longer than an `ask_human` answer.
-        let review = appv3_agent::tools::plan::review_payload(1, None, true)["questions"].as_array().unwrap().clone();
+        let review = appv3_agent::tools::plan::review_payload(1, None)["questions"].as_array().unwrap().clone();
         let long = vec![vec!["x".repeat(MAX_ANSWER_CHARS + 1)]];
         assert!(validate_answers(&review, &long, MAX_ANSWER_CHARS).is_err());
         assert!(validate_answers(&review, &long, plan::PLAN_REVIEW_MAX_ANSWER_CHARS).is_ok());

@@ -12,20 +12,12 @@ import { beginSend, dropsBubble, outgoingMachine, type OutgoingMessage } from '.
 import { createDefaultAgentStream } from './defaults'
 import { clearReconnectTimer } from './stream-slice'
 import type { PendingMessage, AgentStore, SendMessageOptions } from './types'
-import type { MessageAttachment, SessionInteractionMode } from '@/api/types'
+import type { MessageAttachment } from '@/api/types'
 import { isUnconfiguredModel } from '@/lib/model-readiness'
 
-/**
- * The mode picked on the new-session screen rides on the message that
- * creates the session; an existing session switches through PATCH instead.
- */
 /** The account a new-session draft was pinned to; an existing session has it saved. */
 function draftCredentialId(state: AgentStore): string | null {
   return state.sessionId ? null : state.sessionCredentialId
-}
-
-function newSessionInteractionMode(state: AgentStore): SessionInteractionMode | undefined {
-  return state.sessionId ? undefined : state.sessionInteractionMode
 }
 
 type SendOptions = SendMessageOptions
@@ -240,7 +232,6 @@ export const createPendingSlice: StateCreator<
           options?.thinkingLevel ?? get().sessionThinkingLevel,
           options?.fastMode ?? get().sessionFastMode,
           options?.mentions,
-          newSessionInteractionMode(get()),
           false,
           draftCredentialId(get()),
           options?.holdUntilTurnEnd ?? false,
@@ -342,7 +333,6 @@ export const createPendingSlice: StateCreator<
         options?.thinkingLevel ?? get().sessionThinkingLevel,
         options?.fastMode ?? get().sessionFastMode,
         options?.mentions,
-        newSessionInteractionMode(get()),
         false,
         draftCredentialId(get()),
         options?.holdUntilTurnEnd ?? false,

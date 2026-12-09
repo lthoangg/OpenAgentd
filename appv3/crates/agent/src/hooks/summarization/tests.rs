@@ -72,7 +72,7 @@ fn a_skill_run_by_slash_command_is_kept_through_a_summary() {
     assert_eq!(kept, HashSet::from([1]));
 }
 
-/// A persisted Plan/Code instruction note as history loading yields it.
+/// A Plan/Code mode note an older release stored, as history loading yields it.
 fn mode_note(mode: &str) -> ChatMessage {
     let mut m = ChatMessage::user(format!("<interaction_mode>\n## {mode} mode\n</interaction_mode>"));
     let meta = m.meta_mut();
@@ -175,74 +175,6 @@ async fn kept_turns_lose_their_signed_thinking_after_a_summary() {
     assert_eq!(a.raw_content_blocks.as_deref(), Some(&[json!({"type": "text", "text": "second reply"})][..]));
     assert_eq!(a.reasoning_content.as_deref(), Some("why"), "the readable reasoning stays");
     assert!(a.meta.extra.as_ref().is_none_or(|e| !e.contains_key("reasoning_signature")));
-}
-
-#[tokio::test]
-async fn active_plan_mode_note_stays_in_context_after_compaction() {
-    let note = mode_note("plan");
-    let note_text = note.content().unwrap().to_string();
-    let state = compact(0, vec![note, ChatMessage::user("Redesign the settings screen."), ChatMessage::assistant("I will inspect the current UI.")]).await;
-
-    assert!(visible(&state, &note_text), "Plan-mode note left the LLM window");
-    let (idx, kept) = find(&state, &note_text);
-    // Pinned so the derived DB window (pinned rows + rows after the
-    // summary) still contains it when the session is reloaded.
-    assert!(kept.meta().pinned);
-    assert!(idx < summary_index(&state));
-    assert!(!visible(&state, "Redesign the settings screen."));
-    assert!(!visible(&state, "I will inspect the current UI."));
-}
-
-#[tokio::test]
-async fn only_the_newest_mode_note_survives_compaction() {
-    let plan = mode_note("plan");
-    let code = mode_note("code");
-    let (plan_text, code_text) = (plan.content().unwrap().to_string(), code.content().unwrap().to_string());
-    let state = compact(
-        0,
-        vec![
-            plan,
-            ChatMessage::user("Plan the redesign."),
-            ChatMessage::assistant("<proposed_plan>…</proposed_plan>"),
-            code,
-            ChatMessage::user("Approve, proceed."),
-            ChatMessage::assistant("Implementing step 1."),
-        ],
-    )
-    .await;
-
-    assert!(visible(&state, &code_text));
-    assert!(find(&state, &code_text).1.meta().pinned);
-    assert!(!visible(&state, &plan_text));
-    let (_, plan) = find(&state, &plan_text);
-    assert!(plan.meta().exclude_from_context);
-    assert!(!plan.meta().pinned);
-}
-
-/// Retention must not move the summary below a note it never covered.
-#[tokio::test]
-async fn mode_note_inside_the_kept_window_is_left_in_place() {
-    let note = mode_note("plan");
-    let note_text = note.content().unwrap().to_string();
-    let state = compact(
-        2,
-        vec![
-            ChatMessage::user("first"),
-            ChatMessage::assistant("first reply"),
-            ChatMessage::user("second"),
-            ChatMessage::assistant("second reply"),
-            note,
-            ChatMessage::user("third"),
-            ChatMessage::assistant("third reply"),
-        ],
-    )
-    .await;
-
-    let summary = summary_index(&state);
-    let (kept_reply, _) = find(&state, "second reply");
-    let (note_idx, _) = find(&state, &note_text);
-    assert!(summary < kept_reply && kept_reply < note_idx, "summary {summary}, kept reply {kept_reply}, note {note_idx}");
-    assert!(visible(&state, &note_text));
 }
 
 const PLAN: &str = "## Steps\n1. Build\n2. Test";
@@ -637,7 +569,7 @@ async fn the_summariser_is_told_which_message_the_user_wrote() {
 
     let instruction = summary_instruction(&provider, 0);
     assert!(instruction.contains("<latest_user_message>\nPlan the login fix.\n</latest_user_message>"), "{instruction}");
-    assert!(instruction.contains("`<interaction_mode>`"), "the runtime notes are named: {instruction}");
+    assert!(instruction.contains("`<session_goal>`"), "the runtime notes are named: {instruction}");
     // The hint rides on the final instruction only, so the conversation
     // before it still matches the main turn's prompt-cache prefix.
     let request = summariser_request(&provider, 0);

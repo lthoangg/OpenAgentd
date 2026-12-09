@@ -10,7 +10,6 @@ use crate::common;
 use appv3_agent::manager;
 use appv3_providers::mock::MockProvider;
 use appv3_providers::ChatMessage;
-use appv3_tools::ToolContext;
 use serde_json::json;
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -51,26 +50,19 @@ async fn a_lead_delegates_follows_up_interrupts_stops_and_plans() {
         MockProvider::text("redirected report"),
         // Stopped on its blocked command: no report.
         MockProvider::tool_call("call_s", "shell", &block("never-s")),
-        // In Plan mode its edit is refused.
-        MockProvider::tool_call("call_p", "patch", r#"{"patch_text": "*** Begin Patch\n*** Add File: x.txt\n+x\n*** End Patch"}"#),
-        MockProvider::text("Could not edit in Plan mode."),
+        MockProvider::text("Fixed the typo."),
     ]));
     let row = appv3_db::NewSession { model: Some("mock:sender".into()), thinking_level: Some("high".into()), ..Default::default() };
     let team = start_lead_in(root, root.join("project"), common::CopyRouter::factory(lead_mock.clone(), copy_mock.clone()), row).await;
-    let (pool, lead, dir, ws) = (team.pool.clone(), team.sid.clone(), team.dir.clone(), team.ws.clone());
-    let ctx = |mode: &str| {
-        let mut meta = serde_json::Map::new();
-        meta.insert("interaction_mode".into(), json!(mode));
-        ToolContext { metadata: Arc::new(std::sync::Mutex::new(meta)), ..team.tool_ctx() }
-    };
-    let call = async |args: serde_json::Value, mode: &'static str| team.team_in(&ctx(mode), args).await;
+    let (pool, lead, ws) = (team.pool.clone(), team.sid.clone(), team.ws.clone());
+    let call = async |args: serde_json::Value| team.team_in(&team.tool_ctx(), args).await;
     let reports = |handle: &'static str| {
         let lead_mock = lead_mock.clone();
         move || user_texts(&lead_mock).into_iter().filter(|t| t.contains(&format!("from {handle} in workspace"))).collect::<Vec<_>>()
     };
 
     // ── a copy in this checkout reports back ─────────────────────────────
-    let started = call(json!({"message": "Map every caller of parse()."}), "code").await;
+    let started = call(json!({"message": "Map every caller of parse()."})).await;
     assert!(started.starts_with("agent#1 started in 'project'") && started.contains("do not poll"), "{started}");
     wait_until("the copy's report", || reports("agent#1")().iter().any(|t| t.contains("Found 3 callers."))).await;
     let link = appv3_db::get_delegation_by_handle(&pool, &lead, "agent#1").await.unwrap().unwrap();
@@ -87,7 +79,7 @@ async fn a_lead_delegates_follows_up_interrupts_stops_and_plans() {
 
     // ── a follow-up keeps its context and its model ──────────────────────
     // `model` on a follow-up is ignored: switching would lose its prompt cache.
-    let sent = call(json!({"target": "agent#1", "message": "And where are the tests?", "model": "mock:worker"}), "code").await;
+    let sent = call(json!({"target": "agent#1", "message": "And where are the tests?", "model": "mock:worker"})).await;
     assert!(sent.starts_with("Message delivered to agent#1"), "{sent}");
     wait_until("the second report", || reports("agent#1")().iter().any(|t| t.contains("Tests live in tests/."))).await;
     assert_eq!(appv3_db::get_session(&pool, &link.session_id).await.unwrap().unwrap().model.as_deref(), Some("mock:sender"), "the follow-up switched its model");
@@ -99,24 +91,24 @@ async fn a_lead_delegates_follows_up_interrupts_stops_and_plans() {
     wait_until("the copy to go idle", || manager::find_live_session_serving_session(&child_sid).is_some_and(|s| !s.is_busy())).await;
     manager::evict_sessions(&HashSet::from([child_sid.clone()])).await;
     assert!(manager::find_live_session_serving_session(&child_sid).is_none());
-    call(json!({"target": child_sid, "message": "Still there?"}), "code").await;
+    call(json!({"target": child_sid, "message": "Still there?"})).await;
     wait_until("the reloaded copy's report", || reports("agent#1")().iter().any(|t| t.contains("Still here after a reload."))).await;
     assert_eq!(tool_names(&copy_mock, 2), lead_tools, "rebuilt from its row with its sender's tools");
 
     // ── interrupt: the cut-off step reports nothing ──────────────────────
-    call(json!({"message": "Check every crate.", "fork": false}), "code").await;
+    call(json!({"message": "Check every crate.", "fork": false})).await;
     wait_until("the copy's command to start", || copy_mock.calls.lock().unwrap().len() >= 4).await;
     tokio::time::sleep(Duration::from_millis(100)).await;
-    let interrupted = call(json!({"action": "interrupt", "target": "agent#2", "message": "Only check the API crate."}), "code").await;
+    let interrupted = call(json!({"action": "interrupt", "target": "agent#2", "message": "Only check the API crate."})).await;
     assert!(interrupted.starts_with("agent#2 was interrupted and is now working on your message"), "{interrupted}");
     wait_until("the redirected report", || reports("agent#2")().iter().any(|t| t.contains("redirected report"))).await;
     assert_eq!(reports("agent#2")().len(), 1, "the interrupted step sent a report too: {:?}", reports("agent#2")());
 
     // ── stop: no report, and a message resumes it ────────────────────────
-    call(json!({"message": "Run the slow suite."}), "code").await;
+    call(json!({"message": "Run the slow suite."})).await;
     wait_until("the second copy's command to start", || copy_mock.calls.lock().unwrap().len() >= 6).await;
     tokio::time::sleep(Duration::from_millis(100)).await;
-    let stopped = call(json!({"action": "stop", "target": "agent#3"}), "code").await;
+    let stopped = call(json!({"action": "stop", "target": "agent#3"})).await;
     assert!(stopped.starts_with("agent#3 stopped. It sends no report."), "{stopped}");
     let w2 = appv3_db::get_delegation_by_handle(&pool, &lead, "agent#3").await.unwrap().unwrap();
     let w2_sid = appv3_db::codec::api_uuid(&w2.session_id);
@@ -124,30 +116,19 @@ async fn a_lead_delegates_follows_up_interrupts_stops_and_plans() {
     tokio::time::sleep(Duration::from_millis(150)).await;
     assert_eq!(status(&pool, &lead, "agent#3").await, "stopped");
     assert!(reports("agent#3")().is_empty(), "a stopped delegate reported: {:?}", reports("agent#3")());
-    let again = call(json!({"action": "stop", "target": "agent#3"}), "code").await;
+    let again = call(json!({"action": "stop", "target": "agent#3"})).await;
     assert!(again.contains("owed you nothing"), "{again}");
 
-    let listed = call(json!({"action": "list"}), "code").await;
+    let listed = call(json!({"action": "list"})).await;
     assert!(listed.starts_with("Your team (handle in workspace: status):"), "{listed}");
     for line in ["- agent#1 in 'project': done (report delivered)", "- agent#3 in 'project': stopped (a message resumes it)"] {
         assert!(listed.contains(line), "{line}\n{listed}");
     }
 
-    // ── Plan mode: the delegate works read-only ──────────────────────────
-    appv3_agent::interaction_mode::set_mode(&pool, &lead, "plan").await.unwrap();
-    let e = call(json!({"worktree": "spike", "message": "Try it on a branch."}), "plan").await;
-    assert!(e.starts_with("Error: a worktree cannot be created or used in Plan mode"), "{e}");
-    // Every field filled in, as models write them (a `profile` or `model` is
-    // ignored): this workspace and its own checkout mean here, which Plan
-    // mode allows.
+    // ── every field filled in, as models write them (a `profile` or
+    // `model` is ignored): this workspace and its own checkout mean here ──
     let filled = json!({"profile": "worker", "message": "Fix the typo.", "target": "", "workspace": ws, "worktree": "main", "model": ""});
-    let started = call(filled, "plan").await;
+    let started = call(filled).await;
     assert!(started.starts_with("agent#4 started in 'project'"), "{started}");
-    wait_until("the read-only copy's report", || reports("agent#4")().iter().any(|t| t.contains("Could not edit in Plan mode."))).await;
-    let w3 = appv3_db::get_delegation_by_handle(&pool, &lead, "agent#4").await.unwrap().unwrap();
-    assert_eq!(appv3_db::get_session(&pool, &w3.session_id).await.unwrap().unwrap().interaction_mode, "plan");
-    let results: Vec<String> =
-        copy_mock.calls.lock().unwrap().last().unwrap().0.iter().filter_map(|m| if let ChatMessage::Tool { content, .. } = m { content.clone() } else { None }).collect();
-    assert!(results.iter().any(|r| r.contains("In Plan mode, patch only writes plan attachments")), "{results:?}");
-    assert!(!dir.join("x.txt").exists(), "a Plan-mode delegate wrote a file");
+    wait_until("the copy's report", || reports("agent#4")().iter().any(|t| t.contains("Fixed the typo."))).await;
 }

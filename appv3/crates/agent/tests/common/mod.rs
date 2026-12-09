@@ -97,8 +97,8 @@ pub async fn wait_until_async(what: &str, mut done: impl AsyncFnMut() -> bool) {
 /// `lead`. A delegated session is the one whose history holds a request
 /// that started it (`sent_from.start`, rendered as "[You are a copy ..." or
 /// "[You are a fork ..."), so tests need not know its id. The header may
-/// follow a mode prompt (Plan mode puts one in front of a session's first
-/// message), so it is looked for anywhere in a user message.
+/// follow a note in the same message, so it is looked for anywhere in a
+/// user message.
 pub struct CopyRouter {
     pub lead: std::sync::Arc<dyn appv3_providers::LlmProvider>,
     pub copy: std::sync::Arc<dyn appv3_providers::LlmProvider>,

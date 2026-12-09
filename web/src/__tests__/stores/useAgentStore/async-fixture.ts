@@ -13,7 +13,6 @@ import type { ContentBlock } from "@/api/types"
 import { runOf } from '@/stores/useAgentStore/run-state'
 import { linkOf } from '@/stores/useAgentStore/link-state'
 import { NO_QUEUED_CHANGES } from '@/stores/useAgentStore/queued-message-state'
-import { MODE_SETTLED } from '@/stores/useAgentStore/mode-switch-state'
 import { SETTINGS_CONFIRMED } from '@/stores/useAgentStore/run-settings-state'
 import { RESYNC_IDLE } from '@/stores/useAgentStore/resync-state'
 import { REPLAY_SETTLED } from '@/stores/useAgentStore/replay-state'
@@ -79,7 +78,6 @@ export const INITIAL_STATE = {
   sidebarOpen: false,
   sessionId: null,
   runSettingsState: SETTINGS_CONFIRMED,
-  modeSwitch: MODE_SETTLED,
   sessionRun: runOf(false),
   isContinuing: false,
   streamLink: linkOf(false, 0),

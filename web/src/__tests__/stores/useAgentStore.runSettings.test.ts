@@ -15,7 +15,6 @@ mock.module('@/api/client', () => ({
   cancelQueuedMessage: mock(async () => {}),
   postAgentChat,
   postAgentCommand: mock(async () => { throw new Error('not used') }),
-  updateSessionInteractionMode: mock(async () => { throw new Error('not used') }),
   updateSessionRunSettings,
   sessionHistory: mock(async () => { throw new Error('not used') }),
   sessionHistorySince: mock(async () => { throw new Error('not used') }),
@@ -127,6 +126,6 @@ describe('setSessionRunSettings', () => {
     await useAgentStore.getState().sendMessage('hi', undefined, { workspace: '/repo' })
     const args = postAgentChat.mock.calls.at(-1) as unknown as unknown[]
     // ``credentialId``, the 12th argument of ``postAgentChat``.
-    expect(args[11]).toBe('cred-work')
+    expect(args[10]).toBe('cred-work')
   })
 })

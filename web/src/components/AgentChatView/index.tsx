@@ -29,7 +29,6 @@ import { useActiveSessionsQuery } from '@/queries/useSessionsQuery'
 import { needsYouSessions } from '@/lib/active-sessions'
 import { isChatWorkspacePath, useChatWorkspace, useCheckoutLabel, useWorkspaceHasGit } from '@/queries/useChatWorkspace'
 import { useAgentStore } from '@/stores/useAgentStore'
-import { isModeSwitching } from '@/stores/useAgentStore/mode-switch-state'
 import { useUIStore } from '@/stores/useUIStore'
 import { isOverlayOpen, paletteKeyOf, palettePageOf, quickOpenQueryOf } from '@/stores/overlay-state'
 import { useMarkSessionRead } from '@/stores/useUnreadStore'
@@ -137,7 +136,6 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
   const returnFocusToComposer = useCallback(() => inputRef.current?.focus?.({ expand: false }), [])
 
   const [fileRefsEnabled, setFileRefsEnabled] = useState(false)
-  const modeSwitching = useAgentStore((s) => isModeSwitching(s.modeSwitch))
 
   const { isDraggingFile, handleDragEnter, handleDragLeave, handleDragOver, handleDrop } = useDragDrop(inputRef)
 
@@ -158,8 +156,6 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
     parentSessionId,
     sessionTitle,
     sessionSentFrom,
-    sessionInteractionMode,
-    sessionPendingInteractionMode,
     sessionModel,
 
     leadRevertedCount,
@@ -478,10 +474,6 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
       serverDown={serverDown}
       needsModelSetup={needsModelSetup}
       capabilities={leadCapabilities}
-      interactionMode={sessionInteractionMode}
-      pendingInteractionMode={sessionPendingInteractionMode}
-      isSwitchingInteractionMode={modeSwitching}
-      onInteractionModeChange={(mode) => void useAgentStore.getState().setSessionInteractionMode(mode)}
       slashCommands={slashCommands}
       snippetCommands={snippetCommands}
       onSlashCommand={handleSlashCommand}

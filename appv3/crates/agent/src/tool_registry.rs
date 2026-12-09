@@ -1,6 +1,5 @@
-//! Every built-in tool in one table: who gets it, and whether Plan mode
-//! allows it. The agent loader, sessions and Plan mode all read it, so a
-//! tool is added here and nowhere else. A delegated session is a copy of
+//! Every built-in tool in one table: who gets it. The agent loader and
+//! sessions read it, so a tool is added here and nowhere else. A delegated session is a copy of
 //! its sender and gets the very same tools, so its tools block (the start
 //! of the cached prompt) matches its sender's; a tool that needs a person
 //! refuses at call time in a session nobody follows (`agent::UNATTENDED_META`).
@@ -33,12 +32,6 @@ pub enum Offer {
 
 pub struct ToolEntry {
     pub name: &'static str,
-    /// Plan mode lets the model call it. Some of these check each call
-    /// themselves: `mcp` allows search, its server list and calls to
-    /// read-only tools, `patch` writes only plan attachments under
-    /// `.agents/plans/<folder>/`, `preview` only looks (no click, fill or
-    /// press), and `team` creates no worktree.
-    pub plan_mode: bool,
     pub offer: Offer,
 }
 
@@ -65,38 +58,28 @@ fn some(t: impl Tool + 'static) -> Option<ToolRef> {
 }
 
 pub static TOOLS: &[ToolEntry] = &[
-    ToolEntry { name: "skill", plan_mode: true, offer: Offer::Always(|| Arc::new(crate::skills::SkillTool)) },
-    ToolEntry { name: "schedule", plan_mode: false, offer: Offer::Base(|| Arc::new(crate::scheduler::tool::ScheduleTaskTool)) },
-    // Plan mode checks each nested call the script makes, like a direct one.
-    ToolEntry { name: "script", plan_mode: true, offer: Offer::Always(|| Arc::new(crate::tools::script::ScriptTool)) },
-    ToolEntry { name: "read", plan_mode: true, offer: Offer::Listed(|| Arc::new(appv3_tools::read::ReadTool)) },
-    ToolEntry { name: "patch", plan_mode: true, offer: Offer::Listed(|| Arc::new(appv3_tools::patch::PatchTool)) },
-    ToolEntry { name: "shell", plan_mode: true, offer: Offer::Listed(|| Arc::new(appv3_tools::shell::ShellTool)) },
-    ToolEntry { name: "web_search", plan_mode: true, offer: Offer::Listed(|| Arc::new(appv3_tools::web_search::WebSearchTool)) },
-    ToolEntry { name: "web_fetch", plan_mode: true, offer: Offer::Listed(|| Arc::new(appv3_tools::web::WebFetchTool)) },
-    ToolEntry { name: "mcp", plan_mode: true, offer: Offer::Mcp },
+    ToolEntry { name: "skill", offer: Offer::Always(|| Arc::new(crate::skills::SkillTool)) },
+    ToolEntry { name: "schedule", offer: Offer::Base(|| Arc::new(crate::scheduler::tool::ScheduleTaskTool)) },
+    ToolEntry { name: "script", offer: Offer::Always(|| Arc::new(crate::tools::script::ScriptTool)) },
+    ToolEntry { name: "read", offer: Offer::Listed(|| Arc::new(appv3_tools::read::ReadTool)) },
+    ToolEntry { name: "patch", offer: Offer::Listed(|| Arc::new(appv3_tools::patch::PatchTool)) },
+    ToolEntry { name: "shell", offer: Offer::Listed(|| Arc::new(appv3_tools::shell::ShellTool)) },
+    ToolEntry { name: "web_search", offer: Offer::Listed(|| Arc::new(appv3_tools::web_search::WebSearchTool)) },
+    ToolEntry { name: "web_fetch", offer: Offer::Listed(|| Arc::new(appv3_tools::web::WebFetchTool)) },
+    ToolEntry { name: "mcp", offer: Offer::Mcp },
     ToolEntry {
         name: "ask_human",
-        plan_mode: true,
         offer: Offer::Session(|s| some(crate::tools::ask_human::AskHumanTool { session_id: s.sid.to_string(), pool: s.pool.clone(), agent_name: s.agent_name.to_string() })),
     },
     // A delegated session's own delegations count toward the hop limit
     // (`workspace_messages::MAX_HOPS`) and the working-agent limit.
-    ToolEntry { name: "team", plan_mode: true, offer: Offer::Session(|s| some(crate::tools::team::TeamTool::new(s.sid.to_string(), s.pool.clone()))) },
+    ToolEntry { name: "team", offer: Offer::Session(|s| some(crate::tools::team::TeamTool::new(s.sid.to_string(), s.pool.clone()))) },
     // Sessions without a user workspace keep the plan in the data dir.
-    ToolEntry {
-        name: "plan",
-        plan_mode: true,
-        offer: Offer::Session(|s| some(crate::tools::plan::PlanTool { session_id: s.sid.to_string(), coding: s.coding(), pool: s.pool.clone() })),
-    },
-    ToolEntry { name: "update_goal", plan_mode: false, offer: Offer::Session(|s| some(crate::tools::goal::UpdateGoalTool { session: s.session.clone() })) },
+    ToolEntry { name: "plan", offer: Offer::Session(|s| some(crate::tools::plan::PlanTool { session_id: s.sid.to_string(), coding: s.coding(), pool: s.pool.clone() })) },
+    ToolEntry { name: "update_goal", offer: Offer::Session(|s| some(crate::tools::goal::UpdateGoalTool { session: s.session.clone() })) },
     // Any workspace, Chat included: workspace HTML files and local servers.
-    ToolEntry { name: "preview", plan_mode: true, offer: Offer::Session(|s| if s.workspace.is_empty() { None } else { some(crate::tools::preview::PreviewTool) }) },
+    ToolEntry { name: "preview", offer: Offer::Session(|s| if s.workspace.is_empty() { None } else { some(crate::tools::preview::PreviewTool) }) },
 ];
-
-fn entry(name: &str) -> Option<&'static ToolEntry> {
-    TOOLS.iter().find(|e| e.name == name)
-}
 
 /// The tools every agent gets first, in order.
 pub fn base_tools() -> impl Iterator<Item = &'static str> {
@@ -130,16 +113,6 @@ pub fn session_tools(ctx: &SessionCtx) -> Vec<ToolRef> {
         .collect()
 }
 
-/// Whether Plan mode lets the model call `name`.
-pub fn allowed_in_plan_mode(name: &str) -> bool {
-    entry(name).is_some_and(|e| e.plan_mode)
-}
-
-/// Every tool Plan mode allows.
-pub fn plan_mode_tools() -> impl Iterator<Item = &'static str> {
-    TOOLS.iter().filter(|e| e.plan_mode).map(|e| e.name)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -153,14 +126,6 @@ mod tests {
         let listed: Vec<&str> = contract["tools"].as_array().unwrap().iter().map(|v| v.as_str().unwrap()).collect();
         let names: Vec<&str> = TOOLS.iter().map(|e| e.name).collect();
         assert_eq!(listed, names, "appv3/crates/agent/data/tools.json must list the tools of TOOLS in tool_registry.rs, in order; then run the web test it names");
-    }
-
-    #[test]
-    fn plan_mode_allows_the_tools_it_always_allowed() {
-        let mut allowed: Vec<&str> = plan_mode_tools().collect();
-        allowed.sort();
-        assert_eq!(allowed, ["ask_human", "mcp", "patch", "plan", "preview", "read", "script", "shell", "skill", "team", "web_fetch", "web_search"]);
-        assert!(!allowed_in_plan_mode("schedule") && !allowed_in_plan_mode("some_custom_tool"));
     }
 
     #[test]

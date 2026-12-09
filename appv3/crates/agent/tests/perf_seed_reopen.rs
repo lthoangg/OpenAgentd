@@ -17,10 +17,7 @@ fn seed_reopen_db() {
     let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
     rt.block_on(async {
         let pool = appv3_db::create_pool(&db).await.unwrap();
-        let lead =
-            create_session(&pool, NewSession { workspace: ws.clone(), title: Some("Plan the refactor".into()), interaction_mode: Some("plan".into()), ..Default::default() })
-                .await
-                .unwrap();
+        let lead = create_session(&pool, NewSession { workspace: ws.clone(), title: Some("Plan the refactor".into()), ..Default::default() }).await.unwrap();
         save_message(&pool, &lead.id, NewMessage::user("Plan a refactor of the billing module, then implement it.")).await.unwrap();
         let usage = |i: i64| {
             let mut m = serde_json::Map::new();

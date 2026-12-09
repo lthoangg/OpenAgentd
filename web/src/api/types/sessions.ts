@@ -66,8 +66,6 @@ export interface ToolCall {
   }
 }
 
-export type SessionInteractionMode = 'code' | 'plan'
-
 /**
  * What a session is doing, as every list shows it (v3). The server derives
  * it once (``appv3/crates/agent/src/session_activity.rs``); the values are
@@ -89,16 +87,13 @@ export interface SessionResponse {
   /**
    * Newest message (v3; creation for an empty session). What activity sort
    * and the sidebar's age follow: ``updated_at`` also moves on renames and
-   * model or mode switches. Read it through ``sessionActivityTime``.
+   * model switches. Read it through ``sessionActivityTime``.
    */
   last_message_at?: string | null
   scheduled_task_name?: string | null
   mode?: string
   workspace?: string | null
   workspace_hidden?: boolean
-  interaction_mode?: SessionInteractionMode
-  /** Mode switch queued behind an active turn; applies when that turn closes. */
-  pending_interaction_mode?: SessionInteractionMode | null
   model?: string | null
   thinking_level?: string | null
   /** The stored credential (key or account) the session is pinned to; absent on Auto (v3). */

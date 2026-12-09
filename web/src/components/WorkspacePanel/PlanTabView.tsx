@@ -317,7 +317,7 @@ export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPr
       <EmptyState
         icon={FileText}
         title="No plan yet"
-        body="In Plan the agent writes its plan here for you to review."
+        body="Ask the agent for a plan and it appears here for you to review."
       />
     )
   }

@@ -12,7 +12,6 @@ const sessions: SessionResponse[] = ['a', 'b', 'c'].map((id) => ({
   id,
   title: `Session ${id}`,
   workspace: '/repo',
-  interaction_mode: 'code',
   created_at: '2026-09-01T10:00:00Z',
   updated_at: null,
   agent_name: 'code',

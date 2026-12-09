@@ -399,7 +399,7 @@ pub struct ExtraTool {
     pub description: String,
     /// The JSON Schema of its arguments (`"type": "object"`).
     pub input_schema: Value,
-    /// It only reads, so Plan mode may run it.
+    /// It only reads (shown in `mcp` search results).
     pub read_only: bool,
     pub runner: Arc<dyn ExtraRun>,
 }

@@ -46,7 +46,6 @@ pub struct ChatSession {
     pub thinking_level: Option<String>,
     pub history_revision: i64,
     pub history_structure_revision: i64,
-    pub interaction_mode: String,
     /// When the user pinned the session in the sidebar; `None` = unpinned.
     pub pinned_at: Option<String>,
     /// Newest non-summary message, or creation for an empty session: what

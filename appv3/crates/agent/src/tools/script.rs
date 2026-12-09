@@ -4,7 +4,7 @@
 //!
 //! The code runs in a fresh QuickJS sandbox (`appv3_jsplugin::script`) with
 //! no I/O of its own. Each `tools.x(args)` is a nested call the agent loop
-//! runs through the same path as a direct call (Plan mode, plugin hooks,
+//! runs through the same path as a direct call (plugin hooks,
 //! OTEL), handed to this tool as the task-local [`NESTED`]
 //! runner. Tools that wait on a person, delegate, or run scripts themselves
 //! are refused inside a script.
@@ -13,7 +13,6 @@
 //! under `.agents/scripts/` (or the personal `<config>/scripts/`), `list`
 //! shows them, and `path` or `name` runs one again with new `args`.
 
-use crate::interaction_mode::InteractionMode;
 use appv3_jsplugin::script::{run_script, HostCallFn, HostFuture, ScriptLimits, ScriptOutcome, ScriptSource};
 use appv3_providers::ContentBlock;
 use appv3_tools::{Tool, ToolContext, ToolError, ToolOutput, ToolResult};
@@ -455,8 +454,6 @@ impl Tool for ScriptTool {
         if let Some(name) = save_as {
             saved = Some(if outcome.error.is_some() {
                 "not saved: the script failed".to_string()
-            } else if InteractionMode::of_call(ctx) == InteractionMode::Plan {
-                "not saved: Plan mode cannot write scripts".to_string()
             } else {
                 match save_script(&dirs, name, &code, args.get("description").and_then(Value::as_str)) {
                     Ok(p) => format!("saved as {name} ({})", p),

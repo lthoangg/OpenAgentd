@@ -229,27 +229,21 @@ fn review_results_name_the_revision_and_carry_user_edits() {
     let d = tempfile::tempdir().unwrap();
     save_agent(d.path(), PlanTarget::DataDir, PlanChange::Write("## Plan")).unwrap();
     let doc = sync(d.path()).unwrap();
-    let approved = review_result_text(&ReviewDecision::Approve, Some(&doc), 1, true, false);
-    assert!(approved.starts_with("The user approved plan revision 1. The session is now in Code mode"), "{approved}");
+    let approved = review_result_text(&ReviewDecision::Approve, Some(&doc), 1, false);
+    assert!(approved.starts_with("The user approved plan revision 1. Implement the plan in"), "{approved}");
     assert!(approved.contains("from its first step, in order, verifying each step before the next."), "{approved}");
     assert!(!approved.contains("todo") && !approved.contains("task board"), "{approved}");
     assert!(!approved.contains("update_goal"), "{approved}");
-    let approved_code = review_result_text(&ReviewDecision::Approve, Some(&doc), 1, false, false);
-    assert!(approved_code.starts_with("The user approved plan revision 1. Implement the plan in"), "{approved_code}");
-    assert!(!approved_code.contains("The session is now in Code mode"));
-    let kept_going = review_result_text(&ReviewDecision::Approve, Some(&doc), 1, false, true);
+    let kept_going = review_result_text(&ReviewDecision::Approve, Some(&doc), 1, true);
     assert!(kept_going.ends_with(KEEP_GOING_NOTE), "{kept_going}");
 
-    let changes = review_result_text(&ReviewDecision::Changes(Some("Split step 2".into())), Some(&doc), 1, true, false);
-    assert!(changes.contains("revision 1:\n\nSplit step 2\n\nYou are still in Plan mode."), "{changes}");
-    let changes_code = review_result_text(&ReviewDecision::Changes(Some("Split step 2".into())), Some(&doc), 1, false, false);
-    assert!(changes_code.contains("revision 1:\n\nSplit step 2\n\nAddress every point,"), "{changes_code}");
-    assert!(!changes_code.contains("You are still in Plan mode."));
+    let changes = review_result_text(&ReviewDecision::Changes(Some("Split step 2".into())), Some(&doc), 1, false);
+    assert!(changes.contains("revision 1:\n\nSplit step 2\n\nAddress every point,"), "{changes}");
 
-    assert!(review_result_text(&ReviewDecision::Changes(None), Some(&doc), 1, true, false).contains("without saying what to change"));
+    assert!(review_result_text(&ReviewDecision::Changes(None), Some(&doc), 1, false).contains("without saying what to change"));
 
     save_user(d.path(), "## Plan\n1. user step", 1).unwrap();
-    let edited = review_result_text(&ReviewDecision::Approve, sync(d.path()).as_ref(), 1, true, false);
+    let edited = review_result_text(&ReviewDecision::Approve, sync(d.path()).as_ref(), 1, false);
     assert!(edited.starts_with("The user edited the plan during review; this is revision 2"), "{edited}");
     assert!(edited.contains("<plan>\n## Plan\n1. user step\n</plan>\n\nThe user approved plan revision 2."));
 }

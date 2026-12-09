@@ -17,7 +17,7 @@ pub const MAX_REPORT_CHARS: usize = crate::workspace_messages::MAX_REPLY_CHARS;
 pub const FORKED_FROM: &str = "forked_from";
 
 /// Create the row of a new delegated session of `sender` in `workspace` and
-/// open its link: the sender's model, thinking level and interaction mode,
+/// open its link: the sender's model and thinking level,
 /// and, when `fork`, a copy of its conversation. Its handle (`agent#1`) is
 /// its title: the task is its first message, not its name. Returns the
 /// row's API id and the link's handle.
@@ -34,9 +34,6 @@ pub async fn create_session(pool: &DbPool, sender: &str, workspace: &str, reply:
             workspace: workspace.to_string(),
             model: nonempty(sender_row.as_ref().and_then(|r| r.model.clone())),
             thinking_level: nonempty(sender_row.as_ref().and_then(|r| r.thinking_level.clone())),
-            // A sender in Plan mode hands out read-only work: Plan mode
-            // without the plan tools (`interaction_mode::follow_lead`).
-            interaction_mode: Some(nonempty(sender_row.as_ref().map(|r| r.interaction_mode.clone())).unwrap_or_else(|| "code".into())),
             ..Default::default()
         },
     )

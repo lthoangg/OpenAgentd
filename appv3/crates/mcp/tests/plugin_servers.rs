@@ -71,8 +71,7 @@ fn real(p: impl AsRef<Path>) -> PathBuf {
 }
 
 fn ctx() -> ToolContext {
-    let mut meta = serde_json::Map::new();
-    meta.insert("interaction_mode".into(), json!("plan"));
+    let meta = serde_json::Map::new();
     ToolContext {
         session_id: None,
         agent_name: "code".into(),

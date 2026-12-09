@@ -115,7 +115,7 @@ pub struct ToolSpec {
     pub description: String,
     /// The tool's `input` JSON Schema (`"type": "object"`).
     pub input_schema: Value,
-    /// The tool only reads, so it can run in Plan mode.
+    /// The tool only reads (shown in `mcp` search results).
     pub read_only: bool,
 }
 

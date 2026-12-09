@@ -30,7 +30,7 @@ describe("stopAgent", () => {
     await useAgentStore.getState().stopAgent()
 
     // A plain Stop (the last argument is keepGoal).
-    expect(mockPostAgentChat.mock.calls[0]).toEqual([null, "session-a", true, "/repo/a", undefined, undefined, undefined, false, undefined, undefined, false])
+    expect(mockPostAgentChat.mock.calls[0]).toEqual([null, "session-a", true, "/repo/a", undefined, undefined, undefined, false, undefined, false])
     expect(mockSessionHistory).toHaveBeenCalledWith("session-a")
     expect(useAgentStore.getState()._workspace).toBe("/repo/a")
   })
@@ -40,7 +40,7 @@ describe("stopAgent", () => {
 
     await useAgentStore.getState().stopAgent({ keepGoal: true })
 
-    expect(mockPostAgentChat.mock.calls[0]).toEqual([null, "session-a", true, "/repo/a", undefined, undefined, undefined, false, undefined, undefined, true])
+    expect(mockPostAgentChat.mock.calls[0]).toEqual([null, "session-a", true, "/repo/a", undefined, undefined, undefined, false, undefined, true])
   })
 
   it("moves Stop to interrupting while the interrupt is in flight, and a second click sends nothing", async () => {

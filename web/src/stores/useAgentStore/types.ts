@@ -3,7 +3,6 @@ import type {
   AgentUsage,
   MessageAttachment,
   AgentCommandResponse,
-  SessionInteractionMode,
   SessionSentFrom,
 } from '@/api/types'
 import type { QuestionItem } from '@/api/question-types'
@@ -14,7 +13,6 @@ import type { StreamLink } from './link-state'
 import type { Revert } from './revert-state'
 import type { QueuedMessage } from './queued-message-state'
 import type { Failures } from './failure-state'
-import type { ModeSwitch } from './mode-switch-state'
 import type { SessionSettings } from './run-settings-state'
 import type { StreamReplay } from './replay-state'
 import type { StreamResync } from './resync-state'
@@ -153,19 +151,6 @@ export interface AgentStoreState {
   sessionTitle: string | null
   /** The session in another workspace whose send started this one (``lead.sent_from``). */
   sessionSentFrom: SessionSentFrom | null
-  sessionInteractionMode: SessionInteractionMode
-  /**
-   * Mode the user picked while a turn was in flight. The backend queues it
-   * rather than stopping the turn, so the toggle shows this as selected while
-   * `sessionInteractionMode` still reports what the running turn was
-   * authorised under.
-   */
-  sessionPendingInteractionMode: SessionInteractionMode | null
-  /**
-   * A mode switch in flight (``mode-switch-state.ts``). Read it with
-   * ``isModeSwitching``; change it only with ``applyModeSwitch``.
-   */
-  modeSwitch: ModeSwitch
   sessionModel: string | null
   sessionThinkingLevel: string | null
   /**
@@ -300,7 +285,6 @@ export interface SendMessageOptions {
 export interface AgentStoreActions {
   /** Resolves ``true`` when the backend accepted the message, ``false`` otherwise. */
   sendMessage: (content: string, files: File[] | undefined, options: SendMessageOptions) => Promise<boolean>
-  setSessionInteractionMode: (mode: SessionInteractionMode) => Promise<boolean>
   setSessionModelSettings: (model: string | null, thinkingLevel: string | null, fastMode?: boolean) => void
   /**
    * Change how the next message runs: model, thinking level, account. Shows
@@ -415,7 +399,7 @@ export interface AgentStoreActions {
    * ``'stale'``: the user left the session meanwhile.
    */
   catchUpLiveTurn: (sessionId: string, workspace: string | null) => Promise<'attach' | 'reload' | 'stale'>
-  beginResolvedSession: (sessionId: string | null, options: { workspace: string; interactionMode?: SessionInteractionMode; model?: string | null; thinkingLevel?: string | null; credentialId?: string | null; fastMode?: boolean; skipInitialRestore?: boolean }) => void
+  beginResolvedSession: (sessionId: string | null, options: { workspace: string; model?: string | null; thinkingLevel?: string | null; credentialId?: string | null; fastMode?: boolean; skipInitialRestore?: boolean }) => void
   loadOlderMessages: () => Promise<void>
   /**
    * Load older pages until one holds a prompt the user wrote (at most

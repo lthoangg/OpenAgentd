@@ -8,7 +8,6 @@
 
 use super::invalid_args;
 use crate::delegation::{self, state::DelegationState};
-use crate::interaction_mode::InteractionMode;
 use crate::workspace_messages::{self as wm, Delivery, DeliveryMode, SendRequest};
 use appv3_db::{self as db, DbPool, Delegation};
 use appv3_tools::{Tool, ToolContext, ToolOutput, ToolResult};
@@ -274,7 +273,6 @@ impl Tool for TeamTool {
         if call.action != Some(Action::SetGroups) {
             self.drop_fields_naming_here(&mut call, &current).await;
         }
-        let plan = InteractionMode::of_call(ctx) == InteractionMode::Plan;
         let err = |e: String| Ok(ToolOutput::text(format!("Error: {e}")));
         match call.action.unwrap_or(Action::Send) {
             Action::SetGroups => {
@@ -318,9 +316,6 @@ impl Tool for TeamTool {
                 }))
             }
             action @ (Action::Send | Action::Interrupt) => {
-                if plan && call.worktree.is_some() {
-                    return err("a worktree cannot be created or used in Plan mode; delegate read-only work in this checkout, or describe the work in the plan.".into());
-                }
                 if self.sends.fetch_add(1, Ordering::SeqCst) >= MAX_SENDS_PER_TURN {
                     return err(format!("this turn already sent {MAX_SENDS_PER_TURN} messages. Wait for the reports, or finish the turn."));
                 }

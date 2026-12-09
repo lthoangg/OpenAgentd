@@ -38,7 +38,7 @@ view; find code paths in the source when you need them.
 | [Next chat that needs you](next-needs-you.md) | `next-needs-you` | ⌘J opens a chat waiting in Needs you with focus in its pinned question; pressed again it moves on |
 | [Questions that get no reply](question-expiry.md) | `question-expiry` | An open question says it expires; with no reply it expires and the agent stops where it blocks (the default), or goes on with its recommendation once Settings → Chats → Questions says so. Needs `DRIVE_SERVER_ENV="OPENAGENTD_QUESTION_REPLY_WINDOW_MS=6000"` |
 | [Phone navigation](phone-nav.md) | `phone-nav` | Chats titled by the computer with Settings and ✎ top right, no toolbar, Automations and Usage at the list's end; ‹ Chats from a chat |
-| [Phone chat](phone-chat.md) | `phone-chat` | One canvas button, one sheet for model, thinking and mode, plan comments sent from the plan |
+| [Phone chat](phone-chat.md) | `phone-chat` | One canvas button, one sheet for model and thinking, plan comments sent from the plan |
 | [Reply actions](reply-actions.md) | `reply-actions` | A held reply opens Copy, Select text, Retry and Details; a sheet a finger opens leaves no focus ring |
 | [Keyboard shortcuts sheet](keyboard-sheet.md) | `keyboard-sheet` | ⌘/ grouped App, Chat, Canvas, Moving around, Terminal; ⌘J under Moving around |
 | [Seen on a screen](notify-seen.md) | `notify-seen`, `read-elsewhere` | A session on screen is reported seen when it opens and when its turn's notification arrives; a read on another device clears the Done mark everywhere |
@@ -61,6 +61,6 @@ view; find code paths in the source when you need them.
 | [Gap scrollbars](gap-scrollbars.md) | `gap-scrollbars` | Desktop: the transcript's and the session list's thumbs sit midway in the gap right of their panel and drag their list, between the chat and the canvas too; the sidebar's edge still resizes it |
 | [Failure, loading and confirm states](ui-states.md) | `ui-states` | A failed folder list and a failed session lookup say so with Retry; a TypeScript-tools line and a loading session title in Usage and a loading Read row; Usage stays closed after a relaunch; a group delete asks with Cancel; the QR scanner's focus and Escape; ✎'s hold opens an action sheet on a phone |
 
-Not mapped yet: switching to Plan mode, the command palette, attachments,
+Not mapped yet: the command palette, attachments,
 undo, and everything native. Add a file and a journey when you change one of
 them.

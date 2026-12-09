@@ -8,7 +8,7 @@
  * Resume and Clear. It opens by itself when a check ends (``useSessionWork``).
  *
  * "Now" reads the session as well as the goal: a running turn, an open
- * question, Plan mode, queued messages and working subagents all decide
+ * question, queued messages and working subagents all decide
  * what the goal does next, so the tab names whichever applies.
  *
  * Colour carries the status only: blue while it works and once achieved,

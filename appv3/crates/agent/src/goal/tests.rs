@@ -130,12 +130,12 @@ fn the_check_knows_the_update_goal_call_is_the_claim() {
     assert!(text.contains("do not count that call as missing"), "{text}");
 }
 
-/// Goal reminders, mode notes and plan-edit notes share the user role;
+/// Goal reminders, goal rules and plan-edit notes share the user role;
 /// the check must not read them as the user's requirements or as proof.
 #[test]
 fn the_check_knows_runtime_notes_are_neither_the_users_words_nor_evidence() {
     let text = check_text("tests pass", "bun test: 0 failures", "Nothing ran.");
-    assert!(text.contains("`<goal_reminder>`") && text.contains("`<interaction_mode>`"), "{text}");
+    assert!(text.contains("`<goal_reminder>`") && text.contains("`<session_goal>`"), "{text}");
     assert!(text.contains("neither the user's words nor evidence"), "{text}");
     assert!(!text.contains("{runtime_notes}"), "{text}");
 }

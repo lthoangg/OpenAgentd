@@ -44,7 +44,6 @@ export default async function preview({ page, expect, step, newSessionInDemo, se
     const form = new FormData()
     form.set("session_id", first)
     form.set("message", `drive:script await tools.preview({ action: "click", selector: "button" }); return await tools.preview({ action: "snapshot" });`)
-    form.set("interaction_mode", "code")
     form.set("workspace", demo)
     await api("POST", "/agent/chat", form)
     let lead

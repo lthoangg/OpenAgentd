@@ -2,7 +2,6 @@
 //! pauses the turn for review, and the answer resumes the same turn.
 
 use appv3_agent::agent::{SUBMIT_DEFERRED, SUBMIT_MERGED};
-use appv3_agent::interaction_mode::PLAN_PROMPT_UPGRADE;
 use appv3_agent::loader::ProviderFactory;
 use appv3_agent::plan::{self, ReviewDecision};
 use appv3_agent::session::{AgentSession, UserMessage};
@@ -66,8 +65,8 @@ struct Harness {
     ws: PathBuf,
 }
 
-/// A lead session in `mode`, in a new git workspace (or in `ws` when given).
-async fn harness(name: &str, mode: &str, ws: Option<PathBuf>, turns: Vec<MockTurn>) -> Harness {
+/// A lead session in a new git workspace (or in `ws` when given).
+async fn harness(name: &str, ws: Option<PathBuf>, turns: Vec<MockTurn>) -> Harness {
     let root = root();
     let pool = appv3_db::create_pool(root.join(format!("{name}.db"))).await.unwrap();
     let ws = ws.unwrap_or_else(|| {
@@ -84,7 +83,7 @@ async fn harness(name: &str, mode: &str, ws: Option<PathBuf>, turns: Vec<MockTur
     let agent = Agent::new(p, "code", "You are a test agent.", vec![Arc::new(UserEdit)], Some("mock:mock".into()));
     let session = AgentSession::new(agent, None, Some(ws.display().to_string()), pool.clone(), factory, None);
     let id = uuid::Uuid::now_v7();
-    let new = appv3_db::NewSession { id: Some(id), workspace: ws.display().to_string(), interaction_mode: Some(mode.into()), ..Default::default() };
+    let new = appv3_db::NewSession { id: Some(id), workspace: ws.display().to_string(), ..Default::default() };
     appv3_db::create_session(&pool, new).await.unwrap();
     Harness { pool, session, provider, sid: id.to_string(), ws }
 }
@@ -144,10 +143,6 @@ impl Harness {
         rows.iter().find(|r| r.tool_call_id.as_deref() == Some(call)).and_then(|r| r.content.clone()).expect("tool result row")
     }
 
-    async fn mode(&self) -> String {
-        appv3_db::get_session(&self.pool, &self.sid).await.unwrap().unwrap().interaction_mode
-    }
-
     fn id8(&self) -> String {
         self.sid.replace('-', "")[24..].to_string()
     }
@@ -165,10 +160,9 @@ fn write(content: &str) -> String {
 const SUBMIT: &str = r#"{"submit": true}"#;
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn submit_pauses_and_approval_resumes_in_code_mode() {
+async fn submit_pauses_and_approval_resumes() {
     let h = harness(
         "approve",
-        "plan",
         None,
         vec![
             MockProvider::tool_call("c1", "plan", &write("# Fix the bug\n1. Patch it")),
@@ -185,121 +179,28 @@ async fn submit_pauses_and_approval_resumes_in_code_mode() {
     assert_eq!(std::fs::read_to_string(h.ws.join(".agents/plans/.gitignore")).unwrap(), "*\n");
     let status = std::process::Command::new("git").args(["status", "--porcelain"]).current_dir(&h.ws).output().unwrap();
     assert_eq!(String::from_utf8_lossy(&status.stdout), "", "the plan stays out of git");
-    let attachments = rel.trim_end_matches(".md");
-    assert_eq!(
-        h.last_tool_result(1),
-        format!("Plan saved as revision 1 (2 lines) at {rel}. Put its mockups and diagrams in {attachments}/ (write them with patch) and link them by that path. Call plan with submit: true when it is ready for review.")
-    );
+    assert_eq!(h.last_tool_result(1), format!("Plan saved as revision 1 (2 lines) at {rel}."));
     let row = appv3_db::get_pending_question(&h.pool, &h.sid).await.unwrap().unwrap();
     assert_eq!((row.kind().as_deref(), row.plan_revision()), (Some("plan_review"), Some(1)));
     assert_eq!(row.questions()[0]["question"], "Review plan revision 1. Ready.");
 
     h.review(ReviewDecision::Approve, "Approve").await;
-    assert_eq!(h.mode().await, "code");
     assert_eq!(h.session.state(), "idle");
     let resumed = h.request(2);
     let result = h.last_tool_result(2);
-    assert!(result.starts_with("The user approved plan revision 1. The session is now in Code mode"), "{result}");
+    assert!(result.starts_with("The user approved plan revision 1. Implement the plan in"), "{result}");
     assert!(result.contains(&format!("`{rel}`")), "{result}");
-    assert!(resumed.iter().any(|m| m.content().is_some_and(|c| c.contains("## Code mode"))), "the Code-mode note follows the approval");
+    assert!(!resumed.iter().any(|m| m.content().is_some_and(|c| c.contains("<interaction_mode>"))), "no mode note follows the approval");
     assert_eq!(plan::sync(&h.data_dir()).unwrap().approved_revision, Some(1));
-}
-
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn change_request_resumes_in_plan_mode_with_feedback() {
-    let h = harness(
-        "changes",
-        "plan",
-        None,
-        vec![
-            // The plan is written before the submission in the same response.
-            MockProvider::tool_calls(&[("c1", "plan", &write("# Plan\n1. a\n2. b")), ("c2", "plan", SUBMIT), ("c3", "plan", SUBMIT)]),
-            MockProvider::text("Revising."),
-        ],
-    )
-    .await;
-    h.send("Plan it.").await;
-    assert_eq!(h.session.state(), "waiting_input");
-    assert_eq!(h.stored_result("c2").await, SUBMIT_MERGED);
-    assert_eq!(appv3_db::get_pending_question(&h.pool, &h.sid).await.unwrap().unwrap().tool_call_id, "c3", "the last submission opens the review");
-
-    h.review(ReviewDecision::Changes(Some("Drop step 2.".into())), "Drop step 2.").await;
-    assert_eq!(h.mode().await, "plan");
-    let result = h.last_tool_result(1);
-    assert!(result.starts_with("The user requested changes to plan revision 1:\n\nDrop step 2.\n\nYou are still in Plan mode."), "{result}");
-    assert_eq!(plan::sync(&h.data_dir()).unwrap().approved_revision, None);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn submit_needs_a_plan() {
-    let h = harness("code", "code", None, vec![MockProvider::tool_call("c1", "plan", SUBMIT), MockProvider::text("OK.")]).await;
+    let h = harness("code", None, vec![MockProvider::tool_call("c1", "plan", SUBMIT), MockProvider::text("OK.")]).await;
     h.send("Submit.").await;
     assert_eq!(h.session.state(), "idle");
     assert_eq!(h.last_tool_result(1), "Error: There is no plan to submit. Write it first (action \"write\").");
     assert!(appv3_db::get_pending_question(&h.pool, &h.sid).await.unwrap().is_none());
-}
-
-/// gatherplay: in Plan mode with a plan under review, the user switched to
-/// Code mode (queued, since the turn was paused on the review) and then sent
-/// a new message instead of answering. That turn still ran in Plan mode and
-/// its edits were refused; the switch only landed after it ended.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_mode_switch_during_review_applies_to_the_next_message() {
-    let edit = json!({"content": "# Plan\n1. a (edited)"}).to_string();
-    let h = harness(
-        "switch_during_review",
-        "plan",
-        None,
-        vec![
-            MockProvider::tool_calls(&[("c1", "plan", &write("# Plan\n1. a")), ("c2", "plan", SUBMIT)]),
-            MockProvider::tool_call("c3", "user_edit", &edit),
-            MockProvider::text("Done."),
-        ],
-    )
-    .await;
-    h.send("Plan it.").await;
-    assert_eq!(h.session.state(), "waiting_input");
-    assert!(h.session.is_busy(), "the mode switch route queues while a review is open");
-    assert!(h.session.queue_interaction_mode("code"));
-
-    h.send("Never mind the review, just do it.").await;
-    assert_eq!(h.mode().await, "code");
-    assert_eq!(h.stored_result("c3").await, "edited", "the new turn runs in Code mode");
-    assert!(!h.session.queue_interaction_mode("plan"), "an idle session is switched now, not queued");
-    let sent = h.request(1);
-    let code_note = sent.iter().position(|m| m.content().is_some_and(|c| c.contains("## Code mode"))).expect("the Code-mode note reaches the model");
-    let message = sent.iter().position(|m| m.content().is_some_and(|c| c.contains("Never mind the review"))).unwrap();
-    assert!(code_note <= message, "the note comes before the new message");
-}
-
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn submit_in_code_mode_pauses_and_approval_resumes_in_code_mode() {
-    let h = harness(
-        "approve_code",
-        "code",
-        None,
-        vec![
-            MockProvider::tool_calls(&[("c1", "plan", &write("# Fix the bug\n1. Patch it")), ("c2", "plan", r#"{"submit": true, "summary": "Ready."}"#)]),
-            MockProvider::text("Implementing step 1."),
-        ],
-    )
-    .await;
-    h.send("Plan the fix.").await;
-
-    assert_eq!(h.session.state(), "waiting_input");
-    let rel = format!(".agents/plans/fix-the-bug-{}.md", h.id8());
-    let row = appv3_db::get_pending_question(&h.pool, &h.sid).await.unwrap().unwrap();
-    assert_eq!((row.kind().as_deref(), row.plan_revision()), (Some("plan_review"), Some(1)));
-    assert_eq!(row.questions()[0]["question"], "Review plan revision 1. Ready.");
-
-    h.review(ReviewDecision::Approve, "Approve").await;
-    assert_eq!(h.mode().await, "code");
-    assert_eq!(h.session.state(), "idle");
-    let result = h.last_tool_result(1);
-    assert!(result.starts_with("The user approved plan revision 1. Implement the plan in"), "{result}");
-    assert!(!result.contains("The session is now in Code mode"));
-    assert!(result.contains(&format!("`{rel}`")), "{result}");
-    assert_eq!(plan::sync(&h.data_dir()).unwrap().approved_revision, Some(1));
 }
 
 /// After an approved plan, different work gets its own plan: a `write` over
@@ -309,7 +210,6 @@ async fn different_work_after_approval_starts_a_new_plan() {
     let new_b = json!({"action": "new", "content": "# Feature B\n1. b", "submit": true}).to_string();
     let h = harness(
         "new_plan",
-        "plan",
         None,
         vec![
             MockProvider::tool_call("c1", "plan", &json!({"action": "write", "content": "# Feature A\n1. a", "submit": true}).to_string()),
@@ -342,7 +242,6 @@ async fn approving_with_keep_going_runs_the_plan_as_a_goal() {
     let content = "# Ship it\n\n## Approach\n1. Build\n2. Test\n\n**Done when:** `bun test` passes.";
     let h = harness(
         "keep_going",
-        "plan",
         None,
         vec![
             MockProvider::tool_call("c1", "plan", &json!({"action": "write", "content": content, "submit": true}).to_string()),
@@ -355,7 +254,6 @@ async fn approving_with_keep_going_runs_the_plan_as_a_goal() {
     assert_eq!(h.session.state(), "waiting_input");
 
     h.approve_and_keep_going(2).await;
-    assert_eq!(h.mode().await, "code");
     let g = appv3_db::latest_session_goal(&h.pool, &h.sid).await.unwrap().expect("a goal");
     assert_eq!(g.objective, "`bun test` passes.");
     assert_eq!((g.max_turns, g.turns_used, g.pause_reason.as_deref()), (2, 2, Some("turn_limit")), "the resumed turn was the goal's first: {g:?}");
@@ -385,7 +283,6 @@ async fn a_new_keep_going_plan_after_an_ended_goal_starts_work() {
     let b = "# B\n\n## Approach\n1. b\n\n**Done when:** b works.";
     let h = harness(
         "keep_going_twice",
-        "plan",
         None,
         vec![
             MockProvider::tool_call("c1", "plan", &json!({"action": "write", "content": a, "submit": true}).to_string()),
@@ -414,35 +311,23 @@ async fn a_new_keep_going_plan_after_an_ended_goal_starts_work() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn change_request_in_code_mode_resumes_in_code_mode_with_feedback() {
-    let h = harness(
-        "changes_code",
-        "code",
-        None,
-        vec![MockProvider::tool_calls(&[("c1", "plan", &write("# Plan\n1. a\n2. b")), ("c2", "plan", SUBMIT)]), MockProvider::text("Revising in code mode.")],
-    )
-    .await;
+async fn change_request_resumes_with_feedback() {
+    let h = harness("changes_code", None, vec![MockProvider::tool_calls(&[("c1", "plan", &write("# Plan\n1. a\n2. b")), ("c2", "plan", SUBMIT)]), MockProvider::text("Revising.")])
+        .await;
     h.send("Plan it.").await;
     assert_eq!(h.session.state(), "waiting_input");
 
     h.review(ReviewDecision::Changes(Some("Drop step 2.".into())), "Drop step 2.").await;
-    assert_eq!(h.mode().await, "code");
     let result = h.last_tool_result(1);
     assert!(result.starts_with("The user requested changes to plan revision 1:\n\nDrop step 2.\n\nAddress every point,"), "{result}");
-    assert!(!result.contains("You are still in Plan mode."));
     assert_eq!(plan::sync(&h.data_dir()).unwrap().approved_revision, None);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn ask_human_in_the_same_response_defers_submit() {
     let ask = json!({"questions": [{"question": "Which database?", "header": "DB"}]}).to_string();
-    let h = harness(
-        "defer",
-        "plan",
-        None,
-        vec![MockProvider::tool_call("c1", "plan", &write("# Plan")), MockProvider::tool_calls(&[("c2", "plan", SUBMIT), ("c3", "ask_human", &ask)])],
-    )
-    .await;
+    let h =
+        harness("defer", None, vec![MockProvider::tool_call("c1", "plan", &write("# Plan")), MockProvider::tool_calls(&[("c2", "plan", SUBMIT), ("c3", "ask_human", &ask)])]).await;
     h.send("Plan it.").await;
     assert_eq!(h.session.state(), "waiting_input");
     let row = appv3_db::get_pending_question(&h.pool, &h.sid).await.unwrap().unwrap();
@@ -453,7 +338,7 @@ async fn ask_human_in_the_same_response_defers_submit() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn one_call_writes_and_submits() {
     let call = json!({"action": "write", "content": "# Ship it\n1. a", "submit": true, "summary": "First draft."}).to_string();
-    let h = harness("write_and_submit", "plan", None, vec![MockProvider::tool_call("c1", "plan", &call), MockProvider::text("Implementing.")]).await;
+    let h = harness("write_and_submit", None, vec![MockProvider::tool_call("c1", "plan", &call), MockProvider::text("Implementing.")]).await;
     h.send("Plan it.").await;
 
     assert_eq!(h.session.state(), "waiting_input");
@@ -464,7 +349,6 @@ async fn one_call_writes_and_submits() {
     assert_eq!(row.questions()[0]["question"], "Review plan revision 1. First draft.");
 
     h.review(ReviewDecision::Approve, "Approve").await;
-    assert_eq!(h.mode().await, "code");
     assert!(h.last_tool_result(1).starts_with("The user approved plan revision 1."));
 }
 
@@ -475,8 +359,6 @@ async fn a_refused_write_opens_no_review() {
     let call = json!({"action": "write", "content": "# P\n1. mine", "submit": true}).to_string();
     let h = harness(
         "refused_submit",
-        // Code mode, so the stand-in for the user's editor may run.
-        "code",
         None,
         vec![
             MockProvider::tool_call("c1", "plan", &write("# P\n1. a")),
@@ -497,7 +379,7 @@ async fn a_refused_write_opens_no_review() {
 async fn a_deferred_submission_still_saves() {
     let ask = json!({"questions": [{"question": "Which database?", "header": "DB"}]}).to_string();
     let call = json!({"action": "write", "content": "# Plan\n1. a", "submit": true}).to_string();
-    let h = harness("defer_saves", "plan", None, vec![MockProvider::tool_calls(&[("c1", "plan", &call), ("c2", "ask_human", &ask)])]).await;
+    let h = harness("defer_saves", None, vec![MockProvider::tool_calls(&[("c1", "plan", &call), ("c2", "ask_human", &ask)])]).await;
     h.send("Plan it.").await;
 
     let row = appv3_db::get_pending_question(&h.pool, &h.sid).await.unwrap().unwrap();
@@ -511,7 +393,7 @@ async fn a_deferred_submission_still_saves() {
 async fn merged_submissions_save_in_order_and_the_last_opens_the_review() {
     let first = json!({"action": "write", "content": "# Plan\n1. a", "submit": true}).to_string();
     let second = json!({"action": "edit", "edits": [{"old": "1. a", "new": "1. b"}], "submit": true}).to_string();
-    let h = harness("merge_saves", "plan", None, vec![MockProvider::tool_calls(&[("c1", "plan", &first), ("c2", "plan", &second)])]).await;
+    let h = harness("merge_saves", None, vec![MockProvider::tool_calls(&[("c1", "plan", &first), ("c2", "plan", &second)])]).await;
     h.send("Plan it.").await;
 
     let row = appv3_db::get_pending_question(&h.pool, &h.sid).await.unwrap().unwrap();
@@ -522,27 +404,9 @@ async fn merged_submissions_save_in_order_and_the_last_opens_the_review() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn outdated_plan_note_is_upgraded() {
-    let h = harness("upgrade", "plan", None, vec![MockProvider::text("OK."), MockProvider::text("Still OK.")]).await;
-    let mut extra = serde_json::Map::new();
-    extra.insert("hidden_from_user".into(), json!(true));
-    extra.insert("interaction_mode".into(), json!("plan"));
-    extra.insert("interaction_mode_prompt".into(), json!(true));
-    let old = appv3_db::NewMessage { kind: Some("note".into()), pinned: Some(true), extra: Some(extra), ..appv3_db::NewMessage::user("Finish with a <proposed_plan> block.") };
-    appv3_db::save_message(&h.pool, &h.sid, old).await.unwrap();
-
-    h.send("Plan it.").await;
-    h.send("And again.").await;
-    // Consecutive user-side messages reach the model merged, so count text.
-    let upgrades = |i: usize| h.request(i).iter().filter_map(|m| m.content()).map(|c| c.matches(PLAN_PROMPT_UPGRADE).count()).sum::<usize>();
-    assert_eq!((upgrades(0), upgrades(1)), (1, 1), "added once, then kept");
-}
-
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn outside_edit_is_announced_once() {
     let h = harness(
         "announce",
-        "code",
         None,
         vec![MockProvider::tool_call("c1", "plan", &write("# Plan\n1. a")), MockProvider::text("Saved."), MockProvider::text("Seen."), MockProvider::text("Again.")],
     )
@@ -571,7 +435,6 @@ async fn outside_edit_is_announced_once() {
 async fn write_refuses_once_over_unseen_edits() {
     let h = harness(
         "guard",
-        "code",
         None,
         vec![
             MockProvider::tool_call("c1", "plan", &write("# P\n1. a")),
@@ -595,7 +458,7 @@ async fn write_refuses_once_over_unseen_edits() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn chat_workspace_keeps_plan_in_data_dir() {
     let home = root().join("home");
-    let h = harness("chat", "code", Some(home.clone()), vec![MockProvider::tool_call("c1", "plan", &write("# Chat plan")), MockProvider::text("Saved.")]).await;
+    let h = harness("chat", Some(home.clone()), vec![MockProvider::tool_call("c1", "plan", &write("# Chat plan")), MockProvider::text("Saved.")]).await;
     h.send("Plan.").await;
     let file = h.data_dir().join(plan::PLAN_FILENAME);
     assert_eq!(std::fs::read_to_string(&file).unwrap(), "# Chat plan\n");

@@ -253,11 +253,4 @@ describe('AgentChatView reactive derived state', () => {
 
     expect(screen.getByTestId('composer-placeholder').textContent).toBe('Ask anything…')
   })
-
-  it('says in the box what Plan does: a plan is written and no file changes', () => {
-    useAgentStore.setState((state) => { state.sessionInteractionMode = 'plan' })
-    render(<AgentChatView sessionId="session-1" workspace="/repo/project" />)
-
-    expect(screen.getByTestId('composer-placeholder').textContent).toBe('Plan: the agent reads and writes a plan. It changes no files.')
-  })
 })

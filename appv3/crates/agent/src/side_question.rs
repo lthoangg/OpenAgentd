@@ -479,14 +479,14 @@ mod tests {
         assert!(last.starts_with("still waiting for a reply") && last.ends_with("Side question: q"), "{last}");
     }
 
-    /// Mode notes, goal reminders and other agents' messages share the user
+    /// Goal notes, goal reminders and other agents' messages share the user
     /// role; an answer must not credit them to the user ("you asked me to
-    /// enter Plan mode").
+    /// keep going").
     #[test]
     fn the_question_names_the_runtime_notes() {
         let msgs = build_messages("SYS", vec![ChatMessage::user("fix the build"), ChatMessage::assistant("Fixed.")], &[], "what did I ask?");
         let last = msgs.last().unwrap().content().unwrap();
-        assert!(last.contains("`<interaction_mode>`") && last.contains("`<goal_reminder>`"), "{last}");
+        assert!(last.contains("`<session_goal>`") && last.contains("`<goal_reminder>`"), "{last}");
         assert!(last.contains("Do not present them as something the user said."), "{last}");
         assert!(!last.contains("{runtime_notes}"), "{last}");
     }

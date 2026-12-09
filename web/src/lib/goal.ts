@@ -90,8 +90,6 @@ export interface GoalSessionState {
   waitingForUser: boolean
   /** A plan review is open: the goal waits for the user to approve or redirect the plan. */
   planReview?: boolean
-  /** The session is in Plan, or switches to it after this turn. */
-  planMode: boolean
   /** Messages the user queued behind the running turn. */
   queuedMessages: number
   /** Subagents still working and other workspaces' sessions that owe a reply; their reports wake the session. */
@@ -128,7 +126,6 @@ export function goalNow(goal: SessionGoal | null | undefined, s: GoalSessionStat
   if (s.waitingForUser) return { tone: 'wait', text: 'Needs you · a question', note: 'The agent asked you something. The goal goes on once you answer.' }
   if (s.planReview) return { tone: 'wait', text: planReviewLabel(null), note: 'The goal goes on once you review the plan.' }
   if (s.running) return { tone: 'active', text: `Working · turn ${goalTurnNumber(goal, true)}/${goal.max_turns}`, note: queued }
-  if (s.planMode) return { tone: 'wait', text: 'Waiting for Build', note: 'The goal starts its next turn when the session switches to Build.' }
   const commands = s.commandsAwaited ?? 0
   const awaited = awaitedText({ sessions: s.sessionsAwaited, commands, servers: 0, needYou: 0 })
   if (awaited) {

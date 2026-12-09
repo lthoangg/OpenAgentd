@@ -86,14 +86,6 @@ describe('postAgentChat', () => {
     expect(form.has('interaction_mode')).toBe(false)
   })
 
-  it('sends the interaction mode a new session starts in', async () => {
-    const sent = recordFetch(() => new Response(JSON.stringify({ status: 'accepted', session_id: 'sid' })))
-
-    await postAgentChat('hello', null, false, '/repo/app', undefined, undefined, undefined, false, undefined, 'plan')
-
-    expect((sent[0].body as FormData).get('interaction_mode')).toBe('plan')
-  })
-
   it('omits model settings when they are undefined', async () => {
     const sent = recordFetch(() => new Response(JSON.stringify({ status: 'accepted', session_id: 'sid' })))
 
@@ -144,9 +136,9 @@ describe('postAgentChat', () => {
       return Promise.resolve(new Response(JSON.stringify({ status: 'interrupted', session_id: 'sid' })))
     }) as typeof fetch
 
-    await postAgentChat(null, 'sid', true, '/tmp', undefined, undefined, undefined, false, undefined, undefined, true)
+    await postAgentChat(null, 'sid', true, '/tmp', undefined, undefined, undefined, false, undefined, true)
     await postAgentChat(null, 'sid', true, '/tmp')
-    await postAgentChat('hello', 'sid', false, '/tmp', undefined, undefined, undefined, false, undefined, undefined, true)
+    await postAgentChat('hello', 'sid', false, '/tmp', undefined, undefined, undefined, false, undefined, true)
 
     expect(forms.map((form) => form.get('keep_goal'))).toEqual(['true', null, null])
   })
@@ -159,7 +151,7 @@ describe('postAgentChat', () => {
       return Promise.resolve(new Response(JSON.stringify({ status: 'queued', session_id: 'sid', message_id: 'm' })))
     }) as typeof fetch
 
-    await postAgentChat('later', 'sid', false, '/tmp', undefined, undefined, undefined, false, undefined, undefined, false, null, true)
+    await postAgentChat('later', 'sid', false, '/tmp', undefined, undefined, undefined, false, undefined, false, null, true)
     await postAgentChat('now', 'sid', false, '/tmp')
 
     expect(forms.map((form) => form.get('hold_until_turn_end'))).toEqual(['true', null])

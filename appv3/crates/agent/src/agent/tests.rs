@@ -217,21 +217,3 @@ async fn an_aliased_call_runs_the_tool_it_means() {
     assert_eq!(results.len(), 1);
     assert!(results[0].starts_with("ran shell with"), "{results:?}");
 }
-
-/// Plan mode checks the tool an alias resolves to: `Schedule` is `schedule`, which
-/// Plan mode refuses, so the alias is no way around it.
-#[tokio::test]
-async fn plan_mode_refuses_an_aliased_call_to_a_refused_tool() {
-    use appv3_providers::mock::MockProvider;
-    let args = serde_json::json!({ "action": "list" }).to_string();
-    let provider = Arc::new(MockProvider::new(vec![MockProvider::tool_call("c1", "Schedule", &args), MockProvider::text("done")]));
-    let agent = Agent::new(provider.clone(), "code", "You help.", vec![Arc::new(Echo("schedule"))], Some("mock:mock".into()));
-    let root = tempfile::tempdir().unwrap();
-    let mut opts = run_opts(root.path(), None);
-    opts.metadata.insert("interaction_mode".into(), json!("plan"));
-
-    agent.run(vec![ChatMessage::user("plan")], opts).await.unwrap();
-
-    let (results, _) = last_request(&provider);
-    assert_eq!(results, ["Error: Tool 'schedule' is unavailable in Plan mode."]);
-}

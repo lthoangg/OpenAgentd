@@ -50,7 +50,7 @@ async function history(sessionId) {
 /** Precondition: a finished session in the demo repository. Returns its id. */
 async function seedSession(message, fields = {}) {
   const form = new FormData()
-  for (const [k, v] of Object.entries({ workspace: `${DRIVE_DIR}/code/demo`, message, interaction_mode: "code", ...fields })) form.set(k, v)
+  for (const [k, v] of Object.entries({ workspace: `${DRIVE_DIR}/code/demo`, message, ...fields })) form.set(k, v)
   const { session_id: id } = await api("POST", "/agent/chat", form)
   for (let i = 0; i < 150; i++) {
     if (!(await history(id)).running) return id

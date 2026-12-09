@@ -8,7 +8,6 @@
 import { mock } from 'bun:test'
 import { runOf } from '@/stores/useAgentStore/run-state'
 import { linkOf } from '@/stores/useAgentStore/link-state'
-import { MODE_SETTLED } from '@/stores/useAgentStore/mode-switch-state'
 import { REVERT_LIVE } from '@/stores/useAgentStore/revert-state'
 import { NO_QUEUED_CHANGES } from '@/stores/useAgentStore/queued-message-state'
 
@@ -122,7 +121,6 @@ export function chatAgentState<E extends object = object>(extra?: E) {
     sessionFastMode: false,
     leadName: 'lead',
     streamLink: linkOf(false),
-    modeSwitch: MODE_SETTLED,
     revertState: REVERT_LIVE,
     queuedCancels: NO_QUEUED_CHANGES,
   }

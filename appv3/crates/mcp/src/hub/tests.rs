@@ -103,11 +103,8 @@ fn manager_with(server: &str, defs: Vec<Value>) -> Arc<McpManager> {
     m
 }
 
-fn ctx(plan: bool) -> ToolContext {
-    let mut meta = Map::new();
-    if plan {
-        meta.insert("interaction_mode".into(), json!("plan"));
-    }
+fn ctx() -> ToolContext {
+    let meta = Map::new();
     ToolContext {
         session_id: None,
         agent_name: "t".into(),
@@ -120,8 +117,8 @@ fn ctx(plan: bool) -> ToolContext {
     }
 }
 
-async fn run(hub: &McpHubTool, plan: bool, args: Value) -> Result<String, String> {
-    match hub.run(&ctx(plan), args).await {
+async fn run(hub: &McpHubTool, args: Value) -> Result<String, String> {
+    match hub.run(&ctx(), args).await {
         Ok(ToolOutput::Text(t)) => Ok(t),
         Ok(other) => Ok(format!("{other:?}")),
         Err(e) => Err(e.to_string()),
@@ -177,9 +174,9 @@ async fn app_only_tools_are_hidden_from_the_agent_and_kept_for_the_app() {
     assert_eq!(m.get_status("canvas").unwrap().tool_names, agent_tools);
 
     let hub = hub_with_test_kit(m.clone());
-    let listed = run(&hub, false, json!({"action": "search", "server": "canvas"})).await.unwrap();
+    let listed = run(&hub, json!({"action": "search", "server": "canvas"})).await.unwrap();
     assert!(!listed.contains("save_checkpoint"), "{listed}");
-    let refused = run(&hub, false, json!({"action": "call", "server": "canvas", "tool": "save_checkpoint", "arguments": {}})).await.unwrap_err();
+    let refused = run(&hub, json!({"action": "call", "server": "canvas", "tool": "save_checkpoint", "arguments": {}})).await.unwrap_err();
     assert!(refused.contains("save_checkpoint") && !refused.contains("not connected"), "{refused}");
 
     let runner = m.runners.read().unwrap().get("canvas").cloned().unwrap();
@@ -196,7 +193,7 @@ async fn a_call_refused_for_sign_in_rides_with_the_call() {
     m.runners.write().unwrap().insert("excalidraw".into(), Runner::new("excalidraw", &cfg.servers["s"], RunnerState::AuthRequired, None));
     let hub = hub_with_test_kit(m);
     for args in [json!({"action": "call", "server": "excalidraw", "tool": "create_view"}), json!({"action": "search", "server": "excalidraw"})] {
-        let answer = format!("Error: {}", run(&hub, false, args).await.unwrap_err());
+        let answer = format!("Error: {}", run(&hub, args).await.unwrap_err());
         assert!(answer.starts_with("Error: MCP server 'excalidraw' is not ready (") && answer.contains(appv3_core::MCP_SIGN_IN_NOTE), "{answer}");
         assert!(appv3_db::api::result_rides_inline("mcp", &answer), "{answer}");
     }
@@ -208,28 +205,26 @@ async fn plugin_tools_are_searched_and_called_under_the_plugins_name() {
     let hub = hub_with_test_kit(manager_with("docs", vec![lookup]));
     assert!(hub.definition()["function"]["description"].as_str().unwrap().ends_with("\n\nServers: docs, test-kit. Search with a server and an empty query to list its tools."));
 
-    let all = run(&hub, false, json!({"action": "search"})).await.unwrap();
+    let all = run(&hub, json!({"action": "search"})).await.unwrap();
     let entries: Vec<Value> = all.lines().skip(1).map(|l| serde_json::from_str(l).unwrap()).collect();
     let found: Vec<(&str, &str)> = entries.iter().map(|e| (e["server"].as_str().unwrap(), e["tool"].as_str().unwrap())).collect();
     assert_eq!(found, [("docs", "lookup"), ("test-kit", "draft_notes"), ("test-kit", "publish")], "the servers' tools, then the plugins'");
     assert_eq!(entries[1]["read_only"], true);
     assert_eq!(entries[1]["input_schema"]["required"], json!(["since"]));
-    let kit = run(&hub, false, json!({"action": "search", "server": "test-kit", "query": "draft release"})).await.unwrap();
+    let kit = run(&hub, json!({"action": "search", "server": "test-kit", "query": "draft release"})).await.unwrap();
     assert!(kit.starts_with("1 tool ") && kit.contains(r#""tool":"draft_notes""#), "{kit}");
 
     let args = json!({"since": "v1.2.0"});
     for tool in ["draft_notes", "test-kit/draft_notes", "test-kit.draft_notes"] {
-        let ran = run(&hub, false, json!({"action": "call", "server": "test-kit", "tool": tool, "arguments": args})).await.unwrap();
+        let ran = run(&hub, json!({"action": "call", "server": "test-kit", "tool": tool, "arguments": args})).await.unwrap();
         assert_eq!(ran, r#"ran {"since":"v1.2.0"}"#, "{tool}");
     }
-    let e = run(&hub, false, json!({"action": "call", "server": "test-kit", "tool": "publish"})).await.unwrap_err();
+    let e = run(&hub, json!({"action": "call", "server": "test-kit", "tool": "publish"})).await.unwrap_err();
     assert!(e.contains("Plugin tool 'test-kit.publish' got invalid arguments: 'since' is required. Its input_schema: {"), "{e}");
-    let e = run(&hub, true, json!({"action": "call", "server": "test-kit", "tool": "publish", "arguments": args})).await.unwrap_err();
-    assert!(e.contains("Plugin tool 'test-kit.publish' is not marked read-only, so it is unavailable in Plan mode."), "{e}");
-    assert_eq!(run(&hub, true, json!({"action": "call", "server": "test-kit", "tool": "draft_notes", "arguments": args})).await.unwrap(), r#"ran {"since":"v1.2.0"}"#);
-    let e = run(&hub, false, json!({"action": "call", "server": "test-kit", "tool": "publish_now", "arguments": args})).await.unwrap_err();
+    assert_eq!(run(&hub, json!({"action": "call", "server": "test-kit", "tool": "draft_notes", "arguments": args})).await.unwrap(), r#"ran {"since":"v1.2.0"}"#);
+    let e = run(&hub, json!({"action": "call", "server": "test-kit", "tool": "publish_now", "arguments": args})).await.unwrap_err();
     assert!(e.contains("Plugin 'test-kit' has no tool 'publish_now'. Closest: publish."), "{e}");
-    let e = run(&hub, false, json!({"action": "call", "server": "nope", "tool": "x"})).await.unwrap_err();
+    let e = run(&hub, json!({"action": "call", "server": "nope", "tool": "x"})).await.unwrap_err();
     assert!(e.contains("MCP server 'nope' is not configured. Servers: docs, test-kit."), "{e}");
 }
 
@@ -238,9 +233,9 @@ async fn a_users_server_named_like_a_plugin_hides_the_plugins_tools() {
     let lookup = json!({"name": "lookup", "description": "Look up a page"});
     let hub = hub_with_test_kit(manager_with("test-kit", vec![lookup]));
     assert!(hub.definition()["function"]["description"].as_str().unwrap().ends_with("\n\nServers: test-kit. Search with a server and an empty query to list its tools."));
-    let all = run(&hub, false, json!({"action": "search"})).await.unwrap();
+    let all = run(&hub, json!({"action": "search"})).await.unwrap();
     assert!(all.starts_with("1 tool ") && all.contains(r#""tool":"lookup""#), "{all}");
-    let e = run(&hub, false, json!({"action": "call", "server": "test-kit", "tool": "draft_notes", "arguments": {"since": "v1"}})).await.unwrap_err();
+    let e = run(&hub, json!({"action": "call", "server": "test-kit", "tool": "draft_notes", "arguments": {"since": "v1"}})).await.unwrap_err();
     assert!(e.contains("MCP server 'test-kit' has no tool 'draft_notes'."), "{e}");
 }
 
@@ -265,13 +260,13 @@ fn strict_kit() -> Vec<Arc<ExtraTool>> {
 async fn call_names_every_argument_problem_before_running_the_tool() {
     let hub = McpHubTool { manager: Arc::new(McpManager::default()), plugin_tools: strict_kit };
     let call = |arguments: Value| json!({"action": "call", "server": "test-kit", "tool": "notes", "arguments": arguments});
-    let e = run(&hub, false, call(json!({"since": 5, "limit": 0, "format": "pdf", "colour": "red"}))).await.unwrap_err();
+    let e = run(&hub, call(json!({"since": 5, "limit": 0, "format": "pdf", "colour": "red"}))).await.unwrap_err();
     assert!(
         e.contains(r#"Plugin tool 'test-kit.notes' got invalid arguments: 'since' must be a string, not a number; 'limit' must be at least 1; 'format' must be one of "md", "txt"; 'colour' is not an allowed argument. Its input_schema: {"#),
         "{e}"
     );
     assert_eq!(
-        run(&hub, false, call(json!({"since": "v1", "limit": 3, "format": null}))).await.unwrap(),
+        run(&hub, call(json!({"since": "v1", "limit": 3, "format": null}))).await.unwrap(),
         r#"ran {"since":"v1","limit":3,"format":null}"#,
         "a null optional argument passes"
     );
@@ -288,13 +283,13 @@ async fn call_takes_a_tools_argument_written_beside_arguments() {
         args.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
         args
     };
-    assert_eq!(run(&hub, false, call(json!({"format": "md"}))).await.unwrap(), r#"ran {"since":"v1","format":"md"}"#);
+    assert_eq!(run(&hub, call(json!({"format": "md"}))).await.unwrap(), r#"ran {"since":"v1","format":"md"}"#);
     // The tool's `limit` is not the search `limit` of this tool.
-    assert_eq!(run(&hub, false, call(json!({"limit": 3}))).await.unwrap(), r#"ran {"since":"v1"}"#);
+    assert_eq!(run(&hub, call(json!({"limit": 3}))).await.unwrap(), r#"ran {"since":"v1"}"#);
 
-    let e = run(&hub, false, call(json!({"colour": "red"}))).await.unwrap_err();
+    let e = run(&hub, call(json!({"colour": "red"}))).await.unwrap_err();
     assert!(e.contains("'colour' is not a field of the mcp tool. Put the arguments of 'test-kit.notes' inside `arguments`. Its input_schema: {"), "{e}");
-    let e = run(&hub, false, call(json!({"since": "v2"}))).await.unwrap_err();
+    let e = run(&hub, call(json!({"since": "v2"}))).await.unwrap_err();
     assert!(e.contains("'since' is not a field of the mcp tool."), "given twice, it is not guessed: {e}");
 }
 
@@ -310,29 +305,26 @@ async fn search_returns_schemas_and_call_checks_before_running() {
     assert!(hub.definition()["function"]["description"].as_str().unwrap().ends_with("\n\nServers: docs. Search with a server and an empty query to list its tools."));
     assert_eq!(appv3_tools::schema_problems(&hub.definition()), Vec::<String>::new());
 
-    let found = run(&hub, false, json!({"action": "search", "query": "look up"})).await.unwrap();
+    let found = run(&hub, json!({"action": "search", "query": "look up"})).await.unwrap();
     let mut lines = found.lines();
     assert_eq!(lines.next(), Some("1 tool (run one with action='call', server, tool and arguments):"));
     let entry: Value = serde_json::from_str(lines.next().unwrap()).unwrap();
     assert_eq!(entry["tool"], "lookup");
     assert_eq!(entry["read_only"], true);
     assert_eq!(entry["input_schema"]["required"], json!(["q"]));
-    assert!(run(&hub, false, json!({"action": "search", "query": "zzz"})).await.unwrap().starts_with("No MCP tools match 'zzz'. Ready servers: docs (2 tools)."));
-    assert!(run(&hub, false, json!({"action": "search", "server": "nope"})).await.unwrap_err().contains("'nope' is not configured. Servers: docs."));
+    assert!(run(&hub, json!({"action": "search", "query": "zzz"})).await.unwrap().starts_with("No MCP tools match 'zzz'. Ready servers: docs (2 tools)."));
+    assert!(run(&hub, json!({"action": "search", "server": "nope"})).await.unwrap_err().contains("'nope' is not configured. Servers: docs."));
 
-    let e = run(&hub, false, json!({"action": "call", "server": "docs", "tool": "lookup", "arguments": {}})).await.unwrap_err();
+    let e = run(&hub, json!({"action": "call", "server": "docs", "tool": "lookup", "arguments": {}})).await.unwrap_err();
     assert!(e.contains("MCP tool 'docs.lookup' got invalid arguments: 'q' is required. Its input_schema: {"), "{e}");
-    let e = run(&hub, true, json!({"action": "call", "server": "docs", "tool": "delete_page"})).await.unwrap_err();
-    assert!(e.contains("not marked read-only, so it is unavailable in Plan mode"), "{e}");
-    // Read-only in Plan mode, a JSON-string `arguments`, and the old
-    // prefixed name all pass the checks and reach the (absent) client.
-    let e = run(&hub, true, json!({"action": "call", "server": "docs", "tool": "docs_lookup", "arguments": "{\"q\": \"x\"}"})).await.unwrap_err();
+    // A JSON-string `arguments` and the old prefixed name pass the checks and reach the (absent) client.
+    let e = run(&hub, json!({"action": "call", "server": "docs", "tool": "docs_lookup", "arguments": "{\"q\": \"x\"}"})).await.unwrap_err();
     assert!(e.contains("MCP server 'docs' is not connected."), "{e}");
-    let e = run(&hub, false, json!({"action": "call", "server": "docs", "tool": "delete"})).await.unwrap_err();
+    let e = run(&hub, json!({"action": "call", "server": "docs", "tool": "delete"})).await.unwrap_err();
     assert!(e.contains("has no tool 'delete'. Closest: delete_page."), "{e}");
-    assert!(run(&hub, false, json!({"action": "call", "server": "docs"})).await.unwrap_err().contains("needs server and tool"));
-    assert!(run(&hub, false, json!({"action": "call", "server": "docs", "tool": "lookup", "arguments": [1]})).await.unwrap_err().contains("must be a JSON object"));
-    assert!(run(&hub, false, json!({"action": "nope"})).await.unwrap_err().contains("Unknown action 'nope'"));
+    assert!(run(&hub, json!({"action": "call", "server": "docs"})).await.unwrap_err().contains("needs server and tool"));
+    assert!(run(&hub, json!({"action": "call", "server": "docs", "tool": "lookup", "arguments": [1]})).await.unwrap_err().contains("must be a JSON object"));
+    assert!(run(&hub, json!({"action": "nope"})).await.unwrap_err().contains("Unknown action 'nope'"));
 }
 
 /// A plugin's server is `<plugin>/<server>`, and the `/` (and a `.` in
@@ -347,20 +339,17 @@ async fn a_plugin_servers_full_name_works_for_search_call_and_the_listing() {
         .unwrap()
         .ends_with("\n\nServers: changelog-tools/git.hub. Search with a server and an empty query to list its tools."));
 
-    let found = run(&hub, false, json!({"action": "search", "server": "changelog-tools/git.hub"})).await.unwrap();
+    let found = run(&hub, json!({"action": "search", "server": "changelog-tools/git.hub"})).await.unwrap();
     let entry: Value = serde_json::from_str(found.lines().nth(1).unwrap()).unwrap();
     assert_eq!((entry["server"].as_str(), entry["tool"].as_str()), (Some("changelog-tools/git.hub"), Some("lookup")));
-    assert!(
-        run(&hub, false, json!({"action": "search", "query": "changelog commit"})).await.unwrap().contains(r#""tool":"lookup""#),
-        "the words of the plugin's name find its tools"
-    );
+    assert!(run(&hub, json!({"action": "search", "query": "changelog commit"})).await.unwrap().contains(r#""tool":"lookup""#), "the words of the plugin's name find its tools");
 
     // The name as search returned it, and both older `<server>_<tool>` / `<server>.<tool>` forms.
     for tool in ["lookup", "changelog-tools/git.hub_lookup", "changelog-tools/git.hub.lookup"] {
-        let e = run(&hub, false, json!({"action": "call", "server": "changelog-tools/git.hub", "tool": tool, "arguments": {"q": "x"}})).await.unwrap_err();
+        let e = run(&hub, json!({"action": "call", "server": "changelog-tools/git.hub", "tool": tool, "arguments": {"q": "x"}})).await.unwrap_err();
         assert!(e.contains("MCP server 'changelog-tools/git.hub' is not connected."), "{tool}: {e}");
     }
-    let e = run(&hub, false, json!({"action": "call", "server": "changelog-tools", "tool": "lookup"})).await.unwrap_err();
+    let e = run(&hub, json!({"action": "call", "server": "changelog-tools", "tool": "lookup"})).await.unwrap_err();
     assert!(e.contains("'changelog-tools' is not configured. Servers: changelog-tools/git.hub."), "{e}");
 }
 
@@ -370,7 +359,7 @@ async fn a_plugin_servers_full_name_works_for_search_call_and_the_listing() {
 async fn the_agent_cannot_save_or_remove_a_plugins_server() {
     let hub = McpHubTool::new(manager_with("changelog-tools/github", vec![]));
     for args in [json!({"action": "remove", "server": "changelog-tools/github"}), json!({"action": "save", "server": "changelog-tools/github", "config": {"command": "x"}})] {
-        let e = run(&hub, false, args).await.unwrap_err();
+        let e = run(&hub, args).await.unwrap_err();
         assert!(e.contains("comes from plugin changelog-tools") && e.contains("Settings → Plugins"), "{e}");
     }
 }
@@ -402,9 +391,9 @@ fn a_projects_server_replaces_a_same_named_one_in_its_workspace_only() {
 #[tokio::test]
 async fn servers_refuses_an_unknown_status_and_says_what_it_takes() {
     let hub = McpHubTool::new(Arc::new(McpManager::default()));
-    let e = run(&hub, false, json!({"action": "servers", "status": ["enabled"]})).await.unwrap_err();
+    let e = run(&hub, json!({"action": "servers", "status": ["enabled"]})).await.unwrap_err();
     assert!(e.contains("status has an unknown value 'enabled'") && e.contains("'active', 'disabled' and 'available'"), "{e}");
-    let e = run(&hub, false, json!({"action": "servers", "status": 3})).await.unwrap_err();
+    let e = run(&hub, json!({"action": "servers", "status": 3})).await.unwrap_err();
     assert!(e.contains("status must be a list"), "{e}");
     let def = definition("Servers: x.");
     assert_eq!(def["function"]["parameters"]["properties"]["status"]["items"]["enum"], json!(["active", "disabled", "available"]));

@@ -14,7 +14,6 @@ export function useGoalSessionState(sessionId: string | null, goal: SessionGoal 
     return question !== null && question.kind !== 'plan_review'
   })
   const planReview = useAgentStore((s) => openQuestion(s)?.kind === 'plan_review')
-  const planMode = useAgentStore((s) => (s.sessionPendingInteractionMode ?? s.sessionInteractionMode) === 'plan')
   const queuedMessages = useAgentStore((s) => s._pendingMessages?.length ?? 0)
   // Only an active goal between turns waits: on its subagents, on sessions
   // in other workspaces that owe it a reply, and on background commands it
@@ -22,5 +21,5 @@ export function useGoalSessionState(sessionId: string | null, goal: SessionGoal 
   // idle sessions and servers left out).
   const { data: waiting } = useSessionWaitingQuery(sessionId, goal?.status === 'active' && !running)
   const { sessions: sessionsAwaited, commands: commandsAwaited } = countWaiting(waiting?.items)
-  return { running, waitingForUser, planReview, planMode, queuedMessages, sessionsAwaited, commandsAwaited }
+  return { running, waitingForUser, planReview, queuedMessages, sessionsAwaited, commandsAwaited }
 }

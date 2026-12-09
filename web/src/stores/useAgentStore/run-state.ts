@@ -43,7 +43,7 @@ export type RunEvent =
   | { type: 'start' }
   /** The agents' statuses changed; ``live`` is whether any agent is still mid-turn. */
   | { type: 'report'; live: boolean }
-  /** The server's word on whether the turn runs: a history page, a mode switch reply. */
+  /** The server's word on whether the turn runs: a history page. */
   | { type: 'snapshot'; live: boolean }
   /** The turn's start is known (a send, a compact, an injected message, a first frame) or cleared (``null``). */
   | { type: 'mark_turn'; at: number | null }

@@ -419,7 +419,7 @@ export const createStreamSlice: StateCreator<
         fail('No workspace for this session')
         return
       }
-      await postAgentChat(null, sessionId, true, workspace, undefined, undefined, undefined, false, undefined, undefined, options?.keepGoal === true)
+      await postAgentChat(null, sessionId, true, workspace, undefined, undefined, undefined, false, undefined, options?.keepGoal === true)
       if (!current()) return
       // Reloads immediately. The interrupt POST only *signals* cancellation, so
       // the trailing `done` can still be seconds away (a cancelled shell tool

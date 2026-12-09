@@ -178,7 +178,6 @@ function AgentLayoutBase() {
           const current = useAgentStore.getState()
           current.beginResolvedSession(latest.id, {
             workspace: latest.workspace ?? lastWorkspace.path,
-            interactionMode: latest.interaction_mode,
             model: latest.model ?? current.sessionModel,
             thinkingLevel: latest.thinking_level ?? current.sessionThinkingLevel,
           })

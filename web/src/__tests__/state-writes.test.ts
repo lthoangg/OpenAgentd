@@ -274,11 +274,6 @@ export const MACHINES: Record<string, MachineEntry> = {
     initial: [],
     heldIn: { file: 'components/Terminal/use-terminal-touch.ts', siblings: {} },
   },
-  'mode switch': {
-    file: 'stores/useAgentStore/mode-switch-state.ts',
-    fields: ['modeSwitch'],
-    initial: ['stores/useAgentStore/session-slice.ts'],
-  },
   revert: {
     file: 'stores/useAgentStore/revert-state.ts',
     fields: ['revertState'],

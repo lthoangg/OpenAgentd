@@ -30,11 +30,8 @@ fn python() -> Option<String> {
     std::env::split_paths(&path).map(|d| d.join("python3")).find(|p| p.is_file()).map(|p| p.display().to_string())
 }
 
-fn ctx(sid: &str, call: &str, plan: bool) -> ToolContext {
-    let mut meta = serde_json::Map::new();
-    if plan {
-        meta.insert("interaction_mode".into(), json!("plan"));
-    }
+fn ctx(sid: &str, call: &str) -> ToolContext {
+    let meta = serde_json::Map::new();
     ToolContext {
         session_id: Some(sid.into()),
         agent_name: "code".into(),
@@ -97,7 +94,7 @@ async fn servers_are_added_changed_and_removed_only_on_apply() {
     appv3_db::create_session(&pool, appv3_db::NewSession { id: Some(sid), workspace: root.display().to_string(), ..Default::default() }).await.unwrap();
     let sid = sid.to_string();
     let hub = McpHubTool::new(mcp_manager());
-    let definition = serde_json::to_string(&hub.definition_for(&ctx(&sid, "c0", false))).unwrap();
+    let definition = serde_json::to_string(&hub.definition_for(&ctx(&sid, "c0"))).unwrap();
     assert!(definition.contains("No MCP servers are configured."), "{definition}");
     let card = |call: &str| {
         let pool = pool.clone();
@@ -118,7 +115,7 @@ async fn servers_are_added_changed_and_removed_only_on_apply() {
 
     // ── add: nothing changes until Apply ────────────────────────────────
     let config = json!({"command": "echoes-mcp", "env": {"PATH": path, "TOKEN": "s3cret-token"}});
-    assert_eq!(run(&hub, &ctx(&sid, "c1", false), json!({"action": "save", "server": "echoes", "config": config})).await.unwrap(), "<card>");
+    assert_eq!(run(&hub, &ctx(&sid, "c1"), json!({"action": "save", "server": "echoes", "config": config})).await.unwrap(), "<card>");
     assert!(!mcp_json(root).contains("echoes"), "saved before Apply");
     let row = card("c1").await;
     let q = row.questions()[0]["question"].as_str().unwrap().to_string();
@@ -132,44 +129,39 @@ async fn servers_are_added_changed_and_removed_only_on_apply() {
     assert_eq!(mcp_manager().get_status("echoes").unwrap().state.as_str(), "ready");
 
     // ── the agent's view masks the secret, and the definition is frozen ──
-    let servers = run(&hub, &ctx(&sid, "c2", true), json!({"action": "servers"})).await.unwrap();
+    let servers = run(&hub, &ctx(&sid, "c2"), json!({"action": "servers"})).await.unwrap();
     assert!(servers.contains("- echoes (stdio, ready) — 1 tools: echoes_echo") && servers.contains("\"TOKEN\":\"********\""), "{servers}");
     assert!(!servers.contains("s3cret"), "{servers}");
-    assert_eq!(serde_json::to_string(&hub.definition_for(&ctx(&sid, "c2", false))).unwrap(), definition, "the session's tool definition changed");
-    let fresh = serde_json::to_string(&hub.definition_for(&ctx(&uuid::Uuid::now_v7().to_string(), "c", false))).unwrap();
+    assert_eq!(serde_json::to_string(&hub.definition_for(&ctx(&sid, "c2"))).unwrap(), definition, "the session's tool definition changed");
+    let fresh = serde_json::to_string(&hub.definition_for(&ctx(&uuid::Uuid::now_v7().to_string(), "c"))).unwrap();
     assert!(fresh.contains("Servers: echoes."), "a new session sees the new server: {fresh}");
-
-    // ── Plan mode lists but never changes ────────────────────────────────
-    let e = run(&hub, &ctx(&sid, "c3", true), json!({"action": "remove", "server": "echoes"})).await.unwrap_err();
-    assert!(e.contains("unavailable in Plan mode"), "{e}");
-    assert!(appv3_db::get_pending_question(&pool, &sid).await.unwrap().is_none());
 
     // ── update keeps a masked secret ─────────────────────────────────────
     let masked = json!({"command": "echoes-mcp", "env": {"PATH": "********", "TOKEN": "********", "MODE": "debug"}});
-    run(&hub, &ctx(&sid, "c4", false), json!({"action": "save", "server": "echoes", "config": masked})).await.unwrap();
+    run(&hub, &ctx(&sid, "c4"), json!({"action": "save", "server": "echoes", "config": masked})).await.unwrap();
     let row = card("c4").await;
     assert!(row.questions()[0]["question"].as_str().unwrap().starts_with("Update MCP server **echoes**"));
     assert!(answer(row, "Apply").await.contains("is ready"));
     assert!(mcp_json(root).contains("${ECHOES_MCP_ENV_TOKEN}") && mcp_json(root).contains("${ECHOES_MCP_ENV_MODE}"), "{}", mcp_json(root));
     assert_eq!((stored_secret("ECHOES_MCP_ENV_TOKEN").as_deref(), stored_secret("ECHOES_MCP_ENV_MODE").as_deref()), (Some("s3cret-token"), Some("debug")));
-    let e = run(&hub, &ctx(&sid, "c5", false), json!({"action": "save", "server": "other", "config": {"command": "x", "env": {"K": "********"}}})).await.unwrap_err();
+    let e = run(&hub, &ctx(&sid, "c5"), json!({"action": "save", "server": "other", "config": {"command": "x", "env": {"K": "********"}}})).await.unwrap_err();
     assert!(e.contains("stands for a stored value, and 'other' has none"), "{e}");
 
     // ── remove re-checks the entry, and Cancel keeps it ──────────────────
-    run(&hub, &ctx(&sid, "c6", false), json!({"action": "remove", "server": "echoes"})).await.unwrap();
+    run(&hub, &ctx(&sid, "c6"), json!({"action": "remove", "server": "echoes"})).await.unwrap();
     let row = card("c6").await;
     let edited = mcp_json(root).replace("\"enabled\": true", "\"enabled\": false");
     std::fs::write(root.join("config").join("mcp.json"), edited).unwrap();
     let text = answer(row, "Apply").await;
     assert!(text.contains("not applied: MCP server 'echoes' changed since this was proposed."), "{text}");
     assert!(mcp_json(root).contains("echoes"));
-    run(&hub, &ctx(&sid, "c7", false), json!({"action": "remove", "server": "echoes"})).await.unwrap();
+    run(&hub, &ctx(&sid, "c7"), json!({"action": "remove", "server": "echoes"})).await.unwrap();
     assert!(answer(card("c7").await, "Cancel").await.starts_with("The user cancelled the change"));
     assert!(mcp_json(root).contains("echoes"));
-    run(&hub, &ctx(&sid, "c8", false), json!({"action": "remove", "server": "echoes"})).await.unwrap();
+    run(&hub, &ctx(&sid, "c8"), json!({"action": "remove", "server": "echoes"})).await.unwrap();
     assert_eq!(answer(card("c8").await, "Apply").await, "The user applied the change. MCP server 'echoes' is removed and stopped.");
     assert!(!mcp_json(root).contains("echoes"));
     assert!(mcp_manager().get_status("echoes").is_none());
     assert_eq!(stored_secret("ECHOES_MCP_ENV_TOKEN"), None, "removing the server deletes its secrets");
-    assert_eq!(serde_json::to_string(&hub.definition_for(&ctx(&sid, "c9", false))).unwrap(), definition);
+    assert_eq!(serde_json::to_string(&hub.definition_for(&ctx(&sid, "c9"))).unwrap(), definition);
 }

@@ -198,7 +198,7 @@ async fn a_plan_submitted_in_an_agent_only_turn_goes_back_to_the_sender() {
     let sender = appv3_db::create_session(&pool, appv3_db::NewSession { workspace: "/r/app".into(), title: Some("Orders API".into()), ..Default::default() }).await.unwrap();
     let sender_id = appv3_db::codec::api_uuid(&sender.id);
     let sid = uuid::Uuid::now_v7();
-    appv3_db::create_session(&pool, appv3_db::NewSession { id: Some(sid), workspace: ws.clone(), interaction_mode: Some("plan".into()), ..Default::default() }).await.unwrap();
+    appv3_db::create_session(&pool, appv3_db::NewSession { id: Some(sid), workspace: ws.clone(), ..Default::default() }).await.unwrap();
     let sid = sid.to_string();
     appv3_agent::delegation::link(&pool, &sender_id, &sid, true).await.unwrap();
 

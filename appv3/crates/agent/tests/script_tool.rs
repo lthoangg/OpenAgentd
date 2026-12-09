@@ -1,7 +1,6 @@
 //! The `script` tool end to end: a mock model calls `script`, the script's
 //! nested calls run through the agent loop, and the model reads one result.
-//! Nested calls get the same Plan-mode and plugin-hook checks
-//! as direct calls, and a saved script runs again in a new session.
+//! Nested calls get the same plugin-hook checks as direct calls, and a saved script runs again in a new session.
 
 use appv3_agent::loader::ProviderFactory;
 use appv3_agent::plugins::{PluginCtx, ToolHooks, ToolPlugin};
@@ -134,12 +133,12 @@ impl Run {
     }
 }
 
-/// One turn in a new session on `ws` in `mode`: the model makes `calls`, then answers.
-async fn turn(name: &str, ws: &Path, mode: &str, calls: &[(&str, &str, &str)]) -> Run {
-    turn_with_tools(name, ws, mode, tools(), calls).await
+/// One turn in a new session on `ws`: the model makes `calls`, then answers.
+async fn turn(name: &str, ws: &Path, calls: &[(&str, &str, &str)]) -> Run {
+    turn_with_tools(name, ws, tools(), calls).await
 }
 
-async fn turn_with_tools(name: &str, ws: &Path, mode: &str, tool_list: Vec<ToolRef>, calls: &[(&str, &str, &str)]) -> Run {
+async fn turn_with_tools(name: &str, ws: &Path, tool_list: Vec<ToolRef>, calls: &[(&str, &str, &str)]) -> Run {
     let pool = appv3_db::create_pool(root().join(format!("{name}.db"))).await.unwrap();
     let turns: Vec<MockTurn> = vec![MockProvider::tool_calls(calls), MockProvider::text("Done.")];
     let provider = Arc::new(MockProvider::new(turns));
@@ -149,7 +148,7 @@ async fn turn_with_tools(name: &str, ws: &Path, mode: &str, tool_list: Vec<ToolR
     let agent = Agent::new(p, "code", "You are a test agent.", tool_list, Some("mock:mock".into()));
     let session = AgentSession::new(agent, None, Some(ws.display().to_string()), pool.clone(), factory, None);
     let id = uuid::Uuid::now_v7();
-    let new = appv3_db::NewSession { id: Some(id), workspace: ws.display().to_string(), interaction_mode: Some(mode.into()), ..Default::default() };
+    let new = appv3_db::NewSession { id: Some(id), workspace: ws.display().to_string(), ..Default::default() };
     appv3_db::create_session(&pool, new).await.unwrap();
     let sid = id.to_string();
     session.handle_user_message(UserMessage { content: "go".into(), session_id: sid.clone(), origin: "user".into(), ..Default::default() }).await.unwrap();
@@ -188,7 +187,7 @@ const counts = files.map((f, i) => [f, (texts[i].match(/TODO/g) || []).length]);
 console.log(`${files.length} files`);
 return counts;
 "#;
-    let run = turn("chain", &ws, "code", &[("s1", "script", &script(code))]).await;
+    let run = turn("chain", &ws, &[("s1", "script", &script(code))]).await;
     let text = run.result("s1");
     assert!(text.starts_with("calls (3, "), "{text}");
     assert!(text.contains("→ read src · "), "{text}");
@@ -208,7 +207,7 @@ async fn each_nested_call_tells_the_live_feed_it_ended_without_a_card_of_its_own
 await tools.read({ path: "src/a.txt" });
 await tools.read({ path: "src/b.txt" });
 "#;
-    let run = turn("nested-events", &ws, "code", &[("s1", "script", &script(code))]).await;
+    let run = turn("nested-events", &ws, &[("s1", "script", &script(code))]).await;
     assert!(!run.result("s1").contains("error:"), "{}", run.result("s1"));
     let nested: Vec<&Value> = run.events.iter().filter(|(e, _)| e == "nested_tool_end").map(|(_, d)| d).collect();
     assert_eq!(nested.len(), 2, "{:?}", run.events);
@@ -221,20 +220,6 @@ await tools.read({ path: "src/b.txt" });
     // The script keeps the only card: no tool_start or tool_end for the nested calls.
     let carded: Vec<&str> = run.events.iter().filter(|(e, _)| e == "tool_start" || e == "tool_end").map(|(_, d)| d["name"].as_str().unwrap_or_default()).collect();
     assert_eq!(carded, ["script", "script"], "{:?}", run.events);
-}
-
-#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn plan_mode_refuses_a_nested_call_exactly_as_a_direct_one() {
-    let ws = workspace("plan");
-    let code = r#"
-try { await tools.schedule({ action: "list" }); } catch (e) { console.log("schedule:", e.message); }
-console.log("read:", (await tools.read({ path: "src/b.txt" })).includes("TODO three"));
-"#;
-    let run = turn("plan", &ws, "plan", &[("s1", "script", &script(code)), ("d1", "schedule", r#"{"action":"list"}"#)]).await;
-    let direct = run.result("d1");
-    assert_eq!(direct, "Error: Tool 'schedule' is unavailable in Plan mode.");
-    let text = run.result("s1");
-    assert!(text.contains("schedule: Tool 'schedule' is unavailable in Plan mode.\nread: true"), "{text}");
 }
 
 /// A nested call by another case or prefix of a tool's name (`Read`,
@@ -252,7 +237,7 @@ try { await tools.grep({ pattern: "TODO", directory: "src" }); } catch (e) { con
 "#;
     let mut with_shell = tools();
     with_shell.push(Arc::new(appv3_tools::shell::ShellTool));
-    let run = turn_with_tools("nested-alias", &ws, "code", with_shell, &[("s1", "script", &script(code))]).await;
+    let run = turn_with_tools("nested-alias", &ws, with_shell, &[("s1", "script", &script(code))]).await;
     let text = run.result("s1");
     assert!(text.contains("read: true\nprefixed: true\n"), "{text}");
     assert!(text.contains("foreign: Tool 'Read' not found. Did you mean 'read'?"), "{text}");
@@ -270,7 +255,7 @@ console.log("hits:", hits.join("|"));
 "#;
     let mut with_shell = tools();
     with_shell.push(Arc::new(appv3_tools::shell::ShellTool));
-    let run = turn_with_tools("shell-search", &ws, "code", with_shell, &[("s1", "script", &script(code))]).await;
+    let run = turn_with_tools("shell-search", &ws, with_shell, &[("s1", "script", &script(code))]).await;
     let text = run.result("s1");
     assert!(text.contains("hits: src/b.txt:") && text.contains("TODO three"), "{text}");
 }
@@ -285,7 +270,7 @@ async fn plugin_hooks_see_and_can_block_nested_calls() {
 await tools.read({ path: "src/a.txt" });
 try { await tools.read({ path: "blocked.txt" }); } catch (e) { console.log(e.message); }
 "#;
-    let run = turn("hooks", &ws, "code", &[("hooked", "script", &script(code))]).await;
+    let run = turn("hooks", &ws, &[("hooked", "script", &script(code))]).await;
     let text = run.result("hooked");
     assert!(text.contains("blocked by the recorder plugin"), "{text}");
     let seen = rec.0.lock().unwrap().clone();
@@ -302,7 +287,7 @@ for (const t of ["script", "ask_human", "plan", "team"]) {
   try { await tools[t]({}); } catch (e) { console.log(e.message); }
 }
 "#;
-    let run = turn("refused", &ws, "code", &[("s1", "script", &script(code))]).await;
+    let run = turn("refused", &ws, &[("s1", "script", &script(code))]).await;
     let text = run.result("s1");
     for t in ["script", "ask_human", "plan", "team"] {
         assert!(text.contains(&format!("{t} cannot be called from a script")), "{t}: {text}");
@@ -317,7 +302,7 @@ const pattern = args.pattern ?? "TODO";
 const texts = await Promise.all(["src/a.txt", "src/b.txt"].map(path => tools.read({ path })));
 return texts.flatMap(t => t.split("\n")).filter(l => l.includes(pattern)).length;"#;
     let save = json!({ "description": "Count matches in src", "code": code, "save_as": "count-hits" }).to_string();
-    let run = turn("saved-1", &ws, "code", &[("s1", "script", &save)]).await;
+    let run = turn("saved-1", &ws, &[("s1", "script", &save)]).await;
     let text = run.result("s1");
     assert!(text.contains("output:\n3\nsaved as count-hits (.agents/scripts/count-hits.ts)"), "{text}");
     let file = std::fs::read_to_string(ws.join(".agents/scripts/count-hits.ts")).unwrap();
@@ -331,7 +316,6 @@ return texts.flatMap(t => t.split("\n")).filter(l => l.includes(pattern)).length
     let run = turn(
         "saved-2",
         &ws,
-        "code",
         &[
             ("l1", "script", r#"{"list": true}"#),
             ("p1", "script", r#"{"path": ".agents/scripts/count-hits.ts", "args": {"pattern": "three"}}"#),
@@ -351,7 +335,7 @@ return texts.flatMap(t => t.split("\n")).filter(l => l.includes(pattern)).length
 
     // A failed run with save_as saves nothing.
     let bad = json!({ "code": "throw new Error('nope')", "save_as": "broken" }).to_string();
-    let run = turn("saved-3", &ws, "code", &[("b1", "script", &bad)]).await;
+    let run = turn("saved-3", &ws, &[("b1", "script", &bad)]).await;
     assert!(run.result("b1").contains("not saved: the script failed"), "{}", run.result("b1"));
     assert!(!ws.join(".agents/scripts/broken.ts").exists());
 }
@@ -366,7 +350,7 @@ async fn any_workspace_file_the_agent_wrote_runs_by_path() {
         "import { fmt } from './lib/fmt';\nconst g = await tools.read({ path: 'src' });\nreturn fmt(g.split('\\n').filter(l => /\\.txt\\b/.test(l)).length);",
     )
     .unwrap();
-    let run = turn("by-path", &ws, "code", &[("p1", "script", r#"{"path": "tools/count.ts"}"#)]).await;
+    let run = turn("by-path", &ws, &[("p1", "script", r#"{"path": "tools/count.ts"}"#)]).await;
     let text = run.result("p1");
     assert!(text.contains("output:\n2 files"), "{text}");
 }
@@ -417,7 +401,7 @@ const shotJson = JSON.parse(await tools.screenshot({ n: 5 }));
 return { readText, shot: shotJson.shot };
 "#;
     let plain = r#"return (await tools.read({ path: "src/b.txt" })).trim();"#;
-    let run = turn_with_tools("images-forward", &ws, "code", list, &[("img", "script", &script(code)), ("txt", "script", &script(plain))]).await;
+    let run = turn_with_tools("images-forward", &ws, list, &[("img", "script", &script(code)), ("txt", "script", &script(plain))]).await;
 
     // Plain script stays text-only (no parts).
     assert!(run.parts("txt").is_none(), "non-image script should not attach parts");
@@ -447,7 +431,7 @@ for (let i = 1; i <= 12; i++) {
 }
 return "captured 12";
 "#;
-    let run = turn_with_tools("images-cap", &ws, "code", list, &[("cap", "script", &script(code))]).await;
+    let run = turn_with_tools("images-cap", &ws, list, &[("cap", "script", &script(code))]).await;
     let text = run.result("cap");
     assert!(text.contains("captured 12"), "{text}");
     assert!(text.contains("[10 of 12 images attached; 2 earlier omitted]"), "{text}");
@@ -468,7 +452,7 @@ await Promise.all([
   tools.screenshot({ n: 2, delay_ms: 0 }),
 ]);
 "#;
-    let run = turn_with_tools("images-parallel", &ws, "code", list, &[("par", "script", &script(code))]).await;
+    let run = turn_with_tools("images-parallel", &ws, list, &[("par", "script", &script(code))]).await;
     let text = run.result("par");
     assert!(text.contains("output:\n[2 images attached]"), "{text}");
     assert!(!text.contains("(nothing logged or returned)"), "{text}");
@@ -486,7 +470,7 @@ async fn offloaded_script_result_updates_parts_text_and_keeps_images() {
 await tools.screenshot({ n: 3 });
 return "x".repeat(42000);
 "#;
-    let run = turn_with_tools("images-offload", &ws, "code", list, &[("off", "script", &script(code))]).await;
+    let run = turn_with_tools("images-offload", &ws, list, &[("off", "script", &script(code))]).await;
     let text = run.result("off");
     assert!(text.starts_with("[Tool result offloaded"), "{text}");
     let parts = run.parts("off").expect("offloaded script keeps image parts");
@@ -511,7 +495,7 @@ async fn file_tools_reach_the_app_state_and_print_stored_keys_masked() {
     let read_creds = json!({ "path": creds.display().to_string() }).to_string();
     let read_data = json!({ "path": data_file.display().to_string() }).to_string();
     let cat_creds = json!({ "command": format!("cat '{}'", creds.display()) }).to_string();
-    let run = turn_with_tools("no-denylist", &ws, "code", list, &[("r1", "read", &read_creds), ("r2", "read", &read_data), ("c1", "shell", &cat_creds)]).await;
+    let run = turn_with_tools("no-denylist", &ws, list, &[("r1", "read", &read_creds), ("r2", "read", &read_data), ("c1", "shell", &cat_creds)]).await;
     for id in ["r1", "c1"] {
         let text = run.result(id);
         assert!(text.contains("[secret NO_DENY_TEST_KEY]") && !text.contains("no_deny_mask_val_5521"), "{id}: {text}");
@@ -529,7 +513,7 @@ async fn multimodal_script_masks_stored_secrets_in_parts_text() {
 await tools.screenshot({ n: 2 });
 return "token=script_img_mask_val_9182";
 "#;
-    let run = turn_with_tools("images-mask", &ws, "code", list, &[("msk", "script", &script(code))]).await;
+    let run = turn_with_tools("images-mask", &ws, list, &[("msk", "script", &script(code))]).await;
     let text = run.result("msk");
     assert!(text.contains("token=[secret SCRIPT_IMG_TEST_KEY]"), "{text}");
     assert!(!text.contains("script_img_mask_val_9182"), "{text}");

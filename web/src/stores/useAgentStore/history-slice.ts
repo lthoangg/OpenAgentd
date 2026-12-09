@@ -243,7 +243,6 @@ export const createHistorySlice: StateCreator<
       // Metadata the delta carries authoritatively.
       draft.sessionTitle = delta.lead.title ?? draft.sessionTitle
       draft.sessionSentFrom = delta.lead.sent_from ?? draft.sessionSentFrom
-      draft.sessionInteractionMode = delta.lead.interaction_mode ?? draft.sessionInteractionMode
       if (!settingsMovedSince(draft.runSettingsState, settingsSeq)) {
         draft.sessionModel = delta.lead.model ?? draft.sessionModel
         draft.sessionThinkingLevel = delta.lead.thinking_level ?? draft.sessionThinkingLevel

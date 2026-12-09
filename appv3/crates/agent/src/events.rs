@@ -323,11 +323,6 @@ pub fn plan_review_asked(question_id: &str, session_id: &str, tool_call_id: &str
     }))
 }
 
-/// The session's Plan/Code mode changed.
-pub fn interaction_mode(agent: &str, mode: &str) -> Envelope {
-    Envelope::typed(json!({"type": "interaction_mode", "agent": agent, "interaction_mode": mode}))
-}
-
 pub fn question_dismissed(question_id: &str, session_id: &str, reason: &str) -> Envelope {
     Envelope::typed(json!({
         "type": "question_dismissed", "question_id": question_id, "session_id": session_id,
@@ -399,7 +394,6 @@ mod tests {
             question_asked("q", "s", "c", &[]),
             question_answered("q", "s", &json!({})),
             plan_review_asked("q", "s", "c", &[], 1),
-            interaction_mode("a", "code"),
             question_dismissed("q", "s", "dismissed"),
             summarization_start("a", false),
             summarization_content("a", "t"),

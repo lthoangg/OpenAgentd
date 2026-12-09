@@ -336,7 +336,7 @@ describe("sendMessage: queue behaviour", () => {
     mockPostAgentChat.mockImplementationOnce(queuedAs("pm-held"))
     leadWorking()
     await useAgentStore.getState().sendMessage("then deploy @a.ts", undefined, { workspace: "/repo/a", mentions: ["a.ts"], holdUntilTurnEnd: true })
-    expect(mockPostAgentChat.mock.calls[0][12]).toBe(true)
+    expect(mockPostAgentChat.mock.calls[0][11]).toBe(true)
     const [pending] = useAgentStore.getState()._pendingMessages
     expect([pending.id, pending.heldUntilTurnEnd, pending.mentions]).toEqual(["pm-held", true, ["a.ts"]])
   })
@@ -345,7 +345,7 @@ describe("sendMessage: queue behaviour", () => {
     mockPostAgentChat.mockImplementationOnce(queuedAs("pm-steer"))
     leadWorking()
     await useAgentStore.getState().sendMessage("steer", undefined, { workspace: "/repo/a" })
-    expect(mockPostAgentChat.mock.calls[0][12]).toBe(false)
+    expect(mockPostAgentChat.mock.calls[0][11]).toBe(false)
     expect(useAgentStore.getState()._pendingMessages[0].heldUntilTurnEnd).toBeUndefined()
   })
 

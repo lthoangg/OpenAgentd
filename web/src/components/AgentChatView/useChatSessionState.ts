@@ -29,8 +29,6 @@ export function useChatSessionState() {
         leadName: s.leadName,
         sessionTitle: s.sessionTitle,
         sessionSentFrom: s.sessionSentFrom,
-        sessionInteractionMode: s.sessionInteractionMode,
-        sessionPendingInteractionMode: s.sessionPendingInteractionMode,
         sessionModel: s.sessionModel,
         sessionFastMode: s.sessionFastMode,
 

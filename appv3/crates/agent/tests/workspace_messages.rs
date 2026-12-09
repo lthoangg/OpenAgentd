@@ -238,7 +238,6 @@ async fn send_reply_retry_and_guards() {
     let out = text(tool.run(&c, args).await.expect("a follow-up with every field set is accepted"));
     assert_eq!(out, "Message delivered to agent#1; it is working on it. No report will come back (reply=false).");
     wait_turn(&infra_ws, &infra_sid).await;
-    assert_eq!(appv3_db::get_session(&pool, &infra_sid).await.unwrap().unwrap().interaction_mode, "code");
     assert_eq!(link(infra_sid.clone()).await.as_deref(), Some(app_sid.as_str()), "a follow-up keeps the link");
     let e = wm::send(&pool, send("app", "x", Some(infra_sid.clone()), false)).await.unwrap_err();
     assert!(e.contains("belongs to workspace"), "{e}");

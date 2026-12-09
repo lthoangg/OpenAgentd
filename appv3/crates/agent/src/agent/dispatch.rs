@@ -1,10 +1,8 @@
-//! Running one tool call: hooks, Plan-mode and unattended refusals, plugin
-//! wrappers, credential masking, OTEL spans, and the nested calls of `script`.
+//! Running one tool call: hooks, unattended refusals, plugin wrappers,
+//! credential masking, OTEL spans, and the nested calls of `script`.
 
 use super::{opens_confirm, round3, Agent, ToolRunResult, Unattended, ASK_HUMAN, SCRIPT};
 use crate::hooks::{HookRef, RunContext, SharedMeta, ToolCallScope};
-use crate::interaction_mode::tool_allowed_in_mode;
-use crate::interaction_mode::InteractionMode;
 use appv3_providers::{ContentBlock, ToolCall};
 use appv3_tools::{Suspension, ToolContext, ToolSet};
 use serde_json::Value;
@@ -134,10 +132,7 @@ impl Agent {
             }));
         }
         let live_mask = crate::tool_mask::LiveMask::wrap(&mut scope.output); // stored credentials never leave a call
-        let (mode, unattended) = {
-            let m = meta.lock().unwrap();
-            (InteractionMode::of_run(&m), Unattended::of(&m))
-        };
+        let unattended = Unattended::of(&meta.lock().unwrap());
         let exec = |call: ToolCall| {
             let mut tctx = base.clone();
             tctx.tool_call_id = call.id.clone();
@@ -147,9 +142,6 @@ impl Agent {
             async move {
                 if let Some(refusal) = refusal {
                     return Ok((refusal, (None, None)));
-                }
-                if !tool_allowed_in_mode(mode, &call.function.name) {
-                    return Ok((format!("Error: Tool '{}' is unavailable in Plan mode.", call.function.name), (None, None)));
                 }
                 let out = if call.function.name == SCRIPT {
                     // The script's nested calls come back through this loop.
@@ -203,7 +195,7 @@ impl Agent {
     }
 
     /// Runs the nested calls of `script` call `parent_id` like direct calls
-    /// (Plan mode, unattended refusals, plugin hooks, OTEL spans), with the
+    /// (unattended refusals, plugin hooks, OTEL spans), with the
     /// hooks that suit a nested call: no transcript rows, no offloading.
     fn nested_runner(&self, ctx: &RunContext, meta: &SharedMeta, hooks: &[HookRef], tools: &ToolSet, base: &ToolContext, parent_id: &str) -> crate::tools::script::NestedCallFn {
         struct Env {
@@ -240,7 +232,7 @@ impl Agent {
                 let id = format!("{}.{n}", env.parent);
                 let raw = args.to_string();
                 // A plain alias (`Read` for `read`) runs that tool, as a direct
-                // call does, before Plan mode, hooks or plugins see the name.
+                // call does, before hooks or plugins see the name.
                 let name = match appv3_tools::resolve_tool_alias(&env.tools, &name, &raw) {
                     Some(to) => {
                         tracing::info!("tool_alias_resolved agent={} from={} to={} id={} nested=true", env.agent.name, name, to, id);

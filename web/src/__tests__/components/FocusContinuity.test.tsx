@@ -60,7 +60,7 @@ describe('stranded focus guard', () => {
 
 describe('composer keeps focus', () => {
   it('keeps every composer action in Tab order', () => {
-    render(<InputComposer onSubmit={() => {}} onInteractionModeChange={() => {}} interactionMode="code" />)
+    render(<InputComposer onSubmit={() => {}} deck={<button type="button">Run chip</button>} />)
     expect(screen.queryByRole('toolbar')).toBeNull()
     const enabled = screen.getAllByRole('button').filter((el) => !(el as HTMLButtonElement).disabled)
     expect(enabled.length).toBeGreaterThan(1)

@@ -15,7 +15,7 @@ export const MARKER = "zebra-quartz-marker"
 
 async function chat(fields) {
   const form = new FormData()
-  for (const [k, v] of Object.entries({ workspace: WORKSPACE, interaction_mode: "code", ...fields })) form.set(k, v)
+  for (const [k, v] of Object.entries({ workspace: WORKSPACE, ...fields })) form.set(k, v)
   const res = await fetch(`${API}/agent/chat`, { method: "POST", body: form })
   const text = await res.text()
   if (!res.ok) throw new Error(`chat answered ${res.status}: ${text.slice(0, 300)}`)

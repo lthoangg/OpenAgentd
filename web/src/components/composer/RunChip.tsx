@@ -10,19 +10,15 @@
  * and keeps its end (``…sonnet-4-6``), since models differ at the end; a
  * phone shows that end alone. Under 520px the chip stacks into two lines
  * (model, then level and account). Desktop and tablet open the picker as a
- * popover over the chip, phones as a bottom sheet. The sheet is the phone's
- * one place for how a message runs: model, thinking and, under them, the
- * Build / Plan mode (gallery page 5); the deck's mode chip still flips it.
+ * popover over the chip, phones as a bottom sheet.
  */
 import { useLayoutEffect, useRef } from 'react'
 import { ChevronDown } from 'lucide-react'
 
-import type { SessionInteractionMode } from '@/api/types'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
 import type { SheetDetent } from '@/components/ui/_sheet'
 import { ModelPart, splitModelTail } from '@/components/ui/model-name'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { SegmentedControl } from '@/components/ui/segmented-control'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useIsPhone } from '@/hooks/use-is-phone'
 import { useIsMobile } from '@/hooks/use-mobile'
@@ -54,21 +50,7 @@ function composerInput(): HTMLElement | null {
   return null
 }
 
-/** The session's Build / Plan mode, for the phone sheet; absent where nothing sets it. */
-export interface RunChipMode {
-  value: SessionInteractionMode
-  /** A switch queued behind the running turn. */
-  pending: boolean
-  disabled: boolean
-  onChange: (mode: SessionInteractionMode) => void
-}
-
-const MODE_OPTIONS: { value: SessionInteractionMode; label: string }[] = [
-  { value: 'code', label: 'Build' },
-  { value: 'plan', label: 'Plan' },
-]
-
-export function RunChip({ settings, disabled = false, mode }: { settings: RunSettings; disabled?: boolean; mode?: RunChipMode }) {
+export function RunChip({ settings, disabled = false }: { settings: RunSettings; disabled?: boolean }) {
   const isMobile = useIsMobile()
   // A phone's deck has room for the model's name only: its distinguishing end
   // (``sonnet-4-6``), at 15px, truncating last. The picker and the label have
@@ -78,7 +60,7 @@ export function RunChip({ settings, disabled = false, mode }: { settings: RunSet
   const open = useUIStore((s) => isOverlayOpen(s, 'runPicker'))
   const focus = useUIStore((s) => runPickerFocusOf(s.uiOverlay))
   // Focus goes back where it was when the picker opened: the message box
-  // after ⌘. (so ⇧Tab flips Build/Plan again), the chip when the keyboard
+  // after ⌘., the chip when the keyboard
   // reached it first. Opened by a click (focus on the page), the message box.
   const returnTo = useRef<HTMLElement | null>(null)
   useLayoutEffect(() => {
@@ -162,17 +144,9 @@ export function RunChip({ settings, disabled = false, mode }: { settings: RunSet
     return (
       <>
         {chip}
-        <BottomSheet open={open} onClose={() => setOpen(false)} label={mode ? 'Model, thinking and mode' : 'Model and thinking'} detents={SHEET_DETENTS}>
+        <BottomSheet open={open} onClose={() => setOpen(false)} label="Model and thinking" detents={SHEET_DETENTS}>
           <div className="px-3 pb-3">
             <RunPicker settings={settings} focus={focus} onDone={() => setOpen(false)} touch />
-            {mode && (
-              // Headed as the picker's groups (Thinking, Account), on their inset.
-              <section aria-labelledby="run-sheet-mode" className="mt-3 flex flex-col gap-2 border-t border-(--color-border-subtle) pt-3">
-                <h3 id="run-sheet-mode" className="px-3 text-meta text-(--color-text-subtle)">Mode</h3>
-                <SegmentedControl label="Mode" value={mode.value} onChange={mode.onChange} options={MODE_OPTIONS} disabled={mode.disabled} fill />
-                {mode.pending && <p className="px-3 text-meta text-(--color-text-muted)">Applies when the current turn finishes</p>}
-              </section>
-            )}
           </div>
         </BottomSheet>
       </>

@@ -162,7 +162,7 @@ declare module "openagentd" {
     description: string;
     /** JSON Schema of type "object"; give every property a description. */
     input: Record<string, any>;
-    /** True when the tool only reads, so it can run in Plan mode. */
+    /** True when the tool only reads (shown in `mcp` search results). */
     readOnly?: boolean;
     /** Throw to report a failure: the error message becomes the tool result. */
     run(args: A, ctx: ToolContext): string | ToolContentBlock[] | ToolRichResult | Promise<string | ToolContentBlock[] | ToolRichResult>;

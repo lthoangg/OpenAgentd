@@ -16,25 +16,7 @@ beforeEach(() => {
     sessionRun: runOf(true),
     failureSlots: NO_FAILURES,
     setupRequired: null,
-    sessionInteractionMode: "code",
-    sessionPendingInteractionMode: "plan",
     cacheInvalidations: [],
-  })
-})
-
-describe("interaction_mode", () => {
-  it("adopts a queued switch once it lands and clears the pending marker", () => {
-    useAgentStore.getState()._handleSSEEvent("interaction_mode", { interaction_mode: "plan" })
-    const s = useAgentStore.getState()
-    expect(s.sessionInteractionMode).toBe("plan")
-    expect(s.sessionPendingInteractionMode).toBeNull()
-  })
-
-  it("ignores a mode it does not know", () => {
-    useAgentStore.getState()._handleSSEEvent("interaction_mode", { interaction_mode: "review" })
-    const s = useAgentStore.getState()
-    expect(s.sessionInteractionMode).toBe("code")
-    expect(s.sessionPendingInteractionMode).toBe("plan")
   })
 })
 

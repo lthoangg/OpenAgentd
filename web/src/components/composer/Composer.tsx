@@ -31,7 +31,7 @@ import { useComposerKeyboardSwipe } from '@/hooks/use-composer-keyboard-swipe'
 import { useReducedMotion } from '@/hooks/useReducedMotion'
 import { DURATIONS_S, EASINGS } from '@/lib/motion'
 import { useToggleTween } from '@/hooks/useToggleTween'
-import type { AgentCapabilities, SessionInteractionMode } from '@/api/types'
+import type { AgentCapabilities } from '@/api/types'
 import type { DesignFeedback } from '@/lib/design-feedback'
 import type { PlanCommentsBlock } from '../PlanReview/plan-comments-block'
 
@@ -66,10 +66,6 @@ export interface ComposerProps {
   placeholder?: string
   autoFocus?: boolean
   capabilities?: AgentCapabilities
-  interactionMode?: SessionInteractionMode
-  interactionModePending?: boolean
-  onInteractionModeChange?: (mode: SessionInteractionMode) => void
-  interactionModeDisabled?: boolean
   revertedCount?: number
   revertedMessages?: Array<{ role: string; content: string }>
   /** The undo left the files as they were; the notice says so. */
@@ -84,7 +80,7 @@ export interface ComposerProps {
   onValueChange?: (value: string) => void
   /** The run deck's "+" control. */
   renderPlus?: (actions: ComposerActions) => ReactNode
-  /** Run deck controls: the model chip (right of the mode, before Send). */
+  /** Run deck controls: the model chip (before Send). */
   deck?: ReactNode
   deckEnd?: ReactNode
   /** In the tray above the box: the side-question panel or its chip. */

@@ -627,7 +627,7 @@ mod tests {
     /// request, and sessions were retitled after it ("… Session Plan r9").
     #[test]
     fn a_summary_retitle_uses_what_the_user_wrote_not_the_summary_quote() {
-        let summary = "## Goal\n- Ship the billing export\n\n## Latest User Request\n> (Plan approved; Code mode) Implement the plan in `.agents/plans/x.md`\n- Status: in progress\n\n## Progress\n- started";
+        let summary = "## Goal\n- Ship the billing export\n\n## Latest User Request\n> (Plan approved) Implement the plan in `.agents/plans/x.md`\n- Status: in progress\n\n## Progress\n- started";
         let input = summary_title_input(summary, Some("add a CSV export\nand test it"));
         assert_eq!(input, "## Goal\n- Ship the billing export\n\n## Latest User Request\n> add a CSV export\n> and test it");
         // A prose (chat) summary keeps its head as the goal.
@@ -650,7 +650,7 @@ mod tests {
         let mut extra = serde_json::Map::new();
         extra.insert("sent_from".into(), json!({"session_id": "s1", "workspace": "/r/app", "workspace_name": "app", "reply": true}));
         sent.meta_mut().extra = Some(extra);
-        let mut note = ChatMessage::user("<interaction_mode>\n## Plan mode\n</interaction_mode>");
+        let mut note = ChatMessage::user("<plan_updated path=\"p.md\" revision=\"2\">\n# P\n</plan_updated>");
         let mut extra = serde_json::Map::new();
         extra.insert("hidden_from_user".into(), json!(true));
         note.meta_mut().extra = Some(extra);

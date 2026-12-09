@@ -283,8 +283,8 @@ fn workspace_message_header(extra: &serde_json::Map<String, Value>) -> Option<St
 }
 
 /// Whether `m` is a prompt the user wrote, as opposed to a user-role message
-/// the runtime or another agent added: a hidden note (Plan/Code mode, plan
-/// edits, goal rules, a cut-off notice), a goal turn's reminder, an
+/// the runtime or another agent added: a hidden note (plan edits, goal
+/// rules, a cut-off notice), a goal turn's reminder, an
 /// @-mention's context, or a subagent's or workspace reply. A request from
 /// another workspace's agent counts: it is what that session was started
 /// for. Matches the database's `PROMPT` and the web's `isPromptMessage`.

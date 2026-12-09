@@ -38,7 +38,7 @@ and replies in the chat.
 
 ## How to get to it (user POV)
 
-- Ask for a plan (Plan mode). Desktop: the Plan tab opens in the canvas
+- Ask for a plan ("write a plan with the plan tool and submit it"). Desktop: the Plan tab opens in the canvas
   by itself, once the plan has loaded. Phone: tap **Open plan** on the
   "Needs you · plan rev N" strip above the chat box.
 

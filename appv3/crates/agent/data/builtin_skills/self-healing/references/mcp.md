@@ -2,8 +2,8 @@
 
 MCP servers are global: the agent the user chats with has one `mcp` tool for all of them.
 `action='search'` finds a server's tools and returns their input schemas;
-`action='call'` runs one by `server`, `tool` and `arguments`. In Plan mode only
-tools the server marks `readOnlyHint: true` can be called. Agents started with
+`action='call'` runs one by `server`, `tool` and `arguments`; search results
+mark the tools the server declares `readOnlyHint: true`. Agents started with
 `team` have the same `mcp` tool.
 
 The app calls an MCP server a connector: the user sees them under Settings →
@@ -13,7 +13,7 @@ Connectors and in the message box's "+" menu. Use that word with the user.
 
 `mcp(action='servers')` lists every added server with its state (`ready`,
 `starting`, `error`, `auth_required`, disabled), its error, its tools, and its
-config. Secrets show as `********`. It works in Plan mode too. Use it instead
+config. Secrets show as `********`. Use it instead
 of reading `mcp.json` or calling the API: only it knows each server's state.
 
 `status` narrows it: `['active']` (enabled servers, whatever their state),

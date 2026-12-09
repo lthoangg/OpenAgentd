@@ -29,8 +29,8 @@ directories).
   skills reach **new sessions**; MCP servers and tools are usable at once.
 - Plugin tools are not in the tool list. Agents reach them through the `mcp`
   tool with the plugin's name as the server: `action: "search"` finds them and
-  returns their schemas, `action: "call"` runs one. In Plan mode only tools
-  marked `readOnly` run. An MCP server in the user's `mcp.json` with the
+  returns their schemas, `action: "call"` runs one; search results mark the
+  tools declared `readOnly`. An MCP server in the user's `mcp.json` with the
   plugin's name hides its tools; pick plugin names that do not clash.
 - Plugin MCP servers are managed by their plugin: the `mcp` tool cannot change
   or remove them, and they go on and off with the plugin. One that asks for
@@ -87,7 +87,7 @@ export default {
     defineTool({
       name: "draft_release_notes",           // mcp call: server changelog-tools, tool draft_release_notes
       description: "Draft release notes from PRs merged since a tag",
-      readOnly: true,                        // allowed in Plan mode
+      readOnly: true,                        // it only reads
       input: {
         type: "object",
         properties: { since: { type: "string", description: "Tag to start from, e.g. v1.2.0" } },

@@ -9,7 +9,6 @@
 //! `type`, which checks it against the current state first. The model never
 //! sees an "apply" step it could take on its own.
 
-use crate::interaction_mode::InteractionMode;
 use appv3_db::{self as db, DbPool, PendingQuestion};
 use appv3_tools::{Suspension, ToolContext, ToolError, ToolOutput, ToolResult};
 use futures::future::BoxFuture;
@@ -91,9 +90,6 @@ pub fn payload(p: &Proposal) -> Value {
 /// Open the card for `proposal` and pause the turn. `pool` falls back to
 /// the agent manager's.
 pub async fn ask(ctx: &ToolContext, pool: Option<&DbPool>, tool_name: &str, proposal: Proposal) -> ToolResult {
-    if InteractionMode::of_call(ctx) == InteractionMode::Plan {
-        return Err(ToolError::Execution("Changes are unavailable in Plan mode; describe the change in the plan instead.".into()));
-    }
     let pool = match pool.cloned().or_else(crate::manager::try_pool) {
         Some(p) => p,
         None => return Err(ToolError::Execution("This change needs the user's confirmation, and there is no session to ask in.".into())),
@@ -160,7 +156,7 @@ pub async fn answer(pool: &DbPool, session_id: &str, question_id: &str, answers:
     let Some(row) = db::get_question(pool, question_id).await?.filter(|r| crate::question::QuestionState::of(r).is_pending()) else { return Ok(None) };
     let decision = decision(answers);
     let applied = match decision {
-        Decision::Apply => Some(apply(pool, session_id, &row).await),
+        Decision::Apply => Some(apply(pool, &row).await),
         Decision::Cancel(_) => None,
     };
     let text = result_text(&decision, applied.as_ref());
@@ -172,11 +168,7 @@ pub async fn answer(pool: &DbPool, session_id: &str, question_id: &str, answers:
     Ok(Some(text))
 }
 
-async fn apply(pool: &DbPool, session_id: &str, row: &PendingQuestion) -> Result<String, String> {
-    // The session may have switched to Plan mode while the card was open.
-    if db::get_session(pool, session_id).await.ok().flatten().is_some_and(|s| InteractionMode::parse(&s.interaction_mode) == InteractionMode::Plan) {
-        return Err("the session is in Plan mode now.".into());
-    }
+async fn apply(pool: &DbPool, row: &PendingQuestion) -> Result<String, String> {
     let change = change_of(row).ok_or("the card holds no change.")?;
     let ty = change["type"].as_str().unwrap_or_default().to_string();
     let f = applier(&ty).ok_or_else(|| format!("no way to apply a '{ty}' change."))?;

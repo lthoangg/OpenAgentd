@@ -34,11 +34,9 @@ for line in sys.stdin:
     assert!(c.list_tools().await.is_err());
 }
 
-/// The `mcp` tool over `m`, and a Plan-mode context that denies paths
-/// outside `dir`.
-fn plan_hub(m: &Arc<McpManager>, dir: &std::path::Path) -> (hub::McpHubTool, appv3_tools::ToolContext) {
-    let mut meta = serde_json::Map::new();
-    meta.insert("interaction_mode".into(), json!("plan"));
+/// The `mcp` tool over `m`, and a context that denies paths outside `dir`.
+fn hub_in(m: &Arc<McpManager>, dir: &std::path::Path) -> (hub::McpHubTool, appv3_tools::ToolContext) {
+    let meta = serde_json::Map::new();
     let ctx = appv3_tools::ToolContext {
         session_id: None,
         agent_name: "t".into(),
@@ -91,11 +89,10 @@ for line in sys.stdin:
     m.wait_until_ready(Duration::from_secs(20)).await;
     assert_eq!(m.get_status("echoes").unwrap().state.as_str(), "ready");
 
-    let (hub, ctx) = plan_hub(&m, d.path());
+    let (hub, ctx) = hub_in(&m, d.path());
     use appv3_tools::Tool;
     let found = text(hub.run(&ctx, json!({"action": "search", "query": "echo"})).await);
     assert!(found.contains(r#""server":"echoes","tool":"echo","read_only":true"#), "{found}");
-    // Read-only, so Plan mode may call it.
     let got = text(hub.run(&ctx, json!({"action": "call", "server": "echoes", "tool": "echo", "arguments": {"x": "hi"}})).await);
     assert_eq!(got, "got hi");
     m.stop_all().await;
@@ -261,7 +258,7 @@ async fn a_plugin_server_runs_live_and_the_mcp_tool_reaches_it_by_its_full_name(
     assert_eq!((st.state.as_str(), st.plugin.as_deref()), ("ready", Some("changelog-tools")), "{st:?}");
     assert_eq!(st.tool_names, ["changelog-tools/github_where"]);
 
-    let (hub, ctx) = plan_hub(&m, d.path());
+    let (hub, ctx) = hub_in(&m, d.path());
     use appv3_tools::Tool;
     let found = text(hub.run(&ctx, json!({"action": "search", "server": "changelog-tools/github"})).await);
     assert!(found.contains(r#""server":"changelog-tools/github","tool":"where","read_only":true"#), "{found}");

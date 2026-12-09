@@ -43,9 +43,8 @@ def req(method: str, path: str, body: dict | None = None) -> dict:
         return {}
 
 
-def chat(workspace: str, message: str, mode: str = "code", thinking: str | None = None) -> str:
+def chat(workspace: str, message: str, thinking: str | None = None) -> str:
     args = ["curl", "-sf", "-X", "POST", f"{API}/agent/chat", "-F", f"workspace={workspace}", "-F", f"message={message}"]
-    args += ["-F", f"interaction_mode={mode}"]
     if thinking:
         args += ["-F", f"thinking_level={thinking}"]
     out = subprocess.run(args, check=True, capture_output=True, text=True).stdout
@@ -123,10 +122,9 @@ def stage_all() -> dict[str, str]:
     )
     sessions["plan"] = chat(
         LINKLY,
-        "Links disappear whenever the server restarts. Plan moving storage from the in-memory LinkStore to SQLite "
-        "with bun:sqlite, keeping the LinkStore API so server.ts barely changes. Cover the schema, counting visits "
-        "atomically, and tests.",
-        mode="plan",
+        "Links disappear whenever the server restarts. Write a plan with the plan tool and submit it for my review, "
+        "changing no files yet: move storage from the in-memory LinkStore to SQLite with bun:sqlite, keeping the "
+        "LinkStore API so server.ts barely changes. Cover the schema, counting visits atomically, and tests.",
     )
     wait({k: v for k, v in sessions.items() if k != "hero"}, needs_report=("audit",))
     messages = req("GET", f"/agent/{sessions['audit']}/history")["lead"]["messages"]

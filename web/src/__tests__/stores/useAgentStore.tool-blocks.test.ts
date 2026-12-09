@@ -203,7 +203,6 @@ describe("useAgentStore — tool blocks of known and unknown tools, and what a f
     })
 
     it("does not refetch the plan when a turn ends", () => {
-      useAgentStore.setState({ sessionInteractionMode: "plan" })
       useAgentStore.getState()._handleSSEEvent("done", {})
       expect(useAgentStore.getState().cacheInvalidations).toEqual([
         { kind: "session_running", sessionId: "sess-123", running: false },

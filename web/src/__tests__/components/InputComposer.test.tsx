@@ -625,80 +625,22 @@ describe("InputComposer — plan comments chip", () => {
 })
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Interaction mode
+// Tab
 // ─────────────────────────────────────────────────────────────────────────────
-describe("InputComposer — interaction mode", () => {
-  it("shows the mode control on the run deck, always", () => {
-    render(
-      <InputComposer
-        interactionMode="code"
-        onInteractionModeChange={() => {}}
-        onSubmit={() => {}}
-      />,
-    )
-    const deck = document.querySelector("[data-run-deck]") as HTMLElement
-    expect(deck.contains(screen.getByRole("button", { name: "Build. Switch to Plan" }))).toBe(true)
-  })
-
-  it("flips modes with Shift+Tab when empty and when containing a draft", async () => {
+describe("InputComposer — Tab", () => {
+  it("lets plain Tab and Shift+Tab move focus on, keeping the draft", async () => {
     const user = userEvent.setup()
-    const onInteractionModeChange = mock(() => {})
-    render(
-      <InputComposer
-        interactionMode="code"
-        onInteractionModeChange={onInteractionModeChange}
-        onSubmit={() => {}}
-      />,
-    )
-
-    const textarea = screen.getByLabelText("Message input")
-    await user.click(textarea)
-    await user.keyboard("{Shift>}{Tab}{/Shift}")
-    expect(onInteractionModeChange).toHaveBeenCalledWith("plan")
-    expect(document.activeElement).toBe(textarea)
-
-    await user.type(textarea, "Keep this draft")
-    await user.keyboard("{Shift>}{Tab}{/Shift}")
-    expect(onInteractionModeChange).toHaveBeenCalledTimes(2)
-    expect((textarea as HTMLTextAreaElement).value).toBe("Keep this draft")
-  })
-
-  it("does not flip modes on Shift+Tab when interactionModeDisabled is true", async () => {
-    const user = userEvent.setup()
-    const onInteractionModeChange = mock(() => {})
-    render(
-      <InputComposer
-        interactionMode="code"
-        interactionModeDisabled
-        onInteractionModeChange={onInteractionModeChange}
-        onSubmit={() => {}}
-      />,
-    )
-
-    const textarea = screen.getByLabelText("Message input")
-    await user.click(textarea)
-    await user.type(textarea, "Draft message")
-    await user.keyboard("{Shift>}{Tab}{/Shift}")
-    expect(onInteractionModeChange).not.toHaveBeenCalled()
-  })
-
-  it("lets plain Tab move focus on, without touching the mode", async () => {
-    const user = userEvent.setup()
-    const onInteractionModeChange = mock(() => {})
-    render(
-      <InputComposer
-        interactionMode="code"
-        onInteractionModeChange={onInteractionModeChange}
-        onSubmit={() => {}}
-      />,
-    )
+    render(<InputComposer onSubmit={() => {}} />)
 
     const textarea = screen.getByLabelText("Message input")
     await user.click(textarea)
     await user.type(textarea, "Draft message")
     await user.keyboard("{Tab}")
-    expect(onInteractionModeChange).not.toHaveBeenCalled()
     expect(document.activeElement).not.toBe(textarea)
+    await user.click(textarea)
+    await user.keyboard("{Shift>}{Tab}{/Shift}")
+    expect(document.activeElement).not.toBe(textarea)
+    expect((textarea as HTMLTextAreaElement).value).toBe("Draft message")
   })
 })
 
@@ -714,19 +656,17 @@ describe("InputComposer — run deck", () => {
     expect(screen.queryByRole("button", { name: "Expand input bar" })).toBeNull()
   })
 
-  it("puts + and the mode on the left, context and model on the right, then Send", () => {
+  it("puts + on the left, context and model on the right, then Send", () => {
     render(
       <InputComposer
         onSubmit={() => {}}
-        interactionMode="code"
-        onInteractionModeChange={() => {}}
         deck={<button type="button">Run chip</button>}
         deckEnd={<button type="button">Context</button>}
       />,
     )
     const deck = document.querySelector("[data-run-deck]") as HTMLElement
     const names = Array.from(deck.querySelectorAll("button")).map((b) => b.getAttribute("aria-label") ?? b.textContent)
-    expect(names).toEqual(["Attach file", "Build. Switch to Plan", "Context", "Run chip", "Send message"])
+    expect(names).toEqual(["Attach file", "Context", "Run chip", "Send message"])
   })
 
   it("hands the + control actions that start a mention at the caret", async () => {
@@ -769,7 +709,7 @@ describe("InputComposer — run deck", () => {
   })
 
   it("draws no border on the deck controls: only the composer field has one", () => {
-    render(<InputComposer onSubmit={() => {}} interactionMode="code" onInteractionModeChange={() => {}} />)
+    render(<InputComposer onSubmit={() => {}} />)
     for (const name of ["Attach file", "Send message"]) {
       expect(screen.getByRole("button", { name }).className.split(" ")).not.toContain("border")
     }

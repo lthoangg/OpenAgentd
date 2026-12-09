@@ -12,7 +12,6 @@
  *   frame, the link giving up).
  * - ``run``: a Stop or a compaction that was refused.
  * - ``revert``: an undo, redo or prompt edit (``revert-state.ts``).
- * - ``mode``: an interaction-mode switch (``mode-switch-state.ts``).
  * - ``load``: opening a session or reading the agent roster.
  *
  * A slot is cleared only by its own lifecycle (a retry starting, a load that
@@ -25,7 +24,7 @@
 import { defineMachine } from '@/utils/machine'
 import type { AgentError, AgentStore } from './types'
 
-export const FAILURE_SOURCES = ['send', 'queue', 'stream', 'run', 'revert', 'mode', 'load'] as const
+export const FAILURE_SOURCES = ['send', 'queue', 'stream', 'run', 'revert', 'load'] as const
 export type FailureSource = (typeof FAILURE_SOURCES)[number]
 
 export type FailureValue = AgentError | string
@@ -66,7 +65,6 @@ export const NO_FAILURES: Failures = {
   stream: CLEAR,
   run: CLEAR,
   revert: CLEAR,
-  mode: CLEAR,
   load: CLEAR,
 }
 

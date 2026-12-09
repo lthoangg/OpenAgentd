@@ -1,4 +1,3 @@
-// size-ceiling: 861 — 62 request functions: group them by resource into modules
 /**
  * OpenAgentd API client — agent sessions, workspace, and files.
  */
@@ -39,7 +38,6 @@ import type {
   WorktreeRemoveResponse,
   GitUndoResponse,
   GitRevertResponse,
-  SessionInteractionMode,
   SessionSort,
   TeamResponse,
   SideQuestionEvent,
@@ -59,8 +57,6 @@ export async function postAgentChat(
   thinkingLevel?: string | null,
   fastMode = false,
   mentions?: string[],
-  /** Mode a session started by this message begins in; ignored by an existing session. */
-  interactionMode?: SessionInteractionMode,
   /** With ``interrupt``: leave the session's active goal active (Stop & send). */
   keepGoal = false,
   /** The account a new session's draft was pinned to (v3); ignored when null. */
@@ -93,9 +89,6 @@ export async function postAgentChat(
   }
   if (mentions && mentions.length > 0) {
     formData.append('mentions', JSON.stringify(mentions))
-  }
-  if (interactionMode) {
-    formData.append('interaction_mode', interactionMode)
   }
   if (credentialId) {
     formData.append('credential_id', credentialId)
@@ -572,19 +565,6 @@ export async function updateSessionTitle(id: string, title: string): Promise<Ses
     body: JSON.stringify({ title }),
   })
   if (!res.ok) await parseDetailOrThrow(res, 'updateSessionTitle')
-  return res.json()
-}
-
-export async function updateSessionInteractionMode(
-  id: string,
-  interactionMode: SessionInteractionMode,
-): Promise<SessionResponse> {
-  const res = await fetch(`${apiBaseUrl()}/agent/sessions/${id}`, {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ interaction_mode: interactionMode }),
-  })
-  if (!res.ok) await parseDetailOrThrow(res, 'updateSessionInteractionMode')
   return res.json()
 }
 

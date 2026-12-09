@@ -1,7 +1,7 @@
 // The phone chat (redesign 6.5, gallery page 5): one canvas button in the
-// header, one sheet for model, thinking and mode, and plan comments sent from
-// the plan without leaving it. At desktop width the model popover keeps to
-// model and thinking. Screens also go to STAGE_SHOTS/6.5 in both themes.
+// header, one sheet for model and thinking, no Build / Plan switch, and plan
+// comments sent from the plan without leaving it. At desktop width the model
+// popover keeps to model and thinking too. Screens also go to STAGE_SHOTS/6.5 in both themes.
 // Feature notes: ../../features/phone-chat.md
 import { mkdirSync } from "node:fs"
 
@@ -46,18 +46,15 @@ export default async function phoneChat({ page, expect, step, phone, newSessionI
     await shot("chat")
   })
 
-  await step("the model sheet holds model, thinking and mode; Plan switches the mode", async () => {
+  await step("the model sheet holds model and thinking; the deck has no Build / Plan switch", async () => {
     await chip.click()
-    const sheet = page.getByRole("dialog", { name: "Model, thinking and mode" })
+    const sheet = page.getByRole("dialog", { name: "Model and thinking" })
     await expect(sheet).toBeVisible()
-    const mode = sheet.getByRole("radiogroup", { name: "Mode" })
-    await expect(mode.getByRole("radio", { name: "Build" })).toHaveAttribute("aria-checked", "true")
+    await expect(sheet.getByRole("radiogroup", { name: "Mode" })).toHaveCount(0)
     await shot("model-sheet")
-    await mode.getByRole("radio", { name: "Plan" }).click()
-    await expect(mode.getByRole("radio", { name: "Plan" })).toHaveAttribute("aria-checked", "true")
     await page.keyboard.press("Escape")
     await expect(sheet).toHaveCount(0)
-    await expect(page.getByRole("button", { name: /^Plan\. Switch to Build/ })).toBeVisible()
+    await expect(page.getByRole("button", { name: /Switch to (Plan|Build)/ })).toHaveCount(0)
   })
 
   const passage = `Seed the codes ${run}`

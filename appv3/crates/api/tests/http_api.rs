@@ -1813,7 +1813,7 @@ async fn waiting_flow(c: &Client, pool: &appv3_db::DbPool) {
     assert_eq!(st, StatusCode::OK, "{v}");
     assert_eq!(
         v,
-        json!({"items": [{"kind": "session", "session_id": id(&target), "title": "Orders table", "label": "agent#1", "workspace": "/r/waiting-infra", "state": "idle"}]}),
+        json!({"items": [{"kind": "session", "session_id": id(&target), "title": "Orders table", "label": "agent#1", "task": "Create the table.", "workspace": "/r/waiting-infra", "state": "idle"}]}),
         "{v}"
     );
     // The list names it on the session row too, as before.

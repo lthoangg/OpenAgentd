@@ -102,6 +102,11 @@ export interface WaitingItem {
   title: string | null
   /** A session's handle (`worker#1`), or the command. */
   label: string
+  /**
+   * A session: the first line of what this session last asked it, or `null`.
+   * A team agent's title is only its handle, so this is what tells them apart.
+   */
+  task?: string | null
   /** Where a session runs; empty for a command, which runs in the session's own workspace. */
   workspace: string
   /** `needs_input`: stopped on a question or a plan review. `idle`: not running. A command is always `working`. */

@@ -486,7 +486,8 @@ pub(super) async fn session_team(State(st): State<AppState>, AxPath(raw): AxPath
 }
 
 /// What a session whose turn ended still waits for (v3 addition): the
-/// delegates that owe it a report (`label` is the handle), then its
+/// delegates that owe it a report (`label` is the handle, `task` the first
+/// line of what it was last asked, or `null`), then its
 /// background `shell` commands still running. The same work
 /// `background_work` reports as one flag, as rows a person can open. `state`
 /// is `working`, `needs_input` (stopped on a question or a plan review) or
@@ -515,7 +516,8 @@ pub(super) async fn session_waiting(State(st): State<AppState>, AxPath(raw): AxP
             } else {
                 "idle"
             };
-            items.push(json!({"kind": "session", "session_id": id, "title": title(id), "label": link.handle, "workspace": r.workspace, "state": state}));
+            let task = appv3_agent::delegation::asked(&st.pool, id, &sid).await;
+            items.push(json!({"kind": "session", "session_id": id, "title": title(id), "label": link.handle, "task": task, "workspace": r.workspace, "state": state}));
         }
     }
     items.extend(appv3_agent::background_commands::running(&sid).iter().map(|c| {

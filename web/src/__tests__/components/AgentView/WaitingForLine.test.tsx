@@ -64,6 +64,26 @@ describe('WaitingForLine', () => {
     expect(rows[1].querySelector('[data-slot="chip"]')).not.toBeNull()
   })
 
+  it('names a team agent by its task, since its title is only its handle', () => {
+    const agents: WaitingItem[] = [1, 2, 3].map((n) => ({ kind: 'session', session_id: `agent-${n}`, title: `agent#${n}`, label: `agent#${n}`, task: `Review lane ${n}: check the diff and report findings`, workspace: '/repo', state: 'working' }))
+    renderLine([...agents, { ...WORKER, session_id: 'agent-4', title: 'agent#4', label: 'agent#4', task: null }])
+    fireEvent.click(line()!)
+    const rows = within(list()!).getAllByRole('button')
+    expect(rows.map((row) => row.textContent)).toEqual([
+      'Review lane 1: check the diff and report findingsagent#1Running',
+      'Review lane 2: check the diff and report findingsagent#2Running',
+      'Review lane 3: check the diff and report findingsagent#3Running',
+      // No task known and no title of its own: it says so, once.
+      'Untitled chatagent#4Running',
+    ])
+  })
+
+  it('keeps a delegate\'s own title over its task', () => {
+    renderLine([{ ...WORKER, task: 'Port the tests in web/src/settings' }])
+    fireEvent.click(line()!)
+    expect(within(list()!).getAllByRole('button')[0].textContent).toBe('Port the settings testsworker#1Running')
+  })
+
   it('leaves idle sessions out of the count and the list', () => {
     renderLine([WORKER, IDLE, CLOUD])
     expect(line()?.textContent).toBe('Waiting for 2 chats · 1 needs you')

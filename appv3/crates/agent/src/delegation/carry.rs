@@ -13,7 +13,7 @@ const TAGS: [&str; 1] = ["delegated_work"];
 const ASK_CHARS: usize = 100;
 
 /// The first line of what was asked, on one line and cut to a length.
-fn one_line(text: &str) -> String {
+pub(super) fn one_line(text: &str) -> String {
     let line = text.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or("");
     let line = line.split_whitespace().collect::<Vec<_>>().join(" ");
     if line.chars().count() <= ASK_CHARS {
@@ -41,8 +41,10 @@ async fn owed_lines(pool: &DbPool, me: &str) -> Vec<String> {
         if let super::state::DelegationState::Stalled { reason } = super::state::DelegationState::of(&link) {
             line.push_str(&format!(", stalled: {reason}"));
         }
-        let asked = db::latest_request_from(pool, &target, &me_api).await.ok().flatten().as_deref().map(one_line).unwrap_or_default();
-        out.push(if asked.is_empty() { format!("{line}, report owed") } else { format!("{line}, report owed: {asked}") });
+        out.push(match super::asked(pool, &target, &me_api).await {
+            Some(asked) => format!("{line}, report owed: {asked}"),
+            None => format!("{line}, report owed"),
+        });
     }
     out
 }

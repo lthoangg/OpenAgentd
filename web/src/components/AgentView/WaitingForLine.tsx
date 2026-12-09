@@ -120,11 +120,13 @@ function WaitingRows({ items, onOpen, onOpenCommand, onStop, stopping }: { items
     <ul className="flex flex-col">
       {items.map((item) => {
         if (item.kind === 'command') return <CommandRow key={`command-${item.number}`} item={item} onOpen={onOpenCommand} onStop={onStop} stopping={stopping === item.number} />
+        // A team agent is titled by its handle alone; its task says what it does.
+        const ownTitle = item.title && item.title !== item.label ? item.title : null
         return (
           <li key={item.session_id} className={ROW_CLASS}>
             <button type="button" onClick={() => onOpen(item)} className={cn(ROW_BODY_CLASS, 'pr-1')}>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-xs text-(--color-text)">{item.title || 'Untitled chat'}</span>
+                <span className="block truncate text-xs text-(--color-text)">{ownTitle || item.task || 'Untitled chat'}</span>
                 <span className="block truncate text-meta text-(--color-text-muted)">{item.label}</span>
               </span>
               {/* Running wears the live mark; a chat stopped on the person keeps its chip, the one thing here to act on. */}

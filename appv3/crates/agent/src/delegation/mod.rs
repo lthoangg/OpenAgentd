@@ -119,6 +119,15 @@ pub async fn waiting_on(pool: &DbPool, sender: &str) -> Vec<Delegation> {
     db::delegations_from(pool, sender).await.unwrap_or_default().into_iter().filter(|d| state::DelegationState::of(d).waiting()).collect()
 }
 
+/// What `sender` last asked `target` (both any id form), as one short line:
+/// the first line of the request, cut to a length. `None` when it asked
+/// nothing there. A delegate's title is only its handle (`agent#1`), so
+/// this is what tells one delegate from another.
+pub async fn asked(pool: &DbPool, target: &str, sender: &str) -> Option<String> {
+    let request = db::latest_request_from(pool, &db::codec::api_uuid(target), &db::codec::api_uuid(sender)).await.ok().flatten()?;
+    Some(carry::one_line(&request)).filter(|line| !line.is_empty())
+}
+
 /// Whether a session whose turn ended still has work coming back to it: a
 /// delegate's report, or a background command it waits for. Each starts
 /// another turn, so it is not finished yet.

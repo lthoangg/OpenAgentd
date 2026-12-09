@@ -67,6 +67,8 @@ pub const MEMORY_PAGES_ATTR: &str = "openagentd.memory.pages";
 /// Comma-joined pinned pages cut to their limit (`""` for none).
 pub const MEMORY_TRUNCATED_ATTR: &str = "openagentd.memory.truncated";
 pub const MEMORY_LEFT_OUT_ATTR: &str = "openagentd.memory.left_out";
+/// Pages shown in full because they are about the session's folder.
+pub const MEMORY_FOLDER_PAGES_ATTR: &str = "openagentd.memory.folder_pages";
 
 /// The `agent_run` attributes for a session's memory block.
 pub fn memory_run_attrs(stats: &appv3_memory::BlockStats) -> Vec<(&'static str, Value)> {
@@ -75,6 +77,7 @@ pub fn memory_run_attrs(stats: &appv3_memory::BlockStats) -> Vec<(&'static str, 
         (MEMORY_PAGES_ATTR, json!(stats.pages)),
         (MEMORY_TRUNCATED_ATTR, json!(stats.truncated.join(","))),
         (MEMORY_LEFT_OUT_ATTR, json!(stats.left_out)),
+        (MEMORY_FOLDER_PAGES_ATTR, json!(stats.folder_pages)),
     ]
 }
 
@@ -704,7 +707,7 @@ mod tests {
     /// two sets of run attributes add up instead of replacing each other.
     #[tokio::test]
     async fn a_run_span_carries_memory_and_goal_attributes_together() {
-        let stats = appv3_memory::BlockStats { chars: 1200, pages: 4, truncated: vec!["preferences.md".into()], left_out: 2 };
+        let stats = appv3_memory::BlockStats { chars: 1200, pages: 4, truncated: vec!["preferences.md".into()], left_out: 2, folder_pages: 1 };
         let hook = Arc::new(OtelHook::new("lead", Some("mock:mock")).with_run_attrs(memory_run_attrs(&stats)).with_run_attrs(vec![(GOAL_ID_ATTR, json!("g-1"))]));
         agent(vec![MockProvider::text("hello")]).run(vec![ChatMessage::user("hi")], run_opts(&hook, Default::default())).await.unwrap();
         let span = hook.run_span().unwrap();
@@ -712,6 +715,7 @@ mod tests {
         assert_eq!(span.attr(MEMORY_PAGES_ATTR), Some(json!(4)));
         assert_eq!(span.attr(MEMORY_TRUNCATED_ATTR), Some(json!("preferences.md")));
         assert_eq!(span.attr(MEMORY_LEFT_OUT_ATTR), Some(json!(2)));
+        assert_eq!(span.attr(MEMORY_FOLDER_PAGES_ATTR), Some(json!(1)));
         assert_eq!(span.attr(GOAL_ID_ATTR), Some(json!("g-1")));
     }
 

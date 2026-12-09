@@ -10,6 +10,7 @@ use std::path::{Component, Path, PathBuf};
 use std::sync::OnceLock;
 
 pub mod edit;
+pub mod folder;
 
 pub const MAX_MEMORY_PAGE_BYTES: u64 = 256 * 1024;
 pub const MAX_TOTAL_CATALOG_CHARS: usize = 4000;
@@ -162,6 +163,11 @@ pub struct Frontmatter {
     pub title: Option<String>,
     #[serde(default = "general", rename = "type")]
     pub kind: String,
+    /// Folders the page is about (`workspaces:`, a path or a list of
+    /// them): a session working in one gets the page in full
+    /// ([`folder::folder_pages`]).
+    #[serde(default)]
+    pub workspaces: Vec<String>,
 }
 
 fn general() -> String {
@@ -202,7 +208,13 @@ pub fn parse_frontmatter(text: &str) -> (Option<Frontmatter>, String) {
                     None => return (None, text.to_string()),
                 },
             };
-            (Some(Frontmatter { title, kind }), body)
+            // Not a list of paths: the page is just not tied to a folder.
+            let workspaces = match m.get("workspaces") {
+                Some(Py::List(items)) => items.iter().filter_map(as_str).collect(),
+                Some(p) => as_str(p).into_iter().collect(),
+                None => vec![],
+            };
+            (Some(Frontmatter { title, kind, workspaces }), body)
         }
         _ => (None, text.to_string()),
     }
@@ -312,26 +324,47 @@ fn read_lossy(p: &Path) -> std::io::Result<String> {
 
 /// A page's `(modified, len)`: a change to either means re-reading it.
 type Stamp = (Option<std::time::SystemTime>, u64);
-type SummaryCache = std::collections::HashMap<PathBuf, (Stamp, String, String)>;
 
-/// `(title, summary)` per page, so a turn re-reads only the pages that
-/// changed since the last one. The walk and `stat` still run every time,
-/// so edits made outside the app are picked up.
+/// What the page list needs of a page.
+#[derive(Debug, Clone)]
+pub(crate) struct PageInfo {
+    pub title: String,
+    pub summary: String,
+    pub workspaces: Vec<String>,
+}
+
+type SummaryCache = std::collections::HashMap<PathBuf, (Stamp, PageInfo)>;
+
+/// [`PageInfo`] per page, so a turn re-reads only the pages that changed
+/// since the last one. The walk and `stat` still run every time, so edits
+/// made outside the app are picked up.
 static SUMMARIES: std::sync::LazyLock<std::sync::Mutex<SummaryCache>> = std::sync::LazyLock::new(Default::default);
 
-fn page_summary(p: &Path, meta: &std::fs::Metadata) -> Option<(String, String)> {
+pub(crate) fn page_info(p: &Path, meta: &std::fs::Metadata) -> Option<PageInfo> {
     let stamp: Stamp = (meta.modified().ok(), meta.len());
     let lock = || SUMMARIES.lock().unwrap_or_else(|e| e.into_inner());
-    if let Some((s, title, summary)) = lock().get(p) {
+    if let Some((s, info)) = lock().get(p) {
         if *s == stamp {
-            return Some((title.clone(), summary.clone()));
+            return Some(info.clone());
         }
     }
     let raw = read_lossy(p).ok()?;
     let stem = p.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
     let (title, summary) = extract_summary(&raw, &stem);
-    lock().insert(p.to_path_buf(), (stamp, title.clone(), summary.clone()));
-    Some((title, summary))
+    let workspaces = parse_frontmatter(&raw).0.map(|f| f.workspaces).unwrap_or_default();
+    let info = PageInfo { title, summary, workspaces };
+    lock().insert(p.to_path_buf(), (stamp, info.clone()));
+    Some(info)
+}
+
+/// `(2 KB, updated 2026-11-16)`: how big a listed page is and how fresh,
+/// so the agent can tell whether reading it is worth it.
+fn size_and_date(meta: &std::fs::Metadata) -> String {
+    let kb = (meta.len() as usize).div_ceil(1024).max(1);
+    match meta.modified() {
+        Ok(t) => format!("({kb} KB, updated {})", chrono::DateTime::<chrono::Utc>::from(t).format("%Y-%m-%d")),
+        Err(_) => format!("({kb} KB)"),
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -364,6 +397,12 @@ fn pinned_page(root: &Path, rel: &str, max: usize) -> (String, bool) {
 
 /// `compile_global_snapshot`.
 pub fn compile_global_snapshot(root: &Path) -> GlobalSnapshot {
+    compile_snapshot(root, &Default::default())
+}
+
+/// The snapshot, leaving out of the list the pages in `shown` (shown in
+/// full elsewhere in the block).
+fn compile_snapshot(root: &Path, shown: &std::collections::HashSet<String>) -> GlobalSnapshot {
     let (pref, pref_cut) = pinned_page(root, PREFERENCES_PAGE, MAX_PREFERENCES_CHARS);
     let (user_profile, user_cut) = pinned_page(root, USER_PROFILE_PAGE, MAX_USER_PROFILE_CHARS);
     let truncated = [(PREFERENCES_PAGE, pref_cut), (USER_PROFILE_PAGE, user_cut)].into_iter().filter(|(_, cut)| *cut).map(|(p, _)| p.to_string()).collect();
@@ -374,18 +413,20 @@ pub fn compile_global_snapshot(root: &Path) -> GlobalSnapshot {
         let present: std::collections::HashSet<&Path> = files.iter().map(|(p, _)| p.as_path()).collect();
         SUMMARIES.lock().unwrap_or_else(|e| e.into_inner()).retain(|p, _| !p.starts_with(root) || present.contains(p.as_path()));
     }
-    let knowledge_pages = files.iter().filter(|(p, _)| !matches!(rel_posix(root, p).as_str(), PREFERENCES_PAGE | USER_PROFILE_PAGE)).count();
+    let knowledge_pages =
+        files.iter().filter(|(p, _)| !matches!(rel_posix(root, p).as_str(), PREFERENCES_PAGE | USER_PROFILE_PAGE) && !shown.contains(&rel_posix(root, p))).count();
     for (p, meta) in &files {
         let rel = rel_posix(root, p);
-        if rel == PREFERENCES_PAGE || rel == USER_PROFILE_PAGE {
+        if rel == PREFERENCES_PAGE || rel == USER_PROFILE_PAGE || shown.contains(&rel) {
             continue;
         }
-        let Some((title, summary)) = page_summary(p, meta) else { continue };
+        let Some(PageInfo { title, summary, .. }) = page_info(p, meta) else { continue };
         // The page's path under the memory root, so the agent can `read` it as is.
         let mut entry = format!("- {rel}: {title}");
         if !summary.is_empty() && summary != title {
             entry.push_str(&format!(" — {summary}"));
         }
+        entry.push_str(&format!(" {}", size_and_date(meta)));
         let esc = xml_escape(&entry);
         if total + chars_len(&esc) + 1 > MAX_COMPONENT_CATALOG_CHARS {
             entries.push(MORE_PAGES.trim_start().to_string());
@@ -399,11 +440,12 @@ pub fn compile_global_snapshot(root: &Path) -> GlobalSnapshot {
 
 /// `compose_memory_context`.
 pub fn compose_memory_context(snap: &GlobalSnapshot, global_root: &Path) -> String {
-    compose(snap, global_root).0
+    compose(snap, global_root, &[]).0
 }
 
-/// The block, and how many knowledge pages it lists.
-fn compose(snap: &GlobalSnapshot, global_root: &Path) -> (String, usize) {
+/// The block, and how many knowledge pages it lists. `folder` pages are
+/// shown in full, outside the list's budget.
+fn compose(snap: &GlobalSnapshot, global_root: &Path, folder: &[folder::FolderPage]) -> (String, usize) {
     let root = global_root.to_string_lossy().replace('\\', "/");
     let roots_xml = format!("  <memory_roots>\n    <global_root>{root}</global_root>\n  </memory_roots>");
     let prefix = format!("<openagentd_memory>\n{roots_xml}\n");
@@ -437,7 +479,8 @@ fn compose(snap: &GlobalSnapshot, global_root: &Path) -> (String, usize) {
     let lines: Vec<String> = packed.into_iter().map(|(s, _)| s).collect();
     let listed = lines.iter().filter(|l| l.trim_start().starts_with("- ")).count();
     let g_xml = if lines.is_empty() { String::new() } else { format!("  <global_knowledge>\n{}\n  </global_knowledge>\n", lines.join("\n")) };
-    (format!("{prefix}{pref_xml}{user_xml}{g_xml}{suffix}"), listed)
+    let folder_xml = folder::folder_xml(folder);
+    (format!("{prefix}{pref_xml}{user_xml}{folder_xml}{g_xml}{suffix}"), listed)
 }
 
 /// What a rendered `<openagentd_memory>` block holds, for telemetry
@@ -452,6 +495,9 @@ pub struct BlockStats {
     pub truncated: Vec<String>,
     /// Knowledge pages that did not fit the list.
     pub left_out: usize,
+    /// Pages shown in full because they are about the session's folder.
+    #[serde(default)]
+    pub folder_pages: usize,
 }
 
 /// A rendered `<openagentd_memory>` block and what it holds.
@@ -463,16 +509,35 @@ pub struct MemoryBlock {
 
 /// The block for the pages under `root`.
 pub fn render_block(root: &Path) -> MemoryBlock {
-    let snap = compile_global_snapshot(root);
-    let (text, listed) = compose(&snap, root);
+    render_block_for(root, &[])
+}
+
+/// The block for the pages under `root`, as a session working in one of
+/// `folders` gets it: the pages about that folder in full.
+pub fn render_block_for(root: &Path, folders: &[PathBuf]) -> MemoryBlock {
+    let folder = folder::folder_pages(root, folders);
+    let shown = folder.iter().map(|p| p.rel.clone()).collect();
+    let snap = compile_snapshot(root, &shown);
+    let (text, listed) = compose(&snap, root, &folder);
     let pinned = [&snap.preferences_content, &snap.user_profile].into_iter().filter(|s| !s.is_empty()).count();
-    let stats = BlockStats { chars: chars_len(&text), pages: pinned + listed, truncated: snap.truncated.clone(), left_out: snap.knowledge_pages.saturating_sub(listed) };
+    let stats = BlockStats {
+        chars: chars_len(&text),
+        pages: pinned + listed + folder.len(),
+        truncated: snap.truncated.clone(),
+        left_out: snap.knowledge_pages.saturating_sub(listed),
+        folder_pages: folder.len(),
+    };
     MemoryBlock { text, stats }
 }
 
 /// The block for the current disk state.
 pub fn memory_block() -> MemoryBlock {
     render_block(&global_memory_root())
+}
+
+/// The block for the current disk state, for a session in `folders`.
+pub fn memory_block_for(folders: &[PathBuf]) -> MemoryBlock {
+    render_block_for(&global_memory_root(), folders)
 }
 
 /// The `<openagentd_memory>` block for the current disk state.

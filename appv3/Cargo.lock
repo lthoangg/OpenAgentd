@@ -461,6 +461,7 @@ name = "appv3-memory"
 version = "3.67.0"
 dependencies = [
  "appv3-core",
+ "chrono",
  "dunce",
  "regex",
  "serde",

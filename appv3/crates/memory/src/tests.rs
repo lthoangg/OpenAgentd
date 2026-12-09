@@ -1,5 +1,10 @@
 use super::*;
 
+/// Today's suffix of a small page in the list.
+fn fresh() -> String {
+    format!("(1 KB, updated {})", chrono::Utc::now().format("%Y-%m-%d"))
+}
+
 #[test]
 fn compose_empty_and_catalog() {
     let d = tempfile::tempdir().unwrap();
@@ -14,10 +19,10 @@ fn compose_empty_and_catalog() {
     std::fs::write(root.join("db.md"), "---\ntitle: Database\n---\nPostgres notes").unwrap();
     let snap = compile_global_snapshot(root);
     assert_eq!(snap.preferences_content, "Use tabs <always>");
-    assert_eq!(snap.knowledge_catalog, "- db.md: Database — Postgres notes");
+    assert_eq!(snap.knowledge_catalog, format!("- db.md: Database — Postgres notes {}", fresh()));
     let s = compose_memory_context(&snap, root);
     assert!(s.contains("  <global_preferences>\nUse tabs &lt;always&gt;\n  </global_preferences>\n"));
-    assert!(s.contains("  <global_knowledge>\n    - db.md: Database — Postgres notes\n  </global_knowledge>\n"));
+    assert!(s.contains(&format!("  <global_knowledge>\n    - db.md: Database — Postgres notes {}\n  </global_knowledge>\n", fresh())));
 }
 
 #[test]
@@ -44,7 +49,7 @@ fn user_profile_is_pinned_in_full_and_left_out_of_the_catalog() {
     std::fs::write(root.join("db.md"), "# Database\n\nPostgres notes").unwrap();
     let snap = compile_global_snapshot(root);
     assert_eq!(snap.user_profile, "# About the user\n\n- Name: Hoang\n- Role: maintains <OpenAgentd>\n- Time zone: Asia/Ho_Chi_Minh");
-    assert_eq!(snap.knowledge_catalog, "- db.md: Database — Postgres notes");
+    assert_eq!(snap.knowledge_catalog, format!("- db.md: Database — Postgres notes {}", fresh()));
     let s = compose_memory_context(&snap, root);
     assert!(s.contains("  <user_profile>\n# About the user\n\n- Name: Hoang\n- Role: maintains &lt;OpenAgentd&gt;\n- Time zone: Asia/Ho_Chi_Minh\n  </user_profile>\n"), "{s}");
     assert!(!s.contains("user.md"), "{s}");
@@ -125,10 +130,10 @@ fn catalog_follows_edits_and_deletes() {
     let root = d.path();
     std::fs::write(root.join("db.md"), "# Database\n\nPostgres notes").unwrap();
     std::fs::write(root.join("ops.md"), "# Ops\n\nDeploy notes").unwrap();
-    assert_eq!(compile_global_snapshot(root).knowledge_catalog, "- db.md: Database — Postgres notes\n- ops.md: Ops — Deploy notes");
+    assert_eq!(compile_global_snapshot(root).knowledge_catalog, format!("- db.md: Database — Postgres notes {f}\n- ops.md: Ops — Deploy notes {f}", f = fresh()));
     std::fs::write(root.join("db.md"), "# Database\n\nSQLite notes, longer").unwrap();
     std::fs::remove_file(root.join("ops.md")).unwrap();
-    assert_eq!(compile_global_snapshot(root).knowledge_catalog, "- db.md: Database — SQLite notes, longer");
+    assert_eq!(compile_global_snapshot(root).knowledge_catalog, format!("- db.md: Database — SQLite notes, longer {}", fresh()));
 }
 
 /// Telemetry reads these: a pinned page cut to its limit, and pages

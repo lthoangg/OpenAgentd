@@ -125,8 +125,8 @@ async fn copies_get_one_memory_note_each() {
     appv3_db::create_session(&pool, appv3_db::NewSession { id: Some(lead), workspace: workspace.clone(), ..Default::default() }).await.unwrap();
     let lead = lead.to_string();
     appv3_agent::workspace_note::transition(&pool, &lead, appv3_agent::workspace_note::AnnounceEvent::sync(&workspace)).await.unwrap();
-    assert!(memory_note::ensure(&pool, &lead).await.unwrap());
-    assert!(!memory_note::ensure(&pool, &lead).await.unwrap(), "said once");
+    assert!(memory_note::ensure(&pool, &lead, &workspace).await.unwrap());
+    assert!(!memory_note::ensure(&pool, &lead, &workspace).await.unwrap(), "said once");
     appv3_db::save_message(&pool, &lead, appv3_db::NewMessage::user("map the code")).await.unwrap();
 
     let (fork, _) = engine::create_session(&pool, &lead, &workspace, false, true).await.unwrap();
@@ -136,4 +136,55 @@ async fn copies_get_one_memory_note_each() {
         assert_eq!(notes.len(), 1, "{sid}: {notes:?}");
         assert!(notes[0].contains("Use Bun."), "{notes:?}");
     }
+}
+
+/// A page about a folder (`workspaces:` frontmatter) is in the note in
+/// full for a session there, and one list line anywhere else. A move to
+/// another folder with pages of its own adds them in a new note; a move to
+/// one without adds nothing.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_page_about_a_folder_shows_in_full_there_and_follows_a_move() {
+    let tmp = tempfile::tempdir().unwrap();
+    let project = roots(tmp.path());
+    let (tv_dir, plain_dir) = (tmp.path().join("tv-setup"), tmp.path().join("plain"));
+    std::fs::create_dir_all(tv_dir.join("launcher")).unwrap();
+    std::fs::create_dir_all(&plain_dir).unwrap();
+    let tv = appv3_agent::manager::validate_workspace(&tv_dir.display().to_string(), true).unwrap();
+    let plain = appv3_agent::manager::validate_workspace(&plain_dir.display().to_string(), true).unwrap();
+    let root = memory();
+    std::fs::write(root.join("preferences.md"), "# User Preferences\n\n- Use Bun.\n").unwrap();
+    std::fs::write(root.join("projects/tv.md"), format!("---\nworkspaces: [{tv}]\n---\n# Living-room TV\n\nNordvik TV.\n\n- GameBox on HDMI 1.\n")).unwrap();
+    let pool = appv3_db::create_pool(tmp.path().join("oad.db")).await.unwrap();
+    let new_session = |ws: String| {
+        let pool = pool.clone();
+        async move {
+            let id = uuid::Uuid::now_v7();
+            appv3_db::create_session(&pool, appv3_db::NewSession { id: Some(id), workspace: ws, ..Default::default() }).await.unwrap();
+            id.to_string()
+        }
+    };
+
+    let there = new_session(tv.clone()).await;
+    let below = format!("{tv}/launcher");
+    assert!(memory_note::ensure(&pool, &there, &below).await.unwrap());
+    let note = &memory_notes(&pool, &there).await[0];
+    assert!(note.contains("<page path=\"projects/tv.md\">\n# Living-room TV\n\nNordvik TV.\n\n- GameBox on HDMI 1.\n    </page>"), "{note}");
+    assert!(!note.contains("- projects/tv.md:"), "shown in full, not listed too: {note}");
+
+    let elsewhere = new_session(project.clone()).await;
+    assert!(memory_note::ensure(&pool, &elsewhere, &project).await.unwrap());
+    let note = &memory_notes(&pool, &elsewhere).await[0];
+    assert!(note.contains("- projects/tv.md: Living-room TV — Nordvik TV.") && !note.contains("GameBox"), "{note}");
+
+    // Moves: to a folder without pages of its own, nothing; to the TV folder, its page.
+    assert!(!memory_note::ensure(&pool, &elsewhere, &plain).await.unwrap());
+    assert!(memory_note::ensure(&pool, &elsewhere, &tv).await.unwrap());
+    assert!(!memory_note::ensure(&pool, &elsewhere, &tv).await.unwrap(), "said once");
+    let notes = memory_notes(&pool, &elsewhere).await;
+    assert_eq!(notes.len(), 2, "{notes:?}");
+    assert!(
+        notes[1].starts_with(&format!("<openagentd_memory>\nMemory pages about `{tv}`, where you work now:\n  <workspace_knowledge>")) && notes[1].contains("GameBox on HDMI 1."),
+        "{}",
+        notes[1]
+    );
 }

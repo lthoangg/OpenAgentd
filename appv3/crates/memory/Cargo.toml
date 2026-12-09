@@ -8,6 +8,7 @@ license.workspace = true
 workspace = true
 
 [dependencies]
+chrono.workspace = true
 dunce.workspace = true
 appv3-core.workspace = true
 thiserror.workspace = true

@@ -182,7 +182,7 @@ describe("session stream link: buffered deltas", () => {
     links[0].onEvent("message", { agent: "lead", text: "from s1" })
     switchSession("s2")
 
-    runTimers(16)
+    runTimers(100)
     expect(lead().currentBlocks).toHaveLength(0)
   })
 

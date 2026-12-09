@@ -12,6 +12,7 @@ import { RESYNC_IDLE } from './resync-state'
 import { STREAM_SILENCE_MS, createResyncActions, streamWatchClock } from './stream-watch'
 import { REPLAY_SETTLED, applyReplay } from './replay-state'
 import { applySSEDeltaBatch, isBufferedSSEDelta, type BufferedSSEDelta } from './sse-content'
+import { createDeltaFlush } from './delta-flush'
 import { createSSEHandler } from './sse-reducer'
 import { isTransientNetworkError } from '@/utils/errors'
 import {
@@ -462,28 +463,23 @@ export const createStreamSlice: StateCreator<
 
     // Providers can emit dozens of text/tool-output deltas per second. Applying
     // each in its own immer transaction forces the full chat selector/render
-    // path to run per token. Coalesce only the append-only delta events into a
-    // ~60 fps window; flush synchronously before every structural event so SSE
-    // ordering remains exact (e.g. final text before `done`).
+    // path to run per token. Coalesce only the append-only delta events and
+    // apply them on animation frames (`delta-flush`); flush synchronously
+    // before every structural event so SSE ordering remains exact (e.g. final
+    // text before `done`).
     let bufferedDeltas: BufferedSSEDelta[] = []
-    let deltaFlushTimer: ReturnType<typeof setTimeout> | null = null
-    const flushBufferedDeltas = () => {
-      if (deltaFlushTimer !== null) {
-        clearTimeout(deltaFlushTimer)
-        deltaFlushTimer = null
-      }
+    const deltaFlush = createDeltaFlush(() => {
       if (bufferedDeltas.length === 0) return
       const events = bufferedDeltas
       bufferedDeltas = []
       const current = get()
       if (current.sessionId !== sessionId || current._sessionGeneration !== generation) return
       applySSEDeltaBatch(set, events)
-    }
+    })
+    const flushBufferedDeltas = () => deltaFlush.now()
     const queueBufferedDelta = (event: BufferedSSEDelta) => {
       bufferedDeltas.push(event)
-      if (deltaFlushTimer === null) {
-        deltaFlushTimer = setTimeout(flushBufferedDeltas, 16)
-      }
+      deltaFlush.queued(typeof event.data.text === 'string' ? event.data.text.length : 0)
     }
     // A manual reconnect aborts the old fetch. Flush already-received deltas
     // before the replacement stream opens; a session-generation mismatch

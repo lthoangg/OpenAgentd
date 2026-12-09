@@ -186,6 +186,16 @@ export const MACHINES: Record<string, MachineEntry> = {
     initial: [],
     heldIn: NETWORK_ACCESS_CARD_HOST,
   },
+  'app backend': {
+    file: 'hooks/app-backend-state.ts',
+    // Held by ``useReducer(appBackendStep)``, so it has no write to look for.
+    fields: ['appBackend'],
+    initial: [],
+    heldIn: {
+      file: 'hooks/use-app-backend-bootstrap.ts',
+      siblings: { retryKey: 'a counter that restarts the bootstrap effect after Retry' },
+    },
+  },
   'cloud pairing ui': {
     file: 'components/settings/pages/pairing-ui-state.ts',
     // Held by ``useReducer(pairingStep)``, so it has no write to look for.

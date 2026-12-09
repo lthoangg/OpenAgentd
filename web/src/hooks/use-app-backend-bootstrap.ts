@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useReducer, useState } from 'react'
 import { installDesktopAuth, primeStoredAccessKey } from '@/api/auth'
 import { onApiBaseUrlChange, setApiBaseUrl } from '@/api/base-url'
 import { getPlatform } from '@/hooks/use-platform'
@@ -13,6 +13,13 @@ import { clearProviderUsage } from '@/queries/providerUsageCache'
 import { preloadConnectedApp } from '@/lib/connected-app-preload'
 import { backendSwitchActive } from '@/stores/useBackendSwitchStore'
 import { useLspInstallStore } from '@/stores/useLspInstallStore'
+import {
+  APP_BACKEND_PROBING,
+  appBackendStep,
+  backendFailed,
+  backendFailureMessage,
+  isBackendUnavailable,
+} from './app-backend-state'
 
 const DESKTOP_BOOTSTRAP_POLL_MS = 300
 const DESKTOP_BOOTSTRAP_TIMEOUT_MS = 60_000
@@ -77,15 +84,13 @@ async function listenWebviewBackendEvents(callbacks: {
 }
 
 export function useAppBackendBootstrap(): AppBackendBootstrap {
-  const [ready, setReady] = useState(false)
+  // Where start-up is (``app-backend-state``); the flags below are read from it.
+  const [appBackend, send] = useReducer(appBackendStep, APP_BACKEND_PROBING)
   const [retryKey, setRetryKey] = useState(0)
-  const [unavailable, setUnavailable] = useState(false)
-  const [failed, setFailed] = useState(false)
-  const [failureMessage, setFailureMessage] = useState<string | null>(null)
-  const [retrying, setRetrying] = useState(false)
+  const canRetry = appBackend.kind === 'unavailable'
   const retry = useCallback(() => {
-    if (retrying) return
-    setRetrying(true)
+    if (!canRetry) return
+    send({ type: 'retry' })
     void getAppBackendStatus()
       .then(async (status) => {
         // On desktop, a failed initial spawn needs a real native retry —
@@ -97,13 +102,10 @@ export function useAppBackendBootstrap(): AppBackendBootstrap {
       })
       .catch(() => {})
       .finally(() => {
-        setRetrying(false)
-        setFailed(false)
-        setFailureMessage(null)
-        setUnavailable(false)
+        send({ type: 'retried' })
         setRetryKey((key) => key + 1)
       })
-  }, [retrying])
+  }, [canRetry])
 
   useEffect(() => {
     let cancelled = false
@@ -127,9 +129,7 @@ export function useAppBackendBootstrap(): AppBackendBootstrap {
       // restarted or switched backend, whose cache was just cleared.
       preloadConnectedApp(queryClient)
       noteAppStarted()
-      setFailed(false)
-      setUnavailable(false)
-      setReady(true)
+      send({ type: 'ready' })
     }
 
     // One start from the shell's status: the poll's, or the one a switch
@@ -159,8 +159,7 @@ export function useAppBackendBootstrap(): AppBackendBootstrap {
         return
       }
       if (Date.now() >= deadline) {
-        setFailed(false)
-        setUnavailable(true)
+        send({ type: 'timedOut' })
         return
       }
       pollTimer = setTimeout(() => {
@@ -173,8 +172,7 @@ export function useAppBackendBootstrap(): AppBackendBootstrap {
         const status = await getAppBackendStatus()
         if (cancelled || starting) return
         if (status?.backend_failed) {
-          setFailed(true)
-          setUnavailable(true)
+          send({ type: 'backendFailed' })
           return
         }
         if (isBootstrapReady(status, isTauri)) {
@@ -225,7 +223,7 @@ export function useAppBackendBootstrap(): AppBackendBootstrap {
       onReady: (payload) => {
         if (cancelled || !payload.base_url) return
         void applyDesktopBackend(payload).then(finishReady).catch(() => {
-          if (!cancelled) setUnavailable(true)
+          if (!cancelled) send({ type: 'applyFailed' })
         })
       },
       onError: (message) => {
@@ -234,12 +232,7 @@ export function useAppBackendBootstrap(): AppBackendBootstrap {
         // died and could not be restarted. The shell's detailed error
         // remains in its log; the recovery UI shows only generic copy and
         // hands the message to Copy details.
-        if (!cancelled) {
-          setReady(false)
-          setFailureMessage(message)
-          setFailed(true)
-          setUnavailable(true)
-        }
+        if (!cancelled) send({ type: 'shellError', message })
       },
     }).then((unlisten) => {
       if (cancelled) unlisten()
@@ -262,5 +255,12 @@ export function useAppBackendBootstrap(): AppBackendBootstrap {
     }
   }, [retryKey])
 
-  return { ready, unavailable, failed, failureMessage, retrying, retry }
+  return {
+    ready: appBackend.kind === 'ready',
+    unavailable: isBackendUnavailable(appBackend),
+    failed: backendFailed(appBackend),
+    failureMessage: backendFailureMessage(appBackend),
+    retrying: appBackend.kind === 'retrying',
+    retry,
+  }
 }

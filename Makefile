@@ -94,10 +94,10 @@ verify-changed: ## Run verify-quick plus the verify-* targets covering the paths
 # Structure checks that read files only (no compiler), so they run in about a
 # second anywhere, CI's Python-only docs job included.
 guardrails: ## Structure checks (a second): crate and web import layers, unsafe policy, folder width, file sizes, Tauri command ACL
-	python3 scripts/check_layers.py
-	python3 scripts/check_folder_width.py
-	python3 scripts/check_file_size.py
-	python3 scripts/check_tauri_commands.py
+	@# Every check runs even after one fails, so a known failure cannot hide a new one.
+	@status=0; for check in check_layers check_folder_width check_file_size check_tauri_commands; do \
+		echo "python3 scripts/$$check.py"; python3 scripts/$$check.py || status=1; \
+	done; exit $$status
 
 # The repository has no Python project; the tooling tests install their few
 # deps into the local, git-ignored .venv.

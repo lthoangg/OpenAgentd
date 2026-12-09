@@ -131,7 +131,13 @@ export const LAZY_SURFACES = ['SettingsModal', 'TelemetryOverlay', 'settings.plu
 // the gzip limit, with a 1.250 MB index chunk. The command output tab itself
 // already sits behind lazySurface; the rest is drawn in the transcript and
 // composer on the first screen, so the limits rose to ~3.5% headroom again.
-export const LIMITS = { eagerBytes: 2_360_000, eagerGzipBytes: 773_500, largestChunkBytes: 1_293_000 }
+// v3.67.0 (2.190 MB / 732.7 kB, a 1.171 MB index chunk): the review dock
+// moved behind lazySurface (693.9 kB), framer-motion's animation features
+// load after startup through LazyMotion (664.4 kB), and startup code parses
+// with zod/mini instead of all of zod (1.939 MB / 653.8 kB, a 977 kB index
+// chunk). The limits came down to ~3.5% headroom over that, so pulling any
+// of them back into startup fails the check.
+export const LIMITS = { eagerBytes: 2_006_000, eagerGzipBytes: 676_500, largestChunkBytes: 1_011_500 }
 
 /** Each lazy surface must have a chunk of its own, outside the startup path. */
 export function lazySurfaceFailures(directory, names = LAZY_SURFACES) {

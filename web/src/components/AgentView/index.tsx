@@ -44,7 +44,7 @@ import { TranscriptSkeleton } from './TranscriptSkeleton'
 import { PendingDots } from './PendingDots'
 import { QuotaWaitNotice, useQuotaWait } from './QuotaWaitNotice'
 import { PROMPT_JUMP_MARGIN, nextPromptTurn, previousPromptTurn, promptElements, promptJumpTarget, turnIndexOfBlock } from './prompt-nav'
-import { blockElement, contentTop, turnKey } from './transcript-dom'
+import { blockElement, contentTop, savedTurnIndex, turnKey } from './transcript-dom'
 import { useTranscriptWindow } from './useTranscriptWindow'
 import { TranscriptRows } from './TranscriptRows'
 import { TranscriptWindowContext } from './WindowedList'
@@ -429,7 +429,7 @@ export function AgentView({
   const rowsRef = useRef<HTMLDivElement>(null)
   const isHeld = useCallback(() => viewHoldRef.current !== null || promptJumpRef.current !== null, [])
   const layoutKey = readerTranscript ? 'reader' : 'detailed'
-  const win = useTranscriptWindow({ scrollRef, containerRef: rowsRef, keys: rowKeys, layoutKey, isFollowing, isHeld })
+  const win = useTranscriptWindow({ scrollRef, containerRef: rowsRef, keys: rowKeys, layoutKey, isFollowing, isHeld, startNear: () => savedTurnIndex(sessionId, visibleTurnItems) })
   // Long lists inside turns window themselves the same way (``WindowedList``).
   const windowContext = useMemo(() => ({ scrollRef, isFollowing, isHeld, layoutKey }), [isFollowing, isHeld, layoutKey, scrollRef])
   const { drawAround, drawEnd } = win

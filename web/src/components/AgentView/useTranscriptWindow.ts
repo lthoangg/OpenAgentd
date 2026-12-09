@@ -9,16 +9,24 @@
  * after it keeps its position on screen, so a height that changed while the
  * row was out of the page (the window was resized) never moves the view.
  *
+ * A list that starts afresh with ``startNear`` (a chat opening, its history
+ * arriving, another chat in the same view) draws about two screens around
+ * where the reader is put, not every row; before paint, once the view is
+ * in place, the window grows to its usual margins. Where the page has no
+ * layout (a hidden view, a test) it draws every row instead.
+ *
  * Off with ``localStorage['oa.transcript.window'] = 'off'``: every row drawn,
  * as before the window.
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { flushSync } from 'react-dom'
-import { measureStrides, nextRange, reconcileRange, spacerHeight, type WindowMeasures, type WindowRange } from '@/utils/transcript-window'
+import { measureStrides, nextRange, reconcileRange, spacerHeight, startRange, type WindowMeasures, type WindowRange } from '@/utils/transcript-window'
 
 /** Screens of rows kept drawn above and below the view, and the drop line. */
 const KEEP_SCREENS = 3
 const DROP_SCREENS = 6
+/** Screens of rows a fresh list draws first, each way from where it starts. */
+const START_SCREENS = 2
 /** Quiet time after the last scroll event before the window trims to ``keep``. */
 const REST_MS = 400
 export const TRANSCRIPT_WINDOW_SWITCH = 'oa.transcript.window'
@@ -49,6 +57,12 @@ interface Options {
    * Without it, a list is drawn whole when it mounts.
    */
   cacheKey?: string
+  /**
+   * The chat's own list: a fresh list draws only the rows around the row
+   * this returns (where the reader left off), or the rows at the end when
+   * it returns null. Without it, a fresh list is drawn whole.
+   */
+  startNear?: () => number | null
   /** Off: every row drawn. */
   enabled?: boolean
 }
@@ -61,6 +75,8 @@ interface WindowState {
   keys: readonly string[]
   layoutKey: string
   range: WindowRange
+  /** Started afresh from ``startNear``: grow to the margins before paint. */
+  fresh: boolean
 }
 
 /** The rows of a list: its container's own children, not a nested list's. */
@@ -88,7 +104,9 @@ export interface TranscriptWindow {
   drawEnd: () => void
 }
 
-export function useTranscriptWindow({ scrollRef, containerRef, keys: passedKeys, layoutKey, isFollowing, isHeld, cacheKey, enabled: wanted = true }: Options): TranscriptWindow {
+const whole = (n: number): WindowRange => ({ first: 0, last: n })
+
+export function useTranscriptWindow({ scrollRef, containerRef, keys: passedKeys, layoutKey, isFollowing, isHeld, cacheKey, startNear, enabled: wanted = true }: Options): TranscriptWindow {
   const [switchedOn] = useState(windowEnabled)
   const enabled = switchedOn && wanted
   const [restored] = useState(() => {
@@ -96,22 +114,35 @@ export function useTranscriptWindow({ scrollRef, containerRef, keys: passedKeys,
     return entry && entry.layoutKey === layoutKey && enabled ? entry : undefined
   })
   const measuresRef = useRef<WindowMeasures>(restored?.measures ?? { strides: new Map(), gap: 12 })
-  const [state, setState] = useState<WindowState>(() => (
-    restored
-      ? { keys: passedKeys, layoutKey, range: reconcileRange(restored.keys, passedKeys, restored.range) }
-      : { keys: passedKeys, layoutKey, range: { first: 0, last: passedKeys.length } }
-  ))
+  /** Where a fresh list starts; ``fresh`` says it was used. */
+  const startFor = (rowKeys: readonly string[]) => {
+    const start = { used: false, range: (n: number) => whole(n) }
+    if (!enabled || !startNear) return start
+    start.range = (n: number) => {
+      start.used = true
+      const height = scrollRef.current?.clientHeight || globalThis.innerHeight || 800
+      return n === 0 ? whole(0) : startRange(rowKeys, measuresRef.current, startNear(), START_SCREENS * height)
+    }
+    return start
+  }
+  const [state, setState] = useState<WindowState>(() => {
+    if (restored) return { keys: passedKeys, layoutKey, range: reconcileRange(restored.keys, passedKeys, restored.range), fresh: false }
+    const start = startFor(passedKeys)
+    const range = start.range(passedKeys.length)
+    return { keys: passedKeys, layoutKey, range, fresh: start.used && passedKeys.length > 0 }
+  })
   // A parent maps its rows to keys on every render (each streamed delta):
   // the same keys in a new array are the list held, so no state update (and
   // second run of the render) is made for a change of nothing.
   const keys = sameKeys(state.keys, passedKeys) ? state.keys : passedKeys
   // Turned off (a list grew past the size for a window, or shrank under it): every row.
-  if (!enabled && (state.range.first !== 0 || state.range.last !== keys.length) && state.keys === keys) setState({ ...state, range: { first: 0, last: keys.length } })
+  if (!enabled && (state.range.first !== 0 || state.range.last !== keys.length) && state.keys === keys) setState({ ...state, range: whole(keys.length), fresh: false })
   let current = state
   if (state.keys !== keys || state.layoutKey !== layoutKey) {
     if (state.layoutKey !== layoutKey) measuresRef.current = { strides: new Map(), gap: measuresRef.current.gap }
-    const range = !enabled || state.layoutKey !== layoutKey ? { first: 0, last: keys.length } : reconcileRange(state.keys, keys, state.range)
-    current = { keys, layoutKey, range }
+    const start = startFor(keys)
+    const range = !enabled || state.layoutKey !== layoutKey ? whole(keys.length) : reconcileRange(state.keys, keys, state.range, start.range)
+    current = { keys, layoutKey, range, fresh: (start.used && keys.length > 0) || state.fresh }
     setState(current)
   }
   const { range } = current
@@ -145,8 +176,10 @@ export function useTranscriptWindow({ scrollRef, containerRef, keys: passedKeys,
   /**
    * ``atRest``: the scroll stopped, so trim to ``keep`` with no gap held for
    * scrolling back. False when it could not look (held, or rows not in yet).
+   * ``inCommit``: called from a layout effect, whose update lands before
+   * paint anyway (and where ``flushSync`` may not run).
    */
-  const update = useCallback((atRest = false): boolean => {
+  const update = useCallback((atRest = false, inCommit = false): boolean => {
     const root = scrollRef.current
     const container = containerRef.current
     if (!enabled || !root || !container) return true
@@ -175,7 +208,7 @@ export function useTranscriptWindow({ scrollRef, containerRef, keys: passedKeys,
     // scrubber, a jump): draw before the next paint.
     const box = container.getBoundingClientRect()
     const blank = box.bottom > viewTop && box.top < viewTop + view.height && (view.tops[0] > view.height || view.bottom < 0)
-    apply(next, blank)
+    apply(next, blank && !inCommit)
     return true
   }, [apply, containerRef, enabled, scrollRef])
 
@@ -191,6 +224,18 @@ export function useTranscriptWindow({ scrollRef, containerRef, keys: passedKeys,
     const dy = el.getBoundingClientRect().top - root.getBoundingClientRect().top - anchor.top
     if (Math.abs(dy) >= 1) root.scrollTop += dy
   }, [containerRef, range.first, range.last, scrollRef])
+
+  // A fresh list, once the view is in place (the chat put at its end or
+  // where the reader left off, by layout effects that ran first): grow to
+  // the margins now, before paint. With no layout to read, every row.
+  const fresh = current.fresh
+  useLayoutEffect(() => {
+    if (!fresh) return
+    const root = scrollRef.current
+    const noLayout = !root || root.clientHeight === 0
+    setState((s) => ({ ...s, fresh: false, range: noLayout ? whole(s.keys.length) : s.range }))
+    if (!noLayout) update(false, true)
+  }, [fresh, scrollRef, update])
 
   // A frame after a scroll or a resize; and after every commit, when rows
   // came or went or grew. Once the scroll rests, a trim to ``keep``.
@@ -244,17 +289,6 @@ export function useTranscriptWindow({ scrollRef, containerRef, keys: passedKeys,
     }
   }, [cacheKey])
 
-  /** Rows from ``from`` outwards until ``px`` of measured height is drawn each way. */
-  const around = useCallback((from: number, to: number, px: number): WindowRange => {
-    const rowKeys = keysRef.current
-    const strides = measuresRef.current.strides
-    let first = from
-    let last = to
-    for (let sum = 0; first > 0 && sum < px; ) sum += strides.get(rowKeys[--first]) ?? px
-    for (let sum = 0; last < rowKeys.length && sum < px; ) sum += strides.get(rowKeys[last++]) ?? px
-    return { first, last }
-  }, [])
-
   const drawAround = useCallback((index: number) => {
     const n = keysRef.current.length
     if (!enabled || index < 0 || index >= n) return
@@ -262,17 +296,16 @@ export function useTranscriptWindow({ scrollRef, containerRef, keys: passedKeys,
     if (index >= at.first && index < at.last) return
     const height = scrollRef.current?.clientHeight ?? 800
     anchorRef.current = null
-    apply(around(index, index + 1, KEEP_SCREENS * height), true)
-  }, [apply, around, enabled, scrollRef])
+    apply(startRange(keysRef.current, measuresRef.current, index, KEEP_SCREENS * height), true)
+  }, [apply, enabled, scrollRef])
 
   const drawEnd = useCallback(() => {
     const n = keysRef.current.length
     if (!enabled || rangeRef.current.last === n) return
     const height = scrollRef.current?.clientHeight ?? 800
     anchorRef.current = null
-    const tail = around(n, n, (KEEP_SCREENS + 1) * height)
-    apply({ first: tail.first, last: n }, true)
-  }, [apply, around, enabled, scrollRef])
+    apply(startRange(keysRef.current, measuresRef.current, null, (KEEP_SCREENS + 1) * height), true)
+  }, [apply, enabled, scrollRef])
 
   const measures = measuresRef.current
   return {

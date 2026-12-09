@@ -57,6 +57,11 @@ interface SavedPosition {
 }
 const savedPositions = new Map<string, SavedPosition>()
 
+/** The block a session was left scrolled up at, if it was: the view returns there. */
+export function savedAnchorId(sessionId: string): string | undefined {
+  return savedPositions.get(sessionId)?.anchorId
+}
+
 export function _resetScrollMemoryForTests(): void {
   savedPositions.clear()
 }

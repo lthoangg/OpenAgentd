@@ -3,8 +3,11 @@
  *
  * Rows near the screen are drawn; rows far from it are replaced by one empty
  * box above and one below, each as tall as the rows it stands for. Every row
- * that is left out has been drawn before, so its height is measured, not
- * guessed (``measureStrides``), and scrolling back to it lands where it was.
+ * that is left out once drawn keeps its measured height (``measureStrides``),
+ * so scrolling back to it lands where it was. A list that starts afresh (a
+ * chat opening) draws only the rows near where the reader is put
+ * (``startRange``); the rows it leaves out are boxes of an estimated height
+ * until they are first drawn, and the reader's place is held as they are.
  * A row is drawn once it comes within ``keep`` px of the screen and dropped
  * only once it is past ``drop`` px, so a reader scrolling back and forth
  * does not draw and drop the same rows each frame.
@@ -147,13 +150,19 @@ export function nextRange(
 
 /**
  * The range after the row list changed: drawn rows stay drawn by key, rows
- * added at an edge that was drawn are drawn, and a list that was empty or
- * wholly drawn is wholly drawn.
+ * added at an edge that was drawn are drawn, and a list that was wholly
+ * drawn is wholly drawn. A list that starts afresh (it was empty, or none of
+ * its drawn rows are left) gets ``start``'s range, by default every row.
  */
-export function reconcileRange(prev: readonly string[], next: readonly string[], range: WindowRange): WindowRange {
+export function reconcileRange(
+  prev: readonly string[],
+  next: readonly string[],
+  range: WindowRange,
+  start: (n: number) => WindowRange = (n) => ({ first: 0, last: n }),
+): WindowRange {
   const n = next.length
   if (n === 0) return { first: 0, last: 0 }
-  if (prev.length === 0 || range.last <= range.first) return { first: 0, last: n }
+  if (prev.length === 0 || range.last <= range.first) return start(n)
   if (prev === next) return range
   const index = new Map<string, number>()
   next.forEach((key, i) => index.set(key, i))
@@ -161,9 +170,26 @@ export function reconcileRange(prev: readonly string[], next: readonly string[],
   for (let i = range.first; i < range.last && first < 0; i++) first = index.get(prev[i]) ?? -1
   let last = -1
   for (let i = range.last - 1; i >= range.first && last < 0; i--) last = (index.get(prev[i]) ?? -2) + 1
-  if (first < 0 || last <= 0) return { first: 0, last: n }
+  if (first < 0 || last <= 0) return start(n)
   // Rows that arrived at a drawn edge are drawn with it.
   if (range.first === 0) first = 0
   if (range.last === prev.length) last = n
-  return first < last ? { first, last } : { first: 0, last: n }
+  return first < last ? { first, last } : start(n)
+}
+
+/**
+ * The rows a fresh list draws first: outwards from row ``near`` (where the
+ * reader left off), or up from the end when it is null, until ``px`` of
+ * height is drawn each way. Rows never drawn count as the average stride.
+ */
+export function startRange(keys: readonly string[], measures: WindowMeasures, near: number | null, px: number): WindowRange {
+  const n = keys.length
+  const from = near !== null && near >= 0 && near < n ? near : n
+  const estimate = averageStride(measures)
+  const stride = (i: number) => measures.strides.get(keys[i]) ?? estimate
+  let first = from
+  let last = from === n ? n : from + 1
+  for (let sum = 0; first > 0 && sum < px; ) sum += stride(--first)
+  if (from < n) for (let sum = 0; last < n && sum < px; ) sum += stride(last++)
+  return { first, last }
 }

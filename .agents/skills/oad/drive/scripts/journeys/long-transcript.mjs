@@ -56,11 +56,22 @@ export default async function longTranscript({ page, expect, step, run, sandbox,
 
   let opened = 0
   await step(`a chat of ${TURNS} turns opens at its last turn, with only the turns near it in the page`, async () => {
+    // The most turns in the page at any moment while it opens, not only after.
+    await page.addInitScript(() => {
+      window.__peakRows = 0
+      new MutationObserver(() => {
+        window.__peakRows = Math.max(window.__peakRows, document.querySelectorAll("[data-window-row]").length)
+      }).observe(document, { childList: true, subtree: true })
+    })
     await open(`/${id}`)
     await expect(page.getByLabel("Transcript").getByText(`Final turn ${run}`)).toBeVisible()
     await page.waitForTimeout(1000)
     opened = await nodes()
     expect(await rowsInPage()).toBeLessThan(TURNS / 4)
+    // Opening draws the turns near the end, never every loaded turn first.
+    const peak = await page.evaluate(() => window.__peakRows)
+    console.log(`long-transcript: ${await rowsInPage()} turns in the page after opening, ${peak} at most while it opened`)
+    expect(peak).toBeLessThan(40)
   })
 
   await step("reading back to its first turn keeps the page as small", async () => {

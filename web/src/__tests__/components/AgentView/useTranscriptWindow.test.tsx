@@ -7,7 +7,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
 import { act, cleanup, render, waitFor } from '@testing-library/react'
-import { useRef } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { TRANSCRIPT_WINDOW_SWITCH, useTranscriptWindow, type TranscriptWindow } from '@/components/AgentView/useTranscriptWindow'
 
 const ROW = 100
@@ -152,5 +152,89 @@ describe('useTranscriptWindow', () => {
     // A streamed delta: the parent maps its blocks to keys again, same keys.
     view.rerender(<Counted rowKeys={keys.slice(0, 5)} />)
     expect(renders - before).toBe(1)
+  })
+})
+
+describe('useTranscriptWindow: opening a chat', () => {
+  /**
+   * The chat view: the scroller has its height from the first commit, and
+   * the view sits at the end (auto-follow) before the window looks.
+   */
+  function Chat({ rowKeys, near = null }: { rowKeys: readonly string[]; near?: number | null }) {
+    const scrollRef = useRef<HTMLDivElement>(null)
+    const listRef = useRef<HTMLDivElement>(null)
+    const placedRef = useRef(false)
+    useLayoutEffect(() => {
+      const list = listRef.current
+      if (!list || rowKeys.length === 0) return
+      if (near === null) {
+        scrollTop = Math.max(0, (layout(list).get(list)?.height ?? 0) - VIEW)
+      } else if (!placedRef.current) {
+        // Put back once, where it was left: that row at the top.
+        placedRef.current = true
+        scrollTop += list.querySelector<HTMLElement>(`[data-window-row="r${near}"]`)?.getBoundingClientRect().top ?? 0
+      }
+    })
+    win = useTranscriptWindow({ scrollRef, containerRef: listRef, keys: rowKeys, layoutKey: 'detailed', isFollowing: () => near === null, isHeld: () => false, startNear: () => near })
+    const rows = []
+    for (let i = win.first; i < win.last; i++) rows.push(<div key={rowKeys[i]} data-window-row={rowKeys[i]}>{rowKeys[i]}</div>)
+    return (
+      <div ref={(el) => {
+        scrollRef.current = el
+        scroller = el
+        if (el) Object.defineProperties(el, {
+          clientHeight: { configurable: true, get: () => VIEW },
+          scrollTop: { configurable: true, get: () => scrollTop, set: (v: number) => { scrollTop = v } },
+        })
+      }}>
+        <div ref={listRef}>
+          {win.before > 0 && <div data-window-spacer="before" style={{ height: win.before }} />}
+          {rows}
+          {win.after > 0 && <div data-window-spacer="after" style={{ height: win.after }} />}
+        </div>
+      </div>
+    )
+  }
+
+  it('draws only the rows near the end, not every row', () => {
+    const { container } = render(<Chat rowKeys={keys} />)
+    const drawn = container.querySelectorAll('[data-window-row]').length
+    // Four screens of 110 px rows (three kept above the view), not 200.
+    expect(drawn).toBeLessThan(30)
+    expect(container.querySelector('[data-window-row="r199"]')).not.toBeNull()
+    expect(container.querySelector('[data-window-row="r0"]')).toBeNull()
+    // The view is filled: the last screen of rows is drawn.
+    expect(container.querySelector('[data-window-row="r196"]')).not.toBeNull()
+  })
+
+  it('draws only the rows near the end when the history arrives after the view', () => {
+    let land: (next: readonly string[]) => void = () => {}
+    function Loading() {
+      const [rowKeys, setRowKeys] = useState<readonly string[]>([])
+      land = setRowKeys
+      return <Chat rowKeys={rowKeys} />
+    }
+    const { container } = render(<Loading />)
+    act(() => land(keys))
+    expect(container.querySelectorAll('[data-window-row]').length).toBeLessThan(30)
+    expect(container.querySelector('[data-window-row="r199"]')).not.toBeNull()
+  })
+
+  it('draws the rows around the place the reader left off', () => {
+    const { container } = render(<Chat rowKeys={keys} near={60} />)
+    expect(container.querySelector('[data-window-row="r60"]')).not.toBeNull()
+    expect(container.querySelectorAll('[data-window-row]').length).toBeLessThan(40)
+    expect(container.querySelector('[data-window-row="r199"]')).toBeNull()
+  })
+
+  it('draws every row where the page has no layout', () => {
+    function NoLayout() {
+      const scrollRef = useRef<HTMLDivElement>(null)
+      const listRef = useRef<HTMLDivElement>(null)
+      win = useTranscriptWindow({ scrollRef, containerRef: listRef, keys, layoutKey: 'detailed', isFollowing: () => true, isHeld: () => false, startNear: () => null })
+      return <div ref={scrollRef}><div ref={listRef} /></div>
+    }
+    render(<NoLayout />)
+    expect(win).toMatchObject({ first: 0, last: keys.length })
   })
 })

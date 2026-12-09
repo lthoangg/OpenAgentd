@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { measureStrides, nextRange, reconcileRange, spacerHeight, type WindowMeasures, type WindowRange, type WindowView } from '@/utils/transcript-window'
+import { measureStrides, nextRange, reconcileRange, spacerHeight, startRange, type WindowMeasures, type WindowRange, type WindowView } from '@/utils/transcript-window'
 
 const keys = (n: number) => Array.from({ length: n }, (_, i) => `r${i}`)
 const margins = { keep: 300, drop: 600 }
@@ -107,5 +107,30 @@ describe('reconcileRange', () => {
 
   it('draws everything when the drawn rows are gone', () => {
     expect(reconcileRange(keys(10), ['x', 'y'], { first: 4, last: 6 })).toEqual({ first: 0, last: 2 })
+  })
+
+  it('starts a fresh list where it is asked to', () => {
+    const tail = (n: number) => ({ first: n - 3, last: n })
+    // The first rows arriving, and another chat's rows replacing these.
+    expect(reconcileRange([], keys(20), { first: 0, last: 0 }, tail)).toEqual({ first: 17, last: 20 })
+    expect(reconcileRange(keys(10), ['x', 'y', 'z', 'w'], { first: 4, last: 6 }, tail)).toEqual({ first: 1, last: 4 })
+    // Rows kept by key are not a fresh list.
+    expect(reconcileRange(keys(10), keys(12), { first: 4, last: 10 }, tail)).toEqual({ first: 4, last: 12 })
+  })
+})
+
+describe('startRange', () => {
+  it('draws rows from the end until the height is filled', () => {
+    // Never drawn: 200 px a row by estimate, so 1000 px is five rows.
+    expect(startRange(keys(100), { strides: new Map(), gap: 10 }, null, 1000)).toEqual({ first: 95, last: 100 })
+  })
+
+  it('draws rows around a row the reader left off at', () => {
+    expect(startRange(keys(100), measured(keys(100)), 50, 330)).toEqual({ first: 47, last: 54 })
+  })
+
+  it('draws a short list whole', () => {
+    expect(startRange(keys(3), { strides: new Map(), gap: 10 }, null, 5000)).toEqual({ first: 0, last: 3 })
+    expect(startRange([], { strides: new Map(), gap: 10 }, null, 5000)).toEqual({ first: 0, last: 0 })
   })
 })

@@ -738,7 +738,7 @@ impl Tool for ShellTool {
             format!("{status_line}\n\n{inline}")
         };
         if aborted {
-            result.push_str(&timeout_hint(timeout_s));
+            result.push_str(&timeout_hint(timeout_s, &command));
         }
         if left_running {
             result.push_str(
@@ -775,7 +775,7 @@ fn handed_off_text(job: &jobs::Job, after_s: u64, so_far: &str) -> String {
 
 /// Model-facing advice after a foreground timeout: raise the timeout while
 /// under [`MAX_TIMEOUT_SECONDS`], otherwise move the command to the background.
-fn timeout_hint(timeout_s: u64) -> String {
+fn timeout_hint(timeout_s: u64, command: &str) -> String {
     let advice = if timeout_s < MAX_TIMEOUT_SECONDS {
         format!(
             "If this command legitimately takes longer, retry with a higher timeout_seconds value (at most {MAX_TIMEOUT_SECONDS}), or run it with background=true if it may exceed {MAX_TIMEOUT_SECONDS}s."
@@ -785,7 +785,18 @@ fn timeout_hint(timeout_s: u64) -> String {
             "{MAX_TIMEOUT_SECONDS}s is the foreground ceiling. Rerun it with background=true and wait=true: its result arrives as a message when it exits, and its output is saved to a log you can read meanwhile."
         )
     };
-    format!("\n\n<shell_metadata>\nCommand timed out after {timeout_s}s. {advice}\n</shell_metadata>")
+    let search = if walks_every_folder(command) {
+        " A recursive grep or find reads every folder, build output and dependencies included: search with `rg PATTERN DIR` or list with `rg --files -g 'GLOB' DIR`, which skip what .gitignore ignores, and give a folder rather than ~ or /."
+    } else {
+        ""
+    };
+    format!("\n\n<shell_metadata>\nCommand timed out after {timeout_s}s. {advice}{search}\n</shell_metadata>")
+}
+
+/// Whether `command` runs a recursive `grep` or a `find` (not `git grep` or `rg`).
+fn walks_every_folder(command: &str) -> bool {
+    static R: OnceLock<regex::Regex> = OnceLock::new();
+    R.get_or_init(|| regex::Regex::new(r"(?:^|[;&|(\n])\s*(?:\w+=\S*\s+)*(?:grep\b[^|;&\n]*\s-[a-zA-Z]*[rR]|find\s)").unwrap()).is_match(command)
 }
 
 #[cfg(windows)]

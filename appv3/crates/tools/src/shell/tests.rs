@@ -100,8 +100,8 @@ fn zsh_argv_turns_off_nomatch_after_the_rc_files() {
 
 #[test]
 fn timeout_hint_points_to_background_at_the_ceiling() {
-    assert!(timeout_hint(1).contains("higher timeout_seconds value (at most 270)"));
-    let at_cap = timeout_hint(MAX_TIMEOUT_SECONDS);
+    assert!(timeout_hint(1, "sleep 9").contains("higher timeout_seconds value (at most 270)"));
+    let at_cap = timeout_hint(MAX_TIMEOUT_SECONDS, "sleep 999");
     assert!(at_cap.contains("background=true") && !at_cap.contains("higher timeout_seconds"), "{at_cap}");
 }
 
@@ -227,4 +227,16 @@ async fn returns_when_the_command_exits_and_leaves_its_background_process_runnin
     let pid = Pid::from_raw(std::fs::read_to_string(&pidfile).unwrap().trim().parse().unwrap());
     assert!(kill(pid, None).is_ok(), "the background process was ended with the call");
     let _ = kill(pid, Signal::SIGKILL);
+}
+
+/// Prod: 12 timeouts a week were `grep -r` or `find` over a home folder or a
+/// tree with build output in it; `rg` skips what .gitignore ignores.
+#[test]
+fn timeout_hint_points_a_recursive_grep_or_find_to_rg() {
+    for slow in ["grep -rn foo ~ | head", "cd x && grep -rln --include=*.rs bar .", "find / -name x", "grep -R foo src"] {
+        assert!(timeout_hint(120, slow).contains("rg "), "{slow}");
+    }
+    for other in ["grep foo file.txt", "rg foo", "cargo test", "git grep -n foo"] {
+        assert!(!timeout_hint(120, other).contains("rg "), "{other}");
+    }
 }

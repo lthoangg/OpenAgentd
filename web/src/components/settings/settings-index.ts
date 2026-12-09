@@ -41,11 +41,6 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   { section: 'desktop', label: 'Show while OpenAgentd is in front', keywords: ['notch', 'frontmost', 'island'], desktopOnly: true },
   { section: 'desktop', label: 'Keep finished sessions until opened', keywords: ['notch', 'done', 'failed', 'island'], desktopOnly: true },
   { section: 'desktop', label: 'Expand on hover', keywords: ['notch', 'island', 'hover'], desktopOnly: true },
-  { section: 'desktop', label: 'Show a desktop pet', keywords: ['pet', 'cat', 'duck', 'crab', 'mascot'], desktopOnly: true },
-  { section: 'desktop', label: 'Character', keywords: ['pet', 'cat', 'duck', 'crab'], desktopOnly: true },
-  { section: 'desktop', label: 'Movement', keywords: ['pet', 'calm', 'playful', 'chaotic', 'still'], desktopOnly: true },
-  { section: 'desktop', label: 'Show notifications in its bubble', keywords: ['pet', 'bubble', 'questions', 'finished'], desktopOnly: true },
-  { section: 'desktop', label: 'Climb on windows', keywords: ['pet', 'jump', 'fall'], desktopOnly: true },
   // Remote control: Local servers (this computer, by address, the local network), then Account devices
   { section: 'local_servers', label: 'This computer', keywords: ['built-in server', 'builtin', 'local', 'sidecar', 'backend', 'runs inside this app'] },
   { section: 'local_servers', label: 'Add a computer by address', keywords: ['saved server', 'server url', 'add a server', 'remote', 'host', 'backend', 'switch', 'use', 'connect'], anchor: 'Add by address' },

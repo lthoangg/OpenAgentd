@@ -151,7 +151,7 @@ fn stream_client() -> reqwest::Client {
         .unwrap_or_default()
 }
 
-/// The pet or the island was switched on or off: check which servers to
+/// The island was switched on or off: check which servers to
 /// follow now.
 pub fn wake_feed() {
     supervisor_wake().notify_one();
@@ -407,12 +407,9 @@ async fn follow(
                     let now = Instant::now();
                     clock.bytes(now);
                     for event in parser.push(&bytes) {
-                        if event.event == "desktop_notification" {
-                            crate::pet::on_feed_notification(app, server, &event.data);
-                        }
                         if event.event == "session_seen" {
                             // Read on a phone, another computer or a browser:
-                            // read here too (the notch, the pet, notifications, the windows).
+                            // read here too (the notch, notifications, the windows).
                             let data: serde_json::Value = serde_json::from_str(&event.data).unwrap_or_default();
                             if let Some(id) = data["session_id"].as_str() {
                                 crate::island::mark_session_read(app, id, None);

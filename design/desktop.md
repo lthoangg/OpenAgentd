@@ -114,7 +114,7 @@ Menus):
   off until "Global Shortcuts" is ticked in the OpenAgentd menu.
 - **Open at login** is one switch (Settings → Desktop app → Startup), off until
   turned on. The app then starts in the background when you sign in to the
-  computer: the backend, the tray, the notch and the pet, and no window.
+  computer: the backend, the tray and the notch, and no window.
   Scheduled tasks run and the account's other devices can reach the
   computer; the window opens when you ask for the app (the Dock, the tray,
   a second launch). There is no second switch for "with a window": one
@@ -134,22 +134,20 @@ Menus):
 
 #### Companions
 
-**Companions** (the notch island, the pet, OS notifications) read one Needs
+**Companions** (the notch island, OS notifications) read one Needs
 you feed and use one vocabulary: Needs you, Running, Done, Failed, Can't
 reach. The island's pill and list show a running session with the spinner,
-not the word Running. The island and the pet only show a question: a click
+not the word Running. The island only shows a question: a click
 opens the session, where it is answered. Only an OS notification answers in
 place, and only a plain single-choice question with a few short options
 (its buttons); anything else says **Open to answer**. On a question × means
-Later: the question stays until answered, folded behind the pet's badge, or
-in the island's list under a muted ! that no longer leads the pill. On a
+Later: the question stays until answered, in the island's list under a muted ! that no longer leads the pill. On a
 finished row × means Dismiss: the session is read. The island's marks are
 ! Needs you, the spinner Running, ✓ Done (blue for an achieved goal), ✗
 Failed or Goal blocked, and pause for Goal paused; a finished row's chip
 says the same word as the pill, and of several finishes a failure leads.
 Finished rows the island has no room for
-show as **+N more**, beside **Mark all read**; a stranded pet comes back
-from its right-click menu (**Bring It Home**, **Show on Display**). Every
+show as **+N more**, beside **Mark all read**. Every
 way of opening a session goes through one router, which focuses the window
 that already shows it. Opening or dismissing a notification on a companion
 (Later included) counts as seeing it, as looking at the session in a
@@ -158,8 +156,7 @@ focused window does: the phone is not told a minute later.
 An OS notification is about a session's state now, not a log of it. A
 session has one at a time: a newer one takes the place of the earlier
 (Needs you, then Done, leaves Done). Once the session is read anywhere in
-the app (a focused window shows it, the notch or the pet opens or dismisses
-it), its notification leaves Notification Center too: what is listed there
+the app (a focused window shows it, the notch opens or dismisses it), its notification leaves Notification Center too: what is listed there
 is what has not been looked at. macOS and Linux; see Windows below.
 
 #### A notification says which computer
@@ -171,8 +168,8 @@ there when it tells you something: always for a computer of your account
 built-in and saved servers once the app knows more than one server. The
 name is the one the server lists show: the name you saved a server under,
 else the name its computer gives for itself; a push uses the computer's own
-name. A long name is cut, never the status or the workspace. The notch, the
-pet and the tray keep their own text.
+name. A long name is cut, never the status or the workspace. The notch and
+the tray keep their own text.
 
 #### Tray
 

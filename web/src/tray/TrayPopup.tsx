@@ -3,7 +3,6 @@ import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { Plug, RefreshCw, WifiOff } from 'lucide-react'
 import { Wordmark } from '@/components/brand/Logo'
-import { PET_SETTINGS_EVENT } from '@/lib/pet-setting'
 import { ProviderCard, ProviderSkeleton } from './ProviderCard'
 import { ServerPicker } from './ServerPicker'
 import { TRAY_STATUS_LABEL, failureReason, providerView, trayStatus } from './providerView'
@@ -15,14 +14,13 @@ const USAGE_COMMAND = 'get_tray_usage_summary'
 const ACTION_COMMAND = 'tray_action'
 const FIT_COMMAND = 'tray_fit'
 const TRAY_REFRESH_EVENT = 'tray-popup-refresh'
-const PET_SETTINGS_COMMAND = 'pet_settings'
 /** "Checked 2m ago" is re-read this often while the popup is up. */
 const CHECKED_TICK_MS = 30_000
 /** Stable empty list, so hooks keyed on the servers don't rerun every render. */
 const NO_SERVERS: TrayServerOption[] = []
 
 /** Native menu commands (desktop/src-tauri/src/menu.rs), plus the popup's own ``hide``. */
-type TrayAction = 'show' | 'settings' | 'quit' | 'usage_manage' | 'toggle_pet' | 'hide'
+type TrayAction = 'show' | 'settings' | 'quit' | 'usage_manage' | 'hide'
 
 /** The hint under each action is written for the platform: ⌘ on macOS, Ctrl elsewhere. */
 const ACTIONS: Array<{ action: TrayAction; label: string; key?: string }> = [
@@ -61,31 +59,6 @@ function useShellEvent(event: string, onEvent: () => void) {
   }, [event, onEvent])
 }
 
-/** Whether the desktop pet is on, as the shell says; null until known. */
-function usePetEnabled(): boolean | null {
-  const [enabled, setEnabled] = useState<boolean | null>(null)
-  useEffect(() => {
-    let cancelled = false
-    let unlisten: (() => void) | undefined
-    void invoke<{ enabled?: unknown } | null>(PET_SETTINGS_COMMAND)
-      .then((settings) => {
-        if (!cancelled && typeof settings?.enabled === 'boolean') setEnabled(settings.enabled)
-      })
-      .catch(() => {})
-    void listen<{ enabled?: unknown }>(PET_SETTINGS_EVENT, (event) => {
-      if (typeof event.payload?.enabled === 'boolean') setEnabled(event.payload.enabled)
-    }).then((stop) => {
-      if (cancelled) stop()
-      else unlisten = stop
-    }).catch(() => {})
-    return () => {
-      cancelled = true
-      unlisten?.()
-    }
-  }, [])
-  return enabled
-}
-
 export function TrayPopup() {
   const [selectedServer, setSelectedServer] = useState(AUTO_SERVER)
   const [menuOpen, setMenuOpen] = useState(false)
@@ -107,7 +80,6 @@ export function TrayPopup() {
   const loadError = reading.last.error
   const switchingTo = switchingToOf(reading)
   const refreshing = isRefreshing(reading)
-  const petEnabled = usePetEnabled()
 
   /** Starts a read (``read`` or ``switch``) and hands its answer, tagged with its request, to the machine. */
   const request = useCallback(async (event: Extract<TrayReadingEvent, { type: 'read' | 'switch' }>) => {
@@ -373,13 +345,7 @@ export function TrayPopup() {
             {item.label}
             {item.key && <span className="action-keys">{shortcutLabel(item.key)}</span>}
           </button>
-        )).flatMap((button, i) => (i === 0 && petEnabled !== null
-          ? [button, (
-              <button key="toggle_pet" type="button" className="action" onClick={() => runAction('toggle_pet')}>
-                {petEnabled ? 'Hide Desktop Pet' : 'Show Desktop Pet'}
-              </button>
-            )]
-          : [button]))}
+        ))}
       </nav>
     </div>
   )

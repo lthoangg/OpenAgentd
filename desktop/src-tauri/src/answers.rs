@@ -1,6 +1,5 @@
 //! Answering an agent's question from outside the app: OS notifications.
-//! The notch island and the desktop pet only tell; a click on them opens
-//! the session.
+//! The notch island only tells; a click on it opens the session.
 //!
 //! The shell asks the server what is open (`GET /api/agent/{id}/question`)
 //! and posts the user's pick (`POST …/question/{qid}/answer`), the same two
@@ -8,8 +7,8 @@
 //! the overlays never see it.
 //!
 //! It also tells the server a session was seen (`POST /api/agent/{id}/seen`)
-//! when the user opens or dismisses its notification in the pet, the island
-//! or the tray, so the phone push the server holds is dropped
+//! when the user opens or dismisses its notification in the island or the
+//! tray, so the phone push the server holds is dropped
 //! (`appv3/crates/api/src/cloud/letters.rs`).
 //!
 //! Only the simplest shape is answered in place: one plain `ask_user`

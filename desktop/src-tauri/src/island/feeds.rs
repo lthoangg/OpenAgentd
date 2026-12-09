@@ -302,22 +302,6 @@ impl Feeds {
         unread.truncate(MAX_UNREAD);
         (sessions, unread, more)
     }
-
-    /// The sessions that waited on the user on a server that can't be
-    /// reached now, as last seen ([`IslandStatus::held`]).
-    pub fn held(&self) -> Vec<String> {
-        let mut held: Vec<String> = self
-            .servers
-            .values()
-            .filter(|feed| feed.watch != WatchState::Connected)
-            .flat_map(|feed| &feed.baseline)
-            .filter(|s| s.state == SessionState::NeedsInput)
-            .map(|s| id_key(&s.id))
-            .collect();
-        held.sort();
-        held.dedup();
-        held
-    }
 }
 
 /// The island's two lists across `servers`: waiting sessions first, each
@@ -582,7 +566,7 @@ impl FeedMemo {
 }
 
 /// How a finished turn ended, as its `desktop_notification` says. The one
-/// place the notch and the pet learn it from.
+/// place the notch learns it from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Finish {
     Done,

@@ -1,5 +1,5 @@
 /**
- * A session opened from a desktop widget (the island, the pet) comes forward
+ * A session opened from a desktop widget (the island) comes forward
  * without focus in its composer: the user was elsewhere and only looked in.
  * The shell says so with `quiet` on `desktop-notification-clicked`, or with
  * `?quiet=1` on a new window's first route. The chat view takes the mark

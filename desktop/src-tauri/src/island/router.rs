@@ -1,5 +1,5 @@
 //! The session → window router: every way to open a session (the island,
-//! the pet, the tray, an OS notification, "Open in new window") goes
+//! the tray, an OS notification, "Open in new window") goes
 //! through [`open_session`], which brings forward the window that already
 //! shows it.
 
@@ -39,7 +39,7 @@ pub(crate) fn focus_window_showing(app: &AppHandle, session_id: &str) -> bool {
 }
 
 /// Open `session_id` of `server`. The one router behind every way to open a
-/// session (the island, the pet, the tray, an OS notification, "Open in new
+/// session (the island, the tray, an OS notification, "Open in new
 /// window", a session path given to `app_new_window`):
 ///
 /// 1. a window that already shows it comes forward;
@@ -49,7 +49,7 @@ pub(crate) fn focus_window_showing(app: &AppHandle, session_id: &str) -> bool {
 ///    watched in the background, or its last window just closed) one opens
 ///    there. Never on another server, where the session is not found.
 ///
-/// `quiet`: a widget (the island, the pet) opens it, and the page does not
+/// `quiet`: a widget (the island) opens it, and the page does not
 /// put focus in the composer ([`open_path`], [`open_payload`]).
 pub(crate) async fn open_session(app: &AppHandle, server: ServerId, session_id: &str, mode: OpenIn, quiet: bool) -> Result<()> {
     // After a launch at login the windows of the last run come back first,

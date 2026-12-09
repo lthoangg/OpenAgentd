@@ -52,7 +52,7 @@ export async function listenIslandSettings(onChange: (settings: IslandSettings) 
 /**
  * Tell the shell which session this window shows. Two things depend on it:
  * the island keeps a finished session as unread until it is on screen in the
- * focused window, and the session → window router (island, pet, tray,
+ * focused window, and the session → window router (island, tray,
  * notifications, "Open in new window") brings forward the window that
  * already shows a session instead of opening it twice. So every desktop
  * app window reports, whether or not the notch is there (it is macOS-only).

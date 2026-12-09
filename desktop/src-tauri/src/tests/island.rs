@@ -62,7 +62,7 @@ fn session_menus_only_offer_dismiss_for_finished_work() {
 // (they hear through their own events) nor the window that read it.
 #[test]
 fn a_read_reaches_the_other_app_windows_only() {
-    let labels = || ["main", "window-2", ISLAND_WINDOW, crate::pet::PET_WINDOW, crate::tray_popup::TRAY_POPUP_WINDOW].map(String::from);
+    let labels = || ["main", "window-2", ISLAND_WINDOW, crate::tray_popup::TRAY_POPUP_WINDOW].map(String::from);
     assert_eq!(read_recipients(labels(), Some("main")), ["window-2"]);
     let mut all = read_recipients(labels(), None);
     all.sort();
@@ -539,19 +539,6 @@ fn a_turn_that_ended_before_any_list_saw_it_is_unread() {
     assert!(!feeds.add_late(&ServerId::Bundled, late, &[], None, false));
 }
 
-// The pet keeps the questions of a server it can't reach right now.
-#[test]
-fn sessions_waiting_on_a_server_that_dropped_out_are_held() {
-    let mut feeds = two_servers(&["a"], &[]);
-    feeds.update(&remote(), vec![session("q", SessionState::NeedsInput), session("r", SessionState::Running)], &HashMap::new(), &HashMap::new(), None, true);
-    assert!(feeds.held().is_empty(), "connected: the list says it all");
-    feeds.clear_sessions(&remote());
-    feeds.set_watch(&remote(), WatchState::Reconnecting);
-    assert_eq!(feeds.held(), ["q"]);
-    feeds.update(&remote(), vec![], &HashMap::new(), &HashMap::new(), None, true);
-    assert!(feeds.held().is_empty(), "back, and no longer waiting");
-}
-
 #[test]
 fn every_finish_gets_its_own_number() {
     let previous = [session("a", SessionState::Running)];
@@ -907,7 +894,7 @@ fn a_session_path_names_the_session_to_open() {
     }
 }
 
-/// A widget's open (the island, the pet) asks the page to leave focus
+/// A widget's open (the island) asks the page to leave focus
 /// where it is; an OS notification's open does not.
 #[test]
 fn a_widget_open_asks_the_page_to_leave_focus_alone() {
@@ -1230,7 +1217,7 @@ fn wakeups_per_hour(mut next: impl FnMut(Duration) -> Duration) -> u32 {
     count
 }
 
-/// The measurement behind "idle notch and pet show fewer wakeups": one idle
+/// The measurement behind "the idle notch wakes far less": one idle
 /// hour (one followed server pinging every 15 s, nothing active; the island
 /// up for an unread row with the pointer far away and still), counted with
 /// the loops' own interval functions before and after this change. Run with

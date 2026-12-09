@@ -244,7 +244,7 @@ export function providerView(item: TrayUsageItem, now: number = Date.now() / 100
 
 export type TrayStatus = 'loading' | 'no-server' | 'offline' | 'none' | 'delayed' | 'ok' | 'warn' | 'crit' | 'reached'
 
-/** One vocabulary with the notch and the pet: "Can't reach", never "Offline". */
+/** One vocabulary with the notch: "Can't reach", never "Offline". */
 export const TRAY_STATUS_LABEL: Record<TrayStatus, string> = {
   loading: 'Checking',
   'no-server': 'No server connected',

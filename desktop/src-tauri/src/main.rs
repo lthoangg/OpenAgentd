@@ -13,7 +13,6 @@ mod lifecycle;
 mod usage;
 mod tray_popup;
 mod island;
-mod pet;
 mod watchdog;
 mod remote_update;
 mod network_access;
@@ -687,7 +686,7 @@ fn main() {
         .manage(state)
         .manage(preview_relay::PreviewRelays::default())
         .on_menu_event(|app, event| {
-            if !island::session_menu::handle_menu_event(app, event.id().as_ref()) && !pet::menu::handle_menu_event(app, event.id().as_ref()) {
+            if !island::session_menu::handle_menu_event(app, event.id().as_ref()) {
                 handle_desktop_menu(app, event.id().as_ref());
             }
         })
@@ -743,14 +742,6 @@ fn main() {
             island::commands::island_settings,
             island::commands::island_update_settings,
             island::commands::app_server_watch_states,
-            pet::commands::pet_state,
-            pet::commands::pet_fit,
-            pet::commands::pet_open,
-            pet::commands::pet_dismiss,
-            pet::pet_drag_end,
-            pet::menu::pet_menu,
-            pet::pet_settings,
-            pet::pet_update_settings,
             updater::updater_check,
             updater::updater_download,
             updater::updater_install,
@@ -832,7 +823,6 @@ fn main() {
             }
             island::start(app.handle());
             agent_pages::start(app.handle());
-            pet::start(app.handle());
             Ok(())
         })
         .build(tauri::generate_context!())

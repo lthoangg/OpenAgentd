@@ -95,7 +95,7 @@ describe('compactLabels', () => {
     expect(compactLabels([waiting('a'), waiting('b'), running('c')], [])).toEqual({ lead: 'Needs you', detail: '2 sessions' })
   })
 
-  // One vocabulary on every surface (the sidebar, the pet, the tray).
+  // One vocabulary on every surface (the sidebar, the tray).
   it('never says "Needs input", "Working" or "Finished"', () => {
     const words = [
       compactLabels([waiting('a')], []).lead,

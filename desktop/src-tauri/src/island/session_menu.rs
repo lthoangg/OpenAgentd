@@ -22,8 +22,8 @@ fn dispatch_session_action(app: &AppHandle, session_id: String, action: SessionA
     });
 }
 
-/// "Mark all read" in the island's list: every finished row is read, here,
-/// in the pet and in the app windows, and each server is told it was seen
+/// "Mark all read" in the island's list: every finished row is read, here
+/// and in the app windows, and each server is told it was seen
 /// (so the phone is not told later). The rows behind "+N more" too: the
 /// feed keeps all of them, not only the ones on show.
 #[tauri::command]
@@ -59,9 +59,9 @@ pub fn island_open_session(app: AppHandle, window: WebviewWindow, session_id: St
     }
 }
 
-/// The × on a finished row: the session is read, as "Dismiss" in its menu
-/// and the pet's ×, so the phone is not told about it later. Only finished
-/// rows can be dismissed ([`action_session`]).
+/// The × on a finished row: the session is read, as "Dismiss" in its menu,
+/// so the phone is not told about it later. Only finished rows can be
+/// dismissed ([`action_session`]).
 #[tauri::command]
 pub fn island_dismiss_session(app: AppHandle, window: WebviewWindow, session_id: String) {
     if window.label() == ISLAND_WINDOW {

@@ -14,7 +14,7 @@
 //!
 //! Rules:
 //! - No copies while an app window is open: its hidden frame takes over.
-//! - No copies unless another shell window (tray popup, island, pet)
+//! - No copies unless another shell window (tray popup, island)
 //!   already keeps the app running: a hidden window must not stop closing
 //!   the last window from quitting the app where it quits today.
 //! - Local pages of the bundled server only.
@@ -365,7 +365,6 @@ mod tests {
         assert!(!copies_allowed(["main-2", crate::island::ISLAND_WINDOW].iter().copied()));
         assert!(copies_allowed([crate::island::ISLAND_WINDOW].iter().copied()));
         assert!(copies_allowed([crate::tray_popup::TRAY_POPUP_WINDOW, "agent-page/a"].iter().copied()));
-        assert!(copies_allowed([crate::pet::PET_WINDOW].iter().copied()));
         assert!(!copies_allowed(std::iter::empty()), "nothing keeps the app: closing the last window quits it");
         assert!(!copies_allowed(["agent-page/a"].iter().copied()), "a copy does not keep the app by itself");
     }
@@ -428,7 +427,6 @@ mod tests {
         for file in [
             include_str!("../capabilities/default.json"),
             include_str!("../capabilities/island.json"),
-            include_str!("../capabilities/pet.json"),
             include_str!("../capabilities/tray.json"),
         ] {
             let capability: serde_json::Value = serde_json::from_str(file).unwrap();

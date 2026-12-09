@@ -430,7 +430,7 @@ describe('Island', () => {
   })
 
   // × on a finished row only hid it in the notch: it stayed unread in the
-  // app and the phone was still told, unlike the pet's × and Dismiss.
+  // app and the phone was still told, unlike Dismiss.
   it('dismisses a finished row with its 28px × button: it is read, as Dismiss in its menu', async () => {
     await mount()
     push(status(2, [running('a', 'Docs')], [done('d', 'Fix tooltip slide')]))

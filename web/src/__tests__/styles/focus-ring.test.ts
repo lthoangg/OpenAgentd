@@ -75,7 +75,7 @@ describe('keyboard focus ring', () => {
     const tokens = read('styles/tokens.css')
     const rings = [...tokens.matchAll(/--focus-ring:\s*([^;]+);/g)].map((m) => m[1]!.trim())
     expect(rings).toEqual(['var(--focus-outline)', 'var(--focus-outline)'])
-    for (const sheet of ['index.css', 'island/island.css', 'pet/pet.css', 'tray/tray.css']) {
+    for (const sheet of ['index.css', 'island/island.css', 'tray/tray.css']) {
       const faded = /color-mix\([^)]*var\(--focus-(?:ring|outline)\)/.test(read(sheet))
       expect({ sheet, faded }).toEqual({ sheet, faded: false })
     }

@@ -162,7 +162,7 @@ describe('useStartInComposer', () => {
     expect(document.activeElement).not.toBe(screen.getByRole('textbox', { name: 'Composer' }))
   })
 
-  // Opened from a desktop widget (the island, the pet): the user only looked in.
+  // Opened from a desktop widget (the island): the user only looked in.
   it('leaves focus alone for a session opened quietly, and starts in the composer for the next', () => {
     stubPointer(true)
     ;(document.activeElement as HTMLElement | null)?.blur()

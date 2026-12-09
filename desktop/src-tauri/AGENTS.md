@@ -29,7 +29,7 @@ TAURI_CONFIG="$(cat tauri.dev.conf.json)" cargo clippy --locked --all-targets
 - Move desktop secrets (access keys, the LAN key) from user-only files into
   the OS keychain without a migration: releases before Developer ID signing
   had no Team ID, so keychain items would prompt on every update.
-- Hand the backend token to the island, tray or pet webview; each has its own
+- Hand the backend token to the island or tray webview; each has its own
   capability file.
 - Add a log source to Export Diagnostics without `redact_secrets`.
 - Trust `desktop-windows.json`: drop labels, ids and frames this app could not

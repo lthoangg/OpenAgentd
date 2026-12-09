@@ -157,13 +157,12 @@ pub fn target_webview_window(app: &AppHandle) -> Option<tauri::WebviewWindow> {
     app.webview_windows().into_values().find(|window| !is_overlay_window(window.label()))
 }
 
-/// The tray popup, the notch island, the desktop pet and the agent's hidden pages
+/// The tray popup, the notch island and the agent's hidden pages
 /// (`agent_pages`): shell surfaces, never app windows that navigate, take
 /// commands, or hold a backend config.
 pub fn is_overlay_window(label: &str) -> bool {
     label == crate::tray_popup::TRAY_POPUP_WINDOW
         || label == crate::island::ISLAND_WINDOW
-        || label == crate::pet::PET_WINDOW
         || crate::agent_pages::is_agent_page_window(label)
 }
 
@@ -920,7 +919,6 @@ mod tests {
         for (name, file) in [
             ("default", include_str!("../capabilities/default.json")),
             ("island", include_str!("../capabilities/island.json")),
-            ("pet", include_str!("../capabilities/pet.json")),
             ("tray", include_str!("../capabilities/tray.json")),
         ] {
             let capability: serde_json::Value = serde_json::from_str(file).unwrap();

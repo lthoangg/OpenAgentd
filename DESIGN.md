@@ -10,7 +10,7 @@ colors:
   # ── Semantic roles (spec convention) ───────────────────────────────────────
   primary: "#2A231C"          # Bark — UI accent / ink
   secondary: "#6B5F51"        # Sepia — muted utility text
-  tertiary: "#5AA8E2"         # Signal Blue — the logo dot and the agent's own marks (pet, island)
+  tertiary: "#5AA8E2"         # Signal Blue — the logo dot and the agent's own marks (island)
   neutral: "#FBF9F5"          # Paper — page foundation
 
   # ── Surfaces ───────────────────────────────────────────────────────────────

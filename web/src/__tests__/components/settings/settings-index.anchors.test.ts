@@ -20,7 +20,7 @@ const P = 'components/settings/pages'
 const PAGE_SOURCES: Record<TopLevelSection, readonly string[]> = {
   appearance: [`${P}/settings.general.tsx`],
   chat: [`${P}/settings.general.tsx`],
-  desktop: [`${P}/settings.desktop.tsx`, 'components/settings/PetSettingsSection.tsx', 'components/settings/StartupSection.tsx'],
+  desktop: [`${P}/settings.desktop.tsx`, 'components/settings/StartupSection.tsx'],
   models: [`${P}/settings.models.tsx`, 'components/settings/DefaultModelCard.tsx'],
   local_servers: [`${P}/settings.local_servers.tsx`, 'components/AppBackendPanel.tsx', 'components/NetworkAccessCard.tsx', 'components/DirectSessionsCard.tsx'],
   account_devices: [`${P}/settings.account_devices.tsx`, `${P}/settings.remote.tsx`, 'components/account/DeviceRows.tsx'],

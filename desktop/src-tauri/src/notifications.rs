@@ -1,7 +1,6 @@
 //! OS notifications for finished turns and questions: one request per
-//! notification id, the pet's bubble instead of a banner when it is on
-//! screen, a question's options as buttons, and a click routed to the
-//! session's window.
+//! notification id, a question's options as buttons, and a click routed to
+//! the session's window.
 //!
 //! A session has one notification at a time: a newer one takes the place of
 //! the earlier, and reading the session anywhere in the app takes its
@@ -344,19 +343,6 @@ pub fn show_desktop_notification(
             return Ok(false);
         }
     }
-    // The desktop pet is on screen and shows this kind in its bubble
-    // instead (its own feed gets the same event; each shows once).
-    let bubble = crate::pet::bubbles::bubble_from_request(
-        &payload.kind,
-        payload.notification_id.as_deref(),
-        payload.session_id.as_deref(),
-        &payload.title,
-        &payload.body,
-        payload.outcome.as_deref(),
-    );
-    if crate::pet::take_banner(&app, window.label(), bubble) {
-        return Ok(false);
-    }
     // Past the cap the notification is still delivered, just without its
     // actions — with no actions `needs_response()` is false, so
     // `wait_for_action` sends and returns instead of parking the thread.
@@ -367,10 +353,9 @@ pub fn show_desktop_notification(
     // may not be: that is where the session, and its question, live.
     let sender = window.label().to_string();
     let server = crate::servers::window_server(&sender, &crate::servers::external_map(&app));
-    // The OS notification alone says which computer: the pet's bubble and
-    // the island keep the title as the server sent it (the island reads the
-    // workspace from it).
-    let summary = crate::servers::notification_title(&app, &server, &crate::pet::bubbles::display_title(&payload.kind, &payload.title));
+    // The OS notification alone says which computer: the island keeps the
+    // title as the server sent it (it reads the workspace from it).
+    let summary = crate::servers::notification_title(&app, &server, &display_title(&payload.kind, &payload.title));
     std::thread::spawn(move || {
         #[cfg(target_os = "macos")]
         ensure_notification_application(&app);
@@ -440,10 +425,27 @@ pub fn show_desktop_notification(
     Ok(true)
 }
 
+/// A notification's title in the app's one vocabulary. The backend titles a
+/// question "Needs input · web"; the notification says "Needs you".
+pub(crate) fn display_title(kind: &str, title: &str) -> String {
+    match title.strip_prefix("Needs input").filter(|_| kind == "input_needed") {
+        Some(rest) => format!("Needs you{rest}"),
+        None => title.to_string(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::sync::atomic::Ordering;
+
+    #[test]
+    fn a_question_is_titled_needs_you() {
+        assert_eq!(display_title("input_needed", "Needs input · api"), "Needs you · api");
+        assert_eq!(display_title("input_needed", "Needs input"), "Needs you");
+        assert_eq!(display_title("input_needed", "Needs you · api"), "Needs you · api");
+        assert_eq!(display_title("assistant_done", "Needs input · api"), "Needs input · api", "only a question's title is renamed");
+    }
 
     // ── wait_on_thread ──────────────────────────────────────────────────
     //

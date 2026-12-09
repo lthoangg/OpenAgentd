@@ -158,7 +158,7 @@ describe('trayStatus', () => {
     expect(hasNoServer(null)).toBe(false)
   })
 
-  it('uses one vocabulary with the notch and the pet', () => {
+  it('uses one vocabulary with the notch', () => {
     expect(TRAY_STATUS_LABEL.offline).toBe("Can't reach")
     expect(TRAY_STATUS_LABEL['no-server']).toBe('No server connected')
     expect(Object.values(TRAY_STATUS_LABEL)).not.toContain('Offline')

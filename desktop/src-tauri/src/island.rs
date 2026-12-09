@@ -56,13 +56,13 @@
 //! is listed (the sidebar nests it there), unless it waits on the user.
 //! Clicking a row opens it in a window on its server, or focuses the window
 //! that already shows it: [`open_session`] is the one router every path
-//! that opens a session goes through (this island, the pet, the tray, an OS
+//! that opens a session goes through (this island, the tray, an OS
 //! notification, "Open in new window"), so a session is in one window.
 //!
-//! Reading is shared: opening or dismissing a session here, on the desktop
-//! pet, or in an app window goes through [`mark_session_read`], which clears
-//! it from this list, drops the pet's bubbles about it, and tells the other
-//! app windows (`session-read`) so their sidebars clear its unread mark.
+//! Reading is shared: opening or dismissing a session here or in an app
+//! window goes through [`mark_session_read`], which clears it from this
+//! list and tells the other app windows (`session-read`) so their sidebars
+//! clear its unread mark.
 //!
 //! A session waiting on the user carries the question the server holds for
 //! it. The row only shows it: a click opens the session, where it is
@@ -116,7 +116,7 @@ pub const ISLAND_GEOMETRY_EVENT: &str = "island-geometry";
 pub const ISLAND_POINTER_EVENT: &str = "island-pointer";
 /// The island settings changed; sent to every window.
 pub const ISLAND_SETTINGS_EVENT: &str = "island-settings-changed";
-/// A session was read somewhere (an app window, the island, the pet); sent
+/// A session was read somewhere (an app window, the island); sent
 /// to the app windows that did not read it, to clear their unread mark.
 pub const SESSION_READ_EVENT: &str = "session-read";
 
@@ -261,11 +261,6 @@ pub struct IslandStatus {
     pub unreachable: Vec<UnreachableServer>,
     /// Finished sessions past the ones in `unread`: "+N more".
     pub more_unread: usize,
-    /// Sessions ([`id_key`]s) that waited on the user when their server was
-    /// last reached: it can't be now, so whether they still wait is unknown.
-    /// For the pet, which keeps their questions meanwhile.
-    #[serde(skip)]
-    pub held: Vec<String>,
 }
 
 /// A followed server the shell can't talk to: its rows are gone, and the
@@ -519,16 +514,14 @@ impl Shared {
     fn rebuild(&mut self) -> Option<IslandStatus> {
         let (sessions, unread, more_unread) = self.feeds.lists();
         let unreachable = self.feeds.unreachable();
-        let held = self.feeds.held();
         if self.status.sessions == sessions
             && self.status.unread == unread
             && self.status.unreachable == unreachable
-            && self.status.held == held
             && self.status.more_unread == more_unread
         {
             return None;
         }
-        self.status = IslandStatus { seq: self.status.seq + 1, sessions, unread, unreachable, held, more_unread };
+        self.status = IslandStatus { seq: self.status.seq + 1, sessions, unread, unreachable, more_unread };
         Some(self.status.clone())
     }
 }
@@ -569,8 +562,8 @@ static FOCUS_GENERATION: AtomicU64 = AtomicU64::new(0);
 // ── Lifecycle ───────────────────────────────────────────────────────────────
 
 /// Start the feed, and build the island shortly after launch (macOS only).
-/// The feed runs on every platform, whenever the app does: the desktop pet
-/// (`pet.rs`) and the tray's count mark read it too, with the island off.
+/// The feed runs on every platform, whenever the app does: the tray's count
+/// mark reads it too, with the island off.
 pub fn start(app: &AppHandle) {
     refresh_saved(app);
     tauri::async_runtime::spawn(run_feed(app.clone()));
@@ -776,7 +769,6 @@ fn refresh_geometry(_app: &AppHandle) -> Option<ScreenInfo> {
 
 /// An app window gained or lost focus: hide the island while OpenAgentd is
 /// frontmost, the way iOS hides a Live Activity while its app is open.
-/// The pet steps aside the same way.
 pub fn on_app_focus_changed(app: &AppHandle) {
     let generation = FOCUS_GENERATION.fetch_add(1, Ordering::SeqCst) + 1;
     let app = app.clone();
@@ -803,23 +795,16 @@ pub fn on_app_focus_changed(app: &AppHandle) {
             }
             if changed {
                 apply(&handle);
-                crate::pet::refresh(&handle);
             }
         });
     });
 }
 
-/// An OpenAgentd app window has focus (as last settled).
-pub fn app_frontmost() -> bool {
-    shared().lock().unwrap().frontmost
-}
-
 // ── Feed ────────────────────────────────────────────────────────────────────
 
-/// Send a new snapshot to the island, the pet and the tray.
+/// Send a new snapshot to the island and the tray.
 fn send_status(app: &AppHandle, status: &IslandStatus) {
     let _ = app.emit_to(ISLAND_WINDOW, ISLAND_STATUS_EVENT, status);
-    crate::pet::status_changed(app, status);
     crate::menu::update_tray_needs_you(app, status);
 }
 
@@ -863,12 +848,11 @@ pub fn read_recipients(labels: impl IntoIterator<Item = String>, source: Option<
 
 /// `session_id` was read or dismissed somewhere (`source`: the app window
 /// that read it, if one did): it is read everywhere. The island drops its
-/// row, the pet its bubbles, and the other app windows their unread mark.
+/// row and the other app windows their unread mark.
 pub(crate) fn mark_session_read(app: &AppHandle, session_id: &str, source: Option<&str>) {
     let key = id_key(session_id);
     log::info!("read: session={key} from={}", source.unwrap_or("shell"));
     mark_read(app, &key);
-    crate::pet::commands::forget_session(app, &key);
     crate::notifications::session_read(&key);
     let payload = serde_json::json!({ "sessionId": session_id });
     for label in read_recipients(app.webview_windows().into_keys(), source) {
@@ -884,22 +868,6 @@ pub(crate) fn viewed_session(app: &AppHandle) -> Option<String> {
         return None;
     }
     s.viewing.get(&label).cloned()
-}
-
-/// The snapshot as last sent, for a surface switched on since (the pet).
-pub(crate) fn current_status() -> IslandStatus {
-    shared().lock().unwrap().status.clone()
-}
-
-/// The id and server of a listed session (an [`id_key`]).
-pub(crate) fn session_server(key: &str) -> Option<(String, ServerId)> {
-    let s = shared().lock().unwrap();
-    s.status
-        .sessions
-        .iter()
-        .chain(&s.status.unread)
-        .find(|session| id_key(&session.id) == key)
-        .and_then(|session| Some((session.id.clone(), session.server_id.clone()?)))
 }
 
 // ── Commands ────────────────────────────────────────────────────────────────
@@ -930,7 +898,7 @@ async fn run_session_action(app: &AppHandle, session_id: &str, action: SessionAc
 }
 
 /// The user opened or dismissed `session_id`'s notification on a shell
-/// surface (the island, the pet): tell its server it was seen, so the phone
+/// surface (the island): tell its server it was seen, so the phone
 /// push it holds is dropped (`cloud/letters.rs`). An app window reports its
 /// own sessions (`web/src/api/client/session-seen.ts`). Best effort.
 pub(crate) fn seen_by_shell(app: &AppHandle, server: ServerId, session_id: &str) {
@@ -962,12 +930,11 @@ pub(crate) async fn answer_question(
     Ok(outcome)
 }
 
-/// `session_id`'s question is answered: the island's row stops waiting, the
-/// pet drops the question's bubble, and the tray reloads.
+/// `session_id`'s question is answered: the island's row stops waiting and
+/// the tray reloads.
 pub(crate) fn mark_answered(app: &AppHandle, session_id: &str) {
     let key = id_key(session_id);
     edit_feeds(app, |feeds| feeds.resolve_question(&key));
-    crate::pet::commands::question_answered(app, &key);
 }
 
 /// A closed window shows nothing; its label may be reused by a new one.

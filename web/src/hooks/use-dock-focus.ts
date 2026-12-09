@@ -144,7 +144,7 @@ export function useStrandedFocusGuard(enabled: boolean, restore: () => void) {
  * native app does when one opens. There the composer waits for a tap.
  *
  * ``quiet(key)`` true: the session was opened from a desktop widget (the
- * island, the pet), where the user only looked in, so focus stays put.
+ * island), where the user only looked in, so focus stays put.
  */
 export function useStartInComposer<K>(enabled: boolean, key: K, restore: () => void, quiet?: (key: K) => boolean) {
   const restoreRef = useRef(restore)

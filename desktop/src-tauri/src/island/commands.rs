@@ -52,7 +52,7 @@ pub fn island_fix_key(window: WebviewWindow) {
 }
 
 /// An app window read a session (its sidebar cleared the unread mark): the
-/// island, the pet and the other windows clear it too.
+/// island and the other windows clear it too.
 #[tauri::command]
 pub fn session_read(app: AppHandle, window: WebviewWindow, session_id: String) {
     if crate::window::is_overlay_window(window.label()) || session_id.is_empty() {

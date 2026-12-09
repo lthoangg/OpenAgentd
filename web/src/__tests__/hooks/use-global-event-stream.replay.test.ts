@@ -35,7 +35,7 @@ beforeEach(() => {
 })
 
 describe('catching up after a reconnect', () => {
-  // The desktop shell tells a failure from a finish by this, for the pet's bubble.
+  // The desktop shell tells a failure from a finish by this, for the notch.
   it('passes on how the turn ended with a live notification', async () => {
     await send('desktop_notification', { ...done('n-blocked', 'goal'), title: 'Goal blocked · api', outcome: 'goal_blocked' })
 

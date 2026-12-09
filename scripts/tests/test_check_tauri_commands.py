@@ -53,15 +53,15 @@ def make_shell(
 def test_consistent_shell_passes(tmp_path: Path) -> None:
     shell = make_shell(
         tmp_path,
-        handler=["app_status", "cloud::cloud_sign_in", "pet::pet_fit"],
-        manifest=["app_status", "cloud_sign_in", "pet_fit"],
+        handler=["app_status", "cloud::cloud_sign_in", "island::island_fit"],
+        manifest=["app_status", "cloud_sign_in", "island_fit"],
         capabilities={
             "default": ["core:default", "allow-app-status", "allow-cloud-sign-in"],
-            "pet": [{"identifier": "allow-pet-fit"}],
+            "island": [{"identifier": "allow-island-fit"}],
         },
     )
     report = mod.check_shell(shell, "src/lib.rs")
-    assert report.registered == ["app_status", "cloud_sign_in", "pet_fit"]
+    assert report.registered == ["app_status", "cloud_sign_in", "island_fit"]
     assert report.errors == []
 
 
@@ -143,9 +143,9 @@ def test_a_call_from_a_test_does_not_count(tmp_path: Path) -> None:
 def test_a_call_from_the_ui_or_from_a_script_the_shell_injects_counts(tmp_path: Path) -> None:
     shell = make_shell(
         tmp_path,
-        handler=["app_status", "window_ready", "pet_fit"],
-        manifest=["app_status", "window_ready", "pet_fit"],
-        capabilities={"default": ["allow-app-status", "allow-window-ready", "allow-pet-fit"]},
+        handler=["app_status", "window_ready", "island_fit"],
+        manifest=["app_status", "window_ready", "island_fit"],
+        capabilities={"default": ["allow-app-status", "allow-window-ready", "allow-island-fit"]},
     )
     # A page script the shell injects calls one; the UI calls the others, one with double quotes.
     (shell / "src" / "window.rs").write_text(
@@ -153,7 +153,7 @@ def test_a_call_from_the_ui_or_from_a_script_the_shell_injects_counts(tmp_path: 
     )
     web = make_web(
         tmp_path,
-        {"lib/app.ts": "await invoke('app_status')\n", "pet/Pet.tsx": 'void invoke("pet_fit", { h })\n'},
+        {"lib/app.ts": "await invoke('app_status')\n", "island/Island.tsx": 'void invoke("island_fit", { h })\n'},
     )
     assert mod.check_shell(shell, "src/lib.rs", web).errors == []
 

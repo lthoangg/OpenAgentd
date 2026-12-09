@@ -1,5 +1,5 @@
 /**
- * The notch, the pet, the tray popup and the widgets each keep a size or a
+ * The notch, the tray popup and the widgets each keep a size or a
  * timing in more than one language (Rust for the window, TypeScript for
  * the page, CSS for the drawing, Swift and Kotlin for the widgets). Nothing
  * shares code across them, so these read the sources and hold the copies
@@ -10,7 +10,6 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { CANVAS_HEIGHT, CANVAS_WIDTH, EAR_WIDTH, WING_WIDTH } from '@/island/status'
 import { DURATIONS_S } from '@/lib/motion'
-import { DUST_MS, FOLD_MS, JUMP_CROUCH_MS, JUMP_LOOK_MS, LAND_MS, PET_HEIGHT } from '@/pet/state'
 import { meterTone } from '@/tray/usage'
 
 const read = (path: string) => readFileSync(fileURLToPath(new URL(`../../../../${path}`, import.meta.url)), 'utf8')
@@ -41,23 +40,6 @@ describe('the notch', () => {
     expect([...closing.matchAll(/var\(--motion-([a-z]+)\)/g)].map((m) => m[1])).toEqual(['base', 'base', 'base', 'base'])
     expect(read('web/src/island/Island.tsx')).toContain('const EXIT_MS = DURATIONS_S.base * 1000')
     expect(num(read('web/src/styles/tokens.css'), /--motion-base:\s*(\d+)ms/)).toBe(DURATIONS_S.base * 1000)
-  })
-})
-
-describe('the pet', () => {
-  const css = read('web/src/pet/pet.css')
-  const rust = read('desktop/src-tauri/src/pet/geometry.rs')
-
-  it('animates for as long as the page waits', () => {
-    expect(num(css, /--pet-fold:\s*(\d+)ms/)).toBe(FOLD_MS)
-    expect(num(css, /--pet-jump-look:\s*(\d+)ms/)).toBe(JUMP_LOOK_MS)
-    expect(num(css, /--pet-jump-crouch:\s*(\d+)ms/)).toBe(JUMP_CROUCH_MS)
-    expect(num(css, /--pet-land:\s*(\d+)ms/)).toBe(LAND_MS)
-    expect(num(css, /--pet-dust:\s*(\d+)ms/)).toBe(DUST_MS)
-  })
-
-  it('is as tall to the shell that places it as to the page that draws it', () => {
-    expect(num(rust, /const PET_HEIGHT: f64 = ([\d.]+);/)).toBe(PET_HEIGHT)
   })
 })
 

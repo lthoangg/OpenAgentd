@@ -1,7 +1,7 @@
 /**
  * Native type (DESIGN.md → Typography): interface text uses the host OS's
  * own UI font (SF Pro, Segoe UI Variable, Roboto, the Linux desktop font),
- * from one stack in tokens.css shared by the app, tray, island and pet.
+ * from one stack in tokens.css shared by the app, tray and island.
  * JetBrains Mono stays for code. Inter is no longer bundled.
  */
 import { describe, expect, it } from 'bun:test'
@@ -34,7 +34,7 @@ describe('system UI font', () => {
 
   it('uses that stack for the app and every desktop companion', () => {
     expect(read('../../index.css')).toMatch(/--font-sans:\s*var\(--font-ui\);/)
-    for (const file of ['../../island/island.css', '../../pet/pet.css', '../../tray/tray.css']) {
+    for (const file of ['../../island/island.css', '../../tray/tray.css']) {
       const css = read(file)
       expect({ file, inter: css.includes('Inter') }).toEqual({ file, inter: false })
       expect({ file, stack: css.includes('var(--font-ui)') }).toEqual({ file, stack: true })
@@ -42,7 +42,7 @@ describe('system UI font', () => {
   })
 
   it('no longer bundles Inter', () => {
-    for (const file of ['../../index.css', '../../tray/main.tsx', '../../pet/main.tsx', '../../island/main.tsx']) {
+    for (const file of ['../../index.css', '../../tray/main.tsx', '../../island/main.tsx']) {
       expect({ file, inter: read(file).includes('@fontsource-variable/inter') }).toEqual({ file, inter: false })
     }
   })

@@ -96,7 +96,7 @@ export interface IslandPointer {
 
 /**
  * `deferred`: only questions put off with "Later" are left; the pill keeps a
- * quiet mark for them, the way the pet keeps a badge.
+ * quiet mark for them.
  */
 export type IslandMode = 'hidden' | 'running' | 'needs_input' | 'done' | 'deferred' | 'offline' | 'expanded'
 

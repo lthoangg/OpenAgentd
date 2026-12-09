@@ -26,7 +26,7 @@ import type { SessionPageResponse } from '@/api/types'
 interface NotificationClickPayload {
   sessionId?: unknown
   mode?: unknown
-  /** Opened from a desktop widget (the island, the pet): leave focus alone. */
+  /** Opened from a desktop widget (the island): leave focus alone. */
   quiet?: unknown
   /** One per click; the shell resends it while the window loads. */
   id?: unknown

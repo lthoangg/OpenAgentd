@@ -231,46 +231,6 @@ pub fn save_island_settings(app: &AppHandle, settings: &crate::island::IslandSet
     std::fs::write(&path, bytes).with_context(|| format!("write {}", path.display()))
 }
 
-/// The desktop pet's settings (`desktop-pet.json`). A missing or unreadable
-/// file, or a missing key, takes the default (the pet off).
-fn pet_settings_from(bytes: Option<&[u8]>) -> crate::pet::settings::PetSettings {
-    bytes
-        .and_then(|b| serde_json::from_slice(b).ok())
-        .unwrap_or_default()
-}
-
-pub fn load_pet_settings(app: &AppHandle) -> crate::pet::settings::PetSettings {
-    match app_config_file(app, "desktop-pet.json") {
-        Ok(path) => read_pet_settings(&path),
-        Err(_) => crate::pet::settings::PetSettings::default(),
-    }
-}
-
-pub fn save_pet_settings(app: &AppHandle, settings: &crate::pet::settings::PetSettings) -> Result<()> {
-    write_pet_settings(&app_config_file(app, "desktop-pet.json")?, settings)
-}
-
-/// The settings at `path`; defaults when there are none. A file that does
-/// not read is kept beside it (`.unreadable`) and said in the log, rather
-/// than silently replaced by the next save.
-fn read_pet_settings(path: &std::path::Path) -> crate::pet::settings::PetSettings {
-    let Ok(bytes) = std::fs::read(path) else {
-        return crate::pet::settings::PetSettings::default();
-    };
-    if serde_json::from_slice::<serde_json::Value>(&bytes).is_err() {
-        log::warn!("pet: {} does not read; kept as .unreadable, using defaults", path.display());
-        let _ = std::fs::copy(path, path.with_extension("json.unreadable"));
-    }
-    pet_settings_from(Some(&bytes))
-}
-
-/// Replace the file whole (a temp file renamed into place): a crash leaves
-/// the old settings or the new, never half of them.
-fn write_pet_settings(path: &std::path::Path, settings: &crate::pet::settings::PetSettings) -> Result<()> {
-    let bytes = serde_json::to_vec_pretty(settings).context("serialize pet settings")?;
-    openagentd_shell_core::private_file::write(path, &bytes).with_context(|| format!("write {}", path.display()))
-}
-
 /// Each app window's explicit theme pick (`desktop-window-theme.json`, label
 /// → `"light"` / `"dark"`). The page keeps its preference in webview
 /// storage, which the shell cannot read before the page loads; this copy
@@ -363,46 +323,6 @@ mod tests {
         assert_eq!(old, crate::island::IslandSettings { enabled: false, ..defaults });
         let opted_in = island_settings_from(Some(br#"{"showWhenFrontmost": true}"#));
         assert!(opted_in.enabled && opted_in.show_when_frontmost);
-    }
-
-    #[test]
-    fn pet_settings_survive_a_round_trip_and_default_per_key() {
-        use crate::pet::settings::{PetColour, PetPosition, PetSettings};
-        let defaults = PetSettings::default();
-        assert_eq!(pet_settings_from(None), defaults);
-        assert_eq!(pet_settings_from(Some(b"not json")), defaults);
-        let partial = pet_settings_from(Some(br#"{"enabled": true, "colour": "bark"}"#));
-        assert_eq!(partial, PetSettings { enabled: true, colour: PetColour::Bark, ..PetSettings::default() });
-        let saved = PetSettings {
-            enabled: true,
-            position: Some(PetPosition { display: "LG".into(), x: 0.4, y: 0.6, at: None }),
-            ..PetSettings::default()
-        };
-        let bytes = serde_json::to_vec(&saved).unwrap();
-        assert_eq!(pet_settings_from(Some(&bytes)), saved);
-    }
-
-    // A crash mid-save could leave half a file, which read as "no settings":
-    // the pet turned itself off and forgot its place without a word.
-    #[test]
-    fn pet_settings_are_replaced_whole_and_an_unreadable_file_is_set_aside() {
-        use crate::pet::settings::PetSettings;
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("desktop-pet.json");
-        let on = PetSettings { enabled: true, ..PetSettings::default() };
-        write_pet_settings(&path, &on).unwrap();
-        assert_eq!(read_pet_settings(&path), on);
-        let names = |dir: &std::path::Path| {
-            let mut names: Vec<String> = std::fs::read_dir(dir).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
-            names.sort();
-            names
-        };
-        assert_eq!(names(dir.path()), ["desktop-pet.json"], "no temp file left behind");
-
-        std::fs::write(&path, br#"{"enabled": tr"#).unwrap();
-        assert_eq!(read_pet_settings(&path), PetSettings::default());
-        assert_eq!(names(dir.path()), ["desktop-pet.json", "desktop-pet.json.unreadable"]);
-        assert_eq!(std::fs::read(dir.path().join("desktop-pet.json.unreadable")).unwrap(), br#"{"enabled": tr"#);
     }
 
     #[test]

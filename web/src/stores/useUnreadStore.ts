@@ -8,8 +8,8 @@
  * one window clears it in the others. Sessions that finish while the app is
  * closed are not marked.
  *
- * In the desktop app, reading also reaches the notch island and the pet: a
- * read here is reported to the shell (``session_read``), and a session read
+ * In the desktop app, reading also reaches the notch island: a read
+ * here is reported to the shell (``session_read``), and a session read
  * there (or in a window on another origin) arrives as ``session-read`` and
  * clears the mark here without being reported back.
  */
@@ -21,7 +21,7 @@ import { isDesktopShell } from '@/lib/desktop-shell'
 import { sessionKey } from '@/lib/session-key'
 
 export const UNREAD_STORAGE_KEY = 'oa.unread-sessions.v1'
-/** The shell's event: a session was read in the notch, the pet or another window. */
+/** The shell's event: a session was read in the notch or another window. */
 export const SESSION_READ_EVENT = 'session-read'
 const MAX_UNREAD = 200
 
@@ -37,7 +37,7 @@ interface UnreadState {
   applyRemoteRead: (sessionId: string) => void
 }
 
-/** Tell the desktop shell, which clears the notch, the pet and the other windows. */
+/** Tell the desktop shell, which clears the notch and the other windows. */
 function reportRead(sessionId: string): void {
   if (!isDesktopShell()) return
   void import('@tauri-apps/api/core')

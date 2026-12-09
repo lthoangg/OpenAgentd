@@ -1,6 +1,6 @@
 /**
- * In the desktop app, reading a session is shared with the notch island,
- * the pet and the other windows through the shell.
+ * In the desktop app, reading a session is shared with the notch island
+ * and the other windows through the shell.
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 
@@ -52,7 +52,7 @@ describe('sharing reads with the desktop shell', () => {
     expect(calls).toEqual([])
   })
 
-  it('clears a session read in the notch, the pet or another window, without reporting it back', async () => {
+  it('clears a session read in the notch or another window, without reporting it back', async () => {
     uninstall = installSessionReadSync()
     await tick()
     useUnreadStore.setState({ ids: ['aa-bb-cc', 'dd'] })

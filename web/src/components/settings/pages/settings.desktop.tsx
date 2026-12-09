@@ -1,12 +1,11 @@
 /**
  * Settings → General → Desktop app, in the desktop app only: opening at
- * login (every system), the agent status in the notch (macOS) and the
- * desktop pet (macOS and Windows). Each switch saves at once.
+ * login (every system) and the agent status in the notch (macOS). Each
+ * switch saves at once.
  */
 import { useEffect, useState } from 'react'
 
 import { getPlatform } from '@/hooks/use-platform'
-import { PetSettingsSection } from '@/components/settings/PetSettingsSection'
 import { SettingsPage } from '@/components/settings/SettingsPage'
 import { StartupSection } from '@/components/settings/StartupSection'
 import { Callout } from '@/components/ui/callout'
@@ -15,7 +14,6 @@ import { PanelSection } from '@/components/ui/panel-section'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { type IslandSettings, listenIslandSettings, readIslandSettings, supportsIsland, updateIslandSettings } from '@/lib/island-setting'
-import { supportsPet } from '@/lib/pet-setting'
 
 /** The options under the main switch, in the order they are shown. */
 const NOTCH_OPTIONS: ReadonlyArray<{ key: Exclude<keyof IslandSettings, 'enabled'>; label: string; description: string }> = [
@@ -120,13 +118,12 @@ function thisComputer(): string {
   return os === 'macos' ? 'this Mac' : os === 'windows' ? 'this PC' : 'this computer'
 }
 
-/** The desktop app's own settings: Startup, then the notch and the pet where this system has them. */
+/** The desktop app's own settings: Startup, then the notch where this system has it. */
 export function DesktopSettingsPage() {
   return (
     <SettingsPage title="Desktop app" description={`How OpenAgentd runs on ${thisComputer()}. Each switch applies at once.`}>
       <StartupSection />
       {supportsIsland() && <NotchStatusSection />}
-      {supportsPet() && <PetSettingsSection />}
     </SettingsPage>
   )
 }

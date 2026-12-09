@@ -3,7 +3,7 @@
 //! The switch registers this app with the OS (a Launch Agent on macOS, the
 //! current user's `Run` key on Windows, an XDG autostart entry on Linux),
 //! always with [`LOGIN_ARG`]. A launch that carries it starts everything
-//! except a window: the backend, the tray, the notch and the pet, so
+//! except a window: the backend, the tray and the notch, so
 //! scheduled tasks run and the account's other devices can reach this
 //! computer; the window opens when the person asks for it.
 //!

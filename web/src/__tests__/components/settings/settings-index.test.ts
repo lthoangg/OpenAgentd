@@ -104,16 +104,8 @@ describe('searchSettings', () => {
   })
 
   it('names the section a setting lives in', () => {
-    const hit = searchSettings('climb', SETTINGS_SECTIONS, { desktop: true }).find((h) => h.label === 'Climb on windows')
+    const hit = searchSettings('login', SETTINGS_SECTIONS, { desktop: true }).find((h) => h.label === 'Open at login')
     expect(hit).toMatchObject({ kind: 'setting', section: 'desktop', sectionLabel: 'Desktop app' })
-  })
-
-  it('finds the pet\'s jumping and falling under climbing on windows', () => {
-    for (const query of ['jump', 'fall']) {
-      const hit = searchSettings(query, SETTINGS_SECTIONS, { desktop: true }).find((h) => h.label === 'Climb on windows')
-      expect(hit).toMatchObject({ kind: 'setting', section: 'desktop' })
-    }
-    expect(SETTINGS_INDEX.some((e) => e.label === 'Ladders')).toBe(false)
   })
 
   it('skips settings of a section this app does not show', () => {

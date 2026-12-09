@@ -113,7 +113,7 @@ Front-matter tokens carry the canonical light values; substitute these when
 | `on-surface-muted` | `#6B5F51` | `#AF9F85` |
 | `on-surface-subtle` | `#75685A` | `#A4937B` |
 | `primary` (accent) | `#2A231C` | `#F5EBD8` |
-| `logo-signal` (Signal Blue: the logo dot, the pet, the island) | `#5AA8E2` | `#7CC2F0` |
+| `logo-signal` (Signal Blue: the logo dot, the island) | `#5AA8E2` | `#7CC2F0` |
 | `accent-blue` | `#3B82C2` | `#7CC2F0` |
 | `focus-ring` (= `focus-outline`) | `#174A73` | `#9DD0F5` |
 | `accent-green` (solid / soft / text) | `#368F5B` / `#E2F2E5` / `#15573D` | `#5DC487` / `#1F3A2A` / `#92E0B0` |
@@ -163,7 +163,7 @@ each pair in both themes, and the lint enforces the rules below:
 - **Keyboard focus** is 3:1 on every surface, a chosen segment included: one
   colour, `focus-outline` (`#174A73` light, `#9DD0F5` dark; `#5AA8E2` was
   2.4:1 on paper). `focus-ring` is the same value under its older name, used
-  by the tray, pet and island. The logo keeps `#5AA8E2`.
+  by the tray and island. The logo keeps `#5AA8E2`.
 - **Terminal** output is whatever programs print (ANSI black is the dark
   background), so xterm's `minimumContrastRatio` (4.5) lifts any colour under
   AA against its cell, as VS Code does.

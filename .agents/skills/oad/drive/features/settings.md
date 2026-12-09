@@ -38,7 +38,7 @@ Find a setting, change it, and have it stay changed.
 
 ## Gotchas
 
-- The This Mac settings (login, notch, pet) are found by search only inside
+- The This Mac settings (login, notch) are found by search only inside
   the desktop app (the Desktop app page); Plugins only when the server has
   them; Account devices only when the server has the account (`api.cloud`)
   or in the desktop and phone apps. The drive backend advertises the

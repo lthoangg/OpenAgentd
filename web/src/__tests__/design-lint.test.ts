@@ -640,10 +640,10 @@ describe('design lint', () => {
     })
   })
 
-  // The third-weight rule above, for the stylesheets: the app, the tray, the
-  // pet and the island set text in 400 or 600 only.
+  // The third-weight rule above, for the stylesheets: the app, the tray and
+  // the island set text in 400 or 600 only.
   it('third-weight in the CSS: no stylesheet sets weight 500', () => {
-    const sheets = ['index.css', 'tray/tray.css', 'pet/pet.css', 'island/island.css', 'highlights.css']
+    const sheets = ['index.css', 'tray/tray.css', 'island/island.css', 'highlights.css']
     const medium = sheets.filter((sheet) => /font-weight:\s*500\b/.test(readFileSync(join(SRC, sheet), 'utf8')))
     expect(medium).toEqual([])
   })

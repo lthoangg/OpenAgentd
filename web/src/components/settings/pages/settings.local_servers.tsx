@@ -10,8 +10,8 @@
  * The account's computers and phones are on Account devices.
  */
 import { AppBackendPanel } from '@/components/AppBackendPanel'
-import { DirectSessionsRow } from '@/components/DirectSessionsCard'
-import { NetworkAccessCard } from '@/components/NetworkAccessCard'
+import { DirectSessionsRow } from '@/components/network-access/DirectSessionsCard'
+import { NetworkAccessCard } from '@/components/network-access/NetworkAccessCard'
 import { SettingsPage } from '@/components/settings/SettingsPage'
 import { LOCAL_SERVERS_PAGE } from '@/components/settings/pages/remote-copy'
 import { isDesktopShell } from '@/lib/desktop-shell'

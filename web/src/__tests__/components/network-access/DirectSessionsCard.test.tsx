@@ -7,7 +7,7 @@ import { http, HttpResponse } from 'msw'
 import { setupServer } from '@/__tests__/msw'
 
 import type { CloudStatus } from '@/api/cloud'
-import { DirectSessionsRow, directFirewallNote } from '@/components/DirectSessionsCard'
+import { DirectSessionsRow, directFirewallNote } from '@/components/network-access/DirectSessionsCard'
 
 const server = setupServer()
 let originalFetch: typeof fetch | undefined

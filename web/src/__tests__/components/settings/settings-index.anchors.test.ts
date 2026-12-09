@@ -22,7 +22,7 @@ const PAGE_SOURCES: Record<TopLevelSection, readonly string[]> = {
   chat: [`${P}/settings.general.tsx`],
   desktop: [`${P}/settings.desktop.tsx`, 'components/settings/StartupSection.tsx'],
   models: [`${P}/settings.models.tsx`, 'components/settings/DefaultModelCard.tsx'],
-  local_servers: [`${P}/settings.local_servers.tsx`, 'components/AppBackendPanel.tsx', 'components/NetworkAccessCard.tsx', 'components/DirectSessionsCard.tsx'],
+  local_servers: [`${P}/settings.local_servers.tsx`, 'components/AppBackendPanel.tsx', 'components/network-access/NetworkAccessCard.tsx', 'components/network-access/DirectSessionsCard.tsx'],
   account_devices: [`${P}/settings.account_devices.tsx`, `${P}/settings.remote.tsx`, 'components/account/DeviceRows.tsx'],
   about: [`${P}/settings.about.tsx`],
   tools: [`${P}/settings.tools.tsx`],

@@ -50,7 +50,7 @@ mock.module('uqr', () => ({
   },
 }))
 
-const { NetworkAccessCard, FirewallHint, firewallHint } = await import('@/components/NetworkAccessCard')
+const { NetworkAccessCard, FirewallHint, firewallHint } = await import('@/components/network-access/NetworkAccessCard')
 const { parseConnectLink } = await import('@/lib/connect-link')
 
 describe('firewallHint', () => {

@@ -29,9 +29,9 @@ implementation, fix the root cause, then run the surface's full suite.
 
 Crates are named `appv3-<dir>` (`appv3-api`, `appv3-agent`, `appv3-tools`, …);
 integration files run with `--test <file_stem>`, except in `appv3-agent`,
-`appv3-api` and `appv3-cli`, whose files build as one binary per crate
+`appv3-api`, `appv3-cli` and `appv3-mcp`, whose files build as one binary per crate
 (`tests/main.rs` lists them; add a new file there): run
-`cargo nextest run -p <crate> <file_stem>::`. Use nextest for these three: plain
+`cargo nextest run -p <crate> <file_stem>::`. Use nextest for these four: plain
 `cargo test` runs their tests as threads of one process, and tests that set
 process-wide state (home folder, settings) then collide. `make verify` runs the portable
 set (v3, scripts, web, docs, version); `make verify-native` runs the four native targets.
@@ -46,7 +46,7 @@ API or SSE changes need both backend and web checks, and event types must match
 
 - **Rust**: unit tests in `#[cfg(test)] mod tests` beside the code; behavior that
   crosses modules in `appv3/crates/<crate>/tests/<topic>.rs` (e.g. `api/tests/http_api.rs`;
-  in `agent/tests/`, `api/tests/` and `cli/tests/`, also add `mod <topic>;` to `main.rs`).
+  in `agent/tests/`, `api/tests/`, `cli/tests/` and `mcp/tests/`, also add `mod <topic>;` to `main.rs`).
 - **Web**: mirror the source path under `web/src/__tests__/`
   (`src/components/Foo.tsx` → `src/__tests__/components/Foo.test.tsx`); split a
   large component by concern (`AgentView.scroll.test.tsx`).

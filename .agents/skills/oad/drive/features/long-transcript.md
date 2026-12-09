@@ -19,7 +19,7 @@ steps, are drawn the same way inside.
 ## How to get to it (user POV)
 
 - Open any long session and scroll up; nothing to turn on.
-- Settings → General → Detail switches Simple and Full.
+- Settings → Chat → Detail switches Simple and Full.
 
 ## Driving it with Playwright
 

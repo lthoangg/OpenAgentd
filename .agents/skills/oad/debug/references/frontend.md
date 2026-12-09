@@ -17,20 +17,18 @@ bun run test                                       # full suite (parallel)
 
 Run `make dev` (API :8000 + Vite :5173). Sessions open at
 `http://localhost:5173/<session-id>` (dashed UUID). Other live routes are
-`/telemetry`, `/scheduler`, `/settings`, and `/settings/<section>`
-(`src/router.ts`).
+`/sessions`, `/servers`, `/telemetry`, `/scheduler`, `/settings`, and
+`/settings/<section>` (`src/router.ts`).
 
 - **Preview tool** (in-app): `preview` with `action: 'open'` on the Vite URL, then
   `snapshot`, `click`, `fill`, `press`, `inspect`, and `logs` for console errors.
   It acts only while the user has the Preview tab open; a hidden tab reports a
   0×0 viewport, so layout values are not meaningful then.
-- **browser-skill (`bsk`)**, when available, drives the user's own browser and can
-  take screenshots: `bsk session start`, `bsk navigate`, `bsk observe`, `bsk click`,
-  `bsk evaluate`, `bsk console`.
+- **`oad/drive`** runs the app in an isolated sandbox at phone and desktop widths
+  and saves a screenshot after every step.
 - Neither shows true iOS WKWebView rendering, frame rate, or soft-keyboard timing.
 
-Hard-won rules: the floating composer starts minimized on desktop (press
-**Expand input bar** first); fill controlled inputs through the tool, never by
+Hard-won rules: fill controlled inputs through the tool, never by
 setting `.value` in script; scope selectors to `#main`, because the sidebar and
 chat both have scroll containers.
 
@@ -42,9 +40,10 @@ web/src/
     ui/                     primitives (button, dialog, popover, dropdown, tooltip, tabs, inline-title-input, …)
     AgentChatView/          chat screen: header, overlays (useOverlayState), session bootstrap
     AgentView/              transcript (index.tsx, BlockRenderer.tsx); UserBubble.tsx renders mentions and design feedback cards
-    InputComposer/          composer: index.tsx, mentions, suggestions, attachments, delivery menu
-    FloatingInputComposer.tsx
-    WorkspacePanel/         review dock: tab bar, drag reorder (useTabDrag), Git, commits
+    composer/               Composer.tsx (docked message box), run deck and picker, "+" menu, NeedFrame
+    InputComposer/          the text field: mentions, suggestions, attachments, delivery menu
+    WorkspacePanel/         canvas: tab bar, drag reorder (useTabDrag), Changes and History, Plan, Result
+    stage/                  StageLayout: chat and canvas side by side, gap scrollbars
     Terminal/  Preview/     terminal tabs, Preview tab and design comments
   stores/                   Zustand (useAgentStore/ with sse-reducer.ts, terminal, UI, file reveal, …)
   queries/                  TanStack Query factories

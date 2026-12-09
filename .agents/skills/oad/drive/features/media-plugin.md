@@ -1,6 +1,6 @@
 # Image generation as a plugin
 
-Image and video generation is not built in (since v3.68.0): it is the
+Image and video generation is not built in (since v4.0.0): it is the
 `openagentd-media` plugin, kept outside this repository (by default
 `../openagentd-plugins/media` next to the checkout; `MEDIA_PLUGIN_DIR`
 overrides it). The journey installs it, sets it up, and generates an image.

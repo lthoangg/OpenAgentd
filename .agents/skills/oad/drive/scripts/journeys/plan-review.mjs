@@ -1,7 +1,7 @@
 // A plan review: comments on the plan go to the chat box with Reply in chat
 // and are sent as a normal message with a Plan comments card; a resubmitted
 // plan is approved with Keep going, and the approval tells the model to work
-// through the plan's steps (there is no task board since v3.68.0).
+// through the plan's steps (there is no task board since v4.0.0).
 // Feature notes: ../../features/plan-review.md
 
 export default async function planReview({ page, expect, step, newSessionInDemo, send, run, api, history, sessionId, modelRequests, phone }) {

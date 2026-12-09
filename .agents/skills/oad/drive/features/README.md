@@ -18,10 +18,11 @@ view; find code paths in the source when you need them.
 | [Locate a moved workspace](relocate.md) | `relocate` | A workspace whose folder moved on disk offers Locate folder…; the server folder browser finds it, the dry run says what moves, Back keeps the folder, and Move workspace moves the chat |
 | [Worktree list](worktrees.md) | `worktrees` | A worktree removed outside the app drops off while its session stays; a plain-git one is listed as external |
 | [Handing work to the team](team.md) | `team` | A delegated agent and a session on a new worktree report back to the lead, follow-ups included; each conversation's requests extend the one before (prompt cache) |
-| [canvas](review.md) | `review` | A file the agent changed shows in Git with its diff, and matches `git diff` on disk |
+| [Changes and History](review.md) | `review` | A file the agent changed shows in the Changes tab with its diff, and matches `git diff` on disk |
 | [What a turn changed](turn-changes.md) | `turn-changes` | A shell command's and a script's file edits list under each reply with line counts and open their diff, also after a reload; the canvas button counts the uncommitted files, and the header line does not |
 | [Terminal](terminal.md) | `terminal` | A command typed in the panel's terminal runs in the session's workspace; on a phone, the key bar and the touch gestures |
 | [Script tool row](script.md) | `script` | A `script` call's nested tool calls run; its row shows the code, the calls and the result, and is the same after a reload |
+| [Script tool row](script.md) | `script-effects` | A file a script's nested `patch` changes lists in an open Changes tab with no reload, under one script row |
 | [Scheduling from the agent](schedule.md) | `schedule` | A twice-daily task the agent creates runs on this machine's clock in a fresh session each run; `trigger` from the task's own busy chat says it did not run |
 | [Automations](automations.md) | `automations` | The Automations tab names the computer, says what failed and recovers with Retry, makes one from the three questions, and reads its row as one line in words |
 | [Usage](usage.md) | `usage` | A `/telemetry?days=7` link opens the Usage canvas tab on 7 days; the spend tile, the breakdown switch, and a turn with Back to usage |
@@ -45,7 +46,11 @@ view; find code paths in the source when you need them.
 | [Connectors](connectors.md) | `connectors`, `connectors-remote` | Settings → Connectors lists Context7 (added through the API, as the agent would), its switch turns it off and on, and an agent calls it in a chat; Sign in in Notion's editor opens its sign-in, Cancel ends it; Delete removes a hand-added server; `oauth-done.html` refuses a stale code. From another device, Linear's sign-in returns through the callback page, which waits for Continue, to `oauth-done.html` and the server's token exchange |
 | [The CLI beside the app](cli.md) | `cli` | `agentd run --session` on a session open in the app shows live and runs on the app's server; a busy session is refused; `agentd mcp add/remove` and `agentd schedule pause/resume/rm` change what Settings and the sidebar show |
 | [Agent preview without the tab](preview.md) | `preview` | After the Preview tab closes and the app reloads on another session, the first session's agent still clicks and reads its page |
-| [The agent's browser: one call per step, sizes, handoff](browser-agent.md) | `browser-agent` | open and click answer with the page, phone and desktop sizes, and a sign-in handed to the user without the password reaching the model |
+| [The agent's preview tool: one call per step, sizes](browser-agent.md) | `browser-agent` | open, fill and click answer with the page, at phone, phone-landscape and desktop sizes, and a typed password reads back hidden |
+| [Preview address suggestions](preview-address.md) | `preview-address` | The Preview address field suggests this chat's pages, recent ones and the workspace's HTML pages (a big ignored folder included); an address with nothing running says so |
+| [Project connectors](project-connectors.md) | `project-connectors` | A server in `<project>/.agents/mcp.json` needs Allow in the "+" menu, then the agent uses it; a changed entry asks again, Settings lists it, and deleting the file stops it |
+| [Run a skill with a slash command](skill-command.md) | `skill-command` | `/name args` loads the skill for the model's first step with the arguments; the bubble shows a Skill chip and not the skill's text |
+| [Stop during compaction](compaction-stop.md) | `compaction-stop` | Stop and send while "Summarizing earlier messages…" lets the summary finish and save, then the message runs on the compacted context |
 | [Plan review](plan-review.md) | `plan-review` | A comment on a submitted plan goes to the chat box with Reply in chat and is sent as a message with a Plan comments card the model reads; a resubmitted plan is approved with Keep going |
 | [Big files and diffs](viewers.md) | `viewers`, `viewers-8mb` | A 60,000-line file opens at a cited line with only the lines near view drawn, takes a line comment, and Find reaches undrawn lines; its whole diff opens in a tab (side by side on desktop); a file and a diff of almost 8 MB open in full and Find reaches their ends |
 | [Plugins that add to the app](plugins.md) | `plugins` | The example plugin's settings page saves a value and keeps its secret hidden; its canvas tab calls its own tool; its palette command (desktop) toasts, opens the panel and fills the composer; an edit shows after Reload with no restart |
@@ -56,7 +61,6 @@ view; find code paths in the source when you need them.
 | [Gap scrollbars](gap-scrollbars.md) | `gap-scrollbars` | Desktop: the transcript's and the session list's thumbs sit midway in the gap right of their panel and drag their list, between the chat and the canvas too; the sidebar's edge still resizes it |
 | [Failure, loading and confirm states](ui-states.md) | `ui-states` | A failed folder list and a failed session lookup say so with Retry; a TypeScript-tools line and a loading session title in Usage and a loading Read row; Usage stays closed after a relaunch; a group delete asks with Cancel; the QR scanner's focus and Escape; ✎'s hold opens an action sheet on a phone |
 
-Not mapped yet: switching to Plan mode, scheduled tasks, the
-command palette, attachments, web preview, undo, the account and remote
-computers, and everything native. Add a file and a journey when you change
-one of them.
+Not mapped yet: switching to Plan mode, the command palette, attachments,
+undo, and everything native. Add a file and a journey when you change one of
+them.

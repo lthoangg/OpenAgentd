@@ -16,7 +16,7 @@ bun run typecheck
 bunx tsc -p tsconfig.test.json --noEmit
 bun test --parallel
 bun test --parallel src/__tests__/path/to/file.test.tsx
-bun run build        # tsc build, Vite bundle, chunk-cycle guard
+bun run build        # tsc build, Vite bundle, chunk-cycle and bundle-budget checks
 ```
 
 Before finishing, run `make verify-web` from the root; the root Makefile owns

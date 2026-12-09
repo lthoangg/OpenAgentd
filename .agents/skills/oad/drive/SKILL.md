@@ -83,7 +83,7 @@ expects the desktop sidebar on screen (sidebar, settings, phone-nav,
 ui-states) or the chat beside the canvas (plan-review, links) fails there: at 820px the sidebar is a
 drawer and the canvas covers the chat. Read such a failure as a journey that
 does not know the tablet yet, not as an app bug, before fixing either.
-The whole set takes about 20 minutes (55 journeys at two widths), so check
+The whole set takes about 20 minutes (61 journeys at two widths), so check
 a change by naming the journeys that cover it, and keep the whole set for a
 release or a change that reaches every screen. The feature map in
 [`features/`](features/README.md) says what each journey covers and how a user

@@ -153,7 +153,7 @@ Review Notes (App Store) and Test Information (Beta App Review) cover:
 
 - the app is a client for the user's own OpenAgentd server, with no account and
   no hosted backend;
-- 3–5 numbered steps to try it: install the server, Settings → Connection →
+- 3–5 numbered steps to try it: install the server, Settings → Local servers →
   Connect a device → Show QR, then Scan QR code in the app, accept the AI-data
   consent, send a message;
 - the native parts (QR pairing, widgets, share sheet, photo and

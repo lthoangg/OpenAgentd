@@ -60,8 +60,9 @@ v3 logs no `tool_result_preview` records, so the no-hit columns only fill from v
 
 ## Common patterns
 
-- **Tool errors**: grep's 10 s scan limit (`SCAN_TIMEOUT_S` in `tools/src/grep.rs`),
-  patch ambiguity (`Found multiple matches`): make sure the model gets an error it can act on.
+- **Tool errors**: a shell call that reaches its 270 s ceiling carries on in the
+  background (`MAX_TIMEOUT_SECONDS` in `tools/src/shell.rs`), patch ambiguity
+  (`Patch context is ambiguous`): make sure the model gets an error it can act on.
 - **Provider 400s**: check the adapter in `appv3/crates/providers/src/` for the
   provider's role-order and history rules (Anthropic thinking blocks must replay
   unmodified; Google rejects back-to-back user turns).

@@ -1,4 +1,4 @@
-# canvas
+# Changes and History
 
 See what the agent changed: the files it touched and each file's diff.
 

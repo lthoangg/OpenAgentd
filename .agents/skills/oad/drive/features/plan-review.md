@@ -34,7 +34,7 @@ and replies in the chat.
   visible in a browser).
 - Approving tells the model to implement the plan from its first step, in
   order, verifying each step before the next. There is no task board, Tasks
-  button or Tasks view (removed in v3.68.0).
+  button or Tasks view (removed in v4.0.0).
 
 ## How to get to it (user POV)
 

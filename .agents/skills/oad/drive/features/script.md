@@ -14,7 +14,7 @@ the script logged or returned.
   and size) and "result".
 - The same row after a reload, rebuilt from the stored result.
 - Panels a nested call changes refresh as a direct call's would
-  (`script-effects` journey): a nested `patch` lists its file in Git, with
+  (`script-effects` journey): a nested `patch` lists its file in Changes, with
   no reload and still one script row. The live feed carries a `nested_tool_end` per nested call.
 
 ## How to get to it (user POV)
@@ -43,11 +43,8 @@ the script logged or returned.
   later ones do not. The journey opens the fold when it is there.
 - The live trace while a script runs is not driven: the stub's script ends in
   a few milliseconds.
-- Git also refreshes when a turn ends, so the journey's Git check passes even
-  without `nested_tool_end`; the task-board check is the one that fails
-  without it. Refreshing during a long script is covered by
+- Changes also refreshes when a turn ends, so the journey's check passes even
+  without `nested_tool_end`. Refreshing during a long script is covered by
   `useAgentStore.nestedToolEnd.test.ts`, not by a journey.
-- Tasks are a canvas view on desktop and a sheet from the header's
-  Tasks button on a phone (not in the phone's "Open in canvas" sheet).
-  The demo repository keeps earlier runs' files, so check for this run's
+- The demo repository keeps earlier runs' files, so check for this run's
   file rather than a change count.

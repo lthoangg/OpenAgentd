@@ -23,9 +23,11 @@ appv3/crates/
   agent/      turn loop, hooks (summarization, otel, title), sessions, stream store, scheduler, snapshots
   db/         SQLite pool, v2-compatible queries, migrations
   providers/  provider adapters (openai, anthropic, google, bedrock, copilot, codex, …), plugin providers
-  tools/      built-in agent tools (shell, grep, patch, read, …); tool_start/tool_error logging in src/lib.rs
+  tools/      shell, patch, read, web_fetch, web_search, and post-edit diagnostics (src/lsp/); tool_start/tool_error logging in src/lib.rs
+              (ask_human, plan, preview, script, team, update_goal live in agent/src/tools/, schedule in agent/src/scheduler/tool.rs)
   core/       settings and XDG paths (src/settings.rs), auth policy (src/auth.rs), path safety
-  jsplugin/   QuickJS runtime for .ts/.js plugins
+  plugins/ plugin-host/ jsplugin/ luauplugin/   plugin bundles, the shared host seam, QuickJS and Luau runtimes
+  kernel/     module lifecycle (start/stop order) for the server's modules
   mcp/ memory/ preview/ terminal/   MCP client, memory, Preview tab proxy, PTY terminals
   cli/        the `agentd` binary; `server serve` is the sidecar entry; loguru-format logging (src/logging.rs)
 appv3/crates/agent/data/sse_events.json   SSE event contract shared with web

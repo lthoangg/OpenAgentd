@@ -262,9 +262,10 @@ export function InputComposerSuggestions({
         }`}
         style={menuStyle}
       >
-        {/* A scroll bar that takes room (a mouse attached) takes it on both
-            sides, so the lit row stays centred in the panel. */}
-        <div data-menu-scroll="" className="scroll-y min-h-0 flex-1 overscroll-contain [scrollbar-gutter:stable_both-edges]">
+        {/* No reserved scroll bar room: the rows reach the panel's padding
+            on both sides. A scroll bar that takes room (a mouse attached)
+            takes it on the right, and only while the rows overflow. */}
+        <div data-menu-scroll="" className="scroll-y min-h-0 flex-1 overscroll-contain">
           {(menu.kind === 'slash' || menu.kind === 'action') && menu.rows.map((cmd) => {
             if (cmd.isSeparator) {
               return (

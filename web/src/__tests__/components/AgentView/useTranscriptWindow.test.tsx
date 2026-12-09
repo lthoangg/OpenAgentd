@@ -137,4 +137,20 @@ describe('useTranscriptWindow', () => {
     expect(container.querySelectorAll('[data-window-row]')).toHaveLength(keys.length)
     expect(win!.before).toBe(0)
   })
+
+  it('renders once when a parent passes the same keys in a new array', () => {
+    let renders = 0
+    function Counted({ rowKeys }: { rowKeys: readonly string[] }) {
+      renders += 1
+      const scrollRef = useRef<HTMLDivElement>(null)
+      const listRef = useRef<HTMLDivElement>(null)
+      useTranscriptWindow({ scrollRef, containerRef: listRef, keys: rowKeys, layoutKey: 'detailed', isFollowing: () => true, isHeld: () => false })
+      return <div ref={scrollRef}><div ref={listRef} /></div>
+    }
+    const view = render(<Counted rowKeys={keys.slice(0, 5)} />)
+    const before = renders
+    // A streamed delta: the parent maps its blocks to keys again, same keys.
+    view.rerender(<Counted rowKeys={keys.slice(0, 5)} />)
+    expect(renders - before).toBe(1)
+  })
 })

@@ -68,6 +68,14 @@ function rowElements(container: HTMLElement): HTMLElement[] {
   return Array.from(container.children).filter((el): el is HTMLElement => el instanceof HTMLElement && el.dataset.windowRow !== undefined)
 }
 
+/** The same keys in the same order, whatever the arrays. */
+function sameKeys(a: readonly string[], b: readonly string[]): boolean {
+  if (a === b) return true
+  if (a.length !== b.length) return false
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false
+  return true
+}
+
 export interface TranscriptWindow {
   first: number
   last: number
@@ -80,7 +88,7 @@ export interface TranscriptWindow {
   drawEnd: () => void
 }
 
-export function useTranscriptWindow({ scrollRef, containerRef, keys, layoutKey, isFollowing, isHeld, cacheKey, enabled: wanted = true }: Options): TranscriptWindow {
+export function useTranscriptWindow({ scrollRef, containerRef, keys: passedKeys, layoutKey, isFollowing, isHeld, cacheKey, enabled: wanted = true }: Options): TranscriptWindow {
   const [switchedOn] = useState(windowEnabled)
   const enabled = switchedOn && wanted
   const [restored] = useState(() => {
@@ -89,8 +97,14 @@ export function useTranscriptWindow({ scrollRef, containerRef, keys, layoutKey, 
   })
   const measuresRef = useRef<WindowMeasures>(restored?.measures ?? { strides: new Map(), gap: 12 })
   const [state, setState] = useState<WindowState>(() => (
-    restored ? { keys, layoutKey, range: reconcileRange(restored.keys, keys, restored.range) } : { keys, layoutKey, range: { first: 0, last: keys.length } }
+    restored
+      ? { keys: passedKeys, layoutKey, range: reconcileRange(restored.keys, passedKeys, restored.range) }
+      : { keys: passedKeys, layoutKey, range: { first: 0, last: passedKeys.length } }
   ))
+  // A parent maps its rows to keys on every render (each streamed delta):
+  // the same keys in a new array are the list held, so no state update (and
+  // second run of the render) is made for a change of nothing.
+  const keys = sameKeys(state.keys, passedKeys) ? state.keys : passedKeys
   // Turned off (a list grew past the size for a window, or shrank under it): every row.
   if (!enabled && (state.range.first !== 0 || state.range.last !== keys.length) && state.keys === keys) setState({ ...state, range: { first: 0, last: keys.length } })
   let current = state

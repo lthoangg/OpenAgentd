@@ -456,6 +456,35 @@ async fn undo_boundary_then_cleanup_matches_v2_semantics() {
     assert_eq!(page.len(), 2);
 }
 
+/// A redo that lands while a send materialises the undo wins: the send
+/// reads the boundary inside its own write transaction, so it never turns
+/// the redone rows into `reverted` from a boundary already gone.
+#[tokio::test]
+async fn cleanup_reads_the_boundary_a_concurrent_redo_left() {
+    let (_d, pool) = fresh().await;
+    let s = create_session(&pool, NewSession { workspace: "/w".into(), ..Default::default() }).await.unwrap();
+    save_message(&pool, &s.id, NewMessage::user("one")).await.unwrap();
+    save_message(&pool, &s.id, NewMessage::assistant(Some("a1".into()))).await.unwrap();
+    let u2 = save_message(&pool, &s.id, NewMessage::user("two")).await.unwrap();
+    save_message(&pool, &s.id, NewMessage::assistant(Some("a2".into()))).await.unwrap();
+    update_session(&pool, &s.id, SessionUpdate { revert: Some(Some(revert_state(&u2, None, false))), ..Default::default() }).await.unwrap();
+
+    // The redo holds the write lock while the send starts.
+    let mut redo = pool.begin_with("BEGIN IMMEDIATE").await.unwrap();
+    sqlx::query("UPDATE chat_sessions SET revert = 'null' WHERE id = ?").bind(db_id(&s.id)).execute(&mut *redo).await.unwrap();
+    let send = tokio::spawn({
+        let (pool, sid) = (pool.clone(), s.id.clone());
+        async move { cleanup_reverted_tail(&pool, &sid).await.unwrap() }
+    });
+    // Long enough for a send that reads before it locks to have read.
+    tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+    redo.commit().await.unwrap();
+
+    assert_eq!(send.await.unwrap(), 0, "no boundary is left to materialise");
+    let (page, _, _) = history_page(&pool, &s.id, None).await.unwrap();
+    assert_eq!(page.len(), 4, "the redone turn stays");
+}
+
 /// Who wrote into a turn: a request from another workspace's agent or a
 /// subagent's report is not the user's; a steer the user typed is.
 #[tokio::test]

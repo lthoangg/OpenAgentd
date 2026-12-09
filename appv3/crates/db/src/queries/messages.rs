@@ -205,10 +205,12 @@ pub async fn update_message_content(pool: &DbPool, id: &str, content: Option<&st
 
 // ── Revert boundary / active summary ─────────────────────────────────────────
 
-/// The staged undo boundary row, if any.
-pub async fn revert_boundary(pool: &DbPool, session: &ChatSession) -> Result<Option<SessionMessage>> {
+/// The staged undo boundary row, if any. Read it inside the transaction
+/// that acts on it, as [`crate::queries::revert::cleanup_reverted_tail`]
+/// does: an undo or redo can move it in between.
+pub async fn revert_boundary<'e, E: sqlx::SqliteExecutor<'e>>(ex: E, session: &ChatSession) -> Result<Option<SessionMessage>> {
     let Some(mid) = session.revert_message_id() else { return Ok(None) };
-    let row = get_message(pool, &mid.to_string()).await?;
+    let row = get_message(ex, &mid.to_string()).await?;
     Ok(row.filter(|r| r.session_id == session.id))
 }
 

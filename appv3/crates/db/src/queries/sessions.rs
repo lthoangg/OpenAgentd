@@ -48,8 +48,8 @@ pub async fn create_session(pool: &DbPool, new: NewSession) -> Result<ChatSessio
     get_session(pool, &id).await?.ok_or_else(|| anyhow!("session vanished after insert"))
 }
 
-pub async fn get_session(pool: &DbPool, id: &str) -> Result<Option<ChatSession>> {
-    Ok(sqlx::query_as::<_, ChatSession>("SELECT * FROM chat_sessions WHERE id = ?").bind(db_id(id)).fetch_optional(pool).await?)
+pub async fn get_session<'e, E: sqlx::SqliteExecutor<'e>>(ex: E, id: &str) -> Result<Option<ChatSession>> {
+    Ok(sqlx::query_as::<_, ChatSession>("SELECT * FROM chat_sessions WHERE id = ?").bind(db_id(id)).fetch_optional(ex).await?)
 }
 
 /// Order of [`list_sessions_page`].

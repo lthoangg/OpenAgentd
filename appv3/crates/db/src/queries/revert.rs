@@ -68,12 +68,19 @@ pub fn revert_state(target: &SessionMessage, anchor: Option<&str>, keep_files: b
 }
 
 /// Materialise an undo: rows at/after the boundary become `reverted`
-/// (queued rows survive). Clears the boundary.
+/// (queued rows survive). Clears the boundary. The session and its
+/// boundary are read under the write lock (`BEGIN IMMEDIATE`), so an undo
+/// or redo that lands meanwhile is either all before this or all after it.
 pub async fn cleanup_reverted_tail(pool: &DbPool, session_id: &str) -> Result<u64> {
     let sid = db_id(session_id);
-    let Some(session) = get_session(pool, &sid).await? else { return Ok(0) };
-    let Some(boundary) = revert_boundary(pool, &session).await? else { return Ok(0) };
-    let mut tx = pool.begin().await?;
+    // Most sends have no undo staged: they take no write lock. One staged
+    // here and cleared before the lock is read again below.
+    if get_session(pool, &sid).await?.and_then(|s| s.revert_message_id()).is_none() {
+        return Ok(0);
+    }
+    let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
+    let Some(session) = get_session(&mut *tx, &sid).await? else { return Ok(0) };
+    let Some(boundary) = revert_boundary(&mut *tx, &session).await? else { return Ok(0) };
     let cleaned = revert_tail(&mut tx, &sid, boundary.seq, &boundary.id).await?;
     sqlx::query("UPDATE chat_sessions SET revert = 'null', updated_at = ? WHERE id = ?").bind(now_db()).bind(&sid).execute(&mut *tx).await?;
     tx.commit().await?;

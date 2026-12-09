@@ -160,7 +160,7 @@ async fn the_gallery_comes_from_the_signed_cloud_list() {
     let default = servers(Value::Null).await.unwrap();
     assert!(default.contains("- docs (http, ready)") && default.contains("- keyed (http,"), "{default}");
     assert!(!default.contains("- Notion (notion)"), "the gallery is not listed unasked: {default}");
-    assert!(default.trim_end().ends_with("ready-made connectors are not added yet: list them with status=['available']."), "{default}");
+    assert!(default.trim_end().ends_with("ready-made connectors are not added yet (Settings → Connectors shows them too): list them with status=['available']."), "{default}");
     let available = servers(json!("available")).await.unwrap();
     assert!(available.starts_with("Ready-made connectors the user can turn on") && available.contains("- Notion (notion) — signs in"), "{available}");
     assert!(!available.contains("- docs (http"), "{available}");

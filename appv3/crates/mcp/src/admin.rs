@@ -316,7 +316,7 @@ fn gallery_text_from(hints: &[GalleryHint], cfg: Option<&cfgmod::McpConfig>, ful
     if !full {
         let n = left.len();
         let (is, it) = if n == 1 { ("is", "it") } else { ("are", "them") };
-        return (n > 0).then(|| format!("{n} ready-made connector{} {is} not added yet: list {it} with status=['available'].", plural(n)));
+        return (n > 0).then(|| format!("{n} ready-made connector{} {is} not added yet (Settings → Connectors shows {it} too): list {it} with status=['available'].", plural(n)));
     }
     if left.is_empty() {
         return Some(if hints.is_empty() { "No ready-made connectors are available.".into() } else { "Every ready-made connector is already added.".into() });
@@ -334,7 +334,7 @@ fn gallery_text_from(hints: &[GalleryHint], cfg: Option<&cfgmod::McpConfig>, ful
             format!("- {} ({}) — {how}", h.name, h.id)
         })
         .collect();
-    Some(format!("Ready-made connectors the user can turn on:\n{}", lines.join("\n")))
+    Some(format!("Ready-made connectors the user can turn on (Settings → Connectors shows them too):\n{}", lines.join("\n")))
 }
 
 fn plural(n: usize) -> &'static str {

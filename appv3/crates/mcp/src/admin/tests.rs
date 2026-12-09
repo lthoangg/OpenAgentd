@@ -108,8 +108,14 @@ fn the_agent_sees_the_gallery_connectors_not_added_yet_and_how_to_add_each() {
     assert_eq!(gallery_text_from(&[], Some(&cfg), true).as_deref(), Some("No ready-made connectors are available."));
 
     // Unasked, the gallery is one line that says how to list it.
-    assert_eq!(gallery_text_from(&hints, Some(&cfg), false).as_deref(), Some("2 ready-made connectors are not added yet: list them with status=['available']."));
-    assert_eq!(gallery_text_from(&hints[..2], Some(&cfg), false).as_deref(), Some("1 ready-made connector is not added yet: list it with status=['available']."));
+    assert_eq!(
+        gallery_text_from(&hints, Some(&cfg), false).as_deref(),
+        Some("2 ready-made connectors are not added yet (Settings → Connectors shows them too): list them with status=['available'].")
+    );
+    assert_eq!(
+        gallery_text_from(&hints[..2], Some(&cfg), false).as_deref(),
+        Some("1 ready-made connector is not added yet (Settings → Connectors shows it too): list it with status=['available'].")
+    );
     assert_eq!(gallery_text_from(&hints[..1], Some(&cfg), false), None, "nothing left to add");
 }
 

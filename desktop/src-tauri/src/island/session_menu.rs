@@ -23,7 +23,8 @@ fn dispatch_session_action(app: &AppHandle, session_id: String, action: SessionA
 
 /// "Mark all read" in the island's list: every finished row is read, here,
 /// in the pet and in the app windows, and each server is told it was seen
-/// (so the phone is not told later). "+N more" goes with them.
+/// (so the phone is not told later). The rows behind "+N more" too: the
+/// feed keeps all of them, not only the ones on show.
 #[tauri::command]
 pub fn island_mark_all_read(app: AppHandle, window: WebviewWindow) {
     if window.label() != ISLAND_WINDOW {
@@ -38,7 +39,6 @@ pub fn island_mark_all_read(app: AppHandle, window: WebviewWindow) {
             seen_by_shell(&app, server, &session_id);
         }
     }
-    edit_feeds(&app, |feeds| std::mem::take(&mut feeds.more_unread) != 0);
 }
 
 /// Called by the app's single menu listener, not a new listener per popup.

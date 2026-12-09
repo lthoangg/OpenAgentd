@@ -128,7 +128,7 @@ fn sessions_from_every_followed_server_are_shown_and_named() {
     asked.question = Some("Which branch?".into());
     feeds.update(&ServerId::Bundled, vec![session("a", SessionState::Running), asked], &HashMap::new(), &HashMap::new(), None, true);
 
-    let (sessions, _) = feeds.lists();
+    let (sessions, _, _) = feeds.lists();
     assert_eq!(ids(&sessions), ["q", "a", "r"], "waiting first, across servers");
     let servers: Vec<Option<&str>> = sessions.iter().map(|s| s.server.as_deref()).collect();
     assert_eq!(servers, [Some(BUILTIN_NAME), Some(BUILTIN_NAME), Some(REMOTE_NAME)]);
@@ -196,7 +196,7 @@ fn a_key_rejection_is_told_apart_from_other_failures() {
 fn a_server_dropping_out_reports_nothing_as_finished() {
     let mut feeds = two_servers(&["a"], &["r"]);
     assert!(feeds.forget(&remote()));
-    let (sessions, unread) = feeds.lists();
+    let (sessions, unread, _) = feeds.lists();
     assert_eq!(ids(&sessions), ["a"]);
     assert!(unread.is_empty());
 }
@@ -209,7 +209,7 @@ fn unread_survives_activity_on_another_server() {
     assert_eq!(ids(&feeds.lists().1), ["r"]);
 
     feeds.update(&ServerId::Bundled, vec![session("a", SessionState::Running), session("b", SessionState::Running)], &HashMap::new(), &HashMap::new(), None, true);
-    let (_, unread) = feeds.lists();
+    let (_, unread, _) = feeds.lists();
     assert_eq!(ids(&unread), ["r"]);
     assert_eq!(unread[0].server.as_deref(), Some(REMOTE_NAME));
     assert_eq!(unread[0].server_id, Some(remote()), "a click opens it on its own server");
@@ -220,7 +220,7 @@ fn a_server_that_cannot_be_reached_empties_its_list_but_keeps_unread() {
     let mut feeds = two_servers(&["a"], &["r", "s"]);
     feeds.update(&remote(), vec![session("s", SessionState::Running)], &HashMap::new(), &HashMap::new(), None, true);
     assert!(feeds.clear_sessions(&remote()));
-    let (sessions, unread) = feeds.lists();
+    let (sessions, unread, _) = feeds.lists();
     assert_eq!(ids(&sessions), ["a"]);
     assert_eq!(ids(&unread), ["r"], "s did not finish: the server went away");
     assert!(!feeds.clear_sessions(&remote()), "already empty");
@@ -494,7 +494,7 @@ fn a_session_that_finished_during_an_outage_is_reported_once_back() {
     assert!(feeds.clear_sessions(&remote()));
     assert!(feeds.lists().1.is_empty(), "nothing is reported while it is away");
     feeds.update(&remote(), vec![session("s", SessionState::Running)], &HashMap::new(), &HashMap::new(), None, true);
-    let (sessions, unread) = feeds.lists();
+    let (sessions, unread, _) = feeds.lists();
     assert_eq!((ids(&sessions), ids(&unread)), (vec!["s"], vec!["r"]));
 
     // How it ended still applies: a stopped turn stays quiet after a reconnect.
@@ -642,26 +642,61 @@ fn a_goal_s_last_turn_says_what_became_of_the_goal() {
 fn unread_is_newest_first_and_skips_the_session_on_screen() {
     let mut unread = vec![session("old", SessionState::Done)];
     let finished = vec![session("a", SessionState::Done), session("seen", SessionState::Failed)];
-    assert!(merge_unread(&mut unread, finished, &[], Some(&id_key("seen")), &mut 0));
+    assert!(merge_unread(&mut unread, finished, &[], Some(&id_key("seen"))));
     let ids: Vec<&str> = unread.iter().map(|s| s.id.as_str()).collect();
     assert_eq!(ids, ["a", "old"]);
 
-    assert!(!merge_unread(&mut unread, vec![], &[], None, &mut 0), "nothing changed");
+    assert!(!merge_unread(&mut unread, vec![], &[], None), "nothing changed");
 }
 
 #[test]
-fn unread_drops_a_session_that_runs_again_and_keeps_the_newest_few() {
+fn unread_drops_a_session_that_runs_again() {
     let mut unread = vec![session("a", SessionState::Done)];
-    assert!(merge_unread(&mut unread, vec![], &[session("a", SessionState::Running)], None, &mut 0));
+    assert!(merge_unread(&mut unread, vec![], &[session("a", SessionState::Running)], None));
     assert!(unread.is_empty());
+}
 
-    let finished: Vec<IslandSession> = (0..MAX_UNREAD + 2).map(|i| session(&format!("s{i}"), SessionState::Done)).collect();
-    let mut dropped = 0;
-    merge_unread(&mut unread, finished, &[], None, &mut dropped);
+/// Eight sessions that ran on the builtin, all finished.
+fn eight_finished() -> Feeds {
+    let mut feeds = Feeds::default();
+    feeds.join(&ServerId::Bundled, BUILTIN_NAME.into());
+    let running: Vec<IslandSession> = (0..MAX_UNREAD + 2).map(|i| session(&format!("s{i}"), SessionState::Running)).collect();
+    feeds.update(&ServerId::Bundled, running, &HashMap::new(), &HashMap::new(), None, true);
+    feeds.update(&ServerId::Bundled, vec![], &HashMap::new(), &HashMap::new(), None, true);
+    feeds
+}
+
+#[test]
+fn finished_rows_past_the_few_on_show_are_counted_not_lost() {
+    let feeds = eight_finished();
+    let (_, unread, more) = feeds.lists();
     assert_eq!(unread.len(), MAX_UNREAD);
-    assert_eq!(unread[0].id, "s0");
-    // The seventh finished session used to vanish without a trace.
-    assert_eq!(dropped, 2, "what fell off the end is counted");
+    assert_eq!(more, 2, "what does not fit is counted");
+}
+
+// "+N more" used to be a counter: reading the rows on show emptied the list
+// and zeroed it, so the rows behind it vanished from the notch unread.
+#[test]
+fn reading_the_rows_on_show_brings_the_hidden_ones_up() {
+    let mut feeds = eight_finished();
+    let shown: Vec<String> = feeds.lists().1.iter().map(|s| s.id.clone()).collect();
+    feeds.unread.retain(|u| !shown.contains(&u.id));
+    let (_, unread, more) = feeds.lists();
+    assert_eq!(unread.len(), 2, "the two hidden rows are on show now");
+    assert_eq!(more, 0);
+}
+
+// A hidden row that finished again used to be counted twice: once on show,
+// once in "+N more".
+#[test]
+fn a_hidden_row_that_finishes_again_is_counted_once() {
+    let mut feeds = eight_finished();
+    let hidden = feeds.unread.last().unwrap().id.clone();
+    feeds.update(&ServerId::Bundled, vec![session(&hidden, SessionState::Running)], &HashMap::new(), &HashMap::new(), None, true);
+    feeds.update(&ServerId::Bundled, vec![], &HashMap::new(), &HashMap::new(), None, true);
+    let (_, unread, more) = feeds.lists();
+    assert_eq!(unread[0].id, hidden, "newest first");
+    assert_eq!(unread.len() + more, MAX_UNREAD + 2, "eight sessions, eight rows");
 }
 
 #[test]
@@ -781,7 +816,7 @@ fn answering_clears_the_waiting_row_on_every_server_it_is_listed_on() {
     asked.question_id = Some("q-1".into());
     feeds.update(&remote(), vec![session("r", SessionState::Running), asked], &HashMap::new(), &HashMap::new(), None, true);
     assert!(feeds.resolve_question("q"));
-    let (sessions, _) = feeds.lists();
+    let (sessions, _, _) = feeds.lists();
     let row = sessions.iter().find(|s| s.id == "q").unwrap();
     assert_eq!((row.state, row.question.as_deref(), row.question_id.as_deref()), (SessionState::Running, None, None));
     assert!(!feeds.resolve_question("q"), "already clear");

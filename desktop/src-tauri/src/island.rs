@@ -517,10 +517,9 @@ struct Shared {
 impl Shared {
     /// Merge the feeds into `status`. The new snapshot, if it changed.
     fn rebuild(&mut self) -> Option<IslandStatus> {
-        let (sessions, unread) = self.feeds.lists();
+        let (sessions, unread, more_unread) = self.feeds.lists();
         let unreachable = self.feeds.unreachable();
         let held = self.feeds.held();
-        let more_unread = self.feeds.more_unread;
         if self.status.sessions == sessions
             && self.status.unread == unread
             && self.status.unreachable == unreachable
@@ -842,13 +841,9 @@ fn edit_feeds(app: &AppHandle, edit: impl FnOnce(&mut Feeds) -> bool) {
 /// Change the unread list, and tell the island if that changed it.
 fn edit_unread(app: &AppHandle, edit: impl FnOnce(&mut Vec<IslandSession>)) {
     edit_feeds(app, |feeds| {
-        let before = (feeds.unread.clone(), feeds.more_unread);
+        let before = feeds.unread.clone();
         edit(&mut feeds.unread);
-        // Nothing left unread: nothing more either.
-        if feeds.unread.is_empty() {
-            feeds.more_unread = 0;
-        }
-        (feeds.unread.clone(), feeds.more_unread) != before
+        feeds.unread != before
     });
 }
 

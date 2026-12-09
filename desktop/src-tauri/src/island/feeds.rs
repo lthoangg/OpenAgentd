@@ -12,8 +12,12 @@ use super::stream::SseEvent;
 use super::{id_key, session_title, IslandGoal, IslandSession, SessionRow, SessionState, UnreachableServer};
 use crate::servers::ServerId;
 
-/// Unread sessions kept; older ones drop off.
+/// Unread sessions the island lists; the rest show as "+N more".
 pub(super) const MAX_UNREAD: usize = 6;
+/// Unread sessions kept at all, newest first; older ones drop off. Far
+/// more than the list shows, so reading the rows on show brings the next
+/// ones up and "Mark all read" reaches every one of them.
+pub(super) const MAX_KEPT_UNREAD: usize = 64;
 /// How the memo records a turn that only compacted an idle session.
 pub(super) const IDLE_COMPACTION_STATUS: &str = "idle_compaction";
 /// How the memo records a turn only agents worked in (`quiet` on its
@@ -66,14 +70,12 @@ fn next_finish() -> u64 {
 /// Add `finished` to the unread list (newest first), except the session on
 /// screen (`viewed`, an [`id_key`]), and drop sessions that run again.
 /// True when the list changed.
-/// Rows past [`MAX_UNREAD`] fall off the end; `dropped` counts them, so the
-/// island can say "+N more" rather than lose them without a trace.
+/// Rows past [`MAX_KEPT_UNREAD`] fall off the end.
 pub fn merge_unread(
     unread: &mut Vec<IslandSession>,
     finished: Vec<IslandSession>,
     next: &[IslandSession],
     viewed: Option<&str>,
-    dropped: &mut usize,
 ) -> bool {
     let before = unread.clone();
     unread.retain(|u| !next.iter().any(|n| n.id == u.id));
@@ -84,8 +86,7 @@ pub fn merge_unread(
         unread.retain(|u| u.id != session.id);
         unread.insert(0, session);
     }
-    *dropped += unread.len().saturating_sub(MAX_UNREAD);
-    unread.truncate(MAX_UNREAD);
+    unread.truncate(MAX_KEPT_UNREAD);
     *unread != before
 }
 
@@ -143,11 +144,9 @@ impl ServerFeed {
 #[derive(Debug, Default)]
 pub struct Feeds {
     pub(super) servers: BTreeMap<ServerId, ServerFeed>,
-    /// Finished sessions not opened yet, from any server, newest first.
+    /// Finished sessions not opened yet, from any server, newest first: all
+    /// of them, not only the [`MAX_UNREAD`] the island lists.
     pub(super) unread: Vec<IslandSession>,
-    /// Finished sessions that fell off the end of `unread` since it was last
-    /// empty: the island says "+N more".
-    pub(super) more_unread: usize,
 }
 
 impl Feeds {
@@ -252,7 +251,7 @@ impl Feeds {
         let watch_changed = std::mem::replace(&mut feed.watch, WatchState::Connected) != WatchState::Connected;
         feed.ever_connected = true;
         feed.failures = 0;
-        let unread_changed = merge_unread(&mut self.unread, finished, &next, viewed, &mut self.more_unread);
+        let unread_changed = merge_unread(&mut self.unread, finished, &next, viewed);
         feed.baseline = next.clone();
         feed.sessions = next;
         sessions_changed || unread_changed || watch_changed
@@ -284,7 +283,7 @@ impl Feeds {
             .filter(|s| !listed(s))
             .map(|s| IslandSession { server_id: Some(server.clone()), ..s })
             .collect();
-        !late.is_empty() && merge_unread(&mut self.unread, late, next, viewed, &mut self.more_unread)
+        !late.is_empty() && merge_unread(&mut self.unread, late, next, viewed)
     }
 
     /// Empty `server`'s active list without reporting a finish: stale
@@ -295,9 +294,13 @@ impl Feeds {
         self.servers.get_mut(server).is_some_and(|feed| !std::mem::take(&mut feed.sessions).is_empty())
     }
 
-    /// The island's lists (see [`merged_lists`]).
-    pub fn lists(&self) -> (Vec<IslandSession>, Vec<IslandSession>) {
-        merged_lists(&self.servers, &self.unread)
+    /// The island's lists (see [`merged_lists`]), the unread one cut to
+    /// [`MAX_UNREAD`], and how many unread rows that left out ("+N more").
+    pub fn lists(&self) -> (Vec<IslandSession>, Vec<IslandSession>, usize) {
+        let (sessions, mut unread) = merged_lists(&self.servers, &self.unread);
+        let more = unread.len().saturating_sub(MAX_UNREAD);
+        unread.truncate(MAX_UNREAD);
+        (sessions, unread, more)
     }
 
     /// The sessions that waited on the user on a server that can't be

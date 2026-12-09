@@ -1,6 +1,6 @@
 /**
- * The two answers to a plan, drawn in the Plan tab's footer (see
- * ``plan-surface``): Approve, and — when the plan has a Done
+ * The two answers to a plan, drawn in the Plan tab's footer off a phone (a
+ * phone has ``PlanPhoneAnswers``; see ``plan-surface``): Approve, and — when the plan has a Done
  * when to check against — Approve and keep going, which starts a goal with
  * the real turn count in its name. The count is changed from the button's
  * own ⌄ (a small popover with the turns and what keeping going means), so
@@ -24,45 +24,20 @@ export function planApprovalKeysHint(os: OS, canKeepGoing: boolean): string {
   return canKeepGoing ? `${yes} · ${formatChord({ key: 'Enter', mod: true, shift: true }, os)} keeps going` : yes
 }
 
-/**
- * Where the answers are drawn:
- * - ``footer``: the Plan tab's footer, inside an ``@container``;
- * - ``deck``: a phone's Plan tab, whose turns have a row of their own.
- */
-export type PlanAnswersLayout = 'footer' | 'deck'
-
-/**
- * Per layout: the keep-going button's words (its name always keeps the whole
- * answer) and whether its ⌄ changes the turns. ``fit`` reads "Keep going (N
- * turns)" below 28rem of its container, so the footer's answers keep to one
- * row in a narrow canvas; ``short`` reads "Keep going".
- */
-const LAYOUTS: Record<PlanAnswersLayout, { label: 'fit' | 'short'; turnsMenu: boolean }> = {
-  footer: { label: 'fit', turnsMenu: true },
-  deck: { label: 'short', turnsMenu: false },
-}
-
 export function PlanApproveButtons({
   decision,
   blocked,
-  onApprove,
-  layout,
   buttonClassName,
 }: {
   decision: PlanDecision
   /** Something must be done first (comments to send, edits to save). */
   blocked: boolean
-  /** Before answering (a phone drops its keyboard). */
-  onApprove?: () => void
-  layout: PlanAnswersLayout
   buttonClassName?: string
 }) {
-  const { label, turnsMenu } = LAYOUTS[layout]
   const keepGoingMain = decision.canKeepGoing && decision.keepGoing
   const keepGoingVariant = keepGoingMain ? 'primary' : 'secondary'
   const answer = (andKeepGoing: boolean) => {
     if (blocked || decision.submitting) return
-    onApprove?.()
     decision.approveAs(andKeepGoing)
   }
   return (
@@ -83,42 +58,37 @@ export function PlanApproveButtons({
             type="button"
             size="sm"
             variant={keepGoingVariant}
-            className={cn('shrink-0', turnsMenu && 'rounded-r-none', buttonClassName)}
+            className={cn('shrink-0 rounded-r-none', buttonClassName)}
             aria-label={decision.keepGoingLabel}
             aria-description={decision.keepGoingHint}
             disabled={blocked || decision.submitting || decision.keepGoingTurnsProblem !== null}
             onClick={() => answer(true)}
           >
-            {label === 'short' ? 'Keep going' : (
-              <>
-                <span className="@md:hidden">{decision.keepGoingLabel.replace(/^Approve and keep going/, 'Keep going')}</span>
-                <span className="hidden @md:inline">{decision.keepGoingLabel}</span>
-              </>
-            )}
+            {/* "Keep going (N turns)" below 28rem of the footer, so it keeps to one row in a narrow canvas. */}
+            <span className="@md:hidden">{decision.keepGoingLabel.replace(/^Approve and keep going/, 'Keep going')}</span>
+            <span className="hidden @md:inline">{decision.keepGoingLabel}</span>
           </Button>
-          {turnsMenu && (
-            <Popover>
-              <PopoverTrigger
-                render={
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant={keepGoingVariant}
-                    className={cn('shrink-0 rounded-l-none px-1.5', buttonClassName)}
-                    aria-label="Change turns"
-                    aria-haspopup="dialog"
-                    disabled={decision.submitting}
-                  >
-                    <ChevronDown aria-hidden="true" />
-                  </Button>
-                }
-              />
-              <PopoverContent side="top" align="end" role="dialog" aria-label="Keep going" className="w-64">
-                <KeepGoingTurns decision={decision} />
-                <PopoverDescription className="text-meta text-(--color-text-muted)">{decision.keepGoingTurnsProblem ?? decision.keepGoingHint}</PopoverDescription>
-              </PopoverContent>
-            </Popover>
-          )}
+          <Popover>
+            <PopoverTrigger
+              render={
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={keepGoingVariant}
+                  className={cn('shrink-0 rounded-l-none px-1.5', buttonClassName)}
+                  aria-label="Change turns"
+                  aria-haspopup="dialog"
+                  disabled={decision.submitting}
+                >
+                  <ChevronDown aria-hidden="true" />
+                </Button>
+              }
+            />
+            <PopoverContent side="top" align="end" role="dialog" aria-label="Keep going" className="w-64">
+              <KeepGoingTurns decision={decision} />
+              <PopoverDescription className="text-meta text-(--color-text-muted)">{decision.keepGoingTurnsProblem ?? decision.keepGoingHint}</PopoverDescription>
+            </PopoverContent>
+          </Popover>
         </span>
       )}
     </>

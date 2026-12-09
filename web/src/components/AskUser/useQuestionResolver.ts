@@ -61,6 +61,7 @@ export function useQuestionResolver(question: PendingQuestion | null) {
     action: () => Promise<{ resumed: boolean }>,
     failure: string,
     answers: string[][],
+    onAnswered?: () => void,
   ) => {
     if (!machine.can(submission.current, { type: 'send' })) return
     move({ type: 'send' })
@@ -100,6 +101,7 @@ export function useQuestionResolver(question: PendingQuestion | null) {
       return
     }
     move({ type: 'settled' })
+    onAnswered?.()
   }
 
   return {
@@ -108,13 +110,17 @@ export function useQuestionResolver(question: PendingQuestion | null) {
     error: submissionError(state),
     /** The raw cause, for Details. */
     errorDetail: submissionErrorDetail(state),
-    /** ``options.keepGoing``: a plan approval that also starts a goal (see ``answerQuestion``). */
-    answer: (answers: string[][], options?: { keepGoing?: { maxTurns?: number } }) => {
+    /**
+     * ``options.keepGoing``: a plan approval that also starts a goal (see
+     * ``answerQuestion``). ``onAnswered`` runs once the server took this
+     * answer (not when another device got there first, nor on a failure).
+     */
+    answer: (answers: string[][], options?: { keepGoing?: { maxTurns?: number } }, onAnswered?: () => void) => {
       if (!question || !sessionId) return
       // Every answer goes through here: a question's Send, a confirmation's
       // Approve or Deny, the composer's reply and a plan's Approve.
       softHapticFeedback()
-      void resolve(question.id, () => answerQuestion(sessionId, question.id, answers, options), "Couldn't send the answer.", answers)
+      void resolve(question.id, () => answerQuestion(sessionId, question.id, answers, options), "Couldn't send the answer.", answers, onAnswered)
     },
   }
 }

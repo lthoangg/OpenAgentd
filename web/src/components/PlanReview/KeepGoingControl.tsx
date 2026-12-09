@@ -1,7 +1,7 @@
 /**
  * The turns a plan's goal gets when it is approved with Approve and keep
  * going: "Keep going for [50] turns", in the keep-going button's ⌄ popover
- * (and on a phone's Plan tab, a row of its own above its compact deck). The
+ * (on a phone, in the sheet Approve's ⌄ opens). The
  * count is the review's, so a change here is what ⌘⇧↵ sends too.
  */
 import { Input } from '@/components/ui/input'
@@ -10,12 +10,9 @@ import { MAX_GOAL_TURNS, type PlanDecision } from './usePlanDecision'
 
 export function KeepGoingTurns({
   decision,
-  onTurnsFocusChange,
   className,
 }: {
   decision: PlanDecision
-  /** The Plan tab keeps this row mounted while the turns field holds the phone keyboard. */
-  onTurnsFocusChange?: (focused: boolean) => void
   className?: string
 }) {
   const { keepGoingTurnsProblem, turnsText } = decision
@@ -32,8 +29,6 @@ export function KeepGoingTurns({
         value={turnsText}
         disabled={decision.submitting}
         onChange={(event) => decision.setTurnsText(event.target.value)}
-        onFocus={() => onTurnsFocusChange?.(true)}
-        onBlur={() => onTurnsFocusChange?.(false)}
         compact
         fullWidth={false}
         className="w-14 text-right font-mono"

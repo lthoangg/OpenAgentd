@@ -30,7 +30,7 @@
  */
 import { failureToast } from '@/lib/failure-toast'
 import { useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
-import { flushSync } from 'react-dom'
+import { createPortal, flushSync } from 'react-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { ChevronRight, ExternalLink, FileText, MoreHorizontal, Pencil, Unlink } from 'lucide-react'
 import type { SessionPlan } from '@/api/types'
@@ -65,10 +65,10 @@ import { formatCompactRelative, formatRelativeDate } from '@/utils/format'
 import { workspaceRelativePath } from '@/utils/file-refs'
 import { MarkdownBlock } from '@/utils/markdown'
 import { FileRefContext, type FileRefOpener } from '../FileRefLink'
-import { KeepGoingTurns } from '../PlanReview/KeepGoingControl'
 import { PlanAnswerKeys } from '../PlanReview/PlanAnswerKeys'
 import { PlanApproveButtons, planApprovalKeysHint } from '../PlanReview/PlanApproveButtons'
-import { PlanCommentsSendRow, PlanCommentsSentLine, usePlanCommentsPost } from '../PlanReview/PlanCommentsSend'
+import { PlanCommentsSendFailed, PlanCommentsSentLine, usePlanCommentsPost } from '../PlanReview/PlanCommentsSend'
+import { PlanPhoneAnswers } from '../PlanReview/PlanPhoneAnswers'
 import { CommentButton, CommentComposer, CommentList, showPassage, useCommentHighlights, usePassageInView } from '../PlanReview/PlanComments'
 import { REVIEW_DECK_BUTTON_CLASS, ReviewDeck } from '../PlanReview/ReviewPill'
 import { readAppendixOpen, splitPlanAppendix, writeAppendixOpen } from '../PlanReview/plan-appendix'
@@ -87,6 +87,7 @@ import { UNSENT_COMMENTS_HINT, usePlanCommentsInChat } from '../PlanReview/plan-
 import { usePlanDecision } from '../PlanReview/usePlanDecision'
 import { READING, editorDraft, editorError, hasUnsavedEdits, isEditing, planEditorStep } from './plan-editor-state'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
+import { usePhoneBarSlot } from './phone-bar-slot'
 
 /** Mirrors the server's ``PLAN_MAX_CHARS``; the feedback limit lives with the review draft. */
 export const PLAN_MAX_CHARS = 100_000
@@ -177,6 +178,9 @@ export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPr
   // Mobile reviews dock the Comment action and the composer in the footer,
   // where they sit on the soft keyboard; the footer compacts while it is up.
   const mobile = useIsMobile()
+  // A phone's canvas page: the plan's ⋯ goes in the navigation bar, whose
+  // subtitle carries the status, so the tab draws no toolbar row of its own.
+  const barSlot = usePhoneBarSlot()
   const keyboardOpen = useKeyboardOpen()
   const { os } = usePlatform()
   const rootRef = useRef<HTMLDivElement>(null)
@@ -264,20 +268,11 @@ export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPr
   // While typing on a phone, saved comments fold into a chip.
   const [showComments, setShowComments] = useState(false)
   const compactFooter = mobile && keyboardOpen
-  // Focus in the turns field keeps its row mounted: unmounting a focused input
-  // closes the keyboard that just opened for it.
-  const [turnsFocused, setTurnsFocused] = useState(false)
-  const showKeepGoing = !compactFooter || turnsFocused
-  // When the keyboard goes down, the chip folds and the turns row lets go,
-  // in the same render (the field may take focus before the keyboard is up,
-  // so this follows the change, not the value).
+  // When the keyboard goes down, the chip folds, in the same render.
   const [compactSeen, setCompactSeen] = useState(compactFooter)
   if (compactSeen !== compactFooter) {
     setCompactSeen(compactFooter)
-    if (!compactFooter) {
-      setShowComments(false)
-      setTurnsFocused(false)
-    }
+    if (!compactFooter) setShowComments(false)
   }
 
   const { copied, copy: copyToClipboard } = useCopyFeedback()
@@ -344,10 +339,10 @@ export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPr
       : comments.length || commentsInChat
         ? UNSENT_COMMENTS_HINT
         : null
-  // How to comment, at every width: selecting text is the only way in. Then
-  // the keys that answer, where there is a keyboard to press them.
+  // How to comment (selecting text is the only way in), then the keys that
+  // answer. Desktop only: a phone's answers say why Approve waits themselves.
   const footerHint = approveHint ?? decision.keepGoingTurnsProblem
-    ?? (mobile ? REPLY_HINT : `${REPLY_HINT} · ${planApprovalKeysHint(os, decision.canKeepGoing)}`)
+    ?? `${REPLY_HINT} · ${planApprovalKeysHint(os, decision.canKeepGoing)}`
 
   const startEditing = () => {
     moveEditor({ type: 'edit', content: plan.content, revision: plan.revision ?? 0 })
@@ -485,8 +480,53 @@ export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPr
       appendixButton
     )
 
+  // Phones: one More menu, so Run as goal and the actions all fit. On a
+  // phone's canvas page it sits in the navigation bar, beside the "+".
+  const moreMenu = mobile ? (
+    <Dropdown
+      trigger={<MoreHorizontal size={barSlot ? 20 : 14} aria-hidden="true" className={barSlot ? 'size-5' : undefined} />}
+      aria-label="More plan actions"
+      align="end"
+      className={cn(
+        buttonVariants({ variant: 'quiet', size: barSlot ? 'icon-sm' : 'icon-dense' }),
+        '[&>svg]:hidden',
+        barSlot && 'text-(--color-accent)!',
+      )}
+      panelClassName="w-48"
+    >
+      {[
+        review && unsentHere > 0 && onSendPlanComments && (
+          <DropdownItem key="reply" disabled={decision.submitting} onSelect={replyInChat}>{`Reply in chat (${unsentHere})`}</DropdownItem>
+        ),
+        canRunAsGoal && (
+          <DropdownItem key="goal" disabled={startGoal.isPending} onSelect={runAsGoal}>Run as goal</DropdownItem>
+        ),
+        canEdit && !editing && <DropdownItem key="edit" onSelect={startEditing}>Edit plan</DropdownItem>,
+        plan.workspace_path && onOpenFile && (
+          <DropdownItem key="open" onSelect={() => onOpenFile(plan.workspace_path as string)}>Open file</DropdownItem>
+        ),
+        <DropdownItem key="copy" onSelect={copy}>{copied ? 'Copied' : 'Copy plan'}</DropdownItem>,
+        onClearPlan && (
+          <DropdownItem key="clear" disabled={Boolean(review)} onSelect={() => setConfirmClear(true)}>Clear plan…</DropdownItem>
+        ),
+      ].filter(Boolean)}
+    </Dropdown>
+  ) : null
+
   return (
     <div ref={rootRef} className="flex h-full min-h-0 flex-col">
+      {barSlot && moreMenu && createPortal(moreMenu, barSlot)}
+      {onClearPlan && (
+        <ConfirmDialog
+          open={confirmClear}
+          onOpenChange={setConfirmClear}
+          title="Clear this plan?"
+          description="The chat stops following this plan and the agent no longer sees it. The plan file stays on disk."
+          confirmLabel="Clear plan"
+          onConfirm={onClearPlan}
+        />
+      )}
+      {!barSlot && (
       <CanvasToolbar className="pr-1.5">
         <span className="text-xs text-(--color-text)">Plan</span>
         <Chip tone={planStatusTone(status)}>{chipLabel}</Chip>
@@ -500,7 +540,7 @@ export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPr
           {formatCompactRelative(plan.updated_at)}
         </span>
         <span className="min-w-0 flex-1" aria-hidden="true" />
-        {canRunAsGoal && (
+        {canRunAsGoal && !mobile && (
           <Tooltip>
             <TooltipTrigger
               render={
@@ -514,27 +554,7 @@ export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPr
             </TooltipContent>
           </Tooltip>
         )}
-        {mobile ? (
-          // Phones: one More menu, so Run as goal and the actions all fit.
-          <Dropdown
-            trigger={<MoreHorizontal size={14} aria-hidden="true" />}
-            aria-label="More plan actions"
-            align="end"
-            className={cn(buttonVariants({ variant: 'quiet', size: 'icon-dense' }), '[&>svg]:hidden')}
-            panelClassName="w-48"
-          >
-            {[
-              canEdit && !editing && <DropdownItem key="edit" onSelect={startEditing}>Edit plan</DropdownItem>,
-              plan.workspace_path && onOpenFile && (
-                <DropdownItem key="open" onSelect={() => onOpenFile(plan.workspace_path as string)}>Open file</DropdownItem>
-              ),
-              <DropdownItem key="copy" onSelect={copy}>{copied ? 'Copied' : 'Copy plan'}</DropdownItem>,
-              onClearPlan && (
-                <DropdownItem key="clear" disabled={Boolean(review)} onSelect={() => setConfirmClear(true)}>Clear plan…</DropdownItem>
-              ),
-            ].filter(Boolean)}
-          </Dropdown>
-        ) : null}
+        {moreMenu}
         {!mobile && canEdit && !editing && (
           <IconButton label="Edit plan" onClick={startEditing}>
             <Pencil aria-hidden="true" />
@@ -556,17 +576,8 @@ export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPr
             <Unlink aria-hidden="true" />
           </IconButton>
         )}
-        {onClearPlan && (
-          <ConfirmDialog
-            open={confirmClear}
-            onOpenChange={setConfirmClear}
-            title="Clear this plan?"
-            description="The chat stops following this plan and the agent no longer sees it. The plan file stays on disk."
-            confirmLabel="Clear plan"
-            onConfirm={onClearPlan}
-          />
-        )}
       </CanvasToolbar>
+      )}
 
       {editing ? (
         <div className="flex min-h-0 flex-1 flex-col gap-2 p-3">
@@ -685,14 +696,12 @@ export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPr
                 onRemove={(comment) => changeDraft({ ...reviewDraft, comments: comments.filter((c) => c.id !== comment.id) })}
               />
             )}
-            {mobile && onPostPlanComments && comments.length > 0 && (!compactFooter || showComments) && (
-              <PlanCommentsSendRow count={unsentHere} disabled={decision.submitting} failed={post.outcome === 'failed'} onSend={postComments} />
-            )}
+            {mobile && post.outcome === 'failed' && <PlanCommentsSendFailed />}
             {compactFooter && comments.length > 0 && (
               <button
                 type="button"
                 aria-expanded={showComments}
-                // Keep focus (and the keyboard) in the turns field.
+                // Keep focus (and the keyboard) where it is.
                 onPointerDown={(event) => event.preventDefault()}
                 onClick={() => setShowComments((open) => !open)}
                 className="inline-flex items-center gap-1 rounded-full bg-(--bg-key) px-3 py-0.5 text-meta text-(--color-text-2) pointer-coarse:min-h-9"
@@ -705,41 +714,43 @@ export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPr
                 />
               </button>
             )}
-            {mobile && decision.canKeepGoing && showKeepGoing && (
-              <KeepGoingTurns decision={decision} onTurnsFocusChange={setTurnsFocused} />
-            )}
-            {/* Its own line, so the actions keep to one row in a narrow dock. */}
-            {(!compactFooter || turnsFocused) && (
-              <p className="text-meta text-(--color-text-muted)">{footerHint}</p>
-            )}
+            {/* Its own line, so the actions keep to one row in a narrow dock.
+                A phone has no line: Approve says why it waits itself. */}
+            {!mobile && <p className="text-meta text-(--color-text-muted)">{footerHint}</p>}
             {decision.error && (
               <div>
                 <p role="alert" className="text-meta text-(--color-error)">{decision.error}</p>
                 <ErrorDetails of="the plan answer" error={decision.errorDetail} />
               </div>
             )}
-            {/* One row at the end: Reply in chat, Approve, Approve and keep
-                going (its turns behind its ⌄). */}
-            <ReviewDeck className={cn('mt-0 justify-end', mobile ? undefined : 'flex-wrap')}>
-              <Button
-                type="button"
-                variant="quiet"
-                size="sm"
-                className={cn('min-w-0', REVIEW_DECK_BUTTON_CLASS)}
-                title={unsentHere > 0 ? 'Move your comments to the chat box, then send them from there' : 'Write what should change in the chat box'}
-                disabled={decision.submitting || !onSendPlanComments}
-                onClick={replyInChat}
-              >
-                <span className="truncate">{unsentHere > 0 ? `Reply in chat (${unsentHere})` : 'Reply in chat'}</span>
-              </Button>
-              <PlanApproveButtons
+            {mobile ? (
+              // Two full-width answers under the thumb (PlanPhoneAnswers).
+              <PlanPhoneAnswers
                 decision={decision}
-                blocked={approveHint !== null}
-                onApprove={mobile ? dismissKeyboard : undefined}
-                layout={mobile ? 'deck' : 'footer'}
-                buttonClassName={REVIEW_DECK_BUTTON_CLASS}
+                blockedBy={approveHint}
+                unsent={unsentHere}
+                onSend={onPostPlanComments ? postComments : undefined}
+                onReplyInChat={onSendPlanComments ? replyInChat : undefined}
+                onApprove={dismissKeyboard}
               />
-            </ReviewDeck>
+            ) : (
+              // One row at the end: Reply in chat, Approve, Approve and keep
+              // going (its turns behind its ⌄).
+              <ReviewDeck className="mt-0 flex-wrap justify-end">
+                <Button
+                  type="button"
+                  variant="quiet"
+                  size="sm"
+                  className={cn('min-w-0', REVIEW_DECK_BUTTON_CLASS)}
+                  title={unsentHere > 0 ? 'Move your comments to the chat box, then send them from there' : 'Write what should change in the chat box'}
+                  disabled={decision.submitting || !onSendPlanComments}
+                  onClick={replyInChat}
+                >
+                  <span className="truncate">{unsentHere > 0 ? `Reply in chat (${unsentHere})` : 'Reply in chat'}</span>
+                </Button>
+                <PlanApproveButtons decision={decision} blocked={approveHint !== null} buttonClassName={REVIEW_DECK_BUTTON_CLASS} />
+              </ReviewDeck>
+            )}
           </div>
         </div>
       )}

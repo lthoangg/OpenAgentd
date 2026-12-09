@@ -69,4 +69,24 @@ describe('ActionSheet', () => {
     expect(text.indexOf('Group by')).toBeGreaterThan(-1)
     expect(text.indexOf('Group by')).toBeLessThan(text.indexOf('Reset to defaults'))
   })
+
+  it("shows a row's own content right under it, outside the button", () => {
+    render(
+      <ActionSheet
+        open
+        onClose={() => {}}
+        title="Approve the plan"
+        items={[
+          { id: 'approve', label: 'Approve', run: () => {} },
+          { id: 'keep', label: 'Approve and keep going', after: <label>Turns<input aria-label="Turns" /></label>, run: () => {} },
+          { id: 'last', label: 'Reply in chat', run: () => {} },
+        ]}
+      />,
+    )
+    const field = screen.getByLabelText('Turns')
+    expect(field.closest('button')).toBeNull()
+    const text = document.querySelector('[data-action-sheet]')?.textContent ?? ''
+    expect(text.indexOf('Approve and keep going')).toBeLessThan(text.indexOf('Turns'))
+    expect(text.indexOf('Turns')).toBeLessThan(text.indexOf('Reply in chat'))
+  })
 })

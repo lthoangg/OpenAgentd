@@ -39,7 +39,6 @@ export default async function planReview({ page, expect, step, newSessionInDemo,
     await openPlan()
     await expect(planLine).toBeVisible()
     await expect(page.getByLabel("Feedback on the plan")).toHaveCount(0)
-    await expect(page.getByText("Select plan text to comment, or reply in chat")).toBeVisible()
     // The composer stays a composer for a reply.
     await expect(page.getByRole("textbox", { name: "Message input" })).toBeVisible()
     if (!phone) {
@@ -48,6 +47,27 @@ export default async function planReview({ page, expect, step, newSessionInDemo,
       await expect(page.locator("[data-plan-waiting]")).toHaveCount(0)
       await expect(page.getByRole("button", { name: "Approve", exact: true })).toHaveCount(1)
       await expect(page.getByLabel("Transcript").getByRole("button", { name: "Open plan" })).toHaveCount(0)
+    } else {
+      // Two answers under the thumb, no hint line or turns row; the page's bar
+      // says the plan's status and holds its ⋯, and one tab has no strip.
+      const canvas = page.getByRole("complementary", { name: "Canvas" })
+      const bar = canvas.locator("[data-phone-nav-bar]")
+      await expect(bar).toContainText(/Canvas · Plan · rev \d+ · Needs you/)
+      await expect(bar.getByRole("button", { name: "More plan actions" })).toBeVisible()
+      await expect(canvas.locator("[data-dock-strip]")).toHaveCount(0)
+      await expect(canvas.locator("[data-canvas-toolbar]")).toHaveCount(0)
+      await expect(canvas.getByText("Select plan text to comment, or reply in chat")).toHaveCount(0)
+      await expect(canvas.getByLabel("Turns for this goal")).toHaveCount(0)
+      const approve = canvas.getByRole("button", { name: "Approve", exact: true })
+      const reply = canvas.getByRole("button", { name: "Reply in chat", exact: true })
+      // Measured once the page has slid in (it scales nothing, but moves).
+      await expect.poll(async () => (await approve.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(43)
+      const [a, r] = [await approve.boundingBox(), await reply.boundingBox()]
+      expect(r.height).toBeGreaterThanOrEqual(43)
+      // Together they span the page, Approve on the thumb's side.
+      expect(a.x).toBeGreaterThan(r.x)
+      expect(a.x + a.width + 44).toBeGreaterThan(390 - 16)
+      await expect(canvas.getByRole("button", { name: "More ways to approve" })).toBeVisible()
     }
   })
 
@@ -62,12 +82,19 @@ export default async function planReview({ page, expect, step, newSessionInDemo,
     await page.getByLabel("Comment", { exact: true }).fill(`Make it reversible ${run}`)
     await page.getByRole("button", { name: "Add comment" }).click()
     await expect(page.getByRole("list", { name: "Comments on the plan" })).toContainText(`Make it reversible ${run}`)
-    await expect(replyButton("Reply in chat (1)")).toBeVisible()
+    // A phone's left answer sends them from the plan; Reply in chat moves to ⋯.
+    if (phone) await expect(page.getByRole("button", { name: "Send 1 comment to the agent" })).toHaveText("Send comment")
+    else await expect(replyButton("Reply in chat (1)")).toBeVisible()
     await approvesDisabled()
   })
 
   await step("Reply in chat moves the comment into the chat box", async () => {
-    await replyButton("Reply in chat (1)").click()
+    if (phone) {
+      await page.getByRole("button", { name: "More plan actions" }).click()
+      await page.getByRole("menuitem", { name: "Reply in chat (1)" }).click()
+    } else {
+      await replyButton("Reply in chat (1)").click()
+    }
     await expect(page.getByText("Plan comments · 1 comment")).toBeVisible()
     await expect(page.getByRole("textbox", { name: "Message input" })).toBeFocused()
     if (phone) {
@@ -122,12 +149,13 @@ export default async function planReview({ page, expect, step, newSessionInDemo,
     await send(`drive:plan ${planArgs("second")}`)
     await expect(review).toBeVisible()
     await openPlan()
-    // Approve and keep going carries its turns, changed from its own ⌄ (a phone's Plan tab has a row for them).
-    if (!phone) await page.getByRole("button", { name: "Change turns" }).click()
+    // Approve and keep going carries its turns, changed from its own ⌄ (on a
+    // phone, Approve's ⌄ opens a sheet with both answers and the turns).
+    await page.getByRole("button", { name: phone ? "More ways to approve" : "Change turns" }).filter({ visible: true }).last().click()
     await expect(page.getByLabel("Turns for this goal")).toBeEnabled()
     await page.getByLabel("Turns for this goal").fill("1")
     // The Plan tab's own button (a phone's closed plan page keeps it off screen).
-    await page.getByRole("button", { name: "Approve and keep going (1 turn)" }).filter({ visible: true }).last().click()
+    await page.getByRole("button", { name: /^Approve and keep going \(1 turn\)/ }).filter({ visible: true }).last().click()
     await expect(review).toHaveCount(0)
     const { goal } = await api("GET", `/agent/sessions/${sessionId()}/goal`)
     expect(goal?.max_turns).toBe(1)

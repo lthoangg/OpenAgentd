@@ -12,6 +12,7 @@
 import { create } from 'zustand'
 
 import type { PendingQuestion } from '@/api/question-types'
+import { outcomeHapticFeedback } from '@/lib/haptics'
 import { useGoalSettingsQuery } from '@/queries/useGoalSettingsQuery'
 import { useQuestionResolver } from '../AskUser/useQuestionResolver'
 
@@ -80,13 +81,16 @@ export function usePlanDecision({
       ...patch,
     }))
 
+  // The tap ticks as every answer does; the plan going ahead ends in the
+  // system's success pattern once the server took it (phones only).
+  const approved = () => outcomeHapticFeedback('success')
   const approveAs = (andKeepGoing: boolean) => {
     if (!andKeepGoing || !canKeepGoing) {
-      resolver.answer([[APPROVE]])
+      resolver.answer([[APPROVE]], undefined, approved)
       return
     }
     const maxTurns = turnsError(turnsText) ? defaultTurns : Number(turnsText)
-    resolver.answer([[APPROVE]], { keepGoing: maxTurns === defaultTurns ? {} : { maxTurns } })
+    resolver.answer([[APPROVE]], { keepGoing: maxTurns === defaultTurns ? {} : { maxTurns } }, approved)
   }
 
   return {

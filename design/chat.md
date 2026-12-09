@@ -75,6 +75,18 @@ stopped turn says why and since when, lists its ways forward and has
 **Copy details**. Content text in cards is at least 12px (`text-xs`);
 `text-meta` is for chips and meta lines.
 
+On a phone the Plan tab's answers are two full-width 44px buttons under the
+thumb (`PlanPhoneAnswers`): the left one sends the comments from the plan
+(**Send comment**, **Send N comments**) or, with none, is **Reply in chat**
+(with comments, Reply in chat is in the plan's ⋯); the right one is a split
+**Approve ⌄**. Its main part answers in one tap; its ⌄, a 44px target of its
+own, opens a sheet with Approve, **Approve and keep going (N turns)** and
+the turns. There is no hint line and no turns row: Approve says why it
+waits in its own description. Approving plays the success haptic once the
+server took it. The page's bar says the plan's status (**Canvas · Plan ·
+rev N · Needs you**) and holds its ⋯, so the tab has no toolbar row, and
+one open tab has no tab strip under the bar.
+
 ## Touch menus
 
 **Touch menus.** A long press on a link or a `patch` / `read` row (Open the

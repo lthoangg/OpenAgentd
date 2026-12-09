@@ -24,6 +24,14 @@ and replies in the chat.
   review closes as superseded and the model reads the block.
 - **Approve and keep going (N turns)** starts a goal from the plan's Done
   when with that many turns; its **⌄** (**Change turns**) opens the turns.
+- A phone's Plan tab answers with two full-width 44px buttons: **Send
+  comment** / **Send N comments** (or **Reply in chat** with none; with
+  comments, Reply in chat is in the plan's **⋯**) and a split **Approve**
+  whose **⌄** (**More ways to approve**) opens a sheet with Approve,
+  Approve and keep going and the turns. No hint line, no turns row; the
+  page's bar says "Canvas · Plan · rev N · Needs you" and holds the ⋯, and
+  one open tab has no strip. Approving plays the success haptic (not
+  visible in a browser).
 - Approving tells the model to implement the plan from its first step, in
   order, verifying each step before the next. There is no task board, Tasks
   button or Tasks view (removed in v3.68.0).
@@ -42,8 +50,10 @@ and replies in the chat.
 - Comment with `locator.selectText()` on a plan line, then the **Comment on
   selection** button and the **Comment** field.
 - The desktop's **Turns for this goal** field is in the popover of
-  **Change turns** (the keep-going button's ⌄); a phone's Plan tab shows it
-  on a row above its deck.
+  **Change turns** (the keep-going button's ⌄); on a phone it is in the
+  sheet of **More ways to approve** (Approve's ⌄). The sheet's keep-going
+  row's name starts with its label and goes on with its hint: match it
+  with a regex.
 - Cross-checks: the stored user message (`/agent/<id>/history`), the last
   model request (`modelRequests()`) and `/agent/sessions/<id>/goal`.
 

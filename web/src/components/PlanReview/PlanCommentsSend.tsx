@@ -1,12 +1,11 @@
 /**
- * A phone's Send in the Plan tab (redesign 6.5): the review's comments go
+ * A phone's Send in the Plan tab (redesign 6.5; the button is
+ * ``PlanPhoneAnswers``' left answer): the review's comments go
  * out as the next message from the plan, which stays on screen. The draft
  * empties only once the message went; a failure leaves the comments where
  * they are and says so. The outcome belongs to the review it was sent on.
  */
 import { useRef, useState } from 'react'
-import { Button } from '@/components/ui/button'
-import { REVIEW_DECK_BUTTON_CLASS } from './ReviewPill'
 import type { PlanCommentsBlock } from './plan-comments-block'
 
 /** How the last Send ended: none yet, it went, or it did not. */
@@ -44,24 +43,7 @@ export function PlanCommentsSentLine() {
   )
 }
 
-/** Send, under the comment list, and why the last one did not go. */
-export function PlanCommentsSendRow({ count, disabled, failed, onSend }: { count: number; disabled: boolean; failed: boolean; onSend: () => void }) {
-  return (
-    <>
-      <div className="flex items-center justify-end">
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          className={REVIEW_DECK_BUTTON_CLASS}
-          aria-label={`Send ${count} ${count === 1 ? 'comment' : 'comments'} to the agent`}
-          disabled={disabled}
-          onClick={onSend}
-        >
-          Send
-        </Button>
-      </div>
-      {failed && <p role="alert" className="text-meta text-(--color-error)">Couldn&apos;t send your comments. They are still here.</p>}
-    </>
-  )
+/** Why the last Send did not go; the comments stay. */
+export function PlanCommentsSendFailed() {
+  return <p role="alert" className="text-meta text-(--color-error)">Couldn&apos;t send your comments. They are still here.</p>
 }

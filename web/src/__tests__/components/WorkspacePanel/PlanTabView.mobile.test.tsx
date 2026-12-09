@@ -9,11 +9,13 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { useState } from 'react'
 
 mock.module('lucide-react', () => new Proxy({}, { get: () => () => null }))
 mock.module('@/hooks/use-mobile', () => ({ useIsMobile: () => true, MOBILE_QUERY: '(max-width: 767px)' }))
 
 import { PlanTabView, UNSENT_COMMENTS_HINT } from '@/components/WorkspacePanel/PlanTabView'
+import { PhoneBarSlot } from '@/components/WorkspacePanel/phone-bar-slot'
 import { clearQuestionDrafts } from '@/components/AskUser/draft-cache'
 import { clearPlanReviewDrafts } from '@/components/PlanReview/plan-comments'
 import { usePlanCommentsInChat } from '@/components/PlanReview/plan-comments-in-chat'
@@ -89,13 +91,31 @@ afterEach(() => {
   useAgentStore.setState({ questionCard: questionCardOf(null), resolvedQuestions: {} })
 })
 
-function renderTab() {
+function renderTab({ bar = false }: { bar?: boolean } = {}) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
+  const tab = <PlanTabView plan={PLAN} sessionId="s-1" onSendPlanComments={sendPlanComments} onPostPlanComments={postPlanComments} />
+  // A phone's canvas page: the navigation bar's slot takes the plan's ⋯.
+  function WithBar() {
+    const [slot, setSlot] = useState<HTMLElement | null>(null)
+    return (
+      <>
+        <span data-testid="phone-bar" ref={setSlot} />
+        <PhoneBarSlot.Provider value={slot}>{tab}</PhoneBarSlot.Provider>
+      </>
+    )
+  }
   return render(
     <QueryClientProvider client={queryClient}>
-      <PlanTabView plan={PLAN} sessionId="s-1" onSendPlanComments={sendPlanComments} onPostPlanComments={postPlanComments} />
+      {bar ? <WithBar /> : tab}
     </QueryClientProvider>,
   )
+}
+
+function addComment(container: HTMLElement, text = 'Make it reversible.') {
+  selectText(planItem(container, 'Write the migration'))
+  fireEvent.click(screen.getByRole('button', { name: 'Comment on selection' }))
+  fireEvent.change(screen.getByLabelText('Comment'), { target: { value: text } })
+  fireEvent.click(screen.getByRole('button', { name: 'Add comment' }))
 }
 
 function planItem(container: HTMLElement, text: string): HTMLElement {
@@ -136,6 +156,16 @@ describe('PlanTabView on a phone', () => {
     expect(screen.getByRole('menuitem', { name: 'Copy plan' })).toBeTruthy()
   })
 
+  it('on a phone page, puts its ⋯ in the navigation bar and drops its own toolbar row', () => {
+    const { container } = renderTab({ bar: true })
+    // The status (rev, Needs you) is the bar's subtitle there, not a row here.
+    expect(container.querySelector('[data-canvas-toolbar]')).toBeNull()
+    const more = screen.getByRole('button', { name: 'More plan actions' })
+    expect(screen.getByTestId('phone-bar').contains(more)).toBe(true)
+    fireEvent.click(more)
+    expect(screen.getByRole('menuitem', { name: 'Copy plan' })).toBeTruthy()
+  })
+
   it('offers Comment in the footer, not floating over the selection', () => {
     const { container } = renderTab()
     selectText(planItem(container, 'Write the migration'))
@@ -173,7 +203,8 @@ describe('PlanTabView on a phone', () => {
     fireEvent.change(screen.getByLabelText('Comment'), { target: { value: 'Make it reversible.' } })
     fireEvent.click(screen.getByRole('button', { name: 'Add comment' }))
     expect(screen.getByRole('list', { name: 'Comments on the plan' }).textContent).toContain('Make it reversible.')
-    expect(screen.getByRole('button', { name: 'Reply in chat (1)' })).toBeTruthy()
+    // The bar's left answer now sends them.
+    expect(screen.getByRole('button', { name: 'Send 1 comment to the agent' }).textContent).toBe('Send comment')
   })
 
   it('keeps the comment box focused when the page selection is cleared (WebKit)', () => {
@@ -207,37 +238,38 @@ describe('PlanTabView on a phone', () => {
     expect(screen.getByRole('group', { name: 'New comment' }).textContent).toContain('Write the migration')
   })
 
-  it('folds saved comments into a chip and hides the hint while the keyboard is up', async () => {
+  it('folds saved comments into a chip while the keyboard is up', async () => {
     const { container } = renderTab()
-    selectText(planItem(container, 'Write the migration'))
-    fireEvent.click(screen.getByRole('button', { name: 'Comment on selection' }))
-    fireEvent.change(screen.getByLabelText('Comment'), { target: { value: 'Make it reversible.' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Add comment' }))
+    addComment(container)
 
     await setKeyboardOpen(true)
     expect(screen.queryByRole('list', { name: 'Comments on the plan' })).toBeNull()
-    expect(screen.queryByText(UNSENT_COMMENTS_HINT)).toBeNull()
-    const chip = screen.getByRole('button', { name: /1 comment/ })
+    const chip = screen.getByRole('button', { name: '1 comment' })
     fireEvent.click(chip)
     expect(screen.getByRole('list', { name: 'Comments on the plan' })).toBeTruthy()
-    // Reply in chat stays in reach.
-    expect(screen.getByRole('button', { name: 'Reply in chat (1)' })).toBeTruthy()
+    // Send stays in reach.
+    expect(screen.getByRole('button', { name: 'Send 1 comment to the agent' })).toBeTruthy()
 
     await setKeyboardOpen(false)
-    expect(screen.getByText(UNSENT_COMMENTS_HINT)).toBeTruthy()
-
     // The next time the keyboard comes up, the comments start folded again.
     await setKeyboardOpen(true)
     expect(screen.queryByRole('list', { name: 'Comments on the plan' })).toBeNull()
   })
 
-  it('hands the comments to the chat box with Reply in chat, answering nothing', () => {
+  it('says why Approve waits on its own button, with no hint line in the bar', () => {
     const { container } = renderTab()
-    selectText(planItem(container, 'Write the migration'))
-    fireEvent.click(screen.getByRole('button', { name: 'Comment on selection' }))
-    fireEvent.change(screen.getByLabelText('Comment'), { target: { value: 'Make it reversible.' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Add comment' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Reply in chat (1)' }))
+    addComment(container)
+    const approve = screen.getByRole('button', { name: 'Approve' }) as HTMLButtonElement
+    expect(approve.disabled).toBe(true)
+    expect(approve.getAttribute('aria-description')).toBe(UNSENT_COMMENTS_HINT)
+    expect(screen.queryByText(UNSENT_COMMENTS_HINT)).toBeNull()
+  })
+
+  it('hands the comments to the chat box with Reply in chat from ⋯, answering nothing', () => {
+    const { container } = renderTab()
+    addComment(container)
+    fireEvent.click(screen.getByRole('button', { name: 'More plan actions' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Reply in chat (1)' }))
 
     expect(sendPlanComments.mock.calls[0]?.[0]).toEqual({
       block: { path: '.agents/plans/ship-it-0000abcd.md', revision: 2, comments: [{ quote: 'Write the migration', text: 'Make it reversible.' }] },
@@ -304,42 +336,38 @@ describe('PlanTabView on a phone', () => {
     expect(screen.getByRole('list', { name: 'Comments on the plan' }).textContent).toContain('Make it reversible.')
   })
 
-  it('keeps the turns field mounted and focused when the keyboard opens for it', async () => {
-    renderTab()
-    const turns = await screen.findByLabelText('Turns for this goal') as HTMLInputElement
-    turns.focus()
-    await setKeyboardOpen(true)
-
-    expect(screen.getByLabelText('Turns for this goal')).toBe(turns)
-    expect(document.activeElement).toBe(turns)
-
-    // Leaving the field folds the row away again while the keyboard is up.
-    act(() => { turns.blur() })
-    await waitFor(() => expect(screen.queryByLabelText('Turns for this goal')).toBeNull())
-  })
-
-  it('rests as one row of actions: no text box, Reply in chat ready', () => {
+  it('rests as two answers: Reply in chat and Approve, no text box, no turns row', async () => {
     renderTab()
     expect(screen.queryByRole('textbox')).toBeNull()
-    const deck = screen.getByRole('button', { name: 'Approve' }).closest('[data-review-deck]') as HTMLElement
+    const deck = screen.getByRole('button', { name: 'Approve' }).closest('[data-plan-answers]') as HTMLElement
     expect(deck.contains(screen.getByRole('button', { name: 'Reply in chat' }))).toBe(true)
     // With no comments it only takes the user to the chat box.
     expect((screen.getByRole('button', { name: 'Reply in chat' }) as HTMLButtonElement).disabled).toBe(false)
-    // The phone deck's two answers; no checkbox or toggle.
-    expect(screen.queryByRole('checkbox', { name: 'Keep going until done' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Keep going until done' })).toBeNull()
+    // Keep going waits behind Approve's ⌄; the turns and the hint are not in the bar.
+    await screen.findByRole('button', { name: 'More ways to approve' })
+    expect(screen.queryByLabelText('Turns for this goal')).toBeNull()
+    expect(screen.queryByText(/Select plan text/)).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Approve and keep going/ })).toBeNull()
   })
 
   it('approves in one tap', async () => {
     renderTab()
     fireEvent.click(screen.getByRole('button', { name: 'Approve' }))
     await waitFor(() => expect(answers).toHaveLength(1))
+    expect(answers[0]).not.toHaveProperty('keep_going')
   })
 
-  it('keeps Approve and keep going short on the deck; its name still says the turns', async () => {
+  it("offers Approve and keep going, with turns to change, behind Approve's ⌄", async () => {
     renderTab()
-    const keepGoing = await screen.findByRole('button', { name: /^Approve and keep going \(/ })
-    expect(keepGoing.textContent).toBe('Keep going')
-    expect(keepGoing.closest('[data-review-deck]')).toBe(screen.getByRole('button', { name: 'Approve' }).closest('[data-review-deck]'))
+    fireEvent.click(await screen.findByRole('button', { name: 'More ways to approve' }))
+    const turns = screen.getByLabelText('Turns for this goal') as HTMLInputElement
+    // The turns sit under the answer that uses them, after plain Approve.
+    const sheet = document.querySelector('[data-action-sheet]')?.textContent ?? ''
+    expect(sheet.indexOf('Approve and keep going')).toBeLessThan(sheet.indexOf('Keep going for'))
+    expect(sheet.indexOf('Approve')).toBeLessThan(sheet.indexOf('Approve and keep going'))
+    fireEvent.change(turns, { target: { value: '12' } })
+    fireEvent.click(screen.getByRole('button', { name: /^Approve and keep going \(12 turns\)/ }))
+    await waitFor(() => expect(answers).toHaveLength(1))
+    expect(JSON.stringify(answers[0])).toContain('12')
   })
 })

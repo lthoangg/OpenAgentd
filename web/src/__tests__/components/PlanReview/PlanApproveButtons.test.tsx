@@ -1,11 +1,11 @@
 /**
- * The plan's two answers take one ``layout`` (where they are drawn), which
- * decides the keep-going button's words and whether its ⌄ changes the
- * turns, instead of three flags whose combinations meant nothing.
+ * The Plan tab footer's answers off a phone: Approve, then Approve and keep
+ * going, whose words fit the footer and whose ⌄ changes the turns. A phone
+ * draws ``PlanPhoneAnswers`` instead (PlanTabView.mobile.test).
  */
 import { afterEach, describe, expect, it } from 'bun:test'
 import { cleanup, render, screen } from '@testing-library/react'
-import { PlanApproveButtons, type PlanAnswersLayout } from '@/components/PlanReview/PlanApproveButtons'
+import { PlanApproveButtons } from '@/components/PlanReview/PlanApproveButtons'
 
 afterEach(cleanup)
 
@@ -20,18 +20,11 @@ const decision = {
   approveAs: () => {},
 } as never
 
-function draw(layout: PlanAnswersLayout) {
-  render(<PlanApproveButtons decision={decision} blocked={false} layout={layout} />)
-  const keepGoing = screen.getByRole('button', { name: 'Approve and keep going (50 turns)' })
-  return { text: keepGoing.textContent, turnsMenu: screen.queryByRole('button', { name: 'Change turns' }) !== null }
-}
-
-describe('PlanApproveButtons layout', () => {
-  it('footer: words that fit the footer, turns behind its ⌄', () => {
-    expect(draw('footer')).toEqual({ text: 'Keep going (50 turns)Approve and keep going (50 turns)', turnsMenu: true })
-  })
-
-  it('deck: "Keep going", turns on a row of their own', () => {
-    expect(draw('deck')).toEqual({ text: 'Keep going', turnsMenu: false })
+describe('PlanApproveButtons', () => {
+  it('words that fit the footer, turns behind its ⌄', () => {
+    render(<PlanApproveButtons decision={decision} blocked={false} />)
+    const keepGoing = screen.getByRole('button', { name: 'Approve and keep going (50 turns)' })
+    expect(keepGoing.textContent).toBe('Keep going (50 turns)Approve and keep going (50 turns)')
+    expect(screen.getByRole('button', { name: 'Change turns' })).toBeTruthy()
   })
 })

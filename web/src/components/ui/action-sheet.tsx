@@ -9,7 +9,8 @@
  * several can be set in one visit. Pick-one rows (``role: 'radio'``) and
  * toggles (``role: 'checkbox'``) sit under a ``section`` label, as a menu's
  * groups do, and free content (a segmented control) goes above the rows as
- * ``children``. Rows are words: a check marks the chosen one, red marks
+ * ``children``, or right under one row as its ``after`` (a field it
+ * reads). Rows are words: a check marks the chosen one, red marks
  * the destructive one (design/redesign.md → menus are text only). The haptic belongs to the gesture that opened
  * it (``LongPressButton`` and friends), not to the sheet.
  */
@@ -48,6 +49,8 @@ export interface ActionSheetItem {
    * cross on screen (one leaving while the next rises).
    */
   afterClose?: boolean
+  /** Content right under the row, outside its button (a field the row's action reads). */
+  after?: ReactNode
   run: () => void
 }
 
@@ -79,41 +82,43 @@ function runsOf(items: ActionSheetItem[]): ActionSheetItem[][] {
 }
 
 export function ActionSheet({ open, onClose, title, description, items, cancel = false, children }: ActionSheetProps) {
-  const row = ({ id, label, icon: Icon, iconNode, detail, hint, checked, role, danger, disabled, afterClose, keepOpen, run }: ActionSheetItem) => (
-    <button
-      key={id}
-      type="button"
-      role={role}
-      aria-checked={role ? Boolean(checked) : undefined}
-      disabled={disabled}
-      data-action-sheet-item={id}
-      className={cn(ACTION_SHEET_ROW_CLASS, danger && 'oa-menu-item-danger text-(--color-error)')}
-      onClick={() => {
-        if (keepOpen) { run(); return }
-        onClose()
-        if (afterClose) window.setTimeout(run, DURATIONS_S.base * 1000)
-        else run()
-      }}
-    >
-      {Icon ? <Icon size={16} aria-hidden="true" className="shrink-0" />
-        : iconNode ? <span aria-hidden="true" className="flex shrink-0 [&>svg]:size-4">{iconNode}</span> : null}
-      {hint ? (
-        <span className="flex min-w-0 flex-1 flex-col py-1.5">
-          <span className="truncate">{label}</span>
-          <span className="truncate text-xs text-(--color-text-muted)">{hint}</span>
-        </span>
-      ) : (
-        <span className="min-w-0 flex-1 truncate">{label}</span>
-      )}
-      {detail && <span className="shrink-0 tabular-nums text-(--color-text-muted)">{detail}</span>}
-      {checked && (
-        <>
-          <Check size={16} aria-hidden="true" className="shrink-0 text-(--color-text-muted)" />
-          {/* A radio or toggle says its state itself; a plain row says why it is checked. */}
-          {!role && <span className="sr-only"> (open)</span>}
-        </>
-      )}
-    </button>
+  const row = ({ id, label, icon: Icon, iconNode, detail, hint, checked, role, danger, disabled, afterClose, keepOpen, after, run }: ActionSheetItem) => (
+    <Fragment key={id}>
+      <button
+        type="button"
+        role={role}
+        aria-checked={role ? Boolean(checked) : undefined}
+        disabled={disabled}
+        data-action-sheet-item={id}
+        className={cn(ACTION_SHEET_ROW_CLASS, danger && 'oa-menu-item-danger text-(--color-error)')}
+        onClick={() => {
+          if (keepOpen) { run(); return }
+          onClose()
+          if (afterClose) window.setTimeout(run, DURATIONS_S.base * 1000)
+          else run()
+        }}
+      >
+        {Icon ? <Icon size={16} aria-hidden="true" className="shrink-0" />
+          : iconNode ? <span aria-hidden="true" className="flex shrink-0 [&>svg]:size-4">{iconNode}</span> : null}
+        {hint ? (
+          <span className="flex min-w-0 flex-1 flex-col py-1.5">
+            <span className="truncate">{label}</span>
+            <span className="truncate text-xs text-(--color-text-muted)">{hint}</span>
+          </span>
+        ) : (
+          <span className="min-w-0 flex-1 truncate">{label}</span>
+        )}
+        {detail && <span className="shrink-0 tabular-nums text-(--color-text-muted)">{detail}</span>}
+        {checked && (
+          <>
+            <Check size={16} aria-hidden="true" className="shrink-0 text-(--color-text-muted)" />
+            {/* A radio or toggle says its state itself; a plain row says why it is checked. */}
+            {!role && <span className="sr-only"> (open)</span>}
+          </>
+        )}
+      </button>
+      {after && <div className="px-3 pb-2">{after}</div>}
+    </Fragment>
   )
   return (
     <BottomSheet open={open} onClose={onClose} label={title}>

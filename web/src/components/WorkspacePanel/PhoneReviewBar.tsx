@@ -1,8 +1,10 @@
 /**
  * A phone's canvas page bar: ‹ Chat, the chat's title over "Canvas · <the
- * open tab>" (so the page says whose canvas it is), and the "+" that opens a
- * view or tool, as the tab strip's "+" does on other layouts, with the action
- * sheet it opens.
+ * open tab>" (so the page says whose canvas it is; the plan adds its
+ * status, "rev 2 · Needs you", which its tab then draws no row for), the
+ * open tab's own actions (a slot it portals into: the plan's ⋯), and the "+"
+ * that opens a view or tool, as the tab strip's "+" does on other layouts,
+ * with the action sheet it opens.
  */
 // Not compiled, as when this code was part of WorkspacePanel, which the React
 // Compiler skipped; compiling it is a change of its own to verify.
@@ -20,6 +22,8 @@ export function PhoneReviewBar({
   stripShown: phoneStripShown,
   chatTitle,
   tabTitle,
+  tabStatus,
+  onActionsSlot,
   onRequestClose,
 }: {
   /** Off a phone only the (closed) sheet is mounted; the tab strip has the "+". */
@@ -32,6 +36,10 @@ export function PhoneReviewBar({
   chatTitle?: string | null
   /** The open tab's name, after "Canvas ·" under the chat's title. */
   tabTitle?: string | null
+  /** The open tab's status, after its name (the plan's revision and state). */
+  tabStatus?: string | null
+  /** Receives the element the open tab puts its own actions in (``PhoneBarSlot``). */
+  onActionsSlot?: (node: HTMLElement | null) => void
   onRequestClose?: () => void
 }) {
   // Where the phone bar's "+" menu is open, if it is.
@@ -47,20 +55,25 @@ export function PhoneReviewBar({
           className={phoneStripShown ? 'border-transparent!' : undefined}
           back={onRequestClose ? { label: 'Chat', onBack: onRequestClose } : undefined}
           title={chatTitle || 'Canvas'}
-          subtitle={chatTitle ? (tabTitle ? `Canvas · ${tabTitle}` : 'Canvas') : undefined}
-          trailing={phoneOpenItems.length > 0 && (
-            <Button
-              type="button"
-              variant="quiet"
-              size="icon-sm"
-              aria-label="Open in canvas"
-              aria-haspopup="dialog"
-              aria-expanded={phoneOpenMenu}
-              className="text-(--color-accent)!"
-              onClick={() => setPhoneOpenMenu(true)}
-            >
-              <Plus size={20} aria-hidden="true" className="size-5" />
-            </Button>
+          subtitle={chatTitle ? ['Canvas', tabTitle, tabTitle && tabStatus].filter(Boolean).join(' · ') : undefined}
+          trailing={(
+            <>
+              <span data-phone-bar-actions="" ref={onActionsSlot} className="flex items-center empty:hidden" />
+              {phoneOpenItems.length > 0 && (
+                <Button
+                  type="button"
+                  variant="quiet"
+                  size="icon-sm"
+                  aria-label="Open in canvas"
+                  aria-haspopup="dialog"
+                  aria-expanded={phoneOpenMenu}
+                  className="text-(--color-accent)!"
+                  onClick={() => setPhoneOpenMenu(true)}
+                >
+                  <Plus size={20} aria-hidden="true" className="size-5" />
+                </Button>
+              )}
+            </>
           )}
         />
       )}

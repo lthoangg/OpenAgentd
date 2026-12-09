@@ -29,7 +29,7 @@
 // Not compiled: the React Compiler skipped WorkspacePanel (a ref written in
 // render) before its split; compiling it is a change of its own to verify.
 'use no memo'
-import { useCallback, useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { cn } from '@/lib/utils'
 import { useWorkspaceHasGit } from '@/queries/useChatWorkspace'
 import { useSideQuestions } from '@/queries/useSideQuestionsQuery'
@@ -58,6 +58,8 @@ import type { DesignFeedback } from '@/lib/design-feedback'
 import type { PlanCommentsBlock, PlanCommentsHandoff } from './PlanReview/plan-comments-block'
 import { DockTabBar } from './WorkspacePanel/DockTabBar'
 import { PhoneReviewBar } from './WorkspacePanel/PhoneReviewBar'
+import { PhoneBarSlot } from './WorkspacePanel/phone-bar-slot'
+import { usePlanBarStatus } from './PlanReview/plan-bar-status'
 import { useDockFrame } from './WorkspacePanel/useDockFrame'
 import { revealTab } from './WorkspacePanel/reveal-tab'
 import { useDockOpenFocus } from './WorkspacePanel/useDockOpenFocus'
@@ -518,6 +520,12 @@ export function WorkspacePanel({
     }
   }
 
+  // A phone's page: the bar says the plan's status and holds the open tab's
+  // own actions (``PhoneBarSlot``), and one tab needs no strip under it.
+  const [phoneBarSlot, setPhoneBarSlot] = useState<HTMLElement | null>(null)
+  const planBarStatus = usePlanBarStatus(plan, sessionId, phone && activeTab?.type === 'plan')
+  const phoneStrip = visibleTabs.length > 1
+
   return (
     <ResizableAside
       aria-label="Canvas"
@@ -584,15 +592,18 @@ export function WorkspacePanel({
         <PhoneReviewBar
           phone={phone}
           items={phone ? openItems : []}
-          stripShown={visibleTabs.length > 0}
+          stripShown={phoneStrip}
           chatTitle={chatTitle}
           tabTitle={activeTab ? activeTab.title : null}
+          tabStatus={planBarStatus}
+          onActionsSlot={setPhoneBarSlot}
           onRequestClose={onRequestClose}
         />
         <div data-dock-canvas="" data-focus-region="dock" className="relative flex min-h-0 flex-1 flex-col">
-          {/* A phone's "+" is in the page's navigation bar, and its empty page has
-              no tabs to strip: the launcher starts right under the bar. */}
-          {!(phone && visibleTabs.length === 0) && (
+          {/* A phone's "+" is in the page's navigation bar, which names the open
+              tab: an empty page or one tab has no strip, the tab starts right
+              under the bar. */}
+          {!(phone && !phoneStrip) && (
             <DockTabBar
               tabs={visibleTabs}
               activeTabId={activeTabId}
@@ -626,7 +637,9 @@ export function WorkspacePanel({
             />
           )}
           <div data-dock-body="" className="relative min-h-0 flex-1 overflow-hidden">
-            {renderContent(activeTab)}
+            <PhoneBarSlot.Provider value={phone ? phoneBarSlot : null}>
+              {renderContent(activeTab)}
+            </PhoneBarSlot.Provider>
           </div>
           <DockPreviewPages
             workspace={workspace}

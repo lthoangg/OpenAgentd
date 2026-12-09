@@ -9,7 +9,7 @@
 //! (`servers::followed_servers`): windows can each be on a different server,
 //! and a session waiting on you matters whichever window it is in. A saved
 //! server no window is on is
-//! followed only when the user enabled it (Settings → Connection), so its
+//! followed only when the user enabled it (Settings → Local servers), so its
 //! sessions show with no window open, and a click opens a window on it.
 //! With more than one server, each row names its server.
 //!

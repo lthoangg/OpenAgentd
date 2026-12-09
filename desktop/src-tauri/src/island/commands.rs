@@ -42,7 +42,7 @@ pub fn island_retry(window: WebviewWindow, server: Option<String>) {
 }
 
 /// A click on a server that refused the saved access key. Trying again
-/// would be refused again, so the app shows Settings → Server, where the
+/// would be refused again, so the app shows Settings → Local servers, where the
 /// key is fixed; saving it there wakes the feed (`servers_changed`).
 #[tauri::command]
 pub fn island_fix_key(window: WebviewWindow) {
@@ -90,7 +90,7 @@ pub fn island_settings() -> Option<IslandSettings> {
 }
 
 /// Each followed server's background connection state, by base URL (the
-/// builtin by [`crate::servers::BUNDLED_KEY`]), for Settings → Connection.
+/// builtin by [`crate::servers::BUNDLED_KEY`]), for Settings → Local servers.
 /// A saved server that is not followed has no entry.
 #[tauri::command]
 pub fn app_server_watch_states() -> HashMap<String, WatchState> {

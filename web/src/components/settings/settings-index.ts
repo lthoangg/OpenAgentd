@@ -39,7 +39,7 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   { section: 'desktop', label: 'Open at login', keywords: ['startup', 'autostart', 'launch', 'boot', 'background', 'sign in', 'login items'], desktopOnly: true },
   { section: 'desktop', label: 'Agent status in the notch', keywords: ['notch', 'island', 'menu bar', 'macos', 'status'], desktopOnly: true },
   { section: 'desktop', label: 'Show while OpenAgentd is in front', keywords: ['notch', 'frontmost', 'island'], desktopOnly: true },
-  { section: 'desktop', label: 'Keep finished chats until opened', keywords: ['notch', 'done', 'failed', 'island'], desktopOnly: true },
+  { section: 'desktop', label: 'Keep finished sessions until opened', keywords: ['notch', 'done', 'failed', 'island'], desktopOnly: true },
   { section: 'desktop', label: 'Expand on hover', keywords: ['notch', 'island', 'hover'], desktopOnly: true },
   { section: 'desktop', label: 'Show a desktop pet', keywords: ['pet', 'cat', 'duck', 'crab', 'mascot'], desktopOnly: true },
   { section: 'desktop', label: 'Character', keywords: ['pet', 'cat', 'duck', 'crab'], desktopOnly: true },

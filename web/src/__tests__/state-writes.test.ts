@@ -153,6 +153,13 @@ export const MACHINES: Record<string, MachineEntry> = {
     initial: [],
     heldIn: { file: 'components/InputComposer/useStopKey.ts', siblings: {} },
   },
+  relocate: {
+    file: 'components/relocate/relocate-state.ts',
+    // Held by ``useReducer(relocateStep)``, so it has no write to look for.
+    fields: ['relocate'],
+    initial: [],
+    heldIn: { file: 'components/relocate/RelocateWorkspaceDialog.tsx', siblings: {} },
+  },
   'cloud pairing ui': {
     file: 'components/settings/pages/pairing-ui-state.ts',
     // Held by ``useReducer(pairingStep)``, so it has no write to look for.

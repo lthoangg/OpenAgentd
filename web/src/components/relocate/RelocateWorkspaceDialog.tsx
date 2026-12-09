@@ -7,8 +7,9 @@
  * moves: sessions, worktrees, scheduled tasks and groups, counted by a dry
  * run. When the new folder is already a workspace, the two merge, and the
  * dialog says so. The move itself is ``POST /agent/workspace/relocate``.
+ * The steps are one machine (``relocate-state``).
  */
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useReducer, useRef } from 'react'
 import { Folder } from 'lucide-react'
 
 import { relocateCodingWorkspace } from '@/api/client'
@@ -20,7 +21,8 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { loadWorkspaceBrowser } from '@/components/Sidebar/browser'
 import { pathBasename } from '@/utils/workspace'
 import { FailureLine } from '@/components/ui/failure-line'
-import { inlineFailure, type InlineFailure } from '@/lib/inline-failure'
+import { inlineFailure } from '@/lib/inline-failure'
+import { isBrowsing, RELOCATE_START, relocateError, relocatePreview, relocateStep, shownFolder } from './relocate-state'
 
 export interface RelocateWorkspaceDialogProps {
   /** The missing workspace's path; null closes the dialog. */
@@ -34,11 +36,6 @@ export interface RelocateWorkspaceDialogProps {
   onRelocated: (result: WorkspaceRelocateResponse) => void
 }
 
-type Step =
-  | { kind: 'pick' }
-  | { kind: 'checking'; to: string }
-  | { kind: 'confirm'; preview: WorkspaceRelocateResponse }
-
 function plural(n: number, one: string, many = `${one}s`): string {
   return `${n} ${n === 1 ? one : many}`
 }
@@ -50,79 +47,75 @@ function parentOf(path: string): string | null {
 }
 
 export function RelocateWorkspaceDialog({ from, name, pickFolder, onClose, onRelocated }: RelocateWorkspaceDialogProps) {
-  const [step, setStep] = useState<Step>({ kind: 'pick' })
-  const [error, setError] = useState<InlineFailure | null>(null)
-  const [moving, setMoving] = useState(false)
-  const [browser, setBrowser] = useState<{ path: string; parent: string | null; directories: Array<{ name: string; path: string }> } | null>(null)
-  const [browsing, setBrowsing] = useState(false)
+  const [relocate, send] = useReducer(relocateStep, RELOCATE_START)
+  // Numbers each listing and dry run, so only the answer the step waits for lands.
+  const requests = useRef(0)
   const confirmRef = useRef<HTMLButtonElement>(null)
   const label = name || (from ? pathBasename(from) : '')
+  const error = relocateError(relocate)
+  const moving = relocate.kind === 'moving'
+  const browser = shownFolder(relocate)
+  const browsing = isBrowsing(relocate)
 
   const check = useCallback(async (to: string) => {
     if (!from) return
-    setError(null)
-    setStep({ kind: 'checking', to })
+    const seq = ++requests.current
+    send({ type: 'check', seq, to })
     try {
-      setStep({ kind: 'confirm', preview: await relocateCodingWorkspace(from, to, true) })
+      send({ type: 'checked', seq, preview: await relocateCodingWorkspace(from, to, true) })
     } catch (err) {
-      setError(inlineFailure(err, "Couldn't use that folder."))
-      setStep({ kind: 'pick' })
+      send({ type: 'checkFailed', seq, error: inlineFailure(err, "Couldn't use that folder.") })
     }
   }, [from])
 
   const browse = useCallback(async (path: string | null) => {
-    setBrowsing(true)
-    setError(null)
+    const seq = ++requests.current
+    send({ type: 'browse', seq })
     try {
-      setBrowser(await loadWorkspaceBrowser(path))
+      send({ type: 'listed', seq, folder: await loadWorkspaceBrowser(path) })
     } catch {
       // The old folder's parent may be gone too: start from home.
-      if (path) {
-        try {
-          setBrowser(await loadWorkspaceBrowser(null))
-        } catch (err) {
-          setError(inlineFailure(err, "Couldn't read that folder."))
-        }
+      if (!path) {
+        send({ type: 'listFailed', seq, error: null })
+        return
       }
-    } finally {
-      setBrowsing(false)
+      try {
+        send({ type: 'listed', seq, folder: await loadWorkspaceBrowser(null) })
+      } catch (err) {
+        send({ type: 'listFailed', seq, error: inlineFailure(err, "Couldn't read that folder.") })
+      }
     }
   }, [])
 
   const choose = useCallback(async () => {
     if (!pickFolder) return
-    setError(null)
+    send({ type: 'pick' })
     try {
       const picked = await pickFolder()
       if (picked) await check(picked)
     } catch (err) {
-      setError(inlineFailure(err, "Couldn't open the folder picker."))
+      send({ type: 'pickFailed', error: inlineFailure(err, "Couldn't open the folder picker.") })
     }
   }, [check, pickFolder])
 
   // Each open starts over: at the picker, the server browser in the old
   // folder's parent (where a renamed folder usually still is).
   useEffect(() => {
-    setStep({ kind: 'pick' })
-    setError(null)
-    setMoving(false)
-    setBrowser(null)
+    send({ type: 'reset' })
     if (from && !pickFolder) void browse(parentOf(from))
   }, [from, pickFolder, browse])
 
   const move = async () => {
-    if (!from || step.kind !== 'confirm') return
-    setMoving(true)
-    setError(null)
+    if (!from || relocate.kind !== 'confirm') return
+    send({ type: 'move' })
     try {
-      onRelocated(await relocateCodingWorkspace(from, step.preview.workspace))
+      onRelocated(await relocateCodingWorkspace(from, relocate.preview.workspace))
     } catch (err) {
-      setError(inlineFailure(err, "Couldn't move the workspace."))
-      setMoving(false)
+      send({ type: 'moveFailed', error: inlineFailure(err, "Couldn't move the workspace.") })
     }
   }
 
-  const preview = step.kind === 'confirm' ? step.preview : null
+  const preview = relocatePreview(relocate)
   const moves = preview
     ? [
         plural(preview.sessions, 'chat'),
@@ -158,7 +151,7 @@ export function RelocateWorkspaceDialog({ from, name, pickFolder, onClose, onRel
               <FailureLine failure={error} of="the move" />
             </div>
             <DialogFooter>
-              <Button type="button" variant="secondary" disabled={moving} onClick={() => setStep({ kind: 'pick' })}>Back</Button>
+              <Button type="button" variant="secondary" disabled={moving} onClick={() => send({ type: 'back' })}>Back</Button>
               <Button ref={confirmRef} type="button" variant="primary" pending={moving} onClick={() => { void move() }}>
                 {moving ? 'Moving…' : 'Move workspace'}
               </Button>
@@ -221,18 +214,18 @@ export function RelocateWorkspaceDialog({ from, name, pickFolder, onClose, onRel
             <DialogFooter>
               <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>
               {pickFolder ? (
-                <Button type="button" variant="primary" pending={step.kind === 'checking'} onClick={() => { void choose() }}>
-                  {step.kind === 'checking' ? 'Checking…' : 'Choose folder…'}
+                <Button type="button" variant="primary" pending={relocate.kind === 'checking'} onClick={() => { void choose() }}>
+                  {relocate.kind === 'checking' ? 'Checking…' : 'Choose folder…'}
                 </Button>
               ) : (
                 <Button
                   type="button"
                   variant="primary"
-                  pending={step.kind === 'checking'}
+                  pending={relocate.kind === 'checking'}
                   disabled={!browser || browsing}
                   onClick={() => { if (browser) void check(browser.path) }}
                 >
-                  {step.kind === 'checking' ? 'Checking…' : 'Use this folder'}
+                  {relocate.kind === 'checking' ? 'Checking…' : 'Use this folder'}
                 </Button>
               )}
             </DialogFooter>

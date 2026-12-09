@@ -418,6 +418,7 @@ impl AgentSession {
         });
         hooks.push(Arc::new(QueuedInjectionHook {
             session_id: sid.clone(),
+            lead_session_id: self.parent_session_id.clone(),
             agent_name: name.clone(),
             pool: self.pool.clone(),
             support_interrupt: provider_for_hooks.support_interrupt(),

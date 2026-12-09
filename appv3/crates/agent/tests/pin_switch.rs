@@ -1,7 +1,8 @@
 //! An account picked while a turn runs serves the turn's next model call,
 //! not only the next turn: a long run would otherwise stay on the account
-//! the user is trying to leave. Its own binary: the env and the credential
-//! store are process-global.
+//! the user is trying to leave. A member's calls stay on its lead's account
+//! for the whole turn. Its own binary: the env and the credential store are
+//! process-global.
 
 use appv3_agent::loader::ProviderFactory;
 use appv3_agent::session::{AgentSession, UserMessage};
@@ -68,9 +69,8 @@ impl LlmProvider for OnAccount {
     }
 }
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn an_account_picked_mid_turn_serves_the_next_call() {
-    let root = tempfile::tempdir().unwrap();
+/// A temporary home with one stored `router9` account, "Work"; returns its id.
+fn setup(root: &std::path::Path) -> String {
     for (k, d) in [
         ("OPENAGENTD_DATA_DIR", "data"),
         ("OPENAGENTD_CONFIG_DIR", "config"),
@@ -78,17 +78,53 @@ async fn an_account_picked_mid_turn_serves_the_next_call() {
         ("OPENAGENTD_CACHE_DIR", "cache"),
         ("OPENAGENTD_WORKSPACE_DIR", "ws"),
     ] {
-        std::env::set_var(k, root.path().join(d));
+        std::env::set_var(k, root.join(d));
     }
-    std::env::set_var("HOME", root.path().join("home"));
+    std::env::set_var("HOME", root.join("home"));
     appv3_core::settings::install(appv3_core::settings::Settings::from_env());
-    let work = cstore::update(|f| {
+    cstore::update(|f| {
         let mut c = cstore::Credential::new("Work");
         c.values.insert("ROUTER9_API_KEY".into(), "work-key".into());
         f.provider_mut("router9").push(c.clone());
         c.id
     })
-    .unwrap();
+    .unwrap()
+}
+
+/// Builds per pin: the provider built for each pin (`None`: no pin).
+type Built = Arc<Mutex<HashMap<Option<String>, Arc<MockProvider>>>>;
+
+/// A factory whose providers answer `script` and are keyed by the pin they carry.
+fn per_pin(script: fn() -> Vec<appv3_providers::mock::MockTurn>) -> (ProviderFactory, Built) {
+    let built: Built = Arc::default();
+    let b2 = built.clone();
+    let factory: ProviderFactory = Arc::new(move |_m, kw| {
+        let pin = kw.get(PIN_KWARG).and_then(|v| v.as_str()).map(String::from);
+        let p = b2.lock().unwrap().entry(pin.clone()).or_insert_with(|| Arc::new(MockProvider::new(script()))).clone();
+        Ok(match pin {
+            Some(id) => Arc::new(OnAccount { inner: p, id, label: "Work".into() }) as Arc<dyn LlmProvider>,
+            None => p as Arc<dyn LlmProvider>,
+        })
+    });
+    (factory, built)
+}
+
+fn calls(built: &Built, pin: Option<&str>) -> usize {
+    built.lock().unwrap().get(&pin.map(String::from)).map(|p| p.calls.lock().unwrap().len()).unwrap_or(0)
+}
+
+async fn run_turn(session: &AgentSession, sid: &str) {
+    session.handle_user_message(UserMessage { content: "go".into(), session_id: sid.to_string(), origin: "user".into(), ..Default::default() }).await.unwrap();
+    if let Some(mut sub) = store().attach(sid) {
+        let _ = tokio::time::timeout(Duration::from_secs(10), async { while sub.next().await.is_some() {} }).await;
+    }
+    tokio::time::timeout(Duration::from_secs(10), session.wait_turn_finished()).await.expect("turn finishes");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_account_picked_mid_turn_serves_the_next_call() {
+    let root = tempfile::tempdir().unwrap();
+    let work = setup(root.path());
 
     let pool = appv3_db::create_pool(root.path().join("oad.db")).await.unwrap();
     let ws = root.path().join("ws");
@@ -96,29 +132,15 @@ async fn an_account_picked_mid_turn_serves_the_next_call() {
     let sid = uuid::Uuid::now_v7().to_string();
     // The turn starts on the agent's own provider (no pin yet).
     let agent_mock = Arc::new(MockProvider::new(vec![MockProvider::tool_call("c1", "pick_account", "{}"), MockProvider::text("old account")]));
-    let built: Arc<Mutex<HashMap<Option<String>, Arc<MockProvider>>>> = Arc::default();
-    let b2 = built.clone();
-    let factory: ProviderFactory = Arc::new(move |_m, kw| {
-        let pin = kw.get(PIN_KWARG).and_then(|v| v.as_str()).map(String::from);
-        let p = b2.lock().unwrap().entry(pin.clone()).or_insert_with(|| Arc::new(MockProvider::new(vec![MockProvider::text("new account")]))).clone();
-        Ok(match pin {
-            Some(id) => Arc::new(OnAccount { inner: p, id, label: "Work".into() }) as Arc<dyn LlmProvider>,
-            None => p as Arc<dyn LlmProvider>,
-        })
-    });
+    let (factory, built) = per_pin(|| vec![MockProvider::text("new account")]);
     let tool: Arc<dyn Tool> = Arc::new(PickAccount { pool: pool.clone(), sid: sid.clone(), id: work.clone() });
     let agent = Agent::new(agent_mock.clone(), "code", "You are a test agent.", vec![tool], Some("router9:m".into()));
     let session = AgentSession::new(agent, None, Some(ws.display().to_string()), pool.clone(), factory, None);
 
-    session.handle_user_message(UserMessage { content: "go".into(), session_id: sid.clone(), origin: "user".into(), ..Default::default() }).await.unwrap();
-    if let Some(mut sub) = store().attach(&sid) {
-        let _ = tokio::time::timeout(Duration::from_secs(10), async { while sub.next().await.is_some() {} }).await;
-    }
-    tokio::time::timeout(Duration::from_secs(10), session.wait_turn_finished()).await.expect("turn finishes");
+    run_turn(&session, &sid).await;
 
     assert_eq!(agent_mock.calls.lock().unwrap().len(), 1, "the call after the pick still went to the old account");
-    let calls = built.lock().unwrap().get(&Some(work.clone())).map(|p| p.calls.lock().unwrap().len()).unwrap_or(0);
-    assert_eq!(calls, 1, "the picked account was not called");
+    assert_eq!(calls(&built, Some(&work)), 1, "the picked account was not called");
 
     // The reply names the account that answered (what the composer chip
     // shows as in use) and the session names its lock (what the tray shows).
@@ -129,4 +151,34 @@ async fn an_account_picked_mid_turn_serves_the_next_call() {
     assert_eq!((extra["credential_id"].as_str(), extra["credential_label"].as_str()), (Some(work.as_str()), Some("Work")));
     let row = appv3_db::get_session(&pool, &sid).await.unwrap().unwrap();
     assert_eq!(row.credential_id.as_deref().and_then(appv3_providers::pool::credential_label_by_id).as_deref(), Some("Work"));
+}
+
+/// A team member has no lock of its own: it runs on its lead's. Every model
+/// call of its turn goes to that account, not only the first.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_member_stays_on_the_lead_account_for_the_whole_turn() {
+    let root = tempfile::tempdir().unwrap();
+    let work = setup(root.path());
+    let pool = appv3_db::create_pool(root.path().join("oad.db")).await.unwrap();
+    let ws = root.path().join("ws");
+    std::fs::create_dir_all(&ws).unwrap();
+    let lead =
+        appv3_db::create_session(&pool, appv3_db::NewSession { workspace: ws.display().to_string(), credential_id: Some(work.clone()), ..Default::default() }).await.unwrap();
+    let lead_id = appv3_db::codec::api_uuid(&lead.id);
+    let child = appv3_db::create_session(&pool, appv3_db::NewSession { workspace: ws.display().to_string(), parent_session_id: Some(lead_id.clone()), ..Default::default() })
+        .await
+        .unwrap();
+    let child_id = appv3_db::codec::api_uuid(&child.id);
+
+    // Two model calls: a tool call, then the answer. The tool changes nothing.
+    let (factory, built) = per_pin(|| vec![MockProvider::tool_call("c1", "pick_account", "{}"), MockProvider::text("done")]);
+    let tool: Arc<dyn Tool> = Arc::new(PickAccount { pool: pool.clone(), sid: lead_id.clone(), id: work.clone() });
+    let agent_mock = Arc::new(MockProvider::new(vec![MockProvider::text("agent's own provider")]));
+    let agent = Agent::new(agent_mock.clone(), "explorer#1", "You are a test agent.", vec![tool], Some("router9:m".into()));
+    let member = AgentSession::new(agent, Some(child_id.clone()), Some(ws.display().to_string()), pool.clone(), factory, Some(lead_id));
+
+    run_turn(&member, &child_id).await;
+
+    assert_eq!(calls(&built, Some(&work)), 2, "a call left the lead's account");
+    assert_eq!(calls(&built, None) + agent_mock.calls.lock().unwrap().len(), 0, "a call went to the provider's auto choice");
 }

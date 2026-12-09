@@ -3,7 +3,7 @@
 mod control;
 mod idle;
 mod origin;
-mod provider;
+pub(crate) mod provider;
 mod questions;
 mod turn;
 

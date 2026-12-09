@@ -113,10 +113,7 @@ impl AgentSession {
     /// The credential this session's turns are pinned to: its own row's, or
     /// for a member, its lead's (members follow the lead's choice live).
     pub async fn pinned_credential(&self, row: &db::ChatSession) -> Option<String> {
-        match &self.parent_session_id {
-            Some(lead) => db::get_session(&self.pool, lead).await.ok().flatten().and_then(|r| r.credential_id),
-            None => row.credential_id.clone(),
-        }
+        pinned_credential_of(&self.pool, self.parent_session_id.as_deref(), row).await
     }
 
     /// A lead whose locked credential was removed or turned off loses the
@@ -138,5 +135,15 @@ impl AgentSession {
         let mut extra = Map::new();
         extra.insert("message".into(), json!("The account this session started on was removed or turned off, so it uses the provider's next available account."));
         self.emit("provider_status", Some("pin_released"), Some(extra));
+    }
+}
+
+/// The credential a session's turns are pinned to: `row`'s own, or for a
+/// member of `lead`, the lead's. The one rule for a turn's start and for the
+/// lock it follows while it runs (`hooks::basic::QueuedInjectionHook`).
+pub(crate) async fn pinned_credential_of(pool: &db::DbPool, lead: Option<&str>, row: &db::ChatSession) -> Option<String> {
+    match lead {
+        Some(lead) => db::get_session(pool, lead).await.ok().flatten().and_then(|r| r.credential_id),
+        None => row.credential_id.clone(),
     }
 }

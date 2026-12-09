@@ -242,6 +242,8 @@ impl Hook for ToolResultOffloadHook {
 
 pub struct QueuedInjectionHook {
     pub session_id: String,
+    /// A member's lead, whose lock the member's calls follow.
+    pub lead_session_id: Option<String>,
     pub agent_name: String,
     pub pool: DbPool,
     pub support_interrupt: bool,
@@ -272,7 +274,11 @@ impl QueuedInjectionHook {
     async fn session_choice(&self) -> Option<RunChoice> {
         let norm = |v: Option<String>| v.filter(|s| !s.is_empty());
         match appv3_db::get_session(&self.pool, &self.session_id).await {
-            Ok(Some(row)) => Some(RunChoice { model: norm(row.model), thinking_level: norm(row.thinking_level), credential: norm(row.credential_id) }),
+            Ok(Some(row)) => {
+                // A member's own row holds no lock: it runs on its lead's.
+                let credential = norm(crate::session::provider::pinned_credential_of(&self.pool, self.lead_session_id.as_deref(), &row).await);
+                Some(RunChoice { model: norm(row.model), thinking_level: norm(row.thinking_level), credential })
+            }
             Ok(None) => None,
             Err(e) => {
                 tracing::warn!("steer_model_switch_failed session_id={} error={}", self.session_id, e);

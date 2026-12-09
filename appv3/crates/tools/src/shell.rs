@@ -591,6 +591,8 @@ impl Tool for ShellTool {
         let collector = Arc::new(Mutex::new(Collector::new(spill_dir)));
         let pending = Arc::new(Mutex::new(String::new()));
         let detached = Arc::new(AtomicBool::new(false));
+        // Asks the reader to stop and give the pipe back (a hand-off to the background).
+        let give_back = Arc::new(tokio::sync::Notify::new());
         let sink = ctx.output.clone();
         let flush = {
             let pending = pending.clone();
@@ -622,11 +624,20 @@ impl Tool for ShellTool {
             let collector = collector.clone();
             let pending = pending.clone();
             let detached = detached.clone();
+            let give_back = give_back.clone();
             async move {
                 let mut buf = vec![0u8; 8192];
                 let mut carry: Vec<u8> = vec![];
+                let mut handed = false;
                 loop {
-                    match out.read(&mut buf).await {
+                    let read = tokio::select! {
+                        r = out.read(&mut buf) => r,
+                        _ = give_back.notified() => {
+                            handed = true;
+                            break;
+                        }
+                    };
+                    match read {
                         Ok(0) | Err(_) => break,
                         // The call returned: drain for the process left holding the pipe, so its writes do not fail.
                         Ok(_) if detached.load(Ordering::Relaxed) => {}
@@ -644,6 +655,7 @@ impl Tool for ShellTool {
                 if !carry.is_empty() {
                     pending.lock().unwrap().push_str(&String::from_utf8_lossy(&carry));
                 }
+                handed.then_some(out)
             }
         };
         let mut aborted = false;
@@ -662,6 +674,30 @@ impl Tool for ShellTool {
             Ok((st, held)) => {
                 left_running = held;
                 st.ok()
+            }
+            Err(_) if timeout_s >= hand_off_at() && reports_ends(ctx) => {
+                give_back.notify_one();
+                if let Ok(Some(out)) = reading.await {
+                    drop(live);
+                    group_guard.armed = false;
+                    let inline = collector.lock().unwrap().finalize().0;
+                    let spec = jobs::Start {
+                        session_id: ctx.session_id.as_deref().unwrap_or(""),
+                        dir: ctx.artifacts_dir().join(jobs::DIR),
+                        command: &command,
+                        description: &description,
+                        wait: true,
+                        reports: true,
+                        check_in: Some(jobs::check_in_every()),
+                    };
+                    let job = jobs::adopt(child, out, spec, inline.as_bytes(), Duration::from_secs(timeout_s))
+                        .map_err(|e| ToolError::Execution(format!("Command execution failed: {e}")))?;
+                    tracing::info!("shell_execute_handed_off number={} after_s={}{}", job.number, timeout_s, desc_tag);
+                    return Ok(ToolOutput::Text(handed_off_text(&job, timeout_s, &inline)));
+                }
+                // The reader had already ended: nothing to hand over.
+                aborted = true;
+                terminate(pid, &mut child).await
             }
             Err(_) => {
                 aborted = true;
@@ -711,6 +747,30 @@ impl Tool for ShellTool {
         }
         Ok(ToolOutput::Text(result))
     }
+}
+
+/// A foreground call that runs this long is handed to the background
+/// instead of ended: [`MAX_TIMEOUT_SECONDS`], or
+/// `OPENAGENTD_SHELL_HAND_OFF_SECONDS` when that is a whole number above 0
+/// (a test does not wait 270 s).
+fn hand_off_at() -> u64 {
+    std::env::var("OPENAGENTD_SHELL_HAND_OFF_SECONDS").ok().and_then(|v| v.trim().parse::<u64>().ok()).filter(|s| *s > 0).unwrap_or(MAX_TIMEOUT_SECONDS)
+}
+
+/// Whether the session hears when a background command ends (see [`jobs::REPORTS_META`]).
+fn reports_ends(ctx: &ToolContext) -> bool {
+    ctx.session_id.is_some() && ctx.metadata.lock().unwrap().get(jobs::REPORTS_META).is_some_and(|v| v == &Value::Bool(true))
+}
+
+/// What the model reads when a command at the ceiling carries on in the background.
+fn handed_off_text(job: &jobs::Job, after_s: u64, so_far: &str) -> String {
+    let so_far = if so_far.trim().is_empty() { "(No output yet)" } else { so_far };
+    let started = jobs::started_text(job);
+    let rest = started.split_once('\n').map_or("", |(_, r)| r);
+    format!(
+        "[Moved to the background after {after_s}s: command {}]\n\n{so_far}\n\n<shell_metadata>\nIt was still running at the {after_s}s foreground ceiling, so it was not stopped: it carries on as background command {}. Do not run it again.\n{rest}\n</shell_metadata>",
+        job.number, job.number
+    )
 }
 
 /// Model-facing advice after a foreground timeout: raise the timeout while

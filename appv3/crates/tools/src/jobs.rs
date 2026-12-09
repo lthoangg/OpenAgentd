@@ -245,6 +245,24 @@ pub fn start(mut cmd: tokio::process::Command, spec: Start<'_>) -> std::io::Resu
     // with its runtime, the command does not outlive it unwatched.
     cmd.stdout(writer).stderr(writer2).kill_on_drop(true);
     let output = output_reader(reader)?;
+    launch(spec, output, b"", Duration::ZERO, move || {
+        let mut cmd = cmd;
+        let child = cmd.spawn();
+        drop(cmd); // closes our copies of the pipe's write ends
+        child
+    })
+}
+
+/// Carry on a foreground command that already ran for `ran` as a
+/// background command: `child` and the read end of its output are handed
+/// over, and its log starts with `earlier`, the output read so far.
+pub fn adopt(child: tokio::process::Child, output: OutputPipe, spec: Start<'_>, earlier: &[u8], ran: Duration) -> std::io::Result<Job> {
+    std::fs::create_dir_all(&spec.dir)?;
+    launch(spec, output, earlier, ran, move || Ok(child))
+}
+
+/// List a command, give it a log, and supervise the child `spawn` returns.
+fn launch(spec: Start<'_>, output: OutputPipe, earlier: &[u8], ran: Duration, spawn: impl FnOnce() -> std::io::Result<tokio::process::Child>) -> std::io::Result<Job> {
     // The number is taken and the command listed under one lock, so two
     // calls of one turn never share a number.
     let mut r = reg().lock().unwrap();
@@ -254,10 +272,13 @@ pub fn start(mut cmd: tokio::process::Command, spec: Start<'_>) -> std::io::Resu
     }
     let number = session.last.checked_add(1).ok_or_else(|| std::io::Error::other("this session has no command numbers left"))?;
     let log_path = spec.dir.join(format!("{number}.log"));
-    let log = Log::create(log_path.clone(), LOG_KEEP_BYTES)?;
-    let child = cmd.spawn()?;
-    drop(cmd); // closes our copies of the pipe's write ends
+    let mut log = Log::create(log_path.clone(), LOG_KEEP_BYTES)?;
+    if !earlier.is_empty() {
+        log.add(earlier);
+    }
+    let child = spawn()?;
     session.last = number;
+    let started = Instant::now().checked_sub(ran).unwrap_or_else(Instant::now);
     let job = Job {
         session_id: spec.session_id.to_string(),
         number,
@@ -266,7 +287,7 @@ pub fn start(mut cmd: tokio::process::Command, spec: Start<'_>) -> std::io::Resu
         description: spec.description.to_string(),
         wait: spec.wait,
         reports: spec.reports,
-        started_at: SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0),
+        started_at: SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs().saturating_sub(ran.as_secs())).unwrap_or(0),
         log_path,
     };
     let record = spec.dir.join(format!("{number}.json"));
@@ -279,7 +300,7 @@ pub fn start(mut cmd: tokio::process::Command, spec: Start<'_>) -> std::io::Resu
     tracing::info!("shell_background_started session_id={} number={} pid={} wait={} command={}", job.session_id, number, job.pid, job.wait, crate::shell::clip(&job.command));
     let log = Arc::new(Mutex::new(log));
     let reading = tokio::spawn(read_output(output, log.clone()));
-    tokio::spawn(supervise(Supervised { child, job: job.clone(), stop: stop_rx, check_in: spec.check_in, reading, log, done: done_tx, record }));
+    tokio::spawn(supervise(Supervised { child, job: job.clone(), started, stop: stop_rx, check_in: spec.check_in, reading, log, done: done_tx, record }));
     emit(Event::Started(job.clone()));
     Ok(job)
 }
@@ -307,16 +328,22 @@ pub fn end_command(job: &Job) -> String {
     }
 }
 
+/// The read end of a command's output, as [`output_reader`] opens it.
+#[cfg(unix)]
+pub type OutputPipe = tokio::net::unix::pipe::Receiver;
+#[cfg(not(unix))]
+pub type OutputPipe = tokio::fs::File;
+
 /// The read end of the command's output. On Unix it is read without a
 /// blocked thread, so giving up on it (a process the command left behind
 /// keeps the pipe open) leaves nothing behind.
 #[cfg(unix)]
-pub(crate) fn output_reader(pipe: os_pipe::PipeReader) -> std::io::Result<tokio::net::unix::pipe::Receiver> {
+pub(crate) fn output_reader(pipe: os_pipe::PipeReader) -> std::io::Result<OutputPipe> {
     tokio::net::unix::pipe::Receiver::from_owned_fd(pipe.into())
 }
 
 #[cfg(not(unix))]
-pub(crate) fn output_reader(pipe: os_pipe::PipeReader) -> std::io::Result<tokio::fs::File> {
+pub(crate) fn output_reader(pipe: os_pipe::PipeReader) -> std::io::Result<OutputPipe> {
     Ok(tokio::fs::File::from_std(crate::shell::unsafe_file_from_reader(pipe)))
 }
 
@@ -333,6 +360,8 @@ async fn read_output(mut pipe: impl tokio::io::AsyncRead + Unpin, log: Arc<Mutex
 struct Supervised {
     child: tokio::process::Child,
     job: Job,
+    /// When the command started (before a foreground call handed it over).
+    started: Instant,
     stop: mpsc::UnboundedReceiver<End>,
     check_in: Option<Duration>,
     reading: tokio::task::JoinHandle<()>,
@@ -344,8 +373,7 @@ struct Supervised {
 /// Owns the child until it ends. Only this task signals it, and only before
 /// it is reaped, so a signal never reaches a process that reused its pid.
 async fn supervise(s: Supervised) {
-    let Supervised { mut child, job, mut stop, check_in, mut reading, log, done, record } = s;
-    let started = Instant::now();
+    let Supervised { mut child, job, started, mut stop, check_in, mut reading, log, done, record } = s;
     let mut ticks = check_in.map(|every| tokio::time::interval_at(tokio::time::Instant::now() + every, every));
     let (status, end) = loop {
         let tick = async {

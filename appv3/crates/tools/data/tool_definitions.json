@@ -164,7 +164,7 @@
             "maximum": 270,
             "type": "integer",
             "default": null,
-            "description": "Default 120; larger values are clamped to 270. Run anything slower with background=true."
+            "description": "Default 120; larger values are clamped to 270. A command still running at 270 is not stopped: it carries on as a background command whose result arrives as a message. Run anything slower with background=true."
           },
           "background": {
             "default": false,

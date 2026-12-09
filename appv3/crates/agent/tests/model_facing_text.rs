@@ -347,7 +347,8 @@ async fn model_facing_text_names_no_missing_tool_or_command() {
     // Each was once in model-facing text and sent the agent somewhere it
     // cannot go.
     let stale = [
-        ("/memory search", "a user slash command; the agent searches memory with grep or glob"),
+        ("/memory search", "a user slash command; the agent searches memory with shell"),
+        ("grep or glob", "removed tools; the agent searches with shell"),
         ("send_to_lead", "never registered; members answer in their final reply"),
         ("`lsp`", "the lsp tool is not registered"),
         ("skill-installer", "removed skill"),

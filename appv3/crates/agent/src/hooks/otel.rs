@@ -568,7 +568,8 @@ impl OtelHook {
                 if let Some((k, v)) = shell_outcome_attr(result) {
                     span.set_attr(k, v);
                 }
-                if result.starts_with(appv3_memory::REFUSAL_PREFIX) {
+                // A tool error reaches the model as `Error: <message>`.
+                if result.strip_prefix("Error: ").unwrap_or(result).starts_with(appv3_memory::REFUSAL_PREFIX) {
                     span.set_attr(MEMORY_REFUSED_ATTR, true);
                 }
                 span.set_ok();

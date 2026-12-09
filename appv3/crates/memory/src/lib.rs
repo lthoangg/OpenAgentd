@@ -24,13 +24,70 @@ const USER_PROFILE_PAGE: &str = "user.md";
 
 /// Last catalog line when pages are left out. It names the agent's own
 /// tools: the `/memory` slash command is the user's, not the agent's.
-const MORE_PAGES: &str = "    ... more pages in global_root: find them with grep or glob";
+const MORE_PAGES: &str = "    ... more pages in global_root: list or search them with `ls` or `rg` in shell";
 
 /// Body of a fresh `preferences.md`, written at startup.
 pub const PREFERENCES_TEMPLATE: &str = "# User Preferences\n\nStanding directives and preferences across all workspaces.\n";
 
 /// How a refused memory write's result starts (telemetry counts these).
 pub const REFUSAL_PREFIX: &str = "Memory not saved:";
+
+/// A knowledge page past this size reads as a work log, not facts.
+pub const JOURNAL_PAGE_BYTES: usize = 8 * 1024;
+
+/// The most of a pinned page each session shows, by its path under the root.
+pub fn pinned_limit(rel: &str) -> Option<usize> {
+    match rel {
+        PREFERENCES_PAGE => Some(MAX_PREFERENCES_CHARS),
+        USER_PROFILE_PAGE => Some(MAX_USER_PROFILE_CHARS),
+        _ => None,
+    }
+}
+
+/// The length that counts against a pinned page's limit: its body without
+/// frontmatter, as the session shows it.
+pub fn shown_chars(content: &str) -> usize {
+    let (_, body) = parse_frontmatter(content);
+    chars_len(normalize_text(&body).trim())
+}
+
+/// `1574` → `1,574`.
+fn grouped(n: usize) -> String {
+    let s = n.to_string();
+    let mut out = String::new();
+    for (i, c) in s.chars().enumerate() {
+        if i > 0 && (s.len() - i).is_multiple_of(3) {
+            out.push(',');
+        }
+        out.push(c);
+    }
+    out
+}
+
+/// Checks what an agent is about to save as page `rel`. `Err` refuses the
+/// write: a pinned page past its limit would be cut in every session
+/// without anyone being told. `Ok(Some(note))` saves it with a note for
+/// the agent (a page grown into a log).
+pub fn check_page(rel: &str, content: &str) -> Result<Option<String>, String> {
+    if let Some(limit) = pinned_limit(rel) {
+        let n = shown_chars(content);
+        if n > limit {
+            return Err(format!(
+                "{REFUSAL_PREFIX} {rel} would be {} chars, and each session shows only the first {}. Merge near-duplicate lines, shorten them, or move detail to a topic page, then save it again.",
+                grouped(n),
+                grouped(limit)
+            ));
+        }
+        return Ok(None);
+    }
+    let bytes = content.len();
+    Ok((bytes > JOURNAL_PAGE_BYTES).then(|| {
+        format!(
+            "Note: {rel} is now {} KB. Memory pages hold current facts, not a log: rewrite it to what is true now and drop superseded entries (the page list shows only its first lines).",
+            bytes.div_ceil(1024)
+        )
+    }))
+}
 
 #[derive(Debug, thiserror::Error)]
 pub enum MemoryError {
@@ -676,6 +733,18 @@ pub fn lint(root: &Path) -> Vec<Value> {
                 continue;
             }
         };
+        if let Some(limit) = pinned_limit(&rel) {
+            let n = shown_chars(&content);
+            if n > limit {
+                findings.push(f(
+                    "PINNED_PAGE_TOO_LONG",
+                    &rel,
+                    format!("{rel} is {} chars, and each session shows only the first {}: the rest is cut.", grouped(n), grouped(limit)),
+                ));
+            }
+        } else if content.len() > JOURNAL_PAGE_BYTES {
+            findings.push(f("PAGE_IS_A_LOG", &rel, format!("{rel} is {} KB: past 8 KB a page reads as a work log. Keep what is true now.", content.len().div_ceil(1024))));
+        }
         if content.starts_with("---") {
             let lines: Vec<&str> = content.split_inclusive('\n').collect();
             if let Some(end) = (1..lines.len()).find(|&i| lines[i].trim() == "---") {
@@ -787,8 +856,43 @@ mod tests {
         // Pinned pages must still leave room for the catalog.
         assert!(s.contains("- topic00.md: Topic 0"));
         // The model cannot run the `/memory` slash command; it searches with its own tools.
-        assert!(s.contains("... more pages in global_root: find them with grep or glob"), "{s}");
+        assert!(s.contains("... more pages in global_root: list or search them with `ls` or `rg` in shell"), "{s}");
         assert!(!s.contains("/memory search"), "{s}");
+    }
+
+    /// A pinned page past its limit used to be saved and then cut in every
+    /// session, without a word to anyone (a credentials rule lost its end).
+    #[test]
+    fn check_page_refuses_a_pinned_page_past_its_limit() {
+        let err = check_page("preferences.md", &format!("# User Preferences\n\n{}", "p".repeat(1560))).unwrap_err();
+        assert!(err.starts_with(REFUSAL_PREFIX), "{err}");
+        assert!(err.contains("preferences.md would be 1,580 chars, and each session shows only the first 1,500"), "{err}");
+        assert!(check_page("user.md", &"u".repeat(1001)).unwrap_err().contains("first 1,000"));
+        // Frontmatter does not count: the session shows the body.
+        assert_eq!(check_page("user.md", &format!("---\ntitle: Me\n---\n{}", "u".repeat(1000))), Ok(None));
+        assert_eq!(check_page("preferences.md", "- Use Bun."), Ok(None));
+    }
+
+    #[test]
+    fn check_page_saves_a_large_topic_page_with_a_note() {
+        assert_eq!(check_page("projects/tv.md", "# TV\n\nfacts"), Ok(None));
+        let note = check_page("projects/bench.md", &"x".repeat(21_000)).unwrap().unwrap();
+        assert!(note.contains("projects/bench.md is now 21 KB"), "{note}");
+        assert!(note.contains("current facts, not a log"), "{note}");
+    }
+
+    #[test]
+    fn lint_flags_pinned_pages_past_their_limit_and_log_sized_pages() {
+        let d = tempfile::tempdir().unwrap();
+        let root = d.path();
+        std::fs::write(root.join("preferences.md"), "p".repeat(1574)).unwrap();
+        std::fs::write(root.join("user.md"), "Name: Hoang").unwrap();
+        std::fs::create_dir_all(root.join("projects")).unwrap();
+        std::fs::write(root.join("projects/bench.md"), "x".repeat(9000)).unwrap();
+        let codes: Vec<(String, String)> = lint(root).iter().map(|f| (f["code"].as_str().unwrap().to_string(), f["path"].as_str().unwrap().to_string())).collect();
+        assert_eq!(codes, vec![("PINNED_PAGE_TOO_LONG".to_string(), "preferences.md".to_string()), ("PAGE_IS_A_LOG".to_string(), "projects/bench.md".to_string())]);
+        let msg = lint(root).iter().find(|f| f["code"] == "PINNED_PAGE_TOO_LONG").unwrap()["message"].as_str().unwrap().to_string();
+        assert_eq!(msg, "preferences.md is 1,574 chars, and each session shows only the first 1,500: the rest is cut.");
     }
 
     /// Summaries are cached per page; an edit made outside the app (a new

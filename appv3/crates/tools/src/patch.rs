@@ -593,6 +593,8 @@ pub fn apply_patch(paths: &WorkspacePaths, patch_text: &str) -> Result<(String, 
         }
         metadata.push(json!({"path": fp.path, "hunks": hunks}));
     }
+    // Notes for the agent about memory pages it saved (a page grown into a log).
+    let mut memory_notes: Vec<String> = vec![];
     for p in &touched {
         if is_memory_path(p) {
             if crate::read::ext_of(p) != ".md" {
@@ -601,6 +603,12 @@ pub fn apply_patch(paths: &WorkspacePaths, patch_text: &str) -> Result<(String, 
             if let Some(Some(v)) = virt.get(p) {
                 if v.content.len() > MAX_MEMORY_PAGE_BYTES {
                     return Err(verr(format!("Memory page exceeds maximum size of 256 KiB: {} ({} bytes)", p.file_name().unwrap_or_default().to_string_lossy(), v.content.len())));
+                }
+                let changed = original.get(p).and_then(|o| o.as_ref()).is_none_or(|o| o.content != v.content);
+                if let Some(rel) = appv3_memory::page_of(p).filter(|_| changed) {
+                    if let Some(note) = appv3_memory::check_page(&rel, &String::from_utf8_lossy(&v.content)).map_err(verr)? {
+                        memory_notes.push(note);
+                    }
                 }
             }
         }
@@ -685,7 +693,8 @@ pub fn apply_patch(paths: &WorkspacePaths, patch_text: &str) -> Result<(String, 
     tracing::info!("patch_applied files={}", changed.len());
     let summary = changed.iter().map(|p| paths.display_path(p)).collect::<Vec<_>>().join("\n");
     let meta = appv3_core::pyjson::dumps_compact(&json!({"files": metadata}));
-    Ok((format!("@@ openagentd-diff-meta {meta}\nPatch applied successfully. Updated paths:\n{summary}"), changed))
+    let notes: String = memory_notes.iter().map(|n| format!("\n{n}")).collect();
+    Ok((format!("@@ openagentd-diff-meta {meta}\nPatch applied successfully. Updated paths:\n{summary}{notes}"), changed))
 }
 
 pub struct PatchTool;

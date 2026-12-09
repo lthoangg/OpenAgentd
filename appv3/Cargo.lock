@@ -579,6 +579,7 @@ version = "3.67.0"
 dependencies = [
  "anydoc",
  "appv3-core",
+ "appv3-memory",
  "appv3-providers",
  "async-trait",
  "base64 0.23.1",

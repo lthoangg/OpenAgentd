@@ -240,7 +240,8 @@ def scan_db(path: Path, since: str, st: dict) -> None:
         for tcid, content in con.execute(q, chunk):
             text = (content or "").strip()
             name = calls[tcid][2]
-            if text.startswith(REFUSAL_PREFIX):
+            # A tool error reaches the model as "Error: <message>".
+            if text.removeprefix("Error: ").startswith(REFUSAL_PREFIX):
                 st["refused"].append((calls[tcid][1], name, cut(text)))
             elif ERROR_RE.search(text[:300]):
                 first = text.splitlines()[0] if text else ""

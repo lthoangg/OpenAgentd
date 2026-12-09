@@ -52,6 +52,8 @@ import { subscribeLiveClock } from './liveClock'
 import { TeamMemberButton, TeamMemberChip } from './RowLink'
 import { mcpSignInServer } from './mcpSignIn'
 import { McpSignInChips } from './McpSignInChips'
+import { MemoryChips } from './MemoryChips'
+import { memoryRoom, memorySummary, parseMemoryResult } from './memoryResult'
 import { getDiffStats } from './diffUtils'
 import { isFailedResult } from './toolResultStatus'
 import { parseBackgroundStart, parseShellOutcome } from './summary'
@@ -234,6 +236,8 @@ export const ToolCall = memo(function ToolCall({ name, args, done, liveOutput, r
   )
   // An image the agent read opens in the dock.
   const imageRead = useMemo(() => (name === 'read' && done ? parseImageRead(result) : null), [name, done, result])
+  // A memory save says what it saved, with Open page and Undo.
+  const memoryOutcome = useMemo(() => (name === 'memory' && done ? parseMemoryResult(result) : null), [name, done, result])
   // A call refused because its MCP server waits on sign-in offers Sign in here.
   const signInServer = useMemo(() => (name === 'mcp' && done ? mcpSignInServer(result) : null), [name, done, result])
   // Without arguments getToolDisplay returns ``header: null``, and the row
@@ -379,11 +383,13 @@ export const ToolCall = memo(function ToolCall({ name, args, done, liveOutput, r
             : { 'aria-label': `${displayName} (no details)` })}
           data-tool-label={label}
           className="group"
-          // A failed exit code at the right edge, else the time it took. No
-          // icon: the row is words.
+          // A failed exit code at the right edge, a memory save's room on
+          // its page, else the time it took. No icon: the row is words.
           meta={
             shellParsed?.exitCode ? (
               <span className="text-(--color-diff-del-text)">exit {shellParsed.exitCode}</span>
+            ) : memoryOutcome && memoryRoom(memoryOutcome) ? (
+              <span>{memoryRoom(memoryOutcome)}</span>
             ) : elapsedMs !== undefined ? <span>{formatMetaDuration(elapsedMs)}</span> : null
           }
         >
@@ -418,10 +424,15 @@ export const ToolCall = memo(function ToolCall({ name, args, done, liveOutput, r
             </span>
           )}
           {shellStarted && <span className="shrink-0 text-(--color-text-muted)">started · command {shellStarted.number}</span>}
+          {memoryOutcome && (
+            <span className={cn('shrink-0', memoryOutcome.kind === 'refused' ? 'text-(--color-error)' : 'text-(--color-text-muted)')} data-memory-summary="">
+              {memorySummary(memoryOutcome)}
+            </span>
+          )}
           {teamTarget && <TeamMemberChip result={teamTarget} />}
         </ToolRow>
         {teamTarget && <TeamMemberButton result={teamTarget} />}
-        {(previewTarget || planLink || imageRead || teamTarget?.createdWorktree || signInServer || commandOutputNumber !== null) && (
+        {(previewTarget || planLink || imageRead || teamTarget?.createdWorktree || signInServer || commandOutputNumber !== null || (memoryOutcome && memoryOutcome.kind !== 'refused')) && (
           <div className="flex flex-wrap items-center gap-1.5 px-1.5 pb-1">
         {commandOutputNumber !== null && openCommand && (
           <button
@@ -454,6 +465,7 @@ export const ToolCall = memo(function ToolCall({ name, args, done, liveOutput, r
         )}
         {imageRead && <ImageViewChip path={imageRead.path} />}
         {signInServer && <McpSignInChips server={signInServer} />}
+        {memoryOutcome && <MemoryChips outcome={memoryOutcome} toolCallId={toolCallId} />}
         {teamTarget?.createdWorktree && (
           <span
             className="inline-flex max-w-[60%] items-center gap-1 align-middle text-meta text-(--color-text-muted)"

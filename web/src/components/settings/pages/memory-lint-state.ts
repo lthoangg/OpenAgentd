@@ -2,7 +2,7 @@ import type { MemoryFindingItem } from '@/api/client'
 import { defineMachine } from '@/utils/machine'
 
 /**
- * Settings → Memory's Check links (``settings.memory``): whether a check
+ * Settings → Memory's Check pages (``settings.memory``): whether a check
  * runs, and the findings it showed last. A check that runs keeps the last
  * findings on screen until its own arrive; one that fails keeps them too.
  */

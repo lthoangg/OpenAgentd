@@ -137,6 +137,9 @@ pub fn result_rides_inline(tool: &str, content: &str) -> bool {
             let first = first.to_ascii_lowercase();
             ["error:", "[failed", "[error", "[timed out"].iter().any(|p| first.starts_with(p))
         }
+        // `parseMemoryResult`: a closed row says what was saved, with Open
+        // and Undo; a refusal says why. All short.
+        "memory" => true,
         // `parseBackgroundStart`: a closed row says "started · command 3".
         "shell" => text.starts_with("[Started in the background: command "),
         _ => false,
@@ -718,6 +721,8 @@ mod tests {
             ("team", "worker#3 stopped. It sends no report."),
             ("team", crate::queries::questions::PLACEHOLDER_RESULT),
             ("patch", "Error: Could not find scope in src/a.rs"),
+            ("memory", "Saved to preferences.md (412 / 1,500 chars)."),
+            ("memory", "Error: Memory not saved: user.md would be 1,020 chars, and each session shows only the first 1,000."),
             (
                 "shell",
                 "[Started in the background: command 3]\nOutput: /d/sessions/s/commands/3.log\nIts result arrives as a message when it exits. To end it early: kill -- -48211",

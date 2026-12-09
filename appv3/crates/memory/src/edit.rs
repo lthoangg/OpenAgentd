@@ -187,12 +187,23 @@ pub fn apply(root: &Path, page: &str, action: &Action, call_id: &str) -> Result<
     })
 }
 
+fn read_record(root: &Path, call_id: &str) -> Result<Record, MemoryError> {
+    let raw = std::fs::read(record_path(root, call_id)).map_err(|_| MemoryError::NotFound("No memory edit to undo for this call: it was undone already, or is too old.".into()))?;
+    serde_json::from_slice(&raw).map_err(|e| MemoryError::NotFound(format!("Unreadable undo record: {e}")))
+}
+
 /// Undo the agent edit tool call `call_id` made: put the page back as it
-/// was. Refused when the page changed since. Returns the page's path.
-pub fn undo(root: &Path, call_id: &str) -> Result<String, MemoryError> {
+/// was, holding the page's path lock as the `memory` tool does. Refused
+/// when the page changed since. Returns the page's path.
+pub async fn undo(root: &Path, call_id: &str) -> Result<String, MemoryError> {
+    let page = read_record(root, call_id)?.page;
+    let _guard = appv3_core::path_lock(resolve_scope_file(root, &page)?).await;
+    undo_unlocked(root, call_id)
+}
+
+fn undo_unlocked(root: &Path, call_id: &str) -> Result<String, MemoryError> {
     let rec_path = record_path(root, call_id);
-    let raw = std::fs::read(&rec_path).map_err(|_| MemoryError::NotFound("No memory edit to undo for this call.".into()))?;
-    let record: Record = serde_json::from_slice(&raw).map_err(|e| MemoryError::NotFound(format!("Unreadable undo record: {e}")))?;
+    let record = read_record(root, call_id)?;
     let target = resolve_scope_file(root, &record.page)?;
     let now = if target.is_file() { Some(compute_etag(&std::fs::read(&target)?)) } else { None };
     if now != record.after_etag {
@@ -252,13 +263,13 @@ mod tests {
         let abs = root.join("projects/tv.md").display().to_string();
         assert_eq!(apply(&root, &abs, &save("- GameBox on HDMI 1."), "call_2").unwrap(), "Saved to projects/tv.md (1 KB).");
 
-        assert_eq!(undo(&root, "call_1").unwrap(), "preferences.md");
+        assert_eq!(undo_unlocked(&root, "call_1").unwrap(), "preferences.md");
         assert_eq!(std::fs::read_to_string(root.join("preferences.md")).unwrap(), "# User Preferences\n\n- Use Bun.\n");
-        assert!(matches!(undo(&root, "call_1"), Err(MemoryError::NotFound(_))), "one undo per edit");
+        assert!(matches!(undo_unlocked(&root, "call_1"), Err(MemoryError::NotFound(_))), "one undo per edit");
 
         // A page created by the edit is removed by its undo, unless it changed since.
         std::fs::write(root.join("projects/tv.md"), "# TV\n\nedited by hand\n").unwrap();
-        assert!(matches!(undo(&root, "call_2"), Err(MemoryError::PreconditionFailed(_))));
+        assert!(matches!(undo_unlocked(&root, "call_2"), Err(MemoryError::PreconditionFailed(_))));
         assert!(root.join("projects/tv.md").is_file());
     }
 

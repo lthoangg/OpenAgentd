@@ -21,7 +21,7 @@ const mockSaveMutate = mock(savedPage)
 
 const mockDeleteMutate = mock(async () => ({}))
 
-let mockTreeData = {
+let mockTreeData: { pages: import('@/api/client').MemoryPageSummary[] } = {
   pages: [
     { path: 'preferences.md', title: 'Preferences', type: 'general' },
     { path: 'topics/db.md', title: 'Database', type: 'topic' },
@@ -109,6 +109,50 @@ describe('MemorySettingsPage', () => {
     expect(screen.getByText('topics/db.md')).toBeDefined()
     // The list header counts the pages
     expect(screen.getByText('Pages', { selector: 'span' }).textContent).toBe('Pages 2')
+  })
+
+  it('says how full a pinned page is in the list and while it is edited', () => {
+    mockTreeData = {
+      pages: [
+        { path: 'preferences.md', title: 'Preferences', type: 'general', chars: 1574, limit: 1500, bytes: 1575 },
+        { path: 'topics/db.md', title: 'Database', type: 'topic', bytes: 21020 },
+      ],
+    }
+    try {
+      render(<MemorySettingsPage />)
+      const prefsRow = screen.getAllByText('preferences.md').find((el) => el.closest('button'))?.closest('button') as HTMLElement
+      expect(prefsRow.textContent).toContain('1,574 / 1,500')
+      expect(screen.getByText('21 KB')).toBeTruthy()
+      // The editor counts the draft: the page body, without frontmatter.
+      const editor = screen.getByPlaceholderText('Markdown content…')
+      fireEvent.change(editor, { target: { value: `---\ntitle: P\n---\n${'p'.repeat(1501)}` } })
+      expect(document.querySelector('[data-memory-room]')?.textContent).toBe('1,501 / 1,500')
+      expect(screen.getByText(/Each session shows only the first 1,500 characters of this page/)).toBeTruthy()
+      fireEvent.change(editor, { target: { value: 'short' } })
+      expect(screen.queryByText(/Each session shows only the first/)).toBeNull()
+    } finally {
+      mockTreeData = {
+        pages: [
+          { path: 'preferences.md', title: 'Preferences', type: 'general' },
+          { path: 'topics/db.md', title: 'Database', type: 'topic' },
+        ],
+      }
+    }
+  })
+
+  it('opens the page a memory row asked for, not the first one', async () => {
+    const { useSettingsStore } = await import('@/stores/useSettingsStore')
+    mockFiles = {
+      'preferences.md': { path: 'preferences.md', content: '# Preferences\n', etag: '"a"', frontmatter: null },
+      'topics/db.md': { path: 'topics/db.md', content: '# Database\nPostgres\n', etag: '"b"', frontmatter: null },
+    }
+    useSettingsStore.setState({ section: 'memory', selectedName: 'topics/db.md' })
+    try {
+      render(<MemorySettingsPage />)
+      await waitFor(() => expect((screen.getByPlaceholderText('Markdown content…') as HTMLTextAreaElement).value).toBe('# Database\nPostgres\n'))
+    } finally {
+      useSettingsStore.setState({ selectedName: null })
+    }
   })
 
   it('uses the same column as the other pages', () => {
@@ -241,7 +285,7 @@ describe('MemorySettingsPage', () => {
 
   it('runs lint and displays findings banner', async () => {
     render(<MemorySettingsPage />)
-    const lintBtn = screen.getByText('Check links')
+    const lintBtn = screen.getByText('Check pages')
     fireEvent.click(lintBtn)
 
     await waitFor(() => {

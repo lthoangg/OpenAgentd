@@ -9,6 +9,15 @@ export type MemoryPageSummary = {
   path: string
   title: string
   type: string
+  /** Size on disk. */
+  bytes?: number
+  /** Last saved, ISO 8601 (UTC). */
+  updated_at?: string | null
+  /** A pinned page's shown length and the most a session shows; null for others. */
+  chars?: number | null
+  limit?: number | null
+  /** Folders the page is about (`workspaces:` frontmatter). */
+  workspaces?: string[]
 }
 
 export type MemoryTreeResponse = {
@@ -82,5 +91,16 @@ export async function lintMemory(): Promise<MemoryLintReport> {
   const url = `${apiBaseUrl()}/agent/memory/lint`
   const res = await fetch(url, { method: 'POST' })
   if (!res.ok) await parseDetailOrThrow(res, 'POST /agent/memory/lint')
+  return res.json()
+}
+
+/** Puts back the page an agent's `memory` call changed, as it was before. */
+export async function undoMemoryEdit(toolCallId: string): Promise<{ status: string; path: string }> {
+  const res = await fetch(`${apiBaseUrl()}/agent/memory/undo`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ tool_call_id: toolCallId }),
+  })
+  if (!res.ok) await parseDetailOrThrow(res, 'POST /agent/memory/undo')
   return res.json()
 }

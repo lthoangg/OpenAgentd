@@ -20,6 +20,7 @@ import {
   type MemoryFindingItem,
 } from '@/api/client'
 import { useToastStore } from '@/stores/useToastStore'
+import { useSettingsStore } from '@/stores/useSettingsStore'
 import { Button } from '@/components/ui/button'
 import { Dropdown, DropdownItem } from '@/components/ui/menu/dropdown'
 import { Input } from '@/components/ui/input'
@@ -54,6 +55,7 @@ import {
   type MemoryDialogEvent,
 } from './memory-dialog-state'
 import { isLinting, lintFindings as lintFindingsOf, memoryLintStep, NO_MEMORY_LINT } from './memory-lint-state'
+import { PINNED_LIMITS, pageRoom, shownChars } from './memory-room'
 
 /** The phone editor's formatting bar: text it wraps the selection in. */
 const MARKDOWN_TOOLS = [
@@ -110,12 +112,26 @@ export function MemorySettingsPage() {
   const saveMut = useSaveMemoryFileMutation()
   const deleteMut = useDeleteMemoryFileMutation()
 
-  // Automatically select first page if none selected
+  // A page opened from the transcript (a memory row's Open page) is the
+  // one to show; asking first when the open one has unsaved edits.
+  const requestedPath = useSettingsStore((s) => (s.section === 'memory' ? s.selectedName : null))
+  const handledRequest = useRef<string | null>(null)
+  const requestListed = Boolean(requestedPath && treeData?.pages.some((p) => p.path === requestedPath))
   useEffect(() => {
-    if (!selectedPath && treeData?.pages && treeData.pages.length > 0) {
+    if (!requestedPath || !requestListed || handledRequest.current === requestedPath) return
+    handledRequest.current = requestedPath
+    openPage(requestedPath)
+    if (isPhone && !isDirty) setPhoneEditing(true)
+    // Only a new request opens a page; openPage changes every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [requestedPath, requestListed])
+
+  // Automatically select the first page if none is selected or requested.
+  useEffect(() => {
+    if (!selectedPath && !requestListed && treeData?.pages && treeData.pages.length > 0) {
       setSelectedPath(treeData.pages[0].path)
     }
-  }, [selectedPath, treeData])
+  }, [selectedPath, requestListed, treeData])
 
   // The draft follows the loaded page until it is edited: a refetch (the
   // agent saved the page, the window regained focus) must never replace
@@ -134,6 +150,15 @@ export function MemorySettingsPage() {
   // Only a loaded page can be dirty: while a page loads or fails to load the
   // editor holds no content of its own, so Save must never write it back.
   const isDirty = fileData ? draftContent !== fileData.content : false
+  // A pinned page's room, counted as the draft is typed.
+  const limit = selectedPath ? PINNED_LIMITS[selectedPath] ?? null : null
+  const shown = limit !== null && fileData ? shownChars(draftContent) : 0
+  // Said in the editor, wide or full screen, while a pinned page is too long.
+  const roomWarning = limit !== null && shown > limit && (
+    <p role="status" className="border-b border-(--color-border-subtle) px-4 py-2 text-xs text-(--color-error)">
+      Each session shows only the first {limit.toLocaleString('en-US')} characters of this page; the rest is cut. Shorten or merge lines.
+    </p>
+  )
 
   /** Opens another page, asking first when the open one has unsaved edits. */
   const openPage = (path: string) => {
@@ -235,7 +260,7 @@ export function MemorySettingsPage() {
       const report = await lintMemory()
       sendLint({ type: 'checked', findings: report.findings })
     } catch (err) {
-      push(failureToast("Couldn't check links", err))
+      push(failureToast("Couldn't check the pages", err))
       sendLint({ type: 'check_failed' })
     }
   }
@@ -248,7 +273,7 @@ export function MemorySettingsPage() {
       draft={draft}
       actions={
         <Button variant="secondary" size="sm" onClick={handleRunLint} pending={linting}>
-          {linting ? 'Checking…' : 'Check links'}
+          {linting ? 'Checking…' : 'Check pages'}
         </Button>
       }
     >
@@ -342,7 +367,15 @@ export function MemorySettingsPage() {
                       )}
                       aria-hidden="true"
                     />
-                    <span className="truncate font-mono text-meta">{p.path}</span>
+                    <span className="min-w-0 flex-1 truncate font-mono text-meta">{p.path}</span>
+                    {(() => {
+                      const room = pageRoom(p)
+                      return room && (
+                        <span className={cn('shrink-0 font-mono text-meta tabular-nums', room.over ? 'text-(--color-error)' : 'text-(--color-text-muted)')}>
+                          {room.label}
+                        </span>
+                      )
+                    })()}
                   </button>
                 )
               })
@@ -369,6 +402,11 @@ export function MemorySettingsPage() {
                       Unsaved
                     </span>
                   )}
+                  {limit !== null && (
+                    <span className={cn('hidden font-mono text-meta tabular-nums sm:inline', shown > limit ? 'text-(--color-error)' : 'text-(--color-text-muted)')} data-memory-room="">
+                      {shown.toLocaleString('en-US')} / {limit.toLocaleString('en-US')}
+                    </span>
+                  )}
                 </div>
                 <div className="flex items-center gap-1.5">
                   <Dropdown
@@ -384,6 +422,7 @@ export function MemorySettingsPage() {
                   </Dropdown>
                 </div>
               </div>
+              {!isPhone && roomWarning}
               <div className="relative flex min-h-0 flex-1 flex-col">
                 {fileLoading ? (
                   <div className="space-y-2 p-4" role="status" aria-label="Loading page">
@@ -443,6 +482,7 @@ export function MemorySettingsPage() {
               </Button>
             )}
           />
+          {roomWarning}
           <div className="relative flex min-h-0 flex-1 flex-col">
             <textarea
               ref={editorRef}

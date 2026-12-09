@@ -17,6 +17,7 @@ pub fn router() -> Router<AppState> {
         .route("/memory/file", get(get_file).put(put_file).delete(delete_file))
         .route("/memory/search", get(search))
         .route("/memory/lint", post(lint))
+        .route("/memory/undo", post(undo))
 }
 
 fn mem_err(e: mem::MemoryError) -> ApiError {
@@ -48,7 +49,19 @@ async fn tree() -> Response {
     let pages = blocking(|| mem::list_pages(&root())).await;
     let pages: Vec<Value> = pages
         .into_iter()
-        .map(|p| json!({"path": p.get("path").cloned().unwrap_or(Value::Null), "title": p.get("title").cloned().unwrap_or(Value::Null), "type": p.get("type").cloned().unwrap_or(json!("general"))}))
+        .map(|p| {
+            let field = |k: &str| p.get(k).cloned().unwrap_or(Value::Null);
+            json!({
+                "path": field("path"),
+                "title": field("title"),
+                "type": p.get("type").cloned().unwrap_or(json!("general")),
+                "bytes": field("bytes"),
+                "updated_at": field("updated_at"),
+                "chars": field("chars"),
+                "limit": field("limit"),
+                "workspaces": p.get("workspaces").cloned().unwrap_or(json!([])),
+            })
+        })
         .collect();
     json(json!({"pages": pages}))
 }
@@ -98,4 +111,25 @@ async fn lint() -> Response {
     let findings: Vec<Value> =
         blocking(|| mem::lint(&root())).await.into_iter().map(|f| json!({"code": f.get("code"), "path": f.get("path"), "message": f.get("message")})).collect();
     json(json!({"findings": findings}))
+}
+
+/// Put back the page a `memory` tool call changed (`{"tool_call_id"}`), as
+/// it was before the call. 404: no such edit, or already undone; 412: the
+/// page changed since.
+async fn undo(body: Bytes) -> ApiResult<Response> {
+    let b = body_value(&body)?;
+    let call_id = match b.get("tool_call_id") {
+        Some(Value::String(s)) if !s.is_empty() => s.clone(),
+        None => return Err(crate::error::missing(&["body", "tool_call_id"], b.clone())),
+        Some(o) => {
+            return Err(ApiError::validation(vec![crate::error::verr(
+                "string_type",
+                &crate::error::loc(&["body", "tool_call_id"]),
+                "Input should be a non-empty string",
+                o.clone(),
+            )]))
+        }
+    };
+    let path = mem::edit::undo(&root(), &call_id).await.map_err(mem_err)?;
+    Ok(json(json!({"status": "undone", "path": path})))
 }

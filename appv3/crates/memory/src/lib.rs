@@ -733,7 +733,20 @@ pub fn list_pages(root: &Path) -> Vec<Value> {
         if title.is_empty() {
             title = p.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
         }
-        out.push(json!({"path": rel, "title": title, "type": fm.map(|f| f.kind).unwrap_or_else(general)}));
+        let meta = std::fs::metadata(&p).ok();
+        let updated_at = meta.as_ref().and_then(|m| m.modified().ok()).map(|t| chrono::DateTime::<chrono::Utc>::from(t).to_rfc3339_opts(chrono::SecondsFormat::Secs, true));
+        let workspaces = fm.as_ref().map(|f| f.workspaces.clone()).unwrap_or_default();
+        out.push(json!({
+            "path": rel,
+            "title": title,
+            "type": fm.map(|f| f.kind).unwrap_or_else(general),
+            "bytes": meta.map(|m| m.len()).unwrap_or(0),
+            "updated_at": updated_at,
+            // How much of a pinned page each session is shown, and of what.
+            "chars": pinned_limit(&rel).map(|_| shown_chars(&raw)),
+            "limit": pinned_limit(&rel),
+            "workspaces": workspaces,
+        }));
     }
     out
 }

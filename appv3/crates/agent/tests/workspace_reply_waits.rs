@@ -68,6 +68,10 @@ impl Pair {
     }
 
     async fn turn_ends(&self, ws: &str, sid: &str) {
+        // A reply's row is saved before its session starts
+        // (`deliver_agent_message`), so A can be seen replied-to a moment
+        // before it is live.
+        common::wait_until("the session to be live", || manager::find_live_session(ws, Some(sid)).is_some()).await;
         let s = manager::find_live_session(ws, Some(sid)).expect("live session");
         tokio::time::timeout(Duration::from_secs(20), s.wait_turn_finished()).await.expect("the turn finishes");
     }

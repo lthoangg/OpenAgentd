@@ -77,7 +77,11 @@ impl AgentSession {
             store().init_turn(&sid, true);
         }
         if !sid.is_empty() && self.parent_session_id.is_none() {
-            let starts = self.turn_floor.lock().unwrap().as_ref().is_none_or(|(s, _)| *s != sid);
+            // A new run always takes its own floor: a turn that paused on a
+            // question closed by a Stop, a dismiss or a new message never
+            // reached `close_turn`, so its floor is still here. Turns that go
+            // on with the run (a resume, queued rows) keep it.
+            let starts = opts.origin.starts_run() || self.turn_floor.lock().unwrap().as_ref().is_none_or(|(s, _)| *s != sid);
             if starts {
                 match db::last_assistant_seq(&self.pool, &sid).await {
                     Ok(seq) => *self.turn_floor.lock().unwrap() = Some((sid.clone(), seq)),

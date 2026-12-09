@@ -142,7 +142,8 @@ pub struct AgentSession {
     /// The session and the `seq` of its newest assistant row when the turn
     /// now running began: prompts after it started or steered this turn (see
     /// [`AgentSession::turn_is_quiet`]). Kept across queued activations and
-    /// question resumes, cleared when the turn closes.
+    /// question resumes, replaced when a new run starts, cleared when the
+    /// turn closes.
     turn_floor: Mutex<Option<(String, i64)>>,
     /// `<openagentd_memory>` as of this session's first turn. Frozen so the
     /// system prompt stays byte-identical across turns (prefix caching);

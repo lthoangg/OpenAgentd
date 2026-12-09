@@ -130,6 +130,59 @@ async fn an_agent_only_turn_is_quiet_and_the_users_own_turn_notifies() {
     assert!(appv3_db::get_pending_question(&pool, &sid).await.unwrap().is_some());
 }
 
+/// The user's turn pauses on a question that is then dismissed, so it never
+/// closes; the next run starts with a request from another agent. Where
+/// that run's prompts begin is its own: the user's earlier prompt does not
+/// make it the user's turn.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_run_after_a_dismissed_question_counts_only_its_own_prompts() {
+    let root = tempfile::tempdir().unwrap();
+    setup_env(root.path());
+    let pool = appv3_db::create_pool(root.path().join("oad.db")).await.unwrap();
+    let ws = root.path().join("infra");
+    std::fs::create_dir_all(&ws).unwrap();
+    let ws = ws.display().to_string();
+
+    let sender = appv3_db::create_session(&pool, appv3_db::NewSession { workspace: "/r/app".into(), title: Some("Orders API".into()), ..Default::default() }).await.unwrap();
+    let sid = uuid::Uuid::now_v7();
+    appv3_db::create_session(&pool, appv3_db::NewSession { id: Some(sid), workspace: ws.clone(), title: Some("Orders table".into()), ..Default::default() }).await.unwrap();
+    appv3_db::set_sent_from_session(&pool, &sid.to_string(), &sender.id).await.unwrap();
+    let sid = sid.to_string();
+
+    let ask = r#"{"questions":[{"question":"Which region?","header":"Region"}]}"#;
+    let provider: Arc<dyn LlmProvider> = Arc::new(MockProvider::new(vec![MockProvider::tool_call("q1", "ask_user", ask), MockProvider::text("Queue created.")]));
+    let p2 = provider.clone();
+    let factory: ProviderFactory = Arc::new(move |_, _| Ok(p2.clone()));
+    let ask_user = AskUserTool { session_id: sid.clone(), pool: pool.clone(), agent_name: "code".into() };
+    let agent = Agent::new(provider.clone(), "code", "You are a test agent.", vec![Arc::new(ask_user) as appv3_tools::ToolRef], Some("mock:mock".into()));
+    let session = AgentSession::new(agent, None, Some(ws.clone()), pool.clone(), factory, None);
+    let mut global = broadcaster::broadcaster().attach();
+
+    session.handle_user_message(UserMessage { content: "Which region should it use?".into(), session_id: sid.clone(), origin: "user".into(), ..Default::default() }).await.unwrap();
+    session.wait_turn_finished().await;
+    assert_eq!(session.state(), "waiting_input");
+    let question = appv3_db::get_pending_question(&pool, &sid).await.unwrap().expect("the question is open");
+    session.handle_question_dismiss(&question.id, "dismissed").await.unwrap();
+    while let Ok(Some(_)) = tokio::time::timeout(Duration::from_millis(100), global.next()).await {}
+
+    let mut extra = serde_json::Map::new();
+    extra.insert("sent_from".into(), json!({"session_id": appv3_db::codec::api_uuid(&sender.id), "workspace": "/r/app", "workspace_name": "app", "reply": false, "hops": 1}));
+    session
+        .handle_user_message(UserMessage {
+            content: "Create the orders queue.".into(),
+            session_id: sid.clone(),
+            origin: "workspace".into(),
+            extra: Some(extra),
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+    session.wait_turn_finished().await;
+    let (completed, notified) = turn_end(&mut global, &sid).await;
+    assert_eq!(completed["quiet"], json!(true), "the agent's run read the user's earlier prompt as its own: {completed}");
+    assert!(!notified, "an agent-only turn sends no Done");
+}
+
 /// A Plan-mode session another agent messaged: its plan submit opens no
 /// review the user would have to answer, and the plan reaches the sender
 /// in the reply.

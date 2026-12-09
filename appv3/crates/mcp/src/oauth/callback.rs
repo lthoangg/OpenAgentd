@@ -232,11 +232,22 @@ pub(super) struct CodeResult {
 }
 
 pub(super) struct Loopback {
-    listener: Mutex<Option<std::net::TcpListener>>,
+    /// Held across the wait (a tokio lock), so a wait that is dropped
+    /// mid-way, as the loser of a race with a pasted address, leaves the
+    /// listener in place for the next one.
+    state: tokio::sync::Mutex<Callback>,
     pub redirect_uri: String,
-    /// v2 keeps the first callback's result and `done` event set, so a
-    /// second authorization on the same connection re-reads it at once.
-    last: Mutex<Option<Result<CodeResult, McpError>>>,
+}
+
+/// Where the loopback callback stands.
+enum Callback {
+    /// Bound outside a runtime; it becomes a tokio listener on the first wait.
+    Bound(std::net::TcpListener),
+    Listening(tokio::net::TcpListener),
+    /// v2 keeps the first callback's result (or the timeout) and its `done`
+    /// event set, so a second authorization on the same connection re-reads
+    /// it at once.
+    Done(Result<CodeResult, McpError>),
 }
 
 impl Loopback {
@@ -244,25 +255,35 @@ impl Loopback {
         let l = std::net::TcpListener::bind(("127.0.0.1", 0)).map_err(|e| McpError::Transport("OSError", e.to_string()))?;
         let port = l.local_addr().map_err(|e| McpError::Transport("OSError", e.to_string()))?.port();
         let _ = l.set_nonblocking(true);
-        Ok(Loopback { listener: Mutex::new(Some(l)), redirect_uri: format!("http://localhost:{port}{CALLBACK_PATH}"), last: Mutex::new(None) })
+        Ok(Loopback { state: tokio::sync::Mutex::new(Callback::Bound(l)), redirect_uri: format!("http://localhost:{port}{CALLBACK_PATH}") })
     }
 
     pub async fn wait(&self) -> Result<CodeResult, McpError> {
-        let timeout = || McpError::Transport("TimeoutError", "Timed out waiting for OAuth callback.".into());
-        let taken = self.listener.lock().unwrap().take();
-        let Some(std_l) = taken else { return self.last.lock().unwrap().clone().unwrap_or_else(|| Err(timeout())) };
-        let listener = tokio::net::TcpListener::from_std(std_l).map_err(|e| McpError::Transport("OSError", e.to_string()))?;
-        match tokio::time::timeout(Duration::from_secs(300), serve_callback(listener)).await {
-            Ok(r) => {
-                *self.last.lock().unwrap() = Some(r.clone());
-                r
-            }
-            Err(_) => Err(timeout()),
+        let mut state = self.state.lock().await;
+        if matches!(*state, Callback::Bound(_)) {
+            *state = match std::mem::replace(&mut *state, Callback::Done(Err(timeout()))) {
+                Callback::Bound(l) => match tokio::net::TcpListener::from_std(l) {
+                    Ok(l) => Callback::Listening(l),
+                    Err(e) => Callback::Done(Err(McpError::Transport("OSError", e.to_string()))),
+                },
+                other => other,
+            };
         }
+        let result = match &*state {
+            Callback::Listening(listener) => tokio::time::timeout(Duration::from_secs(300), serve_callback(listener)).await.unwrap_or_else(|_| Err(timeout())),
+            Callback::Done(r) => return r.clone(),
+            Callback::Bound(_) => unreachable!("a bound listener is made a tokio one above"),
+        };
+        *state = Callback::Done(result.clone());
+        result
     }
 }
 
-async fn serve_callback(listener: tokio::net::TcpListener) -> Result<CodeResult, McpError> {
+fn timeout() -> McpError {
+    McpError::Transport("TimeoutError", "Timed out waiting for OAuth callback.".into())
+}
+
+async fn serve_callback(listener: &tokio::net::TcpListener) -> Result<CodeResult, McpError> {
     use appv3_providers::plugin::write_response;
     loop {
         let Ok((mut sock, _)) = listener.accept().await else { continue };

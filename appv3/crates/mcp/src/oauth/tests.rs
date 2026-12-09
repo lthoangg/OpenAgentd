@@ -130,3 +130,30 @@ async fn a_replaced_flow_waits_for_nothing() {
     assert_eq!(finish_client_oauth("state-replaced", "the-code", None), Err(FinishError::Unknown));
     assert!(waiting.wait().await.err().expect("cancelled").to_string().contains("was cancelled"));
 }
+
+/// Send the browser's redirect to a loopback listener.
+async fn browser_returns(redirect_uri: &str, query: &str) {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let addr = redirect_uri.trim_start_matches("http://").split('/').next().unwrap().replace("localhost", "127.0.0.1");
+    let mut sock = tokio::net::TcpStream::connect(addr).await.unwrap();
+    sock.write_all(format!("GET {CALLBACK_PATH}?{query} HTTP/1.1\r\nHost: localhost\r\n\r\n").as_bytes()).await.unwrap();
+    let mut answer = Vec::new();
+    let _ = sock.read_to_end(&mut answer).await;
+}
+
+/// A pasted address can win the race with the browser (`authorize`); the
+/// loopback wait it beat is dropped, and the listener must still answer
+/// the next authorization on that connection.
+#[tokio::test]
+async fn a_loopback_wait_that_lost_a_race_keeps_listening() {
+    let callback = Loopback::bind().unwrap();
+    tokio::select! {
+        _ = callback.wait() => panic!("nothing came back yet"),
+        _ = std::future::ready(()) => {}
+    }
+    let (got, ()) = tokio::join!(tokio::time::timeout(std::time::Duration::from_secs(5), callback.wait()), browser_returns(&callback.redirect_uri, "code=the-code&state=s1"),);
+    let got = got.expect("the listener answered").expect("a code");
+    assert_eq!((got.code.as_str(), got.state.as_deref()), ("the-code", Some("s1")));
+    // A second authorization on the connection reads the same result.
+    assert_eq!(callback.wait().await.unwrap().code, "the-code");
+}

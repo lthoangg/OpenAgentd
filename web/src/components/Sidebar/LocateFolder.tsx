@@ -8,7 +8,7 @@
  */
 import { useCallback, useState } from 'react'
 import type { CodingWorkspaceTreeRepository, WorkspaceRelocateResponse } from '@/api/types'
-import { RelocateWorkspaceDialog } from '@/components/LazyRelocateWorkspaceDialog'
+import { RelocateWorkspaceDialog } from '@/components/relocate/LazyRelocateWorkspaceDialog'
 import { useToastStore } from '@/stores/useToastStore'
 import { renameSavedWorkspace, workspaceLabel } from '@/utils/workspace'
 import { pickWorkspaceDirectory, shouldUseServerWorkspaceBrowser } from './browser'

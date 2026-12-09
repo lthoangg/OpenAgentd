@@ -410,6 +410,9 @@ async fn page(ctx: &ToolContext, ws: &str, target: Option<Target>, command: Valu
             let view = page_view(&entry, None, None, None, AFTER_ACTION_WAIT).await;
             return Err(ToolError::exec(with_view(why, view, "")));
         }
+        // The page that counted as connected (it polled moments ago) is
+        // gone: say why nothing loads it, as when none had connected.
+        Err(AgentError::NotConnected) => return Err(ToolError::exec(not_connected(&[entry], timeout))),
         Err(e) => return Err(ToolError::exec(e.to_string())),
     };
     let text = step_text(&action, &result);
@@ -653,6 +656,29 @@ pub(super) mod tests {
         assert!(start.elapsed() >= Duration::from_millis(90));
         let ws = crate::manager::validate_workspace(&dir.path().to_string_lossy(), true).unwrap();
         global().close(&global().list(Some(&ws)).pop().unwrap().id);
+    }
+
+    /// A page that polled a moment ago counts as connected, yet its window
+    /// has closed: the agent is told why nothing loads it, not to retry or
+    /// open it again (drive's `preview` phone run, after another journey
+    /// used the workspace's file listener).
+    #[tokio::test(start_paused = true)]
+    async fn a_page_that_just_went_away_is_reported_as_not_connected() {
+        let _clients = crate::broadcaster::TEST_CLIENTS_LOCK.lock().await;
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("gone.html"), "<html></html>").unwrap();
+        let c = ctx(dir.path());
+        text(PreviewTool.run(&c, json!({"action": "open", "path": "gone.html"})).await);
+        let ws = crate::manager::validate_workspace(&dir.path().to_string_lossy(), true).unwrap();
+        let entry = global().list(Some(&ws)).pop().unwrap();
+        let _window = crate::broadcaster::broadcaster().attach();
+        // One last poll, then the window closes.
+        let (_stop, rx) = tokio::sync::watch::channel(false);
+        assert!(entry.agent.next(Duration::ZERO, rx).await.is_none());
+        assert!(entry.agent.connected());
+        let err = run_with(&c, json!({"action": "click", "selector": "button"}), Duration::from_secs(1)).await.unwrap_err().to_string();
+        assert!(err.starts_with("The page did not connect within") && err.contains("opening it again does not help"), "{err}");
+        global().close(&entry.id);
     }
 
     /// Logs: an agent's pages failed whenever its session was not on screen,

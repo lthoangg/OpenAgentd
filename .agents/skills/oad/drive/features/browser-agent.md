@@ -33,6 +33,6 @@ Local pages only: a dev server on this computer or a workspace file.
 - Every workspace file is served by one listener, and a page whose window
   closed still counts as loaded until its last long poll ends and 10 s pass
   (up to 35 s). A journey on the demo's files right after a desktop run
-  would send its commands to that closed page ("did not pick up"), so this
+  would send its commands to that closed page ("did not connect"), so this
   journey serves its page from a dev server of its own (`node:http`), on a
   listener nothing else uses.

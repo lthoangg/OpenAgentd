@@ -38,11 +38,10 @@ app keeps loaded while no tab shows it.
   instead of a click.
 - The hidden copy starts 1.5 s after the server lists the page; the script's
   first page action waits up to 8 s for it.
-- The phone run's step 4 is timing-dependent (failed 2 of 5 runs on
-  2026-11-23): when the phone's page polled less than `STALE_AFTER` (10 s)
-  before the reload, the server still counts it connected and the agent gets
-  "did not pick up the command … call preview with action 'open'" instead of
-  "did not connect". The page is gone either way; only the wording differs.
+- A page whose window closed moments ago still counts as connected for
+  `STALE_AFTER` (10 s). A command nobody polls for in that time is reported as
+  "did not connect", like a page that never loaded, so the phone run's step 4
+  passes whatever journey used the demo's file listener before it.
 - Any desktop-width window on the drive's web port counts as a page loader,
   even one outside the run (for example a Preview tab in your own desktop
   app still showing `localhost:5191`). The phone's `open` then waits 8 s for

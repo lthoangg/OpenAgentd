@@ -43,11 +43,11 @@ pub struct AgentReply {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AgentError {
-    /// No page has polled recently (nothing has loaded this preview yet, or
-    /// the page was closed).
+    /// No page is there to run it: none has polled recently (nothing has
+    /// loaded this preview yet, or the page was closed), or the command
+    /// waited and no page polled at all (the page that polled a moment ago
+    /// has gone).
     NotConnected,
-    /// The command waited in the queue without a page taking it.
-    NotPickedUp,
     /// The page took the command but did not answer (it may have navigated).
     NoAnswer,
     /// The page answered with an error.
@@ -60,7 +60,6 @@ impl fmt::Display for AgentError {
             AgentError::NotConnected => f.write_str(
                 "The page is not connected yet. It loads in an OpenAgentd window (the Preview tab, or a hidden copy while the tab is closed). Retry in a moment; if it keeps failing, check that the page loads (preview action 'logs').",
             ),
-            AgentError::NotPickedUp => f.write_str("The page did not pick up the command. It may be closed or still loading; try again or call preview with action 'open'."),
             AgentError::NoAnswer => f.write_str("The page did not answer, probably because it navigated or reloaded. call preview with action 'snapshot' to see the current page."),
             AgentError::Page(m) => f.write_str(m),
         }
@@ -112,7 +111,7 @@ struct Pending<'a> {
 impl Pending<'_> {
     /// Takes the command back and tells whether a page had taken it, in one
     /// critical section: a page cannot take it between the answer and the
-    /// withdrawal, so `NotPickedUp` always means the page never ran it.
+    /// withdrawal, so `false` always means no page ran it.
     fn withdraw(&self) -> bool {
         let mut s = self.channel.lock();
         s.waiting.remove(&self.id);
@@ -248,7 +247,11 @@ impl AgentChannel {
         self.notify.notify_one();
         match tokio::time::timeout(timeout, rx).await {
             Ok(Ok(result)) => result.map_err(AgentError::Page),
-            _ => Err(if pending.withdraw() { AgentError::NoAnswer } else { AgentError::NotPickedUp }),
+            // A poll takes any queued command the moment it starts, so one
+            // that nobody took means no page polled while it waited: the page
+            // that counted as connected (it polled under `STALE_AFTER` ago)
+            // has gone.
+            _ => Err(if pending.withdraw() { AgentError::NoAnswer } else { AgentError::NotConnected }),
         }
     }
 }
@@ -360,8 +363,10 @@ mod tests {
         assert_eq!(ch.run(json!({"action": "click"}), Duration::from_secs(5)).await, Err(AgentError::Page("No element e9.".into())));
         assert_eq!(ch.run(json!({"action": "click"}), Duration::from_millis(200)).await, Err(AgentError::NoAnswer));
         page.await.unwrap();
-        // Recently polled, but nobody takes it.
-        assert_eq!(ch.run(json!({"action": "click"}), Duration::from_millis(100)).await, Err(AgentError::NotPickedUp));
+        // It polled a moment ago, so it counts as connected, but it is gone:
+        // nothing polls while the command waits.
+        assert!(ch.connected());
+        assert_eq!(ch.run(json!({"action": "click"}), Duration::from_millis(100)).await, Err(AgentError::NotConnected));
         assert!(ch.lock().queue.is_empty() && ch.lock().waiting.is_empty() && ch.lock().taken.is_empty());
     }
 
@@ -423,7 +428,7 @@ mod tests {
     }
 
     /// How a timeout is reported matches what the page could do: after
-    /// `NotPickedUp` the page can no longer get the command (so a retry does
+    /// `NotConnected` the page can no longer get the command (so a retry does
     /// not run it twice); `NoAnswer` only for a command the page took.
     #[tokio::test(start_paused = true)]
     async fn a_timed_out_command_is_reported_by_whether_the_page_took_it() {
@@ -435,8 +440,8 @@ mod tests {
         };
 
         let caller = send(&ch);
-        assert_eq!(caller.await.unwrap(), Err(AgentError::NotPickedUp));
-        assert!(ch.take().is_none(), "a command reported as not picked up was still handed out");
+        assert_eq!(caller.await.unwrap(), Err(AgentError::NotConnected));
+        assert!(ch.take().is_none(), "a command reported as not connected was still handed out");
 
         let caller = send(&ch);
         while ch.lock().waiting.is_empty() {

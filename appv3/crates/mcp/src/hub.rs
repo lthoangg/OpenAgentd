@@ -19,7 +19,7 @@
 //! and in a turn nobody attends it is refused.
 
 use crate::tool::McpTool;
-use crate::{project, McpManager, RunnerState, ServerStatus};
+use crate::{project, McpManager, RunnerState, ServerState, ServerStatus};
 use appv3_agent::plugins::{extra_tools, ExtraTool};
 use appv3_tools::args::Args;
 use appv3_tools::{Tool, ToolContext, ToolError, ToolOutput, ToolResult};
@@ -139,12 +139,12 @@ fn rank(query: &str, server: Option<&str>, tools: &[Found], limit: usize) -> Vec
 }
 
 fn state_note(st: &ServerStatus) -> String {
-    match st.state.as_str() {
-        "stopped" if !st.enabled => "disabled".into(),
-        "auth_required" => appv3_core::MCP_SIGN_IN_NOTE.into(),
-        "error" => "failed to start".into(),
-        "needs_approval" => "from this project, not approved yet: search or call it to ask the user".into(),
-        s => s.into(),
+    match st.state {
+        ServerState::Stopped if !st.enabled => "disabled".into(),
+        ServerState::AuthRequired => appv3_core::MCP_SIGN_IN_NOTE.into(),
+        ServerState::Error => "failed to start".into(),
+        ServerState::NeedsApproval => "from this project, not approved yet: search or call it to ask the user".into(),
+        s => s.as_str().into(),
     }
 }
 
@@ -272,7 +272,7 @@ impl McpHubTool {
                     name,
                     transport: String::new(),
                     enabled: true,
-                    state: "needs_approval".into(),
+                    state: ServerState::NeedsApproval,
                     error: None,
                     tool_names: vec![],
                     started_at: None,
@@ -294,7 +294,7 @@ impl McpHubTool {
                 format!("MCP server '{server}' is not configured. Servers: {}.", names.join(", "))
             }));
         };
-        if st.state != "ready" {
+        if st.state != ServerState::Ready {
             let detail = st.error.as_deref().filter(|e| !e.is_empty()).map(|e| format!(": {e}")).unwrap_or_default();
             return Err(ToolError::Execution(format!("MCP server '{server}' is not ready ({}){detail}", state_note(&st))));
         }
@@ -347,7 +347,7 @@ impl McpHubTool {
         let mut out = if hits.is_empty() {
             let mut out = if query.trim().is_empty() { "No MCP tools are available.".to_string() } else { format!("No MCP tools match '{}'.", query.trim()) };
             let mut ready: Vec<String> =
-                statuses.iter().filter(|s| s.state == "ready").map(|s| format!("{} ({} tool{})", s.name, s.tool_names.len(), plural(s.tool_names.len()))).collect();
+                statuses.iter().filter(|s| s.state == ServerState::Ready).map(|s| format!("{} ({} tool{})", s.name, s.tool_names.len(), plural(s.tool_names.len()))).collect();
             for p in &plugins {
                 let n = plugin_tools.iter().filter(|t| t.plugin == *p).count();
                 ready.push(format!("{p} ({n} tool{})", plural(n)));
@@ -364,8 +364,11 @@ impl McpHubTool {
             }
             out
         };
-        let waiting: Vec<String> =
-            statuses.iter().filter(|s| s.enabled && s.state != "ready" && server.is_none_or(|x| x == s.name)).map(|s| format!("{} ({})", s.name, state_note(s))).collect();
+        let waiting: Vec<String> = statuses
+            .iter()
+            .filter(|s| s.enabled && s.state != ServerState::Ready && server.is_none_or(|x| x == s.name))
+            .map(|s| format!("{} ({})", s.name, state_note(s)))
+            .collect();
         if !waiting.is_empty() {
             out.push_str(&format!("\nNot ready: {}.", waiting.join(", ")));
         }

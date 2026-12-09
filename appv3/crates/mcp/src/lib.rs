@@ -29,6 +29,7 @@ use config::{OAuthConfig, ServerConfig};
 use indexmap::IndexMap;
 use serde_json::{json, Value};
 pub(crate) use state::RunnerState;
+pub use state::ServerState;
 use state::{ManagerEvent, ManagerMachine, ManagerState, RunnerEvent, RunnerMachine};
 use std::path::Path;
 use std::sync::{Arc, Mutex, OnceLock, RwLock};
@@ -61,9 +62,9 @@ pub fn set_event_publisher(f: impl Fn(&str, Value) + Send + Sync + 'static) {
     let _ = PUBLISHER.set(Box::new(f));
 }
 
-fn publish_status(name: &str, state: &str) {
+fn publish_status(name: &str, state: ServerState) {
     if let Some(p) = PUBLISHER.get() {
-        p(STATUS_EVENT, json!({"name": name, "state": state}));
+        p(STATUS_EVENT, json!({"name": name, "state": state.as_str()}));
     }
 }
 
@@ -72,8 +73,7 @@ pub struct ServerStatus {
     pub name: String,
     pub transport: String,
     pub enabled: bool,
-    /// `stopped` | `starting` | `ready` | `error` | `auth_required`
-    pub state: String,
+    pub state: ServerState,
     pub error: Option<String>,
     pub tool_names: Vec<String>,
     pub started_at: Option<String>,
@@ -166,7 +166,7 @@ impl Runner {
             name: self.name.clone(),
             transport: self.config.transport().into(),
             enabled: self.config.enabled(),
-            state: self.state().as_str().into(),
+            state: self.state().server_state(),
             error: d.error.clone(),
             tool_names: d.tool_names.clone(),
             started_at: d.started_at.clone(),
@@ -203,7 +203,7 @@ impl Runner {
         *self.tools.lock().unwrap() = tools;
         self.step_locked(RunnerEvent::Ready);
         drop(d);
-        publish_status(&self.name, RunnerState::Ready.as_str());
+        publish_status(&self.name, ServerState::Ready);
         true
     }
     /// Asks the runner's task to stop; `false` when it is not running (it
@@ -221,7 +221,7 @@ impl Runner {
         let mut d = self.details.lock().unwrap();
         let from = self.state();
         if RunnerMachine::step(&from, &event).is_none() {
-            tracing::debug!("mcp_runner_settle_ignored name={} state={} event={:?}", self.name, from.as_str(), event);
+            tracing::debug!("mcp_runner_settle_ignored name={} state={} event={:?}", self.name, from.server_state(), event);
             return false;
         }
         *self.client.lock().unwrap() = None;
@@ -230,7 +230,7 @@ impl Runner {
         d.tool_names.clear();
         let Some(state) = self.step_locked(event) else { return false };
         drop(d);
-        publish_status(&self.name, state.as_str());
+        publish_status(&self.name, state.server_state());
         true
     }
     /// Waits for the start attempt to end (ready or not); `false` on timeout.
@@ -578,7 +578,7 @@ impl McpManager {
             }
         }
         self.apply_plugin_servers(plugin::wanted_now()).await;
-        let running: Vec<(String, &str)> = self.runners.read().unwrap().iter().map(|(n, r)| (n.clone(), r.state().as_str())).collect();
+        let running: Vec<(String, &str)> = self.runners.read().unwrap().iter().map(|(n, r)| (n.clone(), r.state().server_state().as_str())).collect();
         if !running.is_empty() {
             tracing::info!("mcp_manager_started servers={:?}", running);
         }

@@ -35,11 +35,20 @@ fn rank_scores_names_servers_and_descriptions() {
 }
 
 fn status(name: &str, state: &str, tools: &[&str]) -> ServerStatus {
+    let state_of = |s: &str| match s {
+        "ready" => ServerState::Ready,
+        "auth_required" => ServerState::AuthRequired,
+        "error" => ServerState::Error,
+        "starting" => ServerState::Starting,
+        "needs_approval" => ServerState::NeedsApproval,
+        "stopped" | "disabled" => ServerState::Stopped,
+        other => panic!("no server state {other}"),
+    };
     ServerStatus {
         name: name.into(),
         transport: "stdio".into(),
         enabled: state != "disabled",
-        state: if state == "disabled" { "stopped".into() } else { state.into() },
+        state: state_of(state),
         error: None,
         tool_names: tools.iter().map(|t| format!("{name}_{t}")).collect(),
         started_at: None,

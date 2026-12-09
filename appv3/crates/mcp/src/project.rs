@@ -14,7 +14,7 @@
 
 use crate::config::{self as cfgmod, McpConfig, ServerConfig};
 use crate::tool::McpTool;
-use crate::{publish_status, McpManager, Runner, RunnerState, ServerStatus};
+use crate::{publish_status, McpManager, Runner, RunnerState, ServerState, ServerStatus};
 use appv3_agent::confirm::Proposal;
 use serde_json::{Map, Value};
 use sha2::{Digest, Sha256};
@@ -247,7 +247,7 @@ impl McpManager {
             }
         }
         for (k, _) in &doomed {
-            publish_status(k, "stopped");
+            publish_status(k, ServerState::Stopped);
         }
         let mut started = vec![];
         for (key, project, sc, ok) in desired {
@@ -260,7 +260,7 @@ impl McpManager {
                 self.runners.write().unwrap().insert(key.clone(), Runner::build(&key, &sc, RunnerState::NeedsApproval, None, Some(project)));
             }
             if let Some(st) = self.get_status(&key) {
-                publish_status(&key, &st.state);
+                publish_status(&key, st.state);
             }
             started.push(key);
         }

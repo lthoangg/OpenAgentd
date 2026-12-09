@@ -6,7 +6,7 @@ use crate::util::*;
 use crate::AppState;
 use appv3_mcp::admin::{merge_masked, store_oauth_secrets};
 use appv3_mcp::config::{self as cfgmod, HttpKind, OAuthConfig, ServerConfig};
-use appv3_mcp::{masked_config_body, mcp_manager, oauth, plugin_config_body, AppToolError, ServerStatus};
+use appv3_mcp::{masked_config_body, mcp_manager, oauth, plugin_config_body, AppToolError, ServerState, ServerStatus};
 use axum::extract::{Path as AxPath, State};
 use axum::http::{header, HeaderName, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
@@ -49,7 +49,7 @@ pub(super) fn internal(e: impl std::fmt::Display) -> ApiError {
 pub(super) fn status_json(st: &ServerStatus, cfg: Option<&ServerConfig>) -> Value {
     let config = if st.plugin.is_some() || st.project.is_some() { plugin_config_body(cfg) } else { masked_config_body(cfg) };
     let mut v = json!({
-        "name": st.name, "transport": st.transport, "enabled": st.enabled, "state": st.state,
+        "name": st.name, "transport": st.transport, "enabled": st.enabled, "state": st.state.as_str(),
         "error": st.error, "tool_names": st.tool_names, "started_at": st.started_at,
         "config": config,
         // Holds a sign-in it can use (or refresh): what "Sign out" forgets.
@@ -320,7 +320,7 @@ async fn connect_oauth(AxPath(name): AxPath<String>) -> ApiResult<Response> {
     if !sc.signs_in_with_oauth() {
         return Err(ApiError::bad_request(format!("MCP server '{name}' does not sign in with OAuth: it is a stdio server, or its Authorization header sets its credentials.")));
     }
-    if mcp_manager().get_status(&name).is_some_and(|s| s.state == "needs_approval") {
+    if mcp_manager().get_status(&name).is_some_and(|s| s.state == ServerState::NeedsApproval) {
         return Err(ApiError::conflict(format!("MCP server '{name}' needs approval before it can sign in.")));
     }
     let gate = oauth::allow_interactive_oauth(&name);
@@ -337,7 +337,7 @@ async fn connect_oauth(AxPath(name): AxPath<String>) -> ApiResult<Response> {
         })
     };
     let st = task.await.map_err(|e| internal(e.to_string()))?.map_err(internal)?;
-    if st.state != "ready" {
+    if st.state != ServerState::Ready {
         return Err(ApiError::conflict(st.error.clone().unwrap_or_else(|| format!("MCP server '{name}' did not connect."))));
     }
     if let Some(cfg) = &user_cfg {

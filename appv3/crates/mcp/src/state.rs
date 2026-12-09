@@ -3,6 +3,38 @@
 
 use appv3_core::machine::Machine;
 
+/// A server's state as the API, SSE, the agent's tools and the CLI read it
+/// (`ServerStatus.state`). Callers match on it, not on its string.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ServerState {
+    Stopped,
+    Starting,
+    Ready,
+    Error,
+    AuthRequired,
+    NeedsApproval,
+}
+
+impl ServerState {
+    /// The wire string (`mcp_server_status` events, `GET /api/mcp/servers`).
+    pub fn as_str(self) -> &'static str {
+        match self {
+            ServerState::Stopped => "stopped",
+            ServerState::Starting => "starting",
+            ServerState::Ready => "ready",
+            ServerState::Error => "error",
+            ServerState::AuthRequired => "auth_required",
+            ServerState::NeedsApproval => "needs_approval",
+        }
+    }
+}
+
+impl std::fmt::Display for ServerState {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
 /// Lifecycle of one runner, which starts at most once (a restart replaces
 /// the runner). `Starting` and `Stopping` are the unsettled states: the
 /// others end the start attempt, and only `Ready` means the server is
@@ -27,17 +59,17 @@ pub(crate) enum RunnerState {
 }
 
 impl RunnerState {
-    /// The `ServerStatus.state` string. A runner on its way down reads as
+    /// What `ServerStatus.state` says. A runner on its way down reads as
     /// `stopped`: the web knows no other word for it, and it is gone from
     /// the lists as soon as the stop is done.
-    pub(crate) fn as_str(self) -> &'static str {
+    pub(crate) fn server_state(self) -> ServerState {
         match self {
-            RunnerState::Stopped | RunnerState::Stopping { .. } => "stopped",
-            RunnerState::Starting => "starting",
-            RunnerState::Ready => "ready",
-            RunnerState::Error => "error",
-            RunnerState::AuthRequired => "auth_required",
-            RunnerState::NeedsApproval => "needs_approval",
+            RunnerState::Stopped | RunnerState::Stopping { .. } => ServerState::Stopped,
+            RunnerState::Starting => ServerState::Starting,
+            RunnerState::Ready => ServerState::Ready,
+            RunnerState::Error => ServerState::Error,
+            RunnerState::AuthRequired => ServerState::AuthRequired,
+            RunnerState::NeedsApproval => ServerState::NeedsApproval,
         }
     }
 

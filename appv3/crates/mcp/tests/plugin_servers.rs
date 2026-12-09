@@ -171,7 +171,7 @@ async fn plugin_servers_run_beside_the_users_and_follow_their_plugin() {
     kernel.start("plugin:broken").await.unwrap();
     m.wait_until_ready(Duration::from_secs(20)).await;
     let broken = m.get_status("broken/srv").unwrap();
-    assert_eq!(broken.state, "error", "{broken:?}");
+    assert_eq!(broken.state.as_str(), "error", "{broken:?}");
     assert!(broken.error.unwrap().contains("No such file or directory: '"), "the missing directory is named");
     kernel.stop("plugin:broken").await;
     assert!(m.get_status("broken/srv").is_none());
@@ -205,7 +205,7 @@ async fn plugin_servers_run_beside_the_users_and_follow_their_plugin() {
     // ── a plugin stops: only its servers go ───────────────────────────────
     kernel.stop("plugin:changelog-tools").await;
     assert_eq!(m.server_names(), ["echoes", "lint/rules"]);
-    assert_eq!((started_at("echoes"), m.get_status("lint/rules").unwrap().state), (echoes_at.clone(), "ready".to_string()), "the user's server was not restarted");
+    assert_eq!((started_at("echoes"), m.get_status("lint/rules").unwrap().state.as_str()), (echoes_at.clone(), "ready"), "the user's server was not restarted");
     // Restarting the module brings its servers back.
     kernel.restart("plugin:changelog-tools").await.unwrap();
     m.wait_until_ready(Duration::from_secs(20)).await;
@@ -218,7 +218,7 @@ async fn plugin_servers_run_beside_the_users_and_follow_their_plugin() {
     m.start().await;
     m.wait_until_ready(Duration::from_secs(20)).await;
     assert_eq!(m.server_names(), ["echoes", "lint/rules", "changelog-tools/github", "changelog-tools/docs"]);
-    assert_eq!(m.get_status("lint/rules").unwrap().state, "ready");
+    assert_eq!(m.get_status("lint/rules").unwrap().state.as_str(), "ready");
 
     // ── nothing of theirs ever reached mcp.json ───────────────────────────
     assert_eq!(std::fs::read_to_string(&mcp_json).unwrap(), on_disk);

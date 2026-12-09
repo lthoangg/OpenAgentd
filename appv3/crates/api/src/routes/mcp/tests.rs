@@ -37,7 +37,7 @@ fn status(plugin: Option<&str>) -> ServerStatus {
         name: "n".into(),
         transport: "stdio".into(),
         enabled: true,
-        state: "ready".into(),
+        state: appv3_mcp::ServerState::Ready,
         error: None,
         tool_names: vec!["n_t".into()],
         started_at: None,

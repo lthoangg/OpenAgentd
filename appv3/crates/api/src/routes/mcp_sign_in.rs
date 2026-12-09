@@ -147,7 +147,7 @@ async fn start(AxPath(name): AxPath<String>, peer: Option<Extension<Peer>>, raw:
             let res = mcp_manager().restart_server(&name, oauth::CLIENT_SIGN_IN_TIMEOUT + Duration::from_secs(30)).await;
             drop(gate);
             let outcome = match res {
-                Ok(st) if st.state == "ready" => {
+                Ok(st) if st.state == appv3_mcp::ServerState::Ready => {
                     if let Some(cfg) = &user_cfg {
                         if let Err(e) = cfgmod::save_config(cfg) {
                             tracing::warn!("mcp_sign_in_save_failed server={} error={}", name, e);

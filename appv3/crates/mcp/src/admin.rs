@@ -9,7 +9,7 @@
 //! not a secret, so it shows as written.
 
 use crate::config::{self as cfgmod, OAuthConfig, ServerConfig};
-use crate::{McpManager, ServerStatus};
+use crate::{McpManager, ServerState, ServerStatus};
 use appv3_agent::confirm::Proposal;
 use indexmap::IndexMap;
 use serde_json::{json, Value};
@@ -174,13 +174,13 @@ fn fingerprint(cfg: Option<&ServerConfig>) -> String {
 // ── the agent's views and proposals ─────────────────────────────────────────
 
 fn state_line(st: &ServerStatus) -> String {
-    let state = if !st.enabled { "disabled".to_string() } else { st.state.clone() };
+    let state = if !st.enabled { "disabled" } else { st.state.as_str() };
     let origin = st.plugin.as_deref().map(|p| format!(", from plugin {p}")).unwrap_or_default();
     let mut line = format!("- {} ({}, {state}{origin})", st.name, st.transport);
     if let Some(e) = st.error.as_deref().filter(|e| !e.is_empty()) {
         line.push_str(&format!(" — error: {e}"));
     }
-    if st.state == "auth_required" {
+    if st.state == ServerState::AuthRequired {
         line.push_str(" — needs sign-in: the user connects it in Settings → Connectors");
     }
     if !st.tool_names.is_empty() {
@@ -360,7 +360,7 @@ fn servers_list_text(m: &McpManager, cfg: Result<cfgmod::McpConfig, String>, vie
                     name: name.clone(),
                     transport: sc.transport().into(),
                     enabled: sc.enabled(),
-                    state: "stopped".into(),
+                    state: ServerState::Stopped,
                     error: None,
                     tool_names: vec![],
                     started_at: None,
@@ -481,9 +481,9 @@ pub fn propose_remove(name: &str) -> Result<Proposal, String> {
 /// What the agent reads about a server after a change.
 pub fn status_sentence(st: &ServerStatus) -> String {
     let n = &st.name;
-    match st.state.as_str() {
+    match st.state {
         _ if !st.enabled => format!("MCP server '{n}' is saved, disabled."),
-        "ready" => {
+        ServerState::Ready => {
             let shown: Vec<&str> = st.tool_names.iter().take(MAX_TOOL_NAMES).map(String::as_str).collect();
             format!(
                 "MCP server '{n}' is ready with {} tool{}{}. Find them with mcp(action='search', server='{n}').",
@@ -492,10 +492,10 @@ pub fn status_sentence(st: &ServerStatus) -> String {
                 if shown.is_empty() { String::new() } else { format!(": {}", shown.join(", ")) }
             )
         }
-        "auth_required" => {
+        ServerState::AuthRequired => {
             format!("MCP server '{n}' is saved but needs sign-in: ask the user to open Settings → Connectors and click Sign in on '{n}'. Its tools appear once they have.")
         }
-        "error" => format!(
+        ServerState::Error => format!(
             "MCP server '{n}' is saved but failed to start: {}. Fix it with action='save', or remove it.",
             st.error.as_deref().filter(|e| !e.is_empty()).unwrap_or("unknown error")
         ),

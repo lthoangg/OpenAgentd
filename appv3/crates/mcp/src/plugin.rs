@@ -14,7 +14,7 @@
 //! names inside a plugin; the manager does not.
 
 use crate::config::ServerConfig;
-use crate::{publish_status, McpManager, Runner, ServerStatus};
+use crate::{publish_status, McpManager, Runner, ServerState, ServerStatus};
 use serde_json::{json, Value};
 use std::sync::Arc;
 
@@ -145,13 +145,13 @@ impl McpManager {
         }
         // The UI refetches its list on these.
         for n in &stop {
-            publish_status(n, "stopped");
+            publish_status(n, ServerState::Stopped);
         }
         for (name, config) in &start {
             let plugin = wanted.iter().find(|w| w.name == *name).map(|w| w.plugin.as_str());
             self.spawn(name, config, plugin);
             if let Some(st) = self.get_status(name) {
-                publish_status(name, &st.state);
+                publish_status(name, st.state);
             }
         }
         tracing::info!("mcp_plugin_servers_synced stopped={:?} started={:?}", stop, start.iter().map(|(n, _)| n.as_str()).collect::<Vec<_>>());

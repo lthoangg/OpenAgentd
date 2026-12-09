@@ -89,7 +89,7 @@ for line in sys.stdin:
     let m = Arc::new(McpManager::default());
     m.spawn_runner("echoes", &cfg.servers["echoes"]);
     m.wait_until_ready(Duration::from_secs(20)).await;
-    assert_eq!(m.get_status("echoes").unwrap().state, "ready");
+    assert_eq!(m.get_status("echoes").unwrap().state.as_str(), "ready");
 
     let (hub, ctx) = plan_hub(&m, d.path());
     use appv3_tools::Tool;
@@ -289,7 +289,7 @@ const RUNNER_EVENTS: [RunnerEvent; 6] =
 #[test]
 fn runner_transitions_follow_the_table() {
     check_table::<RunnerMachine>(&RUNNER_STATES, &RUNNER_EVENTS);
-    assert_eq!(RUNNER_STATES.map(RunnerState::as_str), ["stopped", "starting", "ready", "error", "auth_required", "needs_approval", "stopped", "stopped"]);
+    assert_eq!(RUNNER_STATES.map(|s| s.server_state().as_str()), ["stopped", "starting", "ready", "error", "auth_required", "needs_approval", "stopped", "stopped"]);
     assert_eq!(RUNNER_STATES.map(RunnerState::settled), [true, false, true, true, true, true, false, false]);
 }
 
@@ -392,7 +392,7 @@ async fn a_server_that_cannot_start_settles_as_an_error() {
     m.spawn_runner("broken", &cfg.servers["broken"]);
     m.wait_until_ready(Duration::from_secs(20)).await;
     let st = m.get_status("broken").unwrap();
-    assert_eq!(st.state, "error", "{st:?}");
+    assert_eq!(st.state.as_str(), "error", "{st:?}");
     assert!(st.error.is_some());
     assert_eq!(m.tools_for_server("broken").map(|t| t.len()), Some(0));
 }
@@ -411,11 +411,11 @@ async fn stopping_a_ready_server_leaves_it_stopped_without_tools() {
     m.spawn_runner("w", &cfg.servers["w"]);
     m.wait_until_ready(Duration::from_secs(20)).await;
     let runner = m.runners.read().unwrap().get("w").cloned().unwrap();
-    assert_eq!(m.get_status("w").unwrap().state, "ready");
+    assert_eq!(m.get_status("w").unwrap().state.as_str(), "ready");
 
     McpManager::stop_runner(&runner).await;
     let st = m.get_status("w").unwrap();
-    assert_eq!(st.state, "stopped", "{st:?}");
+    assert_eq!(st.state.as_str(), "stopped", "{st:?}");
     assert!(st.tool_names.is_empty());
     assert_eq!(m.tools_for_server("w").map(|t| t.len()), Some(0));
     assert!(runner.client().is_none());
@@ -505,7 +505,7 @@ async fn an_http_servers_session_outlives_a_restart_of_the_process() {
     let fourth = process().await;
     assert_eq!(seen(), ["tools/list s-2", "initialize s-3", "tools/list s-3"]);
     fourth.stop().await;
-    assert_eq!(process().await.get_status("t-kept-session").unwrap().state, "ready");
+    assert_eq!(process().await.get_status("t-kept-session").unwrap().state.as_str(), "ready");
     assert_eq!(seen(), ["tools/list s-3"]);
 }
 
@@ -516,7 +516,7 @@ async fn an_apps_call_waits_for_a_server_that_is_still_connecting() {
     let cfg = config::parse_config(&json!({"servers": {"t-app-waits": {"url": url}}})).unwrap();
     let m = McpManager { sessions: Arc::new(sessions::SessionStore::at(dir.path().join("mcp-sessions.json"))), ..Default::default() };
     m.spawn_runner("t-app-waits", &cfg.servers["t-app-waits"]);
-    assert_eq!(m.get_status("t-app-waits").unwrap().state, "starting");
+    assert_eq!(m.get_status("t-app-waits").unwrap().state.as_str(), "starting");
     let answer = m.call_app_tool("t-app-waits", "draw", json!({})).await;
     assert!(answer.is_ok(), "{answer:?}");
     m.stop().await;

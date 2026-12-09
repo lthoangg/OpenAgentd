@@ -129,7 +129,7 @@ async fn servers_are_added_changed_and_removed_only_on_apply() {
     assert!(mcp_json(root).contains("\"echoes\"") && !mcp_json(root).contains("s3cret-token"), "{}", mcp_json(root));
     assert!(mcp_json(root).contains("${ECHOES_MCP_ENV_TOKEN}") && mcp_json(root).contains("${ECHOES_MCP_ENV_PATH}"), "{}", mcp_json(root));
     assert_eq!(stored_secret("ECHOES_MCP_ENV_TOKEN").as_deref(), Some("s3cret-token"));
-    assert_eq!(mcp_manager().get_status("echoes").unwrap().state, "ready");
+    assert_eq!(mcp_manager().get_status("echoes").unwrap().state.as_str(), "ready");
 
     // ── the agent's view masks the secret, and the definition is frozen ──
     let servers = run(&hub, &ctx(&sid, "c2", true), json!({"action": "servers"})).await.unwrap();

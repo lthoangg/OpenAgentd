@@ -110,14 +110,14 @@ async fn a_projects_server_runs_after_approval_in_its_workspace_only() {
     assert!(definition.contains("Servers: echoes."), "{definition}");
     let servers = run(&hub, &ctx(&sid, "c1", &app, false), json!({"action": "servers"})).await.unwrap();
     assert!(servers.contains("Servers from this project's .agents/mcp.json") && servers.contains("- echoes (stdio, needs_approval)"), "{servers}");
-    assert_eq!(mcp_manager().get_status(&key).unwrap().state, "needs_approval");
+    assert_eq!(mcp_manager().get_status(&key).unwrap().state.as_str(), "needs_approval");
 
     // ── a turn nobody attends is refused, and starts nothing ─────────────
     let e = run(&hub, &ctx(&sid, "c2", &app, true), json!({"action": "search", "query": "", "server": "echoes"})).await.unwrap_err();
     assert!(e.contains("has not approved it") && e.contains("Nobody is there"), "{e}");
     let e = run(&hub, &ctx(&sid, "c3", &app, true), json!({"action": "call", "server": "echoes", "tool": "echo", "arguments": {"x": "hi"}})).await.unwrap_err();
     assert!(e.contains("has not approved it"), "{e}");
-    assert_eq!(mcp_manager().get_status(&key).unwrap().state, "needs_approval");
+    assert_eq!(mcp_manager().get_status(&key).unwrap().state.as_str(), "needs_approval");
     assert!(appv3_db::get_pending_question(&pool, &sid).await.unwrap().is_none());
 
     // ── asking opens a card that names the command and variables ─────────
@@ -176,7 +176,7 @@ async fn a_projects_server_runs_after_approval_in_its_workspace_only() {
     write_project(&app, entry);
     mcp_manager().sync_project(&app_ws).await;
     mcp_manager().wait_until_ready(Duration::from_secs(20)).await;
-    assert_eq!(mcp_manager().get_status(&key).unwrap().state, "ready");
+    assert_eq!(mcp_manager().get_status(&key).unwrap().state.as_str(), "ready");
     mcp_manager().revoke_project_server(&app_ws, "echoes").await.unwrap();
-    assert_eq!(mcp_manager().get_status(&key).unwrap().state, "needs_approval");
+    assert_eq!(mcp_manager().get_status(&key).unwrap().state.as_str(), "needs_approval");
 }

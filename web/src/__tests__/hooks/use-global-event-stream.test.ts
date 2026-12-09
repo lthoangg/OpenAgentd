@@ -920,6 +920,19 @@ describe('handleGlobalEvent', () => {
     expect(sessionStatus(cached(), false)).toBe('running')
   })
 
+  it("patches a cached row for a background command instead of refetching every session list", async () => {
+    const client = new QueryClient()
+    const key = queryKeys.session.sessions.workspace('/repo', 'activity')
+    const row = { id: 'cmd', title: 'Cmd', agent_name: 'code', created_at: null, updated_at: null, workspace: '/repo', activity: 'idle' as const }
+    client.setQueryData(key, { pages: [{ data: [row], next_cursor: null, has_more: false }], pageParams: [null] })
+    client.setQueryData(queryKeys.session.sessions.active(), { pages: [{ data: [], next_cursor: null, has_more: false }], pageParams: [null] })
+
+    await handleGlobalEvent(client, 'command_status', { session_id: 'cmd', running: 1, waited: 1, ended: false, activity: 'waiting' }, 1, () => 1)
+    expect(client.getQueryState(key)?.isInvalidated).toBe(false)
+    // Waiting on a command can move the session into or out of the active list.
+    expect(client.getQueryState(queryKeys.session.sessions.active())?.isInvalidated).toBe(true)
+  })
+
   it('does not mark stopped turns or subagent turns unread', async () => {
     const client = new QueryClient()
     useAgentStore.setState({ sessionId: 'other', loadSession: mock(async () => {}) })

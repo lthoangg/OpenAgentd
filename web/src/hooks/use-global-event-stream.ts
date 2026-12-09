@@ -344,9 +344,12 @@ async function handleEvent(
     const sessionId = typeof event.session_id === 'string' ? event.session_id : null
     if (!sessionId) return false
     const activity = activityOf(event)
-    if (activity) patchSessionActivity(queryClient, sessionId, activity)
     queryClient.invalidateQueries({ queryKey: queryKeys.session.waiting(sessionId) })
-    queryClient.invalidateQueries({ queryKey: queryKeys.session.sessions.all() })
+    // Refetch every list only when no cached row took the patch (an older
+    // server sends no activity); otherwise only the active list, whose
+    // membership waiting on a command can change.
+    const patched = activity !== undefined && patchSessionActivity(queryClient, sessionId, activity)
+    queryClient.invalidateQueries({ queryKey: patched ? queryKeys.session.sessions.active() : queryKeys.session.sessions.all() })
     // An idle session keeps the report of a command it did not wait for as
     // a row no turn announces; a running turn streams it.
     const store = useAgentStore.getState()

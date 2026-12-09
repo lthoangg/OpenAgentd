@@ -51,6 +51,64 @@ pub const GOAL_TURN_ATTR: &str = "openagentd.goal.turn";
 pub const TOOL_EXIT_CODE_ATTR: &str = "openagentd.tool.exit_code";
 /// Set when a shell command hit its timeout (`[Timed out after Ns]`).
 pub const TOOL_TIMED_OUT_ATTR: &str = "openagentd.tool.timed_out";
+/// `execute_tool` span attribute (v3 addition): `read` or `write`, when the
+/// call reads or writes a memory page.
+pub const MEMORY_OP_ATTR: &str = "openagentd.memory.op";
+/// `execute_tool` span attribute (v3 addition): the memory pages the call
+/// names, relative to the memory root, comma-joined.
+pub const MEMORY_PAGE_ATTR: &str = "openagentd.memory.page";
+/// `execute_tool` span attribute (v3 addition): a memory write was refused
+/// (its result starts with [`appv3_memory::REFUSAL_PREFIX`]).
+pub const MEMORY_REFUSED_ATTR: &str = "openagentd.memory.refused";
+/// `agent_run` span attributes (v3 addition): what the session's
+/// `<openagentd_memory>` block holds ([`appv3_memory::BlockStats`]).
+pub const MEMORY_BLOCK_CHARS_ATTR: &str = "openagentd.memory.block_chars";
+pub const MEMORY_PAGES_ATTR: &str = "openagentd.memory.pages";
+/// Comma-joined pinned pages cut to their limit (`""` for none).
+pub const MEMORY_TRUNCATED_ATTR: &str = "openagentd.memory.truncated";
+pub const MEMORY_LEFT_OUT_ATTR: &str = "openagentd.memory.left_out";
+
+/// The `agent_run` attributes for a session's memory block.
+pub fn memory_run_attrs(stats: &appv3_memory::BlockStats) -> Vec<(&'static str, Value)> {
+    vec![
+        (MEMORY_BLOCK_CHARS_ATTR, json!(stats.chars)),
+        (MEMORY_PAGES_ATTR, json!(stats.pages)),
+        (MEMORY_TRUNCATED_ATTR, json!(stats.truncated.join(","))),
+        (MEMORY_LEFT_OUT_ATTR, json!(stats.left_out)),
+    ]
+}
+
+/// The memory pages a call reads or writes, as `execute_tool` attributes.
+/// Shell and script calls are not parsed: they name paths in free text.
+fn memory_tool_attrs(ctx: &RunContext, tc: &ToolCall) -> Vec<(&'static str, Value)> {
+    let args: Value = serde_json::from_str(&tc.function.arguments).unwrap_or(Value::Null);
+    let resolve = |raw: &str| {
+        let p = appv3_core::home::expanduser(raw.trim());
+        match ctx.workspace.as_deref() {
+            Some(ws) if p.is_relative() => std::path::Path::new(ws).join(p),
+            _ => p,
+        }
+    };
+    let (op, pages): (&str, Vec<String>) = match tc.function.name.as_str() {
+        "read" => ("read", args.get("path").and_then(Value::as_str).and_then(|p| appv3_memory::page_of(&resolve(p))).into_iter().collect()),
+        "patch" => {
+            let text = args.get("patch_text").and_then(Value::as_str).unwrap_or("");
+            let pages = text
+                .lines()
+                .filter_map(|l| ["*** Add File: ", "*** Update File: ", "*** Delete File: ", "*** Move to: "].iter().find_map(|h| l.strip_prefix(h)))
+                .filter_map(|p| appv3_memory::page_of(&resolve(p)))
+                .collect();
+            ("write", pages)
+        }
+        _ => return vec![],
+    };
+    let mut pages = pages;
+    pages.dedup();
+    if pages.is_empty() {
+        return vec![];
+    }
+    vec![(MEMORY_OP_ATTR, json!(op)), (MEMORY_PAGE_ATTR, json!(pages.join(",")))]
+}
 
 fn shell_outcome_attr(result: &str) -> Option<(&'static str, Value)> {
     if result.starts_with("[Succeeded]") {
@@ -373,9 +431,10 @@ impl OtelHook {
         }
     }
 
-    /// Adds `attrs` to every `agent_run` span this hook starts.
+    /// Adds `attrs` to every `agent_run` span this hook starts (after any
+    /// added before).
     pub fn with_run_attrs(mut self, attrs: Vec<(&'static str, Value)>) -> Self {
-        self.run_attrs = attrs;
+        self.run_attrs.extend(attrs);
         self
     }
 
@@ -493,6 +552,7 @@ impl OtelHook {
             ("run_id", json!(ctx.run_id)),
         ];
         attrs.extend(Self::workspace_attr(ctx));
+        attrs.extend(memory_tool_attrs(ctx, tc));
         Span::start(format!("execute_tool {}", tc.function.name), SpanKind::Internal, attrs)
     }
 
@@ -507,6 +567,9 @@ impl OtelHook {
                 span.set_attr("tool.result.length", result.chars().count());
                 if let Some((k, v)) = shell_outcome_attr(result) {
                     span.set_attr(k, v);
+                }
+                if result.starts_with(appv3_memory::REFUSAL_PREFIX) {
+                    span.set_attr(MEMORY_REFUSED_ATTR, true);
                 }
                 span.set_ok();
                 span.end();
@@ -632,6 +695,21 @@ mod tests {
         assert!(!plain.run_span().unwrap().has_attr(GOAL_ID_ATTR));
     }
 
+    /// A goal turn's run span still says what the memory block held: the
+    /// two sets of run attributes add up instead of replacing each other.
+    #[tokio::test]
+    async fn a_run_span_carries_memory_and_goal_attributes_together() {
+        let stats = appv3_memory::BlockStats { chars: 1200, pages: 4, truncated: vec!["preferences.md".into()], left_out: 2 };
+        let hook = Arc::new(OtelHook::new("lead", Some("mock:mock")).with_run_attrs(memory_run_attrs(&stats)).with_run_attrs(vec![(GOAL_ID_ATTR, json!("g-1"))]));
+        agent(vec![MockProvider::text("hello")]).run(vec![ChatMessage::user("hi")], run_opts(&hook, Default::default())).await.unwrap();
+        let span = hook.run_span().unwrap();
+        assert_eq!(span.attr(MEMORY_BLOCK_CHARS_ATTR), Some(json!(1200)));
+        assert_eq!(span.attr(MEMORY_PAGES_ATTR), Some(json!(4)));
+        assert_eq!(span.attr(MEMORY_TRUNCATED_ATTR), Some(json!("preferences.md")));
+        assert_eq!(span.attr(MEMORY_LEFT_OUT_ATTR), Some(json!(2)));
+        assert_eq!(span.attr(GOAL_ID_ATTR), Some(json!("g-1")));
+    }
+
     #[tokio::test]
     async fn dropped_run_ends_its_run_span_as_cancelled() {
         let hook = Arc::new(OtelHook::new("lead", Some("mock:mock")));
@@ -714,6 +792,29 @@ mod tests {
         assert_eq!(end("[Succeeded]\n\nok"), (Some(json!(0)), None));
         assert_eq!(end("[Timed out after 60s]\n\n…"), (None, Some(json!(true))));
         assert_eq!(end("file contents"), (None, None));
+    }
+
+    /// Memory use is counted from these, not from regexes over stored
+    /// tool calls: a read or a patch of a page names it, other files do not.
+    #[test]
+    fn tool_span_names_the_memory_pages_a_call_reads_or_writes() {
+        let hook = OtelHook::new("lead", Some("mock:mock"));
+        let root = appv3_memory::global_memory_root();
+        let ctx = RunContext { session_id: Some("s-1".into()), run_id: "r".into(), agent_name: "lead".into(), workspace: Some("/w/app".into()) };
+        let attrs = |name: &str, args: Value| {
+            let s = hook.start_tool_span(&ctx, &ToolCall::new("c1", name, args.to_string()));
+            (s.attr(MEMORY_OP_ATTR), s.attr(MEMORY_PAGE_ATTR))
+        };
+        let user = root.join("user.md").display().to_string();
+        assert_eq!(attrs("read", json!({"path": user})), (Some(json!("read")), Some(json!("user.md"))));
+        let patch = format!("*** Begin Patch\n*** Update File: {}\n@@\n-a\n+b\n*** Add File: src/main.rs\n+x\n*** End Patch", root.join("projects/tv.md").display());
+        assert_eq!(attrs("patch", json!({"patch_text": patch})), (Some(json!("write")), Some(json!("projects/tv.md"))));
+        assert_eq!(attrs("read", json!({"path": "src/main.rs"})), (None, None));
+        assert_eq!(attrs("shell", json!({"command": format!("cat {user}")})), (None, None));
+
+        let s = hook.start_tool_span(&ctx, &ToolCall::new("c2", "patch", "{}"));
+        hook.end_tool_span(&s, ToolOutcome::Ok(&format!("{} preferences.md would be 1,600 chars", appv3_memory::REFUSAL_PREFIX)));
+        assert_eq!(s.attr(MEMORY_REFUSED_ATTR), Some(json!(true)));
     }
 
     fn answer(output_tokens: i64) -> AssistantMessage {

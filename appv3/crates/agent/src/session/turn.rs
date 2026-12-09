@@ -389,7 +389,7 @@ impl AgentSession {
         let ws_path = session_workspace_dir(&sid, Some(&workspace));
         let paths = Arc::new(WorkspacePaths::new(&ws_path, Some(sid.clone())));
         let memory = self.memory_context().await;
-        let mut otel_hook = crate::hooks::otel::OtelHook::new(&name, effective_model.as_deref());
+        let mut otel_hook = crate::hooks::otel::OtelHook::new(&name, effective_model.as_deref()).with_run_attrs(crate::hooks::otel::memory_run_attrs(&memory.stats));
         if let Some(g) = &goal {
             otel_hook = otel_hook.with_run_attrs(crate::goal::run_span_attrs(g));
         }
@@ -399,7 +399,7 @@ impl AgentSession {
             Arc::new(otel_hook),
             Arc::new(crate::hooks::lsp::LspHook { enabled: agent_mode == "coding", paths: paths.clone() }),
             Arc::new(RuntimeProtocolHook),
-            Arc::new(MemoryContextHook { content: memory }),
+            Arc::new(MemoryContextHook { content: memory.text }),
         ];
         // Every session reads a steered message before its next step: the
         // user's, or its sender's follow-up to a delegated session.

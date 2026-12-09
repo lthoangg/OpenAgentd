@@ -148,7 +148,7 @@ pub struct AgentSession {
     /// `<openagentd_memory>` as of this session's first turn. Frozen so the
     /// system prompt stays byte-identical across turns (prefix caching);
     /// pages saved mid-session show up in the next session.
-    memory_snapshot: Mutex<Option<String>>,
+    memory_snapshot: Mutex<Option<appv3_memory::MemoryBlock>>,
     /// Pending idle-compaction timer; any new turn aborts it.
     idle_timer: Mutex<Option<tokio::task::JoinHandle<()>>>,
     idle_compaction_delay: Mutex<Duration>,
@@ -268,13 +268,13 @@ impl AgentSession {
 
     /// `<openagentd_memory>` as of the session's first turn (frozen so the
     /// system prompt stays byte-identical across turns).
-    pub(crate) async fn memory_context(&self) -> String {
+    pub(crate) async fn memory_context(&self) -> appv3_memory::MemoryBlock {
         let frozen = self.memory_snapshot.lock().unwrap().clone();
         match frozen {
             Some(m) => m,
             None => {
                 // Reads every memory page; keep that disk walk off the async worker.
-                let m = tokio::task::spawn_blocking(appv3_memory::memory_context).await.unwrap_or_default();
+                let m = tokio::task::spawn_blocking(appv3_memory::memory_block).await.unwrap_or_default();
                 *self.memory_snapshot.lock().unwrap() = Some(m.clone());
                 m
             }

@@ -29,6 +29,9 @@ const MORE_PAGES: &str = "    ... more pages in global_root: find them with grep
 /// Body of a fresh `preferences.md`, written at startup.
 pub const PREFERENCES_TEMPLATE: &str = "# User Preferences\n\nStanding directives and preferences across all workspaces.\n";
 
+/// How a refused memory write's result starts (telemetry counts these).
+pub const REFUSAL_PREFIX: &str = "Memory not saved:";
+
 #[derive(Debug, thiserror::Error)]
 pub enum MemoryError {
     #[error("{0}")]
@@ -277,28 +280,34 @@ pub struct GlobalSnapshot {
     pub preferences_content: String,
     pub user_profile: String,
     pub knowledge_catalog: String,
+    /// Pinned pages cut to their limit.
+    pub truncated: Vec<String>,
+    /// Knowledge pages on disk (pinned pages not counted).
+    pub knowledge_pages: usize,
 }
 
-/// The body of a pinned page, without frontmatter, cut to `max` chars.
-fn pinned_page(root: &Path, rel: &str, max: usize) -> String {
+/// The body of a pinned page, without frontmatter, cut to `max` chars, and
+/// whether it was cut.
+fn pinned_page(root: &Path, rel: &str, max: usize) -> (String, bool) {
     let p = root.join(rel);
     if !p.is_file() {
-        return String::new();
+        return (String::new(), false);
     }
-    let Ok(raw) = read_lossy(&p) else { return String::new() };
+    let Ok(raw) = read_lossy(&p) else { return (String::new(), false) };
     let (_, body) = parse_frontmatter(&raw);
     let n = normalize_text(&body).trim().to_string();
     if chars_len(&n) > max {
-        format!("{}...", truncate_chars(&n, max - 3))
+        (format!("{}...", truncate_chars(&n, max - 3)), true)
     } else {
-        n
+        (n, false)
     }
 }
 
 /// `compile_global_snapshot`.
 pub fn compile_global_snapshot(root: &Path) -> GlobalSnapshot {
-    let pref = pinned_page(root, PREFERENCES_PAGE, MAX_PREFERENCES_CHARS);
-    let user_profile = pinned_page(root, USER_PROFILE_PAGE, MAX_USER_PROFILE_CHARS);
+    let (pref, pref_cut) = pinned_page(root, PREFERENCES_PAGE, MAX_PREFERENCES_CHARS);
+    let (user_profile, user_cut) = pinned_page(root, USER_PROFILE_PAGE, MAX_USER_PROFILE_CHARS);
+    let truncated = [(PREFERENCES_PAGE, pref_cut), (USER_PROFILE_PAGE, user_cut)].into_iter().filter(|(_, cut)| *cut).map(|(p, _)| p.to_string()).collect();
     let mut entries = Vec::new();
     let mut total = 0usize;
     let files = markdown_files(root);
@@ -306,6 +315,7 @@ pub fn compile_global_snapshot(root: &Path) -> GlobalSnapshot {
         let present: std::collections::HashSet<&Path> = files.iter().map(|(p, _)| p.as_path()).collect();
         SUMMARIES.lock().unwrap_or_else(|e| e.into_inner()).retain(|p, _| !p.starts_with(root) || present.contains(p.as_path()));
     }
+    let knowledge_pages = files.iter().filter(|(p, _)| !matches!(rel_posix(root, p).as_str(), PREFERENCES_PAGE | USER_PROFILE_PAGE)).count();
     for (p, meta) in &files {
         let rel = rel_posix(root, p);
         if rel == PREFERENCES_PAGE || rel == USER_PROFILE_PAGE {
@@ -325,11 +335,16 @@ pub fn compile_global_snapshot(root: &Path) -> GlobalSnapshot {
         total += chars_len(&esc) + 1;
         entries.push(esc);
     }
-    GlobalSnapshot { preferences_content: pref, user_profile, knowledge_catalog: entries.join("\n") }
+    GlobalSnapshot { preferences_content: pref, user_profile, knowledge_catalog: entries.join("\n"), truncated, knowledge_pages }
 }
 
 /// `compose_memory_context`.
 pub fn compose_memory_context(snap: &GlobalSnapshot, global_root: &Path) -> String {
+    compose(snap, global_root).0
+}
+
+/// The block, and how many knowledge pages it lists.
+fn compose(snap: &GlobalSnapshot, global_root: &Path) -> (String, usize) {
     let root = global_root.to_string_lossy().replace('\\', "/");
     let roots_xml = format!("  <memory_roots>\n    <global_root>{root}</global_root>\n  </memory_roots>");
     let prefix = format!("<openagentd_memory>\n{roots_xml}\n");
@@ -361,14 +376,62 @@ pub fn compose_memory_context(snap: &GlobalSnapshot, global_root: &Path) -> Stri
         }
     }
     let lines: Vec<String> = packed.into_iter().map(|(s, _)| s).collect();
+    let listed = lines.iter().filter(|l| l.trim_start().starts_with("- ")).count();
     let g_xml = if lines.is_empty() { String::new() } else { format!("  <global_knowledge>\n{}\n  </global_knowledge>\n", lines.join("\n")) };
-    format!("{prefix}{pref_xml}{user_xml}{g_xml}{suffix}")
+    (format!("{prefix}{pref_xml}{user_xml}{g_xml}{suffix}"), listed)
+}
+
+/// What a rendered `<openagentd_memory>` block holds, for telemetry
+/// (`openagentd.memory.*` span attributes).
+#[derive(Debug, Clone, Default, PartialEq, serde::Serialize, Deserialize)]
+pub struct BlockStats {
+    /// Length of the block in chars.
+    pub chars: usize,
+    /// Pages it shows or lists, pinned pages included.
+    pub pages: usize,
+    /// Pinned pages cut to their limit.
+    pub truncated: Vec<String>,
+    /// Knowledge pages that did not fit the list.
+    pub left_out: usize,
+}
+
+/// A rendered `<openagentd_memory>` block and what it holds.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct MemoryBlock {
+    pub text: String,
+    pub stats: BlockStats,
+}
+
+/// The block for the pages under `root`.
+pub fn render_block(root: &Path) -> MemoryBlock {
+    let snap = compile_global_snapshot(root);
+    let (text, listed) = compose(&snap, root);
+    let pinned = [&snap.preferences_content, &snap.user_profile].into_iter().filter(|s| !s.is_empty()).count();
+    let stats = BlockStats { chars: chars_len(&text), pages: pinned + listed, truncated: snap.truncated.clone(), left_out: snap.knowledge_pages.saturating_sub(listed) };
+    MemoryBlock { text, stats }
+}
+
+/// The block for the current disk state.
+pub fn memory_block() -> MemoryBlock {
+    render_block(&global_memory_root())
 }
 
 /// The `<openagentd_memory>` block for the current disk state.
 pub fn memory_context() -> String {
-    let root = global_memory_root();
-    compose_memory_context(&compile_global_snapshot(&root), &root)
+    memory_block().text
+}
+
+/// The page `path` names under the global memory root (`projects/x.md`),
+/// or `None` when it is not a memory page.
+pub fn page_of(path: &Path) -> Option<String> {
+    page_under(&global_memory_root(), path)
+}
+
+fn page_under(root: &Path, path: &Path) -> Option<String> {
+    let resolved = canon(path);
+    let rel = resolved.strip_prefix(root).ok()?;
+    let is_md = rel.extension().is_some_and(|e| e.eq_ignore_ascii_case("md"));
+    (is_md && !rel.as_os_str().is_empty()).then(|| rel_posix(root, &resolved))
 }
 
 /// `search_memory`.
@@ -740,5 +803,37 @@ mod tests {
         std::fs::write(root.join("db.md"), "# Database\n\nSQLite notes, longer").unwrap();
         std::fs::remove_file(root.join("ops.md")).unwrap();
         assert_eq!(compile_global_snapshot(root).knowledge_catalog, "- db.md: Database — SQLite notes, longer");
+    }
+
+    /// Telemetry reads these: a pinned page cut to its limit, and pages
+    /// that did not fit the list, must be counted, not guessed.
+    #[test]
+    fn block_stats_count_cut_pinned_pages_and_pages_left_out() {
+        let d = tempfile::tempdir().unwrap();
+        let root = canon(d.path());
+        std::fs::write(root.join("preferences.md"), "p".repeat(1600)).unwrap();
+        std::fs::write(root.join("user.md"), "Name: Hoang").unwrap();
+        for i in 0..60 {
+            std::fs::write(root.join(format!("topic{i:02}.md")), format!("# Topic {i}\n\nNotes about topic number {i} and its many details.")).unwrap();
+        }
+        let block = render_block(&root);
+        assert_eq!(block.stats.truncated, vec!["preferences.md".to_string()]);
+        assert_eq!(block.stats.chars, block.text.chars().count());
+        let listed = block.text.lines().filter(|l| l.trim_start().starts_with("- topic")).count();
+        assert!(listed > 0 && listed < 60, "{listed}");
+        assert_eq!(block.stats.pages, 2 + listed);
+        assert_eq!(block.stats.left_out, 60 - listed);
+    }
+
+    #[test]
+    fn page_under_names_memory_pages_only() {
+        let d = tempfile::tempdir().unwrap();
+        let root = canon(d.path());
+        std::fs::create_dir_all(root.join("projects")).unwrap();
+        assert_eq!(page_under(&root, &root.join("projects/tv.md")).as_deref(), Some("projects/tv.md"));
+        assert_eq!(page_under(&root, &root.join("user.md")).as_deref(), Some("user.md"));
+        assert_eq!(page_under(&root, &root.join("notes.txt")), None);
+        assert_eq!(page_under(&root, &root), None);
+        assert_eq!(page_under(&root, Path::new("/elsewhere/user.md")), None);
     }
 }

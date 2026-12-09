@@ -37,10 +37,10 @@
     <td width="50%" valign="top">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="documents/assets/readme/plan-dark.webp">
-        <img src="documents/assets/readme/plan-light.webp" alt="A plan open in the Plan tab beside the chat, with Approve and Keep going in its footer">
+        <img src="documents/assets/readme/plan-light.webp" alt="A plan open in the Plan tab beside the chat, with Reply in chat and Approve in its footer">
       </picture>
       <h3>Plan first, then build</h3>
-      In Plan mode the agent explores without editing and writes a plan, which opens in the Plan tab. Select any passage to comment on it, then <b>Approve</b>, or <b>Keep going</b> to let it work until the plan is done. <kbd>Shift</kbd>+<kbd>Tab</kbd> in the message box switches between Build and Plan.
+      In Plan mode the agent explores without editing and writes a plan, which opens in the Plan tab. Select any passage to comment on it, then <b>Approve</b>; a plan that says when it is done also offers <b>Approve and keep going</b>, which lets the agent work until it is. <kbd>Shift</kbd>+<kbd>Tab</kbd> in the message box switches between Build and Plan.
     </td>
     <td width="50%" valign="top">
       <picture>
@@ -55,7 +55,7 @@
     <td width="50%" valign="top">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="documents/assets/readme/btw-dark.webp">
-        <img src="documents/assets/readme/btw-light.webp" alt="A side question answered beside the running chat">
+        <img src="documents/assets/readme/btw-light.webp" alt="A side question answered in the Side questions tab beside the chat">
       </picture>
       <h3>Ask on the side</h3>
       Type <code>/btw</code> to ask about the work without interrupting it. The answer never enters the agent's context.

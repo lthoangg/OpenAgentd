@@ -1,10 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { StrictMode } from 'react'
 import type { InvitePoll } from '@/api/phone-cloud'
+import { useSkippableTimers } from '@/__tests__/fake-timers'
 
 const calls: Array<{ command: string; args?: Record<string, unknown> }> = []
 let poll: InvitePoll
+let pollError: string | null
 let addError: string | null
 let offerError: string | null
 let finishAdd: ((v: unknown) => void) | null
@@ -16,7 +18,10 @@ mock.module('@tauri-apps/api/core', () => ({
       if (offerError) throw offerError
       return deferredOffer ?? 1
     }
-    if (command === 'cloud_invite_poll') return poll
+    if (command === 'cloud_invite_poll') {
+      if (pollError) throw pollError
+      return poll
+    }
     if (command === 'cloud_invite_cancel') return null
     if (command === 'cloud_invite_add') {
       if (addError) throw addError
@@ -27,6 +32,7 @@ mock.module('@tauri-apps/api/core', () => ({
 }))
 const { AddScannedSheet: AddComputerSheet } = await import('@/components/phone/AddScannedSheet')
 const { queryClient } = await import('@/lib/query-client')
+const { INVITE_POLL_MS } = await import('@/components/account/InviteSheet')
 const LINK = 'agentd://add?c=BCDFGHJK&d=test-device-000000000&k=test-only'
 const CANDIDATE = { enrollment_id: 'request-1', fingerprint: '3F9A 21C4', kind: 'macos', server: true, client: true }
 const ran = (command: string) => calls.filter((c) => c.command === command)
@@ -34,7 +40,7 @@ const ran = (command: string) => calls.filter((c) => c.command === command)
 beforeEach(() => {
   calls.length = 0
   poll = { state: 'candidate', candidate: CANDIDATE }
-  addError = offerError = null
+  addError = offerError = pollError = null
   finishAdd = null
   deferredOffer = null
 })
@@ -149,5 +155,50 @@ describe('AddScannedSheet', () => {
     poll = { state: 'ended' }
     render(<AddComputerSheet link={LINK} onClose={() => {}} />)
     expect((await screen.findByRole('alert')).textContent).toBe('This sign-in code timed out. Show a new one.')
+  })
+
+  it('lets Add work again once a look that failed succeeds', async () => {
+    const timers = useSkippableTimers({ atLeast: INVITE_POLL_MS })
+    try {
+      render(<AddComputerSheet link={LINK} onClose={() => {}} />)
+      await screen.findByRole('heading', { name: 'Add this computer?' })
+      pollError = 'Load failed'
+      await act(async () => { timers.skip(INVITE_POLL_MS) })
+      expect((await screen.findByRole('alert')).textContent).toContain('Load failed')
+      expect((screen.getByRole('button', { name: 'Add' }) as HTMLButtonElement).disabled).toBe(true)
+      pollError = null
+      await act(async () => { timers.skip(INVITE_POLL_MS) })
+      await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+      expect((screen.getByRole('button', { name: 'Add' }) as HTMLButtonElement).disabled).toBe(false)
+    } finally {
+      timers.restore()
+    }
+  })
+
+  it('forgets the choices made for a device once a different one claims the code', async () => {
+    const timers = useSkippableTimers({ atLeast: INVITE_POLL_MS })
+    try {
+      render(<AddComputerSheet link={LINK} onClose={() => {}} />)
+      await screen.findByRole('heading', { name: 'Add this computer?' })
+      fireEvent.click(screen.getByRole('button', { name: 'Details' }))
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Can add devices' }))
+      fireEvent.click(screen.getByRole('checkbox', { name: /can open my other computers/ }))
+      // The same device looking again keeps what the person chose.
+      await act(async () => { timers.skip(INVITE_POLL_MS) })
+      expect((screen.getByRole('checkbox', { name: 'Can add devices' }) as HTMLInputElement).checked).toBe(false)
+      poll = { state: 'waiting' }
+      await act(async () => { timers.skip(INVITE_POLL_MS) })
+      await screen.findByText('Waiting for the device…')
+      poll = { state: 'candidate', candidate: { ...CANDIDATE, enrollment_id: 'request-9', fingerprint: '7777 0000' } }
+      await act(async () => { timers.skip(INVITE_POLL_MS) })
+      await screen.findByRole('heading', { name: 'Add this computer?' })
+    } finally {
+      timers.restore()
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+    await waitFor(() => expect(finishAdd).not.toBeNull())
+    expect(ran('cloud_invite_add')[0]?.args).toEqual({ enrollmentId: 'request-9', approver: true, server: true, client: true })
+    finishAdd?.({ state: 'connected', signer: true, fingerprint: 'phone', number: '47' })
+    expect(await screen.findByText('47')).toBeTruthy()
   })
 })

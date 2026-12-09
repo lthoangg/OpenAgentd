@@ -9,10 +9,9 @@
  * added, and `ios` covers an iPhone and an iPad alike, so a new one is an
  * "iPhone or iPad" here (`kindNoun`).
  */
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
 
-import type { Roles } from '@/api/cloud'
-import { deviceLabel, phoneCloudInviteCancel, phoneCloudInvitePoll, type InviteCandidate } from '@/api/phone-cloud'
+import { deviceLabel, phoneCloudInviteCancel, phoneCloudInvitePoll } from '@/api/phone-cloud'
 import { RolesChoice } from '@/components/account/RolesChoice'
 import { CODE_TIMED_OUT, CAN_ADD_DEVICES } from '@/components/settings/pages/remote-copy'
 import { INVITE_POLL_MS } from '@/components/account/InviteSheet'
@@ -23,6 +22,7 @@ import { Collapsible } from '@/components/ui/collapsible'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { isPhoneKind, kindNoun } from '@/lib/device-words'
 import { usePhoneAddScanned, usePhoneScannedAdd } from '@/queries/phone-cloud'
+import { chosenRoles, SCANNED_WAITING, scannedAddStep } from './scanned-add-state'
 
 /** The words of the sheet for a device of `kind` (null until it claims). */
 export function scannedCopy(kind: string | null | undefined) {
@@ -40,11 +40,8 @@ export function scannedCopy(kind: string | null | undefined) {
 export function AddScannedSheet({ link, onClose }: { link: string; onClose: () => void }) {
   const offer = usePhoneAddScanned()
   const add = usePhoneScannedAdd()
-  const [candidate, setCandidate] = useState<InviteCandidate | null>(null)
-  const [roles, setRoles] = useState<Roles | null>(null)
-  const [approver, setApprover] = useState<boolean | null>(null)
+  const [scannedAdd, send] = useReducer(scannedAddStep, SCANNED_WAITING)
   const [details, setDetails] = useState(false)
-  const [error, setError] = useState<string | null>(null)
   const started = useRef(false)
   const added = useRef(false)
   const cancelled = useRef(false)
@@ -54,6 +51,7 @@ export function AddScannedSheet({ link, onClose }: { link: string; onClose: () =
   const { mutateAsync: start } = offer
   const number = add.data?.number
   const busy = add.isPending
+  const ended = scannedAdd.kind === 'ended'
 
   // Strict mode's remount must not offer the same code twice. The native
   // generation check cancels responses arriving after the sheet closed.
@@ -87,28 +85,23 @@ export function AddScannedSheet({ link, onClose }: { link: string; onClose: () =
   }, [cancelOffer])
 
   useEffect(() => {
-    if (!offer.isSuccess || busy || number) return
+    if (!offer.isSuccess || busy || number || ended) return
     let stopped = false
     let timer: ReturnType<typeof setTimeout> | undefined
     const poll = async () => {
       try {
         const result = await phoneCloudInvitePoll()
         if (stopped) return
-        if (result.state === 'candidate') setCandidate(result.candidate)
-        else if (result.state === 'waiting') setCandidate(null)
-        else {
-          setCandidate(null)
-          setError(CODE_TIMED_OUT)
-          return
-        }
+        send({ type: 'polled', result })
+        if (result.state !== 'candidate' && result.state !== 'waiting') return
       } catch (e) {
-        if (!stopped) setError(e instanceof Error ? e.message : String(e))
+        if (!stopped) send({ type: 'pollFailed', message: e instanceof Error ? e.message : String(e) })
       }
       if (!stopped) timer = setTimeout(() => { void poll() }, INVITE_POLL_MS)
     }
     void poll()
     return () => { stopped = true; clearTimeout(timer) }
-  }, [offer.isSuccess, busy, number])
+  }, [offer.isSuccess, busy, number, ended])
 
   const close = () => {
     // Face ID decides by itself: do not race a roster write.
@@ -124,15 +117,17 @@ export function AddScannedSheet({ link, onClose }: { link: string; onClose: () =
     return () => document.removeEventListener('visibilitychange', hidden)
   })
 
-  const asked = candidate ? { server: candidate.server ?? false, client: candidate.client ?? false } : null
-  const chosen = roles ?? asked
+  const candidate = scannedAdd.kind === 'candidate' ? scannedAdd.candidate : null
+  const { asked, chosen } = chosenRoles(scannedAdd) ?? { asked: null, chosen: null }
+  const approver = scannedAdd.kind === 'candidate' ? scannedAdd.approver : null
+  const pollError = scannedAdd.kind === 'ended' ? CODE_TIMED_OUT : scannedAdd.pollError
   const confirm = () => {
     if (!candidate || !chosen) return
     add.mutate({ enrollmentId: candidate.enrollment_id, roles: chosen, approver: approver ?? Boolean(asked?.client) }, {
       onSuccess: () => { added.current = true },
     })
   }
-  const failure = offer.error?.message ?? add.error?.message ?? error
+  const failure = offer.error?.message ?? add.error?.message ?? pollError
 
   const copy = scannedCopy(candidate?.kind)
 
@@ -157,9 +152,9 @@ export function AddScannedSheet({ link, onClose }: { link: string; onClose: () =
                     <p>
                       Device ID: <span className="font-mono text-sm text-(--color-text)">{deviceLabel(candidate)}</span>
                     </p>
-                    <RolesChoice value={chosen} allowed={asked} disabled={busy} onChange={setRoles} />
+                    <RolesChoice value={chosen} allowed={asked} disabled={busy} onChange={(roles) => send({ type: 'roles', roles })} />
                     <label className="flex items-center gap-2">
-                      <Checkbox checked={approver ?? Boolean(asked.client)} onCheckedChange={setApprover} disabled={busy} />
+                      <Checkbox checked={approver ?? Boolean(asked.client)} onCheckedChange={(on) => send({ type: 'approver', approver: on })} disabled={busy} />
                       {CAN_ADD_DEVICES}
                     </label>
                   </Collapsible>
@@ -173,7 +168,7 @@ export function AddScannedSheet({ link, onClose }: { link: string; onClose: () =
           {number ? <Button variant="primary" onClick={close}>Done</Button> : (
             <>
               <Button disabled={busy} onClick={close}>Cancel</Button>
-              <Button variant="primary" disabled={!candidate || busy || Boolean(offer.error || error) || !chosen || (!chosen.server && !chosen.client)} onClick={confirm}>Add</Button>
+              <Button variant="primary" disabled={!candidate || busy || Boolean(offer.error || pollError) || !chosen || (!chosen.server && !chosen.client)} onClick={confirm}>Add</Button>
             </>
           )}
         </DialogFooter>

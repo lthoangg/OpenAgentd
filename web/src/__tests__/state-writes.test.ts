@@ -690,6 +690,13 @@ export const MACHINES: Record<string, MachineEntry> = {
     initial: [],
     heldIn: { file: 'components/phone/useScanAnyCode.ts', siblings: { view: 'the mirror of qrScan.current for drawing, set only by move' } },
   },
+  'scanned add': {
+    file: 'components/phone/scanned-add-state.ts',
+    // Held by ``useReducer(scannedAddStep)``.
+    fields: ['scannedAdd'],
+    initial: [],
+    heldIn: { file: 'components/phone/AddScannedSheet.tsx', siblings: { details: 'whether Details is unfolded: a toggle' } },
+  },
   'computer rename': {
     file: 'components/computers/rename-state.ts',
     fields: ['renameEdit.current'],

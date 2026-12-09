@@ -1,6 +1,6 @@
-# Stage canvas: one Browser tab, .html file tabs, Plan and Result
+# Stage canvas: one Preview tab, .html file tabs, Plan and Result
 
-The canvas (redesign Phase 4) has one Browser tab, local only: a page the
+The canvas (redesign Phase 4) has one Preview tab, local only: a page the
 agent or the user opens replaces the one it shows. An .html file opens as a
 file tab, rendered with its scripts running (through the workspace's local
 preview listener), with Source beside it. A plan chat gets a Plan tab once a
@@ -8,7 +8,7 @@ plan exists and a Result tab once it has a goal.
 
 ## Sub-features
 
-- A second `browser` open shows its page in the same Browser tab; the first
+- A second `browser` open shows its page in the same Preview tab; the first
   page's tab and frame are gone.
 - Find file → an .html file: Rendered is checked, the page's button works;
   Source shows the text.
@@ -29,7 +29,7 @@ plan exists and a Result tab once it has a goal.
 
 ## Gotchas
 
-- A phone runs only the .html file steps: the agent's Browser tab opens
+- A phone runs only the .html file steps: the agent's Preview tab opens
   from the tool row there, and the plan sheet covers the canvas.
 - The stub cannot pass a goal check, so Result is shown while the goal
   works; the Met state is covered by `ResultTabView.test.tsx`.

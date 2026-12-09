@@ -4,7 +4,7 @@ import { agentDevicePreset, agentFrameSize, agentRotated, frameCaption } from '@
 import { hiddenFrameStyle } from '@/components/Preview/PreviewKeepAlive'
 
 describe('agentDevicePreset', () => {
-  it('maps the size the agent asked for to the Browser tab preset', () => {
+  it('maps the size the agent asked for to the Preview tab preset', () => {
     expect(agentDevicePreset('phone')?.id).toBe('mobile')
     expect(agentDevicePreset('tablet')?.width).toBe(768)
     expect(agentDevicePreset('desktop')?.width).toBe(1440)

@@ -1,4 +1,4 @@
-// Stage canvas (redesign Phase 4): one Browser tab where a new page replaces
+// Stage canvas (redesign Phase 4): one Preview tab where a new page replaces
 // the one shown; an .html file opens as a file tab, rendered with its
 // scripts on, with Source beside it; a plan chat gets Plan and Result tabs.
 // Each step's screen is also saved in both themes for the redesign review.
@@ -33,17 +33,17 @@ export default async function stageCanvas({ page, expect, step, newSessionInDemo
   })
 
   if (!phone) {
-    await step("the agent opens a page: the Browser tab shows it", async () => {
+    await step("the agent opens a page: the Preview tab shows it", async () => {
       await send(`drive:browser {"action": "open", "path": "${a}"}`)
-      await expect(page.frameLocator(`iframe[title="Browser page of ${a}"]`).getByRole("heading", { name: `Page A ${run}` })).toBeVisible()
+      await expect(page.frameLocator(`iframe[title="Preview page of ${a}"]`).getByRole("heading", { name: `Page A ${run}` })).toBeVisible()
     })
 
-    await step("the agent opens another page: it replaces the first in the one Browser tab", async () => {
+    await step("the agent opens another page: it replaces the first in the one Preview tab", async () => {
       await send(`drive:browser {"action": "open", "path": "${b}"}`)
-      await expect(page.frameLocator(`iframe[title="Browser page of ${b}"]`).getByRole("heading", { name: `Page B ${run}` })).toBeVisible()
-      await expect(page.getByRole("button", { name: `Browser ${b}`, exact: true })).toHaveCount(1)
-      await expect(page.getByRole("button", { name: `Browser ${a}`, exact: true })).toHaveCount(0)
-      await expect(page.locator("iframe[title^='Browser page of']")).toHaveCount(1)
+      await expect(page.frameLocator(`iframe[title="Preview page of ${b}"]`).getByRole("heading", { name: `Page B ${run}` })).toBeVisible()
+      await expect(page.getByRole("button", { name: `Preview ${b}`, exact: true })).toHaveCount(1)
+      await expect(page.getByRole("button", { name: `Preview ${a}`, exact: true })).toHaveCount(0)
+      await expect(page.locator("iframe[title^='Preview page of']")).toHaveCount(1)
       await shot("4.2", "browser-replaced")
     })
   }

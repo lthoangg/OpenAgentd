@@ -1,7 +1,7 @@
 # Links in the transcript
 
 A URL in the agent's reply or in the user's own message is a link. A public
-URL opens in a new browser tab; a `localhost` page opens in the Browser tab
+URL opens in a new browser tab; a `localhost` page opens in the Preview tab
 beside the chat. Sentence punctuation after a bare URL stays text.
 
 ## Sub-features
@@ -19,11 +19,11 @@ beside the chat. Sentence punctuation after a bare URL stays text.
 
 - The reply is the text that starts with "Stub reply (chat):"; the prompt
   bubble is the first match for the prompt text in `main`.
-- A local link's Browser tab is the iframe titled "Browser page of <url>";
-  on desktop its tab closes with "Close Browser <host:port>" (the tab is
+- A local link's Preview tab is the iframe titled "Preview page of <url>";
+  on desktop its tab closes with "Close Preview <host:port>" (the tab is
   named by host, not the full URL).
 
 ## Gotchas
 
-- The local URL used is the drive's own web UI, so the Browser tab loads the
+- The local URL used is the drive's own web UI, so the Preview tab loads the
   app itself. That is enough to prove where it opened.

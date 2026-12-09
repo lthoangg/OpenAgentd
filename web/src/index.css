@@ -1171,7 +1171,7 @@ html[data-mobile-shell][data-vp-rise] [data-bottom-sheet] {
   to { opacity: 0; }
 }
 /* A surface that takes another's place (a question in the composer's, the
- * box coming back, a new Browser page, the Result tab) fades in at fast. */
+ * box coming back, a new Preview page, the Result tab) fades in at fast. */
 .oa-stage-fade {
   animation: oa-fade-in var(--motion-fast) var(--ease-out) backwards;
 }

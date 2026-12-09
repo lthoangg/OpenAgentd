@@ -1,5 +1,5 @@
 // Bare URLs are links: in the agent's reply and in the user's own bubble, a
-// public URL opens in a new tab and a local page in the Browser tab.
+// public URL opens in a new tab and a local page in the Preview tab.
 // Feature notes: ../../features/links.md
 export default async function links({ page, expect, step, newSessionInDemo, send, run, history, sessionId, phone }) {
   const external = `https://example.com/docs-${run}`
@@ -13,7 +13,7 @@ export default async function links({ page, expect, step, newSessionInDemo, send
     // The drive's own web UI: a local page that answers.
     local = `${new URL(page.url()).origin}/?drive=${run}`
     text = `Read ${external}. Then open ${local}.`
-    frame = page.locator(`iframe[title="Browser page of ${local}"]`)
+    frame = page.locator(`iframe[title="Preview page of ${local}"]`)
   })
 
   await step("the reply's bare URLs are links, without the sentence's periods", async () => {
@@ -28,15 +28,15 @@ export default async function links({ page, expect, step, newSessionInDemo, send
     await expect(bubble.getByRole("link", { name: local, exact: true })).toHaveAttribute("href", local)
   })
 
-  await step("the reply's local URL opens in the Browser tab", async () => {
+  await step("the reply's local URL opens in the Preview tab", async () => {
     await reply.getByRole("link", { name: local, exact: true }).click()
     await expect(frame).toBeVisible()
     expect(page.url()).not.toContain(`drive=${run}`) // the app did not navigate away
   })
 
   if (!phone) {
-    await step("the bubble's local URL opens the same Browser tab", async () => {
-      await page.getByRole("button", { name: `Close Browser ${new URL(local).host}` }).click()
+    await step("the bubble's local URL opens the same Preview tab", async () => {
+      await page.getByRole("button", { name: `Close Preview ${new URL(local).host}` }).click()
       await expect(frame).toHaveCount(0)
       await bubble.getByRole("link", { name: local, exact: true }).click()
       await expect(frame).toBeVisible()

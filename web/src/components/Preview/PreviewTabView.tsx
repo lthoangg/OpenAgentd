@@ -695,8 +695,8 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
     return (
       <EmptyState
         icon={Globe}
-        title="The Browser tab isn't available here"
-        body="The Browser tab runs next to the OpenAgentd server. Open it in the OpenAgentd app, or in a browser on the computer that runs the server."
+        title="The Preview tab isn't available here"
+        body="The Preview tab runs next to the OpenAgentd server. Open it in the OpenAgentd app, or in a browser on the computer that runs the server."
       />
     )
   }
@@ -784,7 +784,7 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
         {phone ? (
           // Phones: the rarer tools share one menu, so the address keeps room.
           <Dropdown
-            aria-label="More browser actions"
+            aria-label="More preview actions"
             align="end"
             dense
             trigger={
@@ -873,7 +873,7 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
               <iframe
                 key={frameKey}
                 ref={frameRef}
-                title={`Browser page of ${target.kind === 'url' ? target.url : target.path}`}
+                title={`Preview page of ${target.kind === 'url' ? target.url : target.path}`}
                 src={src}
                 onLoad={onFrameLoad}
                 // Own origin (allow-same-origin keeps the page's storage);

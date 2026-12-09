@@ -101,7 +101,7 @@ export function shortcutHelp(os: OS, { desktopApp = false }: ShortcutHelpOptions
         ),
         keys('Move the focused tab', { key: 'ArrowLeft', alt: true, shift: true }, { key: 'ArrowRight', alt: true, shift: true }),
         app('closeTab', 'Close tab'),
-        // The Browser tab's comment mode.
+        // The Preview tab's comment mode.
         keys('Comment on an element (toggle)', { key: 'C', code: 'KeyC', alt: true }),
         keys('Stop commenting', { key: 'Escape' }),
       ],

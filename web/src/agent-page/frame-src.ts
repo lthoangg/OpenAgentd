@@ -20,7 +20,7 @@ export function agentPageSrc(search: string): string | null {
   return url.href
 }
 
-/** Same sandbox as the Browser tab: the page's own origin, no top navigation. */
+/** Same sandbox as the Preview tab: the page's own origin, no top navigation. */
 export const AGENT_PAGE_SANDBOX = 'allow-scripts allow-same-origin allow-forms allow-popups allow-modals allow-downloads'
 
 /**

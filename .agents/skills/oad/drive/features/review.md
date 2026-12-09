@@ -13,7 +13,7 @@ See what the agent changed: the files it touched and each file's diff.
 
 - "canvas" in the header opens the panel: docked on the right on
   desktop, a full screen with "Back to Chat" on a phone.
-- An empty panel shows a launcher (Changes, History, Terminal, Browser, …). With a tool
+- An empty panel shows a launcher (Changes, History, Terminal, Preview, …). With a tool
   already open, "Open in canvas" lists the others: a menu on desktop, a
   sheet on a phone.
 - In Changes, "Expand diff for <file>" shows the diff.

@@ -250,7 +250,7 @@ export function useDockTabs({
     openTab({ id: commitTabId(commit.sha), type: 'commit', title: commit.short_sha, commit }, options)
   }, [openTab])
 
-  /** Show ``target`` in the one Browser tab (opened if need be), in place of the page it showed. */
+  /** Show ``target`` in the one Preview tab (opened if need be), in place of the page it showed. */
   const openPreviewTab = useCallback((target: PreviewTarget, options?: { focusOnly?: boolean }) => {
     const id = BROWSER_TAB_ID
     setState((current) => {

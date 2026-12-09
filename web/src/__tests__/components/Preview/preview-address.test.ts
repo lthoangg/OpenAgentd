@@ -32,9 +32,9 @@ describe('parseAddress', () => {
     }
   })
 
-  it('says the Browser tab shows local pages only', () => {
+  it('says the Preview tab shows local pages only', () => {
     expect(siteUnavailableMessage('https://example.com/docs')).toBe(
-      'The Browser tab shows servers on this computer (localhost, 127.0.0.1) and workspace files, not public sites such as example.com. Open it in your browser instead.',
+      'The Preview tab shows servers on this computer (localhost, 127.0.0.1) and workspace files, not public sites such as example.com. Open it in your browser instead.',
     )
     expect(siteUnavailableMessage('not a url')).toContain('such as not a url.')
   })

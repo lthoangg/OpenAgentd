@@ -437,7 +437,7 @@ export const ToolCall = memo(function ToolCall({ name, args, done, liveOutput, r
             onClick={() => requestOpenPreview(previewTarget)}
             className={TOOL_CHIP_CLASS}
           >
-            Open in Browser
+            Open in Preview
           </button>
         )}
         {planLink && (

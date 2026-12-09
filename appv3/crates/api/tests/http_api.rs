@@ -1171,7 +1171,7 @@ async fn preview_routes(c: &Client, root: &std::path::Path) {
     assert_eq!(mine["agent_page"], json!({"kind": "file", "path": "designs/landing.html"}));
 
     let id = p["id"].as_str().unwrap();
-    // The user closes the Browser tab while the agent uses the page: it stays.
+    // The user closes the Preview tab while the agent uses the page: it stays.
     let (st, kept) = c.json("DELETE", &format!("/api/preview/{id}?keep_agent_page=1"), None).await;
     assert_eq!((st, kept), (StatusCode::OK, json!({"kept": true})));
     assert!(appv3_preview::global().get(id).is_some());
@@ -1181,7 +1181,7 @@ async fn preview_routes(c: &Client, root: &std::path::Path) {
     assert_eq!(st, StatusCode::NOT_FOUND);
 }
 
-/// The Browser tab is local only: an address on another machine opens no
+/// The Preview tab is local only: an address on another machine opens no
 /// preview, and the routes that served public sites are gone.
 async fn site_preview_routes(c: &Client, root: &std::path::Path) {
     let ws = root.join("preview-ws").to_string_lossy().to_string();

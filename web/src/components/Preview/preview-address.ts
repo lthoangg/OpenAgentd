@@ -1,5 +1,5 @@
 /**
- * What the Browser address bar was asked to show.
+ * What the Preview address bar was asked to show.
  *
  * Besides URLs and paths on the tab's own server, the bar takes workspace
  * files: a path relative to the workspace root (`docs/a.html`,
@@ -88,7 +88,7 @@ export function parseAddress(raw: string, workspace: string): AddressInput | nul
   return { kind: 'file', path: slashes(value).replace(/^(?:\.\/)+/, '') }
 }
 
-/** What the address bar says for a public site: the Browser tab shows local pages only. */
+/** What the address bar says for a public site: the Preview tab shows local pages only. */
 export function siteUnavailableMessage(url: string): string {
   let host = url
   try {
@@ -96,5 +96,5 @@ export function siteUnavailableMessage(url: string): string {
   } catch {
     // Shown as typed.
   }
-  return `The Browser tab shows servers on this computer (localhost, 127.0.0.1) and workspace files, not public sites such as ${host}. Open it in your browser instead.`
+  return `The Preview tab shows servers on this computer (localhost, 127.0.0.1) and workspace files, not public sites such as ${host}. Open it in your browser instead.`
 }

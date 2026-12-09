@@ -257,8 +257,8 @@ fn nothing_else_repeats_the_app_guide() {
         "highlighted",
         "raw html",
         "clickable",
-        "opens in the browser tab",
-        "one browser tab",
+        "opens in the preview tab",
+        "one preview tab",
         "there is no goal tab",
     ];
     fn strings<'a>(v: &'a serde_json::Value, path: String, out: &mut Vec<(String, &'a str)>) {

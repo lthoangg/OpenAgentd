@@ -127,7 +127,7 @@ describe('WorkspacePanel in a folder without Git', () => {
 
     expect(launcherRow('Changes')).toBeNull()
     const names = Array.from(document.querySelectorAll('[data-dock-launcher] button'), (row) => row.querySelector('span')?.textContent)
-    expect(names).toEqual(['Find file…', 'Browser', 'Terminal', 'Automations', 'Usage'])
+    expect(names).toEqual(['Find file…', 'Preview', 'Terminal', 'Automations', 'Usage'])
     // Tools lead, so the hairline sits between Terminal and Automations.
     const divider = document.querySelector('[data-launcher-divider]') as HTMLElement
     expect(divider.previousElementSibling?.textContent).toContain('Terminal')
@@ -145,7 +145,7 @@ describe('WorkspacePanel in a folder without Git', () => {
   it('keeps Changes first in a repository', async () => {
     await renderPanel(false)
     const names = Array.from(document.querySelectorAll('[data-dock-launcher] button'), (row) => row.querySelector('span')?.textContent)
-    expect(names).toEqual(['Changes', 'History', 'Automations', 'Usage', 'Terminal', 'Browser', 'Find file…'])
+    expect(names).toEqual(['Changes', 'History', 'Automations', 'Usage', 'Terminal', 'Preview', 'Find file…'])
   })
 })
 

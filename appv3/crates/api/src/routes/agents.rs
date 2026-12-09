@@ -122,7 +122,7 @@ fn session_tool_summary(name: &str) -> &'static str {
         "team" => "Start copies of the agent that work in the background.",
         "plan" => "Write a plan for you to review and approve.",
         "update_goal" => "Report on the goal of an approved plan.",
-        "browser" => "Use a page in the Browser tab.",
+        "browser" => "Use a page in the Preview tab.",
         _ => "",
     }
 }

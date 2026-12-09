@@ -2,7 +2,7 @@ import { buttonVariants } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
 /**
- * A small action beside a tool row's header (Open in Browser, Open plan,
+ * A small action beside a tool row's header (Open in Preview, Open plan,
  * View image): a secondary xs button, 24px on desktop and 36px on touch. An
  * action, so a button's look, not a chip's (chips are labels).
  */

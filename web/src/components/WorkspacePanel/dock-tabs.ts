@@ -49,7 +49,7 @@ export type DockTab =
   | { id: string; type: 'diff'; title: string; path: string; status: ChangedFileStatus }
   | { id: string; type: 'commit'; title: string; commit: GitCommit }
   /**
-   * The one Browser tab (``BROWSER_TAB_ID``): a local dev server or a
+   * The one Preview tab (``BROWSER_TAB_ID``): a local dev server or a
    * workspace file. A new page replaces the one it shows; ``navKey`` grows
    * each time it is asked to show a page, so a new path navigates it.
    */
@@ -146,7 +146,7 @@ export const fileTabId = (path: string) => `file:${path}`
 export const diffTabId = (path: string) => `diff:${path}`
 export const commitTabId = (sha: string) => `commit:${sha}`
 export const terminalTabId = (termId: string) => `terminal:${termId}`
-/** The one Browser tab: a new page replaces the one it shows. */
+/** The one Preview tab: a new page replaces the one it shows. */
 export const BROWSER_TAB_ID = 'preview:browser'
 export const attachmentTabId = (src: string) => `attachment:${src}`
 export const pluginTabId = (plugin: string, panel: string) => `plugin:${plugin}/${panel}`
@@ -205,7 +205,7 @@ export function dockTabLabel(tab: DockTab): string {
     case 'btw':
       return 'Side questions'
     case 'preview':
-      return `Browser ${tab.title}`
+      return `Preview ${tab.title}`
     case 'attachment':
       return `Attachment ${tab.title}`
     case 'plugin':

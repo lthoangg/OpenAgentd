@@ -1,7 +1,7 @@
 /**
  * An .html file tab's Rendered view: the file served by the workspace's
  * local preview listener (`openPreview`, kind `file`) and framed with its
- * scripts running, as the Browser tab frames it. Never a public address:
+ * scripts running, as the Preview tab frames it. Never a public address:
  * the frame loads the listener's loopback origin (or the native relay's).
  *
  * The listener is shared by every file of the workspace and closes on its
@@ -45,7 +45,7 @@ export function HtmlFileFrame({ workspace, path }: { workspace: string; path: st
     <iframe
       title={`Rendered ${path}`}
       src={htmlFrame.src}
-      // The Browser tab's sandbox: the page's own origin, no top navigation.
+      // The Preview tab's sandbox: the page's own origin, no top navigation.
       sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals allow-downloads"
       className="block h-full w-full border-0 bg-white"
     />

@@ -135,7 +135,7 @@ function fromPage(frameWindow: Window, data: Record<string, unknown>, origin = O
 
 /** Type into the address bar and press Enter. */
 function enterAddress(value: string) {
-  const address = screen.getByRole('textbox', { name: 'Browser address' })
+  const address = screen.getByRole('textbox', { name: 'Preview address' })
   fireEvent.focus(address)
   fireEvent.change(address, { target: { value } })
   fireEvent.submit(address.closest('form') as HTMLFormElement)
@@ -176,7 +176,7 @@ describe('PreviewTabView', () => {
     expect(iframe.getAttribute('src')).toBe(`${ORIGIN}/pricing`)
     expect(iframe.getAttribute('sandbox')).not.toContain('allow-top-navigation')
     expect(previewBodies[0]).toEqual({ workspace: WS, url: 'http://localhost:5173/pricing' })
-    const address = screen.getByRole('textbox', { name: 'Browser address' }) as HTMLInputElement
+    const address = screen.getByRole('textbox', { name: 'Preview address' }) as HTMLInputElement
     // At rest the field leaves out http://, which every local page has; focus shows the whole address.
     await waitFor(() => expect(address.value).toBe('localhost:5173/pricing'))
     fireEvent.focus(address)
@@ -202,7 +202,7 @@ describe('PreviewTabView', () => {
     expect(design().disabled).toBe(true)
     fromPage(frameWindow, { type: 'ready', path: '/pricing', title: 'Pricing', status: 'ok' })
     await waitFor(() => expect(design().disabled).toBe(false))
-    expect((screen.getByRole('textbox', { name: 'Browser address' }) as HTMLInputElement).value).toBe('localhost:5173/pricing')
+    expect((screen.getByRole('textbox', { name: 'Preview address' }) as HTMLInputElement).value).toBe('localhost:5173/pricing')
   })
 
   it('collects design comments and sends them to the composer', async () => {
@@ -277,7 +277,7 @@ describe('PreviewTabView', () => {
     fireEvent.keyDown(window, { key: 'ç', code: 'KeyC', altKey: true })
     expect(pressed()).toBe('true')
     // Typing in a field is left alone.
-    fireEvent.keyDown(screen.getByRole('textbox', { name: 'Browser address' }), { key: 'ç', code: 'KeyC', altKey: true })
+    fireEvent.keyDown(screen.getByRole('textbox', { name: 'Preview address' }), { key: 'ç', code: 'KeyC', altKey: true })
     expect(pressed()).toBe('true')
     // The page forwards the shortcut when focus is inside it.
     fromPage(frameWindow, { type: 'shortcut', name: 'toggle-design' })
@@ -378,7 +378,7 @@ describe('PreviewTabView', () => {
     await renderView()
     fireEvent.click(await screen.findByRole('button', { name: 'Console' }))
     fireEvent.click(screen.getByRole('button', { name: 'Close console' }))
-    expect(screen.queryByRole('region', { name: 'Browser console' })).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Preview console' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Console' }).getAttribute('aria-pressed')).toBe('false')
   })
 
@@ -471,10 +471,10 @@ describe('PreviewTabView', () => {
 
     expect(screen.queryByRole('button', { name: /^Console/ })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Open in your browser' })).toBeNull()
-    expect(screen.getByRole('textbox', { name: 'Browser address' })).toBeTruthy()
+    expect(screen.getByRole('textbox', { name: 'Preview address' })).toBeTruthy()
 
     // The number the desktop's badge shows, not a bare dot.
-    const more = screen.getByRole('button', { name: 'More browser actions' })
+    const more = screen.getByRole('button', { name: 'More preview actions' })
     expect(more.querySelector('[data-console-errors]')?.textContent).toBe('1')
     fireEvent.click(more)
     expect(screen.queryByRole('menuitem', { name: /^Comment/ })).toBeNull()
@@ -483,7 +483,7 @@ describe('PreviewTabView', () => {
     expect(screen.getByText('boom')).toBeTruthy()
 
     // Open, the row says what a tap does now.
-    fireEvent.click(screen.getByRole('button', { name: 'More browser actions' }))
+    fireEvent.click(screen.getByRole('button', { name: 'More preview actions' }))
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Hide console' }))
     expect(screen.queryByText('boom')).toBeNull()
   })
@@ -503,7 +503,7 @@ describe('PreviewTabView', () => {
     const line = screen.getByText('Tap an element to comment').closest('[role="status"]') as HTMLElement
     // Above the bar, which is the last thing on a phone's screen.
     expect(line.className).toContain('order-last')
-    expect(line.compareDocumentPosition(screen.getByRole('textbox', { name: 'Browser address' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(line.compareDocumentPosition(screen.getByRole('textbox', { name: 'Preview address' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Done' }))
     expect(screen.queryByText('Tap an element to comment')).toBeNull()
     expect(screen.getByRole('button', { name: 'Comment on an element' }).getAttribute('aria-pressed')).toBe('false')
@@ -675,7 +675,7 @@ describe('PreviewTabView', () => {
   it('on a phone, puts the address bar at the bottom', async () => {
     isMobile = true
     await renderView()
-    const bar = screen.getByRole('textbox', { name: 'Browser address' }).closest('[data-preview-toolbar]')!
+    const bar = screen.getByRole('textbox', { name: 'Preview address' }).closest('[data-preview-toolbar]')!
     expect(bar.getAttribute('data-preview-toolbar')).toBe('bottom')
     expect(bar.className).toContain('order-last')
   })
@@ -685,11 +685,11 @@ describe('PreviewTabView', () => {
     await renderView()
     const controls = [
       screen.getByRole('button', { name: 'Device size' }),
-      screen.getByRole('button', { name: 'More browser actions' }),
+      screen.getByRole('button', { name: 'More preview actions' }),
       screen.getByRole('button', { name: 'Refresh' }),
     ]
     for (const control of controls) expect(control.className).toMatch(/(^|\s)(size|h)-11!?(\s|$)/)
-    const address = screen.getByRole('textbox', { name: 'Browser address' })
+    const address = screen.getByRole('textbox', { name: 'Preview address' })
     expect(address.className).toContain('h-10')
     expect(address.className).toContain('rounded-full')
     expect(address.closest('form')?.className).toContain('basis-full')
@@ -698,7 +698,7 @@ describe('PreviewTabView', () => {
 
   it('has a 32px address field in text-xs, not the 24px 11px one', async () => {
     await renderView()
-    const address = screen.getByRole('textbox', { name: 'Browser address' })
+    const address = screen.getByRole('textbox', { name: 'Preview address' })
     expect(address.className).toMatch(/(^|\s)h-8(\s|$)/)
     expect(address.className).toMatch(/(^|\s)text-xs(\s|$)/)
     expect(address.className).not.toMatch(/text-meta|(^|\s)h-6(\s|$)/)
@@ -706,7 +706,7 @@ describe('PreviewTabView', () => {
 
   it('types the address like a browser bar: no capitals, corrections or spell check, a URL keyboard with Go', async () => {
     await renderView()
-    const address = screen.getByRole('textbox', { name: 'Browser address' })
+    const address = screen.getByRole('textbox', { name: 'Preview address' })
     expect(address.getAttribute('autocapitalize')).toBe('off')
     expect(address.getAttribute('autocorrect')).toBe('off')
     expect(address.getAttribute('spellcheck')).toBe('false')
@@ -853,12 +853,12 @@ describe('PreviewTabView', () => {
       const { onOpenTarget } = await renderView()
       enterAddress('https://example.com/docs')
       const alert = await screen.findByRole('alert')
-      expect(alert.textContent).toContain('The Browser tab shows servers on this computer (localhost, 127.0.0.1) and workspace files, not public sites such as example.com. Open it in your browser instead.')
+      expect(alert.textContent).toContain('The Preview tab shows servers on this computer (localhost, 127.0.0.1) and workspace files, not public sites such as example.com. Open it in your browser instead.')
       expect(onOpenTarget).not.toHaveBeenCalled()
       expect(previewBodies).toHaveLength(1)
       // Nothing to retry: the address was wrong. Editing it clears the message.
       expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
-      fireEvent.change(screen.getByRole('textbox', { name: 'Browser address' }), { target: { value: 'localhost:3000' } })
+      fireEvent.change(screen.getByRole('textbox', { name: 'Preview address' }), { target: { value: 'localhost:3000' } })
       expect(screen.queryByRole('alert')).toBeNull()
     })
 
@@ -886,7 +886,7 @@ describe('PreviewTabView', () => {
       localStorage.setItem(`oa-preview-recent-urls:${WS}`, JSON.stringify(['http://localhost:3000/admin']))
       workspaceFiles = [{ path: 'docs/mockup.html', mtime: 1 }, { path: 'src/main.tsx', mtime: 1 }, { path: 'index.html', mtime: 1 }]
       const { onOpenTarget } = await renderView()
-      const address = screen.getByRole('textbox', { name: 'Browser address' })
+      const address = screen.getByRole('textbox', { name: 'Preview address' })
       expect(screen.queryByRole('listbox')).toBeNull()
       fireEvent.focus(address)
       const list = await screen.findByRole('listbox', { name: 'Suggested addresses' })
@@ -903,7 +903,7 @@ describe('PreviewTabView', () => {
       localStorage.setItem(`oa-preview-recent-urls:${WS}`, JSON.stringify(['http://localhost:3000/admin']))
       workspaceFiles = [{ path: 'docs/mockup.html', mtime: 1 }, { path: 'index.html', mtime: 1 }]
       const { onOpenTarget } = await renderView()
-      const address = screen.getByRole('textbox', { name: 'Browser address' })
+      const address = screen.getByRole('textbox', { name: 'Preview address' })
       fireEvent.focus(address)
       await screen.findByRole('option', { name: 'index.html' })
       fireEvent.change(address, { target: { value: 'admin' } })
@@ -928,7 +928,7 @@ describe('PreviewTabView', () => {
       isMobile = true
       workspaceFiles = [{ path: 'index.html', mtime: 1 }]
       await renderView()
-      fireEvent.focus(screen.getByRole('textbox', { name: 'Browser address' }))
+      fireEvent.focus(screen.getByRole('textbox', { name: 'Preview address' }))
       const option = await screen.findByRole('option', { name: 'index.html' })
       expect(option.className).toContain('min-h-11')
       expect(screen.getByRole('listbox').className).toContain('bottom-full')
@@ -951,7 +951,7 @@ describe('PreviewTabView', () => {
         <PreviewTabView workspace={WS} tabId="preview:1" target={{ kind: 'url', url: 'http://localhost:5173' }} navKey={0} />
       </QueryClientProvider>,
     )
-    expect(screen.getByText("The Browser tab isn't available here")).toBeTruthy()
+    expect(screen.getByText("The Preview tab isn't available here")).toBeTruthy()
     expect(document.querySelector('iframe')).toBeNull()
     expect(previewBodies).toHaveLength(0)
   })

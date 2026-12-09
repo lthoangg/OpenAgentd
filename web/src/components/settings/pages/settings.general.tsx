@@ -74,8 +74,8 @@ export function ChatSettingsPage() {
         <PanelRow label="Detail" description="Simple shows answers and folds the work. Full shows every step and number.">
           <SegmentedChoice label="Detail" options={TRANSCRIPT_STYLES} value={transcriptStyle} onChange={setTranscriptStyle} />
         </PanelRow>
-        <PanelRow label="Open the Browser tab" description="When the agent shows a page.">
-          <SegmentedChoice label="Open the Browser tab" options={PREVIEW_OPENS} value={previewOpen} onChange={setPreviewOpen} />
+        <PanelRow label="Open the Preview tab" description="When the agent shows a page.">
+          <SegmentedChoice label="Open the Preview tab" options={PREVIEW_OPENS} value={previewOpen} onChange={setPreviewOpen} />
         </PanelRow>
       </Rows>
     </SettingsPage>

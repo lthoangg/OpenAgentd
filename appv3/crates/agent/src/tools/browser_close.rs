@@ -33,8 +33,8 @@ pub(super) fn close(ctx: &ToolContext, ws: &str, target: Option<Target>) -> Tool
     let mut out = vec![];
     match closed.as_slice() {
         [] => {}
-        [one] => out.push(format!("Closed {one}: it no longer runs out of sight. If the user has it open in the Browser tab, it stays there.")),
-        many => out.push(format!("Closed {} pages: {}. They no longer run out of sight; one the user has open in the Browser tab stays there.", many.len(), many.join(", "))),
+        [one] => out.push(format!("Closed {one}: it no longer runs out of sight. If the user has it open in the Preview tab, it stays there.")),
+        many => out.push(format!("Closed {} pages: {}. They no longer run out of sight; one the user has open in the Preview tab stays there.", many.len(), many.join(", "))),
     }
     match kept.as_slice() {
         [] => {}
@@ -67,7 +67,7 @@ mod tests {
         let mut feed = crate::broadcaster::broadcaster().tap(AGENT_PAGES_EVENT);
 
         let out = text(BrowserTool.run(&c, json!({"action": "close", "path": "a.html"})).await);
-        assert_eq!(out, "Closed a.html: it no longer runs out of sight. If the user has it open in the Browser tab, it stays there.");
+        assert_eq!(out, "Closed a.html: it no longer runs out of sight. If the user has it open in the Preview tab, it stays there.");
         assert_eq!(entry.agent_page(), None);
         assert!(announced(&mut feed, &entry.id), "app windows drop their copy");
 

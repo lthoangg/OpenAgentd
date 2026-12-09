@@ -648,7 +648,7 @@ mod tests {
     #[test]
     fn only_the_answers_a_card_reads_ride_with_the_call() {
         let inline = [
-            ("browser", "Opening src/a.html in the user's Browser tab (served at http://127.0.0.1:1/a.html)."),
+            ("browser", "Opening src/a.html in the user's Preview tab (served at http://127.0.0.1:1/a.html)."),
             ("mcp", crate::queries::questions::PLACEHOLDER_RESULT),
             // The transcript offers Sign in at a call refused for it.
             ("mcp", "Error: MCP server 'excalidraw' is not ready (needs sign-in: connect it in Settings \u{2192} Connectors)"),

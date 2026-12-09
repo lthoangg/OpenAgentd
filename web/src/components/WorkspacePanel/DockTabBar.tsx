@@ -3,7 +3,7 @@
  *
  * One row: scrolling tabs on the left, a fixed action cluster on the right:
  * the tab list (when the strip overflows, with how many tabs are out of
- * sight), "+" (every view and tool, including Terminal and Browser) and
+ * sight), "+" (every view and tool, including Terminal and Preview) and
  * maximize on desktop. One 28px size and one 14px glyph for the buttons, as
  * for the tab's own ×. Refresh lives in the toolbar of the tabs that read
  * the workspace, not here. Tabs are text only (design/redesign.md → Stage

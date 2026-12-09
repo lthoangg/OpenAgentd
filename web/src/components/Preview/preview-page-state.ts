@@ -1,7 +1,7 @@
 import { defineMachine } from '@/utils/machine'
 
 /**
- * The page in a Browser tab's frame (``PreviewTabView``), as far as the tab
+ * The page in a Preview tab's frame (``PreviewTabView``), as far as the tab
  * knows it: whether the page's own script answers (its tools, Back and
  * Forward work), and whether a page is on its way.
  *

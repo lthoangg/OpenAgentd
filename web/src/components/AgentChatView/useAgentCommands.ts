@@ -161,7 +161,7 @@ export function useAgentCommands({
       ? [{
           id: 'open-preview',
           group: 'View' as const,
-          label: 'Open Browser',
+          label: 'Open Preview',
           description: 'Show a website, local dev server or HTML file in the canvas',
           keywords: 'preview web view website localhost dev server design inspect',
           action: handleOpenPreview,

@@ -70,7 +70,7 @@ describe('coarse-pointer touch targets', () => {
       // Review panel views (audit R10-R12): scheduler ⋯, preview address, model list controls.
       // ROW_ACTION is 24px and pointer-coarse:size-9 (see list-row.ts).
       ['SchedulerPanel/TaskListItem.tsx', /className=\{ROW_ACTION\}\s*aria-haspopup="menu"\s*aria-label=\{`More actions for/],
-      ['Preview/PreviewAddress.tsx', /aria-label="Browser address"[\s\S]{0,1600}pointer-coarse:h-9/],
+      ['Preview/PreviewAddress.tsx', /aria-label="Preview address"[\s\S]{0,1600}pointer-coarse:h-9/],
       ['settings/pages/settings.models/ModelsPanel.tsx', /aria-pressed=\{selected\}[\s\S]{0,500}pointer-coarse:h-9/],
       // CopyButton's row size is 24px and pointer-coarse:size-9 (COPY_BUTTON_CLASS).
       ['settings/pages/settings.models/ModelsPanel.tsx', /<CopyButton label=\{`Copy \$\{qualifiedId\}`\}/],

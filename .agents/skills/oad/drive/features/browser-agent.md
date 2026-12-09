@@ -7,10 +7,10 @@ Local pages only: a dev server on this computer or a workspace file.
 
 ## Sub-features
 
-- `open` with `device: "phone"` reads the page at 390×844; the Browser tab
+- `open` with `device: "phone"` reads the page at 390×844; the Preview tab
   shows the Mobile size.
 - `open` with `device: "phone", orientation: "landscape"` reads the page at
-  844×390; the Browser tab shows Mobile with Rotate pressed.
+  844×390; the Preview tab shows Mobile with Rotate pressed.
 - `fill` and `click` answer with the page as it is afterwards.
 - A password field's value reads `value=(hidden)` in the page the agent
   gets back.
@@ -18,13 +18,13 @@ Local pages only: a dev server on this computer or a workspace file.
 ## How to get to it (user POV)
 
 - Ask the agent to check a local page on a phone: it opens the page in the
-  Browser tab at that size.
+  Preview tab at that size.
 
 ## Driving it with Playwright
 
 - `drive:browser {...}` makes the stub call `browser` with those arguments.
-- The page is the iframe titled `Browser page of <url>`; its tab's close
-  button is `Close Browser <host:port>`. There is one Browser tab: a new
+- The page is the iframe titled `Preview page of <url>`; its tab's close
+  button is `Close Preview <host:port>`. There is one Preview tab: a new
   page replaces the one it shows.
 
 ## Gotchas

@@ -166,7 +166,7 @@ describe('memory', () => {
     expect(restoreDockStrip(saved)!.tabs[0].title).toBe('Changes')
   })
 
-  it('keeps one Browser tab from a save with a tab per page: the one on show, else the last', () => {
+  it('keeps one Preview tab from a save with a tab per page: the one on show, else the last', () => {
     const page = (url: string): DockTab => ({ id: `preview:url:${url}`, type: 'preview', title: url, target: { kind: 'url', url }, navKey: 0 })
     const a = page('http://localhost:3000')
     const b = page('http://localhost:5173')

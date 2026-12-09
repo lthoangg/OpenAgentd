@@ -75,7 +75,7 @@ export function dockOpenItems(
   view('usage', 'Usage', actions.onOpenUsage)
   for (const panel of actions.pluginPanels ?? []) view(panel.id, panel.label, panel.run)
   tool('terminal', 'Terminal', actions.onOpenTerminal)
-  tool('preview', 'Browser', actions.onOpenPreview)
+  tool('preview', 'Preview', actions.onOpenPreview)
   tool('file', 'Find file…', actions.onOpenFile, shortcutLabel(APP_SHORTCUTS.quickOpen, os))
   return toolsFirst ? [...[...tools].reverse(), ...views] : [...views, ...tools]
 }

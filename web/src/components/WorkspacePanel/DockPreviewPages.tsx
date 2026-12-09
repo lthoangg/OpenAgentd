@@ -1,5 +1,5 @@
 /**
- * The Browser tab's page. It stays mounted while the tab is open, so the page
+ * The Preview tab's page. It stays mounted while the tab is open, so the page
  * and its unsent comments survive tab switches: a layer over the canvas body,
  * under the tab strip (a moved iframe reloads). A new page replaces the one
  * shown, and the listener of the page it replaced closes.
@@ -31,7 +31,7 @@ function releaseListener(previewId: string) {
     .catch(() => {})
 }
 
-/** The preview listener behind the Browser tab, let go when its page is replaced or the tab closes. */
+/** The preview listener behind the Preview tab, let go when its page is replaced or the tab closes. */
 export function usePreviewListeners() {
   const previewIdsRef = useRef(new Map<string, string>())
   const handlePreviewId = useCallback((tabId: string, previewId: string) => {

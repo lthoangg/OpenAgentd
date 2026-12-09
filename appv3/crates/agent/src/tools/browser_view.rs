@@ -1,4 +1,4 @@
-//! What the agent reads of a page in its Browser tab: the page as it is
+//! What the agent reads of a page in its Preview tab: the page as it is
 //! after `open` or an action that changes it ([`page_view`]), and a page
 //! command's result as text ([`step_text`]).
 
@@ -16,7 +16,7 @@ pub(super) const AFTER_ACTION_WAIT: Duration = Duration::from_secs(5);
 /// Actions whose answer includes the page as it is afterwards.
 pub(super) const SHOWS_PAGE_AFTER: [&str; 4] = ["click", "fill", "press", "navigate"];
 
-/// The width and height the Browser tab's preset of that name lays a page
+/// The width and height the Preview tab's preset of that name lays a page
 /// out at: taller than wide for `portrait`, wider for `landscape` (the
 /// tab's Rotate), else the device's own way up.
 pub(super) fn device_size(device: &str, orientation: Option<&str>) -> (u32, u32) {
@@ -42,7 +42,7 @@ pub(super) fn size_phrase(device: Option<&str>, orientation: Option<&str>) -> St
 }
 
 /// The target an `open` records for the app: `target` with the device and
-/// orientation asked for, which the Browser tab and the hidden copy follow.
+/// orientation asked for, which the Preview tab and the hidden copy follow.
 pub(super) fn sized_target(mut target: Value, device: Option<&str>, orientation: Option<&str>) -> Value {
     if let Some(d) = device {
         target["device"] = json!(d);
@@ -230,7 +230,7 @@ mod tests {
         }
         let out = text(run_with(&c, json!({"action": "open", "path": "shop.html", "device": "phone"}), Duration::from_secs(5)).await);
         drop(window);
-        assert!(out.starts_with("Opening shop.html at phone size (390×844) in the user's Browser tab"), "{out}");
+        assert!(out.starts_with("Opening shop.html at phone size (390×844) in the user's Preview tab"), "{out}");
         assert!(out.contains(&format!("\n\n{UNTRUSTED_NOTE}\nPage: /shop.html\n[e1] button \"Save\"")), "{out}");
         assert_eq!(entry.agent_page(), Some(json!({"kind": "file", "path": "shop.html", "device": "phone"})));
         // The page was elsewhere: it is sent to the file, then read once it is there.
@@ -258,7 +258,7 @@ mod tests {
         }
         let out = text(run_with(&c, json!({"action": "open", "path": "wide.html", "device": "phone", "orientation": "landscape"}), Duration::from_secs(5)).await);
         drop(window);
-        assert!(out.starts_with("Opening wide.html at phone size, landscape (844×390) in the user's Browser tab"), "{out}");
+        assert!(out.starts_with("Opening wide.html at phone size, landscape (844×390) in the user's Preview tab"), "{out}");
         assert_eq!(entry.agent_page(), Some(json!({"kind": "file", "path": "wide.html", "device": "phone", "orientation": "landscape"})));
         // The page is read as laid out on its side.
         assert_eq!(seen.lock().unwrap()[0]["width"], json!(844));
@@ -283,7 +283,7 @@ mod tests {
         let start = std::time::Instant::now();
         let out = text(run_with(&ctx(dir.path()), json!({"action": "open", "path": "a.html"}), Duration::from_secs(5)).await);
         assert!(start.elapsed() < Duration::from_secs(2), "no window, no wait");
-        assert!(out.starts_with("Opening a.html in the user's Browser tab") && !out.contains("Page:"), "{out}");
+        assert!(out.starts_with("Opening a.html in the user's Preview tab") && !out.contains("Page:"), "{out}");
         global().close(&global().list(Some(&workspace_of(dir.path()))).pop().unwrap().id);
     }
 

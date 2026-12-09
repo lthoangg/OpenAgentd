@@ -30,11 +30,11 @@ describe('General: Appearance and Chat', () => {
     expect(screen.queryByRole('radiogroup', { name: 'Detail' })).toBeNull()
   })
 
-  it('gives Chat its own page: detail and the Browser tab', () => {
+  it('gives Chat its own page: detail and the Preview tab', () => {
     render(<ChatSettingsPage />)
     expect(screen.getByRole('heading', { level: 1, name: 'Chat' })).toBeInTheDocument()
     expect(screen.getByRole('radiogroup', { name: 'Detail' })).toBeInTheDocument()
-    expect(screen.getByRole('radiogroup', { name: 'Open the Browser tab' })).toBeInTheDocument()
+    expect(screen.getByRole('radiogroup', { name: 'Open the Preview tab' })).toBeInTheDocument()
     expect(screen.queryByRole('radiogroup', { name: 'Theme' })).toBeNull()
   })
 
@@ -96,7 +96,7 @@ describe('General: Appearance and Chat', () => {
     const user = userEvent.setup()
     render(<ChatSettingsPage />)
 
-    const previews = screen.getByRole('radiogroup', { name: 'Open the Browser tab' })
+    const previews = screen.getByRole('radiogroup', { name: 'Open the Preview tab' })
     expect(screen.getByText('When the agent shows a page.')).toBeTruthy()
     expect(screen.getByRole('radio', { name: 'Automatically' })).toHaveAttribute('aria-checked', 'true')
 

@@ -27,7 +27,7 @@ export default async function browserAgent({ page, expect, step, newSessionInDem
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve))
   const url = `http://localhost:${server.address().port}/${file}`
   const host = new URL(url).host
-  const frame = page.frameLocator(`iframe[title="Browser page of ${url}"]`)
+  const frame = page.frameLocator(`iframe[title="Preview page of ${url}"]`)
   // The answer paragraphs, one per finished turn.
   const finished = (n) => expect(page.locator("p").filter({ hasText: /^Stub \(chat\): the tool finished\.$/ })).toHaveCount(n, { timeout: 20_000 })
   /** What the model was last told by a tool. */
@@ -87,12 +87,12 @@ export default async function browserAgent({ page, expect, step, newSessionInDem
     await expect(page.getByText("1440 × 900")).toBeVisible()
   })
 
-  await step("the agent closes the page and the user closes the Browser tab", async () => {
+  await step("the agent closes the page and the user closes the Preview tab", async () => {
     await send(`drive:browser {"action": "close"}`)
     await finished(6)
     expect(lastToolResult()).toContain(`Closed ${url}`)
-    await page.getByRole("button", { name: `Close Browser ${host}` }).click()
-    await expect(page.locator(`iframe[title="Browser page of ${url}"]`)).toHaveCount(0)
+    await page.getByRole("button", { name: `Close Preview ${host}` }).click()
+    await expect(page.locator(`iframe[title="Preview page of ${url}"]`)).toHaveCount(0)
     server.close()
   })
 }

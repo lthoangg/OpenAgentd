@@ -13,7 +13,7 @@ import type { ContentBlock } from '@/api/types'
 
 afterEach(cleanup)
 
-const OPENED = "Opening http://localhost:5173/pricing in the user's Browser tab (served at http://127.0.0.1:52011/pricing)."
+const OPENED = "Opening http://localhost:5173/pricing in the user's Preview tab (served at http://127.0.0.1:52011/pricing)."
 
 function header(title: string): HTMLElement | undefined {
   return Array.from(document.querySelectorAll<HTMLElement>('[data-tool-label]')).find((node) => node.getAttribute('data-tool-label') === title)
@@ -28,12 +28,12 @@ describe('browser tool card', () => {
     expect(header('browser: Console errors')).toBeTruthy()
   })
 
-  it('offers Open in Browser on a finished open, in words', () => {
+  it('offers Open in Preview on a finished open, in words', () => {
     render(<ToolCall name="browser" args={JSON.stringify({ action: 'open', url: 'http://localhost:5173/pricing' })} done result={OPENED} />)
     expect(header('browser: localhost:5173/pricing')).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Open in Browser' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Open in Preview' })).toBeTruthy()
     // It has words, so no icon (design/redesign.md → Icons).
-    expect(screen.getByRole('button', { name: 'Open in Browser' }).querySelector('svg')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Open in Preview' }).querySelector('svg')).toBeNull()
   })
 
   it('names page actions and offers no Open button for them', () => {
@@ -49,22 +49,22 @@ describe('browser tool card', () => {
     for (const [args, label] of cases) {
       render(<ToolCall name="browser" args={JSON.stringify(args)} done result="Clicked <button>. Page is now /." />)
       expect(header(`browser: ${label}`)).toBeTruthy()
-      expect(screen.queryByRole('button', { name: 'Open in Browser' })).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Open in Preview' })).toBeNull()
       cleanup()
     }
   })
 
-  it('offers Open in Browser once the page opened, and asks the shell for it', () => {
+  it('offers Open in Preview once the page opened, and asks the shell for it', () => {
     const seen: unknown[] = []
     const listener = (event: Event) => seen.push((event as CustomEvent).detail)
     window.addEventListener(OPEN_PREVIEW_EVENT, listener)
     const args = JSON.stringify({ action: 'open', url: 'http://localhost:5173/pricing' })
     const { rerender } = render(<ToolCall name="browser" args={args} />)
-    expect(screen.queryByRole('button', { name: 'Open in Browser' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Open in Preview' })).toBeNull()
     rerender(<ToolCall name="browser" args={args} done result="The browser needs a workspace." />)
-    expect(screen.queryByRole('button', { name: 'Open in Browser' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Open in Preview' })).toBeNull()
     rerender(<ToolCall name="browser" args={args} done result={OPENED} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Open in Browser' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Open in Preview' }))
     window.removeEventListener(OPEN_PREVIEW_EVENT, listener)
     expect(seen).toEqual([{ kind: 'url', url: 'http://localhost:5173/pricing' }])
   })

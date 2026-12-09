@@ -203,7 +203,7 @@ function layoutPanes(node: unknown): string[] {
 
 /**
  * The strip from tab ids in order, keeping only tabs that exist, each once.
- * A save from when every page had a Browser tab of its own keeps one: the
+ * A save from when every page had a Preview tab of its own keeps one: the
  * page on show, else the last.
  */
 function stripFrom(tabs: readonly DockTab[], order: readonly string[], active: unknown, preview: unknown): DockStrip {

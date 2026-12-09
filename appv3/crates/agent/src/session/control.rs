@@ -370,8 +370,11 @@ impl Machine for Control {
     }
 }
 
-/// Failure/suspension routing. Cancellation is re-read at each activation
-/// decision, because asynchronous finalization can receive Stop meanwhile.
+/// How a turn ends: failed, paused on a question, or ready for what comes
+/// next. A Stop already pending beats the question: a stopped turn does not
+/// pause (the session machine refuses that move). Cancellation is re-read
+/// at each activation decision, because asynchronous finalization can
+/// receive Stop meanwhile.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum TurnExit<T> {
     Failed,
@@ -380,11 +383,11 @@ pub(super) enum TurnExit<T> {
 }
 
 impl<T> TurnExit<T> {
-    pub(super) fn decide(failed: bool, question: Option<T>) -> Self {
-        match (failed, question) {
-            (true, _) => Self::Failed,
-            (false, Some(question)) => Self::Question(question),
-            (false, None) => Self::Ready,
+    pub(super) fn decide(failed: bool, stopped: bool, question: Option<T>) -> Self {
+        match (failed, stopped, question) {
+            (true, _, _) => Self::Failed,
+            (false, false, Some(question)) => Self::Question(question),
+            (false, _, _) => Self::Ready,
         }
     }
 
@@ -614,22 +617,25 @@ mod tests {
     }
 
     #[test]
-    fn finalization_prioritizes_failure_then_question() {
+    fn finalization_prioritizes_failure_then_stop_then_question() {
         for failed in [false, true] {
-            for question in [false, true] {
-                let exit = TurnExit::decide(failed, question.then_some(()));
-                let expected = if failed {
-                    TurnExit::Failed
-                } else if question {
-                    TurnExit::Question(())
-                } else {
-                    TurnExit::Ready
-                };
-                assert_eq!(exit, expected);
-                assert_eq!(exit.is_suspended(), !failed && question);
-                for cancelled in [false, true] {
-                    for has_session in [false, true] {
-                        assert_eq!(exit.may_activate_queue(cancelled, has_session), !failed && !question && !cancelled && has_session);
+            for stopped in [false, true] {
+                for question in [false, true] {
+                    let exit = TurnExit::decide(failed, stopped, question.then_some(()));
+                    let pauses = !failed && !stopped && question;
+                    let expected = if failed {
+                        TurnExit::Failed
+                    } else if pauses {
+                        TurnExit::Question(())
+                    } else {
+                        TurnExit::Ready
+                    };
+                    assert_eq!(exit, expected);
+                    assert_eq!(exit.is_suspended(), pauses);
+                    for cancelled in [false, true] {
+                        for has_session in [false, true] {
+                            assert_eq!(exit.may_activate_queue(cancelled, has_session), !failed && !pauses && !cancelled && has_session);
+                        }
                     }
                 }
             }

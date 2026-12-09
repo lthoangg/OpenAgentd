@@ -3,12 +3,13 @@
 //! if the question is still open when they finish. Its own binary: the env
 //! and settings are process-global.
 
+use appv3_agent::hooks::{AgentState, Hook, RunContext};
 use appv3_agent::loader::ProviderFactory;
 use appv3_agent::service;
 use appv3_agent::session::{AgentSession, UserMessage};
 use appv3_agent::Agent;
 use appv3_providers::mock::MockProvider;
-use appv3_providers::{ChatMessage, LlmProvider};
+use appv3_providers::{AssistantMessage, ChatMessage, LlmProvider};
 use appv3_tools::{Tool, ToolContext, ToolOutput, ToolResult};
 use serde_json::{json, Value};
 use std::path::Path;
@@ -222,6 +223,60 @@ async fn stopping_while_the_tool_runs_dismisses_the_open_question() {
     assert_eq!(row.status, "dismissed");
     assert_eq!(h.session.state(), "idle");
     assert_eq!(h.model_calls(), 1);
+}
+
+/// Holds the run at its end (after it decided to pause on the question)
+/// until the test lets it go.
+struct HoldsTheEnd {
+    reached: Arc<Notify>,
+    release: Arc<Notify>,
+}
+
+#[async_trait::async_trait]
+impl Hook for HoldsTheEnd {
+    async fn after_agent(&self, _ctx: &RunContext, _state: &mut AgentState, _resp: &AssistantMessage) {
+        self.reached.notify_one();
+        self.release.notified().await;
+    }
+}
+
+/// Unloading the session (`stop`, which leaves the question for a restart)
+/// after the run decided to pause but before the turn ends: the Stop wins
+/// and the turn ends stopped. Pausing would be a move the session machine
+/// refuses (a debug build panics in the turn task, which then never
+/// releases the session, so `stop` waits out the grace period).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_stop_that_lands_before_the_turn_pauses_ends_the_turn_stopped() {
+    let root = root();
+    let pool = appv3_db::create_pool(root.join("stopped_before_pause.db")).await.unwrap();
+    let ws = root.join("stopped_before_pause");
+    std::fs::create_dir_all(&ws).unwrap();
+    let provider: Arc<dyn LlmProvider> = Arc::new(MockProvider::new(vec![MockProvider::tool_call("ask_1", "ask_user", ASK)]));
+    let p2 = provider.clone();
+    let factory: ProviderFactory = Arc::new(move |_, _| Ok(p2.clone()));
+    let agent = Agent::new(provider, "stopped_before_pause", "You are a test agent.", vec![], Some("mock:mock".into()));
+    let session = AgentSession::new(agent, None, Some(ws.display().to_string()), pool.clone(), factory, None);
+    session.set_stop_grace(Duration::from_secs(30));
+    let (reached, release) = (Arc::new(Notify::new()), Arc::new(Notify::new()));
+    session.push_test_hook(Arc::new(HoldsTheEnd { reached: reached.clone(), release: release.clone() }));
+    let sid = uuid::Uuid::now_v7().to_string();
+    session.handle_user_message(UserMessage { content: "pick one".into(), session_id: sid.clone(), origin: "user".into(), ..Default::default() }).await.unwrap();
+    tokio::time::timeout(Duration::from_secs(10), reached.notified()).await.expect("the run reaches its end");
+    assert!(appv3_db::get_pending_question(&pool, &sid).await.unwrap().is_some(), "the question is open");
+
+    let stopping = session.clone();
+    let stop = tokio::spawn(async move { stopping.stop().await });
+    tokio::time::timeout(Duration::from_secs(5), async {
+        while !session.is_stopping() {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    })
+    .await
+    .expect("the Stop lands");
+    release.notify_one();
+
+    tokio::time::timeout(Duration::from_secs(10), stop).await.expect("the stopped turn released the session").unwrap();
+    assert!(!session.is_awaiting_question_answer(), "the stopped turn paused on its question");
 }
 
 /// The stored rows keep each tool result right after the assistant message

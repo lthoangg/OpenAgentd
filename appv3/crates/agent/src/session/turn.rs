@@ -223,12 +223,22 @@ impl AgentSession {
                 }
             }
         }
-        let exit = TurnExit::decide(status == SessionStatus::Error, qs);
-        // Read once: goal accounting, the senders' replies and the
-        // notification all say the same of this turn. A Stop that lands
-        // after this is still honoured: the machine refuses the claim that
-        // would hand the session on.
-        let stopped = self.is_cancelled();
+        // Read once, before the ending is decided: goal accounting, the
+        // senders' replies and the notification all say the same of this
+        // turn. A Stop that lands after this is still honoured: the machine
+        // refuses the claim that would hand the session on.
+        let mut stopped = self.is_cancelled();
+        let mut exit = TurnExit::decide(status == SessionStatus::Error, stopped, qs);
+        // Pause now, in one step with the check: a Stop that landed since
+        // the read above makes the session refuse it, and the turn ends
+        // stopped instead (the Stop leaves the question to whoever stopped it).
+        if let TurnExit::Question(q) = &exit {
+            if !self.try_transition(Transition::WaitForQuestion(q.clone())) {
+                tracing::info!("question_pause_refused session_id={} question_id={} state={}", sid, q, self.state());
+                exit = TurnExit::Ready;
+                stopped = self.is_cancelled();
+            }
+        }
         // A turn that continues with an early answer is accounted like one
         // that paused and resumed.
         let continues = matches!(exit, TurnExit::Ready) && answered_question.is_some() && !stopped;
@@ -266,7 +276,6 @@ impl AgentSession {
         match &exit {
             TurnExit::Question(q) => {
                 self.record_end(tracks_in_flight, &marked_sid, outcome).await;
-                self.transition(Transition::WaitForQuestion(q.clone()));
                 let mut e = Map::new();
                 e.insert("question_id".into(), json!(q));
                 self.emit_status(Some(e));
@@ -581,9 +590,7 @@ impl AgentSession {
     /// `goal_id`: the turn worked on that goal, so its notification names
     /// what became of the goal.
     async fn close_turn(&self, session_id: &str, outcome: TurnOutcome, notify: bool, idle_compaction: bool, goal_id: Option<&str>) {
-        // The status the `done` payload and notifications carry: a stopped
-        // turn closes as completed (its replies say "stopped").
-        let status = if outcome == TurnOutcome::Failed { "error" } else { "completed" };
+        let status = outcome.close_status();
         // Before `done`: a client that reloads on `done` reads the error from
         // the session, since the stream forgets the turn once it closes.
         let stopped_on = self.last_error().filter(|_| status == "error");

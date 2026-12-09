@@ -52,6 +52,18 @@ pub enum TurnOutcome {
     Stopped,
 }
 
+impl TurnOutcome {
+    /// The `status` a closed turn's `done` payload, notification and
+    /// `session_turn_completed` carry: a stopped turn closes as completed
+    /// (its replies to senders say "stopped").
+    pub fn close_status(self) -> &'static str {
+        match self {
+            Self::Failed => "error",
+            Self::Completed | Self::Stopped => "completed",
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DelegationEvent {
     /// The sender sent it (more) work; `reply` asks for a report.

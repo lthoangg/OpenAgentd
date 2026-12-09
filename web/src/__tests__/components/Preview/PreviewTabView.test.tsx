@@ -39,6 +39,8 @@ let workspaceFiles: { path: string; mtime: number }[] = []
 let workspacePages: string[] = []
 // Workspace paths the preview API answers as "not a file".
 let missingPaths = new Set<string>()
+// Workspace paths whose preview answer waits until released (a slow start).
+let heldPaths = new Map<string, Promise<void>>()
 
 // The previewed page is simulated with postMessage: answer the iframe's own
 // page load locally instead of reaching for the network.
@@ -58,12 +60,14 @@ beforeEach(() => {
   workspacePages = []
   workspaceFiles = []
   missingPaths = new Set()
+  heldPaths = new Map()
   globalThis.fetch = mock(async (input: unknown, raw?: unknown) => {
     const url = String(input)
     const init = raw as RequestInit | undefined
     if (url.endsWith('/api/preview')) {
       const body = JSON.parse(String(init?.body)) as Record<string, unknown>
       previewBodies.push(body)
+      if (typeof body.path === 'string') await heldPaths.get(body.path)
       if (typeof body.path === 'string' && missingPaths.has(body.path)) {
         return new Response(JSON.stringify({ detail: `'${body.path}' is not a file in the workspace.` }), { status: 422 })
       }
@@ -189,6 +193,25 @@ describe('PreviewTabView', () => {
     expect(address.value).toBe('http://localhost:5173/pricing')
     fireEvent.blur(address)
     expect(address.value).toBe('localhost:5173/pricing')
+  })
+
+  it('keeps the page asked for last when an earlier one answers after it', async () => {
+    let release!: () => void
+    heldPaths.set('a.html', new Promise<void>((resolve) => { release = resolve }))
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const view = (path: string) => (
+      <QueryClientProvider client={client}>
+        <PreviewTabView workspace={WS} tabId="preview:1" target={{ kind: 'file', path }} navKey={0} onSendComments={() => {}} onOpenTarget={() => {}} />
+      </QueryClientProvider>
+    )
+    const { rerender } = render(view('a.html'))
+    await waitFor(() => expect(previewBodies.map((b) => b.path)).toEqual(['a.html']))
+    rerender(view('b.html'))
+    await waitFor(() => expect(document.querySelector('iframe')?.getAttribute('src')).toBe(`${ORIGIN}/b.html`))
+
+    await act(async () => { release() })
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
+    expect(document.querySelector('iframe')?.getAttribute('src')).toBe(`${ORIGIN}/b.html`)
   })
 
   it('tells the keep-alive it shows the preview while mounted, with its listener id', async () => {

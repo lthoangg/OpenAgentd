@@ -275,11 +275,28 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
     frameRef.current?.contentWindow?.postMessage(commandMessage(command), info.origin)
   }, [info])
 
+  // Loading the target, Refresh and coming back each ensure the listener.
+  // Only the newest ask may land: an older one that answers last (a slow
+  // start for the target the tab had before) would put that page back.
+  const listenerAsks = useRef(0)
+  /** The listener for the tab's target; null when a newer ask went out meanwhile, failed or not. */
+  const ensureListener = useCallback(async (): Promise<PreviewInfo | null> => {
+    const asked = ++listenerAsks.current
+    try {
+      const next = await openPreview(workspace, targetRef.current)
+      return asked === listenerAsks.current ? next : null
+    } catch (err) {
+      if (asked !== listenerAsks.current) return null
+      throw err
+    }
+  }, [workspace])
+
   // Start (or reuse) the listener; a later request for the same tab navigates it.
   const load = useCallback(async (navigate: boolean) => {
     setError(null)
     try {
-      const next = await openPreview(workspace, targetRef.current)
+      const next = await ensureListener()
+      if (!next) return
       setInfo(next)
       onPreviewIdRef.current?.(tabId, next.id)
       const url = `${next.origin}${next.path}`
@@ -293,7 +310,7 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
     }
-  }, [workspace, tabId, newFrame])
+  }, [ensureListener, tabId, newFrame])
 
   const loadedNavKeyRef = useRef<number | null>(null)
   useEffect(() => {
@@ -398,15 +415,15 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
       newFrame(`${origin}${pathRef.current}`)
     }
     try {
-      let next: PreviewInfo
+      let next: PreviewInfo | null
       try {
-        next = await openPreview(workspace, targetRef.current)
+        next = await ensureListener()
       } catch {
         await wait(RECOVER_RETRY_MS)
         if (!mountedRef.current) return
-        next = await openPreview(workspace, targetRef.current)
+        next = await ensureListener()
       }
-      if (!mountedRef.current) return
+      if (!mountedRef.current || !next) return
       setInfo(next)
       onPreviewIdRef.current?.(tabId, next.id)
       setError(null)
@@ -428,7 +445,7 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
     } finally {
       recoveringRef.current = false
     }
-  }, [workspace, tabId, newFrame])
+  }, [ensureListener, tabId, newFrame])
 
   useEffect(() => {
     if (!available) return
@@ -594,7 +611,8 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
   const reload = async () => {
     // Re-ensure first: an idle listener may have been closed.
     try {
-      const next = await openPreview(workspace, targetRef.current)
+      const next = await ensureListener()
+      if (!next) return
       setInfo(next)
       if (pageAnswers(framePage.current) && next.origin === info?.origin) post({ type: 'reload' })
       else {

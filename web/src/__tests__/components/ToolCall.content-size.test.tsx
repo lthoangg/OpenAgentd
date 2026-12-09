@@ -38,8 +38,8 @@ describe('tool content is at least 12px', () => {
   })
 
   it('reads shell, file and generic result bodies at text-xs, with the status word as meta', () => {
-    const shell = render(<ToolResult toolName="shell" result={'[Succeeded]\n\nbuilt in 2s'} />)
-    expectContentSize(screen.getByText(/built in 2s/))
+    const shell = render(<ToolResult toolName="shell" result={'[Succeeded]\n\nbuilt the bundle'} />)
+    expectContentSize(screen.getByText(/built the bundle/))
     // The outcome is a status word: meta.
     expect(screen.getByText('exit 0').className).toContain('text-meta')
     shell.unmount()

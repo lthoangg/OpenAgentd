@@ -8,7 +8,8 @@
  */
 import { useLayoutEffect, useMemo, useRef } from 'react'
 
-import { LinkifiedText, FileRefContext, type FileRefOpener } from '@/components/FileRefLink'
+import { FileRefContext, type FileRefOpener } from '@/components/FileRefLink'
+import { CommandOutput } from '@/components/ToolCall/CommandOutput'
 import { ShellCommand } from '@/components/ToolCall/ShellCommand'
 import { useElapsedClock } from '@/components/ToolCall/useElapsedClock'
 import { Button } from '@/components/ui/button'
@@ -122,7 +123,7 @@ export function CommandTabView({ sessionId, number, title, workspace, active }: 
         ) : text ? (
           <span data-command-text="">
             <FileRefContext.Provider value={opener}>
-              <LinkifiedText text={text} />
+              <CommandOutput text={text} />
             </FileRefContext.Provider>
           </span>
         ) : (

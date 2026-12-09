@@ -6,7 +6,7 @@
 export default async function commandOutput({ page, expect, step, newSessionInDemo, send, run, api, sessionId, phone }) {
   const ready = `ready-${run}`
   const ticker = {
-    command: `echo ${ready}; i=0; while true; do i=$((i+1)); echo tick-$i; sleep 1; done`,
+    command: `echo ${ready} ok; i=0; while true; do i=$((i+1)); echo tick-$i; sleep 1; done`,
     background: true,
     description: `Ticker ${run}`,
   }
@@ -52,6 +52,13 @@ export default async function commandOutput({ page, expect, step, newSessionInDe
     expect((await output.textContent()).startsWith(`$ ${ticker.command}${ready}`)).toBe(true)
     await expect(toolbar).toContainText(`Ticker ${run}`)
     await expect(toolbar).not.toContainText(ticker.command)
+  })
+
+  await step("the output is coloured where it helps: a pass word green, the rest plain", async () => {
+    const color = (locator) => locator.evaluate((el) => getComputedStyle(el).color)
+    const pass = output.getByText("ok", { exact: true })
+    await expect(pass).toBeVisible()
+    expect(await color(pass)).not.toBe(await color(output))
   })
 
   await step("the same tab in the dark theme", async () => {

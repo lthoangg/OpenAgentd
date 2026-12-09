@@ -37,6 +37,7 @@ import { cn } from '@/lib/utils'
 import { Collapsible } from '@/components/ui/collapsible'
 import { getToolDisplay } from './display'
 import { ShellCommand } from './ShellCommand'
+import { CommandOutput } from './CommandOutput'
 import { DiffView } from './DiffView'
 import { ReadView } from './ReadView'
 import { parseScriptResult, scriptRunSummary } from './scriptTrace'
@@ -536,7 +537,7 @@ export const ToolCall = memo(function ToolCall({ name, args, done, liveOutput, r
                               ) : (
                                 <span className="text-(--color-text-muted)">$ …</span>
                               )}
-                              {shellOutput ? `\n${shellOutput}` : ''}
+                              {shellOutput ? <>{'\n'}<CommandOutput text={shellOutput} /></> : null}
                             </span>
                             {awaitingResult && !shellOutput && !remote.error && (
                               <span className="block text-(--color-text-muted)" role="status">Loading output…</span>

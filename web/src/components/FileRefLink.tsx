@@ -6,7 +6,7 @@
  * The opener comes from context, so surfaces with no workspace to open into
  * (settings, memory, other panes) render the same text unlinked.
  */
-import { createContext, useContext, useMemo, type AnchorHTMLAttributes, type HTMLAttributes, type ReactNode } from 'react'
+import { createContext, Fragment, useContext, useMemo, type AnchorHTMLAttributes, type HTMLAttributes, type ReactNode } from 'react'
 
 import { findFileRefs, parseFileHref, parseFileRef, type FileRef } from '@/utils/file-refs'
 import { isLoopbackHost, type PreviewTarget } from '@/api/preview'
@@ -134,33 +134,37 @@ export function MarkdownLink({ children, ...props }: AnchorHTMLAttributes<HTMLAn
   )
 }
 
-/** Text (tool output) with its file references linked. */
-export function LinkifiedText({ text }: { text: string }) {
+/**
+ * Text (tool output) with its file references linked. ``renderText`` draws
+ * the text between links (``start`` is its offset in ``text``); links keep
+ * their own look.
+ */
+export function LinkifiedText({ text, renderText }: { text: string; renderText?: (piece: string, start: number) => ReactNode }) {
   const opener = useContext(FileRefContext)
   const parts = useMemo(() => {
     if (!opener) return null
     // A line that is wholly a file name (a glob entry) links whole.
     const whole = parseFileRef(text)
-    if (whole) return opener.canOpen(whole) ? [{ text, ref: whole }] : null
-    const out: Array<{ text: string; ref?: FileRef }> = []
+    if (whole) return opener.canOpen(whole) ? [{ text, start: 0, ref: whole }] : null
+    const out: Array<{ text: string; start: number; ref?: FileRef }> = []
     let cursor = 0
     for (const { start, end, ref } of findFileRefs(text)) {
       if (!opener.canOpen(ref)) continue
-      if (start > cursor) out.push({ text: text.slice(cursor, start) })
-      out.push({ text: text.slice(start, end), ref })
+      if (start > cursor) out.push({ text: text.slice(cursor, start), start: cursor })
+      out.push({ text: text.slice(start, end), start, ref })
       cursor = end
     }
     if (out.length === 0) return null
-    if (cursor < text.length) out.push({ text: text.slice(cursor) })
+    if (cursor < text.length) out.push({ text: text.slice(cursor), start: cursor })
     return out
   }, [opener, text])
 
-  if (!opener || !parts) return <>{text}</>
+  if (!opener || !parts) return <>{renderText ? renderText(text, 0) : text}</>
   return (
     <>
       {parts.map((part, index) => (part.ref
         ? <FileRefButton key={index} fileRef={part.ref} opener={opener}>{part.text}</FileRefButton>
-        : part.text))}
+        : renderText ? <Fragment key={index}>{renderText(part.text, part.start)}</Fragment> : part.text))}
     </>
   )
 }

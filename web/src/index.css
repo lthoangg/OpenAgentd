@@ -36,6 +36,15 @@
 .th-code-inline                  { color: var(--color-text-2); }
 .th-deleted                      { color: var(--color-diff-del-text); }
 
+/* Command output (utils/output-highlight): only what a reader scans for. */
+.out-error                       { color: var(--color-error); }
+.out-warn                        { color: var(--accent-orange-text); }
+.out-ok                          { color: var(--accent-green-text); }
+.out-number                      { color: var(--color-syn-number); }
+.out-add                         { color: var(--color-diff-add-text); }
+.out-del                         { color: var(--color-diff-del-text); }
+.out-meta                        { color: var(--color-text-muted); }
+
 @custom-variant dark (&:is(.dark *));
 /* Keyboard focus the user steered, not focus a script handed over quietly
  * (lib/focus/quiet.ts). Use for focus fills: `focus-key:bg-…`. */

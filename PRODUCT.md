@@ -41,7 +41,7 @@ the position is the combination it commits to, not a moat:
 - **Shows its work.** Tool calls, reasoning, shell output, edits,
   tokens and cost stream into one transcript.
 - **The developer decides when code changes.** Plan mode explores read-only
-  and writes a plan to comment on and approve; Code mode can be steered,
+  and writes a plan to comment on and approve; Build mode can be steered,
   queued or stopped mid-turn; changes are reviewed before commit.
 - **Local-first and owned.** One native Rust backend (`agentd`), sessions,
   settings and telemetry on the user's machine, the user's own models and
@@ -54,8 +54,9 @@ the position is the combination it commits to, not a moat:
   a CLI server (`agentd server start`, `agentd run`) for terminals, scripts
   and CI; iOS/iPadOS (App Store, TestFlight) and Android apps that connect to
   a running server and bundle no backend.
-- Works inside real repositories: Git changes, history and graph, worktrees,
-  a real terminal, a live web preview, language-server diagnostics.
+- Works inside real repositories: Git changes and history in their own canvas
+  tabs, worktrees, a real terminal, a live web preview of local pages, and
+  language-server diagnostics after each edit.
 - Three workspace kinds decide what is offered: Chat, a folder without Git,
   and a Git repository.
 - Long-running work: sub-agents, goals, scheduled tasks, and phone
@@ -68,10 +69,13 @@ the position is the combination it commits to, not a moat:
 - 19 built-in model providers, existing ChatGPT, Copilot or Grok
   subscriptions, and local OpenAI-compatible servers; plugins add others.
 - Extensible through MCP servers, skills, plugins, and image and video
-  generation. The agent asks for API keys on a card and never sees them.
+  generation. Keys are entered in Settings; the agent's tools run with the
+  user's rights and can read them, and known key values are masked in tool
+  output before the model sees it (`SECURITY.md`).
 - Detail setting: Simple (default on a new install) or Full.
 - Terminology in use: workspace, session, turn, transcript, Plan mode,
-  Code mode, Reader mode, worktree, remote control, OpenAgentd Cloud.
+  Build mode (`code` in the API), Simple and Full detail, canvas, worktree,
+  remote control, OpenAgentd Cloud.
 - Security-sensitive boundaries (network guard, secret handling, workspace
   validation) are defined in `AGENTS.md` and must not be loosened by UI work.
 - Undecided: whether this record also governs the marketing site,

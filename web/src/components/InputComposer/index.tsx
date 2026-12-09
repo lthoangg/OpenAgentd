@@ -36,6 +36,9 @@ import { useComposerHandle, type ComposerSubmission } from './handle'
 import { useStopKey } from './useStopKey'
 import type { StopKind } from '@/stores/useAgentStore/run-state'
 
+// Literal class names, so Tailwind sees each one.
+const MIN_LINES_CLASS = { 1: '', 2: 'min-h-[2lh]', 3: 'min-h-[3lh]', 4: 'min-h-[4lh]' } as const
+
 // Re-export the public type so callers can import ``FileRef`` from this module
 // alongside the component. (The helper ``findActiveMention`` is imported from
 // './mentions' directly to keep this file free of non-component
@@ -86,8 +89,8 @@ export interface InputComposerProps {
    */
   filesBelow?: boolean
   suggestionsBelow?: boolean
-  /** The new chat's centered composer: the box opens four lines tall, room to write a first message. */
-  roomy?: boolean
+  /** How many lines tall the empty box opens: four for the desktop new chat, more than one on a phone. */
+  minLines?: 1 | 2 | 3 | 4
   /**
    * The run deck's "+" control, given what it may do to the draft. Without
    * it the row shows a plain Attach button.
@@ -184,7 +187,7 @@ export const InputComposer = forwardRef<InputComposerHandle, InputComposerProps>
   floating = false,
   filesBelow = false,
   suggestionsBelow,
-  roomy = false,
+  minLines = 1,
   renderPlus,
   deck,
   deckEnd,
@@ -602,7 +605,7 @@ export const InputComposer = forwardRef<InputComposerHandle, InputComposerProps>
           // Shared with the mirror, so the caret stays on the painted text.
           COMPOSER_TEXT_CLASS,
           isComposing ? 'text-(--color-text)' : 'text-transparent',
-          roomy && 'min-h-[4lh]',
+          MIN_LINES_CLASS[minLines],
         )}
         // Cap matches the ``resize()`` ceiling in autosize.ts so the
         // JS-driven height and the CSS limit stay in lockstep.

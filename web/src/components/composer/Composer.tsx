@@ -95,6 +95,8 @@ export interface ComposerProps {
    */
   need?: ReactNode
   placement?: 'docked' | 'inline'
+  /** A new chat with nothing sent yet: a phone, whose new chat is docked, opens the box taller. */
+  fresh?: boolean
   /** Inline only: reports where the composer sat, just before each submit. */
   onHandoffCapture?: (snapshot: ComposerHandoff) => void
   /** Docked only, read once at mount: glide in from the new-session composer. */
@@ -108,6 +110,7 @@ export const Composer = memo(forwardRef<InputComposerHandle, ComposerProps>(func
   aboveComposer,
   need = null,
   placement = 'docked',
+  fresh = placement === 'inline',
   onHandoffCapture,
   enterFrom = null,
   ...inputProps
@@ -238,7 +241,7 @@ export const Composer = memo(forwardRef<InputComposerHandle, ComposerProps>(func
       floating
       filesBelow={placement === 'inline' && !isMobile}
       suggestionsBelow={placement === 'inline' && !isMobile}
-      roomy={placement === 'inline' && !isMobile}
+      minLines={isMobile ? (fresh ? 3 : 2) : placement === 'inline' ? 4 : 1}
       {...inputProps}
       onSubmit={handleSubmit}
     />

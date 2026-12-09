@@ -9,14 +9,13 @@
  * marked as still running, with its output so far.
  *
  * It starts closed, as a tool row does: only the header shows, and clicking
- * it opens the output card. Copy and Open full output work either way.
+ * it opens the output card. Open full output works either way.
  */
 import { useId } from 'react'
 import { ChevronRight, SquareTerminal } from 'lucide-react'
 
 import { LinkifiedText } from '@/components/FileRefLink'
 import { Button } from '@/components/ui/button'
-import { CopyButton } from '@/components/ui/copy-button'
 import { Collapsible } from '@/components/ui/collapsible'
 import { useStickyFold } from '@/hooks/useStickyFold'
 import { formatGoalDuration } from '@/lib/goal'
@@ -55,7 +54,8 @@ export function CommandReport({ exit, content, timestamp }: { exit: CommandExit;
           >
             <span data-command-report-head="" className="flex min-w-0 items-center gap-1.5">
               <span className="text-meta text-(--color-text-subtle)">Command</span>
-              <Chip mono className="min-w-0">{exit.description || exit.command}</Chip>
+              {/* `shrink!`: the chip's own `shrink-0` would keep a long name from truncating on a phone. */}
+              <Chip mono className="min-w-0 shrink!">{exit.description || exit.command}</Chip>
               <span className={`shrink-0 font-mono text-meta ${TONE[outcome.tone]}`}>{outcome.text}</span>
               <span className="shrink-0 text-meta text-(--color-text-subtle)">· {formatGoalDuration(exit.ranSeconds)}</span>
             </span>
@@ -66,7 +66,6 @@ export function CommandReport({ exit, content, timestamp }: { exit: CommandExit;
               className={cn('shrink-0 transition-transform duration-(--motion-fast) ease-(--ease-out)', open && 'rotate-90')}
             />
           </button>
-          <CopyButton label="Copy output" text={() => output || content} className="ml-0.5" />
           {openCommand && (
             <Button type="button" variant="quiet" size="icon-xs" onClick={() => openCommand(exit.number, exit.description || exit.command)} title="Open full output" aria-label={`Open full output of command ${exit.number}`}>
               <SquareTerminal size={14} aria-hidden="true" />

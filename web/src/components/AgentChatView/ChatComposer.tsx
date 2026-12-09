@@ -258,6 +258,7 @@ export function ChatComposer({
     <Composer
       ref={composerRef}
       placement={placement}
+      fresh={isDraft}
       need={need ? <ComposerNeedSlot key={need.id} need={need} onReply={replyInChat} onRetry={onRetry} onSwitchModel={onSwitchModel} /> : null}
       onHandoffCapture={draftHandoff.capture}
       enterFrom={draftHandoff.active ? draftHandoff.snapshot : null}

@@ -101,5 +101,8 @@ export default async function commandOutput({ page, expect, step, newSessionInDe
     await expect(tab).toHaveCount(1)
     await expect(output).toContainText(ready)
     await expect(output).toContainText("tick-3")
+    // The tab keeps its Copy, which the end report no longer has.
+    await expect(panel.getByRole("button", { name: "Copy output" })).toBeVisible()
+    await expect(report.getByRole("button", { name: "Copy output" })).toHaveCount(0)
   })
 }

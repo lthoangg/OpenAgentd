@@ -1,10 +1,17 @@
 // Send a message in a new session and watch the reply stream in.
 // Feature notes: ../../features/message.md
-export default async function message({ page, expect, step, newSessionInDemo, send, run, history, sessionId, modelRequests }) {
+export default async function message({ page, expect, step, phone, newSessionInDemo, send, run, history, sessionId, modelRequests }) {
   const text = `Hello from the drive at ${run} width`
+  const box = page.getByRole("textbox", { name: "Message input" })
+  // How many lines tall the empty box stands.
+  const lines = () => box.evaluate((el) => Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)))
 
   await step("start a new session in demo", async () => {
     await newSessionInDemo()
+  })
+
+  await step("the new chat's box opens with room to write: four lines on a computer, three on a phone", async () => {
+    expect(await lines()).toBe(phone ? 3 : 4)
   })
 
   await step("type and send", async () => {
@@ -15,6 +22,10 @@ export default async function message({ page, expect, step, newSessionInDemo, se
   await step("the reply streams in", async () => {
     await expect(page.getByLabel("Transcript").getByText(`Stub reply (chat): ${text}`)).toBeVisible()
     await expect(page.getByRole("button", { name: "Send message" })).toBeVisible() // the turn ended: Stop is gone
+  })
+
+  await step("in the session the empty box stands one line on a computer, two on a phone", async () => {
+    expect(await lines()).toBe(phone ? 2 : 1)
   })
 
   await step("the server stored the turn and the model was asked once", async () => {

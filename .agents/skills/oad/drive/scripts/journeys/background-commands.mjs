@@ -54,6 +54,8 @@ export default async function backgroundCommands({ page, expect, step, newSessio
     await openFolds()
     await expect(report.getByText("exit 3", { exact: true })).toBeVisible()
     await expect(report.getByText(`Build ${run}`)).toBeVisible()
+    // The report has no copy button: its output is read open, or in the tab.
+    await expect(report.getByRole("button", { name: "Copy output" })).toHaveCount(0)
     // Closed, the report shows its header only.
     await expect(report.locator("pre")).toHaveCount(0)
     await openReport(2)

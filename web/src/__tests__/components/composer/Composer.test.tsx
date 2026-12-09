@@ -9,7 +9,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { isOverlayOpen, plusMenuSectionOf } from '@/stores/overlay-state'
 
-mock.module('@/hooks/use-mobile', () => ({ useIsMobile: () => false, MOBILE_QUERY: '(max-width: 767px), (max-height: 580px)' }))
+let mobile = false
+mock.module('@/hooks/use-mobile', () => ({ useIsMobile: () => mobile, MOBILE_QUERY: '(max-width: 767px), (max-height: 580px)' }))
 /** The connectors (MCP servers) the session's agent lists. */
 let agentServers = ['github']
 mock.module('@/queries/useAgentsQuery', () => ({
@@ -36,6 +37,7 @@ type RunSettings = import('@/components/composer/useRunSettings').RunSettings
 
 afterEach(cleanup)
 beforeEach(() => {
+  mobile = false
   agentServers = ['github']
   useUIStore.setState({ uiOverlay: { kind: 'none' } })
 })
@@ -79,6 +81,16 @@ describe('Composer (docked)', () => {
     cleanup()
     wrap(<Composer onSubmit={() => {}} />)
     expect(screen.getByRole('textbox').className).not.toContain('min-h-[4lh]')
+  })
+
+  // On a phone the box opens taller than one line: three in a new chat (docked there), two in a session.
+  it('opens the phone box three lines tall in a new chat and two in a session', () => {
+    mobile = true
+    wrap(<Composer onSubmit={() => {}} fresh />)
+    expect(screen.getByRole('textbox').className).toContain('min-h-[3lh]')
+    cleanup()
+    wrap(<Composer onSubmit={() => {}} />)
+    expect(screen.getByRole('textbox').className).toContain('min-h-[2lh]')
   })
 
   it('carries the deck it is given beside Send', () => {

@@ -108,12 +108,9 @@ describe('a background command report', () => {
     expect(screen.getByRole('button', { name: 'Expand output of command 3' }).getAttribute('aria-expanded')).toBe('false')
   })
 
-  it('copies the output while the report is closed', async () => {
-    const writeText = mock(() => Promise.resolve())
-    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, writable: true, configurable: true })
+  it('offers no copy button on the report', () => {
     renderReport(report())
-    fireEvent.click(screen.getByRole('button', { name: 'Copy output' }))
-    expect(writeText).toHaveBeenCalledWith('test a ... FAILED\n1 failed')
+    expect(screen.queryByRole('button', { name: 'Copy output' })).toBeNull()
   })
 
   it('offers nothing to open where there is no workspace dock', () => {

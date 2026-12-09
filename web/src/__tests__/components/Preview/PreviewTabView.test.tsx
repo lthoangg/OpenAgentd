@@ -428,6 +428,8 @@ describe('PreviewTabView', () => {
     const { frameWindow } = await renderView()
     fromPage(frameWindow, { type: 'ready', path: '/pricing', title: 'Waiting for localhost:5173', status: 'down' })
     expect(await screen.findByText('Nothing is running on localhost:5173 yet')).toBeTruthy()
+    // Words only: no icon chip above the title.
+    expect(screen.getByRole('heading', { name: 'Nothing is running on localhost:5173 yet' }).parentElement?.previousElementSibling).toBeNull()
     const back = screen.getByRole('button', { name: 'Back' }) as HTMLButtonElement
     expect(back.disabled).toBe(true)
     expect(back.getAttribute('aria-description')).toBe("Can't go back: nothing is running on localhost:5173 yet")

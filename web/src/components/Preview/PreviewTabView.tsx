@@ -18,7 +18,6 @@ import {
   ArrowLeft,
   ArrowRight,
   ExternalLink,
-  Globe,
   MoreHorizontal,
   MousePointerClick,
   RefreshCw,
@@ -694,7 +693,6 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
   if (!available) {
     return (
       <EmptyState
-        icon={Globe}
         title="The Preview tab isn't available here"
         body="The Preview tab runs next to the OpenAgentd server. Open it in the OpenAgentd app, or in a browser on the computer that runs the server."
       />
@@ -899,7 +897,6 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
           // The proxy's own page keeps retrying underneath; this says the same in the app's colours.
           <div className="absolute inset-0 bg-(--bg-sidebar)">
             <EmptyState
-              icon={Globe}
               title={downTitle}
               body="Start the dev server; this tab retries every 2 seconds. Or type a workspace file path, like docs/index.html, in the address bar."
             />

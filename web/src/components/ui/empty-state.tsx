@@ -4,8 +4,8 @@
  * the app (Nielsen heuristic 4 — consistency) instead of being hand-rolled
  * per feature.
  *
- * Layout: centred icon chip · title · body · optional action slot · optional
- * tips list. Pass `tone="error"` to tint the icon chip for failure states.
+ * Layout: optional centred icon chip · title · body · optional action slot ·
+ * optional tips list. Pass `tone="error"` to tint the icon chip for failure states.
  *
  * `compact` is the same state at row scale, for dense lists and inline panes
  * (the sidebar, a popover, a small card): a left-aligned 12px icon (a row's
@@ -23,9 +23,9 @@ interface EmptyStateProps {
   /**
    * Chip content. Pass a Lucide component (the common case) or an already
    * rendered node — brand art, a custom glyph — when the state needs a mark
-   * rather than an icon.
+   * rather than an icon. Omit it for a text-only state.
    */
-  icon: LucideIcon | ReactNode
+  icon?: LucideIcon | ReactNode
   title: string
   body?: string
   /** Action slot (e.g. a <Button>). Rendered under the body. */
@@ -47,6 +47,7 @@ interface EmptyStateProps {
  * lucide-react exports forwardRef objects, which are not valid elements.
  */
 function EmptyStateIcon({ icon, tone, compact = false }: { icon: EmptyStateProps['icon']; tone: 'muted' | 'error'; compact?: boolean }) {
+  if (icon == null) return null
   if (isValidElement(icon)) return icon
   const IconComponent = icon as LucideIcon
   return (
@@ -85,14 +86,16 @@ export function EmptyState({
   return (
     <div className={cn(fill && 'flex h-full items-center justify-center p-10', className)}>
       <div className="flex max-w-md flex-col items-center gap-4 text-center">
-        <div
-          className={cn(
-            'flex h-12 w-12 items-center justify-center rounded-surface',
-            tone === 'error' ? 'bg-(--color-error-subtle)' : 'bg-(--bg-key)',
-          )}
-        >
-          <EmptyStateIcon icon={icon} tone={tone} />
-        </div>
+        {icon != null && (
+          <div
+            className={cn(
+              'flex h-12 w-12 items-center justify-center rounded-surface',
+              tone === 'error' ? 'bg-(--color-error-subtle)' : 'bg-(--bg-key)',
+            )}
+          >
+            <EmptyStateIcon icon={icon} tone={tone} />
+          </div>
+        )}
         <div className="space-y-1.5">
           <h2 className="text-sm font-semibold text-(--color-text)">{title}</h2>
           {body && <p className="text-xs leading-relaxed text-pretty text-(--color-text-muted)">{body}</p>}

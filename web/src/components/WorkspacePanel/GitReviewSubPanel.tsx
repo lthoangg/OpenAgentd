@@ -1,6 +1,6 @@
 import { memo, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { GitCompare, MoreHorizontal } from 'lucide-react'
+import { MoreHorizontal } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { LongPressButton } from '@/components/ui/long-press-button'
 import { Collapsible } from '@/components/ui/collapsible'
@@ -183,7 +183,6 @@ function GitReviewSubPanelView({
     const refetch = changes.refetch
     return (
       <EmptyState
-        icon={GitCompare}
         title="Not a git repository"
         body="Run git init in this folder to review its changes here."
         action={refetch ? <Button size="sm" onClick={() => void refetch()}>Refresh</Button> : undefined}
@@ -191,7 +190,7 @@ function GitReviewSubPanelView({
     )
   }
   if (changedFiles.length === 0) {
-    return <EmptyState icon={GitCompare} title="No changes" body="Files that change in this workspace show up here." />
+    return <EmptyState title="No changes" body="Files that change in this workspace show up here." />
   }
 
   const hiddenRows = changedFiles.length - shownRows

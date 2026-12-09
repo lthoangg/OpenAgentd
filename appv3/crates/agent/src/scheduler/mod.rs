@@ -196,6 +196,9 @@ pub enum SchedulerError {
 enum SkipReason {
     /// The task's own session (not a fresh one) is running a turn.
     ActiveTurn,
+    /// A task without a session: the session its previous run started is
+    /// still running that run.
+    PreviousRun,
     /// The session waits on the user's answer to a question.
     PendingQuestion,
 }
@@ -321,6 +324,10 @@ async fn mark_scheduler_owned(pool: &DbPool, sid: &str, name: &str, workspace: &
 struct State {
     timers: HashMap<String, tokio::task::JoinHandle<()>>,
     dispatch: Dispatches,
+    /// By task id, for a task without a session: the workspace and session
+    /// of its last dispatched run. Kept in memory only: after a restart the
+    /// first run cannot see a run the restart resumed.
+    previous_runs: HashMap<String, (String, String)>,
 }
 
 pub struct TaskScheduler {
@@ -512,6 +519,7 @@ impl TaskScheduler {
         if let Some(t) = self.get_task(slug).await? {
             self.invalidate_fire(&t.id);
             self.cancel_timer(slug);
+            self.st.lock().unwrap().previous_runs.remove(&t.id);
             db::delete_task(&self.pool, &t.id).await?;
         } else {
             self.cancel_timer(slug);
@@ -631,6 +639,20 @@ impl TaskScheduler {
         self.st.lock().unwrap().dispatch.end(&task.id);
     }
 
+    /// A task without a session: is the session its last run started still
+    /// running it (a turn, or waiting on a background command it started)?
+    /// A run that ended is forgotten.
+    fn previous_run_still_going(&self, id: &str) -> bool {
+        let Some((ws, sid)) = self.st.lock().unwrap().previous_runs.get(id).cloned() else {
+            return false;
+        };
+        let going = crate::manager::find_live_session(&ws, Some(&sid)).is_some_and(|a| a.is_active());
+        if !going {
+            self.st.lock().unwrap().previous_runs.remove(id);
+        }
+        going
+    }
+
     async fn reschedule_without_firing(&self, task: &ScheduledTask, v: u64) {
         let _g = self.state_lock.lock().await;
         if let Ok(Some(mut t)) = db::get_task(&self.pool, &task.id).await {
@@ -663,13 +685,19 @@ impl TaskScheduler {
         }
         // A task without a session starts a new one each run, with its own
         // AgentSession: sharing the workspace's sessionless one let a second
-        // run rebind it while the first was still running.
+        // run rebind it while the first was still running. It waits for the
+        // run before it: runs side by side all did the same work.
         let fresh = task.session_id.is_none();
         let resolved_sid: Option<String> = Some(task_session(task).unwrap_or_else(|| uuid::Uuid::now_v7().to_string()));
         let mut dispatch_attempted = false;
         let res: Result<FireOutcome, String> = async {
             if task.workspace.is_empty() {
                 return Err("Task has no workspace configured.".to_string());
+            }
+            if fresh && self.previous_run_still_going(&task.id) {
+                self.reschedule_without_firing(task, v).await;
+                tracing::info!("scheduler_skip_previous_run task_slug={} name={}", task.slug, task.name);
+                return Ok(FireOutcome::Skipped(SkipReason::PreviousRun));
             }
             let agent = crate::manager::get_or_start_agent_session(&task.workspace, resolved_sid.as_deref()).await.map_err(|e| e.to_string())?;
             let Some(agent) = agent else { return Err("No agent configured.".to_string()) };
@@ -701,6 +729,9 @@ impl TaskScheduler {
             .await
             {
                 Ok((sid, _, _)) => {
+                    if fresh {
+                        self.st.lock().unwrap().previous_runs.insert(task.id.clone(), (agent.workspace(), sid.clone()));
+                    }
                     broadcaster::publish(
                         "session_turn_started",
                         json!({"session_id": sid, "source": "scheduled_task", "task_slug": task.slug, "task_name": task.name, "workspace": task.workspace, "started_at": codec::py_isoformat(&Utc::now())}),

@@ -371,7 +371,7 @@ impl Tool for ScheduleTaskTool {
                     } else {
                         s.trigger(&slug).await.map_err(exec)?;
                         if session.is_none() {
-                            format!("Task '{}' triggered immediately.", existing.name)
+                            format!("Task '{}' triggered: it runs now in a new session unless its previous run is still going, which moves it to its next run.", existing.name)
                         } else {
                             format!("Task '{}' triggered: it runs now unless its session is busy, which moves it to its next run.", existing.name)
                         }

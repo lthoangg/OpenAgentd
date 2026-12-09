@@ -1,15 +1,20 @@
 /**
- * The Create worktree dialog's fields: one name. The branch follows from it
- * (``openagentd/<name>``, as the server derives it) and is shown as a line;
- * "Change" opens a field for the case where it should differ.
+ * The Create worktree dialog's fields, in one label column: From (the
+ * folder the copy comes from), Name, and Branch. The branch follows from the
+ * name (``openagentd/<name>``, as the server derives it) and is shown as a
+ * line; "Change" opens a field for the case where it should differ.
  */
 import { useId, useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { Field } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 
 /** Names and branches are typed as code; 16px on a touch phone so iOS does not zoom. */
 const INPUT_CLASS = 'font-mono'
+/** The label column: every label the same size, tone and width, so the values line up. */
+const LABEL_CLASS = 'text-xs text-(--color-text-2)'
+/** A value shown as text: the path or branch, cut at the end with the full one in its tooltip. */
+const VALUE_CLASS = 'block min-w-0 truncate font-mono text-xs text-(--color-text-2)'
 
 /** The branch the server gives a worktree named ``name`` when none is sent (``worktrees.rs``: slug, then ``openagentd/``). */
 export function defaultWorktreeBranch(name: string): string {
@@ -17,7 +22,9 @@ export function defaultWorktreeBranch(name: string): string {
   return `openagentd/${slug || 'session'}`
 }
 
-export function WorktreeFields({ name, branch, onNameChange, onBranchChange }: {
+export function WorktreeFields({ source, name, branch, onNameChange, onBranchChange }: {
+  /** The folder the worktree is made from; its row is left out when unknown. */
+  source?: string | null
   name: string
   /** Empty while the branch is left to follow the name. */
   branch: string
@@ -31,21 +38,33 @@ export function WorktreeFields({ name, branch, onNameChange, onBranchChange }: {
   const branchId = useId()
 
   return (
-    <div className="space-y-3">
-      <Field label="Name" htmlFor={nameId}>
-        <Input
-          id={nameId}
-          value={name}
-          onChange={(e) => onNameChange(e.target.value)}
-          placeholder="feature-login"
-          spellCheck={false}
-          className={INPUT_CLASS}
-          maxLength={80}
-          autoFocus
-        />
-      </Field>
+    <div data-worktree-fields="" className="grid grid-cols-[4rem_minmax(0,1fr)] items-center gap-x-3 gap-y-3">
+      {source && (
+        <>
+          <span className={LABEL_CLASS}>From</span>
+          <Tooltip className="min-w-0">
+            <TooltipTrigger
+              className="min-w-0"
+              render={<span data-worktree-source="" className={VALUE_CLASS}>{source}</span>}
+            />
+            <TooltipContent>{source}</TooltipContent>
+          </Tooltip>
+        </>
+      )}
+      <label htmlFor={nameId} className={LABEL_CLASS}>Name</label>
+      <Input
+        id={nameId}
+        value={name}
+        onChange={(e) => onNameChange(e.target.value)}
+        placeholder="feature-login"
+        spellCheck={false}
+        className={INPUT_CLASS}
+        maxLength={80}
+        autoFocus
+      />
       {editingBranch ? (
-        <Field label="Branch" htmlFor={branchId}>
+        <>
+          <label htmlFor={branchId} className={LABEL_CLASS}>Branch</label>
           <Input
             id={branchId}
             value={branch}
@@ -55,21 +74,23 @@ export function WorktreeFields({ name, branch, onNameChange, onBranchChange }: {
             className={INPUT_CLASS}
             maxLength={255}
           />
-        </Field>
+        </>
       ) : (
-        <p className="flex min-w-0 items-center gap-2 text-xs text-(--color-text-muted)">
-          <span className="shrink-0">Branch</span>
-          <span className="min-w-0 truncate font-mono text-(--color-text-2)">{derived}</span>
-          <Button
-            type="button"
-            variant="link"
-            size="inline"
-            className="shrink-0"
-            onClick={() => { onBranchChange(derived); setEditingBranch(true) }}
-          >
-            Change
-          </Button>
-        </p>
+        <>
+          <span className={LABEL_CLASS}>Branch</span>
+          <span className="flex min-w-0 items-center gap-2">
+            <span className={VALUE_CLASS}>{derived}</span>
+            <Button
+              type="button"
+              variant="link"
+              size="inline"
+              className="shrink-0 text-xs"
+              onClick={() => { onBranchChange(derived); setEditingBranch(true) }}
+            >
+              Change
+            </Button>
+          </span>
+        </>
       )}
     </div>
   )

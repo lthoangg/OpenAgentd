@@ -25,29 +25,16 @@ export function CreateWorktreeDialog({ worktrees, error }: { worktrees: Worktree
       onOpenChange={(open) => { if (!open) closeWorktreeDialog() }}
     >
       <DialogContent size="lg">
-        <form onSubmit={submitWorktree} className="space-y-3">
+        <form onSubmit={submitWorktree}>
           <DialogHeader>
             <DialogTitle>Create worktree</DialogTitle>
             <DialogDescription>
               Isolated copy of {worktreeTarget ? workspaceLabel(worktreeTarget) : 'this workspace'}.
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-3">
-            {/* Where the copy comes from: one line under the title, the full
-                path in its tooltip. */}
-            {worktreeTarget && (
-              <p className="flex min-w-0 items-baseline gap-2 text-xs text-(--color-text-muted)">
-                <span className="shrink-0">From</span>
-                <Tooltip className="min-w-0">
-                  <TooltipTrigger
-                    className="min-w-0"
-                    render={<span data-worktree-source="" className="block truncate font-mono text-(--color-text-2)">{worktreeTarget}</span>}
-                  />
-                  <TooltipContent>{worktreeTarget}</TooltipContent>
-                </Tooltip>
-              </p>
-            )}
+          <div className="mt-4 space-y-3">
             <WorktreeFields
+              source={worktreeTarget}
               name={worktreeName}
               branch={worktreeBranch}
               onNameChange={setWorktreeName}

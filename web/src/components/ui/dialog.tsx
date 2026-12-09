@@ -269,7 +269,12 @@ function DialogContent({ className, children, showCloseButton = true, size = 'sm
           </DialogPaddingContext.Provider>
         </DialogAlertContext.Provider>
         {showCloseButton && !alert && (
-          <CloseButton className="absolute top-2 right-2" onClick={() => setOpen(false)} />
+          // The holder is placed, not the button: the tooltip's wrapper
+          // around it would otherwise stay in the flow, an empty line under
+          // the footer.
+          <div className="absolute top-2 right-2">
+            <CloseButton onClick={() => setOpen(false)} />
+          </div>
         )}
       </div>
     </DialogPortal>

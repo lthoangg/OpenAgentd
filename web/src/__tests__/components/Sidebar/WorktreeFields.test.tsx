@@ -5,11 +5,11 @@ import { WorktreeFields, defaultWorktreeBranch } from '@/components/Sidebar/Work
 
 afterEach(cleanup)
 
-function Harness({ onChange }: { onChange?: (name: string, branch: string) => void }) {
+function Harness({ onChange, source }: { onChange?: (name: string, branch: string) => void; source?: string }) {
   const [name, setName] = useState('')
   const [branch, setBranch] = useState('')
   onChange?.(name, branch)
-  return <WorktreeFields name={name} branch={branch} onNameChange={setName} onBranchChange={setBranch} />
+  return <WorktreeFields source={source} name={name} branch={branch} onNameChange={setName} onBranchChange={setBranch} />
 }
 
 describe('defaultWorktreeBranch', () => {
@@ -48,5 +48,18 @@ describe('WorktreeFields', () => {
 
     fireEvent.change(branch, { target: { value: 'fix/login' } })
     expect(last).toEqual({ name: 'feature-login', branch: 'fix/login' })
+  })
+
+  it('lines From, Name and Branch up in one label column', () => {
+    render(<Harness source="/code/demo" />)
+    const grid = screen.getByText('From').parentElement
+    expect(grid?.hasAttribute('data-worktree-fields')).toBe(true)
+    expect(screen.getByText('Name').parentElement).toBe(grid)
+    expect(screen.getByText('Branch').parentElement).toBe(grid)
+    expect(screen.getByText('/code/demo')).toBeTruthy()
+
+    // The branch field, once opened, takes the same place.
+    fireEvent.click(screen.getByRole('button', { name: 'Change' }))
+    expect(screen.getByText('Branch').parentElement).toBe(grid)
   })
 })

@@ -59,7 +59,7 @@ impl Masker {
     /// Masker over every value in `f`.
     pub fn from_file(f: &CredentialsFile) -> Self {
         let mut values: Vec<(String, String)> = vec![];
-        // `agent_secrets` kept from before v3.68.0: name → [{value, …}].
+        // `agent_secrets` kept from before v4.0.0: name → [{value, …}].
         for (name, list) in f.agent_secrets.as_ref().and_then(|v| v.as_object()).into_iter().flatten() {
             let found = list.as_array().into_iter().flatten().filter_map(|s| s.get("value")?.as_str());
             values.extend(found.map(|v| (name.clone(), v.to_string())));

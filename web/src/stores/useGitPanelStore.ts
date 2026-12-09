@@ -38,7 +38,7 @@ const strings = (value: unknown): string[] =>
   Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : []
 
 /**
- * One stored workspace, as any build wrote it. Builds before v3.68.0 kept
+ * One stored workspace, as any build wrote it. Builds before v4.0.0 kept
  * which of Changes and History the one Git tab showed (`subTab`); each is a
  * tab of its own now, so the field is dropped.
  */

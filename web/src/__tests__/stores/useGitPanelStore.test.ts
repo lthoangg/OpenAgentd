@@ -15,7 +15,7 @@ describe('useGitPanelStore', () => {
   })
 
   it('drops the stored Changes / History choice and the old All branches toggle, keeping the open rows', async () => {
-    // Builds before v3.68.0 stored which view the one Git tab showed; before
+    // Builds before v4.0.0 stored which view the one Git tab showed; before
     // v3.40.0 that could be the graph (`tree`), with its toggle.
     localStorage.setItem('oa.gitPanelStore', JSON.stringify({
       state: {

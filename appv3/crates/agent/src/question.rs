@@ -173,7 +173,7 @@ pub async fn expire(pool: &DbPool, question_id: &str, content: &str) -> anyhow::
     resolve(pool, &hold, QuestionEvent::Close(Closed::Expired), None, Some(content)).await
 }
 
-/// Kinds of card whose tool is gone (`secret`, v3.68.0). Shown as a plain
+/// Kinds of card whose tool is gone (`secret`, v4.0.0). Shown as a plain
 /// question, a secret request would ask for a key in the chat's text field,
 /// so one an older version left open is dismissed instead.
 const REMOVED_KINDS: &[&str] = &["secret_request"];

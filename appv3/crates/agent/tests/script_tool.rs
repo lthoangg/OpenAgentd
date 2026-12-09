@@ -240,7 +240,7 @@ console.log("read:", (await tools.read({ path: "src/b.txt" })).includes("TODO th
 /// A nested call by another case or prefix of a tool's name (`Read`,
 /// `mcp_Read`) runs that tool, as a direct call does; one whose arguments do
 /// not fit still gets the "Did you mean" error, and `grep` (removed in
-/// v3.68.0) points at `shell` when the agent has it.
+/// v4.0.0) points at `shell` when the agent has it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_nested_call_by_an_alias_runs_the_tool_it_means() {
     let ws = workspace("nested-alias");
@@ -494,7 +494,7 @@ return "x".repeat(42000);
     assert_eq!(image_widths(&parts), vec![19]);
 }
 
-/// No path is denied since v3.68.0: `read` and `shell` reach OpenAgentd's own
+/// No path is denied since v4.0.0: `read` and `shell` reach OpenAgentd's own
 /// data dir and `credentials.yaml`, and a stored key they print reads
 /// `[secret NAME]` in what the model sees.
 #[cfg(unix)]

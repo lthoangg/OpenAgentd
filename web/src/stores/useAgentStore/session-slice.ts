@@ -98,7 +98,6 @@ function resetSessionState(
     state.agentStreams[name].currentText = ''
     state.agentStreams[name].currentThinking = ''
     setAgentStatus(state.agentStreams[name], 'idle')
-    state.agentStreams[name].lastError = null
     state.agentStreams[name].usage = { promptTokens: 0, completionTokens: 0, totalTokens: 0, cachedTokens: 0 }
       state.agentStreams[name]._unsyncedBlockIds = []
       state.agentStreams[name]._orphanToolResults = {}

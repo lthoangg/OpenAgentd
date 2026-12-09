@@ -55,11 +55,9 @@ export function onAgentStatus(set: StoreSet, d: Record<string, unknown>) {
       const errCategory = (meta?.category as AgentError['category']) ?? (d.category as AgentError['category']) ?? undefined
       const errDetails = (meta?.details as string) ?? (d.details as string) ?? undefined
 
-      setAgentStatus(draft.agentStreams[agent], 'error')
-      draft.agentStreams[agent].lastError = lastErr
+      setAgentStatus(draft.agentStreams[agent], 'error', lastErr)
       if (draft.leadName && draft.agentStreams[draft.leadName]) {
-        setAgentStatus(draft.agentStreams[draft.leadName], 'error')
-        draft.agentStreams[draft.leadName].lastError = lastErr
+        setAgentStatus(draft.agentStreams[draft.leadName], 'error', lastErr)
       }
       if (draft.liveAgentNames && !draft.liveAgentNames.includes(agent)) draft.liveAgentNames.push(agent)
 
@@ -159,7 +157,7 @@ export function onError(set: StoreSet, d: Record<string, unknown>) {
     // The lead's mirrored status ends with the run it belongs to: left at
     // ``working`` it read as mid-turn and the next send steered a dead turn.
     const lead = draft.leadName ? draft.agentStreams[draft.leadName] : undefined
-    if (lead && isLiveStatus(lead.status)) setAgentStatus(lead, 'error')
+    if (lead && isLiveStatus(lead.status)) setAgentStatus(lead, 'error', message)
 
     const effectiveAgent = agent || draft.leadName || Object.keys(draft.agentStreams)[0] || 'lead'
     if (isProviderFailure(title, message, code, category)) {
@@ -205,8 +203,7 @@ export function onAgentNotConfigured(set: StoreSet, d: Record<string, unknown>) 
   const agent = d.agent as string
   set((draft) => {
     ensureAgent(draft, agent)
-    setAgentStatus(draft.agentStreams[agent], 'error')
-    draft.agentStreams[agent].lastError = d.message as string
+    setAgentStatus(draft.agentStreams[agent], 'error', d.message as string)
     draft.setupRequired = {
       agent,
       message: d.message as string,

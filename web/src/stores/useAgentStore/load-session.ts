@@ -301,8 +301,7 @@ async function loadSessionImpl(
         // The stream forgets a turn once it closes; the session keeps the
         // error that turn stopped on, which takes the composer's place.
         if (!turnStillRunning && !awaitingAnswer && history.lead.last_error) {
-          setAgentStatus(leadStream, 'error')
-          leadStream.lastError = history.lead.last_error
+          setAgentStatus(leadStream, 'error', history.lead.last_error)
         }
         // No restart bookkeeping needed here: the status assigned above is the
         // snapshot's verdict, and `isAwaitingRestartOutput` only reports a
@@ -361,14 +360,9 @@ async function loadSessionImpl(
           memberStream.currentBlocks = []
           memberStream.currentText = ''
           memberStream.currentThinking = ''
-          setAgentStatus(
-            memberStream,
-            !isLiveMember
-              ? 'offline'
-              : member.running === true
-                ? 'working'
-                : existingStatus === 'offline' || existingStatus === 'error' ? existingStatus : 'idle',
-          )
+          // A member that stopped on an error keeps it, and what it said.
+          if (isLiveMember && member.running !== true && existingStatus === 'error') setAgentStatus(memberStream, 'error', memberStream.lastError)
+          else setAgentStatus(memberStream, !isLiveMember ? 'offline' : member.running === true ? 'working' : existingStatus === 'offline' ? 'offline' : 'idle')
         }
         keepLiveIds(memberStream, shownBefore.get(streamKey))
         restoreUsage(memberStream, messagesBeforeTime(member.messages, leadRevertTime), member, memberHadNewerActivity)

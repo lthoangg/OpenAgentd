@@ -215,9 +215,16 @@ export function anyAgentLive(streams: Record<string, AgentStream>): boolean {
   return Object.values(streams).some((s) => isLiveStatus(s.status))
 }
 
-/** The one writer of an agent's status. */
-export function setAgentStatus(stream: AgentStream, status: SessionStatus): void {
+/**
+ * The one writer of an agent's status, and of the error that comes with it:
+ * ``error`` takes the message it stopped on (null when none was said), and
+ * any other status clears it, so a later failure never shows an earlier one.
+ */
+export function setAgentStatus(stream: AgentStream, status: Exclude<SessionStatus, 'error'>): void
+export function setAgentStatus(stream: AgentStream, status: 'error', error: string | null): void
+export function setAgentStatus(stream: AgentStream, status: SessionStatus, error: string | null = null): void {
   stream.status = status
+  stream.lastError = status === 'error' ? error : null
 }
 
 /** Re-read the run from the agents after their statuses changed. */
@@ -243,7 +250,7 @@ export interface SnapshotVerdict {
   /** The run event to apply, or ``null`` to keep the run as live frames left it. */
   run: RunEvent | null
   /** The lead's status after the page, or ``null`` to keep it. */
-  leadStatus: SessionStatus | null
+  leadStatus: Exclude<SessionStatus, 'error'> | null
   /** Patch the sidebar row: it runs, it stopped, or leave it. */
   row: 'running' | 'stopped' | null
 }

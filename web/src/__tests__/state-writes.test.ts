@@ -857,6 +857,12 @@ const SINGLE_WRITER: Record<string, { field: string; under: string; file: string
     under: 'stores/useAgentStore/',
     file: 'stores/useAgentStore/run-state.ts',
   },
+  // The error comes with the error status, so a later failure never shows an earlier one.
+  'agent error (setAgentStatus)': {
+    field: 'lastError',
+    under: 'stores/useAgentStore/',
+    file: 'stores/useAgentStore/run-state.ts',
+  },
 }
 
 type SourceFile = { rel: string; text: string }

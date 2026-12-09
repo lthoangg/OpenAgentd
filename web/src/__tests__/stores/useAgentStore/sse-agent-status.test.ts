@@ -94,3 +94,24 @@ describe("_handleSSEEvent: agent_status with a state this client does not know",
     expect(useAgentStore.getState().agentStreams["scout"].status).toBe("waiting_input")
   })
 })
+
+// An agent's error belongs to its error status: a later failure must not
+// show the message of an earlier one.
+describe("an agent's error and its status", () => {
+  it("says the error the turn stopped on, not one from an earlier turn", () => {
+    useAgentStore.setState({ leadName: "lead", agentStreams: { lead: makeStream({ status: "idle" as const }) } })
+    const send = useAgentStore.getState()._handleSSEEvent
+    send("agent_status", { agent: "lead", status: "error", metadata: { message: "first failure" } })
+    send("agent_status", { agent: "lead", status: "working" })
+    send("agent_status", { agent: "lead", status: "idle" })
+    expect(useAgentStore.getState().agentStreams.lead.lastError).toBeNull()
+
+    useAgentStore.setState({ sessionRun: runOf(true) })
+    send("agent_status", { agent: "lead", status: "working" })
+    send("error", { message: "second failure" })
+
+    const lead = useAgentStore.getState().agentStreams.lead
+    expect(lead.status).toBe("error")
+    expect(lead.lastError).toBe("second failure")
+  })
+})

@@ -10,6 +10,9 @@
  * the same page again and wait longer, which matters most on a slow link.
  * A turn starting or finishing in the session drops it too, since the page
  * no longer matches the server.
+ *
+ * A page nobody opens is let go once it is too old, so hovering down a long
+ * list does not keep every session's history in memory.
  */
 import { sessionHistory } from '@/api/client'
 import type { SessionHistoryResponse } from '@/api/types'
@@ -37,15 +40,24 @@ function usable(entry: PrefetchedHistory): boolean {
   return entry.arrivedAt === undefined ? now - entry.startedAt <= PREFETCH_IN_FLIGHT_MAX_MS : now - entry.arrivedAt <= PREFETCH_TTL_MS
 }
 
+function forgetIfStill(sessionId: string, entry: PrefetchedHistory): void {
+  if (prefetched.get(sessionId) === entry) prefetched.delete(sessionId)
+}
+
 export function prefetchSessionHistory(sessionId: string): void {
   const existing = prefetched.get(sessionId)
   if (existing && usable(existing)) return
+  // A request that never answers sets no expiry timer; sweep it here.
+  for (const [id, other] of prefetched) if (!usable(other)) prefetched.delete(id)
   const entry: PrefetchedHistory = { startedAt: Date.now(), promise: sessionHistory(sessionId) }
   prefetched.set(sessionId, entry)
   entry.promise.then(
-    () => { entry.arrivedAt = Date.now() },
+    () => {
+      entry.arrivedAt = Date.now()
+      setTimeout(() => forgetIfStill(sessionId, entry), PREFETCH_TTL_MS)
+    },
     // A failed prefetch is forgotten; the open then fetches on its own.
-    () => { if (prefetched.get(sessionId) === entry) prefetched.delete(sessionId) },
+    () => forgetIfStill(sessionId, entry),
   )
 }
 
@@ -62,4 +74,8 @@ export function forgetPrefetchedHistory(sessionId: string): void {
 
 export function _resetSessionPrefetchForTests(): void {
   prefetched.clear()
+}
+
+export function _prefetchedSessionIdsForTests(): string[] {
+  return [...prefetched.keys()]
 }

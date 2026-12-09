@@ -22,6 +22,7 @@ import {
   PREFETCH_IN_FLIGHT_MAX_MS,
   PREFETCH_TTL_MS,
   _resetSessionPrefetchForTests,
+  _prefetchedSessionIdsForTests,
   forgetPrefetchedHistory,
   prefetchSessionHistory,
   takePrefetchedHistory,
@@ -94,6 +95,32 @@ describe("session history prefetch", () => {
     prefetchSessionHistory("s1")
     forgetPrefetchedHistory("s1")
     expect(takePrefetchedHistory("s1")).toBeNull()
+  })
+
+  it("lets go of a hovered page nobody opened once it is too old", async () => {
+    const timers = spyOn(globalThis, "setTimeout")
+    prefetchSessionHistory("s1")
+    await Promise.resolve()
+    await Promise.resolve()
+    const expiry = timers.mock.calls.find((call) => call[1] === PREFETCH_TTL_MS)
+    timers.mockRestore()
+    expect(expiry).toBeDefined()
+    ;(expiry![0] as () => void)()
+    expect(_prefetchedSessionIdsForTests()).toEqual([])
+  })
+
+  it("lets go of old pages when another row is hovered, so hovering a long list holds only recent pages", async () => {
+    const now = Date.now()
+    const clock = spyOn(Date, "now").mockReturnValue(now)
+    mockSessionHistory.mockImplementation(() => new Promise(() => {}))
+    prefetchSessionHistory("dead")
+    mockSessionHistory.mockImplementation(() => Promise.resolve(history("fetched")))
+    prefetchSessionHistory("s1")
+    await Promise.resolve()
+    clock.mockReturnValue(now + PREFETCH_IN_FLIGHT_MAX_MS + 1)
+    prefetchSessionHistory("s2")
+    expect(_prefetchedSessionIdsForTests()).toEqual(["s2"])
+    clock.mockRestore()
   })
 
   it("lets a fresh open take the prefetched page instead of fetching", async () => {

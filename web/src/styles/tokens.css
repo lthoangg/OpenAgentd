@@ -20,9 +20,10 @@
     --motion-linger:  2000ms;
     /* The iOS soft keyboard's own time, so the shell rides up with it. */
     --motion-keyboard: 280ms;
-    /* Ambient loops: the thinking dots and the shimmer on live words. */
+    /* Ambient loops: the thinking dots and the shimmer on live words. The
+     * shimmer is slow enough to follow by eye: a fast sweep read as flicker. */
     --motion-loop:    1400ms;
-    --motion-shimmer: 1800ms;
+    --motion-shimmer: 3000ms;
 
     /* Easings */
     --ease-out:           cubic-bezier(0.16, 1, 0.3, 1);

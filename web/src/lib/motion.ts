@@ -21,7 +21,7 @@ export const DURATIONS_S = {
   linger: 2,
   keyboard: 0.28,
   loop: 1.4,
-  shimmer: 1.8,
+  shimmer: 3,
 } as const
 
 /** Cubic-bezier easings, framer-motion compatible `number[]` form. */

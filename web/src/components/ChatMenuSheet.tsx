@@ -11,6 +11,8 @@ import { ActionSheet } from '@/components/ui/action-sheet'
 export interface ChatMenuSheetItem {
   label: string
   icon?: LucideIcon
+  hint?: string
+  afterClose?: boolean
   run: () => void
 }
 
@@ -27,7 +29,7 @@ export default function ChatMenuSheet({ open, label, items, onClose }: ChatMenuS
       open={open}
       onClose={onClose}
       title={label}
-      items={items.map((item) => ({ id: item.label, label: item.label, icon: item.icon, run: item.run }))}
+      items={items.map((item) => ({ id: item.label, label: item.label, icon: item.icon, hint: item.hint, afterClose: item.afterClose, run: item.run }))}
     />
   )
 }

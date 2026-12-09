@@ -915,6 +915,7 @@ export function AgentView({
                 onMentionFileOpen={onMentionFileOpen}
                 onOpenSession={onOpenSession}
                 renderTurnBlock={renderTurnBlock}
+                onRetry={canRetry ? onRetry : undefined}
               />
 
             {/* ``-mt-1`` keeps the footer's own gap (``space-y-2``) above it. */}

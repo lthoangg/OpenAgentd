@@ -35,6 +35,8 @@ export interface TranscriptRowsProps {
   onMentionFileOpen?: (path: string) => void
   onOpenSession?: OpenSessionHandler
   renderTurnBlock: AssistantTurnProps['renderBlock']
+  /** Resend the latest prompt, when that is honest; the trailing turn offers it. */
+  onRetry?: () => void
 }
 
 function promptRow(block: ContentBlock, rowKey: string, p: TranscriptRowsProps) {
@@ -100,6 +102,7 @@ export function TranscriptRows(p: TranscriptRowsProps) {
               reader={p.reader}
               startedAt={startedAt}
               renderBlock={p.renderTurnBlock}
+              onRetry={isTrailingTurn ? p.onRetry : undefined}
             />
           </div>
         )

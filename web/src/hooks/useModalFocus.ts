@@ -1,5 +1,7 @@
 import { useEffect, useRef } from 'react'
 
+import { lastInputWasPointer } from '@/lib/focus/modality'
+import { focusQuietly } from '@/lib/focus/quiet'
 import { useKeyLayer } from '@/lib/keyboard/hooks'
 import { isTopLayer, type LayerKind } from '@/lib/keyboard/layers'
 
@@ -21,6 +23,12 @@ export interface ModalLayerOptions {
  * Focus moves with ``preventScroll``: on iOS, focusing a fixed sheet while the
  * keyboard is up (a ``/btw`` sent from the composer) otherwise scrolls the
  * whole page up to bring it above the keyboard, and the chat jumps.
+ *
+ * A modal a tap or a click opened takes focus without the keyboard ring, and
+ * hands it back to its trigger the same way (``lib/focus/modality``): WebKit
+ * draws the ring for any script focus, so a sheet showed one along its top
+ * edge and the chip that opened it wore one after it closed. Opened or closed
+ * from the keyboard, the ring shows.
  *
  * The modal is a layer on the keyboard stack (``lib/keyboard``): Escape goes
  * to whichever layer opened last, and app shortcuts behind it are blocked.
@@ -59,16 +67,20 @@ export function useModalFocus(
     const dialog = dialogs[dialogs.length - 1] ?? null
     dialogRef.current = dialog
     const isVisible = (el: HTMLElement) => el.getClientRects().length > 0
+    const focus = (el: HTMLElement) => {
+      if (lastInputWasPointer()) focusQuietly(el)
+      else el.focus({ preventScroll: true })
+    }
     const focusFirst = () => {
       const preferred = initialFocusRef.current?.current
       if (preferred && preferred.isConnected && isVisible(preferred)) {
-        preferred.focus({ preventScroll: true })
+        focus(preferred)
         return
       }
       const target = Array.from(dialog?.querySelectorAll<HTMLElement>(
         'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
       ) ?? []).find((el) => el.tabIndex >= 0 && isVisible(el))
-      target?.focus({ preventScroll: true })
+      if (target) focus(target)
     }
     const id = requestAnimationFrame(focusFirst)
 
@@ -98,7 +110,7 @@ export function useModalFocus(
       cancelAnimationFrame(id)
       document.removeEventListener('keydown', handleKeyDown)
       if (dialogRef.current === dialog) dialogRef.current = null
-      if (previousActive?.isConnected) previousActive.focus({ preventScroll: true })
+      if (previousActive?.isConnected) focus(previousActive)
     }
   }, [open, layerId]) // onClose intentionally omitted — read via ref above
 

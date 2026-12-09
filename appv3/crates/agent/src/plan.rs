@@ -657,7 +657,7 @@ pub async fn resolve_review(
     // review closes: a switch that fails leaves the review open to answer
     // again, instead of an approved review on a session still in Plan mode.
     let hold = db::hold_question(&question.id).await;
-    if !db::get_question(pool, &question.id).await?.is_some_and(|q| q.status == "pending") {
+    if !db::get_question(pool, &question.id).await?.is_some_and(|q| crate::question::QuestionState::of(&q).is_pending()) {
         return Ok(None);
     }
     let approved = *decision == ReviewDecision::Approve;

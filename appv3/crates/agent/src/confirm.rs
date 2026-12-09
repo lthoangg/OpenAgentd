@@ -157,7 +157,7 @@ pub fn change_of(row: &PendingQuestion) -> Option<Value> {
 /// card nothing else closed meanwhile.
 pub async fn answer(pool: &DbPool, session_id: &str, question_id: &str, answers: &[Vec<String>]) -> anyhow::Result<Option<String>> {
     let hold = db::hold_question(question_id).await;
-    let Some(row) = db::get_question(pool, question_id).await?.filter(|r| r.status == "pending") else { return Ok(None) };
+    let Some(row) = db::get_question(pool, question_id).await?.filter(|r| crate::question::QuestionState::of(r).is_pending()) else { return Ok(None) };
     let decision = decision(answers);
     let applied = match decision {
         Decision::Apply => Some(apply(pool, session_id, &row).await),

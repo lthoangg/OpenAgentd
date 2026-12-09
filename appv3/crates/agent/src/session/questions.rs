@@ -3,17 +3,7 @@
 //! turn will pause on when it ends is its [`Suspension`].
 
 use super::*;
-
-/// The status a question is closed with, for a dismiss `reason`
-/// (`_normalize_question_status`).
-fn normalize_question_status(s: &str) -> &'static str {
-    match s {
-        "answered" => "answered",
-        "superseded" => "superseded",
-        "expired" => "expired",
-        _ => "dismissed",
-    }
-}
+use crate::question::QuestionState;
 
 impl AgentSession {
     pub(crate) async fn has_open_question(&self) -> bool {
@@ -27,14 +17,13 @@ impl AgentSession {
         }
         match db::get_pending_question(&self.pool, &sid).await {
             Ok(Some(q)) => {
-                let status = normalize_question_status(reason);
                 match crate::question::close(&self.pool, &q.id, crate::question::Closed::from_reason(reason)).await {
-                    Ok(Some(_)) => {
+                    Ok(Some(row)) => {
                         // Tell every connected client, or the card stays open
                         // and answerable (the answer would 409).
                         let api_sid = db::codec::api_uuid(&db::codec::db_id(&sid));
                         let qid = db::codec::api_uuid(&q.id);
-                        store().push_event(&api_sid, &events::question_dismissed(&qid, &api_sid, status), true);
+                        store().push_event(&api_sid, &events::question_dismissed(&qid, &api_sid, QuestionState::of(&row).status()), true);
                         // This session no longer waits on it (a turn running
                         // beside the question reads it closed when it ends).
                         if db::codec::db_id(&sid) == db::codec::db_id(&self.session_id()) {
@@ -128,21 +117,6 @@ impl Suspension {
     pub(super) fn clear_question(&mut self) {
         if matches!(self, Suspension::Question(_)) {
             *self = Suspension::None;
-        }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::normalize_question_status;
-
-    /// Every status a question is resolved with, and `pending`, is one the database accepts.
-    #[test]
-    fn question_statuses_are_ones_the_database_accepts() {
-        let accepted = appv3_db::migrations::status_values("pending_questions");
-        for reason in ["answered", "superseded", "expired", "dismissed", "anything else", "pending"] {
-            let status = if reason == "pending" { "pending" } else { normalize_question_status(reason) };
-            assert!(accepted.contains(&status), "{status}");
         }
     }
 }

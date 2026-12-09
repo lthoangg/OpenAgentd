@@ -13,6 +13,7 @@ use appv3_agent::events::WireEvent;
 use appv3_agent::queue::SubQueue;
 use appv3_agent::store;
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use tokio::task::JoinHandle;
 
@@ -29,13 +30,22 @@ pub fn valid_id(id: &str) -> bool {
 }
 
 type Queue = Arc<SubQueue<Arc<WireEvent>>>;
+/// subscription id → its forwarder. A forwarder takes its own entry out
+/// when it ends, so the map holds only subscriptions still streaming.
+type Subs = Arc<Mutex<HashMap<String, Sub>>>;
+
+struct Sub {
+    session_id: String,
+    forwarder: JoinHandle<()>,
+    /// Tells this forwarder's entry from a later one under the same id.
+    token: u64,
+}
 
 pub struct MuxClient {
     /// The client id, for the log.
     id: String,
     queue: Queue,
-    /// subscription id → (session id, forwarder)
-    subs: Mutex<HashMap<String, (String, JoinHandle<()>)>>,
+    subs: Subs,
 }
 
 fn registry() -> &'static Mutex<HashMap<String, Arc<MuxClient>>> {
@@ -63,7 +73,7 @@ impl Drop for MuxGuard {
 
 /// A client that reconnects under the same id replaces the old one.
 pub fn register(id: &str) -> (Arc<MuxClient>, MuxGuard) {
-    let client = Arc::new(MuxClient { id: id.to_string(), queue: Arc::new(SubQueue::new(QUEUE_SIZE)), subs: Mutex::new(HashMap::new()) });
+    let client = Arc::new(MuxClient { id: id.to_string(), queue: Arc::new(SubQueue::new(QUEUE_SIZE)), subs: Subs::default() });
     let previous = registry().lock().unwrap().insert(id.to_string(), client.clone());
     if let Some(old) = previous {
         old.queue.terminate();
@@ -91,7 +101,7 @@ fn end_frame(sub_id: &str) -> Arc<WireEvent> {
     Arc::new(WireEvent::new("session_stream_end", format!("{{\"sub_id\":{}}}", json_str(sub_id))))
 }
 
-async fn forward(queue: Queue, client_id: String, sub_id: String, session_id: String) {
+async fn forward(queue: Queue, subs: Subs, token: u64, client_id: String, sub_id: String, session_id: String) {
     let attached = store().attach(&session_id);
     let had_turn = attached.is_some();
     if let Some(mut sub) = attached {
@@ -105,6 +115,13 @@ async fn forward(queue: Queue, client_id: String, sub_id: String, session_id: St
     }
     // No streaming turn (the database is authoritative) or the turn ended.
     tracing::info!("mux_subscription_ended client_id={} sub_id={} session_id={} reason={}", client_id, sub_id, session_id, if had_turn { "turn_over" } else { "no_turn" });
+    {
+        // Before the end frame: a sync answering it attaches afresh.
+        let mut subs = subs.lock().unwrap();
+        if subs.get(&sub_id).is_some_and(|s| s.token == token) {
+            subs.remove(&sub_id);
+        }
+    }
     queue.push(end_frame(&sub_id));
 }
 
@@ -112,32 +129,34 @@ impl MuxClient {
     /// Subscription ids in `wanted` that are not attached yet.
     pub fn new_session_ids(&self, wanted: &[(String, String)]) -> Vec<String> {
         let subs = self.subs.lock().unwrap();
-        wanted.iter().filter(|(id, sid)| subs.get(id).map(|(s, _)| s != sid).unwrap_or(true)).map(|(_, sid)| sid.clone()).collect()
+        wanted.iter().filter(|(id, sid)| subs.get(id).is_none_or(|s| &s.session_id != sid)).map(|(_, sid)| sid.clone()).collect()
     }
 
     /// Make the attached set equal `wanted` (`(subscription id, session id)`):
     /// the full desired state, so a repeated or reordered request is harmless.
     pub fn sync(&self, wanted: &[(String, String)]) {
+        static TOKENS: AtomicU64 = AtomicU64::new(0);
         let mut subs = self.subs.lock().unwrap();
         let before = subs.len();
-        subs.retain(|id, (_, handle)| {
+        subs.retain(|id, sub| {
             let keep = wanted.iter().any(|(w, _)| w == id);
             if !keep {
-                handle.abort();
+                sub.forwarder.abort();
             }
             keep
         });
         let removed = before - subs.len();
         let mut added = 0;
         for (id, sid) in wanted {
-            if subs.get(id).is_some_and(|(s, _)| s == sid) {
+            if subs.get(id).is_some_and(|s| &s.session_id == sid) {
                 continue;
             }
-            if let Some((_, old)) = subs.remove(id) {
-                old.abort();
+            if let Some(old) = subs.remove(id) {
+                old.forwarder.abort();
             }
-            let handle = tokio::spawn(forward(self.queue.clone(), self.id.clone(), id.clone(), sid.clone()));
-            subs.insert(id.clone(), (sid.clone(), handle));
+            let token = TOKENS.fetch_add(1, Ordering::Relaxed);
+            let forwarder = tokio::spawn(forward(self.queue.clone(), self.subs.clone(), token, self.id.clone(), id.clone(), sid.clone()));
+            subs.insert(id.clone(), Sub { session_id: sid.clone(), forwarder, token });
             added += 1;
         }
         // The only trace of which sessions a window's shared stream carries:
@@ -153,8 +172,8 @@ impl MuxClient {
     }
 
     fn stop_all(&self) {
-        for (_, (_, handle)) in self.subs.lock().unwrap().drain() {
-            handle.abort();
+        for (_, sub) in self.subs.lock().unwrap().drain() {
+            sub.forwarder.abort();
         }
     }
 
@@ -218,6 +237,38 @@ mod tests {
         client.sync(&[("s1".into(), session())]);
         let (name, v) = next(&client).await;
         assert_eq!((name.as_str(), v["sub_id"].as_str()), ("session_stream_end", Some("s1")));
+    }
+
+    #[tokio::test]
+    async fn an_ended_subscription_is_gone_and_asking_again_attaches_again() {
+        let sid = session();
+        let (client, _guard) = register(&format!("c-{sid}"));
+        client.sync(&[("s1".into(), sid.clone())]);
+        assert_eq!(next(&client).await.0, "session_stream_end");
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        assert_eq!(client.active(), 0, "an ended subscription is not active");
+
+        // The session's next turn streams to the same subscription id.
+        store().init_turn(&sid, false);
+        store().push_event(&sid, &events::message("lead", "again", None), false);
+        client.sync(&[("s1".into(), sid.clone())]);
+        let (name, v) = next(&client).await;
+        assert_eq!((name.as_str(), v["data"]["text"].as_str()), ("session_event", Some("again")));
+        store().clear(&sid);
+    }
+
+    #[tokio::test]
+    async fn an_ending_forwarder_leaves_its_replacement_alone() {
+        let (old_sid, new_sid) = (session(), session());
+        store().init_turn(&new_sid, false);
+        let (client, _guard) = register(&format!("c-{old_sid}"));
+        client.sync(&[("s1".into(), old_sid.clone())]);
+        // The same id now watches another session before the old one's end lands.
+        client.sync(&[("s1".into(), new_sid.clone())]);
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        assert_eq!(client.active(), 1);
+        assert_eq!(store().debug_state(&new_sid).unwrap()["subscribers"], 1);
+        store().clear(&new_sid);
     }
 
     #[tokio::test]

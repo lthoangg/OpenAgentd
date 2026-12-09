@@ -7,8 +7,7 @@
  *
  * Two layouts: `scroll` (default) scrolls the header with the content;
  * `fill` pins the header and gives children the remaining height, for pages
- * with their own panes (Memory). Both start at the same left edge; `fill`
- * only extends further to the right.
+ * with their own panes (Memory). Both use the same full-width column.
  *
  * It also owns the one save affordance in the product: a sticky action bar
  * (`SaveBar`) that appears only when the draft is dirty, with Discard…, Save,
@@ -25,7 +24,7 @@ import { SectionCard } from '@/components/ui/section-card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
 import { errorMessage } from '@/utils/errors'
-import { PAGE_BODY, PAGE_BODY_WIDE, TEXT } from '@/components/settings/tokens'
+import { PAGE_BODY, TEXT } from '@/components/settings/tokens'
 import { useUnsavedSettings } from '@/hooks/useUnsavedSettings'
 import type { DraftControls } from '@/components/settings/useSettingsDraft'
 import { SaveBar } from '@/components/settings/SaveBar'
@@ -84,7 +83,7 @@ export function SettingsPage({
   const saveBar = draft && (
     <>
       {/* The bar owns ⌘S / Ctrl+S, as on every other settings form. */}
-      <SaveBar draft={draft} onSave={requestSave} saveBlockedReason={saveBlockedReason} wide={layout === 'fill'} />
+      <SaveBar draft={draft} onSave={requestSave} saveBlockedReason={saveBlockedReason} />
       {confirmSave && (
         <ConfirmDialog
           open={confirmingSave}
@@ -106,7 +105,7 @@ export function SettingsPage({
       <>
         <div className="flex min-h-0 flex-1 flex-col bg-(--bg-page)">
           <div className={cn(PAGE_BODY, 'shrink-0')}>{header}</div>
-          <div className={cn(PAGE_BODY_WIDE, 'flex min-h-0 flex-1 flex-col')}>{body}</div>
+          <div className={cn(PAGE_BODY, 'flex min-h-0 flex-1 flex-col')}>{body}</div>
         </div>
         {saveBar}
       </>

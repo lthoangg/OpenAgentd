@@ -5,7 +5,7 @@ import { describe, it, expect, afterEach, mock } from 'bun:test'
 import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
 
 import { MemorySettingsPage } from '@/components/settings/pages/settings.memory'
-import { PAGE_BODY, PAGE_BODY_WIDE } from '@/components/settings/tokens'
+import { PAGE_BODY } from '@/components/settings/tokens'
 import { ApiValidationError } from '@/api/client'
 import { getPlatform } from '@/hooks/use-platform'
 
@@ -111,17 +111,15 @@ describe('MemorySettingsPage', () => {
     expect(screen.getByText('Pages', { selector: 'span' }).textContent).toBe('Pages 2')
   })
 
-  it('starts at the same left edge as the other pages, and only extends to the right', () => {
+  it('uses the same column as the other pages', () => {
     render(<MemorySettingsPage />)
-    // The header sits in the shared reading column; the list and editor in a
-    // body that begins at that column's left edge and takes the rest.
+    // The header and the list and editor sit in the shared page column.
     const header = screen.getByRole('heading', { level: 1, name: 'Memory' }).closest('header')?.parentElement as HTMLElement
     expect(header.className).toContain(PAGE_BODY)
     const pane = screen.getByText('Pages', { selector: 'span' }).closest('[data-memory-pane]') as HTMLElement
-    expect((pane.parentElement as HTMLElement).className).toContain(PAGE_BODY_WIDE)
-    // Both start 36px from the sidebar (mockup 7, option 1): left-aligned, not centred.
+    expect((pane.parentElement as HTMLElement).className).toContain(PAGE_BODY)
+    // It starts 36px from the sidebar (mockup 7, option 1): left-aligned, not centred.
     expect(PAGE_BODY).toContain('md:pl-9')
-    expect(PAGE_BODY_WIDE).toContain('md:pl-9')
     expect(PAGE_BODY).not.toContain('mx-auto')
     // The pane takes its inset from the body, not a margin of its own.
     expect(pane.className).not.toMatch(/(^|\s)(md:)?mx-/)

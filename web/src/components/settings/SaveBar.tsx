@@ -21,7 +21,7 @@ import { Button } from '@/components/ui/button'
 import { ActionRow } from '@/components/ui/action-row'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { PAGE_BODY, PAGE_BODY_WIDE, TEXT } from '@/components/settings/tokens'
+import { PAGE_BODY, TEXT } from '@/components/settings/tokens'
 import type { DraftControls } from '@/components/settings/useSettingsDraft'
 import { settingsRoot } from '@/components/settings/settings-root'
 import { useReducedMotion } from '@/hooks/useReducedMotion'
@@ -40,8 +40,6 @@ export interface SaveBarProps {
   saveLabel?: string
   /** What Discard… goes back to, in its confirmation. */
   discardDescription?: string
-  /** The page's column is the wide one (Memory), so the buttons line up with its right edge. */
-  wide?: boolean
 }
 
 /** Save-bar enter/exit. Module scope so framer sees a stable target
@@ -64,7 +62,6 @@ export function SaveBar({
   saveBlockedReason,
   saveLabel = 'Save',
   discardDescription = 'The edits on this page go back to the last saved values.',
-  wide = false,
 }: SaveBarProps) {
   const prefersReducedMotion = useReducedMotion()
   const [confirmDiscard, setConfirmDiscard] = useState(false)
@@ -90,7 +87,7 @@ export function SaveBar({
           role="region"
           aria-label="Unsaved changes"
         >
-          <div data-save-bar-column="" className={cn(wide ? PAGE_BODY_WIDE : PAGE_BODY, 'flex items-center gap-3')}>
+          <div data-save-bar-column="" className={cn(PAGE_BODY, 'flex items-center gap-3')}>
           <span className={cn('flex-1', TEXT.hint, blocked && 'text-(--color-error)')} aria-live="polite">
             {blocked || 'Unsaved changes'}
           </span>

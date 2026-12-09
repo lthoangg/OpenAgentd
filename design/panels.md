@@ -111,8 +111,9 @@ Settings adds its own shell on top:
   headings over the rows are small muted labels (`text-meta`, subtle), not
   titles. Each page has an `h1` header (`TEXT.pageTitle`, `text-page-title`,
   a description, and right-aligned actions) and a body column that starts
-  36px from the sidebar and stops at 640px of content, left-aligned, never
-  centred (`SettingsPage`, `PAGE_BODY`; `PAGE_BODY_WIDE` drops the cap).
+  36px from the sidebar and takes the pane's full width, never centred
+  (`SettingsPage`, `PAGE_BODY`); the overlay's own width cap bounds it, and
+  a page description keeps the prose measure.
   The save bar spans the pane, with its words and buttons in that same
   column.
 - **Pages.** Every page is a row of the sidebar, under a heading for what

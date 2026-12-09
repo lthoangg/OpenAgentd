@@ -7,7 +7,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 
 import { SaveBar } from '@/components/settings/SaveBar'
 import { SettingsPage } from '@/components/settings/SettingsPage'
-import { PAGE_BODY, PAGE_BODY_WIDE } from '@/components/settings/tokens'
+import { PAGE_BODY } from '@/components/settings/tokens'
 import type { DraftControls } from '@/components/settings/useSettingsDraft'
 import { getPlatform } from '@/hooks/use-platform'
 
@@ -51,16 +51,11 @@ describe('SaveBar', () => {
     expect(screen.getByRole('button', { name: 'Create skill' })).toBeTruthy()
   })
 
-  it('puts its words and buttons in the page column, the wide one for a wide page', () => {
-    const page = render(<SaveBar draft={draft()} onSave={() => {}} />)
+  it('puts its words and buttons in the page column', () => {
+    render(<SaveBar draft={draft()} onSave={() => {}} />)
     const column = screen.getByRole('region', { name: 'Unsaved changes' }).querySelector('[data-save-bar-column]') as HTMLElement
     expect(column.className).toContain(PAGE_BODY)
     expect(column.contains(screen.getByRole('button', { name: 'Save' }))).toBe(true)
-    page.unmount()
-
-    render(<SaveBar draft={draft()} onSave={() => {}} wide />)
-    const wide = screen.getByRole('region', { name: 'Unsaved changes' }).querySelector('[data-save-bar-column]') as HTMLElement
-    expect(wide.className).toContain(PAGE_BODY_WIDE)
   })
 
   it('asks before discarding, then resets the draft', async () => {

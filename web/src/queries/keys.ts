@@ -79,6 +79,9 @@ export const queryKeys = {
     all: (workspace: string) => ['coding-workspace', workspace] as const,
     files: (workspace: string) =>
       ['coding-workspace-files', workspace] as const,
+    /** HTML pages for the Preview address bar (`GET /api/preview/pages`). */
+    pages: (workspace: string) =>
+      ['coding-workspace-pages', workspace] as const,
     /** Changed paths with status and counts (the Changes list, tree badges). */
     changes: (workspace: string) =>
       ['coding-workspace-changes', workspace] as const,

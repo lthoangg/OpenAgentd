@@ -125,7 +125,7 @@ export function previewTargetKey(target: PreviewTarget): string {
 const PORT_KEY = 'oa-preview-port:'
 const LAST_URL_KEY = 'oa-preview-last-url:'
 const RECENT_URLS_KEY = 'oa-preview-recent-urls:'
-const MAX_RECENT_URLS = 5
+const MAX_RECENT_URLS = 8
 
 function storage(): Storage | null {
   try {
@@ -156,7 +156,10 @@ export function rememberPreviewUrl(workspace: string, url: string): void {
   addRecentPreviewUrl(workspace, url)
 }
 
-/** The addresses previewed last in `workspace` on this device, newest first. */
+/**
+ * The addresses previewed last in `workspace` on this device, newest first:
+ * URLs (with their scheme) and workspace-relative HTML files.
+ */
 export function recentPreviewUrls(workspace: string): string[] {
   try {
     const parsed: unknown = JSON.parse(storage()?.getItem(`${RECENT_URLS_KEY}${workspace}`) ?? '[]')
@@ -169,7 +172,16 @@ export function recentPreviewUrls(workspace: string): string[] {
 /** Put `url` first among the workspace's recent addresses (the address bar suggests them). */
 export function addRecentPreviewUrl(workspace: string, url: string): void {
   const full = url.includes('://') ? url : `http://${url}`
-  const next = [full, ...recentPreviewUrls(workspace).filter((item) => item !== full)].slice(0, MAX_RECENT_URLS)
+  putRecent(workspace, full)
+}
+
+/** Put the workspace file `path` first among the recent addresses. */
+export function addRecentPreviewFile(workspace: string, path: string): void {
+  putRecent(workspace, path.replace(/^\.?\//, ''))
+}
+
+function putRecent(workspace: string, address: string): void {
+  const next = [address, ...recentPreviewUrls(workspace).filter((item) => item !== address)].slice(0, MAX_RECENT_URLS)
   storage()?.setItem(`${RECENT_URLS_KEY}${workspace}`, JSON.stringify(next))
 }
 
@@ -193,6 +205,7 @@ export async function openPreview(workspace: string, target: PreviewTarget): Pro
   const info = (await res.json()) as PreviewInfo
   rememberPort(workspace, target, info.port)
   if (target.kind === 'url') rememberPreviewUrl(workspace, target.url)
+  else addRecentPreviewFile(workspace, target.path)
   if (previewMode() !== 'relay') return info
   const relay = await openRelay(info)
   return { ...info, origin: relay.origin, url: `${relay.origin}${info.path}` }
@@ -249,4 +262,20 @@ export async function listAgentPages(): Promise<AgentPage[]> {
     }
   }
   return pages
+}
+
+/** A workspace HTML page (`GET /api/preview/pages`). */
+export interface WorkspacePage {
+  path: string
+  mtime: number
+}
+
+/**
+ * The workspace's HTML pages, most recently changed first, ignored folders
+ * such as `.agents/plans/` included (the file listing leaves big ones out).
+ */
+export async function listWorkspacePages(workspace: string, signal?: AbortSignal): Promise<{ pages: WorkspacePage[]; truncated: boolean }> {
+  const res = await fetch(`${apiBaseUrl()}/preview/pages?workspace=${encodeURIComponent(workspace)}`, { signal })
+  if (!res.ok) await parseDetailOrThrow(res, 'listWorkspacePages')
+  return (await res.json()) as { pages: WorkspacePage[]; truncated: boolean }
 }

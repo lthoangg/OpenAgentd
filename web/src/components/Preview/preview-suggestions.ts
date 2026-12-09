@@ -1,44 +1,84 @@
 /**
- * What the Preview address field offers when focused: the addresses
- * previewed last in this workspace, and the workspace's HTML pages.
+ * What the Preview address field offers when focused, in three groups:
+ * the pages this chat mentioned, the ones opened here lately, and the
+ * workspace's HTML pages, most recently changed first. A page shows once,
+ * in the first group that has it.
+ *
+ * An address is either a URL (it has a scheme) or a workspace-relative
+ * file path; both are what the address bar takes.
  */
 
+export type SuggestionGroup = 'mentioned' | 'recent' | 'page'
+
 export interface AddressSuggestion {
-  group: 'recent' | 'page'
-  /** As listed: a recent address without `http://`, a page's workspace path. */
+  group: SuggestionGroup
+  /** The row's text: a URL without `http://`, or a file's name. */
   label: string
+  /** A file's folder, shown muted after its name; absent at the root and for URLs. */
+  folder?: string
+  /** The whole address as one line, the row's accessible name. */
+  title: string
   /** What the address bar is given when the row is chosen. */
   value: string
 }
 
-const MAX_PAGES = 8
+/** Rows per group. */
+export const MAX_PER_GROUP = 8
 
 /** An address without `http://`. `https://` stays: it is the one that differs. */
 export function shortAddress(url: string): string {
   return url.replace(/^http:\/\//i, '')
 }
 
-const depth = (path: string) => path.split('/').length
+const isUrl = (address: string) => address.includes('://')
 
-export function addressSuggestions({ recent, files, query, current }: {
+/** One key per page: a URL without `http://`, a file as the rooted path a file tab shows. */
+function keyOf(address: string): string {
+  return isUrl(address) ? shortAddress(address) : `/${address.replace(/^\.?\//, '')}`
+}
+
+function suggestion(group: SuggestionGroup, address: string): AddressSuggestion {
+  if (isUrl(address)) {
+    const label = shortAddress(address)
+    return { group, label, title: label, value: address }
+  }
+  const path = address.replace(/^\.?\//, '')
+  const cut = path.lastIndexOf('/')
+  return cut < 0
+    ? { group, label: path, title: path, value: path }
+    : { group, label: path.slice(cut + 1), folder: path.slice(0, cut + 1), title: path, value: path }
+}
+
+export function addressSuggestions({ mentioned = [], recent, pages, query, current }: {
+  /** Addresses this chat named, newest first. */
+  mentioned?: readonly string[]
+  /** Addresses opened in this workspace lately, newest first. */
   recent: readonly string[]
-  /** Workspace-relative file paths. */
-  files: readonly string[]
+  /** The workspace's HTML pages, workspace-relative, most recently changed first. */
+  pages: readonly string[]
   /** What was typed; empty lists everything. */
   query: string
   /** The address the tab shows, which is not offered again. */
   current: string
 }): AddressSuggestion[] {
   const needle = shortAddress(query.trim()).toLowerCase()
-  const shown = shortAddress(current)
-  const matches = (label: string) => !needle || label.toLowerCase().includes(needle)
-  const recents = recent
-    .map((url) => ({ group: 'recent' as const, label: shortAddress(url), value: url }))
-    .filter((item) => item.label !== shown && matches(item.label))
-  const pages = files
-    .filter((path) => /\.html?$/i.test(path) && `/${path}` !== shown && matches(path))
-    .sort((a, b) => depth(a) - depth(b) || a.localeCompare(b))
-    .slice(0, MAX_PAGES)
-    .map((path) => ({ group: 'page' as const, label: path, value: path }))
-  return [...recents, ...pages]
+  const seen = new Set([shortAddress(current)])
+  const out: AddressSuggestion[] = []
+  const add = (group: SuggestionGroup, addresses: readonly string[]) => {
+    let shown = 0
+    for (const address of addresses) {
+      if (shown >= MAX_PER_GROUP) return
+      const key = keyOf(address)
+      if (seen.has(key)) continue
+      const row = suggestion(group, address)
+      if (needle && !row.title.toLowerCase().includes(needle)) continue
+      seen.add(key)
+      out.push(row)
+      shown += 1
+    }
+  }
+  add('mentioned', mentioned)
+  add('recent', recent)
+  add('page', pages)
+  return out
 }

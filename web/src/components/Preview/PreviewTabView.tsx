@@ -26,7 +26,7 @@ import {
   SquareTerminal,
 } from 'lucide-react'
 import { useToastStore } from '@/stores/useToastStore'
-import { type PreviewInfo, type PreviewTarget, addRecentPreviewUrl, openPreview, previewMode, previewTargetKey, recentPreviewUrls } from '@/api/preview'
+import { type PreviewInfo, type PreviewTarget, addRecentPreviewFile, addRecentPreviewUrl, openPreview, previewMode, previewTargetKey, recentPreviewUrls } from '@/api/preview'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Kbd } from '@/components/ui/kbd'
 import { Chip } from '@/components/ui/chip'
@@ -39,6 +39,7 @@ import { useIsMobile } from '@/hooks/use-mobile'
 import { WORKSPACE_TREE_STALE_MS, workspaceFileListQueryOptions } from '@/queries/workspace-files'
 import { DEVICE_PRESETS, type DevicePreset, agentDevicePreset, agentRotated, deviceLabel, devicePreset, fitScale, frameCaption, frameSize } from './devices'
 import { PreviewAddress } from './PreviewAddress'
+import { chatMentionedPages } from './preview-mentions'
 import { type ComposerAnchor, PreviewCommentComposer, PreviewCommentList } from './PreviewComments'
 import { PreviewConsole } from './PreviewConsole'
 import { IconButton } from '@/components/ui/icon-button'
@@ -571,8 +572,10 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
         return
       case 'file':
         // A file tab's server is the workspace: its other files open in place.
-        if (target.kind === 'file') navigateTo(`/${input.path}`)
-        else void openWorkspaceFile(input.path, input.fallback)
+        if (target.kind === 'file') {
+          navigateTo(`/${input.path}`)
+          addRecentPreviewFile(workspace, input.path)
+        } else void openWorkspaceFile(input.path, input.fallback)
         return
       case 'url':
         try {
@@ -729,10 +732,11 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
         </IconButton>
         <PreviewAddress
           url={displayUrl}
+          workspace={workspace}
           phone={phone}
           loading={loading && !pageDown}
           recent={() => recentPreviewUrls(workspace)}
-          files={filePathsRef.current}
+          mentioned={() => chatMentionedPages(workspace)}
           onSubmit={submitUrl}
           onEdit={() => setAddressError(null)}
         />

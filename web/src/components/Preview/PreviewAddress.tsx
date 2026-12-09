@@ -1,28 +1,38 @@
 /**
  * The Preview tab's address field. At rest it shows the address without
- * `http://`; focused, it shows the whole address and suggests the
- * workspace's recent addresses and its HTML pages.
+ * `http://`; focused, it shows the whole address and suggests the pages
+ * this chat mentioned, the ones opened here lately, and the workspace's
+ * HTML pages (`preview-suggestions`).
  */
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { listWorkspacePages } from '@/api/preview'
 import { MENU_ITEM_CLASS, MENU_PANEL_CLASS } from '@/components/ui/menu-styles'
+import { queryKeys } from '@/queries/keys'
 import { cn } from '@/lib/utils'
-import { type AddressSuggestion, addressSuggestions, shortAddress } from './preview-suggestions'
+import { type AddressSuggestion, type SuggestionGroup, addressSuggestions, shortAddress } from './preview-suggestions'
 
-const GROUP_TITLE: Record<AddressSuggestion['group'], string> = {
+const GROUP_TITLE: Record<SuggestionGroup, string> = {
+  mentioned: 'Mentioned in this chat',
   recent: 'Recent',
   page: 'Pages in this workspace',
 }
 
-export function PreviewAddress({ url, phone, loading, recent, files, onSubmit, onEdit }: {
+/** How long a fetched page list stands before focusing the field asks again. */
+const PAGES_STALE_MS = 5_000
+const NO_PAGES: string[] = []
+
+export function PreviewAddress({ url, workspace, phone, loading, recent, mentioned, onSubmit, onEdit }: {
   /** The address the tab shows. */
   url: string
+  workspace: string
   phone: boolean
   /** A page is on its way: a sweep runs along the field's bottom edge. */
   loading: boolean
   /** Reads the workspace's recent addresses; asked each time the field is focused. */
   recent: () => string[]
-  /** Workspace-relative file paths. */
-  files: readonly string[]
+  /** Reads the addresses the chat on screen named; asked each time the field is focused. */
+  mentioned: () => string[]
   onSubmit: (raw: string) => void
   /** The text was edited: a message about the last address no longer applies. */
   onEdit: () => void
@@ -30,10 +40,21 @@ export function PreviewAddress({ url, phone, loading, recent, files, onSubmit, o
   const [draft, setDraft] = useState<string | null>(null)
   const [focused, setFocused] = useState(false)
   const [recentUrls, setRecentUrls] = useState<string[]>([])
+  const [mentionedUrls, setMentionedUrls] = useState<string[]>([])
   /** The suggestion the arrow keys are on, or -1 for the typed text. */
   const [active, setActive] = useState(-1)
   const inputRef = useRef<HTMLInputElement>(null)
   const listId = useId()
+  // Fetched while the field is focused: a page the agent just wrote shows
+  // the next time it is (the query is invalidated on workspace writes).
+  const pagesQuery = useQuery({
+    queryKey: queryKeys.coding.pages(workspace),
+    queryFn: ({ signal }) => listWorkspacePages(workspace, signal),
+    enabled: focused,
+    staleTime: PAGES_STALE_MS,
+  })
+  const pagesData = pagesQuery.data
+  const pages = useMemo(() => pagesData?.pages.map((p) => p.path) ?? NO_PAGES, [pagesData])
 
   // Focus swaps the short address for the whole one; select it once it is there.
   useEffect(() => {
@@ -41,8 +62,8 @@ export function PreviewAddress({ url, phone, loading, recent, files, onSubmit, o
   }, [focused])
 
   const suggestions = useMemo(
-    () => (focused ? addressSuggestions({ recent: recentUrls, files, query: draft ?? '', current: url }) : []),
-    [focused, recentUrls, files, draft, url],
+    () => (focused ? addressSuggestions({ mentioned: mentionedUrls, recent: recentUrls, pages, query: draft ?? '', current: url }) : []),
+    [focused, mentionedUrls, recentUrls, pages, draft, url],
   )
   const activeIndex = active < suggestions.length ? active : -1
 
@@ -84,6 +105,7 @@ export function PreviewAddress({ url, phone, loading, recent, files, onSubmit, o
         }}
         onFocus={() => {
           setRecentUrls(recent())
+          setMentionedUrls(mentioned())
           setFocused(true)
         }}
         onBlur={() => {
@@ -127,13 +149,15 @@ export function PreviewAddress({ url, phone, loading, recent, files, onSubmit, o
           onMouseDown={(event) => event.preventDefault()}
           className={cn(
             MENU_PANEL_CLASS,
-            'absolute inset-x-0 z-30 max-h-72 scroll-y overscroll-contain',
-            // A phone's bar is at the bottom: the list opens upward, above the keyboard.
-            phone ? 'bottom-full mb-1' : 'top-full mt-1',
+            'absolute z-30 max-h-72 scroll-y overscroll-contain',
+            // A phone's bar is at the bottom: the list opens upward, above the keyboard,
+            // as wide as the pill. On a desktop the field can be narrow; the list
+            // reaches over the tools beside it so page names stay readable.
+            phone ? 'inset-x-0 bottom-full mb-1' : 'top-full left-0 mt-1 w-[max(100%,20rem)]',
           )}
         >
           {suggestions.map((suggestion, index) => (
-            <li key={`${suggestion.group}:${suggestion.value}`} role="presentation">
+            <li key={`${suggestion.group}:${suggestion.value}`} role="presentation" title={suggestion.title}>
               {suggestion.group !== suggestions[index - 1]?.group && (
                 <p role="presentation" className="px-2 pt-1.5 pb-1 text-meta text-(--color-text-muted)">
                   {GROUP_TITLE[suggestion.group]}
@@ -143,6 +167,7 @@ export function PreviewAddress({ url, phone, loading, recent, files, onSubmit, o
                 type="button"
                 id={`${listId}-${index}`}
                 role="option"
+                aria-label={suggestion.title}
                 aria-selected={index === activeIndex}
                 data-highlighted={index === activeIndex || undefined}
                 tabIndex={-1}
@@ -150,6 +175,12 @@ export function PreviewAddress({ url, phone, loading, recent, files, onSubmit, o
                 className={cn(MENU_ITEM_CLASS, 'font-mono', phone && 'min-h-11')}
               >
                 <span className="min-w-0 truncate">{suggestion.label}</span>
+                {/* The folder gives way well before the name (shrink-[100]), from its start, so the part nearest the name stays. */}
+                {suggestion.folder && (
+                  <span dir="rtl" className="min-w-0 shrink-[100] truncate text-left text-(--color-text-muted)">
+                    <bdi>{suggestion.folder}</bdi>
+                  </span>
+                )}
               </button>
             </li>
           ))}

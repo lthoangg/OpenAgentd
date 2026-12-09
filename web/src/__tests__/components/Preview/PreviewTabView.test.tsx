@@ -12,6 +12,8 @@ import { buildDesignFeedback } from '@/components/Preview/preview-comments'
 import { usePreviewKeepAliveStore } from '@/stores/usePreviewKeepAliveStore'
 import { useReturnedFeedbackStore } from '@/stores/useReturnedFeedbackStore'
 import { useToastStore } from '@/stores/useToastStore'
+import { useAgentStore } from '@/stores/useAgentStore'
+import type { AgentStream } from '@/stores/useAgentStore/types'
 import { useSkippableTimers } from '../../fake-timers'
 
 const WS = '/Users/me/project'
@@ -33,6 +35,8 @@ mock.module('@/hooks/use-mobile', () => ({ useIsMobile: () => isMobile, MOBILE_Q
 const originalFetch = globalThis.fetch
 let previewBodies: Record<string, unknown>[] = []
 let workspaceFiles: { path: string; mtime: number }[] = []
+// What `GET /api/preview/pages` answers, most recently changed first.
+let workspacePages: string[] = []
 // Workspace paths the preview API answers as "not a file".
 let missingPaths = new Set<string>()
 
@@ -51,6 +55,7 @@ beforeEach(() => {
   useToastStore.setState({ toasts: [] })
   isMobile = false
   previewBodies = []
+  workspacePages = []
   workspaceFiles = []
   missingPaths = new Set()
   globalThis.fetch = mock(async (input: unknown, raw?: unknown) => {
@@ -65,6 +70,7 @@ beforeEach(() => {
       const path = body.path ? `/${String(body.path)}` : '/pricing'
       return new Response(JSON.stringify({ id: 'p1', workspace: WS, kind: body.path ? 'file' : 'url', target: body.path ? WS : 'http://localhost:5173', port: 52011, origin: ORIGIN, path, url: `${ORIGIN}${path}`, console_errors: 0 }))
     }
+    if (url.includes('/api/preview/pages?')) return new Response(JSON.stringify({ truncated: false, pages: workspacePages.map((path) => ({ path, mtime: 1 })) }))
     if (url.includes('/workspace/files/list')) return new Response(JSON.stringify({ workspace: WS, truncated: false, files: workspaceFiles }))
     return new Response(null, { status: 404 })
   }) as typeof fetch
@@ -886,13 +892,13 @@ describe('PreviewTabView', () => {
 
     it('suggests recent addresses and the workspace\'s pages when the field is focused', async () => {
       localStorage.setItem(`oa-preview-recent-urls:${WS}`, JSON.stringify(['http://localhost:3000/admin']))
-      workspaceFiles = [{ path: 'docs/mockup.html', mtime: 1 }, { path: 'src/main.tsx', mtime: 1 }, { path: 'index.html', mtime: 1 }]
+      workspacePages = ['index.html', 'docs/mockup.html']
       const { onOpenTarget } = await renderView()
       const address = screen.getByRole('textbox', { name: 'Preview address' })
       expect(screen.queryByRole('listbox')).toBeNull()
       fireEvent.focus(address)
       const list = await screen.findByRole('listbox', { name: 'Suggested addresses' })
-      await waitFor(() => expect(Array.from(list.querySelectorAll('[role="option"]')).map((o) => o.textContent)).toEqual(['localhost:3000/admin', 'index.html', 'docs/mockup.html']))
+      await waitFor(() => expect(Array.from(list.querySelectorAll('[role="option"]')).map((o) => o.getAttribute('aria-label'))).toEqual(['localhost:3000/admin', 'index.html', 'docs/mockup.html']))
       expect(list.textContent).toContain('Recent')
       expect(list.textContent).toContain('Pages in this workspace')
 
@@ -901,15 +907,35 @@ describe('PreviewTabView', () => {
       expect(screen.queryByRole('listbox')).toBeNull()
     })
 
+    it('puts the pages this chat mentioned first, by name with their folder apart', async () => {
+      useAgentStore.setState({
+        _workspace: WS,
+        leadName: 'code',
+        agentStreams: { code: { blocks: [{ id: 't1', type: 'text', content: 'Open [the mockup](.agents/plans/p/mockup.html).' }], currentBlocks: [] } as unknown as AgentStream },
+      })
+      try {
+        // The server lists it too (an ignored folder): it shows once, as mentioned.
+        workspacePages = ['.agents/plans/p/mockup.html', 'index.html']
+        await renderView()
+        fireEvent.focus(screen.getByRole('textbox', { name: 'Preview address' }))
+        const list = await screen.findByRole('listbox', { name: 'Suggested addresses' })
+        await waitFor(() => expect(Array.from(list.querySelectorAll('[role="option"]')).map((o) => o.getAttribute('aria-label'))).toEqual(['.agents/plans/p/mockup.html', 'index.html']))
+        expect(list.textContent).toContain('Mentioned in this chat')
+        expect(screen.getByRole('option', { name: '.agents/plans/p/mockup.html' }).textContent).toBe('mockup.html.agents/plans/p/')
+      } finally {
+        useAgentStore.setState({ _workspace: null, leadName: null, agentStreams: {} })
+      }
+    })
+
     it('filters the suggestions while typing, and chooses with the arrow keys and Enter', async () => {
       localStorage.setItem(`oa-preview-recent-urls:${WS}`, JSON.stringify(['http://localhost:3000/admin']))
-      workspaceFiles = [{ path: 'docs/mockup.html', mtime: 1 }, { path: 'index.html', mtime: 1 }]
+      workspacePages = ['index.html', 'docs/mockup.html']
       const { onOpenTarget } = await renderView()
       const address = screen.getByRole('textbox', { name: 'Preview address' })
       fireEvent.focus(address)
       await screen.findByRole('option', { name: 'index.html' })
       fireEvent.change(address, { target: { value: 'admin' } })
-      await waitFor(() => expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['localhost:3000/admin']))
+      await waitFor(() => expect(screen.getAllByRole('option').map((o) => o.getAttribute('aria-label'))).toEqual(['localhost:3000/admin']))
       fireEvent.keyDown(address, { key: 'ArrowDown' })
       expect(screen.getByRole('option', { name: 'localhost:3000/admin' }).getAttribute('aria-selected')).toBe('true')
       expect(address.getAttribute('aria-activedescendant')).toBe(screen.getByRole('option', { name: 'localhost:3000/admin' }).id)
@@ -928,7 +954,7 @@ describe('PreviewTabView', () => {
 
     it('on a phone, opens the suggestions upward from the pill in thumb-sized rows', async () => {
       isMobile = true
-      workspaceFiles = [{ path: 'index.html', mtime: 1 }]
+      workspacePages = ['index.html']
       await renderView()
       fireEvent.focus(screen.getByRole('textbox', { name: 'Preview address' }))
       const option = await screen.findByRole('option', { name: 'index.html' })

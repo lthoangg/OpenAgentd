@@ -1,0 +1,66 @@
+// The Preview tab's empty page and its address suggestions: pages this chat
+// mentioned, recent ones, and the workspace's pages, a big ignored folder
+// included. Feature notes: ../../features/preview-address.md
+import { appendFileSync, mkdirSync, writeFileSync } from "node:fs"
+
+export default async function previewAddress({ page, expect, step, newSessionInDemo, send, openInReviewPanel, run, demo }) {
+  // A plan folder like `.agents/plans/`: gitignored and over 500 files, which
+  // the workspace file listing leaves out whole.
+  const plans = `.agents/plans/big-${run}`
+  mkdirSync(`${demo}/${plans}/notes`, { recursive: true })
+  appendFileSync(`${demo}/.gitignore`, ".agents/plans/\n")
+  for (let i = 0; i < 600; i++) writeFileSync(`${demo}/${plans}/notes/${i}.md`, "x\n")
+  const mockup = `${plans}/mockup-${run}.html`
+  writeFileSync(`${demo}/${mockup}`, `<!doctype html><html><body><h1>Mockup ${run}</h1></body></html>\n`)
+  const mentioned = `docs/notes-${run}.html`
+  mkdirSync(`${demo}/docs`, { recursive: true })
+  writeFileSync(`${demo}/${mentioned}`, `<!doctype html><html><body><h1>Notes ${run}</h1></body></html>\n`)
+
+  let panel
+  await step("the user names a page in the chat and opens Preview, where nothing runs yet", async () => {
+    await newSessionInDemo()
+    await send(`please look at ${mentioned}`)
+    await expect(page.getByLabel("Transcript").getByText(`Stub reply (chat): please look at ${mentioned}`)).toBeVisible()
+    panel = await openInReviewPanel("Preview", (p) => p.getByRole("textbox", { name: "Preview address" }))
+    await expect(panel.getByRole("heading", { name: /^Nothing is running on / })).toBeVisible()
+  })
+
+  const address = () => panel.getByRole("textbox", { name: "Preview address" })
+  const list = () => page.getByRole("listbox", { name: "Suggested addresses" })
+
+  await step("focusing the address offers the chat's page and the plan mockup", async () => {
+    await address().click()
+    await expect(list().getByText("Mentioned in this chat")).toBeVisible()
+    await expect(list().getByRole("option", { name: mentioned })).toBeVisible()
+    await expect(list().getByText("Pages in this workspace")).toBeVisible()
+    await expect(list().getByRole("option", { name: mockup })).toBeVisible()
+  })
+
+  await step("choosing the mockup opens it", async () => {
+    await list().getByRole("option", { name: mockup }).click()
+    await expect(page.frameLocator(`iframe[title="Preview page of ${mockup}"]`).getByRole("heading", { name: `Mockup ${run}` })).toBeVisible()
+  })
+
+  await step("typing narrows the list; the chat's page opens in the same tab", async () => {
+    await address().click()
+    await address().fill(`notes-${run}`)
+    await expect(list().getByRole("option")).toHaveCount(1)
+    await list().getByRole("option", { name: mentioned }).click()
+    await expect(page.frameLocator("iframe[title^='Preview page of']").getByRole("heading", { name: `Notes ${run}` })).toBeVisible()
+  })
+
+  await step("the mockup opened before is now under Recent", async () => {
+    await address().click()
+    await expect(list().getByText("Recent", { exact: true })).toBeVisible()
+    // Each row with the group heading above it; the mockup shows once, in Recent.
+    const rows = await list().evaluate((ul) => {
+      let group = ""
+      return Array.from(ul.children).map((li) => {
+        group = li.querySelector("p")?.textContent ?? group
+        return [group, li.querySelector("[role=option]")?.getAttribute("aria-label")]
+      })
+    })
+    expect(rows.filter(([, name]) => name === mockup)).toEqual([["Recent", mockup]])
+    await address().press("Escape")
+  })
+}

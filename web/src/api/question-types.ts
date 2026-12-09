@@ -45,6 +45,12 @@ export interface PendingQuestion {
   kind?: 'plan_review'
   /** The plan revision the review was opened for. */
   planRevision?: number
+  /**
+   * A plain ``ask_human`` question (no ``kind``), which expires unanswered
+   * (``appv3_agent::question_expiry``). A confirmation, a plan review or any
+   * other card waits for the person.
+   */
+  expires?: boolean
 }
 
 /** The answer to ``POST /agent/{sid}/question/{qid}/answer``. */

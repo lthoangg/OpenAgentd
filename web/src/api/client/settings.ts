@@ -114,6 +114,35 @@ export async function updateGoalSettings(body: GoalSettingsUpdate): Promise<Goal
   return res.json()
 }
 
+/**
+ * What the agent does when an ``ask_human`` question gets no reply within
+ * its window: ``stop`` finishes the work that does not need the answer and
+ * asks again in its reply; ``recommend`` goes on with its recommended options.
+ */
+export type NoReplyAction = 'stop' | 'recommend'
+
+export type QuestionSettings = {
+  on_no_reply: NoReplyAction
+  /** Seconds a question waits for a reply before it expires. */
+  reply_window_seconds: number
+}
+
+export async function getQuestionSettings(): Promise<QuestionSettings> {
+  const res = await fetch(`${apiBaseUrl()}/settings/questions`)
+  if (!res.ok) await parseDetailOrThrow(res, 'GET /settings/questions')
+  return res.json()
+}
+
+export async function updateQuestionSettings(body: { on_no_reply: NoReplyAction }): Promise<QuestionSettings> {
+  const res = await fetch(`${apiBaseUrl()}/settings/questions`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+  if (!res.ok) await parseDetailOrThrow(res, 'PUT /settings/questions')
+  return res.json()
+}
+
 export type TelemetrySettings = {
   /** Days local traces are kept before the daily sweep deletes them. */
   retention_days: number

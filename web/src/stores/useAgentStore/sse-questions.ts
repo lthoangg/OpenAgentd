@@ -70,6 +70,7 @@ export function toPendingQuestion(raw: {
     question.kind = 'plan_review'
     if (typeof raw.plan_revision === 'number') question.planRevision = raw.plan_revision
   }
+  if (raw.kind === undefined || raw.kind === null) question.expires = true
   return question
 }
 

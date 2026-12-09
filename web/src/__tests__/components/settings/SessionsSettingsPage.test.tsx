@@ -21,6 +21,7 @@ const server = useSettingsServer()
 
 const GOALS = { max_turns: 50, default_max_turns: 50, allow_questions: false, keep_going_default: false }
 const TELEMETRY = { retention_days: 90, default_retention_days: 90, max_retention_days: 3650 }
+const QUESTIONS = { on_no_reply: 'stop', reply_window_seconds: 240 }
 
 /** Every PUT the page makes, by resource. */
 let saved: string[] = []
@@ -35,11 +36,13 @@ function handlers() {
     http.get('http://localhost/api/settings/title-generation', () => HttpResponse.json({ enabled: true, model: 'codex:gpt-5.5-mini', update_after_compaction: false })),
     http.get('http://localhost/api/settings/summarization', () => HttpResponse.json({ prompt_token_threshold: null })),
     http.get('http://localhost/api/settings/goals', () => HttpResponse.json(GOALS)),
+    http.get('http://localhost/api/settings/questions', () => HttpResponse.json(QUESTIONS)),
     http.get('http://localhost/api/settings/telemetry', () => HttpResponse.json(TELEMETRY)),
     http.get('http://localhost/api/agents/registry', () => HttpResponse.json({ agents: [], skills: [], tools: [], models: [{ id: 'codex:gpt-5.5-mini' }] })),
     put('title-generation', {}),
     put('summarization', {}),
     put('goals', GOALS),
+    put('questions', QUESTIONS),
     put('telemetry', TELEMETRY),
   ]
 }
@@ -66,7 +69,7 @@ describe('Settings → Chats', () => {
     expect(await screen.findByRole('switch', { name: 'Name chats automatically' })).toBeTruthy()
     expect(screen.getByRole('switch', { name: 'Keep usage history forever' })).toBeTruthy()
     expect(screen.queryByRole('switch', { name: 'Keep going after approval' })).toBeNull()
-    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Titles', 'Summaries', 'Goals', 'History'])
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Titles', 'Summaries', 'Goals', 'Questions', 'History'])
   })
 
   it('says why Save is off when a summary field is wrong', async () => {
@@ -76,13 +79,13 @@ describe('Settings → Chats', () => {
     expect(await screen.findByText('Fix how full an idle chat must be to save.')).toBeTruthy()
   })
 
-  it('holds what were four pages under four headings, in order', async () => {
+  it('holds its parts under their headings, in order', async () => {
     renderPage()
 
     await screen.findByRole('switch', { name: 'Keep going after approval' })
     expect(screen.getByRole('heading', { level: 1, name: 'Chats' })).toBeTruthy()
     const headings = screen.getAllByRole('heading').map((h) => h.textContent).filter((text) => text !== 'Chats')
-    expect(headings).toEqual(['Titles', 'Summaries', 'Goals', 'History'])
+    expect(headings).toEqual(['Titles', 'Summaries', 'Goals', 'Questions', 'History'])
   })
 
   it('shows no save bar until something changes, then saves only the part that changed', async () => {

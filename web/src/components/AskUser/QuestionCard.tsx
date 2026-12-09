@@ -47,6 +47,13 @@ import { NeedFooter } from './NeedFooter'
 
 const CUSTOM_LABEL = 'Type your own answer'
 
+/**
+ * A plain question (``expires``) expires unanswered after
+ * ``appv3_core::runtime_settings::questions::QUESTION_REPLY_WINDOW_SECONDS``; other
+ * cards wait for the person.
+ */
+const EXPIRY_HINT = 'Expires after 4 minutes without a reply.'
+
 /** Cap matching ``MAX_ANSWER_CHARS`` in ``app/api/schemas/agent.py``. */
 const MAX_ANSWER_CHARS = 2000
 
@@ -215,12 +222,20 @@ export function QuestionCard({
     onSubmit(toAnswers(questions, next))
   }
 
-  const caption =
+  const progress =
     questions.length > 1
       ? `${answeredCount} of ${questions.length} answered${unansweredCount > 0 ? ` · ${unansweredCount} will be skipped` : ''}`
       : answeredCount === 0
         ? 'Nothing picked: Send skips this question.'
         : null
+  const expiry = question.expires ? EXPIRY_HINT : null
+  const caption = progress || expiry ? (
+    <>
+      {progress && <span>{progress}</span>}
+      {progress && expiry ? ' ' : null}
+      {expiry && <span className="whitespace-nowrap">{expiry}</span>}
+    </>
+  ) : null
   const captionId = `${useId()}-caption`
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {

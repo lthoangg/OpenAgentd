@@ -46,6 +46,7 @@ function question(overrides: Partial<PendingQuestion> = {}): PendingQuestion {
         ],
       },
     ],
+    expires: true,
     ...overrides,
   }
 }
@@ -102,6 +103,11 @@ function renderCard(props: Partial<React.ComponentProps<typeof QuestionCard>> = 
   )
   return { onSubmit, ...view }
 }
+
+/** The footer caption that holds `text` (the main action's description). */
+const captionOf = (text: string) => screen.getByText(text).closest<HTMLElement>('[id$="-caption"]')!
+
+const EXPIRY = 'Expires after 4 minutes without a reply.'
 
 const sendButton = () => screen.getByRole('button', { name: 'Send' })
 const nextButton = () => screen.getByRole('button', { name: 'Next' })
@@ -283,7 +289,7 @@ describe('QuestionCard', () => {
     const { onSubmit, unmount } = renderCard()
 
     expect(sendButton()).not.toBeDisabled()
-    const caption = screen.getByText('Nothing picked: Send skips this question.')
+    const caption = captionOf('Nothing picked: Send skips this question.')
     // The caption is the button's description, not a tooltip alone.
     expect(sendButton().getAttribute('aria-describedby')).toBe(caption.id)
     fireEvent.click(sendButton())
@@ -292,14 +298,26 @@ describe('QuestionCard', () => {
     fireEvent.click(screen.getByRole('radio', { name: /bun/ }))
     expect(sendButton()).not.toBeDisabled()
     expect(screen.queryByText('Nothing picked: Send skips this question.')).toBeNull()
-    expect(sendButton().getAttribute('aria-describedby')).toBeNull()
+    // Answered: what is left to say is when the question expires.
+    expect(sendButton().getAttribute('aria-describedby')).toBe(captionOf(EXPIRY).id)
 
     unmount()
     clearQuestionDrafts()
     renderCard({ question: TWO_QUESTIONS })
     expect(nextButton()).not.toBeDisabled()
-    const multi = screen.getByText('0 of 2 answered · 2 will be skipped')
+    const multi = captionOf('0 of 2 answered · 2 will be skipped')
     expect(nextButton().getAttribute('aria-describedby')).toBe(multi.id)
+  })
+
+  // Nobody answering a plain question in 4 minutes expires it; a card of
+  // another kind (a plan review) waits for the person and says nothing of it.
+  it('says a plain question expires, and no other card does', () => {
+    const { unmount } = renderCard()
+    expect(captionOf(EXPIRY).textContent).toBe(`Nothing picked: Send skips this question. ${EXPIRY}`)
+    unmount()
+    clearQuestionDrafts()
+    renderCard({ question: question({ kind: 'plan_review', expires: undefined }) })
+    expect(screen.queryByText(EXPIRY)).toBeNull()
   })
 
   it('counts answered and skipped questions in the caption of a multi-question card', () => {
@@ -318,12 +336,12 @@ describe('QuestionCard', () => {
   // it keeps a readable width, so the buttons wrap under it instead.
   it('keeps the caption readable on a narrow card, and adds no empty line without one', () => {
     const { unmount } = renderCard({ question: TWO_QUESTIONS })
-    const caption = screen.getByText('0 of 2 answered · 2 will be skipped')
+    const caption = captionOf('0 of 2 answered · 2 will be skipped')
     expect(caption.className.split(/\s+/)).toContain('basis-48')
     expect(caption.className.split(/\s+/)).not.toContain('min-w-0')
     unmount()
     clearQuestionDrafts()
-    renderCard()
+    renderCard({ question: question({ kind: 'plan_review', expires: undefined }) })
     fireEvent.click(screen.getByRole('radio', { name: /bun/ }))
     const actions = sendButton().parentElement!.parentElement!
     expect(actions.querySelector('span[id$="-caption"]')).toBeNull()
@@ -775,7 +793,7 @@ describe('QuestionCard', () => {
       })
 
       expect(screen.getByText('Fast').parentElement?.className).toContain('text-xs')
-      expect(screen.getByText('Nothing picked: Send skips this question.').className).toContain('text-xs')
+      expect(captionOf('Nothing picked: Send skips this question.').className).toContain('text-xs')
     })
   })
 
@@ -821,6 +839,16 @@ describe('QuestionCard', () => {
       const q = toPendingQuestion({ id: 'q', questions: [{ question: 'x', header: 'Browser' }], kind: 'browser_handoff', page: { kind: 'file', path: 'login.html' } })
       expect(q?.kind).toBeUndefined()
       expect(q?.questions).toHaveLength(1)
+      // A card of another kind waits for the person: it never expires.
+      expect(q?.expires).toBeUndefined()
     })
+  })
+
+  it('marks only a plain question as one that expires', () => {
+    const plain = { id: 'q', questions: [{ question: 'x', header: 'H' }] }
+    expect(toPendingQuestion(plain)?.expires).toBe(true)
+    expect(toPendingQuestion({ ...plain, kind: null })?.expires).toBe(true)
+    expect(toPendingQuestion({ ...plain, kind: 'confirm_change' })?.expires).toBeUndefined()
+    expect(toPendingQuestion({ ...plain, kind: 'plan_review' })?.expires).toBeUndefined()
   })
 })

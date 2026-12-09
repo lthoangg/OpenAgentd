@@ -166,6 +166,8 @@ export function useQuestionAwaitsUser(blocks: readonly ContentBlock[]): (block: 
 const RESOLUTION_PREFIXES: readonly (readonly [string, string])[] = [
   ['Question(s) being dismissed', 'dismissed'],
   ['Superseded', 'superseded'],
+  // ``appv3_agent::question_expiry::expired_text``: nobody answered in time.
+  ['No reply in ', 'expired'],
   ['This question is no longer relevant', 'expired'],
   ['You already used your one interruption', 'refused'],
   ['Merged into your other ask_human call', 'merged'],
@@ -178,7 +180,7 @@ const RESOLUTION_PREFIXES: readonly (readonly [string, string])[] = [
 const REASON_LABEL: Record<string, string> = {
   dismissed: 'Dismissed',
   superseded: 'Superseded by your next message',
-  expired: 'No longer relevant',
+  expired: 'Expired without a reply',
   resolved_elsewhere: 'Already resolved from another window or device',
   refused: 'Not asked: the agent already used its one question for this turn',
   merged: 'Merged into the other question card',

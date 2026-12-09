@@ -463,6 +463,18 @@ describe('AskUser — closed without an answer', () => {
    * ``ASK_MERGED_INTO_PRIMARY`` as their result. Same rule: never "Closed
    * without an answer" for a question the primary card actually carried.
    */
+  // ``question_expiry::expired_text``: nobody answered in time, and the
+  // agent went on as the setting says.
+  it('says an expired question got no reply, and still lists what it asked', () => {
+    renderFromRow(
+      'No reply in 4 minutes; the question expired. Do only the remaining work that does not depend on the answer, then end your turn.',
+    )
+
+    expect(screen.getByText('Which package manager?')).toBeInTheDocument()
+    expect(screen.getByText(/expired without a reply/i)).toBeInTheDocument()
+    expect(screen.queryByText(/remaining work/)).toBeNull()
+  })
+
   it('labels a merged duplicate ask as merged, not as closed without an answer', () => {
     const { container } = renderFromRow(
       'Merged into your other ask_human call — the user sees a single card ' +

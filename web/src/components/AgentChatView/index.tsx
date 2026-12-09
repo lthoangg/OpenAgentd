@@ -603,6 +603,7 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
         <main
           id="main"
           className={cn('relative flex min-w-0 flex-1 flex-col overflow-hidden', stage && stagePanelClass)}
+          data-stage-panel={stage ? '' : undefined}
           inert={chatCoveredByDock}
           aria-hidden={chatCoveredByDock || undefined}
           // The shell above handles the drop; the chat column stays a marked

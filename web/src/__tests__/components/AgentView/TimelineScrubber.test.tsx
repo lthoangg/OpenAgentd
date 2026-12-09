@@ -124,10 +124,22 @@ describe('TimelineScrubber', () => {
     // thumb they read as its overview. A waiting question keeps its mark.
     const prompt = container.querySelector<HTMLElement>('[data-scrubber-mark="prompt"]')!
     expect(prompt.className.split(' ')).toContain('opacity-0')
-    expect(prompt.className).toContain('group-hover/transcript:opacity-100')
+    expect(prompt.className).toContain('group-data-hover/rail:opacity-100')
     const question = container.querySelector<HTMLElement>('[data-scrubber-mark="question"]')!
     expect(question.className.split(' ')).not.toContain('opacity-0')
-    expect(container.querySelector('[data-transcript-scrubber]')!.getAttribute('title')).toBe('Your prompts in this chat · drag to scroll')
+    expect(container.querySelector('[data-scrubber-thumb]')!.getAttribute('title')).toBe('Your prompts in this chat · drag to scroll')
+  })
+
+  it('shows the prompt marks while the pointer is over the transcript', () => {
+    const { container } = render(<Harness question />)
+    const rail = container.querySelector<HTMLElement>('[data-transcript-scrubber]')!
+    expect(rail.hasAttribute('data-hover')).toBe(false)
+
+    // The rail stands for its parent, the transcript's frame.
+    fireEvent.pointerEnter(rail.parentElement!)
+    expect(rail.hasAttribute('data-hover')).toBe(true)
+    fireEvent.pointerLeave(rail.parentElement!)
+    expect(rail.hasAttribute('data-hover')).toBe(false)
   })
 
   it('moves the thumb as the transcript scrolls', () => {

@@ -30,6 +30,8 @@ export function StageLayout({ sidebar, children, dragHandlers }: {
   return (
     <div
       data-stage=""
+      // Scrollbars sit in the gaps between the panels (GapRail).
+      data-gap-rail-host=""
       className="relative flex min-h-0 flex-1 overflow-hidden bg-(--bg-stage) p-(--spacing-stage-gap)"
       onMouseDown={startDrag ? (event: MouseEvent<HTMLDivElement>) => {
         if (event.target === event.currentTarget) startDrag(event)

@@ -568,13 +568,13 @@ export function Sidebar({
             // Clip, not hidden: a hidden box scrolls to show what takes focus.
             : cn('relative flex shrink-0 flex-col overflow-clip', holdsGap && stageSidebarGapClass)
       }
-      data-sidebar-drawer={drawer && !isMobile ? '' : undefined}
+      data-sidebar-drawer={drawer && !isMobile ? '' : undefined} data-gap-rail-host={isMobile ? undefined : ''}
     >
       {!isMobile && !desktopCollapsed && <PanelResizeHandle edge="right" />}
 
       {/* The floating panel on the desktop stage; elsewhere a plain column. */}
       <div
-        data-sidebar-panel="" data-stage-slide={stageSlide}
+        data-sidebar-panel="" data-stage-slide={stageSlide} data-stage-panel={isMobile ? undefined : ''}
         className={cn('flex min-h-0 flex-1 flex-col', !isMobile && stagePanelClass, !isMobile && drawer && 'shadow-(--shadow-depth)', pinRows && 'shrink-0 self-end')}
         style={pinRows ? { width: sidebarResize.width - STAGE_GAP } : undefined}
       >

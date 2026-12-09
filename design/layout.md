@@ -177,6 +177,12 @@ drawer and full-screen sheet.
   its session list scrolls and Scheduled scrolls on its own). Lists are flat `divide-y` rows at
   `list-row` height; row actions swap in for trailing metadata on hover/focus
   instead of nesting controls inside the row button.
+- **Scrollbars sit in the gaps.** The transcript's scrubber and the session
+  list's scrollbar sit midway in the stage gap right of their panel
+  (`stage/GapRail`, `GapScrollbar`), not at the panel's inner edge, so the
+  thumb has the gap's 8px to grab. Only the thumb takes the pointer there:
+  the rest of the gap still resizes the sidebar and drags the window. A
+  phone keeps its native scrolling.
 - **The canvas holds views, not just files.** Besides Git, file, diff,
   commit, and terminal tabs, the Plan (only while there is a plan), Result,
   Side questions, Automations and Usage open as closable tabs. The header's canvas button

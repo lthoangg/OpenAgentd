@@ -1061,6 +1061,15 @@ html[data-mobile-shell][data-vp-rise] [data-bottom-sheet] {
   }
 }
 
+/* On the desktop stage a scroller with a GapScrollbar shows that one, in the
+ * gap beside its panel, instead of its native bar at the panel's edge. */
+[data-stage] .oa-gap-scroll {
+  scrollbar-width: none;
+}
+[data-stage] .oa-gap-scroll::-webkit-scrollbar {
+  display: none;
+}
+
 /* ─────────────────────────────────────────────────────────────
  * Focus ring — :focus-visible only, never on mouse click
  * ───────────────────────────────────────────────────────────── */

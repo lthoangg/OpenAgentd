@@ -1,8 +1,10 @@
 /**
- * TimelineScrubber — an overview rail at the transcript's right edge that
- * stands in for its scrollbar from ``md`` up. The view is a thumb; marks
- * show where prompts and a question waiting on the user sit.
- * Press or drag anywhere on it to scrub.
+ * TimelineScrubber — an overview rail beside the transcript that stands in
+ * for its scrollbar from ``md`` up. The view is a thumb; marks show where
+ * prompts and a question waiting on the user sit. On the desktop stage it
+ * sits in the gap right of the chat panel (``GapRail``), where only the
+ * thumb takes the pointer; off it, at the transcript's right edge, a press
+ * anywhere on the rail scrubs too.
  *
  * Pointer-only and hidden from assistive tech: prompt navigation covers the
  * same ground from the keyboard.
@@ -18,6 +20,7 @@ import {
   type WheelEvent as ReactWheelEvent,
 } from 'react'
 import { cn } from '@/lib/utils'
+import { GapRail } from '@/components/stage/GapRail'
 import { promptElements } from './prompt-nav'
 
 type MarkKind = 'prompt' | 'question'
@@ -36,6 +39,9 @@ const MARK_CLASS: Record<MarkKind, string> = {
   prompt: 'h-0.5 w-1.5 bg-(--color-text-subtle)',
   question: 'h-1 w-2 bg-(--color-accent)',
 }
+
+/** Thumb and marks sit centred on the rail, so in the gap they sit midway between the panels. */
+const CENTRED = 'left-1/2 -translate-x-1/2'
 
 /**
  * Marks are re-measured at most this often while the transcript only grows
@@ -176,13 +182,12 @@ export function TimelineScrubber({ scrollRef, contentRef }: {
   if (!view) return null
 
   return (
-    <div
-      ref={railRef}
+    <GapRail
+      railRef={railRef}
       aria-hidden="true"
       data-transcript-scrubber=""
-      // Hidden from assistive tech (prompt navigation covers it); a hover hint says what the marks are.
-      title="Your prompts in this chat · drag to scroll"
-      className="oa-fade-in-fast group/scrubber absolute inset-y-0 right-0 z-10 hidden w-3 touch-none select-none md:block"
+      inlineClassName="absolute inset-y-0 right-0 z-10 hidden w-3 md:block"
+      className="oa-fade-in-fast touch-none select-none"
       onPointerDown={onPointerDown}
       onPointerMove={(event) => scrubTo(event.clientY)}
       onPointerUp={endDrag}
@@ -193,11 +198,16 @@ export function TimelineScrubber({ scrollRef, contentRef }: {
       <div
         ref={thumbRef}
         data-scrubber-thumb=""
+        // Hidden from assistive tech (prompt navigation covers it); a hover hint says what the marks are.
+        title="Your prompts in this chat · drag to scroll"
         // As slim as the app's native scrollbars (index.css); the rail
-        // around it stays wider so it is still easy to grab.
+        // around it (the gap, on the stage) stays wider so it is still easy
+        // to grab: the thumb's ::before fills the rail's width.
         className={cn(
-          'absolute right-0 w-1.25 rounded-full bg-(--color-border) transition-opacity duration-(--motion-fast) group-hover/scrubber:bg-(--color-text-muted)',
-          dragging ? 'opacity-100' : 'opacity-0 group-hover/transcript:opacity-100',
+          'absolute w-1.25 rounded-full bg-(--color-border) transition-opacity duration-(--motion-fast) hover:bg-(--color-text-muted) group-data-in-gap/rail:pointer-events-auto',
+          'before:absolute before:inset-y-0 before:left-1/2 before:w-2 before:-translate-x-1/2',
+          CENTRED,
+          dragging ? 'bg-(--color-text-muted) opacity-100' : 'opacity-0 group-data-hover/rail:opacity-100',
         )}
         style={{
           top: `calc(min(${percent(view.top)}, 100% - max(${percent(view.height)}, 1.5rem)))`,
@@ -209,15 +219,16 @@ export function TimelineScrubber({ scrollRef, contentRef }: {
           key={mark.key}
           data-scrubber-mark={mark.kind}
           className={cn(
-            'pointer-events-none absolute right-0 rounded-full transition-opacity duration-(--motion-fast)',
+            'pointer-events-none absolute rounded-full transition-opacity duration-(--motion-fast)',
+            CENTRED,
             MARK_CLASS[mark.kind],
             // Prompt marks come and go with the thumb: unlabelled at rest they
             // read as debris at the chat's edge. A waiting question stays.
-            mark.kind === 'prompt' && !dragging && 'opacity-0 group-hover/transcript:opacity-100',
+            mark.kind === 'prompt' && !dragging && 'opacity-0 group-data-hover/rail:opacity-100',
           )}
           style={{ top: `calc(min(${percent(mark.at)}, 100% - 0.25rem))` }}
         />
       ))}
-    </div>
+    </GapRail>
   )
 }

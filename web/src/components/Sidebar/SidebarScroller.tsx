@@ -1,11 +1,14 @@
-import type { ReactNode, UIEvent } from 'react'
+import { useRef, type ReactNode, type UIEvent } from 'react'
 import { PullToRefresh } from '@/components/phone/PullToRefresh'
+import { GapScrollbar } from '@/components/stage/GapScrollbar'
 
 /**
  * The sessions scroller: Pinned, Needs you and the sessions (under a header
  * that sticks) scroll together. On the phone's Sessions screen (``page``) it
  * is a ``PullToRefresh``, which is itself the scroll container. It is only
  * mounted while search is closed, so a pull can never start under a search.
+ * On the desktop stage its scrollbar sits in the gap beside the sidebar
+ * (``GapScrollbar``).
  */
 export function SidebarScroller({
   page,
@@ -22,10 +25,14 @@ export function SidebarScroller({
   onScroll?: (event: UIEvent<HTMLElement>) => void
   children: ReactNode
 }) {
+  const scrollRef = useRef<HTMLDivElement>(null)
   if (!page) {
     return (
-      <div data-sidebar-scroller="" className="flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden">
-        {children}
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        <div ref={scrollRef} data-sidebar-scroller="" className="oa-gap-scroll flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden">
+          {children}
+        </div>
+        <GapScrollbar scrollRef={scrollRef} />
       </div>
     )
   }

@@ -192,11 +192,12 @@ pub async fn get_or_start_agent_session(workspace: &str, session_id: Option<&str
     // A delegated session is a copy of its sender: the same agent, tools and
     // prompt; only its parent link differs.
     let parent = row.as_ref().and_then(|r| r.parent_session_id.clone());
+    let sid = session_id.filter(|s| !s.is_empty());
     let session = {
         let agent = loader::load_agent(&m.factory).map_err(ManagerError::Profile)?;
-        AgentSession::new(agent, None, Some(resolved), m.pool.clone(), m.factory.clone(), parent)
+        AgentSession::new(agent, sid.map(String::from), Some(resolved), m.pool.clone(), m.factory.clone(), parent)
     };
-    if let Some(sid) = session_id.filter(|s| !s.is_empty()) {
+    if let Some(sid) = sid {
         session.attach_to_session(sid, None).await?;
     }
     session.start().await;

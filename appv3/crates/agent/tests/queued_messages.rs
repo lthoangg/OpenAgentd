@@ -232,3 +232,17 @@ async fn a_row_queued_as_the_turn_finishes_still_runs() {
     assert!(h.user_texts(1).iter().any(|t| t.contains("late")), "{:?}", h.user_texts(1));
     assert!(!appv3_db::has_queued_user_messages(&h.pool, &h.sid).await.unwrap(), "a row was left queued");
 }
+
+/// A session keeps the id it was first bound to: a message for another chat
+/// is refused, never run in this one under that chat's id.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_bound_session_refuses_a_message_for_another_chat() {
+    let h = harness("bound_session_id").await;
+    h.send("first").await;
+    let other = uuid::Uuid::now_v7().to_string();
+    let refused = h.session.handle_user_message(UserMessage { content: "elsewhere".into(), session_id: other.clone(), origin: "user".into(), ..Default::default() }).await;
+    assert!(refused.is_err(), "a message for another chat ran in this session");
+    assert_eq!(h.session.session_id(), h.sid);
+    assert!(appv3_db::get_session(&h.pool, &other).await.unwrap().is_none(), "the other chat got a row");
+    assert_eq!(h.session.state(), "idle", "the refusal left the session claimed");
+}

@@ -2,6 +2,7 @@
 
 mod control;
 mod idle;
+mod key;
 mod origin;
 pub(crate) mod provider;
 mod questions;
@@ -100,7 +101,8 @@ impl RuntimeProvider {
 
 pub struct AgentSession {
     agent: RwLock<Arc<Agent>>,
-    session_id: Mutex<String>,
+    /// Which chat this is; set once (see [`key::SessionKey`]).
+    session_id: Mutex<key::SessionKey>,
     workspace: Mutex<String>,
     pub pool: DbPool,
     pub provider_factory: ProviderFactory,
@@ -214,7 +216,7 @@ impl AgentSession {
     ) -> Arc<Self> {
         Arc::new_cyclic(|me| Self {
             agent: RwLock::new(Arc::new(agent)),
-            session_id: Mutex::new(session_id.unwrap_or_else(|| uuid::Uuid::new_v4().to_string())),
+            session_id: Mutex::new(key::SessionKey::new(session_id)),
             workspace: Mutex::new(workspace.unwrap_or_default()),
             pool,
             provider_factory,
@@ -302,7 +304,7 @@ impl AgentSession {
         self.agent().model_id.clone().unwrap_or_default()
     }
     pub fn session_id(&self) -> String {
-        self.session_id.lock().unwrap().clone()
+        self.session_id.lock().unwrap().id().to_string()
     }
     pub fn workspace(&self) -> String {
         self.workspace.lock().unwrap().clone()
@@ -586,57 +588,6 @@ impl AgentSession {
         store().push_event(&self.session_id(), &Envelope::from_parts(event, Value::Object(payload)), false);
     }
 
-    pub async fn bind_session(&self, session_id: &str, workspace: Option<&str>, title: Option<&str>) -> anyhow::Result<()> {
-        *self.session_id.lock().unwrap() = session_id.to_string();
-        if let Some(w) = workspace {
-            *self.workspace.lock().unwrap() = w.to_string();
-        }
-        self.ensure_db_session(title).await
-    }
-
-    pub async fn attach_to_session(&self, session_id: &str, title: Option<&str>) -> anyhow::Result<()> {
-        let ws = self.workspace();
-        self.bind_session(session_id, Some(&ws), title).await
-    }
-
-    async fn ensure_db_session(&self, title: Option<&str>) -> anyhow::Result<()> {
-        let sid = self.session_id();
-        let Some(uuid) = db::codec::parse_uuid(&sid) else {
-            return Ok(());
-        };
-        let ws = self.workspace();
-        match db::get_session(&self.pool, &sid).await? {
-            None => {
-                db::create_session(
-                    &self.pool,
-                    db::NewSession {
-                        id: Some(uuid),
-                        parent_session_id: self.parent_session_id.clone(),
-                        agent_name: Some(self.name()),
-                        title: title.map(String::from),
-                        workspace: ws,
-                        model: self.agent().model_id.clone(),
-                        ..Default::default()
-                    },
-                )
-                .await?;
-            }
-            Some(row) => {
-                let mut upd = db::SessionUpdate::default();
-                if !ws.is_empty() && row.workspace.is_empty() {
-                    upd.workspace = Some(ws);
-                }
-                if let Some(t) = title.filter(|t| !t.is_empty()) {
-                    if row.title.as_deref().map(|x| x.is_empty()).unwrap_or(true) {
-                        upd.title = Some(Some(t.to_string()));
-                    }
-                }
-                db::update_session(&self.pool, &sid, upd).await?;
-            }
-        }
-        Ok(())
-    }
-
     fn detect_config_drift(&self) {
         let agent = self.agent();
         if agent.source_path.is_none() || agent.config_stamp.is_empty() {
@@ -692,6 +643,7 @@ impl AgentSession {
     /// `user_message_lock` and queue behind a running turn instead).
     pub async fn handle_user_message(&self, m: UserMessage) -> Result<(String, String), SessionError> {
         let sid = m.session_id.clone();
+        self.require_own_chat(&sid)?;
         // An open question: a machine message waits for the answer, and the
         // user's own message supersedes it (which ends the wait).
         if db::get_pending_question(&self.pool, &sid).await.ok().flatten().is_some() {
@@ -701,8 +653,8 @@ impl AgentSession {
             }
             self.dismiss_pending_question("superseded", Some(&sid)).await;
         }
-        // Claimed before the session is bound to `sid`: a refused message
-        // must not rebind a session whose turn is running for another one.
+        // Claimed before the session binds `sid`, so a message refused as
+        // busy leaves an unbound session free for its first chat.
         if !self.try_begin_turn() {
             tracing::warn!("user_message_refused_busy session_id={} state={}", sid, self.state());
             return Err(SessionError::precondition("The agent is still working on another turn."));
@@ -875,6 +827,7 @@ impl AgentSession {
         model: Option<String>,
         thinking_level: Option<String>,
     ) -> Result<(String, String), SessionError> {
+        self.require_own_chat(session_id)?;
         if !self.try_begin_turn() {
             return Err(SessionError::precondition("Cannot continue while agent is busy."));
         }
@@ -888,6 +841,7 @@ impl AgentSession {
     }
 
     pub async fn handle_compact(&self, session_id: &str, workspace: Option<&str>) -> Result<String, SessionError> {
+        self.require_own_chat(session_id)?;
         if !self.try_begin_turn() {
             return Err(SessionError::precondition("Cannot compact while agent is busy."));
         }
@@ -936,8 +890,12 @@ impl AgentSession {
             tracing::info!("activate_queued_refused session_id={} state={}", session_id, Control::state_kind(&self.control.lock().unwrap()));
             return false;
         };
-        if self.session_id() != session_id {
-            *self.session_id.lock().unwrap() = session_id.to_string();
+        if !self.session_id.lock().unwrap().bind(session_id) {
+            tracing::warn!("activate_queued_other_chat session_id={} requested={}", self.session_id(), session_id);
+            if !was_owned {
+                self.transition(Transition::ReleaseTurn);
+            }
+            return false;
         }
         let queued = match crate::snapshot::release_queued(&self.pool, session_id).await {
             Ok(q) => q,

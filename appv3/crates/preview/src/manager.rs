@@ -168,8 +168,15 @@ impl Entry {
         Some(TunnelSlot(self.clone()))
     }
 
-    fn close(&self) {
+    /// Stop the listener and let go of every hold. `true` when a session
+    /// still held the page, so the app must be told it is gone.
+    fn close(&self) -> bool {
         let _ = self.stop.send(true);
+        let mut page = self.page();
+        let now = now_secs();
+        let held = page.holds.values().any(|at| fresh(*at, now));
+        page.holds.clear();
+        held
     }
 
     pub fn push_console(&self, entries: Vec<ConsoleEntry>) {
@@ -387,6 +394,7 @@ impl Manager {
             agent_page: Mutex::new(AgentPage::default()),
             agent_order: AtomicU64::new(0),
         });
+        let mut evicted = None;
         {
             let mut entries = self.lock();
             // Another request may have started the same preview meanwhile.
@@ -395,13 +403,12 @@ impl Manager {
             }
             if entries.len() >= MAX_PREVIEWS {
                 let victim = entries.iter().enumerate().min_by_key(|(_, e)| (e.active.load(Ordering::SeqCst) > 0, e.last_active.load(Ordering::SeqCst))).map(|(i, _)| i);
-                if let Some(i) = victim {
-                    let old = entries.remove(i);
-                    tracing::info!("preview_evicted id={} port={}", old.id, old.port);
-                    old.close();
-                }
+                evicted = victim.map(|i| entries.remove(i));
             }
             entries.push(entry.clone());
+        }
+        if let Some(old) = evicted {
+            self.retire(&old, "preview_evicted");
         }
         tracing::info!("preview_started id={} port={} target={}", entry.id, port, entry.info().target);
         tokio::spawn(crate::proxy::serve(listener, entry.clone(), stop_rx));
@@ -437,12 +444,24 @@ impl Manager {
     }
 
     pub fn close(&self, id: &str) -> bool {
-        let mut entries = self.lock();
-        let Some(i) = entries.iter().position(|e| e.id == id) else { return false };
-        let e = entries.remove(i);
-        tracing::info!("preview_closed id={} port={}", e.id, e.port);
-        e.close();
+        let e = {
+            let mut entries = self.lock();
+            let Some(i) = entries.iter().position(|e| e.id == id) else { return false };
+            entries.remove(i)
+        };
+        self.retire(&e, "preview_closed");
         true
+    }
+
+    /// The one way a preview taken out of the registry goes away: its
+    /// listener stops, its holds end, and a page a session still held is
+    /// announced, so no app keeps a hidden copy of a page that is gone.
+    /// Call it without the registry lock: the hook publishes an event.
+    fn retire(&self, entry: &Entry, why: &str) {
+        tracing::info!("{why} id={} port={}", entry.id, entry.port);
+        if entry.close() {
+            self.announce_dropped(entry);
+        }
     }
 
     /// `session` lets go of every page it holds (its session was deleted).
@@ -481,19 +500,21 @@ impl Manager {
 
     /// Close previews with no connection and no activity for `idle_secs`.
     fn reap(&self, now: u64, idle_secs: u64) -> Vec<String> {
-        let mut entries = self.lock();
-        let (idle, keep): (Vec<_>, Vec<_>) =
-            entries.drain(..).partition(|e| e.active.load(Ordering::SeqCst) == 0 && now.saturating_sub(e.last_active.load(Ordering::SeqCst)) >= idle_secs);
-        *entries = keep;
+        let idle: Vec<_> = {
+            let mut entries = self.lock();
+            let (idle, keep) = entries.drain(..).partition(|e| e.active.load(Ordering::SeqCst) == 0 && now.saturating_sub(e.last_active.load(Ordering::SeqCst)) >= idle_secs);
+            *entries = keep;
+            idle
+        };
         idle.iter()
             .map(|e| {
-                tracing::info!("preview_idle_closed id={} port={}", e.id, e.port);
-                e.close();
+                self.retire(e, "preview_idle_closed");
                 e.id.clone()
             })
             .collect()
     }
 
+    /// The server is stopping: no app is left to tell.
     pub fn shutdown(&self) {
         for e in self.lock().drain(..) {
             e.close();
@@ -726,5 +747,52 @@ mod tests {
         m.sweep_and_announce(now_secs() + AGENT_PAGE_TTL_SECS + 1);
         assert_eq!(*seen.lock().unwrap(), vec![a.id.clone()]);
         m.shutdown();
+    }
+
+    /// A manager whose dropped-page hook records each preview id it hears.
+    fn listening() -> (&'static Manager, Arc<Mutex<Vec<String>>>) {
+        let m = leak();
+        let seen = Arc::new(Mutex::new(Vec::<String>::new()));
+        let sink = seen.clone();
+        m.on_agent_page_dropped(move |e: &Entry| sink.lock().unwrap().push(e.id.clone()));
+        (m, seen)
+    }
+
+    #[tokio::test]
+    async fn closing_a_held_page_announces_it_and_lets_go() {
+        let (m, seen) = listening();
+        let held = m.ensure_inner("/w", upstream("http://localhost:5173"), None, false).await.unwrap();
+        let free = m.ensure_inner("/w", upstream("http://localhost:3000"), None, false).await.unwrap();
+        let e = m.get(&held.id).unwrap();
+        e.agent_opened("s1", page("a.html"));
+        assert!(m.close(&held.id));
+        assert!(m.close(&free.id));
+        assert_eq!(*seen.lock().unwrap(), vec![held.id.clone()], "only the page a session held");
+        assert!(!e.held_by("s1"), "a closed page is held by nobody");
+        assert_eq!(e.agent_page(), None);
+    }
+
+    #[tokio::test]
+    async fn evicting_a_held_page_announces_it() {
+        let (m, seen) = listening();
+        let first = m.ensure_inner("/w", upstream("http://localhost:9000"), None, false).await.unwrap();
+        let e = m.get(&first.id).unwrap();
+        e.agent_opened("s1", page("a.html"));
+        e.last_active.store(1, Ordering::SeqCst);
+        for i in 1..=MAX_PREVIEWS {
+            m.ensure_inner("/w", upstream(&format!("http://localhost:{}", 9000 + i)), None, false).await.unwrap();
+        }
+        assert!(m.get(&first.id).is_none(), "the oldest preview was evicted");
+        assert_eq!(*seen.lock().unwrap(), vec![first.id.clone()]);
+        m.shutdown();
+    }
+
+    #[tokio::test]
+    async fn reaping_an_idle_held_page_announces_it() {
+        let (m, seen) = listening();
+        let a = m.ensure_inner("/w", upstream("http://localhost:5173"), None, false).await.unwrap();
+        m.get(&a.id).unwrap().agent_opened("s1", page("a.html"));
+        assert_eq!(m.reap(now_secs() + IDLE_SECS + 1, IDLE_SECS), vec![a.id.clone()]);
+        assert_eq!(*seen.lock().unwrap(), vec![a.id.clone()]);
     }
 }

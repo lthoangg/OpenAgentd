@@ -32,6 +32,7 @@ mod perf_bench;
 mod perf_seed_reopen;
 mod pin_switch;
 mod plan_review;
+mod question_expiry;
 mod question_opens_early;
 mod question_resolution;
 mod queued_messages;

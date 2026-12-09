@@ -279,6 +279,10 @@ impl AgentSession {
         match &exit {
             TurnExit::Question(q) => {
                 self.record_end(tracks_in_flight, &marked_sid, outcome).await;
+                // A plain question expires when nobody answers in time.
+                if let Ok(Some(row)) = db::get_question(&self.pool, q).await {
+                    self.arm_question_expiry(&row);
+                }
                 let mut e = Map::new();
                 e.insert("question_id".into(), json!(q));
                 self.emit_status(Some(e));

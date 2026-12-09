@@ -82,6 +82,11 @@ pub async fn pending_question_ids_of_kind(pool: &DbPool, kind: &str) -> Result<V
     Ok(sqlx::query_scalar("SELECT id FROM pending_questions WHERE status = 'pending' AND json_extract(payload, '$.kind') = ?").bind(kind).fetch_all(pool).await?)
 }
 
+/// The ids of the open plain `ask_human` questions (no `payload.kind`).
+pub async fn pending_plain_question_ids(pool: &DbPool) -> Result<Vec<String>> {
+    Ok(sqlx::query_scalar("SELECT id FROM pending_questions WHERE status = 'pending' AND json_extract(payload, '$.kind') IS NULL").fetch_all(pool).await?)
+}
+
 /// Every session id (on-disk form) with an open question.
 pub async fn sessions_awaiting_input(pool: &DbPool) -> Result<std::collections::HashSet<String>> {
     let rows: Vec<String> = sqlx::query_scalar("SELECT session_id FROM pending_questions WHERE status = 'pending'").fetch_all(pool).await?;
@@ -130,8 +135,8 @@ pub async fn hold_question(question_id: &str) -> QuestionHold {
 }
 
 /// [`resolve_pending_question`] with the tool result an answer writes:
-/// `answered_content` replaces the default answer summary (other statuses
-/// keep their standard sentence).
+/// `answered_content` replaces the default answer summary, or an expired
+/// question's sentence (other statuses keep their standard sentence).
 pub async fn resolve_pending_question_with(
     pool: &DbPool,
     question_id: &str,
@@ -162,7 +167,7 @@ pub async fn resolve_held_question(pool: &DbPool, hold: &QuestionHold, status: &
     }
     let Some(row) = get_question(pool, &qid).await? else { return Ok(None) };
     let content = match (status, answered_content) {
-        ("answered", Some(text)) => text.to_string(),
+        ("answered" | "expired", Some(text)) => text.to_string(),
         ("answered", None) => format_answers_for_model(&row.questions(), row.answers_json().as_ref()),
         _ => resolution_text(status).to_string(),
     };

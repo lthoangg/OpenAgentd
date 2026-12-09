@@ -164,6 +164,15 @@ pub async fn close(pool: &DbPool, question_id: &str, why: Closed) -> anyhow::Res
     Ok(closed)
 }
 
+/// Close question `question_id` as expired (nobody answered in time), with
+/// `content` as the tool result the agent reads; `None` when it was no
+/// longer open. Only plain questions expire (`crate::question_expiry`), so
+/// no plan review is withdrawn here.
+pub async fn expire(pool: &DbPool, question_id: &str, content: &str) -> anyhow::Result<Option<PendingQuestion>> {
+    let hold = db::hold_question(question_id).await;
+    resolve(pool, &hold, QuestionEvent::Close(Closed::Expired), None, Some(content)).await
+}
+
 /// Kinds of card whose tool is gone (`secret`, v3.68.0). Shown as a plain
 /// question, a secret request would ask for a key in the chat's text field,
 /// so one an older version left open is dismissed instead.

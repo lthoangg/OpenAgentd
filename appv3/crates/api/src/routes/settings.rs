@@ -24,6 +24,7 @@ pub fn router() -> Router<AppState> {
         .route("/summarization", get(get_summarization).put(put_summarization))
         .route("/title-generation", get(get_title).put(put_title))
         .route("/goals", get(get_goals).put(put_goals))
+        .route("/questions", get(get_questions).put(put_questions))
         .route("/telemetry", get(get_telemetry).put(put_telemetry))
         .route("/providers", get(list_providers))
         .route("/providers/usage-summary", get(usage_summary).put(|b: Bytes| save_provider_named("usage-summary".into(), b)))
@@ -203,6 +204,32 @@ async fn put_goals(raw: Bytes) -> ApiResult<Response> {
 }
 
 // ── telemetry retention (v3 only) ───────────────────────────────────────────
+
+fn questions_json(q: &rs::questions::QuestionSettings) -> Value {
+    json!({
+        "on_no_reply": q.on_no_reply.as_str(),
+        "reply_window_seconds": rs::questions::QUESTION_REPLY_WINDOW_SECONDS,
+    })
+}
+
+async fn get_questions() -> ApiResult<Response> {
+    let cfg = rs::load_runtime_settings().map_err(internal)?;
+    Ok(json(questions_json(&cfg.questions)))
+}
+
+async fn put_questions(raw: Bytes) -> ApiResult<Response> {
+    let v = body_value(&raw)?;
+    let mut b = Body::new(&v)?;
+    let on_no_reply = b.str("on_no_reply", None);
+    b.finish(&["on_no_reply"])?;
+    let Some(action) = rs::questions::NoReplyAction::parse(&on_no_reply) else {
+        return Err(ApiError::unprocessable("on_no_reply must be \"stop\" or \"recommend\""));
+    };
+    let mut cfg = rs::load_runtime_settings().map_err(internal)?;
+    cfg.questions.on_no_reply = action;
+    rs::save_runtime_settings(&cfg).map_err(internal)?;
+    Ok(json(questions_json(&cfg.questions)))
+}
 
 fn telemetry_json(t: &rs::TelemetrySettings) -> Value {
     json!({

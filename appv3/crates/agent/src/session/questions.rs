@@ -1,6 +1,7 @@
 //! The questions a session waits on: an `ask_human` card the user answers
 //! or dismisses, and the turn that resumes with the answer. What a running
-//! turn will pause on when it ends is its [`Suspension`].
+//! turn will pause on when it ends is its [`Suspension`]. A plain question
+//! nobody answers expires ([`crate::question_expiry`]).
 
 use super::*;
 use crate::question::QuestionState;
@@ -93,6 +94,65 @@ impl AgentSession {
             self.emit_status(None);
         }
         Ok(())
+    }
+
+    /// Override [`crate::question_expiry::REPLY_WINDOW`] (tests, and the
+    /// restart pass that restores a deadline).
+    #[doc(hidden)]
+    pub fn set_question_reply_window(&self, window: Duration) {
+        *self.question_reply_window.lock().unwrap() = window;
+    }
+
+    /// Expire `row` when the reply window since it was asked runs out, unless
+    /// it is answered or closed first. Only a plain question expires.
+    pub(crate) fn arm_question_expiry(&self, row: &db::PendingQuestion) {
+        if !crate::question_expiry::expires(row) {
+            return;
+        }
+        let window = *self.question_reply_window.lock().unwrap();
+        let Some(left) = crate::question_expiry::time_left(row, window) else { return };
+        let qid = row.id.clone();
+        let me = self.me.clone();
+        let h = tokio::spawn(async move {
+            tokio::time::sleep(left).await;
+            if let Some(s) = me.upgrade() {
+                s.expire_question(&qid, window).await;
+            }
+        });
+        if let Some(old) = self.question_timer.lock().unwrap().replace(h) {
+            old.abort();
+        }
+    }
+
+    /// The reply window of `question_id` ran out: close it as expired, with
+    /// the tool result the `questions.on_no_reply` setting asks for, and
+    /// continue the turn on it. Nothing happens when it was answered or
+    /// closed meanwhile, or a turn is running (a new message superseded it).
+    async fn expire_question(&self, question_id: &str, window: Duration) {
+        let _gate = self.question_gate.lock().await;
+        // This task is the pending timer; drop its handle so the turn
+        // started below does not abort it.
+        self.question_timer.lock().unwrap().take();
+        let sid = self.session_id();
+        if self.owns_turn() {
+            tracing::info!("question_expiry_skipped session_id={} question_id={} reason=turn_running", sid, question_id);
+            return;
+        }
+        let action = appv3_core::runtime_settings::questions::question_settings().on_no_reply;
+        let text = crate::question_expiry::expired_text(action, window);
+        let row = match crate::question::expire(&self.pool, question_id, &text).await {
+            Ok(Some(row)) => row,
+            Ok(None) => return,
+            Err(e) => {
+                tracing::warn!("question_expiry_failed session_id={} question_id={} error={}", sid, question_id, e);
+                return;
+            }
+        };
+        tracing::info!("question_expired session_id={} question_id={} on_no_reply={}", sid, question_id, action.as_str());
+        let api_sid = db::codec::api_uuid(&db::codec::db_id(&sid));
+        let qid = db::codec::api_uuid(&row.id);
+        store().push_event(&api_sid, &events::question_dismissed(&qid, &api_sid, QuestionState::of(&row).status()), true);
+        self.resume_after_question_answer().await;
     }
 }
 

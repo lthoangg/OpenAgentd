@@ -238,6 +238,10 @@ const BUILTIN: &[Spec] = &[
                 // still warm.
                 let p = pool.clone();
                 tokio::spawn(async move { appv3_agent::idle_compaction::resume_after_restart(&p).await });
+                // Question deadlines live in memory too; a question asked
+                // less than a reply window ago still expires on time.
+                let p = pool.clone();
+                tokio::spawn(async move { appv3_agent::question_expiry::resume_after_restart(&p, appv3_agent::question_expiry::reply_window()).await });
                 // File worktrees and subfolders registered as repositories
                 // before git's own link decided where a folder belongs.
                 let p = pool.clone();

@@ -728,6 +728,7 @@ async fn http_api_end_to_end() {
     server_name_flow(&c).await;
     provider_credentials_flow(&c, &pool, root.path()).await;
     goal_flow(&c, &pool, root.path()).await;
+    question_settings_flow(&c).await;
 
     appv3_api::startup::shutdown().await;
 }
@@ -898,6 +899,24 @@ async fn wait_goal(c: &Client, sid: &str, done: impl Fn(&Value) -> bool) -> Valu
         tokio::time::sleep(std::time::Duration::from_millis(100)).await;
     }
     panic!("goal never reached the expected state: {last}");
+}
+
+/// What an unanswered question does when it expires: "stop" by default, and
+/// only the two known choices are accepted.
+async fn question_settings_flow(c: &Client) {
+    let uri = "/api/settings/questions";
+    let (st, v) = c.json("GET", uri, None).await;
+    assert_eq!((st, v), (StatusCode::OK, json!({"on_no_reply": "stop", "reply_window_seconds": 240})));
+    for bad in [json!({"on_no_reply": "later"}), json!({"on_no_reply": true}), json!({}), json!({"on_no_reply": "stop", "nope": 1})] {
+        let (st, v) = c.json("PUT", uri, Some(bad.clone())).await;
+        assert_eq!(st, StatusCode::UNPROCESSABLE_ENTITY, "{bad}: {v}");
+    }
+    let (st, v) = c.json("PUT", uri, Some(json!({"on_no_reply": "recommend"}))).await;
+    assert_eq!((st, v["on_no_reply"].clone()), (StatusCode::OK, json!("recommend")));
+    let (_, v) = c.json("GET", uri, None).await;
+    assert_eq!(v["on_no_reply"], json!("recommend"));
+    let (_, v) = c.json("PUT", uri, Some(json!({"on_no_reply": "stop"}))).await;
+    assert_eq!(v["on_no_reply"], json!("stop"));
 }
 
 /// Session goals (v3 only): settings, starting a goal by approving a plan

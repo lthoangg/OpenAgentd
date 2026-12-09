@@ -24,6 +24,7 @@ pub mod plugins;
 pub mod prompts;
 pub mod pystr;
 pub mod question;
+pub mod question_expiry;
 pub mod queue;
 pub mod restart_resume;
 pub mod retry;

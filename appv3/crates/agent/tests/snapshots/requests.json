@@ -327,7 +327,7 @@
       "type": "function",
       "function": {
         "name": "ask_human",
-        "description": "Ask the user 1-4 questions and pause the turn until they answer. Use only when blocked on a decision the repository cannot answer, never for approval or progress. Batch related questions into one call.",
+        "description": "Ask the user 1-4 questions and pause the turn until they answer. Use only when blocked on a decision the repository cannot answer, never for approval or progress. Batch related questions into one call. Unanswered after 4 minutes, it expires and its result says how to go on, so recommend an option when you have one.",
         "parameters": {
           "type": "object",
           "properties": {

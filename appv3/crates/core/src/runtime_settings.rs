@@ -11,6 +11,8 @@ use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 
+pub mod questions;
+
 pub const PROVIDER_MODEL_PLACEHOLDER: &str = "__PROVIDER_MODEL__";
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -187,6 +189,8 @@ pub struct RuntimeSettings {
     pub lsp: IndexMap<String, Vec<String>>,
     #[serde(skip_serializing_if = "GoalSettings::is_default")]
     pub goals: GoalSettings,
+    #[serde(skip_serializing_if = "questions::QuestionSettings::is_default")]
+    pub questions: questions::QuestionSettings,
     #[serde(skip_serializing_if = "TelemetrySettings::is_default")]
     pub telemetry: TelemetrySettings,
     /// What this computer is called in the apps' lists; its host name when

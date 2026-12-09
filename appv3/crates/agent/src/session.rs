@@ -154,6 +154,10 @@ pub struct AgentSession {
     /// Pending idle-compaction timer; any new turn aborts it.
     idle_timer: Mutex<Option<tokio::task::JoinHandle<()>>>,
     idle_compaction_delay: Mutex<Duration>,
+    /// Pending expiry of the question the session waits on
+    /// ([`crate::question_expiry`]); a new one replaces it.
+    question_timer: Mutex<Option<tokio::task::JoinHandle<()>>>,
+    question_reply_window: Mutex<Duration>,
     /// How long a stopped turn may wind down before it is force-ended.
     stop_grace: Mutex<Duration>,
     /// How long an interrupt waits for the stopped turn to end
@@ -246,6 +250,8 @@ impl AgentSession {
             memory_snapshot: Mutex::new(None),
             idle_timer: Mutex::new(None),
             idle_compaction_delay: Mutex::new(IDLE_COMPACTION_DELAY),
+            question_timer: Mutex::new(None),
+            question_reply_window: Mutex::new(crate::question_expiry::reply_window()),
             stop_grace: Mutex::new(STOP_GRACE),
             stop_settle: Mutex::new(crate::service::STOP_SETTLE_TIMEOUT),
             stop_announcer: Mutex::new(None),

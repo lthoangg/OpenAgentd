@@ -385,10 +385,11 @@ export function RunPicker({ settings, focus, onDone, touch = false }: RunPickerP
       role="listbox"
       aria-label="Models"
       aria-busy={settings.modelsLoading || undefined}
-      // No side padding: the rows line up with the band below. A scroll bar
-      // that takes room (a mouse attached) takes it on both sides, so the
-      // rows stay centred. In the sheet the list scrolls with the accounts.
-      className={cn('py-1', !touch && 'scroll-y max-h-64 overscroll-contain [scrollbar-gutter:stable_both-edges]')}
+      // No side padding: the rows line up with the band below. No scroll
+      // bar either, so the rows keep the full width however long the list
+      // is; wheel, trackpad and the arrow keys scroll it. In the sheet the
+      // list scrolls with the accounts.
+      className={cn('py-1', !touch && 'scrollbar-none max-h-64 overflow-x-hidden overflow-y-auto overscroll-contain')}
       style={searchHeight ? { minHeight: searchHeight } : undefined}
     >
       {settings.modelsLoading && rows.length === 0 ? (

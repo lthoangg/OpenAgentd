@@ -262,10 +262,10 @@ export function InputComposerSuggestions({
         }`}
         style={menuStyle}
       >
-        {/* No reserved scroll bar room: the rows reach the panel's padding
-            on both sides. A scroll bar that takes room (a mouse attached)
-            takes it on the right, and only while the rows overflow. */}
-        <div data-menu-scroll="" className="scroll-y min-h-0 flex-1 overscroll-contain">
+        {/* No scroll bar: the rows reach the panel's padding on both sides
+            however long the list is. Wheel, trackpad and the arrow keys
+            scroll it, and a cut-off last row says there is more. */}
+        <div data-menu-scroll="" className="scrollbar-none min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain">
           {(menu.kind === 'slash' || menu.kind === 'action') && menu.rows.map((cmd) => {
             if (cmd.isSeparator) {
               return (

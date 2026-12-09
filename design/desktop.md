@@ -110,6 +110,9 @@ Menus):
   with a mouse attached, the system's classic bars crowd the panels. Small
   boxes inside the content (tool results, the palette, popovers) use
   `scroll-y`. Every scroller goes up and down only; long lines wrap.
+  The composer's lists (`/`, `@`, `#`, the model picker) show no bar at
+  all, so a bar never takes room from their rows; they scroll by wheel,
+  trackpad and arrow keys.
 - **Global shortcuts** (Show OpenAgentd, Next session that needs you) are
   off until "Global Shortcuts" is ticked in the OpenAgentd menu.
 - **Open at login** is one switch (Settings → Desktop app → Startup), off until

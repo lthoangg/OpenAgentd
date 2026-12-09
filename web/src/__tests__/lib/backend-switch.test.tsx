@@ -22,6 +22,8 @@ let bundledStart: Deferred<null> | null = null
 let externalUse: Deferred<void> | null = null
 /** Holds `cloud_open_computer` (opening a computer through its link) while set. */
 let computerOpen: Deferred<void> | null = null
+/** `app_use_bundled_backend` fails in JavaScript (no desktop shell to talk to) while set. */
+let bundledBroken = false
 const invoked: Array<{ command: string; args?: Record<string, unknown> }> = []
 const BRIDGE = 'http://127.0.0.1:6111'
 let status = {
@@ -49,6 +51,7 @@ mock.module('@tauri-apps/api/core', () => ({
       }
     }
     if (command === 'app_use_bundled_backend') {
+      if (bundledBroken) throw new TypeError("undefined is not an object (evaluating 'window.__TAURI_INTERNALS__.invoke')")
       await bundledStart?.promise
       return null
     }
@@ -74,6 +77,7 @@ beforeEach(() => {
   bundledStart = null
   externalUse = null
   computerOpen = null
+  bundledBroken = false
   invoked.length = 0
   status = { ...status, base_url: 'http://127.0.0.1:5999', mode: 'external', external: true }
   window.__OAD_API_BASE_URL__ = 'http://127.0.0.1:5999'
@@ -146,6 +150,13 @@ describe('switching servers', () => {
     const result = await act(() => switching)
     expect(result).toMatchObject({ ok: true, reload: false })
     expect(screen.queryByRole('status')).toBeNull()
+  })
+
+  it('says in words that the app could not reach its shell, never the JavaScript error', async () => {
+    bundledBroken = true
+    status = { ...status, sidecar_running: true }
+    const result = await act(() => connectBundledBackend('http://127.0.0.1:5999'))
+    expect(result).toEqual({ ok: false, error: "The app couldn't reach this computer's OpenAgentd. Restart the app and try again." })
   })
 
   it('forgets a handoff from a switch that never finished loading', () => {

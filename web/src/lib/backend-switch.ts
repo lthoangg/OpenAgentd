@@ -188,12 +188,27 @@ async function withSwitchScreen<T extends { ok: true; reload: boolean }>(
   } catch (err) {
     result = err instanceof SwitchCancelledError
       ? CANCELLED
-      : { ok: false, error: err instanceof Error ? err.message : String(err) }
+      : { ok: false, error: switchErrorText(err, target) }
   }
   if (!result.ok && !isCurrentBackendSwitch(generation)) result = CANCELLED
   if (!result.ok || !result.reload) endBackendSwitch(generation)
   if (!result.ok) settleShell()
   return result
+}
+
+/**
+ * What a failed switch says. The shell rejects with its own sentence (a
+ * string, or an Error that carries one); a TypeError or ReferenceError is
+ * the page failing to reach the shell at all (no desktop shell, a missing
+ * bridge), whose JavaScript text means nothing to the person who clicked.
+ */
+function switchErrorText(err: unknown, target: BackendSwitchTarget): string {
+  if (err instanceof TypeError || err instanceof ReferenceError) {
+    return target === BUILTIN_SWITCH_TARGET
+      ? "The app couldn't reach this computer's OpenAgentd. Restart the app and try again."
+      : "The app couldn't switch computers. Restart the app and try again."
+  }
+  return err instanceof Error ? err.message : String(err)
 }
 
 // ── The shell's side of a switch ────────────────────────────────────────

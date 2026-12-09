@@ -41,10 +41,11 @@ describe('planStatus', () => {
 
 describe('planStatusTone', () => {
   // The Plan tab, the Result tab and the plan row once coloured one status three ways.
-  // Done is quiet, never green (design/rulebook.md → Status).
+  // Only Ready and Connected are green state chips (design/rulebook.md →
+  // Status): approved and done are quiet.
   it('gives each plan status one chip tone', () => {
     expect(planStatusTone('review')).toBe('warning')
-    expect(planStatusTone('approved')).toBe('success')
+    expect(planStatusTone('approved')).toBe('neutral')
     expect(planStatusTone('done')).toBe('neutral')
     expect(planStatusTone('changed')).toBe('neutral')
     expect(planStatusTone('draft')).toBe('neutral')

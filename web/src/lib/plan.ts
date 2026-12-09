@@ -19,14 +19,12 @@ export const PLAN_STATUS_LABEL: Record<PlanStatus, string> = {
 
 /**
  * The chip tone of a plan status, the same in the Plan tab, the Result tab
- * and the plan row: awaiting review asks for a look, approved went well; done,
- * a draft or a change since approval is neutral. Done is quiet, never green
- * (design/rulebook.md → Status): the Result tab's Met chip is the green.
+ * and the plan row: awaiting review asks for a look; every other status is
+ * neutral. Only Ready and Connected are green state chips (design/rulebook.md
+ * → Status); a met goal's green is the Result tab's Met chip.
  */
 export function planStatusTone(status: PlanStatus): ChipTone {
-  if (status === 'review') return 'warning'
-  if (status === 'approved') return 'success'
-  return 'neutral'
+  return status === 'review' ? 'warning' : 'neutral'
 }
 
 /** The goal a plan is read with. */

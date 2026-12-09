@@ -156,6 +156,12 @@ pub struct AgentSession {
     idle_compaction_delay: Mutex<Duration>,
     /// How long a stopped turn may wind down before it is force-ended.
     stop_grace: Mutex<Duration>,
+    /// How long an interrupt waits for the stopped turn to end
+    /// ([`crate::service::STOP_SETTLE_TIMEOUT`]).
+    stop_settle: Mutex<Duration>,
+    /// The turn (by generation) whose end an interrupt announces: its close
+    /// sends no `session_turn_completed` of its own.
+    stop_announcer: Mutex<Option<u64>>,
     /// Held while a summary runs; a Stop lets it finish (see [`Self::force_stop_due`]).
     pub(crate) compaction: Arc<crate::hooks::summarization::CompactionGuard>,
     /// Extra hooks for every turn (tests only).
@@ -241,6 +247,8 @@ impl AgentSession {
             idle_timer: Mutex::new(None),
             idle_compaction_delay: Mutex::new(IDLE_COMPACTION_DELAY),
             stop_grace: Mutex::new(STOP_GRACE),
+            stop_settle: Mutex::new(crate::service::STOP_SETTLE_TIMEOUT),
+            stop_announcer: Mutex::new(None),
             compaction: Arc::default(),
             test_hooks: Mutex::new(vec![]),
             request_frame: Default::default(),
@@ -491,6 +499,29 @@ impl AgentSession {
     #[doc(hidden)]
     pub fn set_stop_grace(&self, grace: Duration) {
         *self.stop_grace.lock().unwrap() = grace;
+    }
+
+    /// Override [`crate::service::STOP_SETTLE_TIMEOUT`] (tests only).
+    #[doc(hidden)]
+    pub fn set_stop_settle(&self, settle: Duration) {
+        *self.stop_settle.lock().unwrap() = settle;
+    }
+
+    pub(crate) fn stop_settle(&self) -> Duration {
+        *self.stop_settle.lock().unwrap()
+    }
+
+    /// The interrupt announces the end of the turn running now, after Stop
+    /// has ended what the session waited for, so its `activity` is final.
+    /// The generation names the turn: a later one announces itself.
+    pub(crate) fn leave_stop_announcement_to_interrupt(&self) {
+        *self.stop_announcer.lock().unwrap() = Some(*self.turn_generation.borrow());
+    }
+
+    /// Whether an interrupt announces the end of the turn closing now.
+    pub(crate) fn interrupt_announces_this_turn(&self) -> bool {
+        let generation = *self.turn_generation.borrow();
+        self.stop_announcer.lock().unwrap().take_if(|g| *g == generation).is_some()
     }
 
     /// Run `hook` in every later turn (tests only).

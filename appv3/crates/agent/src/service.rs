@@ -482,6 +482,12 @@ async fn interrupt_agent_with(session: &AgentSession, session_id: Option<&str>, 
     // A session whose turn ended can still wait for a background command;
     // Stop ends that too.
     let waits = effective.as_deref().is_some_and(crate::background_commands::has_waited);
+    // A running turn's end is announced once, below, after Stop has ended
+    // what the session waited for: its own close leaves it to us.
+    let turn_ran = session.is_busy();
+    if turn_ran {
+        session.leave_stop_announcement_to_interrupt();
+    }
     if session.is_active() || waits {
         if session.is_busy() {
             names.push(session.name());
@@ -495,7 +501,8 @@ async fn interrupt_agent_with(session: &AgentSession, session_id: Option<&str>, 
     // A summary is not stoppable: the turn ends once it is saved, so the
     // settle wait starts only then.
     session.wait_for_compaction().await;
-    if !session.wait_for_stop(STOP_SETTLE_TIMEOUT).await {
+    let settled = session.wait_for_stop(session.stop_settle()).await;
+    if !settled {
         tracing::warn!("agent_interrupt_settle_timeout session_id={:?}", effective);
     }
     if let Some(sid) = &effective {
@@ -504,10 +511,17 @@ async fn interrupt_agent_with(session: &AgentSession, session_id: Option<&str>, 
             Ok(_) => {}
             Err(e) => tracing::warn!("agent_interrupt_release_queue_failed session_id={} error={}", sid, e),
         }
-        store().push_event(sid, &Envelope::from_parts("done", json!({})), true);
-        store().mark_done(sid);
-        crate::session_activity::set_housekeeping(sid, false);
-        let payload = crate::session_activity::with_activity(&session.pool, sid, json!({"session_id": sid, "status": "stopped"})).await;
+        // A turn that closed sent its own `done` (with its changed files).
+        if !(turn_ran && settled) {
+            store().push_event(sid, &Envelope::from_parts("done", json!({})), true);
+            store().mark_done(sid);
+            crate::session_activity::set_housekeeping(sid, false);
+        }
+        let mut payload = json!({"session_id": sid, "status": "stopped"});
+        if let Some(parent) = &session.parent_session_id {
+            payload["parent_session_id"] = json!(parent);
+        }
+        let payload = crate::session_activity::with_activity(&session.pool, sid, payload).await;
         broadcaster::publish("session_turn_completed", payload);
     }
     tracing::info!("agent_interrupt session_id={:?} cancelled={:?}", session_id, names);

@@ -197,3 +197,70 @@ async fn wait_for_stop_reports_whether_the_turn_ended() {
     assert!(!h.session.has_active_user_turn());
     assert!(h.session.is_cancelled(), "cancellation may remain set after ownership is released");
 }
+
+/// The `status` of every `session_turn_completed` for `sid` until the global
+/// stream has been quiet for half a second.
+async fn completions(global: &mut appv3_agent::broadcaster::GlobalSubscription, sid: &str) -> Vec<String> {
+    let mut statuses = vec![];
+    while let Ok(Some(event)) = tokio::time::timeout(Duration::from_millis(500), global.next()).await {
+        if event.event == "session_turn_completed" && event.data.contains(sid) {
+            let data: Value = serde_json::from_str(&event.data).unwrap();
+            statuses.push(data["status"].as_str().unwrap_or_default().to_string());
+        }
+    }
+    statuses
+}
+
+/// Stopping a running turn announces its end once, as stopped: the stopped
+/// turn's own close leaves it to the interrupt, which speaks after Stop has
+/// ended what the session waited for.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_stopped_turn_is_announced_once_as_stopped() {
+    let h = harness("stop_once").await;
+    let mut global = appv3_agent::broadcaster::broadcaster().attach();
+    h.start_build().await;
+
+    service::interrupt_agent(&h.session, Some(&h.sid)).await;
+    h.turn_finished().await;
+
+    assert_eq!(completions(&mut global, &h.sid).await, ["stopped"]);
+}
+
+/// A turn that winds down past the interrupt's wait is announced by the
+/// interrupt; its late close adds nothing.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_stop_that_does_not_settle_in_time_is_announced_once() {
+    let h = harness("stop_unsettled").await;
+    h.session.set_stop_settle(Duration::from_millis(50));
+    let mut global = appv3_agent::broadcaster::broadcaster().attach();
+    h.start_build().await;
+
+    service::interrupt_agent(&h.session, Some(&h.sid)).await;
+    assert!(h.session.is_busy(), "the turn ended inside the interrupt's wait");
+    h.turn_finished().await;
+
+    assert_eq!(completions(&mut global, &h.sid).await, ["stopped"]);
+}
+
+/// A session with no turn that only waits for a background command: Stop
+/// ends the command and announces the session stopped once.
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn stopping_a_session_that_only_waits_on_a_command_is_announced_once() {
+    use appv3_tools::jobs;
+    let h = harness("stop_waiting").await;
+    // As the manager does: the session serves this chat.
+    h.session.attach_to_session(&h.sid, None).await.unwrap();
+    let sid = appv3_db::codec::api_uuid(&appv3_db::codec::db_id(&h.sid));
+    let dir = appv3_core::settings::settings().data_dir.join("sessions").join(&sid).join(jobs::DIR);
+    let mut cmd = tokio::process::Command::new("sh"); // posix-only: this test is unix-only
+    cmd.args(["-c", "sleep 600"]).stdin(std::process::Stdio::null()).process_group(0);
+    jobs::start(cmd, jobs::Start { session_id: &sid, dir, command: "sleep 600", description: "build", wait: true, reports: true, check_in: None }).unwrap();
+    assert!(appv3_agent::background_commands::has_waited(&sid));
+    let mut global = appv3_agent::broadcaster::broadcaster().attach();
+
+    service::interrupt_agent(&h.session, Some(&sid)).await;
+
+    assert!(!appv3_agent::background_commands::has_waited(&sid), "the command still runs");
+    assert_eq!(completions(&mut global, &sid).await, ["stopped"]);
+}

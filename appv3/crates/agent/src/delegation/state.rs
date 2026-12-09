@@ -54,12 +54,12 @@ pub enum TurnOutcome {
 
 impl TurnOutcome {
     /// The `status` a closed turn's `done` payload, notification and
-    /// `session_turn_completed` carry: a stopped turn closes as completed
-    /// (its replies to senders say "stopped").
+    /// `session_turn_completed` carry.
     pub fn close_status(self) -> &'static str {
         match self {
             Self::Failed => "error",
-            Self::Completed | Self::Stopped => "completed",
+            Self::Completed => "completed",
+            Self::Stopped => "stopped",
         }
     }
 }

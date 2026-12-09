@@ -668,6 +668,10 @@ impl AgentSession {
         }
         // `waiting`: the answer is in, but work the session started will run
         // it again; clients keep it running and draw no Done for this turn.
+        // A stop the user asked for is announced by its interrupt instead.
+        if self.interrupt_announces_this_turn() {
+            return;
+        }
         let payload = crate::session_activity::with_activity(&self.pool, session_id, payload).await;
         broadcaster::publish("session_turn_completed", payload);
     }

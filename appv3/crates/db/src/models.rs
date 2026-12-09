@@ -20,6 +20,11 @@ pub const WORKSPACE_NOTE_KEY: &str = "workspace_note";
 /// note and kept by an undo like one.
 pub const PROJECT_INSTRUCTIONS_KEY: &str = "project_instructions";
 
+/// `extra` key of a `<openagentd_memory>` note (`agent::memory_note`):
+/// what the block holds (`appv3_memory::BlockStats`). Written once, kept by
+/// an undo and by compaction like a `<workspace>` note.
+pub const MEMORY_NOTE_KEY: &str = "memory_note";
+
 /// `session_messages.kind` values.
 pub mod kind {
     pub const CHAT: &str = "chat";

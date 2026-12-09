@@ -221,9 +221,10 @@ fn workspace_note(key: &str, text: &str) -> ChatMessage {
 
 const WS: &str = "<workspace>\nYour workspace root is `/repo`.\n</workspace>";
 const RULES: &str = "<project_instructions source=\"AGENTS.md\">\nRun make verify.\n</project_instructions>";
+const MEMORY: &str = "<openagentd_memory>\n  <global_preferences>\nUse Bun.\n  </global_preferences>\n</openagentd_memory>";
 
-/// The workspace root and the project's `AGENTS.md` are said once, so a
-/// summary must not take them away: both stay where they were, pinned,
+/// The workspace root, the project's `AGENTS.md` and memory are said once,
+/// so a summary must not take them away: all stay where they were, pinned,
 /// before the summary, through every compaction.
 #[tokio::test]
 async fn workspace_and_project_instructions_stay_through_compaction() {
@@ -234,6 +235,7 @@ async fn workspace_and_project_instructions_stay_through_compaction() {
         vec![
             workspace_note(appv3_db::WORKSPACE_NOTE_KEY, WS),
             workspace_note(appv3_db::PROJECT_INSTRUCTIONS_KEY, RULES),
+            workspace_note(appv3_db::MEMORY_NOTE_KEY, MEMORY),
             ChatMessage::user("Fix it."),
             ChatMessage::assistant("Fixed."),
         ],
@@ -247,8 +249,8 @@ async fn workspace_and_project_instructions_stay_through_compaction() {
     assert_extends_main_turn(&summariser_request(&provider, 1), &main);
     let llm = state.messages_for_llm();
     let texts: Vec<&str> = llm.iter().filter_map(|m| m.content()).collect();
-    assert_eq!(&texts[..2], [WS, RULES], "the conversation still opens with both notes: {texts:?}");
-    for text in [WS, RULES] {
+    assert_eq!(&texts[..3], [WS, RULES, MEMORY], "the conversation still opens with the notes: {texts:?}");
+    for text in [WS, RULES, MEMORY] {
         let (i, kept) = find(&state, text);
         assert!(kept.meta().pinned && i < summary_index(&state), "{text}");
     }

@@ -473,19 +473,20 @@ fn skill_tool_pairs(messages: &[ChatMessage], pool: &[usize]) -> HashSet<usize> 
     expand_tool_pairs(messages, pool, ids)
 }
 
-/// The newest `<workspace>` note and the newest `<project_instructions>`
-/// note in `pool` (`crate::workspace_note`).
+/// The newest `<workspace>` note, the newest `<project_instructions>` note
+/// (`crate::workspace_note`) and the newest `<openagentd_memory>` note
+/// (`crate::memory_note`) in `pool`.
 ///
 /// Each is written once, and again only when the workspace moves, so
-/// compacting them away would leave the agent without its root and its
-/// project's `AGENTS.md` for the rest of the session. Kept in place, they
+/// compacting them away would leave the agent without its root, its
+/// project's `AGENTS.md` or its memory for the rest of the session. Kept in place, they
 /// also keep the opening of every later request (system prompt, then these
 /// notes) the same bytes, so that part of the prompt cache still hits.
 /// Older ones are superseded and compact like anything else.
 fn workspace_notes(messages: &[ChatMessage], pool: &[usize]) -> impl Iterator<Item = usize> {
     let newest =
         |key: &str| pool.iter().rev().copied().find(|&i| messages[i].meta().kind == appv3_db::kind::NOTE && messages[i].meta().extra.as_ref().is_some_and(|e| e.contains_key(key)));
-    [newest(appv3_db::WORKSPACE_NOTE_KEY), newest(appv3_db::PROJECT_INSTRUCTIONS_KEY)].into_iter().flatten()
+    [newest(appv3_db::WORKSPACE_NOTE_KEY), newest(appv3_db::PROJECT_INSTRUCTIONS_KEY), newest(appv3_db::MEMORY_NOTE_KEY)].into_iter().flatten()
 }
 
 /// Restate the session plan in a pinned note just before the summary at

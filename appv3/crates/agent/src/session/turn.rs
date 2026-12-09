@@ -14,7 +14,7 @@ use crate::checkpointer::Checkpointer;
 use crate::delegation::state::TurnOutcome;
 use crate::errors::{format_agent_error, AgentError};
 use crate::events::{self, Envelope};
-use crate::hooks::basic::{CurrentDateHook, MemoryContextHook, QueuedInjectionHook, RuntimeProtocolHook, ToolResultOffloadHook, WorkspaceInstructionsHook};
+use crate::hooks::basic::{CurrentDateHook, QueuedInjectionHook, RuntimeProtocolHook, ToolResultOffloadHook, WorkspaceInstructionsHook};
 use crate::hooks::publisher::StreamPublisherHook;
 use crate::hooks::summarization::build_summarization_hook;
 use crate::hooks::title::{build_summary_retitle, build_title_generation_hook};
@@ -54,6 +54,7 @@ impl AgentSession {
         // Before the message, so a new session's first `<workspace>` note
         // precedes what the user said.
         crate::workspace_note::transition(&self.pool, sid, crate::workspace_note::AnnounceEvent::sync(ws)).await?;
+        crate::memory_note::ensure(&self.pool, sid).await?;
         Ok(TurnSettings::resolve(&self.agent(), runtime.0.as_deref(), runtime.1.as_deref()))
     }
 
@@ -361,6 +362,7 @@ impl AgentSession {
         // A turn no user message started (a delegated task, a scheduled
         // run, a restart) is told its workspace here.
         crate::workspace_note::transition(&self.pool, &sid, crate::workspace_note::AnnounceEvent::sync(&workspace)).await.map_err(dberr)?;
+        crate::memory_note::ensure(&self.pool, &sid).await.map_err(dberr)?;
         if let Some(row) = db::get_session(&self.pool, &sid).await.map_err(dberr)? {
             if runtime_model.is_none() {
                 runtime_model = row.model.clone();
@@ -388,8 +390,8 @@ impl AgentSession {
 
         let ws_path = session_workspace_dir(&sid, Some(&workspace));
         let paths = Arc::new(WorkspacePaths::new(&ws_path, Some(sid.clone())));
-        let memory = self.memory_context().await;
-        let mut otel_hook = crate::hooks::otel::OtelHook::new(&name, effective_model.as_deref()).with_run_attrs(crate::hooks::otel::memory_run_attrs(&memory.stats));
+        let memory = crate::memory_note::stats_in(history.iter().map(|m| m.meta().extra.as_ref())).unwrap_or_default();
+        let mut otel_hook = crate::hooks::otel::OtelHook::new(&name, effective_model.as_deref()).with_run_attrs(crate::hooks::otel::memory_run_attrs(&memory));
         if let Some(g) = &goal {
             otel_hook = otel_hook.with_run_attrs(crate::goal::run_span_attrs(g));
         }
@@ -399,7 +401,6 @@ impl AgentSession {
             Arc::new(otel_hook),
             Arc::new(crate::hooks::lsp::LspHook { enabled: agent_mode == "coding", paths: paths.clone() }),
             Arc::new(RuntimeProtocolHook),
-            Arc::new(MemoryContextHook { content: memory.text }),
         ];
         // Every session reads a steered message before its next step: the
         // user's, or its sender's follow-up to a delegated session.

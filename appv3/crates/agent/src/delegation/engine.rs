@@ -51,6 +51,7 @@ pub async fn create_session(pool: &DbPool, sender: &str, workspace: &str, reply:
     // Before the task: a new copy is told where it works first, and a fork
     // on another folder that it moved there.
     workspace_note::transition(pool, &sid, AnnounceEvent::sync(workspace)).await?;
+    crate::memory_note::ensure(pool, &sid).await?;
     let link = super::link(pool, sender, &sid, reply).await?;
     db::update_session(pool, &sid, db::SessionUpdate { agent_name: Some(Some(link.handle.clone())), title: Some(Some(link.handle.clone())), ..Default::default() }).await?;
     Ok((sid, link.handle))

@@ -92,16 +92,25 @@ fn at(prompt: &str, needle: &str) -> usize {
     prompt.find(needle).unwrap_or_else(|| panic!("{needle:?} missing from system prompt:\n{prompt}"))
 }
 
+/// A custom prompt gets the runtime protocol and the memory rules in its
+/// system prompt; the pages themselves come in the hidden memory note that
+/// opens the conversation, never in the system prompt (`memory_note`).
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn custom_lead_agent_gets_the_runtime_and_memory_protocols() {
-    let prompt = system_prompt("reviewer", "You are a custom reviewer.", false).await;
-    let persona = at(&prompt, "You are a custom reviewer.");
-    let protocol = at(&prompt, prompts::runtime_protocol());
-    let memory_rules = at(&prompt, prompts::memory_protocol());
-    let memory = at(&prompt, "<openagentd_memory>");
-    assert!(persona < protocol && protocol < memory_rules && memory_rules < memory, "order: {persona} {protocol} {memory_rules} {memory}");
-    assert!(prompt.contains("- Use Bun, not npm."), "preferences are pinned");
-    assert!(prompt.contains("  <user_profile>\n# About the user\n\n- Name: Hoang\n- Maintains OpenAgentd.\n  </user_profile>"), "the user profile is pinned:\n{prompt}");
+async fn custom_lead_agent_gets_the_protocols_and_its_memory_in_a_note() {
+    let messages = first_request("reviewer", "You are a custom reviewer.", false).await;
+    let ChatMessage::System { content: Some(prompt), .. } = &messages[0] else { panic!("no system prompt first: {messages:?}") };
+    let persona = at(prompt, "You are a custom reviewer.");
+    let protocol = at(prompt, prompts::runtime_protocol());
+    let memory_rules = at(prompt, prompts::memory_protocol());
+    assert!(persona < protocol && protocol < memory_rules, "order: {persona} {protocol} {memory_rules}");
+    assert!(!prompt.contains("<openagentd_memory>\n") && !prompt.contains("Use Bun"), "no pages in the system prompt:\n{prompt}");
+    let first = messages.iter().find_map(|m| match m {
+        ChatMessage::User { content: Some(c), .. } => Some(c.as_str()),
+        _ => None,
+    });
+    let first = first.expect("a user message");
+    assert!(first.contains("- Use Bun, not npm."), "preferences are pinned:\n{first}");
+    assert!(first.contains("  <user_profile>\n# About the user\n\n- Name: Hoang\n- Maintains OpenAgentd.\n  </user_profile>"), "the user profile is pinned:\n{first}");
 }
 
 /// The app guide comes from the runtime, so a custom prompt gets it too,
@@ -140,7 +149,8 @@ async fn global_and_workspace_agents_md_are_both_loaded() {
     assert_eq!(users.len(), 1, "the notes go out with the prompt as one user message: {users:?}");
     let first = users[0];
     let (workspace, instructions) = (at(first, "<workspace>"), at(first, "<project_instructions source=\"AGENTS.md\">\nWorkspace rule: run make verify.\n</project_instructions>"));
-    assert!(workspace < instructions && first.ends_with("</project_instructions>\n\nhi"), "{first}");
+    let memory = at(first, "<openagentd_memory>");
+    assert!(workspace < instructions && instructions < memory && first.ends_with("</openagentd_memory>\n\nhi"), "{first}");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -176,9 +186,10 @@ async fn memory_is_frozen_for_the_whole_session() {
         ChatMessage::System { content, .. } => content.clone().unwrap_or_default(),
         other => panic!("not a system prompt: {other:?}"),
     };
+    let request = |i: usize| calls[i].0.iter().map(|m| m.content().unwrap_or_default().to_string()).collect::<Vec<_>>().join("\n");
     assert_eq!(calls.len(), 2);
-    assert!(system(0).contains("- Use Bun, not npm."));
-    assert!(!system(1).contains("frozen-late-page"), "a page saved mid-session must not reach this session's prompt");
+    assert!(request(0).contains("- Use Bun, not npm."));
+    assert!(!request(1).contains("frozen-late-page"), "a page saved mid-session must not reach this session's requests");
     assert_eq!(system(0), system(1), "the system prompt must not change between turns");
 }
 

@@ -775,6 +775,17 @@ pub async fn first_skill_load(pool: &DbPool, session_id: &str, name: &str) -> Re
     Ok(row.and_then(|r| r.0))
 }
 
+/// Whether the session's history holds a `<openagentd_memory>` note
+/// ([`crate::MEMORY_NOTE_KEY`]), in any kind but `reverted`.
+pub async fn has_memory_note(pool: &DbPool, session_id: &str) -> Result<bool> {
+    let sql = format!(
+        "SELECT 1 FROM session_messages WHERE session_id = ? AND kind != 'reverted' AND extra LIKE '%\"{key}\"%' \
+         AND json_extract(extra, '$.{key}') IS NOT NULL LIMIT 1",
+        key = crate::MEMORY_NOTE_KEY
+    );
+    Ok(sqlx::query_scalar::<_, i64>(sqlx::AssertSqlSafe(&*sql)).bind(db_id(session_id)).fetch_optional(pool).await?.is_some())
+}
+
 /// The text of the newest message `sender` (an API id) sent `session_id`,
 /// queued ones included: what it asked the session last.
 pub async fn latest_request_from(pool: &DbPool, session_id: &str, sender: &str) -> Result<Option<String>> {

@@ -15,7 +15,7 @@
 
 use crate::agent::Agent;
 use crate::events::{self, Envelope};
-use crate::hooks::basic::{CurrentDateHook, MemoryContextHook, RuntimeProtocolHook, WorkspaceInstructionsHook};
+use crate::hooks::basic::{CurrentDateHook, RuntimeProtocolHook, WorkspaceInstructionsHook};
 use crate::hooks::{AgentState, Hook, RunContext};
 use crate::session::{session_workspace_dir, AgentSession, SessionError};
 use crate::streaming::{fit_request_images, merge_consecutive_user_messages, ModelError, RetryItem, RetryStream};
@@ -91,7 +91,6 @@ pub(crate) async fn rebuild_frame(session: &AgentSession, agent: &Agent, sid: &s
     let ctx = RunContext { session_id: Some(sid.to_string()), run_id: "side_question".into(), agent_name: agent.name.clone(), workspace: ws.clone() };
     let mut state = AgentState::new(vec![], agent.system_prompt.clone());
     RuntimeProtocolHook.before_agent(&ctx, &mut state).await;
-    MemoryContextHook { content: session.memory_context().await.text }.before_agent(&ctx, &mut state).await;
     let mut prompt = state.system_prompt.clone();
     prompt = CurrentDateHook.wrap_system_prompt(&ctx, &state, prompt).await;
     prompt = WorkspaceInstructionsHook::new(Some(workspace)).wrap_system_prompt(&ctx, &state, prompt).await;

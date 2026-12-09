@@ -17,6 +17,7 @@ pub mod idle_compaction;
 pub mod loader;
 pub mod manager;
 pub mod mcp_apps;
+pub mod memory_note;
 pub mod notification;
 pub mod plan;
 pub mod plugins;

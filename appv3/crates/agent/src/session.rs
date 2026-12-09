@@ -145,10 +145,6 @@ pub struct AgentSession {
     /// question resumes, replaced when a new run starts, cleared when the
     /// turn closes.
     turn_floor: Mutex<Option<(String, i64)>>,
-    /// `<openagentd_memory>` as of this session's first turn. Frozen so the
-    /// system prompt stays byte-identical across turns (prefix caching);
-    /// pages saved mid-session show up in the next session.
-    memory_snapshot: Mutex<Option<appv3_memory::MemoryBlock>>,
     /// Pending idle-compaction timer; any new turn aborts it.
     idle_timer: Mutex<Option<tokio::task::JoinHandle<()>>>,
     idle_compaction_delay: Mutex<Duration>,
@@ -244,7 +240,6 @@ impl AgentSession {
             last_error: Mutex::new(None),
             last_error_info: Mutex::new(None),
             turn_floor: Mutex::new(None),
-            memory_snapshot: Mutex::new(None),
             idle_timer: Mutex::new(None),
             idle_compaction_delay: Mutex::new(IDLE_COMPACTION_DELAY),
             question_timer: Mutex::new(None),
@@ -264,21 +259,6 @@ impl AgentSession {
     // ── accessors ──
     pub fn agent(&self) -> Arc<Agent> {
         self.agent.read().unwrap().clone()
-    }
-
-    /// `<openagentd_memory>` as of the session's first turn (frozen so the
-    /// system prompt stays byte-identical across turns).
-    pub(crate) async fn memory_context(&self) -> appv3_memory::MemoryBlock {
-        let frozen = self.memory_snapshot.lock().unwrap().clone();
-        match frozen {
-            Some(m) => m,
-            None => {
-                // Reads every memory page; keep that disk walk off the async worker.
-                let m = tokio::task::spawn_blocking(appv3_memory::memory_block).await.unwrap_or_default();
-                *self.memory_snapshot.lock().unwrap() = Some(m.clone());
-                m
-            }
-        }
     }
 
     /// Tools a turn of this session gets beside the agent's own.

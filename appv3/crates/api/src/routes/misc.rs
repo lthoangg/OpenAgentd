@@ -18,6 +18,7 @@ use serde_json::{json, Map, Value};
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::Duration;
 
 // ── auth ────────────────────────────────────────────────────────────────────
 
@@ -133,10 +134,10 @@ async fn oauth_login(AxPath(id): AxPath<String>, axum::extract::RawQuery(q): axu
         }
     };
     let (tx, rx) = tokio::sync::mpsc::unbounded_channel::<Arc<WireEvent>>();
-    let failed = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let outcome = Arc::new(std::sync::Mutex::new(LoginOutcome::Pending));
     let sink: appv3_providers::plugin::OAuthSink = {
         let tx = tx.clone();
-        let failed = failed.clone();
+        let outcome = outcome.clone();
         let credential_id = credential_id.clone();
         let provider_id = id.clone();
         let usage_account = credential_id.clone().or_else(|| builtin.then(|| slot.credential_id.clone()));
@@ -144,9 +145,7 @@ async fn oauth_login(AxPath(id): AxPath<String>, axum::extract::RawQuery(q): axu
             if event == "success" {
                 crate::usage::invalidate_usage(&provider_id, usage_account.as_deref());
             }
-            if event == "failed" {
-                failed.store(true, std::sync::atomic::Ordering::SeqCst);
-            }
+            outcome.lock().unwrap().observe(event);
             if let Some(c) = &credential_id {
                 tag_credential(&mut data, c);
             }
@@ -168,7 +167,9 @@ async fn oauth_login(AxPath(id): AxPath<String>, axum::extract::RawQuery(q): axu
         };
         if let Err(e) = &res {
             tracing::warn!("oauth_login_failed provider={} error={}", id, e);
-            if !failed.load(std::sync::atomic::Ordering::SeqCst) {
+            let mut o = outcome.lock().unwrap();
+            if *o != LoginOutcome::Failed {
+                *o = LoginOutcome::Failed;
                 let mut data = json!({"message": e, "reason": "exception"});
                 if let Some(c) = &credential_id {
                     tag_credential(&mut data, c);
@@ -176,16 +177,53 @@ async fn oauth_login(AxPath(id): AxPath<String>, axum::extract::RawQuery(q): axu
                 let _ = tx.send(Arc::new(WireEvent::new("failed", appv3_core::pyjson::dumps(&data))));
             }
         }
-        // A new account whose sign-in failed holds no tokens: do not leave
-        // an empty row behind. (A pasted-code flow that is still waiting
-        // has not failed; its row stays for the callback.)
         if let Some((cid, true)) = account {
-            if res.is_err() || failed.load(std::sync::atomic::Ordering::SeqCst) {
-                drop_if_empty(&id, &cid).await;
-            }
+            let o = *outcome.lock().unwrap();
+            settle_reserved_row(&id, &cid, o, CODE_WAIT).await;
         }
     });
     Ok(crate::sse::sse_response(tokio_stream::wrappers::UnboundedReceiverStream::new(rx)))
+}
+
+/// How long a new account reserved by a sign-in that ended still waiting
+/// (for a pasted code, or a plugin that never said how it went) is kept
+/// for its callback before it is removed if still empty.
+const CODE_WAIT: Duration = Duration::from_secs(15 * 60);
+
+/// What a sign-in has said so far: the first `success` or `failed` event
+/// settles it; an error from `login()` counts as failed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum LoginOutcome {
+    Pending,
+    Succeeded,
+    Failed,
+}
+
+impl LoginOutcome {
+    fn observe(&mut self, event: &str) {
+        if *self == LoginOutcome::Pending {
+            match event {
+                "success" => *self = LoginOutcome::Succeeded,
+                "failed" => *self = LoginOutcome::Failed,
+                _ => {}
+            }
+        }
+    }
+}
+
+/// A new account's row once its sign-in's `login()` returned: kept after a
+/// success; removed now after a failure; still waiting (a pasted-code flow,
+/// or a plugin that said nothing), kept for `wait` and then removed if no
+/// code filled it, so an abandoned sign-in leaves no empty "Account N".
+async fn settle_reserved_row(id: &str, credential_id: &str, outcome: LoginOutcome, wait: Duration) {
+    match outcome {
+        LoginOutcome::Succeeded => {}
+        LoginOutcome::Failed => drop_if_empty(id, credential_id).await,
+        LoginOutcome::Pending => {
+            tokio::time::sleep(wait).await;
+            drop_if_empty(id, credential_id).await;
+        }
+    }
 }
 
 /// Resolve or reserve the account a plugin sign-in binds to: `requested`
@@ -628,5 +666,44 @@ mod tests {
         let mut filters = crate::observability::Filters { sessions: Some([gone.clone()].into()), ..Default::default() };
         with_subagent_sessions(&pool, &mut filters).await;
         assert_eq!(filters.sessions.unwrap(), [gone].into());
+    }
+
+    /// A sign-in that returned still waiting (a pasted-code flow the user
+    /// abandoned, or a plugin that never said how it went) must not leave
+    /// its reserved "Account N" row behind for good; a code that arrives in
+    /// time keeps it, and a failure removes it at once.
+    #[tokio::test]
+    async fn a_reserved_account_left_waiting_is_removed_once_its_code_wait_ends() {
+        let dir = tempfile::tempdir().unwrap();
+        std::env::set_var("OPENAGENTD_CONFIG_DIR", dir.path());
+        appv3_core::settings::install(appv3_core::settings::Settings::from_env());
+        let rows = || appv3_core::credentials::load().unwrap().provider("p").iter().map(|c| c.id.clone()).collect::<Vec<_>>();
+        let wait = Duration::from_millis(50);
+
+        let (abandoned, _) = reserve_account("p", "").await.unwrap();
+        let settle = tokio::spawn(async move { settle_reserved_row("p", &abandoned, LoginOutcome::Pending, wait).await });
+        assert_eq!(rows().len(), 1, "kept while a code may still come");
+        settle.await.unwrap();
+        assert!(rows().is_empty(), "an abandoned sign-in left its empty row");
+
+        let (filled, _) = reserve_account("p", "").await.unwrap();
+        let cid = filled.clone();
+        appv3_core::credentials::update(|f| f.provider_mut("p").iter_mut().find(|c| c.id == cid).unwrap().oauth = Some(json!({"access_token": "t"}))).unwrap();
+        settle_reserved_row("p", &filled, LoginOutcome::Pending, wait).await;
+        assert_eq!(rows(), std::slice::from_ref(&filled), "a code that came in time keeps the account");
+
+        let (failed, _) = reserve_account("p", "").await.unwrap();
+        settle_reserved_row("p", &failed, LoginOutcome::Failed, Duration::from_secs(3600)).await;
+        assert_eq!(rows(), [filled], "a failed sign-in's row goes at once");
+    }
+
+    #[test]
+    fn the_first_success_or_failure_settles_a_sign_in() {
+        let mut o = LoginOutcome::Pending;
+        o.observe("device_code");
+        assert_eq!(o, LoginOutcome::Pending);
+        o.observe("success");
+        o.observe("failed");
+        assert_eq!(o, LoginOutcome::Succeeded);
     }
 }

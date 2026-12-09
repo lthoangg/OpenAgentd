@@ -5,7 +5,7 @@ import { useIsMobile } from '@/hooks/use-mobile'
 import { useIsPhone } from '@/hooks/use-is-phone'
 import { usePlatform } from '@/hooks/use-platform'
 import { APP_SHORTCUTS, shortcutLabel } from '@/lib/app-shortcuts'
-import { MENU_PANEL_CLASS } from '@/components/ui/menu-styles'
+import { MENU_PANEL_CLASS } from '@/components/ui/menu/menu-styles'
 import { KeyHints, MenuShortcut } from '@/components/ui/kbd'
 import { Chip } from '@/components/ui/chip'
 

@@ -30,7 +30,7 @@ import { type PreviewInfo, type PreviewTarget, addRecentPreviewFile, addRecentPr
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Kbd } from '@/components/ui/kbd'
 import { Chip } from '@/components/ui/chip'
-import { Dropdown, DropdownItem } from '@/components/ui/dropdown'
+import { Dropdown, DropdownItem } from '@/components/ui/menu/dropdown'
 import { EmptyState } from '@/components/ui/empty-state'
 import { openExternalUrl } from '@/lib/open-external'
 import { cn } from '@/lib/utils'

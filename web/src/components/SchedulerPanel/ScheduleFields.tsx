@@ -6,7 +6,7 @@
  */
 import { useState } from 'react'
 
-import { Dropdown, DropdownItem } from '@/components/ui/dropdown'
+import { Dropdown, DropdownItem } from '@/components/ui/menu/dropdown'
 import { Input } from '@/components/ui/input'
 import { isoToWallClock } from '@/utils/format'
 import { previewCron } from './cron'

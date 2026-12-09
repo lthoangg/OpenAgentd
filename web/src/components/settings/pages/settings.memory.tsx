@@ -21,7 +21,7 @@ import {
 } from '@/api/client'
 import { useToastStore } from '@/stores/useToastStore'
 import { Button } from '@/components/ui/button'
-import { Dropdown, DropdownItem } from '@/components/ui/dropdown'
+import { Dropdown, DropdownItem } from '@/components/ui/menu/dropdown'
 import { Input } from '@/components/ui/input'
 import {
   Dialog,

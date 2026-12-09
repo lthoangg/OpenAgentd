@@ -70,7 +70,7 @@ describe("scroll chaining — overlays trap scroll", () => {
 
 describe("scroll chaining — anchored popovers trap scroll (source)", () => {
   const cases: Array<[string, string]> = [
-    ["dropdown", "src/components/ui/dropdown.tsx"],
+    ["dropdown", "src/components/ui/menu/dropdown.tsx"],
     ["input-bar suggestions", "src/components/InputComposer/suggestions.tsx"],
     ["command palette", "src/components/CommandPalette.tsx"],
     ["model combobox", "src/components/settings/ModelCombobox.tsx"],

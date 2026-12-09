@@ -5,7 +5,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { CanvasToolbar } from '@/components/ui/toolbar'
 import { SegmentedControl, type SegmentedOption } from '@/components/ui/segmented-control'
 import { ActionSheet, type ActionSheetItem } from '@/components/ui/action-sheet'
-import { CONTEXT_MENU_ITEM_CLASS, ContextMenu } from '@/components/ui/context-menu'
+import { CONTEXT_MENU_ITEM_CLASS, ContextMenu } from '@/components/ui/menu/context-menu'
 import { LongPressButton } from '@/components/ui/long-press-button'
 import { FilePreviewContent, CopyFileButton, canCopyFileContents } from '../FileViewerPanel'
 import { isMarkdownFile, type MarkdownView } from '../viewers/file-kind'

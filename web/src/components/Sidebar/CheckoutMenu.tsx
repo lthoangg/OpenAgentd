@@ -17,13 +17,13 @@ import { useToastStore } from '@/stores/useToastStore'
 import { workspaceLabel } from '@/utils/workspace'
 import { ActionSheet, type ActionSheetItem } from '@/components/ui/action-sheet'
 import { Chip } from '@/components/ui/chip'
-import { MENU_LABEL_CLASS } from '@/components/ui/menu-styles'
+import { MENU_LABEL_CLASS } from '@/components/ui/menu/menu-styles'
 import {
   CONTEXT_MENU_ITEM_CLASS,
   CONTEXT_MENU_ITEM_DANGER_CLASS,
   ContextMenu,
   ContextMenuSeparator,
-} from '@/components/ui/context-menu'
+} from '@/components/ui/menu/context-menu'
 import type { repositoryCheckouts } from './helpers'
 import { MissingBadge } from './MissingBadge'
 import type { WorktreeActions } from './useWorktreeActions'

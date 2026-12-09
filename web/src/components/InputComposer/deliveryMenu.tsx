@@ -2,7 +2,7 @@
  * The chevron half of the split Send: every way to send a message while a
  * turn runs. Loaded on demand, since it only appears mid-turn.
  */
-import { Dropdown, DropdownItem } from '@/components/ui/dropdown'
+import { Dropdown, DropdownItem } from '@/components/ui/menu/dropdown'
 import { MenuShortcut } from '@/components/ui/kbd'
 import type { OS } from '@/hooks/use-platform'
 import { formatChord } from '@/lib/keyboard/chord'

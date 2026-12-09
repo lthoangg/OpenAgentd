@@ -198,7 +198,7 @@ on a box that holds a pinned control: a hidden-overflow box stops it pinning.
 
 #### Floating Menus & Context Menus
 
-**Floating Menus & Context Menus** (`ui/menu-styles.ts` — dropdowns, context menus and hand-built listboxes all import it):
+**Floating Menus & Context Menus** (`ui/menu/menu-styles.ts` — dropdowns, context menus and hand-built listboxes all import it):
 - **Panel**: `rounded-menu` (14px), one 1px `border-(--color-border-subtle)` hairline, `bg-(--bg-card)`, `p-1`, `shadow-depth`.
 - **Items**: text only (no icon; a check for a chosen option, a `MenuShortcut` key at the end), `rounded-control`, 28px height (`px-2 py-1.5`), `text-xs`, text `on-surface-2`. The highlighted item (pointer or keyboard) is filled with the `fill-highlight` wash and its text and icons turn `on-highlight` (`.oa-menu-item` in `index.css`; hover only applies where a real pointer hovers).
 - **Keyed lists** (`oa-menu-item-keyed`, the command palette): only the row the list marks active (`data-highlighted`) fills; a real mouse move makes a row active (`hoverIntent`), a pointer resting over the list lights nothing, so ↑/↓ never leave two rows lit. Palette rows have no border.

@@ -478,7 +478,7 @@ input:-webkit-autofill:focus {
   caret-color: var(--color-text);
 }
 
-/* Menus and listboxes (ui/menu-styles.ts): the row under the pointer or the
+/* Menus and listboxes (ui/menu/menu-styles.ts): the row under the pointer or the
  * keyboard takes the highlight wash (a step softer than a chosen segment's
  * fill) and every word in it takes the wash's text tone, the way an OS menu
  * highlights. Unlayered, so it wins over a row's own hover wash and
@@ -518,7 +518,7 @@ input:-webkit-autofill:focus {
   background-color: color-mix(in srgb, currentColor 16%, transparent);
   border-color: transparent;
 }
-/* Choosing a row blinks it once before it acts (ui/_menu-blink.ts): the
+/* Choosing a row blinks it once before it acts (ui/menu/_menu-blink.ts): the
  * highlight goes off for a beat, back to the row's own resting look. The
  * extra specificity beats every highlight rule above, danger included;
  * ``revert-layer`` falls back to the utilities layer, where the row's tone

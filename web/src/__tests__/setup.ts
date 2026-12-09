@@ -3,7 +3,7 @@ import React from "react";
 import { mock, afterEach, setDefaultTimeout } from "bun:test";
 import { readFileSync } from "node:fs";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
-import { menuBlink } from "@/components/ui/_menu-blink";
+import { menuBlink } from "@/components/ui/menu/_menu-blink";
 import { setStrictMachines } from "@/utils/machine";
 import { useTranscriptFoldStore } from "@/stores/useTranscriptFoldStore";
 
@@ -74,7 +74,7 @@ mock.module('framer-motion', () => ({
   useReducedMotion: () => false,
 }))
 
-// Menu rows blink for ~110ms before they act (ui/_menu-blink.ts). Off here so
+// Menu rows blink for ~110ms before they act (ui/menu/_menu-blink.ts). Off here so
 // a click runs its action synchronously; ui/MenuBlink.test.tsx turns it on.
 menuBlink.enabled = false;
 

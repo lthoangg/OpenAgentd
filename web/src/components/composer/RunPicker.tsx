@@ -40,7 +40,7 @@ import fuzzysort from 'fuzzysort'
 import { Check, Search } from 'lucide-react'
 
 import { Kbd, KeyHints, type KeyHint } from '@/components/ui/kbd'
-import { MENU_GROUP_CLASS, MENU_GROUP_HEADING_CLASS, MENU_ITEM_CLASS } from '@/components/ui/menu-styles'
+import { MENU_GROUP_CLASS, MENU_GROUP_HEADING_CLASS, MENU_ITEM_CLASS } from '@/components/ui/menu/menu-styles'
 import { MODEL_LINE_CLASS, ModelPart } from '@/components/ui/model-name'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { hoverIntent } from '@/hooks/use-hover-intent'

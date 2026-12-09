@@ -9,7 +9,7 @@ import { useMemo } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { DateTimePicker } from '@/components/ui/date-time-picker'
-import { Dropdown, DropdownItem } from '@/components/ui/dropdown'
+import { Dropdown, DropdownItem } from '@/components/ui/menu/dropdown'
 import { Input } from '@/components/ui/input'
 import { TEXT } from '@/components/ui/panel-tokens'
 import { SegmentedControl, type SegmentedOption } from '@/components/ui/segmented-control'

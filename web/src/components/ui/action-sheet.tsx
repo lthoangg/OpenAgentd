@@ -18,7 +18,7 @@ import { Fragment, type ReactNode } from 'react'
 import { Check, type LucideIcon } from 'lucide-react'
 
 import { BottomSheet } from '@/components/ui/bottom-sheet'
-import { MENU_LABEL_CLASS, MENU_SEPARATOR_CLASS } from '@/components/ui/menu-styles'
+import { MENU_LABEL_CLASS, MENU_SEPARATOR_CLASS } from '@/components/ui/menu/menu-styles'
 import { DURATIONS_S } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 

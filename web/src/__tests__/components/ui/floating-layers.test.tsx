@@ -9,8 +9,8 @@
 import { afterEach, describe, expect, it } from 'bun:test'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 
-import { ContextMenu } from '@/components/ui/context-menu'
-import { Dropdown, DropdownItem } from '@/components/ui/dropdown'
+import { ContextMenu } from '@/components/ui/menu/context-menu'
+import { Dropdown, DropdownItem } from '@/components/ui/menu/dropdown'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 
 afterEach(cleanup)

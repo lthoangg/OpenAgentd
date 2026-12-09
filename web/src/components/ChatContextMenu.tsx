@@ -30,7 +30,7 @@ import { Suspense, lazy, useEffect, useRef, useState, type KeyboardEvent, type M
 import { createPortal } from 'react-dom'
 import type { LucideIcon } from 'lucide-react'
 
-import { CONTEXT_MENU_ITEM_CLASS, ContextMenu } from '@/components/ui/context-menu'
+import { CONTEXT_MENU_ITEM_CLASS, ContextMenu } from '@/components/ui/menu/context-menu'
 import { hasTextSelection } from '@/lib/desktop-shell'
 import { isMenuKey, menuPointFor } from '@/lib/focus/item-keys'
 import { registerLongPressSurface } from '@/lib/chat-long-press'

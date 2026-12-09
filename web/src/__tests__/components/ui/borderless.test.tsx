@@ -13,7 +13,7 @@ import { render } from '@testing-library/react'
 
 import { buttonVariants } from '@/components/ui/button'
 import { chipClass } from '@/components/ui/chip'
-import { MENU_ITEM_CLASS, MENU_PANEL_CLASS } from '@/components/ui/menu-styles'
+import { MENU_ITEM_CLASS, MENU_PANEL_CLASS } from '@/components/ui/menu/menu-styles'
 import { segmentedItemClass, segmentedTrackClass } from '@/components/ui/segmented-control'
 import { Switch } from '@/components/ui/switch'
 import { tabsListVariants } from '@/components/ui/tabs'

@@ -6,8 +6,8 @@
  * Run now of its own) by not passing their handler.
  */
 import type { ScheduledTaskResponse } from '@/api/types'
-import { ContextMenu } from '@/components/ui/context-menu'
-import { MenuAction } from '@/components/ui/menu-action'
+import { ContextMenu } from '@/components/ui/menu/context-menu'
+import { MenuAction } from '@/components/ui/menu/menu-action'
 
 /** Width the menu is laid out for, so it opens right-aligned under a ⋯ button. */
 export const TASK_ACTIONS_MENU_WIDTH = 176

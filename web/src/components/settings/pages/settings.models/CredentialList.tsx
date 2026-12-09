@@ -9,7 +9,7 @@ import { Chip, StatusChip } from '@/components/ui/chip'
 import { InlineCode } from '@/components/ui/inline-code'
 import { TEXT } from '@/components/settings/tokens'
 import { STATUS } from '@/lib/status'
-import { Dropdown, DropdownItem } from '@/components/ui/dropdown'
+import { Dropdown, DropdownItem } from '@/components/ui/menu/dropdown'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Input } from '@/components/ui/input'
 import {

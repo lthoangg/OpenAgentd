@@ -38,8 +38,8 @@ import { cn } from '@/lib/utils'
 import { useReducedMotion } from '@/hooks/useReducedMotion'
 import { KeyLayerScope, useKeyLayer } from '@/lib/keyboard/hooks'
 import { DURATIONS_S } from '@/lib/motion'
-import { MENU_ITEM_CLASS, MENU_ITEM_DANGER, MENU_PANEL_CLASS, MENU_SEPARATOR_CLASS } from '@/components/ui/menu-styles'
-import { blinkThen, isBlinking, shouldBlink } from '@/components/ui/_menu-blink'
+import { MENU_ITEM_CLASS, MENU_ITEM_DANGER, MENU_PANEL_CLASS, MENU_SEPARATOR_CLASS } from '@/components/ui/menu/menu-styles'
+import { blinkThen, isBlinking, shouldBlink } from '@/components/ui/menu/_menu-blink'
 import { usePresenceMotion } from '@/components/ui/_use-presence-motion'
 
 /** Gap kept between the menu and the viewport edge. */

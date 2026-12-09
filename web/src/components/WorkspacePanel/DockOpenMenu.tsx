@@ -8,7 +8,7 @@
 import { Fragment } from 'react'
 import { Check } from 'lucide-react'
 import { ActionSheet, type ActionSheetItem } from '@/components/ui/action-sheet'
-import { CONTEXT_MENU_ITEM_CLASS, ContextMenu, ContextMenuSeparator } from '@/components/ui/context-menu'
+import { CONTEXT_MENU_ITEM_CLASS, ContextMenu, ContextMenuSeparator } from '@/components/ui/menu/context-menu'
 import { cn } from '@/lib/utils'
 import type { DockOpenItem } from './DockLauncher'
 import { MenuShortcut } from '@/components/ui/kbd'

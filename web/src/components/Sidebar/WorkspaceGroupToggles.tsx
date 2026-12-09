@@ -1,8 +1,8 @@
 import { Check } from 'lucide-react'
 
 import type { ActionSheetItem } from '@/components/ui/action-sheet'
-import { CONTEXT_MENU_ITEM_CLASS, ContextMenuSeparator } from '@/components/ui/context-menu'
-import { MENU_LABEL_CLASS } from '@/components/ui/menu-styles'
+import { CONTEXT_MENU_ITEM_CLASS, ContextMenuSeparator } from '@/components/ui/menu/context-menu'
+import { MENU_LABEL_CLASS } from '@/components/ui/menu/menu-styles'
 import { cn } from '@/lib/utils'
 import { useSetWorkspaceGroupsMutation, useWorkspaceGroups } from '@/queries/useWorkspaceGroups'
 import { groupColor } from './groupColor'

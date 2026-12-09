@@ -18,7 +18,7 @@ import {
   CONTEXT_MENU_ITEM_CLASS,
   ContextMenu,
   ContextMenuSeparator,
-} from '@/components/ui/context-menu'
+} from '@/components/ui/menu/context-menu'
 import { MenuShortcut } from '@/components/ui/kbd'
 import { WorkspaceGroupToggles, useWorkspaceGroupSheetItems } from './WorkspaceGroupToggles'
 import { copyText } from '@/lib/copy-text'

@@ -289,7 +289,7 @@ function PopoverContent({
       id={contentId}
       data-slot="popover-content"
       className={cn(
-        // The menu layer (ui/context-menu MENU_LAYER_CLASS): above notices.
+        // The menu layer (ui/menu/context-menu MENU_LAYER_CLASS): above notices.
         'fixed z-70 overscroll-contain',
         // Width, gap, padding, border colour and fill come from
         // ``oa-popover`` (index.css), in the components layer, so a caller's

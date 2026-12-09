@@ -6,7 +6,7 @@
  */
 import { Fragment } from 'react'
 
-import { CONTEXT_MENU_ITEM_CLASS, ContextMenu, ContextMenuSeparator } from '@/components/ui/context-menu'
+import { CONTEXT_MENU_ITEM_CLASS, ContextMenu, ContextMenuSeparator } from '@/components/ui/menu/context-menu'
 import { MenuShortcut } from '@/components/ui/kbd'
 import type { OS } from '@/hooks/use-platform'
 import { terminalMenuItems, type TerminalMenuAction } from './terminal-menu'

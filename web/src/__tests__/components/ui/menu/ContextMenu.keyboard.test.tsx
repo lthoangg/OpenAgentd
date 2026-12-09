@@ -2,8 +2,8 @@ import { afterEach, describe, expect, it, mock } from 'bun:test'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react'
 
-import { ContextMenu } from '@/components/ui/context-menu'
-import { useFakeTimers } from '../../fake-timers'
+import { ContextMenu } from '@/components/ui/menu/context-menu'
+import { useFakeTimers } from '../../../fake-timers'
 
 afterEach(cleanup)
 

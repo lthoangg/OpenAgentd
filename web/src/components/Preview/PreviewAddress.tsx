@@ -7,7 +7,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { listWorkspacePages } from '@/api/preview'
-import { MENU_ITEM_CLASS, MENU_PANEL_CLASS } from '@/components/ui/menu-styles'
+import { MENU_ITEM_CLASS, MENU_PANEL_CLASS } from '@/components/ui/menu/menu-styles'
 import { queryKeys } from '@/queries/keys'
 import { cn } from '@/lib/utils'
 import { type AddressSuggestion, type SuggestionGroup, addressSuggestions, shortAddress } from './preview-suggestions'

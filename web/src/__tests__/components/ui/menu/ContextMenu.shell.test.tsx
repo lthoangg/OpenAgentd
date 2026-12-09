@@ -13,7 +13,7 @@ mock.module('@/hooks/use-platform', () => ({ getPlatform: () => platform, usePla
 const invoke = mock(async (..._args: unknown[]) => null)
 mock.module('@tauri-apps/api/core', () => ({ invoke }))
 
-const { ContextMenu, ContextMenuSeparator, CONTEXT_MENU_ITEM_CLASS } = await import('@/components/ui/context-menu')
+const { ContextMenu, ContextMenuSeparator, CONTEXT_MENU_ITEM_CLASS } = await import('@/components/ui/menu/context-menu')
 
 afterEach(() => {
   cleanup()

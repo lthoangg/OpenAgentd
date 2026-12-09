@@ -57,7 +57,7 @@ for layout (no `translateX(-50%)` centering) — center fixed elements with
   it is, never restarting from 0. The context menu fades out at `fast` when
   dismissed by pointer, but closes instantly on Escape or Tab so the next key
   lands where focus went. A chosen row blinks once (~60ms) before the menu
-  acts (`ui/_menu-blink`).
+  acts (`ui/menu/_menu-blink`).
 - **Things come from where they started.** The lightbox grows out of the
   thumbnail that opened it and shrinks back into it (`lib/lightbox-zoom`);
   desktop overlays settle in at `base` (`ease-out`, from scale .96). On a

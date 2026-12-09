@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url'
 
 import { DOCK_TAB_CLOSE_CLASS } from '@/components/WorkspacePanel/dock-tab-styles'
 import { ROW_ACTION, rowChipClass } from '@/components/ui/list-row'
-import { MENU_ITEM_CLASS } from '@/components/ui/menu-styles'
+import { MENU_ITEM_CLASS } from '@/components/ui/menu/menu-styles'
 import { segmentedItemClass, segmentedTrackClass } from '@/components/ui/segmented-control'
 
 const css = readSrc('index.css')

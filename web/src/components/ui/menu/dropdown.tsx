@@ -54,8 +54,8 @@ import { DURATIONS_S } from '@/lib/motion'
 import { buttonVariants } from '@/components/ui/button'
 import { useDeferredUnmount } from '@/components/ui/_use-deferred-unmount'
 import { usePresenceMotion } from '@/components/ui/_use-presence-motion'
-import { MENU_ITEM_CLASS, MENU_PANEL_CLASS } from '@/components/ui/menu-styles'
-import { blinkThen, isBlinking, shouldBlink } from '@/components/ui/_menu-blink'
+import { MENU_ITEM_CLASS, MENU_PANEL_CLASS } from '@/components/ui/menu/menu-styles'
+import { blinkThen, isBlinking, shouldBlink } from '@/components/ui/menu/_menu-blink'
 import { KeyLayerScope, useKeyLayer } from '@/lib/keyboard/hooks'
 import { hoverIntent } from '@/hooks/use-hover-intent'
 
@@ -409,7 +409,7 @@ function Dropdown({
           role={value !== undefined ? 'listbox' : 'menu'}
           data-slot="dropdown-panel"
           className={cn(
-            // The menu layer (ui/context-menu MENU_LAYER_CLASS): above notices.
+            // The menu layer (ui/menu/context-menu MENU_LAYER_CLASS): above notices.
             'fixed z-70 flex flex-col gap-0.5',
             'min-w-(--dropdown-anchor-width) overscroll-contain',
             MENU_PANEL_CLASS,

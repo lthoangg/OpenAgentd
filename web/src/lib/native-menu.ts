@@ -2,7 +2,7 @@
  * The application menu for Windows and Linux.
  *
  * Menus the page builds (right-click, ⋯, long-press sheets) are always the
- * app's own (``components/ui/context-menu``): native is the feel, not the
+ * app's own (``components/ui/menu/context-menu``): native is the feel, not the
  * OS widget. The one exception is the window's own menu bar.
  *
  * ``showAppMenu`` pops the application menu up for Windows and Linux, where

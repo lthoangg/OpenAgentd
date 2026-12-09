@@ -8,11 +8,11 @@ import { useState } from 'react'
 
 mock.module('lucide-react', () => new Proxy({}, { get: () => () => null }))
 
-import { BLINK_OFF_MS, BLINK_ON_MS, menuBlink } from '@/components/ui/_menu-blink'
-import { ContextMenu } from '@/components/ui/context-menu'
-import { Dropdown, DropdownItem } from '@/components/ui/dropdown'
+import { BLINK_OFF_MS, BLINK_ON_MS, menuBlink } from '@/components/ui/menu/_menu-blink'
+import { ContextMenu } from '@/components/ui/menu/context-menu'
+import { Dropdown, DropdownItem } from '@/components/ui/menu/dropdown'
 import { resetHoverIntent } from '@/hooks/use-hover-intent'
-import { useFakeTimers } from '../../fake-timers'
+import { useFakeTimers } from '../../../fake-timers'
 
 let timers: ReturnType<typeof useFakeTimers>
 

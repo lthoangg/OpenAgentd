@@ -9,8 +9,8 @@
  */
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { ActionSheet, type ActionSheetItem } from '@/components/ui/action-sheet'
-import { ContextMenu, ContextMenuSeparator } from '@/components/ui/context-menu'
-import { MenuAction } from '@/components/ui/menu-action'
+import { ContextMenu, ContextMenuSeparator } from '@/components/ui/menu/context-menu'
+import { MenuAction } from '@/components/ui/menu/menu-action'
 import { absoluteWorkspacePath } from '@/utils/workspace'
 import type { ChangedFileInfo } from './diff-helpers'
 import { copyText } from '@/lib/copy-text'

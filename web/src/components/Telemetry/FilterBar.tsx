@@ -22,7 +22,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { useElementWidthSelect } from '@/hooks/use-element-width'
 import { useIsPhone } from '@/hooks/use-is-phone'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Dropdown, DropdownItem } from '@/components/ui/dropdown'
+import { Dropdown, DropdownItem } from '@/components/ui/menu/dropdown'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { TELEMETRY_RANGES, type TelemetryRange } from '@/stores/useTelemetryStore'
 import { cn } from '@/lib/utils'

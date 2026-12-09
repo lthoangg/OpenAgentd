@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { Check } from 'lucide-react'
-import { CONTEXT_MENU_ITEM_CLASS, ContextMenu, ContextMenuSeparator } from '@/components/ui/context-menu'
+import { CONTEXT_MENU_ITEM_CLASS, ContextMenu, ContextMenuSeparator } from '@/components/ui/menu/context-menu'
 import {
   SIDEBAR_GROUP_BY,
   useSidebarViewStore,
@@ -9,7 +9,7 @@ import type { WorkspaceGroup } from '@/api/types'
 import { usePlatform } from '@/hooks/use-platform'
 import { APP_SHORTCUTS, shortcutLabel } from '@/lib/app-shortcuts'
 import { ActionSheet, type ActionSheetItem } from '@/components/ui/action-sheet'
-import { MENU_LABEL_CLASS } from '@/components/ui/menu-styles'
+import { MENU_LABEL_CLASS } from '@/components/ui/menu/menu-styles'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { useIsPhone } from '@/hooks/use-is-phone'
 import { groupColor } from './groupColor'

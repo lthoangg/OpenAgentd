@@ -8,7 +8,7 @@
  */
 import type { ReactNode } from 'react'
 
-import { CONTEXT_MENU_ITEM_CLASS, CONTEXT_MENU_ITEM_DANGER_CLASS } from '@/components/ui/context-menu'
+import { CONTEXT_MENU_ITEM_CLASS, CONTEXT_MENU_ITEM_DANGER_CLASS } from '@/components/ui/menu/context-menu'
 import { MenuShortcut } from '@/components/ui/kbd'
 import { cn } from '@/lib/utils'
 

@@ -9,7 +9,7 @@ import {
   CONTEXT_MENU_ITEM_DANGER_CLASS,
   ContextMenu,
   ContextMenuSeparator,
-} from '@/components/ui/context-menu'
+} from '@/components/ui/menu/context-menu'
 import type { SessionActions } from './useSessionActions'
 
 export function SessionActionsMenu({ actions }: { actions: SessionActions }) {

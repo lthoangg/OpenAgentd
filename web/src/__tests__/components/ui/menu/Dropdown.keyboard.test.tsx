@@ -12,7 +12,7 @@ import userEvent from '@testing-library/user-event'
 
 mock.module('lucide-react', () => new Proxy({}, { get: () => () => null }))
 
-import { Dropdown, DropdownItem } from '@/components/ui/dropdown'
+import { Dropdown, DropdownItem } from '@/components/ui/menu/dropdown'
 import { resetHoverIntent } from '@/hooks/use-hover-intent'
 
 afterEach(() => {

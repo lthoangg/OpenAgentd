@@ -8,44 +8,44 @@
  * link), and the phone's Computers screen shows it as its list. All
  * connection logic lives here; the hosts only provide chrome.
  *
- * One list, **Computers**: this computer first (the OpenAgentd inside the
- * desktop app), then the computers of your account (`accountRows`, drawn by
- * the host), then the ones added by address. There is no separate "current"
- * card: the row the app talks to carries the **In use** badge, and a
- * connected computer that is not in the list gets a row of its own.
+ * Three groups: **Connected to**, an outlined card with the one computer the
+ * app talks to (a connected one that is not in the list too); **Local
+ * servers**, this computer (the OpenAgentd inside the desktop app) and the
+ * ones added by address; **Account devices** (`accountRows`, drawn by the
+ * host, split by `AccountRowParts`).
  *
- * A row has **Use** (switch the app to it) and **Details**. Details holds
- * everything else: the name and address, Stop for this computer, and for
- * one added by address the background watch switch, Edit and Remove. Edit
- * opens the form right under the row, saved in place without switching.
- * **Add a computer by address**, at the end of the list, opens the form for
- * a new one; its one button, Connect, tests the address and key, then saves
- * it and switches to it. No form opens by itself, except for a scanned
- * connect link.
+ * A row has one action: **Use** (or **Start and use** for this computer
+ * while stopped); the one in use has **Details**, or **Chats ›** where the
+ * host can go back to its chats (``onOpenInUse``, the phone). ⋯ holds
+ * Details, Edit and Remove. Details holds the name and address, Stop for
+ * this computer and the background watch switch. Edit opens the form right
+ * under the row, saved in place without switching. **Add by address** (at
+ * the end of Local servers, or the host's own button: ``addPlacement``)
+ * opens the form for a new one; its one button, Connect, tests the address
+ * and key, then saves it and switches to it. No form opens by itself,
+ * except for a scanned connect link.
  *
  * A row carries a name and one status line, never an address: a computer
  * added by address is titled by the name you gave it, else by the name it
  * gave for itself, and by its address only when the app knows neither.
- *
- * On the phone the row in use also offers **Sessions ›** (``onOpenInUse``),
- * back up to its session list, and a tap on a row uses it; ⋯ holds the rest.
+ * On touch a tap on a row's name uses it.
  */
 import { Fragment, useEffect, useImperativeHandle, useReducer, useRef, useState, type ReactNode, type Ref } from 'react'
-import { ChevronRight, Info, Pencil, Trash2 } from 'lucide-react'
+import { ChevronRight, Info, Pencil, Plus, QrCode, Trash2 } from 'lucide-react'
 import { cancelQrScan, canScanQr, scanQrCode } from '@/lib/qr-scan'
 import { QrScanOverlay } from '@/components/phone/QrScanOverlay'
 import { parseConnectLink } from '@/lib/connect-link'
 import { pickReachableUrl } from '@/hooks/useConnectLink'
 
-import { ActionSheet, type ActionSheetItem } from '@/components/ui/action-sheet'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { ComputerDetailsDialog } from '@/components/computers/ComputerDetails'
 import { ServerUpdateOnRow } from '@/components/settings/ServerUpdate'
 import { Callout } from '@/components/ui/callout'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
-import { ICON_SIZE_INLINE, ROW_PAD, TEXT } from '@/components/settings/tokens'
-import { ComputersList, ServerRowsSkeleton } from '@/components/computers/ComputersList'
+import { ICON_SIZE_INLINE, ROW_PAD, TEXT } from '@/components/ui/panel-tokens'
+import { ComputerGroup, ServerRowsSkeleton } from '@/components/computers/ComputersList'
+import type { AccountRowParts } from '@/components/DesktopAccountRows'
 import { isDesktopShell } from '@/lib/desktop-shell'
 import { useTouchFirst } from '@/hooks/use-touch-first'
 import { checkServerAuth, pingServer } from '@/lib/server-probe'
@@ -140,14 +140,13 @@ interface AppBackendPanelProps {
   active: boolean
   /** Fill the form and test it; the user still confirms with Connect. */
   prefill?: AppBackendPrefill | null
-  /**
-   * The account's computers, as rows of this list (`AccountComputerRows`),
-   * after this computer and before the ones added by address.
-   */
-  accountRows?: ReactNode
-  /** The phone's Computers screen is titled by its own large title: the list has no heading there. */
+  /** The account's computers: by group (`useAccountRowParts`), or one node drawn after "Local servers". */
+  accountRows?: ReactNode | AccountRowParts
+  /** Kept for the hosts' calls: the list's groups carry their own labels. */
   untitled?: boolean
-  /** The phone's Computers screen: the row in use opens its Sessions. */
+  /** "Add by address" and Scan QR code: at the end of "Local servers", or the host's own (`controlRef.openAdd`). */
+  addPlacement?: 'inline' | 'host'
+  /** The phone's Computers screen: the row in use offers Chats ›, back to its chats. */
   onOpenInUse?: () => void
   /** Lets a host reload the list (the phone's pull to refresh). */
   controlRef?: Ref<AppBackendPanelControl>
@@ -162,9 +161,11 @@ interface AppBackendPanelProps {
 export interface AppBackendPanelControl {
   /** Reload the servers and ping each one; settles when every ping has. */
   refresh: () => Promise<void>
+  /** Opens the add form at the end of "Local servers"; focus goes back to `opener` when it closes. */
+  openAdd: (opener?: HTMLElement | null) => void
 }
 
-export function AppBackendPanel({ active, prefill = null, accountRows = null, untitled = false, onOpenInUse, controlRef, onScanQr }: AppBackendPanelProps) {
+export function AppBackendPanel({ active, prefill = null, accountRows = null, addPlacement = 'inline', onOpenInUse, controlRef, onScanQr }: AppBackendPanelProps) {
   // The list's own life (``server-panel-state.ts``): not loaded until the
   // shell has answered once (a phone with no server would flash the browser
   // build's placeholder rows), then idle or running one action. The machine
@@ -223,10 +224,8 @@ export function AppBackendPanel({ active, prefill = null, accountRows = null, un
   const scanned = formState.kind === 'open' && formState.scanned
   const setFormError = (error: string | null) => sendForm({ type: 'error', error })
   const closeFormNow = () => sendForm({ type: 'close' })
-  // Touch: a saved server's row keeps one button; Edit and Remove move to
-  // its action sheet (a long press, or ⋯).
+  // Touch: a tap on a row's name uses it too; ⋯ (or a long press) holds the rest.
   const touch = useTouchFirst()
-  const [rowSheet, setRowSheet] = useState<{ title: string; items: ActionSheetItem[] } | null>(null)
   // Details of this computer, of a connected one that is not in the list, or
   // of one added by address (its normalized address); it stays on its
   // computer while the dialog closes.
@@ -239,6 +238,8 @@ export function AppBackendPanel({ active, prefill = null, accountRows = null, un
   const watchable = isDesktopShell() && status?.supports_bundled !== false
   // Where focus goes back to when a form closes: Add, or the row's Details.
   const addButtonRef = useRef<HTMLButtonElement>(null)
+  // The host's own "Add by address" (its footer), when it opened the add form.
+  const hostOpener = useRef<HTMLElement | null>(null)
   const detailsButtonRefs = useRef(new Map<string, HTMLButtonElement>())
 
   // The desktop shell watches enabled servers in the background; show how that goes.
@@ -299,6 +300,10 @@ export function AppBackendPanel({ active, prefill = null, accountRows = null, un
         setServerHealth((prev) => ({ ...prev, [normalized]: online ? 'online' : 'offline' }))
       }))
     },
+    openAdd(opener) {
+      hostOpener.current = opener ?? null
+      openAdd()
+    },
   }), [])
 
   function fillForm(
@@ -331,7 +336,7 @@ export function AppBackendPanel({ active, prefill = null, accountRows = null, un
     closeFormNow()
     // After the render: the add form stands where its button goes back.
     requestAnimationFrame(() => {
-      const opener = target?.kind === 'edit' ? detailsButtonRefs.current.get(target.baseUrl) : addButtonRef.current
+      const opener = target?.kind === 'edit' ? detailsButtonRefs.current.get(target.baseUrl) : addButtonRef.current ?? hostOpener.current
       opener?.focus()
     })
   }
@@ -582,166 +587,170 @@ export function AppBackendPanel({ active, prefill = null, accountRows = null, un
     />
   )
 
-  /** Sessions ›, on the row in use when a host can go back to its list. */
-  // Touch: a tap on the row opens it (``onOpen``), so no Sessions or Use button.
-  const openInUse = (label: string) => onOpenInUse && !touch ? (
+  // The one action of the computer in use: its chats when the host can go
+  // back to them (the phone's Computers screen), else its Details.
+  const inUseAction = (label: string, onDetails: (() => void) | null) => onOpenInUse ? (
     <Button type="button" variant="secondary" size="sm" aria-label={`Open chats on ${label}`} onClick={onOpenInUse} data-open-in-use="">
-      Sessions
+      Chats
       <ChevronRight size={ICON_SIZE_INLINE} aria-hidden="true" />
+    </Button>
+  ) : onDetails ? (
+    <Button type="button" variant="secondary" size="sm" aria-label={`Details of ${label}`} onClick={onDetails}>
+      Details
     </Button>
   ) : null
 
+  const builtinInUse = status !== null && !status.external
+  // Only a desktop shell that answered can start this computer's server: a
+  // plain browser (no status) and the phone (no bundled server) list no row.
+  const builtinRow = loaded && status !== null && status.supports_bundled !== false ? (
+    <ServerRow
+      key="builtin"
+      kind="this"
+      health={status?.sidecar_running ? 'online' : 'stopped'}
+      title="This computer"
+      subtitle={`${status?.sidecar_running ? 'Running' : 'Stopped'} · runs inside this app`}
+      inUse={builtinInUse}
+      current={builtinInUse}
+      onOpen={touch && !pending && status?.sidecar_running ? (status.external ? () => { void connectBundled() } : onOpenInUse) : undefined}
+      more={(onBuiltin || builtinName || status?.sidecar_running) && !(builtinInUse && !onOpenInUse)
+        ? [{ id: 'details', label: 'Details', afterClose: true, run: () => showDetails('builtin') }]
+        : undefined}
+    >
+      {builtinInUse ? inUseAction('this computer', () => showDetails('builtin')) : status?.sidecar_running ? (
+        <Button type="button" variant="secondary" size="sm" aria-label="Use this computer" onClick={() => { void connectBundled() }} disabled={pending}>
+          Use
+        </Button>
+      ) : (
+        // Stopped: Use also starts it, and says so.
+        <Button type="button" variant="secondary" size="sm" aria-label={touch ? 'Start and use' : undefined} onClick={() => { void connectBundled() }} disabled={pending}>
+          {touch ? 'Start' : 'Start and use'}
+        </Button>
+      )}
+    </ServerRow>
+  ) : null
+
+  const unlistedRows = unlistedUrl ? (
+    <Fragment key="unlisted">
+      <ServerRow
+        kind="address"
+        health={status ? serverHealth[unlistedUrl] : 'online'}
+        title={status ? unlistedTitle : 'This server'}
+        mono={Boolean(status) && !unlistedName}
+        subtitle={status ? 'Not saved in this list' : unlistedUrl}
+        inUse
+        current
+        onOpen={touch ? onOpenInUse : undefined}
+        more={onOpenInUse && status ? [{ id: 'details', label: 'Details', icon: Info, afterClose: true, run: () => showDetails('unlisted') }] : undefined}
+      >
+        {inUseAction(status ? unlistedTitle : 'This server', status ? () => showDetails('unlisted') : null)}
+      </ServerRow>
+      <ServerUpdateOnRow />
+    </Fragment>
+  ) : null
+
+  const connectedRows: ReactNode[] = []
+  const localRows: ReactNode[] = []
+  if (builtinRow) (builtinInUse ? connectedRows : localRows).push(builtinRow)
+  if (unlistedRows) connectedRows.push(unlistedRows)
+  for (const server of servers) {
+    const normalizedServerUrl = normalizeServerBaseUrl(server.base_url)
+    const active = onExternal && normalizeServerBaseUrl(currentUrl) === normalizedServerUrl
+    const label = savedServerTitle(server, names)
+    const note = watchable ? watchNote(watchStates[normalizedServerUrl]) : null
+    const editing = editTarget?.baseUrl === normalizedServerUrl
+    const health = serverHealth[normalizedServerUrl] ?? serverHealth[server.base_url]
+    const details = () => showDetails({ saved: normalizedServerUrl })
+    const row = (
+      <Fragment key={server.base_url}>
+        <ServerRow
+          kind="address"
+          health={health}
+          title={label}
+          // One status line: the background connection where the desktop watches it.
+          subtitle={note ? undefined : healthWord(health)}
+          mono={label === server.base_url}
+          note={note}
+          origin="added by address"
+          inUse={active}
+          current={active}
+          onOpen={touch && !pending ? (active ? onOpenInUse : () => { void switchToServer(normalizedServerUrl, server.name ?? '') }) : undefined}
+          more={[
+            ...(active && !onOpenInUse ? [] : [{ id: 'details', label: 'Details', icon: Info, afterClose: true, run: details }]),
+            { id: 'edit', label: 'Edit', icon: Pencil, disabled: pending, afterClose: true, run: () => (editing ? closeForm() : openEdit(server, active)) },
+            { id: 'remove', label: 'Remove…', icon: Trash2, danger: true, separatorBefore: true, disabled: pending, run: () => setConfirm({ kind: 'remove', baseUrl: server.base_url, label }) },
+          ]}
+        >
+          {active ? inUseAction(label, details) : (
+            <Button
+              ref={(node) => {
+                if (node) detailsButtonRefs.current.set(normalizedServerUrl, node)
+                else detailsButtonRefs.current.delete(normalizedServerUrl)
+              }}
+              type="button"
+              variant="secondary"
+              size="sm"
+              aria-label={`Use ${label}`}
+              onClick={() => { void switchToServer(normalizedServerUrl, server.name ?? '') }}
+              disabled={pending}
+            >
+              Use
+            </Button>
+          )}
+        </ServerRow>
+        {active ? <ServerUpdateOnRow /> : null}
+        {editing && editTarget ? serverForm(editTarget) : null}
+      </Fragment>
+    )
+    ;(active ? connectedRows : localRows).push(row)
+  }
+
+  // Until the list lands only Scan QR code shows, held: a form opened now
+  // would be dropped by the first read.
+  const addRow = form?.kind === 'add' ? serverForm(form) : addPlacement === 'host' ? null : (
+    <div key="add" className={cn(ROW_PAD, 'flex flex-wrap items-center gap-1')}>
+      {loaded ? (
+        <Button ref={addButtonRef} type="button" variant="quiet" size="sm" onClick={openAdd} disabled={pending}>
+          <Plus size={ICON_SIZE_INLINE} aria-hidden="true" />
+          Add by address
+        </Button>
+      ) : null}
+      {canScanQr() && (
+        <Button type="button" variant="quiet" size="sm" onClick={() => { if (onScanQr) onScanQr(); else void scanConnectCode() }} disabled={pending || (!loaded && !onScanQr)}>
+          <QrCode size={ICON_SIZE_INLINE} aria-hidden="true" />
+          Scan QR code
+        </Button>
+      )}
+    </div>
+  )
+  const accountParts = typeof accountRows === 'function' ? accountRows : null
+  const accountNode = typeof accountRows === 'function' ? null : accountRows
+
   return (
-    <div className="space-y-8">
+    <div className="space-y-5">
       {scanned ? (
         <Callout tone="info" role="status">
           Scanned from another device. Check the address, then connect.
         </Callout>
       ) : null}
 
-      {/* One list: this computer, the account's, then the ones added by address. */}
-      <ComputersList untitled={untitled} touch={touch}>
-        {/* Until the shell answers: rows shaped like the list (Rulebook 10),
-            which then lands in one go instead of a group at a time. */}
-        {!loaded ? <ServerRowsSkeleton /> : null}
-        {loaded && status?.supports_bundled !== false ? (
-          <ServerRow
-            health={status?.sidecar_running ? 'online' : undefined}
-            title="This computer"
-            subtitle={`Runs inside this app · ${status?.sidecar_running ? 'Running' : 'Stopped'}`}
-            inUse={status !== null && !status.external}
-            onOpen={touch && !pending && status?.sidecar_running ? (status.external ? () => { void connectBundled() } : onOpenInUse) : undefined}
-          >
-            {status !== null && !status.external ? openInUse('this computer') : null}
-            {status?.sidecar_running ? (
-              status?.external && !touch ? (
-                <Button type="button" variant="secondary" size="sm" aria-label="Use this computer" onClick={() => { void connectBundled() }} disabled={pending}>
-                  Use
-                </Button>
-              ) : null
-            ) : (
-              // Stopped: Use also starts it, and says so.
-              <Button type="button" variant="secondary" size="sm" onClick={() => { void connectBundled() }} disabled={pending}>
-                Start and use
-              </Button>
-            )}
-            {onBuiltin || builtinName || status?.sidecar_running ? (
-              <Button type="button" variant="quiet" size="sm" aria-label="Details of this computer" onClick={() => showDetails('builtin')}>
-                Details
-              </Button>
-            ) : null}
-          </ServerRow>
-        ) : null}
-        {unlistedUrl ? (
-          <ServerRow
-            health={status ? serverHealth[unlistedUrl] : 'online'}
-            title={status ? unlistedTitle : 'This server'}
-            mono={Boolean(status) && !unlistedName}
-            subtitle={status ? 'Not saved in this list' : unlistedUrl}
-            inUse
-            onOpen={touch ? onOpenInUse : undefined}
-            onMore={touch && status ? () => setRowSheet({
-              title: unlistedTitle,
-              items: [{ id: 'details', label: 'Details', icon: Info, afterClose: true, run: () => showDetails('unlisted') }],
-            }) : undefined}
-          >
-            {openInUse(status ? unlistedTitle : 'This server')}
-            {status && !touch ? (
-              <Button type="button" variant="quiet" size="sm" aria-label={`Details of ${unlistedTitle}`} onClick={() => showDetails('unlisted')}>
-                Details
-              </Button>
-            ) : null}
-          </ServerRow>
-        ) : null}
-        {unlistedUrl ? <ServerUpdateOnRow /> : null}
-        {loaded ? accountRows : null}
-        {servers.map((server) => {
-          const normalizedServerUrl = normalizeServerBaseUrl(server.base_url)
-          const active = onExternal && normalizeServerBaseUrl(currentUrl) === normalizedServerUrl
-          const label = savedServerTitle(server, names)
-          const note = watchable ? watchNote(watchStates[normalizedServerUrl]) : null
-          const editing = editTarget?.baseUrl === normalizedServerUrl
-          const health = serverHealth[normalizedServerUrl] ?? serverHealth[server.base_url]
-          return (
-            <Fragment key={server.base_url}>
-              <ServerRow
-                health={health}
-                title={label}
-                // One status line: the background connection where the desktop watches it.
-                subtitle={note ? undefined : healthWord(health)}
-                mono={label === server.base_url}
-                note={note}
-                origin="added by address"
-                inUse={active}
-                onOpen={touch && !pending ? (active ? onOpenInUse : () => { void switchToServer(normalizedServerUrl, server.name ?? '') }) : undefined}
-                onMore={touch ? () => setRowSheet({
-                  title: label,
-                  // No Open or Use here: a tap on the row already does it.
-                  items: [
-                    { id: 'edit', label: 'Edit', icon: Pencil, disabled: pending, afterClose: true, run: () => (editing ? closeForm() : openEdit(server, active)) },
-                    { id: 'remove', label: 'Remove…', icon: Trash2, danger: true, separatorBefore: true, disabled: pending, run: () => setConfirm({ kind: 'remove', baseUrl: server.base_url, label }) },
-                  ],
-                }) : undefined}
-              >
-                {active ? openInUse(label) : touch ? null : (
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    aria-label={`Use ${label}`}
-                    onClick={() => { void switchToServer(normalizedServerUrl, server.name ?? '') }}
-                    disabled={pending}
-                  >
-                    Use
-                  </Button>
-                )}
-                {touch ? null : (
-                  <Button
-                    ref={(node) => {
-                      if (node) detailsButtonRefs.current.set(normalizedServerUrl, node)
-                      else detailsButtonRefs.current.delete(normalizedServerUrl)
-                    }}
-                    type="button"
-                    variant="quiet"
-                    size="sm"
-                    aria-label={`Details of ${label}`}
-                    onClick={() => showDetails({ saved: normalizedServerUrl })}
-                  >
-                    Details
-                  </Button>
-                )}
-              </ServerRow>
-              {active ? <ServerUpdateOnRow /> : null}
-              {editing && editTarget ? serverForm(editTarget) : null}
-            </Fragment>
-          )
-        })}
-        {form?.kind === 'add' ? serverForm(form) : (
-          <div className={cn(ROW_PAD, 'flex flex-wrap items-center gap-1')}>
-            <Button ref={addButtonRef} type="button" variant="quiet" size="sm" onClick={openAdd} disabled={pending}>
-              Add a computer by address
-            </Button>
-            {canScanQr() && (
-              <Button type="button" variant="quiet" size="sm" onClick={() => { if (onScanQr) onScanQr(); else void scanConnectCode() }} disabled={pending || (!loaded && !onScanQr)}>
-                Scan QR code
-              </Button>
-            )}
-          </div>
-        )}
-      </ComputersList>
-
+      {/* Until the shell answers: rows shaped like the list (Rulebook 10),
+          which then lands in one go instead of a group at a time. The
+          "Local servers" group stays mounted across, so Scan QR code is
+          the same button before and after. */}
+      {!loaded ? null : connectedRows.length > 0 ? (
+        <ComputerGroup id="connected" title="Connected to" current>{connectedRows}</ComputerGroup>
+      ) : accountParts ? accountParts('in_use') : null}
+      <ComputerGroup id="local" title="Local servers" note="This computer and ones added by address">
+        {loaded ? localRows : <ServerRowsSkeleton />}
+        {loaded || canScanQr() ? addRow : null}
+      </ComputerGroup>
+      {!loaded ? null : accountParts ? accountParts('others') : accountNode}
       {listError ? (
         <Callout tone="error" role="alert">{listError}</Callout>
       ) : null}
 
       {qrScanning && <QrScanOverlay onCancel={() => { void cancelQrScan() }} />}
-
-      <ActionSheet
-        open={rowSheet !== null}
-        onClose={() => setRowSheet(null)}
-        title={rowSheet?.title ?? 'Computer'}
-        items={rowSheet?.items ?? []}
-      />
 
       <ComputerDetailsDialog
         open={detailsOpen && (typeof details !== 'object' || detailsSaved !== null)}

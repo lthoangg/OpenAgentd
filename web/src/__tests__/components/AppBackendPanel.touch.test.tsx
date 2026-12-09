@@ -80,18 +80,18 @@ describe('Servers rows on touch', () => {
     expect(screen.getByRole('button', { name: 'Scan QR code' })).toBeEnabled()
   })
 
-  it('keeps no buttons on the row: a tap opens it, Edit and Remove are in the sheet', async () => {
+  it('keeps one action on the row, Use: a tap opens it, Details, Edit and Remove are in the sheet', async () => {
     render(<AppBackendPanel active />)
     const more = await screen.findByRole('button', { name: 'More actions for Local CLI' })
     const row = more.closest('[data-server-row]') as HTMLElement
-    expect(within(row).queryByRole('button', { name: 'Use Local CLI' })).toBeNull()
+    expect(within(row).getByRole('button', { name: 'Use Local CLI' })).toBeTruthy()
     expect(within(row).queryByRole('button', { name: 'Edit Local CLI' })).toBeNull()
     expect(within(row).queryByRole('button', { name: 'Remove Local CLI…' })).toBeNull()
 
     fireEvent.click(more)
     const sheet = screen.getByRole('dialog', { name: 'Local CLI' })
     const labels = Array.from(sheet.querySelectorAll('button')).map((b) => b.textContent)
-    expect(labels).toEqual(['Edit', 'Remove…'])
+    expect(labels).toEqual(['Details', 'Edit', 'Remove…'])
     expect(within(sheet).getByRole('button', { name: 'Remove…' }).className).toContain('text-(--color-error)')
   })
 
@@ -117,7 +117,7 @@ describe('Servers rows on touch', () => {
 
   it('adds a computer in a form inside the list, not a sheet, with one large Connect', async () => {
     render(<AppBackendPanel active />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Add a computer by address' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Add by address' }))
     const form = document.querySelector<HTMLElement>('[data-server-form="add"]')!
     expect(within(form).getByLabelText('Address')).toBeInTheDocument()
     expect(form.closest('[data-bottom-sheet]')).toBeNull()
@@ -129,7 +129,7 @@ describe('Servers rows on touch', () => {
 
   it('labels the keyboard’s Return key: Next between the fields, Go on the last', async () => {
     render(<AppBackendPanel active />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Add a computer by address' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Add by address' }))
     const form = document.querySelector<HTMLElement>('[data-server-form="add"]')!
     const hint = (label: string) => within(form).getByLabelText(label).getAttribute('enterkeyhint')
     expect([hint('Address'), hint('Access key'), hint('Name')]).toEqual(['next', 'next', 'go'])
@@ -137,7 +137,7 @@ describe('Servers rows on touch', () => {
 
   it('moves to the next field on Return instead of connecting half a form', async () => {
     render(<AppBackendPanel active />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Add a computer by address' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Add by address' }))
     const form = document.querySelector<HTMLElement>('[data-server-form="add"]')!
     const address = within(form).getByLabelText('Address')
     fireEvent.change(address, { target: { value: 'http://10.0.0.9:4082' } })

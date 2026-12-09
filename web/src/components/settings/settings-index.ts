@@ -48,8 +48,8 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   { section: 'desktop', label: 'Climb on windows', keywords: ['pet', 'jump', 'fall'], desktopOnly: true },
   // Remote control: Local servers (this computer, by address, the local network), then Account devices
   { section: 'local_servers', label: 'This computer', keywords: ['built-in server', 'builtin', 'local', 'sidecar', 'backend', 'runs inside this app'] },
-  { section: 'local_servers', label: 'Add a computer by address', keywords: ['saved server', 'server url', 'add a server', 'remote', 'host', 'backend', 'switch', 'use', 'connect'] },
-  { section: 'local_servers', label: 'Access key of a computer you add', keywords: ['token', 'password', 'auth', 'server'], anchor: 'Add a computer by address' },
+  { section: 'local_servers', label: 'Add a computer by address', keywords: ['saved server', 'server url', 'add a server', 'remote', 'host', 'backend', 'switch', 'use', 'connect'], anchor: 'Add by address' },
+  { section: 'local_servers', label: 'Access key of a computer you add', keywords: ['token', 'password', 'auth', 'server'], anchor: 'Add by address' },
   { section: 'local_servers', label: 'Local network', keywords: ['network', 'lan', 'phone', 'qr', 'scan', 'share', 'remote access', 'access from other devices', 'network access', 'let other devices connect', 'port'] },
   { section: 'local_servers', label: "This computer's access key", keywords: ['network key', 'regenerate', 'token', 'password', 'lan'], anchor: 'Local network' },
   { section: 'local_servers', label: "Let your account's devices connect directly", keywords: ['direct', 'home network', 'account devices', 'relay'], anchor: 'Local network' },

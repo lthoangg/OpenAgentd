@@ -86,7 +86,6 @@ const APP_BACKEND_PANEL_HOST: ReducerHost = {
   siblings: {
     panelView: 'the mirror of serverPanel.current for drawing, written only by sendPanel',
     confirm: 'which confirmation dialog is open (stop, remove): a toggle',
-    rowSheet: "the open row's action sheet on touch: a toggle",
     details: 'which computer Details is on: a target',
     detailsOpen: 'whether Details is open: a toggle',
     serverHealth: 'the last ping of each listed address: status data',
@@ -120,7 +119,6 @@ const ACCOUNT_COMPUTERS_HOST: ReducerHost = {
     rowsView: 'the mirror of rowsAction.current for drawing, set only by moveRows',
     detailsId: 'which computer Details is on: a target, kept while it closes',
     detailsOpen: 'whether Details is open: a toggle',
-    sheet: "the row whose action sheet is open on touch: a target",
     removing: 'the computer the removal question is about: a target',
     promotionView: 'the mirror of promotion.current for drawing, set only by movePromotion',
   },

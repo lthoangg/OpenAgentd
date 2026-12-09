@@ -323,6 +323,10 @@ subtitle, actions, and a quiet `icon-sm` close button ("Close (Esc)").
 In dark mode the strip is `bg-page` with no bottom line, so it reads as the
 top of the card. An app-level panel (Settings) passes `useTauriDrag`'s
 handlers, so its bare strip moves the desktop app's window.
+A dialog that only lists (Computers) uses `OverlayHeader plain`: no strip,
+the title over its one muted line, and × as a keycap (`secondary`
+`icon-dense`) button; its `AppOverlay fit` is as tall as its content on a
+desktop instead of filling the window.
 
 `Dialog` width and padding are props (`size="xs|sm|md|lg|none"`,
 `padding="default|compact|none"`), not className overrides: `cn` does not merge

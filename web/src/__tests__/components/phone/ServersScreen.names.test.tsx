@@ -106,6 +106,11 @@ const rowOf = (name: string) => {
   if (!row) throw new Error(`no row titled ${name}`)
   return row
 }
+/** Details of a computer: under its row's ⋯ (the row's own action is Use, or Chats on the one in use). */
+const openDetails = async (name: string) => {
+  fireEvent.click(await screen.findByRole('button', { name: `More actions for ${name}` }))
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Details' }))
+}
 
 describe('names on the Computers screen', () => {
   it('lists each computer by its own name, with no key or address on a row', async () => {
@@ -113,7 +118,7 @@ describe('names on the Computers screen', () => {
     render(<ServersScreen active onOpenSessions={() => {}} />)
     await screen.findByText('Work')
     await screen.findByText('Office NAS')
-    expect(within(rowOf('Work')).getByText('In use')).toBeTruthy()
+    expect(rowOf('Work').hasAttribute('data-in-use')).toBe(true)
     expect(within(rowOf('Personal')).getByText('Connected · from your account')).toBeTruthy()
     expect(within(rowOf('build-box')).getByText("Can't reach · from your account")).toBeTruthy()
     // The one added by address: its name and one status line, not its address.
@@ -148,7 +153,7 @@ describe('names on the Computers screen', () => {
 
   it('keeps the system, the key and the role under Details', async () => {
     render(<ServersScreen active onOpenSessions={() => {}} />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Details of Personal' }))
+    await openDetails('Personal')
     const dialog = await screen.findByRole('dialog', { name: 'Personal' })
     expect(dialog.textContent).toContain('SystemmacOS')
     expect(dialog.textContent).toContain('Device ID81BC 77E0')
@@ -158,7 +163,7 @@ describe('names on the Computers screen', () => {
 
   it('renames a computer that is not in use through its link, without switching to it', async () => {
     render(<ServersScreen active onOpenSessions={() => {}} />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Details of Personal' }))
+    await openDetails('Personal')
     const dialog = await screen.findByRole('dialog', { name: 'Personal' })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Rename' }))
     fireEvent.change(within(dialog).getByRole('textbox', { name: 'Name' }), { target: { value: 'Home' } })
@@ -169,13 +174,13 @@ describe('names on the Computers screen', () => {
     // Nothing went over the connection to the computer in use.
     expect(requests.some((request) => request.method === 'PUT')).toBe(false)
     await waitFor(() => expect(within(rowOf('Home')).getByText('Connected · from your account')).toBeTruthy())
-    expect(within(rowOf('Work')).getByText('In use')).toBeTruthy()
+    expect(rowOf('Work').hasAttribute('data-in-use')).toBe(true)
   })
 
   it('says to update a computer that predates names when renamed through its link', async () => {
     linkRename = 'old'
     render(<ServersScreen active onOpenSessions={() => {}} />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Details of Personal' }))
+    await openDetails('Personal')
     const dialog = await screen.findByRole('dialog', { name: 'Personal' })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Rename' }))
     fireEvent.change(within(dialog).getByRole('textbox', { name: 'Name' }), { target: { value: 'Home' } })
@@ -186,7 +191,7 @@ describe('names on the Computers screen', () => {
 
   it('renames the computer in use, on the computer, and shows the new name', async () => {
     render(<ServersScreen active onOpenSessions={() => {}} />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Details of Work' }))
+    await openDetails('Work')
     const dialog = await screen.findByRole('dialog', { name: 'Work' })
     expect(dialog.textContent).toContain('SharingCan be opened, and opens other computers · can add devices')
     fireEvent.click(within(dialog).getByRole('button', { name: 'Rename' }))
@@ -197,7 +202,7 @@ describe('names on the Computers screen', () => {
     const put = requests.find((request) => request.method === 'PUT')
     expect(put?.url).toBe(`${BRIDGE}/api/server/name`)
     expect(put?.body).toBe(JSON.stringify({ name: 'Studio' }))
-    await waitFor(() => expect(within(rowOf('Studio')).getByText('In use')).toBeTruthy())
+    await waitFor(() => expect(rowOf('Studio').hasAttribute('data-in-use')).toBe(true))
     expect(rows().some((row) => within(row).queryByText('Work'))).toBe(false)
     // The dialog follows the computer to its new name.
     expect(screen.getByRole('dialog', { name: 'Studio' })).toBeTruthy()
@@ -205,33 +210,33 @@ describe('names on the Computers screen', () => {
 
   it('goes back to the computer’s own name when the name is cleared', async () => {
     render(<ServersScreen active onOpenSessions={() => {}} />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Details of Work' }))
+    await openDetails('Work')
     const dialog = await screen.findByRole('dialog', { name: 'Work' })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Rename' }))
     fireEvent.change(within(dialog).getByRole('textbox', { name: 'Name' }), { target: { value: '' } })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(remembered).toEqual([{ key: 'dev-mac', name: 'studio-mini' }]))
-    await waitFor(() => expect(within(rowOf('studio-mini')).getByText('In use')).toBeTruthy())
+    await waitFor(() => expect(rowOf('studio-mini').hasAttribute('data-in-use')).toBe(true))
   })
 
   it('keeps the old name when the computer refuses the new one', async () => {
     renameFails = true
     render(<ServersScreen active onOpenSessions={() => {}} />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Details of Work' }))
+    await openDetails('Work')
     const dialog = await screen.findByRole('dialog', { name: 'Work' })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Rename' }))
     fireEvent.change(within(dialog).getByRole('textbox', { name: 'Name' }), { target: { value: 'Studio' } })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
     expect(await within(dialog).findByRole('alert')).toBeTruthy()
     expect(remembered).toEqual([])
-    expect(within(rowOf('Work')).getByText('In use')).toBeTruthy()
+    expect(rowOf('Work').hasAttribute('data-in-use')).toBe(true)
   })
 
   it('offers no Rename on a server that predates names', async () => {
     queryClient.setQueryData(queryKeys.health(), { status: 'ok', version: '3.53.1', capabilities: [] })
     backend = app({ computer_names: {} })
     render(<ServersScreen active onOpenSessions={() => {}} />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Details of macOS · 3F9A 21C4' }))
+    await openDetails('macOS · 3F9A 21C4')
     const dialog = await screen.findByRole('dialog', { name: 'macOS · 3F9A 21C4' })
     expect(within(dialog).queryByRole('button', { name: 'Rename' })).toBeNull()
     expect(dialog.textContent).toContain('Update OpenAgentd on this computer to name it.')

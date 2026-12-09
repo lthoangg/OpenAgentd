@@ -72,6 +72,6 @@ describe('ServersScreen', () => {
     render(<AppBackendPanel active />)
     await screen.findByText('Home Mac')
     expect(screen.queryByRole('button', { name: /Open sessions/ })).toBeNull()
-    expect(screen.getByRole('heading', { level: 2, name: 'Computers' })).toBeTruthy()
+    expect(screen.getByRole('group', { name: 'Local servers' })).toBeTruthy()
   })
 })

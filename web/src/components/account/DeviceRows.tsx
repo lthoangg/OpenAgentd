@@ -279,11 +279,12 @@ export function DeviceRows({
   const listRow = (device: ListedDevice) => (
     <div key={device.device_id} data-device-row="" className="oa-fade-in-fast">
       <ServerRow
+        kind="account"
         health={device.online === true ? 'online' : device.online === false ? 'offline' : null}
         title={titleOf(device)}
         subtitle={lineOf(device)}
         inUse={false}
-        onMore={touch ? () => showDetails(device) : undefined}
+        more={touch ? [{ id: 'details', label: 'Details', afterClose: true, run: () => showDetails(device) }] : undefined}
       >
         {touch ? null : (
           <Button size="sm" variant="quiet" aria-label={`Details of ${titleOf(device)}`} onClick={() => showDetails(device)}>

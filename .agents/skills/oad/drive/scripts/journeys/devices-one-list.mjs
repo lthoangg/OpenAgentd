@@ -2,7 +2,9 @@
 // Sign in and no list; signed in, one sentence above the list, the
 // account's phone a row of it, and Sign out at the foot. Local servers holds
 // this computer and nothing of the account. The sidebar foot opens the list
-// of computers, whose Local servers… opens that page. Screens also go to STAGE_SHOTS/5.2 in both themes.
+// of computers: "Connected to", "Local servers" and, signed in, "Account
+// devices", with Add by address and Local servers… at its foot; Local
+// servers… opens that page. Screens also go to STAGE_SHOTS/5.2 in both themes.
 // Feature notes: ../../features/devices.md
 import { mkdirSync } from "node:fs"
 import { ME, PHONE, cloudStandIn, connected, openAccountDevices } from "../cloud-stand-in.mjs"
@@ -44,8 +46,13 @@ export default async function devicesOneList(ctx) {
     await expect(dialog.getByRole("heading", { name: "Remote control" })).toHaveCount(0)
     await expect(dialog.locator("[data-server-row]").filter({ hasText: "Drive iPhone" })).toHaveCount(1) // listed once
     await expect(dialog.getByRole("button", { name: "Sign out" })).toBeVisible()
-    // Touch: the row's ⋯ opens its Details; a mouse has the Details button.
-    await phoneRow.getByRole("button", { name: phone ? "More actions for Drive iPhone" : "Details of Drive iPhone" }).click()
+    // Touch: Details is in the row's ⋯ sheet; a mouse has the Details button.
+    if (phone) {
+      await phoneRow.getByRole("button", { name: "More actions for Drive iPhone" }).click()
+      await page.getByRole("dialog", { name: "Drive iPhone" }).getByRole("button", { name: "Details" }).click()
+    } else {
+      await phoneRow.getByRole("button", { name: "Details of Drive iPhone" }).click()
+    }
     await expect(page.getByRole("dialog", { name: "Drive iPhone" }).getByText("9C02 E1B7")).toBeVisible()
     await page.keyboard.press("Escape")
     await shot("signed-in")
@@ -57,16 +64,26 @@ export default async function devicesOneList(ctx) {
     await expect(dialog.getByRole("heading", { level: 1, name: "Local servers" })).toBeVisible()
     await expect(dialog.locator("[data-server-row]").first()).toBeVisible()
     await expect(dialog.getByText("Drive iPhone")).toHaveCount(0)
-    await expect(dialog.getByRole("button", { name: "Add a computer by address" })).toBeVisible()
+    await expect(dialog.getByRole("button", { name: "Add by address" })).toBeVisible()
   })
 
   if (!phone) {
-    await step("the sidebar foot opens the computers; Local servers… opens that page", async () => {
+    await step("the sidebar foot opens the computers in groups; Local servers… opens that page", async () => {
       await page.keyboard.press("Escape")
       await expect(dialog).toHaveCount(0)
       await page.getByRole("button", { name: /Change computer$/ }).click()
       const computers = page.getByRole("dialog", { name: "Computers" })
       await expect(computers.locator("[data-server-row]").first()).toBeVisible()
+      // The one in use sits alone in "Connected to": in a browser, the
+      // server that serves the page. A browser has no account rows.
+      const connected = computers.getByRole("group", { name: "Connected to" })
+      await expect(connected.locator("[data-server-row]")).toHaveCount(1)
+      await expect(computers.getByRole("group", { name: "Local servers" })).toBeVisible()
+      await expect(computers.getByText("Where your agents run.", { exact: false })).toBeVisible()
+      // Add by address opens its form at the end of Local servers.
+      await computers.getByRole("button", { name: "Add by address" }).click()
+      await expect(computers.getByRole("group", { name: "Add a computer by address" }).getByLabel("Address")).toBeVisible()
+      await computers.getByRole("button", { name: "Cancel" }).click()
       await shot("computers")
       await computers.getByRole("button", { name: "Local servers…" }).click()
       await expect(page.getByRole("dialog", { name: "Settings" }).getByRole("heading", { level: 1, name: "Local servers" })).toBeVisible()

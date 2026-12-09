@@ -1,11 +1,11 @@
 /**
  * ServersScreen — the phone's bottom level: Computers → Sessions → a chat.
  *
- * One list of computers, as Settings → Local servers and Account devices list them
- * (``AppBackendPanel``, so connecting, keys and editing live in one place):
- * the ones of the phone's account and the ones added by address, under a
- * large "Computers" title that hands over to the bar's small one as it
- * scrolls away. The row in use offers **Sessions ›**, which pushes its
+ * The list of computers, as Settings → Local servers and Account devices list them
+ * (``AppBackendPanel``, so connecting, keys and editing live in one place),
+ * in groups: Connected to, Local servers, Account devices; under a large
+ * "Computers" title and its one line, which hand over to the bar's small
+ * title as they scroll away. The row in use offers **Chats ›**, which pushes its
  * session list back over this screen; a tap on another switches the app to
  * it (the "Switching to…" screen, then its Sessions).
  *
@@ -16,10 +16,9 @@
  * Pulling the list down reloads it and pings every computer again.
  *
  * Under the list: the phone's account (`AccountSection`, there before any
- * computer answers, so a phone can sign in and approve devices first). One
- * **Scan QR code** (under the list) reads
- * both an account invitation and a computer's connect code
- * (`useScanAnyCode`).
+ * computer answers, so a phone can sign in and approve devices first). At
+ * the bottom, **Add by address** and one **Scan QR code**, which reads both
+ * an account invitation and a computer's connect code (`useScanAnyCode`).
  *
  * A computer's sign-in code scanned before this phone can approve devices
  * is held in memory (`account-flow-state`) while the Account sheet signs the phone
@@ -40,7 +39,8 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
 
 import { AppBackendPanel, type AppBackendPanelControl, type AppBackendPrefill } from '@/components/AppBackendPanel'
-import { ServerRowsSkeleton } from '@/components/computers/ComputersList'
+import { COMPUTERS_LINE, ComputerGroup, ServerRowsSkeleton } from '@/components/computers/ComputersList'
+import { Plus, QrCode } from 'lucide-react'
 import { AccountComputerRows, useAccountComputers } from '@/components/phone/AccountComputers'
 import { AccountSection } from '@/components/phone/AccountSection'
 import { AccountSheet } from '@/components/phone/AccountSheet'
@@ -69,6 +69,7 @@ import { NO_WELCOME, welcomeEvent, welcomeStep } from './welcome-state'
 /** What the Account sheet says while a scanned device waits for this phone to sign in. */
 export const ADD_AFTER_SIGN_IN = 'Sign in on this phone. Then it adds the device you scanned.'
 export const JOINED_WITHOUT_APPROVING = CANT_ADD_DEVICES
+/** The line under the Computers screen's large title. */
 /** On the Computers screen, once a new device got into the account from its first screen. */
 export const ALL_SET = "You're all set. Your computers are below."
 
@@ -180,8 +181,9 @@ export function ServersScreen({ active, onOpenSessions }: {
         onScroll={onScroll}
         onRefresh={async () => { await Promise.all([panel.current?.refresh(), refreshComputers()]) }}
       >
-        <div className="pb-2">
+        <div className="pb-3">
           <PhoneLargeTitle titleRef={titleRef}>Computers</PhoneLargeTitle>
+          <p data-computers-line="" className="px-4 text-xs text-(--color-text-muted)">{COMPUTERS_LINE}</p>
         </div>
         <div className="space-y-8 px-4 pb-6">
           {allSet && connected && <Callout tone="success" role="status">{ALL_SET}</Callout>}
@@ -196,10 +198,15 @@ export function ServersScreen({ active, onOpenSessions }: {
             active={active}
             prefill={prefill}
             untitled
-            accountRows={connected
-              ? <AccountComputerRows computers={computers} loaded={devices !== undefined} app={app} route={route} onOpenSessions={onOpenSessions} onRenamed={refreshComputers} />
+            accountRows={(only) => connected
+              ? <AccountComputerRows computers={computers} loaded={devices !== undefined} app={app} route={route} onOpenSessions={onOpenSessions} openChats only={only} onRenamed={refreshComputers} />
               // The account's state not known yet: its computers' place is held.
-              : accountState === undefined && isPhoneCloudShell() ? <ServerRowsSkeleton label="Loading your account's computers" /> : null}
+              : only === 'others' && accountState === undefined && isPhoneCloudShell() ? (
+                <ComputerGroup id="account" title="Account devices">
+                  <ServerRowsSkeleton label="Loading your account's computers" />
+                </ComputerGroup>
+              ) : null}
+            addPlacement="host"
             onOpenInUse={onOpenSessions}
             controlRef={panel}
             onScanQr={scan}
@@ -208,6 +215,19 @@ export function ServersScreen({ active, onOpenSessions }: {
           {connected && isPhoneCloudShell() && <ConnectionDiagnosticsRow />}
         </div>
       </PullToRefresh>
+      {/* Where the thumb rests: add a computer by its address, or scan its code. */}
+      <div data-computers-actions="" className="flex shrink-0 gap-2 border-t border-(--color-border-subtle) bg-(--bg-page) px-4 pt-2.5 pb-safe">
+        <Button type="button" variant="secondary" size="lg" className="min-w-0 flex-1" onClick={(event) => panel.current?.openAdd(event.currentTarget)}>
+          <Plus aria-hidden="true" />
+          Add by address
+        </Button>
+        {scan ? (
+          <Button type="button" variant="secondary" size="lg" className="min-w-0 flex-1" onClick={scan} disabled={scanner.scanning}>
+            <QrCode aria-hidden="true" />
+            Scan QR code
+          </Button>
+        ) : null}
+      </div>
       <AccountSheet open={accountSheetOpen(flow)} onClose={closeAccount} note={pendingAdd ? ADD_AFTER_SIGN_IN : null} />
       {addComputer && <AddScannedSheet link={addComputer} onClose={() => setAddComputer(null)} />}
       {scanner.scanning && <QrScanOverlay onCancel={() => { void cancelQrScan() }} />}

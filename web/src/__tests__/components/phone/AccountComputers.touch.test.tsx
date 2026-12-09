@@ -21,12 +21,12 @@ const APP: AppBackendStatus = {
 afterEach(cleanup)
 
 describe('a computer row on touch', () => {
-  it('keeps no buttons on the row, and Details in its sheet', async () => {
+  it('keeps one action on the row, Use, and Details in its sheet', async () => {
     render(<AccountComputerRows computers={[{ device: MAC, label: 'Work' }]} loaded app={APP} route="none" onOpenSessions={() => {}} />)
     const row = screen.getByText('Work').closest('[data-server-row]') as HTMLElement
     expect(within(row).getByRole('button', { name: 'Open Work' })).toBeTruthy()
     expect(within(row).queryByRole('button', { name: 'Details of Work' })).toBeNull()
-    expect(within(row).queryByRole('button', { name: 'Use Work' })).toBeNull()
+    expect(within(row).getByRole('button', { name: 'Use Work' })).toBeTruthy()
 
     fireEvent.click(within(row).getByRole('button', { name: 'More actions for Work' }))
     const sheet = screen.getByRole('dialog', { name: 'Work' })

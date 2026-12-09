@@ -92,8 +92,10 @@ describe('computers on the Computers screen', () => {
     expect(screen.queryByText(/Android/)).toBeNull()
     // This phone is not a computer.
     expect(screen.queryByText(/iOS · AA11 BB22/)).toBeNull()
-    // A computer added by address is a row of the same list.
-    expect(screen.getByText('Studio Mac').closest('[data-server-row]')?.parentElement).toBe(screen.getByText('macOS · 3F9A 21C4').closest('[data-server-row]')?.parentElement ?? null)
+    // The account's computers have their own group, beside the ones added by address.
+    const group = (text: string) => screen.getByText(text).closest('[data-computer-group]')?.getAttribute('data-computer-group')
+    expect(group('macOS · 3F9A 21C4')).toBe('account')
+    expect(group('Studio Mac')).toBe('local')
 
     fireEvent.click(screen.getByRole('button', { name: 'Use macOS · 3F9A 21C4' }))
     await waitFor(() => expect(ran('cloud_open_computer')).toHaveLength(1))

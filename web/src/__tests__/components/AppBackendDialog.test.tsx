@@ -34,11 +34,14 @@ let statusPayload = initialStatus()
 const ON_THIS_COMPUTER = { base_url: 'http://127.0.0.1:49545', mode: 'bundled', sidecar_running: true, external: false }
 /** The app on another computer, by its address. */
 const ON_ANOTHER = { base_url: 'http://192.168.1.20:4082', mode: 'external', external: true }
+/** A plain browser: no desktop shell answers. */
+let noShell = false
 
 const invokeMock = mock(async (...args: unknown[]) => {
   const command = String(args[0])
   const commandArgs = args[1]
   invokeCalls.push({ command, args: commandArgs })
+  if (noShell) throw new TypeError("undefined is not an object (evaluating 'window.__TAURI_INTERNALS__.invoke')")
   if (command === 'app_backend_status') return statusPayload
   if (command === 'app_save_backend_server') return statusPayload
   if (command === 'app_remove_backend_server') return statusPayload
@@ -89,6 +92,7 @@ mock.module('@tauri-apps/api/core', () => ({
 
 beforeEach(() => {
   invokeCalls.length = 0
+  noShell = false
   fetchCalls = []
   failExternalSwitch = false
   watchStates = {}
@@ -119,16 +123,23 @@ afterEach(() => {
   delete window.__OAD_API_BASE_URL__
 })
 
-/** "Add a computer by address" is a button: the form opens only when asked. */
+/** "Add by address" is a button: the form opens only when asked. */
 async function openAddForm(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(await screen.findByRole('button', { name: 'Add a computer by address' }))
+  await user.click(await screen.findByRole('button', { name: 'Add by address' }))
 }
 
 /** Edit, Remove and the watch switch of a computer added by address are in its Details. */
 async function openDetails(user: ReturnType<typeof userEvent.setup>, label: string) {
   // The row of this computer says "Details of this computer".
+  // The computer in use has a Details button; any other has Details under its ⋯.
   const name = label === 'This computer' ? 'Details of this computer' : `Details of ${label}`
-  await user.click(await screen.findByRole('button', { name }))
+  await screen.findAllByRole('button', { name: /^More actions for |^Details of / })
+  const direct = screen.queryByRole('button', { name })
+  if (direct) await user.click(direct)
+  else {
+    await user.click(screen.getByRole('button', { name: `More actions for ${label}` }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Details' }))
+  }
   return screen.findByRole('dialog', { name: label })
 }
 
@@ -189,14 +200,19 @@ describe('AppBackendDialog', () => {
     expect(within(rowOf('http://127.0.0.1:4999')).getByText("Can't reach · added by address")).toBeTruthy()
   })
 
-  it('keeps a row to Use and Details: Edit, Remove and Stop are in Details', async () => {
+  it('keeps a row to one action: Details, Edit and Remove are under ⋯, Stop is in Details', async () => {
     statusPayload = { ...statusPayload, sidecar_running: true }
     render(<AppBackendDialog open onOpenChange={() => {}} />)
 
+    const names = (row: HTMLElement) => within(row).getAllByRole('button').map((button) => button.getAttribute('aria-label') ?? button.textContent)
     const row = (await screen.findByText('Local CLI')).closest('[data-server-row]') as HTMLElement
-    expect(within(row).getAllByRole('button').map((button) => button.textContent)).toEqual(['Use', 'Details'])
+    expect(names(row)).toEqual(['Use Local CLI', 'More actions for Local CLI'])
     const own = screen.getByText('This computer').closest('[data-server-row]') as HTMLElement
-    expect(within(own).getAllByRole('button').map((button) => button.textContent)).toEqual(['Use', 'Details'])
+    expect(names(own)).toEqual(['Use this computer', 'More actions for This computer'])
+    const user = userEvent.setup()
+    await user.click(within(row).getByRole('button', { name: 'More actions for Local CLI' }))
+    const menu = await screen.findByRole('menu', { name: 'Actions for Local CLI' })
+    expect(within(menu).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Details', 'Edit', 'Remove…'])
   })
 
   it('hides the row of this computer when the shell does not support bundled backends', async () => {
@@ -206,6 +222,17 @@ describe('AppBackendDialog', () => {
 
     expect(await screen.findByText('Local CLI')).toBeTruthy()
     expect(screen.queryByText('This computer')).toBeNull()
+  })
+
+  it('offers no This computer in a plain browser, where nothing can start it', async () => {
+    noShell = true
+    render(<AppBackendDialog open onOpenChange={() => {}} />)
+
+    // The page's own server is the one in use.
+    expect(await screen.findByText('This server')).toBeTruthy()
+    expect(screen.queryByText('This computer')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Start and use' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Use this computer' })).toBeNull()
   })
 
   it('blocks an incomplete address before invoking a backend switch command', async () => {
@@ -363,10 +390,10 @@ describe('AppBackendDialog', () => {
     render(<AppBackendDialog open onOpenChange={() => {}} />)
 
     const form = await openEditForm(user, 'Local CLI')
-    const row = screen.getByRole('button', { name: 'Details of Local CLI', hidden: true }).closest('[data-server-row]') as HTMLElement
+    const row = screen.getByRole('button', { name: 'More actions for Local CLI', hidden: true }).closest('[data-server-row]') as HTMLElement
     expect(row.nextElementSibling).toBe(form)
     // The add form is a different place: opening it closes the edit form.
-    await user.click(screen.getByRole('button', { name: 'Add a computer by address', hidden: true }))
+    await user.click(screen.getByRole('button', { name: 'Add by address', hidden: true }))
     expect(screen.queryByRole('group', { name: 'Edit Local CLI' })).toBeNull()
     const add = screen.getByRole('group', { name: 'Add a computer by address', hidden: true })
     expect(add.nextElementSibling).toBeNull()
@@ -414,13 +441,13 @@ describe('AppBackendDialog', () => {
     expect(screen.queryByRole('group', { name: 'Edit Local CLI' })).toBeNull()
     // Escape closed the form, not the dialog around it.
     expect(onOpenChange).not.toHaveBeenCalled()
-    // Back on the row's Details, which is where Edit was.
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Details of Local CLI', hidden: true })))
+    // Back on the row's own action.
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Use Local CLI', hidden: true })))
 
-    await user.click(screen.getByRole('button', { name: 'Add a computer by address', hidden: true }))
+    await user.click(screen.getByRole('button', { name: 'Add by address', hidden: true }))
     await user.click(screen.getByRole('button', { name: 'Cancel', hidden: true }))
     expect(screen.queryByLabelText('Address')).toBeNull()
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Add a computer by address', hidden: true })))
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Add by address', hidden: true })))
   })
 
   it('removes a computer from its Details, after asking', async () => {
@@ -456,10 +483,10 @@ describe('AppBackendDialog', () => {
     expect((screen.getByLabelText('Address') as HTMLInputElement).value).toBe('http://127.0.0.1:4999')
   })
 
-  it('opens no form by itself: Add a computer by address is a button', async () => {
+  it('opens no form by itself: Add by address is a button', async () => {
     render(<AppBackendDialog open onOpenChange={() => {}} />)
 
-    expect(await screen.findByRole('button', { name: 'Add a computer by address' })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: 'Add by address' })).toBeTruthy()
     expect(screen.queryByLabelText('Address')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Connect' })).toBeNull()
   })
@@ -563,8 +590,8 @@ describe('AppBackendDialog', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Local servers' })).toBeTruthy()
     expect(await screen.findByText('This computer')).toBeTruthy()
     expect(screen.getByText('Local CLI')).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Add a computer by address' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Details of Local CLI' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Add by address' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'More actions for Local CLI' })).toBeTruthy()
   })
 })
 
@@ -599,8 +626,8 @@ describe('the list of computers: use, in use, one close', () => {
     render(<AppBackendDialog open onOpenChange={() => {}} />)
 
     const row = (await screen.findByText('This computer', { selector: 'span' })).closest('[data-server-row]') as HTMLElement
-    expect(within(row).getByText('Runs inside this app · Running')).toBeTruthy()
-    expect(within(row).getByText('In use')).toBeTruthy()
+    expect(within(row).getByText('Running · runs inside this app')).toBeTruthy()
+    expect(row.closest('[data-computer-group]')?.getAttribute('data-computer-group')).toBe('connected')
     expect(within(row).queryByRole('button', { name: /^Edit/ })).toBeNull()
   })
 
@@ -609,12 +636,15 @@ describe('the list of computers: use, in use, one close', () => {
     render(<AppBackendDialog open onOpenChange={() => {}} />)
 
     const active = (await screen.findByText('Local CLI')).closest('[data-server-row]') as HTMLElement
-    expect(within(active).getByText('In use')).toBeTruthy()
+    const connected = screen.getByRole('group', { name: 'Connected to' })
+    expect(Array.from(connected.querySelectorAll('[data-server-row]'))).toEqual([active])
+    expect(active.hasAttribute('data-in-use')).toBe(true)
     expect(within(active).queryByRole('button', { name: /^Use / })).toBeNull()
+    expect(within(active).getByRole('button', { name: 'Details of Local CLI' })).toBeTruthy()
     // Nothing says "Active" any more, and the other servers can be switched to.
     expect(screen.queryByText('Active')).toBeNull()
-    expect(screen.getByRole('button', { name: 'Use http://127.0.0.1:4999' })).toBeTruthy()
-    expect(screen.getAllByText('In use')).toHaveLength(1)
+    expect(within(screen.getByRole('group', { name: 'Local servers' })).getByRole('button', { name: 'Use http://127.0.0.1:4999' })).toBeTruthy()
+    expect(document.querySelectorAll('[data-in-use]')).toHaveLength(1)
   })
 
   it('has no separate current-server card: the connected row is the only place that says so', async () => {
@@ -626,11 +656,10 @@ describe('the list of computers: use, in use, one close', () => {
     expect(screen.queryByText('Saved server')).toBeNull()
     // This computer is not the one in use, so its title appears once, with no chip of its own.
     expect(screen.getAllByText('This computer')).toHaveLength(1)
-    // The connected row says so with its chip; no address is repeated above the list or on the row.
+    // The connected row says so by its card; no address is repeated above the list or on the row.
     expect(screen.queryByText('http://127.0.0.1:4082')).toBeNull()
-    const badge = within(active).getByText('In use').closest('[data-slot="chip"]')
-    expect(badge?.getAttribute('data-tone')).toBe('neutral')
-    expect(screen.getAllByText('In use')).toHaveLength(1)
+    expect(active.closest('[data-computer-group]')?.getAttribute('data-computer-group')).toBe('connected')
+    expect(document.querySelectorAll('[data-in-use]')).toHaveLength(1)
   })
 
   it('keeps the address of this computer off its row, under Details', async () => {
@@ -640,10 +669,9 @@ describe('the list of computers: use, in use, one close', () => {
 
     const row = (await screen.findByText('This computer', { selector: 'span' })).closest('[data-server-row]') as HTMLElement
     expect(within(row).queryByText('http://127.0.0.1:49545')).toBeNull()
-    expect(within(row).getByText('In use').closest('[data-slot="chip"]')?.getAttribute('data-tone')).toBe('neutral')
+    expect(row.hasAttribute('data-in-use')).toBe(true)
     expect(screen.queryByText(/^Current:/)).toBeNull()
     expect(screen.queryByText('Saved server')).toBeNull()
-    expect(screen.getAllByText('In use')).toHaveLength(1)
 
     await user.click(within(row).getByRole('button', { name: 'Details of this computer' }))
     const details = await screen.findByRole('dialog', { name: 'This computer' })
@@ -688,8 +716,8 @@ describe('the list of computers: use, in use, one close', () => {
     statusPayload = { ...statusPayload, sidecar_running: true, computer_names: { 'built-in': 'studio-mini' } }
     render(<AppBackendDialog open onOpenChange={() => {}} />)
 
-    await user.click(await screen.findByRole('button', { name: 'Details of this computer' }))
-    const details = await screen.findByRole('dialog', { name: 'This computer' })
+    await screen.findByText('This computer')
+    const details = await openDetails(user, 'This computer')
     expect(details.textContent).toContain('Namestudio-mini')
     expect(within(details).queryByRole('button', { name: 'Rename' })).toBeNull()
     expect(details.textContent).toContain('Open this computer to rename it.')
@@ -697,18 +725,18 @@ describe('the list of computers: use, in use, one close', () => {
     expect(details.textContent).not.toContain('Address')
   })
 
-  it('lists a connected computer that is not saved, as its own In use row', async () => {
+  it('lists a connected computer that is not saved, as its own row in Connected to', async () => {
     statusPayload = { ...statusPayload, base_url: 'http://10.0.0.9:4082' }
     render(<AppBackendDialog open onOpenChange={() => {}} />)
 
     const row = (await screen.findByText('http://10.0.0.9:4082')).closest('[data-server-row]') as HTMLElement
-    expect(within(row).getByText('In use')).toBeTruthy()
+    expect(row.closest('[data-computer-group]')?.getAttribute('data-computer-group')).toBe('connected')
     expect(within(row).getByText('Not saved in this list')).toBeTruthy()
     expect(within(row).queryByRole('button', { name: /^Use / })).toBeNull()
     // Its health is checked like any other row's (the test server answers only on 4082).
     await waitFor(() => expect(within(row).getByText("Can't reach", { selector: '[data-status-dot] span' })).toBeTruthy())
     expect(screen.queryByText(/^Current:/)).toBeNull()
-    expect(screen.getAllByText('In use')).toHaveLength(1)
+    expect(document.querySelectorAll('[data-in-use]')).toHaveLength(1)
   })
 
   it('titles a connected computer that is not saved by its own name, with the address under Details', async () => {

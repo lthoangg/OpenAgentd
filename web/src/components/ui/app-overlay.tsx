@@ -65,6 +65,9 @@
  * window, as on the chat header. The caller imports the hook: this module is
  * under nearly every component, and the hook's Tauri window import would
  * follow it everywhere.
+ * ``plain`` drops the strip: the title and its line sit on the card's own
+ * paper and × is a keycap button (Computers). A short list reads as one
+ * card instead of a band over a body.
  * On a phone it is the sheet's navigation bar instead: ‹ and the parent's
  * name on the left, the title centred (left-aligned after a ← on Android),
  * the actions and Done on the right, as an iOS sheet reads.
@@ -72,7 +75,7 @@
 
 import { type HTMLAttributes, type ReactNode } from 'react'
 import { motion, AnimatePresence, useDragControls, type PanInfo } from 'framer-motion'
-import { ArrowLeft, ChevronLeft } from 'lucide-react'
+import { ArrowLeft, ChevronLeft, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { CloseButton } from '@/components/ui/close-button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -113,6 +116,8 @@ interface OverlayHeaderProps {
   closeTooltip?: ReactNode
   /** ``useTauriDrag``'s handlers: a press on the bare desktop header moves the window. */
   dragHandlers?: HTMLAttributes<HTMLElement>
+  /** Desktop: no strip, the title and its line on the card's paper, × a keycap button. */
+  plain?: boolean
   className?: string
 }
 
@@ -140,6 +145,7 @@ export function OverlayHeader({
   closeLabel = 'Close',
   closeTooltip = 'Close (Esc)',
   dragHandlers,
+  plain = false,
   className,
 }: OverlayHeaderProps) {
   const phone = useIsPhone()
@@ -189,6 +195,39 @@ export function OverlayHeader({
             </Button>
           )}
         </div>
+      </header>
+    )
+  }
+  if (plain) {
+    return (
+      <header
+        {...dragHandlers}
+        data-slot="overlay-header"
+        data-overlay-header-plain=""
+        className={cn('flex shrink-0 items-start gap-3 px-4 pt-4 pb-1 select-none md:px-6 md:pt-5', className)}
+      >
+        {leading}
+        <div className="min-w-0 flex-1">
+          <h2 className="truncate text-title font-semibold text-(--color-text)">{title}</h2>
+          {subtitle != null && <div className="mt-0.5 text-xs text-(--color-text-muted)">{subtitle}</div>}
+        </div>
+        {(actions || onClose) && (
+          <div className="flex shrink-0 items-center gap-1">
+            {actions}
+            {onClose && (
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <Button type="button" variant="secondary" size="icon-dense" aria-label={closeLabel} data-close-button="" onClick={onClose}>
+                      <X size={14} aria-hidden="true" />
+                    </Button>
+                  }
+                />
+                <TooltipContent>{closeTooltip}</TooltipContent>
+              </Tooltip>
+            )}
+          </div>
+        )}
       </header>
     )
   }
@@ -268,6 +307,9 @@ interface AppOverlayProps {
   /** Accessible label for the dialog (`aria-label`). */
   label: string
   children: ReactNode
+
+  /** Desktop: as tall as its content (up to the usual height), not the whole window. */
+  fit?: boolean
 
   /** `"modal"` = centred card (default). `"palette"` = compact top-aligned card. */
   variant?: OverlayVariant
@@ -354,6 +396,7 @@ export function AppOverlay({
   onEscape,
   allowSwitch,
   appLevel = false,
+  fit = false,
 }: AppOverlayProps) {
   const reduced = useReducedMotion()
   const isMobile = useIsMobile()
@@ -408,6 +451,7 @@ export function AppOverlay({
             data-modal-focus="true"
             data-overlay-variant={variant}
             data-overlay-level={appLevel ? 'app' : undefined}
+            data-overlay-fit={fit ? '' : undefined}
             style={inlineStyle}
             initial={panelVariants.hidden}
             animate={{ ...panelVariants.visible, transition: panelTransition }}

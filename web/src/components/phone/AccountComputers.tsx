@@ -36,22 +36,26 @@
  * offline computer can still be tapped. The list refreshes every 30 s while
  * the screen is up and visible. A row is In use when the app is on its
  * bridge.
+ *
+ * `only` splits the rows for the list's groups: the computer in use goes in
+ * its "Connected to" card (`in_use`), the rest under "Account devices"
+ * (`others`, with the notes above). Each row has one action, Use (or, in
+ * use, Chats › on the phone and Details elsewhere), and ⋯ with Details.
  */
-import { Fragment, useRef, useState } from 'react'
+import { Fragment, useRef, useState, type ReactNode } from 'react'
 import { approverPromotionMachine, PROMOTION_IDLE, type ApproverPromotionEvent } from './approver-promotion-state'
 import { computerRowsMachine, openingDevice, ROWS_IDLE, rowsError, type ComputerRowsEvent } from './computer-rows-state'
-import { Laptop } from 'lucide-react'
+import { ChevronRight, Laptop } from 'lucide-react'
 
 import { deviceLabel, isServer, type DeviceRow, type LinkRoute } from '@/api/phone-cloud'
 import { ServerRow } from '@/components/AppBackendPanel'
-import { ServerRowsSkeleton } from '@/components/computers/ComputersList'
+import { ComputerGroup, ServerRowsSkeleton } from '@/components/computers/ComputersList'
 import { ComputerDetailsDialog, deviceFacts } from '@/components/computers/ComputerDetails'
 import { ServerUpdateOnRow } from '@/components/settings/ServerUpdate'
-import { ActionSheet } from '@/components/ui/action-sheet'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { EmptyState } from '@/components/ui/empty-state'
-import { ROW_PAD } from '@/components/settings/tokens'
+import { ICON_SIZE_INLINE, ROW_PAD } from '@/components/ui/panel-tokens'
 import { useTouchFirst } from '@/hooks/use-touch-first'
 import {
   BUILTIN_STOPPED_COMPUTERS,
@@ -93,11 +97,13 @@ function computerHealth(device: DeviceRow): 'online' | 'offline' | null {
 }
 
 export function AccountComputerRows({
-  computers,
+  computers: allComputers,
   loaded,
   app,
   route,
   onOpenSessions,
+  openChats = false,
+  only,
   builtinStopped = false,
   onStartBuiltin,
   cannotOpen = false,
@@ -113,6 +119,10 @@ export function AccountComputerRows({
   route: LinkRoute
   /** Back to the Sessions of the server in use; absent while no server is connected. */
   onOpenSessions?: () => void
+  /** The row in use offers Chats › (the phone's Computers screen); elsewhere Details. */
+  openChats?: boolean
+  /** Only the computer in use (`in_use`), or all the others with the notes (`others`); all when unset. */
+  only?: 'in_use' | 'others'
   /** Desktop: the built-in server, which holds the account, is stopped. */
   builtinStopped?: boolean
   /** Desktop: starts the built-in server (without switching to it). */
@@ -142,7 +152,6 @@ export function AccountComputerRows({
   // Details stays on its computer while the dialog closes.
   const [detailsId, setDetailsId] = useState<string | null>(null)
   const [detailsOpen, setDetailsOpen] = useState(false)
-  const [sheet, setSheet] = useState<AccountComputer | null>(null)
   const [removing, setRemoving] = useState<AccountComputer | null>(null)
   // Let it add devices, in Details (approver-promotion-state), held as above.
   const promotion = useRef(PROMOTION_IDLE)
@@ -153,7 +162,19 @@ export function AccountComputerRows({
   }
   const promoting = promotionView.kind === 'promoting'
   const actionError = promotionView.kind === 'failed' ? promotionView.error : null
-  if (builtinStopped) {
+  const onExternal = app?.mode === 'external' || Boolean(app?.external)
+  const isInUse = (computer: AccountComputer) =>
+    Boolean(onOpenSessions) && onExternal && app?.account_device?.device_id === computer.device.device_id
+  const computers = only === 'in_use' ? allComputers.filter(isInUse)
+    : only === 'others' ? allComputers.filter((computer) => !isInUse(computer))
+    : allComputers
+  if (only === 'in_use' && computers.length === 0) return null
+  // In the list's groups: the one in use in its outlined card, the rest under "Account devices".
+  const group = (node: ReactNode) => only === 'in_use'
+    ? <ComputerGroup id="connected" title="Connected to" current>{node}</ComputerGroup>
+    : only === 'others' ? <ComputerGroup id="account" title="Account devices" note="Signed in">{node}</ComputerGroup>
+    : node
+  if (builtinStopped && only !== 'in_use') {
     const start = async () => {
       if (!onStartBuiltin || !computerRowsMachine.can(rowsAction.current, { type: 'start' })) return
       moveRows({ type: 'start' })
@@ -174,26 +195,28 @@ export function AccountComputerRows({
         ) : null}
       </div>
     )
-    return (
+    return group(
       <div data-account-note="" className={cn(ROW_PAD, 'space-y-2')}>
         {stopped}
         {error && <p role="alert" className="text-xs text-(--color-error)">{error}</p>}
-      </div>
+      </div>,
     )
   }
-  if (cannotOpen) {
-    return (
+  if (cannotOpen && only !== 'in_use') {
+    return group(
       <div data-account-note="" className={ROW_PAD}>
         <p className="text-xs leading-relaxed text-(--color-text-2)">{CANNOT_OPEN_COMPUTERS}</p>
-      </div>
+      </div>,
     )
   }
   if (computers.length === 0) {
+    // The account's only computer is the one in use: nothing more to list.
+    if (only === 'others' && allComputers.length > 0) return null
     // The account's computers on their way: their rows' shape, not a gap
     // that fills in later.
-    if (!loaded) return <ServerRowsSkeleton label="Loading your account's computers" />
+    if (!loaded) return group(<ServerRowsSkeleton label="Loading your account's computers" />)
     // Signed in with no computer yet: one row says how the first one gets here.
-    return (
+    return group(
       <div data-account-note="">
         <EmptyState
           compact
@@ -204,7 +227,7 @@ export function AccountComputerRows({
             : 'On your computer, open OpenAgentd, go to Settings → Account devices and sign in. Then scan its code from this phone.'}
           className={ROW_PAD}
         />
-      </div>
+      </div>,
     )
   }
 
@@ -228,7 +251,6 @@ export function AccountComputerRows({
     else onOpenSessions?.()
   }
 
-  const onExternal = app?.mode === 'external' || Boolean(app?.external)
   const showDetails = (computer: AccountComputer) => {
     setDetailsId(computer.device.device_id)
     setDetailsOpen(true)
@@ -246,32 +268,35 @@ export function AccountComputerRows({
           // In use while the app is on its bridge; the link under it picks
           // the route.
           const onBridge = app?.account_device?.device_id === computer.device.device_id
-          const inUse = Boolean(onOpenSessions) && onExternal && onBridge
+          const inUse = isInUse(computer)
           const idle = opening === null
+          const details = { id: 'details', label: 'Details', afterClose: true, run: () => showDetails(computer) }
           return (
             <Fragment key={computer.device.device_id}>
             <ServerRow
+              kind="account"
               health={computerHealth(computer.device)}
               title={computer.label}
               subtitle={fromAccount(computerLine(computer, onBridge, route))}
               inUse={inUse}
+              current={inUse}
               onOpen={touch && idle ? (inUse ? onOpenSessions : () => { void open(computer) }) : undefined}
-              onMore={touch ? () => setSheet(computer) : undefined}
+              more={inUse && !openChats ? undefined : [details]}
             >
               {inUse ? (
-                touch ? null : (
-                  <Button type="button" variant="secondary" size="sm" aria-label={`Open chats on ${computer.label}`} onClick={onOpenSessions}>
-                    Sessions
+                openChats ? (
+                  <Button type="button" variant="secondary" size="sm" aria-label={`Open chats on ${computer.label}`} onClick={onOpenSessions} data-open-in-use="">
+                    Chats
+                    <ChevronRight size={ICON_SIZE_INLINE} aria-hidden="true" />
+                  </Button>
+                ) : (
+                  <Button type="button" variant="secondary" size="sm" aria-label={`Details of ${computer.label}`} onClick={() => showDetails(computer)}>
+                    Details
                   </Button>
                 )
-              ) : touch ? null : (
+              ) : (
                 <Button type="button" variant="secondary" size="sm" aria-label={`Use ${computer.label}`} onClick={() => { void open(computer) }} disabled={!idle}>
                   Use
-                </Button>
-              )}
-              {touch ? null : (
-                <Button type="button" variant="quiet" size="sm" aria-label={`Details of ${computer.label}`} onClick={() => showDetails(computer)}>
-                  Details
                 </Button>
               )}
             </ServerRow>
@@ -283,15 +308,12 @@ export function AccountComputerRows({
   )
   return (
     <>
-      {rows}
-      {error ? <p role="alert" className={cn(ROW_PAD, 'text-xs text-(--color-error)')}>{error}</p> : null}
-      <ActionSheet
-        open={sheet !== null}
-        onClose={() => setSheet(null)}
-        title={sheet?.label ?? 'Computer'}
-        // No Open or Use here: a tap on the row already does it.
-        items={sheet ? [{ id: 'details', label: 'Details', afterClose: true, run: () => showDetails(sheet) }] : []}
-      />
+      {group(
+        <>
+          {rows}
+          {error ? <p role="alert" className={cn(ROW_PAD, 'text-xs text-(--color-error)')}>{error}</p> : null}
+        </>,
+      )}
       <ComputerDetailsDialog
         open={detailsOpen && detailed !== null}
         onOpenChange={setDetailsOpen}

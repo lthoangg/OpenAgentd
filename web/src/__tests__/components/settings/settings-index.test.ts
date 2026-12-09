@@ -84,7 +84,7 @@ describe('searchSettings', () => {
     const settingsFor = (query: string) => searchSettings(query, SETTINGS_SECTIONS).filter((hit) => hit.kind === 'setting')
     expect(settingsFor('built-in server')).toContainEqual(expect.objectContaining({ section: 'local_servers', label: 'This computer', anchor: 'This computer' }))
     for (const query of ['saved server', 'server url', 'add a server', 'computer']) {
-      expect({ query, hits: settingsFor(query) }).toEqual({ query, hits: expect.arrayContaining([expect.objectContaining({ section: 'local_servers', label: 'Add a computer by address', anchor: 'Add a computer by address' })]) })
+      expect({ query, hits: settingsFor(query) }).toEqual({ query, hits: expect.arrayContaining([expect.objectContaining({ section: 'local_servers', label: 'Add a computer by address', anchor: 'Add by address' })]) })
     }
     const labels = SETTINGS_INDEX.filter((entry) => entry.section === 'local_servers').map((entry) => entry.label)
     expect(labels.filter((label) => /server/i.test(label))).toEqual([])

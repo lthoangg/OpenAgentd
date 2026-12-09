@@ -15,8 +15,11 @@ the computers saved by address, and the local network.
 - Account devices: signed out, Sign in and no list; signed in, one sentence
   above the list, the phone is a row of it (Details opens its Device ID), and
   Sign out is at the foot. Local servers shows nothing of the account. The
-  sidebar foot opens the computers ("Computers" dialog), whose Local
-  servers… opens that page.
+  sidebar foot opens the computers ("Computers" dialog): groups "Connected
+  to" (the one in use, alone), "Local servers" and, signed in on the
+  desktop app, "Account devices"; its foot has Add by address (the form
+  opens at the end of Local servers) and Local servers…, which opens that
+  page.
 
 ## How to get to it (user POV)
 
@@ -32,6 +35,9 @@ the computers saved by address, and the local network.
   signed out, h2 "Remote control" and no list. The list has no heading: its rows are
   `[data-server-row]`, and an account device that is not a computer is
   wrapped in `[data-device-row]` (a phone's line starts "Phone").
+- A row's other actions are under "More actions for <name>": a sheet on
+  touch (its Details button), a menu with a pointer. The Computers dialog's
+  groups are `role="group"` named by their heading.
 - `.agents/skills/oad/drive/scripts/cloud-stand-in.mjs` answers `/api/cloud/*` (the drive backend
   reaches no cloud). A journey moves `cloud.status` on to play the account
   page or the other device; the page polls the status and follows.
@@ -41,5 +47,8 @@ the computers saved by address, and the local network.
 - In a browser the window cannot prove a person asked (no desktop shell),
   so approving and Add a device are not driven; the jest-style tests cover
   them with a faked shell.
+- In a browser "Connected to" holds "This server" (the page's own server)
+  and the dialog has no Account devices group: the account rows need the
+  desktop shell.
 - The phone shell's own account (its Keychain, the scanner) is not in a
   browser: the phone width drives the same web page.

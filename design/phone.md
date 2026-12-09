@@ -46,20 +46,25 @@ Sessions with a chat pushed over it, and that stack is the page of a second
 Back at a time.
 
 - **Computers** (`/servers`, `components/phone/ServersScreen`, loaded lazily)
-  is the bottom level: a large **Computers** title over one list, the
-  account's computers and those added by address together. Settings splits
-  them: Local servers (`AppBackendPanel`) and Account devices. The row in use offers
-  **Sessions ›** back up to its list; **Use** on another switches the app to
+  is the bottom level: a large **Computers** title and one muted line over
+  three groups: **Connected to** (an outlined card with the computer in
+  use), **Local servers** (this computer and those added by address) and
+  **Account devices**. Settings splits them: Local servers
+  (`AppBackendPanel`) and Account devices. The row in use offers
+  **Chats ›** back up to its list; **Use** on another switches the app to
   it and lands on that computer's Sessions. While a computer answers, a swipe
   left anywhere on Computers pulls Sessions in (the reverse of Back); with
   none connected it gives a little and springs back with an error tick. On
-  touch a row keeps one button (Use, or Sessions ›); Edit and
-  Remove are in its action sheet, from ⋯ or a long press. **Add a computer
-  by address** asks for Address, Access key and Name, and **Connect** tests,
-  saves and opens it. A row is a name
-  and one status line, on every platform: a computer's own name (its host
-  name until it is renamed), never its key or address. Those are under
-  **Details** (a computer's sheet on touch, a button with a pointer), where
+  every platform a row keeps one button (Use, Start and use, Chats ›, or
+  Details on the one in use where there is no Chats); Details, Edit and
+  Remove are under ⋯ (an action sheet on touch, also from a long press; a
+  menu with a pointer). **Add by address** and **Scan QR code** sit at the
+  bottom of the screen; Add by address asks for Address, Access key and
+  Name, and **Connect** tests, saves and opens it. A row is a tile with its
+  kind's icon (this computer, one added by address, one of the account), a
+  name and one status line that starts with a coloured dot and its word, on
+  every platform: a computer's own name (its host name until it is
+  renamed), never its key or address. Those are under **Details**, where
   the computer in use is renamed. A key shows on a row only for a device
   the app has never been on, and after a name while two share it; it always
   shows in full where a device is approved or removed.

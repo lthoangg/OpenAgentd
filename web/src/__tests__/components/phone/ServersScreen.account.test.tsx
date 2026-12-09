@@ -116,6 +116,9 @@ describe('Account section', () => {
     const row = await screen.findByRole('button', { name: /Sign in\s*Use your computers from anywhere/ })
     expect(screen.queryByRole('button', { name: 'Not now' })).toBeNull()
     expect(screen.getAllByRole('button', { name: 'Scan QR code' })).toHaveLength(1)
+    // One Scan QR code, beside Add by address in the bar at the bottom.
+    const bar = document.querySelector<HTMLElement>('[data-computers-actions]')!
+    expect(within(bar).getAllByRole('button').map((button) => button.textContent)).toEqual(['Add by address', 'Scan QR code'])
     const nas = await screen.findByText('Home NAS')
     // The screen's large title heads the list; Remote control is the only section under it.
     expect(headings()).toEqual(['Remote control'])
@@ -199,11 +202,12 @@ describe('Account section', () => {
     shell(CONNECTED, { cloud_devices: () => [ME, MAC, LINUX] })
     render(<ServersScreen active onOpenSessions={() => {}} />)
     expect(await screen.findByText('3 devices')).toBeTruthy()
-    // The account's computers are rows of the one list, with no heading of
-    // their own. Copy diagnostics comes last, for the account's connections.
+    // The account's computers are a group of the list, apart from the one in
+    // use. Copy diagnostics comes last, for the account's connections.
     expect(headings()).toEqual(['Remote control', 'Connection'])
     const mac = await screen.findByText('macOS · 3F9A 21C4')
-    expect(mac.closest('[data-server-row]')?.parentElement).toBe(screen.getByText('Home NAS').closest('[data-server-row]')?.parentElement ?? null)
+    expect(mac.closest('[data-computer-group]')?.getAttribute('data-computer-group')).toBe('account')
+    expect(screen.getByText('Home NAS').closest('[data-computer-group]')?.getAttribute('data-computer-group')).toBe('connected')
   })
 
   it('says when the account is closing or unavailable', async () => {
@@ -266,7 +270,7 @@ describe('the account’s computers, in the one list', () => {
     expect(ran('cloud_open_computer')).toHaveLength(1)
   })
 
-  it('marks the computer the app is on through the account In use, with no stray 127.0.0.1 row', async () => {
+  it('puts the computer the app is on through the account in Connected to, with no stray 127.0.0.1 row', async () => {
     const onOpenSessions = mock(() => {})
     shell(CONNECTED, { cloud_devices: () => [ME, MAC, LINUX], cloud_link_route: () => ({ route: 'relay' }) }, app({ base_url: BRIDGE, account_device: { device_id: 'dev-mac', fingerprint: '3F9A 21C4', kind: 'macos' } }))
     window.__OAD_API_BASE_URL__ = BRIDGE
@@ -274,8 +278,9 @@ describe('the account’s computers, in the one list', () => {
     await screen.findByText('Home NAS')
     await screen.findByText('macOS · 3F9A 21C4')
     const mac = rowOf('macOS · 3F9A 21C4')
-    expect(within(mac).getByText('In use')).toBeTruthy()
-    expect(within(rowOf('Linux · 9C02 E1B7')).queryByText('In use')).toBeNull()
+    expect(mac.hasAttribute('data-in-use')).toBe(true)
+    expect(mac.closest('[data-computer-group]')?.getAttribute('data-computer-group')).toBe('connected')
+    expect(rowOf('Linux · 9C02 E1B7').hasAttribute('data-in-use')).toBe(false)
     expect(screen.queryByText('Not saved in this list')).toBeNull()
     expect(screen.queryByText(BRIDGE)).toBeNull()
     fireEvent.click(within(mac).getByRole('button', { name: 'Open chats on macOS · 3F9A 21C4' }))
@@ -353,7 +358,7 @@ describe('the route in use', () => {
       shell(CONNECTED, { cloud_devices: () => [ME, MAC], cloud_link_route: () => ({ route }) }, BRIDGED())
       render(<ServersScreen active onOpenSessions={() => {}} />)
       const row = await computerRow('On your network')
-      expect(within(row).getByText('In use')).toBeTruthy()
+      expect(row.hasAttribute('data-in-use')).toBe(true)
       expect(ran('cloud_link_route')[0].args).toEqual({ deviceId: 'dev-mac' })
       // Wi-Fi off: the link moved to the relay.
       route = 'relay'

@@ -696,6 +696,11 @@ html[data-window-caption] .below-window-caption {
     margin-right: auto;
     max-height: calc(100svh - var(--spacing-app-header) - var(--spacing-status-bar) - 8vh);
   }
+  /* `fit` (AppOverlay): as tall as its content, a short list (Computers)
+     not stretched to the window; it still stops at the usual height. */
+  .app-overlay-modal[data-overlay-fit] {
+    bottom: auto;
+  }
 }
 
 html[data-mobile-shell] .app-overlay-modal {

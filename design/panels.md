@@ -182,7 +182,10 @@ Settings adds its own shell on top:
 - **Local servers.** The same `AppBackendPanel` appears in Settings →
   Local servers and as the Computers dialog (with the account's computers
   added). The dialog is used before the app is ready, from the footer
-  health dot, and for scanned connect links.
+  health dot, and for scanned connect links. It lists three groups,
+  Connected to (an outlined card), Local servers and Account devices
+  (signed out: a Sign in row, or none where the host has no account), and
+  its footer holds Add by address and Local servers….
 
 ## Scheduled tasks
 

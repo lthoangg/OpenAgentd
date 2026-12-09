@@ -12,8 +12,14 @@ export default async function cooldown({ page, expect, step, phone, api, newSess
   const chip = page.getByRole("button", { name: /^Model .*Change/ })
   const picker = page.getByRole("dialog", { name: /^Model(, thinking and mode| and thinking)$/ })
   const accounts = picker.getByRole("radiogroup", { name: "9Router account" })
-  // The footer's Account row names the account in use and opens the list.
+  // On a desktop the band's Account row names the account in use and opens
+  // the list beside the picker; a phone's sheet lists the accounts under the models.
   const accountRow = picker.getByRole("button", { name: /^Account/ })
+  const openAccounts = async () => {
+    if (phone) return
+    await accountRow.click()
+    await expect(picker.locator("[data-run-account-menu]")).toBeVisible()
+  }
   const settings = page.getByRole("dialog", { name: "Settings" })
   const keys = settings.getByRole("list", { name: "9Router keys" })
   const keyRow = (label) => keys.getByRole("listitem").filter({ hasText: label })
@@ -36,9 +42,15 @@ export default async function cooldown({ page, expect, step, phone, api, newSess
     await picker.getByRole("searchbox", { name: "Search models" }).fill("router9:stub")
     // A click keeps the picker open while the model has more to choose.
     await picker.getByRole("listbox", { name: "Models" }).getByRole("option").first().click()
-    await accountRow.click()
+    await openAccounts()
     await expect(accounts.getByRole("radio")).toHaveCount(2)
     await expect(chip).toHaveAccessibleName(/^Model router9:stub/)
+    // Escape closes the account menu first, then the picker.
+    if (!phone) {
+      await page.keyboard.press("Escape")
+      await expect(accounts).toHaveCount(0)
+      await expect(picker).toBeVisible()
+    }
     await page.keyboard.press("Escape")
     await expect(picker).toBeHidden()
   })
@@ -52,7 +64,7 @@ export default async function cooldown({ page, expect, step, phone, api, newSess
 
   await step("the picker says the first key is cooling down", async () => {
     await send("/think")
-    await accountRow.click()
+    await openAccounts()
     await expect(accounts.getByRole("radio", { name: new RegExp(limited) })).toContainText("Cooling down")
     await expect(accounts.getByRole("radio", { name: new RegExp(spare) })).not.toContainText("Cooling down")
   })
@@ -63,7 +75,13 @@ export default async function cooldown({ page, expect, step, phone, api, newSess
 
   await step("lock the session to the first key", async () => {
     await accounts.getByRole("radio", { name: new RegExp(limited) }).click()
-    await expect(accounts.getByRole("radio", { name: new RegExp(limited) })).toHaveAttribute("aria-checked", "true")
+    if (phone) {
+      await expect(accounts.getByRole("radio", { name: new RegExp(limited) })).toHaveAttribute("aria-checked", "true")
+    } else {
+      // A pick closes the account menu, as a native menu does; the row names the locked key.
+      await expect(accounts).toHaveCount(0)
+      await expect(accountRow).toContainText(limited)
+    }
     await page.keyboard.press("Escape")
     await expect(picker).toBeHidden()
   })

@@ -39,7 +39,7 @@ export function KeyHints({ hints, className }: { hints: readonly KeyHint[]; clas
   return (
     <div aria-hidden="true" className={cn('flex flex-wrap items-center gap-x-3 gap-y-1 text-meta text-(--color-text-muted) pointer-coarse:hidden', className)}>
       {hints.map((hint) => (
-        <span key={hint.label} className="inline-flex items-center gap-1.5">
+        <span key={`${hint.keys.join(' ')} ${hint.label}`} className="inline-flex items-center gap-1.5">
           {hint.keys.map((key) => <Kbd key={key}>{key}</Kbd>)}
           {hint.label}
         </span>

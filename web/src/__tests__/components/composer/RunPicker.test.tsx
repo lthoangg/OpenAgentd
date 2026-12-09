@@ -240,9 +240,9 @@ describe('RunPicker', () => {
       expect(within(thinking()).getByRole('radio', { name: "Default, the model's own level" })).toBeTruthy()
     })
 
-    it('names a long level short on its segment and whole for screen readers', () => {
+    it('names every level in full on its segment', () => {
       wrap(<RunPicker settings={settings({ models: [model('anthropic:sonnet', ['low', 'medium', 'high', 'xhigh', 'max'])] })} focus="model" onDone={() => {}} />)
-      expect(levelNames()).toEqual(['Low', 'Medium', 'High', 'XHigh', 'Max'])
+      expect(levelNames()).toEqual(['Low', 'Medium', 'High', 'Extra high', 'Max'])
       expect(within(thinking()).getByRole('radio', { name: 'Extra high' })).toBeTruthy()
     })
 
@@ -376,12 +376,14 @@ describe('RunPicker', () => {
       expect(setRun).not.toHaveBeenCalled()
     })
 
-    it('says the keys in a line at the foot, on a desktop only', () => {
+    it('says the list keys in the search and the footer keys at the foot, on a desktop only', () => {
       const view = wrap(<RunPicker settings={settings()} focus="model" onDone={() => {}} />)
-      expect(document.querySelector('[data-run-picker-hint]')?.textContent).toMatch(/^↑↓ model · (⌥|Alt\+)←→ thinking · ↵ done$/)
+      expect(document.querySelector('[data-run-picker-search-hint]')?.textContent).toBe('↑↓↵')
+      expect(document.querySelector('[data-run-picker-hint]')?.textContent).toMatch(/^(⌥|Alt\+)←→thinkingEscclose$/)
       view.unmount()
       wrap(<RunPicker settings={settings()} focus="model" onDone={() => {}} touch />)
       expect(document.querySelector('[data-run-picker-hint]')).toBeNull()
+      expect(document.querySelector('[data-run-picker-search-hint]')).toBeNull()
     })
   })
 

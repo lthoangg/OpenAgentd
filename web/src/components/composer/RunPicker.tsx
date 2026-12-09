@@ -2,20 +2,27 @@
  * RunPicker — how the next message runs: model, thinking level, account.
  *
  * One pane, opened from the run chip under the composer (⌘., ``/model``,
- * ``/think``, or the palette): the model search and list, then a footer for
- * the checked model with its thinking levels (a segmented control) and, when
- * its provider has several accounts, the account in use. Nothing hides behind
- * a second page, so the level can change without picking the model again.
+ * ``/think``, or the palette): the model search and list, then a band titled
+ * "For <model>" with that model's thinking levels (a segmented control at
+ * full size, every level named in full) and, when its provider has several
+ * accounts, the account in use. The band is for the checked model, or the
+ * row the keys move to (never the pointer, which crosses the list on its way
+ * down to the band); a level picked for another model picks it first. The
+ * account list opens beside the panel, so the panel never changes height.
+ * Nothing hides behind a second page.
  * Every pick is saved on the session; a refused save puts the previous
  * choice back and says so.
+ *
+ * In the phone sheet: a "Model" title, the accounts as a group under the
+ * models, and Thinking pinned at the foot, naming the model it sets.
  *
  * Keyboard only, as quick as a mouse:
  * - In the search: type to filter, ↑/↓ move, Enter picks the highlighted
  *   model and closes. ⌥←/⌥→ (Alt elsewhere) step the thinking level of the
  *   highlighted model, picking it first; Enter then closes with both saved.
  * - Tab moves into the footer: Thinking is a radio group (←/→, Home/End, and
- *   0–9 pick by position), then Account. Enter there closes. Esc closes from
- *   anywhere (the popover or sheet does that).
+ *   0–9 pick by position), then Account. Enter there closes. Esc closes the
+ *   account list when it is open, else the picker (the popover or sheet).
  * - ``/think`` opens with focus on Thinking.
  * A level picked with the arrows saves once the arrows rest (a short wait),
  * so stepping past Low and Medium on the way to High sends one save; closing
@@ -30,25 +37,23 @@
  */
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import fuzzysort from 'fuzzysort'
-import { Check, ChevronDown, Search } from 'lucide-react'
+import { Check, Search } from 'lucide-react'
 
-import type { StoredCredential } from '@/api/client'
-import { Button } from '@/components/ui/button'
-import { Chip, StatusChip } from '@/components/ui/chip'
-import { STATUS } from '@/lib/status'
+import { Kbd, KeyHints, type KeyHint } from '@/components/ui/kbd'
 import { MENU_GROUP_CLASS, MENU_GROUP_HEADING_CLASS, MENU_ITEM_CLASS } from '@/components/ui/menu-styles'
 import { MODEL_LINE_CLASS, ModelPart } from '@/components/ui/model-name'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { hoverIntent } from '@/hooks/use-hover-intent'
 import { usePlatform } from '@/hooks/use-platform'
-import { useProvidersQuery, useProviderUsageQuery } from '@/queries/useProvidersQuery'
+import { useProvidersQuery } from '@/queries/useProvidersQuery'
 import { selectionHapticFeedback } from '@/lib/haptics'
-import { accountChoices, quotaSegments, splitModelId, thinkingLevelLabel, thinkingLevelShortLabel } from '@/lib/run-settings'
+import { accountChoices, splitModelId, thinkingLevelLabel } from '@/lib/run-settings'
 import { pickableThinkingLevels } from '@/lib/thinking-levels'
 import { cn } from '@/lib/utils'
 import { useAgentStore } from '@/stores/useAgentStore'
 import { useSettingsStore } from '@/stores/useSettingsStore'
 import type { RunPickerFocus } from '@/stores/useUIStore'
+import { AccountRow } from './RunPickerAccounts'
 import type { RunSettings } from './useRunSettings'
 
 const MAX_LISTED = 60
@@ -155,6 +160,9 @@ export function RunPicker({ settings, focus, onDone, touch = false }: RunPickerP
   const searchRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
   const rootRef = useRef<HTMLDivElement>(null)
+  // The row the keys moved to: the band follows it. Not the pointer's row,
+  // which the pointer crosses on its way down to the band.
+  const [keyedTo, setKeyedTo] = useState<string | null>(null)
   // The picker opens upward from the chip: while a search narrows the list
   // it keeps the height it had, so the search field stays where the typing is.
   const [searchHeight, setSearchHeight] = useState<number | null>(null)
@@ -166,6 +174,7 @@ export function RunPicker({ settings, focus, onDone, touch = false }: RunPickerP
     // model). Not ``setActive(0)``: that names the first row of the list
     // before this key, and would hold the highlight on it.
     setActive(null)
+    setKeyedTo(null)
   }
 
   // A failed save puts the previous choice back and says so in a toast with
@@ -215,20 +224,26 @@ export function RunPicker({ settings, focus, onDone, touch = false }: RunPickerP
   }
 
   // ── Models ────────────────────────────────────────────────────────────────
-  /** Saves ``id`` as the session's model; returns the level it keeps (``DEFAULT_LEVEL`` for none). */
-  const pickModel = (id: string): string => {
-    selectionHapticFeedback()
-    cancelLevel()
+  /** The level ``id`` would keep if picked now: the one to save (``null``: none) and the one shown. */
+  const keptLevelFor = (id: string): { keep: string | null; shown: string } => {
     const levels = levelsOf(id)
     const current = levelInEffect(checked)
     // While the list is the placeholder its rows carry no levels, so the
     // level stays as it is rather than being dropped.
     const supported = settings.modelsLoading || levels.includes(current)
-    let keepLevel = current && current !== DEFAULT_LEVEL && supported ? current : null
-    const toAgentModel = id === settings.agentModel
+    let keep = current && current !== DEFAULT_LEVEL && supported ? current : null
     // Back on the agent's model its own level applies again: pinning the same
     // value would only mark the session as changed.
-    if (toAgentModel && keepLevel === settings.agentThinkingLevel) keepLevel = null
+    if (id === settings.agentModel && keep === settings.agentThinkingLevel) keep = null
+    return { keep, shown: keep ?? agentDefaultFor(id) ?? DEFAULT_LEVEL }
+  }
+
+  /** Saves ``id`` as the session's model; returns the level it keeps (``DEFAULT_LEVEL`` for none). */
+  const pickModel = (id: string): string => {
+    selectionHapticFeedback()
+    cancelLevel()
+    const { keep: keepLevel, shown } = keptLevelFor(id)
+    const toAgentModel = id === settings.agentModel
     const sameProvider = splitModelId(id).provider === splitModelId(checked ?? '').provider
     setPicked(id)
     void save({
@@ -239,21 +254,33 @@ export function RunPicker({ settings, focus, onDone, touch = false }: RunPickerP
     }).then((ok) => {
       if (ok === false) setPicked(null)
     })
-    const shown = keepLevel ?? (toAgentModel ? settings.agentThinkingLevel : null) ?? DEFAULT_LEVEL
     setStaged({ model: id, level: shown })
     return shown
   }
 
   /** A click or a tap on a model: picks it; the picker stays open while there is more to choose for it. */
   const clickModel = (id: string) => {
+    setKeyedTo(null)
     pickModel(id)
     if (!hasMore(id)) done()
+  }
+
+  // ── The band: the checked model, or the row the keys moved to ────────────
+  const bandModel = keyedTo !== null && rows.some((row) => row.id === keyedTo)
+    ? keyedTo
+    : query !== '' ? rows[active]?.id ?? checked : checked
+  const bandLevel = (id: string) => (id === checked || staged?.model === id ? levelInEffect(id) : keptLevelFor(id).shown)
+  /** A level clicked in the band: for another model than the checked one, that model is picked first. */
+  const pickBandLevel = (id: string, value: string) => {
+    if (id !== checked) pickModel(id)
+    pickLevel(id, value, LEVEL_SAVE_DELAY_MS)
   }
 
   /** ⌥←/⌥→: the highlighted model's level, one step, picking the model first. */
   const stepLevel = (direction: 1 | -1) => {
     const row = rows[active]
     if (!row || levelsOf(row.id).length === 0) return
+    setKeyedTo(row.id)
     const from = row.id === checked ? levelInEffect(row.id) : pickModel(row.id)
     const options = levelOptions(row.id)
     const at = Math.max(0, options.indexOf(from))
@@ -293,6 +320,7 @@ export function RunPicker({ settings, focus, onDone, touch = false }: RunPickerP
       if (count === 0) return
       const next = (active + (event.key === 'ArrowDown' ? 1 : -1) + count) % count
       setActive(next)
+      setKeyedTo(rows[next]?.id ?? null)
       listRef.current?.querySelector(`[data-row="${next}"]`)?.scrollIntoView({ block: 'nearest' })
       return
     }
@@ -310,16 +338,127 @@ export function RunPicker({ settings, focus, onDone, touch = false }: RunPickerP
   // mark lights, so a pointer parked over the list never lights a second.
   const rowClass = cn(MENU_ITEM_CLASS, 'oa-menu-item-keyed', touch ? 'min-h-(--phone-control) text-sm' : 'min-h-8')
 
-  // The footer: the checked model's levels, and its provider's accounts.
-  const footerLevels = checked ? levelsOf(checked) : []
-  const showAccounts = checked !== null
-    && splitModelId(checked).provider === settings.provider
+  // The band: its model's levels, and that provider's accounts.
+  const bandLevels = bandModel ? levelsOf(bandModel) : []
+  const showAccounts = bandModel !== null
+    && splitModelId(bandModel).provider === settings.provider
     && settings.accounts !== null
     && settings.providerInfo !== undefined
   const alt = os === 'macos' ? '⌥' : 'Alt+'
+  // The keys the foot names. Tab also reaches Thinking, but ⌥←→ already
+  // names that, so ⇥ is named only for the account it leads on to.
+  const footKeys: KeyHint[] = [
+    ...(bandLevels.length > 0 ? [{ keys: [`${alt}←→`], label: 'thinking' }] : []),
+    ...(showAccounts ? [{ keys: ['⇥'], label: 'account' }] : []),
+    { keys: ['Esc'], label: 'close' },
+  ]
+
+  const accounts = showAccounts && (
+    <AccountRow
+      shape={touch ? 'group' : 'menu'}
+      providerId={settings.providerInfo!.id}
+      providerLabel={settings.providerInfo!.label}
+      accounts={settings.accounts!}
+      usage={settings.providerInfo!.supports_credential_usage === true}
+      locked={settings.pinnedAccount}
+      inUse={settings.inUseAccount}
+      onPick={(id) => {
+        selectionHapticFeedback()
+        void save({ credentialId: id })
+      }}
+      onPickAndClose={(id) => {
+        selectionHapticFeedback()
+        void save({ credentialId: id })
+        done()
+      }}
+      onReconnect={() => {
+        done()
+        useSettingsStore.getState().openSettings('models')
+      }}
+    />
+  )
+
+  const list = (
+    <div
+      ref={listRef}
+      id="run-picker-models"
+      role="listbox"
+      aria-label="Models"
+      aria-busy={settings.modelsLoading || undefined}
+      // No side padding: the rows line up with the band below. A scroll bar
+      // that takes room (a mouse attached) takes it on both sides, so the
+      // rows stay centred. In the sheet the list scrolls with the accounts.
+      className={cn('py-1', !touch && 'scroll-y max-h-64 overscroll-contain [scrollbar-gutter:stable_both-edges]')}
+      style={searchHeight ? { minHeight: searchHeight } : undefined}
+    >
+      {settings.modelsLoading && rows.length === 0 ? (
+        <p className="px-2 py-3 text-xs text-(--color-text-muted)" role="status">Loading models…</p>
+      ) : rows.length === 0 ? (
+        <p className="px-2 py-3 text-xs text-(--color-text-muted)">No model matches "{query}".</p>
+      ) : groupRuns(rows).map(({ group, start, items }) => {
+        const options = items.map((row, offset) => {
+          const index = start + offset
+          const { provider, model } = splitModelId(row.id)
+          const selected = row.id === checked
+          // Under a provider's heading the row is just the model; elsewhere
+          // (ranked search results) the provider's name trails it.
+          const nameProvider = provider !== '' && row.group === null
+          return (
+            <button
+              key={`${row.group}:${row.id}`}
+              type="button"
+              role="option"
+              id={`run-picker-model-${index}`}
+              data-row={index}
+              aria-selected={selected}
+              data-highlighted={index === active ? '' : undefined}
+              // Only a real move highlights, as in the palette: a list that
+              // opens, filters or scrolls under a parked pointer does not.
+              {...hoverIntent(() => { if (active !== index) setActive(index) })}
+              // Keep focus in the search: WebKit would drop it on the body.
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => clickModel(row.id)}
+              tabIndex={-1}
+              className={rowClass}
+            >
+              <span className={cn('flex flex-1', MODEL_LINE_CLASS)}>
+                <ModelPart model={model} className="text-(--color-text)" />
+              </span>
+              {nameProvider && <span className="max-w-[8rem] shrink-0 truncate text-meta font-normal text-(--color-text-muted)">{providerLabel(provider)}</span>}
+              {row.id === settings.agentModel && <span className="text-meta font-normal text-(--color-text-muted)">default</span>}
+              <Check size={13} aria-hidden="true" className={cn('shrink-0', selected ? 'opacity-100' : 'opacity-0')} />
+            </button>
+          )
+        })
+        // A provider's models form a group named after it, so a screen
+        // reader tells two same-named models apart; ranked search results
+        // name the provider in each row instead.
+        if (group === null) return options
+        return (
+          <div key={`group:${group}:${start}`} role="group" aria-label={providerLabel(group)} className={MENU_GROUP_CLASS}>
+            <div aria-hidden="true" className={MENU_GROUP_HEADING_CLASS}>{providerLabel(group)}</div>
+            {options}
+          </div>
+        )
+      })}
+    </div>
+  )
+
+  const thinking = bandModel && bandLevels.length > 0 && (
+    <ThinkingRow
+      model={bandModel}
+      options={levelOptions(bandModel)}
+      agentDefault={agentDefaultFor(bandModel)}
+      value={bandLevel(bandModel)}
+      onChange={(value) => pickBandLevel(bandModel, value)}
+      onEnter={done}
+      labelled={!touch}
+    />
+  )
 
   return (
     <div ref={rootRef} className="flex min-h-0 flex-col" data-run-picker="">
+      {touch && <h2 className="px-2 pb-2 text-title font-semibold text-(--color-text)">Model</h2>}
       {/* Borderless, over a hairline, like the palette and the other pickers. */}
       <div className="flex items-center gap-1.5 border-b border-(--color-border-subtle) px-2 pb-1.5">
         <Search size={13} aria-hidden="true" className="shrink-0 text-(--color-text-muted)" />
@@ -343,139 +482,65 @@ export function RunPicker({ settings, focus, onDone, touch = false }: RunPickerP
             touch ? 'h-(--phone-control) text-sm' : 'h-8 text-sm pointer-coarse:h-9',
           )}
         />
+        {/* The list's keys, where they act. */}
+        {!touch && <span data-run-picker-search-hint="" aria-hidden="true" className="flex shrink-0 gap-1 select-none"><Kbd>↑↓</Kbd><Kbd>↵</Kbd></span>}
       </div>
 
-      <div
-        ref={listRef}
-        id="run-picker-models"
-        role="listbox"
-        aria-label="Models"
-        aria-busy={settings.modelsLoading || undefined}
-        // No side padding: the rows line up with the footer below. A scroll
-        // bar that takes room (a mouse attached) takes it on both sides, so
-        // the rows stay centred.
-        className={cn('scroll-y overscroll-contain py-1 [scrollbar-gutter:stable_both-edges]', touch ? 'max-h-[36dvh]' : 'max-h-64')}
-        style={searchHeight ? { minHeight: searchHeight } : undefined}
-      >
-        {settings.modelsLoading && rows.length === 0 ? (
-          <p className="px-2 py-3 text-xs text-(--color-text-muted)" role="status">Loading models…</p>
-        ) : rows.length === 0 ? (
-          <p className="px-2 py-3 text-xs text-(--color-text-muted)">No model matches "{query}".</p>
-        ) : groupRuns(rows).map(({ group, start, items }) => {
-          const options = items.map((row, offset) => {
-            const index = start + offset
-            const { provider, model } = splitModelId(row.id)
-            const selected = row.id === checked
-            // Under a provider's heading the row is just the model; elsewhere
-            // (ranked search results) the provider's name trails it.
-            const nameProvider = provider !== '' && row.group === null
-            return (
-              <button
-                key={`${row.group}:${row.id}`}
-                type="button"
-                role="option"
-                id={`run-picker-model-${index}`}
-                data-row={index}
-                aria-selected={selected}
-                data-highlighted={index === active ? '' : undefined}
-                // Only a real move highlights, as in the palette: a list that
-                // opens, filters or scrolls under a parked pointer does not.
-                {...hoverIntent(() => { if (active !== index) setActive(index) })}
-                // Keep focus in the search: WebKit would drop it on the body.
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={() => clickModel(row.id)}
-                tabIndex={-1}
-                className={rowClass}
-              >
-                <span className={cn('flex flex-1', MODEL_LINE_CLASS)}>
-                  <ModelPart model={model} className="text-(--color-text)" />
-                </span>
-                {nameProvider && <span className="max-w-[8rem] shrink-0 truncate text-meta font-normal text-(--color-text-muted)">{providerLabel(provider)}</span>}
-                {row.id === settings.agentModel && <span className="text-meta font-normal text-(--color-text-muted)">default</span>}
-                <Check size={13} aria-hidden="true" className={cn('shrink-0', selected ? 'opacity-100' : 'opacity-0')} />
-              </button>
-            )
-          })
-          // A provider's models form a group named after it, so a screen
-          // reader tells two same-named models apart; ranked search results
-          // name the provider in each row instead.
-          if (group === null) return options
-          return (
-            <div key={`group:${group}:${start}`} role="group" aria-label={providerLabel(group)} className={MENU_GROUP_CLASS}>
-              <div aria-hidden="true" className={MENU_GROUP_HEADING_CLASS}>{providerLabel(group)}</div>
-              {options}
-            </div>
-          )
-        })}
-      </div>
+      {touch ? (
+        // The sheet scrolls the models and the accounts together; Thinking stays at the foot.
+        <div className="scroll-y max-h-[44dvh] overscroll-contain">
+          {list}
+          {accounts && <div className="mt-1 border-t border-(--color-border-subtle) pt-1">{accounts}</div>}
+        </div>
+      ) : list}
 
-      {checked && (footerLevels.length > 0 || showAccounts) && (
-        // The checked model's settings, apart from the list on the sidebar wash.
-        <div data-run-picker-footer="" className="mt-0.5 flex flex-col gap-1.5 rounded-control bg-(--bg-sidebar) px-2.5 py-2">
-          {footerLevels.length > 0 && (
-            <ThinkingRow
-              model={checked}
-              options={levelOptions(checked)}
-              agentDefault={agentDefaultFor(checked)}
-              value={levelInEffect(checked)}
-              onChange={(value) => pickLevel(checked, value, LEVEL_SAVE_DELAY_MS)}
-              onEnter={done}
-              touch={touch}
-            />
-          )}
-          {showAccounts && (
-            <AccountRow
-              providerId={settings.providerInfo!.id}
-              providerLabel={settings.providerInfo!.label}
-              accounts={settings.accounts!}
-              usage={settings.providerInfo!.supports_credential_usage === true}
-              locked={settings.pinnedAccount}
-              inUse={settings.inUseAccount}
-              onPick={(id) => {
-                selectionHapticFeedback()
-                void save({ credentialId: id })
-              }}
-              onPickAndClose={(id) => {
-                selectionHapticFeedback()
-                void save({ credentialId: id })
-                done()
-              }}
-              onReconnect={() => {
-                done()
-                useSettingsStore.getState().openSettings('models')
-              }}
-              touch={touch}
-            />
-          )}
+      {touch ? (
+        thinking && (
+          <div data-run-picker-footer="" className="mt-1 flex flex-col gap-2 border-t border-(--color-border-subtle) px-2 pt-2.5">
+            <p className="flex min-w-0 items-baseline gap-1.5 text-meta text-(--color-text-muted)">
+              <span className="shrink-0">Thinking for</span>
+              <span className="min-w-0 truncate font-mono text-(--color-text)">{bandModel}</span>
+            </p>
+            {thinking}
+          </div>
+        )
+      ) : bandModel && (thinking || accounts) && (
+        // The band: its model's settings, under the list. ``relative`` places the account menu beside the picker.
+        <div data-run-picker-footer="" className="relative mt-1 flex flex-col gap-2 border-t border-(--color-border-subtle) px-2 pt-2">
+          <p className="flex min-w-0 items-baseline gap-1.5 text-meta text-(--color-text-muted)">
+            <span className="shrink-0">For</span>
+            <span className="min-w-0 truncate font-mono text-(--color-text)">{bandModel}</span>
+          </p>
+          {thinking}
+          {accounts}
         </div>
       )}
 
       {!touch && (
-        <p data-run-picker-hint="" aria-hidden="true" className="px-2 pt-1.5 text-meta text-(--color-text-subtle) select-none">
-          ↑↓ model{footerLevels.length > 0 ? ` · ${alt}←→ thinking` : ''} · ↵ done
-        </p>
+        <div data-run-picker-hint="" className="mt-1.5 border-t border-(--color-border-subtle) px-2 pt-1.5 select-none">
+          <KeyHints hints={footKeys} />
+        </div>
       )}
       <span role="status" className="sr-only">{announcement}</span>
     </div>
   )
 }
 
-/** The footer's label column: "Thinking", "Account". */
-const FOOTER_LABEL_CLASS = 'w-16 shrink-0 text-meta text-(--color-text-muted)'
-
 /**
- * Thinking for the checked model: a radio group. ←/→, Home and End move and
+ * Thinking for the band's model: a radio group. ←/→, Home and End move and
  * pick (the segmented control's keys), 0–9 pick by position, Enter closes.
- * Short names on the segments ("XHigh"), whole ones in their names.
+ * Every level by its whole name ("Extra high"), on the control's full size
+ * (the phone's control height in the sheet). On a desktop a "Thinking"
+ * label sits on its own line above; the sheet names it in the line above.
  */
-function ThinkingRow({ model, options, agentDefault, value, onChange, onEnter, touch }: {
+function ThinkingRow({ model, options, agentDefault, value, onChange, onEnter, labelled }: {
   model: string
   options: string[]
   agentDefault: string | null
   value: string
   onChange: (value: string) => void
   onEnter: () => void
-  touch: boolean
+  labelled: boolean
 }) {
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.altKey || event.metaKey || event.ctrlKey) return
@@ -496,13 +561,12 @@ function ThinkingRow({ model, options, agentDefault, value, onChange, onEnter, t
     }
   }
   return (
-    <div data-run-thinking="" className="flex min-w-0 items-center gap-2" onKeyDown={onKeyDown}>
-      <span aria-hidden="true" className={FOOTER_LABEL_CLASS}>Thinking</span>
+    <div data-run-thinking="" className="flex min-w-0 flex-col gap-1" onKeyDown={onKeyDown}>
+      {labelled && <span aria-hidden="true" className="text-meta text-(--color-text-muted)">Thinking</span>}
       <SegmentedControl
         label={`Thinking for ${model}`}
-        size={touch ? 'default' : 'sm'}
         fill
-        className="min-w-0 flex-1"
+        className="min-w-0"
         value={value}
         onChange={onChange}
         options={options.map((level) => {
@@ -510,148 +574,12 @@ function ThinkingRow({ model, options, agentDefault, value, onChange, onEnter, t
           const note = level === DEFAULT_LEVEL ? "the model's own level" : level === agentDefault ? 'the agent\'s default' : null
           return {
             value: level,
-            label: level === DEFAULT_LEVEL ? 'Default' : thinkingLevelShortLabel(level),
+            label: name,
             ariaLabel: note ? `${name}, ${note}` : name,
             tooltip: note ? `${name}: ${note}` : undefined,
           }
         })}
       />
     </div>
-  )
-}
-
-/**
- * The account in use, with its quota, on one row that opens the provider's
- * accounts beneath it. No Auto row: every session moves on when its account
- * hits a limit. The check is the session's choice (its lock, or the account
- * in use without one); "in use" marks the account it moved to when that
- * differs.
- */
-function AccountRow({
-  providerId,
-  providerLabel,
-  accounts,
-  usage,
-  locked,
-  inUse,
-  onPick,
-  onPickAndClose,
-  onReconnect,
-  touch,
-}: {
-  providerId: string
-  providerLabel: string
-  accounts: StoredCredential[]
-  usage: boolean
-  /** The account the session is locked to (starts on); `null` follows the provider's choice. */
-  locked: StoredCredential | null
-  /** The account the session runs on now. */
-  inUse: StoredCredential | null
-  onPick: (id: string) => void
-  /** Enter on an account: pick it and close, as Enter on a level does. */
-  onPickAndClose: (id: string) => void
-  /** Sign a signed-out account back in (Settings → Models). */
-  onReconnect: () => void
-  touch: boolean
-}) {
-  const signedOut = accounts.filter((account) => account.status === 'needs_reconnect')
-  const checked = locked?.id ?? inUse?.id ?? null
-  const movedTo = inUse && inUse.id !== checked ? inUse : null
-  const shown = accounts.find((account) => account.id === checked) ?? inUse ?? null
-  // Open from the start when one needs the user (signed out).
-  const [open, setOpen] = useState(signedOut.length > 0)
-  const onKeyDown = (id: string) => (event: KeyboardEvent<HTMLButtonElement>) => {
-    if (event.key !== 'Enter') return
-    event.preventDefault()
-    onPickAndClose(id)
-  }
-  const rowClass = cn(MENU_ITEM_CLASS, touch ? 'min-h-(--phone-control) text-sm' : 'min-h-8')
-  return (
-    <div data-account-list="" className="flex min-w-0 flex-col">
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-controls="run-picker-accounts"
-        onClick={() => setOpen(!open)}
-        className={cn(
-          'flex min-w-0 items-center gap-2 rounded-control py-1 text-left text-xs transition-colors duration-(--motion-instant) hover:bg-(--color-fill-hover) focus-visible:-outline-offset-2',
-          touch ? 'min-h-(--phone-control)' : 'min-h-7',
-        )}
-      >
-        <span className={FOOTER_LABEL_CLASS}>Account</span>
-        <span className="min-w-0 flex-1 truncate text-(--color-text)">{shown?.label ?? 'Choose an account'}</span>
-        {shown && <AccountState account={shown} providerId={providerId} usage={usage} />}
-        <ChevronDown size={12} aria-hidden="true" className={cn('mr-1 shrink-0 text-(--color-text-muted) transition-transform duration-(--motion-fast)', open && 'rotate-180')} />
-      </button>
-      {open && (
-        <div id="run-picker-accounts" role="radiogroup" aria-label={`${providerLabel} account`} className="mt-0.5 flex flex-col">
-          {accounts.map((account) => (
-            <button
-              key={account.id}
-              type="button"
-              role="radio"
-              aria-checked={checked === account.id}
-              onClick={() => onPick(account.id)}
-              onKeyDown={onKeyDown(account.id)}
-              className={rowClass}
-            >
-              <span className="min-w-0 flex-1 truncate text-(--color-text)">{account.label}</span>
-              {movedTo?.id === account.id && (
-                <StatusChip status={STATUS.inUse} data-in-use="" />
-              )}
-              <AccountState account={account} providerId={providerId} usage={usage} />
-              <Check size={13} aria-hidden="true" className={checked === account.id ? 'opacity-100' : 'opacity-0'} />
-            </button>
-          ))}
-          <p className="px-2 pt-0.5 pb-1 text-meta text-(--color-text-muted)">
-            {movedTo && locked
-              ? `Back on ${locked.label} when its limit resets.`
-              : 'Starts on the checked account and moves to the next one when it hits a limit.'}
-          </p>
-          {/* Beside the radios, not inside one: a radio holds no second control. */}
-          {signedOut.map((account) => (
-            <Button key={account.id} type="button" size="xs" variant="quiet" className="mt-0.5 ml-1 self-start" onClick={onReconnect}>
-              Reconnect {account.label}…
-            </Button>
-          ))}
-        </div>
-      )}
-    </div>
-  )
-}
-
-const QUOTA_TONE_CLASS = {
-  muted: 'text-(--color-text-muted)',
-  warning: 'text-(--accent-orange-text)',
-  error: 'text-(--color-error)',
-} as const
-
-/**
- * Each of the account's limits, in % used as Settings → Models shows
- * them (`5h 12% · 7d 100%`), the one it hit in red; reset times and other
- * models' limits are in the tooltip. A signed-out account says Reconnect; a
- * cooling account says so until its numbers are known.
- */
-function AccountState({ account, providerId, usage }: { account: StoredCredential; providerId: string; usage: boolean }) {
-  const query = useProviderUsageQuery(providerId, usage && (account.status === 'ready' || account.status === 'cooling_down'), account.id)
-  if (account.status === 'needs_reconnect') return <Chip tone="error">Reconnect</Chip>
-  const quota = usage ? quotaSegments(query.data) : null
-  const cooling = account.status === 'cooling_down'
-  if (quota === null) return cooling ? <Chip tone="warning">Cooling down</Chip> : null
-  // A cooling account whose numbers show no limit hit (a short rate limit) still says it is cooling.
-  const coolingNote = cooling && !quota.segments.some((s) => s.tone === 'error')
-  return (
-    <>
-      {coolingNote && <Chip tone="warning">Cooling down</Chip>}
-      {/* `title` becomes the app's tooltip (TitleTooltipLayer). */}
-      <span data-account-usage="" title={quota.detail} className="max-w-[15rem] min-w-0 truncate font-mono text-meta tabular-nums text-(--color-text-muted)">
-        {quota.segments.map((segment, index) => (
-          <span key={index}>
-            {index > 0 && <span aria-hidden="true" className="opacity-60"> · </span>}
-            <span className={QUOTA_TONE_CLASS[segment.tone]}>{segment.text}</span>
-          </span>
-        ))}
-      </span>
-    </>
   )
 }

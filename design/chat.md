@@ -113,10 +113,10 @@ stacked chip (below) is 36px: its two lines need it.
 
 - **"+"** opens the add menu: Attach, Mention a file, Snippet, Side question
   and, once the agent has one, Connectors (state in words, Sign in,
-  on/off) under them on the sidebar wash, as the run picker's footer sits
-  under its models. The deck has no connector button: while one needs the user, "+"
-  carries a 6px dot in the orange text tone (its description names the
-  connector) and opens at that section.
+  on/off) under them on the sidebar wash. The deck has no connector
+  button: while one needs the user, "+" carries a 6px dot in the orange
+  text tone (its description names the connector) and opens at that
+  section.
 - **Code/Plan** is one toggle button naming the mode in force; a tap (or Tab
   in the message field) switches to the other. Code, the default, sits on the
   keycap wash; Plan takes the selection fill, so it shows at a glance. Both
@@ -133,22 +133,28 @@ stacked chip (below) is 36px: its two lines need it.
   of composer width (container query) the chip stacks into two lines.
 - **The run picker** (⌘., `/model`, `/think`, the palette's "Model and
   Thinking…") is one pane for all three: the model search and list, then a
-  footer on the sidebar wash for the checked model. Its **Thinking** row is a
-  segmented control of the model's levels (Default first while the model
-  decides, the agent's level named its default; XHigh on the segment, Extra
-  high to a screen reader); its **Account** row names the account in use
-  with its quota and opens the provider's accounts beneath it (open from
-  the start while one is signed out). A click on a model picks it and keeps
+  band under a hairline titled "For <model>": the checked model, or the row
+  the keys move to (never the pointer's, which crosses the list on its way
+  down). A level picked for another model picks it first. Its **Thinking**
+  is a full-width segmented control on its own line, every level by its
+  whole name (Default first while the model decides, the agent's level named
+  its default); its **Account** row names the account in use with its quota
+  and opens the provider's accounts as a menu beside the picker, so the
+  picker never changes height (open from the start while one is signed out;
+  a pick or Escape closes only the menu). A click on a model picks it and keeps
   the picker open while it has levels or accounts; a model with neither is
   picked and closes. Keyboard only: ↑/↓ and Enter pick a model and close;
   ⌥←/⌥→ (Alt elsewhere) step the highlighted model's level from the search,
   picking it first; Tab reaches Thinking (←/→, Home/End, 0–9 by position,
-  Enter closes) and then Account. A line at the foot says so on desktop.
+  Enter closes) and then Account. On desktop the search names ↑↓ ↵ and the
+  foot the band's keys (⌥←→ thinking, ⇥ account when it has one, Esc close).
   `/think` opens with the keys on the checked level. A level saves 300 ms
   after the last arrow, one save for several presses, and closing sends one
   still waiting. No Reset or Make default: the agent's own model and level
-  save no override. A popover on desktop and tablet (30rem), a bottom sheet
-  on phones with Mode under the footer. Every pick saves on the session; a
+  save no override. A popover on desktop and tablet (30rem). On phones a
+  bottom sheet titled "Model": the accounts are a group under the models,
+  Thinking ("Thinking for <model>") is pinned under the list at the phone's
+  control height, and Mode sits under it. Every pick saves on the session; a
   refused save puts the previous choice back and says so. The search is borderless over a hairline
   like the other pickers, matches with fuzzysort and ranks in one list; the
   list keeps its height while a search narrows it, so the field never moves

@@ -13,6 +13,12 @@ keeps a close-up of each beside the full-page shot, for the eye.
   quiet.
 - A popover's own padding (the "+" menu's 4px) wins over the default 14px.
 - The "@" list's lit row keeps its inset on both sides.
+- The run picker: on a desktop the search names the list's keys (↑↓ ↵) and
+  the foot the band's (⌥←→ thinking, ⇥ account when it has one, Esc close); the phone sheet is
+  titled "Model". A search moves the band to its best match: "For <model>"
+  (phone: "Thinking for <model>", pinned at the sheet's foot) with every
+  level named in full ("Extra high", not "XHigh"). Closing without a pick
+  leaves the model as it was.
 - The canvas tab strip sits on the chat's tone with no line under it.
 
 ## How to get to it (user POV)
@@ -28,8 +34,12 @@ keeps a close-up of each beside the full-page shot, for the eye.
   evidence folder (`OUT_DIR`).
 - Screenshots run with reduced motion, so the sweep rests on the muted tone;
   the check is the `.oa-shimmer` element, not the picture.
+- Only `anthropic:stub` has thinking levels (drive.sh writes them to the
+  model registry), so the band step searches for it.
 
 ## Gotchas
 
 - The demo repository has two files, so the "@" list does not scroll; a
   scroll bar's room shows only with a mouse attached on a real Mac.
+- The running-tool step at phone width failed once in three runs (the row
+  was not found while the 4 s command ran); a rerun passed.

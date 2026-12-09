@@ -20,7 +20,7 @@ import { REPLAY_SETTLED } from '@/stores/useAgentStore/replay-state'
 import { REVERT_LIVE } from '@/stores/useAgentStore/revert-state'
 import { NO_FAILURES } from '@/stores/useAgentStore/failure-state'
 import { historyPage } from '@/__tests__/helpers/stores/history'
-import { resetPageUnloading } from "@/lib/page/unload"
+import { resetPageUnloading } from "@/stores/page-life"
 
 // NOTE on isolation: ``mock.module("@/api/client", …)`` below patches
 // Bun's global module registry and ``mock.restore()`` does NOT undo

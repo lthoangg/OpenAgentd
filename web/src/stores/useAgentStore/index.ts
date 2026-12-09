@@ -7,7 +7,7 @@ import { createStreamSlice, clearReconnectTimer } from './stream-slice'
 import { createPendingSlice } from './pending-slice'
 import { createUISlice } from './ui-slice'
 import { FAILURE_SOURCES } from './failure-state'
-import { markPageUnloading, pageUnloading } from '@/lib/page/unload'
+import { markPageUnloading, pageUnloading } from '@/stores/page-life'
 import type { AgentStore } from './types'
 
 export { isAwaitingRestartOutput } from './run-state'

@@ -1,7 +1,7 @@
 import type { StateCreator } from 'zustand'
 import { postAgentChat, postAgentCommand, agentStream } from '@/api/client'
 import { restoredPromptText } from '@/lib/goal'
-import { pageUnloading } from '@/lib/page/unload'
+import { pageUnloading } from '@/stores/page-life'
 import { NO_FAILURES, applyFailure } from './failure-state'
 import { actionError, isDirectUserBlock } from './helpers'
 import { NO_QUESTION, applyQuestionResolution, openQuestion } from './question-state'

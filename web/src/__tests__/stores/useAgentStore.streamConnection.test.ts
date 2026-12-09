@@ -34,7 +34,7 @@ mock.module("@/api/client", () => ({
 }))
 
 import { useAgentStore } from "@/stores/useAgentStore"
-import { markPageUnloading, resetPageUnloading } from "@/lib/page/unload"
+import { markPageUnloading, resetPageUnloading } from "@/stores/page-life"
 import { createDefaultAgentStream } from "@/stores/useAgentStore/defaults"
 import { runOf } from '@/stores/useAgentStore/run-state'
 import { questionCardOf } from '@/stores/useAgentStore/question-state'

@@ -7,7 +7,7 @@
  * unsaved settings cancels that, and after the person picks Stay the page
  * is still live. ``restore`` is a ``pageshow`` from the back/forward cache;
  * ``shown`` is the page becoming visible, which a page that unloaded never
- * does. Held in ``lib/page/unload.ts``.
+ * does. Held in ``stores/page-life.ts``.
  */
 import { defineMachine } from '@/utils/machine'
 

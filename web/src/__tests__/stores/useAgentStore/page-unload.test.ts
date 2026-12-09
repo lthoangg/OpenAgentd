@@ -1,5 +1,5 @@
 /**
- * The page leaving, as the session store sees it (``lib/page/page-life-state.ts``):
+ * The page leaving, as the session store sees it (``stores/page-life-state.ts``):
  * a leave prompt the person answers with Stay keeps the live feed; the page
  * actually going stops it; a page the back/forward cache restores is live.
  *
@@ -8,7 +8,7 @@
 import { describe, it, expect, beforeEach } from "bun:test"
 import { resetAsyncStore } from "./async-fixture"
 import { useAgentStore } from "@/stores/useAgentStore"
-import { pageUnloading, resetPageUnloading } from "@/lib/page/unload"
+import { pageUnloading, resetPageUnloading } from "@/stores/page-life"
 
 beforeEach(() => {
   resetAsyncStore()

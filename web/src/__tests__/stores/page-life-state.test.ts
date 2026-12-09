@@ -1,10 +1,10 @@
 /**
- * The page lifecycle machine (``lib/page/page-life-state.ts``): its table.
+ * The page lifecycle machine (``stores/page-life-state.ts``): its table.
  * The store and the window events driving it are covered in
  * ``stores/useAgentStore/page-unload.test.ts``.
  */
 import { describe, it, expect } from "bun:test"
-import { PAGE_LIVE, pageLifeMachine } from "@/lib/page/page-life-state"
+import { PAGE_LIVE, pageLifeMachine } from "@/stores/page-life-state"
 
 describe("page lifecycle machine", () => {
   it("lists exactly these moves", () => {

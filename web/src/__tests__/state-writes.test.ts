@@ -264,8 +264,8 @@ export const MACHINES: Record<string, MachineEntry> = {
     initial: ['stores/useAgentStore/stream-slice.ts'],
   },
   'page life': {
-    file: 'lib/page/page-life-state.ts',
-    // Module state of lib/page/unload.ts, changed only in its move().
+    file: 'stores/page-life-state.ts',
+    // Module state of stores/page-life.ts, changed only in its move().
     fields: ['pageLife'],
     initial: [],
     initialValues: ['PAGE_LIVE'],

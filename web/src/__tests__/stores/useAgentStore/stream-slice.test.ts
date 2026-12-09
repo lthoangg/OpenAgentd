@@ -6,7 +6,7 @@
 import { describe, it, expect, beforeEach, afterEach, spyOn } from "bun:test"
 import { mockPostAgentChat, mockTeamStream, mockSessionHistory, makeStream, makeMessageResponse, resetAsyncStore } from "./async-fixture"
 import { useAgentStore } from "@/stores/useAgentStore"
-import { markPageUnloading } from "@/lib/page/unload"
+import { markPageUnloading } from "@/stores/page-life"
 import { runOf, isRunLive, isLeadWorking, stopPhase } from '@/stores/useAgentStore/run-state'
 import { linkOf, isLinkOpen } from '@/stores/useAgentStore/link-state'
 import { failureOf } from '@/stores/useAgentStore/failure-state'

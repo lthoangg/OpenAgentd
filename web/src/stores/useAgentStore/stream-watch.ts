@@ -4,7 +4,7 @@
  * plus reattach that fixes a feed that went quiet.
  */
 import { openQuestion } from './question-state'
-import { pageUnloading } from '@/lib/page/unload'
+import { pageUnloading } from '@/stores/page-life'
 import { applyResync, isResyncing } from './resync-state'
 import { isRunLive } from './run-state'
 import type { AgentStore, StoreGet, StoreSet } from './types'

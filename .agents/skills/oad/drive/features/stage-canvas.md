@@ -8,7 +8,7 @@ plan exists and a Result tab once it has a goal.
 
 ## Sub-features
 
-- A second `browser` open shows its page in the same Preview tab; the first
+- A second `preview` open shows its page in the same Preview tab; the first
   page's tab and frame are gone.
 - Find file → an .html file: Rendered is checked, the page's button works;
   Source shows the text.

@@ -41,7 +41,7 @@ export default async function browserAgent({ page, expect, step, newSessionInDem
   })
 
   await step("the agent opens the page at phone size and reads it in the same call", async () => {
-    await send(`drive:browser {"action": "open", "url": "${url}", "device": "phone"}`)
+    await send(`drive:preview {"action": "open", "url": "${url}", "device": "phone"}`)
     await finished(1)
     const told = lastToolResult()
     expect(told).toContain(`Opening ${url} at phone size (390×844)`)
@@ -62,33 +62,33 @@ export default async function browserAgent({ page, expect, step, newSessionInDem
   }
 
   await step("the agent fills the email and sees the page with it", async () => {
-    await send(`drive:browser {"action": "fill", "selector": "#email", "value": "ada-${run}@example.com"}`)
+    await send(`drive:preview {"action": "fill", "selector": "#email", "value": "ada-${run}@example.com"}`)
     await finished(2)
     expect(lastToolResult()).toContain(`value="ada-${run}@example.com"`)
   })
 
   await step("the agent types the password: the page it reads back hides it", async () => {
-    await send(`drive:browser {"action": "fill", "selector": "#password", "value": "${secret}"}`)
+    await send(`drive:preview {"action": "fill", "selector": "#password", "value": "${secret}"}`)
     await finished(3)
     expect(lastToolResult()).toContain("value=(hidden)")
     expect(lastToolResult()).not.toContain(secret)
   })
 
   await step("the agent signs in and sees the page after the click", async () => {
-    await send(`drive:browser {"action": "click", "selector": "button[type=submit]"}`)
+    await send(`drive:preview {"action": "click", "selector": "button[type=submit]"}`)
     await finished(4)
     expect(lastToolResult()).toContain(`heading(1) "Welcome ${run}"`)
   })
 
   await step("the agent opens the page again at desktop size", async () => {
-    await send(`drive:browser {"action": "open", "url": "${url}", "device": "desktop"}`)
+    await send(`drive:preview {"action": "open", "url": "${url}", "device": "desktop"}`)
     await finished(5)
     expect(lastToolResult()).toContain("Viewport 1440×900")
     await expect(page.getByText("1440 × 900")).toBeVisible()
   })
 
   await step("the agent closes the page and the user closes the Preview tab", async () => {
-    await send(`drive:browser {"action": "close"}`)
+    await send(`drive:preview {"action": "close"}`)
     await finished(6)
     expect(lastToolResult()).toContain(`Closed ${url}`)
     await page.getByRole("button", { name: `Close Preview ${host}` }).click()

@@ -403,7 +403,7 @@ pub(crate) async fn delete_session(pool: &DbPool, session_id: &str) -> ApiResult
         // Its background commands end with it, before their logs go.
         appv3_agent::background_commands::stop_for_deleted_session(sid).await;
         // Its browser pages stop running out of sight, unless another session uses them.
-        appv3_agent::tools::browser::release_session(sid);
+        appv3_agent::tools::preview::release_session(sid);
     }
     let pages = appv3_agent::mcp_apps::pages_of(pool, &ids.iter().cloned().collect::<Vec<_>>()).await;
     db::delete_session_rows(pool, session_id).await?;

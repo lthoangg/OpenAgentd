@@ -36,7 +36,7 @@ pub struct ToolEntry {
     /// Plan mode lets the model call it. Some of these check each call
     /// themselves: `mcp` allows search, its server list and calls to
     /// read-only tools, `patch` writes only plan attachments under
-    /// `.agents/plans/<folder>/`, `browser` only looks (no click, fill or
+    /// `.agents/plans/<folder>/`, `preview` only looks (no click, fill or
     /// press), and `team` creates no worktree.
     pub plan_mode: bool,
     pub offer: Offer,
@@ -90,8 +90,8 @@ pub static TOOLS: &[ToolEntry] = &[
         offer: Offer::Session(|s| some(crate::tools::plan::PlanTool { session_id: s.sid.to_string(), coding: s.coding(), pool: s.pool.clone() })),
     },
     ToolEntry { name: "update_goal", plan_mode: false, offer: Offer::Session(|s| some(crate::tools::goal::UpdateGoalTool { session: s.session.clone() })) },
-    // Chat gets it too: a public site is as useful there as in a project.
-    ToolEntry { name: "browser", plan_mode: true, offer: Offer::Session(|s| if s.workspace.is_empty() { None } else { some(crate::tools::browser::BrowserTool) }) },
+    // Any workspace, Chat included: workspace HTML files and local servers.
+    ToolEntry { name: "preview", plan_mode: true, offer: Offer::Session(|s| if s.workspace.is_empty() { None } else { some(crate::tools::preview::PreviewTool) }) },
 ];
 
 fn entry(name: &str) -> Option<&'static ToolEntry> {
@@ -159,7 +159,7 @@ mod tests {
     fn plan_mode_allows_the_tools_it_always_allowed() {
         let mut allowed: Vec<&str> = plan_mode_tools().collect();
         allowed.sort();
-        assert_eq!(allowed, ["ask_user", "browser", "mcp", "patch", "plan", "read", "script", "shell", "skill", "team", "web_fetch", "web_search"]);
+        assert_eq!(allowed, ["ask_user", "mcp", "patch", "plan", "preview", "read", "script", "shell", "skill", "team", "web_fetch", "web_search"]);
         assert!(!allowed_in_plan_mode("schedule") && !allowed_in_plan_mode("some_custom_tool"));
     }
 

@@ -575,11 +575,11 @@ fn serialize_agent(agent: &appv3_agent::Agent, workspace: Option<&str>, custom: 
             tools.push((n, d));
         }
     }
-    // The session injects `browser` for a lead with a workspace, Chat's
+    // The session injects `preview` for a lead with a workspace, Chat's
     // included (`tool_registry.rs`).
-    if workspace.is_some_and(|w| !w.is_empty()) && !tools.iter().any(|(x, _)| x == appv3_agent::tools::browser::BROWSER_TOOL) {
+    if workspace.is_some_and(|w| !w.is_empty()) && !tools.iter().any(|(x, _)| x == appv3_agent::tools::preview::PREVIEW_TOOL) {
         use appv3_tools::Tool;
-        tools.push(tool_desc(&appv3_agent::tools::browser::BrowserTool.definition()));
+        tools.push(tool_desc(&appv3_agent::tools::preview::PreviewTool.definition()));
     }
     json!({
         "name": agent.name,

@@ -30,7 +30,7 @@ import { useOpenCommand } from '../AgentView/open-command-context'
 import { workspaceRelativePath } from '@/utils/file-refs'
 import { AskUser, useShowsConfirmationCard } from '../AskUser'
 import { PlanReviewCard } from '../PlanReview/PlanReviewCard'
-import { isBrowserTool, isPreviewOpenSuccess, previewTargetFromArgs, requestOpenPreview } from '../Preview/preview-events'
+import { isPreviewTool, isPreviewOpenSuccess, previewTargetFromArgs, requestOpenPreview } from '../Preview/preview-events'
 import { parseTeamResult } from '@/utils/team-results'
 import { PINNED_HEADER, useCloseInPlace } from '@/hooks/useStickyFold'
 import { cn } from '@/lib/utils'
@@ -221,7 +221,7 @@ export const ToolCall = memo(function ToolCall({ name, args, done, liveOutput, r
     [usesDiffView, name, args, result],
   )
   const previewTarget = useMemo(
-    () => (isBrowserTool(name) && done && isPreviewOpenSuccess(result) && previewsAvailable() ? previewTargetFromArgs(args) : null),
+    () => (isPreviewTool(name) && done && isPreviewOpenSuccess(result) && previewsAvailable() ? previewTargetFromArgs(args) : null),
     [name, done, result, args],
   )
   // A saved plan opens in the Plan tab.

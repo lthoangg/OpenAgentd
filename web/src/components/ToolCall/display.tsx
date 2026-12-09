@@ -88,8 +88,8 @@ function getToolDisplayInternal(name: string, parsed: Record<string, unknown>): 
     }
   }
 
-  // ── browser: the page it opens, the console it reads, or the page action ──
-  if (name === 'browser') {
+  // ── preview: the page it opens, the console it reads, or the page action ──
+  if (name === 'preview') {
     const action = str(parsed, 'action')
     if (action === 'logs') {
       const label = str(parsed, 'level') === 'error' ? 'Console errors' : 'Console'

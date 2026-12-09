@@ -709,7 +709,7 @@ async fn first_history_page_budget_skips_what_display_strips() {
     // A page of these is three times the budget, were the images counted.
     let parts = serde_json::json!({"parts": [{"type": "image", "data": "x".repeat(3 * FIRST_PAGE_MAX_BYTES / HISTORY_PAGE_SIZE as usize)}]});
     for i in 0..(HISTORY_PAGE_SIZE as usize) {
-        save_message(&pool, &s.id, NewMessage { extra: parts.as_object().cloned(), ..NewMessage::tool(format!("call_{i}"), "browser", "Screenshot taken.") }).await.unwrap();
+        save_message(&pool, &s.id, NewMessage { extra: parts.as_object().cloned(), ..NewMessage::tool(format!("call_{i}"), "preview", "Screenshot taken.") }).await.unwrap();
     }
     assert_eq!(first_history_page(&pool, &s).await.unwrap().rows.len(), HISTORY_PAGE_SIZE as usize);
 }

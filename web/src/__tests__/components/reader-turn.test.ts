@@ -184,12 +184,12 @@ describe('summarizeWork', () => {
       tool('pl', 'plan'), tool('sc', 'schedule'),
       tool('au', 'ask_user'),
       tool('tm', 'team'),
-      tool('pv', 'browser'),
+      tool('pv', 'preview'),
       tool('ms', 'mcp', { action: 'search', query: 'issues' }), tool('mc', 'mcp', { action: 'call', server: 'github', tool: 'list' }),
     ]
 
     expect(workSummaryDetail(summarizeWork(blocks))).toBe(
-      '1 read, 1 search, 1 script, 2 plan updates, 1 question, 1 delegation, 1 browser action, 1 connector call',
+      '1 read, 1 search, 1 script, 2 plan updates, 1 question, 1 delegation, 1 page action, 1 connector call',
     )
   })
 

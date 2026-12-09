@@ -317,6 +317,8 @@ const TOOL_ALIASES: &[(&str, &str)] = &[
     ("grep", "shell"),
     ("glob", "shell"),
     ("load_skill", "skill"),
+    // Our own former name: sessions from before the rename call it.
+    ("browser", "preview"),
 ];
 
 /// The tool of `tools` the model most likely meant by `name`: the same name
@@ -543,6 +545,14 @@ mod tests {
         let mut set = ToolSet::new();
         set.add(Arc::new(read::ReadTool));
         assert_eq!(resolve_tool_alias(&set, "bash", r#"{"command": "ls"}"#), None);
+    }
+
+    /// An older session calls the Preview tab's tool by its former name
+    /// (`tools::preview` checks that such a call runs it).
+    #[test]
+    fn the_former_browser_tool_name_means_preview() {
+        assert_eq!(intended_tool(&named(&["read", "preview"]), "browser").as_deref(), Some("preview"));
+        assert_eq!(intended_tool(&named(&["read"]), "browser"), None, "never a tool the agent lacks");
     }
 
     /// `/DESIGN.md` is a machine path; when only the workspace's `DESIGN.md`

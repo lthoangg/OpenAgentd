@@ -4,6 +4,6 @@
     "skill", "schedule", "script",
     "read", "patch", "shell", "web_search", "web_fetch",
     "mcp",
-    "ask_user", "team", "plan", "update_goal", "browser"
+    "ask_user", "team", "plan", "update_goal", "preview"
   ]
 }

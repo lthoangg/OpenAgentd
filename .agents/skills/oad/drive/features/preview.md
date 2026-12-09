@@ -1,6 +1,6 @@
 # Agent preview without the Preview tab
 
-The agent's `browser` tool (`preview` before v3.62.0) opens a page and then drives it (snapshot, click,
+The agent's `preview` tool (`browser` from v3.62.0 to v3.67.0) opens a page and then drives it (snapshot, click,
 fill). The page runs in an app window: the Preview tab, or a hidden copy the
 app keeps loaded while no tab shows it.
 
@@ -22,9 +22,9 @@ app keeps loaded while no tab shows it.
 
 ## Driving it with Playwright
 
-- `drive:browser {"action": "open", "path": "<file>"}` makes the stub call
-  `browser` with those arguments. `drive:script` runs page actions in one
-  call (`tools.browser({ action: "snapshot" })`).
+- `drive:preview {"action": "open", "path": "<file>"}` makes the stub call
+  `preview` with those arguments. `drive:script` runs page actions in one
+  call (`tools.preview({ action: "snapshot" })`).
 - The Preview tab's page is the iframe titled `Preview page of <file>`; its close
   button is `Close Preview <file>`.
 - The background agent turn is started through `POST /agent/chat` with the
@@ -41,7 +41,7 @@ app keeps loaded while no tab shows it.
 - The phone run's step 4 is timing-dependent (failed 2 of 5 runs on
   2026-11-23): when the phone's page polled less than `STALE_AFTER` (10 s)
   before the reload, the server still counts it connected and the agent gets
-  "did not pick up the command … call browser with action 'open'" instead of
+  "did not pick up the command … call preview with action 'open'" instead of
   "did not connect". The page is gone either way; only the wording differs.
 - Any desktop-width window on the drive's web port counts as a page loader,
   even one outside the run (for example a Preview tab in your own desktop

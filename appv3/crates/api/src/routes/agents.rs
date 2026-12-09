@@ -73,7 +73,7 @@ async fn warm_provider_model_cache() -> ApiResult<()> {
 }
 
 /// Every built-in tool, sorted by name: all are always on, so the Tools page
-/// only shows them. The tools a session adds (`team`, `plan`, `browser`, …)
+/// only shows them. The tools a session adds (`team`, `plan`, `preview`, …)
 /// and `mcp` are listed too. Each has a one-line `description` and the rest
 /// of what the model is told about it (`details`).
 fn tool_catalog() -> Vec<Value> {
@@ -84,7 +84,7 @@ fn tool_catalog() -> Vec<Value> {
 }
 
 /// The definition the model gets for `name`. Tools built per session have no
-/// instance here: theirs comes from the shared contract (`browser` and
+/// instance here: theirs comes from the shared contract (`preview` and
 /// `mcp` write their own; `mcp` without its list of servers).
 fn tool_definition(registry: &std::collections::HashMap<String, appv3_tools::ToolRef>, name: &str) -> Option<Value> {
     use appv3_tools::Tool;
@@ -92,7 +92,7 @@ fn tool_definition(registry: &std::collections::HashMap<String, appv3_tools::Too
         return Some(t.definition());
     }
     match name {
-        "browser" => Some(appv3_agent::tools::browser::BrowserTool.definition()),
+        "preview" => Some(appv3_agent::tools::preview::PreviewTool.definition()),
         "mcp" => Some(appv3_mcp::hub::definition("")),
         _ => appv3_tools::contract_definition(name),
     }
@@ -122,7 +122,7 @@ fn session_tool_summary(name: &str) -> &'static str {
         "team" => "Start copies of the agent that work in the background.",
         "plan" => "Write a plan for you to review and approve.",
         "update_goal" => "Report on the goal of an approved plan.",
-        "browser" => "Use a page in the Preview tab.",
+        "preview" => "Use a page in the Preview tab.",
         _ => "",
     }
 }
@@ -323,7 +323,7 @@ mod tests {
         assert!(!details.is_empty() && !details.starts_with(summary), "{details}");
 
         // Session tools keep their hand-written line; the whole description is the detail.
-        for name in ["team", "browser", "mcp", "ask_user"] {
+        for name in ["team", "preview", "mcp", "ask_user"] {
             let t = get(name);
             assert_eq!(t["description"], session_tool_summary(name), "{name}");
             assert!(t["details"].as_str().unwrap().len() > 40, "{name}: {}", t["details"]);

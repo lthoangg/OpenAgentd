@@ -34,12 +34,12 @@ export default async function stageCanvas({ page, expect, step, newSessionInDemo
 
   if (!phone) {
     await step("the agent opens a page: the Preview tab shows it", async () => {
-      await send(`drive:browser {"action": "open", "path": "${a}"}`)
+      await send(`drive:preview {"action": "open", "path": "${a}"}`)
       await expect(page.frameLocator(`iframe[title="Preview page of ${a}"]`).getByRole("heading", { name: `Page A ${run}` })).toBeVisible()
     })
 
     await step("the agent opens another page: it replaces the first in the one Preview tab", async () => {
-      await send(`drive:browser {"action": "open", "path": "${b}"}`)
+      await send(`drive:preview {"action": "open", "path": "${b}"}`)
       await expect(page.frameLocator(`iframe[title="Preview page of ${b}"]`).getByRole("heading", { name: `Page B ${run}` })).toBeVisible()
       await expect(page.getByRole("button", { name: `Preview ${b}`, exact: true })).toHaveCount(1)
       await expect(page.getByRole("button", { name: `Preview ${a}`, exact: true })).toHaveCount(0)

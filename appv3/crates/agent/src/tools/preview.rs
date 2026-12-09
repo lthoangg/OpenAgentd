@@ -1,4 +1,4 @@
-//! `browser` — open a page in the user's Preview tab, read its console, and
+//! `preview` — open a page in the user's Preview tab, read its console, and
 //! drive it (snapshot, click, fill, …).
 //!
 //! The tool starts (or reuses) the workspace's preview listener; the web UI
@@ -10,13 +10,13 @@
 //! The Preview tab is local only: a server on this computer or a workspace
 //! file. An address on another machine is refused ([`not_local`]); reading
 //! a public page is `web_fetch`'s job.
-//! What a call may say is checked in `browser_args`.
+//! What a call may say is checked in `preview_args`.
 
-use super::browser_args::{parse_args, plan_mode_refusal, Args, Target, DEFAULT_LIMIT, MAX_LIMIT, MAX_WAIT_MS};
-use super::browser_view::{
+use super::invalid_args;
+use super::preview_args::{parse_args, plan_mode_refusal, Args, Target, DEFAULT_LIMIT, MAX_LIMIT, MAX_WAIT_MS};
+use super::preview_view::{
     bare_path, device_size, navigated_path, page_view, returns_page_content, size_phrase, sized_target, step_text, with_view, AFTER_ACTION_WAIT, SHOWS_PAGE_AFTER, UNTRUSTED_NOTE,
 };
-use super::invalid_args;
 use appv3_preview::agent::AgentError;
 use appv3_preview::{global, parse_url_target, resolve_workspace_file, static_backend, url_path, Backend, Entry, TargetError};
 use appv3_tools::{Tool, ToolContext, ToolError, ToolOutput, ToolResult};
@@ -27,7 +27,7 @@ use std::path::Path;
 use std::sync::{Arc, LazyLock, Mutex};
 use std::time::Duration;
 
-pub const BROWSER_TOOL: &str = "browser";
+pub const PREVIEW_TOOL: &str = "preview";
 const MAX_OUTPUT_CHARS: usize = 8000;
 /// Snapshots and element details are larger than console output.
 const MAX_PAGE_OUTPUT_CHARS: usize = 16000;
@@ -68,7 +68,7 @@ impl Drop for Opening {
     }
 }
 
-pub struct BrowserTool;
+pub struct PreviewTool;
 
 /// Who holds the pages this call opens or uses: its session, in the form
 /// session deletion uses (no session, as in tests: one shared holder).
@@ -89,7 +89,7 @@ fn follow_lapsed_pages() {
 }
 
 fn workspace(ctx: &ToolContext) -> Result<String, ToolError> {
-    let ws = ctx.workspace.clone().filter(|w| !w.is_empty()).ok_or_else(|| ToolError::exec("The browser needs a workspace."))?;
+    let ws = ctx.workspace.clone().filter(|w| !w.is_empty()).ok_or_else(|| ToolError::exec("The preview tool needs a workspace."))?;
     crate::manager::validate_workspace(&ws, true).map_err(ToolError::exec)
 }
 
@@ -106,12 +106,12 @@ fn matches(entry: &Entry, target: &Target, ws: &str) -> Result<bool, ToolError> 
     })
 }
 
-/// Why an address the browser does not open is refused: one on another
+/// Why an address the preview tool does not open is refused: one on another
 /// machine gets where to go instead.
 fn not_local(e: TargetError) -> ToolError {
     match e {
         TargetError::NotLocal(host) => ToolError::exec(format!(
-            "The browser only opens pages on this computer: a local server (localhost, 127.0.0.1, ::1) or a workspace HTML file (path), not {host}. To read a public page, use web_fetch."
+            "The preview tool only opens pages on this computer: a local server (localhost, 127.0.0.1, ::1) or a workspace HTML file (path), not {host}. To read a public page, use web_fetch."
         )),
         other => ToolError::exec(other.to_string()),
     }
@@ -156,7 +156,7 @@ async fn open(ctx: &ToolContext, ws: &str, target: Target, device: Option<&'stat
     crate::broadcaster::publish(AGENT_PAGES_EVENT, json!({"workspace": ws, "preview_id": info.id}));
     let errors = entry.map(|e| e.console_error_count()).unwrap_or(0);
     let text = format!(
-        "Opening {shown}{} in the user's Preview tab (served at {}{path}). Console errors captured so far: {errors}. The console is recorded only while the page is loaded; call browser with action 'logs' after it loads.",
+        "Opening {shown}{} in the user's Preview tab (served at {}{path}). Console errors captured so far: {errors}. The console is recorded only while the page is loaded; call preview with action 'logs' after it loads.",
         size_phrase(device, orientation),
         info.origin
     );
@@ -178,7 +178,7 @@ fn logs(ws: &str, target: Option<Target>, errors_only: bool, limit: usize, clear
     }
     if entries.is_empty() {
         return Ok(ToolOutput::text(
-            "No page is open in the browser for this workspace. Call browser with action 'open' first; the console is recorded only while the user has the page open in the Preview tab.",
+            "No page is open in the Preview tab for this workspace. call preview with action 'open' first; the console is recorded only while the user has the page open in the Preview tab.",
         ));
     }
     let path_filter = match &target {
@@ -213,9 +213,9 @@ fn logs(ws: &str, target: Option<Target>, errors_only: bool, limit: usize, clear
 }
 
 #[async_trait]
-impl Tool for BrowserTool {
+impl Tool for PreviewTool {
     fn name(&self) -> &str {
-        BROWSER_TOOL
+        PREVIEW_TOOL
     }
 
     fn definition(&self) -> Value {
@@ -235,8 +235,8 @@ impl Tool for BrowserTool {
         json!({
             "type": "function",
             "function": {
-                "name": BROWSER_TOOL,
-                "description": "Use a page on this computer in the user's Preview tab, to check a web UI you built or changed. It opens only local addresses; to read a public page, use web_fetch.\nOpen: url (a server on this computer: localhost, 127.0.0.1, ::1) or path (a workspace HTML file). Returns the loaded page's snapshot.\nRead: 'snapshot' outlines the page with refs (e1, e2, …) on controls; 'inspect' gives an element's selector, source file, styles, and HTML; 'logs' gives console output, newest first.\nAct: 'click', 'fill' (value), 'press' (key), 'scroll' take a ref or a CSS selector; 'navigate' takes to (a path, back, forward, reload); 'wait' waits for text or a selector (gone=true: to disappear). click, fill, press and navigate return the new snapshot; older refs go stale. For several actions in one step, call browser from script.\n'close' when done (no url or path: all your pages); unused pages close after 15 minutes. No screenshots. Ask before submitting a form that changes real data.",
+                "name": PREVIEW_TOOL,
+                "description": "Use a page on this computer in the user's Preview tab, to check a web UI you built or changed. It opens only local addresses; to read a public page, use web_fetch.\nOpen: url (a server on this computer: localhost, 127.0.0.1, ::1) or path (a workspace HTML file). Returns the loaded page's snapshot.\nRead: 'snapshot' outlines the page with refs (e1, e2, …) on controls; 'inspect' gives an element's selector, source file, styles, and HTML; 'logs' gives console output, newest first.\nAct: 'click', 'fill' (value), 'press' (key), 'scroll' take a ref or a CSS selector; 'navigate' takes to (a path, back, forward, reload); 'wait' waits for text or a selector (gone=true: to disappear). click, fill, press and navigate return the new snapshot; older refs go stale. For several actions in one step, call preview from script.\n'close' when done (no url or path: all your pages); unused pages close after 15 minutes. No screenshots. Ask before submitting a form that changes real data.",
                 "parameters": {
                     "type": "object",
                     "properties": properties,
@@ -253,7 +253,7 @@ impl Tool for BrowserTool {
 
 /// [`Tool::run`] with the page-connect wait as a parameter (tests shorten it).
 pub(super) async fn run_with(ctx: &ToolContext, args: Value, connect_wait: Duration) -> ToolResult {
-    let parsed = parse_args(&args).map_err(|e| invalid_args(BROWSER_TOOL, &e))?;
+    let parsed = parse_args(&args).map_err(|e| invalid_args(PREVIEW_TOOL, &e))?;
     follow_lapsed_pages();
     let plan_mode = ctx.metadata.lock().unwrap().get("interaction_mode").and_then(Value::as_str) == Some("plan");
     if let Some(refusal) = plan_mode.then(|| plan_mode_refusal(&parsed)).flatten() {
@@ -267,7 +267,7 @@ pub(super) async fn run_with(ctx: &ToolContext, args: Value, connect_wait: Durat
         }
         Args::Logs { target, errors_only, limit, clear } => logs(&ws, target, errors_only, limit, clear),
         Args::Page { target, command, timeout } => page(ctx, &ws, target, command, timeout, connect_wait).await,
-        Args::Close(target) => super::browser_close::close(ctx, &ws, target),
+        Args::Close(target) => super::preview_close::close(ctx, &ws, target),
     }
 }
 
@@ -316,7 +316,7 @@ async fn pick_page(ws: &str, holder: &str, target: Option<&Target>, connect_wait
         entries = matching(ws, target)?;
     }
     if entries.is_empty() {
-        return Err(ToolError::exec("No page is open in the browser for this workspace. Call browser with action 'open' first."));
+        return Err(ToolError::exec("No page is open in the Preview tab for this workspace. call preview with action 'open' first."));
     }
     // A page the agent closed, or left unused until it lapsed, is loaded
     // nowhere now: ask for it again rather than wait for nothing.
@@ -385,7 +385,7 @@ fn why_not_connected(entries: &[Arc<Entry>], waited: Duration, desktop: bool, fo
     } else {
         "This server runs without the OpenAgentd desktop app, so only an open OpenAgentd window or the Preview tab loads it."
     };
-    format!("The page did not connect within {secs} s. {loader} Check that {shown} answers (browser action 'logs' shows its console), then retry; opening it again does not help while the page cannot load.")
+    format!("The page did not connect within {secs} s. {loader} Check that {shown} answers (preview action 'logs' shows its console), then retry; opening it again does not help while the page cannot load.")
 }
 
 fn cap(mut text: String, max: usize) -> String {
@@ -425,7 +425,7 @@ async fn page(ctx: &ToolContext, ws: &str, target: Option<Target>, command: Valu
 
 #[cfg(test)]
 pub(super) mod tests {
-    use super::super::browser_view::UNTRUSTED_NOTE;
+    use super::super::preview_view::UNTRUSTED_NOTE;
     use super::*;
     use appv3_preview::console::ConsoleEntry;
 
@@ -451,6 +451,16 @@ pub(super) mod tests {
 
     pub(in crate::tools) fn ctx_as(ws: &Path, session: &str) -> ToolContext {
         ToolContext { session_id: Some(session.into()), ..ctx(ws) }
+    }
+
+    /// Sessions from before the rename call the tool `browser`, with the
+    /// same arguments: those calls run `preview`.
+    #[test]
+    fn a_call_by_the_former_name_runs_preview() {
+        let mut set = appv3_tools::ToolSet::new();
+        set.add(Arc::new(PreviewTool));
+        assert_eq!(appv3_tools::resolve_tool_alias(&set, "browser", r#"{"action": "open", "url": "http://localhost:3000"}"#).as_deref(), Some(PREVIEW_TOOL));
+        assert_eq!(appv3_tools::resolve_tool_alias(&set, "browser", r#"{"action": "snapshot"}"#).as_deref(), Some(PREVIEW_TOOL));
     }
 
     #[tokio::test]
@@ -497,7 +507,7 @@ pub(super) mod tests {
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(dir.path().join("a.html"), "<html></html>").unwrap();
         let c = ctx_as(dir.path(), "deleted-session");
-        text(BrowserTool.run(&c, json!({"action": "open", "path": "a.html"})).await);
+        text(PreviewTool.run(&c, json!({"action": "open", "path": "a.html"})).await);
         let entry = global().list(Some(&workspace_of(dir.path()))).pop().unwrap();
         let mut feed = crate::broadcaster::broadcaster().tap(AGENT_PAGES_EVENT);
 
@@ -511,7 +521,7 @@ pub(super) mod tests {
     async fn a_lapsed_page_is_announced_to_the_windows() {
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(dir.path().join("a.html"), "<html></html>").unwrap();
-        text(BrowserTool.run(&ctx_as(dir.path(), "lapsed"), json!({"action": "open", "path": "a.html"})).await);
+        text(PreviewTool.run(&ctx_as(dir.path(), "lapsed"), json!({"action": "open", "path": "a.html"})).await);
         let entry = global().list(Some(&workspace_of(dir.path()))).pop().unwrap();
         let mut feed = crate::broadcaster::broadcaster().tap(AGENT_PAGES_EVENT);
         // What the server's sweep does with a page whose last hold lapsed.
@@ -527,9 +537,9 @@ pub(super) mod tests {
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(dir.path().join("a.html"), "<html></html>").unwrap();
         let c = ctx_as(dir.path(), "reopen");
-        text(BrowserTool.run(&c, json!({"action": "open", "path": "a.html"})).await);
+        text(PreviewTool.run(&c, json!({"action": "open", "path": "a.html"})).await);
         let entry = global().list(Some(&workspace_of(dir.path()))).pop().unwrap();
-        text(BrowserTool.run(&c, json!({"action": "close"})).await);
+        text(PreviewTool.run(&c, json!({"action": "close"})).await);
         // An app window loads the page only once it is told to.
         let mut feed = crate::broadcaster::broadcaster().tap(AGENT_PAGES_EVENT);
         let window = {
@@ -555,7 +565,7 @@ pub(super) mod tests {
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(dir.path().join("page.html"), "<html></html>").unwrap();
         let c = ctx(dir.path());
-        let t = BrowserTool;
+        let t = PreviewTool;
         let err = t.run(&c, json!({"action": "snapshot"})).await.unwrap_err().to_string();
         assert!(err.contains("No page is open"), "{err}");
         text(t.run(&c, json!({"action": "open", "path": "page.html"})).await);
@@ -605,7 +615,7 @@ pub(super) mod tests {
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(dir.path().join("late.html"), "<html></html>").unwrap();
         let c = ctx(dir.path());
-        let t = BrowserTool;
+        let t = PreviewTool;
         text(t.run(&c, json!({"action": "open", "path": "late.html"})).await);
         let ws = crate::manager::validate_workspace(&dir.path().to_string_lossy(), true).unwrap();
         let entry = global().list(Some(&ws)).pop().unwrap();
@@ -633,7 +643,7 @@ pub(super) mod tests {
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(dir.path().join("none.html"), "<html></html>").unwrap();
         let c = ctx(dir.path());
-        let t = BrowserTool;
+        let t = PreviewTool;
         text(t.run(&c, json!({"action": "open", "path": "none.html"})).await);
         // An app window is open (it reads the global feed), yet the page never polls.
         let _window = crate::broadcaster::broadcaster().attach();
@@ -653,7 +663,7 @@ pub(super) mod tests {
         std::fs::write(dir.path().join("kept.html"), "<html></html>").unwrap();
         let c = ctx(dir.path());
         let mut announced = crate::broadcaster::broadcaster().tap(AGENT_PAGES_EVENT);
-        text(BrowserTool.run(&c, json!({"action": "open", "path": "./kept.html"})).await);
+        text(PreviewTool.run(&c, json!({"action": "open", "path": "./kept.html"})).await);
         let ws = crate::manager::validate_workspace(&dir.path().to_string_lossy(), true).unwrap();
         let entry = global().list(Some(&ws)).pop().unwrap();
         assert_eq!(entry.agent_page(), Some(json!({"kind": "file", "path": "kept.html"})));
@@ -677,7 +687,7 @@ pub(super) mod tests {
             async move { run_with(&c, json!({"action": "snapshot"}), Duration::from_secs(5)).await }
         });
         tokio::time::sleep(Duration::from_millis(100)).await;
-        text(BrowserTool.run(&c, json!({"action": "open", "path": "batch.html"})).await);
+        text(PreviewTool.run(&c, json!({"action": "open", "path": "batch.html"})).await);
         drop(opening);
         let entry = global().list(Some(&ws)).pop().unwrap();
         let (_stop, rx) = tokio::sync::watch::channel(false);
@@ -704,13 +714,13 @@ pub(super) mod tests {
                 }
             })
         };
-        text(BrowserTool.run(&c, json!({"action": "open", "path": "first.html"})).await);
+        text(PreviewTool.run(&c, json!({"action": "open", "path": "first.html"})).await);
         let first = global().list(Some(&ws)).pop().unwrap();
         let first_page = serve(first.clone(), "first");
         while !first.agent.connected() {
             tokio::task::yield_now().await;
         }
-        text(BrowserTool.run(&c, json!({"action": "open", "url": "http://localhost:59173"})).await);
+        text(PreviewTool.run(&c, json!({"action": "open", "url": "http://localhost:59173"})).await);
         let second = global().list(Some(&ws)).into_iter().find(|e| e.id != first.id).unwrap();
         // The page just opened is the one meant, though it has not loaded yet
         // and another page is polling.
@@ -722,8 +732,8 @@ pub(super) mod tests {
         let second_page = serve(second.clone(), "second");
         assert!(text(snapshot.await.unwrap()).contains("Page: second"));
         // A call that names a page goes there, and that page is then the latest.
-        assert!(text(BrowserTool.run(&c, json!({"action": "snapshot", "path": "first.html"})).await).contains("Page: first"));
-        assert!(text(BrowserTool.run(&c, json!({"action": "snapshot"})).await).contains("Page: first"));
+        assert!(text(PreviewTool.run(&c, json!({"action": "snapshot", "path": "first.html"})).await).contains("Page: first"));
+        assert!(text(PreviewTool.run(&c, json!({"action": "snapshot"})).await).contains("Page: first"));
         first_page.abort();
         second_page.abort();
         global().close(&first.id);
@@ -738,11 +748,11 @@ pub(super) mod tests {
         let c = ctx(dir.path());
         let ws = workspace_of(dir.path());
         for public in ["https://example.com", "example.com/docs", "http://192.168.1.20:3000/"] {
-            let err = BrowserTool.run(&c, json!({"action": "open", "url": public})).await.unwrap_err().to_string();
+            let err = PreviewTool.run(&c, json!({"action": "open", "url": public})).await.unwrap_err().to_string();
             assert!(err.contains("only opens pages on this computer") && err.contains("web_fetch"), "{public}: {err}");
         }
         assert!(global().list(Some(&ws)).is_empty(), "a refused address opens nothing");
-        let opened = text(BrowserTool.run(&c, json!({"action": "open", "url": "http://127.0.0.1:5173"})).await);
+        let opened = text(PreviewTool.run(&c, json!({"action": "open", "url": "http://127.0.0.1:5173"})).await);
         assert!(opened.starts_with("Opening http://127.0.0.1:5173/ in the user's Preview tab"), "{opened}");
         for e in global().list(Some(&ws)) {
             global().close(&e.id);
@@ -754,7 +764,7 @@ pub(super) mod tests {
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(dir.path().join("landing.html"), "<html></html>").unwrap();
         let c = ctx(dir.path());
-        let t = BrowserTool;
+        let t = PreviewTool;
         assert!(text(t.run(&c, json!({"action": "logs"})).await).starts_with("No page is open"));
         let opened = text(t.run(&c, json!({"action": "open", "path": "landing.html"})).await);
         assert!(opened.contains("Opening landing.html in the user's Preview tab"), "{opened}");

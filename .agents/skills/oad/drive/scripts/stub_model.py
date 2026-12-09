@@ -21,9 +21,9 @@ message:
 - a user message holding ``drive:script <code>``: one ``script`` tool call
   that runs that code, described as ``Drive script`` (only when the request
   offers a ``script`` tool)
-- a user message holding ``drive:browser <JSON arguments>``: one ``browser``
+- a user message holding ``drive:preview <JSON arguments>``: one ``preview``
   tool call with those arguments, e.g. ``{"action": "open", "path": "a.html"}``
-  (only when the request offers a ``browser`` tool)
+  (only when the request offers a ``preview`` tool)
 - a user message holding ``drive:plan <JSON arguments>``: one ``plan`` tool
   call with those arguments, e.g. ``{"action": "write", "content": "# T",
   "submit": true}`` (only when the request offers ``plan``)
@@ -93,11 +93,11 @@ from typing import Any
 
 MODEL = "stub"
 # A directive names the tool to call; the rest of its line is the tool's input.
-DIRECTIVE = re.compile(r"drive:(shell|script|browser|plan|read|team|mcp|ask_user)\s+(.+)")
+DIRECTIVE = re.compile(r"drive:(shell|script|preview|plan|read|team|mcp|ask_user)\s+(.+)")
 # A call of a tool the request does not offer: a removed one.
 RETIRED = re.compile(r"drive:retired\s+(\w+)\s+(\{.+)")
 # Directives whose input is the tool call's JSON arguments as written.
-JSON_DIRECTIVES = ("browser", "plan", "read", "team", "mcp", "ask_user")
+JSON_DIRECTIVES = ("preview", "plan", "read", "team", "mcp", "ask_user")
 # A 1x1 PNG, what the OpenAI Images stand-in returns.
 PNG_1X1 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
 LIMIT = re.compile(r"drive:limit\s+(\d+)")

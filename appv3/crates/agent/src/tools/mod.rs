@@ -1,12 +1,12 @@
 //! Session-bound tools: `ask_user`, `team`, the member tools, `skill` and `schedule`.
 
 pub mod ask_user;
-pub mod browser;
-mod browser_args;
-mod browser_close;
-mod browser_view;
 pub mod goal;
 pub mod plan;
+pub mod preview;
+mod preview_args;
+mod preview_close;
+mod preview_view;
 pub mod script;
 pub mod team;
 

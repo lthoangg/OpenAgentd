@@ -23,9 +23,9 @@ import { isMobileApp } from '@/lib/mobile-app'
 import { isAccountBridgeUrl } from '@/lib/app-backend'
 import { MOBILE_QUERY } from '@/hooks/use-mobile'
 
-/** A screen size the agent asks a page to be laid out at (`browser` open's `device`). */
+/** A screen size the agent asks a page to be laid out at (`preview` open's `device`). */
 export type AgentDevice = 'phone' | 'tablet' | 'desktop'
-/** Which way up the agent asks for its `device` (`browser` open's `orientation`); none: the device's own. */
+/** Which way up the agent asks for its `device` (`preview` open's `orientation`); none: the device's own. */
 export type AgentOrientation = 'portrait' | 'landscape'
 
 /** What a preview tab shows: a local dev server URL or a workspace file, at the agent's `device` size when it asked for one. */

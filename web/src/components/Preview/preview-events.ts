@@ -1,15 +1,15 @@
 /**
- * Asking the chat shell to open a preview tab from anywhere (the `browser`
+ * Asking the chat shell to open a preview tab from anywhere (the `preview`
  * tool card), and reading the tool call's target.
  */
 import type { AgentDevice, AgentOrientation, PreviewTarget } from '@/api/preview'
 
-export const BROWSER_TOOL = 'browser'
+export const PREVIEW_TOOL = 'preview'
 export const OPEN_PREVIEW_EVENT = 'oa:open-preview'
 
-/** Whether `name` is the `browser` tool. */
-export function isBrowserTool(name: string | undefined): boolean {
-  return name === BROWSER_TOOL
+/** Whether `name` is the `preview` tool. */
+export function isPreviewTool(name: string | undefined): boolean {
+  return name === PREVIEW_TOOL
 }
 
 export function requestOpenPreview(target: PreviewTarget): void {

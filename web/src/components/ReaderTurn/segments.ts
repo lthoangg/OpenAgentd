@@ -151,7 +151,7 @@ export const STEP_KIND: Record<string, StepKind> = {
   schedule: 'plans',
   ask_user: 'questions',
   team: 'delegations',
-  browser: 'previews',
+  preview: 'previews',
   mcp: 'mcpCalls',
   [UPDATE_GOAL_TOOL]: 'checks',
 }
@@ -201,7 +201,7 @@ export function workSummaryDetail(summary: WorkSummary): string {
     count(summary.questions, 'question'),
     count(summary.delegations, 'delegation'),
     count(summary.reports, 'report'),
-    count(summary.previews, 'browser action'),
+    count(summary.previews, 'page action'),
     count(summary.mcpCalls, 'connector call'),
     count(summary.checks, 'goal check'),
     summary.other ? `${summary.other} other` : '',

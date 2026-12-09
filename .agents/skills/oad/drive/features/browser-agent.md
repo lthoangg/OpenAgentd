@@ -1,6 +1,6 @@
-# The agent's browser: one call per step, screen sizes
+# The agent's preview tool: one call per step, screen sizes
 
-The `browser` tool answers `open` with the loaded page's snapshot, and
+The `preview` tool answers `open` with the loaded page's snapshot, and
 click, fill, press and navigate with the page afterwards. `open` takes
 `device` (phone, tablet, desktop) and `orientation` (portrait, landscape).
 Local pages only: a dev server on this computer or a workspace file.
@@ -22,7 +22,7 @@ Local pages only: a dev server on this computer or a workspace file.
 
 ## Driving it with Playwright
 
-- `drive:browser {...}` makes the stub call `browser` with those arguments.
+- `drive:preview {...}` makes the stub call `preview` with those arguments.
 - The page is the iframe titled `Preview page of <url>`; its tab's close
   button is `Close Preview <host:port>`. There is one Preview tab: a new
   page replaces the one it shows.

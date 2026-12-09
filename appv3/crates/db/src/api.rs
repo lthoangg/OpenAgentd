@@ -125,7 +125,7 @@ pub fn result_rides_inline(tool: &str, content: &str) -> bool {
         // "Started a new plan"), `GoalClaimCard`.
         "ask_user" | "plan" | "update_goal" => true,
         // `isPreviewOpenSuccess`: the Open link and auto-open.
-        "browser" => content.starts_with("Opening "),
+        "preview" => content.starts_with("Opening "),
         // A call refused because its server needs sign-in: Sign in at the call.
         "mcp" => {
             awaits_answer
@@ -648,7 +648,7 @@ mod tests {
     #[test]
     fn only_the_answers_a_card_reads_ride_with_the_call() {
         let inline = [
-            ("browser", "Opening src/a.html in the user's Preview tab (served at http://127.0.0.1:1/a.html)."),
+            ("preview", "Opening src/a.html in the user's Preview tab (served at http://127.0.0.1:1/a.html)."),
             ("mcp", crate::queries::questions::PLACEHOLDER_RESULT),
             // The transcript offers Sign in at a call refused for it.
             ("mcp", "Error: MCP server 'excalidraw' is not ready (needs sign-in: connect it in Settings \u{2192} Connectors)"),
@@ -672,8 +672,8 @@ mod tests {
             assert!(result_rides_inline(name, text), "{name}: {text}");
         }
         let fetched = [
-            ("browser", "Console for http://localhost:5173 (newest first, 0 of 4 entries):\n(no entries)"),
-            ("browser", "Error: No element matches [data-hero-video]."),
+            ("preview", "Console for http://localhost:5173 (newest first, 0 of 4 entries):\n(no entries)"),
+            ("preview", "Error: No element matches [data-hero-video]."),
             ("mcp", "1 tool (run one with action='call', server, tool and arguments):"),
             ("mcp", "The user applied the change. MCP server 'atlassian' saved."),
             ("mcp", "Error: MCP server 'docs' is not ready (failed to start): exit 1"),

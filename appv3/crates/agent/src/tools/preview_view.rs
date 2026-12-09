@@ -192,8 +192,8 @@ pub(super) fn navigated_path(text: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::super::browser::tests::{ctx, fake_page, text, workspace_of};
-    use super::super::browser::{run_with, BrowserTool};
+    use super::super::preview::tests::{ctx, fake_page, text, workspace_of};
+    use super::super::preview::{run_with, PreviewTool};
     use super::*;
     use appv3_preview::{global, static_backend};
     use appv3_tools::Tool;
@@ -293,7 +293,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(dir.path().join("form.html"), "<html></html>").unwrap();
         let c = ctx(dir.path());
-        text(BrowserTool.run(&c, json!({"action": "open", "path": "form.html"})).await);
+        text(PreviewTool.run(&c, json!({"action": "open", "path": "form.html"})).await);
         let entry = global().list(Some(&workspace_of(dir.path()))).pop().unwrap();
         // The page is still leaving for /done the first time it is asked.
         let early = Arc::new(Mutex::new(true));
@@ -308,15 +308,15 @@ mod tests {
         while !entry.agent.connected() {
             tokio::task::yield_now().await;
         }
-        let click = text(BrowserTool.run(&c, json!({"action": "click", "ref": "e1"})).await);
+        let click = text(PreviewTool.run(&c, json!({"action": "click", "ref": "e1"})).await);
         assert!(click.starts_with("Clicked <button> \"Save\".") && click.contains("Page: /done\n[e1] button \"Save\""), "{click}");
-        let nav = text(BrowserTool.run(&c, json!({"action": "navigate", "to": "/done?x=1"})).await);
+        let nav = text(PreviewTool.run(&c, json!({"action": "navigate", "to": "/done?x=1"})).await);
         assert!(nav.contains("Page: /done"), "{nav}");
         assert!(seen.lock().unwrap().iter().any(|c| c == &json!({"action": "snapshot", "settle": true, "path": "/done"})), "navigate waits for the new path");
         // Scrolling changes nothing worth a new outline.
-        assert_eq!(text(BrowserTool.run(&c, json!({"action": "scroll"})).await), "Scrolled to 0px.");
+        assert_eq!(text(PreviewTool.run(&c, json!({"action": "scroll"})).await), "Scrolled to 0px.");
         // A stale ref comes back with the page as it is now.
-        let err = BrowserTool.run(&c, json!({"action": "inspect", "ref": "e9"})).await.unwrap_err().to_string();
+        let err = PreviewTool.run(&c, json!({"action": "inspect", "ref": "e9"})).await.unwrap_err().to_string();
         assert!(err.contains("take a new snapshot") && err.contains("Page: /done"), "{err}");
         page.abort();
         global().close(&entry.id);

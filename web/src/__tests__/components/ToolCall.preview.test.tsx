@@ -19,18 +19,18 @@ function header(title: string): HTMLElement | undefined {
   return Array.from(document.querySelectorAll<HTMLElement>('[data-tool-label]')).find((node) => node.getAttribute('data-tool-label') === title)
 }
 
-describe('browser tool card', () => {
+describe('preview tool card', () => {
   it('names the page or the console it reads', () => {
-    render(<ToolCall name="browser" args={JSON.stringify({ action: 'open', url: 'http://localhost:5173/pricing' })} />)
-    expect(header('browser: localhost:5173/pricing')).toBeTruthy()
+    render(<ToolCall name="preview" args={JSON.stringify({ action: 'open', url: 'http://localhost:5173/pricing' })} />)
+    expect(header('preview: localhost:5173/pricing')).toBeTruthy()
     cleanup()
-    render(<ToolCall name="browser" args={JSON.stringify({ action: 'logs', level: 'error' })} />)
-    expect(header('browser: Console errors')).toBeTruthy()
+    render(<ToolCall name="preview" args={JSON.stringify({ action: 'logs', level: 'error' })} />)
+    expect(header('preview: Console errors')).toBeTruthy()
   })
 
   it('offers Open in Preview on a finished open, in words', () => {
-    render(<ToolCall name="browser" args={JSON.stringify({ action: 'open', url: 'http://localhost:5173/pricing' })} done result={OPENED} />)
-    expect(header('browser: localhost:5173/pricing')).toBeTruthy()
+    render(<ToolCall name="preview" args={JSON.stringify({ action: 'open', url: 'http://localhost:5173/pricing' })} done result={OPENED} />)
+    expect(header('preview: localhost:5173/pricing')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Open in Preview' })).toBeTruthy()
     // It has words, so no icon (design/redesign.md → Icons).
     expect(screen.getByRole('button', { name: 'Open in Preview' }).querySelector('svg')).toBeNull()
@@ -47,8 +47,8 @@ describe('browser tool card', () => {
       [{ action: 'scroll', to: 'bottom' }, 'Scroll to bottom'],
     ]
     for (const [args, label] of cases) {
-      render(<ToolCall name="browser" args={JSON.stringify(args)} done result="Clicked <button>. Page is now /." />)
-      expect(header(`browser: ${label}`)).toBeTruthy()
+      render(<ToolCall name="preview" args={JSON.stringify(args)} done result="Clicked <button>. Page is now /." />)
+      expect(header(`preview: ${label}`)).toBeTruthy()
       expect(screen.queryByRole('button', { name: 'Open in Preview' })).toBeNull()
       cleanup()
     }
@@ -59,18 +59,18 @@ describe('browser tool card', () => {
     const listener = (event: Event) => seen.push((event as CustomEvent).detail)
     window.addEventListener(OPEN_PREVIEW_EVENT, listener)
     const args = JSON.stringify({ action: 'open', url: 'http://localhost:5173/pricing' })
-    const { rerender } = render(<ToolCall name="browser" args={args} />)
+    const { rerender } = render(<ToolCall name="preview" args={args} />)
     expect(screen.queryByRole('button', { name: 'Open in Preview' })).toBeNull()
-    rerender(<ToolCall name="browser" args={args} done result="The browser needs a workspace." />)
+    rerender(<ToolCall name="preview" args={args} done result="The preview tool needs a workspace." />)
     expect(screen.queryByRole('button', { name: 'Open in Preview' })).toBeNull()
-    rerender(<ToolCall name="browser" args={args} done result={OPENED} />)
+    rerender(<ToolCall name="preview" args={args} done result={OPENED} />)
     fireEvent.click(screen.getByRole('button', { name: 'Open in Preview' }))
     window.removeEventListener(OPEN_PREVIEW_EVENT, listener)
     expect(seen).toEqual([{ kind: 'url', url: 'http://localhost:5173/pricing' }])
   })
 })
 
-describe('browser tool targets', () => {
+describe('preview tool targets', () => {
   it('reads open calls only', () => {
     expect(previewTargetFromArgs(JSON.stringify({ action: 'open', path: './designs/a.html' }))).toEqual({ kind: 'file', path: 'designs/a.html' })
     expect(previewTargetFromArgs(JSON.stringify({ action: 'open', path: 'a.html', device: 'Phone' }))).toEqual({ kind: 'file', path: 'a.html', device: 'phone' })
@@ -90,7 +90,7 @@ function previewBlock(id: string, overrides: Partial<ContentBlock> = {}): Conten
     id,
     type: 'tool',
     content: '',
-    toolName: 'browser',
+    toolName: 'preview',
     toolCallId: id,
     toolArgs: JSON.stringify({ action: 'open', url: 'http://localhost:5173/' }),
     toolDone: true,
@@ -144,9 +144,9 @@ describe('usePreviewToolAutoOpen', () => {
     }
   })
 
-  it('selects finished browser calls only, not the former preview name', () => {
+  it('selects finished preview calls only, not the former browser name', () => {
     const calls = selectFinishedPreviewCalls({
-      agentStreams: { a: { currentBlocks: [previewBlock('x'), previewBlock('y', { toolDone: false }), previewBlock('z', { toolName: 'shell' }), previewBlock('old', { toolName: 'preview' })] } },
+      agentStreams: { a: { currentBlocks: [previewBlock('x'), previewBlock('y', { toolDone: false }), previewBlock('z', { toolName: 'shell' }), previewBlock('old', { toolName: 'browser' })] } },
     })
     expect(calls.map((b) => b.id)).toEqual(['x'])
     expect(selectFinishedPreviewCalls({})).toEqual([])

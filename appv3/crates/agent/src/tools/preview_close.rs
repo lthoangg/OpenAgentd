@@ -1,8 +1,8 @@
-//! `browser` `close`: a session lets go of its pages, and says what became
+//! `preview` `close`: a session lets go of its pages, and says what became
 //! of each one. A page closes only when nobody else holds it.
 
-use super::browser::{announce, describe, holder, matching};
-use super::browser_args::Target;
+use super::preview::{announce, describe, holder, matching};
+use super::preview_args::Target;
 use appv3_preview::{Entry, Release};
 use appv3_tools::{ToolContext, ToolOutput, ToolResult};
 use serde_json::Value;
@@ -51,8 +51,8 @@ fn target_name(target: &Value) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::super::browser::tests::{announced, ctx_as, text, workspace_of};
-    use super::super::browser::{BrowserTool, AGENT_PAGES_EVENT};
+    use super::super::preview::tests::{announced, ctx_as, text, workspace_of};
+    use super::super::preview::{PreviewTool, AGENT_PAGES_EVENT};
     use appv3_preview::global;
     use appv3_tools::Tool;
     use serde_json::json;
@@ -62,16 +62,16 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(dir.path().join("a.html"), "<html></html>").unwrap();
         let c = ctx_as(dir.path(), "close-one");
-        text(BrowserTool.run(&c, json!({"action": "open", "path": "a.html"})).await);
+        text(PreviewTool.run(&c, json!({"action": "open", "path": "a.html"})).await);
         let entry = global().list(Some(&workspace_of(dir.path()))).pop().unwrap();
         let mut feed = crate::broadcaster::broadcaster().tap(AGENT_PAGES_EVENT);
 
-        let out = text(BrowserTool.run(&c, json!({"action": "close", "path": "a.html"})).await);
+        let out = text(PreviewTool.run(&c, json!({"action": "close", "path": "a.html"})).await);
         assert_eq!(out, "Closed a.html: it no longer runs out of sight. If the user has it open in the Preview tab, it stays there.");
         assert_eq!(entry.agent_page(), None);
         assert!(announced(&mut feed, &entry.id), "app windows drop their copy");
 
-        let again = text(BrowserTool.run(&c, json!({"action": "close", "path": "a.html"})).await);
+        let again = text(PreviewTool.run(&c, json!({"action": "close", "path": "a.html"})).await);
         assert_eq!(again, "This session has no page open at a.html.");
         global().close(&entry.id);
     }
@@ -81,13 +81,13 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(dir.path().join("a.html"), "<html></html>").unwrap();
         let c = ctx_as(dir.path(), "close-all");
-        assert_eq!(text(BrowserTool.run(&c, json!({"action": "close"})).await), "This session has no page open.");
-        text(BrowserTool.run(&c, json!({"action": "open", "path": "a.html"})).await);
-        text(BrowserTool.run(&c, json!({"action": "open", "url": "http://localhost:59174/app"})).await);
+        assert_eq!(text(PreviewTool.run(&c, json!({"action": "close"})).await), "This session has no page open.");
+        text(PreviewTool.run(&c, json!({"action": "open", "path": "a.html"})).await);
+        text(PreviewTool.run(&c, json!({"action": "open", "url": "http://localhost:59174/app"})).await);
         let entries = global().list(Some(&workspace_of(dir.path())));
         assert_eq!(entries.len(), 2);
 
-        let out = text(BrowserTool.run(&c, json!({"action": "close"})).await);
+        let out = text(PreviewTool.run(&c, json!({"action": "close"})).await);
         assert!(out.starts_with("Closed 2 pages: ") && out.contains("a.html") && out.contains("http://localhost:59174/app"), "{out}");
         assert!(entries.iter().all(|e| e.agent_page().is_none()));
         for e in entries {
@@ -100,11 +100,11 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(dir.path().join("a.html"), "<html></html>").unwrap();
         let (mine, theirs) = (ctx_as(dir.path(), "close-mine"), ctx_as(dir.path(), "close-theirs"));
-        text(BrowserTool.run(&mine, json!({"action": "open", "path": "a.html"})).await);
-        text(BrowserTool.run(&theirs, json!({"action": "open", "path": "a.html"})).await);
+        text(PreviewTool.run(&mine, json!({"action": "open", "path": "a.html"})).await);
+        text(PreviewTool.run(&theirs, json!({"action": "open", "path": "a.html"})).await);
         let entry = global().list(Some(&workspace_of(dir.path()))).pop().unwrap();
 
-        let out = text(BrowserTool.run(&mine, json!({"action": "close", "path": "a.html"})).await);
+        let out = text(PreviewTool.run(&mine, json!({"action": "close", "path": "a.html"})).await);
         assert_eq!(out, "Closed a.html for this session. Another session still uses it, so it stays loaded.");
         assert!(entry.agent_page().is_some());
         assert!(entry.held_by("close-theirs") && !entry.held_by("close-mine"));

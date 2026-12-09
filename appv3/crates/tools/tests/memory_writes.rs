@@ -1,10 +1,13 @@
-//! `patch` on memory pages checks what each session will be shown: a
-//! pinned page past its limit is refused instead of being cut later.
+//! Agent writes to memory pages, by `memory` or by `patch`, are checked
+//! against what each session will be shown: a pinned page past its limit
+//! is refused instead of being cut later.
 
+use appv3_tools::memory::MemoryTool;
 use appv3_tools::patch::apply_patch;
-use appv3_tools::WorkspacePaths;
+use appv3_tools::{Tool, ToolContext, ToolOutput, WorkspacePaths};
+use serde_json::json;
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 
 /// The memory root of a throw-away config dir (never the user's).
 fn memory_root() -> &'static Path {
@@ -58,4 +61,42 @@ fn files_outside_memory_have_no_limit() {
     let long = "x".repeat(5000);
     let (out, _) = apply_patch(&WorkspacePaths::new(ws.path(), None), &format!("*** Begin Patch\n*** Add File: preferences.md\n+{long}\n*** End Patch")).unwrap();
     assert!(!out.contains("Memory"), "{out}");
+}
+
+async fn memory(call_id: &str, args: serde_json::Value) -> Result<String, String> {
+    let ws = tempfile::tempdir().unwrap();
+    let ctx = ToolContext {
+        session_id: None,
+        agent_name: "t".into(),
+        tool_call_id: call_id.into(),
+        paths: Arc::new(WorkspacePaths::new(ws.path(), None)),
+        workspace: None,
+        output: None,
+        metadata: Default::default(),
+        messages: None,
+    };
+    match MemoryTool.run(&ctx, args).await {
+        Ok(ToolOutput::Text(t)) => Ok(t),
+        Ok(other) => panic!("unexpected output {other:?}"),
+        Err(e) => Err(e.to_string()),
+    }
+}
+
+/// One call saves a fact without the page being read first, and the
+/// result says how much of the pinned page's room is used.
+#[tokio::test]
+async fn the_memory_tool_saves_replaces_and_forgets_in_one_call_each() {
+    let user = memory_root().join("user.md");
+    let out = memory("m1", json!({"action": "save", "page": "user.md", "text": "- Shell: fish on Linux."})).await.unwrap();
+    assert!(out.starts_with("Saved to user.md (") && out.ends_with(" / 1,000 chars)."), "{out}");
+    let out = memory("m2", json!({"page": "user.md", "text": "- Shell: zsh on macOS.", "replaces": "- Shell: fish on Linux."})).await.unwrap();
+    assert!(out.starts_with("Saved to user.md"), "{out}");
+    assert!(std::fs::read_to_string(&user).unwrap().contains("- Shell: zsh on macOS.\n"));
+    assert_eq!(memory("m3", json!({"action": "forget", "page": "user.md", "text": "zsh"})).await.unwrap(), "Removed from user.md.");
+    assert!(!std::fs::read_to_string(&user).unwrap().contains("Shell"));
+
+    let err = memory("m4", json!({"page": "user.md", "text": format!("- {}", "u".repeat(1000))})).await.unwrap_err();
+    assert!(err.starts_with(appv3_memory::REFUSAL_PREFIX), "{err}");
+    let err = memory("m5", json!({"action": "rewrite", "page": "projects/x.md"})).await.unwrap_err();
+    assert!(err.contains("content"), "{err}");
 }

@@ -10,6 +10,7 @@ pub mod args;
 pub mod ignores;
 pub mod jobs;
 pub mod lsp;
+pub mod memory;
 pub mod patch;
 pub mod paths;
 pub mod read;

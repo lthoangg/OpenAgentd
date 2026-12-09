@@ -123,6 +123,8 @@ export interface WorkSummary {
   reports: number
   previews: number
   mcpCalls: number
+  /** Saves to and removals from the user's memory (`memory`). */
+  memories: number
   /** Goal completion claims the check did not accept. */
   checks: number
   /** Tools no group knows, e.g. a plugin's or an MCP server's own. */
@@ -148,6 +150,7 @@ export const STEP_KIND: Record<string, StepKind> = {
   team: 'delegations',
   preview: 'previews',
   mcp: 'mcpCalls',
+  memory: 'memories',
   [UPDATE_GOAL_TOOL]: 'checks',
 }
 
@@ -170,7 +173,7 @@ function stepKind(block: ContentBlock): StepKind {
 export function summarizeWork(blocks: readonly ContentBlock[]): WorkSummary {
   const summary: WorkSummary = {
     reads: 0, searches: 0, fetches: 0, commands: 0, scripts: 0, edits: 0, plans: 0, questions: 0, delegations: 0,
-    reports: 0, previews: 0, mcpCalls: 0, checks: 0, other: 0, thought: false,
+    reports: 0, previews: 0, mcpCalls: 0, memories: 0, checks: 0, other: 0, thought: false,
   }
   for (const block of blocks) {
     if (block.type === 'thinking' && block.content.trim()) summary.thought = true
@@ -198,6 +201,7 @@ export function workSummaryDetail(summary: WorkSummary): string {
     count(summary.reports, 'report'),
     count(summary.previews, 'page action'),
     count(summary.mcpCalls, 'connector call'),
+    count(summary.memories, 'memory update'),
     count(summary.checks, 'goal check'),
     summary.other ? `${summary.other} other` : '',
   ].filter(Boolean).join(', ')

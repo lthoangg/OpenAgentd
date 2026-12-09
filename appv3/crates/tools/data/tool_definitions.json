@@ -574,5 +574,48 @@
         "required": []
       }
     }
+  },
+  "memory": {
+    "type": "function",
+    "function": {
+      "name": "memory",
+      "description": "Save to or remove from your persistent memory: the pages in the `<openagentd_memory>` note, saved under `<global_root>`. One call; no read first. 'save' adds `text` to `page` (created if missing), or with `replaces` puts it in place of that exact fragment of the page. 'forget' removes the line holding `text`; without `text` it deletes the page. 'rewrite' replaces the whole page with `content`, to merge or reorganize it. A save that would push `preferences.md` past 1,500 characters or `user.md` past 1,000 is refused: merge lines and save again.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "description": "'save' (default), 'forget' or 'rewrite'.",
+            "enum": [
+              "save",
+              "forget",
+              "rewrite"
+            ],
+            "type": "string"
+          },
+          "page": {
+            "description": "The page under the memory root: 'preferences.md' (the user's standing directives), 'user.md' (facts about the user), or a topic page such as 'projects/<name>.md'.",
+            "type": "string"
+          },
+          "text": {
+            "default": null,
+            "description": "[save] The line(s) to add, as Markdown bullets ('- Use Bun, not npm.'). [forget] A fragment of the line to remove.",
+            "type": "string"
+          },
+          "replaces": {
+            "default": null,
+            "description": "[save] An exact fragment of the page that `text` replaces; it must match once. Use it when a fact changed.",
+            "type": "string"
+          },
+          "content": {
+            "default": null,
+            "description": "[rewrite] The whole page, starting with a `# Title` line and a one-line summary.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "page"
+        ]
+      }
+    }
   }
 }

@@ -91,6 +91,10 @@ fn memory_tool_attrs(ctx: &RunContext, tc: &ToolCall) -> Vec<(&'static str, Valu
     };
     let (op, pages): (&str, Vec<String>) = match tc.function.name.as_str() {
         "read" => ("read", args.get("path").and_then(Value::as_str).and_then(|p| appv3_memory::page_of(&resolve(p))).into_iter().collect()),
+        "memory" => {
+            let root = appv3_memory::global_memory_root();
+            ("write", args.get("page").and_then(Value::as_str).map(|p| appv3_memory::edit::page_name(&root, p)).into_iter().collect())
+        }
         "patch" => {
             let text = args.get("patch_text").and_then(Value::as_str).unwrap_or("");
             let pages = text
@@ -812,6 +816,7 @@ mod tests {
         assert_eq!(attrs("patch", json!({"patch_text": patch})), (Some(json!("write")), Some(json!("projects/tv.md"))));
         assert_eq!(attrs("read", json!({"path": "src/main.rs"})), (None, None));
         assert_eq!(attrs("shell", json!({"command": format!("cat {user}")})), (None, None));
+        assert_eq!(attrs("memory", json!({"action": "save", "page": "preferences.md", "text": "- Use Bun."})), (Some(json!("write")), Some(json!("preferences.md"))));
 
         let s = hook.start_tool_span(&ctx, &ToolCall::new("c2", "patch", "{}"));
         hook.end_tool_span(&s, ToolOutcome::Ok(&format!("{} preferences.md would be 1,600 chars", appv3_memory::REFUSAL_PREFIX)));

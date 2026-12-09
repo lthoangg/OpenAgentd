@@ -9,6 +9,8 @@ use sha2::{Digest, Sha256};
 use std::path::{Component, Path, PathBuf};
 use std::sync::OnceLock;
 
+pub mod edit;
+
 pub const MAX_MEMORY_PAGE_BYTES: u64 = 256 * 1024;
 pub const MAX_TOTAL_CATALOG_CHARS: usize = 4000;
 pub const MAX_PREFERENCES_CHARS: usize = 1500;

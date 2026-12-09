@@ -208,6 +208,18 @@ function getToolDisplayInternal(name: string, parsed: Record<string, unknown>): 
     }
   }
 
+  // ── memory: what it does to which page; the open row shows the text ──
+  if (name === 'memory') {
+    const action = str(parsed, 'action') ?? 'save'
+    const page = str(parsed, 'page')
+    const body = action === 'rewrite' ? str(parsed, 'content') : str(parsed, 'text')
+    return {
+      header: <>{action}{page && <> <Arg>{page}</Arg></>}</>,
+      headerTitle: page ? `${action} ${page}` : action,
+      formattedArgs: body,
+    }
+  }
+
   // ── team: hand work to a copy of this agent, which may run in another workspace ──
   // A send without a ``target`` starts a copy of the sender (``fork``: with
   // a copy of its conversation); with one it messages that agent.

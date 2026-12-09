@@ -66,6 +66,7 @@ pub static TOOLS: &[ToolEntry] = &[
     ToolEntry { name: "shell", offer: Offer::Listed(|| Arc::new(appv3_tools::shell::ShellTool)) },
     ToolEntry { name: "web_search", offer: Offer::Listed(|| Arc::new(appv3_tools::web_search::WebSearchTool)) },
     ToolEntry { name: "web_fetch", offer: Offer::Listed(|| Arc::new(appv3_tools::web::WebFetchTool)) },
+    ToolEntry { name: "memory", offer: Offer::Listed(|| Arc::new(appv3_tools::memory::MemoryTool)) },
     ToolEntry { name: "mcp", offer: Offer::Mcp },
     ToolEntry {
         name: "ask_human",
@@ -149,6 +150,6 @@ mod tests {
     /// list them, so the cached tools block is the one older releases sent.
     #[test]
     fn the_agent_holds_every_built_in_tool_in_a_fixed_order() {
-        assert_eq!(own_tool_names(), ["skill", "schedule", "script", "patch", "read", "shell", "web_fetch", "web_search"]);
+        assert_eq!(own_tool_names(), ["skill", "schedule", "script", "memory", "patch", "read", "shell", "web_fetch", "web_search"]);
     }
 }

@@ -155,6 +155,7 @@ describe('summarizeWork', () => {
       tool('s1', 'shell', {}, { toolResult: '[Failed — exit code 1]\nnope' }),
       patch('p1', ['*** Update File: a.ts', '@@', '-a', '+b']),
       tool('d1', 'team'),
+      tool('m1', 'memory'),
       report('rp1'),
       tool('x1', 'my_plugin_tool'),
       goalClaim('gc1', 'The check did not accept the claim: No output.\nThe goal stays active.'),
@@ -165,9 +166,9 @@ describe('summarizeWork', () => {
 
     expect(summary).toEqual({
       reads: 2, searches: 1, fetches: 1, commands: 1, scripts: 0, edits: 1, plans: 0, questions: 0, delegations: 1,
-      reports: 1, previews: 0, mcpCalls: 0, checks: 1, other: 1, thought: true,
+      reports: 1, previews: 0, mcpCalls: 0, memories: 1, checks: 1, other: 1, thought: true,
     })
-    expect(workSummaryDetail(summary)).toBe('2 reads, 1 search, 1 fetch, 1 command, 1 edit, 1 delegation, 1 report, 1 goal check, 1 other')
+    expect(workSummaryDetail(summary)).toBe('2 reads, 1 search, 1 fetch, 1 command, 1 edit, 1 delegation, 1 report, 1 memory update, 1 goal check, 1 other')
   })
 
   it('does not count failures; a failed step counts as its kind', () => {

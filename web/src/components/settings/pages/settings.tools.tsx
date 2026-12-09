@@ -20,7 +20,7 @@ import type { SettingsSection } from '@/stores/useSettingsStore'
 
 /** Each tool's group; a tool not named here goes under Other. */
 const GROUPS: { title: string; tools: string[] }[] = [
-  { title: 'Files', tools: ['read', 'patch'] },
+  { title: 'Files', tools: ['read', 'patch', 'memory'] },
   { title: 'Commands and web', tools: ['shell', 'script', 'web_search', 'web_fetch', 'preview'] },
   { title: 'Planning and teamwork', tools: ['plan', 'update_goal', 'team', 'schedule', 'ask_human'] },
   { title: 'Extensions', tools: ['skill', 'mcp'] },
@@ -31,6 +31,7 @@ const CONFIGURED_IN: Record<string, SettingsSection> = {
   web_search: 'web_search',
   skill: 'skills',
   mcp: 'connectors',
+  memory: 'memory',
 }
 
 export function groupTools(tools: ToolCatalogEntry[]): { title: string; tools: ToolCatalogEntry[] }[] {

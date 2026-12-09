@@ -58,7 +58,7 @@ import { useToolArguments, useToolResult } from './useToolResult'
 import { toolFileTargets } from './fileTargets'
 import { formatMetaDuration } from '@/components/ui/meta-row'
 import type { ToolCallState } from './types'
-import { isPlanSubmission, opensConfirmation } from '@/utils/tool-names'
+import { isAskHuman, isPlanSubmission, opensConfirmation } from '@/utils/tool-names'
 import { GoalClaimCard } from '../GoalClaimCard'
 import { UPDATE_GOAL_TOOL } from '@/lib/goal'
 import { lazySurface } from '@/lib/lazy-surface'
@@ -68,8 +68,6 @@ import { LoadFailed } from './LoadFailed'
 // kept out of the startup bundle and prefetched while the app is idle.
 const ScriptView = lazySurface(() => import('./ScriptView'), 'ScriptView')
 
-/** Matches ``app.agent.agent_loop.core.ASK_USER``. */
-const ASK_USER = 'ask_user'
 /** Matches ``appv3_agent::tools::plan::PLAN_TOOL``. */
 const PLAN_TOOL = 'plan'
 const TEAM_TOOL = 'team'
@@ -93,7 +91,7 @@ interface ToolCallProps {
   argsBytes?: number
   durationMs?: number
   startedAt?: number
-  /** Needed by ``ask_user`` to match the call against the open question. */
+  /** Needed by ``ask_human`` to match the call against the open question. */
   toolCallId?: string
 }
 
@@ -336,12 +334,12 @@ export const ToolCall = memo(function ToolCall({ name, args, done, liveOutput, r
       }))
   }
 
-  // ``ask_user`` owns its whole card — frame and label included, since
+  // ``ask_human`` owns its whole card — frame and label included, since
   // both track whether the question is still open. An unanswered question must
   // not be hidden behind a disclosure triangle, and once answered it is a
   // two-line summary with nothing to collapse. It also must not show the
   // persisted "waiting for the user" placeholder as a finished tool result.
-  if (name === ASK_USER || confirmationCard) {
+  if (isAskHuman(name) || confirmationCard) {
     return <AskUser toolCallId={toolCallId} args={args} result={result} />
   }
   // A plan submission is reviewed in the Plan tab; its card records the outcome.

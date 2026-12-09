@@ -109,7 +109,7 @@ export interface AgentStream {
   currentThinking: string
   /**
    * ``waiting_input`` mirrors the backend's ``waiting_input`` member state: the
-   * agent is suspended on an ``ask_user`` call. It is *live* (the turn
+   * agent is suspended on an ``ask_human`` call. It is *live* (the turn
    * has not ended) but not *working* (no tokens are coming), so spinners should
    * treat it as busy while progress indicators should not.
    */
@@ -374,7 +374,7 @@ export interface AgentStoreActions {
     reason: QuestionClosedReason | null,
   ) => void
   /**
-   * Mark the lead's turn live again after an answered ``ask_user``.
+   * Mark the lead's turn live again after an answered ``ask_human``.
    *
    * The resume carries no new user message, so without this the UI shows a
    * finished-looking turn until the first token of the restarted run.

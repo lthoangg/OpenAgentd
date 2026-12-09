@@ -188,7 +188,7 @@ impl PendingQuestion {
     pub fn answers_json(&self) -> Option<Value> {
         json_col(self.answers.as_deref())
     }
-    /// The suspension's kind (`payload.kind`); `None` for an `ask_user` question.
+    /// The suspension's kind (`payload.kind`); `None` for an `ask_human` question.
     pub fn kind(&self) -> Option<String> {
         json_col(Some(&self.payload)).and_then(|p| p.get("kind").and_then(|k| k.as_str()).map(String::from))
     }

@@ -1,5 +1,5 @@
 /**
- * On desktop too, the open ask_user question is pinned above the composer so
+ * On desktop too, the open ask_human question is pinned above the composer so
  * it cannot scroll away while the run waits on it (desktop mockup 6.1). The
  * transcript keeps "Answer below" where the question was asked.
  */

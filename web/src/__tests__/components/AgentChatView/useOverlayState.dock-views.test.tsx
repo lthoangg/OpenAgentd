@@ -192,7 +192,7 @@ describe('useOverlayState Plan view', () => {
     expect(result.current.workspacePanel).toBeNull()
   })
 
-  it('does not open the dock for an ask_user question', () => {
+  it('does not open the dock for an ask_human question', () => {
     const { result } = renderOverlay()
 
     act(() => useAgentStore.setState({ questionCard: questionCardOf({ ...planReview('q-1'), kind: undefined }) }))

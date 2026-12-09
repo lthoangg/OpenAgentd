@@ -2,7 +2,7 @@
  * PlanReviewCard — the card of a ``plan`` call with ``submit: true`` in the transcript.
  *
  * The card says how the review ended and opens the plan; it never decides the
- * review (Approve and Request changes live only in the Plan panel). Like the ``ask_user`` card it prefers the outcome recorded in the
+ * review (Approve and Request changes live only in the Plan panel). Like the ``ask_human`` card it prefers the outcome recorded in the
  * store, since the persisted result keeps the placeholder until the post-turn
  * reconcile, and falls back to the persisted sentence on a cold load.
  */

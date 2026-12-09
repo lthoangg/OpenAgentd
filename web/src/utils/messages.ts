@@ -150,7 +150,7 @@ function assistantBlocks(
   }
 
   // The model names the turn under the prompt even when the reply has no
-  // text (it ends on ``ask_user`` or a tool call), so it rides on the first
+  // text (it ends on ``ask_human`` or a tool call), so it rides on the first
   // block then.
   if (modelExtra && blocks.length > 0 && !blocks.some((b) => b.type === 'text')) {
     blocks[0].extra = { ...(blocks[0].extra ?? {}), ...modelExtra }

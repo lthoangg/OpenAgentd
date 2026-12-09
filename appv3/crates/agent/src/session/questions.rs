@@ -1,4 +1,4 @@
-//! The questions a session waits on: an `ask_user` card the user answers
+//! The questions a session waits on: an `ask_human` card the user answers
 //! or dismisses, and the turn that resumes with the answer. What a running
 //! turn will pause on when it ends is its [`Suspension`].
 

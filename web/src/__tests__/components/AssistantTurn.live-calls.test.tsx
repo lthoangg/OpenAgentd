@@ -54,9 +54,9 @@ describe('AssistantTurn: live tool calls', () => {
   })
 
   it('keeps a card that waits on the user out of the fold in an earlier turn of the running turn', () => {
-    // A steer split the running turn: its ask_user call is in the turn
+    // A steer split the running turn: its ask_human call is in the turn
     // before the last, still waiting, with no question opened for it yet.
-    const ask: ContentBlock = { id: 'ask-block', type: 'tool', content: 'the question card', toolName: 'ask_user', toolCallId: 'ask-1' }
+    const ask: ContentBlock = { id: 'ask-block', type: 'tool', content: 'the question card', toolName: 'ask_human', toolCallId: 'ask-1' }
     const blocks: ContentBlock[] = [
       { id: 'step', type: 'tool', content: 'a finished step', toolName: 'shell', toolCallId: 'sh-1', toolDone: true, toolResult: 'ok' },
       ask,
@@ -80,7 +80,7 @@ describe('AssistantTurn: live tool calls', () => {
   })
 
   it('does not re-render an earlier turn holding a waiting card when an unrelated tool call opens', () => {
-    const ask: ContentBlock = { id: 'ask-block', type: 'tool', content: 'the question card', toolName: 'ask_user', toolCallId: 'ask-1' }
+    const ask: ContentBlock = { id: 'ask-block', type: 'tool', content: 'the question card', toolName: 'ask_human', toolCallId: 'ask-1' }
     useAgentStore.setState((s) => {
       s.agentStreams.lead.currentBlocks = [ask]
     })

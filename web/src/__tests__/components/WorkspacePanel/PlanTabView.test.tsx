@@ -291,7 +291,7 @@ describe('PlanTabView', () => {
     })
   })
 
-  it('ignores an ask_user question: only plan reviews get the footer', () => {
+  it('ignores an ask_human question: only plan reviews get the footer', () => {
     useAgentStore.setState({ questionCard: questionCardOf({ ...REVIEW, kind: undefined }) })
     renderTab()
     expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull()

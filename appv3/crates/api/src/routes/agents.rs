@@ -118,7 +118,7 @@ fn catalog_entry(name: &str, def: Option<Value>) -> Value {
 fn session_tool_summary(name: &str) -> &'static str {
     match name {
         "mcp" => "Use tools from your connectors.",
-        "ask_user" => "Ask you questions and wait for the answers.",
+        "ask_human" => "Ask you questions and wait for the answers.",
         "team" => "Start copies of the agent that work in the background.",
         "plan" => "Write a plan for you to review and approve.",
         "update_goal" => "Report on the goal of an approved plan.",
@@ -323,7 +323,7 @@ mod tests {
         assert!(!details.is_empty() && !details.starts_with(summary), "{details}");
 
         // Session tools keep their hand-written line; the whole description is the detail.
-        for name in ["team", "preview", "mcp", "ask_user"] {
+        for name in ["team", "preview", "mcp", "ask_human"] {
             let t = get(name);
             assert_eq!(t["description"], session_tool_summary(name), "{name}");
             assert!(t["details"].as_str().unwrap().len() > 40, "{name}: {}", t["details"]);

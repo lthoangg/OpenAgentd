@@ -11,7 +11,7 @@
 //! tray, so the phone push the server holds is dropped
 //! (`appv3/crates/api/src/cloud/letters.rs`).
 //!
-//! Only the simplest shape is answered in place: one plain `ask_user`
+//! Only the simplest shape is answered in place: one plain `ask_human`
 //! question, one choice, a few short options. Anything that needs typing,
 //! several answers, or a closer look (a plan review, a change to apply) is
 //! left to the app.
@@ -44,7 +44,7 @@ pub enum AnswerOutcome {
     Gone,
 }
 
-/// One question of an `ask_user` call.
+/// One question of an `ask_human` call.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct QuestionItem {
     pub text: String,

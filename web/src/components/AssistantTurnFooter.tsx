@@ -346,7 +346,7 @@ export interface AssistantTurnProps {
   isWorking: boolean
   /**
    * True while this pane's turn has not ended — a superset of ``isWorking``
-   * that also covers a lead suspended on ``ask_user``, where nothing streams
+   * that also covers a lead suspended on ``ask_human``, where nothing streams
    * but the turn is still open.
    *
    * Kept separate from ``isWorking`` because the two answer different
@@ -396,7 +396,7 @@ export const AssistantTurn = memo(function AssistantTurn({
   // The footer reports on a *finished* turn, so it waits for the turn to close
   // rather than merely for the stream to stop.
   const turnIsOpen = isTurnOpen && isTrailingTurn
-  // Narrower: an open turn waiting on ``ask_user`` is not being worked on.
+  // Narrower: an open turn waiting on ``ask_human`` is not being worked on.
   const turnIsWorking = isWorking && isTrailingTurn
   const awaitsUser = useQuestionAwaitsUser(blocks)
   // A phone's detailed transcript folds runs of finished tool calls too.

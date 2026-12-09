@@ -19,15 +19,15 @@ use std::time::{Duration, Instant};
 
 pub const MAX_AGENT_ITERATIONS: usize = 5000;
 pub const MAX_CONCURRENT_TOOLS: usize = 10;
-pub const ASK_USER: &str = "ask_user";
+pub const ASK_HUMAN: &str = "ask_human";
 pub const PLAN: &str = crate::tools::plan::PLAN_TOOL;
 pub const SCRIPT: &str = crate::tools::script::SCRIPT_TOOL;
-pub const ASK_MERGED_INTO_PRIMARY: &str = "Merged into your other ask_user call — the user sees a single card with every question.";
+pub const ASK_MERGED_INTO_PRIMARY: &str = "Merged into your other ask_human call — the user sees a single card with every question.";
 pub const SUBMIT_DEFERRED: &str = "Not submitted: this response also asks the user a question. Call plan with submit: true after they answer.";
 pub const SUBMIT_MERGED: &str = "Merged into your later plan submission in this response.";
 /// Turn metadata key: a scheduled task started this turn, so nobody is there
-/// to answer `ask_user` or review a plan. Both tools stay listed (the tool
-/// definitions are part of the cached prompt prefix): `ask_user` refuses,
+/// to answer `ask_human` or review a plan. Both tools stay listed (the tool
+/// definitions are part of the cached prompt prefix): `ask_human` refuses,
 /// and `plan` saves without opening a review.
 pub const UNATTENDED_META: &str = "unattended";
 /// Turn metadata key beside [`UNATTENDED_META`]: why nobody is there.
@@ -115,7 +115,7 @@ fn submits_plan(call: &ToolCall) -> bool {
 }
 
 fn waits_on_a_person(call: &ToolCall) -> bool {
-    call.function.name == ASK_USER || submits_plan(call) || opens_confirm(call)
+    call.function.name == ASK_HUMAN || submits_plan(call) || opens_confirm(call)
 }
 
 /// A call that changes setup only after the user confirms it on a card.
@@ -129,7 +129,7 @@ pub const TRUNCATED_REPLY_NOTICE: &str =
     "Error: Your response was cut off because you exceeded the maximum output token limit (max_tokens). Please continue your response from where you left off.";
 
 /// Tool names only the session injects; an agent config cannot claim them.
-const RESERVED_TOOLS: [&str; 3] = [ASK_USER, PLAN, crate::tools::plan::LEGACY_SUBMIT_PLAN_TOOL];
+const RESERVED_TOOLS: [&str; 3] = [ASK_HUMAN, PLAN, crate::tools::plan::LEGACY_SUBMIT_PLAN_TOOL];
 
 #[derive(Clone)]
 pub struct Agent {
@@ -661,13 +661,13 @@ impl Agent {
 
             // ── _dispatch_tools ──
             tracing::info!("tool_dispatch agent={} count={}", self.name, tc_list.len());
-            // Calls that pause the turn run one at a time: `ask_user` first,
+            // Calls that pause the turn run one at a time: `ask_human` first,
             // so its card is open while the others work, and the rest last.
-            // In a turn nobody is watching, `ask_user` refuses and a
+            // In a turn nobody is watching, `ask_human` refuses and a
             // submitting `plan` only saves, so they run with the others.
             let unattended = Unattended::of(&state.metadata.lock().unwrap()).is_some();
             let (pausing_calls, other_calls): (Vec<ToolCall>, Vec<ToolCall>) = tc_list.iter().cloned().partition(|tc| !unattended && waits_on_a_person(tc));
-            let (user_asks, pausing_calls): (Vec<ToolCall>, Vec<ToolCall>) = pausing_calls.into_iter().partition(|tc| tc.function.name == ASK_USER);
+            let (user_asks, pausing_calls): (Vec<ToolCall>, Vec<ToolCall>) = pausing_calls.into_iter().partition(|tc| tc.function.name == ASK_HUMAN);
             let meta = state.metadata.clone();
             let mut base_ctx = base_ctx.clone();
             // `skill` reads the conversation; `update_goal` hands it to the

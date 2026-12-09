@@ -5,8 +5,8 @@ use std::sync::Mutex;
 
 #[test]
 fn merged_question_calls_keep_non_ascii_text_verbatim() {
-    let mut primary = ToolCall::new("a", "ask_user", r#"{"questions":[{"question":"Chọn màu?"}]}"#);
-    let dup = ToolCall::new("b", "ask_user", r#"{"questions": [{"question": "Größe?"}]}"#);
+    let mut primary = ToolCall::new("a", "ask_human", r#"{"questions":[{"question":"Chọn màu?"}]}"#);
+    let dup = ToolCall::new("b", "ask_human", r#"{"questions": [{"question": "Größe?"}]}"#);
     merge_question_calls(&mut primary, &[dup]);
     assert_eq!(primary.function.arguments, r#"{"questions":[{"question":"Chọn màu?"},{"question":"Größe?"}]}"#);
 }

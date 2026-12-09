@@ -3,7 +3,7 @@
  * first token of the reply.
  *
  * Three situations produce them, and the third is easy to lose: a turn resumed
- * after an answered ``ask_user`` adds no user block, and ``currentBlocks`` still
+ * after an answered ``ask_human`` adds no user block, and ``currentBlocks`` still
  * holds the turn it is resuming, so both of the other conditions read it as a
  * finished turn and the UI looks frozen until the model answers.
  */
@@ -27,7 +27,7 @@ const DOTS = /is preparing a response/i
 const SUSPENDED_TURN: ContentBlock[] = [
   { id: 'u1', type: 'user', content: 'Set the project up' },
   { id: 't1', type: 'text', content: 'I need one decision first.' },
-  { id: 'k1', type: 'tool', content: '', toolName: 'ask_user', toolDone: true },
+  { id: 'k1', type: 'tool', content: '', toolName: 'ask_human', toolDone: true },
 ]
 
 function renderView(props: Partial<React.ComponentProps<typeof AgentView>> = {}) {

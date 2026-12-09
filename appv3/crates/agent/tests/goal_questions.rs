@@ -32,7 +32,7 @@ async fn with_questions_on_a_goal_waits_for_the_answer() {
     let ws = root.path().join("project");
     std::fs::create_dir_all(&ws).unwrap();
     let ask = r#"{"questions": [{"question": "Which file?", "header": "File"}]}"#;
-    let mock = Arc::new(MockProvider::new(vec![MockProvider::tool_call("a", "ask_user", ask)]));
+    let mock = Arc::new(MockProvider::new(vec![MockProvider::tool_call("a", "ask_human", ask)]));
     let provider: Arc<dyn LlmProvider> = mock.clone();
     let p2 = provider.clone();
     let factory: ProviderFactory = Arc::new(move |_, _| Ok(p2.clone()));
@@ -60,5 +60,5 @@ async fn with_questions_on_a_goal_waits_for_the_answer() {
     assert_eq!(mock.calls.lock().unwrap().len(), 1);
     // The rules told the model it may ask.
     let first = mock.calls.lock().unwrap()[0].0.iter().filter_map(|m| m.content().map(String::from)).collect::<Vec<_>>().join("\n");
-    assert!(first.contains("ask with `ask_user` only when you are truly blocked"), "{first}");
+    assert!(first.contains("ask with `ask_human` only when you are truly blocked"), "{first}");
 }

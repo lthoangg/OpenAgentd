@@ -675,7 +675,7 @@ export async function sessionHistorySince(
   return res.json()
 }
 
-// ── ask_user ────────────────────────────────────────────────────────
+// ── ask_human ────────────────────────────────────────────────────────
 
 /**
  * Cold-load the open question for a session.

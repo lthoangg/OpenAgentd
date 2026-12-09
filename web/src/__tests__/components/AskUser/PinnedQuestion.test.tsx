@@ -1,5 +1,5 @@
 /**
- * On a phone the open ask_user question is pinned above the composer, so it
+ * On a phone the open ask_human question is pinned above the composer, so it
  * cannot scroll away; the transcript keeps a one-line note in its place
  * (mockup J6 6.1). Plan reviews are not pinned here.
  */

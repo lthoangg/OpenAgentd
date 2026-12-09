@@ -146,7 +146,7 @@ async fn a_fork_starts_with_the_conversation_and_a_copy_with_the_message_alone()
     let shared = fork_wire.len() - 1;
     assert_eq!(fork_wire[..shared], lead_wire[..shared], "the fork's request must open with the lead's");
     assert_eq!(tool_names(&fork_call), tool_names(&lead_call), "a copy's tools are its sender's");
-    assert!(tool_names(&fork_call).iter().any(|t| t == "ask_user"), "{:?}", tool_names(&fork_call));
+    assert!(tool_names(&fork_call).iter().any(|t| t == "ask_human"), "{:?}", tool_names(&fork_call));
 
     // fork=false: only the message.
     let out = text(team.run(&ctx, json!({"message": "List the callers of main", "fork": false})).await.unwrap());

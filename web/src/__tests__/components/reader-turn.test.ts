@@ -16,7 +16,7 @@ const CLAIM = JSON.stringify({ status: 'complete', evidence: 'bun test: 0 failur
 function goalClaim(id: string, toolResult: string | undefined, args = CLAIM): ContentBlock {
   return { id, type: 'tool', content: '', toolName: 'update_goal', toolArgs: args, toolDone: toolResult !== undefined, toolResult }
 }
-/** No ``ask_user`` card is waiting on the user. */
+/** No ``ask_human`` card is waiting on the user. */
 const settled = () => false
 
 describe('readerSegments — what folds behind the work summary', () => {
@@ -38,7 +38,7 @@ describe('readerSegments — what folds behind the work summary', () => {
     const blocks = [
       { id: 'c1', type: 'compaction', content: 'summary' } as ContentBlock,
       tool('r1', 'read'),
-      tool('q1', 'ask_user'),
+      tool('q1', 'ask_human'),
       tool('m1', 'weather', {}, { extra: { mcp_app: { uri: 'ui://w' } } }),
       tool('s1', 'shell'),
       text('a1'),
@@ -56,7 +56,7 @@ describe('readerSegments — what folds behind the work summary', () => {
   })
 
   it('folds a question once it no longer waits on the user', () => {
-    const blocks = [tool('r1', 'read'), text('n1', 'One thing first.'), tool('q1', 'ask_user'), tool('s1', 'shell'), text('a1')]
+    const blocks = [tool('r1', 'read'), text('n1', 'One thing first.'), tool('q1', 'ask_human'), tool('s1', 'shell'), text('a1')]
 
     expect(readerSegments(blocks, settled)).toEqual([{ kind: 'work', indices: [0, 1, 2, 3] }, { kind: 'block', index: 4 }])
   })
@@ -182,7 +182,7 @@ describe('summarizeWork', () => {
       tool('sk', 'skill'),
       tool('sc2', 'script'),
       tool('pl', 'plan'), tool('sc', 'schedule'),
-      tool('au', 'ask_user'),
+      tool('au', 'ask_human'),
       tool('tm', 'team'),
       tool('pv', 'preview'),
       tool('ms', 'mcp', { action: 'search', query: 'issues' }), tool('mc', 'mcp', { action: 'call', server: 'github', tool: 'list' }),

@@ -1,5 +1,5 @@
 /**
- * QuestionCard — the interactive body of ``ask_user``.
+ * QuestionCard — the interactive body of ``ask_human``.
  *
  * The lead is stopped until this form resolves, so the behaviours under test are
  * the ones that decide whether the user can answer at all: selection semantics

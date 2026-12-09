@@ -5,7 +5,7 @@ import { questionCardOf, openQuestion } from '@/stores/useAgentStore/question-st
 import { linkOf } from '@/stores/useAgentStore/link-state'
 
 /**
- * ``ask_user`` store behaviour.
+ * ``ask_human`` store behaviour.
  *
  * A suspended lead is neither working nor idle, and the question that suspended
  * it is durable server-side. The store therefore has to:
@@ -60,7 +60,7 @@ function ask(overrides: Record<string, unknown> = {}) {
   })
 }
 
-describe("useAgentStore — ask_user", () => {
+describe("useAgentStore — ask_human", () => {
   beforeEach(resetStore)
 
   it("stores the question payload on question_asked", () => {
@@ -117,7 +117,7 @@ describe("useAgentStore — ask_user", () => {
   it("opens a question while a sibling tool runs, and an answer leaves the turn working", () => {
     const { _handleSSEEvent: emit } = useAgentStore.getState()
     emit("agent_status", { agent: "openagentd", status: "working" })
-    emit("tool_call", { agent: "openagentd", name: "ask_user", tool_call_id: "call-1" })
+    emit("tool_call", { agent: "openagentd", name: "ask_human", tool_call_id: "call-1" })
     emit("tool_call", { agent: "openagentd", name: "shell", tool_call_id: "call-shell" })
     ask()
 
@@ -249,7 +249,7 @@ describe("useAgentStore — ask_user", () => {
     expect(pending?.planRevision).toBe(2)
   })
 
-  it("leaves an ask_user question without a kind", () => {
+  it("leaves an ask_human question without a kind", () => {
     ask({ kind: "something_else", plan_revision: 2 })
 
     const pending = openQuestion(useAgentStore.getState())
@@ -275,7 +275,7 @@ describe("useAgentStore — ask_user", () => {
     ])
   })
 
-  it("does not refresh the plan when an ask_user question closes", () => {
+  it("does not refresh the plan when an ask_human question closes", () => {
     ask()
 
     useAgentStore.getState()._handleSSEEvent("question_answered", {

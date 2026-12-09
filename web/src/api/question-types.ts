@@ -1,8 +1,8 @@
-// Questions the lead pauses on (ask_user, plan review): the shapes of
+// Questions the lead pauses on (ask_human, plan review): the shapes of
 // `/agent/{sid}/question`.
 
 
-// ── ask_user ────────────────────────────────────────────────────────
+// ── ask_human ────────────────────────────────────────────────────────
 
 export interface QuestionOption {
   label: string
@@ -26,7 +26,7 @@ export interface PendingQuestionResponse {
   tool_call_id: string
   questions: QuestionItem[]
   created_at: string
-  /** ``plan_review`` for a plan review (``plan`` with ``submit: true``); absent for ``ask_user``. */
+  /** ``plan_review`` for a plan review (``plan`` with ``submit: true``); absent for ``ask_human``. */
   kind?: string | null
   plan_revision?: number | null
 }

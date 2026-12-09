@@ -104,7 +104,7 @@ fn task(name: &str, ws: &str, session_id: &str) -> TaskCreate {
     }
 }
 
-const LEAD_TOOLS: [&str; 4] = ["ask_user", "team", "plan", "preview"];
+const LEAD_TOOLS: [&str; 4] = ["ask_human", "team", "plan", "preview"];
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn scheduled_runs_keep_every_tool_and_refuse_the_ones_that_wait_on_a_person() {
@@ -118,7 +118,7 @@ async fn scheduled_runs_keep_every_tool_and_refuse_the_ones_that_wait_on_a_perso
         MockProvider::text("Done."),
         MockProvider::text("Done."),
         // The "auto" task tries to ask and to submit a plan, then finishes.
-        MockProvider::tool_calls(&[("ask1", "ask_user", ask), ("submit1", "plan", r##"{"action": "write", "content": "# Auto", "submit": true}"##)]),
+        MockProvider::tool_calls(&[("ask1", "ask_human", ask), ("submit1", "plan", r##"{"action": "write", "content": "# Auto", "submit": true}"##)]),
         MockProvider::text("Decided on my own."),
         // The user then writes in the scheduler's session.
         MockProvider::text("Done."),

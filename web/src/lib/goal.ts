@@ -86,7 +86,7 @@ export function goalStatusTone(goal: SessionGoal): GoalTone {
 export interface GoalSessionState {
   /** A turn is running. */
   running: boolean
-  /** The agent asked the user something (``ask_user``) and waits for the answer. */
+  /** The agent asked the user something (``ask_human``) and waits for the answer. */
   waitingForUser: boolean
   /** A plan review is open: the goal waits for the user to approve or redirect the plan. */
   planReview?: boolean

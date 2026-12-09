@@ -654,7 +654,7 @@ export const MarkdownBlock = memo(function MarkdownBlock({
   allowHtml?: boolean
   /**
    * Show links and images as their Markdown source instead of anchors and
-   * fetched media: for text a user acts on (an ``ask_user`` question), where
+   * fetched media: for text a user acts on (an ``ask_human`` question), where
    * a disguised link could phish.
    */
   linksAsText?: boolean

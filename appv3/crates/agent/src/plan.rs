@@ -43,7 +43,7 @@ pub const PLAN_MAX_CHARS: usize = 100_000;
 pub const PLAN_REVIEW_KIND: &str = "plan_review";
 pub const APPROVE_LABEL: &str = "Approve";
 pub const REQUEST_CHANGES_LABEL: &str = "Request changes";
-/// Longest review answer (feedback); `ask_user` answers keep their own cap.
+/// Longest review answer (feedback); `ask_human` answers keep their own cap.
 pub const PLAN_REVIEW_MAX_ANSWER_CHARS: usize = 8000;
 
 /// `extra` key marking the compaction note that restates the plan.
@@ -586,7 +586,7 @@ pub fn review_result_text(decision: &ReviewDecision, doc: Option<&PlanDoc>, subm
             )
         }
         ReviewDecision::Changes(None) => {
-            format!("The user requested changes to plan revision {n} without saying what to change. Ask them with `ask_user`, then update the plan and submit it again with `submit: true`.")
+            format!("The user requested changes to plan revision {n} without saying what to change. Ask them with `ask_human`, then update the plan and submit it again with `submit: true`.")
         }
     });
     text

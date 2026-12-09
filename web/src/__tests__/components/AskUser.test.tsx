@@ -28,6 +28,7 @@ mock.module('@/stores/useToastStore', () => ({
 }))
 
 import { AskUser } from '@/components/AskUser'
+import { ToolCall } from '@/components/ToolCall'
 import { clearQuestionDrafts } from '@/components/AskUser/draft-cache'
 import { TRANSCRIPT_CARD } from '@/components/ui/panel-tokens'
 import { useAgentStore, type ResolvedQuestion } from '@/stores/useAgentStore'
@@ -265,6 +266,24 @@ describe('AskUser — resolved state', () => {
     expect(container.textContent).not.toContain('Continue with')
   })
 
+  // Sessions saved before the rename call the tool ``ask_user``.
+  it('shows a call saved under the former name as its question card', () => {
+    useAgentStore.setState({ questionCard: questionCardOf(null), resolvedQuestions: {} })
+
+    render(
+      <ToolCall
+        name="ask_user"
+        toolCallId="call-1"
+        done
+        result={'User has answered your questions: "Which package manager?"="pnpm". ' + "Continue with the user's answers in mind."}
+      />,
+    )
+
+    expect(screen.getByText('Which package manager?')).toBeInTheDocument()
+    expect(screen.getByText('pnpm')).toBeInTheDocument()
+    expect(screen.queryByText('ask_user')).toBeNull()
+  })
+
   it('says it will ask while its turn runs and the question has not opened here yet', () => {
     useAgentStore.setState({
       questionCard: questionCardOf(null),
@@ -421,7 +440,7 @@ describe('AskUser — closed without an answer', () => {
   })
 
   /**
-   * The agent loop refuses a second ``ask_user`` in a resumed turn and writes
+   * The agent loop refuses a second ``ask_human`` in a resumed turn and writes
    * ``ASK_BUDGET_EXHAUSTED`` as the tool result (core.py). The card must not
    * present that as a question the user somehow missed — nothing was ever
    * open, so "Closed without an answer" reads as a bug.
@@ -440,13 +459,13 @@ describe('AskUser — closed without an answer', () => {
   })
 
   /**
-   * Parallel ``ask_user`` calls are folded into one card; the duplicates get
+   * Parallel ``ask_human`` calls are folded into one card; the duplicates get
    * ``ASK_MERGED_INTO_PRIMARY`` as their result. Same rule: never "Closed
    * without an answer" for a question the primary card actually carried.
    */
   it('labels a merged duplicate ask as merged, not as closed without an answer', () => {
     const { container } = renderFromRow(
-      'Merged into your other ask_user call — the user sees a single card ' +
+      'Merged into your other ask_human call — the user sees a single card ' +
       'with every question.',
       { toolCallId: 'call-2' },
     )
@@ -460,14 +479,14 @@ describe('AskUser — closed without an answer', () => {
 /**
  * Loop-side endings that never opened a question. Each writes its own
  * sentence onto the tool row (schema validation runs before the tool body,
- * ``ask_user`` refuses without a call id, and a restart heals the orphaned
+ * ``ask_human`` refuses without a call id, and a restart heals the orphaned
  * call with a stub) — none of which involve the user, so "Closed without an
  * answer" misreports every one of them as a question the user lost.
  */
 describe('AskUser — asks that failed before a question opened', () => {
   it('labels an args-validation failure as never asked', () => {
     const { container } = renderFromRow(
-      "Error: Invalid arguments for tool 'ask_user': questions -> 3 -> " +
+      "Error: Invalid arguments for tool 'ask_human': questions -> 3 -> " +
       'options -> 0 -> description: String should have at most 200 characters',
     )
 
@@ -535,7 +554,7 @@ describe('AskUser — card label', () => {
           blocks: [],
           currentBlocks: [
             { id: 'b-shell', type: 'tool', content: '', toolName: 'shell', toolCallId: 'call-shell', toolDone: false },
-            { id: 'b-ask', type: 'tool', content: '', toolName: 'ask_user', toolCallId: 'call-1' },
+            { id: 'b-ask', type: 'tool', content: '', toolName: 'ask_human', toolCallId: 'call-1' },
           ],
         },
       } as unknown as ReturnType<typeof useAgentStore.getState>['agentStreams'],
@@ -593,12 +612,12 @@ describe('AskUser — card label', () => {
   })
 })
 
-/** Agent streams whose live turn holds one ``ask_user`` call. */
+/** Agent streams whose live turn holds one ``ask_human`` call. */
 function liveTurnWith(toolCallId: string) {
   return {
     lead: {
       blocks: [],
-      currentBlocks: [{ id: `b-${toolCallId}`, type: 'tool', content: '', toolName: 'ask_user', toolCallId }],
+      currentBlocks: [{ id: `b-${toolCallId}`, type: 'tool', content: '', toolName: 'ask_human', toolCallId }],
     },
   } as unknown as ReturnType<typeof useAgentStore.getState>['agentStreams']
 }

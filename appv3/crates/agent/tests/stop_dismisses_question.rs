@@ -36,7 +36,7 @@ async fn stopping_a_session_that_waits_on_a_question_dismisses_it() {
     std::fs::create_dir_all(&ws).unwrap();
 
     let ask = r#"{"questions": [{"question": "Which file?", "header": "File"}]}"#;
-    let provider: Arc<dyn LlmProvider> = Arc::new(MockProvider::new(vec![MockProvider::tool_call("a", "ask_user", ask)]));
+    let provider: Arc<dyn LlmProvider> = Arc::new(MockProvider::new(vec![MockProvider::tool_call("a", "ask_human", ask)]));
     let p2 = provider.clone();
     let factory: ProviderFactory = Arc::new(move |_, _| Ok(p2.clone()));
     let agent = Agent::new(provider, "code", "You are a test agent.", vec![], Some("mock:mock".into()));

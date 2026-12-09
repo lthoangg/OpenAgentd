@@ -519,7 +519,7 @@ export async function reconcileCurrentSession(
   if (connectionGeneration !== currentConnectionGeneration()) return
   if (after.sessionId !== sessionId || after._sessionGeneration !== sessionGeneration) return
   if (!isRunLive(after.sessionRun)) return
-  // A turn suspended on the user (ask_user, plan review) produces nothing to
+  // A turn suspended on the user (ask_human, plan review) produces nothing to
   // replay, so a stream that is still attached stays as it is. Re-attaching
   // it tore the stream down on every resync while the question stayed open.
   if (isLinkOpen(after.streamLink) && waitsOnlyOnUser(after)) return

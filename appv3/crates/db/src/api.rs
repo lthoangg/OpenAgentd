@@ -122,8 +122,9 @@ pub fn result_rides_inline(tool: &str, content: &str) -> bool {
     let awaits_answer = text.starts_with(crate::queries::questions::PLACEHOLDER_RESULT);
     match tool {
         // Cards that are the answer: `AskUser`, `PlanReviewCard` (and a plan's
-        // "Started a new plan"), `GoalClaimCard`.
-        "ask_user" | "plan" | "update_goal" => true,
+        // "Started a new plan"), `GoalClaimCard`. `ask_user` is the question
+        // tool's name before the rename, in older sessions.
+        "ask_human" | "ask_user" | "plan" | "update_goal" => true,
         // `isPreviewOpenSuccess`: the Open link and auto-open.
         "preview" => content.starts_with("Opening "),
         // A call refused because its server needs sign-in: Sign in at the call.
@@ -505,7 +506,7 @@ pub fn pending_question_response(q: &PendingQuestion) -> Value {
         "questions": q.questions(),
         "created_at": created,
     });
-    // v3 plan reviews only, so `ask_user` rows keep v2's exact shape.
+    // v3 plan reviews only, so `ask_human` rows keep v2's exact shape.
     if let Some(kind) = q.kind() {
         v["kind"] = Value::String(kind);
         v["plan_revision"] = q.plan_revision().map(Value::from).unwrap_or(Value::Null);
@@ -659,7 +660,7 @@ mod tests {
         assert_eq!(m["result_omitted"], json!(true));
         assert_eq!(m["result_bytes"], json!("[1-2/2]\nVi\u{1ec7}t\nb".len()));
         assert_eq!(m["extra"], json!({"duration_ms": 4}));
-        for name in ["ask_user", "plan", "update_goal"] {
+        for name in ["ask_human", "ask_user", "plan", "update_goal"] {
             r.name = Some(name.into());
             let m = message_response(&r);
             assert_eq!(m["content"], json!("[1-2/2]\nVi\u{1ec7}t\nb"), "{name}");

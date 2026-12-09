@@ -1,5 +1,5 @@
 /**
- * Questions the agent puts to the user (``ask_user``, plan review): the wire
+ * Questions the agent puts to the user (``ask_human``, plan review): the wire
  * shape mapped to the store's, and the events that open and close the card.
  */
 import { parseQuestionClosedReason } from './helpers'

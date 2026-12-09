@@ -32,7 +32,7 @@ fn root() -> &'static Path {
 }
 
 fn ask(id: &str) -> MockTurn {
-    MockProvider::tool_call(id, "ask_user", r#"{"questions":[{"question":"Which file?","header":"File"}]}"#)
+    MockProvider::tool_call(id, "ask_human", r#"{"questions":[{"question":"Which file?","header":"File"}]}"#)
 }
 
 struct Harness {
@@ -130,7 +130,7 @@ async fn dismissing_an_old_question_does_not_hide_a_new_question() {
 }
 
 /// A `secret` card an older version left open (the tool is gone) is
-/// dismissed at startup; an `ask_user` card stays open.
+/// dismissed at startup; an `ask_human` card stays open.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn startup_dismisses_an_open_card_of_a_removed_tool() {
     let h = Harness::new("removed_card", vec![ask("ask_1")]).await;
@@ -145,6 +145,6 @@ async fn startup_dismisses_an_open_card_of_a_removed_tool() {
 
     assert_eq!(appv3_db::get_question(&h.pool, &old.id).await.unwrap().unwrap().status, "dismissed");
     assert!(appv3_db::get_pending_question(&h.pool, &other).await.unwrap().is_none());
-    assert_eq!(h.pending().await.id, asked.id, "an ask_user card stays open");
+    assert_eq!(h.pending().await.id, asked.id, "an ask_human card stays open");
     assert_eq!(appv3_agent::question::close_removed_cards(&h.pool).await.unwrap(), 0);
 }

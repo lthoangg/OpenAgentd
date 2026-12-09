@@ -1,5 +1,5 @@
 /**
- * The `ask_user` tool card, rendered inline in the transcript.
+ * The `ask_human` tool card, rendered inline in the transcript.
  *
  * It sits where the tool call happened rather than floating over the chat: the
  * question is part of the turn's narrative, and answering it later reads back
@@ -117,9 +117,9 @@ export function useShowsConfirmationCard(enabled: boolean, toolCallId: string | 
 }
 
 /**
- * Whether a user-gated block (``ask_user``, plan review, confirmation) still
+ * Whether a user-gated block (``ask_human``, plan review, confirmation) still
  * waits on the user: it holds the open question, or it belongs to the running
- * turn and nothing has closed it yet (an ``ask_user`` opens at once, beside
+ * turn and nothing has closed it yet (an ``ask_human`` opens at once, beside
  * the reply's other tool calls; a plan review or confirmation opens after
  * them). Reader mode keeps such a card out of the work fold and folds it once
  * it settles. A call from an earlier turn is never waiting — that turn could
@@ -168,6 +168,7 @@ const RESOLUTION_PREFIXES: readonly (readonly [string, string])[] = [
   ['Superseded', 'superseded'],
   ['This question is no longer relevant', 'expired'],
   ['You already used your one interruption', 'refused'],
+  ['Merged into your other ask_human call', 'merged'],
   ['Merged into your other ask_user call', 'merged'],
   ['Error:', 'failed'],
   ['Your question could not be delivered', 'failed'],

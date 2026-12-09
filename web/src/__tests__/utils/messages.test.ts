@@ -265,7 +265,7 @@ describe("parseAgentBlocks", () => {
       role: "assistant",
       content: "",
       reasoning_content: "let me ask",
-      tool_calls: [{ id: "call-1", type: "function", function: { name: "ask_user", arguments: "{}" } }],
+      tool_calls: [{ id: "call-1", type: "function", function: { name: "ask_human", arguments: "{}" } }],
       extra: { model: "openai:gpt-5", thinking_level: "high" },
     })]);
     expect(blocks.map((b) => b.type)).toEqual(["thinking", "tool"]);

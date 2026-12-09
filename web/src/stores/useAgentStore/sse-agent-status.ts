@@ -38,7 +38,7 @@ export function onAgentStatus(set: StoreSet, d: Record<string, unknown>) {
       // once per turn: later members find the row already marked running.
       markRowRunning(draft)
     } else if (status === 'waiting_input') {
-      // Suspended on ask_user: still live, but no tokens are coming.
+      // Suspended on ask_human: still live, but no tokens are coming.
       setAgentStatus(draft.agentStreams[agent], 'waiting_input')
       if (draft.liveAgentNames && !draft.liveAgentNames.includes(agent)) draft.liveAgentNames.push(agent)
     } else if (status === 'idle') {

@@ -6,7 +6,7 @@ import { isMobileApp } from '@/lib/mobile-app'
 import type { NotificationTarget } from '@/lib/notification-taps'
 
 /**
- * ``input_needed`` — the lead is suspended on ``ask_user`` and cannot
+ * ``input_needed`` — the lead is suspended on ``ask_human`` and cannot
  * continue until the user answers. Unlike the others it is sent with
  * ``force: true`` when the asking session is not the one on screen, so a
  * blocked agent is not silently waiting behind a focused window.

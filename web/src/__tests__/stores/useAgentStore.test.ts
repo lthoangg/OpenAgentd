@@ -593,7 +593,7 @@ describe("_handleSSEEvent: message", () => {
     useAgentStore.getState()._handleSSEEvent("tool_call", {
       agent: "lead",
       tool_call_id: "call-1",
-      name: "ask_user",
+      name: "ask_human",
       metadata: { model: "openai:gpt-5", thinking_level: "high" },
     });
     const [block] = useAgentStore.getState().agentStreams.lead.currentBlocks;

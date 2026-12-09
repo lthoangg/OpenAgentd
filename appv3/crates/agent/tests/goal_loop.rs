@@ -477,7 +477,7 @@ async fn a_paused_goal_takes_no_claims() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn goal_turns_refuse_questions_by_default() {
     let ask = r#"{"questions": [{"question": "Which file?", "header": "File"}]}"#;
-    let turns = vec![MockProvider::tool_call("a", "ask_user", ask), MockProvider::text("I picked a.rs.")];
+    let turns = vec![MockProvider::tool_call("a", "ask_human", ask), MockProvider::text("I picked a.rs.")];
     let h = harness("unattended", turns, Arc::default()).await;
     h.start_goal("fix it", 1).await;
     h.finish().await;

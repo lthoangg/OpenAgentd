@@ -361,7 +361,7 @@ mod tests {
         assert_eq!(check(&[vec!["A".into(), "B".into()]]).unwrap_err().detail, json!("Question 0 accepts a single answer."));
         assert_eq!(check(&[vec![], vec![]]).unwrap_err().detail, json!("Expected at most 1 answer groups, got 2."));
 
-        // Plan-review feedback may be longer than an `ask_user` answer.
+        // Plan-review feedback may be longer than an `ask_human` answer.
         let review = appv3_agent::tools::plan::review_payload(1, None, true)["questions"].as_array().unwrap().clone();
         let long = vec![vec!["x".repeat(MAX_ANSWER_CHARS + 1)]];
         assert!(validate_answers(&review, &long, MAX_ANSWER_CHARS).is_err());

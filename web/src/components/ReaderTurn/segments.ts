@@ -20,7 +20,7 @@
  *
  * A few blocks never fold, because the user must see or act on them:
  * interactive MCP apps, provider errors and notices, and compaction dividers.
- * An ``ask_user``, plan review or change-confirmation card stays out only
+ * An ``ask_human``, plan review or change-confirmation card stays out only
  * while it waits on the user; once answered or closed it is one more step
  * of the work. A goal
  * claim stays out when it is the goal's outcome (checking, achieved, blocked,
@@ -41,7 +41,7 @@ export type ReaderSegment =
   | { kind: 'work'; indices: number[] }
   | { kind: 'block'; index: number }
 
-/** Whether an ``ask_user`` / plan review block's card still waits on the user. */
+/** Whether an ``ask_human`` / plan review block's card still waits on the user. */
 export type AwaitsUser = (block: ContentBlock) => boolean
 
 function isWork(block: ContentBlock, awaitsUser: AwaitsUser): boolean {
@@ -144,7 +144,7 @@ export const STEP_KIND: Record<string, StepKind> = {
   patch: 'edits',
   plan: 'plans',
   schedule: 'plans',
-  ask_user: 'questions',
+  ask_human: 'questions',
   team: 'delegations',
   preview: 'previews',
   mcp: 'mcpCalls',

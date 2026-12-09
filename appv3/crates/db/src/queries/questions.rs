@@ -8,7 +8,7 @@ use crate::queries::sessions::bump_history_revision;
 use anyhow::Result;
 use serde_json::{Map, Value};
 
-pub const ASK_USER_TOOL: &str = "ask_user";
+pub const ASK_HUMAN_TOOL: &str = "ask_human";
 
 /// Stand-in tool result held while the user has not replied.
 pub const PLACEHOLDER_RESULT: &str = "Waiting for the user to answer. Do not continue until their reply arrives.";
@@ -39,7 +39,7 @@ pub fn format_answers_for_model(questions: &[Value], answers: Option<&Value>) ->
 /// Record a suspension and its placeholder tool result.
 pub async fn create_pending_question(pool: &DbPool, session_id: &str, tool_call_id: &str, questions: &[Value]) -> Result<PendingQuestion> {
     let payload = serde_json::json!({ "questions": questions });
-    create_pending_question_with(pool, session_id, tool_call_id, ASK_USER_TOOL, &payload).await
+    create_pending_question_with(pool, session_id, tool_call_id, ASK_HUMAN_TOOL, &payload).await
 }
 
 /// [`create_pending_question`] for any suspending tool: `payload` is stored

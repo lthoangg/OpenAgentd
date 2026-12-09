@@ -35,10 +35,18 @@ export function opensConfirmation(name: string | undefined, args: string | undef
 }
 
 /**
- * Calls that pause the turn on the user: ``ask_user``, a plan submitted for
+ * Whether a tool call is the question tool, ``ask_human``. Sessions saved
+ * before its rename call it ``ask_user``; those calls still render as questions.
+ */
+export function isAskHuman(name: string | undefined): boolean {
+  return name === 'ask_human' || name === 'ask_user'
+}
+
+/**
+ * Calls that pause the turn on the user: ``ask_human``, a plan submitted for
  * review, a change to confirm. Their cards stay out of the work fold while
  * they wait (``useQuestionAwaitsUser``).
  */
 export function isUserGated(block: { toolName?: string; toolArgs?: string }): boolean {
-  return block.toolName === 'ask_user' || isPlanSubmission(block.toolName, block.toolArgs) || opensConfirmation(block.toolName, block.toolArgs)
+  return isAskHuman(block.toolName) || isPlanSubmission(block.toolName, block.toolArgs) || opensConfirmation(block.toolName, block.toolArgs)
 }

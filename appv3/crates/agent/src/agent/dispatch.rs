@@ -1,7 +1,7 @@
 //! Running one tool call: hooks, Plan-mode and unattended refusals, plugin
 //! wrappers, credential masking, OTEL spans, and the nested calls of `script`.
 
-use super::{opens_confirm, round3, Agent, ToolRunResult, Unattended, ASK_USER, SCRIPT};
+use super::{opens_confirm, round3, Agent, ToolRunResult, Unattended, ASK_HUMAN, SCRIPT};
 use crate::hooks::{HookRef, RunContext, SharedMeta, ToolCallScope};
 use crate::interaction_mode::tool_allowed_in_mode;
 use crate::interaction_mode::InteractionMode;
@@ -143,7 +143,7 @@ impl Agent {
             tctx.tool_call_id = call.id.clone();
             tctx.output = scope.output.clone();
             // `plan` handles its own unattended submit (it still saves).
-            let refusal = unattended.filter(|_| call.function.name == ASK_USER || opens_confirm(&call)).map(|u| u.refusal(&call.function.name));
+            let refusal = unattended.filter(|_| call.function.name == ASK_HUMAN || opens_confirm(&call)).map(|u| u.refusal(&call.function.name));
             async move {
                 if let Some(refusal) = refusal {
                     return Ok((refusal, (None, None)));

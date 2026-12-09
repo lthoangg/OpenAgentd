@@ -40,7 +40,7 @@ async fn replay_keeps_the_model_that_called_a_tool() {
     let s = leak();
     s.init_turn("m", false);
     let meta = json!({"model": "openai:gpt-5", "thinking_level": "high"});
-    s.push_event("m", &events::tool_call("a", Some("t1"), "ask_user", Some(meta.clone())), false);
+    s.push_event("m", &events::tool_call("a", Some("t1"), "ask_human", Some(meta.clone())), false);
     let mut sub = s.attach("m").unwrap();
     let e = sub.next().await.unwrap();
     assert_eq!(e.event, "tool_call");
@@ -368,8 +368,8 @@ async fn a_parked_plan_review_row_replays_as_a_plan_review() {
 async fn tool_end_keeps_its_result_on_every_match_path() {
     let s = leak();
     s.init_turn("w", false);
-    s.push_event("w", &events::tool_call("a", Some("t1"), "ask_user", None), false);
-    s.push_event("w", &events::tool_end("a", Some("t1"), "ask_user", Some("by-id"), None), false);
+    s.push_event("w", &events::tool_call("a", Some("t1"), "ask_human", None), false);
+    s.push_event("w", &events::tool_end("a", Some("t1"), "ask_human", Some("by-id"), None), false);
     s.push_event("w", &events::tool_call("a", None, "update_goal", None), false);
     s.push_event("w", &events::tool_end("a", None, "update_goal", Some("by-name"), None), false);
     s.push_event("w", &events::tool_end("a", Some("t9"), "plan", Some("orphan"), None), false);
@@ -476,9 +476,9 @@ async fn replay_resends_each_tool_call_in_its_phase() {
     s.push_event("ph", &events::tool_call("a", Some("t1"), "read", None), false);
     s.push_event("ph", &events::tool_call("a", Some("t2"), "shell", None), false);
     s.push_event("ph", &events::tool_start("a", Some("t2"), "shell", Some("{\"command\":\"ls\"}")), false);
-    s.push_event("ph", &events::tool_call("a", Some("t3"), "ask_user", None), false);
-    s.push_event("ph", &events::tool_start("a", Some("t3"), "ask_user", Some("{}")), false);
-    s.push_event("ph", &events::tool_end("a", Some("t3"), "ask_user", Some("ok"), None), false);
+    s.push_event("ph", &events::tool_call("a", Some("t3"), "ask_human", None), false);
+    s.push_event("ph", &events::tool_start("a", Some("t3"), "ask_human", Some("{}")), false);
+    s.push_event("ph", &events::tool_end("a", Some("t3"), "ask_human", Some("ok"), None), false);
     s.push_event("ph", &events::tool_call("a", Some("t4"), "update_goal", None), false);
     s.push_event("ph", &events::tool_end("a", Some("t4"), "update_goal", Some("cancelled"), None), false);
     s.push_event("ph", &events::tool_end("a", Some("t5"), "plan", Some("orphan"), None), false);

@@ -135,7 +135,7 @@ describe('ResultTabView', () => {
   })
 
   it('names what the goal waits for in the session', () => {
-    useAgentStore.setState({ sessionRun: runOf(true), questionCard: questionCardOf({ kind: 'ask_user', id: 'q1' } as never) })
+    useAgentStore.setState({ sessionRun: runOf(true), questionCard: questionCardOf({ kind: 'ask_human', id: 'q1' } as never) })
     renderTab(makeGoal())
     expect(now()?.dataset.goalNow).toBe('wait')
     expect(now()?.textContent).toContain('Needs you · a question')

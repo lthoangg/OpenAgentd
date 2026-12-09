@@ -1,5 +1,5 @@
 /**
- * Sending a new message while an `ask_user` card is open supersedes it: the
+ * Sending a new message while an `ask_human` card is open supersedes it: the
  * card must close locally even when no `question_dismissed` event arrives.
  */
 import { describe, it, expect, beforeEach, mock } from 'bun:test'

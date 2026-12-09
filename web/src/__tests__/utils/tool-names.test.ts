@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'bun:test'
-import { isPlanSubmission, opensConfirmation } from '@/utils/tool-names'
+import { isAskHuman, isPlanSubmission, isUserGated, opensConfirmation } from '@/utils/tool-names'
+
+describe('isAskHuman', () => {
+  it('reads the question tool under its name and the one older sessions saved', () => {
+    expect(isAskHuman('ask_human')).toBe(true)
+    expect(isAskHuman('ask_user')).toBe(true)
+    expect(isUserGated({ toolName: 'ask_user', toolArgs: '{}' })).toBe(true)
+    expect(isAskHuman('ask')).toBe(false)
+    expect(isAskHuman(undefined)).toBe(false)
+  })
+})
 
 describe('isPlanSubmission', () => {
   it('recognises a plan call with submit, streaming or complete', () => {
@@ -13,7 +23,7 @@ describe('isPlanSubmission', () => {
     expect(isPlanSubmission('plan', '{"submit": false}')).toBe(false)
     expect(isPlanSubmission('plan', '{"action":"write","content":"Call {\\"submit\\": true}"}')).toBe(false)
     expect(isPlanSubmission('plan', undefined)).toBe(false)
-    expect(isPlanSubmission('ask_user', '{"submit": true}')).toBe(false)
+    expect(isPlanSubmission('ask_human', '{"submit": true}')).toBe(false)
     // The retired ``submit_plan`` tool is an unknown tool now.
     expect(isPlanSubmission('submit_plan', '{}')).toBe(false)
   })

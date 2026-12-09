@@ -120,7 +120,7 @@ export interface SessionResponse {
   estimated_cost_usd?: number | null
   completion_tokens?: number | null
   /**
-   * The lead of this session is suspended on `ask_user`.
+   * The lead of this session is suspended on `ask_human`.
    *
    * Implies `running` — the turn never closed — so a session list must check
    * this first, or a session waiting for the user is indistinguishable from one
@@ -206,7 +206,7 @@ export interface SessionHistoryResponse {
    */
   truncated?: boolean
   /**
-   * Set when the lead is suspended on `ask_user`. Present on full
+   * Set when the lead is suspended on `ask_human`. Present on full
    * pages only — a delta (`?since=`) always omits it, so absence there must not
    * be read as "the question was resolved".
    */

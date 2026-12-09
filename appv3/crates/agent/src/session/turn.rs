@@ -499,7 +499,7 @@ impl AgentSession {
         // (`workspace_messages::on_turn_closed`), so their result starts
         // the turn that answers.
         meta.insert(appv3_tools::jobs::REPORTS_META.into(), json!(true));
-        // Where this turn's prompts begin, for `ask_user` (see [`agent_only_since`]).
+        // Where this turn's prompts begin, for `ask_human` (see [`agent_only_since`]).
         if let Some((_, seq)) = self.turn_floor.lock().unwrap().as_ref().filter(|(s, _)| *s == sid) {
             meta.insert(TURN_FLOOR_META.into(), json!(seq));
         }
@@ -680,7 +680,7 @@ impl AgentSession {
     /// came from another agent, in a session another workspace's send
     /// started or with a request from one. It does not notify and does not
     /// read as unread; once the user writes into a turn it notifies as usual.
-    /// Its `ask_user` goes back to the sending agent instead (see
+    /// Its `ask_human` goes back to the sending agent instead (see
     /// [`agent_only_since`]).
     async fn turn_is_quiet(&self, session_id: &str, floor: Option<(String, i64)>) -> bool {
         let Some((_, seq)) = floor.filter(|(s, _)| s == session_id) else { return false };

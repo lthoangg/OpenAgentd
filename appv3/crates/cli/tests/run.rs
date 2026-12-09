@@ -95,7 +95,7 @@ fn a_run_ends_with_an_error_when_the_usage_limit_resets_hours_later() {
 fn a_question_is_refused_and_the_run_goes_on() {
     let root = tempfile::tempdir().unwrap();
     let (base, bodies) = provider(|n| match n {
-        0 => calls("ask_user", json!({"questions": [{"question": "Which colour?"}]})),
+        0 => calls("ask_human", json!({"questions": [{"question": "Which colour?"}]})),
         _ => says("Picked blue."),
     });
     let ran = agentd_run(root.path(), &base, true, &["--model", "local:mock-1", "paint it"]);
@@ -243,7 +243,7 @@ fn an_ephemeral_run_leaves_no_session() {
 fn a_run_goes_through_the_running_server() {
     let root = tempfile::tempdir().unwrap();
     let (base, bodies) = provider(|n| match n {
-        0 => calls("ask_user", json!({"questions": [{"question": "Which colour?"}]})),
+        0 => calls("ask_human", json!({"questions": [{"question": "Which colour?"}]})),
         _ => says("Picked blue via the server."),
     });
     let server = Server::start(root.path(), &base);

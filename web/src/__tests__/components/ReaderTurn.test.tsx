@@ -372,10 +372,10 @@ describe('AssistantTurn — reader mode, closing a long fold', () => {
   })
 })
 
-describe('AssistantTurn — reader mode, ask_user', () => {
+describe('AssistantTurn — reader mode, ask_human', () => {
   const PLACEHOLDER = 'Waiting for the user to answer. Do not continue until their reply arrives.'
   const ask = (toolResult: string): ContentBlock => ({
-    id: 'ask', type: 'tool', content: '', toolName: 'ask_user', toolCallId: 'call-q', toolArgs: '{"questions":[]}', toolDone: true, toolResult,
+    id: 'ask', type: 'tool', content: '', toolName: 'ask_human', toolCallId: 'call-q', toolArgs: '{"questions":[]}', toolDone: true, toolResult,
   })
   const read = finished[1]
   const shell: ContentBlock = { id: 'run', type: 'tool', content: '', toolName: 'shell', toolArgs: '{"command":"ls"}', toolDone: true, toolResult: 'ok' }

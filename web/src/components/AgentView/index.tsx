@@ -132,13 +132,13 @@ interface AgentViewProps {
   isWorking: boolean
   /**
    * True while the turn has not ended — a superset of ``isWorking`` that also
-   * covers a lead suspended on ``ask_user``. Nothing streams then, but the turn
+   * covers a lead suspended on ``ask_human``. Nothing streams then, but the turn
    * is open, so it must not show a duration, a Continue, or "about to respond"
    * dots. Defaults to ``isWorking``.
    */
   isTurnOpen?: boolean
   /**
-   * The turn restarted without a new user message (an answered ``ask_user``)
+   * The turn restarted without a new user message (an answered ``ask_human``)
    * and has produced nothing yet — show the "about to respond" dots, which
    * neither of the other two conditions can detect.
    */

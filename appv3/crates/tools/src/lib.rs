@@ -1,7 +1,7 @@
 //! Built-in agent tools.
 //!
 //! Model-facing definitions come from `data/tool_definitions.json`.
-//! Session-bound tools (ask_user, team, skill, schedule, …) live in
+//! Session-bound tools (ask_human, team, skill, schedule, …) live in
 //! the agent crate and implement the same [`Tool`] trait.
 #![deny(unsafe_code)]
 
@@ -317,8 +317,9 @@ const TOOL_ALIASES: &[(&str, &str)] = &[
     ("grep", "shell"),
     ("glob", "shell"),
     ("load_skill", "skill"),
-    // Our own former name: sessions from before the rename call it.
+    // Our own former names: sessions from before the renames call them.
     ("browser", "preview"),
+    ("ask_user", "ask_human"),
 ];
 
 /// The tool of `tools` the model most likely meant by `name`: the same name
@@ -524,6 +525,26 @@ mod tests {
         assert_eq!(resolve_tool_alias(&set, "Read", r#"{"path": "a.txt"}"#).as_deref(), Some("read"));
         assert_eq!(resolve_tool_alias(&set, "functions.read", r#"{"path": "a.txt", "offset": 3}"#).as_deref(), Some("read"));
         assert_eq!(resolve_tool_alias(&set, "apply_patch", r#"{"patch_text": "*** Begin Patch\n*** End Patch"}"#).as_deref(), Some("patch"));
+    }
+
+    /// Sessions from before the rename call the question tool `ask_user`,
+    /// with the same arguments: those calls run `ask_human`.
+    #[test]
+    fn a_call_by_the_former_question_tool_name_runs_ask_human() {
+        struct AskHuman;
+        #[async_trait]
+        impl Tool for AskHuman {
+            fn name(&self) -> &str {
+                "ask_human"
+            }
+            async fn run(&self, _ctx: &ToolContext, _args: Value) -> ToolResult {
+                unreachable!()
+            }
+        }
+        let mut set = ToolSet::new();
+        set.add(Arc::new(AskHuman));
+        let args = r#"{"questions": [{"question": "Which?", "header": "Pick"}]}"#;
+        assert_eq!(resolve_tool_alias(&set, "ask_user", args).as_deref(), Some("ask_human"));
     }
 
     /// Arguments shaped for another harness's tool would run ours wrong, so

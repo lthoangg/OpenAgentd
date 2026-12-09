@@ -1,4 +1,4 @@
-//! `ask_user` beside other tool calls: the question opens before those
+//! `ask_human` beside other tool calls: the question opens before those
 //! calls run, so the user can answer while they work. The turn pauses only
 //! if the question is still open when they finish. Its own binary: the env
 //! and settings are process-global.
@@ -68,7 +68,7 @@ const ASK: &str = r#"{"questions":[{"question":"Which file?","header":"File"}]}"
 /// A turn whose reply calls the slow tool and asks a question; returns once
 /// the slow tool is running.
 async fn harness(name: &str) -> Harness {
-    harness_with(name, &[("build_1", "slow_build", "{}"), ("ask_1", "ask_user", ASK)]).await
+    harness_with(name, &[("build_1", "slow_build", "{}"), ("ask_1", "ask_human", ASK)]).await
 }
 
 /// [`harness`] with the first reply's tool calls given.
@@ -251,7 +251,7 @@ async fn a_stop_that_lands_before_the_turn_pauses_ends_the_turn_stopped() {
     let pool = appv3_db::create_pool(root.join("stopped_before_pause.db")).await.unwrap();
     let ws = root.join("stopped_before_pause");
     std::fs::create_dir_all(&ws).unwrap();
-    let provider: Arc<dyn LlmProvider> = Arc::new(MockProvider::new(vec![MockProvider::tool_call("ask_1", "ask_user", ASK)]));
+    let provider: Arc<dyn LlmProvider> = Arc::new(MockProvider::new(vec![MockProvider::tool_call("ask_1", "ask_human", ASK)]));
     let p2 = provider.clone();
     let factory: ProviderFactory = Arc::new(move |_, _| Ok(p2.clone()));
     let agent = Agent::new(provider, "stopped_before_pause", "You are a test agent.", vec![], Some("mock:mock".into()));
@@ -295,11 +295,11 @@ async fn the_question_row_stays_paired_with_its_call() {
     );
 }
 
-/// Two `ask_user` calls in one reply still open one card, now at once.
+/// Two `ask_human` calls in one reply still open one card, now at once.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn duplicate_questions_open_early_as_one_card() {
     let other = r#"{"questions":[{"question":"Which branch?","header":"Branch"}]}"#;
-    let h = harness_with("merged_early", &[("ask_1", "ask_user", ASK), ("build_1", "slow_build", "{}"), ("ask_2", "ask_user", other)]).await;
+    let h = harness_with("merged_early", &[("ask_1", "ask_human", ASK), ("build_1", "slow_build", "{}"), ("ask_2", "ask_human", other)]).await;
 
     let question = h.open_question().await.expect("the question is open");
     let asked: Vec<String> = question.questions().iter().map(|q| q["question"].as_str().unwrap_or_default().to_string()).collect();
@@ -312,6 +312,6 @@ async fn duplicate_questions_open_early_as_one_card() {
     assert_eq!(h.model_calls(), 2);
     let results = h.tool_results(1);
     assert!(results.iter().any(|(id, c)| id == "ask_1" && c.contains("src/main.rs") && c.contains("main")), "{results:?}");
-    assert!(results.iter().any(|(id, c)| id == "ask_2" && c.starts_with("Merged into your other ask_user call")), "{results:?}");
+    assert!(results.iter().any(|(id, c)| id == "ask_2" && c.starts_with("Merged into your other ask_human call")), "{results:?}");
     assert_eq!(h.session.state(), "idle");
 }

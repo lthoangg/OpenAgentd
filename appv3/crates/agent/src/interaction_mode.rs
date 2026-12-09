@@ -203,7 +203,7 @@ mod tests {
         rows.last().and_then(|r| r.content.clone()).unwrap_or_default()
     }
 
-    /// A member has no `plan`, `ask_user` or `todo`, so
+    /// A member has no `plan`, `ask_human` or `todo`, so
     /// it gets its own notes rather than the lead's instructions for them.
     #[tokio::test]
     async fn subagent_mode_notes_are_written_for_a_subagent() {
@@ -222,7 +222,7 @@ mod tests {
         assert_eq!(plan, transition_instruction(InteractionMode::Plan, true));
         assert_eq!(code, transition_instruction(InteractionMode::Code, true));
         for note in [&plan, &code] {
-            for lead_only in ["submit: true", "ask_user", "`todo`", "`plan` tool"] {
+            for lead_only in ["submit: true", "ask_human", "`todo`", "`plan` tool"] {
                 assert!(!note.contains(lead_only), "a subagent note names {lead_only}: {note}");
             }
         }

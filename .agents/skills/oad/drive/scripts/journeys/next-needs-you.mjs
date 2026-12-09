@@ -34,7 +34,7 @@ export default async function nextNeedsYou({ page, expect, step, newSessionInDem
   await step("two chats wait on a question", async () => {
     for (const which of ["A", "B"]) {
       await newSessionInDemo()
-      await send(`drive:ask_user ${JSON.stringify(ask(which))}`)
+      await send(`drive:ask_human ${JSON.stringify(ask(which))}`)
       await expect(page.getByText(`Chat ${which} ${run} needs an answer.`, { exact: true })).toBeVisible()
       ids.push(sessionId())
     }

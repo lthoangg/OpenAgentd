@@ -201,7 +201,7 @@ export function markRowStopped(draft: RunDraft, sessionId: string | null = draft
 
 /**
  * Statuses that mean "this agent's turn has not ended yet". A lead suspended
- * on ``ask_user`` emits no tokens but must still read as live, or the UI
+ * on ``ask_human`` emits no tokens but must still read as live, or the UI
  * would look finished with a question card still on screen.
  */
 const LIVE_STATUSES: ReadonlySet<SessionStatus> = new Set(['working', 'waiting_input'])

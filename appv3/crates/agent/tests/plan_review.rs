@@ -434,13 +434,13 @@ async fn change_request_in_code_mode_resumes_in_code_mode_with_feedback() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn ask_user_in_the_same_response_defers_submit() {
+async fn ask_human_in_the_same_response_defers_submit() {
     let ask = json!({"questions": [{"question": "Which database?", "header": "DB"}]}).to_string();
     let h = harness(
         "defer",
         "plan",
         None,
-        vec![MockProvider::tool_call("c1", "plan", &write("# Plan")), MockProvider::tool_calls(&[("c2", "plan", SUBMIT), ("c3", "ask_user", &ask)])],
+        vec![MockProvider::tool_call("c1", "plan", &write("# Plan")), MockProvider::tool_calls(&[("c2", "plan", SUBMIT), ("c3", "ask_human", &ask)])],
     )
     .await;
     h.send("Plan it.").await;
@@ -497,7 +497,7 @@ async fn a_refused_write_opens_no_review() {
 async fn a_deferred_submission_still_saves() {
     let ask = json!({"questions": [{"question": "Which database?", "header": "DB"}]}).to_string();
     let call = json!({"action": "write", "content": "# Plan\n1. a", "submit": true}).to_string();
-    let h = harness("defer_saves", "plan", None, vec![MockProvider::tool_calls(&[("c1", "plan", &call), ("c2", "ask_user", &ask)])]).await;
+    let h = harness("defer_saves", "plan", None, vec![MockProvider::tool_calls(&[("c1", "plan", &call), ("c2", "ask_human", &ask)])]).await;
     h.send("Plan it.").await;
 
     let row = appv3_db::get_pending_question(&h.pool, &h.sid).await.unwrap().unwrap();

@@ -4,7 +4,7 @@
 //! and `edit` revise the current plan, `new` closes it (its file stays) and
 //! starts a fresh one for different work;
 //! `submit: true` then opens a plan review, a `pending_questions` row with
-//! `payload.kind = "plan_review"`, and pauses the turn like `ask_user`. The
+//! `payload.kind = "plan_review"`, and pauses the turn like `ask_human`. The
 //! answer route closes it ([`crate::plan::resolve_review`]). A failed save
 //! opens no review. The review was a separate `submit_plan` tool before;
 //! old transcripts and reviews still carry that name.
@@ -237,7 +237,7 @@ impl PlanTool {
     /// In a turn only agents worked in (another workspace's request, nothing
     /// the user typed), the user is not following the session, so a review
     /// would wait for nobody: the plan goes back to the sending agent in the
-    /// final answer instead, as `ask_user` sends its question back.
+    /// final answer instead, as `ask_human` sends its question back.
     async fn agent_only_submit(&self, ctx: &ToolContext, dir: &Path) -> Option<String> {
         let floor = ctx.metadata.lock().unwrap().get(crate::session::TURN_FLOOR_META).and_then(Value::as_i64)?;
         if !crate::session::agent_only_since(&self.pool, &self.session_id, floor).await {

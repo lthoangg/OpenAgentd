@@ -298,13 +298,13 @@ try { await tools.read({ path: "blocked.txt" }); } catch (e) { console.log(e.mes
 async fn a_script_cannot_ask_delegate_or_start_another_script() {
     let ws = workspace("refused");
     let code = r#"
-for (const t of ["script", "ask_user", "plan", "team"]) {
+for (const t of ["script", "ask_human", "plan", "team"]) {
   try { await tools[t]({}); } catch (e) { console.log(e.message); }
 }
 "#;
     let run = turn("refused", &ws, "code", &[("s1", "script", &script(code))]).await;
     let text = run.result("s1");
-    for t in ["script", "ask_user", "plan", "team"] {
+    for t in ["script", "ask_human", "plan", "team"] {
         assert!(text.contains(&format!("{t} cannot be called from a script")), "{t}: {text}");
     }
 }

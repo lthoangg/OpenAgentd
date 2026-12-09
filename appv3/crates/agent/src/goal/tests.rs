@@ -292,8 +292,8 @@ fn a_failed_or_stopped_check_request_still_ends_its_span() {
 fn the_note_states_the_objective_and_the_question_rule() {
     let off = note_text("  ship the export  ", false);
     assert!(off.contains("<objective>\nship the export\n</objective>"));
-    assert!(off.contains("`ask_user` and plan review (`plan` with `submit: true`) are unavailable"));
-    assert!(note_text("x", true).contains("ask with `ask_user` only when you are truly blocked"));
+    assert!(off.contains("`ask_human` and plan review (`plan` with `submit: true`) are unavailable"));
+    assert!(note_text("x", true).contains("ask with `ask_human` only when you are truly blocked"));
 }
 
 /// The objective is the user's, but it is data: it cannot end the rules

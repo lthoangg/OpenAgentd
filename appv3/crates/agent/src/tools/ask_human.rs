@@ -1,4 +1,4 @@
-//! `ask_user` — hand the turn to the user.
+//! `ask_human` — hand the turn to the user.
 
 use super::{invalid_args, lax_bool, publish_input_needed};
 use crate::events;
@@ -14,7 +14,7 @@ const MAX_QUESTION_CHARS: usize = 1000;
 /// Longest option description; must match `maxLength` in `tool_definitions.json`.
 const MAX_OPTION_DESCRIPTION_CHARS: usize = 400;
 
-pub struct AskUserTool {
+pub struct AskHumanTool {
     pub session_id: String,
     pub pool: DbPool,
     pub agent_name: String,
@@ -192,13 +192,13 @@ pub fn validate_args(args: &Value) -> Result<Vec<Value>, Vec<String>> {
 }
 
 #[async_trait]
-impl Tool for AskUserTool {
+impl Tool for AskHumanTool {
     fn name(&self) -> &str {
-        "ask_user"
+        "ask_human"
     }
 
     async fn run(&self, ctx: &ToolContext, args: Value) -> ToolResult {
-        let payload = validate_args(&args).map_err(|e| invalid_args("ask_user", &e))?;
+        let payload = validate_args(&args).map_err(|e| invalid_args("ask_human", &e))?;
         if ctx.tool_call_id.is_empty() {
             return Ok(ToolOutput::text("Your question could not be delivered (no tool call id). Continue with your best judgment."));
         }
@@ -223,7 +223,7 @@ impl Tool for AskUserTool {
     }
 }
 
-impl AskUserTool {
+impl AskHumanTool {
     /// In a turn only agents worked in (another workspace's request, nothing
     /// the user typed), the user is not following the session: a question
     /// would wait for nobody. The agent is told to ask the sender instead,
@@ -277,7 +277,7 @@ mod tests {
 
     #[test]
     fn the_model_facing_schema_has_no_custom_switch() {
-        let def = appv3_tools::contract_definition("ask_user").unwrap();
+        let def = appv3_tools::contract_definition("ask_human").unwrap();
         let props = def.pointer("/function/parameters/properties/questions/items/properties").unwrap();
         assert!(props.get("custom").is_none(), "{props}");
     }
@@ -289,7 +289,7 @@ mod tests {
         assert!(validate_args(&q("x".repeat(1000), "d".repeat(400))).is_ok());
         assert!(validate_args(&q("x".repeat(1001), "d".into())).is_err());
         assert!(validate_args(&q("x".into(), "d".repeat(401))).is_err());
-        let def = appv3_tools::contract_definition("ask_user").unwrap();
+        let def = appv3_tools::contract_definition("ask_human").unwrap();
         let props = def.pointer("/function/parameters/properties/questions/items/properties").unwrap();
         assert_eq!(props.pointer("/question/maxLength"), Some(&json!(MAX_QUESTION_CHARS)));
         assert_eq!(props.pointer("/options/items/properties/description/maxLength"), Some(&json!(MAX_OPTION_DESCRIPTION_CHARS)));

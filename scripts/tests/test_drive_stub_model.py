@@ -114,13 +114,13 @@ READ_TOOL = {
 
 
 @pytest.mark.parametrize("protocol", PROTOCOLS)
-def test_the_ask_user_directive_becomes_an_ask_user_call(protocol: str) -> None:
-    prompt = 'drive:ask_user {"questions": [{"question": "Which?", "header": "Pick"}]}'
+def test_the_ask_human_directive_becomes_an_ask_human_call(protocol: str) -> None:
+    prompt = 'drive:ask_human {"questions": [{"question": "Which?", "header": "Pick"}]}'
     body = user_turn(protocol, prompt)
-    offered = {"chat": {"type": "function", "function": {"name": "ask_user"}}, "responses": {"type": "function", "name": "ask_user"}, "messages": {"name": "ask_user", "input_schema": {}}}
+    offered = {"chat": {"type": "function", "function": {"name": "ask_human"}}, "responses": {"type": "function", "name": "ask_human"}, "messages": {"name": "ask_human", "input_schema": {}}}
     body["tools"] = body["tools"] + [offered[protocol]]
     kind, value = stub.plan(protocol, body)
-    assert kind == "ask_user"
+    assert kind == "ask_human"
     assert json.loads(stub.tool_arguments(kind, value)) == {"questions": [{"question": "Which?", "header": "Pick"}]}
     assert stub.plan(protocol, user_turn(protocol, prompt))[0] == "text"
 

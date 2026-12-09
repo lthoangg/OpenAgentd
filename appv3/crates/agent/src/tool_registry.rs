@@ -76,9 +76,9 @@ pub static TOOLS: &[ToolEntry] = &[
     ToolEntry { name: "web_fetch", plan_mode: true, offer: Offer::Listed(|| Arc::new(appv3_tools::web::WebFetchTool)) },
     ToolEntry { name: "mcp", plan_mode: true, offer: Offer::Mcp },
     ToolEntry {
-        name: "ask_user",
+        name: "ask_human",
         plan_mode: true,
-        offer: Offer::Session(|s| some(crate::tools::ask_user::AskUserTool { session_id: s.sid.to_string(), pool: s.pool.clone(), agent_name: s.agent_name.to_string() })),
+        offer: Offer::Session(|s| some(crate::tools::ask_human::AskHumanTool { session_id: s.sid.to_string(), pool: s.pool.clone(), agent_name: s.agent_name.to_string() })),
     },
     // A delegated session's own delegations count toward the hop limit
     // (`workspace_messages::MAX_HOPS`) and the working-agent limit.
@@ -159,7 +159,7 @@ mod tests {
     fn plan_mode_allows_the_tools_it_always_allowed() {
         let mut allowed: Vec<&str> = plan_mode_tools().collect();
         allowed.sort();
-        assert_eq!(allowed, ["ask_user", "mcp", "patch", "plan", "preview", "read", "script", "shell", "skill", "team", "web_fetch", "web_search"]);
+        assert_eq!(allowed, ["ask_human", "mcp", "patch", "plan", "preview", "read", "script", "shell", "skill", "team", "web_fetch", "web_search"]);
         assert!(!allowed_in_plan_mode("schedule") && !allowed_in_plan_mode("some_custom_tool"));
     }
 

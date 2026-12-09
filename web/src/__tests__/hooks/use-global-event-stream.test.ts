@@ -626,7 +626,7 @@ describe('handleGlobalEvent', () => {
     expect(connectStream).toHaveBeenCalledTimes(1)
   })
 
-  // A suspended turn (an open ask_user or plan review) has nothing to replay.
+  // A suspended turn (an open ask_human or plan review) has nothing to replay.
   // Re-attaching tore down a healthy stream on every global resync for as long
   // as the question stayed open.
   it('keeps a connected stream when the session only waits on the user', async () => {

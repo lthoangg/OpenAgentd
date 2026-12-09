@@ -247,7 +247,7 @@ describe("AssistantTurnFooter", () => {
 })
 
 /**
- * A turn suspended on `ask_user` is *open*, not finished: nothing is streaming,
+ * A turn suspended on `ask_human` is *open*, not finished: nothing is streaming,
  * but the user has not got an answer back yet. Treating "not streaming" as
  * "finished" puts a duration and a Continue button under a turn that is still
  * waiting on the question card right above them.

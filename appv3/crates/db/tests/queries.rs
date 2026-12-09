@@ -882,7 +882,7 @@ async fn plan_review_question_names_its_tool_and_takes_the_answer_text() {
     assert_eq!(resp["plan_revision"], 3);
     let plain = create_session(&pool, NewSession { workspace: "/w".into(), ..Default::default() }).await.unwrap();
     let asked = create_pending_question(&pool, &plain.id, "call_q", &[serde_json::json!({"question": "Q?", "header": "H", "options": []})]).await.unwrap();
-    assert!(api::pending_question_response(&asked).get("kind").is_none(), "ask_user rows keep the v2 shape");
+    assert!(api::pending_question_response(&asked).get("kind").is_none(), "ask_human rows keep the v2 shape");
 
     let answers = serde_json::json!([["Approve"]]);
     resolve_pending_question_with(&pool, &q.id, "answered", Some(&answers), Some("The user approved plan revision 3.")).await.unwrap().unwrap();

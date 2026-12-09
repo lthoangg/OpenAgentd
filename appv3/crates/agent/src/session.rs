@@ -185,7 +185,7 @@ pub const TURN_FLOOR_META: &str = "turn_floor_seq";
 /// Whether only agents worked in the turn whose prompts come after
 /// `after_seq`: nothing the user typed, in a session another workspace's
 /// send started or with a request from one. Such a turn does not notify
-/// (see `close_turn`), and `ask_user` sends its question back to the agent
+/// (see `close_turn`), and `ask_human` sends its question back to the agent
 /// that sent the request instead of to the user, who is not following it.
 pub async fn agent_only_since(pool: &DbPool, session_id: &str, after_seq: i64) -> bool {
     let authors = match db::turn_prompt_authors(pool, session_id, after_seq).await {

@@ -20,7 +20,7 @@ const source = (rel: string) => readFileSync(fileURLToPath(new URL(`../../${rel}
 
 /** Tools whose call is drawn by a card of its own, not by a row header. */
 const OWN_CARD: Record<string, string> = {
-  ask_user: 'components/AskUser',
+  ask_human: 'components/AskUser',
   update_goal: 'components/GoalClaimCard.tsx',
 }
 

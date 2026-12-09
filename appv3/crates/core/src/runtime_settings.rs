@@ -78,7 +78,7 @@ pub struct GoalSettings {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub max_turns: Option<i64>,
     /// Let the agent ask the user questions during a goal. Off: goal turns
-    /// run unattended: `ask_user` refuses, and `plan` saves without a review.
+    /// run unattended: `ask_human` refuses, and `plan` saves without a review.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub allow_questions: bool,
     /// "Approve and keep going" is the main button on a plan review.

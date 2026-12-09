@@ -324,8 +324,8 @@ describe("attach replay of an injected queued message", () => {
     expect(toolBlocks[0].toolResult).toBe("file.txt")
   })
 
-  it("keeps ask_user open across a stream reconnect mid-wait", () => {
-    emit("tool_call", { agent: "lead", name: "ask_user", tool_call_id: "tc-ask-1" })
+  it("keeps ask_human open across a stream reconnect mid-wait", () => {
+    emit("tool_call", { agent: "lead", name: "ask_human", tool_call_id: "tc-ask-1" })
     emit("question_asked", {
       question_id: "q-1",
       session_id: "s1",
@@ -343,8 +343,8 @@ describe("attach replay of an injected queued message", () => {
     expect(isRunLive(state.sessionRun)).toBe(true)
   })
 
-  it("updates ask_user to resolved on reconnect when question was resolved elsewhere", () => {
-    emit("tool_call", { agent: "lead", name: "ask_user", tool_call_id: "tc-ask-2" })
+  it("updates ask_human to resolved on reconnect when question was resolved elsewhere", () => {
+    emit("tool_call", { agent: "lead", name: "ask_human", tool_call_id: "tc-ask-2" })
     emit("question_asked", {
       question_id: "q-2",
       session_id: "s1",

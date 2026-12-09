@@ -1,6 +1,6 @@
-//! Session-bound tools: `ask_user`, `team`, the member tools, `skill` and `schedule`.
+//! Session-bound tools: `ask_human`, `team`, the member tools, `skill` and `schedule`.
 
-pub mod ask_user;
+pub mod ask_human;
 pub mod goal;
 pub mod plan;
 pub mod preview;

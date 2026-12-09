@@ -294,13 +294,22 @@ struct Job {
     tx: mpsc::UnboundedSender<Envelope>,
 }
 
+/// How a side question's stream ended: one outcome, so a stopped answer
+/// cannot also carry an error.
+#[derive(Debug, Default, PartialEq)]
+enum End {
+    #[default]
+    Done,
+    Stopped,
+    Failed(String),
+}
+
 #[derive(Default)]
 struct Answer {
     text: String,
     usage: Option<appv3_providers::Usage>,
     called_tool: bool,
-    cancelled: bool,
-    error: Option<String>,
+    end: End,
 }
 
 impl Job {
@@ -335,20 +344,28 @@ impl Job {
             text = if text.trim().is_empty() { TOOL_CALL_NOTE.to_string() } else { format!("{}\n\n{TOOL_CALL_NOTE}", text.trim_end()) };
         }
         span.set_attr("side_question.answer_length", text.chars().count());
-        let (status, event) = if let Some(err) = &answer.error {
-            span.set_attr("error.type", "SideQuestionError");
-            span.set_error();
-            (db::SIDE_ERROR, events::btw_error(&self.id, db::SIDE_ERROR, err, &text))
-        } else if answer.cancelled {
-            span.set_attr("side_question.stopped", true);
-            span.set_ok();
-            (db::SIDE_STOPPED, events::btw_error(&self.id, db::SIDE_STOPPED, "Stopped.", &text))
-        } else {
-            span.set_ok();
-            (db::SIDE_DONE, events::btw_done(&self.id, &text, self.model.as_deref(), usage.as_ref()))
+        let (status, event) = match &answer.end {
+            End::Failed(err) => {
+                span.set_attr("error.type", "SideQuestionError");
+                span.set_error();
+                (db::SIDE_ERROR, events::btw_error(&self.id, db::SIDE_ERROR, err, &text))
+            }
+            End::Stopped => {
+                span.set_attr("side_question.stopped", true);
+                span.set_ok();
+                (db::SIDE_STOPPED, events::btw_error(&self.id, db::SIDE_STOPPED, "Stopped.", &text))
+            }
+            End::Done => {
+                span.set_ok();
+                (db::SIDE_DONE, events::btw_done(&self.id, &text, self.model.as_deref(), usage.as_ref()))
+            }
         };
         span.end();
-        let out = SideOutcome { status, answer: &text, error: answer.error.as_deref(), model: self.model.as_deref(), usage: usage.as_ref() };
+        let error = match &answer.end {
+            End::Failed(err) => Some(err.as_str()),
+            _ => None,
+        };
+        let out = SideOutcome { status, answer: &text, error, model: self.model.as_deref(), usage: usage.as_ref() };
         match db::finish_side_question(&self.pool, &self.session_id, &self.id, out).await {
             Ok(true) => {}
             // Cleared meanwhile; anything else finishing a registered
@@ -371,7 +388,7 @@ impl Job {
             let item = tokio::select! {
                 biased;
                 _ = self.cancel.wait() => {
-                    a.cancelled = true;
+                    a.end = End::Stopped;
                     break;
                 }
                 r = rs.next() => r,
@@ -397,21 +414,22 @@ impl Job {
                     }
                 }
                 Err(ModelError::Agent(crate::errors::AgentError::Cancelled)) => {
-                    a.cancelled = true;
+                    a.end = End::Stopped;
                     break;
                 }
                 Err(ModelError::Agent(e)) => {
-                    a.error = Some(e.to_string());
+                    a.end = End::Failed(e.to_string());
                     break;
                 }
                 Err(ModelError::Transient { message, .. }) => {
-                    a.error = Some(message);
+                    a.end = End::Failed(message);
                     break;
                 }
             }
         }
-        if self.cancel.is_set() && a.error.is_none() {
-            a.cancelled = true;
+        // A Stop that lands as the stream ends still stops it; an error stands.
+        if self.cancel.is_set() && a.end == End::Done {
+            a.end = End::Stopped;
         }
         a
     }

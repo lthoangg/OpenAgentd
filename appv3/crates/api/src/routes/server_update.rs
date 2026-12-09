@@ -45,15 +45,35 @@ pub fn router() -> Router<AppState> {
 /// How this server was launched, set once by `server serve`.
 #[derive(Debug, Clone, Default)]
 pub struct Launch {
-    /// Started by `agentd server start`.
-    pub cli_daemon: bool,
-    /// The desktop app's sidecar (session token or parent watch).
-    pub desktop_sidecar: bool,
-    /// The desktop app said it installs its own updates.
-    pub desktop_updates: bool,
+    pub kind: LaunchKind,
     /// The access key from the environment, read before the child-env
     /// scrub: the restarted server needs it when server.yaml lacks it.
     pub access_key: Option<String>,
+}
+
+/// Who started this server, and so who can start it again after an update.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum LaunchKind {
+    /// `server serve` by hand, systemd or Docker: nobody restarts it.
+    #[default]
+    Foreground,
+    /// Started by `agentd server start`.
+    CliDaemon,
+    /// The desktop app's sidecar (session token or parent watch);
+    /// `updates_itself` when the app installs its own updates.
+    DesktopSidecar { updates_itself: bool },
+}
+
+impl LaunchKind {
+    /// From what `server serve` can see. A sidecar is the app's even when
+    /// started like a daemon, and only a sidecar's app can update it.
+    pub fn new(cli_daemon: bool, desktop_sidecar: bool, desktop_updates: bool) -> Self {
+        match (desktop_sidecar, cli_daemon) {
+            (true, _) => Self::DesktopSidecar { updates_itself: desktop_updates },
+            (false, true) => Self::CliDaemon,
+            (false, false) => Self::Foreground,
+        }
+    }
 }
 
 static LAUNCH: OnceLock<Launch> = OnceLock::new();
@@ -86,7 +106,7 @@ fn expire_overdue_request() {
 }
 
 pub fn set_launch(launch: Launch) {
-    if launch.desktop_sidecar {
+    if matches!(launch.kind, LaunchKind::DesktopSidecar { .. }) {
         // The app started this server, so an update it was running is over.
         let _ = update_run::record(RunEvent::AppRestarted { version: VERSION.into(), at: now_rfc3339() });
     }
@@ -99,21 +119,18 @@ fn launch() -> Launch {
 
 /// The desktop app updates this server, by updating itself.
 fn by_desktop_app(launch: &Launch) -> bool {
-    launch.desktop_sidecar && launch.desktop_updates
+    launch.kind == LaunchKind::DesktopSidecar { updates_itself: true }
 }
 
 /// Why this server cannot update itself, if it cannot.
 fn blocker(launch: &Launch, method: InstallMethod, target: &str) -> Option<&'static str> {
-    if by_desktop_app(launch) {
-        None
-    } else if launch.desktop_sidecar || method == InstallMethod::DesktopBundled {
-        Some("desktop_sidecar")
-    } else if !launch.cli_daemon {
-        Some("foreground")
-    } else if method == InstallMethod::Release && target == "unsupported" {
-        Some("unsupported_platform")
-    } else {
-        None
+    match launch.kind {
+        LaunchKind::DesktopSidecar { updates_itself: true } => None,
+        LaunchKind::DesktopSidecar { updates_itself: false } => Some("desktop_sidecar"),
+        _ if method == InstallMethod::DesktopBundled => Some("desktop_sidecar"),
+        LaunchKind::Foreground => Some("foreground"),
+        LaunchKind::CliDaemon if method == InstallMethod::Release && target == "unsupported" => Some("unsupported_platform"),
+        LaunchKind::CliDaemon => None,
     }
 }
 
@@ -303,7 +320,15 @@ mod tests {
     use appv3_core::machine::Machine;
 
     fn daemon() -> Launch {
-        Launch { cli_daemon: true, ..Default::default() }
+        Launch { kind: LaunchKind::CliDaemon, ..Default::default() }
+    }
+
+    #[test]
+    fn a_sidecar_is_the_apps_however_it_was_started() {
+        assert_eq!(LaunchKind::new(true, true, false), LaunchKind::DesktopSidecar { updates_itself: false });
+        assert_eq!(LaunchKind::new(false, true, true), LaunchKind::DesktopSidecar { updates_itself: true });
+        assert_eq!(LaunchKind::new(true, false, true), LaunchKind::CliDaemon, "only the app's sidecar uses the app's updater");
+        assert_eq!(LaunchKind::new(false, false, true), LaunchKind::Foreground);
     }
 
     #[test]
@@ -312,7 +337,8 @@ mod tests {
         assert_eq!(blocker(&daemon(), InstallMethod::Release, target), None);
         assert_eq!(blocker(&daemon(), InstallMethod::Brew, target), None);
         assert_eq!(blocker(&Launch::default(), InstallMethod::Release, target), Some("foreground"));
-        assert_eq!(blocker(&Launch { desktop_sidecar: true, ..daemon() }, InstallMethod::Release, target), Some("desktop_sidecar"));
+        let sidecar = Launch { kind: LaunchKind::new(true, true, false), ..Default::default() };
+        assert_eq!(blocker(&sidecar, InstallMethod::Release, target), Some("desktop_sidecar"));
         assert_eq!(blocker(&daemon(), InstallMethod::DesktopBundled, target), Some("desktop_sidecar"));
         assert_eq!(blocker(&daemon(), InstallMethod::Release, "unsupported"), Some("unsupported_platform"));
         assert_eq!(blocker(&daemon(), InstallMethod::Brew, "unsupported"), None, "brew builds from source");
@@ -321,10 +347,10 @@ mod tests {
     #[test]
     fn the_desktop_apps_server_updates_only_through_an_app_that_can() {
         let target = "aarch64-apple-darwin";
-        let app = |desktop_updates| Launch { desktop_sidecar: true, desktop_updates, ..Default::default() };
+        let app = |updates_itself| Launch { kind: LaunchKind::DesktopSidecar { updates_itself }, ..Default::default() };
         assert_eq!(blocker(&app(true), InstallMethod::DesktopBundled, target), None);
         assert_eq!(blocker(&app(false), InstallMethod::DesktopBundled, target), Some("desktop_sidecar"), "Linux: a .deb has no updater");
-        let by_hand = Launch { desktop_updates: true, ..daemon() };
+        let by_hand = Launch { kind: LaunchKind::new(true, false, true), ..Default::default() };
         assert_eq!(blocker(&by_hand, InstallMethod::DesktopBundled, target), Some("desktop_sidecar"), "the app is not running it");
 
         let v = body(&app(true), InstallMethod::DesktopBundled, &Ok("99.0.0".into()), &UpdateRun::NoRun, false);

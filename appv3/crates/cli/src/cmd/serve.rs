@@ -135,11 +135,14 @@ pub fn serve(args: &ServeArgs) -> anyhow::Result<()> {
     let handshake_file = std::env::var(appv3_core::auth::HANDSHAKE_FILE_ENV).ok().filter(|p| !p.is_empty());
     // The update API needs to know who can start this server again, and the
     // env access key the scrub below removes (the restart must present it).
-    appv3_api::routes::server_update::set_launch(appv3_api::routes::server_update::Launch {
-        cli_daemon: daemon,
-        desktop_sidecar: args.generate_token || args.parent_pid.is_some() || token.is_some(),
-        // Set by a desktop app that installs its own updates (macOS, Windows).
-        desktop_updates: std::env::var("OPENAGENTD_DESKTOP_UPDATES").is_ok_and(|v| v == "1"),
+    use appv3_api::routes::server_update::{set_launch, Launch, LaunchKind};
+    set_launch(Launch {
+        kind: LaunchKind::new(
+            daemon,
+            args.generate_token || args.parent_pid.is_some() || token.is_some(),
+            // Set by a desktop app that installs its own updates (macOS, Windows).
+            std::env::var("OPENAGENTD_DESKTOP_UPDATES").is_ok_and(|v| v == "1"),
+        ),
         access_key: std::env::var(appv3_core::auth::ACCESS_KEY_ENV).ok().filter(|k| !k.is_empty()),
     });
     appv3_core::auth::scrub_child_env_secrets();

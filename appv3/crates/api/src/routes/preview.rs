@@ -28,7 +28,7 @@ use serde_json::{json, Value};
 use std::path::Path;
 
 pub fn router() -> Router<AppState> {
-    Router::new().route("/", get(list_previews).post(open_preview)).route("/{id}", delete(close_preview)).route("/{id}/tunnel", get(tunnel))
+    Router::new().route("/", get(list_previews).post(open_preview)).route("/pages", get(list_pages)).route("/{id}", delete(close_preview)).route("/{id}/tunnel", get(tunnel))
 }
 
 #[derive(Deserialize)]
@@ -94,6 +94,14 @@ async fn list_previews(q: Qs) -> ApiResult<Response> {
     };
     let previews: Vec<Value> = appv3_preview::global().list(workspace.as_deref()).iter().map(|e| preview_json(&e.info(), "/")).collect();
     Ok(json(json!({ "previews": previews })))
+}
+
+/// `GET /pages?workspace=`: the workspace's HTML pages, newest first, for the
+/// address bar's suggestions (`appv3_preview::pages`).
+async fn list_pages(q: Qs) -> ApiResult<Response> {
+    let root = validate_workspace_or_422(&q.req("workspace")?, true)?;
+    let (pages, truncated) = crate::util::blocking(move || appv3_preview::pages::workspace_pages(Path::new(&root))).await;
+    Ok(json(json!({ "pages": pages, "truncated": truncated })))
 }
 
 /// `?keep_agent_page=1` (a Preview tab closing): a listener whose page the

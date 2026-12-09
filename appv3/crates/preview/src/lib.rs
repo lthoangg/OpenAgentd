@@ -19,6 +19,7 @@ pub mod console;
 mod inject;
 mod log_throttle;
 mod manager;
+pub mod pages;
 mod proxy;
 mod static_files;
 pub mod target;

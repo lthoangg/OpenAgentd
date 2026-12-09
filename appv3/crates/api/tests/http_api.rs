@@ -1163,6 +1163,16 @@ async fn preview_routes(c: &Client, root: &std::path::Path) {
     let (st, list) = c.json("GET", &format!("/api/preview?workspace={}", urlencode(&ws)), None).await;
     assert_eq!(st, StatusCode::OK);
     assert!(list["previews"].as_array().unwrap().iter().any(|x| x["id"] == p["id"]), "{list}");
+
+    // The address bar's page suggestions.
+    let (st, pages) = c.json("GET", &format!("/api/preview/pages?workspace={}", urlencode(&ws)), None).await;
+    assert_eq!(st, StatusCode::OK, "{pages}");
+    assert_eq!(pages["pages"][0]["path"], "designs/landing.html", "{pages}");
+    assert!(pages["pages"][0]["mtime"].as_f64().unwrap() > 0.0 && pages["truncated"] == false, "{pages}");
+    let (st, _) = c.json("GET", "/api/preview/pages?workspace=/definitely/not/here", None).await;
+    assert_eq!(st, StatusCode::UNPROCESSABLE_ENTITY);
+    let (st, _) = c.json("GET", "/api/preview/pages", None).await;
+    assert_eq!(st, StatusCode::UNPROCESSABLE_ENTITY, "workspace is required");
     assert!(list["previews"].as_array().unwrap().iter().all(|x| x["agent_page"].is_null()), "the user opened it, not the agent: {list}");
     // What the agent opened is listed, so any app window can keep it loaded.
     appv3_preview::global().get(p["id"].as_str().unwrap()).unwrap().agent_opened("s1", json!({"kind": "file", "path": "designs/landing.html"}));

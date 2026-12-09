@@ -358,20 +358,13 @@ describe('moving the window by the strip', () => {
     expect(onMouseDown).not.toHaveBeenCalled()
   })
 
-  it('keeps a double-click on the free end for the "+" menu, not the window', () => {
+  it('hands a double-click on the free end to the window, as the chat header does, and opens no menu', () => {
     const onMouseDown = mock((..._args: unknown[]) => {})
     const { container } = renderStrip({ dragHandlers: { onMouseDown } })
     const gap = container.querySelector('[data-dock-strip-gap]')!
     press(gap, 2)
     fireEvent.doubleClick(gap, { clientX: 120, clientY: 18 })
-    expect(onMouseDown).not.toHaveBeenCalled()
-    expect(screen.getByRole('menu', { name: 'Open in canvas' })).toBeTruthy()
-  })
-
-  it('lets a double-click on the free end zoom the window when "+" has nothing to open', () => {
-    const onMouseDown = mock((..._args: unknown[]) => {})
-    const { container } = renderStrip({ dragHandlers: { onMouseDown }, openItems: [] })
-    press(container.querySelector('[data-dock-strip-gap]')!, 2)
     expect(onMouseDown).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('menu')).toBeNull()
   })
 })

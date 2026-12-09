@@ -99,22 +99,21 @@ describe('Review dock "+" menu', () => {
     expect(screen.getByRole('button', { name: 'Plan' })).toBeTruthy()
   })
 
-  // A double-click on a tab bar's free space opens the same menu as "+",
-  // where the pointer is.
-  it('opens the same menu from a double-click or right-click on the free end of the strip', async () => {
+  // A right-click on the tab bar's free space opens the same menu as "+",
+  // where the pointer is. A double-click there is the header's own (it
+  // zooms the window, as the chat header does), so it opens nothing.
+  it('opens the same menu from a right-click on the free end of the strip, not a double-click', async () => {
     await renderPanel()
     await screen.findByRole('button', { name: 'Plan' })
     const gap = document.querySelector<HTMLElement>('[data-dock-strip-gap]')!
 
     fireEvent.doubleClick(gap, { clientX: 120, clientY: 18 })
-    const menu = screen.getByRole('menu', { name: 'Open in canvas' })
-    expect(rowNames(menu)).toContain('Changes')
-    expect(menu.style.left).toBe('120px')
-    fireEvent.keyDown(menu, { key: 'Escape' })
     expect(screen.queryByRole('menu')).toBeNull()
 
     fireEvent.contextMenu(gap, { clientX: 140, clientY: 18 })
-    expect(screen.getByRole('menu', { name: 'Open in canvas' })).toBeTruthy()
+    const menu = screen.getByRole('menu', { name: 'Open in canvas' })
+    expect(rowNames(menu)).toContain('Changes')
+    expect(menu.style.left).toBe('140px')
   })
 
   it('shows an open tab instead of adding another', async () => {

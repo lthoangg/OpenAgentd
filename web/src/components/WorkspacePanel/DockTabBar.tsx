@@ -25,8 +25,9 @@
  * dock's chords), so a menu and its key cannot drift apart.
  *
  * Tabs move by drag along the strip (fine pointers, see ``useTabDrag``) and
- * with ⌥⇧←/→ from the keyboard. A double-click or right-click on the strip's
- * free end opens the "+" menu there.
+ * with ⌥⇧←/→ from the keyboard. A right-click on the strip's free end opens
+ * the "+" menu there; a double-click there is the header's (it zooms the
+ * window, as the chat header does).
  */
 import { Fragment, useEffect, useReducer, useRef, useState, type HTMLAttributes, type ReactNode } from 'react'
 import { Check, ChevronDown, Maximize2, Minimize2, PanelRight, Plus } from 'lucide-react'
@@ -355,14 +356,12 @@ export function DockTabBar({
     return slot < 0 ? undefined : shortcutLabel(APP_SHORTCUTS[DOCK_TAB_SHORTCUTS[slot]], os)
   }
   const gapOpensMenu = !mobile && openItems.length > 0
-  // The strip is the canvas's header, so its free space moves the window as
-  // the chat header does. A tab, padding and × included, is pressed to pick
-  // it or drag it along the strip; a double-click on the free end opens "+".
+  // The strip is the canvas's header, so its free space moves the window,
+  // and a double-click there zooms it, as the chat header does. A tab,
+  // padding and × included, is pressed to pick it or drag it along the strip.
   const startWindowDrag = dragHandlers?.onMouseDown
   const handleStripMouseDown = startWindowDrag && ((event: React.MouseEvent<HTMLDivElement>) => {
-    const target = event.target as Element
-    if (target.closest(`[${DOCK_TAB_ATTR}]`)) return
-    if (event.detail === 2 && gapOpensMenu && target.closest('[data-dock-strip-gap]')) return
+    if ((event.target as Element).closest(`[${DOCK_TAB_ATTR}]`)) return
     startWindowDrag(event)
   })
   return (
@@ -473,13 +472,12 @@ export function DockTabBar({
             </div>
           )]
         })}
-        {/* The strip's free end: a double-click or right-click opens the
-            "+" menu where the pointer is. */}
+        {/* The strip's free end: a right-click opens the "+" menu where the
+            pointer is. */}
         <div
           aria-hidden="true"
           data-dock-strip-gap=""
           className="min-w-2 flex-1"
-          onDoubleClick={gapOpensMenu ? (event) => sendMenu({ type: 'openAdd', at: { x: event.clientX, y: event.clientY } }) : undefined}
           onContextMenu={gapOpensMenu ? (event) => {
             event.preventDefault()
             sendMenu({ type: 'openAdd', at: { x: event.clientX, y: event.clientY } })

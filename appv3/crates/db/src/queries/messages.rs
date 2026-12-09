@@ -1,5 +1,6 @@
 //! `session_messages` queries. Ordering is always `(seq, id)`.
 
+use crate::api::{render_row, RenderedRow};
 use crate::codec::{db_id, json_col, json_db, new_id, now_db, py_isoformat};
 use crate::models::{kind, ChatSession, SessionMessage, ToolPairRow, SEQ_STEP};
 use crate::pool::DbPool;
@@ -23,35 +24,25 @@ pub const FIRST_PAGE_MAX_BYTES: usize = 2 * 1024 * 1024;
 /// Rows the byte budget always leaves on the first page.
 pub const FIRST_PAGE_MIN_ROWS: usize = 20;
 
-/// The bytes a row takes on the wire: its history JSON, which leaves out what
-/// display strips (a tool result's image parts can be megabytes of `extra`).
-fn row_bytes(row: &SessionMessage) -> usize {
-    struct Count(usize);
-    impl std::io::Write for Count {
-        fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
-            self.0 += buf.len();
-            Ok(buf.len())
-        }
-        fn flush(&mut self) -> std::io::Result<()> {
-            Ok(())
-        }
-    }
-    let mut count = Count(0);
-    let _ = serde_json::to_writer(&mut count, &crate::api::MessageView(row));
-    count.0
-}
-
-/// How many of the oldest `rows` (chronological) to drop so the rest fit in
-/// `max_bytes`, keeping at least `min_rows` of the newest.
-fn over_budget(rows: &[SessionMessage], max_bytes: usize, min_rows: usize) -> usize {
+/// The newest of `rows` (chronological) rendered for the wire, as many as fit
+/// in `max_bytes` and at least `min_rows`; chronological. A row counts its
+/// history JSON, which leaves out what display strips (a tool result's image
+/// parts can be megabytes of `extra`). Rendering here is the only time a
+/// page row's JSON columns are parsed: the response and its logged
+/// breakdown reuse it.
+fn render_within_budget(rows: &[SessionMessage], max_bytes: usize, min_rows: usize) -> Vec<RenderedRow> {
     let mut total = 0usize;
+    let mut rendered = Vec::with_capacity(rows.len());
     for (kept, row) in rows.iter().rev().enumerate() {
-        total += row_bytes(row);
+        let r = render_row(row);
+        total += r.json.get().len();
         if total > max_bytes && kept >= min_rows.max(1) {
-            return rows.len() - kept;
+            break;
         }
+        rendered.push(r);
     }
-    0
+    rendered.reverse();
+    rendered
 }
 
 /// A message to persist.
@@ -401,6 +392,9 @@ const PROMPT: &str = "role = 'user' AND kind = 'chat' \
 pub struct FirstHistoryPage {
     /// Chronological, like [`history_page`].
     pub rows: Vec<SessionMessage>,
+    /// `rows` rendered for the wire, one for one: send these rather than
+    /// rendering `rows` again.
+    pub rendered: Vec<RenderedRow>,
     pub has_more: bool,
     /// Oldest row of the page when older rows exist (the next cursor).
     pub boundary: Option<SessionMessage>,
@@ -424,10 +418,10 @@ pub async fn first_history_page(pool: &DbPool, session: &ChatSession) -> Result<
         None => HISTORY_PAGE_SIZE,
     };
     let (rows, has_more, boundary) = history_page_of(pool, &session.id, None, limit).await?;
-    let (rows, has_more, boundary) = trim_to_budget(rows, has_more, boundary, FIRST_PAGE_MAX_BYTES, FIRST_PAGE_MIN_ROWS);
+    let (rows, rendered, has_more, boundary) = trim_to_budget(rows, has_more, boundary, FIRST_PAGE_MAX_BYTES, FIRST_PAGE_MIN_ROWS);
     // Over the cap, or a row landed between the count and the page.
     let latest_prompt = prompt.filter(|p| !rows.iter().any(|r| r.id == p.id));
-    Ok(FirstHistoryPage { rows, has_more, boundary, latest_prompt })
+    Ok(FirstHistoryPage { rows, rendered, has_more, boundary, latest_prompt })
 }
 
 /// Drop the oldest rows of a newest-first page past `max_bytes`; the page
@@ -438,14 +432,15 @@ fn trim_to_budget(
     boundary: Option<SessionMessage>,
     max_bytes: usize,
     min_rows: usize,
-) -> (Vec<SessionMessage>, bool, Option<SessionMessage>) {
-    let drop = over_budget(&rows, max_bytes, min_rows);
+) -> (Vec<SessionMessage>, Vec<RenderedRow>, bool, Option<SessionMessage>) {
+    let rendered = render_within_budget(&rows, max_bytes, min_rows);
+    let drop = rows.len() - rendered.len();
     if drop == 0 {
-        return (rows, has_more, boundary);
+        return (rows, rendered, has_more, boundary);
     }
     rows.drain(..drop);
     let boundary = rows.first().cloned();
-    (rows, true, boundary)
+    (rows, rendered, true, boundary)
 }
 
 async fn latest_prompt_row(pool: &DbPool, session: &ChatSession) -> Result<Option<SessionMessage>> {

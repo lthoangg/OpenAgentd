@@ -339,15 +339,6 @@ impl<'a> DisplayExtra<'a> {
     }
 }
 
-/// Bytes `extra` takes on the wire once display has rewritten it.
-pub fn display_extra_len(raw: Option<&str>) -> usize {
-    match DisplayExtra::of(raw).extra {
-        None => 0,
-        Some(Json::Raw(r)) => r.get().len(),
-        Some(Json::Owned(v)) => serde_json::to_vec(&v).map_or(0, |b| b.len()),
-    }
-}
-
 /// The stored `tool_calls` with long arguments sent short
 /// ([`crate::tool_args::display_args`]), each such call carrying
 /// `arguments_bytes`; `None` when every call goes out as stored.
@@ -381,20 +372,87 @@ fn tool_calls_json(raw: Option<&str>) -> Option<Json<'_>> {
     Some(display_tool_calls(v).map_or(Json::Raw(v), Json::Owned))
 }
 
-/// Bytes `tool_calls` takes on the wire once display has shortened it.
-pub fn display_tool_calls_len(raw: Option<&str>) -> usize {
-    match tool_calls_json(raw) {
-        None => 0,
-        Some(Json::Raw(r)) => r.get().len(),
-        Some(Json::Owned(v)) => serde_json::to_vec(&v).map_or(0, |b| b.len()),
+impl Json<'_> {
+    /// Bytes this value takes on the wire.
+    fn wire_len(&self) -> usize {
+        match self {
+            Json::Raw(r) => r.get().len(),
+            Json::Owned(v) => {
+                let mut count = ByteCount(0);
+                let _ = serde_json::to_writer(&mut count, v);
+                count.0
+            }
+        }
+    }
+}
+
+/// An `io::Write` that only counts.
+struct ByteCount(usize);
+
+impl std::io::Write for ByteCount {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        self.0 += buf.len();
+        Ok(buf.len())
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+/// A row's JSON columns as display shapes them, parsed once.
+struct Parts<'a> {
+    display: DisplayExtra<'a>,
+    tool_calls: Option<Json<'a>>,
+}
+
+impl<'a> Parts<'a> {
+    fn of(r: &'a SessionMessage) -> Self {
+        Parts { display: DisplayExtra::of(r.extra.as_deref()), tool_calls: tool_calls_json(r.tool_calls.as_deref()) }
+    }
+}
+
+/// A row serialized once: its `MessageResponse` JSON and what its JSON
+/// columns take of it, for a page's byte budget and logged breakdown.
+#[derive(Debug)]
+pub struct RenderedRow {
+    pub json: Box<RawValue>,
+    /// Bytes of `extra` as sent.
+    pub extra_bytes: usize,
+    /// Bytes of `tool_calls` as sent.
+    pub tool_args_bytes: usize,
+}
+
+/// Render `r` as [`MessageView`] does, parsing its JSON columns once.
+pub fn render_row(r: &SessionMessage) -> RenderedRow {
+    let parts = Parts::of(r);
+    // A map with string keys always serializes.
+    let json = serde_json::value::to_raw_value(&View(r, &parts)).expect("message rows always serialize");
+    let extra_bytes = parts.display.extra.as_ref().map_or(0, Json::wire_len);
+    let tool_args_bytes = parts.tool_calls.as_ref().map_or(0, Json::wire_len);
+    RenderedRow { json, extra_bytes, tool_args_bytes }
+}
+
+/// Rendered rows, serialized as a JSON array without parsing them again.
+pub struct RenderedMessages<'a>(pub &'a [RenderedRow]);
+
+impl Serialize for RenderedMessages<'_> {
+    fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        s.collect_seq(self.0.iter().map(|r| &*r.json))
     }
 }
 
 impl Serialize for MessageView<'_> {
     fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
-        let r = self.0;
-        let display = DisplayExtra::of(r.extra.as_deref());
-        let tool_calls = tool_calls_json(r.tool_calls.as_deref());
+        View(self.0, &Parts::of(self.0)).serialize(s)
+    }
+}
+
+/// A row with its parsed parts, in the `MessageResponse` shape.
+struct View<'a>(&'a SessionMessage, &'a Parts<'a>);
+
+impl Serialize for View<'_> {
+    fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        let (r, Parts { display, tool_calls }) = (self.0, self.1);
         let reasoning = r.reasoning_content.as_deref().filter(|_| !display.hide_reasoning);
         let mut m = s.serialize_map(None)?;
         m.serialize_entry("id", &api_uuid(&r.id))?;
@@ -413,7 +471,7 @@ impl Serialize for MessageView<'_> {
         if let Some(v) = reasoning {
             m.serialize_entry("reasoning_content", v)?;
         }
-        if let Some(v) = &tool_calls {
+        if let Some(v) = tool_calls {
             m.serialize_entry("tool_calls", v)?;
         }
         if let Some(v) = &r.tool_call_id {
@@ -714,13 +772,13 @@ mod tests {
                 {"id": "c2", "type": "function", "function": {"name": "read", "arguments": read}},
             ])
         );
-        assert_eq!(display_tool_calls_len(r.tool_calls.as_deref()), serde_json::to_string(&m["tool_calls"]).unwrap().len());
+        assert_eq!(render_row(&r).tool_args_bytes, serde_json::to_string(&m["tool_calls"]).unwrap().len());
 
         // Nothing to cut: the stored text goes out unchanged.
         let stored = r#"[{"id": "c2", "function": {"name": "read", "arguments": "{\"path\": \"a\"}"}}]"#;
         r.tool_calls = Some(stored.into());
         assert!(serde_json::to_string(&MessageView(&r)).unwrap().contains(stored));
-        assert_eq!(display_tool_calls_len(Some(stored)), stored.len());
+        assert_eq!(render_row(&r).tool_args_bytes, stored.len());
     }
 
     #[test]
@@ -774,7 +832,7 @@ mod tests {
         let mut user = row("user");
         user.extra = Some(r#"{"snapshot": "abc123", "mentions": ["a.rs"]}"#.into());
         assert_eq!(message_response(&user)["extra"], json!({"mentions": ["a.rs"]}));
-        assert_eq!(display_extra_len(user.extra.as_deref()), r#"{"mentions":["a.rs"]}"#.len());
+        assert_eq!(render_row(&user).extra_bytes, r#"{"mentions":["a.rs"]}"#.len());
     }
 
     #[test]
@@ -792,5 +850,8 @@ mod tests {
         // Key order survives the raw path too.
         let first: Map<String, Value> = serde_json::from_slice::<Vec<Map<String, Value>>>(&bytes).unwrap().remove(0);
         assert_eq!(keys(&first), keys(&message_response(&rows[0])));
+        // Rendered once, the page is the same bytes.
+        let rendered: Vec<RenderedRow> = rows.iter().map(render_row).collect();
+        assert_eq!(serde_json::to_vec(&RenderedMessages(&rendered)).unwrap(), bytes);
     }
 }

@@ -164,6 +164,22 @@ async fn bench_session_queries() {
         })
         .await,
     );
+    // What `GET /history` does for the newest page: the page with its byte
+    // budget, the logged breakdown of what it holds, and the body.
+    let session = get_session(&pool, &sid).await.unwrap().unwrap();
+    results.insert(
+        "newest page request (page + body)".into(),
+        median_us(runs, || async {
+            let page = first_history_page(&pool, &session).await.unwrap();
+            let mut held = 0usize;
+            for r in &page.rendered {
+                held += r.extra_bytes + r.tool_args_bytes;
+            }
+            let body = serde_json::to_vec(&appv3_db::api::RenderedMessages(&page.rendered)).unwrap();
+            std::hint::black_box((held, body.len()));
+        })
+        .await,
+    );
     results.insert(
         "save message (8 kB tool row)".into(),
         median_us(runs, || async {

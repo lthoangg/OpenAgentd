@@ -18,12 +18,17 @@ fn row(role: &str, content: &str, reasoning: Option<&str>, tool_calls: Option<&s
     }
 }
 
+fn add(b: &mut RowBytes, rows: &[db::SessionMessage]) {
+    let rendered: Vec<RenderedRow> = rows.iter().map(db::api::render_row).collect();
+    b.add(rows, &rendered);
+}
+
 #[test]
 fn page_bytes_are_split_by_what_the_rows_hold() {
     let mut b = RowBytes::default();
     let goal = db::SessionMessage { name: Some("update_goal".into()), ..row("tool", "output!", None, None) };
     let read = db::SessionMessage { name: Some("read".into()), ..row("tool", "left out", None, None) };
-    b.add(&[row("assistant", "hello", Some("hmm"), Some("[{\"a\":1}]")), goal, read, row("user", "hi", None, None)]);
+    add(&mut b, &[row("assistant", "hello", Some("hmm"), Some("[{\"a\":1}]")), goal, read, row("user", "hi", None, None)]);
     assert_eq!(b, RowBytes { content: 7, reasoning: 3, tool_args: 9, tool_results: 7, extra: 8 });
 }
 
@@ -32,7 +37,7 @@ fn page_bytes_count_extra_as_sent_not_as_stored() {
     let mut r = row("tool", "", None, None);
     r.extra = Some(r#"{"parts": [{"type": "image", "data": "AAAA"}], "duration_ms": 5}"#.into());
     let mut b = RowBytes::default();
-    b.add(&[r]);
+    add(&mut b, &[r]);
     assert_eq!(b.extra, r#"{"duration_ms":5}"#.len());
 }
 

@@ -9,7 +9,7 @@ use crate::middleware::Peer;
 use crate::util::*;
 use crate::AppState;
 use appv3_agent::{manager, store};
-use appv3_db::api::{MessageView, MessagesView, SessionOverlay};
+use appv3_db::api::{MessageView, MessagesView, RenderedMessages, RenderedRow, SessionOverlay};
 use appv3_db::{self as db, DbPool};
 use axum::extract::{Path as AxPath, State};
 use axum::http::StatusCode;
@@ -61,12 +61,13 @@ async fn ensure_agent_ready(root: &db::ChatSession) -> ApiResult<()> {
 type UsageTotals = std::collections::HashMap<String, (f64, i64)>;
 
 /// A session object with its page of messages appended. History bodies are
-/// serialized straight from the rows rather than built as a `Value` tree.
+/// serialized straight from the rows (`MessagesView`), or from rows already
+/// rendered (`RenderedMessages`), rather than built as a `Value` tree.
 #[derive(Serialize)]
-pub(super) struct WithMessages<'a> {
+pub(super) struct WithMessages<M> {
     #[serde(flatten)]
     pub(super) session: Map<String, Value>,
-    pub(super) messages: MessagesView<'a>,
+    pub(super) messages: M,
 }
 
 #[derive(Serialize)]
@@ -81,8 +82,8 @@ struct MemberPart<'a> {
 
 /// The `/history` envelope.
 #[derive(Serialize)]
-struct HistoryBody<'a> {
-    lead: WithMessages<'a>,
+struct HistoryBody<'a, M> {
+    lead: WithMessages<M>,
     members: Vec<MemberPart<'a>>,
     has_more: bool,
     next_cursor: Option<String>,
@@ -112,7 +113,7 @@ fn member_part(sub: &db::ChatSession, totals: &UsageTotals) -> MemberPart<'stati
 /// delta carry them (the client ignores them anywhere else).
 /// `sent_from`: who started this session from another workspace, for the
 /// chat view's "handled by" strip (the newest page and the delta carry it).
-fn lead_part<'a>(root: &db::ChatSession, msgs: &'a [db::SessionMessage], totals: Option<&UsageTotals>, sent_from: Option<Value>) -> WithMessages<'a> {
+fn lead_part<M>(root: &db::ChatSession, messages: M, totals: Option<&UsageTotals>, sent_from: Option<Value>) -> WithMessages<M> {
     let effective = root.agent_name.clone().unwrap_or_else(|| if root.parent_session_id.is_none() { "code".into() } else { "member".into() });
     let usage = totals.map(|t| t.get(&root.id).copied().unwrap_or((0.0, 0)));
     let rid = db::codec::api_uuid(&root.id);
@@ -127,7 +128,7 @@ fn lead_part<'a>(root: &db::ChatSession, msgs: &'a [db::SessionMessage], totals:
             ..Default::default()
         },
     );
-    WithMessages { session, messages: MessagesView(msgs) }
+    WithMessages { session, messages }
 }
 
 /// The `sent_from` of `root`, when another workspace's send started it.
@@ -178,9 +179,11 @@ struct RowBytes {
 }
 
 impl RowBytes {
-    fn add(&mut self, rows: &[db::SessionMessage]) {
+    /// `rendered` is `rows` rendered for the wire, one for one: the JSON
+    /// columns are counted as sent without parsing them again.
+    fn add(&mut self, rows: &[db::SessionMessage], rendered: &[RenderedRow]) {
         let len = |s: &Option<String>| s.as_ref().map_or(0, String::len);
-        for r in rows {
+        for (r, sent) in rows.iter().zip(rendered) {
             if r.role == "tool" {
                 // Only what goes out: most tools' output is fetched on demand.
                 if let (Some(name), Some(text)) = (r.name.as_deref(), r.content.as_deref()) {
@@ -192,15 +195,15 @@ impl RowBytes {
                 self.content += len(&r.content);
             }
             self.reasoning += len(&r.reasoning_content);
-            self.tool_args += appv3_db::api::display_tool_calls_len(r.tool_calls.as_deref());
-            self.extra += appv3_db::api::display_extra_len(r.extra.as_deref());
+            self.tool_args += sent.tool_args_bytes;
+            self.extra += sent.extra_bytes;
         }
     }
 }
 
-fn log_page_breakdown(sid: &str, lead: &[db::SessionMessage]) {
+fn log_page_breakdown(sid: &str, lead: &[db::SessionMessage], rendered: &[RenderedRow]) {
     let mut l = RowBytes::default();
-    l.add(lead);
+    l.add(lead, rendered);
     tracing::info!(
         "history_page_breakdown session_id={} rows={} content={} reasoning={} tool_args={} tool_results={} extra={}",
         sid,
@@ -229,7 +232,7 @@ async fn agent_history_page(State(st): State<AppState>, AxPath(raw): AxPath<Stri
         let subs = db::list_child_sessions(pool, std::slice::from_ref(&sid)).await?;
         ensure_agent_ready(&root).await?;
         let totals = usage_totals(pool, &root, &subs).await?;
-        let lead = lead_part(&root, &lead_rows, Some(&totals), sender_of(pool, &root).await?);
+        let lead = lead_part(&root, MessagesView(&lead_rows), Some(&totals), sender_of(pool, &root).await?);
         let members = subs.iter().map(|sub| member_part(sub, &totals)).collect();
         return Ok(json_status(StatusCode::OK, &HistoryBody { lead, members, has_more: false, next_cursor: None, truncated, pending_question: None, latest_prompt: None }));
     }
@@ -253,7 +256,7 @@ async fn agent_history_page(State(st): State<AppState>, AxPath(raw): AxPath<Stri
         let ((rows, has_more, boundary), ()) =
             futures::future::try_join(async { Ok::<_, ApiError>(db::history_page(pool, &sid, cursor.clone()).await?) }, ensure_agent_ready(&root)).await?;
         let next_cursor = boundary.map(|b| format!("{}|{}", b.seq, db::codec::api_uuid(&b.id)));
-        let lead = lead_part(&root, &rows, None, None);
+        let lead = lead_part(&root, MessagesView(&rows), None, None);
         return Ok(json_status(StatusCode::OK, &HistoryBody { lead, members: vec![], has_more, next_cursor, truncated: false, pending_question: None, latest_prompt: None }));
     }
     // The newest page reaches back to the latest prompt (see
@@ -270,11 +273,11 @@ async fn agent_history_page(State(st): State<AppState>, AxPath(raw): AxPath<Stri
             Ok::<_, ApiError>(db::get_pending_question(pool, &sid).await?.map(|q| db::api::pending_question_response(&q)))
         })
         .await?;
-    let db::FirstHistoryPage { rows: lead_rows, has_more, boundary, latest_prompt } = page;
-    log_page_breakdown(&sid, &lead_rows);
+    let db::FirstHistoryPage { rows: lead_rows, rendered, has_more, boundary, latest_prompt } = page;
+    log_page_breakdown(&sid, &lead_rows, &rendered);
     let next_cursor = boundary.map(|b| format!("{}|{}", b.seq, db::codec::api_uuid(&b.id)));
     let members = subs.iter().map(|sub| member_part(sub, &totals)).collect();
-    let lead = lead_part(&root, &lead_rows, Some(&totals), sender_of(pool, &root).await?);
+    let lead = lead_part(&root, RenderedMessages(&rendered), Some(&totals), sender_of(pool, &root).await?);
     let latest_prompt = latest_prompt.as_ref().map(MessageView);
     Ok(json_status(StatusCode::OK, &HistoryBody { lead, members, has_more, next_cursor, truncated: false, pending_question: pending, latest_prompt }))
 }

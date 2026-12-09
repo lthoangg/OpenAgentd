@@ -780,7 +780,17 @@ async fn first_history_page_keeps_its_newest_rows_past_the_budget() {
     for i in 0..(FIRST_PAGE_MIN_ROWS + 5) {
         save_message(&pool, &s.id, NewMessage::tool(format!("call_{i}"), "plan", huge.clone())).await.unwrap();
     }
-    assert_eq!(first_history_page(&pool, &s).await.unwrap().rows.len(), FIRST_PAGE_MIN_ROWS);
+    let page = first_history_page(&pool, &s).await.unwrap();
+    assert_eq!(page.rows.len(), FIRST_PAGE_MIN_ROWS);
+    assert_rendered_once(&page);
+}
+
+/// The rows a page rendered for its budget are its rows, one for one, as
+/// rendering them again would send them.
+fn assert_rendered_once(page: &FirstHistoryPage) {
+    assert_eq!(page.rendered.len(), page.rows.len());
+    let again = serde_json::to_vec(&api::MessagesView(&page.rows)).unwrap();
+    assert_eq!(serde_json::to_vec(&api::RenderedMessages(&page.rendered)).unwrap(), again);
 }
 
 /// The budget counts what the page sends: a tool result's image parts are
@@ -794,7 +804,9 @@ async fn first_history_page_budget_skips_what_display_strips() {
     for i in 0..(HISTORY_PAGE_SIZE as usize) {
         save_message(&pool, &s.id, NewMessage { extra: parts.as_object().cloned(), ..NewMessage::tool(format!("call_{i}"), "preview", "Screenshot taken.") }).await.unwrap();
     }
-    assert_eq!(first_history_page(&pool, &s).await.unwrap().rows.len(), HISTORY_PAGE_SIZE as usize);
+    let page = first_history_page(&pool, &s).await.unwrap();
+    assert_eq!(page.rows.len(), HISTORY_PAGE_SIZE as usize);
+    assert_rendered_once(&page);
 }
 
 /// Output that history leaves out (a read's text) does not count either.

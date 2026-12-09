@@ -142,10 +142,12 @@ export default defineConfig({
             // during module init.
             // Icons (lucide ships many SVGs).
             { name: "icons", test: /node_modules[\\/]lucide-react[\\/]/, priority: 70 },
-            // State + validation (zustand, immer, zod).
+            // State (zustand, immer). zod stays out of every group: startup
+            // code uses zod/mini, and a group would pull the classic API
+            // (used only by lazy Settings pages) into startup with it.
             {
               name: "state-utils",
-              test: /node_modules[\\/](zustand|immer|zod)[\\/]/,
+              test: /node_modules[\\/](zustand|immer)[\\/]/,
               priority: 70,
             },
             // Tauri APIs — keep in one chunk so the static import from

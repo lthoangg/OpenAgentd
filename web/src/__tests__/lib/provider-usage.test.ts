@@ -187,6 +187,28 @@ describe('snapshot parsing', () => {
     expect(parseUsageResponse({ provider: 'p', limits: [], updated_at: 1e300 }).updated_at).toBeUndefined()
     expect(parseUsageResponse({ provider: 'p', limits: [], updated_at: 0 }).updated_at).toBeUndefined()
   })
+
+  it('drops each malformed field of a limit and keeps the rest', () => {
+    const parsed = parseUsageResponse({
+      provider: 'p',
+      updated_at: 12,
+      limits: [{
+        limit_id: 7,
+        limit_name: 'x'.repeat(201),
+        plan_type: 'pro',
+        primary: { used_percent: 'half' },
+        secondary: { used_percent: 40, window_minutes: 'soon' },
+        credits: { has_credits: 'yes', balance: '3' },
+        spend: 'lots',
+        extra: 'ignored',
+      }],
+    })
+    expect(parsed.limits[0]).toEqual({
+      plan_type: 'pro',
+      secondary: { used_percent: 40 },
+      credits: { has_credits: false, unlimited: false, balance: '3' },
+    })
+  })
 })
 
 describe('snapshot age', () => {

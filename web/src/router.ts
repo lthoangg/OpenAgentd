@@ -1,5 +1,6 @@
 import { createRootRoute, createRoute, createRouter } from '@tanstack/react-router'
-import { z } from 'zod'
+// zod/mini: the classic API would put all of zod in the startup bundle.
+import * as z from 'zod/mini'
 import { Root, NotFound } from './routes/__root'
 import { AppLayout } from './routes/cockpit'
 import { SchedulerPage } from './routes/scheduler'
@@ -32,7 +33,7 @@ const appLayoutRoute = createRoute({
 })
 const newSessionSearchSchema = z.object({
   // A path that parses as JSON (a bare number) is not a folder: drop it.
-  workspace: z.string().min(1).optional().catch(undefined),
+  workspace: z.catch(z.optional(z.string().check(z.minLength(1))), undefined),
 })
 const newSessionRoute = createRoute({
   getParentRoute: () => appLayoutRoute,
@@ -67,14 +68,14 @@ const serversRoute = createRoute({
 })
 
 const telemetrySearchSchema = z.object({
-  days: z.number().optional(),
-  traceId: z.string().optional(),
-  session: z.string().optional(),
+  days: z.optional(z.number()),
+  traceId: z.optional(z.string()),
+  session: z.optional(z.string()),
 })
 
 const schedulerSearchSchema = z.object({
-  q: z.string().optional(),
-  task: z.string().optional(),
+  q: z.optional(z.string()),
+  task: z.optional(z.string()),
 })
 
 // /telemetry — deep-link shim: opens the telemetry overlay, then /

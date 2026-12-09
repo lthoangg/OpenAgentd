@@ -10,7 +10,8 @@
  * Deliberately free of runtime imports from `@/api/client`: errors are read by
  * shape (`status`, `detail`) so tests that stub the client still work.
  */
-import { z } from 'zod'
+// zod/mini: the classic API would put all of zod in the startup bundle.
+import * as z from 'zod/mini'
 
 import type { ProviderUsageLimit, ProviderUsageResponse } from '@/api/client'
 
@@ -61,34 +62,36 @@ export class ProviderUsageError extends Error {
 
 // ── Sanitising ───────────────────────────────────────────────────────────────
 
-const num = z.number().nullish().catch(undefined)
-const str = z.string().max(200).nullish().catch(undefined)
-const windowSchema = z
-  .object({ used_percent: z.number(), window_minutes: num, resets_at: num })
-  .nullish()
-  .catch(undefined)
+const num = z.catch(z.nullish(z.number()), undefined)
+const str = z.catch(z.nullish(z.string().check(z.maxLength(200))), undefined)
+const windowSchema = z.catch(
+  z.nullish(z.object({ used_percent: z.number(), window_minutes: num, resets_at: num })),
+  undefined,
+)
 const limitSchema = z.object({
   limit_id: str,
   limit_name: str,
   primary: windowSchema,
   secondary: windowSchema,
-  credits: z
-    .object({ has_credits: z.boolean().catch(false), unlimited: z.boolean().catch(false), balance: str })
-    .nullish()
-    .catch(undefined),
-  spend: z
-    .object({
-      reached: z.boolean().catch(false),
-      source: str,
-      currency: str,
-      limit: num,
-      used: num,
-      remaining: num,
-      used_percent: num,
-      resets_at: num,
-    })
-    .nullish()
-    .catch(undefined),
+  credits: z.catch(
+    z.nullish(z.object({ has_credits: z.catch(z.boolean(), false), unlimited: z.catch(z.boolean(), false), balance: str })),
+    undefined,
+  ),
+  spend: z.catch(
+    z.nullish(
+      z.object({
+        reached: z.catch(z.boolean(), false),
+        source: str,
+        currency: str,
+        limit: num,
+        used: num,
+        remaining: num,
+        used_percent: num,
+        resets_at: num,
+      }),
+    ),
+    undefined,
+  ),
   plan_type: str,
   rate_limit_reached_type: str,
   reset_credits_available: num,

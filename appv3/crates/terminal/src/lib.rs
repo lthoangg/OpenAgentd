@@ -95,14 +95,31 @@ struct State {
     buf: VecDeque<u8>,
     /// Bytes ever produced; `total - buf.len()` is the ring start.
     total: u64,
-    /// The current attachment's read cursor (what has been handed out).
-    sent: u64,
-    attached: bool,
+    reader: Reader,
     /// Bumped by every attach; an [`Attachment`] is current while it matches.
     generation: u64,
     eof: bool,
     closed: bool,
-    detached_since: Option<TokioInstant>,
+}
+
+/// Whether a client reads the ring now: what blocks the PTY reader and what
+/// the idle reaper times.
+enum Reader {
+    /// Nobody reads; output past the ring drops its oldest bytes.
+    Detached { since: TokioInstant },
+    /// `sent` is the attachment's read cursor (what has been handed out);
+    /// the PTY reader waits rather than overwrite what it has not read.
+    Attached { sent: u64 },
+}
+
+impl State {
+    /// Bytes produced that the attachment has not read; `None` when detached.
+    fn unread(&self) -> Option<u64> {
+        match self.reader {
+            Reader::Attached { sent } => Some(self.total - sent),
+            Reader::Detached { .. } => None,
+        }
+    }
 }
 
 /// A session's output ring: the reader thread pushes into it, at most one
@@ -125,16 +142,7 @@ impl Output {
         assert!(cap > 0);
         Arc::new(Output {
             cap,
-            state: Mutex::new(State {
-                buf: VecDeque::new(),
-                total: 0,
-                sent: 0,
-                attached: false,
-                generation: 0,
-                eof: false,
-                closed: false,
-                detached_since: Some(TokioInstant::now()),
-            }),
+            state: Mutex::new(State { buf: VecDeque::new(), total: 0, reader: Reader::Detached { since: TokioInstant::now() }, generation: 0, eof: false, closed: false }),
             space: Condvar::new(),
             changed: Notify::new(),
         })
@@ -152,7 +160,7 @@ impl Output {
     }
 
     pub fn is_attached(&self) -> bool {
-        self.state.lock().unwrap().attached
+        matches!(self.state.lock().unwrap().reader, Reader::Attached { .. })
     }
 
     pub fn eof(&self) -> bool {
@@ -161,7 +169,10 @@ impl Output {
 
     /// How long nobody has been attached (`None` while attached).
     pub fn detached_for(&self) -> Option<Duration> {
-        self.state.lock().unwrap().detached_since.map(|t| t.elapsed())
+        match self.state.lock().unwrap().reader {
+            Reader::Detached { since } => Some(since.elapsed()),
+            Reader::Attached { .. } => None,
+        }
     }
 
     /// Append PTY output (reader thread). Blocks while an attachment is
@@ -170,7 +181,7 @@ impl Output {
     pub fn push(&self, data: &[u8]) -> bool {
         for piece in data.chunks(self.cap) {
             let mut st = self.state.lock().unwrap();
-            while st.attached && !st.closed && (st.total - st.sent) + piece.len() as u64 > self.cap as u64 {
+            while !st.closed && st.unread().is_some_and(|unread| unread + piece.len() as u64 > self.cap as u64) {
                 st = self.space.wait(st).unwrap();
             }
             if st.closed {
@@ -211,9 +222,7 @@ impl Output {
         st.generation += 1;
         let start = st.total - st.buf.len() as u64;
         let cursor = since.min(st.total).max(start);
-        st.attached = true;
-        st.detached_since = None;
-        st.sent = cursor;
+        st.reader = Reader::Attached { sent: cursor };
         let generation = st.generation;
         drop(st);
         self.changed.notify_waiters();
@@ -223,11 +232,10 @@ impl Output {
 
     fn detach(&self, generation: u64) {
         let mut st = self.state.lock().unwrap();
-        if st.generation != generation || !st.attached {
+        if st.generation != generation || !matches!(st.reader, Reader::Attached { .. }) {
             return;
         }
-        st.attached = false;
-        st.detached_since = Some(TokioInstant::now());
+        st.reader = Reader::Detached { since: TokioInstant::now() };
         drop(st);
         self.space.notify_all();
     }
@@ -286,7 +294,9 @@ impl Attachment {
                     let bytes: Vec<u8> = st.buf.range(off..off + n).copied().collect();
                     let end = cursor + n as u64;
                     self.cursor.store(end, Ordering::SeqCst);
-                    st.sent = end;
+                    if let Reader::Attached { sent } = &mut st.reader {
+                        *sent = end;
+                    }
                     drop(st);
                     self.out.space.notify_all();
                     return Next::Data { seq: cursor, bytes };

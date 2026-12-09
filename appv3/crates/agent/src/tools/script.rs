@@ -13,6 +13,7 @@
 //! under `.agents/scripts/` (or the personal `<config>/scripts/`), `list`
 //! shows them, and `path` or `name` runs one again with new `args`.
 
+use crate::interaction_mode::InteractionMode;
 use appv3_jsplugin::script::{run_script, HostCallFn, HostFuture, ScriptLimits, ScriptOutcome, ScriptSource};
 use appv3_providers::ContentBlock;
 use appv3_tools::{Tool, ToolContext, ToolError, ToolOutput, ToolResult};
@@ -454,7 +455,7 @@ impl Tool for ScriptTool {
         if let Some(name) = save_as {
             saved = Some(if outcome.error.is_some() {
                 "not saved: the script failed".to_string()
-            } else if ctx.metadata.lock().unwrap().get("interaction_mode").and_then(Value::as_str) == Some("plan") {
+            } else if InteractionMode::of_call(ctx) == InteractionMode::Plan {
                 "not saved: Plan mode cannot write scripts".to_string()
             } else {
                 match save_script(&dirs, name, &code, args.get("description").and_then(Value::as_str)) {

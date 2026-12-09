@@ -8,6 +8,7 @@
 
 use super::invalid_args;
 use crate::delegation::{self, state::DelegationState};
+use crate::interaction_mode::InteractionMode;
 use crate::workspace_messages::{self as wm, Delivery, DeliveryMode, SendRequest};
 use appv3_db::{self as db, DbPool, Delegation};
 use appv3_tools::{Tool, ToolContext, ToolOutput, ToolResult};
@@ -273,7 +274,7 @@ impl Tool for TeamTool {
         if call.action != Some(Action::SetGroups) {
             self.drop_fields_naming_here(&mut call, &current).await;
         }
-        let plan = ctx.metadata.lock().unwrap().get("interaction_mode").and_then(Value::as_str) == Some("plan");
+        let plan = InteractionMode::of_call(ctx) == InteractionMode::Plan;
         let err = |e: String| Ok(ToolOutput::text(format!("Error: {e}")));
         match call.action.unwrap_or(Action::Send) {
             Action::SetGroups => {

@@ -9,6 +9,7 @@
 //! `type`, which checks it against the current state first. The model never
 //! sees an "apply" step it could take on its own.
 
+use crate::interaction_mode::InteractionMode;
 use appv3_db::{self as db, DbPool, PendingQuestion};
 use appv3_tools::{Suspension, ToolContext, ToolError, ToolOutput, ToolResult};
 use futures::future::BoxFuture;
@@ -87,14 +88,10 @@ pub fn payload(p: &Proposal) -> Value {
     })
 }
 
-fn in_plan_mode(ctx: &ToolContext) -> bool {
-    ctx.metadata.lock().unwrap().get("interaction_mode").and_then(Value::as_str) == Some("plan")
-}
-
 /// Open the card for `proposal` and pause the turn. `pool` falls back to
 /// the agent manager's.
 pub async fn ask(ctx: &ToolContext, pool: Option<&DbPool>, tool_name: &str, proposal: Proposal) -> ToolResult {
-    if in_plan_mode(ctx) {
+    if InteractionMode::of_call(ctx) == InteractionMode::Plan {
         return Err(ToolError::Execution("Changes are unavailable in Plan mode; describe the change in the plan instead.".into()));
     }
     let pool = match pool.cloned().or_else(crate::manager::try_pool) {
@@ -177,7 +174,7 @@ pub async fn answer(pool: &DbPool, session_id: &str, question_id: &str, answers:
 
 async fn apply(pool: &DbPool, session_id: &str, row: &PendingQuestion) -> Result<String, String> {
     // The session may have switched to Plan mode while the card was open.
-    if db::get_session(pool, session_id).await.ok().flatten().is_some_and(|s| s.interaction_mode == "plan") {
+    if db::get_session(pool, session_id).await.ok().flatten().is_some_and(|s| InteractionMode::parse(&s.interaction_mode) == InteractionMode::Plan) {
         return Err("the session is in Plan mode now.".into());
     }
     let change = change_of(row).ok_or("the card holds no change.")?;

@@ -34,6 +34,7 @@ mod state;
 
 use crate::hooks::otel::{GOAL_ID_ATTR, GOAL_TURN_ATTR};
 use crate::hooks::{AgentState, Hook, RunContext};
+use crate::interaction_mode::InteractionMode;
 use crate::session::AgentSession;
 use anyhow::{anyhow, Result};
 use appv3_core::runtime_settings::{self as rs, GoalSettings, MAX_GOAL_MAX_TURNS};
@@ -548,8 +549,8 @@ impl AgentSession {
 
     /// The active goal a lead turn starting now in `interaction` mode works
     /// on, if any.
-    pub(crate) async fn goal_for_turn(&self, session_id: &str, interaction: &str) -> Option<SessionGoal> {
-        if self.parent_session_id.is_some() || interaction != "code" {
+    pub(crate) async fn goal_for_turn(&self, session_id: &str, interaction: InteractionMode) -> Option<SessionGoal> {
+        if self.parent_session_id.is_some() || interaction != InteractionMode::Code {
             return None;
         }
         match db::live_session_goal(&self.pool, session_id).await {
@@ -624,7 +625,7 @@ impl AgentSession {
             return Ok(false);
         }
         let mode = db::get_session(pool, session_id).await?.map(|r| r.interaction_mode).unwrap_or_default();
-        if crate::interaction_mode::normalize(&mode) != "code" {
+        if InteractionMode::parse(&mode) != InteractionMode::Code {
             return Ok(false);
         }
         match next_step(&goal) {

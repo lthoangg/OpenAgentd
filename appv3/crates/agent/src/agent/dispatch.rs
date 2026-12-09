@@ -4,6 +4,7 @@
 use super::{opens_confirm, round3, Agent, ToolRunResult, Unattended, ASK_USER, SCRIPT};
 use crate::hooks::{HookRef, RunContext, SharedMeta, ToolCallScope};
 use crate::interaction_mode::tool_allowed_in_mode;
+use crate::interaction_mode::InteractionMode;
 use appv3_providers::{ContentBlock, ToolCall};
 use appv3_tools::{Suspension, ToolContext, ToolSet};
 use serde_json::Value;
@@ -133,32 +134,31 @@ impl Agent {
             }));
         }
         let live_mask = crate::tool_mask::LiveMask::wrap(&mut scope.output); // stored credentials never leave a call
-        let mode = meta.lock().unwrap().get("interaction_mode").and_then(|v| v.as_str()).map(String::from);
-        let unattended = Unattended::of(&meta.lock().unwrap());
+        let (mode, unattended) = {
+            let m = meta.lock().unwrap();
+            (InteractionMode::of_run(&m), Unattended::of(&m))
+        };
         let exec = |call: ToolCall| {
             let mut tctx = base.clone();
             tctx.tool_call_id = call.id.clone();
             tctx.output = scope.output.clone();
-            let mode = mode.clone();
             // `plan` handles its own unattended submit (it still saves).
             let refusal = unattended.filter(|_| call.function.name == ASK_USER || opens_confirm(&call)).map(|u| u.refusal(&call.function.name));
             async move {
                 if let Some(refusal) = refusal {
                     return Ok((refusal, (None, None)));
                 }
-                match mode {
-                    Some(m) if !tool_allowed_in_mode(&m, &call.function.name) => Ok((format!("Error: Tool '{}' is unavailable in Plan mode.", call.function.name), (None, None))),
-                    _ if call.function.name == SCRIPT => {
-                        // The script's nested calls come back through this loop.
-                        let runner = self.nested_runner(ctx, meta, hooks, tools, &tctx, &call.id);
-                        let out = crate::tools::script::NESTED.scope(runner, appv3_tools::execute(tools, &tctx, &call.function.name, &call.function.arguments)).await?;
-                        Ok::<_, Suspension>((crate::tool_mask::masked(out.text), (out.parts, out.mcp_app)))
-                    }
-                    _ => {
-                        let out = appv3_tools::execute(tools, &tctx, &call.function.name, &call.function.arguments).await?;
-                        Ok::<_, Suspension>((crate::tool_mask::masked(out.text), (out.parts, out.mcp_app)))
-                    }
+                if !tool_allowed_in_mode(mode, &call.function.name) {
+                    return Ok((format!("Error: Tool '{}' is unavailable in Plan mode.", call.function.name), (None, None)));
                 }
+                let out = if call.function.name == SCRIPT {
+                    // The script's nested calls come back through this loop.
+                    let runner = self.nested_runner(ctx, meta, hooks, tools, &tctx, &call.id);
+                    crate::tools::script::NESTED.scope(runner, appv3_tools::execute(tools, &tctx, &call.function.name, &call.function.arguments)).await?
+                } else {
+                    appv3_tools::execute(tools, &tctx, &call.function.name, &call.function.arguments).await?
+                };
+                Ok::<_, Suspension>((crate::tool_mask::masked(out.text), (out.parts, out.mcp_app)))
             }
         };
         // Single-file plugins' hooks wrap first, then the plugin bundles'.

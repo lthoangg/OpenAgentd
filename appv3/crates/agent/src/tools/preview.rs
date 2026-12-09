@@ -17,6 +17,7 @@ use super::preview_args::{parse_args, plan_mode_refusal, Args, Target, DEFAULT_L
 use super::preview_view::{
     bare_path, device_size, navigated_path, page_view, returns_page_content, size_phrase, sized_target, step_text, with_view, AFTER_ACTION_WAIT, SHOWS_PAGE_AFTER, UNTRUSTED_NOTE,
 };
+use crate::interaction_mode::InteractionMode;
 use appv3_preview::agent::AgentError;
 use appv3_preview::{global, parse_url_target, resolve_workspace_file, static_backend, url_path, Backend, Entry, TargetError};
 use appv3_tools::{Tool, ToolContext, ToolError, ToolOutput, ToolResult};
@@ -255,7 +256,7 @@ impl Tool for PreviewTool {
 pub(super) async fn run_with(ctx: &ToolContext, args: Value, connect_wait: Duration) -> ToolResult {
     let parsed = parse_args(&args).map_err(|e| invalid_args(PREVIEW_TOOL, &e))?;
     follow_lapsed_pages();
-    let plan_mode = ctx.metadata.lock().unwrap().get("interaction_mode").and_then(Value::as_str) == Some("plan");
+    let plan_mode = InteractionMode::of_call(ctx) == InteractionMode::Plan;
     if let Some(refusal) = plan_mode.then(|| plan_mode_refusal(&parsed)).flatten() {
         return Err(ToolError::Execution(refusal));
     }

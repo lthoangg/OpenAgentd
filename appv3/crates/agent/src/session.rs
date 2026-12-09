@@ -140,7 +140,7 @@ pub struct AgentSession {
     /// The last failed turn's `format_agent_error` (message, title, code,
     /// category), which a member's failure report hands to its lead.
     last_error_info: Mutex<Option<Value>>,
-    pending_interaction_mode: Mutex<Option<String>>,
+    pending_interaction_mode: Mutex<Option<interaction_mode::InteractionMode>>,
     /// The session and the `seq` of its newest assistant row when the turn
     /// now running began: prompts after it started or steered this turn (see
     /// [`AgentSession::turn_is_quiet`]). Kept across queued activations and
@@ -406,7 +406,7 @@ impl AgentSession {
         matches!(self.control.lock().unwrap().status(), SessionStatus::WaitingInput { .. })
     }
     pub fn pending_interaction_mode(&self) -> Option<String> {
-        self.pending_interaction_mode.lock().unwrap().clone()
+        self.pending_interaction_mode.lock().unwrap().map(|m| m.as_str().to_string())
     }
     /// Queue a mode switch for the end of the turn on the session.
     /// Checked and stored under the control lock, so a switch queued
@@ -417,7 +417,7 @@ impl AgentSession {
         if !control.is_busy() {
             return false;
         }
-        *self.pending_interaction_mode.lock().unwrap() = Some(interaction_mode::normalize(mode).to_string());
+        *self.pending_interaction_mode.lock().unwrap() = Some(interaction_mode::InteractionMode::parse(mode));
         true
     }
     /// Drop a mode switch queued while the turn was busy; plan approval
@@ -928,14 +928,14 @@ impl AgentSession {
             return;
         };
         let sid = self.session_id();
-        match interaction_mode::set_mode(&self.pool, &sid, &mode).await {
+        match interaction_mode::set_mode(&self.pool, &sid, mode.as_str()).await {
             Ok((_, true)) => {
                 let mut e = Map::new();
-                e.insert("interaction_mode".into(), json!(mode));
+                e.insert("interaction_mode".into(), json!(mode.as_str()));
                 self.emit("interaction_mode", None, Some(e));
             }
             Ok(_) => {}
-            Err(e) => tracing::warn!("interaction_mode_apply_failed mode={} error={}", mode, e),
+            Err(e) => tracing::warn!("interaction_mode_apply_failed mode={} error={}", mode.as_str(), e),
         }
     }
 }

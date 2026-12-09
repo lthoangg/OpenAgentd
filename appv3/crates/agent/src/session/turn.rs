@@ -20,6 +20,7 @@ use crate::hooks::summarization::build_summarization_hook;
 use crate::hooks::title::{build_summary_retitle, build_title_generation_hook};
 use crate::hooks::HookRef;
 use crate::interaction_mode;
+use crate::interaction_mode::InteractionMode;
 use crate::notification;
 use crate::question::QuestionState;
 use crate::restart_resume::{self, InflightEvent};
@@ -47,9 +48,7 @@ impl AgentSession {
         let mut runtime = (m.model.clone().filter(|_| m.model_provided), m.thinking_level.clone().filter(|_| m.thinking_level_provided));
         if let Some(row) = db::get_session(&self.pool, sid).await? {
             let mode = interaction_mode::follow_lead(&self.pool, sid, &row).await?;
-            if mode == "plan" {
-                interaction_mode::ensure_prompt(&self.pool, sid, mode).await?;
-            }
+            interaction_mode::ensure_prompt(&self.pool, sid, mode).await?;
             let mut upd = db::SessionUpdate { workspace: Some(ws.to_string()), ..Default::default() };
             if m.model_provided {
                 upd.model = Some(m.model.clone());
@@ -365,7 +364,7 @@ impl AgentSession {
         let workspace = self.workspace();
         let agent = self.agent();
         let name = agent.name.clone();
-        let mut interaction = "code".to_string();
+        let mut interaction = InteractionMode::Code;
         let agent_mode = settings().workspace_mode(if workspace.is_empty() { None } else { Some(Path::new(&workspace)) });
         let dberr = |e: anyhow::Error| AgentError::Other(e.to_string());
 
@@ -377,10 +376,8 @@ impl AgentSession {
         // run, a restart) is told its workspace here.
         crate::workspace_note::transition(&self.pool, &sid, crate::workspace_note::AnnounceEvent::sync(&workspace)).await.map_err(dberr)?;
         if let Some(row) = db::get_session(&self.pool, &sid).await.map_err(dberr)? {
-            interaction = interaction_mode::normalize(&row.interaction_mode).to_string();
-            if interaction == "plan" {
-                interaction_mode::ensure_prompt(&self.pool, &sid, &interaction).await.map_err(dberr)?;
-            }
+            interaction = InteractionMode::parse(&row.interaction_mode);
+            interaction_mode::ensure_prompt(&self.pool, &sid, interaction).await.map_err(dberr)?;
             if runtime_model.is_none() {
                 runtime_model = row.model.clone();
             }
@@ -403,7 +400,7 @@ impl AgentSession {
         let provider_for_hooks = runtime_provider.clone().unwrap_or_else(|| agent.provider.clone());
         let is_lead = self.parent_session_id.is_none();
         // A lead turn in Code mode while a goal is active works on it.
-        let goal = if opts.work().is_conversation() { self.goal_for_turn(&sid, &interaction).await } else { None };
+        let goal = if opts.work().is_conversation() { self.goal_for_turn(&sid, interaction).await } else { None };
 
         let ws_path = session_workspace_dir(&sid, Some(&workspace));
         let paths = Arc::new(WorkspacePaths::new(&ws_path, Some(sid.clone())));
@@ -496,7 +493,7 @@ impl AgentSession {
         if !is_lead {
             meta.insert("cache_root".into(), json!(crate::delegation::root_session(&self.pool, &sid).await));
         }
-        meta.insert("interaction_mode".into(), json!(interaction));
+        interaction.insert_into(&mut meta);
         // Every session is told when its background commands end. A
         // delegated session's reply waits for the commands it waits for
         // (`workspace_messages::on_turn_closed`), so their result starts

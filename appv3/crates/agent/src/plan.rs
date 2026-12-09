@@ -17,6 +17,7 @@
 mod review;
 
 use self::review::{ReviewEvent, ReviewMachine, ReviewState};
+use crate::interaction_mode::InteractionMode;
 use appv3_core::machine::{self, Machine};
 use appv3_core::secret_files::write_atomic;
 use appv3_db::{self as db, DbPool, NewMessage, PendingQuestion};
@@ -650,7 +651,7 @@ pub async fn resolve_review(
     let dir = paths::session_artifacts_dir(Some(session_id));
     let doc = sync(&dir);
     let session = db::get_session(pool, session_id).await?.ok_or_else(|| anyhow::anyhow!("Session not found."))?;
-    let in_plan = session.interaction_mode == "plan";
+    let in_plan = InteractionMode::parse(&session.interaction_mode) == InteractionMode::Plan;
     let keep_going = keep_going && *decision == ReviewDecision::Approve;
     // Held from the check to the close, and the mode switches before the
     // review closes: a switch that fails leaves the review open to answer

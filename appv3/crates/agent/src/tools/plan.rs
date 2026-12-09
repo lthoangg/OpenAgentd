@@ -11,6 +11,7 @@
 
 use super::{invalid_args, lax_bool, publish_input_needed};
 use crate::events;
+use crate::interaction_mode::InteractionMode;
 use crate::plan::{self, PlanChange, PlanEdit, PlanTarget, APPROVE_LABEL, PLAN_REVIEW_KIND, REQUEST_CHANGES_LABEL};
 use crate::stream_store::store;
 use appv3_db::DbPool;
@@ -33,10 +34,6 @@ const ONE_SHOT_RUN_SUBMIT: &str =
     "Not submitted for review: this is a one-shot run, so nobody is there to review it. Decide on your own and explain your choices in your final reply.";
 const MAX_EDITS: usize = 20;
 const MAX_SUMMARY_CHARS: usize = 600;
-
-fn in_plan_mode(ctx: &ToolContext) -> bool {
-    ctx.metadata.lock().unwrap().get("interaction_mode").and_then(Value::as_str) == Some("plan")
-}
 
 fn submit_flag(v: Option<&Value>) -> Result<bool, String> {
     match v {
@@ -218,7 +215,7 @@ impl Tool for PlanTool {
         let saved = match &call.change {
             Some(change) => {
                 let target = if self.coding { PlanTarget::Workspace { root: &ctx.paths.workspace_root, session_id: &self.session_id } } else { PlanTarget::DataDir };
-                let hints = in_plan_mode(ctx) && (!call.submit || held.is_some());
+                let hints = InteractionMode::of_call(ctx) == InteractionMode::Plan && (!call.submit || held.is_some());
                 Some(save_plan(&dir, target, change, hints).map_err(ToolError::exec)?)
             }
             None => None,
@@ -258,7 +255,7 @@ impl PlanTool {
         if ctx.tool_call_id.is_empty() {
             return Ok(ToolOutput::text("The plan could not be submitted (no tool call id). Ask the user to review it in the Plan panel."));
         }
-        let in_plan = in_plan_mode(ctx);
+        let in_plan = InteractionMode::of_call(ctx) == InteractionMode::Plan;
         let payload = review_payload(doc.revision, summary.as_deref(), in_plan);
         let row = appv3_db::create_pending_question_with(&self.pool, &self.session_id, &ctx.tool_call_id, PLAN_TOOL, &payload).await.map_err(ToolError::exec)?;
         let sid = appv3_db::codec::api_uuid(&appv3_db::codec::db_id(&self.session_id));

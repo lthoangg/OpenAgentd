@@ -29,7 +29,7 @@ use sqlx::{Connection, SqliteConnection, SqlitePool};
 use std::path::Path;
 
 /// Alembic head revision this build is schema-compatible with.
-pub const ALEMBIC_HEAD: &str = "00000038";
+pub const ALEMBIC_HEAD: &str = "00000039";
 
 /// `(revision, statements)` in upgrade order.
 ///
@@ -111,7 +111,11 @@ pub const ALEMBIC_HEAD: &str = "00000038";
 /// - 00000038: `chat_sessions.last_error`, the error the session's last turn
 ///   stopped on, so a client that opens the chat after the stream ended
 ///   still shows it. NULL when that turn ended well (`agent::session::turn`).
-pub const MIGRATIONS: [(&str, &str); 38] = [
+/// - 00000039: `ix_session_messages_pinned`, the pinned rows of each session
+///   in `(seq, id)` order. The model window reads the pinned rows before the
+///   active summary from it instead of walking every summarised row
+///   (`queries::messages::LlmWindow`).
+pub const MIGRATIONS: [(&str, &str); 39] = [
     ("00000001", include_str!("../resources/migrations/00000001.sql")),
     ("00000002", include_str!("../resources/migrations/00000002.sql")),
     ("00000003", include_str!("../resources/migrations/00000003.sql")),
@@ -150,6 +154,7 @@ pub const MIGRATIONS: [(&str, &str); 38] = [
     ("00000036", include_str!("../resources/migrations/00000036.sql")),
     ("00000037", include_str!("../resources/migrations/00000037.sql")),
     ("00000038", include_str!("../resources/migrations/00000038.sql")),
+    ("00000039", include_str!("../resources/migrations/00000039.sql")),
 ];
 
 /// The values each status column may hold (00000034). The machines that
@@ -563,6 +568,7 @@ CREATE UNIQUE INDEX ix_scheduled_task_name ON scheduled_task (name);
 CREATE INDEX ix_session_messages_usage ON session_messages (session_id, kind, json_extract(extra, '$.usage.cost.estimated_usd'), json_extract(extra, '$.usage.output'));
 CREATE INDEX ix_session_messages_queued ON session_messages (session_id, seq, id) WHERE kind IN ('queued', 'queued_held');
 CREATE INDEX ix_session_messages_tool_call_id ON session_messages (tool_call_id) WHERE tool_call_id IS NOT NULL;
+CREATE INDEX ix_session_messages_pinned ON session_messages (session_id, seq, id) WHERE pinned = 1;
 CREATE TABLE side_questions (
 	session_id CHAR(32) NOT NULL,
 	id CHAR(32) NOT NULL,
@@ -685,7 +691,9 @@ CREATE TRIGGER ck_inflight_turns_status_update BEFORE UPDATE OF status ON inflig
                 exec(&mut conn, "CREATE INDEX ix_session_messages_queued ON session_messages (session_id, seq, id) WHERE kind = 'queued'").await.unwrap();
             }
             assert_eq!(upgrade(&mut conn).await.unwrap(), SchemaState::Upgraded("00000022".into()));
-            for (kind, name) in [("index", "ix_session_messages_usage"), ("index", "ix_session_messages_queued"), ("table", "side_questions")] {
+            for (kind, name) in
+                [("index", "ix_session_messages_usage"), ("index", "ix_session_messages_queued"), ("index", "ix_session_messages_pinned"), ("table", "side_questions")]
+            {
                 let found: Option<i64> =
                     sqlx::query_scalar("SELECT 1 FROM sqlite_master WHERE type = ? AND name = ?").bind(kind).bind(name).fetch_optional(&mut conn).await.unwrap();
                 assert!(found.is_some(), "{name} missing (had_indexes={had_indexes})");

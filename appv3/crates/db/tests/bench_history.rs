@@ -13,8 +13,14 @@
 //!
 //! The session is BENCH_EXCHANGES (default 2000) exchanges of a prompt, three
 //! tool calls with ~8 kB results (every tenth carries a ~200 kB image part),
-//! and an answer whose `extra` carries usage, like a long coding session.
-//! Times are medians of BENCH_RUNS (default 30) calls.
+//! and an answer whose `extra` carries usage, like a long coding session; a
+//! pinned note every 250 exchanges and a summary every 200, the last one 20
+//! exchanges before the end. Times are medians of BENCH_RUNS (default 30)
+//! calls.
+//!
+//! BENCH_DB=<path> benches the largest session of a copy of that database
+//! instead (the file itself is never opened). It must be at a revision the
+//! build knows; an older one is migrated in the copy.
 
 use std::collections::BTreeMap;
 use std::time::Instant;
@@ -38,6 +44,13 @@ async fn seed(pool: &appv3_db::DbPool, sid: &str, exchanges: usize) {
     let result = "x".repeat(8_000);
     let image = "A".repeat(200_000);
     for n in 0..exchanges {
+        if n % 250 == 0 {
+            let note = obj(json!({ "hidden_from_user": true, "hidden_from_summary": true }));
+            save_message(pool, sid, NewMessage { extra: Some(note), ..NewMessage::user(format!("<goal>objective {n}</goal>")) }).await.unwrap();
+        }
+        if n > 0 && (n % 200 == 0 || n + 20 == exchanges) {
+            save_message(pool, sid, NewMessage { is_summary: true, ..NewMessage::user(format!("Summary up to step {n}.")) }).await.unwrap();
+        }
         save_message(pool, sid, NewMessage::user(format!("Prompt {n}: update module {n} and add a test."))).await.unwrap();
         for k in 0..3 {
             let call = format!("call-{n}-{k}");
@@ -81,15 +94,41 @@ async fn bench_session_queries() {
     let exchanges = env_num("BENCH_EXCHANGES", 2000);
     let runs = env_num("BENCH_RUNS", 30);
     let dir = tempfile::tempdir().unwrap();
-    let pool = create_pool(dir.path().join("oad.db")).await.unwrap();
-    let s = create_session(&pool, NewSession { workspace: "/tmp/ws".into(), ..Default::default() }).await.unwrap();
+    let path = dir.path().join("oad.db");
+    let real = std::env::var("BENCH_DB").ok();
+    if let Some(src) = &real {
+        std::fs::copy(src, &path).unwrap();
+    }
+    let pool = create_pool(&path).await.unwrap();
     let seed_start = Instant::now();
-    seed(&pool, &s.id, exchanges).await;
+    let (sid, rows) = match &real {
+        Some(_) => {
+            sqlx::query_as::<_, (String, i64)>("SELECT session_id, COUNT(*) AS n FROM session_messages GROUP BY session_id ORDER BY n DESC LIMIT 1").fetch_one(&pool).await.unwrap()
+        }
+        None => {
+            let s = create_session(&pool, NewSession { workspace: "/tmp/ws".into(), ..Default::default() }).await.unwrap();
+            seed(&pool, &s.id, exchanges).await;
+            let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM session_messages WHERE session_id = ?").bind(&s.id).fetch_one(&pool).await.unwrap();
+            (s.id, n)
+        }
+    };
     let seed_ms = seed_start.elapsed().as_secs_f64() * 1e3;
-    let rows = exchanges * 8;
 
     let mut results: BTreeMap<String, f64> = BTreeMap::new();
-    let sid = s.id.clone();
+    results.insert(
+        "model window (every turn start)".into(),
+        median_us(runs, || async {
+            llm_window_rows(&pool, &sid, true).await.unwrap();
+        })
+        .await,
+    );
+    results.insert(
+        "window tool pairs (heal)".into(),
+        median_us(runs, || async {
+            llm_window_tool_pairs(&pool, &sid).await.unwrap();
+        })
+        .await,
+    );
     results.insert(
         "usage totals (history load)".into(),
         median_us(runs, || async {

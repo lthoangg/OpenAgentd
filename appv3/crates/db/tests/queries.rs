@@ -507,6 +507,89 @@ async fn undo_and_redo_skip_another_workspace_agents_requests() {
     assert!(find_redo_target(&pool, &s, &u1).await.unwrap().is_none());
 }
 
+/// The model window, defined row by row: not reverted, not queued (when
+/// asked), the active summary and no other, pinned rows from before it and
+/// every row from it on, all before the undo boundary, in `(seq, id)` order.
+fn window_by_definition(all: &[appv3_db::SessionMessage], boundary: Option<&appv3_db::SessionMessage>, exclude_queued: bool) -> Vec<String> {
+    let key = |r: &appv3_db::SessionMessage| (r.seq, r.id.clone());
+    let before_boundary = |r: &appv3_db::SessionMessage| boundary.is_none_or(|b| key(r) < key(b));
+    let summary = all.iter().filter(|r| r.kind == "summary" && before_boundary(r)).max_by(|a, b| a.id.cmp(&b.id));
+    let mut rows: Vec<&appv3_db::SessionMessage> = all
+        .iter()
+        .filter(|r| r.kind != "reverted" && !(exclude_queued && (r.kind == "queued" || r.kind == "queued_held")) && before_boundary(r))
+        .filter(|r| match summary {
+            Some(s) => (r.kind != "summary" || r.id == s.id) && (r.pinned || key(r) >= key(s)),
+            None => r.kind != "summary",
+        })
+        .collect();
+    rows.sort_by_key(|r| key(r));
+    rows.into_iter().map(|r| r.id.clone()).collect()
+}
+
+/// The window query (two index ranges once a summary exists) returns
+/// exactly the rows its definition names, through every shape a session
+/// takes: no summary, pinned rows on both sides of one, an older summary,
+/// notes, reverted and queued rows, and an undo boundary.
+#[tokio::test]
+async fn the_model_window_is_the_rows_its_definition_names() {
+    let (_d, pool) = fresh().await;
+    let s = create_session(&pool, NewSession { workspace: "/w".into(), ..Default::default() }).await.unwrap();
+    let pinned = |text: &str| NewMessage { pinned: Some(true), ..NewMessage::user(text) };
+    let summary = |text: &str| NewMessage { is_summary: true, ..NewMessage::user(text) };
+    let call = |id: &str| NewMessage {
+        tool_calls: Some(serde_json::json!([{"id": id, "type": "function", "function": {"name": "shell", "arguments": "{}"}}])),
+        ..NewMessage::assistant(None)
+    };
+    let steps: Vec<NewMessage> = vec![
+        pinned("p1"),
+        call("c1"),
+        NewMessage::tool("c1", "shell", "r1"),
+        NewMessage::assistant(Some("a1".into())),
+        summary("s1"),
+        pinned("p2"),
+        NewMessage { kind: Some("note".into()), ..NewMessage::user("note") },
+        NewMessage { kind: Some("reverted".into()), ..NewMessage::user("gone") },
+        NewMessage::assistant(Some("a2".into())),
+        summary("s2"),
+        call("c2"),
+        NewMessage::tool("c2", "shell", "r2"),
+        pinned("p3"),
+        NewMessage { kind: Some("queued".into()), ..NewMessage::user("q") },
+        NewMessage::user("u4"),
+        NewMessage::assistant(Some("a4".into())),
+    ];
+    let mut boundary_row = None;
+    for (i, step) in steps.into_iter().enumerate() {
+        let row = save_message(&pool, &s.id, step).await.unwrap();
+        if row.content.as_deref() == Some("u4") {
+            boundary_row = Some(row);
+        }
+        let mut checks = vec![None];
+        if let Some(b) = boundary_row.clone() {
+            checks.push(Some(b));
+        }
+        for boundary in checks {
+            let revert = boundary.as_ref().map(|b| revert_state(b, None, false));
+            update_session(&pool, &s.id, SessionUpdate { revert: Some(revert), ..Default::default() }).await.unwrap();
+            let all: Vec<appv3_db::SessionMessage> = sqlx::query_as("SELECT * FROM session_messages WHERE session_id = ?").bind(&s.id).fetch_all(&pool).await.unwrap();
+            for exclude_queued in [true, false] {
+                let want = window_by_definition(&all, boundary.as_ref(), exclude_queued);
+                let got: Vec<String> = llm_window_rows(&pool, &s.id, exclude_queued).await.unwrap().into_iter().map(|r| r.id).collect();
+                assert_eq!(got, want, "step {i}, boundary {}, exclude_queued {exclude_queued}", boundary.is_some());
+            }
+            let tool_rows: std::collections::HashSet<String> =
+                all.iter().filter(|r| r.role == "tool" || (r.role == "assistant" && r.tool_calls.is_some())).map(|r| r.id.clone()).collect();
+            let want_pairs: Vec<i64> = window_by_definition(&all, boundary.as_ref(), false)
+                .into_iter()
+                .filter(|id| tool_rows.contains(id))
+                .map(|id| all.iter().find(|r| r.id == id).unwrap().seq)
+                .collect();
+            let got_pairs: Vec<i64> = llm_window_tool_pairs(&pool, &s.id).await.unwrap().into_iter().map(|r| r.seq).collect();
+            assert_eq!(got_pairs, want_pairs, "tool pairs at step {i}, boundary {}", boundary.is_some());
+        }
+    }
+}
+
 #[tokio::test]
 async fn queued_messages_promote_to_tail() {
     let (_d, pool) = fresh().await;

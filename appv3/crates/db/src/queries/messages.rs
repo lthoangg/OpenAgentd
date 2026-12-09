@@ -260,7 +260,7 @@ pub async fn llm_window_rows(pool: &DbPool, session_id: &str, exclude_queued: bo
 /// Assistant and tool rows of the LLM window, tool-pairing columns only.
 pub async fn llm_window_tool_pairs(pool: &DbPool, session_id: &str) -> Result<Vec<ToolPairRow>> {
     let w = LlmWindow::load(pool, session_id, false).await?;
-    let sql = w.sql("session_id, role, tool_calls, tool_call_id, created_at, seq", " AND (role = 'tool' OR (role = 'assistant' AND tool_calls IS NOT NULL))");
+    let sql = w.sql("session_id, id, role, tool_calls, tool_call_id, created_at, seq", " AND (role = 'tool' OR (role = 'assistant' AND tool_calls IS NOT NULL))");
     Ok(w.bind(sqlx::query_as::<_, ToolPairRow>(sqlx::AssertSqlSafe(&*sql))).fetch_all(pool).await?)
 }
 
@@ -285,34 +285,50 @@ impl LlmWindow {
         Ok(Self { sid, exclude_queued, summary, boundary })
     }
 
+    /// With a summary, the window is two index ranges: the pinned rows
+    /// before it (`ix_session_messages_pinned`) and every row from it on
+    /// (`ix_session_messages_session_seq_id`). One `pinned = 1 OR …` filter
+    /// instead reads every row of the session, summarised ones included.
+    /// The pinned branch names its index: without statistics for it (a
+    /// database the migration just gave it) the planner walks the whole
+    /// session on `ix_session_messages_session_seq_id` instead.
+    /// `columns` must include `seq` and `id`: the compound orders by them.
     fn sql(&self, columns: &str, extra_filter: &str) -> String {
-        let mut sql = format!("SELECT {columns} FROM session_messages WHERE session_id = ? AND kind != 'reverted'");
+        let mut common = String::from(" AND kind != 'reverted'");
         if self.exclude_queued {
-            sql.push_str(&format!(" AND kind NOT IN {QUEUED_KINDS_SQL}"));
+            common.push_str(&format!(" AND kind NOT IN {QUEUED_KINDS_SQL}"));
         }
-        if self.summary.is_some() {
-            sql.push_str(" AND (pinned = 1 OR (seq, id) >= (?, ?)) AND (kind != 'summary' OR id = ?)");
-        } else {
-            sql.push_str(" AND kind != 'summary'");
-        }
+        common.push_str(if self.summary.is_some() { " AND (kind != 'summary' OR id = ?)" } else { " AND kind != 'summary'" });
         if self.boundary.is_some() {
-            sql.push_str(" AND (seq, id) < (?, ?)");
+            common.push_str(" AND (seq, id) < (?, ?)");
         }
-        sql.push_str(extra_filter);
+        common.push_str(extra_filter);
+        let mut sql = if self.summary.is_some() {
+            format!(
+                "SELECT {columns} FROM session_messages INDEXED BY ix_session_messages_pinned WHERE session_id = ? AND pinned = 1 AND (seq, id) < (?, ?){common} \
+                 UNION ALL SELECT {columns} FROM session_messages WHERE session_id = ? AND (seq, id) >= (?, ?){common}"
+            )
+        } else {
+            format!("SELECT {columns} FROM session_messages WHERE session_id = ?{common}")
+        };
         sql.push_str(" ORDER BY seq ASC, id ASC");
         sql
     }
 
+    /// Binds in [`Self::sql`]'s order, once per branch.
     fn bind<'q, O>(
         &'q self,
         mut q: sqlx::query::QueryAs<'q, sqlx::Sqlite, O, sqlx::sqlite::SqliteArguments>,
     ) -> sqlx::query::QueryAs<'q, sqlx::Sqlite, O, sqlx::sqlite::SqliteArguments> {
-        q = q.bind(&self.sid);
-        if let Some(s) = &self.summary {
-            q = q.bind(s.seq).bind(&s.id).bind(&s.id);
-        }
-        if let Some(b) = &self.boundary {
-            q = q.bind(b.seq).bind(&b.id);
+        let branches = if self.summary.is_some() { 2 } else { 1 };
+        for _ in 0..branches {
+            q = q.bind(&self.sid);
+            if let Some(s) = &self.summary {
+                q = q.bind(s.seq).bind(&s.id).bind(&s.id);
+            }
+            if let Some(b) = &self.boundary {
+                q = q.bind(b.seq).bind(&b.id);
+            }
         }
         q
     }

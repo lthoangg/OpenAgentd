@@ -55,7 +55,7 @@ import { useTauriDrag } from '@/hooks/use-tauri-drag'
 import { type InputComposerHandle } from '../InputComposer'
 import { useRunSettings } from '../composer/useRunSettings'
 import { ViewErrorBoundary } from '../ViewErrorBoundary'
-import { WorkspacePanel } from '../WorkspacePanel'
+import { lazySurface } from '@/lib/lazy-surface'
 import { stagePanelClass } from '../stage/StageLayout'
 import { workspaceLabel } from '@/utils/workspace'
 import type { ContentBlock } from '@/api/types'
@@ -83,6 +83,10 @@ import { useSlashCommands } from './useSlashCommands'
 import { useCommandPalette } from './useCommandPalette'
 import { composerHistoryPrompts } from './helpers'
 import { useReturnQueuedAfterFailure } from './heldMessages'
+
+// The review dock is closed on the first screen of most visits; it loads
+// while the app is idle after startup (`lazySurface`), so it still opens at once.
+const WorkspacePanel = lazySurface(() => import('../WorkspacePanel'), 'WorkspacePanel')
 
 const EMPTY_BLOCKS: ContentBlock[] = []
 

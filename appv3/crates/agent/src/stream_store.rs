@@ -11,8 +11,10 @@
 //! frame. The replay blob still takes every chunk, so replay is unchanged.
 
 mod state;
+mod tool_calls;
 
 use self::state::{Lifecycle, StreamEvent, Summ, SummEvent};
+use self::tool_calls::{match_tool_end, match_tool_start, ToolCallReplay, OMITTED_RESULT_KEYS};
 use crate::events::{self, Envelope, WireEvent};
 use crate::queue::SubQueue;
 use crate::util::truthy;
@@ -107,7 +109,7 @@ struct TurnState {
     // IndexMap-like ordering: v2 dicts keep insertion order.
     content: Vec<(String, String)>,
     thinking: Vec<(String, String)>,
-    tool_calls: Vec<Map<String, Value>>,
+    tool_calls: Vec<ToolCallReplay>,
     agent_statuses: Vec<(String, String)>,
     agent_errors: HashMap<String, Value>,
     summarization: Vec<(String, Summ)>,
@@ -277,70 +279,6 @@ impl TurnState {
     }
 }
 
-fn tc_str<'a>(tc: &'a Map<String, Value>, k: &str) -> Option<&'a str> {
-    tc.get(k).and_then(|v| v.as_str())
-}
-fn tc_bool(tc: &Map<String, Value>, k: &str) -> bool {
-    tc.get(k).and_then(|v| v.as_bool()).unwrap_or(false)
-}
-
-/// `_tool_state.match_tool_start`.
-fn match_tool_start(tcs: &mut Vec<Map<String, Value>>, id: Option<&str>, name: &str, arguments: Value, agent: &str) {
-    for tc in tcs.iter_mut().rev() {
-        let hit = match id {
-            Some(i) if !i.is_empty() => tc_str(tc, "tool_call_id") == Some(i),
-            _ => tc_str(tc, "name") == Some(name) && !tc_bool(tc, "started"),
-        };
-        if hit {
-            tc.insert("arguments".into(), arguments);
-            tc.insert("started".into(), Value::Bool(true));
-            if !agent.is_empty() && tc_str(tc, "agent").map(|a| a.is_empty()).unwrap_or(true) {
-                tc.insert("agent".into(), Value::String(agent.into()));
-            }
-            return;
-        }
-    }
-    let mut m = Map::new();
-    m.insert("tool_call_id".into(), id.map(|s| Value::String(s.into())).unwrap_or(Value::Null));
-    m.insert("name".into(), Value::String(name.into()));
-    m.insert("arguments".into(), arguments);
-    m.insert("agent".into(), Value::String(agent.into()));
-    m.insert("started".into(), Value::Bool(true));
-    m.insert("done".into(), Value::Bool(false));
-    tcs.push(m);
-}
-
-/// What a `tool_end` says about a result that stayed on the server; the
-/// replay says the same.
-const OMITTED_RESULT_KEYS: [&str; 2] = ["result_bytes", "script_run"];
-
-/// `_tool_state.match_tool_end`. `omitted`: the [`OMITTED_RESULT_KEYS`] of a
-/// result that stayed on the server.
-fn match_tool_end(tcs: &mut Vec<Map<String, Value>>, id: Option<&str>, name: &str, result: Value, omitted: Vec<(&'static str, Value)>, agent: &str) {
-    let by_id = id.filter(|s| !s.is_empty()).and_then(|i| tcs.iter().rposition(|tc| tc_str(tc, "tool_call_id") == Some(i)));
-    let hit = by_id.or_else(|| tcs.iter().rposition(|tc| tc_str(tc, "name") == Some(name) && !tc_bool(tc, "done")));
-    if let Some(i) = hit {
-        let tc = &mut tcs[i];
-        tc.insert("done".into(), Value::Bool(true));
-        tc.insert("result".into(), result);
-        tc.extend(omitted.into_iter().map(|(key, value)| (key.to_string(), value)));
-        if !agent.is_empty() && tc_str(tc, "agent").map(|a| a.is_empty()).unwrap_or(true) {
-            tc.insert("agent".into(), Value::String(agent.into()));
-        }
-        return;
-    }
-    let mut m = Map::new();
-    m.insert("tool_call_id".into(), id.map(|s| Value::String(s.into())).unwrap_or(Value::Null));
-    m.insert("name".into(), Value::String(name.into()));
-    m.insert("arguments".into(), Value::Null);
-    m.insert("result".into(), result);
-    m.extend(omitted.into_iter().map(|(key, value)| (key.to_string(), value)));
-    m.insert("agent".into(), Value::String(agent.into()));
-    m.insert("started".into(), Value::Bool(true));
-    m.insert("done".into(), Value::Bool(true));
-    tcs.push(m);
-}
-
 const REPLAYABLE_STATUSES: [&str; 5] = ["idle", "working", "waiting_input", "offline", "error"];
 
 #[derive(Default)]
@@ -410,17 +348,8 @@ impl StreamStore {
                 }
             }
             "tool_call" => {
-                let mut m = Map::new();
-                m.insert("tool_call_id".into(), data.get("tool_call_id").cloned().unwrap_or(Value::Null));
-                m.insert("name".into(), Value::String(get_str("name").unwrap_or("").into()));
-                m.insert("arguments".into(), Value::Null);
-                m.insert("agent".into(), Value::String(agent.into()));
-                m.insert("started".into(), Value::Bool(false));
-                m.insert("done".into(), Value::Bool(false));
-                if let Some(meta) = data.get("metadata").filter(|v| v.as_object().is_some_and(|o| !o.is_empty())) {
-                    m.insert("metadata".into(), meta.clone());
-                }
-                state.tool_calls.push(m);
+                let meta = data.get("metadata").filter(|v| v.as_object().is_some_and(|o| !o.is_empty())).cloned();
+                state.tool_calls.push(ToolCallReplay::announced(get_str("tool_call_id"), get_str("name").unwrap_or(""), agent, meta));
             }
             "tool_start" => {
                 match_tool_start(&mut state.tool_calls, get_str("tool_call_id"), get_str("name").unwrap_or(""), data.get("arguments").cloned().unwrap_or(Value::Null), agent)
@@ -568,7 +497,7 @@ impl StreamStore {
                 state.summarization.remove(i);
             }
         }
-        state.tool_calls.retain(|tc| tc_str(tc, "agent") != Some(agent));
+        state.tool_calls.retain(|tc| tc.agent() != agent);
     }
 
     /// `mark_done`.
@@ -715,29 +644,7 @@ impl StreamStore {
             }
         }
         for tc in &state.tool_calls {
-            let agent = tc_str(tc, "agent").unwrap_or("");
-            let id = tc_str(tc, "tool_call_id");
-            let name = tc_str(tc, "name").unwrap_or("");
-            replay.push(events::tool_call(agent, id, name, tc.get("metadata").cloned()));
-            if tc_bool(tc, "started") {
-                let mut e = events::tool_start(agent, id, name, None);
-                e.data.insert("arguments".into(), tc.get("arguments").cloned().unwrap_or(Value::Null));
-                replay.push(e);
-            }
-            if tc_bool(tc, "done") {
-                let metadata = tc.contains_key("result_bytes").then(|| {
-                    let mut m = json!({"result_omitted": true});
-                    for key in OMITTED_RESULT_KEYS {
-                        if let Some(value) = tc.get(key) {
-                            m[key] = value.clone();
-                        }
-                    }
-                    m
-                });
-                let mut e = events::tool_end(agent, id, name, None, metadata);
-                e.data.insert("result".into(), tc.get("result").cloned().unwrap_or(Value::Null));
-                replay.push(e);
-            }
+            replay.extend(tc.frames());
         }
         let mut replay: std::collections::VecDeque<Arc<WireEvent>> = replay.into_iter().map(|e| e.to_wire()).collect();
         if let Some((_, frame)) = &state.open_question {
@@ -759,7 +666,7 @@ impl StreamStore {
         Some(json!({
             "is_streaming": s.life.is_streaming(),
             "content": s.content.iter().map(|(k, v)| (k.clone(), json!(v))).collect::<Map<_, _>>(),
-            "tool_calls": s.tool_calls,
+            "tool_calls": s.tool_calls.iter().map(ToolCallReplay::debug_json).collect::<Vec<_>>(),
             "subscribers": s.subscribers.len(),
             "usage": s.usage,
             "error": s.life.error(),

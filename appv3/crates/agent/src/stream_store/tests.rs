@@ -465,3 +465,53 @@ fn a_turn_ending_while_the_next_starts_leaves_the_store_consistent() {
         assert_eq!(s.attach("race").is_some(), running);
     }
 }
+
+/// The replay re-announces each tool call in the phase it reached: a call
+/// cancelled before it started ends without a start, as it did live, and an
+/// end with no announcement replays as started.
+#[tokio::test]
+async fn replay_resends_each_tool_call_in_its_phase() {
+    let s = leak();
+    s.init_turn("ph", false);
+    s.push_event("ph", &events::tool_call("a", Some("t1"), "read", None), false);
+    s.push_event("ph", &events::tool_call("a", Some("t2"), "shell", None), false);
+    s.push_event("ph", &events::tool_start("a", Some("t2"), "shell", Some("{\"command\":\"ls\"}")), false);
+    s.push_event("ph", &events::tool_call("a", Some("t3"), "ask_user", None), false);
+    s.push_event("ph", &events::tool_start("a", Some("t3"), "ask_user", Some("{}")), false);
+    s.push_event("ph", &events::tool_end("a", Some("t3"), "ask_user", Some("ok"), None), false);
+    s.push_event("ph", &events::tool_call("a", Some("t4"), "update_goal", None), false);
+    s.push_event("ph", &events::tool_end("a", Some("t4"), "update_goal", Some("cancelled"), None), false);
+    s.push_event("ph", &events::tool_end("a", Some("t5"), "plan", Some("orphan"), None), false);
+    let sub = s.attach("ph").unwrap();
+    let frames: Vec<(String, String, Value, Value)> = sub
+        .replay
+        .iter()
+        .filter(|e| e.event.starts_with("tool_"))
+        .map(|e| {
+            let d: Value = serde_json::from_str(&e.data).unwrap();
+            (
+                e.event.to_string(),
+                d["tool_call_id"].as_str().unwrap_or_default().to_string(),
+                d.get("arguments").cloned().unwrap_or(Value::Null),
+                d.get("result").cloned().unwrap_or(Value::Null),
+            )
+        })
+        .collect();
+    let f = |event: &str, id: &str, arguments: Value, result: Value| (event.to_string(), id.to_string(), arguments, result);
+    assert_eq!(
+        frames,
+        vec![
+            f("tool_call", "t1", Value::Null, Value::Null),
+            f("tool_call", "t2", Value::Null, Value::Null),
+            f("tool_start", "t2", json!("{\"command\":\"ls\"}"), Value::Null),
+            f("tool_call", "t3", Value::Null, Value::Null),
+            f("tool_start", "t3", json!("{}"), Value::Null),
+            f("tool_end", "t3", Value::Null, json!("ok")),
+            f("tool_call", "t4", Value::Null, Value::Null),
+            f("tool_end", "t4", Value::Null, json!("cancelled")),
+            f("tool_call", "t5", Value::Null, Value::Null),
+            f("tool_start", "t5", Value::Null, Value::Null),
+            f("tool_end", "t5", Value::Null, json!("orphan")),
+        ]
+    );
+}

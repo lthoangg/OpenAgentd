@@ -4,7 +4,7 @@
  * without installing the CLI. Mounted by AppBackendPanel in the desktop shell
  * (Settings → Local servers and the Server dialog).
  */
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useReducer, useRef, useState, type ReactNode } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { ConnectQrCode } from '@/components/ConnectQrCode'
@@ -27,6 +27,8 @@ import {
   type NetworkAccessStatus,
 } from '@/lib/app-network-access'
 import { buildConnectLink } from '@/lib/connect-link'
+import { accessKeyMachine, KEY_UNKNOWN, knownKey, shownKey, shownQrLink, type AccessKeyEvent } from './access-key-state'
+import { CHANGE_IDLE, isChanging, networkChangeStep } from './network-change-state'
 
 function message(err: unknown): string {
   if (err instanceof Error) return err.message
@@ -90,11 +92,18 @@ export function NetworkAccessCard({ extraRows }: {
 } = {}) {
   const [status, setStatus] = useState<NetworkAccessStatus | null>(null)
   const [port, setPort] = useState(String(DEFAULT_NETWORK_ACCESS_PORT))
-  const [key, setKey] = useState<string | null>(null)
-  const [revealed, setRevealed] = useState(false)
-  const [qrLink, setQrLink] = useState<string | null>(null)
+  // The access key (``access-key-state``), in a ref so a read that answers
+  // can tell whether the key changed meanwhile; ``keyView`` mirrors it for drawing.
+  const accessKey = useRef(KEY_UNKNOWN)
+  const [keyView, setKeyView] = useState(KEY_UNKNOWN)
+  const moveKey = useCallback((event: AccessKeyEvent) => {
+    accessKey.current = accessKeyMachine.transition(accessKey.current, event)
+    setKeyView(accessKey.current)
+  }, [])
+  const keyReads = useRef(0)
   const [customKey, setCustomKey] = useState('')
-  const [pending, setPending] = useState(false)
+  const [networkChange, sendChange] = useReducer(networkChangeStep, CHANGE_IDLE)
+  const pending = isChanging(networkChange)
   const [error, setError] = useState<string | null>(null)
   const [confirmKey, setConfirmKey] = useState<{ next: string | null } | null>(null)
   const portRef = useRef<HTMLInputElement>(null)
@@ -116,7 +125,9 @@ export function NetworkAccessCard({ extraRows }: {
 
   /** Runs a change; resolves true when it succeeded (no error came back). */
   async function run(action: () => Promise<NetworkAccessStatus>): Promise<boolean> {
-    setPending(true)
+    // Every control that sends a change is disabled while one is out.
+    if (pending) return false
+    sendChange({ type: 'send' })
     setError(null)
     try {
       const next = await action()
@@ -131,7 +142,7 @@ export function NetworkAccessCard({ extraRows }: {
       setError(message(err))
       return false
     } finally {
-      setPending(false)
+      sendChange({ type: 'settle' })
     }
   }
 
@@ -142,30 +153,32 @@ export function NetworkAccessCard({ extraRows }: {
       shake(portRef.current)
       return
     }
-    setKey(null)
-    setRevealed(false)
-    setQrLink(null)
+    moveKey({ type: 'forget' })
     void run(() => setNetworkAccess(enabled, parsed))
   }
 
+  /** The key, read once; null when the read failed or the key changed meanwhile. */
   async function loadKey(): Promise<string | null> {
-    if (key) return key
+    const known = knownKey(accessKey.current)
+    if (known) return known
+    const seq = ++keyReads.current
+    moveKey({ type: 'read', seq })
     try {
       const stored = await getNetworkAccessKey()
-      setKey(stored)
-      return stored
+      moveKey(stored ? { type: 'readDone', seq, key: stored } : { type: 'readFailed', seq })
     } catch (err) {
+      moveKey({ type: 'readFailed', seq })
       setError(message(err))
-      return null
     }
+    return knownKey(accessKey.current)
   }
 
   async function toggleReveal() {
-    if (revealed) {
-      setRevealed(false)
+    if (shownKey(accessKey.current)) {
+      moveKey({ type: 'hide' })
       return
     }
-    if (await loadKey()) setRevealed(true)
+    if (await loadKey()) moveKey({ type: 'reveal' })
   }
 
   async function copyKey() {
@@ -174,20 +187,18 @@ export function NetworkAccessCard({ extraRows }: {
   }
 
   async function toggleQr() {
-    if (qrLink) {
-      setQrLink(null)
+    if (shownQrLink(accessKey.current)) {
+      moveKey({ type: 'hideQr' })
       return
     }
     const urls = status?.lan_urls ?? []
     if (!urls.length) return
     const value = await loadKey()
-    if (value) setQrLink(buildConnectLink({ urls, key: value }))
+    if (value) moveKey({ type: 'showQr', link: buildConnectLink({ urls, key: value }) })
   }
 
   function replaceKey(next: string | null) {
-    setKey(null)
-    setRevealed(false)
-    setQrLink(null)
+    moveKey({ type: 'forget' })
     void run(() => setNetworkAccessKey(next)).then((ok) => {
       // A refused key shakes the field and stays in it to be fixed.
       if (ok) setCustomKey('')
@@ -200,6 +211,8 @@ export function NetworkAccessCard({ extraRows }: {
   const sidecarRunning = status?.sidecar_running ?? false
   const switchOn = enabled || listening
   const hintPort = listening && status?.port ? status.port : null
+  const revealedKey = shownKey(keyView)
+  const qrLink = shownQrLink(keyView)
 
   return (
     <div className="space-y-8">
@@ -304,11 +317,11 @@ export function NetworkAccessCard({ extraRows }: {
               <div className="space-y-3">
                 <div className="flex flex-wrap items-center gap-2">
                   <code data-testid="network-access-key" className={CODE_BOX}>
-                    {revealed && key ? key : '••••••••••••••••'}
+                    {revealedKey ?? '••••••••••••••••'}
                   </code>
                   <div className="flex shrink-0 items-center gap-1.5">
                     <Button type="button" variant="secondary" size="sm" onClick={() => void toggleReveal()} disabled={pending}>
-                      {revealed ? 'Hide' : 'Show'}
+                      {revealedKey ? 'Hide' : 'Show'}
                     </Button>
                     <Button type="button" variant="secondary" size="sm" onClick={() => void copyKey()} disabled={pending} aria-label="Copy key">
                       Copy

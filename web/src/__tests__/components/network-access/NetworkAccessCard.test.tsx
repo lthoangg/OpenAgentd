@@ -6,6 +6,9 @@ import type { NetworkAccessStatus } from '@/lib/app-network-access'
 const calls: Array<{ command: string; args: unknown }> = []
 let status: NetworkAccessStatus
 let failSet: string | null = null
+// When set, the next key read waits on it (a slow keychain).
+let keyRead: { promise: Promise<string>; resolve: (key: string) => void } | null = null
+let storedKey = 'generated-key-0123456789abcdef'
 
 function base(overrides: Partial<NetworkAccessStatus> = {}): NetworkAccessStatus {
   return {
@@ -35,8 +38,11 @@ const invokeMock = mock(async (...args: unknown[]) => {
     status = enabled ? listening() : base()
     return status
   }
-  if (command === 'app_network_access_key') return 'generated-key-0123456789abcdef'
-  if (command === 'app_set_network_access_key') return status
+  if (command === 'app_network_access_key') return keyRead ? keyRead.promise : storedKey
+  if (command === 'app_set_network_access_key') {
+    storedKey = 'replaced-key-fedcba9876543210'
+    return status
+  }
   throw new Error(`unexpected command: ${command}`)
 })
 
@@ -88,6 +94,8 @@ describe('NetworkAccessCard', () => {
     encoded.length = 0
     status = base()
     failSet = null
+    keyRead = null
+    storedKey = 'generated-key-0123456789abcdef'
   })
   afterEach(() => cleanup())
 
@@ -183,5 +191,25 @@ describe('NetworkAccessCard', () => {
     status = listening({ lan_urls: [] })
     render(<NetworkAccessCard />)
     expect((await screen.findByRole('button', { name: 'Show QR' }) as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('never shows or keeps a key read that answers after the key was replaced', async () => {
+    status = listening()
+    render(<NetworkAccessCard />)
+    let resolve!: (key: string) => void
+    keyRead = { promise: new Promise<string>((r) => { resolve = r }), resolve: (k) => resolve(k) }
+    await userEvent.click(await screen.findByRole('button', { name: 'Show' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Regenerate…' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Regenerate key' }))
+    await waitFor(() => expect(calls.some((c) => c.command === 'app_set_network_access_key')).toBe(true))
+
+    // The read from before the replace answers with the old key.
+    keyRead.resolve('generated-key-0123456789abcdef')
+    keyRead = null
+    await waitFor(() => expect((screen.getByRole('button', { name: 'Show' }) as HTMLButtonElement).disabled).toBe(false))
+    expect(screen.getByTestId('network-access-key').textContent).not.toContain('generated-key')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Show' }))
+    await waitFor(() => expect(screen.getByTestId('network-access-key').textContent).toBe('replaced-key-fedcba9876543210'))
   })
 })

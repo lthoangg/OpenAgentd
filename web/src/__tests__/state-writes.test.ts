@@ -75,6 +75,18 @@ const APP_BACKEND_PANEL_HOST: ReducerHost = {
     watchStates: "the desktop's background connection state of each server: status data",
   },
 }
+
+const NETWORK_ACCESS_CARD_HOST: ReducerHost = {
+  file: 'components/network-access/NetworkAccessCard.tsx',
+  siblings: {
+    status: "the shell's network access status: data, replaced by each answer",
+    port: 'the port typed in: form input',
+    keyView: 'the mirror of accessKey.current for drawing, written only by moveKey',
+    customKey: 'the custom key typed in: form input',
+    error: "the last failure to say, from any of the card's requests: data",
+    confirmKey: 'which key change waits for its confirm dialog: a target',
+  },
+}
 const SETTINGS_MEMORY_HOST: ReducerHost = {
   file: 'components/settings/pages/settings.memory.tsx',
   siblings: {
@@ -159,6 +171,20 @@ export const MACHINES: Record<string, MachineEntry> = {
     fields: ['relocate'],
     initial: [],
     heldIn: { file: 'components/relocate/RelocateWorkspaceDialog.tsx', siblings: {} },
+  },
+  'access key': {
+    file: 'components/network-access/access-key-state.ts',
+    // A ref changed in one ``moveKey``, so a read can tell whether the key changed while it was out.
+    fields: ['accessKey.current'],
+    initial: [],
+    heldIn: NETWORK_ACCESS_CARD_HOST,
+  },
+  'network access change': {
+    file: 'components/network-access/network-change-state.ts',
+    // Held by ``useReducer(networkChangeStep)``, so it has no write to look for.
+    fields: ['networkChange'],
+    initial: [],
+    heldIn: NETWORK_ACCESS_CARD_HOST,
   },
   'cloud pairing ui': {
     file: 'components/settings/pages/pairing-ui-state.ts',

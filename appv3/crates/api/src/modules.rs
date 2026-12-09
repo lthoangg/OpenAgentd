@@ -134,11 +134,11 @@ const BUILTIN: &[Spec] = &[
         critical: false,
         start: Some(|pool| {
             Box::pin(async move {
-                appv3_agent::snapshot::start_maintenance(pool);
+                appv3_agent::snapshot::retention::start_maintenance(pool);
                 Ok(())
             })
         }),
-        stop: Some(|| Box::pin(async { appv3_agent::snapshot::stop_maintenance() })),
+        stop: Some(|| Box::pin(async { appv3_agent::snapshot::retention::stop_maintenance() })),
     },
     Spec {
         id: "agents",

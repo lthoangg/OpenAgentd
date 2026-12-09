@@ -1,7 +1,7 @@
 /**
  * Settings → Models → Default model: one picker for the provider and model
  * (grouped by provider), and the thinking levels that model offers. New
- * sessions start with this; the model picker in a chat changes it for that
+ * sessions start with this; the model picker in a session changes it for that
  * session only. Each change saves at once (`PUT /agent/settings`).
  */
 import { useMemo } from 'react'
@@ -60,7 +60,7 @@ export function DefaultModelCard() {
   return (
     <PanelSection
       title="Default model"
-      description="New sessions start with this. The model picker in a chat changes it for that session only."
+      description="New sessions start with this. The model picker in a session changes it for that session only."
       flush
     >
       {settings.isLoading ? (

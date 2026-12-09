@@ -264,6 +264,52 @@ fn dt(s: &Option<String>) -> Option<DateTime<Utc>> {
     s.as_deref().and_then(codec::parse_dt)
 }
 
+/// Why a fire happened, for the run's header.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum FireKind {
+    /// Its timer reached this slot.
+    Slot(DateTime<Utc>),
+    /// This slot passed while the app was not running; the start runs it once.
+    Missed(DateTime<Utc>),
+    /// Run now, from the tool or the app.
+    RunNow,
+}
+
+/// A slot this much past its time reads as started late.
+const LATE_AFTER_SECS: i64 = 60;
+
+/// What a run's session receives: a header that tells the agent which task
+/// and run this is and why it runs now, then the task's prompt. `t` is the
+/// task as stored before this fire. The first line stays
+/// `[Scheduled Task: <name>]`: the title hook skips messages that start so.
+fn run_message(t: &ScheduledTask, kind: FireKind, now: DateTime<Utc>) -> String {
+    let tz = cron::parse_tz(&t.timezone).unwrap_or(chrono_tz::UTC);
+    let local = |d: DateTime<Utc>| format!("{} {}", d.with_timezone(&tz).format("%Y-%m-%d %H:%M"), t.timezone);
+    let n = t.run_count + 1;
+    let of_max = t.max_runs.map(|m| format!(" of {m}")).unwrap_or_default();
+    let why = match kind {
+        FireKind::Slot(slot) if (now - slot).num_seconds() > LATE_AFTER_SECS => format!("due {}, started late at {}", local(slot), local(now)),
+        FireKind::Slot(slot) => format!("due {}", local(slot)),
+        FireKind::Missed(slot) => format!("due {}, missed while the app was not running, started {}", local(slot), local(now)),
+        FireKind::RunNow => format!("started by hand at {}", local(now)),
+    };
+    let mut lines = vec![format!("[Scheduled Task: {}]", t.name), format!("Run {n}{of_max} of task slug '{}', {why}.", t.slug)];
+    let mut last = match dt(&t.last_run_at) {
+        Some(d) if t.run_count > 0 => format!("Last fired {}.", local(d)),
+        _ => "This is its first run.".to_string(),
+    };
+    if let Some(e) = t.last_error.as_deref().filter(|e| !e.is_empty()) {
+        last.push_str(&format!(" The last run failed: {e}"));
+    }
+    lines.push(last);
+    if t.max_runs == Some(n) {
+        lines.push("This is its last run: the task completes after it.".into());
+    } else if t.schedule_type != "at" {
+        lines.push(format!("To stop it, call schedule with action='pause' or 'delete' and slug='{}'.", t.slug));
+    }
+    format!("{}\n\n{}", lines.join("\n"), t.prompt)
+}
+
 /// Sleep until the wall clock `now` reaches `slot`. The sleep runs on the
 /// monotonic clock, which drifts from the wall clock over hours, so it can
 /// wake early: sleep again for what is left.
@@ -366,7 +412,8 @@ impl TaskScheduler {
                 let v = self.version(&t.id);
                 let me = self.clone();
                 let tc = t.clone();
-                self.spawn_fire(&t.id, async move { me.fire_task(tc, Some(v)).await });
+                let missed = FireKind::Missed(dt(&t.at_datetime).unwrap_or(now));
+                self.spawn_fire(&t.id, async move { me.fire_task(tc, Some(v), missed).await });
             } else {
                 self.start_timer(t.clone());
             }
@@ -377,7 +424,8 @@ impl TaskScheduler {
 
     async fn fire_overdue_and_restart(self: Arc<Self>, task: ScheduledTask, v: u64) {
         let slug = task.slug.clone();
-        self.clone().fire_task(task, Some(v)).await;
+        let missed = FireKind::Missed(dt(&task.next_fire_at).unwrap_or_else(Utc::now));
+        self.clone().fire_task(task, Some(v), missed).await;
         if let Ok(Some(fresh)) = db::get_task_by_slug(&self.pool, &slug).await {
             if fresh.enabled && fresh.schedule_type != "at" {
                 self.start_timer(fresh);
@@ -568,7 +616,7 @@ impl TaskScheduler {
         let v = self.version(&t.id);
         let me = self.clone();
         let id = t.id.clone();
-        self.spawn_fire(&id, async move { me.fire_task(t, Some(v)).await });
+        self.spawn_fire(&id, async move { me.fire_task(t, Some(v), FireKind::RunNow).await });
         Ok(())
     }
 
@@ -617,7 +665,7 @@ impl TaskScheduler {
             // Firing runs detached so aborting the timer never cancels a dispatch mid-way.
             let me = self.clone();
             let t = task.clone();
-            let _ = tokio::spawn(async move { me.fire_task(t, None).await }).await;
+            let _ = tokio::spawn(async move { me.fire_task(t, None, FireKind::Slot(nxt)).await }).await;
             let fresh = match db::get_task_by_slug(&self.pool, &task.slug).await {
                 Ok(Some(f)) => f,
                 _ => break,
@@ -630,12 +678,12 @@ impl TaskScheduler {
         self.st.lock().unwrap().timers.remove(&task.slug);
     }
 
-    async fn fire_task(self: Arc<Self>, task: ScheduledTask, v: Option<u64>) {
+    async fn fire_task(self: Arc<Self>, task: ScheduledTask, v: Option<u64>, kind: FireKind) {
         // Superseded, or another fire of this task is running: nothing to do.
         let Some(v) = self.st.lock().unwrap().dispatch.begin(&task.id, v) else {
             return;
         };
-        self.fire_locked(&task, v).await;
+        self.fire_locked(&task, v, kind).await;
         self.st.lock().unwrap().dispatch.end(&task.id);
     }
 
@@ -664,9 +712,10 @@ impl TaskScheduler {
         }
     }
 
-    async fn fire_locked(&self, task: &ScheduledTask, v: u64) {
+    async fn fire_locked(&self, task: &ScheduledTask, v: u64, kind: FireKind) {
         let now = Utc::now();
-        {
+        // The task as stored before this fire, for the run's header.
+        let before = {
             let _g = self.state_lock.lock().await;
             // Every change to a task bumps its version under this lock, so
             // this is the last point where a change can supersede the fire
@@ -676,13 +725,15 @@ impl TaskScheduler {
             }
             match db::get_task(&self.pool, &task.id).await {
                 Ok(Some(mut t)) if TaskState::of(&t).enabled() && !exhausted(&t) => {
+                    let before = t.clone();
                     let _ = transition(&mut t, TaskEvent::Fire);
                     t.last_run_at = Some(codec::dt_db(&now));
                     let _ = self.persist(&t).await;
+                    before
                 }
                 _ => return,
             }
-        }
+        };
         // A task without a session starts a new one each run, with its own
         // AgentSession: sharing the workspace's sessionless one let a second
         // run rebind it while the first was still running. It waits for the
@@ -724,7 +775,7 @@ impl TaskScheduler {
             dispatch_attempted = true;
             match dispatch_user_message(
                 &agent,
-                Dispatch { content: format!("[Scheduled Task: {}]\n{}", task.name, task.prompt), session_id: resolved_sid.clone(), workspace: Some(task.workspace.clone()), origin: "scheduler".into(), ..Default::default() },
+                Dispatch { content: run_message(&before, kind, now), session_id: resolved_sid.clone(), workspace: Some(task.workspace.clone()), origin: "scheduler".into(), ..Default::default() },
             )
             .await
             {

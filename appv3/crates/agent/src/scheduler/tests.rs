@@ -76,7 +76,7 @@ async fn a_fire_that_fails_before_dispatch_counts_a_failed_run() {
     let (s, _dir) = own_scheduler().await;
     let t = hourly_task(&s, "no-workspace").await;
 
-    s.clone().fire_task(t.clone(), Some(0)).await;
+    s.clone().fire_task(t.clone(), Some(0), FireKind::RunNow).await;
 
     let fresh = db::get_task(&s.pool, &t.id).await.unwrap().unwrap();
     assert_eq!((fresh.status.as_str(), fresh.run_count), ("failed", 1));
@@ -93,7 +93,7 @@ async fn a_failed_last_allowed_run_stops_the_task() {
     t.max_runs = Some(1);
     let t = db::save_task(&s.pool, &t).await.unwrap();
 
-    s.clone().fire_task(t.clone(), Some(0)).await;
+    s.clone().fire_task(t.clone(), Some(0), FireKind::RunNow).await;
 
     let fresh = db::get_task(&s.pool, &t.id).await.unwrap().unwrap();
     assert_eq!((fresh.status.as_str(), fresh.run_count), ("failed", 1));
@@ -109,7 +109,7 @@ async fn an_edit_landing_while_a_fire_waits_leaves_the_task_pending() {
     let (s, _dir) = own_scheduler().await;
     let t = hourly_task(&s, "edited").await;
     let held = s.state_lock.lock().await;
-    let fire = tokio::spawn(s.clone().fire_task(t.clone(), Some(0)));
+    let fire = tokio::spawn(s.clone().fire_task(t.clone(), Some(0), FireKind::RunNow));
     // The fire passed its version check and now waits for the lock.
     while !s.st.lock().unwrap().dispatch.state(&t.id).is_firing() {
         tokio::task::yield_now().await;
@@ -133,12 +133,12 @@ async fn two_simultaneous_fires_of_one_task_run_it_once() {
     let (s, _dir) = own_scheduler().await;
     let t = hourly_task(&s, "double-fire").await;
     let held = s.state_lock.lock().await;
-    let first = tokio::spawn(s.clone().fire_task(t.clone(), Some(0)));
+    let first = tokio::spawn(s.clone().fire_task(t.clone(), Some(0), FireKind::RunNow));
     while !s.st.lock().unwrap().dispatch.state(&t.id).is_firing() {
         tokio::task::yield_now().await;
     }
     // The first waits on the lock inside its firing section; this one is refused.
-    s.clone().fire_task(t.clone(), Some(0)).await;
+    s.clone().fire_task(t.clone(), Some(0), FireKind::RunNow).await;
     drop(held);
     first.await.unwrap();
 
@@ -237,4 +237,45 @@ fn only_the_dispatch_machine_tracks_fires() {
     let src = include_str!("mod.rs");
     let old: Vec<&str> = src.lines().filter(|l| !l.trim_start().starts_with("//") && (l.contains(".firing") || l.contains(".pending") || l.contains(".versions"))).collect();
     assert!(old.is_empty(), "go through st.dispatch instead: {old:#?}");
+}
+
+/// A run's message tells the agent which task and run it is, why it runs
+/// now, how the last run went and how to stop it, in the task's timezone.
+#[test]
+fn a_runs_message_names_its_task_run_and_why_it_runs_now() {
+    let utc = |s: &str| DateTime::parse_from_rfc3339(s).unwrap().with_timezone(&Utc);
+    let mut t = task("every", "pending", true, 2, Some(5));
+    (t.name, t.slug, t.timezone, t.prompt) = ("nightly".into(), "nightly-a1".into(), "Europe/Paris".into(), "Check the build.".into());
+    t.last_run_at = Some(codec::dt_db(&utc("2026-12-08T08:00:00Z")));
+    t.last_error = Some("No agent configured.".into());
+    let slot = utc("2026-12-09T08:00:00Z");
+
+    let on_time = run_message(&t, FireKind::Slot(slot), slot + chrono::Duration::seconds(2));
+    assert_eq!(
+        on_time,
+        "[Scheduled Task: nightly]\n\
+         Run 3 of 5 of task slug 'nightly-a1', due 2026-12-09 09:00 Europe/Paris.\n\
+         Last fired 2026-12-08 09:00 Europe/Paris. The last run failed: No agent configured.\n\
+         To stop it, call schedule with action='pause' or 'delete' and slug='nightly-a1'.\n\
+         \n\
+         Check the build."
+    );
+    let late = run_message(&t, FireKind::Slot(slot), slot + chrono::Duration::minutes(5));
+    assert!(late.contains("due 2026-12-09 09:00 Europe/Paris, started late at 2026-12-09 09:05 Europe/Paris."), "{late}");
+    let missed = run_message(&t, FireKind::Missed(slot), slot + chrono::Duration::hours(2));
+    assert!(missed.contains("due 2026-12-09 09:00 Europe/Paris, missed while the app was not running, started 2026-12-09 11:00 Europe/Paris."), "{missed}");
+    let by_hand = run_message(&t, FireKind::RunNow, slot);
+    assert!(by_hand.contains("Run 3 of 5 of task slug 'nightly-a1', started by hand at 2026-12-09 09:00 Europe/Paris."), "{by_hand}");
+
+    // The last allowed run says so instead of how to stop.
+    t.run_count = 4;
+    let last = run_message(&t, FireKind::Slot(slot), slot);
+    assert!(last.contains("Run 5 of 5") && last.contains("This is its last run: the task completes after it."), "{last}");
+    assert!(!last.contains("To stop it"), "{last}");
+
+    // A first run of a one-time task: no count, nothing to stop.
+    let mut once = task("at", "pending", true, 0, None);
+    once.slug = "remind".into();
+    let first = run_message(&once, FireKind::Slot(slot), slot);
+    assert!(first.contains("Run 1 of task slug 'remind', due 2026-12-09 08:00 UTC.\nThis is its first run.\n\np"), "{first}");
 }

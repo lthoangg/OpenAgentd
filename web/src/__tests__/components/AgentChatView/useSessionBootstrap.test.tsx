@@ -86,7 +86,6 @@ beforeEach(() => {
     _workspace: null,
     streamLink: linkOf(true),
     sessionRun: runOf(true),
-    _unloading: false,
     _abortController: null,
   })
 })
@@ -446,7 +445,6 @@ describe('useSessionBootstrap remount on screen switch', () => {
       _workspace: null,
       streamLink: linkOf(true),
       sessionRun: runOf(true),
-      _unloading: false,
       _abortController: null,
     })
 
@@ -472,7 +470,6 @@ describe('useSessionBootstrap remount on screen switch', () => {
       _workspace: '/repo/app',
       streamLink: linkOf(true),
       sessionRun: runOf(true),
-      _unloading: false,
       _abortController: externalController,
     })
 
@@ -502,7 +499,6 @@ describe('useSessionBootstrap remount on screen switch', () => {
       _workspace: '/repo/app',
       streamLink: linkOf(true),
       sessionRun: runOf(true),
-      _unloading: false,
       _abortController: liveController,
     })
 

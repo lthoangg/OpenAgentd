@@ -266,7 +266,6 @@ export interface AgentStoreState {
    */
   pinnedPrompt: ContentBlock | null
   _resolvedSessionReadyId: string | null
-  _unloading: boolean
   _reconnectTimer: ReturnType<typeof setTimeout> | null
   /**
    * Consecutive times this session's live feed was found silent when it

@@ -42,7 +42,7 @@ import { accountBridgeDeviceId, accountComputerTitle, getAppBackendStatus } from
 import { apiBaseUrl } from '@/api/base-url'
 import { connectAccountComputer, landOnSwitchedBackend, normalizeServerBaseUrl, reloadForBackendSwitch, reloadOntoMovedBridge } from '@/lib/backend-switch'
 import { sessionOpensSettled, sessionServerOpenInFlight } from '@/lib/open-on-server'
-import { markPageUnloading, pageUnloading, resetPageUnloading } from '@/lib/page/unload'
+import { pageUnloading, resetPageUnloading } from '@/lib/page/unload'
 import { noteShellResume, watchShellResume } from '@/lib/shell-resume'
 import { queryClient } from '@/lib/query-client'
 import { queryKeys } from '@/queries/keys'
@@ -180,14 +180,8 @@ export function startAccountRouteWatch(): () => void {
     if (document.visibilityState === 'visible') void resumed()
     else if (!pageUnloading()) cloudPoke('background')
   }
-  const onPageHide = () => markPageUnloading()
-  const onPageShow = (event: PageTransitionEvent) => {
-    if (event.persisted) resetPageUnloading()
-  }
   const onOnline = () => cloudPoke('network_changed')
   document.addEventListener('visibilitychange', onVisibility)
-  window.addEventListener('pagehide', onPageHide)
-  window.addEventListener('pageshow', onPageShow)
   window.addEventListener('online', onOnline)
   const unwatchHealth = watchHealthFailures()
   if (document.visibilityState === 'visible') void resumed()
@@ -196,8 +190,6 @@ export function startAccountRouteWatch(): () => void {
     unwatchResume()
     unwatchHealth()
     document.removeEventListener('visibilitychange', onVisibility)
-    window.removeEventListener('pagehide', onPageHide)
-    window.removeEventListener('pageshow', onPageShow)
     window.removeEventListener('online', onOnline)
   }
 }

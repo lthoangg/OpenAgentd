@@ -6,6 +6,7 @@
 import { describe, it, expect, beforeEach, afterEach, spyOn } from "bun:test"
 import { mockPostAgentChat, mockTeamStream, mockSessionHistory, makeStream, makeMessageResponse, resetAsyncStore } from "./async-fixture"
 import { useAgentStore } from "@/stores/useAgentStore"
+import { markPageUnloading } from "@/lib/page/unload"
 import { runOf, isRunLive, isLeadWorking, stopPhase } from '@/stores/useAgentStore/run-state'
 import { linkOf, isLinkOpen } from '@/stores/useAgentStore/link-state'
 import { failureOf } from '@/stores/useAgentStore/failure-state'
@@ -472,7 +473,8 @@ describe("connectStream", () => {
   })
 
   it("ignores stream errors while the page is unloading", () => {
-    useAgentStore.setState({ sessionId: "s1", sessionRun: runOf(true), _unloading: true })
+    markPageUnloading()
+    useAgentStore.setState({ sessionId: "s1", sessionRun: runOf(true) })
     let callbacks!: { onError: (err: Error) => void }
     mockTeamStream.mockImplementation((_sid: string, cbs: typeof callbacks) => { callbacks = cbs })
     useAgentStore.getState().connectStream()
@@ -482,7 +484,8 @@ describe("connectStream", () => {
   })
 
   it("ignores backend error events while the page is unloading", () => {
-    useAgentStore.setState({ sessionId: "s1", sessionRun: runOf(true), _unloading: true })
+    markPageUnloading()
+    useAgentStore.setState({ sessionId: "s1", sessionRun: runOf(true) })
     let callbacks!: { onEvent: (type: string, data: unknown) => void }
     mockTeamStream.mockImplementation((_sid: string, cbs: typeof callbacks) => { callbacks = cbs })
     useAgentStore.getState().connectStream()
@@ -677,7 +680,8 @@ describe("connectStream", () => {
         cbs.onDone?.()
       }
     )
-    useAgentStore.setState({ sessionId: "stream-sid", sessionRun: runOf(true), _unloading: true })
+    markPageUnloading()
+    useAgentStore.setState({ sessionId: "stream-sid", sessionRun: runOf(true) })
     useAgentStore.getState().connectStream()
 
     expect(mockTeamStream).toHaveBeenCalledTimes(1)

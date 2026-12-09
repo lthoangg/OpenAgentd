@@ -34,6 +34,7 @@ mock.module("@/api/client", () => ({
 }))
 
 import { useAgentStore } from "@/stores/useAgentStore"
+import { markPageUnloading, resetPageUnloading } from "@/lib/page/unload"
 import { createDefaultAgentStream } from "@/stores/useAgentStore/defaults"
 import { runOf } from '@/stores/useAgentStore/run-state'
 import { questionCardOf } from '@/stores/useAgentStore/question-state'
@@ -78,6 +79,7 @@ function switchSession(sessionId: string) {
 }
 
 beforeEach(() => {
+  resetPageUnloading()
   links.length = 0
   mockAgentStream.mockClear()
   timers = []
@@ -100,7 +102,6 @@ beforeEach(() => {
     failureSlots: NO_FAILURES,
     _abortController: null,
     _reconnectTimer: null,
-    _unloading: false,
     _sessionGeneration: 1,
     _syncedThrough: null,
     cacheInvalidations: [],
@@ -227,7 +228,7 @@ describe("session stream link: closes and retries", () => {
   })
 
   it("treats a close while the page unloads as the end of the turn, without reopening", () => {
-    useAgentStore.setState({ _unloading: true })
+    markPageUnloading()
     useAgentStore.getState().connectStream()
     links[0].onEvent("agent_status", { agent: "lead", status: "working" })
     links[0].onDone()

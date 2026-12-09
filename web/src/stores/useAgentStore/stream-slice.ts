@@ -1,6 +1,7 @@
 import type { StateCreator } from 'zustand'
 import { postAgentChat, postAgentCommand, agentStream } from '@/api/client'
 import { restoredPromptText } from '@/lib/goal'
+import { pageUnloading } from '@/lib/page/unload'
 import { NO_FAILURES, applyFailure } from './failure-state'
 import { actionError, isDirectUserBlock } from './helpers'
 import { NO_QUESTION, applyQuestionResolution, openQuestion } from './question-state'
@@ -96,7 +97,6 @@ export type StreamSlice = Pick<
   | '_reconnectTimer'
   | '_silentStreamAttempts'
   | '_directStreamSession'
-  | '_unloading'
   | 'cacheInvalidations'
   | 'compactAgent'
   | 'undoAgent'
@@ -140,7 +140,6 @@ export const createStreamSlice: StateCreator<
   _reconnectTimer: null,
   _silentStreamAttempts: 0,
   _directStreamSession: null,
-  _unloading: false,
   cacheInvalidations: [],
 
   compactAgent: async () => {
@@ -521,7 +520,7 @@ export const createStreamSlice: StateCreator<
           current: !abort.signal.aborted && s._abortController === abort,
           sameSession: s.sessionId === sessionId && s._sessionGeneration === generation,
           working: isRunLive(s.sessionRun),
-          unloading: s._unloading,
+          unloading: pageUnloading(),
         })
         if (decision.kind === 'ignore') return
         void s.resyncStream(`no live update for ${STREAM_SILENCE_MS / 1000}s`)
@@ -558,7 +557,7 @@ export const createStreamSlice: StateCreator<
             if (timerDraft._reconnectTimer !== null) timerDraft._reconnectTimer = null
           })
           const s = get()
-          const decision = decideReconnectTimer({ sameSession: isSameSession(s), unloading: s._unloading, connected: isLinkOpen(s.streamLink) })
+          const decision = decideReconnectTimer({ sameSession: isSameSession(s), unloading: pageUnloading(), connected: isLinkOpen(s.streamLink) })
           if (decision.kind === 'ignore') return
           get().connectStream()
         }, delay)
@@ -576,7 +575,7 @@ export const createStreamSlice: StateCreator<
           const decision = decideFrame({
             aborted: abort.signal.aborted,
             sameSession: isSameSession(current),
-            unloading: current._unloading,
+            unloading: pageUnloading(),
             type,
           })
           if (decision.kind === 'ignore') return
@@ -609,7 +608,7 @@ export const createStreamSlice: StateCreator<
           const decision = decideStreamError({
             sameSession: isSameSession(current),
             aborted: abort.signal.aborted,
-            unloading: current._unloading,
+            unloading: pageUnloading(),
             transient: isTransientNetworkError(err),
             working: isRunLive(current.sessionRun),
             hidden: typeof document !== 'undefined' && document.visibilityState === 'hidden',
@@ -657,7 +656,7 @@ export const createStreamSlice: StateCreator<
             sameSession: isSameSession(current),
             aborted: abort.signal.aborted,
             working: isRunLive(current.sessionRun),
-            unloading: current._unloading,
+            unloading: pageUnloading(),
             receivedAnyEvent,
           })
           if (decision.kind === 'ignore') return

@@ -263,6 +263,13 @@ export const MACHINES: Record<string, MachineEntry> = {
     fields: ['streamReplay'],
     initial: ['stores/useAgentStore/stream-slice.ts'],
   },
+  'page life': {
+    file: 'lib/page/page-life-state.ts',
+    // Module state of lib/page/unload.ts, changed only in its move().
+    fields: ['pageLife'],
+    initial: [],
+    initialValues: ['PAGE_LIVE'],
+  },
   'history load': {
     file: 'stores/useAgentStore/history-load-state.ts',
     fields: ['historyLoad'],

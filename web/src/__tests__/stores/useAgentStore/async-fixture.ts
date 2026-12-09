@@ -20,6 +20,7 @@ import { REPLAY_SETTLED } from '@/stores/useAgentStore/replay-state'
 import { REVERT_LIVE } from '@/stores/useAgentStore/revert-state'
 import { NO_FAILURES } from '@/stores/useAgentStore/failure-state'
 import { historyPage } from '@/__tests__/helpers/stores/history'
+import { resetPageUnloading } from "@/lib/page/unload"
 
 // NOTE on isolation: ``mock.module("@/api/client", …)`` below patches
 // Bun's global module registry and ``mock.restore()`` does NOT undo
@@ -96,7 +97,6 @@ export const INITIAL_STATE = {
   streamReplay: REPLAY_SETTLED,
   pinnedPrompt: null,
   _resolvedSessionReadyId: null,
-  _unloading: false,
   _reconnectTimer: null as ReturnType<typeof setTimeout> | null,
   cacheInvalidations: [],
 }
@@ -136,6 +136,7 @@ export function makeMessageResponse(overrides: object = {}) {
 /** Each suite runs this before every test: `beforeEach(resetAsyncStore)`. */
 export function resetAsyncStore() {
   useAgentStore.setState(INITIAL_STATE)
+  resetPageUnloading()
   mockPostAgentChat.mockReset()
   mockCancelQueuedAgentMessage.mockReset()
   mockPostAgentCommand.mockReset()

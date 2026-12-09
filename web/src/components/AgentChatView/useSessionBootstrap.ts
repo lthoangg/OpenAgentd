@@ -243,7 +243,6 @@ export function useSessionBootstrap({
       // replays the step in progress), anything else from the full page.
       resumeInFlightRef.current = true
       state.disconnect()
-      useAgentStore.setState((s) => { s._unloading = false })
       const attach = () => { connectStream() }
       // On the phone the shell reopens its bridge first; a request sent
       // before that fails, and the chat would stay stale until a retry.

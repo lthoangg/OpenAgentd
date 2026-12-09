@@ -7,6 +7,7 @@ import { createStreamSlice, clearReconnectTimer } from './stream-slice'
 import { createPendingSlice } from './pending-slice'
 import { createUISlice } from './ui-slice'
 import { FAILURE_SOURCES } from './failure-state'
+import { markPageUnloading, pageUnloading } from '@/lib/page/unload'
 import type { AgentStore } from './types'
 
 export { isAwaitingRestartOutput } from './run-state'
@@ -76,7 +77,7 @@ export const useAgentStore = create<AgentStore>()(
 )
 
 useAgentStore.subscribe((state, prev) => {
-  if (state._unloading) return
+  if (pageUnloading()) return
   for (const source of FAILURE_SOURCES) {
     const slot = state.failureSlots[source]
     const before = prev.failureSlots[source]
@@ -100,13 +101,14 @@ useAgentStore.subscribe((state, prev) => {
 })
 
 if (typeof window !== 'undefined') {
-  const markUnloading = () => {
+  // On pagehide, not beforeunload: a page with unsaved settings cancels
+  // beforeunload, and after Stay its feed must keep running.
+  const stopFeed = () => {
+    markPageUnloading()
     useAgentStore.setState((state) => {
-      state._unloading = true
       state._abortController?.abort()
       clearReconnectTimer(state)
     })
   }
-  window.addEventListener('beforeunload', markUnloading)
-  window.addEventListener('pagehide', markUnloading)
+  window.addEventListener('pagehide', stopFeed)
 }

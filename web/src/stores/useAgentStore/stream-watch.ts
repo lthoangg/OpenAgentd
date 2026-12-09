@@ -4,6 +4,7 @@
  * plus reattach that fixes a feed that went quiet.
  */
 import { openQuestion } from './question-state'
+import { pageUnloading } from '@/lib/page/unload'
 import { applyResync, isResyncing } from './resync-state'
 import { isRunLive } from './run-state'
 import type { AgentStore, StoreGet, StoreSet } from './types'
@@ -64,7 +65,7 @@ export function createResyncActions(set: StoreSet, get: StoreGet): Pick<AgentSto
       const timer = streamWatchClock.set(() => {
         set((draft) => { applyResync(draft, { type: 'question_done' }) })
         const s = get()
-        if (s.sessionId !== sessionId || s._sessionGeneration !== generation || s._unloading) return
+        if (s.sessionId !== sessionId || s._sessionGeneration !== generation || pageUnloading()) return
         if (openQuestion(s)?.id === questionId) return
         void s.resyncStream('a question opened but its card never arrived')
       }, QUESTION_GRACE_MS)

@@ -12,6 +12,7 @@ mod cloud_join;
 mod common;
 mod mcp_schedule;
 mod modules;
+mod pid_file;
 mod plugin;
 mod run;
 mod serve_shutdown;

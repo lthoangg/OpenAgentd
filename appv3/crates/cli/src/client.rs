@@ -3,7 +3,7 @@
 //! client for its API.
 //!
 //! A server counts as this install's only when this install's pid file
-//! names a live process (`paths::find_pids`): another install (a test's
+//! vouches for a live process (`server_process::probe`): another install (a test's
 //! throw-away roots, a second data folder) never reaches someone else's
 //! server on the default port. The desktop app's built-in server listens on
 //! a private port with a private token, so it is not found here.
@@ -81,9 +81,7 @@ impl Client {
 
     /// This install's server when it runs and answers, else `None`.
     pub async fn running() -> Option<Client> {
-        if crate::paths::find_pids().is_empty() {
-            return None;
-        }
+        crate::server_process::probe().live()?;
         let client = Client::new(Target::find().ok()?).ok()?;
         client.http.get(client.url("/api/health/live")).timeout(PROBE_TIMEOUT).send().await.ok().filter(|r| r.status().is_success())?;
         Some(client)

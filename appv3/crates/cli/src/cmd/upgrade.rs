@@ -10,7 +10,6 @@
 
 use crate::cli::UpgradeArgs;
 use crate::cmd::self_update::{self, Outcome};
-use crate::paths::find_pids;
 use crate::ui::{self, bold, dim};
 use anyhow::{Context, Result};
 use appv3_core::release::{self, InstallMethod};
@@ -51,7 +50,7 @@ fn run(exe: &Path) -> Result<Report> {
     let via = if method == InstallMethod::Brew { "Homebrew" } else { "GitHub releases" };
     ui::header("Upgrade agentd", &format!("v{from} · {via}"));
 
-    let was_running = !find_pids().is_empty();
+    let was_running = crate::server_process::probe().live().is_some();
     if was_running {
         crate::cmd::server::stop_quietly()?;
         ui::mark_line(&ui::ok_mark(), "Stopped the server");

@@ -2,7 +2,6 @@
 //! modules of the local server when it is running.
 
 use crate::net::{display_host, http_get_with_headers, resolve_addr};
-use crate::paths::find_pids;
 use crate::ui::{self, dim, tilde, tilde_text, Checks};
 use anyhow::Result;
 use appv3_core::runtime_settings::ServerYaml;
@@ -318,10 +317,8 @@ pub fn doctor() -> Result<ExitCode> {
         Err(e) => checks.fail(&format!("{e:#}")),
         Ok(cfg) => {
             let (_, port) = resolve_addr(None, None, cfg);
-            let running = find_pids();
-            if !running.is_empty() {
-                let pids: Vec<String> = running.iter().map(|p| p.to_string()).collect();
-                checks.ok(&format!("Port {port}: used by the running server (pid {})", pids.join(", ")));
+            if let Some(live) = crate::server_process::probe().live() {
+                checks.ok(&format!("Port {port}: used by the running server (pid {})", live.pid()));
             } else if std::net::TcpListener::bind(("127.0.0.1", port)).is_ok() {
                 checks.ok(&format!("Port {port} is available"));
             } else {

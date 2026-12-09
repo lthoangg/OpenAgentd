@@ -162,6 +162,13 @@ pub fn serve(args: &ServeArgs) -> anyhow::Result<()> {
         let listener = tokio::net::TcpListener::bind((host.as_str(), port)).await?;
         let port = listener.local_addr()?.port();
         tracing::info!("server_listening host={} port={}", host, port);
+        // The `server start` daemon vouches for itself in the pid file once
+        // it listens (`server_process`).
+        if daemon {
+            if let Err(e) = crate::server_process::write(std::process::id(), crate::server_process::Phase::Running) {
+                tracing::warn!("pid_file_write_failed error={e}");
+            }
+        }
         // A preview must never proxy back to this API from loopback.
         appv3_preview::block_port(port);
         // OpenAgentd Cloud serves relay streams with this router, in-process.
@@ -195,6 +202,9 @@ pub fn serve(args: &ServeArgs) -> anyhow::Result<()> {
         }
         appv3_api::startup::shutdown().await;
         appv3_db::close_pool(&pool).await;
+        if daemon {
+            crate::server_process::clear_own();
+        }
         anyhow::Ok(())
     })
 }

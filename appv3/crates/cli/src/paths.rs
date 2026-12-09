@@ -1,28 +1,10 @@
-//! The background server's PID file and log, under the active state dir.
+//! The background server's log, and process liveness checks. The pid file
+//! is `server_process`.
 
 use std::path::PathBuf;
 
-pub fn pid_file() -> PathBuf {
-    appv3_core::settings().state_dir.join("openagentd.pid")
-}
-
 pub fn server_log() -> PathBuf {
     appv3_core::settings().state_dir.join("logs").join("app").join("app.log")
-}
-
-pub fn write_pids(pids: &[u32]) -> std::io::Result<()> {
-    let f = pid_file();
-    if let Some(p) = f.parent() {
-        std::fs::create_dir_all(p)?;
-    }
-    std::fs::write(f, pids.iter().map(|p| p.to_string()).collect::<Vec<_>>().join("\n"))
-}
-
-/// PIDs in the file; any unparsable line discards the whole file.
-pub fn read_pids() -> Vec<i32> {
-    let Ok(text) = std::fs::read_to_string(pid_file()) else { return vec![] };
-    let pids: Option<Vec<i32>> = text.lines().map(str::trim).filter(|l| !l.is_empty()).map(|l| l.parse().ok()).collect();
-    pids.unwrap_or_default()
 }
 
 #[cfg(unix)]
@@ -56,14 +38,6 @@ pub fn pid_alive(pid: i32) -> bool {
         CloseHandle(h);
         ok && code == STILL_ACTIVE as u32
     }
-}
-
-pub fn find_pids() -> Vec<i32> {
-    read_pids().into_iter().filter(|&p| pid_alive(p)).collect()
-}
-
-pub fn clear_pids() {
-    let _ = std::fs::remove_file(pid_file());
 }
 
 /// Blocks until `pid` exits, without polling. `Some(())` once it has exited

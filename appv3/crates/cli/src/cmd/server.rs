@@ -3,7 +3,8 @@
 
 use crate::cli::{LogsArgs, StartArgs, StatusArgs};
 use crate::net::{display_host, http_get, is_port_reachable, require_loopback_or_auth, resolve_addr, server_addresses, server_settings};
-use crate::paths::{clear_pids, find_pids, pid_alive, server_log, write_pids};
+use crate::paths::server_log;
+use crate::server_process::{self, probe, Phase, ServerProcess, StartLock};
 use crate::ui::{bold, dim, field, green, print_banner, red, yellow, Checks};
 use anyhow::{bail, Context, Result};
 use serde_json::Value;
@@ -32,10 +33,6 @@ fn code(ok: bool) -> ExitCode {
 /// Bound to every interface, so LAN clients can connect.
 fn all_interfaces(host: &str) -> bool {
     host == "0.0.0.0" || host == "::"
-}
-
-fn pid_list(pids: &[i32]) -> String {
-    pids.iter().map(|p| p.to_string()).collect::<Vec<_>>().join(", ")
 }
 
 /// Something else already listens on `host:port`, so the server would die
@@ -101,15 +98,19 @@ fn cloud_hint(cloud: bool, signed_in: bool, tty: bool) -> bool {
 }
 
 /// Starts the server and waits for it to answer. `Ok(false)` when it died
-/// or timed out.
+/// or timed out. Holds the start lock throughout, so a second start at the
+/// same time cannot spawn a server whose pid would replace this one's.
 #[allow(unsafe_code)]
 fn start_daemon(args: &StartArgs) -> Result<bool> {
-    let running = find_pids();
-    if !running.is_empty() {
+    let Some(_lock) = StartLock::try_acquire().context("lock the server start")? else {
+        return Err(crate::ui::hinted("another `agentd server start` is starting the server", "wait for it, then check with `agentd server status`"));
+    };
+    let process = probe();
+    if let Some(live) = process.live() {
         let cfg = server_settings()?;
         let (host, port) = resolve_addr(None, None, &cfg);
         crate::ui::header("OpenAgentd server", &format!("v{}", appv3_core::VERSION));
-        field("Status:", &format!("{}  pid {}", green("already running"), pid_list(&running)));
+        field("Status:", &format!("{}  pid {}", green("already running"), live.pid()));
         field("Local:", &bold(&server_addresses(&host, port).local));
         println!();
         crate::ui::next("Apply new options:", "agentd server restart");
@@ -118,6 +119,9 @@ fn start_daemon(args: &StartArgs) -> Result<bool> {
         }
         println!();
         return Ok(true);
+    }
+    if matches!(process, ServerProcess::Stale { .. }) {
+        server_process::clear();
     }
     let mut cfg = server_settings()?;
     let host_arg = if args.public { Some("0.0.0.0") } else { args.addr.host.as_deref().filter(|h| !h.is_empty()) };
@@ -177,7 +181,7 @@ fn start_daemon(args: &StartArgs) -> Result<bool> {
         cmd.creation_flags(CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW);
     }
     let mut child = cmd.spawn().context("start the server process")?;
-    let _ = write_pids(&[child.id()]);
+    let _ = server_process::write(child.id(), Phase::Starting);
     field("Logs:", &srv_log.display().to_string());
     // Nothing below is true until the server answers.
     if !wait_ready(&mut child, &host, port, &srv_log, log_from) {
@@ -239,7 +243,7 @@ fn wait_ready(child: &mut Child, host: &str, port: u16, log: &std::path::Path, l
     let started = Instant::now();
     let ready = loop {
         if matches!(child.try_wait(), Ok(Some(_))) {
-            clear_pids();
+            server_process::clear();
             println!("  {}: the server stopped while starting", bold(&red("error")));
             for line in log_tail(log, log_from) {
                 println!("     {}", dim(&line));
@@ -277,37 +281,38 @@ fn kill_pid(pid: i32, sig: nix::sys::signal::Signal) {
 }
 
 pub fn stop() -> Result<()> {
-    let alive = find_pids();
-    if alive.is_empty() {
+    let Some(live) = probe().live() else {
+        // A stale record goes too.
+        stop_quietly()?;
         crate::ui::mark_line(&crate::ui::idle_mark(), "The server is not running");
         return Ok(());
-    }
+    };
     stop_quietly()?;
-    crate::ui::mark_line(&crate::ui::ok_mark(), &format!("Stopped the server  {}", dim(&format!("pid {}", pid_list(&alive)))));
+    crate::ui::mark_line(&crate::ui::ok_mark(), &format!("Stopped the server  {}", dim(&format!("pid {}", live.pid()))));
     Ok(())
 }
 
 /// Stop the background server, printing nothing. `Ok(false)` when it was
-/// not running.
+/// not running. Signals only a process the record vouches for; a stale
+/// record is removed unsignalled.
 pub fn stop_quietly() -> Result<bool> {
-    let alive = find_pids();
-    if alive.is_empty() {
-        return Ok(false);
-    }
+    let live = match probe() {
+        ServerProcess::Starting(live) | ServerProcess::Running(live) => live,
+        ServerProcess::Stale { .. } => {
+            server_process::clear();
+            return Ok(false);
+        }
+        ServerProcess::NotRunning => return Ok(false),
+    };
+    let pid = live.pid();
     #[cfg(unix)]
     {
         use nix::sys::signal::Signal;
-        for &pid in &alive {
-            kill_pid(pid, Signal::SIGTERM);
-        }
+        kill_pid(pid, Signal::SIGTERM);
         let deadline = Instant::now() + Duration::from_secs(5);
-        while alive.iter().any(|&p| pid_alive(p)) {
+        while live.is_alive() {
             if Instant::now() > deadline {
-                for &pid in &alive {
-                    if pid_alive(pid) {
-                        kill_pid(pid, Signal::SIGKILL);
-                    }
-                }
+                kill_pid(pid, Signal::SIGKILL);
                 break;
             }
             std::thread::sleep(Duration::from_millis(100));
@@ -317,26 +322,24 @@ pub fn stop_quietly() -> Result<bool> {
     // MCP and LSP servers).
     #[cfg(windows)]
     {
-        for &pid in &alive {
-            let _ = std::process::Command::new("taskkill")
-                .args(["/PID", &pid.to_string(), "/T", "/F"])
-                .stdin(std::process::Stdio::null())
-                .stdout(std::process::Stdio::null())
-                .stderr(std::process::Stdio::null())
-                .status();
-        }
+        let _ = std::process::Command::new("taskkill")
+            .args(["/PID", &pid.to_string(), "/T", "/F"])
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status();
         let deadline = Instant::now() + Duration::from_secs(5);
-        while alive.iter().any(|&p| pid_alive(p)) && Instant::now() < deadline {
+        while live.is_alive() && Instant::now() < deadline {
             std::thread::sleep(Duration::from_millis(100));
         }
     }
-    clear_pids();
+    server_process::clear();
     Ok(true)
 }
 
 pub fn restart(args: &StartArgs) -> Result<ExitCode> {
     println!();
-    if find_pids().is_empty() {
+    if probe().live().is_none() {
         crate::ui::mark_line(&crate::ui::idle_mark(), "The server was not running; starting it");
     } else {
         stop()?;
@@ -361,19 +364,20 @@ pub fn status(args: &StatusArgs) -> Result<ExitCode> {
     let cfg = server_settings()?;
     let (bind_host, port) = resolve_addr(addr.host.as_deref(), addr.port, &cfg);
     let host = display_host(&bind_host);
-    let alive = find_pids();
+    let process = probe();
     crate::ui::header("OpenAgentd server", &format!("v{}", appv3_core::VERSION));
-    if alive.is_empty() {
+    let Some(live) = process.live() else {
         field("Status:", &yellow("stopped"));
         println!();
         crate::ui::next("Start it:      ", "agentd server start");
         crate::ui::next("For your phone:", "agentd server start --public --key --qr");
         println!();
         return Ok(ExitCode::FAILURE);
-    }
+    };
+    let state = if matches!(process, ServerProcess::Starting(_)) { "starting" } else { "running" };
     let lan_bound = all_interfaces(&bind_host);
     let addresses = server_addresses(&bind_host, port);
-    field("Status:", &format!("{}  pid {}", green("running"), pid_list(&alive)));
+    field("Status:", &format!("{}  pid {}", green(state), live.pid()));
     field("Local:", &bold(&addresses.local));
     if lan_bound {
         for (i, url) in addresses.lan.iter().enumerate() {

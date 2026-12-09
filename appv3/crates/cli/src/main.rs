@@ -11,6 +11,7 @@ mod logging;
 mod net;
 mod paths;
 mod qr;
+mod server_process;
 mod ui;
 
 use cli::{Command, ServerCmd, TransferCmd};

@@ -39,6 +39,8 @@ static LOCKS: LazyLock<Mutex<HashMap<String, Lock>>> = LazyLock::new(Default::de
 static LAST_HASHES: LazyLock<Mutex<HashMap<(String, PathBuf), String>>> = LazyLock::new(Default::default);
 static TRACK_COUNTS: LazyLock<Mutex<HashMap<String, u64>>> = LazyLock::new(Default::default);
 static SEED_ATTEMPTED: LazyLock<Mutex<HashSet<String>>> = LazyLock::new(Default::default);
+/// The repack a session's 16th, 32nd, … snapshot started, while it runs.
+static REPACKS: LazyLock<Mutex<HashMap<String, tokio::task::JoinHandle<()>>>> = LazyLock::new(Default::default);
 
 /// `OPENAGENTD_SNAPSHOT_SEED_OBJECTS` (default on).
 pub fn seed_objects_enabled() -> bool {
@@ -256,9 +258,56 @@ fn clean_temp_packs(gitdir: &Path) {
     }
 }
 
+/// The periodic repack after every [`MAINTENANCE_INTERVAL`] snapshots.
+/// Geometric: it rolls the new loose objects and small packs into one pack
+/// and leaves the big pack alone, so its cost follows what the last turns
+/// wrote, not the repo's size (a full `-a` repack of a 775 MB repo took
+/// ~2.9 s). Reclaiming dropped snapshots stays with [`prune`]'s full repack.
 async fn maintain_repo(gitdir: &Path) {
-    repack(gitdir).await;
+    prune_dead_alternates(gitdir);
+    let gd = p(gitdir);
+    let mut a: Vec<&str> = CORE_FLAGS.to_vec();
+    a.extend(["--git-dir", &gd, "repack", "-d", "-q", "-l", "--geometric=2"]);
+    let o = git(&a, None, &[], None).await;
+    if o.code != 0 {
+        // An older git without `--geometric`, or objects gone missing: the
+        // full repack knows how to recover from the latter.
+        tracing::debug!("snapshot_geometric_repack_failed gitdir={} stderr={}", gd, o.err());
+        repack(gitdir).await;
+    }
     clean_temp_packs(gitdir);
+}
+
+/// Run [`maintain_repo`] after the snapshot that asked for it, so the turn
+/// start or end waiting on that snapshot does not wait for the repack. It
+/// takes the session's lock like every other writer of the repo, and
+/// [`remove`] cancels it.
+fn schedule_maintenance(session_id: &str, gitdir: PathBuf) {
+    let mut repacks = REPACKS.lock().unwrap();
+    if repacks.get(session_id).is_some_and(|h| !h.is_finished()) {
+        return;
+    }
+    let sid = session_id.to_string();
+    let l = lock(session_id);
+    repacks.insert(
+        sid.clone(),
+        tokio::spawn(async move {
+            let _g = l.lock().await;
+            if gitdir.join("HEAD").exists() {
+                let started = std::time::Instant::now();
+                maintain_repo(&gitdir).await;
+                tracing::debug!("snapshot_maintained session_id={} elapsed_ms={}", sid, started.elapsed().as_millis());
+            }
+        }),
+    );
+}
+
+/// Wait for the session's pending repack, if any.
+pub async fn maintenance_settled(session_id: &str) {
+    let h = REPACKS.lock().unwrap().remove(session_id);
+    if let Some(h) = h {
+        let _ = h.await;
+    }
 }
 
 async fn ensure_ref(gitdir: &Path, tree: &str) {
@@ -645,7 +694,7 @@ pub async fn track(session_id: &str, workspace: &Path) -> Option<String> {
         *e
     };
     if n % MAINTENANCE_INTERVAL == 0 && is_available() {
-        maintain_repo(&gitdir).await;
+        schedule_maintenance(session_id, gitdir);
     }
     tracing::debug!("snapshot_tracked session_id={} hash={} elapsed_ms={}", session_id, hash, started.elapsed().as_millis());
     Some(hash)
@@ -850,6 +899,11 @@ fn delete_extras(workspace: &Path, extras: &[String]) {
 /// Delete the session's snapshot repo (best effort).
 pub async fn remove(session_id: &str) {
     let gitdir = snapshot_dir(session_id);
+    let pending = REPACKS.lock().unwrap().remove(session_id);
+    if let Some(h) = pending {
+        h.abort();
+        let _ = h.await;
+    }
     {
         let l = lock(session_id);
         let _g = l.lock().await;

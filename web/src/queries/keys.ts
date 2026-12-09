@@ -149,6 +149,8 @@ export const queryKeys = {
     /** The list with a workspace's project servers (under `list`, so its invalidations cover it). */
     workspaceList: (workspace: string) => ['mcp', 'list', 'workspace', workspace] as const,
     detail: (name: string) => ['mcp', 'detail', name] as const,
+    /** The ready-made connector list (under `mcp`, so adding one refreshes it). */
+    gallery: () => ['mcp', 'gallery'] as const,
   },
   settings: {
     summarization: () => ['settings', 'summarization'] as const,

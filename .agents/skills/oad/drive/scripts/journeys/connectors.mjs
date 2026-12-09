@@ -1,13 +1,17 @@
-// Settings → Connectors lists the connectors you have; adding one is a chat
-// message, so the journey adds them through the API (as the agent would).
-// Use one in a chat, switch one off and on, sign in to an account connector
-// from its editor and cancel, delete a hand-added server, and see the page a
-// relayed sign-in returns to.
+// Settings → Connectors lists the connectors you added, then the ready-made
+// ones to add. Add a free one from the list and use it in a session, switch
+// it off and on, start an account one's sign-in from the list and cancel it,
+// sign in again from its editor, delete a hand-added server, and see the
+// page a relayed sign-in returns to.
 // Feature notes: ../../features/connectors.md
 export default async function connectors({ page, expect, step, open, api, newSessionInDemo, send, run, history, sessionId }) {
   const dialog = page.getByRole("dialog", { name: "Settings" })
-  // A row: the button that opens it starts with the connector's name.
-  const row = (name) => dialog.getByRole("listitem").filter({ has: page.getByRole("button", { name: new RegExp(`^${name}\\b`) }) })
+  const added = dialog.getByRole("region", { name: /^Added\b/ })
+  const toAdd = dialog.getByRole("region", { name: /^Add a connector\b/ })
+  // An added row: the button that opens it starts with the connector's name.
+  const row = (name) => added.getByRole("listitem").filter({ has: page.getByRole("button", { name: new RegExp(`^${name}\\b`) }) })
+  // A ready-made row: its name, then what it does and its one button.
+  const readyMade = (name) => toAdd.getByRole("listitem").filter({ hasText: new RegExp(`^${name}`) })
   const handAdded = `drive-tools-${run}`
 
   // Both widths share one backend: start from none of them.
@@ -24,42 +28,81 @@ export default async function connectors({ page, expect, step, open, api, newSes
     await expect(dialog.getByRole("heading", { name: "Connectors", level: 1 })).toBeVisible()
   }
 
-  await step("Settings → Connectors lists a connector the agent added, and says to ask in chat for more", async () => {
-    await remove("context7")
+  await step("with none added, the page is the ready-made list: four, then Show more", async () => {
+    await remove("huggingface")
     await remove("notion")
     await remove(handAdded)
-    await api("POST", "/mcp/gallery/context7/enable")
     await openConnectors()
-    await expect(dialog.getByText(/To add one, ask in any session/)).toBeVisible()
-    await expect(dialog.getByRole("heading", { name: "Add a connector" })).toHaveCount(0) // no gallery
-    await expect(row("Context7").getByText(/^\d+ tools? · connected$/)).toBeVisible({ timeout: 30_000 })
+    await expect(dialog.getByText(/Add a ready-made one below, or ask in any/)).toBeVisible()
+    await expect(toAdd.getByRole("heading", { name: /^Add a connector \d+$/ })).toBeVisible({ timeout: 15_000 })
+    await expect(toAdd.getByRole("listitem")).toHaveCount(5) // four, and Show N more
+    await toAdd.getByRole("button", { name: /^Show \d+ more$/ }).click()
+    await expect(readyMade("Canva")).toBeVisible()
+  })
+
+  await step("the filter finds one by what it does, and says when nothing matches", async () => {
+    const filter = toAdd.getByRole("searchbox")
+    await filter.fill("embedding")
+    await expect(toAdd.getByRole("listitem")).toHaveCount(1)
+    await expect(readyMade("Hugging Face").getByText(/^Try: /)).toBeVisible()
+    await filter.fill(`nothing-${run}`)
+    await expect(toAdd.getByText("Nothing matches")).toBeVisible()
+    await toAdd.getByRole("button", { name: "Clear filter" }).click()
+    await expect(readyMade("Sentry")).toBeVisible()
+  })
+
+  await step("by keyboard, Tab goes from the filter to each row's button in turn", async () => {
+    await toAdd.getByRole("searchbox").focus()
+    await page.keyboard.press("Tab")
+    await expect(readyMade("Sentry").getByRole("button", { name: "Add and sign in" })).toBeFocused()
+    await page.keyboard.press("Tab")
+    await expect(readyMade("Supabase").getByRole("button", { name: "Add and sign in" })).toBeFocused()
+  })
+
+  await step("Add puts Hugging Face under Added, connected, out of the list, and clears the filter", async () => {
+    await toAdd.getByRole("searchbox").fill("Hugging")
+    await readyMade("Hugging Face").getByRole("button", { name: "Add", exact: true }).click()
+    await expect(row("Hugging Face").getByText(/^\d+ tools? · connected$/)).toBeVisible({ timeout: 30_000 })
+    await expect(readyMade("Hugging Face")).toHaveCount(0)
+    await expect(toAdd.getByRole("searchbox")).toHaveValue("")
     const { servers } = await api("GET", "/mcp/servers")
-    expect(servers.find((s) => s.name === "context7").state).toBe("ready")
+    expect(servers.find((s) => s.name === "huggingface").state).toBe("ready")
   })
 
   await step("its switch turns it off and back on", async () => {
-    await row("Context7").getByRole("switch", { name: "Turn off Context7" }).click()
-    await expect(row("Context7").getByText("Off", { exact: true })).toBeVisible({ timeout: 15_000 })
-    await expect.poll(async () => (await api("GET", "/mcp/servers")).servers.find((s) => s.name === "context7").enabled).toBe(false)
-    await row("Context7").getByRole("switch", { name: "Turn on Context7" }).click()
-    await expect(row("Context7").getByText(/connected$/)).toBeVisible({ timeout: 30_000 })
+    await row("Hugging Face").getByRole("switch", { name: "Turn off Hugging Face" }).click()
+    await expect(row("Hugging Face").getByText("Off", { exact: true })).toBeVisible({ timeout: 15_000 })
+    await expect.poll(async () => (await api("GET", "/mcp/servers")).servers.find((s) => s.name === "huggingface").enabled).toBe(false)
+    await row("Hugging Face").getByRole("switch", { name: "Turn on Hugging Face" }).click()
+    await expect(row("Hugging Face").getByText(/connected$/)).toBeVisible({ timeout: 30_000 })
   })
 
-  await step("an agent asks Context7 a library question in a chat", async () => {
+  await step("an agent asks Hugging Face about a model in a session", async () => {
     await newSessionInDemo()
-    const code = `const r = await tools.mcp({ action: "call", server: "context7", tool: "resolve-library-id", arguments: { libraryName: "react", query: "react hooks" } }); console.log("c7-${run}", /\\/[\\w.-]+\\/react/.test(r)); return r.slice(0, 80);`
+    const code = `const r = await tools.mcp({ action: "call", server: "huggingface", tool: "hub_repo_details", arguments: { repo_ids: ["google-bert/bert-base-uncased"] } }); console.log("hf-${run}", r.includes("fill-mask")); return r.slice(0, 80);`
     await send(`drive:script ${code}`)
     await expect(page.getByLabel("Transcript").getByText("Stub (chat): the tool finished.")).toBeVisible({ timeout: 30_000 })
     const lead = await history(sessionId())
     const call = lead.messages.find((m) => m.role === "tool")
     const result = await api("GET", `/agent/${sessionId()}/tool-results/${call.tool_call_id}`)
-    expect(result.content).toContain(`c7-${run} true`)
+    expect(result.content).toContain(`hf-${run} true`)
   })
 
-  await step("Notion needs sign-in: its row opens its editor, where Sign in opens Notion's page", async () => {
-    await api("POST", "/mcp/gallery/notion/enable")
+  await step("Add and sign in adds Notion and opens Notion's page; Cancel leaves it added, needing sign-in", async () => {
     await openConnectors()
+    await toAdd.getByRole("searchbox").fill("Notion")
+    const popup = page.waitForEvent("popup")
+    await readyMade("Notion").getByRole("button", { name: "Add and sign in" }).click()
+    const signIn = await popup
+    await expect.poll(() => signIn.url(), { timeout: 20_000 }).toMatch(/^https:\/\/([a-z]+\.)?notion\.(com|so)\//)
+    await expect(readyMade("Notion").getByText("Waiting for sign-in in your browser…")).toBeVisible({ timeout: 15_000 })
+    expect((await api("GET", "/mcp/servers/notion/oauth/status")).status).toBe("waiting")
+    await signIn.close()
+    await readyMade("Notion").getByRole("button", { name: "Cancel" }).click()
     await expect(row("Notion").getByText("Needs sign-in", { exact: true })).toBeVisible({ timeout: 15_000 })
+  })
+
+  await step("its row opens its editor, where Sign in opens Notion's page again, and Cancel ends it", async () => {
     await row("Notion").getByRole("button", { name: /^Notion\b/ }).click()
     const popup = page.waitForEvent("popup")
     await dialog.getByRole("button", { name: "Sign in", exact: true }).click()
@@ -69,9 +112,6 @@ export default async function connectors({ page, expect, step, open, api, newSes
     // This browser is on the server's machine, so the code comes back to localhost.
     expect((await api("GET", "/mcp/servers/notion/oauth/status")).status).toBe("waiting")
     await signIn.close()
-  })
-
-  await step("Cancel ends the sign-in, and Sign in is offered again", async () => {
     await dialog.getByRole("button", { name: "Cancel" }).click()
     await expect(dialog.getByRole("button", { name: "Sign in", exact: true })).toBeEnabled({ timeout: 15_000 })
     expect((await api("GET", "/mcp/servers/notion/oauth/status")).status).toBe("failed")
@@ -82,10 +122,12 @@ export default async function connectors({ page, expect, step, open, api, newSes
     await openConnectors()
     await expect(page.locator("html")).toHaveClass(/\bdark\b/)
     await expect(row("Notion")).toBeVisible()
-    await page.emulateMedia({ colorScheme: "light" })
+    await expect(readyMade("Sentry")).toBeVisible()
+    // Light again in the next step, so this step's screenshot is dark.
   })
 
   await step("a server added by hand is listed by its name, and Delete in its editor removes it", async () => {
+    await page.emulateMedia({ colorScheme: "light" })
     await api("POST", "/mcp/servers", { name: handAdded, server: { transport: "stdio", command: "npx", args: ["-y", "drive-tools"], env: {}, enabled: false } })
     await openConnectors()
     await expect(row(handAdded).getByText("Off", { exact: true })).toBeVisible({ timeout: 15_000 })

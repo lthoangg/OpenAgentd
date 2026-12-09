@@ -252,3 +252,58 @@ export async function updateMcpAppStorage(
   })
   if (!res.ok) await parseDetailOrThrow(res, 'POST /mcp/app-storage')
 }
+
+/** How a gallery connector signs in: not at all, at the service, or with a pasted key. */
+export type GalleryAuth =
+  | 'none'
+  | 'oauth'
+  | { header: string; template: string; key_url?: string | null; key_label?: string | null }
+
+/** A ready-made connector from the signed gallery list (`GET /mcp/gallery`). */
+export interface GalleryEntry {
+  type: 'connector'
+  id: string
+  name: string
+  description: string
+  /** One thing to ask once it is added; older lists have none. */
+  example?: string | null
+  category: string
+  url: string
+  auth: GalleryAuth
+  /** The service's logo; without one the app shows a monogram. */
+  icon?: ConnectorIconData | null
+  /** The connector already added for this address, if any. */
+  server: ServerStatus | null
+  /** A connector still on an old address of this one: offer the update. */
+  update_for: string | null
+}
+
+export interface ConnectorGallery {
+  /** `cloud`: fetched now; `cache`: an earlier fetch; `bundled`: the app's own copy. */
+  source: 'cloud' | 'cache' | 'bundled'
+  entries: GalleryEntry[]
+}
+
+export async function getConnectorGallery(refresh = false): Promise<ConnectorGallery> {
+  const res = await fetch(`${apiBaseUrl()}/mcp/gallery${refresh ? '?refresh=1' : ''}`)
+  if (!res.ok) await parseDetailOrThrow(res, 'GET /mcp/gallery')
+  return res.json()
+}
+
+/** Add a gallery connector (with `key` for a key connector), or turn on the one already at its address. */
+export async function enableGalleryConnector(id: string, key?: string): Promise<ServerStatus> {
+  const res = await fetch(`${apiBaseUrl()}/mcp/gallery/${encodeURIComponent(id)}/enable`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(key ? { key } : {}),
+  })
+  if (!res.ok) await parseDetailOrThrow(res, `POST /mcp/gallery/${id}/enable`)
+  return res.json()
+}
+
+/** Move the connector on an old address of `id` to its new one. */
+export async function updateGalleryConnector(id: string): Promise<ServerStatus> {
+  const res = await fetch(`${apiBaseUrl()}/mcp/gallery/${encodeURIComponent(id)}/update`, { method: 'POST' })
+  if (!res.ok) await parseDetailOrThrow(res, `POST /mcp/gallery/${id}/update`)
+  return res.json()
+}

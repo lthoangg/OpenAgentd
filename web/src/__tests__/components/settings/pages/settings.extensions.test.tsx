@@ -1,7 +1,8 @@
 /**
  * Settings → Skills and Settings → Connectors: one list per page, the
- * ask-in-chat hint, rows that open their editors, and Fix on a failed one,
- * which starts a chat with the error.
+ * ask-in-a-session hint, the ready-made connectors under the added ones,
+ * rows that open their editors, and Fix on a failed one, which starts a
+ * session with the error.
  */
 import '@testing-library/jest-dom'
 
@@ -34,6 +35,13 @@ function renderPage(kind: 'skills' | 'connectors', seed?: (client: QueryClient) 
   client.setQueryData(queryKeys.skillFiles.list(), {
     skills: [{ name: 'review', description: 'Review a diff', source: 'global-agents', built_in: false, editable: true, valid: true }],
   })
+  client.setQueryData(queryKeys.mcp.gallery(), {
+    source: 'cloud',
+    entries: [{
+      type: 'connector', id: 'sentry', name: 'Sentry', description: 'Errors and traces.', category: 'dev',
+      url: 'https://mcp.sentry.dev/mcp', auth: 'oauth', server: null, update_for: null,
+    }],
+  })
   seed?.(client)
   const onOpen = mock(() => {})
   render(
@@ -51,15 +59,24 @@ afterEach(() => {
 })
 
 describe('ExtensionsSettingsPage', () => {
-  it('lists only connectors on the Connectors page, says to add one by asking, with no filter', () => {
+  it('lists the added connectors, then the ready-made ones to add', () => {
     renderPage('connectors')
     expect(screen.getByRole('heading', { level: 1, name: 'Connectors' })).toBeInTheDocument()
-    expect(screen.getByText(/To add one, ask in any session/)).toBeInTheDocument()
-    expect(screen.queryByRole('radiogroup')).toBeNull()
-    expect(screen.getAllByRole('listitem').map((row) => row.textContent)).toEqual([
+    expect(screen.getByText(/Add a ready-made one below, or ask in any/)).toBeInTheDocument()
+    const added = screen.getByRole('region', { name: 'Added 2' })
+    expect(within(added).getAllByRole('listitem').map((row) => row.textContent)).toEqual([
       expect.stringContaining('GitHub2 tools · connected'),
       expect.stringContaining('linearSign-in failed. Fix asks the agent to sort it out.'),
     ])
+    const toAdd = screen.getByRole('region', { name: 'Add a connector 1' })
+    expect(within(toAdd).getByRole('button', { name: /Add and sign in/ })).toBeInTheDocument()
+  })
+
+  it('shows only the ready-made list when none is added yet', () => {
+    renderPage('connectors', (client) => client.setQueryData(queryKeys.mcp.list(), { servers: [] }))
+    expect(screen.queryByRole('region', { name: /^Added/ })).toBeNull()
+    expect(screen.queryByText('No connectors yet')).toBeNull()
+    expect(screen.getByRole('region', { name: 'Add a connector 1' })).toBeInTheDocument()
   })
 
   it('lists only skills on the Skills page', () => {

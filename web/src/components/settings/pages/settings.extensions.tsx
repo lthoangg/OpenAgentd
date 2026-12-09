@@ -1,16 +1,18 @@
 /**
  * Settings → Skills and Settings → Connectors: two pages of the sidebar's
  * Extensions group, one list each (Plugins has its own page,
- * `settings.plugins.tsx`). Adding one is a chat message, so the page says
- * so; a row opens the editor for that item (a skill's text, a connector's
- * connection), and a failed one has Fix, which starts a chat with the error
- * for the agent to sort out.
+ * `settings.plugins.tsx`). A skill is added by asking in a session, so the
+ * page says so; Connectors also lists the ready-made ones below the added
+ * ones (`ConnectorGallery`). A row opens the editor for that item (a skill's
+ * text, a connector's connection), and a failed one has Fix, which starts a
+ * session with the error for the agent to sort out.
  */
 import type { ReactNode } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { Plug, Sparkles, type LucideIcon } from 'lucide-react'
 
 import type { ServerStatus } from '@/api/client'
+import { ConnectorGallery } from '@/components/settings/ConnectorGallery'
 import { SettingsListSkeleton, SettingsPage } from '@/components/settings/SettingsPage'
 import { skillSourceLabel } from '@/components/settings/pages/settings.skills'
 import { Button } from '@/components/ui/button'
@@ -30,6 +32,8 @@ import { useSettingsStore, type SettingsSection } from '@/stores/useSettingsStor
 import { useUIStore } from '@/stores/useUIStore'
 import { loadLastWorkspace } from '@/utils/workspace'
 import { plural } from '@/lib/plural'
+import { TEXT } from '@/components/settings/tokens'
+import { cn } from '@/lib/utils'
 
 export type ExtensionKind = 'skills' | 'connectors'
 
@@ -65,8 +69,8 @@ const PAGE: Record<ExtensionKind, { title: string; noun: string; icon: LucideIco
     icon: Plug,
     description: (
       <>
-        Outside tools and services the agent can use. To add one, ask in any session:
-        &ldquo;Add the GitHub connector&rdquo;. It appears here when it is ready.
+        Outside tools and services the agent can use. Add a ready-made one below, or ask in any
+        session: &ldquo;Add the Linear connector&rdquo;.
       </>
     ),
   },
@@ -97,7 +101,7 @@ function connectorDetail(srv: ServerStatus): { detail: string; failure?: string 
 }
 
 /**
- * Fix: a new chat whose composer holds what failed, for the agent to sort
+ * Fix: a new session whose composer holds what failed, for the agent to sort
  * out. The user still presses Send. In the last workspace, else Chat.
  */
 function useFixInChat() {
@@ -165,6 +169,60 @@ export function ExtensionsSettingsPage({
     }))
   const query = kind === 'connectors' ? mcpQ : skillsQ
 
+  const list = (
+    <SectionCard>
+      <ul className="divide-y divide-(--color-border-subtle)">
+        {rows.map((row) => (
+          <li key={row.key}>
+          <div className="flex items-center gap-2 pr-3">
+            <PanelLinkRow
+              className="min-w-0 flex-1 pr-0"
+              label={row.title}
+              labelClassName={row.kind === 'skills' ? 'font-mono' : undefined}
+              hint={row.failure ? <span className="text-(--color-error)">{row.detail}</span> : row.detail}
+              onClick={row.open}
+            />
+            {row.failure && (
+              <Button type="button" size="sm" aria-label={`Fix ${row.title}`} onClick={() => fix(row)}>
+                Fix
+              </Button>
+            )}
+            {row.toggle && (
+              <Switch
+                aria-label={`${row.toggle.on ? 'Turn off' : 'Turn on'} ${row.title}`}
+                checked={row.toggle.on}
+                disabled={row.toggle.pending}
+                onCheckedChange={row.toggle.set}
+              />
+            )}
+          </div>
+          {row.failure && <ErrorDetails of={row.title} error={row.failure} className="px-4 pb-3 -mt-1" />}
+          </li>
+        ))}
+      </ul>
+    </SectionCard>
+  )
+
+  if (kind === 'connectors') {
+    // As on Models & keys: what you added, then what you can add. With none
+    // added the ready-made list is the page, so there is no empty card.
+    return (
+      <SettingsPage title={page.title} description={page.description} error={query.error ?? null}>
+        {query.isLoading ? (
+          <SettingsListSkeleton label={`Loading ${page.noun}`} />
+        ) : rows.length > 0 && (
+          <section aria-labelledby="connectors-added" className="space-y-2 md:space-y-3">
+            <h2 id="connectors-added" className={cn('select-none', TEXT.title)}>
+              Added <span className="font-normal tabular-nums text-(--color-text-muted)">{rows.length}</span>
+            </h2>
+            {list}
+          </section>
+        )}
+        <ConnectorGallery />
+      </SettingsPage>
+    )
+  }
+
   return (
     <SettingsPage title={page.title} description={page.description} error={query.error ?? null}>
       {query.isLoading ? (
@@ -179,39 +237,7 @@ export function ExtensionsSettingsPage({
             body="Ask for one in any session; it shows here when it is ready."
           />
         </SectionCard>
-      ) : (
-        <SectionCard>
-          <ul className="divide-y divide-(--color-border-subtle)">
-            {rows.map((row) => (
-              <li key={row.key}>
-              <div className="flex items-center gap-2 pr-3">
-                <PanelLinkRow
-                  className="min-w-0 flex-1 pr-0"
-                  label={row.title}
-                  labelClassName={row.kind === 'skills' ? 'font-mono' : undefined}
-                  hint={row.failure ? <span className="text-(--color-error)">{row.detail}</span> : row.detail}
-                  onClick={row.open}
-                />
-                {row.failure && (
-                  <Button type="button" size="sm" aria-label={`Fix ${row.title}`} onClick={() => fix(row)}>
-                    Fix
-                  </Button>
-                )}
-                {row.toggle && (
-                  <Switch
-                    aria-label={`${row.toggle.on ? 'Turn off' : 'Turn on'} ${row.title}`}
-                    checked={row.toggle.on}
-                    disabled={row.toggle.pending}
-                    onCheckedChange={row.toggle.set}
-                  />
-                )}
-              </div>
-              {row.failure && <ErrorDetails of={row.title} error={row.failure} className="px-4 pb-3 -mt-1" />}
-              </li>
-            ))}
-          </ul>
-        </SectionCard>
-      )}
+      ) : list}
     </SettingsPage>
   )
 }

@@ -1,4 +1,5 @@
 /** TanStack Query hooks for the MCP server CRUD API. */
+import { useEffect } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   listMcpServers,
@@ -10,6 +11,9 @@ import {
   signOutMcpServer,
   approveMcpServer,
   revokeMcpServer,
+  getConnectorGallery,
+  enableGalleryConnector,
+  updateGalleryConnector,
   type ServerBody,
   type ServerStatus,
 } from '@/api/client'
@@ -177,5 +181,44 @@ export function useSignOutMcpServerMutation() {
       client.invalidateQueries({ queryKey: queryKeys.mcp.detail(name) })
       invalidateAll(client)
     },
+  })
+}
+
+/**
+ * The ready-made connectors. It shows the server's current list at once, and
+ * opening it also asks for a newer signed list in the background.
+ */
+export function useConnectorGalleryQuery() {
+  const client = useQueryClient()
+  const query = useQuery({
+    queryKey: queryKeys.mcp.gallery(),
+    queryFn: () => getConnectorGallery(false),
+    staleTime: 10_000,
+  })
+  useEffect(() => {
+    let live = true
+    getConnectorGallery(true)
+      .then((g) => { if (live) client.setQueryData(queryKeys.mcp.gallery(), g) })
+      // The list already shown stays; the next open tries again.
+      .catch(() => {})
+    return () => { live = false }
+  }, [client])
+  return query
+}
+
+/** Add a ready-made connector (or turn on the one at its address). */
+export function useEnableGalleryConnectorMutation() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, key }: { id: string; key?: string }) => enableGalleryConnector(id, key),
+    onSettled: () => invalidateAll(client),
+  })
+}
+
+export function useUpdateGalleryConnectorMutation() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => updateGalleryConnector(id),
+    onSettled: () => invalidateAll(client),
   })
 }

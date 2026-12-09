@@ -61,7 +61,10 @@ async fn get_lsp() -> Response {
 
 async fn install_typescript() -> ApiResult<Response> {
     use appv3_tools::lsp::managed::InstallError;
-    match appv3_tools::lsp::managed_lsp_tools().install_typescript().await {
+    // Its own task: a client that goes away mid-download leaves the install
+    // to finish, rather than cutting it off part-way.
+    let install = tokio::spawn(appv3_tools::lsp::managed_lsp_tools().install_typescript()).await.map_err(ApiError::internal)?;
+    match install {
         Ok(st) => Ok(json(lsp_body(&st))),
         Err(InstallError::Permission(msg)) => Err(ApiError::new(403, msg)),
         Err(e) => {

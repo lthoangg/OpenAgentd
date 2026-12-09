@@ -374,11 +374,47 @@ fn valid_version(v: &str) -> bool {
     R.get_or_init(|| Regex::new(r"^[0-9][A-Za-z0-9._+!-]*$").unwrap()).is_match(v.strip_suffix('\n').unwrap_or(v))
 }
 
+/// What the last TypeScript install did. "ready" is never stored: it is
+/// read from the files, so it cannot disagree with them.
+#[derive(Default, Clone, Debug, PartialEq)]
+enum InstallState {
+    #[default]
+    Idle,
+    Installing,
+    Failed(String),
+}
+
 #[derive(Default)]
 struct State {
-    state: Option<&'static str>,
-    detail: Option<String>,
+    install: InstallState,
     announced: HashMap<String, Instant>,
+}
+
+/// Holds the install state at `Installing` while an install runs; an
+/// install that is dropped part-way (its caller went away) falls back to
+/// `Idle` instead of reading "installing" until the process restarts.
+struct Installing<'a> {
+    st: &'a Mutex<State>,
+    settled: bool,
+}
+
+impl<'a> Installing<'a> {
+    fn begin(st: &'a Mutex<State>) -> Self {
+        st.lock().unwrap().install = InstallState::Installing;
+        Self { st, settled: false }
+    }
+    fn finish(mut self, outcome: InstallState) {
+        self.st.lock().unwrap().install = outcome;
+        self.settled = true;
+    }
+}
+
+impl Drop for Installing<'_> {
+    fn drop(&mut self) {
+        if !self.settled {
+            self.st.lock().unwrap().install = InstallState::Idle;
+        }
+    }
 }
 
 pub struct ManagedLspTools {
@@ -445,22 +481,16 @@ impl ManagedLspTools {
     pub fn status(&self) -> ManagedLspStatus {
         let cwd = std::env::current_dir().unwrap_or_default();
         let ready = self.typescript_command(&cwd).is_some();
-        let (st, detail) = {
-            let g = self.st.lock().unwrap();
-            (g.state, g.detail.clone())
-        };
-        let state = if st == Some("installing") {
-            "installing"
-        } else if ready {
-            "ready"
-        } else if st == Some("error") {
-            "error"
-        } else {
-            "missing"
+        let install = self.st.lock().unwrap().install.clone();
+        let (state, detail) = match install {
+            InstallState::Installing => ("installing", None),
+            _ if ready => ("ready", None),
+            InstallState::Failed(detail) => ("error", Some(detail)),
+            InstallState::Idle => ("missing", None),
         };
         ManagedLspStatus {
             state,
-            detail: if state == "error" { detail } else { None },
+            detail,
             downloads_enabled: downloads_enabled(),
             ty_available: self.python_tool_available("ty"),
             ruff_available: self.python_tool_available("ruff"),
@@ -528,12 +558,6 @@ impl ManagedLspTools {
         Ok(asset)
     }
 
-    fn set_state(&self, state: &'static str, detail: Option<String>) {
-        let mut g = self.st.lock().unwrap();
-        g.state = Some(state);
-        g.detail = detail;
-    }
-
     pub async fn install_typescript(&self) -> IResult<ManagedLspStatus> {
         if !downloads_enabled() {
             return Err(InstallError::Permission("Managed LSP downloads are disabled by OPENAGENTD_DISABLE_LSP_DOWNLOAD".into()));
@@ -543,10 +567,10 @@ impl ManagedLspTools {
         if self.typescript_command(&cwd).is_some() {
             return Ok(self.status());
         }
-        self.set_state("installing", None);
+        let installing = Installing::begin(&self.st);
         match self.install_typescript_inner(&cwd).await {
             Ok(()) => {
-                self.set_state("ready", None);
+                installing.finish(InstallState::Idle);
                 self.st.lock().unwrap().announced.clear();
                 tracing::info!("managed_lsp_typescript_ready version={} typescript={}", TYPESCRIPT_LANGUAGE_SERVER_VERSION, TYPESCRIPT_VERSION);
                 Ok(self.status())
@@ -556,7 +580,7 @@ impl ManagedLspTools {
                     InstallError::Permission(s) | InstallError::Value(s) => s.clone(),
                     _ => "TypeScript component installation failed; see backend logs.".into(),
                 };
-                self.set_state("error", Some(detail));
+                installing.finish(InstallState::Failed(detail));
                 tracing::warn!("managed_lsp_typescript_install_failed error={}", e.py_repr());
                 Err(e)
             }
@@ -722,4 +746,30 @@ fn exit_code(st: &std::process::ExitStatus) -> i32 {
         }
     }
     -1
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// An install whose request is dropped mid-download (the client went
+    /// away) must not leave the status saying "installing" until restart.
+    #[tokio::test]
+    async fn a_dropped_install_does_not_stay_installing() {
+        // A server that accepts and never answers: the download hangs.
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move {
+            let mut held = vec![];
+            while let Ok((sock, _)) = listener.accept().await {
+                held.push(sock);
+            }
+        });
+        set_endpoints(Endpoints { bun_release_base: base.clone(), https_alias: Some(base), ..Endpoints::default() });
+        let dir = tempfile::tempdir().unwrap();
+        let tools = ManagedLspTools::new(Some(dir.path().to_path_buf()));
+        let install = tools.install_typescript();
+        assert!(tokio::time::timeout(Duration::from_millis(300), install).await.is_err(), "the hung download finished");
+        assert_ne!(tools.status().state, "installing");
+    }
 }

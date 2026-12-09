@@ -76,6 +76,9 @@ export default async function backgroundCommands({ page, expect, step, newSessio
   })
 
   await step("Stop on the server's row ends it, and the transcript says it was stopped", async () => {
+    // The answer to the build's report is checked while it still streams;
+    // a Stop during that turn is queued for it by design, so let it end first.
+    await expect.poll(async () => (await history(sessionId())).running, { timeout: 10_000 }).toBe(false)
     await runningLine.click()
     await page.getByRole("dialog", { name: "Running commands" }).getByRole("button", { name: "Stop command 1" }).click()
     await expect(runningLine).toHaveCount(0)

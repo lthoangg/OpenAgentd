@@ -53,6 +53,10 @@ server).
   It must stay under the drive server's 15 s check-in, or a check-in turn
   changes the request count.
 - Escape closes the popover and the sheet alike.
+- The answer to the build's report shows while it still streams, and a Stop
+  during that turn is queued for it by design (a turn follows). The Stop step
+  first waits for the server to say no turn runs; without that wait the
+  journey raced the stream and failed whenever the UI was quick.
 - An instance with no sessions starts in Simple detail, and one with
   sessions in Full, so the first width of a fresh sandbox (the phone) sees a
   finished turn's work folded: the build's report and its "started · command

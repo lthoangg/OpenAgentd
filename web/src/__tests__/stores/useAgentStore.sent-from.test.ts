@@ -20,7 +20,7 @@ const mockSessionHistory = mock(() => Promise.resolve(history(sender))) as any
 import { useAgentStore } from "@/stores/useAgentStore"
 
 beforeEach(() => {
-  useAgentStore.setState({ sessionId: null, sessionSentFrom: null, isLoadingHistory: false, liveAgentNames: [], _sessionGeneration: 0 })
+  useAgentStore.setState({ sessionId: null, sessionSentFrom: null, historyLoad: { kind: "none" as const }, liveAgentNames: [], _sessionGeneration: 0 })
 })
 
 describe("sessionSentFrom", () => {

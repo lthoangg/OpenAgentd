@@ -21,6 +21,7 @@ const mockLoadOlderMessages = mock(() => Promise.resolve())
 const storeState = {
   sessionId: "sess-1",
   historyPaging: { kind: "idle", cursor: null, epoch: 0 } as HistoryPaging,
+  historyLoad: { kind: "loaded" as const },
   _pendingMessages: [] as unknown[],
   loadOlderMessages: mockLoadOlderMessages,
   // A prompt-less page seeks its prompt on mount; not what these tests cover.

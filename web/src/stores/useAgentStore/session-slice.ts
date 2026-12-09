@@ -15,6 +15,7 @@ import { applyLink } from './link-state'
 import { applyFailure, clearFailures } from './failure-state'
 import { REVERT_LIVE, applyRevert } from './revert-state'
 import { applyHistoryPaging } from './history-paging-state'
+import { applyHistoryLoad, isHistoryKnown } from './history-load-state'
 import { resetQueuedMessages } from './queued-message-state'
 import { MODE_SETTLED, applyModeSwitch } from './mode-switch-state'
 import { SETTINGS_CONFIRMED, applySettings, applySettingsFailed, applySettingsSave, applySettingsSaved, isSettingsConfirmed } from './run-settings-state'
@@ -79,7 +80,7 @@ function resetSessionState(
   applyHistoryPaging(state, { type: 'reset' })
   state.pinnedPrompt = null
   // A saved session's history is not here yet; a draft has none to wait for.
-  state.isLoadingHistory = options.sessionId !== null
+  applyHistoryLoad(state, { type: 'reset', saved: options.sessionId !== null })
   applyRevert(state, { type: 'reset' })
   state._syncedThrough = null
   state._workspace = options.workspace ?? null
@@ -218,7 +219,7 @@ export const createSessionSlice: StateCreator<
       if (options?.skipInitialRestore) {
         // Created here just now: there is no history to wait for.
         state._resolvedSessionReadyId = sessionId
-        state.isLoadingHistory = false
+        applyHistoryLoad(state, { type: 'created' })
       }
       if (preserveLocalSettings) applySettings(state, { type: 'edit' })
     })
@@ -226,8 +227,8 @@ export const createSessionSlice: StateCreator<
 
   isEmptyIdleSession: () => {
     const state = get()
-    // A session whose history is still loading only looks empty.
-    if (!state.sessionId || isRunLive(state.sessionRun) || state.isLoadingHistory) return false
+    // A session whose history is still loading, or failed to, only looks empty.
+    if (!state.sessionId || isRunLive(state.sessionRun) || !isHistoryKnown(state.historyLoad)) return false
     return state.agentNames.every((name) => !hasVisibleBlocks(state.agentStreams[name]))
   },
 

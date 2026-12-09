@@ -263,6 +263,12 @@ export const MACHINES: Record<string, MachineEntry> = {
     fields: ['streamReplay'],
     initial: ['stores/useAgentStore/stream-slice.ts'],
   },
+  'history load': {
+    file: 'stores/useAgentStore/history-load-state.ts',
+    fields: ['historyLoad'],
+    initial: [],
+    initialValues: ['HISTORY_LOAD_NONE'],
+  },
   'history paging': {
     file: 'stores/useAgentStore/history-paging-state.ts',
     fields: ['historyPaging'],

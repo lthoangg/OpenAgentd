@@ -16,7 +16,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
-  useAgentStore.setState({ sessionId: null, isLoadingHistory: false })
+  useAgentStore.setState({ sessionId: null, historyLoad: { kind: "none" as const } })
 })
 
 function view(blocks: ContentBlock[]) {
@@ -25,10 +25,10 @@ function view(blocks: ContentBlock[]) {
 
 /** Session A on screen, then a switch to `next` whose history is still loading. */
 function switchFromA(next: string) {
-  useAgentStore.setState({ sessionId: "a", isLoadingHistory: false })
+  useAgentStore.setState({ sessionId: "a", historyLoad: { kind: "loaded" as const } })
   const utils = render(view(A))
   act(() => {
-    useAgentStore.setState({ sessionId: next, isLoadingHistory: true })
+    useAgentStore.setState({ sessionId: next, historyLoad: { kind: "loading" as const } })
     utils.rerender(view([]))
   })
   return utils
@@ -59,7 +59,7 @@ describe("AgentView — switching sessions", () => {
     const { container, rerender } = switchFromA("b")
 
     act(() => {
-      useAgentStore.setState({ isLoadingHistory: false })
+      useAgentStore.setState({ historyLoad: { kind: "loaded" as const } })
       rerender(view(B))
     })
     expect(screen.getByText("Question in B")).toBeTruthy()
@@ -68,15 +68,15 @@ describe("AgentView — switching sessions", () => {
   })
 
   it("shows a recently viewed session's last transcript until its history lands", () => {
-    useAgentStore.setState({ sessionId: "b", isLoadingHistory: false })
+    useAgentStore.setState({ sessionId: "b", historyLoad: { kind: "loaded" as const } })
     const { container, rerender } = render(view(B))
     act(() => {
-      useAgentStore.setState({ sessionId: "a", isLoadingHistory: false })
+      useAgentStore.setState({ sessionId: "a", historyLoad: { kind: "loaded" as const } })
       rerender(view(A))
     })
 
     act(() => {
-      useAgentStore.setState({ sessionId: "b", isLoadingHistory: true })
+      useAgentStore.setState({ sessionId: "b", historyLoad: { kind: "loading" as const } })
       rerender(view([]))
     })
     expect(screen.getByText("Question in B")).toBeTruthy()
@@ -85,10 +85,10 @@ describe("AgentView — switching sessions", () => {
   })
 
   it("does not hold anything for a new chat", () => {
-    useAgentStore.setState({ sessionId: "a", isLoadingHistory: false })
+    useAgentStore.setState({ sessionId: "a", historyLoad: { kind: "loaded" as const } })
     const { rerender } = render(view(A))
     act(() => {
-      useAgentStore.setState({ sessionId: null, isLoadingHistory: false })
+      useAgentStore.setState({ sessionId: null, historyLoad: { kind: "none" as const } })
       rerender(view([]))
     })
 

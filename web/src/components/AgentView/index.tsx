@@ -51,6 +51,8 @@ import { TranscriptWindowContext } from './WindowedList'
 import { isTypedPromptBlock } from '@/stores/useAgentStore/helpers'
 import { revertBoundaryTime } from '@/stores/useAgentStore/revert-state'
 import { canRequestOlder, hasOlderHistory, isLoadingOlder } from '@/stores/useAgentStore/history-paging-state'
+import { isHistoryKnown, isHistoryLoading } from '@/stores/useAgentStore/history-load-state'
+import { HistoryUnavailable } from './HistoryUnavailable'
 import { FileRefContext, type FileRefOpener } from '../FileRefLink'
 import { EmptyState } from '@/components/ui/empty-state'
 import { olderZonePx, useAutoFollowScroll } from '@/hooks/useAutoFollowScroll'
@@ -188,8 +190,9 @@ export function AgentView({
 }: AgentViewProps) {
   const [renderedTurnCount, setRenderedTurnCount] = useState(() => (isTouch() ? TOUCH_TURN_RENDER_STEP : INITIAL_RENDERED_TURNS))
   const storeSessionId = useAgentStore((s) => s.sessionId) ?? undefined
-  // A saved session that is still loading only looks empty.
-  const isLoadingHistory = useAgentStore((s) => s.isLoadingHistory)
+  // A saved session that is still loading, or failed to, only looks empty.
+  const isLoadingHistory = useAgentStore((s) => isHistoryLoading(s.historyLoad))
+  const historyKnown = useAgentStore((s) => isHistoryKnown(s.historyLoad))
   const storePinnedPrompt = useAgentStore((s) => s.pinnedPrompt)
   const leadRevertTime = useAgentStore((s) => revertBoundaryTime(s.revertState))
   // A switch keeps a transcript on screen until the next one lands (see the
@@ -843,7 +846,8 @@ export function AgentView({
             without moving the view (``loadOlderOnTouch``). Sized by hand;
             a new session remounts it empty. */}
         {touchHistory && !isEmpty && <div key={sessionId} ref={runwayRef} aria-hidden="true" data-history-runway="" />}
-        {isEmpty && !isLoadingHistory && (
+        {isEmpty && !isLoadingHistory && !historyKnown && <HistoryUnavailable />}
+        {isEmpty && historyKnown && (
            emptyState ?? (
              // Same weight as every other blank state (see `EmptyState`); the
              // Seal rides in the chip instead of as a 4xl hero.

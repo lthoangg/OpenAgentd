@@ -31,7 +31,7 @@ beforeEach(() => {
   _resetSessionPrefetchForTests()
   mockSessionHistory.mockReset()
   mockSessionHistory.mockImplementation(() => Promise.resolve(history("fetched")))
-  useAgentStore.setState({ sessionId: null, isLoadingHistory: false, liveAgentNames: [], _sessionGeneration: 0 })
+  useAgentStore.setState({ sessionId: null, historyLoad: { kind: "none" as const }, liveAgentNames: [], _sessionGeneration: 0 })
 })
 
 describe("session history prefetch", () => {
@@ -99,7 +99,7 @@ describe("session history prefetch", () => {
   it("lets a fresh open take the prefetched page instead of fetching", async () => {
     mockSessionHistory.mockImplementation(() => Promise.resolve(history("prefetched")))
     prefetchSessionHistory("s1")
-    useAgentStore.setState({ sessionId: "s1", isLoadingHistory: true })
+    useAgentStore.setState({ sessionId: "s1", historyLoad: { kind: "loading" as const } })
 
     await useAgentStore.getState().loadSession("s1")
     expect(mockSessionHistory).toHaveBeenCalledTimes(1)
@@ -110,7 +110,7 @@ describe("session history prefetch", () => {
     mockSessionHistory.mockImplementation(() => Promise.resolve(history("prefetched")))
     prefetchSessionHistory("s1")
     mockSessionHistory.mockImplementation(() => Promise.resolve(history("fetched")))
-    useAgentStore.setState({ sessionId: "s1", isLoadingHistory: false })
+    useAgentStore.setState({ sessionId: "s1", historyLoad: { kind: "loaded" as const } })
 
     await useAgentStore.getState().loadSession("s1")
     expect(mockSessionHistory).toHaveBeenCalledTimes(2)
@@ -121,7 +121,7 @@ describe("session history prefetch", () => {
     mockSessionHistory.mockImplementation(() => Promise.reject(new Error("offline")))
     prefetchSessionHistory("s1")
     mockSessionHistory.mockImplementation(() => Promise.resolve(history("fetched")))
-    useAgentStore.setState({ sessionId: "s1", isLoadingHistory: true })
+    useAgentStore.setState({ sessionId: "s1", historyLoad: { kind: "loading" as const } })
 
     await useAgentStore.getState().loadSession("s1")
     expect(useAgentStore.getState().sessionTitle).toBe("fetched")
@@ -132,7 +132,7 @@ describe("session history prefetch", () => {
     let painted!: () => void
     const hold = new Promise<void>((resolve) => { painted = resolve })
     prefetchSessionHistory("s1")
-    useAgentStore.setState({ sessionId: "s1", sessionTitle: null, isLoadingHistory: true })
+    useAgentStore.setState({ sessionId: "s1", sessionTitle: null, historyLoad: { kind: "loading" as const } })
 
     const opening = useAgentStore.getState().loadSession("s1", null, { holdUntil: hold })
     // The event feed's catch-up asks for the same session meanwhile.

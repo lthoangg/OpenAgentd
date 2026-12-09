@@ -19,7 +19,7 @@ const INITIAL = {
   failureSlots: NO_FAILURES,
   _pendingMessages: [] as import('@/stores/useAgentStore').PendingMessage[],
   _sessionGeneration: 0,
-  isLoadingHistory: false,
+  historyLoad: { kind: "none" as const },
   cacheInvalidations: [],
   _abortController: null,
   _reconnectTimer: null as ReturnType<typeof setTimeout> | null,
@@ -256,7 +256,7 @@ describe("isEmptyIdleSession", () => {
     useAgentStore.setState({
       sessionId: "loading-sid",
       sessionRun: runOf(false),
-      isLoadingHistory: true,
+      historyLoad: { kind: "loading" as const },
       agentNames: ["lead"],
       agentStreams: { lead: makeStream() },
     });

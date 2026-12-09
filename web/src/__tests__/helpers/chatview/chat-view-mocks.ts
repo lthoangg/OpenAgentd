@@ -116,6 +116,7 @@ export function chatAgentState<E extends object = object>(extra?: E) {
     isContinuing: false,
     sessionId: 'test-session' as string | null,
     sessionTitle: null,
+    historyLoad: { kind: "loaded" as const },
     sessionModel: null,
     sessionThinkingLevel: null,
     sessionFastMode: false,

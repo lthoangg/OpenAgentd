@@ -36,7 +36,7 @@ function renderView(props: Partial<React.ComponentProps<typeof AgentView>> = {})
 const line = () => document.querySelector('[data-waiting-for]')
 
 beforeEach(() => {
-  useAgentStore.setState({ sessionId: 's1', parentSessionId: null, isLoadingHistory: false })
+  useAgentStore.setState({ sessionId: 's1', parentSessionId: null, historyLoad: { kind: "loaded" as const } })
 })
 
 afterEach(cleanup)

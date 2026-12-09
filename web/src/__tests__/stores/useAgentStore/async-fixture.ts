@@ -88,7 +88,7 @@ export const INITIAL_STATE = {
   queuedCancels: NO_QUEUED_CHANGES,
   _sessionGeneration: 0,
   historyPaging: { kind: "idle" as const, cursor: null, epoch: 0 },
-  isLoadingHistory: false,
+  historyLoad: { kind: "none" as const },
   revertState: REVERT_LIVE,
   _workspace: null,
   // Set by connectStream until the first content frame; leaking it between

@@ -15,6 +15,7 @@ import { useIsPhone } from '@/hooks/use-is-phone'
 import { usePlatform } from '@/hooks/use-platform'
 import { APP_SHORTCUTS, dispatchAppShortcut, shortcutLabel } from '@/lib/app-shortcuts'
 import { useAgentStore } from '@/stores/useAgentStore'
+import { isHistoryKnown } from '@/stores/useAgentStore/history-load-state'
 
 /** The URL names a session the server does not have. */
 export function SessionNotFound() {
@@ -49,8 +50,9 @@ export function SessionNotFound() {
  * title's place instead of saying "Choose a workspace" or "Untitled chat".
  */
 export function useTitlePending(sessionId: string | null | undefined, sessionTitle: string | null | undefined, sessionNotFound: boolean, sessionLoading: boolean): boolean {
-  const isLoadingHistory = useAgentStore((s) => s.isLoadingHistory)
-  return Boolean(sessionId) && !sessionTitle && !sessionNotFound && (sessionLoading || isLoadingHistory)
+  // Loading, or failed to load: the title is not known, so "Untitled chat" would be wrong.
+  const historyKnown = useAgentStore((s) => isHistoryKnown(s.historyLoad))
+  return Boolean(sessionId) && !sessionTitle && !sessionNotFound && (sessionLoading || !historyKnown)
 }
 
 /**

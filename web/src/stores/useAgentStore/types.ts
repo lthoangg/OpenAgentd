@@ -19,6 +19,7 @@ import type { SessionSettings } from './run-settings-state'
 import type { StreamReplay } from './replay-state'
 import type { StreamResync } from './resync-state'
 import type { HistoryPaging } from './history-paging-state'
+import type { HistoryLoad } from './history-load-state'
 
 /**
  * The session states the backend sends as ``agent_status``, in the order of
@@ -239,12 +240,12 @@ export interface AgentStoreState {
    */
   historyPaging: HistoryPaging
   /**
-   * True from opening a saved session until its first history page lands (or
-   * fails), so the transcript can say "loading" rather than show the empty
-   * state of a session that only looks empty. Reconciles of the open session
-   * never set it.
+   * Whether the open session's transcript is known yet (``history-load-state.ts``):
+   * loading, loaded, or unavailable after its first page failed. Read it with
+   * ``isHistoryLoading``, ``isHistoryKnown`` and ``historyUnavailable``;
+   * change it only with ``applyHistoryLoad``.
    */
-  isLoadingHistory: boolean
+  historyLoad: HistoryLoad
   /**
    * Whether messages are undone, and whether an undo or redo is out
    * (``revert-state.ts``). Read it with ``revertBoundaryTime``,
@@ -423,6 +424,8 @@ export interface AgentStoreActions {
    * prompt arrived.
    */
   loadOlderUntilPrompt: (maxPages?: number) => Promise<boolean>
+  /** Load the open session's first page again after it failed. */
+  retryHistory: () => Promise<void>
   toggleSidebar: () => void
   dismissSetupRequired: () => void
   isEmptyIdleSession: () => boolean

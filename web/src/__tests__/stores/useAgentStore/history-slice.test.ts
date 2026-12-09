@@ -13,7 +13,7 @@ beforeEach(resetAsyncStore)
 
 // ── Opening another session: its history is on the way ──────────────────────
 
-describe("isLoadingHistory", () => {
+describe("historyLoad", () => {
   const emptyHistory = {
     lead: { id: "session-b", agent_name: "lead", title: "B", created_at: null, updated_at: null, sub_sessions: [], messages: [] },
     members: [],
@@ -27,15 +27,15 @@ describe("isLoadingHistory", () => {
     useAgentStore.setState({ sessionId: "session-a", leadName: "lead", agentStreams: { lead: makeStream() } })
 
     useAgentStore.getState().beginResolvedSession("session-b", { workspace: "/repo" })
-    expect(useAgentStore.getState().isLoadingHistory).toBe(true)
+    expect(useAgentStore.getState().historyLoad.kind).toBe("loading")
 
     const loading = useAgentStore.getState().loadSession("session-b", "/repo")
-    expect(useAgentStore.getState().isLoadingHistory).toBe(true)
+    expect(useAgentStore.getState().historyLoad.kind).toBe("loading")
     resolveHistory(emptyHistory)
     await loading
 
     // An empty session is now known to be empty.
-    expect(useAgentStore.getState().isLoadingHistory).toBe(false)
+    expect(useAgentStore.getState().historyLoad.kind).not.toBe("loading")
   })
 
   it("is cleared when the history fails to load", async () => {
@@ -44,19 +44,41 @@ describe("isLoadingHistory", () => {
 
     await useAgentStore.getState().loadSession("session-b", "/repo")
 
-    expect(useAgentStore.getState().isLoadingHistory).toBe(false)
+    expect(useAgentStore.getState().historyLoad.kind).not.toBe("loading")
     expect(failureOf(useAgentStore.getState(), 'load')).toBe("offline")
+  })
+
+  it("does not pass a saved chat that a dropped connection kept from loading off as empty", async () => {
+    mockSessionHistory.mockImplementation(() => Promise.reject(new Error("Load failed")))
+    useAgentStore.getState().beginResolvedSession("session-b", { workspace: "/repo" })
+
+    await useAgentStore.getState().loadSession("session-b", "/repo")
+
+    // Not the "Ask anything" state, and New Session still opens a new chat.
+    expect(useAgentStore.getState().isEmptyIdleSession()).toBe(false)
+  })
+
+  it("loads the chat again on Retry", async () => {
+    mockSessionHistory.mockImplementation(() => Promise.reject(new Error("Load failed")))
+    useAgentStore.getState().beginResolvedSession("session-b", { workspace: "/repo" })
+    await useAgentStore.getState().loadSession("session-b", "/repo")
+
+    mockSessionHistory.mockImplementation(() => Promise.resolve(emptyHistory))
+    await useAgentStore.getState().retryHistory()
+
+    expect(useAgentStore.getState().sessionTitle).toBe("B")
+    expect(useAgentStore.getState().isEmptyIdleSession()).toBe(true)
   })
 
   it("is never set for a session created here, which has no history to wait for", () => {
     useAgentStore.getState().beginResolvedSession("session-new", { workspace: "/repo", skipInitialRestore: true })
-    expect(useAgentStore.getState().isLoadingHistory).toBe(false)
+    expect(useAgentStore.getState().historyLoad.kind).not.toBe("loading")
   })
 
   it("is never set for a draft", () => {
     useAgentStore.getState().beginResolvedSession("session-b", { workspace: "/repo" })
     useAgentStore.getState().newSession()
-    expect(useAgentStore.getState().isLoadingHistory).toBe(false)
+    expect(useAgentStore.getState().historyLoad.kind).not.toBe("loading")
   })
 
   it("loads afresh after leaving a session and coming back while its first load was out", async () => {
@@ -73,7 +95,7 @@ describe("isLoadingHistory", () => {
     expect(pending).toHaveLength(2)
     pending.forEach((resolve) => resolve(emptyHistory))
     await Promise.all([first, second])
-    expect(useAgentStore.getState().isLoadingHistory).toBe(false)
+    expect(useAgentStore.getState().historyLoad.kind).not.toBe("loading")
     expect(useAgentStore.getState().sessionTitle).toBe("B")
   })
 })

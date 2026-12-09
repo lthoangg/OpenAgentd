@@ -17,6 +17,7 @@ import { dropSnapshotAlignedPrefix } from './history-alignment'
 import { deltaRows, holdsUnseenRows, messagesBeforeTime, newestMessageAt, queuedMessagesFromHistory, toolResultsOf } from './history-rows'
 import { forgetInflightLoad, loadSessionOnce } from './load-session'
 import { applyHistoryPaging, canRequestOlder, HISTORY_PAGING_START, isCurrentPage } from './history-paging-state'
+import { applyHistoryLoad, HISTORY_LOAD_NONE } from './history-load-state'
 import type { AgentStream, AgentStore } from './types'
 import type { ContentBlock, MessageResponse, SessionHistoryResponse } from '@/api/types'
 
@@ -76,7 +77,7 @@ export type HistorySlice = Pick<
   AgentStore,
   | 'historyPaging'
   | 'pinnedPrompt'
-  | 'isLoadingHistory'
+  | 'historyLoad'
   | '_syncedThrough'
   | 'loadSession'
   | 'reconcileTurnTail'
@@ -84,6 +85,7 @@ export type HistorySlice = Pick<
   | 'catchUpLiveTurn'
   | 'loadOlderMessages'
   | 'loadOlderUntilPrompt'
+  | 'retryHistory'
   | '_alignLiveWithHistory'
 >
 
@@ -95,10 +97,19 @@ export const createHistorySlice: StateCreator<
 > = (set, get) => ({
   historyPaging: HISTORY_PAGING_START,
   pinnedPrompt: null,
-  isLoadingHistory: false,
+  historyLoad: HISTORY_LOAD_NONE,
   _syncedThrough: null,
 
   loadSession: async (sessionId, workspace, options) => loadSessionOnce(get, set, sessionId, workspace, options),
+
+  retryHistory: async () => {
+    const { sessionId, historyLoad, _workspace, _sessionGeneration } = get()
+    if (!sessionId || historyLoad.kind !== 'unavailable') return
+    set((draft) => { applyHistoryLoad(draft, { type: 'retry' }) })
+    // A load from before the failure may still be joined: fetch afresh.
+    forgetInflightLoad(_sessionGeneration, sessionId, _workspace)
+    await get().loadSession(sessionId, _workspace)
+  },
 
   _alignLiveWithHistory: () => {
     const streams = Object.values(get().agentStreams)

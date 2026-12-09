@@ -17,6 +17,7 @@ import { applyQuestion, applyQuestionResolution, openQuestion } from './question
 import { settingsMovedSince } from './run-settings-state'
 import { applyRevert } from './revert-state'
 import { applyHistoryPaging } from './history-paging-state'
+import { applyHistoryLoad, isHistoryLoading } from './history-load-state'
 import { applyRun, isRunLive, markRowRunning, markRowStopped, reconcileSnapshot, runSince, setAgentStatus } from './run-state'
 import {
   dropSnapshotAlignedPrefix,
@@ -126,7 +127,7 @@ async function loadSessionImpl(
   // A fresh open (history not here yet) may take the page a sidebar hover
   // prefetched. Its earlier start time only treats more live content as
   // newer than the page, which keeps it.
-  const prefetched = get().isLoadingHistory ? takePrefetchedHistory(sessionId) : null
+  const prefetched = isHistoryLoading(get().historyLoad) ? takePrefetchedHistory(sessionId) : null
   const fetchStartedAt = prefetched?.startedAt ?? Date.now()
   // How much live content each stream held before the request went out, so
   // the resolve path can tell it apart from anything appended since.
@@ -376,7 +377,7 @@ async function loadSessionImpl(
       // Any older page still on its way was asked for above the page this replaces.
       applyHistoryPaging(draft, { type: 'installed', cursor: history.has_more ? history.next_cursor : null })
       draft.pinnedPrompt = history.latest_prompt ? parseAgentBlocks([history.latest_prompt])[0] ?? null : null
-      draft.isLoadingHistory = false
+      applyHistoryLoad(draft, { type: 'landed' })
       applyRevert(draft, { type: 'sync', boundary: leadRevertTime, keepsFiles: history.lead.revert?.keep_files === true, hidden: hiddenByStream })
       // Everything in this response is server-confirmed, so nothing is
       // pending reconciliation and the watermark advances to its newest row.
@@ -402,10 +403,13 @@ async function loadSessionImpl(
   } catch (err) {
     if (get()._sessionGeneration !== gen) return
     set((draft) => {
-      // A dropped connection is the banner's to report, and the reconnect
-      // reloads this session: an error here stayed on screen after both.
-      if (!isTransientNetworkError(err)) applyFailure(draft, 'load', { type: 'fail', error: err instanceof Error ? err.message : "Couldn't load chat" })
-      draft.isLoadingHistory = false
+      // A dropped connection is the banner's to report, so it raises no
+      // toast; the transcript says it could not load and offers Retry
+      // (``history-load-state.ts``), since nothing may reload it on its own.
+      const transient = isTransientNetworkError(err)
+      const error = err instanceof Error ? err.message : "Couldn't load chat"
+      if (!transient) applyFailure(draft, 'load', { type: 'fail', error })
+      applyHistoryLoad(draft, { type: 'failed', error, transient })
     })
   }
 }

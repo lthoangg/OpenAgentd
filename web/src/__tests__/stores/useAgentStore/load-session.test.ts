@@ -333,7 +333,7 @@ describe("loadSession", () => {
     mockSessionHistory.mockImplementation(() => Promise.reject(new TypeError("Load failed")))
     await useAgentStore.getState().loadSession("sess-1")
     expect(failureOf(useAgentStore.getState(), 'load')).toBeNull()
-    expect(useAgentStore.getState().isLoadingHistory).toBe(false)
+    expect(useAgentStore.getState().historyLoad.kind).not.toBe("loading")
   })
 
   it("sets fallback error for non-Error throws", async () => {
@@ -409,7 +409,7 @@ describe("loadSession", () => {
         await useAgentStore.getState().loadAgentStatus()
       }
       expect(toasts()).toEqual([])
-      expect(useAgentStore.getState().isLoadingHistory).toBe(false)
+      expect(useAgentStore.getState().historyLoad.kind).not.toBe("loading")
     })
 
     it("still reports a failure that is not about the connection", async () => {

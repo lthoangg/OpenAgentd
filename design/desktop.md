@@ -140,8 +140,14 @@ reach. The island's pill and list show a running session with the spinner,
 not the word Running. The island and the pet only show a question: a click
 opens the session, where it is answered. Only an OS notification answers in
 place, and only a plain single-choice question with a few short options
-(its buttons); anything else says **Open to answer**. × means Later: the
-question stays until answered. Finished rows the island has no room for
+(its buttons); anything else says **Open to answer**. On a question × means
+Later: the question stays until answered, folded behind the pet's badge, or
+in the island's list under a muted ! that no longer leads the pill. On a
+finished row × means Dismiss: the session is read. The island's marks are
+! Needs you, the spinner Running, ✓ Done (blue for an achieved goal), ✗
+Failed or Goal blocked, and pause for Goal paused; a finished row's chip
+says the same word as the pill, and of several finishes a failure leads.
+Finished rows the island has no room for
 show as **+N more**, beside **Mark all read**; a stranded pet comes back
 from its right-click menu (**Bring It Home**, **Show on Display**). Every
 way of opening a session goes through one router, which focuses the window
@@ -200,8 +206,9 @@ this file wins.
   surface: Needs you, Running, Done, Failed, Can't reach, in the sidebar,
   the ⌘L switcher, notifications, the tray, the notch island, the status bar
   and the banner. A sidebar session row shows the state as its leading mark
-  alone (! Needs you, spinner Running, dot Done, ✗ Failed, each with an
-  accessible label) and keeps its age; the word is in its tooltip, and a
+  alone (spinner Running, dot Done or Failed, each with an accessible
+  label; a Needs you row draws none, its section says it) and keeps its age;
+  the word is in its tooltip, and a
   section heading still says Needs you. Running is the small spinner (a terminal tab running a
   command shows it in place of its icon); Signal Blue stays the logo and the
   focus ring (lint `stray-blue`). Needs you is the one sidebar section above

@@ -10,8 +10,11 @@ import {
   compactCount,
   compactMode,
   compactLabels,
+  compactFinish,
   countLabel,
-  goalLabel,
+  deferLater,
+  finishOf,
+  goalProgress,
   islandHitBox,
   islandHeight,
   islandMode,
@@ -21,7 +24,6 @@ import {
   rowSignature,
   serverSignature,
   serversWithoutLater,
-  withoutLater,
   type IslandGoal,
   type IslandSession,
   type UnreachableServer,
@@ -115,7 +117,33 @@ describe('compactLabels', () => {
   it('reports unread finishes, or failures', () => {
     expect(compactLabels([], [done('x', 'Fix tooltip slide')])).toEqual({ lead: 'Done', detail: 'Fix tooltip slide' })
     expect(compactLabels([], [failed('x')]).lead).toBe('Failed')
-    expect(compactLabels([], [done('x'), failed('y')])).toEqual({ lead: 'Done', detail: '2 sessions' })
+    expect(compactLabels([], [failed('x'), failed('y')])).toEqual({ lead: 'Failed', detail: '2 sessions' })
+  })
+
+  // A failure among finished sessions read "Done · 2 sessions" by a green check.
+  it('lets a failure lead over other finishes and says how many failed', () => {
+    expect(compactLabels([], [done('x'), failed('y')])).toEqual({ lead: 'Failed', detail: '1 of 2 sessions' })
+    expect(compactFinish([done('x'), failed('y')])).toBe('failed')
+    const blocked = withGoal(done('y'), { status: 'blocked' })
+    expect(compactLabels([], [done('x'), blocked])).toEqual({ lead: 'Goal blocked', detail: '1 of 2 sessions' })
+    expect(compactFinish([done('x'), blocked])).toBe('blocked')
+  })
+
+  it('counts the finished sessions behind "+N more" too', () => {
+    expect(compactLabels([], [done('x')], [], 2)).toEqual({ lead: 'Done', detail: '3 sessions' })
+    expect(compactLabels([], [failed('x')], [], 2)).toEqual({ lead: 'Failed', detail: '1 of 3 sessions' })
+    expect(compactCount([], [done('x'), done('y')], [], 4)).toBe(6)
+  })
+
+  it('names a question put off for later quietly, after running work', () => {
+    const putOff = { ...waiting('w', 'Plan review'), deferred: true }
+    expect(compactMode([putOff], [])).toBe('deferred')
+    expect(compactMode([putOff, running('a')], [])).toBe('running')
+    expect(compactMode([putOff], [done('x')])).toBe('done')
+    expect(compactLabels([putOff], [])).toEqual({ lead: 'Needs you', detail: 'Plan review' })
+    expect(compactLabels([putOff, running('a', 'Docs')], [])).toEqual({ lead: '', detail: 'Docs' })
+    expect(compactCount([putOff, running('a'), running('b')], [])).toBe(2)
+    expect(compactCount([putOff], [])).toBe(1)
   })
 
   it('shows unread finishes over running work, and a waiting session over both', () => {
@@ -135,12 +163,20 @@ describe('compactLabels', () => {
   })
 })
 
-describe('goalLabel', () => {
-  it('names the goal, matching the notification, and nothing without one', () => {
-    expect(goalLabel(withGoal(running('a'), { status: 'active', turn: 3, maxTurns: 10 }))).toBe('Goal 3/10')
-    expect(goalLabel(withGoal(done('a'), { status: 'achieved' }))).toBe('Goal achieved')
-    expect(goalLabel(running('a'))).toBeNull()
-    expect(goalLabel({ ...running('a'), goal: null })).toBeNull()
+describe('finishOf and goalProgress', () => {
+  it('reads a failed turn first, then what became of the goal, as the notification does', () => {
+    expect(finishOf(done('a'))).toBe('done')
+    expect(finishOf(failed('a'))).toBe('failed')
+    expect(finishOf(withGoal(failed('a'), { status: 'paused' }))).toBe('failed')
+    expect(finishOf(withGoal(done('a'), { status: 'blocked' }))).toBe('blocked')
+    expect(finishOf(withGoal(done('a'), { status: 'achieved' }))).toBe('achieved')
+  })
+
+  it("says a working goal's progress, and nothing otherwise", () => {
+    expect(goalProgress(withGoal(running('a'), { status: 'active', turn: 3, maxTurns: 10 }))).toBe('Goal 3/10')
+    expect(goalProgress(withGoal(done('a'), { status: 'achieved' }))).toBeNull()
+    expect(goalProgress(running('a'))).toBeNull()
+    expect(goalProgress({ ...running('a'), goal: null })).toBeNull()
   })
 })
 
@@ -212,24 +248,20 @@ describe('listOrder', () => {
     const order = listOrder([running('r'), waiting('w')], [done('x'), failed('y')]).map((s) => s.id)
     expect(order).toEqual(['w', 'x', 'y', 'r'])
   })
+
+  it('lists a question put off for later after the waiting ones, before the finishes', () => {
+    const order = listOrder([running('r'), { ...waiting('p'), deferred: true }, waiting('w')], [done('x')]).map((s) => s.id)
+    expect(order).toEqual(['w', 'p', 'x', 'r'])
+  })
 })
 
 describe('Later', () => {
-  it('hides a row until something about it changes', () => {
+  it('quietens a question until a new one comes, and never drops it', () => {
     const later = new Map([['w', rowSignature({ ...waiting('w'), questionId: 'q1' })]])
-    const rows = [{ ...waiting('w'), questionId: 'q1' }, done('x')]
-    expect(withoutLater(rows, later).map((r) => r.id)).toEqual(['x'])
+    const rows = deferLater([{ ...waiting('w'), questionId: 'q1' }, running('r')], later)
+    expect(rows.map((r) => [r.id, r.deferred ?? false])).toEqual([['w', true], ['r', false]])
     // A new question on the same session is news.
-    expect(withoutLater([{ ...waiting('w'), questionId: 'q2' }], later).map((r) => r.id)).toEqual(['w'])
-    // So is the turn ending.
-    expect(withoutLater([done('w')], later).map((r) => r.id)).toEqual(['w'])
-  })
-
-  it('brings back a new finish that looks like the one put off', () => {
-    const first = { ...done('x'), finishedSeq: 1 }
-    const later = new Map([['x', rowSignature(first)]])
-    expect(withoutLater([first], later)).toEqual([])
-    expect(withoutLater([{ ...done('x'), finishedSeq: 2 }], later).map((r) => r.id)).toEqual(['x'])
+    expect(deferLater([{ ...waiting('w'), questionId: 'q2' }], later)[0].deferred).toBeUndefined()
   })
 
   it('hides a server that cannot be reached until it recovers and drops again', () => {

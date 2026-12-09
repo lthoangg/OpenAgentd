@@ -134,8 +134,9 @@ describe('Island', () => {
   it('shows a running session without a word, then grows out of the notch evenly on both sides', async () => {
     await mount()
     push(status(2, [running('a', 'Refactor auth')]))
-    expect(screen.queryByText('Running')).toBeNull()
-    expect(screen.getByText('Refactor auth')).toBeInTheDocument()
+    // The spinner says it on screen; only a screen reader hears the word.
+    expect(screen.getByText('Running')).toHaveClass('island-sr')
+    expect(screen.getByRole('button', { name: /Refactor auth/ })).toBeInTheDocument()
     // The canvas comes up with the pill still notch-sized…
     expect(lastFit()).toMatchObject({ visible: true, width: 188 + 16, shift: 0 })
     // …then the pill grows a wing either side of the notch and stays centred
@@ -193,7 +194,7 @@ describe('Island', () => {
     push(status(2, [waiting('w', 'Plan review', 'Ship it?')]))
     expect(screen.getByText('Needs you')).toBeInTheDocument()
     push(status(3, [running('a', 'Docs')]))
-    expect(screen.queryByText('Running')).toBeNull()
+    expect(screen.getByText('Running')).toBeInTheDocument()
     push(status(4, [], [{ ...done('d', 'Docs'), state: 'failed' }]))
     expect(screen.getByText('Failed')).toBeInTheDocument()
     expect(screen.queryByText(/Needs input|Working|Finished/)).toBeNull()
@@ -357,7 +358,7 @@ describe('Island', () => {
     await mount()
     push({ ...status(2, [], [done('a', 'Docs'), done('b', 'Tests')]), moreUnread: 3 })
     openList()
-    expect(within(list()).getByText('+3 more finished')).toBeInTheDocument()
+    expect(within(list()).getByText('+3 more')).toBeInTheDocument()
     fireEvent.click(within(list()).getByRole('button', { name: 'Mark all read' }))
     expect(calls).toContainEqual(['island_mark_all_read', undefined])
     // Reading opens nothing.
@@ -369,7 +370,7 @@ describe('Island', () => {
     push(status(2, [], [done('a', 'Docs')]))
     openList()
     expect(within(list()).queryByRole('button', { name: 'Mark all read' })).toBeNull()
-    expect(within(list()).queryByText(/more finished/)).toBeNull()
+    expect(within(list()).queryByText(/more$/)).toBeNull()
   })
 
   it('keeps a finished session up until it is read, then shrinks away', async () => {
@@ -428,37 +429,69 @@ describe('Island', () => {
     expect(within(list()).queryByText('Running')).toBeNull()
   })
 
-  // × used to read the session away: a question lost with it.
-  it('puts a row off with a 28px "Later" button that never reads or answers it', async () => {
+  // × on a finished row only hid it in the notch: it stayed unread in the
+  // app and the phone was still told, unlike the pet's × and Dismiss.
+  it('dismisses a finished row with its 28px × button: it is read, as Dismiss in its menu', async () => {
     await mount()
     push(status(2, [running('a', 'Docs')], [done('d', 'Fix tooltip slide')]))
     openList()
-    const later = screen.getByRole('button', { name: 'Later: Fix tooltip slide' })
-    expect(later).toHaveAttribute('data-tip', 'Later')
-    expect(later).not.toHaveAttribute('title')
-    fireEvent.click(later)
-    expect(rowTitles()).toEqual(['Docs'])
-    expect(asked()).toEqual([])
-
-    // Something new about that session (it runs again, then finishes) brings it back.
-    push(status(3, [running('d', 'Fix tooltip slide'), running('a', 'Docs')]))
-    push(status(4, [running('a', 'Docs')], [done('d', 'Fix tooltip slide')]))
-    expect(rowTitles()).toContain('Fix tooltip slide')
+    const dismiss = screen.getByRole('button', { name: 'Dismiss: Fix tooltip slide' })
+    expect(dismiss).toHaveAttribute('data-tip', 'Dismiss')
+    expect(dismiss).not.toHaveAttribute('title')
+    fireEvent.click(dismiss)
+    expect(calls).toContainEqual(['island_dismiss_session', { sessionId: 'd' }])
+    expect(opened()).toEqual([])
   })
 
-  it('lets a question that was put off come back when the agent asks again', async () => {
+  // Later used to drop the question from the notch altogether: with nothing
+  // else on, the pill went away while the agent still waited.
+  it('quietens a question put off for later, keeps it listed, and calls again when the agent asks again', async () => {
     await mount()
     push(status(2, [asking('w', 'Plan', 'Which branch?', 'q1')]))
     openList()
     fireEvent.click(screen.getByRole('button', { name: 'Later: Plan' }))
-    // Nothing is left to show: the pill goes, the question still waits on the server.
-    expect(screen.queryByRole('list')).toBeNull()
-    expect(pill().dataset.mode).toBe('hidden')
+    expect(asked()).toEqual([])
+    expect(pill().dataset.mode).toBe('expanded')
+    expect(rowTitles()).toEqual(['Plan'])
+    const row = within(list()).getByRole('listitem')
+    expect(row).toHaveAttribute('data-deferred')
+    expect(within(row).queryByRole('button', { name: /^Later/ })).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: /Close the list/ }))
+    expect(pill().dataset.mode).toBe('deferred')
+    expect(lastFit()).toMatchObject({ visible: true })
 
     push(status(3, [asking('w', 'Plan', 'Which branch?', 'q1')]))
-    expect(pill().dataset.mode).toBe('hidden')
+    expect(pill().dataset.mode).toBe('deferred')
     push(status(4, [asking('w', 'Plan', 'And the tag?', 'q2')]))
     expect(pill().dataset.mode).toBe('needs_input')
+  })
+
+  it('lets running work lead over a question put off for later', async () => {
+    await mount()
+    push(status(2, [asking('w', 'Plan', 'Which branch?'), running('a', 'Docs')]))
+    openList()
+    fireEvent.click(screen.getByRole('button', { name: 'Later: Plan' }))
+    fireEvent.click(screen.getByRole('button', { name: /Close the list/ }))
+    expect(pill().dataset.mode).toBe('running')
+    openList()
+    expect(rowTitles()).toEqual(['Plan', 'Docs'])
+  })
+
+  // One failure among finished sessions showed a green check and "Done".
+  it('lets a failure lead the pill over other finished sessions', async () => {
+    await mount()
+    push(status(2, [], [done('a', 'Docs'), { ...done('b', 'Tests'), state: 'failed' }]))
+    expect(pill().querySelector('.island-lead .island-mark--failed')).not.toBeNull()
+    expect(screen.getByRole('button', { name: /^Failed: 1 of 2 sessions/ })).toBeInTheDocument()
+  })
+
+  // The wing said 6 while the list said "+9 more".
+  it('counts the finished sessions behind "+N more" in the right wing', async () => {
+    await mount()
+    push({ ...status(2, [], [done('a', 'Docs'), done('b', 'Tests')]), moreUnread: 3 })
+    await waitFor(() => expect(pill().dataset.open).toBe('true'))
+    expect(trail()).toBe('5')
   })
 
   // The notch only tells: what the agent asks is answered in the app.
@@ -482,14 +515,31 @@ describe('Island', () => {
     await mount()
     push(status(2, [{ ...running('a', 'Migrate'), goal: { status: 'active', turn: 7, maxTurns: 50 } }]))
     expect(screen.getByText('Goal 7/50')).toBeInTheDocument()
+    openList()
+    // The goal has its own line: the workspace stays in the meta.
+    const working = within(list()).getByRole('listitem')
+    expect(working.querySelector('.island-row-goal')?.textContent).toBe('Goal 7/50')
+    expect(working.querySelector('.island-row-meta')?.textContent).toBe('web')
+    fireEvent.click(screen.getByRole('button', { name: /Close the list/ }))
 
     push(status(3, [], [{ ...done('a', 'Migrate'), goal: { status: 'achieved' } }]))
     expect(screen.getByText('Goal achieved')).toBeInTheDocument()
     expect(pill().querySelector('.island-mark--goal')).not.toBeNull()
 
     openList()
-    const row = within(list()).getByRole('button', { name: /^Done Migrate/ })
-    expect(row.querySelector('.island-row-meta')?.textContent).toBe('Goal achieved')
+    const row = within(list()).getByRole('button', { name: /^Goal achieved Migrate/ })
+    expect(row.querySelector('.island-row-meta')?.textContent).toBe('web')
+  })
+
+  // A blocked goal showed a red alert on the pill and a green Done chip on its row.
+  it('says a blocked goal the same way on the pill and on its row', async () => {
+    await mount()
+    push(status(2, [], [{ ...done('a', 'Migrate'), goal: { status: 'blocked' } }]))
+    expect(pill().querySelector('.island-lead .island-mark--failed')).not.toBeNull()
+    openList()
+    const chip = within(list()).getByRole('listitem').querySelector('.island-chip')
+    expect(chip?.textContent).toBe('Goal blocked')
+    expect(chip).toHaveAttribute('data-state', 'blocked')
   })
 
   it('ignores a snapshot older than the one it has', async () => {

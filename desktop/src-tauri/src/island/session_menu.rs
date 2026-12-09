@@ -1,5 +1,6 @@
-//! A session row's actions: open it (a click), and the right-click menu
-//! (Open, Open in New Window, Dismiss), with errors shown as a dialog.
+//! A session row's actions: open it (a click), dismiss a finished one (its
+//! ×), and the right-click menu (Open, Open in new window, Dismiss), with
+//! errors shown as a dialog.
 
 use super::*;
 
@@ -55,6 +56,16 @@ pub fn handle_menu_event(app: &AppHandle, id: &str) -> bool {
 pub fn island_open_session(app: AppHandle, window: WebviewWindow, session_id: String) {
     if window.label() == ISLAND_WINDOW {
         dispatch_session_action(&app, session_id, SessionAction::Open);
+    }
+}
+
+/// The × on a finished row: the session is read, as "Dismiss" in its menu
+/// and the pet's ×, so the phone is not told about it later. Only finished
+/// rows can be dismissed ([`action_session`]).
+#[tauri::command]
+pub fn island_dismiss_session(app: AppHandle, window: WebviewWindow, session_id: String) {
+    if window.label() == ISLAND_WINDOW {
+        dispatch_session_action(&app, session_id, SessionAction::Dismiss);
     }
 }
 

@@ -733,6 +733,7 @@ fn main() {
             island::commands::island_state,
             island::commands::island_fit,
             island::session_menu::island_open_session,
+            island::session_menu::island_dismiss_session,
             island::commands::island_retry,
             island::commands::island_fix_key,
             island::session_menu::island_context_menu,

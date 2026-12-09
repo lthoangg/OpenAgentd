@@ -460,7 +460,7 @@ const RULES: Rule[] = [
       'tray/TrayPopup.tsx': 4,
       'tray/ProviderCard.tsx': 1,
       'tray/ServerPicker.tsx': 3,
-      'island/Island.tsx': 5,
+      'island/Island.tsx': 4,
     },
   },
   {

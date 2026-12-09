@@ -12,8 +12,8 @@
   --island-bg: #000000;
   --island-row-hover: rgba(255, 255, 255, 0.08);
   --island-row-press: rgba(255, 255, 255, 0.12);
-  --island-spinner-track: rgba(124, 194, 240, 0.3);
-  /* Behind the "Later" tooltip: opaque, so it reads over the row beneath. */
+  --island-spinner-track: rgba(255, 255, 255, 0.2);
+  /* Behind the × tooltip: opaque, so it reads over the row beneath. */
   --island-tip-bg: #2b2b2b;
   /* Concave corners where the pill meets the top of the screen
    * (EAR_WIDTH in status.ts). */
@@ -162,12 +162,6 @@ button:focus-visible {
   min-width: 0;
 }
 
-.island-detail {
-  justify-self: end;
-  max-width: 100%;
-  color: var(--color-text-muted);
-}
-
 .island-text {
   overflow: hidden;
   white-space: nowrap;
@@ -186,7 +180,6 @@ button:focus-visible {
 }
 
 .island[data-notch="false"]:not([data-mode="expanded"]) .island-notch,
-.island:not([data-mode="expanded"]) .island-detail,
 .island[data-mode="expanded"] .island-trail {
   display: none;
 }
@@ -196,7 +189,8 @@ button:focus-visible {
 }
 
 /* The words stay for screen readers (the lead is a live region). */
-.island:not([data-mode="expanded"]) .island-lead .island-text {
+.island:not([data-mode="expanded"]) .island-lead .island-text,
+.island-sr {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -226,12 +220,14 @@ button:focus-visible {
 
 .island[data-mode="needs_input"] .island-lead,
 .island[data-mode="needs_input"] .island-trail,
-.island[data-mode="expanded"] .island-lead:has(.island-dot) {
+.island[data-mode="expanded"] .island-lead:has(.island-mark--needs) {
   color: var(--accent-orange);
 }
 
 .island[data-mode="offline"] .island-lead,
-.island[data-mode="offline"] .island-trail {
+.island[data-mode="offline"] .island-trail,
+.island[data-mode="deferred"] .island-lead,
+.island[data-mode="deferred"] .island-trail {
   color: var(--color-text-muted);
 }
 
@@ -241,6 +237,10 @@ button:focus-visible {
 
 .island-mark--done {
   color: var(--color-success);
+}
+
+.island-mark--needs {
+  color: var(--accent-orange);
 }
 
 .island-mark--failed {
@@ -256,21 +256,15 @@ button:focus-visible {
   color: var(--color-text-muted);
 }
 
-.island-dot {
-  flex: none;
-  width: 8px;
-  height: 8px;
-  border-radius: 9999px;
-  background: var(--accent-orange);
-}
-
+/* Running is the small spinner, in the text colour as in the sidebar:
+ * Signal Blue stays the logo's and an achieved goal's. */
 .island-spinner {
   flex: none;
   width: 12px;
   height: 12px;
   border-radius: 9999px;
   border: 2px solid var(--island-spinner-track);
-  border-top-color: var(--logo-signal);
+  border-top-color: var(--color-text);
   animation: island-spin var(--motion-glacial) var(--ease-linear) infinite;
 }
 
@@ -280,8 +274,15 @@ button:focus-visible {
   }
 }
 
-/* ── Expanded list ───────────────────────────────────────────────────── */
+/* ── Expanded list ───────────────────────────────────────────────────── *
+ * One grid for every row (each row a subgrid of it), so the state column
+ * is as wide as its widest chip and every title starts at the same place,
+ * whatever chip, or spinner, its row has. */
 .island-list {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  column-gap: 8px;
+  align-content: start;
   list-style: none;
   margin: 0;
   padding: 2px 6px 8px;
@@ -316,9 +317,9 @@ button:focus-visible {
 
 .island-row {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
   align-items: center;
-  column-gap: 8px;
   width: 100%;
   /* With the list's 6px, the content starts --island-inset from the pill's
    * edge; the right padding keeps the 28px "Later" button (8px in, so it ends
@@ -337,6 +338,11 @@ button:focus-visible {
 
 .island-row:active {
   background: var(--island-row-press);
+}
+
+.island-row > .island-chip,
+.island-row > .island-spinner {
+  justify-self: start;
 }
 
 /* The word that says a row's state, beside its mark's colour. */
@@ -362,10 +368,19 @@ button:focus-visible {
   color: var(--color-success);
 }
 
-.island-chip[data-state="failed"] {
+.island-chip[data-state="failed"],
+.island-chip[data-state="blocked"] {
   background: color-mix(in srgb, var(--color-error) 24%, transparent);
   color: var(--color-error);
 }
+
+.island-chip[data-state="achieved"] {
+  background: color-mix(in srgb, var(--logo-signal) 22%, transparent);
+  color: var(--logo-signal);
+}
+
+/* A question put off for later, and a paused goal, wait quietly: the
+ * chip's default grey. */
 
 .island-row-title {
   overflow: hidden;
@@ -383,7 +398,8 @@ button:focus-visible {
   color: var(--color-text-muted);
 }
 
-.island-row-question {
+.island-row-question,
+.island-row-goal {
   grid-column: 2 / 4;
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -394,12 +410,24 @@ button:focus-visible {
   color: var(--accent-orange-text);
 }
 
-.island-row-item {
-  position: relative;
+.island-row-goal {
+  color: var(--color-text-muted);
 }
 
-/* The list's foot: "+N more finished" and Mark all read. */
+.island-row-item[data-deferred] .island-row-question {
+  color: var(--color-text-muted);
+}
+
+.island-row-item {
+  position: relative;
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+
+/* The list's foot: "+N more" and Mark all read. */
 .island-foot {
+  grid-column: 1 / -1;
   display: flex;
   align-items: center;
   justify-content: flex-end;
@@ -427,7 +455,8 @@ button:focus-visible {
   background: var(--island-row-hover);
 }
 
-/* "Later": 28px, always there on a row that wants you, never hover-only. */
+/* ×, 28px: Later on a question, Dismiss on a finished row; always there,
+ * never hover-only. */
 .island-later {
   position: absolute;
   top: 4px;

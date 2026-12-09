@@ -30,6 +30,12 @@ export interface IslandSession {
   goal?: IslandGoal | null
   /** On a finished row: which finish it is (each one is new). Absent from older shells. */
   finishedSeq?: number | null
+  /**
+   * The island's own: a waiting session whose question was put off with
+   * "Later". It still waits, so it stays listed, but no longer calls for
+   * attention until a new question comes (see {@link deferLater}).
+   */
+  deferred?: boolean
 }
 
 /** A followed server the shell can't talk to. */
@@ -88,7 +94,16 @@ export interface IslandPointer {
   y: number
 }
 
-export type IslandMode = 'hidden' | 'running' | 'needs_input' | 'done' | 'offline' | 'expanded'
+/**
+ * `deferred`: only questions put off with "Later" are left; the pill keeps a
+ * quiet mark for them, the way the pet keeps a badge.
+ */
+export type IslandMode = 'hidden' | 'running' | 'needs_input' | 'done' | 'deferred' | 'offline' | 'expanded'
+
+/** A session that waits on the user and has not been put off. */
+const waitsNow = (s: IslandSession): boolean => s.state === 'needs_input' && !s.deferred
+/** A question put off with "Later", still waiting. */
+const isDeferred = (s: IslandSession): boolean => s.state === 'needs_input' && s.deferred === true
 
 /**
  * Each of the compact pill's two wings, either side of the notch: the state's
@@ -113,16 +128,17 @@ export const CANVAS_HEIGHT = 380
 /**
  * What the pill shows when it is not expanded. Attention first: a session
  * waiting on you, then finished work you have not read (even while others
- * still run), then running work.
+ * still run), then running work, then questions put off for later.
  */
 export function compactMode(
   sessions: readonly IslandSession[],
   unread: readonly IslandSession[],
   unreachable: readonly UnreachableServer[] = [],
 ): Exclude<IslandMode, 'expanded'> {
-  if (sessions.some((s) => s.state === 'needs_input')) return 'needs_input'
+  if (sessions.some(waitsNow)) return 'needs_input'
   if (unread.length > 0) return 'done'
-  if (sessions.length > 0) return 'running'
+  if (sessions.some((s) => s.state === 'running')) return 'running'
+  if (sessions.some(isDeferred)) return 'deferred'
   return unreachable.length > 0 ? 'offline' : 'hidden'
 }
 
@@ -159,16 +175,23 @@ export function islandHitBox(width: number): { width: number; shift: number } {
   return { width: width + 2 * EAR_WIDTH, shift: 0 }
 }
 
-/** The number in the compact pill's right wing, in {@link compactMode}'s order. */
+/**
+ * The number in the compact pill's right wing, in {@link compactMode}'s
+ * order. Finished sessions count those behind "+N more" (`moreUnread`) too.
+ */
 export function compactCount(
   sessions: readonly IslandSession[],
   unread: readonly IslandSession[],
   unreachable: readonly UnreachableServer[] = [],
+  moreUnread = 0,
 ): number {
-  const waiting = sessions.filter((s) => s.state === 'needs_input').length
+  const waiting = sessions.filter(waitsNow).length
   if (waiting > 0) return waiting
-  if (unread.length > 0) return unread.length
-  return sessions.length > 0 ? sessions.length : unreachable.length
+  if (unread.length > 0) return unread.length + moreUnread
+  const running = sessions.filter((s) => s.state === 'running').length
+  if (running > 0) return running
+  const deferred = sessions.filter(isDeferred).length
+  return deferred > 0 ? deferred : unreachable.length
 }
 
 /** The right wing's number, kept to what fits: "99+" past 99. */
@@ -182,43 +205,84 @@ export function islandHeight(mode: IslandMode, geometry: NotchGeometry, listHeig
   return Math.min(geometry.height + listHeight, CANVAS_HEIGHT)
 }
 
-const GOAL_OUTCOMES: Record<Exclude<IslandGoal['status'], 'active'>, string> = {
-  achieved: 'Goal achieved',
-  paused: 'Goal paused',
+/**
+ * How a finished row ended, as its notification says: a failed turn first
+ * (the shell's `Finish::of` reads it the same way), then what became of a
+ * goal its last turn worked on, else plain done.
+ */
+export type Finish = 'failed' | 'blocked' | 'paused' | 'achieved' | 'done'
+
+/** The words for each {@link Finish}: the notification's, on the pill and on the row alike. */
+export const FINISH_WORD: Record<Finish, string> = {
+  failed: 'Failed',
   blocked: 'Goal blocked',
+  paused: 'Goal paused',
+  achieved: 'Goal achieved',
+  done: 'Done',
 }
 
-/** "Goal 7/50" while the goal works, else the notification's words for what became of it. */
-export function goalLabel(session: IslandSession): string | null {
-  const goal = session.goal
-  if (!goal) return null
-  return goal.status === 'active' ? `Goal ${goal.turn}/${goal.maxTurns}` : GOAL_OUTCOMES[goal.status]
+export function finishOf(session: IslandSession): Finish {
+  if (session.state === 'failed') return 'failed'
+  const goal = session.goal?.status
+  return goal && goal !== 'active' ? goal : 'done'
 }
+
+/** A finish that went wrong: it takes the alert mark. */
+const wentWrong = (finish: Finish): boolean => finish === 'failed' || finish === 'blocked'
+
+/**
+ * What the pill's mark says about the finished rows: one row's own finish;
+ * of several, a failure, else a blocked goal, else done. A failure among
+ * finishes is never hidden behind a check.
+ */
+export function compactFinish(unread: readonly IslandSession[], moreUnread = 0): Finish {
+  if (unread.length === 1 && moreUnread === 0) return finishOf(unread[0])
+  const finishes = unread.map(finishOf)
+  if (finishes.includes('failed')) return 'failed'
+  return finishes.includes('blocked') ? 'blocked' : 'done'
+}
+
+/** "Goal 7/50" while a goal works; null otherwise (a finished row's chip says what became of it). */
+export function goalProgress(session: IslandSession): string | null {
+  const goal = session.goal
+  return goal?.status === 'active' ? `Goal ${goal.turn}/${goal.maxTurns}` : null
+}
+
+const sessionCount = (n: number) => (n === 1 ? '1 session' : `${n} sessions`)
 
 /**
  * The short labels of the pill, in {@link compactMode}'s order. One
  * vocabulary on every surface: Needs you / Done / Failed / Can't reach.
  * Running work has no word (its spinner says it), only a goal's progress.
+ * Of several finishes, a failure leads and says how many of them failed.
  */
 export function compactLabels(
   sessions: readonly IslandSession[],
   unread: readonly IslandSession[],
   unreachable: readonly UnreachableServer[] = [],
+  moreUnread = 0,
 ): { lead: string; detail: string } {
-  const waiting = sessions.filter((s) => s.state === 'needs_input')
+  const waiting = sessions.filter(waitsNow)
   if (waiting.length > 0) {
     return { lead: 'Needs you', detail: waiting.length === 1 ? waiting[0].title : `${waiting.length} sessions` }
   }
   if (unread.length > 0) {
-    return {
-      lead: (unread.length === 1 && goalLabel(unread[0])) || (allFailed(unread) ? 'Failed' : 'Done'),
-      detail: unread.length === 1 ? unread[0].title : `${unread.length} sessions`,
-    }
+    const total = unread.length + moreUnread
+    const finish = compactFinish(unread, moreUnread)
+    if (total === 1) return { lead: FINISH_WORD[finish], detail: unread[0].title }
+    if (!wentWrong(finish)) return { lead: FINISH_WORD.done, detail: sessionCount(total) }
+    const wrong = unread.filter((s) => finishOf(s) === finish).length
+    return { lead: FINISH_WORD[finish], detail: wrong === total ? sessionCount(total) : `${wrong} of ${sessionCount(total)}` }
   }
   // Running work says no word: the spinner and the count say it.
-  if (sessions.length > 0) {
-    if (sessions.length === 1) return { lead: goalLabel(sessions[0]) ?? '', detail: sessions[0].title }
-    return { lead: '', detail: `${sessions.length} sessions` }
+  const running = sessions.filter((s) => s.state === 'running')
+  if (running.length > 0) {
+    if (running.length === 1) return { lead: goalProgress(running[0]) ?? '', detail: running[0].title }
+    return { lead: '', detail: `${running.length} sessions` }
+  }
+  const deferred = sessions.filter(isDeferred)
+  if (deferred.length > 0) {
+    return { lead: 'Needs you', detail: deferred.length === 1 ? deferred[0].title : `${deferred.length} sessions` }
   }
   if (unreachable.length > 0) {
     return { lead: "Can't reach", detail: unreachable.length === 1 ? unreachable[0].name : `${unreachable.length} servers` }
@@ -226,37 +290,30 @@ export function compactLabels(
   return { lead: '', detail: '' }
 }
 
-/** Every unread session failed (the pill's mark turns to an alert). */
-export function allFailed(unread: readonly IslandSession[]): boolean {
-  return unread.length > 0 && unread.every((s) => s.state === 'failed')
-}
-
 /** The session a click on the pill itself opens: the one its labels name first. */
 export function primarySessionId(sessions: readonly IslandSession[], unread: readonly IslandSession[]): string | null {
-  const waiting = sessions.find((s) => s.state === 'needs_input')
-  return waiting?.id ?? unread[0]?.id ?? sessions[0]?.id ?? null
-}
-
-/** The expanded list: waiting sessions, then unread finished ones, then running ones. */
-export function listOrder(sessions: readonly IslandSession[], unread: readonly IslandSession[]): IslandSession[] {
-  const waiting = sessions.filter((s) => s.state === 'needs_input')
-  const running = sessions.filter((s) => s.state !== 'needs_input')
-  return [...waiting, ...unread, ...running]
-}
-
-/** The word on a row's state chip; a running row shows its spinner instead. */
-export const STATE_WORD: Record<Exclude<SessionState, 'running'>, string> = {
-  needs_input: 'Needs you',
-  done: 'Done',
-  failed: 'Failed',
+  const waiting = sessions.find(waitsNow)
+  const running = sessions.find((s) => s.state === 'running')
+  return waiting?.id ?? unread[0]?.id ?? running?.id ?? sessions.find(isDeferred)?.id ?? null
 }
 
 /**
- * What "Later" remembers about a row: the row comes back when this changes
- * (a new question, a new outcome), not before.
+ * The expanded list: waiting sessions, then the questions put off for
+ * later (they still wait), then unread finished ones, then running ones.
+ */
+export function listOrder(sessions: readonly IslandSession[], unread: readonly IslandSession[]): IslandSession[] {
+  const waiting = sessions.filter(waitsNow)
+  const deferred = sessions.filter(isDeferred)
+  const running = sessions.filter((s) => s.state === 'running')
+  return [...waiting, ...deferred, ...unread, ...running]
+}
+
+/**
+ * What "Later" remembers about a waiting row: it calls for attention again
+ * when this changes (a new question, the turn moving on), not before.
  */
 export function rowSignature(session: IslandSession): string {
-  return [session.state, session.questionId ?? '', session.goal?.status ?? '', session.finishedSeq ?? ''].join('|')
+  return [session.state, session.questionId ?? ''].join('|')
 }
 
 /** What "Later" remembers about an unreachable server: it comes back after it recovers and drops again. */
@@ -264,9 +321,12 @@ export function serverSignature(server: UnreachableServer): string {
   return `${server.id}|${server.reason}`
 }
 
-/** `rows` without the ones put off until later and not changed since. */
-export function withoutLater<T extends IslandSession>(rows: readonly T[], later: ReadonlyMap<string, string>): T[] {
-  return rows.filter((row) => later.get(row.id) !== rowSignature(row))
+/**
+ * `sessions` with the waiting ones put off until later, and not changed
+ * since, marked `deferred`: a question is never dropped, only quietened.
+ */
+export function deferLater(sessions: readonly IslandSession[], later: ReadonlyMap<string, string>): IslandSession[] {
+  return sessions.map((s) => (s.state === 'needs_input' && later.get(s.id) === rowSignature(s) ? { ...s, deferred: true } : s))
 }
 
 /** The unreachable servers not put off until later. */

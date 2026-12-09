@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
-import { Check, CircleAlert, Pause, WifiOff, X } from 'lucide-react'
+import { Check, CircleAlert, CircleX, Pause, WifiOff, X } from 'lucide-react'
 import { DURATIONS_S } from '@/lib/motion'
 import { ISLAND_SETTINGS_EVENT } from '@/lib/island-setting'
 import {
   DEFAULT_ISLAND_SETTINGS,
-  STATE_WORD,
-  type IslandGoal,
+  FINISH_WORD,
+  type Finish,
   type IslandMode,
   type IslandPointer,
   type IslandSession,
@@ -16,12 +16,14 @@ import {
   type IslandView,
   type NotchGeometry,
   type UnreachableServer,
-  allFailed,
+  compactFinish,
   compactCount,
   compactLabels,
   compactMode,
   countLabel,
-  goalLabel,
+  deferLater,
+  finishOf,
+  goalProgress,
   islandHitBox,
   islandHeight,
   islandMode,
@@ -31,13 +33,13 @@ import {
   rowSignature,
   serverSignature,
   serversWithoutLater,
-  withoutLater,
 } from './status'
 import { ISLAND_HIDDEN, canvasUp, islandPresenceStep, listPinned, pillOut, wantsPill } from './island-state'
 
 const STATE_COMMAND = 'island_state'
 const FIT_COMMAND = 'island_fit'
 const OPEN_COMMAND = 'island_open_session'
+const DISMISS_COMMAND = 'island_dismiss_session'
 const RETRY_COMMAND = 'island_retry'
 const FIX_KEY_COMMAND = 'island_fix_key'
 const MENU_COMMAND = 'island_context_menu'
@@ -85,35 +87,41 @@ function useShellEvent<T>(event: string, onPayload: (payload: T) => void) {
   }, [event, onPayload])
 }
 
-/** What became of a goal: achieved in blue, blocked as an alert, paused as a pause. */
-function GoalOutcomeMark({ goal, size }: { goal: Exclude<IslandGoal['status'], 'active'>; size: number }) {
-  if (goal === 'achieved') return <Check size={size} strokeWidth={3} className="island-mark island-mark--goal" aria-hidden="true" />
-  if (goal === 'blocked') return <CircleAlert size={size} className="island-mark island-mark--failed" aria-hidden="true" />
-  return <Pause size={size} strokeWidth={2.5} className="island-mark island-mark--paused" aria-hidden="true" />
+/**
+ * How a finish looks: a check when done (blue for an achieved goal), a
+ * cross when it failed or its goal is blocked, a pause for a paused goal.
+ */
+function FinishMark({ finish }: { finish: Finish }) {
+  if (finish === 'failed' || finish === 'blocked') return <CircleX size={13} className="island-mark island-mark--failed" aria-hidden="true" />
+  if (finish === 'paused') return <Pause size={13} strokeWidth={2.5} className="island-mark island-mark--paused" aria-hidden="true" />
+  return <Check size={13} strokeWidth={3} className={`island-mark island-mark--${finish === 'achieved' ? 'goal' : 'done'}`} aria-hidden="true" />
 }
 
-/** A finished row's goal outcome, if it ended one. */
-function outcomeOf(session: IslandSession | undefined): Exclude<IslandGoal['status'], 'active'> | null {
-  const status = session?.goal?.status
-  return status && status !== 'active' ? status : null
-}
-
-function StateMark({ mode, failed, goal }: { mode: IslandMode; failed: boolean; goal: Exclude<IslandGoal['status'], 'active'> | null }) {
-  if (mode === 'done') {
-    if (goal) return <GoalOutcomeMark goal={goal} size={13} />
-    return failed
-      ? <CircleAlert size={13} className="island-mark island-mark--failed" aria-hidden="true" />
-      : <Check size={13} strokeWidth={3} className="island-mark island-mark--done" aria-hidden="true" />
-  }
+/**
+ * The pill's symbol: ! for a question (muted once put off), the finish
+ * mark, a crossed-out Wi-Fi, or the spinner. The shapes match the rows and
+ * the design's vocabulary (design/desktop.md → Companions).
+ */
+function StateMark({ mode, finish }: { mode: IslandMode; finish: Finish }) {
+  if (mode === 'done') return <FinishMark finish={finish} />
   if (mode === 'offline') return <WifiOff size={13} className="island-mark island-mark--paused" aria-hidden="true" />
-  if (mode === 'needs_input') return <span className="island-dot" aria-hidden="true" />
+  if (mode === 'needs_input') return <CircleAlert size={13} className="island-mark island-mark--needs" aria-hidden="true" />
+  if (mode === 'deferred') return <CircleAlert size={13} className="island-mark island-mark--paused" aria-hidden="true" />
   return <span className="island-spinner" aria-hidden="true" />
 }
 
-/** The word that says a row's state: colour alone never does. A running row shows the spinner, no word. */
+/**
+ * The word that says a row's state: colour alone never does. A finished
+ * row says how it ended, in the pill's words; a running row shows the
+ * spinner, no word.
+ */
 function StateChip({ session }: { session: IslandSession }) {
   if (session.state === 'running') return <span className="island-spinner" aria-hidden="true" />
-  return <span className="island-chip" data-state={session.state}>{STATE_WORD[session.state]}</span>
+  if (session.state === 'needs_input') {
+    return <span className="island-chip" data-state={session.deferred ? 'deferred' : 'needs_input'}>Needs you</span>
+  }
+  const finish = finishOf(session)
+  return <span className="island-chip" data-state={finish}>{FINISH_WORD[finish]}</span>
 }
 
 /** Which control the pointer is over, as `data-hit` keys it (the shell sends positions, not :hover). */
@@ -128,15 +136,22 @@ interface RowActions {
   onLater: (session: IslandSession) => void
 }
 
-/** A row only tells: a click on it opens the session, where the details (and any answer) are. */
+/**
+ * A row only tells: a click on it opens the session, where the details (and
+ * any answer) are. Its × puts a question off until later (it stays listed,
+ * quietened) and dismisses a finished row (it is read).
+ */
 function SessionRow({ session, actions }: { session: IslandSession; actions: RowActions }) {
   const { hit, onMenu, onLater } = actions
   const waiting = session.state === 'needs_input'
-  const attention = waiting || session.state === 'done' || session.state === 'failed'
-  const meta = [session.server, goalLabel(session) ?? session.workspace].filter(Boolean).join(' · ')
+  const finished = session.state === 'done' || session.state === 'failed'
+  const close = finished ? 'Dismiss' : waiting && !session.deferred ? 'Later' : null
+  const meta = [session.server, session.workspace].filter(Boolean).join(' · ')
+  const progress = goalProgress(session)
   const hover = (key: string) => (hit === key ? '' : undefined)
+  const closeKey = `close:${session.id}`
   return (
-    <li className="island-row-item" data-state={session.state} onContextMenu={(event) => onMenu(event, session.id)}>
+    <li className="island-row-item" data-state={session.state} data-deferred={session.deferred ? '' : undefined} onContextMenu={(event) => onMenu(event, session.id)}>
       <button
         type="button"
         className="island-row"
@@ -149,16 +164,17 @@ function SessionRow({ session, actions }: { session: IslandSession; actions: Row
         <span className="island-row-title">{session.title}</span>
         <span className="island-row-meta">{meta}</span>
         {waiting && session.question && <span className="island-row-question">{session.question}</span>}
+        {progress && <span className="island-row-goal">{progress}</span>}
       </button>
-      {attention && (
+      {close && (
         <button
           type="button"
           className="island-later"
-          data-hit={`later:${session.id}`}
-          data-hover={hover(`later:${session.id}`)}
-          data-tip="Later"
-          aria-label={`Later: ${session.title}`}
-          onClick={() => onLater(session)}
+          data-hit={closeKey}
+          data-hover={hover(closeKey)}
+          data-tip={close}
+          aria-label={`${close}: ${session.title}`}
+          onClick={() => (finished ? void invoke(DISMISS_COMMAND, { sessionId: session.id }).catch(() => {}) : onLater(session))}
         >
           <X size={14} strokeWidth={2.5} aria-hidden="true" />
         </button>
@@ -229,7 +245,7 @@ export function Island() {
   /** The pill's way in and out of the notch, and a list a click opened (island-state). */
   const [presence, send] = useReducer(islandPresenceStep, ISLAND_HIDDEN)
   const pinned = listPinned(presence)
-  /** Rows put off with "Later", by row id → what they looked like (see `rowSignature`). */
+  /** Questions and servers put off with "Later", by row id → what they looked like (see `rowSignature`). */
   const [later, setLater] = useState<ReadonlyMap<string, string>>(() => new Map())
   const listRef = useRef<HTMLUListElement>(null)
   /** The last snapshot seen; an older one arriving late is dropped. */
@@ -291,10 +307,10 @@ export function Island() {
   const allUnread = displayedStatus?.unread ?? NO_SESSIONS
   const allServers = displayedStatus?.unreachable ?? NO_SERVERS
   const moreUnread = displayedStatus?.moreUnread ?? 0
-  // What is on show: rows put off for later stay away until something about
-  // them changes.
-  const sessions = useMemo(() => withoutLater(allSessions, later), [allSessions, later])
-  const unread = useMemo(() => withoutLater(allUnread, later), [allUnread, later])
+  // What is on show: a question put off for later stays listed, quietened,
+  // until a new one comes; a server put off stays away until it drops again.
+  const sessions = useMemo(() => deferLater(allSessions, later), [allSessions, later])
+  const unread = allUnread
   const servers = useMemo(() => serversWithoutLater(allServers, later), [allServers, later])
   const hovered = menuStatus !== null || hover.inside
   const mode = islandMode(sessions, unread, hovered, settings, pinned, servers)
@@ -314,11 +330,11 @@ export function Island() {
   useEffect(() => {
     if (later.size === 0) return
     const live = new Map<string, string>()
-    for (const row of [...allSessions, ...allUnread]) live.set(row.id, rowSignature(row))
+    for (const row of allSessions) live.set(row.id, rowSignature(row))
     for (const server of allServers) live.set(`server:${server.id}`, serverSignature(server))
     const kept = [...later].filter(([key, signature]) => live.get(key) === signature)
     if (kept.length !== later.size) setLater(new Map(kept))
-  }, [later, allSessions, allUnread, allServers])
+  }, [later, allSessions, allServers])
 
   // Grow out of the notch once the canvas is up; shrink back in, then let
   // the canvas go.
@@ -331,20 +347,18 @@ export function Island() {
   }, [presence.kind])
 
   // What the pill shows while it shrinks away: the last thing it showed.
-  const shown = useRef<{ mode: IslandMode; lead: string; detail: string; count: number; failed: boolean; goal: Exclude<IslandGoal['status'], 'active'> | null }>({
-    mode: 'hidden', lead: '', detail: '', count: 0, failed: false, goal: null,
+  const shown = useRef<{ mode: IslandMode; lead: string; detail: string; count: number; finish: Finish }>({
+    mode: 'hidden', lead: '', detail: '', count: 0, finish: 'done',
   })
   if (wantVisible) {
     shown.current = {
       mode: compactMode(sessions, unread, servers),
-      ...compactLabels(sessions, unread, servers),
-      count: compactCount(sessions, unread, servers),
-      failed: allFailed(unread),
-      // One unread goal names its outcome, so its mark shows it too.
-      goal: unread.length === 1 ? outcomeOf(unread[0]) : null,
+      ...compactLabels(sessions, unread, servers, moreUnread),
+      count: compactCount(sessions, unread, servers, moreUnread),
+      finish: compactFinish(unread, moreUnread),
     }
   }
-  const { mode: barMode, lead, detail, count, failed, goal: barGoal } = shown.current
+  const { mode: barMode, lead, detail, count, finish } = shown.current
 
   useLayoutEffect(() => {
     if (mode !== 'expanded' || !listRef.current) return
@@ -413,13 +427,15 @@ export function Island() {
               {/* Gone with the canvas: a spinner left mounted spins on in a hidden window. */}
               {barMode !== 'hidden' && visible && (
                 <span key={barMode} className="island-swap island-lead-inner">
-                  <StateMark mode={barMode} failed={failed} goal={barGoal} />
+                  <StateMark mode={barMode} finish={finish} />
                   {lead && <span className="island-text">{lead}</span>}
+                  {/* Running work has no word on screen (the spinner says it); a screen reader still hears it. */}
+                  {!lead && barMode === 'running' && <span className="island-sr">Running</span>}
                 </span>
               )}
             </span>
             <span className="island-notch" aria-hidden="true" />
-            <span key={`${barMode}:${detail}`} className="island-swap island-detail island-text">{detail}</span>
+            {/* What the pill names (one title, or a count) is in its label: open, the list names every row. */}
             {/* The right wing: how many sessions the symbol stands for, one included. */}
             <span key={`${barMode}:${count}`} className="island-swap island-trail" aria-hidden="true">
               {barMode !== 'hidden' && count > 0 ? countLabel(count) : null}
@@ -440,8 +456,8 @@ export function Island() {
               ))}
               {(unread.length > 1 || moreUnread > 0) && (
                 <li className="island-foot">
-                  {/* Finished rows past the few kept: they are not lost without a word. */}
-                  {moreUnread > 0 && <span className="island-more">+{moreUnread} more finished</span>}
+                  {/* Finished rows past the few on show: reading these brings them up. */}
+                  {moreUnread > 0 && <span className="island-more">+{moreUnread} more</span>}
                   <button
                     type="button"
                     className="island-mark-read"

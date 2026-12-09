@@ -512,18 +512,21 @@ impl AgentSession {
         if opts.origin.is_question_resume() {
             meta.insert("question_resume".into(), json!(true));
         }
-        if opts.origin.is_unattended() {
-            meta.insert(crate::agent::UNATTENDED_META.into(), json!(true));
+        use crate::agent::Unattended;
+        let unattended = if opts.origin.is_unattended() {
+            Some(Unattended::Scheduled)
         } else if opts.origin.is_one_shot() || crate::agent::is_one_shot_run() {
-            meta.insert(crate::agent::UNATTENDED_META.into(), json!(true));
-            meta.insert(crate::agent::UNATTENDED_REASON_META.into(), json!(crate::agent::UNATTENDED_RUN));
+            Some(Unattended::Run)
         } else if goal.is_some() && !appv3_core::runtime_settings::goal_settings().allow_questions {
             // Nobody watches a goal by default: questions and plan reviews refuse.
-            meta.insert(crate::agent::UNATTENDED_META.into(), json!(true));
-            meta.insert(crate::agent::UNATTENDED_REASON_META.into(), json!(crate::agent::UNATTENDED_GOAL));
+            Some(Unattended::Goal)
         } else if !is_lead {
-            meta.insert(crate::agent::UNATTENDED_META.into(), json!(true));
-            meta.insert(crate::agent::UNATTENDED_REASON_META.into(), json!(crate::agent::UNATTENDED_DELEGATE));
+            Some(Unattended::Delegate)
+        } else {
+            None
+        };
+        if let Some(u) = unattended {
+            u.insert_into(&mut meta);
         }
         if opts.origin.is_compaction() {
             meta.insert("force_summarization".into(), json!(true));

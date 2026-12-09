@@ -31,13 +31,67 @@ pub const SUBMIT_MERGED: &str = "Merged into your later plan submission in this 
 /// and `plan` saves without opening a review.
 pub const UNATTENDED_META: &str = "unattended";
 /// Turn metadata key beside [`UNATTENDED_META`]: why nobody is there.
-/// `"goal"` is a goal turn, `"run"` a one-shot `agentd run`; absent is a
-/// scheduled task.
-pub const UNATTENDED_REASON_META: &str = "unattended_reason";
-pub const UNATTENDED_GOAL: &str = "goal";
-pub const UNATTENDED_RUN: &str = "run";
-/// A delegated session: its sender, not a person, reads it.
-pub const UNATTENDED_DELEGATE: &str = "delegate";
+const UNATTENDED_REASON_META: &str = "unattended_reason";
+
+/// Why nobody is there to answer a turn. The run's metadata carries it as
+/// [`UNATTENDED_META`] `true` plus `unattended_reason` (absent for a
+/// scheduled task); [`Self::insert_into`] and [`Self::of`] are the only code
+/// that spells that pair, so a reason never travels without the flag.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Unattended {
+    /// A scheduled task started the turn.
+    Scheduled,
+    /// A one-shot `agentd run`.
+    Run,
+    /// A goal turn, while goals may not ask.
+    Goal,
+    /// A delegated session: its sender, not a person, reads it.
+    Delegate,
+}
+
+impl Unattended {
+    fn reason(self) -> Option<&'static str> {
+        match self {
+            Self::Scheduled => None,
+            Self::Run => Some("run"),
+            Self::Goal => Some("goal"),
+            Self::Delegate => Some("delegate"),
+        }
+    }
+
+    pub(crate) fn insert_into(self, meta: &mut Map<String, Value>) {
+        meta.insert(UNATTENDED_META.into(), Value::Bool(true));
+        if let Some(reason) = self.reason() {
+            meta.insert(UNATTENDED_REASON_META.into(), Value::from(reason));
+        }
+    }
+
+    /// The turn's reason, or `None` when someone is there. An unknown
+    /// reason reads as a scheduled task, the wording that names no one.
+    pub(crate) fn of(meta: &Map<String, Value>) -> Option<Self> {
+        if !meta.get(UNATTENDED_META).and_then(Value::as_bool).unwrap_or(false) {
+            return None;
+        }
+        Some(match meta.get(UNATTENDED_REASON_META).and_then(Value::as_str) {
+            Some("run") => Self::Run,
+            Some("goal") => Self::Goal,
+            Some("delegate") => Self::Delegate,
+            _ => Self::Scheduled,
+        })
+    }
+
+    /// What a tool that waits on a person answers in such a turn.
+    fn refusal(self, tool: &str) -> String {
+        match self {
+            Self::Goal => crate::prompts::s("goal_unattended_refusal").replace("{tool}", tool),
+            Self::Delegate => format!("Error: Tool '{tool}' is unavailable: you work for the agent that sent your task, and the user is not following this session. Decide what you can; if you need a decision, end your turn with the question as your final answer."),
+            Self::Run | Self::Scheduled => {
+                let why = if self == Self::Run { "this is a one-shot run" } else { "a scheduled task started this turn" };
+                format!("Error: Tool '{tool}' is unavailable: {why}, so nobody is there to answer. Decide on your own and explain your choices in your final reply.")
+            }
+        }
+    }
+}
 /// Key of a user message's `extra`: `agentd run` sent it through a running
 /// server, so its turn is unattended as an in-process run's is (see
 /// [`mark_one_shot_run`]).
@@ -69,16 +123,6 @@ fn opens_confirm(call: &ToolCall) -> bool {
     crate::confirm::opens(&call.function.name, &call.function.arguments)
 }
 
-fn unattended_refusal(tool: &str, reason: Option<&str>) -> String {
-    if reason == Some(UNATTENDED_GOAL) {
-        return crate::prompts::s("goal_unattended_refusal").replace("{tool}", tool);
-    }
-    if reason == Some(UNATTENDED_DELEGATE) {
-        return format!("Error: Tool '{tool}' is unavailable: you work for the agent that sent your task, and the user is not following this session. Decide what you can; if you need a decision, end your turn with the question as your final answer.");
-    }
-    let why = if reason == Some(UNATTENDED_RUN) { "this is a one-shot run" } else { "a scheduled task started this turn" };
-    format!("Error: Tool '{tool}' is unavailable: {why}, so nobody is there to answer. Decide on your own and explain your choices in your final reply.")
-}
 /// Hidden notes after a reply hit `max_tokens`, with and without a tool call.
 pub const TRUNCATED_TOOL_CALL_NOTICE: &str = "Error: Your tool call was truncated and could not be executed because you exceeded the maximum output token limit (max_tokens). Retry in smaller steps, for example several smaller `patch` calls instead of one large one.";
 pub const TRUNCATED_REPLY_NOTICE: &str =
@@ -621,7 +665,7 @@ impl Agent {
             // so its card is open while the others work, and the rest last.
             // In a turn nobody is watching, `ask_user` refuses and a
             // submitting `plan` only saves, so they run with the others.
-            let unattended = state.metadata.lock().unwrap().get(UNATTENDED_META).and_then(Value::as_bool).unwrap_or(false);
+            let unattended = Unattended::of(&state.metadata.lock().unwrap()).is_some();
             let (pausing_calls, other_calls): (Vec<ToolCall>, Vec<ToolCall>) = tc_list.iter().cloned().partition(|tc| !unattended && waits_on_a_person(tc));
             let (user_asks, pausing_calls): (Vec<ToolCall>, Vec<ToolCall>) = pausing_calls.into_iter().partition(|tc| tc.function.name == ASK_USER);
             let meta = state.metadata.clone();

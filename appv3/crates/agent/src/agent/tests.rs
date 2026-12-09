@@ -11,6 +11,22 @@ fn merged_question_calls_keep_non_ascii_text_verbatim() {
     assert_eq!(primary.function.arguments, r#"{"questions":[{"question":"Chọn màu?"},{"question":"Größe?"}]}"#);
 }
 
+/// The run metadata keeps its wire shape: `unattended: true`, and a reason
+/// for every kind but a scheduled task's.
+#[test]
+fn unattended_reads_back_what_it_wrote() {
+    for (kind, reason) in [(Unattended::Scheduled, None), (Unattended::Run, Some("run")), (Unattended::Goal, Some("goal")), (Unattended::Delegate, Some("delegate"))] {
+        let mut meta = Map::new();
+        kind.insert_into(&mut meta);
+        assert_eq!(meta.get("unattended"), Some(&Value::Bool(true)));
+        assert_eq!(meta.get("unattended_reason").and_then(Value::as_str), reason);
+        assert_eq!(Unattended::of(&meta), Some(kind));
+    }
+    assert_eq!(Unattended::of(&Map::new()), None);
+    let reason_alone = serde_json::json!({"unattended_reason": "goal"});
+    assert_eq!(Unattended::of(reason_alone.as_object().unwrap()), None, "a reason without the flag is attended");
+}
+
 /// The user presses Stop while the model call is still waiting.
 struct StoppedMidCall {
     stop: Event,

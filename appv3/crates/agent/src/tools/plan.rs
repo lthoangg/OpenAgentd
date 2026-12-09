@@ -78,15 +78,12 @@ fn take_held_submit(ctx: &ToolContext) -> Option<String> {
 /// turn is one: a scheduled task's, a one-shot run's, or a goal turn's own
 /// wording.
 fn unattended_submit(ctx: &ToolContext) -> Option<String> {
-    let meta = ctx.metadata.lock().unwrap();
-    if !meta.get(crate::agent::UNATTENDED_META).and_then(Value::as_bool).unwrap_or(false) {
-        return None;
-    }
-    Some(match meta.get(crate::agent::UNATTENDED_REASON_META).and_then(Value::as_str) {
-        Some(crate::agent::UNATTENDED_GOAL) => crate::prompts::s("goal_unattended_submit").to_string(),
-        Some(crate::agent::UNATTENDED_RUN) => ONE_SHOT_RUN_SUBMIT.to_string(),
-        Some(crate::agent::UNATTENDED_DELEGATE) => "Not submitted for review: you work for the agent that sent your task. Put the plan in your final answer.".to_string(),
-        _ => UNATTENDED_SUBMIT.to_string(),
+    use crate::agent::Unattended;
+    Some(match Unattended::of(&ctx.metadata.lock().unwrap())? {
+        Unattended::Goal => crate::prompts::s("goal_unattended_submit").to_string(),
+        Unattended::Run => ONE_SHOT_RUN_SUBMIT.to_string(),
+        Unattended::Delegate => "Not submitted for review: you work for the agent that sent your task. Put the plan in your final answer.".to_string(),
+        Unattended::Scheduled => UNATTENDED_SUBMIT.to_string(),
     })
 }
 

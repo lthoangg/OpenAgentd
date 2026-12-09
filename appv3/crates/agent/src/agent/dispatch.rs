@@ -1,7 +1,7 @@
 //! Running one tool call: hooks, Plan-mode and unattended refusals, plugin
 //! wrappers, credential masking, OTEL spans, and the nested calls of `script`.
 
-use super::{opens_confirm, round3, unattended_refusal, Agent, ToolRunResult, ASK_USER, SCRIPT, UNATTENDED_META, UNATTENDED_REASON_META};
+use super::{opens_confirm, round3, Agent, ToolRunResult, Unattended, ASK_USER, SCRIPT};
 use crate::hooks::{HookRef, RunContext, SharedMeta, ToolCallScope};
 use crate::interaction_mode::tool_allowed_in_mode;
 use appv3_providers::{ContentBlock, ToolCall};
@@ -134,19 +134,19 @@ impl Agent {
         }
         let live_mask = crate::tool_mask::LiveMask::wrap(&mut scope.output); // stored credentials never leave a call
         let mode = meta.lock().unwrap().get("interaction_mode").and_then(|v| v.as_str()).map(String::from);
-        let unattended = meta.lock().unwrap().get(UNATTENDED_META).and_then(Value::as_bool).unwrap_or(false);
-        let unattended_reason = meta.lock().unwrap().get(UNATTENDED_REASON_META).and_then(Value::as_str).map(String::from);
+        let unattended = Unattended::of(&meta.lock().unwrap());
         let exec = |call: ToolCall| {
             let mut tctx = base.clone();
             tctx.tool_call_id = call.id.clone();
             tctx.output = scope.output.clone();
             let mode = mode.clone();
-            let unattended_reason = unattended_reason.clone();
+            // `plan` handles its own unattended submit (it still saves).
+            let refusal = unattended.filter(|_| call.function.name == ASK_USER || opens_confirm(&call)).map(|u| u.refusal(&call.function.name));
             async move {
+                if let Some(refusal) = refusal {
+                    return Ok((refusal, (None, None)));
+                }
                 match mode {
-                    // `plan` handles its own unattended submit (it still saves).
-                    _ if unattended && call.function.name == ASK_USER => Ok((unattended_refusal(&call.function.name, unattended_reason.as_deref()), (None, None))),
-                    _ if unattended && opens_confirm(&call) => Ok((unattended_refusal(&call.function.name, unattended_reason.as_deref()), (None, None))),
                     Some(m) if !tool_allowed_in_mode(&m, &call.function.name) => Ok((format!("Error: Tool '{}' is unavailable in Plan mode.", call.function.name), (None, None))),
                     _ if call.function.name == SCRIPT => {
                         // The script's nested calls come back through this loop.

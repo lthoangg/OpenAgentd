@@ -31,6 +31,8 @@ confirm and action sheet (DESIGN.md → Rulebook 7, and DESIGN.md → Rulebook 1
   the Computers list and Account → Devices hold their place with row-shaped
   placeholders.
 - Deleting a workspace group: the shared confirm, with Cancel.
+- A link to a chat the server does not have: "Chat not found" in words
+  only, no icon, with Back to Chats (phone) or New chat (desktop).
 - The QR scanner: focus lands on Cancel, Escape cancels it, and focus goes
   back to the button that opened it.
 - Phone: holding ✎ (New session) opens "New session in…" as an action sheet
@@ -49,6 +51,7 @@ confirm and action sheet (DESIGN.md → Rulebook 7, and DESIGN.md → Rulebook 1
 - **Read row:** a turn that read a file, reopened; open the row (it may be
   folded into "1 read" first).
 - **Groups:** Settings → Workspaces → New group, then the row's trash button.
+- **Chat not found:** a link to a deleted chat, `/<session id>`.
 - **QR scanner (phone app only):** Computers (Back from Sessions) → Scan QR code
   under the list.
 - **✎ sheet (phone only):** press and hold ✎ on Sessions.

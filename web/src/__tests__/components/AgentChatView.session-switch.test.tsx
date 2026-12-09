@@ -132,6 +132,8 @@ describe('AgentChatView — switching sessions', () => {
     render(<AgentChatView sessionId="gone" workspace={null} sessionNotFound />)
 
     expect(screen.getByText('Chat not found')).toBeTruthy()
+    // Words only: no icon chip above the title.
+    expect(screen.getByRole('heading', { name: 'Chat not found' }).parentElement?.previousElementSibling).toBeNull()
     expect(screen.getByRole('button', { name: 'New chat' })).toBeTruthy()
     expect(screen.queryByText('No workspace attached')).toBeNull()
   })

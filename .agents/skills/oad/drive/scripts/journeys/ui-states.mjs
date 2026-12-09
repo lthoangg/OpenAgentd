@@ -310,6 +310,20 @@ export default async function uiStates({ page, expect, step, open, phone, run, d
     await expect(page.getByRole("button", { name: "Open the scanner" })).toBeFocused()
   })
 
+  await step("a link to a chat that is gone says Chat not found, with a way back", async () => {
+    // A well-formed id no session has, unique to this run.
+    const hex = Buffer.from(run).toString("hex").padEnd(12, "0").slice(0, 12)
+    await open(`/00000000-0000-7000-8000-${hex}`)
+    await expect(page.getByRole("heading", { name: "Chat not found" })).toBeVisible()
+    await expect(page.getByRole("main").getByRole("button", { name: phone ? "Back to Chats" : "New chat", exact: true })).toBeVisible()
+  })
+
+  await step("its own button, under the words, takes the user back", async () => {
+    const way = page.getByRole("main").getByRole("button", { name: phone ? "Back to Chats" : "New chat", exact: true })
+    await way.click()
+    await expect(page.getByRole("heading", { name: "Chat not found" })).toHaveCount(0)
+  })
+
   if (phone) {
     await step("holding ✎ opens a sheet of folders with a Cancel row", async () => {
       await home()

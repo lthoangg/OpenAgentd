@@ -24,7 +24,6 @@ export function SessionNotFound() {
   const { os } = usePlatform()
   return (
     <EmptyState
-      icon={FolderCode}
       title="Chat not found"
       body="It may have been deleted, or the link is wrong."
       action={

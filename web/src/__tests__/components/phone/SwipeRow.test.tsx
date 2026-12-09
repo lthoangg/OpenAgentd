@@ -8,10 +8,12 @@ let reduced = true
 mock.module('@/hooks/useReducedMotion', () => ({ useReducedMotion: () => reduced }))
 
 const tick = mock(() => undefined)
+const medium = mock(() => undefined)
+const soft = mock(() => undefined)
 mock.module('@/lib/haptics', () => ({
   selectionHapticFeedback: tick,
-  softHapticFeedback: () => undefined,
-  mediumHapticFeedback: () => undefined,
+  softHapticFeedback: soft,
+  mediumHapticFeedback: medium,
   alignmentHapticFeedback: () => undefined,
   outcomeHapticFeedback: () => undefined,
   haptic: () => undefined,
@@ -53,15 +55,16 @@ function slowDrag(el: Element, fromX: number, toX: number, dy = 2) {
 
 interface RowOptions {
   disabled?: boolean
+  fullSwipe?: boolean
   onPin?: () => void
   onHide?: () => void
   onRowClick?: () => void
   name?: string
 }
 
-function row({ disabled, onPin = () => {}, onHide = () => {}, onRowClick = () => {}, name = 'Session' }: RowOptions = {}) {
+function row({ disabled, fullSwipe, onPin = () => {}, onHide = () => {}, onRowClick = () => {}, name = 'Session' }: RowOptions = {}) {
   return (
-    <SwipeRow actions={actionsFor(onPin, onHide)} disabled={disabled}>
+    <SwipeRow actions={actionsFor(onPin, onHide)} disabled={disabled} fullSwipe={fullSwipe}>
       <button type="button" onClick={onRowClick}>{name}</button>
     </SwipeRow>
   )
@@ -84,6 +87,8 @@ function parts(name = 'Session') {
 beforeEach(() => {
   reduced = true
   tick.mockClear()
+  medium.mockClear()
+  soft.mockClear()
 })
 afterEach(() => {
   cleanup()
@@ -408,5 +413,73 @@ describe('SwipeRow', () => {
     // Released at -92px: the spring has not run a frame yet.
     expect(content.style.translate).toBe('-92px 0')
     await waitFor(() => expect(content.style.translate).toBe(`-${WIDTH}px 0`))
+  })
+
+  // Mail's full swipe: past the actions the row keeps following the finger,
+  // and past the commit point (here 144 + 56 = 200px: jsdom lays the row out
+  // 0 wide) the last action fills the gap and a release runs it.
+  describe('full swipe', () => {
+    const actionsBox = (root: Element) => root.querySelector<HTMLElement>('[data-swipe-row-actions]')!
+
+    it('follows the finger past the actions, with no rubber band', () => {
+      render(row({ fullSwipe: true }))
+      const { content } = parts()
+      pointer('pointerDown', rowButton(), 300, 20, 0)
+      pointer('pointerMove', rowButton(), 120, 22, 100)
+      expect(content.style.translate).toBe('-172px 0')
+    })
+
+    it('fills with the last action at the commit point, with one medium tap, and runs it on release', () => {
+      const onPin = mock(() => {})
+      const onHide = mock(() => {})
+      render(row({ fullSwipe: true, onPin, onHide }))
+      const { root } = parts()
+      pointer('pointerDown', rowButton(), 300, 20, 0)
+      pointer('pointerMove', rowButton(), 150, 22, 100)
+      expect(actionsBox(root).hasAttribute('data-full')).toBe(false)
+      expect(medium).toHaveBeenCalledTimes(0)
+      pointer('pointerMove', rowButton(), 60, 22, 200)
+      expect(actionsBox(root).hasAttribute('data-full')).toBe(true)
+      expect(medium).toHaveBeenCalledTimes(1)
+      pointer('pointerMove', rowButton(), 40, 22, 300)
+      expect(medium).toHaveBeenCalledTimes(1)
+      pointer('pointerUp', rowButton(), 40, 22, 400)
+      expect(onHide).toHaveBeenCalledTimes(1)
+      expect(onPin).not.toHaveBeenCalled()
+    })
+
+    it('lets go of the commit with a soft tap when the finger backs off, then rests open', () => {
+      const onHide = mock(() => {})
+      render(row({ fullSwipe: true, onHide }))
+      const { root, content } = parts()
+      pointer('pointerDown', rowButton(), 300, 20, 0)
+      pointer('pointerMove', rowButton(), 60, 22, 100)
+      pointer('pointerMove', rowButton(), 150, 22, 200)
+      expect(soft).toHaveBeenCalledTimes(1)
+      expect(actionsBox(root).hasAttribute('data-full')).toBe(false)
+      pointer('pointerUp', rowButton(), 150, 22, 300)
+      expect(onHide).not.toHaveBeenCalled()
+      expect(content.style.translate).toBe(`-${WIDTH}px 0`)
+    })
+
+    it('cancels the commit when the browser takes the gesture over', () => {
+      const onHide = mock(() => {})
+      render(row({ fullSwipe: true, onHide }))
+      pointer('pointerDown', rowButton(), 300, 20, 0)
+      pointer('pointerMove', rowButton(), 60, 22, 100)
+      pointer('pointerCancel', rowButton(), 60, 22, 200)
+      expect(onHide).not.toHaveBeenCalled()
+      expect(parts().content.style.translate).toBe('')
+    })
+
+    it('springs back shut if the action leaves the row in place (a deletion that asks first)', async () => {
+      reduced = false
+      render(row({ fullSwipe: true }))
+      const { content } = parts()
+      pointer('pointerDown', rowButton(), 300, 20, 0)
+      pointer('pointerMove', rowButton(), 60, 22, 100)
+      pointer('pointerUp', rowButton(), 60, 22, 200)
+      await waitFor(() => expect(content.style.translate).toBe(''), { timeout: 2000 })
+    })
   })
 })

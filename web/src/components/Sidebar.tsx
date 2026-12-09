@@ -76,7 +76,7 @@ import {
   restoreHiddenWorkspace,
 } from './Sidebar/workspace'
 import { SessionSearch } from './Sidebar/SessionSearch'
-import { SessionsNewChatButton, SessionsPageBar, SessionsPageEnd, SessionsPageHeader, SessionsSettingsButton } from './Sidebar/SessionsPage'
+import { SessionsNewChatButton, SessionsPageBar, SessionsPageEnd, SessionsPageHeader, SessionsSearchButton, SessionsSettingsButton } from './Sidebar/SessionsPage'
 import { SidebarPageContext } from './Sidebar/SidebarPageContext'
 import { SidebarScroller } from './Sidebar/SidebarScroller'
 import { useLargeTitleCollapse } from './Sidebar/useLargeTitleCollapse'
@@ -242,6 +242,7 @@ export function Sidebar({
 
   const [error, setError] = useState<string | null>(null)
   const [pendingWorkspace, setPendingWorkspace] = useState<string | null>(null)
+  const [pageSearchShown, setPageSearchShown] = useState(false)
   const openWorkspace = useOpenWorkspaceDialog({
     isTauri,
     isTauriMobile,
@@ -583,8 +584,8 @@ export function Sidebar({
           onOpenServers={onOpenServers}
           actions={(
             <>
+              <SessionsSearchButton onSearch={openSessionSearch} searchRef={searchButtonRef} />
               <SessionsSettingsButton onOpenSettings={() => openSettings()} />
-              <SessionsNewChatButton onNewSession={startSessionFromSidebar} onNewSessionIn={pushPageDraft} newSessionChoices={newSessionChoices} />
             </>
           )}
         />
@@ -651,8 +652,8 @@ export function Sidebar({
       <>
       {/* The sessions scroller: Needs you, Pinned and the sessions (under a
           header that sticks) scroll together. */}
-      <SidebarScroller page={isPage} onRefresh={refreshSessionList} onScroll={onListScroll}>
-      {isPage && <SessionsPageHeader titleRef={titleRef} searchRef={searchButtonRef} onSearch={openSessionSearch} onOpenServers={onOpenServers} />}
+      <SidebarScroller page={isPage} onRefresh={refreshSessionList} onReveal={isPage ? () => setPageSearchShown(true) : undefined} onScroll={onListScroll}>
+      {isPage && <SessionsPageHeader titleRef={titleRef} searchShown={pageSearchShown} onSearch={openSessionSearch} onOpenServers={onOpenServers} />}
       {needsYouSection}
       {isPage && groupBy !== 'status' && (
         <RunningSection
@@ -718,6 +719,7 @@ export function Sidebar({
         setMobileWorkspaceActions={setMobileWorkspaceActions}
         setDesktopWorkspaceActions={setDesktopWorkspaceActions}
         isMobile={isMobile}
+        page={isPage}
         noChats={sessions.isSuccess && !sessions.hasNextPage && workspaceSessions.length === 0}
         mobileLongPressActions={mobileLongPressActions}
         currentSessionId={currentSessionId}
@@ -735,6 +737,7 @@ export function Sidebar({
       )}
       </div>
 
+      {isPage && !searchOpen && <SessionsNewChatButton onNewSession={startSessionFromSidebar} onNewSessionIn={pushPageDraft} newSessionChoices={newSessionChoices} />}
       {isPage ? null : isMobile ? (
         <SidebarFoot layout="drawer" onClose={onMobileClose} onOpenPalette={onOpenPalette} />
       ) : (

@@ -1,15 +1,19 @@
 /**
  * The phone's Chats screen around the chat list (``Sidebar`` with ``page``),
- * redesign 6.1, gallery page 5: a 44px top bar (‹ Computers, Settings and ✎
- * New chat top right), a large title naming the computer and a search field
- * that scroll with the list, and the list's end: Automations and Usage. No
- * bottom toolbar. The list itself (Needs you, Pinned, the workspaces) is the
- * sidebar's own. It is the middle level of the phone's stack: Computers ›
- * Chats › Chat › Canvas.
+ * redesign 6.1 and the phone ergonomics pass (mockups/mobile.html, 1 option
+ * 2): a 44px top bar (‹ Computers; Search and Settings top right), a large
+ * title naming the computer that scrolls with the list, a search field that
+ * waits under the title until a pull asks for it (as iOS's Mail hides it),
+ * the list's end (Automations and Usage), and a round New chat floating at
+ * the bottom right, under the thumb. The list itself (Needs you, Pinned, the
+ * workspaces) is the sidebar's own. It is the middle level of the phone's
+ * stack: Computers › Chats › Chat › Canvas.
  */
 import { useRef, useState, type ReactNode, type Ref } from 'react'
 import { ChevronRight, Search, Settings, SquarePen } from 'lucide-react'
 import { ActionSheet } from '@/components/ui/action-sheet'
+import { Button } from '@/components/ui/button'
+import { Collapsible } from '@/components/ui/collapsible'
 import { StatusDot, reachabilityLabel, type Reachability } from '@/components/ui/status-dot'
 import { HealthDot } from '@/components/HealthDot'
 import { PhoneBarButton, PhoneLargeTitle, PhoneNavBar } from '@/components/phone/PhoneNavBar'
@@ -39,7 +43,7 @@ function useComputerTitle(): { name: string; state: Reachability } {
 
 /**
  * The top bar: ‹ Computers on the left (the server chip when there is no
- * Computers screen to go back to), Settings and ✎ on the right, and a small
+ * Computers screen to go back to), Search and Settings on the right, and a small
  * centred title that shows once the large one has scrolled away (a
  * `PhoneNavBar` with `largeTitle`, as Computers has).
  */
@@ -50,7 +54,7 @@ export function SessionsPageBar({
 }: {
   barRef: Ref<HTMLElement>
   onOpenServers?: () => void
-  /** Settings and ✎ New chat. */
+  /** Search and Settings. */
   actions?: ReactNode
 }) {
   const { name } = useComputerTitle()
@@ -88,19 +92,19 @@ function SessionsServerLine({ onOpenServers }: { onOpenServers: () => void }) {
 
 /**
  * The large title (the computer's name), whether it answers, and the search
- * field under them, at the top of the scroller. The field only looks like
- * one: a tap opens ``SessionSearch``, which has the real input. It is a
- * plain button, sized from the phone's control step like the real field
- * (``SearchBar filled``).
+ * field under them once a pull has revealed it (``searchShown``), at the top
+ * of the scroller. The field only looks like one: a tap opens
+ * ``SessionSearch``, which has the real input. It is a plain button, sized
+ * from the phone's control step like the real field (``SearchBar filled``).
  */
 export function SessionsPageHeader({
   titleRef,
-  searchRef,
+  searchShown,
   onSearch,
   onOpenServers,
 }: {
   titleRef: Ref<HTMLHeadingElement>
-  searchRef: Ref<HTMLButtonElement>
+  searchShown: boolean
   onSearch: () => void
   onOpenServers?: () => void
 }) {
@@ -109,17 +113,22 @@ export function SessionsPageHeader({
     <div data-sessions-page-header="" className="pb-2">
       <PhoneLargeTitle titleRef={titleRef}>{name}</PhoneLargeTitle>
       {onOpenServers && <SessionsServerLine onOpenServers={onOpenServers} />}
-      <div className="px-4">
-      <button
-        ref={searchRef}
-        type="button"
-        onClick={onSearch}
-        className="flex h-(--phone-control) w-full items-center gap-1.5 rounded-control bg-(--bg-key) px-2.5 text-left text-xs text-(--color-text-muted) transition-colors hover:bg-(--color-fill-key-hover)"
-      >
-        <Search size={16} aria-hidden="true" className="shrink-0" />
-        <span className="min-w-0 truncate">Search chats</span>
-      </button>
-      </div>
+      <Collapsible open={searchShown}>
+        <div className="px-4">
+          <button
+            type="button"
+            data-sessions-search-field=""
+            // The bar's Search names it already; this is the same way in.
+            aria-hidden="true"
+            tabIndex={-1}
+            onClick={onSearch}
+            className="flex h-(--phone-control) w-full items-center gap-1.5 rounded-control bg-(--bg-key) px-2.5 text-left text-xs text-(--color-text-muted) transition-colors hover:bg-(--color-fill-key-hover)"
+          >
+            <Search size={16} aria-hidden="true" className="shrink-0" />
+            <span className="min-w-0 truncate">Search chats</span>
+          </button>
+        </div>
+      </Collapsible>
     </div>
   )
 }
@@ -165,7 +174,8 @@ export function SessionsPageEnd({ onOpenScheduler, onOpenUsage }: { onOpenSchedu
   const week = useObservabilitySummaryQuery(7, {}).data
   const usageLine = week ? `${formatSpend(week.totals.estimated_cost_usd ?? 0)} this week` : 'Spend, turns and speed'
   return (
-    <section aria-label={`On ${computerMidSentence(name)}`} data-sessions-page-end="" className="mx-1.5 mt-4 mb-6">
+    // ``mb-20``: room under the last row for the floating New chat (52px and its margin).
+    <section aria-label={`On ${computerMidSentence(name)}`} data-sessions-page-end="" className="mx-1.5 mt-4 mb-20">
       {/* The label lines up with the list's headings above it (Workspaces). */}
       <h2 className="truncate pl-1.5 pb-1 text-xs font-semibold text-(--color-text-muted)">On {computerMidSentence(name)}</h2>
       <div className="divide-y divide-(--color-border-subtle) overflow-hidden rounded-surface bg-(--bg-card)">
@@ -185,9 +195,13 @@ export interface NewSessionChoice {
 }
 
 /**
- * ✎ New chat, top right. Holding it opens "New chat in…", an action sheet
- * of the workspaces (DESIGN.md → Menus are action sheets): tap one to start
- * there, or Cancel. A tap, a mouse and a keyboard work as a plain button.
+ * New chat: a round 52px button floating over the list's bottom right, under
+ * the thumb, out of the scroller so it stays put while the list moves.
+ * Holding it opens "New chat in…", an action sheet of the workspaces
+ * (DESIGN.md → Menus are action sheets): tap one to start there, or Cancel.
+ * A tap, a mouse and a keyboard work as a plain button.
+ * The Sidebar hides it while searching, so it never rides up on the soft
+ * keyboard.
  */
 export function SessionsNewChatButton({
   onNewSession,
@@ -220,19 +234,26 @@ export function SessionsNewChatButton({
     },
   })
   return (
-    <div {...newSlide.handlers} data-sessions-new-area="" className="relative touch-none select-none [-webkit-touch-callout:none]">
-      <PhoneBarButton
+    <div data-sessions-new-float="" className="pointer-events-none absolute right-4 bottom-0 z-10 pb-safe">
+    <div {...newSlide.handlers} data-sessions-new-area="" className="pointer-events-auto relative mb-2 touch-none select-none [-webkit-touch-callout:none]">
+      <Button
+        type="button"
+        variant="primary"
+        size="icon"
         onClick={onNewSession}
-        label="New chat"
+        aria-label="New chat"
         aria-haspopup={canPickWorkspace ? 'dialog' : undefined}
         aria-expanded={canPickWorkspace ? pickerOpen : undefined}
         data-sessions-new=""
         data-slide-id="new"
-        // A finger on ✎ dims it, as every bar button; the hold that opens the sheet lets it go.
+        // A finger on it presses it in; the hold that opens the sheet lets it go.
         data-pressed={!pickerOpen && newSlide.active === 'new' ? '' : undefined}
+        // Round and 52px: ``!`` beats the icon size's square.
+        className="size-13! min-h-13! min-w-13! rounded-full! shadow-(--shadow-depth) transition-[scale,background-color,color] duration-(--motion-fast) ease-(--ease-out) data-pressed:scale-[0.92]"
       >
-        <SquarePen aria-hidden="true" />
-      </PhoneBarButton>
+        <SquarePen className="size-5" aria-hidden="true" />
+      </Button>
+    </div>
       <ActionSheet
         open={pickerOpen}
         onClose={() => setPickerOpen(false)}
@@ -249,7 +270,16 @@ export function SessionsNewChatButton({
   )
 }
 
-/** Settings, top right beside ✎. */
+/** Search, top right before Settings: opens the search in place, and takes focus back when it closes. */
+export function SessionsSearchButton({ onSearch, searchRef }: { onSearch: () => void; searchRef: Ref<HTMLButtonElement> }) {
+  return (
+    <PhoneBarButton ref={searchRef} onClick={onSearch} label="Search chats">
+      <Search aria-hidden="true" />
+    </PhoneBarButton>
+  )
+}
+
+/** Settings, top right. */
 export function SessionsSettingsButton({ onOpenSettings }: { onOpenSettings: () => void }) {
   return (
     <PhoneBarButton onClick={onOpenSettings} label="Settings">

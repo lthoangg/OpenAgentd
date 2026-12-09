@@ -100,7 +100,8 @@ function menuBelow(button: HTMLElement): MenuPoint {
 
 /**
  * A row on the phone's Sessions screen swipes left to Pin and Delete; any
- * other row (the drawer, desktop, a subagent) is drawn as it is.
+ * other row (the drawer, desktop, a subagent) is drawn as it is. A full
+ * swipe deletes, as Mail's does.
  */
 function SwipeActions({
   actions,
@@ -113,7 +114,7 @@ function SwipeActions({
 }) {
   if (!actions) return <>{children}</>
   return (
-    <SwipeRow actions={actions} disabled={disabled} className="rounded-control">
+    <SwipeRow actions={actions} disabled={disabled} fullSwipe className="rounded-control">
       {children}
     </SwipeRow>
   )

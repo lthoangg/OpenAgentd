@@ -24,6 +24,11 @@
  * returns at once would otherwise flash the spinner for a frame, which reads
  * as nothing happening. Then the spring carries it back to 0. A rejected
  * refresh still stops the spinner (reporting the error is the caller's job).
+ *
+ * ``onReveal``: a pull of at least ``REVEAL`` px, refreshing or not, also
+ * reports itself on release, so a screen can show what waits above its list
+ * (the Chats screen's search field, as iOS's Mail hides it under the title):
+ * a short pull only reveals, a long one reveals and refreshes.
  */
 import { Loader2 } from 'lucide-react'
 import {
@@ -47,12 +52,16 @@ export interface PullToRefreshProps extends Omit<ComponentPropsWithRef<'div'>, '
   children: ReactNode
   /** No pull at all (a sheet is open over the list). A refresh under way finishes. */
   disabled?: boolean
+  /** Released after a pull of at least ``REVEAL`` px (a refresh included). */
+  onReveal?: () => void
 }
 
 /** The finger moves this much for each px the content follows. */
 const RESISTANCE = 0.5
 /** px of pull (not of finger travel) that commits a refresh on release. */
 const THRESHOLD = 64
+/** px of pull that ``onReveal`` asks for: past a nudge, well short of a refresh. */
+const REVEAL = 24
 /** px the content rests at while refreshing: the indicator's own height. */
 const HOLD = 44
 /** A refresh shows its spinner at least this long, so a fast one is still seen. */
@@ -89,7 +98,7 @@ function paint(content: HTMLElement | null, indicator: HTMLElement | null, spinn
   if (spinner) spinner.style.rotate = `${(p / THRESHOLD) * TURN_DEG}deg`
 }
 
-export function PullToRefresh({ onRefresh, children, disabled = false, className, ref, ...props }: PullToRefreshProps) {
+export function PullToRefresh({ onRefresh, onReveal, children, disabled = false, className, ref, ...props }: PullToRefreshProps) {
   const reduced = useReducedMotion()
   const scrollerRef = useRef<HTMLDivElement | null>(null)
   const contentRef = useRef<HTMLDivElement>(null)
@@ -100,9 +109,11 @@ export function PullToRefresh({ onRefresh, children, disabled = false, className
   // Read by the touch listeners, which outlive a render.
   const refreshingRef = useRef(false)
   const onRefreshRef = useRef(onRefresh)
+  const onRevealRef = useRef(onReveal)
   const disabledRef = useRef(disabled)
   const mountedRef = useRef(false)
   onRefreshRef.current = onRefresh
+  onRevealRef.current = onReveal
   disabledRef.current = disabled
 
   const [spring] = useState(
@@ -213,6 +224,7 @@ export function PullToRefresh({ onRefresh, children, disabled = false, className
       const g = gesture
       gesture = null
       if (!g?.engaged) return
+      if (spring.value >= REVEAL) onRevealRef.current?.()
       if (spring.value >= THRESHOLD) startRefresh()
       else spring.settle(0)
     }

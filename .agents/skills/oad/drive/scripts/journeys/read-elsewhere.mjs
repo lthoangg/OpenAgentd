@@ -2,7 +2,7 @@
 // account, another browser) loses its Done mark here too: the server
 // announces each seen report as `session_seen` on the global stream.
 // Feature notes: ../../features/notify-seen.md
-export default async function readElsewhere({ page, expect, step, seedSession, open, api, run }) {
+export default async function readElsewhere({ page, expect, step, seedSession, open, api, run, phone }) {
   const title = `Read elsewhere ${run}`
   const id = await seedSession(title)
   const list = page.getByRole("complementary").first()
@@ -10,6 +10,8 @@ export default async function readElsewhere({ page, expect, step, seedSession, o
   const unreadMark = () => list.getByRole("img", { name: "Unread chat" })
   /** The demo group, expanded; it may already be. */
   const showDemo = async () => {
+    // A phone's Chats lists demo as a group heading over its latest chats, with nothing to fold.
+    if (phone) return list.getByRole("button", { name: "Actions for demo", exact: true }).waitFor()
     const expand = list.getByRole("button", { name: "Expand workspace demo" })
     await expand.or(list.getByRole("button", { name: "Collapse workspace demo" })).first().waitFor()
     if (await expand.isVisible()) await expand.click()

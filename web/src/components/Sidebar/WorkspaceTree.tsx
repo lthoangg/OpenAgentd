@@ -6,6 +6,11 @@
  * folds, the name opens its latest session, the worktree chip picks a
  * checkout, + and ⋯ act on it) over the sessions of its checkouts. Also the
  * tree's load error, empty state, loading rows and workspace-group filter.
+ *
+ * On the phone's Chats screen (``page``) a workspace is a group instead, as
+ * iOS lists group: its name as a small heading (a tap or a hold opens its
+ * actions sheet), the worktree chip beside it, and its latest three chats in
+ * a card under it, then "Show all N". Nothing folds there.
  */
 import type { Dispatch, SetStateAction } from 'react'
 import type { ReactNode } from 'react'
@@ -42,6 +47,8 @@ const SKELETON_WORKSPACES: ReadonlyArray<{ name: string; sessions: readonly stri
   { name: 'w-2/5', sessions: ['w-3/4', 'w-1/2', 'w-2/3'] },
   { name: 'w-1/3', sessions: ['w-3/5', 'w-1/2'] },
 ]
+/** The phone's Chats: chats a workspace group shows before "Show all N". */
+const PAGE_GROUP_CHATS = 3
 
 export function WorkspaceTree({
   tree,
@@ -63,6 +70,7 @@ export function WorkspaceTree({
   setMobileWorkspaceActions,
   setDesktopWorkspaceActions,
   isMobile,
+  page = false,
   noChats,
   mobileLongPressActions,
   currentSessionId,
@@ -95,6 +103,8 @@ export function WorkspaceTree({
   setMobileWorkspaceActions: Dispatch<SetStateAction<(WorkspaceMenuTarget & { kind: 'main' | 'chat' }) | null>>
   setDesktopWorkspaceActions: Dispatch<SetStateAction<(WorkspaceMenuTarget & { x: number; y: number }) | null>>
   isMobile: boolean
+  /** The phone's Chats screen: workspaces as groups (see the module comment). */
+  page?: boolean
   /** The server has no chats at all (its whole session list loaded empty). */
   noChats: boolean
   mobileLongPressActions: boolean
@@ -205,6 +215,87 @@ export function WorkspaceTree({
         const worktreeChipHint = checkouts.selected
           ? `Showing ${selectedWorktree?.name ?? 'the workspace'} only · change worktree`
           : `Showing the workspace and ${checkoutCountLabel(worktrees).replace(' · ', ' and ')}`
+        const openActions = () => setMobileWorkspaceActions({ path, sessionPath: sessionTarget, kind: sourceIsChat ? 'chat' : 'main' })
+        const worktreeChip = worktrees.length > 0 && (
+          <CountChip
+            icon={GitBranch}
+            count={worktrees.length}
+            active={Boolean(checkouts.selected)}
+            mark={worktreeIsRemoving ? <Loader2 size={12} className="shrink-0 animate-spin" aria-hidden="true" /> : undefined}
+            onClick={(event) => {
+              const rect = event.currentTarget.getBoundingClientRect()
+              setCheckoutMenu({ repo: path, x: rect.left, y: rect.bottom + 4 })
+            }}
+            aria-haspopup="menu"
+            aria-expanded={checkoutMenuRepo === path}
+            aria-label={checkoutCountLabel(worktrees)}
+            aria-description={`${sourceLabel}: ${worktreeChipHint}`}
+          />
+        )
+
+        if (page) {
+          return (
+            <div key={path} className="relative mt-1" data-sidebar-workspace-group="" data-hide-when-empty="">
+              {/* The group's heading: the name is the way to its actions
+                  (New chat here, worktrees, Hide), a tap or a hold, as rows
+                  on a phone have no ⋯. Lined up with the other headings. */}
+              <div className="flex h-(--spacing-list-row) items-center gap-1 pr-3">
+                <h3 className="flex h-full min-w-0 flex-1">
+                  <LongPressButton
+                    enabled
+                    onLongPress={openActions}
+                    type="button"
+                    data-sidebar-workspace=""
+                    onClick={openActions}
+                    aria-haspopup="dialog"
+                    aria-label={`Actions for ${sourceLabel}`}
+                    className="flex h-full min-w-0 flex-1 items-center gap-1.5 rounded-control pl-3 text-left text-xs font-semibold text-(--color-text-muted) transition-colors active:text-(--color-text)"
+                  >
+                    <span className="truncate">{sourceLabel}</span>
+                    {sourceMissing && <MissingBadge />}
+                    <WorkspaceGroupDots groups={sourceGroups} />
+                    {(sourceWaitingCount > 0 || sourceHasRunningSession) && (
+                      <span data-workspace-status="" className="flex shrink-0 items-center gap-1 pl-1 text-meta font-normal tabular-nums">
+                        <SessionStatusMark
+                          status={sourceWaitingCount > 0 ? 'needs_input' : 'running'}
+                          label={sourceWaitingCount > 0 ? `${sourceWaitingCount} waiting for you` : `${sourceRunningSessions.length} running`}
+                        />
+                        <span aria-hidden="true">{sourceWaitingCount > 0 ? sourceWaitingCount : sourceRunningSessions.length}</span>
+                      </span>
+                    )}
+                    {sourceIsPending && <Loader2 size={12} className="shrink-0 animate-spin" aria-hidden="true" />}
+                  </LongPressButton>
+                </h3>
+                {worktreeChip}
+              </div>
+              {/* The card shares the list end's inset (``mx-1.5``). */}
+              <div data-workspace-card="" className="mx-1.5 overflow-hidden rounded-surface bg-(--bg-card) p-0.5">
+                {checkouts.selected && (
+                  <FilterStrip
+                    name={selectedWorktree?.name ?? 'Main workspace'}
+                    showAllLabel={`Show all worktrees in ${sourceLabel}`}
+                    onShowAll={() => selectCheckout(path, null)}
+                  />
+                )}
+                <WorkspaceSessionList
+                  path={checkouts.listPaths[0]}
+                  paths={checkouts.listPaths}
+                  checkoutNames={checkouts.selected ? undefined : checkouts.worktreeNames}
+                  currentSessionId={currentSessionId}
+                  runningSessions={sourceRunningSessions}
+                  limit={PAGE_GROUP_CHATS}
+                  label={sourceLabel}
+                  showDetails={showDetails}
+                  draftActive={draftWorkspace !== null && checkouts.listPaths.includes(draftWorkspace)}
+                  mobileLongPressActions={mobileLongPressActions}
+                  editingSessionId={editingSessionId}
+                  className="space-y-px"
+                  {...sessionRowHandlers}
+                />
+              </div>
+            </div>
+          )
+        }
 
         return (
           <div key={path} className="relative" data-sidebar-workspace-group="" data-hide-when-empty={isMobile ? '' : undefined}>
@@ -296,22 +387,7 @@ export function WorkspaceTree({
                 // as a row atop the list.
                 <Tooltip>
                   <TooltipTrigger
-                    render={
-                      <CountChip
-                        icon={GitBranch}
-                        count={worktrees.length}
-                        active={Boolean(checkouts.selected)}
-                        mark={worktreeIsRemoving ? <Loader2 size={12} className="shrink-0 animate-spin" aria-hidden="true" /> : undefined}
-                        onClick={(event) => {
-                          const rect = event.currentTarget.getBoundingClientRect()
-                          setCheckoutMenu({ repo: path, x: rect.left, y: rect.bottom + 4 })
-                        }}
-                        aria-haspopup="menu"
-                        aria-expanded={checkoutMenuRepo === path}
-                        aria-label={checkoutCountLabel(worktrees)}
-                        aria-description={`${sourceLabel}: ${worktreeChipHint}`}
-                      />
-                    }
+                    render={worktreeChip || undefined}
                   />
                   <TooltipContent>{worktreeChipHint}</TooltipContent>
                 </Tooltip>

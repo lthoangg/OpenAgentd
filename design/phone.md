@@ -68,24 +68,34 @@ Back at a time.
   the computer in use is renamed. A key shows on a row only for a device
   the app has never been on, and after a name while two share it; it always
   shows in full where a device is approved or removed.
-- **Sessions** (`/sessions`, the sidebar's `page` mode) is the first screen
-  the app opens on: ‹ Computers in the bar, a 28px
-  **Sessions** title (`text-large-title`) that hands over to the bar's small
-  title as it scrolls away, the computer's dot and name under it (a tap goes
-  to Computers too), a search field, then Needs you, Running, Pinned and the
-  workspaces (Running is the phone page's own section; the desktop sidebar
-  keeps only Needs you). Pull down to refresh. Swipe a row left for Pin and Delete
-  (Pin is neutral, only Delete is red; Delete confirms); a long press
-  opens its menu, so rows have no ⋯ here. The toolbar floats over the end
-  of the list, as iOS 26's does, on a fade of the page: a pill of icon
-  buttons on the left (Settings, Scheduled, Usage, and the theme, showing
-  the current choice; a tap moves System → Light → Dark) and the round
-  primary ✎ New session on the right, under the thumb. They are actions,
-  not tabs, so there are no captions; each is named for assistive tech. It
-  steps aside while searching, so it never rides up on the soft keyboard.
-  ✎ taps a soft haptic and pushes a draft that is already built; held, it
-  opens **New session in…**, an action sheet of Chat and the recent
-  workspaces (the current one last).
+- **Chats** (`/sessions`, the sidebar's `page` mode, `Sidebar/SessionsPage`)
+  is the first screen the app opens on: ‹ Computers in the bar with
+  **Search** and **Settings** at its right, a 28px title naming the computer
+  (`text-large-title`) that hands over to the bar's small title as it
+  scrolls away, the computer's dot and state under it (a tap goes to
+  Computers too), then Needs you, Running, Pinned and the workspaces
+  (Running is the phone page's own section; the desktop sidebar keeps only
+  Needs you), and at the end **On <computer>**: Automations and Usage.
+  Each workspace is a group, not a fold: its name as a small heading (a tap
+  or a hold opens its action sheet: New chat there, worktrees, Hide), the
+  worktree chip beside it, and its three latest chats in a card, then
+  **Show all N** (and **Show fewer**). Every card on the screen has the
+  same 6px inset. Empty workspaces are hidden.
+  **Pull down**: a pull of 24px or more reveals the search field under the
+  title, as iOS's Mail keeps it there; a pull past 64px refreshes as well,
+  so one gesture never means two different things at one distance.
+  **Swipe a row left** for Pin and Delete (Pin is neutral, only Delete is
+  red). A **full swipe**, as Mail's, follows the finger past the actions
+  with no rubber band; past 60% of the row Delete grows over Pin with a
+  medium tap (backing off gives a soft one) and letting go deletes. Delete
+  asks nothing either way: the row leaves with a "Chat deleted" toast and
+  Undo. A long press opens a row's menu, so rows have no ⋯ here.
+  **New chat** is a round 52px primary button floating at the bottom right,
+  under the thumb, over the list (the list's end leaves room for it). It
+  taps a soft haptic and pushes a draft that is already built; held, it
+  opens **New chat in…**, an action sheet of Chat and the recent
+  workspaces (the current one last). It steps aside while searching, so it
+  never rides up on the soft keyboard.
   **Search** happens in place: the field moves under the bar with a
   **Cancel** beside it, and the list gives way to results under the field.
   Before anything is typed it shows **Recently opened** (the latest eight
@@ -220,8 +230,8 @@ in `.agents/plans/phone-ux-sweep-one-design-system-end-to-end-a0dfe956/mockups/`
   draft. With no server and nothing on screen, the chat shows "Can't reach
   the server" with **Retry**, not a spinner.
 - **Feedback.** Haptics come from the gesture (`lib/haptics.ts`): soft for
-  a push, a send, a copy or a QR code read; medium for a long press, Stop or
-  a destructive confirm; a tick for an arriving question; the success
+  a push, a send, a copy or a QR code read; medium for a long press, Stop,
+  a destructive confirm or a full swipe reaching its commit point; a tick for an arriving question; the success
   outcome when a device is added and the error outcome for a refused
   action. A destructive action offers Undo or confirms. A copy from a menu
   also says "Copied" (`lib/copy-text.ts`), since the menu is gone by then.

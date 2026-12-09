@@ -86,6 +86,24 @@ function pullAndRelease(finger = PAST) {
 }
 
 describe('PullToRefresh', () => {
+  // The Chats screen's hidden search field: a short pull reveals it only, a
+  // long one reveals it and refreshes, a nudge does neither.
+  it('reports a pull of 24px or more on release through onReveal, refreshing only past the threshold', () => {
+    const onRefresh = mock(() => Promise.resolve())
+    const onReveal = mock(() => {})
+    render(view({ onRefresh, onReveal }))
+    // (40 - 8) * 0.5 = 16px: a nudge.
+    pullAndRelease(40)
+    expect(onReveal).not.toHaveBeenCalled()
+    // (68 - 8) * 0.5 = 30px: reveal, no refresh.
+    pullAndRelease(68)
+    expect(onReveal).toHaveBeenCalledTimes(1)
+    expect(onRefresh).not.toHaveBeenCalled()
+    pullAndRelease()
+    expect(onReveal).toHaveBeenCalledTimes(2)
+    expect(onRefresh).toHaveBeenCalledTimes(1)
+  })
+
   it('refreshes when released past the threshold, showing the status until it settles', async () => {
     timers = useFakeTimers()
     const refresh = deferred()

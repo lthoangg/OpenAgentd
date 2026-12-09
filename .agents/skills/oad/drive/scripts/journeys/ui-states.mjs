@@ -45,6 +45,13 @@ export default async function uiStates({ page, expect, step, open, phone, run, d
     await page.route(/\/agent\/sessions\?/, down)
     await open("/")
     const list = page.getByRole("complementary").first()
+    if (phone) {
+      // A phone's Chats has no workspace row that opens its last chat: the
+      // group's own list says it could not load (WorkspaceSessionList).
+      await expect(list.getByText("Couldn't load chats.").first()).toBeVisible({ timeout: 20_000 })
+      await page.unroute(/\/agent\/sessions\?/)
+      return
+    }
     await list.getByRole("button", { name: "Open workspace demo", exact: true }).click()
     const toast = page.getByText("Couldn't open the last chat")
     await expect(toast).toBeInViewport({ timeout: 20_000 })
@@ -208,7 +215,8 @@ export default async function uiStates({ page, expect, step, open, phone, run, d
   })
 
   await step("then the conversation lands where the outline was", async () => {
-    await expect(page.getByText(`Outline for ${run}`).first()).toBeVisible({ timeout: 15_000 })
+    // In the transcript: a phone's Chats, under the pushed chat, lists the row by that name too.
+    await expect(page.getByLabel("Transcript").getByText(`Outline for ${run}`).first()).toBeVisible({ timeout: 15_000 })
     await expect(page.getByRole("status", { name: /^(Opening chat…|Loading conversation)$/ })).toHaveCount(0)
     // Released only now: unroute waits for the held requests, and the photo
     // of the step before must show the screen while they are held.
@@ -225,7 +233,7 @@ export default async function uiStates({ page, expect, step, open, phone, run, d
   })
 
   await step("then the workspaces", async () => {
-    await expect(page.getByRole("button", { name: "Open workspace demo", exact: true })).toBeVisible({ timeout: 15_000 })
+    await expect(page.getByRole("button", { name: phone ? "Actions for demo" : "Open workspace demo", exact: true })).toBeVisible({ timeout: 15_000 })
     await expect(page.getByRole("status", { name: "Loading workspaces" })).toHaveCount(0)
     await page.unroute("**/agent/workspace/tree")
   })

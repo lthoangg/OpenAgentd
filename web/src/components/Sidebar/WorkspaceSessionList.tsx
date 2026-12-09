@@ -1,5 +1,5 @@
 import type React from 'react'
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { MessageCircle } from 'lucide-react'
 import { useWorkspaceSessionsQuery } from '@/queries/useSessionsQuery'
@@ -36,6 +36,8 @@ export function WorkspaceSessionList({
   draftActive = false,
   mobileLongPressActions = false,
   className = 'space-y-px py-0.5',
+  limit,
+  label,
   onSessionSelect,
   onSessionDelete,
   onSessionEdit,
@@ -63,6 +65,13 @@ export function WorkspaceSessionList({
   draftActive?: boolean
   mobileLongPressActions?: boolean
   className?: string
+  /**
+   * The phone's Chats: show only the latest ``limit`` chats, then a "Show all
+   * N" row that unfolds the rest (and "Show fewer" back).
+   */
+  limit?: number
+  /** The workspace's name, for the Show all row's accessible name. */
+  label?: string
   onSessionSelect: (session: SessionResponse, workspacePath: string, event?: React.MouseEvent) => void
   onSessionDelete: SessionDeleteHandler
   onSessionEdit: (session: SessionResponse) => void
@@ -121,6 +130,14 @@ export function WorkspaceSessionList({
   const listRef = useRef<HTMLDivElement>(null)
   useFlipReorder(listRef)
 
+  // The page's short list: the latest few, and how many there are in all
+  // (the loaded rows plus what the server counted past them).
+  const [showAll, setShowAll] = useState(false)
+  const remaining = sessions.data?.pages.at(-1)?.remaining
+  const total = typeof remaining === 'number' ? rows.length + remaining : hasNextPage ? null : rows.length
+  const limited = limit !== undefined && !showAll
+  const hasMore = limit !== undefined && (rows.length > limit || hasNextPage === true)
+
   return (
     <div ref={listRef} className={className ? `relative ${className}` : 'relative'}>
       {draftActive && <DraftSessionRow />}
@@ -135,11 +152,11 @@ export function WorkspaceSessionList({
           <EmptyState compact icon={MessageCircle} title="No chats yet" className="px-1.5 py-1" />
         </div>
       )}
-      {rows.map((session) => {
+      {rows.map((session, index) => {
         const isCurrent = session.id === currentSessionId
         const workspace = session.workspace || path
         return (
-          <Collapsible key={session.id} open={!collapsed || workingIds.has(session.id)}>
+          <Collapsible key={session.id} open={(!collapsed || workingIds.has(session.id)) && (!limited || index < limit)}>
           <SessionRow
             session={session}
             isCurrent={isCurrent}
@@ -154,9 +171,22 @@ export function WorkspaceSessionList({
           </Collapsible>
         )
       })}
-      <Collapsible open={!collapsed && hasNextPage === true} motion="input">
+      <Collapsible open={!collapsed && !limited && hasNextPage === true} motion="input">
         <ShowMoreRow loading={isFetchingNextPage} count={nextPageCount(sessions.data, WORKSPACE_SESSION_PAGE_SIZE)} onLoadMore={() => { void fetchNextPage() }} />
       </Collapsible>
+      {!collapsed && hasMore && (
+        <button
+          type="button"
+          data-workspace-show-all=""
+          onClick={() => setShowAll(!showAll)}
+          aria-label={showAll ? `Show fewer chats in ${label ?? path}` : `Show all${total !== null ? ` ${total}` : ''} chats in ${label ?? path}`}
+          className="flex h-(--spacing-list-row) w-full items-center gap-1.5 rounded-control px-1.5 text-left text-meta text-(--color-text-muted) transition-colors active:bg-(--bg-key)"
+        >
+          {/* The status-mark slot, so the words line up with the titles. */}
+          <span className="flex size-3 shrink-0 items-center justify-center" aria-hidden="true" />
+          {showAll ? 'Show fewer' : `Show all${total !== null ? ` ${total}` : ''}`}
+        </button>
+      )}
     </div>
   )
 }

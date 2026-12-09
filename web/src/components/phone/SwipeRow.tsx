@@ -30,6 +30,14 @@
  * The revealed buttons are for sighted touch users. While shut they are
  * ``aria-hidden`` and out of the tab order; keyboard and screen-reader users
  * reach the same actions through the row's own menu.
+ *
+ * ``fullSwipe`` (Mail's full swipe): past the actions the row keeps
+ * following the finger instead of rubber-banding, and past the commit point
+ * (60% of the row, at least 56px beyond the actions) the last action grows
+ * over the others to fill the gap, with a medium tap; backing off gives a
+ * soft one. A release past it runs that action at once, as tapping it would
+ * (so a deletion that asks first still asks), and the row slides on out;
+ * if the row is still there a moment later, it springs back shut.
  */
 import type { LucideIcon } from 'lucide-react'
 import {
@@ -44,7 +52,7 @@ import {
 
 import { useReducedMotion } from '@/hooks/useReducedMotion'
 import { SpringValue } from '@/lib/drawer-motion'
-import { selectionHapticFeedback } from '@/lib/haptics'
+import { mediumHapticFeedback, selectionHapticFeedback, softHapticFeedback } from '@/lib/haptics'
 import { cn } from '@/lib/utils'
 
 export type SwipeActionTone = 'neutral' | 'accent' | 'destructive'
@@ -63,6 +71,8 @@ export interface SwipeRowProps {
   actions: SwipeAction[]
   /** No swipe at all, and a revealed row shuts (a sheet is open over the list). */
   disabled?: boolean
+  /** A long swipe runs the last action on release (see the module comment). */
+  fullSwipe?: boolean
   /** The row itself. Its own clicks still work while the row is shut. */
   children: ReactNode
   className?: string
@@ -80,6 +90,12 @@ const FLING_VELOCITY = 0.5
 const RUBBER_BAND = 0.3
 /** A finger that rested this long before lifting has no release speed to carry. */
 const VELOCITY_STALE_MS = 80
+/** Full swipe: the commit point is this share of the row's width… */
+const FULL_SWIPE_SHARE = 0.6
+/** …and at least this many px beyond the actions. */
+const FULL_SWIPE_MIN_PAST = 56
+/** Full swipe: a row its action left in place springs back after this long. */
+const FULL_SWIPE_RETURN_MS = 600
 
 /**
  * Fills, not borders. Accent and destructive are written as separate class
@@ -119,12 +135,19 @@ interface Track {
   velocity: number
   /** Whether the row is currently past the point where release would open it. */
   pastHalf: boolean
+  /** Full swipe: whether a release now would run the last action. */
+  pastCommit: boolean
 }
 
 /** The row's position for a finger travel of ``p``: no right overshoot, a band on the left. */
-function resist(p: number, width: number): number {
+function resist(p: number, width: number, band = true): number {
   if (p > 0) return 0
-  return p < -width ? -width + (p + width) * RUBBER_BAND : p
+  return band && p < -width ? -width + (p + width) * RUBBER_BAND : p
+}
+
+/** Full swipe: px of travel past which a release runs the last action. */
+function commitDistance(width: number, rowWidth: number): number {
+  return Math.max(width + FULL_SWIPE_MIN_PAST, rowWidth * FULL_SWIPE_SHARE)
 }
 
 /** Release decision: a flick decides on speed alone, otherwise on distance. */
@@ -148,7 +171,7 @@ function paint(content: HTMLElement | null, actions: HTMLElement | null, width: 
   actions.style.clipPath = `inset(0 0 0 ${reveal === 0 ? '100%' : `${span - reveal}px`})`
 }
 
-export function SwipeRow({ actions, disabled = false, children, className }: SwipeRowProps) {
+export function SwipeRow({ actions, disabled = false, fullSwipe = false, children, className }: SwipeRowProps) {
   const reduced = useReducedMotion()
   const rootRef = useRef<HTMLDivElement>(null)
   const contentRef = useRef<HTMLDivElement>(null)
@@ -156,13 +179,16 @@ export function SwipeRow({ actions, disabled = false, children, className }: Swi
   const trackRef = useRef<Track | null>(null)
   const openRef = useRef(false)
   const [open, setOpen] = useState(false)
+  const returnTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const width = actions.length * ACTION_WIDTH
   // Read by the spring's write callback and the handlers, which outlive a render.
   const widthRef = useRef(width)
   const disabledRef = useRef(disabled)
+  const fullSwipeRef = useRef(fullSwipe)
   widthRef.current = width
   disabledRef.current = disabled
+  fullSwipeRef.current = fullSwipe
 
   const [spring] = useState(
     () => new SpringValue((x) => paint(contentRef.current, actionsRef.current, widthRef.current, x), { max: 0 }),
@@ -203,6 +229,7 @@ export function SwipeRow({ actions, disabled = false, children, className }: Swi
 
   useEffect(() => () => {
     spring.cancel()
+    if (returnTimer.current) clearTimeout(returnTimer.current)
     if (openRow === self) openRow = null
   }, [spring, self])
 
@@ -237,6 +264,7 @@ export function SwipeRow({ actions, disabled = false, children, className }: Swi
       lastT: event.timeStamp || performance.now(),
       velocity: 0,
       pastHalf: false,
+      pastCommit: false,
     }
   }
 
@@ -267,7 +295,8 @@ export function SwipeRow({ actions, disabled = false, children, className }: Swi
       if (openRow && openRow !== self) openRow.close()
     }
 
-    const position = resist(track.base + (event.clientX - track.originX), width)
+    const full = fullSwipeRef.current
+    const position = resist(track.base + (event.clientX - track.originX), width, !full)
     const now = event.timeStamp || performance.now()
     const dt = now - track.lastT
     if (dt >= 4) {
@@ -282,6 +311,38 @@ export function SwipeRow({ actions, disabled = false, children, className }: Swi
       track.pastHalf = past
       selectionHapticFeedback()
     }
+    if (full) {
+      const pastCommit = position <= -commitDistance(width, rootRef.current?.offsetWidth ?? 0)
+      if (pastCommit !== track.pastCommit) {
+        track.pastCommit = pastCommit
+        markFull(pastCommit)
+        if (pastCommit) mediumHapticFeedback()
+        else softHapticFeedback()
+      }
+    }
+  }
+
+  /** The last action fills the reveal (``data-full``), or gives the others their room back. */
+  function markFull(on: boolean) {
+    const box = actionsRef.current
+    if (!box) return
+    if (on) box.setAttribute('data-full', '')
+    else box.removeAttribute('data-full')
+  }
+
+  /** Full swipe released past the commit point: run the last action and slide the row out. */
+  function commitFull(velocity: number) {
+    const last = actions.at(-1)
+    markFull(false)
+    if (!last) return
+    spring.settle(-(rootRef.current?.offsetWidth || widthRef.current * 3), velocity * 1000)
+    last.onAction()
+    // A deletion that asks first, or one that failed, leaves the row in place.
+    if (returnTimer.current) clearTimeout(returnTimer.current)
+    returnTimer.current = setTimeout(() => {
+      returnTimer.current = null
+      rest(false)
+    }, FULL_SWIPE_RETURN_MS)
   }
 
   /** The gesture is over: ``commit`` carries the finger's release to a rest place, otherwise the row returns to where it began. */
@@ -289,11 +350,17 @@ export function SwipeRow({ actions, disabled = false, children, className }: Swi
     const track = trackRef.current
     trackRef.current = null
     if (!track?.locked) return
+    if (track.pastCommit) markFull(false)
     if (!commit) {
       rest(openRef.current)
       return
     }
     const velocity = now - track.lastT <= VELOCITY_STALE_MS ? track.velocity : 0
+    // A flick back to the right takes the commit back.
+    if (track.pastCommit && velocity < FLING_VELOCITY) {
+      commitFull(velocity)
+      return
+    }
     rest(shouldOpen(spring.value, velocity, widthRef.current), velocity)
   }
 
@@ -332,11 +399,12 @@ export function SwipeRow({ actions, disabled = false, children, className }: Swi
     >
       <div
         ref={actionsRef}
+        data-swipe-row-actions=""
         // Behind the content, clipped to what the content has uncovered. Inert
         // while shut so a tap on the row's right edge can never land on one.
-        className={cn('absolute inset-y-0 right-0 flex overflow-hidden rounded-r-control', !open && 'pointer-events-none')}
+        className={cn('group/actions absolute inset-y-0 right-0 flex overflow-hidden rounded-r-control', !open && 'pointer-events-none')}
       >
-        {actions.map(({ id, label, tone, onAction }) => (
+        {actions.map(({ id, label, tone, onAction }, index) => (
           <button
             key={id}
             type="button"
@@ -347,8 +415,13 @@ export function SwipeRow({ actions, disabled = false, children, className }: Swi
               rest(false)
             }}
             className={cn(
-              'flex h-full min-w-0 flex-1 items-center justify-center px-1 text-xs select-none transition-opacity duration-(--motion-instant) active:opacity-70',
+              'flex h-full min-w-0 flex-1 items-center justify-center overflow-hidden px-1 text-xs select-none transition-[opacity,flex-grow] duration-(--motion-instant) active:opacity-70',
               'focus-visible:ring-inset',
+              // Full swipe: the last action takes the whole reveal, its word
+              // riding beside the row's edge as Mail's does.
+              index === actions.length - 1
+                ? 'group-data-full/actions:justify-start group-data-full/actions:pl-5'
+                : 'group-data-full/actions:grow-0 group-data-full/actions:basis-0 group-data-full/actions:px-0',
               TONE[tone],
             )}
           >

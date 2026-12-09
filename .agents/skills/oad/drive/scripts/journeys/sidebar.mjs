@@ -12,6 +12,8 @@ export default async function sidebar({ page, expect, step, seedSession, open, p
   /** Open the list with demo's sessions showing; the group may already be expanded. */
   const openList = async () => {
     await open("/")
+    // A phone's Chats lists demo as a group heading over its latest chats, with nothing to fold.
+    if (phone) return list.getByRole("button", { name: "Actions for demo", exact: true }).waitFor()
     const expand = list.getByRole("button", { name: "Expand workspace demo" })
     await expand.or(list.getByRole("button", { name: "Collapse workspace demo" })).first().waitFor()
     if (await expand.isVisible()) await expand.click()
@@ -71,7 +73,8 @@ export default async function sidebar({ page, expect, step, seedSession, open, p
 
   await step("the workspace's menu opens Create worktree", async () => {
     if (phone) {
-      await hold(list.getByRole("button", { name: "Open workspace demo", exact: true }))
+      // On the phone's Chats the group heading opens the menu with a tap too.
+      await list.getByRole("button", { name: "Actions for demo", exact: true }).click()
       await page.getByRole("dialog", { name: "demo", exact: true }).getByRole("button", { name: "Create worktree…" }).click()
     } else {
       await list.getByRole("button", { name: "Open workspace demo", exact: true }).hover()

@@ -25,9 +25,14 @@ export default async function worktrees({ page, expect, step, api, seedSession, 
 
   await step("the removed worktree is gone from demo's checkouts; the others are listed", async () => {
     await open("/")
-    const expand = list.getByRole("button", { name: "Expand workspace demo" })
-    await expand.or(list.getByRole("button", { name: "Collapse workspace demo" })).first().waitFor()
-    if (await expand.isVisible()) await expand.click()
+    if (phone) {
+      // A phone's Chats lists demo as a group heading, with nothing to fold.
+      await list.getByRole("button", { name: "Actions for demo", exact: true }).waitFor()
+    } else {
+      const expand = list.getByRole("button", { name: "Expand workspace demo" })
+      await expand.or(list.getByRole("button", { name: "Collapse workspace demo" })).first().waitFor()
+      if (await expand.isVisible()) await expand.click()
+    }
     const menu = await openCheckouts()
     await expect(menu.getByText(`kept-${run}`, { exact: true })).toBeVisible()
     await expect(menu.getByText(`demo-ext-${run}`, { exact: true })).toBeVisible()

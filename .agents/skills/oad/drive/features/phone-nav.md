@@ -4,10 +4,17 @@ The phone is a stack of screens: Computers › Chats › Chat › Canvas.
 
 ## Sub-features
 
-- Chats: titled by the computer, whether it answers under the title, Search
-  chats, then Needs you, Pinned and the projects. Settings and ✎ New chat sit
-  top right (hold ✎ for "New chat in…"). No bottom toolbar; the theme is in
-  Settings → General.
+- Chats: titled by the computer, whether it answers under the title, then
+  Needs you, Pinned and the workspaces. Search and Settings sit top right; a
+  round New chat floats at the bottom right (hold it for "New chat in…").
+  The search field waits under the title until a pull (24px of pull or
+  more) reveals it; a longer pull also refreshes. No bottom toolbar; the
+  theme is in Settings → Appearance.
+- Each workspace is a group: its name as a small heading (a tap or a hold
+  opens its actions sheet), its three latest chats in a card, then "Show all
+  N". Nothing folds.
+- A full swipe left on a chat row deletes it (a medium tap where letting go
+  deletes, a soft one backing off), with the same Undo toast as Delete.
 - The list ends with "On <computer>": Automations (the next run) and Usage
   (this week's spend).
 - A chat's ‹ Chats goes back up; ‹ Computers goes down to the computers.
@@ -20,13 +27,16 @@ The phone is a stack of screens: Computers › Chats › Chat › Canvas.
 
 ## Driving it with Playwright
 
-- `[data-sessions-page-bar]` holds "Settings" and "New chat"; the large title
-  is the page's `h1`.
+- `[data-sessions-page-bar]` holds "Search chats" and "Settings"; the large
+  title is the page's `h1`. New chat is in `[data-sessions-new-float]`.
+- A workspace group's heading is the button "Actions for <name>" inside an
+  `h3`; its chats sit in `[data-workspace-card]`, with "Show all N chats in
+  <name>" after the third.
 - `[data-sessions-page-end]`: buttons named "Automations. …" and "Usage. …".
 - In a chat, "Back to Chats".
 - The empty state: the text "No chats yet" and the button "Start a chat"
   (the `phone-nav` journey checks it before seeding any chat).
-- The tree's heading is "Projects" (it was "Workspaces" before 6.4).
+- The tree's heading is "Workspaces".
 
 ## Gotchas
 

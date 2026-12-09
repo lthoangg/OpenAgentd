@@ -47,16 +47,24 @@ export default async function phoneNav({ page, expect, step, open, phone, newSes
     await expect(page.getByLabel("Transcript").getByText(`Stub reply (chat): Phone nav ${run}`)).toBeVisible()
   })
 
-  await step("‹ Chats goes up to the Chats screen: the computer's name, Settings and ✎ top right, no toolbar", async () => {
+  await step("‹ Chats goes up to the Chats screen: the computer's name, Search and Settings top right, New chat floating bottom right, no toolbar", async () => {
     await page.getByRole("button", { name: "Back to Chats" }).click()
     const bar = page.locator("[data-sessions-page-bar]")
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible()
+    await expect(bar.getByRole("button", { name: "Search chats" })).toBeVisible()
     await expect(bar.getByRole("button", { name: "Settings" })).toBeVisible()
-    await expect(bar.getByRole("button", { name: "New chat" })).toBeVisible()
+    await expect(bar.getByRole("button", { name: "New chat" })).toHaveCount(0)
+    // New chat floats in the lower right, under the thumb.
+    const fab = page.locator("[data-sessions-new-float]").getByRole("button", { name: "New chat" })
+    await expect(fab).toBeVisible()
+    const box = await fab.boundingBox()
+    const viewport = page.viewportSize()
+    expect(box.x + box.width).toBeGreaterThan(viewport.width - 40)
+    expect(box.y).toBeGreaterThan(viewport.height * 0.75)
     await expect(page.getByRole("toolbar")).toHaveCount(0)
     await expect(page.getByRole("button", { name: /^Theme:/ })).toHaveCount(0)
     // Only projects that have chats: demo shows, no empty project row.
-    await expect(page.getByRole("button", { name: "Open workspace demo" })).toBeVisible()
+    await expect(page.getByRole("heading", { name: "Actions for demo" })).toBeVisible()
     await expect(page.getByText("No chats yet").filter({ visible: true })).toHaveCount(0)
     await shot("chats")
   })

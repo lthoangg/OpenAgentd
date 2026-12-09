@@ -3,7 +3,7 @@
 // sidebar's spinner, and the Done dot comes only after the turn the
 // command's report starts.
 // Feature notes: ../../features/session-activity.md
-export default async function sessionActivity({ page, expect, step, seedSession, open, api, history, run }) {
+export default async function sessionActivity({ page, expect, step, seedSession, open, api, history, run, phone }) {
   const build = { command: "sleep 12; echo built", background: true, wait: true, description: `Build ${run}` }
   const list = page.getByRole("complementary").first()
   let id
@@ -15,7 +15,8 @@ export default async function sessionActivity({ page, expect, step, seedSession,
 
   await step("the agent answers and leaves a build it waits for running: the row still runs", async () => {
     await open("/")
-    await list.getByRole("button", { name: /^(Expand|Collapse) workspace demo$/ }).first().waitFor().catch(() => {})
+    // A phone's Chats lists demo as a group heading, with nothing to fold.
+    await list.getByRole("button", { name: phone ? /^Actions for demo$/ : /^(Expand|Collapse) workspace demo$/ }).first().waitFor().catch(() => {})
     // The page is open while the turn ends, as it is for the user.
     id = await seedSession(`${title} drive:shell ${JSON.stringify(build)}`)
     const expand = list.getByRole("button", { name: "Expand workspace demo" })

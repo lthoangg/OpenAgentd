@@ -14,8 +14,10 @@ Find a session again: by its workspace, or by searching for words in it.
 
 - **Desktop:** the sidebar is always on the left. "Expand workspace demo"
   shows its sessions. "Search sessions" opens the search box in the sidebar.
-- **Phone:** the Sessions list is the home screen. From a chat, "Back to
-  Sessions" returns to it. The search button is named "Search".
+- **Phone:** the Chats list is the home screen. From a chat, "Back to
+  Chats" returns to it. The bar's search button is named "Search chats".
+  Each workspace is a group heading ("Actions for demo", which opens its
+  menu on a tap or a hold) over its latest three chats; nothing folds.
 
 ## Driving it with Playwright
 
@@ -34,9 +36,10 @@ Find a session again: by its workspace, or by searching for words in it.
 ## Gotchas
 
 - A workspace group may already be expanded; its button then reads "Collapse
-  workspace demo". The journey waits for either.
+  workspace demo". The journey waits for either on desktop, and for
+  "Actions for demo" on a phone, where nothing folds.
+- On a phone a workspace shows only its latest three chats: a journey that
+  looks for an older chat there taps "Show all …" first.
 - Session rows deliberately take no row keys; pinning and deleting are
   behind the same menu as renaming and are not driven.
-- On a phone a reload collapses the workspace group again; expand it before
-  looking for a row.
 - The Create worktree dialog is opened and left; no worktree is created.

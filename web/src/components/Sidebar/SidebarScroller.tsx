@@ -10,12 +10,15 @@ import { PullToRefresh } from '@/components/phone/PullToRefresh'
 export function SidebarScroller({
   page,
   onRefresh,
+  onReveal,
   onScroll,
   children,
 }: {
   page: boolean
   /** Reload what the list shows; the spinner turns until it settles. */
   onRefresh: () => Promise<unknown>
+  /** The page: a pull asked for what waits above the list (the search field). */
+  onReveal?: () => void
   onScroll?: (event: UIEvent<HTMLElement>) => void
   children: ReactNode
 }) {
@@ -27,7 +30,7 @@ export function SidebarScroller({
     )
   }
   return (
-    <PullToRefresh data-sidebar-scroller="" className="min-h-0 flex-1 overflow-x-hidden" onRefresh={onRefresh} onScroll={onScroll}>
+    <PullToRefresh data-sidebar-scroller="" className="min-h-0 flex-1 overflow-x-hidden" onRefresh={onRefresh} onReveal={onReveal} onScroll={onScroll}>
       {children}
     </PullToRefresh>
   )

@@ -10,6 +10,7 @@
  * which the stage reaches with ⌘K. The theme lives in Settings → Appearance.
  */
 import { useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Activity, Command, Settings } from 'lucide-react'
 
 import { AppBackendDialog } from '@/components/LazyAppBackendDialog'
@@ -84,7 +85,10 @@ export function SidebarFoot({ layout = 'stage', onClose, onOpenPalette }: {
       >
         <Settings aria-hidden="true" />
       </IconButton>
-      {!phone && <AppBackendDialog open={dialogOpen} onOpenChange={setDialogOpen} />}
+      {/* On the body: the narrow window's drawer slides away (and goes
+          inert) as this row opens the computers, and a fixed dialog inside
+          its translated aside would slide away with it. */}
+      {!phone && createPortal(<AppBackendDialog open={dialogOpen} onOpenChange={setDialogOpen} />, document.body)}
     </div>
   )
 }

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, mock } from 'bun:test'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 
 let health: { isError: boolean; isSuccess: boolean } = { isError: false, isSuccess: true }
 mock.module('@/queries/useHealthQuery', () => ({
@@ -9,7 +9,9 @@ mock.module('@/queries/useHealthQuery', () => ({
 mock.module('@/hooks/use-computer-name', () => ({
   useComputerName: () => ({ name: 'Studio Mac', where: 'This computer', builtIn: false }),
 }))
-mock.module('@/components/LazyAppBackendDialog', () => ({ AppBackendDialog: () => null }))
+mock.module('@/components/LazyAppBackendDialog', () => ({
+  AppBackendDialog: ({ open }: { open: boolean }) => (open ? <div role="dialog" aria-label="Computers" /> : null),
+}))
 
 const { SidebarFoot } = await import('@/components/Sidebar/SidebarFoot')
 
@@ -48,5 +50,18 @@ describe('SidebarFoot', () => {
     render(<SidebarFoot />)
     expect(screen.queryByRole('button', { name: 'Usage' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Settings' })).toBeTruthy()
+  })
+
+  // The narrow window's drawer slides away (and goes inert) as the row
+  // opens the computers: a dialog inside it would slide away with it.
+  it('opens the computers outside the drawer it sits in', () => {
+    health = { isError: false, isSuccess: true }
+    const onClose = mock(() => {})
+    render(<aside data-edge-drawer="sidebar"><SidebarFoot layout="drawer" onClose={onClose} /></aside>)
+    fireEvent.click(screen.getByRole('button', { name: /Change computer$/ }))
+    expect(onClose).toHaveBeenCalledTimes(1)
+    const dialog = screen.getByRole('dialog', { name: 'Computers' })
+    expect(dialog.closest('aside')).toBeNull()
+    expect(dialog.closest('[data-sidebar-foot]')).toBeNull()
   })
 })

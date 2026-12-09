@@ -131,8 +131,6 @@ export default defineConfig({
               test: /node_modules[\\/]@tanstack[\\/](react-router|router-|react-query|query-)/,
               priority: 90,
             },
-            // Animation (framer-motion is large ~150 kB gz).
-            { name: "motion", test: /node_modules[\\/]framer-motion[\\/]/, priority: 90 },
             // Syntax highlighting — separate from "markdown" because the app
             // shell statically imports the highlighter (ToolCall shell
             // commands, FileViewerPanel) as well as the markdown
@@ -157,12 +155,13 @@ export default defineConfig({
         },
       },
     },
-    // The index chunk holds the shell, the transcript, the review dock and
-    // Markdown. Settings, Telemetry, the scheduler and MCP app results are
+    // The index chunk holds the shell, the transcript and Markdown. The
+    // review dock, Settings, Telemetry, the scheduler and MCP app results are
     // lazy surfaces (src/lib/lazy-surface.tsx), prefetched while the app is
-    // idle after it starts so they still open at once; KaTeX, PDF.js and
-    // xterm load on first use. Tauri/icons/motion are separate eager chunks.
-    // Measured: ~1170 kB minified. The limit sits just above it so any
+    // idle after it starts so they still open at once; KaTeX, PDF.js, xterm
+    // and framer-motion's animation features (src/lib/motion-features.ts)
+    // load on first use. Tauri and icons are separate eager chunks.
+    // Measured: ~977 kB minified. The limit sits above it so any
     // regression is visible in Vite output; check:budget enforces the eager
     // graph, its compressed size and the lazy surfaces as a failing check.
     chunkSizeWarningLimit: 1200,

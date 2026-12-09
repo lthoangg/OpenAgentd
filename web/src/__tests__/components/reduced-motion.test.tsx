@@ -18,7 +18,7 @@ const captured: Array<Record<string, unknown>> = []
 const motionCache: Record<string, React.FC> = {}
 mock.module('framer-motion', () => ({
   AnimatePresence: ({ children }: { children?: React.ReactNode }) => <>{children}</>,
-  motion: new Proxy(
+  m: new Proxy(
     {},
     {
       get: (_t, tag: string) => {

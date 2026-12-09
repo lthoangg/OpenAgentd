@@ -34,7 +34,9 @@ const motionCache = new Map<string, unknown>()
 mock.module('framer-motion', () => ({
   AnimatePresence: ({ children }: { children?: React.ReactNode }) => React.createElement(React.Fragment, null, children),
   LayoutGroup: ({ children }: { children?: React.ReactNode }) => React.createElement(React.Fragment, null, children),
-  motion: new Proxy(
+  LazyMotion: ({ children }: { children?: React.ReactNode }) => React.createElement(React.Fragment, null, children),
+  domMax: {},
+  m: new Proxy(
     {},
     {
       get: (_target, prop: string) => {

@@ -15,7 +15,7 @@
  * place so the copy does not reflow as it fades.
  */
 import type { ReactNode } from 'react'
-import { motion } from 'framer-motion'
+import { m } from 'framer-motion'
 import { DURATIONS_S, EASINGS } from '@/lib/motion'
 import { useQuery } from '@tanstack/react-query'
 import { getCodingWorkspaceTree } from '@/api/client'
@@ -107,18 +107,18 @@ export function NewSessionScreen({
 
   if (phone) {
     return (
-      <motion.div {...motionProps}>
+      <m.div {...motionProps}>
         <div className="flex w-full flex-col gap-4 px-4 pt-4 pb-4">
           {where}
           {treeError}
           {setup && <div className="w-full">{setup}</div>}
         </div>
-      </motion.div>
+      </m.div>
     )
   }
 
   return (
-    <motion.div {...motionProps}>
+    <m.div {...motionProps}>
       {/* Desktop: the composer sits a little above center (the spacer above
           is the shorter one), so it lands near the optical middle. */}
       <div className={`mx-auto flex w-full max-w-3xl flex-col px-4 ${isMobile ? 'pt-6 pb-4' : 'flex-1 pb-28'}`}>
@@ -134,6 +134,6 @@ export function NewSessionScreen({
         </div>
         {!isMobile && <div className="min-h-8 flex-[62]" aria-hidden="true" />}
       </div>
-    </motion.div>
+    </m.div>
   )
 }

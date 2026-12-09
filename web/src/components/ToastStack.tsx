@@ -9,7 +9,7 @@
  * leaves the way it came, back up. A swipe right or up dismisses it too;
  * the toast then leaves from wherever the finger let go of it.
  */
-import { AnimatePresence, motion, useMotionValue, useTransform } from 'framer-motion'
+import { AnimatePresence, m, useMotionValue, useTransform } from 'framer-motion'
 import { DURATIONS_S, EASINGS } from '@/lib/motion'
 import { CheckCircle2, AlertCircle, Info } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -92,7 +92,7 @@ function ToastItem({ t, dismiss, ref }: ToastItemProps) {
   // drag. On one element the drag's derived opacity overrode the variants,
   // so a toast popped in and out without its fade.
   return (
-    <motion.div
+    <m.div
       ref={ref}
       layout
       variants={{
@@ -106,7 +106,7 @@ function ToastItem({ t, dismiss, ref }: ToastItemProps) {
       exit="exit"
       className="pointer-events-auto"
     >
-    <motion.div
+    <m.div
       style={{ x, y, opacity }}
       drag
       dragConstraints={{ left: 0, right: 200, top: -200, bottom: 0 }}
@@ -147,8 +147,8 @@ function ToastItem({ t, dismiss, ref }: ToastItemProps) {
       )}
       {/* No Esc tooltip: Esc does not dismiss a toast, and swipe does. */}
       <CloseButton size="icon-xs" label="Close" tooltip={null} className="-my-1" onClick={() => dismiss(t.id)} />
-    </motion.div>
-    </motion.div>
+    </m.div>
+    </m.div>
   )
 }
 

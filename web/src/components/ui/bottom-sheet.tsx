@@ -41,7 +41,7 @@
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
-import { AnimatePresence, motion, type TargetAndTransition } from 'framer-motion'
+import { AnimatePresence, m, type TargetAndTransition } from 'framer-motion'
 
 import { resolveRelease, sheetStops, type SheetDetent, type SheetStop } from '@/components/ui/_sheet'
 import { useModalFocus } from '@/hooks/useModalFocus'
@@ -276,7 +276,7 @@ export function BottomSheet({ open, onClose, label, children, initialFocus, clas
     <AnimatePresence>
       {open && (
         <>
-          <motion.div
+          <m.div
             key="sheet-backdrop"
             data-swipe-ignore
             initial={{ opacity: 0 }}
@@ -289,8 +289,8 @@ export function BottomSheet({ open, onClose, label, children, initialFocus, clas
           >
             {/* The pull dims this layer; the outer one fades with the sheet's arrival and exit. */}
             <div ref={scrimRef} data-sheet-scrim="" className="h-full w-full bg-(--color-overlay)" />
-          </motion.div>
-          <motion.div
+          </m.div>
+          <m.div
             key="sheet"
             ref={sheetRef}
             tabIndex={-1}
@@ -314,7 +314,7 @@ export function BottomSheet({ open, onClose, label, children, initialFocus, clas
             <div ref={bodyRef} data-sheet-body="" className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain touch-pan-y">
               <div ref={contentRef} data-sheet-content="">{children}</div>
             </div>
-          </motion.div>
+          </m.div>
         </>
       )}
     </AnimatePresence>,

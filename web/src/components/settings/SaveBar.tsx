@@ -15,7 +15,7 @@
  * a model account, a workspace group) is an action, not a setting.
  */
 import { useState } from 'react'
-import { AnimatePresence, motion } from 'framer-motion'
+import { AnimatePresence, m } from 'framer-motion'
 
 import { Button } from '@/components/ui/button'
 import { ActionRow } from '@/components/ui/action-row'
@@ -78,7 +78,7 @@ export function SaveBar({
   return (
     <AnimatePresence>
       {draft.dirty && (
-        <motion.div
+        <m.div
           initial={slide.initial}
           animate={slide.animate}
           exit={slide.exit}
@@ -126,7 +126,7 @@ export function SaveBar({
             onConfirm={draft.reset}
           />
           </div>
-        </motion.div>
+        </m.div>
       )}
     </AnimatePresence>
   )

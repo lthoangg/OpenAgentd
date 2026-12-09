@@ -6,7 +6,7 @@
  * AgentChatView decides the inputs; this only picks what to draw.
  */
 import type { ReactNode } from 'react'
-import { motion } from 'framer-motion'
+import { m } from 'framer-motion'
 import { DURATIONS_S, EASINGS } from '@/lib/motion'
 import { ActiveAgentView } from './ActiveAgentView'
 import { NewSessionScreen } from '../NewSession/NewSessionScreen'
@@ -108,7 +108,7 @@ export function ChatBody({
           onOpenFolder={onOpenFolder}
         />
       )}
-      <motion.div
+      <m.div
         // Opening a session whose workspace is still being looked up: the
         // chat on screen stays, for looking at only, until it is known. (A
         // covering canvas makes the whole chat panel inert, AgentChatView.)
@@ -124,7 +124,7 @@ export function ChatBody({
           // call to action.
           emptyState={effectiveWorkspace ? <></> : undefined}
         />
-      </motion.div>
+      </m.div>
     </>
   )
 }

@@ -10,7 +10,7 @@
  * Settings → About keeps Check for updates and the release notes.
  */
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { AnimatePresence, motion } from 'framer-motion'
+import { AnimatePresence, m } from 'framer-motion'
 import { hashKey } from '@tanstack/react-query'
 import { checkForUpdates as invokeCheckForUpdates, downloadUpdate as invokeDownloadUpdate, hasInAppUpdates, installUpdate as invokeInstallUpdate, type UpdateStatus } from '@/lib/updater'
 import { NoticeLine } from '@/components/NoticeLine'
@@ -328,7 +328,7 @@ export function UpdateCard() {
   return (
     <AnimatePresence>
       {line && !ready && (
-        <motion.aside
+        <m.aside
           key="update-notice"
           className="pointer-events-none flex w-full justify-end"
           aria-live="polite"
@@ -360,7 +360,7 @@ export function UpdateCard() {
               )}
             </NoticeLine>
           ))}
-        </motion.aside>
+        </m.aside>
       )}
     </AnimatePresence>
   )

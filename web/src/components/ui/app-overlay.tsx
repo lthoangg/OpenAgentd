@@ -74,7 +74,7 @@
  */
 
 import { type HTMLAttributes, type ReactNode } from 'react'
-import { motion, AnimatePresence, useDragControls, type PanInfo } from 'framer-motion'
+import { m, AnimatePresence, useDragControls, type PanInfo } from 'framer-motion'
 import { ArrowLeft, ChevronLeft, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { CloseButton } from '@/components/ui/close-button'
@@ -430,7 +430,7 @@ export function AppOverlay({
         <>
           {/* Backdrop — full inset-0 for both variants. No blur; the panel's
               hard edge is the visual boundary. */}
-          <motion.div
+          <m.div
             key="backdrop"
             data-swipe-ignore
             initial={{ opacity: 0 }}
@@ -442,7 +442,7 @@ export function AppOverlay({
           />
 
           {/* Panel */}
-          <motion.div
+          <m.div
             key="panel"
             data-swipe-ignore
             role="dialog"
@@ -485,7 +485,7 @@ export function AppOverlay({
               </div>
             )}
             {children}
-          </motion.div>
+          </m.div>
         </>
       )}
     </AnimatePresence>

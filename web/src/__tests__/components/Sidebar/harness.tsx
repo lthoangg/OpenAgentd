@@ -152,7 +152,7 @@ mock.module('framer-motion', () => ({
   useReducedMotion: () => false,
   // The phone's session-actions bottom sheet drags to close.
   useDragControls: () => ({ start: () => {} }),
-  motion: {
+  m: {
     aside: ({ children, animate, initial, exit, transition, ...props }: React.ComponentProps<'aside'> & { animate?: unknown; initial?: unknown; exit?: unknown; transition?: unknown }) => {
       void initial
       void exit

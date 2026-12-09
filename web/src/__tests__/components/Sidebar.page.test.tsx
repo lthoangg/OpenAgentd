@@ -76,7 +76,7 @@ mock.module('framer-motion', () => ({
   AnimatePresence: ({ children }: { children: React.ReactNode }) => <>{children}</>,
   useReducedMotion: () => true,
   useDragControls: () => ({ start: () => {} }),
-  motion: {
+  m: {
     aside: ({ children, animate, initial, exit, transition, ...props }: React.ComponentProps<'aside'> & { animate?: unknown; initial?: unknown; exit?: unknown; transition?: unknown }) => {
       void initial
       void exit

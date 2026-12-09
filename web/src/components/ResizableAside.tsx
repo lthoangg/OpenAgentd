@@ -30,7 +30,7 @@
  * whole app, a long transcript above all, every frame.
  */
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode, type RefObject } from 'react'
-import { motion, type TargetAndTransition, type Transition } from 'framer-motion'
+import { m, type TargetAndTransition, type Transition } from 'framer-motion'
 
 import { panelResizeHandleClass, usePanelResize, type PanelResizeOptions } from '@/hooks/use-panel-resize'
 import { DURATIONS_S } from '@/lib/motion'
@@ -120,7 +120,7 @@ export function usePanelSlideBeside(ref: RefObject<HTMLElement | null>): boolean
 }
 
 interface ResizableAsideProps
-  extends Omit<ComponentProps<typeof motion.aside>, 'animate' | 'transition' | 'children'> {
+  extends Omit<ComponentProps<typeof m.aside>, 'animate' | 'transition' | 'children'> {
   resize: PanelResizeOptions
   /**
    * ``pinWidth`` pins the body width (a panel tweening open or closed keeps
@@ -231,7 +231,7 @@ export function ResizableAside({ resize, getMotion, pinContentWidth = false, pub
   const pinnedWidth = pinWidth ?? '100%'
   return (
     <ResizeContext.Provider value={state}>
-      <motion.aside
+      <m.aside
         {...asideProps}
         ref={asideRef}
         data-panel-target-width={inFlow ? numericTarget : undefined}
@@ -240,7 +240,7 @@ export function ResizableAside({ resize, getMotion, pinContentWidth = false, pub
         transition={transition}
       >
         {pinContentWidth ? <div className="h-full" style={{ width: pinnedWidth }}>{children}</div> : children}
-      </motion.aside>
+      </m.aside>
     </ResizeContext.Provider>
   )
 }

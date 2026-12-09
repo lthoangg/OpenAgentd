@@ -4,7 +4,7 @@
  * toast and keeps the line, with Retry. It is a status line, not a dialog:
  * nothing takes focus, and it is announced politely when it appears.
  */
-import { AnimatePresence, motion } from 'framer-motion'
+import { AnimatePresence, m } from 'framer-motion'
 
 import { apiBaseUrl } from '@/api/base-url'
 import { installTypeScriptLsp } from '@/api/client'
@@ -30,9 +30,9 @@ export function LspInstallPrompt() {
   return (
     <AnimatePresence>
       {prompt.kind !== 'none' && requestKey && (
-        <motion.div key={requestKey} className="pointer-events-none w-full" {...noticePresence(reduced)}>
+        <m.div key={requestKey} className="pointer-events-none w-full" {...noticePresence(reduced)}>
           <LspInstallLine prompt={prompt} />
-        </motion.div>
+        </m.div>
       )}
     </AnimatePresence>
   )

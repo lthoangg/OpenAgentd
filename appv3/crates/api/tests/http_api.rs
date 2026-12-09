@@ -312,12 +312,18 @@ async fn http_api_end_to_end() {
         async move { c_ref.json("PUT", &uri, Some(body)).await }
     };
     assert_eq!(put("e2e-gone", json!({"subs": []})).await.0, StatusCode::NOT_FOUND);
-    let (_mux, _guard) = appv3_api::mux::register("e2e-client");
+    let (mux, _guard) = appv3_api::mux::register("e2e-client");
     assert_eq!(put("e2e-client", json!({"subs": [{"id": "a b", "session_id": sid}]})).await.0, StatusCode::UNPROCESSABLE_ENTITY);
     assert_eq!(put("e2e-client", json!({"subs": [{"id": "s", "session_id": sid}, {"id": "s", "session_id": sid}]})).await.0, StatusCode::UNPROCESSABLE_ENTITY);
     assert_eq!(put("e2e-client", json!({})).await.0, StatusCode::UNPROCESSABLE_ENTITY);
     let (st, v) = put("e2e-client", json!({"subs": [{"id": "s", "session_id": sid}]})).await;
-    assert_eq!((st, v["active"].clone()), (StatusCode::OK, json!(1)), "{v}");
+    // The session's turn is over, so the subscription attaches and ends at
+    // once, on its own task: `active` may already read 0, and the client is
+    // told it ended.
+    assert_eq!(st, StatusCode::OK, "{v}");
+    assert!(v["active"] == json!(0) || v["active"] == json!(1), "{v}");
+    let end = tokio::time::timeout(std::time::Duration::from_secs(5), mux.recv()).await.expect("the ended subscription says so").expect("the client stays open");
+    assert_eq!((end.event.as_str(), serde_json::from_str::<Value>(&end.data).unwrap()["sub_id"].clone()), ("session_stream_end", json!("s")));
     let (st, v) = put("e2e-client", json!({"subs": []})).await;
     assert_eq!((st, v["active"].clone()), (StatusCode::OK, json!(0)), "{v}");
     let (st, _) = c.json("GET", "/api/events/stream?client_id=a%20b", None).await;

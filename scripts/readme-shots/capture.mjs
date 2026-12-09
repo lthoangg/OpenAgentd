@@ -188,6 +188,18 @@ const scenes = {
     await blur(page)
   },
 
+  // For openagentd.dev only: the README has no Automations tile, so the raw PNG is the output.
+  automations: Object.assign(
+    async (page) => {
+      await open(page, `/${S.hero}`)
+      await runCommand(page, "Automations")
+      await page.getByText("Nightly test run").first().waitFor()
+      await settle(page, 1200)
+      await blur(page)
+    },
+    { rawOnly: true },
+  ),
+
   phone: Object.assign(
     async (page) => {
       await startInSimpleView(page)
@@ -243,7 +255,8 @@ try {
       const raw = `${RAW_DIR}/${name}-${theme}.png`
       await page.screenshot({ path: raw })
       const out = `${scene.outDir ?? OUT_DIR}/${name}-${theme}.webp`
-      if (scene.frame === false) toWebp(raw, out)
+      if (scene.rawOnly) {} // the raw PNG is the output
+      else if (scene.frame === false) toWebp(raw, out)
       else await frameShot(browser, { input: raw, output: out, device: viewport === PHONE ? "phone" : "desktop" })
       console.log(`  ✓ ${name}-${theme}`)
       await ctx.close()

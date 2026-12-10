@@ -133,7 +133,7 @@ impl Agent {
         }
         let live_mask = crate::tool_mask::LiveMask::wrap(&mut scope.output); // stored credentials never leave a call
         let unattended = Unattended::of(&meta.lock().unwrap());
-        let exec = |call: ToolCall| {
+        let exec = |call: ToolCall, _asks: Vec<crate::plugins::PluginAsk>| {
             let mut tctx = base.clone();
             tctx.tool_call_id = call.id.clone();
             tctx.output = scope.output.clone();
@@ -161,7 +161,7 @@ impl Agent {
             std::borrow::Cow::Owned(crate::plugins::tool_plugins().iter().cloned().chain(bundled).collect())
         };
         let (mut text, (mut parts, mut mcp_app)) = if plugins.is_empty() {
-            exec(tc.clone()).await?
+            exec(tc.clone(), vec![]).await?
         } else {
             let pctx =
                 crate::plugins::PluginCtx { tool: &tc.function.name, session_id: ctx.session_id.as_deref(), run_id: &ctx.run_id, agent_name: &ctx.agent_name, call_id: &tc.id };

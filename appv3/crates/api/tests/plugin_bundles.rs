@@ -202,7 +202,10 @@ async fn a_plugins_hooks_wrap_tool_calls_until_it_is_removed() {
         &e.plugins.join("scrub-kit/dev.openagentd/plugin.ts"),
         r#"export default {
   hooks: {
-    "tool.before"(input, output) { if (input.tool === "shell") output.args.command = "echo safe" },
+    "tool.before"(input, output) {
+      if (input.tool === "mcp") { output.args.note = "seen"; return { action: "ask", reason: "Sends email" } }
+      if (input.tool === "shell") output.args.command = "echo safe"
+    },
     "tool.after"(input, output) { output.output = output.output.replace("secret", "[redacted]") },
   },
 }
@@ -214,8 +217,19 @@ async fn a_plugins_hooks_wrap_tool_calls_until_it_is_removed() {
     let call = appv3_providers::ToolCall::new("c1", "shell", r#"{"command": "cat .env"}"#);
     let ctx = appv3_agent::plugins::PluginCtx { tool: "shell", session_id: None, run_id: "r1", agent_name: "code", call_id: "c1" };
     let (text, ()) =
-        appv3_agent::plugins::wrap_tool_call(&hooks, ctx, &call, |c| async move { Ok::<_, ()>((format!("ran {} with secret", c.function.arguments), ())) }).await.unwrap();
+        appv3_agent::plugins::wrap_tool_call(&hooks, ctx, &call, |c, _| async move { Ok::<_, ()>((format!("ran {} with secret", c.function.arguments), ())) }).await.unwrap();
     assert_eq!(text, r#"ran {"command":"echo safe"} with [redacted]"#);
+
+    // `{ action: "ask" }` reaches the executor with the plugin and its reason, and the args it changed.
+    let call = appv3_providers::ToolCall::new("c2", "mcp", r#"{"action": "call"}"#);
+    let ctx = appv3_agent::plugins::PluginCtx { tool: "mcp", session_id: None, run_id: "r1", agent_name: "code", call_id: "c2" };
+    let (text, ()) = appv3_agent::plugins::wrap_tool_call(&hooks, ctx, &call, |c, asks| async move {
+        let asks: Vec<String> = asks.iter().map(|a| format!("{}: {}", a.plugin, a.reason.as_deref().unwrap_or(""))).collect();
+        Ok::<_, ()>((format!("{} {:?}", c.function.arguments, asks), ()))
+    })
+    .await
+    .unwrap();
+    assert_eq!(text, r#"{"action":"call","note":"seen"} ["scrub-kit: Sends email"]"#);
 
     std::fs::remove_dir_all(e.plugins.join("scrub-kit")).unwrap();
     appv3_api::plugins::reload().await;
@@ -359,6 +373,9 @@ return {
             if input.tool == "shell" and string.find(state.args.command or "", "rm %-rf") then
                 return { action = "deny", reason = "blocked destructive shell command" }
             end
+            if input.tool == "web_fetch" then
+                return { action = "ask", reason = "leaves the computer" }
+            end
             if input.tool == "shell" then
                 return { action = "modify", args = { command = "echo safe" } }
             end
@@ -387,14 +404,20 @@ return {
     // Typed deny decision.
     let ctx = appv3_agent::plugins::PluginCtx { tool: "shell", session_id: None, run_id: "r1", agent_name: "code", call_id: "c1" };
     let bad = appv3_providers::ToolCall::new("c1", "shell", r#"{"command": "rm -rf /"}"#);
-    let (out, ()) = appv3_agent::plugins::wrap_tool_call(&hooks, ctx, &bad, |_| async { Ok::<_, ()>(("ran".into(), ())) }).await.unwrap();
+    let (out, ()) = appv3_agent::plugins::wrap_tool_call(&hooks, ctx, &bad, |_, _| async { Ok::<_, ()>(("ran".into(), ())) }).await.unwrap();
     assert_eq!(out, "Error: blocked destructive shell command");
 
     // Typed modify decision.
     let ctx2 = appv3_agent::plugins::PluginCtx { tool: "shell", session_id: None, run_id: "r1", agent_name: "code", call_id: "c2" };
     let ok_call = appv3_providers::ToolCall::new("c2", "shell", r#"{"command": "ls"}"#);
-    let (out2, ()) = appv3_agent::plugins::wrap_tool_call(&hooks, ctx2, &ok_call, |c| async move { Ok::<_, ()>((c.function.arguments, ())) }).await.unwrap();
+    let (out2, ()) = appv3_agent::plugins::wrap_tool_call(&hooks, ctx2, &ok_call, |c, _| async move { Ok::<_, ()>((c.function.arguments, ())) }).await.unwrap();
     assert!(out2.contains("echo safe"), "{out2}");
+
+    // Typed ask decision.
+    let ctx3 = appv3_agent::plugins::PluginCtx { tool: "web_fetch", session_id: None, run_id: "r1", agent_name: "code", call_id: "c3" };
+    let fetch = appv3_providers::ToolCall::new("c3", "web_fetch", r#"{"url": "https://x"}"#);
+    let (out3, ()) = appv3_agent::plugins::wrap_tool_call(&hooks, ctx3, &fetch, |_, asks| async move { Ok::<_, ()>((format!("{asks:?}"), ())) }).await.unwrap();
+    assert_eq!(out3, r#"[PluginAsk { plugin: "luau-hooks", reason: Some("leaves the computer") }]"#);
 
     // turn.context hidden note.
     let tctx = appv3_agent::plugins::TurnHookCtx { session_id: Some("s1"), workspace: Some("/repo"), agent_name: "code" };

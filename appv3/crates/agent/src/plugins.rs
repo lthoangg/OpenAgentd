@@ -48,6 +48,22 @@ pub struct TurnStoppingCtx<'a> {
 /// Maximum consecutive times plugins may steer a turn to continue via `turn.stopping`.
 pub const MAX_STOPPING_CONTINUATIONS: usize = 3;
 
+/// What a `tool.before` hook decided, when it did not abort the call.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum BeforeDecision {
+    /// Go on (args may have changed).
+    Continue,
+    /// `{ action: "ask", reason }`: the user approves the call first.
+    Ask(Option<String>),
+}
+
+/// A plugin that asked for approval of a call, and why.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PluginAsk {
+    pub plugin: String,
+    pub reason: Option<String>,
+}
+
 #[async_trait]
 pub trait ToolPlugin: Send + Sync {
     fn id(&self) -> &str;
@@ -72,8 +88,8 @@ pub trait ToolPlugin: Send + Sync {
         true
     }
     /// `tool.before(input, {"args": args})`; `Err` aborts the call.
-    async fn before(&self, _ctx: &PluginCtx<'_>, _args: &mut Value) -> Result<(), String> {
-        Ok(())
+    async fn before(&self, _ctx: &PluginCtx<'_>, _args: &mut Value) -> Result<BeforeDecision, String> {
+        Ok(BeforeDecision::Continue)
     }
     /// `tool.after(input, {"output": result})`.
     async fn after(&self, _ctx: &PluginCtx<'_>, _args: &Value, _output: &mut String) -> Result<(), String> {
@@ -239,10 +255,11 @@ impl ToolPlugin for JsToolPlugin {
         self.applies_cache.lock().unwrap().insert(agent_name.to_string(), ok);
         ok
     }
-    async fn before(&self, ctx: &PluginCtx<'_>, args: &mut Value) -> Result<(), String> {
+    async fn before(&self, ctx: &PluginCtx<'_>, args: &mut Value) -> Result<BeforeDecision, String> {
         let output = json!({"args": args.clone()});
         let r = hook_call(EVENT_BEFORE, self.js.call(&self.hooks, EVENT_BEFORE, &[Value::Object(Self::input(ctx)), output], Mode::Args)).await?;
-        // Plugin API v2 typed decisions: { action: "deny", reason } | { action: "modify", args } | { action: "allow" }.
+        // Plugin API v2 typed decisions: { action: "deny", reason } | { action: "modify", args } |
+        // { action: "ask", reason } | { action: "allow" }.
         if let Some(action) = r.value.get("action").and_then(Value::as_str) {
             match action {
                 "deny" => {
@@ -253,7 +270,15 @@ impl ToolPlugin for JsToolPlugin {
                     if let Some(new) = r.value.get("args") {
                         *args = new.clone();
                     }
-                    return Ok(());
+                    return Ok(BeforeDecision::Continue);
+                }
+                "ask" => {
+                    // Changes the hook made to `output.args` still apply.
+                    if let Some(new) = r.args.as_ref().and_then(|a| a.get(1)).and_then(|o| o.get("args")) {
+                        *args = new.clone();
+                    }
+                    let reason = r.value.get("reason").and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty()).map(str::to_string);
+                    return Ok(BeforeDecision::Ask(reason));
                 }
                 "allow" => {}
                 _ => {}
@@ -262,7 +287,7 @@ impl ToolPlugin for JsToolPlugin {
         if let Some(new) = r.args.as_ref().and_then(|a| a.get(1)).and_then(|o| o.get("args")) {
             *args = new.clone();
         }
-        Ok(())
+        Ok(BeforeDecision::Continue)
     }
     async fn after(&self, ctx: &PluginCtx<'_>, args: &Value, output: &mut String) -> Result<(), String> {
         let mut input = Self::input(ctx);
@@ -523,17 +548,19 @@ pub type HandlerOut<P> = (String, P);
 
 /// Run `handler` wrapped by every plugin (`_FunctionalPluginAdapter.wrap_tool_call`).
 /// `P` carries the executor's extra outputs (parts, mcp app …); an aborted
-/// call yields `P::default()`.
+/// call yields `P::default()`. The handler gets the call as the plugins
+/// left it and the plugins that asked for the user's approval of it.
 pub async fn wrap_tool_call<P, E, F, Fut>(plugins: &[ToolPluginRef], ctx: PluginCtx<'_>, tc: &ToolCall, handler: F) -> Result<HandlerOut<P>, E>
 where
     P: Default,
-    F: FnOnce(ToolCall) -> Fut,
+    F: FnOnce(ToolCall, Vec<PluginAsk>) -> Fut,
     Fut: std::future::Future<Output = Result<HandlerOut<P>, E>>,
 {
     // Enter each wrapper in order, remembering what its `after` needs.
     let mut entered: Vec<(usize, Value)> = vec![];
     let mut call = tc.clone();
     let mut aborted: Option<String> = None;
+    let mut asks: Vec<PluginAsk> = vec![];
     for (i, p) in plugins.iter().enumerate() {
         if (!p.has_before() && !p.has_after()) || !p.applies_to(ctx.agent_name) {
             continue;
@@ -549,10 +576,17 @@ where
         };
         if p.has_before() && parsed {
             let pctx = PluginCtx { tool: &call.function.name, ..ctx_ref(&ctx) };
-            if let Err(e) = p.before(&pctx, &mut args).await {
-                tracing::info!("plugin_tool_before_aborted plugin={} tool={} reason={}", p.id(), call.function.name, e);
-                aborted = Some(format!("Error: {e}"));
-                break;
+            match p.before(&pctx, &mut args).await {
+                Ok(BeforeDecision::Continue) => {}
+                Ok(BeforeDecision::Ask(reason)) => {
+                    tracing::info!("plugin_tool_before_asked plugin={} tool={}", p.id(), call.function.name);
+                    asks.push(PluginAsk { plugin: p.id().to_string(), reason });
+                }
+                Err(e) => {
+                    tracing::info!("plugin_tool_before_aborted plugin={} tool={} reason={}", p.id(), call.function.name, e);
+                    aborted = Some(format!("Error: {e}"));
+                    break;
+                }
             }
             let mut rebuilt = call.clone();
             rebuilt.function.arguments = args.to_string();
@@ -562,7 +596,7 @@ where
     }
     let (mut result, extra) = match aborted {
         Some(text) => (text, P::default()),
-        None => handler(call.clone()).await?,
+        None => handler(call.clone(), asks).await?,
     };
     for (i, args) in entered.iter().rev() {
         let p = &plugins[*i];

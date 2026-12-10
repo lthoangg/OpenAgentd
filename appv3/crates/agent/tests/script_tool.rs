@@ -3,7 +3,7 @@
 //! Nested calls get the same plugin-hook checks as direct calls, and a saved script runs again in a new session.
 
 use appv3_agent::loader::ProviderFactory;
-use appv3_agent::plugins::{PluginCtx, ToolHooks, ToolPlugin};
+use appv3_agent::plugins::{BeforeDecision, PluginCtx, ToolHooks, ToolPlugin};
 use appv3_agent::session::{AgentSession, UserMessage};
 use appv3_agent::stream_store::store;
 use appv3_agent::Agent;
@@ -47,12 +47,12 @@ impl ToolPlugin for Recorder {
     fn has_before(&self) -> bool {
         true
     }
-    async fn before(&self, ctx: &PluginCtx<'_>, args: &mut Value) -> Result<(), String> {
+    async fn before(&self, ctx: &PluginCtx<'_>, args: &mut Value) -> Result<BeforeDecision, String> {
         self.0.lock().unwrap().push((ctx.tool.to_string(), ctx.call_id.to_string()));
         if args.get("path").and_then(Value::as_str) == Some("blocked.txt") {
             return Err("blocked by the recorder plugin".into());
         }
-        Ok(())
+        Ok(BeforeDecision::Continue)
     }
 }
 

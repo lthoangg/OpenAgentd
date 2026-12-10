@@ -1,11 +1,16 @@
 import { describe, expect, it } from 'bun:test'
 
-import { terminalMenuItems, TOUCH_MENU_ITEMS } from '@/components/Terminal/terminal-menu'
+import { terminalMenuItems, touchBarItems, touchMoreItems } from '@/components/Terminal/terminal-menu'
 
-describe('TOUCH_MENU_ITEMS', () => {
-  it('is Select text, Paste, Find and Clear: nothing that needs a selection xterm cannot make by touch', () => {
-    expect(TOUCH_MENU_ITEMS.map((item) => item.action)).toEqual(['select-text', 'paste', 'find', 'clear'])
-    expect(TOUCH_MENU_ITEMS.every((item) => item.keys === undefined && !item.disabled)).toBe(true)
+describe('touch menus', () => {
+  it('the bar over a selection is Copy, Paste and Add to chat; over a blank cell, Paste and Select all', () => {
+    expect(touchBarItems(true).map((item) => item.label)).toEqual(['Copy', 'Paste', 'Add to chat'])
+    expect(touchBarItems(false).map((item) => item.label)).toEqual(['Paste', 'Select all'])
+  })
+
+  it("the bar's ⋯ has the rest, with the line field switch worded for its state", () => {
+    expect(touchMoreItems(false).map((item) => item.label)).toEqual(['Select all', 'Find', 'Type in a line field', 'Clear'])
+    expect(touchMoreItems(true).map((item) => item.label)).toContain('Type in the terminal')
   })
 })
 

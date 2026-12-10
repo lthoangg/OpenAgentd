@@ -17,44 +17,44 @@
  * terminals wake up already matching.
  *
  * Font: a fixed Nerd Font stack at the app's Text size (`lib/terminal-font.ts`).
- * A pinch on touch sets a size of its own on this device (`terminalFontPx`).
  *
  * `data-swipe-ignore` opts the surface out of mobile edge-swipe so
  * the terminal owns its touches. xterm.js 6 handles none, so
- * `useTerminalTouch` does: drag scrolls, hold opens the menu, hold and drag
- * sends arrows, double tap sends Tab, pinch sizes the text. xterm selects
- * only with a mouse, so the menu's Select text opens the output as plain
- * text (`TerminalTextView`) for the platform's own selection.
+ * `useTerminalTouch` does: a tap brings the keyboard up, a drag scrolls, a
+ * hold selects the word under the finger and a drag widens it. The
+ * selection is xterm's own (`use-terminal-touch-selection.ts`), with handles
+ * and a bar of actions over it (`TerminalTouchSelection`), so Copy runs the
+ * same code as a mouse selection on desktop.
  */
 
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
 
+import { ActionSheet } from '@/components/ui/action-sheet'
 import { Button } from '@/components/ui/button'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { useKeyboardOpen } from '@/hooks/use-keyboard-open'
 import { useTouchFirst } from '@/hooks/use-touch-first'
 import { getPlatform } from '@/hooks/use-platform'
 import { useThemePreference } from '@/hooks/useThemePreference'
+import { copyText } from '@/lib/copy-text'
 import { lazySurface } from '@/lib/lazy-surface'
 import { cn } from '@/lib/utils'
 import { useDisplayPrefsStore } from '@/stores/useDisplayPrefsStore'
 import { getTerminalRuntime, terminalClosedMessage, useTerminalStore } from '@/stores/useTerminalStore'
 import { closedReasonOf, shellErrorOf } from '@/stores/terminal-state'
-import { TERMINAL_FONT_FAMILY, terminalFontSize } from '@/lib/terminal-font'
-import { TerminalActionSheet } from './TerminalActionSheet'
+import { terminalFontSize } from '@/lib/terminal-font'
 import { readCommandFieldOn, TerminalCommandField, writeCommandFieldOn } from './TerminalCommandField'
 import { TerminalContextMenu } from './TerminalContextMenu'
 import { addToChatShortcutLabel } from './terminal-keys'
 import { TerminalKeyBar } from './TerminalKeyBar'
-import { TerminalMoreSheet } from './TerminalMoreSheet'
-import { TerminalTextView } from './TerminalTextView'
+import { TerminalTouchSelection } from './TerminalTouchSelection'
 import { addTerminalSelectionToChat, copyTerminalSelection, pasteIntoTerminal } from './terminal-actions'
-import type { TerminalMenuAction } from './terminal-menu'
+import { touchMoreItems, type TerminalMenuAction } from './terminal-menu'
 import { MENU_CLOSED, terminalMenuStep } from './terminal-menu-state'
 import { stickyModifierTransform, type StickyModifiers } from './terminal-modifiers'
-import { terminalBufferText, type TerminalText } from './terminal-text'
 import { useTerminalAutoFocus } from './use-terminal-autofocus'
 import { useTerminalTouch } from './use-terminal-touch'
+import { useTerminalTouchSelection } from './use-terminal-touch-selection'
 
 export type { TerminalSessionStatus as TerminalStatus } from '@/stores/useTerminalStore'
 
@@ -85,10 +85,8 @@ export function TerminalView({ sessionId }: TerminalViewProps) {
   const commandFieldRef = useRef<HTMLInputElement>(null)
   const { resolved } = useThemePreference()
   const textSize = useDisplayPrefsStore((s) => s.textSize)
-  const terminalFontPx = useDisplayPrefsStore((s) => s.terminalFontPx)
-  // The one open menu: the touch action sheet, More's keys, or the pointer menu (terminal-menu-state).
+  // The one open menu: the touch ⋯ sheet or the pointer menu (terminal-menu-state).
   const [terminalMenu, sendMenu] = useReducer(terminalMenuStep, MENU_CLOSED)
-  const [textSnapshot, setTextSnapshot] = useState<TerminalText | null>(null)
   // The find bar while it shows: the query it opened on, and a count that
   // takes the focus back to it when it is asked for again.
   const [find, setFind] = useState<{ seed: string; signal: number } | null>(null)
@@ -105,13 +103,13 @@ export function TerminalView({ sessionId }: TerminalViewProps) {
     useTerminalStore.getState().syncTheme(resolved)
   }, [resolved])
 
-  // The terminal reads at the app's Text size, live, unless a pinch set its own.
+  // The terminal reads at the app's Text size, live.
   useEffect(() => {
-    useTerminalStore.getState().syncFontSize(terminalFontPx ?? terminalFontSize(textSize))
-  }, [terminalFontPx, textSize])
+    useTerminalStore.getState().syncFontSize(terminalFontSize(textSize))
+  }, [textSize])
 
-  // Sticky Ctrl/Alt (terminal-modifiers.ts): the next key is sent with them,
-  // then they release. Registered on the store so it applies to keystrokes
+  // Sticky Ctrl (terminal-modifiers.ts): the next key is sent with it, then
+  // it releases. Registered on the store so it applies to keystrokes
   // from xterm's own onData wiring and to the key bar's keys alike.
   useEffect(() => {
     useTerminalStore.getState().setInputTransform(sessionId, stickyModifierTransform(
@@ -262,48 +260,40 @@ export function TerminalView({ sessionId }: TerminalViewProps) {
     if (active instanceof HTMLElement && rootRef.current?.contains(active)) active.blur()
   }, [])
 
-  const openMore = useCallback(() => sendMenu({ type: 'openMore', withKeyboard: keyboardOpen }), [keyboardOpen])
-  // A More key closes the sheet as it is pressed; this render's state still
-  // says whether the keyboard was up when it opened.
-  const moreGivesKeyboardBack = terminalMenu.kind === 'more' && terminalMenu.withKeyboard
-
-  const sendFromMore = useCallback((data: string) => {
-    useTerminalStore.getState().sendInput(sessionId, data)
-    if (moreGivesKeyboardBack) showKeyboard()
-  }, [moreGivesKeyboardBack, sessionId, showKeyboard])
-
-  const toggleAltFromMore = useCallback(() => {
-    setModifiers({ ...modifiersRef.current, alt: !modifiersRef.current.alt })
-    if (moreGivesKeyboardBack) showKeyboard()
-  }, [moreGivesKeyboardBack, setModifiers, showKeyboard])
-
   const reconnect = useCallback(() => {
     useTerminalStore.getState().reconnect(sessionId)
   }, [sessionId])
 
   // Touch gestures on the surface, on a phone and on a tablet however wide
-  // (a mouse never counts): the long press opens the terminal menu.
+  // (a mouse never counts): a hold selects, its bar's ⋯ opens the sheet.
   const touchMenu = isMobile || touchFirst
-  const openMenu = useCallback(() => sendMenu({ type: 'openActions' }), [])
-  useTerminalTouch({ enabled: touchMenu, sessionId, surfaceRef: containerRef, onMenu: openMenu })
+  const { touchSelection, send: sendTouchSelection, handlers: touchHandlers, selectAll: touchSelectAll } = useTerminalTouchSelection(sessionId)
+  useTerminalTouch({ enabled: touchMenu, sessionId, surfaceRef: containerRef, ...touchHandlers })
+  // The sheet takes over from the bar: the selection it was over ends.
+  const openMoreActions = useCallback(() => {
+    sendTouchSelection({ type: 'clear' })
+    sendMenu({ type: 'openActions' })
+  }, [sendTouchSelection])
 
   const addToChat = useCallback(() => {
     const term = getTerminalRuntime(sessionId)?.handle?.term
     if (term && addTerminalSelectionToChat(term)) term.clearSelection()
   }, [sessionId])
 
-  // One handler for both forms of the menu (touch sheet, pointer menu).
+  // One handler for every form of the menu (touch bar and sheet, pointer menu).
   const runMenuAction = useCallback((action: TerminalMenuAction) => {
     const term = getTerminalRuntime(sessionId)?.handle?.term
     if (!term) return
+    // On touch an action ends the selection it was for (Select all makes one).
+    if (touchMenu && action !== 'select-all') sendTouchSelection({ type: 'clear' })
     switch (action) {
-      case 'select-text':
-        setTextSnapshot(terminalBufferText(term.buffer.active))
-        // Put the soft keyboard away: selecting needs the whole screen.
-        term.blur()
-        break
       case 'copy':
-        void copyTerminalSelection(term)
+        // Touch: the bar is gone by the time it is copied, so say "Copied".
+        if (touchMenu) {
+          if (term.hasSelection()) void copyText(term.getSelection())
+        } else {
+          void copyTerminalSelection(term)
+        }
         break
       case 'paste':
         // term.paste, not raw input: it honours bracketed-paste mode.
@@ -312,7 +302,8 @@ export function TerminalView({ sessionId }: TerminalViewProps) {
         })
         break
       case 'select-all':
-        term.selectAll()
+        if (touchMenu) touchSelectAll()
+        else term.selectAll()
         break
       case 'find':
         // After the menu has closed, so it does not take the focus back.
@@ -324,10 +315,11 @@ export function TerminalView({ sessionId }: TerminalViewProps) {
       case 'clear':
         useTerminalStore.getState().clear(sessionId)
         break
+      case 'line-field':
+        toggleCommandField()
+        break
     }
-  }, [addToChat, openFind, sessionId])
-
-  const closeTextView = useCallback(() => setTextSnapshot(null), [])
+  }, [addToChat, openFind, sendTouchSelection, sessionId, toggleCommandField, touchMenu, touchSelectAll])
 
   const search = getTerminalRuntime(sessionId)?.handle?.search
   // A phone always has the key bar; a tablet while its soft keyboard is up
@@ -345,7 +337,7 @@ export function TerminalView({ sessionId }: TerminalViewProps) {
       }}
     >
       {/* A phone keeps every column it can: 4px around the text, not 8. */}
-      <div className={cn('relative min-h-0 flex-1 overflow-hidden bg-(--color-surface)', isMobile ? 'p-1' : 'p-2')}>
+      <div data-terminal-frame className={cn('relative min-h-0 flex-1 overflow-hidden bg-(--color-surface)', isMobile ? 'p-1' : 'p-2')}>
         <div
           ref={containerRef}
           data-testid="terminal-surface"
@@ -360,15 +352,16 @@ export function TerminalView({ sessionId }: TerminalViewProps) {
             if (!touchMenu) sendMenu({ type: 'openContext', at: { x: event.clientX, y: event.clientY } })
           }}
         />
-        {textSnapshot && (
-          <TerminalTextView
-            text={textSnapshot}
-            fontFamily={TERMINAL_FONT_FAMILY}
-            fontSize={getTerminalRuntime(sessionId)?.handle?.term.options.fontSize ?? 13}
-            onClose={closeTextView}
+        {touchMenu && (
+          <TerminalTouchSelection
+            sessionId={sessionId}
+            selection={touchSelection}
+            send={sendTouchSelection}
+            onAction={runMenuAction}
+            onMore={openMoreActions}
           />
         )}
-        {((find && search) || (!isMobile && !find && hasSelection)) && (
+        {((find && search) || (!touchMenu && !find && hasSelection)) && (
           <div className={cn('absolute z-20 flex flex-col items-end gap-1', isMobile ? 'inset-x-1 top-1' : 'right-4 top-2')}>
             {find && search && (
               <TerminalFindBar
@@ -380,7 +373,7 @@ export function TerminalView({ sessionId }: TerminalViewProps) {
                 wide={isMobile}
               />
             )}
-            {!isMobile && !find && hasSelection && (
+            {!touchMenu && !find && hasSelection && (
               <Button
                 type="button"
                 size="sm"
@@ -423,28 +416,21 @@ export function TerminalView({ sessionId }: TerminalViewProps) {
           ctrlArmed={modifiers.ctrl}
           onCtrlToggle={() => setModifiers({ ...modifiersRef.current, ctrl: !modifiersRef.current.ctrl })}
           // A tablet shows the bar only while its keyboard is up.
-          typing={keyboardOpen || !isMobile}
-          lineOn={commandFieldOn}
-          onLineToggle={toggleCommandField}
-          onShowKeyboard={showKeyboard}
-          onHideKeyboard={hideKeyboard}
-          onMore={openMore}
+          keyboardUp={keyboardOpen || !isMobile}
+          onToggleKeyboard={keyboardOpen || !isMobile ? hideKeyboard : showKeyboard}
         />
       )}
 
-      <TerminalActionSheet
+      <ActionSheet
         open={terminalMenu.kind === 'actions'}
         onClose={() => sendMenu({ type: 'close' })}
-        onAction={runMenuAction}
-      />
-      <TerminalMoreSheet
-        open={terminalMenu.kind === 'more'}
-        onClose={() => sendMenu({ type: 'close' })}
-        onKey={sendFromMore}
-        altArmed={modifiers.alt}
-        onAltToggle={toggleAltFromMore}
-        fontPx={terminalFontPx}
-        onResetFont={() => useDisplayPrefsStore.getState().setTerminalFontPx(null)}
+        title="Terminal"
+        items={touchMoreItems(commandFieldOn).map((item) => ({
+          id: item.action,
+          label: item.label,
+          separatorBefore: item.separatorBefore,
+          run: () => runMenuAction(item.action),
+        }))}
       />
       {terminalMenu.kind === 'context' && (
         <TerminalContextMenu

@@ -9,30 +9,16 @@ function renderBar(overrides: Partial<{
   onKey: (data: string) => void
   ctrlArmed: boolean
   onCtrlToggle: () => void
-  typing: boolean
-  lineOn: boolean
-  onLineToggle: () => void
-  onShowKeyboard: () => void
-  onHideKeyboard: () => void
-  onMore: () => void
+  keyboardUp: boolean
+  onToggleKeyboard: () => void
 }> = {}) {
   const props = {
     onKey: mock(() => {}),
     onCtrlToggle: mock(() => {}),
-    onLineToggle: mock(() => {}),
-    onShowKeyboard: mock(() => {}),
-    onHideKeyboard: mock(() => {}),
-    onMore: mock(() => {}),
+    onToggleKeyboard: mock(() => {}),
     ...overrides,
   }
-  render(
-    <TerminalKeyBar
-      {...props}
-      ctrlArmed={overrides.ctrlArmed ?? false}
-      typing={overrides.typing ?? true}
-      lineOn={overrides.lineOn ?? false}
-    />,
-  )
+  render(<TerminalKeyBar {...props} ctrlArmed={overrides.ctrlArmed ?? false} keyboardUp={overrides.keyboardUp ?? true} />)
   return props
 }
 
@@ -42,32 +28,33 @@ const keyOrder = () =>
     (button) => button.getAttribute('aria-label') ?? button.textContent,
   )
 
+const KEYS_AFTER_KEYBOARD = [
+  'Esc', 'Tab', 'Shift+Tab', 'Ctrl', 'Send Ctrl+C (interrupt)',
+  'Arrow left', 'Arrow up', 'Arrow down', 'Arrow right', 'Enter',
+]
+
 describe('TerminalKeyBar', () => {
-  it('typing: Line, Esc, Tab, Ctrl, ^C, the four arrows and More, in one row that never scrolls', () => {
-    renderBar({ typing: true })
-    expect(keyOrder()).toEqual([
-      'Command line field', 'Esc', 'Tab', 'Ctrl', 'Send Ctrl+C (interrupt)',
-      'Arrow left', 'Arrow up', 'Arrow down', 'Arrow right', 'More keys',
-    ])
+  it('is one row of 11 keys that never scrolls', () => {
+    renderBar({ keyboardUp: true })
+    expect(keyOrder()).toEqual(['Hide keyboard', ...KEYS_AFTER_KEYBOARD])
     expect(screen.getByRole('toolbar').className).not.toContain('overflow-x')
   })
 
-  it('reading (keyboard down): what answers a prompt, with Enter and a way back to the keyboard', () => {
-    renderBar({ typing: false })
-    expect(keyOrder()).toEqual([
-      'Show keyboard', 'Esc', 'Tab', 'Send Ctrl+C (interrupt)', 'Arrow up', 'Arrow down', 'Enter', 'More keys',
-    ])
+  it('keeps every key in its place with the keyboard down; only the keyboard key turns to Show', () => {
+    renderBar({ keyboardUp: false })
+    expect(keyOrder()).toEqual(['Show keyboard', ...KEYS_AFTER_KEYBOARD])
   })
 
   it('sends each key as its bytes', () => {
     const onKey = mock(() => {})
-    renderBar({ onKey, typing: false })
+    renderBar({ onKey })
     fireEvent.click(screen.getByText('Esc'))
     fireEvent.click(screen.getByText('Tab'))
+    fireEvent.click(screen.getByLabelText('Shift+Tab'))
     fireEvent.click(screen.getByLabelText('Send Ctrl+C (interrupt)'))
     fireEvent.click(screen.getByLabelText('Enter'))
     fireEvent.click(screen.getByLabelText('Arrow up'))
-    expect(onKey.mock.calls.map(([seq]) => seq)).toEqual(['\x1b', '\t', '\x03', '\r', '\x1b[A'])
+    expect(onKey.mock.calls.map(([seq]) => seq)).toEqual(['\x1b', '\t', '\x1b[Z', '\x03', '\r', '\x1b[A'])
   })
 
   it('an arrow held repeats', async () => {
@@ -93,40 +80,11 @@ describe('TerminalKeyBar', () => {
     expect(onCtrlToggle).toHaveBeenCalledTimes(1)
   })
 
-  it('Line shows whether the field is on and toggles it without sending a key', () => {
-    const props = renderBar({ lineOn: true })
-    const line = screen.getByRole('button', { name: 'Command line field' })
-    expect(line.getAttribute('aria-pressed')).toBe('true')
-    fireEvent.click(line)
-    expect(props.onLineToggle).toHaveBeenCalledTimes(1)
+  it('the keyboard key toggles the keyboard without sending a key', () => {
+    const props = renderBar({ keyboardUp: true })
+    fireEvent.click(screen.getByLabelText('Hide keyboard'))
+    expect(props.onToggleKeyboard).toHaveBeenCalledTimes(1)
     expect(props.onKey).not.toHaveBeenCalled()
-  })
-
-  it('More and Show keyboard call their handlers', () => {
-    const props = renderBar({ typing: false })
-    fireEvent.click(screen.getByLabelText('More keys'))
-    fireEvent.click(screen.getByLabelText('Show keyboard'))
-    expect(props.onMore).toHaveBeenCalledTimes(1)
-    expect(props.onShowKeyboard).toHaveBeenCalledTimes(1)
-  })
-
-  it('a swipe down the bar puts the keyboard away, and the key under the finger does not fire', () => {
-    const props = renderBar({ typing: true })
-    const esc = screen.getByText('Esc')
-    fireEvent.pointerDown(esc, { pointerType: 'touch', clientX: 100, clientY: 10 })
-    fireEvent.pointerMove(esc, { pointerType: 'touch', clientX: 102, clientY: 50 })
-    fireEvent.pointerUp(esc, { pointerType: 'touch' })
-    fireEvent.click(esc)
-    expect(props.onHideKeyboard).toHaveBeenCalledTimes(1)
-    expect(props.onKey).not.toHaveBeenCalled()
-  })
-
-  it('a sideways drag is not a swipe down', () => {
-    const props = renderBar({ typing: true })
-    const bar = screen.getByRole('toolbar')
-    fireEvent.pointerDown(bar, { pointerType: 'touch', clientX: 10, clientY: 10 })
-    fireEvent.pointerMove(bar, { pointerType: 'touch', clientX: 90, clientY: 40 })
-    expect(props.onHideKeyboard).not.toHaveBeenCalled()
   })
 
   it('opts out of edge swipe and of the browser panning it', () => {

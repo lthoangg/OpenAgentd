@@ -16,7 +16,6 @@ const SRC = fileURLToPath(new URL('../../', import.meta.url))
 const SIDEWAYS = new Set([
   'components/CodeBlock.tsx',
   'components/FileViewerPanel.tsx',
-  'components/Terminal/TerminalTextView.tsx',
   'components/WorkspacePanel/AttachmentTabView.tsx',
   'components/file-viewer/FrontmatterTable.tsx',
   'utils/MermaidBlock.tsx',

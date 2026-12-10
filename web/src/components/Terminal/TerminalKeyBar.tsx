@@ -3,38 +3,24 @@
  *
  * xterm.js's touch support is a long-standing upstream gap
  * (xtermjs/xterm.js#1101, #3727, #5377): no Esc/Tab/Ctrl/arrows on the soft
- * keyboard. This bar supplies them, following the accessory row of Termius.
- * It never scrolls: every key fits a 390pt phone, and the rest are one tap
- * away in More (``TerminalMoreSheet``).
+ * keyboard. This bar supplies them, after the accessory row of Termius.
  *
- * Two layouts, by whether the soft keyboard is up:
+ * One row, the same whether the soft keyboard is up or down, so a key never
+ * moves under the thumb: the keyboard key, Esc, Tab, ⇧Tab (an agent's
+ * modes), Ctrl, ^C, the four arrows and Enter (with the keyboard down it
+ * answers a prompt). Every key fits a 390pt phone; nothing hides behind a
+ * More. The iOS ``#+=`` page has the symbols a shell needs.
  *
- * - typing: Line, Esc, Tab, Ctrl, ^C, the four arrows, More. Line turns the
- *   command line field (``TerminalCommandField``) on or off.
- * - reading (keyboard down): Show keyboard, Esc, Tab, ^C, up, down, Enter,
- *   More, at the phone's full key width: enough to answer a program's prompt
- *   (an agent's "1. Yes / 2. No") without bringing the keyboard up.
- *
- * A swipe down on the bar puts the keyboard away. ``Ctrl`` is a sticky
- * modifier owned by the parent (``TerminalView``): soft-keyboard letters flow
- * through xterm's ``onData``, so the modifier is applied where every input
- * stream is forwarded (``terminal-modifiers.ts``), keys from this bar
- * included (Ctrl+← jumps a word). This bar only renders its state.
+ * ``Ctrl`` is a sticky modifier owned by the parent (``TerminalView``):
+ * soft-keyboard letters flow through xterm's ``onData``, so the modifier is
+ * applied where every input stream is forwarded (``terminal-modifiers.ts``),
+ * keys from this bar included (Ctrl+← jumps a word). This bar only renders
+ * its state.
  */
 
 import { useCallback, useEffect, useRef, type ReactNode } from 'react'
-import {
-  ArrowDown,
-  ArrowLeft,
-  ArrowRight,
-  ArrowUp,
-  CornerDownLeft,
-  Ellipsis,
-  Keyboard,
-  TextCursorInput,
-} from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, CornerDownLeft, Keyboard, KeyboardOff } from 'lucide-react'
 
-import { swallowReleaseClick } from '@/hooks/use-long-press'
 import { haptic } from '@/lib/haptics'
 import { cn } from '@/lib/utils'
 
@@ -44,14 +30,9 @@ interface TerminalKeyBarProps {
   /** Sticky-Ctrl state (armed = the next key is sent with Ctrl). */
   ctrlArmed: boolean
   onCtrlToggle: () => void
-  /** The soft keyboard is up: the typing layout. */
-  typing: boolean
-  /** The command line field is on. */
-  lineOn: boolean
-  onLineToggle: () => void
-  onShowKeyboard: () => void
-  onHideKeyboard: () => void
-  onMore: () => void
+  /** The soft keyboard is up: the first key puts it away. */
+  keyboardUp: boolean
+  onToggleKeyboard: () => void
 }
 
 const ARROWS = {
@@ -61,13 +42,10 @@ const ARROWS = {
   right: { label: 'Arrow right', seq: '\x1b[C', Icon: ArrowRight },
 } as const
 
-/** A drag down the bar this far (px) puts the keyboard away. */
-const SWIPE_DOWN_PX = 24
-
 /**
- * A key's shape and fill: armed (Ctrl, the field's switch) or plain. One fill
- * or the other, never both: ``cn`` does not merge, so two fills would leave
- * the winner to stylesheet order (an armed Ctrl used to look unarmed).
+ * A key's shape and fill: armed (Ctrl) or plain. One fill or the other,
+ * never both: ``cn`` does not merge, so two fills would leave the winner to
+ * stylesheet order (an armed Ctrl used to look unarmed).
  */
 function keyClass(armed = false): string {
   return cn(
@@ -161,19 +139,10 @@ function RepeatableKey({ label, seq, onSend, children }: { label: string; seq: s
   )
 }
 
-export function TerminalKeyBar({
-  onKey,
-  ctrlArmed,
-  onCtrlToggle,
-  typing,
-  lineOn,
-  onLineToggle,
-  onShowKeyboard,
-  onHideKeyboard,
-  onMore,
-}: TerminalKeyBarProps) {
-  const swipeRef = useRef<{ x: number; y: number; done: boolean } | null>(null)
+/** A hairline between the bar's groups. */
+const Divider = () => <span aria-hidden="true" className="mx-px h-5 w-px shrink-0 bg-(--color-border-subtle)" />
 
+export function TerminalKeyBar({ onKey, ctrlArmed, onCtrlToggle, keyboardUp, onToggleKeyboard }: TerminalKeyBarProps) {
   const arrow = (key: keyof typeof ARROWS) => {
     const { label, seq, Icon } = ARROWS[key]
     return (
@@ -182,71 +151,28 @@ export function TerminalKeyBar({
       </RepeatableKey>
     )
   }
-  const esc = <Key key="esc" onPress={() => onKey('\x1b')}>Esc</Key>
-  const tab = <Key key="tab" onPress={() => onKey('\t')}>Tab</Key>
-  const interrupt = (
-    <Key key="interrupt" label="Send Ctrl+C (interrupt)" className="font-mono" onPress={() => onKey('\x03')}>^C</Key>
-  )
-  const more = (
-    <Key key="more" label="More keys" onPress={onMore}>
-      <Ellipsis className="h-4 w-4" aria-hidden="true" />
-    </Key>
-  )
+  const KeyboardIcon = keyboardUp ? KeyboardOff : Keyboard
 
   return (
-    <div
-      className="flex touch-none items-center gap-0.5 px-1 py-1"
-      data-swipe-ignore
-      role="toolbar"
-      aria-label="Terminal keys"
-      onPointerDown={(e) => {
-        swipeRef.current = e.pointerType === 'mouse' ? null : { x: e.clientX, y: e.clientY, done: false }
-      }}
-      onPointerMove={(e) => {
-        const swipe = swipeRef.current
-        if (!swipe || swipe.done || !typing) return
-        const dy = e.clientY - swipe.y
-        if (dy > SWIPE_DOWN_PX && dy > Math.abs(e.clientX - swipe.x)) {
-          swipe.done = true
-          // The key under the finger must not also fire on release.
-          swallowReleaseClick()
-          onHideKeyboard()
-        }
-      }}
-      onPointerUp={() => { swipeRef.current = null }}
-      onPointerCancel={() => { swipeRef.current = null }}
-    >
-      {typing ? (
-        <>
-          <Key label="Command line field" pressed={lineOn} onPress={onLineToggle}>
-            <TextCursorInput className="h-4 w-4" aria-hidden="true" />
-          </Key>
-          {esc}
-          {tab}
-          <Key pressed={ctrlArmed} onPress={onCtrlToggle}>Ctrl</Key>
-          {interrupt}
-          {arrow('left')}
-          {arrow('up')}
-          {arrow('down')}
-          {arrow('right')}
-          {more}
-        </>
-      ) : (
-        <>
-          <Key label="Show keyboard" onPress={onShowKeyboard}>
-            <Keyboard className="h-4 w-4" aria-hidden="true" />
-          </Key>
-          {esc}
-          {tab}
-          {interrupt}
-          {arrow('up')}
-          {arrow('down')}
-          <Key label="Enter" onPress={() => onKey('\r')}>
-            <CornerDownLeft className="h-4 w-4" aria-hidden="true" />
-          </Key>
-          {more}
-        </>
-      )}
+    <div className="flex touch-none items-center gap-0.5 px-1 py-1" data-swipe-ignore role="toolbar" aria-label="Terminal keys">
+      <Key label={keyboardUp ? 'Hide keyboard' : 'Show keyboard'} onPress={onToggleKeyboard}>
+        <KeyboardIcon className="h-4 w-4" aria-hidden="true" />
+      </Key>
+      <Divider />
+      <Key onPress={() => onKey('\x1b')}>Esc</Key>
+      <Key onPress={() => onKey('\t')}>Tab</Key>
+      {/* The widest label: tightened so it keeps clear of its neighbours at 33pt. */}
+      <Key label="Shift+Tab" className="tracking-tighter" onPress={() => onKey('\x1b[Z')}>⇧Tab</Key>
+      <Key pressed={ctrlArmed} onPress={onCtrlToggle}>Ctrl</Key>
+      <Key label="Send Ctrl+C (interrupt)" className="font-mono" onPress={() => onKey('\x03')}>^C</Key>
+      <Divider />
+      {arrow('left')}
+      {arrow('up')}
+      {arrow('down')}
+      {arrow('right')}
+      <Key label="Enter" onPress={() => onKey('\r')}>
+        <CornerDownLeft className="h-4 w-4" aria-hidden="true" />
+      </Key>
     </div>
   )
 }

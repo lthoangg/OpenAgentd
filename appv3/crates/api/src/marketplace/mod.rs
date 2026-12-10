@@ -14,9 +14,11 @@
 //! `OPENAGENTD_MARKETPLACE=off` (or the older `OPENAGENTD_GALLERY=off`)
 //! turns it off: no list and no call out;
 //! `OPENAGENTD_MARKETPLACE_URL` names an organization's own base (`https`;
-//! debug builds also take `http` on this machine).
+//! debug builds also take `http` on this machine). An older
+//! `OPENAGENTD_GALLERY_URL` alone turns the marketplace off, so an
+//! organization's own list is never swapped for the public one unasked.
 //!
-//! Installs of a pinned plugin are counted: [`count_install`] sends the
+//! Installs of a marketplace plugin are counted: [`count_install`] sends the
 //! plugin's name and commit and the kind of device (operating system and
 //! CPU architecture, values millions of devices share), and nothing else:
 //! no device, account or app id, no app version, no cookies.
@@ -55,7 +57,12 @@ pub fn base() -> Option<String> {
     if is_off("OPENAGENTD_MARKETPLACE") || is_off("OPENAGENTD_GALLERY") {
         return None;
     }
-    let base = std::env::var("OPENAGENTD_MARKETPLACE_URL").ok().filter(|v| !v.trim().is_empty()).unwrap_or_else(|| DEFAULT_BASE.to_string());
+    let set = |k: &str| std::env::var(k).ok().filter(|v| !v.trim().is_empty());
+    let Some(base) = set("OPENAGENTD_MARKETPLACE_URL").or_else(|| set("OPENAGENTD_GALLERY_URL").is_none().then(|| DEFAULT_BASE.to_string())) else {
+        // It named an organization's own signed list, which this build no longer reads.
+        tracing::warn!("marketplace_off reason=OPENAGENTD_GALLERY_URL_without_OPENAGENTD_MARKETPLACE_URL");
+        return None;
+    };
     let base = base.trim().trim_end_matches('/').to_string();
     if !reqwest::Url::parse(&base).is_ok_and(|u| allowed_url(&u)) {
         tracing::warn!("marketplace_url_refused url={}", base);
@@ -67,8 +74,17 @@ pub fn base() -> Option<String> {
 /// Counts one install of the plugin `id` at commit `rev`: the name in the
 /// path, `{"rev", "os", "arch"}` in the body. Silent, and given up after 3 seconds;
 /// nothing is sent when the marketplace is off.
-pub async fn count_install(id: &str, rev: &str) {
+///
+/// Only a plugin the marketplace lists with this exact commit and
+/// fingerprint is counted: a plugin of the user's own, pinned the same way,
+/// is never named to the marketplace. The list comes from the cache, or one
+/// fetch of it.
+pub async fn count_install(id: &str, rev: &str, sha256: &str) {
     let Some(base) = base() else { return };
+    let (listed, _) = plugins::load(false).await;
+    if !listed.iter().any(|p| p.id == id && p.rev == rev && p.sha256 == sha256) {
+        return;
+    }
     let Ok(mut url) = reqwest::Url::parse(&base) else { return };
     let Ok(mut path) = url.path_segments_mut() else { return };
     path.extend(["plugins", id, "installs"]);
@@ -215,6 +231,22 @@ mod tests {
         assert_eq!(from_cache(dir.path(), "https://other.example/v1/connectors", read), None, "a cache of another list");
         std::fs::write(dir.path().join("list.json"), "{broken").unwrap();
         assert_eq!(from_cache(dir.path(), URL, read), None, "an unreadable cache is ignored");
+    }
+
+    /// Process-wide settings: nextest runs each test in its own process.
+    #[test]
+    fn an_old_gallery_address_alone_turns_the_marketplace_off() {
+        for k in ["OPENAGENTD_MARKETPLACE", "OPENAGENTD_GALLERY", "OPENAGENTD_MARKETPLACE_URL"] {
+            std::env::remove_var(k);
+        }
+        assert_eq!(base().as_deref(), Some(DEFAULT_BASE));
+        // An organization's own signed list: never swapped for the public one unasked.
+        std::env::set_var("OPENAGENTD_GALLERY_URL", "https://lists.example.com/connectors/v1.json");
+        assert_eq!(base(), None);
+        std::env::set_var("OPENAGENTD_MARKETPLACE_URL", "https://lists.example.com/marketplace/v1/");
+        assert_eq!(base().as_deref(), Some("https://lists.example.com/marketplace/v1"));
+        std::env::set_var("OPENAGENTD_MARKETPLACE_URL", "http://lists.example.com/v1");
+        assert_eq!(base(), None, "plain http is refused");
     }
 
     #[test]

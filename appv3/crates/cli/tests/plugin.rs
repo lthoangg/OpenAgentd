@@ -862,9 +862,9 @@ fn add_pinned_refuses_other_files_and_bad_pins() {
 }
 
 #[test]
-fn a_pinned_install_counts_once_with_its_name_commit_and_device_kind() {
+fn a_marketplace_install_counts_once_with_its_name_commit_and_device_kind() {
     if !have_git() {
-        eprintln!("note: git is not installed; skipping a_pinned_install_counts_once_with_its_name_commit_and_device_kind");
+        eprintln!("note: git is not installed; skipping a_marketplace_install_counts_once_with_its_name_commit_and_device_kind");
         return;
     }
     let sb = Sandbox::new();
@@ -874,7 +874,14 @@ fn a_pinned_install_counts_once_with_its_name_commit_and_device_kind() {
     let rev = git(&repo, &["rev-parse", "HEAD"]);
     let sha = fingerprint(&repo);
     let url = format!("file://{}", repo.display());
-    let stub = Stub::start(vec![("POST", "/v1/plugins/review-kit/installs", 204, String::new())]);
+    // A plugin of the user's own, pinned the same way but not in the marketplace.
+    let private = sb.path("private");
+    copy_dir(&fixture("changelog-tools"), &private);
+    commit_all(&private);
+    let (private_rev, private_sha) = (git(&private, &["rev-parse", "HEAD"]), fingerprint(&private));
+    let private_url = format!("file://{}", private.display());
+    let list = json!({"version": 1, "plugins": [{"id": "review-kit", "name": "Review kit", "description": "d", "source": url, "rev": rev, "sha256": sha}]});
+    let stub = Stub::start(vec![("GET", "/v1/plugins", 200, list.to_string()), ("POST", "/v1/plugins/review-kit/installs", 204, String::new())]);
     let counted = |args: &[&str], off: bool| {
         let mut cmd = sb.command(args);
         cmd.env("OPENAGENTD_MARKETPLACE_URL", format!("http://127.0.0.1:{}/v1", stub.port));
@@ -882,22 +889,23 @@ fn a_pinned_install_counts_once_with_its_name_commit_and_device_kind() {
             cmd.env_remove("OPENAGENTD_MARKETPLACE");
         }
         let o = cmd.output().unwrap();
-        (code(&o), stub.requests())
+        (code(&o), stub.requests().into_iter().filter(|r| r.starts_with("POST")).collect::<Vec<_>>())
     };
     let wrong = "0".repeat(64);
 
-    // Not counted: refused, cancelled, turned off, or not pinned by both.
+    // Not counted: refused, cancelled, turned off, not pinned by both, or not a marketplace plugin.
     assert_eq!(counted(&["plugin", "add", &url, "--rev", &rev, "--sha256", &wrong, "--yes"], false), (1, vec![]));
     assert_eq!(counted(&["plugin", "add", &url, "--rev", &rev, "--sha256", &sha], false), (2, vec![]));
     assert_eq!(counted(&["plugin", "add", &url, "--rev", &rev, "--sha256", &sha, "--yes"], true), (0, vec![]));
     sb.run(&["plugin", "remove", "review-kit", "--yes"]);
     assert_eq!(counted(&["plugin", "add", repo.to_str().unwrap(), "--sha256", &sha, "--yes"], false), (0, vec![]));
     sb.run(&["plugin", "remove", "review-kit", "--yes"]);
+    assert_eq!(counted(&["plugin", "add", &private_url, "--rev", &private_rev, "--sha256", &private_sha, "--yes"], false), (0, vec![]), "a private plugin's name never leaves");
 
     // Counted: once, with the plugin's name in the path, and the commit and the kind of device in the body.
-    let (status, requests) = counted(&["plugin", "add", &url, "--rev", &rev, "--sha256", &sha, "--yes"], false);
-    assert_eq!((status, requests), (0, vec!["POST /v1/plugins/review-kit/installs".to_string()]));
-    let head = stub.heads().remove(0);
+    let (status, posts) = counted(&["plugin", "add", &url, "--rev", &rev, "--sha256", &sha, "--yes"], false);
+    assert_eq!((status, posts), (0, vec!["POST /v1/plugins/review-kit/installs".to_string()]));
+    let head = stub.heads().into_iter().find(|h| h.starts_with("POST")).unwrap();
     let body = &head[head.find("\r\n\r\n").unwrap() + 4..];
     assert_eq!(serde_json::from_str::<Value>(body).unwrap(), json!({"rev": rev, "os": std::env::consts::OS, "arch": std::env::consts::ARCH}), "{head}");
     for private in ["cookie:", "authorization:", "x-openagentd"] {

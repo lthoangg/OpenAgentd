@@ -7,7 +7,7 @@ describe('Sidebar workspace trust flow', () => {
   beforeEach(resetSidebarHarness)
   afterEach(cleanupSidebarHarness)
 
-  describe('Locate folder… on a workspace whose folder is gone', () => {
+  describe('Locate folder… / Change folder… on a workspace', () => {
     function serve(missing: boolean, calls: Array<{ url: string; body: unknown }>) {
       globalThis.fetch = mock(async (input: unknown, init?: unknown) => {
         const req = init as RequestInit | undefined
@@ -40,13 +40,19 @@ describe('Sidebar workspace trust flow', () => {
       }) as typeof fetch
     }
 
-    it('offers Locate folder… only on a missing workspace', async () => {
+    it('offers Change folder… on a workspace whose folder is still there', async () => {
       const user = userEvent.setup()
+      fx.isTauri = false
       seedSessions()
       serve(false, [])
       await renderSidebarWithProps({ workspace: '/repo/agentd' })
       await user.click(await waitFor(() => screen.getByLabelText('Actions for agentd')))
       expect(screen.queryByRole('menuitem', { name: 'Locate folder…' })).toBeNull()
+      await user.click(screen.getByRole('menuitem', { name: 'Change folder…' }))
+      const title = await screen.findByText('Change the folder of "agentd"')
+      const dialog = title.closest('[data-dialog-content]') as HTMLElement
+      expect(dialog.textContent).toContain('The old folder stays as it is.')
+      expect(dialog.textContent).not.toContain('is gone')
     })
 
     it('picks the new folder, shows what moves (and the merge), then moves it', async () => {

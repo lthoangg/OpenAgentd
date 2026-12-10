@@ -2,7 +2,7 @@
 // Compiler skipped; compiling it is a change of its own to verify.
 'use no memo'
 /**
- * Locate folder… for a workspace whose folder is gone from disk: the
+ * Locate folder… (its folder is gone from disk) or Change folder…: the
  * relocate dialog, which picks the new folder with the OS dialog when the
  * desktop app runs on its own server, and the toast that says where it moved.
  */
@@ -26,8 +26,8 @@ export function useLocateFolder({
   refreshSessionList: () => Promise<unknown>
 }) {
   const pushToast = useToastStore((s) => s.push)
-  // "Locate folder…" for a workspace whose folder is gone. ``native`` picks
-  // with the OS dialog (the desktop app on its own server).
+  // The workspace whose folder changes. ``native`` picks with the OS dialog
+  // (the desktop app on its own server).
   const [relocateTarget, setRelocateTarget] = useState<{ path: string; native: boolean } | null>(null)
   const openRelocate = useCallback(async (path: string) => {
     let native = false
@@ -60,10 +60,12 @@ export function LocateFolderDialog({
   workspaceByPath: Map<string, CodingWorkspaceTreeRepository>
 }) {
   const { relocateTarget, setRelocateTarget, handleRelocated } = locateFolder
+  const repository = relocateTarget ? workspaceByPath.get(relocateTarget.path) : undefined
   return (
     <RelocateWorkspaceDialog
       from={relocateTarget?.path ?? null}
-      name={relocateTarget ? workspaceByPath.get(relocateTarget.path)?.name : undefined}
+      name={repository?.name}
+      missing={repository?.missing ?? true}
       pickFolder={relocateTarget?.native ? pickWorkspaceDirectory : null}
       onClose={() => setRelocateTarget(null)}
       onRelocated={handleRelocated}

@@ -1,6 +1,8 @@
 /**
  * RelocateWorkspaceDialog — "Locate folder…" for a sidebar workspace whose
- * folder is gone (the repository was renamed or moved on disk).
+ * folder is gone (the repository was renamed or moved on disk), or "Change
+ * folder…" for one whose folder is still there (a copy, another checkout);
+ * the old folder is left as it is.
  *
  * Two steps: pick the new folder (the OS picker in the desktop app on its
  * own server, the server's folder browser otherwise), then confirm what
@@ -25,10 +27,12 @@ import { inlineFailure } from '@/lib/inline-failure'
 import { isBrowsing, RELOCATE_START, relocateError, relocatePreview, relocateStep, shownFolder } from './relocate-state'
 
 export interface RelocateWorkspaceDialogProps {
-  /** The missing workspace's path; null closes the dialog. */
+  /** The workspace's path; null closes the dialog. */
   from: string | null
   /** Its sidebar name. */
   name?: string
+  /** Whether its folder is gone; the text says so. */
+  missing?: boolean
   /** Picks a folder with the OS dialog; absent, the server's folder browser is used. */
   pickFolder?: (() => Promise<string | null>) | null
   onClose: () => void
@@ -46,7 +50,7 @@ function parentOf(path: string): string | null {
   return cut > 0 ? trimmed.slice(0, cut) : null
 }
 
-export function RelocateWorkspaceDialog({ from, name, pickFolder, onClose, onRelocated }: RelocateWorkspaceDialogProps) {
+export function RelocateWorkspaceDialog({ from, name, missing = true, pickFolder, onClose, onRelocated }: RelocateWorkspaceDialogProps) {
   const [relocate, send] = useReducer(relocateStep, RELOCATE_START)
   // Numbers each listing and dry run, so only the answer the step waits for lands.
   const requests = useRef(0)
@@ -160,9 +164,11 @@ export function RelocateWorkspaceDialog({ from, name, pickFolder, onClose, onRel
         ) : (
           <>
             <DialogHeader>
-              <DialogTitle>{`Locate "${label}"`}</DialogTitle>
+              <DialogTitle>{missing ? `Locate "${label}"` : `Change the folder of "${label}"`}</DialogTitle>
               <DialogDescription>
-                {`The folder ${from ?? ''} is gone. Choose where it is now; its sessions, worktrees, automations and groups move with it.`}
+                {missing
+                  ? `The folder ${from ?? ''} is gone. Choose where it is now; its sessions, worktrees, automations and groups move with it.`
+                  : `Choose the folder to use instead of ${from ?? ''}; its sessions, worktrees, automations and groups move with it. The old folder stays as it is.`}
               </DialogDescription>
             </DialogHeader>
             {pickFolder ? (

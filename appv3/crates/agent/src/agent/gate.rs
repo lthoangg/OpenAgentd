@@ -142,7 +142,7 @@ impl Agent {
         let plugin_asked = !asks.is_empty();
         reasons.extend(asks.into_iter().map(|a| Reason::Plugin { plugin: a.plugin, reason: a.reason }));
         let (tool_call_id, in_script) = anchor(&call.id);
-        let arguments = serde_json::from_str::<Value>(&crate::tool_mask::masked(args.to_string())).unwrap_or(Value::Null);
+        let arguments = serde_json::from_str::<Value>(args).unwrap_or(Value::Null);
         let card = Card {
             id: uuid::Uuid::new_v4().to_string(),
             session_id,

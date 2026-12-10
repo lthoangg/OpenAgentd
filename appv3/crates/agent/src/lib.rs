@@ -42,7 +42,6 @@ pub mod snapshot;
 mod snapshot_gix;
 pub mod stream_store;
 pub mod streaming;
-mod tool_mask;
 pub mod tool_registry;
 pub mod tools;
 pub mod turn_files;

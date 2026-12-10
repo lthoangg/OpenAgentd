@@ -725,7 +725,6 @@ impl Agent {
                 match r {
                     None => {
                         let (duration_ms, text) = p.cancelled();
-                        let text = crate::tool_mask::masked(text);
                         for h in &hooks {
                             h.on_tool_cancelled(&ctx, tc, &text, duration_ms).await;
                         }

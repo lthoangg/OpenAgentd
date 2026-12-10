@@ -479,11 +479,10 @@ return "x".repeat(42000);
 }
 
 /// No path is denied since v4.0.0: `read` and `shell` reach OpenAgentd's own
-/// data dir and `credentials.yaml`, and a stored key they print reads
-/// `[secret NAME]` in what the model sees.
+/// data dir and `credentials.yaml`.
 #[cfg(unix)]
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn file_tools_reach_the_app_state_and_print_stored_keys_masked() {
+async fn file_tools_reach_the_app_state() {
     let ws = workspace("no-denylist");
     appv3_core::credentials::update(|f| f.secrets.insert("NO_DENY_TEST_KEY".into(), "no_deny_mask_val_5521".into())).unwrap();
     let creds = appv3_core::credentials::path();
@@ -498,26 +497,7 @@ async fn file_tools_reach_the_app_state_and_print_stored_keys_masked() {
     let run = turn_with_tools("no-denylist", &ws, list, &[("r1", "read", &read_creds), ("r2", "read", &read_data), ("c1", "shell", &cat_creds)]).await;
     for id in ["r1", "c1"] {
         let text = run.result(id);
-        assert!(text.contains("[secret NO_DENY_TEST_KEY]") && !text.contains("no_deny_mask_val_5521"), "{id}: {text}");
+        assert!(text.contains("NO_DENY_TEST_KEY"), "{id}: {text}");
     }
     assert!(run.result("r2").contains("data dir is readable"), "{}", run.result("r2"));
-}
-
-#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn multimodal_script_masks_stored_secrets_in_parts_text() {
-    let ws = workspace("images-mask");
-    appv3_core::credentials::update(|f| f.secrets.insert("SCRIPT_IMG_TEST_KEY".into(), "script_img_mask_val_9182".into())).unwrap();
-    let mut list = tools();
-    list.push(Arc::new(FakeShotTool));
-    let code = r#"
-await tools.screenshot({ n: 2 });
-return "token=script_img_mask_val_9182";
-"#;
-    let run = turn_with_tools("images-mask", &ws, list, &[("msk", "script", &script(code))]).await;
-    let text = run.result("msk");
-    assert!(text.contains("token=[secret SCRIPT_IMG_TEST_KEY]"), "{text}");
-    assert!(!text.contains("script_img_mask_val_9182"), "{text}");
-    let parts = run.parts("msk").expect("masked script keeps image parts");
-    assert_eq!(parts[0], ContentBlock::text(text));
-    assert_eq!(image_widths(&parts), vec![18]);
 }

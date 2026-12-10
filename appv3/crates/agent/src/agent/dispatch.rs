@@ -129,7 +129,6 @@ impl Agent {
                 }
             }));
         }
-        let live_mask = crate::tool_mask::LiveMask::wrap(&mut scope.output); // stored credentials never leave a call
         let unattended = Unattended::of(&meta.lock().unwrap());
         // When the call passed the permission gate: its run time starts there.
         let ran_at: Mutex<Option<Instant>> = Mutex::new(None);
@@ -162,7 +161,7 @@ impl Agent {
                 } else {
                     appv3_tools::execute(tools, &tctx, &call.function.name, &call.function.arguments).await?
                 };
-                Ok::<_, Suspension>((crate::tool_mask::masked(out.text), (out.parts, out.mcp_app)))
+                Ok::<_, Suspension>((out.text, (out.parts, out.mcp_app)))
             }
         };
         // Single-file plugins' hooks wrap first, then the plugin bundles'.
@@ -179,19 +178,10 @@ impl Agent {
                 crate::plugins::PluginCtx { tool: &tc.function.name, session_id: ctx.session_id.as_deref(), run_id: &ctx.run_id, agent_name: &ctx.agent_name, call_id: &tc.id };
             crate::plugins::wrap_tool_call(&plugins, pctx, tc, exec).await?
         };
-        live_mask.finish();
         if let Some(at) = ran_at.into_inner().unwrap() {
             scope.started = scope.started.max(at);
         }
         scope.permission = permission.into_inner().unwrap();
-        text = crate::tool_mask::masked(text); // a plugin's wrapper may have added output
-        if let Some(blocks) = parts.as_mut() {
-            for b in blocks {
-                if let ContentBlock::Text { text: t } = b {
-                    *t = crate::tool_mask::masked(std::mem::take(t));
-                }
-            }
-        }
         // The app's page is kept once on disk, not in every result and event.
         if let Some(app) = mcp_app.as_mut() {
             crate::mcp_apps::store_html(app).await;

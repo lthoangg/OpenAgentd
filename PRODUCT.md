@@ -73,8 +73,7 @@ the position is the combination it commits to, not a moat:
   subscriptions, and local OpenAI-compatible servers; plugins add others.
 - Extensible through MCP servers, skills, plugins, and image and video
   generation. Keys are entered in Settings; the agent's tools run with the
-  user's rights and can read them, and known key values are masked in tool
-  output before the model sees it (`SECURITY.md`).
+  user's rights and can read them (`SECURITY.md`).
 - Detail setting: Simple (default on a new install) or Full.
 - Terminology in use: workspace, session, turn, transcript, plan, goal,
   Simple and Full detail, canvas, worktree,

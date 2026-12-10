@@ -162,33 +162,6 @@ async fn a_session_waiting_for_its_command_reads_as_waiting_until_the_report_tur
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_stored_credential_in_a_commands_output_is_masked_in_its_report() {
-    let tmp = tempfile::tempdir().unwrap();
-    let release = tmp.path().join("release");
-    let l = lead(tmp.path(), vec![]).await;
-    // A connector secret, saved the way Settings saves one.
-    appv3_core::credentials::update(|f| f.secrets.insert("BG_API_KEY".into(), "mask_me_bg_value_4321".into())).unwrap();
-    // The command prints the value, and the model typed it into the command.
-    l.script(l.background("c1", &release, "key=mask_me_bg_value_4321", true));
-    l.script(MockProvider::text("Deploying."));
-    l.script(MockProvider::text("Deployed."));
-    l.send("deploy").await;
-    l.turn_ends().await;
-    let listed = background_commands::shown(&background_commands::running(&l.sid)[0].command);
-    assert!(listed.contains("[secret BG_API_KEY]") && !listed.contains("mask_me_bg_value_4321"), "{listed}");
-
-    std::fs::write(&release, "").unwrap();
-    wait_until("the lead to read the command's result", || l.read("[Background command 1 succeeded after")).await;
-    l.turn_ends().await;
-    let report = l.sent(2).into_iter().find(|m| m.contains("[Background command 1 succeeded after")).unwrap();
-    assert!(report.contains("key=[secret BG_API_KEY]") && !report.contains("mask_me_bg_value_4321"), "{report}");
-    let rows = appv3_db::llm_window_rows(&l.pool, &l.sid, false).await.unwrap();
-    let row = rows.iter().find(|r| r.extra_json().is_some_and(|e| e["from_agent"] == "shell")).expect("the report's row");
-    let stored = format!("{}\n{}", row.content.clone().unwrap_or_default(), row.extra_json().unwrap());
-    assert!(!stored.contains("mask_me_bg_value_4321"), "{stored}");
-}
-
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_command_not_waited_for_never_starts_a_turn_and_is_read_by_the_next() {
     let tmp = tempfile::tempdir().unwrap();
     let release = tmp.path().join("release");

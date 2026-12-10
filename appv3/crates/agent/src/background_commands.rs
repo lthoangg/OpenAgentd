@@ -70,7 +70,7 @@ fn on_event(event: Event) {
             // The session that waits for a command decides what to do with one that runs long.
             let Some(pool) = crate::manager::try_pool().filter(|_| progress.job.reports && progress.job.wait) else { return };
             tokio::spawn(async move {
-                let content = crate::tool_mask::masked(still_running_text(&progress));
+                let content = still_running_text(&progress);
                 if let Err(e) = deliver_agent_message(&progress.job.session_id, &content, still_running_extra(&progress), &pool).await {
                     tracing::warn!("background_command_check_in_failed session_id={} number={} error={}", progress.job.session_id, progress.job.number, e);
                 }
@@ -152,7 +152,6 @@ pub async fn stop_waited(session_id: &str) -> usize {
 /// reads: what the command is, whether it still runs, how it ended, and
 /// its output from byte `from` (see [`jobs::read_log`]). `None` when the
 /// session has no such command. A log that is gone reads `"output": null`.
-/// Stored credentials are masked, as everywhere a command is shown.
 pub fn output(session_id: &str, number: u64, from: Option<u64>) -> Option<Value> {
     let live = running(session_id).into_iter().find(|j| j.number == number);
     let dir = live.as_ref().and_then(|j| j.log_path.parent().map(|p| p.to_path_buf())).unwrap_or_else(|| jobs::session_dir(session_id));
@@ -175,8 +174,7 @@ pub fn output(session_id: &str, number: u64, from: Option<u64>) -> Option<Value>
         (None, _) => json!({"end": "cut_off", "exit_code": null, "signal": null, "ran_seconds": null}),
     };
     let piece = jobs::read_log(&dir.join(format!("{number}.log")), from, jobs::READ_MAX, live.is_some()).ok();
-    let output =
-        piece.map(|p| json!({"text": crate::tool_mask::masked(p.text), "from": p.from, "next": p.next, "size": p.size, "earlier_hidden": p.earlier_hidden, "reset": p.reset}));
+    let output = piece.map(|p| json!({"text": p.text, "from": p.from, "next": p.next, "size": p.size, "earlier_hidden": p.earlier_hidden, "reset": p.reset}));
     Some(json!({
         "number": number,
         "command": shown(&command),
@@ -230,10 +228,9 @@ pub fn carry_note(session_id: &str) -> Option<String> {
 }
 
 /// A command as text for the transcript, the model and clients: one line,
-/// cut to a length, with stored credentials masked. A command the model
-/// typed a credential into must not show it here either.
+/// cut to a length.
 pub fn shown(command: &str) -> String {
-    one_line(&crate::tool_mask::masked(command.to_string()))
+    one_line(command)
 }
 
 fn one_line(command: &str) -> String {
@@ -345,7 +342,7 @@ fn report_extra(e: &Ended) -> Map<String, Value> {
 
 async fn report(pool: &DbPool, e: &Ended) -> anyhow::Result<()> {
     // Stored credentials never leave a tool call; nor this, its late result.
-    let content = crate::tool_mask::masked(report_text(e));
+    let content = report_text(e);
     tell(pool, &e.job.session_id, &content, report_extra(e), e.job.wait).await
 }
 
@@ -401,7 +398,7 @@ pub async fn report_cut_off(pool: &DbPool) -> usize {
         extra.insert("from_agent".into(), json!(SENDER));
         extra.insert(CUT_OFF_KEY.into(), json!(jobs.iter().map(|j| j.number).collect::<Vec<_>>()));
         let waited = jobs.iter().any(|j| j.wait);
-        match tell(pool, &session_id, &crate::tool_mask::masked(cut_off_text(&jobs)), extra, waited).await {
+        match tell(pool, &session_id, &cut_off_text(&jobs), extra, waited).await {
             Ok(()) => told += 1,
             Err(e) => tracing::warn!("background_command_cut_off_report_failed session_id={} error={}", session_id, e),
         }

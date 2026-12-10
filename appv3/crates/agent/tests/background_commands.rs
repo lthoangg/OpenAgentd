@@ -251,11 +251,47 @@ async fn a_command_that_ends_while_the_lead_works_is_read_in_the_same_turn() {
     l.send("start the server and check it").await;
     wait_until("the foreground command to start", || l.calls() == 2).await;
     std::fs::write(&crash, "").unwrap();
-    wait_until_async("the exit to be queued for the running turn", async || appv3_db::has_queued_user_messages(&l.pool, &l.sid).await.unwrap()).await;
+    wait_until_async("the exit to be queued for the running turn", async || appv3_db::has_queued_steers(&l.pool, &l.sid).await.unwrap()).await;
     std::fs::write(&go_on, "").unwrap();
     l.turn_ends().await;
     assert_eq!(l.calls(), 3);
     assert!(l.sent(2).iter().any(|m| m.contains("[Background command 1 succeeded after") && m.contains("crashed")), "{:?}", l.sent(2));
+}
+
+/// The user's case: a server ends while the lead writes its final answer,
+/// past its last look at the queue. The report waits for the next turn; no
+/// turn of its own follows the answer the user is reading.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_server_that_ends_during_the_final_answer_starts_no_turn() {
+    let tmp = tempfile::tempdir().unwrap();
+    let crash = tmp.path().join("crash");
+    let l = lead(tmp.path(), vec![]).await;
+    let gate = Arc::new(tokio::sync::Notify::new());
+    l.script(l.background("c1", &crash, "crashed", false));
+    l.script(MockProvider::gated(gate.clone(), MockProvider::text("The server is up.")));
+    l.script(MockProvider::text("It crashed; restarting it."));
+    l.send("start the server").await;
+    wait_until("the final answer's call", || l.calls() == 2).await;
+    std::fs::write(&crash, "").unwrap();
+    let queued = async || !appv3_db::list_queued_messages(&l.pool, &l.sid).await.unwrap().is_empty();
+    wait_until_async("the exit to be queued for the running turn", queued).await;
+    gate.notify_one();
+    l.turn_ends().await;
+
+    assert_eq!((l.calls(), l.session.state().as_str()), (2, "idle"), "the exit report started a turn after the final answer");
+    assert!(appv3_db::list_queued_messages(&l.pool, &l.sid).await.unwrap().is_empty(), "the report stayed queued");
+    let rows = appv3_db::llm_window_rows(&l.pool, &l.sid, false).await.unwrap();
+    let at = |pred: &dyn Fn(&appv3_db::SessionMessage) -> bool| rows.iter().position(pred).unwrap();
+    let answer = at(&|r| r.content.as_deref() == Some("The server is up."));
+    let report = at(&|r| r.extra_json().is_some_and(|e| e["from_agent"] == "shell"));
+    assert!(report > answer, "the report sits before the answer it came after");
+
+    // The next turn reads it before the user's message.
+    l.send("is it still up?").await;
+    l.turn_ends().await;
+    let sent = l.sent(2).join("\n");
+    let exit = sent.find("[Background command 1 succeeded after").expect("the exit report");
+    assert!(sent[exit..].contains("is it still up?"), "{sent}");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

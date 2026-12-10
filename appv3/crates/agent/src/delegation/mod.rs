@@ -138,11 +138,12 @@ pub async fn has_pending_work(pool: &DbPool, session: &str) -> bool {
 /// Whether `session` holds, still queued, a report of work it started: a
 /// background command's end, a restart's note on its commands, or a reply
 /// from a session it handed work to. The turn that reads it comes next,
-/// so the turn ending now is not its last.
+/// so the turn ending now is not its last. A passive row starts no turn,
+/// so it does not count.
 pub async fn has_queued_own_report(pool: &DbPool, session: &str) -> bool {
     use crate::background_commands::{CUT_OFF_KEY, EXIT_KEY};
     let rows = db::list_queued_messages(pool, session).await.unwrap_or_default();
-    let extras: Vec<_> = rows.iter().filter_map(|r| r.extra_json()).collect();
+    let extras: Vec<_> = rows.iter().filter(|r| db::queued::QueuedState::of_kind(&r.kind).starts_turn()).filter_map(|r| r.extra_json()).collect();
     if extras.iter().any(|e| e.get(EXIT_KEY).is_some() || e.get(CUT_OFF_KEY).is_some()) {
         return true;
     }

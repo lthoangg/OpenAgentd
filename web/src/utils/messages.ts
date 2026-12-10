@@ -247,11 +247,12 @@ export function userMessageSender(msg: MessageResponse): string | undefined {
 
 /**
  * Whether a row's ``kind`` puts it in the queue: ``queued`` (a steer a running
- * turn reads before its next step) or ``queued_held`` (waits for the turn to
- * end). The kind is the only place the server keeps it.
+ * turn reads before its next step), ``queued_held`` (waits for the turn to
+ * end) or ``queued_passive`` (a background command's report the running turn
+ * reads, which starts no turn). The kind is the only place the server keeps it.
  */
 export function isQueuedKind(kind: string | null | undefined): boolean {
-  return kind === 'queued' || kind === 'queued_held'
+  return kind === 'queued' || kind === 'queued_held' || kind === 'queued_passive'
 }
 
 /** A queued row that waits for the running turn to end (``queued_held``). */

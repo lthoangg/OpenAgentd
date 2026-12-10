@@ -86,6 +86,7 @@ impl LlmProvider for ScriptedProvider {
             MockTurn::Chunks(chunks) => Ok(Box::pin(futures::stream::iter(chunks.into_iter().map(Ok)))),
             MockTurn::Error(e) => Err(e),
             MockTurn::Hang => Ok(Box::pin(futures::stream::pending())),
+            MockTurn::Gated(..) => unreachable!("the benchmark scripts no gated turns"),
         }
     }
 }

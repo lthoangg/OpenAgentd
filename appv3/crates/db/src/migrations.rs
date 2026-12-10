@@ -29,7 +29,7 @@ use sqlx::{Connection, SqliteConnection, SqlitePool};
 use std::path::Path;
 
 /// Alembic head revision this build is schema-compatible with.
-pub const ALEMBIC_HEAD: &str = "00000039";
+pub const ALEMBIC_HEAD: &str = "00000040";
 
 /// `(revision, statements)` in upgrade order.
 ///
@@ -115,7 +115,10 @@ pub const ALEMBIC_HEAD: &str = "00000039";
 ///   in `(seq, id)` order. The model window reads the pinned rows before the
 ///   active summary from it instead of walking every summarised row
 ///   (`queries::messages::LlmWindow`).
-pub const MIGRATIONS: [(&str, &str); 39] = [
+/// - 00000040: `ix_session_messages_queued` also covers `queued_passive`, a
+///   queued row the running turn reads that starts no turn of its own
+///   (`queries::queued`); the queue's queries name all three kinds.
+pub const MIGRATIONS: [(&str, &str); 40] = [
     ("00000001", include_str!("../resources/migrations/00000001.sql")),
     ("00000002", include_str!("../resources/migrations/00000002.sql")),
     ("00000003", include_str!("../resources/migrations/00000003.sql")),
@@ -155,6 +158,7 @@ pub const MIGRATIONS: [(&str, &str); 39] = [
     ("00000037", include_str!("../resources/migrations/00000037.sql")),
     ("00000038", include_str!("../resources/migrations/00000038.sql")),
     ("00000039", include_str!("../resources/migrations/00000039.sql")),
+    ("00000040", include_str!("../resources/migrations/00000040.sql")),
 ];
 
 /// The values each status column may hold (00000034). The machines that
@@ -566,7 +570,7 @@ CREATE INDEX ix_chat_sessions_sent_from ON chat_sessions (sent_from_session_id) 
 CREATE UNIQUE INDEX ix_scheduled_task_slug ON scheduled_task (slug);
 CREATE UNIQUE INDEX ix_scheduled_task_name ON scheduled_task (name);
 CREATE INDEX ix_session_messages_usage ON session_messages (session_id, kind, json_extract(extra, '$.usage.cost.estimated_usd'), json_extract(extra, '$.usage.output'));
-CREATE INDEX ix_session_messages_queued ON session_messages (session_id, seq, id) WHERE kind IN ('queued', 'queued_held');
+CREATE INDEX ix_session_messages_queued ON session_messages (session_id, seq, id) WHERE kind IN ('queued', 'queued_held', 'queued_passive');
 CREATE INDEX ix_session_messages_tool_call_id ON session_messages (tool_call_id) WHERE tool_call_id IS NOT NULL;
 CREATE INDEX ix_session_messages_pinned ON session_messages (session_id, seq, id) WHERE pinned = 1;
 CREATE TABLE side_questions (

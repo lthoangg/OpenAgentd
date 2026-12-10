@@ -1,7 +1,9 @@
 //! A session message's place in the queue (`appv3/AGENTS.md` → State
 //! machines), kept in the `kind` column: `queued` (a steer a running turn may
 //! read before its next step), `queued_held` (waits for the turn to end),
-//! `chat` (in the transcript), `reverted` (undone).
+//! `queued_passive` (read before the next step like a steer, but it starts
+//! no turn: what the agent should know, not work for it), `chat` (in the
+//! transcript), `reverted` (undone).
 //!
 //! [`QueuedMachine`] is the one table of moves. Its writers are here and
 //! nowhere else: [`enqueue`] (a row's start), [`promote`] (queue to chat),
@@ -17,8 +19,19 @@ use appv3_core::machine::Machine;
 use serde_json::Value;
 use sqlx::SqliteConnection;
 
-/// Every kind a queued row has, as SQL: what "is it queued" asks.
-pub(crate) const QUEUED_KINDS_SQL: &str = "('queued', 'queued_held')";
+/// Every kind a queued row has, as an SQL list literal, for `concat!`: what
+/// "is it queued" asks. The partial index `ix_session_messages_queued`
+/// covers exactly this list, so a query that names a subset writes it as
+/// this list plus `kind != …`, which keeps the index.
+macro_rules! queued_kinds {
+    () => {
+        "('queued', 'queued_held', 'queued_passive')"
+    };
+}
+pub(crate) use queued_kinds;
+
+/// [`queued_kinds!`] as a value.
+pub(crate) const QUEUED_KINDS_SQL: &str = queued_kinds!();
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum QueuedState {
@@ -26,6 +39,9 @@ pub enum QueuedState {
     Absent,
     Queued,
     Held,
+    /// Read mid-turn like a steer, and released with the rest, but it never
+    /// starts a turn ([`QueuedState::starts_turn`]).
+    Passive,
     Chat,
     /// A row that is neither queued nor chat nor reverted: a note or a
     /// summary. It can be undone with the rest.
@@ -39,10 +55,13 @@ pub enum QueuedEvent {
     Enqueue,
     /// The row is queued to wait for the turn to end.
     EnqueueHeld,
+    /// The row is queued for the running turn to read, starting no turn.
+    EnqueuePassive,
     /// A running turn reads it before its next step.
     Steer,
     /// Turn-end activation, a Stop or a message sent first: everything queued
-    /// goes to the transcript.
+    /// goes to the transcript (a turn follows only when a released row
+    /// [`QueuedState::starts_turn`]).
     Release,
     /// The user took it back.
     Cancel,
@@ -58,11 +77,15 @@ impl Machine for QueuedMachine {
     const TRANSITIONS: &'static [(&'static str, &'static str, &'static str)] = &[
         ("absent", "enqueue", "queued"),
         ("absent", "enqueue_held", "queued_held"),
+        ("absent", "enqueue_passive", "queued_passive"),
         ("queued", "steer", "chat"),
+        ("queued_passive", "steer", "chat"),
         ("queued", "release", "chat"),
         ("queued_held", "release", "chat"),
+        ("queued_passive", "release", "chat"),
         ("queued", "cancel", "absent"),
         ("queued_held", "cancel", "absent"),
+        ("queued_passive", "cancel", "absent"),
         ("chat", "revert", "reverted"),
         ("other", "revert", "reverted"),
     ];
@@ -74,6 +97,7 @@ impl Machine for QueuedMachine {
             QueuedState::Absent => "absent",
             QueuedState::Queued => kind::QUEUED,
             QueuedState::Held => kind::QUEUED_HELD,
+            QueuedState::Passive => kind::QUEUED_PASSIVE,
             QueuedState::Chat => "chat",
             QueuedState::Other => "other",
             QueuedState::Reverted => "reverted",
@@ -84,6 +108,7 @@ impl Machine for QueuedMachine {
         match e {
             QueuedEvent::Enqueue => "enqueue",
             QueuedEvent::EnqueueHeld => "enqueue_held",
+            QueuedEvent::EnqueuePassive => "enqueue_passive",
             QueuedEvent::Steer => "steer",
             QueuedEvent::Release => "release",
             QueuedEvent::Cancel => "cancel",
@@ -97,9 +122,10 @@ impl Machine for QueuedMachine {
         Some(match (s, e) {
             (S::Absent, E::Enqueue) => S::Queued,
             (S::Absent, E::EnqueueHeld) => S::Held,
-            (S::Queued, E::Steer) => S::Chat,
-            (S::Queued | S::Held, E::Release) => S::Chat,
-            (S::Queued | S::Held, E::Cancel) => S::Absent,
+            (S::Absent, E::EnqueuePassive) => S::Passive,
+            (S::Queued | S::Passive, E::Steer) => S::Chat,
+            (S::Queued | S::Held | S::Passive, E::Release) => S::Chat,
+            (S::Queued | S::Held | S::Passive, E::Cancel) => S::Absent,
             (S::Chat | S::Other, E::Revert) => S::Reverted,
             _ => return None,
         })
@@ -113,6 +139,7 @@ impl QueuedState {
         match kind {
             kind::QUEUED => QueuedState::Queued,
             kind::QUEUED_HELD => QueuedState::Held,
+            kind::QUEUED_PASSIVE => QueuedState::Passive,
             "chat" => QueuedState::Chat,
             "reverted" => QueuedState::Reverted,
             _ => QueuedState::Other,
@@ -129,15 +156,20 @@ impl QueuedState {
     }
 
     pub fn is_queued(&self) -> bool {
+        matches!(self, QueuedState::Queued | QueuedState::Held | QueuedState::Passive)
+    }
+
+    /// Released at a turn's end, this row starts the next turn: everything
+    /// queued but a passive row.
+    pub fn starts_turn(&self) -> bool {
         matches!(self, QueuedState::Queued | QueuedState::Held)
     }
 }
 
-/// The `kind` a new queued row is written with (`held`: it waits for the
-/// turn to end). The only place a row starts in the queue.
-pub fn enqueue(held: bool) -> &'static str {
-    let event = if held { QueuedEvent::EnqueueHeld } else { QueuedEvent::Enqueue };
-    let to = QueuedMachine::step(&QueuedState::Absent, &event).expect("a row can always be queued");
+/// The `kind` a new queued row is written with by `event` (one of the
+/// `Enqueue*`). The only place a row starts in the queue.
+pub fn enqueue(event: QueuedEvent) -> &'static str {
+    let to = QueuedMachine::step(&QueuedState::Absent, &event).expect("a row is queued by an enqueue event");
     to.kind().expect("a queued state has a kind")
 }
 
@@ -197,8 +229,8 @@ mod tests {
     use QueuedEvent as E;
     use QueuedState as S;
 
-    const STATES: [S; 6] = [S::Absent, S::Queued, S::Held, S::Chat, S::Other, S::Reverted];
-    const EVENTS: [E; 6] = [E::Enqueue, E::EnqueueHeld, E::Steer, E::Release, E::Cancel, E::Revert];
+    const STATES: [S; 7] = [S::Absent, S::Queued, S::Held, S::Passive, S::Chat, S::Other, S::Reverted];
+    const EVENTS: [E; 7] = [E::Enqueue, E::EnqueueHeld, E::EnqueuePassive, E::Steer, E::Release, E::Cancel, E::Revert];
 
     #[test]
     fn step_makes_exactly_the_moves_in_the_table() {
@@ -212,6 +244,16 @@ mod tests {
         assert_eq!(QueuedMachine::step(&S::Held, &E::Steer), None);
         assert_eq!(QueuedMachine::step(&S::Queued, &E::Steer), Some(S::Chat));
         assert_eq!(QueuedMachine::step(&S::Held, &E::Release), Some(S::Chat));
+    }
+
+    /// A passive row is read mid-turn and released like a steer, but only
+    /// the queue's other rows start a turn.
+    #[test]
+    fn a_passive_message_is_read_mid_turn_and_starts_no_turn() {
+        assert_eq!(QueuedMachine::step(&S::Passive, &E::Steer), Some(S::Chat));
+        assert_eq!(QueuedMachine::step(&S::Passive, &E::Release), Some(S::Chat));
+        let starting: Vec<S> = STATES.into_iter().filter(S::starts_turn).collect();
+        assert_eq!(starting, [S::Queued, S::Held]);
     }
 
     #[test]
@@ -229,12 +271,41 @@ mod tests {
     fn the_kinds_the_queries_name_are_the_machines_queued_states() {
         let queued: Vec<&str> = STATES.iter().filter(|s| s.is_queued()).filter_map(|s| s.kind()).collect();
         assert_eq!(format!("({})", queued.iter().map(|k| format!("'{k}'")).collect::<Vec<_>>().join(", ")), QUEUED_KINDS_SQL);
-        assert_eq!(enqueue(false), "queued");
-        assert_eq!(enqueue(true), "queued_held");
-        for s in [S::Queued, S::Held, S::Chat, S::Reverted] {
+        assert_eq!(enqueue(E::Enqueue), "queued");
+        assert_eq!(enqueue(E::EnqueueHeld), "queued_held");
+        assert_eq!(enqueue(E::EnqueuePassive), "queued_passive");
+        for s in [S::Queued, S::Held, S::Passive, S::Chat, S::Reverted] {
             assert_eq!(S::of_kind(s.kind().unwrap()), s);
         }
         assert_eq!(S::of_kind("summary"), S::Other);
+    }
+
+    /// A query names the queued kinds through [`queued_kinds!`], never as
+    /// its own list: a list of its own drifts when a kind is added (a
+    /// passive row went unseen by a query that listed two).
+    #[test]
+    fn no_query_lists_the_queued_kinds_itself() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let mut offenders = vec![];
+        let mut stack = vec![root.clone()];
+        while let Some(dir) = stack.pop() {
+            for entry in std::fs::read_dir(&dir).unwrap().flatten() {
+                let path = entry.path();
+                if path.is_dir() {
+                    stack.push(path);
+                } else if path.extension().is_some_and(|e| e == "rs") && !path.ends_with("queries/queued.rs") && !path.ends_with("migrations.rs") {
+                    let src = std::fs::read_to_string(&path).unwrap();
+                    for (n, line) in src.lines().enumerate().filter(|(_, l)| !l.trim_start().starts_with("//")) {
+                        // A list of kinds; `kind != 'queued_held'` beside the macro's list is fine.
+                        let list = ["('queued'", "('queued_held'", "('queued_passive'", ", 'queued'", ", 'queued_held'", ", 'queued_passive'"];
+                        if list.iter().any(|p| line.contains(p)) {
+                            offenders.push(format!("{}:{}", path.strip_prefix(&root).unwrap().display(), n + 1));
+                        }
+                    }
+                }
+            }
+        }
+        assert!(offenders.is_empty(), "name the queued kinds with queued_kinds!(): {offenders:?}");
     }
 
     /// Promotions, holds and reverts of `kind` are written only here, and

@@ -212,10 +212,14 @@ pub async fn live_goal_summaries(pool: &DbPool, session_ids: &[String]) -> Resul
 /// paused, cleared or restarted goal does not run the turn it had queued.
 /// Queued user messages stay. Returns how many were dropped.
 pub async fn delete_queued_goal_reminders(pool: &DbPool, session_id: &str) -> Result<u64> {
-    let done = sqlx::query("DELETE FROM session_messages WHERE session_id = ? AND kind IN ('queued', 'queued_held') AND json_extract(extra, '$.goal_turn') IS NOT NULL")
-        .bind(db_id(session_id))
-        .execute(pool)
-        .await?;
+    let done = sqlx::query(concat!(
+        "DELETE FROM session_messages WHERE session_id = ? AND kind IN ",
+        crate::queries::queued::queued_kinds!(),
+        " AND json_extract(extra, '$.goal_turn') IS NOT NULL"
+    ))
+    .bind(db_id(session_id))
+    .execute(pool)
+    .await?;
     Ok(done.rows_affected())
 }
 

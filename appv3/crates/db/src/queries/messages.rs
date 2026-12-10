@@ -4,7 +4,7 @@ use crate::api::{render_row, RenderedRow};
 use crate::codec::{db_id, json_col, json_db, new_id, now_db, py_isoformat};
 use crate::models::{kind, ChatSession, SessionMessage, ToolPairRow, SEQ_STEP};
 use crate::pool::DbPool;
-use crate::queries::queued::{enqueue, may_cancel, promote, QueuedEvent, QUEUED_KINDS_SQL};
+use crate::queries::queued::{enqueue, may_cancel, promote, queued_kinds, QueuedEvent, QueuedState, QUEUED_KINDS_SQL};
 use crate::queries::sessions::{bump_history_revision, get_session};
 use anyhow::Result;
 use serde_json::{Map, Value};
@@ -343,11 +343,12 @@ fn usage_totals_sql(marks: &str) -> String {
 }
 
 /// Probed before every model call; answered from an index, not by scanning
-/// the session.
-const HAS_QUEUED_SQL: &str = "SELECT EXISTS (SELECT 1 FROM session_messages WHERE session_id = ? AND role = 'user' AND kind IN ('queued', 'queued_held'))";
+/// the session. A passive row starts no turn, so it does not count.
+const HAS_QUEUED_SQL: &str =
+    concat!("SELECT EXISTS (SELECT 1 FROM session_messages WHERE session_id = ? AND role = 'user' AND kind IN ", queued_kinds!(), " AND kind != 'queued_passive')");
 
 /// Queued rows in transcript order (listing and promotion).
-const QUEUED_ROWS_SQL: &str = "SELECT * FROM session_messages WHERE session_id = ? AND kind IN ('queued', 'queued_held') ORDER BY seq ASC, id ASC";
+const QUEUED_ROWS_SQL: &str = concat!("SELECT * FROM session_messages WHERE session_id = ? AND kind IN ", queued_kinds!(), " ORDER BY seq ASC, id ASC");
 
 /// Newest-first page, returned chronological. `(rows, has_more, boundary)`.
 pub async fn history_page(pool: &DbPool, session_id: &str, before: Option<(i64, Option<String>)>) -> Result<(Vec<SessionMessage>, bool, Option<SessionMessage>)> {
@@ -504,30 +505,40 @@ pub async fn session_usage_totals_many(pool: &DbPool, session_ids: &[&str]) -> R
 
 /// Save a user message in the queue.
 pub async fn save_queued_user_message(pool: &DbPool, session_id: &str, content: &str, extra: Option<Map<String, Value>>) -> Result<SessionMessage> {
-    enqueue_user_message(pool, session_id, content, extra, false).await
+    enqueue_user_message(pool, session_id, content, extra, QueuedEvent::Enqueue).await
 }
 
 /// [`save_queued_user_message`] for a message that waits for the running
 /// turn to end: the mid-turn read skips it; turn-end activation and Stop
 /// release it.
 pub async fn save_held_user_message(pool: &DbPool, session_id: &str, content: &str, extra: Option<Map<String, Value>>) -> Result<SessionMessage> {
-    enqueue_user_message(pool, session_id, content, extra, true).await
+    enqueue_user_message(pool, session_id, content, extra, QueuedEvent::EnqueueHeld).await
 }
 
-async fn enqueue_user_message(pool: &DbPool, session_id: &str, content: &str, extra: Option<Map<String, Value>>, held: bool) -> Result<SessionMessage> {
+/// [`save_queued_user_message`] for a message the running turn reads before
+/// its next step that starts no turn: one still queued when the turn ends
+/// becomes chat for the next turn ([`release_queued_for_turn`]).
+pub async fn save_passive_user_message(pool: &DbPool, session_id: &str, content: &str, extra: Option<Map<String, Value>>) -> Result<SessionMessage> {
+    enqueue_user_message(pool, session_id, content, extra, QueuedEvent::EnqueuePassive).await
+}
+
+async fn enqueue_user_message(pool: &DbPool, session_id: &str, content: &str, extra: Option<Map<String, Value>>, event: QueuedEvent) -> Result<SessionMessage> {
     let mut e = extra.unwrap_or_default();
     e.insert("queued_at".into(), Value::String(py_isoformat(&chrono::Utc::now())));
-    save_message(pool, session_id, NewMessage { kind: Some(enqueue(held).into()), extra: Some(e), ..NewMessage::user(content) }).await
+    save_message(pool, session_id, NewMessage { kind: Some(enqueue(event).into()), extra: Some(e), ..NewMessage::user(content) }).await
 }
 
-/// True when the session has any queued user rows awaiting promotion.
+/// True when the session has a queued user row whose release starts a turn
+/// (any but a passive one, [`QueuedState::starts_turn`]).
 pub async fn has_queued_user_messages(pool: &DbPool, session_id: &str) -> Result<bool> {
     Ok(sqlx::query_scalar(HAS_QUEUED_SQL).bind(db_id(session_id)).fetch_one(pool).await?)
 }
 
-const HAS_QUEUED_STEERS_SQL: &str = "SELECT EXISTS (SELECT 1 FROM session_messages WHERE session_id = ? AND role = 'user' AND kind = 'queued')";
-const QUEUED_STEER_ROWS_SQL: &str = "SELECT * FROM session_messages WHERE session_id = ? AND role = 'user' AND kind = 'queued' ORDER BY seq ASC, id ASC";
-const QUEUED_ALL_ROWS_SQL: &str = "SELECT * FROM session_messages WHERE session_id = ? AND role = 'user' AND kind IN ('queued', 'queued_held') ORDER BY seq ASC, id ASC";
+const HAS_QUEUED_STEERS_SQL: &str =
+    concat!("SELECT EXISTS (SELECT 1 FROM session_messages WHERE session_id = ? AND role = 'user' AND kind IN ", queued_kinds!(), " AND kind != 'queued_held')");
+const QUEUED_STEER_ROWS_SQL: &str =
+    concat!("SELECT * FROM session_messages WHERE session_id = ? AND role = 'user' AND kind IN ", queued_kinds!(), " AND kind != 'queued_held' ORDER BY seq ASC, id ASC");
+const QUEUED_ALL_ROWS_SQL: &str = concat!("SELECT * FROM session_messages WHERE session_id = ? AND role = 'user' AND kind IN ", queued_kinds!(), " ORDER BY seq ASC, id ASC");
 
 /// Whether the session has a queued row a running turn may read before its
 /// next step (every queued row except those held until the turn ends).
@@ -557,11 +568,33 @@ pub async fn release_queued_user_messages(pool: &DbPool, session_id: &str, snaps
 /// [`release_queued_user_messages`], optionally leaving the rows held until
 /// the turn ends (`include_held = false`) where they are.
 pub async fn release_queued_user_messages_with(pool: &DbPool, session_id: &str, snapshot: Option<&str>, include_held: bool) -> Result<Vec<SessionMessage>> {
+    Ok(release_queued(pool, session_id, snapshot, include_held).await?.rows)
+}
+
+/// What a release moved to the transcript.
+#[derive(Debug, Default)]
+pub struct Released {
+    /// Every moved row in transcript order, attached rows included.
+    pub rows: Vec<SessionMessage>,
+    /// A moved row was one whose release starts a turn
+    /// ([`QueuedState::starts_turn`]); only passive rows moved otherwise.
+    pub starts_turn: bool,
+}
+
+/// [`release_queued_user_messages`] at a turn's end or start: everything
+/// queued moves, and [`Released::starts_turn`] says whether a turn should
+/// run on it, read from the rows that actually moved (a row queued after
+/// the read stays queued for the next look).
+pub async fn release_queued_for_turn(pool: &DbPool, session_id: &str, snapshot: Option<&str>) -> Result<Released> {
+    release_queued(pool, session_id, snapshot, true).await
+}
+
+async fn release_queued(pool: &DbPool, session_id: &str, snapshot: Option<&str>, include_held: bool) -> Result<Released> {
     let sid = db_id(session_id);
     let sql = if include_held { QUEUED_ALL_ROWS_SQL } else { QUEUED_STEER_ROWS_SQL };
     let queued = sqlx::query_as::<_, SessionMessage>(sql).bind(&sid).fetch_all(pool).await?;
     if queued.is_empty() {
-        return Ok(queued);
+        return Ok(Released::default());
     }
     let released = chrono::Utc::now();
     // IMMEDIATE takes the write lock up front, so the tail read below and
@@ -571,6 +604,7 @@ pub async fn release_queued_user_messages_with(pool: &DbPool, session_id: &str, 
     let mut next_seq = max.unwrap_or(0) + SEQ_STEP;
     let mut moved: i64 = 0;
     let mut out = Vec::with_capacity(queued.len());
+    let mut starts_turn = false;
     for row in &queued {
         let mut extra = match row.extra_json() {
             Some(Value::Object(m)) => m,
@@ -589,6 +623,7 @@ pub async fn release_queued_user_messages_with(pool: &DbPool, session_id: &str, 
         };
         next_seq += SEQ_STEP;
         moved += 1;
+        starts_turn |= QueuedState::of_kind(&row.kind).starts_turn();
         out.push(promoted);
         let attached: Vec<String> = sqlx::query_scalar(
             "SELECT id FROM session_messages WHERE session_id = ? \
@@ -614,7 +649,7 @@ pub async fn release_queued_user_messages_with(pool: &DbPool, session_id: &str, 
     // Same transaction: readers never see promoted rows under the old revision.
     bump_history_revision(&mut *tx, &sid, true).await?;
     tx.commit().await?;
-    Ok(out)
+    Ok(Released { rows: out, starts_turn })
 }
 
 /// Cancel a queued user message. Returns false when not a queued row of
@@ -749,11 +784,13 @@ pub async fn snapshot_marks(pool: &DbPool, db_session_id: &str) -> Result<Vec<St
 /// `extra.sent_from` of the newest user row that came from another
 /// workspace (for hop counting), queued rows included.
 pub async fn latest_sent_from(pool: &DbPool, session_id: &str) -> Result<Option<Value>> {
-    let row: Option<(Option<String>,)> = sqlx::query_as(
+    let row: Option<(Option<String>,)> = sqlx::query_as(concat!(
         "SELECT json_extract(extra, '$.sent_from') FROM session_messages WHERE session_id = ? AND role = 'user' \
-         AND kind IN ('chat', 'queued', 'queued_held') AND extra LIKE '%\"sent_from\"%' \
+         AND (kind = 'chat' OR kind IN ",
+        queued_kinds!(),
+        ") AND extra LIKE '%\"sent_from\"%' \
          AND json_extract(extra, '$.sent_from') IS NOT NULL ORDER BY seq DESC, id DESC LIMIT 1",
-    )
+    ))
     .bind(db_id(session_id))
     .fetch_optional(pool)
     .await?;
@@ -791,10 +828,11 @@ pub async fn newest_memory_note(pool: &DbPool, session_id: &str) -> Result<Optio
 /// The text of the newest message `sender` (an API id) sent `session_id`,
 /// queued ones included: what it asked the session last.
 pub async fn latest_request_from(pool: &DbPool, session_id: &str, sender: &str) -> Result<Option<String>> {
-    let row: Option<(Option<String>,)> = sqlx::query_as(
-        "SELECT content FROM session_messages WHERE session_id = ? AND role = 'user' AND kind IN ('chat', 'queued', 'queued_held') \
-         AND json_extract(extra, '$.sent_from.session_id') = ? ORDER BY seq DESC, id DESC LIMIT 1",
-    )
+    let row: Option<(Option<String>,)> = sqlx::query_as(concat!(
+        "SELECT content FROM session_messages WHERE session_id = ? AND role = 'user' AND (kind = 'chat' OR kind IN ",
+        queued_kinds!(),
+        ") AND json_extract(extra, '$.sent_from.session_id') = ? ORDER BY seq DESC, id DESC LIMIT 1",
+    ))
     .bind(db_id(session_id))
     .bind(sender)
     .fetch_optional(pool)
@@ -805,10 +843,11 @@ pub async fn latest_request_from(pool: &DbPool, session_id: &str, sender: &str) 
 /// Whether `session_id` holds a queued message that `sender` (an API id)
 /// sent it: work for that sender a later turn of the session runs.
 pub async fn has_queued_from(pool: &DbPool, session_id: &str, sender: &str) -> Result<bool> {
-    let found: Option<i64> = sqlx::query_scalar(
-        "SELECT 1 FROM session_messages WHERE session_id = ? AND kind IN ('queued', 'queued_held') AND role = 'user' \
-         AND json_extract(extra, '$.sent_from.session_id') = ? LIMIT 1",
-    )
+    let found: Option<i64> = sqlx::query_scalar(concat!(
+        "SELECT 1 FROM session_messages WHERE session_id = ? AND kind IN ",
+        queued_kinds!(),
+        " AND role = 'user' AND json_extract(extra, '$.sent_from.session_id') = ? LIMIT 1",
+    ))
     .bind(db_id(session_id))
     .bind(sender)
     .fetch_optional(pool)

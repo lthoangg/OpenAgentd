@@ -3,17 +3,20 @@
 use crate::types::*;
 use async_trait::async_trait;
 use std::collections::VecDeque;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 /// Arguments recorded for one `stream` call: messages, tools, kwargs.
 pub type MockCall = (Vec<ChatMessage>, Option<Vec<ToolSpec>>, Kwargs);
 
-/// One scripted turn: a list of chunks, an error raised before streaming, or
-/// a stream that never yields (a request that hangs until it is dropped).
+/// One scripted turn: a list of chunks, an error raised before streaming, a
+/// stream that never yields (a request that hangs until it is dropped), or
+/// chunks held until a test opens their gate (the turn is inside this model
+/// call until then).
 pub enum MockTurn {
     Chunks(Vec<ChatCompletionChunk>),
     Error(ProviderError),
     Hang,
+    Gated(Arc<tokio::sync::Notify>, Vec<ChatCompletionChunk>),
 }
 
 pub struct MockProvider {
@@ -48,6 +51,14 @@ impl MockProvider {
     /// A request that never answers.
     pub fn hang() -> MockTurn {
         MockTurn::Hang
+    }
+
+    /// `turn`'s chunks, sent once `gate` is notified.
+    pub fn gated(gate: Arc<tokio::sync::Notify>, turn: MockTurn) -> MockTurn {
+        match turn {
+            MockTurn::Chunks(chunks) => MockTurn::Gated(gate, chunks),
+            other => other,
+        }
     }
 
     /// One response making several tool calls: `(id, name, arguments)`.
@@ -95,6 +106,11 @@ impl LlmProvider for MockProvider {
             }
             Some(MockTurn::Error(e)) => Err(e),
             Some(MockTurn::Hang) => std::future::pending().await,
+            Some(MockTurn::Gated(gate, chunks)) => {
+                gate.notified().await;
+                let content: String = chunks.iter().flat_map(|c| c.choices.iter()).filter_map(|c| c.delta.content.clone()).collect();
+                Ok(AssistantMessage { content: Some(content).filter(|s| !s.is_empty()), ..Default::default() })
+            }
             None => Ok(AssistantMessage { content: Some("mock".into()), ..Default::default() }),
         }
     }
@@ -105,6 +121,10 @@ impl LlmProvider for MockProvider {
             Some(MockTurn::Chunks(chunks)) => Ok(Box::pin(futures::stream::iter(chunks.into_iter().map(Ok)))),
             Some(MockTurn::Error(e)) => Err(e),
             Some(MockTurn::Hang) => Ok(Box::pin(futures::stream::pending())),
+            Some(MockTurn::Gated(gate, chunks)) => {
+                use futures::StreamExt;
+                Ok(Box::pin(futures::stream::once(async move { gate.notified().await }).flat_map(move |_| futures::stream::iter(chunks.clone().into_iter().map(Ok)))))
+            }
             None => {
                 let MockTurn::Chunks(c) = Self::text("mock") else { unreachable!() };
                 Ok(Box::pin(futures::stream::iter(c.into_iter().map(Ok))))

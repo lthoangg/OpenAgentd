@@ -339,8 +339,9 @@ async fn report(pool: &DbPool, e: &Ended) -> anyhow::Result<()> {
 
 /// Give `session_id` a message from `shell`. With `starts_turn`, an idle
 /// session starts a turn on it. Without, it never starts one: a running
-/// turn reads it before its next step, and an idle session keeps it as the
-/// row its next turn begins after.
+/// turn reads it before its next step (a passive row, which the turn's end
+/// moves to the transcript when no step is left), and an idle session
+/// keeps it as the row its next turn begins after.
 async fn tell(pool: &DbPool, session_id: &str, content: &str, extra: Map<String, Value>, starts_turn: bool) -> anyhow::Result<()> {
     if starts_turn {
         return deliver_agent_message(session_id, content, extra, pool).await;
@@ -353,7 +354,7 @@ async fn tell(pool: &DbPool, session_id: &str, content: &str, extra: Map<String,
         None => None,
     };
     let row = if live.as_ref().is_some_and(|s| s.has_active_user_turn()) {
-        db::save_queued_user_message(pool, session_id, content, Some(extra)).await?
+        db::save_passive_user_message(pool, session_id, content, Some(extra)).await?
     } else {
         db::save_message(pool, session_id, db::NewMessage { extra: Some(extra), ..db::NewMessage::user(content) }).await?
     };

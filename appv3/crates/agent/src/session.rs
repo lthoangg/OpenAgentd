@@ -879,7 +879,8 @@ impl AgentSession {
 
     /// Start a turn on the queued rows (`Queued`, or a restart's
     /// `RestartResume`); its activation event is filled in here. `false`
-    /// when nothing was queued.
+    /// when nothing was queued, or only passive rows were: those move to the
+    /// transcript for the next turn and start none.
     pub(crate) async fn activate_queued_with(&self, session_id: &str, origin: TurnOrigin) -> bool {
         debug_assert!(origin.implies().from_queue, "{origin:?} does not start on queued rows");
         // Claimed before the rows are released, so a Stop pending on the
@@ -895,20 +896,25 @@ impl AgentSession {
             }
             return false;
         }
-        let queued = match crate::snapshot::release_queued(&self.pool, session_id).await {
-            Ok(q) => q,
+        let released = match crate::snapshot::release_queued_for_turn(&self.pool, session_id).await {
+            Ok(r) => r,
             Err(e) => {
                 tracing::warn!("activate_queued_failed session_id={} error={}", session_id, e);
-                Vec::new()
+                db::Released::default()
             }
         };
-        if queued.is_empty() {
+        if !released.starts_turn {
+            if let Some(last) = released.rows.last() {
+                tracing::info!("activate_queued_passive_only session_id={} rows={}", session_id, released.rows.len());
+                crate::broadcaster::publish_session_activity(session_id, &last.created_at);
+            }
             // Hand back a claim this call made; one it found is the caller's.
             if !was_owned {
                 self.transition(Transition::ReleaseTurn);
             }
             return false;
         }
+        let queued = released.rows;
         // The UI shows only what the user wrote; the turn reads the rest from history.
         let visible: Vec<&db::SessionMessage> = queued.iter().filter(|r| !db::is_attached_row(r)).collect();
         let ids: Vec<String> = visible.iter().map(|r| db::codec::api_uuid(&r.id)).collect();

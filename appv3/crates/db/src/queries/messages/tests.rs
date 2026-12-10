@@ -31,6 +31,11 @@ async fn queued_queries_use_the_queued_index() {
     assert!(p.contains("ix_session_messages_queued") || p.contains("kind=?"), "{p}");
     let p = plan(&pool, QUEUED_ROWS_SQL, 1).await;
     assert!(p.contains("ix_session_messages_queued") && !p.contains("TEMP B-TREE"), "{p}");
+    // The queue's other reads seek the session in order, never scan or sort.
+    for sql in [QUEUED_STEER_ROWS_SQL, QUEUED_ALL_ROWS_SQL] {
+        let p = plan(&pool, sql, 1).await;
+        assert!(p.starts_with("SEARCH session_messages USING INDEX") && !p.contains("TEMP B-TREE"), "{p}");
+    }
 }
 
 /// v3's extra indexes must not take the history page off `(seq, id)`.

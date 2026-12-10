@@ -664,6 +664,7 @@ describe('queued kinds', () => {
   it('reads the queue from the row kind alone', () => {
     expect(isQueuedKind('queued')).toBe(true)
     expect(isQueuedKind('queued_held')).toBe(true)
+    expect(isQueuedKind('queued_passive')).toBe(true)
     for (const kind of ['chat', 'summary', 'note', 'reverted', null, undefined]) expect(isQueuedKind(kind)).toBe(false)
     expect(isHeldKind('queued_held')).toBe(true)
     expect(isHeldKind('queued')).toBe(false)
@@ -671,7 +672,7 @@ describe('queued kinds', () => {
 
   it('keeps a queued or held row out of the transcript until it is promoted', () => {
     const row = (kind: string) => ({ id: kind, role: 'user', kind, content: 'later', created_at: '2026-01-01T00:00:00Z' }) as never
-    for (const kind of ['queued', 'queued_held']) {
+    for (const kind of ['queued', 'queued_held', 'queued_passive']) {
       expect(isPromptMessage(row(kind))).toBe(false)
       expect(parseAgentBlocks([row(kind)])).toEqual([])
     }

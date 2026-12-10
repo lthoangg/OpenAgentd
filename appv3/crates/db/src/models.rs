@@ -32,6 +32,10 @@ pub mod kind {
     pub const QUEUED: &str = "queued";
     /// A queued message that waits for the running turn to end.
     pub const QUEUED_HELD: &str = "queued_held";
+    /// A queued message the running turn reads before its next step that
+    /// never starts a turn: one left at the turn's end becomes chat for the
+    /// next turn to read.
+    pub const QUEUED_PASSIVE: &str = "queued_passive";
     pub const SUMMARY: &str = "summary";
     pub const REVERTED: &str = "reverted";
 }

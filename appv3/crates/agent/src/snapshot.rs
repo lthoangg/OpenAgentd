@@ -924,6 +924,13 @@ pub async fn release_queued(pool: &appv3_db::DbPool, session_id: &str) -> anyhow
     release_queued_with(pool, session_id, true).await
 }
 
+/// [`release_queued`] for a turn about to run on what it moves:
+/// [`appv3_db::Released::starts_turn`] says whether one should.
+pub async fn release_queued_for_turn(pool: &appv3_db::DbPool, session_id: &str) -> anyhow::Result<appv3_db::Released> {
+    let snap = snapshot_for_queue(pool, session_id, true).await?;
+    appv3_db::release_queued_for_turn(pool, session_id, snap.as_deref()).await
+}
+
 /// What a running turn reads before its next step: [`release_queued`]
 /// without the rows held until the turn ends.
 pub async fn release_queued_steers(pool: &appv3_db::DbPool, session_id: &str) -> anyhow::Result<Vec<appv3_db::SessionMessage>> {
@@ -931,6 +938,13 @@ pub async fn release_queued_steers(pool: &appv3_db::DbPool, session_id: &str) ->
 }
 
 async fn release_queued_with(pool: &appv3_db::DbPool, session_id: &str, include_held: bool) -> anyhow::Result<Vec<appv3_db::SessionMessage>> {
+    let snap = snapshot_for_queue(pool, session_id, include_held).await?;
+    appv3_db::release_queued_user_messages_with(pool, session_id, snap.as_deref(), include_held).await
+}
+
+/// The workspace snapshot the rows a release moves are stamped with, taken
+/// only when there is something to move.
+async fn snapshot_for_queue(pool: &appv3_db::DbPool, session_id: &str, include_held: bool) -> anyhow::Result<Option<String>> {
     let mut snap = None;
     let any = if include_held { appv3_db::has_queued_user_messages(pool, session_id).await? } else { appv3_db::has_queued_steers(pool, session_id).await? };
     if any {
@@ -939,7 +953,7 @@ async fn release_queued_with(pool: &appv3_db::DbPool, session_id: &str, include_
             snap = track(session_id, &ws).await;
         }
     }
-    appv3_db::release_queued_user_messages_with(pool, session_id, snap.as_deref(), include_held).await
+    Ok(snap)
 }
 
 #[cfg(test)]

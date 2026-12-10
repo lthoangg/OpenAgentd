@@ -9,7 +9,7 @@ import { useSessionGoalQuery } from '@/queries/useSessionGoalQuery'
 import { useClearSessionPlanMutation, useSessionPlanQuery } from '@/queries/useSessionPlanQuery'
 import { useAgentStore } from '@/stores/useAgentStore'
 import { isRunLive } from '@/stores/useAgentStore/run-state'
-import { planSubmitted } from '../PlanReview/plan-review-state'
+import { planSubmitted } from '@/lib/plan'
 import { useToastStore } from '@/stores/useToastStore'
 
 /** Where the goal's check stands: ``null`` while no check has ended. */

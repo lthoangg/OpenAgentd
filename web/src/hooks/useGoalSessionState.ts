@@ -6,7 +6,7 @@ import { useAgentStore } from '@/stores/useAgentStore'
 import { isRunLive } from '@/stores/useAgentStore/run-state'
 import { openQuestion } from '@/stores/useAgentStore/question-state'
 import { useSessionPlanQuery } from '@/queries/useSessionPlanQuery'
-import { planSubmitted } from '@/components/PlanReview/plan-review-state'
+import { planSubmitted } from '@/lib/plan'
 
 /** The session state a goal reads, from the live stream (and the sessions it waits for between turns). */
 export function useGoalSessionState(sessionId: string | null, goal: SessionGoal | null): GoalSessionState {

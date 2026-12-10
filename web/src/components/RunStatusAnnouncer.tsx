@@ -10,7 +10,7 @@ import { isRunLive } from '@/stores/useAgentStore/run-state'
 import { openQuestion } from '@/stores/useAgentStore/question-state'
 import { planReviewLabel } from '@/lib/status'
 import { useSessionPlanQuery } from '@/queries/useSessionPlanQuery'
-import { planSubmitted } from './PlanReview/plan-review-state'
+import { planSubmitted } from '@/lib/plan'
 
 export function RunStatusAnnouncer() {
   const sessionId = useAgentStore((s) => s.sessionId)

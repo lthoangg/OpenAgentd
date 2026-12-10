@@ -12,14 +12,10 @@
  *   chips, and the session's ``needs_input`` everywhere it is listed).
  */
 import type { SessionPlan } from '@/api/types'
+import { planSubmitted } from '@/lib/plan'
 import { useSessionPlanQuery } from '@/queries/useSessionPlanQuery'
 import { useAgentStore } from '@/stores/useAgentStore'
 import { isRunLive } from '@/stores/useAgentStore/run-state'
-
-/** The agent submitted the plan and it waits for the user's decision. */
-export function planSubmitted(plan: SessionPlan | null | undefined): boolean {
-  return plan?.review?.state === 'in_review'
-}
 
 /** The plan's current revision can be approved: it exists and is not approved yet. */
 export function planApprovable(plan: SessionPlan | null | undefined): plan is SessionPlan & { revision: number } {

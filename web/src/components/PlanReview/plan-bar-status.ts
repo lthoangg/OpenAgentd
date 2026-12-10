@@ -8,7 +8,7 @@ import { workStatusLabel } from '@/lib/work'
 import { useSessionGoalQuery } from '@/queries/useSessionGoalQuery'
 import { useAgentStore } from '@/stores/useAgentStore'
 import { isRunLive } from '@/stores/useAgentStore/run-state'
-import { planSubmitted } from './plan-review-state'
+import { planSubmitted } from '@/lib/plan'
 
 export function planBarStatus(plan: SessionPlan, reviewing: boolean, goal: SessionGoal | null | undefined): string {
   const label = workStatusLabel(plan, reviewing, { goal })

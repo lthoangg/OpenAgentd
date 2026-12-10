@@ -5,7 +5,8 @@
  */
 import { describe, expect, it } from 'bun:test'
 import type { SessionPlan } from '@/api/types'
-import { planApprovable, planDraftId, planReviewTarget, planSubmitted } from '@/components/PlanReview/plan-review-state'
+import { planApprovable, planDraftId, planReviewTarget } from '@/components/PlanReview/plan-review-state'
+import { planSubmitted } from '@/lib/plan'
 
 const PLAN: SessionPlan = { content: '# P', updated_at: '', revision: 4, approved_revision: null, review: { state: 'in_review', revision: 4 } }
 

@@ -6,6 +6,11 @@
 import type { SessionGoal, SessionPlan } from '@/api/types'
 import type { ChipTone } from '@/lib/status'
 
+/** The agent submitted the plan and it waits for the user's decision. */
+export function planSubmitted(plan: SessionPlan | null | undefined): boolean {
+  return plan?.review?.state === 'in_review'
+}
+
 export type PlanStatus = 'review' | 'approved' | 'changed' | 'draft' | 'done'
 
 export const PLAN_STATUS_LABEL: Record<PlanStatus, string> = {

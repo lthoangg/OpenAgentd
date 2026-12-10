@@ -58,6 +58,34 @@ export type FetchResponse = {
 	base64: (self: FetchResponse) -> string,
 }
 
+-- What `hooks["tool.before"]` and `hooks["tool.after"]` receive.
+export type ToolInput = {
+	tool: string,
+	session_id: string?,
+	run_id: string,
+	agent_name: string,
+	call_id: string,
+	args: any?, -- tool.after only
+}
+
+-- Returned from `hooks["tool.before"]` (Plugin API 2): allow, deny (the reason
+-- becomes the tool result), modify (new args), or ask: the user approves the
+-- call on a card first, and with nobody there to answer it is refused.
+-- Older OpenAgentd versions ignore `ask` and run the call.
+export type ToolBeforeDecision =
+	{ action: "allow" }
+	| { action: "deny", reason: string? }
+	| { action: "ask", reason: string? }
+	| { action: "modify", args: JsonObject }
+
+export type ToolHooks = {
+	["tool.before"]: ((input: ToolInput, state: { args: any }) -> ToolBeforeDecision?)?,
+	["tool.after"]: ((input: ToolInput, state: { output: string }) -> ())?,
+	["turn.context"]: ((ctx: JsonObject) -> string?)?,
+	["turn.stopping"]: ((ctx: JsonObject) -> { continue: boolean, message: string? }?)?,
+	applies_to: ((agentName: string, role: string) -> boolean)?,
+}
+
 export type OpenAgentd = {
 	API_VERSION: number,
 	defineTool: (spec: ToolDefinition) -> ToolDefinition,

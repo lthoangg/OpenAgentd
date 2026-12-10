@@ -92,10 +92,16 @@ declare module "openagentd" {
   export interface ToolAfterInput extends ToolInput {
     args: any;
   }
-  /** Typed decision returned from `tool.before` (Plugin API 2). */
+  /**
+   * Typed decision returned from `tool.before` (Plugin API 2). `ask` shows the
+   * user an approval card (Allow once / Deny) before the call runs; with nobody
+   * there to answer (scheduled tasks, goals, sub-agents) the call is refused.
+   * Older OpenAgentd versions ignore `ask` and run the call.
+   */
   export type ToolBeforeDecision =
     | { action: "allow" }
     | { action: "deny"; reason?: string }
+    | { action: "ask"; reason?: string }
     | { action: "modify"; args: Record<string, any> };
   export interface TurnContextInput {
     sessionId: string | null;
@@ -116,7 +122,7 @@ declare module "openagentd" {
   }
   /** Returned by `plugin()`. Throwing in `tool.before` aborts the call (the error becomes the tool result). */
   export interface ToolHooks {
-    /** Mutate `output.args`, or return a typed `ToolBeforeDecision` (`allow`, `deny`, `modify`). */
+    /** Mutate `output.args`, or return a typed `ToolBeforeDecision` (`allow`, `deny`, `ask`, `modify`). */
     "tool.before"?: (input: ToolInput, output: { args: any }) => void | ToolBeforeDecision | Promise<void | ToolBeforeDecision>;
     /** Replace `output.output` to change the result the model sees. */
     "tool.after"?: (input: ToolAfterInput, output: { output: string }) => void | Promise<void>;

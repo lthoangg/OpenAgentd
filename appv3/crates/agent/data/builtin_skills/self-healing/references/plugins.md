@@ -57,7 +57,7 @@ directories).
 asking for a newer API than this OpenAgentd has is refused with a message.
 API 2 adds Luau (`dev.openagentd/plugin.luau`, `local oad = require("@openagentd")`),
 lifecycle hooks (`turn.context`, `turn.stopping`, `dispose`, typed `tool.before`
-decisions `{ action: "allow" | "deny" | "modify" }`), and UI v2 (`statusItems`,
+decisions `{ action: "allow" | "deny" | "ask" | "modify" }`), and UI v2 (`statusItems`,
 `panels[].placement: "dock" | "page"`, custom HTML `settings: { entry }`,
 `ui.emit` / `ui.setStatus`, and `{ text, ui: { entry, data } }` chat cards).
 
@@ -203,7 +203,13 @@ export async function plugin(): Promise<ToolHooks> {
 ```
 
 - `tool.before(input, { args })` — mutate `args`; throwing aborts the call and
-  the error becomes the tool result.
+  the error becomes the tool result. Or return a decision: `{ action: "deny",
+  reason }` refuses the call with `reason` as its result, `{ action: "modify",
+  args }` replaces the arguments, and `{ action: "ask", reason }` shows the user
+  an approval card (Allow once / Deny) with `reason` before the call runs. An
+  ask cannot be silenced by the user's permission rules, and with nobody there
+  to answer (a scheduled task, a goal, a sub-agent) the call is refused. A
+  permission rule that denies still wins over an ask.
 - `tool.after(input, { output })` — replace `output` to change what the model sees.
 - `applies_to(agentName, role)` — limit to some agents (`role` is always `"agent"`).
 - Files run in name order; the first file is the outermost wrapper.

@@ -483,6 +483,15 @@ pub async fn ensure_registered(pool: &DbPool, workspace: &str) -> anyhow::Result
     Ok(())
 }
 
+/// Hide `workspace` from the sidebar; its sessions stay. A checkout with no
+/// row yet (one git lists) is filed first, so a hidden worktree stays a
+/// worktree of its repository.
+pub async fn hide_workspace(pool: &DbPool, workspace: &str) -> anyhow::Result<()> {
+    ensure_registered(pool, workspace).await?;
+    db::hide_coding_workspace(pool, workspace).await?;
+    Ok(())
+}
+
 /// What [`remove_if_unused`] did with a worktree whose last session went.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum UnusedWorktree {

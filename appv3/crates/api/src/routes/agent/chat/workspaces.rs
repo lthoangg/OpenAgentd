@@ -80,10 +80,7 @@ pub(super) async fn update_visibility(State(st): State<AppState>, raw: Bytes) ->
     }
     let workspace = validate_workspace_or_422(&ws, !hidden)?;
     if hidden {
-        // A checkout with no row yet (one git lists) is filed first, so a
-        // hidden worktree stays a worktree of its repository.
-        appv3_agent::worktrees::ensure_registered(&st.pool, &workspace).await.map_err(ApiError::internal)?;
-        db::hide_coding_workspace(&st.pool, &workspace).await?;
+        appv3_agent::worktrees::hide_workspace(&st.pool, &workspace).await.map_err(ApiError::internal)?;
     } else {
         register_session_workspace(&st.pool, &workspace).await?;
     }

@@ -1,9 +1,7 @@
 /**
- * On touch, a long press on an agent's reply opens its actions as a sheet
- * (G2) with no heading: Copy, Select text and Details. Retry lives only on the
- * error card.
- * Select text makes the reply selectable in place and selects it, so the
- * system draws its own handles and callout.
+ * On touch, an agent's reply has no long-press menu: its text keeps the
+ * system's own selection and callout (Copy), and the footer holds Copy and
+ * the turn's details.
  */
 import '@testing-library/jest-dom'
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
@@ -24,7 +22,6 @@ mock.module('@/lib/haptics', () => ({
 
 const { AssistantTurnFooter } = await import('@/components/AssistantTurnFooter')
 const { LONG_PRESS_MS } = await import('@/hooks/use-long-press')
-await import('@/components/ChatMenuSheet')
 
 const realMatchMedia = window.matchMedia
 let timers: ReturnType<typeof useFakeTimers>
@@ -46,7 +43,6 @@ afterEach(() => {
   cleanup()
   timers.restore()
   window.matchMedia = realMatchMedia
-  window.getSelection()?.removeAllRanges()
 })
 
 const blocks = [{
@@ -59,79 +55,27 @@ const blocks = [{
   usage: { outputTokens: 40 },
 } as never]
 
-function Turn() {
-  return (
-    <div data-testid="turn" data-reply-surface="">
-      <div className="oa-prose"><p>Done: the old route redirects.</p></div>
-      <AssistantTurnFooter turnBlocks={blocks} />
-    </div>
-  )
-}
-
-const touch = { pointerType: 'touch', pointerId: 1, clientX: 40, clientY: 40 }
-const hold = async (target: Element) => {
-  fireEvent.pointerDown(target, touch)
-  await act(async () => { timers.tick(LONG_PRESS_MS + 60) })
-  await act(async () => { await new Promise((resolve) => setImmediate(resolve)) })
-}
-const rows = (sheet: HTMLElement) => Array.from(sheet.querySelectorAll('button')).map((b) => b.textContent)
-
 describe('a long press on an agent reply', () => {
-  it('opens Copy, Select text and Details with a medium haptic, under no heading', async () => {
-    render(<Turn />)
-    await hold(screen.getByText('Done: the old route redirects.'))
-    const sheet = screen.getByRole('dialog', { name: 'Actions for reply' })
-    expect(haptics).toEqual(['medium'])
-    expect(rows(sheet)).toEqual(['Copy', 'Select text', expect.stringMatching(/^Details/)])
-    // The name is for assistive tech only: no "Actions for reply" heading.
-    expect(sheet).not.toHaveTextContent('Actions for reply')
-    // Details says what it holds before it opens.
-    expect(sheet).toHaveTextContent(/local:stub · 332 ms · 40 tok/)
-  })
-
-  it('Details opens the turn details sheet once the menu has gone', async () => {
-    render(<Turn />)
-    await hold(screen.getByText('Done: the old route redirects.'))
-    await act(async () => { screen.getByRole('button', { name: /^Details/ }).click() })
-    await act(async () => { timers.tick(1000) })
-    await act(async () => { await new Promise((resolve) => setImmediate(resolve)) })
-    expect(document.querySelector('[data-turn-details-sheet]')).not.toBeNull()
-  })
-
-  it('Select text makes the reply selectable and selects it; a press then leaves it to the system', async () => {
-    render(<Turn />)
-    const text = screen.getByText('Done: the old route redirects.')
-    await hold(text)
-    await act(async () => { screen.getByRole('button', { name: 'Select text' }).click() })
-    await act(async () => { timers.tick(1000) })
-    expect(screen.getByTestId('turn')).toHaveAttribute('data-selecting')
-    expect(window.getSelection()?.toString()).toContain('Done: the old route redirects.')
-
-    haptics.length = 0
-    await hold(text)
-    expect(haptics).toEqual([])
-
-    // Clearing the selection ends it: the reply goes back to the long press.
-    await act(async () => {
-      window.getSelection()?.removeAllRanges()
-      document.dispatchEvent(new Event('selectionchange'))
-    })
-    expect(screen.getByTestId('turn')).not.toHaveAttribute('data-selecting')
-  })
-
-  it('a tap opens nothing', async () => {
-    render(<Turn />)
-    const text = screen.getByText('Done: the old route redirects.')
-    fireEvent.pointerDown(text, touch)
-    fireEvent.pointerUp(text, touch)
+  it('opens no sheet and leaves the hold to the system', async () => {
+    render(
+      <div>
+        <div className="oa-prose"><p>Done: the old route redirects.</p></div>
+        <AssistantTurnFooter turnBlocks={blocks} />
+      </div>,
+    )
+    fireEvent.pointerDown(screen.getByText('Done: the old route redirects.'), { pointerType: 'touch', pointerId: 1, clientX: 40, clientY: 40 })
     await act(async () => { timers.tick(LONG_PRESS_MS + 60) })
+    await act(async () => { await new Promise((resolve) => setImmediate(resolve)) })
     expect(screen.queryByRole('dialog')).toBeNull()
+    expect(haptics).toEqual([])
+    // Copy and the details stay on the footer.
+    expect(screen.getByRole('button', { name: 'Copy response' })).toBeInTheDocument()
   })
 })
 
 describe('index.css', () => {
   const css = readFileSync(new URL('../../index.css', import.meta.url), 'utf8')
-  it('keeps a reply out of the system selection on touch until Select text', () => {
-    expect(css).toMatch(/@media \(pointer: coarse\)\s*\{\s*\[data-reply-surface\]:not\(\[data-selecting\]\) :is\(\.oa-prose, \.oa-prose \*\) \{[^}]*user-select: none;[^}]*-webkit-touch-callout: none;/)
+  it('keeps a reply selectable on touch', () => {
+    expect(css).not.toMatch(/data-reply-surface/)
   })
 })

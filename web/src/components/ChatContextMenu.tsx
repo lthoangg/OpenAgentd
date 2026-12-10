@@ -1,16 +1,11 @@
 /**
- * App menus for chat content: links, tool rows and, on touch, the agent's
- * replies.
+ * App menus for chat content: links and tool rows.
  *
  * A link offers Open / Copy link, a ``patch`` or ``read`` row Open for its
- * files (``ToolCall/fileTargets``). On touch an agent's reply offers Copy,
- * Select text and Details (``AssistantTurnFooter``): its text stays out
- * of the system's selection until Select text turns it on
- * (``lib/select-reply``), so the hold reaches the app. Your own prompt opens
- * its own action sheet (``UserBubble``). On desktop, messages, code blocks
- * and other tool rows have no app menu: they keep the system's menu and text
- * selection (their Copy and Edit buttons stay). The same items open three
- * ways:
+ * files (``ToolCall/fileTargets``). Your own prompt opens its own action
+ * sheet (``UserBubble``). An agent's reply, code blocks and other tool rows
+ * have no app menu: they keep the system's menu and text selection (their
+ * Copy and Edit buttons stay). The same items open three ways:
  *
  * - Right-click (the desktop app and the browser alike) opens a floating menu
  *   at the pointer; Shift+F10 or the ContextMenu key opens it at the item.
@@ -73,10 +68,9 @@ const stop = (event: SyntheticEvent) => event.stopPropagation()
  *
  * Spread ``onContextMenu`` and ``onKeyDown`` on the surface and render
  * ``menu`` inside it: ``menu`` also carries a hidden marker whose parent is
- * the element the long press attaches to. ``sheetTitle: false`` keeps the
- * label as the sheet's name for assistive tech but draws no heading.
+ * the element the long press attaches to.
  */
-export function useChatMenu(label: string, items: (surface: Element | null) => ChatMenuItem[], { sheetTitle = true }: { sheetTitle?: boolean } = {}) {
+export function useChatMenu(label: string, items: (surface: Element | null) => ChatMenuItem[]) {
   const [open, setOpen] = useState<{ x: number; y: number; items: ChatMenuItem[] } | null>(null)
   // Kept after it closes so the sheet can slide out; ``open`` says whether it is up.
   const [sheet, setSheet] = useState<{ items: ChatMenuItem[]; open: boolean } | null>(null)
@@ -160,7 +154,7 @@ export function useChatMenu(label: string, items: (surface: Element | null) => C
         createPortal(
           <div className="contents" onClick={stop} onContextMenu={stop} onKeyDown={stop} onPointerDown={stop}>
             <Suspense fallback={null}>
-              <ChatMenuSheet open={sheet.open} label={label} showTitle={sheetTitle} items={sheet.items} onClose={closeSheet} />
+              <ChatMenuSheet open={sheet.open} label={label} items={sheet.items} onClose={closeSheet} />
             </Suspense>
           </div>,
           document.body,

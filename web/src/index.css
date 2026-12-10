@@ -421,18 +421,6 @@ html[data-mobile-shell] :is(
   -webkit-touch-callout: default;
 }
 
-/* Touch: an agent's reply is not selectable until its sheet's Select text
- * (lib/select-reply.ts), so a long press opens the reply's actions instead
- * of starting a system selection that would race it. With data-selecting it
- * takes the rules above again: selectable, with the system callout. */
-@media (pointer: coarse) {
-  [data-reply-surface]:not([data-selecting]) :is(.oa-prose, .oa-prose *) {
-    -webkit-user-select: none;
-    user-select: none;
-    -webkit-touch-callout: none;
-  }
-}
-
 /* Desktop app: the arrow cursor on controls (links keep the hand), no
  * dragging links, images, or icons out of the window, and a muted look while
  * another app has focus — native windows hide the focus ring and grey out
@@ -1183,14 +1171,6 @@ html[data-mobile-shell][data-vp-rise] [data-bottom-sheet] {
   scale: 0.98;
   transition: scale var(--motion-instant) var(--ease-out);
 }
-/* A reply can be taller than the screen: scaled, its visible part slid
- * toward a centre off screen. It dims instead. */
-[data-reply-surface][data-pressing] {
-  scale: none;
-  opacity: 0.7;
-  transition: opacity var(--motion-instant) var(--ease-out);
-}
-
 /* ─────────────────────────────────────────────────────────────
  * Stage motion (design/motion.md → Stage surfaces).
  * A stage panel (the canvas, the sidebar) shows and hides by sliding its

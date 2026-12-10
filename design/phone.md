@@ -203,10 +203,10 @@ in `.agents/plans/phone-ux-sweep-one-design-system-end-to-end-a0dfe956/mockups/`
   descriptions; each section's page carries its own.
 - **The chat bar.** ‹ Sessions, the title and canvas (Mobile
   shell). A tap on the title opens Chat info.
-- **Long press is the context menu.** A prompt, an agent's reply (Copy,
-  Select text, Retry, Details), a session row, a server row and a workspace
-  row open an action sheet on a hold, with one medium haptic. Destructive
-  items sit last, in red, behind a separator.
+- **Long press is the context menu.** A prompt, a session row, a server row
+  and a workspace row open an action sheet on a hold, with one medium
+  haptic. An agent's reply keeps the system's text selection instead.
+  Destructive items sit last, in red, behind a separator.
 - **Sheets over menus.** View options and other choice menus open as
   sheets: a segmented control for one-of-few, a switch for on/off.
 - **Folded cards.** A goal check is one 44pt row, "Goal · achieved ›";

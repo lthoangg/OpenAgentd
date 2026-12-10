@@ -103,12 +103,10 @@ one open tab has no tab strip under the bar.
 **Touch menus.** A long press on a link or a `patch` / `read` row (Open the
 file) opens the same items as right-click, as a bottom sheet with a
 light haptic, the app's own sheet in the iOS and Android apps alike, and so
-is a session row's menu. On touch, holding an agent's reply opens "Actions
-for reply" with a medium haptic: Copy, Select text (its text stays out of
-the system selection until then), Retry (the latest turn only) and Details.
-Your messages, code blocks and other tool rows have no app menu, on desktop
-or touch, and neither does a reply on desktop: they keep the system menu
-and native text selection, and their Copy / Edit buttons.
+is a session row's menu. An agent's reply, your messages, code blocks and
+other tool rows have no app menu, on desktop or touch: they keep the system
+menu and native text selection, and their Copy / Edit buttons. A reply's
+details sit behind its footer's meta line.
 
 ## Composer and run deck
 

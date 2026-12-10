@@ -63,8 +63,6 @@ export interface ActionSheetProps {
   onClose: () => void
   /** The sheet's name and title. */
   title: string
-  /** Draw the title as a heading (default); off, it only names the sheet. */
-  showTitle?: boolean
   description?: string
   items: ActionSheetItem[]
   /** A Cancel row. Off by default: a tap outside or a pull down closes the sheet. */
@@ -83,7 +81,7 @@ function runsOf(items: ActionSheetItem[]): ActionSheetItem[][] {
   return runs
 }
 
-export function ActionSheet({ open, onClose, title, showTitle = true, description, items, cancel = false, children }: ActionSheetProps) {
+export function ActionSheet({ open, onClose, title, description, items, cancel = false, children }: ActionSheetProps) {
   const row = ({ id, label, icon: Icon, iconNode, detail, hint, checked, role, danger, disabled, afterClose, keepOpen, after, run }: ActionSheetItem) => (
     <Fragment key={id}>
       <button
@@ -126,14 +124,12 @@ export function ActionSheet({ open, onClose, title, showTitle = true, descriptio
     <BottomSheet open={open} onClose={onClose} label={title}>
       <div data-action-sheet="" className="flex flex-col gap-2 px-2 pb-2">
         <div className="rounded-menu bg-(--bg-card)">
-          {(showTitle || description) && (
-            <div className="px-3 pt-1 pb-2">
-              {showTitle && <p className="text-sm font-semibold text-(--color-text) [overflow-wrap:anywhere]">{title}</p>}
-              {description && <p className={cn('text-xs text-(--color-text-muted)', showTitle && 'mt-0.5')}>{description}</p>}
-            </div>
-          )}
-          {children && <div className={cn('px-2 pb-2', !showTitle && !description && 'pt-2')}>{children}</div>}
-          <div className={cn('flex flex-col p-1', Boolean(showTitle || description || children) && 'pt-0')}>
+          <div className="px-3 pt-1 pb-2">
+            <p className="text-sm font-semibold text-(--color-text) [overflow-wrap:anywhere]">{title}</p>
+            {description && <p className="mt-0.5 text-xs text-(--color-text-muted)">{description}</p>}
+          </div>
+          {children && <div className="px-2 pb-2">{children}</div>}
+          <div className="flex flex-col p-1 pt-0">
             {runsOf(items).map((run) => {
               const first = run[0]
               const section = first.section

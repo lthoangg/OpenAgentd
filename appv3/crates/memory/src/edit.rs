@@ -45,6 +45,10 @@ pub fn edited(rel: &str, current: Option<&str>, action: &Action) -> Result<Optio
                 };
             }
             let cur = match current {
+                // Frontmatter only counts at the very top of a page.
+                Some(_) if text.starts_with("---") => {
+                    return Err(format!("{rel} exists, so frontmatter in `text` would land mid-page: use action 'rewrite' with the whole page, frontmatter first."));
+                }
                 Some(c) => c.to_string(),
                 None => new_page(rel, text),
             };
@@ -99,7 +103,7 @@ fn new_page(rel: &str, text: &str) -> String {
     match rel {
         PREFERENCES_PAGE => PREFERENCES_TEMPLATE.to_string(),
         USER_PROFILE_PAGE => USER_PROFILE_TEMPLATE.to_string(),
-        _ if text.starts_with("# ") => String::new(),
+        _ if text.starts_with("# ") || text.starts_with("---") => String::new(),
         _ => {
             let stem = Path::new(rel).file_stem().map(|s| s.to_string_lossy().replace(['-', '_'], " ")).unwrap_or_default();
             let mut title = stem.chars();
@@ -233,6 +237,16 @@ mod tests {
         assert_eq!(edited("user.md", None, &save("- Name: Hoang")).unwrap().unwrap(), format!("{}\n\n- Name: Hoang\n", USER_PROFILE_TEMPLATE.trim_end()));
         assert_eq!(edited("projects/living-room-tv.md", None, &save("- GameBox on HDMI 1.")).unwrap().unwrap(), "# Living room tv\n\n- GameBox on HDMI 1.\n");
         assert_eq!(edited("projects/tv.md", None, &save("# TV\n\nNordvik.")).unwrap().unwrap(), "# TV\n\nNordvik.\n");
+    }
+
+    #[test]
+    fn save_keeps_frontmatter_at_the_top_of_a_new_page() {
+        // A title put above it would hide the frontmatter, and with it the
+        // page's `workspaces`, so the page would never load in its folder.
+        let text = "---\nworkspaces: [~/code/bench]\n---\n# Bench\n- Key in .env.";
+        assert_eq!(edited("projects/bench.md", None, &save(text)).unwrap().unwrap(), format!("{text}\n"));
+        let err = edited("projects/bench.md", Some("# Bench\n\n- Old.\n"), &save(text)).unwrap_err();
+        assert!(err.contains("rewrite"), "{err}");
     }
 
     #[test]

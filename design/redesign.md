@@ -129,5 +129,6 @@ Six keys to learn: ⌘K everything, ⌘J next session that needs you, ⌘↵ say
 (⌘⇧↵ approve and keep going; Stop and send while a run goes), esc esc stop (the
 first esc shows "esc again to stop" for two seconds), ⌘B
 sidebar, ⌘1 to ⌘9 canvas tabs. Removed with split panes and the Tasks popover:
-⌘\, ⌘⇧\, ⌃⌥ with an arrow, ⌘T. Every other key stays
+⌘\, ⌘⇧\, ⌃⌥ with an arrow. ⌘T is New tab: the canvas's "Open in canvas"
+menu. Every other key stays
 ([`keyboard.md`](keyboard.md)).

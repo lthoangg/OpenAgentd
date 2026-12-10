@@ -50,8 +50,3 @@ export function memorySummary(outcome: MemoryOutcome): string {
 export function memoryRoom(outcome: MemoryOutcome): string | null {
   return outcome.kind === 'saved' ? outcome.room.replace(/ chars$/, '') : null
 }
-
-/** Whether Undo can put the page back: something was written. */
-export function memoryUndoable(outcome: MemoryOutcome): boolean {
-  return outcome.kind === 'saved' || outcome.kind === 'removed' || outcome.kind === 'deleted'
-}

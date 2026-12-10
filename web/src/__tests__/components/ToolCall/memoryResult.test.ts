@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'bun:test'
 
-import { memoryRoom, memorySummary, memoryUndoable, parseMemoryResult } from '@/components/ToolCall/memoryResult'
+import { memoryRoom, memorySummary, parseMemoryResult } from '@/components/ToolCall/memoryResult'
 
 describe('parseMemoryResult', () => {
   it('reads a save with its room, a removal, a deleted page and no change', () => {
@@ -14,9 +14,7 @@ describe('parseMemoryResult', () => {
     expect(parseMemoryResult('Saved to projects/tv.md (2 KB).\nNote: projects/tv.md is now 9 KB.')).toEqual({ kind: 'saved', page: 'projects/tv.md', room: '2 KB' })
     expect(parseMemoryResult('Removed from user.md.')).toEqual({ kind: 'removed', page: 'user.md', room: null })
     expect(parseMemoryResult('Deleted projects/tv.md.')).toEqual({ kind: 'deleted', page: 'projects/tv.md', room: null })
-    const same = parseMemoryResult('Already in user.md; nothing changed.')
-    expect(same).toEqual({ kind: 'unchanged', page: 'user.md', room: null })
-    expect(memoryUndoable(same!)).toBe(false)
+    expect(parseMemoryResult('Already in user.md; nothing changed.')).toEqual({ kind: 'unchanged', page: 'user.md', room: null })
   })
 
   it('reads a refusal as not saved, and anything else as nothing', () => {

@@ -251,7 +251,7 @@ export const ToolCall = memo(function ToolCall({ name, args, done, liveOutput, r
   )
   // An image the agent read opens in the dock.
   const imageRead = useMemo(() => (name === 'read' && done ? parseImageRead(result) : null), [name, done, result])
-  // A memory save says what it saved, with Open page and Undo.
+  // A memory save says what it saved, with Open page.
   const memoryOutcome = useMemo(() => (name === 'memory' && done ? parseMemoryResult(result) : null), [name, done, result])
   // A call refused because its MCP server waits on sign-in offers Sign in here.
   const signInServer = useMemo(() => (name === 'mcp' && done ? mcpSignInServer(result) : null), [name, done, result])
@@ -466,7 +466,7 @@ export const ToolCall = memo(function ToolCall({ name, args, done, liveOutput, r
           {teamTarget && <TeamMemberChip result={teamTarget} />}
         </ToolRow>
         {teamTarget && <TeamMemberButton result={teamTarget} />}
-        {(previewTarget || planLink || imageRead || teamTarget?.createdWorktree || signInServer || (memoryOutcome && memoryOutcome.kind !== 'refused')) && (
+        {(previewTarget || planLink || imageRead || teamTarget?.createdWorktree || signInServer || (memoryOutcome && memoryOutcome.kind !== 'refused' && memoryOutcome.kind !== 'deleted')) && (
           <div className="flex flex-wrap items-center gap-1.5 px-1.5 pb-1">
         {previewTarget && (
           <button
@@ -489,7 +489,7 @@ export const ToolCall = memo(function ToolCall({ name, args, done, liveOutput, r
         )}
         {imageRead && <ImageViewChip path={imageRead.path} />}
         {signInServer && <McpSignInChips server={signInServer} />}
-        {memoryOutcome && <MemoryChips outcome={memoryOutcome} toolCallId={toolCallId} />}
+        {memoryOutcome && <MemoryChips outcome={memoryOutcome} />}
         {teamTarget?.createdWorktree && (
           <span
             className="inline-flex max-w-[60%] items-center gap-1 align-middle text-meta text-(--color-text-muted)"

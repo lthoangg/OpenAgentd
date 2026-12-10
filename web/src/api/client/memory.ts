@@ -93,14 +93,3 @@ export async function lintMemory(): Promise<MemoryLintReport> {
   if (!res.ok) await parseDetailOrThrow(res, 'POST /agent/memory/lint')
   return res.json()
 }
-
-/** Puts back the page an agent's `memory` call changed, as it was before. */
-export async function undoMemoryEdit(toolCallId: string): Promise<{ status: string; path: string }> {
-  const res = await fetch(`${apiBaseUrl()}/agent/memory/undo`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ tool_call_id: toolCallId }),
-  })
-  if (!res.ok) await parseDetailOrThrow(res, 'POST /agent/memory/undo')
-  return res.json()
-}

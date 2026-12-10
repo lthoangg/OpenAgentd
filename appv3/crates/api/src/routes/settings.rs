@@ -25,6 +25,7 @@ pub fn router() -> Router<AppState> {
         .route("/title-generation", get(get_title).put(put_title))
         .route("/goals", get(get_goals).put(put_goals))
         .route("/questions", get(get_questions).put(put_questions))
+        .route("/permissions", get(super::permissions::get_permissions).put(super::permissions::put_permissions))
         .route("/telemetry", get(get_telemetry).put(put_telemetry))
         .route("/providers", get(list_providers))
         .route("/providers/usage-summary", get(usage_summary).put(|b: Bytes| save_provider_named("usage-summary".into(), b)))

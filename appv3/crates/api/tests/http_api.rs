@@ -729,6 +729,8 @@ async fn http_api_end_to_end() {
     provider_credentials_flow(&c, &pool, root.path()).await;
     goal_flow(&c, &pool, root.path()).await;
     question_settings_flow(&c).await;
+    permission_settings_flow(&c).await;
+    approval_routes_flow(&c).await;
 
     appv3_api::startup::shutdown().await;
 }
@@ -917,6 +919,53 @@ async fn question_settings_flow(c: &Client) {
     assert_eq!(v["on_no_reply"], json!("recommend"));
     let (_, v) = c.json("PUT", uri, Some(json!({"on_no_reply": "stop"}))).await;
     assert_eq!(v["on_no_reply"], json!("stop"));
+}
+
+/// Permission rules: Developer with no rules by default; each preset keeps
+/// its own list when the other is in use; Restricted resets to its defaults.
+async fn permission_settings_flow(c: &Client) {
+    let uri = "/api/settings/permissions";
+    let (st, v) = c.json("GET", uri, None).await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    assert_eq!(v["preset"], json!("developer"));
+    assert_eq!(v["presets"]["developer"]["rules"], json!([]));
+    assert_eq!(v["presets"]["restricted"]["rules"][0], json!({"tool": "shell", "action": "deny"}));
+    assert_eq!(v["presets"]["restricted"]["edited"], json!(false));
+    assert!(v["tools"].as_array().unwrap().iter().any(|t| t == "shell"), "{v}");
+    for bad in [json!({"preset": "paranoid"}), json!({"rules": "x"}), json!({"rules": [1]}), json!({"nope": 1}), json!([])] {
+        let (st, v) = c.json("PUT", uri, Some(bad.clone())).await;
+        assert_eq!(st, StatusCode::UNPROCESSABLE_ENTITY, "{bad}: {v}");
+    }
+    let (_, v) = c.json("PUT", uri, Some(json!({"preset": "restricted"}))).await;
+    assert_eq!(v["preset"], json!("restricted"));
+    let mut rules = v["presets"]["restricted"]["rules"].as_array().unwrap().clone();
+    rules.insert(0, json!({"tool": "shell", "command": "git status*", "action": "allow"}));
+    rules.push(json!({"tool": "shell", "action": "maybe"}));
+    let (_, v) = c.json("PUT", uri, Some(json!({"rules": rules}))).await;
+    assert_eq!(v["presets"]["restricted"]["edited"], json!(true));
+    assert_eq!(v["presets"]["restricted"]["problems"], json!([{"index": 6, "message": "'maybe' is not allow, ask or deny"}]));
+    let (_, v) = c.json("PUT", uri, Some(json!({"preset": "developer"}))).await;
+    assert_eq!((v["preset"].clone(), v["presets"]["developer"]["rules"].clone()), (json!("developer"), json!([])));
+    let (_, v) = c.json("PUT", uri, Some(json!({"preset": "restricted"}))).await;
+    assert_eq!(v["presets"]["restricted"]["rules"].as_array().unwrap().len(), 7, "the edited list came back: {v}");
+    let (_, v) = c.json("PUT", uri, Some(json!({"reset": true}))).await;
+    assert_eq!((v["presets"]["restricted"]["edited"].clone(), v["presets"]["restricted"]["rules"].as_array().unwrap().len()), (json!(false), 5));
+    let (_, v) = c.json("PUT", uri, Some(json!({"preset": "developer"}))).await;
+    assert_eq!(v["preset"], json!("developer"));
+}
+
+/// The approval routes with no card open: nothing to show, nothing to answer.
+async fn approval_routes_flow(c: &Client) {
+    let sid = "0192f5a0-b1c2-7d3e-8f40-a1b2c3d4e5f6"; // gitleaks:allow (a session id)
+    let (st, v) = c.json("GET", &format!("/api/agent/{sid}/approval"), None).await;
+    assert_eq!((st, v), (StatusCode::OK, json!({"approval": null})));
+    let uri = format!("/api/agent/{sid}/approval/0192f5a0-b1c2-7d3e-8f40-a1b2c3d4e5f7");
+    let (st, _) = c.json("POST", &uri, Some(json!({"decision": "allow_once"}))).await;
+    assert_eq!(st, StatusCode::CONFLICT);
+    for bad in [json!({"decision": "maybe"}), json!({}), json!({"decision": "deny", "reason": "x".repeat(2001)}), json!({"decision": "deny", "extra": 1})] {
+        let (st, v) = c.json("POST", &uri, Some(bad.clone())).await;
+        assert_eq!(st, StatusCode::UNPROCESSABLE_ENTITY, "{bad}: {v}");
+    }
 }
 
 /// Session goals (v3 only): settings, starting a goal by approving a plan

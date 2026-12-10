@@ -1,5 +1,6 @@
 //! `/api/agent` router group.
 
+pub mod approvals;
 pub mod chat;
 pub mod files;
 pub mod goal;
@@ -14,6 +15,7 @@ use axum::Router;
 
 pub fn router() -> Router<AppState> {
     Router::new()
+        .merge(approvals::router())
         .merge(chat::router())
         .merge(files::router())
         .merge(goal::router())

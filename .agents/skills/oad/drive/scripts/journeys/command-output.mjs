@@ -77,10 +77,12 @@ export default async function commandOutput({ page, expect, step, newSessionInDe
     await expect.poll(async () => (await output.textContent()).match(/tick-(\d+)/g)?.length ?? 0, { timeout: 8000 }).toBeGreaterThan(before + 1)
   })
 
-  await step("the call's row opens the same tab, not a second one", async () => {
+  await step("the call's row looks busy while the command runs, and opens the same tab, not a second one", async () => {
     await backToChat()
     await openFolds()
-    await page.getByRole("button", { name: "Open output of command 1" }).click()
+    const row = page.getByRole("button", { name: "Open output of command 1" })
+    await expect(row.locator("[data-tool-running]")).toBeVisible()
+    await row.click()
     await expect(panel).toBeVisible()
     await expect(tab).toHaveCount(1)
     if (!phone) await expect(tabButton).toHaveCount(1)
@@ -101,6 +103,8 @@ export default async function commandOutput({ page, expect, step, newSessionInDe
   await step("the end report opens the same tab with the whole output", async () => {
     await backToChat()
     await openFolds()
+    // The command ended: its call's row settles.
+    await expect(page.getByRole("button", { name: "Open output of command 1" }).locator("[data-tool-running]")).toHaveCount(0)
     const report = page.locator("[data-command-report]")
     await expect(report.getByText("stopped", { exact: true })).toBeVisible()
     await report.getByRole("button", { name: "Open full output of command 1" }).click()

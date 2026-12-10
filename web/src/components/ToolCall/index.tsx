@@ -9,7 +9,9 @@
  *   - Expanded body: separate bordered inspector with section panels so
  *     args/results read as secondary diagnostic content.
  *
- * Running state is carried by subtle header animation. The row makes no
+ * Running state is carried by subtle header animation, also while a
+ * background command the call started still runs; that row opens the
+ * command's output in the dock instead of unfolding. The row makes no
  * success/failure claim and shows no result summary: most tools' output
  * stays on the server (``resultBytes``) and is fetched when the row opens.
  * The row opens only when the user opens it, live output included: a
@@ -26,7 +28,7 @@ import { APP_EVENTS, dispatchAppEvent } from '@/lib/app-events'
 import { ToolResult } from '../ToolResult'
 import type { ChatMenuItem } from '../ChatContextMenu'
 import { FileRefContext } from '../FileRefLink'
-import { useOpenCommand } from '../AgentView/open-command-context'
+import { useOpenCommand, useRunningCommand } from '../AgentView/open-command-context'
 import { workspaceRelativePath } from '@/utils/file-refs'
 import { AskUser, useShowsConfirmationCard } from '../AskUser'
 import { PlanReviewCard } from '../PlanReview/PlanReviewCard'
@@ -272,18 +274,23 @@ export const ToolCall = memo(function ToolCall({ name, args, done, liveOutput, r
   // later, as a report of its own.
   const shellStarted = isShell && !shellParsed ? parseBackgroundStart(shownResult) : null
   const shellStatus = shellParsed ?? shellStarted
-  // A background command's output opens in the dock, where there is one.
+  // A background command's row looks busy while the command runs, and a
+  // click on it opens the command's output in the dock, where there is one.
   const openCommand = useOpenCommand()
   const commandOutputNumber = shellStarted && openCommand ? shellStarted.number : null
+  const commandStartedAt = useRunningCommand(shellStarted ? shellStarted.number : null)
+  const commandRunning = commandStartedAt !== undefined
   const shellBody = shellStatus ? shellStatus.body || null : isShell ? shownResult || null : null
   const shellOutput = shellBody ?? shownLiveOutput
 
+  // The clock ticks while the call runs, then while the command it started runs.
+  const clockFrom = done ? commandStartedAt ?? undefined : startedAt
   useEffect(() => {
-    if (done || !startedAt) return
+    if (!clockFrom) return
     return subscribeLiveClock((currentTime) => {
       setNow(currentTime)
     })
-  }, [done, startedAt])
+  }, [clockFrom])
 
   const handleScroll = useCallback((e: React.UIEvent<HTMLPreElement>) => {
     const el = e.currentTarget
@@ -333,7 +340,12 @@ export const ToolCall = memo(function ToolCall({ name, args, done, liveOutput, r
   // The whole label, for tools and tests that read it. The row has no
   // tooltip: what it cuts, the open row shows (``ToolDisplay.fullTarget``).
   const label = headerTitle ? `${displayName}: ${headerTitle}` : displayName
-  const elapsedMs = durationMs ?? (!done && startedAt ? now - startedAt : undefined)
+  const elapsedMs = done && commandStartedAt
+    ? now - commandStartedAt
+    : durationMs ?? (!done && startedAt ? now - startedAt : undefined)
+  // Running: the call itself (not while it waits for approval), or the
+  // background command it started.
+  const looksRunning = (state === 'running' && !awaitingApproval) || commandRunning
 
   // The row's right-click menu and touch long-press sheet open files: each
   // one a patch left in place, the file a read read (``fileTargets``), named
@@ -378,10 +390,17 @@ export const ToolCall = memo(function ToolCall({ name, args, done, liveOutput, r
         <ToolRow
           // The row is a div until it has details, then a button: a new element
           // remounts it, so the menu re-registers its touch surface.
-          key={hasDetails ? 'details' : 'plain'}
+          key={hasDetails || commandOutputNumber !== null ? 'details' : 'plain'}
           menuLabel={`Actions for ${displayName}`}
           menuItems={menuItems}
-          {...(hasDetails
+          {...(commandOutputNumber !== null && openCommand
+            ? {
+                // A background command's row opens its output in the dock.
+                as: 'button' as const,
+                onClick: () => openCommand(commandOutputNumber, headerTitle ?? ''),
+                'aria-label': `Open output of command ${commandOutputNumber}`,
+              }
+            : hasDetails
             ? {
                 as: 'button' as const,
                 ref: headerRef,
@@ -408,7 +427,7 @@ export const ToolCall = memo(function ToolCall({ name, args, done, liveOutput, r
             ) : elapsedMs !== undefined ? <span>{formatMetaDuration(elapsedMs)}</span> : null
           }
         >
-          {state === 'running' && !awaitingApproval ? (
+          {looksRunning ? (
             // Running: a light sweeps over the name and its target, as one
             // run of words so the sweep crosses both at once; the meta
             // column's timer counts. The target sits where it will rest.
@@ -420,7 +439,7 @@ export const ToolCall = memo(function ToolCall({ name, args, done, liveOutput, r
           ) : (
             <span className="shrink-0 font-mono text-(--color-text-muted)">{displayName}</span>
           )}
-          {(state !== 'running' || awaitingApproval) && visibleHeader && (
+          {!looksRunning && visibleHeader && (
             <span className="min-w-0 truncate font-mono text-(--color-text-2)">{visibleHeader}</span>
           )}
           {/* A file edit's lines added and removed sit right after what it
@@ -447,18 +466,8 @@ export const ToolCall = memo(function ToolCall({ name, args, done, liveOutput, r
           {teamTarget && <TeamMemberChip result={teamTarget} />}
         </ToolRow>
         {teamTarget && <TeamMemberButton result={teamTarget} />}
-        {(previewTarget || planLink || imageRead || teamTarget?.createdWorktree || signInServer || commandOutputNumber !== null || (memoryOutcome && memoryOutcome.kind !== 'refused')) && (
+        {(previewTarget || planLink || imageRead || teamTarget?.createdWorktree || signInServer || (memoryOutcome && memoryOutcome.kind !== 'refused')) && (
           <div className="flex flex-wrap items-center gap-1.5 px-1.5 pb-1">
-        {commandOutputNumber !== null && openCommand && (
-          <button
-            type="button"
-            onClick={() => openCommand(commandOutputNumber, headerTitle ?? '')}
-            className={TOOL_CHIP_CLASS}
-            aria-label={`Open output of command ${commandOutputNumber}`}
-          >
-            Open output
-          </button>
-        )}
         {previewTarget && (
           <button
             type="button"

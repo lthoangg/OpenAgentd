@@ -88,7 +88,7 @@ export function shortcutHelp(os: OS, { desktopApp = false }: ShortcutHelpOptions
         app('workspaceFiles', 'Show or hide the canvas'),
         app('maximizeDock', 'Maximize the canvas'),
         app('openGit', 'Open Changes'),
-        app('switchTab', appOnly('Switch tab')),
+        app('newTab', appOnly('New tab')),
         {
           ...keys(appOnly('Tab 1 to 8, and the last'), chordOf(APP_SHORTCUTS.dockTab1), chordOf(APP_SHORTCUTS.dockTab9)),
           shortcuts: ['dockTab1', 'dockTab2', 'dockTab3', 'dockTab4', 'dockTab5', 'dockTab6', 'dockTab7', 'dockTab8', 'dockTab9'],

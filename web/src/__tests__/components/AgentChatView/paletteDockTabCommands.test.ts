@@ -1,5 +1,5 @@
 /**
- * Palette Switch tab… (⌘T): the canvas's open tabs, as the dock publishes them.
+ * Palette Switch tab… (no key; ⌘T is New tab): the canvas's open tabs, as the dock publishes them.
  */
 import { describe, expect, it, mock } from 'bun:test'
 import { buildDockTabCommands, SWITCH_TAB_COMMAND_ID } from '@/components/AgentChatView/paletteDockTabCommands'
@@ -17,10 +17,10 @@ describe('buildDockTabCommands', () => {
   it('lists the open tabs in strip order on one page, marking the current one', () => {
     const [root] = buildDockTabCommands(
       { tabs: [REVIEW_TAB, file, terminal], activeId: file.id, activate: () => {} },
-      { shortcut: '⌘T', pick: () => {} },
+      { pick: () => {} },
     )
     expect(root.id).toBe(SWITCH_TAB_COMMAND_ID)
-    expect(root.shortcut).toBe('⌘T')
+    expect(root.shortcut).toBeUndefined()
     expect(root.page?.commands.map((c) => [c.label, c.description])).toEqual([
       ['Changes', undefined],
       ['app.ts', 'Current tab · src/app.ts'],

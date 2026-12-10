@@ -1,6 +1,6 @@
 /**
  * The command palette's Switch tab…: the canvas's open tabs, nothing else.
- * ⌘T opens the palette on this page (``SWITCH_TAB_COMMAND_ID``).
+ * It has no key: ⌘T is New tab, and ⌃Tab and ⌘1–⌘9 switch tabs directly.
  *
  * Pure so the list is testable; ``useCommandPalette`` reads the tabs the
  * dock publishes (``dock-tab-list``) and shows the canvas on a pick.
@@ -28,7 +28,7 @@ function tabCommand(tab: DockTab, current: boolean, pick: (id: string) => void):
 
 export function buildDockTabCommands(
   list: DockTabList | null,
-  options: { shortcut?: string; pick: (id: string) => void },
+  options: { pick: (id: string) => void },
 ): Command[] {
   const tabs = list?.tabs ?? []
   return [{
@@ -37,7 +37,6 @@ export function buildDockTabCommands(
     label: 'Switch tab…',
     description: 'Go to one of the tabs open in the canvas',
     keywords: 'canvas dock panel tabs go to',
-    shortcut: options.shortcut,
     page: {
       placeholder: 'Search open tabs…',
       commands: tabs.map((tab) => tabCommand(tab, tab.id === list?.activeId, options.pick)),

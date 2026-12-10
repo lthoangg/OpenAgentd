@@ -58,6 +58,7 @@ import { DockTabCloseButton } from './DockTabCloseButton'
 import { MenuShortcut } from '@/components/ui/kbd'
 import { MenuAction } from '@/components/ui/menu/menu-action'
 import { DockOpenMenu, OPEN_MENU_WIDTH, menuPointBelow } from './DockOpenMenu'
+import { takeDockAddMenuRequest, useDockAddMenuRequest } from './dock-add-menu-request'
 import { DOCK_TAB_ATTR, useTabDrag } from './useTabDrag'
 import { copyText } from '@/lib/copy-text'
 
@@ -158,20 +159,24 @@ export interface DockTabBarProps {
 }
 
 /** An icon action at the strip's end; one that opens a menu says whether it is showing. */
-function ActionButton({ label, onClick, children, expanded }: {
+function ActionButton({ label, tooltip, onClick, children, expanded, ...data }: {
   label: string
+  /** The tooltip's words when they add to the name (its key). */
+  tooltip?: string
   onClick?: (event: React.MouseEvent<HTMLButtonElement>) => void
   children: React.ReactNode
   /** Set on a button that opens a menu: whether it is showing. */
   expanded?: boolean
-}) {
+} & { [data: `data-${string}`]: string }) {
   return (
     <IconButton
       label={label}
+      tooltip={tooltip}
       onClick={onClick}
       aria-haspopup={expanded === undefined ? undefined : 'menu'}
       aria-expanded={expanded}
       className={cn(expanded && 'bg-(--bg-key) text-(--color-text)')}
+      {...data}
     >
       {children}
     </IconButton>
@@ -291,6 +296,16 @@ export function DockTabBar({
   const [stripMenu, sendMenu] = useReducer(dockStripMenuStep, STRIP_MENU_CLOSED)
   const openMenuAt = stripMenuAt(stripMenu, 'add')
   const listMenuAt = stripMenuAt(stripMenu, 'list')
+  // New tab (⌘T): open "+" under its button, now or as the strip mounts on a
+  // canvas shown for it. An empty canvas's launcher already lists the rows.
+  const addMenuRequested = useDockAddMenuRequest((s) => s.pending)
+  const canOpenAdd = tabs.length > 0 && openItems.length > 0
+  useEffect(() => {
+    if (!addMenuRequested) return
+    takeDockAddMenuRequest()
+    const plus = stripRef.current?.querySelector<HTMLElement>('[data-dock-add]')
+    if (canOpenAdd && plus) sendMenu({ type: 'openAdd', at: menuPointBelow(plus) })
+  }, [addMenuRequested, canOpenAdd])
   const menuTab = stripMenu.kind === 'tab' ? tabs.find((tab) => tab.id === stripMenu.id) : undefined
   const tabMenuProps = { onKeep, onRevealInGit, os }
   const sharedMenu = (tab: DockTab, dismiss: () => void) => (
@@ -517,6 +532,8 @@ export function DockTabBar({
         {openItems.length > 0 && (
           <ActionButton
             label="Open in canvas"
+            tooltip={`Open in canvas (${shortcutLabel(APP_SHORTCUTS.newTab, os)})`}
+            data-dock-add=""
             expanded={openMenuAt !== null}
             onClick={(event) => sendMenu({ type: 'openAdd', at: menuPointBelow(event.currentTarget) })}
           >

@@ -41,9 +41,9 @@ export const APP_SHORTCUTS = {
   // workspace's sessions inside it.
   switchWorkspace: { key: 'L', switcher: true },
   workspaceSessions: { key: 'L', shift: true, switcher: true },
-  // The palette opened on Switch tab…: the canvas's open tabs only. Browsers
-  // keep ⌘T for their own tabs; it works in the desktop app.
-  switchTab: { key: 'T', switcher: true },
+  // New tab: the canvas's "Open in canvas" menu, the canvas shown first.
+  // Browsers keep ⌘T for their own tabs; it works in the desktop app.
+  newTab: { key: 'T' },
   // Reopen the canvas tab closed last; like ⌘T, browsers keep it for their own.
   reopenTab: { key: 'T', shift: true },
   sidebar: { key: 'B' },

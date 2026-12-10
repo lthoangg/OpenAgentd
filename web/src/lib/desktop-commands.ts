@@ -141,8 +141,8 @@ function runDesktopCommand(command: unknown, router: AnyRouter): void {
     case 'workspace_sessions':
       dispatchAppShortcut(APP_SHORTCUTS.workspaceSessions, getPlatform().os)
       break
-    case 'switch_tab':
-      dispatchAppShortcut(APP_SHORTCUTS.switchTab, getPlatform().os)
+    case 'new_tab':
+      dispatchAppShortcut(APP_SHORTCUTS.newTab, getPlatform().os)
       break
     case 'reopen_tab':
       dispatchAppShortcut(APP_SHORTCUTS.reopenTab, getPlatform().os)

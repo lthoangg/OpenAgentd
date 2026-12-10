@@ -7,11 +7,12 @@
  * that has a key shows it, read from the same tables the keys are bound from.
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { DockTabBar, type DockTabBarProps } from '@/components/WorkspacePanel/DockTabBar'
 import type { DockOpenItem } from '@/components/WorkspacePanel/DockLauncher'
 import type { DockTab } from '@/components/WorkspacePanel/dock-tabs'
+import { requestDockAddMenu, useDockAddMenuRequest } from '@/components/WorkspacePanel/dock-add-menu-request'
 import { APP_SHORTCUTS, DOCK_TAB_SHORTCUTS, shortcutLabel } from '@/lib/app-shortcuts'
 import { _resetKeyboardForTests } from '@/lib/keyboard/dispatcher'
 import { _resetTooltipTimingForTests } from '@/components/ui/tooltip'
@@ -19,6 +20,7 @@ import { _resetTooltipTimingForTests } from '@/components/ui/tooltip'
 beforeEach(() => {
   _resetKeyboardForTests()
   _resetTooltipTimingForTests()
+  useDockAddMenuRequest.setState({ pending: false })
 })
 afterEach(cleanup)
 
@@ -168,6 +170,40 @@ describe('the tab menu', () => {
     fireEvent.click(within(cluster(container)).getByRole('button', { name: 'Open in canvas' }))
     expect(screen.queryByRole('menu', { name: /^Actions for/ })).toBeNull()
     expect(within(cluster(container)).getByRole('button', { name: 'Open in canvas' }).getAttribute('aria-expanded')).toBe('true')
+  })
+
+  describe('New tab (⌘T)', () => {
+    it('opens "Open in canvas" when asked while the strip is on screen', () => {
+      renderStrip()
+      expect(screen.queryByRole('menu', { name: 'Open in canvas' })).toBeNull()
+      act(() => requestDockAddMenu())
+      expect(screen.getByRole('menu', { name: 'Open in canvas' })).toBeTruthy()
+      expect(useDockAddMenuRequest.getState().pending).toBe(false)
+    })
+
+    it('opens it once the strip mounts, for a canvas that was hidden when asked', () => {
+      requestDockAddMenu()
+      renderStrip()
+      expect(screen.getByRole('menu', { name: 'Open in canvas' })).toBeTruthy()
+      cleanup()
+      // The request was used: the next mount opens nothing.
+      renderStrip()
+      expect(screen.queryByRole('menu', { name: 'Open in canvas' })).toBeNull()
+    })
+
+    it('opens no menu over an empty canvas, whose launcher lists the same rows', () => {
+      requestDockAddMenu()
+      renderStrip({ tabs: [], activeTabId: undefined })
+      expect(screen.queryByRole('menu', { name: 'Open in canvas' })).toBeNull()
+      expect(useDockAddMenuRequest.getState().pending).toBe(false)
+    })
+
+    it('names the key on "+", which keeps its name', async () => {
+      renderStrip()
+      const plus = screen.getByRole('button', { name: 'Open in canvas' })
+      await userEvent.setup().hover(plus)
+      expect((await screen.findByRole('tooltip')).textContent).toBe(`Open in canvas (${shortcutLabel(APP_SHORTCUTS.newTab, 'macos')})`)
+    })
   })
 
   it('shows every key a row has: ⌘W', async () => {

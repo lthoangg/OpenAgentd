@@ -10,7 +10,40 @@ const AGENTD_MD: &str = include_str!("../data/agentd.md");
 
 pub fn contract() -> &'static Value {
     static C: OnceLock<Value> = OnceLock::new();
-    C.get_or_init(|| serde_json::from_str(JSON).expect("builtin_prompts.json"))
+    C.get_or_init(|| {
+        let base = serde_json::from_str(JSON).expect("builtin_prompts.json");
+        #[cfg(debug_assertions)]
+        let base = match std::env::var_os(OVERRIDES_ENV) {
+            Some(path) => with_overrides(base, std::path::Path::new(&path)),
+            None => base,
+        };
+        base
+    })
+}
+
+/// A JSON file of `{key: text}` that replaces built-in prompts, read once.
+/// Debug builds only: the memory benchmark (`scripts/bench/memory/`) runs
+/// the same build under different memory rules. A release build ignores it,
+/// so no installed app's prompt can be changed from its environment.
+#[cfg(debug_assertions)]
+const OVERRIDES_ENV: &str = "OPENAGENTD_PROMPT_OVERRIDES";
+
+/// `base` with each string in the file at `path` put over its key. A key the
+/// built-in file lacks, a value that is not a string, or a file that does not
+/// parse stops the process: a benchmark run with a typo must not measure the
+/// built-in prompt and report it as the variant.
+#[cfg(debug_assertions)]
+fn with_overrides(mut base: Value, path: &std::path::Path) -> Value {
+    let text = std::fs::read_to_string(path).unwrap_or_else(|e| panic!("{OVERRIDES_ENV}={}: {e}", path.display()));
+    let Value::Object(over) = serde_json::from_str::<Value>(&text).unwrap_or_else(|e| panic!("{OVERRIDES_ENV}={}: {e}", path.display())) else {
+        panic!("{OVERRIDES_ENV}={}: expected an object of key to text", path.display());
+    };
+    for (key, value) in over {
+        assert!(value.is_string(), "{OVERRIDES_ENV}: {key:?} is not a string");
+        assert!(base.get(&key).is_some_and(Value::is_string), "{OVERRIDES_ENV}: builtin_prompts.json has no text under {key:?}");
+        base[key] = value;
+    }
+    base
 }
 
 /// The built-in text under `key`. A key the file lacks is a bug in the
@@ -50,6 +83,25 @@ pub fn memory_protocol() -> &'static str {
 #[cfg(test)]
 mod key_tests {
     use super::*;
+
+    #[test]
+    fn an_override_file_replaces_the_named_prompt_only() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("over.json");
+        std::fs::write(&path, r#"{"memory_protocol": "Keep what a later session needs."}"#).unwrap();
+        let merged = with_overrides(serde_json::from_str(JSON).unwrap(), &path);
+        assert_eq!(merged["memory_protocol"], "Keep what a later session needs.");
+        assert_eq!(merged["app_guide"], contract()["app_guide"]);
+    }
+
+    #[test]
+    #[should_panic(expected = "has no text under \"memory_protocl\"")]
+    fn an_override_of_an_unknown_key_stops_the_run() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("over.json");
+        std::fs::write(&path, r#"{"memory_protocl": ""}"#).unwrap();
+        with_overrides(serde_json::from_str(JSON).unwrap(), &path);
+    }
 
     fn sources(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
         for entry in std::fs::read_dir(dir).unwrap() {

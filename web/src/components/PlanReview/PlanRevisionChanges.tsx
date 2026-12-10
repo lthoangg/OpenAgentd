@@ -50,7 +50,7 @@ function PlanDiff({ blocks, idPrefix }: { blocks: PlanDiffBlock[]; idPrefix: str
               <p
                 id={`${idPrefix}${block.id}`}
                 tabIndex={-1}
-                className="scroll-mt-2 border-y border-(--color-border-subtle) bg-(--bg-key) px-2 py-0.5 text-meta text-(--color-text-muted) outline-none first:border-t-0"
+                className="scroll-mt-2 border-y border-(--color-border-subtle) bg-(--bg-key) px-2 py-0.5 text-meta font-semibold text-(--color-text-2) outline-none first:border-t-0"
               >
                 {block.sections.join(', ')}
               </p>
@@ -65,7 +65,7 @@ function PlanDiff({ blocks, idPrefix }: { blocks: PlanDiffBlock[]; idPrefix: str
             key={index}
             type="button"
             onClick={() => setOpened((s) => new Set(s).add(index))}
-            className="block w-full border-y border-(--color-border-subtle) bg-(--bg-key) px-2 py-0.5 text-left text-meta text-(--color-text-muted) first:border-t-0 last:border-b-0 hover:text-(--color-text) pointer-coarse:min-h-9"
+            className="block w-full border-y border-dashed border-(--color-border-subtle) px-2 py-0.5 text-left text-meta text-(--color-text-muted) first:border-t-0 last:border-b-0 hover:text-(--color-text) pointer-coarse:min-h-9"
           >
             {`Show ${n} unchanged ${n === 1 ? 'line' : 'lines'}`}
           </button>

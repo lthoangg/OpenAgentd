@@ -29,7 +29,6 @@ import type {
   WorkspaceGitHistoryResponse,
   WorkspaceCommitDiffResponse,
   AgentCommandResponse,
-  CodingWorkspaceFilesResponse,
   SessionPlanResponse,
   AgentChatResponse,
   DiscardWorkspaceFileResponse,
@@ -369,14 +368,6 @@ export async function createWorktree(options: {
   return res.json()
 }
 
-export async function listCodingWorkspaceFiles(
-  workspace: string,
-  signal?: AbortSignal,
-): Promise<CodingWorkspaceFilesResponse> {
-  const params = new URLSearchParams({ workspace })
-  return fetchJsonWithEtag(`${apiBaseUrl()}/agent/workspace/files/list?${params}`, 'listCodingWorkspaceFiles', signal)
-}
-
 export async function getCodingWorkspaceGitDiff(
   workspace: string,
   paths?: string[],
@@ -704,18 +695,6 @@ export async function answerQuestion(
   )
   if (!res.ok) await parseDetailOrThrow(res, 'answerQuestion')
   return res.json()
-}
-
-/** Build the URL for serving a raw file from a *coding* workspace (not a
- *  session workspace).  Hits ``GET /api/agent/workspace/files/read``.
- *
- *  Each segment is encoded individually so ``/`` separators survive and
- *  path-traversal sequences (``../``) are rejected by the server.
- */
-export function codingWorkspaceFileUrl(workspace: string, path: string, options?: { download?: boolean }): string {
-  const params = new URLSearchParams({ workspace, path })
-  if (options?.download) params.set('download', '1')
-  return withTokenParam(apiUrl(`/agent/workspace/files/read?${params}`))
 }
 
 /** The session's saved plan. A v2 backend has no such route: 404 is "no plan". */

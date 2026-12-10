@@ -139,6 +139,40 @@ export interface PluginBundle {
   contributes?: { commands: number; panels: number; settings: boolean }
 }
 
+/** A plugin in the marketplace, pinned to a commit and a fingerprint of its files. */
+export interface MarketplacePlugin {
+  /** The plugin's manifest name. */
+  id: string
+  name: string
+  description: string
+  category: string
+  author: string | null
+  homepage: string | null
+  /** The git URL it is fetched from. */
+  source: string
+  path: string | null
+  rev: string
+  sha256: string
+  installs: number | null
+  /** `agentd plugin add …` with both pins: what Add puts in a new session. */
+  install_command: string
+  /** A plugin of this name is in a plugin folder. */
+  installed: boolean
+}
+
+export interface PluginMarketplace {
+  /** `none`: no list (offline and never fetched, or the marketplace is off). */
+  source: 'cloud' | 'cache' | 'none'
+  plugins: MarketplacePlugin[]
+}
+
+/** The marketplace's plugins; `refresh` fetches the list now instead of within 15 minutes. */
+export async function getPluginMarketplace(refresh = false): Promise<PluginMarketplace> {
+  const res = await fetch(`${apiBaseUrl()}/plugins/marketplace${refresh ? '?refresh=1' : ''}`)
+  if (!res.ok) await parseDetailOrThrow(res, 'GET /plugins/marketplace')
+  return res.json()
+}
+
 export async function listPlugins(): Promise<PluginsResponse> {
   const res = await fetch(`${apiBaseUrl()}/plugins`)
   if (!res.ok) await parseDetailOrThrow(res, 'listPlugins')

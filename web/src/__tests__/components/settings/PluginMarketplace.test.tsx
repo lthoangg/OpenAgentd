@@ -1,0 +1,140 @@
+/**
+ * The plugin marketplace on Settings → Plugins: each plugin with who made it
+ * and how many installed it, Add for one not installed (a new session with
+ * the pinned install command typed in) and "Installed" for one that is, and
+ * a line for each state the list can be in.
+ */
+import '@testing-library/jest-dom'
+import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
+import { setupServer } from '@/__tests__/msw'
+
+mock.module('lucide-react', () => new Proxy({}, { get: () => () => null }))
+const draft = mock((_text: unknown) => {})
+mock.module('@/hooks/useDraftInNewChat', () => ({ useDraftInNewChat: () => draft }))
+
+import { installsLabel, PluginMarketplace } from '@/components/settings/PluginMarketplace'
+import { revealSetting } from '@/components/settings/settings-index'
+import type { MarketplacePlugin } from '@/api/client'
+
+const server = setupServer()
+let originalFetch: typeof fetch | undefined
+
+beforeEach(() => {
+  draft.mockClear()
+  server.listen({ onUnhandledFrame: 'error' })
+  originalFetch = globalThis.fetch
+  globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) =>
+    originalFetch!(typeof input === 'string' && input.startsWith('/') ? `http://localhost${input}` : input, init)) as typeof fetch
+})
+
+afterEach(() => {
+  cleanup()
+  server.resetHandlers()
+  server.close()
+  if (originalFetch) globalThis.fetch = originalFetch
+})
+
+const REV = '8ed688b10c0ed65d3d6126ceeafd77a5fb65b1a7'
+const SHA = 'a3f1c2d4e5b6978877665544332211ffeeddccbbaa99887766554433221100ff'
+
+const plugin = (over: Partial<MarketplacePlugin> & { id: string; name: string }): MarketplacePlugin => ({
+  description: `${over.name} for your sessions.`, category: 'dev', author: null, homepage: null,
+  source: 'https://github.com/openagentd/plugins.git', path: over.id, rev: REV, sha256: SHA, installs: null,
+  install_command: `agentd plugin add https://github.com/openagentd/plugins.git --path ${over.id} --rev ${REV} --sha256 ${SHA}`,
+  installed: false, ...over,
+})
+
+function serve(body: unknown, status = 200) {
+  server.use(http.get('http://localhost/api/plugins/marketplace', () => HttpResponse.json(body as object, { status })))
+}
+
+function renderCard() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return render(<QueryClientProvider client={client}><PluginMarketplace /></QueryClientProvider>)
+}
+
+describe('PluginMarketplace', () => {
+  it('shows who made each plugin and how many installed it', async () => {
+    serve({ source: 'cloud', plugins: [
+      plugin({ id: 'release-notes', name: 'Release notes', author: 'OpenAgentd', installs: 1234 }),
+      plugin({ id: 'lint-kit', name: 'Lint kit', source: 'https://gitlab.com/someone/lint-kit.git', installs: 1 }),
+      plugin({ id: 'local-kit', name: 'Local kit', source: 'file:///tmp/plugins', installs: 56 }),
+    ] })
+    renderCard()
+    const notes = await screen.findByRole('listitem', { name: 'Release notes' })
+    expect(notes).toHaveTextContent('Release notes for your sessions.')
+    expect(notes).toHaveTextContent('by OpenAgentd · 1.2k installs')
+    // No author: the host it comes from.
+    expect(screen.getByRole('listitem', { name: 'Lint kit' })).toHaveTextContent('from gitlab.com · 1 install')
+    // A source with no host (a local test repository) names no origin, rather than an empty one.
+    expect(within(screen.getByRole('listitem', { name: 'Local kit' })).getByText('56 installs')).toBeInTheDocument()
+  })
+
+  it('has the heading the settings search scrolls to', async () => {
+    serve({ source: 'cloud', plugins: [] })
+    renderCard()
+    await screen.findByText('No plugins in the marketplace yet.')
+    expect(revealSetting(document.body, 'Marketplace')).toBe(true)
+  })
+
+  it('Add opens a new session with the pinned install command typed in, not sent', async () => {
+    serve({ source: 'cloud', plugins: [plugin({ id: 'release-notes', name: 'Release notes' })] })
+    renderCard()
+    await userEvent.click(await screen.findByRole('button', { name: 'Add Release notes' }))
+    expect(draft).toHaveBeenCalledTimes(1)
+    expect(draft.mock.calls[0][0]).toBe(
+      `Install the "Release notes" plugin from the marketplace: agentd plugin add https://github.com/openagentd/plugins.git --path release-notes --rev ${REV} --sha256 ${SHA}`,
+    )
+  })
+
+  it('an installed plugin says so instead of Add', async () => {
+    serve({ source: 'cloud', plugins: [plugin({ id: 'review-kit', name: 'Review kit', installed: true })] })
+    renderCard()
+    const row = await screen.findByRole('listitem', { name: 'Review kit' })
+    expect(within(row).getByText('Installed')).toBeInTheDocument()
+    expect(within(row).queryByRole('button')).toBeNull()
+  })
+
+  it('shows four, then the rest on Show more', async () => {
+    serve({ source: 'cloud', plugins: ['a', 'b', 'c', 'd', 'e', 'f'].map((id) => plugin({ id: `p-${id}`, name: `Plugin ${id}` })) })
+    renderCard()
+    await screen.findByRole('listitem', { name: 'Plugin a' })
+    expect(screen.queryByRole('listitem', { name: 'Plugin e' })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Show 2 more' }))
+    expect(screen.getByRole('listitem', { name: 'Plugin f' })).toBeInTheDocument()
+  })
+
+  it('says when the list is empty, and when it could not be reached', async () => {
+    serve({ source: 'cloud', plugins: [] })
+    const { unmount } = renderCard()
+    expect(await screen.findByText('No plugins in the marketplace yet.')).toBeInTheDocument()
+    unmount()
+    serve({ source: 'none', plugins: [] })
+    renderCard()
+    expect(await screen.findByText("Couldn't reach the marketplace.")).toBeInTheDocument()
+    expect(screen.getByText('You can still ask an agent to install a plugin.')).toBeInTheDocument()
+  })
+
+  it('a failed load offers Retry, and an older server shows nothing', async () => {
+    serve({ detail: 'boom' }, 500)
+    const { unmount } = renderCard()
+    expect(await screen.findByText("Couldn't load the marketplace.")).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Retry/ })).toBeInTheDocument()
+    unmount()
+    serve({ detail: 'Not Found' }, 404)
+    const { container } = renderCard()
+    await waitFor(() => expect(container).toBeEmptyDOMElement())
+  })
+})
+
+describe('installsLabel', () => {
+  it('writes counts the short way', () => {
+    expect([1, 7, 999, 1000, 1234, 12_345, 1_250_000].map(installsLabel)).toEqual(
+      ['1 install', '7 installs', '999 installs', '1k installs', '1.2k installs', '12.3k installs', '1.3m installs'],
+    )
+  })
+})

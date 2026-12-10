@@ -56,6 +56,7 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   { section: 'skills', label: 'Skill instructions', keywords: ['skill.md', 'instruction pack', 'new skill', 'create skill'], anchor: 'Skills' },
   { section: 'connectors', label: 'Connector tools', keywords: ['mcp server', 'model context protocol', 'stdio', 'http', 'oauth', 'restart', 'new server', 'new connector', 'tool'], anchor: 'Connectors' },
   { section: 'plugins', label: 'Plugin folders', keywords: ['folder', 'bundle', 'skills', 'mcp servers', 'connectors', 'tools', 'permissions', 'enable', 'disable', 'reload', 'install', 'add plugin', 'agentd plugin add', 'commands', 'panels', 'plugin settings'] },
+  { section: 'plugins', label: 'Marketplace', keywords: ['marketplace', 'browse plugins', 'shared plugins', 'add plugin', 'install plugin', 'installs'] },
   { section: 'plugins', label: 'Single-file plugins', keywords: ['hooks', 'extensions', 'python', 'typescript', 'javascript', 'provider', 'legacy', 'migrate'] },
   { section: 'memory', label: 'Memory pages', keywords: ['wiki', 'knowledge base', 'markdown', 'notes', 'remember'], anchor: 'Memory' },
   // Sessions: titles, summaries, goals, history

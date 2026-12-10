@@ -1,11 +1,14 @@
 import '@testing-library/jest-dom'
 
-import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
+import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import type { PluginBundle, PluginsResponse } from '@/api/client'
+// The marketplace card fetches its own list and has its own tests (PluginMarketplace.test.tsx).
+mock.module('@/components/settings/PluginMarketplace', () => ({ PluginMarketplace: () => null }))
+
 import { PluginsSettingsPage, pluginNoticeText, pluginNoticeToast } from '@/components/settings/pages/settings.plugins'
 import { revealSetting, SETTINGS_INDEX } from '@/components/settings/settings-index'
 import { queryKeys } from '@/queries'
@@ -586,8 +589,9 @@ describe('PluginsSettingsPage — older servers and empty lists', () => {
   it('has a heading for each plugin entry of the settings search, so a result can scroll to it', () => {
     renderPage(WITH_BUNDLES)
     const entries = SETTINGS_INDEX.filter((entry) => entry.section === 'plugins')
-    expect(entries).toHaveLength(2)
-    for (const entry of entries) {
+    expect(entries.map((e) => e.label)).toEqual(['Plugin folders', 'Marketplace', 'Single-file plugins'])
+    // The marketplace's heading is its own card's (PluginMarketplace.test.tsx).
+    for (const entry of entries.filter((e) => e.label !== 'Marketplace')) {
       expect([entry.label, revealSetting(document.body, entry.anchor ?? entry.label)]).toEqual([entry.label, true])
     }
   })

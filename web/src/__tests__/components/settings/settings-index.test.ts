@@ -50,11 +50,11 @@ describe('searchSettings', () => {
     }
   })
 
-  it('scrolls to the page\'s own headings for the two plugin lists', () => {
+  it('scrolls to the page\'s own headings for the plugin lists and the marketplace', () => {
     const anchors = Object.fromEntries(
       searchSettings('plugins', SETTINGS_SECTIONS).flatMap((hit) => (hit.kind === 'setting' && hit.section === 'plugins' ? [[hit.label, hit.anchor]] : [])),
     )
-    expect(anchors).toEqual({ 'Plugin folders': 'Plugin folders', 'Single-file plugins': 'Single-file plugins' })
+    expect(anchors).toEqual({ 'Plugin folders': 'Plugin folders', Marketplace: 'Marketplace', 'Single-file plugins': 'Single-file plugins' })
   })
 
   it('finds every renamed page by the name it had', () => {

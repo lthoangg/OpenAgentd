@@ -1,10 +1,13 @@
 import '@testing-library/jest-dom'
 
-import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
+import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 
 import type { PluginBundle, PluginsResponse, PluginSettingsResponse } from '@/api/client'
+// The marketplace card fetches its own list and has its own tests (PluginMarketplace.test.tsx).
+mock.module('@/components/settings/PluginMarketplace', () => ({ PluginMarketplace: () => null }))
+
 import { PluginsSettingsPage } from '@/components/settings/pages/settings.plugins'
 import { queryKeys } from '@/queries'
 import { useToastStore } from '@/stores/useToastStore'

@@ -1,5 +1,5 @@
 /**
- * Ready-made connectors on Settings → Connectors: the signed gallery list,
+ * Ready-made connectors on Settings → Connectors: the marketplace's list,
  * minus the ones already added, under "Add a connector". It follows the
  * Models & keys pattern (DESIGN.md → Panels and management surfaces): a
  * filter, the first four, then "Show N more".

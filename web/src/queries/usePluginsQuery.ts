@@ -1,5 +1,7 @@
+import { useEffect } from 'react'
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import {
+  getPluginMarketplace,
   listPlugins,
   reloadPlugins,
   setPluginBundleEnabled,
@@ -104,4 +106,26 @@ export function useReloadPluginsMutation() {
       invalidateBundleContent(client)
     },
   })
+}
+
+/**
+ * The marketplace's plugins. The cached list shows at once; opening it also
+ * fetches the list now, as the connector gallery does.
+ */
+export function usePluginMarketplaceQuery() {
+  const client = useQueryClient()
+  const query = useQuery({
+    queryKey: queryKeys.pluginMarketplace(),
+    queryFn: () => getPluginMarketplace(false),
+    staleTime: 10_000,
+  })
+  useEffect(() => {
+    let live = true
+    getPluginMarketplace(true)
+      .then((m) => { if (live) client.setQueryData(queryKeys.pluginMarketplace(), m) })
+      // The list already shown stays; the next open tries again.
+      .catch(() => {})
+    return () => { live = false }
+  }, [client])
+  return query
 }

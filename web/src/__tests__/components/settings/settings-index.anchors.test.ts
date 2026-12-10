@@ -33,7 +33,7 @@ const PAGE_SOURCES: Record<TopLevelSection, readonly string[]> = {
   workspaces: [`${P}/settings.workspaces.tsx`],
   skills: [`${P}/settings.extensions.tsx`],
   connectors: [`${P}/settings.extensions.tsx`],
-  plugins: [`${P}/settings.plugins.tsx`],
+  plugins: [`${P}/settings.plugins.tsx`, 'components/settings/PluginMarketplace.tsx'],
 }
 
 const pageText = (section: keyof typeof PAGE_SOURCES) => PAGE_SOURCES[section].map((file) => readFileSync(join(SRC, file), 'utf8')).join('\n')

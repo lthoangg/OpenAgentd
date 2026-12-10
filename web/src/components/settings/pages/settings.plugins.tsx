@@ -1,7 +1,8 @@
 /**
  * /settings/plugins — what the plugin runtime loaded (v3 only).
  *
- * Two lists. Plugin folders (with a manifest) are managed here: each has a
+ * Two lists, then the marketplace (`PluginMarketplace`). Plugin folders
+ * (with a manifest) are managed here: each has a
  * switch and details that say what it adds, what will run on this machine and
  * what its code may do, and Reload rescans the plugin folders. Single-file
  * plugins stay read-only: they are files in the plugin folder, loaded once per
@@ -38,6 +39,7 @@ import { Switch } from '@/components/ui/switch'
 import { TERMS } from '@/components/ui/term'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { SettingsListSkeleton, SettingsLoadError, SettingsPage } from '@/components/settings/SettingsPage'
+import { PluginMarketplace } from '@/components/settings/PluginMarketplace'
 import { PluginSettingsForm } from '@/components/settings/PluginSettingsForm'
 import { PluginPanelView } from '@/components/plugins/PluginPanelView'
 import { usePluginContributionsQuery } from '@/queries/usePluginContributionsQuery'
@@ -505,6 +507,8 @@ export function PluginsSettingsPage() {
           )}
         </>
       )}
+
+      <PluginMarketplace />
     </SettingsPage>
   )
 }

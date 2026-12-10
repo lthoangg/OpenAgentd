@@ -13,6 +13,12 @@ canvas and a settings page. The journey uses the example plugin,
 - The palette command "Draft release notes": a toast, the panel, text in the
   composer (not sent).
 - Reload after an edit: the new panel title shows with no restart.
+- Marketplace (Settings → Plugins, under the folders): each plugin with "by
+  <author> · 1.2k installs", Add or a muted "Installed". Add closes Settings
+  and opens a new session whose composer holds `Install the "<name>" plugin
+  from the marketplace: agentd plugin add <source> --path <p> --rev <commit>
+  --sha256 <hash>`, not sent. A wrong fingerprint is refused with "do not
+  match --sha256; nothing was installed".
 
 ## How to get to it (user POV)
 
@@ -30,8 +36,23 @@ canvas and a settings page. The journey uses the example plugin,
 - The frame's text is read with `frameLocator('iframe[title="…"]')`.
 - Cross-checks: `GET /plugins/bundles/release-notes/settings` (no secret in
   it) and `GET /plugins/contributions` after the edit.
+- Marketplace: serve `{"version": 1, "plugins": [...]}` at `<base>/plugins`
+  on `127.0.0.1` and start with
+  `DRIVE_SERVER_ENV="OPENAGENTD_MARKETPLACE_URL=<base>"`. Debug builds take a
+  `file:///…` git repository as an entry's `source`; `agentd plugin check`
+  prints the `sha256` to list. The stub installs with a second line
+  `drive:shell agentd plugin add … --yes`. Cross-check
+  `GET /plugins/marketplace` (`installed`) and the list server's log for one
+  `POST <base>/plugins/<name>/installs`.
 
 ## Gotchas
 
 - Both widths share one server: a run that renames the panel must not leave it
   renamed for the next width, hence the copy at every start.
+- The agent's shell gets none of the server's `OPENAGENTD_*` settings, by
+  design. A debug `agentd` with no folder settings, run inside the demo
+  repository, takes it for a development checkout and installs under
+  `code/demo/.openagentd/dev/`, and counts the install at the default
+  marketplace. Put a `<sandbox>/bin/agentd` wrapper first on PATH that
+  exports `OPENAGENTD_ENV=production`, the sandbox's `OPENAGENTD_*_DIR`
+  folders and `OPENAGENTD_MARKETPLACE_URL`, then runs the built binary.

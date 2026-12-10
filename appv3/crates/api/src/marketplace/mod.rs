@@ -1,4 +1,4 @@
-//! The marketplace on openagentd.dev: the lists of ready-made connectors and
+//! The marketplace at marketplace.openagentd.dev: the lists of ready-made connectors and
 //! plugins, built from the public `openagentd/plugins` repository, so a new
 //! entry reaches every install without an update.
 //!
@@ -29,7 +29,7 @@ use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
-pub const DEFAULT_BASE: &str = "https://openagentd.dev/api/marketplace/v1";
+pub const DEFAULT_BASE: &str = "https://marketplace.openagentd.dev/api/v1";
 /// How long a fetched list is used before the next open fetches again.
 const FRESH_FOR: Duration = Duration::from_secs(15 * 60);
 const FETCH_TIMEOUT: Duration = Duration::from_secs(5);

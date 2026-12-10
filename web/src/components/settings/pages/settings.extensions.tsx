@@ -8,7 +8,6 @@
  * session with the error for the agent to sort out.
  */
 import type { ReactNode } from 'react'
-import { useNavigate } from '@tanstack/react-router'
 import { Plug, Sparkles, type LucideIcon } from 'lucide-react'
 
 import type { ServerStatus } from '@/api/client'
@@ -20,17 +19,14 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { ErrorDetails } from '@/components/ui/error-details'
 import { PanelLinkRow } from '@/components/ui/link-row'
 import { SectionCard } from '@/components/ui/section-card'
-import { startNewSession } from '@/lib/new-session'
+import { useDraftInNewChat } from '@/hooks/useDraftInNewChat'
 import { useMcpServersQuery, useSkillFilesQuery } from '@/queries'
-import { useChatWorkspace } from '@/queries/useChatWorkspace'
 import { useUpdateMcpServerMutation } from '@/queries/useMcpQuery'
 import { Switch } from '@/components/ui/switch'
 import { useToastStore } from '@/stores/useToastStore'
 import { errorMessage } from '@/utils/errors'
 import { useAgentStore } from '@/stores/useAgentStore'
-import { useSettingsStore, type SettingsSection } from '@/stores/useSettingsStore'
-import { useUIStore } from '@/stores/useUIStore'
-import { loadLastWorkspace } from '@/utils/workspace'
+import type { SettingsSection } from '@/stores/useSettingsStore'
 import { plural } from '@/lib/plural'
 import { TEXT } from '@/components/settings/tokens'
 import { cn } from '@/lib/utils'
@@ -100,26 +96,12 @@ function connectorDetail(srv: ServerStatus): { detail: string; failure?: string 
   }
 }
 
-/**
- * Fix: a new session whose composer holds what failed, for the agent to sort
- * out. The user still presses Send. In the last workspace, else Chat.
- */
+/** Fix: a new session whose composer holds what failed, for the agent to sort out. */
 function useFixInChat() {
-  const navigate = useNavigate()
-  const chat = useChatWorkspace()
-  return (row: ExtensionRow) => {
-    const text = row.kind === 'connectors'
-      ? `The connector ${row.title} couldn't start: ${row.failure}. Find out why and fix it.`
-      : `The skill ${row.title} can't be read: ${row.failure}. Find out why and fix it.`
-    useSettingsStore.getState().closeSettings()
-    const workspace = loadLastWorkspace()?.path ?? chat?.path ?? null
-    if (!workspace) {
-      void navigate({ to: '/' })
-      return
-    }
-    useUIStore.getState().requestComposerPrefill(workspace, text)
-    startNewSession({ navigate, workspace })
-  }
+  const draft = useDraftInNewChat()
+  return (row: ExtensionRow) => draft(row.kind === 'connectors'
+    ? `The connector ${row.title} couldn't start: ${row.failure}. Find out why and fix it.`
+    : `The skill ${row.title} can't be read: ${row.failure}. Find out why and fix it.`)
 }
 
 export function ExtensionsSettingsPage({

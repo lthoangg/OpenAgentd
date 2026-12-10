@@ -598,7 +598,7 @@
           },
           "text": {
             "default": null,
-            "description": "[save] The line(s) to add, as Markdown bullets ('- Use Bun, not npm.'). [forget] A fragment of the line to remove.",
+            "description": "[save] The line(s) to add, as Markdown bullets ('- Prefer tabs over spaces.'). [forget] A fragment of the line to remove.",
             "type": "string"
           },
           "replaces": {

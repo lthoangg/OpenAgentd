@@ -19,6 +19,7 @@ pub mod manager;
 pub mod mcp_apps;
 pub mod memory_note;
 pub mod notification;
+pub mod permissions;
 pub mod plan;
 pub mod plugins;
 pub mod prompts;

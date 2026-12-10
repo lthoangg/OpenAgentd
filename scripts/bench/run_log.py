@@ -2,7 +2,9 @@
 
 The log holds one ``{"event": ..., "data": ...}`` object per line. Each
 ``usage`` event reports one model call (the lead's or a subagent's), so the
-run's totals are their sums.
+run's totals are their sums. A turn of more than one call ends with one more
+``usage`` event, marked ``metadata.turn_total``, that repeats their sum; it
+is skipped.
 """
 
 from __future__ import annotations
@@ -27,6 +29,8 @@ def summarize(path: Path) -> dict:
         if not isinstance(data, dict):
             continue
         if record.get("event") == "usage":
+            if (data.get("metadata") or {}).get("turn_total"):
+                continue
             totals["model_calls"] += 1
             totals["input_tokens"] += data.get("prompt_tokens") or 0
             totals["cached_tokens"] += data.get("cached_tokens") or 0

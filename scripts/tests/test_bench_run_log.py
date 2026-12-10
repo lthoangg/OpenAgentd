@@ -46,6 +46,14 @@ def test_cost_stays_unknown_without_an_estimate(tmp_path: Path) -> None:
     assert run_log.summarize(_log(tmp_path, [_usage(10, 5, None, None)]))["cost_usd"] is None
 
 
+def test_the_turn_total_is_not_counted_again(tmp_path: Path) -> None:
+    total = _usage(3000, 120, 800, None)
+    total["data"]["metadata"] = {"turn_total": True, "agent": "code", "models": ["m"]}
+    path = _log(tmp_path, [_usage(1000, 50, 800, 0.01), _usage(2000, 70, None, 0.02), total])
+    totals = run_log.summarize(path)
+    assert (totals["input_tokens"], totals["output_tokens"], totals["model_calls"]) == (3000, 120, 2)
+
+
 def test_the_last_error_is_kept_and_other_lines_are_skipped(tmp_path: Path) -> None:
     path = _log(
         tmp_path,

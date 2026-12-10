@@ -548,13 +548,13 @@ describe('Sidebar workspace trust flow', () => {
 
       fireEvent.click(await screen.findByLabelText('Actions for notes'))
       let menu = screen.getByRole('menu', { name: 'Actions for notes' })
-      expect(rows(menu)).toEqual(['New session', '|', 'Copy path', '|', 'Hide from sidebar'])
+      expect(rows(menu)).toEqual(['New session', '|', 'Change folder…', 'Copy path', '|', 'Hide from sidebar'])
       fireEvent.keyDown(menu, { key: 'Escape' })
 
       // A repository keeps its worktree entry; still no Groups block.
       fireEvent.click(await screen.findByLabelText('Actions for project'))
       menu = screen.getByRole('menu', { name: 'Actions for project' })
-      expect(rows(menu)).toEqual(['New session', '|', 'Copy path', 'Create worktree…', '|', 'Hide from sidebar'])
+      expect(rows(menu)).toEqual(['New session', '|', 'Change folder…', 'Copy path', 'Create worktree…', '|', 'Hide from sidebar'])
     })
 
     it('shows the Groups block in a workspace menu once a group exists', async () => {
@@ -587,9 +587,9 @@ describe('Sidebar workspace trust flow', () => {
       // ⌘N starts a session in the workspace on screen, which is this one.
       expect(newSession.querySelector('kbd')?.textContent).toBe('⌘N')
       expect(newSession.getAttribute('aria-keyshortcuts')).toBe('Meta+N')
-      // Entries are grouped by separators: New session · Copy path, Create worktree · Groups · Hide.
+      // Entries are grouped by separators: New session · Change folder, Copy path, Create worktree · Groups · Hide.
       const kinds = Array.from(menu.children).map((el) => (el.getAttribute('role') === 'separator' ? '|' : el.textContent?.replace(/⌘N$/, '')))
-      expect(kinds.slice(0, 5)).toEqual(['New session', '|', 'Copy path', 'Create worktree…', '|'])
+      expect(kinds.slice(0, 6)).toEqual(['New session', '|', 'Change folder…', 'Copy path', 'Create worktree…', '|'])
       expect(kinds.at(-2)).toBe('|')
       expect(kinds.at(-1)).toBe('Hide from sidebar')
       fireEvent.keyDown(menu, { key: 'Escape' })

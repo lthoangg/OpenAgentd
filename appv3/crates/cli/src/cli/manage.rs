@@ -1,5 +1,6 @@
 //! The arguments of the commands that manage an install from a terminal:
-//! `sessions`, `models`, `config`, `mcp`, `schedule` and `completions`.
+//! `sessions`, `models`, `config`, `mcp`, `schedule`, `workspace` and
+//! `completions`.
 
 use clap::{Args, Subcommand, ValueEnum};
 use std::path::PathBuf;
@@ -195,6 +196,33 @@ pub struct CompletionsArgs {
     pub shell: clap_complete::Shell,
 }
 
+#[derive(Debug, Subcommand)]
+pub enum WorkspaceCmd {
+    /// Show the sidebar's workspaces
+    #[command(visible_alias = "ls")]
+    List {
+        /// Print them as JSON
+        #[arg(long)]
+        json: bool,
+    },
+    /// Add a folder to the sidebar, or show a hidden one again
+    Add { path: PathBuf },
+    /// Hide a workspace from the sidebar; its sessions and files stay
+    Hide { path: PathBuf },
+    /// Point a workspace at another folder (after a rename, move or copy),
+    /// keeping its sessions, worktrees, automations and groups. The old
+    /// folder, if it is still there, is left as it is
+    Relocate {
+        /// The workspace's current path
+        from: PathBuf,
+        /// The folder it should use now (must exist)
+        to: PathBuf,
+        /// Move without asking
+        #[arg(short, long)]
+        yes: bool,
+    },
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -254,5 +282,15 @@ mod tests {
         assert!(matches!(parse(&["config", "edit", "mcp"]).unwrap(), Some(Command::Config(ConfigCmd::Edit { file: ConfigFile::Mcp }))));
         assert!(matches!(parse(&["completions", "zsh"]).unwrap(), Some(Command::Completions(_))));
         assert_eq!(kind(&["completions", "tcsh"]), ErrorKind::InvalidValue);
+    }
+
+    #[test]
+    fn workspace_commands() {
+        assert!(matches!(parse(&["workspace", "ls", "--json"]).unwrap(), Some(Command::Workspace(WorkspaceCmd::List { json: true }))));
+        assert!(matches!(parse(&["workspaces", "add", "."]).unwrap(), Some(Command::Workspace(WorkspaceCmd::Add { .. }))));
+        assert!(matches!(parse(&["workspace", "hide", "/x"]).unwrap(), Some(Command::Workspace(WorkspaceCmd::Hide { .. }))));
+        let Some(Command::Workspace(WorkspaceCmd::Relocate { from, to, yes })) = parse(&["workspace", "relocate", "/a/agentd", "../openagentd", "-y"]).unwrap() else { panic!("not relocate") };
+        assert_eq!((from.as_path(), to.as_path(), yes), (std::path::Path::new("/a/agentd"), std::path::Path::new("../openagentd"), true));
+        assert_eq!(kind(&["workspace", "relocate", "/a"]), ErrorKind::MissingRequiredArgument);
     }
 }

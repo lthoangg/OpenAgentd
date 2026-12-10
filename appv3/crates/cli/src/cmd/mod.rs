@@ -15,3 +15,4 @@ pub mod server;
 pub mod sessions;
 pub mod transfer;
 pub mod upgrade;
+pub mod workspace;

@@ -15,7 +15,7 @@ pub mod manage;
 const GROUPS: &[(&str, &[&str])] = &[
     ("Server", &["server"]),
     ("Agents", &["run", "sessions", "models", "auth", "credentials"]),
-    ("Setup", &["doctor", "config", "mcp", "schedule", "plugin", "lsp", "remote", "transfer"]),
+    ("Setup", &["doctor", "config", "mcp", "schedule", "workspace", "plugin", "lsp", "remote", "transfer"]),
     ("Maintenance", &["cleanup", "upgrade", "completions"]),
 ];
 
@@ -110,6 +110,9 @@ pub enum Command {
     /// List, pause, resume, run, and delete scheduled tasks (needs the server)
     #[command(subcommand, name = "schedule", alias = "schedules")]
     Schedule(manage::ScheduleCmd),
+    /// List, add, hide, and relocate the sidebar's workspaces (needs the server)
+    #[command(subcommand, name = "workspace", alias = "workspaces")]
+    Workspace(manage::WorkspaceCmd),
     /// Print a shell completion script
     Completions(manage::CompletionsArgs),
     /// Remove old sessions and generated files (dry run by default)

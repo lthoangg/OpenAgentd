@@ -37,6 +37,7 @@ fn dispatch(command: Command) -> anyhow::Result<ExitCode> {
         Command::Config(c) => cmd::config::config(&c),
         Command::Mcp(m) => cmd::mcp::mcp(&m),
         Command::Schedule(s) => cmd::schedule::schedule_cmd(&s),
+        Command::Workspace(w) => cmd::workspace::workspace_cmd(&w),
         Command::Completions(a) => {
             clap_complete::generate(a.shell, &mut cli::command(), "agentd", &mut std::io::stdout());
             Ok(ExitCode::SUCCESS)

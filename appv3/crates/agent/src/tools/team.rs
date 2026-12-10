@@ -4,7 +4,8 @@
 //! a fork also starts with this conversation. Every delegated session is an
 //! ordinary session whose sender is its parent; what it still owes back is
 //! its link (`crate::delegation`). Also proposes a repository's workspace
-//! groups for the user to confirm (`crate::workspace_groups`).
+//! groups (`crate::workspace_groups`) and adding, hiding or relocating a
+//! workspace (`crate::workspace_changes`), for the user to confirm.
 
 use super::invalid_args;
 use crate::delegation::{self, state::DelegationState};
@@ -31,6 +32,16 @@ pub enum Action {
     Stop,
     List,
     SetGroups,
+    AddWorkspace,
+    HideWorkspace,
+    RelocateWorkspace,
+}
+
+impl Action {
+    /// Actions that name the workspace they change, which may be this one.
+    fn changes_workspaces(self) -> bool {
+        matches!(self, Action::SetGroups | Action::AddWorkspace | Action::HideWorkspace | Action::RelocateWorkspace)
+    }
 }
 
 /// A validated `team` call.
@@ -41,6 +52,8 @@ pub struct Call {
     pub target: Option<String>,
     pub workspace: Option<String>,
     pub worktree: Option<String>,
+    /// [relocate_workspace] The folder the workspace uses from now on.
+    pub folder: Option<String>,
     pub reply: bool,
     /// `None`: a fork in this checkout, a fresh copy elsewhere.
     pub fork: Option<bool>,
@@ -74,8 +87,13 @@ pub fn parse(args: &Value) -> Result<Call, Vec<String>> {
         Some("stop") => Action::Stop,
         Some("list") => Action::List,
         Some("set_groups") => Action::SetGroups,
+        Some("add_workspace") => Action::AddWorkspace,
+        Some("hide_workspace") => Action::HideWorkspace,
+        Some("relocate_workspace") => Action::RelocateWorkspace,
         Some(other) => {
-            errs.push(format!("action: Input should be 'send', 'interrupt', 'stop', 'list' or 'set_groups'; got '{other}'"));
+            errs.push(format!(
+                "action: Input should be 'send', 'interrupt', 'stop', 'list', 'set_groups', 'add_workspace', 'hide_workspace' or 'relocate_workspace'; got '{other}'"
+            ));
             Action::Send
         }
     };
@@ -99,6 +117,7 @@ pub fn parse(args: &Value) -> Result<Call, Vec<String>> {
         target: opt_str(&mut errs, &o, &["target", "session_id", "member_id", "to"]),
         workspace: opt_str(&mut errs, &o, &["workspace"]),
         worktree: opt_str(&mut errs, &o, &["worktree"]),
+        folder: opt_str(&mut errs, &o, &["folder"]),
         reply,
         fork,
     };
@@ -107,6 +126,12 @@ pub fn parse(args: &Value) -> Result<Call, Vec<String>> {
     }
     if matches!(action, Action::Interrupt | Action::Stop) && call.target.is_none() && errs.is_empty() {
         errs.push("target: Field required for this action (a handle such as 'agent#1', or a session id)".into());
+    }
+    if matches!(action, Action::AddWorkspace | Action::HideWorkspace | Action::RelocateWorkspace) && call.workspace.is_none() && errs.is_empty() {
+        errs.push("workspace: Field required for this action (a workspace's name or absolute path; for add_workspace, the folder)".into());
+    }
+    if action == Action::RelocateWorkspace && call.folder.is_none() && errs.is_empty() {
+        errs.push("folder: Field required: the absolute path of the folder the workspace uses from now on".into());
     }
     if errs.is_empty() {
         Ok(call)
@@ -269,12 +294,28 @@ impl Tool for TeamTool {
     async fn run(&self, ctx: &ToolContext, args: Value) -> ToolResult {
         let mut call = parse(&args).map_err(|errs| invalid_args("team", &errs))?;
         let current = ctx.workspace.clone().unwrap_or_default();
-        // set_groups names the repository to group, which may be this one.
-        if call.action != Some(Action::SetGroups) {
+        // Workspace changes name the workspace to change, which may be this one.
+        if !call.action.is_some_and(Action::changes_workspaces) {
             self.drop_fields_naming_here(&mut call, &current).await;
         }
         let err = |e: String| Ok(ToolOutput::text(format!("Error: {e}")));
         match call.action.unwrap_or(Action::Send) {
+            Action::AddWorkspace => match crate::workspace_changes::propose_add(&self.pool, call.workspace.as_deref().unwrap_or_default()).await {
+                Err(e) => err(e),
+                Ok(None) => Ok(ToolOutput::text("No change: that folder is already a workspace in the sidebar.")),
+                Ok(Some(p)) => crate::confirm::ask(ctx, Some(&self.pool), "team", p).await,
+            },
+            Action::HideWorkspace => match crate::workspace_changes::propose_hide(&self.pool, call.workspace.as_deref().unwrap_or_default()).await {
+                Err(e) => err(e),
+                Ok(p) => crate::confirm::ask(ctx, Some(&self.pool), "team", p).await,
+            },
+            Action::RelocateWorkspace => {
+                let (ws, folder) = (call.workspace.as_deref().unwrap_or_default(), call.folder.as_deref().unwrap_or_default());
+                match crate::workspace_changes::propose_relocate(&self.pool, &current, ws, folder).await {
+                    Err(e) => err(e),
+                    Ok(p) => crate::confirm::ask(ctx, Some(&self.pool), "team", p).await,
+                }
+            }
             Action::SetGroups => {
                 let o = args.as_object().cloned().unwrap_or_default();
                 let join = crate::workspace_groups::parse_group_names("join", o.get("join")).map_err(|e| invalid_args("team", &[e]))?;

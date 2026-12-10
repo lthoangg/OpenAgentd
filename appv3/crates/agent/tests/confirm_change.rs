@@ -1,5 +1,6 @@
 //! Changes the user confirms on a card (`appv3_agent::confirm`), end to end
-//! through `team(action='set_groups')`: the call pauses the turn, only
+//! through `team(action='set_groups')` and the workspace actions
+//! (`add_workspace`, `relocate_workspace`, `hide_workspace`): the call pauses the turn, only
 //! **Apply** changes anything, it applies once, and it re-checks the state
 //! it was proposed against.
 
@@ -323,7 +324,7 @@ async fn unregistered_and_chat_workspaces_are_refused() {
 
     let unregistered: PathBuf = root.join("refused").join("elsewhere");
     let t = text(&tool, &code, json!({"action": "set_groups", "workspace": unregistered.display().to_string(), "join": ["acme"]})).await;
-    assert!(t.contains("is not a workspace registered in OpenAgentd") && t.contains("paths are not registered from chat"), "{t}");
+    assert!(t.contains("is not a workspace registered in OpenAgentd") && t.contains("team(action='add_workspace'"), "{t}");
     let chat = appv3_core::settings::settings().chat_workspace_root().display().to_string();
     let t = text(&tool, &code, json!({"action": "set_groups", "workspace": chat, "join": ["acme"]})).await;
     assert!(t.contains("Chat is in no group"), "{t}");
@@ -336,4 +337,92 @@ async fn unregistered_and_chat_workspaces_are_refused() {
     assert!(appv3_db::get_pending_question(&pool, &sid.to_string()).await.unwrap().is_none(), "no card for a refused change");
 
     assert!(groups_of(&pool, &r.api).await.is_empty());
+}
+
+async fn visible(pool: &appv3_db::DbPool, path: &str) -> bool {
+    appv3_db::list_visible_coding_workspaces(pool).await.unwrap().iter().any(|r| r.path == path)
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn workspaces_are_added_relocated_and_hidden_on_apply() {
+    let base = root().join("ws-changes");
+    let renamed = base.join("web-renamed");
+    let extra = base.join("docs");
+    std::fs::create_dir_all(&renamed).unwrap();
+    std::fs::create_dir_all(&extra).unwrap();
+    let (renamed, extra) = (appv3_db::resolve_path(&renamed.display().to_string()), appv3_db::resolve_path(&extra.display().to_string()));
+    let call = |id: &str, args: Value| MockProvider::tool_call(id, "team", &args.to_string());
+    let h = harness(
+        "ws-changes",
+        vec![
+            call("c1", json!({"action": "add_workspace", "workspace": extra})),
+            call("c2", json!({"action": "relocate_workspace", "workspace": "web", "folder": renamed})),
+            call("c3", json!({"action": "hide_workspace", "workspace": "web-renamed"})),
+            MockProvider::text("Done."),
+        ],
+    )
+    .await;
+    let web = h.repos.web.clone();
+    h.send("Add docs, then move web to web-renamed, then hide it.").await;
+
+    let row = h.card().await;
+    assert_eq!(row.questions()[0]["question"].as_str().unwrap(), format!("Add **docs** (`{extra}`) to the sidebar."));
+    assert!(!visible(&h.pool, &extra).await, "nothing changes before Apply");
+    let text = h.answer(&row, "Apply").await.unwrap();
+    assert!(text.ends_with(&format!("'docs' ({extra}) is in the sidebar.")), "{text}");
+    assert!(visible(&h.pool, &extra).await);
+    h.session.resume_after_question_answer().await;
+    h.settle().await;
+
+    let row = h.card().await;
+    let q = row.questions()[0]["question"].as_str().unwrap().to_string();
+    assert!(q.starts_with(&format!("Move the workspace **web** from `{web}` to `{renamed}`, with its 0 sessions, groups `acme`.")), "{q}");
+    assert!(q.ends_with(&format!("`{web}` stays on disk as it is.")), "the old folder is still there: {q}");
+    let text = h.answer(&row, "Apply").await.unwrap();
+    assert!(text.contains(&format!("now uses {renamed} (named 'web-renamed')")), "{text}");
+    assert!(!visible(&h.pool, &web).await && visible(&h.pool, &renamed).await);
+    assert_eq!(groups_of(&h.pool, &renamed).await, vec!["acme"], "groups follow");
+    assert!(Path::new(&web).is_dir(), "the old folder is left as it is");
+    h.session.resume_after_question_answer().await;
+    h.settle().await;
+
+    let row = h.card().await;
+    assert!(row.questions()[0]["question"].as_str().unwrap().starts_with("Hide **web-renamed**"));
+    let text = h.answer(&row, "Apply").await.unwrap();
+    assert!(text.ends_with("'web-renamed' is hidden from the sidebar; its sessions stay."), "{text}");
+    assert!(!visible(&h.pool, &renamed).await);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn workspace_changes_refuse_what_cannot_apply() {
+    let root = root();
+    let pool = appv3_db::create_pool(root.join("ws-refused.db")).await.unwrap();
+    let r = repos(&pool, "ws-refused").await;
+    let sid = uuid::Uuid::now_v7();
+    appv3_db::create_session(&pool, appv3_db::NewSession { id: Some(sid), workspace: r.api.clone(), ..Default::default() }).await.unwrap();
+    let tool = TeamTool::new(sid.to_string(), pool.clone());
+    let in_api = ctx(&r.api, &sid.to_string());
+    let in_wt = ctx(&r.api_wt, &sid.to_string());
+    let gone = root.join("ws-refused").join("nowhere").display().to_string();
+
+    let t = text(&tool, &in_api, json!({"action": "relocate_workspace", "workspace": "api", "folder": r.web})).await;
+    assert!(t.contains("This session runs in 'api', so it cannot relocate it"), "{t}");
+    let t = text(&tool, &in_wt, json!({"action": "relocate_workspace", "workspace": "api", "folder": r.web})).await;
+    assert!(t.contains("This session runs in 'api'"), "from its worktree too: {t}");
+    let t = text(&tool, &in_api, json!({"action": "relocate_workspace", "workspace": "api-wt", "folder": r.web})).await;
+    assert!(t.contains("is a worktree of") && t.contains("relocate that repository instead"), "{t}");
+    let t = text(&tool, &in_api, json!({"action": "relocate_workspace", "workspace": "web", "folder": gone})).await;
+    assert!(t.contains("Error: ") && !t.contains("suspended"), "a missing folder opens no card: {t}");
+    let t = text(&tool, &in_api, json!({"action": "relocate_workspace", "workspace": "web"})).await;
+    assert!(t.contains("folder: Field required"), "{t}");
+    let chat = appv3_core::settings::settings().chat_workspace_root().display().to_string();
+    let t = text(&tool, &in_api, json!({"action": "add_workspace", "workspace": chat})).await;
+    assert!(t.contains("Chat is always in the sidebar"), "{t}");
+    let t = text(&tool, &in_api, json!({"action": "add_workspace", "workspace": r.web})).await;
+    assert!(t.contains("No change: that folder is already a workspace"), "{t}");
+    let t = text(&tool, &in_api, json!({"action": "add_workspace", "workspace": gone})).await;
+    assert!(t.contains("Error: ") && !t.contains("suspended"), "{t}");
+    let t = text(&tool, &in_api, json!({"action": "hide_workspace", "workspace": "Chat"})).await;
+    assert!(t.contains("Chat cannot be hidden"), "{t}");
+    assert!(appv3_db::get_pending_question(&pool, &sid.to_string()).await.unwrap().is_none(), "no card for a refused change");
 }

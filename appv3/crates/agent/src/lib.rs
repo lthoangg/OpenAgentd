@@ -46,6 +46,7 @@ pub mod tool_registry;
 pub mod tools;
 pub mod turn_files;
 pub mod util;
+pub mod workspace_changes;
 pub mod workspace_groups;
 pub mod workspace_messages;
 pub mod workspace_note;

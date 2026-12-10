@@ -473,10 +473,13 @@
               "interrupt",
               "stop",
               "list",
-              "set_groups"
+              "set_groups",
+              "add_workspace",
+              "hide_workspace",
+              "relocate_workspace"
             ],
             "default": "send",
-            "description": "'send' (default): start an agent, or message one with target. 'interrupt' replaces its current step with message. 'stop' ends its work without a report; a later message resumes it. 'list' shows yours with their status and the workspaces you can reach (with workspace, that workspace's recent sessions). 'set_groups', when the user asks to group repositories, proposes one repository's groups; the user applies it on a card."
+            "description": "'send' (default): start an agent, or message one with target. 'interrupt' replaces its current step with message. 'stop' ends its work without a report; a later message resumes it. 'list' shows yours with their status and the workspaces you can reach (with workspace, that workspace's recent sessions). 'set_groups', when the user asks to group repositories, proposes one repository's groups. When the user asks, 'add_workspace' and 'hide_workspace' propose showing or hiding a workspace in the sidebar, and 'relocate_workspace' proposes pointing one at another folder (after a rename or move), keeping its sessions. The user applies each on a card."
           },
           "message": {
             "type": "string",
@@ -496,7 +499,12 @@
           "workspace": {
             "type": "string",
             "default": null,
-            "description": "[new agent] Another workspace's name or absolute path (it must share a group with this one, or be Chat); default this one. [list] That workspace's recent sessions. [set_groups] The repository to group."
+            "description": "[new agent] Another workspace's name or absolute path (it must share a group with this one, or be Chat); default this one. [list] That workspace's recent sessions. [set_groups] The repository to group. [add_workspace] The folder's absolute path. [hide_workspace, relocate_workspace] The workspace to change."
+          },
+          "folder": {
+            "type": "string",
+            "default": null,
+            "description": "[relocate_workspace] Absolute path of the folder it uses from now on; it must exist."
           },
           "worktree": {
             "type": "string",

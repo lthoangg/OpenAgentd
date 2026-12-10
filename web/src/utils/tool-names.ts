@@ -11,12 +11,13 @@ export function isPlanSubmission(name: string | undefined, args: string | undefi
 /** Actions that change OpenAgentd's setup, per tool (``appv3_agent::confirm::opens``). */
 const CONFIRMING_ACTIONS: Record<string, readonly string[]> = {
   mcp: ['save', 'remove'],
-  team: ['set_groups'],
+  team: ['set_groups', 'add_workspace', 'hide_workspace', 'relocate_workspace'],
 }
 
 /**
  * Whether a tool call asks the user to confirm a change on a card (an MCP
- * server, a repository's workspace groups: ``team`` with ``set_groups``) instead of applying it. Only the
+ * server, a repository's workspace groups or the sidebar's workspaces:
+ * ``team`` with ``set_groups`` or a ``*_workspace`` action) instead of applying it. Only the
  * top-level ``action`` counts; arguments still streaming count once it has
  * arrived.
  */

@@ -34,6 +34,9 @@ describe('opensConfirmation', () => {
     expect(opensConfirmation('mcp', '{"action": "save", "server": "x"}')).toBe(true)
     expect(opensConfirmation('mcp', '{"action":"remove"}')).toBe(true)
     expect(opensConfirmation('team', '{"action": "set_groups"}')).toBe(true)
+    expect(opensConfirmation('team', '{"action": "relocate_workspace"}')).toBe(true)
+    expect(opensConfirmation('team', '{"action": "add_workspace"}')).toBe(true)
+    expect(opensConfirmation('team', '{"action": "hide_workspace"}')).toBe(true)
     expect(opensConfirmation('mcp', '{"action": "save", "server": "exc')).toBe(true)
   })
 

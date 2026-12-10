@@ -45,6 +45,13 @@ const HIDE_ARGS_TOOLS = new Set([
   'skill',
 ])
 
+/** ``team`` actions that change the sidebar's workspaces, as the header words them. */
+const TEAM_WORKSPACE_VERBS: Partial<Record<string, string>> = {
+  add_workspace: 'add workspace',
+  hide_workspace: 'hide workspace',
+  relocate_workspace: 'relocate',
+}
+
 /**
  * The row's target after the tool name. Worded to read the same while the
  * call runs and after it finishes (`list`, `add "Add tests"`, a path, a
@@ -229,6 +236,23 @@ function getToolDisplayInternal(name: string, parsed: Record<string, unknown>): 
     const message = str(parsed, 'message')
     const workspace = str(parsed, 'workspace')
     const workspaceLabel = workspace ? trunc(pathBasename(workspace) || workspace) : null
+    // Sidebar changes the user confirms: the workspace, and for a relocate
+    // the folder it moves to.
+    const workspaceVerb = TEAM_WORKSPACE_VERBS[action]
+    if (workspaceVerb) {
+      const folder = str(parsed, 'folder')
+      const folderLabel = folder ? trunc(pathBasename(folder) || folder) : null
+      const header = (
+        <>
+          {workspaceVerb}
+          {workspaceLabel && <> <Arg>{workspaceLabel}</Arg></>}
+          {folderLabel && <> → <Arg>{folderLabel}</Arg></>}
+        </>
+      )
+      const headerTitle = [workspaceVerb, workspaceLabel, folderLabel && `→ ${folderLabel}`].filter(Boolean).join(' ')
+      const paths = Object.fromEntries(Object.entries({ workspace, folder }).filter(([, v]) => v))
+      return { header, headerTitle, formattedArgs: Object.keys(paths).length > 0 ? JSON.stringify(paths, null, 2) : null }
+    }
     const worktree = str(parsed, 'worktree')
     const checkout = worktree ? (worktree.toLowerCase() === 'main' ? 'main workspace' : `worktree ${trunc(worktree)}`) : null
     const where = [workspaceLabel && `in ${workspaceLabel}`, checkout].filter(Boolean).join(' · ')

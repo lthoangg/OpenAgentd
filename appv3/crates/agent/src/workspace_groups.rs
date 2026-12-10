@@ -20,12 +20,11 @@ fn looks_like_path(q: &str) -> bool {
     q.starts_with('~') || q.contains('/') || q.contains('\\') || std::path::Path::new(q).is_absolute()
 }
 
-/// The repository `query` (a workspace name or path) names, among every
-/// registered workspace. A worktree resolves to its repository.
-pub fn resolve_repo(targets: &[Target], query: &str) -> Result<Target, String> {
+/// The registered workspace `query` (a workspace name or path) names.
+pub fn find_workspace<'a>(targets: &'a [Target], query: &str) -> Result<&'a Target, String> {
     let q = query.trim();
     if q.is_empty() {
-        return Err("workspace is required for team(action='set_groups').".into());
+        return Err("workspace is required: a workspace's name or path.".into());
     }
     let found: Vec<&Target> = if looks_like_path(q) {
         let resolved = db::resolve_path(q);
@@ -33,18 +32,22 @@ pub fn resolve_repo(targets: &[Target], query: &str) -> Result<Target, String> {
     } else {
         targets.iter().filter(|t| t.name.eq_ignore_ascii_case(q)).collect()
     };
-    let t = match found.as_slice() {
-        [] => {
-            return Err(format!(
-                "'{q}' is not a workspace registered in OpenAgentd. Ask the user to open that folder in the app first (it then appears in the sidebar); paths are not registered from chat."
-            ))
-        }
-        [one] => *one,
+    match found.as_slice() {
+        [] => Err(format!(
+            "'{q}' is not a workspace registered in OpenAgentd. To add that folder to the sidebar, propose team(action='add_workspace', workspace='<its absolute path>')."
+        )),
+        [one] => Ok(*one),
         many => {
             let paths: Vec<&str> = many.iter().map(|t| t.path.as_str()).collect();
-            return Err(format!("Several workspaces are named '{q}': {}. Pass the path instead.", paths.join(", ")));
+            Err(format!("Several workspaces are named '{q}': {}. Pass the path instead.", paths.join(", ")))
         }
-    };
+    }
+}
+
+/// The repository `query` (a workspace name or path) names, among every
+/// registered workspace. A worktree resolves to its repository.
+pub fn resolve_repo(targets: &[Target], query: &str) -> Result<Target, String> {
+    let t = find_workspace(targets, query)?;
     if t.kind == "chat" {
         return Err("Chat is in no group: it can already message every workspace, and every workspace can message it.".into());
     }

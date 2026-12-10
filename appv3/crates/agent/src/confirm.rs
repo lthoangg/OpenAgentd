@@ -1,7 +1,7 @@
 //! Changes the user confirms on a card before they apply.
 //!
 //! A tool that changes OpenAgentd's setup (an MCP server, a repository's
-//! workspace groups) does not apply the change itself: it validates it,
+//! workspace groups, the sidebar's workspaces) does not apply the change itself: it validates it,
 //! stores it on a pending question of kind [`CONFIRM_KIND`] and pauses the
 //! turn. The card is the ordinary question card with **Apply** and
 //! **Cancel**. When the user answers, [`answer`] runs on the server: only
@@ -52,8 +52,13 @@ pub fn register_applier(change_type: &str, f: Applier) {
 }
 
 fn applier(change_type: &str) -> Option<Applier> {
-    if change_type == crate::workspace_groups::SET_GROUPS_CHANGE {
-        return Some(Arc::new(|pool, change| Box::pin(async move { crate::workspace_groups::apply(&pool, &change).await })));
+    use crate::workspace_changes as wc;
+    match change_type {
+        crate::workspace_groups::SET_GROUPS_CHANGE => return Some(Arc::new(|pool, change| Box::pin(async move { crate::workspace_groups::apply(&pool, &change).await }))),
+        wc::ADD_CHANGE => return Some(Arc::new(|pool, change| Box::pin(async move { wc::apply_add(&pool, &change).await }))),
+        wc::HIDE_CHANGE => return Some(Arc::new(|pool, change| Box::pin(async move { wc::apply_hide(&pool, &change).await }))),
+        wc::RELOCATE_CHANGE => return Some(Arc::new(|pool, change| Box::pin(async move { wc::apply_relocate(&pool, &change).await }))),
+        _ => {}
     }
     appliers().read().unwrap().get(change_type).cloned()
 }
@@ -64,7 +69,7 @@ pub fn opens(name: &str, arguments: &str) -> bool {
     let action = serde_json::from_str::<Value>(arguments).ok().and_then(|a| a.get("action").and_then(Value::as_str).map(|s| s.trim().to_string())).unwrap_or_default();
     match name {
         "mcp" => matches!(action.as_str(), "save" | "remove"),
-        "team" => action == "set_groups",
+        "team" => matches!(action.as_str(), "set_groups" | "add_workspace" | "hide_workspace" | "relocate_workspace"),
         _ => false,
     }
 }
@@ -209,6 +214,10 @@ mod tests {
         assert!(!opens("mcp", r#"{"action": "servers"}"#));
         assert!(!opens("mcp", r#"{"action": "call"}"#));
         assert!(opens("team", r#"{"action": "set_groups"}"#));
+        assert!(opens("team", r#"{"action": "relocate_workspace"}"#));
+        assert!(opens("team", r#"{"action": "add_workspace"}"#));
+        assert!(opens("team", r#"{"action": "hide_workspace"}"#));
+        assert!(!opens("team", r#"{"action": "list"}"#));
         assert!(!opens("workspace", r#"{"action": "list"}"#));
         assert!(!opens("workspace", "not json"));
         assert!(!opens("shell", r#"{"action": "save"}"#));

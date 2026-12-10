@@ -26,6 +26,7 @@ const BUNDLED: &[(&str, &str)] = &[
     ("self-healing/references/plugins.md", include_str!("../data/builtin_skills/self-healing/references/plugins.md")),
     ("self-healing/references/skills.md", include_str!("../data/builtin_skills/self-healing/references/skills.md")),
     ("self-healing/references/workspace-groups.md", include_str!("../data/builtin_skills/self-healing/references/workspace-groups.md")),
+    ("self-healing/references/workspaces.md", include_str!("../data/builtin_skills/self-healing/references/workspaces.md")),
     ("self-healing/references/openagentd.d.ts", appv3_jsplugin::TYPES),
 ];
 

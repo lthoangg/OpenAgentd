@@ -2,9 +2,10 @@
 name: self-healing
 description: >-
   Change the agent's own OpenAgentd setup on request — default model or
-  thinking level, MCP servers, skills (install from a URL or write one), slash commands, workspace groups, plugins, and
+  thinking level, MCP servers, skills (install from a URL or write one), slash commands, workspaces (add, hide,
+  relocate after a rename) and workspace groups, plugins, and
   image/video generation. Use for requests like "switch your model to X",
-  "install this skill", "add the GitHub MCP", "make a /review command",
+  "install this skill", "add the GitHub MCP", "make a /review command", "I renamed the repo",
   "write a plugin that…", "use Gemini for images". Not for the user's own
   project code.
 ---
@@ -22,6 +23,7 @@ one holds the file formats, recipes, and when changes take effect.
 | MCP servers | `{SKILL_DIR}/references/mcp.md` | list, add, change or remove servers with `mcp`; secrets and sign-in |
 | Skills | `{SKILL_DIR}/references/skills.md` | install from a URL, write a new skill, discovery order, overrides |
 | Slash commands | `{SKILL_DIR}/references/commands.md` | where command files live, format, `$ARGUMENTS`, names to avoid |
+| Workspaces | `{SKILL_DIR}/references/workspaces.md` | add, hide, or relocate a sidebar workspace; renaming a repository |
 | Workspace groups | `{SKILL_DIR}/references/workspace-groups.md` | which repos may hand each other work; join or leave a group |
 | Plugins | `{SKILL_DIR}/references/plugins.md` | plugin folders (skills, MCP servers, tools), `agentd plugin add/check/disable`, single-file provider and hook plugins |
 | Plugin API types | `{SKILL_DIR}/references/openagentd.d.ts` | full `openagentd` module typings — read when writing a plugin |
@@ -74,7 +76,7 @@ References use these placeholders; substitute the real paths:
    failure, so there is no need to read the file back.
 6. **Report** what changed, which file, and when it takes effect.
 
-MCP servers and workspace groups change through their tool instead: the call
+MCP servers, workspaces and workspace groups change through their tool instead: the call
 shows the user a card and applies only on **Apply**, so skip steps 3–5 and
 don't ask first.
 

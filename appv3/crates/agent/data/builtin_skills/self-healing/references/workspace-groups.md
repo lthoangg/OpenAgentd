@@ -28,7 +28,6 @@ instructions to the agents. The card shows the brief before and after.
 
 - `team(action='list')` shows the groups this workspace can see. From a
   repo it shows only what that repo can reach; Chat sees every group.
-- Only registered workspaces can be grouped. If the user names a folder that is
-  not one, ask them to open it in the app first — don't register paths yourself.
+- Only registered workspaces can be grouped. Add a folder first (`workspaces.md`).
 - Chat is in no group: it already reaches everything.
 - Renaming or deleting a group, and its colour, are in Settings → Workspaces.

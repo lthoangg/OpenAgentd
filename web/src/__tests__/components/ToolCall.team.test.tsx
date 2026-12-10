@@ -61,6 +61,14 @@ describe('ToolCall team display', () => {
     expect(JSON.parse(groups.formattedArgs ?? '')).toEqual({ join: ['web'] })
   })
 
+  it('names the workspace a sidebar change is for, and where a relocate goes', () => {
+    const relocate = getToolDisplay('team', JSON.stringify({ action: 'relocate_workspace', workspace: 'agentd', folder: '/Users/me/code/openagentd' }))
+    expect(relocate.headerTitle).toBe('relocate agentd → openagentd')
+    expect(JSON.parse(relocate.formattedArgs ?? '')).toEqual({ workspace: 'agentd', folder: '/Users/me/code/openagentd' })
+    expect(getToolDisplay('team', JSON.stringify({ action: 'add_workspace', workspace: '/Users/me/code/docs' })).headerTitle).toBe('add workspace docs')
+    expect(getToolDisplay('team', JSON.stringify({ action: 'hide_workspace', workspace: 'docs' })).headerTitle).toBe('hide workspace docs')
+  })
+
   it('names the workspace and worktree a send goes to, and a reply that is not wanted', () => {
     expect(getToolDisplay('team', JSON.stringify({ workspace: 'infra', message: 'x' })).headerTitle).toBe('start copy · in infra')
     expect(getToolDisplay('team', JSON.stringify({ workspace: '/Users/me/src/infra', message: 'x' })).headerTitle).toBe('start copy · in infra')

@@ -11,6 +11,7 @@ use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 
+pub mod permissions;
 pub mod questions;
 
 pub const PROVIDER_MODEL_PLACEHOLDER: &str = "__PROVIDER_MODEL__";
@@ -191,6 +192,10 @@ pub struct RuntimeSettings {
     pub goals: GoalSettings,
     #[serde(skip_serializing_if = "questions::QuestionSettings::is_default")]
     pub questions: questions::QuestionSettings,
+    /// Which tool calls run, ask first, or are refused (Settings →
+    /// Permissions). Written only when it differs from the default.
+    #[serde(skip_serializing_if = "permissions::PermissionSettings::is_default")]
+    pub permissions: permissions::PermissionSettings,
     #[serde(skip_serializing_if = "TelemetrySettings::is_default")]
     pub telemetry: TelemetrySettings,
     /// What this computer is called in the apps' lists; its host name when

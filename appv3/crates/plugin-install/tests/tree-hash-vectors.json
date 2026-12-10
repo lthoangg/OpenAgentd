@@ -57,6 +57,27 @@
       "sha256": "ffab3cf6ad936e6d17076e4d8a97c3ce56085c5e98d8802bec575ed2d70a2a83"
     },
     {
+      "name": "names with spaces and a link to one",
+      "entries": [
+        {
+          "kind": "file",
+          "path": "x",
+          "content": "1"
+        },
+        {
+          "kind": "file",
+          "path": "x y",
+          "content": "2"
+        },
+        {
+          "kind": "link",
+          "path": "z",
+          "target": "x y"
+        }
+      ],
+      "sha256": "b1bca4266d5efd1103b2dde85646639b5aca400a9141bf3c8ef35155f9115e26"
+    },
+    {
       "name": "a link inside the plugin",
       "entries": [
         {
@@ -78,7 +99,7 @@
           "target": "real"
         }
       ],
-      "sha256": "69caa52d291fd0bf268089d3e523a592319324be3b587db30dbfa4931de01631"
+      "sha256": "27bbad858d343f5d13f200971e6af0422b204c030f7fccfd57ed873f8bf4ef38"
     },
     {
       "name": "the exec bit is not hashed",

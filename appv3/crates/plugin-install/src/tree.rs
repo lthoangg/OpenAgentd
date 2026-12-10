@@ -10,7 +10,9 @@
 //!   anything under that `.git`).
 //! - Each entry is one line ending in `\n`, by its `/`-separated path
 //!   relative to the plugin folder: `dir <path>`, `file <sha256 hex of the
-//!   contents> <path>`, or `link <target as written> <path>`.
+//!   contents> <path>`, or `link <path>\t<target as written>`. A tab cannot
+//!   be in a name or a target (control characters are refused), so every
+//!   line reads one way only.
 //! - The lines are sorted by the UTF-8 bytes of the path.
 //! - The hash is the lowercase hex sha256 of `agentd-plugin-tree-v1\n`
 //!   followed by the lines.
@@ -173,7 +175,7 @@ pub fn tree_hash(root: &Path, limits: &Limits) -> Result<String, TreeError> {
                     Ok(_) => return Err(unsafe_entry(&rel, "is a link that leads outside the plugin folder")),
                     Err(_) => return Err(unsafe_entry(&rel, "is a link that cannot be followed")),
                 }
-                format!("link {target} {rel}\n")
+                format!("link {rel}\t{target}\n")
             } else if kind.is_dir() {
                 stack.push((entry.path(), format!("{rel}/")));
                 format!("dir {rel}\n")

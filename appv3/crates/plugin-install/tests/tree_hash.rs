@@ -23,7 +23,15 @@ fn build(root: &Path, entries: &[Value]) {
                 #[cfg(unix)]
                 std::os::unix::fs::symlink(e["target"].as_str().unwrap(), &path).unwrap();
                 #[cfg(windows)]
-                std::os::windows::fs::symlink_dir(e["target"].as_str().unwrap(), &path).unwrap();
+                {
+                    // Windows links know what they point at: a folder or a file.
+                    let target = e["target"].as_str().unwrap();
+                    if path.parent().unwrap().join(target).is_dir() {
+                        std::os::windows::fs::symlink_dir(target, &path).unwrap();
+                    } else {
+                        std::os::windows::fs::symlink_file(target, &path).unwrap();
+                    }
+                }
             }
             other => panic!("unknown kind {other}"),
         }
@@ -43,4 +51,22 @@ fn every_vector_gives_its_hash() {
         build(&root, case["entries"].as_array().unwrap());
         assert_eq!(tree_hash(&root, &Limits::default()).unwrap(), case["sha256"].as_str().unwrap(), "{name}");
     }
+}
+
+/// A link's line must read one way only: link `z` → `x y` and link `y z` → `x`
+/// beside the same files once gave the same line, so two different folders
+/// shared a fingerprint.
+#[cfg(unix)]
+#[test]
+fn names_with_spaces_cannot_make_two_folders_hash_alike() {
+    let d = tempfile::tempdir().unwrap();
+    let make = |name: &str, link: &str, target: &str| {
+        let root = d.path().join(name);
+        std::fs::create_dir(&root).unwrap();
+        std::fs::write(root.join("x"), "1").unwrap();
+        std::fs::write(root.join("x y"), "2").unwrap();
+        std::os::unix::fs::symlink(target, root.join(link)).unwrap();
+        tree_hash(&root, &Limits::default()).unwrap()
+    };
+    assert_ne!(make("a", "z", "x y"), make("b", "y z", "x"));
 }

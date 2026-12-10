@@ -22,9 +22,11 @@
 
 pub mod decision;
 mod review;
+pub mod revisions;
 
 pub use self::review::ReviewState;
 use self::review::{ReviewEvent, ReviewMachine};
+use self::revisions::{Author, RevisionMeta};
 use appv3_core::machine::{self, Machine};
 use appv3_core::secret_files::write_atomic;
 use appv3_db::{self as db, DbPool, NewMessage};
@@ -96,6 +98,9 @@ struct PlanState {
     /// Where the plan stands with its reviewer.
     #[serde(default)]
     review: ReviewState,
+    /// The revisions kept for diffs ([`revisions`]), oldest first.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    revisions: Vec<RevisionMeta>,
 }
 
 /// The plan as it is now.
@@ -296,6 +301,7 @@ fn sync_locked(dir: &Path) -> Option<(PlanDoc, PlanState)> {
     if st.sha256 != hash {
         st.revision += 1;
         st.sha256 = hash;
+        revisions::record(&mut st.revisions, &revisions::folder(dir, &path), st.revision, content, Author::Outside);
         if let Err(e) = write_state(dir, &st) {
             tracing::warn!("plan_state_write_failed dir={} error={}", dir.display(), e);
         }
@@ -428,6 +434,7 @@ fn close_locked(dir: &Path, doc: &PlanDoc) -> Result<String, PlanError> {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
         Err(e) => return Err(e.into()),
     }
+    revisions::forget(&revisions::folder(dir, &doc.path));
     track_review(dir, false);
     tracing::info!("plan_closed dir={} revision={} kept={}", dir.display(), doc.revision, kept);
     Ok(kept)
@@ -511,6 +518,9 @@ pub fn save_agent(dir: &Path, target: PlanTarget, change: PlanChange) -> Result<
     st.root = root;
     st.sha256 = sha(&body);
     st.agent_revision = st.revision;
+    if changed || moved {
+        revisions::record(&mut st.revisions, &revisions::folder(dir, &path), st.revision, &body, Author::Agent);
+    }
     write_state(dir, &st)?;
     if revised || closed.is_some() {
         announce_review(dir, st.revision, &st.review);
@@ -549,6 +559,7 @@ pub fn save_user(dir: &Path, body: &str, base_revision: u64) -> Result<PlanDoc, 
     write_atomic(&doc.path, &format!("{body}\n"))?;
     st.revision += 1;
     st.sha256 = sha(&body);
+    revisions::record(&mut st.revisions, &revisions::folder(dir, &doc.path), st.revision, &body, Author::User);
     write_state(dir, &st)?;
     Ok(sync_locked(dir).map(|(d, _)| d).unwrap_or(doc))
 }
@@ -575,6 +586,11 @@ fn review_event(dir: &Path, event: ReviewEvent) {
         let _g = lock();
         let Some((mut st, _)) = current(dir) else { return };
         let Some(next) = ReviewMachine::step(&st.review, &event).filter(|next| *next != st.review) else { return };
+        match &event {
+            ReviewEvent::Submit { revision } => revisions::mark(&mut st.revisions, *revision, false),
+            ReviewEvent::Approve { revision } => revisions::mark(&mut st.revisions, *revision, true),
+            _ => {}
+        }
         st.review = next;
         if let Err(e) = write_state(dir, &st) {
             tracing::warn!("plan_state_write_failed dir={} error={}", dir.display(), e);
@@ -605,6 +621,9 @@ pub fn mark_changes_requested(dir: &Path, revision: u64) {
 /// there was a plan.
 pub fn detach(dir: &Path) -> std::io::Result<bool> {
     let _g = lock();
+    if let Some((_, path)) = current(dir) {
+        revisions::forget(&revisions::folder(dir, &path));
+    }
     let mut had = false;
     for p in [state_path(dir), data_plan_path(dir)] {
         match std::fs::remove_file(p) {
@@ -618,6 +637,23 @@ pub fn detach(dir: &Path) -> std::io::Result<bool> {
         announce_review(dir, 0, &ReviewState::Drafting);
     }
     Ok(had)
+}
+
+/// The revisions kept for the session's plan, oldest first, with the
+/// current revision; `None` with no plan.
+pub fn revision_list(dir: &Path) -> Option<(u64, Vec<RevisionMeta>)> {
+    let _g = lock();
+    sync_locked(dir).map(|(doc, st)| (doc.revision, st.revisions))
+}
+
+/// The text of `revision` of the session's plan: kept, or the plan now.
+pub fn revision_text(dir: &Path, revision: u64) -> Option<String> {
+    let _g = lock();
+    let (doc, _) = sync_locked(dir)?;
+    if revision == doc.revision {
+        return Some(doc.content);
+    }
+    revisions::read(&revisions::folder(dir, &doc.path), revision)
 }
 
 /// The note compaction places before the summary, or `None` with no plan.

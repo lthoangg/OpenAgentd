@@ -2107,12 +2107,27 @@ async fn plan_review_flow(c: &Client, pool: &appv3_db::DbPool, ws: &std::path::P
     let (_, v) = c.json("GET", &plan_uri, None).await;
     assert_eq!(v["plan"]["review"], json!({"state": "changes_requested", "revision": 2}), "{v}");
 
+    // ── every revision is kept for a diff ────────────────────────────────
+    let (st, v) = c.json("GET", &format!("{plan_uri}/revisions"), None).await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    assert_eq!(v["current"], json!(2), "{v}");
+    let kept: Vec<Value> = v["revisions"].as_array().unwrap().iter().map(|r| json!([r["revision"], r["author"], r["submitted"], r["approved"]])).collect();
+    assert_eq!(kept, vec![json!([1, "agent", true, false]), json!([2, "user", true, true])], "{v}");
+    let (st, v) = c.json("GET", &format!("{plan_uri}/revisions/1"), None).await;
+    assert_eq!((st, v), (StatusCode::OK, json!({"revision": 1, "content": "# Ship it\n1. Build"})));
+    let (st, _) = c.json("GET", &format!("{plan_uri}/revisions/9"), None).await;
+    assert_eq!(st, StatusCode::NOT_FOUND);
+    let (st, _) = c.json("GET", &format!("{plan_uri}/revisions/x"), None).await;
+    assert_eq!(st, StatusCode::BAD_REQUEST);
+
     // ── clearing detaches; the workspace file stays ──────────────────────
     let (st, v) = c.json("DELETE", &plan_uri, None).await;
     assert_eq!((st, v), (StatusCode::OK, json!({"deleted": true})));
     assert!(saved.doc.path.exists(), "the workspace plan is the user's file");
     let (_, v) = c.json("GET", &plan_uri, None).await;
     assert_eq!(v, json!({"plan": null}));
+    let (st, _) = c.json("GET", &format!("{plan_uri}/revisions"), None).await;
+    assert_eq!(st, StatusCode::NOT_FOUND, "a detached plan keeps no revisions");
     let (st, _) = c.json("PUT", &plan_uri, Some(json!({"content": "# New", "base_revision": 2}))).await;
     assert_eq!(st, StatusCode::NOT_FOUND);
     let (st, _) = c.json("DELETE", &format!("/api/agent/sessions/{psid}"), None).await;

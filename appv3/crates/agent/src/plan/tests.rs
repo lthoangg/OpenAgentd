@@ -291,3 +291,36 @@ fn a_state_file_with_the_old_approval_keys_still_loads() {
     let saved = std::fs::read_to_string(&path).unwrap();
     assert!(!saved.contains("approved_revision") && !saved.contains("write_warned"), "{saved}");
 }
+
+/// Every revision is kept with who made it, whoever made it, and reads back.
+#[test]
+fn every_revision_is_kept_with_its_author() {
+    let d = tempfile::tempdir().unwrap();
+    save_agent(d.path(), PlanTarget::DataDir, PlanChange::Write("# A\n1. a")).unwrap();
+    save_user(d.path(), "# A\n1. a\n2. mine", 1).unwrap();
+    std::fs::write(data_plan_path(d.path()), "# A\n1. a\n2. mine\n3. editor").unwrap();
+    save_agent(d.path(), PlanTarget::DataDir, PlanChange::Edit(&[edit("1. a", "1. b")])).unwrap();
+    submit(d.path(), 4);
+
+    let (current, kept) = revision_list(d.path()).unwrap();
+    assert_eq!(current, 4);
+    let who: Vec<_> = kept.iter().map(|m| (m.revision, m.author, m.submitted)).collect();
+    assert_eq!(who, vec![(1, Author::Agent, false), (2, Author::User, false), (3, Author::Outside, false), (4, Author::Agent, true)]);
+    assert_eq!(revision_text(d.path(), 1).as_deref(), Some("# A\n1. a"));
+    assert_eq!(revision_text(d.path(), 3).as_deref(), Some("# A\n1. a\n2. mine\n3. editor"));
+    assert_eq!(revision_text(d.path(), 4).as_deref(), Some("# A\n1. b\n2. mine\n3. editor"));
+    assert_eq!(revision_text(d.path(), 9), None);
+}
+
+/// A new plan starts its own history: the closed one's revisions go.
+#[test]
+fn a_new_plan_starts_its_own_revisions() {
+    let d = tempfile::tempdir().unwrap();
+    save_agent(d.path(), PlanTarget::DataDir, PlanChange::Write("# A")).unwrap();
+    save_agent(d.path(), PlanTarget::DataDir, PlanChange::Write("# A2")).unwrap();
+    save_agent(d.path(), PlanTarget::DataDir, PlanChange::New("# B")).unwrap();
+    let (current, kept) = revision_list(d.path()).unwrap();
+    assert_eq!((current, kept.len()), (1, 1));
+    assert_eq!(revision_text(d.path(), 1).as_deref(), Some("# B"));
+    assert_eq!(revision_text(d.path(), 2), None, "the closed plan's revision 2 is not this plan's");
+}

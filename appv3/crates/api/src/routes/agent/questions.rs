@@ -24,6 +24,8 @@ pub fn router() -> Router<AppState> {
         .route("/{session_id}/seen", post(seen))
         .route("/sessions/{session_id}/plan", get(get_plan).put(put_plan).delete(delete_plan))
         .route("/sessions/{session_id}/plan/approve", post(approve_plan))
+        .route("/sessions/{session_id}/plan/revisions", get(plan_revisions))
+        .route("/sessions/{session_id}/plan/revisions/{revision}", get(plan_revision))
 }
 
 async fn get_question(State(st): State<AppState>, AxPath(raw): AxPath<String>) -> ApiResult<Response> {
@@ -287,6 +289,32 @@ async fn delete_plan(AxPath(sid): AxPath<String>) -> ApiResult<Response> {
     }
     let deleted = plan::detach(&appv3_tools::paths::session_artifacts_dir(Some(&sid)))?;
     Ok(json(json!({"deleted": deleted})))
+}
+
+/// The kept revisions of the session plan, oldest first, and the current
+/// one. A plan from before revisions were kept lists only later ones.
+async fn plan_revisions(AxPath(raw): AxPath<String>) -> ApiResult<Response> {
+    let sid = path_uuid("session_id", &raw)?;
+    let dir = appv3_tools::paths::session_artifacts_dir(Some(&sid));
+    let Some((current, kept)) = plan::revision_list(&dir) else {
+        return Err(ApiError::not_found("No plan."));
+    };
+    let revisions: Vec<Value> =
+        kept.iter().map(|m| json!({"revision": m.revision, "author": m.author, "at": m.at.to_rfc3339(), "submitted": m.submitted, "approved": m.approved})).collect();
+    Ok(json(json!({"current": current, "revisions": revisions})))
+}
+
+/// The text of one revision of the session plan; 404 when it was not kept.
+async fn plan_revision(AxPath((raw, revision)): AxPath<(String, String)>) -> ApiResult<Response> {
+    let sid = path_uuid("session_id", &raw)?;
+    let Ok(revision) = revision.parse::<u64>() else {
+        return Err(ApiError::bad_request("Invalid revision."));
+    };
+    let dir = appv3_tools::paths::session_artifacts_dir(Some(&sid));
+    match plan::revision_text(&dir, revision) {
+        Some(content) => Ok(json(json!({"revision": revision, "content": content}))),
+        None => Err(ApiError::not_found("That revision was not kept.")),
+    }
 }
 
 /// Approve plan `revision` (`{revision, keep_going?}`): the session sends

@@ -49,6 +49,7 @@ const MENU_SHORTCUTS: Record<string, AppShortcutName> = {
   switch_workspace: 'switchWorkspace',
   workspace_sessions: 'workspaceSessions',
   switch_tab: 'switchTab',
+  reopen_tab: 'reopenTab',
   toggle_sidebar: 'sidebar',
   review_panel: 'workspaceFiles',
   maximize_review_panel: 'maximizeDock',

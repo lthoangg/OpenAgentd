@@ -57,4 +57,14 @@ export default async function switchTab({ page, expect, step, seedSession, open,
     await page.keyboard.press("ControlOrMeta+t")
     await expect(palette).toHaveCount(0)
   })
+
+  await step("⌘W closes Changes and ⌘⇧T brings it back", async () => {
+    await page.getByRole("textbox", { name: "Message input" }).click()
+    await expect(current("Changes")).toHaveCount(1)
+    await page.keyboard.press("ControlOrMeta+w")
+    await expect(canvas.getByRole("region", { name: "Changes" })).toHaveCount(0)
+    await page.keyboard.press("ControlOrMeta+Shift+t")
+    await expect(current("Changes")).toHaveCount(1)
+    await expect(canvas.getByRole("region", { name: "Changes" })).toBeVisible()
+  })
 }

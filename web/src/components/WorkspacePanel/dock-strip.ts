@@ -7,7 +7,8 @@
  * open, an edit, a move). The strip lists its views (Git, Plan, Result…)
  * before its documents. Closing the open tab shows the tab used before it,
  * else its right neighbour; that history (``recent``) lasts for the session
- * only. Terminals are tabs like any other.
+ * only, and so does the list of closed tabs ⌘⇧T reopens (``closed``).
+ * Terminals are tabs like any other.
  *
  * ``useDockTabs`` holds this state; ``serializeDockStrip`` /
  * ``restoreDockStrip`` carry it across sessions. A save from the split panes
@@ -25,10 +26,22 @@ export interface DockStrip {
   preview: string | null
   /** Tab ids, the latest shown first: which tab a close goes back to. Not saved. */
   recent?: string[]
+  /** Closes ⌘⇧T can undo, the latest last. Not saved. */
+  closed?: ClosedBatch[]
+}
+
+/** One close (a tab, or a menu's Close Others / to the Right / All): undone as one. */
+export interface ClosedBatch {
+  /** Each tab with its place in ``tabs``, in strip order. */
+  tabs: { tab: DockTab; index: number }[]
+  /** The one that was on show, if it was among them. */
+  active?: string
 }
 
 /** Enough history for any strip; older entries drop off. */
 const RECENT_LIMIT = 50
+/** Closes remembered for ⌘⇧T. */
+const CLOSED_LIMIT = 20
 
 export const EMPTY_DOCK_STRIP: DockStrip = { tabs: [], active: '', preview: null }
 
@@ -96,15 +109,45 @@ function heirTab(state: DockStrip, id: string, closing: ReadonlySet<string>): st
   return right ?? left ?? ''
 }
 
+/**
+ * Close ``ids``. A terminal is not remembered for ⌘⇧T: closing it ends its
+ * shell, so there is nothing to reopen.
+ */
 export function closeTabs(state: DockStrip, ids: readonly string[]): DockStrip {
   const closing = new Set(ids)
   if (closing.size === 0 || !state.tabs.some((tab) => closing.has(tab.id))) return state
+  const batch: ClosedBatch = {
+    tabs: state.tabs.flatMap((tab, index) => (closing.has(tab.id) && tab.type !== 'terminal' ? [{ tab, index }] : [])),
+  }
+  if (batch.tabs.some((item) => item.tab.id === state.active)) batch.active = state.active
+  const closed = batch.tabs.length > 0 ? [...(state.closed ?? []), batch].slice(-CLOSED_LIMIT) : state.closed
   return {
     tabs: state.tabs.filter((tab) => !closing.has(tab.id)),
     active: closing.has(state.active) ? heirTab(state, state.active, closing) : state.active,
     preview: state.preview && closing.has(state.preview) ? null : state.preview,
     ...(state.recent ? { recent: state.recent.filter((item) => !closing.has(item)) } : {}),
+    ...(closed ? { closed } : {}),
   }
+}
+
+/**
+ * Reopen the latest close (⌘⇧T): its tabs come back where they were, kept
+ * (not previews), and the one that was on show is shown again. A close whose
+ * tabs are all open again is skipped. ``state`` itself when nothing is left.
+ */
+export function reopenClosedTab(state: DockStrip): DockStrip {
+  const closed = [...(state.closed ?? [])]
+  while (closed.length > 0) {
+    const batch = closed.pop()!
+    const open = new Set(state.tabs.map((tab) => tab.id))
+    const missing = batch.tabs.filter((item) => !open.has(item.tab.id))
+    if (missing.length === 0) continue
+    const tabs = [...state.tabs]
+    for (const { tab, index } of missing) tabs.splice(Math.min(index, tabs.length), 0, tab)
+    const shown = missing.find((item) => item.tab.id === batch.active)?.tab.id ?? missing[0].tab.id
+    return reveal({ ...state, tabs, closed }, shown)
+  }
+  return state.closed?.length ? { ...state, closed } : state
 }
 
 /**

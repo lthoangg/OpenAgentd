@@ -5,7 +5,7 @@
  * terminal tabs in step with the workspace's shells; remembers the strip per
  * session (``dock-memory.ts``); handles the shell's requests (open a view, a
  * diff, a preview, an attachment, a terminal); and the strip's keys (⌘W,
- * ⌘1–9, ⌃Tab). Opening tabs that need query data
+ * ⌘⇧T, ⌘1–9, ⌃Tab). Opening tabs that need query data
  * (changed files, commits by sha) stays with the dock, which owns those
  * queries.
  */
@@ -59,6 +59,7 @@ import {
   keepTab,
   moveWithinStrip,
   openTab as openStripTab,
+  reopenClosedTab,
   stripTabs,
   syncTerminalTabs,
 } from './dock-strip'
@@ -477,6 +478,14 @@ export function useDockTabs({
     setConfirmCloseIds(null)
   }
   const cancelCloseTab = () => setConfirmCloseIds(null)
+  // ⌘⇧T: the latest close comes back (``reopenClosedTab``), like a browser's.
+  useAppShortcut('reopenTab', () => {
+    const next = reopenClosedTab(state)
+    if (next === state) return
+    setState(next)
+    const shown = next.tabs.find((tab) => tab.id === next.active)
+    if (shown?.type === 'file') onFileSelect?.(shown.file)
+  }, { enabled: open && (state.closed?.length ?? 0) > 0 })
   // What the confirmation names: the running terminals among the batch.
   const confirmCloseTitles = (confirmCloseIds ?? [])
     .map((id) => findTab(id))

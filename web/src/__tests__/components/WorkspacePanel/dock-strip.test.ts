@@ -13,6 +13,7 @@ import {
   keepTab,
   moveWithinStrip,
   openTab,
+  reopenClosedTab,
   restoreDockStrip,
   serializeDockStrip,
   stripTabs,
@@ -91,7 +92,60 @@ describe('the strip', () => {
   })
 })
 
+describe('reopening closed tabs', () => {
+  it('brings the last closed tab back where it was, shown and kept', () => {
+    let state = openTab(withTabs(diff('a.ts'), diff('b.ts')), file('c.ts'), { preview: true })
+    state = activateTab(state, 'diff:b.ts')
+    state = closeTabs(state, ['diff:b.ts'])
+    state = closeTabs(state, ['file:c.ts'])
+    expect(strip(state)).toEqual(['diff:a.ts'])
+
+    state = reopenClosedTab(state)
+    expect(strip(state)).toEqual(['diff:a.ts', 'file:c.ts'])
+    expect(state.active).toBe('file:c.ts')
+    expect(state.preview).toBeNull()
+
+    state = reopenClosedTab(state)
+    expect(strip(state)).toEqual(['diff:a.ts', 'diff:b.ts', 'file:c.ts'])
+    expect(state.active).toBe('diff:b.ts')
+    expect(reopenClosedTab(state).tabs).toEqual(state.tabs)
+  })
+
+  it('undoes a close of several tabs at once, in their order', () => {
+    let state = activateTab(withTabs(diff('a.ts'), diff('b.ts'), diff('c.ts'), diff('d.ts')), 'diff:c.ts')
+    state = closeTabs(activateTab(state, 'diff:a.ts'), ['diff:b.ts', 'diff:c.ts', 'diff:d.ts'])
+    expect(strip(state)).toEqual(['diff:a.ts'])
+
+    state = reopenClosedTab(state)
+    expect(strip(state)).toEqual(['diff:a.ts', 'diff:b.ts', 'diff:c.ts', 'diff:d.ts'])
+    expect(state.active).toBe('diff:b.ts')
+  })
+
+  it('shows the reopened tab that was on show', () => {
+    let state = activateTab(withTabs(diff('a.ts'), diff('b.ts'), diff('c.ts')), 'diff:c.ts')
+    state = closeTabs(state, ['diff:b.ts', 'diff:c.ts'])
+    expect(reopenClosedTab(state).active).toBe('diff:c.ts')
+  })
+
+  it('skips a close whose tabs were opened again', () => {
+    let state = withTabs(diff('a.ts'), diff('b.ts'), diff('c.ts'))
+    state = closeTabs(state, ['diff:a.ts'])
+    state = closeTabs(state, ['diff:b.ts'])
+    state = openTab(state, diff('b.ts'))
+    state = reopenClosedTab(state)
+    expect(strip(state)).toEqual(['diff:a.ts', 'diff:c.ts', 'diff:b.ts'])
+    expect(state.active).toBe('diff:a.ts')
+    expect(state.closed).toEqual([])
+  })
+})
+
 describe('terminals', () => {
+  it('are not remembered for reopening: closing one ends its shell', () => {
+    const state = closeTabs(withTabs(diff('a.ts'), term('1')), ['terminal:1'])
+    expect(state.closed ?? []).toEqual([])
+    expect(reopenClosedTab(state)).toBe(state)
+  })
+
   it('adopts new shells without showing them, and drops the ones that ended', () => {
     let state = withTabs(REVIEW_TAB, diff('a.ts'))
     state = syncTerminalTabs(state, [{ id: '1', title: 'zsh' }, { id: '2', title: 'node' }])
@@ -121,6 +175,12 @@ describe('terminals', () => {
 })
 
 describe('memory', () => {
+  it('does not save closed tabs', () => {
+    const state = closeTabs(withTabs(diff('a.ts'), diff('b.ts')), ['diff:a.ts'])
+    expect(state.closed).toHaveLength(1)
+    expect(roundTrip(state).closed).toBeUndefined()
+  })
+
   it('saves the tabs, terminals by id, and restores them', () => {
     const state = activateTab(withTabs(REVIEW_TAB, diff('a.ts'), term('1')), 'diff:a.ts')
     const restored = roundTrip(state)

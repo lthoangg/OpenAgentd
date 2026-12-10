@@ -9,6 +9,8 @@ import { useRef, useState } from 'react'
 import { answerQuestion } from '@/api/client'
 import type { PendingQuestion } from '@/api/question-types'
 import { softHapticFeedback } from '@/lib/haptics'
+import { queryClient } from '@/lib/query-client'
+import { queryKeys } from '@/queries/keys'
 import { useAgentStore } from '@/stores/useAgentStore'
 import { useToastStore } from '@/stores/useToastStore'
 import { forgetQuestionDraft } from './draft-cache'
@@ -73,6 +75,12 @@ export function useQuestionResolver(question: PendingQuestion | null) {
       // recording would strand the card in "waiting" — the broadcast then has
       // no open question left to attach the outcome to.
       resolveQuestion(questionId, answers, null)
+      // A confirmation the user applied may have added, hidden or moved a
+      // workspace (and its sessions) or changed its groups; the card's kind
+      // does not reach the client, and answers are rare, so the sidebar
+      // reads them again after any answer.
+      void queryClient.invalidateQueries({ queryKey: queryKeys.coding.tree() })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.session.sessions.all() })
       if (outcome.resumed) {
         // The restarted turn adds no user block, so nothing else marks it
         // live until its first token — show the "about to respond" dots now.

@@ -8,6 +8,8 @@ import { act, cleanup, renderHook } from '@testing-library/react'
 
 const { useQuestionResolver } = await import('@/components/AskUser/useQuestionResolver')
 const { useAgentStore } = await import('@/stores/useAgentStore')
+const { queryClient } = await import('@/lib/query-client')
+const { queryKeys } = await import('@/queries/keys')
 
 const REAL_FETCH = globalThis.fetch
 const question = { id: 'q1', kind: 'confirmation', questions: [] } as never
@@ -46,6 +48,18 @@ describe('useQuestionResolver — double tap', () => {
     expect(result.current.submitting).toBe(false)
     expect(result.current.error).toBeNull()
     expect(posts).toBe(1)
+  })
+
+  it('makes the sidebar read workspaces and sessions again once an answer lands', async () => {
+    queryClient.setQueryData(queryKeys.coding.tree(), { repositories: [] })
+    queryClient.setQueryData(queryKeys.session.sessions.all(), [])
+    const { result } = renderHook(() => useQuestionResolver(question))
+    await act(async () => { result.current.answer([['Apply']]) })
+    expect(queryClient.getQueryState(queryKeys.coding.tree())?.isInvalidated).toBe(false)
+    await act(async () => { release(new Response(JSON.stringify({ resumed: true }))) })
+    expect(queryClient.getQueryState(queryKeys.coding.tree())?.isInvalidated).toBe(true)
+    expect(queryClient.getQueryState(queryKeys.session.sessions.all())?.isInvalidated).toBe(true)
+    queryClient.clear()
   })
 
   it('takes a new answer once the first one failed, and clears the error', async () => {

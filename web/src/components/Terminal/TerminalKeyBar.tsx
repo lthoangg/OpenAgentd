@@ -6,9 +6,9 @@
  * keyboard. This bar supplies them, after the accessory row of Termius.
  *
  * One row, the same whether the soft keyboard is up or down, so a key never
- * moves under the thumb: the keyboard key, Esc, Tab, ⇧Tab (an agent's
- * modes), Ctrl, ^C, the four arrows and Enter (with the keyboard down it
- * answers a prompt). Every key fits a 390pt phone; nothing hides behind a
+ * moves under the thumb: Esc, Tab, ⇧Tab (an agent's modes), Ctrl, ^C, the
+ * four arrows, Enter (with the keyboard down it answers a prompt) and, at
+ * the right end, the key that shows or hides the keyboard. Every key fits a 390pt phone; nothing hides behind a
  * More. The iOS ``#+=`` page has the symbols a shell needs.
  *
  * ``Ctrl`` is a sticky modifier owned by the parent (``TerminalView``):
@@ -155,10 +155,6 @@ export function TerminalKeyBar({ onKey, ctrlArmed, onCtrlToggle, keyboardUp, onT
 
   return (
     <div className="flex touch-none items-center gap-0.5 px-1 py-1" data-swipe-ignore role="toolbar" aria-label="Terminal keys">
-      <Key label={keyboardUp ? 'Hide keyboard' : 'Show keyboard'} onPress={onToggleKeyboard}>
-        <KeyboardIcon className="h-4 w-4" aria-hidden="true" />
-      </Key>
-      <Divider />
       <Key onPress={() => onKey('\x1b')}>Esc</Key>
       <Key onPress={() => onKey('\t')}>Tab</Key>
       {/* The widest label: tightened so it keeps clear of its neighbours at 33pt. */}
@@ -172,6 +168,11 @@ export function TerminalKeyBar({ onKey, ctrlArmed, onCtrlToggle, keyboardUp, onT
       {arrow('right')}
       <Key label="Enter" onPress={() => onKey('\r')}>
         <CornerDownLeft className="h-4 w-4" aria-hidden="true" />
+      </Key>
+      <Divider />
+      {/* Last, under the right thumb: it shows or hides the keyboard. */}
+      <Key label={keyboardUp ? 'Hide keyboard' : 'Show keyboard'} onPress={onToggleKeyboard}>
+        <KeyboardIcon className="h-4 w-4" aria-hidden="true" />
       </Key>
     </div>
   )

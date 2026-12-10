@@ -13,8 +13,8 @@ A shell in the session's workspace, inside the canvas.
   has focus takes the keys at once (no click into it). Typing in the chat
   while the shell exits and reconnects keeps the keys in the chat.
 - On a phone: one key bar under the terminal, the same 11 keys with the
-  keyboard up or down (the keyboard key, Esc, Tab, ⇧Tab, Ctrl, ^C, the four
-  arrows, Enter).
+  keyboard up or down (Esc, Tab, ⇧Tab, Ctrl, ^C, the four arrows, Enter,
+  then the keyboard key at the right end).
 - On a phone: three gestures on the terminal. A drag scrolls; a hold selects
   the word under the finger, a drag before lifting widens it, and a bar over
   it offers Copy, Paste, Add to chat and ⋯ (a hold on blank space: Paste,

@@ -28,7 +28,7 @@ const keyOrder = () =>
     (button) => button.getAttribute('aria-label') ?? button.textContent,
   )
 
-const KEYS_AFTER_KEYBOARD = [
+const KEYS_BEFORE_KEYBOARD = [
   'Esc', 'Tab', 'Shift+Tab', 'Ctrl', 'Send Ctrl+C (interrupt)',
   'Arrow left', 'Arrow up', 'Arrow down', 'Arrow right', 'Enter',
 ]
@@ -36,13 +36,13 @@ const KEYS_AFTER_KEYBOARD = [
 describe('TerminalKeyBar', () => {
   it('is one row of 11 keys that never scrolls', () => {
     renderBar({ keyboardUp: true })
-    expect(keyOrder()).toEqual(['Hide keyboard', ...KEYS_AFTER_KEYBOARD])
+    expect(keyOrder()).toEqual([...KEYS_BEFORE_KEYBOARD, 'Hide keyboard'])
     expect(screen.getByRole('toolbar').className).not.toContain('overflow-x')
   })
 
-  it('keeps every key in its place with the keyboard down; only the keyboard key turns to Show', () => {
+  it('keeps every key in its place with the keyboard down; only the keyboard key at the right end turns to Show', () => {
     renderBar({ keyboardUp: false })
-    expect(keyOrder()).toEqual(['Show keyboard', ...KEYS_AFTER_KEYBOARD])
+    expect(keyOrder()).toEqual([...KEYS_BEFORE_KEYBOARD, 'Show keyboard'])
   })
 
   it('sends each key as its bytes', () => {

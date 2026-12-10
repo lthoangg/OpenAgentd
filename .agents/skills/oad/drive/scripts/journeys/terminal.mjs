@@ -158,7 +158,7 @@ export default async function terminal({ page, expect, step, seedSession, open, 
   const selectionBar = page.getByRole("toolbar", { name: "Selection" })
 
   await step("one key bar of 11 keys, the same with the keyboard down", async () => {
-    await expect.poll(keyNames).toEqual(["Show keyboard", ...KEYS])
+    await expect.poll(keyNames).toEqual([...KEYS, "Show keyboard"])
     expect(await keys.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(false)
   })
 
@@ -238,11 +238,11 @@ export default async function terminal({ page, expect, step, seedSession, open, 
     await expect(sheet).toHaveCount(0)
   })
 
-  await step("keyboard up: the same row, its first key now hides the keyboard", async () => {
+  await step("keyboard up: the same row, its last key now hides the keyboard", async () => {
     await panel.getByRole("textbox", { name: "Terminal input" }).focus()
     // The soft keyboard takes the bottom of the screen: the visible viewport shrinks.
     await page.setViewportSize({ width: size.width, height: size.height - 300 })
-    await expect.poll(keyNames).toEqual(["Hide keyboard", ...KEYS])
+    await expect.poll(keyNames).toEqual([...KEYS, "Hide keyboard"])
     expect(await keys.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(false)
   })
 

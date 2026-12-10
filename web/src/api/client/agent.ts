@@ -730,11 +730,6 @@ export async function getSessionPlan(sessionId: string): Promise<SessionPlanResp
   return res.json()
 }
 
-export async function clearSessionPlan(sessionId: string): Promise<void> {
-  const res = await fetch(`${apiBaseUrl()}/agent/sessions/${encodeURIComponent(sessionId)}/plan`, { method: 'DELETE' })
-  if (!res.ok) await parseDetailOrThrow(res, 'clearSessionPlan')
-}
-
 /** Save the user's edit to the session plan. ``baseRevision`` is the revision
  *  the editor opened; a newer one on the server answers 409. */
 export async function updateSessionPlan(sessionId: string, content: string, baseRevision: number): Promise<SessionPlanResponse> {

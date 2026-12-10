@@ -1,11 +1,10 @@
 /**
  * The session's work as the chat hands it around: its task list to the
- * header and the task panel, its plan to the panel (whose Clear asks the
- * server and says so when that fails), and a live goal to the header's
- * ring and the panel.
+ * header and the task panel, its plan to the panel, and a live goal to the
+ * header's ring and the panel.
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
-import { act, cleanup, render, renderHook, screen } from '@testing-library/react'
+import { cleanup, render, renderHook, screen } from '@testing-library/react'
 import type React from 'react'
 import { AgentChatView } from '@/components/AgentChatView'
 import { useSessionWork } from '@/components/AgentChatView/useSessionWork'
@@ -14,9 +13,6 @@ import { agentStoreModule, chatAgentState, mockChatViewModules } from '@/__tests
 import { composerModule, submitsOnClick } from '@/__tests__/helpers/chatview/composer-module'
 import { composerHandle } from '@/__tests__/helpers/chatview/composer-handle'
 
-const clears: string[] = []
-let clearFails = false
-const toasts: Array<{ title: string }> = []
 let goal: SessionGoal | null = null
 
 mock.module('framer-motion', () => ({
@@ -25,12 +21,6 @@ mock.module('framer-motion', () => ({
 mockChatViewModules({
   '@/queries/useSessionPlanQuery': () => ({
     useSessionPlanQuery: () => ({ data: { plan: '# Ship it' } }),
-    useClearSessionPlanMutation: () => ({
-      mutate: (sessionId: string, options: { onError: (err: unknown) => void }) => {
-        clears.push(sessionId)
-        if (clearFails) options.onError(new Error('disk full'))
-      },
-    }),
   }),
   '@/queries/useSessionGoalQuery': () => ({
     useSessionGoalQuery: () => ({ data: goal ? { goal } : undefined }),
@@ -40,7 +30,7 @@ mockChatViewModules({
   // ``useToastStore((s) => s.push)``, so a mock that ignores the selector hands
   // back the state object where a function is expected.
   '@/stores/useToastStore': () => ({
-    useToastStore: (selector: (s: { push: (toast: { title: string }) => void }) => unknown) => selector({ push: (toast) => { toasts.push(toast) } }),
+    useToastStore: (selector: (s: { push: (toast: { title: string }) => void }) => unknown) => selector({ push: () => {} }),
   }),
   '@/components/AgentChatView/AgentChatHeader': () => ({
     AgentChatHeader: () => <header data-testid="header">header</header>,
@@ -76,35 +66,21 @@ const activeGoal: SessionGoal = {
 
 afterEach(cleanup)
 beforeEach(() => {
-  clears.length = 0
-  toasts.length = 0
-  clearFails = false
   goal = null
 })
 
 describe("AgentChatView and the session's work", () => {
-  // The plan reaches the canvas; Clear plan goes through here.
   it('renders the session with its header and panels', () => {
     render(<AgentChatView sessionId="test-session" workspace="/repo/project" />)
     expect(screen.getByTestId('header').textContent).toBe('header')
     expect(screen.getByTestId('panels')).toBeTruthy()
   })
 
-  it("reads the session's plan and goal, and clears the plan on the server", () => {
+  it("reads the session's plan and goal", () => {
     goal = activeGoal
     const { result } = renderHook(() => useSessionWork({ sessionId: 'test-session', workspace: '/repo/project', handleOpenResult: () => {} }))
     expect(String(result.current.plan)).toBe('# Ship it')
     expect(result.current.goal?.objective).toBe('Make the suite green')
-    act(() => result.current.handleClearPlan())
-    expect(clears).toEqual(['test-session'])
-    expect(toasts).toEqual([])
-  })
-
-  it('says so when the plan could not be cleared', () => {
-    clearFails = true
-    const { result } = renderHook(() => useSessionWork({ sessionId: 'test-session', workspace: '/repo/project', handleOpenResult: () => {} }))
-    act(() => result.current.handleClearPlan())
-    expect(toasts.map((t) => t.title)).toEqual(["Couldn't clear the plan"])
   })
 
   it('opens the Result tab once when a check ends, never for where a session already was', () => {

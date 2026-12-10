@@ -256,7 +256,6 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
   const {
     plan,
     planAwaitingReview,
-    handleClearPlan,
     paletteGoal,
   } = useSessionWork({ sessionId: sessionIdState, workspace, handleOpenResult })
 
@@ -694,7 +693,6 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
               onActiveViewChange={setDockActiveView}
               sessionId={sessionIdState}
               plan={plan}
-              onClearPlan={handleClearPlan}
               onFileSelect={handleFileSelect}
               onAddComment={handleAddFileComment}
               onRequestClose={() => setWorkspacePanel(null)}

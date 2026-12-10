@@ -120,7 +120,6 @@ export function WorkspacePanel({
   onActiveViewChange,
   sessionId = null,
   plan = null,
-  onClearPlan,
   onFileSelect,
   onAddComment,
   onSendPreviewComments,
@@ -180,7 +179,6 @@ export function WorkspacePanel({
   sessionId?: string | null
   /** The session plan, for the Plan and Result tabs. */
   plan?: SessionPlan | null
-  onClearPlan?: () => void
   onFileSelect?: (file: WorkspaceFileInfo | null) => void
   onAddComment?: (path: string, startLine: number, endLine: number) => void
   /** Adds a preview's design comments to the composer as a chip. */
@@ -494,7 +492,6 @@ export function WorkspacePanel({
           <PlanTabView
             plan={plan}
             sessionId={sessionId}
-            onClearPlan={onClearPlan}
             onOpenFile={openChangedFile}
             onOpenPreview={canPreview ? openFilePreview : undefined}
             workspace={workspace}

@@ -2,15 +2,13 @@
  * The session's work: its plan (and whether it waits for review) and its
  * goal, with what the palette shows of them.
  */
-import { useCallback, useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import type { SessionGoal } from '@/api/types'
-import { failureToast } from '@/lib/failure-toast'
 import { useSessionGoalQuery } from '@/queries/useSessionGoalQuery'
-import { useClearSessionPlanMutation, useSessionPlanQuery } from '@/queries/useSessionPlanQuery'
+import { useSessionPlanQuery } from '@/queries/useSessionPlanQuery'
 import { useAgentStore } from '@/stores/useAgentStore'
 import { isRunLive } from '@/stores/useAgentStore/run-state'
 import { planSubmitted } from '@/lib/plan'
-import { useToastStore } from '@/stores/useToastStore'
 
 /** Where the goal's check stands: ``null`` while no check has ended. */
 function checkMark(goal: SessionGoal | null): string | null {
@@ -47,18 +45,10 @@ export function useSessionWork({ sessionId, workspace, handleOpenResult }: {
   /** Shows the canvas's Result tab. */
   handleOpenResult: () => void
 }) {
-  const pushToast = useToastStore((s) => s.push)
   const { data: planData } = useSessionPlanQuery(sessionId)
   const plan = planData?.plan ?? null
   const agentWorking = useAgentStore((s) => isRunLive(s.sessionRun))
   const planAwaitingReview = planSubmitted(plan) && !agentWorking
-  const { mutate: clearPlan } = useClearSessionPlanMutation()
-  const handleClearPlan = useCallback(() => {
-    if (!sessionId) return
-    clearPlan(sessionId, {
-      onError: (err) => pushToast(failureToast("Couldn't clear the plan", err)),
-    })
-  }, [sessionId, clearPlan, pushToast])
 
   // ── Session goal ───────────────────────────────────────────────────────────
   const { data: goalData } = useSessionGoalQuery(sessionId)
@@ -71,5 +61,5 @@ export function useSessionWork({ sessionId, workspace, handleOpenResult }: {
     [workspace, goal, handleOpenResult],
   )
 
-  return { plan, planAwaitingReview, handleClearPlan, goal, paletteGoal }
+  return { plan, planAwaitingReview, goal, paletteGoal }
 }

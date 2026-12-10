@@ -27,7 +27,6 @@ export const CHAT_VIEW_MODULES: Record<string, Factory> = {
   }),
   '@/queries/useSessionPlanQuery': () => ({
     useSessionPlanQuery: () => ({ data: { plan: null } }),
-    useClearSessionPlanMutation: () => ({ mutate: () => {} }),
   }),
   '@/queries/useSessionGoalQuery': () => ({
     useSessionGoalQuery: () => ({ data: undefined }),

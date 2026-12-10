@@ -479,15 +479,9 @@ describe('PlanTabView', () => {
     expect(screen.queryByRole('button', { name: 'Open file' })).toBeNull()
   })
 
-  it('asks before clearing the plan, and clears it on confirm', async () => {
-    const onClearPlan = mock(() => {})
-    renderTab({ onClearPlan })
-    fireEvent.click(screen.getByRole('button', { name: 'Clear plan…' }))
-
-    expect(await screen.findByText('Clear this plan?')).toBeTruthy()
-    expect(onClearPlan).not.toHaveBeenCalled()
-    fireEvent.click(screen.getByRole('button', { name: 'Clear plan' }))
-    await waitFor(() => expect(onClearPlan).toHaveBeenCalledTimes(1))
+  it('offers no way to clear the plan: a new plan from the agent replaces it', () => {
+    renderTab()
+    expect(screen.queryByRole('button', { name: /Clear plan/ })).toBeNull()
   })
 
 })
@@ -736,7 +730,7 @@ describe('PlanTabView — one review draft for the tab and the card', () => {
 describe('PlanTabView — a plan call in progress', () => {
   it('keeps showing the saved plan until the call finishes and the plan refetches', () => {
     setPlanCall('{"action":"write","content":"# Rewrite\\n\\n1. Start ov')
-    renderTab({ onClearPlan: () => {} })
+    renderTab()
 
     expect(screen.getByText('Write the migration')).toBeTruthy()
     expect(screen.queryByText('Start ov')).toBeNull()

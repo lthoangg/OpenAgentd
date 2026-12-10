@@ -38,7 +38,7 @@ import { failureToast } from '@/lib/failure-toast'
 import { useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { createPortal, flushSync } from 'react-dom'
 import { useQueryClient } from '@tanstack/react-query'
-import { ChevronRight, ExternalLink, FileText, MoreHorizontal, Pencil, Unlink } from 'lucide-react'
+import { ChevronRight, ExternalLink, FileText, MoreHorizontal, Pencil } from 'lucide-react'
 import type { SessionPlan } from '@/api/types'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Chip } from '@/components/ui/chip'
@@ -95,7 +95,6 @@ import { UNSENT_COMMENTS_HINT, usePlanCommentsInChat } from '../PlanReview/plan-
 import { usePlanDecision } from '../PlanReview/usePlanDecision'
 import { planReviewTarget } from '../PlanReview/plan-review-state'
 import { READING, editorDraft, editorError, hasUnsavedEdits, isEditing, planEditorStep } from './plan-editor-state'
-import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { usePhoneBarSlot } from './phone-bar-slot'
 
 /** Mirrors the server's ``PLAN_MAX_CHARS``; the feedback limit lives with the review draft. */
@@ -135,8 +134,6 @@ function isConflict(cause: unknown): boolean {
 export interface PlanTabViewProps {
   plan: SessionPlan | null
   sessionId: string | null
-  /** Stop using the plan in this session (a workspace file stays). */
-  onClearPlan?: () => void
   /** Open a workspace-relative path as a file tab. */
   onOpenFile?: (path: string) => void
   /** Open a workspace-relative HTML file in a Preview tab. */
@@ -171,7 +168,7 @@ export function planFileOpener(
   }
 }
 
-export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPreview, workspace = null, onSendPlanComments, onPostPlanComments }: PlanTabViewProps) {
+export function PlanTabView({ plan, sessionId, onOpenFile, onOpenPreview, workspace = null, onSendPlanComments, onPostPlanComments }: PlanTabViewProps) {
   const agentWorking = useAgentStore((s) => isRunLive(s.sessionRun))
   // The plan's current revision, while it is not approved (submitted or not).
   const review = planReviewTarget(plan, sessionId, agentWorking)
@@ -282,7 +279,6 @@ export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPr
   }
 
   const { copied, copy: copyToClipboard } = useCopyFeedback()
-  const [confirmClear, setConfirmClear] = useState(false)
 
   const content = plan?.content ?? ''
   const parts = useMemo(() => splitPlanAppendix(content), [content])
@@ -525,9 +521,6 @@ export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPr
           <DropdownItem key="open" onSelect={() => onOpenFile(plan.workspace_path as string)}>Open file</DropdownItem>
         ),
         <DropdownItem key="copy" onSelect={copy}>{copied ? 'Copied' : 'Copy plan'}</DropdownItem>,
-        onClearPlan && (
-          <DropdownItem key="clear" onSelect={() => setConfirmClear(true)}>Clear plan…</DropdownItem>
-        ),
       ].filter(Boolean)}
     </Dropdown>
   ) : null
@@ -535,16 +528,6 @@ export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPr
   return (
     <div ref={rootRef} className="flex h-full min-h-0 flex-col">
       {barSlot && moreMenu && createPortal(moreMenu, barSlot)}
-      {onClearPlan && (
-        <ConfirmDialog
-          open={confirmClear}
-          onOpenChange={setConfirmClear}
-          title="Clear this plan?"
-          description="The session stops following this plan and the agent no longer sees it. The plan file stays on disk."
-          confirmLabel="Clear plan"
-          onConfirm={onClearPlan}
-        />
-      )}
       {!barSlot && (
       <CanvasToolbar className="pr-1.5">
         <span className="text-xs text-(--color-text)">Plan</span>
@@ -594,14 +577,6 @@ export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPr
           </IconButton>
         )}
         {!mobile && <CopyButton label="Copy plan" size="toolbar" text={content} />}
-        {!mobile && onClearPlan && (
-          <IconButton
-            label="Clear plan…"
-            onClick={() => setConfirmClear(true)}
-          >
-            <Unlink aria-hidden="true" />
-          </IconButton>
-        )}
       </CanvasToolbar>
       )}
 

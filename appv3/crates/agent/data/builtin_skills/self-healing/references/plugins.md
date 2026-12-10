@@ -152,7 +152,8 @@ Use the `agentd plugin` command from `shell`:
    prints what it adds, and its fingerprint (`sha256 (marketplace)`).
 2. `agentd plugin add <git-url or folder>` (git URLs: `https://`, `ssh://`,
    `user@host:path`, `file://`; `--path <subfolder>` when the plugin is not at
-   the root). From `shell` it only prints the summary and exits with status 2.
+   the root), or `agentd plugin add <name>` for a marketplace plugin. From
+   `shell` it only prints the summary and exits with status 2.
    **Show that summary to the user**: skills, the exact command or URL of each
    MCP server, the permissions, the tools. When it lists MCP servers,
    permissions or tools, ask before installing, even when they asked for the

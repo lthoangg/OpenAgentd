@@ -1,4 +1,10 @@
-//! `agentd plugin add`: install a plugin from a folder or a git URL.
+//! `agentd plugin add`: install a plugin from a folder, a git URL, or its
+//! name in the marketplace.
+//!
+//! A name is looked up only when no folder of that name is here, so a local
+//! folder always wins. The entry supplies the source, folder, commit and
+//! fingerprint, and the install then runs exactly as the pinned command
+//! (`--rev`, `--sha256`) would, counted the same way.
 
 use super::prompt::{ask, Consent};
 use super::reload::{reload_server, Change};
@@ -9,6 +15,8 @@ use super::{installed, Ctx};
 use crate::cli::PluginAddArgs;
 use crate::ui::tilde;
 use anyhow::{anyhow, bail, Context, Result};
+use appv3_api::marketplace::plugins::{lookup, Lookup, PluginEntry};
+use appv3_api::marketplace::valid_id;
 use appv3_plugin_install::tree::{tree_hash, Limits};
 use appv3_plugins::{data_dir_name, disabled, load, set_enabled};
 use std::path::{Path, PathBuf};
@@ -46,9 +54,50 @@ fn pins(args: &PluginAddArgs, source: &Source) -> Result<(Option<String>, Option
     Ok((rev.map(str::to_ascii_lowercase), sha.map(str::to_ascii_lowercase)))
 }
 
+/// Where to install from, and the pins it is held to.
+struct Install {
+    source: Source,
+    path: Option<PathBuf>,
+    rev: Option<String>,
+    sha256: Option<String>,
+    /// The marketplace entry a name resolved to.
+    entry: Option<PluginEntry>,
+}
+
+/// The source as given, or, for a name that is no folder here, its
+/// marketplace entry.
+fn resolve(args: &PluginAddArgs) -> Result<Install> {
+    let name = args.source.as_str();
+    let why = match parse_source(name) {
+        Ok(source) => {
+            if matches!(source, Source::Folder(_)) && valid_id(name) {
+                emit(&[vec![ind(2), sp(Tone::Dim, format!("Using the folder {name} here. For the marketplace plugin of that name, run this from another folder."))]]);
+            }
+            let (rev, sha256) = pins(args, &source)?;
+            return Ok(Install { source, path: args.path.clone(), rev, sha256, entry: None });
+        }
+        Err(why) => why,
+    };
+    if !valid_id(name) {
+        bail!("{why}");
+    }
+    if args.path.is_some() || args.rev.is_some() || args.sha256.is_some() {
+        bail!("a marketplace name takes no --path, --rev or --sha256: its entry pins them");
+    }
+    let entry = match crate::client::block_on(lookup(name)) {
+        Lookup::Found(entry) => *entry,
+        Lookup::Off => bail!("{name} is not a folder here, and the marketplace is off (OPENAGENTD_MARKETPLACE=off); give a folder or a git URL instead"),
+        Lookup::Unreachable => bail!("Couldn't reach the marketplace to look up {name}, and there is no saved copy of it; give a folder or a git URL instead"),
+        Lookup::Missing { near: Some(near) } => bail!("No plugin named {name} in the marketplace, and no folder of that name here. Did you mean {near}?"),
+        Lookup::Missing { near: None } => bail!("No plugin named {name} in the marketplace, and no folder of that name here"),
+    };
+    let source = parse_source(&entry.source).map_err(|why| anyhow!("the marketplace entry {name} has a source this build refuses: {why}"))?;
+    println!("\n  {} ({name}) from the marketplace", inline(&entry.name, 60));
+    Ok(Install { source, path: entry.path.as_ref().map(PathBuf::from), rev: Some(entry.rev.clone()), sha256: Some(entry.sha256.clone()), entry: Some(entry) })
+}
+
 pub(super) fn add(args: &PluginAddArgs) -> Result<ExitCode> {
-    let source = parse_source(&args.source).map_err(|why| anyhow!("{why}"))?;
-    let (rev, sha256) = pins(args, &source)?;
+    let Install { source, path, rev, sha256, entry } = resolve(args)?;
     let ctx = Ctx::new();
     let install_dir = ctx.install_dir()?;
     std::fs::create_dir_all(install_dir).with_context(|| format!("create {}", pth(install_dir)))?;
@@ -56,7 +105,7 @@ pub(super) fn add(args: &PluginAddArgs) -> Result<ExitCode> {
     let staging = tempfile::Builder::new().prefix(STAGING_PREFIX).tempdir_in(install_dir).context("create a staging folder")?;
     let stage = dunce::canonicalize(staging.path()).context("open the staging folder")?;
 
-    let root = stage_source(&source, args.path.as_deref(), rev.as_deref(), &stage)?;
+    let root = stage_source(&source, path.as_deref(), rev.as_deref(), &stage)?;
     check_links(&root)?;
     // The files as they will be installed, before any of them is read as a plugin.
     if let Some(want) = &sha256 {
@@ -66,6 +115,9 @@ pub(super) fn add(args: &PluginAddArgs) -> Result<ExitCode> {
         }
     }
     let bundle = load(&root, &ctx.data_root).map_err(|why| anyhow!("the plugin was rejected: {}", inline(&why, 500)))?;
+    if let Some(entry) = entry.as_ref().filter(|e| e.id != bundle.name) {
+        bail!("the marketplace entry {} installs a plugin named {}; nothing was installed", entry.id, exact(&bundle.name));
+    }
 
     let dest = install_dir.join(data_dir_name(&bundle.name));
     let name = exact(&bundle.name);

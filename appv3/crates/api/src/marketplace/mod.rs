@@ -131,7 +131,7 @@ pub(crate) fn short_str(v: Option<&Value>, max: usize) -> Option<String> {
 }
 
 /// An entry id: lowercase letters, digits and `-`, from a letter, at most 40.
-pub(crate) fn valid_id(id: &str) -> bool {
+pub fn valid_id(id: &str) -> bool {
     let b = id.as_bytes();
     !b.is_empty() && b.len() <= 40 && b[0].is_ascii_lowercase() && b.iter().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || *c == b'-')
 }

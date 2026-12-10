@@ -513,7 +513,7 @@ pub enum LspCmd {
 
 #[derive(Debug, Subcommand)]
 pub enum PluginCmd {
-    /// Install a plugin from a folder or a git URL
+    /// Install a plugin from a folder, a git URL, or the marketplace
     ///
     /// Shows what the plugin adds (skills, MCP servers and their exact
     /// commands, permissions, tools) and asks before installing. The plugin's
@@ -521,6 +521,10 @@ pub enum PluginCmd {
     ///
     /// The source is a local folder, or a git URL: https://..., ssh://...,
     /// user@host:path, or file://... Any other kind of URL is refused.
+    ///
+    /// A plugin's name (agentd plugin add openagentd-media) installs its
+    /// marketplace entry, pinned to the entry's commit and fingerprint. A
+    /// folder of that name here wins; ./name always means the folder.
     ///
     /// Without --yes a terminal is asked. When stdin is not a terminal (an
     /// agent, a script), only the summary is printed and the exit status is
@@ -563,7 +567,8 @@ pub enum PluginCmd {
 
 #[derive(Debug, Args)]
 pub struct PluginAddArgs {
-    /// Folder or git URL (https://, ssh://, user@host:path, file://)
+    /// Folder, git URL (https://, ssh://, user@host:path, file://), or a
+    /// plugin's name in the marketplace
     pub source: String,
     /// Folder inside the source that holds the plugin, when it is not the root
     #[arg(long, value_name = "SUBFOLDER")]

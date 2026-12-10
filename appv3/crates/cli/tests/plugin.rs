@@ -730,7 +730,9 @@ fn add_refuses_sources_that_could_run_something() {
         ("http://example.com/x.git", "plain http:// URLs are not accepted"),
         ("git://example.com/x.git", "git:// URLs are not accepted"),
         ("ssh://-oProxyCommand=touch/x", "host must not start with '-'"),
-        ("some-name-that-is-no-folder", "is not a folder or a git URL"),
+        ("Some Name/that is no folder", "is not a folder or a git URL"),
+        // A word that could be a marketplace name: looked up, and here the marketplace is off.
+        ("some-name-that-is-no-folder", "is not a folder here, and the marketplace is off"),
     ] {
         let o = sb.run(&["plugin", "add", source, "--yes"]);
         assert_eq!(code(&o), 1, "{source}: {}", stdout(&o));
@@ -911,6 +913,122 @@ fn a_marketplace_install_counts_once_with_its_name_commit_and_device_kind() {
     for private in ["cookie:", "authorization:", "x-openagentd"] {
         assert!(!head.to_ascii_lowercase().contains(private), "{private} in {head}");
     }
+}
+
+/// A repository holding review-kit in `plugins/`, pinned at its first
+/// commit while the branch moves on, and a marketplace stub listing it.
+struct Listed {
+    stub: Stub,
+    rev: String,
+    sha: String,
+}
+
+fn listed(sb: &Sandbox, manifest_name: &str) -> Listed {
+    let repo = sb.path("repo");
+    copy_dir(&fixture("review-kit"), &repo.join("plugins/review-kit"));
+    commit_all(&repo);
+    let rev = git(&repo, &["rev-parse", "HEAD"]);
+    let sha = fingerprint(&repo.join("plugins/review-kit"));
+    write(&repo.join("plugins/review-kit/later.txt"), "added after the pin");
+    git(&repo, &["add", "-A"]);
+    git(&repo, &["commit", "-q", "-m", "later"]);
+    let entry = json!({"id": manifest_name, "name": "Review kit", "description": "d", "source": format!("file://{}", repo.display()),
+        "path": "plugins/review-kit", "rev": rev, "sha256": sha});
+    let list = json!({"version": 1, "plugins": [entry]});
+    let stub = Stub::start(vec![("GET", "/v1/plugins", 200, list.to_string()), ("POST", "/v1/plugins/review-kit/installs", 204, String::new())]);
+    Listed { stub, rev, sha }
+}
+
+fn with_marketplace(sb: &Sandbox, port: u16, args: &[&str]) -> Output {
+    let mut cmd = sb.command(args);
+    cmd.env("OPENAGENTD_MARKETPLACE_URL", format!("http://127.0.0.1:{port}/v1")).env_remove("OPENAGENTD_MARKETPLACE");
+    cmd.output().unwrap()
+}
+
+#[test]
+fn add_by_name_installs_the_marketplace_entry_at_its_pins() {
+    if !have_git() {
+        eprintln!("note: git is not installed; skipping add_by_name_installs_the_marketplace_entry_at_its_pins");
+        return;
+    }
+    let sb = Sandbox::new();
+    let Listed { stub, rev, sha } = listed(&sb, "review-kit");
+
+    let o = with_marketplace(&sb, stub.port, &["plugin", "add", "review-kit", "--yes"]);
+    let out = stdout(&o);
+    assert_eq!(code(&o), 0, "{out}\n{}", stderr(&o));
+    assert!(out.contains("Review kit (review-kit) from the marketplace"), "{out}");
+    assert!(out.contains(&format!("Commit {rev}, files match sha256 {sha}")), "{out}");
+    let installed = sb.plugins().join("review-kit");
+    assert!(installed.join("plugin.json").is_file() && !installed.join("later.txt").exists(), "the entry's commit, not the branch tip");
+    assert_eq!(fingerprint(&installed), sha);
+    let posts: Vec<_> = stub.requests().into_iter().filter(|r| r.starts_with("POST")).collect();
+    assert_eq!(posts, ["POST /v1/plugins/review-kit/installs"], "counted like the pinned command");
+}
+
+#[test]
+fn add_by_name_says_why_it_cannot_and_installs_nothing() {
+    if !have_git() {
+        eprintln!("note: git is not installed; skipping add_by_name_says_why_it_cannot_and_installs_nothing");
+        return;
+    }
+    let sb = Sandbox::new();
+    let Listed { stub, rev, .. } = listed(&sb, "review-kit");
+    let refused = |o: &Output, why: &str| {
+        assert_eq!(code(o), 1, "{why}: {}", stdout(o));
+        assert!(stderr(o).contains(why), "{why}: {}", stderr(o));
+    };
+
+    refused(&with_marketplace(&sb, stub.port, &["plugin", "add", "nope-kit", "--yes"]), "No plugin named nope-kit in the marketplace");
+    let o = with_marketplace(&sb, stub.port, &["plugin", "add", "review", "--yes"]);
+    refused(&o, "No plugin named review in the marketplace");
+    assert!(stderr(&o).contains("Did you mean review-kit?"), "{}", stderr(&o));
+    // The pins come from the entry; given ones would contradict it.
+    for extra in [vec!["--rev", rev.as_str()], vec!["--path", "x"], vec!["--sha256", &"0".repeat(64)]] {
+        let mut args = vec!["plugin", "add", "review-kit"];
+        args.extend(extra);
+        refused(&with_marketplace(&sb, stub.port, &args), "takes no --path, --rev or --sha256");
+    }
+    // Turned off: no lookup, and the way round it.
+    let o = sb.run(&["plugin", "add", "review-kit", "--yes"]);
+    refused(&o, "the marketplace is off");
+    assert!(stderr(&o).contains("a folder or a git URL"), "{}", stderr(&o));
+    // Unreachable, with no saved copy.
+    refused(&with_marketplace(&sb, free_port(), &["plugin", "add", "review-kit", "--yes"]), "Couldn't reach the marketplace");
+    assert!(names(&sb.plugins()).is_empty(), "nothing installed, nothing left: {:?}", names(&sb.plugins()));
+    assert!(stub.requests().iter().all(|r| !r.starts_with("POST")), "nothing counted");
+}
+
+#[test]
+fn add_by_name_refuses_an_entry_that_installs_another_plugin() {
+    if !have_git() {
+        eprintln!("note: git is not installed; skipping add_by_name_refuses_an_entry_that_installs_another_plugin");
+        return;
+    }
+    let sb = Sandbox::new();
+    let Listed { stub, .. } = listed(&sb, "other-kit");
+    let o = with_marketplace(&sb, stub.port, &["plugin", "add", "other-kit", "--yes"]);
+    assert_eq!(code(&o), 1, "{}", stdout(&o));
+    assert!(stderr(&o).contains("other-kit installs a plugin named review-kit"), "{}", stderr(&o));
+    assert!(names(&sb.plugins()).is_empty(), "{:?}", names(&sb.plugins()));
+}
+
+#[test]
+fn a_folder_with_the_name_wins_over_the_marketplace() {
+    if !have_git() {
+        eprintln!("note: git is not installed; skipping a_folder_with_the_name_wins_over_the_marketplace");
+        return;
+    }
+    let sb = Sandbox::new();
+    let Listed { stub, .. } = listed(&sb, "review-kit");
+    // The command runs in the sandbox root: a folder there named like the entry.
+    copy_dir(&fixture("changelog-tools"), &sb.path("review-kit"));
+    let o = with_marketplace(&sb, stub.port, &["plugin", "add", "review-kit", "--yes"]);
+    let out = stdout(&o);
+    assert_eq!(code(&o), 0, "{out}\n{}", stderr(&o));
+    assert!(out.contains("Using the folder review-kit here"), "{out}");
+    assert_eq!(names(&sb.plugins()), ["changelog-tools"]);
+    assert!(stub.requests().is_empty(), "a folder install never looks the name up: {:?}", stub.requests());
 }
 
 #[test]

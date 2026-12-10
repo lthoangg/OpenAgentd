@@ -122,6 +122,38 @@ pub async fn load(refresh: bool) -> (Vec<PluginEntry>, Source) {
     super::load(KIND, refresh, read).await.unwrap_or((vec![], "none"))
 }
 
+/// What the marketplace holds under a plugin's name, for
+/// `agentd plugin add <name>`.
+#[derive(Debug)]
+pub enum Lookup {
+    /// The marketplace is turned off (or its address is refused).
+    Off,
+    /// No list: the fetch failed and there is no saved copy.
+    Unreachable,
+    /// The list has no entry with that id; `near` is one whose id holds the
+    /// name, or whose display name is the name.
+    Missing {
+        near: Option<String>,
+    },
+    Found(Box<PluginEntry>),
+}
+
+/// The entry with id `id`, from the cached list or one fetch of it.
+pub async fn lookup(id: &str) -> Lookup {
+    if super::base().is_none() {
+        return Lookup::Off;
+    }
+    let (entries, source) = load(false).await;
+    if source == "none" {
+        return Lookup::Unreachable;
+    }
+    if let Some(e) = entries.iter().find(|e| e.id == id) {
+        return Lookup::Found(Box::new(e.clone()));
+    }
+    let near = entries.iter().find(|e| e.id.contains(id) || e.name.eq_ignore_ascii_case(id)).map(|e| e.id.clone());
+    Lookup::Missing { near }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

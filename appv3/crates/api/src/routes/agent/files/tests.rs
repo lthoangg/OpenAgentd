@@ -72,12 +72,25 @@ fn ignored_of(root: &Path) -> Vec<String> {
     list_files(root).0.iter().filter(|f| f["ignored"] == true).map(|f| f["path"].as_str().unwrap().to_string()).collect()
 }
 
-/// Ignored media, a nested noise dir, OS clutter and an oversized build dir.
+/// Ignored media, a nested noise dir, OS clutter, an oversized build dir and
+/// small `dist/` build output (left out by name, at the root and nested).
 fn ignored_tree(root: &Path) {
-    std::fs::write(root.join(".gitignore"), "out/\nbuild/\n*.log\n.DS_Store\nnode_modules/\n.env\n").unwrap();
-    for f in
-        ["out/clip.mp4", "out/nested/frame.png", "out/node_modules/p.js", "out/.DS_Store", "web/node_modules/q.js", "debug.log", ".DS_Store", "keep.txt", ".env", "out/.env.local"]
-    {
+    std::fs::write(root.join(".gitignore"), "out/\nbuild/\n*.log\n.DS_Store\nnode_modules/\n.env\ndist/\n").unwrap();
+    for f in [
+        "out/clip.mp4",
+        "out/nested/frame.png",
+        "out/node_modules/p.js",
+        "out/.DS_Store",
+        "out/dist/bundle.js",
+        "web/node_modules/q.js",
+        "web/dist/index.js",
+        "dist/app.js",
+        "debug.log",
+        ".DS_Store",
+        "keep.txt",
+        ".env",
+        "out/.env.local",
+    ] {
         let p = root.join(f);
         std::fs::create_dir_all(p.parent().unwrap()).unwrap();
         std::fs::write(p, "x").unwrap();

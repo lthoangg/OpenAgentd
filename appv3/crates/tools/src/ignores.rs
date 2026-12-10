@@ -37,9 +37,21 @@ pub const NOISE_DIR_NAMES: &[&str] = &[
 ];
 
 /// A gitignored directory holding more files than this is build output or a
-/// cache (`target/`, `dist/`); smaller ignored directories (`out/`, local
+/// cache (`target/`, `.openagentd/`); smaller ignored directories (`out/`, local
 /// notes) are treated like the visible tree.
 pub const MAX_IGNORED_DIR_FILES: usize = 500;
+
+/// Gitignored directories that are build output by their name, left out of
+/// the listing at any size (a small `dist/` would otherwise crowd Quick Open
+/// with bundles). Unlike [`NOISE_DIR_NAMES`] they are not skipped everywhere:
+/// Preview still suggests `dist/index.html`, and a cited file there opens.
+pub const BUILD_DIR_NAMES: &[&str] = &["dist"];
+
+/// Whether a directory named `name` is skipped inside a gitignored directory:
+/// noise or build output.
+pub fn is_skipped_in_ignored_dir(name: &str) -> bool {
+    NOISE_DIR_NAMES.contains(&name) || BUILD_DIR_NAMES.contains(&name)
+}
 
 /// Git's ignore rules for a tree rooted at `root` (see [`Ignores`]).
 pub fn load_gitignore(root: &Path) -> Ignores {
@@ -52,10 +64,14 @@ pub fn is_gitignored(gi: &Ignores, rel: &str, is_dir: bool) -> bool {
     gi.matched_or_any_parent(rel, is_dir)
 }
 
-/// Whether the gitignored directory `dir` is small: at most
-/// [`MAX_IGNORED_DIR_FILES`] files outside noise directories. Counts with
-/// `readdir` alone and stops at the limit, so a huge `target/` costs little.
+/// Whether the gitignored directory `dir` is listed: not build output by its
+/// name ([`BUILD_DIR_NAMES`]) and small, at most [`MAX_IGNORED_DIR_FILES`]
+/// files outside noise and build directories. Counts with `readdir` alone and
+/// stops at the limit, so a huge `target/` costs little.
 pub fn is_searchable_ignored_dir(dir: &Path) -> bool {
+    if dir.file_name().is_some_and(|n| BUILD_DIR_NAMES.contains(&n.to_string_lossy().as_ref())) {
+        return false;
+    }
     let mut files = 0usize;
     let mut stack = vec![dir.to_path_buf()];
     while let Some(d) = stack.pop() {
@@ -63,7 +79,7 @@ pub fn is_searchable_ignored_dir(dir: &Path) -> bool {
         for e in rd.flatten() {
             match e.file_type() {
                 Ok(t) if t.is_dir() => {
-                    if !NOISE_DIR_NAMES.contains(&e.file_name().to_string_lossy().as_ref()) {
+                    if !is_skipped_in_ignored_dir(&e.file_name().to_string_lossy()) {
                         stack.push(e.path());
                     }
                 }
@@ -178,6 +194,21 @@ mod tests {
         let p = root.join(rel);
         std::fs::create_dir_all(p.parent().unwrap()).unwrap();
         std::fs::write(p, body).unwrap();
+    }
+
+    #[test]
+    fn a_dist_folder_is_never_listed_and_not_counted_inside_another() {
+        let d = tempfile::tempdir().unwrap();
+        let r = d.path();
+        write(r, "dist/app.js", "x");
+        write(r, "out/clip.mp4", "x");
+        for i in 0..MAX_IGNORED_DIR_FILES {
+            write(r, &format!("out/dist/{i}.js"), "x");
+        }
+        // `dist/` is build output by its name, however small; inside another
+        // ignored directory it is not counted.
+        assert!(!is_searchable_ignored_dir(&r.join("dist")));
+        assert!(is_searchable_ignored_dir(&r.join("out")));
     }
 
     #[test]

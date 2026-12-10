@@ -816,9 +816,11 @@ mod tests {
     async fn exercise(backend: Backend) {
         let dir = tempfile::tempdir().unwrap();
         let root = dunce::canonicalize(dir.path()).unwrap();
-        std::fs::write(root.join(".gitignore"), "build/\ntarget/\n").unwrap();
+        std::fs::write(root.join(".gitignore"), "build/\ntarget/\ndist/\n").unwrap();
         std::fs::create_dir_all(root.join("src")).unwrap();
         std::fs::create_dir_all(root.join("build")).unwrap();
+        // Build output by name: left out of the listing at any size.
+        std::fs::create_dir_all(root.join("dist")).unwrap();
         std::fs::create_dir_all(root.join("node_modules")).unwrap();
         // Too big to list: changes inside are not reported.
         std::fs::create_dir_all(root.join("target")).unwrap();
@@ -833,6 +835,7 @@ mod tests {
 
         std::fs::write(root.join("node_modules/pkg.js"), "x").unwrap();
         std::fs::write(root.join("target/new.o"), "x").unwrap();
+        std::fs::write(root.join("dist/app.js"), "x").unwrap();
         std::fs::write(root.join("top.txt"), "x").unwrap();
         assert!(wait_for(&mut sub, &root, &mut seen, |s| reported(s, "top.txt")).await, "{backend:?}: no event for top.txt: {seen:?}");
         // A small gitignored directory is listed, so its changes are reported.
@@ -850,7 +853,7 @@ mod tests {
         for v in &seen {
             for p in v["paths"].as_array().unwrap() {
                 let p = p.as_str().unwrap();
-                assert!(!p.starts_with("node_modules") && !p.starts_with("target"), "{backend:?}: noise or big ignored path reported: {p}");
+                assert!(!p.starts_with("node_modules") && !p.starts_with("target") && !p.starts_with("dist"), "{backend:?}: noise, build output or big ignored path reported: {p}");
             }
         }
     }

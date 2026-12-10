@@ -10,7 +10,7 @@ use crate::AppState;
 use appv3_agent::manager;
 use appv3_agent::session::session_workspace_dir;
 use appv3_db as db;
-use appv3_tools::ignores::{is_gitignored, load_gitignore, MAX_IGNORED_DIR_FILES, NOISE_DIR_NAMES};
+use appv3_tools::ignores::{is_gitignored, is_skipped_in_ignored_dir, load_gitignore, BUILD_DIR_NAMES, MAX_IGNORED_DIR_FILES, NOISE_DIR_NAMES};
 use axum::extract::{Path as AxPath, State};
 use axum::http::HeaderMap;
 use axum::response::Response;
@@ -271,12 +271,15 @@ impl Listing {
     }
 }
 
-/// Every file under the gitignored directory `dir`, skipping noise
-/// directories and OS clutter. `None` once it holds more than
-/// [`MAX_IGNORED_DIR_FILES`]: names are counted with `readdir` alone, so an
-/// oversized `target/` is rejected before a single file is stat'ed.
-/// Symlinked directories are not followed.
+/// Every file under the gitignored directory `dir`, skipping noise and build
+/// directories and OS clutter. `None` for build output by its name (`dist/`)
+/// or once it holds more than [`MAX_IGNORED_DIR_FILES`]: names are counted
+/// with `readdir` alone, so an oversized `target/` is rejected before a
+/// single file is stat'ed. Symlinked directories are not followed.
 fn walk_ignored_dir(root: &Path, rr: &Path, dir: &Path) -> Option<Vec<Value>> {
+    if dir.file_name().is_some_and(|n| BUILD_DIR_NAMES.contains(&n.to_string_lossy().as_ref())) {
+        return None;
+    }
     let mut paths = vec![];
     let mut stack = vec![dir.to_path_buf()];
     while let Some(current) = stack.pop() {
@@ -286,7 +289,7 @@ fn walk_ignored_dir(root: &Path, rr: &Path, dir: &Path) -> Option<Vec<Value>> {
             let n = e.file_name().to_string_lossy().to_string();
             match e.file_type() {
                 Ok(t) if t.is_dir() => {
-                    if !NOISE_DIR_NAMES.contains(&n.as_str()) {
+                    if !is_skipped_in_ignored_dir(&n) {
                         dirs.push(n);
                     }
                 }

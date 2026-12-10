@@ -114,6 +114,12 @@ function getToolDisplayInternal(name: string, parsed: Record<string, unknown>): 
   if (name === 'shell') {
     const description = str(parsed, 'description')
     const command = str(parsed, 'command')
+    // `stop` ends background command N instead of running one.
+    const stop = typeof parsed.stop === 'number' ? parsed.stop : null
+    if (stop !== null && !command) {
+      const label = `Stop command ${stop}`
+      return { header: <Arg>{label}</Arg>, headerTitle: label, formattedArgs: null }
+    }
     const oneLine = command ? command.replace(/\s*\n\s*/g, ' ') : null
     return {
       header: description ? <Arg>{description}</Arg> : oneLine ? <Arg>{trunc(oneLine, 80)}</Arg> : null,

@@ -192,7 +192,9 @@ async fn a_command_not_waited_for_never_starts_a_turn_and_is_read_by_the_next() 
 
 /// A waited command that runs long is never ended for it: each check-in
 /// starts a turn that says it still runs, and the agent decides. Here it
-/// waits once, then ends the command with what the check-in told it.
+/// waits once, then ends the command with what the check-in told it: a
+/// `shell` `stop`, whose result says how it ended, so no report starts
+/// another turn after the agent's answer.
 #[cfg(unix)]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_long_waited_command_checks_in_and_the_lead_decides_to_end_it() {
@@ -208,15 +210,14 @@ async fn a_long_waited_command_checks_in_and_the_lead_decides_to_end_it() {
     let spec = jobs::Start { session_id: &l.sid, dir, command: "make build", description: "", wait: true, reports: true, check_in: Some(Duration::from_millis(400)) };
     let job = jobs::start(cmd, spec).unwrap();
     l.script(MockProvider::text("Still building; I will keep waiting."));
-    l.script(MockProvider::tool_call("k1", "shell", &json!({"command": jobs::end_command(&job)}).to_string()));
+    l.script(MockProvider::tool_call("k1", "shell", &json!({"stop": job.number}).to_string()));
     l.script(MockProvider::text("I ended the stuck build."));
-    l.script(MockProvider::text("It is gone."));
 
     // The first check-in starts a turn on the idle lead; the command runs on.
     wait_until("the lead to read the first check-in", || l.read("[Background command 1 is still running after")).await;
     l.turn_ends().await;
     let check_in = l.sent(0).into_iter().find(|m| m.contains("is still running after")).unwrap();
-    assert!(check_in.contains("make build") && check_in.contains("building") && check_in.contains(&jobs::end_command(&job)), "{check_in}");
+    assert!(check_in.contains("make build") && check_in.contains("building") && check_in.contains("call shell with stop=1"), "{check_in}");
     assert_eq!(background_commands::running(&l.sid).len(), 1, "a check-in ended the command");
     assert!(jobs::has_waited(&l.sid) && delegation::has_pending_work(&l.pool, &l.sid).await, "the lead no longer waits for it");
     let rows = appv3_db::llm_window_rows(&l.pool, &l.sid, false).await.unwrap();
@@ -224,13 +225,18 @@ async fn a_long_waited_command_checks_in_and_the_lead_decides_to_end_it() {
     let running = &row.extra_json().unwrap()[background_commands::RUNNING_KEY];
     assert_eq!((running["number"].as_u64(), running["lines"].as_u64()), (Some(1), Some(1)), "{running}");
 
-    // The next check-in: the lead ends the command, and hears how it ended.
-    wait_until("the lead to read that the command ended", || l.read("[Background command 1 failed")).await;
+    // The next check-in: the lead stops the command, and its call says how it ended.
+    wait_until("the lead to read its stop's result", || l.read("[Stopped background command 1]")).await;
     l.turn_ends().await;
-    wait_until("the command to leave the list", || background_commands::running(&l.sid).is_empty()).await;
-    assert!(!jobs::has_waited(&l.sid));
+    assert!(background_commands::running(&l.sid).is_empty() && !jobs::has_waited(&l.sid));
+    let stopped = l.sent(2).into_iter().find(|m| m.starts_with("[Stopped background command 1]")).unwrap();
+    assert!(stopped.contains("make build") && stopped.contains("building"), "{stopped}");
     let record: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(job.log_path.with_extension("json")).unwrap()).unwrap();
-    assert_eq!(record["end"].as_str(), Some("exited"), "the command was ended by the agent's kill, not by a limit");
+    assert_eq!(record["end"].as_str(), Some("stopped_by_agent"));
+    // No end report (decided before the stop returned): nothing is queued,
+    // and no turn follows the answer.
+    assert!(!appv3_db::has_queued_user_messages(&l.pool, &l.sid).await.unwrap());
+    assert_eq!((l.calls(), l.session.state().as_str()), (3, "idle"), "the stop's end started another turn");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

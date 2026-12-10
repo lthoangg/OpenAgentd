@@ -22,6 +22,14 @@ beforeEach(() => stubClipboard())
 // ---------------------------------------------------------------------------
 
 describe("ToolCall — shell display", () => {
+  it("names a stop call by the command it ends and shows how it ended", () => {
+    const result = "[Stopped background command 3]\nmake dev\nOutput (1 line, also in /data/sessions/s1/commands/3.log):\nserving"
+    render(<ToolCall name="shell" args={JSON.stringify({ stop: 3 })} done result={result} />)
+    getHeader("shell: Stop command 3")
+    fireEvent.click(screen.getByRole("button", { name: "Expand shell details" }))
+    expect(document.body.textContent).toContain("serving")
+  })
+
   it("shows a background call as started, with its command number, not as output or a failure", () => {
     const args = JSON.stringify({ command: "make verify-v3", background: true, wait: true })
     const result = "[Started in the background: command 3]\nOutput: /data/sessions/s1/commands/3.log\nIts result arrives as a message when it exits."

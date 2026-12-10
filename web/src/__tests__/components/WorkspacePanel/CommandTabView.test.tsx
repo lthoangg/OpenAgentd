@@ -98,5 +98,6 @@ describe('commandEndView', () => {
     expect(commandEndView({ end: 'exited', exit_code: 2, signal: null, ran_seconds: 1 })).toEqual({ text: 'exit 2', tone: 'error' })
     expect(commandEndView({ end: 'timed_out', exit_code: null, signal: 9, ran_seconds: 1 }).text).toBe('timed out')
     expect(commandEndView({ end: 'cut_off', exit_code: null, signal: null, ran_seconds: null }).text).toBe('lost on restart')
+    expect(commandEndView({ end: 'stopped_by_agent', exit_code: null, signal: 15, ran_seconds: 1 })).toEqual({ text: 'stopped', tone: 'neutral' })
   })
 })

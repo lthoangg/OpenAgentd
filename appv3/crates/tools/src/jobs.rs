@@ -75,6 +75,9 @@ pub enum End {
     TimedOut,
     /// The user stopped this command from the session's list.
     StoppedByUser,
+    /// The agent stopped it with `shell` `stop`: the call's result already
+    /// says how it ended, so no report follows.
+    StoppedByAgent,
     /// The user stopped the session's turn.
     TurnStopped,
     SessionDeleted,
@@ -85,7 +88,7 @@ pub enum End {
 impl End {
     /// The end `word` names (see [`End::as_str`]).
     pub fn parse(word: &str) -> Option<End> {
-        [End::Exited, End::TimedOut, End::StoppedByUser, End::TurnStopped, End::SessionDeleted, End::Shutdown].into_iter().find(|e| e.as_str() == word)
+        [End::Exited, End::TimedOut, End::StoppedByUser, End::StoppedByAgent, End::TurnStopped, End::SessionDeleted, End::Shutdown].into_iter().find(|e| e.as_str() == word)
     }
 
     pub fn as_str(self) -> &'static str {
@@ -93,6 +96,7 @@ impl End {
             End::Exited => "exited",
             End::TimedOut => "timed_out",
             End::StoppedByUser => "stopped_by_user",
+            End::StoppedByAgent => "stopped_by_agent",
             End::TurnStopped => "turn_stopped",
             End::SessionDeleted => "session_deleted",
             End::Shutdown => "shutdown",
@@ -100,8 +104,8 @@ impl End {
     }
 
     /// Whether the agent hears of this end. Stopping the turn or deleting
-    /// the session must not start another turn, and a shutdown is reported
-    /// by the next start.
+    /// the session must not start another turn, a stop by the agent was
+    /// answered by its own call, and a shutdown is reported by the next start.
     pub fn tells_agent(self) -> bool {
         matches!(self, End::Exited | End::TimedOut | End::StoppedByUser)
     }
@@ -316,15 +320,39 @@ pub fn started_text(job: &Job) -> String {
         }
         (false, _) => "No message arrives when it exits; read the log to check on it.",
     };
-    format!("[Started in the background: command {}]\nOutput: {}\n{report} To end it early: {}", job.number, job.log_path.display(), end_command(job))
+    format!("[Started in the background: command {}]\nOutput: {}\n{report} To end it early: {}.", job.number, job.log_path.display(), stop_hint(job))
 }
 
-/// The command that ends `job` with everything it started.
-pub fn end_command(job: &Job) -> String {
-    if cfg!(windows) {
-        format!("taskkill /PID {} /T /F", job.pid)
+/// How the model ends `job` itself: a `shell` call with `stop`, which waits
+/// until it is gone and returns how it ended, so no report follows. A
+/// `kill` of its own would read as a failure and send one.
+pub fn stop_hint(job: &Job) -> String {
+    format!("call shell with stop={}", job.number)
+}
+
+/// What a `shell` `stop` call returns: how the command ended and the end of
+/// its output.
+pub fn stopped_text(e: &Ended) -> String {
+    let head = match e.end {
+        End::StoppedByAgent => format!("[Stopped background command {}]", e.job.number),
+        // It ended by itself before the stop reached it.
+        _ if e.succeeded() => format!("[Background command {} had already succeeded]", e.job.number),
+        _ => format!("[Background command {} had already ended: exit code {}]", e.job.number, crate::shell::format_exit_code(e.code, e.signal)),
+    };
+    format!("{head}\n{}\n{}", crate::shell::clip(&e.job.command), output_text(&e.tail, e.lines, &e.job.log_path))
+}
+
+/// The end of a command's output as a report quotes it: a caption that says
+/// how much of it is shown and where the rest is, then the lines.
+pub fn output_text(tail: &str, lines: usize, log: &Path) -> String {
+    let shown = if tail.is_empty() { 0 } else { tail.split('\n').count() };
+    let log = log.display();
+    if lines == 0 {
+        "No output.".to_string()
+    } else if shown >= lines {
+        format!("Output ({lines} {}, also in {log}):\n{tail}", if lines == 1 { "line" } else { "lines" })
     } else {
-        format!("kill -- -{}", job.pid)
+        format!("Last {shown} of {} lines (full output: {log}):\n{tail}", appv3_core::pystr::thousands(lines))
     }
 }
 
@@ -445,14 +473,14 @@ async fn stop_these(targets: Vec<(mpsc::UnboundedSender<End>, Outcome)>, end: En
     stopped
 }
 
-/// End command `number` of `session_id` and wait until it is gone. `false`
-/// when it was not running.
-pub async fn stop(session_id: &str, number: u64, end: End) -> bool {
-    let target = reg().lock().unwrap().get(&key(session_id)).and_then(|s| s.live.get(&number)).map(|l| (l.stop.clone(), l.outcome.clone()));
-    match target {
-        Some(t) => stop_these(vec![t], end).await == 1,
-        None => false,
-    }
+/// End command `number` of `session_id` and wait until it is gone: how it
+/// ended (by `end`, or by itself just before). `None` when it was not
+/// running or did not go within [`STOP_LIMIT`].
+pub async fn stop(session_id: &str, number: u64, end: End) -> Option<Arc<Ended>> {
+    let (tx, mut outcome) = reg().lock().unwrap().get(&key(session_id)).and_then(|s| s.live.get(&number)).map(|l| (l.stop.clone(), l.outcome.clone()))?;
+    let _ = tx.send(end);
+    let ended = tokio::time::timeout(STOP_LIMIT, outcome.wait_for(Option::is_some)).await.ok()?.ok()?;
+    ended.clone()
 }
 
 /// End the commands of `session_id` (only those it waits for with
@@ -819,11 +847,11 @@ mod tests {
         }
         let child = Pid::from_raw(std::fs::read_to_string(&pidfile).unwrap().trim().parse().unwrap());
         let outcome = outcome("s-stop", job.number).unwrap();
-        assert!(stop("s-stop", job.number, End::StoppedByUser).await);
+        let stopped = stop("s-stop", job.number, End::StoppedByUser).await.expect("it was running");
         let e = outcome.borrow().clone().unwrap();
-        assert_eq!(e.end, End::StoppedByUser);
+        assert_eq!((e.end, stopped.end), (End::StoppedByUser, End::StoppedByUser));
         assert!(kill(child, None).is_err(), "the command's child outlived the stop");
-        assert!(!stop("s-stop", job.number, End::StoppedByUser).await, "a command that ended cannot be stopped again");
+        assert!(stop("s-stop", job.number, End::StoppedByUser).await.is_none(), "a command that ended cannot be stopped again");
     }
 
     /// A stop and the command's own exit land together: the supervisor moves
@@ -841,13 +869,14 @@ mod tests {
             let stopped = stop(&session, job.number, End::StoppedByUser).await;
             let ended = tokio::time::timeout(Duration::from_secs(20), watching.wait_for(Option::is_some)).await.unwrap().unwrap().clone().unwrap();
             assert!(matches!(ended.end, End::Exited | End::StoppedByUser), "{:?}", ended.end);
-            if !stopped {
-                assert_eq!(ended.end, End::Exited, "a stop that found nothing running lost the race");
+            match &stopped {
+                None => assert_eq!(ended.end, End::Exited, "a stop that found nothing running lost the race"),
+                Some(s) => assert_eq!(s.end, ended.end, "the stop and the waiters read different ends"),
             }
             let record: Value = serde_json::from_str(&std::fs::read_to_string(job.log_path.with_extension("json")).unwrap()).unwrap();
             assert_eq!(record["end"].as_str(), Some(ended.end.as_str()), "the record and the outcome disagree");
             assert!(running(&session).is_empty() && !has_waited(&session));
-            assert!(!stop(&session, job.number, End::StoppedByUser).await, "a command ends once");
+            assert!(stop(&session, job.number, End::StoppedByUser).await.is_none(), "a command ends once");
         }
     }
 
@@ -963,7 +992,7 @@ mod tests {
         };
         let waited = started_text(&job(true, true));
         assert!(waited.starts_with("[Started in the background: command 3]\nOutput: /a/commands/3.log\n"), "{waited}");
-        assert!(waited.contains("arrives as a message when it exits") && waited.ends_with("To end it early: kill -- -48211"), "{waited}");
+        assert!(waited.contains("arrives as a message when it exits") && waited.ends_with("To end it early: call shell with stop=3."), "{waited}");
         assert!(waited.contains("a message every 30 minutes says it still does") && !waited.contains("ended after"), "{waited}");
         assert!(started_text(&job(false, true)).contains("If it exits, a message says so"));
         assert!(started_text(&job(true, false)).contains("No message arrives"));

@@ -138,7 +138,7 @@ export interface CommandOutputResponse {
   running: boolean
   /** `null` while it runs. `end: "cut_off"`: a restart lost it, so how it ended is unknown. */
   outcome: {
-    end: 'exited' | 'timed_out' | 'stopped_by_user' | 'turn_stopped' | 'session_deleted' | 'shutdown' | 'cut_off'
+    end: 'exited' | 'timed_out' | 'stopped_by_user' | 'stopped_by_agent' | 'turn_stopped' | 'session_deleted' | 'shutdown' | 'cut_off'
     exit_code: number | null
     signal: number | null
     ran_seconds: number | null

@@ -248,6 +248,15 @@ pub(super) fn runtime_log(history: &[ChatMessage], goal_id: &str) -> String {
         let args: Value = serde_json::from_str(&call.function.arguments).unwrap_or(Value::Null);
         let result = results.get(call.id.as_str()).copied();
         match call.function.name.as_str() {
+            "shell" if args.get("stop").is_some_and(|v| !v.is_null()) => {
+                // Ends a background command; the call's result says how.
+                let number = args.get("stop").and_then(Value::as_u64).map_or("?".to_string(), |n| n.to_string());
+                let outcome = match result {
+                    None => "no result yet".to_string(),
+                    Some(r) => crate::util::head_chars(r.lines().next().unwrap_or("").trim(), 160).to_string(),
+                };
+                steps.push(Step { line: format!("stopped background command {number}: {outcome}"), finished: false, changed: vec![] });
+            }
             "shell" => {
                 // One line, and no backtick to end its quote: a command cannot
                 // pose as another step.

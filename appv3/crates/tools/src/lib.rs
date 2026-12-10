@@ -555,7 +555,7 @@ mod tests {
         let set = real_tools();
         assert_eq!(resolve_tool_alias(&set, "str_replace", r#"{"path": "a", "old_string": "x", "new_string": "y"}"#), None);
         assert_eq!(resolve_tool_alias(&set, "edit", r#"{"file_path": "a"}"#), None);
-        assert_eq!(resolve_tool_alias(&set, "bash", "{}"), None, "shell requires command");
+        assert_eq!(resolve_tool_alias(&set, "bash", r#"{"script": "ls"}"#), None, "shell has no `script`");
         assert_eq!(resolve_tool_alias(&set, "bash", "not json"), None);
         assert_eq!(resolve_tool_alias(&set, "teleport", "{}"), None);
         assert_eq!(resolve_tool_alias(&set, "shell", r#"{"command": "ls"}"#), None, "a real name needs no alias");

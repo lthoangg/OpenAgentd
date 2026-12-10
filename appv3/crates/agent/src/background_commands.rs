@@ -139,7 +139,7 @@ pub fn sessions_waiting() -> Vec<String> {
 /// The user stopped command `number` of `session_id` from its list. `false`
 /// when it was not running.
 pub async fn stop(session_id: &str, number: u64) -> bool {
-    jobs::stop(session_id, number, End::StoppedByUser).await
+    jobs::stop(session_id, number, End::StoppedByUser).await.is_some()
 }
 
 /// The user stopped the session's run: end what it waits for, without a
@@ -253,16 +253,7 @@ pub fn report_text(e: &Ended) -> String {
         _ if e.succeeded() => format!("[Background command {n} succeeded after {ran}]"),
         _ => format!("[Background command {n} failed: exit code {} after {ran}]", appv3_tools::shell::format_exit_code(e.code, e.signal)),
     };
-    let log = e.job.log_path.display();
-    let tail_lines = shown_lines(e);
-    let output = if e.lines == 0 {
-        "No output.".to_string()
-    } else if tail_lines >= e.lines {
-        format!("Output ({} {}, also in {log}):\n{}", e.lines, if e.lines == 1 { "line" } else { "lines" }, e.tail)
-    } else {
-        format!("Last {tail_lines} of {} lines (full output: {log}):\n{}", appv3_core::pystr::thousands(e.lines), e.tail)
-    };
-    format!("{head}\n{}\n{output}", shown(&e.job.command))
+    format!("{head}\n{}\n{}", shown(&e.job.command), jobs::output_text(&e.tail, e.lines, &e.job.log_path))
 }
 
 fn shown_lines(e: &Ended) -> usize {
@@ -286,7 +277,7 @@ pub fn still_running_text(p: &Progress) -> String {
     let every = crate::retry::format_duration(jobs::check_in_every().as_secs_f64());
     let head = format!(
         "[Background command {n} is still running after {ran}, with no result yet. It keeps running: you hear again when it exits, or in {every}. If it is stuck or no longer needed, end it: {}]",
-        jobs::end_command(&p.job)
+        jobs::stop_hint(&p.job)
     );
     let log = p.job.log_path.display();
     let quoted = tail_lines(&p.tail);
@@ -453,7 +444,7 @@ mod tests {
             text,
             format!(
                 "[Background command 3 is still running after 30m, with no result yet. It keeps running: you hear again when it exits, or in 30m. If it is stuck or no longer needed, end it: {}]\nmake verify-v3 --all\nLast 2 of 1,203 lines so far (full output: /a/commands/3.log):\nstep 9\nstep 10",
-                jobs::end_command(&job)
+                jobs::stop_hint(&job)
             )
         );
         assert!(still_running_text(&progress("", 0)).ends_with("\nNo output yet."));

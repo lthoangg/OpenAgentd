@@ -154,7 +154,7 @@ mod tests {
 
     #[test]
     fn only_a_shutdown_end_is_reported_by_the_next_start() {
-        for end in [End::Exited, End::TimedOut, End::StoppedByUser, End::TurnStopped, End::SessionDeleted] {
+        for end in [End::Exited, End::TimedOut, End::StoppedByUser, End::StoppedByAgent, End::TurnStopped, End::SessionDeleted] {
             assert_eq!(JobMachine::step(&JobState::Ended { end }, &JobEvent::Lose), None, "{end:?} was told when it happened");
         }
         assert_eq!(JobMachine::step(&JobState::Ended { end: End::Shutdown }, &JobEvent::Lose), Some(JobState::CutOff));

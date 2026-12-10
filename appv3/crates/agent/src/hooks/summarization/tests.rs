@@ -311,7 +311,7 @@ async fn compaction_lists_the_background_commands_still_running_after_the_summar
     assert!(text.starts_with("<background_commands>\n") && text.contains("- command 1 (`make dev`), started ") && text.contains(&job.log_path.display().to_string()), "{text}");
 
     // Once it has ended, the next compaction writes no note, and the old one is summarised away.
-    assert!(jobs::stop("s-compact", job.number, jobs::End::SessionDeleted).await);
+    assert!(jobs::stop("s-compact", job.number, jobs::End::SessionDeleted).await.is_some());
     state.messages.push(ChatMessage::user("Go on."));
     state.messages.push(ChatMessage::assistant("Done."));
     assert!(hook.summarise(&ctx, &mut state, "sys").await);

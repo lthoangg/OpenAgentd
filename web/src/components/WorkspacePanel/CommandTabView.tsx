@@ -38,6 +38,7 @@ export function commandEndView(outcome: NonNullable<CommandInfo['outcome']>): { 
     case 'timed_out':
       return { text: 'timed out', tone: 'error' }
     case 'stopped_by_user':
+    case 'stopped_by_agent':
     case 'turn_stopped':
       return { text: 'stopped', tone: 'neutral' }
     case 'cut_off':

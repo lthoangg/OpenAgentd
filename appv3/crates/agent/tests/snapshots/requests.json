@@ -279,11 +279,15 @@
               "default": false,
               "description": "With background=true: true for a command that ends by itself and whose result you need (a build, tests, a CI watch, a wait loop). Its exit code and last lines arrive as a message that starts your next turn, and a goal waits for it; a still-running message comes every 30 minutes. false for a server or watcher that keeps running.",
               "type": "boolean"
+            },
+            "stop": {
+              "minimum": 1,
+              "type": "integer",
+              "default": null,
+              "description": "End background command N of this session instead of running a command (leave command out): waits until it and what it started are gone, and returns its last output. No message follows, unlike a kill, whose end arrives later as a failure report."
             }
           },
-          "required": [
-            "command"
-          ]
+          "required": []
         }
       }
     },

@@ -521,13 +521,20 @@ impl Tool for ShellTool {
     }
     async fn run(&self, ctx: &ToolContext, args: Value) -> ToolResult {
         let mut a = Args::new("shell", &args);
-        let command = a.req_str(&["command", "cmd"]);
+        let stop = a.opt_int(&["stop"], Some(1), None).map(|n| n as u64);
+        let command = if stop.is_some() { a.str_or(&["command", "cmd"], "") } else { a.req_str(&["command", "cmd"]) };
         let description = a.str_or(&["description"], "");
         let workdir = a.opt_str(&["workdir", "cwd", "dir"]);
         let timeout_s = a.opt_int(&["timeout_seconds"], Some(1), None).map(|n| n as u64).unwrap_or(DEFAULT_TIMEOUT_SECONDS).min(MAX_TIMEOUT_SECONDS);
         let background = a.bool_or(&["background"], false);
         let wait = a.bool_or(&["wait"], false);
         a.finish()?;
+        if let Some(number) = stop {
+            if !command.trim().is_empty() || background {
+                return Err(ToolError::Argument("shell: give either a command to run or stop=<number> to end a background command, not both.".into()));
+            }
+            return stop_background(ctx, number).await;
+        }
         let cwd = match &workdir {
             None => ctx.paths.workspace_root.clone(),
             Some(w) => {
@@ -746,6 +753,26 @@ impl Tool for ShellTool {
             );
         }
         Ok(ToolOutput::Text(result))
+    }
+}
+
+/// `stop`: end background command `number` of this session, wait until it
+/// is gone, and say how it ended. Its end is [`jobs::End::StoppedByAgent`],
+/// so no report message follows this result.
+async fn stop_background(ctx: &ToolContext, number: u64) -> ToolResult {
+    let session = ctx.session_id.as_deref().unwrap_or("");
+    tracing::info!("shell_stop session_id={} number={}", session, number);
+    if let Some(ended) = jobs::stop(session, number, jobs::End::StoppedByAgent).await {
+        return Ok(ToolOutput::Text(jobs::stopped_text(&ended)));
+    }
+    let dir = ctx.artifacts_dir().join(jobs::DIR);
+    let log = dir.join(format!("{number}.log"));
+    match jobs::record(&dir, number).map(|r| jobs::JobState::of_record(&r)) {
+        None => Err(ToolError::Execution(format!("There is no background command {number} in this session."))),
+        Some(state) if jobs::outcome(session, number).is_some() || state.is_running() => {
+            Err(ToolError::Execution(format!("Background command {number} did not end within the stop's limit; it may still be running. Output: {}", log.display())))
+        }
+        Some(_) => Ok(ToolOutput::Text(format!("[Background command {number} was not running: it had already ended]\nOutput: {}", log.display()))),
     }
 }
 

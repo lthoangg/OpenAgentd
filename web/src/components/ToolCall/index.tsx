@@ -193,7 +193,8 @@ export const ToolCall = memo(function ToolCall({ name, args, done, liveOutput, r
   // Short arguments: the row reads them; the open details need the full ones.
   // A described shell call's live event carries only its description
   // (`publisher::stream_arguments`): its command comes from history.
-  const shellArgsOmitted = name === 'shell' && Boolean(done) && typeof args === 'string' && !/"command"\s*:/.test(args)
+  // A `stop` call has no command to fetch.
+  const shellArgsOmitted = name === 'shell' && Boolean(done) && typeof args === 'string' && !/"(command|stop)"\s*:/.test(args)
   const argsOnServer = (argsBytes !== undefined || shellArgsOmitted) && Boolean(toolCallId)
   const remoteArgs = useToolArguments(toolCallId, argsOnServer, fetchWanted)
   const fullArgs = argsOnServer ? remoteArgs.text : args

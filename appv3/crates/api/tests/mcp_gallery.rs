@@ -1,6 +1,7 @@
 //! The connector gallery over HTTP: a signed list served from "the cloud"
-//! (a local fake with a test key), what turning an entry on writes, a new
-//! entry published later, a tampered list, a key entry and an address move.
+//! (a local fake with a test key), no list before one is published, what
+//! turning an entry on writes, a new entry published later, a tampered list,
+//! the cloud going away, a key entry and an address move.
 //!
 //! Settings and managers are process-global, so everything runs in one test.
 
@@ -26,6 +27,8 @@ struct Cloud {
 
 async fn handle(State(c): State<Cloud>, uri: Uri, body: String) -> Response {
     match uri.path() {
+        // Nothing published (or the cloud gone): the fetch fails.
+        "/connectors/v1.json" | "/connectors/v1.json.sig" if c.list.lock().unwrap().0.is_empty() => StatusCode::NOT_FOUND.into_response(),
         "/connectors/v1.json" => c.list.lock().unwrap().0.clone().into_response(),
         "/connectors/v1.json.sig" => c.list.lock().unwrap().1.clone().into_response(),
         "/mcp" | "/mcp2" => {
@@ -70,15 +73,19 @@ async fn the_gallery_comes_from_the_signed_cloud_list() {
     appv3_api::startup::startup(&pool).await.unwrap();
     let app = create_app(AppState { pool: pool.clone() }, Policy::from_env());
 
+    // ── nothing published and no cache: an empty gallery ──────────────────
+    let (st, v) = call(&app, "GET", "/api/mcp/gallery", None).await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    assert_eq!((v["source"].as_str(), v["entries"].as_array().map(Vec::len)), (Some("none"), Some(0)), "{v}");
+
     let docs = json!({"type": "connector", "id": "docs", "name": "Docs", "category": "docs", "description": "Free docs.", "url": format!("{base}/mcp"), "auth": "none"});
     publish(&cloud, &key, json!([docs]));
 
     // ── the cloud list, and turning an entry on ──────────────────────────
-    let (st, v) = call(&app, "GET", "/api/mcp/gallery", None).await;
+    let (st, v) = call(&app, "GET", "/api/mcp/gallery?refresh=1", None).await;
     assert_eq!(st, StatusCode::OK, "{v}");
     assert_eq!(v["source"], "cloud", "{v}");
     assert_eq!(entry(&v, "docs").unwrap()["server"], Value::Null);
-    assert!(entry(&v, "notion").is_none(), "the cloud list replaces the shipped one");
 
     let (st, v) = call(&app, "POST", "/api/mcp/gallery/docs/enable", None).await;
     assert_eq!(st, StatusCode::CREATED, "{v}");
@@ -118,21 +125,23 @@ async fn the_gallery_comes_from_the_signed_cloud_list() {
     assert_eq!(v["source"], "cache", "{v}");
     assert!(entry(&v, "evil").is_none() && entry(&v, "keyed").is_some(), "{v}");
 
+    // ── the cloud is unreachable: the last good list stays ───────────────
+    *cloud.list.lock().unwrap() = (String::new(), String::new());
+    let (_, v) = call(&app, "GET", "/api/mcp/gallery?refresh=1", None).await;
+    assert_eq!(v["source"], "cache", "{v}");
+    assert!(entry(&v, "keyed").is_some(), "{v}");
+
     // ── the provider moves: the connector on the old address is offered the update
     let moved = json!({"type": "connector", "id": "docs", "name": "Docs", "description": "Free docs.", "url": format!("{base}/mcp2"), "previous_urls": [format!("{base}/mcp")], "auth": "none"});
-    publish(&cloud, &key, json!([moved]));
+    let notes = json!({"type": "connector", "id": "notes", "name": "Notes", "description": "Your notes.", "url": "https://notes.example/mcp", "auth": "oauth"});
+    let wiki = json!({"type": "connector", "id": "wiki", "name": "Wiki", "description": "A free wiki.", "url": "https://wiki.example/mcp", "auth": "none"});
+    publish(&cloud, &key, json!([moved, notes, wiki]));
     let (_, v) = call(&app, "GET", "/api/mcp/gallery?refresh=1", None).await;
     let docs = entry(&v, "docs").unwrap();
     assert_eq!(docs["update_for"], "docs", "{v}");
     let (st, v) = call(&app, "POST", "/api/mcp/gallery/docs/update", None).await;
     assert_eq!(st, StatusCode::OK, "{v}");
     assert_eq!(v["config"]["url"], format!("{base}/mcp2"), "{v}");
-
-    // ── off: only the shipped copy, no call out ──────────────────────────
-    std::env::set_var("OPENAGENTD_GALLERY", "off");
-    let (_, v) = call(&app, "GET", "/api/mcp/gallery?refresh=1", None).await;
-    assert_eq!(v["source"], "bundled", "{v}");
-    assert!(entry(&v, "notion").is_some() && entry(&v, "tldraw").is_some(), "{v}");
 
     // ── the agent's `mcp servers`: added servers by default, the gallery on request
     let hub = appv3_mcp::hub::McpHubTool::new(appv3_mcp::mcp_manager());
@@ -159,13 +168,18 @@ async fn the_gallery_comes_from_the_signed_cloud_list() {
     };
     let default = servers(Value::Null).await.unwrap();
     assert!(default.contains("- docs (http, ready)") && default.contains("- keyed (http,"), "{default}");
-    assert!(!default.contains("- Notion (notion)"), "the gallery is not listed unasked: {default}");
+    assert!(!default.contains("- Notes (notes)"), "the gallery is not listed unasked: {default}");
     assert!(default.trim_end().ends_with("ready-made connectors are not added yet (Settings → Connectors shows them too): list them with status=['available']."), "{default}");
     let available = servers(json!("available")).await.unwrap();
-    assert!(available.starts_with("Ready-made connectors the user can turn on") && available.contains("- Notion (notion) — signs in"), "{available}");
+    assert!(available.starts_with("Ready-made connectors the user can turn on") && available.contains("- Notes (notes) — signs in"), "{available}");
     assert!(!available.contains("- docs (http"), "{available}");
     assert_eq!(servers(json!(["disabled"])).await.unwrap().lines().next(), Some("No disabled MCP servers in mcp.json."));
     let both = servers(json!(["active", "available"])).await.unwrap();
-    assert!(both.contains("- docs (http, ready)") && both.contains("- Notion (notion)"), "{both}");
+    assert!(both.contains("- docs (http, ready)") && both.contains("- Notes (notes)"), "{both}");
     assert!(servers(json!(["all"])).await.unwrap_err().contains("unknown value 'all'"));
+
+    // ── off: an empty gallery, no call out ───────────────────────────────
+    std::env::set_var("OPENAGENTD_GALLERY", "off");
+    let (_, v) = call(&app, "GET", "/api/mcp/gallery?refresh=1", None).await;
+    assert_eq!((v["source"].as_str(), v["entries"].as_array().map(Vec::len)), (Some("none"), Some(0)), "{v}");
 }

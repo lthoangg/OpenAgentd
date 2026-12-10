@@ -3,27 +3,26 @@
 //! The list lives on openagentd.dev, so a new connector reaches every install
 //! without an update. It is signed (Ed25519, detached `<url>.sig`, base64)
 //! with the project's key; a list without a valid signature is ignored.
-//! The server keeps the last good list in its cache and falls back to the
-//! copy this build ships. Entries are data only: an `https` address and how
-//! it signs in, never a program to run.
+//! The server keeps the last good list in its cache (its signature checked
+//! again on every read) and falls back to it when a fetch fails; with
+//! neither, the gallery is empty. Entries are data only: an `https` address
+//! and how it signs in, never a program to run.
 //!
 //! Settings (environment, or the config dir's `.env`):
-//! `OPENAGENTD_GALLERY=off` uses only the shipped copy and never calls out;
+//! `OPENAGENTD_GALLERY=off` turns the gallery off: it is empty and never calls out;
 //! `OPENAGENTD_GALLERY_URL` and `OPENAGENTD_GALLERY_KEY` (base64 Ed25519
 //! public key) point at an organization's own signed list.
 
 use base64::Engine;
 use ed25519_dalek::{Signature, Verifier, VerifyingKey};
 use serde_json::{json, Value};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime};
 
 pub const DEFAULT_URL: &str = "https://account.openagentd.dev/connectors/v1.json";
 /// The project's gallery signing key (public half).
 pub const DEFAULT_PUBLIC_KEY: &str = "Wo7CH+2AvMHnlZpwCeCfzvokD8Aspnt3qq8NKLF+hAE=";
-/// The copy this build ships: the first-run and offline list.
-pub const BUNDLED: &str = include_str!("../data/gallery.json");
 /// How long a fetched list is used before the next open fetches again.
 const FRESH_FOR: Duration = Duration::from_secs(15 * 60);
 const FETCH_TIMEOUT: Duration = Duration::from_secs(5);
@@ -83,8 +82,15 @@ impl Entry {
 #[derive(Clone, Debug)]
 pub struct Gallery {
     pub entries: Vec<Entry>,
-    /// `cloud` (fetched now), `cache` (an earlier fetch) or `bundled`.
+    /// `cloud` (fetched now), `cache` (an earlier fetch) or `none` (no list:
+    /// the fetch failed with no valid cache, or the gallery is off).
     pub source: &'static str,
+}
+
+impl Gallery {
+    fn none() -> Self {
+        Gallery { entries: vec![], source: "none" }
+    }
 }
 
 // ── parsing ─────────────────────────────────────────────────────────────────
@@ -229,8 +235,7 @@ struct Cached {
     fetched: SystemTime,
 }
 
-fn read_cache() -> Option<Cached> {
-    let d = cache_dir();
+fn read_cache(d: &Path) -> Option<Cached> {
     let meta: Value = serde_json::from_str(&std::fs::read_to_string(d.join("meta.json")).ok()?).ok()?;
     let fetched = SystemTime::UNIX_EPOCH + Duration::from_secs(meta.get("fetched_at")?.as_u64()?);
     Some(Cached {
@@ -241,9 +246,8 @@ fn read_cache() -> Option<Cached> {
     })
 }
 
-fn write_cache(c: &Cached) -> std::io::Result<()> {
-    let d = cache_dir();
-    std::fs::create_dir_all(&d)?;
+fn write_cache(d: &Path, c: &Cached) -> std::io::Result<()> {
+    std::fs::create_dir_all(d)?;
     std::fs::write(d.join("v1.json"), &c.body)?;
     std::fs::write(d.join("v1.json.sig"), &c.sig)?;
     let secs = c.fetched.duration_since(SystemTime::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
@@ -272,15 +276,16 @@ fn checked(body: &str, sig: &str, key: Option<&VerifyingKey>) -> Option<Vec<Entr
     parse(body, env!("CARGO_PKG_VERSION")).map_err(|e| tracing::warn!("gallery_unreadable error={}", e)).ok()
 }
 
-fn bundled() -> Gallery {
-    Gallery { entries: parse(BUNDLED, env!("CARGO_PKG_VERSION")).unwrap_or_default(), source: "bundled" }
+/// The cached list in `dir` for `url`, when its signature holds under `key`.
+fn from_cache(dir: &Path, url: &str, key: Option<&VerifyingKey>) -> Option<Vec<Entry>> {
+    read_cache(dir).filter(|c| c.url == url).and_then(|c| checked(&c.body, &c.sig, key))
 }
 
 /// The entries `known()` hands out, and when they were read.
 static KNOWN: Mutex<Option<(Instant, Arc<Vec<Entry>>)>> = Mutex::new(None);
 const KNOWN_FOR: Duration = Duration::from_secs(60);
 
-fn remember(entries: &[Entry]) {
+pub(crate) fn remember(entries: &[Entry]) {
     *KNOWN.lock().unwrap_or_else(|e| e.into_inner()) = Some((Instant::now(), Arc::new(entries.to_vec())));
 }
 
@@ -299,14 +304,12 @@ pub fn known() -> Arc<Vec<Entry>> {
 }
 
 /// The last good list without calling out: the cache when its signature
-/// holds, else the shipped copy. For the agent's view of the gallery.
+/// holds, else none. For the agent's view of the gallery.
 pub fn last_good() -> Gallery {
-    if let Some(url) = source_url() {
-        if let Some(entries) = read_cache().filter(|c| c.url == url).and_then(|c| checked(&c.body, &c.sig, verifying_key().as_ref())) {
-            return Gallery { entries, source: "cache" };
-        }
+    match source_url().and_then(|url| from_cache(&cache_dir(), &url, verifying_key().as_ref())) {
+        Some(entries) => Gallery { entries, source: "cache" },
+        None => Gallery::none(),
     }
-    bundled()
 }
 
 /// Let the agent's `mcp(action='servers')` list the gallery.
@@ -332,7 +335,7 @@ pub fn install_agent_view() {
 
 /// The gallery: the cloud list when it is on and its signature holds (a
 /// fetch at most every 15 minutes, or now with `refresh`), else the last
-/// good one, else the shipped copy.
+/// good one, else none.
 pub async fn load(refresh: bool) -> Gallery {
     let g = load_uncached(refresh).await;
     remember(&g.entries);
@@ -342,9 +345,10 @@ pub async fn load(refresh: bool) -> Gallery {
 async fn load_uncached(refresh: bool) -> Gallery {
     static LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
     let _g = LOCK.lock().await;
-    let Some(url) = source_url() else { return bundled() };
+    let Some(url) = source_url() else { return Gallery::none() };
     let key = verifying_key();
-    let cached = read_cache().filter(|c| c.url == url);
+    let dir = cache_dir();
+    let cached = read_cache(&dir).filter(|c| c.url == url);
     let fresh = cached.as_ref().is_some_and(|c| c.fetched.elapsed().is_ok_and(|e| e < FRESH_FOR));
     if fresh && !refresh {
         if let Some(entries) = cached.as_ref().and_then(|c| checked(&c.body, &c.sig, key.as_ref())) {
@@ -362,7 +366,7 @@ async fn load_uncached(refresh: bool) -> Gallery {
         Ok((body, sig)) => {
             if let Some(entries) = checked(&body, &sig, key.as_ref()) {
                 let c = Cached { body, sig, url, fetched: SystemTime::now() };
-                if let Err(e) = write_cache(&c) {
+                if let Err(e) = write_cache(&dir, &c) {
                     tracing::warn!("gallery_cache_write_failed error={}", e);
                 }
                 return Gallery { entries, source: "cloud" };
@@ -373,30 +377,36 @@ async fn load_uncached(refresh: bool) -> Gallery {
     if let Some(entries) = cached.as_ref().and_then(|c| checked(&c.body, &c.sig, key.as_ref())) {
         return Gallery { entries, source: "cache" };
     }
-    bundled()
+    Gallery::none()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    #[test]
-    fn the_shipped_list_parses_and_has_every_kind() {
-        let entries = parse(BUNDLED, env!("CARGO_PKG_VERSION")).unwrap();
-        assert!(entries.len() >= 10, "{}", entries.len());
-        assert!(entries.iter().any(|e| e.id == "tldraw" && e.auth == Auth::None));
-        assert!(entries.iter().any(|e| e.id == "notion" && e.auth == Auth::OAuth));
-        assert!(entries.iter().all(|e| e.example.is_some()), "every shipped connector has an example");
+    fn signed(key: &ed25519_dalek::SigningKey, body: &str) -> String {
+        base64::engine::general_purpose::STANDARD.encode(ed25519_dalek::Signer::sign(key, body.as_bytes()).to_bytes())
     }
 
-    /// The list in `account-pages/` is what gets published: its signature
-    /// must hold under the key this build trusts.
+    const URL: &str = "https://list.example/connectors/v1.json";
+    const ONE: &str = r#"{"version":1,"entries":[{"type":"connector","id":"docs","name":"Docs","description":"d","url":"https://docs.example/mcp","auth":"none"}]}"#;
+
     #[test]
-    fn the_published_list_is_signed_with_the_project_key() {
-        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../account-pages/connectors");
-        let body = std::fs::read(dir.join("v1.json")).unwrap();
-        let sig = std::fs::read_to_string(dir.join("v1.json.sig")).unwrap();
-        assert!(verify(&body, &sig, &decode_key(DEFAULT_PUBLIC_KEY).unwrap()), "re-sign it: python3 scripts/gallery.py sign --key <key>");
+    fn a_cache_is_used_only_when_its_signature_holds_for_the_same_address() {
+        let dir = tempfile::tempdir().unwrap();
+        let sk = ed25519_dalek::SigningKey::from_bytes(&[5u8; 32]);
+        let vk = sk.verifying_key();
+        assert_eq!(from_cache(dir.path(), URL, Some(&vk)), None, "no cache: no list, no panic");
+
+        let c = Cached { body: ONE.into(), sig: signed(&sk, ONE), url: URL.into(), fetched: SystemTime::now() };
+        write_cache(dir.path(), &c).unwrap();
+        let ids: Vec<String> = from_cache(dir.path(), URL, Some(&vk)).unwrap().into_iter().map(|e| e.id).collect();
+        assert_eq!(ids, ["docs"]);
+        assert_eq!(from_cache(dir.path(), "https://other.example/v1.json", Some(&vk)), None, "a cache of another list");
+        assert_eq!(from_cache(dir.path(), URL, None), None, "no key to check it with");
+
+        std::fs::write(dir.path().join("v1.json"), ONE.replace("Docs", "Evil")).unwrap();
+        assert_eq!(from_cache(dir.path(), URL, Some(&vk)), None, "a tampered cache is ignored");
     }
 
     #[test]
@@ -451,12 +461,5 @@ mod tests {
             assert_eq!(e.icon, None, "{bad}");
             assert_eq!(e.id, "x", "the entry stays");
         }
-    }
-
-    #[test]
-    fn the_shipped_list_has_logos() {
-        let entries = parse(BUNDLED, env!("CARGO_PKG_VERSION")).unwrap();
-        assert!(entries.iter().filter(|e| e.icon.is_some()).count() >= 12);
-        assert!(entries.iter().any(|e| e.id == "semgrep" && e.icon.is_none()), "no logo: the app shows a monogram");
     }
 }

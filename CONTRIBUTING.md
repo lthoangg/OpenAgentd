@@ -73,7 +73,7 @@ openagentd/
 ├── native/                 # Rust shared by the shells: shell-core, cloud (remote control)
 ├── DESIGN.md               # Design tokens and the map of the design chapters
 ├── design/                 # Design system chapters
-├── account-pages/          # Static pages of account.openagentd.dev (connector gallery, sign-in return)
+├── account-pages/          # Static pages of account.openagentd.dev (connector sign-in return)
 ├── scripts/                # Release, docs, and code-health tools (+ tests/)
 ├── documents/assets/       # Brand, README and screenshot assets
 ├── .agents/                # Skills, commands, plans and backlog for agents working on this repo

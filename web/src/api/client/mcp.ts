@@ -279,8 +279,8 @@ export interface GalleryEntry {
 }
 
 export interface ConnectorGallery {
-  /** `cloud`: fetched now; `cache`: an earlier fetch; `bundled`: the app's own copy. */
-  source: 'cloud' | 'cache' | 'bundled'
+  /** `cloud`: fetched now; `cache`: an earlier fetch; `none`: no list (unreachable with no cache, or off). */
+  source: 'cloud' | 'cache' | 'none'
   entries: GalleryEntry[]
 }
 

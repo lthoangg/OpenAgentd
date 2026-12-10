@@ -26,7 +26,7 @@ Settings → Connectors (under the sidebar's Extensions heading) lists the conne
 
 ## Gotchas
 
-- The server prefers the published list at `account.openagentd.dev`, which can lag the one in this tree. Run `DRIVE_SERVER_ENV="OPENAGENTD_GALLERY=off" drive.sh up` to drive the list the build ships.
+- The list is the published one at `account.openagentd.dev`, or the server's cache of it; with neither (offline, first run) the gallery is empty, as it is with `DRIVE_SERVER_ENV="OPENAGENTD_GALLERY=off"`. To drive set entries, serve a list signed with a test key and point `OPENAGENTD_GALLERY_URL` and `OPENAGENTD_GALLERY_KEY` at it (`appv3/crates/api/tests/mcp_gallery.rs` does this).
 - Add with key cannot be driven: no published entry needs a key, and an organization list must be signed with its own key. The component tests cover the dialog.
 - The drive's browser and backend share a machine, so `connectors` signs in through localhost. `connectors-remote` takes the other-device path: it adds `X-Forwarded-For` to every API request, so the server picks the relay page.
   - With no setting it uses the published page, `https://account.openagentd.dev/oauth/callback`. To try a changed page first, start the backend with `DRIVE_SERVER_ENV="OPENAGENTD_MCP_OAUTH_CALLBACK=<url>" drive.sh up`: the staging page (`https://staging-account.openagentd.dev/oauth/callback`), or a local copy of `account-pages/oauth/callback.html` served at `/oauth/callback`.

@@ -154,8 +154,13 @@ pub fn always_allow_rule(rules: &[Rule], tool: &str, args: &str) -> Option<Rule>
 }
 
 /// `*` matches any text (spaces and quotes too); everything else matches
-/// itself, case-sensitively, and the whole text must match.
+/// itself, case-sensitively, and the whole text must match. A pattern that
+/// ends in ` *` also matches the text before it, so `git push *` covers a
+/// bare `git push`.
 pub fn glob(pattern: &str, text: &str) -> bool {
+    if pattern.strip_suffix(" *") == Some(text) {
+        return true;
+    }
     let (p, t): (Vec<char>, Vec<char>) = (pattern.chars().collect(), text.chars().collect());
     let (mut pi, mut ti) = (0, 0);
     let mut star: Option<(usize, usize)> = None;
@@ -375,6 +380,7 @@ mod tests {
     fn always_allow_picks_a_rule_that_lets_the_call_run() {
         let asks = vec![tool("shell", Ask)];
         assert_eq!(always_allow_rule(&asks, "shell", &sh("git push origin main")), Some(cmd("git push *", Allow)));
+        assert_eq!(always_allow_rule(&asks, "shell", &sh("echo preview-check")), Some(cmd("echo preview-check *", Allow)));
         assert_eq!(always_allow_rule(&asks, "shell", &sh("ls -la")), Some(cmd("ls *", Allow)));
         assert_eq!(always_allow_rule(&asks, "shell", &sh("sudo git push")), Some(cmd("sudo git *", Allow)));
         // A more literal ask rule beats `git push *`; the exact command does not lose to it.
@@ -391,6 +397,8 @@ mod tests {
     #[test]
     fn glob_matches_whole_text() {
         assert!(glob("git push *", "git push origin 'a b'"));
+        assert!(glob("git push *", "git push"));
+        assert!(!glob("git push *", "git pushy"));
         assert!(glob("*", ""));
         assert!(glob("a*b*c", "aXXbYYc"));
         assert!(!glob("a*b*c", "aXXbYY"));

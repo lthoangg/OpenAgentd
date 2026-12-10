@@ -206,8 +206,9 @@ this file wins.
   surface: Needs you, Running, Done, Failed, Can't reach, in the sidebar,
   the ⌘L switcher, notifications, the tray, the notch island, the sidebar's
   computer row and the banner. A sidebar session row shows the state as its leading mark
-  alone (spinner Running, dot Done or Failed, each with an accessible
-  label; a Needs you row draws none, its section says it) and keeps its age;
+  alone (orange ! Needs you, spinner Running, dot Done or Failed, each with
+  an accessible label; the ! stays on the row in Pinned, the Status view and
+  the tree, so a waiting session never looks idle) and keeps its age;
   the word is in its tooltip, and a
   section heading still says Needs you. Running is the small spinner (a terminal tab running a
   command shows it in place of its icon); Signal Blue stays the logo and the

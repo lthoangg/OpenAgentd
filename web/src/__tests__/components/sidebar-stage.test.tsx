@@ -70,7 +70,7 @@ describe('the Stage sidebar', () => {
 })
 
 describe('a row\'s mark', () => {
-  it('is a spinner while running and the dot once a turn ended elsewhere, nothing else', () => {
+  it('is ! while it waits on you, a spinner while running, and the dot once a turn ended elsewhere', () => {
     const glyphs = (status: Parameters<typeof SessionStatusMark>[0]['status']) => {
       const { container, unmount } = render(<SessionStatusMark status={status} />)
       const html = container.innerHTML
@@ -83,7 +83,8 @@ describe('a row\'s mark', () => {
     expect(glyphs('unread')).toContain('rounded-full')
     // A failed turn is a turn that ended while you were elsewhere: the dot.
     expect(glyphs('failed')).toContain('rounded-full')
-    // A waiting chat is in Needs you: its row carries no "!".
-    expect(glyphs('needs_input')).not.toContain('!')
+    // A waiting session keeps its "!" wherever its row shows (Pinned, the Status view, the tree).
+    expect(glyphs('needs_input')).toContain('>!<')
+    expect(glyphs('needs_input')).toContain('aria-label="Session needs your input"')
   })
 })

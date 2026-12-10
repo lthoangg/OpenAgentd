@@ -163,7 +163,7 @@ describe('SessionRow state marks', () => {
     const { container } = render(row(() => {}, { ...idle, running: true, needs_input: true }))
 
     noWords()
-    expect(screen.getByRole('img', { name: 'Session needs your input' })).toBeTruthy()
+    expect(screen.getByRole('img', { name: 'Session needs your input' }).textContent).toBe('!')
     expect(screen.getByText('3h')).toBeTruthy()
     expect(tooltipOf(container)).toContain('Needs you')
   })
@@ -345,9 +345,10 @@ describe('SessionRow meta slot', () => {
     expect(screen.getByText(', in acme')).toBeTruthy()
   })
 
-  it('reads the age and nothing else when the session needs you, with the state in the tooltip', () => {
+  it('keeps the ! on a waiting row named by its workspace (Pinned, the Status view), with the state in the tooltip', () => {
     const { container } = render(row(() => {}, { ...idle, needs_input: true }, { checkoutName: 'task-a', contextLabel: 'acme' }))
 
+    expect(screen.getByRole('img', { name: 'Session needs your input' }).textContent).toBe('!')
     expect(screen.queryByText('Needs you')).toBeNull()
     expect(screen.getByText('3h')).toBeTruthy()
     expect(container.querySelector('[data-checkout-tag]')).toBeNull()

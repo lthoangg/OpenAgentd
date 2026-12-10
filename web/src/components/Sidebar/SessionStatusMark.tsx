@@ -46,10 +46,11 @@ export function sessionStateWord(status: SessionStatus): string | null {
 
 /**
  * One fixed slot per row, so titles stay aligned whatever the state. Rows
- * carry a spinner while a chat runs and the accent dot once a turn ended
- * while you were elsewhere, failed or not; a waiting chat sits in Needs you,
- * so its row draws nothing here (its label still says so). A new state
- * replaces the old mark the SF Symbols way (``IconSwap``).
+ * carry an orange "!" while a session waits on you, wherever the row shows
+ * (Pinned, the Status view, the tree: a pinned question must not look
+ * idle), a spinner while it runs, and the accent dot once a turn ended
+ * while you were elsewhere, failed or not. A new state replaces the old
+ * mark the SF Symbols way (``IconSwap``).
  */
 export function SessionStatusMark({ status, label }: { status: SessionStatus; label?: string }) {
   const idle = status === 'idle'
@@ -61,6 +62,9 @@ export function SessionStatusMark({ status, label }: { status: SessionStatus; la
       className="flex size-3 shrink-0 items-center justify-center"
     >
       <IconSwap swapKey={status}>
+        {status === 'needs_input' && (
+          <span className="text-meta font-semibold leading-none text-(--accent-orange-text)" aria-hidden="true">!</span>
+        )}
         {status === 'running' && <Loader2 size={12} className="animate-spin text-(--color-text-2)" aria-hidden="true" />}
         {(status === 'unread' || status === 'failed') && <span className="size-1.5 rounded-full bg-(--color-accent)" aria-hidden="true" />}
       </IconSwap>

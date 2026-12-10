@@ -9,8 +9,11 @@ use sha2::{Digest, Sha256};
 use std::path::{Component, Path, PathBuf};
 use std::sync::OnceLock;
 
+mod catalog;
 pub mod edit;
 pub mod folder;
+
+pub use catalog::Entry as CatalogEntry;
 
 pub const MAX_MEMORY_PAGE_BYTES: u64 = 256 * 1024;
 pub const MAX_TOTAL_CATALOG_CHARS: usize = 4000;
@@ -357,13 +360,18 @@ pub(crate) fn page_info(p: &Path, meta: &std::fs::Metadata) -> Option<PageInfo> 
     Some(info)
 }
 
+/// The day a page was last changed, `2026-11-16`.
+fn updated_on(meta: &std::fs::Metadata) -> Option<String> {
+    meta.modified().ok().map(|t| chrono::DateTime::<chrono::Utc>::from(t).format("%Y-%m-%d").to_string())
+}
+
 /// `(2 KB, updated 2026-11-16)`: how big a listed page is and how fresh,
 /// so the agent can tell whether reading it is worth it.
 fn size_and_date(meta: &std::fs::Metadata) -> String {
     let kb = (meta.len() as usize).div_ceil(1024).max(1);
-    match meta.modified() {
-        Ok(t) => format!("({kb} KB, updated {})", chrono::DateTime::<chrono::Utc>::from(t).format("%Y-%m-%d")),
-        Err(_) => format!("({kb} KB)"),
+    match updated_on(meta) {
+        Some(day) => format!("({kb} KB, updated {day})"),
+        None => format!("({kb} KB)"),
     }
 }
 
@@ -371,11 +379,19 @@ fn size_and_date(meta: &std::fs::Metadata) -> String {
 pub struct GlobalSnapshot {
     pub preferences_content: String,
     pub user_profile: String,
-    pub knowledge_catalog: String,
+    /// The knowledge pages, newest first.
+    pub catalog: Vec<CatalogEntry>,
     /// Pinned pages cut to their limit.
     pub truncated: Vec<String>,
     /// Knowledge pages on disk (pinned pages not counted).
     pub knowledge_pages: usize,
+}
+
+impl GlobalSnapshot {
+    /// One line per knowledge page, newest first, before any folding.
+    pub fn knowledge_catalog(&self) -> String {
+        self.catalog.iter().map(|e| e.line.as_str()).collect::<Vec<_>>().join("\n")
+    }
 }
 
 /// The body of a pinned page, without frontmatter, cut to `max` chars, and
@@ -406,15 +422,14 @@ fn compile_snapshot(root: &Path, shown: &std::collections::HashSet<String>) -> G
     let (pref, pref_cut) = pinned_page(root, PREFERENCES_PAGE, MAX_PREFERENCES_CHARS);
     let (user_profile, user_cut) = pinned_page(root, USER_PROFILE_PAGE, MAX_USER_PROFILE_CHARS);
     let truncated = [(PREFERENCES_PAGE, pref_cut), (USER_PROFILE_PAGE, user_cut)].into_iter().filter(|(_, cut)| *cut).map(|(p, _)| p.to_string()).collect();
-    let mut entries = Vec::new();
-    let mut total = 0usize;
-    let files = markdown_files(root);
+    let mut files = markdown_files(root);
+    // Newest first (path order among equals): a full list loses stale pages.
+    files.sort_by_key(|(_, m)| std::cmp::Reverse(m.modified().ok()));
     {
         let present: std::collections::HashSet<&Path> = files.iter().map(|(p, _)| p.as_path()).collect();
         SUMMARIES.lock().unwrap_or_else(|e| e.into_inner()).retain(|p, _| !p.starts_with(root) || present.contains(p.as_path()));
     }
-    let knowledge_pages =
-        files.iter().filter(|(p, _)| !matches!(rel_posix(root, p).as_str(), PREFERENCES_PAGE | USER_PROFILE_PAGE) && !shown.contains(&rel_posix(root, p))).count();
+    let mut catalog = Vec::new();
     for (p, meta) in &files {
         let rel = rel_posix(root, p);
         if rel == PREFERENCES_PAGE || rel == USER_PROFILE_PAGE || shown.contains(&rel) {
@@ -427,15 +442,10 @@ fn compile_snapshot(root: &Path, shown: &std::collections::HashSet<String>) -> G
             entry.push_str(&format!(" — {summary}"));
         }
         entry.push_str(&format!(" {}", size_and_date(meta)));
-        let esc = xml_escape(&entry);
-        if total + chars_len(&esc) + 1 > MAX_COMPONENT_CATALOG_CHARS {
-            entries.push(MORE_PAGES.trim_start().to_string());
-            break;
-        }
-        total += chars_len(&esc) + 1;
-        entries.push(esc);
+        catalog.push(CatalogEntry { line: xml_escape(&entry), rel, updated: updated_on(meta) });
     }
-    GlobalSnapshot { preferences_content: pref, user_profile, knowledge_catalog: entries.join("\n"), truncated, knowledge_pages }
+    let knowledge_pages = catalog.len();
+    GlobalSnapshot { preferences_content: pref, user_profile, catalog, truncated, knowledge_pages }
 }
 
 /// `compose_memory_context`.
@@ -457,27 +467,8 @@ fn compose(snap: &GlobalSnapshot, global_root: &Path, folder: &[folder::FolderPa
     let avail = MAX_TOTAL_CATALOG_CHARS as i64 - overhead as i64 - chars_len(&pref_xml) as i64 - chars_len(&user_xml) as i64;
     let avail = avail.max(0);
     let g_budget = avail - chars_len("  <global_knowledge>\n\n  </global_knowledge>\n") as i64;
-    const MORE: &str = MORE_PAGES;
-    let more_len = chars_len(MORE) as i64;
-    let mut packed: Vec<(String, i64)> = Vec::new();
-    let mut curr = 0i64;
-    for line in snap.knowledge_catalog.lines().filter(|l| !l.is_empty()) {
-        let l = chars_len(line) as i64;
-        if curr + l < g_budget {
-            packed.push((format!("    {line}"), l + 5));
-            curr += l + 5;
-        } else {
-            // Make room for the marker so the block stays within budget.
-            while curr + more_len > g_budget {
-                let Some((_, n)) = packed.pop() else { break };
-                curr -= n;
-            }
-            packed.push((MORE.to_string(), more_len + 1));
-            break;
-        }
-    }
-    let lines: Vec<String> = packed.into_iter().map(|(s, _)| s).collect();
-    let listed = lines.iter().filter(|l| l.trim_start().starts_with("- ")).count();
+    let budget = (g_budget.max(0) as usize).min(MAX_COMPONENT_CATALOG_CHARS);
+    let (lines, listed) = catalog::fit(&snap.catalog, budget);
     let g_xml = if lines.is_empty() { String::new() } else { format!("  <global_knowledge>\n{}\n  </global_knowledge>\n", lines.join("\n")) };
     let folder_xml = folder::folder_xml(folder);
     (format!("{prefix}{pref_xml}{user_xml}{folder_xml}{g_xml}{suffix}"), listed)

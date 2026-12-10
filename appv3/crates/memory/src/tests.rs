@@ -5,6 +5,15 @@ fn fresh() -> String {
     format!("(1 KB, updated {})", chrono::Utc::now().format("%Y-%m-%d"))
 }
 
+/// Write `rel` under `root`, last modified `days_ago` days before now.
+fn page_aged(root: &Path, rel: &str, text: &str, days_ago: u64) {
+    let p = root.join(rel);
+    std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+    std::fs::write(&p, text).unwrap();
+    let t = std::time::SystemTime::now() - std::time::Duration::from_secs(days_ago * 86_400);
+    std::fs::File::options().write(true).open(&p).unwrap().set_modified(t).unwrap();
+}
+
 #[test]
 fn compose_empty_and_catalog() {
     let d = tempfile::tempdir().unwrap();
@@ -19,7 +28,7 @@ fn compose_empty_and_catalog() {
     std::fs::write(root.join("db.md"), "---\ntitle: Database\n---\nPostgres notes").unwrap();
     let snap = compile_global_snapshot(root);
     assert_eq!(snap.preferences_content, "Use tabs <always>");
-    assert_eq!(snap.knowledge_catalog, format!("- db.md: Database — Postgres notes {}", fresh()));
+    assert_eq!(snap.knowledge_catalog(), format!("- db.md: Database — Postgres notes {}", fresh()));
     let s = compose_memory_context(&snap, root);
     assert!(s.contains("  <global_preferences>\nUse tabs &lt;always&gt;\n  </global_preferences>\n"));
     assert!(s.contains(&format!("  <global_knowledge>\n    - db.md: Database — Postgres notes {}\n  </global_knowledge>\n", fresh())));
@@ -49,7 +58,7 @@ fn user_profile_is_pinned_in_full_and_left_out_of_the_catalog() {
     std::fs::write(root.join("db.md"), "# Database\n\nPostgres notes").unwrap();
     let snap = compile_global_snapshot(root);
     assert_eq!(snap.user_profile, "# About the user\n\n- Name: Hoang\n- Role: maintains <OpenAgentd>\n- Time zone: Asia/Ho_Chi_Minh");
-    assert_eq!(snap.knowledge_catalog, format!("- db.md: Database — Postgres notes {}", fresh()));
+    assert_eq!(snap.knowledge_catalog(), format!("- db.md: Database — Postgres notes {}", fresh()));
     let s = compose_memory_context(&snap, root);
     assert!(s.contains("  <user_profile>\n# About the user\n\n- Name: Hoang\n- Role: maintains &lt;OpenAgentd&gt;\n- Time zone: Asia/Ho_Chi_Minh\n  </user_profile>\n"), "{s}");
     assert!(!s.contains("user.md"), "{s}");
@@ -81,7 +90,7 @@ fn memory_block_fits_its_budget_with_a_full_profile_and_catalog() {
     assert!(s.contains(&"r".repeat(1400)), "preferences were truncated");
     assert!(s.contains(&"s".repeat(1000)), "the user profile was truncated");
     // Pinned pages must still leave room for the catalog.
-    assert!(s.contains("- topic00.md: Topic 0"));
+    assert!(s.contains("    - topic"), "{s}");
     // The model cannot run the `/memory` slash command; it searches with its own tools.
     assert!(s.contains("... more pages in global_root: list or search them with `ls` or `rg` in shell"), "{s}");
     assert!(!s.contains("/memory search"), "{s}");
@@ -128,12 +137,59 @@ fn lint_flags_pinned_pages_past_their_limit_and_log_sized_pages() {
 fn catalog_follows_edits_and_deletes() {
     let d = tempfile::tempdir().unwrap();
     let root = d.path();
-    std::fs::write(root.join("db.md"), "# Database\n\nPostgres notes").unwrap();
-    std::fs::write(root.join("ops.md"), "# Ops\n\nDeploy notes").unwrap();
-    assert_eq!(compile_global_snapshot(root).knowledge_catalog, format!("- db.md: Database — Postgres notes {f}\n- ops.md: Ops — Deploy notes {f}", f = fresh()));
+    page_aged(root, "db.md", "# Database\n\nPostgres notes", 0);
+    page_aged(root, "ops.md", "# Ops\n\nDeploy notes", 0);
+    std::fs::File::options().write(true).open(root.join("db.md")).unwrap().set_modified(std::time::SystemTime::now()).unwrap();
+    assert_eq!(compile_global_snapshot(root).knowledge_catalog(), format!("- db.md: Database — Postgres notes {f}\n- ops.md: Ops — Deploy notes {f}", f = fresh()));
     std::fs::write(root.join("db.md"), "# Database\n\nSQLite notes, longer").unwrap();
     std::fs::remove_file(root.join("ops.md")).unwrap();
-    assert_eq!(compile_global_snapshot(root).knowledge_catalog, format!("- db.md: Database — SQLite notes, longer {}", fresh()));
+    assert_eq!(compile_global_snapshot(root).knowledge_catalog(), format!("- db.md: Database — SQLite notes, longer {}", fresh()));
+}
+
+/// The list runs newest first, so the pages that fall off a full list are
+/// the stale ones, not the ones late in the alphabet.
+#[test]
+fn the_list_shows_the_newest_page_first() {
+    let d = tempfile::tempdir().unwrap();
+    let root = d.path();
+    page_aged(root, "alpha.md", "# Alpha\n\nOld notes", 30);
+    page_aged(root, "zulu.md", "# Zulu\n\nNew notes", 1);
+    let lines: Vec<String> = compile_global_snapshot(root).knowledge_catalog().lines().map(|l| l.split(':').next().unwrap().to_string()).collect();
+    assert_eq!(lines, ["- zulu.md", "- alpha.md"]);
+}
+
+/// A list too long for its budget folds the deepest folder into one line
+/// that names its pages, before any page drops off.
+#[test]
+fn a_full_list_folds_a_folder_into_one_line_naming_its_pages() {
+    let d = tempfile::tempdir().unwrap();
+    let root = canon(d.path());
+    std::fs::write(root.join("preferences.md"), "p".repeat(1400)).unwrap();
+    std::fs::write(root.join("user.md"), "u".repeat(900)).unwrap();
+    page_aged(&root, "teachflux.md", "# TeachFlux\n\nLanding page and marketing.", 2);
+    for i in 0..20u64 {
+        page_aged(&root, &format!("projects/openagentd/n{i:02}.md"), &format!("# Note {i}\n\nA long enough summary line about note {i} so that the list fills up."), i);
+    }
+    let block = render_block(&root);
+    let today = chrono::Utc::now().format("%Y-%m-%d");
+    let names = (0..20).map(|i| format!("n{i:02}.md")).collect::<Vec<_>>().join(", ");
+    assert!(block.text.contains(&format!("\n    - projects/openagentd/: 20 pages — {names} (updated {today})\n    - teachflux.md: TeachFlux")), "{}", block.text);
+    assert!(block.text.contains("- teachflux.md: TeachFlux — Landing page and marketing."), "a lone page keeps its line: {}", block.text);
+    assert!(!block.text.contains("more pages in global_root"), "nothing dropped off: {}", block.text);
+    assert_eq!(block.stats.left_out, 0);
+    assert_eq!(block.stats.pages, 2 + 21);
+}
+
+/// Folding stops as soon as the list fits: a list with room keeps every
+/// page on its own line.
+#[test]
+fn a_list_with_room_keeps_one_line_per_page() {
+    let d = tempfile::tempdir().unwrap();
+    let root = d.path();
+    page_aged(root, "projects/openagentd/growth.md", "# Growth\n\nUsers.", 1);
+    page_aged(root, "projects/openagentd/ios.md", "# iOS\n\nReleases.", 2);
+    let s = render_block(root).text;
+    assert!(s.contains("- projects/openagentd/growth.md: Growth — Users.") && s.contains("- projects/openagentd/ios.md: iOS — Releases."), "{s}");
 }
 
 /// Telemetry reads these: a pinned page cut to its limit, and pages

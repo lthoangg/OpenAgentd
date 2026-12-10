@@ -128,6 +128,8 @@ export interface SessionResponse {
    * list rows, which `active=true` then includes; absent when false.
    */
   background_work?: boolean
+  /** The session's plan was submitted and waits for the user's decision (omitted when false). */
+  plan_review?: boolean
   /** When the session was pinned in the sidebar (v3); absent when unpinned. */
   pinned_at?: string | null
   /** The session's live goal (v3); absent without one. */
@@ -282,14 +284,25 @@ export interface SessionPlan {
   updated_at: string
   /** Bumped by every change, including edits made outside the app. */
   revision?: number
-  /** The revision the user approved in a plan review, if any. */
+  /** The revision the user approved, if any. */
   approved_revision?: number | null
+  /** Where the plan stands with its reviewer; absent from servers before plan review held no turn open. */
+  review?: SessionPlanReview
   /** Absolute path of the plan file. */
   path?: string
   /** Workspace-relative path, for a plan kept in the project workspace. */
   workspace_path?: string | null
   /** The plan's Done when: what a goal started from it must prove (``null`` without one). */
   done_when?: string | null
+}
+
+/**
+ * ``in_review``: submitted, waiting for the user's decision. ``revision`` is
+ * the revision the state concerns (``null`` while drafting).
+ */
+export interface SessionPlanReview {
+  state: 'drafting' | 'in_review' | 'approved' | 'changes_requested'
+  revision: number | null
 }
 
 export interface SessionPlanResponse {

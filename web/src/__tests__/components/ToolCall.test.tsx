@@ -1,4 +1,5 @@
 import { describe, it, expect, afterEach, beforeEach } from "bun:test"
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { render, screen, cleanup, waitFor, fireEvent } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { ToolCall } from "@/components/ToolCall"
@@ -518,7 +519,9 @@ describe("ToolCall — plan display", () => {
 
   it("shows a plan call with submit as the review card", () => {
     const args = JSON.stringify({ action: "write", content: "# Ship it", submit: true, summary: "First draft." })
-    render(<ToolCall name="plan" args={args} done result="The user approved plan revision 1." />)
+    // The card reads where a submission stands from the plan.
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, enabled: false } } })
+    render(<QueryClientProvider client={client}><ToolCall name="plan" args={args} done result="The user approved plan revision 1." /></QueryClientProvider>)
     expect(screen.getByText("Plan review")).toBeTruthy()
     expect(screen.getByText("Approved")).toBeTruthy()
     expect(screen.getByText("First draft.")).toBeTruthy()

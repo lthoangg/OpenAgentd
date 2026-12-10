@@ -2,46 +2,49 @@
  * The plan review card, rendered inline in the transcript for a ``plan`` call
  * with ``submit: true``.
  *
- * It marks where the agent submitted the plan, says how the review ended, and
- * opens the plan. It never decides the review: Approve and Reply in chat
- * live in the Plan tab, and the composer's strip links to it
- * (``plan-surface``); while either shows, the waiting row is a record with
- * no link of its own. Comments sent with
- * Reply in chat close the review as superseded and show in the user's
- * message; an older review answered with Request changes still shows its
- * comments here.
+ * It marks where the agent submitted the plan, says where that revision
+ * stands now, and opens the plan. It never decides: Approve and Reply in
+ * chat live in the Plan tab (and the composer's strip), and the decision
+ * itself shows as the user's next message (an approval chip, or the
+ * comments card).
  *
- * The outcome comes from the store while this client saw the review close,
- * and otherwise from the persisted tool result, which is all a cold load has.
- * The result sentences mirror ``plan::review_result_text``, the question
- * closing texts in ``queries/questions.rs``, and the agent loop's
- * ``SUBMIT_DEFERRED`` / ``SUBMIT_MERGED`` and ``tools::plan::UNATTENDED_SUBMIT``.
+ * A submission's result is ``plan::decision::submitted_text`` ("Submitted
+ * plan revision N…"); where it stands comes from the plan
+ * (``SessionPlan.review``, ``approved_revision``). Transcripts from when a
+ * review held the call open keep their decision in the result, which the
+ * card still reads (``planReviewFromResult``): ``plan::review_result_text``
+ * of those versions, the question closing texts in ``queries/questions.rs``,
+ * and the agent loop's ``SUBMIT_DEFERRED`` / ``SUBMIT_MERGED`` and
+ * ``tools::plan::UNATTENDED_SUBMIT``.
  *
  * One thin frame and nothing bordered inside; no icon before the title.
  */
+import type { SessionPlan } from '@/api/types'
 import { Button } from '@/components/ui/button'
 import { TRANSCRIPT_CARD } from '@/components/ui/panel-tokens'
 import { APP_EVENTS, dispatchAppEvent } from '@/lib/app-events'
 import { planReviewLabel } from '@/lib/status'
 import { cn } from '@/lib/utils'
+import { useSessionPlanQuery } from '@/queries/useSessionPlanQuery'
 import { useAgentStore } from '@/stores/useAgentStore'
-import { openQuestion } from '@/stores/useAgentStore/question-state'
-import type { AgentStoreState, ResolvedQuestion } from '@/stores/useAgentStore'
-import type { PendingQuestion } from '@/api/question-types'
+import { isRunLive } from '@/stores/useAgentStore/run-state'
+import { submittedPlanRevision } from '@/utils/tool-names'
 import { parsePlanReview } from './plan-comments'
 import { planShownPlace, usePlanSurface } from './plan-surface'
 
-/** Mirrors the pending-question placeholder the server writes as the result. */
+/** Mirrors the pending-question placeholder older versions wrote as the result. */
 const PLACEHOLDER_PREFIX = 'Waiting for the user to answer'
 const EDITED_PREFIX = 'The user edited the plan during review'
-const APPROVE = 'Approve'
-const REQUEST_CHANGES = 'Request changes'
 /** Comments shown on the card; the rest are counted. */
 const SHOWN_COMMENTS = 3
 
 export type PlanReviewState =
   | { kind: 'submitting' }
   | { kind: 'waiting' }
+  /** Submitted; the agent is at work on the user's reply. */
+  | { kind: 'submitted' }
+  /** The plan changed past the submitted revision. */
+  | { kind: 'revised' }
   | { kind: 'approved' }
   | { kind: 'changes'; feedback: string | null }
   | { kind: 'closed'; reason: string | null }
@@ -68,13 +71,6 @@ const CLOSED_LABEL: Record<string, string> = {
   resolved_elsewhere: 'Already resolved from another window or device',
 }
 
-function fromAnswer(answer: string): PlanReviewState {
-  const text = answer.trim()
-  if (text === APPROVE) return { kind: 'approved' }
-  if (!text || text === REQUEST_CHANGES) return { kind: 'changes', feedback: null }
-  return { kind: 'changes', feedback: text }
-}
-
 /** The review outcome a persisted plan submission result records. */
 export function planReviewFromResult(result: string): PlanReviewState {
   let text = result.trim()
@@ -91,26 +87,33 @@ export function planReviewFromResult(result: string): PlanReviewState {
   return CLOSED_PREFIXES.find(([prefix]) => text.startsWith(prefix))?.[1] ?? { kind: 'closed', reason: null }
 }
 
+/** Where submitted ``revision`` stands, read from the plan now. */
+export function submittedState(revision: number, plan: SessionPlan | null | undefined, agentWorking: boolean): PlanReviewState {
+  if (!plan) return { kind: 'closed', reason: null }
+  if (plan.approved_revision === revision) return { kind: 'approved' }
+  if (plan.review?.state === 'changes_requested' && plan.review.revision === revision) return { kind: 'changes', feedback: null }
+  if (plan.review?.state === 'in_review') return agentWorking ? { kind: 'submitted' } : { kind: 'waiting' }
+  if (plan.revision !== undefined && plan.revision > revision) return { kind: 'revised' }
+  return { kind: 'submitted' }
+}
+
 export function planReviewState({
-  open,
-  resolved,
   result,
   done,
+  plan,
+  agentWorking,
 }: {
-  open: boolean
-  resolved: ResolvedQuestion | undefined
   result: string | undefined
   done: boolean | undefined
+  plan: SessionPlan | null | undefined
+  agentWorking: boolean
 }): PlanReviewState {
-  if (open) return { kind: 'waiting' }
-  if (resolved) {
-    if (resolved.answers === null) return { kind: 'closed', reason: resolved.reason }
-    return fromAnswer(resolved.answers[0]?.[0] ?? '')
-  }
   const text = (result ?? '').trim()
   if (!text) return done ? { kind: 'waiting' } : { kind: 'submitting' }
-  // A cold load mid-review: the row still holds the placeholder.
-  if (text.startsWith(PLACEHOLDER_PREFIX)) return { kind: 'waiting' }
+  const submitted = submittedPlanRevision(text)
+  if (submitted !== null) return submittedState(submitted, plan, agentWorking)
+  // A cold load of an older version's review: the row still holds the placeholder.
+  if (text.startsWith(PLACEHOLDER_PREFIX)) return { kind: 'closed', reason: null }
   return planReviewFromResult(text)
 }
 
@@ -120,6 +123,10 @@ function stateLabel(state: PlanReviewState, revision: number | null): string {
       return 'Submitting plan…'
     case 'waiting':
       return planReviewLabel(revision)
+    case 'submitted':
+      return 'Submitted for review'
+    case 'revised':
+      return 'Revised since'
     case 'approved':
       return 'Approved'
     case 'changes':
@@ -187,16 +194,7 @@ function revisionIn(text: string | undefined): number | null {
   return match ? Number(match[1]) : null
 }
 
-/** The plan review open in this session, or ``null``. */
-function selectOpenReview(state: AgentStoreState): PendingQuestion | null {
-  const question = openQuestion(state)
-  return question !== null && question.kind === 'plan_review' && state.sessionId !== null && question.sessionId === state.sessionId
-    ? question
-    : null
-}
-
 export function PlanReviewCard({
-  toolCallId,
   args,
   result,
   done,
@@ -206,15 +204,14 @@ export function PlanReviewCard({
   result?: string
   done?: boolean
 }) {
-  const openReview = useAgentStore(selectOpenReview)
-  const resolved = useAgentStore((state) => (toolCallId ? state.resolvedQuestions[toolCallId] : undefined))
+  const sessionId = useAgentStore((s) => s.sessionId)
+  const agentWorking = useAgentStore((s) => isRunLive(s.sessionRun))
+  const { data } = useSessionPlanQuery(sessionId)
   const shownElsewhere = usePlanSurface((s) => planShownPlace(s) !== 'none')
 
-  const open = openReview !== null && openReview.toolCallId === toolCallId
-  const state = planReviewState({ open, resolved, result, done })
-  const revision = open ? (openReview?.planRevision ?? null) : (revisionIn(resolved?.questions[0]?.question) ?? revisionIn(result))
+  const state = planReviewState({ result, done, plan: data?.plan, agentWorking })
+  const revision = revisionIn(result)
   const summary = parseSummary(args)
-  const waiting = state.kind === 'waiting'
   const comments = commentCount(state)
   const canOpen = state.kind !== 'submitting' && state.kind !== 'not_submitted' && state.kind !== 'merged' && state.kind !== 'failed'
 
@@ -230,7 +227,7 @@ export function PlanReviewCard({
     </Button>
   )
 
-  if (open) {
+  if (state.kind === 'waiting') {
     // The decision is in the Plan tab, so the thread keeps one line: where
     // the plan came in, in the same words. Its link shows only while neither
     // the tab nor the composer's strip is on screen.
@@ -249,15 +246,7 @@ export function PlanReviewCard({
       <div className="px-3 pt-2 pb-1">{title}</div>
       <div className="flex items-start gap-3 px-3 pb-2.5">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <span
-            className={cn(
-              'text-xs leading-relaxed',
-              waiting && 'text-(--accent-orange-text)',
-              state.kind === 'approved' && 'text-(--accent-green-text)',
-              state.kind === 'submitting' && 'text-(--color-text-muted)',
-              !waiting && state.kind !== 'approved' && state.kind !== 'submitting' && 'text-(--color-text-muted)',
-            )}
-          >
+          <span className={cn('text-xs leading-relaxed', state.kind === 'approved' ? 'text-(--accent-green-text)' : 'text-(--color-text-muted)')}>
             {stateLabel(state, revision)}
             {comments > 0 && ` · ${comments} ${comments === 1 ? 'comment' : 'comments'}`}
           </span>

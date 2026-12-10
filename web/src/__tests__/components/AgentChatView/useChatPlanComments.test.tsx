@@ -1,10 +1,10 @@
 /**
  * The chat's side of the Plan tab's comments: Reply in chat puts them in the
  * composer (a phone closes the Review panel), a phone's Send posts them as
- * the next message, the chip's x returns them to the open review, and the
+ * the next message, the chip's x returns them to the plan's draft, and the
  * composer's chip is published for the Plan tab.
  */
-import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
+import { beforeEach, describe, expect, it, mock } from 'bun:test'
 import { createRef } from 'react'
 import { renderHook } from '@testing-library/react'
 
@@ -14,10 +14,7 @@ import { clearPlanReviewDrafts, readPlanReviewDraft, writePlanReviewDraft } from
 import type { PlanCommentsBlock } from '@/components/PlanReview/plan-comments-block'
 import { usePlanCommentsInChat } from '@/components/PlanReview/plan-comments-in-chat'
 import { useAgentStore } from '@/stores/useAgentStore'
-import type { PendingQuestion } from '@/api/question-types'
-import { questionCardOf } from '@/stores/useAgentStore/question-state'
 
-const REVIEW: PendingQuestion = { id: 'q-1', sessionId: 's-1', toolCallId: 'call-1', kind: 'plan_review', planRevision: 2, questions: [] }
 const BLOCK: PlanCommentsBlock = { path: '.agents/plans/x.md', revision: 2, comments: [{ quote: 'Step A', text: 'Split it' }] }
 
 function composer() {
@@ -40,11 +37,7 @@ function composer() {
 beforeEach(() => {
   clearPlanReviewDrafts()
   usePlanCommentsInChat.setState({ block: null })
-  useAgentStore.setState({ sessionId: 's-1', questionCard: questionCardOf(REVIEW) })
-})
-
-afterEach(() => {
-  useAgentStore.setState({ questionCard: questionCardOf(null) })
+  useAgentStore.setState({ sessionId: 's-1' })
 })
 
 describe('useChatPlanComments', () => {
@@ -78,24 +71,16 @@ describe('useChatPlanComments', () => {
     expect(handle.focus).toHaveBeenCalledTimes(1)
   })
 
-  it('returns removed comments to the open review, after the ones there', () => {
+  it('returns removed comments to the plan\'s draft, after the ones there', () => {
     const { ref } = composer()
-    writePlanReviewDraft('q-1', { comments: [{ id: 'c1', quote: 'Step B', text: 'Keep' }], overall: '' })
+    writePlanReviewDraft('plan:s-1', { comments: [{ id: 'c1', quote: 'Step B', text: 'Keep' }], overall: '' })
     const { result } = renderHook(() => useChatPlanComments({ workspace: '/repo', isMobile: false, inputRef: ref, setWorkspacePanel: () => {} }))
     result.current.handlePlanCommentsRemoved(BLOCK)
 
-    expect(readPlanReviewDraft('q-1').comments.map(({ quote, text }) => ({ quote, text }))).toEqual([
+    expect(readPlanReviewDraft('plan:s-1').comments.map(({ quote, text }) => ({ quote, text }))).toEqual([
       { quote: 'Step B', text: 'Keep' },
       { quote: 'Step A', text: 'Split it' },
     ])
-  })
-
-  it('drops removed comments once the review is closed', () => {
-    const { ref } = composer()
-    useAgentStore.setState({ questionCard: questionCardOf(null) })
-    const { result } = renderHook(() => useChatPlanComments({ workspace: '/repo', isMobile: false, inputRef: ref, setWorkspacePanel: () => {} }))
-    result.current.handlePlanCommentsRemoved(BLOCK)
-    expect(readPlanReviewDraft('q-1').comments).toEqual([])
   })
 
   it('publishes the composer chip for the Plan tab', () => {

@@ -26,9 +26,8 @@ export interface PendingQuestionResponse {
   tool_call_id: string
   questions: QuestionItem[]
   created_at: string
-  /** ``plan_review`` for a plan review (``plan`` with ``submit: true``); absent for ``ask_human``. */
+  /** The card's kind (``confirm_change``, ...); absent for ``ask_human``. */
   kind?: string | null
-  plan_revision?: number | null
 }
 
 export interface PendingQuestionEnvelope {
@@ -41,10 +40,6 @@ export interface PendingQuestion {
   sessionId: string
   toolCallId: string
   questions: QuestionItem[]
-  /** ``plan_review`` when the lead waits on a plan review (``plan`` with ``submit: true``). */
-  kind?: 'plan_review'
-  /** The plan revision the review was opened for. */
-  planRevision?: number
   /**
    * A plain ``ask_human`` question (no ``kind``), which expires unanswered
    * (``appv3_agent::question_expiry``). A confirmation, a plan review or any

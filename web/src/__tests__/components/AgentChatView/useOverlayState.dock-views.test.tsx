@@ -5,8 +5,8 @@
  * while that tab is focused hides the dock. Phones with a workspace open the
  * scheduler in the dock sheet too; without a workspace it falls back to the
  * overlay. The Plan tab opens in the
- * dock (or the mobile sheet) whenever there is a workspace, and a new plan
- * review brings it forward on desktop.
+ * dock (or the mobile sheet) whenever there is a workspace, and a plan the
+ * agent submits brings it forward on desktop.
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { act, cleanup } from '@testing-library/react'
@@ -20,7 +20,7 @@ import { useAgentStore } from '@/stores/useAgentStore'
 import { useBtwStore } from '@/stores/useBtwStore'
 import { useUIStore } from '@/stores/useUIStore'
 import { isOverlayOpen } from '@/stores/overlay-state'
-import type { PendingQuestion } from '@/api/question-types'
+import { runOf } from '@/stores/useAgentStore/run-state'
 import { questionCardOf } from '@/stores/useAgentStore/question-state'
 import { renderOverlayWith } from '@/__tests__/helpers/chatview/overlay-harness'
 
@@ -28,7 +28,7 @@ const renderOverlay = (overrides: Partial<UseOverlayStateArgs> = {}) => renderOv
 
 beforeEach(() => {
   useUIStore.setState({ uiOverlay: { kind: 'none' } })
-  useAgentStore.setState({ questionCard: questionCardOf(null) })
+  useAgentStore.setState({ sessionId: 's-1', questionCard: questionCardOf(null), sessionRun: runOf(false) })
   useBtwStore.setState({ sessions: {} })
 })
 afterEach(() => {
@@ -36,14 +36,8 @@ afterEach(() => {
   useAgentStore.setState({ questionCard: questionCardOf(null) })
 })
 
-const planReview = (id: string): PendingQuestion => ({
-  id,
-  sessionId: 's-1',
-  toolCallId: `call-${id}`,
-  kind: 'plan_review',
-  planRevision: 1,
-  questions: [{ question: 'Review plan revision 1.', header: 'Plan review', multiple: false, options: [] }],
-})
+/** A plan the agent submitted at ``revision``, waiting for the user. */
+const submitted = (revision: number) => ({ content: '# A plan', updated_at: '', revision, approved_revision: null, review: { state: 'in_review', revision } })
 
 describe('useOverlayState dock views', () => {
   it('opens the dock with a schedule request on desktop instead of the overlay', () => {
@@ -150,54 +144,60 @@ describe('useOverlayState Plan view', () => {
     expect(result.current.dockViewRequest).toBeNull()
   })
 
-  it('brings the plan forward once per new plan review on desktop', () => {
-    const { result } = renderOverlay()
-
-    act(() => useAgentStore.setState({ questionCard: questionCardOf(planReview('q-1')) }))
-    expect(result.current.dockViewRequest).toEqual({ view: 'plan', key: 1 })
-
-    // The user closes the dock; the same review must not reopen it.
-    act(() => result.current.setWorkspacePanel(null))
-    act(() => useAgentStore.setState({ questionCard: questionCardOf({ ...planReview('q-1') }) }))
-    expect(result.current.workspacePanel).toBeNull()
-
-    act(() => useAgentStore.setState({ questionCard: questionCardOf(planReview('q-2')) }))
-    expect(result.current.dockViewRequest).toEqual({ view: 'plan', key: 2 })
-  })
-
-  // Step 6.6 (motion review): the canvas opened on its launcher, then
-  // switched to the Plan tab a frame later, once the plan had loaded.
-  it('waits for the plan before it brings the plan forward', () => {
-    planQuery = { isPending: true, refetch: async () => {} }
+  it('brings the plan forward once per submitted revision on desktop', () => {
+    const { result, rerender } = renderOverlay()
     try {
-      const { result, rerender } = renderOverlay()
-      act(() => useAgentStore.setState({ questionCard: questionCardOf(planReview('q-1')) }))
-      expect(result.current.workspacePanel).toBeNull()
-      expect(result.current.dockViewRequest).toBeNull()
-
-      planQuery = { isPending: false, data: { plan: { content: '# A plan' } }, refetch: async () => {} }
+      planQuery = { isPending: false, data: { plan: submitted(1) }, refetch: async () => {} }
       rerender()
       expect(result.current.dockViewRequest).toEqual({ view: 'plan', key: 1 })
+
+      // The user closes the dock; the same submission must not reopen it.
+      act(() => result.current.setWorkspacePanel(null))
+      rerender()
+      expect(result.current.workspacePanel).toBeNull()
+
+      planQuery = { isPending: false, data: { plan: submitted(2) }, refetch: async () => {} }
+      rerender()
+      expect(result.current.dockViewRequest).toEqual({ view: 'plan', key: 2 })
     } finally {
       planQuery = { isPending: false, data: { plan: { content: '# A plan' } }, refetch: async () => {} }
     }
   })
 
-  it('leaves the session on screen for a plan review on mobile', () => {
-    const { result } = renderOverlay({ isMobile: true })
-
-    act(() => useAgentStore.setState({ questionCard: questionCardOf(planReview('q-1')) }))
-
-    expect(result.current.dockViewRequest).toBeNull()
-    expect(result.current.workspacePanel).toBeNull()
+  it('waits for the agent to stop before it brings the plan forward', () => {
+    planQuery = { isPending: false, data: { plan: submitted(1) }, refetch: async () => {} }
+    useAgentStore.setState({ sessionRun: runOf(true) })
+    try {
+      const { result, rerender } = renderOverlay()
+      expect(result.current.dockViewRequest).toBeNull()
+      act(() => useAgentStore.setState({ sessionRun: runOf(false) }))
+      rerender()
+      expect(result.current.dockViewRequest).toEqual({ view: 'plan', key: 1 })
+    } finally {
+      planQuery = { isPending: false, data: { plan: { content: '# A plan' } }, refetch: async () => {} }
+      useAgentStore.setState({ sessionRun: runOf(false) })
+    }
   })
 
-  it('does not open the dock for an ask_human question', () => {
-    const { result } = renderOverlay()
+  it('leaves the session on screen for a submitted plan on mobile', () => {
+    planQuery = { isPending: false, data: { plan: submitted(1) }, refetch: async () => {} }
+    try {
+      const { result } = renderOverlay({ isMobile: true })
+      expect(result.current.dockViewRequest).toBeNull()
+      expect(result.current.workspacePanel).toBeNull()
+    } finally {
+      planQuery = { isPending: false, data: { plan: { content: '# A plan' } }, refetch: async () => {} }
+    }
+  })
 
-    act(() => useAgentStore.setState({ questionCard: questionCardOf({ ...planReview('q-1'), kind: undefined }) }))
-
-    expect(result.current.dockViewRequest).toBeNull()
+  it('does not open the dock for a plan nobody submitted', () => {
+    planQuery = { isPending: false, data: { plan: { ...submitted(1), review: { state: 'drafting', revision: null } } }, refetch: async () => {} }
+    try {
+      const { result } = renderOverlay()
+      expect(result.current.dockViewRequest).toBeNull()
+    } finally {
+      planQuery = { isPending: false, data: { plan: { content: '# A plan' } }, refetch: async () => {} }
+    }
   })
 })
 

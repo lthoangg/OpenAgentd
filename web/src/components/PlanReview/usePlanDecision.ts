@@ -1,7 +1,9 @@
 /**
- * The decision on an open plan review: the Plan tab's Approve and Keep going.
- * Changes are not an answer here: the tab's Reply in chat moves the comments
- * to the chat composer, and the message the user sends closes the review.
+ * The decision on the plan: the Plan tab's Approve and Keep going. Approve
+ * posts ``/plan/approve``, and the server sends the approval as a user
+ * message that starts the work. Changes are not an answer here: the tab's
+ * Reply in chat moves the comments to the chat composer, and the message the
+ * user sends carries them back to the agent.
  *
  * "Approve and keep going" starts a goal that runs the plan turn after turn.
  * Whenever it is on, the approve label says so and how many turns
@@ -9,12 +11,17 @@
  * a bare "Approve". The tick and the turns last for the review's lifetime
  * (the Plan tab may unmount and come back), starting from Settings → Sessions.
  */
+import { useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { create } from 'zustand'
 
-import type { PendingQuestion } from '@/api/question-types'
-import { outcomeHapticFeedback } from '@/lib/haptics'
+import { approvePlan } from '@/api/client'
+import { outcomeHapticFeedback, softHapticFeedback } from '@/lib/haptics'
+import { queryKeys } from '@/queries/keys'
 import { useGoalSettingsQuery } from '@/queries/useGoalSettingsQuery'
-import { useQuestionResolver } from '../AskUser/useQuestionResolver'
+import { useAgentStore } from '@/stores/useAgentStore'
+import { forgetPlanReviewDraft } from './plan-comments'
+import type { PlanReviewTarget } from './plan-review-state'
 
 export const APPROVE = 'Approve'
 
@@ -53,16 +60,36 @@ export function resetPlanDecisionChoice(): void {
   useChoice.setState(NO_CHOICE)
 }
 
+/** The server's 409: the plan moved past the revision shown, or the agent is working. */
+function isConflict(cause: unknown): boolean {
+  return typeof cause === 'object' && cause !== null && (cause as { status?: unknown }).status === 409
+}
+
+function causeText(cause: unknown): string | null {
+  if (cause instanceof Error && cause.message) return cause.message
+  return typeof cause === 'string' && cause ? cause : null
+}
+
+interface Submission {
+  submitting: boolean
+  error: string | null
+  errorDetail: string | null
+}
+
+const IDLE: Submission = { submitting: false, error: null, errorDetail: null }
+
 export function usePlanDecision({
   review,
   doneWhen,
 }: {
-  review: PendingQuestion | null
+  review: PlanReviewTarget | null
   /** The plan's Done when; Keep going needs one to check against. */
   doneWhen: string | null | undefined
 }) {
   const reviewId = review?.id ?? null
-  const resolver = useQuestionResolver(review)
+  const queryClient = useQueryClient()
+  const markTurnResuming = useAgentStore((s) => s.markTurnResuming)
+  const [submission, setSubmission] = useState<Submission>(IDLE)
   const { data: goalSettings } = useGoalSettingsQuery()
   const stored = useChoice()
   const mine = stored.reviewId === reviewId ? stored : NO_CHOICE
@@ -83,21 +110,45 @@ export function usePlanDecision({
 
   // The tap ticks as every answer does; the plan going ahead ends in the
   // system's success pattern once the server took it (phones only).
-  const approved = () => outcomeHapticFeedback('success')
+  const send = async (keepGoing: { maxTurns?: number } | undefined) => {
+    if (!review || review.agentWorking || submission.submitting) return
+    softHapticFeedback()
+    setSubmission({ ...IDLE, submitting: true })
+    try {
+      await approvePlan(review.sessionId, review.revision, keepGoing ? { keepGoing } : undefined)
+      setSubmission(IDLE)
+      forgetPlanReviewDraft(review.id)
+      // The approval's turn adds its message from the stream; show the
+      // "about to respond" dots now.
+      markTurnResuming()
+      outcomeHapticFeedback('success')
+    } catch (cause) {
+      const conflict = isConflict(cause)
+      setSubmission({
+        submitting: false,
+        error: conflict ? 'The plan changed or the agent started working. Review it again.' : "Couldn't approve the plan. Try again.",
+        errorDetail: causeText(cause),
+      })
+    } finally {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.plan(review.sessionId) })
+    }
+  }
   const approveAs = (andKeepGoing: boolean) => {
     if (!andKeepGoing || !canKeepGoing) {
-      resolver.answer([[APPROVE]], undefined, approved)
+      void send(undefined)
       return
     }
     const maxTurns = turnsError(turnsText) ? defaultTurns : Number(turnsText)
-    resolver.answer([[APPROVE]], { keepGoing: maxTurns === defaultTurns ? {} : { maxTurns } }, approved)
+    void send(maxTurns === defaultTurns ? {} : { maxTurns })
   }
 
   return {
-    submitting: resolver.submitting,
-    error: resolver.error,
+    submitting: submission.submitting,
+    /** Approve waits for the agent's turn to end. */
+    agentWorking: review?.agentWorking ?? false,
+    error: submission.error,
     /** The raw cause of ``error``, behind Details. */
-    errorDetail: resolver.errorDetail,
+    errorDetail: submission.errorDetail,
     canKeepGoing,
     keepGoing,
     /** Turns a goal starts with when the reader changes nothing (Settings → Sessions). */

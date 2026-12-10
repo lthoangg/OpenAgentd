@@ -60,14 +60,13 @@
  * the Review panel is open is remembered per window. Splitting the Review panel
  * and opening a terminal reach the dock as keyed requests, like views.
  */
-import { usePlanLoadedFor } from '@/components/composer/useComposerNeed'
+import { usePlanReview } from '@/components/PlanReview/plan-review-state'
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
 import type { Dispatch, SetStateAction } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { listCodingWorkspaceFiles, statCodingWorkspaceFile } from '@/api/client'
 import { queryKeys } from '@/queries'
 import { useAgentStore } from '@/stores/useAgentStore'
-import { openPlanReview } from '@/stores/useAgentStore/question-state'
 import { useBtwStore } from '@/stores/useBtwStore'
 import { useUIStore } from '@/stores/useUIStore'
 import { isOverlayOpen } from '@/stores/overlay-state'
@@ -620,16 +619,18 @@ export function useOverlayState({
   // the plan is). Without a workspace there is no dock to show it in.
   const handleOpenResult = useCallback(() => openDockView('result'), [openDockView])
 
-  // A new plan review brings the plan forward on desktop, once per review; on phones the transcript card opens it.
-  // It waits for the plan, so the canvas opens on the Plan tab, never the launcher first.
-  const planReviewId = useAgentStore((s) => openPlanReview(s)?.id ?? null)
-  const planLoaded = usePlanLoadedFor(planReviewId)
+  // A plan the agent submits brings the plan forward on desktop, once per
+  // submitted revision; on phones the transcript card opens it. The plan is
+  // loaded by then, so the canvas opens on the Plan tab, never the launcher.
+  const shownSessionId = useAgentStore((s) => s.sessionId)
+  const { plan: shownPlan, waiting: planWaits } = usePlanReview(shownSessionId)
+  const planReviewId = planWaits && shownPlan ? `${shownSessionId}:${shownPlan.review?.revision ?? shownPlan.revision}` : null
   const autoOpenedReviewRef = useRef<string | null>(null)
   useEffect(() => {
-    if (!dockViewsEnabled || !planReviewId || !planLoaded || autoOpenedReviewRef.current === planReviewId) return
+    if (!dockViewsEnabled || !planReviewId || autoOpenedReviewRef.current === planReviewId) return
     autoOpenedReviewRef.current = planReviewId
     handleOpenPlan()
-  }, [dockViewsEnabled, handleOpenPlan, planReviewId, planLoaded])
+  }, [dockViewsEnabled, handleOpenPlan, planReviewId])
 
   const handleToggleFilesPanel = handleWorkspaceFiles
 

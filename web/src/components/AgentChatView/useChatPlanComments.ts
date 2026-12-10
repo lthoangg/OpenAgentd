@@ -2,16 +2,16 @@
  * The chat's side of the Plan tab's comments: **Reply in chat** moves them
  * into the composer as one chip (a phone closes the Review panel to show
  * it), a phone's **Send** posts them as the next message and keeps the plan
- * on screen, and the chip's x hands them back to the open review's draft. The
+ * on screen, and the chip's x hands them back to the plan's draft. The
  * composer reports its chip so the Plan tab knows comments wait there.
  */
 import { useCallback, type RefObject } from 'react'
 import { useAgentStore } from '@/stores/useAgentStore'
-import { openQuestion } from '@/stores/useAgentStore/question-state'
 import type { InputComposerHandle } from '../InputComposer'
 import { readPlanReviewDraft, writePlanReviewDraft } from '../PlanReview/plan-comments'
 import { composeWithPlanComments, type PlanCommentsBlock, type PlanCommentsHandoff } from '../PlanReview/plan-comments-block'
 import { setPlanCommentsInChat } from '../PlanReview/plan-comments-in-chat'
+import { planDraftId } from '../PlanReview/plan-review-state'
 import { sendFromComposer } from './heldMessages'
 
 export function useChatPlanComments({ workspace, isMobile, inputRef, setWorkspacePanel }: {
@@ -35,22 +35,20 @@ export function useChatPlanComments({ workspace, isMobile, inputRef, setWorkspac
     setTimeout(() => inputRef.current?.focus(), 0)
   }, [inputRef, isMobile, setWorkspacePanel])
 
-  // The chip's x: the comments go back to the plan they were made on, while
-  // its review is still open. A closed review has nothing to take them.
+  // The chip's x: the comments go back to the plan's draft (one per
+  // session, ``planReviewTarget``), where the Plan tab shows them again.
   const handlePlanCommentsRemoved = useCallback((block: PlanCommentsBlock) => {
-    const store = useAgentStore.getState()
-    const question = openQuestion(store)
-    const sessionId = store.sessionId
-    if (!question || question.kind !== 'plan_review' || question.sessionId !== sessionId) return
-    const draft = readPlanReviewDraft(question.id)
+    const sessionId = useAgentStore.getState().sessionId
+    if (!sessionId) return
+    const id = planDraftId(sessionId)
+    const draft = readPlanReviewDraft(id)
     const stamp = Date.now().toString(36)
     const returned = block.comments.map((comment, index) => ({ id: `returned-${stamp}-${index}`, quote: comment.quote, text: comment.text }))
-    writePlanReviewDraft(question.id, { ...draft, comments: [...draft.comments, ...returned] })
+    writePlanReviewDraft(id, { ...draft, comments: [...draft.comments, ...returned] })
   }, [])
 
   // Send from the plan: the same message Reply in chat would send, without
-  // the trip to the composer. The plan review takes no steering prompt
-  // (``steeringReplacesQuestion``): a reply is how a review asks for changes.
+  // the trip to the composer: a reply is how the user asks for changes.
   const handlePostPlanComments = useCallback(async (block: PlanCommentsBlock) => {
     if (!workspace) return false
     return sendFromComposer(workspace, composeWithPlanComments('', block))

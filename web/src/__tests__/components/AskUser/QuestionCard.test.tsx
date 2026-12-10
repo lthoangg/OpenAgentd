@@ -310,13 +310,13 @@ describe('QuestionCard', () => {
   })
 
   // Nobody answering a plain question in 4 minutes expires it; a card of
-  // another kind (a plan review) waits for the person and says nothing of it.
+  // another kind (a confirmation) waits for the person and says nothing of it.
   it('says a plain question expires, and no other card does', () => {
     const { unmount } = renderCard()
     expect(captionOf(EXPIRY).textContent).toBe(`Nothing picked: Send skips this question. ${EXPIRY}`)
     unmount()
     clearQuestionDrafts()
-    renderCard({ question: question({ kind: 'plan_review', expires: undefined }) })
+    renderCard({ question: question({ expires: undefined }) })
     expect(screen.queryByText(EXPIRY)).toBeNull()
   })
 
@@ -341,7 +341,7 @@ describe('QuestionCard', () => {
     expect(caption.className.split(/\s+/)).not.toContain('min-w-0')
     unmount()
     clearQuestionDrafts()
-    renderCard({ question: question({ kind: 'plan_review', expires: undefined }) })
+    renderCard({ question: question({ expires: undefined }) })
     fireEvent.click(screen.getByRole('radio', { name: /bun/ }))
     const actions = sendButton().parentElement!.parentElement!
     expect(actions.querySelector('span[id$="-caption"]')).toBeNull()
@@ -837,7 +837,6 @@ describe('QuestionCard', () => {
   describe('a card from before the browser handoff was removed', () => {
     it('is answered as a plain question', () => {
       const q = toPendingQuestion({ id: 'q', questions: [{ question: 'x', header: 'Browser' }], kind: 'browser_handoff', page: { kind: 'file', path: 'login.html' } })
-      expect(q?.kind).toBeUndefined()
       expect(q?.questions).toHaveLength(1)
       // A card of another kind waits for the person: it never expires.
       expect(q?.expires).toBeUndefined()
@@ -849,6 +848,5 @@ describe('QuestionCard', () => {
     expect(toPendingQuestion(plain)?.expires).toBe(true)
     expect(toPendingQuestion({ ...plain, kind: null })?.expires).toBe(true)
     expect(toPendingQuestion({ ...plain, kind: 'confirm_change' })?.expires).toBeUndefined()
-    expect(toPendingQuestion({ ...plain, kind: 'plan_review' })?.expires).toBeUndefined()
   })
 })

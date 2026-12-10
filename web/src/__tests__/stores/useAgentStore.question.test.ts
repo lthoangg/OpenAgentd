@@ -74,12 +74,6 @@ describe("useAgentStore — ask_human", () => {
     expect(pending!.questions[0].options[0].recommended).toBe(true)
   })
 
-  it("refreshes the plan when a plan review opens, so the panel shows the revision under review", () => {
-    ask({ kind: "plan_review", plan_revision: 2 })
-
-    expect(useAgentStore.getState().cacheInvalidations).toEqual([{ kind: "plan", sessionId: SESSION_ID }])
-  })
-
   it("does not refresh the plan for an ordinary question", () => {
     ask()
 
@@ -239,40 +233,6 @@ describe("useAgentStore — ask_human", () => {
     })
 
     expect(openQuestion(useAgentStore.getState())).toBeNull()
-  })
-
-  it("keeps a plan review's kind and revision", () => {
-    ask({ kind: "plan_review", plan_revision: 2 })
-
-    const pending = openQuestion(useAgentStore.getState())
-    expect(pending?.kind).toBe("plan_review")
-    expect(pending?.planRevision).toBe(2)
-  })
-
-  it("leaves an ask_human question without a kind", () => {
-    ask({ kind: "something_else", plan_revision: 2 })
-
-    const pending = openQuestion(useAgentStore.getState())
-    expect(pending?.kind).toBeUndefined()
-    expect(pending?.planRevision).toBeUndefined()
-  })
-
-  it("refreshes the plan once when a plan review closes", () => {
-    ask({ kind: "plan_review", plan_revision: 2 })
-    // Opening the review refreshed it already (covered above); count the close.
-    useAgentStore.setState({ cacheInvalidations: [] })
-
-    // The local answer path and the broadcast both record the outcome.
-    useAgentStore.getState().resolveQuestion(QUESTION_ID, [["Approve"]], null)
-    useAgentStore.getState()._handleSSEEvent("question_answered", {
-      question_id: QUESTION_ID,
-      session_id: SESSION_ID,
-      answers: [["Approve"]],
-    })
-
-    expect(useAgentStore.getState().cacheInvalidations).toEqual([
-      { kind: "plan", sessionId: SESSION_ID },
-    ])
   })
 
   it("does not refresh the plan when an ask_human question closes", () => {
@@ -508,7 +468,6 @@ describe("useAgentStore — question_asked with a kind this client does not know
     expect(() => ask({ kind: "something_newer" })).not.toThrow()
     const pending = openQuestion(useAgentStore.getState())
     expect(pending?.id).toBe(QUESTION_ID)
-    expect(pending?.kind).toBeUndefined()
     expect(pending?.questions[0].header).toBe("Package manager")
   })
 })

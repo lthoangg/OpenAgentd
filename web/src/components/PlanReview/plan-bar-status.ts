@@ -7,7 +7,8 @@ import type { SessionGoal, SessionPlan } from '@/api/types'
 import { workStatusLabel } from '@/lib/work'
 import { useSessionGoalQuery } from '@/queries/useSessionGoalQuery'
 import { useAgentStore } from '@/stores/useAgentStore'
-import { openQuestion } from '@/stores/useAgentStore/question-state'
+import { isRunLive } from '@/stores/useAgentStore/run-state'
+import { planSubmitted } from './plan-review-state'
 
 export function planBarStatus(plan: SessionPlan, reviewing: boolean, goal: SessionGoal | null | undefined): string {
   const label = workStatusLabel(plan, reviewing, { goal })
@@ -16,7 +17,8 @@ export function planBarStatus(plan: SessionPlan, reviewing: boolean, goal: Sessi
 
 /** The bar's status for this chat's plan, or null without one. */
 export function usePlanBarStatus(plan: SessionPlan | null, sessionId: string | null, enabled: boolean): string | null {
-  const reviewing = useAgentStore((s) => openQuestion(s)?.kind === 'plan_review')
+  const working = useAgentStore((s) => isRunLive(s.sessionRun))
+  const reviewing = planSubmitted(plan) && !working
   const { data } = useSessionGoalQuery(enabled ? sessionId : null)
   if (!plan || !enabled) return null
   return planBarStatus(plan, reviewing, data?.goal)

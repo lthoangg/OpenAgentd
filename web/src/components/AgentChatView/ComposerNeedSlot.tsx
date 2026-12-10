@@ -15,7 +15,7 @@ import type { ComposerNeed } from '../composer/useComposerNeed'
 
 export function useNeedReply(need: ComposerNeed | null) {
   const [repliedTo, setRepliedTo] = useState<string | null>(null)
-  const shown = need !== null && need.kind !== 'plan' && repliedTo !== need.id ? need : null
+  const shown = need !== null && repliedTo !== need.id ? need : null
   return {
     shown,
     reply: () => setRepliedTo(need?.id ?? null),
@@ -35,8 +35,6 @@ export function ComposerNeedSlot({ need, onReply, onRetry, onSwitchModel }: {
       return <OpenApproval onReply={onReply} />
     case 'question':
       return <PinnedQuestion onReply={onReply} />
-    case 'plan':
-      return null
     case 'error':
       return <ComposerError message={need.message} detail={need.detail} onRetry={onRetry} onSwitchModel={onSwitchModel} onReply={onReply} />
   }

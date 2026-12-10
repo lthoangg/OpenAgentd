@@ -27,9 +27,4 @@ describe('useNeedReply', () => {
     act(() => result.current.showAgain())
     expect(result.current.shown).toBe(question)
   })
-
-  it('never puts a plan in the box\'s place', () => {
-    const { result } = renderHook(() => useNeedReply({ kind: 'plan', id: 'p1' } as ComposerNeed))
-    expect(result.current.shown).toBeNull()
-  })
 })

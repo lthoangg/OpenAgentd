@@ -1,7 +1,8 @@
-// A plan review: comments on the plan go to the chat box with Reply in chat
-// and are sent as a normal message with a Plan comments card; a resubmitted
-// plan is approved with Keep going, and the approval tells the model to work
-// through the plan's steps (there is no task board since v4.0.0).
+// A plan review: submitting ends the agent's turn; comments on the plan go
+// to the chat box with Reply in chat and are sent as a normal message with a
+// Plan comments card, which sends the plan back; a resubmitted plan is
+// approved with Keep going, the approval shows as a one-line message, and it
+// tells the model to work through the plan's steps (no task board since v4.0.0).
 // Feature notes: ../../features/plan-review.md
 
 export default async function planReview({ page, expect, step, newSessionInDemo, send, run, api, history, sessionId, modelRequests, phone }) {
@@ -33,9 +34,19 @@ export default async function planReview({ page, expect, step, newSessionInDemo,
     await newSessionInDemo()
   })
 
-  await step("the agent submits a plan and the review opens with no feedback box", async () => {
+  await step("the agent submits a plan, its turn ends, and the review opens with no feedback box", async () => {
+    // The stub's log exists once it has answered anything.
+    const streamed = () => { try { return modelRequests().filter((r) => r.stream).length } catch { return 0 } }
+    const before = streamed()
     await send(`drive:plan ${planArgs("first")}`)
     await expect(review).toBeVisible()
+    // Nothing is held open: the submission ended the turn, and the plan waits.
+    await expect(page.getByRole("button", { name: "Send message" })).toBeVisible()
+    expect(streamed() - before).toBe(1)
+    const { plan } = await api("GET", `/agent/sessions/${sessionId()}/plan`)
+    expect(plan.review).toEqual({ state: "in_review", revision: plan.revision })
+    const { question } = await api("GET", `/agent/${sessionId()}/question`)
+    expect(question).toBeNull()
     await openPlan()
     await expect(planLine).toBeVisible()
     await expect(page.getByLabel("Feedback on the plan")).toHaveCount(0)
@@ -103,7 +114,8 @@ export default async function planReview({ page, expect, step, newSessionInDemo,
       await expect(page.locator("[data-plan-waiting]").getByRole("button", { name: "Open plan" })).toBeVisible()
       await expect(page.locator("[data-plan-waiting]")).toContainText(`Ship it ${run}`)
       await expect(page.getByLabel("Transcript").getByRole("button", { name: "Open plan" })).toHaveCount(0)
-      await expect(page.getByRole("button", { name: /^Approve/ }).filter({ visible: true })).toHaveCount(0)
+      // The strip's Approve waits for the comments in the box, as the plan's does.
+      await approvesDisabled()
       // The plan's page parks beside the screen a moment after it closes, and
       // showing its open tab then slid the whole chat off the left edge until
       // the next keystroke. Nothing on screen marks that moment, hence the wait.
@@ -119,24 +131,27 @@ export default async function planReview({ page, expect, step, newSessionInDemo,
 
   await step("the user sends it as a normal message with a Plan comments card", async () => {
     await page.getByRole("textbox", { name: "Message input" }).fill(`Also keep the old path ${run}`)
-    // The turn waits on the review, so Send reads "Steer the running turn".
-    await page.getByRole("button", { name: "Steer the running turn" }).click()
+    // No turn waits on the review: this is a plain new message.
+    await page.getByRole("button", { name: "Send message" }).click()
     const card = page.getByRole("region", { name: "Plan comments · 1 comment" })
     await expect(card).toBeVisible()
     await expect(card).toContainText(passage)
     await expect(card).toContainText(`Make it reversible ${run}`)
     await expect(page.getByText(`Also keep the old path ${run}`, { exact: true })).toBeVisible()
     await expect(page.getByLabel("Transcript").getByText(/^Stub reply \(chat\): Also keep the old path/)).toBeVisible()
-    // The chip left the chat box with the message, and the review closed.
+    // The chip left the chat box with the message, and the plan was sent back.
     await expect(page.getByText("Plan comments · 1 comment")).toHaveCount(1)
     await expect(review).toHaveCount(0)
-    // The server stored the message with the block, and the model read it after the superseded review.
+    await expect(page.getByLabel("Transcript").getByText("Changes requested")).toBeVisible()
+    // The server stored the message with the block and the decision, and the model read it.
     const lead = await history(sessionId())
     const user = lead.messages.filter((m) => m.role === "user").pop()
     expect(user.content).toContain(`<plan-comments path=".agents/plans/`)
     expect(user.content).toContain(`Make it reversible ${run}`)
+    expect(user.extra.plan_decision.decision).toBe("changes")
+    const { plan } = await api("GET", `/agent/sessions/${sessionId()}/plan`)
+    expect(plan.review.state).toBe("changes_requested")
     const sent = JSON.stringify(modelRequests().filter((r) => r.stream).pop().request)
-    expect(sent).toContain("Superseded")
     expect(sent).toContain(`> ${passage}`)
   })
 
@@ -157,6 +172,13 @@ export default async function planReview({ page, expect, step, newSessionInDemo,
     // The Plan tab's own button (a phone's closed plan page keeps it off screen).
     await page.getByRole("button", { name: /^Approve and keep going \(1 turn\)/ }).filter({ visible: true }).last().click()
     await expect(review).toHaveCount(0)
+    // The approval is the user's message, drawn as one line.
+    if (phone) {
+      // A phone shows the plan over the chat: back to the chat to see it.
+      const canvas = page.getByRole("complementary", { name: "Canvas" })
+      if (await canvas.isVisible()) await canvas.getByRole("button", { name: "Back to Chat", exact: true }).click()
+    }
+    await expect(page.getByLabel("Transcript").getByRole("button", { name: /^Approved · plan revision \d+ · keep going/ })).toBeVisible()
     const { goal } = await api("GET", `/agent/sessions/${sessionId()}/goal`)
     expect(goal?.max_turns).toBe(1)
     expect(goal?.objective).toContain(`the endpoint answers ${run}`)

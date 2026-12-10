@@ -8,7 +8,8 @@ import { failureToast } from '@/lib/failure-toast'
 import { useSessionGoalQuery } from '@/queries/useSessionGoalQuery'
 import { useClearSessionPlanMutation, useSessionPlanQuery } from '@/queries/useSessionPlanQuery'
 import { useAgentStore } from '@/stores/useAgentStore'
-import { openQuestion } from '@/stores/useAgentStore/question-state'
+import { isRunLive } from '@/stores/useAgentStore/run-state'
+import { planSubmitted } from '../PlanReview/plan-review-state'
 import { useToastStore } from '@/stores/useToastStore'
 
 /** Where the goal's check stands: ``null`` while no check has ended. */
@@ -49,7 +50,8 @@ export function useSessionWork({ sessionId, workspace, handleOpenResult }: {
   const pushToast = useToastStore((s) => s.push)
   const { data: planData } = useSessionPlanQuery(sessionId)
   const plan = planData?.plan ?? null
-  const planAwaitingReview = useAgentStore((s) => openQuestion(s)?.kind === 'plan_review')
+  const agentWorking = useAgentStore((s) => isRunLive(s.sessionRun))
+  const planAwaitingReview = planSubmitted(plan) && !agentWorking
   const { mutate: clearPlan } = useClearSessionPlanMutation()
   const handleClearPlan = useCallback(() => {
     if (!sessionId) return

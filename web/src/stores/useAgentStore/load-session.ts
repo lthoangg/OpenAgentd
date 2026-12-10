@@ -236,11 +236,6 @@ async function loadSessionImpl(
         }
         applyQuestion(draft, { type: 'restore', question: historyQuestion })
       }
-      // A review restored here may be for a plan revision this client never
-      // saw written.
-      if (restoredQuestion?.kind === 'plan_review') {
-        draft.cacheInvalidations.push({ kind: 'plan', sessionId })
-      }
 
       const leadHadNewerActivity = leadName
         ? hasLiveContent(draft.agentStreams[leadName], believedRunning, fetchStartedAt)

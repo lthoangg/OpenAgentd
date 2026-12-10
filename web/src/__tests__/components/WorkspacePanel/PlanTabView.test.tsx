@@ -1,8 +1,9 @@
 /**
  * PlanTabView — the session plan tab in the review dock.
  *
- * The footer exists only while a plan review is open: Approve answers the
- * review question, and Reply in chat moves the comments (anchored to the
+ * The footer shows while the plan's current revision is not approved:
+ * Approve posts ``/plan/approve`` with that revision (it waits while the
+ * agent works), and Reply in chat moves the comments (anchored to the
  * passages they are about) to the chat composer, where the user sends them
  * as a normal message. Edits go through the PUT route
  * with the revision the editor opened, so a plan that moved on underneath is a
@@ -28,8 +29,8 @@ import { _resetKeyboardForTests } from '@/lib/keyboard/dispatcher'
 import { useAgentStore } from '@/stores/useAgentStore'
 import { useToastStore } from '@/stores/useToastStore'
 import type { ContentBlock, SessionGoal, SessionPlan } from '@/api/types'
-import type { PendingQuestion } from '@/api/question-types'
-import { questionCardOf, openQuestion } from '@/stores/useAgentStore/question-state'
+import { questionCardOf } from '@/stores/useAgentStore/question-state'
+import { runOf } from '@/stores/useAgentStore/run-state'
 
 const PLAN: SessionPlan = {
   content: '# Ship it\n\n1. Write the migration\n2. Wire the endpoint',
@@ -38,31 +39,13 @@ const PLAN: SessionPlan = {
   approved_revision: null,
   path: '/repo/project/.agents/plans/ship-it-0000abcd.md',
   workspace_path: '.agents/plans/ship-it-0000abcd.md',
+  review: { state: 'in_review', revision: 2 },
 }
 
 const STARTED_GOAL: SessionGoal = {
   id: 'g1', session_id: 's-1', objective: 'The endpoint answers and its tests pass.', status: 'active', pause_reason: null, detail: null,
   max_turns: 50, turns_used: 0, tokens_used: 0, active_seconds: 0, rejected_claims: 0,
   created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z', ended_at: null,
-}
-
-const REVIEW: PendingQuestion = {
-  id: 'q-1',
-  sessionId: 's-1',
-  toolCallId: 'call-1',
-  kind: 'plan_review',
-  planRevision: 2,
-  questions: [
-    {
-      question: 'Review plan revision 2.',
-      header: 'Plan review',
-      multiple: false,
-      options: [
-        { label: 'Approve', description: null, recommended: false },
-        { label: 'Request changes', description: null, recommended: false },
-      ],
-    },
-  ],
 }
 
 interface FetchCall {
@@ -86,13 +69,13 @@ beforeEach(() => {
   resetPlanDecisionChoice()
   usePlanCommentsInChat.setState({ block: null })
   useToastStore.setState({ toasts: [] })
-  useAgentStore.setState({ sessionId: 's-1', questionCard: questionCardOf(null), resolvedQuestions: {}, markTurnResuming })
+  useAgentStore.setState({ sessionId: 's-1', questionCard: questionCardOf(null), resolvedQuestions: {}, markTurnResuming, sessionRun: runOf(false) })
   globalThis.fetch = mock(async (input: unknown, rawInit?: unknown) => {
     const init = rawInit as RequestInit | undefined
     const url = String(input)
     const method = init?.method ?? 'GET'
     calls.push({ url, method, body: init?.body ? JSON.parse(String(init.body)) : null })
-    if (url.includes('/answer')) return new Response(JSON.stringify({ status: 'answered', resumed: true }))
+    if (url.includes('/plan/approve')) return new Response(JSON.stringify({ status: 'accepted', message_id: 'm-1' }), { status: 202 })
     if (url.includes('/settings/goals')) return new Response(JSON.stringify(goalSettings))
     if (method === 'POST' && url.endsWith('/goal')) return new Response(JSON.stringify(STARTED_GOAL), { status: 201 })
     if (url.includes('/goal')) return new Response(JSON.stringify({ goal: null }))
@@ -165,7 +148,7 @@ function comment(container: HTMLElement, passage: string, text: string) {
 }
 
 function answerCalls() {
-  return calls.filter((call) => call.url.includes('/question/q-1/answer'))
+  return calls.filter((call) => call.url.includes('/sessions/s-1/plan/approve'))
 }
 
 describe('PlanTabView', () => {
@@ -175,10 +158,10 @@ describe('PlanTabView', () => {
     expect(screen.getByText(/Ask the agent for a plan and it appears here/)).toBeTruthy()
   })
 
-  it('renders the plan with its status and revision, and no review footer outside a review', () => {
-    renderTab()
+  it('renders the plan with its status and revision, and no review footer once approved', () => {
+    renderTab({ plan: { ...PLAN, approved_revision: 2, review: { state: 'approved', revision: 2 } } })
     expect(screen.getByText('Write the migration')).toBeTruthy()
-    expect(screen.getByText('Draft')).toBeTruthy()
+    expect(screen.getByText('Approved')).toBeTruthy()
     expect(screen.getByText('rev 2')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull()
     expect(screen.queryByLabelText('Feedback on the plan')).toBeNull()
@@ -216,7 +199,6 @@ describe('PlanTabView', () => {
   })
 
   it('shows the review footer while a plan review is open', () => {
-    useAgentStore.setState({ questionCard: questionCardOf(REVIEW) })
     renderTab()
     // The same words as the composer's strip and the transcript: Needs you.
     expect(screen.getByText('Needs you')).toBeTruthy()
@@ -231,7 +213,6 @@ describe('PlanTabView', () => {
   })
 
   it('keeps the review footer in the plan column while its band runs the dock width', () => {
-    useAgentStore.setState({ questionCard: questionCardOf(REVIEW) })
     const { container } = renderTab()
     const band = container.querySelector('[data-plan-review-footer]') as HTMLElement
     // index.css: `.oa-review-column` is the column's 46rem, 88ch in a maximized dock.
@@ -251,16 +232,14 @@ describe('PlanTabView', () => {
     const approveKey = (target: Element | Window = window) => fireEvent.keyDown(target, { key: 'Enter', ...mod })
 
     it('approves with ⌘↵ from inside the tab', async () => {
-      useAgentStore.setState({ questionCard: questionCardOf(REVIEW) })
       usePlanSurface.setState({ tabShown: true })
       renderTab()
       approveKey(screen.getByRole('button', { name: 'Approve' }))
       await waitFor(() => expect(answerCalls()).toHaveLength(1))
-      expect(answerCalls()[0]?.body).toEqual({ answers: [['Approve']] })
+      expect(answerCalls()[0]?.body).toEqual({ revision: 2 })
     })
 
     it('approves with ⌘↵ while focus is nowhere in particular and the tab is on screen', async () => {
-      useAgentStore.setState({ questionCard: questionCardOf(REVIEW) })
       usePlanSurface.setState({ tabShown: true })
       renderTab()
       approveKey(document.body)
@@ -268,7 +247,6 @@ describe('PlanTabView', () => {
     })
 
     it('leaves ⌘↵ to the chat box: typing a reply there never approves', async () => {
-      useAgentStore.setState({ questionCard: questionCardOf(REVIEW) })
       usePlanSurface.setState({ tabShown: true })
       renderTab()
       const box = document.body.appendChild(document.createElement('textarea'))
@@ -283,7 +261,6 @@ describe('PlanTabView', () => {
     })
 
     it('answers nothing while the tab is not on screen', async () => {
-      useAgentStore.setState({ questionCard: questionCardOf(REVIEW) })
       renderTab()
       approveKey(document.body)
       await new Promise((r) => setTimeout(r, 20))
@@ -291,41 +268,43 @@ describe('PlanTabView', () => {
     })
   })
 
-  it('ignores an ask_human question: only plan reviews get the footer', () => {
-    useAgentStore.setState({ questionCard: questionCardOf({ ...REVIEW, kind: undefined }) })
+  it('offers Approve for a plan the agent has not submitted, without saying it needs you', () => {
+    renderTab({ plan: { ...PLAN, review: { state: 'drafting', revision: null } } })
+    expect(screen.getByText('Draft')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Approve' })).toBeTruthy()
+  })
+
+  it('holds Approve while the agent works, and says why', () => {
+    useAgentStore.setState({ sessionRun: runOf(true) })
     renderTab()
-    expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull()
+    expect((screen.getByRole('button', { name: 'Approve' }) as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.getByText('The agent is working. Approve once it stops')).toBeTruthy()
+    useAgentStore.setState({ sessionRun: runOf(false) })
   })
 
   it('answers Approve and marks the turn as resuming', async () => {
-    useAgentStore.setState({ questionCard: questionCardOf(REVIEW) })
     renderTab()
     fireEvent.click(screen.getByRole('button', { name: 'Approve' }))
 
     await waitFor(() => expect(answerCalls()).toHaveLength(1))
-    expect(answerCalls()[0]?.body).toEqual({ answers: [['Approve']] })
+    expect(answerCalls()[0]?.body).toEqual({ revision: 2 })
     await waitFor(() => expect(markTurnResuming).toHaveBeenCalledTimes(1))
-    expect(openQuestion(useAgentStore.getState())).toBeNull()
   })
 
   it('with no comments, Reply in chat only takes the user to the chat box and answers nothing', async () => {
-    useAgentStore.setState({ questionCard: questionCardOf(REVIEW) })
     renderTab()
     fireEvent.click(screen.getByRole('button', { name: 'Reply in chat' }))
 
     expect(handoffs()).toEqual([{ block: null, text: '' }])
     expect(answerCalls()).toHaveLength(0)
-    expect(openQuestion(useAgentStore.getState())).toEqual(REVIEW)
   })
 
   it('offers Reply in chat only where there is a chat to reply in', () => {
-    useAgentStore.setState({ questionCard: questionCardOf(REVIEW) })
     renderTab({ onSendPlanComments: undefined })
     expect((screen.getByRole('button', { name: 'Reply in chat' }) as HTMLButtonElement).disabled).toBe(true)
   })
 
   it('disables Approve while plan comments wait unsent in the chat box', () => {
-    useAgentStore.setState({ questionCard: questionCardOf(REVIEW) })
     renderTab()
     expect((screen.getByRole('button', { name: 'Approve' }) as HTMLButtonElement).disabled).toBe(false)
     act(() => {
@@ -340,7 +319,6 @@ describe('PlanTabView', () => {
   })
 
   it('disables Approve while the plan has unsaved edits', () => {
-    useAgentStore.setState({ questionCard: questionCardOf(REVIEW) })
     renderTab()
     fireEvent.click(screen.getByRole('button', { name: 'Edit plan' }))
     fireEvent.change(screen.getByLabelText('Plan Markdown'), { target: { value: `${PLAN.content}\n3. Test it` } })
@@ -350,7 +328,6 @@ describe('PlanTabView', () => {
   })
 
   it('comments on a selected passage and lists the comment under it', () => {
-    useAgentStore.setState({ questionCard: questionCardOf(REVIEW) })
     const { container } = renderTab()
     selectText(planItem(container, 'Write the migration'))
     fireEvent.click(screen.getByRole('button', { name: 'Comment on selection' }))
@@ -367,7 +344,6 @@ describe('PlanTabView', () => {
   })
 
   it('moves every comment, a half-written one too, to the chat box and empties the draft', () => {
-    useAgentStore.setState({ questionCard: questionCardOf(REVIEW) })
     const { container } = renderTab()
     comment(container, 'Write the migration', 'Make it reversible.')
     selectText(planItem(container, 'Wire the endpoint'))
@@ -390,12 +366,11 @@ describe('PlanTabView', () => {
     expect(answerCalls()).toHaveLength(0)
     expect(screen.queryByRole('list', { name: 'Comments on the plan' })).toBeNull()
     expect(screen.queryByRole('group', { name: 'New comment' })).toBeNull()
-    expect(readPlanReviewDraft('q-1').comments).toEqual([])
+    expect(readPlanReviewDraft('plan:s-1').comments).toEqual([])
     expect(screen.getByRole('button', { name: 'Reply in chat' })).toBeTruthy()
   })
 
   it('removes a comment', () => {
-    useAgentStore.setState({ questionCard: questionCardOf(REVIEW) })
     const { container } = renderTab()
     comment(container, 'Write the migration', 'Make it reversible.')
     fireEvent.click(screen.getByRole('button', { name: 'Remove comment 1' }))
@@ -405,28 +380,26 @@ describe('PlanTabView', () => {
   })
 
   it('has one owner for the half-written comment, the review draft: a change made there shows here', () => {
-    useAgentStore.setState({ questionCard: questionCardOf(REVIEW) })
     const { container } = renderTab()
     selectText(planItem(container, 'Write the migration'))
     fireEvent.click(screen.getByRole('button', { name: 'Comment on selection' }))
     fireEvent.change(screen.getByLabelText('Comment'), { target: { value: 'typed here' } })
-    expect(readPlanReviewDraft('q-1').composer).toEqual({ quote: 'Write the migration', text: 'typed here' })
+    expect(readPlanReviewDraft('plan:s-1').composer).toEqual({ quote: 'Write the migration', text: 'typed here' })
 
     // Another writer of the same record (a restore, the transcript card).
     act(() => {
-      writePlanReviewDraft('q-1', { ...readPlanReviewDraft('q-1'), composer: { quote: 'Write the migration', text: 'changed in the draft' } })
+      writePlanReviewDraft('plan:s-1', { ...readPlanReviewDraft('plan:s-1'), composer: { quote: 'Write the migration', text: 'changed in the draft' } })
     })
     expect((screen.getByLabelText('Comment') as HTMLTextAreaElement).value).toBe('changed in the draft')
 
     // Dropped from the record, the box closes.
     act(() => {
-      writePlanReviewDraft('q-1', { ...readPlanReviewDraft('q-1'), composer: null })
+      writePlanReviewDraft('plan:s-1', { ...readPlanReviewDraft('plan:s-1'), composer: null })
     })
     expect(screen.queryByRole('group', { name: 'New comment' })).toBeNull()
   })
 
   it('disables Approve while there are comments, or one is still being written', () => {
-    useAgentStore.setState({ questionCard: questionCardOf(REVIEW) })
     const { container } = renderTab()
     selectText(planItem(container, 'Write the migration'))
     fireEvent.click(screen.getByRole('button', { name: 'Comment on selection' }))
@@ -440,7 +413,6 @@ describe('PlanTabView', () => {
   })
 
   it('cancels a comment with Escape', () => {
-    useAgentStore.setState({ questionCard: questionCardOf(REVIEW) })
     const { container } = renderTab()
     selectText(planItem(container, 'Write the migration'))
     fireEvent.click(screen.getByRole('button', { name: 'Comment on selection' }))
@@ -451,7 +423,6 @@ describe('PlanTabView', () => {
   })
 
   it('keeps the comments when the tab remounts during the review', () => {
-    useAgentStore.setState({ questionCard: questionCardOf(REVIEW) })
     const first = renderTab()
     comment(first.container, 'Write the migration', 'Make it reversible.')
     first.unmount()
@@ -460,8 +431,8 @@ describe('PlanTabView', () => {
     expect(screen.getByRole('list', { name: 'Comments on the plan' }).textContent).toContain('Make it reversible.')
   })
 
-  it('offers no Comment outside a review', () => {
-    const { container } = renderTab()
+  it('offers no Comment on an approved plan', () => {
+    const { container } = renderTab({ plan: { ...PLAN, approved_revision: 2 } })
     selectText(container.querySelector('li')!)
     expect(screen.queryByRole('button', { name: 'Comment on selection' })).toBeNull()
   })
@@ -502,13 +473,6 @@ describe('PlanTabView', () => {
     expect(screen.queryByRole('button', { name: 'Open file' })).toBeNull()
   })
 
-  it('disables Clear while the plan is awaiting review', () => {
-    const onClearPlan = mock(() => {})
-    useAgentStore.setState({ questionCard: questionCardOf(REVIEW) })
-    renderTab({ onClearPlan })
-    expect((screen.getByRole('button', { name: 'Clear plan…' }) as HTMLButtonElement).disabled).toBe(true)
-  })
-
   it('asks before clearing the plan, and clears it on confirm', async () => {
     const onClearPlan = mock(() => {})
     renderTab({ onClearPlan })
@@ -523,7 +487,7 @@ describe('PlanTabView', () => {
 })
 
 describe('PlanTabView — Run as goal', () => {
-  const APPROVED: SessionPlan = { ...PLAN, approved_revision: 2, done_when: 'The endpoint answers and its tests pass.' }
+  const APPROVED: SessionPlan = { ...PLAN, approved_revision: 2, review: { state: 'approved', revision: 2 }, done_when: 'The endpoint answers and its tests pass.' }
 
   it('starts a goal from an approved plan that has a Done when', async () => {
     renderTab({ plan: APPROVED })
@@ -547,11 +511,6 @@ describe('PlanTabView — Run as goal', () => {
     // Edited since approval: it needs a new review first.
     renderTab({ plan: { ...APPROVED, revision: 3 } })
     expect(screen.queryByRole('button', { name: 'Run as goal' })).toBeNull()
-    cleanup()
-
-    useAgentStore.setState({ questionCard: questionCardOf(REVIEW) })
-    renderTab({ plan: APPROVED })
-    expect(screen.queryByRole('button', { name: 'Run as goal' })).toBeNull()
   })
 })
 
@@ -563,7 +522,6 @@ describe('PlanTabView — Approve and Approve and keep going', () => {
   )
 
   it('offers Approve alone, and says so, when the plan has no Done when', async () => {
-    useAgentStore.setState({ questionCard: questionCardOf(REVIEW) })
     renderTab()
     await waitFor(() => expect(calls.some((call) => call.url.includes('/settings/goals'))).toBe(true))
     expect(deckNames()).toEqual(['Reply in chat', 'Approve'])
@@ -573,7 +531,6 @@ describe('PlanTabView — Approve and Approve and keep going', () => {
 
   it('reads Approve, then Approve and keep going with the turns behind its ⌄, once', async () => {
     goalSettings = { ...goalSettings, max_turns: 30 }
-    useAgentStore.setState({ questionCard: questionCardOf(REVIEW) })
     renderTab({ plan: WITH_DONE_WHEN })
     await screen.findByRole('button', { name: 'Approve and keep going (30 turns)' })
     expect(deckNames()).toEqual(['Reply in chat', 'Approve', 'Approve and keep going (30 turns)', 'Change turns'])
@@ -585,7 +542,6 @@ describe('PlanTabView — Approve and Approve and keep going', () => {
 
   it('makes the keep-going answer the main one when Settings say to keep going', async () => {
     goalSettings = { ...goalSettings, keep_going_default: true, max_turns: 30 }
-    useAgentStore.setState({ questionCard: questionCardOf(REVIEW) })
     renderTab({ plan: WITH_DONE_WHEN })
     const keepGoing = await screen.findByRole('button', { name: 'Approve and keep going (30 turns)' })
     await waitFor(() => expect(keepGoing.getAttribute('data-variant')).toBe('primary'))
@@ -593,31 +549,28 @@ describe('PlanTabView — Approve and Approve and keep going', () => {
 
     fireEvent.click(keepGoing)
     await waitFor(() => expect(answerCalls()).toHaveLength(1))
-    expect(answerCalls()[0]?.body).toEqual({ answers: [['Approve']], keep_going: {} })
+    expect(answerCalls()[0]?.body).toEqual({ revision: 2, keep_going: {} })
   })
 
   it('starts no goal with plain Approve', async () => {
-    useAgentStore.setState({ questionCard: questionCardOf(REVIEW) })
     renderTab({ plan: WITH_DONE_WHEN })
     await screen.findByRole('button', { name: /^Approve and keep going/ })
     fireEvent.click(screen.getByRole('button', { name: 'Approve' }))
     await waitFor(() => expect(answerCalls()).toHaveLength(1))
-    expect(answerCalls()[0]?.body).toEqual({ answers: [['Approve']] })
+    expect(answerCalls()[0]?.body).toEqual({ revision: 2 })
   })
 
   it('sends turns changed right before Approve and keep going', async () => {
-    useAgentStore.setState({ questionCard: questionCardOf(REVIEW) })
     renderTab({ plan: WITH_DONE_WHEN })
     fireEvent.click(await screen.findByRole('button', { name: 'Change turns' }))
     fireEvent.change(await screen.findByLabelText('Turns for this goal'), { target: { value: '20' } })
     fireEvent.click(screen.getByRole('button', { name: 'Approve and keep going (20 turns)' }))
 
     await waitFor(() => expect(answerCalls()).toHaveLength(1))
-    expect(answerCalls()[0]?.body).toEqual({ answers: [['Approve']], keep_going: { max_turns: 20 } })
+    expect(answerCalls()[0]?.body).toEqual({ revision: 2, keep_going: { max_turns: 20 } })
   })
 
   it('blocks only Approve and keep going on turns out of range', async () => {
-    useAgentStore.setState({ questionCard: questionCardOf(REVIEW) })
     renderTab({ plan: WITH_DONE_WHEN })
     fireEvent.click(await screen.findByRole('button', { name: 'Change turns' }))
     fireEvent.change(await screen.findByLabelText('Turns for this goal'), { target: { value: '0' } })
@@ -702,7 +655,6 @@ describe('PlanTabView — links, images and the Appendix', () => {
   })
 
   it('takes comments on Appendix text and opens the Appendix to show one', async () => {
-    useAgentStore.setState({ questionCard: questionCardOf(REVIEW) })
     const { container } = renderTab({ plan: VISUAL_PLAN })
     const toggle = screen.getByRole('button', { name: /^Appendix/ })
     fireEvent.click(toggle)
@@ -719,7 +671,6 @@ describe('PlanTabView — links, images and the Appendix', () => {
 })
 describe('PlanTabView — no Comment action per block', () => {
   it('puts no Comment button on each heading, paragraph or list item; selecting text is how to comment', () => {
-    useAgentStore.setState({ questionCard: questionCardOf(REVIEW) })
     const { container } = renderTab()
 
     expect(screen.queryAllByRole('button', { name: /^Comment on: / })).toEqual([])
@@ -729,28 +680,26 @@ describe('PlanTabView — no Comment action per block', () => {
 
 describe('PlanTabView — one review draft for the tab and the card', () => {
   it('carries feedback left in a draft from the former feedback box into the chat box', () => {
-    useAgentStore.setState({ questionCard: questionCardOf(REVIEW) })
     renderTab()
 
     act(() => {
-      writePlanReviewDraft('q-1', { comments: [], overall: 'Typed before the update.' })
+      writePlanReviewDraft('plan:s-1', { comments: [], overall: 'Typed before the update.' })
     })
 
     fireEvent.click(screen.getByRole('button', { name: 'Reply in chat' }))
     expect(handoffs()).toEqual([{ block: null, text: 'Typed before the update.' }])
-    expect(readPlanReviewDraft('q-1').overall).toBe('')
+    expect(readPlanReviewDraft('plan:s-1').overall).toBe('')
   })
 
   it('keeps its comments in the review draft, which others can add to', () => {
-    useAgentStore.setState({ questionCard: questionCardOf(REVIEW) })
     const { container } = renderTab()
     comment(container, 'Write the migration', 'Make it reversible.')
 
-    expect(readPlanReviewDraft('q-1').comments.map((c) => c.text)).toEqual(['Make it reversible.'])
+    expect(readPlanReviewDraft('plan:s-1').comments.map((c) => c.text)).toEqual(['Make it reversible.'])
     // The chat chip's x puts comments back in the draft.
     act(() => {
-      const draft = readPlanReviewDraft('q-1')
-      writePlanReviewDraft('q-1', { ...draft, comments: [...draft.comments, { id: 'back-1', quote: 'Wire the endpoint', text: 'Add a test.' }] })
+      const draft = readPlanReviewDraft('plan:s-1')
+      writePlanReviewDraft('plan:s-1', { ...draft, comments: [...draft.comments, { id: 'back-1', quote: 'Wire the endpoint', text: 'Add a test.' }] })
     })
     expect(screen.getByRole('list', { name: 'Comments on the plan' }).textContent).toContain('Add a test.')
     expect(screen.getByRole('button', { name: 'Reply in chat (2)' })).toBeTruthy()

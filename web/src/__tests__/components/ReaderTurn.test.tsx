@@ -416,7 +416,6 @@ describe('AssistantTurn — reader mode, ask_human', () => {
 })
 
 describe('AssistantTurn — reader mode, plan submission', () => {
-  const PLACEHOLDER = 'Waiting for the user to answer. Do not continue until their reply arrives.'
   const submit = (toolResult: string): ContentBlock => ({
     id: 'submit', type: 'tool', content: '', toolName: 'plan', toolCallId: 'call-p', toolArgs: '{"action":"write","content":"# P","submit":true}', toolDone: true, toolResult,
   })
@@ -424,14 +423,10 @@ describe('AssistantTurn — reader mode, plan submission', () => {
   const shell: ContentBlock = { id: 'run', type: 'tool', content: '', toolName: 'shell', toolArgs: '{"command":"ls"}', toolDone: true, toolResult: 'ok' }
   const answer = finished[4]
 
-  it('keeps a plan waiting for review out of the fold', () => {
-    useAgentStore.setState({
-      sessionId: 's-1',
-      questionCard: questionCardOf({ id: 'q-1', sessionId: 's-1', toolCallId: 'call-p', kind: 'plan_review', planRevision: 1, questions: [] }),
-      resolvedQuestions: {},
-    })
+  it('keeps a submitted plan out of the fold: it ended the turn on the user', () => {
+    useAgentStore.setState({ sessionId: 's-1', questionCard: questionCardOf(null), resolvedQuestions: {} })
 
-    renderTurn([read, submit(PLACEHOLDER)])
+    renderTurn([read, submit('Plan saved as revision 1 (1 line) at p.md.\nSubmitted plan revision 1 for review. Your turn ends here; the user\'s decision arrives as their next message.')])
 
     expect(rendered('submit')).not.toBeNull()
   })

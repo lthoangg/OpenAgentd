@@ -22,7 +22,7 @@ const { usePlanDecision, resetPlanDecisionChoice } = await import('@/components/
 const { useAgentStore } = await import('@/stores/useAgentStore')
 
 const REAL_FETCH = globalThis.fetch
-const review = { id: 'q1', sessionId: 's1', kind: 'plan_review', questions: [] } as never
+const review = { id: 'plan:s1', sessionId: 's1', revision: 2, submitted: true, agentWorking: false }
 let answerStatus = 200
 
 function wrapper({ children }: { children: ReactNode }) {
@@ -37,9 +37,9 @@ beforeEach(() => {
   useAgentStore.setState({ sessionId: 's1', markTurnResuming: () => {} })
   globalThis.fetch = mock(async (input: unknown) => {
     const url = String(input)
-    if (url.includes('/answer')) {
+    if (url.includes('/plan/approve')) {
       return answerStatus === 200
-        ? new Response(JSON.stringify({ status: 'answered', resumed: true }))
+        ? new Response(JSON.stringify({ status: 'accepted', message_id: 'm' }), { status: 202 })
         : new Response(JSON.stringify({ detail: 'boom' }), { status: answerStatus })
     }
     return new Response(JSON.stringify({ max_turns: 50, keep_going_default: false }))

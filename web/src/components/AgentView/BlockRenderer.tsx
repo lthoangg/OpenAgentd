@@ -30,6 +30,7 @@ import { RetryNotice } from './RetryNotice'
 import { CommandReport } from './CommandReport'
 import { UserBubble, type OpenSessionHandler } from './UserBubble'
 import { skillRun } from '@/utils/skill-run'
+import { PlanApprovalRow, planDecisionOf } from '../PlanReview/PlanApprovalRow'
 
 // MCP app results (and the MCP SDK they need) are rare: kept out of the
 // startup bundle and prefetched while the app is idle.
@@ -74,6 +75,9 @@ export const BlockRenderer = memo(function BlockRenderer({ block, isStreaming, s
       // A background command's end report: drawn as a terminal result, not as prose.
       const exit = commandExit(block.extra)
       if (exit) return <CommandReport exit={exit} content={block.content} timestamp={block.timestamp} />
+      // An approval from the Plan tab: one line, not the text the agent reads.
+      const decision = planDecisionOf(block.extra)
+      if (decision?.decision === 'approve') return <PlanApprovalRow revision={decision.revision} keepGoing={decision.keepGoing} timestamp={block.timestamp} />
       // A session handed this one work (``extra.sent_from``, any workspace,
       // the parent included): rewinding it is that agent's call.
       const sender = sentFrom(block.extra)

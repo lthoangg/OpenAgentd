@@ -51,6 +51,7 @@ function renderTab(goal: SessionGoal | null, sessionId: string | null = 's1', ex
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
   client.setQueryData(queryKeys.goal('s1'), { goal })
   client.setQueryData(queryKeys.session.waiting('s1'), { items: [] })
+  client.setQueryData(queryKeys.plan('s1'), { plan: extra.plan ?? null })
   render(<QueryClientProvider client={client}><ResultTabView sessionId={sessionId} {...extra} /></QueryClientProvider>)
   return client
 }
@@ -144,9 +145,8 @@ describe('ResultTabView', () => {
     expect(now()?.textContent).toBe("Working · turn 7/501 queued message runs before the goal's next turn.")
   })
 
-  it('waits for plan approval while a plan review is open', () => {
-    useAgentStore.setState({ questionCard: questionCardOf({ kind: 'plan_review', id: 'q1' } as never) })
-    renderTab(makeGoal())
+  it('waits for plan approval while a submitted plan waits', () => {
+    renderTab(makeGoal(), 's1', { plan: { ...PLAN, approved_revision: null, review: { state: 'in_review', revision: 2 } } })
     expect(now()?.dataset.goalNow).toBe('wait')
     expect(now()?.textContent).toContain('Needs you · plan to review')
   })
@@ -235,6 +235,7 @@ describe('ResultTabView', () => {
     )) as unknown as typeof fetch
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     client.setQueryData(queryKeys.session.waiting('s1'), { items: [] })
+    client.setQueryData(queryKeys.plan('s1'), { plan: null })
     const user = userEvent.setup()
     render(<QueryClientProvider client={client}><ResultTabView sessionId="s1" /></QueryClientProvider>)
 
@@ -251,6 +252,7 @@ describe('ResultTabView', () => {
     globalThis.fetch = mock(() => new Promise<Response>(() => {})) as unknown as typeof fetch
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     client.setQueryData(queryKeys.session.waiting('s1'), { items: [] })
+    client.setQueryData(queryKeys.plan('s1'), { plan: null })
     const { container } = render(<QueryClientProvider client={client}><ResultTabView sessionId="s1" /></QueryClientProvider>)
 
     const loading = screen.getByRole('status', { name: 'Loading the goal' })
@@ -333,6 +335,7 @@ describe('ResultTabView once the check is done', () => {
     globalThis.fetch = mock(async () => Response.json({ goal: makeGoal() })) as unknown as typeof fetch
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     client.setQueryData(queryKeys.session.waiting('s1'), { items: [] })
+    client.setQueryData(queryKeys.plan('s1'), { plan: null })
     render(<QueryClientProvider client={client}><ResultTabView sessionId="s1" /></QueryClientProvider>)
 
     expect(screen.getByRole('status', { name: 'Loading the goal' })).toBeTruthy()

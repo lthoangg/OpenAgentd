@@ -1,27 +1,33 @@
 # Plan review
 
-The agent submits a plan with the `plan` tool (`submit: true`) and the turn
-waits for the user. The user approves it in the Plan tab, or comments on it
-and replies in the chat.
+The agent submits a plan with the `plan` tool (`submit: true`), which ends
+its turn: nothing is held open, and the session reads "Needs you" while the
+plan waits. The user approves it (a user message that starts the work), or
+comments on it and replies in the chat, which sends it back.
 
 ## Sub-features
 
 - The Plan tab shows the plan with a review footer: comments, **Reply in
   chat** and **Approve**. There is no feedback box.
-- Only the Plan tab answers: its footer has **Approve**, **Approve and keep
-  going** and **Reply in chat**, and its hint names ⌘↵ / ⌘⇧↵, which answer
-  only while the tab is on screen and never from the chat box. The composer
-  stays a composer; above it a strip ("Needs you · plan rev N · <title>",
-  **Open plan**) opens the plan, and steps aside while the tab is on screen.
-  The transcript row links to the plan only while neither shows it.
+- The Plan tab's footer shows for any revision not yet approved, submitted
+  or not: **Approve**, **Approve and keep going** and **Reply in chat**; its
+  hint names ⌘↵ / ⌘⇧↵, which answer only while the tab is on screen and
+  never from the chat box. Approve waits while the agent works ("The agent
+  is working. Approve once it stops"). The composer stays a composer; above
+  it a strip ("Needs you · plan rev N · <title>", **Open plan**, **Approve**)
+  shows while a submitted plan waits and no turn runs, and steps aside while
+  the tab is on screen. The transcript row links to the plan only while
+  neither shows it.
 - Selecting plan text offers **Comment on selection**; the comment is listed
   in the footer and Approve waits until it is sent or removed.
 - **Reply in chat (N)** moves the comments into the chat box as one
   "Plan comments" chip and focuses the box. A phone closes the plan sheet.
   With no comments, **Reply in chat** focuses the message box.
 - Sending it is a normal message: the bubble shows the typed text and a
-  **Plan comments** card; the server stores a `<plan-comments>` block; the
-  review closes as superseded and the model reads the block.
+  **Plan comments** card; the server stores a `<plan-comments>` block, marks
+  the plan `changes_requested` (`extra.plan_decision`), and the model reads
+  the block. The transcript row then says **Changes requested**. A plain
+  reply without comments leaves the plan in review.
 - **Approve and keep going (N turns)** starts a goal from the plan's Done
   when with that many turns; its **⌄** (**Change turns**) opens the turns.
 - A phone's Plan tab answers with two full-width 44px buttons: **Send
@@ -32,9 +38,11 @@ and replies in the chat.
   page's bar says "Canvas · Plan · rev N · Needs you" and holds the ⋯, and
   one open tab has no strip. Approving plays the success haptic (not
   visible in a browser).
-- Approving tells the model to implement the plan from its first step, in
-  order, verifying each step before the next. There is no task board, Tasks
-  button or Tasks view (removed in v4.0.0).
+- Approving posts `/plan/approve`; the server sends a user message that
+  tells the model to implement the plan from its first step, in order,
+  verifying each step before the next, and the transcript draws it as one
+  line: "✓ Approved · plan revision N" (plus "· keep going"). There is no
+  task board, Tasks button or Tasks view (removed in v4.0.0).
 
 ## How to get to it (user POV)
 
@@ -54,15 +62,18 @@ and replies in the chat.
   sheet of **More ways to approve** (Approve's ⌄). The sheet's keep-going
   row's name starts with its label and goes on with its hint: match it
   with a regex.
-- Cross-checks: the stored user message (`/agent/<id>/history`), the last
+- Cross-checks: the stored user message (`/agent/<id>/history`, with
+  `extra.plan_decision`), `/agent/sessions/<id>/plan` (`review`), the last
   model request (`modelRequests()`) and `/agent/sessions/<id>/goal`.
 
 ## Gotchas
 
-- The strip and the Plan tab wait for the plan (`usePlanLoadedFor`): the
-  strip arrives with the plan's name, and the canvas opens straight on the
-  Plan tab. A check that expects the strip right after the `plan` call must
+- The strip and the auto-open read the plan query (`usePlanReview`), so
+  they arrive once the plan has refetched after the `plan` call
+  (`session_plan`). A check that expects the strip right after the call must
   wait for it.
+- `modelRequests()` throws until the stub has answered once; count with a
+  guard in a fresh sandbox.
 
 - The text "Needs you · plan rev N" shows on the transcript row and the
   strip above the composer ("Needs you · plan to review" in the Result tab);

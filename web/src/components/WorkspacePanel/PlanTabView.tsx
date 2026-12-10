@@ -3,12 +3,14 @@
  * mobile).
  *
  * The lead writes the plan with the ``plan`` tool and submits it with the
- * same tool (``submit: true``); while that review is open the footer offers Approve and
- * Reply in chat. Selecting plan text offers Comment: each comment stays
+ * same tool (``submit: true``), which ends its turn. While the plan's current
+ * revision is not approved, submitted or not, the footer offers Approve and
+ * Reply in chat (``plan-review-state``); Approve waits while the agent works.
+ * Selecting plan text offers Comment: each comment stays
  * anchored to its passage (highlighted in the plan, listed in the footer) and
  * Reply in chat moves them all into the chat composer as one chip, where the
- * user adds anything else and sends them as a normal message (the review
- * closes as superseded, and the message shows in the chat). The chip's x
+ * user adds anything else and sends them as a normal message (it sends the
+ * plan back, and the message shows in the chat). The chip's x
  * puts them back here. Approve waits until no comment is left unsent.
  * The user can also edit the plan here (or in any editor): the server notices
  * the change by content and tells the agent once.
@@ -59,7 +61,7 @@ import { isLiveGoal } from '@/lib/goal'
 import { useSessionGoalQuery, useStartGoalMutation } from '@/queries/useSessionGoalQuery'
 import { useUpdateSessionPlanMutation } from '@/queries/useUpdateSessionPlanMutation'
 import { useAgentStore } from '@/stores/useAgentStore'
-import { openQuestion } from '@/stores/useAgentStore/question-state'
+import { isRunLive } from '@/stores/useAgentStore/run-state'
 import { useToastStore } from '@/stores/useToastStore'
 import { formatCompactRelative, formatRelativeDate } from '@/utils/format'
 import { workspaceRelativePath } from '@/utils/file-refs'
@@ -74,7 +76,6 @@ import { REVIEW_DECK_BUTTON_CLASS, ReviewDeck } from '../PlanReview/ReviewPill'
 import { readAppendixOpen, splitPlanAppendix, writeAppendixOpen } from '../PlanReview/plan-appendix'
 import {
   findTextRange,
-  forgetPlanReviewDraft,
   passageAnchor,
   usePlanSelection,
   usePlanReviewDraft,
@@ -85,6 +86,7 @@ import {
 import type { PlanCommentsBlock, PlanCommentsHandoff } from '../PlanReview/plan-comments-block'
 import { UNSENT_COMMENTS_HINT, usePlanCommentsInChat } from '../PlanReview/plan-comments-in-chat'
 import { usePlanDecision } from '../PlanReview/usePlanDecision'
+import { planReviewTarget, planSubmitted } from '../PlanReview/plan-review-state'
 import { READING, editorDraft, editorError, hasUnsavedEdits, isEditing, planEditorStep } from './plan-editor-state'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { usePhoneBarSlot } from './phone-bar-slot'
@@ -163,8 +165,9 @@ export function planFileOpener(
 }
 
 export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPreview, workspace = null, onSendPlanComments, onPostPlanComments }: PlanTabViewProps) {
-  const pendingQuestion = useAgentStore((s) => openQuestion(s))
-  const review = pendingQuestion?.kind === 'plan_review' ? pendingQuestion : null
+  const agentWorking = useAgentStore((s) => isRunLive(s.sessionRun))
+  // The plan's current revision, while it is not approved (submitted or not).
+  const review = planReviewTarget(plan, sessionId, agentWorking)
   const reviewId = review?.id ?? null
   const { data: goalData } = useSessionGoalQuery(sessionId)
   // Approve and Keep going (see ``usePlanDecision``).
@@ -207,13 +210,7 @@ export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPr
   const composer: ComposerState | null = written
     ? { quote: written.quote, text: written.text, anchor: anchored?.quote === written.quote ? anchored.at : null }
     : null
-  const previousReview = useRef(reviewId)
   const post = usePlanCommentsPost(reviewId, onPostPlanComments)
-  useEffect(() => {
-    const previous = previousReview.current
-    if (previous && previous !== reviewId) forgetPlanReviewDraft(previous)
-    previousReview.current = reviewId
-  }, [reviewId])
   const persist = (draft: PlanReviewDraft, open: ComposerState | null) => {
     if (!reviewId) return
     writePlanReviewDraft(reviewId, {
@@ -322,8 +319,9 @@ export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPr
     )
   }
 
-  const status = planStatus(plan, Boolean(review), { goal: goalData?.goal })
-  const chipLabel = workStatusLabel(plan, Boolean(review), { goal: goalData?.goal })
+  const submitted = planSubmitted(plan)
+  const status = planStatus(plan, submitted, { goal: goalData?.goal })
+  const chipLabel = workStatusLabel(plan, submitted, { goal: goalData?.goal })
   // A server without plan revisions (v2) has no edit route.
   const canEdit = plan.revision !== undefined && Boolean(sessionId)
   const unsavedEdits = hasUnsavedEdits(planEditor, plan.content)
@@ -334,6 +332,8 @@ export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPr
   // chat composer and not sent yet.
   const approveHint = unsavedEdits
     ? 'Save or cancel your edits first'
+    : agentWorking
+      ? 'The agent is working. Approve once it stops'
     : pendingComment.length
       ? 'Add or cancel your comment first'
       : comments.length || commentsInChat
@@ -414,7 +414,7 @@ export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPr
     if (!onSendPlanComments) return
     const all = [...comments.map(({ quote, text }) => ({ quote, text })), ...pendingComment.map(({ quote, text }) => ({ quote, text: text.trim() }))]
     const block = all.length > 0
-      ? { path: plan.workspace_path ?? plan.path ?? null, revision: review?.planRevision ?? plan.revision ?? null, comments: all }
+      ? { path: plan.workspace_path ?? plan.path ?? null, revision: plan.revision ?? null, comments: all }
       : null
     setAnchored(null)
     persist({ comments: [], overall: '' }, null)
@@ -424,7 +424,7 @@ export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPr
   // A phone's Send (PlanCommentsSend): the same comments as Reply in chat.
   const postComments = () => {
     const all = [...comments.map(({ quote, text }) => ({ quote, text })), ...pendingComment.map(({ quote, text }) => ({ quote, text: text.trim() }))]
-    const block = { path: plan.workspace_path ?? plan.path ?? null, revision: review?.planRevision ?? plan.revision ?? null, comments: all }
+    const block = { path: plan.workspace_path ?? plan.path ?? null, revision: plan.revision ?? null, comments: all }
     void post.send(block, () => {
       setAnchored(null)
       persist({ comments: [], overall }, null)
@@ -507,7 +507,7 @@ export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPr
         ),
         <DropdownItem key="copy" onSelect={copy}>{copied ? 'Copied' : 'Copy plan'}</DropdownItem>,
         onClearPlan && (
-          <DropdownItem key="clear" disabled={Boolean(review)} onSelect={() => setConfirmClear(true)}>Clear plan…</DropdownItem>
+          <DropdownItem key="clear" onSelect={() => setConfirmClear(true)}>Clear plan…</DropdownItem>
         ),
       ].filter(Boolean)}
     </Dropdown>
@@ -569,8 +569,6 @@ export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPr
         {!mobile && onClearPlan && (
           <IconButton
             label="Clear plan…"
-            disabled={Boolean(review)}
-            disabledReason="The plan is awaiting review."
             onClick={() => setConfirmClear(true)}
           >
             <Unlink aria-hidden="true" />

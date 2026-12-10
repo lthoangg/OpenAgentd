@@ -69,9 +69,4 @@ describe('PinnedQuestion on a phone', () => {
     expect(screen.getByText('Answer below')).toBeTruthy()
   })
 
-  it('does not pin a plan review', () => {
-    useAgentStore.setState({ questionCard: questionCardOf({ ...QUESTION, kind: 'plan_review' } as never) })
-    const { container } = render(<PinnedQuestion />)
-    expect(container.textContent).toBe('')
-  })
 })

@@ -42,7 +42,7 @@ import { Button } from '@/components/ui/button'
 import { NeedFrame } from '@/components/composer/NeedFrame'
 import { useIsPhone } from '@/hooks/use-is-phone'
 import { cn } from '@/lib/utils'
-import { isUserGated } from '@/utils/tool-names'
+import { isUserGated, submittedPlanRevision } from '@/utils/tool-names'
 
 /** Mirrors ``question_service.PLACEHOLDER_RESULT``. */
 const PLACEHOLDER_PREFIX = 'Waiting for the user to answer'
@@ -143,6 +143,7 @@ export function useQuestionAwaitsUser(blocks: readonly ContentBlock[]): (block: 
     (block: ContentBlock) => {
       const id = block.toolCallId
       if (openCallId !== null && id === openCallId) return true
+      if (submittedPlanRevision(block.toolResult) !== null) return true
       const inLiveTurn = !!id && liveCallIds.split('|').includes(id)
       return inLiveTurn && !resolvedQuestions[id] && isUnsettledResult(block.toolResult)
     },
@@ -211,7 +212,7 @@ export function AskUser({
   const isOpen = pendingQuestion !== null && openCallId === toolCallId
   // It is answered in the card pinned above the composer (PinnedQuestion).
   // Phone or desktop, it waits for a host to be mounted.
-  const pinned = isOpen && pinHosted && pendingQuestion.kind !== 'plan_review'
+  const pinned = isOpen && pinHosted
   const { submitting, error, errorDetail, answer } = useQuestionResolver(isOpen && !pinned ? pendingQuestion : null)
 
   if (!isOpen) {
@@ -247,7 +248,7 @@ export function PinnedQuestion({ onReply }: { onReply?: () => void } = {}) {
   const isPhone = useIsPhone()
   const pendingQuestion = useAgentStore(openQuestion)
   const openCallId = useAgentStore(selectOpenQuestionCallId)
-  const show = pendingQuestion !== null && openCallId !== null && pendingQuestion.kind !== 'plan_review'
+  const show = pendingQuestion !== null && openCallId !== null
   const { submitting, error, errorDetail, answer } = useQuestionResolver(show ? pendingQuestion : null)
   if (!show) return null
   const focusIn = () => document.querySelector<HTMLElement>('[data-question-pinned] input, [data-question-pinned] button')?.focus()

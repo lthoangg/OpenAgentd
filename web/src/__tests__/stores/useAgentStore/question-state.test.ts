@@ -15,12 +15,11 @@ import {
 } from "@/stores/useAgentStore/question-state"
 import type { CacheInvalidation, ResolvedQuestion } from "@/stores/useAgentStore/types"
 
-const q = (id: string, kind?: PendingQuestion["kind"]): PendingQuestion => ({
+const q = (id: string): PendingQuestion => ({
   id,
   sessionId: "s",
   toolCallId: `call-${id}`,
   questions: [{ question: "Which?", header: "Pick", multiple: false, options: [] }],
-  ...(kind ? { kind } : {}),
 })
 
 function draftWith(card: QuestionCard) {
@@ -33,9 +32,8 @@ function draftWith(card: QuestionCard) {
 }
 
 describe("question card machine", () => {
-  it("says a message would replace only this session's open question, not a plan", () => {
+  it("says a message would replace only this session's open question", () => {
     expect(steeringReplacesQuestion({ questionCard: questionCardOf(q("a")), sessionId: "s" })).toBe(true)
-    expect(steeringReplacesQuestion({ questionCard: questionCardOf(q("a", "plan_review")), sessionId: "s" })).toBe(false)
     expect(steeringReplacesQuestion({ questionCard: questionCardOf(q("a")), sessionId: "other" })).toBe(false)
     expect(steeringReplacesQuestion({ questionCard: NO_QUESTION, sessionId: "s" })).toBe(false)
   })
@@ -84,11 +82,4 @@ describe("applyQuestionResolution", () => {
     expect(draft.resolvedQuestions["call-a"]?.reason).toBe("superseded")
   })
 
-  it("refreshes the plan when a plan review closes", () => {
-    const draft = draftWith(questionCardOf(q("r", "plan_review")))
-    applyQuestionResolution(draft, "r", [["Approve"]], null)
-    expect(draft.cacheInvalidations).toEqual([
-      { kind: "plan", sessionId: "s" },
-    ])
-  })
 })

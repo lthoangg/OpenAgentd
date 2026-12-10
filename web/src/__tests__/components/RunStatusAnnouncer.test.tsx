@@ -1,9 +1,14 @@
-import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
+import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { act, cleanup, render, screen } from '@testing-library/react'
-import { RunStatusAnnouncer } from '@/components/RunStatusAnnouncer'
-import { useAgentStore } from '@/stores/useAgentStore'
-import { runOf } from '@/stores/useAgentStore/run-state'
-import { questionCardOf } from '@/stores/useAgentStore/question-state'
+import type { SessionPlan } from '@/api/types'
+
+let plan: SessionPlan | null = null
+mock.module('@/queries/useSessionPlanQuery', () => ({ useSessionPlanQuery: () => ({ data: { plan } }) }))
+
+const { RunStatusAnnouncer } = await import('@/components/RunStatusAnnouncer')
+const { useAgentStore } = await import('@/stores/useAgentStore')
+const { runOf } = await import('@/stores/useAgentStore/run-state')
+const { questionCardOf } = await import('@/stores/useAgentStore/question-state')
 
 const question = {
   id: 'q1',
@@ -13,6 +18,7 @@ const question = {
 }
 
 beforeEach(() => {
+  plan = null
   useAgentStore.setState({ sessionId: 's1', sessionRun: runOf(false), questionCard: questionCardOf(null) })
 })
 afterEach(cleanup)
@@ -36,6 +42,14 @@ describe('RunStatusAnnouncer', () => {
     render(<RunStatusAnnouncer />)
     act(() => useAgentStore.setState({ questionCard: questionCardOf(question) }))
     expect(screen.getByRole('status').textContent).toBe('Needs you: Which branch?')
+  })
+
+  it('announces a plan the turn ended on, once the agent stops', () => {
+    plan = { content: '# P', updated_at: '', revision: 3, approved_revision: null, review: { state: 'in_review', revision: 3 } }
+    useAgentStore.setState({ sessionRun: runOf(true) })
+    render(<RunStatusAnnouncer />)
+    act(() => useAgentStore.setState({ sessionRun: runOf(false) }))
+    expect(screen.getByRole('status').textContent).toBe('Needs you · plan rev 3')
   })
 
   it('stays quiet when switching to another session', () => {

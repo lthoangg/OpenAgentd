@@ -46,7 +46,6 @@ import { formatDurationWords, formatRelativeDate } from '@/utils/format'
 import { useGoalActionMutation, useSessionGoalQuery } from '@/queries/useSessionGoalQuery'
 import { useGoalSessionState } from '@/hooks/useGoalSessionState'
 import { useAgentStore } from '@/stores/useAgentStore'
-import { openQuestion } from '@/stores/useAgentStore/question-state'
 import { useSimpleDetail } from '@/stores/useDisplayPrefsStore'
 import { useToastStore } from '@/stores/useToastStore'
 import { LoadError } from '@/components/ui/load-error'
@@ -292,7 +291,7 @@ export function ResultTabView({ sessionId, plan = null, onOpenPlan, changedFiles
   const { data, isLoading, isError, isFetching, refetch } = useSessionGoalQuery(sessionId)
   const goal = data?.goal && data.goal.status !== 'cleared' ? data.goal : null
   const session = useGoalSessionState(sessionId, goal)
-  const reviewing = useAgentStore((s) => openQuestion(s)?.kind === 'plan_review')
+  const reviewing = session.planReview ?? false
   const mutation = useGoalActionMutation()
   const evidence = useClaimEvidence()
   const pushToast = useToastStore((s) => s.push)

@@ -697,6 +697,31 @@ export async function answerQuestion(
   return res.json()
 }
 
+/**
+ * Approve plan ``revision``: the server sends the approval as a user message
+ * and starts the turn that implements it. ``keepGoing`` also starts a goal
+ * that runs the plan until its Done when is proven, with ``maxTurns`` turns
+ * (the Settings default when left out). 409 when the plan moved past
+ * ``revision`` or the agent is working.
+ */
+export async function approvePlan(
+  sessionId: string,
+  revision: number,
+  options?: { keepGoing?: { maxTurns?: number } },
+): Promise<{ message_id: string }> {
+  const keepGoing = options?.keepGoing
+  const body = keepGoing
+    ? { revision, keep_going: keepGoing.maxTurns === undefined ? {} : { max_turns: keepGoing.maxTurns } }
+    : { revision }
+  const res = await fetch(`${apiBaseUrl()}/agent/sessions/${encodeURIComponent(sessionId)}/plan/approve`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+  if (!res.ok) await parseDetailOrThrow(res, 'approvePlan')
+  return res.json()
+}
+
 /** The session's saved plan. A v2 backend has no such route: 404 is "no plan". */
 export async function getSessionPlan(sessionId: string): Promise<SessionPlanResponse> {
   const res = await fetch(`${apiBaseUrl()}/agent/sessions/${encodeURIComponent(sessionId)}/plan`)

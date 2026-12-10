@@ -1,35 +1,40 @@
 /**
  * A plan waiting for approval, as one line above the chat composer:
- * "Needs you · plan rev N · <title>" and **Open plan**. The decision lives
- * with the plan (the Plan tab's footer and its ⌘↵ / ⌘⇧↵), so the strip
- * answers nothing and the composer stays a composer for replies. It steps
- * aside while the Plan tab is on screen, and waits for the plan to load so
- * it arrives with its title (``usePlanLoadedFor``).
+ * "Needs you · plan rev N · <title>", **Open plan** and **Approve** (in the
+ * words the Plan tab uses, so Keep going is never behind a bare
+ * "Approve"). Comments and Keep going's turns live with the plan, so the
+ * composer stays a composer for replies. It shows while the submitted plan
+ * waits and no turn runs (``usePlanReview``), and steps aside while the
+ * Plan tab is on screen.
  */
 import { Button } from '@/components/ui/button'
-import { usePlanLoadedFor } from '@/components/composer/useComposerNeed'
 import { APP_EVENTS, dispatchAppEvent } from '@/lib/app-events'
 import { planTitle } from '@/lib/plan'
 import { planReviewLabel } from '@/lib/status'
-import { useSessionPlanQuery } from '@/queries/useSessionPlanQuery'
 import { useAgentStore } from '@/stores/useAgentStore'
-import { openQuestion } from '@/stores/useAgentStore/question-state'
+import { usePlanReviewDraft } from './plan-comments'
+import { UNSENT_COMMENTS_HINT, usePlanCommentsInChat } from './plan-comments-in-chat'
+import { usePlanReview, type PlanReviewTarget } from './plan-review-state'
 import { usePlanLinkHost, usePlanSurface } from './plan-surface'
+import { usePlanDecision } from './usePlanDecision'
 
 export function PlanWaitingStrip() {
   const sessionId = useAgentStore((s) => s.sessionId)
-  const pending = useAgentStore(openQuestion)
-  const review = pending?.kind === 'plan_review' && pending.sessionId === sessionId ? pending : null
+  const { plan, target, waiting } = usePlanReview(sessionId)
   const tabShown = usePlanSurface((s) => s.tabShown)
-  const loaded = usePlanLoadedFor(review?.id ?? null)
-  if (!review || tabShown || !loaded) return null
-  return <PlanLink revision={review.planRevision} sessionId={sessionId} />
+  if (!plan || !target || !waiting || tabShown) return null
+  return <PlanLink target={target} title={planTitle(plan.content)} doneWhen={plan.done_when} />
 }
 
-function PlanLink({ revision, sessionId }: { revision: number | null | undefined; sessionId: string | null }) {
+function PlanLink({ target, title, doneWhen }: { target: PlanReviewTarget; title: string | null; doneWhen: string | null | undefined }) {
   usePlanLinkHost()
-  const { data } = useSessionPlanQuery(sessionId)
-  const title = planTitle(data?.plan?.content ?? '')
+  const decision = usePlanDecision({ review: target, doneWhen })
+  // Comments waiting in the composer or still in the Plan tab are sent or
+  // removed before approving, as the tab's own Approve asks.
+  const commentsInChat = usePlanCommentsInChat((s) => s.block?.comments.length ?? 0)
+  const draft = usePlanReviewDraft(target.id)
+  const unsent = commentsInChat + draft.comments.length + (draft.composer?.text.trim() ? 1 : 0)
+  const revision = target.revision
   return (
     <div role="status" data-plan-waiting="" className="flex min-w-0 items-center gap-1.5 px-1 pb-1.5 text-xs">
       <span className="shrink-0 text-(--accent-orange-text)">{planReviewLabel(revision)}</span>
@@ -41,6 +46,17 @@ function PlanLink({ revision, sessionId }: { revision: number | null | undefined
       )}
       <Button type="button" size="xs" variant="quiet" className="ml-auto shrink-0" onClick={() => dispatchAppEvent(APP_EVENTS.openPlan)}>
         Open plan
+      </Button>
+      <Button
+        type="button"
+        size="xs"
+        variant="primary"
+        className="shrink-0"
+        title={decision.error ?? (unsent > 0 ? UNSENT_COMMENTS_HINT : undefined)}
+        disabled={decision.submitting || unsent > 0}
+        onClick={decision.approve}
+      >
+        {decision.approveLabel}
       </Button>
     </div>
   )

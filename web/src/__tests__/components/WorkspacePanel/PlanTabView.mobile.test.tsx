@@ -22,7 +22,6 @@ import { usePlanCommentsInChat } from '@/components/PlanReview/plan-comments-in-
 import { resetPlanDecisionChoice } from '@/components/PlanReview/usePlanDecision'
 import { useAgentStore } from '@/stores/useAgentStore'
 import type { SessionPlan } from '@/api/types'
-import type { PendingQuestion } from '@/api/question-types'
 import { questionCardOf } from '@/stores/useAgentStore/question-state'
 
 const PLAN: SessionPlan = {
@@ -33,25 +32,7 @@ const PLAN: SessionPlan = {
   path: '/repo/project/.agents/plans/ship-it-0000abcd.md',
   workspace_path: '.agents/plans/ship-it-0000abcd.md',
   done_when: 'The endpoint answers and its tests pass.',
-}
-
-const REVIEW: PendingQuestion = {
-  id: 'q-1',
-  sessionId: 's-1',
-  toolCallId: 'call-1',
-  kind: 'plan_review',
-  planRevision: 2,
-  questions: [
-    {
-      question: 'Review plan revision 2.',
-      header: 'Plan review',
-      multiple: false,
-      options: [
-        { label: 'Approve', description: null, recommended: false },
-        { label: 'Request changes', description: null, recommended: false },
-      ],
-    },
-  ],
+  review: { state: 'in_review', revision: 2 },
 }
 
 let answers: unknown[] = []
@@ -69,13 +50,13 @@ beforeEach(() => {
   clearPlanReviewDrafts()
   resetPlanDecisionChoice()
   document.documentElement.removeAttribute('data-keyboard-open')
-  useAgentStore.setState({ sessionId: 's-1', questionCard: questionCardOf(REVIEW), resolvedQuestions: {}, markTurnResuming: () => {} })
+  useAgentStore.setState({ sessionId: 's-1', questionCard: questionCardOf(null), resolvedQuestions: {}, markTurnResuming: () => {} })
   globalThis.fetch = mock(async (input: unknown, rawInit?: unknown) => {
     const init = rawInit as RequestInit | undefined
     const url = String(input)
-    if (url.includes('/answer')) {
+    if (url.includes('/plan/approve')) {
       answers.push(JSON.parse(String(init?.body)))
-      return new Response(JSON.stringify({ status: 'answered', resumed: true }))
+      return new Response(JSON.stringify({ status: 'accepted', message_id: 'm-1' }), { status: 202 })
     }
     if (url.includes('/settings/goals')) {
       return new Response(JSON.stringify({ max_turns: 50, default_max_turns: 50, allow_questions: true, keep_going_default: false }))

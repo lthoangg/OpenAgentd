@@ -45,7 +45,7 @@ describe('CanvasCoverLead', () => {
     expect(container.querySelector('[data-cover-chat]')!.textContent).toContain('Running')
     useAgentStore.setState({
       sessionId: 's1',
-      questionCard: questionCardOf({ id: 'q', sessionId: 's1', toolCallId: 'c', questions: [], kind: 'plan_review', planRevision: 1 } as never),
+      questionCard: questionCardOf({ id: 'q', sessionId: 's1', toolCallId: 'c', questions: [] }),
     })
     rerender(
       <CanvasCoverLead isMacOverlay={false} sidebarShown={false} os="macos" onSidebarToggle={() => {}} chatTitle="Fix the login loop" onBackToChat={() => {}} />,

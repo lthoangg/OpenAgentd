@@ -66,10 +66,6 @@ export function toPendingQuestion(raw: {
     toolCallId: typeof raw.tool_call_id === 'string' ? raw.tool_call_id : '',
     questions,
   }
-  if (raw.kind === 'plan_review') {
-    question.kind = 'plan_review'
-    if (typeof raw.plan_revision === 'number') question.planRevision = raw.plan_revision
-  }
   if (raw.kind === undefined || raw.kind === null) question.expires = true
   return question
 }
@@ -81,10 +77,6 @@ export function onQuestionAsked(set: StoreSet, d: Record<string, unknown>) {
   if (!question) return
   set((draft) => {
     applyQuestion(draft, { type: 'ask', question })
-    // The Plan panel must show the revision under review, even if this
-    // client missed the `plan` tool finishing (it refreshes on that too).
-    const sid = draft.sessionId ?? question.sessionId
-    if (question.kind === 'plan_review' && sid) draft.cacheInvalidations.push({ kind: 'plan', sessionId: sid })
   })
 }
 

@@ -1,20 +1,19 @@
 /**
  * PlanReviewCard — the card of a ``plan`` call with ``submit: true`` in the transcript.
  *
- * The card says how the review ended and opens the plan; it never decides the
- * review (Approve and Request changes live only in the Plan panel). Like the ``ask_human`` card it prefers the outcome recorded in the
- * store, since the persisted result keeps the placeholder until the post-turn
- * reconcile, and falls back to the persisted sentence on a cold load.
+ * The card says where the submitted revision stands, read from the plan,
+ * and opens the plan; it never decides (Approve and Reply in chat live in
+ * the Plan tab). Reviews from before keep their outcome in the persisted
+ * result, which it still reads.
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 import type { ReactElement } from 'react'
-import { cleanup, fireEvent, render as renderUi, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render as renderUi, screen, waitFor, act } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
 mock.module('lucide-react', () => new Proxy({}, { get: () => () => null }))
 
 import { PlanReviewCard, planReviewFromResult } from '@/components/PlanReview/PlanReviewCard'
-import { clearQuestionDrafts } from '@/components/AskUser/draft-cache'
 import { clearPlanReviewDrafts } from '@/components/PlanReview/plan-comments'
 import { TRANSCRIPT_CARD } from '@/components/ui/panel-tokens'
 import { resetPlanDecisionChoice } from '@/components/PlanReview/usePlanDecision'
@@ -22,8 +21,7 @@ import { resetPlanSurface, usePlanSurface } from '@/components/PlanReview/plan-s
 import { APP_EVENTS } from '@/lib/app-events'
 import { useAgentStore } from '@/stores/useAgentStore'
 import type { SessionPlan } from '@/api/types'
-import type { PendingQuestion } from '@/api/question-types'
-import { questionCardOf } from '@/stores/useAgentStore/question-state'
+import { runOf } from '@/stores/useAgentStore/run-state'
 
 /** Kept so a card can render inside the app's providers. */
 function render(ui: ReactElement) {
@@ -31,16 +29,8 @@ function render(ui: ReactElement) {
   return renderUi(<QueryClientProvider client={client}>{ui}</QueryClientProvider>)
 }
 
-const PLACEHOLDER = 'Waiting for the user to answer. Do not continue until their reply arrives.'
-
-const REVIEW: PendingQuestion = {
-  id: 'q-1',
-  sessionId: 's-1',
-  toolCallId: 'call-1',
-  kind: 'plan_review',
-  planRevision: 3,
-  questions: [{ question: 'Review plan revision 3.', header: 'Plan review', multiple: false, options: [] }],
-}
+const SUBMITTED = 'Submitted plan revision 3 for review. Your turn ends here; the user\'s decision arrives as their next message.'
+const changesResult = (feedback: string) => `The user requested changes to plan revision 3:\n\n${feedback}\n\nAddress every point, update the plan with the \`plan\` tool, then submit it again with \`submit: true\`.`
 
 const PLAN: SessionPlan = {
   content: '# Ship it\n\n1. Write the migration',
@@ -50,30 +40,24 @@ const PLAN: SessionPlan = {
   path: '/repo/project/.agents/plans/ship-it-0000abcd.md',
   workspace_path: '.agents/plans/ship-it-0000abcd.md',
   done_when: 'The endpoint answers and its tests pass.',
+  review: { state: 'in_review', revision: 3 },
 }
 
 let calls: { url: string; body: unknown }[] = []
-let goalSettings: Record<string, unknown> = {}
 let plan: SessionPlan = PLAN
-const markTurnResuming = mock(() => {})
 
 beforeEach(() => {
   calls = []
-  goalSettings = { max_turns: 50, default_max_turns: 50, allow_questions: true, keep_going_default: false }
   plan = { ...PLAN }
-  clearQuestionDrafts()
   clearPlanReviewDrafts()
   resetPlanDecisionChoice()
   resetPlanSurface()
-  useAgentStore.setState({ sessionId: 's-1', questionCard: questionCardOf(null), resolvedQuestions: {}, markTurnResuming })
+  useAgentStore.setState({ sessionId: 's-1', sessionRun: runOf(false) })
   globalThis.fetch = mock(async (input: unknown, rawInit?: unknown) => {
     const init = rawInit as RequestInit | undefined
     const url = String(input)
-    if (url.includes('/answer')) {
-      calls.push({ url, body: init?.body ? JSON.parse(String(init.body)) : null })
-      return new Response(JSON.stringify({ status: 'answered', resumed: true }))
-    }
-    if (url.includes('/settings/goals')) return new Response(JSON.stringify(goalSettings))
+    if (url.includes('/approve')) calls.push({ url, body: init?.body ? JSON.parse(String(init.body)) : null })
+    if (url.includes('/settings/goals')) return new Response(JSON.stringify({ max_turns: 50, keep_going_default: false }))
     if (url.includes('/goal')) return new Response(JSON.stringify({ goal: null }))
     return new Response(JSON.stringify({ plan }))
   }) as typeof fetch
@@ -81,24 +65,19 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
-  useAgentStore.setState({ questionCard: questionCardOf(null), resolvedQuestions: {} })
+  useAgentStore.setState({ sessionRun: runOf(false) })
 })
 
 describe('PlanReviewCard', () => {
-  it('shrinks to one line while its review is open, in the shared words, since the decision is elsewhere', () => {
-    useAgentStore.setState({ questionCard: questionCardOf(REVIEW) })
+  it('shrinks to one line while the submitted plan waits, in the shared words, since the decision is elsewhere', async () => {
     const opened = mock(() => {})
     window.addEventListener(APP_EVENTS.openPlan, opened)
 
-    const { container } = render(
-      <PlanReviewCard toolCallId="call-1" args='{"summary":"Adds the plan tab"}' result={PLACEHOLDER} done />,
-    )
+    const { container } = render(<PlanReviewCard toolCallId="call-1" args='{"summary":"Adds the plan tab"}' result={SUBMITTED} done />)
 
+    await waitFor(() => expect(container.querySelector('[data-question-waiting]')).not.toBeNull())
     const frame = container.querySelector('[data-question-waiting]') as HTMLElement
-    expect(frame).not.toBeNull()
-    // One row: the wait, with its revision, and Open plan while nothing else
-    // shows the plan. The plan's title is in the chat box's
-    // strip or the Plan tab.
+    // One row: the wait, with its revision, and Open plan while nothing else shows the plan.
     expect(frame.children).toHaveLength(1)
     expect(frame.textContent).toBe('Needs you · plan rev 3Open plan')
     expect(screen.queryByText('Adds the plan tab')).toBeNull()
@@ -107,65 +86,47 @@ describe('PlanReviewCard', () => {
     window.removeEventListener(APP_EVENTS.openPlan, opened)
   })
 
-  it('drops its Open plan while the composer strip or the Plan tab shows the plan', () => {
-    useAgentStore.setState({ questionCard: questionCardOf(REVIEW) })
+  it('drops its Open plan while the composer strip or the Plan tab shows the plan', async () => {
     usePlanSurface.setState({ links: 1 })
-    const { container, rerender } = render(<PlanReviewCard toolCallId="call-1" result={PLACEHOLDER} done />)
+    const { container } = render(<PlanReviewCard toolCallId="call-1" result={SUBMITTED} done />)
+    await waitFor(() => expect(container.textContent).toBe('Needs you · plan rev 3'))
     expect(screen.queryByRole('button', { name: 'Open plan' })).toBeNull()
+    act(() => usePlanSurface.setState({ links: 0, tabShown: true }))
     expect(container.textContent).toBe('Needs you · plan rev 3')
-    usePlanSurface.setState({ links: 0, tabShown: true })
-    rerender(<PlanReviewCard toolCallId="call-1" result={PLACEHOLDER} done />)
-    expect(screen.queryByRole('button', { name: 'Open plan' })).toBeNull()
   })
 
-  it('keeps the full card while waiting on a review this client has not loaded', () => {
-    const { container } = render(<PlanReviewCard toolCallId="call-1" args='{"summary":"Adds the plan tab"}' result={PLACEHOLDER} done />)
-    expect(screen.getByText('Needs you · plan to review')).toBeTruthy()
-    expect(screen.getByText('Adds the plan tab')).toBeTruthy()
+  it('says it was submitted while the agent works on the reply', async () => {
+    useAgentStore.setState({ sessionRun: runOf(true) })
+    const { container } = render(<PlanReviewCard toolCallId="call-1" result={SUBMITTED} done />)
+    await waitFor(() => expect(screen.getByText('Submitted for review')).toBeTruthy())
     expect(container.querySelector('[data-question-waiting]')).toBeNull()
   })
 
-  it('never shows the placeholder written for the model', () => {
-    useAgentStore.setState({ questionCard: questionCardOf(REVIEW) })
-    const { container } = render(<PlanReviewCard toolCallId="call-1" result={PLACEHOLDER} done />)
-    expect(container.textContent).not.toContain('Do not continue')
-  })
-
-  it('shows the approval recorded here before the transcript catches up', () => {
-    useAgentStore.setState({
-      resolvedQuestions: { 'call-1': { questions: REVIEW.questions, answers: [['Approve']], reason: null } },
-    })
-
-    const { container } = render(<PlanReviewCard toolCallId="call-1" result={PLACEHOLDER} done />)
-
-    expect(screen.getByText('Approved')).toBeTruthy()
+  it('shows the approval of its revision', async () => {
+    plan = { ...PLAN, approved_revision: 3, review: { state: 'approved', revision: 3 } }
+    render(<PlanReviewCard toolCallId="call-1" result={SUBMITTED} done />)
+    await waitFor(() => expect(screen.getByText('Approved')).toBeTruthy())
     expect(screen.getByText('rev 3')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Open plan' })).toBeTruthy()
-    expect(container.querySelector('[data-question-waiting]')).toBeNull()
   })
 
-  it('shows the requested changes recorded here', () => {
-    useAgentStore.setState({
-      resolvedQuestions: { 'call-1': { questions: REVIEW.questions, answers: [['Split step 2.']], reason: null } },
-    })
-
-    render(<PlanReviewCard toolCallId="call-1" result={PLACEHOLDER} done />)
-
-    expect(screen.getByText('Changes requested')).toBeTruthy()
-    expect(screen.getByText('Split step 2.')).toBeTruthy()
+  it('shows its revision sent back, and a newer one as revised since', async () => {
+    plan = { ...PLAN, review: { state: 'changes_requested', revision: 3 } }
+    const { unmount } = render(<PlanReviewCard toolCallId="call-1" result={SUBMITTED} done />)
+    await waitFor(() => expect(screen.getByText('Changes requested')).toBeTruthy())
+    unmount()
+    plan = { ...PLAN, revision: 4, review: { state: 'drafting', revision: null } }
+    render(<PlanReviewCard toolCallId="call-1" result={SUBMITTED} done />)
+    await waitFor(() => expect(screen.getByText('Revised since')).toBeTruthy())
   })
 
-  it('shows a review the next message superseded', () => {
-    useAgentStore.setState({
-      resolvedQuestions: { 'call-1': { questions: REVIEW.questions, answers: null, reason: 'superseded' } },
-    })
-
-    render(<PlanReviewCard toolCallId="call-1" result={PLACEHOLDER} done />)
-
-    expect(screen.getByText('Superseded by your next message')).toBeTruthy()
+  it('never shows the text written for the model', async () => {
+    const { container } = render(<PlanReviewCard toolCallId="call-1" result={SUBMITTED} done />)
+    await waitFor(() => expect(container.textContent).toContain('Needs you'))
+    expect(container.textContent).not.toContain('Your turn ends here')
   })
 
-  it('reads the outcome from the persisted result on a cold load', () => {
+  it('reads the outcome of a review from before, from the persisted result', () => {
     render(
       <PlanReviewCard
         toolCallId="call-1"
@@ -184,11 +145,7 @@ describe('PlanReviewCard', () => {
       '**Comment 1**\n> Write the migration\n\nMake it reversible.\n\n' +
       '**Comment 2**\n> Wire the endpoint\n\nAdd a test.\n\n' +
       '**Overall**\nOtherwise fine.'
-    useAgentStore.setState({
-      resolvedQuestions: { 'call-1': { questions: REVIEW.questions, answers: [[feedback]], reason: null } },
-    })
-
-    const { container } = render(<PlanReviewCard toolCallId="call-1" result={PLACEHOLDER} done />)
+    const { container } = render(<PlanReviewCard toolCallId="call-1" result={changesResult(feedback)} done />)
 
     expect(screen.getByText('Changes requested · 2 comments')).toBeTruthy()
     expect(screen.getByText('Write the migration')).toBeTruthy()
@@ -201,11 +158,7 @@ describe('PlanReviewCard', () => {
 
   it('counts comments beyond the first three', () => {
     const feedback = [1, 2, 3, 4, 5].map((n) => `**Comment ${n}**\n> Step ${n}\n\nFix ${n}.`).join('\n\n')
-    useAgentStore.setState({
-      resolvedQuestions: { 'call-1': { questions: REVIEW.questions, answers: [[feedback]], reason: null } },
-    })
-
-    render(<PlanReviewCard toolCallId="call-1" result={PLACEHOLDER} done />)
+    render(<PlanReviewCard toolCallId="call-1" result={changesResult(feedback)} done />)
 
     expect(screen.getByText('Fix 3.')).toBeTruthy()
     expect(screen.queryByText('Fix 4.')).toBeNull()
@@ -262,23 +215,13 @@ describe('PlanReviewCard', () => {
     expect(screen.queryByRole('button')).toBeNull()
   })
 
-  it('does not treat another plan review as its own', () => {
-    useAgentStore.setState({ questionCard: questionCardOf({ ...REVIEW, toolCallId: 'call-2' }) })
-    const { container } = render(<PlanReviewCard toolCallId="call-1" result="The user approved plan revision 1." done />)
-    expect(screen.getByText('Approved')).toBeTruthy()
-    expect(container.querySelector('[data-question-waiting]')).toBeNull()
-  })
 })
 
 describe('PlanReviewCard — no decision in the chat', () => {
-  it('offers only Open plan on the open card: Approve and Request changes live in the Plan panel', () => {
-    useAgentStore.setState({ questionCard: questionCardOf(REVIEW) })
-    render(<PlanReviewCard toolCallId="call-1" result={PLACEHOLDER} done />)
-
-    expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual(['Open plan'])
+  it('offers only Open plan on the waiting card: Approve and Reply in chat live in the Plan tab', async () => {
+    render(<PlanReviewCard toolCallId="call-1" result={SUBMITTED} done />)
+    await waitFor(() => expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual(['Open plan']))
     expect(screen.queryByRole('button', { name: /Approve/ })).toBeNull()
-    expect(screen.queryByRole('button', { name: /Request changes/ })).toBeNull()
-    expect(screen.queryByRole('checkbox')).toBeNull()
     expect(calls).toHaveLength(0)
   })
 })
@@ -304,10 +247,7 @@ describe('PlanReviewCard — look', () => {
 
   it('reads the requested changes, the state and the summary at 12px', () => {
     const feedback = '**Comment 1**\n> Write the migration\n\nMake it reversible.\n\n**Overall**\nOtherwise fine.'
-    useAgentStore.setState({
-      resolvedQuestions: { 'call-1': { questions: REVIEW.questions, answers: [[feedback]], reason: null } },
-    })
-    render(<PlanReviewCard toolCallId="call-1" args='{"summary":"Adds the plan tab"}' result={PLACEHOLDER} done />)
+    render(<PlanReviewCard toolCallId="call-1" args='{"summary":"Adds the plan tab"}' result={changesResult(feedback)} done />)
 
     for (const text of ['Write the migration', 'Make it reversible.', 'Otherwise fine.', 'Adds the plan tab']) {
       expect(screen.getByText(text).className).toContain('text-xs')

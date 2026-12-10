@@ -161,9 +161,7 @@ describe('stream watch', () => {
       question_id: 'q-1',
       session_id: 'sess-1',
       tool_call_id: 'call-1',
-      questions: [{ question: 'Review plan revision 1.', header: 'Plan review', options: [] }],
-      kind: 'plan_review',
-      plan_revision: 1,
+      questions: [{ question: 'Which database?', header: 'DB', options: [] }],
     })
     fire(QUESTION_GRACE_MS)
     await flush()

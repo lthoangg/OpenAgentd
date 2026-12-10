@@ -626,11 +626,11 @@ describe('handleGlobalEvent', () => {
     expect(connectStream).toHaveBeenCalledTimes(1)
   })
 
-  // A suspended turn (an open ask_human or plan review) has nothing to replay.
+  // A suspended turn (an open ask_human) has nothing to replay.
   // Re-attaching tore down a healthy stream on every global resync for as long
   // as the question stayed open.
   it('keeps a connected stream when the session only waits on the user', async () => {
-    const question = { id: 'q1', sessionId: 'current', toolCallId: 'call-1', questions: [], kind: 'plan_review' }
+    const question = { id: 'q1', sessionId: 'current', toolCallId: 'call-1', questions: [] }
     const loadSession = mock(async () => { useAgentStore.setState({ sessionRun: runOf(true) }) })
     const connectStream = mock(() => new AbortController())
     useAgentStore.setState({

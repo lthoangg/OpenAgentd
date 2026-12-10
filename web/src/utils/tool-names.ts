@@ -42,10 +42,20 @@ export function isAskHuman(name: string | undefined): boolean {
   return name === 'ask_human' || name === 'ask_user'
 }
 
+/** Mirrors ``plan::decision::submitted_text``: the result of a submission that ended its turn. */
+const SUBMITTED_PLAN_RE = /^Submitted plan revision (\d+) for review\./m
+
+/** The revision a submission's result names, or ``null`` for any other result. */
+export function submittedPlanRevision(result: string | undefined): number | null {
+  const match = result?.trim().match(SUBMITTED_PLAN_RE)
+  return match ? Number(match[1]) : null
+}
+
 /**
- * Calls that pause the turn on the user: ``ask_human``, a plan submitted for
- * review, a change to confirm. Their cards stay out of the work fold while
- * they wait (``useQuestionAwaitsUser``).
+ * Calls that wait on the user: ``ask_human``, a plan submitted for review, a
+ * change to confirm. Their cards stay out of the work fold while they wait
+ * (``useQuestionAwaitsUser``); a submitted plan always does, as it ends its
+ * turn on the user's decision.
  */
 export function isUserGated(block: { toolName?: string; toolArgs?: string }): boolean {
   return isAskHuman(block.toolName) || isPlanSubmission(block.toolName, block.toolArgs) || opensConfirmation(block.toolName, block.toolArgs)

@@ -56,18 +56,12 @@ export function openQuestion(state: Pick<AgentStore, 'questionCard'>): PendingQu
 }
 
 /**
- * A question the agent asked (not a plan review) waits in this session, so a
- * message sent now would replace it: the composer asks once first.
+ * A question the agent asked waits in this session, so a message sent now
+ * would replace it: the composer asks once first.
  */
 export function steeringReplacesQuestion(state: Pick<AgentStore, 'questionCard' | 'sessionId'>): boolean {
   const question = openQuestion(state)
-  return question !== null && question.kind !== 'plan_review' && state.sessionId !== null && question.sessionId === state.sessionId
-}
-
-/** The open plan review, or ``null`` (also ``null`` while another kind of question is open). */
-export function openPlanReview(state: Pick<AgentStore, 'questionCard'>): PendingQuestion | null {
-  const question = openQuestion(state)
-  return question?.kind === 'plan_review' ? question : null
+  return question !== null && state.sessionId !== null && question.sessionId === state.sessionId
 }
 
 /** A question card for a store seed. */
@@ -91,9 +85,6 @@ export function applyQuestion(draft: Pick<AgentStore, 'questionCard'>, event: Qu
  * The outcome is kept against the *tool call*: the persisted tool result is
  * only rewritten server-side at the end of the turn, so without this the card
  * would fall back to "waiting" for the seconds until history reconciles.
- *
- * Closing a plan review also refreshes the plan: an approval records the
- * approved revision, and the user may have edited the plan during the review.
  */
 export function applyQuestionResolution(
   draft: QuestionDraft,
@@ -106,7 +97,4 @@ export function applyQuestionResolution(
   applyQuestion(draft, { type: 'resolve', id: questionId })
   if (!before || draft.questionCard.kind === 'open') return
   draft.resolvedQuestions[before.toolCallId] = { questions: before.questions, answers, reason }
-  if (before.kind === 'plan_review' && draft.sessionId) {
-    draft.cacheInvalidations?.push({ kind: 'plan', sessionId: draft.sessionId })
-  }
 }

@@ -206,45 +206,6 @@ describe('loadSession — pending question hydration', () => {
     expect(useAgentStore.getState().agentStreams.lead.status).toBe('idle')
   })
 
-  it('restores a plan review with its kind and revision', async () => {
-    mockSessionHistory.mockImplementation(() =>
-      Promise.resolve(
-        historyWithQuestion({
-          pending_question: {
-            id: 'q-plan',
-            session_id: 'lead-sess',
-            tool_call_id: 'call-plan',
-            questions: WIRE_QUESTIONS,
-            created_at: '2026-07-01T00:00:02Z',
-            kind: 'plan_review',
-            plan_revision: 3,
-          },
-        }),
-      ),
-    )
-
-    await useAgentStore.getState().loadSession('lead-sess')
-
-    const pending = openQuestion(useAgentStore.getState())
-    expect(pending?.kind).toBe('plan_review')
-    expect(pending?.planRevision).toBe(3)
-    expect(useAgentStore.getState().agentStreams.lead.status).toBe('waiting_input')
-  })
-
-  it('refreshes the plan when it restores a plan review', async () => {
-    mockSessionHistory.mockImplementation(() =>
-      Promise.resolve(
-        historyWithQuestion({
-          pending_question: { id: 'q-plan', session_id: 'lead-sess', tool_call_id: 'call-plan', questions: WIRE_QUESTIONS, created_at: '2026-07-01T00:00:02Z', kind: 'plan_review', plan_revision: 3 },
-        }),
-      ),
-    )
-
-    await useAgentStore.getState().loadSession('lead-sess')
-
-    expect(useAgentStore.getState().cacheInvalidations).toContainEqual({ kind: 'plan', sessionId: 'lead-sess' })
-  })
-
   /**
    * A reload that started before the question arrived carries no question.
    * Applied as is, it cleared the live card: the agent looked stuck until the
@@ -261,7 +222,7 @@ describe('loadSession — pending question hydration', () => {
     it('keeps a question that arrived live', async () => {
       historyFetchedBefore(() => {
         useAgentStore.getState()._handleSSEEvent('question_asked', {
-          question_id: 'q-live', session_id: 'lead-sess', tool_call_id: 'call-live', questions: WIRE_QUESTIONS, kind: 'plan_review', plan_revision: 4,
+          question_id: 'q-live', session_id: 'lead-sess', tool_call_id: 'call-live', questions: WIRE_QUESTIONS,
         })
       }, null)
 

@@ -30,10 +30,11 @@ pub(super) fn check(args: &PluginCheckArgs) -> Result<ExitCode> {
         }
     }
     out.push(blank());
-    // What a gallery entry lists as `sha256` for this folder as it is installed.
+    // What a marketplace entry lists as `sha256` (and `add --sha256` checks)
+    // for this folder as it is installed.
     match tree_hash(&args.folder, &Limits::default()) {
-        Ok(hash) => out.push(vec![ind(2), sp(Tone::Dim, "sha256 (gallery)  "), sp(Tone::Plain, hash)]),
-        Err(why) => out.push(note(2, Tone::Warn, "⚠", &format!("No gallery fingerprint: {why}"))),
+        Ok(hash) => out.push(vec![ind(2), sp(Tone::Dim, "sha256 (marketplace)  "), sp(Tone::Plain, hash)]),
+        Err(why) => out.push(note(2, Tone::Warn, "⚠", &format!("No fingerprint: {why}"))),
     }
     out.push(blank());
     out.push(match (failed, warnings) {

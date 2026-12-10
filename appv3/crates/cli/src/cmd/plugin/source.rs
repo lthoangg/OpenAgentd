@@ -8,7 +8,7 @@ use std::path::{Component, Path, PathBuf};
 use std::process::Stdio;
 use std::time::{Duration, Instant};
 
-/// Longest `git clone` may run before it is stopped.
+/// Longest one git command of a fetch may run before it is stopped.
 const CLONE_TIMEOUT: Duration = Duration::from_secs(300);
 /// Set by an enclosing git hook, and would send `git clone` somewhere else.
 const GIT_ENV_RESET: [&str; 7] = ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_COMMON_DIR", "GIT_PREFIX"];
@@ -219,22 +219,22 @@ fn git_failure(log: &str, url: &str) -> String {
     inline(&tail.replace(url, &shown), 400)
 }
 
-/// `git clone --depth 1` of `url` into `dest`. The transports are pinned to
-/// the accepted kinds, nothing may prompt, and a clone that does not finish
-/// is stopped.
-fn git_clone(url: &str, dest: &Path, workdir: &Path) -> Result<()> {
+/// Runs `git <args>` in `workdir`, stopped after [`CLONE_TIMEOUT`]; returns
+/// what it printed. The transports are pinned to the accepted kinds and
+/// nothing may prompt. With `isolated`, the user's and the system's git
+/// settings are not read either (no `url.*.insteadOf` rewriting the address,
+/// no template or hooks folder), so a pinned fetch gets what it names.
+fn run_git(args: &[&std::ffi::OsStr], workdir: &Path, url: &str, isolated: bool) -> Result<String> {
     let log_path = workdir.join("git.log");
     let log = std::fs::File::create(&log_path).context("create the git log")?;
+    let out_path = workdir.join("git.out");
+    let out = std::fs::File::create(&out_path).context("create the git output")?;
     let mut cmd = std::process::Command::new("git");
     appv3_core::proctree::hide_window_std(&mut cmd);
-    cmd.args(["clone", "--depth", "1", "--quiet", "--", url])
-        .arg(dest)
-        .current_dir(workdir)
-        .env("GIT_TERMINAL_PROMPT", "0")
-        .env("GIT_ALLOW_PROTOCOL", "https:ssh:file")
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(log);
+    cmd.args(args).current_dir(workdir).env("GIT_TERMINAL_PROMPT", "0").env("GIT_ALLOW_PROTOCOL", "https:ssh:file").stdin(Stdio::null()).stdout(out).stderr(log);
+    if isolated {
+        cmd.env("GIT_CONFIG_NOSYSTEM", "1").env("GIT_CONFIG_GLOBAL", if cfg!(windows) { "NUL" } else { "/dev/null" });
+    }
     // A hook of the user's git may run here; it needs neither a git context
     // from an enclosing hook nor the server's access key.
     for var in GIT_ENV_RESET.iter().chain(appv3_core::auth::CHILD_ENV_SECRETS.iter()) {
@@ -260,13 +260,40 @@ fn git_clone(url: &str, dest: &Path, workdir: &Path) -> Result<()> {
         let why = git_failure(&std::fs::read_to_string(&log_path).unwrap_or_default(), url);
         bail!("git could not fetch {}: {}", exact(&redact(url)), if why.is_empty() { status.to_string() } else { why });
     }
+    Ok(std::fs::read_to_string(&out_path).unwrap_or_default())
+}
+
+/// `git clone --depth 1` of `url` into `dest`.
+fn git_clone(url: &str, dest: &Path, workdir: &Path) -> Result<()> {
+    let args = ["clone", "--depth", "1", "--quiet", "--", url].map(std::ffi::OsStr::new);
+    run_git(&[&args[..], &[dest.as_os_str()]].concat(), workdir, url, false).map(drop)
+}
+
+/// `-C <dest> <rest...>` as git arguments.
+fn in_repo<'a>(dest: &'a Path, rest: &'a [&'a str]) -> Vec<&'a std::ffi::OsStr> {
+    [std::ffi::OsStr::new("-C"), dest.as_os_str()].into_iter().chain(rest.iter().map(|a| std::ffi::OsStr::new(*a))).collect()
+}
+
+/// Exactly commit `rev` (a full id, lowercase) of `url` into `dest`: a new
+/// repository that fetches only that commit, checked out and confirmed.
+fn git_fetch_commit(url: &str, rev: &str, dest: &Path, workdir: &Path) -> Result<()> {
+    let os = std::ffi::OsStr::new;
+    let format = if rev.len() == 64 { "--object-format=sha256" } else { "--object-format=sha1" };
+    run_git(&[os("init"), os("--quiet"), os(format), dest.as_os_str()], workdir, url, true)?;
+    run_git(&in_repo(dest, &["fetch", "--depth", "1", "--quiet", "--no-tags", "--", url, rev]), workdir, url, true)?;
+    run_git(&in_repo(dest, &["-c", "advice.detachedHead=false", "checkout", "--quiet", "FETCH_HEAD"]), workdir, url, true)?;
+    let head = run_git(&in_repo(dest, &["rev-parse", "HEAD"]), workdir, url, true)?;
+    if head.trim() != rev {
+        bail!("git fetched commit {} of {}, not {rev}", inline(head.trim(), 80), exact(&redact(url)));
+    }
     Ok(())
 }
 
 /// Puts the plugin's files into `stage` and returns the plugin folder
 /// (canonical, inside `stage`): a copy of a local folder, or a shallow
-/// clone without its `.git`; then `sub` when given.
-pub(super) fn stage_source(source: &Source, sub: Option<&Path>, stage: &Path) -> Result<PathBuf> {
+/// clone (of commit `rev` when given) without its `.git`; then `sub` when
+/// given.
+pub(super) fn stage_source(source: &Source, sub: Option<&Path>, rev: Option<&str>, stage: &Path) -> Result<PathBuf> {
     let target = stage.join("src");
     match source {
         Source::Folder(dir) => {
@@ -285,7 +312,10 @@ pub(super) fn stage_source(source: &Source, sub: Option<&Path>, stage: &Path) ->
         Source::Git(url) => {
             println!();
             println!("  {}", dim(&format!("Fetching {} ...", exact(&redact(url)))));
-            git_clone(url, &target, stage)?;
+            match rev {
+                Some(rev) => git_fetch_commit(url, rev, &target, stage)?,
+                None => git_clone(url, &target, stage)?,
+            }
             // The history is not part of the plugin (and `.git` may be a file).
             let git_dir = target.join(".git");
             if std::fs::symlink_metadata(&git_dir).is_ok_and(|m| m.is_dir()) {

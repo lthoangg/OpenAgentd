@@ -2,13 +2,14 @@
 
 use super::prompt::{ask, Consent};
 use super::reload::{reload_server, Change};
-use super::render::{emit, exact, ind, inline, sp, verdict, Tone};
-use super::source::{check_links, parse_source, pth, stage_source};
+use super::render::{blank, emit, exact, ind, inline, sp, verdict, Tone};
+use super::source::{check_links, parse_source, pth, stage_source, Source};
 use super::summary::{code_lines, load_code, summary};
 use super::{installed, Ctx};
 use crate::cli::PluginAddArgs;
 use crate::ui::tilde;
 use anyhow::{anyhow, bail, Context, Result};
+use appv3_plugin_install::tree::{tree_hash, Limits};
 use appv3_plugins::{data_dir_name, disabled, load, set_enabled};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -24,8 +25,30 @@ impl Ctx {
     }
 }
 
+fn is_hex(s: &str, lens: &[usize]) -> bool {
+    lens.contains(&s.len()) && s.bytes().all(|c| c.is_ascii_hexdigit())
+}
+
+/// The pins as given, checked and lowercased: a full commit id, and a
+/// fingerprint of 64 hex digits.
+fn pins(args: &PluginAddArgs, source: &Source) -> Result<(Option<String>, Option<String>)> {
+    let rev = args.rev.as_deref().map(str::trim);
+    if rev.is_some_and(|r| !is_hex(r, &[40, 64])) {
+        bail!("--rev must be a full commit id (40 or 64 hex digits)");
+    }
+    if rev.is_some() && matches!(source, Source::Folder(_)) {
+        bail!("--rev needs a git URL; a folder can be pinned with --sha256 only");
+    }
+    let sha = args.sha256.as_deref().map(str::trim);
+    if sha.is_some_and(|s| !is_hex(s, &[64])) {
+        bail!("--sha256 must be 64 hex digits");
+    }
+    Ok((rev.map(str::to_ascii_lowercase), sha.map(str::to_ascii_lowercase)))
+}
+
 pub(super) fn add(args: &PluginAddArgs) -> Result<ExitCode> {
     let source = parse_source(&args.source).map_err(|why| anyhow!("{why}"))?;
+    let (rev, sha256) = pins(args, &source)?;
     let ctx = Ctx::new();
     let install_dir = ctx.install_dir()?;
     std::fs::create_dir_all(install_dir).with_context(|| format!("create {}", pth(install_dir)))?;
@@ -33,8 +56,15 @@ pub(super) fn add(args: &PluginAddArgs) -> Result<ExitCode> {
     let staging = tempfile::Builder::new().prefix(STAGING_PREFIX).tempdir_in(install_dir).context("create a staging folder")?;
     let stage = dunce::canonicalize(staging.path()).context("open the staging folder")?;
 
-    let root = stage_source(&source, args.path.as_deref(), &stage)?;
+    let root = stage_source(&source, args.path.as_deref(), rev.as_deref(), &stage)?;
     check_links(&root)?;
+    // The files as they will be installed, before any of them is read as a plugin.
+    if let Some(want) = &sha256 {
+        let got = tree_hash(&root, &Limits::default()).map_err(|why| anyhow!("cannot fingerprint the plugin: {why}; nothing was installed"))?;
+        if &got != want {
+            bail!("the plugin's files do not match --sha256; nothing was installed\n  expected {want}\n  got      {got}");
+        }
+    }
     let bundle = load(&root, &ctx.data_root).map_err(|why| anyhow!("the plugin was rejected: {}", inline(&why, 500)))?;
 
     let dest = install_dir.join(data_dir_name(&bundle.name));
@@ -51,6 +81,14 @@ pub(super) fn add(args: &PluginAddArgs) -> Result<ExitCode> {
     let scratch = tempfile::tempdir().context("create a scratch folder")?;
     if let Some(code) = load_code(&bundle, scratch.path()) {
         out.extend(code_lines(&code));
+    }
+    if let Some(sha) = &sha256 {
+        let pinned = match &rev {
+            Some(rev) => format!("Commit {rev}, files match sha256 {sha}"),
+            None => format!("Files match sha256 {sha}"),
+        };
+        out.push(blank());
+        out.push(verdict(Tone::Good, "✓", &pinned));
     }
     emit(&out);
 

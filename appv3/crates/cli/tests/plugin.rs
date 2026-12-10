@@ -252,13 +252,13 @@ fn check_names_what_each_fixture_adds() {
 }
 
 #[test]
-fn check_prints_the_gallery_fingerprint_of_the_folder() {
+fn check_prints_the_fingerprint_of_the_folder() {
     let sb = Sandbox::new();
     let dir = sb.copy_of("review-kit", "review-kit");
     let o = sb.run(&["plugin", "check", dir.to_str().unwrap()]);
     let out = stdout(&o);
     assert_eq!(code(&o), 0, "{out}\n{}", stderr(&o));
-    let line = out.lines().find(|l| l.contains("sha256 (gallery)")).unwrap_or_else(|| panic!("no fingerprint line in:\n{out}"));
+    let line = out.lines().find(|l| l.contains("sha256 (marketplace)")).unwrap_or_else(|| panic!("no fingerprint line in:\n{out}"));
     let hash = line.rsplit(' ').next().unwrap();
     let want = appv3_plugin_install::tree::tree_hash(&dir, &Default::default()).unwrap();
     assert_eq!(hash, want, "{line}");
@@ -530,25 +530,32 @@ fn have_git() -> bool {
     Command::new("git").arg("--version").output().is_ok_and(|o| o.status.success())
 }
 
+/// `git <args>` in `dir`, away from the user's git settings: its output.
+fn git(dir: &Path, args: &[&str]) -> String {
+    let o = Command::new("git")
+        .args(["-c", "user.name=test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false", "-c", "init.defaultBranch=main"])
+        .args(args)
+        .current_dir(dir)
+        .env("HOME", dir)
+        .env("GIT_CONFIG_NOSYSTEM", "1")
+        .env_remove("GIT_DIR")
+        .env_remove("GIT_WORK_TREE")
+        .env_remove("GIT_INDEX_FILE")
+        .output()
+        .expect("run git");
+    assert!(o.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&o.stderr));
+    String::from_utf8_lossy(&o.stdout).trim().to_string()
+}
+
 /// A git repository at `dir` holding everything in it as one commit.
 fn commit_all(dir: &Path) {
-    let git = |args: &[&str]| {
-        let o = Command::new("git")
-            .args(["-c", "user.name=test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false", "-c", "init.defaultBranch=main"])
-            .args(args)
-            .current_dir(dir)
-            .env("HOME", dir)
-            .env("GIT_CONFIG_NOSYSTEM", "1")
-            .env_remove("GIT_DIR")
-            .env_remove("GIT_WORK_TREE")
-            .env_remove("GIT_INDEX_FILE")
-            .output()
-            .expect("run git");
-        assert!(o.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&o.stderr));
-    };
-    git(&["init", "-q", "."]);
-    git(&["add", "-A"]);
-    git(&["commit", "-q", "-m", "plugin"]);
+    git(dir, &["init", "-q", "."]);
+    git(dir, &["add", "-A"]);
+    git(dir, &["commit", "-q", "-m", "plugin"]);
+}
+
+fn fingerprint(dir: &Path) -> String {
+    appv3_plugin_install::tree::tree_hash(dir, &Default::default()).unwrap()
 }
 
 #[test]
@@ -764,6 +771,86 @@ fn add_from_a_git_url_and_a_subfolder() {
     assert_eq!(code(&o), 1);
     assert!(stderr(&o).contains("git could not fetch file://"), "{}", stderr(&o));
     assert_eq!(names(&sb.plugins()), ["changelog-tools", "review-kit"], "a failed fetch leaves no staging folder");
+}
+
+#[test]
+fn add_pinned_installs_exactly_that_commit_when_its_files_match() {
+    if !have_git() {
+        eprintln!("note: git is not installed; skipping add_pinned_installs_exactly_that_commit_when_its_files_match");
+        return;
+    }
+    let sb = Sandbox::new();
+    let repo = sb.path("repo");
+    copy_dir(&fixture("review-kit"), &repo.join("plugins/review-kit"));
+    commit_all(&repo);
+    let rev = git(&repo, &["rev-parse", "HEAD"]);
+    let sha = fingerprint(&repo.join("plugins/review-kit"));
+    // The branch moves on; the pin still installs the first commit.
+    write(&repo.join("plugins/review-kit/later.txt"), "added after the pin");
+    git(&repo, &["add", "-A"]);
+    git(&repo, &["commit", "-q", "-m", "later"]);
+    let url = format!("file://{}", repo.display());
+
+    let o = sb.run(&["plugin", "add", &url, "--path", "plugins/review-kit", "--rev", &rev, "--sha256", &sha, "--yes"]);
+    let out = stdout(&o);
+    assert_eq!(code(&o), 0, "{out}\n{}", stderr(&o));
+    assert!(out.contains(&format!("Commit {rev}, files match sha256 {sha}")), "{out}");
+    let installed = sb.plugins().join("review-kit");
+    assert!(installed.join("plugin.json").is_file() && !installed.join("later.txt").exists(), "the pinned commit, not the branch tip");
+    assert_eq!(fingerprint(&installed), sha);
+    assert_eq!(names(&sb.plugins()), ["review-kit"]);
+}
+
+#[test]
+fn add_pinned_refuses_other_files_and_bad_pins() {
+    if !have_git() {
+        eprintln!("note: git is not installed; skipping add_pinned_refuses_other_files_and_bad_pins");
+        return;
+    }
+    let sb = Sandbox::new();
+    let repo = sb.path("repo");
+    copy_dir(&fixture("review-kit"), &repo);
+    commit_all(&repo);
+    let rev = git(&repo, &["rev-parse", "HEAD"]);
+    let sha = fingerprint(&repo);
+    let url = format!("file://{}", repo.display());
+    let wrong = "0".repeat(64);
+
+    let o = sb.run(&["plugin", "add", &url, "--rev", &rev, "--sha256", &wrong, "--yes"]);
+    assert_eq!(code(&o), 1, "{}", stdout(&o));
+    let err = stderr(&o);
+    assert!(err.contains("do not match --sha256") && err.contains(&format!("expected {wrong}")) && err.contains(&format!("got      {sha}")), "{err}");
+    assert!(err.contains("nothing was installed"), "{err}");
+
+    let missing = "1".repeat(40);
+    let o = sb.run(&["plugin", "add", &url, "--rev", &missing, "--sha256", &sha, "--yes"]);
+    assert_eq!(code(&o), 1, "{}", stdout(&o));
+    assert!(stderr(&o).contains("git could not fetch file://"), "{}", stderr(&o));
+
+    for (args, why) in [
+        (vec!["--rev", &rev[..12]], "--rev must be a full commit id"),
+        (vec!["--rev", "main"], "--rev must be a full commit id"),
+        (vec!["--sha256", "abc"], "--sha256 must be 64 hex digits"),
+    ] {
+        let mut all = vec!["plugin", "add", url.as_str()];
+        all.extend(args.iter().copied());
+        all.push("--yes");
+        let o = sb.run(&all);
+        assert_eq!(code(&o), 1, "{args:?}: {}", stdout(&o));
+        assert!(stderr(&o).contains(why), "{args:?}: {}", stderr(&o));
+    }
+
+    // A folder can be pinned by fingerprint, not by commit.
+    let o = sb.run(&["plugin", "add", repo.to_str().unwrap(), "--rev", &rev, "--yes"]);
+    assert_eq!(code(&o), 1);
+    assert!(stderr(&o).contains("--rev needs a git URL"), "{}", stderr(&o));
+    let o = sb.run(&["plugin", "add", repo.to_str().unwrap(), "--sha256", &wrong, "--yes"]);
+    assert_eq!(code(&o), 1);
+    assert!(stderr(&o).contains("do not match --sha256"), "{}", stderr(&o));
+    assert!(names(&sb.plugins()).is_empty(), "nothing installed, nothing left: {:?}", names(&sb.plugins()));
+    let o = sb.run(&["plugin", "add", repo.to_str().unwrap(), "--sha256", &sha.to_uppercase(), "--yes"]);
+    assert_eq!(code(&o), 0, "{}\n{}", stdout(&o), stderr(&o));
+    assert!(stdout(&o).contains(&format!("Files match sha256 {sha}")), "{}", stdout(&o));
 }
 
 #[test]

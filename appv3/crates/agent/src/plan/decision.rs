@@ -1,17 +1,27 @@
-//! The user's decision on a submitted plan, which arrives as a user message
-//! rather than as the answer to a held tool call.
+//! The user's decision on a submitted plan. Submitting holds the turn on a
+//! [`super::PLAN_APPROVAL_KIND`] question; each way out of it closes that
+//! question, whose text becomes the `plan` call's result, and moves the
+//! review ([`super::review`]):
 //!
-//! **Approve** ([`AgentSession::approve_plan`]) marks the revision approved,
-//! starts the goal when the user chose to keep going, and sends a visible
-//! user message that starts the turn implementing it. **Changes** are the
-//! user's comments, sent from the chat like any message; the message names
-//! the revision it answers in its `<plan-comments revision="n">` block
-//! ([`comments_revision`], [`record_changes_requested`]). Both messages
-//! carry [`PLAN_DECISION_EXTRA`] so the transcript draws them as a decision.
+//! - **Approve** ([`AgentSession::approve_plan`]) marks the revision
+//!   approved, answers the question, starts the goal when the user chose to
+//!   keep going, and sends a visible user message that starts the turn
+//!   implementing it.
+//! - **Changes** are the user's comments, sent from the chat like any
+//!   message; the message names the revision it answers in its
+//!   `<plan-comments revision="n">` block ([`comments_revision`],
+//!   [`record_changes_requested`]) and supersedes the question.
+//! - **Any other message**, or **Stop**, closes the question with no
+//!   decision: the plan is withdrawn, a draft again ([`close_text`]).
+//!
+//! Approve and Changes messages carry [`PLAN_DECISION_EXTRA`] so the
+//! transcript draws them as a decision.
 
 use super::{done_when, mark_approved, mark_changes_requested, sync, PlanDoc};
 use crate::goal::GoalError;
+use crate::question::Closed;
 use crate::session::{AgentSession, SessionError, UserMessage};
+use appv3_db::{self as db, PendingQuestion};
 use appv3_tools::paths;
 use serde_json::{json, Map, Value};
 
@@ -23,10 +33,53 @@ pub const PLAN_DECISION_EXTRA: &str = "plan_decision";
 /// Appended to an approval that started a goal.
 pub(super) const KEEP_GOING_NOTE: &str = " The user chose to keep going until done: a session goal now runs this plan (see `<session_goal>`), so turns continue on their own. When output in this conversation proves the plan's Done when, call `update_goal` with status \"complete\".";
 
-/// What a submitting `plan` call returns: the turn ends after it, and the
-/// decision comes back as a message.
+/// What a review an older version left open as a question returns when
+/// startup closes it: the decision comes back as a message.
 pub fn submitted_text(revision: u64) -> String {
     format!("Submitted plan revision {revision} for review. Your turn ends here; the user's decision arrives as their next message.")
+}
+
+/// What the held `plan` call returns when the user approves `revision`.
+pub fn approved_text(revision: u64) -> String {
+    format!("The user approved plan revision {revision}. Their approval follows as a message.")
+}
+
+/// Whether `q` is the question a submitted plan holds its turn on.
+pub fn is_plan_question(q: &PendingQuestion) -> bool {
+    q.kind().as_deref() == Some(super::PLAN_APPROVAL_KIND)
+}
+
+/// `decision` as the held `plan` call's result, after what its change
+/// reported when the call also wrote the plan (`payload.saved`).
+pub fn call_result(q: &PendingQuestion, decision: &str) -> String {
+    let payload = db::codec::json_col(Some(&q.payload));
+    match payload.as_ref().and_then(|p| p.get("saved")).and_then(Value::as_str).filter(|s| !s.is_empty()) {
+        Some(saved) => format!("{saved}\n{decision}"),
+        None => decision.to_string(),
+    }
+}
+
+/// What the held `plan` call of question `q` returns when it closes for
+/// `why` with no approval. Comments the user sent from the Plan tab already
+/// sent the plan back; anything else withdraws it ([`withdraw_after`]).
+pub fn close_text(q: &PendingQuestion, why: Closed) -> String {
+    let revision = q.plan_revision().unwrap_or(0);
+    let dir = paths::session_artifacts_dir(Some(&db::codec::api_uuid(&q.session_id)));
+    // The review was in review when the question opened, so any sending back
+    // since is this message's (on the revision the user saw, maybe edited).
+    let sent_back = sync(&dir).is_some_and(|d| matches!(d.review, super::ReviewState::ChangesRequested { .. }));
+    let decision = match why {
+        _ if sent_back => format!("Not approved: the user sent comments on plan revision {revision}, which follow as a message. Revise the plan and submit it again."),
+        Closed::Superseded => format!("Not approved: the user wrote a message instead of deciding, so plan revision {revision} is a draft again. Answer their message; submit the plan again before you implement it."),
+        Closed::Dismissed | Closed::Expired => format!("Not approved: the user stopped the review, so plan revision {revision} is a draft again."),
+    };
+    call_result(q, &decision)
+}
+
+/// Question `q` closed with no approval: the plan it held is withdrawn
+/// (a plan sent back with comments stays so).
+pub fn withdraw_after(q: &PendingQuestion) {
+    super::withdraw(&paths::session_artifacts_dir(Some(&db::codec::api_uuid(&q.session_id))));
 }
 
 /// The approval message: what the user sees (a decision chip in clients
@@ -44,6 +97,8 @@ pub enum ApproveError {
     Moved { current: u64 },
     #[error("Revision {0} is already approved.")]
     AlreadyApproved(u64),
+    #[error("Revision {0} is not waiting for approval: ask the agent to submit it again.")]
+    NotInReview(u64),
     #[error("The agent is working. Approve once its turn ends.")]
     Busy,
     #[error(transparent)]
@@ -88,7 +143,9 @@ impl AgentSession {
     /// Returns the approval message's id.
     pub async fn approve_plan(&self, session_id: &str, revision: u64, keep_going: Option<Option<i64>>) -> Result<String, ApproveError> {
         let _guard = self.user_message_lock.lock().await;
-        if self.is_busy() {
+        // The plan's own question holds the turn; any other work refuses.
+        let held = db::get_pending_question(&self.pool, session_id).await.ok().flatten().filter(is_plan_question);
+        if self.is_busy() && !(held.is_some() && self.is_awaiting_question_answer()) {
             return Err(ApproveError::Busy);
         }
         let dir = paths::session_artifacts_dir(Some(session_id));
@@ -98,6 +155,11 @@ impl AgentSession {
         }
         if doc.approved_revision == Some(revision) {
             return Err(ApproveError::AlreadyApproved(revision));
+        }
+        // In review, possibly edited by the user since it was submitted. A
+        // plan submitted before reviews held the turn has no question.
+        if doc.review.in_review().is_none() {
+            return Err(ApproveError::NotInReview(revision));
         }
         // Checked before anything changes, so a refused goal approves nothing.
         let goal = match keep_going {
@@ -113,6 +175,9 @@ impl AgentSession {
         mark_approved(&dir, revision);
         if let Some((objective, max_turns)) = &goal {
             self.start_goal_from_plan(session_id, objective, *max_turns).await?;
+        }
+        if let Some(q) = held {
+            self.answer_without_resume(&q.id, &call_result(&q, &approved_text(revision))).await;
         }
         let message = UserMessage {
             content: approval_text(&doc, goal.is_some()),

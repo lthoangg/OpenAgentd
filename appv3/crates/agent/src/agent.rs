@@ -838,9 +838,8 @@ impl Agent {
                 Dispatch::Ok => {}
             }
             Self::sync(opts.checkpointer, &ctx, &mut state).await;
-            let end_turn = state.meta_pop("end_turn").map(|v| crate::util::truthy(&v)).unwrap_or(false);
             let sleep = matches!(assistant.content.as_deref().map(str::trim), Some("<sleep>") | Some("[sleep]"));
-            if end_turn || sleep {
+            if sleep {
                 break;
             }
         }

@@ -13,11 +13,12 @@
 //! next turn ([`announce_user_edits`]). Compaction restates the plan through
 //! [`carry_note`], because the messages that wrote it do not survive it.
 //!
-//! Review holds no tool call open: `plan` with `submit: true` marks the
-//! revision in review and ends the agent's turn, and the user's decision
-//! comes back as a user message ([`decision`]). Every change of the review
-//! state is announced as `session_plan` on the global stream, and a plan in
-//! review makes its idle session read as `needs_input`
+//! Review holds the turn: `plan` with `submit: true` marks the revision in
+//! review and opens a [`PLAN_APPROVAL_KIND`] question the turn waits on, so
+//! no report or scheduled run moves the session until the user approves,
+//! comments, writes something else, or stops it ([`decision`]). Every change
+//! of the review state is announced as `session_plan` on the global stream,
+//! and a plan in review makes its session read as `needs_input`
 //! ([`sessions_in_review`]).
 
 pub mod decision;
@@ -53,6 +54,10 @@ pub const PLAN_MAX_CHARS: usize = 100_000;
 /// a held question; such a row left open is closed at startup
 /// (`crate::question::close_legacy_plan_reviews`).
 pub const PLAN_REVIEW_KIND: &str = "plan_review";
+/// `pending_questions.payload.kind` of the question a submitted plan holds
+/// its turn on. It carries no `questions`, so clients draw no card for it:
+/// the plan's own review state shows Approve.
+pub const PLAN_APPROVAL_KIND: &str = "plan_approval";
 
 /// `extra` key marking the compaction note that restates the plan.
 pub const SESSION_PLAN_KEY: &str = "session_plan";
@@ -614,6 +619,12 @@ pub fn submit(dir: &Path, revision: u64) {
 /// Record that the user asked for changes to `revision`.
 pub fn mark_changes_requested(dir: &Path, revision: u64) {
     review_event(dir, ReviewEvent::RequestChanges { revision });
+}
+
+/// Record that the review closed with no decision (a message that is not
+/// one, or Stop). A plan already sent back with comments stays so.
+pub fn withdraw(dir: &Path) {
+    review_event(dir, ReviewEvent::Withdraw);
 }
 
 /// Stop using the plan in this session. A workspace plan file is the user's

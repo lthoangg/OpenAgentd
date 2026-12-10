@@ -158,6 +158,7 @@ fn new_keeps_the_old_workspace_file_and_starts_at_revision_one() {
     std::fs::create_dir_all(&root).unwrap();
     let a = save_agent(&dir, workspace(&root), PlanChange::Write("# Feature A\n1. a")).unwrap();
     save_agent(&dir, workspace(&root), PlanChange::Edit(&[edit("1. a", "1. a done")])).unwrap();
+    submit(&dir, 2);
     mark_approved(&dir, 2);
 
     let b = save_agent(&dir, workspace(&root), PlanChange::New("# Feature B\n1. b")).unwrap();
@@ -197,6 +198,7 @@ fn new_keeps_a_chat_plan_beside_the_session() {
 fn a_write_over_an_approved_plan_is_refused_once() {
     let d = tempfile::tempdir().unwrap();
     save_agent(d.path(), PlanTarget::DataDir, PlanChange::Write("# A")).unwrap();
+    submit(d.path(), 1);
     mark_approved(d.path(), 1);
     assert!(save_agent(d.path(), PlanTarget::DataDir, PlanChange::Write("# A")).is_ok(), "an identical write changes nothing");
     let err = save_agent(d.path(), PlanTarget::DataDir, PlanChange::Write("# B")).unwrap_err();
@@ -207,6 +209,7 @@ fn a_write_over_an_approved_plan_is_refused_once() {
     assert_eq!(second.doc.revision, 2);
     assert!(save_agent(d.path(), PlanTarget::DataDir, PlanChange::Write("# C")).is_ok(), "only the approved revision is guarded");
 
+    submit(d.path(), 3);
     mark_approved(d.path(), 3);
     let edited = save_agent(d.path(), PlanTarget::DataDir, PlanChange::Edit(&[edit("C", "D")])).unwrap();
     assert_eq!(edited.doc.content, "# D", "an edit revises without the guard");

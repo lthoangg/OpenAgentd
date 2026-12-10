@@ -181,6 +181,10 @@ async fn answer(State(st): State<AppState>, AxPath((sid_raw, qid_raw)): AxPath<(
     if row.kind().as_deref() == Some(appv3_agent::confirm::CONFIRM_KIND) {
         return answer_confirm_change(&st.pool, &sid, &qid, &row, &answers).await;
     }
+    // A plan's review has no card to answer: Approve or a message decides it.
+    if appv3_agent::plan::decision::is_plan_question(&row) {
+        return Err(ApiError::conflict("Approve the plan from its review, or send a message."));
+    }
     validate_answers(&row.questions(), &answers, MAX_ANSWER_CHARS)?;
     let av = json!(answers);
     if appv3_agent::question::answer_by_id(&st.pool, &qid, &av).await?.is_none() {
@@ -336,7 +340,7 @@ async fn approve_plan(State(st): State<AppState>, AxPath(raw): AxPath<String>, b
     match agent.approve_plan(&sid, revision, keep_going).await {
         Ok(message_id) => Ok(json_code(202, json!({"status": "accepted", "session_id": sid, "message_id": message_id}))),
         Err(e @ ApproveError::NoPlan) => Err(ApiError::not_found(e.to_string())),
-        Err(e @ (ApproveError::Moved { .. } | ApproveError::AlreadyApproved(_) | ApproveError::Busy)) => Err(ApiError::conflict(e.to_string())),
+        Err(e @ (ApproveError::Moved { .. } | ApproveError::AlreadyApproved(_) | ApproveError::NotInReview(_) | ApproveError::Busy)) => Err(ApiError::conflict(e.to_string())),
         Err(ApproveError::Goal(e)) => Err(goal_err(e)),
         Err(ApproveError::Session(appv3_agent::session::SessionError::Precondition { message, status })) => Err(ApiError::new(status, message)),
         Err(ApproveError::Session(e)) => Err(ApiError::internal(e)),

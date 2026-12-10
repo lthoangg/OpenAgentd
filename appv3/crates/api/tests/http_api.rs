@@ -1011,6 +1011,8 @@ async fn goal_flow(c: &Client, pool: &appv3_db::DbPool, root: &std::path::Path) 
     assert_eq!(st, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
     assert!(v["detail"].as_str().unwrap_or_default().contains("no Done when"), "{v}");
     plan::save_agent(&dir, target(), PlanChange::Write("# Tests\n\n## Approach\n1. Fix them\n\n**Done when:** the tests pass")).unwrap();
+    // The agent's revision is a draft until it submits it again.
+    plan::submit(&dir, 2);
     let (_, v) = c.json("GET", &format!("/api/agent/sessions/{sid}/plan"), None).await;
     assert_eq!(v["plan"]["done_when"], "the tests pass", "{v}");
     for bad in [json!("yes"), json!({"max_turns": 0}), json!({"max_turns": "many"})] {
@@ -2059,7 +2061,8 @@ async fn plan_review_flow(c: &Client, pool: &appv3_db::DbPool, ws: &std::path::P
     assert!(rel.starts_with(".agents/plans/ship-it-") && rel.ends_with(".md"), "{v}");
     assert_eq!(v["plan"]["path"], json!(saved.doc.path.display().to_string()));
 
-    // ── submitted: the plan waits for the user, nothing is held open ─────
+    // ── submitted outside the tool (as an older version left it): the
+    //    plan waits for the user with no question holding the turn ───────
     plan::submit(&dir, 1);
     let (_, v) = c.json("GET", &plan_uri, None).await;
     assert_eq!(v["plan"]["review"], json!({"state": "in_review", "revision": 1}), "{v}");

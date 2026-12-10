@@ -154,8 +154,14 @@ pub async fn answer_by_id(pool: &DbPool, question_id: &str, answers: &Value) -> 
 
 /// Close question `question_id` for `why`; `None` when it was no longer open.
 pub async fn close(pool: &DbPool, question_id: &str, why: Closed) -> anyhow::Result<Option<PendingQuestion>> {
+    close_with(pool, question_id, why, None).await
+}
+
+/// [`close`] with `content` as the tool result the agent reads instead of
+/// the default for `why`.
+pub async fn close_with(pool: &DbPool, question_id: &str, why: Closed, content: Option<&str>) -> anyhow::Result<Option<PendingQuestion>> {
     let hold = db::hold_question(question_id).await;
-    resolve(pool, &hold, QuestionEvent::Close(why), None, None).await
+    resolve(pool, &hold, QuestionEvent::Close(why), None, content).await
 }
 
 /// Close question `question_id` as expired (nobody answered in time), with

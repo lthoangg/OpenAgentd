@@ -1,7 +1,7 @@
 /**
  * Where the plan stands with its reviewer, read from the plan: Approve is
- * offered for any revision not yet approved, and only a submitted one waits
- * for the user ("Needs you").
+ * offered only for a submitted revision that waits for the user ("Needs
+ * you"), never for a draft or a withdrawn plan.
  */
 import { describe, expect, it } from 'bun:test'
 import type { SessionPlan } from '@/api/types'
@@ -11,9 +11,10 @@ import { planSubmitted } from '@/lib/plan'
 const PLAN: SessionPlan = { content: '# P', updated_at: '', revision: 4, approved_revision: null, review: { state: 'in_review', revision: 4 } }
 
 describe('plan review state', () => {
-  it('offers Approve for a revision not approved yet, submitted or not', () => {
+  it('offers Approve only for a submitted revision not approved yet', () => {
     expect(planApprovable(PLAN)).toBe(true)
-    expect(planApprovable({ ...PLAN, review: { state: 'drafting', revision: null } })).toBe(true)
+    expect(planApprovable({ ...PLAN, review: { state: 'drafting', revision: null } })).toBe(false)
+    expect(planApprovable({ ...PLAN, review: { state: 'changes_requested', revision: 4 } })).toBe(false)
     expect(planApprovable({ ...PLAN, approved_revision: 3 })).toBe(true)
     expect(planApprovable({ ...PLAN, approved_revision: 4 })).toBe(false)
     expect(planApprovable(null)).toBe(false)

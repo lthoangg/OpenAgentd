@@ -8,10 +8,13 @@
 //! state file from before this read its two old keys once
 //! ([`ReviewState::from_legacy`]).
 //!
-//! A review holds nothing open: submitting ends the agent's turn, and the
-//! decision arrives later as a user message (Approve, or comments to
-//! change). A state file from when a review was a held question still
-//! reads: its `question` key is ignored.
+//! A review holds the turn: submitting opens a `plan_approval` question the
+//! turn waits on ([`crate::plan::decision`]), so nothing but the user moves
+//! the session until they decide. Only a plan in review can be approved.
+//! A message from the user that is not a decision, or Stop, withdraws it:
+//! a draft again, which the agent submits again to ask once more. A state
+//! file from an older version that kept the question's id still reads: its
+//! `question` key is ignored.
 
 use appv3_core::machine::Machine;
 use serde::{Deserialize, Serialize};
@@ -42,6 +45,9 @@ pub(super) enum ReviewEvent {
     Approve { revision: u64 },
     /// The user asked for changes to `revision`.
     RequestChanges { revision: u64 },
+    /// The review closed with no decision: the user wrote something else,
+    /// or stopped it.
+    Withdraw,
     /// The agent changed the plan it had submitted: a draft again until it
     /// submits once more.
     Revise,
@@ -59,16 +65,13 @@ impl Machine for ReviewMachine {
         ("in_review", "submit", "in_review"),
         ("approved", "submit", "in_review"),
         ("changes_requested", "submit", "in_review"),
-        // Approve is offered for any plan the user has not approved, so a
-        // decision lands from every state.
-        ("drafting", "approve", "approved"),
         ("in_review", "approve", "approved"),
-        ("approved", "approve", "approved"),
-        ("changes_requested", "approve", "approved"),
+        // Comments from the Plan tab can come for any revision on screen.
         ("drafting", "request_changes", "changes_requested"),
         ("in_review", "request_changes", "changes_requested"),
         ("approved", "request_changes", "changes_requested"),
         ("changes_requested", "request_changes", "changes_requested"),
+        ("in_review", "withdraw", "drafting"),
         ("in_review", "revise", "drafting"),
         ("approved", "warn_write", "approved"),
     ];
@@ -89,6 +92,7 @@ impl Machine for ReviewMachine {
             ReviewEvent::Submit { .. } => "submit",
             ReviewEvent::Approve { .. } => "approve",
             ReviewEvent::RequestChanges { .. } => "request_changes",
+            ReviewEvent::Withdraw => "withdraw",
             ReviewEvent::Revise => "revise",
             ReviewEvent::WarnWrite => "warn_write",
         }
@@ -97,9 +101,9 @@ impl Machine for ReviewMachine {
     fn step(s: &ReviewState, e: &ReviewEvent) -> Option<ReviewState> {
         Some(match (s, e) {
             (_, ReviewEvent::Submit { revision }) => ReviewState::InReview { revision: *revision },
-            (_, ReviewEvent::Approve { revision }) => ReviewState::Approved { revision: *revision, warned: false },
+            (ReviewState::InReview { .. }, ReviewEvent::Approve { revision }) => ReviewState::Approved { revision: *revision, warned: false },
             (_, ReviewEvent::RequestChanges { revision }) => ReviewState::ChangesRequested { revision: *revision },
-            (ReviewState::InReview { .. }, ReviewEvent::Revise) => ReviewState::Drafting,
+            (ReviewState::InReview { .. }, ReviewEvent::Revise | ReviewEvent::Withdraw) => ReviewState::Drafting,
             (ReviewState::Approved { revision, warned: false }, ReviewEvent::WarnWrite) => ReviewState::Approved { revision: *revision, warned: true },
             _ => return None,
         })
@@ -168,7 +172,7 @@ mod tests {
     fn step_makes_exactly_the_moves_in_the_table() {
         // `warn_write` holds only on the unwarned approval, so the shared
         // check runs over the samples that match.
-        let events = [E::Submit { revision: 3 }, E::Approve { revision: 3 }, E::RequestChanges { revision: 3 }, E::Revise, E::WarnWrite];
+        let events = [E::Submit { revision: 3 }, E::Approve { revision: 3 }, E::RequestChanges { revision: 3 }, E::Withdraw, E::Revise, E::WarnWrite];
         let usable: Vec<S> = states().into_iter().filter(|s| *s != S::Approved { revision: 2, warned: true }).collect();
         check_table::<ReviewMachine>(&usable, &events);
     }
@@ -178,6 +182,18 @@ mod tests {
         assert_eq!(ReviewMachine::step(&S::InReview { revision: 2 }, &E::Revise), Some(S::Drafting));
         for s in [S::Drafting, S::Approved { revision: 2, warned: false }, S::ChangesRequested { revision: 2 }] {
             assert_eq!(ReviewMachine::step(&s, &E::Revise), None, "{s:?}");
+        }
+    }
+
+    /// Approve answers a review: a plan nobody asked about, or one the user
+    /// already answered with a message, is not approved.
+    #[test]
+    fn only_a_plan_in_review_is_approved_or_withdrawn() {
+        assert_eq!(ReviewMachine::step(&S::InReview { revision: 2 }, &E::Approve { revision: 2 }), Some(S::Approved { revision: 2, warned: false }));
+        assert_eq!(ReviewMachine::step(&S::InReview { revision: 2 }, &E::Withdraw), Some(S::Drafting));
+        for s in [S::Drafting, S::Approved { revision: 2, warned: false }, S::ChangesRequested { revision: 2 }] {
+            assert_eq!(ReviewMachine::step(&s, &E::Approve { revision: 2 }), None, "{s:?}");
+            assert_eq!(ReviewMachine::step(&s, &E::Withdraw), None, "{s:?}");
         }
     }
 
@@ -196,7 +212,8 @@ mod tests {
         let approved = S::Approved { revision: 2, warned: true };
         assert_eq!(ReviewMachine::step(&approved, &E::Submit { revision: 3 }).unwrap().approved_revision(), None);
         assert_eq!(ReviewMachine::step(&approved, &E::RequestChanges { revision: 3 }).unwrap().approved_revision(), None);
-        assert_eq!(ReviewMachine::step(&approved, &E::Approve { revision: 3 }).unwrap(), S::Approved { revision: 3, warned: false });
+        let asked = ReviewMachine::step(&approved, &E::Submit { revision: 3 }).unwrap();
+        assert_eq!(ReviewMachine::step(&asked, &E::Approve { revision: 3 }).unwrap(), S::Approved { revision: 3, warned: false });
     }
 
     #[test]

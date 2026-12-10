@@ -1,6 +1,7 @@
 //! The session plan end to end: the `plan` tool writes it, `submit: true`
-//! ends the turn with the plan in review, and the user's decision arrives
-//! as a message that starts the next one.
+//! holds the turn with the plan in review until the user decides (Approve,
+//! comments, another message, or Stop), and nothing else moves the session
+//! meanwhile.
 
 use appv3_agent::agent::{SUBMIT_DEFERRED, SUBMIT_MERGED};
 use appv3_agent::loader::ProviderFactory;
@@ -182,7 +183,7 @@ fn write(content: &str) -> String {
 const SUBMIT: &str = r#"{"submit": true}"#;
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn submit_ends_the_turn_and_approval_starts_the_next() {
+async fn submit_holds_the_turn_until_approval() {
     let h = harness(
         "approve",
         None,
@@ -195,10 +196,11 @@ async fn submit_ends_the_turn_and_approval_starts_the_next() {
     .await;
     h.send("Plan the fix.").await;
 
-    // The submission ended the turn: no model call after it, nothing held open.
-    assert_eq!((h.calls(), h.session.state().as_str()), (2, "idle"));
-    assert!(appv3_db::get_pending_question(&h.pool, &h.sid).await.unwrap().is_none());
-    assert_eq!(h.stored_result("c2").await, plan::decision::submitted_text(1));
+    // The submission holds the turn on the plan's question: no model call after it.
+    assert_eq!((h.calls(), h.session.state().as_str()), (2, "waiting_input"));
+    let held = appv3_db::get_pending_question(&h.pool, &h.sid).await.unwrap().expect("the review holds the turn");
+    assert_eq!((held.tool_call_id.as_str(), held.kind().as_deref(), held.plan_revision()), ("c2", Some(plan::PLAN_APPROVAL_KIND), Some(1)));
+    assert!(held.questions().is_empty(), "no card is drawn for it");
     assert_eq!(h.review(), ReviewState::InReview { revision: 1 });
     let rel = format!(".agents/plans/fix-the-bug-{}.md", h.id8());
     assert_eq!(std::fs::read_to_string(h.ws.join(&rel)).unwrap(), "# Fix the bug\n1. Patch it\n");
@@ -209,6 +211,8 @@ async fn submit_ends_the_turn_and_approval_starts_the_next() {
 
     h.approve().await;
     assert_eq!((h.calls(), h.session.state().as_str()), (3, "idle"));
+    assert!(appv3_db::get_pending_question(&h.pool, &h.sid).await.unwrap().is_none());
+    assert_eq!(h.stored_result("c2").await, plan::decision::approved_text(1));
     let approval = h.last_user_text(2);
     assert!(approval.contains(&format!("Approved plan revision 1. Implement the plan in `{rel}` from its first step")), "{approval}");
     assert_eq!(plan::sync(&h.data_dir()).unwrap().approved_revision, Some(1));
@@ -246,27 +250,60 @@ async fn a_submitting_turn_notifies_plan_ready() {
     assert!(note["title"].as_str().unwrap().starts_with("Plan ready"), "{note}");
 }
 
-/// A reply that is not a decision leaves the plan in review: Approve still
-/// applies to it. The agent changing the plan takes it out of review until
-/// it submits again.
+/// A reply that is not a decision withdraws the plan: the held call says
+/// so, the plan is a draft, and Approve no longer applies to it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_plain_reply_keeps_the_review_and_a_revision_ends_it() {
+async fn a_plain_reply_withdraws_the_review() {
     let h = harness(
         "plain_reply",
         None,
         vec![
             MockProvider::tool_call("c1", "plan", &json!({"action": "write", "content": "# P\n1. a", "submit": true}).to_string()),
             MockProvider::text("Step 1 patches the parser."),
-            MockProvider::tool_call("c2", "plan", &json!({"action": "edit", "edits": [{"old": "1. a", "new": "1. b"}]}).to_string()),
-            MockProvider::text("Revised; I'll submit when you are happy."),
         ],
     )
     .await;
     h.send("Plan it.").await;
     h.send("What does step 1 touch?").await;
-    assert_eq!(h.review(), ReviewState::InReview { revision: 1 });
-    h.send("Use b instead.").await;
     assert_eq!(h.review(), ReviewState::Drafting);
+    assert_eq!((h.calls(), h.session.state().as_str()), (2, "idle"));
+    let result = h.stored_result("c1").await;
+    assert!(result.starts_with("Plan saved as revision 1 ") && result.contains("Not approved: the user wrote a message instead of deciding"), "{result}");
+    let refused = h.session.approve_plan(&h.sid, 1, None).await.unwrap_err();
+    assert!(matches!(refused, plan::decision::ApproveError::NotInReview(1)), "{refused:?}");
+}
+
+/// While the review holds the turn, nothing but the user moves the session:
+/// a scheduled run is refused, a queued report starts no turn, and the
+/// approval's turn reads that report.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn nothing_but_the_user_moves_a_plan_in_review() {
+    let call = json!({"action": "write", "content": "# P\n1. a", "submit": true}).to_string();
+    let h = harness("held_review", None, vec![MockProvider::tool_call("c1", "plan", &call), MockProvider::text("Implementing.")]).await;
+    h.send("Plan it.").await;
+
+    let scheduled = UserMessage { content: "nightly check".into(), session_id: h.sid.clone(), origin: "scheduled_task".into(), ..Default::default() };
+    let refused = h.session.handle_user_message(scheduled).await.unwrap_err();
+    assert!(matches!(refused, appv3_agent::session::SessionError::QuestionPending(_)), "{refused:?}");
+    let report = Some(serde_json::Map::from_iter([("from_agent".to_string(), json!("shell"))]));
+    appv3_db::save_queued_user_message(&h.pool, &h.sid, "[Background command 1 succeeded after 3s]", report).await.unwrap();
+    assert!(!h.session.activate_queued_user_messages(&h.sid).await, "a report started a turn while the plan waits for the user");
+    assert_eq!((h.calls(), h.session.state().as_str(), h.review()), (1, "waiting_input", ReviewState::InReview { revision: 1 }));
+
+    h.approve().await;
+    assert_eq!(h.calls(), 2);
+    assert!(h.request(1).iter().any(|m| m.content().is_some_and(|c| c.contains("[Background command 1 succeeded"))), "the approval's turn did not read the report");
+}
+
+/// Stop closes the review with no decision: the plan is a draft again.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn stop_withdraws_the_review() {
+    let call = json!({"action": "write", "content": "# P\n1. a", "submit": true}).to_string();
+    let h = harness("stop_review", None, vec![MockProvider::tool_call("c1", "plan", &call)]).await;
+    h.send("Plan it.").await;
+    appv3_agent::service::interrupt_agent(&h.session, Some(&h.sid)).await;
+    assert_eq!((h.session.state().as_str(), h.review()), ("idle", ReviewState::Drafting));
+    assert!(h.stored_result("c1").await.contains("Not approved: the user stopped the review"));
 }
 
 /// After an approved plan, different work gets its own plan: a `write` over
@@ -291,7 +328,7 @@ async fn different_work_after_approval_starts_a_new_plan() {
 
     h.send("Now plan feature B.").await;
     assert!(h.stored_result("c2").await.contains("For different work, use action \"new\""));
-    assert_eq!(h.session.state(), "idle");
+    assert_eq!(h.session.state(), "waiting_input");
     let doc = plan::sync(&h.data_dir()).unwrap();
     assert_eq!(doc.workspace_path(), Some(format!(".agents/plans/feature-b-{}.md", h.id8())));
     assert_eq!((doc.content.as_str(), doc.revision, doc.approved_revision, doc.review), ("# Feature B\n1. b", 1, None, ReviewState::InReview { revision: 1 }));
@@ -381,6 +418,7 @@ async fn comments_from_the_chat_send_the_plan_back() {
     h.request_changes("Drop step 2.").await;
     assert!(h.last_user_text(1).contains("Drop step 2."));
     assert_eq!(h.review(), ReviewState::ChangesRequested { revision: 1 });
+    assert!(h.stored_result("c2").await.contains("Not approved: the user sent comments on plan revision 1"));
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -399,14 +437,15 @@ async fn ask_human_in_the_same_response_defers_submit() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn one_call_writes_and_submits() {
     let call = json!({"action": "write", "content": "# Ship it\n1. a", "submit": true, "summary": "First draft."}).to_string();
-    let h = harness("write_and_submit", None, vec![MockProvider::tool_call("c1", "plan", &call), MockProvider::text("Never sent.")]).await;
+    let h = harness("write_and_submit", None, vec![MockProvider::tool_call("c1", "plan", &call), MockProvider::text("Implementing.")]).await;
     h.send("Plan it.").await;
 
-    assert_eq!((h.calls(), h.session.state().as_str()), (1, "idle"));
+    assert_eq!((h.calls(), h.session.state().as_str()), (1, "waiting_input"));
     let rel = format!(".agents/plans/ship-it-{}.md", h.id8());
     assert_eq!(std::fs::read_to_string(h.ws.join(&rel)).unwrap(), "# Ship it\n1. a\n");
-    assert_eq!(h.stored_result("c1").await, format!("Plan saved as revision 1 (2 lines) at {rel}.\n{}", plan::decision::submitted_text(1)));
     assert_eq!(h.review(), ReviewState::InReview { revision: 1 });
+    h.approve().await;
+    assert_eq!(h.stored_result("c1").await, format!("Plan saved as revision 1 (2 lines) at {rel}.\n{}", plan::decision::approved_text(1)));
 }
 
 /// Before the merge, a refused `plan` write and a `submit_plan` in the same
@@ -453,15 +492,16 @@ async fn merged_submissions_save_in_order_and_the_last_submits() {
     let h = harness("merge_saves", None, vec![MockProvider::tool_calls(&[("c1", "plan", &first), ("c2", "plan", &second)])]).await;
     h.send("Plan it.").await;
 
-    assert_eq!((h.calls(), h.session.state().as_str()), (1, "idle"));
+    assert_eq!((h.calls(), h.session.state().as_str()), (1, "waiting_input"));
     assert_eq!(h.review(), ReviewState::InReview { revision: 2 });
     assert_eq!(plan::sync(&h.data_dir()).unwrap().content, "# Plan\n1. b");
     let result = h.stored_result("c1").await;
     assert!(result.starts_with(&format!("{SUBMIT_MERGED}\nPlan saved as revision 1 ")), "{result}");
-    assert!(h.stored_result("c2").await.ends_with(&plan::decision::submitted_text(2)));
+    let held = appv3_db::get_pending_question(&h.pool, &h.sid).await.unwrap().expect("the last submission holds the turn");
+    assert_eq!((held.tool_call_id.as_str(), held.plan_revision()), ("c2", Some(2)));
 }
 
-/// The step's other calls run first and are recorded; the turn ends after
+/// The step's other calls run first and are recorded; the turn waits after
 /// the step.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn the_steps_other_calls_finish_before_the_turn_ends() {
@@ -479,7 +519,7 @@ async fn the_steps_other_calls_finish_before_the_turn_ends() {
     .await;
     h.send("Plan it.").await;
 
-    assert_eq!((h.calls(), h.session.state().as_str()), (2, "idle"));
+    assert_eq!((h.calls(), h.session.state().as_str()), (2, "waiting_input"));
     assert_eq!(h.stored_result("c3").await, "edited");
     assert_eq!(plan::sync(&h.data_dir()).unwrap().content, "# Plan\n1. b\n2. mine");
     assert_eq!(h.review(), ReviewState::InReview { revision: 3 });

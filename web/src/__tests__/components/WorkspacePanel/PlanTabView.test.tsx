@@ -264,10 +264,10 @@ describe('PlanTabView', () => {
     })
   })
 
-  it('offers Approve for a plan the agent has not submitted, without saying it needs you', () => {
+  it('offers no Approve for a plan the agent has not submitted, or that the user withdrew', () => {
     renderTab({ plan: { ...PLAN, review: { state: 'drafting', revision: null } } })
     expect(screen.getByText('Draft')).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Approve' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull()
   })
 
   it('holds Approve while the agent works, and says why', () => {

@@ -4,16 +4,16 @@
 //! revise the current plan, `new` closes it (its file stays) and starts a
 //! fresh one for different work;
 //! `submit: true` then marks the revision in review, tells the user, and
-//! ends the turn once the step's other calls finish: nothing is held open,
-//! and the decision arrives as the user's next message
-//! ([`crate::plan::decision`]). A failed save submits nothing. The review
-//! was a separate `submit_plan` tool before; old transcripts still carry
-//! that name.
+//! holds the turn once the step's other calls finish, like `ask_human`:
+//! the call's result is the user's decision ([`crate::plan::decision`]),
+//! and nothing else starts a turn meanwhile. A failed save submits nothing.
+//! The review was a separate `submit_plan` tool before; old transcripts
+//! still carry that name.
 
 use super::{invalid_args, lax_bool};
 use crate::plan::{self, PlanChange, PlanEdit, PlanTarget};
 use appv3_db::DbPool;
-use appv3_tools::{paths, Tool, ToolContext, ToolError, ToolOutput, ToolResult};
+use appv3_tools::{paths, Suspension, Tool, ToolContext, ToolError, ToolOutput, ToolResult};
 use async_trait::async_trait;
 use serde_json::{json, Value};
 use std::path::Path;
@@ -219,8 +219,7 @@ impl Tool for PlanTool {
         if let Some(reason) = self.agent_only_submit(ctx, &dir).await {
             return Ok(ToolOutput::text(saved.map_or(reason.clone(), |s| format!("{reason}\n{s}"))));
         }
-        let submitted = self.submit_for_review(ctx, &dir, call.summary.as_deref())?;
-        Ok(ToolOutput::text(saved.map_or(submitted.clone(), |s| format!("{s}\n{submitted}"))))
+        self.submit_for_review(ctx, &dir, call.summary.as_deref(), saved.as_deref()).await
     }
 }
 
@@ -240,24 +239,27 @@ impl PlanTool {
         Some(agent_only_submit_text(sender.as_ref(), &path))
     }
 
-    /// Put the plan up for review and end the turn after this step. The
-    /// user is told when the turn ends ("Plan ready", not "Done").
-    fn submit_for_review(&self, ctx: &ToolContext, dir: &Path, summary: Option<&str>) -> Result<String, ToolError> {
+    /// Put the plan up for review and hold the turn on it: a
+    /// [`plan::PLAN_APPROVAL_KIND`] question, closed by the user's decision
+    /// (`plan::decision`), whose text becomes this call's result. The user
+    /// is told now ("Plan ready").
+    /// `saved`: what the call's change reported, which leads the result.
+    async fn submit_for_review(&self, ctx: &ToolContext, dir: &Path, summary: Option<&str>, saved: Option<&str>) -> ToolResult {
         let doc = reviewable(dir)?;
+        if ctx.tool_call_id.is_empty() {
+            return Err(ToolError::Execution("The plan could not be put up for review (no tool call id).".into()));
+        }
+        let payload = json!({"kind": plan::PLAN_APPROVAL_KIND, "plan_revision": doc.revision, "summary": summary, "saved": saved});
+        let row = appv3_db::create_pending_question_with(&self.pool, &self.session_id, &ctx.tool_call_id, PLAN_TOOL, &payload).await.map_err(ToolError::exec)?;
         plan::submit(dir, doc.revision);
-        let mut meta = ctx.metadata.lock().unwrap();
-        meta.insert(END_TURN_META.into(), json!(true));
-        meta.insert(SUBMITTED_META.into(), json!({"revision": doc.revision, "summary": summary}));
-        tracing::info!("plan_submitted session_id={} revision={}", self.session_id, doc.revision);
-        Ok(plan::decision::submitted_text(doc.revision))
+        let sid = appv3_db::codec::api_uuid(&appv3_db::codec::db_id(&self.session_id));
+        let qid = appv3_db::codec::api_uuid(&row.id);
+        let body = summary.map(String::from).or_else(|| plan::title(&doc.content)).unwrap_or_else(|| format!("Review plan revision {}", doc.revision));
+        super::publish_input_needed(&self.pool, &self.session_id, &qid, "Plan ready", |_| body).await;
+        tracing::info!("plan_submitted session_id={} revision={} question_id={}", self.session_id, doc.revision, qid);
+        Err(ToolError::Suspended(Suspension::Question { question_id: qid, session_id: sid }))
     }
 }
-
-/// Run metadata the agent loop reads after a step: end the turn there.
-pub const END_TURN_META: &str = "end_turn";
-/// Run metadata: the plan this turn submitted (`revision`, `summary`), so
-/// the turn's end tells the user "Plan ready" instead of "Done".
-pub const SUBMITTED_META: &str = "plan_submitted";
 
 /// What a submit in an agent-only turn returns; `sender` is the request's
 /// `extra.sent_from`.

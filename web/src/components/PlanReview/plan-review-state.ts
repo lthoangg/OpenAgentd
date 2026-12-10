@@ -1,12 +1,13 @@
 /**
  * Where the session plan stands with its reviewer, read from the plan
- * itself (``SessionPlan.review``), not from an open question: submitting a
- * plan ends the agent's turn and holds nothing open.
+ * itself (``SessionPlan.review``). Submitting a plan holds the agent's turn
+ * on it until the user decides; a message that is not a decision, or Stop,
+ * withdraws it (a draft again, until the agent submits it once more).
  *
- * - **Approvable**: the plan's current revision is not approved. Approve
- *   and comments are offered for it, submitted or not; Approve waits while
- *   the agent works (``agentWorking``) and comes back for whatever revision
- *   it leaves.
+ * - **Approvable**: the agent submitted the plan's current revision and it
+ *   waits for the user. Approve and comments are offered only then; a draft
+ *   or a withdrawn plan offers neither, so Approve never stays on screen
+ *   after the conversation moved on.
  * - **Waiting** (``submitted``): the agent submitted it and it waits for the
  *   user. Only this adds "Needs you" (the strip above the composer, the
  *   chips, and the session's ``needs_input`` everywhere it is listed).
@@ -17,9 +18,9 @@ import { useSessionPlanQuery } from '@/queries/useSessionPlanQuery'
 import { useAgentStore } from '@/stores/useAgentStore'
 import { isRunLive } from '@/stores/useAgentStore/run-state'
 
-/** The plan's current revision can be approved: it exists and is not approved yet. */
+/** The plan's current revision can be approved: the agent submitted it and it waits for the user. */
 export function planApprovable(plan: SessionPlan | null | undefined): plan is SessionPlan & { revision: number } {
-  return Boolean(plan) && plan?.revision !== undefined && plan.approved_revision !== plan.revision
+  return Boolean(plan) && plan?.revision !== undefined && plan.approved_revision !== plan.revision && planSubmitted(plan)
 }
 
 /** The key of a session's plan comments and choices: one per session, so they survive a new revision. */

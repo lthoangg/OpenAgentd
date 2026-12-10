@@ -1,16 +1,18 @@
 # Plan review
 
 The agent submits a plan with the `plan` tool (`submit: true`), which ends
-its turn: nothing is held open, and the session reads "Needs you" while the
-plan waits. The user approves it (a user message that starts the work), or
-comments on it and replies in the chat, which sends it back.
+its turn on a review that holds the session: no report, scheduled run or
+other agent starts a turn until the user decides, and the session reads
+"Needs you". The user approves it (a user message that starts the work),
+comments on it and replies in the chat, which sends it back, or writes
+anything else, which withdraws it (a draft again, with no Approve).
 
 ## Sub-features
 
 - The Plan tab shows the plan with a review footer: comments, **Reply in
   chat** and **Approve**. There is no feedback box.
-- The Plan tab's footer shows for any revision not yet approved, submitted
-  or not: **Approve**, **Approve and keep going** and **Reply in chat**; its
+- The Plan tab's footer shows only for a submitted revision that waits:
+  **Approve**, **Approve and keep going** and **Reply in chat**; its
   hint names ⌘↵ / ⌘⇧↵, which answer only while the tab is on screen and
   never from the chat box. Approve waits while the agent works ("The agent
   is working. Approve once it stops"). The composer stays a composer; above

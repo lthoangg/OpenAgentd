@@ -36,6 +36,7 @@ pub const MENU_QUICK_OPEN: &str = "quick_open";
 pub const MENU_COMMAND_PALETTE: &str = "command_palette";
 pub const MENU_SWITCH_WORKSPACE: &str = "switch_workspace";
 pub const MENU_WORKSPACE_SESSIONS: &str = "workspace_sessions";
+pub const MENU_SWITCH_TAB: &str = "switch_tab";
 pub const MENU_SCHEDULER: &str = "scheduler";
 pub const MENU_AGENT_CAPABILITIES: &str = "agent_capabilities";
 pub const MENU_REVIEW_PANEL: &str = "review_panel";
@@ -189,6 +190,13 @@ pub fn install_desktop_menus(app: &tauri::App) -> Result<()> {
         "Sessions in This Workspace…",
         true,
         Some("CmdOrCtrl+Shift+L"),
+    )?;
+    let view_switch_tab = MenuItem::with_id(
+        app,
+        MENU_SWITCH_TAB,
+        "Switch Tab…",
+        true,
+        Some("CmdOrCtrl+T"),
     )?;
     let view_scheduler = MenuItem::with_id(
         app,
@@ -350,6 +358,7 @@ pub fn install_desktop_menus(app: &tauri::App) -> Result<()> {
         .item(&view_quick_open)
         .item(&view_switch_workspace)
         .item(&view_workspace_sessions)
+        .item(&view_switch_tab)
         .separator()
         .item(&view_toggle_sidebar)
         .item(&view_review_panel)
@@ -710,6 +719,7 @@ pub fn handle_desktop_menu(app: &AppHandle, id: &str) {
         MENU_COMMAND_PALETTE => emit_frontend_command(app, "command_palette"),
         MENU_SWITCH_WORKSPACE => emit_frontend_command(app, "switch_workspace"),
         MENU_WORKSPACE_SESSIONS => emit_frontend_command(app, "workspace_sessions"),
+        MENU_SWITCH_TAB => emit_frontend_command(app, "switch_tab"),
         MENU_SCHEDULER => emit_frontend_command(app, "scheduler"),
         MENU_AGENT_CAPABILITIES => emit_frontend_command(app, "agent_capabilities"),
         MENU_SETTINGS => emit_frontend_command(app, "settings"),

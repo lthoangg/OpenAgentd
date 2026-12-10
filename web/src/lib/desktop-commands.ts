@@ -141,6 +141,9 @@ function runDesktopCommand(command: unknown, router: AnyRouter): void {
     case 'workspace_sessions':
       dispatchAppShortcut(APP_SHORTCUTS.workspaceSessions, getPlatform().os)
       break
+    case 'switch_tab':
+      dispatchAppShortcut(APP_SHORTCUTS.switchTab, getPlatform().os)
+      break
     case 'scheduler':
       // The chat shell decides: dock tab with a workspace, overlay otherwise.
       dispatchAppEvent(APP_EVENTS.toggleScheduler)

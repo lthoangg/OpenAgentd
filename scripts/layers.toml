@@ -86,5 +86,5 @@ oauth-done = 5
 # Folders with more than 60 source files fail `check_folder_width.py`
 # (over 40 warns). These were already wider; the number may only go down.
 [folders]
-"web/src/lib" = 105
+"web/src/lib" = 104
 "web/src/components" = 65

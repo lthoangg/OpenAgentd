@@ -29,12 +29,12 @@ const keyOrder = () =>
   )
 
 const KEYS_BEFORE_KEYBOARD = [
-  'Esc', 'Tab', 'Shift+Tab', 'Ctrl', 'Send Ctrl+C (interrupt)',
+  'Esc', 'Tab', 'Ctrl', 'Send Ctrl+C (interrupt)',
   'Arrow left', 'Arrow up', 'Arrow down', 'Arrow right', 'Enter',
 ]
 
 describe('TerminalKeyBar', () => {
-  it('is one row of 11 keys that never scrolls', () => {
+  it('is one row of 10 keys that never scrolls', () => {
     renderBar({ keyboardUp: true })
     expect(keyOrder()).toEqual([...KEYS_BEFORE_KEYBOARD, 'Hide keyboard'])
     expect(screen.getByRole('toolbar').className).not.toContain('overflow-x')
@@ -50,11 +50,10 @@ describe('TerminalKeyBar', () => {
     renderBar({ onKey })
     fireEvent.click(screen.getByText('Esc'))
     fireEvent.click(screen.getByText('Tab'))
-    fireEvent.click(screen.getByLabelText('Shift+Tab'))
     fireEvent.click(screen.getByLabelText('Send Ctrl+C (interrupt)'))
     fireEvent.click(screen.getByLabelText('Enter'))
     fireEvent.click(screen.getByLabelText('Arrow up'))
-    expect(onKey.mock.calls.map(([seq]) => seq)).toEqual(['\x1b', '\t', '\x1b[Z', '\x03', '\r', '\x1b[A'])
+    expect(onKey.mock.calls.map(([seq]) => seq)).toEqual(['\x1b', '\t', '\x03', '\r', '\x1b[A'])
   })
 
   it('an arrow held repeats', async () => {

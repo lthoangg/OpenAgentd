@@ -288,14 +288,13 @@ describe('phone: key bar and command field', () => {
     expect(screen.getByRole('button', { name: 'Ctrl' })).toHaveAttribute('aria-pressed', 'false')
   })
 
-  it("with the keyboard down, answers a prompt (↓ then Enter) and switches an agent's mode (⇧Tab), and no key brings the keyboard up", async () => {
+  it("with the keyboard down, answers a prompt (↓ then Enter), and no key brings the keyboard up", async () => {
     device('phone')
     await openTerminal()
     term.focus.mockClear()
     fireEvent.click(screen.getByRole('button', { name: 'Arrow down' }))
     fireEvent.click(screen.getByRole('button', { name: 'Enter' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Shift+Tab' }))
-    expect(sent).toEqual(['\x1b[B', '\r', '\x1b[Z'])
+    expect(sent).toEqual(['\x1b[B', '\r'])
     expect(term.focus).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Show keyboard' }))
     expect(term.focus).toHaveBeenCalled()

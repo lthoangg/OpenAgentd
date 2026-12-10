@@ -138,7 +138,7 @@ export default async function terminal({ page, expect, step, seedSession, open, 
     await cdp.detach()
   }
 
-  const KEYS = ["Esc", "Tab", "Shift+Tab", "Ctrl", "Send Ctrl+C (interrupt)", "Arrow left", "Arrow up", "Arrow down", "Arrow right", "Enter"]
+  const KEYS = ["Esc", "Tab", "Ctrl", "Send Ctrl+C (interrupt)", "Arrow left", "Arrow up", "Arrow down", "Arrow right", "Enter"]
   const keyNames = () => keys.getByRole("button").evaluateAll((els) => els.map((el) => el.getAttribute("aria-label") ?? el.textContent))
   /** The centre of a column's cell on the screen row whose text is exactly ``text``. */
   async function cellOf(text, col) {
@@ -157,7 +157,7 @@ export default async function terminal({ page, expect, step, seedSession, open, 
   }
   const selectionBar = page.getByRole("toolbar", { name: "Selection" })
 
-  await step("one key bar of 11 keys, the same with the keyboard down", async () => {
+  await step("one key bar of 10 keys, the same with the keyboard down", async () => {
     await expect.poll(keyNames).toEqual([...KEYS, "Show keyboard"])
     expect(await keys.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(false)
   })

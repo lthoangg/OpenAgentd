@@ -202,7 +202,7 @@ dock. Phones keep their navigation stack ([`phone.md`](phone.md)).
   Find, the line field switch and Clear as a sheet. The surface owns its
   touches (`use-terminal-touch.ts`): tap types, drag scrolls, hold selects;
   two fingers do nothing. The touch key bar is one row that never changes
-  or scrolls: Esc, Tab, ⇧Tab, Ctrl, ^C, the arrows, Enter and, at the
+  or scrolls: Esc, Tab, Ctrl, ^C, the arrows, Enter and, at the
   right end, the keyboard key fit a 390pt phone with the soft keyboard up
   or down. It shows on a
   phone, and on a tablet while the soft keyboard is up for the terminal.

@@ -6,8 +6,7 @@
  * keyboard. This bar supplies them, after the accessory row of Termius.
  *
  * One row, the same whether the soft keyboard is up or down, so a key never
- * moves under the thumb: Esc, Tab, ⇧Tab (an agent's modes), Ctrl, ^C, the
- * four arrows, Enter (with the keyboard down it answers a prompt) and, at
+ * moves under the thumb: Esc, Tab, Ctrl, ^C, the four arrows, Enter (with the keyboard down it answers a prompt) and, at
  * the right end, the key that shows or hides the keyboard. Every key fits a 390pt phone; nothing hides behind a
  * More. The iOS ``#+=`` page has the symbols a shell needs.
  *
@@ -157,8 +156,6 @@ export function TerminalKeyBar({ onKey, ctrlArmed, onCtrlToggle, keyboardUp, onT
     <div className="flex touch-none items-center gap-0.5 px-1 py-1" data-swipe-ignore role="toolbar" aria-label="Terminal keys">
       <Key onPress={() => onKey('\x1b')}>Esc</Key>
       <Key onPress={() => onKey('\t')}>Tab</Key>
-      {/* The widest label: tightened so it keeps clear of its neighbours at 33pt. */}
-      <Key label="Shift+Tab" className="tracking-tighter" onPress={() => onKey('\x1b[Z')}>⇧Tab</Key>
       <Key pressed={ctrlArmed} onPress={onCtrlToggle}>Ctrl</Key>
       <Key label="Send Ctrl+C (interrupt)" className="font-mono" onPress={() => onKey('\x03')}>^C</Key>
       <Divider />

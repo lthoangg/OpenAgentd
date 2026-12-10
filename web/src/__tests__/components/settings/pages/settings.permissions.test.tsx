@@ -86,6 +86,16 @@ describe('PermissionsSettingsPage', () => {
     await screen.findByText('shell: git push *')
   })
 
+  it('puts a new rule at the top, where it wins ties like Always allow', async () => {
+    current = settings({ presets: { ...settings().presets, developer: { rules: [{ tool: 'shell', action: 'ask' }], edited: true, problems: [] } } })
+    renderWithQuery(<PermissionsSettingsPage />)
+    await screen.findByRole('button', { name: 'Delete shell' })
+    fireEvent.change(screen.getByLabelText('Command (optional)'), { target: { value: 'git status *' } })
+    fireEvent.click(screen.getByRole('radio', { name: 'Allow' }))
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Add rule' })) })
+    expect(puts.at(-1)).toEqual({ rules: [{ tool: 'shell', command: 'git status *', action: 'allow' }, { tool: 'shell', action: 'ask' }] })
+  })
+
   it('moves and deletes rules, saving the whole list', async () => {
     current = settings({ presets: { ...settings().presets, developer: { rules: [{ tool: 'read', action: 'ask' }, { tool: 'shell', action: 'deny' }], edited: true, problems: [] } } })
     renderWithQuery(<PermissionsSettingsPage />)

@@ -150,7 +150,7 @@ function Rules({ data, busy, save }: { data: PermissionSettings; busy: boolean; 
   return (
     <PanelSection
       title={`${PRESETS.find((p) => p.value === data.preset)?.label} rules`}
-      description="The most specific rule that matches a call decides: a tool, then a server, command or file deletion, then a server's tool. On a tie, the rule higher in the list wins. No rule: the call runs."
+      description="The most specific rule that matches a call decides: a tool, then a server, command or file deletion, then a server's tool. On a tie, the rule higher in the list wins; a new rule goes first. No rule: the call runs."
       flush
     >
       {rules.length === 0 ? (
@@ -173,7 +173,7 @@ function Rules({ data, busy, save }: { data: PermissionSettings; busy: boolean; 
           ))}
         </ul>
       )}
-      <AddRuleForm tools={data.tools} busy={busy} onAdd={(rule) => save({ rules: [...rules, rule] })} />
+      <AddRuleForm tools={data.tools} busy={busy} onAdd={(rule) => save({ rules: [rule, ...rules] })} />
     </PanelSection>
   )
 }

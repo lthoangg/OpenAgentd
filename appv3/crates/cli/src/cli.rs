@@ -522,7 +522,7 @@ pub enum PluginCmd {
     /// The source is a local folder, or a git URL: https://..., ssh://...,
     /// user@host:path, or file://... Any other kind of URL is refused.
     ///
-    /// A plugin's name (agentd plugin add openagentd-media) installs its
+    /// A plugin's name (agentd plugin add media-generation) installs its
     /// marketplace entry, pinned to the entry's commit and fingerprint. A
     /// folder of that name here wins; ./name always means the folder.
     ///

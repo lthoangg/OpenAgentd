@@ -32,11 +32,11 @@ MCP servers stay together and turn on and off together. Copy one skill out of
 it, or add one of its servers with `mcp`, only when the user asks for just
 that part.
 
-Image and video generation is not built in: it is the `openagentd-media`
+Image and video generation is not built in: it is the `media-generation`
 plugin. When the user asks for it and the `mcp` tool has no
-`openagentd-media` server, install the plugin from the link or folder they
+`media-generation` server, install the plugin from the link or folder they
 give (Plugins). Its models and defaults are its settings under Settings →
-Plugins → openagentd-media; it uses the keys and ChatGPT sign-in saved under
+Plugins → media-generation; it uses the keys and ChatGPT sign-in saved under
 Settings → Models & keys.
 
 ## Paths

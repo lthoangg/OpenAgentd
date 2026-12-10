@@ -16,7 +16,7 @@ impl Tool for MemoryTool {
     fn name(&self) -> &str {
         MEMORY_TOOL
     }
-    async fn run(&self, ctx: &ToolContext, args: Value) -> ToolResult {
+    async fn run(&self, _ctx: &ToolContext, args: Value) -> ToolResult {
         let mut a = Args::new(MEMORY_TOOL, &args);
         let action = a.literal(&["action"], &["save", "forget", "rewrite"], "save");
         let page = a.req_str(&["page", "path"]);
@@ -37,8 +37,7 @@ impl Tool for MemoryTool {
         };
         let root = appv3_memory::global_memory_root();
         let _guard = appv3_core::path_lock(root.join(appv3_memory::edit::page_name(&root, &page))).await;
-        let call_id = ctx.tool_call_id.clone();
-        let out = tokio::task::spawn_blocking(move || appv3_memory::edit::apply(&root, &page, &action, &call_id)).await.map_err(ToolError::exec)?;
+        let out = tokio::task::spawn_blocking(move || appv3_memory::edit::apply(&root, &page, &action)).await.map_err(ToolError::exec)?;
         out.map(ToolOutput::text).map_err(ToolError::Execution)
     }
 }

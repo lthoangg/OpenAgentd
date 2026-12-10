@@ -1,21 +1,13 @@
 //! Agent edits to memory pages: the `memory` tool's save, forget and
-//! rewrite. Each is checked like a `patch` of a page ([`crate::check_page`])
-//! and recorded under `<root>/.history/`, so the user can undo it from the
-//! transcript ([`undo`]).
+//! rewrite. Each is checked like a `patch` of a page ([`crate::check_page`]).
+//! Older builds kept undo records under `<root>/.history/`; page lists skip
+//! dot folders, so a leftover one is harmless.
 
-use crate::{
-    check_page, compute_etag, grouped, pinned_limit, resolve_scope_file, shown_chars, write_atomic, MemoryError, PREFERENCES_PAGE, PREFERENCES_TEMPLATE, USER_PROFILE_PAGE,
-};
-use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
-use std::path::{Path, PathBuf};
+use crate::{check_page, grouped, pinned_limit, resolve_scope_file, shown_chars, write_atomic, PREFERENCES_PAGE, PREFERENCES_TEMPLATE, USER_PROFILE_PAGE};
+use std::path::Path;
 
 /// Body of a fresh `user.md`.
 pub const USER_PROFILE_TEMPLATE: &str = "# About the user\n\nFacts about the user, shared across all workspaces.\n";
-
-/// Undo records kept; older ones are pruned.
-const MAX_HISTORY: usize = 200;
-const HISTORY_DIR: &str = ".history";
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Action {
@@ -113,34 +105,6 @@ fn new_page(rel: &str, text: &str) -> String {
     }
 }
 
-/// One undoable agent edit (`.history/<sha256 of the call id>.json`).
-#[derive(Debug, Serialize, Deserialize)]
-struct Record {
-    page: String,
-    /// The page before the edit; `None`: it did not exist.
-    before: Option<String>,
-    /// The page's ETag after the edit; `None`: deleted.
-    after_etag: Option<String>,
-}
-
-fn record_path(root: &Path, call_id: &str) -> PathBuf {
-    let digest = Sha256::digest(call_id.as_bytes());
-    let name: String = digest.iter().map(|b| format!("{b:02x}")).collect();
-    root.join(HISTORY_DIR).join(format!("{name}.json"))
-}
-
-fn prune_history(root: &Path) {
-    let Ok(rd) = std::fs::read_dir(root.join(HISTORY_DIR)) else { return };
-    let mut files: Vec<(std::time::SystemTime, PathBuf)> = rd.flatten().filter_map(|e| Some((e.metadata().ok()?.modified().ok()?, e.path()))).collect();
-    if files.len() <= MAX_HISTORY {
-        return;
-    }
-    files.sort();
-    for (_, p) in &files[..files.len() - MAX_HISTORY] {
-        let _ = std::fs::remove_file(p);
-    }
-}
-
 /// The page `page` names: a path under `root` (absolute or relative).
 pub fn page_name(root: &Path, page: &str) -> String {
     let page = page.trim().replace('\\', "/");
@@ -148,10 +112,10 @@ pub fn page_name(root: &Path, page: &str) -> String {
     page.strip_prefix(&format!("{root_s}/")).map(str::to_string).unwrap_or(page)
 }
 
-/// Apply `action` to page `page` under `root` for tool call `call_id`, and
-/// say what was saved. The caller holds the page's path lock. `Err` is
-/// the text the agent reads (a refusal starts with [`crate::REFUSAL_PREFIX`]).
-pub fn apply(root: &Path, page: &str, action: &Action, call_id: &str) -> Result<String, String> {
+/// Apply `action` to page `page` under `root`, and say what was saved. The
+/// caller holds the page's path lock. `Err` is the text the agent reads (a
+/// refusal starts with [`crate::REFUSAL_PREFIX`]).
+pub fn apply(root: &Path, page: &str, action: &Action) -> Result<String, String> {
     let rel = page_name(root, page);
     let target = resolve_scope_file(root, &rel).map_err(|e| e.to_string())?;
     let current = if target.is_file() { Some(String::from_utf8_lossy(&std::fs::read(&target).map_err(|e| e.to_string())?).to_string()) } else { None };
@@ -163,19 +127,9 @@ pub fn apply(root: &Path, page: &str, action: &Action, call_id: &str) -> Result<
         Some(content) => check_page(&rel, content)?,
         None => None,
     };
-    let record = Record { page: rel.clone(), before: current, after_etag: next.as_ref().map(|c| compute_etag(c.as_bytes())) };
-    let rec_path = record_path(root, call_id);
-    let json = serde_json::to_vec(&record).map_err(|e| e.to_string())?;
     match &next {
         Some(content) => write_atomic(&target, content.as_bytes()).map_err(|e| e.to_string())?,
         None => std::fs::remove_file(&target).map_err(|e| e.to_string())?,
-    }
-    // The edit is saved even if its undo record cannot be.
-    if !call_id.is_empty() {
-        if let Err(e) = write_atomic(&rec_path, &json) {
-            tracing::warn!("memory_history_write_failed page={} error={}", rel, e);
-        }
-        prune_history(root);
     }
     let what = match (&next, action) {
         (None, _) => format!("Deleted {rel}."),
@@ -189,36 +143,6 @@ pub fn apply(root: &Path, page: &str, action: &Action, call_id: &str) -> Result<
         Some(n) => format!("{what}\n{n}"),
         None => what,
     })
-}
-
-fn read_record(root: &Path, call_id: &str) -> Result<Record, MemoryError> {
-    let raw = std::fs::read(record_path(root, call_id)).map_err(|_| MemoryError::NotFound("No memory edit to undo for this call: it was undone already, or is too old.".into()))?;
-    serde_json::from_slice(&raw).map_err(|e| MemoryError::NotFound(format!("Unreadable undo record: {e}")))
-}
-
-/// Undo the agent edit tool call `call_id` made: put the page back as it
-/// was, holding the page's path lock as the `memory` tool does. Refused
-/// when the page changed since. Returns the page's path.
-pub async fn undo(root: &Path, call_id: &str) -> Result<String, MemoryError> {
-    let page = read_record(root, call_id)?.page;
-    let _guard = appv3_core::path_lock(resolve_scope_file(root, &page)?).await;
-    undo_unlocked(root, call_id)
-}
-
-fn undo_unlocked(root: &Path, call_id: &str) -> Result<String, MemoryError> {
-    let rec_path = record_path(root, call_id);
-    let record = read_record(root, call_id)?;
-    let target = resolve_scope_file(root, &record.page)?;
-    let now = if target.is_file() { Some(compute_etag(&std::fs::read(&target)?)) } else { None };
-    if now != record.after_etag {
-        return Err(MemoryError::PreconditionFailed(format!("{} changed after this edit, so it was not undone.", record.page)));
-    }
-    match &record.before {
-        Some(content) => write_atomic(&target, content.as_bytes())?,
-        None => std::fs::remove_file(&target)?,
-    }
-    let _ = std::fs::remove_file(&rec_path);
-    Ok(record.page)
 }
 
 #[cfg(test)]
@@ -268,33 +192,25 @@ mod tests {
     }
 
     #[test]
-    fn apply_saves_reports_the_size_and_undoes() {
+    fn apply_saves_and_reports_the_size() {
         let d = tempfile::tempdir().unwrap();
         let root = crate::canon(d.path());
         std::fs::write(root.join("preferences.md"), "# User Preferences\n\n- Use Bun.\n").unwrap();
-        let out = apply(&root, "preferences.md", &save("- Use tabs."), "call_1").unwrap();
+        let out = apply(&root, "preferences.md", &save("- Use tabs.")).unwrap();
         assert_eq!(out, "Saved to preferences.md (42 / 1,500 chars).");
         let abs = root.join("projects/tv.md").display().to_string();
-        assert_eq!(apply(&root, &abs, &save("- GameBox on HDMI 1."), "call_2").unwrap(), "Saved to projects/tv.md (1 KB).");
-
-        assert_eq!(undo_unlocked(&root, "call_1").unwrap(), "preferences.md");
-        assert_eq!(std::fs::read_to_string(root.join("preferences.md")).unwrap(), "# User Preferences\n\n- Use Bun.\n");
-        assert!(matches!(undo_unlocked(&root, "call_1"), Err(MemoryError::NotFound(_))), "one undo per edit");
-
-        // A page created by the edit is removed by its undo, unless it changed since.
-        std::fs::write(root.join("projects/tv.md"), "# TV\n\nedited by hand\n").unwrap();
-        assert!(matches!(undo_unlocked(&root, "call_2"), Err(MemoryError::PreconditionFailed(_))));
-        assert!(root.join("projects/tv.md").is_file());
+        assert_eq!(apply(&root, &abs, &save("- GameBox on HDMI 1.")).unwrap(), "Saved to projects/tv.md (1 KB).");
+        assert!(!root.join(".history").exists(), "no undo records");
     }
 
     #[test]
     fn apply_refuses_a_pinned_page_past_its_limit_and_paths_outside_memory() {
         let d = tempfile::tempdir().unwrap();
         let root = crate::canon(d.path());
-        let err = apply(&root, "user.md", &save(&format!("- {}", "u".repeat(1000))), "c").unwrap_err();
+        let err = apply(&root, "user.md", &save(&format!("- {}", "u".repeat(1000)))).unwrap_err();
         assert!(err.starts_with(crate::REFUSAL_PREFIX), "{err}");
         assert!(!root.join("user.md").exists());
-        assert!(apply(&root, "../outside.md", &save("x"), "c").unwrap_err().contains("traversal"));
-        assert!(apply(&root, "notes.txt", &save("x"), "c").unwrap_err().contains(".md"));
+        assert!(apply(&root, "../outside.md", &save("x")).unwrap_err().contains("traversal"));
+        assert!(apply(&root, "notes.txt", &save("x")).unwrap_err().contains(".md"));
     }
 }

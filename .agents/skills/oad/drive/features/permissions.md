@@ -1,0 +1,42 @@
+# Tool permissions
+
+Every tool call is allowed, asked about, or refused before it runs, by the
+rules in Settings → Permissions and by plugins whose `tool.before` returns
+`{ action: "ask" }`. An asked call waits on a card in the chat: Allow once,
+Always allow (adds the rule the card names) or Deny with an optional reason.
+Command rules match text: the page says they are not a sandbox.
+
+## Sub-features
+
+- Two presets, each with its own list: Developer (no rules: everything runs)
+  and Restricted (shell off; deleting or moving files, web fetch and search,
+  and every connector or plugin tool call ask). Switching keeps both lists;
+  Reset to defaults puts Restricted's back.
+- The card takes the composer's place on every width; the call's row says
+  "Waiting for approval", then Allowed once, Denied by you, Denied by your
+  rule or Not run.
+- A plugin's ask names the plugin and has no Always allow.
+- Scheduled tasks, goals that may not ask, one-shot runs and sub-agents have
+  nobody to answer: an asked call is refused with why.
+
+## How to get to it (user POV)
+
+- **Desktop and phone:** Settings → Agent → Permissions; or search Settings
+  for "restricted", "allow" or "approval".
+- The card appears in the chat when the agent calls a tool a rule or plugin
+  asks about; the phone gets the "needs you" notification.
+
+## Driving it with Playwright
+
+- The journey writes a plugin bundle (`mailer-<run>`) into the sandbox's
+  plugin folder: its `send_email` tool is the email-style call (through
+  `drive:mcp`), and its `tool.before` asks before `read` of a marked file.
+- Settings are global to the drive server: the journey puts Developer back
+  and resets Restricted in `finally`, and removes the plugin.
+- The scheduled run uses `POST /scheduler/tasks/{slug}/trigger` on the
+  journey's session and polls its last tool result.
+
+## Gotchas
+
+- Restricted denies `shell`, so a journey that runs after this one with
+  Restricted left on (a failed cleanup) sees its shell calls refused.

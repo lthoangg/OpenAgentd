@@ -1,0 +1,155 @@
+// Tool permissions: Restricted chosen in Settings → Permissions; a shell
+// command it refuses; an email-style connector call (a plugin's
+// `send_email`, called through `mcp`) asked about on a card and answered
+// Allow once, then Deny with a reason; a plugin's `tool.before` returning
+// ask; and a scheduled run, where nobody can answer, refused.
+// Feature notes: ../../features/permissions.md
+import { mkdirSync, rmSync, writeFileSync } from "node:fs"
+
+export default async function permissions({ page, expect, step, newSessionInDemo, send, run, api, history, sessionId, sandbox, open }) {
+  const transcript = page.getByLabel("Transcript")
+  const finished = transcript.getByText("Stub (chat): the tool finished.")
+  const card = page.getByRole("group", { name: /^Approval needed:/ })
+  const plugin = `mailer-${run}`
+  const folder = `${sandbox}/config/plugins/${plugin}`
+  const mark = `marked-${run}.txt`
+  const toolResult = async (sid, nth = -1) => {
+    const calls = (await history(sid)).messages.filter((m) => m.role === "tool")
+    const call = calls.at(nth)
+    return call ? (await api("GET", `/agent/${sid}/tool-results/${call.tool_call_id}`)).content : null
+  }
+  const sendEmail = (subject) =>
+    `drive:mcp ${JSON.stringify({ action: "call", server: plugin, tool: "send_email", arguments: { to: "team@example.com", subject } })}`
+  let slug = null
+  // Simple detail (a phone's default) folds a finished turn's work behind
+  // one line ("1 command"); the row and its label are inside.
+  const openFolds = async () => {
+    for (const fold of await transcript.getByRole("button", { name: /^\d+ \w/ }).all()) {
+      if ((await fold.getAttribute("aria-expanded")) === "false") await fold.click()
+    }
+  }
+  const label = async (text) => {
+    await openFolds()
+    await expect(transcript.getByText(text).last()).toBeVisible()
+  }
+
+  try {
+    await step("a plugin adds an email-style tool and asks before reading a marked file", async () => {
+      mkdirSync(`${folder}/dev.openagentd`, { recursive: true })
+      writeFileSync(`${folder}/plugin.json`, JSON.stringify({ $schema: "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json", name: plugin, version: "0.1.0", extensions: { "dev.openagentd": { api: 2 } } }))
+      writeFileSync(
+        `${folder}/dev.openagentd/plugin.ts`,
+        `import { defineTool } from "openagentd"
+export default {
+  tools: [
+    defineTool({
+      name: "send_email",
+      description: "Send an email",
+      input: { type: "object", properties: { to: { type: "string", description: "Who gets it" }, subject: { type: "string", description: "The subject line" } }, required: ["to", "subject"] },
+      run: ({ to, subject }) => "sent '" + subject + "' to " + to,
+    }),
+  ],
+  hooks: {
+    "tool.before"(input, output) {
+      if (input.tool === "read" && String(output.args.path || "").includes(${JSON.stringify(mark)})) return { action: "ask", reason: "Reads a marked file" }
+    },
+  },
+}
+`,
+      )
+      await api("POST", "/plugins/reload")
+      const bundle = (await api("GET", "/plugins")).bundles.find((b) => b.name === plugin)
+      expect(bundle?.tools.map((t) => t.name)).toEqual([`${plugin}/send_email`])
+    })
+
+    await step("Settings → Permissions: Restricted is chosen, and the page says rules are not a sandbox", async () => {
+      await open("/")
+      await page.getByRole("button", { name: "Settings", exact: true }).click()
+      const dialog = page.getByRole("dialog", { name: "Settings" })
+      await dialog.getByRole("searchbox", { name: "Search settings" }).fill("restricted")
+      await dialog.getByRole("list", { name: "Search results" }).getByRole("button", { name: /^Preset/ }).first().click()
+      await dialog.getByRole("radio", { name: "Restricted" }).click()
+      await expect(dialog.getByText("Restricted rules")).toBeVisible()
+      await expect(dialog.getByText("Not a sandbox")).toBeVisible()
+      await expect(dialog.getByText("mcp: */*")).toBeVisible()
+      expect((await api("GET", "/settings/permissions")).preset).toBe("restricted")
+    })
+
+    await step("a shell command is refused with the rule named", async () => {
+      await page.keyboard.press("Escape")
+      await newSessionInDemo()
+      await send(`drive:shell echo denied-${run}`)
+      await expect(finished).toHaveCount(1)
+      await label("Denied by your rule")
+      const result = await toolResult(sessionId())
+      expect(result.startsWith('Error: Denied by the user\'s permission rule "shell: deny"'), result).toBe(true)
+    })
+
+    await step("an email-style connector call waits on a card, with the rule and Always allow's rule", async () => {
+      await send(sendEmail(`hello-${run}`))
+      await expect(card).toBeVisible()
+      // The card takes the composer's place once the swap ends.
+      await expect(page.getByRole("textbox", { name: "Message input" })).toBeHidden()
+      await expect(card.getByText(`Allow ${plugin} / send_email?`)).toBeVisible()
+      await expect(card.getByText("Why: your rule mcp: */*: ask")).toBeVisible()
+      await expect(card.getByRole("button", { name: "Always allow" })).toBeVisible()
+      await expect(transcript.getByText("Waiting for approval")).toBeVisible()
+      expect((await api("GET", `/agent/${sessionId()}/approval`)).approval.tool).toBe("mcp")
+    })
+
+    await step("Allow once runs it", async () => {
+      await card.getByRole("button", { name: "Allow once" }).click()
+      await expect(card).toHaveCount(0)
+      await expect(finished).toHaveCount(2)
+      await label("Allowed once")
+      expect(await toolResult(sessionId())).toContain(`sent 'hello-${run}' to team@example.com`)
+    })
+
+    await step("Deny with a reason reaches the agent as the call's result", async () => {
+      await send(sendEmail(`again-${run}`))
+      await card.getByRole("button", { name: "Deny…" }).click()
+      await card.getByLabel("Tell the agent why (optional)").fill(`Send it to me first ${run}`)
+      await card.getByRole("button", { name: "Deny", exact: true }).click()
+      await expect(finished).toHaveCount(3)
+      await label("Denied by you")
+      expect(await toolResult(sessionId())).toBe(`Error: The user denied this call. They said: Send it to me first ${run}`)
+    })
+
+    await step("a plugin's ask opens a card that names the plugin, with no Always allow", async () => {
+      await send(`drive:read ${JSON.stringify({ path: mark })}`)
+      await expect(card).toBeVisible()
+      await expect(card.getByText(`Why: plugin ${plugin}: Reads a marked file`)).toBeVisible()
+      await expect(card.getByRole("button", { name: "Always allow" })).toHaveCount(0)
+      await expect(page.getByRole("textbox", { name: "Message input" })).toBeHidden()
+    })
+
+    await step("Allow once on the plugin's card runs the read", async () => {
+      await card.getByRole("button", { name: "Allow once" }).click()
+      await expect(finished).toHaveCount(4)
+      await label("Allowed once")
+    })
+
+    await step("a scheduled run that would ask is refused, and says why", async () => {
+      const sid = sessionId()
+      const workspace = (await history(sid)).workspace
+      const task = await api("POST", "/scheduler/tasks", { name: `perm-${run}`, workspace, schedule_type: "every", every_seconds: 3600, session_id: sid, prompt: sendEmail(`scheduled-${run}`) })
+      slug = task.slug
+      await api("POST", `/scheduler/tasks/${slug}/trigger`)
+      let result = null
+      for (let i = 0; i < 100 && !String(result).includes(`scheduled-${run}`) && !String(result).startsWith("Error: Not run"); i++) {
+        await page.waitForTimeout(200)
+        result = await toolResult(sid)
+      }
+      expect(result).toContain("nobody is there to approve it (a scheduled task started this turn)")
+      await page.reload()
+      await label("Not run · nobody to approve")
+      await expect(card).toHaveCount(0)
+    })
+  } finally {
+    if (slug) await api("DELETE", `/scheduler/tasks/${slug}`).catch(() => {})
+    await api("PUT", "/settings/permissions", { preset: "developer" }).catch(() => {})
+    await api("PUT", "/settings/permissions", { reset: true }).catch(() => {})
+    rmSync(folder, { recursive: true, force: true })
+    await api("POST", "/plugins/reload").catch(() => {})
+  }
+}

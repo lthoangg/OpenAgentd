@@ -1,6 +1,7 @@
 // A `memory` tool call: the closed row says what was saved and how full the
-// page is, Undo takes it back on disk, Open page shows it in Settings →
-// Memory with its room, and the model made one call, no read.
+// page is, the open row shows the added line (no Undo, no repeated result),
+// Open page shows it in Settings → Memory with its room, and the model made
+// one call, no read.
 // Feature notes: ../../features/memory.md
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 
@@ -29,32 +30,8 @@ export default async function memory({ page, expect, step, newSessionInDemo, sen
     await unfold(rowsBefore)
   }
 
-  await step("start a new session in demo", async () => {
-    await newSessionInDemo()
-  })
-
-  await step("the agent saves a fact in one call and the row says how full the page is", async () => {
-    await save()
-    await expect(row.last()).toContainText("save")
-    await expect(row.last()).toContainText("user.md")
-    await expect(row.last()).toContainText("saved")
-    // The meta column says how full the page is, where other rows give their time.
-    await expect(row.last()).toContainText(/\d+ \/ 1,000/)
-    await expect(page.getByRole("button", { name: "Undo the change to user.md" }).last()).toBeVisible()
-    expect(await userPage()).toContain(fact)
-    const asked = modelRequests().filter((r) => r.stream && typeof r.answer?.[1] === "string" && r.answer[1].includes(run))
-    expect(asked.map((r) => r.answer[0])).toEqual(["memory"])
-  })
-
-  await step("Undo puts the page back and the row says Undone", async () => {
-    await page.getByRole("button", { name: "Undo the change to user.md" }).last().click()
-    await expect(page.getByLabel("Transcript").getByRole("status").filter({ hasText: "Undone" }).last()).toBeVisible()
-    expect(await userPage()).not.toContain(fact)
-  })
-
   // The sandbox's memory is every journey's: leave it as this one found it.
-  // A fresh sandbox has no pages yet, and Undo of the first save deletes the
-  // page it made, so "as found" may mean "absent".
+  // A fresh sandbox has no pages yet, so "as found" may mean "absent".
   const prefs = `${sandbox}/config/memory/preferences.md`
   const user = `${sandbox}/config/memory/user.md`
   const snapshot = (path) => (existsSync(path) ? readFileSync(path, "utf8") : null)
@@ -62,6 +39,31 @@ export default async function memory({ page, expect, step, newSessionInDemo, sen
   const prefsBefore = snapshot(prefs)
   const userBefore = snapshot(user)
   try {
+    await step("start a new session in demo", async () => {
+      await newSessionInDemo()
+    })
+
+    await step("the agent saves a fact in one call and the row says how full the page is", async () => {
+      await save()
+      await expect(row.last()).toContainText("save")
+      await expect(row.last()).toContainText("user.md")
+      await expect(row.last()).toContainText("saved")
+      // The meta column says how full the page is, where other rows give their time.
+      await expect(row.last()).toContainText(/\d+ \/ 1,000/)
+      await expect(page.getByRole("button", { name: /^Undo/ })).toHaveCount(0)
+      expect(await userPage()).toContain(fact)
+      const asked = modelRequests().filter((r) => r.stream && typeof r.answer?.[1] === "string" && r.answer[1].includes(run))
+      expect(asked.map((r) => r.answer[0])).toEqual(["memory"])
+    })
+
+    await step("the open row shows the added line, not the result again", async () => {
+      await row.last().click()
+      await expect(page.getByRole("button", { name: "Collapse change" }).last()).toBeVisible()
+      await expect(page.getByLabel("Transcript").getByText(fact, { exact: true }).last()).toBeVisible()
+      await expect(page.getByLabel("Transcript").getByText(/^Saved to user\.md/)).toHaveCount(0)
+      await row.last().click()
+    })
+
     await step("Open page shows the saved page in Settings with its room", async () => {
       await save()
       // Set up the next step's page too: Settings lists pages as it opens.

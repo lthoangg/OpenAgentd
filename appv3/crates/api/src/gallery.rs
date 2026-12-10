@@ -1,32 +1,15 @@
 //! The connector gallery: ready-made connectors a user turns on in one click.
 //!
-//! The list lives on openagentd.dev, so a new connector reaches every install
-//! without an update. It is signed (Ed25519, detached `<url>.sig`, base64)
-//! with the project's key; a list without a valid signature is ignored.
-//! The server keeps the last good list in its cache (its signature checked
-//! again on every read) and falls back to it when a fetch fails; with
-//! neither, the gallery is empty. Entries are data only: an `https` address
-//! and how it signs in, never a program to run.
-//!
-//! Settings (environment, or the config dir's `.env`):
-//! `OPENAGENTD_GALLERY=off` turns the gallery off: it is empty and never calls out;
-//! `OPENAGENTD_GALLERY_URL` and `OPENAGENTD_GALLERY_KEY` (base64 Ed25519
-//! public key) point at an organization's own signed list.
+//! The list is the marketplace's `connectors` list ([`crate::marketplace`]
+//! fetches and caches it). Entries are data only: an `https` address and
+//! how it signs in, never a program to run.
 
-use base64::Engine;
-use ed25519_dalek::{Signature, Verifier, VerifyingKey};
 use serde_json::{json, Value};
-use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant, SystemTime};
+use std::time::{Duration, Instant};
 
-pub const DEFAULT_URL: &str = "https://account.openagentd.dev/connectors/v1.json";
-/// The project's gallery signing key (public half).
-pub const DEFAULT_PUBLIC_KEY: &str = "Wo7CH+2AvMHnlZpwCeCfzvokD8Aspnt3qq8NKLF+hAE=";
-/// How long a fetched list is used before the next open fetches again.
-const FRESH_FOR: Duration = Duration::from_secs(15 * 60);
-const FETCH_TIMEOUT: Duration = Duration::from_secs(5);
-const MAX_BYTES: usize = 512 * 1024;
+/// The marketplace list this module reads.
+const KIND: &str = "connectors";
 /// The longest logo path the gallery accepts.
 const MAX_ICON_PATH: usize = 4096;
 
@@ -139,13 +122,9 @@ fn parse_icon(v: Option<&Value>) -> Option<Icon> {
     (path_ok && box_ok).then(|| Icon { path: path.to_string(), view_box: view_box.to_string() })
 }
 
-/// One connector entry, or `None` when this build should not show it:
-/// another type (a plugin), an auth kind it does not know, a newer
-/// `min_app`, or anything malformed.
+/// One connector entry, or `None` when this build should not show it: an
+/// auth kind it does not know, a newer `min_app`, or anything malformed.
 fn parse_entry(v: &Value, app: &str) -> Option<Entry> {
-    if v.get("type").and_then(Value::as_str) != Some("connector") {
-        return None;
-    }
     if let Some(min) = v.get("min_app") {
         if !app_at_least(min.as_str()?, app) {
             return None;
@@ -179,13 +158,10 @@ fn parse_entry(v: &Value, app: &str) -> Option<Entry> {
     })
 }
 
-/// The entries of a gallery document this build can show.
+/// The entries of a connectors list this build can show.
 pub fn parse(text: &str, app: &str) -> Result<Vec<Entry>, String> {
     let doc: Value = serde_json::from_str(text).map_err(|e| format!("not JSON: {e}"))?;
-    if doc.get("version").and_then(Value::as_u64) != Some(1) {
-        return Err("unknown gallery version".into());
-    }
-    let entries = doc.get("entries").and_then(Value::as_array).ok_or("no entries")?;
+    let entries = crate::marketplace::items(&doc, KIND)?;
     let mut out: Vec<Entry> = vec![];
     for e in entries.iter().filter_map(|v| parse_entry(v, app)) {
         if !out.iter().any(|o| o.id == e.id) {
@@ -195,90 +171,10 @@ pub fn parse(text: &str, app: &str) -> Result<Vec<Entry>, String> {
     Ok(out)
 }
 
-// ── signature ───────────────────────────────────────────────────────────────
+// ── the list ────────────────────────────────────────────────────────────────
 
-fn decode_key(b64: &str) -> Option<VerifyingKey> {
-    let raw = base64::engine::general_purpose::STANDARD.decode(b64.trim()).ok()?;
-    VerifyingKey::from_bytes(&raw.try_into().ok()?).ok()
-}
-
-fn verifying_key() -> Option<VerifyingKey> {
-    let custom = std::env::var("OPENAGENTD_GALLERY_KEY").ok().filter(|v| !v.trim().is_empty());
-    decode_key(custom.as_deref().unwrap_or(DEFAULT_PUBLIC_KEY))
-}
-
-/// Whether `sig_b64` is `key`'s signature over exactly `body`.
-pub fn verify(body: &[u8], sig_b64: &str, key: &VerifyingKey) -> bool {
-    let Ok(raw) = base64::engine::general_purpose::STANDARD.decode(sig_b64.trim()) else { return false };
-    let Ok(sig) = Signature::from_slice(&raw) else { return false };
-    key.verify(body, &sig).is_ok()
-}
-
-// ── fetch + cache ───────────────────────────────────────────────────────────
-
-/// Where the list comes from, or `None` when the cloud list is off.
-fn source_url() -> Option<String> {
-    if std::env::var("OPENAGENTD_GALLERY").is_ok_and(|v| v.trim().eq_ignore_ascii_case("off")) {
-        return None;
-    }
-    Some(std::env::var("OPENAGENTD_GALLERY_URL").ok().filter(|v| !v.trim().is_empty()).unwrap_or_else(|| DEFAULT_URL.to_string()))
-}
-
-fn cache_dir() -> PathBuf {
-    appv3_core::settings().cache_dir.join("gallery")
-}
-
-struct Cached {
-    body: String,
-    sig: String,
-    url: String,
-    fetched: SystemTime,
-}
-
-fn read_cache(d: &Path) -> Option<Cached> {
-    let meta: Value = serde_json::from_str(&std::fs::read_to_string(d.join("meta.json")).ok()?).ok()?;
-    let fetched = SystemTime::UNIX_EPOCH + Duration::from_secs(meta.get("fetched_at")?.as_u64()?);
-    Some(Cached {
-        body: std::fs::read_to_string(d.join("v1.json")).ok()?,
-        sig: std::fs::read_to_string(d.join("v1.json.sig")).ok()?,
-        url: meta.get("url")?.as_str()?.to_string(),
-        fetched,
-    })
-}
-
-fn write_cache(d: &Path, c: &Cached) -> std::io::Result<()> {
-    std::fs::create_dir_all(d)?;
-    std::fs::write(d.join("v1.json"), &c.body)?;
-    std::fs::write(d.join("v1.json.sig"), &c.sig)?;
-    let secs = c.fetched.duration_since(SystemTime::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
-    std::fs::write(d.join("meta.json"), json!({"url": c.url, "fetched_at": secs}).to_string())
-}
-
-async fn get_text(client: &reqwest::Client, url: &str) -> Result<String, String> {
-    let r = client.get(url).timeout(FETCH_TIMEOUT).send().await.map_err(|e| e.to_string())?;
-    if !r.status().is_success() {
-        return Err(format!("HTTP {}", r.status().as_u16()));
-    }
-    let bytes = r.bytes().await.map_err(|e| e.to_string())?;
-    if bytes.len() > MAX_BYTES {
-        return Err("too large".into());
-    }
-    String::from_utf8(bytes.to_vec()).map_err(|_| "not UTF-8".into())
-}
-
-/// A cached or fetched list's entries, when its signature holds.
-fn checked(body: &str, sig: &str, key: Option<&VerifyingKey>) -> Option<Vec<Entry>> {
-    let key = key?;
-    if !verify(body.as_bytes(), sig, key) {
-        tracing::warn!("gallery_signature_invalid");
-        return None;
-    }
+fn read(body: &str) -> Option<Vec<Entry>> {
     parse(body, env!("CARGO_PKG_VERSION")).map_err(|e| tracing::warn!("gallery_unreadable error={}", e)).ok()
-}
-
-/// The cached list in `dir` for `url`, when its signature holds under `key`.
-fn from_cache(dir: &Path, url: &str, key: Option<&VerifyingKey>) -> Option<Vec<Entry>> {
-    read_cache(dir).filter(|c| c.url == url).and_then(|c| checked(&c.body, &c.sig, key))
 }
 
 /// The entries `known()` hands out, and when they were read.
@@ -289,8 +185,8 @@ pub(crate) fn remember(entries: &[Entry]) {
     *KNOWN.lock().unwrap_or_else(|e| e.into_inner()) = Some((Instant::now(), Arc::new(entries.to_vec())));
 }
 
-/// The last good list, from memory: re-read from disk (and its signature
-/// re-checked) at most once a minute. The connectors list polls every
+/// The last good list, from memory: re-read from disk at most once a
+/// minute. The connectors list polls every
 /// second and names each connector's gallery entry with this.
 pub fn known() -> Arc<Vec<Entry>> {
     if let Some((at, entries)) = KNOWN.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
@@ -303,10 +199,10 @@ pub fn known() -> Arc<Vec<Entry>> {
     Arc::new(entries)
 }
 
-/// The last good list without calling out: the cache when its signature
-/// holds, else none. For the agent's view of the gallery.
+/// The last good list without calling out: the cache, else none. For the
+/// agent's view of the gallery.
 pub fn last_good() -> Gallery {
-    match source_url().and_then(|url| from_cache(&cache_dir(), &url, verifying_key().as_ref())) {
+    match crate::marketplace::cached(KIND, read) {
         Some(entries) => Gallery { entries, source: "cache" },
         None => Gallery::none(),
     }
@@ -333,9 +229,9 @@ pub fn install_agent_view() {
     });
 }
 
-/// The gallery: the cloud list when it is on and its signature holds (a
-/// fetch at most every 15 minutes, or now with `refresh`), else the last
-/// good one, else none.
+/// The gallery: the cloud list when it is on and reads (a fetch at most
+/// every 15 minutes, or now with `refresh`), else the last good one, else
+/// none.
 pub async fn load(refresh: bool) -> Gallery {
     let g = load_uncached(refresh).await;
     remember(&g.entries);
@@ -343,108 +239,37 @@ pub async fn load(refresh: bool) -> Gallery {
 }
 
 async fn load_uncached(refresh: bool) -> Gallery {
-    static LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
-    let _g = LOCK.lock().await;
-    let Some(url) = source_url() else { return Gallery::none() };
-    let key = verifying_key();
-    let dir = cache_dir();
-    let cached = read_cache(&dir).filter(|c| c.url == url);
-    let fresh = cached.as_ref().is_some_and(|c| c.fetched.elapsed().is_ok_and(|e| e < FRESH_FOR));
-    if fresh && !refresh {
-        if let Some(entries) = cached.as_ref().and_then(|c| checked(&c.body, &c.sig, key.as_ref())) {
-            return Gallery { entries, source: "cache" };
-        }
+    match crate::marketplace::load(KIND, refresh, read).await {
+        Some((entries, source)) => Gallery { entries, source },
+        None => Gallery::none(),
     }
-    let client = reqwest::Client::new();
-    let fetched = async {
-        let body = get_text(&client, &url).await?;
-        let sig = get_text(&client, &format!("{url}.sig")).await?;
-        Ok::<_, String>((body, sig))
-    }
-    .await;
-    match fetched {
-        Ok((body, sig)) => {
-            if let Some(entries) = checked(&body, &sig, key.as_ref()) {
-                let c = Cached { body, sig, url, fetched: SystemTime::now() };
-                if let Err(e) = write_cache(&dir, &c) {
-                    tracing::warn!("gallery_cache_write_failed error={}", e);
-                }
-                return Gallery { entries, source: "cloud" };
-            }
-        }
-        Err(e) => tracing::info!("gallery_fetch_failed url={} error={}", url, e),
-    }
-    if let Some(entries) = cached.as_ref().and_then(|c| checked(&c.body, &c.sig, key.as_ref())) {
-        return Gallery { entries, source: "cache" };
-    }
-    Gallery::none()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn signed(key: &ed25519_dalek::SigningKey, body: &str) -> String {
-        base64::engine::general_purpose::STANDARD.encode(ed25519_dalek::Signer::sign(key, body.as_bytes()).to_bytes())
-    }
-
-    const URL: &str = "https://list.example/connectors/v1.json";
-    const ONE: &str = r#"{"version":1,"entries":[{"type":"connector","id":"docs","name":"Docs","description":"d","url":"https://docs.example/mcp","auth":"none"}]}"#;
-
-    #[test]
-    fn a_cache_is_used_only_when_its_signature_holds_for_the_same_address() {
-        let dir = tempfile::tempdir().unwrap();
-        let sk = ed25519_dalek::SigningKey::from_bytes(&[5u8; 32]);
-        let vk = sk.verifying_key();
-        assert_eq!(from_cache(dir.path(), URL, Some(&vk)), None, "no cache: no list, no panic");
-
-        let c = Cached { body: ONE.into(), sig: signed(&sk, ONE), url: URL.into(), fetched: SystemTime::now() };
-        write_cache(dir.path(), &c).unwrap();
-        let ids: Vec<String> = from_cache(dir.path(), URL, Some(&vk)).unwrap().into_iter().map(|e| e.id).collect();
-        assert_eq!(ids, ["docs"]);
-        assert_eq!(from_cache(dir.path(), "https://other.example/v1.json", Some(&vk)), None, "a cache of another list");
-        assert_eq!(from_cache(dir.path(), URL, None), None, "no key to check it with");
-
-        std::fs::write(dir.path().join("v1.json"), ONE.replace("Docs", "Evil")).unwrap();
-        assert_eq!(from_cache(dir.path(), URL, Some(&vk)), None, "a tampered cache is ignored");
-    }
-
     #[test]
     fn entries_this_build_cannot_show_are_skipped() {
-        let doc = json!({"version": 1, "entries": [
-            {"type": "connector", "id": "ok", "name": "Ok", "description": "d", "url": "https://ok.example/mcp", "auth": "none"},
-            {"type": "plugin", "id": "kit", "name": "Kit", "description": "d", "source": "https://github.com/a/b", "rev": "abc", "sha256": "00"},
-            {"type": "connector", "id": "future", "name": "F", "description": "d", "url": "https://f.example/mcp", "auth": "none", "min_app": "99.0.0"},
-            {"type": "connector", "id": "newauth", "name": "N", "description": "d", "url": "https://n.example/mcp", "auth": "passkey"},
-            {"type": "connector", "id": "plain", "name": "P", "description": "d", "url": "http://p.example/mcp", "auth": "none"},
-            {"type": "connector", "id": "Bad Id", "name": "B", "description": "d", "url": "https://b.example/mcp", "auth": "none"},
-            {"type": "connector", "id": "ok", "name": "Dup", "description": "d", "url": "https://dup.example/mcp", "auth": "none"},
-            {"type": "connector", "id": "older", "name": "O", "description": "d", "url": "https://o.example/mcp", "auth": "none", "min_app": "1.0.0"}
+        let doc = json!({"version": 1, "connectors": [
+            {"id": "ok", "name": "Ok", "description": "d", "url": "https://ok.example/mcp", "auth": "none"},
+            {"id": "kit", "name": "Kit", "description": "d", "source": "https://github.com/a/b", "rev": "abc", "sha256": "00"},
+            {"id": "future", "name": "F", "description": "d", "url": "https://f.example/mcp", "auth": "none", "min_app": "99.0.0"},
+            {"id": "newauth", "name": "N", "description": "d", "url": "https://n.example/mcp", "auth": "passkey"},
+            {"id": "plain", "name": "P", "description": "d", "url": "http://p.example/mcp", "auth": "none"},
+            {"id": "Bad Id", "name": "B", "description": "d", "url": "https://b.example/mcp", "auth": "none"},
+            {"id": "ok", "name": "Dup", "description": "d", "url": "https://dup.example/mcp", "auth": "none"},
+            {"id": "older", "name": "O", "description": "d", "url": "https://o.example/mcp", "auth": "none", "min_app": "1.0.0"}
         ]});
         let ids: Vec<String> = parse(&doc.to_string(), "3.60.0").unwrap().into_iter().map(|e| e.id).collect();
         assert_eq!(ids, ["ok", "older"]);
-        assert!(parse(r#"{"version": 2, "entries": []}"#, "3.60.0").is_err());
-    }
-
-    #[test]
-    fn a_signature_covers_exactly_the_signed_bytes() {
-        let sk = ed25519_dalek::SigningKey::from_bytes(&[7u8; 32]);
-        let body = br#"{"version":1,"entries":[]}"#;
-        let sig = base64::engine::general_purpose::STANDARD.encode(ed25519_dalek::Signer::sign(&sk, body).to_bytes());
-        let vk = sk.verifying_key();
-        assert!(verify(body, &sig, &vk));
-        assert!(!verify(br#"{"version":1,"entries":[{}]}"#, &sig, &vk), "an edited list");
-        assert!(!verify(body, "", &vk), "an unsigned list");
-        let other = ed25519_dalek::SigningKey::from_bytes(&[8u8; 32]).verifying_key();
-        assert!(!verify(body, &sig, &other), "another key");
-        assert!(decode_key(DEFAULT_PUBLIC_KEY).is_some());
+        assert!(parse(r#"{"version": 2, "connectors": []}"#, "3.60.0").is_err());
     }
 
     #[test]
     fn an_icon_is_kept_only_when_it_is_plain_path_data() {
         let entry = |icon: Value| {
-            let doc =
-                json!({"version": 1, "entries": [{"type": "connector", "id": "x", "name": "X", "description": "d", "url": "https://x.example/mcp", "auth": "none", "icon": icon}]});
+            let doc = json!({"version": 1, "connectors": [{"id": "x", "name": "X", "description": "d", "url": "https://x.example/mcp", "auth": "none", "icon": icon}]});
             parse(&doc.to_string(), "3.60.0").unwrap().remove(0)
         };
         let good = entry(json!({"path": "M24 0V24l-9.365-8.045V24H0V0Z", "view_box": "0 0 24 24"}));

@@ -84,7 +84,7 @@ fn a_gallery_connector_carries_its_name_and_logo() {
     crate::gallery::remember(&[]);
     assert!(status_json(&status(None), Some(&http("https://mcp.notion.com/mcp")))["gallery"].is_null(), "no list: the saved name stays");
 
-    let list = serde_json::json!({"version": 1, "entries": [{"type": "connector", "id": "notion", "name": "Notion", "description": "d",
+    let list = serde_json::json!({"version": 1, "connectors": [{"id": "notion", "name": "Notion", "description": "d",
         "url": "https://mcp.notion.com/mcp", "auth": "oauth", "icon": {"path": "M0 0h24v24H0z", "view_box": "0 0 24 24"}}]});
     crate::gallery::remember(&crate::gallery::parse(&list.to_string(), env!("CARGO_PKG_VERSION")).unwrap());
     let notion = status_json(&status(None), Some(&http("https://MCP.notion.com/mcp/")));

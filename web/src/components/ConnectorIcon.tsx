@@ -1,8 +1,8 @@
 /**
  * ConnectorIcon — a connector's logo on the keycap square, or its monogram.
  *
- * Gallery connectors carry their service's logo as one SVG path (signed with
- * the gallery list). It is drawn inline in the text colour, so it follows
+ * Gallery connectors carry their service's logo as one SVG path, checked by
+ * the server to hold path data only. It is drawn inline in the text colour, so it follows
  * light and dark mode and never loads anything from the service. Connectors
  * without one (added by hand, a project's, a plugin's) show two letters.
  */

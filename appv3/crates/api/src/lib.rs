@@ -7,6 +7,7 @@ pub mod config_watch;
 pub mod error;
 pub mod fileresp;
 pub mod gallery;
+pub mod marketplace;
 pub mod middleware;
 pub mod modules;
 pub mod mux;

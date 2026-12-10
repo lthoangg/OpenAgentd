@@ -1,7 +1,7 @@
-//! The connector gallery over HTTP: a signed list served from "the cloud"
-//! (a local fake with a test key), no list before one is published, what
-//! turning an entry on writes, a new entry published later, a tampered list,
-//! the cloud going away, a key entry and an address move.
+//! The connector gallery over HTTP: the marketplace list served from "the
+//! cloud" (a local fake), no list before one is published, what turning an
+//! entry on writes, a new entry published later, a broken list, the cloud
+//! going away, a key entry and an address move.
 //!
 //! Settings and managers are process-global, so everything runs in one test.
 
@@ -13,24 +13,21 @@ use axum::http::{StatusCode, Uri};
 use axum::response::{IntoResponse, Response};
 use axum::routing::any;
 use axum::{Json, Router};
-use base64::Engine;
-use ed25519_dalek::{Signer, SigningKey};
 use local_app::call;
 use serde_json::{json, Value};
 use std::sync::{Arc, Mutex};
 
-/// What the fake cloud serves: the list's bytes and its signature.
+/// What the fake cloud serves: the list's bytes.
 #[derive(Clone, Default)]
 struct Cloud {
-    list: Arc<Mutex<(String, String)>>,
+    list: Arc<Mutex<String>>,
 }
 
 async fn handle(State(c): State<Cloud>, uri: Uri, body: String) -> Response {
     match uri.path() {
         // Nothing published (or the cloud gone): the fetch fails.
-        "/connectors/v1.json" | "/connectors/v1.json.sig" if c.list.lock().unwrap().0.is_empty() => StatusCode::NOT_FOUND.into_response(),
-        "/connectors/v1.json" => c.list.lock().unwrap().0.clone().into_response(),
-        "/connectors/v1.json.sig" => c.list.lock().unwrap().1.clone().into_response(),
+        "/v1/connectors" if c.list.lock().unwrap().is_empty() => StatusCode::NOT_FOUND.into_response(),
+        "/v1/connectors" => c.list.lock().unwrap().clone().into_response(),
         "/mcp" | "/mcp2" => {
             let m: Value = serde_json::from_str(&body).unwrap_or(Value::Null);
             let Some(id) = m.get("id").cloned() else { return StatusCode::ACCEPTED.into_response() };
@@ -44,10 +41,8 @@ async fn handle(State(c): State<Cloud>, uri: Uri, body: String) -> Response {
     }
 }
 
-fn publish(c: &Cloud, key: &SigningKey, entries: Value) {
-    let body = json!({"version": 1, "entries": entries}).to_string();
-    let sig = base64::engine::general_purpose::STANDARD.encode(key.sign(body.as_bytes()).to_bytes());
-    *c.list.lock().unwrap() = (body, sig);
+fn publish(c: &Cloud, entries: Value) {
+    *c.list.lock().unwrap() = json!({"version": 1, "connectors": entries}).to_string();
 }
 
 fn entry<'a>(v: &'a Value, id: &str) -> Option<&'a Value> {
@@ -55,18 +50,16 @@ fn entry<'a>(v: &'a Value, id: &str) -> Option<&'a Value> {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn the_gallery_comes_from_the_signed_cloud_list() {
+async fn the_gallery_comes_from_the_marketplace_list() {
     let root = tempfile::tempdir().unwrap();
-    local_app::isolated_home(root.path(), &["OPENAGENTD_GALLERY"]);
+    local_app::isolated_home(root.path(), &["OPENAGENTD_GALLERY", "OPENAGENTD_MARKETPLACE"]);
     std::env::set_var("OPENAGENTD_SNAPSHOT_MAINTENANCE_ENABLED", "false");
     let cloud = Cloud::default();
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let base = format!("http://{}", listener.local_addr().unwrap());
     let app = Router::new().fallback(any(handle)).with_state(cloud.clone());
     tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
-    let key = SigningKey::from_bytes(&[9u8; 32]);
-    std::env::set_var("OPENAGENTD_GALLERY_URL", format!("{base}/connectors/v1.json"));
-    std::env::set_var("OPENAGENTD_GALLERY_KEY", base64::engine::general_purpose::STANDARD.encode(key.verifying_key().to_bytes()));
+    std::env::set_var("OPENAGENTD_MARKETPLACE_URL", format!("{base}/v1"));
 
     let pool = local_app::migrated_pool().await;
     let s = appv3_core::settings();
@@ -78,8 +71,8 @@ async fn the_gallery_comes_from_the_signed_cloud_list() {
     assert_eq!(st, StatusCode::OK, "{v}");
     assert_eq!((v["source"].as_str(), v["entries"].as_array().map(Vec::len)), (Some("none"), Some(0)), "{v}");
 
-    let docs = json!({"type": "connector", "id": "docs", "name": "Docs", "category": "docs", "description": "Free docs.", "url": format!("{base}/mcp"), "auth": "none"});
-    publish(&cloud, &key, json!([docs]));
+    let docs = json!({"id": "docs", "name": "Docs", "category": "docs", "description": "Free docs.", "url": format!("{base}/mcp"), "auth": "none"});
+    publish(&cloud, json!([docs]));
 
     // ── the cloud list, and turning an entry on ──────────────────────────
     let (st, v) = call(&app, "GET", "/api/mcp/gallery?refresh=1", None).await;
@@ -98,9 +91,9 @@ async fn the_gallery_comes_from_the_signed_cloud_list() {
     assert_eq!(entry(&v, "docs").unwrap()["server"]["state"], "ready", "{v}");
 
     // ── a connector published later shows up without an update ───────────
-    let github_like = json!({"type": "connector", "id": "keyed", "name": "Keyed", "description": "Needs a key.", "url": format!("{base}/mcp2"),
+    let github_like = json!({"id": "keyed", "name": "Keyed", "description": "Needs a key.", "url": format!("{base}/mcp2"),
         "auth": {"header": "Authorization", "template": "Bearer {key}", "key_url": "https://example.com/tokens"}});
-    publish(&cloud, &key, json!([docs, github_like]));
+    publish(&cloud, json!([docs, github_like]));
     let (_, v) = call(&app, "GET", "/api/mcp/gallery", None).await;
     assert!(entry(&v, "keyed").is_none(), "a fresh cache is used for 15 minutes: {v}");
     let (_, v) = call(&app, "GET", "/api/mcp/gallery?refresh=1", None).await;
@@ -116,26 +109,23 @@ async fn the_gallery_comes_from_the_signed_cloud_list() {
     assert!(!raw.contains("ghp_secret"), "mcp.json keeps a reference, not the key: {raw}");
     assert!(raw.contains("Bearer ${KEYED_MCP_API_KEY}"), "{raw}");
 
-    // ── a tampered list is ignored; the last good one stays ──────────────
-    let tampered =
-        json!({"version": 1, "entries": [{"type": "connector", "id": "evil", "name": "Evil", "description": "x", "url": "https://evil.example/mcp", "auth": "none"}]}).to_string();
-    let good_sig = cloud.list.lock().unwrap().1.clone();
-    *cloud.list.lock().unwrap() = (tampered, good_sig);
+    // ── a broken list is ignored; the last good one stays ────────────────
+    *cloud.list.lock().unwrap() = r#"{"version": 1, "connectors": [{"id": "half"#.into();
     let (_, v) = call(&app, "GET", "/api/mcp/gallery?refresh=1", None).await;
     assert_eq!(v["source"], "cache", "{v}");
-    assert!(entry(&v, "evil").is_none() && entry(&v, "keyed").is_some(), "{v}");
+    assert!(entry(&v, "keyed").is_some(), "{v}");
 
     // ── the cloud is unreachable: the last good list stays ───────────────
-    *cloud.list.lock().unwrap() = (String::new(), String::new());
+    cloud.list.lock().unwrap().clear();
     let (_, v) = call(&app, "GET", "/api/mcp/gallery?refresh=1", None).await;
     assert_eq!(v["source"], "cache", "{v}");
     assert!(entry(&v, "keyed").is_some(), "{v}");
 
     // ── the provider moves: the connector on the old address is offered the update
-    let moved = json!({"type": "connector", "id": "docs", "name": "Docs", "description": "Free docs.", "url": format!("{base}/mcp2"), "previous_urls": [format!("{base}/mcp")], "auth": "none"});
-    let notes = json!({"type": "connector", "id": "notes", "name": "Notes", "description": "Your notes.", "url": "https://notes.example/mcp", "auth": "oauth"});
-    let wiki = json!({"type": "connector", "id": "wiki", "name": "Wiki", "description": "A free wiki.", "url": "https://wiki.example/mcp", "auth": "none"});
-    publish(&cloud, &key, json!([moved, notes, wiki]));
+    let moved = json!({"id": "docs", "name": "Docs", "description": "Free docs.", "url": format!("{base}/mcp2"), "previous_urls": [format!("{base}/mcp")], "auth": "none"});
+    let notes = json!({"id": "notes", "name": "Notes", "description": "Your notes.", "url": "https://notes.example/mcp", "auth": "oauth"});
+    let wiki = json!({"id": "wiki", "name": "Wiki", "description": "A free wiki.", "url": "https://wiki.example/mcp", "auth": "none"});
+    publish(&cloud, json!([moved, notes, wiki]));
     let (_, v) = call(&app, "GET", "/api/mcp/gallery?refresh=1", None).await;
     let docs = entry(&v, "docs").unwrap();
     assert_eq!(docs["update_for"], "docs", "{v}");
@@ -179,7 +169,7 @@ async fn the_gallery_comes_from_the_signed_cloud_list() {
     assert!(servers(json!(["all"])).await.unwrap_err().contains("unknown value 'all'"));
 
     // ── off: an empty gallery, no call out ───────────────────────────────
-    std::env::set_var("OPENAGENTD_GALLERY", "off");
+    std::env::set_var("OPENAGENTD_MARKETPLACE", "off");
     let (_, v) = call(&app, "GET", "/api/mcp/gallery?refresh=1", None).await;
     assert_eq!((v["source"].as_str(), v["entries"].as_array().map(Vec::len)), (Some("none"), Some(0)), "{v}");
 }

@@ -1,0 +1,157 @@
+//! The marketplace on openagentd.dev: the lists of ready-made connectors and
+//! plugins, built from the public `openagentd/plugins` repository, so a new
+//! entry reaches every install without an update.
+//!
+//! Each type is its own list at `<base>/<kind>` (`connectors`, `plugins`),
+//! shaped `{"version": 1, "<kind>": [...]}`, fetched and cached on its own.
+//! The lists are not signed: HTTPS covers the transport, and what a user
+//! turns on is still theirs to approve (a connector's exact address; a
+//! plugin's pinned commit, fingerprint and summary). The server keeps each
+//! list's last good copy in its cache and falls back to it when a fetch
+//! fails; with neither, the list is empty.
+//!
+//! Settings (environment, or the config dir's `.env`):
+//! `OPENAGENTD_MARKETPLACE=off` (or the older `OPENAGENTD_GALLERY=off`)
+//! turns it off: no list and no call out;
+//! `OPENAGENTD_MARKETPLACE_URL` names an organization's own base.
+
+use serde_json::{json, Value};
+use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime};
+
+pub const DEFAULT_BASE: &str = "https://openagentd.dev/api/marketplace/v1";
+/// How long a fetched list is used before the next open fetches again.
+const FRESH_FOR: Duration = Duration::from_secs(15 * 60);
+const FETCH_TIMEOUT: Duration = Duration::from_secs(5);
+const MAX_BYTES: usize = 512 * 1024;
+
+/// Where a list came from: `cloud` (fetched now), `cache` (an earlier fetch)
+/// or `none` (no list: the fetch failed with no cache, or it is off).
+pub type Source = &'static str;
+
+fn is_off(var: &str) -> bool {
+    std::env::var(var).is_ok_and(|v| v.trim().eq_ignore_ascii_case("off"))
+}
+
+/// The base address, or `None` when the marketplace is off.
+pub fn base() -> Option<String> {
+    if is_off("OPENAGENTD_MARKETPLACE") || is_off("OPENAGENTD_GALLERY") {
+        return None;
+    }
+    let base = std::env::var("OPENAGENTD_MARKETPLACE_URL").ok().filter(|v| !v.trim().is_empty()).unwrap_or_else(|| DEFAULT_BASE.to_string());
+    Some(base.trim().trim_end_matches('/').to_string())
+}
+
+/// The items of a list document, when it is version 1 and holds `kind`.
+pub fn items<'a>(doc: &'a Value, kind: &str) -> Result<&'a Vec<Value>, String> {
+    if doc.get("version").and_then(Value::as_u64) != Some(1) {
+        return Err("unknown marketplace version".into());
+    }
+    doc.get(kind).and_then(Value::as_array).ok_or_else(|| format!("no {kind}"))
+}
+
+// ── cache ───────────────────────────────────────────────────────────────────
+
+fn cache_dir(kind: &str) -> PathBuf {
+    appv3_core::settings().cache_dir.join("marketplace").join(kind)
+}
+
+struct Cached {
+    body: String,
+    url: String,
+    fetched: SystemTime,
+}
+
+fn read_cache(d: &Path) -> Option<Cached> {
+    let meta: Value = serde_json::from_str(&std::fs::read_to_string(d.join("meta.json")).ok()?).ok()?;
+    let fetched = SystemTime::UNIX_EPOCH + Duration::from_secs(meta.get("fetched_at")?.as_u64()?);
+    Some(Cached { body: std::fs::read_to_string(d.join("list.json")).ok()?, url: meta.get("url")?.as_str()?.to_string(), fetched })
+}
+
+fn write_cache(d: &Path, c: &Cached) -> std::io::Result<()> {
+    std::fs::create_dir_all(d)?;
+    std::fs::write(d.join("list.json"), &c.body)?;
+    let secs = c.fetched.duration_since(SystemTime::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    std::fs::write(d.join("meta.json"), json!({"url": c.url, "fetched_at": secs}).to_string())
+}
+
+/// The cached list in `dir` for `url`, when `read` accepts it.
+fn from_cache<T>(dir: &Path, url: &str, read: impl Fn(&str) -> Option<T>) -> Option<T> {
+    read_cache(dir).filter(|c| c.url == url).and_then(|c| read(&c.body))
+}
+
+/// The `kind` list's last good copy without calling out.
+pub fn cached<T>(kind: &str, read: impl Fn(&str) -> Option<T>) -> Option<T> {
+    from_cache(&cache_dir(kind), &format!("{}/{kind}", base()?), read)
+}
+
+// ── fetch ───────────────────────────────────────────────────────────────────
+
+async fn get_text(url: &str) -> Result<String, String> {
+    let r = reqwest::Client::new().get(url).timeout(FETCH_TIMEOUT).send().await.map_err(|e| e.to_string())?;
+    if !r.status().is_success() {
+        return Err(format!("HTTP {}", r.status().as_u16()));
+    }
+    let bytes = r.bytes().await.map_err(|e| e.to_string())?;
+    if bytes.len() > MAX_BYTES {
+        return Err("too large".into());
+    }
+    String::from_utf8(bytes.to_vec()).map_err(|_| "not UTF-8".into())
+}
+
+/// The `kind` list as `read` makes it: fetched when the cache is older than
+/// 15 minutes (or now with `refresh`), else the cache; a fetch that fails or
+/// that `read` rejects falls back to the cache. `None` when there is neither.
+pub async fn load<T>(kind: &str, refresh: bool, read: impl Fn(&str) -> Option<T>) -> Option<(T, Source)> {
+    static LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+    let _g = LOCK.lock().await;
+    let url = format!("{}/{kind}", base()?);
+    let dir = cache_dir(kind);
+    let cached = read_cache(&dir).filter(|c| c.url == url);
+    let fresh = cached.as_ref().is_some_and(|c| c.fetched.elapsed().is_ok_and(|e| e < FRESH_FOR));
+    if fresh && !refresh {
+        if let Some(v) = cached.as_ref().and_then(|c| read(&c.body)) {
+            return Some((v, "cache"));
+        }
+    }
+    match get_text(&url).await {
+        Ok(body) => match read(&body) {
+            Some(v) => {
+                if let Err(e) = write_cache(&dir, &Cached { body, url, fetched: SystemTime::now() }) {
+                    tracing::warn!("marketplace_cache_write_failed kind={} error={}", kind, e);
+                }
+                return Some((v, "cloud"));
+            }
+            None => tracing::warn!("marketplace_unreadable kind={}", kind),
+        },
+        Err(e) => tracing::info!("marketplace_fetch_failed url={} error={}", url, e),
+    }
+    cached.as_ref().and_then(|c| read(&c.body)).map(|v| (v, "cache"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const URL: &str = "https://list.example/v1/connectors";
+
+    #[test]
+    fn a_cache_is_used_only_for_the_same_address_and_when_it_reads() {
+        let dir = tempfile::tempdir().unwrap();
+        let read = |s: &str| (!s.starts_with('{')).then(|| s.to_string());
+        assert_eq!(from_cache(dir.path(), URL, read), None, "no cache: no list, no panic");
+        write_cache(dir.path(), &Cached { body: "list".into(), url: URL.into(), fetched: SystemTime::now() }).unwrap();
+        assert_eq!(from_cache(dir.path(), URL, read).as_deref(), Some("list"));
+        assert_eq!(from_cache(dir.path(), "https://other.example/v1/connectors", read), None, "a cache of another list");
+        std::fs::write(dir.path().join("list.json"), "{broken").unwrap();
+        assert_eq!(from_cache(dir.path(), URL, read), None, "an unreadable cache is ignored");
+    }
+
+    #[test]
+    fn a_document_needs_version_one_and_its_kind() {
+        let doc = json!({"version": 1, "connectors": [{"id": "x"}]});
+        assert_eq!(items(&doc, "connectors").unwrap().len(), 1);
+        assert!(items(&doc, "plugins").is_err());
+        assert!(items(&json!({"version": 2, "connectors": []}), "connectors").is_err());
+    }
+}

@@ -25,7 +25,8 @@
  * re-read on `preview_agent_pages` and every minute), so a page stays
  * driveable while its session is not on screen, plus the ones this window
  * saw the agent open. With several windows, only the one holding a Web Lock
- * frames them, so one page polls a listener.
+ * frames them, so one page polls a listener; a window in front takes it
+ * from one out of sight (`keep-alive-lock`).
  */
 import { useEffect, useRef, useState } from 'react'
 import { apiBaseUrl } from '@/api/base-url'
@@ -37,6 +38,7 @@ import {
   usePreviewKeepAliveStore,
 } from '@/stores/usePreviewKeepAliveStore'
 import { agentFrameSize } from './devices'
+import { holdKeepAliveLock } from './keep-alive-lock'
 
 /** How often unused previews are dropped. */
 const EXPIRE_CHECK_MS = 30_000
@@ -90,29 +92,15 @@ function useServerAgentPages(active: boolean) {
 
 /**
  * True in the one window (per server) that frames hidden pages: it holds a
- * Web Lock until it closes, and a waiting window takes over then. Without
- * Web Locks every window frames them, as before.
+ * Web Lock until it closes, or until a window in front takes it while this
+ * one is out of sight. Without Web Locks every window frames them.
  */
 function useKeepAliveLock(active: boolean): boolean {
   const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined
   const [held, setHeld] = useState(!locks)
   useEffect(() => {
     if (!active || !locks) return
-    const controller = new AbortController()
-    let release: (() => void) | undefined
-    locks
-      .request(`oa-preview-keep-alive:${apiBaseUrl()}`, { signal: controller.signal }, () => {
-        setHeld(true)
-        return new Promise<void>((resolve) => {
-          release = resolve
-        })
-      })
-      .catch(() => {})
-    return () => {
-      controller.abort()
-      release?.()
-      setHeld(false)
-    }
+    return holdKeepAliveLock(`oa-preview-keep-alive:${apiBaseUrl()}`, { locks, storage: window.localStorage, doc: document, win: window }, setHeld)
   }, [active, locks])
   return held
 }

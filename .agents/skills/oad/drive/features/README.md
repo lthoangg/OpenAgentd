@@ -22,6 +22,7 @@ view; find code paths in the source when you need them.
 | [What a turn changed](turn-changes.md) | `turn-changes` | A shell command's and a script's file edits list under each reply with line counts and open their diff, also after a reload; the canvas button counts the uncommitted files, and the header line does not |
 | [Terminal](terminal.md) | `terminal` | A command typed in the panel's terminal runs in the session's workspace; on a phone, the key bar and the touch gestures |
 | [Switch tab](switch-tab.md) | `switch-tab` | ⌘T opens the palette on the canvas's open tabs only; typing filters them, a pick shows the tab and the canvas; nothing on a phone |
+| [Pin session](pin-session.md) | `pin-session` | ⌘K → Pin session / Unpin session for the session on show; it joins or leaves the sidebar's Pinned section; nothing on a phone |
 | [Script tool row](script.md) | `script` | A `script` call's nested tool calls run; its row shows the code, the calls and the result, and is the same after a reload |
 | [Script tool row](script.md) | `script-effects` | A file a script's nested `patch` changes lists in an open Changes tab with no reload, under one script row |
 | [Memory saves in the transcript](memory.md) | `memory` | A `memory` call's row says what it saved and how full the page is; Undo puts the page back on disk, Open page shows it in Settings → Memory with its room; the model made one call, no read |

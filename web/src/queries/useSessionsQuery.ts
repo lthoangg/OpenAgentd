@@ -164,7 +164,8 @@ export function useSetSessionPinnedMutation() {
   })
 }
 
-function findCachedSession(queryClient: ReturnType<typeof useQueryClient>, id: string): SessionResponse | null {
+/** The row of session ``id`` in any loaded session list, or ``null``. */
+export function findCachedSession(queryClient: ReturnType<typeof useQueryClient>, id: string): SessionResponse | null {
   for (const [, data] of queryClient.getQueriesData<SessionPages>({ queryKey: queryKeys.session.sessions.all() })) {
     if (!data || !Array.isArray(data.pages)) continue
     for (const page of data.pages) {

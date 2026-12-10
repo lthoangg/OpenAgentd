@@ -81,6 +81,7 @@ export const CHAT_VIEW_MODULES: Record<string, Factory> = {
   '@/components/AgentChatView/AgentChatPanels': () => ({ AgentChatPanels: () => null }),
   '@/components/AgentChatView/useAgentCommands': () => ({ useAgentCommands: () => [] }),
   '@/components/AgentChatView/usePaletteSwitchCommands': () => ({ usePaletteSwitchCommands: () => [] }),
+  '@/components/AgentChatView/usePalettePinCommand': () => ({ usePalettePinCommand: () => [] }),
 }
 
 /**

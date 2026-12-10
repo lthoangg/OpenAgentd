@@ -32,6 +32,7 @@ import { usePaletteServerCommands } from './usePaletteServerCommands'
 import { usePalettePluginCommands } from './usePalettePluginCommands'
 import { switchPagePath } from './paletteSwitchCommands'
 import { buildDockTabCommands, SWITCH_TAB_COMMAND_ID } from './paletteDockTabCommands'
+import { usePalettePinCommand } from './usePalettePinCommand'
 import { useDockTabListStore } from '../WorkspacePanel/dock-tab-list'
 
 export interface UseCommandPaletteArgs {
@@ -156,6 +157,7 @@ export function useCommandPalette({
   const switchCommands = usePaletteSwitchCommands({ workspace, sessionId: sessionIdState })
   const serverCommands = usePaletteServerCommands()
   const pluginCommands = usePalettePluginCommands({ workspace, sessionId: sessionIdState })
+  const pinCommand = usePalettePinCommand({ sessionId: sessionIdState, paletteOpen })
   // Switch tab… (⌘T): the canvas's open tabs; a pick shows the canvas too.
   // Read only while the palette is open, so switching tabs does not
   // re-render the shell.
@@ -170,8 +172,8 @@ export function useCommandPalette({
       })
     : []), [workspace, dockTabList, os, setWorkspacePanel])
   const paletteCommands = useMemo(
-    () => [...agentCommands, ...tabCommands, ...pluginCommands, ...switchCommands, ...serverCommands],
-    [agentCommands, tabCommands, pluginCommands, switchCommands, serverCommands],
+    () => [...agentCommands, ...pinCommand, ...tabCommands, ...pluginCommands, ...switchCommands, ...serverCommands],
+    [agentCommands, pinCommand, tabCommands, pluginCommands, switchCommands, serverCommands],
   )
 
   // ── Workspace file search (the palette's Files group, ⌘P's Find file) ──────

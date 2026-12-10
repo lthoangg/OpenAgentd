@@ -1,8 +1,9 @@
 // A plan review: submitting ends the agent's turn; comments on the plan go
 // to the chat box with Reply in chat and are sent as a normal message with a
-// Plan comments card, which sends the plan back; a resubmitted plan is
-// approved with Keep going, the approval shows as a one-line message, and it
-// tells the model to work through the plan's steps (no task board since v4.0.0).
+// Plan comments card, which sends the plan back; the resubmitted plan's row
+// opens what changed since the first revision; it is approved with Keep
+// going, the approval shows as a one-line message, and it tells the model
+// to work through the plan's steps (no task board since v4.0.0).
 // Feature notes: ../../features/plan-review.md
 
 export default async function planReview({ page, expect, step, newSessionInDemo, send, run, api, history, sessionId, modelRequests, phone }) {
@@ -160,9 +161,39 @@ export default async function planReview({ page, expect, step, newSessionInDemo,
     await expect(page.getByRole("region", { name: "Plan comments · 1 comment" })).toContainText(`Make it reversible ${run}`)
   })
 
-  await step("a resubmitted plan is approved with Keep going", async () => {
+  await step("the resubmitted plan's row counts what changed since the first and opens that diff", async () => {
     await send(`drive:plan ${planArgs("second")}`)
     await expect(review).toBeVisible()
+    const delta = page.getByLabel("Transcript").getByRole("button", { name: /^Show changes since revision 1: 1 line added, 1 removed/ })
+    await expect(delta).toHaveText("+1 −1 since rev 1")
+    await delta.click()
+    const canvas = page.getByRole("complementary", { name: "Canvas" })
+    await expect(canvas.getByText("Changes since")).toBeVisible()
+    // A phone's plan page slides in; the diff is read once it has settled at the left edge.
+    if (phone) await expect.poll(async () => (await canvas.getByText("Changes since").boundingBox())?.x ?? -1).toBeLessThan(40)
+    await expect(canvas.getByRole("button", { name: "Compare from revision" })).toContainText("rev 1")
+    await expect(canvas.getByText(/the endpoint ships \(second\)/)).toBeVisible()
+    await expect(canvas.getByText(/the endpoint ships \(first\)/)).toBeVisible()
+    // Approve stays with the diff.
+    await expect(canvas.getByRole("button", { name: "Approve", exact: true })).toBeVisible()
+  })
+
+  await step("Plan (a phone's Show plan) brings the plan back", async () => {
+    const canvas = page.getByRole("complementary", { name: "Canvas" })
+    if (phone) {
+      await canvas.getByRole("button", { name: "More plan actions" }).click()
+      await page.getByRole("menuitem", { name: "Show plan" }).click()
+    } else {
+      await canvas.getByRole("radio", { name: "Plan" }).click()
+    }
+    await expect(canvas.getByText(passage, { exact: true })).toBeVisible()
+    // A phone goes back to the chat, where the next step opens the plan again.
+    if (phone) await canvas.getByRole("button", { name: "Back to Chat", exact: true }).click()
+    const kept = await api("GET", `/agent/sessions/${sessionId()}/plan/revisions`)
+    expect(kept.revisions.map((r) => [r.revision, r.submitted])).toEqual([[1, true], [2, true]])
+  })
+
+  await step("a resubmitted plan is approved with Keep going", async () => {
     await openPlan()
     // Approve and keep going carries its turns, changed from its own ⌄ (on a
     // phone, Approve's ⌄ opens a sheet with both answers and the turns).

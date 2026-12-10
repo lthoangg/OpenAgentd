@@ -309,6 +309,22 @@ export interface SessionPlanResponse {
   plan: SessionPlan | null
 }
 
+/** One kept revision of the session plan: who made it and how it was reviewed. */
+export interface SessionPlanRevision {
+  revision: number
+  /** ``outside``: an edit made outside the app (an editor, git). */
+  author: 'agent' | 'user' | 'outside'
+  at: string
+  submitted: boolean
+  approved: boolean
+}
+
+/** ``current`` is ``null`` with no plan (or a server that keeps no revisions). */
+export interface SessionPlanRevisionsResponse {
+  current: number | null
+  revisions: SessionPlanRevision[]
+}
+
 export type SessionGoalStatus = 'active' | 'paused' | 'achieved' | 'cleared'
 
 /** Why a goal is paused (`session_goals.pause_reason`). */

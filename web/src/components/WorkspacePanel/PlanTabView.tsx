@@ -29,6 +29,10 @@
  * detail) sits collapsed under the body. It stays in the DOM, so selecting
  * text in it, comment highlights, and jumping to a comment all work; jumping
  * to a passage in a closed Appendix opens it first.
+ *
+ * Plan / Changes (toolbar; a phone's ⋯ menu) switches the body to a diff
+ * between two kept revisions (``PlanRevisionChanges``); the review footer
+ * stays, so a revision can be approved from what changed in it.
  */
 import { failureToast } from '@/lib/failure-toast'
 import { useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
@@ -40,6 +44,7 @@ import { Button, buttonVariants } from '@/components/ui/button'
 import { Chip } from '@/components/ui/chip'
 import { CopyButton } from '@/components/ui/copy-button'
 import { IconButton } from '@/components/ui/icon-button'
+import { SegmentedControl } from '@/components/ui/segmented-control'
 import { CanvasToolbar } from '@/components/ui/toolbar'
 import { useCopyFeedback } from '@/hooks/use-copy-feedback'
 import { ErrorDetails } from '@/components/ui/error-details'
@@ -71,6 +76,8 @@ import { PlanAnswerKeys } from '../PlanReview/PlanAnswerKeys'
 import { PlanApproveButtons, planApprovalKeysHint } from '../PlanReview/PlanApproveButtons'
 import { PlanCommentsSendFailed, PlanCommentsSentLine, usePlanCommentsPost } from '../PlanReview/PlanCommentsSend'
 import { PlanPhoneAnswers } from '../PlanReview/PlanPhoneAnswers'
+import { PlanRevisionChanges } from '../PlanReview/PlanRevisionChanges'
+import { closePlanChanges, showPlanChanges, usePlanChangesView } from '../PlanReview/plan-revisions'
 import { CommentButton, CommentComposer, CommentList, showPassage, useCommentHighlights, usePassageInView } from '../PlanReview/PlanComments'
 import { REVIEW_DECK_BUTTON_CLASS, ReviewDeck } from '../PlanReview/ReviewPill'
 import { readAppendixOpen, splitPlanAppendix, writeAppendixOpen } from '../PlanReview/plan-appendix'
@@ -197,6 +204,8 @@ export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPr
   const draft = editorDraft(planEditor)
   const saveError = editorError(planEditor)
   const saving = planEditor.kind === 'saving'
+  // Plan or Changes, kept per session so a transcript row can open a diff.
+  const changesRange = usePlanChangesView((s) => (sessionId ? s.bySession[sessionId] : undefined))
 
   // Comments and overall feedback belong to one review; they survive the tab
   // unmounting (see ``usePlanReviewDraft``), the transcript card edits the
@@ -325,6 +334,13 @@ export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPr
   // A server without plan revisions (v2) has no edit route.
   const canEdit = plan.revision !== undefined && Boolean(sessionId)
   const unsavedEdits = hasUnsavedEdits(planEditor, plan.content)
+  const canDiff = Boolean(sessionId) && (plan.revision ?? 0) > 1
+  const diffing = canDiff && changesRange !== undefined && !editing
+  const setDiffing = (on: boolean) => {
+    if (!sessionId) return
+    if (on) showPlanChanges(sessionId)
+    else closePlanChanges(sessionId)
+  }
   const { comments, overall } = reviewDraft
   const pendingComment = composer?.text.trim() ? [{ quote: composer.quote, text: composer.text }] : []
   const unsentHere = comments.length + pendingComment.length
@@ -501,6 +517,9 @@ export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPr
         canRunAsGoal && (
           <DropdownItem key="goal" disabled={startGoal.isPending} onSelect={runAsGoal}>Run as goal</DropdownItem>
         ),
+        canDiff && !editing && (
+          <DropdownItem key="changes" onSelect={() => setDiffing(!diffing)}>{diffing ? 'Show plan' : 'Show changes'}</DropdownItem>
+        ),
         canEdit && !editing && <DropdownItem key="edit" onSelect={startEditing}>Edit plan</DropdownItem>,
         plan.workspace_path && onOpenFile && (
           <DropdownItem key="open" onSelect={() => onOpenFile(plan.workspace_path as string)}>Open file</DropdownItem>
@@ -539,6 +558,15 @@ export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPr
         >
           {formatCompactRelative(plan.updated_at)}
         </span>
+        {canDiff && !editing && !mobile && (
+          <SegmentedControl
+            label="Show"
+            size="sm"
+            value={diffing ? 'changes' : 'plan'}
+            onChange={(v) => setDiffing(v === 'changes')}
+            options={[{ value: 'plan', label: 'Plan' }, { value: 'changes', label: 'Changes' }]}
+          />
+        )}
         <span className="min-w-0 flex-1" aria-hidden="true" />
         {canRunAsGoal && !mobile && (
           <Tooltip>
@@ -598,6 +626,15 @@ export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPr
               Save
             </Button>
           </div>
+        </div>
+      ) : diffing && sessionId && plan.revision !== undefined ? (
+        <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain touch-pan-y">
+          <PlanRevisionChanges
+            sessionId={sessionId}
+            plan={{ ...plan, revision: plan.revision }}
+            range={changesRange ?? { from: null, to: null }}
+            onRange={(range) => showPlanChanges(sessionId, range)}
+          />
         </div>
       ) : (
         <div ref={rememberScroll} className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain touch-pan-y">

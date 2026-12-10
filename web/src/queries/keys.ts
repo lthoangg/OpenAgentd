@@ -133,6 +133,10 @@ export const queryKeys = {
     list: () => ['scheduler', 'list'] as const,
   },
   plan: (sessionId: string) => ['plan', sessionId] as const,
+  /** The kept revisions while the plan is at ``current``: a new revision is a new list. */
+  planRevisions: (sessionId: string, current: number) => ['plan-revisions', sessionId, current] as const,
+  /** One revision's text, which never changes once written. */
+  planRevision: (sessionId: string, revision: number) => ['plan-revision', sessionId, revision] as const,
   /** A session's newest goal (``session_goal`` events write it in place). */
   goal: (sessionId: string) => ['goal', sessionId] as const,
   /** Every session's goal: the prefix a resync refetches. */

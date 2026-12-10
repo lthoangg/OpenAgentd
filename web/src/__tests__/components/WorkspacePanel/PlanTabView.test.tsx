@@ -25,6 +25,7 @@ import type { PlanCommentsHandoff } from '@/components/PlanReview/plan-comments-
 import { usePlanCommentsInChat } from '@/components/PlanReview/plan-comments-in-chat'
 import { resetPlanDecisionChoice } from '@/components/PlanReview/usePlanDecision'
 import { resetPlanSurface, usePlanSurface } from '@/components/PlanReview/plan-surface'
+import { usePlanChangesView } from '@/components/PlanReview/plan-revisions'
 import { _resetKeyboardForTests } from '@/lib/keyboard/dispatcher'
 import { useAgentStore } from '@/stores/useAgentStore'
 import { useToastStore } from '@/stores/useToastStore'
@@ -67,6 +68,7 @@ beforeEach(() => {
   clearQuestionDrafts()
   clearPlanReviewDrafts()
   resetPlanDecisionChoice()
+  usePlanChangesView.setState({ bySession: {} })
   usePlanCommentsInChat.setState({ block: null })
   useToastStore.setState({ toasts: [] })
   useAgentStore.setState({ sessionId: 's-1', questionCard: questionCardOf(null), resolvedQuestions: {}, markTurnResuming, sessionRun: runOf(false) })
@@ -75,6 +77,10 @@ beforeEach(() => {
     const url = String(input)
     const method = init?.method ?? 'GET'
     calls.push({ url, method, body: init?.body ? JSON.parse(String(init.body)) : null })
+    if (url.endsWith('/plan/revisions')) {
+      return new Response(JSON.stringify({ current: 2, revisions: [{ revision: 1, author: 'agent', at: PLAN.updated_at, submitted: true, approved: false }, { revision: 2, author: 'agent', at: PLAN.updated_at, submitted: true, approved: false }] }))
+    }
+    if (url.endsWith('/plan/revisions/1')) return new Response(JSON.stringify({ revision: 1, content: '# Ship it\n\n1. Write the migration' }))
     if (url.includes('/plan/approve')) return new Response(JSON.stringify({ status: 'accepted', message_id: 'm-1' }), { status: 202 })
     if (url.includes('/settings/goals')) return new Response(JSON.stringify(goalSettings))
     if (method === 'POST' && url.endsWith('/goal')) return new Response(JSON.stringify(STARTED_GOAL), { status: 201 })
@@ -721,5 +727,18 @@ describe('PlanTabView — a plan call in progress', () => {
     setPlanCall('{"action":"write","content":"# First\\n\\n1. Look aro')
     renderTab({ plan: null })
     expect(screen.getByText('No plan yet')).toBeTruthy()
+  })
+})
+
+describe('PlanTabView — Changes', () => {
+  it('switches to what changed since the last review and back, keeping Approve', async () => {
+    renderTab()
+    fireEvent.click(screen.getByRole('radio', { name: 'Changes' }))
+    await waitFor(() => expect(screen.getByLabelText('1 line added, 0 removed')).toBeTruthy())
+    expect(screen.getByText('Changes since')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Approve' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('radio', { name: 'Plan' }))
+    expect(screen.queryByText('Changes since')).toBeNull()
+    expect(screen.getByText('Wire the endpoint')).toBeTruthy()
   })
 })

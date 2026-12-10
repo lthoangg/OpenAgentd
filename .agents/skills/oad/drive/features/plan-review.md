@@ -43,6 +43,14 @@ comments on it and replies in the chat, which sends it back.
   verifying each step before the next, and the transcript draws it as one
   line: "✓ Approved · plan revision N" (plus "· keep going"). There is no
   task board, Tasks button or Tasks view (removed in v4.0.0).
+- **Plan / Changes** in the Plan tab's toolbar (a phone's ⋯: **Show
+  changes** / **Show plan**) shows a line diff between two kept revisions:
+  "Changes since rev X to rev Y", two pickers (**Compare from revision**,
+  **Compare to revision**) and "+a −b". It opens on the last revision the
+  user reviewed (submitted or approved), else the one before. Approve stays.
+  A plan from before revisions were kept says "Earlier revisions weren't
+  kept." A submitted plan's transcript row reads "+a −b since rev X", which
+  opens that diff.
 
 ## How to get to it (user POV)
 
@@ -64,7 +72,8 @@ comments on it and replies in the chat, which sends it back.
   with a regex.
 - Cross-checks: the stored user message (`/agent/<id>/history`, with
   `extra.plan_decision`), `/agent/sessions/<id>/plan` (`review`), the last
-  model request (`modelRequests()`) and `/agent/sessions/<id>/goal`.
+  model request (`modelRequests()`), `/agent/sessions/<id>/goal` and
+  `/agent/sessions/<id>/plan/revisions`.
 
 ## Gotchas
 

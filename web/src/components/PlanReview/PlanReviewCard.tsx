@@ -31,6 +31,7 @@ import { isRunLive } from '@/stores/useAgentStore/run-state'
 import { submittedPlanRevision } from '@/utils/tool-names'
 import { parsePlanReview } from './plan-comments'
 import { planShownPlace, usePlanSurface } from './plan-surface'
+import { PlanRevisionDelta } from './PlanRevisionDelta'
 
 /** Mirrors the pending-question placeholder older versions wrote as the result. */
 const PLACEHOLDER_PREFIX = 'Waiting for the user to answer'
@@ -214,11 +215,17 @@ export function PlanReviewCard({
   const summary = parseSummary(args)
   const comments = commentCount(state)
   const canOpen = state.kind !== 'submitting' && state.kind !== 'not_submitted' && state.kind !== 'merged' && state.kind !== 'failed'
+  const plan = data?.plan
+  // How much this revision changed since the last one reviewed, opening that diff.
+  const delta = (dot: boolean) => canOpen && sessionId && plan?.revision !== undefined && revision !== null && (
+    <PlanRevisionDelta sessionId={sessionId} plan={{ ...plan, revision: plan.revision }} revision={revision} dot={dot} />
+  )
 
   const title = (
     <div className="flex items-center gap-1.5 text-xs text-(--color-text-muted)">
       Plan review
       {revision !== null && <span className="font-mono tabular-nums">rev {revision}</span>}
+      {delta(true)}
     </div>
   )
   const openPlan = canOpen && (
@@ -235,6 +242,7 @@ export function PlanReviewCard({
       <div data-question-waiting="" className={cn('tool-row-enter my-2', TRANSCRIPT_CARD)}>
         <div className="flex min-h-9 items-center gap-3 py-1 pr-1.5 pl-3">
           <span className="min-w-0 flex-1 truncate text-xs text-(--accent-orange-text)">{stateLabel(state, revision)}</span>
+          {delta(false)}
           {!shownElsewhere && openPlan}
         </div>
       </div>

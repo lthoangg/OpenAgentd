@@ -1,9 +1,9 @@
 // Run a command in the terminal of a session's workspace; on a phone, drive
-// the key bar and the touch gestures.
+// the key bar, the drag that scrolls and the hold that selects.
 // Feature notes: ../../features/terminal.md
 import { existsSync } from "node:fs"
 
-export default async function terminal({ page, expect, step, seedSession, open, openInReviewPanel, run, demo, phone, hold }) {
+export default async function terminal({ page, expect, step, seedSession, open, openInReviewPanel, run, demo, phone }) {
   const id = await seedSession(`Terminal session ${run}`)
   const marker = `terminal-${run}-${Date.now()}.txt`
 
@@ -138,10 +138,28 @@ export default async function terminal({ page, expect, step, seedSession, open, 
     await cdp.detach()
   }
 
-  await step("keyboard down: the keys that answer a prompt", async () => {
-    await expect(keys.getByRole("button", { name: "Enter" })).toBeVisible()
-    await expect(keys.getByRole("button", { name: "Show keyboard" })).toBeVisible()
-    await expect(keys.getByRole("button", { name: "Ctrl", exact: true })).toHaveCount(0)
+  const KEYS = ["Esc", "Tab", "Shift+Tab", "Ctrl", "Send Ctrl+C (interrupt)", "Arrow left", "Arrow up", "Arrow down", "Arrow right", "Enter"]
+  const keyNames = () => keys.getByRole("button").evaluateAll((els) => els.map((el) => el.getAttribute("aria-label") ?? el.textContent))
+  /** The centre of a column's cell on the screen row whose text is exactly ``text``. */
+  async function cellOf(text, col) {
+    const b = await box()
+    // xterm draws one div per screen row; the row is found by its text.
+    const lines = await rows.locator(":scope > div").evaluateAll((els) => els.map((el) => el.textContent.trim()))
+    const row = lines.findLastIndex((line) => line === text)
+    expect(row).toBeGreaterThanOrEqual(0)
+    const cellH = b.height / lines.length
+    const cellW = await rows.locator(":scope > div").nth(row).evaluate((el) => {
+      const r = document.createRange()
+      r.selectNodeContents(el)
+      return r.getBoundingClientRect().width / Math.max(1, el.textContent.length)
+    })
+    return [b.x + (col + 0.5) * cellW, b.y + (row + 0.5) * cellH]
+  }
+  const selectionBar = page.getByRole("toolbar", { name: "Selection" })
+
+  await step("one key bar of 11 keys, the same with the keyboard down", async () => {
+    await expect.poll(keyNames).toEqual(["Show keyboard", ...KEYS])
+    expect(await keys.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(false)
   })
 
   await step("↑ then Enter from the bar runs the last command again", async () => {
@@ -149,33 +167,6 @@ export default async function terminal({ page, expect, step, seedSession, open, 
     await keys.getByRole("button", { name: "Arrow up" }).click()
     await keys.getByRole("button", { name: "Enter" }).click()
     await expect.poll(() => count("drive-42")).toBeGreaterThan(before)
-  })
-
-  await step("a double tap sends Tab, which completes a file name", async () => {
-    await panel.getByRole("textbox", { name: "Terminal input" }).focus()
-    await page.keyboard.type("cat READ")
-    const b = await box()
-    const at = [b.x + b.width / 2, b.y + b.height / 2]
-    await fingers([[[at]], [[], 80], [[at]], [[]]])
-    await expect(rows).toContainText("cat README.md")
-    await keys.getByRole("button", { name: "Send Ctrl+C (interrupt)" }).click()
-  })
-
-  await step("hold, then drag up: the arrow key brings back the last command", async () => {
-    await panel.getByRole("textbox", { name: "Terminal input" }).focus()
-    await page.keyboard.type(`echo hold-${run}`)
-    await page.keyboard.press("Enter")
-    await expect(rows).toContainText(`hold-${run}\n`)
-    const b = await box()
-    const x = b.x + b.width / 2
-    const y = b.y + b.height / 2
-    // A short drag, lifted before the slowest repeat (300 ms): one arrow up.
-    await fingers([[[[x, y]], 700], [[[x, y - 20]], 150], [[]]])
-    // The line after the last prompt (wrapped over several rows).
-    await expect.poll(async () => (await rowsText()).split("% ").at(-1).replace(/\n/g, "")).toContain(`echo hold-${run}`)
-    // The hold's release opened no menu.
-    await expect(page.getByRole("dialog", { name: "Terminal" })).toHaveCount(0)
-    await keys.getByRole("button", { name: "Send Ctrl+C (interrupt)" }).click()
   })
 
   await step("a drag down scrolls back through the output", async () => {
@@ -192,45 +183,72 @@ export default async function terminal({ page, expect, step, seedSession, open, 
     await expect(rows).not.toContainText("299")
   })
 
-  await step("a pinch makes the text bigger, and More resets it", async () => {
-    const fontSize = () => rows.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))
-    const before = await fontSize()
+  await step("hold a word: it is selected, with handles and a bar over it", async () => {
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"])
+    await panel.getByRole("textbox", { name: "Terminal input" }).focus()
+    await page.keyboard.press("Control+l")
+    await page.keyboard.type(`echo word-$((40+2))-${run}`)
+    await page.keyboard.press("Enter")
+    await expect(rows).toContainText(`word-42-${run}\n`)
+    await panel.getByRole("textbox", { name: "Terminal input" }).blur()
+    const pt = await cellOf(`word-42-${run}`, 3)
+    await fingers([[[pt], 800], [[]]])
+    await expect(selectionBar.getByRole("button")).toHaveText(["Copy", "Paste", "Add to chat", ""])
+  })
+
+  await step("Copy copies exactly the word, and the bar goes", async () => {
+    await selectionBar.getByRole("button", { name: "Copy" }).click()
+    await expect(selectionBar).toHaveCount(0)
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`word-42-${run}`)
+  })
+
+  await step("hold, then drag to the next line: the selection spans both", async () => {
+    await panel.getByRole("textbox", { name: "Terminal input" }).focus()
+    await page.keyboard.type(`printf 'one-%s-${run}\\ntwo-%s-${run}\\n' 1 2`)
+    await page.keyboard.press("Enter")
+    await expect(rows).toContainText(`two-2-${run}\n`)
+    await panel.getByRole("textbox", { name: "Terminal input" }).blur()
+    const from = await cellOf(`one-1-${run}`, 0)
+    const to = await cellOf(`two-2-${run}`, `two-2-${run}`.length - 1)
+    await fingers([[[from], 800], [[[from[0], from[1] + 6]], 50], [[to], 100], [[]]])
+    await expect(page.getByTestId("selection-handle-end")).toBeVisible()
+  })
+
+  await step("Add to chat puts exactly those two lines in the composer", async () => {
+    await selectionBar.getByRole("button", { name: "Add to chat" }).click()
+    await expect(selectionBar).toHaveCount(0)
+    const composer = page.getByRole("textbox", { name: "Message input" })
+    await expect.poll(() => composer.inputValue()).toContain(`one-1-${run}\ntwo-2-${run}`)
+    expect(await composer.inputValue()).not.toContain("printf")
+    await composer.fill("")
+  })
+
+  await step("hold on blank space: Paste and Select all; ⋯ opens the rest", async () => {
     const b = await box()
-    const cx = b.x + b.width / 2
-    const cy = b.y + b.height / 2
-    const frames = []
-    for (let r = 40; r <= 80; r += 5) frames.push([[[cx - r, cy], [cx + r, cy]], 16])
-    frames.push([[]])
-    await fingers(frames)
-    await expect.poll(fontSize).toBeGreaterThan(before)
-    await keys.getByRole("button", { name: "More keys" }).click()
-    await page.getByRole("button", { name: "Reset" }).click()
-    await expect.poll(fontSize).toBe(before)
-    await expect(page.getByRole("dialog", { name: "More keys" })).toHaveCount(0)
+    await fingers([[[[b.x + b.width - 20, b.y + b.height - 20]], 800], [[]]])
+    await expect(selectionBar.getByRole("button")).toHaveText(["Paste", "Select all", ""])
+    await selectionBar.getByRole("button", { name: "More actions" }).click()
+    const sheet = page.getByRole("dialog", { name: "Terminal" })
+    await expect(sheet.getByRole("button")).toHaveText(["Select all", "Find", "Type in a line field", "Clear"])
   })
 
-  await step("a long press opens the terminal menu: four rows", async () => {
-    await hold(panel.locator(".xterm-screen"))
-    const menu = page.getByRole("dialog", { name: "Terminal" })
-    await expect(menu.getByRole("button")).toHaveText(["Select text", "Paste", "Find", "Clear"])
+  await step("the sheet closes", async () => {
+    const sheet = page.getByRole("dialog", { name: "Terminal" })
     await page.keyboard.press("Escape")
-    await expect(menu).toHaveCount(0)
+    await expect(sheet).toHaveCount(0)
   })
 
-  await step("keyboard up: the typing keys, in one row", async () => {
+  await step("keyboard up: the same row, its first key now hides the keyboard", async () => {
     await panel.getByRole("textbox", { name: "Terminal input" }).focus()
     // The soft keyboard takes the bottom of the screen: the visible viewport shrinks.
     await page.setViewportSize({ width: size.width, height: size.height - 300 })
-    await expect(keys.getByRole("button", { name: "Ctrl", exact: true })).toBeVisible()
-    await expect(keys.getByRole("button", { name: "Arrow right" })).toBeVisible()
-    await expect(keys.getByRole("button", { name: "More keys" })).toBeVisible()
-    const scrolls = await keys.evaluate((el) => el.scrollWidth > el.clientWidth)
-    expect(scrolls).toBe(false)
+    await expect.poll(keyNames).toEqual(["Hide keyboard", ...KEYS])
+    expect(await keys.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(false)
   })
 
-  await step("keyboard down again: the reading keys come back", async () => {
+  await step("keyboard down again", async () => {
     await page.setViewportSize(size)
-    await expect(keys.getByRole("button", { name: "Enter" })).toBeVisible()
+    await expect(keys.getByRole("button", { name: "Show keyboard" })).toBeVisible()
   })
 
   await reloadDuringFullScreenProgram()

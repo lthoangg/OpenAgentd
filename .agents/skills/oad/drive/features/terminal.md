@@ -12,12 +12,13 @@ A shell in the session's workspace, inside the canvas.
 - On desktop: focus. A new terminal opened from the palette while the chat
   has focus takes the keys at once (no click into it). Typing in the chat
   while the shell exits and reconnects keeps the keys in the chat.
-- On a phone: the key bar under the terminal, in two layouts (keyboard down:
-  Show keyboard, Esc, Tab, ^C, ↑, ↓, Enter, More; keyboard up: Line, Esc,
-  Tab, Ctrl, ^C, the arrows, More).
-- On a phone: the gestures on the terminal (drag scrolls, hold then drag
-  sends arrows, double tap sends Tab, pinch sizes the text, long press opens
-  the four-row menu).
+- On a phone: one key bar under the terminal, the same 11 keys with the
+  keyboard up or down (the keyboard key, Esc, Tab, ⇧Tab, Ctrl, ^C, the four
+  arrows, Enter).
+- On a phone: three gestures on the terminal. A drag scrolls; a hold selects
+  the word under the finger, a drag before lifting widens it, and a bar over
+  it offers Copy, Paste, Add to chat and ⋯ (a hold on blank space: Paste,
+  Select all, ⋯). ⋯ opens Select all, Find, Type in a line field and Clear.
 
 ## How to get to it (user POV)
 
@@ -45,11 +46,14 @@ A shell in the session's workspace, inside the canvas.
 - Headless Chromium does not paint xterm's WebGL canvas. The harness turns
   WebGL off so xterm uses its DOM renderer; a WebGL-only fault would not show.
 - The workspace's shell outlives a run, with its history and its prompt
-  line: a step that needs one arrow up runs its own command first and
-  drags only past the tolerance, lifting before the slowest repeat.
+  line: a step that needs one arrow up runs its own command first.
+- A hold finds its cell from the line's text in `.xterm-rows` (the row whose
+  text is exactly the printed value), so each step prints a value of its own.
+  Copy is read back with `navigator.clipboard.readText()` after granting the
+  clipboard permissions.
 - Wait for a closing sheet to leave before the next touch on the terminal:
   its scrim takes the touch while it slides away.
-- The command line field is not driven.
+- The command line field is not driven (only its ⋯ row is checked).
 - Open Terminal from the palette, not the launcher, to test focus: Chromium
   focuses a clicked button, but macOS WebKit does not, so there the chat
   keeps focus. The palette hands focus back to the chat as it closes, which

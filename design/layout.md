@@ -193,17 +193,16 @@ dock. Phones keep their navigation stack ([`phone.md`](phone.md)).
   terminal glyph): it runs the block in the last shell at its prompt, or a
   new one, never a busy one, and shows that tab. Keys (`Mod+W`, `Mod+1–9`,
   `Ctrl+Tab`, `Mod+Shift+[`/`]`) act on the strip.
-- **The terminal surface has one menu.** Right-click with a pointer and a
-  long press on touch open it (`terminal-menu.ts`): the context menu with
-  keys and every row, the phone action sheet with only what touch can use
-  (Select Text, Paste, Find, Clear). xterm selects only with a mouse, so
-  **Select Text** shows the output as plain text for the system's own
-  selection, with Copy and Add to chat. The surface owns its touches
-  (`use-terminal-touch.ts`): drag scrolls, hold then drag sends arrows,
-  double tap sends Tab, pinch sets the terminal's text size. The touch key
-  bar never scrolls: every key fits a 390pt phone, with the soft keyboard
-  up (Line, Esc, Tab, Ctrl, ^C, arrows, More) and down (Show keyboard, Esc,
-  Tab, ^C, ↑, ↓, Enter, More); More holds only keys the phone keyboard
-  lacks or hides. It shows on a phone, and on a tablet while the soft
-  keyboard is up for the terminal. Terminal text follows Text size unless
-  a pinch set its own.
+- **The terminal surface has one menu.** Right-click with a pointer opens
+  it (`terminal-menu.ts`) with every row and its keys. On touch a hold
+  selects the word under the finger in place (xterm's own selection, so
+  copy runs the desktop's code); a drag before lifting, or either handle
+  after, widens it. A bar over the selection offers Copy, Paste, Add to
+  chat and ⋯ (on blank space: Paste, Select all, ⋯); ⋯ opens Select all,
+  Find, the line field switch and Clear as a sheet. The surface owns its
+  touches (`use-terminal-touch.ts`): tap types, drag scrolls, hold selects;
+  two fingers do nothing. The touch key bar is one row that never changes
+  or scrolls: the keyboard key, Esc, Tab, ⇧Tab, Ctrl, ^C, the arrows and
+  Enter fit a 390pt phone with the soft keyboard up or down. It shows on a
+  phone, and on a tablet while the soft keyboard is up for the terminal.
+  Terminal text follows Text size.

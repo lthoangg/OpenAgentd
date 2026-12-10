@@ -13,7 +13,8 @@
  * how long the turn has run, then the step taking output (or the counts so
  * far). The word says it on its own: no dot beside it, and no text blinks.
  * "Working" is in sans; the step stays in mono, as a tool row names it. A
- * turn waiting on the user is not working, so its row shows the counts.
+ * turn waiting on the user is not working, so its row shows the counts;
+ * one whose step waits for the user's approval reads "Waiting for approval".
  * A compaction divider ends the row before it, which then shows its counts;
  * the steps after the divider get a row of their own.
  *
@@ -29,6 +30,7 @@ import { cn } from '@/lib/utils'
 import { Collapsible } from '@/components/ui/collapsible'
 import { PINNED_HEADER, useStickyFold } from '@/hooks/useStickyFold'
 import { foldWasOpen, useTranscriptFoldStore } from '@/stores/useTranscriptFoldStore'
+import { useApprovalStore } from '@/stores/useApprovalStore'
 import { subscribeLiveClock } from '../ToolCall'
 import { getToolDisplay } from '../ToolCall/display'
 import { isAgentReport } from '@/utils/turns'
@@ -101,6 +103,8 @@ export function WorkSummaryRow({ foldKey, blocks, live, startedAt, currentStep, 
   const elapsed = live && !isPhone && startedAt !== undefined && Number.isFinite(startedAt) ? formatElapsed(now - startedAt) : null
   // Memoized so the clock's tick does not re-parse the step's arguments.
   const doing = useMemo(() => (currentStep ? stepLabel(currentStep) : detail), [currentStep, detail])
+  // A step of this turn waits on an approval card: the turn is not working.
+  const awaitingApproval = useApprovalStore((s) => live && Object.values(s.open).some((card) => blocks.some((b) => b.toolCallId === card.toolCallId)))
 
   return (
     <div className="my-2 min-w-0">
@@ -123,7 +127,9 @@ export function WorkSummaryRow({ foldKey, blocks, live, startedAt, currentStep, 
           />
           {live ? (
             <>
-              <span className="shrink-0 font-sans font-semibold text-(--color-text)">Working</span>
+              {awaitingApproval
+                ? <span className="shrink-0 font-sans font-semibold text-(--accent-orange-text)">Waiting for approval</span>
+                : <span className="shrink-0 font-sans font-semibold text-(--color-text)">Working</span>}
               {elapsed && <span className="shrink-0 text-(--color-text-muted)">{` · ${elapsed}`}</span>}
               {doing && <span className="min-w-0 truncate">{` · ${doing}`}</span>}
             </>

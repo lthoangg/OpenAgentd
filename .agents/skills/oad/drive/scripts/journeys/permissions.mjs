@@ -93,7 +93,7 @@ export default {
       await expect(card.getByText(`Allow ${plugin} / send_email?`)).toBeVisible()
       await expect(card.getByText("Why: your rule mcp: */*: ask")).toBeVisible()
       await expect(card.getByRole("button", { name: "Always allow" })).toBeVisible()
-      await expect(transcript.getByText("Waiting for approval")).toBeVisible()
+      await expect(transcript.getByText("Waiting for approval").first()).toBeVisible()
       expect((await api("GET", `/agent/${sessionId()}/approval`)).approval.tool).toBe("mcp")
     })
 

@@ -16,6 +16,8 @@ import {
   workspaceFileListQueryOptions,
 } from '@/queries/workspace-files'
 import { useIsMobile } from '@/hooks/use-mobile'
+import { usePlatform } from '@/hooks/use-platform'
+import { APP_SHORTCUTS, shortcutLabel } from '@/lib/app-shortcuts'
 import { appShortcut, useShortcuts } from '@/lib/keyboard/hooks'
 import { APP_EVENTS, dispatchAppEvent } from '@/lib/app-events'
 import { useFileRevealStore } from '@/stores/useFileRevealStore'
@@ -29,6 +31,8 @@ import { usePaletteSwitchCommands } from './usePaletteSwitchCommands'
 import { usePaletteServerCommands } from './usePaletteServerCommands'
 import { usePalettePluginCommands } from './usePalettePluginCommands'
 import { switchPagePath } from './paletteSwitchCommands'
+import { buildDockTabCommands, SWITCH_TAB_COMMAND_ID } from './paletteDockTabCommands'
+import { useDockTabListStore } from '../WorkspacePanel/dock-tab-list'
 
 export interface UseCommandPaletteArgs {
   workspace: string | null
@@ -111,6 +115,7 @@ export function useCommandPalette({
   setWorkspacePanel,
 }: UseCommandPaletteArgs): UseCommandPaletteResult {
   const isMobile = useIsMobile()
+  const { os } = usePlatform()
 
   // ⌘⇧D — maximize the review dock over the chat (Zed's panel zoom). Opens
   // the dock first when it is closed. Mobile docks are already full-screen.
@@ -151,9 +156,22 @@ export function useCommandPalette({
   const switchCommands = usePaletteSwitchCommands({ workspace, sessionId: sessionIdState })
   const serverCommands = usePaletteServerCommands()
   const pluginCommands = usePalettePluginCommands({ workspace, sessionId: sessionIdState })
+  // Switch tab… (⌘T): the canvas's open tabs; a pick shows the canvas too.
+  // Read only while the palette is open, so switching tabs does not
+  // re-render the shell.
+  const dockTabList = useDockTabListStore((s) => (paletteOpen ? s.list : null))
+  const tabCommands = useMemo(() => (workspace
+    ? buildDockTabCommands(dockTabList, {
+        shortcut: shortcutLabel(APP_SHORTCUTS.switchTab, os),
+        pick: (id) => {
+          useDockTabListStore.getState().list?.activate(id)
+          setWorkspacePanel((prev) => prev ?? 'files')
+        },
+      })
+    : []), [workspace, dockTabList, os, setWorkspacePanel])
   const paletteCommands = useMemo(
-    () => [...agentCommands, ...pluginCommands, ...switchCommands, ...serverCommands],
-    [agentCommands, pluginCommands, switchCommands, serverCommands],
+    () => [...agentCommands, ...tabCommands, ...pluginCommands, ...switchCommands, ...serverCommands],
+    [agentCommands, tabCommands, pluginCommands, switchCommands, serverCommands],
   )
 
   // ── Workspace file search (the palette's Files group, ⌘P's Find file) ──────
@@ -200,6 +218,7 @@ export function useCommandPalette({
     appShortcut('commandPalette', () => { handleTogglePalette() }, { enabled: !isMobile }),
     appShortcut('switchWorkspace', () => { useUIStore.getState().openPaletteAt(switchPagePath(switchCommands, 'workspaces')) }, { enabled: !isMobile }),
     appShortcut('workspaceSessions', () => { useUIStore.getState().openPaletteAt(switchPagePath(switchCommands, 'sessions')) }, { enabled: !isMobile }),
+    appShortcut('switchTab', () => { useUIStore.getState().openPaletteAt([SWITCH_TAB_COMMAND_ID]) }, { enabled: !isMobile && Boolean(workspace) }),
     appShortcut('sidebar', () => { handleSidebarToggle() }),
     appShortcut('searchSessions', () => { dispatchAppEvent(APP_EVENTS.searchSessions) }, { enabled: !isMobile }),
     appShortcut('focusChat', () => {

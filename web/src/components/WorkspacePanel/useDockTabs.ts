@@ -23,6 +23,7 @@ import { pluginPanelHandledKey, usePluginPanelStore } from '@/stores/usePluginPa
 import { commandTabHandledKey, useCommandTabStore } from '@/stores/useCommandTabStore'
 
 import type { ChangedFileInfo } from './diff-helpers'
+import { useDockTabListStore } from './dock-tab-list'
 import {
   type AttachmentTabRequest,
   commandTab,
@@ -490,6 +491,12 @@ export function useDockTabs({
   }, [onFileSelect, visibleTabs])
   const keep = useCallback((id: string) => setState((current) => keepTab(current, id)), [])
   const moveWithin = useCallback((id: string, toIndex: number) => setState((current) => moveWithinStrip(current, id, toIndex)), [])
+
+  // The palette's Switch tab… (⌘T) lists these (``dock-tab-list``).
+  useEffect(() => {
+    useDockTabListStore.setState({ list: { tabs: visibleTabs, activeId: activeTabId, activate } })
+  }, [visibleTabs, activeTabId, activate])
+  useEffect(() => () => useDockTabListStore.setState({ list: null }), [])
 
   // ⌘1–⌘8 pick a tab by position, ⌘9 the last one
   // (browsers, editors); ⌃Tab / ⌃⇧Tab step through them, and so does the

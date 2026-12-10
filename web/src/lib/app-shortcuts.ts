@@ -41,6 +41,9 @@ export const APP_SHORTCUTS = {
   // workspace's sessions inside it.
   switchWorkspace: { key: 'L', switcher: true },
   workspaceSessions: { key: 'L', shift: true, switcher: true },
+  // The palette opened on Switch tab…: the canvas's open tabs only. Browsers
+  // keep ⌘T for their own tabs; it works in the desktop app.
+  switchTab: { key: 'T', switcher: true },
   sidebar: { key: 'B' },
   // Search session titles in the sidebar (shown first if it was hidden).
   searchSessions: { key: 'F', shift: true },

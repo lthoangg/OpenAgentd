@@ -53,6 +53,8 @@ export interface CommandPage {
   commands: Command[]
   /** Its rows are still loading: the list ends in a "Loading…" row instead of looking complete. */
   loading?: boolean
+  /** What an empty page says before anything is typed; "Nothing here yet" without it. */
+  empty?: string
 }
 
 export interface Command {
@@ -604,7 +606,7 @@ export function CommandPalette({
   const activeOpensPage = activeRow?.type === 'cmd' && Boolean(activeRow.cmd.page)
   const searchesFiles = hasFiles && (mode === 'files' || mode === 'all')
   const emptyKind = page ? 'results' : mode === 'files' ? 'files' : mode === 'commands' || (!hasFiles && !hasSessions) ? 'commands' : 'results'
-  const emptyLabel = !query.trim() && page ? 'Nothing here yet' : `No ${emptyKind} match "${query}"`
+  const emptyLabel = !query.trim() && page ? (page.page.empty ?? 'Nothing here yet') : `No ${emptyKind} match "${query}"`
 
   return (
     <AppOverlay

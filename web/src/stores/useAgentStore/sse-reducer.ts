@@ -18,6 +18,8 @@ import type { SSEEventType } from '@/api/types'
  */
 export const IGNORED_SSE_EVENTS: Partial<Record<SSEEventType, string>> = {
   rate_limit: 'always followed by a provider_status "retrying" event carrying the same retry_after, which the UI renders',
+  approval_requested: 'the approval card is not drawn yet',
+  approval_resolved: 'the approval card is not drawn yet',
 }
 
 interface CreateSSEHandlerArgs {

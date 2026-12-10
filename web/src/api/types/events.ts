@@ -25,6 +25,8 @@ export const SSE_EVENT_TYPES = [
   'question_asked',
   'question_answered',
   'question_dismissed',
+  'approval_requested',
+  'approval_resolved',
   'summarization_start',
   'summarization_content',
   'summarization_end',

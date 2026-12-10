@@ -4,7 +4,7 @@
 //!
 //! | facts                                              | activity      |
 //! |----------------------------------------------------|---------------|
-//! | a question or plan review is open                  | `needs_input` |
+//! | a question, plan review or tool approval is open   | `needs_input` |
 //! | a conversation turn runs                           | `working`     |
 //! | no turn (or only housekeeping) and work is owed    | `waiting`     |
 //! | nothing of the above                               | `idle`        |
@@ -125,7 +125,7 @@ impl Snapshot {
         let api = |ids: Vec<String>| ids.iter().map(|id| db::codec::api_uuid(id)).collect::<HashSet<_>>();
         Ok(Self {
             running: api(store().running_session_ids()),
-            awaiting: api(db::sessions_awaiting_input(pool).await?.into_iter().collect()),
+            awaiting: api(db::sessions_awaiting_input(pool).await?.into_iter().chain(crate::approvals::sessions_with_open()).collect()),
             owed: api(crate::delegation::sessions_with_pending_work(pool).await.into_iter().collect()),
         })
     }

@@ -84,12 +84,12 @@ impl Agent {
         sem: &tokio::sync::Semaphore,
         progress: Option<&Arc<ToolProgress>>,
     ) -> Result<ToolRunResult, Suspension> {
-        let _permit = sem.acquire().await.ok();
+        let slot = super::gate::Slot::take(sem).await;
         let Some(o) = hooks.iter().find_map(|h| h.as_otel()) else {
-            return self.run_tool_inner(ctx, meta, hooks, tools, base, tc, progress).await;
+            return self.run_tool_inner(ctx, meta, hooks, tools, base, tc, progress, &slot).await;
         };
         let span = o.start_tool_span(ctx, tc);
-        let r = appv3_core::otel::scope(Some(span.ctx()), self.run_tool_inner(ctx, meta, hooks, tools, base, tc, progress)).await;
+        let r = appv3_core::otel::scope(Some(span.ctx()), self.run_tool_inner(ctx, meta, hooks, tools, base, tc, progress, &slot)).await;
         use crate::hooks::otel::ToolOutcome;
         match &r {
             Ok(res) => o.end_tool_span(&span, ToolOutcome::Ok(&res.text)),
@@ -110,10 +110,8 @@ impl Agent {
         base: &ToolContext,
         tc: &ToolCall,
         progress: Option<&Arc<ToolProgress>>,
+        slot: &super::gate::Slot<'_>,
     ) -> Result<ToolRunResult, Suspension> {
-        if let Some(p) = progress {
-            p.start();
-        }
         let mut scope = ToolCallScope { ui_id: tc.id.clone(), started: Instant::now(), output: None, duration_ms: None, mcp_app: None };
         for h in hooks {
             if let Err(text) = h.before_tool(ctx, meta, tc, &mut scope).await {
@@ -133,16 +131,26 @@ impl Agent {
         }
         let live_mask = crate::tool_mask::LiveMask::wrap(&mut scope.output); // stored credentials never leave a call
         let unattended = Unattended::of(&meta.lock().unwrap());
-        let exec = |call: ToolCall, _asks: Vec<crate::plugins::PluginAsk>| {
+        // When the call passed the permission gate: its run time starts there.
+        let ran_at: Mutex<Option<Instant>> = Mutex::new(None);
+        let exec = |call: ToolCall, asks: Vec<crate::plugins::PluginAsk>| {
             let mut tctx = base.clone();
             tctx.tool_call_id = call.id.clone();
             tctx.output = scope.output.clone();
             // `plan` handles its own unattended submit (it still saves).
             let refusal = unattended.filter(|_| call.function.name == ASK_HUMAN || opens_confirm(&call)).map(|u| u.refusal(&call.function.name));
+            let ran_at = &ran_at;
             async move {
                 if let Some(refusal) = refusal {
                     return Ok((refusal, (None, None)));
                 }
+                if let Some(refusal) = self.permission_gate(ctx, unattended, &call, asks, Some(slot)).await {
+                    return Ok((refusal, (None, None)));
+                }
+                if let Some(p) = progress {
+                    p.start();
+                }
+                *ran_at.lock().unwrap() = Some(Instant::now());
                 let out = if call.function.name == SCRIPT {
                     // The script's nested calls come back through this loop.
                     let runner = self.nested_runner(ctx, meta, hooks, tools, &tctx, &call.id);
@@ -168,6 +176,9 @@ impl Agent {
             crate::plugins::wrap_tool_call(&plugins, pctx, tc, exec).await?
         };
         live_mask.finish();
+        if let Some(at) = ran_at.into_inner().unwrap() {
+            scope.started = scope.started.max(at);
+        }
         text = crate::tool_mask::masked(text); // a plugin's wrapper may have added output
         if let Some(blocks) = parts.as_mut() {
             for b in blocks {

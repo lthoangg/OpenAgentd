@@ -41,6 +41,13 @@ impl AgentSession {
         }
     }
 
+    /// The user sent a message instead of answering: it closes the open
+    /// question and every tool call waiting for approval (not run).
+    pub async fn supersede_for_user_message(&self, session_id: &str) {
+        self.dismiss_pending_question("superseded", Some(session_id)).await;
+        crate::approvals::supersede(session_id);
+    }
+
     pub async fn handle_question_answer(&self, question_id: &str, answers: &Value) -> anyhow::Result<()> {
         if crate::question::answer_by_id(&self.pool, question_id, answers).await?.is_some() {
             self.resume_after_answer(question_id).await;

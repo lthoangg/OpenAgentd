@@ -31,6 +31,7 @@ mod memory_note;
 mod model_facing_text;
 mod perf_bench;
 mod perf_seed_reopen;
+mod permission_gate;
 mod pin_switch;
 mod plan_review;
 mod question_expiry;

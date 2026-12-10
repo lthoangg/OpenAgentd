@@ -259,7 +259,7 @@ pub fn subject_text(tool: &str, args: &str) -> String {
                 ops.join("\n")
             }
         }
-        Call::Other => str_arg(a, &["url", "query", "server", "action"]).map(|s| s.trim().to_string()).unwrap_or_else(|| tool.to_string()),
+        Call::Other => str_arg(a, &["url", "query", "path", "server", "action"]).map(|s| s.trim().to_string()).unwrap_or_else(|| tool.to_string()),
     }
 }
 

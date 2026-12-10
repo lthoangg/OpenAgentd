@@ -1,6 +1,7 @@
 //! The agent loop. Running one tool call lives in `dispatch`.
 
 mod dispatch;
+mod gate;
 use dispatch::ToolProgress;
 
 use crate::checkpointer::Checkpointer;

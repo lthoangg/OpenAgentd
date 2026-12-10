@@ -1,12 +1,13 @@
 /**
  * A coding workspace's files: the listing (Quick Open, the `@` picker, the
- * dock) and the URL that serves a file's bytes.
+ * dock), one file's entry by path for what the listing leaves out, and the
+ * URL that serves a file's bytes.
  */
 
 import { apiBaseUrl, apiUrl } from '../base-url'
 import { withTokenParam } from '../auth'
-import { fetchJsonWithEtag } from './_shared'
-import type { CodingWorkspaceFilesResponse } from '../types'
+import { fetchJsonWithEtag, parseDetailOrThrow } from './_shared'
+import type { CodingWorkspaceFilesResponse, WorkspaceFileInfo } from '../types'
 
 export async function listCodingWorkspaceFiles(
   workspace: string,
@@ -14,6 +15,17 @@ export async function listCodingWorkspaceFiles(
 ): Promise<CodingWorkspaceFilesResponse> {
   const params = new URLSearchParams({ workspace })
   return fetchJsonWithEtag(`${apiBaseUrl()}/agent/workspace/files/list?${params}`, 'listCodingWorkspaceFiles', signal)
+}
+
+/** One workspace file's listing entry by its workspace-relative path, for a
+ *  file the listing leaves out (a big gitignored folder); ``null`` when no
+ *  such file exists. */
+export async function statCodingWorkspaceFile(workspace: string, path: string): Promise<WorkspaceFileInfo | null> {
+  const params = new URLSearchParams({ workspace, path })
+  const res = await fetch(`${apiBaseUrl()}/agent/workspace/files/stat?${params}`)
+  if (res.status === 404) return null
+  if (!res.ok) await parseDetailOrThrow(res, 'statCodingWorkspaceFile')
+  return res.json()
 }
 
 /** Build the URL for serving a raw file from a *coding* workspace (not a

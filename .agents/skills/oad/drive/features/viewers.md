@@ -31,6 +31,11 @@ lines near view are drawn, and Find in file / Find in diff reach the rest.
   first 34,000 lines, so the file and its diff (about 7.7 MB) sit just under
   the 8 MB limits; it asserts both sizes before driving the UI.
 
+- `ignored-files` puts a cited file in a gitignored folder of 600+ files
+  (excluded through `.git/info/exclude`, so Changes stays clean). The listing
+  leaves the folder out, so the file opens through
+  `GET /agent/workspace/files/stat`; the journey checks the listing first.
+
 ## Gotchas
 
 - Browser find-in-page does not reach undrawn lines; use the app's Find bar.

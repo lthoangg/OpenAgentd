@@ -21,6 +21,7 @@ import { formatBytes } from '@/utils/format'
 import { absoluteWorkspacePath } from '@/utils/workspace'
 import type { WorkspaceFileInfo } from '@/api/types'
 import { HtmlFileFrame } from './HtmlFileFrame'
+import { statCodingWorkspaceFile } from '@/api/client'
 
 interface FilePreviewSubPanelProps {
   workspace: string
@@ -58,9 +59,20 @@ const MARKDOWN_VIEW_OPTIONS: readonly SegmentedOption<MarkdownView>[] = [
   { value: 'source', label: 'Source' },
 ]
 
+/** The first of ``paths`` the server finds as a file, for links the listing
+ *  leaves out (a big gitignored folder); ``null`` when none exists. */
+async function firstExistingFile(workspace: string, paths: readonly string[]): Promise<string | null> {
+  for (const path of paths) {
+    const found = await statCodingWorkspaceFile(workspace, path).catch(() => null)
+    if (found) return found.path
+  }
+  return null
+}
+
 /**
  * How links in a rendered markdown file open workspace files: read from the
  * file's folder, then the root, as file tabs (an .html one shows rendered).
+ * A link to an unlisted file still opens when the server finds it.
  */
 function documentFileOpener(
   workspace: string,
@@ -75,12 +87,18 @@ function documentFileOpener(
     open: (ref) => {
       const match = resolveDocumentRef(fromFile, ref.path, workspace, isListed, truncated)
       if (!match) return
-      if (match.kind === 'missing') {
-        useToastStore.getState().push({ tone: 'info', title: 'File not found', description: `No file in this workspace matches ${ref.path}.` })
+      const show = (path: string) => {
+        onOpenFile(path)
+        if (ref.line) useFileRevealStore.getState().reveal(path, ref.line, ref.endLine)
+      }
+      if (match.kind === 'file') {
+        show(match.path)
         return
       }
-      onOpenFile(match.path)
-      if (ref.line) useFileRevealStore.getState().reveal(match.path, ref.line, ref.endLine)
+      void firstExistingFile(workspace, documentRefCandidates(fromFile, ref.path, workspace)).then((path) => {
+        if (path) show(path)
+        else useToastStore.getState().push({ tone: 'info', title: 'File not found', description: `No file in this workspace matches ${ref.path}.` })
+      })
     },
   }
 }

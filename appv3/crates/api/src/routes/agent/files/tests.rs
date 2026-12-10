@@ -123,6 +123,36 @@ fn ignored_files_never_displace_visible_ones() {
     assert_eq!(full.finish(d.path()).0.len(), MAX_FILES_LISTED);
 }
 
+async fn stat_json(root: &Path, path: &str) -> ApiResult<Value> {
+    let q = ws_query(root, &format!("&path={}", form_urlencoded::byte_serialize(path.as_bytes()).collect::<String>()));
+    let res = stat_workspace_file(q).await?;
+    Ok(serde_json::from_slice(&axum::body::to_bytes(res.into_body(), usize::MAX).await.unwrap()).unwrap())
+}
+
+#[tokio::test]
+async fn stat_finds_a_file_the_listing_leaves_out() {
+    let d = repo_on_main();
+    ignored_tree(d.path());
+    // `build/` is too big to list, yet a file cited inside it still opens.
+    assert!(!listed(d.path()).contains(&"build/7.o".to_string()));
+    let info = stat_json(d.path(), "build/7.o").await.unwrap();
+    assert_eq!(info["path"], "build/7.o");
+    assert_eq!(info["name"], "7.o");
+    assert_eq!(info["size"], 1);
+    assert_eq!(info["ignored"], true);
+    assert_eq!(stat_json(d.path(), "a.txt").await.unwrap().get("ignored"), None);
+}
+
+#[tokio::test]
+async fn stat_refuses_missing_files_and_paths_outside_the_workspace() {
+    let d = repo_on_main();
+    std::fs::create_dir_all(d.path().join("src")).unwrap();
+    assert_eq!(stat_json(d.path(), "nope.txt").await.unwrap_err().status, axum::http::StatusCode::NOT_FOUND);
+    assert_eq!(stat_json(d.path(), "src").await.unwrap_err().status, axum::http::StatusCode::NOT_FOUND);
+    assert_eq!(stat_json(d.path(), "../outside.txt").await.unwrap_err().status, axum::http::StatusCode::BAD_REQUEST);
+    assert_eq!(stat_json(d.path(), "/etc/hosts").await.unwrap_err().status, axum::http::StatusCode::BAD_REQUEST);
+}
+
 #[tokio::test]
 async fn listing_answers_304_while_unchanged() {
     let d = repo_on_main();

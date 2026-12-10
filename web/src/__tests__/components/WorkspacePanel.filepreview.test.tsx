@@ -79,6 +79,18 @@ describe('Coding workspace two-layer file preview', () => {
     await waitFor(() => expect(screen.getByText('const')).toBeTruthy())
   })
 
+  it('opens a selected file the listing leaves out, from the entry it was given', async () => {
+    const unlisted: WorkspaceFileInfo = { path: '.cache/mockups/page.ts', name: 'page.ts', size: 30, mtime: 1, mime: 'text/typescript', ignored: true }
+    const onFileSelect = mock(() => {})
+    const { WorkspacePanel } = await import('@/components/WorkspacePanel')
+    await renderWithQueryAct(
+      <WorkspacePanel workspace={WORKSPACE} open selectedFilePath={unlisted.path} selectedFileInfo={unlisted} selectedFileOpenKey={1} onFileSelect={onFileSelect} viewRequest={{ view: 'review', key: 1 }} />,
+    )
+
+    await waitFor(() => expect(onFileSelect).toHaveBeenCalledWith(unlisted))
+    await waitFor(() => expect(screen.getByText('const')).toBeTruthy())
+  })
+
   it('reopens the selected file tab when the open key changes', async () => {
     const onFileSelect = mock(() => {})
     const { WorkspacePanel, queryClient, renderResult } = await renderWorkspacePanel(onFileSelect, readmePath)
@@ -568,7 +580,8 @@ describe('Links in a rendered markdown file', () => {
   const LISTED = new Set(['docs/README.md', 'docs/guide.md', 'docs/demo.html', 'setup.md', 'src/app.ts'])
   const SOURCE = [
     'See [the guide](guide.md), [setup](../setup.md#L12), `src/app.ts:42`,',
-    '[the demo](demo.html), [gone](missing.md), [outside](../../outside.md)',
+    '[the demo](demo.html), [gone](missing.md), [outside](../../outside.md),',
+    '[the mockup](/.cache/mockups/page.html)',
     'and [the site](https://x.dev).',
     '',
   ].join('\n')
@@ -578,6 +591,10 @@ describe('Links in a rendered markdown file', () => {
     useToastStore.setState({ toasts: [] })
     globalThis.fetch = mock(async (input: unknown) => {
       if (String(input).includes('/workspace/files/read')) return new Response(SOURCE)
+      // Not listed (a big gitignored folder), but the server finds it by path.
+      if (String(input).includes('/workspace/files/stat') && String(input).includes(encodeURIComponent('.cache/mockups/page.html'))) {
+        return Response.json({ path: '.cache/mockups/page.html', name: 'page.html', size: 9, mtime: 1, mime: 'text/html', ignored: true })
+      }
       return new Response(null, { status: 404 })
     }) as typeof fetch
   })
@@ -639,6 +656,15 @@ describe('Links in a rendered markdown file', () => {
 
     expect(onOpenFile).not.toHaveBeenCalled()
     expect(useToastStore.getState().toasts.map((toast) => toast.title)).toEqual(['File not found'])
+  })
+
+  it('opens a linked file the listing leaves out when it exists', async () => {
+    const { onOpenFile, user } = await renderLinked()
+
+    await user.click(screen.getByRole('link', { name: 'the mockup' }))
+
+    await waitFor(() => expect(onOpenFile).toHaveBeenCalledWith('.cache/mockups/page.html'))
+    expect(useToastStore.getState().toasts).toEqual([])
   })
 
   it('leaves links outside the workspace and web links as plain links', async () => {

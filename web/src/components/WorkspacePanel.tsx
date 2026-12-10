@@ -107,6 +107,7 @@ export function WorkspacePanel({
   centerRef = NO_CENTER,
   centerWidth,
   selectedFilePath = null,
+  selectedFileInfo = null,
   selectedFileOpenKey = 0,
   terminalOpenKey = 0,
   terminalRunRequest = null,
@@ -148,6 +149,9 @@ export function WorkspacePanel({
   /** Explicit center width; overrides the measurement (tests, fixed hosts). */
   centerWidth?: number
   selectedFilePath?: string | null
+  /** The entry for ``selectedFilePath`` as the chat found it; opens the file
+   *  when the listing leaves it out (a big gitignored folder). */
+  selectedFileInfo?: WorkspaceFileInfo | null
   selectedFileOpenKey?: number
   terminalOpenKey?: number
   /** Shell request to run a shell code block's command in a terminal. */
@@ -371,11 +375,12 @@ export function WorkspacePanel({
     if (!selectedFilePath) return
     if (files.data?.files == null) return
     const file = files.data.files.find((item) => item.path === selectedFilePath)
+      ?? (selectedFileInfo?.path === selectedFilePath ? selectedFileInfo : undefined)
     if (file) {
       handledFileOpenKeyRef.current = selectedFileOpenKey
       openFileTab(file, { preview: true })
     }
-  }, [files.data?.files, openFileTab, selectedFileOpenKey, selectedFilePath])
+  }, [files.data?.files, openFileTab, selectedFileInfo, selectedFileOpenKey, selectedFilePath])
 
   useEffect(() => {
     revealTab(tabButtonRefs.current.get(activeTabId))

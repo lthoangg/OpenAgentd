@@ -678,6 +678,7 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
               mobile={isMobile}
               centerRef={centerRef}
               selectedFilePath={fileViewer?.path ?? null}
+              selectedFileInfo={fileViewer}
               selectedFileOpenKey={fileOpenKey}
               terminalOpenKey={terminalOpenKey}
               terminalRunRequest={terminalRunRequest}

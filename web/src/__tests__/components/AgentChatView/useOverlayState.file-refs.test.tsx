@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
+import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 import type React from 'react'
 import { act, cleanup, renderHook } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -18,6 +18,12 @@ import type { WorkspaceFileInfo } from '@/api/types'
 const WORKSPACE = '/repo/project'
 const FILES: WorkspaceFileInfo[] = ['src/a.ts', 'web/src/components/Button.tsx', 'web/src/index.ts', 'app/src/index.ts']
   .map((path) => ({ path, name: path.slice(path.lastIndexOf('/') + 1), size: 10, mtime: 1, mime: 'text/plain' }))
+// A file the listing leaves out (inside a gitignored directory too big to
+// list) that the server still finds by its path.
+const UNLISTED: WorkspaceFileInfo = { path: '.cache/mockups/page.html', name: 'page.html', size: 42, mtime: 2, mime: 'text/html', ignored: true }
+const originalFetch = globalThis.fetch
+/** Paths the stat route was asked about. */
+let statted: string[] = []
 
 function renderOverlay(overrides: Partial<UseOverlayStateArgs> = {}) {
   const client = new QueryClient()
@@ -39,9 +45,18 @@ beforeEach(() => {
   useFileRevealStore.setState({ request: null })
   useToastStore.setState({ toasts: [] })
   useGitPanelStore.setState({ workspaces: {} })
+  statted = []
+  globalThis.fetch = mock(async (...args: unknown[]) => {
+    const url = new URL(String(args[0]), 'http://localhost')
+    if (!url.pathname.endsWith('/agent/workspace/files/stat')) return new Response(null, { status: 500 })
+    const path = url.searchParams.get('path') ?? ''
+    statted.push(path)
+    return path === UNLISTED.path ? Response.json(UNLISTED) : Response.json({ detail: 'File not found.' }, { status: 404 })
+  }) as unknown as typeof fetch
 })
 afterEach(() => {
   cleanup()
+  globalThis.fetch = originalFetch
   useAgentStore.setState({ leadName: null, agentStreams: {} })
   useUIStore.setState({ uiOverlay: { kind: 'none' } })
 })
@@ -113,6 +128,27 @@ describe('useOverlayState — opening file references', () => {
       title: 'File not found',
       description: 'No file in this workspace matches src/missing.ts.',
     })
+    expect(statted).toEqual(['src/missing.ts'])
+  })
+
+  it('opens a file the listing leaves out when it exists at the cited path', async () => {
+    const { result } = renderOverlay()
+
+    await act(() => result.current.handleFileRefOpen({ path: `${WORKSPACE}/${UNLISTED.path}`, line: 4 }))
+
+    expect(result.current.fileViewer).toEqual(UNLISTED)
+    expect(result.current.workspacePanel).toBe('files')
+    expect(useFileRevealStore.getState().request).toMatchObject({ path: UNLISTED.path, line: 4 })
+    expect(useToastStore.getState().toasts).toEqual([])
+  })
+
+  it('opens a mentioned file the listing leaves out', async () => {
+    const { result } = renderOverlay()
+
+    await act(() => result.current.handleMentionFileOpen(`${UNLISTED.path}#L3`))
+
+    expect(result.current.fileViewer).toEqual(UNLISTED)
+    expect(useFileRevealStore.getState().request).toMatchObject({ path: UNLISTED.path, line: 3 })
   })
 })
 

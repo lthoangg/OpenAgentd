@@ -64,7 +64,7 @@ import { usePlanLoadedFor } from '@/components/composer/useComposerNeed'
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
 import type { Dispatch, SetStateAction } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { listCodingWorkspaceFiles } from '@/api/client'
+import { listCodingWorkspaceFiles, statCodingWorkspaceFile } from '@/api/client'
 import { queryKeys } from '@/queries'
 import { useAgentStore } from '@/stores/useAgentStore'
 import { openPlanReview } from '@/stores/useAgentStore/question-state'
@@ -419,6 +419,17 @@ export function useOverlayState({
     }
   }, [queryClient, workspace])
 
+  /** A file the listing leaves out (a big gitignored folder), by its exact
+   *  workspace-relative path; ``undefined`` when there is none. */
+  const statWorkspaceFile = useCallback(async (cleanPath: string): Promise<WorkspaceFileInfo | undefined> => {
+    if (!workspace) return undefined
+    try {
+      return (await statCodingWorkspaceFile(workspace, cleanPath)) ?? undefined
+    } catch {
+      return undefined
+    }
+  }, [workspace])
+
   /** Show a workspace-relative file in the dock; false when it is not listed. */
   const openWorkspaceFile = useCallback(async (cleanPath: string): Promise<boolean> => {
     if (!workspace) return false
@@ -426,10 +437,10 @@ export function useOverlayState({
       showFile(fileViewer)
       return true
     }
-    const file = (await listWorkspaceFiles())?.find((item) => item.path === cleanPath)
+    const file = (await listWorkspaceFiles())?.find((item) => item.path === cleanPath) ?? (await statWorkspaceFile(cleanPath))
     if (file) showFile(file)
     return Boolean(file)
-  }, [fileViewer, listWorkspaceFiles, showFile, workspace])
+  }, [fileViewer, listWorkspaceFiles, showFile, statWorkspaceFile, workspace])
 
   const showDiff = useCallback((path: string, status?: ChangedFileStatus) => {
     if (!workspace) return
@@ -484,14 +495,14 @@ export function useOverlayState({
       useUIStore.getState().openQuickOpen(`${cited}${lines}`)
       return
     }
-    const file = match.kind === 'file' ? files.find((item) => item.path === match.path) : undefined
+    const file = match.kind === 'file' ? files.find((item) => item.path === match.path) : await statWorkspaceFile(cited)
     if (!file) {
       useToastStore.getState().push({ tone: 'info', title: 'File not found', description: `No file in this workspace matches ${cited}.` })
       return
     }
     showFile(file)
     if (ref.line) useFileRevealStore.getState().reveal(file.path, ref.line, ref.endLine)
-  }, [closeOtherMobileOverlays, listWorkspaceFiles, showFile, workspace])
+  }, [closeOtherMobileOverlays, listWorkspaceFiles, showFile, statWorkspaceFile, workspace])
 
   // The terminal's file links (⌘/Ctrl+click on ``src/a.ts:42``) ask for the
   // file here, since the terminal sits inside the dock it would open into.

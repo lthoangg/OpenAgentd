@@ -1,6 +1,7 @@
 //! A session's uploads and media, a workspace's files and its file listing
-//! (Quick Open, the `@` picker), cached per watcher generation. The git
-//! panels are in `git`.
+//! (Quick Open, the `@` picker), cached per watcher generation, plus one
+//! file's entry by path for what the listing leaves out. The git panels are
+//! in `git`.
 
 use crate::error::{ApiError, ApiResult};
 use crate::fileresp::{file_response, FileOpts};
@@ -9,7 +10,7 @@ use crate::AppState;
 use appv3_agent::manager;
 use appv3_agent::session::session_workspace_dir;
 use appv3_db as db;
-use appv3_tools::ignores::{load_gitignore, MAX_IGNORED_DIR_FILES, NOISE_DIR_NAMES};
+use appv3_tools::ignores::{is_gitignored, load_gitignore, MAX_IGNORED_DIR_FILES, NOISE_DIR_NAMES};
 use axum::extract::{Path as AxPath, State};
 use axum::http::HeaderMap;
 use axum::response::Response;
@@ -50,6 +51,7 @@ pub fn router() -> Router<AppState> {
         .route("/{session_id}/media/{*file_path}", get(get_media))
         .route("/{session_id}/files", get(|st: State<AppState>, sid: AxPath<String>, h: HeaderMap| async move { etagged(&h, list_session_files(st, sid).await).await }))
         .route("/workspace/files/read", get(read_workspace_file))
+        .route("/workspace/files/stat", get(stat_workspace_file))
         // Polled after every tool call: ETag / 304 (see `with_etag`).
         .route("/workspace/files/list", get(|h: HeaderMap, q: Qs| async move { etagged(&h, list_workspace_files(q).await).await }))
         .route("/workspace/git-diff/view", get(|h: HeaderMap, q: Qs| async move { etagged(&h, git_diff(q).await).await }))
@@ -511,6 +513,33 @@ async fn read_workspace_file(q: Qs, headers: HeaderMap) -> ApiResult<Response> {
         FileOpts { media_type: &mime, filename: download.then_some(name.as_str()), disposition: "attachment", extra_headers: &[("cache-control", "no-store")] },
     )
     .await)
+}
+
+/// One workspace file's listing entry, found by its path. The listing leaves
+/// out what is too big to browse (a gitignored directory past
+/// `MAX_IGNORED_DIR_FILES`, anything past `MAX_FILES_LISTED`), yet a path the
+/// agent cites there must still open in the file viewer.
+async fn stat_workspace_file(q: Qs) -> ApiResult<Response> {
+    let workspace = q.req("workspace")?;
+    let path = q.req("path")?;
+    if Path::new(&path).is_absolute() || path.starts_with('/') {
+        return Err(ApiError::bad_request("Path must be relative to the workspace."));
+    }
+    let root = resolve(Path::new(&validated(&workspace)?));
+    let info = blocking(move || {
+        let target = resolve(&root.join(&path));
+        if !target.starts_with(&root) {
+            return Err(ApiError::bad_request("Path escapes workspace root."));
+        }
+        let meta = std::fs::metadata(&target).ok().filter(std::fs::Metadata::is_file).ok_or_else(|| ApiError::not_found("File not found."))?;
+        let mut info = file_info(&target, &root, &root, meta, false).ok_or_else(|| ApiError::not_found("File not found."))?;
+        if is_gitignored(&load_gitignore(&root), info["path"].as_str().unwrap_or_default(), false) {
+            info["ignored"] = Value::Bool(true);
+        }
+        Ok(info)
+    })
+    .await?;
+    Ok(json(info))
 }
 
 async fn list_workspace_files(q: Qs) -> ApiResult<Response> {

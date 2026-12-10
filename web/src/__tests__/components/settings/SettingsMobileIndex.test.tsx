@@ -54,7 +54,7 @@ describe('SettingsMobileIndex', () => {
     renderIndex(['api.plugins', 'api.cloud'])
     const nav = screen.getByRole('navigation', { name: 'Settings sections' })
     const rows = within(nav).getAllByRole('button').map((b) => b.querySelector('span span')?.textContent)
-    expect(rows).toEqual(['Appearance', 'Session view', 'Models & keys', 'Tools', 'Web search', 'Memory', 'Sessions', 'Workspaces', 'Local servers', 'Account devices', 'Skills', 'Connectors', 'Plugins', 'About'])
+    expect(rows).toEqual(['Appearance', 'Session view', 'Models & keys', 'Tools', 'Permissions', 'Web search', 'Memory', 'Sessions', 'Workspaces', 'Local servers', 'Account devices', 'Skills', 'Connectors', 'Plugins', 'About'])
     for (const heading of ['General', 'Agent', 'Remote control', 'Extensions']) {
       expect(screen.getByRole('heading', { name: heading })).toBeInTheDocument()
     }

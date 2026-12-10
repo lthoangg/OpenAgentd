@@ -143,6 +143,52 @@ export async function updateQuestionSettings(body: { on_no_reply: NoReplyAction 
   return res.json()
 }
 
+/** What a permission rule does to the calls it matches. */
+export type PermissionAction = 'allow' | 'ask' | 'deny'
+export type PermissionPreset = 'developer' | 'restricted'
+
+/** A rule as ``settings.yaml`` stores it (see ``appv3_core::runtime_settings::permissions``). */
+export type PermissionRule = {
+  tool?: string | null
+  server?: string | null
+  name?: string | null
+  command?: string | null
+  deletes?: boolean | null
+  action?: string | null
+}
+
+export type PresetRules = {
+  rules: PermissionRule[]
+  /** The list differs from what the preset starts with. */
+  edited: boolean
+  /** Stored rules that do not parse: never applied. */
+  problems: { index: number; message: string }[]
+}
+
+export type PermissionSettings = {
+  preset: PermissionPreset
+  presets: Record<PermissionPreset, PresetRules>
+  /** The built-in tools' names. */
+  tools: string[]
+}
+
+export async function getPermissionSettings(): Promise<PermissionSettings> {
+  const res = await fetch(`${apiBaseUrl()}/settings/permissions`)
+  if (!res.ok) await parseDetailOrThrow(res, 'GET /settings/permissions')
+  return res.json()
+}
+
+/** Switch the preset in use, replace its rules, or reset Restricted to its defaults. */
+export async function updatePermissionSettings(body: { preset?: PermissionPreset; rules?: PermissionRule[]; reset?: boolean }): Promise<PermissionSettings> {
+  const res = await fetch(`${apiBaseUrl()}/settings/permissions`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+  if (!res.ok) await parseDetailOrThrow(res, 'PUT /settings/permissions')
+  return res.json()
+}
+
 export type TelemetrySettings = {
   /** Days local traces are kept before the daily sweep deletes them. */
   retention_days: number

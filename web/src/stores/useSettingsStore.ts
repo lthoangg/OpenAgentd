@@ -31,6 +31,7 @@ export const SETTINGS_SECTION_IDS = [
   'models',
   'tools',
   'web_search',
+  'permissions',
   'memory',
   'sessions',
   'workspaces',

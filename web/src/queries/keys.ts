@@ -159,6 +159,7 @@ export const queryKeys = {
     questions: () => ['settings', 'questions'] as const,
     telemetry: () => ['settings', 'telemetry'] as const,
     webSearch: () => ['settings', 'web-search'] as const,
+    permissions: () => ['settings', 'permissions'] as const,
     providers: () => ['settings', 'providers'] as const,
     providerModels: (providerId: string) => ['settings', 'providers', providerId, 'models'] as const,
     /**

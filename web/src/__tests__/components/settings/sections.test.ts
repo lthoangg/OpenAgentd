@@ -14,7 +14,7 @@ describe('settings sections', () => {
     expect(SETTINGS_GROUPS.map((g) => g.label)).toEqual(['General', 'Agent', 'Remote control', 'Extensions', null])
     expect(under('general')).toEqual(['Appearance', 'Session view', 'Desktop app'])
     expect(SETTINGS_SECTIONS.find((s) => s.id === 'desktop')?.desktopOnly).toBe(true)
-    expect(under('agent')).toEqual(['Models & keys', 'Tools', 'Web search', 'Memory', 'Sessions', 'Workspaces'])
+    expect(under('agent')).toEqual(['Models & keys', 'Tools', 'Permissions', 'Web search', 'Memory', 'Sessions', 'Workspaces'])
     expect(under('remote')).toEqual(['Local servers', 'Account devices'])
     expect(SETTINGS_SECTIONS.find((s) => s.id === 'account_devices')).toMatchObject({ capability: 'api.cloud', inApps: true })
     expect(under('extensions')).toEqual(['Skills', 'Connectors', 'Plugins'])

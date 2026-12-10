@@ -124,5 +124,9 @@ pub(super) fn add(args: &PluginAddArgs) -> Result<ExitCode> {
         emit(&[vec![ind(2), sp(Tone::Dim, "New sessions get its skills, MCP servers and tools.")]]);
     }
     println!();
+    // A marketplace install (pinned by commit and fingerprint) counts itself.
+    if let (Some(rev), Some(_)) = (&rev, &sha256) {
+        crate::client::block_on(appv3_api::marketplace::count_install(&bundle.name, rev));
+    }
     Ok(ExitCode::SUCCESS)
 }

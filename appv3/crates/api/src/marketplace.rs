@@ -13,7 +13,13 @@
 //! Settings (environment, or the config dir's `.env`):
 //! `OPENAGENTD_MARKETPLACE=off` (or the older `OPENAGENTD_GALLERY=off`)
 //! turns it off: no list and no call out;
-//! `OPENAGENTD_MARKETPLACE_URL` names an organization's own base.
+//! `OPENAGENTD_MARKETPLACE_URL` names an organization's own base (`https`;
+//! debug builds also take `http` on this machine).
+//!
+//! Installs of a pinned plugin are counted: [`count_install`] sends the
+//! plugin's name and commit and the kind of device (operating system and
+//! CPU architecture, values millions of devices share), and nothing else:
+//! no device, account or app id, no app version, no cookies.
 
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
@@ -24,6 +30,7 @@ pub const DEFAULT_BASE: &str = "https://openagentd.dev/api/marketplace/v1";
 const FRESH_FOR: Duration = Duration::from_secs(15 * 60);
 const FETCH_TIMEOUT: Duration = Duration::from_secs(5);
 const MAX_BYTES: usize = 512 * 1024;
+const COUNT_TIMEOUT: Duration = Duration::from_secs(3);
 
 /// Where a list came from: `cloud` (fetched now), `cache` (an earlier fetch)
 /// or `none` (no list: the fetch failed with no cache, or it is off).
@@ -33,13 +40,41 @@ fn is_off(var: &str) -> bool {
     std::env::var(var).is_ok_and(|v| v.trim().eq_ignore_ascii_case("off"))
 }
 
-/// The base address, or `None` when the marketplace is off.
+/// Whether `url` may serve the marketplace: `https`, or in a debug build
+/// `http` on this machine (a local test list), with no user information.
+pub fn allowed_url(url: &reqwest::Url) -> bool {
+    let local_test = cfg!(debug_assertions) && url.scheme() == "http" && matches!(url.host_str(), Some("127.0.0.1" | "localhost"));
+    (url.scheme() == "https" || local_test) && url.host_str().is_some() && url.username().is_empty() && url.password().is_none()
+}
+
+/// The base address, or `None` when the marketplace is off or the setting
+/// names an address it may not use.
 pub fn base() -> Option<String> {
     if is_off("OPENAGENTD_MARKETPLACE") || is_off("OPENAGENTD_GALLERY") {
         return None;
     }
     let base = std::env::var("OPENAGENTD_MARKETPLACE_URL").ok().filter(|v| !v.trim().is_empty()).unwrap_or_else(|| DEFAULT_BASE.to_string());
-    Some(base.trim().trim_end_matches('/').to_string())
+    let base = base.trim().trim_end_matches('/').to_string();
+    if !reqwest::Url::parse(&base).is_ok_and(|u| allowed_url(&u)) {
+        tracing::warn!("marketplace_url_refused url={}", base);
+        return None;
+    }
+    Some(base)
+}
+
+/// Counts one install of the plugin `id` at commit `rev`: the name in the
+/// path, `{"rev", "os", "arch"}` in the body. Silent, and given up after 3 seconds;
+/// nothing is sent when the marketplace is off.
+pub async fn count_install(id: &str, rev: &str) {
+    let Some(base) = base() else { return };
+    let Ok(mut url) = reqwest::Url::parse(&base) else { return };
+    let Ok(mut path) = url.path_segments_mut() else { return };
+    path.extend(["plugins", id, "installs"]);
+    drop(path);
+    let sent = reqwest::Client::new().post(url).timeout(COUNT_TIMEOUT).json(&json!({"rev": rev, "os": std::env::consts::OS, "arch": std::env::consts::ARCH})).send().await;
+    if let Err(e) = sent {
+        tracing::debug!("marketplace_count_failed error={}", e);
+    }
 }
 
 /// The items of a list document, when it is version 1 and holds `kind`.

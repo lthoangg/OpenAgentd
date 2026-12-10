@@ -46,7 +46,10 @@ the position is the combination it commits to, not a moat:
 - **Local-first and owned.** One native Rust backend (`agentd`), sessions,
   settings and telemetry on the user's machine, the user's own models and
   keys. Other devices connect only when the user turns on network access or
-  signs in to remote control.
+  signs in to remote control. The one count that leaves the machine is a
+  marketplace plugin install: its name and commit and the kind of device
+  (operating system and processor), nothing that identifies the user or
+  device, and none with the marketplace turned off.
 
 ## Operating Context
 

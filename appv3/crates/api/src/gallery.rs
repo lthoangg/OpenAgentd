@@ -93,10 +93,7 @@ fn app_at_least(min: &str, app: &str) -> bool {
 
 fn https_url(v: Option<&Value>) -> Option<String> {
     let s = v?.as_str()?;
-    let u = reqwest::Url::parse(s).ok()?;
-    // Debug builds also take a plain-HTTP address on this machine, for a local test list.
-    let local_test = cfg!(debug_assertions) && u.scheme() == "http" && matches!(u.host_str(), Some("127.0.0.1" | "localhost"));
-    ((u.scheme() == "https" || local_test) && u.host_str().is_some() && u.username().is_empty() && u.password().is_none()).then(|| s.to_string())
+    reqwest::Url::parse(s).ok().filter(crate::marketplace::allowed_url).map(|_| s.to_string())
 }
 
 fn short_str(v: Option<&Value>, max: usize) -> Option<String> {

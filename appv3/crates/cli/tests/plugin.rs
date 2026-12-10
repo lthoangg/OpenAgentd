@@ -98,7 +98,8 @@ impl Sandbox {
         ] {
             cmd.env(k, self.path(d));
         }
-        cmd.env("OPENAGENTD_ENV", "production").env("NO_COLOR", "1").env("GIT_CONFIG_NOSYSTEM", "1");
+        // A pinned install would count itself at openagentd.dev: never from a test.
+        cmd.env("OPENAGENTD_ENV", "production").env("NO_COLOR", "1").env("GIT_CONFIG_NOSYSTEM", "1").env("OPENAGENTD_MARKETPLACE", "off");
         for k in [
             "OPENAGENTD_DESKTOP_TOKEN",
             "OPENAGENTD_ACCESS_KEY",
@@ -117,6 +118,8 @@ impl Sandbox {
             "GIT_DIR",
             "GIT_WORK_TREE",
             "GIT_INDEX_FILE",
+            "OPENAGENTD_MARKETPLACE_URL",
+            "OPENAGENTD_GALLERY",
         ] {
             cmd.env_remove(k);
         }
@@ -133,8 +136,8 @@ impl Sandbox {
 
 // ── a stand-in for the local server ─────────────────────────────────────────
 
-/// Answers the routes it is given and records every request it gets (a bare
-/// connection, the port probe, is not a request).
+/// Answers the routes it is given and records every request it gets, its
+/// head and body (a bare connection, the port probe, is not a request).
 struct Stub {
     port: u16,
     seen: Arc<Mutex<Vec<String>>>,
@@ -157,7 +160,12 @@ impl Stub {
                 if head.is_empty() {
                     continue;
                 }
-                let head = String::from_utf8_lossy(&head).into_owned();
+                let mut head = String::from_utf8_lossy(&head).into_owned();
+                let length = head.lines().find_map(|l| l.to_ascii_lowercase().strip_prefix("content-length:").and_then(|n| n.trim().parse::<usize>().ok())).unwrap_or(0);
+                let mut body = vec![0u8; length];
+                if stream.read_exact(&mut body).is_ok() {
+                    head.push_str(&String::from_utf8_lossy(&body));
+                }
                 let mut first = head.lines().next().unwrap_or("").split(' ');
                 let (method, path) = (first.next().unwrap_or("").to_string(), first.next().unwrap_or("").to_string());
                 log.lock().unwrap().push(head);
@@ -851,6 +859,50 @@ fn add_pinned_refuses_other_files_and_bad_pins() {
     let o = sb.run(&["plugin", "add", repo.to_str().unwrap(), "--sha256", &sha.to_uppercase(), "--yes"]);
     assert_eq!(code(&o), 0, "{}\n{}", stdout(&o), stderr(&o));
     assert!(stdout(&o).contains(&format!("Files match sha256 {sha}")), "{}", stdout(&o));
+}
+
+#[test]
+fn a_pinned_install_counts_once_with_its_name_commit_and_device_kind() {
+    if !have_git() {
+        eprintln!("note: git is not installed; skipping a_pinned_install_counts_once_with_its_name_commit_and_device_kind");
+        return;
+    }
+    let sb = Sandbox::new();
+    let repo = sb.path("repo");
+    copy_dir(&fixture("review-kit"), &repo);
+    commit_all(&repo);
+    let rev = git(&repo, &["rev-parse", "HEAD"]);
+    let sha = fingerprint(&repo);
+    let url = format!("file://{}", repo.display());
+    let stub = Stub::start(vec![("POST", "/v1/plugins/review-kit/installs", 204, String::new())]);
+    let counted = |args: &[&str], off: bool| {
+        let mut cmd = sb.command(args);
+        cmd.env("OPENAGENTD_MARKETPLACE_URL", format!("http://127.0.0.1:{}/v1", stub.port));
+        if !off {
+            cmd.env_remove("OPENAGENTD_MARKETPLACE");
+        }
+        let o = cmd.output().unwrap();
+        (code(&o), stub.requests())
+    };
+    let wrong = "0".repeat(64);
+
+    // Not counted: refused, cancelled, turned off, or not pinned by both.
+    assert_eq!(counted(&["plugin", "add", &url, "--rev", &rev, "--sha256", &wrong, "--yes"], false), (1, vec![]));
+    assert_eq!(counted(&["plugin", "add", &url, "--rev", &rev, "--sha256", &sha], false), (2, vec![]));
+    assert_eq!(counted(&["plugin", "add", &url, "--rev", &rev, "--sha256", &sha, "--yes"], true), (0, vec![]));
+    sb.run(&["plugin", "remove", "review-kit", "--yes"]);
+    assert_eq!(counted(&["plugin", "add", repo.to_str().unwrap(), "--sha256", &sha, "--yes"], false), (0, vec![]));
+    sb.run(&["plugin", "remove", "review-kit", "--yes"]);
+
+    // Counted: once, with the plugin's name in the path, and the commit and the kind of device in the body.
+    let (status, requests) = counted(&["plugin", "add", &url, "--rev", &rev, "--sha256", &sha, "--yes"], false);
+    assert_eq!((status, requests), (0, vec!["POST /v1/plugins/review-kit/installs".to_string()]));
+    let head = stub.heads().remove(0);
+    let body = &head[head.find("\r\n\r\n").unwrap() + 4..];
+    assert_eq!(serde_json::from_str::<Value>(body).unwrap(), json!({"rev": rev, "os": std::env::consts::OS, "arch": std::env::consts::ARCH}), "{head}");
+    for private in ["cookie:", "authorization:", "x-openagentd"] {
+        assert!(!head.to_ascii_lowercase().contains(private), "{private} in {head}");
+    }
 }
 
 #[test]

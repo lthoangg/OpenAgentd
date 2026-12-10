@@ -36,6 +36,7 @@ zeroize = "1.8"
 appv3-preview.workspace = true
 appv3-tools.workspace = true
 appv3-plugins.workspace = true
+appv3-plugin-install.workspace = true
 appv3-plugin-host.workspace = true
 appv3-jsplugin.workspace = true
 appv3-luauplugin.workspace = true

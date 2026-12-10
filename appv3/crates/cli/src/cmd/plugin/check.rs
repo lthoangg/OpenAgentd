@@ -1,10 +1,11 @@
 //! `agentd plugin check`: validate a plugin folder without installing it.
 
-use super::render::{blank, emit, inline, plural, verdict, Tone};
+use super::render::{blank, emit, ind, inline, note, plural, sp, verdict, Tone};
 use super::summary::{code_lines, load_code, summary};
 use super::Ctx;
 use crate::cli::PluginCheckArgs;
 use anyhow::{Context, Result};
+use appv3_plugin_install::tree::{tree_hash, Limits};
 use appv3_plugins::load;
 use std::process::ExitCode;
 
@@ -27,6 +28,12 @@ pub(super) fn check(args: &PluginCheckArgs) -> Result<ExitCode> {
             Ok(report) => warnings += report.warnings.len(),
             Err(_) => failed = true,
         }
+    }
+    out.push(blank());
+    // What a gallery entry lists as `sha256` for this folder as it is installed.
+    match tree_hash(&args.folder, &Limits::default()) {
+        Ok(hash) => out.push(vec![ind(2), sp(Tone::Dim, "sha256 (gallery)  "), sp(Tone::Plain, hash)]),
+        Err(why) => out.push(note(2, Tone::Warn, "⚠", &format!("No gallery fingerprint: {why}"))),
     }
     out.push(blank());
     out.push(match (failed, warnings) {

@@ -252,6 +252,23 @@ fn check_names_what_each_fixture_adds() {
 }
 
 #[test]
+fn check_prints_the_gallery_fingerprint_of_the_folder() {
+    let sb = Sandbox::new();
+    let dir = sb.copy_of("review-kit", "review-kit");
+    let o = sb.run(&["plugin", "check", dir.to_str().unwrap()]);
+    let out = stdout(&o);
+    assert_eq!(code(&o), 0, "{out}\n{}", stderr(&o));
+    let line = out.lines().find(|l| l.contains("sha256 (gallery)")).unwrap_or_else(|| panic!("no fingerprint line in:\n{out}"));
+    let hash = line.rsplit(' ').next().unwrap();
+    let want = appv3_plugin_install::tree::tree_hash(&dir, &Default::default()).unwrap();
+    assert_eq!(hash, want, "{line}");
+    // A .git in the folder is not part of the plugin as installed.
+    write(&dir.join(".git/HEAD"), "ref: refs/heads/main\n");
+    let again = stdout(&sb.run(&["plugin", "check", dir.to_str().unwrap()]));
+    assert!(again.contains(&want), "{again}");
+}
+
+#[test]
 fn check_lists_the_tools_of_the_code_and_their_problems_once() {
     let sb = Sandbox::new();
     let dir = plugin_with_tool(&sb, "changelog-tools");

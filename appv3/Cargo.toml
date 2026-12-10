@@ -11,6 +11,7 @@ members = [
     "crates/jsplugin",
     "crates/luauplugin",
     "crates/plugins",
+    "crates/plugin-install",
     "crates/agent",
     "crates/memory",
     "crates/mcp",
@@ -77,6 +78,7 @@ appv3-plugin-host = { path = "crates/plugin-host" }
 appv3-jsplugin = { path = "crates/jsplugin" }
 appv3-luauplugin = { path = "crates/luauplugin" }
 appv3-plugins = { path = "crates/plugins" }
+appv3-plugin-install = { path = "crates/plugin-install" }
 appv3-agent = { path = "crates/agent" }
 appv3-terminal = { path = "crates/terminal" }
 appv3-memory = { path = "crates/memory" }

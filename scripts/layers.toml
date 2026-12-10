@@ -14,6 +14,7 @@ layers = [
   ["jsplugin", "luauplugin"],
   ["providers"],
   ["tools"],
+  ["plugin-install"],
   ["terminal", "preview"],
   ["agent"],
   ["mcp"],
@@ -34,6 +35,7 @@ memory = "forbid"
 plugin-host = "forbid"
 plugins = "forbid"
 preview = "forbid"
+plugin-install = "deny"
 terminal = "deny"
 agent = "deny"
 api = "deny"

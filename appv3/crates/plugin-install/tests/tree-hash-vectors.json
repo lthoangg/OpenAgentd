@@ -1,0 +1,148 @@
+{
+  "format": "agentd-plugin-tree-v1",
+  "about": "Input trees and the tree hash each must give. Entries list every folder, file and link under the plugin folder; `mode` is a file's Unix mode where it matters. Paths use '/', relative to the plugin folder. Folders are created before what is in them.",
+  "cases": [
+    {
+      "name": "empty folder",
+      "entries": [],
+      "sha256": "c15ae9a7a28d3bb7dc9b960674334f38b820e5be65491e5ab71b82b57c6f534d"
+    },
+    {
+      "name": "one manifest",
+      "entries": [
+        {
+          "kind": "file",
+          "path": "plugin.json",
+          "content": "{}"
+        }
+      ],
+      "sha256": "2566c919fc3559c00fdb69135edd916356bde212cb29f6bbd9e88485877d650d"
+    },
+    {
+      "name": "folders sort by the bytes of the whole path",
+      "entries": [
+        {
+          "kind": "dir",
+          "path": "a"
+        },
+        {
+          "kind": "file",
+          "path": "a/x",
+          "content": "x\n"
+        },
+        {
+          "kind": "dir",
+          "path": "a/y"
+        },
+        {
+          "kind": "file",
+          "path": "a/y/z",
+          "content": ""
+        },
+        {
+          "kind": "dir",
+          "path": "a-b"
+        },
+        {
+          "kind": "file",
+          "path": "b.txt",
+          "content": "b"
+        },
+        {
+          "kind": "file",
+          "path": "C.txt",
+          "content": "upper"
+        }
+      ],
+      "sha256": "ffab3cf6ad936e6d17076e4d8a97c3ce56085c5e98d8802bec575ed2d70a2a83"
+    },
+    {
+      "name": "a link inside the plugin",
+      "entries": [
+        {
+          "kind": "dir",
+          "path": "skills"
+        },
+        {
+          "kind": "dir",
+          "path": "skills/real"
+        },
+        {
+          "kind": "file",
+          "path": "skills/real/SKILL.md",
+          "content": "---\nname: real\n---\n"
+        },
+        {
+          "kind": "link",
+          "path": "skills/alias",
+          "target": "real"
+        }
+      ],
+      "sha256": "69caa52d291fd0bf268089d3e523a592319324be3b587db30dbfa4931de01631"
+    },
+    {
+      "name": "the exec bit is not hashed",
+      "entries": [
+        {
+          "kind": "dir",
+          "path": "bin"
+        },
+        {
+          "kind": "file",
+          "path": "bin/run",
+          "content": "#!/bin/sh\necho hi\n",
+          "mode": "755"
+        }
+      ],
+      "sha256": "061691a81c52871392d1cf57893614b0b21d44a896b2c7ae481a8c20ae565019"
+    },
+    {
+      "name": "a root .git is not hashed",
+      "entries": [
+        {
+          "kind": "file",
+          "path": "plugin.json",
+          "content": "{}"
+        },
+        {
+          "kind": "dir",
+          "path": ".git"
+        },
+        {
+          "kind": "file",
+          "path": ".git/HEAD",
+          "content": "ref: refs/heads/main\n"
+        }
+      ],
+      "sha256": "2566c919fc3559c00fdb69135edd916356bde212cb29f6bbd9e88485877d650d"
+    },
+    {
+      "name": "non-ASCII names",
+      "entries": [
+        {
+          "kind": "dir",
+          "path": "skills"
+        },
+        {
+          "kind": "dir",
+          "path": "skills/café"
+        },
+        {
+          "kind": "file",
+          "path": "skills/café/SKILL.md",
+          "content": "x"
+        },
+        {
+          "kind": "dir",
+          "path": "skills/cafe"
+        },
+        {
+          "kind": "file",
+          "path": "skills/cafe/SKILL.md",
+          "content": "y"
+        }
+      ],
+      "sha256": "aa83e0f2f8a8935995b57f158c423405e53223b95a367d7622d2d6dd38936f15"
+    }
+  ]
+}

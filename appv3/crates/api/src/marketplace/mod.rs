@@ -85,6 +85,39 @@ pub fn items<'a>(doc: &'a Value, kind: &str) -> Result<&'a Vec<Value>, String> {
     doc.get(kind).and_then(Value::as_array).ok_or_else(|| format!("no {kind}"))
 }
 
+// ── entry rules (shared by every list) ─────────────────────────────────────
+
+fn version_tuple(v: &str) -> Option<(u64, u64, u64)> {
+    let mut it = v.trim().trim_start_matches('v').split(['.', '-', '+']).map(|p| p.parse::<u64>().ok());
+    Some((it.next()??, it.next().flatten().unwrap_or(0), it.next().flatten().unwrap_or(0)))
+}
+
+/// Whether this build is at least `min`.
+pub(crate) fn app_at_least(min: &str, app: &str) -> bool {
+    match (version_tuple(min), version_tuple(app)) {
+        (Some(m), Some(a)) => a >= m,
+        _ => false,
+    }
+}
+
+/// An address an entry may name (see [`allowed_url`]).
+pub(crate) fn https_url(v: Option<&Value>) -> Option<String> {
+    let s = v?.as_str()?;
+    reqwest::Url::parse(s).ok().filter(allowed_url).map(|_| s.to_string())
+}
+
+/// Trimmed text of 1 to `max` characters.
+pub(crate) fn short_str(v: Option<&Value>, max: usize) -> Option<String> {
+    let s = v?.as_str()?.trim();
+    (!s.is_empty() && s.chars().count() <= max).then(|| s.to_string())
+}
+
+/// An entry id: lowercase letters, digits and `-`, from a letter, at most 40.
+pub(crate) fn valid_id(id: &str) -> bool {
+    let b = id.as_bytes();
+    !b.is_empty() && b.len() <= 40 && b[0].is_ascii_lowercase() && b.iter().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || *c == b'-')
+}
+
 // ── cache ───────────────────────────────────────────────────────────────────
 
 fn cache_dir(kind: &str) -> PathBuf {

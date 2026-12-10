@@ -4,6 +4,7 @@
 //! fetches and caches it). Entries are data only: an `https` address and
 //! how it signs in, never a program to run.
 
+use crate::marketplace::{app_at_least, https_url, short_str, valid_id};
 use serde_json::{json, Value};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -77,34 +78,6 @@ impl Gallery {
 }
 
 // ── parsing ─────────────────────────────────────────────────────────────────
-
-fn version_tuple(v: &str) -> Option<(u64, u64, u64)> {
-    let mut it = v.trim().trim_start_matches('v').split(['.', '-', '+']).map(|p| p.parse::<u64>().ok());
-    Some((it.next()??, it.next().flatten().unwrap_or(0), it.next().flatten().unwrap_or(0)))
-}
-
-/// Whether this build is at least `min`.
-fn app_at_least(min: &str, app: &str) -> bool {
-    match (version_tuple(min), version_tuple(app)) {
-        (Some(m), Some(a)) => a >= m,
-        _ => false,
-    }
-}
-
-fn https_url(v: Option<&Value>) -> Option<String> {
-    let s = v?.as_str()?;
-    reqwest::Url::parse(s).ok().filter(crate::marketplace::allowed_url).map(|_| s.to_string())
-}
-
-fn short_str(v: Option<&Value>, max: usize) -> Option<String> {
-    let s = v?.as_str()?.trim();
-    (!s.is_empty() && s.chars().count() <= max).then(|| s.to_string())
-}
-
-fn valid_id(id: &str) -> bool {
-    let b = id.as_bytes();
-    !b.is_empty() && b.len() <= 40 && b[0].is_ascii_lowercase() && b.iter().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || *c == b'-')
-}
 
 /// A logo the app can draw safely: path commands and numbers only (never
 /// markup), within a size cap, on a four-number view box. Anything else is

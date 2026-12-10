@@ -43,6 +43,7 @@ fn main() {
                 "island_context_menu",
                 "island_mark_all_read",
                 "island_viewing",
+                "agent_pages_shown",
                 "session_read",
                 "island_settings",
                 "island_update_settings",

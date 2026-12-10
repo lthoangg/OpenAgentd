@@ -1,11 +1,16 @@
-//! The agent's local pages while no app window is open.
+//! The agent's local pages, loaded out of sight by the shell.
 //!
-//! An app window keeps the pages the agent uses loaded out of sight (the
-//! web's `PreviewKeepAlive`), so the agent can drive them with the Browser
-//! tab closed. With every app window closed the shell does it instead: one
-//! hidden window per page, loading `agent-page.html`, which frames the
-//! page from the bundled server's preview listener. Framed, the page's
-//! injected script polls the server for the agent's commands by itself.
+//! The agent drives a page through the page's own injected script, which
+//! runs only while something loads the page. For the bundled server the
+//! shell does it: one hidden window per page, loading `agent-page.html`,
+//! which frames the page from the server's preview listener. Framed, the
+//! page's script polls the server for the agent's commands by itself.
+//!
+//! The shell, not an app window, because macOS pauses the scripts of a
+//! window that is minimized or on another Space: pages an app window
+//! framed stopped answering whenever it was out of sight. These windows
+//! run with background throttling off. App windows on the bundled server
+//! frame nothing themselves (the web's `PreviewKeepAlive`).
 //!
 //! The server lists the pages (`GET /api/preview`, `agent_page`) and says
 //! when the list changes (`preview_agent_pages` on the event stream the
@@ -13,13 +18,16 @@
 //! its session is deleted, or it lapses unused.
 //!
 //! Rules:
-//! - No copies while an app window is open: its hidden frame takes over.
-//! - No copies unless another shell window (tray popup, island)
-//!   already keeps the app running: a hidden window must not stop closing
+//! - No copy of a page a Preview tab shows in a window in sight: that
+//!   tab's page answers the agent, so the user watches it work, and two
+//!   pages must not poll one listener. Windows say which they show
+//!   (`agent_pages_shown`).
+//! - Copies only while another window (an app window, the tray popup, the
+//!   island) keeps the app running: a hidden window must not stop closing
 //!   the last window from quitting the app where it quits today.
 //! - Local pages of the bundled server only.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 
@@ -34,6 +42,10 @@ const HOST_PAGE: &str = "agent-page.html";
 const RESYNC_EVERY: Duration = Duration::from_secs(60);
 /// How long a list or open request may take.
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
+/// A change is acted on this long after it is heard: a page the agent just
+/// opened often opens in a Preview tab too, and the window says so
+/// (`agent_pages_shown`) before a copy starts polling beside the tab.
+const SETTLE: Duration = Duration::from_millis(1500);
 /// A page lays out at a real desktop size.
 const PAGE_SIZE: (f64, f64) = (1280.0, 800.0);
 
@@ -67,24 +79,65 @@ struct Opened {
 }
 
 /// Whether hidden copies may run, from the labels of the windows that stay
-/// open: none while an app window is open, and only while another shell
-/// window keeps the app running (copies do not count).
+/// open: while any other window keeps the app running (copies do not count).
 pub fn copies_allowed<'a>(labels: impl IntoIterator<Item = &'a str>) -> bool {
-    let mut keeps_app = false;
-    for label in labels {
-        if !crate::window::is_overlay_window(label) {
-            return false;
-        }
-        if !is_agent_page_window(label) {
-            keeps_app = true;
-        }
-    }
-    keeps_app
+    labels.into_iter().any(|label| !is_agent_page_window(label))
 }
 
-/// The pages that get a hidden copy: the local pages an agent holds.
-pub fn wanted(rows: &[PreviewRow]) -> Vec<&PreviewRow> {
-    rows.iter().filter(|row| row.agent_page.as_ref().is_some_and(|page| !page.is_null())).collect()
+/// The pages that get a hidden copy: the local pages an agent holds that
+/// no Preview tab in sight shows (`shown`, preview ids).
+pub fn wanted<'a>(rows: &'a [PreviewRow], shown: &HashSet<String>) -> Vec<&'a PreviewRow> {
+    rows.iter().filter(|row| row.agent_page.as_ref().is_some_and(|page| !page.is_null()) && !shown.contains(&row.id)).collect()
+}
+
+/// Most preview ids one window may name, and their longest length: a
+/// window names a few listener ids (UUIDs); more is not a real window.
+const MAX_SHOWN: usize = 64;
+const MAX_ID_LEN: usize = 64;
+
+/// The previews each app window's Preview tabs show while it is in sight.
+#[derive(Default)]
+struct Shown(HashMap<String, HashSet<String>>);
+
+impl Shown {
+    fn set(&mut self, label: &str, ids: Vec<String>) {
+        let ids: HashSet<String> = ids.into_iter().filter(|id| !id.is_empty() && id.len() <= MAX_ID_LEN).take(MAX_SHOWN).collect();
+        if ids.is_empty() {
+            self.0.remove(label);
+        } else {
+            self.0.insert(label.to_string(), ids);
+        }
+    }
+
+    fn forget(&mut self, label: &str) {
+        self.0.remove(label);
+    }
+
+    fn ids(&self) -> HashSet<String> {
+        self.0.values().flatten().cloned().collect()
+    }
+}
+
+fn shown() -> std::sync::MutexGuard<'static, Shown> {
+    static SHOWN: OnceLock<Mutex<Shown>> = OnceLock::new();
+    SHOWN.get_or_init(Default::default).lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// App window `label` now shows `ids` in Preview tabs it has in sight
+/// (none when it is hidden): those pages need no copy.
+pub fn set_shown(label: &str, ids: Vec<String>) {
+    shown().set(label, ids);
+    changed();
+}
+
+/// An app window on the bundled server says which agent pages its Preview
+/// tabs show while it is in sight (`preview_ids`, empty when hidden).
+#[tauri::command]
+pub fn agent_pages_shown(window: tauri::WebviewWindow, preview_ids: Vec<String>) {
+    if crate::window::is_overlay_window(window.label()) {
+        return;
+    }
+    set_shown(window.label(), preview_ids);
 }
 
 /// What to do to go from `current` to `wanted` copies (preview id to the
@@ -157,7 +210,9 @@ pub fn start(app: &AppHandle) {
     tauri::async_runtime::spawn(async move {
         let client = reqwest::Client::builder().timeout(REQUEST_TIMEOUT).build().unwrap_or_default();
         loop {
-            let _ = tokio::time::timeout(RESYNC_EVERY, wake().notified()).await;
+            if tokio::time::timeout(RESYNC_EVERY, wake().notified()).await.is_ok() {
+                tokio::time::sleep(SETTLE).await;
+            }
             sync(&app, &client).await;
         }
     });
@@ -183,6 +238,7 @@ const AGENT_PAGES_EVENT: &str = "preview_agent_pages";
 /// An app window is closing. When no copy may run once it is gone, the
 /// copies close first, so the app quits as it does without them.
 pub fn app_window_closing(app: &AppHandle, label: &str) {
+    shown().forget(label);
     let windows = app.webview_windows();
     if !copies_allowed(windows.keys().map(String::as_str).filter(|l| *l != label)) {
         apply(app, &HashMap::new());
@@ -211,7 +267,8 @@ async fn sync(app: &AppHandle, client: &reqwest::Client) {
         }
     };
     let mut next = HashMap::new();
-    for row in wanted(&rows) {
+    let shown_ids = shown().ids();
+    for row in wanted(&rows, &shown_ids) {
         let Some(target) = row.agent_page.as_ref() else { continue };
         match open(client, base, token.as_deref(), &row.workspace, target).await {
             Ok(src) => {
@@ -360,9 +417,9 @@ mod tests {
     }
 
     #[test]
-    fn copies_run_only_with_no_app_window_and_something_keeping_the_app() {
-        assert!(!copies_allowed(["main"].iter().copied()), "an app window loads the pages");
-        assert!(!copies_allowed(["main-2", crate::island::ISLAND_WINDOW].iter().copied()));
+    fn copies_run_while_any_window_keeps_the_app() {
+        assert!(copies_allowed(["main"].iter().copied()), "an app window, open or minimized");
+        assert!(copies_allowed(["main-2", crate::island::ISLAND_WINDOW].iter().copied()));
         assert!(copies_allowed([crate::island::ISLAND_WINDOW].iter().copied()));
         assert!(copies_allowed([crate::tray_popup::TRAY_POPUP_WINDOW, "agent-page/a"].iter().copied()));
         assert!(!copies_allowed(std::iter::empty()), "nothing keeps the app: closing the last window quits it");
@@ -370,15 +427,40 @@ mod tests {
     }
 
     #[test]
-    fn only_pages_an_agent_holds_get_a_copy() {
+    fn only_pages_an_agent_holds_and_no_tab_shows_get_a_copy() {
         let rows = vec![
             row("held", Some(serde_json::json!({"kind": "url", "url": "http://localhost:5173"}))),
             row("file", Some(serde_json::json!({"kind": "file", "path": "a.html"}))),
             row("users", None),
             row("null", Some(serde_json::Value::Null)),
         ];
-        let ids: Vec<&str> = wanted(&rows).iter().map(|r| r.id.as_str()).collect();
+        let ids: Vec<&str> = wanted(&rows, &HashSet::new()).iter().map(|r| r.id.as_str()).collect();
         assert_eq!(ids, ["held", "file"]);
+        // A Preview tab in sight shows "held": its page answers the agent.
+        let ids: Vec<&str> = wanted(&rows, &HashSet::from(["held".to_string()])).iter().map(|r| r.id.as_str()).collect();
+        assert_eq!(ids, ["file"]);
+    }
+
+    #[test]
+    fn shown_pages_are_kept_per_window_until_it_closes() {
+        let mut shown = Shown::default();
+        shown.set("main", vec!["a".into(), "b".into()]);
+        shown.set("main-2", vec!["b".into(), "c".into()]);
+        assert_eq!(shown.ids(), HashSet::from(["a".to_string(), "b".to_string(), "c".to_string()]));
+        shown.set("main", vec![]);
+        assert_eq!(shown.ids(), HashSet::from(["b".to_string(), "c".to_string()]));
+        shown.forget("main-2");
+        assert!(shown.ids().is_empty());
+    }
+
+    #[test]
+    fn a_window_names_a_bounded_number_of_short_ids() {
+        let mut shown = Shown::default();
+        let many: Vec<String> = (0..500).map(|i| format!("id-{i}")).chain(["x".repeat(500)]).collect();
+        shown.set("main", many);
+        let ids = shown.ids();
+        assert_eq!(ids.len(), MAX_SHOWN);
+        assert!(ids.iter().all(|id| id.len() <= MAX_ID_LEN));
     }
 
     #[test]

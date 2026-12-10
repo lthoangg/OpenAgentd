@@ -188,9 +188,15 @@ export function savedServerTitle(server: SavedAppServer, names?: ComputerNames |
  */
 export function computerNameKey(status: AppBackendStatus | null): string | null {
   if (!status) return null
-  if (status.mode === 'bundled' || (!status.external && status.mode !== 'external')) return BUILT_IN_NAME_KEY
+  if (isBuiltInServer(status)) return BUILT_IN_NAME_KEY
   if (status.account_device) return status.account_device.device_id
   return normalizeServerOrigin(status.base_url) || null
+}
+
+/** The window is on the desktop's own server (the bundled sidecar), not a saved one. */
+export function isBuiltInServer(status: AppBackendStatus | null | undefined): boolean {
+  if (!status) return false
+  return status.mode === 'bundled' || (!status.external && status.mode !== 'external')
 }
 
 /**
@@ -209,7 +215,7 @@ export function formatBackendConnectionLabel(
     if (!fallback || fallback === '/api' || fallback.endsWith('://api')) return 'built-in'
     return hostFromBaseUrl(fallback)
   }
-  if (status.mode === 'bundled' || (!status.external && status.mode !== 'external')) {
+  if (isBuiltInServer(status)) {
     return 'built-in'
   }
   if (status.account_device) return accountComputerTitle(status.account_device, status.computer_names)
@@ -253,7 +259,7 @@ const NOTIFICATION_NAME_MAX_CHARS = 40
 export function notificationServerName(status: AppBackendStatus | null): string | null {
   if (!status) return null
   if (status.account_device) return accountComputerTitle(status.account_device, status.computer_names)
-  const builtIn = status.mode === 'bundled' || (!status.external && status.mode !== 'external')
+  const builtIn = isBuiltInServer(status)
   const current = normalizeServerOrigin(status.base_url)
   const saved = new Set(status.servers.map((server) => normalizeServerOrigin(server.base_url)))
   if (!builtIn && current) saved.add(current)

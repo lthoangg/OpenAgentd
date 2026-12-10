@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-agent-pages-shown"
+description = "Enables the agent_pages_shown command without any pre-configured scope."
+commands.allow = ["agent_pages_shown"]
+
+[[permission]]
+identifier = "deny-agent-pages-shown"
+description = "Denies the agent_pages_shown command without any pre-configured scope."
+commands.deny = ["agent_pages_shown"]

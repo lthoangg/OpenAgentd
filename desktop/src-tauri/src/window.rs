@@ -554,7 +554,7 @@ async fn build_app_window_sized(
     }
     win.show().context("show window")?;
     win.set_focus().ok();
-    // Its hidden frame takes over the agent's pages from the shell's copies.
+    // A window keeps the app running, so the shell's copies of the agent's pages may run.
     crate::agent_pages::changed();
     log::info!("startup: window shown window={} theme={theme:?} at_ms={}", win.label(), crate::launch_ms());
     Ok(win)

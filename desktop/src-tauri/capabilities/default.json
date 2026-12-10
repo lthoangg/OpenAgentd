@@ -69,6 +69,7 @@
     "allow-island-update-settings",
     "allow-app-server-watch-states",
     "allow-island-viewing",
+    "allow-agent-pages-shown",
     "allow-session-read",
     "allow-updater-check",
     "allow-updater-download",

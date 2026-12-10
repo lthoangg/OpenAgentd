@@ -738,6 +738,7 @@ fn main() {
             island::session_menu::island_context_menu,
             island::session_menu::island_mark_all_read,
             island::commands::island_viewing,
+            agent_pages::agent_pages_shown,
             island::commands::session_read,
             island::commands::island_settings,
             island::commands::island_update_settings,

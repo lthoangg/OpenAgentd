@@ -27,11 +27,24 @@
  * saw the agent open. With several windows, only the one holding a Web Lock
  * frames them, so one page polls a listener; a window in front takes it
  * from one out of sight (`keep-alive-lock`).
+ *
+ * In the desktop app on its own server none of this runs: the shell loads
+ * the agent's pages in windows macOS never pauses
+ * (`desktop/src-tauri/src/agent_pages.rs`), while an app window here is
+ * paused whenever it is minimized or on another Space. The window only
+ * tells the shell which pages its Preview tabs show while it is in sight,
+ * since those tabs answer the agent and two pages must not poll one
+ * listener (`ShellShownPages`).
  */
 import { useEffect, useRef, useState } from 'react'
 import { apiBaseUrl } from '@/api/base-url'
 import { listAgentPages, openPreview, previewMode } from '@/api/preview'
 import { useIsMobile } from '@/hooks/use-mobile'
+import { useQuery } from '@tanstack/react-query'
+import { getAppBackendStatus, isBuiltInServer } from '@/lib/app-backend'
+import { isDesktopShell } from '@/lib/desktop-shell'
+import { queryClient } from '@/lib/query-client'
+import { queryKeys } from '@/queries/keys'
 import {
   type AgentPreview,
   isShownInTab,
@@ -185,6 +198,60 @@ function HiddenPreviewFrame({ entry }: { entry: AgentPreview }) {
 }
 
 export function PreviewKeepAlive() {
+  return isDesktopShell() ? <DesktopPreviewKeepAlive /> : <WindowPreviewKeepAlive />
+}
+
+/** The desktop app: the shell loads the pages on its own server; this window does on a saved one. */
+function DesktopPreviewKeepAlive() {
+  // `useBackendStatusQuery`'s query, on the app's client by name: this is
+  // mounted beside the router, outside its QueryClientProvider (and that
+  // hook's module would pull the whole API client into the first bundle).
+  const status = useQuery({ queryKey: queryKeys.backendStatus(), queryFn: getAppBackendStatus, staleTime: 10_000 }, queryClient)
+  // Until the window knows its server, it frames nothing: a frame opened and
+  // dropped a moment later would reload the agent's page for nothing.
+  if (status.isPending) return null
+  return isBuiltInServer(status.data) ? <ShellShownPages /> : <WindowPreviewKeepAlive />
+}
+
+/** Whether this window's document is in sight (not minimized, not on another Space). */
+function useDocumentVisible(): boolean {
+  const [visible, setVisible] = useState(() => !document.hidden)
+  useEffect(() => {
+    const update = () => setVisible(!document.hidden)
+    document.addEventListener('visibilitychange', update)
+    return () => document.removeEventListener('visibilitychange', update)
+  }, [])
+  return visible
+}
+
+async function reportShownPages(previewIds: string[]): Promise<void> {
+  try {
+    const { invoke } = await import('@tauri-apps/api/core')
+    await invoke('agent_pages_shown', { previewIds })
+  } catch {
+    // An older shell without the command: its own copies decide.
+  }
+}
+
+/**
+ * Tells the shell which agent pages this window's Preview tabs show while
+ * it is in sight (none while hidden: a paused tab answers nothing), so the
+ * shell keeps no second copy of them.
+ */
+function ShellShownPages() {
+  const tabs = usePreviewKeepAliveStore((s) => s.tabs)
+  const visible = useDocumentVisible()
+  const shown = visible ? [...new Set(Object.values(tabs).flatMap((tab) => (tab.previewId ? [tab.previewId] : [])))].sort() : []
+  const key = shown.join('\n')
+  useEffect(() => {
+    void reportShownPages(key ? key.split('\n') : [])
+  }, [key])
+  useEffect(() => () => void reportShownPages([]), [])
+  return null
+}
+
+/** A browser, or a desktop window on a saved server: this window frames the agent's pages. */
+function WindowPreviewKeepAlive() {
   const phone = useIsMobile()
   const usable = !phone && previewMode() !== 'unavailable'
   const agent = usePreviewKeepAliveStore((s) => s.agent)

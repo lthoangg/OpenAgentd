@@ -38,6 +38,7 @@ const SUBMITTED: SessionPlan = {
 }
 
 let approvals: unknown[] = []
+let keepGoingDefault = false
 
 function renderStrip(ui: ReactElement = <PlanWaitingStrip />) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -47,6 +48,7 @@ function renderStrip(ui: ReactElement = <PlanWaitingStrip />) {
 beforeEach(() => {
   plan = { ...SUBMITTED }
   approvals = []
+  keepGoingDefault = false
   resetPlanSurface()
   resetPlanDecisionChoice()
   usePlanCommentsInChat.setState({ block: null })
@@ -58,7 +60,7 @@ beforeEach(() => {
       approvals.push(JSON.parse(String(init?.body)))
       return new Response(JSON.stringify({ status: 'accepted', message_id: 'm' }), { status: 202 })
     }
-    return new Response(JSON.stringify({ max_turns: 50, keep_going_default: false }))
+    return new Response(JSON.stringify({ max_turns: 50, keep_going_default: keepGoingDefault }))
   }) as unknown as typeof fetch
 })
 afterEach(() => {
@@ -79,6 +81,18 @@ describe('PlanWaitingStrip', () => {
     renderStrip()
     fireEvent.click(screen.getByRole('button', { name: 'Approve' }))
     await waitFor(() => expect(approvals).toEqual([{ revision: 2 }]))
+  })
+
+  it('keeps going with "Keep going after approval" on, and has a short label for a phone', async () => {
+    keepGoingDefault = true
+    plan = { ...SUBMITTED, done_when: 'Coupons apply at checkout.' }
+    renderStrip()
+    const approve = await screen.findByRole('button', { name: 'Approve and keep going (50 turns)' })
+    // The narrow composer shows the short words; CSS picks one by width.
+    expect(approve.querySelector('.\\@md\\:hidden')?.textContent).toBe('Keep going (50 turns)')
+    fireEvent.click(approve)
+    // The default turns travel as an empty keep_going: the server fills them in.
+    await waitFor(() => expect(approvals).toEqual([{ revision: 2, keep_going: {} }]))
   })
 
   it('waits for comments in the chat box to be sent before approving', () => {

@@ -36,28 +36,40 @@ function PlanLink({ target, title, doneWhen }: { target: PlanReviewTarget; title
   const unsent = commentsInChat + draft.comments.length + (draft.composer?.text.trim() ? 1 : 0)
   const revision = target.revision
   return (
-    <div role="status" data-plan-waiting="" className="flex min-w-0 items-center gap-1.5 px-1 pb-1.5 text-xs">
-      <span className="shrink-0 text-(--accent-orange-text)">{planReviewLabel(revision)}</span>
-      {title && (
-        <>
-          <span aria-hidden="true" className="shrink-0 text-(--color-text-muted)">·</span>
-          <span className="min-w-0 truncate text-(--color-text)" title={title}>{title}</span>
-        </>
-      )}
-      <Button type="button" size="xs" variant="quiet" className="ml-auto shrink-0" onClick={() => dispatchAppEvent(APP_EVENTS.openPlan)}>
-        Open plan
-      </Button>
-      <Button
-        type="button"
-        size="xs"
-        variant="primary"
-        className="shrink-0"
-        title={decision.error ?? (unsent > 0 ? UNSENT_COMMENTS_HINT : undefined)}
-        disabled={decision.submitting || unsent > 0}
-        onClick={decision.approve}
-      >
-        {decision.approveLabel}
-      </Button>
+    <div className="@container min-w-0">
+      <div role="status" data-plan-waiting="" className="flex min-w-0 items-center gap-1.5 px-1 pb-1.5 text-xs">
+        <span className="shrink-0 text-(--accent-orange-text)">{planReviewLabel(revision)}</span>
+        {/* The title only where it has room; on a phone it would squeeze to a stray "·". */}
+        {title && (
+          <>
+            <span aria-hidden="true" className="hidden shrink-0 text-(--color-text-muted) @md:inline">·</span>
+            <span className="hidden min-w-0 truncate text-(--color-text) @md:inline" title={title}>{title}</span>
+          </>
+        )}
+        <Button type="button" size="xs" variant="quiet" className="ml-auto shrink-0" onClick={() => dispatchAppEvent(APP_EVENTS.openPlan)}>
+          Open plan
+        </Button>
+        <Button
+          type="button"
+          size="xs"
+          variant="primary"
+          className="shrink-0"
+          title={decision.error ?? (unsent > 0 ? UNSENT_COMMENTS_HINT : undefined)}
+          aria-label={decision.approveLabel}
+          disabled={decision.submitting || unsent > 0}
+          onClick={decision.approve}
+        >
+          {decision.onlyKeepGoing ? (
+            <>
+              {/* "Keep going (N turns)" below 28rem, so the strip keeps to one row on a phone. */}
+              <span className="@md:hidden">{decision.approveLabel.replace(/^Approve and keep going/, 'Keep going')}</span>
+              <span className="hidden @md:inline">{decision.approveLabel}</span>
+            </>
+          ) : (
+            decision.approveLabel
+          )}
+        </Button>
+      </div>
     </div>
   )
 }

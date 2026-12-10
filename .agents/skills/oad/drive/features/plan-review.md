@@ -51,9 +51,17 @@ comments on it and replies in the chat, which sends it back.
   "Changes since rev X to rev Y", two pickers (**Compare from revision**,
   **Compare to revision**) and "+a −b". It opens on the last revision the
   user reviewed (submitted or approved), else the one before. Approve stays.
+  A **Changed sections** line ("Changed in" and one button per section)
+  names each section a change is in: the nearest heading, a bold-label
+  paragraph (`**Constraints.**`), or "<section> · row <first cell>" for a
+  table row. A button scrolls to that change. Each change block opens with
+  its section names, and long unchanged runs fold behind **Show N unchanged
+  lines**.
   A plan from before revisions were kept says "Earlier revisions weren't
   kept." A submitted plan's transcript row reads "+a −b since rev X", which
   opens that diff.
+- The Plan tab has no editor and no Clear: the plan changes through the
+  agent or its file (**Open file**).
 
 ## How to get to it (user POV)
 

@@ -3,18 +3,17 @@
 //! `action` writes the plan file ([`crate::plan`]): `write` and `edit`
 //! revise the current plan, `new` closes it (its file stays) and starts a
 //! fresh one for different work;
-//! `submit: true` then opens a plan review, a `pending_questions` row with
-//! `payload.kind = "plan_review"`, and pauses the turn like `ask_human`. The
-//! answer route closes it ([`crate::plan::resolve_review`]). A failed save
-//! opens no review. The review was a separate `submit_plan` tool before;
-//! old transcripts and reviews still carry that name.
+//! `submit: true` then marks the revision in review, tells the user, and
+//! ends the turn once the step's other calls finish: nothing is held open,
+//! and the decision arrives as the user's next message
+//! ([`crate::plan::decision`]). A failed save submits nothing. The review
+//! was a separate `submit_plan` tool before; old transcripts still carry
+//! that name.
 
-use super::{invalid_args, lax_bool, publish_input_needed};
-use crate::events;
-use crate::plan::{self, PlanChange, PlanEdit, PlanTarget, APPROVE_LABEL, PLAN_REVIEW_KIND, REQUEST_CHANGES_LABEL};
-use crate::stream_store::store;
+use super::{invalid_args, lax_bool};
+use crate::plan::{self, PlanChange, PlanEdit, PlanTarget};
 use appv3_db::DbPool;
-use appv3_tools::{paths, Suspension, Tool, ToolContext, ToolError, ToolOutput, ToolResult};
+use appv3_tools::{paths, Tool, ToolContext, ToolError, ToolOutput, ToolResult};
 use async_trait::async_trait;
 use serde_json::{json, Value};
 use std::path::Path;
@@ -45,7 +44,7 @@ fn submit_flag(v: Option<&Value>) -> Result<bool, String> {
 }
 
 /// Whether a `plan` call's raw arguments ask for a review, so the agent
-/// loop runs it last and pauses on it.
+/// loop runs it last and ends the turn after it.
 pub fn submits(arguments: &str) -> bool {
     serde_json::from_str::<Value>(arguments).ok().is_some_and(|a| submit_flag(a.get("submit")) == Ok(true))
 }
@@ -220,7 +219,8 @@ impl Tool for PlanTool {
         if let Some(reason) = self.agent_only_submit(ctx, &dir).await {
             return Ok(ToolOutput::text(saved.map_or(reason.clone(), |s| format!("{reason}\n{s}"))));
         }
-        self.open_review(ctx, &dir, call.summary).await
+        let submitted = self.submit_for_review(ctx, &dir, call.summary.as_deref())?;
+        Ok(ToolOutput::text(saved.map_or(submitted.clone(), |s| format!("{s}\n{submitted}"))))
     }
 }
 
@@ -240,24 +240,24 @@ impl PlanTool {
         Some(agent_only_submit_text(sender.as_ref(), &path))
     }
 
-    /// Hand the plan to the user for review and pause the turn.
-    async fn open_review(&self, ctx: &ToolContext, dir: &Path, summary: Option<String>) -> ToolResult {
+    /// Put the plan up for review and end the turn after this step. The
+    /// user is told when the turn ends ("Plan ready", not "Done").
+    fn submit_for_review(&self, ctx: &ToolContext, dir: &Path, summary: Option<&str>) -> Result<String, ToolError> {
         let doc = reviewable(dir)?;
-        if ctx.tool_call_id.is_empty() {
-            return Ok(ToolOutput::text("The plan could not be submitted (no tool call id). Ask the user to review it in the Plan panel."));
-        }
-        let payload = review_payload(doc.revision, summary.as_deref());
-        let row = appv3_db::create_pending_question_with(&self.pool, &self.session_id, &ctx.tool_call_id, PLAN_TOOL, &payload).await.map_err(ToolError::exec)?;
-        let sid = appv3_db::codec::api_uuid(&appv3_db::codec::db_id(&self.session_id));
-        let qid = appv3_db::codec::api_uuid(&row.id);
-        plan::open_review(dir, doc.revision, &row.id);
-        let questions = payload["questions"].as_array().cloned().unwrap_or_default();
-        store().push_event(&sid, &events::plan_review_asked(&qid, &sid, &ctx.tool_call_id, &questions, doc.revision), false);
-        publish_input_needed(&self.pool, &self.session_id, &qid, "Plan ready", |_| summary.clone().unwrap_or_else(|| "Review the agent's plan".into())).await;
-        tracing::info!("plan_review_opened session_id={} question_id={} revision={}", sid, qid, doc.revision);
-        Err(ToolError::Suspended(Suspension::Question { question_id: qid, session_id: sid }))
+        plan::submit(dir, doc.revision);
+        let mut meta = ctx.metadata.lock().unwrap();
+        meta.insert(END_TURN_META.into(), json!(true));
+        meta.insert(SUBMITTED_META.into(), json!({"revision": doc.revision, "summary": summary}));
+        tracing::info!("plan_submitted session_id={} revision={}", self.session_id, doc.revision);
+        Ok(plan::decision::submitted_text(doc.revision))
     }
 }
+
+/// Run metadata the agent loop reads after a step: end the turn there.
+pub const END_TURN_META: &str = "end_turn";
+/// Run metadata: the plan this turn submitted (`revision`, `summary`), so
+/// the turn's end tells the user "Plan ready" instead of "Done".
+pub const SUBMITTED_META: &str = "plan_submitted";
 
 /// What a submit in an agent-only turn returns; `sender` is the request's
 /// `extra.sent_from`.
@@ -270,29 +270,6 @@ fn agent_only_submit_text(sender: Option<&Value>, path: &str) -> String {
     } else {
         format!("{head} No reply was asked for, so nothing goes back to it: the plan stays saved at {path} for the user. Say so in your final answer.")
     }
-}
-
-/// The `pending_questions` payload of a plan review.
-pub fn review_payload(revision: u64, summary: Option<&str>) -> Value {
-    let question = match summary {
-        Some(s) => format!("Review plan revision {revision}. {s}"),
-        None => format!("Review plan revision {revision}."),
-    };
-    json!({
-        "kind": PLAN_REVIEW_KIND,
-        "plan_revision": revision,
-        "summary": summary,
-        "questions": [{
-            "question": question,
-            "header": "Plan review",
-            "options": [
-                {"label": APPROVE_LABEL, "description": "Approve and implement this plan.", "recommended": false},
-                {"label": REQUEST_CHANGES_LABEL, "description": "Describe what to change in the plan.", "recommended": false},
-            ],
-            "multiple": false,
-            "custom": true,
-        }],
-    })
 }
 
 fn parse_summary(args: &Value) -> Result<Option<String>, Vec<String>> {
@@ -358,19 +335,6 @@ mod tests {
         assert_eq!(parse_summary(&json!({"summary": "Split step 2"})), Ok(Some("Split step 2".into())));
         assert_eq!(parse_summary(&json!({"summary": "x".repeat(600)})), Ok(Some("x".repeat(600))), "a 600-char summary fits");
         assert!(parse_summary(&json!({"summary": "x".repeat(601)})).is_err());
-    }
-
-    #[test]
-    fn the_review_payload_offers_approve_and_request_changes() {
-        let p = review_payload(3, Some("Now with tests."));
-        assert_eq!(p["kind"], "plan_review");
-        assert_eq!(p["plan_revision"], 3);
-        assert_eq!(p["questions"][0]["question"], "Review plan revision 3. Now with tests.");
-        let labels: Vec<&str> = p["questions"][0]["options"].as_array().unwrap().iter().map(|o| o["label"].as_str().unwrap()).collect();
-        assert_eq!(labels, ["Approve", "Request changes"]);
-        assert_eq!(review_payload(1, None)["summary"], Value::Null);
-        assert_eq!(p["questions"][0]["options"][0]["description"], "Approve and implement this plan.");
-        assert_eq!(p["questions"][0]["options"][1]["description"], "Describe what to change in the plan.");
     }
 
     #[test]

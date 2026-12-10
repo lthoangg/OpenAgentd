@@ -9,22 +9,31 @@
 //! workspace only ever holds Markdown.
 //!
 //! Edits are detected by content hash whoever makes them (the Plan panel, an
-//! outside editor, git) and reported to the agent once: in the review result
-//! when the user edits during a review, else in a note at the next turn
-//! ([`announce_user_edits`]). Compaction restates the plan through
+//! outside editor, git) and reported to the agent once, in a note at its
+//! next turn ([`announce_user_edits`]). Compaction restates the plan through
 //! [`carry_note`], because the messages that wrote it do not survive it.
+//!
+//! Review holds no tool call open: `plan` with `submit: true` marks the
+//! revision in review and ends the agent's turn, and the user's decision
+//! comes back as a user message ([`decision`]). Every change of the review
+//! state is announced as `session_plan` on the global stream, and a plan in
+//! review makes its idle session read as `needs_input`
+//! ([`sessions_in_review`]).
 
+pub mod decision;
 mod review;
 
-use self::review::{ReviewEvent, ReviewMachine, ReviewState};
+pub use self::review::ReviewState;
+use self::review::{ReviewEvent, ReviewMachine};
 use appv3_core::machine::{self, Machine};
 use appv3_core::secret_files::write_atomic;
-use appv3_db::{self as db, DbPool, NewMessage, PendingQuestion};
+use appv3_db::{self as db, DbPool, NewMessage};
 use appv3_tools::paths;
 use chrono::{DateTime, SecondsFormat, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 use sha2::{Digest, Sha256};
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, OnceLock};
 
@@ -38,12 +47,10 @@ pub const WORKSPACE_PLANS_DIR: &str = ".agents/plans";
 const PLANS_GITIGNORE: &str = "*\n";
 pub const PLAN_MAX_CHARS: usize = 100_000;
 
-/// `pending_questions.payload.kind` of a plan review.
+/// `pending_questions.payload.kind` of a plan review from when a review was
+/// a held question; such a row left open is closed at startup
+/// (`crate::question::close_legacy_plan_reviews`).
 pub const PLAN_REVIEW_KIND: &str = "plan_review";
-pub const APPROVE_LABEL: &str = "Approve";
-pub const REQUEST_CHANGES_LABEL: &str = "Request changes";
-/// Longest review answer (feedback); `ask_human` answers keep their own cap.
-pub const PLAN_REVIEW_MAX_ANSWER_CHARS: usize = 8000;
 
 /// `extra` key marking the compaction note that restates the plan.
 pub const SESSION_PLAN_KEY: &str = "session_plan";
@@ -101,6 +108,8 @@ pub struct PlanDoc {
     pub revision: u64,
     pub agent_revision: u64,
     pub approved_revision: Option<u64>,
+    /// Where the plan stands with its reviewer.
+    pub review: ReviewState,
 }
 
 impl PlanDoc {
@@ -207,7 +216,60 @@ fn read_state(dir: &Path) -> Option<PlanState> {
 
 fn write_state(dir: &Path, st: &PlanState) -> std::io::Result<()> {
     std::fs::create_dir_all(dir)?;
-    write_atomic(&state_path(dir), &serde_json::to_string_pretty(st).unwrap_or_default())
+    write_atomic(&state_path(dir), &serde_json::to_string_pretty(st).unwrap_or_default())?;
+    track_review(dir, st.review.in_review().is_some());
+    Ok(())
+}
+
+/// The API id of the session whose artifacts dir is `dir`, when `dir` is
+/// one (a test's temporary folder is not).
+fn session_of(dir: &Path) -> Option<String> {
+    let root = paths::session_artifacts_dir(None);
+    (dir.parent()? == root).then(|| dir.file_name()).flatten().map(|n| db::codec::api_uuid(&db::codec::db_id(&n.to_string_lossy())))
+}
+
+/// Sessions whose plan waits for the user's decision, as API ids: read
+/// from the state files once, then kept by every state write.
+fn in_review_set() -> MutexGuard<'static, HashSet<String>> {
+    static SET: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
+    SET.get_or_init(|| Mutex::new(scan_in_review())).lock().unwrap_or_else(|e| e.into_inner())
+}
+
+fn scan_in_review() -> HashSet<String> {
+    let Ok(entries) = std::fs::read_dir(paths::session_artifacts_dir(None)) else { return HashSet::new() };
+    entries.flatten().map(|e| e.path()).filter(|dir| read_state(dir).is_some_and(|st| st.review.in_review().is_some())).filter_map(|dir| session_of(&dir)).collect()
+}
+
+fn track_review(dir: &Path, in_review: bool) {
+    let Some(sid) = session_of(dir) else { return };
+    let mut set = in_review_set();
+    if in_review {
+        set.insert(sid);
+    } else {
+        set.remove(&sid);
+    }
+}
+
+/// Sessions whose plan was submitted and waits for the user's decision.
+pub fn sessions_in_review() -> HashSet<String> {
+    in_review_set().clone()
+}
+
+/// The plan's review state as the API and `session_plan` send it.
+pub fn review_json(review: &ReviewState) -> Value {
+    json!({"state": review.kind(), "revision": review.revision()})
+}
+
+/// Tell every client the plan of the session at `dir` moved (`session_plan`
+/// on the global stream), and the session's activity with it.
+fn announce_review(dir: &Path, revision: u64, review: &ReviewState) {
+    let Some(sid) = session_of(dir) else { return };
+    crate::broadcaster::publish("session_plan", json!({"session_id": sid, "revision": revision, "review": review_json(review)}));
+    let (Some(pool), Ok(rt)) = (crate::manager::try_pool(), tokio::runtime::Handle::try_current()) else { return };
+    rt.spawn(async move {
+        let activity = crate::session_activity::current(&pool, &sid).await;
+        crate::broadcaster::publish("session_activity", json!({"session_id": sid, "activity": activity.as_str()}));
+    });
 }
 
 /// The state and file path of the session's plan, if it has one. A data-dir
@@ -247,6 +309,7 @@ fn sync_locked(dir: &Path) -> Option<(PlanDoc, PlanState)> {
         revision: st.revision,
         agent_revision: st.agent_revision,
         approved_revision: st.review.approved_revision(),
+        review: st.review.clone(),
     };
     Some((doc, st))
 }
@@ -284,9 +347,14 @@ fn checked_body(body: &str) -> Result<String, PlanError> {
     Ok(body.to_string())
 }
 
-/// The file-name stem for a plan: its first `# ` heading, as a slug.
+/// The plan's title: its first `# ` heading.
+pub fn title(body: &str) -> Option<String> {
+    body.lines().find_map(|l| l.trim().strip_prefix("# ")).map(str::trim).filter(|t| !t.is_empty()).map(String::from)
+}
+
+/// The file-name stem for a plan: its title, as a slug.
 fn slug(body: &str) -> String {
-    let heading = body.lines().find_map(|l| l.trim().strip_prefix("# ")).unwrap_or("");
+    let heading = title(body).unwrap_or_default();
     let mut out = String::new();
     for c in heading.chars().flat_map(char::to_lowercase) {
         if c.is_ascii_alphanumeric() {
@@ -360,6 +428,7 @@ fn close_locked(dir: &Path, doc: &PlanDoc) -> Result<String, PlanError> {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
         Err(e) => return Err(e.into()),
     }
+    track_review(dir, false);
     tracing::info!("plan_closed dir={} revision={} kept={}", dir.display(), doc.revision, kept);
     Ok(kept)
 }
@@ -369,7 +438,9 @@ fn close_locked(dir: &Path, doc: &PlanDoc) -> Result<String, PlanError> {
 /// A full write over user edits the agent has not seen is refused once (the
 /// refusal counts as showing them); an edit applies on top of them. A full
 /// write over the approved revision is refused once too, so different work
-/// starts a new plan (`New`) instead of overwriting the approved one.
+/// starts a new plan (`New`) instead of overwriting the approved one. A
+/// change to a submitted plan takes it out of review until it is submitted
+/// again.
 pub fn save_agent(dir: &Path, target: PlanTarget, change: PlanChange) -> Result<SaveOutcome, PlanError> {
     let _g = lock();
     let mut existing = sync_locked(dir);
@@ -419,6 +490,13 @@ pub fn save_agent(dir: &Path, target: PlanTarget, change: PlanChange) -> Result<
         (_, _, PlanTarget::DataDir) => (data_plan_path(dir), None),
     };
     let moved = old_path.as_ref().is_some_and(|p| *p != path);
+    let revised = match ReviewMachine::step(&st.review, &ReviewEvent::Revise).filter(|_| changed) {
+        Some(next) => {
+            st.review = next;
+            true
+        }
+        None => false,
+    };
     if changed || moved {
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent)?;
@@ -434,6 +512,9 @@ pub fn save_agent(dir: &Path, target: PlanTarget, change: PlanChange) -> Result<
     st.sha256 = sha(&body);
     st.agent_revision = st.revision;
     write_state(dir, &st)?;
+    if revised || closed.is_some() {
+        announce_review(dir, st.revision, &st.review);
+    }
     let updated_at = std::fs::metadata(&path).and_then(|m| m.modified()).map(DateTime::<Utc>::from).unwrap_or_else(|_| Utc::now());
     let doc = PlanDoc {
         content: body,
@@ -443,13 +524,15 @@ pub fn save_agent(dir: &Path, target: PlanTarget, change: PlanChange) -> Result<
         revision: st.revision,
         agent_revision: st.agent_revision,
         approved_revision: st.review.approved_revision(),
+        review: st.review.clone(),
     };
     Ok(SaveOutcome { doc, changed: changed || moved, included_user_edits: unseen, closed })
 }
 
 /// Save the user's edit from the Plan panel. `base_revision` is the revision
 /// they opened; anything newer is a conflict. The agent is told on its next
-/// turn or in the review result.
+/// turn. A plan in review stays in review: the user may approve their own
+/// edit.
 pub fn save_user(dir: &Path, body: &str, base_revision: u64) -> Result<PlanDoc, PlanError> {
     let body = checked_body(body)?;
     let _g = lock();
@@ -485,14 +568,21 @@ pub fn mark_seen(dir: &Path, revision: u64) {
 }
 
 /// Move the plan's review state by `event`; a move the table does not allow
-/// leaves it as it was (the answer or dismissal that caused it still
-/// stands, only its bookkeeping is skipped).
+/// leaves it as it was (the decision that caused it still stands, only its
+/// bookkeeping is skipped). Announced when it moved.
 fn review_event(dir: &Path, event: ReviewEvent) {
-    update_state(dir, |st| {
-        if let Some(next) = ReviewMachine::step(&st.review, &event) {
-            st.review = next;
+    let moved = {
+        let _g = lock();
+        let Some((mut st, _)) = current(dir) else { return };
+        let Some(next) = ReviewMachine::step(&st.review, &event).filter(|next| *next != st.review) else { return };
+        st.review = next;
+        if let Err(e) = write_state(dir, &st) {
+            tracing::warn!("plan_state_write_failed dir={} error={}", dir.display(), e);
+            return;
         }
-    });
+        st
+    };
+    announce_review(dir, moved.revision, &moved.review);
 }
 
 /// Record that the user approved `revision`.
@@ -500,15 +590,9 @@ pub fn mark_approved(dir: &Path, revision: u64) {
     review_event(dir, ReviewEvent::Approve { revision });
 }
 
-/// Record that the plan's `revision` was submitted for review as `question`.
-pub fn open_review(dir: &Path, revision: u64, question: &str) {
-    review_event(dir, ReviewEvent::Submit { revision, question: question.to_string() });
-}
-
-/// The review's question closed with no decision (dismissed or superseded):
-/// the plan is a draft again, whatever it was approved at before.
-pub fn withdraw_review(dir: &Path, question: &str) {
-    review_event(dir, ReviewEvent::Withdraw { question: question.to_string() });
+/// Record that the plan's `revision` was submitted for review.
+pub fn submit(dir: &Path, revision: u64) {
+    review_event(dir, ReviewEvent::Submit { revision });
 }
 
 /// Record that the user asked for changes to `revision`.
@@ -529,6 +613,10 @@ pub fn detach(dir: &Path) -> std::io::Result<bool> {
             Err(e) => return Err(e),
         }
     }
+    if had && in_review_set().contains(&session_of(dir).unwrap_or_default()) {
+        track_review(dir, false);
+        announce_review(dir, 0, &ReviewState::Drafting);
+    }
     Ok(had)
 }
 
@@ -539,58 +627,6 @@ pub fn carry_note(dir: &Path) -> Option<String> {
     let stamp = doc.updated_at.to_rfc3339_opts(SecondsFormat::Secs, true);
     Some(format!("<session_plan path=\"{path}\" updated_at=\"{stamp}\">\n{}\n</session_plan>\n\n{CARRY_GUIDANCE}", doc.content))
 }
-
-/// The user's decision in a plan review.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum ReviewDecision {
-    Approve,
-    /// Changes, with the user's feedback if they wrote any.
-    Changes(Option<String>),
-}
-
-/// Read a review answer: exactly one group holding one non-blank string.
-pub fn review_decision(answers: &[Vec<String>]) -> Result<ReviewDecision, String> {
-    let invalid = || format!("A plan review takes one answer: \"{APPROVE_LABEL}\", \"{REQUEST_CHANGES_LABEL}\", or your feedback.");
-    let [group] = answers else { return Err(invalid()) };
-    let [answer] = group.as_slice() else { return Err(invalid()) };
-    let answer = answer.trim();
-    Ok(match answer {
-        "" => return Err(invalid()),
-        APPROVE_LABEL => ReviewDecision::Approve,
-        REQUEST_CHANGES_LABEL => ReviewDecision::Changes(None),
-        text => ReviewDecision::Changes(Some(text.to_string())),
-    })
-}
-
-/// The submitting `plan` call's result a review answer writes. `doc` is the plan
-/// now; when the user edited it, the text carries their version. `keep_going`:
-/// the approval also started a goal that runs the plan.
-pub fn review_result_text(decision: &ReviewDecision, doc: Option<&PlanDoc>, submitted_revision: u64, keep_going: bool) -> String {
-    let n = doc.map(|d| d.revision).unwrap_or(submitted_revision);
-    let path = doc.map(PlanDoc::display_path).unwrap_or_else(|| "the session plan".into());
-    let mut text = String::new();
-    if let Some(d) = doc.filter(|d| d.unseen_edits()) {
-        text.push_str(&format!("The user edited the plan during review; this is revision {n}, saved at {path}:\n\n<plan>\n{}\n</plan>\n\n", d.content));
-    }
-    text.push_str(&match decision {
-        ReviewDecision::Approve => {
-            let goal = if keep_going { KEEP_GOING_NOTE } else { "" };
-            format!("The user approved plan revision {n}. Implement the plan in `{path}` from its first step, in order, verifying each step before the next.{goal}")
-        }
-        ReviewDecision::Changes(Some(feedback)) => {
-            format!(
-                "The user requested changes to plan revision {n}:\n\n{feedback}\n\nAddress every point, update the plan with the `plan` tool, then submit it again with `submit: true`."
-            )
-        }
-        ReviewDecision::Changes(None) => {
-            format!("The user requested changes to plan revision {n} without saying what to change. Ask them with `ask_human`, then update the plan and submit it again with `submit: true`.")
-        }
-    });
-    text
-}
-
-/// Appended to an approval that started a goal.
-const KEEP_GOING_NOTE: &str = " The user chose to keep going until done: a session goal now runs this plan (see `<session_goal>`), so turns continue on their own. When output in this conversation proves the plan's Done when, call `update_goal` with status \"complete\".";
 
 /// The plan's finish line: the `**Done when:**` paragraph, or the body of a
 /// `Done when` heading, trimmed and capped at the goal objective's length.
@@ -624,55 +660,6 @@ pub fn done_when(content: &str) -> Option<String> {
     }
     let max = crate::goal::MAX_OBJECTIVE_CHARS;
     Some(if text.chars().count() > max { format!("{}…", crate::util::head_chars(&text, max - 1).trim_end()) } else { text })
-}
-
-pub struct ReviewOutcome {
-    pub approved: bool,
-}
-
-/// Close an open plan review with the user's decision. On approval the plan
-/// is marked approved. `None` when the review was already closed (lost
-/// race); do not resume then.
-/// `keep_going`: the caller starts a goal for the approved plan
-/// ([`crate::session::AgentSession::start_goal_from_plan`]) before resuming.
-pub async fn resolve_review(
-    pool: &DbPool,
-    session_id: &str,
-    question: &PendingQuestion,
-    decision: &ReviewDecision,
-    answers: &Value,
-    keep_going: bool,
-) -> anyhow::Result<Option<ReviewOutcome>> {
-    let dir = paths::session_artifacts_dir(Some(session_id));
-    let doc = sync(&dir);
-    db::get_session(pool, session_id).await?.ok_or_else(|| anyhow::anyhow!("Session not found."))?;
-    let keep_going = keep_going && *decision == ReviewDecision::Approve;
-    // Held from the check to the close, so nothing else answers it between.
-    let hold = db::hold_question(&question.id).await;
-    if !db::get_question(pool, &question.id).await?.is_some_and(|q| crate::question::QuestionState::of(&q).is_pending()) {
-        return Ok(None);
-    }
-    let approved = *decision == ReviewDecision::Approve;
-    let text = review_result_text(decision, doc.as_ref(), question.plan_revision().unwrap_or(0), keep_going);
-    // The decision is recorded before the question closes, and taken back if
-    // the close fails: the question is held, so nothing else resolves it
-    // between, and a failure leaves the review open as it was.
-    if let Some(d) = &doc {
-        mark_seen(&dir, d.revision);
-        if approved {
-            mark_approved(&dir, d.revision);
-        } else if matches!(decision, ReviewDecision::Changes(_)) {
-            mark_changes_requested(&dir, d.revision);
-        }
-    }
-    let closed = crate::question::answer(pool, &hold, answers, Some(&text)).await;
-    if !matches!(closed, Ok(Some(_))) {
-        if let Some(d) = &doc {
-            open_review(&dir, d.revision, &question.id);
-        }
-        return closed.map(|_| None);
-    }
-    Ok(Some(ReviewOutcome { approved }))
 }
 
 /// The note that shows the agent the user's edits to the plan.

@@ -542,6 +542,9 @@ impl AgentSession {
                     _ => None,
                 };
                 self.turn_suspension.lock().unwrap().record(question);
+                if let Some(submitted) = out.metadata.get(crate::tools::plan::SUBMITTED_META) {
+                    *self.plan_submitted.lock().unwrap() = Some(submitted.clone());
+                }
             }
             Err(AgentError::Cancelled) => {}
             Err(e) => return Err(e),
@@ -607,6 +610,15 @@ impl AgentSession {
                 let last_error = self.last_error();
                 let replied = self.close_links(session_id, outcome, last_error.as_deref()).await;
                 let label = if notify && !replied && !quiet { self.notification_status(session_id, status).await } else { None };
+                // A turn that submitted the plan ends waiting for the user.
+                let submitted = self.plan_submitted.lock().unwrap().take();
+                let label = match (label, submitted, goal_id) {
+                    (Some("Done"), Some(submitted), None) => {
+                        self.notify_plan_ready(session_id, &submitted).await;
+                        None
+                    }
+                    (label, ..) => label,
+                };
                 // A goal's last turn says what became of the goal instead of "Done".
                 let goal = match (label, goal_id) {
                     (Some("Done"), Some(id)) => self.goal_outcome(session_id, id).await,
@@ -697,6 +709,18 @@ impl AgentSession {
                 None
             }
         }
+    }
+
+    /// "Plan ready" for a turn that ended on a plan submission (`submitted`
+    /// is the tool's run metadata): its summary, else the plan's title. The
+    /// plan may have left review since (the user approved it meanwhile).
+    async fn notify_plan_ready(&self, session_id: &str, submitted: &Value) {
+        let dir = appv3_tools::paths::session_artifacts_dir(Some(session_id));
+        let Some(doc) = crate::plan::sync(&dir).filter(|d| d.review.in_review().is_some()) else { return };
+        let summary = submitted.get("summary").and_then(Value::as_str).map(String::from);
+        let title = crate::plan::title(&doc.content);
+        let body = summary.or(title).unwrap_or_else(|| format!("Review plan revision {}", doc.revision));
+        crate::tools::publish_input_needed(&self.pool, session_id, "", "Plan ready", |_| body).await;
     }
 
     /// `kind` stays `assistant_done` for a failed turn so clients that only

@@ -1,10 +1,11 @@
-//! `questions.py` and the v3 session plan.
+//! `questions.py` and the v3 session plan, with its approval.
 
 use super::helpers::{get_or_start, goal_err, resolve_agent_for_existing_session};
 use crate::error::{loc, verr, ApiError, ApiResult};
 use crate::util::*;
 use crate::AppState;
-use appv3_agent::plan::{self, PlanDoc, PlanError, ReviewDecision};
+use appv3_agent::plan::decision::ApproveError;
+use appv3_agent::plan::{self, PlanDoc, PlanError};
 use appv3_agent::{broadcaster, events, manager, store, Envelope};
 use appv3_db::{self as db, DbPool};
 use axum::extract::{Path as AxPath, State};
@@ -22,6 +23,7 @@ pub fn router() -> Router<AppState> {
         .route("/{session_id}/question/{question_id}/answer", post(answer))
         .route("/{session_id}/seen", post(seen))
         .route("/sessions/{session_id}/plan", get(get_plan).put(put_plan).delete(delete_plan))
+        .route("/sessions/{session_id}/plan/approve", post(approve_plan))
 }
 
 async fn get_question(State(st): State<AppState>, AxPath(raw): AxPath<String>) -> ApiResult<Response> {
@@ -174,10 +176,6 @@ async fn answer(State(st): State<AppState>, AxPath((sid_raw, qid_raw)): AxPath<(
     let answers = parse_answers(&b)?;
     // Answered on some screen: its "Needs you" letter need not reach the phone.
     crate::cloud::letters::mark_seen(&sid);
-    if row.kind().as_deref() == Some(plan::PLAN_REVIEW_KIND) {
-        let keep_going = parse_keep_going(&b)?;
-        return answer_plan_review(&st.pool, &sid, &qid, &row, &answers, keep_going).await;
-    }
     if row.kind().as_deref() == Some(appv3_agent::confirm::CONFIRM_KIND) {
         return answer_confirm_change(&st.pool, &sid, &qid, &row, &answers).await;
     }
@@ -211,7 +209,7 @@ async fn answer_confirm_change(pool: &DbPool, sid: &str, qid: &str, row: &db::Pe
     Ok(json(json!({"status": "ok", "resumed": resumed})))
 }
 
-/// A plan review answer's `keep_going`: absent, `null` or `false` for none;
+/// An approval's `keep_going`: absent, `null` or `false` for none;
 /// `true` or `{}` for a goal with the default turn limit; `{"max_turns": n}`
 /// for one with `n` turns. `Some(max_turns)` asks for a goal.
 fn parse_keep_going(b: &Value) -> ApiResult<Option<Option<i64>>> {
@@ -227,54 +225,13 @@ fn parse_keep_going(b: &Value) -> ApiResult<Option<Option<i64>>> {
     }
 }
 
-/// Close a plan review. `keep_going` (an approval only): also start a goal
-/// that runs the plan to its Done when, so the resumed turn is the goal's
-/// first.
-async fn answer_plan_review(pool: &DbPool, sid: &str, qid: &str, row: &db::PendingQuestion, answers: &[Vec<String>], keep_going: Option<Option<i64>>) -> ApiResult<Response> {
-    validate_answers(&row.questions(), answers, plan::PLAN_REVIEW_MAX_ANSWER_CHARS)?;
-    let decision = plan::review_decision(answers).map_err(ApiError::unprocessable)?;
-    // Checked before the review closes, so a refused goal leaves it open.
-    let goal = match keep_going.filter(|_| decision == ReviewDecision::Approve) {
-        Some(max_turns) => {
-            let dir = appv3_tools::paths::session_artifacts_dir(Some(sid));
-            let objective = plan::sync(&dir).and_then(|d| plan::done_when(&d.content)).unwrap_or_default();
-            appv3_agent::goal::validate(&objective, max_turns).map_err(goal_err)?;
-            Some((objective, max_turns))
-        }
-        None => None,
-    };
-    let av = json!(answers);
-    let Some(outcome) = plan::resolve_review(pool, sid, row, &decision, &av, goal.is_some()).await? else {
-        return Err(ApiError::conflict("Question already resolved."));
-    };
-    store().push_event(sid, &events::question_answered(qid, sid, &av), true);
-    let goal_agent = match &goal {
-        Some((objective, max_turns)) => {
-            let agent = resolve_agent_for_existing_session(pool, sid).await?;
-            agent.start_goal_from_plan(sid, objective, *max_turns).await.map_err(goal_err)?;
-            Some(agent)
-        }
-        None => None,
-    };
-    let resumed = resume_agent(pool, sid, qid).await;
-    if !resumed {
-        end_turn(pool, sid).await;
-        // No turn to resume (the server restarted during the review): the
-        // goal starts its first turn on its own.
-        if let Some(agent) = &goal_agent {
-            agent.kick_goal(sid, false).await;
-        }
-    }
-    tracing::info!("plan_review_answered session_id={} question_id={} approved={} keep_going={} resumed={}", sid, qid, outcome.approved, goal.is_some(), resumed);
-    Ok(json(json!({"status": "ok", "resumed": resumed})))
-}
-
 fn plan_json(doc: &PlanDoc) -> Value {
     json!({
         "content": doc.content,
         "updated_at": doc.updated_at.to_rfc3339(),
         "revision": doc.revision,
         "approved_revision": doc.approved_revision,
+        "review": plan::review_json(&doc.review),
         "path": doc.path.display().to_string(),
         "workspace_path": doc.workspace_path(),
         "done_when": plan::done_when(&doc.content),
@@ -292,8 +249,7 @@ async fn get_plan(AxPath(sid): AxPath<String>) -> ApiResult<Response> {
 }
 
 /// Save the user's edit from the Plan panel; `base_revision` is the
-/// revision they opened. The agent is told on its next turn or in the
-/// review result.
+/// revision they opened. The agent is told on its next turn.
 async fn put_plan(AxPath(sid): AxPath<String>, body: Bytes) -> ApiResult<Response> {
     if py_uuid(&sid).is_none() {
         return Err(ApiError::bad_request("Invalid session id."));
@@ -325,15 +281,38 @@ async fn put_plan(AxPath(sid): AxPath<String>, body: Bytes) -> ApiResult<Respons
 
 /// Stop using the plan in this session. A workspace plan file stays; it is
 /// the user's.
-async fn delete_plan(State(st): State<AppState>, AxPath(sid): AxPath<String>) -> ApiResult<Response> {
+async fn delete_plan(AxPath(sid): AxPath<String>) -> ApiResult<Response> {
     if py_uuid(&sid).is_none() {
         return Err(ApiError::bad_request("Invalid session id."));
     }
-    if db::get_pending_question(&st.pool, &sid).await?.is_some_and(|q| q.kind().as_deref() == Some(plan::PLAN_REVIEW_KIND)) {
-        return Err(ApiError::conflict("The plan is awaiting review."));
-    }
     let deleted = plan::detach(&appv3_tools::paths::session_artifacts_dir(Some(&sid)))?;
     Ok(json(json!({"deleted": deleted})))
+}
+
+/// Approve plan `revision` (`{revision, keep_going?}`): the session sends
+/// the approval as a user message and starts the turn that implements it
+/// ([`appv3_agent::session::AgentSession::approve_plan`]). 409 when the
+/// plan moved past `revision` or the agent is working.
+async fn approve_plan(State(st): State<AppState>, AxPath(raw): AxPath<String>, body: Bytes) -> ApiResult<Response> {
+    let sid = path_uuid("session_id", &raw)?;
+    let b = body_value(&body)?;
+    let revision = match b.get("revision") {
+        Some(v) if v.as_u64().is_some() => v.as_u64().unwrap_or_default(),
+        None => return Err(ApiError::validation(vec![verr("missing", &loc(&["body", "revision"]), "Field required", b.clone())])),
+        Some(o) => return Err(ApiError::validation(vec![verr("int_type", &loc(&["body", "revision"]), "Input should be a valid integer", o.clone())])),
+    };
+    let keep_going = parse_keep_going(&b)?;
+    let agent = resolve_agent_for_existing_session(&st.pool, &sid).await?;
+    // Approved on some screen: its "Plan ready" letter need not reach the phone.
+    crate::cloud::letters::mark_seen(&sid);
+    match agent.approve_plan(&sid, revision, keep_going).await {
+        Ok(message_id) => Ok(json_code(202, json!({"status": "accepted", "session_id": sid, "message_id": message_id}))),
+        Err(e @ ApproveError::NoPlan) => Err(ApiError::not_found(e.to_string())),
+        Err(e @ (ApproveError::Moved { .. } | ApproveError::AlreadyApproved(_) | ApproveError::Busy)) => Err(ApiError::conflict(e.to_string())),
+        Err(ApproveError::Goal(e)) => Err(goal_err(e)),
+        Err(ApproveError::Session(appv3_agent::session::SessionError::Precondition { message, status })) => Err(ApiError::new(status, message)),
+        Err(ApproveError::Session(e)) => Err(ApiError::internal(e)),
+    }
 }
 
 #[cfg(test)]
@@ -348,13 +327,8 @@ mod tests {
         assert_eq!(check(&[vec!["A".into(), "B".into()]]).unwrap_err().detail, json!("Question 0 accepts a single answer."));
         assert_eq!(check(&[vec![], vec![]]).unwrap_err().detail, json!("Expected at most 1 answer groups, got 2."));
 
-        // Plan-review feedback may be longer than an `ask_human` answer.
-        let review = appv3_agent::tools::plan::review_payload(1, None)["questions"].as_array().unwrap().clone();
         let long = vec![vec!["x".repeat(MAX_ANSWER_CHARS + 1)]];
-        assert!(validate_answers(&review, &long, MAX_ANSWER_CHARS).is_err());
-        assert!(validate_answers(&review, &long, plan::PLAN_REVIEW_MAX_ANSWER_CHARS).is_ok());
-        let too_long = vec![vec!["x".repeat(plan::PLAN_REVIEW_MAX_ANSWER_CHARS + 1)]];
-        assert_eq!(validate_answers(&review, &too_long, plan::PLAN_REVIEW_MAX_ANSWER_CHARS).unwrap_err().detail, json!("Answer to question 0 exceeds 8000 characters."));
+        assert_eq!(check(&long).unwrap_err().detail, json!("Answer to question 0 exceeds 2000 characters."));
     }
 
     // Every question takes a typed answer, including rows stored before that

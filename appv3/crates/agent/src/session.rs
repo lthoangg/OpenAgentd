@@ -126,6 +126,9 @@ pub struct AgentSession {
     /// metadata.
     /// Cleared when a turn starts; moved into the status when it pauses.
     turn_suspension: Mutex<Suspension>,
+    /// The plan a turn submitted for review (`revision`, `summary`), from its
+    /// run metadata: the turn's end says "Plan ready" instead of "Done".
+    plan_submitted: Mutex<Option<Value>>,
     /// Held while a turn that asked a question decides how it ends, and
     /// while an answer decides whether to start the resumed turn: a question
     /// opens before the reply's other tool calls finish, so its answer can
@@ -235,6 +238,7 @@ impl AgentSession {
             turn_generation: tokio::sync::watch::channel(0).0,
             config_dirty: AtomicBool::new(false),
             turn_suspension: Mutex::new(Suspension::None),
+            plan_submitted: Mutex::new(None),
             question_gate: tokio::sync::Mutex::new(()),
             question_track: Mutex::new(Default::default()),
             last_error: Mutex::new(None),

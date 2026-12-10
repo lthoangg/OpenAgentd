@@ -439,6 +439,14 @@ async function handleEvent(
     return true
   }
 
+  if (type === 'session_plan') {
+    // The plan was submitted for review, approved, sent back, or revised.
+    const sessionId = typeof event.session_id === 'string' ? event.session_id : null
+    if (!sessionId) return false
+    queryClient.invalidateQueries({ queryKey: queryKeys.plan(sessionId) })
+    return true
+  }
+
   if (type === 'lsp_install_required') {
     const component = event.component
     const workspace = event.workspace

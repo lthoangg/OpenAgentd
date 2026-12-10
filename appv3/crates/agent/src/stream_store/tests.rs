@@ -279,15 +279,15 @@ async fn an_attach_replays_the_open_question_last() {
     let s = leak();
     s.init_turn("q", false);
     s.push_event("q", &events::agent_status("a", "working", None), false);
-    s.push_event("q", &events::tool_call("a", Some("c1"), "submit_plan", None), false);
-    s.push_event("q", &events::plan_review_asked("q1", "q", "c1", &[json!({"question": "Review plan revision 2."})], 2), false);
+    s.push_event("q", &events::tool_call("a", Some("c1"), "ask_human", None), false);
+    s.push_event("q", &events::question_asked("q1", "q", "c1", &[json!({"question": "Which database?"})]), false);
     s.push_event("q", &events::agent_status("a", "waiting_input", None), false);
 
     let sub = s.attach("q").unwrap();
     let last = sub.replay.back().unwrap();
     assert_eq!(last.event, "question_asked");
     let data: Value = serde_json::from_str(&last.data).unwrap();
-    assert_eq!((data["question_id"].as_str(), data["kind"].as_str(), data["plan_revision"].as_u64()), (Some("q1"), Some("plan_review"), Some(2)));
+    assert_eq!((data["question_id"].as_str(), data["questions"][0]["question"].as_str()), (Some("q1"), Some("Which database?")));
 }
 
 #[tokio::test]
@@ -350,18 +350,6 @@ async fn a_live_turn_keeps_its_own_question() {
     let sub = s.attach("l").unwrap();
     assert_eq!(sub.replay.len(), 1);
     assert!(sub.replay[0].data.contains("\"q-live\""));
-}
-
-#[tokio::test]
-async fn a_parked_plan_review_row_replays_as_a_plan_review() {
-    let s = leak();
-    let row = pending_row("01a163e0795772a9a1756a6f30bd379e", json!({"kind": "plan_review", "plan_revision": 4, "questions": [{"question": "Review plan revision 4."}]}));
-    s.ensure_parked_turn("01a163cc-269b-7076-a8b7-97a60845113c", &row);
-    let sub = s.attach("01a163cc-269b-7076-a8b7-97a60845113c").unwrap();
-    let data: Value = serde_json::from_str(&sub.replay.back().unwrap().data).unwrap();
-    assert_eq!(data["question_id"], "01a163e0-7957-72a9-a175-6a6f30bd379e");
-    assert_eq!(data["session_id"], "01a163cc-269b-7076-a8b7-97a60845113c");
-    assert_eq!((data["kind"].as_str(), data["plan_revision"].as_u64(), data["tool_call_id"].as_str()), (Some("plan_review"), Some(4), Some("c1")));
 }
 
 #[tokio::test]

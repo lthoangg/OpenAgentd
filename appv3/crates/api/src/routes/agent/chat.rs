@@ -235,6 +235,16 @@ async fn agent_chat(State(st): State<AppState>, req: Request) -> ApiResult<Respo
     }
     let message = message.unwrap_or_default();
     let attachments = form.files;
+    let mut extra = serde_json::Map::new();
+    if one_shot_run {
+        extra.insert(appv3_agent::agent::ONE_SHOT_RUN_EXTRA.to_string(), json!(true));
+    }
+    // Comments from the Plan tab ("Reply in chat") send the plan back.
+    if let Some(revision) = appv3_agent::plan::decision::comments_revision(&message) {
+        appv3_agent::plan::decision::record_changes_requested(&sid, revision);
+        extra.extend(appv3_agent::plan::decision::decision_extra("changes", revision, false));
+    }
+    let extra = (!extra.is_empty()).then_some(extra);
     // A message sent right after Stop (Stop & send, or another client) would
     // otherwise queue behind the turn still winding down, and a stopped turn
     // never starts its queue. Waited out before the lock, so nothing blocks on it.
@@ -277,6 +287,7 @@ async fn agent_chat(State(st): State<AppState>, req: Request) -> ApiResult<Respo
                 thinking_level_provided: thinking_provided,
                 fast: fast_mode,
                 hold_until_turn_end,
+                extra: extra.clone(),
             },
         )
         .await?;
@@ -301,7 +312,7 @@ async fn agent_chat(State(st): State<AppState>, req: Request) -> ApiResult<Respo
         service_tier: fast_mode.then(|| "fast".to_string()),
         mentions,
         origin: "user".into(),
-        extra: one_shot_run.then(|| serde_json::Map::from_iter([(appv3_agent::agent::ONE_SHOT_RUN_EXTRA.to_string(), json!(true))])),
+        extra,
         skill,
     };
     let sent = appv3_agent::service::dispatch_user_message(&agent, d).await;

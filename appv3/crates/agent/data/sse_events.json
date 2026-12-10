@@ -32,6 +32,7 @@
     "session_activity",
     "session_seen",
     "session_goal",
+    "session_plan",
     "title_update",
     "desktop_notification",
     "command_status",

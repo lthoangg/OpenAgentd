@@ -40,6 +40,9 @@ pub async fn startup(pool: &DbPool) -> anyhow::Result<()> {
     if let Err(e) = appv3_agent::question::close_removed_cards(pool).await {
         tracing::warn!("removed_cards_close_failed error={}", e);
     }
+    if let Err(e) = appv3_agent::question::close_legacy_plan_reviews(pool).await {
+        tracing::warn!("legacy_plan_reviews_close_failed error={}", e);
+    }
     let k = appv3_kernel::global();
     for m in crate::modules::builtin(pool) {
         k.add(m)?;

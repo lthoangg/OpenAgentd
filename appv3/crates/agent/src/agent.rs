@@ -664,10 +664,11 @@ impl Agent {
 
             // ── _dispatch_tools ──
             tracing::info!("tool_dispatch agent={} count={}", self.name, tc_list.len());
-            // Calls that pause the turn run one at a time: `ask_human` first,
-            // so its card is open while the others work, and the rest last.
-            // In a turn nobody is watching, `ask_human` refuses and a
-            // submitting `plan` only saves, so they run with the others.
+            // Calls that wait on a person run one at a time: `ask_human`
+            // first, so its card is open while the others work, and the rest
+            // last (a submitting `plan` ends the turn after the step). In a
+            // turn nobody is watching, `ask_human` refuses and a submitting
+            // `plan` only saves, so they run with the others.
             let unattended = Unattended::of(&state.metadata.lock().unwrap()).is_some();
             let (pausing_calls, other_calls): (Vec<ToolCall>, Vec<ToolCall>) = tc_list.iter().cloned().partition(|tc| !unattended && waits_on_a_person(tc));
             let (user_asks, pausing_calls): (Vec<ToolCall>, Vec<ToolCall>) = pausing_calls.into_iter().partition(|tc| tc.function.name == ASK_HUMAN);

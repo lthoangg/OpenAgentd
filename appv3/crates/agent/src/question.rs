@@ -155,19 +155,12 @@ pub async fn answer_by_id(pool: &DbPool, question_id: &str, answers: &Value) -> 
 /// Close question `question_id` for `why`; `None` when it was no longer open.
 pub async fn close(pool: &DbPool, question_id: &str, why: Closed) -> anyhow::Result<Option<PendingQuestion>> {
     let hold = db::hold_question(question_id).await;
-    let closed = resolve(pool, &hold, QuestionEvent::Close(why), None, None).await?;
-    // A plan review closed with no decision is no longer out for review.
-    if let Some(row) = closed.as_ref().filter(|r| r.kind().as_deref() == Some(crate::plan::PLAN_REVIEW_KIND)) {
-        let dir = appv3_tools::paths::session_artifacts_dir(Some(&db::codec::api_uuid(&row.session_id)));
-        crate::plan::withdraw_review(&dir, &row.id);
-    }
-    Ok(closed)
+    resolve(pool, &hold, QuestionEvent::Close(why), None, None).await
 }
 
 /// Close question `question_id` as expired (nobody answered in time), with
 /// `content` as the tool result the agent reads; `None` when it was no
-/// longer open. Only plain questions expire (`crate::question_expiry`), so
-/// no plan review is withdrawn here.
+/// longer open. Only plain questions expire (`crate::question_expiry`).
 pub async fn expire(pool: &DbPool, question_id: &str, content: &str) -> anyhow::Result<Option<PendingQuestion>> {
     let hold = db::hold_question(question_id).await;
     resolve(pool, &hold, QuestionEvent::Close(Closed::Expired), None, Some(content)).await
@@ -189,6 +182,30 @@ pub async fn close_removed_cards(pool: &DbPool) -> anyhow::Result<usize> {
                 closed += 1;
             }
         }
+    }
+    Ok(closed)
+}
+
+/// Close every plan review an older version left open as a held question:
+/// its `plan` call gets the result a submission returns now, and the plan
+/// stays in review, so the user approves it from the plan. Run at startup,
+/// before any session reads its question. Returns how many it closed.
+pub async fn close_legacy_plan_reviews(pool: &DbPool) -> anyhow::Result<usize> {
+    let mut closed = 0;
+    for id in db::pending_question_ids_of_kind(pool, crate::plan::PLAN_REVIEW_KIND).await? {
+        let Some(row) = db::get_question(pool, &id).await? else { continue };
+        let revision = row.plan_revision().unwrap_or(0);
+        let hold = db::hold_question(&id).await;
+        let text = crate::plan::decision::submitted_text(revision);
+        if resolve(pool, &hold, QuestionEvent::Close(Closed::Superseded), None, Some(&text)).await?.is_none() {
+            continue;
+        }
+        let dir = appv3_tools::paths::session_artifacts_dir(Some(&db::codec::api_uuid(&row.session_id)));
+        if crate::plan::sync(&dir).is_some_and(|d| d.revision == revision) {
+            crate::plan::submit(&dir, revision);
+        }
+        tracing::info!("legacy_plan_review_closed session_id={} question_id={} revision={}", row.session_id, id, revision);
+        closed += 1;
     }
     Ok(closed)
 }

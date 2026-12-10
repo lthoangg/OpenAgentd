@@ -25,6 +25,8 @@ export const GLOBAL_EVENT_TYPES = [
   'mcp_status_changed',
   'lsp_install_required',
   'session_goal',
+  // A session's plan moved: submitted for review, approved, sent back, revised.
+  'session_plan',
   // The agent opened a preview page: a window keeps it loaded (`PreviewKeepAlive`).
   'preview_agent_pages',
   // Live UI events and status chip updates pushed by running plugin bundles (API v2).

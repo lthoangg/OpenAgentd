@@ -1003,32 +1003,34 @@ async fn goal_flow(c: &Client, pool: &appv3_db::DbPool, root: &std::path::Path) 
     let dir = appv3_tools::paths::session_artifacts_dir(Some(&sid));
     let target = || PlanTarget::Workspace { root: &ws, session_id: &sid };
     plan::save_agent(&dir, target(), PlanChange::Write("# Tests\n\n## Approach\n1. Fix them")).unwrap();
-    let qid = open_review(pool, &sid, "call-goal-1", 1).await;
-    let answer_uri = format!("/api/agent/{sid}/question/{qid}/answer");
+    plan::submit(&dir, 1);
+    let approve_uri = format!("/api/agent/sessions/{sid}/plan/approve");
 
-    // Keeping going needs a Done when, and a sane turn count; the review stays open.
-    let (st, v) = c.json("POST", &answer_uri, Some(json!({"answers": [["Approve"]], "keep_going": true}))).await;
+    // Keeping going needs a Done when, and a sane turn count; the plan stays in review.
+    let (st, v) = c.json("POST", &approve_uri, Some(json!({"revision": 1, "keep_going": true}))).await;
     assert_eq!(st, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
     assert!(v["detail"].as_str().unwrap_or_default().contains("no Done when"), "{v}");
     plan::save_agent(&dir, target(), PlanChange::Write("# Tests\n\n## Approach\n1. Fix them\n\n**Done when:** the tests pass")).unwrap();
     let (_, v) = c.json("GET", &format!("/api/agent/sessions/{sid}/plan"), None).await;
     assert_eq!(v["plan"]["done_when"], "the tests pass", "{v}");
     for bad in [json!("yes"), json!({"max_turns": 0}), json!({"max_turns": "many"})] {
-        let (st, v) = c.json("POST", &answer_uri, Some(json!({"answers": [["Approve"]], "keep_going": bad}))).await;
+        let (st, v) = c.json("POST", &approve_uri, Some(json!({"revision": 2, "keep_going": bad}))).await;
         assert_eq!(st, StatusCode::UNPROCESSABLE_ENTITY, "{bad}: {v}");
     }
-    assert!(appv3_db::get_pending_question(pool, &sid).await.unwrap().is_some(), "a refused answer leaves the review open");
+    assert_eq!(plan::sync(&dir).unwrap().approved_revision, None, "a refused approval approves nothing");
 
     // The mock replies without tool calls, so the goal pauses after two quiet turns.
-    let (st, v) = c.json("POST", &answer_uri, Some(json!({"answers": [["Approve"]], "keep_going": {"max_turns": 6}}))).await;
-    assert_eq!(st, StatusCode::OK, "{v}");
+    let (st, v) = c.json("POST", &approve_uri, Some(json!({"revision": 2, "keep_going": {"max_turns": 6}}))).await;
+    assert_eq!(st, StatusCode::ACCEPTED, "{v}");
     let g = wait_goal(c, &sid, |g| g["status"] == "paused").await;
     assert_eq!((g["pause_reason"].clone(), g["turns_used"].clone(), g["max_turns"].clone()), (json!("no_progress"), json!(2), json!(6)), "{g}");
     assert_eq!(g["objective"], "the tests pass");
     assert!(g.get("token_budget").is_none(), "goals have no token budget: {g}");
     assert!(g["tokens_used"].as_i64().unwrap() > 0, "{g}");
-    let result = tool_result(pool, &sid, "call-goal-1").await;
-    assert!(result.contains("keep going until done"), "{result}");
+    let (_, v) = c.json("GET", &format!("/api/agent/{sid}/history"), None).await;
+    let approval = v["lead"]["messages"].as_array().unwrap().iter().find(|m| m["extra"]["plan_decision"].is_object()).cloned().expect("the approval message");
+    assert_eq!(approval["extra"]["plan_decision"], json!({"decision": "approve", "revision": 2, "keep_going": true}), "{approval}");
+    assert!(approval["content"].as_str().unwrap().contains("keep going until done"), "{approval}");
     let (st, v) = c.json("PUT", uri, Some(json!({"keep_going_default": false}))).await;
     assert_eq!((st, v["keep_going_default"].clone()), (StatusCode::OK, json!(false)), "{v}");
 
@@ -1360,15 +1362,6 @@ async fn preview_tunnel(c: &Client, pool: &appv3_db::DbPool, root: &std::path::P
         assert!(resp.contains("/__openagentd/inspector.js") && resp.contains("from the tunnel"), "{key}: {resp}");
     }
     appv3_preview::global().close(&id);
-}
-
-/// Open a plan review as `submit_plan` does: the call, then its pending row.
-async fn open_review(pool: &appv3_db::DbPool, sid: &str, call: &str, revision: u64) -> String {
-    let tool_calls = json!([{"id": call, "type": "function", "function": {"name": "submit_plan", "arguments": "{}"}}]);
-    appv3_db::save_message(pool, sid, appv3_db::NewMessage { tool_calls: Some(tool_calls), ..appv3_db::NewMessage::assistant(None) }).await.unwrap();
-    let payload = appv3_agent::tools::plan::review_payload(revision, None);
-    let q = appv3_db::create_pending_question_with(pool, sid, call, "submit_plan", &payload).await.unwrap();
-    appv3_db::codec::api_uuid(&q.id)
 }
 
 /// A session whose folder was moved or deleted still reads its history: the
@@ -1855,11 +1848,11 @@ async fn workspace_isolation_flow(c: &Client, pool: &appv3_db::DbPool, ws: &std:
 
     let dir = appv3_tools::paths::session_artifacts_dir(Some(&sid));
     plan::save_agent(&dir, PlanTarget::Workspace { root: ws, session_id: &sid }, PlanChange::Write("# Isolate")).unwrap();
-    let qid = open_review(pool, &sid, "call-iso-1", 1).await;
-    let (st, v) = c.json("POST", &format!("/api/agent/{sid}/question/{qid}/answer"), Some(json!({"answers": [["Approve"]]}))).await;
-    assert_eq!((st, v["resumed"].clone()), (StatusCode::OK, json!(true)), "{v}");
+    plan::submit(&dir, 1);
+    let (st, v) = c.json("POST", &format!("/api/agent/sessions/{sid}/plan/approve"), Some(json!({"revision": 1}))).await;
+    assert_eq!(st, StatusCode::ACCEPTED, "{v}");
     wait_idle(&sid).await;
-    assert_eq!(manager::find_live_session_serving_session(&sid).expect("live").workspace(), ws_a, "plan approval resumed outside a");
+    assert_eq!(manager::find_live_session_serving_session(&sid).expect("live").workspace(), ws_a, "plan approval ran outside a");
     assert_eq!(serving(), vec![ws_a], "exactly one session serves {sid}");
     let (st, _) = c.json("DELETE", &format!("/api/agent/sessions/{sid}"), None).await;
     assert_eq!(st, StatusCode::NO_CONTENT);
@@ -2066,60 +2059,53 @@ async fn plan_review_flow(c: &Client, pool: &appv3_db::DbPool, ws: &std::path::P
     assert!(rel.starts_with(".agents/plans/ship-it-") && rel.ends_with(".md"), "{v}");
     assert_eq!(v["plan"]["path"], json!(saved.doc.path.display().to_string()));
 
-    // ── a review is open ─────────────────────────────────────────────────
-    let qid = open_review(pool, &psid, "call-plan-1", 1).await;
+    // ── submitted: the plan waits for the user, nothing is held open ─────
+    plan::submit(&dir, 1);
+    let (_, v) = c.json("GET", &plan_uri, None).await;
+    assert_eq!(v["plan"]["review"], json!({"state": "in_review", "revision": 1}), "{v}");
     let (_, v) = c.json("GET", &format!("/api/agent/{psid}/question"), None).await;
-    assert_eq!((v["question"]["kind"].clone(), v["question"]["plan_revision"].clone()), (json!("plan_review"), json!(1)), "{v}");
-    // A client that attaches to the parked session gets the review card from
-    // the replay, with nothing running and no live `question_asked` to see.
-    let (mux, _guard) = appv3_api::mux::register("plan-review-client");
-    let (st, _) = c.json("PUT", "/api/events/subscriptions/plan-review-client", Some(json!({"subs": [{"id": "r", "session_id": psid}]}))).await;
-    assert_eq!(st, StatusCode::OK);
-    let frame = tokio::time::timeout(std::time::Duration::from_secs(5), mux.recv()).await.expect("replay").expect("open");
-    let frame: Value = serde_json::from_str(&frame.data).unwrap();
-    assert_eq!(
-        (frame["type"].as_str(), frame["data"]["question_id"].as_str(), frame["data"]["kind"].as_str()),
-        (Some("question_asked"), Some(qid.as_str()), Some("plan_review")),
-        "{frame}"
-    );
-    let (st, v) = c.json("DELETE", &plan_uri, None).await;
-    assert_eq!((st, v), (StatusCode::CONFLICT, json!({"detail": "The plan is awaiting review."})));
+    assert_eq!(v, json!({"question": null}));
+    let (_, v) = c.json("GET", "/api/agent/sessions?limit=50", None).await;
+    let row = v["data"].as_array().unwrap().iter().find(|s| s["id"] == psid.as_str()).cloned().expect("listed");
+    assert_eq!((row["plan_review"].clone(), row["needs_input"].clone(), row["activity"].clone()), (json!(true), json!(true), json!("needs_input")), "{row}");
 
-    // The user edits the plan in the panel.
+    // The user edits the plan in the panel; it stays in review.
     let (st, v) = c.json("PUT", &plan_uri, Some(json!({"content": "# Ship it", "base_revision": 0}))).await;
     assert_eq!((st, v), (StatusCode::CONFLICT, json!({"detail": "The plan changed since you opened it."})));
     let (st, _) = c.json("PUT", &plan_uri, Some(json!({"content": "  ", "base_revision": 1}))).await;
     assert_eq!(st, StatusCode::UNPROCESSABLE_ENTITY);
     let (st, v) = c.json("PUT", &plan_uri, Some(json!({"content": "# Ship it\n1. Build\n2. Test", "base_revision": 1}))).await;
     assert_eq!(st, StatusCode::OK, "{v}");
-    assert_eq!(v["plan"]["revision"], 2);
+    assert_eq!((v["plan"]["revision"].clone(), v["plan"]["review"]["state"].clone()), (json!(2), json!("in_review")), "{v}");
     assert_eq!(std::fs::read_to_string(&saved.doc.path).unwrap(), "# Ship it\n1. Build\n2. Test\n");
 
-    let answer_uri = format!("/api/agent/{psid}/question/{qid}/answer");
-    for bad in [json!([]), json!([["Approve", "Request changes"]]), json!([["  "]]), json!([["Approve"], ["x"]])] {
-        let (st, v) = c.json("POST", &answer_uri, Some(json!({"answers": bad}))).await;
-        assert_eq!(st, StatusCode::UNPROCESSABLE_ENTITY, "{bad}: {v}");
-    }
-
-    // ── approval: the edited plan in the result ──────────────────────────
-    let (st, v) = c.json("POST", &answer_uri, Some(json!({"answers": [["Approve"]]}))).await;
-    assert_eq!(st, StatusCode::OK, "{v}");
-    let result = tool_result(pool, &psid, "call-plan-1").await;
-    assert!(result.starts_with("The user edited the plan during review; this is revision 2"), "{result}");
-    assert!(result.contains("<plan>\n# Ship it\n1. Build\n2. Test\n</plan>\n\nThe user approved plan revision 2."), "{result}");
-    let (st, _) = c.json("POST", &answer_uri, Some(json!({"answers": [["Approve"]]}))).await;
-    assert_eq!(st, StatusCode::CONFLICT);
+    // ── approval: a user message that starts the turn ────────────────────
+    let approve_uri = format!("/api/agent/sessions/{psid}/plan/approve");
+    let (st, v) = c.json("POST", &approve_uri, Some(json!({}))).await;
+    assert_eq!(st, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
+    let (st, v) = c.json("POST", &approve_uri, Some(json!({"revision": 1}))).await;
+    assert_eq!((st, v), (StatusCode::CONFLICT, json!({"detail": "The plan is at revision 2 now; review that revision."})));
+    let (st, v) = c.json("POST", &approve_uri, Some(json!({"revision": 2}))).await;
+    assert_eq!(st, StatusCode::ACCEPTED, "{v}");
     wait_idle(&psid).await;
     let (_, v) = c.json("GET", &plan_uri, None).await;
-    assert_eq!(v["plan"]["approved_revision"], 2, "{v}");
+    assert_eq!((v["plan"]["approved_revision"].clone(), v["plan"]["review"]["state"].clone()), (json!(2), json!("approved")), "{v}");
+    let (st, _) = c.json("POST", &approve_uri, Some(json!({"revision": 2}))).await;
+    assert_eq!(st, StatusCode::CONFLICT, "approved once");
+    let (_, v) = c.json("GET", &format!("/api/agent/{psid}/history"), None).await;
+    let approval = v["lead"]["messages"].as_array().unwrap().iter().find(|m| m["extra"]["plan_decision"].is_object()).cloned().expect("the approval message");
+    assert_eq!((approval["role"].clone(), approval["extra"]["plan_decision"].clone()), (json!("user"), json!({"decision": "approve", "revision": 2})), "{approval}");
+    assert!(approval["content"].as_str().unwrap().starts_with("Approved plan revision 2. Implement the plan in"), "{approval}");
 
-    // ── a change request ─────────────────────────────────────────────────
-    let qid = open_review(pool, &psid, "call-plan-2", 2).await;
-    let (st, v) = c.json("POST", &format!("/api/agent/{psid}/question/{qid}/answer"), Some(json!({"answers": [["Split step 2."]]}))).await;
-    assert_eq!(st, StatusCode::OK, "{v}");
-    let result = tool_result(pool, &psid, "call-plan-2").await;
-    assert!(result.starts_with("The user requested changes to plan revision 2:\n\nSplit step 2.\n\nAddress every point,"), "{result}");
+    // ── comments from the chat send the plan back ────────────────────────
+    plan::submit(&dir, 2);
+    let ws_s = ws.display().to_string();
+    let comments = "<plan-comments revision=\"2\">\n**Comment 1**\n> 1. Build\n\nSplit step 2.\n</plan-comments>";
+    let (st, v) = c.form("/api/agent/chat", &[("workspace", ws_s.as_str()), ("session_id", psid.as_str()), ("message", comments)]).await;
+    assert_eq!(st, StatusCode::ACCEPTED, "{v}");
     wait_idle(&psid).await;
+    let (_, v) = c.json("GET", &plan_uri, None).await;
+    assert_eq!(v["plan"]["review"], json!({"state": "changes_requested", "revision": 2}), "{v}");
 
     // ── clearing detaches; the workspace file stays ──────────────────────
     let (st, v) = c.json("DELETE", &plan_uri, None).await;

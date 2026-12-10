@@ -18,6 +18,9 @@ pub struct SessionOverlay {
     /// The session's own turn ended, but work it started will run it again
     /// (subagents still running, or a reply another workspace owes it).
     pub background_work: bool,
+    /// The session's plan was submitted and waits for the user's decision
+    /// (v3 addition, omitted when false).
+    pub plan_review: bool,
     /// What the session is doing as every list shows it (`working`,
     /// `needs_input`, `waiting`, `idle`; see the agent's
     /// `session_activity`). v3 addition, omitted when unknown.
@@ -75,6 +78,9 @@ pub fn session_response(s: &ChatSession, o: &SessionOverlay) -> Map<String, Valu
     // v3 addition, omitted when false for the same reason.
     if o.background_work {
         m.insert("background_work".into(), Value::Bool(true));
+    }
+    if o.plan_review {
+        m.insert("plan_review".into(), Value::Bool(true));
     }
     put(&mut m, "activity", o.activity.map(|a| Value::String(a.into())));
     // v3 addition, omitted without a live goal.

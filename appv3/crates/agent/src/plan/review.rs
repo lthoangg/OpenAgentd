@@ -7,6 +7,11 @@
 //! as [`ReviewState`]; [`ReviewMachine`] is the only thing that moves it. A
 //! state file from before this read its two old keys once
 //! ([`ReviewState::from_legacy`]).
+//!
+//! A review holds nothing open: submitting ends the agent's turn, and the
+//! decision arrives later as a user message (Approve, or comments to
+//! change). A state file from when a review was a held question still
+//! reads: its `question` key is ignored.
 
 use appv3_core::machine::Machine;
 use serde::{Deserialize, Serialize};
@@ -16,12 +21,12 @@ use serde::{Deserialize, Serialize};
 /// it (a client shows "approved, edited since"); a later review replaces it.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "state", rename_all = "snake_case")]
-pub(super) enum ReviewState {
+pub enum ReviewState {
     /// No decision: the plan is being written.
     #[default]
     Drafting,
-    /// Submitted: the turn waits on the user's answer to `question`.
-    InReview { revision: u64, question: String },
+    /// Submitted: `revision` waits for the user's decision.
+    InReview { revision: u64 },
     /// The user approved `revision`. `warned`: a full `write` over it was
     /// already refused once (the next replaces it).
     Approved { revision: u64, warned: bool },
@@ -31,14 +36,15 @@ pub(super) enum ReviewState {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum ReviewEvent {
-    /// The agent submitted `revision`, which asks `question`.
-    Submit { revision: u64, question: String },
+    /// The agent submitted `revision`.
+    Submit { revision: u64 },
     /// The user approved `revision`.
     Approve { revision: u64 },
     /// The user asked for changes to `revision`.
     RequestChanges { revision: u64 },
-    /// The review's question was dismissed or superseded: nothing was decided.
-    Withdraw { question: String },
+    /// The agent changed the plan it had submitted: a draft again until it
+    /// submits once more.
+    Revise,
     /// A full write over the approved revision was refused.
     WarnWrite,
 }
@@ -53,8 +59,8 @@ impl Machine for ReviewMachine {
         ("in_review", "submit", "in_review"),
         ("approved", "submit", "in_review"),
         ("changes_requested", "submit", "in_review"),
-        // A review opened before this state was kept (or the plan state was
-        // lost) can still be answered: the answer decides.
+        // Approve is offered for any plan the user has not approved, so a
+        // decision lands from every state.
         ("drafting", "approve", "approved"),
         ("in_review", "approve", "approved"),
         ("approved", "approve", "approved"),
@@ -63,7 +69,7 @@ impl Machine for ReviewMachine {
         ("in_review", "request_changes", "changes_requested"),
         ("approved", "request_changes", "changes_requested"),
         ("changes_requested", "request_changes", "changes_requested"),
-        ("in_review", "withdraw", "drafting"),
+        ("in_review", "revise", "drafting"),
         ("approved", "warn_write", "approved"),
     ];
     type State = ReviewState;
@@ -83,19 +89,17 @@ impl Machine for ReviewMachine {
             ReviewEvent::Submit { .. } => "submit",
             ReviewEvent::Approve { .. } => "approve",
             ReviewEvent::RequestChanges { .. } => "request_changes",
-            ReviewEvent::Withdraw { .. } => "withdraw",
+            ReviewEvent::Revise => "revise",
             ReviewEvent::WarnWrite => "warn_write",
         }
     }
 
     fn step(s: &ReviewState, e: &ReviewEvent) -> Option<ReviewState> {
         Some(match (s, e) {
-            (_, ReviewEvent::Submit { revision, question }) => ReviewState::InReview { revision: *revision, question: question.clone() },
+            (_, ReviewEvent::Submit { revision }) => ReviewState::InReview { revision: *revision },
             (_, ReviewEvent::Approve { revision }) => ReviewState::Approved { revision: *revision, warned: false },
             (_, ReviewEvent::RequestChanges { revision }) => ReviewState::ChangesRequested { revision: *revision },
-            // Only the review that is open is withdrawn: an older question's
-            // dismissal changes nothing.
-            (ReviewState::InReview { question, .. }, ReviewEvent::Withdraw { question: closed }) if question == closed => ReviewState::Drafting,
+            (ReviewState::InReview { .. }, ReviewEvent::Revise) => ReviewState::Drafting,
             (ReviewState::Approved { revision, warned: false }, ReviewEvent::WarnWrite) => ReviewState::Approved { revision: *revision, warned: true },
             _ => return None,
         })
@@ -103,8 +107,29 @@ impl Machine for ReviewMachine {
 }
 
 impl ReviewState {
+    /// The state's name, as the API and the `session_plan` event send it.
+    pub fn kind(&self) -> &'static str {
+        ReviewMachine::state_kind(self)
+    }
+
+    /// The revision the state concerns; `None` while drafting.
+    pub fn revision(&self) -> Option<u64> {
+        match self {
+            ReviewState::Drafting => None,
+            ReviewState::InReview { revision } | ReviewState::Approved { revision, .. } | ReviewState::ChangesRequested { revision } => Some(*revision),
+        }
+    }
+
+    /// The revision submitted and still waiting for the user, if any.
+    pub fn in_review(&self) -> Option<u64> {
+        match self {
+            ReviewState::InReview { revision } => Some(*revision),
+            _ => None,
+        }
+    }
+
     /// The revision the user approved, which may be older than the plan's.
-    pub(super) fn approved_revision(&self) -> Option<u64> {
+    pub fn approved_revision(&self) -> Option<u64> {
         match self {
             ReviewState::Approved { revision, .. } => Some(*revision),
             _ => None,
@@ -136,32 +161,23 @@ mod tests {
     use ReviewState as S;
 
     fn states() -> Vec<S> {
-        vec![
-            S::Drafting,
-            S::InReview { revision: 2, question: "q1".into() },
-            S::Approved { revision: 2, warned: false },
-            S::Approved { revision: 2, warned: true },
-            S::ChangesRequested { revision: 2 },
-        ]
+        vec![S::Drafting, S::InReview { revision: 2 }, S::Approved { revision: 2, warned: false }, S::Approved { revision: 2, warned: true }, S::ChangesRequested { revision: 2 }]
     }
 
     #[test]
     fn step_makes_exactly_the_moves_in_the_table() {
-        // `withdraw` and `warn_write` hold only on the one question / the
-        // unwarned approval, so the shared check runs over the samples that match.
-        let events =
-            [E::Submit { revision: 3, question: "q2".into() }, E::Approve { revision: 3 }, E::RequestChanges { revision: 3 }, E::Withdraw { question: "q1".into() }, E::WarnWrite];
+        // `warn_write` holds only on the unwarned approval, so the shared
+        // check runs over the samples that match.
+        let events = [E::Submit { revision: 3 }, E::Approve { revision: 3 }, E::RequestChanges { revision: 3 }, E::Revise, E::WarnWrite];
         let usable: Vec<S> = states().into_iter().filter(|s| *s != S::Approved { revision: 2, warned: true }).collect();
         check_table::<ReviewMachine>(&usable, &events);
     }
 
     #[test]
-    fn only_the_open_review_is_withdrawn() {
-        let open = S::InReview { revision: 2, question: "q1".into() };
-        assert_eq!(ReviewMachine::step(&open, &E::Withdraw { question: "q1".into() }), Some(S::Drafting));
-        assert_eq!(ReviewMachine::step(&open, &E::Withdraw { question: "old".into() }), None, "an older question's dismissal changes nothing");
+    fn only_a_submitted_plan_goes_back_to_drafting_when_the_agent_revises_it() {
+        assert_eq!(ReviewMachine::step(&S::InReview { revision: 2 }, &E::Revise), Some(S::Drafting));
         for s in [S::Drafting, S::Approved { revision: 2, warned: false }, S::ChangesRequested { revision: 2 }] {
-            assert_eq!(ReviewMachine::step(&s, &E::Withdraw { question: "q1".into() }), None, "{s:?}");
+            assert_eq!(ReviewMachine::step(&s, &E::Revise), None, "{s:?}");
         }
     }
 
@@ -178,7 +194,7 @@ mod tests {
     #[test]
     fn a_review_that_asks_again_or_decides_replaces_the_last_approval() {
         let approved = S::Approved { revision: 2, warned: true };
-        assert_eq!(ReviewMachine::step(&approved, &E::Submit { revision: 3, question: "q".into() }).unwrap().approved_revision(), None);
+        assert_eq!(ReviewMachine::step(&approved, &E::Submit { revision: 3 }).unwrap().approved_revision(), None);
         assert_eq!(ReviewMachine::step(&approved, &E::RequestChanges { revision: 3 }).unwrap().approved_revision(), None);
         assert_eq!(ReviewMachine::step(&approved, &E::Approve { revision: 3 }).unwrap(), S::Approved { revision: 3, warned: false });
     }
@@ -198,5 +214,12 @@ mod tests {
             let json = serde_json::to_string(&s).unwrap();
             assert_eq!(serde_json::from_str::<S>(&json).unwrap(), s, "{json}");
         }
+    }
+
+    /// A review opened when it was a held question kept the question's id.
+    #[test]
+    fn a_review_saved_with_its_question_still_reads() {
+        let old: S = serde_json::from_str(r#"{"state": "in_review", "revision": 3, "question": "019a"}"#).unwrap();
+        assert_eq!(old, S::InReview { revision: 3 });
     }
 }

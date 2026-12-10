@@ -167,7 +167,8 @@ pub async fn resolve_held_question(pool: &DbPool, hold: &QuestionHold, status: &
     }
     let Some(row) = get_question(pool, &qid).await? else { return Ok(None) };
     let content = match (status, answered_content) {
-        ("answered" | "expired", Some(text)) => text.to_string(),
+        // A caller that knows what the agent should read says it.
+        (_, Some(text)) => text.to_string(),
         ("answered", None) => format_answers_for_model(&row.questions(), row.answers_json().as_ref()),
         _ => resolution_text(status).to_string(),
     };

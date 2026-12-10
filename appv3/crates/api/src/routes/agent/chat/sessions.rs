@@ -88,8 +88,9 @@ pub(super) async fn list_sessions(State(st): State<AppState>, q: Qs) -> ApiResul
     };
     let overlay = |s: &db::ChatSession| SessionOverlay {
         running: snapshot.turn(&s.id) != TurnRunning::None,
-        needs_input: snapshot.question_open(&s.id),
+        needs_input: snapshot.needs_input(&s.id),
         background_work: snapshot.owed_work(&s.id),
+        plan_review: snapshot.plan_in_review(&s.id),
         activity: Some(activity(s).as_str()),
         goal_status: goals.get(&s.id).map(|g| g.status.clone()),
         goal_turns: goals.get(&s.id).map(|g| (g.turns_used, g.max_turns)),

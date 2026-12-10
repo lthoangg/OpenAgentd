@@ -118,6 +118,8 @@ pub struct QueueArgs<'a> {
     /// "Queue until done": the running turn does not read it; it starts a
     /// turn of its own once that one ends (`db::HOLD_UNTIL_TURN_END`).
     pub hold_until_turn_end: bool,
+    /// More keys for the row's `extra` (a plan decision).
+    pub extra: Option<Map<String, Value>>,
 }
 
 /// `persist_queued_user_message` → queued message id.
@@ -127,7 +129,7 @@ pub async fn persist_queued_user_message(pool: &DbPool, a: QueueArgs<'_>) -> Api
         metas = appv3_agent::service::validate_and_persist_attachments(a.attachments, Some(a.session_id), a.workspace).await.map_err(|e| ApiError::new(e.status, e.message))?.1;
     }
     let agent_model = a.agent.model_id();
-    let mut extra = Map::new();
+    let mut extra = a.extra.clone().unwrap_or_default();
     let eff = a.model.clone().filter(|m| !m.is_empty()).unwrap_or_else(|| agent_model.clone());
     if !eff.is_empty() {
         extra.insert("model".into(), json!(eff));
@@ -446,6 +448,7 @@ mod tests {
             thinking_level_provided: false,
             fast: false,
             hold_until_turn_end: hold,
+            extra: None,
         };
         persist_queued_user_message(&pool, args("steer", false)).await.unwrap();
         persist_queued_user_message(&pool, args("then deploy", true)).await.unwrap();
@@ -487,6 +490,7 @@ mod tests {
             thinking_level_provided: false,
             fast: false,
             hold_until_turn_end: false,
+            extra: None,
         };
         persist_queued_user_message(&pool, args).await.unwrap();
         let rows = db::release_queued_user_messages(&pool, &sid, None).await.unwrap();

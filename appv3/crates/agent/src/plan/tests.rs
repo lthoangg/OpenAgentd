@@ -213,42 +213,6 @@ fn a_write_over_an_approved_plan_is_refused_once() {
 }
 
 #[test]
-fn review_answers_parse_to_a_decision() {
-    let one = |s: &str| vec![vec![s.to_string()]];
-    assert_eq!(review_decision(&one("Approve")), Ok(ReviewDecision::Approve));
-    assert_eq!(review_decision(&one("Request changes")), Ok(ReviewDecision::Changes(None)));
-    assert_eq!(review_decision(&one(" Drop step 2 ")), Ok(ReviewDecision::Changes(Some("Drop step 2".into()))));
-    assert!(review_decision(&one("  ")).is_err());
-    assert!(review_decision(&[]).is_err());
-    assert!(review_decision(&[vec!["Approve".into(), "x".into()]]).is_err());
-    assert!(review_decision(&[vec!["Approve".into()], vec!["x".into()]]).is_err());
-}
-
-#[test]
-fn review_results_name_the_revision_and_carry_user_edits() {
-    let d = tempfile::tempdir().unwrap();
-    save_agent(d.path(), PlanTarget::DataDir, PlanChange::Write("## Plan")).unwrap();
-    let doc = sync(d.path()).unwrap();
-    let approved = review_result_text(&ReviewDecision::Approve, Some(&doc), 1, false);
-    assert!(approved.starts_with("The user approved plan revision 1. Implement the plan in"), "{approved}");
-    assert!(approved.contains("from its first step, in order, verifying each step before the next."), "{approved}");
-    assert!(!approved.contains("todo") && !approved.contains("task board"), "{approved}");
-    assert!(!approved.contains("update_goal"), "{approved}");
-    let kept_going = review_result_text(&ReviewDecision::Approve, Some(&doc), 1, true);
-    assert!(kept_going.ends_with(KEEP_GOING_NOTE), "{kept_going}");
-
-    let changes = review_result_text(&ReviewDecision::Changes(Some("Split step 2".into())), Some(&doc), 1, false);
-    assert!(changes.contains("revision 1:\n\nSplit step 2\n\nAddress every point,"), "{changes}");
-
-    assert!(review_result_text(&ReviewDecision::Changes(None), Some(&doc), 1, false).contains("without saying what to change"));
-
-    save_user(d.path(), "## Plan\n1. user step", 1).unwrap();
-    let edited = review_result_text(&ReviewDecision::Approve, sync(d.path()).as_ref(), 1, false);
-    assert!(edited.starts_with("The user edited the plan during review; this is revision 2"), "{edited}");
-    assert!(edited.contains("<plan>\n## Plan\n1. user step\n</plan>\n\nThe user approved plan revision 2."));
-}
-
-#[test]
 fn done_when_reads_the_label_paragraph_or_the_section() {
     let label = "# Ship\n\n**Outcome:** x\n\n**Done when:** export works;\n- tests pass\n- tsc clean\n\n## Appendix\nfiles";
     assert_eq!(done_when(label).as_deref(), Some("export works;\n- tests pass\n- tsc clean"));
@@ -284,21 +248,30 @@ fn carry_note_restates_the_plan() {
 fn a_review_moves_the_plan_through_submitted_approved_and_sent_back() {
     let d = tempfile::tempdir().unwrap();
     save_agent(d.path(), PlanTarget::DataDir, PlanChange::Write("# A")).unwrap();
-    open_review(d.path(), 1, "q1");
-    assert_eq!(sync(d.path()).unwrap().approved_revision, None);
+    submit(d.path(), 1);
+    assert_eq!(sync(d.path()).unwrap().review, ReviewState::InReview { revision: 1 });
     mark_approved(d.path(), 1);
     assert_eq!(sync(d.path()).unwrap().approved_revision, Some(1));
     // Edited past the approval: it stays on the revision it approved.
     save_agent(d.path(), PlanTarget::DataDir, PlanChange::Edit(&[edit("A", "B")])).unwrap();
     let doc = sync(d.path()).unwrap();
     assert_eq!((doc.revision, doc.approved_revision), (2, Some(1)));
-    // A review that is dismissed decided nothing, and the plan is a draft.
-    open_review(d.path(), 2, "q2");
-    withdraw_review(d.path(), "q1");
-    withdraw_review(d.path(), "q2");
-    assert_eq!(sync(d.path()).unwrap().approved_revision, None);
+    submit(d.path(), 2);
     mark_changes_requested(d.path(), 2);
-    assert_eq!(sync(d.path()).unwrap().approved_revision, None);
+    assert_eq!(sync(d.path()).unwrap().review, ReviewState::ChangesRequested { revision: 2 });
+}
+
+/// The agent changing a submitted plan takes it out of review; the user's
+/// own edit leaves it there, to approve.
+#[test]
+fn only_the_agents_change_takes_a_plan_out_of_review() {
+    let d = tempfile::tempdir().unwrap();
+    save_agent(d.path(), PlanTarget::DataDir, PlanChange::Write("# A")).unwrap();
+    submit(d.path(), 1);
+    save_user(d.path(), "# A\n1. mine", 1).unwrap();
+    assert_eq!(sync(d.path()).unwrap().review, ReviewState::InReview { revision: 1 });
+    save_agent(d.path(), PlanTarget::DataDir, PlanChange::Edit(&[edit("A", "B")])).unwrap();
+    assert_eq!(sync(d.path()).unwrap().review, ReviewState::Drafting);
 }
 
 /// A state file from before the review state kept the approval in two keys.

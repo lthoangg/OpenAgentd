@@ -4,10 +4,15 @@
 //!
 //! | facts                                              | activity      |
 //! |----------------------------------------------------|---------------|
-//! | a question, plan review or tool approval is open   | `needs_input` |
+//! | a question or tool approval is open                | `needs_input` |
 //! | a conversation turn runs                           | `working`     |
+//! | the submitted plan waits for the user's decision   | `needs_input` |
 //! | no turn (or only housekeeping) and work is owed    | `waiting`     |
 //! | nothing of the above                               | `idle`        |
+//!
+//! A plan in review holds no turn open, so the agent may work on the
+//! user's reply meanwhile: it reads `working` then, and `needs_input` again
+//! when that turn ends with the plan still in review.
 //!
 //! Owed work is what will run the session again: a background command it
 //! waits for (or whose report is being queued), a delegate or another
@@ -42,6 +47,7 @@ pub enum TurnRunning {
 pub struct Facts {
     pub turn: TurnRunning,
     pub question_open: bool,
+    pub plan_in_review: bool,
     pub owed_work: bool,
 }
 
@@ -59,12 +65,14 @@ impl SessionActivity {
     }
 
     /// The table in the module docs: a question outranks a running turn,
-    /// which outranks owed work.
+    /// which outranks a plan in review, which outranks owed work.
     pub fn derive(f: Facts) -> Self {
         if f.question_open {
             Self::NeedsInput
         } else if f.turn == TurnRunning::Conversation {
             Self::Working
+        } else if f.plan_in_review {
+            Self::NeedsInput
         } else if f.owed_work {
             Self::Waiting
         } else {
@@ -117,6 +125,7 @@ pub fn turn_running(session_id: &str) -> TurnRunning {
 pub struct Snapshot {
     running: HashSet<String>,
     awaiting: HashSet<String>,
+    plans: HashSet<String>,
     owed: HashSet<String>,
 }
 
@@ -126,6 +135,7 @@ impl Snapshot {
         Ok(Self {
             running: api(store().running_session_ids()),
             awaiting: api(db::sessions_awaiting_input(pool).await?.into_iter().chain(crate::approvals::sessions_with_open()).collect()),
+            plans: crate::plan::sessions_in_review(),
             owed: api(crate::delegation::sessions_with_pending_work(pool).await.into_iter().collect()),
         })
     }
@@ -142,9 +152,20 @@ impl Snapshot {
         }
     }
 
-    /// Whether a question or plan review of `id` is open.
+    /// Whether a question or tool approval of `id` is open.
     pub fn question_open(&self, id: &str) -> bool {
         self.awaiting.contains(&db::codec::api_uuid(id))
+    }
+
+    /// Whether the plan of `id` was submitted and waits for the user.
+    pub fn plan_in_review(&self, id: &str) -> bool {
+        self.plans.contains(&db::codec::api_uuid(id))
+    }
+
+    /// Whether `id` waits on the user now: a question or approval, or a
+    /// plan in review while no turn runs.
+    pub fn needs_input(&self, id: &str) -> bool {
+        self.question_open(id) || (self.plan_in_review(id) && self.turn(id) != TurnRunning::Conversation)
     }
 
     /// Whether `id` waits for a command, a delegate or another workspace.
@@ -153,18 +174,19 @@ impl Snapshot {
     }
 
     /// Every session that may be active, as API ids: running a conversation
-    /// turn (one only compacting while idle is not), waiting on the user, or
-    /// owed work. A child counted only through its lead is not among them.
+    /// turn (one only compacting while idle is not), waiting on the user (a
+    /// plan in review included), or owed work. A child counted only through
+    /// its lead is not among them.
     pub fn active_ids(&self) -> Vec<String> {
         let working = self.running.iter().filter(|id| !is_housekeeping(id));
-        let mut ids: Vec<String> = working.chain(&self.awaiting).chain(&self.owed).cloned().collect();
+        let mut ids: Vec<String> = working.chain(&self.awaiting).chain(&self.plans).chain(&self.owed).cloned().collect();
         ids.sort();
         ids.dedup();
         ids
     }
 
     fn facts(&self, id: &str, owed_work: bool) -> Facts {
-        Facts { turn: self.turn(id), question_open: self.question_open(id), owed_work: owed_work || self.owed_work(id) }
+        Facts { turn: self.turn(id), question_open: self.question_open(id), plan_in_review: self.plan_in_review(id), owed_work: owed_work || self.owed_work(id) }
     }
 
     /// The activity of `id`, whose child sessions are `children`. A child
@@ -183,7 +205,7 @@ pub async fn current(pool: &DbPool, session_id: &str) -> SessionActivity {
         Ok(snapshot) => snapshot.activity(session_id, children.iter().map(|c| c.id.as_str())),
         Err(e) => {
             tracing::warn!("session_activity_read_failed session_id={} error={}", session_id, e);
-            SessionActivity::derive(Facts { turn: turn_running(session_id), question_open: false, owed_work: false })
+            SessionActivity::derive(Facts { turn: turn_running(session_id), question_open: false, plan_in_review: false, owed_work: false })
         }
     }
 }
@@ -200,7 +222,7 @@ mod tests {
     use super::*;
 
     fn facts(turn: TurnRunning, question_open: bool, owed_work: bool) -> Facts {
-        Facts { turn, question_open, owed_work }
+        Facts { turn, question_open, plan_in_review: false, owed_work }
     }
 
     /// Every combination of facts, against the table in the module docs.
@@ -226,6 +248,18 @@ mod tests {
         for (f, want) in table {
             assert_eq!(SessionActivity::derive(f), want, "{f:?}");
         }
+    }
+
+    /// A plan in review waits on the user only while the agent is not at
+    /// work on something else.
+    #[test]
+    fn a_plan_in_review_needs_the_user_once_no_turn_runs() {
+        use SessionActivity::*;
+        let plan = |turn, owed_work| Facts { turn, question_open: false, plan_in_review: true, owed_work };
+        assert_eq!(SessionActivity::derive(plan(TurnRunning::None, false)), NeedsInput);
+        assert_eq!(SessionActivity::derive(plan(TurnRunning::None, true)), NeedsInput);
+        assert_eq!(SessionActivity::derive(plan(TurnRunning::Housekeeping, false)), NeedsInput);
+        assert_eq!(SessionActivity::derive(plan(TurnRunning::Conversation, false)), Working);
     }
 
     /// The web and the desktop shell read the same list.

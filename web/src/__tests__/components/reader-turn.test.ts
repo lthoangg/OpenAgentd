@@ -166,7 +166,7 @@ describe('summarizeWork', () => {
 
     expect(summary).toEqual({
       reads: 2, searches: 1, fetches: 1, commands: 1, scripts: 0, edits: 1, plans: 0, questions: 0, delegations: 1,
-      reports: 1, previews: 0, mcpCalls: 0, memories: 1, checks: 1, other: 1, thought: true,
+      reports: 1, previews: 0, mcpCalls: 0, memories: 1, setupChanges: 0, checks: 1, other: 1, thought: true,
     })
     expect(workSummaryDetail(summary)).toBe('2 reads, 1 search, 1 fetch, 1 command, 1 edit, 1 delegation, 1 report, 1 memory update, 1 goal check, 1 other')
   })
@@ -187,10 +187,11 @@ describe('summarizeWork', () => {
       tool('tm', 'team'),
       tool('pv', 'preview'),
       tool('ms', 'mcp', { action: 'search', query: 'issues' }), tool('mc', 'mcp', { action: 'call', server: 'github', tool: 'list' }),
+      tool('rw', 'team', { action: 'relocate_workspace', workspace: 'agentd', folder: '/code/openagentd' }), tool('mr', 'mcp', { action: 'remove', server: 'x' }),
     ]
 
     expect(workSummaryDetail(summarizeWork(blocks))).toBe(
-      '1 read, 1 search, 1 script, 2 plan updates, 1 question, 1 delegation, 1 page action, 1 connector call',
+      '1 read, 1 search, 1 script, 2 plan updates, 1 question, 1 delegation, 1 page action, 1 connector call, 2 setup changes',
     )
   })
 

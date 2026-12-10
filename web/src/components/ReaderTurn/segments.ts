@@ -28,6 +28,7 @@
  */
 import type { ContentBlock } from '@/api/types'
 import { isGoalOutcome, UPDATE_GOAL_TOOL } from '@/lib/goal'
+import { opensConfirmation } from '@/utils/tool-names'
 import { isShellNote } from '@/utils/command-report'
 import { isAgentReport } from '@/utils/turns'
 import { isUserGated } from '@/utils/tool-names'
@@ -125,6 +126,8 @@ export interface WorkSummary {
   mcpCalls: number
   /** Saves to and removals from the user's memory (`memory`). */
   memories: number
+  /** Changes to OpenAgentd's setup the user confirms on a card (``opensConfirmation``). */
+  setupChanges: number
   /** Goal completion claims the check did not accept. */
   checks: number
   /** Tools no group knows, e.g. a plugin's or an MCP server's own. */
@@ -165,6 +168,8 @@ function mcpAction(args: string | undefined): unknown {
 
 function stepKind(block: ContentBlock): StepKind {
   const name = block.toolName ?? ''
+  // A workspace, group or MCP server change is not a delegation or a connector call.
+  if (opensConfirmation(name, block.toolArgs)) return 'setupChanges'
   // The MCP hub both finds tools and calls them.
   if (name === 'mcp' && mcpAction(block.toolArgs) === 'search') return 'searches'
   return Object.hasOwn(STEP_KIND, name) ? STEP_KIND[name] : 'other'
@@ -173,7 +178,7 @@ function stepKind(block: ContentBlock): StepKind {
 export function summarizeWork(blocks: readonly ContentBlock[]): WorkSummary {
   const summary: WorkSummary = {
     reads: 0, searches: 0, fetches: 0, commands: 0, scripts: 0, edits: 0, plans: 0, questions: 0, delegations: 0,
-    reports: 0, previews: 0, mcpCalls: 0, memories: 0, checks: 0, other: 0, thought: false,
+    reports: 0, previews: 0, mcpCalls: 0, memories: 0, setupChanges: 0, checks: 0, other: 0, thought: false,
   }
   for (const block of blocks) {
     if (block.type === 'thinking' && block.content.trim()) summary.thought = true
@@ -202,6 +207,7 @@ export function workSummaryDetail(summary: WorkSummary): string {
     count(summary.previews, 'page action'),
     count(summary.mcpCalls, 'connector call'),
     count(summary.memories, 'memory update'),
+    count(summary.setupChanges, 'setup change'),
     count(summary.checks, 'goal check'),
     summary.other ? `${summary.other} other` : '',
   ].filter(Boolean).join(', ')

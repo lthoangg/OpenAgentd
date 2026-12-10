@@ -93,6 +93,40 @@ describe('PlanRevisionChanges', () => {
     changes()
     await waitFor(() => expect(screen.getByText("Earlier revisions weren't kept.")).toBeTruthy())
   })
+
+  describe('which part changed', () => {
+    const body = Array.from({ length: 10 }, (_, i) => `- point ${i + 1}`).join('\n')
+    const OLD = `# Ship it\n\n## Approach\n1. Build\n\n## Notes\n${body}\n\n## Done\nTests pass`
+    const NEW = `# Ship it\n\n## Approach\n1. Build\n2. Test\n\n## Notes\n${body}\n\n## Done\nTests and lint pass`
+    const saved = TEXTS[1]
+    beforeEach(() => { TEXTS[1] = OLD })
+    afterEach(() => { TEXTS[1] = saved })
+
+    function render3() {
+      return render(<PlanRevisionChanges sessionId="s-1" plan={{ ...PLAN, content: NEW }} range={{ from: 1, to: null }} onRange={() => {}} />)
+    }
+
+    it('names each changed section, and each change block opens with its section', async () => {
+      render3()
+      const nav = await screen.findByRole('navigation', { name: 'Changed sections' })
+      expect(nav.textContent).toBe('Changed inApproachDone')
+      fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+      // The jump lands on the Done block's label.
+      expect(document.activeElement?.textContent).toBe('Done')
+    })
+
+    it('folds the long unchanged run between changes, and shows it on a press', async () => {
+      const { container } = render3()
+      // Between the changes: the Notes section, less 2 lines at each end.
+      const fold = await screen.findByRole('button', { name: 'Show 10 unchanged lines' })
+      expect(container.textContent).not.toContain('point 5')
+      fireEvent.click(fold)
+      expect(container.textContent).toContain('point 5')
+      expect(screen.queryByRole('button', { name: 'Show 10 unchanged lines' })).toBeNull()
+      // Above the first change, only the 2 lines next to it stay.
+      expect(screen.getByRole('button', { name: 'Show 2 unchanged lines' })).toBeTruthy()
+    })
+  })
 })
 
 describe('the plan submission row', () => {

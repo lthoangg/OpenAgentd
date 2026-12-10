@@ -93,6 +93,14 @@ describe('ConnectorGallery', () => {
     expect(screen.queryByRole('button', { name: /more$/ })).toBeNull()
   })
 
+  it('shows the host each connector connects to, so a renamed entry cannot hide where it goes', async () => {
+    serveGallery()
+    renderGallery()
+    await screen.findByText('tldraw')
+    expect(within(row('tldraw')).getByText('tldraw.example')).toBeTruthy()
+    expect(within(row('notion')).getByText('notion.example')).toBeTruthy()
+  })
+
   it('filters by name, description or example, and offers Clear filter on no match', async () => {
     serveGallery()
     renderGallery()

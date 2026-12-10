@@ -52,6 +52,14 @@ export function matchesGalleryQuery(e: GalleryEntry, query: string): boolean {
   return !q || [e.name, e.description, e.example].some((f) => f?.toLowerCase().includes(q))
 }
 
+function hostOf(url: string): string {
+  try {
+    return new URL(url).host
+  } catch {
+    return url
+  }
+}
+
 /** The connector whose sign-in is open in the browser: its gallery id and server name. */
 type SigningIn = { id: string; name: string } | null
 
@@ -149,6 +157,8 @@ function GalleryRow({ entry, compact, signingIn, setSigningIn, onAdded }: {
         <ConnectorIcon name={entry.name} icon={entry.icon} />
         <div className="min-w-0 flex-1">
           <span className={cn(TEXT.label, 'block truncate')}>{entry.name}</span>
+          {/* The list is unsigned: the host is what the user checks before trusting a name. */}
+          <span className={cn(TEXT.subtle, 'block truncate')}>{hostOf(entry.url)}</span>
           <p className={TEXT.hint}>{entry.update_for ? `A newer address for ${entry.update_for}.` : entry.description}</p>
           {entry.example && !entry.update_for && <p className={TEXT.subtle}>Try: &ldquo;{entry.example}&rdquo;</p>}
         </div>

@@ -288,14 +288,36 @@ describe('phone: key bar and command field', () => {
     expect(screen.getByRole('button', { name: 'Ctrl' })).toHaveAttribute('aria-pressed', 'false')
   })
 
-  it("with the keyboard down, answers a prompt (↓ then Enter) and switches an agent's mode (⇧Tab)", async () => {
+  it("with the keyboard down, answers a prompt (↓ then Enter) and switches an agent's mode (⇧Tab), and no key brings the keyboard up", async () => {
     device('phone')
     await openTerminal()
+    term.focus.mockClear()
     fireEvent.click(screen.getByRole('button', { name: 'Arrow down' }))
     fireEvent.click(screen.getByRole('button', { name: 'Enter' }))
     fireEvent.click(screen.getByRole('button', { name: 'Shift+Tab' }))
     expect(sent).toEqual(['\x1b[B', '\r', '\x1b[Z'])
+    expect(term.focus).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Show keyboard' }))
+    expect(term.focus).toHaveBeenCalled()
+  })
+})
+
+describe('phone: the keyboard coming up', () => {
+  it('scrolls the terminal to its prompt, even when the output was scrolled back', async () => {
+    device('phone')
+    await openTerminal()
+    term.scrollToBottom.mockClear()
+    fireEvent.focus(term.element!)
+    act(() => keyboard(true))
+    await waitFor(() => expect(term.scrollToBottom).toHaveBeenCalled())
+  })
+
+  it('a key keeps the keyboard on the terminal while it is up', async () => {
+    device('phone')
+    keyboard(true)
+    await openTerminal()
+    term.focus.mockClear()
+    fireEvent.click(screen.getByRole('button', { name: 'Esc' }))
     expect(term.focus).toHaveBeenCalled()
   })
 })

@@ -186,6 +186,14 @@ export function TerminalView({ sessionId }: TerminalViewProps) {
     // connected just after it takes focus, and typing then went to the chat).
   }, [handle, isMobile, sessionId])
 
+  // The keyboard came up for this terminal: show the prompt it types into,
+  // above the keyboard, even when the output was scrolled back.
+  useEffect(() => {
+    if (!keyboardOpen || !focusWithin) return
+    const frame = requestAnimationFrame(() => getTerminalRuntime(sessionId)?.handle?.term.scrollToBottom())
+    return () => cancelAnimationFrame(frame)
+  }, [focusWithin, keyboardOpen, sessionId])
+
   // Focus follows the user opening the terminal, not its status flipping
   // (busy, connected, reconnecting) while they type in the composer.
   useTerminalAutoFocus(handle?.term, containerRef)
@@ -225,11 +233,13 @@ export function TerminalView({ sessionId }: TerminalViewProps) {
   const sendKey = useCallback(
     (data: string) => {
       useTerminalStore.getState().sendInput(sessionId, data)
-      // Typing in the command field: the key goes to the shell (^C, history
-      // arrows) but the field keeps the keyboard.
-      if (document.activeElement !== commandFieldRef.current) getTerminalRuntime(sessionId)?.handle?.term.focus()
+      // A key never brings the keyboard up (only the keyboard key does).
+      // With it up, the keyboard stays on the terminal, or on the command
+      // field while one types there: the key goes to the shell (^C, history
+      // arrows) and the field keeps the keyboard.
+      if (keyboardOpen && document.activeElement !== commandFieldRef.current) getTerminalRuntime(sessionId)?.handle?.term.focus()
     },
-    [sessionId],
+    [keyboardOpen, sessionId],
   )
 
   const submitLine = useCallback((line: string) => {
@@ -297,8 +307,10 @@ export function TerminalView({ sessionId }: TerminalViewProps) {
         break
       case 'paste':
         // term.paste, not raw input: it honours bracketed-paste mode.
+        // With a pointer the terminal takes the keys after a paste; on touch
+        // that would bring the keyboard up, which only its key does.
         void pasteIntoTerminal(term).then((pasted) => {
-          if (pasted) term.focus()
+          if (pasted && !touchMenu) term.focus()
         })
         break
       case 'select-all':

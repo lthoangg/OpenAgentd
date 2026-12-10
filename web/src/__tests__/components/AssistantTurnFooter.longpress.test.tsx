@@ -1,6 +1,7 @@
 /**
  * On touch, a long press on an agent's reply opens its actions as a sheet
- * (G2): Copy, Select text, Retry where the turn can be retried, and Details.
+ * (G2) with no heading: Copy, Select text and Details. Retry lives only on the
+ * error card.
  * Select text makes the reply selectable in place and selects it, so the
  * system draws its own handles and callout.
  */
@@ -58,11 +59,11 @@ const blocks = [{
   usage: { outputTokens: 40 },
 } as never]
 
-function Turn({ onRetry }: { onRetry?: () => void }) {
+function Turn() {
   return (
     <div data-testid="turn" data-reply-surface="">
       <div className="oa-prose"><p>Done: the old route redirects.</p></div>
-      <AssistantTurnFooter turnBlocks={blocks} onRetry={onRetry} />
+      <AssistantTurnFooter turnBlocks={blocks} />
     </div>
   )
 }
@@ -76,23 +77,16 @@ const hold = async (target: Element) => {
 const rows = (sheet: HTMLElement) => Array.from(sheet.querySelectorAll('button')).map((b) => b.textContent)
 
 describe('a long press on an agent reply', () => {
-  it('opens Copy, Select text, Retry and Details with a medium haptic', async () => {
-    const retried: string[] = []
-    render(<Turn onRetry={() => retried.push('retry')} />)
+  it('opens Copy, Select text and Details with a medium haptic, under no heading', async () => {
+    render(<Turn />)
     await hold(screen.getByText('Done: the old route redirects.'))
     const sheet = screen.getByRole('dialog', { name: 'Actions for reply' })
     expect(haptics).toEqual(['medium'])
-    expect(rows(sheet)).toEqual(['Copy', 'Select text', 'Retry', expect.stringMatching(/^Details/)])
+    expect(rows(sheet)).toEqual(['Copy', 'Select text', expect.stringMatching(/^Details/)])
+    // The name is for assistive tech only: no "Actions for reply" heading.
+    expect(sheet).not.toHaveTextContent('Actions for reply')
     // Details says what it holds before it opens.
     expect(sheet).toHaveTextContent(/local:stub · 332 ms · 40 tok/)
-    await act(async () => { screen.getByRole('button', { name: 'Retry' }).click() })
-    expect(retried).toEqual(['retry'])
-  })
-
-  it('offers no Retry where the turn cannot be retried', async () => {
-    render(<Turn />)
-    await hold(screen.getByText('Done: the old route redirects.'))
-    expect(rows(screen.getByRole('dialog', { name: 'Actions for reply' }))).toEqual(['Copy', 'Select text', expect.stringMatching(/^Details/)])
   })
 
   it('Details opens the turn details sheet once the menu has gone', async () => {

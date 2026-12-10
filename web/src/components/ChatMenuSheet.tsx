@@ -19,16 +19,19 @@ export interface ChatMenuSheetItem {
 interface ChatMenuSheetProps {
   open: boolean
   label: string
+  /** Draw ``label`` as a heading; off, it only names the sheet. */
+  showTitle?: boolean
   items: ChatMenuSheetItem[]
   onClose: () => void
 }
 
-export default function ChatMenuSheet({ open, label, items, onClose }: ChatMenuSheetProps) {
+export default function ChatMenuSheet({ open, label, showTitle = true, items, onClose }: ChatMenuSheetProps) {
   return (
     <ActionSheet
       open={open}
       onClose={onClose}
       title={label}
+      showTitle={showTitle}
       items={items.map((item) => ({ id: item.label, label: item.label, icon: item.icon, hint: item.hint, afterClose: item.afterClose, run: item.run }))}
     />
   )

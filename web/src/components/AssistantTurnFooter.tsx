@@ -10,7 +10,7 @@
 import { memo, useCallback, useId, useMemo, useState, type ReactNode } from 'react'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { useCopyFeedback } from '@/hooks/use-copy-feedback'
-import { Check, Copy, Info, RotateCcw, TextSelect, type LucideIcon } from 'lucide-react'
+import { Check, Copy, Info, TextSelect, type LucideIcon } from 'lucide-react'
 import { useChatMenu, type ChatMenuItem } from '@/components/ChatContextMenu'
 import { isSelectingReply, selectReply } from '@/lib/select-reply'
 import { plural } from '@/lib/plural'
@@ -42,8 +42,6 @@ export interface AssistantTurnFooterProps {
   size?: 'compact' | 'roomy'
   /** Files the turn edited; listed behind "N files changed". */
   changedFiles?: readonly ChangedFileInfo[]
-  /** Resend the prompt this turn answers: only the latest turn, where retrying is honest. */
-  onRetry?: () => void
 }
 
 const NO_FILES: readonly ChangedFileInfo[] = []
@@ -87,15 +85,14 @@ function DetailRow({ label, children }: { label: ReactNode; children: ReactNode 
  * tooltip so it works on touch and can hold the link.
  *
  * On touch, a long press on the turn (the element this footer sits in, see
- * ``useChatMenu``) opens the reply's actions as a sheet: Copy, Select text,
- * Retry where ``onRetry`` is given, and Details on a phone. A link, a file
- * or a tool row inside the turn keeps its own menu.
+ * ``useChatMenu``) opens the reply's actions as an untitled sheet: Copy,
+ * Select text, and Details on a phone. A link, a file or a tool row inside
+ * the turn keeps its own menu.
  */
 export const AssistantTurnFooter = memo(function AssistantTurnFooter({
   turnBlocks,
   size = 'compact',
   changedFiles = NO_FILES,
-  onRetry,
 }: AssistantTurnFooterProps) {
   const { copied, copy } = useCopyFeedback()
   const filesFold = useStickyFold()
@@ -194,10 +191,9 @@ export const AssistantTurnFooter = memo(function AssistantTurnFooter({
         { label: 'Copy', icon: Copy, run: handleCopy },
         { label: 'Select text', icon: TextSelect, afterClose: true, run: () => selectReply(surface) },
       ] : []),
-      ...(onRetry ? [{ label: 'Retry', icon: RotateCcw, run: onRetry }] : []),
       ...(isPhone && parts.length > 0 ? [{ label: 'Details', icon: Info, hint: detailsHint, afterClose: true, run: () => setDetailsOpen(true) }] : []),
     ]
-  })
+  }, { sheetTitle: false })
   if (!hasActions && parts.length === 0) return null
   const cachePercent = inputTokens && cachedTokens !== undefined && inputTokens > 0
     ? Math.round((cachedTokens / inputTokens) * 100)
@@ -375,8 +371,6 @@ export interface AssistantTurnProps {
    * Reader mode's work row shows how long the agent has been working.
    */
   startedAt?: number
-  /** Resend this turn's prompt (the latest turn only); offered in the reply's touch sheet. */
-  onRetry?: () => void
 }
 
 export const AssistantTurn = memo(function AssistantTurn({
@@ -391,7 +385,6 @@ export const AssistantTurn = memo(function AssistantTurn({
   size = 'compact',
   reader = false,
   startedAt,
-  onRetry,
 }: AssistantTurnProps) {
   // The footer reports on a *finished* turn, so it waits for the turn to close
   // rather than merely for the stream to stop.
@@ -470,7 +463,6 @@ export const AssistantTurn = memo(function AssistantTurn({
           turnBlocks={blocks}
           size={size}
           changedFiles={changedFiles}
-          onRetry={onRetry}
         />
       )}
     </div>

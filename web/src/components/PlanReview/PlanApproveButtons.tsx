@@ -4,9 +4,9 @@
  * when to check against — Approve and keep going, which starts a goal with
  * the real turn count in its name. The count is changed from the button's
  * own ⌄ (a small popover with the turns and what keeping going means), so
- * it shows once. Settings → Chats' "keep going by default" makes the
- * keep-going answer the main (primary) one; otherwise Approve is. ⌘↵
- * approves and ⌘⇧↵ keeps going while the tab is on screen
+ * it shows once. Settings → Sessions' "Keep going after approval" makes the
+ * keep-going answer the only one (``onlyKeepGoing``); otherwise Approve is
+ * the main one. ⌘↵ gives the main answer and ⌘⇧↵ keeps going while the tab is on screen
  * (``PlanAnswerKeys``; the footer says so with `planApprovalKeysHint`).
  */
 import { ChevronDown } from 'lucide-react'
@@ -19,9 +19,11 @@ import { KeepGoingTurns } from './KeepGoingControl'
 import type { PlanDecision } from './usePlanDecision'
 
 /** "⌘↵ approves · ⌘⇧↵ keeps going", in the Plan tab's footer hint. */
-export function planApprovalKeysHint(os: OS, canKeepGoing: boolean): string {
-  const yes = `${formatChord({ key: 'Enter', mod: true }, os)} approves`
-  return canKeepGoing ? `${yes} · ${formatChord({ key: 'Enter', mod: true, shift: true }, os)} keeps going` : yes
+export function planApprovalKeysHint(os: OS, decision: Pick<PlanDecision, 'canKeepGoing' | 'onlyKeepGoing'>): string {
+  const enter = formatChord({ key: 'Enter', mod: true }, os)
+  if (decision.onlyKeepGoing) return `${enter} approves and keeps going`
+  const yes = `${enter} approves`
+  return decision.canKeepGoing ? `${yes} · ${formatChord({ key: 'Enter', mod: true, shift: true }, os)} keeps going` : yes
 }
 
 export function PlanApproveButtons({
@@ -34,24 +36,25 @@ export function PlanApproveButtons({
   blocked: boolean
   buttonClassName?: string
 }) {
-  const keepGoingMain = decision.canKeepGoing && decision.keepGoing
-  const keepGoingVariant = keepGoingMain ? 'primary' : 'secondary'
+  const keepGoingVariant = decision.onlyKeepGoing ? 'primary' : 'secondary'
   const answer = (andKeepGoing: boolean) => {
     if (blocked || decision.submitting) return
     decision.approveAs(andKeepGoing)
   }
   return (
     <>
-      <Button
-        type="button"
-        size="sm"
-        variant={keepGoingMain ? 'secondary' : 'primary'}
-        className={cn('shrink-0', buttonClassName)}
-        disabled={blocked || decision.submitting}
-        onClick={() => answer(false)}
-      >
-        Approve
-      </Button>
+      {!decision.onlyKeepGoing && (
+        <Button
+          type="button"
+          size="sm"
+          variant="primary"
+          className={cn('shrink-0', buttonClassName)}
+          disabled={blocked || decision.submitting}
+          onClick={() => answer(false)}
+        >
+          Approve
+        </Button>
+      )}
       {decision.canKeepGoing && (
         <span data-keep-going="" className="inline-flex shrink-0 items-stretch gap-px">
           <Button

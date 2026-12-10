@@ -32,6 +32,8 @@ export default async function planReview({ page, expect, step, newSessionInDemo,
   }
 
   await step("start a new session in demo", async () => {
+    // A server setting: an earlier width's run turned it on.
+    await api("PUT", "/settings/goals", { keep_going_default: false })
     await newSessionInDemo()
   })
 
@@ -193,12 +195,22 @@ export default async function planReview({ page, expect, step, newSessionInDemo,
     expect(kept.revisions.map((r) => [r.revision, r.submitted])).toEqual([[1, true], [2, true]])
   })
 
-  await step("a resubmitted plan is approved with Keep going", async () => {
+  await step("with Keep going after approval on, the plan's only answer keeps going", async () => {
+    // Settings → Sessions → Goals; the page reloads to read it.
+    await api("PUT", "/settings/goals", { keep_going_default: true })
+    await page.reload()
     await openPlan()
+    await expect(page.getByRole("button", { name: /^Approve and keep going \(\d+ turns\)/ }).filter({ visible: true }).first()).toBeVisible()
+    // No plain Approve anywhere: the Plan tab's footer, the phone's bar, the strip.
+    await expect(page.getByRole("button", { name: "Approve", exact: true }).filter({ visible: true })).toHaveCount(0)
+  })
+
+  await step("that answer carries its turns and starts a goal", async () => {
     // Approve and keep going carries its turns, changed from its own ⌄ (on a
-    // phone, Approve's ⌄ opens a sheet with both answers and the turns).
+    // phone, Approve's ⌄ opens a sheet with only that answer and the turns).
     await page.getByRole("button", { name: phone ? "More ways to approve" : "Change turns" }).filter({ visible: true }).last().click()
     await expect(page.getByLabel("Turns for this goal")).toBeEnabled()
+    if (phone) await expect(page.getByRole("button", { name: "Approve", exact: true })).toHaveCount(0)
     await page.getByLabel("Turns for this goal").fill("1")
     // The Plan tab's own button (a phone's closed plan page keeps it off screen).
     await page.getByRole("button", { name: /^Approve and keep going \(1 turn\)/ }).filter({ visible: true }).last().click()

@@ -6,9 +6,10 @@
  *   comments"); with none, Reply in chat. Moving comments to the chat box is
  *   the plan's ⋯ menu then.
  * - Right: Approve, a split button. Its main part answers in one tap (the
- *   answer Settings → Chats makes the default); its ⌄ is a 44px target of its
- *   own that opens a sheet with both answers, and the turns Keep going gets under
- *   its row.
+ *   plain Approve, or Keep going when Settings → Sessions' "Keep going after
+ *   approval" makes it the only answer); its ⌄ is a 44px target of its own
+ *   that opens a sheet with the answers (only Keep going in that case), and
+ *   the turns Keep going gets under its row.
  *   A whole-button menu would make every approval two taps, so the split
  *   keeps the common answer one tap and the rarer one two.
  *
@@ -58,7 +59,7 @@ export function PlanPhoneAnswers({
     decision.approveAs(andKeepGoing)
   }
   const sends = unsent > 0 && onSend !== undefined
-  const keepGoingMain = decision.canKeepGoing && decision.keepGoing
+  const keepGoingMain = decision.onlyKeepGoing
   return (
     <>
       {/* Not a ``data-review-deck``: that compact deck holds its buttons to 36px (index.css). */}
@@ -123,7 +124,7 @@ export function PlanPhoneAnswers({
           title="Approve the plan"
           description={blockedBy ?? decision.keepGoingTurnsProblem ?? decision.keepGoingHint}
           items={[
-            { id: 'approve', label: 'Approve', disabled: Boolean(blockedBy), run: () => answer(false) },
+            ...(keepGoingMain ? [] : [{ id: 'approve', label: 'Approve', disabled: Boolean(blockedBy), run: () => answer(false) }]),
             {
               id: 'keep-going',
               label: decision.keepGoingLabel,

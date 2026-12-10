@@ -30,6 +30,9 @@ comments on it and replies in the chat, which sends it back.
   reply without comments leaves the plan in review.
 - **Approve and keep going (N turns)** starts a goal from the plan's Done
   when with that many turns; its **⌄** (**Change turns**) opens the turns.
+  With Settings → Sessions → Goals → **Keep going after approval** on, it
+  is the only answer for a plan with a Done when: no plain **Approve** in
+  the footer, the phone's sheet or the strip, and ⌘↵ keeps going.
 - A phone's Plan tab answers with two full-width 44px buttons: **Send
   comment** / **Send N comments** (or **Reply in chat** with none; with
   comments, Reply in chat is in the plan's **⋯**) and a split **Approve**

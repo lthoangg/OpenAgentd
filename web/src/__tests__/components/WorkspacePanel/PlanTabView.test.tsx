@@ -212,7 +212,7 @@ describe('PlanTabView', () => {
     expect(screen.getByRole('button', { name: 'Reply in chat' }).getAttribute('data-variant')).toBe('quiet')
     // How to comment (selecting text is the only way in), then the keys that
     // answer: they are the plan's, so the tab says them.
-    expect(screen.getByText(`Select plan text to comment, or reply in chat · ${planApprovalKeysHint(getPlatform().os, false)}`)).toBeTruthy()
+    expect(screen.getByText(`Select plan text to comment, or reply in chat · ${planApprovalKeysHint(getPlatform().os, { canKeepGoing: false, onlyKeepGoing: false })}`)).toBeTruthy()
     // Feedback is written in the chat composer: no box of its own.
     expect(screen.queryByLabelText('Feedback on the plan')).toBeNull()
     expect(screen.queryByRole('textbox')).toBeNull()
@@ -546,16 +546,37 @@ describe('PlanTabView — Approve and Approve and keep going', () => {
     expect(((await screen.findByLabelText('Turns for this goal')) as HTMLInputElement).value).toBe('30')
   })
 
-  it('makes the keep-going answer the main one when Settings say to keep going', async () => {
+  it('offers only Approve and keep going when Settings say to keep going', async () => {
     goalSettings = { ...goalSettings, keep_going_default: true, max_turns: 30 }
     renderTab({ plan: WITH_DONE_WHEN })
     const keepGoing = await screen.findByRole('button', { name: 'Approve and keep going (30 turns)' })
     await waitFor(() => expect(keepGoing.getAttribute('data-variant')).toBe('primary'))
-    expect(screen.getByRole('button', { name: 'Approve' }).getAttribute('data-variant')).toBe('secondary')
+    const deck = keepGoing.closest('[data-review-deck]') as HTMLElement
+    expect(Array.from(deck.querySelectorAll('button'), (b) => b.getAttribute('aria-label') ?? b.textContent))
+      .toEqual(['Reply in chat', 'Approve and keep going (30 turns)', 'Change turns'])
+    expect(screen.getByText(/approves and keeps going/)).toBeTruthy()
 
     fireEvent.click(keepGoing)
     await waitFor(() => expect(answerCalls()).toHaveLength(1))
     expect(answerCalls()[0]?.body).toEqual({ revision: 2, keep_going: {} })
+  })
+
+  it('approves and keeps going with ⌘↵ when Settings say to keep going', async () => {
+    goalSettings = { ...goalSettings, keep_going_default: true }
+    usePlanSurface.setState({ tabShown: true })
+    renderTab({ plan: WITH_DONE_WHEN })
+    await screen.findByRole('button', { name: /^Approve and keep going/ })
+    const mod = ['macos', 'ios'].includes(getPlatform().os) ? { metaKey: true } : { ctrlKey: true }
+    fireEvent.keyDown(document.body, { key: 'Enter', ...mod })
+    await waitFor(() => expect(answerCalls()).toHaveLength(1))
+    expect(answerCalls()[0]?.body).toEqual({ revision: 2, keep_going: {} })
+  })
+
+  it('offers plain Approve without a Done when, even when Settings say to keep going', async () => {
+    goalSettings = { ...goalSettings, keep_going_default: true }
+    renderTab()
+    await waitFor(() => expect(calls.some((call) => call.url.includes('/settings/goals'))).toBe(true))
+    expect(deckNames()).toEqual(['Reply in chat', 'Approve'])
   })
 
   it('starts no goal with plain Approve', async () => {

@@ -358,7 +358,7 @@ export function PlanTabView({ plan, sessionId, onClearPlan, onOpenFile, onOpenPr
   // How to comment (selecting text is the only way in), then the keys that
   // answer. Desktop only: a phone's answers say why Approve waits themselves.
   const footerHint = approveHint ?? decision.keepGoingTurnsProblem
-    ?? `${REPLY_HINT} · ${planApprovalKeysHint(os, decision.canKeepGoing)}`
+    ?? `${REPLY_HINT} · ${planApprovalKeysHint(os, decision)}`
 
   const startEditing = () => {
     moveEditor({ type: 'edit', content: plan.content, revision: plan.revision ?? 0 })

@@ -6,10 +6,12 @@
  * user sends carries them back to the agent.
  *
  * "Approve and keep going" starts a goal that runs the plan turn after turn.
- * Whenever it is on, the approve label says so and how many turns
+ * When Settings → Sessions → "Keep going after approval" is on and the plan
+ * has a Done when, it is the only answer (``onlyKeepGoing``): every surface
+ * drops plain Approve. Its label always says how many turns
  * (``Approve and keep going (10 turns)``): a multi-turn run is never behind
- * a bare "Approve". The tick and the turns last for the review's lifetime
- * (the Plan tab may unmount and come back), starting from Settings → Sessions.
+ * a bare "Approve". The turns last for the review's lifetime (the Plan tab
+ * may unmount and come back), starting from Settings → Sessions.
  */
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
@@ -46,11 +48,10 @@ export function approveLabel(keepGoing: boolean, turnsText: string): string {
 
 interface Choice {
   reviewId: string | null
-  keepGoing: boolean | null
   turns: string | null
 }
 
-const NO_CHOICE: Choice = { reviewId: null, keepGoing: null, turns: null }
+const NO_CHOICE: Choice = { reviewId: null, turns: null }
 
 /** What the reader changed for the open review; Settings decide the rest. */
 const useChoice = create<Choice>(() => NO_CHOICE)
@@ -96,17 +97,10 @@ export function usePlanDecision({
 
   const defaultTurns = goalSettings?.max_turns ?? DEFAULT_GOAL_TURNS
   const canKeepGoing = Boolean(doneWhen?.trim())
-  const keepGoing = canKeepGoing && (mine.keepGoing ?? goalSettings?.keep_going_default ?? false)
+  const onlyKeepGoing = canKeepGoing && (goalSettings?.keep_going_default ?? false)
   const turnsText = mine.turns ?? String(defaultTurns)
-  const turnsProblem = keepGoing ? turnsError(turnsText) : null
 
-  const choose = (patch: Partial<Pick<Choice, 'keepGoing' | 'turns'>>) =>
-    useChoice.setState((prev) => ({
-      reviewId,
-      keepGoing: prev.reviewId === reviewId ? prev.keepGoing : null,
-      turns: prev.reviewId === reviewId ? prev.turns : null,
-      ...patch,
-    }))
+  const setTurnsText = (turns: string) => useChoice.setState({ reviewId, turns })
 
   // The tap ticks as every answer does; the plan going ahead ends in the
   // system's success pattern once the server took it (phones only).
@@ -150,19 +144,19 @@ export function usePlanDecision({
     /** The raw cause of ``error``, behind Details. */
     errorDetail: submission.errorDetail,
     canKeepGoing,
-    keepGoing,
+    /** Settings make Approve and keep going the one answer: no plain Approve anywhere. */
+    onlyKeepGoing,
     /** Turns a goal starts with when the reader changes nothing (Settings → Sessions). */
     defaultTurns,
-    setKeepGoing: (next: boolean) => choose({ keepGoing: next }),
     turnsText,
-    setTurnsText: (next: string) => choose({ turns: next }),
-    turnsProblem,
+    setTurnsText,
     /** Why Approve and keep going cannot be sent with the turns typed, if it cannot. */
     keepGoingTurnsProblem: canKeepGoing ? turnsError(turnsText) : null,
-    approveLabel: approveLabel(keepGoing, turnsText),
+    approveLabel: approveLabel(onlyKeepGoing, turnsText),
     /** The keep-going button's words, with the real turn count. */
     keepGoingLabel: approveLabel(true, turnsError(turnsText) ? String(defaultTurns) : turnsText),
-    approve: () => approveAs(keepGoing),
+    /** The main answer: plain Approve, or keep going when it is the only one. */
+    approve: () => approveAs(onlyKeepGoing),
     /** Approve plainly, or approve and keep going (the composer's two answers). */
     approveAs,
     keepGoingHint: canKeepGoing

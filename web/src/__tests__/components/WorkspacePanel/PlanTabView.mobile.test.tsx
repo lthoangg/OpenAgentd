@@ -38,10 +38,12 @@ const PLAN: SessionPlan = {
 let answers: unknown[] = []
 const sendPlanComments = mock((..._args: unknown[]) => {})
 let postResult = true
+let keepGoingDefault = false
 const postPlanComments = mock(async (..._args: unknown[]) => postResult)
 
 beforeEach(() => {
   answers = []
+  keepGoingDefault = false
   sendPlanComments.mockClear()
   postPlanComments.mockClear()
   postResult = true
@@ -59,7 +61,7 @@ beforeEach(() => {
       return new Response(JSON.stringify({ status: 'accepted', message_id: 'm-1' }), { status: 202 })
     }
     if (url.includes('/settings/goals')) {
-      return new Response(JSON.stringify({ max_turns: 50, default_max_turns: 50, allow_questions: true, keep_going_default: false }))
+      return new Response(JSON.stringify({ max_turns: 50, default_max_turns: 50, allow_questions: true, keep_going_default: keepGoingDefault }))
     }
     if (url.includes('/goal')) return new Response(JSON.stringify({ goal: null }))
     return new Response(JSON.stringify({ plan: PLAN }))
@@ -350,5 +352,23 @@ describe('PlanTabView on a phone', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Approve and keep going \(12 turns\)/ }))
     await waitFor(() => expect(answers).toHaveLength(1))
     expect(JSON.stringify(answers[0])).toContain('12')
+  })
+
+  it('keeps going in one tap when Settings say to keep going', async () => {
+    keepGoingDefault = true
+    renderTab()
+    fireEvent.click(await screen.findByRole('button', { name: 'Approve and keep going (50 turns)' }))
+    await waitFor(() => expect(answers).toHaveLength(1))
+    expect(answers[0]).toEqual({ revision: 2, keep_going: {} })
+  })
+
+  it('leaves plain Approve out of the sheet when Settings say to keep going', async () => {
+    keepGoingDefault = true
+    renderTab()
+    await screen.findByRole('button', { name: 'Approve and keep going (50 turns)' })
+    fireEvent.click(screen.getByRole('button', { name: 'More ways to approve' }))
+    const sheet = document.querySelector('[data-action-sheet]') as HTMLElement
+    expect(sheet.textContent).toContain('Keep going for')
+    expect(Array.from(sheet.querySelectorAll('button'), (b) => b.textContent?.trim()).some((t) => t === 'Approve')).toBe(false)
   })
 })

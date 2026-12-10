@@ -1,5 +1,6 @@
 /**
- * ⌘↵ approves and ⌘⇧↵ approves and keeps going, bound by the Plan tab's
+ * ⌘↵ gives the main answer (Approve, or Approve and keep going when
+ * Settings make it the only one) and ⌘⇧↵ approves and keeps going, bound by the Plan tab's
  * footer: the keys belong to the plan, so they answer only while it is on
  * screen (beside the chat, or a phone's Plan page) and only from inside the
  * tab or from nowhere in particular (``document.body``). Pressed in the chat
@@ -29,7 +30,9 @@ export function PlanAnswerKeys({ decision, blocked, within }: {
   const enabled = tabShown || mobile
   useShortcut({ key: 'Enter', mod: true }, (event) => {
     if (!pressedForTab(event.target, within.current)) return false
-    if (!blocked && !decision.submitting) decision.approveAs(false)
+    if (blocked || decision.submitting) return
+    if (decision.onlyKeepGoing && decision.keepGoingTurnsProblem !== null) return
+    decision.approve()
   }, { enabled })
   useShortcut({ key: 'Enter', mod: true, shift: true }, (event) => {
     if (!decision.canKeepGoing || !pressedForTab(event.target, within.current)) return false

@@ -289,7 +289,9 @@ mod tests {
         assert!(matches!(parse(&["workspace", "ls", "--json"]).unwrap(), Some(Command::Workspace(WorkspaceCmd::List { json: true }))));
         assert!(matches!(parse(&["workspaces", "add", "."]).unwrap(), Some(Command::Workspace(WorkspaceCmd::Add { .. }))));
         assert!(matches!(parse(&["workspace", "hide", "/x"]).unwrap(), Some(Command::Workspace(WorkspaceCmd::Hide { .. }))));
-        let Some(Command::Workspace(WorkspaceCmd::Relocate { from, to, yes })) = parse(&["workspace", "relocate", "/a/agentd", "../openagentd", "-y"]).unwrap() else { panic!("not relocate") };
+        let Some(Command::Workspace(WorkspaceCmd::Relocate { from, to, yes })) = parse(&["workspace", "relocate", "/a/agentd", "../openagentd", "-y"]).unwrap() else {
+            panic!("not relocate")
+        };
         assert_eq!((from.as_path(), to.as_path(), yes), (std::path::Path::new("/a/agentd"), std::path::Path::new("../openagentd"), true));
         assert_eq!(kind(&["workspace", "relocate", "/a"]), ErrorKind::MissingRequiredArgument);
     }

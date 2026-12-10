@@ -55,7 +55,8 @@ import { TeamMemberButton, TeamMemberChip } from './RowLink'
 import { mcpSignInServer } from './mcpSignIn'
 import { McpSignInChips } from './McpSignInChips'
 import { MemoryChips } from './MemoryChips'
-import { memoryRoom, memorySummary, parseMemoryResult } from './memoryResult'
+import { MemoryView } from './MemoryView'
+import { memoryRoom, memoryShowsDetails, memorySummary, parseMemoryResult } from './memoryResult'
 import { getDiffStats } from './diffUtils'
 import { isFailedResult } from './toolResultStatus'
 import { parseBackgroundStart, parseShellOutcome } from './summary'
@@ -225,6 +226,9 @@ export const ToolCall = memo(function ToolCall({ name, args, done, liveOutput, r
   const usesDiffView = name === 'patch'
   const usesReadView = name === 'read'
   const usesScriptView = name === SCRIPT_TOOL
+  const usesMemoryView = name === 'memory'
+  // A memory row opens only when it has a change or a result to show.
+  const memoryShows = useMemo(() => usesMemoryView && fullArgs !== undefined && memoryShowsDetails(fullArgs, result), [usesMemoryView, fullArgs, result])
   // A finished script's call count and save note: from its result once that
   // is here, until then from what the server sent with the call.
   const scriptRun = useMemo(() => {
@@ -320,7 +324,9 @@ export const ToolCall = memo(function ToolCall({ name, args, done, liveOutput, r
   // open row, as its arguments, when the tool has no other arguments to show.
   const targetArg = formattedArgs ? null : fullTarget ?? null
   const argsShown = Boolean(formattedArgs || targetArg)
-  const hasDetails = Boolean(argsShown || shownLiveOutput || shownResult || hasReadResult || awaitingResult || awaitingArgs)
+  const hasDetails = usesMemoryView
+    ? Boolean(memoryShows || awaitingArgs)
+    : Boolean(argsShown || shownLiveOutput || shownResult || hasReadResult || awaitingResult || awaitingArgs)
   // Open, the header pins while long details scroll under it (inside a reader
   // fold, just below the fold's row); closing leaves it where it was pressed.
   const pinned = expanded && hasDetails
@@ -549,6 +555,8 @@ export const ToolCall = memo(function ToolCall({ name, args, done, liveOutput, r
                   controls={detailsId}
                   onCollapse={collapse}
                 />
+              ) : usesMemoryView ? (
+                fullArgs !== undefined && <MemoryView args={fullArgs} result={result} controls={detailsId} onCollapse={collapse} />
               ) : (
                 <>
                   {/* Args section — caption (closes the row) and Copy sit above the content. */}

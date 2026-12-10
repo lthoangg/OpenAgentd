@@ -4,6 +4,7 @@
  * these results with the call (`result_rides_inline`), so a closed row can
  * say what was saved; change both together.
  */
+import { parsePartialJSON } from './displayText'
 
 export type MemoryOutcome =
   | { kind: 'saved'; page: string; room: string }
@@ -49,4 +50,55 @@ export function memorySummary(outcome: MemoryOutcome): string {
  */
 export function memoryRoom(outcome: MemoryOutcome): string | null {
   return outcome.kind === 'saved' ? outcome.room.replace(/ chars$/, '') : null
+}
+
+/**
+ * What a `memory` call asks to change, from its arguments: lines it takes
+ * out and puts in (a save, a save with `replaces`, a forget), the whole
+ * page deleted, or the page a rewrite writes. A forget's `text` is a
+ * fragment: the whole line holding it goes.
+ */
+export type MemoryChange =
+  | { kind: 'lines'; action: 'save' | 'forget'; removed: string[]; added: string[] }
+  | { kind: 'delete-page' }
+  | { kind: 'page'; content: string }
+
+const lines = (text: string) => text.replace(/\r\n?/g, '\n').replace(/\n+$/, '').split('\n')
+const field = (args: Record<string, unknown>, key: string) => (typeof args[key] === 'string' && (args[key] as string).trim() ? (args[key] as string) : null)
+
+export function memoryChange(args: Record<string, unknown>): MemoryChange | null {
+  const text = field(args, 'text')
+  switch (args.action ?? 'save') {
+    case 'rewrite': {
+      const content = field(args, 'content')
+      return content ? { kind: 'page', content: content.replace(/\r\n?/g, '\n') } : null
+    }
+    case 'forget':
+      return text ? { kind: 'lines', action: 'forget', removed: lines(text), added: [] } : { kind: 'delete-page' }
+    case 'save': {
+      if (!text) return null
+      const replaces = field(args, 'replaces')
+      return { kind: 'lines', action: 'save', removed: replaces ? lines(replaces) : [], added: lines(text) }
+    }
+    default:
+      return null
+  }
+}
+
+/**
+ * The part of a `memory` result the closed row does not already say: the
+ * note after the first line, a refusal's reason, or a result it cannot read.
+ */
+export function memoryResultDetail(result: string | undefined): string | null {
+  const text = result?.trim() ?? ''
+  if (!text) return null
+  const outcome = parseMemoryResult(text)
+  if (!outcome) return text
+  if (outcome.kind === 'refused') return text.replace(/^(Error: )?Memory not saved:\s*/, '') || null
+  return text.split('\n').slice(1).join('\n').trim() || null
+}
+
+/** Whether the open row has anything to show: a change or a result detail. */
+export function memoryShowsDetails(args: string, result: string | undefined): boolean {
+  return Boolean(memoryChange(parsePartialJSON(args)) || memoryResultDetail(result))
 }

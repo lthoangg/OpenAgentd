@@ -11,6 +11,7 @@ import { onDone, onQueuedTurnStart } from './sse-turn'
 import { onUsage } from './sse-usage'
 import type { StoreGet, StoreSet } from './types'
 import type { SSEEventType } from '@/api/types'
+import { useApprovalStore } from '@/stores/useApprovalStore'
 
 /**
  * Session-stream events the reducer deliberately drops, with the reason.
@@ -18,8 +19,6 @@ import type { SSEEventType } from '@/api/types'
  */
 export const IGNORED_SSE_EVENTS: Partial<Record<SSEEventType, string>> = {
   rate_limit: 'always followed by a provider_status "retrying" event carrying the same retry_after, which the UI renders',
-  approval_requested: 'the approval card is not drawn yet',
-  approval_resolved: 'the approval card is not drawn yet',
 }
 
 interface CreateSSEHandlerArgs {
@@ -92,6 +91,17 @@ export function createSSEHandler({ set, get }: CreateSSEHandlerArgs) {
 
       case 'agent_status': {
         onAgentStatus(set, d)
+        break
+      }
+
+      // Tool calls waiting for approval live in their own store (one card per session).
+      case 'approval_requested': {
+        useApprovalStore.getState().requested(d)
+        break
+      }
+
+      case 'approval_resolved': {
+        useApprovalStore.getState().resolved(d)
         break
       }
 

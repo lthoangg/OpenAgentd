@@ -306,9 +306,17 @@ async function handleEvent(
 
   if (type === 'session_activity') {
     // A message was queued on a session (busy, or waiting on its user): no
-    // turn starts, but the server now sorts it first.
+    // turn starts, but the server now sorts it first. Or (with ``activity``)
+    // a tool call's approval card opened or closed.
     const sessionId = typeof event.session_id === 'string' ? event.session_id : null
     if (!sessionId) return false
+    // A tool call's approval card opened (``needs_input``) or closed
+    // (``working``) while the turn runs: the row's state changes, nothing else.
+    const activity = activityOf(event)
+    if (activity) {
+      markSessionRunning(queryClient, sessionId, true, activity === 'needs_input', activity)
+      return true
+    }
     const at = typeof event.last_message_at === 'string' ? event.last_message_at : undefined
     if (!bumpSessionActivity(queryClient, sessionId, at)) {
       queryClient.invalidateQueries({ queryKey: queryKeys.session.sessions.all() })

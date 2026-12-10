@@ -66,6 +66,7 @@ import { GoalClaimCard } from '../GoalClaimCard'
 import { UPDATE_GOAL_TOOL } from '@/lib/goal'
 import { lazySurface } from '@/lib/lazy-surface'
 import { LoadFailed } from './LoadFailed'
+import { useApprovalLabel } from './approvalStatus'
 
 // The body of an open `script` row, which shows only once the row is opened:
 // kept out of the startup bundle and prefetched while the app is idle.
@@ -158,6 +159,12 @@ function clampLiveOutput(output: string | undefined): string | undefined {
   return `… [${lines.length - MAX_LIVE_LINES} earlier lines hidden while streaming]\n` + lines.slice(-MAX_LIVE_LINES).join('\n')
 }
 
+const APPROVAL_TONE = {
+  wait: 'text-(--accent-orange-text)',
+  refused: 'text-(--color-diff-del-text)',
+  muted: '',
+} as const
+
 export const ToolCall = memo(function ToolCall({ name, args, done, liveOutput, result: inlineResult, resultBytes, scriptRun: sentScriptRun, argsBytes, durationMs, startedAt, toolCallId }: ToolCallProps) {
   // Hooks must be called unconditionally — before any early returns
   // Closed until the user opens it; nothing opens the row on its own.
@@ -188,12 +195,16 @@ export const ToolCall = memo(function ToolCall({ name, args, done, liveOutput, r
   const awaitingArgs = argsOnServer && fullArgs === undefined
   // A change to OpenAgentd's setup waits on the user's Apply / Cancel.
   const confirmationCard = useShowsConfirmationCard(opensConfirmation(name, args ?? undefined), toolCallId, result)
+  // Waiting for the user's approval, how they answered, or why it did not run.
+  const approvalLabel = useApprovalLabel(toolCallId, result)
 
   // Status: start (name only) → running (args) → done. No success/failure:
   // the agent reads its tools' output and acts on a failure itself.
   const isPending = args === undefined || args === null
   const isRunning = !isPending && !done
   const state: ToolCallState = isPending ? 'start' : isRunning ? 'running' : 'success'
+  // A call waiting for approval has not started: no sweep, no clock.
+  const awaitingApproval = approvalLabel?.tone === 'wait'
 
   // Me: getToolDisplay/getDiffStats are pure functions of (name, args,
   // result) — memoize them so ToolCall's own 1s elapsed-timer tick
@@ -386,14 +397,16 @@ export const ToolCall = memo(function ToolCall({ name, args, done, liveOutput, r
           // A failed exit code at the right edge, a memory save's room on
           // its page, else the time it took. No icon: the row is words.
           meta={
-            shellParsed?.exitCode ? (
+            approvalLabel ? (
+              <span className={APPROVAL_TONE[approvalLabel.tone]}>{approvalLabel.text}</span>
+            ) : shellParsed?.exitCode ? (
               <span className="text-(--color-diff-del-text)">exit {shellParsed.exitCode}</span>
             ) : memoryOutcome && memoryRoom(memoryOutcome) ? (
               <span>{memoryRoom(memoryOutcome)}</span>
             ) : elapsedMs !== undefined ? <span>{formatMetaDuration(elapsedMs)}</span> : null
           }
         >
-          {state === 'running' ? (
+          {state === 'running' && !awaitingApproval ? (
             // Running: a light sweeps over the name and its target, as one
             // run of words so the sweep crosses both at once; the meta
             // column's timer counts. The target sits where it will rest.
@@ -405,7 +418,7 @@ export const ToolCall = memo(function ToolCall({ name, args, done, liveOutput, r
           ) : (
             <span className="shrink-0 font-mono text-(--color-text-muted)">{displayName}</span>
           )}
-          {state !== 'running' && visibleHeader && (
+          {(state !== 'running' || awaitingApproval) && visibleHeader && (
             <span className="min-w-0 truncate font-mono text-(--color-text-2)">{visibleHeader}</span>
           )}
           {/* A file edit's lines added and removed sit right after what it

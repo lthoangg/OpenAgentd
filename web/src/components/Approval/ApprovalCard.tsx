@@ -1,0 +1,137 @@
+/**
+ * The approval card: a tool call waits for the user before it runs
+ * (``useApprovalStore``). It takes the composer's place, like a question,
+ * on every width; "Reply in chat" brings the composer back, and a message
+ * sent then closes the card (the call is not run).
+ *
+ * **Allow once** runs this call. **Always allow** adds the rule the card
+ * names, then runs it; it is missing when a plugin asked, since a rule
+ * cannot silence a plugin. **Deny…** opens an optional reason, which the
+ * agent reads with the denial. Escape does nothing: the card never closes
+ * by accident.
+ */
+import { useReducer, useRef, useState } from 'react'
+
+import { answerApproval, type ApprovalDecision } from '@/api/client'
+import { Button } from '@/components/ui/button'
+import { Textarea } from '@/components/ui/textarea'
+import { NeedFrame } from '@/components/composer/NeedFrame'
+import { softHapticFeedback } from '@/lib/haptics'
+import type { ApprovalCard as Card, ApprovalReason } from '@/stores/useApprovalStore'
+import { CHOOSING, answerStep } from './approval-answer-state'
+
+/** Lines of a long subject shown before "Show all". */
+const SUBJECT_LINES = 6
+/** Longest reason the server takes. */
+const MAX_REASON_CHARS = 2000
+
+/** "Allow shell command?", "Allow gmail / send_email?", "Allow patch?" */
+export function approvalTitle(card: Pick<Card, 'tool' | 'subject'>): string {
+  if (card.tool === 'shell') return 'Allow shell command?'
+  if (card.tool === 'mcp' && card.subject.includes(' / ')) return `Allow ${card.subject}?`
+  return `Allow ${card.tool}?`
+}
+
+function reasonText(r: ApprovalReason): string {
+  if (r.kind === 'rule') return `your rule ${r.rule}`
+  return r.reason ? `plugin ${r.plugin}: ${r.reason}` : `plugin ${r.plugin}`
+}
+
+function isConflict(cause: unknown): boolean {
+  return typeof cause === 'object' && cause !== null && (cause as { status?: unknown }).status === 409
+}
+
+export function ApprovalCard({ card, onReply }: { card: Card; onReply: () => void }) {
+  const [approvalAnswer, move] = useReducer(answerStep, CHOOSING)
+  const [why, setWhy] = useState('')
+  const [showAll, setShowAll] = useState(false)
+  const sending = approvalAnswer.kind === 'sending'
+  // Two taps in one tick both see the same render: the ref refuses the second.
+  const inFlight = useRef(false)
+
+  const send = async (decision: ApprovalDecision) => {
+    if (inFlight.current) return
+    inFlight.current = true
+    softHapticFeedback()
+    move({ type: 'send', decision })
+    try {
+      await answerApproval(card.sessionId, card.approvalId, decision, decision === 'deny' ? why.trim() || undefined : undefined)
+      move({ type: 'settled' })
+    } catch (cause) {
+      move({ type: 'failed', message: isConflict(cause) ? 'Already answered on another device.' : "Couldn't send your answer. Try again." })
+    } finally {
+      inFlight.current = false
+    }
+  }
+
+  const lines = card.subject.split('\n')
+  const clamped = !showAll && lines.length > SUBJECT_LINES
+  const subject = clamped ? lines.slice(0, SUBJECT_LINES).join('\n') : card.subject
+  const showArgs = card.tool !== 'shell' && card.tool !== 'patch' && card.arguments !== null && typeof card.arguments === 'object'
+  const caption = ['Approval needed', card.inScript ? 'in script' : null, card.waiting > 0 ? `${card.waiting} more waiting` : null].filter(Boolean).join(' · ')
+
+  // Deny is only sent from its reason field, which stays while it sends.
+  const explaining = approvalAnswer.kind === 'explaining' || (approvalAnswer.kind === 'sending' && approvalAnswer.decision === 'deny')
+  const actions = explaining ? (
+    <>
+      <Button type="button" size="sm" variant="quiet" disabled={sending} onClick={() => move({ type: 'back' })}>Back</Button>
+      <Button type="button" size="sm" variant="danger" pending={sending} disabled={sending} onClick={() => void send('deny')}>Deny</Button>
+    </>
+  ) : (
+    <>
+      <Button type="button" size="sm" variant="quiet" disabled={sending} onClick={onReply}>Reply in chat</Button>
+      <Button type="button" size="sm" variant="danger" disabled={sending} onClick={() => move({ type: 'explain' })}>Deny…</Button>
+      {card.alwaysRule && (
+        <Button type="button" size="sm" variant="secondary" disabled={sending} pending={sending && approvalAnswer.decision === 'always_allow'} onClick={() => void send('always_allow')}>
+          Always allow
+        </Button>
+      )}
+      <Button type="button" size="sm" variant="primary" disabled={sending} pending={sending && approvalAnswer.decision === 'allow_once'} onClick={() => void send('allow_once')}>
+        Allow once
+      </Button>
+    </>
+  )
+
+  return (
+    <NeedFrame
+      tone="ask"
+      caption={caption}
+      title={approvalTitle(card)}
+      label={`Approval needed: ${card.tool}`}
+      onYes={approvalAnswer.kind === 'choosing' ? () => void send('allow_once') : undefined}
+      hint={approvalAnswer.kind === 'choosing' && approvalAnswer.error ? <span className="text-(--color-error)" role="alert">{approvalAnswer.error}</span>
+        : card.alwaysRule && approvalAnswer.kind === 'choosing' ? <>Always allow adds <code className="font-mono">allow {card.alwaysRule}</code></>
+        : undefined}
+      actions={actions}
+    >
+      <div className="flex flex-col gap-2 px-1" aria-live="polite">
+        <pre data-approval-subject="" className="max-h-60 scroll-y rounded-md bg-(--bg-key) px-2.5 py-1.5 font-mono text-code whitespace-pre-wrap [overflow-wrap:anywhere] text-(--color-text)">{subject}</pre>
+        {clamped && (
+          <Button type="button" size="xs" variant="link" className="self-start" onClick={() => setShowAll(true)}>Show all {lines.length} lines</Button>
+        )}
+        {showArgs && (
+          <details className="text-xs">
+            <summary className="cursor-pointer text-(--color-text-2)">Arguments</summary>
+            <pre className="mt-1.5 max-h-60 scroll-y rounded-md bg-(--bg-key) px-2.5 py-1.5 font-mono text-code whitespace-pre-wrap [overflow-wrap:anywhere]">{JSON.stringify(card.arguments, null, 2)}</pre>
+          </details>
+        )}
+        {card.reasons.length > 0 && (
+          <p className="text-meta text-(--color-text-muted)">Why: {card.reasons.map(reasonText).join('; ')}</p>
+        )}
+        {explaining && (
+          <label className="flex flex-col gap-1 text-meta text-(--color-text-muted)">
+            Tell the agent why (optional)
+            <Textarea
+              value={why}
+              maxLength={MAX_REASON_CHARS}
+              disabled={sending}
+              autoFocus
+              className="min-h-16"
+              onChange={(e) => setWhy(e.target.value)}
+            />
+          </label>
+        )}
+      </div>
+    </NeedFrame>
+  )
+}

@@ -832,6 +832,24 @@ describe('handleGlobalEvent', () => {
     expect(client.getQueryState(repo)?.isInvalidated).toBe(true)
   })
 
+  // A tool call's approval card opens and closes while the turn runs.
+  it('marks a session waiting on an approval as needing the user, and back', async () => {
+    const client = new QueryClient()
+    client.setQueryData(queryKeys.session.sessions.all(), {
+      pages: [{ data: [{ id: 'approving', running: true }], next_cursor: null }],
+      pageParams: [undefined],
+    })
+    const read = () => (client.getQueryData(queryKeys.session.sessions.all()) as {
+      pages: { data: { needs_input?: boolean; running?: boolean; activity?: string }[] }[]
+    }).pages[0].data[0]
+
+    expect(await handleGlobalEvent(client, 'session_activity', { session_id: 'approving', activity: 'needs_input' }, 1, () => 1)).toBe(true)
+    expect([read().needs_input, read().running]).toEqual([true, true])
+
+    await handleGlobalEvent(client, 'session_activity', { session_id: 'approving', activity: 'working' }, 1, () => 1)
+    expect([read().needs_input, read().running]).toEqual([false, true])
+  })
+
   it('ignores a session_activity event without a session id', async () => {
     expect(await handleGlobalEvent(new QueryClient(), 'session_activity', { last_message_at: '2026-10-31T09:00:00Z' }, 1, () => 1)).toBe(false)
   })

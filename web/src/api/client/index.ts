@@ -7,6 +7,7 @@
 
 export * from './_shared'
 export * from './agent'
+export * from './approvals'
 export * from './observability'
 export * from './misc'
 export * from './plugin-ui'

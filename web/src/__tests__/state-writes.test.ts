@@ -366,6 +366,19 @@ export const MACHINES: Record<string, MachineEntry> = {
       siblings: { state: 'the mirror of submission.current for drawing, set only by move' },
     },
   },
+  'approval answer': {
+    file: 'components/Approval/approval-answer-state.ts',
+    // Held by ``useReducer(answerStep)``, so it has no write to look for.
+    fields: ['approvalAnswer'],
+    initial: [],
+    heldIn: {
+      file: 'components/Approval/ApprovalCard.tsx',
+      siblings: {
+        why: 'the reason typed for a denial: form input',
+        showAll: 'whether a long subject shows every line: a toggle',
+      },
+    },
+  },
   'question surface': {
     file: 'stores/question-surface-state.ts',
     fields: ['questionSurface'],

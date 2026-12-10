@@ -28,6 +28,7 @@ mod memory_routes;
 mod plugin_bundle_provider;
 mod plugin_bundles;
 mod plugin_host;
+mod plugin_marketplace;
 mod plugin_ui;
 mod provider_credentials;
 mod session_activity_list;

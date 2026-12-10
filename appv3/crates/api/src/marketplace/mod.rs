@@ -21,6 +21,8 @@
 //! CPU architecture, values millions of devices share), and nothing else:
 //! no device, account or app id, no app version, no cookies.
 
+pub mod plugins;
+
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};

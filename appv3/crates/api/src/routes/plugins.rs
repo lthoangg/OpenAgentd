@@ -17,18 +17,22 @@
 //! panel calling its own plugin's tool; `GET`/`PUT /bundles/{name}/settings`
 //! read and save the settings page. A reload or a toggle publishes
 //! `config_changed` with `plugins`, so every open app refetches them.
+//!
+//! `GET /marketplace` lists the marketplace's plugins
+//! (`crate::marketplace::plugins`), each marked `installed` when a plugin
+//! of that name is in a plugin folder; `?refresh=1` fetches it now.
 
 use crate::error::{ApiError, ApiResult};
 use crate::schema::Body;
 use crate::util::{blocking, body_value, json};
 use crate::AppState;
 use axum::body::Bytes;
-use axum::extract::Path as AxPath;
+use axum::extract::{Path as AxPath, Query};
 use axum::response::Response;
 use axum::routing::{get, post, put};
 use axum::Router;
 use serde_json::{json as j, Value};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -42,6 +46,7 @@ pub fn router() -> Router<AppState> {
         .route("/", get(list_plugins))
         .route("/reload", post(reload_plugins))
         .route("/contributions", get(contributions))
+        .route("/marketplace", get(marketplace))
         .route("/bundles/{name}", put(set_bundle_enabled))
         .route("/bundles/{name}/commands/{id}", post(run_command))
         .route("/bundles/{name}/panels/{id}/frame", post(panel_frame))
@@ -63,6 +68,21 @@ async fn reload_plugins() -> Response {
     crate::plugins::reload().await;
     announce_plugins_changed();
     json(plugins_body().await)
+}
+
+async fn marketplace(Query(q): Query<HashMap<String, String>>) -> Response {
+    let refresh = q.get("refresh").is_some_and(|v| v == "1" || v == "true");
+    let (entries, source) = crate::marketplace::plugins::load(refresh).await;
+    let installed: HashSet<String> = crate::plugins::found().into_iter().map(|f| f.name).collect();
+    let plugins: Vec<Value> = entries
+        .iter()
+        .map(|e| {
+            let mut v = e.to_json();
+            v["installed"] = j!(installed.contains(&e.id));
+            v
+        })
+        .collect();
+    json(j!({"source": source, "plugins": plugins}))
 }
 
 async fn contributions() -> Response {

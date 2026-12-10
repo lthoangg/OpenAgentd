@@ -1,8 +1,8 @@
-//! Relocating a workspace whose folder is gone, on a real git repo: the
-//! repository is renamed on disk, and "Locate folder…" points the sidebar
-//! row at the new folder. Sessions, scheduled tasks, groups and worktrees
-//! follow it; git keeps working in the worktrees, and OpenAgentd's own
-//! worktree moves into the new repository's worktree folder.
+//! Relocating a workspace on a real git repo: the repository is renamed on
+//! disk (or copied, its old folder kept), and the sidebar row is pointed at
+//! the new folder. Sessions, scheduled tasks, groups and worktrees follow
+//! it; git keeps working in the worktrees, and OpenAgentd's own worktree
+//! moves into the new repository's worktree folder.
 
 use appv3_agent::worktrees::{self as wt, RelocateError};
 use std::path::Path;
@@ -74,14 +74,8 @@ async fn a_renamed_repository_keeps_everything_after_locate_folder() {
     let group = appv3_db::create_workspace_group(&pool, "backend", None, None).await.unwrap();
     appv3_db::set_workspace_groups(&pool, &old_ws, std::slice::from_ref(&group.id)).await.unwrap();
 
-    // While the folder is there, it cannot be relocated.
-    let target = root.join("openagentd");
-    std::fs::create_dir_all(&target).unwrap();
-    let err = wt::relocate_repository(&pool, &old_ws, &target.display().to_string(), true).await.unwrap_err();
-    assert!(matches!(err, RelocateError::Invalid(ref d) if d.contains("still exists")), "{err:?}");
-    std::fs::remove_dir(&target).unwrap();
-
     // The repo is renamed on disk: git in the worktrees breaks.
+    let target = root.join("openagentd");
     std::fs::rename(&old, &target).unwrap();
     let new_ws = appv3_agent::manager::validate_workspace(&target.display().to_string(), true).unwrap();
     assert!(!std::process::Command::new("git").arg("-C").arg(&by_hand).arg("status").output().unwrap().status.success());
@@ -119,4 +113,39 @@ async fn a_renamed_repository_keeps_everything_after_locate_folder() {
     assert_eq!(members.into_iter().map(|(_, p)| p).collect::<Vec<_>>(), vec![new_ws.clone()]);
     // And git agrees the moved repository is the one the worktree belongs to.
     assert_eq!(wt::placement(&by_hand).await, wt::Placement::Worktree { source: new_ws.clone(), managed: false });
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_workspace_moves_to_a_copy_while_its_old_folder_stays() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    setup_roots(root);
+    let pool = appv3_db::create_pool(root.join("oad.db")).await.unwrap();
+
+    let old = root.join("agentd");
+    init_repo(&old);
+    let old_ws = appv3_agent::manager::validate_workspace(&old.display().to_string(), true).unwrap();
+    wt::register_workspace(&pool, &old_ws).await.unwrap();
+    new_session(&pool, &old_ws).await;
+    new_session(&pool, &format!("{old_ws}/web")).await;
+
+    let copy = root.join("openagentd");
+    let o = std::process::Command::new("cp").arg("-R").arg(&old).arg(&copy).output().unwrap();
+    assert!(o.status.success());
+    let new_ws = appv3_agent::manager::validate_workspace(&copy.display().to_string(), true).unwrap();
+
+    // The same folder, or one inside it, is still refused.
+    let same = wt::relocate_repository(&pool, &old_ws, &format!("{old_ws}/"), true).await.unwrap_err();
+    assert!(matches!(same, RelocateError::Invalid(ref d) if d.contains("already at")), "{same:?}");
+    let inside = wt::relocate_repository(&pool, &old_ws, &format!("{old_ws}/web"), true).await.unwrap_err();
+    assert!(matches!(inside, RelocateError::Invalid(ref d) if d.contains("inside the old one")), "{inside:?}");
+
+    let report = wt::relocate_repository(&pool, &old_ws, &new_ws, false).await.unwrap();
+    assert_eq!((report.summary.sessions, report.summary.merge), (2, false));
+    assert!(report.warnings.is_empty(), "{:?}", report.warnings);
+    assert_eq!(session_workspaces(&pool).await, vec![new_ws.clone(), format!("{new_ws}/web")]);
+    assert!(appv3_db::get_workspace_by_path(&pool, &old_ws).await.unwrap().is_none());
+    // The old folder is left as it was.
+    assert!(old.join("web/index.html").is_file());
+    git(&old, &["status", "--short"]);
 }

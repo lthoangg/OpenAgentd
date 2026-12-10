@@ -95,7 +95,7 @@ fn basename(p: &str) -> String {
 }
 
 /// `POST /agent/workspace/relocate {from, to, dry_run?}` (v3 addition): a
-/// sidebar repository whose folder is gone (renamed, moved) takes the
+/// sidebar repository (its folder renamed, moved, or copied) takes the
 /// folder `to`, keeping its sessions, worktrees, scheduled tasks and
 /// groups. `dry_run` answers what would move, for the confirmation.
 pub(super) async fn relocate_workspace(State(st): State<AppState>, raw: Bytes) -> ApiResult<Response> {

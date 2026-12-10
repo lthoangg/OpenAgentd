@@ -531,7 +531,7 @@ pub async fn remove_if_unused(pool: &DbPool, workspace: &str) -> GitResult<Unuse
 /// Why a relocate was refused.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RelocateError {
-    /// 422: the request itself does not hold (paths, folder still there…).
+    /// 422: the request itself does not hold (paths, a target that is no folder…).
     Invalid(String),
     /// 409: sessions in the workspace are running; their titles.
     Busy(Vec<String>),
@@ -548,8 +548,9 @@ pub struct RelocateReport {
     pub warnings: Vec<String>,
 }
 
-/// Check a relocate of the repository `from` (its folder gone) to the
-/// folder `to`; returns the resolved `to`.
+/// Check a relocate of the repository `from` to the folder `to`, which must
+/// exist. `from` may still exist too (the user copied the repository, or
+/// wants the workspace on another checkout); it is left as it is.
 /// Returns `(from, to)` in the stored form (`db::relocate_path`), so a
 /// trailing separator or a lower-case drive letter still finds the row.
 async fn check_relocate(pool: &DbPool, from: &str, to: &str) -> Result<(String, String), RelocateError> {
@@ -559,12 +560,12 @@ async fn check_relocate(pool: &DbPool, from: &str, to: &str) -> Result<(String, 
     if !row.as_ref().is_some_and(|r| r.kind == "repo" && r.state().exists()) {
         return Err(RelocateError::Invalid(format!("{from} is not a workspace in the sidebar.")));
     }
-    if Path::new(from).exists() {
-        return Err(RelocateError::Invalid(format!("The folder {from} still exists; only a missing folder can be located.")));
-    }
     let to = manager::validate_workspace(to, true).map_err(RelocateError::Invalid)?;
     if settings().is_chat_workspace(Some(Path::new(&to))) {
         return Err(RelocateError::Invalid("A workspace cannot move to the Chat folder.".into()));
+    }
+    if to == from {
+        return Err(RelocateError::Invalid(format!("The workspace is already at {to}.")));
     }
     if db::rebase_path(&to, from, &to).is_some() {
         return Err(RelocateError::Invalid("The new folder cannot be inside the old one.".into()));
@@ -580,8 +581,8 @@ fn relocated_paths(from: &str, worktrees: &[(String, bool)]) -> impl Fn(&str) ->
     move |p: &str| db::rebase_path(p, &from, &from).is_some() || worktrees.iter().any(|w| db::rebase_path(p, w, w).is_some())
 }
 
-/// Point the repository `from`, whose folder is gone (renamed or moved),
-/// at `to`, keeping everything recorded under it: sessions, scheduled
+/// Point the repository `from` (its folder renamed, moved, or copied) at
+/// `to`, keeping everything recorded under it: sessions, scheduled
 /// tasks, worktree and subfolder rows, and groups (`db::relocate_workspace`;
 /// a workspace already at `to` merges). Then git: `worktree repair` relinks
 /// the worktrees to the moved repository, and OpenAgentd's own worktrees

@@ -9,7 +9,7 @@ const SHOTS = process.env.STAGE_SHOTS
 const PAGES = ["Appearance", "Session view", "Models & keys", "Tools", "Web search", "Memory", "Sessions", "Workspaces", "Local servers", "Skills", "Connectors", "About"]
 const HEADINGS = ["General", "Agent", "Remote control", "Extensions"]
 
-export default async function settings({ page, expect, step, open, phone }) {
+export default async function settings({ page, expect, step, open, phone, api }) {
   const dialog = page.getByRole("dialog", { name: "Settings" })
   const width = phone ? 390 : 1440
   if (phone) await page.setViewportSize({ width: 390, height: 844 })
@@ -31,6 +31,8 @@ export default async function settings({ page, expect, step, open, phone }) {
   }
 
   await step("open Settings: every page under its heading, About last", async () => {
+    // A server setting another journey (plan-review) may have left on.
+    await api("PUT", "/settings/goals", { keep_going_default: false })
     await open("/")
     await openSettings()
     for (const name of PAGES) await expect(pageRow(name)).toBeVisible()
@@ -95,6 +97,21 @@ export default async function settings({ page, expect, step, open, phone }) {
     await more.click()
     await expect(more).toHaveCount(0)
     expect(await rows.count()).toBeGreaterThan(before)
+    if (phone) await dialog.getByRole("button", { name: "Back to Settings" }).click()
+  })
+
+  await step("Sessions → Goals: Keep going after approval says what Approve then does", async () => {
+    await pageRow("Sessions").click()
+    await expect(dialog.getByRole("heading", { name: "Sessions", level: 1 })).toBeVisible()
+    const keepGoing = dialog.getByRole("switch", { name: "Keep going after approval" })
+    await keepGoing.scrollIntoViewIfNeeded()
+    await expect(dialog.getByText("Each plan's Approve keeps going until its Done when is met or the turns run out.")).toBeVisible()
+    await expect(keepGoing).not.toBeChecked()
+    await keepGoing.click()
+    await expect(keepGoing).toBeChecked()
+    // Turned back, nothing is left unsaved.
+    await keepGoing.click()
+    await expect(dialog.getByText("Unsaved changes")).toHaveCount(0)
     if (phone) await dialog.getByRole("button", { name: "Back to Settings" }).click()
   })
 

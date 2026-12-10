@@ -77,8 +77,13 @@
     border: 1px solid var(--border-strong); border-radius: 14px; overflow: hidden;
     background: var(--card); box-shadow: var(--shadow);
   }
-  .window .bar { height: 34px; display: flex; align-items: center; gap: 8px; padding: 0 14px; background: var(--rail); border-bottom: 1px solid var(--border); }
-  .window .bar i { width: 11px; height: 11px; border-radius: 50%; background: var(--border); }
+  /* The traffic lights sit in the app's own header row, as in the macOS app:
+     the capture leaves their inset free, and they are drawn where the window
+     puts them (20 px in, centred 26 px down, 14 px wide, 20 px apart),
+     scaled from the 1280 px capture to the window's width. */
+  .window .lights { position: absolute; display: flex;
+    left: calc(var(--win-w) * 20 / 1280); top: calc(var(--win-w) * 19 / 1280); gap: calc(var(--win-w) * 6 / 1280); }
+  .window .lights i { width: calc(var(--win-w) * 14 / 1280); height: calc(var(--win-w) * 14 / 1280); border-radius: 50%; background: var(--border-strong); }
   /* banner-shot-*.webp is a 1280 px wide capture with the app sidebar collapsed. */
   .window .shot { display: block; width: 100%; }
 </style>
@@ -93,8 +98,8 @@
   </div>
 
   <div class="window">
-    <div class="bar"><i></i><i></i><i></i></div>
     <img class="shot" id="shot" alt="">
+    <div class="lights"><i></i><i></i><i></i></div>
   </div>
 </div>
 <script>

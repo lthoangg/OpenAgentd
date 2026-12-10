@@ -1,7 +1,12 @@
-// Wrap a screenshot in a device frame: a macOS window (title bar with traffic
-// lights) for desktop shots, an iPhone (Dynamic Island, status bar, home
-// indicator) for phone shots. The frame is drawn in HTML and photographed with
-// a transparent background, so it sits on GitHub's light and dark pages alike.
+// Wrap a screenshot in a device frame: a macOS window for desktop shots, an
+// iPhone (Dynamic Island, status bar, home indicator) for phone shots. The
+// frame is drawn in HTML and photographed with a transparent background, so it
+// sits on GitHub's light and dark pages alike.
+//
+// The desktop app has no title bar: macOS overlays the traffic lights on the
+// app's own header, in the room the app leaves for them. So a desktop shot must
+// be taken in that layout (capture.mjs's `macDesktopShell`), and the lights are
+// drawn over it where the shell puts them (desktop/src-tauri/src/window.rs).
 //
 //   bun frame.mjs desktop in.png out.webp
 //   bun frame.mjs phone in.webp out.webp
@@ -16,6 +21,13 @@ import { extname } from "node:path"
 // iPhone 17 Pro geometry in points: 402x874 screen, 62pt status bar, 34pt home indicator area.
 export const PHONE_STATUS_BAR = 62
 export const PHONE_HOME_AREA = 34
+// macOS 26+ traffic lights in points: three 14pt lights 10pt apart (62pt in
+// all), from x = 20 in the window, centred 26pt down (the middle of the first
+// panel's 36pt header, which starts 8pt in).
+const LIGHT = 14
+const LIGHT_GAP = 10
+const LIGHTS_LEFT = 20
+const LIGHTS_MIDDLE = 26
 
 export function toWebp(src, dest) {
   const r = spawnSync("cwebp", ["-quiet", "-q", "88", "-m", "6", "-alpha_q", "100", src, "-o", dest])
@@ -34,15 +46,15 @@ const CSS = `
   img { display: block; width: var(--w); height: var(--h); }
 
   /* macOS window */
-  .window { border-radius: 12px; overflow: hidden; background: var(--bar);
+  .window { position: relative; border-radius: 12px; overflow: hidden; background: var(--bar);
     box-shadow: 0 0 0 1px var(--edge), 0 2px 6px rgba(0,0,0,.10), 0 24px 60px -12px rgba(0,0,0,.38); }
   .window.dark { box-shadow: 0 0 0 1px rgba(0,0,0,.85), inset 0 0 0 1px rgba(255,255,255,.10), 0 2px 6px rgba(0,0,0,.3), 0 24px 60px -12px rgba(0,0,0,.6); }
-  .titlebar { height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 14px; border-bottom: 1px solid var(--edge); }
-  .titlebar i { width: 12px; height: 12px; border-radius: 50%; box-shadow: inset 0 0 0 .5px rgba(0,0,0,.18); }
-  .titlebar i:nth-child(1) { background: #FF5F57; }
-  .titlebar i:nth-child(2) { background: #FEBC2E; }
-  .titlebar i:nth-child(3) { background: #28C840; }
-  .window.dark .titlebar { border-bottom-color: rgba(255,255,255,.08); }
+  .lights { position: absolute; left: ${LIGHTS_LEFT}px; top: ${LIGHTS_MIDDLE - LIGHT / 2}px; display: flex; gap: ${LIGHT_GAP}px; }
+  .lights i { width: ${LIGHT}px; height: ${LIGHT}px; border-radius: 50%; box-shadow: inset 0 0 0 .5px rgba(0,0,0,.18); }
+  .lights i:nth-child(1) { background: #FF5F57; }
+  .lights i:nth-child(2) { background: #FEBC2E; }
+  .lights i:nth-child(3) { background: #28C840; }
+  .window.dark .lights i { box-shadow: inset 0 0 0 .5px rgba(255,255,255,.12); }
 
   /* iPhone */
   .phone { position: relative; padding: 4px; border-radius: 72px;
@@ -77,7 +89,7 @@ function html(device, dataUrl, w, h) {
              <div class="home"></div>
            </div></div>
          </div>`
-      : `<div class="window"><div class="titlebar"><i></i><i></i><i></i></div>${img}</div>`
+      : `<div class="window">${img}<div class="lights"><i></i><i></i><i></i></div></div>`
   return `<!doctype html><html><head><meta charset="utf-8"><style>${CSS}</style></head>
     <body><div id="frame" style="--w:${w}px;--h:${h}px;--pad:${device === "phone" ? 44 : 40}px">${body}</div></body></html>`
 }

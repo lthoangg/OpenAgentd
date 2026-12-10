@@ -28,6 +28,30 @@ const BANNER_DIR = new URL("../../documents/assets/brand/banner/", import.meta.u
 const mod = process.platform === "darwin" ? "Meta" : "Control"
 const settle = (page, ms = 900) => page.waitForTimeout(ms)
 
+/**
+ * Lay the page out as the macOS desktop app: the web UI leaves room for the
+ * traffic lights only inside the Tauri shell (usePlatform's `isMacOverlay`),
+ * and frame.mjs draws the lights into that room. This stands in for the
+ * shell's native side: the shell's own server is the page's (Vite proxies it
+ * to the sandbox), and every other native call finds nothing (`null`).
+ * Nothing native runs, and the page talks to no server but the sandbox.
+ */
+async function macDesktopShell(ctx) {
+  await ctx.addInitScript(() => {
+    window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: () => {} }
+    window.__TAURI_INTERNALS__ = {
+      metadata: { currentWindow: { label: "main" }, currentWebview: { windowLabel: "main", label: "main" } },
+      invoke: async (cmd) =>
+        cmd === "app_backend_status"
+          ? { base_url: location.origin, mode: "bundled", external: false, sidecar_running: true, supports_bundled: true, servers: [] }
+          : null,
+      transformCallback: () => 0,
+      unregisterCallback: () => {},
+      convertFileSrc: (path) => path,
+    }
+  })
+}
+
 async function open(page, path) {
   await page.goto(WEB_URL + path, { waitUntil: "load" })
   await page.getByRole("main").waitFor()
@@ -223,8 +247,9 @@ const scenes = {
       await scrollTranscriptToEnd(page)
       await blur(page)
     },
-    // No device frame: banner.html draws its own window around it.
-    { viewport: { width: 1280, height: 820 }, outDir: BANNER_DIR, frame: false },
+    // No device frame: banner.html draws its own window and traffic lights
+    // around it, so the header still leaves the lights' inset free.
+    { viewport: { width: 1280, height: 820 }, outDir: BANNER_DIR, frame: false, macShell: true },
   ),
 }
 
@@ -242,7 +267,10 @@ try {
     for (const theme of THEMES) {
       await closeTerminals()
       const viewport = scene.viewport ?? DESKTOP
+      const device = viewport === PHONE ? "phone" : "desktop"
+      const framed = !scene.rawOnly && scene.frame !== false
       const ctx = await browser.newContext({ viewport, deviceScaleFactor: 2, colorScheme: theme, reducedMotion: "reduce" })
+      if (device === "desktop" && (framed || scene.macShell)) await macDesktopShell(ctx)
       // Headless screenshots miss xterm's WebGL canvas; without WebGL it falls back to the DOM renderer.
       await ctx.addInitScript(() => {
         const getContext = HTMLCanvasElement.prototype.getContext
@@ -255,9 +283,8 @@ try {
       const raw = `${RAW_DIR}/${name}-${theme}.png`
       await page.screenshot({ path: raw })
       const out = `${scene.outDir ?? OUT_DIR}/${name}-${theme}.webp`
-      if (scene.rawOnly) {} // the raw PNG is the output
-      else if (scene.frame === false) toWebp(raw, out)
-      else await frameShot(browser, { input: raw, output: out, device: viewport === PHONE ? "phone" : "desktop" })
+      if (framed) await frameShot(browser, { input: raw, output: out, device })
+      else if (!scene.rawOnly) toWebp(raw, out) // rawOnly: the raw PNG is the output
       console.log(`  ✓ ${name}-${theme}`)
       await ctx.close()
     }

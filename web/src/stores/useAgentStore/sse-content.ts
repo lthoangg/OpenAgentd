@@ -206,6 +206,9 @@ export function onToolEnd(set: StoreSet, get: StoreGet, d: Record<string, unknow
       ? metadata.duration_ms
       : undefined
   const mcpApp = metadata?.mcp_app as Record<string, unknown> | undefined
+  // What the permission gate did, for the row's approval label.
+  const permission = typeof metadata?.permission === 'string' ? metadata.permission : undefined
+  const endExtra = mcpApp || permission ? { ...(mcpApp ? { mcp_app: mcpApp } : {}), ...(permission ? { permission } : {}) } : undefined
   set((draft) => {
     ensureAgent(draft, agent)
     const stream = draft.agentStreams[agent]
@@ -227,7 +230,7 @@ export function onToolEnd(set: StoreSet, get: StoreGet, d: Record<string, unknow
         toolCallId,
         arrival,
         serverDurationMs,
-        mcpApp ? { mcp_app: mcpApp } : undefined,
+        endExtra,
       )
       return
     }
@@ -237,7 +240,7 @@ export function onToolEnd(set: StoreSet, get: StoreGet, d: Record<string, unknow
       toolCallId,
       arrival,
       serverDurationMs,
-      mcpApp ? { mcp_app: mcpApp } : undefined,
+      endExtra,
     )
   })
   const stream = get().agentStreams[agent]

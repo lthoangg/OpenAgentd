@@ -190,6 +190,7 @@ export const BlockRenderer = memo(function BlockRenderer({ block, isStreaming, s
             durationMs={block.durationMs}
             startedAt={block.startedAt}
             toolCallId={block.toolCallId}
+            permission={typeof (block.extra as { permission?: unknown } | undefined)?.permission === 'string' ? (block.extra as { permission: string }).permission : undefined}
           />
           {block.toolDone && Boolean(mcpApp) && latestMCPAppBlockIds?.has(block.id) ? (
             <div className="mt-2">

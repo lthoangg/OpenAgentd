@@ -446,6 +446,15 @@ describe("parseAgentBlocks", () => {
     expect(toolBlock?.serverDurationMs).toBe(321);
   });
 
+  it("keeps the permission gate's mark on the tool block", () => {
+    const t = new Date().toISOString();
+    const blocks = parseAgentBlocks([
+      makeMsg({ role: "assistant", content: null, tool_calls: [{ id: "tc1", type: "function", function: { name: "shell", arguments: "{}" } }], created_at: t }),
+      makeMsg({ role: "tool", content: "Error: Denied", tool_call_id: "tc1", extra: { duration_ms: 1, permission: "denied_rule" } as unknown as MessageResponse["extra"], created_at: t }),
+    ]);
+    expect(blocks.find((b) => b.type === "tool")?.extra?.permission).toBe("denied_rule");
+  });
+
   it("does not restore invalid tool durations", () => {
     const t = new Date().toISOString();
     const msgs = [

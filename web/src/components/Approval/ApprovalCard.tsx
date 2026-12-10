@@ -99,9 +99,7 @@ export function ApprovalCard({ card, onReply }: { card: Card; onReply: () => voi
       title={approvalTitle(card)}
       label={`Approval needed: ${card.tool}`}
       onYes={approvalAnswer.kind === 'choosing' ? () => void send('allow_once') : undefined}
-      hint={approvalAnswer.kind === 'choosing' && approvalAnswer.error ? <span className="text-(--color-error)" role="alert">{approvalAnswer.error}</span>
-        : card.alwaysRule && approvalAnswer.kind === 'choosing' ? <>Always allow adds <code className="font-mono">allow {card.alwaysRule}</code></>
-        : undefined}
+      hint={approvalAnswer.kind === 'choosing' && approvalAnswer.error ? <span className="text-(--color-error)" role="alert">{approvalAnswer.error}</span> : undefined}
       actions={actions}
     >
       <div className="flex flex-col gap-2 px-1" aria-live="polite">
@@ -117,6 +115,9 @@ export function ApprovalCard({ card, onReply }: { card: Card; onReply: () => voi
         )}
         {card.reasons.length > 0 && (
           <p className="text-meta text-(--color-text-muted)">Why: {card.reasons.map(reasonText).join('; ')}</p>
+        )}
+        {card.alwaysRule && !explaining && (
+          <p className="text-meta text-(--color-text-muted) [overflow-wrap:anywhere]">Always allow adds <code className="font-mono">allow {card.alwaysRule}</code></p>
         )}
         {explaining && (
           <label className="flex flex-col gap-1 text-meta text-(--color-text-muted)">

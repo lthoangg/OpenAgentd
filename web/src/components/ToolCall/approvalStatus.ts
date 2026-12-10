@@ -1,41 +1,30 @@
 /**
- * What a tool row says about the call's approval: waiting for it, how the
- * user answered (live, ``useApprovalStore``), or why it did not run (read
- * from the result, so it survives a reload). The texts are the backend's
- * (``appv3/crates/agent/src/agent/gate.rs``).
+ * What a tool row says about the call's approval: waiting for it (live,
+ * ``useApprovalStore``), or what the permission gate did, from the mark the
+ * server keeps on the call's row (``extra.permission``, written by
+ * ``appv3/crates/agent/src/agent/gate.rs``), so it survives a reload.
  */
-import { useApprovalStore, type ApprovalOutcome } from '@/stores/useApprovalStore'
+import { useApprovalStore } from '@/stores/useApprovalStore'
 
 export type ApprovalLabel = { text: string; tone: 'wait' | 'refused' | 'muted' }
 
-const RESULT_LABELS: readonly [string, ApprovalLabel][] = [
-  ["Error: Denied by the user's permission rule", { text: 'Denied by your rule', tone: 'refused' }],
-  ['Error: The user denied this call.', { text: 'Denied by you', tone: 'refused' }],
-  ["Error: Not run: the user's permission rules ask before", { text: 'Not run · nobody to approve', tone: 'muted' }],
-  ['Not run: the user sent a new message instead of answering.', { text: 'Not run · you sent a message', tone: 'muted' }],
-]
-
-/** The label a finished call's result carries, if the permission gate stopped it. */
-export function refusalLabel(result: string | undefined): ApprovalLabel | null {
-  const text = result?.trimStart() ?? ''
-  return RESULT_LABELS.find(([prefix]) => text.startsWith(prefix))?.[1] ?? null
+const MARK_LABELS: Record<string, ApprovalLabel> = {
+  denied_rule: { text: 'Denied by your rule', tone: 'refused' },
+  denied_user: { text: 'Denied by you', tone: 'refused' },
+  refused_unattended: { text: 'Not run · nobody to approve', tone: 'muted' },
+  superseded: { text: 'Not run · you sent a message', tone: 'muted' },
+  allowed_once: { text: 'Allowed once', tone: 'muted' },
+  always_allowed: { text: 'Allowed · rule added', tone: 'muted' },
 }
 
-function outcomeLabel(o: ApprovalOutcome): ApprovalLabel | null {
-  switch (o.outcome) {
-    case 'allowed':
-      return { text: o.ruleError ? 'Allowed once · rule not saved' : 'Allowed once', tone: 'muted' }
-    case 'always_allowed':
-      return { text: o.rule ? `Allowed · rule added: ${o.rule}` : 'Allowed · rule added', tone: 'muted' }
-    default:
-      return null
-  }
+/** The label for the gate's mark on a finished call, if it stepped in. */
+export function permissionLabel(mark: string | undefined): ApprovalLabel | null {
+  return (mark && MARK_LABELS[mark]) || null
 }
 
-/** The row's approval label for call ``toolCallId``, whose result is ``result``. */
-export function useApprovalLabel(toolCallId: string | undefined, result: string | undefined): ApprovalLabel | null {
+/** The row's approval label for call ``toolCallId``, whose gate mark is ``mark``. */
+export function useApprovalLabel(toolCallId: string | undefined, mark: string | undefined): ApprovalLabel | null {
   const waiting = useApprovalStore((s) => Boolean(toolCallId) && Object.values(s.open).some((c) => c.toolCallId === toolCallId))
-  const outcome = useApprovalStore((s) => (toolCallId ? s.outcomes[toolCallId] ?? null : null))
   if (waiting) return { text: 'Waiting for approval', tone: 'wait' }
-  return refusalLabel(result) ?? (outcome ? outcomeLabel(outcome) : null)
+  return permissionLabel(mark)
 }

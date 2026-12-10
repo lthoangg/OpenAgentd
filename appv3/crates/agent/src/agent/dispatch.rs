@@ -112,10 +112,10 @@ impl Agent {
         progress: Option<&Arc<ToolProgress>>,
         slot: &super::gate::Slot<'_>,
     ) -> Result<ToolRunResult, Suspension> {
-        let mut scope = ToolCallScope { ui_id: tc.id.clone(), started: Instant::now(), output: None, duration_ms: None, mcp_app: None };
+        let mut scope = ToolCallScope { ui_id: tc.id.clone(), started: Instant::now(), output: None, duration_ms: None, mcp_app: None, permission: None };
         for h in hooks {
             if let Err(text) = h.before_tool(ctx, meta, tc, &mut scope).await {
-                return Ok(ToolRunResult { text: format!("Error: {text}"), parts: None, mcp_app: None, duration_ms: None });
+                return Ok(ToolRunResult { text: format!("Error: {text}"), parts: None, mcp_app: None, duration_ms: None, permission: None });
             }
         }
         // Tee streamed output into the progress record, so a stop mid-call
@@ -133,18 +133,22 @@ impl Agent {
         let unattended = Unattended::of(&meta.lock().unwrap());
         // When the call passed the permission gate: its run time starts there.
         let ran_at: Mutex<Option<Instant>> = Mutex::new(None);
+        // What the permission gate did, for the transcript row.
+        let permission: Mutex<Option<&'static str>> = Mutex::new(None);
         let exec = |call: ToolCall, asks: Vec<crate::plugins::PluginAsk>| {
             let mut tctx = base.clone();
             tctx.tool_call_id = call.id.clone();
             tctx.output = scope.output.clone();
             // `plan` handles its own unattended submit (it still saves).
             let refusal = unattended.filter(|_| call.function.name == ASK_HUMAN || opens_confirm(&call)).map(|u| u.refusal(&call.function.name));
-            let ran_at = &ran_at;
+            let (ran_at, permission) = (&ran_at, &permission);
             async move {
                 if let Some(refusal) = refusal {
                     return Ok((refusal, (None, None)));
                 }
-                if let Some(refusal) = self.permission_gate(ctx, unattended, &call, asks, Some(slot)).await {
+                let gate = self.permission_gate(ctx, unattended, &call, asks, Some(slot)).await;
+                *permission.lock().unwrap() = gate.mark;
+                if let Some(refusal) = gate.refusal {
                     return Ok((refusal, (None, None)));
                 }
                 if let Some(p) = progress {
@@ -179,6 +183,7 @@ impl Agent {
         if let Some(at) = ran_at.into_inner().unwrap() {
             scope.started = scope.started.max(at);
         }
+        scope.permission = permission.into_inner().unwrap();
         text = crate::tool_mask::masked(text); // a plugin's wrapper may have added output
         if let Some(blocks) = parts.as_mut() {
             for b in blocks {
@@ -202,7 +207,7 @@ impl Agent {
                 blocks.insert(0, ContentBlock::text(text.clone()));
             }
         }
-        Ok(ToolRunResult { text, parts, mcp_app, duration_ms: scope.duration_ms })
+        Ok(ToolRunResult { text, parts, mcp_app, duration_ms: scope.duration_ms, permission: scope.permission })
     }
 
     /// Runs the nested calls of `script` call `parent_id` like direct calls

@@ -5,9 +5,8 @@
  *
  * One card per session is open at a time; ``waiting`` says how many more
  * calls queue behind it. A reconnect replays the turn's events, so the card
- * comes back with them. ``outcomes`` keeps how each answered call ended for
- * its transcript row (a refusal also reads from the call's result after a
- * reload; an allow leaves no trace there).
+ * comes back with them. How each answered call ended is the server's mark
+ * on its transcript row (``extra.permission``).
  */
 import { create } from 'zustand'
 
@@ -33,19 +32,13 @@ export type ApprovalCard = {
   waiting: number
 }
 
-export type ApprovalOutcome = {
-  outcome: 'allowed' | 'always_allowed' | 'denied' | 'cancelled' | 'superseded'
-  rule: string | null
-  ruleError: string | null
-}
-
 type State = {
   /** The open card of each session, by session id. */
   open: Record<string, ApprovalCard>
-  /** How each answered call ended, by its transcript row's id. */
-  outcomes: Record<string, ApprovalOutcome>
   requested: (data: Record<string, unknown>) => void
   resolved: (data: Record<string, unknown>) => void
+  /** The turn ended: nothing of it can still wait (a restart ends cards with no event). */
+  turnEnded: (sessionId: string) => void
 }
 
 const str = (v: unknown): string => (typeof v === 'string' ? v : '')
@@ -82,11 +75,8 @@ export function cardOf(d: Record<string, unknown>): ApprovalCard | null {
   }
 }
 
-const OUTCOMES = new Set<ApprovalOutcome['outcome']>(['allowed', 'always_allowed', 'denied', 'cancelled', 'superseded'])
-
 export const useApprovalStore = create<State>()((set) => ({
   open: {},
-  outcomes: {},
   requested: (data) => {
     const card = cardOf(data)
     if (!card) return
@@ -95,18 +85,20 @@ export const useApprovalStore = create<State>()((set) => ({
   resolved: (data) => {
     const sessionId = str(data.session_id)
     const approvalId = str(data.approval_id)
-    const toolCallId = str(data.tool_call_id)
-    const outcome = str(data.outcome) as ApprovalOutcome['outcome']
     set((s) => {
-      const open = { ...s.open }
-      const card = open[sessionId]?.approvalId === approvalId ? open[sessionId] : null
       // Only the card it names: a later card may already be open (replay order).
-      if (card) delete open[sessionId]
-      // A call inside a script has no row of its own: its outcome is in the script's output.
-      const outcomes = card && !card.inScript && toolCallId && OUTCOMES.has(outcome)
-        ? { ...s.outcomes, [toolCallId]: { outcome, rule: strOrNull(data.rule), ruleError: strOrNull(data.rule_error) } }
-        : s.outcomes
-      return { open, outcomes }
+      if (s.open[sessionId]?.approvalId !== approvalId) return s
+      const open = { ...s.open }
+      delete open[sessionId]
+      return { open }
+    })
+  },
+  turnEnded: (sessionId) => {
+    set((s) => {
+      if (!s.open[sessionId]) return s
+      const open = { ...s.open }
+      delete open[sessionId]
+      return { open }
     })
   },
 }))

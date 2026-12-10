@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'bun:test'
 import { cardOf, useApprovalStore } from '@/stores/useApprovalStore'
-import { refusalLabel } from '@/components/ToolCall/approvalStatus'
+import { permissionLabel } from '@/components/ToolCall/approvalStatus'
 
 const requested = (over: Record<string, unknown> = {}) => ({
   type: 'approval_requested',
@@ -18,7 +18,7 @@ const requested = (over: Record<string, unknown> = {}) => ({
   ...over,
 })
 
-beforeEach(() => useApprovalStore.setState({ open: {}, outcomes: {} }))
+beforeEach(() => useApprovalStore.setState({ open: {} }))
 
 describe('useApprovalStore', () => {
   it('opens the card of a session and keeps one per session', () => {
@@ -30,19 +30,18 @@ describe('useApprovalStore', () => {
     expect(open.s1.reasons).toEqual([{ kind: 'rule', rule: 'shell: ask' }, { kind: 'plugin', plugin: 'p', reason: null }])
   })
 
-  it('closes only the card the resolution names, and records its outcome', () => {
+  it('closes only the card the resolution names', () => {
     useApprovalStore.getState().requested(requested({ approval_id: 'a2', tool_call_id: 'c2' }))
     useApprovalStore.getState().resolved({ approval_id: 'a1', session_id: 's1', tool_call_id: 'c1', outcome: 'allowed' })
     expect(useApprovalStore.getState().open.s1.approvalId).toBe('a2')
-    useApprovalStore.getState().resolved({ approval_id: 'a2', session_id: 's1', tool_call_id: 'c2', outcome: 'always_allowed', rule: 'shell: git push *' })
+    useApprovalStore.getState().resolved({ approval_id: 'a2', session_id: 's1', tool_call_id: 'c2', outcome: 'always_allowed' })
     expect(useApprovalStore.getState().open.s1).toBeUndefined()
-    expect(useApprovalStore.getState().outcomes.c2).toEqual({ outcome: 'always_allowed', rule: 'shell: git push *', ruleError: null })
   })
 
-  it('a call inside a script leaves the script row without an outcome', () => {
-    useApprovalStore.getState().requested(requested({ tool_call_id: 's9', in_script: true }))
-    useApprovalStore.getState().resolved({ approval_id: 'a1', session_id: 's1', tool_call_id: 's9', outcome: 'allowed' })
-    expect(useApprovalStore.getState().outcomes.s9).toBeUndefined()
+  it('a turn that ends takes its card away', () => {
+    useApprovalStore.getState().requested(requested())
+    useApprovalStore.getState().turnEnded('s1')
+    expect(useApprovalStore.getState().open.s1).toBeUndefined()
   })
 
   it('ignores a payload without ids', () => {
@@ -50,13 +49,15 @@ describe('useApprovalStore', () => {
   })
 })
 
-describe('refusalLabel', () => {
-  it('reads why the gate stopped a call from its result', () => {
-    expect(refusalLabel('Error: Denied by the user\'s permission rule "shell: deny" (Settings → Permissions).')?.text).toBe('Denied by your rule')
-    expect(refusalLabel('Error: The user denied this call. They said: no')?.text).toBe('Denied by you')
-    expect(refusalLabel('Error: Not run: the user\'s permission rules ask before "x", and nobody…')?.text).toBe('Not run · nobody to approve')
-    expect(refusalLabel('Not run: the user sent a new message instead of answering.')?.text).toBe('Not run · you sent a message')
-    expect(refusalLabel('alpha')).toBeNull()
-    expect(refusalLabel(undefined)).toBeNull()
+describe('permissionLabel', () => {
+  it('names what the permission gate did', () => {
+    expect(permissionLabel('denied_rule')?.text).toBe('Denied by your rule')
+    expect(permissionLabel('denied_user')?.text).toBe('Denied by you')
+    expect(permissionLabel('refused_unattended')?.text).toBe('Not run · nobody to approve')
+    expect(permissionLabel('superseded')?.text).toBe('Not run · you sent a message')
+    expect(permissionLabel('allowed_once')?.text).toBe('Allowed once')
+    expect(permissionLabel('always_allowed')?.text).toBe('Allowed · rule added')
+    expect(permissionLabel('something_new')).toBeNull()
+    expect(permissionLabel(undefined)).toBeNull()
   })
 })

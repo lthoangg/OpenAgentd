@@ -89,11 +89,32 @@ fn anchor(call_id: &str) -> (String, bool) {
     }
 }
 
+/// What the gate decided about a call.
+#[derive(Debug, Default, PartialEq)]
+pub(super) struct Gate {
+    /// The tool result when the call must not run.
+    pub refusal: Option<String>,
+    /// What happened, for the transcript row (`extra.permission`):
+    /// `denied_rule`, `refused_unattended`, `allowed_once`,
+    /// `always_allowed`, `denied_user`, `superseded`. `None` when the
+    /// gate did not step in.
+    pub mark: Option<&'static str>,
+}
+
+impl Gate {
+    fn run(mark: Option<&'static str>) -> Self {
+        Gate { refusal: None, mark }
+    }
+    fn refuse(text: String, mark: &'static str) -> Self {
+        Gate { refusal: Some(text), mark: Some(mark) }
+    }
+}
+
 impl Agent {
-    /// `Some(result)` when `call` must not run; `None` to run it.
-    pub(super) async fn permission_gate(&self, ctx: &RunContext, unattended: Option<Unattended>, call: &ToolCall, asks: Vec<PluginAsk>, slot: Option<&Slot<'_>>) -> Option<String> {
+    /// Whether `call` runs, and what the transcript row says about it.
+    pub(super) async fn permission_gate(&self, ctx: &RunContext, unattended: Option<Unattended>, call: &ToolCall, asks: Vec<PluginAsk>, slot: Option<&Slot<'_>>) -> Gate {
         if waits_on_a_person(call) {
-            return None;
+            return Gate::default();
         }
         let (tool, args) = (call.function.name.as_str(), call.function.arguments.as_str());
         let rules = active_rules();
@@ -101,18 +122,18 @@ impl Agent {
         if verdict.action == Action::Deny {
             let rule = verdict.rule.expect("a deny has its rule");
             tracing::info!("permission_denied agent={} tool={} rule={}", self.name, tool, rule);
-            return Some(rule_denied_text(&rule));
+            return Gate::refuse(rule_denied_text(&rule), "denied_rule");
         }
         if verdict.action == Action::Allow && asks.is_empty() {
-            return None;
+            return Gate::default();
         }
         let subject = subject_text(tool, args);
         if let Some(u) = unattended {
             tracing::info!("permission_ask_refused agent={} tool={} unattended={:?}", self.name, tool, u);
-            return Some(u.approval_refusal(&subject));
+            return Gate::refuse(u.approval_refusal(&subject), "refused_unattended");
         }
         let Some(session_id) = ctx.session_id.clone().filter(|s| !s.is_empty()) else {
-            return Some("Error: Not run: this call needs the user's approval, and there is no session to ask in.".into());
+            return Gate::refuse("Error: Not run: this call needs the user's approval, and there is no session to ask in.".into(), "refused_unattended");
         };
         let mut reasons = vec![];
         if let (Action::Ask, Some(rule)) = (verdict.action, &verdict.rule) {
@@ -161,10 +182,12 @@ impl Agent {
         }
         tracing::info!("permission_answered agent={} tool={} answer={:?}", self.name, tool, std::mem::discriminant(&answer));
         match answer {
-            Answer::AllowOnce | Answer::AlwaysAllow(_) | Answer::Rechecked(None) => None,
-            Answer::Deny(why) => Some(user_denied_text(why.as_deref())),
-            Answer::Superseded => Some(SUPERSEDED_TEXT.into()),
-            Answer::Rechecked(Some(text)) => Some(text),
+            Answer::AllowOnce | Answer::AlwaysAllow(Err(_)) => Gate::run(Some("allowed_once")),
+            Answer::AlwaysAllow(Ok(_)) => Gate::run(Some("always_allowed")),
+            Answer::Rechecked(None) => Gate::run(None),
+            Answer::Deny(why) => Gate::refuse(user_denied_text(why.as_deref()), "denied_user"),
+            Answer::Superseded => Gate::refuse(SUPERSEDED_TEXT.into(), "superseded"),
+            Answer::Rechecked(Some(text)) => Gate::refuse(text, "denied_rule"),
         }
     }
 }

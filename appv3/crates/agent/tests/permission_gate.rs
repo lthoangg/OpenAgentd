@@ -87,6 +87,14 @@ impl Run {
         tokio::time::timeout(Duration::from_secs(30), self.session.wait_turn_finished()).await.expect("turn settles");
     }
 
+    /// What the transcript row of call `id` says the gate did (`extra.permission`).
+    async fn mark(&self, id: &str) -> Option<String> {
+        let rows = appv3_db::llm_window_rows(&self.pool, &self.sid, false).await.unwrap();
+        let row = rows.iter().find(|r| r.role == "tool" && r.tool_call_id.as_deref() == Some(id))?;
+        let extra: Value = serde_json::from_str(row.extra.as_deref()?).ok()?;
+        extra["permission"].as_str().map(str::to_string)
+    }
+
     fn event_names(&self) -> Vec<String> {
         self.events.lock().unwrap().iter().map(|(n, _)| n.clone()).collect()
     }
@@ -145,6 +153,7 @@ async fn without_rules_every_call_runs() {
     run.finish().await;
     assert!(run.result("r1").contains("alpha"));
     assert!(approvals::open(&run.sid).is_none());
+    assert_eq!(run.mark("r1").await, None);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -156,6 +165,7 @@ async fn a_deny_rule_refuses_with_its_rule() {
     let text = run.result("r1");
     assert!(text.starts_with("Error: Denied by the user's permission rule \"read: deny\" (Settings → Permissions)."), "{text}");
     assert!(!text.contains("alpha"));
+    assert_eq!(run.mark("r1").await.as_deref(), Some("denied_rule"));
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -169,6 +179,7 @@ async fn an_ask_waits_for_the_card_then_runs() {
     approvals::answer_saving_rule(&run.sid, &card.id, Choice::AllowOnce).unwrap();
     run.finish().await;
     assert!(run.result("r1").contains("alpha"));
+    assert_eq!(run.mark("r1").await.as_deref(), Some("allowed_once"));
     let names = run.event_names();
     assert!(names.contains(&"approval_requested".to_string()) && names.contains(&"approval_resolved".to_string()), "{names:?}");
 }
@@ -182,6 +193,7 @@ async fn a_denial_reaches_the_model_with_the_reason() {
     approvals::answer_saving_rule(&run.sid, &card.id, Choice::Deny(Some("Not that file.".into()))).unwrap();
     run.finish().await;
     assert_eq!(run.result("r1"), "Error: The user denied this call. They said: Not that file.");
+    assert_eq!(run.mark("r1").await.as_deref(), Some("denied_user"));
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -205,6 +217,8 @@ async fn always_allow_writes_a_rule_that_lets_the_queued_calls_run() {
     for (id, text) in [("r1", "alpha"), ("r2", "beta"), ("r3", "gamma")] {
         assert!(run.result(id).contains(text), "{id}: {}", run.result(id));
     }
+    assert_eq!(run.mark("r1").await.as_deref(), Some("always_allowed"));
+    assert_eq!(run.mark("r2").await, None, "the queued calls ran on the new rule, with no card");
     let saved = std::fs::read_to_string(root().join("config").join("settings.yaml")).unwrap();
     assert!(saved.contains("- tool: read\n    action: allow\n"), "{saved}");
     let opened = run.events.lock().unwrap().iter().filter(|(n, v)| n == "approval_requested" && v["waiting"] == 0 && v["approval_id"] != json!(card.id)).count();
@@ -256,6 +270,7 @@ async fn a_sub_agent_cannot_be_asked_so_it_is_refused() {
     assert!(text.starts_with("Error: Not run: the user's permission rules ask before \"a.txt\""), "{text}");
     assert!(text.contains("nobody can approve it here"), "{text}");
     assert!(!run.event_names().contains(&"approval_requested".to_string()));
+    assert_eq!(run.mark("r1").await.as_deref(), Some("refused_unattended"));
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -284,4 +299,5 @@ async fn a_message_from_the_user_closes_the_cards() {
     run.session.supersede_for_user_message(&run.sid).await;
     run.finish().await;
     assert_eq!(run.result("r1"), "Not run: the user sent a new message instead of answering.");
+    assert_eq!(run.mark("r1").await.as_deref(), Some("superseded"));
 }

@@ -97,6 +97,8 @@ pub struct ToolCallScope {
     pub output: Option<appv3_tools::OutputSink>,
     pub duration_ms: Option<f64>,
     pub mcp_app: Option<Value>,
+    /// What the permission gate did, when it stepped in (see `agent/gate.rs`).
+    pub permission: Option<&'static str>,
 }
 
 #[async_trait]

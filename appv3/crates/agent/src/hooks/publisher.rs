@@ -257,6 +257,9 @@ impl Hook for StreamPublisherHook {
         if let Some(app) = &scope.mcp_app {
             metadata["mcp_app"] = app.clone();
         }
+        if let Some(p) = scope.permission {
+            metadata["permission"] = json!(p);
+        }
         let end_id = self.resolver.lock().unwrap().resolve_end(&tc.id);
         let r = if result.is_empty() { None } else { Some(result.as_str()) };
         self.push(events::tool_end(&self.agent, Some(&end_id), &tc.function.name, r, Some(metadata)));

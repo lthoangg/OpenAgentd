@@ -202,6 +202,8 @@ struct ToolRunResult {
     parts: Option<Vec<ContentBlock>>,
     mcp_app: Option<Value>,
     duration_ms: Option<f64>,
+    /// What the permission gate did (`extra.permission` on the tool row).
+    permission: Option<&'static str>,
 }
 
 /// Ends the run's `agent_run` span when the run's future is dropped (a
@@ -742,6 +744,9 @@ impl Agent {
                             let mut e = Map::new();
                             if let Some(d) = r.duration_ms {
                                 e.insert("duration_ms".into(), json!(d));
+                            }
+                            if let Some(p) = r.permission {
+                                e.insert("permission".into(), json!(p));
                             }
                             if let Some(app) = r.mcp_app {
                                 e.insert("mcp_app".into(), app);

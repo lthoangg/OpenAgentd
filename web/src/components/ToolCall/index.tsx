@@ -93,6 +93,8 @@ interface ToolCallProps {
    * arguments' size. They are fetched when the row opens.
    */
   argsBytes?: number
+  /** What the permission gate did (``extra.permission``): its approval label. */
+  permission?: string
   durationMs?: number
   startedAt?: number
   /** Needed by ``ask_human`` to match the call against the open question. */
@@ -165,7 +167,7 @@ const APPROVAL_TONE = {
   muted: '',
 } as const
 
-export const ToolCall = memo(function ToolCall({ name, args, done, liveOutput, result: inlineResult, resultBytes, scriptRun: sentScriptRun, argsBytes, durationMs, startedAt, toolCallId }: ToolCallProps) {
+export const ToolCall = memo(function ToolCall({ name, args, done, liveOutput, result: inlineResult, resultBytes, scriptRun: sentScriptRun, argsBytes, durationMs, startedAt, toolCallId, permission }: ToolCallProps) {
   // Hooks must be called unconditionally — before any early returns
   // Closed until the user opens it; nothing opens the row on its own.
   const [expanded, setManualExpanded] = useState(false)
@@ -196,7 +198,7 @@ export const ToolCall = memo(function ToolCall({ name, args, done, liveOutput, r
   // A change to OpenAgentd's setup waits on the user's Apply / Cancel.
   const confirmationCard = useShowsConfirmationCard(opensConfirmation(name, args ?? undefined), toolCallId, result)
   // Waiting for the user's approval, how they answered, or why it did not run.
-  const approvalLabel = useApprovalLabel(toolCallId, result)
+  const approvalLabel = useApprovalLabel(toolCallId, permission)
 
   // Status: start (name only) → running (args) → done. No success/failure:
   // the agent reads its tools' output and acts on a failure itself.

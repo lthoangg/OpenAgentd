@@ -121,6 +121,8 @@ export function createSSEHandler({ set, get }: CreateSSEHandlerArgs) {
       }
 
       case 'done': {
+        const sid = get().sessionId
+        if (sid) useApprovalStore.getState().turnEnded(sid)
         onDone(set, d)
         break
       }

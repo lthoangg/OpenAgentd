@@ -337,7 +337,7 @@ export function parseAgentBlocks(
 
     if (msg.role === 'tool' && msg.tool_call_id) {
       const block = pendingToolBlocks.get(msg.tool_call_id)
-      const extra = msg.extra as { duration_ms?: number; mcp_app?: Record<string, unknown> } | null
+      const extra = msg.extra as { duration_ms?: number; mcp_app?: Record<string, unknown>; permission?: string } | null
       if (block) {
         const rows = block.extra?.[FORKED_ROWS_KEY]
         if (forkedFrom && block.extra?.[FORKED_FROM_KEY]) {
@@ -361,6 +361,8 @@ export function parseAgentBlocks(
             mcp_app: extra.mcp_app,
           }
         }
+        // What the permission gate did: the row's approval label.
+        if (typeof extra?.permission === 'string') block.extra = { ...(block.extra ?? {}), permission: extra.permission }
       } else if (orphanToolResults) {
         const orphan: OrphanToolResult = { content: msg.content || '' }
         if (msg.result_omitted) {

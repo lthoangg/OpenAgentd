@@ -12,8 +12,8 @@
  * user adds anything else and sends them as a normal message (it sends the
  * plan back, and the message shows in the chat). The chip's x
  * puts them back here. Approve waits until no comment is left unsent.
- * The user can also edit the plan here (or in any editor): the server notices
- * the change by content and tells the agent once.
+ * The tab has no editor: the user edits the plan file in any editor, and the
+ * server notices the change by content and tells the agent once.
  *
  * Beside Approve, "Approve and keep going" also starts a goal that runs the
  * plan turn after turn until a check confirms its Done when. Settings → Sessions
@@ -35,10 +35,9 @@
  * stays, so a revision can be approved from what changed in it.
  */
 import { failureToast } from '@/lib/failure-toast'
-import { useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal, flushSync } from 'react-dom'
-import { useQueryClient } from '@tanstack/react-query'
-import { ChevronRight, ExternalLink, FileText, MoreHorizontal, Pencil } from 'lucide-react'
+import { ChevronRight, ExternalLink, FileText, MoreHorizontal } from 'lucide-react'
 import type { SessionPlan } from '@/api/types'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Chip } from '@/components/ui/chip'
@@ -50,7 +49,6 @@ import { useCopyFeedback } from '@/hooks/use-copy-feedback'
 import { ErrorDetails } from '@/components/ui/error-details'
 import { Dropdown, DropdownItem } from '@/components/ui/menu/dropdown'
 import { EmptyState } from '@/components/ui/empty-state'
-import { Textarea } from '@/components/ui/textarea'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { usePlatform } from '@/hooks/use-platform'
@@ -61,10 +59,8 @@ import { useReducedMotion } from '@/hooks/useReducedMotion'
 import { planStatus, planStatusTone, planSubmitted } from '@/lib/plan'
 import { workStatusLabel } from '@/lib/work'
 import { cn } from '@/lib/utils'
-import { queryKeys } from '@/queries/keys'
 import { isLiveGoal } from '@/lib/goal'
 import { useSessionGoalQuery, useStartGoalMutation } from '@/queries/useSessionGoalQuery'
-import { useUpdateSessionPlanMutation } from '@/queries/useUpdateSessionPlanMutation'
 import { useAgentStore } from '@/stores/useAgentStore'
 import { isRunLive } from '@/stores/useAgentStore/run-state'
 import { useToastStore } from '@/stores/useToastStore'
@@ -94,11 +90,7 @@ import type { PlanCommentsBlock, PlanCommentsHandoff } from '../PlanReview/plan-
 import { UNSENT_COMMENTS_HINT, usePlanCommentsInChat } from '../PlanReview/plan-comments-in-chat'
 import { usePlanDecision } from '../PlanReview/usePlanDecision'
 import { planReviewTarget } from '../PlanReview/plan-review-state'
-import { READING, editorDraft, editorError, hasUnsavedEdits, isEditing, planEditorStep } from './plan-editor-state'
 import { usePhoneBarSlot } from './phone-bar-slot'
-
-/** Mirrors the server's ``PLAN_MAX_CHARS``; the feedback limit lives with the review draft. */
-export const PLAN_MAX_CHARS = 100_000
 
 const HTML_FILE = /\.html?$/i
 
@@ -125,10 +117,6 @@ interface ComposerState {
   /** Where the passage ends; null until the plan has laid out (a draft restored from storage). */
   anchor: PlanSelection | null
   text: string
-}
-
-function isConflict(cause: unknown): boolean {
-  return typeof cause === 'object' && cause !== null && (cause as { status?: unknown }).status === 409
 }
 
 export interface PlanTabViewProps {
@@ -179,8 +167,6 @@ export function PlanTabView({ plan, sessionId, onOpenFile, onOpenPreview, worksp
   // Comments already moved to the chat composer and not yet sent.
   const commentsInChat = usePlanCommentsInChat((s) => s.block?.comments.length ?? 0)
   const startGoal = useStartGoalMutation()
-  const queryClient = useQueryClient()
-  const update = useUpdateSessionPlanMutation()
   const reducedMotion = useReducedMotion() ?? false
   // Mobile reviews dock the Comment action and the composer in the footer,
   // where they sit on the soft keyboard; the footer compacts while it is up.
@@ -194,13 +180,6 @@ export function PlanTabView({ plan, sessionId, onOpenFile, onOpenPreview, worksp
   const commentIdPrefix = useId()
   const fileOpener = useMemo(() => planFileOpener(workspace, onOpenFile, onOpenPreview), [workspace, onOpenFile, onOpenPreview])
 
-  // The editor: reading, editing a draft on the revision it opened (a newer
-  // one on the server is a conflict until the user reopens it), or saving.
-  const [planEditor, moveEditor] = useReducer(planEditorStep, READING)
-  const editing = isEditing(planEditor)
-  const draft = editorDraft(planEditor)
-  const saveError = editorError(planEditor)
-  const saving = planEditor.kind === 'saving'
   // Plan or Changes, kept per session so a transcript row can open a diff.
   const changesRange = usePlanChangesView((s) => (sessionId ? s.bySession[sessionId] : undefined))
 
@@ -238,8 +217,8 @@ export function PlanTabView({ plan, sessionId, onOpenFile, onOpenPreview, worksp
   // Switching to another tab unmounts this view; come back to the same place.
   const rememberScroll = useScrollMemory(sessionId ? `plan:${sessionId}:${plan?.path ?? ''}` : null, scrollRef)
   const commentInputRef = useRef<HTMLTextAreaElement>(null)
-  const { selection, clear: clearSelection } = usePlanSelection(bodyRef, Boolean(review) && !editing && !composer)
-  useCommentHighlights(bodyRef, editing ? [] : [...reviewDraft.comments.map((c) => c.quote), ...(composer ? [composer.quote] : [])])
+  const { selection, clear: clearSelection } = usePlanSelection(bodyRef, Boolean(review) && !composer)
+  useCommentHighlights(bodyRef, [...reviewDraft.comments.map((c) => c.quote), ...(composer ? [composer.quote] : [])])
 
   // Touch: hold the last selection briefly after it collapses, so the footer's
   // Comment action survives the tap that iOS may use to clear the selection.
@@ -327,11 +306,8 @@ export function PlanTabView({ plan, sessionId, onOpenFile, onOpenPreview, worksp
   const submitted = planSubmitted(plan)
   const status = planStatus(plan, submitted, { goal: goalData?.goal })
   const chipLabel = workStatusLabel(plan, submitted, { goal: goalData?.goal })
-  // A server without plan revisions (v2) has no edit route.
-  const canEdit = plan.revision !== undefined && Boolean(sessionId)
-  const unsavedEdits = hasUnsavedEdits(planEditor, plan.content)
   const canDiff = Boolean(sessionId) && (plan.revision ?? 0) > 1
-  const diffing = canDiff && changesRange !== undefined && !editing
+  const diffing = canDiff && changesRange !== undefined
   const setDiffing = (on: boolean) => {
     if (!sessionId) return
     if (on) showPlanChanges(sessionId)
@@ -342,10 +318,8 @@ export function PlanTabView({ plan, sessionId, onOpenFile, onOpenPreview, worksp
   const unsentHere = comments.length + pendingComment.length
   // Approve waits for every comment to be sent: still here, or moved to the
   // chat composer and not sent yet.
-  const approveHint = unsavedEdits
-    ? 'Save or cancel your edits first'
-    : agentWorking
-      ? 'The agent is working. Approve once it stops'
+  const approveHint = agentWorking
+    ? 'The agent is working. Approve once it stops'
     : pendingComment.length
       ? 'Add or cancel your comment first'
       : comments.length || commentsInChat
@@ -355,34 +329,6 @@ export function PlanTabView({ plan, sessionId, onOpenFile, onOpenPreview, worksp
   // answer. Desktop only: a phone's answers say why Approve waits themselves.
   const footerHint = approveHint ?? decision.keepGoingTurnsProblem
     ?? `${REPLY_HINT} · ${planApprovalKeysHint(os, decision)}`
-
-  const startEditing = () => {
-    moveEditor({ type: 'edit', content: plan.content, revision: plan.revision ?? 0 })
-  }
-
-  const save = () => {
-    if (!sessionId || planEditor.kind !== 'editing') return
-    moveEditor({ type: 'save' })
-    update.mutate(
-      { sessionId, content: planEditor.draft, baseRevision: planEditor.baseRevision },
-      {
-        onSuccess: () => moveEditor({ type: 'saved' }),
-        onError: (cause) => {
-          if (isConflict(cause)) {
-            moveEditor({ type: 'conflict' })
-            void queryClient.invalidateQueries({ queryKey: queryKeys.plan(sessionId) })
-            useToastStore.getState().push({
-              tone: 'error',
-              title: 'The plan changed while you were editing',
-              description: 'Copy your edits, then reopen the editor.',
-            })
-            return
-          }
-          moveEditor({ type: 'failed', message: cause instanceof Error && cause.message ? cause.message : "Couldn't save the plan." })
-        },
-      },
-    )
-  }
 
   const startComment = (from: PlanSelection | null = selection) => {
     if (!from) return
@@ -513,10 +459,9 @@ export function PlanTabView({ plan, sessionId, onOpenFile, onOpenPreview, worksp
         canRunAsGoal && (
           <DropdownItem key="goal" disabled={startGoal.isPending} onSelect={runAsGoal}>Run as goal</DropdownItem>
         ),
-        canDiff && !editing && (
+        canDiff && (
           <DropdownItem key="changes" onSelect={() => setDiffing(!diffing)}>{diffing ? 'Show plan' : 'Show changes'}</DropdownItem>
         ),
-        canEdit && !editing && <DropdownItem key="edit" onSelect={startEditing}>Edit plan</DropdownItem>,
         plan.workspace_path && onOpenFile && (
           <DropdownItem key="open" onSelect={() => onOpenFile(plan.workspace_path as string)}>Open file</DropdownItem>
         ),
@@ -541,7 +486,7 @@ export function PlanTabView({ plan, sessionId, onOpenFile, onOpenPreview, worksp
         >
           {formatCompactRelative(plan.updated_at)}
         </span>
-        {canDiff && !editing && !mobile && (
+        {canDiff && !mobile && (
           <SegmentedControl
             label="Show"
             size="sm"
@@ -566,11 +511,6 @@ export function PlanTabView({ plan, sessionId, onOpenFile, onOpenPreview, worksp
           </Tooltip>
         )}
         {moreMenu}
-        {!mobile && canEdit && !editing && (
-          <IconButton label="Edit plan" onClick={startEditing}>
-            <Pencil aria-hidden="true" />
-          </IconButton>
-        )}
         {!mobile && plan.workspace_path && onOpenFile && (
           <IconButton label="Open file" onClick={() => onOpenFile(plan.workspace_path as string)}>
             <ExternalLink aria-hidden="true" />
@@ -580,29 +520,7 @@ export function PlanTabView({ plan, sessionId, onOpenFile, onOpenPreview, worksp
       </CanvasToolbar>
       )}
 
-      {editing ? (
-        <div className="flex min-h-0 flex-1 flex-col gap-2 p-3">
-          <Textarea
-            aria-label="Plan Markdown"
-            value={draft}
-            maxLength={PLAN_MAX_CHARS}
-            onChange={(event) => moveEditor({ type: 'type', draft: event.target.value })}
-            spellCheck={false}
-            className="min-h-0 flex-1 resize-none font-mono field-sizing-fixed"
-          />
-          {saveError && (
-            <p role="alert" className="text-meta text-(--color-error)">{saveError}</p>
-          )}
-          <div className="flex shrink-0 items-center justify-end gap-2">
-            <Button type="button" variant="quiet" size="sm" onClick={() => moveEditor({ type: 'cancel' })} disabled={saving}>
-              Cancel
-            </Button>
-            <Button type="button" variant="primary" size="sm" onClick={save} disabled={saving || !draft.trim()}>
-              Save
-            </Button>
-          </div>
-        </div>
-      ) : diffing && sessionId && plan.revision !== undefined ? (
+      {diffing && sessionId && plan.revision !== undefined ? (
         <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain touch-pan-y">
           <PlanRevisionChanges
             sessionId={sessionId}
@@ -659,7 +577,7 @@ export function PlanTabView({ plan, sessionId, onOpenFile, onOpenPreview, worksp
             textareaRef={commentInputRef}
           />
         </div>
-      ) : review && mobile && !editing && heldSelection ? (
+      ) : review && mobile && heldSelection ? (
         // Mobile: selected plan text offers Comment here, clear of the
         // selection handles and the system menu iOS draws over the text.
         <div className={FOOTER_BAND_MOBILE}>

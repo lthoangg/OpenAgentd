@@ -5,9 +5,8 @@
  * Approve posts ``/plan/approve`` with that revision (it waits while the
  * agent works), and Reply in chat moves the comments (anchored to the
  * passages they are about) to the chat composer, where the user sends them
- * as a normal message. Edits go through the PUT route
- * with the revision the editor opened, so a plan that moved on underneath is a
- * conflict, not an overwrite.
+ * as a normal message. The tab has no editor: the plan file is edited in any
+ * editor, and the server notices.
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 import type React from 'react'
@@ -56,13 +55,11 @@ interface FetchCall {
 }
 
 let calls: FetchCall[] = []
-let putStatus = 200
 let goalSettings: Record<string, unknown> = {}
 const markTurnResuming = mock(() => {})
 
 beforeEach(() => {
   calls = []
-  putStatus = 200
   goalSettings = { max_turns: 50, default_max_turns: 50, allow_questions: true, keep_going_default: false }
   markTurnResuming.mockClear()
   clearQuestionDrafts()
@@ -85,13 +82,6 @@ beforeEach(() => {
     if (url.includes('/settings/goals')) return new Response(JSON.stringify(goalSettings))
     if (method === 'POST' && url.endsWith('/goal')) return new Response(JSON.stringify(STARTED_GOAL), { status: 201 })
     if (url.includes('/goal')) return new Response(JSON.stringify({ goal: null }))
-    if (method === 'PUT' && url.includes('/plan')) {
-      if (putStatus !== 200) {
-        return new Response(JSON.stringify({ detail: 'The plan changed since you opened it.' }), { status: putStatus })
-      }
-      const body = JSON.parse(String(init?.body)) as { content: string }
-      return new Response(JSON.stringify({ plan: { ...PLAN, content: body.content, revision: 3 } }))
-    }
     return new Response(JSON.stringify({ plan: PLAN }))
   }) as typeof fetch
 })
@@ -324,15 +314,6 @@ describe('PlanTabView', () => {
     expect((screen.getByRole('button', { name: 'Approve' }) as HTMLButtonElement).disabled).toBe(false)
   })
 
-  it('disables Approve while the plan has unsaved edits', () => {
-    renderTab()
-    fireEvent.click(screen.getByRole('button', { name: 'Edit plan' }))
-    fireEvent.change(screen.getByLabelText('Plan Markdown'), { target: { value: `${PLAN.content}\n3. Test it` } })
-
-    expect((screen.getByRole('button', { name: 'Approve' }) as HTMLButtonElement).disabled).toBe(true)
-    expect(screen.getByText('Save or cancel your edits first')).toBeTruthy()
-  })
-
   it('comments on a selected passage and lists the comment under it', () => {
     const { container } = renderTab()
     selectText(planItem(container, 'Write the migration'))
@@ -443,29 +424,10 @@ describe('PlanTabView', () => {
     expect(screen.queryByRole('button', { name: 'Comment on selection' })).toBeNull()
   })
 
-  it('saves an edit with the revision the editor opened', async () => {
+  it('offers no editor: the plan file is edited in any editor', () => {
     renderTab()
-    fireEvent.click(screen.getByRole('button', { name: 'Edit plan' }))
-    fireEvent.change(screen.getByLabelText('Plan Markdown'), { target: { value: '# Ship it\n\n1. Only this' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
-
-    await waitFor(() => expect(calls.some((call) => call.method === 'PUT')).toBe(true))
-    const put = calls.find((call) => call.method === 'PUT')!
-    expect(put.url).toContain('/agent/sessions/s-1/plan')
-    expect(put.body).toEqual({ content: '# Ship it\n\n1. Only this', base_revision: 2 })
-    await waitFor(() => expect(screen.queryByLabelText('Plan Markdown')).toBeNull())
-  })
-
-  it('keeps the draft and warns when the plan changed underneath the editor', async () => {
-    putStatus = 409
-    renderTab()
-    fireEvent.click(screen.getByRole('button', { name: 'Edit plan' }))
-    fireEvent.change(screen.getByLabelText('Plan Markdown'), { target: { value: 'My edit' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
-
-    await waitFor(() => expect(useToastStore.getState().toasts).toHaveLength(1))
-    expect(useToastStore.getState().toasts[0]?.title).toBe('The plan changed while you were editing')
-    expect((screen.getByLabelText('Plan Markdown') as HTMLTextAreaElement).value).toBe('My edit')
+    expect(screen.queryByRole('button', { name: 'Edit plan' })).toBeNull()
+    expect(screen.queryByLabelText('Plan Markdown')).toBeNull()
   })
 
   it('offers Open file only for a plan in the workspace', () => {
@@ -735,7 +697,7 @@ describe('PlanTabView — a plan call in progress', () => {
     expect(screen.getByText('Write the migration')).toBeTruthy()
     expect(screen.queryByText('Start ov')).toBeNull()
     expect(screen.queryByText('Writing…')).toBeNull()
-    expect(screen.getByRole('button', { name: 'Edit plan' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Copy plan' })).toBeTruthy()
   })
 
   it('stays empty while the first plan is written', () => {

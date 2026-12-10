@@ -414,25 +414,6 @@ export const MACHINES: Record<string, MachineEntry> = {
     initial: [],
     heldIn: { file: 'components/Sidebar/useWorktreeActions.ts', siblings: {} },
   },
-  'plan editor': {
-    file: 'components/WorkspacePanel/plan-editor-state.ts',
-    // Held by ``useReducer(planEditorStep)`` in ``PlanTabView``.
-    fields: ['planEditor'],
-    initial: [],
-    heldIn: {
-      file: 'components/WorkspacePanel/PlanTabView.tsx',
-      siblings: {
-        anchored: "where the comment's passage ends on screen: a layout measure",
-        heldSelection: 'the last selection, held briefly on touch so the Comment action survives the tap',
-        showComments: 'whether saved comments are unfolded on a phone: a toggle',
-        compactSeen: 'whether the phone footer was compact at the last render, to fold it when the keyboard goes down',
-        confirmClear: 'whether the clear confirmation is open: a toggle',
-        appendixFor: 'the session whose Appendix fold was read, to reread it on a switch',
-        appendixOpen: 'whether the Appendix is unfolded: a toggle',
-        pendingQuote: 'an Appendix passage to scroll to once the Appendix shows: a target, not a request',
-      },
-    },
-  },
   'dock request': {
     file: 'components/WorkspacePanel/dock-requests-state.ts',
     // The overlay state's map of requests by slot, held by ``useReducer(dockRequestsStep)``.

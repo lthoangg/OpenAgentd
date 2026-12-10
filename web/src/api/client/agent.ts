@@ -730,18 +730,6 @@ export async function getSessionPlan(sessionId: string): Promise<SessionPlanResp
   return res.json()
 }
 
-/** Save the user's edit to the session plan. ``baseRevision`` is the revision
- *  the editor opened; a newer one on the server answers 409. */
-export async function updateSessionPlan(sessionId: string, content: string, baseRevision: number): Promise<SessionPlanResponse> {
-  const res = await fetch(`${apiBaseUrl()}/agent/sessions/${encodeURIComponent(sessionId)}/plan`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ content, base_revision: baseRevision }),
-  })
-  if (!res.ok) await parseDetailOrThrow(res, 'updateSessionPlan')
-  return res.json()
-}
-
 function goalUrl(sessionId: string, action?: 'pause' | 'resume'): string {
   return `${apiBaseUrl()}/agent/sessions/${encodeURIComponent(sessionId)}/goal${action ? `/${action}` : ''}`
 }

@@ -98,6 +98,7 @@ pub(crate) async fn rebuild_frame(session: &AgentSession, agent: &Agent, sid: &s
     for t in session.injected_tools(sid, &agent.name, workspace, agent_mode) {
         tools.add(t);
     }
+    crate::tool_registry::order_block(&mut tools);
     let ws_path = session_workspace_dir(sid, Some(workspace));
     let tctx = ToolContext {
         session_id: Some(sid.to_string()),

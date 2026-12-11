@@ -4,27 +4,24 @@
 //! of the cached prompt) matches its sender's; a tool that needs a person
 //! refuses at call time in a session nobody follows (`agent::UNATTENDED_META`).
 //!
-//! Entry order is the order of the model's tools block (an agent's own
-//! tools, then the ones a session adds), which opens the cached prompt
-//! prefix: do not reorder entries.
+//! Entry order is the order of the model's tools block ([`order_block`]),
+//! which opens the cached prompt prefix, so two users share it up to the
+//! first tool whose text differs between them. Tools with fixed text come
+//! first; a tool whose description varies per user or workspace goes last,
+//! the least varying first (`mcp` lists server names, `skill` lists every
+//! installed skill). Reordering re-sends every session's context once.
 
 use crate::loader::ProviderFactory;
 use crate::session::AgentSession;
 use appv3_db::DbPool;
-use appv3_tools::{Tool, ToolRef};
+use appv3_tools::{Tool, ToolRef, ToolSet};
 use std::sync::{Arc, Weak};
 
 /// Who gets a tool.
 pub enum Offer {
-    /// Every agent, first, in entry order.
-    Base(fn() -> ToolRef),
-    /// Like `Base`.
+    /// Every agent.
     Always(fn() -> ToolRef),
-    /// Every agent, after the `Base` tools, in name order (the order agent
-    /// files listed them in, kept so the cached tools block is unchanged).
-    Listed(fn() -> ToolRef),
-    /// Every agent while MCP is available, after its other tools
-    /// (the MCP source builds it).
+    /// Every agent while MCP is available (the MCP source builds it).
     Mcp,
     /// Built for each turn of a session; `None` where it does not get it.
     Session(fn(&SessionCtx) -> Option<ToolRef>),
@@ -58,16 +55,15 @@ fn some(t: impl Tool + 'static) -> Option<ToolRef> {
 }
 
 pub static TOOLS: &[ToolEntry] = &[
-    ToolEntry { name: "skill", offer: Offer::Always(|| Arc::new(crate::skills::SkillTool)) },
-    ToolEntry { name: "schedule", offer: Offer::Base(|| Arc::new(crate::scheduler::tool::ScheduleTaskTool)) },
+    ToolEntry { name: "schedule", offer: Offer::Always(|| Arc::new(crate::scheduler::tool::ScheduleTaskTool)) },
     ToolEntry { name: "script", offer: Offer::Always(|| Arc::new(crate::tools::script::ScriptTool)) },
-    ToolEntry { name: "read", offer: Offer::Listed(|| Arc::new(appv3_tools::read::ReadTool)) },
-    ToolEntry { name: "patch", offer: Offer::Listed(|| Arc::new(appv3_tools::patch::PatchTool)) },
-    ToolEntry { name: "shell", offer: Offer::Listed(|| Arc::new(appv3_tools::shell::ShellTool)) },
-    ToolEntry { name: "web_search", offer: Offer::Listed(|| Arc::new(appv3_tools::web_search::WebSearchTool)) },
-    ToolEntry { name: "web_fetch", offer: Offer::Listed(|| Arc::new(appv3_tools::web::WebFetchTool)) },
-    ToolEntry { name: "memory", offer: Offer::Listed(|| Arc::new(appv3_tools::memory::MemoryTool)) },
-    ToolEntry { name: "mcp", offer: Offer::Mcp },
+    ToolEntry { name: "memory", offer: Offer::Always(|| Arc::new(appv3_tools::memory::MemoryTool)) },
+    ToolEntry { name: "patch", offer: Offer::Always(|| Arc::new(appv3_tools::patch::PatchTool)) },
+    ToolEntry { name: "read", offer: Offer::Always(|| Arc::new(appv3_tools::read::ReadTool)) },
+    // Its description ends with the OS and shell (`shell::environment_summary`).
+    ToolEntry { name: "shell", offer: Offer::Always(|| Arc::new(appv3_tools::shell::ShellTool)) },
+    ToolEntry { name: "web_fetch", offer: Offer::Always(|| Arc::new(appv3_tools::web::WebFetchTool)) },
+    ToolEntry { name: "web_search", offer: Offer::Always(|| Arc::new(appv3_tools::web_search::WebSearchTool)) },
     ToolEntry {
         name: "ask_human",
         offer: Offer::Session(|s| some(crate::tools::ask_human::AskHumanTool { session_id: s.sid.to_string(), pool: s.pool.clone(), agent_name: s.agent_name.to_string() })),
@@ -80,12 +76,11 @@ pub static TOOLS: &[ToolEntry] = &[
     ToolEntry { name: "update_goal", offer: Offer::Session(|s| some(crate::tools::goal::UpdateGoalTool { session: s.session.clone() })) },
     // Any workspace, Chat included: workspace HTML files and local servers.
     ToolEntry { name: "preview", offer: Offer::Session(|s| if s.workspace.is_empty() { None } else { some(crate::tools::preview::PreviewTool) }) },
+    // Lists the user's MCP server names, frozen for the session.
+    ToolEntry { name: "mcp", offer: Offer::Mcp },
+    // Lists the user's and the workspace's skills, frozen for the session.
+    ToolEntry { name: "skill", offer: Offer::Always(|| Arc::new(crate::skills::SkillTool)) },
 ];
-
-/// The tools every agent gets first, in order.
-pub fn base_tools() -> impl Iterator<Item = &'static str> {
-    TOOLS.iter().filter(|e| matches!(e.offer, Offer::Base(_) | Offer::Always(_))).map(|e| e.name)
-}
 
 /// Tools a read-only agent's turns leave out: those that edit files, save
 /// memory, schedule work, or hold a plan or goal. `shell` stays, so it can
@@ -93,17 +88,15 @@ pub fn base_tools() -> impl Iterator<Item = &'static str> {
 pub const READ_ONLY_WITHHELD: &[&str] = &["patch", "memory", "schedule", "plan", "update_goal"];
 
 /// Every built-in tool the agent itself holds (all but MCP and the
-/// session-built ones), in the order of its tools block.
+/// session-built ones), in entry order.
 pub fn own_tool_names() -> Vec<&'static str> {
-    let mut listed: Vec<&'static str> = TOOLS.iter().filter(|e| matches!(e.offer, Offer::Listed(_))).map(|e| e.name).collect();
-    listed.sort_unstable();
-    base_tools().chain(listed).collect()
+    TOOLS.iter().filter(|e| matches!(e.offer, Offer::Always(_))).map(|e| e.name).collect()
 }
 
 /// The agent's own tools by name (see [`own_tool_names`]).
 pub fn agent_tools() -> impl Iterator<Item = (&'static str, ToolRef)> {
     TOOLS.iter().filter_map(|e| match e.offer {
-        Offer::Base(make) | Offer::Always(make) | Offer::Listed(make) => Some((e.name, make())),
+        Offer::Always(make) => Some((e.name, make())),
         _ => None,
     })
 }
@@ -117,6 +110,13 @@ pub fn session_tools(ctx: &SessionCtx) -> Vec<ToolRef> {
             _ => None,
         })
         .collect()
+}
+
+/// Put a run's tools (the agent's own, the MCP hub, the session's) in
+/// entry order: the order of the model's tools block. A tool not in
+/// [`TOOLS`] keeps its place after them.
+pub fn order_block(tools: &mut ToolSet) {
+    tools.sort_by_key(|name| TOOLS.iter().position(|e| e.name == name).unwrap_or(TOOLS.len()));
 }
 
 #[cfg(test)]
@@ -146,15 +146,27 @@ mod tests {
         assert_eq!(names.len(), unique.len(), "a tool is listed twice");
     }
 
+    /// Fixed-text tools first, then the ones whose description varies per
+    /// user or workspace, least varying first: two users' tools blocks match
+    /// up to `mcp` (and through it when their MCP servers match).
     #[test]
-    fn every_lead_gets_script_after_the_other_base_tools() {
-        assert_eq!(base_tools().collect::<Vec<_>>(), ["skill", "schedule", "script"]);
+    fn tools_with_per_user_text_come_last() {
+        let names: Vec<&str> = TOOLS.iter().map(|e| e.name).collect();
+        assert_eq!(
+            names,
+            ["schedule", "script", "memory", "patch", "read", "shell", "web_fetch", "web_search", "ask_human", "team", "plan", "update_goal", "preview", "mcp", "skill"]
+        );
+        assert_eq!(own_tool_names(), ["schedule", "script", "memory", "patch", "read", "shell", "web_fetch", "web_search", "skill"]);
     }
 
-    /// Every built-in tool is always on, in the order agent files used to
-    /// list them, so the cached tools block is the one older releases sent.
     #[test]
-    fn the_agent_holds_every_built_in_tool_in_a_fixed_order() {
-        assert_eq!(own_tool_names(), ["skill", "schedule", "script", "memory", "patch", "read", "shell", "web_fetch", "web_search"]);
+    fn a_runs_tools_follow_entry_order() {
+        let mut set = ToolSet::new();
+        for (_, t) in agent_tools() {
+            set.add(t);
+        }
+        set.add(Arc::new(crate::tools::preview::PreviewTool));
+        order_block(&mut set);
+        assert_eq!(set.names(), ["schedule", "script", "memory", "patch", "read", "shell", "web_fetch", "web_search", "preview", "skill"]);
     }
 }

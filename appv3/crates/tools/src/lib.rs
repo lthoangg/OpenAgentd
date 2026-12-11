@@ -207,6 +207,10 @@ impl ToolSet {
         self.map.remove(name);
         self.order.retain(|n| n != name);
     }
+    /// Reorder the definitions list by `key` of each name (stable).
+    pub fn sort_by_key<K: Ord>(&mut self, mut key: impl FnMut(&str) -> K) {
+        self.order.sort_by_key(|n| key(n));
+    }
 }
 
 pub const TOOL_TIMEOUT_SECONDS: u64 = 300;

@@ -8,11 +8,25 @@ use std::sync::OnceLock;
 /// Drops server auth, provider keys and other saved values from a command's
 /// environment, and marks the command as the agent's.
 pub(crate) fn scrubbed_env(cmd: &mut tokio::process::Command) {
+    scrub(cmd);
+    // Whoever embeds this tool, its commands are the agent's.
+    cmd.env(appv3_core::auth::AGENT_MARKER_ENV, "1");
+}
+
+/// Drops server auth, provider keys and other saved values from a command's
+/// environment. For helper processes the server starts on its own (package
+/// installs), which are not the agent's commands.
+pub(crate) fn scrub(cmd: &mut tokio::process::Command) {
     for k in appv3_core::env::child_env_blocklist() {
         cmd.env_remove(k);
     }
-    // Whoever embeds this tool, its commands are the agent's.
-    cmd.env(appv3_core::auth::AGENT_MARKER_ENV, "1");
+}
+
+/// `vars` without the values a child process must not inherit, for a process
+/// that starts from an explicit environment (language servers).
+pub(crate) fn without_server_secrets(vars: impl IntoIterator<Item = (String, String)>, blocked: &[String]) -> Vec<(String, String)> {
+    // Windows variable names are case-insensitive.
+    vars.into_iter().filter(|(k, _)| !blocked.iter().any(|b| b.eq_ignore_ascii_case(k))).collect()
 }
 
 /// `PATH` for the commands the agent runs, when it needs a change: `path`
@@ -47,8 +61,25 @@ pub(crate) fn command_path() -> Option<&'static OsStr> {
 
 #[cfg(test)]
 mod tests {
-    use super::path_with_cli;
+    use super::{path_with_cli, scrub, without_server_secrets};
     use std::path::Path;
+
+    #[test]
+    fn language_servers_keep_the_users_environment_but_not_the_servers_secrets() {
+        let vars = ["HOME", "GOPATH", "OPENAGENTD_DATA_DIR", "PROVIDER_KEY"].map(|k| (k.to_string(), "v".to_string()));
+        let blocked = ["OPENAGENTD_DATA_DIR".to_string(), "PROVIDER_KEY".to_string()];
+        let kept: Vec<String> = without_server_secrets(vars, &blocked).into_iter().map(|(k, _)| k).collect();
+        assert_eq!(kept, ["HOME", "GOPATH"]);
+    }
+
+    #[test]
+    fn a_helper_process_does_not_inherit_the_servers_saved_secrets() {
+        appv3_core::env::mark_server_set("OAD_TEST_SAVED_SECRET");
+        let mut cmd = tokio::process::Command::new("true");
+        scrub(&mut cmd);
+        let removed = cmd.as_std().get_envs().any(|(k, v)| k == "OAD_TEST_SAVED_SECRET" && v.is_none());
+        assert!(removed, "the saved secret is still inherited");
+    }
 
     #[test]
     fn commands_reach_the_running_agentd_when_path_has_none() {

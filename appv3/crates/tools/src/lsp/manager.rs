@@ -657,7 +657,7 @@ impl LspManager {
             existing.stop().await;
             self.pop_client_if(&key, &existing);
         }
-        let mut env: Vec<(String, String)> = std::env::vars().filter(|(k, _)| k != "PATH").collect();
+        let mut env = crate::shell_env::without_server_secrets(std::env::vars().filter(|(k, _)| k != "PATH"), &appv3_core::env::child_env_blocklist());
         env.push(("PATH".into(), get_user_path(false).await));
         let client = Arc::new(LspClient::new(cmd.clone(), workspace_root.to_path_buf(), build_init_options(lang_id, workspace_root), Some(env)));
         match tokio::time::timeout(CLIENT_START_TIMEOUT, client.start()).await {

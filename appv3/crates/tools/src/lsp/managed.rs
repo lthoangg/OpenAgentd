@@ -611,6 +611,7 @@ impl ManagedLspTools {
             .stdin(std::process::Stdio::null())
             .env("BUN_INSTALL_CACHE_DIR", self.root().join("bun-cache"))
             .kill_on_drop(true);
+        crate::shell_env::scrub(&mut cmd);
         let child = cmd.spawn().map_err(|e| InstallError::io(e, &bun))?;
         let out = match tokio::time::timeout(Duration::from_secs(180), child.wait_with_output()).await {
             Ok(r) => r.map_err(|e| InstallError::Other(e.to_string()))?,

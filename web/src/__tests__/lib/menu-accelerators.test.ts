@@ -46,6 +46,7 @@ const MENU_SHORTCUTS: Record<string, AppShortcutName> = {
   open_workspace: 'openWorkspace',
   quick_open: 'quickOpen',
   command_palette: 'commandPalette',
+  keyboard_shortcuts: 'shortcutsHelp',
   switch_workspace: 'switchWorkspace',
   workspace_sessions: 'workspaceSessions',
   new_tab: 'newTab',

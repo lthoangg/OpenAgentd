@@ -265,6 +265,24 @@ describe('useDesktopCommands', () => {
     }
   })
 
+  it('dispatches the keyboard shortcuts sheet key for Help, Keyboard Shortcuts', async () => {
+    const events: KeyboardEvent[] = []
+    const onKeyDown = (event: KeyboardEvent) => events.push(event)
+    window.addEventListener('keydown', onKeyDown)
+    try {
+      await renderBridge()
+
+      listener?.({ payload: 'keyboard_shortcuts' })
+
+      expect(events).toHaveLength(1)
+      expect(events[0].key).toBe('/')
+      expect(events[0].ctrlKey).toBe(true)
+      expect(events[0].shiftKey).toBe(false)
+    } finally {
+      window.removeEventListener('keydown', onKeyDown)
+    }
+  })
+
   it('deduplicates repeated native emits for the same command but allows a different command immediately', async () => {
     const originalNow = Date.now
     const times = [1_000, 1_100, 1_200]

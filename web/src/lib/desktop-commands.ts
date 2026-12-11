@@ -135,6 +135,9 @@ function runDesktopCommand(command: unknown, router: AnyRouter): void {
     case 'command_palette':
       dispatchAppShortcut(APP_SHORTCUTS.commandPalette, getPlatform().os)
       break
+    case 'keyboard_shortcuts':
+      dispatchAppShortcut(APP_SHORTCUTS.shortcutsHelp, getPlatform().os)
+      break
     case 'switch_workspace':
       dispatchAppShortcut(APP_SHORTCUTS.switchWorkspace, getPlatform().os)
       break

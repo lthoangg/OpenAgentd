@@ -27,6 +27,11 @@ as a message that starts the lead's next turn.
   there), opens with a **Forked from <lead> · N messages** divider over its
   own task, a composer and a **Started by <lead>** strip, and the strip opens
   the lead again.
+- `team(mode="read_only")` starts a fresh agent (no fork divider) on the
+  read-only model from Settings (the lead's when unset). Its requests have no
+  `patch` or `memory` tool but keep `shell`, and its sidebar row says
+  "read-only". With `fork: true` too it still starts fresh, and the lead's
+  tool result says the fork was ignored.
 - A session the subagent engine saved (a `team` call with the old `task`
   argument and text result, then a `from_agent` report) still opens with its
   report and a composer, and no error screen. Its history is rewritten in
@@ -37,6 +42,9 @@ as a message that starts the lead's next turn.
 - **Both widths:** the user asks the agent; the transcript shows the
   delegation rows and the reports. The stub makes the call from a prompt with
   `drive:team {…}`; a worktree is `drive:team {"worktree": …, "message": …}`.
+  A read-only agent is `drive:team {"mode": "read_only", "message": …}`; set
+  the read-only model to `anthropic:stub` first and its request goes out
+  over the Messages protocol, which tells it apart in `model-requests.jsonl`.
 
 ## Driving it with Playwright
 

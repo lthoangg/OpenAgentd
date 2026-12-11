@@ -8,6 +8,13 @@ and thinking level, and can see what tools it has.
 - Settings → Models & keys → **Default model**: one picker for provider and model
   (grouped by provider), and the chosen model's thinking levels. Each pick is
   saved at once to `settings.yaml` (`agent.model`, `agent.thinking_level`).
+- Below it, **Read-only agents**: the same picker, empty ("Same as default
+  model") until picked, and its own thinking levels
+  ("Read-only agents thinking level"). Saved to `agent.read_only_model` and
+  `agent.read_only_thinking_level`; clearing the model clears both.
+- First run: after the setup card connects a model, the new-session screen
+  shows **Model for read-only agents** with Skip (Done once one is picked).
+  It is not shown again after Skip, Done or a reload.
 - Settings → **Tools**: the built-in tools by group, read-only. Each row is a
   button that opens to the rest of the description the model gets and a
   "<tool> parameters" list (name, type, required, description).
@@ -22,6 +29,8 @@ and thinking level, and can see what tools it has.
 
 - The model picker is the first combobox on the Models page; type a provider
   id to list its models, then click an option.
+- The read-only picker is the combobox "Read-only agents model". Its option
+  list covers the row below it: click the option before anything under it.
 - Thinking level: radiogroup "Thinking level" (only for a model with levels;
   `anthropic:stub` has low, medium and high in the drive registry).
 - Check the save with `GET /api/agent/settings` and in

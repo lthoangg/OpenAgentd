@@ -21,10 +21,17 @@
 //!
 //! An inherited entry never carries `transport`: that says how to reach a
 //! hosted provider, not this server.
+//!
+//! The context limit the server itself reports in its model list wins over
+//! the inherited one (a server is often started with less context than the
+//! model supports): [`remember_reported_limits`] keeps it from the list the
+//! app fetches, and [`reported_overlay`] puts it in the registry as the
+//! model's own entry, under the user overlay.
 
-use super::{deep_merge, provider_id_aliases, Registry};
-use serde_json::Value;
+use super::{deep_merge, pos_int, provider_id_aliases, Registry};
+use serde_json::{json, Map, Value};
 use std::collections::{HashMap, HashSet};
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 /// The provider whose models take metadata from a matching entry.
@@ -166,11 +173,52 @@ pub(super) fn cached_match(reg: &Arc<Registry>, served: &str) -> Option<String> 
     found
 }
 
+/// The context limit each model of an OpenAI-compatible `/models` answer
+/// reports, by served id: `max_model_len` (vLLM, SGLang), else `meta.n_ctx`
+/// (llama.cpp: the context it was started with). llama.cpp's
+/// `meta.n_ctx_train` and top-level `context_length` can be the trained
+/// maximum rather than what the server allocated, so they are not read.
+/// Ollama and LM Studio report none in this list.
+pub(super) fn reported_context_lengths(list: &Value) -> Map<String, Value> {
+    let items = list.get("data").and_then(|d| d.as_array()).into_iter().flatten();
+    items
+        .filter_map(|m| {
+            let id = m.get("id")?.as_str()?;
+            let n = pos_int(m.get("max_model_len")).or_else(|| pos_int(m.get("meta").and_then(|x| x.get("n_ctx"))))?;
+            Some((id.to_string(), json!(n)))
+        })
+        .collect()
+}
+
+fn reported_path() -> PathBuf {
+    appv3_core::settings().cache_dir.join("self-hosted-models.json")
+}
+
+/// Keep the limits a fresh model list reports (replacing the last list's).
+pub(super) fn remember_reported_limits(list: &Value) {
+    let path = reported_path();
+    if let Some(parent) = path.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    if let Err(e) = std::fs::write(&path, Value::Object(reported_context_lengths(list)).to_string()) {
+        tracing::warn!("failed to keep the self-hosted model limits ({e})");
+    }
+}
+
+/// The kept limits as registry entries (`local:<id>: {limits: …}`).
+pub(super) fn reported_overlay() -> Registry {
+    let kept: Map<String, Value> = std::fs::read_to_string(reported_path()).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
+    overlay_of(&kept)
+}
+
+fn overlay_of(kept: &Map<String, Value>) -> Registry {
+    kept.iter().filter_map(|(id, n)| Some((format!("{PROVIDER}:{}", id.to_lowercase()), json!({"limits": {"context_length": pos_int(Some(n))?}})))).collect()
+}
+
 #[cfg(test)]
 mod tests {
-    use super::super::{build_registry, build_registry_parts};
+    use super::super::{build_registry, build_registry_parts, build_registry_with};
     use super::*;
-    use serde_json::json;
 
     #[test]
     fn normalize_drops_org_tags_and_serving_suffixes() {
@@ -271,5 +319,34 @@ mod tests {
         assert_eq!(off.get("cost"), None);
         let adjusted = entry(&reg, "local:qwen4-35b-a3b", || best_match(&reg, None, "qwen4-35b-a3b")).unwrap();
         assert_eq!((adjusted["limits"]["context_length"].clone(), adjusted["cost"]["input"].clone()), (json!(32768), json!(1.0)));
+    }
+
+    #[test]
+    fn the_model_list_reports_context_as_vllm_sglang_and_llama_cpp_do() {
+        let list = json!({"object": "list", "data": [
+            {"id": "Qwen/Qwen4-35B-A3B-FP8", "max_model_len": 65536},
+            {"id": "model.gguf", "meta": {"n_ctx": 8192, "n_ctx_train": 262144}},
+            {"id": "trained-only", "context_length": 262144, "meta": {"n_ctx_train": 262144}},
+            {"id": "qwen4:35b-a3b"},
+            {"id": "zero", "max_model_len": 0},
+        ]});
+        let got = reported_context_lengths(&list);
+        assert_eq!(Value::Object(got), json!({"Qwen/Qwen4-35B-A3B-FP8": 65536, "model.gguf": 8192}));
+    }
+
+    #[test]
+    fn the_servers_context_beats_the_match_and_the_users_beats_both() {
+        let md = models_dev(&[("alibaba", "qwen4-35b-a3b", qwen(1.0))]);
+        let served = overlay_of(&reported_context_lengths(&json!({"data": [
+            {"id": "Qwen/Qwen4-35B-A3B-FP8", "max_model_len": 65536},
+            {"id": "qwen4-35b-a3b", "max_model_len": 65536},
+        ]})));
+        let user: Registry = serde_json::from_value(json!({"local:qwen4-35b-a3b": {"limits": {"context_length": 32768}}})).unwrap();
+        let reg = build_registry_with(Some(&md), &served, &user);
+        let fp8 = entry(&reg, "local:qwen/qwen4-35b-a3b-fp8", || best_match(&reg, None, "qwen/qwen4-35b-a3b-fp8")).unwrap();
+        assert_eq!((fp8["limits"]["context_length"].clone(), fp8["limits"]["max_completion_tokens"].clone()), (json!(65536), json!(100)));
+        assert_eq!(fp8["cost"]["input"], 1.0, "the rest still comes from the match");
+        let pinned = entry(&reg, "local:qwen4-35b-a3b", || best_match(&reg, None, "qwen4-35b-a3b")).unwrap();
+        assert_eq!(pinned["limits"]["context_length"], 32768);
     }
 }

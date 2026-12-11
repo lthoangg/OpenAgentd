@@ -256,10 +256,13 @@ fn ids_from_data(v: &Value, key: &str) -> Vec<String> {
     out
 }
 
-async fn openai_compatible_models(base_url: &str, token: &str) -> anyhow::Result<Vec<String>> {
+async fn openai_compatible_list(base_url: &str, token: &str) -> anyhow::Result<Value> {
     let headers = if token.is_empty() { vec![] } else { vec![("Authorization", format!("Bearer {token}"))] };
-    let v = get_json(&format!("{}/models", base_url.trim_end_matches('/')), &headers).await?;
-    Ok(ids_from_data(&v, "data"))
+    get_json(&format!("{}/models", base_url.trim_end_matches('/')), &headers).await
+}
+
+async fn openai_compatible_models(base_url: &str, token: &str) -> anyhow::Result<Vec<String>> {
+    Ok(ids_from_data(&openai_compatible_list(base_url, token).await?, "data"))
 }
 
 /// `discover_provider_models(entry, overrides=...)` — `[]` on failure.
@@ -311,7 +314,13 @@ async fn try_discover_provider_models(entry: &Value, overrides: &HashMap<String,
             if key.is_empty() {
                 key = spec.default_api_key.to_string();
             }
-            let models = openai_compatible_models(&base, &key).await?;
+            let list = openai_compatible_list(&base, &key).await?;
+            // A self-hosted server's list says how much context each model
+            // was started with.
+            if id == "local" {
+                appv3_providers::registry::remember_self_hosted_models(&list);
+            }
+            let models = ids_from_data(&list, "data");
             return Ok(filter_opencode_models_for_access(id, &models, !key.is_empty()));
         }
         match id {

@@ -426,10 +426,11 @@ impl CompletionsHandler {
                 Some(l) if !l.is_empty() => {
                     let off = matches!(l, "none" | "off");
                     body.insert("reasoning_effort".into(), json!(if off { "none" } else { l }));
-                    // Self-hosted servers (vLLM, SGLang, llama.cpp) switch Qwen-style
-                    // templates here; servers without the field ignore it.
+                    // Self-hosted servers (vLLM, SGLang, llama.cpp) pass these to the chat
+                    // template; templates and servers that don't use them ignore them.
                     if self.dialect == CompletionsDialect::Legacy {
-                        body.insert("chat_template_kwargs".into(), json!({"enable_thinking": !off}));
+                        let kwargs = if off { json!({"enable_thinking": false}) } else { json!({"enable_thinking": true, "reasoning_effort": l}) };
+                        body.insert("chat_template_kwargs".into(), kwargs);
                     }
                 }
                 _ => {}

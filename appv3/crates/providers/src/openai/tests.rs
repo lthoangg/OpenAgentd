@@ -92,7 +92,8 @@ fn self_hosted_thinking_level_sets_the_template_switch() {
     assert_eq!((&off["reasoning_effort"], &off["chat_template_kwargs"]), (&json!("none"), &json!({"enable_thinking": false})));
     assert_eq!(body(CompletionsDialect::Legacy, Some("off"))["chat_template_kwargs"], json!({"enable_thinking": false}));
     let on = body(CompletionsDialect::Legacy, Some("high"));
-    assert_eq!((&on["reasoning_effort"], &on["chat_template_kwargs"]), (&json!("high"), &json!({"enable_thinking": true})));
+    assert_eq!((&on["reasoning_effort"], &on["chat_template_kwargs"]), (&json!("high"), &json!({"enable_thinking": true, "reasoning_effort": "high"})));
+    assert_eq!(body(CompletionsDialect::Legacy, Some("xhigh"))["chat_template_kwargs"], json!({"enable_thinking": true, "reasoning_effort": "xhigh"}));
     let unset = body(CompletionsDialect::Legacy, None);
     assert!(unset.get("chat_template_kwargs").is_none() && unset.get("reasoning_effort").is_none());
     assert!(body(CompletionsDialect::OpenAi, Some("none")).get("chat_template_kwargs").is_none());

@@ -133,6 +133,9 @@ impl appv3_core::machine::Machine for ServerProcessMachine {
     }
 }
 
+/// How long a server has to exit after the stop signal before it is killed.
+const TERMINATE_GRACE: Duration = if cfg!(test) { Duration::from_millis(200) } else { Duration::from_secs(3) };
+
 pub struct LspClient {
     pub command: Vec<String>,
     pub workspace_root: PathBuf,
@@ -374,7 +377,10 @@ impl LspClient {
             if let Some(mut child) = child {
                 if matches!(child.try_wait(), Ok(None)) {
                     terminate(&child);
-                    let _ = child.wait().await;
+                    // A server that ignores the signal is killed, not waited on.
+                    if tokio::time::timeout(TERMINATE_GRACE, child.wait()).await.is_err() {
+                        let _ = child.kill().await;
+                    }
                 }
             }
             *self.stdin.lock().await = None;
@@ -418,40 +424,55 @@ pub fn py_list_repr(items: &[String]) -> String {
     format!("[{}]", items.iter().map(|s| crate::py_repr_str(s)).collect::<Vec<_>>().join(", "))
 }
 
+/// The most one message may carry. A header claiming more is a broken or
+/// hostile server, not a document: it is refused before any buffer is made.
+const MAX_FRAME_BYTES: usize = 64 * 1024 * 1024;
+
+/// The next message body, or `None` at the end of the stream.
+async fn read_frame<R: tokio::io::AsyncBufRead + Unpin>(reader: &mut R) -> Result<Option<Vec<u8>>, String> {
+    loop {
+        let mut content_length: Option<usize> = None;
+        loop {
+            let mut line = Vec::new();
+            let n = reader.read_until(b'\n', &mut line).await.map_err(|e| e.to_string())?;
+            if n == 0 {
+                return Ok(None);
+            }
+            let s = String::from_utf8_lossy(&line);
+            let s = s.trim();
+            if s.is_empty() {
+                break;
+            }
+            if let Some((k, v)) = s.split_once(':') {
+                if k.trim().to_lowercase() == "content-length" {
+                    content_length = Some(v.trim().parse::<usize>().map_err(|_| format!("invalid literal for int() with base 10: {}", crate::py_repr_str(v.trim())))?);
+                }
+            }
+        }
+        let Some(len) = content_length else { continue };
+        if len > MAX_FRAME_BYTES {
+            return Err(format!("message too long ({len} bytes)"));
+        }
+        let mut body = vec![0u8; len];
+        if reader.read_exact(&mut body).await.is_err() {
+            tracing::debug!("LspClient stdout EOF or incomplete read");
+            return Ok(None);
+        }
+        if body.is_empty() {
+            return Ok(None);
+        }
+        return Ok(Some(body));
+    }
+}
+
 async fn read_loop(stdout: ChildStdout, inner: Arc<Mutex<Inner>>) {
     let mut reader = BufReader::new(stdout);
     let res: Result<(), String> = async {
-        loop {
-            let mut content_length: Option<usize> = None;
-            loop {
-                let mut line = Vec::new();
-                let n = reader.read_until(b'\n', &mut line).await.map_err(|e| e.to_string())?;
-                if n == 0 {
-                    return Ok(());
-                }
-                let s = String::from_utf8_lossy(&line);
-                let s = s.trim();
-                if s.is_empty() {
-                    break;
-                }
-                if let Some((k, v)) = s.split_once(':') {
-                    if k.trim().to_lowercase() == "content-length" {
-                        content_length = Some(v.trim().parse::<usize>().map_err(|_| format!("invalid literal for int() with base 10: {}", crate::py_repr_str(v.trim())))?);
-                    }
-                }
-            }
-            let Some(len) = content_length else { continue };
-            let mut body = vec![0u8; len];
-            if reader.read_exact(&mut body).await.is_err() {
-                tracing::debug!("LspClient stdout EOF or incomplete read");
-                return Ok(());
-            }
-            if body.is_empty() {
-                return Ok(());
-            }
+        while let Some(body) = read_frame(&mut reader).await? {
             let message: Value = serde_json::from_slice(&body).map_err(|e| e.to_string())?;
             handle_message(&inner, message)?;
         }
+        Ok(())
     }
     .await;
     if let Err(e) = res {
@@ -535,6 +556,35 @@ mod process_tests {
     fn a_client_never_starts_a_second_server() {
         assert_eq!(ServerProcessMachine::step(&ServerProcess::Running, &ProcessEvent::Start), None);
         assert_eq!(ServerProcessMachine::step(&ServerProcess::Exited, &ProcessEvent::Start), None);
+    }
+
+    /// A server that ignores the polite stop must not hold `stop` for ever.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn stop_kills_a_server_that_ignores_the_stop_signal() {
+        let client = LspClient::new(vec!["sh".into()], std::env::temp_dir(), None, None);
+        let child = tokio::process::Command::new("sh").args(["-c", "trap '' TERM; exec sleep 30"]).spawn().unwrap();
+        *client.child.lock().unwrap() = Some(child);
+        // Let the shell install its trap before the signal comes.
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        tokio::time::timeout(Duration::from_secs(5), client.stop()).await.expect("stop returned");
+        assert!(client.child.lock().unwrap().is_none());
+    }
+
+    #[tokio::test]
+    async fn a_frame_longer_than_the_cap_is_refused_before_it_is_read() {
+        let wire = format!("Content-Length: {}\r\n\r\n", MAX_FRAME_BYTES + 1);
+        let mut reader = BufReader::new(wire.as_bytes());
+        let err = read_frame(&mut reader).await.unwrap_err();
+        assert!(err.contains("too long"), "{err}");
+    }
+
+    #[tokio::test]
+    async fn a_frame_is_read_whole_and_the_end_of_input_is_not_an_error() {
+        let wire = b"Content-Type: x\r\nContent-Length: 2\r\n\r\n{}";
+        let mut reader = BufReader::new(&wire[..]);
+        assert_eq!(read_frame(&mut reader).await.unwrap(), Some(b"{}".to_vec()));
+        assert_eq!(read_frame(&mut reader).await.unwrap(), None);
     }
 
     #[cfg(unix)]

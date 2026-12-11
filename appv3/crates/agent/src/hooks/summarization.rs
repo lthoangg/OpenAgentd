@@ -10,9 +10,9 @@ use appv3_providers::{registry::get_model_limits, usage::usage_to_dict, ChatMess
 use async_trait::async_trait;
 use serde_json::{json, Map, Value};
 use std::collections::{HashMap, HashSet};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, SystemTime};
+use std::time::Duration;
 
 use super::otel::{set_usage_span_attributes, WORKSPACE_ATTR};
 use appv3_core::otel::{self, Span, SpanKind};
@@ -192,62 +192,6 @@ fn summary_max_tokens(cap: i64, context_window: Option<i64>, prompt_tokens: i64)
     Some((window - prompt_tokens - margin).clamp(MIN_SUMMARY_TOKENS.min(cap), cap))
 }
 
-pub fn prompt_token_threshold_for_model(model_id: Option<&str>) -> i64 {
-    let l = get_model_limits(model_id);
-    let known: Vec<i64> = [l.context_length, l.max_input_tokens].into_iter().flatten().collect();
-    match known.iter().min() {
-        Some(m) => (*m as f64 * CONTEXT_RATIO) as i64,
-        None => DEFAULT_PROMPT_TOKEN_THRESHOLD,
-    }
-}
-
-pub fn resolve_prompt_token_threshold(model_id: Option<&str>, custom: Option<i64>) -> i64 {
-    let auto = prompt_token_threshold_for_model(model_id);
-    match custom {
-        Some(c) if c < auto => c,
-        _ => auto,
-    }
-}
-
-/// Source of the user's `summarization.prompt_token_threshold` override.
-pub type CustomThreshold = Arc<dyn Fn() -> Option<i64> + Send + Sync>;
-
-fn custom_threshold_from_settings() -> Option<i64> {
-    cached_custom_threshold(&appv3_core::settings::settings().runtime_settings_path())
-}
-
-/// Files modified this recently are always re-read: on filesystems with
-/// coarse mtimes a second save in the same tick keeps the same stamp.
-const RACY_WINDOW: Duration = Duration::from_secs(2);
-
-struct CachedThreshold {
-    path: PathBuf,
-    /// `(mtime, len)` of `settings.yaml`, `None` when it could not be stat'ed.
-    stamp: Option<(SystemTime, u64)>,
-    value: Option<i64>,
-}
-
-static CUSTOM_THRESHOLD_CACHE: Mutex<Option<CachedThreshold>> = Mutex::new(None);
-
-fn file_stamp(path: &Path) -> Option<(SystemTime, u64)> {
-    let meta = std::fs::metadata(path).ok()?;
-    Some((meta.modified().ok()?, meta.len()))
-}
-
-/// `summarization.prompt_token_threshold` from `path`, re-parsed only when the
-/// file's mtime or size changes (a stat is ~1µs; a parse is ~1ms).
-fn cached_custom_threshold(path: &Path) -> Option<i64> {
-    let stamp = file_stamp(path);
-    let racy = stamp.is_some_and(|(mtime, _)| SystemTime::now().duration_since(mtime).map_or(true, |age| age < RACY_WINDOW));
-    let mut cache = CUSTOM_THRESHOLD_CACHE.lock().unwrap_or_else(|e| e.into_inner());
-    if let Some(hit) = cache.as_ref().filter(|c| !racy && c.path == path && c.stamp == stamp) {
-        return hit.value;
-    }
-    let value = appv3_core::runtime_settings::load_runtime_settings_from(path).ok().and_then(|s| s.summarization.prompt_token_threshold);
-    *cache = Some(CachedThreshold { path: path.to_path_buf(), stamp, value });
-    value
-}
-
 /// Called with `(session_id, summary)` after each successful compaction of a
 /// session, and the newest message the user wrote that it covered (`None`
 /// when it covered none); see [`crate::hooks::title::build_summary_retitle`].
@@ -321,7 +265,14 @@ pub struct SummarizationHook {
     keep_brief: bool,
     /// The session's guard, held while a summary runs.
     guard: Option<Arc<CompactionGuard>>,
+    /// When the last automatic summary failed: no new one is tried for
+    /// [`RETRY_AFTER_FAILURE`], since the history is still as long.
+    failed_at: Mutex<Option<std::time::Instant>>,
 }
+
+/// After a summary fails, automatic compaction waits this long. `/compact`
+/// and idle compaction are the user's or the timer's own request and still run.
+const RETRY_AFTER_FAILURE: Duration = Duration::from_secs(120);
 
 /// `build_summarization_hook`.
 pub fn build_summarization_hook(provider: Arc<dyn LlmProvider>, mode: &str, model_id: Option<&str>, support_interrupt: bool) -> Option<SummarizationHook> {
@@ -352,6 +303,7 @@ pub fn build_summarization_hook(provider: Arc<dyn LlmProvider>, mode: &str, mode
         on_summary: None,
         keep_brief: false,
         guard: None,
+        failed_at: Mutex::new(None),
     })
 }
 
@@ -724,6 +676,12 @@ impl SummarizationHook {
         Ok((text, last_usage))
     }
 
+    fn note_failure(&self, forced: bool) {
+        if !forced {
+            *self.failed_at.lock().unwrap() = Some(std::time::Instant::now());
+        }
+    }
+
     fn emit_end(&self, ctx: &RunContext, summary: &str, error: bool, forced: bool) {
         if let Some(sid) = &ctx.session_id {
             let mut meta = json!({});
@@ -839,6 +797,7 @@ impl SummarizationHook {
                 tracing::error!("summarization_llm_failed session_id={:?} error={}", ctx.session_id, e.message);
                 span.set_attr("error.type", e.name.as_str());
                 span.set_error();
+                self.note_failure(forced);
                 self.emit_end(ctx, "", true, forced);
                 return (false, false);
             }
@@ -847,6 +806,7 @@ impl SummarizationHook {
             tracing::warn!("summarization_skipped_empty_response session_id={:?} agent={}", ctx.session_id, ctx.agent_name);
             span.set_attr("summarization.skipped", "empty_llm_response");
             span.set_ok();
+            self.note_failure(forced);
             self.emit_end(ctx, "", true, forced);
             return (false, false);
         }
@@ -942,6 +902,7 @@ impl SummarizationHook {
                 f(sid, &text, latest.text());
             }
         }
+        *self.failed_at.lock().unwrap() = None;
         tracing::info!("summarization_complete session_id={:?} summarised={}", ctx.session_id, to_summarise.len());
         (true, false)
     }
@@ -960,6 +921,9 @@ impl Hook for SummarizationHook {
             return None;
         }
         if state.usage.last_prompt_tokens < threshold && !force {
+            return None;
+        }
+        if !force && self.failed_at.lock().unwrap().is_some_and(|at| at.elapsed() < RETRY_AFTER_FAILURE) {
             return None;
         }
         if self.min_since_last > 0 && !force {
@@ -984,6 +948,9 @@ impl Hook for SummarizationHook {
         self.summarise(ctx, state, system_prompt).await
     }
 }
+
+pub mod threshold;
+use threshold::{custom_threshold_from_settings, resolve_prompt_token_threshold, CustomThreshold};
 
 #[cfg(test)]
 mod tests;

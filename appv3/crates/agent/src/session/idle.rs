@@ -3,7 +3,7 @@
 //! runs when the session stayed idle and its context grew large enough.
 
 use super::{AgentSession, SessionStatus, TurnOptions, TurnOrigin};
-use crate::hooks::summarization::resolve_prompt_token_threshold;
+use crate::hooks::summarization::threshold::resolve_prompt_token_threshold;
 use crate::idle_compaction::{idle_prompt_tokens, resumed_delay, should_compact};
 use crate::stream_store::store;
 use appv3_db as db;

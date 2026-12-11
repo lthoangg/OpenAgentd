@@ -8,7 +8,7 @@ use crate::providers::{self as prov, s};
 use crate::routes::library::discover_runtime_skills;
 use crate::util::*;
 use crate::AppState;
-use appv3_agent::hooks::summarization::resolve_prompt_token_threshold;
+use appv3_agent::hooks::summarization::threshold::resolve_prompt_token_threshold;
 use appv3_agent::loader;
 use appv3_core::runtime_settings as rs;
 use axum::response::Response;

@@ -1,3 +1,4 @@
+use super::threshold::cached_custom_threshold;
 use super::*;
 use appv3_providers::mock::MockProvider;
 
@@ -55,6 +56,7 @@ fn hook_with(provider: Arc<MockProvider>, keep_last: usize) -> SummarizationHook
         on_summary: None,
         keep_brief: false,
         guard: None,
+        failed_at: Mutex::new(None),
     }
 }
 
@@ -773,4 +775,21 @@ async fn on_summary_runs_only_after_a_successful_summary() {
     let mut state = AgentState::new(history(), String::new());
     assert!(!hook.summarise(&ctx, &mut state, "sys").await);
     assert_eq!(seen.lock().unwrap().len(), 1);
+}
+
+/// A summary the model gave nothing for is not asked for again on every
+/// model step of the turn, each one a full request of the whole history.
+#[tokio::test]
+async fn a_failed_compaction_is_not_retried_on_the_next_model_step() {
+    let provider = Arc::new(MockProvider::new(vec![MockProvider::text(""), MockProvider::text("Summary.")]));
+    let hook = hook_with(provider.clone(), 1);
+    let mut state =
+        AgentState::new(vec![ChatMessage::user("Fix it."), ChatMessage::assistant("Fixed."), ChatMessage::user("More."), ChatMessage::assistant("Done.")], String::new());
+    state.usage.last_prompt_tokens = 100;
+    let req = ModelRequest { messages: vec![], system_prompt: String::new() };
+    for _ in 0..3 {
+        hook.before_model(&ctx(), &mut state, &req).await;
+        assert!(!hook.before_model_call(&ctx(), &mut state, "sys").await);
+    }
+    assert_eq!(provider.calls.lock().unwrap().len(), 1, "the summary was asked for again after it failed");
 }

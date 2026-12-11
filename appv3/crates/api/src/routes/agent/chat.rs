@@ -559,7 +559,7 @@ fn serialize_agent(agent: &appv3_agent::Agent, workspace: Option<&str>, custom: 
         "model": agent.model_id,
         // v3 only: lets the UI name the agent's level when the session sets none.
         "thinking_level": agent.thinking_level,
-        "summary_trigger_tokens": appv3_agent::hooks::summarization::resolve_prompt_token_threshold(agent.model_id.as_deref(), custom),
+        "summary_trigger_tokens": appv3_agent::hooks::summarization::threshold::resolve_prompt_token_threshold(agent.model_id.as_deref(), custom),
         "tools": tools.into_iter().map(|(n, d)| json!({"name": n, "description": d})).collect::<Vec<_>>(),
         "mcp_servers": agent.mcp_servers,
         "capabilities": appv3_providers::registry::capabilities_dict(agent.model_id.as_deref()),

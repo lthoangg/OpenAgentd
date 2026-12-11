@@ -13,15 +13,17 @@ What a newcomer sees after connecting a model, and how to see it again.
 - Then a **You're set** card: tips for search, `@`, `/`, plans, choosing a
   workspace and what runs unasked (it names the preset in use), the
   optional **Model for read-only agents**, and Done.
-- Done closes it for good. **Getting started** (palette, and Help in the
-  desktop app) offers it again on a new session, without the question.
+- Done closes it for good. **Getting started** offers both again on a new
+  session: the question, now with the preset in force marked and a change
+  saved, then the tips.
 - On a touch screen the tips name no keys and point at the + menu.
 
 ## How to get to it (user POV)
 
 - **First run:** connect a model on the new session.
+- **Any width:** Settings → About → Getting started → Show again.
 - **Desktop:** ⌘K, "Getting started"; in the desktop app, Help → Getting
-  Started. A phone has no palette key, so only first run shows it there.
+  Started.
 
 ## Driving it with Playwright
 

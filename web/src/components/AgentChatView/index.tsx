@@ -333,6 +333,13 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
   const handleSelectDraftWorkspace = useCallback((path: string) => {
     startNewSession({ navigate, workspace: path, current: { sessionId, workspace }, replace: true })
   }, [navigate, sessionId, workspace])
+  // From outside the shell (a key, Settings → About): on a phone the Sessions
+  // screen covers the chat, so its draft changes nothing on screen; push a
+  // fresh one, as the screen's own New session does.
+  const handleNewSessionFromOutside = useCallback(() => {
+    if (phoneStack?.atSessions && workspace) startNewSession({ navigate, workspace })
+    else handleNewSession()
+  }, [handleNewSession, navigate, phoneStack?.atSessions, workspace])
 
   // ── Commands / shortcuts ───────────────────────────────────────────────────
 
@@ -398,7 +405,7 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
     quickOpenOpen,
     sessionIdState,
     workspacePanelOpen: workspacePanel !== null,
-    handleNewSession,
+    handleNewSession: handleNewSessionFromOutside,
     handleWorkspaceFiles,
     handleOpenGit: workspace && canOpenGit ? handleOpenGit : undefined,
     handleOpenHistory: workspace && canOpenGit ? handleOpenHistory : undefined,

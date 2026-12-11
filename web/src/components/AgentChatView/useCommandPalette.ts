@@ -8,7 +8,7 @@
  * hook avoids threading the same dozen callbacks through two separate
  * places in the shell.
  */
-import { useCallback, useMemo } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import type { Dispatch, SetStateAction } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
@@ -204,6 +204,11 @@ export function useCommandPalette({
     setWorkspacePanel((prev) => prev ?? 'files')
     if (line) useFileRevealStore.getState().reveal(file.path, line, endLine)
   }, [setFileViewer, setFileOpenKey, setWorkspacePanel])
+
+  useEffect(() => {
+    window.addEventListener(APP_EVENTS.newSession, handleNewSession)
+    return () => window.removeEventListener(APP_EVENTS.newSession, handleNewSession)
+  }, [handleNewSession])
 
   // The shell's shortcut map. Behind a dialog or overlay the dispatcher blocks
   // these (switchers aside), so none of them act on the app underneath.

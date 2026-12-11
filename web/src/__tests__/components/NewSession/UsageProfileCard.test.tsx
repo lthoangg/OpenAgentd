@@ -1,7 +1,8 @@
 /**
  * The first-run question: Writing software keeps Developer, Other work picks
  * Ask first, Skip writes nothing; the answer opens the getting-started card,
- * and a user who already set permissions is not asked.
+ * and a user who already set permissions is not asked. Asked again on
+ * request, it always shows, marks the current choice and saves a change.
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
@@ -35,7 +36,7 @@ beforeEach(() => {
   puts = []
   failPut = false
   current = settings()
-  useGettingStartedStore.setState({ offered: true, profile: true })
+  useGettingStartedStore.setState({ offered: true, profile: true, again: false })
   useToastStore.setState({ toasts: [] })
   globalThis.fetch = mock((...args: unknown[]) => {
     const init = args[1] as RequestInit | undefined
@@ -103,5 +104,46 @@ describe('UsageProfileCard', () => {
     current = settings({ presets: { ...settings().presets, developer: { rules: [{ tool: 'shell', action: 'ask' }], edited: true, problems: [] } } })
     renderWithQuery(<UsageProfileCard />)
     await waitFor(() => expect(useGettingStartedStore.getState().profile).toBe(false))
+  })
+
+  describe('asked again', () => {
+    beforeEach(() => useGettingStartedStore.setState({ offered: true, profile: true, again: true }))
+
+    it('shows even after permissions were changed, with the current choice marked', async () => {
+      current = settings({ preset: 'ask_first' })
+      renderWithQuery(<UsageProfileCard />)
+      expect((await screen.findByRole('button', { name: /^Other work/ })).getAttribute('aria-pressed')).toBe('true')
+      expect(screen.getByRole('button', { name: /^Writing software/ }).getAttribute('aria-pressed')).toBe('false')
+      expect(useGettingStartedStore.getState().profile).toBe(true)
+    })
+
+    it('marks nothing for a preset that is neither answer', async () => {
+      current = settings({ preset: 'restricted' })
+      renderWithQuery(<UsageProfileCard />)
+      expect((await screen.findByRole('button', { name: /^Other work/ })).getAttribute('aria-pressed')).toBe('false')
+      expect(screen.getByRole('button', { name: /^Writing software/ }).getAttribute('aria-pressed')).toBe('false')
+    })
+
+    it('saves Developer when the answer changes, and writes nothing when it does not', async () => {
+      current = settings({ preset: 'ask_first' })
+      renderWithQuery(<UsageProfileCard />)
+      await act(async () => { fireEvent.click(await screen.findByRole('button', { name: /^Writing software/ })) })
+      await waitFor(() => expect(useGettingStartedStore.getState().profile).toBe(false))
+      expect(puts).toEqual([{ preset: 'developer' }])
+
+      useGettingStartedStore.setState({ profile: true })
+      puts = []
+      await act(async () => { fireEvent.click(await screen.findByRole('button', { name: /^Writing software/ })) })
+      await waitFor(() => expect(useGettingStartedStore.getState().profile).toBe(false))
+      expect(puts).toEqual([])
+    })
+
+    it('writes nothing on Skip', async () => {
+      current = settings({ preset: 'ask_first' })
+      renderWithQuery(<UsageProfileCard />)
+      fireEvent.click(await screen.findByRole('button', { name: 'Skip' }))
+      expect(useGettingStartedStore.getState().profile).toBe(false)
+      expect(puts).toEqual([])
+    })
   })
 })

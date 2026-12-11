@@ -4,6 +4,7 @@
  * 1. Updates UI — the desktop and mobile shells expose the updater card.
  * 2. Version section — client and server versions, with a skew warning.
  * 3. Header version is the client's, falling back to the server's.
+ * 4. Getting started — Show again closes Settings and offers the intro on a new session.
  */
 
 import '@testing-library/jest-dom'
@@ -284,6 +285,32 @@ describe('AboutSettingsPage — community links', () => {
       expect(openedUrls).toEqual(['https://openagentd.dev'])
     } finally {
       window.open = originalOpen
+    }
+  })
+})
+
+// ── Getting started ───────────────────────────────────────────────────────
+
+describe('AboutSettingsPage — getting started', () => {
+  it('closes Settings and offers the question and tips again on a new session', async () => {
+    const { useGettingStartedStore } = await import('@/stores/useGettingStartedStore')
+    const { useSettingsStore } = await import('@/stores/useSettingsStore')
+    const { APP_EVENTS } = await import('@/lib/app-events')
+    useGettingStartedStore.getState().close()
+    useSettingsStore.setState({ open: true })
+    let newSessions = 0
+    const onNewSession = () => { newSessions += 1 }
+    window.addEventListener(APP_EVENTS.newSession, onNewSession)
+    try {
+      renderHub({ status: 'ok', version: '1.2.3' })
+      expect(screen.getByText('Getting started')).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Show again' }))
+      expect(useSettingsStore.getState().open).toBe(false)
+      expect(useGettingStartedStore.getState()).toMatchObject({ offered: true, profile: true, again: true })
+      expect(newSessions).toBe(1)
+    } finally {
+      window.removeEventListener(APP_EVENTS.newSession, onNewSession)
+      useGettingStartedStore.getState().close()
     }
   })
 })

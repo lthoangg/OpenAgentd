@@ -2,7 +2,8 @@
 // the detected local model replaces it with the question "How will you use
 // OpenAgentd?" and then the "You're set" card, which Done closes; Other work
 // starts the user on Ask first; on a desktop the palette's Getting started
-// brings the card back (without the question).
+// brings the question and the card back; on either width Settings → About →
+// Show again does too, with the current choice marked.
 // Feature notes: ../../features/getting-started.md
 export default async function gettingStarted({ page, expect, step, newSessionInDemo, api, phone }) {
   const card = page.getByRole("region", { name: "You're set" })
@@ -50,7 +51,51 @@ export default async function gettingStarted({ page, expect, step, newSessionInD
     await expect(palette.getByRole("textbox", { name: /^Search commands/ })).toBeFocused()
     await page.keyboard.type("getting started")
     await palette.getByRole("button", { name: /^Getting started/ }).click()
+    await expect(question).toBeVisible()
+    await question.getByRole("button", { name: "Skip" }).click()
     await expect(card).toBeVisible()
+    await card.getByRole("button", { name: "Done" }).click()
+  })
+
+  const settings = page.getByRole("dialog", { name: "Settings" })
+  const openAbout = async () => {
+    // A phone's Settings button is on the Sessions screen.
+    if (phone) await page.getByRole("button", { name: "Back to Sessions" }).click()
+    await page.getByRole("button", { name: "Settings", exact: true }).click()
+    await settings.getByRole("button", { name: /^About(?![\w])/ }).first().click()
+  }
+
+  await step("Settings → About offers Getting started with a Show again button", async () => {
+    await openAbout()
+    await expect(settings.getByText("Getting started", { exact: true })).toBeVisible()
+    await expect(settings.getByText("Take the intro again")).toBeVisible()
+    await page.waitForTimeout(400) // the page fades in; the step's screenshot shows it settled
+  })
+
+  await step("Show again closes Settings and asks again, with the current choice marked", async () => {
+    await settings.getByRole("button", { name: "Show again" }).click()
+    await expect(settings).toHaveCount(0)
+    await expect(question).toBeVisible()
+    await expect(question.getByRole("button", { name: /^Writing software/ })).toHaveAttribute("aria-pressed", "true")
+    await expect(question.getByRole("button", { name: /^Other work/ })).toHaveAttribute("aria-pressed", "false")
+  })
+
+  await step("choosing Other work saves Ask first and the tips follow", async () => {
+    await question.getByRole("button", { name: /^Other work/ }).click()
+    await expect(card).toBeVisible()
+    await expect(card.getByText(/Currently asks before running a command\./)).toBeVisible()
+    expect((await api("GET", "/settings/permissions")).preset).toBe("ask_first")
+    await card.getByRole("button", { name: "Done" }).click()
+  })
+
+  await step("asking again marks Other work, and Writing software saves Developer", async () => {
+    await openAbout()
+    await settings.getByRole("button", { name: "Show again" }).click()
+    await expect(question.getByRole("button", { name: /^Other work/ })).toHaveAttribute("aria-pressed", "true")
+    await question.getByRole("button", { name: /^Writing software/ }).click()
+    await expect(card).toBeVisible()
+    expect((await api("GET", "/settings/permissions")).preset).toBe("developer")
+    await card.getByRole("button", { name: "Done" }).click()
   })
 
   try {

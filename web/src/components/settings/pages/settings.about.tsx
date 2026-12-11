@@ -1,6 +1,7 @@
 /**
  * Settings → About OpenAgentd — app identity, this app's version, app
- * updates (desktop and mobile shells), and community links. The server's
+ * updates (desktop and mobile shells), the first-run intro on request, and
+ * community links. The server's
  * version and its update sit on its row in Settings → Local servers.
  */
 import { useEffect, useRef, useState } from 'react'
@@ -28,7 +29,10 @@ import { cn } from '@/lib/utils'
 import { useHealthQuery } from '@/queries/useHealthQuery'
 import { useUpdateUsageCountMutation, useUsageCountQuery } from '@/queries/useUsageCountQuery'
 import { Switch } from '@/components/ui/switch'
+import { dispatchAppEvent, APP_EVENTS } from '@/lib/app-events'
 import { failureToast } from '@/lib/failure-toast'
+import { useGettingStartedStore } from '@/stores/useGettingStartedStore'
+import { useSettingsStore } from '@/stores/useSettingsStore'
 import { useToastStore } from '@/stores/useToastStore'
 import { errorMessage } from '@/utils/errors'
 import { ErrorDetails } from '@/components/ui/error-details'
@@ -346,6 +350,25 @@ function UsageCountSection() {
   )
 }
 
+// ── Getting started ───────────────────────────────────────────────────────
+
+/** The intro again: the question and the tips, on a new session. */
+function GettingStartedSection() {
+  const show = () => {
+    useGettingStartedStore.getState().offer()
+    useSettingsStore.getState().closeSettings()
+    // An event, not the key: Settings still blocks keys until it unmounts.
+    dispatchAppEvent(APP_EVENTS.newSession)
+  }
+  return (
+    <PanelSection title="Getting started" flush>
+      <PanelRow label="Take the intro again" description="Pick how you use OpenAgentd, then see the tips.">
+        <Button type="button" size="sm" variant="secondary" onClick={show}>Show again</Button>
+      </PanelRow>
+    </PanelSection>
+  )
+}
+
 // ── Community ─────────────────────────────────────────────────────────────
 
 const COMMUNITY_LINKS: readonly { href: string; title: string; body: string }[] = [
@@ -375,6 +398,8 @@ export function AboutSettingsPage() {
       {/* Updates come from the desktop and mobile shells; the browser build has none. */}
       {hasInAppUpdates() && <UpdatesSection />}
       {updatesByPackage() && <PackageUpdatesSection />}
+
+      <GettingStartedSection />
 
       <UsageCountSection />
 

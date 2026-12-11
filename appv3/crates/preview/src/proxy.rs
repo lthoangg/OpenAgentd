@@ -68,6 +68,24 @@ pub(crate) fn from_own_page(headers: &HeaderMap, host: &str) -> bool {
     site_ok && origin_ok
 }
 
+/// Whether a request may reach the dev server or the workspace files. The
+/// proxy rewrites `Origin` to the dev server's own, so without this check any
+/// page in the user's browser could read the dev server (and open its
+/// WebSocket) through the preview port with the dev server's own
+/// cross-origin checks defeated. A foreign or opaque `Origin` is refused,
+/// and so is a cross-site or same-site request that is not a navigation: the
+/// page's own requests are `same-origin`, and the app framing the preview,
+/// a typed URL or a link are navigations.
+pub(crate) fn from_own_origin_or_navigation(headers: &HeaderMap, host: &str) -> bool {
+    let text = |name: &str| headers.get(name).and_then(|v| v.to_str().ok()).map(|v| v.trim().to_ascii_lowercase());
+    let own = format!("http://{}", host.trim().to_ascii_lowercase());
+    if headers.contains_key(header::ORIGIN) && text("origin").is_none_or(|o| o != own) {
+        return false;
+    }
+    let other_site = matches!(text("sec-fetch-site").as_deref(), Some("cross-site" | "same-site"));
+    !other_site || text("sec-fetch-mode").as_deref() == Some("navigate")
+}
+
 async fn handle(State(entry): State<Arc<Entry>>, req: Request) -> Response {
     let host = req.headers().get(header::HOST).and_then(|v| v.to_str().ok()).map(str::to_string);
     if !host_allowed(host.as_deref(), |p| entry.accepts_port(p)) {
@@ -75,6 +93,10 @@ async fn handle(State(entry): State<Arc<Entry>>, req: Request) -> Response {
         return plain(StatusCode::FORBIDDEN, "Host not allowed.");
     }
     let host = host.unwrap_or_default();
+    if !from_own_origin_or_navigation(req.headers(), &host) {
+        tracing::warn!("preview_cross_origin_rejected id={} path={}", entry.id, req.uri().path());
+        return plain(StatusCode::FORBIDDEN, "Cross-origin request refused.");
+    }
     let path = req.uri().path().to_string();
     if path == INSPECTOR_PATH {
         return (StatusCode::OK, [(header::CONTENT_TYPE, "text/javascript; charset=utf-8"), (header::CACHE_CONTROL, "no-store")], INSPECTOR_JS).into_response();

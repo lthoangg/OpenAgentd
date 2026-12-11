@@ -363,3 +363,61 @@ async fn inspector_endpoints_refuse_other_origins() {
     assert_eq!(entry.console()[0].message, "INJECTED");
     m.shutdown();
 }
+
+/// The dev server must not be reachable from another site through the
+/// preview port: the proxy rewrites `Origin` to the dev server's own, which
+/// would defeat the dev server's own cross-origin checks.
+#[tokio::test]
+async fn proxied_requests_refuse_other_sites_but_not_the_page_or_its_frame() {
+    let up = upstream().await;
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("page.html"), "<html><head></head><body>hi</body></html>").unwrap();
+    let m = manager();
+    let (t, _) = parse_url_target(&format!("http://127.0.0.1:{up}")).unwrap();
+    let proxied = m.ensure("/w", Backend::Upstream(t), None).await.unwrap();
+    let files = m.ensure("/w2", static_backend(dir.path()), None).await.unwrap();
+
+    for (port, path) in [(proxied.port, "/data.json"), (files.port, "/page.html")] {
+        let base = format!("http://127.0.0.1:{port}");
+        let get = |origin: Option<&str>, site: Option<&str>, mode: Option<&str>| {
+            let mut r = http().get(format!("{base}{path}"));
+            for (name, value) in [("origin", origin), ("sec-fetch-site", site), ("sec-fetch-mode", mode)] {
+                if let Some(v) = value {
+                    r = r.header(name, v);
+                }
+            }
+            r.send()
+        };
+        // Refused: another site's fetch or module import, another local port's, an opaque origin.
+        for (origin, site, mode) in [
+            (Some("https://attacker.example"), Some("cross-site"), Some("cors")),
+            (Some("http://127.0.0.1:5999"), Some("same-site"), Some("cors")),
+            (Some("null"), None, None),
+            (None, Some("cross-site"), Some("no-cors")),
+            (None, Some("same-site"), Some("no-cors")),
+        ] {
+            let st = get(origin, site, mode).await.unwrap().status();
+            assert_eq!(st, 403, "{path} {origin:?} {site:?} {mode:?}");
+        }
+        // Allowed: a typed URL, the page's own requests, and the app framing the preview.
+        for (origin, site, mode) in [
+            (None, None, None),
+            (None, Some("none"), Some("navigate")),
+            (Some(base.as_str()), Some("same-origin"), Some("cors")),
+            (None, Some("same-origin"), Some("no-cors")),
+            (None, Some("same-site"), Some("navigate")),
+            (None, Some("cross-site"), Some("navigate")),
+        ] {
+            let st = get(origin, site, mode).await.unwrap().status();
+            assert_eq!(st, 200, "{path} {origin:?} {site:?} {mode:?}");
+        }
+    }
+
+    let mut req = format!("ws://127.0.0.1:{}/ws", proxied.port).into_client_request().unwrap();
+    req.headers_mut().insert(header::ORIGIN, "https://attacker.example".parse().unwrap());
+    assert!(tokio_tungstenite::connect_async(req).await.is_err(), "another site's WebSocket is refused");
+    let mut own = format!("ws://127.0.0.1:{}/ws", proxied.port).into_client_request().unwrap();
+    own.headers_mut().insert(header::ORIGIN, format!("http://127.0.0.1:{}", proxied.port).parse().unwrap());
+    assert!(tokio_tungstenite::connect_async(own).await.is_ok(), "the page's own WebSocket still connects");
+    m.shutdown();
+}

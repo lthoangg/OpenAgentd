@@ -44,7 +44,7 @@ pub fn edited(rel: &str, current: Option<&str>, action: &Action) -> Result<Optio
                 Some(c) => c.to_string(),
                 None => new_page(rel, text),
             };
-            if cur.contains(text) {
+            if has_lines(&cur, text) {
                 return Ok(Some(cur));
             }
             let body = cur.trim_end();
@@ -145,6 +145,14 @@ pub fn apply(root: &Path, page: &str, action: &Action) -> Result<String, String>
     })
 }
 
+/// Whether the page already holds `text`'s lines, whole and in a row. A line
+/// that merely starts or ends like a saved one is a different memory.
+fn has_lines(page: &str, text: &str) -> bool {
+    let page: Vec<&str> = page.lines().map(str::trim_end).collect();
+    let wanted: Vec<&str> = text.lines().map(str::trim_end).collect();
+    !wanted.is_empty() && page.windows(wanted.len()).any(|window| window == wanted.as_slice())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -161,6 +169,15 @@ mod tests {
         assert_eq!(edited("user.md", None, &save("- Name: Hoang")).unwrap().unwrap(), format!("{}\n\n- Name: Hoang\n", USER_PROFILE_TEMPLATE.trim_end()));
         assert_eq!(edited("projects/living-room-tv.md", None, &save("- GameBox on HDMI 1.")).unwrap().unwrap(), "# Living room tv\n\n- GameBox on HDMI 1.\n");
         assert_eq!(edited("projects/tv.md", None, &save("# TV\n\nNordvik.")).unwrap().unwrap(), "# TV\n\nNordvik.\n");
+    }
+
+    #[test]
+    fn a_saved_line_that_only_starts_like_an_existing_one_is_still_added() {
+        let cur = "# P\n\n- Use tabs and spaces.\n";
+        assert_eq!(edited("preferences.md", Some(cur), &save("- Use tabs")).unwrap().unwrap(), "# P\n\n- Use tabs and spaces.\n- Use tabs\n");
+        let two = "# P\n\n- A.\n- B.\n- C.\n";
+        assert_eq!(edited("preferences.md", Some(two), &save("- B.\n- C.")).unwrap().unwrap(), two, "lines in a row are already there");
+        assert_ne!(edited("preferences.md", Some(two), &save("- A.\n- C.")).unwrap().unwrap(), two, "lines not in a row are not");
     }
 
     #[test]

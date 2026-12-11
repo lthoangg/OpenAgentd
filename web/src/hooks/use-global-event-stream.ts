@@ -22,7 +22,7 @@ import { pushPluginUiEvent } from '@/stores/usePluginPanelStore'
 import { useUnreadStore } from '@/stores/useUnreadStore'
 import { markAutoTitle } from '@/lib/auto-title'
 import { forgetPrefetchedHistory } from '@/lib/session-prefetch'
-import { FEED_CONNECTING, globalFeedMachine, resumeReconnects, type GlobalFeedEvent } from './global-feed-state'
+import { FEED_CONNECTING, globalFeedMachine, reconnectDelay, resumeReconnects, type GlobalFeedEvent } from './global-feed-state'
 
 const notifiedIds = new Set<string>()
 const MAX_NOTIFIED_IDS = 200
@@ -663,7 +663,7 @@ export function useGlobalEventStream(): void {
             return
           }
           moveFeed({ type: 'dropped' })
-          const delay = Math.min(30_000, 1_500 * 2 ** attempts++)
+          const delay = reconnectDelay(attempts++)
           retryTimer = setTimeout(connect, delay)
         },
         onDone: () => {
@@ -673,7 +673,7 @@ export function useGlobalEventStream(): void {
           droppedAt = Date.now()
           clearSettleTimer()
           recheckHealth()
-          const delay = Math.min(30_000, 1_500 * 2 ** attempts++)
+          const delay = reconnectDelay(attempts++)
           retryTimer = setTimeout(connect, delay)
         },
       }, controller.signal)

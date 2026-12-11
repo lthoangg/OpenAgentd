@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import { IllegalTransition } from '@/utils/machine'
-import { FEED_CONNECTING, globalFeedMachine, resumeReconnects, type GlobalFeed, type GlobalFeedEvent } from '@/hooks/global-feed-state'
+import { FEED_CONNECTING, globalFeedMachine, reconnectDelay, resumeReconnects, type GlobalFeed, type GlobalFeedEvent } from '@/hooks/global-feed-state'
 
 const STATES: GlobalFeed[] = [FEED_CONNECTING, { kind: 'open' }, { kind: 'waiting' }, { kind: 'unsupported' }]
 const EVENTS: GlobalFeedEvent[] = [{ type: 'connect' }, { type: 'opened' }, { type: 'dropped' }, { type: 'refused' }]
@@ -36,5 +36,11 @@ describe('global feed', () => {
     expect(resumeReconnects({ kind: 'waiting' }, true, false)).toBe(true)
     // A server without the feed is not.
     expect(resumeReconnects({ kind: 'unsupported' }, false, true)).toBe(false)
+  })
+})
+
+describe('reconnect delay', () => {
+  it('doubles from 1.5 s and stops at 30 s', () => {
+    expect([0, 1, 2, 3, 4, 5, 6, 40].map(reconnectDelay)).toEqual([1_500, 3_000, 6_000, 12_000, 24_000, 30_000, 30_000, 30_000])
   })
 })

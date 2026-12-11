@@ -60,3 +60,8 @@ export function resumeReconnects(feed: GlobalFeed, retryPending: boolean, suspen
   if (feed.kind === 'unsupported') return false
   return feed.kind !== 'open' || retryPending || suspendsSockets
 }
+
+/** The wait before reconnect attempt number `attempts` (0 is the first retry): 1.5 s, doubling, at most 30 s. */
+export function reconnectDelay(attempts: number): number {
+  return Math.min(30_000, 1_500 * 2 ** attempts)
+}

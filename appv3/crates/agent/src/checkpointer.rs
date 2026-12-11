@@ -132,11 +132,13 @@ impl Checkpointer {
             // cannot go stale under a concurrent `save_message`.
             let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
             // Summary anchors. A summary goes before the first message it
-            // kept, and so do the runtime notes compaction placed right after
-            // it (background commands, delegated work): saved at the end
-            // instead, a reload sends them after the kept messages, so the
-            // next turn's request no longer starts with the requests the
-            // current turn sent and the prompt cache misses.
+            // kept, and so do the runtime notes compaction placed right
+            // before it (the session plan, the full skill list) and right
+            // after it (background commands, delegated work), in the order
+            // they were sent: saved at the end instead, a reload sends them
+            // after the kept messages, so the next turn's request no longer
+            // starts with the requests the current turn sent and the prompt
+            // cache misses.
             let mut anchored: HashMap<usize, i64> = HashMap::new();
             for &i in &new_idx {
                 if !state.messages[i].meta().is_summary() {
@@ -146,10 +148,11 @@ impl Checkpointer {
                     state.messages[i + 1..].iter().find(|m| m.meta().db_id.is_some() && !m.meta().exclude_from_context && !m.meta().pinned).and_then(|m| m.meta().db_id.clone());
                 if let Some(a) = anchor {
                     if let Some((prev, upper)) = Self::gap_before(&mut tx, &a).await? {
-                        let mut at = db::seq_between(prev, upper);
-                        anchored.insert(i, at);
-                        let notes = state.messages[i + 1..].iter().take_while(|m| m.meta().db_id.is_none() && is_runtime_note(m)).count();
-                        for j in i + 1..=i + notes {
+                        let new_note = |m: &&ChatMessage| m.meta().db_id.is_none() && is_runtime_note(m);
+                        let before = state.messages[..i].iter().rev().take_while(new_note).count();
+                        let after = state.messages[i + 1..].iter().take_while(new_note).count();
+                        let mut at = prev;
+                        for j in i - before..=i + after {
                             at = db::seq_between(at, upper);
                             anchored.insert(j, at);
                         }

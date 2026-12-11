@@ -1,2 +1,5 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+# Compiled into the app with include_str!: the agent's prompt and skills
+# must read the same on Windows, where text=auto checks out CRLF.
+appv3/crates/agent/data/** text eol=lf

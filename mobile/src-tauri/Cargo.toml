@@ -74,7 +74,7 @@ dispatch2 = "0.3"
 tauri-plugin-openagentd-android = { path = "../android-plugin" }
 # The screen-lock check runs on whatever thread asks (`cloud_android.rs`),
 # and the push service opens letters through `push_android.rs`: plain JNI.
-jni = "0.21"
+jni = "0.22"
 ndk-context = "0.1"
 
 [dev-dependencies]

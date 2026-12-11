@@ -35,6 +35,23 @@ fn url_helpers() {
     assert_eq!(www_auth_field(Some(r#"Bearer resource_metadata=https://x/y, x=1"#), "resource_metadata").as_deref(), Some("https://x/y"));
 }
 
+/// The token endpoint receives the refresh token and the authorization
+/// endpoint opens in the browser; a server's metadata must not send either to
+/// a plain-http address that is not this machine.
+#[test]
+fn authorization_server_metadata_names_https_or_loopback_endpoints_only() {
+    let meta =
+        |endpoint: &str| AsMeta::validate_value(&json!({"issuer": "https://a.example", "authorization_endpoint": "https://a.example/authorize", "token_endpoint": endpoint}));
+    assert!(meta("https://a.example/token").is_some());
+    assert!(meta("http://localhost:8080/token").is_some());
+    assert!(meta("http://127.0.0.1:8080/token").is_some());
+    assert!(meta("http://192.168.1.5/token").is_none());
+    assert!(meta("http://a.example/token").is_none());
+    let prm = |servers: Value| Prm::validate(json!({"resource": "http://192.168.1.5/mcp", "authorization_servers": servers}).to_string().as_bytes());
+    assert!(prm(json!(["https://a.example"])).is_some(), "the MCP server itself may be on the local network");
+    assert!(prm(json!(["http://a.example"])).is_none());
+}
+
 #[test]
 fn scopes() {
     let asm = AsMeta {

@@ -19,8 +19,3 @@ export function useUpdateUsageCountMutation() {
     onSuccess: (data) => queryClient.setQueryData(queryKeys.settings.usageCount(), data),
   })
 }
-
-/** Whether the one-time notice is due: this build counts, nothing turned it off, and it was not shown yet. */
-export function usageCountNoticeDue(data: { counting_build: boolean, enabled: boolean, env_off: string | null, notice_seen: boolean } | undefined): boolean {
-  return !!data && data.counting_build && data.enabled && !data.env_off && !data.notice_seen
-}

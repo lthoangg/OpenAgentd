@@ -286,20 +286,15 @@ async fn get_usage_count() -> ApiResult<Response> {
     Ok(json(crate::usage_count::status_json()))
 }
 
-/// `enabled` saves the switch; `notice_seen: true` records that the notice
-/// was shown and closed. Either one lets the count start.
+/// `enabled` saves the switch.
 async fn put_usage_count(raw: Bytes) -> ApiResult<Response> {
     let v = body_value(&raw)?;
     let mut b = Body::new(&v)?;
     let has = |k: &str| v.as_object().is_some_and(|o| o.contains_key(k));
     let enabled = if has("enabled") { Some(b.bool("enabled", None)) } else { None };
-    let seen = if has("notice_seen") { Some(b.bool("notice_seen", None)) } else { None };
-    b.finish(&["enabled", "notice_seen"])?;
+    b.finish(&["enabled"])?;
     if let Some(on) = enabled {
         crate::usage_count::set_enabled(on).map_err(internal)?;
-    }
-    if seen == Some(true) {
-        crate::usage_count::update_state(|s| s.notice_seen = true);
     }
     Ok(json(crate::usage_count::status_json()))
 }

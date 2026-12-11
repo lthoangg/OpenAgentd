@@ -247,16 +247,17 @@ async fn http_api_end_to_end() {
     let uc = "/api/settings/usage-count";
     let (st, v) = c.json("GET", uc, None).await;
     assert_eq!(st, StatusCode::OK);
-    assert_eq!((v["enabled"].clone(), v["notice_seen"].clone()), (json!(true), json!(false)), "{v}");
+    assert_eq!(v["enabled"], json!(true), "{v}");
+    assert!(v.get("notice_seen").is_none(), "{v}");
     assert_eq!(v["counting_build"], json!(false), "a test build never counts: {v}");
     assert_eq!(v["sends"], json!(["install_id", "version", "os", "arch", "kind"]));
     for bad in [json!({"enabled": "maybe"}), json!({"nope": true})] {
         let (st, v) = c.json("PUT", uc, Some(bad.clone())).await;
         assert_eq!(st, StatusCode::UNPROCESSABLE_ENTITY, "{bad}: {v}");
     }
-    // Turning it off is saved in settings.yaml and counts as having seen the notice.
+    // Turning it off is saved in settings.yaml.
     let (st, v) = c.json("PUT", uc, Some(json!({"enabled": false}))).await;
-    assert_eq!((st, v["enabled"].clone(), v["notice_seen"].clone()), (StatusCode::OK, json!(false), json!(true)));
+    assert_eq!((st, v["enabled"].clone()), (StatusCode::OK, json!(false)));
     let yaml = std::fs::read_to_string(appv3_core::settings().runtime_settings_path()).unwrap();
     assert!(yaml.contains("usage_count: false"), "{yaml}");
     let (_, v) = c.json("PUT", uc, Some(json!({"enabled": true}))).await;

@@ -222,7 +222,6 @@ export async function updateTelemetrySettings(body: TelemetrySettingsUpdate): Pr
 /** The daily anonymous usage count (``appv3_api::usage_count``). */
 export type UsageCountSettings = {
   enabled: boolean
-  notice_seen: boolean
   /** Whether this build counts at all: an installed release on a desktop OS. */
   counting_build: boolean
   /** The environment variable that turns it off for this server, if any. */
@@ -234,7 +233,6 @@ export type UsageCountSettings = {
 
 export type UsageCountUpdate = {
   enabled?: boolean
-  notice_seen?: boolean
 }
 
 export async function getUsageCountSettings(): Promise<UsageCountSettings> {

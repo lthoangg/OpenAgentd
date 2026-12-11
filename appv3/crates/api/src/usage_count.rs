@@ -10,14 +10,15 @@
 //! It is on by default and stops at once when turned off: the switch in
 //! Settings → About (`usage_count: false` in `settings.yaml`, through
 //! `GET|PUT /api/settings/usage-count`), `DO_NOT_TRACK=1`, or
-//! `OPENAGENTD_NO_USAGE_COUNT=1`. Nothing is sent before the user has been
-//! told: the desktop app shows a notice once, and a server started from a
-//! terminal prints one line. Development builds and source checkouts, CI,
+//! `OPENAGENTD_NO_USAGE_COUNT=1`. A server started from a terminal prints
+//! one line about it, once; the desktop app shows nothing and the switch
+//! stays in Settings → About. Development builds and source checkouts, CI,
 //! and the phone apps (which run no server) never send it. On Windows, an
 //! unticked box in the installer turns it off (`windows/usage-count.wxs`).
 //!
 //! State (`state_dir/usage-count.json`): the install id, the last day sent,
-//! and whether the notice was shown. A failed request is retried on the
+//! and whether the user was told or chose (the terminal line, the switch,
+//! the Windows installer's box). A failed request is retried on the
 //! next hourly check, never in a loop.
 
 use appv3_core::runtime_settings as rs;
@@ -48,6 +49,7 @@ pub struct State {
     /// Days since the Unix epoch (UTC) of the last count the cloud accepted.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub last_sent_day: Option<i64>,
+    /// The terminal line was printed or the user chose; both are final.
     pub notice_seen: bool,
 }
 
@@ -92,7 +94,7 @@ pub fn enabled() -> bool {
     rs::load_runtime_settings().map(|c| c.usage_count != Some(false)).unwrap_or(true)
 }
 
-/// Saves the switch. The notice counts as seen: the user chose.
+/// Saves the switch. The user chose, so the terminal line is not needed.
 pub fn set_enabled(on: bool) -> anyhow::Result<()> {
     rs::update_runtime_settings(|cfg| {
         cfg.usage_count = if on { None } else { Some(false) };
@@ -152,7 +154,6 @@ pub enum Hold {
     Build,
     Env(&'static str),
     Off,
-    NoNotice,
     SentToday,
 }
 
@@ -161,7 +162,6 @@ pub struct Facts {
     pub counting_build: bool,
     pub env_off: Option<&'static str>,
     pub enabled: bool,
-    pub notice_seen: bool,
     pub last_sent_day: Option<i64>,
     pub today: i64,
 }
@@ -173,8 +173,6 @@ pub fn hold(f: &Facts) -> Option<Hold> {
         Some(Hold::Env(k))
     } else if !f.enabled {
         Some(Hold::Off)
-    } else if !f.notice_seen {
-        Some(Hold::NoNotice)
     } else if f.last_sent_day == Some(f.today) {
         Some(Hold::SentToday)
     } else {
@@ -187,14 +185,7 @@ fn today() -> i64 {
 }
 
 fn facts(state: &State) -> Facts {
-    Facts {
-        counting_build: counting_build(),
-        env_off: env_off(|k| std::env::var(k).ok()),
-        enabled: enabled(),
-        notice_seen: state.notice_seen,
-        last_sent_day: state.last_sent_day,
-        today: today(),
-    }
+    Facts { counting_build: counting_build(), env_off: env_off(|k| std::env::var(k).ok()), enabled: enabled(), last_sent_day: state.last_sent_day, today: today() }
 }
 
 /// The request body. The install id is made on first use.
@@ -241,14 +232,12 @@ pub async fn tick() {
 }
 
 /// A server outside the desktop app tells its terminal once, then counts.
-/// The desktop app shows its own notice (`PUT /api/settings/usage-count`).
 fn tell_terminal() {
     if kind() != "server" {
         return;
     }
     let state = load_state();
-    let f = facts(&state);
-    if matches!(hold(&f), Some(Hold::NoNotice)) {
+    if !state.notice_seen && matches!(hold(&facts(&state)), None | Some(Hold::SentToday)) {
         eprintln!("{SERVER_NOTICE}");
         tracing::info!("usage_count_notice_printed");
         update_state(|s| s.notice_seen = true);
@@ -289,7 +278,6 @@ pub fn status_json() -> serde_json::Value {
     let f = facts(&state);
     serde_json::json!({
         "enabled": f.enabled,
-        "notice_seen": state.notice_seen,
         "counting_build": f.counting_build,
         "env_off": f.env_off,
         "kind": kind(),
@@ -345,7 +333,7 @@ mod tests {
     use super::*;
 
     fn facts() -> Facts {
-        Facts { counting_build: true, env_off: None, enabled: true, notice_seen: true, last_sent_day: Some(99), today: 100 }
+        Facts { counting_build: true, env_off: None, enabled: true, last_sent_day: Some(99), today: 100 }
     }
 
     #[test]
@@ -360,11 +348,6 @@ mod tests {
         assert_eq!(hold(&Facts { enabled: false, ..facts() }), Some(Hold::Off));
         assert_eq!(hold(&Facts { env_off: Some("DO_NOT_TRACK"), ..facts() }), Some(Hold::Env("DO_NOT_TRACK")));
         assert_eq!(hold(&Facts { counting_build: false, ..facts() }), Some(Hold::Build));
-    }
-
-    #[test]
-    fn nothing_goes_out_before_the_notice() {
-        assert_eq!(hold(&Facts { notice_seen: false, last_sent_day: None, ..facts() }), Some(Hold::NoNotice));
     }
 
     #[test]

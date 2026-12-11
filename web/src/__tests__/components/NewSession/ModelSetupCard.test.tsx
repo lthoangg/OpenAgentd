@@ -113,7 +113,7 @@ describe('ModelSetupCard', () => {
     const card = screen.getByTestId('model-setup-card')
     expect(card.textContent).not.toMatch(/provider|OAuth|device code/i)
     expect(card.textContent).toContain('You can add more later.')
-    expect(card.textContent).toContain('A model on a local server shows up here once its base URL is set.')
+    expect(card.textContent).toContain('A model on a self-hosted server shows up here once its base URL is set.')
   })
 
   it('connects a pasted key in one step: checks it, saves it, and refetches the agents', async () => {
@@ -177,7 +177,7 @@ describe('ModelSetupCard', () => {
     renderCard({ providers })
     expect(screen.getByText('Found OPENAI_API_KEY')).toBeTruthy()
     expect(screen.getByText(/is reachable$/)).toBeTruthy()
-    expect(screen.queryByText(/Start Local/)).toBeNull()
+    expect(screen.queryByText(/Start the server/)).toBeNull()
 
     await userEvent.setup().click(screen.getByRole('button', { name: 'Use OpenAI' }))
     await waitFor(() => expect(useToastStore.getState().toasts).toHaveLength(1))
@@ -196,7 +196,7 @@ describe('ModelSetupCard', () => {
     expect(screen.getByLabelText('anthropic API key')).toBeTruthy()
   })
 
-  it('says what each Use button uses: "Use Local", "Use OpenAI"', () => {
+  it('says what each Use button uses: "Use Self-hosted", "Use OpenAI"', () => {
     const providers = [
       ...FRESH.filter((p) => p.id !== 'openai' && p.id !== 'local'),
       provider('openai', { is_configured: true, env_pinned: true }),
@@ -204,7 +204,7 @@ describe('ModelSetupCard', () => {
     ]
     renderCard({ providers })
     const ready = within(screen.getByRole('list', { name: 'Ready to use' }))
-    expect(ready.getByRole('button', { name: 'Use Local' }).textContent).toBe('Use Local')
+    expect(ready.getByRole('button', { name: 'Use Self-hosted' }).textContent).toBe('Use Self-hosted')
     expect(ready.getByRole('button', { name: 'Use OpenAI' }).textContent).toBe('Use OpenAI')
     expect(ready.queryByRole('button', { name: 'Use' })).toBeNull()
   })
@@ -221,14 +221,14 @@ describe('ModelSetupCard', () => {
   // The agent's model runs on this computer and its app is not answering:
   // the card must offer a way to look again, not only wait for a refetch.
   it('offers Check again while a model on this computer is not running, and says when it still is not', async () => {
-    const local = provider('local', { kind: 'local', label: 'Local' })
+    const local = provider('local', { kind: 'local', label: 'Self-hosted (OpenAI-compatible)' })
     const { invalidated } = renderCard({ readiness: { status: 'needs-provider', model: 'local:qwen3', provider: local } })
-    expect(screen.getByText(/Start Local, then check again\./)).toBeTruthy()
+    expect(screen.getByText(/Start the server, then check again\./)).toBeTruthy()
 
     await userEvent.click(screen.getByRole('button', { name: 'Check again' }))
 
     await waitFor(() => expect(invalidated).toContainEqual(queryKeys.settings.providers()))
-    expect((await screen.findByRole('status')).textContent).toBe("Can't reach Local yet.")
+    expect((await screen.findByRole('status')).textContent).toBe("Can't reach the server yet.")
   })
 
   it('draws no border around anything inside the card, and keeps green text on the green wash', () => {
@@ -252,6 +252,6 @@ describe('ModelSetupCard', () => {
       provider('local', { kind: 'local', is_configured: true }),
     ]
     renderCard({ providers })
-    expect(screen.getByText('Models on a local server, no key needed').className).not.toContain('truncate')
+    expect(screen.getByText('Models on your own server, no key needed').className).not.toContain('truncate')
   })
 })

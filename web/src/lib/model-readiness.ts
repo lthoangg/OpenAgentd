@@ -82,5 +82,5 @@ export const QUICK_PICK_LABELS: Record<string, string> = {
   openrouter: 'OpenRouter',
   codex: 'ChatGPT',
   copilot: 'GitHub Copilot',
-  local: 'Local',
+  local: 'Self-hosted',
 }

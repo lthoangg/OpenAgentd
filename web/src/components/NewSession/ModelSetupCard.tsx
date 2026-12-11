@@ -49,7 +49,7 @@ function shortLabel(provider: ProviderInfo): string {
 
 function detectedText({ provider, source }: DetectedProvider): { title: string; detail: string } {
   const name = shortLabel(provider)
-  if (source === 'local') return { title: `${name} is reachable`, detail: 'Models on a local server, no key needed' }
+  if (source === 'local') return { title: `${name} is reachable`, detail: 'Models on your own server, no key needed' }
   if (source === 'env') {
     return provider.env_var
       ? { title: `Found ${provider.env_var}`, detail: `${name} key exported in your environment` }
@@ -302,12 +302,12 @@ export function ModelSetupCard({
       )}
       {needsProvider && needsProvider.kind === 'local' && (
         <div className="mt-3">
-          <p className="text-xs text-(--color-text-muted)">Start {needsProvider.label}, then check again.</p>
+          <p className="text-xs text-(--color-text-muted)">Start the server, then check again.</p>
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <Button size="sm" variant="primary" pending={pending === CHECKING} disabled={pending !== null} onClick={() => { void handleCheck() }}>
               Check again
             </Button>
-            {stillOff && <p role="status" className="text-xs text-(--color-text-muted)">Can't reach {needsProvider.label} yet.</p>}
+            {stillOff && <p role="status" className="text-xs text-(--color-text-muted)">Can't reach the server yet.</p>}
           </div>
         </div>
       )}
@@ -327,7 +327,7 @@ export function ModelSetupCard({
             ? 'Or use a different model in Settings → Models & keys.'
             : localRunning
               ? 'The rest are in Settings → Models & keys.'
-              : 'A model on a local server shows up here once its base URL is set.'}
+              : 'A model on a self-hosted server shows up here once its base URL is set.'}
         </span>
         <Button type="button" variant="link" size="xs" onClick={onOpenProviders}>
           More models

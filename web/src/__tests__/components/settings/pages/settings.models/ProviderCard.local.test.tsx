@@ -24,7 +24,7 @@ mock.module('@/api/client', () => ({
 function localProvider(overrides: Partial<ProviderInfo> = {}): ProviderInfo {
   return providerInfo({
     id: 'local',
-    label: 'Local (OpenAI-compatible)',
+    label: 'Self-hosted (OpenAI-compatible)',
     description: 'Ollama, LM Studio, Unsloth Studio, llama.cpp, vLLM.',
     kind: 'local',
     credentials: [
@@ -41,7 +41,7 @@ function localProvider(overrides: Partial<ProviderInfo> = {}): ProviderInfo {
   })
 }
 
-describe('Local provider card', () => {
+describe('Self-hosted provider card', () => {
   beforeEach(() => {
     mockListModels.mockClear()
     mockSave.mockClear()

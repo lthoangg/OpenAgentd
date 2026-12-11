@@ -455,7 +455,7 @@ describe('ModelsSettingsPage', () => {
       const echo = await header('Echo')
       expect(echo.textContent).toContain('Sign-in')
       expect(connectText(await header('Foxtrot'))).toBe('Connect')
-      expect((await header('Foxtrot')).textContent).toContain('Local server')
+      expect((await header('Foxtrot')).textContent).toContain('Self-hosted server')
     })
 
     it('puts the status chip under the subline on phones, beside it from md', async () => {

@@ -64,7 +64,7 @@ pub const COMPAT_SPECS: &[CompatSpec] = &[
     },
     CompatSpec {
         provider_id: "local",
-        label: "Local",
+        label: "Self-hosted",
         env_var: "LOCALAI_API_KEY",
         base_url: "",
         base_url_env_var: Some("LOCALAI_BASE_URL"),
@@ -205,9 +205,9 @@ pub fn build_member(name: &str, model: &str, model_kwargs: Kwargs, creds: &Crede
         }
         // A local server with no base URL is not configured, whatever the
         // credential store holds.
-        _ if compat_spec(name).is_some() && name == "local" && spec_base_url(name, creds).is_empty() => {
-            Err(ProviderError::Unconfigured("Local provider needs a base URL. Set it in Settings → Models (e.g. http://localhost:11434/v1) or export LOCALAI_BASE_URL.".into()))
-        }
+        _ if compat_spec(name).is_some() && name == "local" && spec_base_url(name, creds).is_empty() => Err(ProviderError::Unconfigured(
+            "The self-hosted provider needs a base URL. Set it in Settings → Models (e.g. http://localhost:11434/v1) or export LOCALAI_BASE_URL.".into(),
+        )),
         _ if compat_spec(name).is_some() => {
             let spec = compat_spec(name).unwrap();
             let mut key = spec.default_api_key.to_string();

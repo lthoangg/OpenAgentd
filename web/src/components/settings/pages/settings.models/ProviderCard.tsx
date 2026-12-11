@@ -28,7 +28,7 @@ import { providerSaveMachine, SAVE_IDLE, savePhase, type ProviderSaveEvent } fro
 /** Kind as a person reads it in the row's subline. */
 function kindSubline(kind: ProviderInfo['kind']): string {
   if (kind === 'oauth') return 'Sign-in'
-  if (kind === 'local') return 'Local server'
+  if (kind === 'local') return 'Self-hosted server'
   return providerKindLabel(kind)
 }
 

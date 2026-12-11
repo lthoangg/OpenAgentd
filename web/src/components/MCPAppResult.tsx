@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   AppBridge,
   buildAllowAttribute,
@@ -228,16 +228,20 @@ export function MCPAppResult({ mcpApp: latest, sessionId, toolCallId }: MCPAppRe
   // over an equal result as new objects. Loading the page again for those
   // would restart the app and drop what it was doing.
   const [mcpApp, setMcpApp] = useState(latest)
-  if (mcpApp !== latest && !sameApp(mcpApp, latest)) setMcpApp(latest)
   const iframeRef = useRef<HTMLIFrameElement | null>(null)
   useFrameKeys(iframeRef)
   const bridgeRef = useRef<AppBridge | null>(null)
   const [height, setHeight] = useState(DEFAULT_HEIGHT)
   const [displayMode, setDisplayMode] = useState<typeof INLINE_DISPLAY_MODE | typeof FULLSCREEN_DISPLAY_MODE>(INLINE_DISPLAY_MODE)
   const [error, setError] = useState<string | null>(null)
+  if (mcpApp !== latest && !sameApp(mcpApp, latest)) {
+    // Another app: what the last one reported (its size, its load error) is not about this one.
+    setMcpApp(latest)
+    setHeight(DEFAULT_HEIGHT)
+    setError(null)
+  }
   const resourceUi = decodeResourceMeta(mcpApp)
-  const csp = useMemo(() => resourceUi.csp, [resourceUi.csp])
-  const permissions = useMemo(() => resourceUi.permissions, [resourceUi.permissions])
+  const { csp, permissions } = resourceUi
   const title = mcpApp.tool ?? mcpApp.name ?? 'MCP App'
   const resourceUri = (mcpApp.resourceUri ?? resourceUi.resourceUri) as string | undefined
   const updateHostDisplayMode = useCallback((nextMode: typeof INLINE_DISPLAY_MODE | typeof FULLSCREEN_DISPLAY_MODE) => {

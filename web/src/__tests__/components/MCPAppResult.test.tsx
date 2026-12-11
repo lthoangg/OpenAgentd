@@ -227,6 +227,20 @@ describe("MCPAppResult", () => {
     expect(document.body.querySelector("iframe")?.getAttribute("src")).toBeNull()
   })
 
+  it("clears a load error when the result becomes another app", async () => {
+    let calls = 0
+    issueMcpAppFrameUrl.mockImplementation(async () => {
+      if (calls++ === 0) throw new Error("MCP app page not found.")
+      return "about:blank?frame=ticket-2"
+    })
+    const view = renderApp(STORED_APP, IN_SESSION)
+    expect(await screen.findByText("MCP app bridge error: MCP app page not found.")).toBeTruthy()
+
+    view.rerender(<MCPAppResult {...IN_SESSION} mcpApp={{ ...STORED_APP, resourceUri: "ui://canvas/other.html", html_sha256: "b".repeat(64) }} />)
+    await waitFor(() => expect(document.body.querySelector("iframe")?.getAttribute("src")).toContain("frame=ticket-2"))
+    expect(screen.queryByText(/MCP app bridge error/)).toBeNull()
+  })
+
   it("passes what the app reports for the model to the backend, keeping only the newest while one is sent", async () => {
     renderApp(STORED_APP, IN_SESSION)
     await waitFor(() => expect(bridgeInstances[0]?.connect).toHaveBeenCalled())

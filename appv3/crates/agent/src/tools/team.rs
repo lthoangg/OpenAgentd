@@ -57,6 +57,8 @@ pub struct Call {
     pub reply: bool,
     /// `None`: a fork in this checkout, a fresh copy elsewhere.
     pub fork: Option<bool>,
+    /// `mode`: `Some(true)` read-only, `Some(false)` full, `None` unset.
+    pub read_only: Option<bool>,
 }
 
 fn field<'a>(o: &'a Map<String, Value>, keys: &[&str]) -> Option<&'a Value> {
@@ -111,6 +113,15 @@ pub fn parse(args: &Value) -> Result<Call, Vec<String>> {
             None
         }),
     };
+    let read_only = match opt_str(&mut errs, &o, &["mode"]).map(|m| m.to_ascii_lowercase().replace(['-', ' '], "_")).as_deref() {
+        None => None,
+        Some("full") => Some(false),
+        Some("read_only" | "readonly") => Some(true),
+        Some(other) => {
+            errs.push(format!("mode: Input should be 'full' or 'read_only'; got '{other}'"));
+            None
+        }
+    };
     let call = Call {
         action: Some(action),
         message: opt_str(&mut errs, &o, &["message", "task", "instruction", "query"]).unwrap_or_default(),
@@ -120,6 +131,7 @@ pub fn parse(args: &Value) -> Result<Call, Vec<String>> {
         folder: opt_str(&mut errs, &o, &["folder"]),
         reply,
         fork,
+        read_only,
     };
     if matches!(action, Action::Send | Action::Interrupt) && call.message.is_empty() && errs.is_empty() {
         errs.push("message: Field required: what the agent should do".into());
@@ -375,10 +387,24 @@ impl Tool for TeamTool {
                     },
                     None => (None, false),
                 };
+                // A read-only agent starts only read-only ones
+                // (`workspace_messages::send` holds it to that too), and a
+                // read-only agent never forks: the result says what changed,
+                // so the next call asks for it.
+                let sender_read_only = db::get_session(&self.pool, &self.session_id).await.ok().flatten().is_some_and(|r| r.read_only());
+                let read_only = sender_read_only || call.read_only == Some(true);
+                if session_id.is_none() {
+                    if sender_read_only && call.read_only == Some(false) {
+                        notes.push("It started read-only: you are read-only, so the agents you start are too.".into());
+                    }
+                    if read_only && call.fork == Some(true) {
+                        notes.push("Read-only agents start fresh and see only your message, so fork was ignored: put everything they need in the message.".into());
+                    }
+                }
                 // A fork reads this conversation from the prompt cache: worth
                 // it here, where it shares the files this conversation read.
                 let here = call.workspace.is_none() && call.worktree.is_none();
-                let fork = session_id.is_none() && call.fork.unwrap_or(here);
+                let fork = session_id.is_none() && !read_only && call.fork.unwrap_or(here);
                 // A follow-up goes to the workspace its session runs in.
                 let workspace = match &session_id {
                     Some(sid) => db::get_session(&self.pool, sid).await.ok().flatten().map(|r| r.workspace).filter(|w| !wm::same_path(w, &current)).unwrap_or_default(),
@@ -394,6 +420,7 @@ impl Tool for TeamTool {
                     delivery: if action == Action::Interrupt { DeliveryMode::StopAndSend } else { DeliveryMode::Steer },
                     worktree: call.worktree.clone(),
                     fork,
+                    read_only,
                 };
                 match wm::send(&self.pool, req).await {
                     Ok(sent) => Ok(ToolOutput::text(sent_text(&sent, &call, follow_up, &notes))),
@@ -417,6 +444,14 @@ mod tests {
         let c = parse(&json!({"message": " map it "})).unwrap();
         assert_eq!((c.action, c.message.as_str(), c.reply, c.fork), (Some(Action::Send), "map it", true, None));
         assert_eq!(c.target, None);
+    }
+
+    #[test]
+    fn mode_reads_full_or_read_only_and_refuses_anything_else() {
+        assert_eq!(parse(&json!({"message": "m"})).unwrap().read_only, None);
+        assert_eq!(parse(&json!({"message": "m", "mode": "full"})).unwrap().read_only, Some(false));
+        assert_eq!(parse(&json!({"message": "m", "mode": "read-only"})).unwrap().read_only, Some(true));
+        assert!(parse(&json!({"message": "m", "mode": "fast"})).unwrap_err()[0].starts_with("mode: Input should be 'full' or 'read_only'"));
     }
 
     /// Calls written while agent profiles existed still start an agent.

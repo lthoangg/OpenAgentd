@@ -177,6 +177,11 @@ pub struct AgentSettings {
     pub model: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub thinking_level: Option<String>,
+    /// The model `team` gives a `read_only` agent; `None`: its sender's.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub read_only_model: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub read_only_thinking_level: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
@@ -342,7 +347,12 @@ pub fn goal_settings() -> GoalSettings {
 pub fn agent_settings_from(path: &Path) -> Result<AgentSettings> {
     let a = load_runtime_settings_from(path)?.agent.unwrap_or_default();
     let some = |v: Option<String>| v.map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
-    Ok(AgentSettings { model: some(a.model), thinking_level: some(a.thinking_level) })
+    Ok(AgentSettings {
+        model: some(a.model),
+        thinking_level: some(a.thinking_level),
+        read_only_model: some(a.read_only_model),
+        read_only_thinking_level: some(a.read_only_thinking_level),
+    })
 }
 
 /// [`agent_settings_from`] the process's `settings.yaml`.
@@ -943,7 +953,7 @@ mod tests {
         assert_eq!(load_runtime_settings_from(&p).unwrap().agent, None);
         assert_eq!(agent_settings_from(&p).unwrap(), AgentSettings::default());
 
-        save_agent_settings_to(&p, &AgentSettings { model: Some("openai:gpt-5".into()), thinking_level: Some("high".into()) }).unwrap();
+        save_agent_settings_to(&p, &AgentSettings { model: Some("openai:gpt-5".into()), thinking_level: Some("high".into()), ..Default::default() }).unwrap();
 
         let text = std::fs::read_to_string(&p).unwrap();
         assert!(text.ends_with("agent:\n  model: openai:gpt-5\n  thinking_level: high\n"), "{text}");
@@ -952,5 +962,8 @@ mod tests {
         assert_eq!((back.model.as_deref(), back.thinking_level.as_deref()), (Some("openai:gpt-5"), Some("high")));
         std::fs::write(&p, "agent:\n  model: ''\n  thinking_level: ' '\n").unwrap();
         assert_eq!(agent_settings_from(&p).unwrap(), AgentSettings::default(), "empty values are unset");
+        std::fs::write(&p, "agent:\n  read_only_model: p:small\n  read_only_thinking_level: low\n").unwrap();
+        let ro = agent_settings_from(&p).unwrap();
+        assert_eq!((ro.model, ro.read_only_model.as_deref(), ro.read_only_thinking_level.as_deref()), (None, Some("p:small"), Some("low")));
     }
 }

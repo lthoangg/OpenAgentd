@@ -367,6 +367,7 @@ impl AgentSession {
         let mut runtime_model = opts.runtime_model.clone().filter(|m| !m.is_empty());
         let mut runtime_thinking = opts.runtime_thinking_level.clone().filter(|m| !m.is_empty());
         let mut credential = None;
+        let mut read_only = false;
         db::cleanup_reverted_tail(&self.pool, &sid).await.map_err(dberr)?;
         // A turn no user message started (a delegated task, a scheduled
         // run, a restart) is told its workspace here.
@@ -381,6 +382,7 @@ impl AgentSession {
             }
             self.release_stale_pin(&sid, &row).await;
             credential = self.pinned_credential(&row).await;
+            read_only = row.read_only();
         }
         if self.parent_session_id.is_none() {
             let plan_dir = appv3_tools::paths::session_artifacts_dir(Some(&sid));
@@ -476,7 +478,17 @@ impl AgentSession {
             hooks.push(Arc::new(crate::side_question::RequestFrameHook::new(self.request_frame.clone())));
         }
 
-        let injected = self.injected_tools(&sid, &name, &workspace, agent_mode);
+        let mut injected = self.injected_tools(&sid, &name, &workspace, agent_mode);
+        let agent = if read_only {
+            injected.retain(|t| !crate::tool_registry::READ_ONLY_WITHHELD.contains(&t.name()));
+            let mut a = (*agent).clone();
+            for n in crate::tool_registry::READ_ONLY_WITHHELD {
+                a.tools.remove(n);
+            }
+            Arc::new(a)
+        } else {
+            agent
+        };
 
         let mut meta = Map::new();
         meta.insert("session_id".into(), json!(sid));

@@ -35,7 +35,8 @@ fn setup_roots(root: &Path) {
     std::fs::write(root.join("config").join("settings.yaml"), "title_generation:\n  enabled: false\nsummarization:\n  prompt_token_threshold: 12\n  idle_compaction: true\n")
         .unwrap();
     appv3_core::settings::install(appv3_core::settings::Settings::from_env());
-    appv3_core::runtime_settings::save_agent_settings(&appv3_core::runtime_settings::AgentSettings { model: Some("mock:mock".into()), thinking_level: None }).unwrap();
+    appv3_core::runtime_settings::save_agent_settings(&appv3_core::runtime_settings::AgentSettings { model: Some("mock:mock".into()), thinking_level: None, ..Default::default() })
+        .unwrap();
 }
 
 fn ago(secs: i64) -> String {

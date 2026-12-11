@@ -76,11 +76,23 @@ pub struct ChatSession {
     /// The error the session's last turn stopped on; `None` while that turn
     /// runs or when it ended well. Written only by [`crate::set_session_last_error`].
     pub last_error: Option<String>,
+    /// [`READ_ONLY_MODE`] for an agent `team` started read-only. v2 wrote
+    /// `code` or `plan` here (its Build/Plan switch); both read as full.
+    #[sqlx(default)]
+    #[serde(default)]
+    pub interaction_mode: String,
 }
+
+/// `chat_sessions.interaction_mode` of a read-only agent.
+pub const READ_ONLY_MODE: &str = "read_only";
 
 impl ChatSession {
     pub fn uuid(&self) -> Uuid {
         parse_uuid(&self.id).unwrap_or_default()
+    }
+    /// Started by `team` in read-only mode: no tools that change things.
+    pub fn read_only(&self) -> bool {
+        self.interaction_mode == READ_ONLY_MODE
     }
     pub fn revert_json(&self) -> Option<Value> {
         json_col(self.revert.as_deref()).filter(|v| v.is_object())

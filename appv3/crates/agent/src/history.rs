@@ -260,6 +260,12 @@ fn workspace_message_header(extra: &serde_json::Map<String, Value>) -> Option<St
     if let Some(start) = f.get("start").and_then(Value::as_str) {
         let who = match start {
             "fork" => format!("You are a fork of the conversation above: the agent in session {} started you to do one task, the message below, while it goes on with its own work. From here on, work only on that task.", s(f, "session_id")),
+            "read_only" => format!(
+                "You are a read-only agent: the agent in workspace '{}' ({}), session {}, started you to find out what the message below asks. You did not see its conversation, so this message is all you know. You have no tools that edit files; do not change files with shell either: read, run read-only commands, and report what you found.",
+                s(f, "workspace_name"),
+                s(f, "workspace"),
+                s(f, "session_id")
+            ),
             _ => format!(
                 "You are a copy of the agent in workspace '{}' ({}), session {}, started to do one task for it: the message below. You did not see its conversation, so this message is all you know.",
                 s(f, "workspace_name"),
@@ -267,8 +273,13 @@ fn workspace_message_header(extra: &serde_json::Map<String, Value>) -> Option<St
                 s(f, "session_id")
             ),
         };
+        let edits = if start == "read_only" {
+            ""
+        } else {
+            " Other agents may be changing this checkout: edit only what your task covers, and when a build or test fails in code you did not touch, say so instead of fixing it."
+        };
         return Some(format!(
-            "[{who} {tail} Lead with the result and cite path:line instead of pasting large blocks: it receives at most {} characters. Other agents may be changing this checkout: edit only what your task covers, and when a build or test fails in code you did not touch, say so instead of fixing it.]",
+            "[{who} {tail} Lead with the result and cite path:line instead of pasting large blocks: it receives at most {} characters.{edits}]",
             appv3_core::pystr::thousands(crate::delegation::engine::MAX_REPORT_CHARS)
         ));
     }

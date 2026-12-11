@@ -500,6 +500,12 @@
             "default": null,
             "description": "[new agent] true: it starts with a copy of this conversation, read from the prompt cache, so it knows what you read and decided. false: it starts with only your message."
           },
+          "mode": {
+            "type": "string",
+            "enum": ["full", "read_only"],
+            "default": "full",
+            "description": "[new agent] 'full' (default): a copy of you with every tool, for work that edits files or needs this conversation. 'read_only': for finding facts (search the code, trace a call path, read docs, review): it starts fresh with only your message, never a fork, on the model the user picked for read-only agents, and has no tools that edit files, so put the question, paths and what to report in the message."
+          },
           "workspace": {
             "type": "string",
             "default": null,

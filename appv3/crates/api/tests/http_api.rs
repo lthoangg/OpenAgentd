@@ -157,7 +157,7 @@ async fn http_api_end_to_end() {
 
     // ── first-run workspace: the built-in agent waits for a model ─────────
     let (st, v) = c.json("GET", "/api/agent/settings", None).await;
-    assert_eq!((st, v), (StatusCode::OK, json!({"model": null, "thinking_level": null})));
+    assert_eq!((st, v), (StatusCode::OK, json!({"model": null, "thinking_level": null, "read_only_model": null, "read_only_thinking_level": null})));
     assert!(!appv3_core::settings().legacy_agents_dir.exists(), "no agents folder is created");
     let (st, _) = c.json("GET", "/api/agents", None).await;
     assert_eq!(st, StatusCode::NOT_FOUND, "the agent file API is gone");

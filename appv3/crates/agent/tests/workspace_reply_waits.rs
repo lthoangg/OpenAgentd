@@ -31,7 +31,8 @@ struct Pair {
 
 async fn pair(root: &Path) -> Pair {
     common::setup_roots(root);
-    appv3_core::runtime_settings::save_agent_settings(&appv3_core::runtime_settings::AgentSettings { model: Some("mock:mock".into()), thinking_level: None }).unwrap();
+    appv3_core::runtime_settings::save_agent_settings(&appv3_core::runtime_settings::AgentSettings { model: Some("mock:mock".into()), thinking_level: None, ..Default::default() })
+        .unwrap();
     let lead = Arc::new(MockProvider::new(vec![]));
     let copy = Arc::new(MockProvider::new(vec![]));
     let pool = appv3_db::create_pool(root.join("oad.db")).await.unwrap();

@@ -89,7 +89,8 @@ async fn lead_request(name: &str, settings_yaml: &str, goal: bool) -> Value {
 async fn copy_request() -> Value {
     let root = root();
     let pool = appv3_db::create_pool(root.join("copy.db")).await.unwrap();
-    appv3_core::runtime_settings::save_agent_settings(&appv3_core::runtime_settings::AgentSettings { model: Some("mock:lead".into()), thinking_level: None }).unwrap();
+    appv3_core::runtime_settings::save_agent_settings(&appv3_core::runtime_settings::AgentSettings { model: Some("mock:lead".into()), thinking_level: None, ..Default::default() })
+        .unwrap();
     // Every copy runs its sender's model: one provider answers the copy.
     let (lead_mock, copy_mock) = (Arc::new(MockProvider::new(vec![])), Arc::new(MockProvider::new(vec![MockProvider::text("Mapped.")])));
     let factory: ProviderFactory = common::CopyRouter::factory(lead_mock, copy_mock.clone());

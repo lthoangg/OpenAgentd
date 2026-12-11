@@ -100,7 +100,7 @@ async fn saving_the_first_key_sets_the_suggested_model_when_none_is_chosen() {
     assert_eq!(v["agents_updated"], json!(["code"]), "{v}");
     assert_eq!(model_of(&settings_yaml).as_deref(), Some("keyonly:model-a"));
     let (st, v) = c.json("GET", "/api/agent/settings", Value::Null).await;
-    assert_eq!((st, v), (StatusCode::OK, json!({"model": "keyonly:model-a", "thinking_level": null})));
+    assert_eq!((st, v), (StatusCode::OK, json!({"model": "keyonly:model-a", "thinking_level": null, "read_only_model": null, "read_only_thinking_level": null})));
     // The idle session picks the change up without waiting for a turn.
     let (_, v) = c.json("GET", &registry, Value::Null).await;
     assert_eq!(lead_model(&v), json!("keyonly:model-a"), "{v}");

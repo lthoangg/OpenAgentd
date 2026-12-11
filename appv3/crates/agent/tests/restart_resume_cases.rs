@@ -38,7 +38,8 @@ fn setup_roots(root: &Path) {
     std::fs::create_dir_all(root.join("config")).unwrap();
     std::fs::write(root.join("config").join("settings.yaml"), "title_generation:\n  enabled: false\n").unwrap();
     appv3_core::settings::install(appv3_core::settings::Settings::from_env());
-    appv3_core::runtime_settings::save_agent_settings(&appv3_core::runtime_settings::AgentSettings { model: Some("mock:mock".into()), thinking_level: None }).unwrap();
+    appv3_core::runtime_settings::save_agent_settings(&appv3_core::runtime_settings::AgentSettings { model: Some("mock:mock".into()), thinking_level: None, ..Default::default() })
+        .unwrap();
 }
 
 /// A session an earlier process saved: a prompt, then a tool call with no

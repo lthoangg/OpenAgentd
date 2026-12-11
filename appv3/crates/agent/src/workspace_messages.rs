@@ -194,6 +194,9 @@ pub struct SendRequest {
     /// A new delegated session starts with a copy of the sender's
     /// conversation (`delegation::engine::fork_rows`).
     pub fork: bool,
+    /// A new delegated session is read-only (`delegation::engine`). The
+    /// session a read-only one starts is read-only whatever this says.
+    pub read_only: bool,
 }
 
 /// Delegated sessions one conversation may have working at once, counted
@@ -390,9 +393,20 @@ pub async fn send(pool: &DbPool, req: SendRequest) -> Result<Sent, String> {
                     "{working} agents already work in this conversation (at most {MAX_WORKING_DELEGATES}). Wait for their reports, or stop one with team(action='stop')."
                 ));
             }
-            let (sid, _) = delegation::engine::create_session(pool, &req.source_session_id, &ws, req.reply, req.fork).await.map_err(err)?;
+            let read_only = req.read_only || source_row.as_ref().is_some_and(|r| r.read_only());
+            let fork = req.fork && !read_only;
+            let (sid, _) = delegation::engine::create_session(pool, &req.source_session_id, &ws, req.reply, fork, read_only).await.map_err(err)?;
             if let Some(Value::Object(sf)) = extra.get_mut("sent_from") {
-                sf.insert("start".into(), json!(if req.fork { "fork" } else { "copy" }));
+                sf.insert(
+                    "start".into(),
+                    json!(if read_only {
+                        "read_only"
+                    } else if fork {
+                        "fork"
+                    } else {
+                        "copy"
+                    }),
+                );
             }
             (sid, false)
         }

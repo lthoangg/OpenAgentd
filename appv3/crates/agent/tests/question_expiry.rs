@@ -218,7 +218,8 @@ async fn past_question(pool: &appv3_db::DbPool, ws: &str, millis_ago: i64, kind:
 async fn after_a_restart_a_question_inside_the_window_still_expires_on_time() {
     let tmp = tempfile::tempdir().unwrap();
     setup(tmp.path(), "");
-    appv3_core::runtime_settings::save_agent_settings(&appv3_core::runtime_settings::AgentSettings { model: Some("mock:mock".into()), thinking_level: None }).unwrap();
+    appv3_core::runtime_settings::save_agent_settings(&appv3_core::runtime_settings::AgentSettings { model: Some("mock:mock".into()), thinking_level: None, ..Default::default() })
+        .unwrap();
     let pool = appv3_db::create_pool(tmp.path().join("oad.db")).await.unwrap();
     let provider = Arc::new(MockProvider::new(vec![MockProvider::text("Done what I could. Which file?")]));
     let llm: Arc<dyn LlmProvider> = provider.clone();

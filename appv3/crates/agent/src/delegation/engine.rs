@@ -3,6 +3,9 @@
 //! its requests open with its sender's bytes and read the same prompt
 //! cache; only its row's `parent_session_id` (and the link) make it work
 //! for another session. A fork also starts with its sender's conversation.
+//! A read-only agent never forks, runs the model Settings names for
+//! read-only agents (its sender's when unset), and its turns leave out the
+//! tools that change things (`tool_registry::READ_ONLY_WITHHELD`).
 
 use appv3_db::{self as db, DbPool, SessionMessage};
 use serde_json::{json, Value};
@@ -17,25 +20,28 @@ pub const MAX_REPORT_CHARS: usize = crate::workspace_messages::MAX_REPLY_CHARS;
 pub const FORKED_FROM: &str = "forked_from";
 
 /// Create the row of a new delegated session of `sender` in `workspace` and
-/// open its link: the sender's model and thinking level,
-/// and, when `fork`, a copy of its conversation. Its handle (`agent#1`) is
-/// its title: the task is its first message, not its name. Returns the
-/// row's API id and the link's handle.
-pub async fn create_session(pool: &DbPool, sender: &str, workspace: &str, reply: bool, fork: bool) -> anyhow::Result<(String, String)> {
+/// open its link: the sender's model and thinking level (for a `read_only`
+/// one, the read-only model when Settings names one), and, when `fork`, a
+/// copy of its conversation. Its handle (`agent#1`) is its title: the task
+/// is its first message, not its name. Returns the row's API id and the
+/// link's handle.
+pub async fn create_session(pool: &DbPool, sender: &str, workspace: &str, reply: bool, fork: bool, read_only: bool) -> anyhow::Result<(String, String)> {
     let sender_row = db::get_session(pool, sender).await?;
     let id = uuid::Uuid::now_v7();
     let sid = id.to_string();
     let nonempty = |v: Option<String>| v.filter(|s| !s.is_empty());
+    let mut model = nonempty(sender_row.as_ref().and_then(|r| r.model.clone()));
+    let mut thinking_level = nonempty(sender_row.as_ref().and_then(|r| r.thinking_level.clone()));
+    if read_only {
+        let settings = appv3_core::runtime_settings::agent_settings().unwrap_or_default();
+        if let Some(m) = settings.read_only_model {
+            (model, thinking_level) = (Some(m), settings.read_only_thinking_level);
+        }
+    }
+    let fork = fork && !read_only;
     db::create_session(
         pool,
-        db::NewSession {
-            id: Some(id),
-            parent_session_id: Some(sender.to_string()),
-            workspace: workspace.to_string(),
-            model: nonempty(sender_row.as_ref().and_then(|r| r.model.clone())),
-            thinking_level: nonempty(sender_row.as_ref().and_then(|r| r.thinking_level.clone())),
-            ..Default::default()
-        },
+        db::NewSession { id: Some(id), parent_session_id: Some(sender.to_string()), workspace: workspace.to_string(), model, thinking_level, read_only, ..Default::default() },
     )
     .await?;
     if fork {

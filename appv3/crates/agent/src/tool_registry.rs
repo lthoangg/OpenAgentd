@@ -87,6 +87,11 @@ pub fn base_tools() -> impl Iterator<Item = &'static str> {
     TOOLS.iter().filter(|e| matches!(e.offer, Offer::Base(_) | Offer::Always(_))).map(|e| e.name)
 }
 
+/// Tools a read-only agent's turns leave out: those that edit files, save
+/// memory, schedule work, or hold a plan or goal. `shell` stays, so it can
+/// run read-only commands; its prompt asks it not to change files there.
+pub const READ_ONLY_WITHHELD: &[&str] = &["patch", "memory", "schedule", "plan", "update_goal"];
+
 /// Every built-in tool the agent itself holds (all but MCP and the
 /// session-built ones), in the order of its tools block.
 pub fn own_tool_names() -> Vec<&'static str> {

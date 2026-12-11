@@ -15,6 +15,19 @@ async fn fresh() -> (tempfile::TempDir, appv3_db::DbPool) {
     (dir, pool)
 }
 
+/// A session started read-only keeps that mode; every other value of the
+/// column (`code` by default, `plan` from v2) reads as a full session.
+#[tokio::test]
+async fn a_read_only_session_reads_back_and_v2_modes_read_as_full() {
+    let (_d, pool) = fresh().await;
+    let ro = create_session(&pool, NewSession { workspace: "/w".into(), read_only: true, ..Default::default() }).await.unwrap();
+    let full = create_session(&pool, NewSession { workspace: "/w".into(), ..Default::default() }).await.unwrap();
+    assert!(get_session(&pool, &ro.id).await.unwrap().unwrap().read_only());
+    assert!(!full.read_only());
+    sqlx::query("UPDATE chat_sessions SET interaction_mode='plan' WHERE id=?").bind(&full.id).execute(&pool).await.unwrap();
+    assert!(!get_session(&pool, &full.id).await.unwrap().unwrap().read_only());
+}
+
 /// Deleting a session tree takes its `/btw` side questions and goal
 /// goals with it.
 #[tokio::test]

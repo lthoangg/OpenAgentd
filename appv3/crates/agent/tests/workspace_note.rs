@@ -118,14 +118,14 @@ async fn copies_in_the_same_checkout_hold_the_instructions_once() {
     let t = team().await;
     let lead_window = window(&t.pool, &t.lead).await;
 
-    let (fork, _) = engine::create_session(&t.pool, &t.lead, &t.app, false, true).await.unwrap();
+    let (fork, _) = engine::create_session(&t.pool, &t.lead, &t.app, false, true, false).await.unwrap();
     assert_eq!(window(&t.pool, &fork).await, lead_window, "a fork is its sender's conversation, nothing added");
-    let (fresh, _) = engine::create_session(&t.pool, &t.lead, &t.app, false, false).await.unwrap();
+    let (fresh, _) = engine::create_session(&t.pool, &t.lead, &t.app, false, false, false).await.unwrap();
     assert_eq!(window(&t.pool, &fresh).await, [first_note(&t.app, false), rules("App rule.", false)]);
 
-    let (nested_fork, _) = engine::create_session(&t.pool, &fork, &t.app, false, true).await.unwrap();
+    let (nested_fork, _) = engine::create_session(&t.pool, &fork, &t.app, false, true, false).await.unwrap();
     assert_eq!(window(&t.pool, &nested_fork).await, lead_window, "a fork of a fork");
-    let (nested_fresh, _) = engine::create_session(&t.pool, &fork, &t.app, false, false).await.unwrap();
+    let (nested_fresh, _) = engine::create_session(&t.pool, &fork, &t.app, false, false, false).await.unwrap();
     assert_eq!(window(&t.pool, &nested_fresh).await, [first_note(&t.app, false), rules("App rule.", false)]);
 }
 
@@ -136,10 +136,10 @@ async fn copies_in_the_same_checkout_hold_the_instructions_once() {
 async fn copies_on_a_worktree_read_their_own_checkout_or_keep_the_inherited_rules() {
     let t = team().await;
 
-    let (fresh, _) = engine::create_session(&t.pool, &t.lead, &t.worktree, false, false).await.unwrap();
+    let (fresh, _) = engine::create_session(&t.pool, &t.lead, &t.worktree, false, false, false).await.unwrap();
     assert_eq!(window(&t.pool, &fresh).await, [first_note(&t.worktree, false), rules("Branch rule.", false)]);
 
-    let (fork, _) = engine::create_session(&t.pool, &t.lead, &t.worktree, false, true).await.unwrap();
+    let (fork, _) = engine::create_session(&t.pool, &t.lead, &t.worktree, false, true, false).await.unwrap();
     assert_eq!(window(&t.pool, &fork).await, [first_note(&t.app, false), rules("App rule.", false), "map the code".into(), moved_note(&t.app, &t.worktree, true, false)]);
 }
 
@@ -149,10 +149,10 @@ async fn copies_on_a_worktree_read_their_own_checkout_or_keep_the_inherited_rule
 async fn copies_in_another_repository_get_its_instructions() {
     let t = team().await;
 
-    let (fresh, _) = engine::create_session(&t.pool, &t.lead, &t.other, false, false).await.unwrap();
+    let (fresh, _) = engine::create_session(&t.pool, &t.lead, &t.other, false, false, false).await.unwrap();
     assert_eq!(window(&t.pool, &fresh).await, [first_note(&t.other, false), rules("Other rule.", false)]);
 
-    let (fork, _) = engine::create_session(&t.pool, &t.lead, &t.other, false, true).await.unwrap();
+    let (fork, _) = engine::create_session(&t.pool, &t.lead, &t.other, false, true, false).await.unwrap();
     assert_eq!(
         window(&t.pool, &fork).await,
         [first_note(&t.app, false), rules("App rule.", false), "map the code".into(), moved_note(&t.app, &t.other, false, false), rules("Other rule.", true)]
@@ -164,10 +164,10 @@ async fn copies_in_another_repository_get_its_instructions() {
 async fn copies_in_chat_get_no_project_instructions() {
     let t = team().await;
 
-    let (fresh, _) = engine::create_session(&t.pool, &t.lead, &t.chat, false, false).await.unwrap();
+    let (fresh, _) = engine::create_session(&t.pool, &t.lead, &t.chat, false, false, false).await.unwrap();
     assert_eq!(window(&t.pool, &fresh).await, [first_note(&t.chat, true)]);
 
-    let (fork, _) = engine::create_session(&t.pool, &t.lead, &t.chat, false, true).await.unwrap();
+    let (fork, _) = engine::create_session(&t.pool, &t.lead, &t.chat, false, true, false).await.unwrap();
     assert_eq!(window(&t.pool, &fork).await, [first_note(&t.app, false), rules("App rule.", false), "map the code".into(), moved_note(&t.app, &t.chat, false, true)]);
 }
 
@@ -186,7 +186,7 @@ async fn a_member_on_a_worktree_is_told_its_own_root() {
     let lead = session(&pool, &app).await;
     workspace_note::transition(&pool, &lead, AnnounceEvent::sync(&app)).await.unwrap();
 
-    let (member, _) = engine::create_session(&pool, &lead, &wt_dir, false, false).await.unwrap();
+    let (member, _) = engine::create_session(&pool, &lead, &wt_dir, false, false, false).await.unwrap();
 
     let notes = notes(&pool, &member).await;
     assert_eq!(notes, [first_note(&wt_dir, false)], "one note, naming the member's own checkout");
@@ -209,7 +209,7 @@ async fn a_fork_on_a_worktree_is_told_it_moved_to_another_checkout() {
     workspace_note::transition(&pool, &lead, AnnounceEvent::sync(&app)).await.unwrap();
     appv3_db::save_message(&pool, &lead, appv3_db::NewMessage::user("map the code")).await.unwrap();
 
-    let (fork, _) = engine::create_session(&pool, &lead, &wt_dir, false, true).await.unwrap();
+    let (fork, _) = engine::create_session(&pool, &lead, &wt_dir, false, true, false).await.unwrap();
 
     let notes = notes(&pool, &fork).await;
     assert_eq!(notes, [first_note(&app, false), moved_note(&app, &wt_dir, true, false)]);

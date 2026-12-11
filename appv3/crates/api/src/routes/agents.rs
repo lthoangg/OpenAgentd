@@ -214,7 +214,7 @@ async fn get_registry() -> ApiResult<Response> {
 // ── agent settings ──────────────────────────────────────────────────────────
 
 fn settings_json(a: &rs::AgentSettings) -> Value {
-    json!({"model": a.model, "thinking_level": a.thinking_level})
+    json!({"model": a.model, "thinking_level": a.thinking_level, "read_only_model": a.read_only_model, "read_only_thinking_level": a.read_only_thinking_level})
 }
 
 async fn get_settings() -> ApiResult<Response> {
@@ -233,10 +233,11 @@ fn field(v: &Value, k: &str) -> ApiResult<Option<Option<String>>> {
     }
 }
 
-/// Apply a `PUT` body (`model`, `thinking_level`, either optional) to the
-/// saved settings. A model must be `<provider>:<model>`; a thinking level
-/// must be one the model lists (any level when the catalog lists none for
-/// it). A new model drops a saved level it does not offer.
+/// Apply a `PUT` body (`model`, `thinking_level`, `read_only_model`,
+/// `read_only_thinking_level`, each optional) to the saved settings. A model
+/// must be `<provider>:<model>`; a thinking level must be one its model
+/// lists (any level when the catalog lists none for it). A new model drops a
+/// saved level it does not offer.
 fn apply_settings(a: rs::AgentSettings, body: &Value) -> ApiResult<rs::AgentSettings> {
     apply_settings_with(a, body, appv3_providers::registry::get_model_thinking_levels)
 }
@@ -244,39 +245,50 @@ fn apply_settings(a: rs::AgentSettings, body: &Value) -> ApiResult<rs::AgentSett
 /// [`apply_settings`] with the thinking levels each model offers.
 fn apply_settings_with(mut a: rs::AgentSettings, body: &Value, levels_of: impl Fn(Option<&str>) -> Vec<String>) -> ApiResult<rs::AgentSettings> {
     let Some(obj) = body.as_object() else { return Err(ApiError::unprocessable("Body must be a JSON object.")) };
-    if let Some(k) = obj.keys().find(|k| !["model", "thinking_level"].contains(&k.as_str())) {
+    if let Some(k) = obj.keys().find(|k| !["model", "thinking_level", "read_only_model", "read_only_thinking_level"].contains(&k.as_str())) {
         return Err(ApiError::unprocessable(format!("Unknown field '{k}'.")));
     }
-    let model = field(body, "model")?;
-    let level = field(body, "thinking_level")?;
+    apply_model(&mut a.model, &mut a.thinking_level, field(body, "model")?, field(body, "thinking_level")?, &levels_of)?;
+    apply_model(&mut a.read_only_model, &mut a.read_only_thinking_level, field(body, "read_only_model")?, field(body, "read_only_thinking_level")?, &levels_of)?;
+    Ok(a)
+}
+
+/// One model and its thinking level, from their `PUT` fields.
+fn apply_model(
+    saved_model: &mut Option<String>,
+    saved_level: &mut Option<String>,
+    model: Option<Option<String>>,
+    level: Option<Option<String>>,
+    levels_of: &impl Fn(Option<&str>) -> Vec<String>,
+) -> ApiResult<()> {
     if let Some(m) = model {
         if let Some(id) = &m {
             if !id.split_once(':').is_some_and(|(p, n)| !p.is_empty() && !n.is_empty()) {
                 return Err(ApiError::unprocessable(format!("Invalid model '{id}': expected '<provider>:<model>', e.g. 'openai:gpt-5'.")));
             }
         }
-        if m != a.model {
+        if m != *saved_model {
             let offered = levels_of(m.as_deref());
-            if a.thinking_level.as_ref().is_some_and(|l| !offered.contains(l)) {
-                a.thinking_level = None;
+            if m.is_none() || saved_level.as_ref().is_some_and(|l| !offered.contains(l)) {
+                *saved_level = None;
             }
         }
-        a.model = m;
+        *saved_model = m;
     }
     if let Some(l) = level {
         if let Some(level) = &l {
-            let offered = levels_of(a.model.as_deref());
+            let offered = levels_of(saved_model.as_deref());
             if !offered.is_empty() && !offered.contains(level) {
                 return Err(ApiError::unprocessable(format!(
                     "'{}' does not offer thinking level '{level}' (it offers: {}).",
-                    a.model.as_deref().unwrap_or("no model"),
+                    saved_model.as_deref().unwrap_or("no model"),
                     offered.join(", ")
                 )));
             }
         }
-        a.thinking_level = l;
+        *saved_level = l;
     }
-    Ok(a)
+    Ok(())
 }
 
 async fn put_settings(raw: Bytes) -> ApiResult<Response> {
@@ -331,7 +343,21 @@ mod tests {
     }
 
     fn settings(model: Option<&str>, level: Option<&str>) -> rs::AgentSettings {
-        rs::AgentSettings { model: model.map(String::from), thinking_level: level.map(String::from) }
+        rs::AgentSettings { model: model.map(String::from), thinking_level: level.map(String::from), ..Default::default() }
+    }
+
+    #[test]
+    fn a_put_sets_the_read_only_model_apart_from_the_main_one() {
+        let levels = |m: Option<&str>| if m == Some("p:thinks") { vec!["low".to_string(), "high".to_string()] } else { vec![] };
+        let put = |a, body| apply_settings_with(a, &body, levels);
+        let a = put(settings(Some("p:main"), None), json!({"read_only_model": "p:thinks", "read_only_thinking_level": "low"})).unwrap();
+        assert_eq!((a.model.as_deref(), a.read_only_model.as_deref(), a.read_only_thinking_level.as_deref()), (Some("p:main"), Some("p:thinks"), Some("low")));
+        let e = put(a.clone(), json!({"read_only_thinking_level": "max"})).unwrap_err();
+        assert!(e.detail.as_str().unwrap().contains("does not offer thinking level 'max'"), "{e:?}");
+        assert!(put(a.clone(), json!({"read_only_model": "thinks"})).is_err(), "the id needs a provider");
+        let cleared = put(a, json!({"read_only_model": null})).unwrap();
+        assert_eq!((cleared.read_only_model, cleared.read_only_thinking_level), (None, None), "Same as main clears both");
+        assert_eq!(settings_json(&settings(None, None))["read_only_model"], Value::Null);
     }
 
     #[test]

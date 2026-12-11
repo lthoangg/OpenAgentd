@@ -45,7 +45,12 @@ fn setup_env() -> &'static Path {
         // Title generation would take scripted turns off the mock providers.
         std::fs::write(root.join("config").join("settings.yaml"), "title_generation:\n  enabled: false\n").unwrap();
         appv3_core::settings::install(appv3_core::settings::Settings::from_env());
-        appv3_core::runtime_settings::save_agent_settings(&appv3_core::runtime_settings::AgentSettings { model: Some("mock:lead".into()), thinking_level: None }).unwrap();
+        appv3_core::runtime_settings::save_agent_settings(&appv3_core::runtime_settings::AgentSettings {
+            model: Some("mock:lead".into()),
+            thinking_level: None,
+            ..Default::default()
+        })
+        .unwrap();
         tmp
     })
     .path()

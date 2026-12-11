@@ -119,7 +119,7 @@ pub fn migrate_legacy_agent_file(agents_dir: &Path, settings_path: &Path) -> any
     };
     let text_of = |k: &str| meta.get(k).and_then(Value::as_str).map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
     let model = text_of("model").filter(|m| !is_unconfigured_model(Some(m)));
-    let agent = rs::AgentSettings { thinking_level: model.as_ref().and(text_of("thinking_level")), model };
+    let agent = rs::AgentSettings { thinking_level: model.as_ref().and(text_of("thinking_level")), model, ..Default::default() };
     rs::save_agent_settings_to(settings_path, &agent)?;
     let listed_tools = meta.get("tools").and_then(Value::as_array).is_some_and(|a| !a.is_empty());
     if !body.trim().is_empty() || listed_tools {
@@ -299,7 +299,7 @@ mod tests {
         let a = rs::agent_settings_from(&p).unwrap();
         assert_eq!((a.model.as_deref(), a.thinking_level.as_deref()), (Some("openai:gpt-5"), Some("high")));
         assert_eq!(std::fs::read_to_string(agents.join("code.md")).unwrap(), old, "the old file is left alone");
-        rs::save_agent_settings_to(&p, &rs::AgentSettings { model: Some("anthropic:claude".into()), thinking_level: None }).unwrap();
+        rs::save_agent_settings_to(&p, &rs::AgentSettings { model: Some("anthropic:claude".into()), thinking_level: None, ..Default::default() }).unwrap();
         assert!(!migrate_legacy_agent_file(&agents, &p).unwrap(), "runs only while settings.yaml has no agent block");
         assert_eq!(rs::agent_settings_from(&p).unwrap().model.as_deref(), Some("anthropic:claude"));
     }

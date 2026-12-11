@@ -28,7 +28,8 @@ struct Lead {
 /// A lead with the real `shell` tool, on a scripted model.
 async fn lead(root: &Path, turns: Vec<MockTurn>) -> Lead {
     common::setup_roots(root);
-    appv3_core::runtime_settings::save_agent_settings(&appv3_core::runtime_settings::AgentSettings { model: Some("mock:mock".into()), thinking_level: None }).unwrap();
+    appv3_core::runtime_settings::save_agent_settings(&appv3_core::runtime_settings::AgentSettings { model: Some("mock:mock".into()), thinking_level: None, ..Default::default() })
+        .unwrap();
     let mock = Arc::new(MockProvider::new(turns));
     let provider: Arc<dyn LlmProvider> = mock.clone();
     let factory: ProviderFactory = Arc::new(move |_, _| Ok(provider.clone()));

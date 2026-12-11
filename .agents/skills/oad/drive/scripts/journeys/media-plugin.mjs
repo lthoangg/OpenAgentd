@@ -1,4 +1,4 @@
-// Image generation as a plugin: the openagentd-media plugin (kept outside this
+// Image generation as a plugin: the media-generation plugin (kept outside this
 // repository) installs with its workspace and credentials permissions, takes
 // its model from its settings form, and its generate_image tool, called
 // through `mcp`, saves a PNG into the session's workspace with the OpenAI key
@@ -9,10 +9,10 @@ import { cpSync, existsSync, readFileSync, writeFileSync } from "node:fs"
 const KEY = "drive-openai-key"
 
 export default async function mediaPlugin({ page, expect, step, open, send, newSessionInDemo, history, sessionId, modelRequests, modelUrl, run, sandbox, demo, api }) {
-  const source = process.env.MEDIA_PLUGIN_DIR || `${process.env.ROOT}/../openagentd-plugins/media`
-  const folder = `${sandbox}/config/plugins/openagentd-media`
+  const source = process.env.MEDIA_PLUGIN_DIR || `${process.env.ROOT}/../plugins/plugins/media-generation`
+  const folder = `${sandbox}/config/plugins/media-generation`
   const dialog = page.getByRole("dialog", { name: "Settings" })
-  const row = dialog.getByRole("listitem", { name: "openagentd-media" })
+  const row = dialog.getByRole("listitem", { name: "media-generation" })
 
   await step("Reload in Settings → Plugins finds the plugin, with its workspace and credentials permissions", async () => {
     if (!existsSync(`${source}/plugin.json`)) throw new Error(`the media plugin is not at ${source}; set MEDIA_PLUGIN_DIR`)
@@ -28,7 +28,7 @@ export default async function mediaPlugin({ page, expect, step, open, send, newS
     // Both widths share the server: clear what an earlier width saved, or the
     // form opens holding these values and Save stays off. On the first width
     // the plugin is not loaded yet and there is nothing to clear.
-    await api("PUT", "/plugins/bundles/openagentd-media/settings", { values: { image_model: null, openai_base_url: null } }).catch(() => {})
+    await api("PUT", "/plugins/bundles/media-generation/settings", { values: { image_model: null, openai_base_url: null } }).catch(() => {})
 
     await open("/")
     await page.getByRole("button", { name: "Settings", exact: true }).click()
@@ -42,12 +42,12 @@ export default async function mediaPlugin({ page, expect, step, open, send, newS
   })
 
   await step("its settings form takes the image model and the API base URL", async () => {
-    const form = row.getByRole("form", { name: "Settings of openagentd-media" })
+    const form = row.getByRole("form", { name: "Settings of media-generation" })
     await form.getByLabel("Image model").fill("openai:gpt-image-1")
     await form.getByLabel("OpenAI API base URL").fill(modelUrl)
     await form.getByRole("button", { name: "Save" }).click()
-    await expect(page.getByText("Saved the settings of openagentd-media")).toBeVisible()
-    const saved = await api("GET", "/plugins/bundles/openagentd-media/settings")
+    await expect(page.getByText("Saved the settings of media-generation")).toBeVisible()
+    const saved = await api("GET", "/plugins/bundles/media-generation/settings")
     expect(saved.values.image_model).toBe("openai:gpt-image-1")
     await page.keyboard.press("Escape")
   })
@@ -55,7 +55,7 @@ export default async function mediaPlugin({ page, expect, step, open, send, newS
   await step("the agent's generate_image call saves the image into the workspace", async () => {
     await newSessionInDemo()
     const prompt = `a red cube ${run}`
-    const args = { action: "call", server: "openagentd-media", tool: "generate_image", arguments: { prompt, filename: `cube-${run}` } }
+    const args = { action: "call", server: "media-generation", tool: "generate_image", arguments: { prompt, filename: `cube-${run}` } }
     await send(`drive:mcp ${JSON.stringify(args)}`)
     await expect(page.getByLabel("Transcript").getByText("Stub (chat): the tool finished.")).toBeVisible({ timeout: 20_000 })
     // The file on disk is the stub's PNG.

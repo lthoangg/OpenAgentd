@@ -1,8 +1,8 @@
 # Image generation as a plugin
 
 Image and video generation is not built in (since v4.0.0): it is the
-`openagentd-media` plugin, kept outside this repository (by default
-`../openagentd-plugins/media` next to the checkout; `MEDIA_PLUGIN_DIR`
+`media-generation` plugin, kept outside this repository (by default
+`../plugins/plugins/media-generation` next to the checkout; `MEDIA_PLUGIN_DIR`
 overrides it). The journey installs it, sets it up, and generates an image.
 
 ## Sub-features
@@ -11,7 +11,7 @@ overrides it). The journey installs it, sets it up, and generates an image.
   `workspace` ("reads and writes files in the session's workspace") and
   `credentials` (openai, codex, googlegenai) permissions.
 - Its settings form: the image model and the OpenAI API base URL.
-- `generate_image` through `mcp` (`server: openagentd-media`): the PNG lands
+- `generate_image` through `mcp` (`server: media-generation`): the PNG lands
   in the session's workspace and the tool answers `![prompt](file.png)`.
 - `credentials.get("openai")`: the key saved under Models reaches OpenAI.
 - The reply shows the image, loaded from the workspace.

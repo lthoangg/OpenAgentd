@@ -299,7 +299,13 @@ async fn put_settings(raw: Bytes) -> ApiResult<Response> {
         Ok(next)
     })
     .await?;
-    tracing::info!("agent_settings_saved model={:?} thinking_level={:?}", saved.model, saved.thinking_level);
+    tracing::info!(
+        "agent_settings_saved model={:?} thinking_level={:?} read_only_model={:?} read_only_thinking_level={:?}",
+        saved.model,
+        saved.thinking_level,
+        saved.read_only_model,
+        saved.read_only_thinking_level
+    );
     Ok(json(settings_json(&saved)))
 }
 

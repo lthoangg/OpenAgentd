@@ -1,16 +1,18 @@
 /**
  * Settings → Models → Default model: one provider·model picker and the
- * thinking levels of the chosen model. Each change saves at once.
+ * thinking levels of the chosen model, and the same for read-only agents.
+ * Each change saves at once.
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 
 const MODELS = [
   { id: 'openai:gpt-5', provider: 'openai', model: 'gpt-5', vision: true, output_image: false, output_video: false, thinking_levels: ['low', 'medium', 'high'], summary_trigger_tokens: 0, fast_mode: false },
   { id: 'openai:gpt-4.1', provider: 'openai', model: 'gpt-4.1', vision: true, output_image: false, output_video: false, thinking_levels: [], summary_trigger_tokens: 0, fast_mode: false },
   { id: 'openai:gpt-image', provider: 'openai', model: 'gpt-image', vision: false, output_image: true, output_video: false, thinking_levels: [], summary_trigger_tokens: 0, fast_mode: false },
 ]
-let settings: { model: string | null; thinking_level: string | null } = { model: null, thinking_level: null }
+type Settings = { model: string | null; thinking_level: string | null; read_only_model?: string | null; read_only_thinking_level?: string | null }
+let settings: Settings = { model: null, thinking_level: null }
 let saved: unknown[] = []
 let phone = false
 let loadError: Error | null = null
@@ -23,9 +25,10 @@ mock.module('@/queries', () => ({
 mock.module('@/hooks/use-is-phone', () => ({ useIsPhone: () => phone }))
 // The real combobox is a typeahead; a list of buttons stands in for picking.
 mock.module('@/components/settings/ModelCombobox', () => ({
-  ModelCombobox: ({ value, options, onChange }: { value: string; options: { id: string }[]; onChange: (v: string) => void }) => (
-    <div data-value={value} data-testid="model-picker">
+  ModelCombobox: ({ value, options, onChange, ariaLabel, placeholder }: { value: string; options: { id: string }[]; onChange: (v: string) => void; ariaLabel?: string; placeholder?: string }) => (
+    <div data-value={value} data-placeholder={placeholder} data-testid={ariaLabel ?? 'model-picker'}>
       {options.map((o) => <button key={o.id} type="button" onClick={() => onChange(o.id)}>{o.id}</button>)}
+      <button type="button" onClick={() => onChange('')}>clear</button>
     </div>
   ),
 }))
@@ -56,14 +59,14 @@ describe('DefaultModelCard', () => {
     render(<DefaultModelCard />)
     expect(screen.getByText(/Not set yet/)).toBeTruthy()
     expect(screen.getByTestId('model-picker').dataset.value).toBe('')
-    expect(screen.queryByText('openai:gpt-image')).toBeNull()
+    expect(within(screen.getByTestId('model-picker')).queryByText('openai:gpt-image')).toBeNull()
     expect(screen.queryByRole('radiogroup', { name: 'Thinking level' })).toBeNull()
   })
 
   it('saves a picked model at once', () => {
     settings = { model: 'openai:gpt-4.1', thinking_level: null }
     render(<DefaultModelCard />)
-    fireEvent.click(screen.getByText('openai:gpt-5'))
+    fireEvent.click(within(screen.getByTestId('model-picker')).getByText('openai:gpt-5'))
     expect(saved).toEqual([{ model: 'openai:gpt-5' }])
   })
 
@@ -88,6 +91,27 @@ describe('DefaultModelCard', () => {
     settings = { model: 'anthropic:claude-old', thinking_level: null }
     render(<DefaultModelCard />)
     expect(screen.getByTestId('model-picker').dataset.value).toBe('anthropic:claude-old')
-    expect(screen.getByText('anthropic:claude-old')).toBeTruthy()
+    expect(screen.getAllByText('anthropic:claude-old').length).toBeGreaterThan(0)
+  })
+
+  it('leaves read-only agents on the default model until one is picked', () => {
+    settings = { model: 'openai:gpt-5', thinking_level: null, read_only_model: null }
+    render(<DefaultModelCard />)
+    const picker = screen.getByTestId('Read-only agents model')
+    expect(picker.dataset.value).toBe('')
+    expect(picker.dataset.placeholder).toBe('Same as default model')
+    expect(screen.queryByRole('radiogroup', { name: 'Read-only agents thinking level' })).toBeNull()
+    fireEvent.click(within(picker).getByText('openai:gpt-4.1'))
+    expect(saved).toEqual([{ read_only_model: 'openai:gpt-4.1' }])
+  })
+
+  it("saves the read-only model's thinking level, and clearing the model goes back to the default", () => {
+    settings = { model: 'openai:gpt-4.1', thinking_level: null, read_only_model: 'openai:gpt-5', read_only_thinking_level: 'low' }
+    render(<DefaultModelCard />)
+    const group = screen.getByRole('radiogroup', { name: 'Read-only agents thinking level' })
+    expect(within(group).getByRole('radio', { name: 'Low' }).getAttribute('aria-checked')).toBe('true')
+    fireEvent.click(within(group).getByRole('radio', { name: 'High' }))
+    fireEvent.click(within(screen.getByTestId('Read-only agents model')).getByText('clear'))
+    expect(saved).toEqual([{ read_only_thinking_level: 'high' }, { read_only_model: null }])
   })
 })

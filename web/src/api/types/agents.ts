@@ -180,6 +180,9 @@ export interface AgentUsage {
 export interface AgentSettings {
   model: string | null
   thinking_level: string | null
+  /** The model agents started read-only run on; `null`: the default model. */
+  read_only_model?: string | null
+  read_only_thinking_level?: string | null
 }
 
 /** A built-in tool: every one is always on (Settings → Tools lists them). */

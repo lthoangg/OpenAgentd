@@ -525,7 +525,7 @@ function SessionRowView({
               <div key={subId} className={`group/sub flex h-(--spacing-list-row) items-center rounded-control pr-1 ${listRowSurface(isSubCurrent)}`}>
                     <button
                       type="button"
-                      title={[sub.title ? `${sub.handle}: ${sub.title}` : sub.handle, sub.word].filter(Boolean).join(' · ')}
+                      title={[sub.title ? `${sub.handle}: ${sub.title}` : sub.handle, sub.session.read_only ? 'read-only' : null, sub.word].filter(Boolean).join(' · ')}
                       data-sidebar-session=""
                       aria-current={isSubCurrent ? 'page' : undefined}
                       {...(isSubCurrent ? {} : sessionPrefetchProps(subId, sub.workspace))}
@@ -548,6 +548,9 @@ function SessionRowView({
                       <span className="max-w-[45%] shrink-0 truncate font-mono text-(--color-text)">
                         {sub.handle}
                       </span>
+                      {sub.session.read_only && (
+                        <span className="shrink-0 text-meta text-(--color-text-muted)">read-only</span>
+                      )}
                       {sub.title && (
                         <span className="min-w-0 flex-1 truncate">
                           {sub.title}

@@ -24,6 +24,8 @@ async fn a_read_only_session_reads_back_and_v2_modes_read_as_full() {
     let full = create_session(&pool, NewSession { workspace: "/w".into(), ..Default::default() }).await.unwrap();
     assert!(get_session(&pool, &ro.id).await.unwrap().unwrap().read_only());
     assert!(!full.read_only());
+    assert_eq!(api::session_response(&ro, &Default::default())["read_only"], serde_json::json!(true));
+    assert!(api::session_response(&full, &Default::default()).get("read_only").is_none(), "absent when false");
     sqlx::query("UPDATE chat_sessions SET interaction_mode='plan' WHERE id=?").bind(&full.id).execute(&pool).await.unwrap();
     assert!(!get_session(&pool, &full.id).await.unwrap().unwrap().read_only());
 }

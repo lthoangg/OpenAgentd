@@ -128,6 +128,8 @@ export interface SessionResponse {
    * list rows, which `active=true` then includes; absent when false.
    */
   background_work?: boolean
+  /** An agent started read-only: no tools that edit files (v3); absent when false. */
+  read_only?: boolean
   /** The session's plan was submitted and waits for the user's decision (omitted when false). */
   plan_review?: boolean
   /** When the session was pinned in the sidebar (v3); absent when unpinned. */

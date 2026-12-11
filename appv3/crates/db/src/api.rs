@@ -82,6 +82,10 @@ pub fn session_response(s: &ChatSession, o: &SessionOverlay) -> Map<String, Valu
     if o.plan_review {
         m.insert("plan_review".into(), Value::Bool(true));
     }
+    // v3 addition, omitted when false: an agent `team` started read-only.
+    if s.read_only() {
+        m.insert("read_only".into(), Value::Bool(true));
+    }
     put(&mut m, "activity", o.activity.map(|a| Value::String(a.into())));
     // v3 addition, omitted without a live goal.
     put(&mut m, "goal_status", o.goal_status.clone().map(Value::String));

@@ -52,6 +52,7 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   { section: 'account_devices', label: 'Add a device', keywords: ['account', 'cloud', 'sign out', 'logout', 'remove this device', 'can add devices', 'devices', 'remote control'] },
   // Default model, tools, skills, connectors, plugins, memory
   { section: 'models', label: 'Default model', keywords: ['model', 'thinking', 'thinking level', 'reasoning', 'effort', 'default agent', 'main agent'], anchor: 'Default model' },
+  { section: 'models', label: 'Read-only agents model', keywords: ['read-only', 'read only', 'subagent', 'helper', 'cheap model', 'small model', 'explorer', 'review'], anchor: 'Default model' },
   { section: 'tools', label: 'Built-in tools', keywords: ['tools', 'read', 'shell', 'patch', 'preview', 'browser', 'capabilities'], anchor: 'Files' },
   { section: 'skills', label: 'Skill instructions', keywords: ['skill.md', 'instruction pack', 'new skill', 'create skill'], anchor: 'Skills' },
   { section: 'connectors', label: 'Connector tools', keywords: ['mcp server', 'model context protocol', 'stdio', 'http', 'oauth', 'restart', 'new server', 'new connector', 'tool'], anchor: 'Connectors' },

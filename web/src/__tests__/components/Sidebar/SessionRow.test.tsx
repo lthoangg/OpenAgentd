@@ -117,6 +117,18 @@ describe('SessionRow actions', () => {
     const order = screen.getAllByLabelText(/^More actions for agent /).map((b) => b.getAttribute('aria-label'))
     expect(order).toEqual(['More actions for agent latest', 'More actions for agent middle', 'More actions for agent first'])
   })
+
+  it('marks a read-only agent on its row and in its tooltip', () => {
+    const team: SessionResponse = {
+      ...lead,
+      subagents: [{ ...lead.subagents![0], id: 'ro', agent_name: 'agent#1', title: 'agent#1', read_only: true }, { ...lead.subagents![0], id: 'full', agent_name: 'agent#2', title: 'agent#2' }],
+    }
+    render(row(() => {}, team))
+    fireEvent.click(screen.getByLabelText('Expand 2 agents'))
+    expect(screen.getAllByText('read-only')).toHaveLength(1)
+    const titles = [...document.querySelectorAll('[data-sidebar-session]')].map((b) => b.getAttribute('title'))
+    expect(titles).toContain('agent#1 · read-only · Running')
+  })
 })
 
 describe('SessionRow goal mark', () => {

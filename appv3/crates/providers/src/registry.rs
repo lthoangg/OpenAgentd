@@ -109,6 +109,17 @@ fn pos_int(v: Option<&Value>) -> Option<i64> {
     v.and_then(|v| if v.is_boolean() { None } else { v.as_i64() }).filter(|n| *n > 0)
 }
 
+/// The four per-million-token prices of a models.dev cost object.
+fn price_fields(cost: &Map<String, Value>) -> Map<String, Value> {
+    let mut c = Map::new();
+    for k in ["input", "output", "cache_read", "cache_write"] {
+        if let Some(v) = cost.get(k).filter(|v| v.is_number()).and_then(|v| v.as_f64()) {
+            c.insert(k.into(), json!(v));
+        }
+    }
+    c
+}
+
 fn normalize_models_dev(data: &Value) -> Registry {
     let mut reg = Registry::new();
     let Some(obj) = data.as_object() else { return reg };
@@ -160,11 +171,28 @@ fn normalize_models_dev(data: &Value) -> Registry {
                 }
             }
             if let Some(Value::Object(cost)) = m.get("cost") {
-                let mut c = Map::new();
-                for k in ["input", "output", "cache_read", "cache_write"] {
-                    if let Some(v) = cost.get(k).filter(|v| v.is_number()).and_then(|v| v.as_f64()) {
-                        c.insert(k.into(), json!(v));
-                    }
+                let mut c = price_fields(cost);
+                // Context tiers: a higher price once a request passes `size`
+                // tokens. `context_over_200k` repeats the last tier for old
+                // readers and is not read.
+                let tiers: Vec<Value> = cost
+                    .get("tiers")
+                    .and_then(|v| v.as_array())
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|t| {
+                        let tier = t.get("tier")?;
+                        if tier.get("type").and_then(|v| v.as_str()).is_some_and(|ty| ty != "context") {
+                            return None;
+                        }
+                        let size = tier.get("size")?.as_i64().filter(|n| *n >= 0)?;
+                        let mut p = price_fields(t.as_object()?);
+                        p.insert("above".into(), size.into());
+                        Some(Value::Object(p))
+                    })
+                    .collect();
+                if !tiers.is_empty() {
+                    c.insert("tiers".into(), Value::Array(tiers));
                 }
                 if !c.is_empty() {
                     entry.insert("cost".into(), Value::Object(c));
@@ -406,11 +434,30 @@ pub struct ModelCost {
     pub output: Option<f64>,
     pub cache_read: Option<f64>,
     pub cache_write: Option<f64>,
+    /// Prices for a long context: `(size, prices)`, used once a request's
+    /// prompt passes `size` tokens. See [`ModelCost::for_context`].
+    pub tiers: Vec<(i64, ModelCost)>,
 }
 
 impl ModelCost {
     fn priced(&self) -> bool {
         self.input.is_some() || self.output.is_some()
+    }
+
+    /// The prices for a request whose prompt (cached tokens included) is
+    /// `context` tokens long: those of the largest tier it passes, falling
+    /// back to the base price for any the tier does not list.
+    pub fn for_context(&self, context: i64) -> ModelCost {
+        let Some((_, t)) = self.tiers.iter().filter(|(size, _)| context > *size).max_by_key(|(size, _)| *size) else {
+            return self.clone();
+        };
+        ModelCost {
+            input: t.input.or(self.input),
+            output: t.output.or(self.output),
+            cache_read: t.cache_read.or(self.cache_read),
+            cache_write: t.cache_write.or(self.cache_write),
+            tiers: vec![],
+        }
     }
 }
 
@@ -418,8 +465,12 @@ const BARE_PREF: &[&str] = &["openai", "anthropic", "google", "googlegenai", "de
 
 fn cost_of(v: &Value) -> ModelCost {
     let c = v.get("cost");
-    let f = |k: &str| c.and_then(|c| c.get(k)).filter(|v| v.is_number()).and_then(|v| v.as_f64());
-    ModelCost { input: f("input"), output: f("output"), cache_read: f("cache_read"), cache_write: f("cache_write") }
+    let prices = |c: Option<&Value>| {
+        let f = |k: &str| c.and_then(|c| c.get(k)).filter(|v| v.is_number()).and_then(|v| v.as_f64());
+        ModelCost { input: f("input"), output: f("output"), cache_read: f("cache_read"), cache_write: f("cache_write"), tiers: vec![] }
+    };
+    let tiers = c.and_then(|c| c.get("tiers")).and_then(|t| t.as_array()).into_iter().flatten().filter_map(|t| Some((t.get("above")?.as_i64()?, prices(Some(t))))).collect();
+    ModelCost { tiers, ..prices(c) }
 }
 
 /// The raw registry entry for a model.
@@ -468,6 +519,7 @@ pub fn get_model_cost_at(model_id: Option<&str>, at: DateTime<Utc>) -> ModelCost
             output: peak.output.map(|p| p / 2.0),
             cache_read: peak.cache_read.map(|p| p / 2.0),
             cache_write: peak.cache_write.map(|p| p / 2.0),
+            tiers: vec![],
         },
         Some(peak) => peak,
         None => get_model_cost(model_id),
@@ -488,7 +540,7 @@ fn deepseek_peak_cost(model_id: Option<&str>) -> Option<ModelCost> {
         "deepseek-v4-pro" => (1.32, 3.96, 0.044),
         _ => return None,
     };
-    Some(ModelCost { input: Some(input), output: Some(output), cache_read: Some(cache_read), cache_write: None })
+    Some(ModelCost { input: Some(input), output: Some(output), cache_read: Some(cache_read), ..Default::default() })
 }
 
 /// DeepSeek's peak hours are 01:00–04:00 and 06:00–10:00 UTC, Monday to
@@ -575,7 +627,39 @@ mod tests {
     }
 
     fn cost(input: f64, output: f64, cache_read: f64) -> ModelCost {
-        ModelCost { input: Some(input), output: Some(output), cache_read: Some(cache_read), cache_write: None }
+        ModelCost { input: Some(input), output: Some(output), cache_read: Some(cache_read), ..Default::default() }
+    }
+
+    fn tiered_registry() -> Registry {
+        let md = json!({"anthropic": {"id": "anthropic", "models": {"small": {"id": "small", "cost": {
+            "input": 0.1, "output": 0.5, "cache_read": 0.01, "cache_write": 0.125,
+            "tiers": [
+                {"input": 0.8, "output": 4.0, "cache_read": 0.08, "tier": {"type": "context", "size": 200000}},
+                {"input": 0.5, "output": 2.5, "cache_read": 0.05, "cache_write": 0.625, "tier": {"type": "context", "size": 100000}}
+            ],
+            "context_over_200k": {"input": 9.0, "output": 9.0}
+        }}}}});
+        build_registry(Some(&md), &Registry::new())
+    }
+
+    #[test]
+    fn a_long_context_pays_the_price_of_the_largest_tier_it_passes() {
+        let base = cost_of(&tiered_registry()["anthropic:small"]);
+        let at = |context| {
+            let c = base.for_context(context);
+            (c.input, c.output, c.cache_read, c.cache_write)
+        };
+        assert_eq!(at(0), (Some(0.1), Some(0.5), Some(0.01), Some(0.125)));
+        assert_eq!(at(100_000), (Some(0.1), Some(0.5), Some(0.01), Some(0.125)), "a tier starts past its size");
+        assert_eq!(at(100_001), (Some(0.5), Some(2.5), Some(0.05), Some(0.625)));
+        // The 200k tier lists no cache_write price: the base price stands.
+        assert_eq!(at(250_000), (Some(0.8), Some(4.0), Some(0.08), Some(0.125)));
+    }
+
+    #[test]
+    fn a_model_without_tiers_costs_the_same_at_any_context() {
+        let flat = cost(1.0, 2.0, 0.1);
+        assert_eq!(flat.for_context(5_000_000), flat);
     }
 
     #[test]

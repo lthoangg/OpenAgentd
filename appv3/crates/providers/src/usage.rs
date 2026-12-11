@@ -1,6 +1,6 @@
 //! Token-usage accounting and cost computation.
 
-use crate::registry::get_model_cost_at;
+use crate::registry::{get_model_cost_at, ModelCost};
 use crate::types::Usage;
 use chrono::{DateTime, Utc};
 use serde_json::{json, Map, Value};
@@ -97,7 +97,12 @@ pub fn usage_to_dict(usage: &Usage, model_id: Option<&str>) -> Value {
 }
 
 fn estimate_cost_at(usage: &Usage, model_id: Option<&str>, at: DateTime<Utc>) -> Option<Value> {
-    let prices = get_model_cost_at(model_id, at);
+    price_usage(usage, &get_model_cost_at(model_id, at))
+}
+
+/// The cost of `usage` at `prices`, at the tier its prompt length reaches.
+fn price_usage(usage: &Usage, prices: &ModelCost) -> Option<Value> {
+    let prices = prices.for_context(usage.prompt_tokens);
     let mut comps: Vec<(&str, f64)> = vec![];
     let cached = usage.cached_tokens.unwrap_or(0);
     let cw = usage.cache_write_tokens.unwrap_or(0);
@@ -319,5 +324,21 @@ mod tests {
         // 0.5M cached × 0.006 + 0.5M uncached × 0.30 + 1M output × 1.20.
         assert!((peak["estimated_usd"].as_f64().unwrap() - 1.353).abs() < 1e-12, "{peak}");
         assert!((off["estimated_usd"].as_f64().unwrap() - 0.6765).abs() < 1e-12, "{off}");
+    }
+
+    #[test]
+    fn a_reply_past_a_context_tier_is_priced_at_that_tier() {
+        let base = crate::registry::ModelCost { input: Some(0.1), output: Some(0.5), cache_read: Some(0.01), cache_write: None, ..Default::default() };
+        let tier = crate::registry::ModelCost { input: Some(0.5), output: Some(2.5), cache_read: Some(0.05), ..Default::default() };
+        let prices = crate::registry::ModelCost { tiers: vec![(100_000, tier)], ..base };
+        // Cached tokens count toward the context: 20k uncached + 130k cached passes 100k.
+        let long = Usage { prompt_tokens: 150_000, completion_tokens: 1_000, cached_tokens: Some(130_000), ..Default::default() };
+        let c = price_usage(&long, &prices).unwrap();
+        // 130k × 0.05 + 20k × 0.5 + 1k × 2.5, per million.
+        assert!((c["estimated_usd"].as_f64().unwrap() - 0.019).abs() < 1e-12, "{c}");
+        let short = Usage { prompt_tokens: 90_000, completion_tokens: 1_000, cached_tokens: Some(80_000), ..Default::default() };
+        let c = price_usage(&short, &prices).unwrap();
+        // 80k × 0.01 + 10k × 0.1 + 1k × 0.5, per million.
+        assert!((c["estimated_usd"].as_f64().unwrap() - 0.0023).abs() < 1e-12, "{c}");
     }
 }

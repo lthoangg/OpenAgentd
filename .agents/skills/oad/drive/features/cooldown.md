@@ -21,7 +21,8 @@ cooldown ends. The limited row then turns ready again by itself.
 - Picking a cooling account in the picker locks the session to it and tries
   it again at once.
 - A signed-in account whose usage shows a window at 100% (or a reached spend
-  cap) reads "Usage limit reached · resets in …" in Settings instead of
+  cap) reads "Usage limit reached · resets in …" in Settings, once its Refresh
+  has read it (opening Settings reads no usage), instead of
   Ready, before any request fails and after a restart (journey
   `usage-limit`).
 

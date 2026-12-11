@@ -512,6 +512,8 @@ describe('ProviderCard — an account whose usage is used up', () => {
       },
     ],
   })
+  /** Usage is read when Refresh is pressed, not when the card opens. */
+  const readUsage = async () => fireEvent.click(await screen.findByRole('button', { name: /^Refresh usage for / }))
   const oneAccount = (over: Partial<Parameters<typeof credential>[0]> = {}): ProviderInfo => ({
     ...codex,
     stored_credentials: [credential({ id: 'cred_me', label: 'me@example.com', kind: 'oauth', hint: null, in_use: true, ...over })],
@@ -520,6 +522,7 @@ describe('ProviderCard — an account whose usage is used up', () => {
   it('says the usage limit is reached instead of Ready, with its reset, while the pool still reads ready', async () => {
     mockUsage.mockImplementation(() => Promise.resolve(usage(100, nowS() + 2 * 86_400 + 3 * 3600 + 30)))
     renderCard(oneAccount())
+    await readUsage()
     const row = rows('Codex accounts')[0]
     const chip = await within(row).findByText(/Usage limit reached · resets in 51h/)
     expect(chip.closest('[data-slot="chip"]')?.getAttribute('data-tone')).toBe('warning')
@@ -531,12 +534,14 @@ describe('ProviderCard — an account whose usage is used up', () => {
   it('stays Ready while every window has room, or once a used-up window has reset', async () => {
     mockUsage.mockImplementation(() => Promise.resolve(usage(64, nowS() + 86_400)))
     const view = renderCard(oneAccount())
+    await readUsage()
     expect(await screen.findByText(/64%/)).toBeTruthy()
     expect(within(rows('Codex accounts')[0]).getByText('Ready')).toBeTruthy()
     view.unmount()
 
     mockUsage.mockImplementation(() => Promise.resolve(usage(100, nowS() - 60)))
     renderCard(oneAccount())
+    await readUsage()
     expect(await screen.findByText(/100%/)).toBeTruthy()
     expect(within(rows('Codex accounts')[0]).getByText('Ready')).toBeTruthy()
     expect(screen.queryByText(/Usage limit reached/)).toBeNull()
@@ -545,6 +550,7 @@ describe('ProviderCard — an account whose usage is used up', () => {
   it('says a reached spend cap the same way', async () => {
     mockUsage.mockImplementation(() => Promise.resolve(usage(20, nowS() + 86_400, { spend: { reached: true, resets_at: nowS() + 630 } })))
     renderCard(oneAccount())
+    await readUsage()
     expect(await screen.findByText(/Spend limit reached · resets in 10m/)).toBeTruthy()
     expect(screen.queryByText('Ready')).toBeNull()
   })
@@ -552,6 +558,7 @@ describe('ProviderCard — an account whose usage is used up', () => {
   it('lets the used-up weekly window outrank a short rate-limit cooldown', async () => {
     mockUsage.mockImplementation(() => Promise.resolve(usage(100, nowS() + 86_400 + 30)))
     renderCard(oneAccount({ status: 'cooling_down', cooldown_reason: 'rate_limit', cooldown_until: nowS() + 45 }))
+    await readUsage()
     expect(await screen.findByText(/Usage limit reached · resets in 24h/)).toBeTruthy()
     expect(screen.queryByText(/Rate-limited/)).toBeNull()
   })

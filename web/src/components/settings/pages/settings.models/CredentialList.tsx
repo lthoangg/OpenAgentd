@@ -111,7 +111,7 @@ function rowCaption(c: StoredCredential, ctx: RowContext, index: number, limit: 
 /** API-key "Show usage": the provider's key-level usage under that key, opened on demand. */
 function KeyUsage({ providerId, providerLabel, credentialId, label }: { providerId: string; providerLabel: string; credentialId: string; label: string }) {
   return (
-    <UsageScope providerId={providerId} providerLabel={providerLabel} credentialId={credentialId} label={label} title="Usage" emptyText="Usage is unavailable right now.">
+    <UsageScope providerId={providerId} providerLabel={providerLabel} credentialId={credentialId} label={label} title="Usage" emptyText="Usage is unavailable right now." auto>
       {({ body }) => body}
     </UsageScope>
   )

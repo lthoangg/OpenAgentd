@@ -149,6 +149,8 @@ const MAX_TIMER_MS = 2 ** 31 - 1
  *   not a manual refetch, not the poll. One probe is scheduled for when the
  *   wait ends. A sign-in that needs attention is the same until it is renewed.
  * - Only `refresh` (the Refresh button) asks the daemon to skip its cache.
+ *   With `enabled` false nothing is asked until `refresh`; the held reading
+ *   is what shows.
  * - A failed refresh never erases numbers already held.
  */
 export function useProviderUsageQuery(providerId: string, enabled: boolean, credentialId?: string) {
@@ -186,6 +188,8 @@ export function useProviderUsageQuery(providerId: string, enabled: boolean, cred
     },
     enabled,
     retry: false,
+    // A reading stays until it is replaced: Settings shows it again on the next visit without asking.
+    gcTime: Infinity,
     staleTime: () => (activeBlock(client, queryKey) ? Infinity : USAGE_STALE_MS),
     refetchInterval: () => (!enabled || quiet() ? false : USAGE_POLL_MS),
     refetchOnWindowFocus: () => !quiet(),

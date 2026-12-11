@@ -1,6 +1,7 @@
 // A signed-in account whose weekly usage window is used up says so in
 // Settings → Models ("Usage limit reached · resets in …") instead of Ready,
-// before any request has failed: the pool still calls it ready.
+// before any request has failed: the pool still calls it ready. Opening
+// Settings reads no usage; the account's Refresh does.
 // Feature notes: ../../features/cooldown.md
 export default async function usageLimit({ page, expect, step, open, run }) {
   const nowS = () => Math.floor(Date.now() / 1000)
@@ -20,6 +21,7 @@ export default async function usageLimit({ page, expect, step, open, run }) {
       secondary: { used_percent: weekly, window_minutes: 10_080, resets_at: nowS() + 2 * 86_400 + 3 * 3600 },
     }],
   })
+  const requests = []
   const settings = page.getByRole("dialog", { name: "Settings" })
   const accounts = settings.getByRole("list", { name: "ChatGPT accounts" })
   const row = (label) => accounts.getByRole("listitem").filter({ hasText: label })
@@ -39,6 +41,7 @@ export default async function usageLimit({ page, expect, step, open, run }) {
     })
     await page.route("**/api/settings/providers/codex/usage*", (route) => {
       const id = new URL(route.request().url()).searchParams.get("credential_id")
+      requests.push(id)
       return route.fulfill({ json: usage(id === "cred_spent" ? 100 : 40) })
     })
     await open("/")
@@ -48,8 +51,25 @@ export default async function usageLimit({ page, expect, step, open, run }) {
     await expect(accounts.getByRole("listitem")).toHaveCount(2)
   })
 
+  await step("opening Settings reads no usage: each account says so, and the used-up one still reads Ready", async () => {
+    await expect(row(spent)).toContainText("Usage not checked yet. Press Refresh to read it.")
+    await expect(row(fresh)).toContainText("Usage not checked yet. Press Refresh to read it.")
+    await expect(row(spent).getByText("Ready", { exact: true })).toHaveCount(1)
+    expect(requests).toEqual([])
+    await row(fresh).scrollIntoViewIfNeeded()
+  })
+
+  await step("Refresh on the used-up account reads only that account", async () => {
+    await row(spent).getByRole("button", { name: `Refresh usage for ${spent}` }).click()
+    await expect(row(spent)).toContainText("100% used")
+    await expect(row(fresh)).toContainText("Usage not checked yet.")
+    expect(requests).toEqual(["cred_spent"])
+    await row(fresh).getByRole("button", { name: `Refresh usage for ${fresh}` }).click()
+    await expect(row(fresh)).toContainText("40% used")
+  })
+
   await step("the used-up account says Usage limit reached, not Ready", async () => {
-    await expect(row(spent)).toContainText(/Usage limit reached · resets in 51h/)
+    await expect(row(spent)).toContainText(/Usage limit reached · resets in 5[01]h/)
     await expect(row(spent)).toContainText("Skipped until its limit resets; the next account is used meanwhile.")
     await expect(row(spent).getByText("Ready", { exact: true })).toHaveCount(0)
     await expect(row(fresh)).toContainText("Ready")

@@ -122,6 +122,8 @@ function UsageBody({ query, remainingMs, label, providerId, providerLabel, crede
     )
   }
   if (!data && query.isLoading) return <UsageSkeleton />
+  // Nothing held and nothing asked: usage is read when Refresh is pressed, not on opening.
+  if (!data && !error && !query.isFetching) return <Quiet>Usage not checked yet. Press Refresh to read it.</Quiet>
 
   const hasData = Boolean(data && data.limits.length > 0) && !expired
   // Held numbers survive any refresh failure; they are only ever labelled "last updated".
@@ -188,8 +190,10 @@ function UsageBody({ query, remainingMs, label, providerId, providerLabel, crede
  * Owns one usage query and hands the caller its visible parts, so a profile
  * header can place the plan and Refresh while the body sits below, and
  * whether the numbers say a limit is used up (`limit`), for the status chip.
- * Mounting it is what starts requests: render it only for a profile that
- * should have usage.
+ *
+ * Opening Settings asks the provider for nothing: the body shows what is
+ * already held, and Refresh reads it. `auto` is for a block the user opened
+ * to see usage, which reads it as it opens and then keeps it current.
  */
 export function UsageScope({
   providerId,
@@ -200,11 +204,13 @@ export function UsageScope({
   title,
   emptyText,
   quietUnsupported,
+  auto = false,
   children,
 }: Omit<BodyProps, 'query' | 'remainingMs'> & {
+  auto?: boolean
   children: (parts: { plan: string | null; refresh: ReactNode; body: ReactNode; limit: UsageLimitReached | null }) => ReactNode
 }) {
-  const query = useProviderUsageQuery(providerId, true, credentialId)
+  const query = useProviderUsageQuery(providerId, auto, credentialId)
   const remainingMs = useRetryCountdown(query.error)
   const cooling = remainingMs > 0
   const trusted = query.error?.kind !== 'credentials' ? query.data : undefined
@@ -237,13 +243,17 @@ export function UsageScope({
 
 /**
  * Provider-wide usage for a provider that is not an OAuth sign-in (API key,
- * local, cloud): the block it always had, headed "Usage". Mount it only while
- * the provider's details are open.
+ * local, cloud): the block it always had, headed "Usage", with its own Refresh.
  */
 export function ProviderUsageBlock({ providerId, label }: { providerId: string; label: string }) {
   return (
     <UsageScope providerId={providerId} providerLabel={label} label={label} title="Usage" quietUnsupported>
-      {({ body }) => body}
+      {({ refresh, body }) => (
+        <div className="space-y-1.5">
+          <div className="flex justify-end">{refresh}</div>
+          {body}
+        </div>
+      )}
     </UsageScope>
   )
 }

@@ -312,13 +312,16 @@ describe('ModelsSettingsPage', () => {
     expect(await screen.findByText('Plugin OAuth')).toBeTruthy()
     // A lone provider opens by itself; usage lives in one sign-in row, not an outer block.
     await waitFor(() => expect(screen.getByText('Provider sign-in')).toBeTruthy())
+    // Opening Settings reads no usage; Refresh does.
+    expect(screen.queryByText('42% used')).toBeNull()
+    fireEvent.click(await screen.findByRole('button', { name: 'Refresh usage for Provider sign-in' }))
     await waitFor(() => expect(screen.getByText('42% used')).toBeTruthy())
     expect(screen.queryByText('Usage')).toBeNull()
     expect(screen.getByText('Model A')).toBeTruthy()
     expect(screen.getByText('Live')).toBeTruthy()
   })
 
-  it('does not poll usage for a collapsed provider', async () => {
+  it('asks for no usage when a provider opens, only when Refresh is pressed', async () => {
     const hits: string[] = []
     server.use(
       providersHandler([
@@ -331,11 +334,16 @@ describe('ModelsSettingsPage', () => {
       }),
     )
     renderPage()
-    const one = await screen.findByRole('button', { name: /One/ })
+    const one = await screen.findByRole('button', { name: /^One/ })
     await new Promise((r) => setTimeout(r, 50))
     expect(hits).toEqual([])
     fireEvent.click(one)
+    await screen.findByText('Usage not checked yet. Press Refresh to read it.')
+    await new Promise((r) => setTimeout(r, 50))
+    expect(hits).toEqual([])
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh usage for Provider sign-in' }))
     await waitFor(() => expect(hits).toEqual(['one']))
+    fireEvent.click(one)
     fireEvent.click(one)
     await new Promise((r) => setTimeout(r, 50))
     expect(hits).toEqual(['one'])
@@ -390,6 +398,7 @@ describe('ModelsSettingsPage', () => {
     renderPage()
 
     expect(await screen.findByText('OpenRouter')).toBeTruthy()
+    fireEvent.click(await screen.findByRole('button', { name: 'Refresh usage for OpenRouter' }))
     await waitFor(() => expect(screen.getByText('OpenRouter Credits')).toBeTruthy())
     expect(screen.getByText('Credits available')).toBeTruthy()
     expect(screen.getByText('$42.50')).toBeTruthy()
@@ -409,7 +418,7 @@ describe('ModelsSettingsPage', () => {
         provider('Bravo', { description: 'Bravo blurb', is_configured: false, is_saved: false, is_reachable: null }),
       ])
       renderPage()
-      const alpha = await screen.findByRole('button', { name: /Alpha/ })
+      const alpha = await screen.findByRole('button', { name: /^Alpha/ })
       expect(alpha.getAttribute('aria-expanded')).toBe('false')
       expect(screen.queryByText('Alpha blurb')).toBeNull()
       expect(screen.queryByRole('button', { name: 'Test' })).toBeNull()
@@ -419,13 +428,13 @@ describe('ModelsSettingsPage', () => {
       expect(screen.getByText('Alpha blurb')).toBeTruthy()
       expect(screen.getByRole('button', { name: 'Test' })).toBeTruthy()
       // Bravo stays closed
-      expect(screen.getByRole('button', { name: /Bravo/ }).getAttribute('aria-expanded')).toBe('false')
+      expect(screen.getByRole('button', { name: /^Bravo/ }).getAttribute('aria-expanded')).toBe('false')
     })
 
     it('opens the row by itself when the list holds only one provider', async () => {
       useProviders([provider('Alpha', { description: 'Alpha blurb' })])
       renderPage()
-      const alpha = await screen.findByRole('button', { name: /Alpha/ })
+      const alpha = await screen.findByRole('button', { name: /^Alpha/ })
       expect(alpha.getAttribute('aria-expanded')).toBe('true')
       expect(screen.getByText('Alpha blurb')).toBeTruthy()
       expect(screen.getByRole('button', { name: 'Test' })).toBeTruthy()
@@ -440,7 +449,7 @@ describe('ModelsSettingsPage', () => {
         provider('Foxtrot', { kind: 'local', is_configured: false, is_saved: false, is_reachable: null }),
       ])
       renderPage()
-      const header = async (name: string) => screen.findByRole('button', { name: new RegExp(name) })
+      const header = async (name: string) => screen.findByRole('button', { name: new RegExp(`^${name}`) })
       const chipText = (el: HTMLElement) => el.querySelector('[data-slot="chip"]')?.textContent
       const connectText = (el: HTMLElement) => el.querySelector('[data-provider-connect]')?.textContent
 
@@ -474,7 +483,7 @@ describe('ModelsSettingsPage', () => {
     it('names a provider at the row-title size every Settings row uses, its subline a step down', async () => {
       useProviders([provider('Charlie')])
       renderPage()
-      const row = await screen.findByRole('button', { name: /Charlie/ })
+      const row = await screen.findByRole('button', { name: /^Charlie/ })
       const name = within(row).getByText('Charlie')
       expect(name.className).toContain(TEXT.label)
       expect(name.className).not.toContain('text-sm')
@@ -551,7 +560,7 @@ describe('ModelsSettingsPage', () => {
       )
       renderPage()
       expect(screen.getByRole('status', { name: 'Loading models' })).toBeTruthy()
-      expect(await screen.findByRole('button', { name: /Alpha/ })).toBeTruthy()
+      expect(await screen.findByRole('button', { name: /^Alpha/ })).toBeTruthy()
       expect(screen.queryByRole('status', { name: 'Loading models' })).toBeNull()
     })
 
@@ -567,7 +576,7 @@ describe('ModelsSettingsPage', () => {
       renderPage()
       const callout = (await screen.findByText("Couldn't load your models.")).closest('[data-load-error]') as HTMLElement
       fireEvent.click(within(callout).getByRole('button', { name: 'Retry' }))
-      expect(await screen.findByRole('button', { name: /Alpha/ })).toBeTruthy()
+      expect(await screen.findByRole('button', { name: /^Alpha/ })).toBeTruthy()
       expect(screen.queryByText("Couldn't load your models.")).toBeNull()
     })
   })

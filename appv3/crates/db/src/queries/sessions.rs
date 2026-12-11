@@ -395,6 +395,20 @@ pub async fn set_session_last_error(pool: &DbPool, session_id: &str, error: Opti
     Ok(())
 }
 
+/// `chat_sessions.frozen_prompt`: the prompt text the session froze, a JSON
+/// object of key to text (`agent::session_frozen`); `None` before any.
+pub async fn session_frozen_prompt(pool: &DbPool, session_id: &str) -> Result<Option<String>> {
+    let row: Option<(Option<String>,)> = sqlx::query_as("SELECT frozen_prompt FROM chat_sessions WHERE id = ?").bind(db_id(session_id)).fetch_optional(pool).await?;
+    Ok(row.and_then(|r| r.0))
+}
+
+/// Store the session's frozen prompt text. Leaves `updated_at` alone: it is
+/// not an edit to the chat.
+pub async fn set_session_frozen_prompt(pool: &DbPool, session_id: &str, json: &str) -> Result<()> {
+    sqlx::query("UPDATE chat_sessions SET frozen_prompt = ? WHERE id = ? AND frozen_prompt IS NOT ?").bind(json).bind(db_id(session_id)).bind(json).execute(pool).await?;
+    Ok(())
+}
+
 /// Move `chat_sessions.announced_workspace` from `from` to `to` and save
 /// `notes` with it, in one transaction: the column never says the agent was
 /// told something its history does not hold. `false`, with nothing

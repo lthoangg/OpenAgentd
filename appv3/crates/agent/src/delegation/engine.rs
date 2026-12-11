@@ -48,6 +48,7 @@ pub async fn create_session(pool: &DbPool, sender: &str, workspace: &str, reply:
         let rows = db::llm_window_rows(pool, sender, true).await?;
         let copies = fork_rows(rows, &db::codec::api_uuid(sender));
         db::insert_message_copies(pool, &sid, &copies).await?;
+        crate::session_frozen::copy(pool, sender, &sid).await?;
         tracing::info!("delegation_forked session_id={} from={} rows={}", sid, sender, copies.len());
         // The copied conversation holds its sender's `<workspace>` notes.
         if let Some(path) = sender_row.as_ref().and_then(|r| r.announced_workspace.clone()) {

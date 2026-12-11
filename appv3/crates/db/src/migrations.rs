@@ -29,7 +29,7 @@ use sqlx::{Connection, SqliteConnection, SqlitePool};
 use std::path::Path;
 
 /// Alembic head revision this build is schema-compatible with.
-pub const ALEMBIC_HEAD: &str = "00000040";
+pub const ALEMBIC_HEAD: &str = "00000041";
 
 /// `(revision, statements)` in upgrade order.
 ///
@@ -118,7 +118,10 @@ pub const ALEMBIC_HEAD: &str = "00000040";
 /// - 00000040: `ix_session_messages_queued` also covers `queued_passive`, a
 ///   queued row the running turn reads that starts no turn of its own
 ///   (`queries::queued`); the queue's queries name all three kinds.
-pub const MIGRATIONS: [(&str, &str); 40] = [
+/// - 00000041: `chat_sessions.frozen_prompt`, the prompt text a session froze
+///   on its first call (`agent::session_frozen`), as a JSON object, so a
+///   restart sends the same tools block. NULL until the first freeze.
+pub const MIGRATIONS: [(&str, &str); 41] = [
     ("00000001", include_str!("../resources/migrations/00000001.sql")),
     ("00000002", include_str!("../resources/migrations/00000002.sql")),
     ("00000003", include_str!("../resources/migrations/00000003.sql")),
@@ -159,6 +162,7 @@ pub const MIGRATIONS: [(&str, &str); 40] = [
     ("00000038", include_str!("../resources/migrations/00000038.sql")),
     ("00000039", include_str!("../resources/migrations/00000039.sql")),
     ("00000040", include_str!("../resources/migrations/00000040.sql")),
+    ("00000041", include_str!("../resources/migrations/00000041.sql")),
 ];
 
 /// The values each status column may hold (00000034). The machines that
@@ -485,7 +489,7 @@ CREATE TABLE "chat_sessions" (
 	model VARCHAR(255), 
 	thinking_level VARCHAR(50), 
 	history_revision INTEGER DEFAULT '0' NOT NULL, 
-	history_structure_revision INTEGER DEFAULT '0' NOT NULL, interaction_mode VARCHAR(16) DEFAULT 'code' NOT NULL, pinned_at DATETIME, last_message_at DATETIME, title_locked BOOLEAN DEFAULT 0 NOT NULL, credential_id VARCHAR(64), sent_from_session_id CHAR(32) REFERENCES chat_sessions (id) ON DELETE SET NULL, announced_workspace VARCHAR, last_error TEXT, 
+	history_structure_revision INTEGER DEFAULT '0' NOT NULL, interaction_mode VARCHAR(16) DEFAULT 'code' NOT NULL, pinned_at DATETIME, last_message_at DATETIME, title_locked BOOLEAN DEFAULT 0 NOT NULL, credential_id VARCHAR(64), sent_from_session_id CHAR(32) REFERENCES chat_sessions (id) ON DELETE SET NULL, announced_workspace VARCHAR, last_error TEXT, frozen_prompt TEXT, 
 	PRIMARY KEY (id), 
 	FOREIGN KEY(parent_session_id) REFERENCES chat_sessions (id) ON DELETE CASCADE
 );

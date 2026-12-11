@@ -86,6 +86,10 @@ impl Hook for RequestFrameHook {
 /// The frame a turn of `sid` would send now, rebuilt the way
 /// `execute_turn` builds it. Used when no turn ran in this process yet.
 pub(crate) async fn rebuild_frame(session: &AgentSession, agent: &Agent, sid: &str, workspace: &str) -> RequestFrame {
+    // The text the session's turns froze, so the frame matches what they sent.
+    if let Err(e) = crate::session_frozen::load(&session.pool, sid).await {
+        tracing::warn!("session_frozen_load_failed session_id={} error={}", sid, e);
+    }
     let ws = (!workspace.is_empty()).then(|| workspace.to_string());
     let agent_mode = settings().workspace_mode(ws.as_deref().map(Path::new));
     let ctx = RunContext { session_id: Some(sid.to_string()), run_id: "side_question".into(), agent_name: agent.name.clone(), workspace: ws.clone() };

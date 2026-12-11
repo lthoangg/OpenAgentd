@@ -377,6 +377,7 @@ impl AgentSession {
         crate::global_note::ensure(&self.pool, &sid).await.map_err(dberr)?;
         crate::memory_note::ensure(&self.pool, &sid, &workspace).await.map_err(dberr)?;
         crate::date_note::ensure(&self.pool, &sid).await.map_err(dberr)?;
+        crate::session_frozen::load(&self.pool, &sid).await.map_err(dberr)?;
         if let Some(row) = db::get_session(&self.pool, &sid).await.map_err(dberr)? {
             if runtime_model.is_none() {
                 runtime_model = row.model.clone();
@@ -412,6 +413,7 @@ impl AgentSession {
         }
         let mut hooks: Vec<HookRef> = vec![
             Arc::new(StreamPublisherHook::new(&sid, &name, true)),
+            Arc::new(crate::session_frozen::PersistHook { pool: self.pool.clone(), done: Default::default() }),
             Arc::new(otel_hook),
             Arc::new(crate::hooks::lsp::LspHook { enabled: agent_mode == "coding", paths: paths.clone() }),
             Arc::new(RuntimeProtocolHook),

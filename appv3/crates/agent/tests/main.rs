@@ -52,6 +52,7 @@ mod scheduled_task_sessions;
 mod scheduled_turn_race;
 mod script_tool;
 mod session_eviction;
+mod session_frozen;
 mod session_pin;
 mod session_turn;
 mod session_workspace_isolation;

@@ -447,6 +447,18 @@ describe('RunPicker', () => {
     expect(screen.getByRole('option', { name: /sonnet/ }).getAttribute('aria-selected')).toBe('true')
   })
 
+  it('keeps a newer pick when an older save is refused after it', async () => {
+    const answers: Array<(ok: boolean) => void> = []
+    useAgentStore.setState({
+      setSessionRunSettings: ((_patch: RunSettingsPatch) => new Promise<boolean>((resolve) => { answers.push(resolve) })) as (patch: RunSettingsPatch) => Promise<boolean>,
+    })
+    wrap(<RunPicker settings={settings()} focus="model" onDone={() => {}} />)
+    fireEvent.click(screen.getByRole('option', { name: /opus/ }))
+    fireEvent.click(screen.getByRole('option', { name: /gpt-5/ }))
+    await act(async () => { answers[0](false) })
+    expect(screen.getByRole('option', { name: /gpt-5/ }).getAttribute('aria-selected')).toBe('true')
+  })
+
   // The palette, Settings' model field and the @ picker all match loosely.
   it('finds a model by a loose query, as the other pickers do', () => {
     wrap(<RunPicker settings={settings()} focus="model" onDone={() => {}} />)

@@ -216,7 +216,8 @@ export function RunPicker({ settings, focus, onDone, touch = false }: RunPickerP
     const send = () => {
       // The default level is stored as none, so the session is back on its defaults.
       void save({ thinkingLevel: value === DEFAULT_LEVEL || value === agentDefault ? null : value }).then((ok) => {
-        if (ok === false) setStaged(null)
+        // Only this pick's own undo: a newer pick stays.
+        if (ok === false) setStaged((now) => (now?.model === model && now.level === value ? null : now))
       })
     }
     if (delay <= 0) send()
@@ -252,7 +253,7 @@ export function RunPicker({ settings, focus, onDone, touch = false }: RunPickerP
       // An account belongs to one provider; another provider starts on its own account in use.
       ...(sameProvider ? {} : { credentialId: null }),
     }).then((ok) => {
-      if (ok === false) setPicked(null)
+      if (ok === false) setPicked((now) => (now === id ? null : now))
     })
     setStaged({ model: id, level: shown })
     return shown

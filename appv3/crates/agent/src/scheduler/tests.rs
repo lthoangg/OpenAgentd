@@ -279,3 +279,14 @@ fn a_runs_message_names_its_task_run_and_why_it_runs_now() {
     let first = run_message(&once, FireKind::Slot(slot), slot);
     assert!(first.contains("Run 1 of task slug 'remind', due 2026-12-09 08:00 UTC.\nThis is its first run.\n\np"), "{first}");
 }
+
+/// The pattern names the whole slug: a valid start does not excuse what follows.
+#[test]
+fn a_slug_must_be_made_of_its_allowed_characters_throughout() {
+    for good in ["backup", "nightly-2.0_a", "a", &"a".repeat(100)] {
+        assert!(slug_ok(good), "{good}");
+    }
+    for bad in ["", "-x", "backup now", "a/b", "ok!", "tab\tx", "Upper", "x\n", &"a".repeat(101)] {
+        assert!(!slug_ok(bad), "{bad:?}");
+    }
+}

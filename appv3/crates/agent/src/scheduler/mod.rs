@@ -26,7 +26,7 @@ pub fn slugify(text: &str) -> String {
 }
 
 fn slug_ok(s: &str) -> bool {
-    static RE: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| regex::Regex::new(r"^[a-z0-9][a-z0-9._-]{0,99}").unwrap());
+    static RE: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| regex::Regex::new(r"^[a-z0-9][a-z0-9._-]{0,99}$").unwrap());
     RE.is_match(s)
 }
 

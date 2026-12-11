@@ -3,7 +3,7 @@
 //! send `localhost` checks through `HTTP_PROXY`.
 
 use anyhow::{bail, Context, Result};
-use appv3_core::runtime_settings::{load_server_settings, ServerYaml};
+use appv3_core::server_yaml::{load_server_settings, ServerYaml};
 use std::net::{SocketAddr, TcpStream, ToSocketAddrs, UdpSocket};
 use std::time::Duration;
 

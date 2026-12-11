@@ -1,6 +1,6 @@
 //! Access-token policy (the HTTP middleware lives in the api crate).
 
-use crate::runtime_settings::load_server_settings;
+use crate::server_yaml::load_server_settings;
 use std::sync::OnceLock;
 
 pub const DESKTOP_TOKEN_ENV: &str = "OPENAGENTD_DESKTOP_TOKEN";

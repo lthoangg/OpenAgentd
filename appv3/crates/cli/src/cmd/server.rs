@@ -141,7 +141,7 @@ fn start_daemon(args: &StartArgs) -> Result<bool> {
         return Err(crate::ui::hinted(format!("port {port} is already in use"), "stop what is using it, or start on another port: `agentd server start --port <port>`"));
     }
     if host_arg.is_some() || args.addr.port.is_some() || args.key {
-        appv3_core::runtime_settings::save_server_settings(&cfg).context("save server.yaml")?;
+        appv3_core::server_yaml::save_server_settings(&cfg).context("save server.yaml")?;
     }
 
     let srv_log = server_log();

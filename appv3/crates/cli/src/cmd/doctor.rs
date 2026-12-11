@@ -4,7 +4,7 @@
 use crate::net::{display_host, http_get_with_headers, resolve_addr};
 use crate::ui::{self, dim, tilde, tilde_text, Checks};
 use anyhow::Result;
-use appv3_core::runtime_settings::ServerYaml;
+use appv3_core::server_yaml::ServerYaml;
 use serde_json::Value;
 use std::path::Path;
 use std::process::ExitCode;

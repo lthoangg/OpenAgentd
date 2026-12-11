@@ -209,8 +209,8 @@ impl Settings {
             None => data_dir.join("openagentd.db"),
         };
         // Server settings: the environment wins over `server.yaml`.
-        let server_yaml = crate::runtime_settings::read_server_yaml_at(&config_dir.join("server.yaml")).unwrap_or_default();
-        let cors_origins = env_var("OPENAGENTD_CORS_ORIGINS").map(|raw| crate::runtime_settings::parse_origins(&raw)).or(server_yaml.cors_origins);
+        let server_yaml = crate::server_yaml::read_server_yaml_at(&config_dir.join("server.yaml")).unwrap_or_default();
+        let cors_origins = env_var("OPENAGENTD_CORS_ORIGINS").map(|raw| crate::server_yaml::parse_origins(&raw)).or(server_yaml.cors_origins);
         let sep = if cfg!(windows) { ';' } else { ':' };
         let plugins_dirs = env_str("OPENAGENTD_PLUGINS_DIRS")
             .map(|raw| raw.split(sep).filter(|s| !s.trim().is_empty()).map(PathBuf::from).collect())
@@ -218,10 +218,7 @@ impl Settings {
         Self {
             api_host: env_var("OPENAGENTD_HOST").unwrap_or_else(|| "127.0.0.1".into()),
             api_port: env_var("OPENAGENTD_PORT").and_then(|p| p.parse().ok()).unwrap_or(4082),
-            api_allow_insecure_lan: env_var("OPENAGENTD_ALLOW_INSECURE_LAN")
-                .map(|v| crate::runtime_settings::parse_env_bool(&v))
-                .or(server_yaml.allow_insecure_lan)
-                .unwrap_or(false),
+            api_allow_insecure_lan: env_var("OPENAGENTD_ALLOW_INSECURE_LAN").map(|v| crate::server_yaml::parse_env_bool(&v)).or(server_yaml.allow_insecure_lan).unwrap_or(false),
             cors_origins,
             legacy_agents_dir: env_var("OPENAGENTD_AGENTS_DIR").map(|p| abs(&p)).unwrap_or_else(|| config_dir.join("agents")),
             skills_dir: env_var("OPENAGENTD_SKILLS_DIR").map(|p| abs(&p)).unwrap_or_else(|| config_dir.join("skills")),

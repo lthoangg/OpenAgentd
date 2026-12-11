@@ -80,7 +80,7 @@ async fn an_agent_only_turn_is_quiet_and_the_users_own_turn_notifies() {
     ]));
     let p2 = provider.clone();
     let factory: ProviderFactory = Arc::new(move |_, _| Ok(p2.clone()));
-    let ask_human = AskHumanTool { session_id: sid.clone(), pool: pool.clone(), agent_name: "code".into() };
+    let ask_human = AskHumanTool { session_id: sid.clone(), pool: pool.clone() };
     let agent = Agent::new(provider.clone(), "code", "You are a test agent.", vec![Arc::new(ask_human) as appv3_tools::ToolRef], Some("mock:mock".into()));
     let session = AgentSession::new(agent, None, Some(ws.clone()), pool.clone(), factory, None);
     let mut global = broadcaster::broadcaster().attach();
@@ -153,7 +153,7 @@ async fn a_run_after_a_dismissed_question_counts_only_its_own_prompts() {
     let provider: Arc<dyn LlmProvider> = Arc::new(MockProvider::new(vec![MockProvider::tool_call("q1", "ask_human", ask), MockProvider::text("Queue created.")]));
     let p2 = provider.clone();
     let factory: ProviderFactory = Arc::new(move |_, _| Ok(p2.clone()));
-    let ask_human = AskHumanTool { session_id: sid.clone(), pool: pool.clone(), agent_name: "code".into() };
+    let ask_human = AskHumanTool { session_id: sid.clone(), pool: pool.clone() };
     let agent = Agent::new(provider.clone(), "code", "You are a test agent.", vec![Arc::new(ask_human) as appv3_tools::ToolRef], Some("mock:mock".into()));
     let session = AgentSession::new(agent, None, Some(ws.clone()), pool.clone(), factory, None);
     let mut global = broadcaster::broadcaster().attach();

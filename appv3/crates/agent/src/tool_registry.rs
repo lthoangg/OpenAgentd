@@ -66,10 +66,7 @@ pub static TOOLS: &[ToolEntry] = &[
     ToolEntry { name: "web_search", offer: Offer::Always(|| Arc::new(appv3_tools::web_search::WebSearchTool)) },
     // Fixed text: the skills themselves are in `<available_skills>` notes (`crate::skills_note`).
     ToolEntry { name: "skill", offer: Offer::Always(|| Arc::new(crate::skills::SkillTool)) },
-    ToolEntry {
-        name: "ask_human",
-        offer: Offer::Session(|s| some(crate::tools::ask_human::AskHumanTool { session_id: s.sid.to_string(), pool: s.pool.clone(), agent_name: s.agent_name.to_string() })),
-    },
+    ToolEntry { name: "ask_human", offer: Offer::Session(|s| some(crate::tools::ask_human::AskHumanTool { session_id: s.sid.to_string(), pool: s.pool.clone() })) },
     // A delegated session's own delegations count toward the hop limit
     // (`workspace_messages::MAX_HOPS`) and the working-agent limit.
     ToolEntry { name: "team", offer: Offer::Session(|s| some(crate::tools::team::TeamTool::new(s.sid.to_string(), s.pool.clone()))) },

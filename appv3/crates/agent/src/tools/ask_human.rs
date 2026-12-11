@@ -17,7 +17,6 @@ const MAX_OPTION_DESCRIPTION_CHARS: usize = 400;
 pub struct AskHumanTool {
     pub session_id: String,
     pub pool: DbPool,
-    pub agent_name: String,
 }
 
 fn str_len_err(errs: &mut Vec<String>, loc: &str, s: &str, min: usize, max: usize) {
@@ -218,7 +217,6 @@ impl Tool for AskHumanTool {
             }
         })
         .await;
-        let _ = &self.agent_name;
         Err(ToolError::Suspended(Suspension::Question { question_id: qid, session_id: sid }))
     }
 }

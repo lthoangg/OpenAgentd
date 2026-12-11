@@ -73,7 +73,7 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   { section: 'sessions', label: 'Keep usage history for', keywords: ['retention', 'days', 'delete', 'privacy', 'traces', 'keep traces for'], anchor: 'History' },
   // Workspaces
   { section: 'workspaces', label: 'Groups', keywords: ['workspace group', 'notes for agents', 'repos', 'color', 'cross workspace', 'send message', 'agents talk'] },
-  { section: 'permissions', label: 'Preset', keywords: ['developer', 'restricted', 'shell off'] },
+  { section: 'permissions', label: 'Preset', keywords: ['developer', 'ask first', 'restricted', 'shell off', 'ask before commands'] },
   { section: 'permissions', label: 'Add rule', keywords: ['allow', 'ask', 'deny', 'approval', 'command rule', 'mcp rule'] },
   { section: 'web_search', label: 'Search order', keywords: ['exa', 'firecrawl', 'web search', 'search source', 'fallback', 'reorder', 'drag', 'duckduckgo', 'model search', 'chatgpt search', 'codex search', 'claude search', 'gemini search', 'openrouter search'] },
   { section: 'web_search', label: 'Search API keys', keywords: ['exa key', 'firecrawl key', 'api key', 'quota', 'rate limit'] },

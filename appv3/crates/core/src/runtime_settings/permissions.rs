@@ -3,10 +3,10 @@
 //!
 //! Each preset owns its own rule list and one preset is in use, so
 //! switching never loses a list: Developer starts empty (every call runs,
-//! as before rules existed) and Restricted starts with
-//! [`restricted_defaults`]. Nothing is written until it differs from the
-//! default, so a file without `permissions:` reads as Developer with no
-//! rules.
+//! as before rules existed), Ask first starts with [`ask_first_defaults`]
+//! and Restricted with [`restricted_defaults`]. Nothing is written until
+//! it differs from the default, so a file without `permissions:` reads as
+//! Developer with no rules.
 //!
 //! Rules are stored as written ([`RawRule`]) and parsed when read
 //! ([`Rule::parse`]): a hand-edited rule that does not parse is skipped
@@ -39,6 +39,8 @@ pub enum Preset {
     /// No rules to start with: every call runs.
     #[default]
     Developer,
+    /// Restricted's rules, but the shell asks instead of being off.
+    AskFirst,
     /// Shell off; deleting files and sending anything off the computer asks.
     Restricted,
 }
@@ -47,6 +49,7 @@ impl Preset {
     pub fn as_str(self) -> &'static str {
         match self {
             Preset::Developer => "developer",
+            Preset::AskFirst => "ask_first",
             Preset::Restricted => "restricted",
         }
     }
@@ -54,8 +57,18 @@ impl Preset {
     pub fn parse(s: &str) -> Option<Self> {
         match s {
             "developer" => Some(Preset::Developer),
+            "ask_first" => Some(Preset::AskFirst),
             "restricted" => Some(Preset::Restricted),
             _ => None,
+        }
+    }
+
+    /// The rules the preset starts with.
+    pub fn defaults(self) -> Vec<Rule> {
+        match self {
+            Preset::Developer => vec![],
+            Preset::AskFirst => ask_first_defaults(),
+            Preset::Restricted => restricted_defaults(),
         }
     }
 }
@@ -244,6 +257,12 @@ pub fn restricted_defaults() -> Vec<Rule> {
     ]
 }
 
+/// Ask first's starting rules: Restricted's, with the shell asking instead
+/// of off, so a command runs only once the user approves it.
+pub fn ask_first_defaults() -> Vec<Rule> {
+    restricted_defaults().into_iter().map(|r| if r.subject == Subject::Tool(SHELL_TOOL.into()) { Rule { action: Action::Ask, ..r } } else { r }).collect()
+}
+
 /// `permissions` — the preset in use and each preset's rules.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
@@ -253,6 +272,10 @@ pub struct PermissionSettings {
     /// Developer's rules (none to start with).
     #[serde(skip_serializing_if = "Vec::is_empty", deserialize_with = "lax_rules")]
     pub developer: Vec<RawRule>,
+    /// Ask first's rules; `None` until edited, which reads as
+    /// [`ask_first_defaults`].
+    #[serde(skip_serializing_if = "Option::is_none", deserialize_with = "lax_opt_rules")]
+    pub ask_first: Option<Vec<RawRule>>,
     /// Restricted's rules; `None` until edited, which reads as
     /// [`restricted_defaults`].
     #[serde(skip_serializing_if = "Option::is_none", deserialize_with = "lax_opt_rules")]
@@ -279,19 +302,27 @@ impl PermissionSettings {
     pub fn raw_rules(&self, preset: Preset) -> Vec<RawRule> {
         match preset {
             Preset::Developer => self.developer.clone(),
-            Preset::Restricted => self.restricted.clone().unwrap_or_else(|| restricted_defaults().iter().map(Rule::to_raw).collect()),
+            Preset::AskFirst | Preset::Restricted => self.edited_rules(preset).cloned().unwrap_or_else(|| default_raw(preset)),
         }
     }
 
-    /// Replace `preset`'s rules. Restricted's go back to unset when they
-    /// equal its defaults, so the file stays short.
-    pub fn set_raw_rules(&mut self, preset: Preset, rules: Vec<RawRule>) {
+    /// The rules of Ask first or Restricted once edited.
+    fn edited_rules(&self, preset: Preset) -> Option<&Vec<RawRule>> {
         match preset {
-            Preset::Developer => self.developer = rules,
-            Preset::Restricted => {
-                let defaults: Vec<RawRule> = restricted_defaults().iter().map(Rule::to_raw).collect();
-                self.restricted = if rules == defaults { None } else { Some(rules) };
-            }
+            Preset::Developer => None,
+            Preset::AskFirst => self.ask_first.as_ref(),
+            Preset::Restricted => self.restricted.as_ref(),
+        }
+    }
+
+    /// Replace `preset`'s rules. Ask first's and Restricted's go back to
+    /// unset when they equal their defaults, so the file stays short.
+    pub fn set_raw_rules(&mut self, preset: Preset, rules: Vec<RawRule>) {
+        let stored = if rules == default_raw(preset) { None } else { Some(rules) };
+        match preset {
+            Preset::Developer => self.developer = stored.unwrap_or_default(),
+            Preset::AskFirst => self.ask_first = stored,
+            Preset::Restricted => self.restricted = stored,
         }
     }
 
@@ -299,8 +330,13 @@ impl PermissionSettings {
     pub fn is_edited(&self, preset: Preset) -> bool {
         match preset {
             Preset::Developer => !self.developer.is_empty(),
-            Preset::Restricted => self.restricted.is_some(),
+            Preset::AskFirst | Preset::Restricted => self.edited_rules(preset).is_some(),
         }
+    }
+
+    /// Put `preset`'s rules back to what it starts with.
+    pub fn reset(&mut self, preset: Preset) {
+        self.set_raw_rules(preset, default_raw(preset));
     }
 
     /// The rules of the preset in use that parse, and the problems of
@@ -308,6 +344,10 @@ impl PermissionSettings {
     pub fn active(&self) -> (Vec<Rule>, Vec<Problem>) {
         parse_rules(&self.raw_rules(self.preset))
     }
+}
+
+fn default_raw(preset: Preset) -> Vec<RawRule> {
+    preset.defaults().iter().map(Rule::to_raw).collect()
 }
 
 /// Parse `raw`, keeping the rules that parse and a problem for each other.
@@ -445,6 +485,37 @@ mod tests {
         assert_eq!(p.raw_rules(Preset::Restricted), rules, "edited rules come back");
         p.set_raw_rules(Preset::Restricted, restricted_defaults().iter().map(Rule::to_raw).collect());
         assert!(!p.is_edited(Preset::Restricted), "rules equal to the defaults are stored as unset");
+    }
+
+    #[test]
+    fn ask_first_is_restricted_with_the_shell_asking() {
+        let ask = ask_first_defaults();
+        let restricted = restricted_defaults();
+        assert_eq!(ask.len(), restricted.len());
+        assert_eq!(ask[0], Rule { subject: Subject::Tool(SHELL_TOOL.into()), action: Action::Ask });
+        assert_eq!(ask[1..], restricted[1..]);
+        let mut cfg = RuntimeSettings::default();
+        cfg.permissions.preset = Preset::AskFirst;
+        let text = to_pyyaml(&cfg).unwrap();
+        assert!(text.contains("preset: ask_first"), "{text}");
+        assert!(!text.contains("ask_first:\n"), "unedited Ask first rules are not written: {text}");
+        assert_eq!(cfg.permissions.active().0, ask);
+    }
+
+    #[test]
+    fn each_preset_keeps_its_own_list_and_resets_alone() {
+        let mut p = PermissionSettings { preset: Preset::AskFirst, ..Default::default() };
+        let mut rules = p.raw_rules(Preset::AskFirst);
+        rules.push(Rule { subject: Subject::Command("git push *".into()), action: Action::Deny }.to_raw());
+        p.set_raw_rules(Preset::AskFirst, rules.clone());
+        assert!(p.is_edited(Preset::AskFirst));
+        assert!(!p.is_edited(Preset::Restricted), "Restricted is untouched");
+        p.preset = Preset::Restricted;
+        assert_eq!(p.active().0, restricted_defaults());
+        p.preset = Preset::AskFirst;
+        assert_eq!(p.raw_rules(Preset::AskFirst), rules, "edited rules come back");
+        p.reset(Preset::AskFirst);
+        assert!(!p.is_edited(Preset::AskFirst));
     }
 
     #[test]

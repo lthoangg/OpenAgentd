@@ -23,11 +23,14 @@ const restrictedDefaults = [
   { tool: 'mcp', server: '*', action: 'ask' },
 ]
 
+const askFirstDefaults = [{ tool: 'shell', action: 'ask' }, ...restrictedDefaults.slice(1)]
+
 function settings(over: Partial<PermissionSettings> = {}): PermissionSettings {
   return {
     preset: 'developer',
     presets: {
       developer: { rules: [], edited: false, problems: [] },
+      ask_first: { rules: askFirstDefaults, edited: false, problems: [] },
       restricted: { rules: restrictedDefaults, edited: false, problems: [] },
     },
     tools: ['shell', 'patch', 'read', 'web_fetch', 'web_search', 'mcp'],
@@ -77,6 +80,16 @@ describe('PermissionsSettingsPage', () => {
     expect(screen.getByText('patch: deletes')).toBeTruthy()
   })
 
+  it('switches to Ask first, which asks about the shell instead of turning it off', async () => {
+    renderWithQuery(<PermissionsSettingsPage />)
+    await screen.findByText('No rules')
+    await act(async () => { fireEvent.click(screen.getByRole('radio', { name: 'Ask first' })) })
+    expect(puts).toEqual([{ preset: 'ask_first' }])
+    await screen.findByText('Ask first rules')
+    expect(screen.getByText(/Asks before running a command/)).toBeTruthy()
+    expect(screen.getByText('patch: deletes')).toBeTruthy()
+  })
+
   it('adds a command rule to the list in use', async () => {
     renderWithQuery(<PermissionsSettingsPage />)
     await screen.findByText('No rules')
@@ -120,6 +133,17 @@ describe('PermissionsSettingsPage', () => {
     await screen.findByText('Restricted rules')
     expect(screen.getByRole('radio', { name: 'Restricted · edited' })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Reset to defaults…' }))
+    await act(async () => { fireEvent.click(await screen.findByRole('button', { name: 'Reset rules' })) })
+    expect(puts.at(-1)).toEqual({ reset: true })
+  })
+
+  it('resets edited Ask first rules and names the preset', async () => {
+    current = settings({ preset: 'ask_first', presets: { ...settings().presets, ask_first: { rules: askFirstDefaults.slice(1), edited: true, problems: [] } } })
+    renderWithQuery(<PermissionsSettingsPage />)
+    await screen.findByText('Ask first rules')
+    expect(screen.getByRole('radio', { name: 'Ask first · edited' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Reset to defaults…' }))
+    await screen.findByText('Reset Ask first to its defaults?')
     await act(async () => { fireEvent.click(await screen.findByRole('button', { name: 'Reset rules' })) })
     expect(puts.at(-1)).toEqual({ reset: true })
   })

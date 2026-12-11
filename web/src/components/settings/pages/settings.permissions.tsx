@@ -5,10 +5,11 @@
  * Each preset keeps its own list and one is in use: switching changes
  * which list applies and loses nothing, so edited Restricted rules come
  * back when it is picked again. Developer starts empty (every call runs,
- * as before rules existed); Restricted starts with shell off and asks
- * before deleting files or sending anything off the computer, and Reset
- * to defaults brings those back. Every change saves at once. Command
- * rules match text, so the page says plainly they are not a sandbox.
+ * as before rules existed); Ask first asks before running a command,
+ * deleting files or sending anything off the computer; Restricted is the
+ * same with the shell off. Reset to defaults brings the list in use back
+ * to its start. Every change saves at once. Command rules match text, so
+ * the page says plainly they are not a sandbox.
  */
 import { useId, useState, type FormEvent } from 'react'
 
@@ -30,11 +31,13 @@ import { EMPTY_RULE_FORM, actionOf, ruleFromForm, ruleScope, ruleText, type Rule
 
 const PRESETS: readonly { value: PermissionPreset; label: string }[] = [
   { value: 'developer', label: 'Developer' },
+  { value: 'ask_first', label: 'Ask first' },
   { value: 'restricted', label: 'Restricted' },
 ]
 
 const PRESET_DESCRIPTION: Record<PermissionPreset, string> = {
   developer: 'Every tool runs without asking, as before. Add rules to ask about or refuse some calls.',
+  ask_first: 'Asks before running a command, deleting or moving files, fetching or searching the web, and every connector or plugin tool call. Edits to files run.',
   restricted: 'Shell is off. Deleting or moving files, fetching or searching the web, and every connector or plugin tool call ask you first.',
 }
 
@@ -193,7 +196,9 @@ export function PermissionsSettingsPage() {
       return false
     }
   }
-  const restricted = data?.presets.restricted
+  const label = (value: PermissionPreset) => PRESETS.find((p) => p.value === value)?.label ?? value
+  const edited = data ? PRESETS.filter((p) => p.value !== 'developer' && data.presets[p.value].edited) : []
+  const inUseEdited = data && data.preset !== 'developer' && data.presets[data.preset].edited
 
   return (
     <SettingsPage title="Permissions" loading={isLoading} error={error} description="Which tool calls run, ask you first, or are refused, for every agent.">
@@ -205,7 +210,7 @@ export function PermissionsSettingsPage() {
               description={(
                 <>
                   {PRESET_DESCRIPTION[data.preset]}
-                  {data.preset === 'developer' && restricted?.edited && ' Your Restricted rules are kept for when you switch back.'}
+                  {data.preset === 'developer' && edited.length > 0 && ` Your ${edited.map((p) => p.label).join(' and ')} rules are kept for when you switch back.`}
                 </>
               )}
             >
@@ -213,11 +218,11 @@ export function PermissionsSettingsPage() {
                 label="Rules in use"
                 value={data.preset}
                 onChange={(preset) => void save({ preset })}
-                options={PRESETS.map((p) => ({ value: p.value, label: p.value === 'restricted' && restricted?.edited ? 'Restricted · edited' : p.label }))}
+                options={PRESETS.map((p) => ({ value: p.value, label: p.value !== 'developer' && data.presets[p.value].edited ? `${p.label} · edited` : p.label }))}
               />
             </PanelRow>
-            {data.preset === 'restricted' && restricted?.edited && (
-              <PanelRow label="Restricted's defaults" description="Put back the rules Restricted starts with. Your edits to its list are dropped.">
+            {inUseEdited && (
+              <PanelRow label={`${label(data.preset)}'s defaults`} description={`Put back the rules ${label(data.preset)} starts with. Your edits to its list are dropped.`}>
                 <Button type="button" size="sm" disabled={update.isPending} onClick={() => setConfirmReset(true)}>Reset to defaults…</Button>
               </PanelRow>
             )}
@@ -235,8 +240,8 @@ export function PermissionsSettingsPage() {
           <ConfirmDialog
             open={confirmReset}
             onOpenChange={setConfirmReset}
-            title="Reset Restricted to its defaults?"
-            description="Your edits to Restricted's rules are dropped. Developer's rules stay as they are."
+            title={`Reset ${label(data.preset)} to its defaults?`}
+            description={`Your edits to ${label(data.preset)}'s rules are dropped. The other presets' rules stay as they are.`}
             confirmLabel="Reset rules"
             onConfirm={() => void save({ reset: true })}
           />

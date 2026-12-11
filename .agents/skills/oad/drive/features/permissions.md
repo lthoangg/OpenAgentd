@@ -8,10 +8,11 @@ Command rules match text: the page says they are not a sandbox.
 
 ## Sub-features
 
-- Two presets, each with its own list: Developer (no rules: everything runs)
-  and Restricted (shell off; deleting or moving files, web fetch and search,
-  and every connector or plugin tool call ask). Switching keeps both lists;
-  Reset to defaults puts Restricted's back.
+- Three presets, each with its own list: Developer (no rules: everything
+  runs), Ask first (the shell, deleting or moving files, web fetch and
+  search, and every connector or plugin tool call ask) and Restricted (the
+  same, with the shell off). Switching keeps all lists; Reset to defaults
+  puts the list in use back to its start.
 - The card takes the composer's place on every width; the call's row says
   "Waiting for approval", then Allowed once, Denied by you, Denied by your
   rule or Not run.

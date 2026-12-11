@@ -87,7 +87,7 @@ const SECTION_DEFS = {
   // Agent: what it runs on, then what it may use and what it remembers.
   models: { label: 'Models & keys', description: 'Default model, providers, keys', keywords: ['agent', 'models', 'providers', 'provider', 'default model', 'thinking level', 'api keys', 'tokens', 'credentials', 'environment variables'], icon: KeyRound, group: 'agent' },
   tools: { label: 'Tools', description: 'Built-in tools the agent can use', keywords: ['agent', 'built-in tools', 'capabilities'], icon: Wrench, group: 'agent' },
-  permissions: { label: 'Permissions', description: 'Which tool calls run, ask first, or are refused', keywords: ['agent', 'approval', 'approve', 'allow', 'deny', 'ask', 'rules', 'restricted', 'developer', 'preset', 'shell off'], icon: ShieldCheck, group: 'agent' },
+  permissions: { label: 'Permissions', description: 'Which tool calls run, ask first, or are refused', keywords: ['agent', 'approval', 'approve', 'allow', 'deny', 'ask', 'rules', 'restricted', 'developer', 'preset', 'ask first', 'shell off'], icon: ShieldCheck, group: 'agent' },
   web_search: { label: 'Web search', description: 'Free search, Exa, Firecrawl and your models, in order', keywords: ['agent', 'exa', 'firecrawl', 'search api key', 'search engine', 'duckduckgo', 'google search', 'fallback'], icon: Globe, group: 'agent' },
   memory: { label: 'Memory', description: 'Markdown pages shared by every session', keywords: ['agent'], icon: BookOpen, group: 'agent' },
   sessions: { label: 'Sessions', description: 'Titles, summaries and goals, and how long history is kept', keywords: ['agent', 'sessions', 'session titles', 'context', 'goals', 'retention', 'history'], icon: MessagesSquare, group: 'agent' },

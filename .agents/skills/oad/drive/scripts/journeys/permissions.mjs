@@ -2,11 +2,12 @@
 // command it refuses; an email-style connector call (a plugin's
 // `send_email`, called through `mcp`) asked about on a card and answered
 // Allow once, then Deny with a reason; a plugin's `tool.before` returning
-// ask; and a scheduled run, where nobody can answer, refused.
+// ask; a scheduled run, where nobody can answer, refused; and Ask first,
+// where a shell command waits on a card instead of being refused.
 // Feature notes: ../../features/permissions.md
 import { mkdirSync, rmSync, writeFileSync } from "node:fs"
 
-export default async function permissions({ page, expect, step, newSessionInDemo, send, run, api, history, sessionId, sandbox, open }) {
+export default async function permissions({ phone, page, expect, step, newSessionInDemo, send, run, api, history, sessionId, sandbox, open }) {
   const transcript = page.getByLabel("Transcript")
   const finished = transcript.getByText("Stub (chat): the tool finished.")
   const card = page.getByRole("group", { name: /^Approval needed:/ })
@@ -145,10 +146,31 @@ export default {
       await label("Not run · nobody to approve")
       await expect(card).toHaveCount(0)
     })
+
+    await step("Ask first: a shell command waits on a card and runs on Allow once", async () => {
+      // A phone's `/` reopens the last chat: go back to the list, where Settings is.
+      if (phone) await page.getByRole("button", { name: "Back to Sessions" }).click()
+      else await open("/")
+      await page.getByRole("button", { name: "Settings", exact: true }).click()
+      const dialog = page.getByRole("dialog", { name: "Settings" })
+      await dialog.getByRole("searchbox", { name: "Search settings" }).fill("ask first")
+      await dialog.getByRole("list", { name: "Search results" }).getByRole("button", { name: /^Preset/ }).first().click()
+      await dialog.getByRole("radio", { name: "Ask first" }).click()
+      await expect(dialog.getByText("Ask first rules")).toBeVisible()
+      expect((await api("GET", "/settings/permissions")).preset).toBe("ask_first")
+      await page.keyboard.press("Escape")
+      await newSessionInDemo()
+      await send(`drive:shell echo asked-${run}`)
+      await expect(card.getByText("Allow shell command?")).toBeVisible()
+      await card.getByRole("button", { name: "Allow once" }).click()
+      await expect(finished).toHaveCount(1)
+      expect(await toolResult(sessionId())).toContain(`asked-${run}`)
+    })
   } finally {
     if (slug) await api("DELETE", `/scheduler/tasks/${slug}`).catch(() => {})
-    await api("PUT", "/settings/permissions", { preset: "developer" }).catch(() => {})
-    await api("PUT", "/settings/permissions", { reset: true }).catch(() => {})
+    for (const preset of ["restricted", "ask_first", "developer"]) {
+      await api("PUT", "/settings/permissions", { preset, reset: true }).catch(() => {})
+    }
     rmSync(folder, { recursive: true, force: true })
     await api("POST", "/plugins/reload").catch(() => {})
   }

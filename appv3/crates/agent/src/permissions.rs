@@ -275,7 +275,7 @@ pub fn subject_text(tool: &str, args: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use appv3_core::runtime_settings::permissions::restricted_defaults;
+    use appv3_core::runtime_settings::permissions::{ask_first_defaults, restricted_defaults};
     use serde_json::json;
 
     fn tool(t: &str, action: Action) -> Rule {
@@ -377,6 +377,14 @@ mod tests {
         assert_eq!(decide(&r, "mcp", &json!({"action": "search"}).to_string()).action, Allow);
         assert_eq!(decide(&r, "web_fetch", "{}").action, Ask);
         assert_eq!(decide(&r, "web_search", "{}").action, Ask);
+        assert_eq!(decide(&r, "read", "{}").action, Allow);
+    }
+
+    #[test]
+    fn ask_first_asks_before_a_command_and_still_reads_freely() {
+        let r = ask_first_defaults();
+        assert_eq!(decide(&r, "shell", &sh("ls")).action, Ask);
+        assert_eq!(decide(&r, "web_fetch", "{}").action, Ask);
         assert_eq!(decide(&r, "read", "{}").action, Allow);
     }
 

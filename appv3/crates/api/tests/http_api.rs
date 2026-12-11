@@ -754,6 +754,7 @@ async fn http_api_end_to_end() {
     goal_flow(&c, &pool, root.path()).await;
     question_settings_flow(&c).await;
     permission_settings_flow(&c).await;
+    ask_first_permission_flow(&c).await;
     approval_routes_flow(&c).await;
 
     appv3_api::startup::shutdown().await;
@@ -1000,6 +1001,24 @@ async fn permission_settings_flow(c: &Client) {
     assert_eq!(v["presets"]["restricted"]["rules"].as_array().unwrap().len(), 7, "the edited list came back: {v}");
     let (_, v) = c.json("PUT", uri, Some(json!({"reset": true}))).await;
     assert_eq!((v["presets"]["restricted"]["edited"].clone(), v["presets"]["restricted"]["rules"].as_array().unwrap().len()), (json!(false), 5));
+    let (_, v) = c.json("PUT", uri, Some(json!({"preset": "developer"}))).await;
+    assert_eq!(v["preset"], json!("developer"));
+}
+
+/// Ask first: shell asks, its own list and reset, and Restricted's edits stay out of it.
+async fn ask_first_permission_flow(c: &Client) {
+    let uri = "/api/settings/permissions";
+    let (_, v) = c.json("GET", uri, None).await;
+    assert_eq!(v["presets"]["ask_first"]["rules"][0], json!({"tool": "shell", "action": "ask"}));
+    assert_eq!(v["presets"]["ask_first"]["edited"], json!(false));
+    let (_, v) = c.json("PUT", uri, Some(json!({"preset": "ask_first"}))).await;
+    assert_eq!(v["preset"], json!("ask_first"));
+    let mut rules = v["presets"]["ask_first"]["rules"].as_array().unwrap().clone();
+    rules.insert(0, json!({"tool": "shell", "command": "ls*", "action": "allow"}));
+    let (_, v) = c.json("PUT", uri, Some(json!({"rules": rules}))).await;
+    assert_eq!((v["presets"]["ask_first"]["edited"].clone(), v["presets"]["restricted"]["edited"].clone()), (json!(true), json!(false)));
+    let (_, v) = c.json("PUT", uri, Some(json!({"reset": true}))).await;
+    assert_eq!(v["presets"]["ask_first"]["edited"], json!(false));
     let (_, v) = c.json("PUT", uri, Some(json!({"preset": "developer"}))).await;
     assert_eq!(v["preset"], json!("developer"));
 }

@@ -145,7 +145,7 @@ export async function updateQuestionSettings(body: { on_no_reply: NoReplyAction 
 
 /** What a permission rule does to the calls it matches. */
 export type PermissionAction = 'allow' | 'ask' | 'deny'
-export type PermissionPreset = 'developer' | 'restricted'
+export type PermissionPreset = 'developer' | 'ask_first' | 'restricted'
 
 /** A rule as ``settings.yaml`` stores it (see ``appv3_core::runtime_settings::permissions``). */
 export type PermissionRule = {
@@ -178,7 +178,7 @@ export async function getPermissionSettings(): Promise<PermissionSettings> {
   return res.json()
 }
 
-/** Switch the preset in use, replace its rules, or reset Restricted to its defaults. */
+/** Switch the preset in use, replace its rules, or reset them to the preset's defaults. */
 export async function updatePermissionSettings(body: { preset?: PermissionPreset; rules?: PermissionRule[]; reset?: boolean }): Promise<PermissionSettings> {
   const res = await fetch(`${apiBaseUrl()}/settings/permissions`, {
     method: 'PUT',

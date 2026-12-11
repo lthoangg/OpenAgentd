@@ -31,6 +31,7 @@ fn permissions_json(p: &PermissionSettings) -> Value {
         "preset": p.preset.as_str(),
         "presets": {
             "developer": preset_json(p, Preset::Developer),
+            "ask_first": preset_json(p, Preset::AskFirst),
             "restricted": preset_json(p, Preset::Restricted),
         },
         "tools": tools,
@@ -41,9 +42,9 @@ pub async fn get_permissions() -> ApiResult<Response> {
     Ok(json(permissions_json(&perm::permission_settings())))
 }
 
-/// `{"preset"?: "developer" | "restricted", "rules"?: [...], "reset"?: true}`:
+/// `{"preset"?: "developer" | "ask_first" | "restricted", "rules"?: [...], "reset"?: true}`:
 /// switch the preset in use, replace the rules of the preset in use (after
-/// any switch), or put Restricted's rules back to its defaults.
+/// any switch), or put the rules of the preset in use back to its defaults.
 pub async fn put_permissions(raw: Bytes) -> ApiResult<Response> {
     let v = body_value(&raw)?;
     let Some(obj) = v.as_object() else { return Err(ApiError::unprocessable("Expected a JSON object.")) };
@@ -52,7 +53,7 @@ pub async fn put_permissions(raw: Bytes) -> ApiResult<Response> {
     }
     let preset = match obj.get("preset") {
         None | Some(Value::Null) => None,
-        Some(Value::String(s)) => Some(Preset::parse(s).ok_or_else(|| ApiError::unprocessable("preset must be \"developer\" or \"restricted\""))?),
+        Some(Value::String(s)) => Some(Preset::parse(s).ok_or_else(|| ApiError::unprocessable("preset must be \"developer\", \"ask_first\" or \"restricted\""))?),
         Some(_) => return Err(ApiError::unprocessable("preset must be a string")),
     };
     let rules: Option<Vec<RawRule>> = match obj.get("rules") {
@@ -81,7 +82,7 @@ pub async fn put_permissions(raw: Bytes) -> ApiResult<Response> {
                 p.preset = preset;
             }
             if reset {
-                p.restricted = None;
+                p.reset(p.preset);
             }
             if let Some(rules) = rules {
                 let active = p.preset;

@@ -1064,6 +1064,11 @@
       // answered) the same number is another element, or none.
       if (typeof cmd.doc === 'string' && cmd.doc && cmd.doc !== DOC_ID) {
         var from = typeof cmd.from === 'string' && cmd.from ? cmd.from : 'another page';
+        if (from === pagePath()) {
+          throw new Error(
+            'Ref ' + cmd.ref + ' is from an earlier load of ' + from + ': the page reloaded (or a second copy of it answered) since that snapshot (' + w.innerWidth + '×' + w.innerHeight + ' now); take a new snapshot.',
+          );
+        }
         throw new Error(
           'Ref ' + cmd.ref + ' is from the snapshot of ' + from + ', but the page is now ' + pagePath() + ' (' + w.innerWidth + '×' + w.innerHeight + '), another document; take a new snapshot.',
         );

@@ -329,7 +329,7 @@ async fn pick_page(ws: &str, holder: &str, target: Option<&Target>, connect_wait
             entry.agent.wait_connected(deadline.saturating_duration_since(tokio::time::Instant::now())).await;
         }
         if !entry.agent.connected() {
-            return Err(ToolError::exec(not_connected(&[entry], connect_wait)));
+            return Err(ToolError::exec(not_connected(&[entry], connect_wait).await));
         }
         entry.agent_used(holder);
         return Ok(entry);
@@ -339,7 +339,7 @@ async fn pick_page(ws: &str, holder: &str, target: Option<&Target>, connect_wait
         let left = deadline.saturating_duration_since(tokio::time::Instant::now());
         futures::future::select_all(entries.iter().map(|e| Box::pin(e.agent.wait_connected(left)))).await;
     }
-    let entry = best(&entries).ok_or_else(|| ToolError::exec(not_connected(&entries, connect_wait)))?;
+    let Some(entry) = best(&entries) else { return Err(ToolError::exec(not_connected(&entries, connect_wait).await)) };
     entry.agent_used(holder);
     Ok(entry)
 }
@@ -355,10 +355,25 @@ pub(super) fn matching(ws: &str, target: Option<&Target>) -> Result<Vec<Arc<Entr
     Ok(kept)
 }
 
-/// Why no page answered: no app window to load it, or a page that does not load.
-fn not_connected(entries: &[Arc<Entry>], waited: Duration) -> String {
+/// Why no page answered: the server behind it is down, no app window loads it,
+/// or the page does not load.
+async fn not_connected(entries: &[Arc<Entry>], waited: Duration) -> String {
+    if let Some(Backend::Upstream(t)) = entries.first().map(|e| &e.backend) {
+        if !accepts(&t.authority()).await {
+            return server_down(&t.origin());
+        }
+    }
     let followed = crate::broadcaster::broadcaster().subscriber_count() > 0;
     why_not_connected(entries, waited, appv3_core::auth::is_desktop_session(), followed)
+}
+
+/// Whether something listens at `authority` (`host:port`).
+async fn accepts(authority: &str) -> bool {
+    matches!(tokio::time::timeout(Duration::from_secs(1), tokio::net::TcpStream::connect(authority)).await, Ok(Ok(_)))
+}
+
+fn server_down(origin: &str) -> String {
+    format!("Nothing answers at {origin}: the server is not running, or is still starting. Start it and wait until it listens, then retry; opening the page again does not help before that.")
 }
 
 /// [`not_connected`] for a server the desktop app started or not (`desktop`),
@@ -408,7 +423,7 @@ async fn page(ctx: &ToolContext, ws: &str, target: Option<Target>, command: Valu
         }
         // The page that counted as connected (it polled moments ago) is
         // gone: say why nothing loads it, as when none had connected.
-        Err(AgentError::NotConnected) => return Err(ToolError::exec(not_connected(&[entry], timeout))),
+        Err(AgentError::NotConnected) => return Err(ToolError::exec(not_connected(&[entry], timeout).await)),
         Err(e) => return Err(ToolError::exec(e.to_string())),
     };
     let text = step_text(&action, &result);
@@ -460,6 +475,16 @@ pub(super) mod tests {
         set.add(Arc::new(PreviewTool));
         assert_eq!(appv3_tools::resolve_tool_alias(&set, "browser", r#"{"action": "open", "url": "http://localhost:3000"}"#).as_deref(), Some(PREVIEW_TOOL));
         assert_eq!(appv3_tools::resolve_tool_alias(&set, "browser", r#"{"action": "snapshot"}"#).as_deref(), Some(PREVIEW_TOOL));
+    }
+
+    #[tokio::test]
+    async fn a_server_nothing_listens_on_is_reported_as_down() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let authority = listener.local_addr().unwrap().to_string();
+        assert!(accepts(&authority).await, "a listening server is not reported as down");
+        drop(listener);
+        assert!(!accepts(&authority).await);
+        assert!(server_down("http://localhost:5191").starts_with("Nothing answers at http://localhost:5191: the server is not running"));
     }
 
     #[tokio::test]

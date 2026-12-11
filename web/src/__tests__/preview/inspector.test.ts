@@ -372,6 +372,11 @@ describe('preview inspector — agent commands', () => {
     expect(String(other.error)).toContain('Ref e1 is from the snapshot of /apps, but the page is now ')
     // (The server adds the page as it is now to an error that says this.)
     expect(String(other.error)).toContain('another document; take a new snapshot.')
+    // The same path in a new document: the page reloaded, which the message says.
+    const reloaded = await run({ action: 'click', ref: 'e1', doc: 'another-document', from: shot.result.at })
+    expect(reloaded.ok).toBe(false)
+    expect(String(reloaded.error)).toContain(`Ref e1 is from an earlier load of ${shot.result.at}: the page reloaded`)
+    expect(String(reloaded.error)).not.toContain('another document')
   })
 
   it('shows a labeled cursor on the acted-on element and fades it when idle', async () => {

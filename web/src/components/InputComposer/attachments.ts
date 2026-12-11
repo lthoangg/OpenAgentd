@@ -75,10 +75,6 @@ export function useInputComposerAttachments({ capabilities }: UseInputComposerAt
     setFiles((prev) => [...prev, ...accepted])
   }, [capabilities, files, pushToast])
 
-  const addFile = useCallback((file: File) => {
-    addFiles([file])
-  }, [addFiles])
-
   /** Extract file items from a paste event's clipboard data, filtered by type. */
   const extractPastedFiles = useCallback((items: DataTransferItemList): File[] => {
     const pastedFiles: File[] = []
@@ -135,21 +131,16 @@ export function useInputComposerAttachments({ capabilities }: UseInputComposerAt
   const handleFileSelect = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     const selectedFiles = e.currentTarget.files
     if (!selectedFiles) return
-    for (let i = 0; i < selectedFiles.length; i++) {
-      const file = selectedFiles[i]
-      if (isFileTypeAllowed(file, capabilities)) {
-        addFile(file)
-      }
-    }
+    // One batch: the budget is checked against everything picked together.
+    addFiles(Array.from(selectedFiles))
     e.currentTarget.value = ''
-  }, [addFile, capabilities])
+  }, [addFiles])
 
   return {
     files,
     setFiles,
     fileInputRef,
     blobUrls,
-    addFile,
     removeFile,
     addFiles,
     handleDragEnter,

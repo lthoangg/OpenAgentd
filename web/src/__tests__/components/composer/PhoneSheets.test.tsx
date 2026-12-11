@@ -93,6 +93,12 @@ describe('PlusMenu on a phone', () => {
     expect(opened.style.height).toBe('')
   })
 
+  it('lists Commands and skills in the sheet', () => {
+    wrap(<PlusMenu actions={actions} workspace="/repo" />)
+    fireEvent.click(screen.getByRole('button', { name: 'Add to message' }))
+    expect(within(sheet('Add to message')!).getByRole('button', { name: /Commands and skills/ })).toBeTruthy()
+  })
+
   it('has no Connectors row while the agent has no connector', () => {
     wrap(<PlusMenu actions={actions} workspace="/repo" canAskSideQuestion />)
     fireEvent.click(screen.getByRole('button', { name: 'Add to message' }))

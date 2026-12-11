@@ -18,6 +18,8 @@ for the model's first step, with the arguments filled in or added as
 
 - **Desktop and phone:** type `/` in the composer, pick a skill (or type its
   name), add what it should do, and send.
+- **Without typing `/`:** the composer's + menu has a "Commands and skills"
+  row; it types `/` and opens the same list (the way in on a phone).
 
 ## Driving it with Playwright
 

@@ -2,7 +2,7 @@
  * What the run deck's "+" control may do to the draft: attach files (the
  * native picker in the app, else the hidden file input), start an ``@`` or
  * ``#`` token at the caret, or replace the draft (a side question's
- * ``/btw ``). The last two focus the message box inside the tap, so iOS
+ * ``/btw ``, or ``/`` to open the commands and skills picker). The last two focus the message box inside the tap, so iOS
  * raises its keyboard.
  */
 // Not compiled, as when this code was part of InputComposer, which the React

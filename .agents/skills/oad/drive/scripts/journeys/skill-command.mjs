@@ -21,8 +21,22 @@ export default async function skillCommand({ page, expect, step, newSessionInDem
     await expect(option).toBeVisible()
   })
 
+  await step("the + menu lists Commands and skills", async () => {
+    await page.getByRole("textbox", { name: "Message input" }).fill("")
+    await page.getByRole("button", { name: "Add to message" }).click()
+    await expect(page.getByRole("button", { name: /Commands and skills/ })).toBeVisible()
+  })
+
+  await step("picking it types / and opens the same list", async () => {
+    const input = page.getByRole("textbox", { name: "Message input" })
+    await page.getByRole("button", { name: /Commands and skills/ }).click()
+    await expect(input).toHaveValue("/")
+    await expect(page.getByRole("listbox", { name: "Slash commands" }).getByRole("option", { name: new RegExp(`^/${name} `) })).toBeVisible()
+  })
+
   await step("picking the skill lists its actions; typing narrows them and Enter fills one in", async () => {
     const input = page.getByRole("textbox", { name: "Message input" })
+    await input.fill(`/${name}`)
     await input.press("Enter")
     await expect(input).toHaveValue(`/${name} `)
     const actions = page.getByRole("listbox", { name: `${name} actions` })

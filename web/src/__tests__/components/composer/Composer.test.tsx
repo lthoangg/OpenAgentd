@@ -228,6 +228,15 @@ describe('PlusMenu', () => {
     expect(actions.setDraft).toHaveBeenCalledWith('/btw ')
   })
 
+  it('opens the commands and skills picker by typing a slash in the draft', async () => {
+    const actions = { attach: mock(() => {}), startToken: mock((_t: unknown) => {}), setDraft: mock((_t: unknown) => {}) }
+    wrap(<PlusMenu actions={actions} workspace="/repo" />)
+    fireEvent.click(screen.getByRole('button', { name: 'Add to message' }))
+    fireEvent.click(await screen.findByRole('button', { name: /Commands and skills/ }))
+    await act(async () => { await new Promise((r) => requestAnimationFrame(r)) })
+    expect(actions.setDraft).toHaveBeenCalledWith('/')
+  })
+
   it('holds the connectors, with their state in words', async () => {
     const actions = { attach: () => {}, startToken: () => {}, setDraft: () => {} }
     wrap(<PlusMenu actions={actions} workspace="/repo" />)

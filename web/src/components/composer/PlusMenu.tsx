@@ -1,7 +1,7 @@
 /**
  * PlusMenu — the composer's "+": add things to the message (files, a file
- * mention, a snippet), ask a side question, and the session's connectors
- * (MCP servers), once the agent has one.
+ * mention, a snippet), open the commands and skills picker, ask a side
+ * question, and the session's connectors (MCP servers), once the agent has one.
  *
  * MCP lives here rather than on the deck or in a settings overlay: a server
  * that works needs no attention, and one that does puts a dot on "+" and
@@ -118,6 +118,7 @@ export function PlusMenu({ actions, workspace, disabled = false, canAskSideQuest
       onAttachFiles={run(() => actions.attach('files'))}
       onMention={run(() => actions.startToken('@'))}
       onSnippet={hasSnippets ? run(() => actions.startToken('#')) : undefined}
+      onCommands={run(() => actions.setDraft('/'))}
       onSideQuestion={canAskSideQuestion ? run(() => actions.setDraft('/btw ')) : undefined}
     />
   )
@@ -153,6 +154,7 @@ function PlusMenuItems({
   onAttachFiles,
   onMention,
   onSnippet,
+  onCommands,
   onSideQuestion,
 }: {
   touch: boolean
@@ -166,6 +168,8 @@ function PlusMenuItems({
   onAttachFiles?: () => void
   onMention: () => void
   onSnippet?: () => void
+  /** Types ``/`` as the whole draft: the picker of commands and skills. */
+  onCommands: () => void
   onSideQuestion?: () => void
 }) {
   const agents = useAgentsQuery(workspace, Boolean(workspace))
@@ -230,6 +234,10 @@ function PlusMenuItems({
           <span className={hint}>#</span>
         </button>
       )}
+      <button type="button" className={row} onClick={onCommands}>
+        Commands and skills
+        <span className={hint}>/</span>
+      </button>
       {onSideQuestion && (
         <button type="button" className={row} onClick={onSideQuestion}>
           {touch ? 'Ask aside' : 'Ask a side question'}

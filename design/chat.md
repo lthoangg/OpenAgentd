@@ -140,7 +140,7 @@ circle. The context ring keeps its percentage on a phone too: a near-empty
 ring alone reads as an unticked radio button. With a mouse, the
 stacked chip (below) is 36px: its two lines need it.
 
-- **"+"** opens the add menu: Attach, Mention a file, Snippet, Side question
+- **"+"** opens the add menu: Attach, Mention a file, Snippet, Commands and skills, Side question
   and, once the agent has one, Connectors (state in words, Sign in,
   on/off) under them on the sidebar wash. The deck has no connector
   button: while one needs the user, "+" carries a 6px dot in the orange

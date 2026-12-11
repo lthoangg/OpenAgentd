@@ -348,6 +348,8 @@ async fn http_api_end_to_end() {
     assert_eq!(msgs[1]["content"], "Hello from mock.");
     assert_eq!(msgs[1]["extra"]["usage"], json!({"input": 7, "output": 3}));
 
+    // The reply is saved before the turn lets the session go; undo needs it idle.
+    wait_idle(&sid).await;
     std::fs::write(ws.join("b.txt"), "later").unwrap();
     // undo with keep_files moves only the conversation; redo-all leaves files too
     let (st, v) = c.json("POST", "/api/agent/commands", Some(json!({"command": "redo", "session_id": sid, "keep_files": true}))).await;

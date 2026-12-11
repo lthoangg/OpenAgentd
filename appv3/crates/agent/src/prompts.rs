@@ -22,8 +22,8 @@ pub fn contract() -> &'static Value {
 }
 
 /// A JSON file of `{key: text}` that replaces built-in prompts, read once.
-/// Debug builds only: the memory benchmark (`scripts/bench/memory/`) runs
-/// the same build under different memory rules. A release build ignores it,
+/// Debug builds only: a benchmark runs the same build under different
+/// prompt rules. A release build ignores it,
 /// so no installed app's prompt can be changed from its environment.
 #[cfg(debug_assertions)]
 const OVERRIDES_ENV: &str = "OPENAGENTD_PROMPT_OVERRIDES";

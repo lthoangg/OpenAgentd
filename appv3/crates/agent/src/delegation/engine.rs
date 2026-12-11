@@ -44,27 +44,43 @@ pub async fn create_session(pool: &DbPool, sender: &str, workspace: &str, reply:
         db::NewSession { id: Some(id), parent_session_id: Some(sender.to_string()), workspace: workspace.to_string(), model, thinking_level, read_only, ..Default::default() },
     )
     .await?;
+    // The row exists now: a failure below must not leave a half-made session
+    // in the sender's list.
+    match set_up(pool, sender, sender_row.as_ref(), &sid, workspace, reply, fork).await {
+        Ok(handle) => Ok((sid, handle)),
+        Err(e) => {
+            if let Err(cleanup) = db::delete_session_rows(pool, &sid).await {
+                tracing::warn!("delegation_cleanup_failed session_id={} error={}", sid, cleanup);
+            }
+            Err(e)
+        }
+    }
+}
+
+/// Everything a new delegated session gets after its row: the copied
+/// conversation, the notes, and the link to its sender. Returns its handle.
+async fn set_up(pool: &DbPool, sender: &str, sender_row: Option<&db::ChatSession>, sid: &str, workspace: &str, reply: bool, fork: bool) -> anyhow::Result<String> {
     if fork {
         let rows = db::llm_window_rows(pool, sender, true).await?;
         let copies = fork_rows(rows, &db::codec::api_uuid(sender));
-        db::insert_message_copies(pool, &sid, &copies).await?;
-        crate::session_frozen::copy(pool, sender, &sid).await?;
+        db::insert_message_copies(pool, sid, &copies).await?;
+        crate::session_frozen::copy(pool, sender, sid).await?;
         tracing::info!("delegation_forked session_id={} from={} rows={}", sid, sender, copies.len());
         // The copied conversation holds its sender's `<workspace>` notes.
-        if let Some(path) = sender_row.as_ref().and_then(|r| r.announced_workspace.clone()) {
-            workspace_note::transition(pool, &sid, AnnounceEvent::Inherit { path }).await?;
+        if let Some(path) = sender_row.and_then(|r| r.announced_workspace.clone()) {
+            workspace_note::transition(pool, sid, AnnounceEvent::Inherit { path }).await?;
         }
     }
     // Before the task: a new copy is told where it works first, and a fork
     // on another folder that it moved there.
-    workspace_note::transition(pool, &sid, AnnounceEvent::sync(workspace)).await?;
-    crate::global_note::ensure(pool, &sid).await?;
-    crate::memory_note::ensure(pool, &sid, workspace).await?;
-    crate::skills_note::ensure(pool, &sid, workspace).await?;
-    crate::date_note::ensure(pool, &sid).await?;
-    let link = super::link(pool, sender, &sid, reply).await?;
-    db::update_session(pool, &sid, db::SessionUpdate { agent_name: Some(Some(link.handle.clone())), title: Some(Some(link.handle.clone())), ..Default::default() }).await?;
-    Ok((sid, link.handle))
+    workspace_note::transition(pool, sid, AnnounceEvent::sync(workspace)).await?;
+    crate::global_note::ensure(pool, sid).await?;
+    crate::memory_note::ensure(pool, sid, workspace).await?;
+    crate::skills_note::ensure(pool, sid, workspace).await?;
+    crate::date_note::ensure(pool, sid).await?;
+    let link = super::link(pool, sender, sid, reply).await?;
+    db::update_session(pool, sid, db::SessionUpdate { agent_name: Some(Some(link.handle.clone())), title: Some(Some(link.handle.clone())), ..Default::default() }).await?;
+    Ok(link.handle)
 }
 
 /// The rows a fork of `from` starts with, from `from`'s LLM window:

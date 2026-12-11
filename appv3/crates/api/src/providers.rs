@@ -389,7 +389,8 @@ fn reach_cache() -> &'static std::sync::Mutex<HashMap<String, (std::time::Instan
     C.get_or_init(Default::default)
 }
 
-/// Whether a daemon-backed provider answers (10 s cache, 1 s timeout).
+/// Whether a daemon-backed provider answers (10 s cache, 3 s timeout: a
+/// self-hosted server across a network can take over a second to answer).
 /// `local` sends its key when one is set; the keyless local servers ignore it.
 pub async fn local_provider_reachable(id: &str) -> bool {
     let now = std::time::Instant::now();
@@ -402,7 +403,7 @@ pub async fn local_provider_reachable(id: &str) -> bool {
     let mut ok = false;
     if !base.is_empty() {
         let key = appv3_core::credentials::lookup(Some(id), "LOCALAI_API_KEY");
-        let mut req = reqwest_client().get(format!("{}/models", base.trim_end_matches('/'))).timeout(Duration::from_secs(1));
+        let mut req = reqwest_client().get(format!("{}/models", base.trim_end_matches('/'))).timeout(Duration::from_secs(3));
         if id == "local" && !key.is_empty() {
             req = req.bearer_auth(key);
         }

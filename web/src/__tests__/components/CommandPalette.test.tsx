@@ -56,6 +56,19 @@ describe("CommandPalette", () => {
     expect(screen.getByText("Start a new session")).toBeTruthy()
   })
 
+  it("runs the last row when the list shrinks under the highlight", async () => {
+    const ran: string[] = []
+    const commands = ["a", "b", "c"].map((id) => ({ id, label: `Cmd ${id}`, action: () => { ran.push(id) } }))
+    const view = render(<CommandPalette commands={commands} onClose={() => {}} />)
+    const input = screen.getByPlaceholderText("Search commands…")
+    fireEvent.keyDown(input, { key: "ArrowDown" })
+    fireEvent.keyDown(input, { key: "ArrowDown" })
+    // Rows load or go away while the third is highlighted.
+    view.rerender(<CommandPalette commands={commands.slice(0, 2)} onClose={() => {}} />)
+    fireEvent.keyDown(input, { key: "Enter" })
+    expect(ran).toEqual(["b"])
+  })
+
   it("draws a session's status mark at the start of its row", () => {
     render(
       <CommandPalette

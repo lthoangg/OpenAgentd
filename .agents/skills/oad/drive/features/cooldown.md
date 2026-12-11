@@ -20,6 +20,10 @@ cooldown ends. The limited row then turns ready again by itself.
   opens the models and photographs the page in the light and the dark theme.
 - Picking a cooling account in the picker locks the session to it and tries
   it again at once.
+- A signed-in account whose usage shows a window at 100% (or a reached spend
+  cap) reads "Usage limit reached · resets in …" in Settings instead of
+  Ready, before any request fails and after a restart (journey
+  `usage-limit`).
 
 ## How to get to it (user POV)
 
@@ -39,6 +43,9 @@ cooldown ends. The limited row then turns ready again by itself.
   buffer.
 - The journey deletes every 9Router key first, so the other width's keys
   (and its sticky "in use" key) do not change which key a turn starts on.
+- `usage-limit` cannot sign in to a real provider: it adds two ChatGPT
+  accounts to the `/settings/providers` answer and serves their `/usage`
+  from the journey (`page.route`), so only the Settings rendering is real.
 
 ## Gotchas
 

@@ -7,6 +7,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTouchFirst } from '@/hooks/use-touch-first'
 import { ProviderUsageError, formatRetryIn, isSnapshotExpired, snapshotUpdatedAtMs } from '@/lib/provider-usage'
+import { usageLimitReached, type UsageLimitReached } from '@/lib/run-settings'
 import { useProviderUsageQuery } from '@/queries'
 import { UsagePanel, usagePlan } from './UsagePanel'
 import { useNowMs } from './useNowMs'
@@ -184,8 +185,9 @@ function UsageBody({ query, remainingMs, label, providerId, providerLabel, crede
 }
 
 /**
- * Owns one usage query and hands the caller its three visible parts, so a
- * profile header can place the plan and Refresh while the body sits below.
+ * Owns one usage query and hands the caller its visible parts, so a profile
+ * header can place the plan and Refresh while the body sits below, and
+ * whether the numbers say a limit is used up (`limit`), for the status chip.
  * Mounting it is what starts requests: render it only for a profile that
  * should have usage.
  */
@@ -200,14 +202,21 @@ export function UsageScope({
   quietUnsupported,
   children,
 }: Omit<BodyProps, 'query' | 'remainingMs'> & {
-  children: (parts: { plan: string | null; refresh: ReactNode; body: ReactNode }) => ReactNode
+  children: (parts: { plan: string | null; refresh: ReactNode; body: ReactNode; limit: UsageLimitReached | null }) => ReactNode
 }) {
   const query = useProviderUsageQuery(providerId, true, credentialId)
   const remainingMs = useRetryCountdown(query.error)
   const cooling = remainingMs > 0
-  const plan = query.data && query.error?.kind !== 'credentials' ? usagePlan(query.data.limits) : null
+  const trusted = query.error?.kind !== 'credentials' ? query.data : undefined
+  const plan = trusted ? usagePlan(trusted.limits) : null
+  // Read at time 0 every reset is ahead: whether the numbers show a limit at
+  // all. Only then does a clock tick, until the last reset passes.
+  const anyReached = usageLimitReached(trusted, 0)
+  const now = useNowMs(anyReached !== null, 60_000, anyReached?.resetsAt ? anyReached.resetsAt * 1000 : undefined)
+  const limit = usageLimitReached(trusted, now)
   return children({
     plan,
+    limit,
     refresh: <UsageRefresh query={query} label={label} cooling={cooling} needsSignIn={query.error?.kind === 'credentials'} />,
     body: (
       <UsageBody

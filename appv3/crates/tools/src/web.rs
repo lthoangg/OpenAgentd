@@ -23,7 +23,6 @@ use htmd::Element;
 use markup5ever_rcdom::{Node, NodeData};
 use serde_json::{json, Value};
 use std::borrow::Cow;
-use std::net::IpAddr;
 use std::sync::LazyLock;
 use std::time::Duration;
 use unicode_normalization::UnicodeNormalization;
@@ -109,31 +108,8 @@ fn bot_wall(status: u16, headers: &reqwest::header::HeaderMap, body: &[u8]) -> O
     None
 }
 
-fn is_global(ip: IpAddr) -> bool {
-    match ip {
-        IpAddr::V4(v) => {
-            let o = v.octets();
-            !(v.is_private()
-                || v.is_loopback()
-                || v.is_link_local()
-                || v.is_broadcast()
-                || v.is_documentation()
-                || v.is_unspecified()
-                || o[0] == 0
-                || (o[0] == 100 && (o[1] & 0xc0) == 64)
-                || (o[0] == 192 && o[1] == 0 && o[2] == 0)
-                || (o[0] == 198 && (o[1] & 0xfe) == 18)
-                || o[0] >= 240)
-        }
-        IpAddr::V6(v) => {
-            let s = v.segments();
-            if let Some(m) = v.to_ipv4_mapped() {
-                return is_global(IpAddr::V4(m));
-            }
-            !(v.is_loopback() || v.is_unspecified() || (s[0] & 0xfe00) == 0xfc00 || (s[0] & 0xffc0) == 0xfe80 || s[0] == 0x2001 && s[1] == 0xdb8 || s[0] == 0x100 && s[1] == 0)
-        }
-    }
-}
+mod dns;
+use dns::is_global;
 
 async fn validate_destination(url: &reqwest::Url) -> Result<(), FetchError> {
     let scheme = url.scheme().to_lowercase();
@@ -175,7 +151,15 @@ fn http_error(status: u16) -> FetchError {
 
 fn client() -> reqwest::Client {
     static C: std::sync::OnceLock<reqwest::Client> = std::sync::OnceLock::new();
-    C.get_or_init(|| reqwest::Client::builder().redirect(reqwest::redirect::Policy::none()).pool_max_idle_per_host(10).build().unwrap()).clone()
+    C.get_or_init(|| {
+        reqwest::Client::builder()
+            .redirect(reqwest::redirect::Policy::none())
+            .pool_max_idle_per_host(10)
+            .dns_resolver(std::sync::Arc::new(dns::GlobalOnly(dns::System)))
+            .build()
+            .unwrap()
+    })
+    .clone()
 }
 
 struct Fetched {

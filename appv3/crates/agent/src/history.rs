@@ -52,7 +52,8 @@ pub fn message_from_row(row: SessionMessage) -> Option<ChatMessage> {
                     items = Some(vec![EncryptedReasoningItem { id, summary, encrypted_content: enc.to_string() }]);
                 }
             }
-            let tool_calls: Option<Vec<ToolCall>> = row.tool_calls_json().and_then(|v| serde_json::from_value::<Vec<ToolCall>>(v).ok());
+            // Read straight from the stored text: a stored value that is not a list of calls reads as none.
+            let tool_calls: Option<Vec<ToolCall>> = row.tool_calls.as_deref().and_then(|raw| serde_json::from_str::<Vec<ToolCall>>(raw).ok());
             ChatMessage::Assistant(AssistantMessage {
                 content: row.content,
                 reasoning_content: row.reasoning_content,
@@ -85,20 +86,19 @@ pub fn deserialize_messages(rows: Vec<SessionMessage>, sanitize_tool_pairs: bool
     let mut bad: HashSet<String> = HashSet::new();
     for msg in result.iter_mut() {
         if let ChatMessage::Assistant(a) = msg {
-            if let Some(tcs) = &a.tool_calls {
-                let clean: Vec<ToolCall> = tcs
-                    .iter()
-                    .filter(|tc| {
-                        let ok = serde_json::from_str::<Value>(&tc.function.arguments).is_ok();
-                        if !ok {
-                            bad.insert(tc.id.clone());
-                        }
-                        ok
-                    })
-                    .cloned()
-                    .collect();
-                if clean.len() != tcs.len() {
-                    a.tool_calls = if clean.is_empty() { None } else { Some(clean) };
+            if let Some(tcs) = &mut a.tool_calls {
+                // Checked without building a value (`IgnoredAny`): every
+                // call of the history passes through here on every turn.
+                let before = tcs.len();
+                tcs.retain(|tc| {
+                    let ok = serde_json::from_str::<serde::de::IgnoredAny>(&tc.function.arguments).is_ok();
+                    if !ok {
+                        bad.insert(tc.id.clone());
+                    }
+                    ok
+                });
+                if tcs.len() != before && tcs.is_empty() {
+                    a.tool_calls = None;
                 }
             }
         }

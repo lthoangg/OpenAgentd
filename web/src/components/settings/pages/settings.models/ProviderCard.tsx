@@ -747,6 +747,7 @@ export function ProviderCard({ provider, defaultExpanded = true }: { provider: P
       {models.length > 0 && !provider.is_disconnected && (
         <ModelsPanel
           providerId={provider.id}
+          hostedPrices={isLocal}
           models={models}
           modelCosts={modelCosts}
           visibleModels={provider.visible_models}

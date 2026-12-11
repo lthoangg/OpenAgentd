@@ -82,6 +82,18 @@ describe('formatTokenPrice & price badge helpers', () => {
     )
     expect(formatModelPriceTooltip(undefined)).toBeNull()
   })
+
+  it('labels a hosted price as an estimate, and leaves Free as it is', () => {
+    expect(formatModelPriceBadge({ input: 0.06, output: 0.36 }, true)).toEqual({
+      label: 'Hosted price $0.06 in · $0.36 out / 1M (estimate)',
+      isFree: false,
+    })
+    expect(formatModelPriceBadge({ input: 0, output: 0 }, true)).toEqual({ label: 'Free', isFree: true })
+    expect(formatModelPriceTooltip({ input: 0.06, output: 0.36 }, true)).toBe(
+      "A hosted provider's list price for this model, used to estimate cost. Your own server doesn't charge it. Input: $0.06 / 1M tokens · Output: $0.36 / 1M tokens",
+    )
+    expect(formatModelPriceTooltip({ input: 0, output: 0 }, true)).toBe('Free (no token cost)')
+  })
 })
 
 describe('ModelsPanel — price display', () => {
@@ -98,6 +110,25 @@ describe('ModelsPanel — price display', () => {
 
     expect(screen.getByText('$1.25 in · $10 out / 1M')).toBeTruthy()
     expect(screen.getByText('Free')).toBeTruthy()
+  })
+
+  it('a self-hosted server shows hosted prices as estimates', () => {
+    render(
+      <ModelsPanel
+        providerId="local"
+        hostedPrices
+        models={['qwen4-35b-a3b']}
+        modelCosts={{ 'qwen4-35b-a3b': { input: 0.06, output: 0.36 } }}
+        visibleModels={[]}
+        search=""
+        onSearchChange={() => undefined}
+        expanded
+        onToggle={() => undefined}
+        onSaveVisibleModels={() => Promise.resolve()}
+        savingVisibleModels={false}
+      />,
+    )
+    expect(screen.getByText('Hosted price $0.06 in · $0.36 out / 1M (estimate)')).toBeTruthy()
   })
 
   it('supports model costs keyed by qualified ID', () => {

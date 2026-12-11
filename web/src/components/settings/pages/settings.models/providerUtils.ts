@@ -48,7 +48,18 @@ export function formatTokenPrice(usdPerMillion: number): string {
   return `$${usdPerMillion.toFixed(2)}`
 }
 
-export function formatModelPriceBadge(cost?: ModelCostInfo): { label: string; isFree: boolean } | null {
+/**
+ * The price badge of a model row. `hosted`: the price is a hosted
+ * provider's for the same model (a self-hosted server's models), so a paid
+ * one reads as an estimate.
+ */
+export function formatModelPriceBadge(cost?: ModelCostInfo, hosted = false): { label: string; isFree: boolean } | null {
+  const badge = priceBadge(cost)
+  if (!badge || badge.isFree || !hosted) return badge
+  return { label: `Hosted price ${badge.label} (estimate)`, isFree: false }
+}
+
+function priceBadge(cost?: ModelCostInfo): { label: string; isFree: boolean } | null {
   if (!cost) return null
   const { input, output } = cost
   const hasInput = typeof input === 'number'
@@ -80,7 +91,13 @@ export function formatModelPriceBadge(cost?: ModelCostInfo): { label: string; is
   }
 }
 
-export function formatModelPriceTooltip(cost?: ModelCostInfo): string | null {
+export function formatModelPriceTooltip(cost?: ModelCostInfo, hosted = false): string | null {
+  const prices = priceTooltip(cost)
+  if (!prices || !hosted || priceBadge(cost)?.isFree) return prices
+  return `A hosted provider's list price for this model, used to estimate cost. Your own server doesn't charge it. ${prices}`
+}
+
+function priceTooltip(cost?: ModelCostInfo): string | null {
   if (!cost) return null
   const { input, output, cache_read, cache_write } = cost
   const hasInput = typeof input === 'number'

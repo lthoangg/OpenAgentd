@@ -40,6 +40,7 @@ const MODEL_ROWS_SHOWN = 50
 
 export function ModelsPanel({
   providerId,
+  hostedPrices = false,
   models,
   modelCosts,
   visibleModels,
@@ -51,6 +52,9 @@ export function ModelsPanel({
   savingVisibleModels,
 }: {
   providerId: string
+  /** Prices are a hosted provider's for the same model (a self-hosted
+   *  server's models): label them as an estimate. */
+  hostedPrices?: boolean
   models: string[]
   modelCosts?: Record<string, ModelCostInfo>
   visibleModels: string[]
@@ -201,6 +205,7 @@ export function ModelsPanel({
                   key={qualifiedId}
                   qualifiedId={qualifiedId}
                   cost={cost}
+                  hostedPrice={hostedPrices}
                   selectable={pickerMode === 'selected'}
                   selected={!allVisible && visibleSet.has(modelId)}
                   savingVisibleModels={savingVisibleModels}
@@ -230,6 +235,7 @@ export function ModelsPanel({
 function ModelRow({
   qualifiedId,
   cost,
+  hostedPrice,
   selectable,
   selected,
   savingVisibleModels,
@@ -238,6 +244,7 @@ function ModelRow({
 }: {
   qualifiedId: string
   cost?: ModelCostInfo
+  hostedPrice: boolean
   selectable: boolean
   selected: boolean
   savingVisibleModels: boolean
@@ -249,8 +256,8 @@ function ModelRow({
   const [actionsPoint, setActionsPoint] = useState<{ x: number; y: number } | null>(null)
   const longPressTimerRef = useRef<number | null>(null)
   const longPressStartRef = useRef<{ x: number; y: number } | null>(null)
-  const priceBadge = formatModelPriceBadge(cost)
-  const priceTooltip = formatModelPriceTooltip(cost)
+  const priceBadge = formatModelPriceBadge(cost, hostedPrice)
+  const priceTooltip = formatModelPriceTooltip(cost, hostedPrice)
 
   const clearLongPress = () => {
     if (longPressTimerRef.current !== null) window.clearTimeout(longPressTimerRef.current)
@@ -301,8 +308,10 @@ function ModelRow({
 
         {priceBadge && (
           <Tooltip>
+            {/* max-w-full: a long badge (a hosted price) wraps on a phone
+                instead of running past the row. */}
             <TooltipTrigger
-              className="shrink-0"
+              className="max-w-full shrink-0"
               render={
                 <span
                   className={cn(

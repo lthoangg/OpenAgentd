@@ -8,7 +8,7 @@
 use crate::catalog;
 use chrono::{DateTime, Datelike, Timelike, Utc, Weekday};
 use serde_json::{json, Map, Value};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::{Arc, RwLock};
 
@@ -337,12 +337,19 @@ pub fn build_registry(models_dev: Option<&Value>, overlay: &Registry) -> Registr
 /// `load_model_registry` with the provider-owned runtime overlay (Codex
 /// context limits) applied after aliasing and before the user overlay.
 pub fn build_registry_with(models_dev: Option<&Value>, provider_overlay: &Registry, overlay: &Registry) -> Registry {
+    build_registry_parts(models_dev, provider_overlay, overlay).0
+}
+
+/// [`build_registry_with`], and the keys models.dev gave it (aliases
+/// included): what a self-hosted model may match.
+fn build_registry_parts(models_dev: Option<&Value>, provider_overlay: &Registry, overlay: &Registry) -> (Registry, HashSet<String>) {
     let md = models_dev.map(normalize_models_dev).unwrap_or_default();
     let mut reg = Registry::new();
     for (k, v) in &md {
         merge_into(&mut reg, k, v);
     }
     reg = apply_aliases(&reg, true);
+    let from_models_dev = reg.keys().cloned().collect();
     for (k, v) in overlay {
         merge_into(&mut reg, k, v);
     }
@@ -357,7 +364,7 @@ pub fn build_registry_with(models_dev: Option<&Value>, provider_overlay: &Regist
         merge_into(&mut reg, k, v);
     }
     apply_same_as(&mut reg);
-    reg
+    (reg, from_models_dev)
 }
 
 /// Put each `same_as` source's entry under the entry that names it.
@@ -384,7 +391,9 @@ pub fn load_model_registry() -> Arc<Registry> {
     }
     let mut provider_overlay: Registry = crate::codex::model_registry_overlay(crate::codex::cached_catalog().as_ref()).into_iter().collect();
     provider_overlay.extend(crate::grok::model_registry_overlay(crate::grok::cached_catalog().as_ref()));
-    let reg = Arc::new(build_registry_with(read_models_dev().as_ref(), &provider_overlay, &load_overlay()));
+    let (reg, matchable) = build_registry_parts(read_models_dev().as_ref(), &provider_overlay, &load_overlay());
+    let reg = Arc::new(reg);
+    self_hosted::set_matchable(&reg, matchable);
     *REGISTRY.write().unwrap() = Some((Some(providers), reg.clone()));
     reg
 }

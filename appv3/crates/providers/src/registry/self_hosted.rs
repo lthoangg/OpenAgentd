@@ -7,7 +7,8 @@
 //! Only the cached registry is read; nothing is fetched.
 //!
 //! Matching: both names go through [`normalize`] and must then be equal.
-//! Among the entries that match, the maker's own (by name prefix,
+//! Only entries from models.dev count, never another provider's entry in
+//! the user overlay. Among the entries that match, the maker's own (by name prefix,
 //! [`MAKERS`]) wins, then Hugging Face's (open-weight models listed under
 //! their repository names), then OpenRouter's, then the first key in sort
 //! order, so the choice is stable across runs.
@@ -23,7 +24,7 @@
 
 use super::{deep_merge, provider_id_aliases, Registry};
 use serde_json::Value;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 
 /// The provider whose models take metadata from a matching entry.
@@ -84,14 +85,20 @@ pub(super) fn normalize(id: &str) -> String {
     s
 }
 
-/// The registry key whose model is `served`, by the rules in the module doc.
-pub(super) fn best_match(reg: &Registry, served: &str) -> Option<String> {
+/// The registry key whose model is `served`, by the rules in the module doc,
+/// among `matchable` keys (models.dev's) or, without it, all of them.
+pub(super) fn best_match(reg: &Registry, matchable: Option<&HashSet<String>>, served: &str) -> Option<String> {
     let name = normalize(served);
     if name.is_empty() {
         return None;
     }
-    let mut found: Vec<(&str, &str)> =
-        reg.keys().filter_map(|k| k.split_once(':').map(|(p, m)| (k.as_str(), p, m))).filter(|(_, p, m)| *p != PROVIDER && normalize(m) == name).map(|(k, p, _)| (k, p)).collect();
+    let mut found: Vec<(&str, &str)> = reg
+        .keys()
+        .filter(|k| matchable.is_none_or(|m| m.contains(*k)))
+        .filter_map(|k| k.split_once(':').map(|(p, m)| (k.as_str(), p, m)))
+        .filter(|(_, p, m)| *p != PROVIDER && normalize(m) == name)
+        .map(|(k, p, _)| (k, p))
+        .collect();
     found.sort_unstable();
     let aliases = provider_id_aliases();
     let ours = |id: &str| aliases.get(id).cloned().unwrap_or_else(|| id.to_string());
@@ -124,29 +131,44 @@ pub(super) fn inheritable(v: &Value) -> Value {
     v
 }
 
+/// What one registry build may match, and the matches found in it so far.
+#[derive(Default)]
+struct Matching {
+    /// The address of the registry these are for.
+    registry: usize,
+    matchable: Option<HashSet<String>>,
+    /// Served id → matched key.
+    found: HashMap<String, Option<String>>,
+}
+
+static MATCHING: Mutex<Option<Matching>> = Mutex::new(None);
+
+/// Record the models.dev keys of a new registry build: a self-hosted model
+/// matches only those, never another provider's entry in the user overlay.
+pub(super) fn set_matchable(reg: &Arc<Registry>, keys: HashSet<String>) {
+    *MATCHING.lock().unwrap() = Some(Matching { registry: Arc::as_ptr(reg) as usize, matchable: Some(keys), ..Default::default() });
+}
+
 /// [`best_match`], remembered per registry build: the registry has
 /// thousands of keys and the same few models are looked up on every turn.
 pub(super) fn cached_match(reg: &Arc<Registry>, served: &str) -> Option<String> {
-    /// Served id → matched key, for the registry at this address.
-    type Matches = HashMap<String, Option<String>>;
-    static CACHE: Mutex<(usize, Option<Matches>)> = Mutex::new((0, None));
     let id = Arc::as_ptr(reg) as usize;
-    let mut cache = CACHE.lock().unwrap();
-    if cache.0 != id {
-        *cache = (id, None);
+    let mut guard = MATCHING.lock().unwrap();
+    let m = guard.get_or_insert_with(Default::default);
+    if m.registry != id {
+        *m = Matching { registry: id, ..Default::default() };
     }
-    let map = cache.1.get_or_insert_with(HashMap::new);
-    if let Some(hit) = map.get(served) {
+    if let Some(hit) = m.found.get(served) {
         return hit.clone();
     }
-    let found = best_match(reg, served);
-    map.insert(served.to_string(), found.clone());
+    let found = best_match(reg, m.matchable.as_ref(), served);
+    m.found.insert(served.to_string(), found.clone());
     found
 }
 
 #[cfg(test)]
 mod tests {
-    use super::super::build_registry;
+    use super::super::{build_registry, build_registry_parts};
     use super::*;
     use serde_json::json;
 
@@ -195,20 +217,20 @@ mod tests {
             ("openrouter", "qwen/qwen4-35b-a3b:free", qwen(0.0)),
         ]);
         let reg = build_registry(Some(&all), &Registry::new());
-        assert_eq!(best_match(&reg, "Qwen/Qwen4-35B-A3B-FP8").as_deref(), Some("alibaba:qwen4-35b-a3b"));
+        assert_eq!(best_match(&reg, None, "Qwen/Qwen4-35B-A3B-FP8").as_deref(), Some("alibaba:qwen4-35b-a3b"));
         let mut reg = reg;
         reg.remove("alibaba:qwen4-35b-a3b");
-        assert_eq!(best_match(&reg, "qwen4-35b-a3b").as_deref(), Some("huggingface:qwen/qwen4-35b-a3b"));
+        assert_eq!(best_match(&reg, None, "qwen4-35b-a3b").as_deref(), Some("huggingface:qwen/qwen4-35b-a3b"));
         reg.remove("huggingface:qwen/qwen4-35b-a3b");
-        assert_eq!(best_match(&reg, "qwen4-35b-a3b").as_deref(), Some("openrouter:qwen/qwen4-35b-a3b"));
+        assert_eq!(best_match(&reg, None, "qwen4-35b-a3b").as_deref(), Some("openrouter:qwen/qwen4-35b-a3b"));
         reg.remove("openrouter:qwen/qwen4-35b-a3b");
-        assert_eq!(best_match(&reg, "qwen4-35b-a3b").as_deref(), Some("aaa-gateway:qwen4-35b-a3b"), "then the first key");
+        assert_eq!(best_match(&reg, None, "qwen4-35b-a3b").as_deref(), Some("aaa-gateway:qwen4-35b-a3b"), "then the first key");
     }
 
     #[test]
     fn a_matched_model_inherits_thinking_limits_tools_and_cost() {
         let reg = build_registry(Some(&models_dev(&[("alibaba", "qwen4-35b-a3b", qwen(1.0))])), &Registry::new());
-        let e = entry(&reg, "local:qwen/qwen4-35b-a3b-fp8", || best_match(&reg, "Qwen/Qwen4-35B-A3B-FP8")).unwrap();
+        let e = entry(&reg, "local:qwen/qwen4-35b-a3b-fp8", || best_match(&reg, None, "Qwen/Qwen4-35B-A3B-FP8")).unwrap();
         assert_eq!(e["thinking"]["levels"], json!(["low", "high"]));
         assert_eq!(e["limits"]["context_length"], 1000);
         assert_eq!(e["features"]["tool_call"], true);
@@ -218,9 +240,18 @@ mod tests {
     #[test]
     fn an_unknown_model_stays_unknown() {
         let reg = build_registry(Some(&models_dev(&[("alibaba", "qwen4-35b-a3b", qwen(1.0))])), &Registry::new());
-        assert_eq!(best_match(&reg, "my-finetune"), None);
-        assert_eq!(best_match(&reg, "qwen4-35b-a3b-instruct"), None);
-        assert_eq!(entry(&reg, "local:my-finetune", || best_match(&reg, "my-finetune")), None);
+        assert_eq!(best_match(&reg, None, "my-finetune"), None);
+        assert_eq!(best_match(&reg, None, "qwen4-35b-a3b-instruct"), None);
+        assert_eq!(entry(&reg, "local:my-finetune", || best_match(&reg, None, "my-finetune")), None);
+    }
+
+    #[test]
+    fn only_models_dev_entries_are_matched_not_another_providers_overlay() {
+        let md = models_dev(&[("alibaba", "qwen4-35b-a3b", qwen(1.0))]);
+        let overlay: Registry = serde_json::from_value(json!({"anthropic:stub": {"thinking": {"levels": ["low"]}}})).unwrap();
+        let (reg, matchable) = build_registry_parts(Some(&md), &Registry::new(), &overlay);
+        assert_eq!(best_match(&reg, Some(&matchable), "stub"), None);
+        assert_eq!(best_match(&reg, Some(&matchable), "qwen4-35b-a3b").as_deref(), Some("alibaba:qwen4-35b-a3b"));
     }
 
     #[test]
@@ -236,9 +267,9 @@ mod tests {
         let pinned = entry(&reg, "local:pinned", || panic!("a pin skips the automatic match")).unwrap();
         assert_eq!(pinned["cost"]["input"], 2.0);
         assert!(pinned.get("same_as").is_some(), "the pin itself stays");
-        let off = entry(&reg, "local:qwen4-35b-a3b-awq", || best_match(&reg, "qwen4-35b-a3b-awq")).unwrap();
+        let off = entry(&reg, "local:qwen4-35b-a3b-awq", || best_match(&reg, None, "qwen4-35b-a3b-awq")).unwrap();
         assert_eq!(off.get("cost"), None);
-        let adjusted = entry(&reg, "local:qwen4-35b-a3b", || best_match(&reg, "qwen4-35b-a3b")).unwrap();
+        let adjusted = entry(&reg, "local:qwen4-35b-a3b", || best_match(&reg, None, "qwen4-35b-a3b")).unwrap();
         assert_eq!((adjusted["limits"]["context_length"].clone(), adjusted["cost"]["input"].clone()), (json!(32768), json!(1.0)));
     }
 }

@@ -7,7 +7,7 @@ license = "Apache-2.0"
 homepage = "https://openagentd.dev"
 repository = "https://github.com/lthoangg/openagentd"
 edition = "2021"
-rust-version = "1.77.2"
+rust-version = "1.92"
 
 # Not unused: `image` is an MSRV pin (see the comment on it below).
 [package.metadata.cargo-machete]
@@ -69,7 +69,7 @@ nix = { version = "0.32", features = ["signal"] }
 # (src/window.rs). Tauri already builds this crate; the version matches
 # Cargo.lock.
 [target.'cfg(target_os = "linux")'.dependencies]
-gtk = "0.18"
+gtk = "0.19"
 
 # The notch island (src/island.rs) sets window level, Spaces behaviour and
 # frame through AppKit. Tauri already builds these crates; the versions match
@@ -84,6 +84,8 @@ objc2-foundation = { version = "0.3", default-features = false, features = ["std
 objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSEvent", "NSResponder", "NSScreen", "NSWindow", "NSView", "NSHapticFeedback", "objc2-core-foundation"] }
 
 [target.'cfg(windows)'.dependencies]
+# The HWND handed to it comes from Tauri's `window.hwnd()`, so this stays on
+# the windows version Tauri uses (0.62 for Tauri 2); a newer one does not build.
 windows = { version = "0.62", features = [
     "Win32_Foundation",
     # Required for CreateJobObjectW (it takes a

@@ -535,7 +535,7 @@ fn format_amount(value: f64) -> String {
         out.push('-');
     }
     for (idx, ch) in digits.char_indices() {
-        if idx > 0 && (digits.len() - idx) % 3 == 0 {
+        if idx > 0 && (digits.len() - idx).is_multiple_of(3) {
             out.push(',');
         }
         out.push(ch);

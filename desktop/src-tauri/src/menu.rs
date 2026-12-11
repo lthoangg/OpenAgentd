@@ -439,8 +439,7 @@ fn install_macos_tray(app: &tauri::App) -> Result<()> {
     use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 
     let tray = TrayIconBuilder::new()
-        .icon(macos_tray_icon()?)
-        .icon_as_template(true)
+        .icon_templated(macos_tray_icon()?)
         .tooltip("OpenAgentd")
         .show_menu_on_left_click(false)
         .on_tray_icon_event(|tray, event| {
@@ -1218,7 +1217,7 @@ mod tests {
     #[test]
     fn macos_tray_template_icon_preserves_transparent_background() {
         let icon = macos_tray_icon().expect("decode embedded macOS tray icon");
-        let mut alpha = icon.rgba().chunks_exact(4).map(|pixel| pixel[3]);
+        let mut alpha = icon.rgba().as_chunks::<4>().0.iter().map(|pixel| pixel[3]);
 
         assert_eq!((icon.width(), icon.height()), (64, 64));
         assert!(

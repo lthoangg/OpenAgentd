@@ -7,7 +7,7 @@ license = "Apache-2.0"
 homepage = "https://openagentd.dev"
 repository = "https://github.com/lthoangg/openagentd"
 edition = "2021"
-rust-version = "1.85"
+rust-version = "1.92"
 
 # Not unused: `time` is an MSRV pin; `keyring` turns on the apple-native backend
 # for shell-core's keyring.

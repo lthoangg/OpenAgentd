@@ -84,7 +84,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cargo/bin/cargo-tauri
-          key: tauri-cli-2.12.4-${{ runner.os }}-${{ runner.arch }}
+          key: tauri-cli-2.13.0-${{ runner.os }}-${{ runner.arch }}
 
       - name: Install cargo-binstall
         if: steps.cache-tauri-cli.outputs.cache-hit != 'true'
@@ -96,7 +96,7 @@ jobs:
         if: steps.cache-tauri-cli.outputs.cache-hit != 'true'
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: cargo binstall --no-confirm --force --version 2.12.4 tauri-cli
+        run: cargo binstall --no-confirm --force --version 2.13.0 tauri-cli
 
       # Installed here, natively: `tauri ios init` otherwise installs
       # CocoaPods and libimobiledevice itself, from a process Homebrew sees

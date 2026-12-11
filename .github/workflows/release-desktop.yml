@@ -228,7 +228,7 @@ jobs:
       #    entirely on subsequent runs (per ``runner.os``/``arch``).
       #
       # Order: cache check → install binstall if miss → binstall if
-      # miss. Pinning to ``2.12.4`` avoids the semver resolution
+      # miss. Pinning to ``2.13.0`` avoids the semver resolution
       # hop; bump it deliberately when Tauri ships a new patch.
       - name: Restore cached tauri-cli
         id: cache-tauri-cli
@@ -237,7 +237,7 @@ jobs:
           path: |
             ~/.cargo/bin/cargo-tauri
             ~/.cargo/bin/cargo-tauri.exe
-          key: tauri-cli-2.12.4-${{ runner.os }}-${{ runner.arch }}
+          key: tauri-cli-2.13.0-${{ runner.os }}-${{ runner.arch }}
 
       - name: Install cargo-binstall
         if: steps.cache-tauri-cli.outputs.cache-hit != 'true'
@@ -259,7 +259,7 @@ jobs:
         # Without ``--force``, binstall sees the stale metadata, no-ops,
         # and the next step (``cargo tauri icon``) fails with
         # ``no such command: tauri``.
-        run: cargo binstall --no-confirm --force --version 2.12.4 tauri-cli
+        run: cargo binstall --no-confirm --force --version 2.13.0 tauri-cli
 
       # Platform icon assets are generated and committed under
       # desktop/src-tauri/icons; release runners consume them directly.
@@ -486,7 +486,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cargo/bin/cargo-tauri
-          key: tauri-cli-2.12.4-${{ runner.os }}-${{ runner.arch }}
+          key: tauri-cli-2.13.0-${{ runner.os }}-${{ runner.arch }}
 
       - name: Install cargo-binstall
         if: steps.cache-tauri-cli.outputs.cache-hit != 'true'
@@ -498,7 +498,7 @@ jobs:
         if: steps.cache-tauri-cli.outputs.cache-hit != 'true'
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: cargo binstall --no-confirm --force --version 2.12.4 tauri-cli
+        run: cargo binstall --no-confirm --force --version 2.13.0 tauri-cli
 
       - name: Import Developer ID certificate and notary key
         id: keychain

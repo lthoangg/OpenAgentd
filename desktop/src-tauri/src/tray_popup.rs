@@ -117,7 +117,7 @@ impl TrayCache {
         let due = self
             .last_usage_refresh
             .get(server)
-            .map_or(true, |last| now.duration_since(*last) >= USAGE_OPEN_REFRESH_GAP);
+            .is_none_or(|last| now.duration_since(*last) >= USAGE_OPEN_REFRESH_GAP);
         if due {
             self.last_usage_refresh.insert(server.to_string(), now);
         }

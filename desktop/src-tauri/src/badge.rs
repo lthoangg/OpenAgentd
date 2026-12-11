@@ -197,7 +197,7 @@ mod tests {
             // The disc is opaque accent orange next to its rim…
             assert_eq!(pixel(&rgba, 3, size / 2), ACCENT);
             // …and the digits are opaque white.
-            let white = rgba.chunks_exact(4).filter(|p| *p == [0xff; 4]).count();
+            let white = rgba.as_chunks::<4>().0.iter().filter(|p| **p == [0xff; 4]).count();
             assert!(white > 20, "count {count} drew only {white} white pixels");
         }
     }

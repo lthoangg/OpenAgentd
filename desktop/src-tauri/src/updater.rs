@@ -87,7 +87,7 @@ pub fn should_emit_progress(elapsed: Option<Duration>, downloaded: u64, total: O
     if total.is_some_and(|total| downloaded >= total) {
         return true;
     }
-    elapsed.map_or(true, |elapsed| elapsed >= PROGRESS_EMIT_INTERVAL)
+    elapsed.is_none_or(|elapsed| elapsed >= PROGRESS_EMIT_INTERVAL)
 }
 
 #[derive(Clone, Serialize)]

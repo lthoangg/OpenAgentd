@@ -29,6 +29,10 @@ updates:
       # Pinned: every release since 0.5.6 escapes `&` in web_fetch output
       # (see appv3/crates/tools/Cargo.toml).
       - dependency-name: "htmd"
+      # Held at the version mio, rustix, gix and notify use, so the binary
+      # carries one copy.
+      - dependency-name: "windows-sys"
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
 
   - package-ecosystem: "bun"
     directory: "/web"

@@ -66,6 +66,11 @@ updates:
         update-types:
           - "minor"
           - "patch"
+    ignore:
+      # Must match the version Tauri uses: its `window.hwnd()` is passed in
+      # (see desktop/src-tauri/Cargo.toml).
+      - dependency-name: "windows"
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
 
   - package-ecosystem: "cargo"
     directory: "/mobile/src-tauri"

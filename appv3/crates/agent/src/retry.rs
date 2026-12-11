@@ -272,7 +272,7 @@ pub fn credential_cooldown(err: &ProviderError) -> Option<(&'static str, f64)> {
         429 if is_spend_limit_429(status, body) => Some(("spend_limit", 3600.0)),
         429 => {
             let reset = parse_retry_after(err);
-            let reason = if is_non_retryable_429(status, body) || reset as f64 > MAX_DELAY { "quota" } else { "rate_limit" };
+            let reason = if is_non_retryable_429(status, body) || usage_window_rejected(err) || reset as f64 > MAX_DELAY { "quota" } else { "rate_limit" };
             Some((reason, if reset > 0 { reset as f64 + CLOCK_SKEW_BUFFER_SECONDS } else { MAX_DELAY }))
         }
         402 => Some(("spend_limit", 3600.0)),
@@ -292,16 +292,32 @@ pub fn switch_reason_text(reason: &str, cooldown_secs: f64) -> String {
     }
 }
 
+/// Anthropic's plan usage windows: `-unified-status` is `rejected` once a
+/// window is used up, and `-unified-reset` is when it resets (unix seconds).
+const UNIFIED_STATUS: &str = "anthropic-ratelimit-unified-status";
+const UNIFIED_RESET: &str = "anthropic-ratelimit-unified-reset";
+
+/// A 429 that says the plan's usage window is used up: the account stays
+/// out until that window resets, however short its `retry-after`.
+fn usage_window_rejected(err: &ProviderError) -> bool {
+    err.header(UNIFIED_STATUS).is_some_and(|v| v.trim().eq_ignore_ascii_case("rejected"))
+}
+
 /// `parse_retry_after`.
 pub fn parse_retry_after(err: &ProviderError) -> i64 {
     let h = |n: &str| err.header(n).unwrap_or("").to_string();
+    if usage_window_rejected(err) {
+        if let Some(ts) = parse_reset_timestamp_str(&h(UNIFIED_RESET)).filter(|t| *t > 0) {
+            return ts;
+        }
+    }
     let v = h("retry-after");
     if !v.is_empty() {
         if let Some(ts) = parse_reset_timestamp_str(&v).filter(|t| *t > 0) {
             return ts;
         }
     }
-    for name in ["x-ratelimit-reset", "ratelimit-reset", "x-ratelimit-user-reset", "anthropic-ratelimit-requests-reset", "anthropic-ratelimit-tokens-reset"] {
+    for name in ["x-ratelimit-reset", "ratelimit-reset", "x-ratelimit-user-reset", "anthropic-ratelimit-requests-reset", "anthropic-ratelimit-tokens-reset", UNIFIED_RESET] {
         let v = h(name);
         if !v.is_empty() {
             if let Some(ts) = parse_reset_timestamp_str(&v).filter(|t| *t > 0) {

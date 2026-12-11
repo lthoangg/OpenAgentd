@@ -775,6 +775,42 @@ async fn a_credits_required_429_fails_at_once_and_says_so() {
     assert_eq!(credential_cooldown(&http(429, CREDITS_REQUIRED, None)).map(|(r, _)| r), Some("spend_limit"));
 }
 
+/// A 429 for a plan whose weekly usage window is used up: its reset is in
+/// `-unified-reset` (unix seconds), and `retry-after` may say much less.
+fn usage_window_429(status: &str, reset_in: i64, retry_after: Option<&str>) -> ProviderError {
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs() as i64;
+    let mut headers = vec![("anthropic-ratelimit-unified-status".to_string(), status.to_string()), ("anthropic-ratelimit-unified-reset".to_string(), (now + reset_in).to_string())];
+    if let Some(r) = retry_after {
+        headers.push(("retry-after".to_string(), r.to_string()));
+    }
+    ProviderError::http(429, "https://example.test/v1/messages", r#"{"type":"error","error":{"type":"rate_limit_error","message":"rate limited"}}"#.into(), headers)
+}
+
+#[test]
+fn a_used_up_usage_window_keeps_the_account_out_until_it_resets() {
+    let three_days = 3 * 86_400;
+    for retry_after in [None, Some("30")] {
+        let (reason, cooldown) = credential_cooldown(&usage_window_429("rejected", three_days, retry_after)).unwrap();
+        assert_eq!(reason, "quota", "retry-after {retry_after:?}");
+        let expected = three_days as f64 + CLOCK_SKEW_BUFFER_SECONDS;
+        assert!((cooldown - expected).abs() <= 2.0, "retry-after {retry_after:?}: {cooldown} vs {expected}");
+    }
+    // A rejected window that resets soon is still a used-up limit, not a blip.
+    let (reason, cooldown) = credential_cooldown(&usage_window_429("rejected", 20, None)).unwrap();
+    assert_eq!(reason, "quota");
+    assert!(cooldown > 20.0 && cooldown < MAX_DELAY, "{cooldown}");
+}
+
+#[test]
+fn an_allowed_usage_window_reset_alone_is_read_as_the_reset() {
+    // Without `rejected`, a short `retry-after` wins and stays a rate limit.
+    let (reason, cooldown) = credential_cooldown(&usage_window_429("allowed_warning", 3 * 86_400, Some("5"))).unwrap();
+    assert_eq!((reason, cooldown), ("rate_limit", 5.0 + CLOCK_SKEW_BUFFER_SECONDS));
+    // With no other reset, the window's reset is the reset.
+    let (reason, _) = credential_cooldown(&usage_window_429("allowed", 3 * 86_400, None)).unwrap();
+    assert_eq!(reason, "quota");
+}
+
 /// Answers after `latency`, then streams each chunk after its delay.
 struct Paced {
     latency: Duration,

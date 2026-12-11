@@ -32,10 +32,28 @@ const USER_NAME: &str = "openagentd-snapshot";
 /// Open the snapshot repo with the same per-call overrides the CLI engine
 /// passes (`CORE_FLAGS` + `--work-tree`).
 pub(crate) fn open(gitdir: &Path, workspace: &Path) -> Result<gix::Repository> {
+    repoint_worktree(gitdir, workspace)?;
     let overrides =
         [format!("core.worktree={}", workspace.display()), "core.longpaths=true".into(), "core.symlinks=true".into(), "core.autocrlf=false".into(), "core.fsmonitor=false".into()];
     let opts = gix::open::Options::default().config_overrides(overrides).open_path_as_is(true);
     Ok(gix::open_opts(gitdir, opts)?)
+}
+
+/// Make the repo's `core.worktree` the workspace's current path. gix takes the
+/// work tree from that file value, not from the override in [`open`], so a
+/// repo created before its workspace folder moved has no work tree to walk.
+/// The CLI engine passes `--work-tree` per call and is not affected.
+fn repoint_worktree(gitdir: &Path, workspace: &Path) -> Result<()> {
+    let path = gitdir.join("config");
+    let text = std::fs::read_to_string(&path)?;
+    let wanted = format!("\tworktree = {}", config_value(&workspace.to_string_lossy()));
+    if !text.lines().any(|l| l.starts_with("\tworktree = ") && l != wanted) {
+        return Ok(());
+    }
+    let mut out: Vec<&str> = text.lines().map(|l| if l.starts_with("\tworktree = ") { wanted.as_str() } else { l }).collect();
+    out.push("");
+    std::fs::write(&path, out.join("\n"))?;
+    Ok(())
 }
 
 /// `git init` with `GIT_DIR`/`GIT_WORK_TREE` plus the snapshot config keys.
@@ -449,5 +467,28 @@ fn write_symlink(target: &Path, link_to: &[u8]) -> Result<()> {
             write_file(target, link_to, false)?;
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A session's snapshot repo keeps the workspace path it was created with
+    /// in `core.worktree`. A workspace folder that moved (or was relocated)
+    /// since must still be snapshotted at its new path.
+    #[test]
+    fn tracks_a_workspace_that_moved_since_the_repo_was_created() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (gitdir, old, new) = (tmp.path().join("snap"), tmp.path().join("old"), tmp.path().join("new"));
+        std::fs::create_dir_all(&old).unwrap();
+        std::fs::write(old.join("a.txt"), "a").unwrap();
+        init(&gitdir, &old).unwrap();
+        let first = track(&gitdir, &old, None, 1 << 20).unwrap();
+
+        std::fs::rename(&old, &new).unwrap();
+        std::fs::write(new.join("b.txt"), "b").unwrap();
+        let second = track(&gitdir, &new, Some(&first), 1 << 20).expect("the moved workspace is snapshotted");
+        assert_ne!(first, second, "b.txt is in the new snapshot");
     }
 }

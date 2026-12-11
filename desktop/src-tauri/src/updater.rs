@@ -406,7 +406,7 @@ pub async fn run_update_download(app: AppHandle) -> Result<UpdateStatus, String>
         cached_update_path(&app, &update.version).map_err(|e| format!("Cache update: {e}"))?;
     // Tens of MB: write on the blocking pool, not an async worker.
     let write_path = path.clone();
-    tauri::async_runtime::spawn_blocking(move || std::fs::write(&write_path, bytes))
+    tauri::async_runtime::spawn_blocking(move || write_atomically(&write_path, &bytes))
         .await
         .map_err(|e| format!("Write cached update: {e}"))?
         .map_err(|e| format!("Write cached update: {e}"))?;
@@ -462,16 +462,37 @@ pub async fn run_update_install(app: AppHandle) -> Result<(), String> {
     update_tray_status(&app, "Status: Restarting…");
     log::info!("updater install complete; dispatching app restart");
     let handle = app.clone();
-    let _ = app.run_on_main_thread(move || {
+    restart_dispatched(app.run_on_main_thread(move || {
         log::info!("updater restart executing on main thread");
         handle.restart();
-    });
+    }))?;
 
     // Keep the command pending while restart is in flight so the frontend
     // stays on "Installing / Restarting…" rather than resolving prematurely.
     loop {
         tokio::time::sleep(Duration::from_secs(60)).await;
     }
+}
+
+/// Whether the restart was handed to the main thread. If it was not, the
+/// update is installed but nothing will restart the app: say so, so the lease
+/// is released and the UI stops showing "Restarting…" for ever.
+fn restart_dispatched<E: std::fmt::Display>(dispatched: Result<(), E>) -> Result<(), String> {
+    dispatched.map_err(|e| format!("The update is installed, but OpenAgentd could not restart itself ({e}). Quit it and open it again."))
+}
+
+/// Write `bytes` to `path` as one step: a temporary file beside it, then a
+/// rename. Two downloads of the same version never interleave their bytes in
+/// one file, and a reader never sees a half-written update.
+fn write_atomically(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let tmp = path.with_file_name(format!(".{name}.{}.{}.part", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed)));
+    let result = std::fs::write(&tmp, bytes).and_then(|()| std::fs::rename(&tmp, path));
+    if result.is_err() {
+        let _ = std::fs::remove_file(&tmp);
+    }
+    result
 }
 
 /// The app's install effects for [`install_verified`].
@@ -699,6 +720,29 @@ pub fn format_download_progress(downloaded_mb: usize, total_bytes: Option<u64>) 
 #[cfg(test)]
 mod install_tests {
     use super::*;
+
+    #[test]
+    fn two_writers_of_one_cached_update_leave_one_whole_file() {
+        let d = tempfile::tempdir().unwrap();
+        let path = d.path().join("openagentd-9.9.9.update");
+        let a = vec![b'a'; 1 << 20];
+        let b = vec![b'b'; 1 << 20];
+        std::thread::scope(|s| {
+            s.spawn(|| write_atomically(&path, &a).unwrap());
+            s.spawn(|| write_atomically(&path, &b).unwrap());
+        });
+        let got = std::fs::read(&path).unwrap();
+        assert!(got == a || got == b, "the file mixes two downloads");
+        let names: Vec<_> = std::fs::read_dir(d.path()).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+        assert_eq!(names, ["openagentd-9.9.9.update"], "a temporary file was left: {names:?}");
+    }
+
+    #[test]
+    fn a_restart_that_could_not_be_dispatched_is_reported_so_the_lease_is_released() {
+        assert!(restart_dispatched::<String>(Ok(())).is_ok());
+        let msg = restart_dispatched(Err("event loop closed")).unwrap_err();
+        assert!(msg.contains("installed") && msg.contains("event loop closed"), "{msg}");
+    }
 
     /// Records the effects of an install, in order.
     #[derive(Default)]

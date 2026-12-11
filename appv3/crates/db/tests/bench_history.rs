@@ -157,6 +157,18 @@ async fn bench_session_queries() {
         })
         .await,
     );
+    // Queues three messages, then releases them (the queue step is the same
+    // before and after any change to the release).
+    results.insert(
+        "queue 3 and release them".into(),
+        median_us(runs, || async {
+            for n in 0..3 {
+                save_queued_user_message(&pool, &sid, &format!("queued {n}"), None).await.unwrap();
+            }
+            release_queued_user_messages(&pool, &sid, None).await.unwrap();
+        })
+        .await,
+    );
     results.insert(
         "newest history page".into(),
         median_us(runs, || async {

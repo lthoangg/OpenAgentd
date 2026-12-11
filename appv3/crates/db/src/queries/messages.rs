@@ -601,6 +601,7 @@ async fn release_queued(pool: &DbPool, session_id: &str, snapshot: Option<&str>,
     // the updates cannot interleave with a concurrent `save_message`.
     let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
     let max: Option<i64> = sqlx::query_scalar("SELECT MAX(seq) FROM session_messages WHERE session_id = ?").bind(&sid).fetch_one(&mut *tx).await?;
+    let attachments = attachment_owners(&mut tx, &sid).await?;
     let mut next_seq = max.unwrap_or(0) + SEQ_STEP;
     let mut moved: i64 = 0;
     let mut out = Vec::with_capacity(queued.len());
@@ -625,15 +626,8 @@ async fn release_queued(pool: &DbPool, session_id: &str, snapshot: Option<&str>,
         moved += 1;
         starts_turn |= QueuedState::of_kind(&row.kind).starts_turn();
         out.push(promoted);
-        let attached: Vec<String> = sqlx::query_scalar(
-            "SELECT id FROM session_messages WHERE session_id = ? \
-             AND json_extract(extra, '$.attachment_for_message_id') IN (?, ?) ORDER BY seq ASC, id ASC",
-        )
-        .bind(&sid)
-        .bind(crate::codec::api_uuid(&row.id))
-        .bind(&row.id)
-        .fetch_all(&mut *tx)
-        .await?;
+        let (by_uuid, by_id) = (crate::codec::api_uuid(&row.id), &row.id);
+        let attached: Vec<String> = attachments.iter().filter(|(owner, _)| *owner == by_uuid || owner == by_id).map(|(_, id)| id.clone()).collect();
         for id in attached {
             let row = sqlx::query_as::<_, SessionMessage>("UPDATE session_messages SET seq = ?, created_at = ?, pinned = 1 WHERE id = ? RETURNING *")
                 .bind(next_seq)
@@ -650,6 +644,20 @@ async fn release_queued(pool: &DbPool, session_id: &str, snapshot: Option<&str>,
     bump_history_revision(&mut *tx, &sid, true).await?;
     tx.commit().await?;
     Ok(Released { rows: out, starts_turn })
+}
+
+/// `(owner message id, attachment row id)` for every attachment row of the
+/// session, in transcript order. One read for a whole release: asking per
+/// queued row parsed the `extra` of every row of the session each time.
+async fn attachment_owners(conn: &mut sqlx::SqliteConnection, sid: &str) -> Result<Vec<(String, String)>> {
+    let rows: Vec<(String, String)> = sqlx::query_as(
+        "SELECT json_extract(extra, '$.attachment_for_message_id') AS owner, id FROM session_messages \
+         WHERE session_id = ? AND typeof(owner) = 'text' ORDER BY seq ASC, id ASC",
+    )
+    .bind(sid)
+    .fetch_all(&mut *conn)
+    .await?;
+    Ok(rows)
 }
 
 /// Cancel a queued user message. Returns false when not a queued row of

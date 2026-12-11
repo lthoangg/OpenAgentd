@@ -576,7 +576,7 @@ impl LlmProvider for AnthropicProvider {
             let mk = |delta: ChatCompletionDelta, usage: Option<Usage>, fr: Option<String>| ChatCompletionChunk::delta(&chunk_id, &model, delta, fr, usage);
             while let Some(line) = lines.next().await {
                 let line = match line { Ok(l) => l, Err(e) => { yield Err(e); return; } };
-                let Some(raw) = line.strip_prefix("data: ") else { continue };
+                let Some(raw) = crate::sse::data(&line) else { continue };
                 if raw == "[DONE]" { break; }
                 let event: Value = match serde_json::from_str(raw) {
                     Ok(v) => v,

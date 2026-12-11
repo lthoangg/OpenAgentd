@@ -56,7 +56,7 @@ async fn responses(h: &ResponsesHandler, client: &reqwest::Client, query: &str, 
     futures::pin_mut!(lines);
     while let Some(line) = lines.next().await {
         let line = line?;
-        let Some(data) = line.trim().strip_prefix("data: ") else { continue };
+        let Some(data) = sse::data(line.trim()) else { continue };
         if data == "[DONE]" {
             break;
         }

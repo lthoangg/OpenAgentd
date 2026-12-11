@@ -12,6 +12,22 @@ use std::time::Duration;
 /// bounded separately, so a long stream never hits it while bytes flow.
 pub const DEFAULT_TIMEOUT: Duration = Duration::from_secs(120);
 
+/// A line longer than this is not a provider event: the stream is dropped
+/// rather than buffered without end. Image providers send a whole picture in
+/// one line, so the limit is generous.
+pub const MAX_LINE_BYTES: usize = 64 * 1024 * 1024;
+
+/// The error body is read only this far, and for this long.
+const MAX_ERROR_BODY_BYTES: usize = 256 * 1024;
+const ERROR_BODY_TIMEOUT: Duration = Duration::from_secs(30);
+
+/// The payload of a `data:` line. The field name is followed by one optional
+/// space (the SSE spec), and some providers send none.
+pub fn data(line: &str) -> Option<&str> {
+    let rest = line.strip_prefix("data:")?;
+    Some(rest.strip_prefix(' ').unwrap_or(rest))
+}
+
 /// Yield raw text lines (without the trailing `\r\n`/`\n`) from a byte stream.
 pub fn lines(resp: reqwest::Response) -> impl Stream<Item = ProviderResult<String>> + Send {
     lines_idle(resp, Some(DEFAULT_TIMEOUT))
@@ -41,6 +57,11 @@ impl LineBuf {
             self.buf.drain(..start);
         }
         self.scanned = self.buf.len();
+    }
+
+    /// Bytes held for a line that has not ended yet.
+    pub fn pending(&self) -> usize {
+        self.buf.len()
     }
 
     /// The unterminated tail left when the stream ends, if any.
@@ -75,6 +96,10 @@ pub fn lines_idle(resp: reqwest::Response, idle: Option<Duration>) -> impl Strea
                     for line in ready.drain(..) {
                         yield Ok(line);
                     }
+                    if buf.pending() > MAX_LINE_BYTES {
+                        yield Err(ProviderError::Network("the provider sent a line larger than the limit".into()));
+                        return;
+                    }
                 }
                 Some(Err(e)) => { yield Err(ProviderError::from_body_read(e)); return; }
                 None => {
@@ -101,13 +126,13 @@ pub fn data_json_idle(resp: reqwest::Response, sentinel: Option<&'static str>, r
         while let Some(line) = inner.next().await {
             let line = match line { Ok(l) => l, Err(e) => { yield Err(e); return; } };
             let line = line.trim();
-            let Some(data) = line.strip_prefix("data: ") else { continue };
+            let Some(data) = data(line) else { continue };
             if let Some(s) = sentinel {
                 if data == s { got_sentinel = true; break; }
             }
             match serde_json::from_str::<Value>(data) {
                 Ok(v) => yield Ok(v),
-                Err(_) => { tracing::debug!("sse_invalid_json data={}", &data[..data.len().min(200)]); continue; }
+                Err(_) => { tracing::debug!("sse_invalid_json data={}", data.chars().take(200).collect::<String>()); continue; }
             }
         }
         if require_sentinel && !got_sentinel {
@@ -144,16 +169,65 @@ pub async fn check_status(resp: reqwest::Response, label: &str) -> ProviderResul
     if status >= 400 {
         let url = resp.url().to_string();
         let headers: Vec<(String, String)> = resp.headers().iter().map(|(k, v)| (k.as_str().to_string(), v.to_str().unwrap_or("").to_string())).collect();
-        let body = resp.text().await.unwrap_or_default();
+        let body = read_error_body(resp).await;
         tracing::warn!("{label}_error status={} body={}", status, &body.chars().take(500).collect::<String>());
         return Err(ProviderError::http(status, &url, body, headers));
     }
     Ok(resp)
 }
 
+/// The start of an error response's body: bounded in size and time, so a
+/// provider that never stops sending cannot hold the request.
+async fn read_error_body(resp: reqwest::Response) -> String {
+    let mut body = Vec::new();
+    let mut stream = resp.bytes_stream();
+    let read = async {
+        while let Some(Ok(chunk)) = stream.next().await {
+            body.extend_from_slice(&chunk);
+            if body.len() >= MAX_ERROR_BODY_BYTES {
+                body.truncate(MAX_ERROR_BODY_BYTES);
+                break;
+            }
+        }
+    };
+    let _ = tokio::time::timeout(ERROR_BODY_TIMEOUT, read).await;
+    String::from_utf8_lossy(&body).into_owned()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn response(body: Vec<u8>, status: u16) -> reqwest::Response {
+        reqwest::Response::from(http::Response::builder().status(status).body(body).unwrap())
+    }
+
+    #[test]
+    fn a_data_line_has_one_optional_space_after_the_colon() {
+        assert_eq!(data("data: {\"a\":1}"), Some("{\"a\":1}"));
+        assert_eq!(data("data:{\"a\":1}"), Some("{\"a\":1}"));
+        assert_eq!(data("data:  two"), Some(" two"));
+        assert_eq!(data("event: message"), None);
+        assert_eq!(data(": keep-alive"), None);
+    }
+
+    #[tokio::test]
+    async fn data_lines_without_a_space_are_read_and_bad_json_in_any_script_is_skipped() {
+        // Byte 200 of three-byte characters is inside one.
+        let junk = format!("data: {}", "日".repeat(100));
+        // The skipped line is logged at debug level, which cuts it by bytes.
+        let _debug = tracing::subscriber::set_default(tracing_subscriber::fmt().with_max_level(tracing::Level::DEBUG).with_writer(std::io::sink).finish());
+        let body = format!("{junk}\ndata:{{\"n\":1}}\ndata: {{\"n\":2}}\n");
+        let got: Vec<Value> = data_json(response(body.into_bytes(), 200), None, false).map(|v| v.unwrap()).collect().await;
+        assert_eq!(got, vec![serde_json::json!({"n": 1}), serde_json::json!({"n": 2})]);
+    }
+
+    #[tokio::test]
+    async fn an_error_body_is_read_only_as_far_as_the_limit() {
+        let err = check_status(response(vec![b'x'; MAX_ERROR_BODY_BYTES * 4], 500), "test").await.unwrap_err();
+        let ProviderError::Http { body, .. } = err else { panic!("not an http error: {err:?}") };
+        assert_eq!(body.len(), MAX_ERROR_BODY_BYTES);
+    }
 
     fn feed(chunks: &[&[u8]]) -> (Vec<String>, Option<String>) {
         let mut lb = LineBuf::default();

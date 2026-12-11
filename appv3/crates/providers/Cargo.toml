@@ -37,3 +37,5 @@ fast_image_resize = "6"
 [dev-dependencies]
 tempfile = "3"
 tokio = { workspace = true, features = ["test-util"] }
+http = "1"
+tracing-subscriber.workspace = true

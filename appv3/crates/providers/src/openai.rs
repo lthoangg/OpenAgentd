@@ -1013,7 +1013,7 @@ impl ResponsesHandler {
             while let Some(line) = lines.next().await {
                 let line = match line { Ok(l) => l, Err(e) => { yield Err(e); return; } };
                 let line = line.trim();
-                let Some(data) = line.strip_prefix("data: ") else { continue };
+                let Some(data) = crate::sse::data(line) else { continue };
                 if data == "[DONE]" { break; }
                 let Ok(event) = serde_json::from_str::<Value>(data) else { continue };
                 match p.feed(&event, &url) {

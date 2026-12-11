@@ -555,6 +555,7 @@ dependencies = [
  "fast_image_resize",
  "futures",
  "hex",
+ "http",
  "image",
  "indexmap",
  "rand 0.10.5",
@@ -567,6 +568,7 @@ dependencies = [
  "thiserror 2.0.21",
  "tokio",
  "tracing",
+ "tracing-subscriber",
  "url",
  "uuid",
 ]

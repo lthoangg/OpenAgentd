@@ -326,12 +326,12 @@ fn discover_in(roots: &[PathBuf], plugins: &[Arc<PluginSkills>], workspace: Opti
                     actions::parse_actions(&body),
                 ),
                 Err(e) => {
-                    tracing::warn!("skill_discovery_skipped path={} error={}", path.display(), e);
+                    warn_skipped(path, &e);
                     (c.stem.clone(), String::new(), true, true, None, vec![])
                 }
             },
             Err(e) => {
-                tracing::warn!("skill_discovery_skipped path={} error={}", path.display(), e);
+                warn_skipped(path, &e);
                 (c.stem.clone(), String::new(), true, true, None, vec![])
             }
         };
@@ -351,6 +351,20 @@ fn discover_in(roots: &[PathBuf], plugins: &[Arc<PluginSkills>], workspace: Opti
         });
     }
     skills
+}
+
+/// True the first time `path` is reported in this process. Discovery runs on
+/// every turn and library request, so a skill that stays unreadable (a plugin
+/// whose folder moved) must not log each time.
+fn first_report(path: &Path) -> bool {
+    static SEEN: OnceLock<std::sync::Mutex<std::collections::HashSet<PathBuf>>> = OnceLock::new();
+    SEEN.get_or_init(Default::default).lock().unwrap().insert(path.to_path_buf())
+}
+
+fn warn_skipped(path: &Path, error: &dyn std::fmt::Display) {
+    if first_report(path) {
+        tracing::warn!("skill_discovery_skipped path={} error={}", path.display(), error);
+    }
 }
 
 /// `discover_skills()` (insertion order = precedence walk order).
@@ -379,12 +393,16 @@ struct Found {
 /// The skill called `skill_name` (by frontmatter name or folder name; a
 /// plugin skill by `<plugin>/<folder>`, or by its bare folder name when no
 /// other skill has that name and no other plugin that folder). A SKILL.md
-/// that fails to read or parse on the way fails the load.
+/// that fails to read or parse on the way is skipped, unless its folder is the
+/// one asked for: then the load fails and names the file.
 async fn find_skill(roots: &[PathBuf], plugins: &[Arc<PluginSkills>], skill_name: &str, workspace: Option<&Path>) -> Result<Option<Found>, appv3_tools::ToolError> {
     let all = candidates(roots, plugins);
     for c in &all {
-        if let Some(found) = load_candidate(c, workspace, |name, stem| name == skill_name || stem == skill_name).await? {
-            return Ok(Some(found));
+        match load_candidate(c, workspace, |name, stem| name == skill_name || stem == skill_name).await {
+            Ok(Some(found)) => return Ok(Some(found)),
+            Ok(None) => {}
+            Err(e) if c.stem == skill_name => return Err(e),
+            Err(e) => warn_skipped(&c.path, &e),
         }
     }
     // Plugin skills name their siblings by folder ("use the code-review skill").
@@ -407,8 +425,8 @@ async fn load_candidate_with_meta(
     wanted: impl Fn(&str, &str) -> bool,
 ) -> Result<Option<(Map<String, Value>, Found)>, appv3_tools::ToolError> {
     let path = &c.path;
-    let text = tokio::fs::read_to_string(path).await.map_err(appv3_tools::ToolError::exec)?;
-    let (meta, body) = try_parse_frontmatter_at(&text, path).map_err(appv3_tools::ToolError::exec)?;
+    let text = tokio::fs::read_to_string(path).await.map_err(|e| appv3_tools::ToolError::exec(format!("Cannot read skill file {}: {e}", path.display())))?;
+    let (meta, body) = try_parse_frontmatter_at(&text, path).map_err(|e| appv3_tools::ToolError::exec(format!("Cannot parse skill file {}: {e}", path.display())))?;
     let name = c.name(&meta);
     if !wanted(&name, &c.stem) {
         return Ok(None);
@@ -516,6 +534,44 @@ mod tests {
         let other = plugin_with_skill(&d.path().join("other"));
         let other = Arc::new(PluginSkills { plugin: "other-tools".into(), ..(*other).clone() });
         assert!(find_skill(&[], &[plugin, other], "release-notes", None).await.unwrap().is_none(), "two plugins with that folder: the bare name is ambiguous");
+    }
+
+    /// A plugin whose skill folder is gone (a moved repository behind a link).
+    fn plugin_with_missing_skill(root: &Path) -> Arc<PluginSkills> {
+        Arc::new(PluginSkills {
+            plugin: "moved-tools".into(),
+            root: root.to_path_buf(),
+            data_dir: root.join("data"),
+            skills: vec![("lost".into(), root.join("skills").join("lost"))],
+        })
+    }
+
+    #[tokio::test]
+    async fn a_skill_folder_that_is_gone_does_not_fail_loading_another_skill() {
+        let d = tempfile::tempdir().unwrap();
+        let broken = plugin_with_missing_skill(&d.path().join("moved"));
+        let good = plugin_with_skill(&d.path().join("plugin"));
+        let hit = find_skill(&[], &[broken, good], "changelog-tools/release-notes", None).await.unwrap().unwrap();
+        assert_eq!(hit.name, "changelog-tools/release-notes");
+    }
+
+    #[tokio::test]
+    async fn loading_a_skill_that_cannot_be_read_names_its_file() {
+        let d = tempfile::tempdir().unwrap();
+        let broken = plugin_with_missing_skill(&d.path().join("moved"));
+        let err = match find_skill(&[], std::slice::from_ref(&broken), "moved-tools/lost", None).await {
+            Err(e) => e.to_string(),
+            Ok(_) => panic!("a skill that cannot be read must not load"),
+        };
+        assert!(err.contains(&broken.skills[0].1.join("SKILL.md").display().to_string()), "{err}");
+    }
+
+    #[test]
+    fn a_skill_that_cannot_be_read_is_reported_once_per_file() {
+        let p = Path::new("/nowhere/once/SKILL.md");
+        assert!(first_report(p));
+        assert!(!first_report(p), "discovery runs every turn; the log must not repeat");
+        assert!(first_report(Path::new("/nowhere/other/SKILL.md")));
     }
 
     /// `disable-model-invocation: true` (Agent Skills, Claude Code, Cursor):

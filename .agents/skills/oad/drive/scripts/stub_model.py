@@ -75,7 +75,8 @@ message:
   word by word; the first 200 characters of the message, or as many as
   ``--reply-chars`` says (a benchmark streams a long answer)
 - a ``<workspace>…</workspace>`` note never counts (nor its
-  ``<project_instructions>`` or the ``<openagentd_memory>`` note): the
+  ``<project_instructions>``, the ``<openagentd_memory>`` note, the
+  ``<available_skills>`` list or the ``<current_date>``): the
   backend sends them as hidden notes merged into the user message after
   them, and the stub answers what the user wrote
 - a request without ``stream``: the title request's own ``<message>`` text,
@@ -127,9 +128,9 @@ TITLE_MESSAGE = re.compile(r"<message>\s*(.*?)\s*</message>", re.S)
 # so a copied `drive:team` does not start the fork's own agent.
 COPY_HEADER = re.compile(r"\[You are a (?:fork|copy) of [^\n]*\n")
 # The hidden notes naming the session's workspace, holding its project's
-# AGENTS.md and its memory. They go out merged into the next user message, so
+# AGENTS.md and its memory, the installed skills and the date. They go out merged into the next user message, so
 # the stub drops them and answers what the user wrote.
-WORKSPACE_NOTE = re.compile(r"<(workspace|project_instructions|openagentd_memory)\b[^>]*>.*?</\1>\s*", re.S)
+WORKSPACE_NOTE = re.compile(r"<(workspace|project_instructions|openagentd_memory|available_skills|current_date)\b[^>]*>.*?</\1>\s*", re.S)
 # A Markdown image in a tool result, which the reply after it repeats.
 MARKDOWN_IMAGE = re.compile(r"!\[[^\]\n]*\]\([^)\s]+\)")
 # How much of a user message a reply echoes (`--reply-chars`).

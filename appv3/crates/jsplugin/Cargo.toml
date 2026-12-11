@@ -18,14 +18,14 @@ serde_json.workspace = true
 tracing.workspace = true
 futures.workspace = true
 rquickjs = { version = "0.14", features = ["futures", "loader"] }
-oxc_allocator = "0.160"
-oxc_ast = "0.160"
-oxc_codegen = "0.160"
-oxc_diagnostics = "0.160"
-oxc_parser = "0.160"
-oxc_semantic = "0.160"
-oxc_span = "0.160"
-oxc_transformer = "0.160"
+oxc_allocator = "0.162"
+oxc_ast = "0.162"
+oxc_codegen = "0.162"
+oxc_diagnostics = "0.162"
+oxc_parser = "0.162"
+oxc_semantic = "0.162"
+oxc_span = "0.162"
+oxc_transformer = "0.162"
 
 [dev-dependencies]
 tempfile = "3"

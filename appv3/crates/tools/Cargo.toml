@@ -34,10 +34,11 @@ base64 = "0.23"
 zip = { version = "9", default-features = false, features = ["deflate"] }
 memchr = "2"
 os_pipe = "1"
-# HTML → Markdown for web_fetch. htmd is pinned to 0.5.6: 0.6.0 and 0.6.1
-# escape `&` as `\&` (inside link URLs too) and pad link text with spaces,
-# which the model then copies (compared on real pages, 2026-11-18;
-# `ampersands_and_link_text_are_left_as_written` fails on 0.6.1). 0.5.6 is on
+# HTML → Markdown for web_fetch. htmd is pinned to 0.5.6: 0.6.0 through
+# 0.7.0 escape `&` as `\&` (inside link URLs too) and pad link text with
+# spaces, which the model then copies (compared on real pages, 2026-11-18;
+# `ampersands_and_link_text_are_left_as_written` fails on 0.6.1 and 0.7.0,
+# which has no option to turn the escaping off). 0.5.6 is on
 # html5ever and rcdom 0.38, `trafilatura` is on 0.39 and our direct `scraper`
 # is on 0.40, so the binary carries several parsers. markup5ever_rcdom must
 # match htmd's (its `Element.node`); html5ever must match scraper's
@@ -60,7 +61,7 @@ anydoc = "=0.2.5"
 # Not used directly: pins anydoc's PDF engine. Past the 1.14.2 that v2's
 # anydoc 0.2.4 wheel was built with, so PDF text no longer matches v2 byte
 # for byte (sub/superscripts, de-hyphenation, fenced code).
-pdf-inspector = "=1.27.1"
+pdf-inspector = "=1.27.2"
 urlencoding = "2"
 toml = "1.1"
 

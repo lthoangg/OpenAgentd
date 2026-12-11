@@ -26,6 +26,9 @@ updates:
       # Must match the one htmd uses, and htmd is pinned (see
       # appv3/crates/tools/Cargo.toml).
       - dependency-name: "markup5ever_rcdom"
+      # Pinned: every release since 0.5.6 escapes `&` in web_fetch output
+      # (see appv3/crates/tools/Cargo.toml).
+      - dependency-name: "htmd"
 
   - package-ecosystem: "bun"
     directory: "/web"

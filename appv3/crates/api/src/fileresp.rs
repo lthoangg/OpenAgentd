@@ -44,6 +44,12 @@ fn plain(status: StatusCode, body: &str) -> Response {
     (status, [(header::CONTENT_TYPE, "text/plain; charset=utf-8")], body.to_string()).into_response()
 }
 
+/// The quoted hex MD5 of `base`, the entity tag v2 sent.
+fn etag_of(base: &str) -> String {
+    let hex: String = Md5::digest(base.as_bytes()).iter().map(|b| format!("{b:02x}")).collect();
+    format!("\"{hex}\"")
+}
+
 /// Whether the client's copy is current (RFC 9110 §13.2.2): `If-None-Match`
 /// decides when sent (weak comparison, `*` matches), else `If-Modified-Since`.
 fn not_modified(req: &HeaderMap, etag: &str, mtime_secs: u64) -> bool {
@@ -122,7 +128,7 @@ pub async fn file_response(path: &Path, req_headers: &HeaderMap, o: FileOpts<'_>
     let mtime_f = mtime.as_secs() as f64 + mtime.subsec_nanos() as f64 * 1e-9;
     let last_modified = httpdate::fmt_http_date(std::time::UNIX_EPOCH + std::time::Duration::from_secs(mtime.as_secs()));
     let etag_base = format!("{}-{}", appv3_core::pyjson::float_repr(mtime_f), size);
-    let etag = format!("\"{:x}\"", Md5::digest(etag_base.as_bytes()));
+    let etag = etag_of(&etag_base);
     let ct = content_type(o.media_type);
 
     let mut h = HeaderMap::new();
@@ -295,6 +301,13 @@ mod tests {
         let r = get(&path, "bytes=500-").await;
         assert_eq!(r.status(), StatusCode::RANGE_NOT_SATISFIABLE);
         assert_eq!(r.headers()[header::CONTENT_RANGE], "bytes */100");
+    }
+
+    /// The entity tag is the quoted lowercase hex MD5 of `<mtime>-<size>`,
+    /// as v2 sent it, so a cache filled by v2 still validates.
+    #[test]
+    fn the_etag_is_the_quoted_hex_md5_of_its_base() {
+        assert_eq!(etag_of("abc"), "\"900150983cd24fb0d6963f7d28e17f72\"");
     }
 
     /// A client that holds the file already gets 304 and no body; the

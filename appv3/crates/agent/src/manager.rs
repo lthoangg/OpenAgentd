@@ -106,7 +106,7 @@ pub async fn evict_idle_sessions(now: Option<Instant>) {
                 out.push(s);
             }
             last.remove(&k);
-            m.start_locks.lock().unwrap().remove(&k);
+            crate::util::forget_unused_lock(&mut m.start_locks.lock().unwrap(), &k);
         }
         out
     };
@@ -233,7 +233,7 @@ pub async fn evict_sessions(ids: &std::collections::HashSet<String>) {
                 out.push(s);
             }
             m.last_used.lock().unwrap().remove(&k);
-            m.start_locks.lock().unwrap().remove(&k);
+            crate::util::forget_unused_lock(&mut m.start_locks.lock().unwrap(), &k);
         }
         out
     };

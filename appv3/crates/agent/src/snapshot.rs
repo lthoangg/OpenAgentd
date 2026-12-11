@@ -915,7 +915,7 @@ pub async fn remove(session_id: &str) {
         TRACK_COUNTS.lock().unwrap().remove(session_id);
         SEED_ATTEMPTED.lock().unwrap().remove(&p(&gitdir));
     }
-    LOCKS.lock().unwrap().remove(session_id);
+    crate::util::forget_unused_lock(&mut LOCKS.lock().unwrap(), &session_id.to_string());
 }
 
 /// Snapshot the session workspace (only when queued rows

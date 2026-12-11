@@ -665,16 +665,15 @@ impl Tool for ShellTool {
                 handed.then_some(out)
             }
         };
-        let mut aborted = false;
         let mut reading = tokio::spawn(read_all);
         // The call ends when the shell does. A process it left running in
         // the background (`server &`) may hold the pipe open for ever: after
         // a short grace, its output is no longer collected and it runs on.
-        let mut left_running = false;
+        let mut ending = Ending::TimedOut;
         let status = match tokio::time::timeout(Duration::from_secs(timeout_s), child.wait()).await {
             Ok(st) => {
                 // Only the command had the time limit; this wait for the pipe is its own.
-                left_running = tokio::time::timeout(jobs::READER_GRACE, &mut reading).await.is_err();
+                ending = Ending::Exited { left_running: tokio::time::timeout(jobs::READER_GRACE, &mut reading).await.is_err() };
                 st.ok()
             }
             Err(_) if timeout_s >= hand_off_at() && reports_ends(ctx) => {
@@ -699,11 +698,9 @@ impl Tool for ShellTool {
                     return Ok(ToolOutput::Text(handed_off_text(&job, timeout_s, &inline)));
                 }
                 // The reader had already ended: nothing to hand over.
-                aborted = true;
                 terminate(pid, &mut child).await
             }
             Err(_) => {
-                aborted = true;
                 let st = terminate(pid, &mut child).await;
                 if tokio::time::timeout(jobs::READER_GRACE, &mut reading).await.is_err() {
                     reading.abort();
@@ -718,6 +715,7 @@ impl Tool for ShellTool {
         let mut col = collector.lock().unwrap();
         tracing::info!("shell_execute_complete exit_code={:?} output_bytes={}{}", code, col.total, desc_tag);
         let ok = code == Some(0) && signal.is_none();
+        let aborted = ending == Ending::TimedOut;
         let status_line = if !aborted && ok {
             "[Succeeded]".to_string()
         } else if aborted {
@@ -743,13 +741,23 @@ impl Tool for ShellTool {
         if aborted {
             result.push_str(&timeout_hint(timeout_s, &command));
         }
-        if left_running {
+        if ending == (Ending::Exited { left_running: true }) {
             result.push_str(
                 "\n\n<shell_metadata>\nThe command exited, but a process it started is still running in the background and holds its output; that output is not shown. Send a long-running process's output to a file (`cmd > out.log 2>&1 &`), or start it with background=true.\n</shell_metadata>",
             );
         }
         Ok(ToolOutput::Text(result))
     }
+}
+
+/// How a foreground call ended, when it was not handed to the background.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Ending {
+    /// The shell exited by itself. A process it started may still hold the
+    /// output pipe; that output is no longer collected.
+    Exited { left_running: bool },
+    /// It ran past the time limit and was ended.
+    TimedOut,
 }
 
 /// `stop`: end background command `number` of this session, wait until it

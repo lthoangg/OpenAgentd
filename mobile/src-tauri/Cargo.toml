@@ -41,6 +41,8 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 anyhow = "1"
 reqwest = { version = "0.12", features = ["json", "rustls-tls"], default-features = false }
+# The version native/cloud gets through ed25519-dalek: a newer one would be a
+# second copy in the app, not a replacement.
 sha2 = "0.10"
 keyring = { version = "3.6.3", default-features = false, features = ["apple-native"] }
 # OpenAgentd Cloud accounts (optional): the protocol, the API client, and the
@@ -74,6 +76,7 @@ dispatch2 = "0.3"
 tauri-plugin-openagentd-android = { path = "../android-plugin" }
 # The screen-lock check runs on whatever thread asks (`cloud_android.rs`),
 # and the push service opens letters through `push_android.rs`: plain JNI.
+# The version Tauri uses, so the app carries one copy.
 jni = "0.21"
 ndk-context = "0.1"
 

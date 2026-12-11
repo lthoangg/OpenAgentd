@@ -90,6 +90,17 @@ updates:
         update-types:
           - "minor"
           - "patch"
+    ignore:
+      # Held at the versions Tauri (jni) and ed25519-dalek (sha2) use, so the
+      # app carries one copy (see mobile/src-tauri/Cargo.toml).
+      - dependency-name: "jni"
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
+      - dependency-name: "sha2"
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
+      # 4.x is a rewrite with new store crates; moving to it means checking
+      # that keys saved by 3.x still read (native/shell-core/src/access_key.rs).
+      - dependency-name: "keyring"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: "github-actions"
     directory: "/"

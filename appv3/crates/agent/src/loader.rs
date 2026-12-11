@@ -160,8 +160,6 @@ pub fn default_tool_registry() -> HashMap<String, ToolRef> {
 /// `settings_path` is the file it reloads from when that changes.
 pub fn build_agent(agent_settings: &rs::AgentSettings, factory: &ProviderFactory, settings_path: Option<&Path>) -> Agent {
     let mut tools: Vec<ToolRef> = crate::tool_registry::agent_tools().map(|(_, t)| t).collect();
-    let order = crate::tool_registry::own_tool_names();
-    tools.sort_by_key(|t| order.iter().position(|n| *n == t.name()));
     let mut mcp_names = vec![];
     if let Some(mcp) = mcp_source() {
         for s in mcp.server_names() {

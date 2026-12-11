@@ -48,7 +48,7 @@ fn write_settings(root: &Path, messages: bool) {
 async fn user_rows(pool: &appv3_db::DbPool, sid: &str) -> Vec<(String, String, Value)> {
     let rows: Vec<(String, Option<String>, Option<String>)> = sqlx::query_as(
         "SELECT kind, content, extra FROM session_messages WHERE session_id = ? AND role = 'user' \
-             AND json_extract(extra, '$.workspace_note') IS NULL ORDER BY seq, id",
+             AND json_extract(extra, '$.workspace_note') IS NULL AND json_extract(extra, '$.current_date') IS NULL ORDER BY seq, id",
     )
     .bind(appv3_db::codec::db_id(sid))
     .fetch_all(pool)

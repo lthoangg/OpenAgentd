@@ -8,6 +8,7 @@ pub mod background_commands;
 pub mod broadcaster;
 pub mod checkpointer;
 pub mod confirm;
+pub mod date_note;
 pub mod delegation;
 pub mod errors;
 pub mod events;

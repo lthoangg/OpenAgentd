@@ -15,7 +15,7 @@
 
 use crate::agent::Agent;
 use crate::events::{self, Envelope};
-use crate::hooks::basic::{CurrentDateHook, RuntimeProtocolHook, WorkspaceInstructionsHook};
+use crate::hooks::basic::{RuntimeProtocolHook, WorkspaceInstructionsHook};
 use crate::hooks::{AgentState, Hook, RunContext};
 use crate::session::{session_workspace_dir, AgentSession, SessionError};
 use crate::streaming::{fit_request_images, merge_consecutive_user_messages, ModelError, RetryItem, RetryStream};
@@ -92,13 +92,13 @@ pub(crate) async fn rebuild_frame(session: &AgentSession, agent: &Agent, sid: &s
     let mut state = AgentState::new(vec![], agent.system_prompt.clone());
     RuntimeProtocolHook.before_agent(&ctx, &mut state).await;
     let mut prompt = state.system_prompt.clone();
-    prompt = CurrentDateHook.wrap_system_prompt(&ctx, &state, prompt).await;
     prompt = WorkspaceInstructionsHook::new(Some(workspace)).wrap_system_prompt(&ctx, &state, prompt).await;
 
     let mut tools = agent.tools.clone();
     for t in session.injected_tools(sid, &agent.name, workspace, agent_mode) {
         tools.add(t);
     }
+    crate::tool_registry::order_block(&mut tools);
     let ws_path = session_workspace_dir(sid, Some(workspace));
     let tctx = ToolContext {
         session_id: Some(sid.to_string()),

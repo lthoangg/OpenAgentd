@@ -1,9 +1,9 @@
 {
   "about": "The built-in tools by name. tool_registry.rs is the source: a test there holds this file to it, and web/src/__tests__/api/tools-contract.test.ts holds the web client to this file.",
   "tools": [
-    "skill", "schedule", "script",
-    "read", "patch", "shell", "web_search", "web_fetch", "memory",
-    "mcp",
-    "ask_human", "team", "plan", "update_goal", "preview"
+    "schedule", "script",
+    "memory", "patch", "read", "shell", "web_fetch", "web_search",
+    "ask_human", "team", "plan", "update_goal", "preview",
+    "mcp", "skill"
   ]
 }

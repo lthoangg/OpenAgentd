@@ -25,6 +25,11 @@ pub const PROJECT_INSTRUCTIONS_KEY: &str = "project_instructions";
 /// an undo and by compaction like a `<workspace>` note.
 pub const MEMORY_NOTE_KEY: &str = "memory_note";
 
+/// `extra` key of a `<current_date>` note (`agent::date_note`): the UTC
+/// date it states. Written once per date, kept by an undo and by
+/// compaction like a `<workspace>` note.
+pub const DATE_NOTE_KEY: &str = "current_date";
+
 /// `session_messages.kind` values.
 pub mod kind {
     pub const CHAT: &str = "chat";

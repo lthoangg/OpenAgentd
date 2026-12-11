@@ -222,10 +222,12 @@ fn workspace_note(key: &str, text: &str) -> ChatMessage {
 const WS: &str = "<workspace>\nYour workspace root is `/repo`.\n</workspace>";
 const RULES: &str = "<project_instructions source=\"AGENTS.md\">\nRun make verify.\n</project_instructions>";
 const MEMORY: &str = "<openagentd_memory>\n  <global_preferences>\nUse Bun.\n  </global_preferences>\n</openagentd_memory>";
+const DAY1: &str = "<current_date>2031-03-10 (UTC)</current_date>";
+const DAY2: &str = "<current_date>2031-03-11 (UTC)</current_date>";
 
-/// The workspace root, the project's `AGENTS.md` and memory are said once,
-/// so a summary must not take them away: all stay where they were, pinned,
-/// before the summary, through every compaction.
+/// The workspace root, the project's `AGENTS.md`, memory and the date are
+/// said once, so a summary must not take them away: all stay where they
+/// were, pinned, before the summary, through every compaction.
 #[tokio::test]
 async fn workspace_and_project_instructions_stay_through_compaction() {
     let provider = Arc::new(MockProvider::new(vec![MockProvider::text("Summary one."), MockProvider::text("Summary two.")]));
@@ -236,6 +238,7 @@ async fn workspace_and_project_instructions_stay_through_compaction() {
             workspace_note(appv3_db::WORKSPACE_NOTE_KEY, WS),
             workspace_note(appv3_db::PROJECT_INSTRUCTIONS_KEY, RULES),
             workspace_note(appv3_db::MEMORY_NOTE_KEY, MEMORY),
+            workspace_note(appv3_db::DATE_NOTE_KEY, DAY1),
             ChatMessage::user("Fix it."),
             ChatMessage::assistant("Fixed."),
         ],
@@ -249,16 +252,16 @@ async fn workspace_and_project_instructions_stay_through_compaction() {
     assert_extends_main_turn(&summariser_request(&provider, 1), &main);
     let llm = state.messages_for_llm();
     let texts: Vec<&str> = llm.iter().filter_map(|m| m.content()).collect();
-    assert_eq!(&texts[..3], [WS, RULES, MEMORY], "the conversation still opens with the notes: {texts:?}");
-    for text in [WS, RULES, MEMORY] {
+    assert_eq!(&texts[..4], [WS, RULES, MEMORY, DAY1], "the conversation still opens with the notes: {texts:?}");
+    for text in [WS, RULES, MEMORY, DAY1] {
         let (i, kept) = find(&state, text);
         assert!(kept.meta().pinned && i < summary_index(&state), "{text}");
     }
     assert!(!visible(&state, "Fix it.") && !visible(&state, "Now test it."));
 }
 
-/// After a move to another repository the newest notes are the ones that
-/// hold; the earlier ones compact like any message.
+/// After a move to another repository, or a new day, the newest notes are
+/// the ones that hold; the earlier ones compact like any message.
 #[tokio::test]
 async fn only_the_newest_workspace_and_instructions_notes_survive_compaction() {
     let (ws2, rules2) = ("<workspace>\nYour workspace is now `/other`.\n</workspace>", "<project_instructions source=\"AGENTS.md\">\nOther rule.\n</project_instructions>");
@@ -267,18 +270,20 @@ async fn only_the_newest_workspace_and_instructions_notes_survive_compaction() {
         vec![
             workspace_note(appv3_db::WORKSPACE_NOTE_KEY, WS),
             workspace_note(appv3_db::PROJECT_INSTRUCTIONS_KEY, RULES),
+            workspace_note(appv3_db::DATE_NOTE_KEY, DAY1),
             ChatMessage::user("Fix it."),
             ChatMessage::assistant("Fixed."),
             workspace_note(appv3_db::WORKSPACE_NOTE_KEY, ws2),
             workspace_note(appv3_db::PROJECT_INSTRUCTIONS_KEY, rules2),
+            workspace_note(appv3_db::DATE_NOTE_KEY, DAY2),
             ChatMessage::user("Port it."),
             ChatMessage::assistant("Ported."),
         ],
     )
     .await;
 
-    assert!(visible(&state, ws2) && visible(&state, rules2));
-    for old in [WS, RULES] {
+    assert!(visible(&state, ws2) && visible(&state, rules2) && visible(&state, DAY2));
+    for old in [WS, RULES, DAY1] {
         assert!(!visible(&state, old), "{old}");
         assert!(!find(&state, old).1.meta().pinned, "{old}");
     }

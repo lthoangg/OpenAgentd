@@ -1,5 +1,6 @@
-//! Small hooks: current date, workspace instructions, runtime protocol,
-//! memory context, tool-result offload, queued-message injection.
+//! Small hooks: workspace instructions, runtime protocol, memory context,
+//! tool-result offload, queued-message injection. The date is a note in the
+//! history (`crate::date_note`), not a hook.
 
 use super::{AgentState, Hook, ModelRequest, RunContext, SharedMeta, ToolCallScope};
 use crate::events::Envelope;
@@ -14,17 +15,6 @@ use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
-
-// ── inject_current_date ─────────────────────────────────────────────────────
-
-pub struct CurrentDateHook;
-
-#[async_trait]
-impl Hook for CurrentDateHook {
-    async fn wrap_system_prompt(&self, _ctx: &RunContext, _state: &AgentState, prompt: String) -> String {
-        format!("{prompt}\n\nCurrent date (UTC): {}", chrono::Utc::now().format("%Y-%m-%d"))
-    }
-}
 
 // ── WorkspaceInstructionsHook ────────────────────────────────────────────────
 

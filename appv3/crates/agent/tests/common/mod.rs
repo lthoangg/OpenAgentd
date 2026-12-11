@@ -7,23 +7,35 @@ pub mod lead;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-/// Whether `row` is a `<workspace>` note (`appv3_agent::workspace_note`):
-/// the hidden row before a session's first prompt that names its folder.
-pub fn is_workspace_note(row: &appv3_db::SessionMessage) -> bool {
-    row.extra_json().is_some_and(|e| e.get(appv3_db::WORKSPACE_NOTE_KEY).is_some())
+/// Whether `row` is a `<current_date>` note (`appv3_agent::date_note`).
+pub fn is_date_note(row: &appv3_db::SessionMessage) -> bool {
+    row.extra_json().is_some_and(|e| e.get(appv3_db::DATE_NOTE_KEY).is_some())
 }
 
-/// `rows` without their `<workspace>` notes, for tests about other rows.
-pub fn without_workspace_notes(mut rows: Vec<appv3_db::SessionMessage>) -> Vec<appv3_db::SessionMessage> {
-    rows.retain(|r| !is_workspace_note(r));
+/// Whether `row` is a note every turn's session gets before its first
+/// prompt: a `<workspace>` note (`appv3_agent::workspace_note`), which
+/// names its folder, or a `<current_date>` note.
+pub fn is_context_note(row: &appv3_db::SessionMessage) -> bool {
+    is_date_note(row) || row.extra_json().is_some_and(|e| e.get(appv3_db::WORKSPACE_NOTE_KEY).is_some())
+}
+
+/// `rows` without their `<workspace>` and `<current_date>` notes, for
+/// tests about other rows.
+pub fn without_context_notes(mut rows: Vec<appv3_db::SessionMessage>) -> Vec<appv3_db::SessionMessage> {
+    rows.retain(|r| !is_context_note(r));
     rows
 }
 
-/// A user message's text after a leading `<workspace>` note it was merged
-/// with (consecutive user messages go out as one).
-pub fn after_workspace_note(text: &str) -> &str {
-    match text.strip_prefix("<workspace>\n") {
+/// A user message's text after a leading `<workspace>` and
+/// `<current_date>` note it was merged with (consecutive user messages go
+/// out as one).
+pub fn after_context_notes(text: &str) -> &str {
+    let text = match text.strip_prefix("<workspace>\n") {
         Some(rest) => rest.split_once("</workspace>").map(|(_, after)| after.trim_start()).unwrap_or(text),
+        None => text,
+    };
+    match text.strip_prefix("<current_date>") {
+        Some(rest) => rest.split_once("</current_date>").map(|(_, after)| after.trim_start()).unwrap_or(text),
         None => text,
     }
 }

@@ -10,7 +10,9 @@
  */
 import { useMemo } from 'react'
 
+import type { PermissionPreset } from '@/api/client'
 import { useAgentSettingsQuery, useRegistryQuery, useUpdateAgentSettingsMutation } from '@/queries'
+import { usePermissionSettingsQuery } from '@/queries/usePermissionSettingsQuery'
 import { Button } from '@/components/ui/button'
 import { Kbd } from '@/components/ui/kbd'
 import { ModelCombobox } from '@/components/settings/ModelCombobox'
@@ -29,13 +31,28 @@ interface Tip {
   detail: string
 }
 
-function tipsFor(keys: boolean, searchKeys: string): Tip[] {
+/** What the agent may do unasked, in the user's words. */
+const PRESET_NOW: Record<PermissionPreset, string> = {
+  developer: 'runs everything without asking',
+  ask_first: 'asks before running a command',
+  restricted: 'the shell is off',
+}
+
+function tipsFor(keys: boolean, searchKeys: string, preset: PermissionPreset | undefined): Tip[] {
   const plan: Tip = { lead: 'Plan', title: 'Ask for a plan first', detail: 'The agent writes it, and you comment and approve it in the Plan tab.' }
+  const folder: Tip = { lead: 'Folder', title: 'Choose a workspace', detail: 'Pick a folder above the message box so the agent can read and edit its files.' }
+  const rules: Tip = {
+    lead: 'Rules',
+    title: 'You decide what runs',
+    detail: `${preset ? `Currently ${PRESET_NOW[preset]}. ` : ''}Change it in Settings → Permissions.`,
+  }
   if (!keys) {
     return [
       { title: 'Point at a file', detail: 'Mention it from the + menu.' },
       { title: 'Commands and skills', detail: 'Also in the + menu.' },
       plan,
+      folder,
+      rules,
     ]
   }
   return [
@@ -43,6 +60,8 @@ function tipsFor(keys: boolean, searchKeys: string): Tip[] {
     { lead: '@', key: true, title: 'Point at a file', detail: 'Type @ in a message to mention it.' },
     { lead: '/', key: true, title: 'Commands and skills', detail: 'Type / to see what the agent can run.' },
     plan,
+    folder,
+    rules,
   ]
 }
 
@@ -53,12 +72,13 @@ export function GettingStartedCard() {
   const settings = useAgentSettingsQuery()
   const registry = useRegistryQuery()
   const update = useUpdateAgentSettingsMutation()
+  const permissions = usePermissionSettingsQuery()
   const push = useToastStore((s) => s.push)
   const options = useMemo(() => (registry.data?.models ?? []).filter((m) => !m.output_image && !m.output_video), [registry.data?.models])
   if (!offered || !settings.data) return null
   const model = settings.data.read_only_model ?? ''
   const keys = hasFinePointer()
-  const tips = tipsFor(keys, shortcutLabel(APP_SHORTCUTS.commandPalette, os))
+  const tips = tipsFor(keys, shortcutLabel(APP_SHORTCUTS.commandPalette, os), permissions.data?.preset)
 
   const pick = (next: string) => {
     if (next === model || (next !== '' && !options.some((m) => m.id === next))) return

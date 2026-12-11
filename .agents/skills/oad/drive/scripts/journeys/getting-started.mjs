@@ -28,6 +28,9 @@ export default async function gettingStarted({ page, expect, step, newSessionInD
     await expect(card).toBeVisible()
     await expect(card.getByText("Commands and skills")).toBeVisible()
     await expect(card.getByText("Ask for a plan first")).toBeVisible()
+    await expect(card.getByText("Choose a workspace")).toBeVisible()
+    await expect(card.getByText("You decide what runs")).toBeVisible()
+    await expect(card.getByText(/Currently runs everything without asking\./)).toBeVisible()
     // Keys are named only where there is a keyboard.
     if (phone) await expect(card.locator("kbd")).toHaveCount(0)
     else await expect(card.locator("kbd").first()).toBeVisible()

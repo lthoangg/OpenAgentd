@@ -1,5 +1,5 @@
 /**
- * The first-run card after a model connects: four tips, then an optional
+ * The first-run card after a model connects: its tips, then an optional
  * model for read-only agents (saved at once), and Done.
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
@@ -12,11 +12,15 @@ const MODELS = [
 ]
 let settings: Record<string, string | null> = { model: 'openai:gpt-5', thinking_level: null, read_only_model: null }
 let saved: unknown[] = []
+let preset: string | undefined = 'developer'
 
 mock.module('@/queries', () => ({
   useAgentSettingsQuery: () => ({ data: settings }),
   useRegistryQuery: () => ({ data: { tools: [], skills: [], providers: ['openai'], models: MODELS } }),
   useUpdateAgentSettingsMutation: () => ({ mutate: (patch: unknown) => { saved.push(patch) }, isPending: false }),
+}))
+mock.module('@/queries/usePermissionSettingsQuery', () => ({
+  usePermissionSettingsQuery: () => ({ data: preset ? { preset } : undefined }),
 }))
 mock.module('@/components/settings/ModelCombobox', () => ({
   ModelCombobox: ({ value, options, onChange, ariaLabel, placeholder }: { value: string; options: { id: string }[]; onChange: (v: string) => void; ariaLabel?: string; placeholder?: string }) => (
@@ -33,6 +37,7 @@ const realMatchMedia = window.matchMedia
 
 beforeEach(() => {
   saved = []
+  preset = 'developer'
   settings = { model: 'openai:gpt-5', thinking_level: null, read_only_model: null }
   useGettingStartedStore.setState({ offered: true })
 })
@@ -48,6 +53,19 @@ describe('GettingStartedCard', () => {
     for (const title of ['Search anything', 'Point at a file', 'Commands and skills', 'Ask for a plan first']) expect(within(card).getByText(title)).toBeTruthy()
     expect(container.querySelectorAll('kbd').length).toBeGreaterThanOrEqual(3)
     expect(card.textContent).not.toMatch(/subagent|provider/i)
+  })
+
+  it('says to pick a folder and what runs unasked, reading the preset in use', () => {
+    const { rerender } = render(<GettingStartedCard />)
+    const card = screen.getByRole('region', { name: "You're set" })
+    expect(within(card).getByText('Choose a workspace')).toBeTruthy()
+    expect(within(card).getByText(/Currently runs everything without asking\. Change it in Settings → Permissions\./)).toBeTruthy()
+    preset = 'ask_first'
+    rerender(<GettingStartedCard />)
+    expect(within(card).getByText(/Currently asks before running a command\./)).toBeTruthy()
+    preset = undefined
+    rerender(<GettingStartedCard />)
+    expect(within(card).getByText('Change it in Settings → Permissions.')).toBeTruthy()
   })
 
   it('names no keys on a touch screen, and points at the + menu instead', () => {

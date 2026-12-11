@@ -1,7 +1,9 @@
 //! Model registry, model metadata and capabilities.
 //!
 //! Precedence: cached models.dev → provider aliases → user
-//! `{config}/model_registry.yaml` overlay (final authority).
+//! `{config}/model_registry.yaml` overlay (final authority). An overlay
+//! entry `{same_as: "<provider>:<model>"}` takes that model's metadata under
+//! its own fields. Self-hosted models match by name: [`self_hosted`].
 
 use crate::catalog;
 use chrono::{DateTime, Datelike, Timelike, Utc, Weekday};
@@ -9,6 +11,8 @@ use serde_json::{json, Map, Value};
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, RwLock};
+
+mod self_hosted;
 
 pub const MODELS_DEV_URL: &str = "https://models.dev/api.json";
 pub const MODELS_DEV_CACHE_TTL_SECONDS: u64 = 24 * 60 * 60;
@@ -352,7 +356,21 @@ pub fn build_registry_with(models_dev: Option<&Value>, provider_overlay: &Regist
     for (k, v) in overlay {
         merge_into(&mut reg, k, v);
     }
+    apply_same_as(&mut reg);
     reg
+}
+
+/// Put each `same_as` source's entry under the entry that names it.
+fn apply_same_as(reg: &mut Registry) {
+    let pins: Vec<(String, String)> = reg.iter().filter_map(|(k, v)| Some((k.clone(), v.get("same_as")?.as_str()?.to_lowercase()))).filter(|(_, s)| !s.is_empty()).collect();
+    for (key, source) in pins {
+        let Some(src) = reg.get(&source).map(self_hosted::inheritable) else {
+            tracing::warn!("model_registry.yaml: {key} is the same as {source}, which the registry does not list");
+            continue;
+        };
+        let merged = deep_merge(&src, &reg[&key]);
+        reg.insert(key, merged);
+    }
 }
 
 pub fn load_model_registry() -> Arc<Registry> {
@@ -477,6 +495,9 @@ fn cost_of(v: &Value) -> ModelCost {
 pub fn get_model_entry(model_id: Option<&str>) -> Option<Value> {
     let id = model_id.filter(|s| !s.is_empty())?.to_lowercase();
     let reg = load_model_registry();
+    if let Some(v) = self_hosted_entry(&reg, &id) {
+        return v;
+    }
     if let Some(v) = reg.get(&id) {
         return Some(v.clone());
     }
@@ -497,6 +518,12 @@ pub fn get_model_entry(model_id: Option<&str>) -> Option<Value> {
         }
     }
     reg.iter().find(|(k, _)| k.ends_with(&suffix)).map(|(_, v)| v.clone())
+}
+
+/// `Some(entry)` for a self-hosted model id (lowercase), `None` for others.
+fn self_hosted_entry(reg: &Arc<Registry>, id: &str) -> Option<Option<Value>> {
+    let served = id.strip_prefix(self_hosted::PROVIDER)?.strip_prefix(':')?;
+    Some(self_hosted::entry(reg, id, || self_hosted::cached_match(reg, served)))
 }
 
 pub fn get_model_limits(model_id: Option<&str>) -> ModelLimits {
@@ -571,10 +598,13 @@ pub fn get_model_transport_full(model_id: Option<&str>) -> Option<(String, Strin
     (matches!(v.as_str(), "default" | "openai") && matches!(f.as_str(), "chat_completions" | "generate_content" | "messages" | "responses")).then_some((v, f))
 }
 
-/// Model capabilities as a JSON object — exact match only.
+/// Model capabilities as a JSON object: exact match only, except that a
+/// self-hosted model takes its match's.
 pub fn capabilities_dict(model_id: Option<&str>) -> Value {
     let reg = load_model_registry();
-    let caps = model_id.and_then(|m| reg.get(&m.to_lowercase())).and_then(|v| v.get("capabilities")).cloned().unwrap_or(json!({}));
+    let id = model_id.map(str::to_lowercase).unwrap_or_default();
+    let entry = self_hosted_entry(&reg, &id).unwrap_or_else(|| reg.get(&id).cloned());
+    let caps = entry.and_then(|v| v.get("capabilities").cloned()).unwrap_or(json!({}));
     let i = caps.get("input").cloned().unwrap_or(json!({}));
     let o = caps.get("output").cloned().unwrap_or(json!({}));
     let b = |v: &Value, k: &str, d: bool| v.get(k).and_then(|x| x.as_bool()).unwrap_or(d);

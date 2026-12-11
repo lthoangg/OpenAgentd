@@ -277,16 +277,30 @@ fn extract_summary(content: &str, fallback: &str) -> (String, String) {
 }
 
 fn walk_md(root: &Path, out: &mut Vec<PathBuf>) {
-    let Ok(rd) = std::fs::read_dir(root) else { return };
+    let mut above = Vec::new();
+    walk_md_below(root, out, &mut above);
+}
+
+/// `above` holds the real path of each folder being walked, so a link back
+/// to one of them (a folder linked into itself) is not followed: it would be
+/// listed again at every depth the system allows.
+fn walk_md_below(dir: &Path, out: &mut Vec<PathBuf>, above: &mut Vec<PathBuf>) {
+    let Ok(rd) = std::fs::read_dir(dir) else { return };
+    let Ok(real) = dir.canonicalize() else { return };
+    above.push(real);
     for e in rd.flatten() {
         let p = e.path();
         let Ok(ft) = e.file_type() else { continue };
         if ft.is_dir() || (ft.is_symlink() && p.is_dir()) {
-            walk_md(&p, out);
+            if ft.is_symlink() && p.canonicalize().is_ok_and(|target| above.contains(&target)) {
+                continue;
+            }
+            walk_md_below(&p, out, above);
         } else if p.extension().map(|x| x == "md").unwrap_or(false) {
             out.push(p);
         }
     }
+    above.pop();
 }
 
 fn rel_posix(root: &Path, p: &Path) -> String {

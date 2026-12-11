@@ -223,3 +223,30 @@ fn page_under_names_memory_pages_only() {
     assert_eq!(page_under(&root, &root), None);
     assert_eq!(page_under(&root, Path::new("/elsewhere/user.md")), None);
 }
+
+/// A folder linked into itself must not be walked for ever.
+#[cfg(unix)]
+#[test]
+fn a_symlink_back_to_a_parent_folder_is_not_walked_again() {
+    let d = tempfile::tempdir().unwrap();
+    let root = d.path();
+    page_aged(root, "notes/a.md", "note", 0);
+    std::os::unix::fs::symlink(root.join("notes"), root.join("notes/again")).unwrap();
+    std::os::unix::fs::symlink(root.join("notes"), root.join("notes/twice")).unwrap();
+    let mut all = Vec::new();
+    walk_md(root, &mut all);
+    assert_eq!(all.len(), 1, "{all:?}");
+}
+
+/// A folder linked in from elsewhere is still part of the memory.
+#[cfg(unix)]
+#[test]
+fn a_symlinked_folder_of_pages_is_still_listed() {
+    let d = tempfile::tempdir().unwrap();
+    let elsewhere = tempfile::tempdir().unwrap();
+    page_aged(elsewhere.path(), "vault/b.md", "note", 0);
+    std::os::unix::fs::symlink(elsewhere.path().join("vault"), d.path().join("vault")).unwrap();
+    let mut all = Vec::new();
+    walk_md(d.path(), &mut all);
+    assert_eq!(all.len(), 1);
+}

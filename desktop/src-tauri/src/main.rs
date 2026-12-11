@@ -17,7 +17,6 @@ mod watchdog;
 mod remote_update;
 mod network_access;
 mod preview_relay;
-#[cfg(target_os = "macos")]
 mod agent_pages;
 mod servers;
 mod shell_prefs;

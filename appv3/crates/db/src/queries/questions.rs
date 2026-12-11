@@ -3,7 +3,7 @@
 use crate::codec::{db_id, json_db, new_id, now_db};
 use crate::models::{PendingQuestion, SessionMessage};
 use crate::pool::DbPool;
-use crate::queries::messages::{save_message, NewMessage};
+use crate::queries::messages::{save_message_id, NewMessage};
 use crate::queries::sessions::bump_history_revision;
 use anyhow::Result;
 use serde_json::{Map, Value};
@@ -48,6 +48,9 @@ pub async fn create_pending_question(pool: &DbPool, session_id: &str, tool_call_
 pub async fn create_pending_question_with(pool: &DbPool, session_id: &str, tool_call_id: &str, tool_name: &str, payload: &Value) -> Result<PendingQuestion> {
     let sid = db_id(session_id);
     let id = new_id();
+    // One transaction: a question without its placeholder row would wait for
+    // an answer the model's history never shows.
+    let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
     sqlx::query(
         "INSERT INTO pending_questions (id, session_id, tool_call_id, payload, status, answers, created_at, answered_at) \
          VALUES (?, ?, ?, ?, 'pending', 'null', ?, NULL)",
@@ -57,11 +60,12 @@ pub async fn create_pending_question_with(pool: &DbPool, session_id: &str, tool_
     .bind(tool_call_id)
     .bind(json_db(Some(payload)))
     .bind(now_db())
-    .execute(pool)
+    .execute(&mut *tx)
     .await?;
     let mut extra = Map::new();
     extra.insert("pending_question".into(), Value::Bool(true));
-    save_message(pool, &sid, NewMessage { extra: Some(extra), ..NewMessage::tool(tool_call_id, tool_name, PLACEHOLDER_RESULT) }).await?;
+    save_message_id(&mut tx, &sid, NewMessage { extra: Some(extra), ..NewMessage::tool(tool_call_id, tool_name, PLACEHOLDER_RESULT) }).await?;
+    tx.commit().await?;
     Ok(get_question(pool, &id).await?.expect("row just inserted"))
 }
 

@@ -882,6 +882,16 @@ async fn pending_question_round_trip() {
 }
 
 #[tokio::test]
+async fn a_question_whose_placeholder_cannot_be_saved_is_not_left_open() {
+    let (_d, pool) = fresh().await;
+    let s = create_session(&pool, NewSession { workspace: "/w".into(), ..Default::default() }).await.unwrap();
+    sqlx::query("CREATE TRIGGER refuse_messages BEFORE INSERT ON session_messages BEGIN SELECT RAISE(ABORT, 'refused'); END").execute(&pool).await.unwrap();
+    let qs = vec![serde_json::json!({"question": "Proceed?", "header": "Go", "options": []})];
+    assert!(create_pending_question(&pool, &s.id, "call_1", &qs).await.is_err());
+    assert!(get_pending_question(&pool, &s.id).await.unwrap().is_none(), "an open question with no placeholder row would wait for ever");
+}
+
+#[tokio::test]
 async fn plan_review_question_names_its_tool_and_takes_the_answer_text() {
     let (_d, pool) = fresh().await;
     let s = create_session(&pool, NewSession { workspace: "/w".into(), ..Default::default() }).await.unwrap();

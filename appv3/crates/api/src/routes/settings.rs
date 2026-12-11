@@ -33,6 +33,7 @@ pub fn router() -> Router<AppState> {
         .route("/providers/{id}/usage", get(provider_usage))
         .route("/providers/{id}/reset", post(provider_reset))
         .route("/providers/{id}/visible-models", put(visible_models))
+        .route("/providers/{id}/model-settings", put(model_settings))
         .route("/providers/{id}/disconnect", put(disconnect))
         .route("/providers/{id}/test", post(test_provider))
         .route("/providers/{id}/credentials", get(list_credentials).post(add_credential))
@@ -330,6 +331,7 @@ async fn list_providers() -> ApiResult<Response> {
             "supports_fast_mode": entry.get("supports_fast_mode").and_then(|v| v.as_bool()).unwrap_or(false),
             "public_access": entry.get("public_access").and_then(|v| v.as_bool()).unwrap_or(false),
             "model_costs": model_costs(id, &cached),
+            "model_settings": model_settings_json(id, &cached, &pui),
             "stored_credentials": credentials_json(entry),
             "env_pinned": appv3_providers::pool::env_pinned(id),
             "supports_multiple_credentials": prov::supports_multiple_credentials(id),
@@ -454,6 +456,35 @@ async fn visible_models(AxPath(id): AxPath<String>, raw: Bytes) -> ApiResult<Res
     find_or_404(&id)?;
     rs::set_provider_visible_models(&id, &models).map_err(internal)?;
     Ok(json(json!({"provider": id, "visible_models": rs::provider_ui(&id).visible_models})))
+}
+
+/// The self-hosted provider's per-model choices, as each model runs now
+/// (a registry `transport` entry counts when nothing was chosen). Other
+/// providers pick their API themselves.
+fn model_settings_json(id: &str, models: &[String], pui: &rs::ProviderUiSettings) -> Value {
+    if id != "local" {
+        return json!({});
+    }
+    let uses = |m: &String| appv3_providers::factory::local_model_uses_responses(m, pui.model_settings.get(m).and_then(|s| s.responses_api));
+    models.iter().map(|m| (m.clone(), json!({"responses_api": uses(m)}))).collect::<serde_json::Map<_, _>>().into()
+}
+
+async fn model_settings(AxPath(id): AxPath<String>, raw: Bytes) -> ApiResult<Response> {
+    let v = body_value(&raw)?;
+    let mut b = Body::new(&v)?;
+    let model = b.str("model", None);
+    let responses_api = b.bool("responses_api", None);
+    b.finish(&["model", "responses_api"])?;
+    find_or_404(&id)?;
+    if id != "local" {
+        return Err(ApiError::bad_request("Only self-hosted models have per-model settings."));
+    }
+    let model = model.trim();
+    if model.is_empty() {
+        return Err(ApiError::bad_request("model must not be empty."));
+    }
+    rs::set_model_responses_api(&id, model, Some(responses_api)).map_err(internal)?;
+    Ok(json(json!({"provider": id, "model": model, "responses_api": responses_api})))
 }
 
 async fn disconnect(AxPath(id): AxPath<String>, raw: Bytes) -> ApiResult<Response> {

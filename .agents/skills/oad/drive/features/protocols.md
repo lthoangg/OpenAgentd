@@ -10,6 +10,9 @@ bug shows here as a reply that never arrives or a tool call that never runs.
   reaches the server as `chat_template_kwargs`.
 - OpenAI Responses (`local:stub-responses`, which opts in through the
   `model_registry.yaml` that `drive.sh up` writes): text, then a tool call.
+- Settings → Models → Self-hosted → Models: the "Use the Responses API for
+  local:stub" switch moves `local:stub` to Responses; the next turn's
+  request goes to `/responses`. The journey turns it off again at the end.
 - OpenAI Chat Completions is the default model and is covered by the
   `message` and `review` journeys.
 

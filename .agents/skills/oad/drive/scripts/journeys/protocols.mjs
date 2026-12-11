@@ -2,11 +2,11 @@
 // wire protocols: Anthropic Messages and OpenAI Responses. (The message and
 // review journeys cover OpenAI Chat Completions.) A self-hosted model with a
 // thinking level stays on Chat Completions; one whose registry entry opts in
-// uses Responses.
+// uses Responses, and so does one with Responses API turned on in Settings.
 // Feature notes: ../../features/protocols.md
 import { readFileSync } from "node:fs"
 
-export default async function protocols({ page, expect, step, newSessionInDemo, send, seedSession, open, run, demo, modelRequests }) {
+export default async function protocols({ page, expect, step, phone, api, newSessionInDemo, send, seedSession, open, run, demo, modelRequests }) {
   await step("pick the Anthropic model in the picker", async () => {
     await newSessionInDemo()
     await page.getByRole("button", { name: /^Model .*Change/ }).click()
@@ -58,4 +58,39 @@ export default async function protocols({ page, expect, step, newSessionInDemo, 
     const calls = modelRequests().filter((r) => r.answer[0] === "shell" && r.answer[1].includes(`-${run} > proto-`))
     expect(calls.map((r) => r.protocol).sort()).toEqual(["messages", "responses"])
   })
+
+  const settings = page.getByRole("dialog", { name: "Settings" })
+  const toggle = settings.getByRole("switch", { name: "Use the Responses API for local:stub", exact: true })
+  try {
+    await step("turn on Responses API for local:stub in Settings", async () => {
+      // A phone's Settings button is on the Sessions screen, not in a session.
+      if (phone) await page.getByRole("button", { name: "Back to Sessions" }).click()
+      await page.getByRole("button", { name: "Settings", exact: true }).click()
+      await settings.getByRole("button", { name: /^Models/ }).first().click()
+      await settings.getByRole("button", { name: /^Self-hosted/ }).click()
+      await settings.locator('[data-provider="local"]').getByRole("button", { name: /^Models · \d+ available/ }).click()
+      await expect(settings.getByText(/Chat completions works with every OpenAI-compatible server/)).toBeVisible()
+      await expect(toggle).toHaveAttribute("aria-checked", "false")
+      await toggle.click()
+      await expect(toggle).toHaveAttribute("aria-checked", "true")
+      // The switch moves at once; the save lands a moment later.
+      const saved = async () => (await api("GET", "/settings/providers")).providers.find((p) => p.id === "local").model_settings.stub
+      await expect.poll(saved).toEqual({ responses_api: true })
+    })
+
+    await step("a local:stub turn now goes over Responses", async () => {
+      // A phone's Settings is a page closed with Done.
+      if (phone) await settings.getByRole("button", { name: "Done" }).click()
+      else await page.keyboard.press("Escape")
+      await expect(settings).toBeHidden()
+      const id = await seedSession(`Toggled responses at ${run}`, { model: "local:stub" })
+      await open(`/${id}`)
+      await expect(page.getByLabel("Transcript").getByText(`Stub reply (responses): Toggled responses at ${run}`)).toBeVisible()
+      const sent = modelRequests().filter((r) => r.answer[1] === `Stub reply (responses): Toggled responses at ${run}`)
+      expect(sent.map((r) => [r.protocol, r.request.model])).toEqual([["responses", "stub"]])
+    })
+  } finally {
+    // Later journeys expect local:stub on Chat Completions.
+    await api("PUT", "/settings/providers/local/model-settings", { model: "stub", responses_api: false })
+  }
 }

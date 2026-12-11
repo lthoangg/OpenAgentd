@@ -144,11 +144,31 @@ pub struct ProviderUiSettings {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub last_listed_at: Option<i64>,
     pub is_disconnected: bool,
+    /// The user's choices for one model of this provider, by model id.
+    /// Kept when the model list is forgotten: they outlive a lost login.
+    #[serde(skip_serializing_if = "IndexMap::is_empty")]
+    pub model_settings: IndexMap<String, ModelUiSettings>,
+}
+
+/// Per-model choices (`providers.<id>.model_settings.<model>`).
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct ModelUiSettings {
+    /// Call the model over the Responses API (`true`) or chat completions
+    /// (`false`); unset follows the provider's default.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub responses_api: Option<bool>,
+}
+
+impl ModelUiSettings {
+    fn is_empty(&self) -> bool {
+        self.responses_api.is_none()
+    }
 }
 
 impl ProviderUiSettings {
     fn worth_keeping(&self) -> bool {
-        self.is_disconnected || !self.visible_models.is_empty() || !self.cached_models.is_empty() || self.last_listed_at.is_some()
+        self.is_disconnected || !self.visible_models.is_empty() || !self.cached_models.is_empty() || self.last_listed_at.is_some() || !self.model_settings.is_empty()
     }
     /// `effective_visible_models`.
     pub fn effective_visible_models(&self) -> Vec<String> {
@@ -388,6 +408,15 @@ pub fn provider_ui(provider_id: &str) -> ProviderUiSettings {
     load_runtime_settings().ok().and_then(|c| c.providers.get(provider_id).cloned()).unwrap_or_default()
 }
 
+/// Held by each provider-section update below for its whole load, change
+/// and save: two at once (a model list saved while a model's setting is)
+/// would each save the file as it read it and lose the other's change.
+static PROVIDER_UPDATES: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+fn provider_update_lock() -> std::sync::MutexGuard<'static, ()> {
+    PROVIDER_UPDATES.lock().unwrap_or_else(|e| e.into_inner())
+}
+
 fn store(cfg: &mut RuntimeSettings, provider_id: &str, ui: ProviderUiSettings) {
     if ui.worth_keeping() {
         cfg.providers.insert(provider_id.to_string(), ui);
@@ -397,6 +426,7 @@ fn store(cfg: &mut RuntimeSettings, provider_id: &str, ui: ProviderUiSettings) {
 }
 
 pub fn set_provider_visible_models(provider_id: &str, models: &[String]) -> Result<Vec<String>> {
+    let _updating = provider_update_lock();
     let mut cfg = load_runtime_settings()?;
     let mut ui = cfg.providers.get(provider_id).cloned().unwrap_or_default();
     ui.visible_models = cleaned_sorted(models);
@@ -407,6 +437,7 @@ pub fn set_provider_visible_models(provider_id: &str, models: &[String]) -> Resu
 }
 
 pub fn set_provider_cached_models(provider_id: &str, models: &[String]) -> Result<()> {
+    let _updating = provider_update_lock();
     let mut cfg = load_runtime_settings()?;
     let mut ui = cfg.providers.get(provider_id).cloned().unwrap_or_default();
     let cleaned = cleaned_sorted(models);
@@ -419,21 +450,22 @@ pub fn set_provider_cached_models(provider_id: &str, models: &[String]) -> Resul
 }
 
 pub fn clear_provider_cached_models(provider_id: &str) -> Result<()> {
+    let _updating = provider_update_lock();
     let mut cfg = load_runtime_settings()?;
     let Some(mut ui) = cfg.providers.get(provider_id).cloned() else {
         return Ok(());
     };
     ui.cached_models.clear();
     ui.last_listed_at = None;
-    if !ui.visible_models.is_empty() {
-        cfg.providers.insert(provider_id.into(), ui);
-    } else {
-        cfg.providers.shift_remove(provider_id);
+    if ui.visible_models.is_empty() {
+        ui = ProviderUiSettings { model_settings: ui.model_settings, ..Default::default() };
     }
+    store(&mut cfg, provider_id, ui);
     save_runtime_settings(&cfg)
 }
 
 pub fn forget_provider_models(provider_id: &str) -> Result<()> {
+    let _updating = provider_update_lock();
     let mut cfg = load_runtime_settings()?;
     let Some(mut ui) = cfg.providers.get(provider_id).cloned() else {
         return Ok(());
@@ -444,15 +476,15 @@ pub fn forget_provider_models(provider_id: &str) -> Result<()> {
     ui.cached_models.clear();
     ui.visible_models.clear();
     ui.last_listed_at = None;
-    if ui.is_disconnected {
-        cfg.providers.insert(provider_id.into(), ui);
-    } else {
-        cfg.providers.shift_remove(provider_id);
+    if !ui.is_disconnected {
+        ui = ProviderUiSettings { model_settings: ui.model_settings, ..Default::default() };
     }
+    store(&mut cfg, provider_id, ui);
     save_runtime_settings(&cfg)
 }
 
 pub fn remove_provider_model(provider_id: &str, model: &str) -> Result<()> {
+    let _updating = provider_update_lock();
     let mut cfg = load_runtime_settings()?;
     let Some(mut ui) = cfg.providers.get(provider_id).cloned() else {
         return Ok(());
@@ -473,11 +505,31 @@ pub fn provider_is_disconnected(provider_id: &str) -> bool {
 }
 
 pub fn set_provider_disconnected(provider_id: &str, disconnected: bool) -> Result<()> {
+    let _updating = provider_update_lock();
     let mut cfg = load_runtime_settings()?;
     let mut ui = cfg.providers.get(provider_id).cloned().unwrap_or_default();
     ui.is_disconnected = disconnected;
     store(&mut cfg, provider_id, ui);
     save_runtime_settings(&cfg)
+}
+
+/// Set (`Some`) or clear (`None`) whether `model` of `provider_id` uses the
+/// Responses API.
+pub fn set_model_responses_api(provider_id: &str, model: &str, responses_api: Option<bool>) -> Result<()> {
+    let _updating = provider_update_lock();
+    let mut cfg = load_runtime_settings()?;
+    let mut ui = cfg.providers.get(provider_id).cloned().unwrap_or_default();
+    set_responses_api(&mut ui, model, responses_api);
+    store(&mut cfg, provider_id, ui);
+    save_runtime_settings(&cfg)
+}
+
+fn set_responses_api(ui: &mut ProviderUiSettings, model: &str, responses_api: Option<bool>) {
+    let mut entry = ui.model_settings.shift_remove(model).unwrap_or_default();
+    entry.responses_api = responses_api;
+    if !entry.is_empty() {
+        ui.model_settings.insert(model.to_string(), entry);
+    }
 }
 
 /// `ensure_runtime_settings` — seed a fresh file on first run.
@@ -713,5 +765,28 @@ mod tests {
         std::fs::write(&p, "agent:\n  read_only_model: p:small\n  read_only_thinking_level: low\n").unwrap();
         let ro = agent_settings_from(&p).unwrap();
         assert_eq!((ro.model, ro.read_only_model.as_deref(), ro.read_only_thinking_level.as_deref()), (None, Some("p:small"), Some("low")));
+    }
+
+    /// A model's Responses API choice is written only once made, reads
+    /// back, and clearing it drops the entry and an otherwise empty provider.
+    #[test]
+    fn model_responses_api_choice_round_trips() {
+        let mut ui = ProviderUiSettings::default();
+        assert!(!to_pyyaml(&ui).unwrap().contains("model_settings"));
+        set_responses_api(&mut ui, "org/model-a", Some(true));
+        set_responses_api(&mut ui, "model-b", Some(false));
+        let mut cfg = RuntimeSettings::default();
+        cfg.providers.insert("local".into(), ui.clone());
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("settings.yaml");
+        save_runtime_settings_to(&cfg, &p).unwrap();
+        let back = load_runtime_settings_from(&p).unwrap().providers["local"].clone();
+        assert_eq!(back.model_settings["org/model-a"].responses_api, Some(true));
+        assert_eq!(back.model_settings["model-b"].responses_api, Some(false));
+        assert!(back.worth_keeping());
+        set_responses_api(&mut ui, "org/model-a", None);
+        set_responses_api(&mut ui, "model-b", None);
+        assert!(ui.model_settings.is_empty());
+        assert!(!ui.worth_keeping());
     }
 }

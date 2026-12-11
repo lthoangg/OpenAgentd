@@ -193,14 +193,35 @@ pub fn openai_provider(key: &str, model: &str, kw: Kwargs) -> ProviderResult<Ope
 /// A self-hosted server. Chat completions by default, which carry the
 /// thinking level through the chat template (the Legacy dialect); servers
 /// differ in how far they implement `/responses`. A model opts in with
-/// `responses_api: true` in its settings or `transport: {api_family:
-/// responses}` in its `model_registry.yaml` entry.
+/// `responses_api: true` in its settings (Settings → Models, kept in
+/// `settings.yaml`) or `transport: {api_family: responses}` in its
+/// `model_registry.yaml` entry; the settings win.
 pub fn local_provider(key: &str, model: &str, base_url: &str, kw: Kwargs) -> ProviderResult<OpenAiProvider> {
     let transport = get_model_transport(Some(&format!("local:{model}")));
+    let kw = with_saved_responses_api(kw, saved_responses_api(model));
     let use_responses = local_uses_responses(&kw, transport.as_deref());
     let mut p = OpenAiProvider::new(key, model, base_url, kw, CompletionsDialect::Legacy, true)?;
     p.use_responses = use_responses;
     Ok(p)
+}
+
+/// Whether self-hosted `model` is called over the Responses API, given its
+/// saved choice: the rule `local_provider` follows. Shown as its toggle.
+pub fn local_model_uses_responses(model: &str, saved: Option<bool>) -> bool {
+    let kw = with_saved_responses_api(Kwargs::new(), saved);
+    local_uses_responses(&kw, get_model_transport(Some(&format!("local:{model}"))).as_deref())
+}
+
+fn saved_responses_api(model: &str) -> Option<bool> {
+    appv3_core::runtime_settings::provider_ui("local").model_settings.get(model).and_then(|m| m.responses_api)
+}
+
+/// The model's saved choice, unless the caller already set one.
+fn with_saved_responses_api(mut kw: Kwargs, saved: Option<bool>) -> Kwargs {
+    if let Some(on) = saved {
+        kw.entry("responses_api".to_string()).or_insert(serde_json::json!(on));
+    }
+    kw
 }
 
 fn local_uses_responses(kw: &Kwargs, transport: Option<&str>) -> bool {
@@ -503,6 +524,19 @@ mod tests {
         assert!(local_uses_responses(&high, Some("responses")), "the registry entry opts in");
         assert!(local_uses_responses(&kw(&[("responses_api", json!(true))]), None), "the model's settings opt in");
         assert!(!local_uses_responses(&kw(&[("responses_api", json!(false))]), Some("responses")), "settings win over the registry");
+    }
+
+    #[test]
+    fn a_saved_responses_api_choice_reaches_the_kwargs_unless_the_caller_set_one() {
+        let on = with_saved_responses_api(Kwargs::new(), Some(true));
+        assert_eq!(on.get("responses_api"), Some(&json!(true)));
+        assert!(local_uses_responses(&on, None));
+        let off = with_saved_responses_api(Kwargs::new(), Some(false));
+        assert!(!local_uses_responses(&off, Some("responses")), "a saved off beats the registry");
+        assert!(with_saved_responses_api(Kwargs::new(), None).is_empty());
+        let mut caller = Kwargs::new();
+        caller.insert("responses_api".into(), json!(false));
+        assert_eq!(with_saved_responses_api(caller, Some(true)).get("responses_api"), Some(&json!(false)));
     }
 
     /// The catalogue (`data/provider_catalog.json`) is what Settings offers.

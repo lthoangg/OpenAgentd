@@ -7,7 +7,8 @@ backend uses, so a journey costs nothing and gets the same answer every run.
 | Path                     | Protocol                 | Reached through                         |
 |--------------------------|--------------------------|-----------------------------------------|
 | `/v1/chat/completions`   | OpenAI Chat Completions  | `local:stub` (`LOCALAI_BASE_URL`)       |
-| `/v1/responses`          | OpenAI Responses         | `local:stub-responses` (opts in)        |
+| `/v1/responses`          | OpenAI Responses         | `local:stub-responses` (opts in), or a  |
+|                          |                          | model with Responses API on in Settings |
 | `/v1/messages`           | Anthropic Messages       | `anthropic:stub` (`ANTHROPIC_BASE_URL`) |
 
 Any path prefix works (`/local/v1/chat/completions`). The model list names

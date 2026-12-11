@@ -331,3 +331,39 @@ async fn timers_keep_firing_after_a_background_job_is_interrupted() {
     tokio::time::sleep(Duration::from_millis(300)).await;
     assert_eq!(p.call(&t, "check", &[], Mode::Value).await.unwrap().value, json!(true));
 }
+
+const SLOW_NATIVE: &str = r#"
+import { fs } from "openagentd";
+export function slowRead(path: string) {
+  const text = fs.readText(path);
+  let n = 0;
+  for (let i = 0; i < 300000; i++) n += i;
+  return text + n;
+}
+export function ok() { let n = 0; for (let i = 0; i < 1000; i++) n += i; return n; }
+"#;
+
+/// A native that blocks the plugin's thread also stops its heartbeat: the
+/// time it took must not count as JavaScript that ran without yielding.
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread")]
+async fn a_blocking_native_is_not_counted_as_busy_javascript() {
+    let d = tempfile::tempdir().unwrap();
+    let fifo = d.path().join("pipe");
+    assert!(std::process::Command::new("mkfifo").arg(&fifo).status().unwrap().success());
+    let limits = Limits { busy: Duration::from_millis(400), ..Default::default() };
+    let p = JsPlugin::load_with(&write(d.path(), "slow.ts", SLOW_NATIVE), LoadOptions { limits, ..Default::default() }).unwrap();
+    // Opens the other end after the plugin has waited well past its limit.
+    let writer = {
+        let fifo = fifo.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(limits.busy * 2);
+            std::fs::write(&fifo, "late").unwrap();
+        })
+    };
+    let t = Target::export("");
+    let read = p.call(&t, "slowRead", &[json!(fifo.to_string_lossy())], Mode::Value).await;
+    writer.join().unwrap();
+    assert_eq!(read.unwrap().value, json!("late44999850000"));
+    assert_eq!(p.call(&t, "ok", &[], Mode::Value).await.unwrap().value, json!(499500));
+}

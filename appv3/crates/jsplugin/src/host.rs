@@ -5,9 +5,15 @@ use appv3_plugin_host::{async_call, envelope, sync_call, HostState, NativeError}
 use rquickjs::prelude::Async;
 use rquickjs::{Ctx, Function, Object};
 use serde_json::{json, Value};
+use std::cell::Cell;
 use std::rc::Rc;
+use std::time::Instant;
 
-pub fn install(ctx: &Ctx<'_>, st: Rc<HostState>) -> rquickjs::Result<()> {
+/// `last_tick` is the watchdog's heartbeat (`runtime.rs`). A sync native
+/// blocks the plugin's thread and with it the ticker, so the time it took is
+/// not JavaScript running without yielding: the heartbeat is refreshed when
+/// the native returns.
+pub fn install(ctx: &Ctx<'_>, st: Rc<HostState>, last_tick: Rc<Cell<Instant>>) -> rquickjs::Result<()> {
     let n = Object::new(ctx.clone())?;
     let plugin = st.plugin.clone();
     n.set(
@@ -20,11 +26,14 @@ pub fn install(ctx: &Ctx<'_>, st: Rc<HostState>) -> rquickjs::Result<()> {
         })?,
     )?;
     let s1 = st.clone();
+    let beat = last_tick;
     n.set(
         "sync",
         Function::new(ctx.clone(), move |name: String, arg: String| -> String {
             let arg: Value = serde_json::from_str(&arg).unwrap_or(Value::Null);
-            envelope(sync_call(&s1, &name, arg))
+            let reply = envelope(sync_call(&s1, &name, arg));
+            beat.set(Instant::now());
+            reply
         })?,
     )?;
     // Regex ops take the haystack as a plain JS string: routing it through

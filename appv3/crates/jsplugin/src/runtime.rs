@@ -550,6 +550,7 @@ async fn init(path: &Path, label: &str, policy: Option<Policy>, busy: Duration, 
     let rt = AsyncRuntime::new().map_err(|e| e.to_string())?;
     rt.set_memory_limit(MEMORY_LIMIT).await;
     rt.set_max_stack_size(JS_STACK).await;
+    let tick = last_tick.clone();
     rt.set_interrupt_handler(Some(Box::new(move || {
         if last_tick.get().elapsed() <= busy {
             return false;
@@ -577,7 +578,7 @@ async fn init(path: &Path, label: &str, policy: Option<Policy>, busy: Duration, 
     let describe = ctx
         .async_with(async |ctx| {
             let r: rquickjs::Result<String> = async {
-                host::install(&ctx, st)?;
+                host::install(&ctx, st, tick)?;
                 ctx.eval::<(), _>(PRELUDE)?;
                 let ns: Object = Module::import(&ctx, spec)?.into_future::<Object>().await?;
                 ctx.globals().set("__oad_ns", ns)?;

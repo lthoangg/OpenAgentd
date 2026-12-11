@@ -14,6 +14,12 @@ rust-version = "1.85"
 [package.metadata.cargo-machete]
 ignored = ["time", "keyring"]
 
+# The Android plugin is a member only so Dependabot can update this lockfile
+# (see its Cargo.toml); builds and checks here cover this package alone.
+[workspace]
+members = [".", "../android-plugin"]
+default-members = ["."]
+
 [lib]
 name = "openagentd_mobile_lib"
 # staticlib: iOS links it into the Xcode app. cdylib: Android loads it as

@@ -9,6 +9,11 @@ repository = "https://github.com/lthoangg/openagentd"
 edition = "2021"
 rust-version = "1.77.2"
 publish = false
+# A member of the mobile shell's workspace, with its build script named, so
+# Dependabot treats it as a manifest and writes a stand-in build.rs for it:
+# it fetches only manifests, and `links` without a build script fails to parse.
+workspace = "../src-tauri"
+build = "build.rs"
 # Required by tauri-plugin: tauri-build reads DEP_<links>_ANDROID_LIBRARY_PATH
 # to add the Kotlin library under `android/` to the generated Gradle project.
 links = "tauri-plugin-openagentd-android"

@@ -15,6 +15,10 @@ on:
     types: [completed]
   workflow_dispatch:
 
+# Both jobs only read releases; the tap is pushed with its own token.
+permissions:
+  contents: read
+
 env:
   # Opt JS actions into Node.js 24 ahead of the June 2026 forced switch.
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true

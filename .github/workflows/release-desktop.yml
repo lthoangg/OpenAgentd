@@ -80,8 +80,10 @@ jobs:
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "tag=v${VERSION}" >> "$GITHUB_OUTPUT"
       - id: matrix
+        env:
+          PLATFORM: ${{ github.event.inputs.platform }}
         run: |
-          case "${{ github.event.inputs.platform }}" in
+          case "$PLATFORM" in
             all)
               MATRIX='{"include":[{"platform":"macos","arch":"aarch64","runner":"macos-26","rust_target":"aarch64-apple-darwin","tauri_args":"--target aarch64-apple-darwin --verbose"},{"platform":"windows","arch":"x86_64","runner":"windows-2025","rust_target":"x86_64-pc-windows-msvc","tauri_args":"--bundles msi --verbose"},{"platform":"linux","arch":"x86_64","runner":"ubuntu-22.04","rust_target":"x86_64-unknown-linux-gnu","tauri_args":"--bundles deb --verbose"}]}'
               ;;
@@ -95,7 +97,7 @@ jobs:
               MATRIX='{"include":[{"platform":"linux","arch":"x86_64","runner":"ubuntu-22.04","rust_target":"x86_64-unknown-linux-gnu","tauri_args":"--bundles deb --verbose"}]}'
               ;;
             *)
-              echo "Unknown platform: ${{ github.event.inputs.platform }}" >&2
+              echo "Unknown platform: $PLATFORM" >&2
               exit 1
               ;;
           esac
@@ -624,10 +626,12 @@ jobs:
           ls -la _release
 
       - name: Generate latest.json (Tauri updater manifest)
+        env:
+          CHANNEL: ${{ github.event.inputs.channel }}
         run: |
           python3 scripts/make_updater_manifest.py \
             --version "${{ needs.prepare.outputs.version }}" \
-            --channel "${{ github.event.inputs.channel }}" \
+            --channel "$CHANNEL" \
             --tag "${{ needs.prepare.outputs.tag }}" \
             --artefact-dir _release \
             --out _release/latest.json \

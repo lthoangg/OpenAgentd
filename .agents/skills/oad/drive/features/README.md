@@ -45,6 +45,7 @@ view; find code paths in the source when you need them.
 | [Phone navigation](phone-nav.md) | `phone-nav` | Chats titled by the computer with Settings and ✎ top right, no toolbar, Automations and Usage at the list's end; ‹ Chats from a chat |
 | [Phone chat](phone-chat.md) | `phone-chat` | One canvas button, one sheet for model and thinking, plan comments sent from the plan |
 | [Reply actions](reply-actions.md) | `reply-actions` | A held reply opens Copy, Select text, Retry and Details; a sheet a finger opens leaves no focus ring |
+| [Getting started](getting-started.md) | `getting-started` | With no default model the setup card connects the local model and the You're set card follows, with its tips and Done; the palette's Getting started brings it back |
 | [Keyboard shortcuts sheet](keyboard-sheet.md) | `keyboard-sheet` | ⌘/ grouped App, Chat, Canvas, Moving around, Terminal; ⌘J under Moving around |
 | [Seen on a screen](notify-seen.md) | `notify-seen`, `read-elsewhere` | A session on screen is reported seen when it opens and when its turn's notification arrives; a read on another device clears the Done mark everywhere |
 | [Session activity](session-activity.md) | `session-activity` | A session that waits on a background command after its final answer keeps its spinner, and is Done only after the command's report turn |

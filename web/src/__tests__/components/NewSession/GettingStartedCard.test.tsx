@@ -27,7 +27,7 @@ mock.module('@/components/settings/ModelCombobox', () => ({
 }))
 
 const { GettingStartedCard } = await import('@/components/NewSession/GettingStartedCard')
-const { useGettingStartedStore } = await import('@/components/NewSession/getting-started')
+const { useGettingStartedStore } = await import('@/stores/useGettingStartedStore')
 
 const realMatchMedia = window.matchMedia
 

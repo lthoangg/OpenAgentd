@@ -60,6 +60,7 @@ pub const MENU_REVEAL_BACKEND_LOG: &str = "reveal_backend_log";
 pub const MENU_EXPORT_DIAGNOSTICS: &str = "export_diagnostics";
 pub const MENU_HELP_WEBSITE: &str = "help_website";
 pub const MENU_HELP_SHORTCUTS: &str = "keyboard_shortcuts";
+pub const MENU_HELP_GETTING_STARTED: &str = "getting_started";
 pub const MENU_HELP_GITHUB: &str = "help_github";
 pub const MENU_HELP_RELEASE_NOTES: &str = "help_release_notes";
 pub const MENU_HELP_REPORT_ISSUE: &str = "help_report_issue";
@@ -294,6 +295,13 @@ pub fn install_desktop_menus(app: &tauri::App) -> Result<()> {
         true,
         Some("CmdOrCtrl+/"),
     )?;
+    let help_getting_started = MenuItem::with_id(
+        app,
+        MENU_HELP_GETTING_STARTED,
+        "Getting Started",
+        true,
+        None::<&str>,
+    )?;
     let help_website =
         MenuItem::with_id(app, MENU_HELP_WEBSITE, "OpenAgentd Website", true, None::<&str>)?;
     let help_github =
@@ -406,6 +414,7 @@ pub fn install_desktop_menus(app: &tauri::App) -> Result<()> {
     let window_menu = window_menu.build()?;
     // Help is recognised by its title on macOS, which adds the search field.
     let help_menu = SubmenuBuilder::new(app, "Help")
+        .item(&help_getting_started)
         .item(&help_shortcuts)
         .separator()
         .item(&help_website)
@@ -737,6 +746,7 @@ pub fn handle_desktop_menu(app: &AppHandle, id: &str) {
         MENU_QUICK_OPEN => emit_frontend_command(app, "quick_open"),
         MENU_COMMAND_PALETTE => emit_frontend_command(app, "command_palette"),
         MENU_HELP_SHORTCUTS => emit_frontend_command(app, "keyboard_shortcuts"),
+        MENU_HELP_GETTING_STARTED => emit_frontend_command(app, "getting_started"),
         MENU_SWITCH_WORKSPACE => emit_frontend_command(app, "switch_workspace"),
         MENU_WORKSPACE_SESSIONS => emit_frontend_command(app, "workspace_sessions"),
         MENU_NEW_TAB => emit_frontend_command(app, "new_tab"),
@@ -1195,7 +1205,7 @@ mod tests {
     use super::{
         external_usage_access_key, macos_tray_icon, MENU_MAXIMIZE_REVIEW_PANEL,
         MENU_NEW_SESSION, MENU_NEW_WINDOW, MENU_OPEN_WORKSPACE, MENU_RESET_LAYOUT,
-        MENU_REVIEW_PANEL, MENU_TERMINAL, MENU_HELP_SHORTCUTS,
+        MENU_REVIEW_PANEL, MENU_TERMINAL, MENU_HELP_SHORTCUTS, MENU_HELP_GETTING_STARTED,
         MENU_TOGGLE_SIDEBAR, TRAY_STATUS_FAILED, tray_status_shows,
     };
 
@@ -1225,6 +1235,7 @@ mod tests {
         assert_eq!(MENU_MAXIMIZE_REVIEW_PANEL, "maximize_review_panel");
         assert_eq!(MENU_RESET_LAYOUT, "reset_layout");
         assert_eq!(MENU_HELP_SHORTCUTS, "keyboard_shortcuts");
+        assert_eq!(MENU_HELP_GETTING_STARTED, "getting_started");
     }
 
     #[test]

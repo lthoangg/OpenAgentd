@@ -19,7 +19,7 @@ import { APP_SHORTCUTS, shortcutLabel } from '@/lib/app-shortcuts'
 import { hasFinePointer } from '@/lib/pointer'
 import { useToastStore } from '@/stores/useToastStore'
 import { failureToast } from '@/lib/failure-toast'
-import { useGettingStartedStore } from './getting-started'
+import { useGettingStartedStore } from '@/stores/useGettingStartedStore'
 
 interface Tip {
   /** The key or word that leads the row; none on a touch screen. */

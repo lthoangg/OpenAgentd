@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ProviderInfo } from '@/api/client'
 import { ModelSetupCard } from '@/components/NewSession/ModelSetupCard'
-import { useGettingStartedStore } from '@/components/NewSession/getting-started'
+import { useGettingStartedStore } from '@/stores/useGettingStartedStore'
 import { queryKeys } from '@/queries/keys'
 import { useToastStore } from '@/stores/useToastStore'
 

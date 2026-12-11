@@ -25,6 +25,7 @@ import { useAgentCommands } from "@/components/AgentChatView/useAgentCommands"
 import { useSettingsStore } from "@/stores/useSettingsStore"
 import { useUIStore } from "@/stores/useUIStore"
 import { useDisplayPrefsStore } from "@/stores/useDisplayPrefsStore"
+import { useGettingStartedStore } from "@/stores/useGettingStartedStore"
 import { THEME_STORAGE_KEY } from "@/lib/theme"
 import type { Command } from "@/components/CommandPalette"
 
@@ -75,6 +76,19 @@ describe("useAgentCommands — shortcut labels", () => {
     expect(byId(result.current, "scheduled-tasks").description).toBe("Create, pause and run automations")
     expect(byId(result.current, "open-preview").description).toBe("Show a website, local dev server or HTML file in the canvas")
     expect(byId(result.current, "go-settings").description).toBe("Models, appearance, tools and more")
+  })
+
+  it("lists Getting started: it offers the tips card, then starts a new session to show it", () => {
+    const handleNewSession = mock(() => {})
+    useGettingStartedStore.setState({ offered: false })
+    const { result } = renderHook(() => useAgentCommands(makeArgs({ handleNewSession })))
+    const cmd = byId(result.current, "getting-started")
+    expect(cmd.label).toBe("Getting started")
+    expect(cmd.keywords).toContain("tips")
+    cmd.action()
+    expect(useGettingStartedStore.getState().offered).toBe(true)
+    expect(handleNewSession).toHaveBeenCalledTimes(1)
+    useGettingStartedStore.setState({ offered: false })
   })
 
   it("lists Maximize the canvas only when a dock handler is provided", () => {

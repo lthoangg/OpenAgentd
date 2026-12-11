@@ -35,7 +35,7 @@ import { useToastStore } from '@/stores/useToastStore'
 import { cn } from '@/lib/utils'
 import { inlineFailure } from '@/lib/inline-failure'
 import { CHECKING, modelSetupMachine, pendingOf, SETUP_IDLE, setupError, type ModelSetupEvent } from './model-setup-state'
-import { useGettingStartedStore } from './getting-started'
+import { useGettingStartedStore } from '@/stores/useGettingStartedStore'
 
 // Opened only to sign in with a subscription.
 const OAuthLoginDialog = lazySurface(

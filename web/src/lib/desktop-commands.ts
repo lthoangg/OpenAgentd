@@ -10,6 +10,7 @@ import { useEffect } from 'react'
 import { useRouter, type AnyRouter } from '@tanstack/react-router'
 import type { InfiniteData } from '@tanstack/react-query'
 import { useUIStore } from '@/stores/useUIStore'
+import { useGettingStartedStore } from '@/stores/useGettingStartedStore'
 import { useSettingsStore } from '@/stores/useSettingsStore'
 import { useDisplayPrefsStore, type TextSize } from '@/stores/useDisplayPrefsStore'
 import { getPlatform } from '@/hooks/use-platform'
@@ -134,6 +135,11 @@ function runDesktopCommand(command: unknown, router: AnyRouter): void {
       break
     case 'command_palette':
       dispatchAppShortcut(APP_SHORTCUTS.commandPalette, getPlatform().os)
+      break
+    case 'getting_started':
+      // The card shows on the new session the shortcut starts.
+      useGettingStartedStore.getState().offer()
+      dispatchAppShortcut(APP_SHORTCUTS.newSession, getPlatform().os)
       break
     case 'keyboard_shortcuts':
       dispatchAppShortcut(APP_SHORTCUTS.shortcutsHelp, getPlatform().os)

@@ -1,0 +1,27 @@
+# Getting started
+
+What a newcomer sees after connecting a model, and how to see it again.
+
+## Sub-features
+
+- With no usable model the new session shows the model setup card; using a
+  detected model replaces it with a **You're set** card: tips for search, `@`,
+  `/` and plans, the optional **Model for read-only agents**, and Done.
+- Done closes it for good. **Getting started** (palette, and Help in the
+  desktop app) offers it again on a new session.
+- On a touch screen the tips name no keys and point at the + menu.
+
+## How to get to it (user POV)
+
+- **First run:** connect a model on the new session.
+- **Desktop:** ⌘K, "Getting started"; in the desktop app, Help → Getting
+  Started. A phone has no palette key, so only first run shows it there.
+
+## Driving it with Playwright
+
+- The journey clears the default model through the settings API, uses the
+  stub as the detected local model, then puts `local:stub` back.
+
+## Gotchas
+
+- None yet.

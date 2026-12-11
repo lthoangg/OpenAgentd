@@ -14,6 +14,7 @@ import { APP_EVENTS } from '@/lib/app-events'
 import { queryClient } from '@/lib/query-client'
 import { queryKeys } from '@/queries/keys'
 import { useUIStore } from '@/stores/useUIStore'
+import { useGettingStartedStore } from '@/stores/useGettingStartedStore'
 import { isOverlayOpen } from '@/stores/overlay-state'
 import { useSettingsStore } from '@/stores/useSettingsStore'
 import { useDisplayPrefsStore } from '@/stores/useDisplayPrefsStore'
@@ -280,6 +281,25 @@ describe('useDesktopCommands', () => {
       expect(events[0].shiftKey).toBe(false)
     } finally {
       window.removeEventListener('keydown', onKeyDown)
+    }
+  })
+
+  it('offers the getting started card and starts a new session for Help, Getting Started', async () => {
+    const events: KeyboardEvent[] = []
+    const onKeyDown = (event: KeyboardEvent) => events.push(event)
+    window.addEventListener('keydown', onKeyDown)
+    useGettingStartedStore.setState({ offered: false })
+    try {
+      await renderBridge()
+
+      listener?.({ payload: 'getting_started' })
+
+      expect(useGettingStartedStore.getState().offered).toBe(true)
+      expect(events).toHaveLength(1)
+      expect(events[0].key).toBe('n')
+    } finally {
+      window.removeEventListener('keydown', onKeyDown)
+      useGettingStartedStore.setState({ offered: false })
     }
   })
 

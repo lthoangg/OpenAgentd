@@ -19,6 +19,7 @@ import type { Command } from '../CommandPalette'
 import { useSettingsStore } from '@/stores/useSettingsStore'
 import { openTelemetry } from '@/stores/useTelemetryStore'
 import { useUIStore } from '@/stores/useUIStore'
+import { useGettingStartedStore } from '@/stores/useGettingStartedStore'
 import { usePlatform } from '@/hooks/use-platform'
 import { useThemePreference } from '@/hooks/useThemePreference'
 import { TEXT_SIZES, useDisplayPrefsStore } from '@/stores/useDisplayPrefsStore'
@@ -175,6 +176,8 @@ export function useAgentCommands({
     // Remote control's two pages: each opens the page and starts nothing.
     { id: 'go-local-servers', group: 'Navigation', label: 'Open Local servers', description: 'This computer, the ones added by address, and your network', keywords: 'devices remote control computers switch computer server address local network lan qr scan', action: () => openSettings('local_servers') },
     { id: 'go-account-devices', group: 'Navigation', label: 'Open Account devices', description: "Your account's computers and phones", keywords: 'devices remote control connect your phone pair qr account mobile iphone scan sign in add a device', action: () => openSettings('account_devices') },
+    // The first-run tips, on a new session: offered, then the new session shows them.
+    { id: 'getting-started', group: 'Navigation', label: 'Getting started', description: 'A few tips for a new session', keywords: 'help tour tips start welcome intro learn', action: () => { useGettingStartedStore.getState().offer(); handleNewSession() } },
     { id: 'keyboard-shortcuts', group: 'Navigation', label: 'Keyboard shortcuts', description: 'Every shortcut, by where it works', keywords: 'keys hotkeys keybindings', shortcut: shortcutLabel(KEYS.shortcutsHelp, os), action: () => useUIStore.getState().toggleShortcutsHelp() },
     {
       // Theme and text size on one page (they were two commands).

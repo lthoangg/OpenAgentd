@@ -11,9 +11,13 @@ Every key, by where it works, opened with ⌘/ (Ctrl+/) or from the palette.
 - Off a phone a search field filters by name, key or area. An iPad or a
   phone with a keyboard sees no "(desktop app)" marks: the keys work there.
 
+- A new session on a desktop names ⌘K, /, @ and ⌘/ in a muted line under the
+  composer, for its first five uses; opening ⌘/ or the palette ends it. A
+  phone (any touch screen) never shows it.
+
 ## How to get to it (user POV)
 
-- **Desktop / iPad:** ⌘/ or Ctrl+/; the palette's "Keyboard Shortcuts".
+- **Desktop / iPad:** ⌘/ or Ctrl+/; the palette's "Keyboard Shortcuts"; in the desktop app, Help → Keyboard Shortcuts.
 - **Phone with a keyboard:** ⌘/.
 
 ## Driving it with Playwright

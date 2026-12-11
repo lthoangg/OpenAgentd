@@ -209,7 +209,10 @@ workspaces (the only `shadow-depth` here), and "on" the computer in muted
 text; then, on desktop, the full composer inline in a column up to 768px,
 sitting a little above the optical middle. A folder list that fails to load
 says so with Retry, and the picker still opens. Phones keep the composer docked at the bottom and never
-collapse it. No starter prompts: the composer is the call to action. The
+collapse it. No starter prompts: the composer is the call to action. On desktop a
+muted `KeyHints` line under it names ⌘K, /, @ and ⌘/ for the first five
+new sessions of a device (`NewSession/KeyHintsLine`); opening the palette
+or the shortcuts sheet ends it, and touch screens never show it. The
 first message hands off to the chat in one motion: the composer box glides
 to its docked slot (`slow`, a translate and a width tween, never a scale),
 the hero fades out (`fast`) and the transcript fades in (`base`).

@@ -7,7 +7,7 @@ import { mkdirSync } from "node:fs"
 
 const SHOTS = process.env.STAGE_SHOTS
 
-export default async function keyboardSheet({ page, expect, step, open, phone }) {
+export default async function keyboardSheet({ page, expect, step, open, phone, newSessionInDemo }) {
   const width = phone ? 390 : 1440
   if (phone) await page.setViewportSize({ width: 390, height: 844 })
   const shot = async (name) => {
@@ -20,6 +20,13 @@ export default async function keyboardSheet({ page, expect, step, open, phone })
     }
     await page.emulateMedia({ colorScheme: null })
   }
+
+  await step("a new session names the keys under the composer on a desktop, and nothing on a phone", async () => {
+    await newSessionInDemo()
+    const line = page.getByText("all shortcuts")
+    if (phone) await expect(line).toHaveCount(0)
+    else await expect(line).toBeVisible()
+  })
 
   await step("⌘/ opens the sheet, grouped by the Stage's areas", async () => {
     await open("/")
@@ -58,5 +65,12 @@ export default async function keyboardSheet({ page, expect, step, open, phone })
     }
     await page.keyboard.press("Escape")
     await expect(sheet).toHaveCount(0)
+  })
+
+  await step("once the sheet has been opened, a new session no longer names the keys", async () => {
+    if (phone) return
+    await newSessionInDemo()
+    await expect(page.getByRole("textbox", { name: "Message input" })).toBeVisible()
+    await expect(page.getByText("all shortcuts")).toHaveCount(0)
   })
 }

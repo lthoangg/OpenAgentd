@@ -25,6 +25,10 @@
  * ``diffLayout``: a diff tab's layout on desktop, ``unified`` or ``split``
  * (side by side, which falls back to unified in a narrow panel).
  *
+ * ``keyHintViews``: how many new-session screens showed the line of keys
+ * under the composer (``NewSession/KeyHintsLine``); it stops at
+ * ``KEY_HINT_VIEWS``, and ``endKeyHints`` ends it early.
+ *
  * Only known keys are read: a terminal text size older builds stored is
  * dropped, and the terminal follows Text size.
  */
@@ -46,6 +50,8 @@ const EXISTING_INSTALL_TRANSCRIPT_STYLE: TranscriptStyle = 'detailed'
 const DEFAULT_TEXT_SIZE: TextSize = 'default'
 const DEFAULT_PREVIEW_OPEN: PreviewOpen = 'panel'
 const DEFAULT_DIFF_LAYOUT: DiffLayout = 'unified'
+/** New-session screens that show the line of keys before it stops. */
+export const KEY_HINT_VIEWS = 5
 
 export const TRANSCRIPT_STYLES: readonly { value: TranscriptStyle; label: string }[] = [
   { value: 'reader', label: 'Simple' },
@@ -95,6 +101,11 @@ interface DisplayPrefsState {
   setPreviewOpen: (where: PreviewOpen) => void
   diffLayout: DiffLayout
   setDiffLayout: (layout: DiffLayout) => void
+  keyHintViews: number
+  /** A new-session screen showed the line of keys. */
+  countKeyHintView: () => void
+  /** The user found the keys on their own (the palette or the shortcuts sheet): stop showing the line. */
+  endKeyHints: () => void
 }
 
 function isTranscriptStyle(value: unknown): value is TranscriptStyle {
@@ -135,16 +146,19 @@ export const useDisplayPrefsStore = create<DisplayPrefsState>()(
       setPreviewOpen: (where) => set({ previewOpen: where }),
       diffLayout: DEFAULT_DIFF_LAYOUT,
       setDiffLayout: (layout) => set({ diffLayout: layout }),
+      keyHintViews: 0,
+      countKeyHintView: () => set({ keyHintViews: Math.min(get().keyHintViews + 1, KEY_HINT_VIEWS) }),
+      endKeyHints: () => set({ keyHintViews: KEY_HINT_VIEWS }),
     }),
     {
       name: DISPLAY_PREFS_STORAGE_KEY,
       storage: createJSONStorage(() => localStorage),
-      partialize: ({ transcriptStyle, detailSeeded, textSize, previewOpen, diffLayout }) => ({ transcriptStyle, detailSeeded, textSize, previewOpen, diffLayout }),
+      partialize: ({ transcriptStyle, detailSeeded, textSize, previewOpen, diffLayout, keyHintViews }) => ({ transcriptStyle, detailSeeded, textSize, previewOpen, diffLayout, keyHintViews }),
       // Stored without a schema: an unknown value from another build reads
       // as the default rather than as a transcript that renders nothing.
       // Only known keys are kept, which drops v3.18.0's `newSessionComposer`.
       merge: (persisted, current) => {
-        const stored = persisted as { transcriptStyle?: unknown; detailSeeded?: unknown; textSize?: unknown; previewOpen?: unknown; diffLayout?: unknown } | undefined
+        const stored = persisted as { transcriptStyle?: unknown; detailSeeded?: unknown; textSize?: unknown; previewOpen?: unknown; diffLayout?: unknown; keyHintViews?: unknown } | undefined
         const style = stored?.transcriptStyle
         const size = stored?.textSize
         // Nothing stored: a new install, or one that never changed a display
@@ -161,6 +175,7 @@ export const useDisplayPrefsStore = create<DisplayPrefsState>()(
           textSize: isTextSize(size) ? size : DEFAULT_TEXT_SIZE,
           previewOpen: isPreviewOpen(stored?.previewOpen) ? stored.previewOpen : DEFAULT_PREVIEW_OPEN,
           diffLayout: isDiffLayout(stored?.diffLayout) ? stored.diffLayout : DEFAULT_DIFF_LAYOUT,
+          keyHintViews: typeof stored?.keyHintViews === 'number' && stored.keyHintViews >= 0 ? Math.min(Math.floor(stored.keyHintViews), KEY_HINT_VIEWS) : 0,
         }
       },
     },

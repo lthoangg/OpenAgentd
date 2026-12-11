@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'bun:test'
 
-import { DISPLAY_PREFS_STORAGE_KEY, TRANSCRIPT_STYLES, useDisplayPrefsStore } from '@/stores/useDisplayPrefsStore'
+import { DISPLAY_PREFS_STORAGE_KEY, KEY_HINT_VIEWS, TRANSCRIPT_STYLES, useDisplayPrefsStore } from '@/stores/useDisplayPrefsStore'
 
 afterEach(() => {
   useDisplayPrefsStore.setState({ transcriptStyle: 'detailed', detailSeeded: true })
@@ -39,7 +39,7 @@ describe('useDisplayPrefsStore — Detail on a new install and on one that exist
   it('never overrides a stored pick, whichever it is', async () => {
     for (const style of ['detailed', 'reader'] as const) {
       // What every earlier version wrote: no seeded flag.
-      expect((await launch({ transcriptStyle: style, textSize: 'default', previewOpen: 'panel', diffLayout: 'unified' })).detailSeeded).toBe(true)
+      expect((await launch({ transcriptStyle: style, textSize: 'default', previewOpen: 'panel', diffLayout: 'unified', keyHintViews: 0 })).detailSeeded).toBe(true)
       useDisplayPrefsStore.getState().seedDetail(style === 'reader')
       expect(useDisplayPrefsStore.getState().transcriptStyle).toBe(style)
     }
@@ -69,7 +69,7 @@ describe('useDisplayPrefsStore — transcript style', () => {
     useDisplayPrefsStore.getState().setTranscriptStyle('reader')
 
     expect(useDisplayPrefsStore.getState().transcriptStyle).toBe('reader')
-    expect(JSON.parse(localStorage.getItem(DISPLAY_PREFS_STORAGE_KEY) ?? '{}').state).toEqual({ transcriptStyle: 'reader', detailSeeded: true, textSize: 'default', previewOpen: 'panel', diffLayout: 'unified' })
+    expect(JSON.parse(localStorage.getItem(DISPLAY_PREFS_STORAGE_KEY) ?? '{}').state).toEqual({ transcriptStyle: 'reader', detailSeeded: true, textSize: 'default', previewOpen: 'panel', diffLayout: 'unified', keyHintViews: 0 })
   })
 
   it('reads a stored style it does not know as Full, what that install showed', async () => {
@@ -91,7 +91,7 @@ describe('useDisplayPrefsStore — removed new session composer setting', () => 
     expect(useDisplayPrefsStore.getState().transcriptStyle).toBe('reader')
 
     useDisplayPrefsStore.getState().setTranscriptStyle('detailed')
-    expect(JSON.parse(localStorage.getItem(DISPLAY_PREFS_STORAGE_KEY) ?? '{}').state).toEqual({ transcriptStyle: 'detailed', detailSeeded: true, textSize: 'default', previewOpen: 'panel', diffLayout: 'unified' })
+    expect(JSON.parse(localStorage.getItem(DISPLAY_PREFS_STORAGE_KEY) ?? '{}').state).toEqual({ transcriptStyle: 'detailed', detailSeeded: true, textSize: 'default', previewOpen: 'panel', diffLayout: 'unified', keyHintViews: 0 })
   })
 })
 
@@ -108,7 +108,7 @@ describe('useDisplayPrefsStore — where previews open', () => {
 })
 
 describe('useDisplayPrefsStore — diff layout', () => {
-  afterEach(() => { useDisplayPrefsStore.setState({ diffLayout: 'unified' }) })
+  afterEach(() => { useDisplayPrefsStore.setState({ diffLayout: 'unified', keyHintViews: 0 }) })
 
   it('starts unified, remembers side by side, and reads an unknown value as unified', async () => {
     expect(useDisplayPrefsStore.getState().diffLayout).toBe('unified')
@@ -118,5 +118,26 @@ describe('useDisplayPrefsStore — diff layout', () => {
     localStorage.setItem(DISPLAY_PREFS_STORAGE_KEY, JSON.stringify({ state: { diffLayout: 'columns' }, version: 0 }))
     await useDisplayPrefsStore.persist.rehydrate()
     expect(useDisplayPrefsStore.getState().diffLayout).toBe('unified')
+  })
+})
+
+describe('useDisplayPrefsStore — key hint views', () => {
+  afterEach(() => { useDisplayPrefsStore.setState({ keyHintViews: 0 }) })
+
+  it('counts views up to the limit, can be ended early, and is remembered', async () => {
+    expect(useDisplayPrefsStore.getState().keyHintViews).toBe(0)
+    for (let i = 0; i < KEY_HINT_VIEWS + 2; i++) useDisplayPrefsStore.getState().countKeyHintView()
+    expect(useDisplayPrefsStore.getState().keyHintViews).toBe(KEY_HINT_VIEWS)
+
+    useDisplayPrefsStore.setState({ keyHintViews: 0 })
+    useDisplayPrefsStore.getState().endKeyHints()
+    expect(JSON.parse(localStorage.getItem(DISPLAY_PREFS_STORAGE_KEY) ?? '{}').state.keyHintViews).toBe(KEY_HINT_VIEWS)
+  })
+
+  it('reads a stored count it cannot use as zero, and one above the limit as the limit', async () => {
+    expect((await launch({ keyHintViews: 'many' })).keyHintViews).toBe(0)
+    expect((await launch({ keyHintViews: -3 })).keyHintViews).toBe(0)
+    expect((await launch({ keyHintViews: 99 })).keyHintViews).toBe(KEY_HINT_VIEWS)
+    expect((await launch({ keyHintViews: 2 })).keyHintViews).toBe(2)
   })
 })

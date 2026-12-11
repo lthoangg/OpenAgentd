@@ -25,6 +25,7 @@ import { useComputerName } from '@/hooks/use-computer-name'
 import { useReducedMotion } from '@/hooks/useReducedMotion'
 import { LoadError } from '@/components/ui/load-error'
 import { WorkspacePicker } from './WorkspacePicker'
+import { KeyHintsLine } from './KeyHintsLine'
 import { computerMidSentence } from '@/lib/app-backend'
 
 const NO_REPOSITORIES: CodingWorkspaceTreeRepository[] = []
@@ -128,6 +129,7 @@ export function NewSessionScreen({
           {treeError}
           {setup && <div className="w-full">{setup}</div>}
           {composer && <div className="w-full">{composer}</div>}
+          {composer && !setup && !leaving && !isMobile && <KeyHintsLine />}
           {leaving && composerPlaceholderHeight !== undefined && (
             <div data-composer-placeholder aria-hidden="true" className="w-full" style={{ height: composerPlaceholderHeight }} />
           )}

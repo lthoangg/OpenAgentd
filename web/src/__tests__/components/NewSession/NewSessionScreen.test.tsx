@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { CodingWorkspaceTreeResponse, SessionResponse } from '@/api/types'
 import { queryKeys } from '@/queries/keys'
+import { useDisplayPrefsStore } from '@/stores/useDisplayPrefsStore'
 
 const navigate = mock((..._args: unknown[]) => {})
 mock.module('@tanstack/react-router', () => ({ useNavigate: () => navigate }))
@@ -83,6 +84,7 @@ function renderScreen({
 }
 
 beforeEach(() => {
+  useDisplayPrefsStore.setState({ keyHintViews: 0 })
   globalThis.fetch = mock(() => new Promise<Response>(() => {})) as unknown as typeof fetch
 })
 
@@ -93,6 +95,18 @@ afterEach(() => {
 })
 
 describe('NewSessionScreen', () => {
+  it('names the keys for search, commands, files and shortcuts under the composer on desktop', () => {
+    renderScreen()
+    expect(screen.getByText('all shortcuts')).toBeTruthy()
+  })
+
+  it('names no keys on a phone or while the screen is handing off to the chat', () => {
+    renderScreen({ isMobile: true, phone: true })
+    cleanup()
+    renderScreen({ leaving: true })
+    expect(screen.queryByText('all shortcuts')).toBeNull()
+  })
+
   it('is just the composer under "<project> on <computer>": no heading, no Continue', () => {
     renderScreen({ here: [session('s1', 'Earlier work', REPO)], everywhere: [session('s1', 'Earlier work', REPO)] })
     expect(screen.queryByRole('heading', { level: 1 })).toBeNull()

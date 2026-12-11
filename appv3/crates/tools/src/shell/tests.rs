@@ -260,3 +260,12 @@ fn timeout_hint_points_a_recursive_grep_or_find_to_rg() {
         assert!(!timeout_hint(120, other).contains("rg "), "{other}");
     }
 }
+
+#[test]
+fn a_tilde_names_the_home_folder_only_alone_or_before_a_slash() {
+    assert_eq!(expand_home("~", "/home/me"), "/home/me");
+    assert_eq!(expand_home("~/work", "/home/me"), "/home/me/work");
+    // Another user's folder is not ours with the name glued on.
+    assert_eq!(expand_home("~root/work", "/home/me"), "~root/work");
+    assert_eq!(expand_home("relative/~x", "/home/me"), "relative/~x");
+}

@@ -539,8 +539,7 @@ impl Tool for ShellTool {
             None => ctx.paths.workspace_root.clone(),
             Some(w) => {
                 let home = appv3_core::home::home_dir_opt().map(|h| h.to_string_lossy().into_owned()).unwrap_or_default();
-                let expanded = if let Some(rest) = w.strip_prefix("~") { format!("{home}{rest}") } else { w.clone() };
-                ctx.paths.resolve_input(&expanded)?
+                ctx.paths.resolve_input(&expand_home(w, &home))?
             }
         };
         let shell_bin = acceptable();
@@ -747,6 +746,15 @@ impl Tool for ShellTool {
             );
         }
         Ok(ToolOutput::Text(result))
+    }
+}
+
+/// `~` and `~/rest` name the home folder; `~name` is another user's and is
+/// left for `resolve_input` to refuse.
+fn expand_home(path: &str, home: &str) -> String {
+    match path.strip_prefix('~') {
+        Some(rest) if rest.is_empty() || rest.starts_with('/') || rest.starts_with(std::path::MAIN_SEPARATOR) => format!("{home}{rest}"),
+        _ => path.to_string(),
     }
 }
 

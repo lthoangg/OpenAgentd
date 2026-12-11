@@ -70,28 +70,70 @@ fn is_executable(p: &Path) -> bool {
     p.extension().is_some_and(|e| e.eq_ignore_ascii_case("exe"))
 }
 
-/// Swap each file into `dir` by rename. On Windows a running `.exe` cannot
-/// be replaced, but it can be renamed aside to `<name>.old` first.
+/// Swap each file into `dir` by rename, all or none. On Windows a running
+/// `.exe` cannot be replaced, but it can be renamed aside to `<name>.old`
+/// (left for [`cleanup_old`]); elsewhere the old file is kept only until the
+/// swap has succeeded.
 pub fn install_into(dir: &Path, files: &[PathBuf]) -> Result<()> {
+    swap(dir, files, cfg!(windows), &|from, to| std::fs::rename(from, to))
+}
+
+/// [`install_into`] with the rename it uses as a parameter, and whether the
+/// old copies stay (`keep_old`).
+fn swap(dir: &Path, files: &[PathBuf], keep_old: bool, rename: &dyn Fn(&Path, &Path) -> std::io::Result<()>) -> Result<()> {
+    // Everything new is written beside its target first: a file that cannot
+    // be, changes nothing.
+    let mut staged: Vec<(PathBuf, PathBuf, PathBuf)> = vec![];
+    let unstage = |staged: &[(PathBuf, PathBuf, PathBuf)]| staged.iter().for_each(|(tmp, _, _)| drop(std::fs::remove_file(tmp)));
     for src in files {
         let name = src.file_name().ok_or_else(|| anyhow!("bad file name"))?;
         let dest = dir.join(name);
         let tmp = dir.join(format!(".{}.new.{}", name.to_string_lossy(), std::process::id()));
-        std::fs::copy(src, &tmp).with_context(|| format!("write {} (is the directory writable? reinstall with the installer to change it)", tmp.display()))?;
+        let old = dir.join(format!("{}.old", name.to_string_lossy()));
+        let written = std::fs::copy(src, &tmp).with_context(|| format!("write {} (is the directory writable? reinstall with the installer to change it)", tmp.display()));
+        if let Err(e) = written {
+            unstage(&staged);
+            return Err(e);
+        }
+        staged.push((tmp.clone(), dest, old));
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
-            std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o755))?;
+            if let Err(e) = std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o755)) {
+                unstage(&staged);
+                return Err(e.into());
+            }
         }
-        #[cfg(windows)]
-        if dest.exists() {
-            let old = dir.join(format!("{}.old", name.to_string_lossy()));
-            let _ = std::fs::remove_file(&old);
-            std::fs::rename(&dest, &old).with_context(|| format!("move {} aside", dest.display()))?;
+    }
+    // Each target is moved aside, then replaced. Any failure puts back every
+    // one already moved.
+    let mut aside: Vec<(PathBuf, PathBuf)> = vec![];
+    let mut placed: Vec<PathBuf> = vec![];
+    for (tmp, dest, old) in &staged {
+        let step = (|| -> Result<()> {
+            if dest.exists() {
+                let _ = std::fs::remove_file(old);
+                rename(dest, old).with_context(|| format!("move {} aside", dest.display()))?;
+                aside.push((dest.clone(), old.clone()));
+            }
+            rename(tmp, dest).with_context(|| format!("replace {}", dest.display()))?;
+            placed.push(dest.clone());
+            Ok(())
+        })();
+        if let Err(e) = step {
+            for dest in &placed {
+                let _ = std::fs::remove_file(dest);
+            }
+            for (dest, old) in aside.iter().rev() {
+                let _ = std::fs::rename(old, dest);
+            }
+            unstage(&staged);
+            return Err(e);
         }
-        if let Err(e) = std::fs::rename(&tmp, &dest) {
-            let _ = std::fs::remove_file(&tmp);
-            return Err(e).with_context(|| format!("replace {}", dest.display()));
+    }
+    if !keep_old {
+        for (_, old) in &aside {
+            let _ = std::fs::remove_file(old);
         }
     }
     Ok(())
@@ -183,6 +225,66 @@ mod tests {
         assert!(verify_sha256(b"data", &good).is_ok());
         assert!(verify_sha256(b"tampered", &good).is_err());
         assert!(verify_sha256(b"data", "").is_err());
+    }
+
+    fn put(dir: &Path, name: &str, body: &str) -> PathBuf {
+        let p = dir.join(name);
+        std::fs::write(&p, body).unwrap();
+        p
+    }
+
+    /// Replacing two programs either replaces both or leaves both as they were,
+    /// with no program missing, whichever step fails.
+    #[cfg(unix)]
+    #[test]
+    fn an_update_that_fails_part_way_leaves_every_program_as_it_was() {
+        for keep_old in [false, true] {
+            for fail_on in 1..=4 {
+                let d = tempfile::tempdir().unwrap();
+                let (install, new) = (d.path().join("bin"), d.path().join("new"));
+                std::fs::create_dir_all(&install).unwrap();
+                std::fs::create_dir_all(&new).unwrap();
+                put(&install, "agentd", "old agentd");
+                put(&install, "openagentd", "old openagentd");
+                let files = vec![put(&new, "agentd", "new agentd"), put(&new, "openagentd", "new openagentd")];
+                // Two renames per program: aside, then in. Fail the nth.
+                let calls = std::cell::Cell::new(0);
+                let rename = |from: &Path, to: &Path| {
+                    calls.set(calls.get() + 1);
+                    if calls.get() == fail_on {
+                        return Err(std::io::Error::other("injected"));
+                    }
+                    std::fs::rename(from, to)
+                };
+                assert!(swap(&install, &files, keep_old, &rename).is_err(), "step {fail_on}");
+                assert_eq!(std::fs::read_to_string(install.join("agentd")).unwrap(), "old agentd", "step {fail_on}, keep_old {keep_old}");
+                assert_eq!(std::fs::read_to_string(install.join("openagentd")).unwrap(), "old openagentd", "step {fail_on}, keep_old {keep_old}");
+                let leftovers: Vec<String> = std::fs::read_dir(&install)
+                    .unwrap()
+                    .flatten()
+                    .map(|e| e.file_name().to_string_lossy().into_owned())
+                    .filter(|n| n.contains(".new.") || n.ends_with(".old"))
+                    .collect();
+                assert!(leftovers.is_empty(), "{leftovers:?}");
+            }
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_complete_update_replaces_both_and_keeps_old_copies_only_when_asked() {
+        for keep_old in [false, true] {
+            let d = tempfile::tempdir().unwrap();
+            let (install, new) = (d.path().join("bin"), d.path().join("new"));
+            std::fs::create_dir_all(&install).unwrap();
+            std::fs::create_dir_all(&new).unwrap();
+            put(&install, "agentd", "old");
+            let files = vec![put(&new, "agentd", "new"), put(&new, "extra", "extra")];
+            swap(&install, &files, keep_old, &|a, b| std::fs::rename(a, b)).unwrap();
+            assert_eq!(std::fs::read_to_string(install.join("agentd")).unwrap(), "new");
+            assert_eq!(std::fs::read_to_string(install.join("extra")).unwrap(), "extra");
+            assert_eq!(install.join("agentd.old").exists(), keep_old);
+        }
     }
 
     /// A `.tar.gz` holding executables named `names` (each a shell script

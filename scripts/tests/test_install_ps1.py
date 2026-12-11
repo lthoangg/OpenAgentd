@@ -66,3 +66,12 @@ def test_windows_installer_checks_the_msi_against_its_checksum_before_running_it
     desktop = text[text.index('$asset = "OpenAgentd_${resolvedVersion}_x64_en-US.msi"') :]
     assert '"$url.sha256"' in desktop
     assert desktop.index("checksum mismatch") < desktop.index("msiexec.exe")
+
+
+def test_windows_cli_install_puts_the_old_programs_back_when_a_copy_fails():
+    text = SCRIPT.read_text(encoding="utf-8")
+    swap = text[text.index("$moved = @()") : text.index("Write-Host \"    $(& (Join-Path $dir")]
+    # Every step that can fail stops the loop, and the catch restores what moved.
+    assert swap.count("-ErrorAction Stop") == 2
+    assert swap.index("catch {") < swap.index("Move-Item -LiteralPath $pair[1]")
+    assert "previous version is still in place" in swap

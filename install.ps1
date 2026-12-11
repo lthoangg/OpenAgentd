@@ -139,17 +139,30 @@ function Install-Cli([string]$ResolvedVersion) {
 
         Write-Host "==> Installing into $dir"
         New-Item -ItemType Directory -Force -Path $dir | Out-Null
-        foreach ($file in Get-ChildItem -LiteralPath $stage -Filter "*.exe" -File) {
-            $dest = Join-Path $dir $file.Name
-            # A running agentd.exe cannot be overwritten but can be
-            # renamed; the old copy is deleted on the next upgrade.
-            if (Test-Path -LiteralPath $dest) {
-                $old = "$dest.old"
-                Remove-Item -LiteralPath $old -Force -ErrorAction SilentlyContinue
-                Move-Item -LiteralPath $dest -Destination $old -Force
+        # All or none: a failed copy puts back every program already moved
+        # aside, so the install is never left without agentd.exe.
+        $moved = @()
+        $placed = @()
+        try {
+            foreach ($file in Get-ChildItem -LiteralPath $stage -Filter "*.exe" -File) {
+                $dest = Join-Path $dir $file.Name
+                # A running agentd.exe cannot be overwritten but can be
+                # renamed; the old copy is deleted on the next upgrade.
+                if (Test-Path -LiteralPath $dest) {
+                    $old = "$dest.old"
+                    Remove-Item -LiteralPath $old -Force -ErrorAction SilentlyContinue
+                    Move-Item -LiteralPath $dest -Destination $old -Force -ErrorAction Stop
+                    $moved += ,@($dest, $old)
+                }
+                Copy-Item -LiteralPath $file.FullName -Destination $dest -ErrorAction Stop
+                $placed += $dest
+                Unblock-File -LiteralPath $dest
             }
-            Copy-Item -LiteralPath $file.FullName -Destination $dest
-            Unblock-File -LiteralPath $dest
+        }
+        catch {
+            foreach ($dest in $placed) { Remove-Item -LiteralPath $dest -Force -ErrorAction SilentlyContinue }
+            foreach ($pair in $moved) { Move-Item -LiteralPath $pair[1] -Destination $pair[0] -Force -ErrorAction SilentlyContinue }
+            Fail "could not install into $dir ($($_.Exception.Message)); the previous version is still in place"
         }
         Write-Host "    $(& (Join-Path $dir "$($script:BinName).exe") --version)"
     }

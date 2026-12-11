@@ -96,7 +96,6 @@ impl AgentSession {
         *self.turn_suspension.lock().unwrap() = Suspension::None;
         // A failure belongs to the turn it ended: the next turn's close must
         // not report it again.
-        *self.last_error.lock().unwrap() = None;
         *self.last_error_info.lock().unwrap() = None;
         self.emit_status(None);
         if !sid.is_empty() {
@@ -177,7 +176,6 @@ impl AgentSession {
                 }
                 self.transition(Transition::FailTurn);
                 let info = format_agent_error(&e, Some(&self.name()));
-                *self.last_error.lock().unwrap() = info["message"].as_str().map(String::from);
                 *self.last_error_info.lock().unwrap() = Some(info.clone());
                 let mut data = Map::new();
                 for k in ["message", "title", "code", "category"] {

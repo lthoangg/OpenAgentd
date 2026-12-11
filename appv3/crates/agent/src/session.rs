@@ -135,9 +135,10 @@ pub struct AgentSession {
     /// continued with; that answer's own resume call must start nothing
     /// (see [`crate::question::QuestionState`]).
     question_track: Mutex<crate::question::Tracked>,
-    last_error: Mutex<Option<String>>,
     /// The last failed turn's `format_agent_error` (message, title, code,
-    /// category), which a member's failure report hands to its lead.
+    /// category), which a member's failure report hands to its lead. The
+    /// error's text is derived from it ([`AgentSession::last_error`]), so the
+    /// two cannot disagree.
     last_error_info: Mutex<Option<Value>>,
     /// The session and the `seq` of its newest assistant row when the turn
     /// now running began: prompts after it started or steered this turn (see
@@ -237,7 +238,6 @@ impl AgentSession {
             turn_suspension: Mutex::new(Suspension::None),
             question_gate: tokio::sync::Mutex::new(()),
             question_track: Mutex::new(Default::default()),
-            last_error: Mutex::new(None),
             last_error_info: Mutex::new(None),
             turn_floor: Mutex::new(None),
             idle_timer: Mutex::new(None),
@@ -374,7 +374,7 @@ impl AgentSession {
     }
 
     pub fn last_error(&self) -> Option<String> {
-        self.last_error.lock().unwrap().clone()
+        self.last_error_info.lock().unwrap().as_ref()?["message"].as_str().map(String::from)
     }
     pub fn last_error_info(&self) -> Option<Value> {
         self.last_error_info.lock().unwrap().clone()

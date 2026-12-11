@@ -8,6 +8,7 @@ it refuses stops earlier with its own message.
 
 from __future__ import annotations
 
+import hashlib
 import os
 import shutil
 import stat
@@ -196,20 +197,26 @@ def test_the_next_step_does_not_pass_a_flag_start_no_longer_needs():
     assert "server start --wait" not in SCRIPT.read_text()
 
 
-# A curl that "downloads" every file: a `.sha256` names a hash that matches
-# nothing, anything else is a few bytes.
+# A curl that "downloads" every file: anything is a few bytes, and a `.sha256`
+# names the hash of those bytes (`{sum}`).
 _FAKE_CURL = """
 out=""; prev=""; url=""
 for a in "$@"; do [ "$prev" = "-o" ] && out="$a"; prev="$a"; url="$a"; done
 case "$url" in
-  *.sha256) echo "0000000000000000000000000000000000000000000000000000000000000000  x" > "$out" ;;
+  *.sha256) echo "{sum}  x" > "$out" ;;
   *) echo payload > "$out" ;;
 esac
 """
+_PAYLOAD_SUM = hashlib.sha256(b"payload\n").hexdigest()
+_WRONG_SUM = "0" * 64
 
 
 def _run_download(
-    tmp_path: Path, system: str, machine: str, codesign_ok: bool
+    tmp_path: Path,
+    system: str,
+    machine: str,
+    codesign_ok: bool = True,
+    sum_ok: bool = False,
 ) -> tuple[subprocess.CompletedProcess[str], Path]:
     """The installer with downloads that succeed; returns the run and the
     marker file the downloaded helper or package manager would create."""
@@ -218,7 +225,7 @@ def _run_download(
     marker = tmp_path / "ran"
     _fake(bin_dir, "uname", f'case "$1" in -m) echo {machine} ;; *) echo {system} ;; esac')
     _fake(bin_dir, "sysctl", "echo 0")
-    _fake(bin_dir, "curl", _FAKE_CURL)
+    _fake(bin_dir, "curl", _FAKE_CURL.replace("{sum}", _PAYLOAD_SUM if sum_ok else _WRONG_SUM))
     # The "archive" holds an app whose bundled helper records that it ran.
     _fake(
         bin_dir,
@@ -261,3 +268,19 @@ def test_the_mac_check_pins_the_team_and_bundle_id():
     assert 'certificate leaf[subject.OU] = \\"$APPLE_TEAM_ID\\"' in text
     assert 'identifier \\"$MACOS_BUNDLE_ID\\"' in text
     assert text.index("codesign --verify") < text.index('bash "$helper"')
+
+
+def test_a_linux_package_that_does_not_match_its_checksum_is_not_installed(
+    tmp_path: Path,
+):
+    """apt-get runs the package's scripts as root."""
+    proc, marker = _run_download(tmp_path, "Linux", "x86_64")
+    assert proc.returncode != 0
+    assert "checksum mismatch" in proc.stderr, proc.stderr
+    assert not marker.exists(), "apt-get ran on an unverified package"
+
+
+def test_a_linux_package_that_matches_its_checksum_is_installed(tmp_path: Path):
+    proc, marker = _run_download(tmp_path, "Linux", "x86_64", sum_ok=True)
+    assert proc.returncode == 0, proc.stderr
+    assert marker.exists()

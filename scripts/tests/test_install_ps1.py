@@ -59,3 +59,10 @@ def test_windows_installer_tells_arm_and_32_bit_machines_what_to_expect():
 
 def test_windows_installer_does_not_pass_a_flag_start_no_longer_needs():
     assert "server start --wait" not in SCRIPT.read_text()
+
+
+def test_windows_installer_checks_the_msi_against_its_checksum_before_running_it():
+    text = SCRIPT.read_text(encoding="utf-8")
+    desktop = text[text.index('$asset = "OpenAgentd_${resolvedVersion}_x64_en-US.msi"') :]
+    assert '"$url.sha256"' in desktop
+    assert desktop.index("checksum mismatch") < desktop.index("msiexec.exe")

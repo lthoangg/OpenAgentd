@@ -139,6 +139,8 @@ gh workflow run release-desktop.yml -f confirm=release-desktop -f channel=stable
   `release.yml` published, so run it second.
 - It uploads the installers and `latest.json` to the same tag and mirrors
   `latest.json` to the rolling `latest-desktop` release the updater reads.
+- It also uploads `<installer>.sha256` for the `.deb` and `.msi`; `install.sh` and
+  `install.ps1` refuse a package without a matching one, so check both exist on the tag.
 - Homebrew formula and cask publish automatically after each workflow completes.
 - If the push-triggered `tauri.yml` fails after the bump, the usual cause is a
   stale desktop or mobile `Cargo.lock`: fix it on `main` before rerunning.

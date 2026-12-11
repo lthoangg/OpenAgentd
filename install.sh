@@ -177,6 +177,9 @@ install_linux() {
     note "    Source: $url"
     curl -LsSf --retry 3 -o "$package" "$url" \
         || fail "failed to download $asset"
+    # apt-get runs the package's scripts as root: check the download first.
+    curl -LsSf --retry 3 -o "$package.sha256" "$url.sha256" || fail "failed to download $asset.sha256"
+    verify_sha256 "$package" "$package.sha256" "$asset"
 
     step "Installing the ${BOLD}OpenAgentd desktop app${RESET}"
     if [ "$(id -u)" -eq 0 ]; then

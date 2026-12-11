@@ -218,6 +218,13 @@ try {
     Write-Host "==> Downloading OpenAgentd $resolvedVersion for Windows"
     Write-Host "    Source: $url"
     Invoke-WebRequest -Uri $url -OutFile $installerPath
+    # msiexec runs elevated: check the download against the release's checksum first.
+    Invoke-WebRequest -UseBasicParsing -Uri "$url.sha256" -OutFile "$installerPath.sha256"
+    $expected = ((Get-Content -LiteralPath "$installerPath.sha256" -Raw).Trim() -split "\s+")[0].ToLower()
+    $actual = (Get-FileHash -LiteralPath $installerPath -Algorithm SHA256).Hash.ToLower()
+    if (-not $expected -or $expected -ne $actual) {
+        Fail "checksum mismatch for $asset (expected $expected, got $actual)"
+    }
     Test-MsiFile $installerPath
     Unblock-File -LiteralPath $installerPath
 
@@ -243,6 +250,9 @@ try {
 finally {
     if (Test-Path -LiteralPath $installerPath) {
         Remove-Item -LiteralPath $installerPath -Force
+    }
+    if (Test-Path -LiteralPath "$installerPath.sha256") {
+        Remove-Item -LiteralPath "$installerPath.sha256" -Force
     }
 }
 

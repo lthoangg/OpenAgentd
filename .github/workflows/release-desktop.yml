@@ -638,6 +638,19 @@ jobs:
             --require-platform darwin-aarch64 \
             --require-platform windows-x86_64
 
+      # The installers (install.sh, install.ps1) check the .deb and .msi
+      # against these before running them as root. They catch a corrupt or
+      # truncated download; the files come from this release, so they do not
+      # vouch for the release itself.
+      - name: Write checksums for the Linux and Windows installers
+        run: |
+          cd _release
+          for file in OpenAgentd_*.deb OpenAgentd_*.msi; do
+            [ -f "$file" ] || continue
+            sha256sum "$file" > "$file.sha256"
+            cat "$file.sha256"
+          done
+
       - name: Create or update GitHub release
         # Releases land on the shared ``v<X.Y.Z>`` tag. If
         # ``release.yml`` already created the release with the

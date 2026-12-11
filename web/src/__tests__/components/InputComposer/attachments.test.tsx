@@ -95,3 +95,34 @@ describe("InputComposer attachment size limit", () => {
     expect(useToastStore.getState().toasts).toEqual([])
   })
 })
+
+describe("InputComposer attachment previews", () => {
+  it("makes one preview address per file and revokes only the address of a file that goes", () => {
+    const created: string[] = []
+    const revoked: string[] = []
+    const original = { create: URL.createObjectURL, revoke: URL.revokeObjectURL }
+    URL.createObjectURL = (() => { const url = `blob:test/${created.length}`; created.push(url); return url }) as typeof URL.createObjectURL
+    URL.revokeObjectURL = ((url: string) => { revoked.push(url) }) as typeof URL.revokeObjectURL
+    try {
+      render(<InputComposer onSubmit={() => {}} />)
+      const textarea = screen.getByLabelText("Message input")
+      const pill = textarea.closest("div")!.parentElement!.parentElement!
+      const drop = (files: File[]) => fireEvent.drop(pill, { dataTransfer: { types: ["Files"], files } })
+
+      drop([new File(["a"], "a.txt", { type: "text/plain" })])
+      drop([new File(["b"], "b.txt", { type: "text/plain" })])
+      drop([new File(["c"], "c.txt", { type: "text/plain" })])
+
+      // Adding a file leaves the others' addresses alone.
+      expect(created).toHaveLength(3)
+      expect(revoked).toEqual([])
+
+      fireEvent.click(screen.getAllByRole("button", { name: /remove/i })[0])
+      expect(revoked).toEqual(["blob:test/0"])
+      expect(created).toHaveLength(3)
+    } finally {
+      URL.createObjectURL = original.create
+      URL.revokeObjectURL = original.revoke
+    }
+  })
+})

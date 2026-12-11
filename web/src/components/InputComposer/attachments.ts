@@ -27,25 +27,43 @@ export function useInputComposerAttachments({ capabilities }: UseInputComposerAt
   const fileInputRef = useRef<HTMLInputElement>(null)
   const pushToast = useToastStore((s) => s.push)
 
-  // Create blob URLs for files — memoized to avoid recreating on every render
+  // One preview address per file, made when the file first shows and kept
+  // while it stays: adding or removing another file must not reload the
+  // images already in the strip.
+  const urlOfFile = useRef(new Map<File, string>())
   const blobUrls = useMemo(() => {
     const urls = new Map<number, string>()
     files.forEach((file, idx) => {
-      urls.set(idx, URL.createObjectURL(file))
+      let url = urlOfFile.current.get(file)
+      if (url === undefined) {
+        url = URL.createObjectURL(file)
+        urlOfFile.current.set(file, url)
+      }
+      urls.set(idx, url)
     })
     return urls
   }, [files])
 
-  // Revoke blob URLs when files change or on unmount
+  // Revoke the address of a file that left, and all of them on unmount.
   useEffect(() => {
-    return () => {
-      blobUrls.forEach((url) => URL.revokeObjectURL(url))
+    const live = new Set(files)
+    for (const [file, url] of urlOfFile.current) {
+      if (!live.has(file)) {
+        URL.revokeObjectURL(url)
+        urlOfFile.current.delete(file)
+      }
     }
-  }, [blobUrls])
+  }, [files])
+  useEffect(() => {
+    const addresses = urlOfFile.current
+    return () => {
+      addresses.forEach((url) => URL.revokeObjectURL(url))
+      addresses.clear()
+    }
+  }, [])
 
   const removeFile = useCallback((index: number) => {
-    // The blobUrls cleanup effect revokes URLs for any file that leaves the
-    // map, so we only need to update state here — no manual revocation needed.
+    // The effect on `files` revokes the address of the file that leaves.
     setFiles((prev) => prev.filter((_, i) => i !== index))
   }, [])
 

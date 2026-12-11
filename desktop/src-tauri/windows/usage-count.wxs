@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The usage count's page in the Windows installer.
+
+  SignPath Foundation signs the MSI. Its terms ask that software which sends
+  data to systems the user did not choose describe it in a privacy policy,
+  show that policy during installation, and offer an installation option to
+  turn it off (https://signpath.org/terms, "Respect user privacy and
+  security"). This page, between Welcome and the install folder, does all
+  three: what is sent, a link to the policy, and a box, ticked by default.
+
+  Unticked, the MSI writes HKLM\Software\OpenAgentd\Installer\UsageCountOff = 1.
+  The server's first start reads it and saves `usage_count: false` in
+  settings.yaml (appv3/crates/api/src/usage_count.rs), so an update that
+  reinstalls without this page keeps the choice. Silent installs turn it
+  off with `msiexec /i OpenAgentd.msi USAGE_COUNT=""`.
+
+  Every element sits in one fragment: Tauri's main.wxs references the
+  component group (tauri.conf.json `componentGroupRefs`), which links the
+  whole fragment, dialog and Publish rows included. The Publish rows with
+  Order 5 come after main.wxs's Order 2 rows for the same buttons, and the
+  last NewDialog wins, so Welcome leads here and the folder page leads back.
+  No $(var.…) from main.wxs: candle compiles fragments on their own.
+-->
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Fragment>
+    <Property Id="USAGE_COUNT" Value="1" Secure="yes" />
+
+    <ComponentGroup Id="UsageCountChoice">
+      <Component Id="UsageCountOffValue" Directory="INSTALLDIR" Guid="766F0DE2-13B4-41C7-A686-FAFF90DF1D87">
+        <Condition>NOT USAGE_COUNT</Condition>
+        <RegistryValue Root="HKLM" Key="Software\OpenAgentd\Installer" Name="UsageCountOff" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </ComponentGroup>
+
+    <UI>
+      <Dialog Id="UsageCountDlg" Width="370" Height="270" Title="!(loc.InstallDirDlg_Title)">
+        <Control Id="Next" Type="PushButton" X="236" Y="243" Width="56" Height="17" Default="yes" Text="!(loc.WixUINext)" />
+        <Control Id="Back" Type="PushButton" X="180" Y="243" Width="56" Height="17" Text="!(loc.WixUIBack)" />
+        <Control Id="Cancel" Type="PushButton" X="304" Y="243" Width="56" Height="17" Cancel="yes" Text="!(loc.WixUICancel)">
+          <Publish Event="SpawnDialog" Value="CancelDlg">1</Publish>
+        </Control>
+        <Control Id="BannerBitmap" Type="Bitmap" X="0" Y="0" Width="370" Height="44" TabSkip="no" Text="!(loc.InstallDirDlgBannerBitmap)" />
+        <Control Id="BannerLine" Type="Line" X="0" Y="44" Width="370" Height="0" />
+        <Control Id="BottomLine" Type="Line" X="0" Y="234" Width="370" Height="0" />
+        <Control Id="Title" Type="Text" X="15" Y="6" Width="300" Height="15" Transparent="yes" NoPrefix="yes" Text="{\WixUI_Font_Title}Usage count" />
+        <Control Id="Description" Type="Text" X="25" Y="23" Width="300" Height="15" Transparent="yes" NoPrefix="yes" Text="How many installs are in use, counted anonymously." />
+        <Control Id="Body" Type="Text" X="20" Y="58" Width="330" Height="90" NoPrefix="yes" Text="Once a day, OpenAgentd sends a random install ID, its version, the operating system and the CPU type to openagentd.dev. It never sends your sessions, files, prompts, models or account. The IP address is not stored. You can turn this off here, or any time later in Settings, About." />
+        <Control Id="Box" Type="CheckBox" X="20" Y="160" Width="330" Height="18" Property="USAGE_COUNT" CheckBoxValue="1" Text="Send an anonymous usage count once a day" />
+        <Control Id="Policy" Type="Hyperlink" X="20" Y="190" Width="330" Height="15" Text="&lt;a href=&quot;https://openagentd.dev/privacy/#usage-count&quot;&gt;Privacy policy: openagentd.dev/privacy&lt;/a&gt;" />
+      </Dialog>
+
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="UsageCountDlg" Order="5">NOT Installed</Publish>
+      <Publish Dialog="UsageCountDlg" Control="Back" Event="NewDialog" Value="WelcomeDlg" Order="1">1</Publish>
+      <Publish Dialog="UsageCountDlg" Control="Next" Event="NewDialog" Value="InstallDirDlg" Order="1">1</Publish>
+      <Publish Dialog="InstallDirDlg" Control="Back" Event="NewDialog" Value="UsageCountDlg" Order="5">NOT Installed</Publish>
+    </UI>
+  </Fragment>
+</Wix>

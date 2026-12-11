@@ -98,7 +98,7 @@ const SECTION_DEFS = {
   skills: { label: 'Skills', description: 'Reusable instruction packs', keywords: ['extensions', 'skill.md', 'instructions'], icon: Sparkles, group: 'extensions' },
   connectors: { label: 'Connectors', description: 'Outside tools and services the agent can use', keywords: ['extensions', 'mcp servers', 'mcp', 'model context protocol'], icon: Plug, group: 'extensions' },
   plugins: { label: 'Plugins', description: 'Skills, connectors and tools from plugins', keywords: ['extensions', 'bundles'], icon: Puzzle, group: 'extensions', capability: 'api.plugins' },
-  about: { label: 'About', description: 'Version and updates', keywords: ['about openagentd'], icon: Info, group: 'footer' },
+  about: { label: 'About', description: 'Version, updates and the usage count', keywords: ['about openagentd', 'usage count', 'privacy', 'telemetry', 'analytics', 'do not track'], icon: Info, group: 'footer' },
 } satisfies Record<TopLevelSection, Omit<SettingsSectionDef, 'id'>>
 
 export const SETTINGS_SECTIONS: readonly SettingsSectionDef[] = (

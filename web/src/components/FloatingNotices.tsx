@@ -10,6 +10,7 @@
  * bottom. Toasts come first, newest nearest the top edge (see ``ToastStack``).
  */
 import { ToastStack } from '@/components/ToastStack'
+import { UsageCountNotice } from '@/components/Telemetry/UsageCountNotice'
 import { lazySurface } from '@/lib/lazy-surface'
 
 // Shown only when there is an update or a language server to install: kept
@@ -24,6 +25,7 @@ export function FloatingNotices() {
       className="mobile-safe-floating pointer-events-none fixed z-60 flex flex-col items-end gap-2"
     >
       <ToastStack />
+      <UsageCountNotice />
       <LspInstallPrompt />
       <UpdateCard />
     </div>

@@ -263,6 +263,19 @@ const BUILTIN: &[Spec] = &[
         // `stop_all_members` pass the shutdown token to each session.
         stop: None,
     },
+    // The daily anonymous usage count (`usage_count`): nothing else needs it.
+    Spec {
+        id: "usage_count",
+        deps: &[],
+        critical: false,
+        start: Some(|_| {
+            Box::pin(async {
+                crate::usage_count::start();
+                Ok(())
+            })
+        }),
+        stop: Some(|| Box::pin(async { crate::usage_count::stop() })),
+    },
     // OpenAgentd Cloud: reconnects a signed-in host. Last in the table, so
     // it stops first: remote sessions close before anything they use.
     Spec { id: "cloud", deps: &["workspace"], critical: false, start: Some(|_| Box::pin(crate::cloud::start())), stop: Some(|| Box::pin(crate::cloud::stop())) },
@@ -325,7 +338,7 @@ mod tests {
     #[tokio::test]
     async fn builtin_modules_stop_in_the_servers_shutdown_order() {
         let (_, stops) = run_recorded().await;
-        assert_eq!(stops, ["cloud", "model_registry", "terminal", "preview", "scheduler", "snapshots", "sessions", "commands", "mcp", "lsp", "otel"]);
+        assert_eq!(stops, ["cloud", "usage_count", "model_registry", "terminal", "preview", "scheduler", "snapshots", "sessions", "commands", "mcp", "lsp", "otel"]);
     }
 
     #[tokio::test]

@@ -19,6 +19,10 @@ mock.module('@/lib/updater', () => ({
 }))
 mock.module('@/lib/mobile-app', () => ({ isMobileApp: () => false }))
 mock.module('@/queries/useHealthQuery', () => ({ useHealthQuery: () => ({ data: { version: '1.0.0' } }) }))
+mock.module('@/queries/useUsageCountQuery', () => ({
+  useUsageCountQuery: () => ({ data: undefined }),
+  useUpdateUsageCountMutation: () => ({ mutate: () => {}, isPending: false }),
+}))
 
 const { AboutSettingsPage } = await import('@/components/settings/pages/settings.about')
 

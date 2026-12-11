@@ -217,6 +217,42 @@ export async function updateTelemetrySettings(body: TelemetrySettingsUpdate): Pr
   return res.json()
 }
 
+// ── /settings/usage-count ────────────────────────────────────────────────────
+
+/** The daily anonymous usage count (``appv3_api::usage_count``). */
+export type UsageCountSettings = {
+  enabled: boolean
+  notice_seen: boolean
+  /** Whether this build counts at all: an installed release on a desktop OS. */
+  counting_build: boolean
+  /** The environment variable that turns it off for this server, if any. */
+  env_off: string | null
+  kind: 'desktop' | 'server'
+  /** The fields each count carries. */
+  sends: string[]
+}
+
+export type UsageCountUpdate = {
+  enabled?: boolean
+  notice_seen?: boolean
+}
+
+export async function getUsageCountSettings(): Promise<UsageCountSettings> {
+  const res = await fetch(`${apiBaseUrl()}/settings/usage-count`)
+  if (!res.ok) await parseDetailOrThrow(res, 'GET /settings/usage-count')
+  return res.json()
+}
+
+export async function updateUsageCountSettings(body: UsageCountUpdate): Promise<UsageCountSettings> {
+  const res = await fetch(`${apiBaseUrl()}/settings/usage-count`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+  if (!res.ok) await parseDetailOrThrow(res, 'PUT /settings/usage-count')
+  return res.json()
+}
+
 // ── /settings/providers ──────────────────────────────────────────────────────
 
 export type ModelCostInfo = {

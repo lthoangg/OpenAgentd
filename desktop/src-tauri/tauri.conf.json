@@ -97,10 +97,12 @@
       "wix": {
         "language": "en-US",
         "fragmentPaths": [
-          "windows/firewall.wxs"
+          "windows/firewall.wxs",
+          "windows/usage-count.wxs"
         ],
         "componentGroupRefs": [
-          "SidecarFirewall"
+          "SidecarFirewall",
+          "UsageCountChoice"
         ]
       }
     },

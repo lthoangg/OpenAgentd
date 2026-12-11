@@ -22,6 +22,7 @@ pub mod sse;
 pub mod startup;
 pub mod usage;
 mod usage_cache;
+pub mod usage_count;
 pub mod util;
 pub mod watch;
 

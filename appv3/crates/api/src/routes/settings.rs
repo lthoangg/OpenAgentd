@@ -27,6 +27,7 @@ pub fn router() -> Router<AppState> {
         .route("/questions", get(get_questions).put(put_questions))
         .route("/permissions", get(super::permissions::get_permissions).put(super::permissions::put_permissions))
         .route("/telemetry", get(get_telemetry).put(put_telemetry))
+        .route("/usage-count", get(get_usage_count).put(put_usage_count))
         .route("/providers", get(list_providers))
         .route("/providers/usage-summary", get(usage_summary).put(|b: Bytes| save_provider_named("usage-summary".into(), b)))
         .route("/providers/{id}/models", post(provider_models))
@@ -268,6 +269,28 @@ async fn put_telemetry(raw: Bytes) -> ApiResult<Response> {
 }
 
 // ── providers ───────────────────────────────────────────────────────────────
+
+async fn get_usage_count() -> ApiResult<Response> {
+    Ok(json(crate::usage_count::status_json()))
+}
+
+/// `enabled` saves the switch; `notice_seen: true` records that the notice
+/// was shown and closed. Either one lets the count start.
+async fn put_usage_count(raw: Bytes) -> ApiResult<Response> {
+    let v = body_value(&raw)?;
+    let mut b = Body::new(&v)?;
+    let has = |k: &str| v.as_object().is_some_and(|o| o.contains_key(k));
+    let enabled = if has("enabled") { Some(b.bool("enabled", None)) } else { None };
+    let seen = if has("notice_seen") { Some(b.bool("notice_seen", None)) } else { None };
+    b.finish(&["enabled", "notice_seen"])?;
+    if let Some(on) = enabled {
+        crate::usage_count::set_enabled(on).map_err(internal)?;
+    }
+    if seen == Some(true) {
+        crate::usage_count::update_state(|s| s.notice_seen = true);
+    }
+    Ok(json(crate::usage_count::status_json()))
+}
 
 fn cost_empty(c: &ModelCost) -> bool {
     c.input.is_none() && c.output.is_none() && c.cache_read.is_none() && c.cache_write.is_none()

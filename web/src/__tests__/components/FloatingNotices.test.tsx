@@ -12,6 +12,9 @@ mock.module('@/components/UpdateCard', () => ({
   UpdateCard: () => <aside data-testid="update-card">Update available</aside>,
 }))
 
+// The usage count's line reads the server; its own test covers it.
+mock.module('@/components/Telemetry/UsageCountNotice', () => ({ UsageCountNotice: () => null }))
+
 import { FloatingNotices } from '@/components/FloatingNotices'
 import { prefetchSurfaces } from '@/lib/lazy-surface'
 

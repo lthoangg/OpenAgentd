@@ -26,6 +26,10 @@ import { checkForUpdates, downloadUpdate, hasInAppUpdates, installUpdate, update
 import { openExternalUrl } from '@/lib/open-external'
 import { cn } from '@/lib/utils'
 import { useHealthQuery } from '@/queries/useHealthQuery'
+import { useUpdateUsageCountMutation, useUsageCountQuery } from '@/queries/useUsageCountQuery'
+import { Switch } from '@/components/ui/switch'
+import { failureToast } from '@/lib/failure-toast'
+import { useToastStore } from '@/stores/useToastStore'
 import { errorMessage } from '@/utils/errors'
 import { ErrorDetails } from '@/components/ui/error-details'
 import { aboutUpdateMachine, UPDATE_IDLE, type AboutUpdateEvent, type UpdateAction } from './about-update-state'
@@ -308,6 +312,40 @@ function statusDescription(status: UpdateStatus | null, mobile = false): string 
   return 'Check for app updates from here.'
 }
 
+// ── Usage count ───────────────────────────────────────────────────────────
+
+const USAGE_COUNT_PRIVACY_URL = 'https://openagentd.dev/privacy/#usage-count'
+
+/**
+ * The daily anonymous usage count of the server this app is connected to
+ * (``appv3_api::usage_count``). Shown wherever that server counts; the
+ * phone apps reach a computer's server, so its owner can turn it off there too.
+ */
+function UsageCountSection() {
+  const query = useUsageCountQuery()
+  const update = useUpdateUsageCountMutation()
+  const data = query.data
+  if (!data || !data.counting_build) return null
+  const description = data.env_off
+    ? `Turned off by ${data.env_off} in this server's environment.`
+    : 'Once a day: a random install ID, the version, the OS and the CPU type. Never your sessions, files or account.'
+  return (
+    <PanelSection title="Usage count" flush>
+      <PanelRow label="Send an anonymous usage count" htmlFor="usage-count" description={description}>
+        <Switch
+          id="usage-count"
+          checked={data.enabled && !data.env_off}
+          disabled={!!data.env_off || update.isPending}
+          onCheckedChange={(checked) => update.mutate({ enabled: checked }, {
+            onError: (cause) => useToastStore.getState().push(failureToast("Couldn't save the usage count setting", cause)),
+          })}
+        />
+      </PanelRow>
+      <PanelLinkRow external label="What is sent" hint="The privacy policy lists each field and how long it is kept." onClick={() => void openExternalUrl(USAGE_COUNT_PRIVACY_URL)} />
+    </PanelSection>
+  )
+}
+
 // ── Community ─────────────────────────────────────────────────────────────
 
 const COMMUNITY_LINKS: readonly { href: string; title: string; body: string }[] = [
@@ -337,6 +375,8 @@ export function AboutSettingsPage() {
       {/* Updates come from the desktop and mobile shells; the browser build has none. */}
       {hasInAppUpdates() && <UpdatesSection />}
       {updatesByPackage() && <PackageUpdatesSection />}
+
+      <UsageCountSection />
 
       <PanelSection
         title="Community and support"

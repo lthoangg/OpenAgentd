@@ -53,7 +53,7 @@ export function ReadOnlyModelStep() {
       </div>
       <div className="mt-2.5 flex items-center justify-between gap-2 text-meta text-(--color-text-muted)">
         <span>You can change it later in Settings → Models & keys.</span>
-        <Button type="button" size="sm" variant={model ? 'primary' : 'secondary'} onClick={close}>
+        <Button type="button" size="sm" variant={model ? 'primary' : 'secondary'} onClick={close} className="pointer-coarse:min-h-9 phone:min-h-(--phone-control)">
           {model ? 'Done' : 'Skip'}
         </Button>
       </div>

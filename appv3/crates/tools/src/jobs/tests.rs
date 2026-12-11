@@ -126,7 +126,18 @@ async fn a_stop_ends_the_whole_process_group_and_says_why() {
     let stopped = stop("s-stop", job.number, End::StoppedByUser).await.expect("it was running");
     let e = outcome.borrow().clone().unwrap();
     assert_eq!((e.end, stopped.end), (End::StoppedByUser, End::StoppedByUser));
-    assert!(kill(child, None).is_err(), "the command's child outlived the stop");
+    // The child got the signal with its group, but the stop returns once
+    // the shell is gone: the child exits, and its new parent reaps it, a
+    // moment later. A zombie has ended.
+    let alive = || {
+        kill(child, None).is_ok()
+            && std::fs::read_to_string(format!("/proc/{child}/stat")).map(|s| !s.rsplit(')').next().unwrap_or("").trim_start().starts_with('Z')).unwrap_or(true)
+    };
+    let deadline = std::time::Instant::now() + Duration::from_secs(5);
+    while alive() && std::time::Instant::now() < deadline {
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    assert!(!alive(), "the command's child outlived the stop");
     assert!(stop("s-stop", job.number, End::StoppedByUser).await.is_none(), "a command that ended cannot be stopped again");
 }
 

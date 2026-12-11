@@ -77,6 +77,23 @@ fn request_fields_per_dialect() {
     assert!(b.get("reasoning_effort").is_none());
 }
 
+/// vLLM sends reasoning only as `reasoning`; other servers use
+/// `reasoning_content` or `reasoning_text`, and some send `reasoning` as an object.
+#[test]
+fn reads_reasoning_under_each_field_name() {
+    let reply = |m: Value| h(CompletionsDialect::Legacy).parse_response(&json!({"choices": [{"message": m}]}), None).reasoning_content;
+    assert_eq!(reply(json!({"content": "a", "reasoning": "r"})).as_deref(), Some("r"));
+    assert_eq!(reply(json!({"reasoning_content": "c", "reasoning": "r"})).as_deref(), Some("c"));
+    assert_eq!(reply(json!({"reasoning_content": "", "reasoning": "r", "reasoning_text": "t"})).as_deref(), Some("r"));
+    assert_eq!(reply(json!({"reasoning": {"effort": "high"}, "reasoning_text": "t"})).as_deref(), Some("t"));
+    assert_eq!(reply(json!({"reasoning": ""})), None);
+    let delta = |d: Value| parse_stream_chunk_ext(&json!({"choices": [{"index": 0, "delta": d}]}), false).unwrap().choices[0].delta.reasoning_content.clone();
+    assert_eq!(delta(json!({"reasoning": "step"})).as_deref(), Some("step"));
+    assert_eq!(delta(json!({"reasoning_content": "", "reasoning": "step"})).as_deref(), Some("step"));
+    assert_eq!(delta(json!({"reasoning": {"summary": "x"}})), None);
+    assert_eq!(delta(json!({"content": "hi"})), None);
+}
+
 #[test]
 fn sanitize_drops_orphans() {
     let msgs = vec![

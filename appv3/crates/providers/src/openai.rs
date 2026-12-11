@@ -477,7 +477,7 @@ impl CompletionsHandler {
         let s = |k: &str| msg.get(k).and_then(|v| v.as_str()).filter(|s| !s.is_empty()).map(String::from);
         let mut a = AssistantMessage {
             content: s("content"),
-            reasoning_content: s("reasoning_content").or_else(|| s("reasoning_text")),
+            reasoning_content: reasoning_of(msg),
             tool_calls: if tool_calls.is_empty() { None } else { Some(tool_calls) },
             ..Default::default()
         };
@@ -519,6 +519,12 @@ impl CompletionsHandler {
     }
 }
 
+/// Reasoning text: `reasoning_content`, `reasoning` (vLLM; an object on some
+/// APIs, so strings only), then `reasoning_text`; empty strings fall through.
+fn reasoning_of(v: &Value) -> Option<String> {
+    ["reasoning_content", "reasoning", "reasoning_text"].iter().find_map(|k| v.get(k).and_then(Value::as_str).filter(|s| !s.is_empty())).map(String::from)
+}
+
 /// Convert one OpenAI stream chunk JSON to the internal chunk (None = skip).
 pub fn parse_stream_chunk_ext(data: &Value, copilot_usage: bool) -> Option<ChatCompletionChunk> {
     let id = data.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
@@ -547,8 +553,6 @@ pub fn parse_stream_chunk_ext(data: &Value, copilot_usage: bool) -> Option<ChatC
         })
         .unwrap_or_default();
     let str_of = |k: &str| d.get(k).and_then(|v| v.as_str()).map(String::from);
-    // v2: `reasoning_content or reasoning_text` (empty string falls through).
-    let reasoning = str_of("reasoning_content").filter(|s| !s.is_empty()).or_else(|| str_of("reasoning_text"));
     Some(ChatCompletionChunk {
         id,
         created,
@@ -557,7 +561,7 @@ pub fn parse_stream_chunk_ext(data: &Value, copilot_usage: bool) -> Option<ChatC
             index: choice.get("index").and_then(|v| v.as_i64()).unwrap_or(0),
             delta: ChatCompletionDelta {
                 content: str_of("content"),
-                reasoning_content: reasoning,
+                reasoning_content: reasoning_of(d),
                 tool_calls: if tcs.is_empty() { None } else { Some(tcs) },
                 ..Default::default()
             },

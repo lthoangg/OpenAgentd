@@ -57,10 +57,7 @@ fn limit(limit_id: &str, limit_name: &str, credits: Value, spend: Value, plan_ty
     })
 }
 
-fn resolve_key(given: Option<&str>, var: &str, missing: &str, credential: Option<(&str, &str)>) -> Result<String, UsageError> {
-    if let Some(k) = given.map(str::trim).filter(|k| !k.is_empty()) {
-        return Ok(k.to_string());
-    }
+fn resolve_key(var: &str, missing: &str, credential: Option<(&str, &str)>) -> Result<String, UsageError> {
     if let Some((pid, cid)) = credential {
         let f = appv3_core::credentials::snapshot();
         let Some(c) = f.find(pid, cid) else { return Err(UsageError::Credentials(format!("Credential '{cid}' not found."))) };
@@ -90,8 +87,8 @@ fn fmt_balance(a: f64) -> String {
     }
 }
 
-async fn openrouter_usage(given: Option<&str>, credential_id: Option<&str>) -> Result<Value, UsageError> {
-    let key = resolve_key(given, "OPENROUTER_API_KEY", "OpenRouter API key not configured.", credential_id.map(|c| ("openrouter", c)))?;
+async fn openrouter_usage(credential_id: Option<&str>) -> Result<Value, UsageError> {
+    let key = resolve_key("OPENROUTER_API_KEY", "OpenRouter API key not configured.", credential_id.map(|c| ("openrouter", c)))?;
     let auth = format!("Bearer {key}");
     let c = client();
     let get = |url: &'static str| c.get(url).header("Authorization", auth.clone()).header("Accept", "application/json").timeout(Duration::from_secs(5)).send();
@@ -199,8 +196,8 @@ fn fmt_currency(amount: &Value, currency: &str) -> String {
     }
 }
 
-async fn deepseek_usage(given: Option<&str>, credential_id: Option<&str>) -> Result<Value, UsageError> {
-    let key = resolve_key(given, "DEEPSEEK_API_KEY", "DeepSeek API key not configured.", credential_id.map(|c| ("deepseek", c)))?;
+async fn deepseek_usage(credential_id: Option<&str>) -> Result<Value, UsageError> {
+    let key = resolve_key("DEEPSEEK_API_KEY", "DeepSeek API key not configured.", credential_id.map(|c| ("deepseek", c)))?;
     let r = client()
         .get("https://api.deepseek.com/user/balance")
         .header("Authorization", format!("Bearer {key}"))
@@ -265,10 +262,10 @@ fn slot(provider_id: &str, credential_id: Option<&str>) -> Result<TokenSlot, Usa
 
 /// `get_provider_usage` — of one stored credential when `credential_id`
 /// is given, else of the credential in use.
-async fn fetch_provider_usage(provider_id: &str, token: Option<&str>, credential_id: Option<&str>) -> Result<Value, UsageError> {
+async fn fetch_provider_usage(provider_id: &str, credential_id: Option<&str>) -> Result<Value, UsageError> {
     match provider_id {
-        "openrouter" => openrouter_usage(token, credential_id).await,
-        "deepseek" => deepseek_usage(token, credential_id).await,
+        "openrouter" => openrouter_usage(credential_id).await,
+        "deepseek" => deepseek_usage(credential_id).await,
         "codex" => appv3_providers::codex::get_usage_for(&slot("codex", credential_id)?).await.map_err(oauth_err),
         "copilot" => appv3_providers::copilot::get_usage_for(&slot("copilot", credential_id)?).await.map_err(oauth_err),
         "grok" => appv3_providers::grok::get_usage_for(&slot("grok", credential_id)?).await.map_err(oauth_err),
@@ -318,23 +315,12 @@ fn usage_key(provider: &str, credential_id: Option<&str>) -> Result<crate::usage
 }
 
 /// Both summary and profile reads resolve to the same account gate before fetching.
-pub async fn get_provider_usage(provider: &str, token: Option<&str>, credential_id: Option<&str>) -> Result<Value, UsageError> {
-    get_usage(provider, token, credential_id, false).await
-}
-
-pub async fn get_usage(provider: &str, token: Option<&str>, credential_id: Option<&str>, force: bool) -> Result<Value, UsageError> {
+pub async fn get_usage(provider: &str, credential_id: Option<&str>, force: bool) -> Result<Value, UsageError> {
     let key = usage_key(provider, credential_id)?;
-    // A candidate key must never share a cache with a stored credential.
-    if token.is_some_and(|t| !t.is_empty()) {
-        if prov::find(provider).is_some_and(|entry| prov::s(&entry, "kind") == "oauth") {
-            return Err(UsageError::Rejected("Usage uses this account's saved sign-in.".into()));
-        }
-        return cache().uncached(|| fetch_provider_usage(provider, token, credential_id)).await;
-    }
     let resolved = key.credential.clone();
     cache()
         .get(key, force, || async {
-            let result = fetch_provider_usage(provider, None, resolved.as_deref()).await;
+            let result = fetch_provider_usage(provider, resolved.as_deref()).await;
             // A token refresh can revoke the sign-in without going through an API route.
             usage_key(provider, resolved.as_deref())?;
             result
@@ -441,7 +427,7 @@ fn item(provider: &str, label: &str, status: &str, error: Option<String>, usage:
 }
 
 async fn fetch_item(provider: String, label: String, visible: Vec<String>, force: bool) -> Value {
-    let res = tokio::time::timeout(ITEM_TIMEOUT, get_usage(&provider, None, None, force)).await;
+    let res = tokio::time::timeout(ITEM_TIMEOUT, get_usage(&provider, None, force)).await;
     let err = match res {
         Ok(Ok(u)) => {
             return item(&provider, &label, "ok", None, filter_visible(u, &visible));

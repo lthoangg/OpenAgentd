@@ -52,15 +52,6 @@ impl Default for UsageCache {
 }
 
 impl UsageCache {
-    pub async fn uncached<F, Fut>(&self, fetch: F) -> Result<Value, UsageError>
-    where
-        F: FnOnce() -> Fut,
-        Fut: Future<Output = Result<Value, UsageError>>,
-    {
-        let _permit = self.concurrency.acquire().await.expect("usage semaphore is never closed");
-        fetch().await
-    }
-
     pub fn invalidate(&self, provider: &str, credential: Option<&str>) {
         self.entries.lock().unwrap().retain(|key, _| key.provider != provider || credential.is_some_and(|c| key.credential.as_deref() != Some(c)));
     }

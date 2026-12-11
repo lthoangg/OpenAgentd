@@ -440,10 +440,9 @@ async fn usage_summary(q: Qs) -> ApiResult<Response> {
 }
 
 async fn provider_usage(AxPath(id): AxPath<String>, q: Qs) -> ApiResult<Response> {
-    let token = q.opt("api_key");
     let credential_id = q.opt("credential_id").filter(|c| !c.is_empty());
     let force = q.bool("force_refresh", false)?;
-    match usage::get_usage(&id, token.as_deref(), credential_id.as_deref(), force).await {
+    match usage::get_usage(&id, credential_id.as_deref(), force).await {
         Ok(v) => Ok(json(v)),
         Err(error) => Err(usage_error(error)),
     }

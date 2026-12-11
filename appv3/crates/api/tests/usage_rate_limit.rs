@@ -126,11 +126,15 @@ async fn rate_limits_share_one_account_gate_without_affecting_other_accounts() {
     assert_eq!(item["account"], "b");
     assert_eq!(plugin.discover_models(&CredentialStore::for_account("usage-test", "b")).await.unwrap(), ["2"]);
 
+    // A key in the query string is not read: it would also skip the cache and its cooldown.
+    let (status, _, _) = get(&app, "/api/settings/providers/usage-test/usage?credential_id=b&api_key=from-the-query").await;
+    assert_eq!(status, StatusCode::TOO_MANY_REQUESTS);
+    assert_eq!(plugin.discover_models(&CredentialStore::for_account("usage-test", "b")).await.unwrap(), ["2"], "the cooldown was bypassed");
+
     // Disabling a profile prevents its fetch; toggling it back does not evade Retry-After.
     let (status, _, _) = request(&app, "PATCH", "/api/settings/providers/usage-test/credentials/a", Some(json!({"disabled":true}))).await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(get(&app, path).await.0, StatusCode::UNPROCESSABLE_ENTITY);
-    assert_eq!(get(&app, &format!("{path}&api_key=ignored-candidate")).await.0, StatusCode::UNPROCESSABLE_ENTITY);
     request(&app, "PATCH", "/api/settings/providers/usage-test/credentials/a", Some(json!({"disabled":false}))).await;
     assert_eq!(get(&app, path).await.0, StatusCode::TOO_MANY_REQUESTS);
     assert_eq!(plugin.discover_models(&CredentialStore::for_account("usage-test", "a")).await.unwrap(), ["1"]);

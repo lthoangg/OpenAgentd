@@ -362,13 +362,23 @@ fn program_in<'a>(command: &'a str, cwd: Option<&Path>) -> std::borrow::Cow<'a, 
     }
 }
 
-async fn connect(name: &str, cfg: &ServerConfig) -> Result<McpClient, RunError> {
+/// The env or headers of a server as it is launched, with `${NAME}`
+/// references filled in. A plugin's server is third-party code: it gets its
+/// values as written, never the environment or the stored keys.
+fn launch_values(name: &str, plugin: Option<&str>, values: &IndexMap<String, String>) -> IndexMap<String, String> {
+    if plugin.is_some() {
+        return values.clone();
+    }
+    config::resolve_env_dict_with(values, !project::is_project_key(name))
+}
+
+async fn connect(name: &str, plugin: Option<&str>, cfg: &ServerConfig) -> Result<McpClient, RunError> {
     match cfg {
         ServerConfig::Stdio { command, args, env, cwd, .. } => {
             let command = program_in(command, cwd.as_deref());
             let command = command.as_ref();
             // References filled in first: a `PATH` stored as a secret is a `${NAME}` here.
-            let env = config::resolve_env_dict_with(env, !project::is_project_key(name));
+            let env = launch_values(name, plugin, env);
             let configured = env.get("PATH").cloned();
             let mut path = match &configured {
                 Some(p) => p.clone(),
@@ -408,7 +418,7 @@ async fn connect(name: &str, cfg: &ServerConfig) -> Result<McpClient, RunError> 
             if oauth.is_some() && oauth::interactive_oauth_allowed(name) && unresolved_client_id(cfg) {
                 return Err(RunError::AuthRequired(oauth_credentials_required_message(name)));
             }
-            let hdrs: Vec<(String, String)> = config::resolve_env_dict_with(headers, !project::is_project_key(name)).into_iter().collect();
+            let hdrs: Vec<(String, String)> = launch_values(name, plugin, headers).into_iter().collect();
             // MCP authorization is discovered on a 401, so a server with no
             // `oauth` block still signs in (dynamic client registration).
             let discovered = OAuthConfig { client_id: None, client_secret: None };
@@ -470,7 +480,7 @@ async fn close_session(client: &McpClient, name: &str, keep: bool, kept: &sessio
 async fn run_server(name: String, cfg: ServerConfig, runner: Arc<Runner>, kept: Arc<sessions::SessionStore>) {
     let keep = || runner.state().keeps_session();
     let res: Result<(), RunError> = async {
-        let client = Arc::new(connect(&name, &cfg).await?);
+        let client = Arc::new(connect(&name, runner.plugin.as_deref(), &cfg).await?);
         let setup = open_session(&client, &name, &cfg, &kept);
         let stopping = runner.state.subscribe();
         let defs = tokio::select! {

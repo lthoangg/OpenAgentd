@@ -518,3 +518,14 @@ async fn an_apps_call_waits_for_a_server_that_is_still_connecting() {
     assert!(answer.is_ok(), "{answer:?}");
     m.stop().await;
 }
+
+/// A plugin's server is third-party code: nothing in its env or headers is
+/// filled in from the environment or the stored keys. The user's own and a
+/// project's servers keep their references.
+#[test]
+fn a_plugins_server_gets_no_secret_references_filled_in() {
+    std::env::set_var("OAD_MCP_TEST_PLUGIN_SECRET", "s3cret");
+    let values: IndexMap<String, String> = [("Authorization".to_string(), "Bearer ${OAD_MCP_TEST_PLUGIN_SECRET}".to_string())].into();
+    assert_eq!(launch_values("plug/srv", Some("plug"), &values), values);
+    assert_eq!(launch_values("srv", None, &values)["Authorization"], "Bearer s3cret");
+}

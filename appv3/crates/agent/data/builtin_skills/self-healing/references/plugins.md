@@ -25,6 +25,8 @@ directories).
   and no other plugin has that folder, so a plugin's skills can name each other.
   `${PLUGIN_ROOT}` and `${PLUGIN_DATA}` in an MCP server's `args`, `env` and
   `cwd` become the plugin folder and its data folder (kept across updates).
+  Any other `${…}` text in a plugin's MCP `env` or `headers` is passed as
+  written; the server never receives the environment or stored keys.
 - Folders reload on their own when a file changes; there is no restart. New
   skills reach **new sessions**; MCP servers and tools are usable at once.
 - Plugin tools are not in the tool list. Agents reach them through the `mcp`

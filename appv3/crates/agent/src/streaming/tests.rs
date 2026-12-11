@@ -636,7 +636,7 @@ async fn the_assembled_message_keeps_only_the_restarted_output() {
 
 /// An account's spend cap does not lift on its own within the quota
 /// wait, whatever reset time the response carries: in production a turn
-/// parked on Anthropic's monthly cap for 79 minutes. It fails at once and
+/// parked on a provider's monthly cap for 79 minutes. It fails at once and
 /// says what to do.
 #[tokio::test(start_paused = true)]
 async fn a_spend_limit_429_fails_at_once_with_what_to_do() {
@@ -644,12 +644,12 @@ async fn a_spend_limit_429_fails_at_once_with_what_to_do() {
     let spend_limit = MockTurn::Error(ProviderError::http(429, "https://api.anthropic.com/v1/messages", body.into(), vec![("retry-after".into(), "3600".into())]));
     let provider: Arc<dyn LlmProvider> = Arc::new(MockProvider::new(vec![spend_limit, MockProvider::text("too late")]));
     let started = tokio::time::Instant::now();
-    let (out, log) = drain_logged(provider, "claude:claude-opus", true).await;
+    let (out, log) = drain_logged(provider, "acme:large-model", true).await;
     let err = out.unwrap_err();
     assert!(started.elapsed() < Duration::from_secs(1), "waited {:?}", started.elapsed());
     let ModelError::Agent(AgentError::RateLimit(message)) = err else { panic!("{err:?}") };
     assert!(message.contains("spend limit"), "{message}");
-    assert!(message.contains("claude:claude-opus"), "{message}");
+    assert!(message.contains("acme:large-model"), "{message}");
     assert!(log.0.lock().unwrap().iter().all(|s| s.status != "waiting_quota"), "it waited for a quota reset");
 }
 
@@ -723,7 +723,7 @@ async fn a_spend_cap_on_the_last_account_waits_for_another_accounts_reset() {
         kw: Kwargs::new(),
     });
     let started = Instant::now();
-    let (out, log) = drain_logged(provider.clone(), "claude:claude-opus", true).await;
+    let (out, log) = drain_logged(provider.clone(), "acme:large-model", true).await;
     assert_eq!(out.unwrap(), "after the reset");
     let waited = started.elapsed().as_secs_f64();
     assert!((2958.0..2970.0).contains(&waited), "waited {waited}s");
@@ -731,7 +731,7 @@ async fn a_spend_cap_on_the_last_account_waits_for_another_accounts_reset() {
     assert_eq!(statuses_of(&log), ["switched_credential", "waiting_quota"]);
     let statuses = log.0.lock().unwrap();
     let msg = statuses[1].message.as_deref().unwrap();
-    assert!(msg.starts_with("Every account for claude:claude-opus is at its usage limit. Waiting 49m"), "{msg}");
+    assert!(msg.starts_with("Every account for acme:large-model is at its usage limit. Waiting 49m"), "{msg}");
 }
 
 /// A 429 that says to retry in exactly 60 s is waited out, not final.

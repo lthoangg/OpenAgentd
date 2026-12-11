@@ -11,6 +11,10 @@ use axum::http::{header, Method, StatusCode};
 use axum::response::{IntoResponse, Response};
 use std::path::{Path, PathBuf};
 
+/// The largest HTML page held in memory to add the inspector to (it is
+/// copied twice on the way). A bigger page is streamed as it is, without it.
+const MAX_INSPECTED_HTML_BYTES: u64 = 16 * 1024 * 1024;
+
 /// Largest file served; previews are for pages, not archives.
 const MAX_FILE_BYTES: u64 = 256 * 1024 * 1024;
 
@@ -102,7 +106,7 @@ pub(crate) async fn serve(root: &Path, req: Request) -> Response {
     let media = appv3_core::mimetypes::guess_type(&name).unwrap_or_else(|| "application/octet-stream".to_string());
     let html = media == "text/html";
     let content_type = if media.starts_with("text/") || media == "application/javascript" { format!("{media}; charset=utf-8") } else { media };
-    if !html {
+    if !html || size > MAX_INSPECTED_HTML_BYTES {
         let range = req.headers().get(header::RANGE).and_then(|v| v.to_str().ok());
         return file_response(&file, size, content_type, head, range).await;
     }
@@ -296,6 +300,24 @@ mod tests {
         assert_eq!(head.status(), StatusCode::PARTIAL_CONTENT);
         assert_eq!(head.headers()[header::CONTENT_LENGTH], "300000");
         assert!(body_of(head).await.is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_page_too_big_to_rewrite_is_streamed_as_it_is() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().canonicalize().unwrap();
+        std::fs::write(root.join("small.html"), "<html><head></head></html>").unwrap();
+        std::fs::File::create(root.join("huge.html")).unwrap().set_len(MAX_INSPECTED_HTML_BYTES + 1).unwrap();
+        let get = |path: &str| Request::builder().uri(path).body(Body::empty()).unwrap();
+
+        let small = serve(&root, get("/small.html")).await;
+        assert!(small.headers().get(header::ACCEPT_RANGES).is_none(), "a page is rewritten, not streamed");
+        assert!(String::from_utf8(body_of(small).await).unwrap().contains(crate::INSPECTOR_PATH));
+
+        let huge = serve(&root, get("/huge.html")).await;
+        assert_eq!(huge.status(), StatusCode::OK);
+        assert_eq!(huge.headers()[header::ACCEPT_RANGES], "bytes");
+        assert_eq!(huge.headers()[header::CONTENT_LENGTH], (MAX_INSPECTED_HTML_BYTES + 1).to_string());
     }
 
     #[test]

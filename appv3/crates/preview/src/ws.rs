@@ -72,6 +72,11 @@ impl rustls::client::danger::ServerCertVerifier for AnyCertificate {
 fn tls() -> Option<tokio_rustls::TlsConnector> {
     static TLS: std::sync::OnceLock<Option<tokio_rustls::TlsConnector>> = std::sync::OnceLock::new();
     TLS.get_or_init(|| {
+        // rustls 0.23.48 deprecates *ring* for lacking post-quantum key
+        // exchange. This talks to a dev server on this machine, accepting any
+        // certificate, so that does not matter here; aws-lc-rs would add a C
+        // build for no gain. reqwest uses the same provider.
+        #[allow(deprecated)]
         let provider = Arc::new(rustls::crypto::ring::default_provider());
         let mut config = rustls::ClientConfig::builder_with_provider(provider.clone())
             .with_safe_default_protocol_versions()

@@ -2,7 +2,7 @@
 //!
 //! The tools block and the system prompt open the cached prompt prefix: one
 //! changed byte there re-sends the whole context at full price. Text read
-//! from disk (`AGENTS.md`, the skills list) is therefore read on a session's
+//! from disk (the MCP server list) is therefore read on a session's
 //! first call and reused for the rest of it; edits apply to the next session.
 //!
 //! Keyed by session id rather than stored on `AgentSession` because the

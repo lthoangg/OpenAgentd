@@ -40,6 +40,7 @@ pub mod session_activity;
 pub mod session_frozen;
 pub mod side_question;
 pub mod skills;
+pub mod skills_note;
 pub mod snapshot;
 mod snapshot_gix;
 pub mod stream_store;

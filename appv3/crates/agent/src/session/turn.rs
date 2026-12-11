@@ -56,6 +56,7 @@ impl AgentSession {
         crate::workspace_note::transition(&self.pool, sid, crate::workspace_note::AnnounceEvent::sync(ws)).await?;
         crate::global_note::ensure(&self.pool, sid).await?;
         crate::memory_note::ensure(&self.pool, sid, ws).await?;
+        crate::skills_note::ensure(&self.pool, sid, ws).await?;
         crate::date_note::ensure(&self.pool, sid).await?;
         Ok(TurnSettings::resolve(&self.agent(), runtime.0.as_deref(), runtime.1.as_deref()))
     }
@@ -376,6 +377,7 @@ impl AgentSession {
         crate::workspace_note::transition(&self.pool, &sid, crate::workspace_note::AnnounceEvent::sync(&workspace)).await.map_err(dberr)?;
         crate::global_note::ensure(&self.pool, &sid).await.map_err(dberr)?;
         crate::memory_note::ensure(&self.pool, &sid, &workspace).await.map_err(dberr)?;
+        crate::skills_note::ensure(&self.pool, &sid, &workspace).await.map_err(dberr)?;
         crate::date_note::ensure(&self.pool, &sid).await.map_err(dberr)?;
         crate::session_frozen::load(&self.pool, &sid).await.map_err(dberr)?;
         if let Some(row) = db::get_session(&self.pool, &sid).await.map_err(dberr)? {

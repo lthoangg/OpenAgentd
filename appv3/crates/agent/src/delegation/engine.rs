@@ -60,6 +60,7 @@ pub async fn create_session(pool: &DbPool, sender: &str, workspace: &str, reply:
     workspace_note::transition(pool, &sid, AnnounceEvent::sync(workspace)).await?;
     crate::global_note::ensure(pool, &sid).await?;
     crate::memory_note::ensure(pool, &sid, workspace).await?;
+    crate::skills_note::ensure(pool, &sid, workspace).await?;
     crate::date_note::ensure(pool, &sid).await?;
     let link = super::link(pool, sender, &sid, reply).await?;
     db::update_session(pool, &sid, db::SessionUpdate { agent_name: Some(Some(link.handle.clone())), title: Some(Some(link.handle.clone())), ..Default::default() }).await?;

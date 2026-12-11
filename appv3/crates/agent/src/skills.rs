@@ -6,7 +6,6 @@ pub mod invocation;
 
 use crate::tools::invalid_args;
 use appv3_core::settings::settings;
-use appv3_providers::ChatMessage;
 use appv3_tools::{Tool, ToolContext, ToolOutput, ToolResult};
 use async_trait::async_trait;
 use frontmatter::try_parse_frontmatter_at;
@@ -359,106 +358,20 @@ pub fn discover_skills(workspace: Option<&Path>) -> Vec<SkillInfo> {
     discover_in(&skill_roots(workspace), &plugin_skills(), workspace)
 }
 
-/// `Path.as_uri()`.
-fn as_uri(p: &Path) -> String {
-    let mut out = String::from("file://");
-    for b in p.display().to_string().bytes() {
-        if b.is_ascii_alphanumeric() || b"_.-~/".contains(&b) {
-            out.push(b as char);
-        } else {
-            out.push_str(&format!("%{b:02X}"));
-        }
-    }
-    out
+/// The skills the model may load on its own, by name, with their
+/// descriptions: the list a session's `<available_skills>` notes hold
+/// (`crate::skills_note`).
+pub fn model_skills(workspace: Option<&Path>) -> BTreeMap<String, String> {
+    listed(discover_skills(workspace))
 }
 
-/// `format_available_skills`: the skills the model may load on its own.
-pub fn format_available_skills(workspace: Option<&Path>, verbose: bool) -> String {
-    skill_list(discover_skills(workspace), verbose)
-}
-
-fn skill_list(skills: Vec<SkillInfo>, verbose: bool) -> String {
-    let mut skills: Vec<SkillInfo> = skills.into_iter().filter(|s| s.model_invocable && !s.description.trim().is_empty()).collect();
-    if skills.is_empty() {
-        return "No skills are currently available.".into();
-    }
-    skills.sort_by(|a, b| a.name.cmp(&b.name));
-    if verbose {
-        let mut lines = vec!["<available_skills>".to_string()];
-        for s in &skills {
-            lines.push("  <skill>".into());
-            lines.push(format!("    <name>{}</name>", s.name));
-            lines.push(format!("    <description>{}</description>", s.description));
-            lines.push(format!("    <location>{}</location>", as_uri(&s.dir)));
-            lines.push("  </skill>".into());
-        }
-        lines.push("</available_skills>".into());
-        return lines.join("\n");
-    }
-    let mut lines = vec!["## Available Skills".to_string()];
-    lines.extend(skills.iter().map(|s| format!("- **{}**: {}", s.name, s.description)));
-    lines.join("\n")
-}
-
-pub fn skill_tool_description(workspace: Option<&Path>) -> String {
-    [
-        "Load a skill's instructions. When a task matches a skill below, load it before starting the work, once: when it is already in the conversation, reuse it.",
-        "",
-        &format_available_skills(workspace, false),
-    ]
-    .join("\n")
-}
-
-/// Skills already loaded in `messages`.
-fn loaded_from_messages(messages: &[ChatMessage]) -> BTreeMap<String, String> {
-    let mut loaded: BTreeMap<String, String> = BTreeMap::new();
-    let mut order: Vec<String> = Vec::new();
-    let mut pending: std::collections::HashMap<String, String> = Default::default();
-    for m in messages {
-        // A skill the user ran with `/name` was loaded by its hidden message.
-        if let ChatMessage::User { content: Some(c), meta, .. } = m {
-            if let Some(name) = meta.extra.as_ref().and_then(|e| e.get(invocation::SKILL_LOAD_EXTRA)).and_then(Value::as_str).filter(|n| !n.is_empty()) {
-                // The first load holds the skill's text; a repeat is a short pointer to it.
-                if !c.is_empty() && loaded.get(name).is_none_or(|t| t.is_empty()) {
-                    loaded.insert(name.to_string(), c.clone());
-                }
-            }
-        }
-        if let ChatMessage::Assistant(a) = m {
-            for tc in a.tool_calls.iter().flatten() {
-                if tc.function.name != "skill" {
-                    continue;
-                }
-                let args: Value = match serde_json::from_str(if tc.function.arguments.is_empty() { "{}" } else { &tc.function.arguments }) {
-                    Ok(v) => v,
-                    Err(_) => continue,
-                };
-                if let Some(name) = args.get("skill_name").and_then(|v| v.as_str()).filter(|s| !s.is_empty()) {
-                    if !loaded.contains_key(name) {
-                        loaded.insert(name.into(), String::new());
-                        order.push(name.into());
-                        if !tc.id.is_empty() {
-                            pending.insert(tc.id.clone(), name.into());
-                        }
-                    }
-                }
-            }
-        }
-        if let ChatMessage::Tool { tool_call_id, content, .. } = m {
-            if let Some(name) = pending.remove(tool_call_id) {
-                if let Some(c) = content.as_deref().filter(|c| !c.is_empty()) {
-                    loaded.insert(name, c.to_string());
-                }
-            }
-        }
-    }
-    loaded
+fn listed(skills: Vec<SkillInfo>) -> BTreeMap<String, String> {
+    skills.into_iter().filter(|s| s.model_invocable && !s.description.trim().is_empty()).map(|s| (s.name, s.description)).collect()
 }
 
 /// A skill found by name.
 struct Found {
     name: String,
-    stem: String,
     /// The skill's body, prefixed with its directory.
     text: String,
 }
@@ -503,7 +416,7 @@ async fn load_candidate_with_meta(
     tracing::info!("skill_loaded name={} file={}", name, path.strip_prefix(&c.root).unwrap_or(path).display());
     let rendered = c.render(&body, workspace);
     let dir_value = render_tokens("{SKILL_DIR}", path.parent(), workspace);
-    let found = Found { name, stem: c.stem.clone(), text: format!("Skill directory: {dir_value}\n\n{rendered}") };
+    let found = Found { name, text: format!("Skill directory: {dir_value}\n\n{rendered}") };
     Ok(Some((meta, found)))
 }
 
@@ -518,16 +431,6 @@ impl Tool for SkillTool {
     fn name(&self) -> &str {
         "skill"
     }
-    fn definition_for(&self, ctx: &ToolContext) -> Value {
-        let mut def = self.definition();
-        if let Some(d) = def.pointer_mut("/function/description") {
-            // Fixed for the session: it opens the cached tools block.
-            let ws = ctx_workspace(ctx);
-            let key = format!("skill_tool_description\u{0}{}", ws.display());
-            *d = Value::String(crate::session_frozen::get_or_freeze(ctx.session_id.as_deref(), &key, || skill_tool_description(Some(&ws))));
-        }
-        def
-    }
     async fn run(&self, ctx: &ToolContext, args: Value) -> ToolResult {
         let obj = args.as_object().cloned().unwrap_or_default();
         let raw = obj.get("skill_name").or_else(|| obj.get("name")).or_else(|| obj.get("skill"));
@@ -537,45 +440,16 @@ impl Tool for SkillTool {
             Some(_) => return Err(invalid_args("skill", &["skill_name: Input should be a valid string".into()])),
         };
         let workspace = ctx_workspace(ctx);
-        // state.metadata.setdefault("loaded_skills", ...)
-        {
-            let mut meta = ctx.metadata.lock().unwrap();
-            if !meta.contains_key("loaded_skills") {
-                let from_msgs = ctx.messages.as_deref().map(|m| loaded_from_messages(m)).unwrap_or_default();
-                let m: Map<String, Value> = from_msgs.into_iter().map(|(k, v)| (k, Value::String(v))).collect();
-                meta.insert("loaded_skills".into(), Value::Object(m));
-            }
-        }
-        // An earlier load's text answers only when the skill is gone from
-        // disk; otherwise a load returns the skill's current body.
-        let earlier = || -> Option<String> {
-            let meta = ctx.metadata.lock().unwrap();
-            meta.get("loaded_skills").and_then(|l| l.get(&skill_name)).and_then(|v| v.as_str()).filter(|s| !s.is_empty()).map(String::from)
-        };
         let roots: Vec<PathBuf> = skill_roots(Some(&workspace)).into_iter().filter(|r| r.is_dir()).collect();
         let plugins = plugin_skills();
-        if roots.is_empty() && plugins.is_empty() {
-            if let Some(hit) = earlier() {
-                tracing::info!("skill_reused name={}", skill_name);
-                return Ok(ToolOutput::text(hit));
-            }
-            return Ok(ToolOutput::text("Skills directory not found."));
-        }
-        if let Some(Found { name, stem, text }) = find_skill(&roots, &plugins, &skill_name, Some(&workspace)).await? {
-            let mut meta = ctx.metadata.lock().unwrap();
-            if let Some(Value::Object(l)) = meta.get_mut("loaded_skills") {
-                l.insert(skill_name.clone(), json!(text));
-                l.insert(name, json!(text));
-                l.insert(stem, json!(text));
-            }
+        if let Some(Found { text, .. }) = find_skill(&roots, &plugins, &skill_name, Some(&workspace)).await? {
             return Ok(ToolOutput::text(text));
         }
-        if let Some(hit) = earlier() {
-            tracing::info!("skill_reused name={}", skill_name);
-            return Ok(ToolOutput::text(hit));
-        }
-        let available: Vec<Value> = discover_skills(Some(&workspace)).into_iter().map(|s| Value::String(s.name)).collect();
-        Ok(ToolOutput::text(format!("Skill '{skill_name}' not found. Available: {}", crate::pystr::py_repr(&Value::Array(available)))))
+        // Gone from disk: a skill removed since it was listed (or loaded)
+        // refuses, so the agent does not follow instructions the user took away.
+        let available: Vec<String> = model_skills(Some(&workspace)).into_keys().collect();
+        let available = if available.is_empty() { "none".to_string() } else { available.join(", ") };
+        Err(appv3_tools::ToolError::Execution(format!("Skill '{skill_name}' is not installed: it was removed or renamed, so it cannot be loaded. Installed skills: {available}.")))
     }
 }
 
@@ -583,22 +457,6 @@ impl Tool for SkillTool {
 mod tests {
     use super::*;
     use frontmatter::{parse_frontmatter_strict, StrictFrontmatter};
-
-    #[test]
-    fn loaded_skills_scan() {
-        let a = appv3_providers::AssistantMessage { tool_calls: Some(vec![appv3_providers::ToolCall::new("c1", "skill", r#"{"skill_name":"foo"}"#)]), ..Default::default() };
-        let msgs = vec![ChatMessage::Assistant(a), ChatMessage::tool("c1", Some("skill".into()), "BODY")];
-        assert_eq!(loaded_from_messages(&msgs).get("foo").map(String::as_str), Some("BODY"));
-    }
-
-    #[test]
-    fn a_skill_run_with_a_slash_command_counts_as_loaded() {
-        let mut note = ChatMessage::user("SKILL TEXT");
-        note.meta_mut().extra = Some(Map::from_iter([(invocation::SKILL_LOAD_EXTRA.to_string(), json!("impeccable"))]));
-        let mut again = ChatMessage::user("The user ran `/impeccable` again.");
-        again.meta_mut().extra = note.meta().extra.clone();
-        assert_eq!(loaded_from_messages(&[note, again]).get("impeccable").map(String::as_str), Some("SKILL TEXT"));
-    }
 
     #[tokio::test]
     async fn a_plugin_skill_runs_by_its_menu_name() {
@@ -673,8 +531,8 @@ mod tests {
         let skills = discover_in(std::slice::from_ref(&root), &[], None);
         let invocable: Vec<(&str, bool)> = skills.iter().map(|s| (s.name.as_str(), s.model_invocable)).collect();
         assert_eq!(invocable, [("broken-yaml", false), ("hidden", false), ("shown", true)], "the lenient fallback reads the flag too");
-        let list = skill_list(skills, false);
-        assert!(list.contains("**shown**") && !list.contains("hidden") && !list.contains("broken-yaml"), "{list}");
+        let list = listed(skills);
+        assert_eq!(list.keys().collect::<Vec<_>>(), ["shown"], "{list:?}");
         assert!(find_skill(std::slice::from_ref(&root), &[], "hidden", None).await.unwrap().is_some());
     }
 

@@ -291,6 +291,43 @@ async fn only_the_newest_workspace_and_instructions_notes_survive_compaction() {
     }
 }
 
+/// A skills note as `skills_note::ensure` saves it.
+fn skills_note(text: &str, full: bool, skills: &[(&str, &str)]) -> ChatMessage {
+    let record = crate::skills_note::Record { full, skills: skills.iter().map(|(n, d)| (n.to_string(), d.to_string())).collect() };
+    let mut m = workspace_note(appv3_db::SKILLS_NOTE_KEY, text);
+    m.meta_mut().extra.as_mut().unwrap().insert(appv3_db::SKILLS_NOTE_KEY.into(), serde_json::to_value(&record).unwrap());
+    m
+}
+
+/// The newest skills note folded away keeps its place when it lists every
+/// skill; a change note is replaced by a full list just before the summary,
+/// so the conversation never holds a change without the list it changes.
+#[tokio::test]
+async fn compaction_keeps_a_full_skill_list() {
+    let (full, delta) = ("<available_skills>\nFULL deploy\n</available_skills>", "<available_skills>\nADDED review\n</available_skills>");
+    let kept = compact(0, vec![skills_note(full, true, &[("deploy", "Ship.")]), ChatMessage::user("Fix it."), ChatMessage::assistant("Fixed.")]).await;
+    let (i, note) = find(&kept, full);
+    assert!(visible(&kept, full) && note.meta().pinned && i < summary_index(&kept));
+
+    let state = compact(
+        0,
+        vec![
+            skills_note(full, true, &[("deploy", "Ship.")]),
+            ChatMessage::user("Fix it."),
+            ChatMessage::assistant("Fixed."),
+            skills_note(delta, false, &[("deploy", "Ship."), ("review", "Review.")]),
+            ChatMessage::user("Port it."),
+            ChatMessage::assistant("Ported."),
+        ],
+    )
+    .await;
+    assert!(!visible(&state, full) && !visible(&state, delta), "both folded away");
+    let restated = crate::skills_note::full_text(&[("deploy".to_string(), "Ship.".to_string()), ("review".into(), "Review.".into())].into_iter().collect());
+    let (i, note) = find(&state, &restated);
+    assert!(visible(&state, &restated) && note.meta().pinned && i + 1 == summary_index(&state), "a full list right before the summary");
+    assert!(crate::skills_note::Record::of(note.meta().extra.as_ref()).is_some_and(|r| r.full));
+}
+
 /// The summary records what the agent said it started; only the runtime
 /// knows what still runs.
 #[cfg(unix)]

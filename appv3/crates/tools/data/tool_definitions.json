@@ -191,12 +191,12 @@
     "type": "function",
     "function": {
       "name": "skill",
-      "description": "Load a skill's instructions. When a task matches a skill below, load it before starting the work.\n\nCall this at most once per skill. If already loaded in the visible conversation, reuse those instructions instead of calling this tool again.",
+      "description": "Load a skill's instructions. The `<available_skills>` notes in the conversation list the skills you can load; the newest one says what changed. When a task matches a skill, load it before starting the work.\n\nCall this at most once per skill. If already loaded in the visible conversation, reuse those instructions instead of calling this tool again.",
       "parameters": {
         "type": "object",
         "properties": {
           "skill_name": {
-            "description": "Skill name from the available-skills list.",
+            "description": "Skill name from the `<available_skills>` notes.",
             "type": "string"
           }
         },

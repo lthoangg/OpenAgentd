@@ -90,7 +90,7 @@ async fn the_date_is_a_note_added_once_per_day_and_the_system_prompt_never_chang
     assert!(sent.iter().all(|r| &r[0].1 == system), "the system prompt is the same bytes every day");
     assert!(!system.contains("2031-") && !system.to_lowercase().contains("current date") && !system.contains("current_date"), "no date in the system prompt");
     let all: String = sent[4][1..].iter().map(|(_, c)| c.as_str()).collect::<Vec<_>>().join("\n---\n");
-    let (d10, one, d11, three) = (all.find("2031-03-10").unwrap(), all.find("one").unwrap(), all.find("2031-03-11").unwrap(), all.find("three").unwrap());
+    let (d10, one, d11, three) = (all.find("2031-03-10").unwrap(), all.find("\n\none").unwrap(), all.find("2031-03-11").unwrap(), all.find("\n\nthree").unwrap());
     assert!(d10 < one && one < d11 && d11 < three, "each note comes before its day's first message: {all}");
 }
 

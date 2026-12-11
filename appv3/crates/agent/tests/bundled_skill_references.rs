@@ -59,6 +59,6 @@ async fn self_healing_references_are_readable_but_not_writable() {
     let body = text(read.run(&ctx, json!({"path": path})).await.unwrap());
     assert!(body.contains("# MCP servers"), "{body}");
 
-    let missing = text(appv3_agent::skills::SkillTool.run(&ctx, json!({"skill_name": "skill-installer"})).await.unwrap());
-    assert!(missing.starts_with("Skill 'skill-installer' not found"), "{missing}");
+    let missing = appv3_agent::skills::SkillTool.run(&ctx, json!({"skill_name": "skill-installer"})).await.unwrap_err().to_string();
+    assert!(missing.starts_with("Skill 'skill-installer' is not installed"), "{missing}");
 }

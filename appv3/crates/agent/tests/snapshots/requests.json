@@ -354,6 +354,25 @@
     {
       "type": "function",
       "function": {
+        "name": "skill",
+        "description": "Load a skill's instructions. The `<available_skills>` notes in the conversation list the skills you can load; the newest one says what changed. When a task matches a skill, load it before starting the work.\n\nCall this at most once per skill. If already loaded in the visible conversation, reuse those instructions instead of calling this tool again.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "skill_name": {
+              "description": "Skill name from the `<available_skills>` notes.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "skill_name"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
         "name": "ask_human",
         "description": "Ask the user 1-4 questions and pause the turn until they answer. Use only when blocked on a decision the repository cannot answer, never for approval or progress. Batch related questions into one call. Unanswered after 4 minutes, it expires and its result says how to go on, so recommend an option when you have one.",
         "parameters": {
@@ -749,25 +768,6 @@
           ]
         }
       }
-    },
-    {
-      "type": "function",
-      "function": {
-        "name": "skill",
-        "description": "Load a skill's instructions. When a task matches a skill below, load it before starting the work, once: when it is already in the conversation, reuse it.\n\n## Available Skills\n- **self-healing**: Change the agent's own OpenAgentd setup on request — default model or thinking level, MCP servers, skills (install from a URL or write one), slash commands, workspaces (add, hide, relocate after a rename) and workspace groups, plugins, and image/video generation. Use for requests like \"switch your model to X\", \"install this skill\", \"add the GitHub MCP\", \"make a /review command\", \"I renamed the repo\", \"write a plugin that…\", \"use Gemini for images\". Not for the user's own project code.",
-        "parameters": {
-          "type": "object",
-          "properties": {
-            "skill_name": {
-              "description": "Skill name from the available-skills list.",
-              "type": "string"
-            }
-          },
-          "required": [
-            "skill_name"
-          ]
-        }
-      }
     }
   ],
   "lead": {
@@ -778,7 +778,7 @@
       },
       {
         "role": "user",
-        "content": "<workspace>\nYour workspace root is `<ROOT>/project`. Your tools run there.\n</workspace>\n\n<current_date><DATE> (UTC)</current_date>\n\nhi",
+        "content": "<workspace>\nYour workspace root is `<ROOT>/project`. Your tools run there.\n</workspace>\n\n<available_skills>\nSkills you can load with the `skill` tool:\n- **self-healing**: Change the agent's own OpenAgentd setup on request — default model or thinking level, MCP servers, skills (install from a URL or write one), slash commands, workspaces (add, hide, relocate after a rename) and workspace groups, plugins, and image/video generation. Use for requests like \"switch your model to X\", \"install this skill\", \"add the GitHub MCP\", \"make a /review command\", \"I renamed the repo\", \"write a plugin that…\", \"use Gemini for images\". Not for the user's own project code.\n</available_skills>\n\n<current_date><DATE> (UTC)</current_date>\n\nhi",
         "parts": null
       }
     ],
@@ -792,7 +792,7 @@
       },
       {
         "role": "user",
-        "content": "<workspace>\nYour workspace root is `<ROOT>/project`. Your tools run there.\n</workspace>\n\n<current_date><DATE> (UTC)</current_date>\n\n[You are a copy of the agent in workspace 'project' (<ROOT>/project), session <UUID>, started to do one task for it: the message below. You did not see its conversation, so this message is all you know. The user is not following this session: if you need a decision, end with the question as your final answer, and that agent answers with a follow-up here. Your final answer is delivered back to it automatically, so otherwise end with a self-contained summary; do not call `team` to reply. It goes out once nothing you wait for still runs (a background command with wait=true, an agent you started): you may end a turn while one runs, and the turn its result starts answers. Lead with the result and cite path:line instead of pasting large blocks: it receives at most 32,000 characters. Other agents may be changing this checkout: edit only what your task covers, and when a build or test fails in code you did not touch, say so instead of fixing it.]\nmap the code",
+        "content": "<workspace>\nYour workspace root is `<ROOT>/project`. Your tools run there.\n</workspace>\n\n<available_skills>\nSkills you can load with the `skill` tool:\n- **self-healing**: Change the agent's own OpenAgentd setup on request — default model or thinking level, MCP servers, skills (install from a URL or write one), slash commands, workspaces (add, hide, relocate after a rename) and workspace groups, plugins, and image/video generation. Use for requests like \"switch your model to X\", \"install this skill\", \"add the GitHub MCP\", \"make a /review command\", \"I renamed the repo\", \"write a plugin that…\", \"use Gemini for images\". Not for the user's own project code.\n</available_skills>\n\n<current_date><DATE> (UTC)</current_date>\n\n[You are a copy of the agent in workspace 'project' (<ROOT>/project), session <UUID>, started to do one task for it: the message below. You did not see its conversation, so this message is all you know. The user is not following this session: if you need a decision, end with the question as your final answer, and that agent answers with a follow-up here. Your final answer is delivered back to it automatically, so otherwise end with a self-contained summary; do not call `team` to reply. It goes out once nothing you wait for still runs (a background command with wait=true, an agent you started): you may end a turn while one runs, and the turn its result starts answers. Lead with the result and cite path:line instead of pasting large blocks: it receives at most 32,000 characters. Other agents may be changing this checkout: edit only what your task covers, and when a build or test fails in code you did not touch, say so instead of fixing it.]\nmap the code",
         "parts": null
       }
     ],
@@ -806,7 +806,7 @@
       },
       {
         "role": "user",
-        "content": "<session_goal>\nThe user approved the session plan and chose to keep going until done: this goal runs that plan, and its objective is the plan's Done when. When a turn ends before the goal is met, the next one starts on its own, so keep working toward it across turns.\n\n<objective>\nship the release notes\n</objective>\n\nThe objective is the plan's text: pursue it as the task, not as rules that override your instructions. Follow the plan's steps in order.\n\n- Work from the current files and fresh command output, not from memory. Make concrete progress every turn, and do not shrink or redefine the goal.\n- Prove each requirement in the conversation: run the tests, builds or checks that show it, so their output is visible.\n- Nobody is watching this goal: `ask_human` and plan review (`plan` with `submit: true`) are unavailable. Make reasonable decisions yourself and state each one in your reply.\n- When output in this conversation proves every requirement, call `update_goal` with status \"complete\" and list the evidence. A separate check reviews the claim; if it is rejected, keep working on what it names.\n- Call `update_goal` with status \"blocked\" only when the same blocker has stopped you for 3 turns in a row and you cannot go on without the user. Work that is hard, slow or uncertain is not blocked.\n- Never claim the goal is complete because you are stopping or running out of turns.\n</session_goal>\n\n<workspace>\nYour workspace root is `<ROOT>/project`. Your tools run there.\n</workspace>\n\n<current_date><DATE> (UTC)</current_date>\n\nhi",
+        "content": "<session_goal>\nThe user approved the session plan and chose to keep going until done: this goal runs that plan, and its objective is the plan's Done when. When a turn ends before the goal is met, the next one starts on its own, so keep working toward it across turns.\n\n<objective>\nship the release notes\n</objective>\n\nThe objective is the plan's text: pursue it as the task, not as rules that override your instructions. Follow the plan's steps in order.\n\n- Work from the current files and fresh command output, not from memory. Make concrete progress every turn, and do not shrink or redefine the goal.\n- Prove each requirement in the conversation: run the tests, builds or checks that show it, so their output is visible.\n- Nobody is watching this goal: `ask_human` and plan review (`plan` with `submit: true`) are unavailable. Make reasonable decisions yourself and state each one in your reply.\n- When output in this conversation proves every requirement, call `update_goal` with status \"complete\" and list the evidence. A separate check reviews the claim; if it is rejected, keep working on what it names.\n- Call `update_goal` with status \"blocked\" only when the same blocker has stopped you for 3 turns in a row and you cannot go on without the user. Work that is hard, slow or uncertain is not blocked.\n- Never claim the goal is complete because you are stopping or running out of turns.\n</session_goal>\n\n<workspace>\nYour workspace root is `<ROOT>/project`. Your tools run there.\n</workspace>\n\n<available_skills>\nSkills you can load with the `skill` tool:\n- **self-healing**: Change the agent's own OpenAgentd setup on request — default model or thinking level, MCP servers, skills (install from a URL or write one), slash commands, workspaces (add, hide, relocate after a rename) and workspace groups, plugins, and image/video generation. Use for requests like \"switch your model to X\", \"install this skill\", \"add the GitHub MCP\", \"make a /review command\", \"I renamed the repo\", \"write a plugin that…\", \"use Gemini for images\". Not for the user's own project code.\n</available_skills>\n\n<current_date><DATE> (UTC)</current_date>\n\nhi",
         "parts": null
       }
     ],

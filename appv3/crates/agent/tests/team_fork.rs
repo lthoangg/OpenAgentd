@@ -80,9 +80,11 @@ async fn a_fork_starts_with_the_conversation_and_a_copy_with_the_message_alone()
     // The lead's first turn was told its workspace, its project's
     // `AGENTS.md` and the date before its prompt.
     workspace_note::transition(&pool, &lead, AnnounceEvent::sync(&ws)).await.unwrap();
+    appv3_agent::skills_note::ensure(&pool, &lead, &ws).await.unwrap();
     appv3_agent::date_note::ensure(&pool, &lead).await.unwrap();
+    let skills = appv3_agent::skills_note::full_text(&appv3_agent::skills::model_skills(Some(std::path::Path::new(&ws))));
     let opening = format!(
-        "{}\n\n{}\n\n{}",
+        "{}\n\n{}\n\n{skills}\n\n{}",
         workspace_note::first_note(&ws, false),
         workspace_note::instructions_note("AGENTS.md", "Run make verify.", false),
         appv3_agent::date_note::text(appv3_agent::date_note::today())
@@ -138,7 +140,7 @@ async fn a_fork_starts_with_the_conversation_and_a_copy_with_the_message_alone()
     assert_eq!(row.title.as_deref(), Some("agent#1"));
     let copied: Vec<Value> =
         appv3_db::llm_window_rows(&pool, &child, true).await.unwrap().iter().filter_map(|r| r.extra_json()).filter(|e| e.get("forked_from").is_some()).collect();
-    assert_eq!(copied.len(), 8, "the lead's three notes and its five rows: {copied:?}");
+    assert_eq!(copied.len(), 9, "the lead's four notes and its five rows: {copied:?}");
     assert!(copied.iter().all(|e| e["forked_from"] == json!(lead) && e.get("usage").is_none()), "{copied:?}");
 
     // The lead reads the report; its request and the fork's open alike.

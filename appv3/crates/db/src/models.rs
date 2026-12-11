@@ -35,10 +35,18 @@ pub const DATE_NOTE_KEY: &str = "current_date";
 /// compaction like a `<workspace>` note.
 pub const GLOBAL_INSTRUCTIONS_KEY: &str = "global_instructions";
 
+/// `extra` key of an `<available_skills>` note (`agent::skills_note`): the
+/// full skill list as of the note, and whether its text is that list or
+/// only the change since the note before. Kept by an undo; compaction keeps
+/// a full list in its place.
+pub const SKILLS_NOTE_KEY: &str = "skills_note";
+
 /// The notes that record what a session was told rather than what was
-/// said: an undo keeps them (`queries::queued::revert_tail`) and
-/// compaction keeps the newest of each (`agent::hooks::summarization`).
-pub const KEPT_NOTE_KEYS: [&str; 5] = [WORKSPACE_NOTE_KEY, PROJECT_INSTRUCTIONS_KEY, GLOBAL_INSTRUCTIONS_KEY, MEMORY_NOTE_KEY, DATE_NOTE_KEY];
+/// said. Each is append-only: once sent it is never edited, moved or
+/// deleted, and a change is told by a new note after it. An undo keeps
+/// them (`queries::queued::revert_tail`); compaction, the one sanctioned
+/// rewrite, keeps the newest of each (`agent::hooks::summarization`).
+pub const KEPT_NOTE_KEYS: [&str; 6] = [WORKSPACE_NOTE_KEY, PROJECT_INSTRUCTIONS_KEY, GLOBAL_INSTRUCTIONS_KEY, MEMORY_NOTE_KEY, DATE_NOTE_KEY, SKILLS_NOTE_KEY];
 
 /// `session_messages.kind` values.
 pub mod kind {

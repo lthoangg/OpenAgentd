@@ -8,8 +8,8 @@
 //! which opens the cached prompt prefix, so two users share it up to the
 //! first tool whose text differs between them. Tools with fixed text come
 //! first; a tool whose description varies per user or workspace goes last,
-//! the least varying first (`mcp` lists server names, `skill` lists every
-//! installed skill). Reordering re-sends every session's context once.
+//! the least varying first (`mcp` lists server names). Reordering re-sends
+//! every session's context once.
 
 use crate::loader::ProviderFactory;
 use crate::session::AgentSession;
@@ -64,6 +64,8 @@ pub static TOOLS: &[ToolEntry] = &[
     ToolEntry { name: "shell", offer: Offer::Always(|| Arc::new(appv3_tools::shell::ShellTool)) },
     ToolEntry { name: "web_fetch", offer: Offer::Always(|| Arc::new(appv3_tools::web::WebFetchTool)) },
     ToolEntry { name: "web_search", offer: Offer::Always(|| Arc::new(appv3_tools::web_search::WebSearchTool)) },
+    // Fixed text: the skills themselves are in `<available_skills>` notes (`crate::skills_note`).
+    ToolEntry { name: "skill", offer: Offer::Always(|| Arc::new(crate::skills::SkillTool)) },
     ToolEntry {
         name: "ask_human",
         offer: Offer::Session(|s| some(crate::tools::ask_human::AskHumanTool { session_id: s.sid.to_string(), pool: s.pool.clone(), agent_name: s.agent_name.to_string() })),
@@ -78,8 +80,6 @@ pub static TOOLS: &[ToolEntry] = &[
     ToolEntry { name: "preview", offer: Offer::Session(|s| if s.workspace.is_empty() { None } else { some(crate::tools::preview::PreviewTool) }) },
     // Lists the user's MCP server names, frozen for the session.
     ToolEntry { name: "mcp", offer: Offer::Mcp },
-    // Lists the user's and the workspace's skills, frozen for the session.
-    ToolEntry { name: "skill", offer: Offer::Always(|| Arc::new(crate::skills::SkillTool)) },
 ];
 
 /// Tools a read-only agent's turns leave out: those that edit files, save
@@ -154,7 +154,7 @@ mod tests {
         let names: Vec<&str> = TOOLS.iter().map(|e| e.name).collect();
         assert_eq!(
             names,
-            ["schedule", "script", "memory", "patch", "read", "shell", "web_fetch", "web_search", "ask_human", "team", "plan", "update_goal", "preview", "mcp", "skill"]
+            ["schedule", "script", "memory", "patch", "read", "shell", "web_fetch", "web_search", "skill", "ask_human", "team", "plan", "update_goal", "preview", "mcp"]
         );
         assert_eq!(own_tool_names(), ["schedule", "script", "memory", "patch", "read", "shell", "web_fetch", "web_search", "skill"]);
     }
@@ -167,6 +167,6 @@ mod tests {
         }
         set.add(Arc::new(crate::tools::preview::PreviewTool));
         order_block(&mut set);
-        assert_eq!(set.names(), ["schedule", "script", "memory", "patch", "read", "shell", "web_fetch", "web_search", "preview", "skill"]);
+        assert_eq!(set.names(), ["schedule", "script", "memory", "patch", "read", "shell", "web_fetch", "web_search", "skill", "preview"]);
     }
 }

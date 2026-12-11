@@ -2,21 +2,21 @@
 //!
 //! `install()` (tauri-plugin-updater >= 2.14) checks the bytes it is given
 //! against the published signature, so the download goes in exactly as it
-//! came: never re-sign or repack it here. One install at a time holds the
-//! lease (`AppState::update_install`); see [`InstallLease`] and
+//! came: never re-sign or repack it here. What phase the update is in, and
+//! which moves are allowed, is [`crate::update_phase`]; see
 //! [`install_verified`] for the order and why the app restarts only once.
 
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
-use std::sync::Arc;
+use std::sync::atomic::{AtomicI64, Ordering};
 use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_updater::UpdaterExt;
 #[cfg(test)]
 use tauri_plugin_dialog::MessageDialogResult;
 
+use crate::update_phase::UpdateEvent;
 use crate::{AppState, CachedUpdateState, persist_active_window_state};
 use crate::menu::{now_unix, update_tray_status};
 use crate::window::show_target_window;
@@ -148,43 +148,6 @@ pub fn validate_install_preconditions(
     Ok(())
 }
 
-/// Ownership of the one update install. Taken before any asynchronous
-/// precondition, so a second "Install & Restart" (another window, a
-/// double tap) cannot run a parallel install. Dropped (released) on every
-/// failure; on success the app restarts while holding it.
-///
-/// Deliberately not the app's `quitting` flag: setting that at entry would
-/// close windows for real and stop crash recovery before the bytes were
-/// verified.
-pub struct InstallLease {
-    flag: Arc<AtomicBool>,
-}
-
-impl Drop for InstallLease {
-    fn drop(&mut self) {
-        self.flag.store(false, Ordering::SeqCst);
-    }
-}
-
-/// How an install request starts.
-pub enum InstallEntry {
-    Proceed(InstallLease),
-    /// Another install owns the operation; it restarts the app on success.
-    AlreadyInstalling,
-    /// The app is already exiting or restarting.
-    Quitting,
-}
-
-pub fn begin_install(install: &Arc<AtomicBool>, quitting: &AtomicBool) -> InstallEntry {
-    if quitting.load(Ordering::SeqCst) {
-        return InstallEntry::Quitting;
-    }
-    match install.compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst) {
-        Ok(_) => InstallEntry::Proceed(InstallLease { flag: install.clone() }),
-        Err(_) => InstallEntry::AlreadyInstalling,
-    }
-}
-
 /// The effects of one install, in the order [`install_verified`] runs them.
 /// The app's are `AppInstall`; tests record them.
 pub(crate) trait InstallSteps {
@@ -294,7 +257,7 @@ pub async fn run_update_check(app: AppHandle, silent: bool) -> Result<UpdateStat
         Ok(Some(update)) => {
             log::info!("updater check found version={}", update.version);
             let state: tauri::State<'_, AppState> = app.state();
-            let cached = state.update_state.lock().await.clone();
+            let cached = state.update.bundle();
             let status = if cached
                 .as_ref()
                 .is_some_and(|c| c.version == update.version && c.bytes_path.is_file())
@@ -346,13 +309,6 @@ pub async fn run_update_check(app: AppHandle, silent: bool) -> Result<UpdateStat
 
 pub async fn run_update_download(app: AppHandle) -> Result<UpdateStatus, String> {
     log::info!("updater download started");
-    // A new download is refused while an install holds its lease. A download
-    // that was already running may still finish and rewrite the cache; the
-    // install is unaffected because it reads the bytes once and verifies and
-    // installs exactly those (`install_verified`).
-    if app.state::<AppState>().update_install.load(Ordering::SeqCst) {
-        return Err("An update is being installed.".into());
-    }
     let updater = app
         .updater()
         .map_err(|e| format!("Updater unavailable: {e}"))?;
@@ -362,7 +318,39 @@ pub async fn run_update_download(app: AppHandle) -> Result<UpdateStatus, String>
         .map_err(|e| format!("Couldn't check for updates: {e}"))?
         .ok_or_else(|| "OpenAgentd is already up to date.".to_string())?;
 
-    update_tray_status(&app, "Status: Downloading update…");
+    // The phase refuses a download while another runs or an install is under
+    // way. An install reads the bytes once and verifies and installs exactly
+    // those (`install_verified`), so it never sees a half-written cache.
+    let state: tauri::State<'_, AppState> = app.state();
+    state
+        .update
+        .apply(UpdateEvent::DownloadStart { version: update.version.clone() })?;
+    match download_and_cache(&app, &update).await {
+        Ok(cached) => {
+            state.update.settle(UpdateEvent::Downloaded(cached));
+            let status = UpdateStatus {
+                status: "downloaded".into(),
+                version: Some(update.version),
+                current_version: env!("CARGO_PKG_VERSION").into(),
+                notes: None,
+                downloaded_bytes: None,
+                total_bytes: None,
+                message: None,
+            };
+            emit_update_status(&app, &status);
+            Ok(status)
+        }
+        Err(error) => {
+            state.update.settle(UpdateEvent::DownloadFailed);
+            update_tray_status(&app, "Status: Running");
+            Err(error)
+        }
+    }
+}
+
+/// Download `update` and write it to the cache as one file.
+async fn download_and_cache(app: &AppHandle, update: &tauri_plugin_updater::Update) -> Result<CachedUpdateState, String> {
+    update_tray_status(app, "Status: Downloading update…");
     let version = update.version.clone();
     log::info!("updater download available version={version}");
     let mut downloaded: u64 = 0;
@@ -397,13 +385,9 @@ pub async fn run_update_download(app: AppHandle) -> Result<UpdateStatus, String>
             },
         )
         .await
-        .map_err(|e| {
-            update_tray_status(&app, "Status: Running");
-            format!("Failed to download update: {e}")
-        })?;
+        .map_err(|e| format!("Failed to download update: {e}"))?;
 
-    let path =
-        cached_update_path(&app, &update.version).map_err(|e| format!("Cache update: {e}"))?;
+    let path = cached_update_path(app, &update.version).map_err(|e| format!("Cache update: {e}"))?;
     // Tens of MB: write on the blocking pool, not an async worker.
     let write_path = path.clone();
     tauri::async_runtime::spawn_blocking(move || write_atomically(&write_path, &bytes))
@@ -411,61 +395,53 @@ pub async fn run_update_download(app: AppHandle) -> Result<UpdateStatus, String>
         .map_err(|e| format!("Write cached update: {e}"))?
         .map_err(|e| format!("Write cached update: {e}"))?;
     log::info!("updater download cached version={} path={}", update.version, path.display());
-    let state: tauri::State<'_, AppState> = app.state();
-    *state.update_state.lock().await = Some(CachedUpdateState {
-        version: update.version.clone(),
-        bytes_path: path,
-    });
-
-    let status = UpdateStatus {
-        status: "downloaded".into(),
-        version: Some(update.version),
-        current_version: env!("CARGO_PKG_VERSION").into(),
-        notes: None,
-        downloaded_bytes: None,
-        total_bytes: None,
-        message: None,
-    };
-    emit_update_status(&app, &status);
-    Ok(status)
+    Ok(CachedUpdateState { version: update.version.clone(), bytes_path: path })
 }
 
 pub async fn run_update_install(app: AppHandle) -> Result<(), String> {
     log::info!("updater install started");
     let state: tauri::State<'_, AppState> = app.state();
 
-    // Guard against a double-invoke: a second "Install & Restart" while an
+    // A second "Install & Restart" (another window, a double tap) while an
     // install is checking, verifying or tearing the app down must not run
-    // another one. A second install queued a redundant restart that fired
-    // *after* the new binary had launched, re-opening the old version on
-    // top of the fresh one. The lease is taken here, before any await; the
+    // another one: it queued a redundant restart that fired *after* the new
+    // binary had launched, re-opening the old version on top of the fresh
+    // one. The phase moves to `Installing` here, before any await; the
     // `quitting` flag is only set once the bytes are verified.
-    let _lease = match begin_install(&state.update_install, &state.quitting) {
-        InstallEntry::Proceed(lease) => lease,
+    if state.quitting.load(Ordering::SeqCst) {
+        log::info!("updater install skipped: already quitting");
+        return Ok(());
+    }
+    let cached = match state.update.apply(UpdateEvent::InstallBegin) {
+        Ok(phase) => phase.bundle().cloned(),
         // Ok, so the frontend doesn't show an error toast: the owning
         // install is in progress and restarts the app on its own.
-        InstallEntry::AlreadyInstalling => {
+        Err(_) if matches!(state.update.phase().kind(), "installing" | "restarting") => {
             log::info!("updater install skipped: another install is in progress");
             return Ok(());
         }
-        InstallEntry::Quitting => {
-            log::info!("updater install skipped: already quitting");
-            return Ok(());
-        }
+        Err(reason) => return Err(reason.into()),
     };
-    let cached_guard = state.update_state.lock().await;
-    let cached = cached_guard.clone();
-    drop(cached_guard);
 
-    install_verified(&mut AppInstall { app: app.clone() }, cached).await?;
+    if let Err(error) = install_verified(&mut AppInstall { app: app.clone() }, cached).await {
+        state.update.settle(UpdateEvent::InstallFailed);
+        return Err(error);
+    }
 
     update_tray_status(&app, "Status: Restarting…");
     log::info!("updater install complete; dispatching app restart");
     let handle = app.clone();
-    restart_dispatched(app.run_on_main_thread(move || {
+    let dispatched = restart_dispatched(app.run_on_main_thread(move || {
         log::info!("updater restart executing on main thread");
         handle.restart();
-    }))?;
+    }));
+    match dispatched {
+        Ok(()) => state.update.settle(UpdateEvent::RestartDispatched),
+        Err(error) => {
+            state.update.settle(UpdateEvent::InstallFailed);
+            return Err(error);
+        }
+    }
 
     // Keep the command pending while restart is in flight so the frontend
     // stays on "Installing / Restarting…" rather than resolving prematurely.
@@ -475,8 +451,8 @@ pub async fn run_update_install(app: AppHandle) -> Result<(), String> {
 }
 
 /// Whether the restart was handed to the main thread. If it was not, the
-/// update is installed but nothing will restart the app: say so, so the lease
-/// is released and the UI stops showing "Restarting…" for ever.
+/// update is installed but nothing will restart the app: say so, so the phase
+/// leaves `Installing` and the UI stops showing "Restarting…" for ever.
 fn restart_dispatched<E: std::fmt::Display>(dispatched: Result<(), E>) -> Result<(), String> {
     dispatched.map_err(|e| format!("The update is installed, but OpenAgentd could not restart itself ({e}). Quit it and open it again."))
 }
@@ -625,7 +601,7 @@ pub fn cached_update_path(app: &AppHandle, version: &str) -> Result<PathBuf> {
 /// Delete update bundles left behind by previous runs, returning how many
 /// were removed.
 ///
-/// `AppState::update_state` — the only handle to a downloaded bundle — is
+/// The update phase — the only handle to a downloaded bundle — is
 /// in-memory and starts as `None`, so a bundle that outlives its process
 /// can never be matched by `validate_install_preconditions` again. Every
 /// `.update` file present at startup is therefore unreachable garbage. A
@@ -738,7 +714,7 @@ mod install_tests {
     }
 
     #[test]
-    fn a_restart_that_could_not_be_dispatched_is_reported_so_the_lease_is_released() {
+    fn a_restart_that_could_not_be_dispatched_is_reported_so_the_install_can_be_retried() {
         assert!(restart_dispatched::<String>(Ok(())).is_ok());
         let msg = restart_dispatched(Err("event loop closed")).unwrap_err();
         assert!(msg.contains("installed") && msg.contains("event loop closed"), "{msg}");
@@ -850,38 +826,6 @@ mod install_tests {
             ["check", "read", "verify", "teardown", "install", "recover had_sidecar=false"]
         );
     }
-
-    #[test]
-    fn a_second_install_is_refused_while_the_first_still_verifies() {
-        let flag = Arc::new(AtomicBool::new(false));
-        let quitting = AtomicBool::new(false);
-
-        let first = begin_install(&flag, &quitting);
-        assert!(matches!(first, InstallEntry::Proceed(_)));
-        // `quitting` is still false: the first install has not verified yet.
-        assert!(matches!(begin_install(&flag, &quitting), InstallEntry::AlreadyInstalling));
-        assert!(!quitting.load(Ordering::SeqCst), "taking the lease is not a quit");
-    }
-
-    #[test]
-    fn a_failed_install_releases_only_its_own_lease() {
-        let flag = Arc::new(AtomicBool::new(false));
-        let quitting = AtomicBool::new(false);
-
-        let InstallEntry::Proceed(lease) = begin_install(&flag, &quitting) else { panic!("first install") };
-        drop(lease); // the install returned an error
-
-        assert!(matches!(begin_install(&flag, &quitting), InstallEntry::Proceed(_)), "the user can retry");
-    }
-
-    #[test]
-    fn no_install_starts_while_the_app_is_quitting() {
-        let flag = Arc::new(AtomicBool::new(false));
-        let quitting = AtomicBool::new(true);
-
-        assert!(matches!(begin_install(&flag, &quitting), InstallEntry::Quitting));
-        assert!(!flag.load(Ordering::SeqCst));
-    }
 }
 
 #[cfg(test)]
@@ -889,7 +833,7 @@ mod cache_tests {
     use super::purge_update_bundles;
 
     // A production cache held a 205 MB bundle for the version already
-    // running: `update_state` is in-memory and starts as `None`, so nothing
+    // running: the update phase is in-memory and starts `Idle`, so nothing
     // could ever reach that file again.
 
     #[test]

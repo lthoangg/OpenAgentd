@@ -6,6 +6,7 @@ mod diagnostics;
 mod answers;
 mod window;
 mod updater;
+mod update_phase;
 mod menu;
 mod commands;
 mod sidecar;
@@ -128,13 +129,12 @@ pub struct AppState {
     /// an update past verification). Windows close for real and the
     /// watchdog stops recovering.
     pub quitting: Arc<AtomicBool>,
-    /// The one update install operation in flight (`updater::InstallLease`).
-    /// Separate from `quitting`: an install owns this from its first
+    /// The app update's phase and downloaded bundle (`update_phase`).
+    /// Separate from `quitting`: an install enters `Installing` at its first
     /// precondition and only sets `quitting` once the bytes are verified.
-    pub update_install: Arc<AtomicBool>,
+    pub update: Arc<update_phase::UpdateLifecycle>,
     pub tray_status: Arc<Mutex<Option<MenuItem<Wry>>>>,
     pub tray_session: Arc<Mutex<Option<MenuItem<Wry>>>>,
-    pub update_state: Arc<Mutex<Option<CachedUpdateState>>>,
     pub active_window_label: Arc<StdMutex<String>>,
     /// Current webview zoom factor per desktop window, mutated by the
     /// View > Zoom menu items. Session-only — not persisted across restarts.
@@ -230,7 +230,7 @@ pub struct BackendError {
     pub message: String,
 }
 
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub struct CachedUpdateState {
     pub version: String,
     pub bytes_path: PathBuf,
@@ -632,10 +632,9 @@ fn main() {
         window_backend_base_urls: Arc::new(StdMutex::new(HashMap::new())),
         force_reloading: Arc::new(AtomicBool::new(false)),
         quitting: Arc::new(AtomicBool::new(false)),
-        update_install: Arc::new(AtomicBool::new(false)),
+        update: Arc::new(update_phase::UpdateLifecycle::default()),
         tray_status: Arc::new(Mutex::new(None)),
         tray_session: Arc::new(Mutex::new(None)),
-        update_state: Arc::new(Mutex::new(None)),
         active_window_label: Arc::new(StdMutex::new(MAIN_WINDOW.to_string())),
         window_zoom_factors: Arc::new(StdMutex::new(HashMap::from([(
             MAIN_WINDOW.to_string(),
@@ -806,8 +805,8 @@ fn main() {
             }
             let updater_handle = app.handle().clone();
             tauri::async_runtime::spawn(async move {
-                // Bundles from previous runs are unreachable (`update_state`
-                // is in-memory and starts empty), so reclaim their disk.
+                // Bundles from previous runs are unreachable (the update phase
+                // is in-memory and starts `Idle`), so reclaim their disk.
                 updater::purge_cached_updates(&updater_handle);
                 tokio::time::sleep(Duration::from_secs(5)).await;
                 let _ = updater::run_update_check(updater_handle, true).await;

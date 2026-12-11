@@ -19,8 +19,8 @@
 //! Phase projections stay where the UI reads them: `backend_starting` and
 //! `backend_failed` (owned by [`BackendStartGuard`], one per attempt, only
 //! changed under the slot lock) and a live child in the slot. Whole-app
-//! intent (quitting, force reload, update install) lives beside it in
-//! `AppState` and is not a sidecar phase.
+//! intent (quitting, force reload) lives beside it in `AppState` and is not
+//! a sidecar phase; the app update has its own (`update_phase`).
 //!
 //! The process layer (spawn, handshake, health, cleanup) is `sidecar.rs`.
 

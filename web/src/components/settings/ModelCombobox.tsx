@@ -197,6 +197,13 @@ export function ModelCombobox({
     setHighlight((h) => Math.min(h, Math.max(filtered.length - 1, 0)))
   }
 
+  // Keep the highlighted row on screen: the list scrolls, and the arrow keys
+  // move the highlight past its edge.
+  useEffect(() => {
+    if (!open) return
+    document.getElementById(`${listId}-option-${highlight}`)?.scrollIntoView({ block: 'nearest' })
+  }, [open, highlight, listId])
+
   const commit = (next: string) => {
     setQuery(next)
     onChange(next)
@@ -258,6 +265,10 @@ export function ModelCombobox({
           // click on the field behaves the way a click on a select does.
           onClick={() => setOpen(true)}
           onKeyDown={handleKey}
+          // Focus leaving for anything but the list (Tab, a programmatic move) closes it.
+          onBlur={(e) => {
+            if (!listRef.current?.contains(e.relatedTarget as Node | null)) setOpen(false)
+          }}
           disabled={disabled}
           placeholder={placeholder ?? 'Type to search models…'}
           aria-invalid={invalid || undefined}

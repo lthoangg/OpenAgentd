@@ -102,6 +102,40 @@ describe('ModelCombobox — keyboard', () => {
   })
 })
 
+describe('ModelCombobox — focus and scrolling', () => {
+  it('closes the list when Tab moves focus away', async () => {
+    const { cleanupOuter } = renderBox()
+    await userEvent.click(input())
+    expect(input().getAttribute('aria-expanded')).toBe('true')
+
+    await userEvent.tab()
+
+    expect(input().getAttribute('aria-expanded')).toBe('false')
+    expect(screen.queryAllByRole('option')).toHaveLength(0)
+    cleanupOuter()
+  })
+
+  it('scrolls the highlighted row into view as the arrow keys move it', async () => {
+    const scrolled: string[] = []
+    const original = Element.prototype.scrollIntoView
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this.getAttribute('title') ?? '')
+    }
+    try {
+      const { cleanupOuter } = renderBox()
+      await userEvent.click(input())
+      scrolled.length = 0
+      await userEvent.keyboard('{ArrowDown}')
+      expect(scrolled.at(-1)).toBe('openai:o3-mini')
+      await userEvent.keyboard('{ArrowUp}')
+      expect(scrolled.at(-1)).toBe('openai:gpt-4o')
+      cleanupOuter()
+    } finally {
+      Element.prototype.scrollIntoView = original
+    }
+  })
+})
+
 describe('ModelCombobox — option rows', () => {
   it('groups rows under a provider heading while the query is empty', async () => {
     const { cleanupOuter } = renderBox()

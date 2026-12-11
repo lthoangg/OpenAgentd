@@ -749,6 +749,7 @@ async fn http_api_end_to_end() {
     skill_slash_command_flow(&c, &pool, root.path()).await;
     concurrent_first_chat_flow(&c, &pool, root.path()).await;
     server_name_flow(&c).await;
+    model_settings_flow(&c).await;
     provider_credentials_flow(&c, &pool, root.path()).await;
     goal_flow(&c, &pool, root.path()).await;
     question_settings_flow(&c).await;
@@ -790,6 +791,32 @@ async fn server_name_flow(c: &Client) {
     let (s, v) = c.json("PUT", "/api/server/name", Some(json!({"name": "  "}))).await;
     assert_eq!(s, 200, "{v}");
     assert_eq!((v["name"].as_str(), v["custom"].as_bool()), (Some(hostname.as_str()), Some(false)), "{v}");
+}
+
+/// A self-hosted model's Responses API toggle is saved per model and
+/// decides the API the provider built for that model calls.
+async fn model_settings_flow(c: &Client) {
+    use appv3_providers::factory::local_provider;
+    let base = "/api/settings/providers/local/model-settings";
+    let built = |m: &str| local_provider("k", m, "http://127.0.0.1:1/v1", Default::default()).unwrap().use_responses;
+    assert!(!built("org/served-model"), "chat completions by default");
+
+    let (s, v) = c.json("PUT", base, Some(json!({"model": "org/served-model", "responses_api": true}))).await;
+    assert_eq!(s, 200, "{v}");
+    assert_eq!(v["responses_api"], true, "{v}");
+    assert!(built("org/served-model"), "the saved choice reaches the provider");
+    assert!(!built("other-model"), "only that model");
+
+    let (s, v) = c.json("PUT", base, Some(json!({"model": "org/served-model", "responses_api": false}))).await;
+    assert_eq!(s, 200, "{v}");
+    assert!(!built("org/served-model"));
+
+    let (s, _) = c.json("PUT", base, Some(json!({"model": "  ", "responses_api": true}))).await;
+    assert_eq!(s, 400);
+    let (s, _) = c.json("PUT", base, Some(json!({"model": "m"}))).await;
+    assert_eq!(s, 422);
+    let (s, _) = c.json("PUT", "/api/settings/providers/openrouter/model-settings", Some(json!({"model": "m", "responses_api": true}))).await;
+    assert_eq!(s, 400, "only self-hosted models have the setting");
 }
 
 async fn provider_credentials_flow(c: &Client, pool: &appv3_db::DbPool, root: &std::path::Path) {

@@ -241,6 +241,38 @@ export function quotaSegments(usage: ProviderUsageResponse | undefined, now = Da
     .map((s) => s.detail))
   return { segments, detail: [...segments.map((s) => s.detail), ...others].join(' · ') }
 }
+
+/**
+ * An account whose usage says it is out: which kind of limit (as a
+ * credential's `cooldown_reason` names it) and when it can be used again
+ * (unix seconds), if known.
+ */
+export interface UsageLimitReached {
+  reason: 'quota' | 'spend_limit'
+  resetsAt: number | null
+}
+
+/**
+ * Whether an account's usage says a limit is used up: a window of its main
+ * limit at 100% (other limits' windows are one model's, as in
+ * {@link quotaSegments}) or a reached spend cap. A window whose reset has
+ * passed is room again. With several used up, the account waits for the last.
+ */
+export function usageLimitReached(usage: ProviderUsageResponse | undefined, now = Date.now()): UsageLimitReached | null {
+  const limits = usage?.limits ?? []
+  if (limits.length === 0) return null
+  const nowS = now / 1000
+  const live = (resetsAt: number | null | undefined) => !finite(resetsAt) || resetsAt > nowS
+  const windows = [limits[0].primary, limits[0].secondary].filter(
+    (w): w is Window => w != null && finite(w.used_percent) && w.used_percent >= 100 && live(w.resets_at),
+  )
+  const spends = limits.flatMap((l) => (l.spend?.reached && live(l.spend.resets_at) ? [l.spend] : []))
+  const reached = [...windows, ...spends]
+  if (reached.length === 0) return null
+  // An unknown reset among them means the wait is unknown too.
+  const resets = reached.map((r) => r.resets_at)
+  return { reason: windows.length > 0 ? 'quota' : 'spend_limit', resetsAt: resets.every(finite) ? Math.max(...resets) : null }
+}
 // ── Recent models ───────────────────────────────────────────────────────────
 
 const RECENT_KEY = 'oa.recentModels.v1'

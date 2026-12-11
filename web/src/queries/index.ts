@@ -60,6 +60,7 @@ export {
   useResetProviderUsageMutation,
   useSaveProviderMutation,
   useSaveProviderVisibleModelsMutation,
+  useSaveProviderModelSettingsMutation,
   useDisconnectProviderMutation,
   useDisconnectOauthProviderMutation,
   useAddProviderCredentialMutation,

@@ -13,7 +13,7 @@ import { cn } from '@/lib/utils'
 import { Chip, type ChipTone } from '@/components/ui/chip'
 import { Collapsible } from '@/components/ui/collapsible'
 import { DisclosureButton } from '@/components/ui/link-row'
-import { queryKeys, useAddProviderCredentialMutation, useDisconnectOauthProviderMutation, useDisconnectProviderMutation, useProviderModelsMutation, useSaveProviderMutation, useSaveProviderVisibleModelsMutation } from '@/queries'
+import { queryKeys, useAddProviderCredentialMutation, useDisconnectOauthProviderMutation, useDisconnectProviderMutation, useProviderModelsMutation, useSaveProviderMutation, useSaveProviderModelSettingsMutation, useSaveProviderVisibleModelsMutation } from '@/queries'
 import { openExternalUrl } from '@/lib/open-external'
 import { useToastStore } from '@/stores/useToastStore'
 import { DAEMON_BASE_URL, providerKindLabel, supportsCredentialUsage, supportsMultipleCredentials, supportsUsage } from './providerUtils'
@@ -116,6 +116,7 @@ export function ProviderCard({ provider, defaultExpanded = true }: { provider: P
   const saveMutation = useSaveProviderMutation()
   const addCredentialMutation = useAddProviderCredentialMutation()
   const saveVisibleModelsMutation = useSaveProviderVisibleModelsMutation()
+  const saveModelSettingsMutation = useSaveProviderModelSettingsMutation()
   const disconnectMutation = useDisconnectProviderMutation()
   const disconnectOauthMutation = useDisconnectOauthProviderMutation()
   const [confirmSignOut, setConfirmSignOut] = useState(false)
@@ -333,6 +334,14 @@ export function ProviderCard({ provider, defaultExpanded = true }: { provider: P
       await saveVisibleModelsMutation.mutateAsync({ providerId: provider.id, models })
     } catch (err) {
       push(failureToast("Couldn't save visible models", err))
+    }
+  }
+
+  const handleResponsesApi = async (model: string, on: boolean) => {
+    try {
+      await saveModelSettingsMutation.mutateAsync({ providerId: provider.id, model, responsesApi: on })
+    } catch (err) {
+      push(failureToast("Couldn't save the model's API", err))
     }
   }
 
@@ -757,6 +766,7 @@ export function ProviderCard({ provider, defaultExpanded = true }: { provider: P
           onToggle={() => setModelsExpanded((v) => !v)}
           onSaveVisibleModels={handleSaveVisibleModels}
           savingVisibleModels={saveVisibleModelsMutation.isPending}
+          responsesApi={isLocal ? { models: provider.model_settings ?? {}, onChange: handleResponsesApi } : undefined}
         />
       )}
       {provider.kind === 'oauth' && oauthTarget && (

@@ -14,6 +14,7 @@ view; find code paths in the source when you need them.
 | [Composer overlays](composer-overlays.md) | `composer-overlays` | A running tool row sweeps its name and target with no word; the waiting list shows the live mark; the "+" menu keeps its own padding; the "@" list's lit row keeps its inset; the canvas strip sits on the chat's tone with no line |
 | [Run picker](run-picker.md) | `run-picker` | A model and its thinking level on one pane, ⌥→ and Tab on a desktop and taps on a phone; `/think` opens on Thinking; the turn runs with the level |
 | [Key and account cooldowns](cooldown.md) | `cooldown` | A rate-limited key hands the turn to the next one; the picker and Settings show it cooling, then ready again when the cooldown ends, with no reload |
+| [Key and account cooldowns](cooldown.md) | `usage-limit` | A signed-in account whose weekly window is at 100% says "Usage limit reached · resets in …" in Settings, not Ready |
 | [Session sidebar](sidebar.md) | `sidebar` | Sessions are listed under their workspace, open on a click, and are found by search |
 | [Locate a moved workspace](relocate.md) | `relocate` | A workspace whose folder moved on disk offers Locate folder…; the server folder browser finds it, the dry run says what moves, Back keeps the folder, and Move workspace moves the chat |
 | [Worktree list](worktrees.md) | `worktrees` | A worktree removed outside the app drops off while its session stays; a plain-git one is listed as external |

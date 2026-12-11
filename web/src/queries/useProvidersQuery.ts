@@ -13,6 +13,7 @@ import {
   listProviders,
   saveProvider,
   saveProviderVisibleModels,
+  saveProviderModelSettings,
   resetProviderUsage,
   type ProviderModelsResponse,
   type ProviderSaveRequest,
@@ -92,6 +93,34 @@ export function useSaveProviderVisibleModelsMutation() {
     },
     onSettled: () => {
       void client.invalidateQueries({ queryKey: queryKeys.agentFiles.registry() })
+    },
+  })
+}
+
+/** One model's settings (the self-hosted Responses API toggle), shown at once. */
+export function useSaveProviderModelSettingsMutation() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: ({ providerId, model, responsesApi }: { providerId: string; model: string; responsesApi: boolean }) =>
+      saveProviderModelSettings(providerId, model, { responses_api: responsesApi }),
+    onMutate: async ({ providerId, model, responsesApi }) => {
+      await client.cancelQueries({ queryKey: queryKeys.settings.providers() })
+      const previous = client.getQueryData<ProvidersListBody>(queryKeys.settings.providers())
+      client.setQueryData<ProvidersListBody>(queryKeys.settings.providers(), (current) => {
+        if (!current) return current
+        return {
+          ...current,
+          providers: current.providers.map((provider) =>
+            provider.id === providerId
+              ? { ...provider, model_settings: { ...provider.model_settings, [model]: { responses_api: responsesApi } } }
+              : provider,
+          ),
+        }
+      })
+      return { previous }
+    },
+    onError: (_error, _variables, context) => {
+      if (context?.previous) client.setQueryData(queryKeys.settings.providers(), context.previous)
     },
   })
 }

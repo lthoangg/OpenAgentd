@@ -7,7 +7,7 @@
 /// stopping the command.
 pub fn migrate() {
     let s = appv3_core::settings();
-    match appv3_core::runtime_settings::migrate_dotenv_server_keys(&s.config_dir) {
+    match appv3_core::server_yaml::migrate_dotenv_server_keys(&s.config_dir) {
         Ok(left) => {
             let left: Vec<String> = left.into_iter().filter(|k| appv3_providers::credentials_migration::owner_of(k).is_none()).collect();
             if !left.is_empty() {

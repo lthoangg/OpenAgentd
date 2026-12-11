@@ -163,7 +163,10 @@ pub(super) fn cached_match(reg: &Arc<Registry>, served: &str) -> Option<String> 
     let mut guard = MATCHING.lock().unwrap();
     let m = guard.get_or_insert_with(Default::default);
     if m.registry != id {
-        *m = Matching { registry: id, ..Default::default() };
+        // Another build (two built at once, or a caller still holding the
+        // one before): its matches differ, but models.dev's keys are the
+        // same, and dropping them would match overlay entries from now on.
+        *m = Matching { registry: id, matchable: m.matchable.take(), ..Default::default() };
     }
     if let Some(hit) = m.found.get(served) {
         return hit.clone();
@@ -300,6 +303,17 @@ mod tests {
         let (reg, matchable) = build_registry_parts(Some(&md), &Registry::new(), &overlay);
         assert_eq!(best_match(&reg, Some(&matchable), "stub"), None);
         assert_eq!(best_match(&reg, Some(&matchable), "qwen4-35b-a3b").as_deref(), Some("alibaba:qwen4-35b-a3b"));
+    }
+
+    #[test]
+    fn a_lookup_in_another_build_keeps_matching_only_models_dev_entries() {
+        let md = models_dev(&[("alibaba", "qwen4-35b-a3b", qwen(1.0))]);
+        let overlay: Registry = serde_json::from_value(json!({"anthropic:stub": {"thinking": {"levels": ["low"]}}})).unwrap();
+        let (newer, matchable) = build_registry_parts(Some(&md), &Registry::new(), &overlay);
+        let older = Arc::new(build_registry_parts(Some(&md), &Registry::new(), &overlay).0);
+        set_matchable(&Arc::new(newer), matchable);
+        assert_eq!(cached_match(&older, "stub"), None);
+        assert_eq!(cached_match(&older, "qwen4-35b-a3b").as_deref(), Some("alibaba:qwen4-35b-a3b"));
     }
 
     #[test]

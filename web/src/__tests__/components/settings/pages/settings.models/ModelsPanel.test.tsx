@@ -294,3 +294,48 @@ describe('ModelsPanel — long model lists', () => {
     expect(screen.queryByRole('button', { name: /^Show all/ })).toBeNull()
   })
 })
+
+describe('ModelsPanel — Responses API toggle', () => {
+  afterEach(cleanup)
+
+  const renderLocal = (responsesApi?: { models: Record<string, { responses_api: boolean }>; onChange: (model: string, on: boolean) => Promise<void> }) =>
+    render(
+      <ModelsPanel
+        providerId="local"
+        hostedPrices
+        models={['org/served-a', 'served-b']}
+        visibleModels={[]}
+        search=""
+        onSearchChange={() => undefined}
+        expanded
+        onToggle={() => undefined}
+        onSaveVisibleModels={() => Promise.resolve()}
+        savingVisibleModels={false}
+        responsesApi={responsesApi}
+      />,
+    )
+
+  it('a self-hosted model is off by default and turning it on saves that model only', () => {
+    const calls: [string, boolean][] = []
+    const onChange = (model: string, on: boolean) => {
+      calls.push([model, on])
+      return Promise.resolve()
+    }
+    renderLocal({ models: { 'served-b': { responses_api: true } }, onChange })
+    expect(screen.getByText(/Chat completions works with every OpenAI-compatible server/)).toBeTruthy()
+    const a = screen.getByRole('switch', { name: 'Use the Responses API for local:org/served-a' })
+    const b = screen.getByRole('switch', { name: 'Use the Responses API for local:served-b' })
+    expect(a.getAttribute('aria-checked')).toBe('false')
+    expect(b.getAttribute('aria-checked')).toBe('true')
+    fireEvent.click(a)
+    expect(calls).toEqual([['org/served-a', true]])
+    fireEvent.click(b)
+    expect(calls).toEqual([['org/served-a', true], ['served-b', false]])
+  })
+
+  it('other providers have no toggle', () => {
+    renderLocal(undefined)
+    expect(screen.queryByRole('switch')).toBeNull()
+    expect(screen.queryByText(/Chat completions works/)).toBeNull()
+  })
+})

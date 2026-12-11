@@ -3,12 +3,13 @@ import fuzzysort from 'fuzzysort'
 import { ChevronDown, Copy, Loader2 } from 'lucide-react'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { Collapsible } from '@/components/ui/collapsible'
-import type { ModelCostInfo } from '@/api/client'
+import type { ModelCostInfo, ProviderModelSettings } from '@/api/client'
 import { SearchBar } from '@/components/ui/search-bar'
 import { CONTEXT_MENU_ITEM_CLASS, ContextMenu } from '@/components/ui/menu/context-menu'
 import { ActionSheet } from '@/components/ui/action-sheet'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { CopyButton } from '@/components/ui/copy-button'
+import { Switch } from '@/components/ui/switch'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { usePlatform } from '@/hooks/use-platform'
 import { isMobileApp } from '@/lib/mobile-app'
@@ -50,6 +51,7 @@ export function ModelsPanel({
   onToggle,
   onSaveVisibleModels,
   savingVisibleModels,
+  responsesApi,
 }: {
   providerId: string
   /** Prices are a hosted provider's for the same model (a self-hosted
@@ -64,6 +66,11 @@ export function ModelsPanel({
   onToggle: () => void
   onSaveVisibleModels: (models: string[]) => Promise<void>
   savingVisibleModels: boolean
+  /** A self-hosted server's models: each row gets a Responses API switch. */
+  responsesApi?: {
+    models: Record<string, ProviderModelSettings>
+    onChange: (model: string, on: boolean) => Promise<void>
+  }
 }) {
   const push = useToastStore((s) => s.push)
   // Drop visibility selections for models the provider no longer lists: a
@@ -192,6 +199,13 @@ export function ModelsPanel({
             </p>
           </div>
 
+          {responsesApi && (
+            <p className="text-xs md:text-meta leading-relaxed text-(--color-text-muted)">
+              Chat completions works with every OpenAI-compatible server. Turn on Responses API for a model only if
+              your server implements <code className="font-mono">/responses</code>.
+            </p>
+          )}
+
           {/* Phones: no scroll inside the scrolling sheet; the list is capped
               at MODEL_ROWS_SHOWN rows before "Show all" anyway. */}
           <ul className="-mx-0.5 md:max-h-56 md:overflow-x-hidden md:overflow-y-auto">
@@ -211,6 +225,12 @@ export function ModelsPanel({
                   savingVisibleModels={savingVisibleModels}
                   onToggleVisible={() => toggleVisibleModel(modelId)}
                   onCopy={handleCopy}
+                  responsesApi={
+                    responsesApi && {
+                      on: responsesApi.models[modelId]?.responses_api ?? false,
+                      onChange: (on) => void responsesApi.onChange(modelId, on),
+                    }
+                  }
                 />
               ))
             )}
@@ -241,6 +261,7 @@ function ModelRow({
   savingVisibleModels,
   onToggleVisible,
   onCopy,
+  responsesApi,
 }: {
   qualifiedId: string
   cost?: ModelCostInfo
@@ -250,6 +271,7 @@ function ModelRow({
   savingVisibleModels: boolean
   onToggleVisible: () => void
   onCopy: (qualifiedId: string) => Promise<void>
+  responsesApi?: { on: boolean; onChange: (on: boolean) => void }
 }) {
   const isMobile = useIsMobile()
   const isTauriMobile = isMobileApp(usePlatform())
@@ -351,6 +373,18 @@ function ModelRow({
           {savingVisibleModels && <Loader2 size={12} className="animate-spin" aria-hidden="true" />}
           {selected ? 'Shown' : 'Hidden'}
         </button>
+      )}
+
+      {/* Off: chat completions, which every OpenAI-compatible server has. */}
+      {responsesApi && (
+        <span className="flex shrink-0 items-center gap-1.5 text-xs md:text-meta text-(--color-text-muted)">
+          <span aria-hidden="true">Responses API</span>
+          <Switch
+            checked={responsesApi.on}
+            onCheckedChange={responsesApi.onChange}
+            aria-label={`Use the Responses API for ${qualifiedId}`}
+          />
+        </span>
       )}
 
       {/* Copy: shown at rest on every platform (24px, 36px on touch); the

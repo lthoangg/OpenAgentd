@@ -21,6 +21,7 @@ import {
 import { useToastStore } from '@/stores/useToastStore'
 import { cn } from '@/lib/utils'
 import { failureToast } from '@/lib/failure-toast'
+import type { UsageLimitReached } from '@/lib/run-settings'
 import { testCredential } from './credentialApi'
 import { UsageScope } from './ProfileUsage'
 import { supportsCredentialUsage, supportsUsage } from './providerUtils'
@@ -63,15 +64,29 @@ function kindLabel(c: StoredCredential): string {
   return c.kind === 'oauth' ? 'Signed in' : 'API key'
 }
 
-function StatusChips({ c, ctx }: { c: StoredCredential; ctx: RowContext }) {
+/**
+ * The limit the row's own usage numbers show used up, unless the pool
+ * already says why the account is out: before any request fails, and after
+ * a restart (cooldowns live in memory), the numbers are all there is. A short
+ * rate-limit cooldown gives way to the longer usage limit.
+ */
+function shownLimit(c: StoredCredential, limit: UsageLimitReached | null): UsageLimitReached | null {
+  if (!limit) return null
+  if (c.status === 'ready') return limit
+  if (c.status === 'cooling_down' && c.cooldown_reason === 'rate_limit') return limit
+  return null
+}
+
+function StatusChips({ c, ctx, limit }: { c: StoredCredential; ctx: RowContext; limit: UsageLimitReached | null }) {
   if (ctx.envPinned) return <Chip>Standby</Chip>
   return (
     <>
       {c.in_use && c.status !== 'disabled' && <StatusChip status={STATUS.inUse} />}
-      {c.status === 'ready' && <StatusChip status={STATUS.ready} />}
+      {limit && <CooldownPill reason={limit.reason} until={limit.resetsAt} />}
+      {c.status === 'ready' && !limit && <StatusChip status={STATUS.ready} />}
       {c.status === 'disabled' && <Chip>Hidden</Chip>}
       {c.status === 'needs_reconnect' && <Chip tone="error">Reconnect required</Chip>}
-      {c.status === 'cooling_down' && <CooldownPill reason={c.cooldown_reason} until={c.cooldown_until} />}
+      {c.status === 'cooling_down' && !limit && <CooldownPill reason={c.cooldown_reason} until={c.cooldown_until} />}
     </>
   )
 }
@@ -81,13 +96,13 @@ function StatusChips({ c, ctx }: { c: StoredCredential; ctx: RowContext }) {
  * use" never lives only in a tooltip. "In use" is what new messages use; a
  * session can still be pinned to another account.
  */
-function rowCaption(c: StoredCredential, ctx: RowContext, index: number): string | null {
+function rowCaption(c: StoredCredential, ctx: RowContext, index: number, limit: UsageLimitReached | null): string | null {
   if (ctx.envPinned) {
     return `Standby: not used while ${ctx.provider.env_var || 'the environment variable'} is set.`
   }
   if (c.disabled || c.status === 'disabled') return 'Hidden: saved, but not used until you show it.'
   if (c.status === 'needs_reconnect') return `${ctx.provider.label} ended this sign-in. It is skipped until you reconnect.`
-  if (c.status === 'cooling_down') return `Skipped until its limit resets; the next ${ctx.noun} is used meanwhile.`
+  if (c.status === 'cooling_down' || limit) return `Skipped until its limit resets; the next ${ctx.noun} is used meanwhile.`
   if (c.in_use) return 'In use: new messages go to it until it hits its limit.'
   if (ctx.inUseIndex >= 0 && ctx.inUseIndex > index) return `Standby: used if the ${ctx.noun} in use hits its limit.`
   return 'Standby: used when the ones above hit their limit.'
@@ -312,6 +327,7 @@ function CredentialRow({
   index,
   ctx,
   plan = null,
+  limit: usageLimit = null,
   refresh,
   body,
 }: {
@@ -319,13 +335,16 @@ function CredentialRow({
   index: number
   ctx: RowContext
   plan?: string | null
+  /** What the row's usage numbers say is used up, if anything. */
+  limit?: UsageLimitReached | null
   refresh?: ReactNode
   body?: ReactNode
 }) {
   const renamingThis = ctx.renaming?.id === c.id
   const needsReconnect = c.status === 'needs_reconnect'
   const settingsText = Object.entries(c.settings).map(([k, v]) => `${k}=${v}`).join('  ')
-  const caption = ctx.testingId === c.id ? 'Checking…' : rowCaption(c, ctx, index)
+  const limit = shownLimit(c, usageLimit)
+  const caption = ctx.testingId === c.id ? 'Checking…' : rowCaption(c, ctx, index, limit)
   return (
     <ProfileShell
       data-credential-id={c.id}
@@ -340,7 +359,7 @@ function CredentialRow({
             <Chip>{kindLabel(c)}</Chip>
             {c.hint && <span className="font-mono text-meta text-(--color-text-muted)">{c.hint}</span>}
             {plan && <Chip>{plan}</Chip>}
-            <StatusChips c={c} ctx={ctx} />
+            <StatusChips c={c} ctx={ctx} limit={limit} />
           </>
         )
       }
@@ -380,7 +399,7 @@ function ActiveOAuthRow({ c, index, ctx }: { c: StoredCredential; index: number;
       onReconnect={ctx.onReconnect ? () => ctx.onReconnect?.(c.id) : undefined}
       emptyText="No usage details reported."
     >
-      {({ plan, refresh, body }) => <CredentialRow c={c} index={index} ctx={ctx} plan={plan} refresh={refresh} body={body} />}
+      {({ plan, refresh, body, limit }) => <CredentialRow c={c} index={index} ctx={ctx} plan={plan} limit={limit} refresh={refresh} body={body} />}
     </UsageScope>
   )
 }

@@ -292,6 +292,11 @@ export type ProviderInfo = {
   supports_fast_mode: boolean
   public_access: boolean
   model_costs?: Record<string, ModelCostInfo>
+  /**
+   * Per-model choices, by model id: today only the self-hosted provider's
+   * Responses API toggle. Omitted by older backends and empty elsewhere.
+   */
+  model_settings?: Record<string, ProviderModelSettings>
   /** Stored keys or OAuth accounts, in the order they are tried. */
   stored_credentials?: StoredCredential[]
   /** A key exported in the server's environment overrides the stored ones. */
@@ -405,6 +410,16 @@ export type ProviderSaveResponse = {
   agents_updated?: string[]
 }
 
+export type ProviderModelSettings = {
+  /** Calls the model over the Responses API instead of chat completions. */
+  responses_api: boolean
+}
+
+export type ProviderModelSettingsResponse = ProviderModelSettings & {
+  provider: string
+  model: string
+}
+
 export type ProviderVisibleModelsResponse = {
   provider: string
   visible_models: string[]
@@ -471,6 +486,20 @@ export async function saveProviderVisibleModels(
     body: JSON.stringify({ models }),
   })
   if (!res.ok) await parseDetailOrThrow(res, `PUT /settings/providers/${providerId}/visible-models`)
+  return res.json()
+}
+
+export async function saveProviderModelSettings(
+  providerId: string,
+  model: string,
+  settings: ProviderModelSettings,
+): Promise<ProviderModelSettingsResponse> {
+  const res = await fetch(`${apiBaseUrl()}/settings/providers/${encodeURIComponent(providerId)}/model-settings`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ model, ...settings }),
+  })
+  if (!res.ok) await parseDetailOrThrow(res, `PUT /settings/providers/${providerId}/model-settings`)
   return res.json()
 }
 

@@ -18,7 +18,7 @@ use appv3_plugin_host::{
 };
 use async_trait::async_trait;
 use rquickjs::loader::{ImportAttributes, Loader, Resolver};
-use rquickjs::{AsyncContext, AsyncRuntime, Ctx, Function, Module, Object, Promise};
+use rquickjs::{AsyncContext, AsyncRuntime, Ctx, Function, JobError, Module, Object, Promise};
 use serde_json::{Map, Value};
 use std::cell::Cell;
 use std::path::{Component, Path, PathBuf};
@@ -392,8 +392,15 @@ fn thread_main(path: PathBuf, label: String, policy: Option<Policy>, busy: Durat
             }
         };
         let _ = init_tx.send(Ok(describe));
-        // Drives promises/timers that outlive the call that created them.
-        tokio::task::spawn_local(qrt.drive());
+        // Drives promises/timers that outlive the call that created them. A
+        // job that throws ends a drive; log it and drive the rest.
+        let (drt, dctx, who) = (qrt.clone(), ctx.clone(), label.clone());
+        tokio::task::spawn_local(async move {
+            while let Err(e) = drt.drive().await {
+                let je = dctx.with(|ctx| js_error(&ctx, rethrow(&ctx, &e))).await;
+                tracing::warn!("plugin_job_failed plugin={} error={}: {}", who, je.name, je.message);
+            }
+        });
         let mut rx = rx;
         while let Some(msg) = rx.recv().await {
             let ctx = ctx.clone();
@@ -461,7 +468,7 @@ fn js_error(ctx: &Ctx<'_>, e: rquickjs::Error) -> JsError {
 
 #[allow(clippy::result_large_err)] // see `JsPlugin::call`
 async fn invoke(ctx: &AsyncContext, target: String, method: String, args: String, mode: Mode) -> Result<CallResult, JsError> {
-    let out: Result<String, JsError> = ctx
+    let out = ctx
         .async_with(async |ctx| {
             let r: rquickjs::Result<String> = async {
                 let f: Function = ctx.globals().get("__oad_invoke")?;
@@ -472,13 +479,13 @@ async fn invoke(ctx: &AsyncContext, target: String, method: String, args: String
             r.map_err(|e| js_error(&ctx, e))
         })
         .await;
-    call_result(&out?)
+    call_result(&settle(ctx, out).await?)
 }
 
 /// `__oad_run_tool(name, args, ctx)`: the tool's result, validated by the prelude.
 #[allow(clippy::result_large_err)] // see `JsPlugin::call`
 async fn invoke_tool(ctx: &AsyncContext, name: String, args: String, call_ctx: String) -> Result<CallResult, JsError> {
-    let out: Result<String, JsError> = ctx
+    let out = ctx
         .async_with(async |ctx| {
             let r: rquickjs::Result<String> = async {
                 let f: Function = ctx.globals().get("__oad_run_tool")?;
@@ -489,13 +496,13 @@ async fn invoke_tool(ctx: &AsyncContext, name: String, args: String, call_ctx: S
             r.map_err(|e| js_error(&ctx, e))
         })
         .await;
-    call_result(&out?)
+    call_result(&settle(ctx, out).await?)
 }
 
 /// `__oad_run_command(name, ctx)`: the command's result and the actions it asked for.
 #[allow(clippy::result_large_err)] // see `JsPlugin::call`
 async fn invoke_command(ctx: &AsyncContext, name: String, call_ctx: String) -> Result<CallResult, JsError> {
-    let out: Result<String, JsError> = ctx
+    let out = ctx
         .async_with(async |ctx| {
             let r: rquickjs::Result<String> = async {
                 let f: Function = ctx.globals().get("__oad_run_command")?;
@@ -506,7 +513,25 @@ async fn invoke_command(ctx: &AsyncContext, name: String, call_ctx: String) -> R
             r.map_err(|e| js_error(&ctx, e))
         })
         .await;
-    call_result(&out?)
+    call_result(&settle(ctx, out).await?)
+}
+
+/// The result of an `async_with` call. In it a queued job that throws cancels
+/// the call; its exception is reported like one the call threw.
+#[allow(clippy::result_large_err)] // see `JsPlugin::call`
+async fn settle<T>(ctx: &AsyncContext, r: Result<Result<T, JsError>, JobError>) -> Result<T, JsError> {
+    match r {
+        Ok(r) => r,
+        Err(e) => Err(ctx.with(|ctx| js_error(&ctx, rethrow(&ctx, &e))).await),
+    }
+}
+
+/// A failed job's exception, pending again on `ctx` so the error reporting reads it.
+pub(crate) fn rethrow(ctx: &Ctx<'_>, e: &JobError) -> rquickjs::Error {
+    match e.into_value(ctx) {
+        Ok(v) => ctx.throw(v),
+        Err(err) => err,
+    }
 }
 
 /// The bridge's JSON reply as a [`CallResult`].
@@ -549,7 +574,7 @@ async fn init(path: &Path, label: &str, policy: Option<Policy>, busy: Duration, 
     let state = HostState::new(label, policy);
     let st = state.clone();
     let spec = path.to_string_lossy().into_owned();
-    let describe: Result<String, String> = ctx
+    let describe = ctx
         .async_with(async |ctx| {
             let r: rquickjs::Result<String> = async {
                 host::install(&ctx, st)?;
@@ -559,16 +584,14 @@ async fn init(path: &Path, label: &str, policy: Option<Policy>, busy: Duration, 
                 ctx.eval::<String, _>("__oad_describe()")
             }
             .await;
-            r.map_err(|e| {
-                let je = js_error(&ctx, e);
-                match je.name.as_str() {
-                    "Error" | "" => je.message,
-                    n => format!("{n}: {}", je.message),
-                }
-            })
+            r.map_err(|e| js_error(&ctx, e))
         })
         .await;
-    let describe: Value = serde_json::from_str(&describe?).map_err(|e| e.to_string())?;
+    let describe = settle(&ctx, describe).await.map_err(|je| match je.name.as_str() {
+        "Error" | "" => je.message,
+        n => format!("{n}: {}", je.message),
+    })?;
+    let describe: Value = serde_json::from_str(&describe).map_err(|e| e.to_string())?;
     // Credentials can open up for the provider the default export declares, and no other (the
     // host's gate still decides, at every use).
     if let Some(id) = describe.pointer("/default/provider/id").and_then(Value::as_str) {

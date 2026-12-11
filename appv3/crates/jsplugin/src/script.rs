@@ -20,7 +20,7 @@
 //! TypeScript stripping, which regenerates the code). A script run from a
 //! file may import modules from its own folder and below, and nothing else.
 
-use crate::runtime::{normalize, PluginLoader};
+use crate::runtime::{normalize, rethrow, PluginLoader};
 use crate::transpile;
 use appv3_plugin_host::ImportJail;
 use futures::stream::{FuturesUnordered, StreamExt};
@@ -445,6 +445,11 @@ fn thread_main(p: Prepared, args: String, busy: Duration, cancel: Arc<AtomicBool
         driver.abort();
         ticker.abort();
         if let Some(r) = result {
+            let r = match r {
+                Ok(r) => r,
+                // A queued job threw: report it like an error the script threw.
+                Err(e) => Err(ctx.with(|ctx| script_error(&ctx, rethrow(&ctx, &e), &p, busy_s)).await),
+            };
             let _ = done_tx.send(r);
         }
         drop(ctx);

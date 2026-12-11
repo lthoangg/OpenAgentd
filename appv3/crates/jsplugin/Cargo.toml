@@ -17,7 +17,7 @@ tokio.workspace = true
 serde_json.workspace = true
 tracing.workspace = true
 futures.workspace = true
-rquickjs = { version = "0.14", features = ["futures", "loader"] }
+rquickjs = { version = "0.15", features = ["futures", "loader"] }
 oxc_allocator = "0.162"
 oxc_ast = "0.162"
 oxc_codegen = "0.162"

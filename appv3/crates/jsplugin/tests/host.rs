@@ -310,3 +310,24 @@ fn blocking_call_times_out_on_a_promise_that_never_settles() {
     assert_eq!(e.name, "TimeoutError");
     assert!(e.message.contains("'never' timed out after 0.3 s"), "{}", e.message);
 }
+
+const BACKGROUND: &str = r#"
+let fired = false;
+export function spinLater() { setTimeout(() => { while (true) {} }, 10); return 1; }
+export function arm() { fired = false; setTimeout(() => { fired = true; }, 10); return 1; }
+export function check() { return fired; }
+"#;
+
+#[tokio::test(flavor = "multi_thread")]
+async fn timers_keep_firing_after_a_background_job_is_interrupted() {
+    let d = tempfile::tempdir().unwrap();
+    let limits = Limits { busy: Duration::from_millis(400), ..Default::default() };
+    let p = JsPlugin::load_with(&write(d.path(), "bg.ts", BACKGROUND), LoadOptions { limits, ..Default::default() }).unwrap();
+    let t = Target::export("");
+    p.call(&t, "spinLater", &[], Mode::Value).await.unwrap();
+    // The timer's spin is interrupted with no call running.
+    tokio::time::sleep(limits.busy * 2).await;
+    p.call(&t, "arm", &[], Mode::Value).await.unwrap();
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert_eq!(p.call(&t, "check", &[], Mode::Value).await.unwrap().value, json!(true));
+}

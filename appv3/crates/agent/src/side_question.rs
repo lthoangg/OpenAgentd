@@ -130,6 +130,16 @@ fn running() -> &'static Mutex<HashMap<String, Running>> {
     R.get_or_init(Default::default)
 }
 
+/// Takes a question out of [`running`] when dropped, so a job that ends any
+/// way at all (a panic included) does not stay listed as answering for ever.
+struct RunningGuard(String);
+
+impl Drop for RunningGuard {
+    fn drop(&mut self) {
+        running().lock().unwrap().remove(&self.0);
+    }
+}
+
 pub fn is_running(id: &str) -> bool {
     running().lock().unwrap().contains_key(&db::codec::db_id(id))
 }
@@ -245,13 +255,8 @@ impl AgentSession {
         let row_id = db::codec::db_id(&uuid::Uuid::now_v7().to_string());
         let cancel = Event::new();
         running().lock().unwrap().insert(row_id.clone(), Running { session_id: db::codec::db_id(&sid), cancel: cancel.clone() });
-        let rec = match db::insert_side_question_as(&pool, &row_id, &sid, question).await {
-            Ok(rec) => rec,
-            Err(e) => {
-                running().lock().unwrap().remove(&row_id);
-                return Err(e.into());
-            }
-        };
+        let guard = RunningGuard(row_id.clone());
+        let rec = db::insert_side_question_as(&pool, &row_id, &sid, question).await?;
         if let Err(e) = db::prune_side_questions(&pool, &sid, KEEP_PER_SESSION).await {
             tracing::warn!("side_question_prune_failed session_id={} error={}", sid, e);
         }
@@ -275,6 +280,7 @@ impl AgentSession {
             kwargs,
             cancel,
             tx,
+            _running: guard,
         };
         tokio::spawn(job.run());
         Ok(SideAsk { id, events: rx })
@@ -295,6 +301,7 @@ struct Job {
     kwargs: Kwargs,
     cancel: Event,
     tx: mpsc::UnboundedSender<Envelope>,
+    _running: RunningGuard,
 }
 
 /// How a side question's stream ended: one outcome, so a stopped answer
@@ -376,6 +383,7 @@ impl Job {
             Ok(false) => tracing::warn!("side_question_row_gone session_id={} id={} status={}", self.session_id, self.id, status),
             Err(e) => tracing::warn!("side_question_save_failed session_id={} id={} error={}", self.session_id, self.id, e),
         }
+        // Before the final event, so a client that reads it sees the question finished.
         running().lock().unwrap().remove(&db::codec::db_id(&self.id));
         let _ = self.tx.send(event);
         tracing::info!("side_question_finished session_id={} id={} status={}", self.session_id, self.id, status);
@@ -383,7 +391,12 @@ impl Job {
 
     async fn stream(&self, model_id: Option<&str>) -> Answer {
         let label = model_id.unwrap_or("side_question").to_string();
-        let wire = fit_request_images(self.messages.clone(), &label).await;
+        // Shrinking images can take a while: a Stop during it still stops.
+        let wire = tokio::select! {
+            biased;
+            _ = self.cancel.wait() => return Answer { end: End::Stopped, ..Answer::default() },
+            wire = fit_request_images(self.messages.clone(), &label) => wire,
+        };
         let tools = if self.tool_defs.is_empty() { None } else { Some(self.tool_defs.as_slice()) };
         let mut rs = RetryStream::new(self.provider.clone(), label, &wire, tools, self.kwargs.clone(), None, Some(self.cancel.clone()));
         let mut a = Answer::default();
@@ -455,6 +468,19 @@ mod tests {
             created_at: String::new(),
             updated_at: String::new(),
         }
+    }
+
+    #[test]
+    fn a_job_that_panics_is_not_left_listed_as_running() {
+        let id = "a-panicking-question".to_string();
+        running().lock().unwrap().insert(id.clone(), Running { session_id: "s".into(), cancel: Event::new() });
+        let guard = RunningGuard(id.clone());
+        let ended = std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || {
+            let _guard = guard;
+            panic!("the job died");
+        }));
+        assert!(ended.is_err());
+        assert!(!running().lock().unwrap().contains_key(&id));
     }
 
     #[test]

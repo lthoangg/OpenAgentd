@@ -157,15 +157,19 @@ pub fn always_allow_rule(rules: &[Rule], tool: &str, args: &str) -> Option<Rule>
 /// itself, case-sensitively, and the whole text must match. A pattern that
 /// ends in ` *` also matches the text before it, so `git push *` covers a
 /// bare `git push`.
+///
+/// Matches bytes, not chars, so a call against hundreds of rules allocates
+/// nothing: `*` is ASCII, and a literal byte never matches the middle of a
+/// UTF-8 character, so a star still spans whole characters.
 pub fn glob(pattern: &str, text: &str) -> bool {
     if pattern.strip_suffix(" *") == Some(text) {
         return true;
     }
-    let (p, t): (Vec<char>, Vec<char>) = (pattern.chars().collect(), text.chars().collect());
+    let (p, t) = (pattern.as_bytes(), text.as_bytes());
     let (mut pi, mut ti) = (0, 0);
     let mut star: Option<(usize, usize)> = None;
     while ti < t.len() {
-        if pi < p.len() && p[pi] == '*' {
+        if pi < p.len() && p[pi] == b'*' {
             star = Some((pi, ti));
             pi += 1;
         } else if pi < p.len() && p[pi] == t[ti] {
@@ -179,7 +183,7 @@ pub fn glob(pattern: &str, text: &str) -> bool {
             return false;
         }
     }
-    p[pi..].iter().all(|c| *c == '*')
+    p[pi..].iter().all(|c| *c == b'*')
 }
 
 /// The parts of a shell command, split outside quotes on `&&`, `||`, `;`,
@@ -404,6 +408,9 @@ mod tests {
         assert!(!glob("a*b*c", "aXXbYY"));
         assert!(!glob("git", "git status"));
         assert!(!glob("Git*", "git"));
+        assert!(glob("echo *é*", "echo café crème"));
+        assert!(glob("echo ?", "echo ?") && !glob("echo ?", "echo é"), "no single-character wildcard");
+        assert!(!glob("echo *é", "echo cafè"));
     }
 
     #[test]

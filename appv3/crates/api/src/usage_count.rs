@@ -94,9 +94,10 @@ pub fn enabled() -> bool {
 
 /// Saves the switch. The notice counts as seen: the user chose.
 pub fn set_enabled(on: bool) -> anyhow::Result<()> {
-    let mut cfg = rs::load_runtime_settings()?;
-    cfg.usage_count = if on { None } else { Some(false) };
-    rs::save_runtime_settings(&cfg)?;
+    rs::update_runtime_settings(|cfg| {
+        cfg.usage_count = if on { None } else { Some(false) };
+        Ok::<_, anyhow::Error>(())
+    })?;
     update_state(|s| s.notice_seen = true);
     tracing::info!("usage_count_saved enabled={}", on);
     Ok(())
@@ -319,13 +320,19 @@ mod windows_installer {
         if !off_in(&String::from_utf8_lossy(&out.stdout)) {
             return;
         }
-        let Ok(mut cfg) = appv3_core::runtime_settings::load_runtime_settings() else { return };
-        if cfg.usage_count.is_none() && !super::load_state().notice_seen {
-            cfg.usage_count = Some(false);
-            if appv3_core::runtime_settings::save_runtime_settings(&cfg).is_ok() {
-                super::update_state(|s| s.notice_seen = true);
-                tracing::info!("usage_count_off_from_installer");
+        if super::load_state().notice_seen {
+            return;
+        }
+        let saved = appv3_core::runtime_settings::update_runtime_settings(|cfg| {
+            let first = cfg.usage_count.is_none();
+            if first {
+                cfg.usage_count = Some(false);
             }
+            Ok::<_, anyhow::Error>(first)
+        });
+        if let Ok(true) = saved {
+            super::update_state(|s| s.notice_seen = true);
+            tracing::info!("usage_count_off_from_installer");
         }
     }
 

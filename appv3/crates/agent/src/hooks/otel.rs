@@ -8,15 +8,16 @@
 //! spans of their own). Run spans written up to v3.67 carried the last
 //! call's input and output instead; the readers skip run-span usage.
 
+mod fingerprint;
+
 use super::{AgentState, Hook, ModelRequest, RunContext};
 use crate::streaming::StreamTiming;
 use appv3_core::otel::{self, Span, SpanCtx, SpanKind};
-use appv3_providers::{AssistantMessage, ChatMessage, ContentBlock, ToolCall};
+use appv3_providers::{AssistantMessage, ChatMessage, ToolCall};
 use async_trait::async_trait;
+use fingerprint::{last_requests, RequestFingerprint, MAX_TRACKED_REQUESTS};
 use serde_json::{json, Value};
-use sha2::{Digest, Sha256};
-use std::collections::HashMap;
-use std::sync::{Arc, Mutex, OnceLock, Weak};
+use std::sync::Mutex;
 use std::time::Instant;
 
 /// Span attribute naming the turn's workspace root (v3 addition; GenAI
@@ -128,201 +129,6 @@ fn shell_outcome_attr(result: &str) -> Option<(&'static str, Value)> {
     Some((TOOL_EXIT_CODE_ATTR, json!(code)))
 }
 
-fn short_sha(bytes: &[u8]) -> String {
-    Sha256::digest(bytes).iter().take(6).map(|b| format!("{b:02x}")).collect()
-}
-
-fn short_hex(digest: &[u8]) -> String {
-    digest.iter().take(6).map(|b| format!("{b:02x}")).collect()
-}
-
-/// Feeds what a provider sends for one message into a hash, field by field,
-/// each length-prefixed so `("ab", "c")` and `("a", "bc")` differ. JSON
-/// values are streamed into it, never built as strings.
-struct WireHash(Sha256);
-
-impl std::io::Write for WireHash {
-    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
-        self.0.update(buf);
-        Ok(buf.len())
-    }
-    fn flush(&mut self) -> std::io::Result<()> {
-        Ok(())
-    }
-}
-
-impl WireHash {
-    fn bytes(&mut self, b: &[u8]) {
-        self.0.update((b.len() as u64).to_le_bytes());
-        self.0.update(b);
-    }
-    fn opt(&mut self, s: Option<&str>) {
-        match s {
-            None => self.0.update([0u8]),
-            Some(s) => {
-                self.0.update([1u8]);
-                self.bytes(s.as_bytes());
-            }
-        }
-    }
-    fn json<T: serde::Serialize>(&mut self, v: &Option<T>) {
-        self.0.update([v.is_some() as u8]);
-        if let Some(v) = v {
-            let _ = serde_json::to_writer(&mut *self, v);
-            self.0.update([0xff]);
-        }
-    }
-    fn parts(&mut self, parts: &Option<Vec<ContentBlock>>) {
-        let Some(parts) = parts else {
-            return self.0.update([0u8]);
-        };
-        self.0.update([1u8]);
-        self.0.update((parts.len() as u64).to_le_bytes());
-        for p in parts {
-            match p {
-                ContentBlock::Text { text } => {
-                    self.0.update(b"t");
-                    self.bytes(text.as_bytes());
-                }
-                ContentBlock::ImageUrl { url, media_type, detail } => {
-                    self.0.update(b"u");
-                    self.bytes(url.as_bytes());
-                    self.opt(media_type.as_deref());
-                    self.opt(detail.as_deref());
-                }
-                ContentBlock::ImageData { data, media_type } => {
-                    self.0.update(b"i");
-                    self.bytes(&image_digest(data));
-                    self.bytes(media_type.as_bytes());
-                }
-            }
-        }
-    }
-}
-
-/// Image bytes are by far the largest thing in a request, and the same
-/// `Arc` is shared by every request that re-sends the image, so its digest
-/// is kept for as long as the image is alive.
-fn image_digest(data: &Arc<str>) -> [u8; 32] {
-    static SEEN: OnceLock<Mutex<DigestCache>> = OnceLock::new();
-    let key = Arc::as_ptr(data) as *const u8 as usize;
-    let seen = SEEN.get_or_init(Default::default);
-    if let Some(d) = seen.lock().unwrap().get(key, data) {
-        return d;
-    }
-    let d: [u8; 32] = Sha256::digest(data.as_bytes()).into();
-    seen.lock().unwrap().insert(key, data, d);
-    d
-}
-
-/// Digests by the address of the image they belong to. A `Weak` keeps the
-/// allocation of an `Arc<str>` (the image's bytes included) until it is
-/// dropped, so entries of freed images are removed on every insert rather
-/// than left to pile up as unusable images' worth of memory.
-#[derive(Default)]
-struct DigestCache(HashMap<usize, (Weak<str>, [u8; 32])>);
-
-impl DigestCache {
-    fn get(&self, key: usize, data: &Arc<str>) -> Option<[u8; 32]> {
-        let (weak, digest) = self.0.get(&key)?;
-        // A freed image's address can be reused: the entry counts only
-        // while it still names this very allocation.
-        weak.upgrade().is_some_and(|a| Arc::ptr_eq(&a, data)).then_some(*digest)
-    }
-
-    fn insert(&mut self, key: usize, data: &Arc<str>, digest: [u8; 32]) {
-        self.0.retain(|_, (w, _)| w.strong_count() > 0);
-        if self.0.len() >= MAX_TRACKED_IMAGES {
-            self.0.clear();
-        }
-        self.0.insert(key, (Arc::downgrade(data), digest));
-    }
-}
-
-const MAX_TRACKED_IMAGES: usize = 256;
-
-/// Hash of what a provider sends for `m`: its role and content, parts, tool
-/// calls and signed reasoning. Not its bookkeeping (`meta`: row id, kind,
-/// usage and timings in `extra`; the agent's id and name), which changes
-/// once a message is saved and would report a cache break that never was.
-fn message_sha(m: &ChatMessage) -> String {
-    let mut h = WireHash(Sha256::new());
-    h.bytes(m.role().as_bytes());
-    match m {
-        ChatMessage::System { content, .. } => h.opt(content.as_deref()),
-        ChatMessage::User { content, parts, .. } => {
-            h.opt(content.as_deref());
-            h.parts(parts);
-        }
-        ChatMessage::Tool { content, tool_call_id, name, parts, .. } => {
-            h.opt(content.as_deref());
-            h.bytes(tool_call_id.as_bytes());
-            h.opt(name.as_deref());
-            h.parts(parts);
-        }
-        ChatMessage::Assistant(a) => {
-            h.opt(a.content.as_deref());
-            h.opt(a.reasoning_content.as_deref());
-            h.opt(a.reasoning_signature.as_deref());
-            h.json(&a.redacted_thinking_blocks);
-            h.json(&a.raw_content_blocks);
-            h.json(&a.reasoning_items);
-            h.json(&a.tool_calls);
-        }
-    }
-    short_hex(&h.0.finalize())
-}
-
-/// Hashes of one model request's cacheable parts: the system prompt, the
-/// tool definitions, and what is sent of every message, in request order.
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct RequestFingerprint {
-    pub system: String,
-    pub tools: String,
-    pub messages: Vec<String>,
-}
-
-impl RequestFingerprint {
-    pub fn of(system_prompt: &str, tool_defs: &[Value], messages: &[ChatMessage]) -> Self {
-        Self {
-            system: short_sha(system_prompt.as_bytes()),
-            tools: {
-                let mut h = WireHash(Sha256::new());
-                let _ = serde_json::to_writer(&mut h, tool_defs);
-                short_hex(&h.0.finalize())
-            },
-            messages: messages.iter().map(message_sha).collect(),
-        }
-    }
-
-    /// What differs from `prev` in the part this request re-sends, or `None`
-    /// when `prev` is an unchanged prefix of this request.
-    pub fn change_since(&self, prev: &Self) -> Option<String> {
-        let mut parts: Vec<String> = Vec::new();
-        if self.tools != prev.tools {
-            parts.push("tools".into());
-        }
-        if self.system != prev.system {
-            parts.push("system".into());
-        }
-        let common = prev.messages.iter().zip(&self.messages).take_while(|(a, b)| a == b).count();
-        if common < prev.messages.len() {
-            parts.push(format!("messages@{common}"));
-        }
-        (!parts.is_empty()).then(|| parts.join(","))
-    }
-}
-
-/// The last request fingerprint per `(conversation, agent)`. Global because
-/// hooks are rebuilt for every turn, and a cache miss usually happens across
-/// turns.
-fn last_requests() -> &'static Mutex<HashMap<String, RequestFingerprint>> {
-    static M: OnceLock<Mutex<HashMap<String, RequestFingerprint>>> = OnceLock::new();
-    M.get_or_init(Default::default)
-}
-
-const MAX_TRACKED_REQUESTS: usize = 512;
-
 /// `set_usage_span_attributes` (usage dict from `usage_to_dict`).
 pub fn set_usage_span_attributes(span: &Span, usage: &Value) {
     let get = |k: &str| usage.get(k).cloned().unwrap_or(json!(0));
@@ -420,34 +226,46 @@ impl RunUsage {
     }
 }
 
+/// Where the hook's run is. One value under one lock: the span, the context
+/// to restore, the start time and the spend belong to a run and move
+/// together.
+///
+/// ```text
+/// Idle --before_agent--> Active --end_run--> Ended
+///                          ^                  |
+///                          +--before_agent----+   (a hook may serve another run)
+/// ```
+///
+/// `end_run` in `Idle` or `Ended` does nothing, which is what makes it safe
+/// to call for every run.
+enum Run {
+    Idle,
+    Active {
+        span: Span,
+        restore: Option<Option<SpanCtx>>,
+        started: Instant,
+        usage: RunUsage,
+    },
+    /// The span stays readable ([`OtelHook::run_span`]) after it ended.
+    Ended {
+        span: Span,
+        started: Instant,
+    },
+}
+
 pub struct OtelHook {
     agent_name: String,
     provider: String,
     model: String,
-    /// The current run's span; kept after it ends so [`Self::end_run`] is
-    /// idempotent.
-    agent_span: Mutex<Option<Span>>,
-    token: Mutex<Option<Option<SpanCtx>>>,
-    run_start: Mutex<Option<Instant>>,
+    run: Mutex<Run>,
     /// Extra `agent_run` span attributes (a goal turn's goal).
     run_attrs: Vec<(&'static str, Value)>,
-    /// The current run's model calls so far.
-    run_usage: Mutex<RunUsage>,
 }
 
 impl OtelHook {
     pub fn new(agent_name: &str, model_id: Option<&str>) -> Self {
         let (provider, model) = parse_model_id(model_id);
-        Self {
-            agent_name: agent_name.into(),
-            provider,
-            model,
-            agent_span: Mutex::new(None),
-            token: Mutex::new(None),
-            run_start: Mutex::new(None),
-            run_attrs: Vec::new(),
-            run_usage: Mutex::new(RunUsage::default()),
-        }
+        Self { agent_name: agent_name.into(), provider, model, run: Mutex::new(Run::Idle), run_attrs: Vec::new() }
     }
 
     /// Adds `attrs` to every `agent_run` span this hook starts (after any
@@ -463,7 +281,10 @@ impl OtelHook {
 
     /// The current run's `agent_run` span, or the last one once it ended.
     pub fn run_span(&self) -> Option<Span> {
-        self.agent_span.lock().unwrap().clone()
+        match &*self.run.lock().unwrap() {
+            Run::Idle => None,
+            Run::Active { span, .. } | Run::Ended { span, .. } => Some(span.clone()),
+        }
     }
 
     /// End the run's `agent_run` span, once. [`Agent::run`](crate::agent::Agent::run)
@@ -471,9 +292,15 @@ impl OtelHook {
     /// failure unattributed. Later calls (and calls before the run started)
     /// do nothing.
     pub fn end_run(&self, outcome: RunEnd<'_>) {
-        let Some(span) = self.agent_span.lock().unwrap().clone().filter(Span::is_recording) else { return };
+        let (span, restore, usage) = {
+            let mut run = self.run.lock().unwrap();
+            let Run::Active { span, started, .. } = &*run else { return };
+            let ended = Run::Ended { span: span.clone(), started: *started };
+            let Run::Active { span, restore, usage, .. } = std::mem::replace(&mut *run, ended) else { unreachable!("matched above") };
+            (span, restore, usage)
+        };
         // Every way a run ends spent what its calls used.
-        set_usage_span_attributes(&span, &self.run_usage.lock().unwrap().as_dict());
+        set_usage_span_attributes(&span, &usage.as_dict());
         match outcome {
             RunEnd::Ok => {
                 span.set_ok();
@@ -490,7 +317,7 @@ impl OtelHook {
                 span.exit_with_exception(qualified, message);
             }
         }
-        if let Some(prev) = self.token.lock().unwrap().take() {
+        if let Some(prev) = restore {
             otel::attach(prev);
         }
     }
@@ -544,7 +371,9 @@ impl OtelHook {
             ModelOutcome::Ok(result, timing) => {
                 let usage = result.meta.extra.as_ref().and_then(|e| e.get("usage")).cloned().unwrap_or(json!({}));
                 set_usage_span_attributes(span, &usage);
-                self.run_usage.lock().unwrap().add(&usage);
+                if let Run::Active { usage: spent, .. } = &mut *self.run.lock().unwrap() {
+                    spent.add(&usage);
+                }
                 if let Some(m) = result.meta.extra.as_ref().and_then(|e| e.get("model")).filter(|m| crate::util::truthy(m)) {
                     span.set_attr("gen_ai.response.model", m.clone());
                 }
@@ -605,8 +434,6 @@ impl Hook for OtelHook {
     }
 
     async fn before_agent(&self, ctx: &RunContext, _state: &mut AgentState) {
-        *self.run_start.lock().unwrap() = Some(Instant::now());
-        *self.run_usage.lock().unwrap() = RunUsage::default();
         let mut attrs = vec![
             ("gen_ai.agent.name", json!(self.agent_name)),
             ("gen_ai.provider.name", json!(self.provider)),
@@ -617,17 +444,20 @@ impl Hook for OtelHook {
         attrs.extend(Self::workspace_attr(ctx));
         attrs.extend(self.run_attrs.iter().cloned());
         let span = Span::start(format!("agent_run {}", self.agent_name), SpanKind::Internal, attrs);
-        *self.token.lock().unwrap() = otel::attach(Some(span.ctx()));
-        *self.agent_span.lock().unwrap() = Some(span);
+        let restore = otel::attach(Some(span.ctx()));
+        *self.run.lock().unwrap() = Run::Active { span, restore, started: Instant::now(), usage: RunUsage::default() };
     }
 
     async fn after_agent(&self, ctx: &RunContext, _state: &mut AgentState, _resp: &AssistantMessage) {
-        let elapsed = self.run_start.lock().unwrap().map(|t| t.elapsed().as_secs_f64()).unwrap_or(0.0);
+        let elapsed = match &*self.run.lock().unwrap() {
+            Run::Idle => 0.0,
+            Run::Active { started, .. } | Run::Ended { started, .. } => started.elapsed().as_secs_f64(),
+        };
         tracing::debug!("otel_agent_run_complete agent={} session={:?} elapsed_s={:.3}", self.agent_name, ctx.session_id, elapsed);
     }
 
     async fn on_rate_limit(&self, _ctx: &RunContext, retry_after: i64, attempt: i64, max_attempts: i64) {
-        if let Some(span) = self.agent_span.lock().unwrap().as_ref() {
+        if let Some(span) = self.run_span() {
             span.add_event("rate_limit", vec![("retry_after_s", json!(retry_after as f64)), ("attempt", json!(attempt)), ("max_attempts", json!(max_attempts))]);
         }
     }
@@ -635,22 +465,6 @@ impl Hook for OtelHook {
 
 #[cfg(test)]
 mod tests {
-    #[test]
-    fn digests_of_freed_images_do_not_keep_their_memory() {
-        let mut cache = DigestCache::default();
-        let mut keys = Vec::new();
-        for n in 0..5 {
-            let image: Arc<str> = Arc::from("x".repeat(1024 * 1024 + n));
-            let key = Arc::as_ptr(&image) as *const u8 as usize;
-            cache.insert(key, &image, [n as u8; 32]);
-            assert_eq!(cache.get(key, &image), Some([n as u8; 32]));
-            keys.push(key);
-        }
-        // Each image was dropped at the end of its turn of the loop; only the
-        // newest entry (whose image is dropped too, but not yet swept) remains.
-        assert_eq!(cache.0.len(), 1, "entries of freed images were kept");
-    }
-
     use super::*;
     use crate::agent::{Agent, RunOptions};
     use crate::hooks::HookRef;
@@ -896,6 +710,26 @@ mod tests {
         }
     }
 
+    /// A run ends once: before it began, or a second time, ending does nothing.
+    #[tokio::test]
+    async fn a_run_ends_once() {
+        let hook = OtelHook::new("lead", Some("mock:mock"));
+        hook.end_run(RunEnd::Ok);
+        assert!(hook.run_span().is_none(), "ending before the run began made a span");
+        let ctx = RunContext { session_id: Some("s-1".into()), run_id: "r".into(), agent_name: "lead".into(), workspace: None };
+        let mut state = AgentState::new(vec![], String::new());
+        appv3_core::otel::scope(None, async {
+            hook.before_agent(&ctx, &mut state).await;
+            hook.end_run(RunEnd::Ok);
+            let span = hook.run_span().unwrap();
+            assert!(!span.is_recording());
+            // A late second end (the run was cancelled after it finished) must not touch the ended span.
+            hook.end_run(RunEnd::Cancelled);
+            assert!(!span.has_attr(RUN_CANCELLED_ATTR));
+        })
+        .await;
+    }
+
     #[test]
     fn chat_span_records_time_to_first_chunk_and_output_speed() {
         let hook = OtelHook::new("lead", Some("mock:mock"));
@@ -910,56 +744,6 @@ mod tests {
         hook.end_model_span(&span, ModelOutcome::Ok(&answer(0), StreamTiming::default()));
         assert!(!span.has_attr(TTFT_ATTR));
         assert!(!span.has_attr(OUTPUT_TPS_ATTR));
-    }
-
-    #[test]
-    fn an_appended_turn_is_not_a_prefix_change() {
-        let tools = vec![json!({"name": "read"})];
-        let prev = RequestFingerprint::of("sys", &tools, &[ChatMessage::user("a")]);
-        let next = RequestFingerprint::of("sys", &tools, &[ChatMessage::user("a"), ChatMessage::user("b")]);
-        assert_eq!(next.change_since(&prev), None);
-    }
-
-    #[test]
-    fn prefix_change_names_the_changed_parts() {
-        let tools = vec![json!({"name": "read"})];
-        let prev = RequestFingerprint::of("sys", &tools, &[ChatMessage::user("a"), ChatMessage::user("b")]);
-        let edited = RequestFingerprint::of("sys v2", &tools, &[ChatMessage::user("a"), ChatMessage::user("b")]);
-        assert_eq!(edited.change_since(&prev).as_deref(), Some("system"));
-        let more_tools = RequestFingerprint::of("sys", &[json!({"name": "read"}), json!({"name": "shell"})], &[ChatMessage::user("a"), ChatMessage::user("b")]);
-        assert_eq!(more_tools.change_since(&prev).as_deref(), Some("tools"));
-        let rewritten = RequestFingerprint::of("sys", &tools, &[ChatMessage::user("a"), ChatMessage::user("B"), ChatMessage::user("c")]);
-        assert_eq!(rewritten.change_since(&prev).as_deref(), Some("messages@1"));
-    }
-
-    /// Production: ~55% of runs reported `request_prefix_changed` at a
-    /// message the provider sent byte for byte the same. The fingerprint
-    /// hashed the message's internal bookkeeping (its row id, once saved;
-    /// usage and timings in `extra`; the agent name), none of which is sent.
-    #[test]
-    fn bookkeeping_that_is_not_sent_is_not_a_prefix_change() {
-        let tools = vec![json!({"name": "read"})];
-        let mut reply = AssistantMessage { content: Some("done".into()), tool_calls: Some(vec![ToolCall::new("c1", "read", "{}")]), ..Default::default() };
-        let fresh = vec![ChatMessage::user("a"), ChatMessage::Assistant(reply.clone())];
-        reply.meta.db_id = Some("01a2".into());
-        reply.meta.extra = Some(serde_json::Map::from_iter([("usage".to_string(), json!({"input": 10}))]));
-        reply.agent_name = Some("lead".into());
-        reply.agent_id = Some("a-1".into());
-        let saved = vec![ChatMessage::user("a"), ChatMessage::Assistant(reply.clone()), ChatMessage::user("b")];
-        let prev = RequestFingerprint::of("sys", &tools, &fresh);
-        assert_eq!(RequestFingerprint::of("sys", &tools, &saved).change_since(&prev), None);
-
-        // What is sent still counts.
-        reply.tool_calls = Some(vec![ToolCall::new("c1", "read", r#"{"path":"x"}"#)]);
-        let edited = vec![ChatMessage::user("a"), ChatMessage::Assistant(reply)];
-        assert_eq!(RequestFingerprint::of("sys", &tools, &edited).change_since(&prev).as_deref(), Some("messages@1"));
-        let image = |data: &str| ChatMessage::User {
-            content: None,
-            parts: Some(vec![ContentBlock::ImageData { data: data.into(), media_type: "image/png".into() }]),
-            meta: Default::default(),
-        };
-        let a = RequestFingerprint::of("sys", &tools, &[image("AAAA")]);
-        assert_eq!(RequestFingerprint::of("sys", &tools, &[image("AAAB")]).change_since(&a).as_deref(), Some("messages@0"));
     }
 
     #[test]

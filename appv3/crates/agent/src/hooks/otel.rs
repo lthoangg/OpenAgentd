@@ -204,27 +204,39 @@ impl WireHash {
 /// `Arc` is shared by every request that re-sends the image, so its digest
 /// is kept for as long as the image is alive.
 fn image_digest(data: &Arc<str>) -> [u8; 32] {
-    type Seen = HashMap<usize, (Weak<str>, [u8; 32])>;
-    static SEEN: OnceLock<Mutex<Seen>> = OnceLock::new();
+    static SEEN: OnceLock<Mutex<DigestCache>> = OnceLock::new();
     let key = Arc::as_ptr(data) as *const u8 as usize;
     let seen = SEEN.get_or_init(Default::default);
-    if let Some((weak, d)) = seen.lock().unwrap().get(&key) {
-        // A freed image's address can be reused: the entry counts only
-        // while it still names this very allocation.
-        if weak.upgrade().is_some_and(|a| Arc::ptr_eq(&a, data)) {
-            return *d;
-        }
+    if let Some(d) = seen.lock().unwrap().get(key, data) {
+        return d;
     }
     let d: [u8; 32] = Sha256::digest(data.as_bytes()).into();
-    let mut seen = seen.lock().unwrap();
-    if seen.len() >= MAX_TRACKED_IMAGES {
-        seen.retain(|_, (w, _)| w.strong_count() > 0);
-        if seen.len() >= MAX_TRACKED_IMAGES {
-            seen.clear();
-        }
-    }
-    seen.insert(key, (Arc::downgrade(data), d));
+    seen.lock().unwrap().insert(key, data, d);
     d
+}
+
+/// Digests by the address of the image they belong to. A `Weak` keeps the
+/// allocation of an `Arc<str>` (the image's bytes included) until it is
+/// dropped, so entries of freed images are removed on every insert rather
+/// than left to pile up as unusable images' worth of memory.
+#[derive(Default)]
+struct DigestCache(HashMap<usize, (Weak<str>, [u8; 32])>);
+
+impl DigestCache {
+    fn get(&self, key: usize, data: &Arc<str>) -> Option<[u8; 32]> {
+        let (weak, digest) = self.0.get(&key)?;
+        // A freed image's address can be reused: the entry counts only
+        // while it still names this very allocation.
+        weak.upgrade().is_some_and(|a| Arc::ptr_eq(&a, data)).then_some(*digest)
+    }
+
+    fn insert(&mut self, key: usize, data: &Arc<str>, digest: [u8; 32]) {
+        self.0.retain(|_, (w, _)| w.strong_count() > 0);
+        if self.0.len() >= MAX_TRACKED_IMAGES {
+            self.0.clear();
+        }
+        self.0.insert(key, (Arc::downgrade(data), digest));
+    }
 }
 
 const MAX_TRACKED_IMAGES: usize = 256;
@@ -623,6 +635,22 @@ impl Hook for OtelHook {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn digests_of_freed_images_do_not_keep_their_memory() {
+        let mut cache = DigestCache::default();
+        let mut keys = Vec::new();
+        for n in 0..5 {
+            let image: Arc<str> = Arc::from("x".repeat(1024 * 1024 + n));
+            let key = Arc::as_ptr(&image) as *const u8 as usize;
+            cache.insert(key, &image, [n as u8; 32]);
+            assert_eq!(cache.get(key, &image), Some([n as u8; 32]));
+            keys.push(key);
+        }
+        // Each image was dropped at the end of its turn of the loop; only the
+        // newest entry (whose image is dropped too, but not yet swept) remains.
+        assert_eq!(cache.0.len(), 1, "entries of freed images were kept");
+    }
+
     use super::*;
     use crate::agent::{Agent, RunOptions};
     use crate::hooks::HookRef;

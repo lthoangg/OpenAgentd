@@ -38,7 +38,7 @@ impl std::fmt::Display for ServerState {
 /// Lifecycle of one runner, which starts at most once (a restart replaces
 /// the runner). `Starting` and `Stopping` are the unsettled states: the
 /// others end the start attempt, and only `Ready` means the server is
-/// usable. A ready server can still stop; every other settled state is
+/// usable. A ready server can still stop or fail; every other settled state is
 /// final, so a late completion cannot overwrite it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum RunnerState {
@@ -88,7 +88,7 @@ impl RunnerState {
 pub(crate) enum RunnerEvent {
     /// The server answered and its tools are known.
     Ready,
-    /// The start attempt failed.
+    /// The start attempt failed, or a ready server's connection ended.
     Failed,
     /// The server needs the user to sign in, or to add OAuth credentials.
     NeedsAuth,
@@ -108,6 +108,8 @@ impl Machine for RunnerMachine {
         ("starting", "needs_auth", "auth_required"),
         ("starting", "stop", "stopping"),
         ("ready", "stop", "stopping"),
+        // The server's connection ended on its own.
+        ("ready", "failed", "error"),
         // A second asker joins the stop in progress; the process going down wins.
         ("stopping", "stop", "stopping"),
         // A start attempt that fails while a stop waits for it still says why.
@@ -144,7 +146,7 @@ impl Machine for RunnerMachine {
         use RunnerState::*;
         match (s, e) {
             (Starting, RunnerEvent::Ready) => Some(Ready),
-            (Starting | Stopping { .. }, RunnerEvent::Failed) => Some(Error),
+            (Starting | Ready | Stopping { .. }, RunnerEvent::Failed) => Some(Error),
             (Starting | Stopping { .. }, RunnerEvent::NeedsAuth) => Some(AuthRequired),
             (Starting | Ready, RunnerEvent::Stop { keep_session }) => Some(Stopping { keep_session: *keep_session }),
             (Stopping { keep_session: kept }, RunnerEvent::Stop { keep_session }) => Some(Stopping { keep_session: *kept || *keep_session }),

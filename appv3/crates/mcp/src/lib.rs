@@ -508,7 +508,18 @@ async fn run_server(name: String, cfg: ServerConfig, runner: Arc<Runner>, kept: 
             return Ok(());
         }
         tracing::info!("mcp_server_ready name={} transport={} tools={}", name, cfg.transport(), count);
-        wait_stopping(stopping).await;
+        tokio::select! {
+            _ = wait_stopping(stopping) => {}
+            _ = client.lost() => {
+                tracing::warn!("mcp_server_lost name={} transport={}", name, cfg.transport());
+                if runner.settle(RunnerEvent::Failed, Some("The connection to the server closed.".into())) {
+                    client.abort().await;
+                    return Ok(());
+                }
+                // A stop got there first; it ends the runner.
+                wait_stopping(runner.state.subscribe()).await;
+            }
+        }
         *runner.client.lock().unwrap() = None;
         tracing::info!("mcp_server_stopping name={}", name);
         close_session(&client, &name, keep(), &kept).await;

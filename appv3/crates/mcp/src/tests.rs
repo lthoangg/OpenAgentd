@@ -282,7 +282,7 @@ const RUNNER_EVENTS: [RunnerEvent; 6] =
     [RunnerEvent::Ready, RunnerEvent::Failed, RunnerEvent::NeedsAuth, RunnerEvent::Stop { keep_session: false }, RunnerEvent::Stop { keep_session: true }, RunnerEvent::Finished];
 
 /// Every runner starts once: only `starting` settles, and only a ready
-/// server can still stop. A settled runner never changes again.
+/// server can still stop or fail. A settled runner never changes again.
 #[test]
 fn runner_transitions_follow_the_table() {
     check_table::<RunnerMachine>(&RUNNER_STATES, &RUNNER_EVENTS);
@@ -300,9 +300,10 @@ fn a_settled_runner_refuses_every_event() {
 }
 
 #[test]
-fn a_stopping_runner_is_not_made_ready_and_a_ready_one_does_not_fail() {
+fn a_stopping_runner_is_not_made_ready_and_a_ready_one_fails_only_by_losing_its_server() {
     assert_eq!(RunnerMachine::step(&Stopping { keep_session: false }, &RunnerEvent::Ready), None);
-    assert_eq!(RunnerMachine::step(&Ready, &RunnerEvent::Failed), None);
+    assert_eq!(RunnerMachine::step(&Ready, &RunnerEvent::Failed), Some(Error));
+    assert_eq!(RunnerMachine::step(&Ready, &RunnerEvent::NeedsAuth), None);
     assert_eq!(RunnerMachine::step(&Starting, &RunnerEvent::Finished), None, "only a stop ends a start in `stopped`");
 }
 
@@ -415,6 +416,43 @@ async fn stopping_a_ready_server_leaves_it_stopped_without_tools() {
     assert_eq!(st.state.as_str(), "stopped", "{st:?}");
     assert!(st.tool_names.is_empty());
     assert_eq!(m.tools_for_server("w").map(|t| t.len()), Some(0));
+    assert!(runner.client().is_none());
+}
+
+/// A stdio server that answers `initialize` and `tools/list`, then exits.
+const DYING_SERVER: &str = r#"import sys, json
+for line in sys.stdin:
+    m = json.loads(line)
+    if "id" not in m: continue
+    if m["method"] == "initialize":
+        r = {"protocolVersion": "2025-06-18", "capabilities": {}, "serverInfo": {"name": "t", "version": "1"}}
+    else:
+        r = {"tools": [{"name": "t", "description": "A tool", "inputSchema": {"type": "object", "properties": {}}}]}
+    print(json.dumps({"jsonrpc": "2.0", "id": m["id"], "result": r}), flush=True)
+    if m["method"] == "tools/list":
+        sys.exit(0)
+"#;
+
+/// A server that was ready and then dies must not stay `ready`: its tools
+/// would be offered to the agent and fail on every call.
+#[tokio::test]
+async fn a_ready_server_that_exits_becomes_an_error_without_tools() {
+    let path = std::env::var("PATH").unwrap_or_default();
+    let py = which_in("python3", &path).expect("this test needs python3 on PATH: it runs a small stdio MCP server");
+    let d = tempfile::tempdir().unwrap();
+    let script = d.path().join("srv.py");
+    std::fs::write(&script, DYING_SERVER).unwrap();
+    let cfg = config::parse_config(&json!({"servers": {"d": {"command": py, "args": [script.display().to_string()], "env": {"PATH": path}}}})).unwrap();
+    let m = McpManager::default();
+    m.spawn_runner("d", &cfg.servers["d"]);
+    let runner = m.runners.read().unwrap().get("d").cloned().unwrap();
+    let mut state = runner.state.subscribe();
+    let died = tokio::time::timeout(Duration::from_secs(20), state.wait_for(|s| *s == Error)).await;
+    assert!(died.is_ok(), "still {:?}", runner.state());
+    let st = m.get_status("d").unwrap();
+    assert_eq!(st.state.as_str(), "error");
+    assert!(st.error.as_deref().is_some_and(|e| e.contains("closed")), "{st:?}");
+    assert_eq!(m.tools_for_server("d").map(|t| t.len()), Some(0));
     assert!(runner.client().is_none());
 }
 

@@ -99,11 +99,7 @@ impl Stdio {
                     _ => {}
                 }
             }
-            let mut g = p2.lock().unwrap();
-            g.closed = true;
-            for (_, tx) in g.map.drain() {
-                let _ = tx.send(Err(McpError::Rpc("Connection closed".into())));
-            }
+            p2.lock().unwrap().close();
         });
         Ok(Stdio { stdin, child: tokio::sync::Mutex::new(child), tree, pending })
     }

@@ -119,6 +119,15 @@ async fn busy_javascript_is_interrupted() {
 }
 
 #[tokio::test]
+async fn busy_javascript_in_a_callback_is_interrupted() {
+    let limits = ScriptLimits { busy: Duration::from_millis(500), ..Default::default() };
+    let t = Instant::now();
+    let o = run_script(inline("sleep(10).then(() => { while (true) {} });\nawait tools.slow({ ms: 5000 });\nreturn 'done';"), limits, echo_host()).await;
+    assert!(o.error.as_deref().is_some_and(|e| e.starts_with("TimeoutError")), "{o:?}");
+    assert!(t.elapsed() < Duration::from_secs(3), "took {:?}", t.elapsed());
+}
+
+#[tokio::test]
 async fn the_time_limit_returns_what_was_logged() {
     let limits = ScriptLimits { timeout: Duration::from_millis(600), ..Default::default() };
     let o = run_script(inline("console.log('one'); await tools.slow({ ms: 100 }); console.log('two'); await tools.slow({ ms: 5000 }); console.log('three');"), limits, echo_host())

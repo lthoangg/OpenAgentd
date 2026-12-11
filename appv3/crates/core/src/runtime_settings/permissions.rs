@@ -17,7 +17,7 @@
 //! approve commands; they are not a sandbox, because a command can be
 //! written in ways a rule does not match.
 
-use super::{load_runtime_settings_from, save_runtime_settings_to};
+use super::load_runtime_settings_from;
 use crate::settings::settings;
 use anyhow::Result;
 use serde::{Deserialize, Deserializer, Serialize};
@@ -378,20 +378,11 @@ pub fn permission_settings() -> PermissionSettings {
     super::load_runtime_settings().map(|c| c.permissions).unwrap_or_default()
 }
 
-/// Serialises read-modify-writes of `permissions`, so the Settings page and
-/// a card's **Always allow** never overwrite each other's change.
-fn write_lock() -> &'static Mutex<()> {
-    static L: OnceLock<Mutex<()>> = OnceLock::new();
-    L.get_or_init(Default::default)
-}
-
-/// Change the permissions in `path` under the writer lock: read the file
-/// again, apply `f`, save, and drop the cached rules.
+/// Change the permissions in `path` under the settings writer lock
+/// ([`super::update_runtime_settings_at`]): read the file again, apply `f`,
+/// save, and drop the cached rules.
 pub fn update_permissions_at<T>(path: &Path, f: impl FnOnce(&mut PermissionSettings) -> Result<T>) -> Result<T> {
-    let _g = write_lock().lock().unwrap_or_else(|e| e.into_inner());
-    let mut cfg = load_runtime_settings_from(path)?;
-    let out = f(&mut cfg.permissions)?;
-    save_runtime_settings_to(&cfg, path)?;
+    let out = super::update_runtime_settings_at(path, |cfg| f(&mut cfg.permissions))?;
     *cache().lock().unwrap() = None;
     Ok(out)
 }

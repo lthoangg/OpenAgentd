@@ -90,10 +90,10 @@ async fn put_name(raw: Bytes) -> ApiResult<Response> {
 
 /// Keeps `custom` as this computer's own name (`None`: use the host name).
 pub fn store_custom_name(custom: Option<String>) -> anyhow::Result<()> {
-    let mut cfg = rs::load_runtime_settings()?;
-    cfg.computer_name = custom;
-    rs::save_runtime_settings(&cfg)?;
-    Ok(())
+    rs::update_runtime_settings(|cfg| {
+        cfg.computer_name = custom;
+        Ok(())
+    })
 }
 
 #[cfg(test)]

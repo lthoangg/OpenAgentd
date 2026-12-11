@@ -135,51 +135,50 @@ async fn put_settings(raw: Bytes) -> ApiResult<Response> {
     let order = if has(&v, "order") { Some(b.list_str("order")) } else { None };
     let models = if has(&v, "models") { Some(b.dict_str("models")) } else { None };
     b.finish(&["order", "models"])?;
-    let saved = blocking(move || -> ApiResult<WebSearchSettings> {
-        let mut cfg = rs::load_runtime_settings().map_err(ApiError::internal)?;
-        let w = &mut cfg.web_search;
-        if let Some(models) = models {
-            for (id, m) in models {
-                let (id, m) = (id.trim().to_string(), m.trim().to_string());
-                if !model::can_search(&id) {
-                    return Err(ApiError::unprocessable(format!("'{id}' has no built-in web search")));
-                }
-                if m.is_empty() {
-                    w.models.shift_remove(&id);
-                } else {
-                    w.models.insert(id.clone(), m.strip_prefix(&format!("{id}:")).unwrap_or(&m).to_string());
-                }
-            }
-        }
-        if let Some(order) = order {
-            let mut next: Vec<String> = vec![];
-            for id in order.iter().map(|s| s.trim()).filter(|s| !s.is_empty()) {
-                if !ws::is_known_source(id) {
-                    return Err(ApiError::unprocessable(format!("'{id}' is not a web search source")));
-                }
-                if !available(id) {
-                    return Err(ApiError::unprocessable(format!("{} is not set up yet.", ws::source_label(id))));
-                }
-                if !next.iter().any(|n| n == id) {
-                    next.push(id.to_string());
-                }
-            }
-            if next.is_empty() {
-                return Err(ApiError::unprocessable("Keep at least one search source."));
-            }
-            w.order = next;
-        }
-        for id in w.order.iter().filter(|id| model::can_search(id) && !matches!(id.as_str(), "free" | "exa" | "firecrawl")) {
-            if model::model_for(id, w.models.get(id).map(String::as_str)).is_none() {
-                return Err(ApiError::unprocessable(format!("Choose a model for {}.", ws::source_label(id))));
-            }
-        }
-        rs::save_runtime_settings(&cfg).map_err(ApiError::internal)?;
-        Ok(cfg.web_search)
-    })
-    .await?;
+    let saved = blocking(move || -> ApiResult<WebSearchSettings> { rs::update_runtime_settings(|cfg| apply_settings(&mut cfg.web_search, order, models)) }).await?;
     tracing::info!("web_search_settings_saved order={} models={}", saved.order.join(","), saved.models.len());
     Ok(json(blocking(move || settings_json(&saved)).await))
+}
+
+/// `order` and `models` applied to `w`, checked; the saved settings.
+fn apply_settings(w: &mut WebSearchSettings, order: Option<Vec<String>>, models: Option<Vec<(String, String)>>) -> ApiResult<WebSearchSettings> {
+    if let Some(models) = models {
+        for (id, m) in models {
+            let (id, m) = (id.trim().to_string(), m.trim().to_string());
+            if !model::can_search(&id) {
+                return Err(ApiError::unprocessable(format!("'{id}' has no built-in web search")));
+            }
+            if m.is_empty() {
+                w.models.shift_remove(&id);
+            } else {
+                w.models.insert(id.clone(), m.strip_prefix(&format!("{id}:")).unwrap_or(&m).to_string());
+            }
+        }
+    }
+    if let Some(order) = order {
+        let mut next: Vec<String> = vec![];
+        for id in order.iter().map(|s| s.trim()).filter(|s| !s.is_empty()) {
+            if !ws::is_known_source(id) {
+                return Err(ApiError::unprocessable(format!("'{id}' is not a web search source")));
+            }
+            if !available(id) {
+                return Err(ApiError::unprocessable(format!("{} is not set up yet.", ws::source_label(id))));
+            }
+            if !next.iter().any(|n| n == id) {
+                next.push(id.to_string());
+            }
+        }
+        if next.is_empty() {
+            return Err(ApiError::unprocessable("Keep at least one search source."));
+        }
+        w.order = next;
+    }
+    for id in w.order.iter().filter(|id| model::can_search(id) && !matches!(id.as_str(), "free" | "exa" | "firecrawl")) {
+        if model::model_for(id, w.models.get(id).map(String::as_str)).is_none() {
+            return Err(ApiError::unprocessable(format!("Choose a model for {}.", ws::source_label(id))));
+        }
+    }
+    Ok(w.clone())
 }
 
 fn service(id: &str) -> ApiResult<&'static Service> {
@@ -211,22 +210,23 @@ async fn put_key(AxPath(id): AxPath<String>, raw: Bytes) -> ApiResult<Response> 
     .await?;
     // Saving a key opts its service in; removing it takes it out.
     blocking(move || -> ApiResult<()> {
-        let mut cfg = rs::load_runtime_settings().map_err(ApiError::internal)?;
-        let mut order = cfg.web_search.effective_order();
-        let had = order.iter().any(|o| o == pid);
-        if cleared && had {
-            order.retain(|o| o != pid);
-            if order.is_empty() {
-                order.push("free".into());
+        rs::update_runtime_settings(|cfg| -> ApiResult<()> {
+            let mut order = cfg.web_search.effective_order();
+            let had = order.iter().any(|o| o == pid);
+            if cleared && had {
+                order.retain(|o| o != pid);
+                if order.is_empty() {
+                    order.push("free".into());
+                }
+            } else if !cleared && !had && available(pid) {
+                let at = order.iter().position(|o| o == "free").unwrap_or(order.len());
+                order.insert(at, pid.to_string());
+            } else {
+                return Ok(());
             }
-        } else if !cleared && !had && available(pid) {
-            let at = order.iter().position(|o| o == "free").unwrap_or(order.len());
-            order.insert(at, pid.to_string());
-        } else {
-            return Ok(());
-        }
-        cfg.web_search.order = order;
-        rs::save_runtime_settings(&cfg).map_err(ApiError::internal)
+            cfg.web_search.order = order;
+            Ok(())
+        })
     })
     .await?;
     Cooldowns::global().clear(pid);

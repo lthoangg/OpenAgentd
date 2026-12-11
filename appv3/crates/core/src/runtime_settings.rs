@@ -357,6 +357,40 @@ pub fn save_runtime_settings(cfg: &RuntimeSettings) -> Result<()> {
     save_runtime_settings_to(cfg, &settings().runtime_settings_path())
 }
 
+/// Held for every read-modify-write of `settings.yaml` in this process. Each
+/// writer saves the whole file as it read it, so two at once (a Settings
+/// page and a model list, an agent default and a permission rule) would put
+/// back what the other had just changed.
+static UPDATES: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+/// Change the settings in `path`: read the file again under the lock, apply
+/// `f`, and save when it changed something. An error from `f` saves nothing.
+pub fn update_runtime_settings_at<T, E: From<anyhow::Error>>(path: &Path, f: impl FnOnce(&mut RuntimeSettings) -> std::result::Result<T, E>) -> std::result::Result<T, E> {
+    let _updating = UPDATES.lock().unwrap_or_else(|e| e.into_inner());
+    let before = load_runtime_settings_from(path)?;
+    let mut cfg = before.clone();
+    let out = f(&mut cfg)?;
+    if cfg != before {
+        save_runtime_settings_to(&cfg, path)?;
+    }
+    Ok(out)
+}
+
+/// [`update_runtime_settings_at`] the process's `settings.yaml`.
+pub fn update_runtime_settings<T, E: From<anyhow::Error>>(f: impl FnOnce(&mut RuntimeSettings) -> std::result::Result<T, E>) -> std::result::Result<T, E> {
+    update_runtime_settings_at(&settings().runtime_settings_path(), f)
+}
+
+/// One provider's entry, changed by `f` and stored back (dropped when empty).
+fn update_provider<T>(provider_id: &str, f: impl FnOnce(&mut ProviderUiSettings) -> T) -> Result<T> {
+    update_runtime_settings(|cfg| {
+        let mut ui = cfg.providers.get(provider_id).cloned().unwrap_or_default();
+        let out = f(&mut ui);
+        store(cfg, provider_id, ui);
+        Ok(out)
+    })
+}
+
 /// Goal settings (defaults when the file is unreadable).
 pub fn goal_settings() -> GoalSettings {
     load_runtime_settings().map(|c| c.goals).unwrap_or_default()
@@ -383,9 +417,10 @@ pub fn agent_settings() -> Result<AgentSettings> {
 /// Save the agent's default model and thinking level to `path`, keeping
 /// the rest of the file.
 pub fn save_agent_settings_to(path: &Path, agent: &AgentSettings) -> Result<()> {
-    let mut cfg = load_runtime_settings_from(path)?;
-    cfg.agent = Some(agent.clone());
-    save_runtime_settings_to(&cfg, path)
+    update_runtime_settings_at(path, |cfg| {
+        cfg.agent = Some(agent.clone());
+        Ok(())
+    })
 }
 
 pub fn save_agent_settings(agent: &AgentSettings) -> Result<()> {
@@ -408,15 +443,6 @@ pub fn provider_ui(provider_id: &str) -> ProviderUiSettings {
     load_runtime_settings().ok().and_then(|c| c.providers.get(provider_id).cloned()).unwrap_or_default()
 }
 
-/// Held by each provider-section update below for its whole load, change
-/// and save: two at once (a model list saved while a model's setting is)
-/// would each save the file as it read it and lose the other's change.
-static PROVIDER_UPDATES: std::sync::Mutex<()> = std::sync::Mutex::new(());
-
-fn provider_update_lock() -> std::sync::MutexGuard<'static, ()> {
-    PROVIDER_UPDATES.lock().unwrap_or_else(|e| e.into_inner())
-}
-
 fn store(cfg: &mut RuntimeSettings, provider_id: &str, ui: ProviderUiSettings) {
     if ui.worth_keeping() {
         cfg.providers.insert(provider_id.to_string(), ui);
@@ -426,78 +452,62 @@ fn store(cfg: &mut RuntimeSettings, provider_id: &str, ui: ProviderUiSettings) {
 }
 
 pub fn set_provider_visible_models(provider_id: &str, models: &[String]) -> Result<Vec<String>> {
-    let _updating = provider_update_lock();
-    let mut cfg = load_runtime_settings()?;
-    let mut ui = cfg.providers.get(provider_id).cloned().unwrap_or_default();
-    ui.visible_models = cleaned_sorted(models);
-    let out = ui.visible_models.clone();
-    store(&mut cfg, provider_id, ui);
-    save_runtime_settings(&cfg)?;
-    Ok(out)
+    update_provider(provider_id, |ui| {
+        ui.visible_models = cleaned_sorted(models);
+        ui.visible_models.clone()
+    })
 }
 
 pub fn set_provider_cached_models(provider_id: &str, models: &[String]) -> Result<()> {
-    let _updating = provider_update_lock();
-    let mut cfg = load_runtime_settings()?;
-    let mut ui = cfg.providers.get(provider_id).cloned().unwrap_or_default();
-    let cleaned = cleaned_sorted(models);
-    ui.visible_models.retain(|m| cleaned.contains(m));
-    ui.cached_models = cleaned;
-    ui.last_listed_at = Some(chrono::Utc::now().timestamp());
-    store(&mut cfg, provider_id, ui);
-    save_runtime_settings(&cfg)?;
-    Ok(())
+    update_provider(provider_id, |ui| {
+        let cleaned = cleaned_sorted(models);
+        ui.visible_models.retain(|m| cleaned.contains(m));
+        ui.cached_models = cleaned;
+        ui.last_listed_at = Some(chrono::Utc::now().timestamp());
+    })
+}
+
+/// A provider with no entry is left without one.
+fn update_existing_provider(provider_id: &str, f: impl FnOnce(&mut ProviderUiSettings)) -> Result<()> {
+    update_runtime_settings(|cfg| {
+        if let Some(mut ui) = cfg.providers.get(provider_id).cloned() {
+            f(&mut ui);
+            store(cfg, provider_id, ui);
+        }
+        Ok(())
+    })
 }
 
 pub fn clear_provider_cached_models(provider_id: &str) -> Result<()> {
-    let _updating = provider_update_lock();
-    let mut cfg = load_runtime_settings()?;
-    let Some(mut ui) = cfg.providers.get(provider_id).cloned() else {
-        return Ok(());
-    };
-    ui.cached_models.clear();
-    ui.last_listed_at = None;
-    if ui.visible_models.is_empty() {
-        ui = ProviderUiSettings { model_settings: ui.model_settings, ..Default::default() };
-    }
-    store(&mut cfg, provider_id, ui);
-    save_runtime_settings(&cfg)
+    update_existing_provider(provider_id, |ui| {
+        ui.cached_models.clear();
+        ui.last_listed_at = None;
+        if ui.visible_models.is_empty() {
+            *ui = ProviderUiSettings { model_settings: std::mem::take(&mut ui.model_settings), ..Default::default() };
+        }
+    })
 }
 
 pub fn forget_provider_models(provider_id: &str) -> Result<()> {
-    let _updating = provider_update_lock();
-    let mut cfg = load_runtime_settings()?;
-    let Some(mut ui) = cfg.providers.get(provider_id).cloned() else {
-        return Ok(());
-    };
-    if ui.cached_models.is_empty() && ui.visible_models.is_empty() {
-        return Ok(());
-    }
-    ui.cached_models.clear();
-    ui.visible_models.clear();
-    ui.last_listed_at = None;
-    if !ui.is_disconnected {
-        ui = ProviderUiSettings { model_settings: ui.model_settings, ..Default::default() };
-    }
-    store(&mut cfg, provider_id, ui);
-    save_runtime_settings(&cfg)
+    update_existing_provider(provider_id, |ui| {
+        if ui.cached_models.is_empty() && ui.visible_models.is_empty() {
+            return;
+        }
+        ui.cached_models.clear();
+        ui.visible_models.clear();
+        ui.last_listed_at = None;
+        if !ui.is_disconnected {
+            *ui = ProviderUiSettings { model_settings: std::mem::take(&mut ui.model_settings), ..Default::default() };
+        }
+    })
 }
 
 pub fn remove_provider_model(provider_id: &str, model: &str) -> Result<()> {
-    let _updating = provider_update_lock();
-    let mut cfg = load_runtime_settings()?;
-    let Some(mut ui) = cfg.providers.get(provider_id).cloned() else {
-        return Ok(());
-    };
     let name = model.split_once(':').map(|(_, m)| m.trim()).unwrap_or(model.trim()).to_string();
-    let before = (ui.cached_models.clone(), ui.visible_models.clone());
-    ui.cached_models.retain(|m| m != &name && m != model);
-    ui.visible_models.retain(|m| m != &name && m != model);
-    if (ui.cached_models.clone(), ui.visible_models.clone()) == before {
-        return Ok(());
-    }
-    store(&mut cfg, provider_id, ui);
-    save_runtime_settings(&cfg)
+    update_existing_provider(provider_id, |ui| {
+        ui.cached_models.retain(|m| m != &name && m != model);
+        ui.visible_models.retain(|m| m != &name && m != model);
+    })
 }
 
 pub fn provider_is_disconnected(provider_id: &str) -> bool {
@@ -505,23 +515,13 @@ pub fn provider_is_disconnected(provider_id: &str) -> bool {
 }
 
 pub fn set_provider_disconnected(provider_id: &str, disconnected: bool) -> Result<()> {
-    let _updating = provider_update_lock();
-    let mut cfg = load_runtime_settings()?;
-    let mut ui = cfg.providers.get(provider_id).cloned().unwrap_or_default();
-    ui.is_disconnected = disconnected;
-    store(&mut cfg, provider_id, ui);
-    save_runtime_settings(&cfg)
+    update_provider(provider_id, |ui| ui.is_disconnected = disconnected)
 }
 
 /// Set (`Some`) or clear (`None`) whether `model` of `provider_id` uses the
 /// Responses API.
 pub fn set_model_responses_api(provider_id: &str, model: &str, responses_api: Option<bool>) -> Result<()> {
-    let _updating = provider_update_lock();
-    let mut cfg = load_runtime_settings()?;
-    let mut ui = cfg.providers.get(provider_id).cloned().unwrap_or_default();
-    set_responses_api(&mut ui, model, responses_api);
-    store(&mut cfg, provider_id, ui);
-    save_runtime_settings(&cfg)
+    update_provider(provider_id, |ui| set_responses_api(ui, model, responses_api))
 }
 
 fn set_responses_api(ui: &mut ProviderUiSettings, model: &str, responses_api: Option<bool>) {
@@ -788,5 +788,42 @@ mod tests {
         set_responses_api(&mut ui, "model-b", None);
         assert!(ui.model_settings.is_empty());
         assert!(!ui.worth_keeping());
+    }
+
+    /// Two writers of different sections at once: every change of each
+    /// survives (each saved the whole file as it read it, and could put back
+    /// what the other had just changed).
+    #[test]
+    fn concurrent_writes_to_different_sections_both_survive() {
+        const N: usize = 40;
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("settings.yaml");
+        std::fs::write(&p, "goals:\n  max_turns: 20\n").unwrap();
+        let rules = {
+            let p = p.clone();
+            std::thread::spawn(move || {
+                for i in 0..N {
+                    permissions::update_permissions_at(&p, |perm| {
+                        perm.developer.push(permissions::RawRule { tool: Some(format!("tool-{i}")), action: Some("allow".into()), ..Default::default() });
+                        Ok(())
+                    })
+                    .unwrap();
+                }
+            })
+        };
+        let agent = {
+            let p = p.clone();
+            std::thread::spawn(move || {
+                for i in 1..=N {
+                    save_agent_settings_to(&p, &AgentSettings { model: Some(format!("p:m{i}")), ..Default::default() }).unwrap();
+                }
+            })
+        };
+        rules.join().unwrap();
+        agent.join().unwrap();
+        let cfg = load_runtime_settings_from(&p).unwrap();
+        assert_eq!(cfg.permissions.developer.len(), N, "every rule is kept");
+        assert_eq!(cfg.agent.and_then(|a| a.model), Some(format!("p:m{N}")), "the last model is kept");
+        assert_eq!(cfg.goals.max_turns(), 20, "an untouched section is kept");
     }
 }

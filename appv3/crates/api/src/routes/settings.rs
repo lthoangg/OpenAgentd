@@ -114,16 +114,18 @@ async fn put_summarization(raw: Bytes) -> ApiResult<Response> {
     if matches!(percent, Some(Some(p)) if !(1..=100).contains(&p)) {
         return Err(ApiError::unprocessable("idle_compaction_percent must be an integer from 1 to 100 or null"));
     }
-    let mut cfg = rs::load_runtime_settings().map_err(internal)?;
-    cfg.summarization.prompt_token_threshold = t;
-    if let Some(on) = idle {
-        cfg.summarization.idle_compaction = on;
-    }
-    if let Some(p) = percent {
-        cfg.summarization.idle_compaction_percent = p;
-    }
-    rs::save_runtime_settings(&cfg).map_err(internal)?;
-    Ok(json(summarization_json(&cfg.summarization)))
+    let saved = rs::update_runtime_settings(|cfg| -> anyhow::Result<_> {
+        cfg.summarization.prompt_token_threshold = t;
+        if let Some(on) = idle {
+            cfg.summarization.idle_compaction = on;
+        }
+        if let Some(p) = percent {
+            cfg.summarization.idle_compaction_percent = p;
+        }
+        Ok(cfg.summarization.clone())
+    })
+    .map_err(internal)?;
+    Ok(json(summarization_json(&saved)))
 }
 
 fn title_json(t: &rs::TitleGenerationSettings) -> Value {
@@ -151,15 +153,17 @@ async fn put_title(raw: Bytes) -> ApiResult<Response> {
     let has_update = v.as_object().is_some_and(|o| o.contains_key("update_after_compaction"));
     let update = if has_update { Some(b.bool("update_after_compaction", Some(false))) } else { None };
     b.finish(&["enabled", "model", "wait_timeout_seconds", "update_after_compaction"])?;
-    let mut cfg = rs::load_runtime_settings().map_err(internal)?;
-    cfg.title_generation.enabled = enabled;
     let m = crate::routes::library::py_strip(&model);
-    cfg.title_generation.model = (!m.is_empty()).then_some(m);
-    if let Some(on) = update {
-        cfg.title_generation.update_after_compaction = on;
-    }
-    rs::save_runtime_settings(&cfg).map_err(internal)?;
-    Ok(json(title_json(&cfg.title_generation)))
+    let saved = rs::update_runtime_settings(|cfg| -> anyhow::Result<_> {
+        cfg.title_generation.enabled = enabled;
+        cfg.title_generation.model = (!m.is_empty()).then_some(m);
+        if let Some(on) = update {
+            cfg.title_generation.update_after_compaction = on;
+        }
+        Ok(cfg.title_generation.clone())
+    })
+    .map_err(internal)?;
+    Ok(json(title_json(&saved)))
 }
 
 // ── goals (v3 only) ─────────────────────────────────────────────────────────
@@ -191,18 +195,20 @@ async fn put_goals(raw: Bytes) -> ApiResult<Response> {
     if matches!(max_turns, Some(Some(n)) if !(1..=rs::MAX_GOAL_MAX_TURNS).contains(&n)) {
         return Err(ApiError::unprocessable(format!("max_turns must be an integer from 1 to {} or null", rs::MAX_GOAL_MAX_TURNS)));
     }
-    let mut cfg = rs::load_runtime_settings().map_err(internal)?;
-    if let Some(n) = max_turns {
-        cfg.goals.max_turns = n.filter(|n| *n != rs::DEFAULT_GOAL_MAX_TURNS);
-    }
-    if let Some(on) = allow_questions {
-        cfg.goals.allow_questions = on;
-    }
-    if let Some(on) = keep_going_default {
-        cfg.goals.keep_going_default = on;
-    }
-    rs::save_runtime_settings(&cfg).map_err(internal)?;
-    Ok(json(goals_json(&cfg.goals)))
+    let saved = rs::update_runtime_settings(|cfg| -> anyhow::Result<_> {
+        if let Some(n) = max_turns {
+            cfg.goals.max_turns = n.filter(|n| *n != rs::DEFAULT_GOAL_MAX_TURNS);
+        }
+        if let Some(on) = allow_questions {
+            cfg.goals.allow_questions = on;
+        }
+        if let Some(on) = keep_going_default {
+            cfg.goals.keep_going_default = on;
+        }
+        Ok(cfg.goals.clone())
+    })
+    .map_err(internal)?;
+    Ok(json(goals_json(&saved)))
 }
 
 // ── telemetry retention (v3 only) ───────────────────────────────────────────
@@ -227,10 +233,12 @@ async fn put_questions(raw: Bytes) -> ApiResult<Response> {
     let Some(action) = rs::questions::NoReplyAction::parse(&on_no_reply) else {
         return Err(ApiError::unprocessable("on_no_reply must be \"stop\" or \"recommend\""));
     };
-    let mut cfg = rs::load_runtime_settings().map_err(internal)?;
-    cfg.questions.on_no_reply = action;
-    rs::save_runtime_settings(&cfg).map_err(internal)?;
-    Ok(json(questions_json(&cfg.questions)))
+    let saved = rs::update_runtime_settings(|cfg| -> anyhow::Result<_> {
+        cfg.questions.on_no_reply = action;
+        Ok(cfg.questions.clone())
+    })
+    .map_err(internal)?;
+    Ok(json(questions_json(&saved)))
 }
 
 fn telemetry_json(t: &rs::TelemetrySettings) -> Value {
@@ -258,14 +266,17 @@ async fn put_telemetry(raw: Bytes) -> ApiResult<Response> {
     if matches!(days, Some(Some(n)) if !(0..=rs::MAX_TELEMETRY_RETENTION_DAYS).contains(&n)) {
         return Err(ApiError::unprocessable(format!("retention_days must be an integer from 0 (keep forever) to {} or null", rs::MAX_TELEMETRY_RETENTION_DAYS)));
     }
-    let mut cfg = rs::load_runtime_settings().map_err(internal)?;
-    if let Some(n) = days {
+    let Some(n) = days else {
+        return Ok(json(telemetry_json(&rs::load_runtime_settings().map_err(internal)?.telemetry)));
+    };
+    let saved = rs::update_runtime_settings(|cfg| -> anyhow::Result<_> {
         cfg.telemetry.retention_days = n.filter(|n| *n != rs::DEFAULT_TELEMETRY_RETENTION_DAYS);
-        rs::save_runtime_settings(&cfg).map_err(internal)?;
-        tracing::info!("telemetry_retention_saved days={}", cfg.telemetry.retention_days());
-        appv3_core::otel::sweep_retention_now();
-    }
-    Ok(json(telemetry_json(&cfg.telemetry)))
+        Ok(cfg.telemetry.clone())
+    })
+    .map_err(internal)?;
+    tracing::info!("telemetry_retention_saved days={}", saved.retention_days());
+    appv3_core::otel::sweep_retention_now();
+    Ok(json(telemetry_json(&saved)))
 }
 
 // ── providers ───────────────────────────────────────────────────────────────

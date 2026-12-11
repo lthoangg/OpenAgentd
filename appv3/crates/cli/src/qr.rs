@@ -3,7 +3,7 @@
 //! card shows (`web/src/lib/connect-link.ts`); the mobile app opens it with
 //! the address and access key filled in.
 
-use anyhow::{Context, Result};
+use anyhow::Result;
 use qrcode::{Color, EcLevel, QrCode};
 
 /// `MAX_URLS` in `connect-link.ts`: the parser ignores the rest.
@@ -38,7 +38,7 @@ pub fn connect_link(urls: &[String], key: &str) -> String {
 /// dark and light themes. Without it, light modules are drawn as blocks,
 /// which is right on the usual dark terminal background.
 pub fn render(text: &str, ansi: bool) -> Result<String> {
-    let code = QrCode::with_error_correction_level(text, EcLevel::L).context("encode the QR code")?;
+    let code = QrCode::with_error_correction_level(text, EcLevel::L).map_err(|e| anyhow::anyhow!("encode the QR code: {e}"))?;
     let width = code.width();
     let colors = code.to_colors();
     let size = width + 2 * QUIET_ZONE;

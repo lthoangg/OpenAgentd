@@ -65,12 +65,12 @@ async-stream.workspace = true
 # `agentd run`: tells a system with no CA certificates from a model that does not exist.
 rustls-native-certs = "0.8"
 sha2.workspace = true
-qrcode = { version = "0.14", default-features = false }
+qrcode = { version = "0.15", default-features = false }
 # `agentd plugin`: staging folders next to the plugins, and scratch data for the sandboxed code check.
 tempfile = "3"
 
 [target.'cfg(unix)'.dependencies]
-nix = { version = "0.31", features = ["signal", "process"] }
+nix = { version = "0.32", features = ["signal", "process"] }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_Threading", "Win32_System_Console", "Win32_System_SystemInformation"] }

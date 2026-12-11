@@ -41,7 +41,7 @@ backend speaks, so each provider's real request and stream code runs:
 | Pick | Protocol | The reply starts with |
 |---|---|---|
 | `local:stub` (the default) | OpenAI Chat Completions | `Stub reply (chat):` |
-| `local:stub` with a thinking level | OpenAI Responses | `Stub reply (responses):` |
+| `local:stub-responses` (opts in through the registry) | OpenAI Responses | `Stub reply (responses):` |
 | `anthropic:stub` | Anthropic Messages | `Stub reply (messages):` |
 
 A prompt that contains `drive:shell <command>` makes the stub call the `shell`

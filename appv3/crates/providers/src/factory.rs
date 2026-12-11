@@ -5,7 +5,7 @@ use crate::catalog::supported_providers;
 use crate::creds::CredentialStore;
 use crate::google::{GoogleGenAiProvider, API_BASE_URL as GOOGLE_BASE};
 use crate::oauth::TokenSlot;
-use crate::openai::{CompletionsDialect, OpenAiProvider, API_BASE_URL as OPENAI_BASE};
+use crate::openai::{should_use_responses, CompletionsDialect, OpenAiProvider, API_BASE_URL as OPENAI_BASE};
 use crate::registry::{get_model_cost, get_model_limits, get_model_transport};
 use crate::types::*;
 use serde_json::json;
@@ -190,6 +190,26 @@ pub fn openai_provider(key: &str, model: &str, kw: Kwargs) -> ProviderResult<Ope
     Ok(p)
 }
 
+/// A self-hosted server. Chat completions by default, which carry the
+/// thinking level through the chat template (the Legacy dialect); servers
+/// differ in how far they implement `/responses`. A model opts in with
+/// `responses_api: true` in its settings or `transport: {api_family:
+/// responses}` in its `model_registry.yaml` entry.
+pub fn local_provider(key: &str, model: &str, base_url: &str, kw: Kwargs) -> ProviderResult<OpenAiProvider> {
+    let transport = get_model_transport(Some(&format!("local:{model}")));
+    let use_responses = local_uses_responses(&kw, transport.as_deref());
+    let mut p = OpenAiProvider::new(key, model, base_url, kw, CompletionsDialect::Legacy, true)?;
+    p.use_responses = use_responses;
+    Ok(p)
+}
+
+fn local_uses_responses(kw: &Kwargs, transport: Option<&str>) -> bool {
+    if kw.contains_key("responses_api") {
+        return should_use_responses(kw);
+    }
+    transport == Some("responses")
+}
+
 /// Build one concrete provider: API keys and settings come from `creds`,
 /// an OAuth provider's tokens from `slot` (the account in use when `None`).
 pub fn build_member(name: &str, model: &str, model_kwargs: Kwargs, creds: &CredentialStore, slot: Option<&TokenSlot>) -> ProviderResult<Arc<dyn LlmProvider>> {
@@ -233,7 +253,7 @@ pub fn build_member(name: &str, model: &str, model_kwargs: Kwargs, creds: &Crede
                 }
                 "local" => {
                     let key = if key.is_empty() { "local".to_string() } else { key };
-                    let mut p = OpenAiProvider::new(&key, model, &base_url, kw, CompletionsDialect::Legacy, true)?;
+                    let mut p = local_provider(&key, model, &base_url, kw)?;
                     p.provider_name = pname;
                     Ok(named(p))
                 }
@@ -472,6 +492,17 @@ mod tests {
         let mut kw = Kwargs::new();
         kw.insert("responses_api".into(), serde_json::json!(false));
         assert!(!openai_provider("sk-test", "gpt-4.1", kw).unwrap().use_responses);
+    }
+
+    #[test]
+    fn a_self_hosted_model_thinks_over_chat_completions_unless_it_opts_in() {
+        let kw = |pairs: &[(&str, serde_json::Value)]| pairs.iter().map(|(k, v)| (k.to_string(), v.clone())).collect::<Kwargs>();
+        let high = kw(&[("thinking_level", json!("high"))]);
+        assert!(!local_uses_responses(&high, None), "a thinking level alone stays on chat completions");
+        assert!(!local_provider("local", "some-model", "http://127.0.0.1:1/v1", high.clone()).unwrap().use_responses);
+        assert!(local_uses_responses(&high, Some("responses")), "the registry entry opts in");
+        assert!(local_uses_responses(&kw(&[("responses_api", json!(true))]), None), "the model's settings opt in");
+        assert!(!local_uses_responses(&kw(&[("responses_api", json!(false))]), Some("responses")), "settings win over the registry");
     }
 
     /// The catalogue (`data/provider_catalog.json`) is what Settings offers.

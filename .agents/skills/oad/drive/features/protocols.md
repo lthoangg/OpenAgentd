@@ -6,8 +6,10 @@ bug shows here as a reply that never arrives or a tool call that never runs.
 ## Sub-features
 
 - Anthropic Messages (`anthropic:stub`): text, then a `shell` tool call.
-- OpenAI Responses (`local:stub` with a thinking level): text, then a tool
-  call.
+- A thinking level on `local:stub` stays on OpenAI Chat Completions and
+  reaches the server as `chat_template_kwargs`.
+- OpenAI Responses (`local:stub-responses`, which opts in through the
+  `model_registry.yaml` that `drive.sh up` writes): text, then a tool call.
 - OpenAI Chat Completions is the default model and is covered by the
   `message` and `review` journeys.
 
@@ -35,10 +37,10 @@ bug shows here as a reply that never arrives or a tool call that never runs.
 - Picking the Anthropic stub opens its levels page, which stays open over
   Send. The journey closes it with Escape; a user picks a level or taps
   outside it.
-- The picker offers no thinking level for the Local stub, and a thinking
-  level is what selects the Responses API. The journey therefore seeds the
-  first turn through the API with `thinking_level=medium` and continues that
-  session in the UI. Choosing a level in the picker is driven by
-  `run-picker`.
+- The picker offers no thinking level for the Local models (`stub`, and
+  `stub-responses`, which the stub lists only under the self-hosted base URL
+  `/local/v1`). The journey therefore seeds both first turns through the API
+  with `thinking_level=medium` and continues in the UI. Choosing a level in
+  the picker is driven by `run-picker`.
 - The model lists come from the stub: `drive.sh up` asks the backend to list
   each provider's models, as connecting a provider in Settings does.

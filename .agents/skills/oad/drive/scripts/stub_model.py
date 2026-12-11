@@ -7,8 +7,13 @@ backend uses, so a journey costs nothing and gets the same answer every run.
 | Path                     | Protocol                 | Reached through                         |
 |--------------------------|--------------------------|-----------------------------------------|
 | `/v1/chat/completions`   | OpenAI Chat Completions  | `local:stub` (`LOCALAI_BASE_URL`)       |
-| `/v1/responses`          | OpenAI Responses         | `local:stub` with `responses_api: true`|
+| `/v1/responses`          | OpenAI Responses         | `local:stub-responses` (opts in)        |
 | `/v1/messages`           | Anthropic Messages       | `anthropic:stub` (`ANTHROPIC_BASE_URL`) |
+
+Any path prefix works (`/local/v1/chat/completions`). The model list names
+``stub``; under ``/local/`` (the self-hosted provider's base URL in
+``drive.sh``) it also names ``stub-responses``, which the drive registry
+overlay opts in to the Responses API.
 
 What it answers is the same in every protocol, decided by the request's last
 message:
@@ -99,6 +104,7 @@ from pathlib import Path
 from typing import Any
 
 MODEL = "stub"
+RESPONSES_MODEL = "stub-responses"
 # A directive names the tool to call; the rest of its line is the tool's input.
 DIRECTIVE = re.compile(r"drive:(shell|script|preview|plan|read|patch|memory|team|mcp|ask_human)\s+(.+)")
 # A call of a tool the request does not offer: a removed one.
@@ -318,7 +324,8 @@ class Handler(BaseHTTPRequestHandler):
         if path.endswith("/api/tags"):
             self._json({"models": [{"name": MODEL, "model": MODEL}]})
         elif path.endswith("/models"):
-            self._json({"object": "list", "data": [{"id": MODEL, "object": "model", "type": "model", "display_name": MODEL}]})
+            names = [MODEL, RESPONSES_MODEL] if path.startswith("/local/") else [MODEL]
+            self._json({"object": "list", "data": [{"id": n, "object": "model", "type": "model", "display_name": n} for n in names]})
         else:
             self._json({"status": "ok"})
 

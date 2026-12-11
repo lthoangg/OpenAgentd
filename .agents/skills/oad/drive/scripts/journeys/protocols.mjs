@@ -1,6 +1,8 @@
 // One turn with text and one with a tool call over each of the two other
 // wire protocols: Anthropic Messages and OpenAI Responses. (The message and
-// review journeys cover OpenAI Chat Completions.)
+// review journeys cover OpenAI Chat Completions.) A self-hosted model with a
+// thinking level stays on Chat Completions; one whose registry entry opts in
+// uses Responses.
 // Feature notes: ../../features/protocols.md
 import { readFileSync } from "node:fs"
 
@@ -28,11 +30,20 @@ export default async function protocols({ page, expect, step, newSessionInDemo, 
     expect(readFileSync(`${demo}/proto-messages-${run}.txt`, "utf8").trim()).toBe(`messages-${run}`)
   })
 
-  // The picker offers no thinking level for the stub model, and a thinking
-  // level is what selects the Responses API, so the first turn is seeded.
+  await step("a thinking level on a self-hosted model stays on Chat Completions", async () => {
+    const id = await seedSession(`Seed thinking at ${run}`, { model: "local:stub", thinking_level: "medium" })
+    await open(`/${id}`)
+    await expect(page.getByLabel("Transcript").getByText(`Stub reply (chat): Seed thinking at ${run}`)).toBeVisible()
+    const sent = modelRequests().find((r) => r.protocol === "chat" && r.answer[1] === `Stub reply (chat): Seed thinking at ${run}`)
+    expect(sent.request.chat_template_kwargs).toEqual({ enable_thinking: true, reasoning_effort: "medium" })
+  })
+
+  // `local:stub-responses` opts in to Responses in the registry overlay that
+  // `drive.sh up` writes. It has no thinking levels to pick, so the first
+  // turn is seeded with one.
   let seeded
-  await step("continue a session that uses Responses", async () => {
-    seeded = await seedSession(`Seed responses at ${run}`, { model: "local:stub", thinking_level: "medium" })
+  await step("continue a session whose model opts in to Responses", async () => {
+    seeded = await seedSession(`Seed responses at ${run}`, { model: "local:stub-responses", thinking_level: "medium" })
     await open(`/${seeded}`)
     await expect(page.getByLabel("Transcript").getByText(`Stub reply (responses): Seed responses at ${run}`)).toBeVisible()
   })

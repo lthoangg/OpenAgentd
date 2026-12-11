@@ -671,22 +671,16 @@ impl Tool for ShellTool {
         // the background (`server &`) may hold the pipe open for ever: after
         // a short grace, its output is no longer collected and it runs on.
         let mut left_running = false;
-        let status = match tokio::time::timeout(Duration::from_secs(timeout_s), async {
-            let st = child.wait().await;
-            let held = tokio::time::timeout(jobs::READER_GRACE, &mut reading).await.is_err();
-            (st, held)
-        })
-        .await
-        {
-            Ok((st, held)) => {
-                left_running = held;
+        let status = match tokio::time::timeout(Duration::from_secs(timeout_s), child.wait()).await {
+            Ok(st) => {
+                // Only the command had the time limit; this wait for the pipe is its own.
+                left_running = tokio::time::timeout(jobs::READER_GRACE, &mut reading).await.is_err();
                 st.ok()
             }
             Err(_) if timeout_s >= hand_off_at() && reports_ends(ctx) => {
                 give_back.notify_one();
                 if let Ok(Some(out)) = reading.await {
                     drop(live);
-                    group_guard.armed = false;
                     let inline = collector.lock().unwrap().finalize().0;
                     let spec = jobs::Start {
                         session_id: ctx.session_id.as_deref().unwrap_or(""),
@@ -697,8 +691,10 @@ impl Tool for ShellTool {
                         reports: true,
                         check_in: Some(jobs::check_in_every()),
                     };
+                    // Until the job owns the process the guard still ends its group, so a failed hand-off leaves nothing running.
                     let job = jobs::adopt(child, out, spec, inline.as_bytes(), Duration::from_secs(timeout_s))
                         .map_err(|e| ToolError::Execution(format!("Command execution failed: {e}")))?;
+                    group_guard.armed = false;
                     tracing::info!("shell_execute_handed_off number={} after_s={}{}", job.number, timeout_s, desc_tag);
                     return Ok(ToolOutput::Text(handed_off_text(&job, timeout_s, &inline)));
                 }

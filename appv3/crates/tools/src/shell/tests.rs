@@ -229,6 +229,26 @@ async fn returns_when_the_command_exits_and_leaves_its_background_process_runnin
     let _ = kill(pid, Signal::SIGKILL);
 }
 
+/// The timeout limits the command, not the moment spent collecting what a
+/// finished command left in its pipe: one that exits just inside its time and
+/// leaves a process holding the pipe succeeded, and nothing is signalled.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_command_that_exits_in_time_is_not_timed_out_by_the_pipe_grace() {
+    use nix::sys::signal::{kill, Signal};
+    use nix::unistd::Pid;
+    let d = tempfile::tempdir().unwrap();
+    let pidfile = d.path().join("pid");
+    let c = ctx(d.path());
+    // Exits after 0.8 s of its 1 s; the pipe grace (0.3 s in tests) would end past it.
+    let command = format!("sleep 30 & echo $! > '{}'; sleep 0.8; echo done", pidfile.display());
+    let out = ShellTool.run(&c, serde_json::json!({"command": command, "timeout_seconds": 1})).await.unwrap();
+    let ToolOutput::Text(t) = out else { panic!() };
+    assert!(t.starts_with("[Succeeded]\n\ndone\n"), "{t}");
+    let pid = Pid::from_raw(std::fs::read_to_string(&pidfile).unwrap().trim().parse().unwrap());
+    let _ = kill(pid, Signal::SIGKILL);
+}
+
 /// Prod: 12 timeouts a week were `grep -r` or `find` over a home folder or a
 /// tree with build output in it; `rg` skips what .gitignore ignores.
 #[test]

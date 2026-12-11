@@ -31,6 +31,7 @@ mod lead_eviction_subagents;
 mod mcp_hub_tool;
 mod memory_note;
 mod model_facing_text;
+mod note_rows;
 mod perf_bench;
 mod perf_seed_reopen;
 mod permission_gate;

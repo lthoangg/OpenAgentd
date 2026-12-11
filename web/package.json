@@ -17,7 +17,7 @@
     "test:file": "bun test --parallel"
   },
   "dependencies": {
-    "@fontsource-variable/jetbrains-mono": "^5.3.0",
+    "@fontsource-variable/jetbrains-mono": "^5.3.1",
     "@modelcontextprotocol/client": "^2.4.0",
     "@modelcontextprotocol/core": "^2.4.0",
     "@modelcontextprotocol/ext-apps": "^2.0.4",
@@ -25,8 +25,8 @@
     "@tanstack/markdown": "^1.2.1",
     "@tanstack/react-form": "^1.33.6",
     "@tanstack/react-pacer": "^0.24.1",
-    "@tanstack/react-query": "^5.108.4",
-    "@tanstack/react-router": "^1.170.46",
+    "@tanstack/react-query": "^5.108.7",
+    "@tanstack/react-router": "^1.171.0",
     "@tanstack/react-virtual": "^3.14.34",
     "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/plugin-barcode-scanner": "^2",
@@ -43,7 +43,7 @@
     "@xterm/addon-webgl": "^0.19.0",
     "@xterm/xterm": "^6.0.0",
     "date-fns": "^4.4.0",
-    "framer-motion": "^14.13.0",
+    "framer-motion": "^15.0.2",
     "fuzzysort": "^4.0.2",
     "immer": "^11.2.14",
     "katex": "^0.19.1",

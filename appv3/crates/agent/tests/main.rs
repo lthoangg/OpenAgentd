@@ -15,6 +15,7 @@ mod checkpoint_atomicity;
 mod common;
 mod compaction_stop;
 mod confirm_change;
+mod date_note;
 mod delegate_pending_work;
 mod delegated_work_note;
 mod force_stop;

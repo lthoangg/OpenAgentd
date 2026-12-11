@@ -48,9 +48,10 @@ async fn notes(pool: &appv3_db::DbPool, sid: &str) -> Vec<String> {
     rows.into_iter().filter(|r| r.extra_json().is_some_and(|e| e.get(WORKSPACE_NOTE_KEY).is_some())).filter_map(|r| r.content).collect()
 }
 
-/// Everything in the session's model window, oldest first.
+/// Everything in the session's model window but its `<current_date>`
+/// notes (`date_note` tests them), oldest first.
 async fn window(pool: &appv3_db::DbPool, sid: &str) -> Vec<String> {
-    appv3_db::llm_window_rows(pool, sid, true).await.unwrap().into_iter().filter_map(|r| r.content).collect()
+    appv3_db::llm_window_rows(pool, sid, true).await.unwrap().into_iter().filter(|r| !common::is_date_note(r)).filter_map(|r| r.content).collect()
 }
 
 /// The note holding a project's root `AGENTS.md`.

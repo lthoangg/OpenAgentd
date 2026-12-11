@@ -77,10 +77,16 @@ async fn a_fork_starts_with_the_conversation_and_a_copy_with_the_message_alone()
     )
     .await
     .unwrap();
-    // The lead's first turn was told its workspace and its project's
-    // `AGENTS.md` before its prompt.
+    // The lead's first turn was told its workspace, its project's
+    // `AGENTS.md` and the date before its prompt.
     workspace_note::transition(&pool, &lead, AnnounceEvent::sync(&ws)).await.unwrap();
-    let opening = format!("{}\n\n{}", workspace_note::first_note(&ws, false), workspace_note::instructions_note("AGENTS.md", "Run make verify.", false));
+    appv3_agent::date_note::ensure(&pool, &lead).await.unwrap();
+    let opening = format!(
+        "{}\n\n{}\n\n{}",
+        workspace_note::first_note(&ws, false),
+        workspace_note::instructions_note("AGENTS.md", "Run make verify.", false),
+        appv3_agent::date_note::text(appv3_agent::date_note::today())
+    );
     // What the lead did so far: a finished step, an answer whose usage it
     // paid for, then the step that is calling `team` right now.
     appv3_db::save_message(&pool, &lead, NewMessage::user("Read src/lib.rs and fix the bug")).await.unwrap();
@@ -132,7 +138,7 @@ async fn a_fork_starts_with_the_conversation_and_a_copy_with_the_message_alone()
     assert_eq!(row.title.as_deref(), Some("agent#1"));
     let copied: Vec<Value> =
         appv3_db::llm_window_rows(&pool, &child, true).await.unwrap().iter().filter_map(|r| r.extra_json()).filter(|e| e.get("forked_from").is_some()).collect();
-    assert_eq!(copied.len(), 7, "the lead's two notes and its five rows: {copied:?}");
+    assert_eq!(copied.len(), 8, "the lead's three notes and its five rows: {copied:?}");
     assert!(copied.iter().all(|e| e["forked_from"] == json!(lead) && e.get("usage").is_none()), "{copied:?}");
 
     // The lead reads the report; its request and the fork's open alike.

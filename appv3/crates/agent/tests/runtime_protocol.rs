@@ -150,7 +150,8 @@ async fn global_and_workspace_agents_md_are_both_loaded() {
     let first = users[0];
     let (workspace, instructions) = (at(first, "<workspace>"), at(first, "<project_instructions source=\"AGENTS.md\">\nWorkspace rule: run make verify.\n</project_instructions>"));
     let memory = at(first, "<openagentd_memory>");
-    assert!(workspace < instructions && instructions < memory && first.ends_with("</openagentd_memory>\n\nhi"), "{first}");
+    let date = at(first, "<current_date>");
+    assert!(workspace < instructions && instructions < memory && memory < date && first.ends_with("</current_date>\n\nhi"), "{first}");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

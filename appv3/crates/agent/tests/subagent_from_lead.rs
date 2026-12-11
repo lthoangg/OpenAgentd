@@ -94,7 +94,7 @@ async fn the_lead_tags_every_message_it_sends_a_member() {
         for m in messages {
             if let ChatMessage::User { content: Some(c), .. } = m {
                 seen += 1;
-                let c = crate::common::after_workspace_note(c);
+                let c = crate::common::after_context_notes(c);
                 // The request that starts a copy says so (and names the sender);
                 // every later one says who sent it.
                 let start = format!("[You are a fork of the conversation above: the agent in session {lead_api_id}");

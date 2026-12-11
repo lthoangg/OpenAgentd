@@ -56,7 +56,7 @@ async fn reasoning_turn_records_how_long_the_model_thought() {
     tokio::time::timeout(Duration::from_secs(10), async { while sub.next().await.is_some() {} }).await.expect("stream ends with done");
     session.wait_turn_finished().await;
 
-    let rows = crate::common::without_workspace_notes(appv3_db::llm_window_rows(&pool, &sid, false).await.unwrap());
+    let rows = crate::common::without_context_notes(appv3_db::llm_window_rows(&pool, &sid, false).await.unwrap());
     let extra = rows[1].extra_json().unwrap();
     let thought = extra.get("thinking_duration_ms").and_then(|v| v.as_f64()).expect("thinking_duration_ms recorded");
     let total = extra.get("duration_ms").and_then(|v| v.as_f64()).unwrap();

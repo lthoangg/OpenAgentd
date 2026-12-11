@@ -543,7 +543,7 @@ describe('ProviderCard — an account whose usage is used up', () => {
   })
 
   it('says a reached spend cap the same way', async () => {
-    mockUsage.mockImplementation(() => Promise.resolve(usage(20, nowS() + 86_400, { spend: { reached: true, resets_at: nowS() + 600 } })))
+    mockUsage.mockImplementation(() => Promise.resolve(usage(20, nowS() + 86_400, { spend: { reached: true, resets_at: nowS() + 630 } })))
     renderCard(oneAccount())
     expect(await screen.findByText(/Spend limit reached · resets in 10m/)).toBeTruthy()
     expect(screen.queryByText('Ready')).toBeNull()

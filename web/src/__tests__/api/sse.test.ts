@@ -71,6 +71,18 @@ describe("readSSE", () => {
     expect(parseErrors).toHaveLength(0)
     expect(errors[0]?.message).toBe('handler failed')
   })
+
+  it("does not carry an event name from a frame without data into the next frame", async () => {
+    const events: Array<{ type: string; data: unknown }> = []
+    await new Promise<void>((resolve) => {
+      readSSE(fakeResponse('event: ping\n\ndata: {"type":"done"}\n\n'), {
+        onEvent: (type, data) => events.push({ type, data }),
+        onDone: resolve,
+      })
+    })
+    expect(events.map((e) => e.type)).toEqual(["done"])
+  })
+
   it("dispatches a single event with event: and data: fields", async () => {
     const events: Array<{ type: string; data: unknown }> = [];
     let done = false;

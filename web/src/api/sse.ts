@@ -43,6 +43,7 @@ export function readSSE(response: Response, callbacks: SSECallbacks): void {
 
   const dispatchEvent = () => {
     if (!currentData) {
+      currentEvent = ''
       currentId = ''
       return
     }

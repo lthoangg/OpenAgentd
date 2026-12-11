@@ -182,7 +182,11 @@ pub fn build_agent(agent_settings: &rs::AgentSettings, factory: &ProviderFactory
     let provider: Arc<dyn LlmProvider> = match factory(model.as_deref(), kw.clone()) {
         Ok(p) => p,
         Err(e) => {
-            tracing::warn!("agent_provider_unavailable agent={} model={:?} error={}", AGENT_NAME, model, e);
+            // Normal at startup: a plugin's provider registers after the agent
+            // loads. The agent retries on each call, so it recovers by itself
+            // (`provider_build_recovered`), and a provider that stays missing
+            // fails the first call with an error the user sees.
+            tracing::info!("agent_provider_pending agent={} model={:?} error={}", AGENT_NAME, model, e);
             // Retry on each call so a re-login or a new key works without a restart.
             let (factory, retry_model) = (factory.clone(), model.clone());
             let builder = Arc::new(move || factory(retry_model.as_deref(), kw.clone()));

@@ -148,12 +148,38 @@ async fn browser_returns(redirect_uri: &str, query: &str) {
 async fn a_loopback_wait_that_lost_a_race_keeps_listening() {
     let callback = Loopback::bind().unwrap();
     tokio::select! {
-        _ = callback.wait() => panic!("nothing came back yet"),
+        _ = callback.wait("s1") => panic!("nothing came back yet"),
         _ = std::future::ready(()) => {}
     }
-    let (got, ()) = tokio::join!(tokio::time::timeout(std::time::Duration::from_secs(5), callback.wait()), browser_returns(&callback.redirect_uri, "code=the-code&state=s1"),);
+    let (got, ()) = tokio::join!(tokio::time::timeout(std::time::Duration::from_secs(5), callback.wait("s1")), browser_returns(&callback.redirect_uri, "code=the-code&state=s1"),);
     let got = got.expect("the listener answered").expect("a code");
     assert_eq!((got.code.as_str(), got.state.as_deref()), ("the-code", Some("s1")));
     // A second authorization on the connection reads the same result.
-    assert_eq!(callback.wait().await.unwrap().code, "the-code");
+    assert_eq!(callback.wait("s1").await.unwrap().code, "the-code");
+}
+
+/// Any page in the browser can send a request to the loopback port. One that
+/// does not carry this sign-in's `state` is neither a code nor a denial, and
+/// must not decide the outcome.
+#[tokio::test]
+async fn a_loopback_request_without_the_signins_state_is_ignored() {
+    let callback = Loopback::bind().unwrap();
+    let forged = async {
+        browser_returns(&callback.redirect_uri, "code=forged").await;
+        browser_returns(&callback.redirect_uri, "code=forged&state=other").await;
+        browser_returns(&callback.redirect_uri, "error=access_denied").await;
+        browser_returns(&callback.redirect_uri, "code=the-code&state=s1").await;
+    };
+    let (got, ()) = tokio::join!(tokio::time::timeout(std::time::Duration::from_secs(5), callback.wait("s1")), forged);
+    assert_eq!(got.expect("the listener answered").expect("a code").code, "the-code");
+}
+
+/// The provider echoes `state` on a denial, so a denial still ends the sign-in.
+#[tokio::test]
+async fn a_denial_that_carries_the_state_ends_the_loopback_sign_in() {
+    let callback = Loopback::bind().unwrap();
+    let (got, ()) =
+        tokio::join!(tokio::time::timeout(std::time::Duration::from_secs(5), callback.wait("s1")), browser_returns(&callback.redirect_uri, "error=access_denied&state=s1"));
+    let err = got.expect("the listener answered").err().expect("a denial fails the sign-in");
+    assert!(err.to_string().contains("access_denied"), "{err}");
 }

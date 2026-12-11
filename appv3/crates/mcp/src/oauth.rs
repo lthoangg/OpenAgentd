@@ -1157,14 +1157,14 @@ impl OAuthProvider {
                 if let Err(e) = open_browser(&url) {
                     tracing::warn!("mcp_oauth_browser_open_failed name={} error={}", self.name, e);
                 }
-                self.callback.wait().await?
+                self.callback.wait(&state).await?
             }
             Mode::Client(c) if c.relay.is_none() => {
                 let from_client = callback::expect_client(&self.name, c, &state);
                 c.announce(&url);
                 // The browser reaches the loopback listener; a pasted address or Cancel, the client.
                 tokio::select! {
-                    r = self.callback.wait() => r?,
+                    r = self.callback.wait(&state) => r?,
                     r = from_client.wait() => r?,
                 }
             }

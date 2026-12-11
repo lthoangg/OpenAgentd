@@ -258,7 +258,7 @@ impl Loopback {
         Ok(Loopback { state: tokio::sync::Mutex::new(Callback::Bound(l)), redirect_uri: format!("http://localhost:{port}{CALLBACK_PATH}") })
     }
 
-    pub async fn wait(&self) -> Result<CodeResult, McpError> {
+    pub async fn wait(&self, expected_state: &str) -> Result<CodeResult, McpError> {
         let mut state = self.state.lock().await;
         if matches!(*state, Callback::Bound(_)) {
             *state = match std::mem::replace(&mut *state, Callback::Done(Err(timeout()))) {
@@ -270,7 +270,7 @@ impl Loopback {
             };
         }
         let result = match &*state {
-            Callback::Listening(listener) => tokio::time::timeout(Duration::from_secs(300), serve_callback(listener)).await.unwrap_or_else(|_| Err(timeout())),
+            Callback::Listening(listener) => tokio::time::timeout(Duration::from_secs(300), serve_callback(listener, expected_state)).await.unwrap_or_else(|_| Err(timeout())),
             Callback::Done(r) => return r.clone(),
             Callback::Bound(_) => unreachable!("a bound listener is made a tokio one above"),
         };
@@ -283,17 +283,25 @@ fn timeout() -> McpError {
     McpError::Transport("TimeoutError", "Timed out waiting for OAuth callback.".into())
 }
 
-async fn serve_callback(listener: &tokio::net::TcpListener) -> Result<CodeResult, McpError> {
+/// Serve the loopback until the browser brings back this sign-in's answer.
+/// Any page in the user's browser can reach this port, so a request that does
+/// not carry `expected_state` (the provider echoes it on a denial too) is
+/// refused and does not end the wait.
+async fn serve_callback(listener: &tokio::net::TcpListener, expected_state: &str) -> Result<CodeResult, McpError> {
     use appv3_providers::plugin::write_response;
     loop {
         let Ok((mut sock, _)) = listener.accept().await else { continue };
-        let target = appv3_providers::codex::read_request_target(&mut sock).await;
+        let target = appv3_providers::codex::callback::read_request_target(&mut sock).await;
         let p = urlsplit(&target);
         if p.path != CALLBACK_PATH {
             write_response(&mut sock, 404, "Not Found", None).await;
             continue;
         }
         let qs = parse_qs(&p.query);
+        if !appv3_core::auth::constant_time_eq(&qs_first(&qs, "state"), expected_state) {
+            write_response(&mut sock, 400, "Bad Request", Some("<h1>Not the sign-in in progress</h1><p>Return to OpenAgentd and try again.</p>".into())).await;
+            continue;
+        }
         let error = qs_first(&qs, "error");
         if !error.is_empty() {
             write_response(&mut sock, 200, "OK", Some("<h1>Authorization failed</h1><p>You can close this window.</p>".into())).await;

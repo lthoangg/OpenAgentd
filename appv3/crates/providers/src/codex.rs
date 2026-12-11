@@ -1,15 +1,17 @@
 //! OpenAI Codex (ChatGPT subscription): chat, OAuth, catalog and usage.
 
+pub mod callback;
+
 use crate::oauth::TokenSlot;
 use crate::openai::{shared_client, CodexTurn, CompletionsDialect, Flavor, OpenAiProvider};
 use crate::plugin::*;
 use crate::types::*;
 use appv3_core::{settings, VERSION};
+use callback::{serve_callback, Callback};
 use serde_json::{json, Map, Value};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
-use tokio::io::AsyncReadExt;
 
 pub const CLIENT_ID: &str = "app_EMoamEEZ73f0CkXaXp7hrann";
 pub const ISSUER: &str = "https://auth.openai.com";
@@ -709,62 +711,6 @@ pub fn open_browser(url: &str) {
         "xdg-open"
     };
     let _ = appv3_core::proctree::hide_window_std(&mut std::process::Command::new(cmd)).arg(url).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn();
-}
-
-enum Callback {
-    Code(String),
-    Error(String),
-}
-
-pub async fn read_request_target(sock: &mut tokio::net::TcpStream) -> String {
-    let mut buf = vec![0u8; 16384];
-    let mut n = 0;
-    loop {
-        match sock.read(&mut buf[n..]).await {
-            Ok(0) | Err(_) => break,
-            Ok(k) => {
-                n += k;
-                if buf[..n].windows(4).any(|w| w == b"\r\n\r\n") || n == buf.len() {
-                    break;
-                }
-            }
-        }
-    }
-    let req = String::from_utf8_lossy(&buf[..n]).to_string();
-    req.lines().next().and_then(|l| l.split_whitespace().nth(1)).unwrap_or("/").to_string()
-}
-
-async fn serve_callback(listener: tokio::net::TcpListener, state: String) -> Callback {
-    use crate::plugin::write_response;
-    loop {
-        let Ok((mut sock, _)) = listener.accept().await else { continue };
-        let target = read_request_target(&mut sock).await;
-        let no_frag = target.split_once('#').map(|(a, _)| a).unwrap_or(&target).to_string();
-        let (path, query) = no_frag.split_once('?').map(|(p, q)| (p.to_string(), q.to_string())).unwrap_or((no_frag.clone(), String::new()));
-        if path != "/auth/callback" {
-            write_response(&mut sock, 404, "Not Found", None).await;
-            continue;
-        }
-        let qs = parse_qs(&query);
-        let error = qs_first(&qs, "error");
-        if !error.is_empty() {
-            write_response(&mut sock, 200, "OK", Some("<h1>Authorization failed</h1><p>You can close this window.</p>".into())).await;
-            return Callback::Error(error);
-        }
-        let code = qs_first(&qs, "code");
-        if code.is_empty() || qs_first(&qs, "state") != state {
-            write_response(&mut sock, 400, "Bad Request", None).await;
-            return Callback::Error("invalid_state_or_missing_code".into());
-        }
-        write_response(
-            &mut sock,
-            200,
-            "OK",
-            Some("<h1>Authorization successful</h1><p>You can close this window and return to the terminal.</p><script>setTimeout(()=>window.close(),2000)</script>".into()),
-        )
-        .await;
-        return Callback::Code(code);
-    }
 }
 
 async fn exchange_json(url: &str, form: &[(&str, &str)]) -> Result<Map<String, Value>, String> {

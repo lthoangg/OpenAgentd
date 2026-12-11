@@ -153,6 +153,10 @@ export default defineConfig({
             // Tauri APIs — keep in one chunk so the static import from
             // use-tauri-drag does not land in the main index bundle.
             { name: "tauri", test: /node_modules[\\/]@tauri-apps[\\/]/, priority: 70 },
+            // The model picker is shared by two lazy surfaces (Settings and
+            // the first-run read-only step); without a group it lands in
+            // the index chunk.
+            { name: "model-picker", test: /src[\\/]components[\\/]settings[\\/]ModelCombobox/, priority: 60 },
           ],
         },
       },

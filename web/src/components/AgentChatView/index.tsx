@@ -21,6 +21,7 @@ import { useReducedMotion } from '@/hooks/useReducedMotion'
 import { useNavigate } from '@tanstack/react-router'
 import { useFileRefOpener } from './useFileRefOpener'
 import { ModelSetupCard } from '../NewSession/ModelSetupCard'
+import { useReadOnlyStepStore } from '../NewSession/read-only-step'
 import { startNewSession } from '@/lib/new-session'
 import { Sidebar } from '../Sidebar'
 import { useNextNeedsYouShortcut } from '../Sidebar/useNextNeedsYouShortcut'
@@ -86,6 +87,8 @@ import { useReturnQueuedAfterFailure } from './heldMessages'
 // The review dock is closed on the first screen of most visits; it loads
 // while the app is idle after startup (`lazySurface`), so it still opens at once.
 const WorkspacePanel = lazySurface(() => import('../WorkspacePanel'), 'WorkspacePanel')
+// Shown once, after first setup: kept out of the startup bundle.
+const ReadOnlyModelStep = lazySurface(() => import('../NewSession/ReadOnlyModelStep'), 'ReadOnlyModelStep')
 
 const EMPTY_BLOCKS: ContentBlock[] = []
 
@@ -437,6 +440,8 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
   useStartInComposer(!isMobile && !isSessionLoading, sessionIdState, returnFocusToComposer, takeQuietOpen)
 
   const missingProvider = !isDraft && modelReady.status === 'needs-provider' ? { label: modelReady.provider.label, model: modelReady.model } : null
+  // Right after the setup card connects a model: the optional read-only step.
+  const readOnlyStepOffered = useReadOnlyStepStore((s) => s.offered)
   const openModels = useCallback(() => openSettings('models'), [openSettings])
   const chooseModel = useCallback(() => { if (!isOverlayOpen(useUIStore.getState(), 'runPicker')) handleToggleRunPicker() }, [handleToggleRunPicker])
   useKeyProblem(missingProvider, { onFix: openModels, onChooseModel: chooseModel })
@@ -643,7 +648,7 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
               providers={providersData.providers}
               onOpenProviders={() => openSettings('models')}
             />
-          ) : null}
+          ) : modelReady.status === 'ready' && readOnlyStepOffered ? <ReadOnlyModelStep /> : null}
           isMobile={isMobile}
           isPhone={isPhone}
           onSelectWorkspace={handleSelectDraftWorkspace}

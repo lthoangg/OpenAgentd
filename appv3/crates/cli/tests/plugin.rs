@@ -538,6 +538,13 @@ fn have_git() -> bool {
     Command::new("git").arg("--version").output().is_ok_and(|o| o.status.success())
 }
 
+/// A `file:///` URL for a local repository, as a marketplace entry takes it:
+/// on Windows `file:///C:/…`, not `file://C:\…`.
+fn file_url(dir: &Path) -> String {
+    let path = dir.display().to_string().replace('\\', "/");
+    format!("file://{}{path}", if path.starts_with('/') { "" } else { "/" })
+}
+
 /// `git <args>` in `dir`, away from the user's git settings: its output.
 fn git(dir: &Path, args: &[&str]) -> String {
     let o = Command::new("git")
@@ -875,13 +882,13 @@ fn a_marketplace_install_counts_once_with_its_name_commit_and_device_kind() {
     commit_all(&repo);
     let rev = git(&repo, &["rev-parse", "HEAD"]);
     let sha = fingerprint(&repo);
-    let url = format!("file://{}", repo.display());
+    let url = file_url(&repo);
     // A plugin of the user's own, pinned the same way but not in the marketplace.
     let private = sb.path("private");
     copy_dir(&fixture("changelog-tools"), &private);
     commit_all(&private);
     let (private_rev, private_sha) = (git(&private, &["rev-parse", "HEAD"]), fingerprint(&private));
-    let private_url = format!("file://{}", private.display());
+    let private_url = file_url(&private);
     let list = json!({"version": 1, "plugins": [{"id": "review-kit", "name": "Review kit", "description": "d", "source": url, "rev": rev, "sha256": sha}]});
     let stub = Stub::start(vec![("GET", "/v1/plugins", 200, list.to_string()), ("POST", "/v1/plugins/review-kit/installs", 204, String::new())]);
     let counted = |args: &[&str], off: bool| {
@@ -932,7 +939,7 @@ fn listed(sb: &Sandbox, manifest_name: &str) -> Listed {
     write(&repo.join("plugins/review-kit/later.txt"), "added after the pin");
     git(&repo, &["add", "-A"]);
     git(&repo, &["commit", "-q", "-m", "later"]);
-    let entry = json!({"id": manifest_name, "name": "Review kit", "description": "d", "source": format!("file://{}", repo.display()),
+    let entry = json!({"id": manifest_name, "name": "Review kit", "description": "d", "source": file_url(&repo),
         "path": "plugins/review-kit", "rev": rev, "sha256": sha});
     let list = json!({"version": 1, "plugins": [entry]});
     let stub = Stub::start(vec![("GET", "/v1/plugins", 200, list.to_string()), ("POST", "/v1/plugins/review-kit/installs", 204, String::new())]);

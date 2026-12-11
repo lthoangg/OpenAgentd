@@ -21,7 +21,8 @@ const DEFAULT_REQUEST_TIMEOUT: Duration = Duration::from_secs(120);
 pub enum CompletionsDialect {
     /// Native OpenAI / generic compatible (max_completion_tokens).
     OpenAi,
-    /// Generic compatible gateway that still wants `max_tokens`.
+    /// Self-hosted server (`local`): `max_tokens`, and thinking also set
+    /// through `chat_template_kwargs.enable_thinking`.
     Legacy,
     /// DeepSeek (max_tokens, thinking + reasoning_effort, echo reasoning_content).
     DeepSeek,
@@ -65,13 +66,7 @@ fn py_str_or_empty(v: Option<&Value>) -> String {
         Some(Value::String(s)) => s.clone(),
         Some(Value::Bool(true)) => "True".into(),
         Some(Value::Bool(false)) => String::new(),
-        Some(Value::Number(n)) => {
-            if n.as_f64() == Some(0.0) {
-                String::new()
-            } else {
-                n.to_string()
-            }
-        }
+        Some(Value::Number(n)) if n.as_f64() == Some(0.0) => String::new(),
         Some(Value::Array(a)) if a.is_empty() => String::new(),
         Some(Value::Object(o)) if o.is_empty() => String::new(),
         Some(other) => other.to_string(),
@@ -428,11 +423,14 @@ impl CompletionsHandler {
                 _ => {}
             },
             _ => match level {
-                Some("none") | Some("off") => {
-                    body.insert("reasoning_effort".into(), json!("none"));
-                }
                 Some(l) if !l.is_empty() => {
-                    body.insert("reasoning_effort".into(), json!(l));
+                    let off = matches!(l, "none" | "off");
+                    body.insert("reasoning_effort".into(), json!(if off { "none" } else { l }));
+                    // Self-hosted servers (vLLM, SGLang, llama.cpp) switch Qwen-style
+                    // templates here; servers without the field ignore it.
+                    if self.dialect == CompletionsDialect::Legacy {
+                        body.insert("chat_template_kwargs".into(), json!({"enable_thinking": !off}));
+                    }
                 }
                 _ => {}
             },

@@ -77,6 +77,27 @@ fn request_fields_per_dialect() {
     assert!(b.get("reasoning_effort").is_none());
 }
 
+/// Qwen-style templates on self-hosted servers switch thinking only through
+/// `chat_template_kwargs`; other dialects never send it.
+#[test]
+fn self_hosted_thinking_level_sets_the_template_switch() {
+    let body = |d: CompletionsDialect, level: Option<&str>| {
+        let mut kw = Kwargs::new();
+        if let Some(l) = level {
+            kw.insert("thinking_level".into(), json!(l));
+        }
+        h(d).build_request(&[ChatMessage::user("x")], None, false, &kw)
+    };
+    let off = body(CompletionsDialect::Legacy, Some("none"));
+    assert_eq!((&off["reasoning_effort"], &off["chat_template_kwargs"]), (&json!("none"), &json!({"enable_thinking": false})));
+    assert_eq!(body(CompletionsDialect::Legacy, Some("off"))["chat_template_kwargs"], json!({"enable_thinking": false}));
+    let on = body(CompletionsDialect::Legacy, Some("high"));
+    assert_eq!((&on["reasoning_effort"], &on["chat_template_kwargs"]), (&json!("high"), &json!({"enable_thinking": true})));
+    let unset = body(CompletionsDialect::Legacy, None);
+    assert!(unset.get("chat_template_kwargs").is_none() && unset.get("reasoning_effort").is_none());
+    assert!(body(CompletionsDialect::OpenAi, Some("none")).get("chat_template_kwargs").is_none());
+}
+
 /// vLLM sends reasoning only as `reasoning`; other servers use
 /// `reasoning_content` or `reasoning_text`, and some send `reasoning` as an object.
 #[test]

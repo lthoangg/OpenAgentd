@@ -141,3 +141,41 @@ async fn snapshot_marks_match_the_full_rows_without_reading_them() {
     let p = plan(&pool, SNAPSHOT_MARKS_SQL, 1).await;
     assert!(p.contains("ix_session_messages_session_seq_id") && !p.contains("TEMP B-TREE"), "{p}");
 }
+
+/// A cancel that read the row while it was queued must not delete it once a
+/// release has made it a sent message.
+#[tokio::test]
+async fn a_stale_cancel_does_not_delete_a_message_that_was_released() {
+    let dir = tempfile::tempdir().unwrap();
+    let pool = crate::create_pool(dir.path().join("t.db")).await.unwrap();
+    let s = crate::queries::sessions::create_session(&pool, crate::NewSession { workspace: "/w".into(), ..Default::default() }).await.unwrap();
+    let queued = save_message(&pool, &s.id, NewMessage { kind: Some("queued".into()), ..NewMessage::user("later") }).await.unwrap();
+    let stale = get_message(&pool, &queued.id).await.unwrap().unwrap();
+    assert!(may_cancel(&stale));
+    release_queued_user_messages(&pool, &s.id, None).await.unwrap();
+
+    let mut tx = pool.begin().await.unwrap();
+    assert!(!take_back(&mut tx, &stale.session_id, &stale).await.unwrap(), "deleted a sent message");
+    tx.commit().await.unwrap();
+    assert_eq!(get_message(&pool, &queued.id).await.unwrap().unwrap().kind, "chat");
+}
+
+#[tokio::test]
+async fn cancelling_a_queued_message_removes_it_and_what_is_attached() {
+    let dir = tempfile::tempdir().unwrap();
+    let pool = crate::create_pool(dir.path().join("t.db")).await.unwrap();
+    let s = crate::queries::sessions::create_session(&pool, crate::NewSession { workspace: "/w".into(), ..Default::default() }).await.unwrap();
+    let queued = save_message(&pool, &s.id, NewMessage { kind: Some("queued".into()), ..NewMessage::user("later") }).await.unwrap();
+    let file = dir.path().join("a.txt");
+    std::fs::write(&file, "x").unwrap();
+    sqlx::query("UPDATE session_messages SET extra = ? WHERE id = ?")
+        .bind(serde_json::json!({"attachments": [{"path": file}]}).to_string())
+        .bind(&queued.id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert!(cancel_queued_user_message(&pool, &s.id, &queued.id).await.unwrap());
+    assert!(get_message(&pool, &queued.id).await.unwrap().is_none());
+    assert!(!file.exists());
+    assert!(!cancel_queued_user_message(&pool, &s.id, &queued.id).await.unwrap(), "nothing left to cancel");
+}

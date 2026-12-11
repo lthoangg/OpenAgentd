@@ -657,10 +657,15 @@ async fn release_queued(pool: &DbPool, session_id: &str, snapshot: Option<&str>,
 /// deleted best-effort, as are mention rows tied to it.
 pub async fn cancel_queued_user_message(pool: &DbPool, session_id: &str, message_id: &str) -> Result<bool> {
     let sid = db_id(session_id);
-    let Some(row) = get_message(pool, message_id).await? else { return Ok(false) };
-    if row.session_id != sid || !may_cancel(&row) {
+    // The row is read and removed under one write lock: a release that
+    // promotes it to `chat` cannot slip in between and lose the message.
+    let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
+    let Some(row) = get_message(&mut *tx, message_id).await? else { return Ok(false) };
+    if row.session_id != sid || !may_cancel(&row) || !take_back(&mut tx, &sid, &row).await? {
         return Ok(false);
     }
+    bump_history_revision(&mut *tx, &sid, true).await?;
+    tx.commit().await?;
     if let Some(Value::Array(atts)) = row.extra_json().and_then(|e| e.get("attachments").cloned()) {
         for att in atts {
             if let Some(p) = att.get("path").and_then(|p| p.as_str()) {
@@ -668,19 +673,25 @@ pub async fn cancel_queued_user_message(pool: &DbPool, session_id: &str, message
             }
         }
     }
-    let mut tx = pool.begin().await?;
+    Ok(true)
+}
+
+/// Delete `row` and the rows attached to it, only if it is still of the kind
+/// it was judged cancellable as. False when it moved on (a stale read).
+async fn take_back(conn: &mut sqlx::SqliteConnection, sid: &str, row: &SessionMessage) -> Result<bool> {
+    let gone = sqlx::query("DELETE FROM session_messages WHERE id = ? AND session_id = ? AND kind = ?").bind(&row.id).bind(sid).bind(&row.kind).execute(&mut *conn).await?;
+    if gone.rows_affected() != 1 {
+        return Ok(false);
+    }
     sqlx::query(
         "DELETE FROM session_messages WHERE session_id = ? \
          AND json_extract(extra, '$.attachment_for_message_id') IN (?, ?)",
     )
-    .bind(&sid)
+    .bind(sid)
     .bind(crate::codec::api_uuid(&row.id))
     .bind(&row.id)
-    .execute(&mut *tx)
+    .execute(&mut *conn)
     .await?;
-    sqlx::query("DELETE FROM session_messages WHERE id = ?").bind(&row.id).execute(&mut *tx).await?;
-    tx.commit().await?;
-    bump_history_revision(pool, &sid, true).await?;
     Ok(true)
 }
 

@@ -312,7 +312,7 @@ dependencies = [
  "futures",
  "futures-util",
  "libc",
- "nix 0.31.4",
+ "nix 0.32.0",
  "openagentd-cloud",
  "qrcode",
  "regex",
@@ -342,7 +342,7 @@ dependencies = [
  "directories",
  "dunce",
  "indexmap",
- "nix 0.31.4",
+ "nix 0.32.0",
  "regex",
  "serde",
  "serde_json",
@@ -578,7 +578,7 @@ dependencies = [
  "appv3-core",
  "appv3-tools",
  "libghostty-vt",
- "nix 0.31.4",
+ "nix 0.32.0",
  "portable-pty",
  "tokio",
  "tracing",
@@ -603,7 +603,7 @@ dependencies = [
  "ignore",
  "markup5ever_rcdom",
  "memchr",
- "nix 0.31.4",
+ "nix 0.32.0",
  "os_pipe",
  "pdf-inspector",
  "regex",
@@ -1356,7 +1356,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d045de693cb712d0b22c6a64be5b953f67b3ce00ab5ad3dd5d8b441886ab8e1a"
 dependencies = [
  "quote",
- "syn 3.0.10",
+ "syn 2.0.119",
 ]
 
 [[package]]
@@ -4084,18 +4084,6 @@ dependencies = [
  "libc",
  "memoffset",
  "pin-utils",
-]
-
-[[package]]
-name = "nix"
-version = "0.31.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2bc81ce8148d3b4f3274da811f11cdd824ae661ee4ef732cdb229825cf5be7f7"
-dependencies = [
- "bitflags 2.13.2",
- "cfg-if",
- "cfg_aliases",
- "libc",
 ]
 
 [[package]]

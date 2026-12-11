@@ -473,10 +473,10 @@ fn skill_tool_pairs(messages: &[ChatMessage], pool: &[usize]) -> HashSet<usize> 
     expand_tool_pairs(messages, pool, ids)
 }
 
-/// The newest `<workspace>` note, the newest `<project_instructions>` note
-/// (`crate::workspace_note`), the newest `<openagentd_memory>` note
-/// (`crate::memory_note`) and the newest `<current_date>` note
-/// (`crate::date_note`) in `pool`.
+/// The newest note of each of [`appv3_db::KEPT_NOTE_KEYS`] in `pool`: the
+/// `<workspace>` and `<project_instructions>` notes (`crate::workspace_note`),
+/// `<global_instructions>` (`crate::global_note`), `<openagentd_memory>`
+/// (`crate::memory_note`) and `<current_date>` (`crate::date_note`).
 ///
 /// Each is written once, and again only when the workspace moves, so
 /// compacting them away would leave the agent without its root, its
@@ -487,7 +487,7 @@ fn skill_tool_pairs(messages: &[ChatMessage], pool: &[usize]) -> HashSet<usize> 
 fn workspace_notes(messages: &[ChatMessage], pool: &[usize]) -> impl Iterator<Item = usize> {
     let newest =
         |key: &str| pool.iter().rev().copied().find(|&i| messages[i].meta().kind == appv3_db::kind::NOTE && messages[i].meta().extra.as_ref().is_some_and(|e| e.contains_key(key)));
-    [newest(appv3_db::WORKSPACE_NOTE_KEY), newest(appv3_db::PROJECT_INSTRUCTIONS_KEY), newest(appv3_db::MEMORY_NOTE_KEY), newest(appv3_db::DATE_NOTE_KEY)].into_iter().flatten()
+    appv3_db::KEPT_NOTE_KEYS.into_iter().filter_map(newest).collect::<Vec<_>>().into_iter()
 }
 
 /// Restate the session plan in a pinned note just before the summary at

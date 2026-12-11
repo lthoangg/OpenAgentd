@@ -53,59 +53,35 @@ pub fn read_instructions_file(path: &Path) -> String {
     }
 }
 
-/// The system prompt's instructions: the `## Workspace` citation rule (when
-/// the session has a workspace) and the global `AGENTS.md`. A project's own
-/// `AGENTS.md` is not here: it is a hidden note in the conversation
-/// (`crate::workspace_note`), so every project's sessions share one prompt.
+/// The system prompt's `## Workspace` citation rule, for a session with a
+/// workspace. The global and the project's `AGENTS.md` are not here: they
+/// are hidden notes in the conversation (`crate::global_note`,
+/// `crate::workspace_note`), so every user's sessions share one prompt.
 pub struct WorkspaceInstructionsHook {
     has_workspace: bool,
-    global: PathBuf,
 }
 
 impl WorkspaceInstructionsHook {
     pub fn new(workspace: Option<&str>) -> Self {
-        Self { has_workspace: workspace.is_some_and(|w| !w.is_empty()), global: global_instructions_path() }
+        Self { has_workspace: workspace.is_some_and(|w| !w.is_empty()) }
     }
 }
+
+/// Here rather than in a built-in prompt: those are written once and then
+/// user-owned, so a change there never reaches existing installs. The UI
+/// links code spans holding a path. The path itself is a `<workspace>` note
+/// (`crate::workspace_note`), so this prompt stays the same bytes wherever
+/// the session works.
+const WORKSPACE_BLOCK: &str =
+    "## Workspace\nCite a file by its path from the `<workspace>` root, in backticks, adding `:line` or `:start-end` to point at code (e.g. `web/src/app.ts:42-58`).";
 
 #[async_trait]
 impl Hook for WorkspaceInstructionsHook {
-    /// Read once per session (see [`crate::session_frozen`]): an edit to
-    /// the global `AGENTS.md` applies to the next session.
-    async fn wrap_system_prompt(&self, ctx: &RunContext, _state: &AgentState, prompt: String) -> String {
-        let key = format!("instructions\u{0}{}\u{0}{}", self.has_workspace, self.global.display());
-        let block = crate::session_frozen::get_or_freeze(ctx.session_id.as_deref(), &key, || self.instructions_block());
-        if block.is_empty() {
-            return prompt;
-        }
-        if prompt.is_empty() {
-            block
-        } else {
-            format!("{prompt}\n\n{block}")
-        }
-    }
-}
-
-impl WorkspaceInstructionsHook {
-    /// The workspace block plus the global `AGENTS.md`, as on disk now.
-    fn instructions_block(&self) -> String {
-        let mut blocks = Vec::new();
+    async fn wrap_system_prompt(&self, _ctx: &RunContext, _state: &AgentState, mut prompt: String) -> String {
         if self.has_workspace {
-            // Here rather than in a built-in prompt: those are written once
-            // and then user-owned, so a change there never reaches existing
-            // installs. The UI links code spans holding a path. The path
-            // itself is a `<workspace>` note (`crate::workspace_note`), so
-            // this prompt stays the same bytes wherever the session works.
-            blocks.push(
-                "## Workspace\nCite a file by its path from the `<workspace>` root, in backticks, adding `:line` or `:start-end` to point at code (e.g. `web/src/app.ts:42-58`)."
-                    .to_string(),
-            );
+            append_block(&mut prompt, WORKSPACE_BLOCK);
         }
-        let global = read_instructions_file(&self.global);
-        if !global.is_empty() {
-            blocks.push(format!("## Global Instructions\n\nSource: `{}`\n\n{global}", self.global.display()));
-        }
-        blocks.join("\n\n")
+        prompt
     }
 }
 
@@ -354,7 +330,7 @@ mod tests {
     /// `<workspace>` note, never the prompt.
     #[tokio::test]
     async fn workspace_block_asks_for_file_paths_from_the_root_without_naming_it() {
-        let hook = WorkspaceInstructionsHook { has_workspace: true, global: PathBuf::from("/nonexistent/AGENTS.md") };
+        let hook = WorkspaceInstructionsHook { has_workspace: true };
         let ctx = RunContext { session_id: None, run_id: "run".into(), agent_name: "test".into(), workspace: None };
         let state = AgentState::new(Vec::new(), String::new());
 
@@ -367,8 +343,9 @@ mod tests {
         assert!(prompt.contains("`web/src/app.ts:42-58`"), "{prompt}");
     }
 
-    /// A project's own `AGENTS.md` never reaches the system prompt: it is a
-    /// note in the conversation, so every project shares one prompt.
+    /// Neither a project's own nor the global `AGENTS.md` reaches the system
+    /// prompt: they are notes in the conversation, so every user shares one
+    /// prompt (`tests/global_note.rs`).
     #[tokio::test]
     async fn the_system_prompt_holds_no_project_agents_md() {
         let ws = tempfile::tempdir().unwrap();
@@ -380,29 +357,5 @@ mod tests {
         let prompt = hook.wrap_system_prompt(&ctx, &state, "Base.".into()).await;
 
         assert!(prompt.contains("## Workspace\n") && !prompt.contains("Project rule."), "{prompt}");
-    }
-
-    /// A global `AGENTS.md` edit mid-session would change the system prompt
-    /// and re-send the whole cached context, so a session keeps the version
-    /// from its first call; the next session reads the edit.
-    #[tokio::test]
-    async fn global_agents_md_edits_apply_to_the_next_session() {
-        let home = tempfile::tempdir().unwrap();
-        let global = home.path().join("AGENTS.md");
-        std::fs::write(&global, "Rule one.").unwrap();
-        let hook = || WorkspaceInstructionsHook { has_workspace: true, global: global.clone() };
-        let ctx = |sid: &str| RunContext { session_id: Some(sid.into()), run_id: "run".into(), agent_name: "test".into(), workspace: None };
-        let state = AgentState::new(Vec::new(), String::new());
-        let sid = format!("agents-md-{}", uuid::Uuid::new_v4());
-
-        let first = hook().wrap_system_prompt(&ctx(&sid), &state, "Base.".into()).await;
-        std::fs::write(&global, "Rule two, longer.").unwrap();
-        // Hooks are rebuilt every turn, so a fresh hook is the next turn.
-        let later_turn = hook().wrap_system_prompt(&ctx(&sid), &state, "Base.".into()).await;
-        let next_session = hook().wrap_system_prompt(&ctx(&format!("{sid}-next")), &state, "Base.".into()).await;
-
-        assert!(first.contains("Rule one."), "{first}");
-        assert_eq!(later_turn, first, "the session keeps its first AGENTS.md");
-        assert!(next_session.contains("Rule two, longer."), "{next_session}");
     }
 }

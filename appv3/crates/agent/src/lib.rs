@@ -12,6 +12,7 @@ pub mod date_note;
 pub mod delegation;
 pub mod errors;
 pub mod events;
+pub mod global_note;
 pub mod goal;
 pub mod history;
 pub mod hooks;

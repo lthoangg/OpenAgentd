@@ -54,6 +54,7 @@ impl AgentSession {
         // Before the message, so a new session's first `<workspace>` note
         // precedes what the user said.
         crate::workspace_note::transition(&self.pool, sid, crate::workspace_note::AnnounceEvent::sync(ws)).await?;
+        crate::global_note::ensure(&self.pool, sid).await?;
         crate::memory_note::ensure(&self.pool, sid, ws).await?;
         crate::date_note::ensure(&self.pool, sid).await?;
         Ok(TurnSettings::resolve(&self.agent(), runtime.0.as_deref(), runtime.1.as_deref()))
@@ -373,6 +374,7 @@ impl AgentSession {
         // A turn no user message started (a delegated task, a scheduled
         // run, a restart) is told its workspace here.
         crate::workspace_note::transition(&self.pool, &sid, crate::workspace_note::AnnounceEvent::sync(&workspace)).await.map_err(dberr)?;
+        crate::global_note::ensure(&self.pool, &sid).await.map_err(dberr)?;
         crate::memory_note::ensure(&self.pool, &sid, &workspace).await.map_err(dberr)?;
         crate::date_note::ensure(&self.pool, &sid).await.map_err(dberr)?;
         if let Some(row) = db::get_session(&self.pool, &sid).await.map_err(dberr)? {

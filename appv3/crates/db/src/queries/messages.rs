@@ -826,14 +826,21 @@ pub async fn newest_date_note(pool: &DbPool, session_id: &str) -> Result<Option<
     newest_note_extra(pool, session_id, crate::DATE_NOTE_KEY).await
 }
 
+/// `extra.global_instructions` of the session's `<global_instructions>`
+/// note ([`crate::GLOBAL_INSTRUCTIONS_KEY`]), in any kind but `reverted`;
+/// `None` when it has none.
+pub async fn newest_global_instructions_note(pool: &DbPool, session_id: &str) -> Result<Option<Value>> {
+    newest_note_extra(pool, session_id, crate::GLOBAL_INSTRUCTIONS_KEY).await
+}
+
 async fn newest_note_extra(pool: &DbPool, session_id: &str, key: &'static str) -> Result<Option<Value>> {
+    // `->` gives the value as JSON text whatever its type.
     let sql = format!(
-        "SELECT json_extract(extra, '$.{key}') FROM session_messages WHERE session_id = ? AND kind != 'reverted' AND extra LIKE '%\"{key}\"%' \
+        "SELECT extra -> '$.{key}' FROM session_messages WHERE session_id = ? AND kind != 'reverted' AND extra LIKE '%\"{key}\"%' \
          AND json_extract(extra, '$.{key}') IS NOT NULL ORDER BY seq DESC, id DESC LIMIT 1"
     );
     let row: Option<(Option<String>,)> = sqlx::query_as(sqlx::AssertSqlSafe(&*sql)).bind(db_id(session_id)).fetch_optional(pool).await?;
-    // `json_extract` gives an object as JSON text and a string unquoted.
-    Ok(row.map(|r| r.0.map(|s| serde_json::from_str(&s).unwrap_or(Value::String(s))).unwrap_or(Value::Null)))
+    Ok(row.map(|r| r.0.and_then(|s| serde_json::from_str(&s).ok()).unwrap_or(Value::Null)))
 }
 
 /// The text of the newest message `sender` (an API id) sent `session_id`,

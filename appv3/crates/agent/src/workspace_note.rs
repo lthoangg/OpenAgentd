@@ -154,7 +154,7 @@ const INSTRUCTION_FILES: [&str; 2] = ["AGENTS.md", ".agents/AGENTS.md"];
 
 /// `workspace`'s instructions file (its name from the root) and text: the
 /// first that has any. The global `AGENTS.md` is never one of them (a
-/// workspace at `~` holds it): the system prompt already has it.
+/// workspace at `~` holds it): its own note has it (`crate::global_note`).
 pub fn project_instructions(workspace: &Path) -> Option<(&'static str, String)> {
     let global = crate::hooks::basic::global_instructions_path();
     INSTRUCTION_FILES.into_iter().find_map(|name| {

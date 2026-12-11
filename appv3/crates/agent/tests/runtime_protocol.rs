@@ -128,17 +128,15 @@ async fn lead_agents_get_the_app_guide_once() {
     }
 }
 
-/// `~/.agents/AGENTS.md` applies to every workspace and sits in the system
-/// prompt; `{workspace}/AGENTS.md` applies to its own and is a hidden note
-/// that opens the conversation, before what the user said.
+/// `~/.agents/AGENTS.md` applies to every workspace and `{workspace}/AGENTS.md`
+/// to its own; both are hidden notes that open the conversation, before what
+/// the user said, and neither is in the system prompt.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn global_and_workspace_agents_md_are_both_loaded() {
     let messages = first_request("instructed", "You are a lead.", false).await;
     let ChatMessage::System { content: Some(prompt), .. } = &messages[0] else { panic!("no system prompt first: {messages:?}") };
-    at(prompt, "## Global Instructions");
-    at(prompt, "Global rule: write plain prose.");
+    assert!(!prompt.contains("Global rule: write plain prose.") && !prompt.contains("Global Instructions"), "the global file is not in the system prompt:\n{prompt}");
     assert!(!prompt.contains("Workspace rule: run make verify."), "the project's file is not in the system prompt:\n{prompt}");
-    assert!(!prompt.contains("Legacy config-dir rule."), "`~/.agents/AGENTS.md` wins over the config-dir file:\n{prompt}");
     let users: Vec<&str> = messages
         .iter()
         .filter_map(|m| match m {
@@ -149,9 +147,11 @@ async fn global_and_workspace_agents_md_are_both_loaded() {
     assert_eq!(users.len(), 1, "the notes go out with the prompt as one user message: {users:?}");
     let first = users[0];
     let (workspace, instructions) = (at(first, "<workspace>"), at(first, "<project_instructions source=\"AGENTS.md\">\nWorkspace rule: run make verify.\n</project_instructions>"));
+    let global = at(first, "<global_instructions>\nGlobal rule: write plain prose.\n</global_instructions>");
+    assert!(!first.contains("Legacy config-dir rule."), "`~/.agents/AGENTS.md` wins over the config-dir file:\n{first}");
     let memory = at(first, "<openagentd_memory>");
     let date = at(first, "<current_date>");
-    assert!(workspace < instructions && instructions < memory && memory < date && first.ends_with("</current_date>\n\nhi"), "{first}");
+    assert!(workspace < instructions && instructions < global && global < memory && memory < date && first.ends_with("</current_date>\n\nhi"), "{first}");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

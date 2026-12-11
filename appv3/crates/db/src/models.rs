@@ -30,6 +30,16 @@ pub const MEMORY_NOTE_KEY: &str = "memory_note";
 /// compaction like a `<workspace>` note.
 pub const DATE_NOTE_KEY: &str = "current_date";
 
+/// `extra` key of a `<global_instructions>` note (`agent::global_note`):
+/// the global `AGENTS.md`, written once. Kept by an undo and by
+/// compaction like a `<workspace>` note.
+pub const GLOBAL_INSTRUCTIONS_KEY: &str = "global_instructions";
+
+/// The notes that record what a session was told rather than what was
+/// said: an undo keeps them (`queries::queued::revert_tail`) and
+/// compaction keeps the newest of each (`agent::hooks::summarization`).
+pub const KEPT_NOTE_KEYS: [&str; 5] = [WORKSPACE_NOTE_KEY, PROJECT_INSTRUCTIONS_KEY, GLOBAL_INSTRUCTIONS_KEY, MEMORY_NOTE_KEY, DATE_NOTE_KEY];
+
 /// `session_messages.kind` values.
 pub mod kind {
     pub const CHAT: &str = "chat";

@@ -222,10 +222,11 @@ fn workspace_note(key: &str, text: &str) -> ChatMessage {
 const WS: &str = "<workspace>\nYour workspace root is `/repo`.\n</workspace>";
 const RULES: &str = "<project_instructions source=\"AGENTS.md\">\nRun make verify.\n</project_instructions>";
 const MEMORY: &str = "<openagentd_memory>\n  <global_preferences>\nUse Bun.\n  </global_preferences>\n</openagentd_memory>";
+const GLOBAL: &str = "<global_instructions>\nWrite plain prose.\n</global_instructions>";
 const DAY1: &str = "<current_date>2031-03-10 (UTC)</current_date>";
 const DAY2: &str = "<current_date>2031-03-11 (UTC)</current_date>";
 
-/// The workspace root, the project's `AGENTS.md`, memory and the date are
+/// The workspace root, the project's and the global `AGENTS.md`, memory and the date are
 /// said once, so a summary must not take them away: all stay where they
 /// were, pinned, before the summary, through every compaction.
 #[tokio::test]
@@ -237,6 +238,7 @@ async fn workspace_and_project_instructions_stay_through_compaction() {
         vec![
             workspace_note(appv3_db::WORKSPACE_NOTE_KEY, WS),
             workspace_note(appv3_db::PROJECT_INSTRUCTIONS_KEY, RULES),
+            workspace_note(appv3_db::GLOBAL_INSTRUCTIONS_KEY, GLOBAL),
             workspace_note(appv3_db::MEMORY_NOTE_KEY, MEMORY),
             workspace_note(appv3_db::DATE_NOTE_KEY, DAY1),
             ChatMessage::user("Fix it."),
@@ -252,8 +254,8 @@ async fn workspace_and_project_instructions_stay_through_compaction() {
     assert_extends_main_turn(&summariser_request(&provider, 1), &main);
     let llm = state.messages_for_llm();
     let texts: Vec<&str> = llm.iter().filter_map(|m| m.content()).collect();
-    assert_eq!(&texts[..4], [WS, RULES, MEMORY, DAY1], "the conversation still opens with the notes: {texts:?}");
-    for text in [WS, RULES, MEMORY, DAY1] {
+    assert_eq!(&texts[..5], [WS, RULES, GLOBAL, MEMORY, DAY1], "the conversation still opens with the notes: {texts:?}");
+    for text in [WS, RULES, GLOBAL, MEMORY, DAY1] {
         let (i, kept) = find(&state, text);
         assert!(kept.meta().pinned && i < summary_index(&state), "{text}");
     }

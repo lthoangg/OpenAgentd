@@ -25,6 +25,11 @@ which connects to OpenAgentd on their computer over the local network or from
 anywhere through OpenAgentd Cloud remote control. On the phone they answer the
 agent's questions, approve plans, follow progress, reply and stop runs.
 
+Some people use the same agent for work that is not code: a designer, an
+analyst, a writer. The first-run question "How will you use OpenAgentd?"
+starts them on the Ask first permission preset, where the agent asks before
+running a command; the product is still built for the developer above.
+
 ## Product Purpose
 
 OpenAgentd is a local-first desktop app for running a coding agent on your own

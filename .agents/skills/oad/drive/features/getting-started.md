@@ -5,10 +5,15 @@ What a newcomer sees after connecting a model, and how to see it again.
 ## Sub-features
 
 - With no usable model the new session shows the model setup card; using a
-  detected model replaces it with a **You're set** card: tips for search, `@`,
-  `/` and plans, the optional **Model for read-only agents**, and Done.
+  detected model replaces it with the question **How will you use
+  OpenAgentd?**: Writing software keeps Developer, Other work picks the Ask
+  first preset, Skip changes nothing. Someone whose permissions are already
+  set is not asked. The answer is the preset (Settings → Permissions); no job
+  title is typed or stored.
+- Then a **You're set** card: tips for search, `@`, `/` and plans, the
+  optional **Model for read-only agents**, and Done.
 - Done closes it for good. **Getting started** (palette, and Help in the
-  desktop app) offers it again on a new session.
+  desktop app) offers it again on a new session, without the question.
 - On a touch screen the tips name no keys and point at the + menu.
 
 ## How to get to it (user POV)
@@ -20,7 +25,7 @@ What a newcomer sees after connecting a model, and how to see it again.
 ## Driving it with Playwright
 
 - The journey clears the default model through the settings API, uses the
-  stub as the detected local model, then puts `local:stub` back.
+  stub as the detected local model, then puts `local:stub` and Developer back.
 
 ## Gotchas
 

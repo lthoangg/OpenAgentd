@@ -83,7 +83,7 @@ function renderCard(props: Partial<Parameters<typeof ModelSetupCard>[0]> = {}) {
 
 beforeEach(() => {
   useToastStore.setState({ toasts: [] })
-  useGettingStartedStore.setState({ offered: false })
+  useGettingStartedStore.setState({ offered: false, profile: false })
 })
 
 afterEach(() => {
@@ -135,8 +135,8 @@ describe('ModelSetupCard', () => {
     expect(useToastStore.getState().toasts[0].description).toBe('Replies use anthropic:claude-sonnet-5-5. Change it with the model button under the message box.')
     expect(invalidated).toContainEqual([...queryKeys.agents()])
     expect(invalidated).toContainEqual([...queryKeys.settings.providers()])
-    // The next screen offers a model for read-only agents.
-    expect(useGettingStartedStore.getState().offered).toBe(true)
+    // The next screen asks how it will be used, then offers a model for read-only agents.
+    expect(useGettingStartedStore.getState()).toMatchObject({ offered: true, profile: true })
   })
 
   it('keeps a key the provider rejects off the machine and says so', async () => {

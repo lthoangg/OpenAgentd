@@ -107,7 +107,7 @@ export function ModelSetupCard({
 
   const announce = (provider: ProviderInfo, model: string | null | undefined) => {
     // Before the refetch that replaces this card: the step follows it.
-    useGettingStartedStore.getState().offer()
+    useGettingStartedStore.getState().offerAfterSetup()
     push({
       tone: 'success',
       title: `${shortLabel(provider)} connected`,

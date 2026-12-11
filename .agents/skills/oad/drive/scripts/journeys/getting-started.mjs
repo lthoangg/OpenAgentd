@@ -1,9 +1,12 @@
 // First run: with no default model the new session offers the setup card; using
-// the detected local model replaces it with the "You're set" card, which Done
-// closes; on a desktop the palette's Getting started brings the card back.
+// the detected local model replaces it with the question "How will you use
+// OpenAgentd?" and then the "You're set" card, which Done closes; Other work
+// starts the user on Ask first; on a desktop the palette's Getting started
+// brings the card back (without the question).
 // Feature notes: ../../features/getting-started.md
 export default async function gettingStarted({ page, expect, step, newSessionInDemo, api, phone }) {
   const card = page.getByRole("region", { name: "You're set" })
+  const question = page.getByRole("region", { name: "How will you use OpenAgentd?" })
 
   await step("with no default model the new session offers to connect one", async () => {
     await api("PUT", "/agent/settings", { model: null, thinking_level: null })
@@ -11,8 +14,17 @@ export default async function gettingStarted({ page, expect, step, newSessionInD
     await expect(page.getByRole("button", { name: /^Use / }).first()).toBeVisible()
   })
 
-  await step("using the detected model shows the You're set card with its tips", async () => {
+  await step("using the detected model asks how it will be used, and Skip changes nothing", async () => {
     await page.getByRole("button", { name: /^Use / }).first().click()
+    await expect(question).toBeVisible()
+    await expect(question.getByText("Software engineer, data scientist, DevOps, student learning to code")).toBeVisible()
+    await expect(question.getByText("Designer, analyst, marketer, researcher, writer, founder, operations")).toBeVisible()
+    await question.getByRole("button", { name: "Skip" }).click()
+    await expect(question).toHaveCount(0)
+    expect((await api("GET", "/settings/permissions")).preset).toBe("developer")
+  })
+
+  await step("then the You're set card shows its tips", async () => {
     await expect(card).toBeVisible()
     await expect(card.getByText("Commands and skills")).toBeVisible()
     await expect(card.getByText("Ask for a plan first")).toBeVisible()
@@ -38,7 +50,19 @@ export default async function gettingStarted({ page, expect, step, newSessionInD
     await expect(card).toBeVisible()
   })
 
-  await step("the default model is put back for the journeys after this one", async () => {
-    await api("PUT", "/agent/settings", { model: "local:stub", thinking_level: null })
-  })
+  try {
+    await step("Other work starts the user on Ask first, and the tips follow", async () => {
+      await api("PUT", "/agent/settings", { model: null, thinking_level: null })
+      await newSessionInDemo()
+      await page.getByRole("button", { name: /^Use / }).first().click()
+      await question.getByRole("button", { name: /^Other work/ }).click()
+      await expect(question).toHaveCount(0)
+      await expect(card).toBeVisible()
+      expect((await api("GET", "/settings/permissions")).preset).toBe("ask_first")
+    })
+  } finally {
+    // For the journeys after this one: the stub model, and Developer.
+    await api("PUT", "/settings/permissions", { preset: "developer" }).catch(() => {})
+    await api("PUT", "/agent/settings", { model: "local:stub", thinking_level: null }).catch(() => {})
+  }
 }

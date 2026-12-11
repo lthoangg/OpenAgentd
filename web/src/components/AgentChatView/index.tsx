@@ -89,6 +89,7 @@ import { useReturnQueuedAfterFailure } from './heldMessages'
 const WorkspacePanel = lazySurface(() => import('../WorkspacePanel'), 'WorkspacePanel')
 // Shown once, after first setup: kept out of the startup bundle.
 const GettingStartedCard = lazySurface(() => import('../NewSession/GettingStartedCard'), 'GettingStartedCard')
+const UsageProfileCard = lazySurface(() => import('../NewSession/UsageProfileCard'), 'UsageProfileCard')
 
 const EMPTY_BLOCKS: ContentBlock[] = []
 
@@ -442,6 +443,7 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
   const missingProvider = !isDraft && modelReady.status === 'needs-provider' ? { label: modelReady.provider.label, model: modelReady.model } : null
   // Right after the setup card connects a model: the optional read-only step.
   const gettingStartedOffered = useGettingStartedStore((s) => s.offered)
+  const usageProfileFirst = useGettingStartedStore((s) => s.profile)
   const openModels = useCallback(() => openSettings('models'), [openSettings])
   const chooseModel = useCallback(() => { if (!isOverlayOpen(useUIStore.getState(), 'runPicker')) handleToggleRunPicker() }, [handleToggleRunPicker])
   useKeyProblem(missingProvider, { onFix: openModels, onChooseModel: chooseModel })
@@ -648,7 +650,7 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
               providers={providersData.providers}
               onOpenProviders={() => openSettings('models')}
             />
-          ) : modelReady.status === 'ready' && gettingStartedOffered ? <GettingStartedCard /> : null}
+          ) : modelReady.status === 'ready' && gettingStartedOffered ? (usageProfileFirst ? <UsageProfileCard /> : <GettingStartedCard />) : null}
           isMobile={isMobile}
           isPhone={isPhone}
           onSelectWorkspace={handleSelectDraftWorkspace}

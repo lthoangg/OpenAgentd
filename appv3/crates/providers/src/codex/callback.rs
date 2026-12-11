@@ -17,6 +17,10 @@ const CALLBACK_READ_TIMEOUT: Duration = Duration::from_secs(5);
 /// The request target of the HTTP request on `sock` (`/` when it sends none
 /// in time).
 pub async fn read_request_target(sock: &mut tokio::net::TcpStream) -> String {
+    read_request_target_within(sock, CALLBACK_READ_TIMEOUT).await
+}
+
+async fn read_request_target_within(sock: &mut tokio::net::TcpStream, limit: Duration) -> String {
     let mut buf = vec![0u8; 16384];
     let mut n = 0;
     let read = async {
@@ -32,15 +36,19 @@ pub async fn read_request_target(sock: &mut tokio::net::TcpStream) -> String {
             }
         }
     };
-    let _ = tokio::time::timeout(CALLBACK_READ_TIMEOUT, read).await;
+    let _ = tokio::time::timeout(limit, read).await;
     let req = String::from_utf8_lossy(&buf[..n]).to_string();
     req.lines().next().and_then(|l| l.split_whitespace().nth(1)).unwrap_or("/").to_string()
 }
 
 pub(super) async fn serve_callback(listener: tokio::net::TcpListener, state: String) -> Callback {
+    serve(listener, state, CALLBACK_READ_TIMEOUT).await
+}
+
+async fn serve(listener: tokio::net::TcpListener, state: String, read_limit: Duration) -> Callback {
     loop {
         let Ok((mut sock, _)) = listener.accept().await else { continue };
-        let target = read_request_target(&mut sock).await;
+        let target = read_request_target_within(&mut sock, read_limit).await;
         let no_frag = target.split_once('#').map(|(a, _)| a).unwrap_or(&target).to_string();
         let (path, query) = no_frag.split_once('?').map(|(p, q)| (p.to_string(), q.to_string())).unwrap_or((no_frag.clone(), String::new()));
         if path != "/auth/callback" {
@@ -92,10 +100,10 @@ mod tests {
     async fn listening() -> (tokio::task::JoinHandle<Callback>, std::net::SocketAddr) {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
-        (tokio::spawn(serve_callback(listener, "s1".into())), addr)
+        (tokio::spawn(serve(listener, "s1".into(), Duration::from_millis(200))), addr)
     }
 
-    #[tokio::test(start_paused = true)]
+    #[tokio::test]
     async fn a_connection_that_says_nothing_does_not_hold_up_the_sign_in() {
         let (served, addr) = listening().await;
         let _silent = tokio::net::TcpStream::connect(addr).await.unwrap();

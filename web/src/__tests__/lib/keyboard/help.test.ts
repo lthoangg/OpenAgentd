@@ -43,6 +43,10 @@ describe('shortcutHelp', () => {
   })
 
   it('lists the focus and dock tab keys, marking the ones browsers keep', () => {
+    // The Build / Plan switch is gone (35f1be609): no row may name a key for it.
+    const labels = shortcutHelp('macos').flatMap((group) => group.entries.map((entry) => entry.label))
+    expect(labels.filter((label) => /build|plan/i.test(label))).toEqual([])
+
     expect(find('macos', 'Menu for the focused item')?.keys).toEqual(['⇧F10'])
     expect(find('macos', 'Open Changes')?.keys).toEqual(['⌘⇧G'])
     expect(find('macos', 'Move the focused tab')?.keys).toEqual(['⌥⇧←', '⌥⇧→'])

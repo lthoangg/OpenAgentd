@@ -73,7 +73,6 @@ export function shortcutHelp(os: OS, { desktopApp = false }: ShortcutHelpOptions
         keys('Stop and send', { key: 'Enter', mod: true }),
         keys('Queue until done', { key: 'Enter', alt: true }),
         keys('Stop the run (press twice)', { key: 'Escape' }),
-        keys('Build or Plan (in the message box)', { key: 'Tab', shift: true }),
         app('sessionSettings', 'Model and thinking'),
         app('focusChat', 'Focus the message input'),
         keys('Earlier and later sent messages', { key: 'ArrowUp' }, { key: 'ArrowDown' }),

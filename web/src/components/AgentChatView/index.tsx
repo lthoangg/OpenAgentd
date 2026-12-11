@@ -21,7 +21,7 @@ import { useReducedMotion } from '@/hooks/useReducedMotion'
 import { useNavigate } from '@tanstack/react-router'
 import { useFileRefOpener } from './useFileRefOpener'
 import { ModelSetupCard } from '../NewSession/ModelSetupCard'
-import { useReadOnlyStepStore } from '../NewSession/read-only-step'
+import { useGettingStartedStore } from '../NewSession/getting-started'
 import { startNewSession } from '@/lib/new-session'
 import { Sidebar } from '../Sidebar'
 import { useNextNeedsYouShortcut } from '../Sidebar/useNextNeedsYouShortcut'
@@ -88,7 +88,7 @@ import { useReturnQueuedAfterFailure } from './heldMessages'
 // while the app is idle after startup (`lazySurface`), so it still opens at once.
 const WorkspacePanel = lazySurface(() => import('../WorkspacePanel'), 'WorkspacePanel')
 // Shown once, after first setup: kept out of the startup bundle.
-const ReadOnlyModelStep = lazySurface(() => import('../NewSession/ReadOnlyModelStep'), 'ReadOnlyModelStep')
+const GettingStartedCard = lazySurface(() => import('../NewSession/GettingStartedCard'), 'GettingStartedCard')
 
 const EMPTY_BLOCKS: ContentBlock[] = []
 
@@ -441,7 +441,7 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
 
   const missingProvider = !isDraft && modelReady.status === 'needs-provider' ? { label: modelReady.provider.label, model: modelReady.model } : null
   // Right after the setup card connects a model: the optional read-only step.
-  const readOnlyStepOffered = useReadOnlyStepStore((s) => s.offered)
+  const gettingStartedOffered = useGettingStartedStore((s) => s.offered)
   const openModels = useCallback(() => openSettings('models'), [openSettings])
   const chooseModel = useCallback(() => { if (!isOverlayOpen(useUIStore.getState(), 'runPicker')) handleToggleRunPicker() }, [handleToggleRunPicker])
   useKeyProblem(missingProvider, { onFix: openModels, onChooseModel: chooseModel })
@@ -648,7 +648,7 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
               providers={providersData.providers}
               onOpenProviders={() => openSettings('models')}
             />
-          ) : modelReady.status === 'ready' && readOnlyStepOffered ? <ReadOnlyModelStep /> : null}
+          ) : modelReady.status === 'ready' && gettingStartedOffered ? <GettingStartedCard /> : null}
           isMobile={isMobile}
           isPhone={isPhone}
           onSelectWorkspace={handleSelectDraftWorkspace}

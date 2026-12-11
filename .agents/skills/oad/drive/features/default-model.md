@@ -13,8 +13,9 @@ and thinking level, and can see what tools it has.
   ("Read-only agents thinking level"). Saved to `agent.read_only_model` and
   `agent.read_only_thinking_level`; clearing the model clears both.
 - First run: after the setup card connects a model, the new-session screen
-  shows **Model for read-only agents** with Skip (Done once one is picked).
-  It is not shown again after Skip, Done or a reload.
+  shows a **You're set** card: a few tips (search, @, /, plans), then
+  **Model for read-only agents** (optional), and Done. It is not shown again
+  after Done or a reload, until Getting started asks for it.
 - Settings → **Tools**: the built-in tools by group, read-only. Each row is a
   button that opens to the rest of the description the model gets and a
   "<tool> parameters" list (name, type, required, description).

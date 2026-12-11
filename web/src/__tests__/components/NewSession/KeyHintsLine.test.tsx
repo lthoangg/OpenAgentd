@@ -54,7 +54,7 @@ describe('KeyHintsLine', () => {
   })
 
   it('shows nothing and counts nothing on a touch screen', () => {
-    window.matchMedia = ((query: string) => ({ matches: query.includes('coarse'), media: query, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia
+    window.matchMedia = ((query: string) => ({ matches: !query.includes('fine'), media: query, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia
     const { container } = render(<KeyHintsLine />)
     expect(screen.queryByText('search')).toBeNull()
     expect(container.textContent).toBe('')

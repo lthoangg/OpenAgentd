@@ -1,0 +1,121 @@
+/**
+ * GettingStartedCard — the first-run card after a model connects (and
+ * whenever Getting started is asked for): a few things that save time, then
+ * one optional choice, the model read-only agents run on (the agent's
+ * `team(mode='read_only')`; empty means the default model). The same
+ * setting is in Settings → Models & keys. Done closes it.
+ *
+ * On a touch screen there are no keys to name, so the tips say where to
+ * find the same things instead (the + menu).
+ */
+import { useMemo } from 'react'
+
+import { useAgentSettingsQuery, useRegistryQuery, useUpdateAgentSettingsMutation } from '@/queries'
+import { Button } from '@/components/ui/button'
+import { Kbd } from '@/components/ui/kbd'
+import { ModelCombobox } from '@/components/settings/ModelCombobox'
+import { usePlatform } from '@/hooks/use-platform'
+import { APP_SHORTCUTS, shortcutLabel } from '@/lib/app-shortcuts'
+import { hasFinePointer } from '@/lib/pointer'
+import { useToastStore } from '@/stores/useToastStore'
+import { failureToast } from '@/lib/failure-toast'
+import { useGettingStartedStore } from './getting-started'
+
+interface Tip {
+  /** The key or word that leads the row; none on a touch screen. */
+  lead?: string
+  key?: boolean
+  title: string
+  detail: string
+}
+
+function tipsFor(keys: boolean, searchKeys: string): Tip[] {
+  const plan: Tip = { lead: 'Plan', title: 'Ask for a plan first', detail: 'The agent writes it, and you comment and approve it in the Plan tab.' }
+  if (!keys) {
+    return [
+      { title: 'Point at a file', detail: 'Mention it from the + menu.' },
+      { title: 'Commands and skills', detail: 'Also in the + menu.' },
+      plan,
+    ]
+  }
+  return [
+    { lead: searchKeys, key: true, title: 'Search anything', detail: 'Sessions, files and commands, from one box.' },
+    { lead: '@', key: true, title: 'Point at a file', detail: 'Type @ in a message to mention it.' },
+    { lead: '/', key: true, title: 'Commands and skills', detail: 'Type / to see what the agent can run.' },
+    plan,
+  ]
+}
+
+export function GettingStartedCard() {
+  const offered = useGettingStartedStore((s) => s.offered)
+  const close = useGettingStartedStore((s) => s.close)
+  const { os } = usePlatform()
+  const settings = useAgentSettingsQuery()
+  const registry = useRegistryQuery()
+  const update = useUpdateAgentSettingsMutation()
+  const push = useToastStore((s) => s.push)
+  const options = useMemo(() => (registry.data?.models ?? []).filter((m) => !m.output_image && !m.output_video), [registry.data?.models])
+  if (!offered || !settings.data) return null
+  const model = settings.data.read_only_model ?? ''
+  const keys = hasFinePointer()
+  const tips = tipsFor(keys, shortcutLabel(APP_SHORTCUTS.commandPalette, os))
+
+  const pick = (next: string) => {
+    if (next === model || (next !== '' && !options.some((m) => m.id === next))) return
+    update.mutate({ read_only_model: next || null }, {
+      onError: (err) => push(failureToast("Couldn't save the model for read-only agents", err)),
+    })
+  }
+
+  return (
+    <section
+      aria-label="You're set"
+      className="w-full rounded-surface border border-(--color-border-subtle) bg-(--bg-card) p-3 text-left"
+    >
+      <h2 className="text-xs font-semibold text-(--color-text)">You're set</h2>
+      <p className="mt-0.5 text-xs text-(--color-text-muted)">A few things that save time.</p>
+      <ul className="mt-2 divide-y divide-(--color-border-subtle)">
+        {tips.map((tip) => (
+          <li key={tip.title} className="flex gap-3 py-2">
+            {keys && (
+              <span className="w-14 shrink-0 text-xs text-(--color-text-2)">
+                {tip.key ? <Kbd>{tip.lead}</Kbd> : tip.lead}
+              </span>
+            )}
+            <span className="min-w-0">
+              <span className="block text-xs font-semibold text-(--color-text)">{tip.title}</span>
+              <span className="block text-xs text-(--color-text-muted)">{tip.detail}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+      <div className="border-t border-(--color-border-subtle) pt-3">
+        <h3 className="text-xs font-semibold text-(--color-text)">
+          Model for read-only agents <span className="font-normal text-(--color-text-muted)">· optional</span>
+        </h3>
+        <p className="mt-0.5 text-xs text-(--color-text-muted)">
+          Helpers that only read and search, like a code search or a review, can use a smaller model.
+        </p>
+        <div className="mt-2">
+          <ModelCombobox
+            value={model}
+            options={options}
+            onChange={pick}
+            disabled={update.isPending}
+            ariaLabel="Read-only agents model"
+            placeholder="Same as default model"
+            openOnFocus={false}
+          />
+        </div>
+      </div>
+      <div className="mt-2.5 flex items-center justify-between gap-2 text-meta text-(--color-text-muted)">
+        <span className="min-w-0">
+          {keys ? <>All shortcuts: <Kbd>{shortcutLabel(APP_SHORTCUTS.shortcutsHelp, os)}</Kbd></> : 'Change the model later in Settings → Models & keys.'}
+        </span>
+        <Button type="button" size="sm" variant="primary" onClick={close} className="pointer-coarse:min-h-9 phone:min-h-(--phone-control)">
+          Done
+        </Button>
+      </div>
+    </section>
+  )
+}

@@ -15,16 +15,13 @@ import { useEffect, useState } from 'react'
 import { KeyHints } from '@/components/ui/kbd'
 import { usePlatform } from '@/hooks/use-platform'
 import { APP_SHORTCUTS, shortcutLabel } from '@/lib/app-shortcuts'
+import { hasFinePointer } from '@/lib/pointer'
 import { KEY_HINT_VIEWS, useDisplayPrefsStore } from '@/stores/useDisplayPrefsStore'
 import { useUIStore } from '@/stores/useUIStore'
 
-function isTouchScreen(): boolean {
-  return typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches
-}
-
 export function KeyHintsLine() {
   const { os } = usePlatform()
-  const [shown] = useState(() => !isTouchScreen() && useDisplayPrefsStore.getState().keyHintViews < KEY_HINT_VIEWS)
+  const [shown] = useState(() => hasFinePointer() && useDisplayPrefsStore.getState().keyHintViews < KEY_HINT_VIEWS)
   const overlay = useUIStore((s) => s.uiOverlay.kind)
 
   useEffect(() => {

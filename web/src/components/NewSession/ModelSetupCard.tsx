@@ -35,7 +35,7 @@ import { useToastStore } from '@/stores/useToastStore'
 import { cn } from '@/lib/utils'
 import { inlineFailure } from '@/lib/inline-failure'
 import { CHECKING, modelSetupMachine, pendingOf, SETUP_IDLE, setupError, type ModelSetupEvent } from './model-setup-state'
-import { useReadOnlyStepStore } from './read-only-step'
+import { useGettingStartedStore } from './getting-started'
 
 // Opened only to sign in with a subscription.
 const OAuthLoginDialog = lazySurface(
@@ -107,7 +107,7 @@ export function ModelSetupCard({
 
   const announce = (provider: ProviderInfo, model: string | null | undefined) => {
     // Before the refetch that replaces this card: the step follows it.
-    useReadOnlyStepStore.getState().offer()
+    useGettingStartedStore.getState().offer()
     push({
       tone: 'success',
       title: `${shortLabel(provider)} connected`,

@@ -1,6 +1,6 @@
 /**
- * The first-run step after a model connects: an optional model for
- * read-only agents, saved at once, with Skip; gone once one is set.
+ * The first-run card after a model connects: four tips, then an optional
+ * model for read-only agents (saved at once), and Done.
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
@@ -26,21 +26,39 @@ mock.module('@/components/settings/ModelCombobox', () => ({
   ),
 }))
 
-const { ReadOnlyModelStep } = await import('@/components/NewSession/ReadOnlyModelStep')
-const { useReadOnlyStepStore } = await import('@/components/NewSession/read-only-step')
+const { GettingStartedCard } = await import('@/components/NewSession/GettingStartedCard')
+const { useGettingStartedStore } = await import('@/components/NewSession/getting-started')
+
+const realMatchMedia = window.matchMedia
 
 beforeEach(() => {
   saved = []
   settings = { model: 'openai:gpt-5', thinking_level: null, read_only_model: null }
-  useReadOnlyStepStore.setState({ offered: true })
+  useGettingStartedStore.setState({ offered: true })
 })
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  window.matchMedia = realMatchMedia
+})
 
-describe('ReadOnlyModelStep', () => {
-  it('offers a text model for read-only agents, empty meaning the default model, and saves a pick', () => {
-    render(<ReadOnlyModelStep />)
-    const card = screen.getByRole('region', { name: 'Model for read-only agents' })
+describe('GettingStartedCard', () => {
+  it('says what is worth knowing: search, files, commands and plans, with the keys', () => {
+    const { container } = render(<GettingStartedCard />)
+    const card = screen.getByRole('region', { name: "You're set" })
+    for (const title of ['Search anything', 'Point at a file', 'Commands and skills', 'Ask for a plan first']) expect(within(card).getByText(title)).toBeTruthy()
+    expect(container.querySelectorAll('kbd').length).toBeGreaterThanOrEqual(3)
     expect(card.textContent).not.toMatch(/subagent|provider/i)
+  })
+
+  it('names no keys on a touch screen, and points at the + menu instead', () => {
+    window.matchMedia = ((query: string) => ({ matches: !query.includes('fine'), media: query, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia
+    const { container } = render(<GettingStartedCard />)
+    expect(container.querySelectorAll('kbd')).toHaveLength(0)
+    expect(screen.getAllByText(/\+ menu/).length).toBeGreaterThan(0)
+  })
+
+  it('offers a text model for read-only agents, empty meaning the default model, and saves a pick', () => {
+    render(<GettingStartedCard />)
     const picker = screen.getByTestId('Read-only agents model')
     expect(picker.dataset.placeholder).toBe('Same as default model')
     expect(within(picker).queryByText('openai:gpt-image')).toBeNull()
@@ -48,24 +66,17 @@ describe('ReadOnlyModelStep', () => {
     expect(saved).toEqual([{ read_only_model: 'openai:gpt-5-mini' }])
   })
 
-  it('closes on Skip without saving', () => {
-    render(<ReadOnlyModelStep />)
-    fireEvent.click(screen.getByRole('button', { name: 'Skip' }))
-    expect(useReadOnlyStepStore.getState().offered).toBe(false)
+  it('closes on Done, whether or not a model was picked, and saves nothing by itself', () => {
+    render(<GettingStartedCard />)
+    expect(screen.queryByRole('button', { name: 'Skip' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+    expect(useGettingStartedStore.getState().offered).toBe(false)
     expect(saved).toEqual([])
   })
 
-  it('says Done once a model is set, and Done closes it', () => {
-    settings = { ...settings, read_only_model: 'openai:gpt-5-mini' }
-    render(<ReadOnlyModelStep />)
-    expect(screen.queryByRole('button', { name: 'Skip' })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Done' }))
-    expect(useReadOnlyStepStore.getState().offered).toBe(false)
-  })
-
-  it('draws nothing until a model setup offered it', () => {
-    useReadOnlyStepStore.setState({ offered: false })
-    render(<ReadOnlyModelStep />)
-    expect(screen.queryByRole('region', { name: 'Model for read-only agents' })).toBeNull()
+  it('draws nothing until something offered it', () => {
+    useGettingStartedStore.setState({ offered: false })
+    render(<GettingStartedCard />)
+    expect(screen.queryByRole('region', { name: "You're set" })).toBeNull()
   })
 })

@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ProviderInfo } from '@/api/client'
 import { ModelSetupCard } from '@/components/NewSession/ModelSetupCard'
-import { useReadOnlyStepStore } from '@/components/NewSession/read-only-step'
+import { useGettingStartedStore } from '@/components/NewSession/getting-started'
 import { queryKeys } from '@/queries/keys'
 import { useToastStore } from '@/stores/useToastStore'
 
@@ -83,7 +83,7 @@ function renderCard(props: Partial<Parameters<typeof ModelSetupCard>[0]> = {}) {
 
 beforeEach(() => {
   useToastStore.setState({ toasts: [] })
-  useReadOnlyStepStore.setState({ offered: false })
+  useGettingStartedStore.setState({ offered: false })
 })
 
 afterEach(() => {
@@ -136,7 +136,7 @@ describe('ModelSetupCard', () => {
     expect(invalidated).toContainEqual([...queryKeys.agents()])
     expect(invalidated).toContainEqual([...queryKeys.settings.providers()])
     // The next screen offers a model for read-only agents.
-    expect(useReadOnlyStepStore.getState().offered).toBe(true)
+    expect(useGettingStartedStore.getState().offered).toBe(true)
   })
 
   it('keeps a key the provider rejects off the machine and says so', async () => {
@@ -149,7 +149,7 @@ describe('ModelSetupCard', () => {
 
     expect((await screen.findByRole('alert')).textContent).toContain('OpenAI did not accept this key')
     expect(calls.map((c) => c.method)).toEqual(['POST'])
-    expect(useReadOnlyStepStore.getState().offered).toBe(false)
+    expect(useGettingStartedStore.getState().offered).toBe(false)
   })
 
   // A failed check once printed the server's raw reply under the field.
@@ -183,7 +183,7 @@ describe('ModelSetupCard', () => {
     await waitFor(() => expect(useToastStore.getState().toasts).toHaveLength(1))
     expect(calls).toEqual([{ method: 'POST', path: '/settings/default-model', body: { provider: 'openai' } }])
     expect(useToastStore.getState().toasts[0].description).toContain('gpt-6-sol')
-    expect(useReadOnlyStepStore.getState().offered).toBe(true)
+    expect(useGettingStartedStore.getState().offered).toBe(true)
   })
 
   it('asks only for the missing provider when the agent already has a model', () => {

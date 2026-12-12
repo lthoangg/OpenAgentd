@@ -5,7 +5,7 @@
 
 use crate::common;
 
-use appv3_agent::delegation::engine;
+use appv3_agent::delegation::engine::{self, Job};
 use appv3_agent::global_note::{self, GLOBAL_INSTRUCTIONS_KEY};
 use appv3_agent::loader::{self, ProviderFactory};
 use appv3_agent::session::{AgentSession, UserMessage};
@@ -101,8 +101,8 @@ async fn copies_get_one_global_note_each_and_no_file_means_none() {
     assert!(!global_note::ensure(&pool, &lead).await.unwrap(), "said once");
     appv3_db::save_message(&pool, &lead, appv3_db::NewMessage::user("map the code")).await.unwrap();
 
-    let (fork, _) = engine::create_session(&pool, &lead, &workspace, false, true, false).await.unwrap();
-    let (fresh, _) = engine::create_session(&pool, &lead, &workspace, false, false, false).await.unwrap();
+    let (fork, _, _) = engine::create_session(&pool, &lead, &workspace, false, true, Job::Full).await.unwrap();
+    let (fresh, _, _) = engine::create_session(&pool, &lead, &workspace, false, false, Job::Full).await.unwrap();
     for sid in [&lead, &fork, &fresh] {
         assert_eq!(global_notes(&pool, sid).await, [global_note::text("Rule.")], "{sid}");
     }

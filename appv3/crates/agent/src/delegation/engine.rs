@@ -3,9 +3,12 @@
 //! its requests open with its sender's bytes and read the same prompt
 //! cache; only its row's `parent_session_id` (and the link) make it work
 //! for another session. A fork also starts with its sender's conversation.
-//! A read-only agent never forks, runs the model Settings names for
-//! read-only agents (its sender's when unset), and its turns leave out the
-//! tools that change things (`tool_registry::READ_ONLY_WITHHELD`).
+//! Settings can name two lower model layers ([`layer_model`]): agents that
+//! edit or review run the middle one, agents that explore the fast one. An
+//! agent on another model than its sender's never forks, since a fork is
+//! worth it only for the sender's prompt cache. Review and explore agents
+//! never fork, and their turns leave out the tools that change things
+//! (`tool_registry::READ_ONLY_WITHHELD`).
 
 use appv3_db::{self as db, DbPool, SessionMessage};
 use serde_json::{json, Value};
@@ -20,24 +23,22 @@ pub const MAX_REPORT_CHARS: usize = crate::workspace_messages::MAX_REPLY_CHARS;
 pub const FORKED_FROM: &str = "forked_from";
 
 /// Create the row of a new delegated session of `sender` in `workspace` and
-/// open its link: the sender's model and thinking level (for a `read_only`
-/// one, the read-only model when Settings names one), and, when `fork`, a
-/// copy of its conversation. Its handle (`agent#1`) is its title: the task
-/// is its first message, not its name. Returns the row's API id and the
-/// link's handle.
-pub async fn create_session(pool: &DbPool, sender: &str, workspace: &str, reply: bool, fork: bool, read_only: bool) -> anyhow::Result<(String, String)> {
+/// open its link, on the model [`layer_model`] picks for `job`. When `fork`
+/// and that model and thinking level are the sender's, it starts with a copy
+/// of the sender's conversation; on another model it starts fresh. Its
+/// handle (`agent#1`) is its title: the task is its first message, not its
+/// name. Returns the row's API id, the link's handle, and whether it forked.
+pub async fn create_session(pool: &DbPool, sender: &str, workspace: &str, reply: bool, fork: bool, job: Job) -> anyhow::Result<(String, String, bool)> {
     let sender_row = db::get_session(pool, sender).await?;
     let id = uuid::Uuid::now_v7();
     let sid = id.to_string();
     let nonempty = |v: Option<String>| v.filter(|s| !s.is_empty());
-    let mut model = nonempty(sender_row.as_ref().and_then(|r| r.model.clone()));
-    let mut thinking_level = nonempty(sender_row.as_ref().and_then(|r| r.thinking_level.clone()));
-    if read_only {
-        let settings = appv3_core::runtime_settings::agent_settings().unwrap_or_default();
-        let layer = layer_model(&settings, Job::Explore, model, thinking_level);
-        (model, thinking_level) = (layer.model, layer.thinking_level);
-    }
-    let fork = fork && !read_only;
+    let sender_model = nonempty(sender_row.as_ref().and_then(|r| r.model.clone()));
+    let sender_level = nonempty(sender_row.as_ref().and_then(|r| r.thinking_level.clone()));
+    let settings = appv3_core::runtime_settings::agent_settings().unwrap_or_default();
+    let Layer { model, thinking_level, may_fork } = layer_model(&settings, job, sender_model, sender_level);
+    let read_only = job != Job::Full;
+    let fork = fork && !read_only && may_fork;
     db::create_session(
         pool,
         db::NewSession { id: Some(id), parent_session_id: Some(sender.to_string()), workspace: workspace.to_string(), model, thinking_level, read_only, ..Default::default() },
@@ -46,7 +47,7 @@ pub async fn create_session(pool: &DbPool, sender: &str, workspace: &str, reply:
     // The row exists now: a failure below must not leave a half-made session
     // in the sender's list.
     match set_up(pool, sender, sender_row.as_ref(), &sid, workspace, reply, fork).await {
-        Ok(handle) => Ok((sid, handle)),
+        Ok(handle) => Ok((sid, handle, fork)),
         Err(e) => {
             if let Err(cleanup) = db::delete_session_rows(pool, &sid).await {
                 tracing::warn!("delegation_cleanup_failed session_id={} error={}", sid, cleanup);
@@ -57,9 +58,10 @@ pub async fn create_session(pool: &DbPool, sender: &str, workspace: &str, reply:
 }
 
 /// The work a delegated session is started for; it picks the model layer.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Job {
     /// Changes files: every tool, on the middle layer.
+    #[default]
     Full,
     /// Reviews work: read-only tools, on the middle layer.
     Review,

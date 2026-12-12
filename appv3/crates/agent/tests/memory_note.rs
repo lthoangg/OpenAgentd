@@ -4,7 +4,7 @@
 
 use crate::common;
 
-use appv3_agent::delegation::engine;
+use appv3_agent::delegation::engine::{self, Job};
 use appv3_agent::loader::{self, ProviderFactory};
 use appv3_agent::memory_note::{self, MEMORY_NOTE_KEY};
 use appv3_agent::session::{AgentSession, UserMessage};
@@ -129,8 +129,8 @@ async fn copies_get_one_memory_note_each() {
     assert!(!memory_note::ensure(&pool, &lead, &workspace).await.unwrap(), "said once");
     appv3_db::save_message(&pool, &lead, appv3_db::NewMessage::user("map the code")).await.unwrap();
 
-    let (fork, _) = engine::create_session(&pool, &lead, &workspace, false, true, false).await.unwrap();
-    let (fresh, _) = engine::create_session(&pool, &lead, &workspace, false, false, false).await.unwrap();
+    let (fork, _, _) = engine::create_session(&pool, &lead, &workspace, false, true, Job::Full).await.unwrap();
+    let (fresh, _, _) = engine::create_session(&pool, &lead, &workspace, false, false, Job::Full).await.unwrap();
     for sid in [&lead, &fork, &fresh] {
         let notes = memory_notes(&pool, sid).await;
         assert_eq!(notes.len(), 1, "{sid}: {notes:?}");

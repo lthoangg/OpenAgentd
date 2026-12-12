@@ -6,7 +6,7 @@
 use crate::common;
 
 use appv3_agent::date_note::{self, DATE_NOTE_KEY};
-use appv3_agent::delegation::engine;
+use appv3_agent::delegation::engine::{self, Job};
 use appv3_agent::loader::{self, ProviderFactory};
 use appv3_agent::session::{AgentSession, UserMessage};
 use appv3_providers::mock::MockProvider;
@@ -109,8 +109,8 @@ async fn copies_get_one_date_note_each() {
     assert!(!date_note::ensure_on(&pool, &lead, today).await.unwrap(), "said once a day");
     appv3_db::save_message(&pool, &lead, appv3_db::NewMessage::user("map the code")).await.unwrap();
 
-    let (fork, _) = engine::create_session(&pool, &lead, &workspace, false, true, false).await.unwrap();
-    let (fresh, _) = engine::create_session(&pool, &lead, &workspace, false, false, false).await.unwrap();
+    let (fork, _, _) = engine::create_session(&pool, &lead, &workspace, false, true, Job::Full).await.unwrap();
+    let (fresh, _, _) = engine::create_session(&pool, &lead, &workspace, false, false, Job::Full).await.unwrap();
     for sid in [&lead, &fork, &fresh] {
         assert_eq!(date_notes(&pool, sid).await, [date_note::text(today)], "{sid}");
     }

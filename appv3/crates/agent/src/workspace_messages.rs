@@ -21,6 +21,7 @@
 
 use crate::delegation::{
     self,
+    engine::Job,
     state::{AfterTurn, DelegationEvent, Effect, Moved, TurnOutcome},
 };
 use crate::manager;
@@ -194,9 +195,10 @@ pub struct SendRequest {
     /// A new delegated session starts with a copy of the sender's
     /// conversation (`delegation::engine::fork_rows`).
     pub fork: bool,
-    /// A new delegated session is read-only (`delegation::engine`). The
-    /// session a read-only one starts is read-only whatever this says.
-    pub read_only: bool,
+    /// The work a new delegated session is for, which picks its model and
+    /// tools (`delegation::engine::layer_model`). A read-only session starts
+    /// only read-only ones: `Full` from it becomes `Explore`.
+    pub job: Job,
 }
 
 /// Delegated sessions one conversation may have working at once, counted
@@ -227,6 +229,9 @@ pub struct Sent {
     pub created_worktree: Option<CreatedWorktree>,
     /// The sender's name for the session (`explorer#1`).
     pub handle: String,
+    /// A fork was asked for, but the new session runs another model than
+    /// its sender's, so it started with only the message.
+    pub fork_refused: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -365,6 +370,8 @@ pub async fn send(pool: &DbPool, req: SendRequest) -> Result<Sent, String> {
     extra.insert("sent_from".into(), Value::Object(sent_from));
 
     let source_uuid = codec::parse_uuid(&req.source_session_id);
+    // A fork asked for but not made: the new session runs another model.
+    let mut fork_refused = false;
     let (sid, existing) = match req.session_id.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
         Some(raw) => {
             let Some(u) = codec::parse_uuid(raw) else {
@@ -393,15 +400,15 @@ pub async fn send(pool: &DbPool, req: SendRequest) -> Result<Sent, String> {
                     "{working} agents already work in this conversation (at most {MAX_WORKING_DELEGATES}). Wait for their reports, or stop one with team(action='stop')."
                 ));
             }
-            let read_only = req.read_only || source_row.as_ref().is_some_and(|r| r.read_only());
-            let fork = req.fork && !read_only;
-            let (sid, _) = delegation::engine::create_session(pool, &req.source_session_id, &ws, req.reply, fork, read_only).await.map_err(err)?;
+            let job = if req.job == Job::Full && source_row.as_ref().is_some_and(|r| r.read_only()) { Job::Explore } else { req.job };
+            let (sid, _, forked) = delegation::engine::create_session(pool, &req.source_session_id, &ws, req.reply, req.fork, job).await.map_err(err)?;
+            fork_refused = req.fork && !forked && job == Job::Full;
             if let Some(Value::Object(sf)) = extra.get_mut("sent_from") {
                 sf.insert(
                     "start".into(),
-                    json!(if read_only {
+                    json!(if job != Job::Full {
                         "read_only"
-                    } else if fork {
+                    } else if forked {
                         "fork"
                     } else {
                         "copy"
@@ -492,7 +499,7 @@ pub async fn send(pool: &DbPool, req: SendRequest) -> Result<Sent, String> {
         req.reply,
         hops
     );
-    Ok(Sent { target, session_id: sid, delivery, created_worktree, handle: link.handle })
+    Ok(Sent { target, session_id: sid, delivery, created_worktree, handle: link.handle, fork_refused })
 }
 
 // ── list ─────────────────────────────────────────────────────────────────────

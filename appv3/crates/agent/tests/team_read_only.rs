@@ -1,8 +1,11 @@
-//! `team(mode='read_only')`: the agent starts fresh with only its brief, on
-//! the model Settings names for read-only agents (its sender's when unset),
-//! without the tools that change things, and can start only read-only agents
-//! itself. A request that also asks for a fork, or a full agent from a
-//! read-only one, still starts, and the result says what was changed.
+//! `team(mode=...)` and the model layers. `explore` (formerly `read_only`)
+//! and `review` start fresh with only their brief, without the tools that
+//! change things, and can start only read-only agents themselves; `full`
+//! keeps every tool. `full` and `review` run on the edit-and-review model,
+//! `explore` on the explore model, an empty layer on the one above it. An
+//! agent forks only when it runs its sender's model and thinking level. A
+//! request that asks for what cannot be still starts, and the result says
+//! what was changed.
 
 use crate::common;
 
@@ -35,6 +38,18 @@ fn save_read_only_model(model: Option<&str>, level: Option<&str>) {
     a.explore_model = model.map(String::from);
     a.explore_thinking_level = level.map(String::from);
     appv3_core::runtime_settings::save_agent_settings(&a).unwrap();
+}
+
+fn save_agent_model(model: Option<&str>, level: Option<&str>) {
+    let mut a = appv3_core::runtime_settings::agent_settings().unwrap();
+    a.agent_model = model.map(String::from);
+    a.agent_thinking_level = level.map(String::from);
+    appv3_core::runtime_settings::save_agent_settings(&a).unwrap();
+}
+
+async fn model_of(pool: &appv3_db::DbPool, sid: &str) -> (bool, Option<String>, Option<String>) {
+    let row = appv3_db::get_session(pool, sid).await.unwrap().unwrap();
+    (row.read_only(), row.model, row.thinking_level)
 }
 
 async fn forked_rows(pool: &appv3_db::DbPool, sid: &str) -> usize {
@@ -107,4 +122,51 @@ async fn a_read_only_request_corrects_a_fork_and_a_full_agent_from_a_read_only_o
     assert!(out.contains(" started in ") && out.contains("It started read-only"), "{out}");
     let grandchild = appv3_db::delegations_from(&lead.pool, &child).await.unwrap().remove(0).session_id;
     assert!(appv3_db::get_session(&lead.pool, &grandchild).await.unwrap().unwrap().read_only());
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn each_mode_runs_its_layer_and_a_full_agent_on_another_model_starts_fresh() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    common::setup_roots_on(root, "mock:lead");
+    save_agent_model(Some("mock:mid"), Some("medium"));
+    save_read_only_model(Some("mock:small"), None);
+    let lead_mock = Arc::new(MockProvider::new(vec![]));
+    let copy_mock = Arc::new(MockProvider::new(vec![]));
+    let row = appv3_db::NewSession { model: Some("mock:lead".into()), thinking_level: Some("high".into()), ..Default::default() };
+    let lead = start_lead_in(root, root.join("project"), common::CopyRouter::factory(lead_mock.clone(), copy_mock.clone()), row).await;
+    appv3_db::save_message(&lead.pool, &lead.sid, appv3_db::NewMessage::user("Fix parse")).await.unwrap();
+
+    // full, a fork by default in this checkout: another model, so fresh.
+    let out = lead.team(json!({"message": "Fix parse in src/lib.rs"})).await;
+    assert!(out.starts_with("agent#1 started") && out.contains("started fresh"), "{out}");
+    let full = lead.delegate_sid("agent#1").await;
+    assert_eq!(model_of(&lead.pool, &full).await, (false, Some("mock:mid".into()), Some("medium".into())));
+    assert_eq!(forked_rows(&lead.pool, &full).await, 0, "no fork across a model change");
+
+    let out = lead.team(json!({"message": "Review the diff", "mode": "review"})).await;
+    assert!(out.starts_with("agent#2 started") && !out.contains("started fresh"), "{out}");
+    assert_eq!(model_of(&lead.pool, &lead.delegate_sid("agent#2").await).await, (true, Some("mock:mid".into()), Some("medium".into())));
+
+    let out = lead.team(json!({"message": "Where is parse?", "mode": "explore"})).await;
+    assert!(out.starts_with("agent#3 started"), "{out}");
+    assert_eq!(model_of(&lead.pool, &lead.delegate_sid("agent#3").await).await, (true, Some("mock:small".into()), None));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_full_agent_on_its_senders_model_still_forks() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    common::setup_roots_on(root, "mock:lead");
+    save_agent_model(Some("mock:lead"), Some("high"));
+    let lead_mock = Arc::new(MockProvider::new(vec![]));
+    let copy_mock = Arc::new(MockProvider::new(vec![]));
+    let row = appv3_db::NewSession { model: Some("mock:lead".into()), thinking_level: Some("high".into()), ..Default::default() };
+    let lead = start_lead_in(root, root.join("project"), common::CopyRouter::factory(lead_mock.clone(), copy_mock.clone()), row).await;
+    appv3_db::save_message(&lead.pool, &lead.sid, appv3_db::NewMessage::user("Fix parse")).await.unwrap();
+
+    let out = lead.team(json!({"message": "Fix parse"})).await;
+    assert!(out.starts_with("agent#1 started") && !out.contains("started fresh"), "{out}");
+    let child = lead.delegate_sid("agent#1").await;
+    assert!(forked_rows(&lead.pool, &child).await > 0, "same model and level: a fork");
 }

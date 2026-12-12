@@ -280,7 +280,8 @@ async fn fetch_catalog() -> Option<Value> {
         }
         let mut req = shared_client()
             .get(MODELS_URL)
-            .query(&[("client_version", "1.0.0")])
+            // The backend lists a model only to a client at least its minimal_client_version; "1.0.0" hid gpt-6.3-astra, so ask as a client newer than any model.
+            .query(&[("client_version", "999.0.0")])
             .header("Authorization", format!("Bearer {}", auth.access_token))
             .header("Content-Type", "application/json")
             .header("User-Agent", user_agent())

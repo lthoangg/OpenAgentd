@@ -45,7 +45,11 @@ export function useCloudDevicesQuery(enabled: boolean) {
   return useQuery({ queryKey: queryKeys.cloud.devices(), queryFn: getCloudDevices, enabled, staleTime: 0 })
 }
 
-/** Requests to join, for a signer. Polled every 30 s while enabled. */
+/**
+ * Requests to join, for a signer. Polled every 30 s while enabled and the
+ * window is visible (the client does not run a timer for a hidden page), and
+ * read again at once when it is shown.
+ */
 export function useCloudPendingQuery(enabled: boolean) {
   return useQuery({
     queryKey: queryKeys.cloud.pending(),

@@ -211,7 +211,7 @@ export function ServersScreen({ active, onOpenSessions }: {
             controlRef={panel}
             onScanQr={scan}
           />
-          <AccountSection active={active} devices={devices} onOpen={() => move({ type: 'open' })} />
+          <AccountSection active={active && !accountSheetOpen(flow)} devices={devices} onOpen={() => move({ type: 'open' })} />
           {connected && isPhoneCloudShell() && <ConnectionDiagnosticsRow />}
         </div>
       </PullToRefresh>

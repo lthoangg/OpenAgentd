@@ -101,7 +101,7 @@ export function AccountSection({
   devices,
   onOpen,
 }: {
-  /** The screen is up: an approver's requests refresh only then. */
+  /** The list is on screen (not covered by the Account sheet, which refreshes the requests itself): an approver's requests refresh only then. */
   active: boolean
   /** The account's devices, once loaded (for the line under "Account"). */
   devices: DeviceRow[] | undefined

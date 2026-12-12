@@ -38,8 +38,10 @@ import { queryKeys } from './keys'
 
 /** How often the status refetches while something waits on the user. */
 export const PHONE_CLOUD_POLL_MS = 2000
-/** How often pending approvals refetch while the Account screen shows a signer. */
+/** How often pending approvals refetch while the Account sheet is open on a signer: the person is waiting on a new device. */
 export const PHONE_CLOUD_PENDING_POLL_MS = 5000
+/** How often they refetch while only the Computers list shows them. */
+export const PHONE_CLOUD_PENDING_IDLE_POLL_MS = 30_000
 
 /**
  * Poll only while a sign-in, a join or the recovery step is under way;
@@ -124,13 +126,19 @@ export function usePhoneCloudDevices(enabled: boolean) {
   }, queryClient)
 }
 
-export function usePhoneCloudPending(enabled: boolean) {
+/**
+ * Requests to join, for a signer. `waiting`: the Account sheet is open, so
+ * the person is waiting on a device and the list refreshes fast; otherwise
+ * slowly. The timer stands still while the app is hidden, and the list is
+ * read again at once when it comes back (the client's defaults).
+ */
+export function usePhoneCloudPending(enabled: boolean, waiting = false) {
   return useQuery({
     queryKey: queryKeys.phoneCloud.pending(),
     queryFn: getPhoneCloudPending,
     enabled: enabled && isPhoneCloudShell(),
     staleTime: 0,
-    refetchInterval: PHONE_CLOUD_PENDING_POLL_MS,
+    refetchInterval: waiting ? PHONE_CLOUD_PENDING_POLL_MS : PHONE_CLOUD_PENDING_IDLE_POLL_MS,
   }, queryClient)
 }
 

@@ -319,9 +319,10 @@ describe('the account’s computers, in the one list', () => {
 
   it('refreshes the computers every 30 s while the screen is up', async () => {
     const realSetInterval = window.setInterval
-    let tick: (() => void) | null = null
+    // The pending requests' own timer runs at the same interval: run every one.
+    const ticks: Array<() => void> = []
     window.setInterval = ((fn: () => void, ms: number) => {
-      if (ms === ACCOUNT_COMPUTERS_REFRESH_MS) tick = fn
+      if (ms === ACCOUNT_COMPUTERS_REFRESH_MS) ticks.push(fn)
       return 1
     }) as unknown as typeof window.setInterval
     try {
@@ -329,8 +330,8 @@ describe('the account’s computers, in the one list', () => {
       render(<ServersScreen active onOpenSessions={() => {}} />)
       await screen.findByText('macOS · 3F9A 21C4')
       const before = ran('cloud_devices').length
-      expect(tick).not.toBeNull()
-      await act(async () => { tick?.() })
+      expect(ticks.length).toBeGreaterThan(0)
+      await act(async () => { ticks.forEach((tick) => tick()) })
       await waitFor(() => expect(ran('cloud_devices').length).toBe(before + 1))
     } finally {
       window.setInterval = realSetInterval

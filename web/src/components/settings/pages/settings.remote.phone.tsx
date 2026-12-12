@@ -105,7 +105,7 @@ function DevicesSection({ signer, recovered = false, onAdd, onSignOut, busy }: {
 
 /** Requests from new devices, for a phone that approves. */
 function PendingSection({ onReview }: { onReview: (row: PendingRow) => void }) {
-  const pendingQ = usePhoneCloudPending(true)
+  const pendingQ = usePhoneCloudPending(true, true)
   const rows = pendingQ.data ?? []
   if (rows.length === 0) return null
   return (

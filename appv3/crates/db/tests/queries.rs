@@ -418,6 +418,25 @@ async fn released_queued_messages_move_to_the_tail() {
 }
 
 #[tokio::test]
+async fn queued_attachments_follow_their_owner_in_order_or_roll_back_together() {
+    let (_dir, pool) = fresh().await;
+    let s = create_session(&pool, NewSession { workspace: "/tmp/ws".into(), ..Default::default() }).await.unwrap();
+    let a = save_queued_user_message(&pool, &s.id, "a", None).await.unwrap();
+    let b = save_queued_user_message(&pool, &s.id, "b", None).await.unwrap();
+    for (name, owner) in [("b1", b.id.clone()), ("a1", api_uuid(&a.id)), ("other", "unrelated".into()), ("a2", a.id.clone())] {
+        let mut note = NewMessage::user(name);
+        note.extra = Some(serde_json::Map::from_iter([("attachment_for_message_id".into(), owner.into())]));
+        save_message(&pool, &s.id, note).await.unwrap();
+    }
+    sqlx::query("CREATE TRIGGER fail_attachment BEFORE UPDATE ON session_messages WHEN OLD.content = 'b1' BEGIN SELECT RAISE(ABORT, 'fail'); END").execute(&pool).await.unwrap();
+    assert!(release_queued_user_messages(&pool, &s.id, None).await.is_err());
+    assert_eq!(list_queued_messages(&pool, &s.id).await.unwrap().len(), 2);
+    sqlx::query("DROP TRIGGER fail_attachment").execute(&pool).await.unwrap();
+    let rows = release_queued_user_messages(&pool, &s.id, None).await.unwrap();
+    assert_eq!(rows.iter().map(|r| r.content.as_deref().unwrap()).collect::<Vec<_>>(), ["a", "a1", "a2", "b", "b1"]);
+}
+
+#[tokio::test]
 async fn fresh_db_is_stamped_at_alembic_head() {
     let (_d, pool) = fresh().await;
     let v: String = sqlx::query_scalar("SELECT version_num FROM alembic_version").fetch_one(&pool).await.unwrap();

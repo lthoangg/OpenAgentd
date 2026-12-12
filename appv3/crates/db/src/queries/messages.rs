@@ -647,12 +647,12 @@ async fn release_queued(pool: &DbPool, session_id: &str, snapshot: Option<&str>,
 }
 
 /// `(owner message id, attachment row id)` for every attachment row of the
-/// session, in transcript order. One read for a whole release: asking per
-/// queued row parsed the `extra` of every row of the session each time.
+/// session, in transcript order. Both mention context and skill notes are
+/// user messages. Exclude tool results before SQLite parses their large JSON.
 async fn attachment_owners(conn: &mut sqlx::SqliteConnection, sid: &str) -> Result<Vec<(String, String)>> {
     let rows: Vec<(String, String)> = sqlx::query_as(
         "SELECT json_extract(extra, '$.attachment_for_message_id') AS owner, id FROM session_messages \
-         WHERE session_id = ? AND typeof(owner) = 'text' ORDER BY seq ASC, id ASC",
+         WHERE session_id = ? AND role = 'user' AND typeof(owner) = 'text' ORDER BY seq ASC, id ASC",
     )
     .bind(sid)
     .fetch_all(&mut *conn)

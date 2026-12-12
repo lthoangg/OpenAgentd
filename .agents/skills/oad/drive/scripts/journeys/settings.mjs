@@ -88,7 +88,27 @@ export default async function settings({ page, expect, step, open, phone, api })
     if (phone) await dialog.getByRole("button", { name: "Back to Settings" }).click()
   })
 
+  const { providers } = await api("GET", "/settings/providers")
+  const yours = providers.filter((p) => p.is_configured || p.is_saved)
+  const hidden = yours[0]
+  try {
+    await step("a provider hidden from pickers moves after the connected ones still shown", async () => {
+      expect(yours.length).toBeGreaterThan(1)
+      await api("PUT", `/settings/providers/${hidden.id}/disconnect`, { disconnected: true })
+      await page.reload()
+      await openSettings()
+      await pageRow("Models & keys").click()
+      const rows = dialog.getByRole("region", { name: /^Connected \d+$/ }).locator("[data-provider]")
+      await expect(rows.last()).toContainText("Hidden from pickers", { timeout: 15_000 })
+      await expect(rows.first()).not.toContainText("Hidden from pickers")
+      await shot("models-hidden")
+    })
+  } finally {
+    if (hidden) await api("PUT", `/settings/providers/${hidden.id}/disconnect`, { disconnected: false })
+  }
+
   await step("Add a provider shows a few, then Show more lists the rest", async () => {
+    if (phone) await dialog.getByRole("button", { name: "Back to Settings" }).click()
     await pageRow("Models & keys").click()
     const add = dialog.getByRole("region", { name: /^Add a provider \d+$/ })
     const more = add.getByRole("button", { name: /^Show \d+ more$/ })

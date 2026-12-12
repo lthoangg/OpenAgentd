@@ -22,7 +22,7 @@ import { DefaultModelCard } from '@/components/settings/DefaultModelCard'
 
 /**
  * Yours (signed in, a key saved, or found on its own) or one to add. A hidden
- * one stays with its group, chip and all, so hiding it does not move its row.
+ * one stays in its group, chip and all, after the ones shown in pickers.
  * A saved one that does not answer is still yours ("Unreachable").
  */
 function isYours(p: ProviderInfo): boolean {
@@ -59,7 +59,10 @@ export function ModelsSettingsPage() {
     void eagerlyWarmProviderModels(providersQ.data.providers, queryClient)
   }, [providersQ.data, queryClient])
 
-  const connected = useMemo(() => providers.filter(isYours), [providers])
+  const connected = useMemo(() => {
+    const yours = providers.filter(isYours)
+    return [...yours.filter((p) => !p.is_disconnected), ...yours.filter((p) => p.is_disconnected)]
+  }, [providers])
   const toAdd = useMemo(() => providers.filter((p) => !isYours(p)), [providers])
   const filtering = query.trim() !== ''
   const matching = useMemo(() => toAdd.filter((p) => matchesQuery(p, query)), [toAdd, query])

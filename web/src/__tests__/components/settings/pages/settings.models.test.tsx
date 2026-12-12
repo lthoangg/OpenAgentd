@@ -587,20 +587,20 @@ describe('ModelsSettingsPage', () => {
     function useMixedProviders() {
       server.use(
         providersHandler([
-          provider('Alpha'),
           provider('Bravo', { is_disconnected: true }),
+          provider('Alpha'),
           provider('Charlie', { is_disconnected: true }),
           provider('Delta', { is_configured: false, is_saved: false, is_reachable: null }),
+          provider('Echo'),
         ]),
       )
     }
 
-    it('keeps a hidden one with the connected ones, saying so', async () => {
+    it('lists hidden ones after the shown connected ones, saying so', async () => {
       useMixedProviders()
       renderPage()
-      const connected = await screen.findByRole('region', { name: 'Connected 3' })
-      // Hiding a provider does not make its row jump away: it stays in its place, with its chip.
-      expect(Array.from(connected.querySelectorAll('[data-provider]')).map((row) => row.getAttribute('data-provider'))).toEqual(['Alpha', 'Bravo', 'Charlie'])
+      const connected = await screen.findByRole('region', { name: 'Connected 4' })
+      expect(Array.from(connected.querySelectorAll('[data-provider]')).map((row) => row.getAttribute('data-provider'))).toEqual(['Alpha', 'Echo', 'Bravo', 'Charlie'])
       expect(within(connected).getAllByText('Hidden from pickers')).toHaveLength(2)
       expect(screen.getByRole('region', { name: 'Add a provider 1' })).toBeTruthy()
       expect(screen.queryByText('1 connected')).toBeNull()

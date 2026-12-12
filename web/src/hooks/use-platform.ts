@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { getClientPlatform, type OS } from '@/utils/client-platform'
 
 /**
  * Runtime platform detection.
@@ -17,17 +18,13 @@ import { useSyncExternalStore } from 'react'
  * `isMacOverlay` resolves to false and the 70px space is reclaimed.
  */
 
-export type OS = 'macos' | 'windows' | 'linux' | 'ios' | 'android' | 'unknown'
+export type { OS } from '@/utils/client-platform'
 
 export interface PlatformInfo {
   isTauri: boolean
   os: OS
   isMacOverlay: boolean
   isFullscreen: boolean
-}
-
-interface UAClientHints {
-  platform?: string
 }
 
 let isFullscreenState = typeof document !== 'undefined' ? Boolean(document.fullscreenElement) : false
@@ -78,50 +75,10 @@ if (typeof window !== 'undefined') {
   }
 }
 
-function detectOS(): OS {
-  if (typeof navigator === 'undefined') return 'unknown'
-
-  const legacy = navigator.platform || ''
-  const ua = navigator.userAgent || ''
-  const maxTouch = navigator.maxTouchPoints ?? 0
-
-  // iOS first — iPhone/iPod are unambiguous, but iPadOS 13+ masquerades as
-  // desktop Safari and reports ``navigator.platform === "MacIntel"``. The
-  // reliable tell-tale is a touch-capable "Mac": real Macs report
-  // ``maxTouchPoints === 0``, iPads report > 1. Checking this *before* the
-  // ``/Mac/`` branch is what keeps the soft-keyboard inset working in the
-  // iOS WKWebView shell (otherwise it's misdetected as macOS and the
-  // composer never lifts above the keyboard).
-  if (/iPhone|iPad|iPod/i.test(legacy) || /iPhone|iPad|iPod/i.test(ua)) return 'ios'
-  if (/Mac/i.test(legacy) && maxTouch > 1) return 'ios'
-  if (/Mac/i.test(legacy)) return 'macos'
-  if (/Win/i.test(legacy)) return 'windows'
-  if (/Linux/i.test(legacy)) {
-    // Android UAs include "Linux" — disambiguate before claiming Linux desktop.
-    return /Android/i.test(ua) ? 'android' : 'linux'
-  }
-  if (/Android/i.test(ua)) return 'android'
-
-  const uaData = (navigator as unknown as { userAgentData?: UAClientHints }).userAgentData
-  const uaPlatform = uaData?.platform?.toLowerCase() ?? ''
-  if (uaPlatform === 'macos') return 'macos'
-  if (uaPlatform === 'windows') return 'windows'
-  if (uaPlatform === 'linux') return 'linux'
-  if (uaPlatform === 'android') return 'android'
-  if (uaPlatform === 'ios') return 'ios'
-
-  return 'unknown'
-}
-
-function detectTauri(): boolean {
-  return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window
-}
-
 // Recomputed per call so tests can patch navigator / window between
 // cases without busting the module cache. Cost is negligible.
 function compute(fsState = isFullscreenState): PlatformInfo {
-  const os = detectOS()
-  const isTauri = detectTauri()
+  const { os, isTauri } = getClientPlatform()
   const isFullscreen = fsState
   return {
     isTauri,

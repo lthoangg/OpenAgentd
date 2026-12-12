@@ -62,51 +62,82 @@ fn yields_to_owner(error: &StartError) -> bool {
     }
 }
 
-pub async fn run(app: AppHandle) {
-    let mut budget = RestartBudget::default();
-    let mut tick = tokio::time::interval(POLL_INTERVAL);
-    loop {
-        tick.tick().await;
-        let Some((status, observed)) = take_exited_sidecar(&app).await else {
-            continue;
-        };
-        log::error!("bundled backend exited unexpectedly: {status}");
-        update_tray_status(&app, "Status: Restarting…");
-        let mut settled = false;
-        while let Some(delay) = budget.next_delay(Instant::now()) {
-            tokio::time::sleep(delay).await;
-            if app.state::<AppState>().quitting.load(Ordering::SeqCst) {
-                return;
+trait Watcher {
+    async fn next_crash(&mut self) -> (std::process::ExitStatus, u64);
+    async fn quitting_after(&self, delay: Duration) -> bool;
+    async fn restart(&mut self, observed: u64) -> Result<(), StartError>;
+    fn failed(&self, status: std::process::ExitStatus);
+}
+
+struct AppWatcher {
+    app: AppHandle,
+    tick: tokio::time::Interval,
+}
+
+impl Watcher for AppWatcher {
+    async fn next_crash(&mut self) -> (std::process::ExitStatus, u64) {
+        loop {
+            self.tick.tick().await;
+            if let Some((status, observed)) = take_exited_sidecar(&self.app).await {
+                log::error!("bundled backend exited unexpectedly: {status}");
+                update_tray_status(&self.app, "Status: Restarting…");
+                return (status, observed);
             }
-            match crate::commands::start_bundled(&app, AttemptCause::Recovery { observed }).await {
-                Ok(ready) => {
-                    log::info!("bundled backend restarted on port {}", ready.port);
-                    notify_bundled_windows(&app, ready);
-                    settled = true;
-                    break;
-                }
+        }
+    }
+
+    async fn quitting_after(&self, delay: Duration) -> bool {
+        tokio::time::sleep(delay).await;
+        self.app.state::<AppState>().quitting.load(Ordering::SeqCst)
+    }
+
+    async fn restart(&mut self, observed: u64) -> Result<(), StartError> {
+        let ready = crate::commands::start_bundled(&self.app, AttemptCause::Recovery { observed }).await?;
+        log::info!("bundled backend restarted on port {}", ready.port);
+        notify_bundled_windows(&self.app, ready);
+        Ok(())
+    }
+
+    fn failed(&self, status: std::process::ExitStatus) {
+        let state = self.app.state::<AppState>();
+        state.backend_failed.store(true, Ordering::SeqCst);
+        update_tray_status(&self.app, crate::menu::TRAY_STATUS_FAILED);
+        let external = state.window_backend_base_urls.lock().unwrap().clone();
+        self.app.emit_filter(
+            "backend-error",
+            BackendError {
+                message: format!("The local backend stopped unexpectedly ({status})."),
+            },
+            |target| !target_label(target).is_some_and(|l| external.contains_key(l)),
+        )
+        .ok();
+    }
+}
+
+pub async fn run(app: AppHandle) {
+    watch(&mut AppWatcher { app, tick: tokio::time::interval(POLL_INTERVAL) }).await;
+}
+
+async fn watch(watcher: &mut impl Watcher) {
+    let mut budget = RestartBudget::default();
+    'watch: loop {
+        let (status, observed) = watcher.next_crash().await;
+        while let Some(delay) = budget.next_delay(Instant::now()) {
+            if watcher.quitting_after(delay).await {
+                // Update teardown also sets the quit guard. Abandon this
+                // recovery, but keep watching if the install fails.
+                continue 'watch;
+            }
+            match watcher.restart(observed).await {
+                Ok(()) => continue 'watch,
                 Err(e) if yields_to_owner(&e) => {
                     log::info!("bundled backend restart abandoned: {e}");
-                    settled = true;
-                    break;
+                    continue 'watch;
                 }
                 Err(e) => log::warn!("bundled backend restart failed: {e}"),
             }
         }
-        if !settled {
-            let state = app.state::<AppState>();
-            state.backend_failed.store(true, Ordering::SeqCst);
-            update_tray_status(&app, crate::menu::TRAY_STATUS_FAILED);
-            let external = state.window_backend_base_urls.lock().unwrap().clone();
-            app.emit_filter(
-                "backend-error",
-                BackendError {
-                    message: format!("The local backend stopped unexpectedly ({status})."),
-                },
-                |target| !target_label(target).is_some_and(|l| external.contains_key(l)),
-            )
-            .ok();
-        }
+        watcher.failed(status);
     }
 }
 
@@ -164,6 +195,48 @@ pub(crate) fn notify_bundled_windows(app: &AppHandle, ready: BackendReady) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn failed_update_during_backoff_does_not_disable_the_next_recovery() {
+        #[derive(Default)]
+        struct Update {
+            crashes: u64,
+            restarted: Vec<u64>,
+        }
+
+        impl Watcher for Update {
+            async fn next_crash(&mut self) -> (std::process::ExitStatus, u64) {
+                if self.crashes == 2 {
+                    std::future::pending::<()>().await;
+                }
+                self.crashes += 1;
+                (std::process::ExitStatus::default(), self.crashes)
+            }
+
+            async fn quitting_after(&self, _: Duration) -> bool {
+                // Teardown interrupts the first recovery. Installation fails,
+                // so the updater clears the guard and starts another child.
+                self.crashes == 1
+            }
+
+            async fn restart(&mut self, observed: u64) -> Result<(), StartError> {
+                self.restarted.push(observed);
+                Ok(())
+            }
+
+            fn failed(&self, _: std::process::ExitStatus) {
+                panic!("teardown must not report a crash");
+            }
+        }
+
+        let mut update = Update::default();
+        tokio::select! {
+            biased;
+            () = watch(&mut update) => panic!("update teardown stopped the watcher"),
+            () = std::future::ready(()) => {}
+        }
+        assert_eq!(update.restarted, [2]);
+    }
 
     #[test]
     fn restarts_back_off_then_stop() {

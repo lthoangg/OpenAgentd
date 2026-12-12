@@ -1,4 +1,4 @@
-// size-ceiling: 1128 — split the request handler from connection start and stop
+// size-ceiling: 1133 — split the request handler from connection start and stop
 //! OpenAgentd Cloud accounts on a host (the desktop sidecar or a CLI
 //! server): sign-in, the presence socket, relay sessions into this server,
 //! and links out to the account's other computers ([`controller`]).
@@ -505,7 +505,15 @@ pub async fn confirm_recovery(first: &str, second: &str) -> Result<Status, Recov
         *host().genesis.lock().expect("cloud genesis") = Some(g);
         return Err(RecoveryError::Mismatch { first: a, second: b });
     }
-    match openagentd_cloud::flows::genesis(&mut g.member, &g.session, g.draft).await {
+    let created = openagentd_cloud::flows::genesis(&mut g.member, &g.session, g.draft).await;
+    // A cancel that came during the request wins: the person has left this
+    // sign-in, so the result is dropped. An account the request did create
+    // can still be recovered with the recovery code they were shown.
+    if !matches!(status(), Status::Recovery { .. }) {
+        tracing::info!("cloud_genesis_cancelled");
+        return Err(RecoveryError::NotAsked);
+    }
+    match created {
         Ok(r) => {
             tracing::info!("cloud_genesis");
             finish_join(Ok(engine::Outcome::Joined(engine::identity_of(&g.member, &r))));

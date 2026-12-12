@@ -91,6 +91,9 @@ pub struct Inner {
     pub relay_token_delay: Option<std::time::Duration>,
     /// Holds an offer until the test releases it: (seen, release).
     pub offer_barrier: Option<(Arc<tokio::sync::Notify>, Arc<tokio::sync::Notify>)>,
+    /// Holds the account creation (genesis) until the test releases it:
+    /// (seen, release).
+    pub genesis_barrier: Option<(Arc<tokio::sync::Notify>, Arc<tokio::sync::Notify>)>,
     /// Holds a device-code poll this long while the code is pending, so an
     /// approval answers it at once instead of a poll interval later.
     pub pending_hold: Option<std::time::Duration>,
@@ -311,6 +314,11 @@ pub(crate) fn problem(a: &Account) -> Option<Response> {
 }
 
 async fn genesis(State(f): State<Fake>, headers: HeaderMap, Json(body): Json<Value>) -> Response {
+    let barrier = f.0.lock().unwrap().genesis_barrier.clone();
+    if let Some((seen, release)) = barrier {
+        seen.notify_one();
+        release.notified().await;
+    }
     let mut s = f.0.lock().unwrap();
     let (account, device) = match session_of(&s, &headers) {
         Ok(v) => v,

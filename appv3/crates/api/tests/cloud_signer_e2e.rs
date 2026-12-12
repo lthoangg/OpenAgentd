@@ -224,3 +224,36 @@ async fn a_computer_creates_the_account_and_approves_the_others() {
     assert_eq!(devices.as_array().unwrap().len(), 2);
     phone.cloud.leave().await.ok();
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn cancelling_while_the_account_is_created_leaves_this_computer_signed_out() {
+    let Server { temp: _temp, fake, app, .. } = cloud_host::start().await;
+    let account = fake.new_account();
+    let (seen, release) = (std::sync::Arc::new(tokio::sync::Notify::new()), std::sync::Arc::new(tokio::sync::Notify::new()));
+    fake.0.lock().unwrap().genesis_barrier = Some((seen.clone(), release.clone()));
+
+    let (s, _) = local(&app, "POST", "/api/cloud/login", Some(json!({ "server": true, "client": true }))).await;
+    assert_eq!(s, StatusCode::OK);
+    let v = wait_for(&app, "the user code", |v| v["state"] == "signing_in").await;
+    fake.approve(v["user_code"].as_str().unwrap(), &account);
+    let v = wait_for(&app, "the recovery step", |v| v["state"] == "recovery").await;
+    let code = v["code"].as_str().unwrap().to_string();
+    let check: Vec<usize> = v["check"].as_array().unwrap().iter().map(|n| n.as_u64().unwrap() as usize).collect();
+    let group = |n: usize| recovery::group(&code, n).unwrap().to_string();
+
+    let typed = tokio::spawn({
+        let app = app.clone();
+        let body = json!({ "first": group(check[0]), "second": group(check[1]) });
+        async move { local(&app, "POST", "/api/cloud/recovery", Some(body)).await }
+    });
+    seen.notified().await;
+    let (s, v) = local(&app, "POST", "/api/cloud/login/cancel", None).await;
+    assert_eq!((s, v["state"].as_str()), (StatusCode::OK, Some("guest")), "{v}");
+    release.notify_one();
+
+    let (s, _) = typed.await.unwrap();
+    assert_eq!(s, StatusCode::CONFLICT, "the cancelled step is not completed");
+    let (_, v) = local(&app, "GET", "/api/cloud/status", None).await;
+    assert_eq!(v["state"], "guest", "a cancel is final: {v}");
+    assert!(!appv3_api::cloud::identity_store().path().exists(), "no identity is kept");
+}

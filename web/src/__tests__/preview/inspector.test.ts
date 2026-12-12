@@ -96,6 +96,11 @@ describe('preview inspector', () => {
     expect(received.some((m) => m.type === 'leaving')).toBe(true)
   })
 
+  it('stops the page from rubber-banding past its edges, at zero specificity', () => {
+    const css = Array.from(frame.document.documentElement.querySelectorAll('style')).map((s) => s.textContent).join('')
+    expect(css).toContain(':where(html,body){overscroll-behavior:none}')
+  })
+
   it('shows a pin the dock asks for by scrolling its element into view', () => {
     const cta = frame.document.querySelector('button.cta') as HTMLElement
     let scrolled = 0

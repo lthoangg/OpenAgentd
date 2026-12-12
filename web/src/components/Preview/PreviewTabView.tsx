@@ -724,7 +724,7 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
   const phoneTool = phone ? PHONE_TOOL_CLASS : undefined
 
   return (
-    <div ref={rootRef} className="flex h-full min-h-0 flex-col">
+    <div ref={rootRef} className="flex h-full min-h-0 flex-col overflow-clip">
       {/* A phone's bar is last on screen (order-last); the line sits just above it. */}
       {phone && commentingLine}
       {/* 40px (44px on touch): the address field is 32px (36px on touch), taller than the 28px tool buttons. */}
@@ -881,12 +881,15 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
           )}
         </div>
       )}
-      <div ref={stageRef} className="relative min-h-0 flex-1 overflow-hidden bg-(--bg-sidebar)">
-        <div className={cn('flex h-full w-full overflow-hidden', size ? 'flex-col items-center justify-start p-2' : 'justify-center')}>
+      {/* overflow-clip, not hidden: the page's scrollIntoView and a focus
+          inside the frame cannot scroll these boxes, so the frame never
+          drifts off the screen. */}
+      <div ref={stageRef} className="relative min-h-0 flex-1 overflow-clip bg-(--bg-sidebar)">
+        <div className={cn('flex h-full w-full overflow-clip', size ? 'flex-col items-center justify-start p-2' : 'justify-center')}>
           <div
             ref={frameBoxRef}
             // White, a browser's default page, behind pages that set no background.
-            className={cn('relative shrink-0 overflow-hidden bg-white', size ? 'rounded-control border border-(--color-border-subtle) shadow-sm' : 'h-full w-full')}
+            className={cn('relative shrink-0 overflow-clip bg-white', size ? 'rounded-control border border-(--color-border-subtle) shadow-sm' : 'h-full w-full')}
             style={size ? { width: size.width * scale, height: size.height * scale } : undefined}
           >
             {src && (

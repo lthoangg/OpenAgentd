@@ -33,6 +33,15 @@
   var doc = document;
   var originalFetch = typeof w.fetch === 'function' ? w.fetch.bind(w) : null;
 
+  // The page does not rubber-band past its edges inside the dock. `:where`
+  // keeps the specificity at zero, so a page that sets its own
+  // `overscroll-behavior` wins.
+  if (doc.documentElement) {
+    var edgeLock = doc.createElement('style');
+    edgeLock.textContent = ':where(html,body){overscroll-behavior:none}';
+    doc.documentElement.appendChild(edgeLock);
+  }
+
   function post(msg) {
     msg.ns = NS;
     msg.v = VERSION;

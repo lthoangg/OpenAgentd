@@ -79,6 +79,10 @@ exact, `multipart: [{ name, value } | { name, filename, contentType, base64 }]`
 sends a form with files, and `ctx.files.read/write(path, …, { encoding: "base64" })`
 moves bytes without decoding them in the plugin.
 
+A tool's `ctx.signal` aborts when the user stops the session. Pass it to
+`fetch`, `sleep` and `subprocess.run` (`{ signal: ctx.signal }`) to end a request,
+a wait or a program (with its children) at once; each then throws an `AbortError`.
+
 ### Code: tools, hooks, a provider
 
 ```ts

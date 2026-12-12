@@ -683,6 +683,131 @@ async fn children_of_a_bundle_do_not_inherit_server_variables() {
     assert_eq!(out, json!("production"));
 }
 
+const STOPPABLE: &str = r#"
+import { defineTool, subprocess, sleep, fetch } from "openagentd";
+let outcome = "none";
+export default {
+  tools: [
+    defineTool({
+      name: "build",
+      description: "Run a long program.",
+      input: { type: "object", properties: { script: { type: "string", description: "Shell script" } } },
+      async run(a: any, ctx: any) {
+        try {
+          const r = await subprocess.run("sh", ["-c", a.script], { signal: ctx.signal });
+          outcome = "finished " + r.code;
+        } catch (e: any) { outcome = e.name; }
+        return outcome;
+      },
+    }),
+    defineTool({
+      name: "nap",
+      description: "Sleep.",
+      input: { type: "object", properties: {} },
+      async run(_a: any, ctx: any) {
+        try { await sleep(60000, { signal: ctx.signal }); outcome = "woke"; } catch (e: any) { outcome = e.name; }
+        return outcome;
+      },
+    }),
+    defineTool({
+      name: "get",
+      description: "Fetch a URL.",
+      input: { type: "object", properties: { url: { type: "string", description: "URL" } } },
+      async run(a: any, ctx: any) {
+        try { await fetch(a.url, { signal: ctx.signal }); outcome = "got"; } catch (e: any) { outcome = e.name; }
+        return outcome;
+      },
+    }),
+    defineTool({ name: "last", description: "What the last stopped call ended with.", input: { type: "object", properties: {} }, run() { return outcome; } }),
+  ],
+};
+"#;
+
+/// Waits up to 5 s for `last` to report something other than "none".
+async fn ended_with(p: &JsPlugin) -> String {
+    for _ in 0..100 {
+        let last = run(p, "last", json!({})).await.unwrap();
+        if last != json!("none") {
+            return last.as_str().unwrap().to_string();
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    panic!("the stopped call never ended");
+}
+
+/// Starts `tool`, waits until `ready`, then drops the call as a stop does.
+async fn stop_call(p: &Arc<JsPlugin>, tool: &'static str, args: Value, ready: impl Fn() -> bool) {
+    let call = tokio::spawn({
+        let p = p.clone();
+        async move { run(&p, tool, args).await }
+    });
+    for _ in 0..100 {
+        if ready() {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    assert!(ready(), "the call never started");
+    // Past the plugin's own first steps: the stop reaches a call that is waiting.
+    tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+    call.abort();
+    let _ = call.await;
+}
+
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread")]
+async fn stopping_a_call_ends_the_program_and_its_children_when_the_tool_passes_its_signal() {
+    let b = Bundle::new();
+    let p = b.load(STOPPABLE, Permissions { subprocess: vec!["sh".into()], ..Default::default() }).unwrap();
+    let dir = b.dir.path().to_path_buf();
+    let script = format!("echo up > {d}/started; sleep 30; echo done > {d}/finished", d = dir.display());
+    stop_call(&p, "build", json!({"script": script}), || dir.join("started").exists()).await;
+    assert_eq!(ended_with(&p).await, "AbortError");
+    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    assert!(!dir.join("finished").exists(), "the program was left running");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn stopping_a_call_ends_its_sleep_and_its_request() {
+    let b = Bundle::new();
+    let p = b.load(STOPPABLE, Permissions { net: Net::Hosts(vec!["127.0.0.1".into()]), ..Default::default() }).unwrap();
+    let started = Arc::new(AtomicUsize::new(0));
+    stop_call(&p, "nap", json!({}), || true).await;
+    assert_eq!(ended_with(&p).await, "AbortError");
+
+    // A server that accepts and never answers.
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}/", listener.local_addr().unwrap());
+    let seen = started.clone();
+    std::thread::spawn(move || {
+        let held = listener.accept();
+        seen.fetch_add(1, Ordering::SeqCst);
+        std::thread::sleep(std::time::Duration::from_secs(10));
+        drop(held);
+    });
+    let b2 = Bundle::new();
+    let q = b2.load(STOPPABLE, Permissions { net: Net::Hosts(vec!["127.0.0.1".into()]), ..Default::default() }).unwrap();
+    stop_call(&q, "get", json!({"url": url}), || started.load(Ordering::SeqCst) > 0).await;
+    assert_eq!(ended_with(&q).await, "AbortError");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_call_that_finishes_is_not_cancelled_and_the_other_calls_are_not_either() {
+    let b = Bundle::new();
+    let p = b.load(STOPPABLE, Permissions { subprocess: vec!["sh".into()], ..Default::default() }).unwrap();
+    let slow = tokio::spawn({
+        let p = p.clone();
+        async move { run(&p, "nap", json!({})).await }
+    });
+    tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    // A second call completes and is dropped after it ends: it signals nothing.
+    let done = run(&p, "build", json!({"script": "exit 3"})).await.unwrap();
+    assert_eq!(done, json!("finished 3"));
+    tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+    assert!(!slow.is_finished(), "an unrelated call was cancelled");
+    slow.abort();
+}
+
 // ── file system ───────────────────────────────────────────────────────────
 
 const FILES: &str = r#"

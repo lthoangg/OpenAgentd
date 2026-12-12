@@ -144,6 +144,16 @@ declare module "openagentd" {
     callId: string;
     /** The calling session's workspace (`permissions.workspace`). Paths are relative to it. */
     files: WorkspaceFiles;
+    /** Aborts when the user stops the session. Pass it to `fetch`, `sleep` and `subprocess.run` to end them at once. */
+    signal: CallSignal;
+  }
+  export interface CallSignal {
+    readonly aborted: boolean;
+    readonly reason: unknown;
+    addEventListener(type: "abort", listener: () => void): void;
+    removeEventListener(type: "abort", listener: () => void): void;
+    /** Throws an `AbortError` when aborted. */
+    throwIfAborted(): void;
   }
   export interface WorkspaceFiles {
     /** The file's text, or with `{ encoding: "base64" }` its bytes as base64 (at most 25 MB). */
@@ -488,7 +498,7 @@ declare module "openagentd" {
 
   // ── runtime APIs ────────────────────────────────────────────────────────
   export const log: { debug(...a: any[]): void; info(...a: any[]): void; warn(...a: any[]): void; error(...a: any[]): void };
-  export function sleep(ms: number): Promise<void>;
+  export function sleep(ms: number, opts?: { signal?: CallSignal }): Promise<void>;
 
   export class Headers {
     constructor(init?: Record<string, string> | [string, string][] | Headers);
@@ -528,6 +538,8 @@ declare module "openagentd" {
     binary?: boolean;
     /** Whole-request timeout in ms. */
     timeout?: number;
+    /** Ends the request with an `AbortError` when it aborts (a tool's `ctx.signal`). */
+    signal?: CallSignal;
   }
   /** Buffered fetch. Transport failures throw `NetworkError` (`timeout` / `connect` flags set). */
   export function fetch(url: string, init?: FetchInit): Promise<Response>;
@@ -568,7 +580,7 @@ declare module "openagentd" {
   /** Bundles: the program's name must be in `permissions.subprocess`. */
   export const subprocess: {
     /** stdin is closed unless `input` is given. */
-    run(cmd: string, args?: string[], opts?: { timeoutMs?: number; input?: string; cwd?: string }): Promise<{ code: number | null; stdout: string; stderr: string; timedOut: boolean }>;
+    run(cmd: string, args?: string[], opts?: { timeoutMs?: number; input?: string; cwd?: string; signal?: CallSignal }): Promise<{ code: number | null; stdout: string; stderr: string; timedOut: boolean }>;
     which(name: string): string | null;
   };
   export interface IncomingRequest {

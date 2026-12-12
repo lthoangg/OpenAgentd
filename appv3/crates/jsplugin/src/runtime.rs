@@ -23,6 +23,7 @@ use serde_json::{Map, Value};
 use std::cell::Cell;
 use std::path::{Component, Path, PathBuf};
 use std::rc::Rc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tokio::sync::mpsc;
@@ -35,6 +36,25 @@ const THREAD_STACK: usize = 16 << 20;
 const JS_STACK: usize = 8 << 20;
 const TICK: Duration = Duration::from_millis(250);
 const DISPOSE_TIMEOUT: Duration = Duration::from_secs(5);
+
+/// Names a tool call to the plugin's code, so a cancel finds its `ctx.signal`.
+static NEXT_TOOL_KEY: AtomicU64 = AtomicU64::new(1);
+
+/// Dropped before the tool call's answer arrived (the caller stopped), it
+/// tells the plugin's code to fire that call's `ctx.signal`.
+struct StopSignal {
+    tx: mpsc::UnboundedSender<Msg>,
+    key: u64,
+    answered: bool,
+}
+
+impl Drop for StopSignal {
+    fn drop(&mut self) {
+        if !self.answered {
+            let _ = self.tx.send(Msg::Cancel(self.key));
+        }
+    }
+}
 
 thread_local! {
     /// Set by the interrupt handler when it aborts running code, so the
@@ -53,9 +73,27 @@ fn interrupted_error() -> JsError {
 type Reply = Box<dyn FnOnce(Result<CallResult, JsError>) + Send>;
 
 enum Msg {
-    Call { target: String, method: String, args: String, mode: Mode, reply: Reply },
-    Tool { name: String, args: String, ctx: String, reply: Reply },
-    Command { name: String, ctx: String, reply: Reply },
+    Call {
+        target: String,
+        method: String,
+        args: String,
+        mode: Mode,
+        reply: Reply,
+    },
+    Tool {
+        name: String,
+        args: String,
+        ctx: String,
+        key: u64,
+        reply: Reply,
+    },
+    /// The caller of tool call `key` is gone (a stop): fire the call's `ctx.signal`.
+    Cancel(u64),
+    Command {
+        name: String,
+        ctx: String,
+        reply: Reply,
+    },
     Drop(u64),
     Dispose(tokio::sync::oneshot::Sender<()>),
 }
@@ -225,7 +263,8 @@ impl JsPlugin {
     /// Nothing here bounds the wait: busy JavaScript is interrupted after
     /// [`BUSY_LIMIT`], but a tool awaiting a `fetch` that never answers is
     /// not, so callers wrap this in their own timeout. Dropping the future
-    /// does not cancel the tool.
+    /// fires the call's `ctx.signal`; the tool ends only what it passed that
+    /// signal to (`fetch`, `sleep`, `subprocess.run`).
     #[allow(clippy::result_large_err)] // see `call`
     pub async fn run_tool(&self, name: &str, args: Value, ctx: ToolCtx) -> Result<Value, JsError> {
         if !self.tools.iter().any(|t| t.name == name) {
@@ -236,11 +275,15 @@ impl JsPlugin {
         let reply: Reply = Box::new(move |r| {
             let _ = tx.send(r);
         });
-        let msg = Msg::Tool { name: name.to_string(), args: args.to_string(), ctx: serde_json::to_string(&ctx).unwrap_or_else(|_| "{}".into()), reply };
+        let key = NEXT_TOOL_KEY.fetch_add(1, Ordering::Relaxed);
+        let msg = Msg::Tool { name: name.to_string(), args: args.to_string(), ctx: serde_json::to_string(&ctx).unwrap_or_else(|_| "{}".into()), key, reply };
         if let Err(mpsc::error::SendError(Msg::Tool { reply, .. })) = self.tx.send(msg) {
             reply(Err(JsError::new("plugin runtime has stopped")));
         }
-        rx.await.unwrap_or_else(|_| Err(JsError::new("plugin runtime has stopped"))).map(|r| r.value)
+        let mut stop = StopSignal { tx: self.tx.clone(), key, answered: false };
+        let answer = rx.await;
+        stop.answered = true;
+        answer.unwrap_or_else(|_| Err(JsError::new("plugin runtime has stopped"))).map(|r| r.value)
     }
 
     fn send(&self, target: &Target, method: &str, args: &[Value], mode: Mode, reply: Reply) {
@@ -408,8 +451,18 @@ fn thread_main(path: PathBuf, label: String, policy: Option<Policy>, busy: Durat
                 Msg::Call { target, method, args, mode, reply } => {
                     tokio::task::spawn_local(async move { reply(invoke(&ctx, target, method, args, mode).await) });
                 }
-                Msg::Tool { name, args, ctx: call_ctx, reply } => {
-                    tokio::task::spawn_local(async move { reply(invoke_tool(&ctx, name, args, call_ctx).await) });
+                Msg::Tool { name, args, ctx: call_ctx, key, reply } => {
+                    tokio::task::spawn_local(async move { reply(invoke_tool(&ctx, name, args, call_ctx, key).await) });
+                }
+                Msg::Cancel(key) => {
+                    tokio::task::spawn_local(async move {
+                        ctx.with(|ctx| {
+                            if let Ok(f) = ctx.globals().get::<_, Function>("__oad_cancel_tool") {
+                                let _ = f.call::<_, ()>((key as f64,));
+                            }
+                        })
+                        .await
+                    });
                 }
                 Msg::Command { name, ctx: call_ctx, reply } => {
                     tokio::task::spawn_local(async move { reply(invoke_command(&ctx, name, call_ctx).await) });
@@ -482,14 +535,14 @@ async fn invoke(ctx: &AsyncContext, target: String, method: String, args: String
     call_result(&settle(ctx, out).await?)
 }
 
-/// `__oad_run_tool(name, args, ctx)`: the tool's result, validated by the prelude.
+/// `__oad_run_tool(name, args, ctx, key)`: the tool's result, validated by the prelude.
 #[allow(clippy::result_large_err)] // see `JsPlugin::call`
-async fn invoke_tool(ctx: &AsyncContext, name: String, args: String, call_ctx: String) -> Result<CallResult, JsError> {
+async fn invoke_tool(ctx: &AsyncContext, name: String, args: String, call_ctx: String, key: u64) -> Result<CallResult, JsError> {
     let out = ctx
         .async_with(async |ctx| {
             let r: rquickjs::Result<String> = async {
                 let f: Function = ctx.globals().get("__oad_run_tool")?;
-                let p: Promise = f.call((name, args, call_ctx))?;
+                let p: Promise = f.call((name, args, call_ctx, key as f64))?;
                 p.into_future::<String>().await
             }
             .await;

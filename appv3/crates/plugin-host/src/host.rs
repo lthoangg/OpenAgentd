@@ -111,6 +111,9 @@ pub struct HostState {
     next_id: Cell<u64>,
     servers: RefCell<HashMap<u64, Rc<tokio::net::TcpListener>>>,
     conns: RefCell<HashMap<u64, tokio::net::TcpStream>>,
+    /// Calls the plugin's code can cancel (`signal` in `fetch`, `sleep` and
+    /// `subprocess.run`), by the id it gave the call.
+    ops: RefCell<HashMap<u64, Rc<tokio::sync::Notify>>>,
     pub regexes: RefCell<crate::re::Regexes>,
 }
 
@@ -123,6 +126,7 @@ impl HostState {
             next_id: Cell::new(1),
             servers: RefCell::default(),
             conns: RefCell::default(),
+            ops: RefCell::default(),
             regexes: RefCell::default(),
         })
     }
@@ -130,6 +134,12 @@ impl HostState {
         let id = self.next_id.get();
         self.next_id.set(id + 1);
         id
+    }
+    /// Wakes when the plugin cancels the call `arg` names (`opId`); `None` for
+    /// a call that cannot be cancelled. A cancel that came first is kept.
+    fn stop_of(&self, arg: &Value) -> Option<Rc<tokio::sync::Notify>> {
+        let id = arg.get("opId")?.as_u64()?;
+        Some(self.ops.borrow_mut().entry(id).or_default().clone())
     }
     fn client(&self) -> &reqwest::Client {
         self.client.get_or_init(|| {
@@ -177,6 +187,12 @@ pub fn sync_call(st: &HostState, name: &str, arg: Value) -> NResult {
             other => other,
         })),
         "version" => Ok(json!(appv3_core::VERSION)),
+        "cancelOp" => {
+            if let Some(stop) = st.stop_of(&json!({ "opId": arg.get("id") })) {
+                stop.notify_one();
+            }
+            Ok(Value::Null)
+        }
         "randomHex" => {
             let n = arg.get("n").and_then(|x| x.as_u64()).unwrap_or(0) as usize;
             if n > 1 << 20 {
@@ -347,17 +363,37 @@ pub fn sync_call(st: &HostState, name: &str, arg: Value) -> NResult {
 }
 
 pub async fn async_call(st: Rc<HostState>, name: &str, arg: Value) -> NResult {
+    let result = async_native(&st, name, &arg).await;
+    if let Some(id) = arg.get("opId").and_then(Value::as_u64) {
+        st.ops.borrow_mut().remove(&id);
+    }
+    result
+}
+
+/// Runs `work` until the plugin cancels the call `arg` names.
+async fn until_cancelled(st: &HostState, arg: &Value, work: impl std::future::Future<Output = NResult>) -> NResult {
+    let Some(stop) = st.stop_of(arg) else { return work.await };
+    tokio::select! {
+        r = work => r,
+        _ = stop.notified() => Err(NativeError::error("cancelled")),
+    }
+}
+
+async fn async_native(st: &Rc<HostState>, name: &str, arg: &Value) -> NResult {
     match name {
         "sleep" => {
             let ms = arg.get("ms").and_then(|x| x.as_f64()).unwrap_or(0.0).max(0.0);
-            tokio::time::sleep(Duration::from_secs_f64(ms / 1000.0)).await;
-            Ok(Value::Null)
+            until_cancelled(st, arg, async {
+                tokio::time::sleep(Duration::from_secs_f64(ms / 1000.0)).await;
+                Ok(Value::Null)
+            })
+            .await
         }
-        "fetch" => fetch(&st, &arg).await,
-        "credentialsGet" => credentials_get(&st, &arg).await,
-        "run" => run(&st, &arg).await,
+        "fetch" => until_cancelled(st, arg, fetch(st, arg)).await,
+        "credentialsGet" => credentials_get(st, arg).await,
+        "run" => run(st, arg).await,
         "listen" => {
-            let host = s(&arg, "host").to_string();
+            let host = s(arg, "host").to_string();
             if let Some(p) = &st.policy {
                 p.check_listen(&host)?;
             }
@@ -368,14 +404,14 @@ pub async fn async_call(st: Rc<HostState>, name: &str, arg: Value) -> NResult {
             st.servers.borrow_mut().insert(id, Rc::new(l));
             Ok(json!({"id": id, "port": port}))
         }
-        "accept" => accept(&st, &arg).await,
+        "accept" => accept(st, arg).await,
         "respond" => {
             let conn = arg.get("conn").and_then(|x| x.as_u64()).unwrap_or(0);
             let Some(mut sock) = st.conns.borrow_mut().remove(&conn) else {
                 return Err(NativeError::error("connection already answered"));
             };
             let status = arg.get("status").and_then(|x| x.as_u64()).unwrap_or(200);
-            let mut head = format!("HTTP/1.0 {status} {}\r\nServer: openagentd\r\nDate: {}\r\n", s(&arg, "reason"), chrono::Utc::now().format("%a, %d %b %Y %H:%M:%S GMT"));
+            let mut head = format!("HTTP/1.0 {status} {}\r\nServer: openagentd\r\nDate: {}\r\n", s(arg, "reason"), chrono::Utc::now().format("%a, %d %b %Y %H:%M:%S GMT"));
             for h in arg.get("headers").and_then(|x| x.as_array()).into_iter().flatten() {
                 if let (Some(k), Some(v)) = (h.get(0).and_then(|x| x.as_str()), h.get(1).and_then(|x| x.as_str())) {
                     head.push_str(&format!("{k}: {v}\r\n"));
@@ -595,9 +631,23 @@ async fn run(st: &HostState, arg: &Value) -> NResult {
     let (stdout, stderr) = (child.stdout.take().expect("piped"), child.stderr.take().expect("piped"));
     let readers = tokio::spawn(async move { tokio::join!(read_kept(stdout, MAX_RUN_OUTPUT), read_kept(stderr, MAX_RUN_OUTPUT)) });
     let timeout = arg.get("timeoutMs").and_then(|x| x.as_f64()).map(|ms| Duration::from_secs_f64(ms.max(0.0) / 1000.0)).unwrap_or(DEFAULT_RUN_TIMEOUT);
-    let status = match tokio::time::timeout(timeout, child.wait()).await {
-        Ok(r) => r.map_err(|e| NativeError::error(e.to_string()))?,
-        Err(_) => {
+    let cancelled = async {
+        match st.stop_of(arg) {
+            Some(stop) => stop.notified().await,
+            None => std::future::pending().await,
+        }
+    };
+    let waited = tokio::select! {
+        r = tokio::time::timeout(timeout, child.wait()) => r.ok(),
+        _ = cancelled => {
+            tree.terminate(&mut child, Duration::from_secs(2)).await;
+            readers.abort();
+            return Err(NativeError::error("cancelled"));
+        }
+    };
+    let status = match waited {
+        Some(r) => r.map_err(|e| NativeError::error(e.to_string()))?,
+        None => {
             // The whole tree, not just the program: its children hold the pipes.
             tree.terminate(&mut child, Duration::from_secs(2)).await;
             readers.abort();

@@ -68,7 +68,10 @@ verify: verify-v3 verify-scripts verify-web verify-docs verify-version ## Run th
 # Static checks only, so the pre-push hook can afford to run it every time.
 # The command ACL is here because a missing entry compiles, passes every
 # cargo check, and fails at runtime.
-verify-quick: guardrails verify-docs verify-version fmt-v3 fmt-shell-core fmt-cloud web-static ## Fast static checks (seconds): guardrails, secrets, portable tests, docs, versions, cargo fmt, web lint + types; the pre-push hook runs it
+.PHONY: static-scans
+verify-quick: static-scans guardrails verify-docs verify-version fmt-v3 fmt-shell-core fmt-cloud web-static ## Fast static checks (seconds): guardrails, secrets, portable tests, docs, versions, cargo fmt, web lint + types; the pre-push hook runs it
+
+static-scans:
 	python3 scripts/check_no_secrets.py
 	python3 scripts/check_portable_tests.py
 

@@ -103,7 +103,6 @@ export function useSessionBootstrap({
   beginResolvedSession,
   consumeResolvedSessionReady,
 }: UseSessionBootstrapArgs): UseSessionBootstrapResult {
-  const resumeInFlightRef = useRef(false)
   // Whether the chat was on screen at the init effect's previous run: it is
   // only drawn once the session's folder is known.
   const hadWorkspaceRef = useRef(false)
@@ -216,11 +215,13 @@ export function useSessionBootstrap({
   useEffect(() => {
     if (!sessionId) return
 
+    let disposed = false
+    let resuming = false
     const resumeStream = () => {
       const state = useAgentStore.getState()
       if (state.sessionId !== sessionId) return
       if (state._workspace !== agentWorkspace) return
-      if (resumeInFlightRef.current) return
+      if (resuming) return
 
       // On desktop, a localhost SSE connection remains alive while
       // backgrounded. If connected and an active turn is in flight, do not
@@ -241,23 +242,26 @@ export function useSessionBootstrap({
       // catch up with persisted history and replace the stream on foreground:
       // a running turn from the rows saved since the last sync (the attach
       // replays the step in progress), anything else from the full page.
-      resumeInFlightRef.current = true
+      resuming = true
       state.disconnect()
-      const attach = () => { connectStream() }
+      const stillCurrent = () => {
+        const current = useAgentStore.getState()
+        return !disposed && current._sessionGeneration === state._sessionGeneration && current.sessionId === sessionId && current._workspace === agentWorkspace
+      }
       // On the phone the shell reopens its bridge first; a request sent
       // before that fails, and the chat would stay stale until a retry.
-      void shellResumed().then(() => catchUpLiveTurn(sessionId, agentWorkspace)).then(async (verdict) => {
-        if (verdict === 'stale') return
+      void shellResumed().then(async () => {
+        if (!stillCurrent()) return
+        const verdict = await catchUpLiveTurn(sessionId, agentWorkspace)
+        if (verdict === 'stale' || !stillCurrent()) return
         if (verdict === 'attach') {
-          attach()
+          connectStream()
           return
         }
         await loadSession(sessionId, agentWorkspace)
-        const current = useAgentStore.getState()
-        if (current.sessionId !== sessionId || current._workspace !== agentWorkspace) return
-        if (isRunLive(current.sessionRun)) attach()
+        if (stillCurrent() && isRunLive(useAgentStore.getState().sessionRun)) connectStream()
       }).finally(() => {
-        resumeInFlightRef.current = false
+        resuming = false
       })
     }
 
@@ -269,6 +273,7 @@ export function useSessionBootstrap({
     window.addEventListener('pageshow', resumeStream)
     document.addEventListener('visibilitychange', handleVisibilityChange)
     return () => {
+      disposed = true
       window.removeEventListener('online', resumeStream)
       window.removeEventListener('pageshow', resumeStream)
       document.removeEventListener('visibilitychange', handleVisibilityChange)

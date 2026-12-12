@@ -170,6 +170,31 @@ describe('useSessionBootstrap opening a session', () => {
 })
 
 describe('useSessionBootstrap foreground resume', () => {
+  it('resumes the new chat while the previous chat is still catching up', async () => {
+    suspendsSockets = true
+    const loadSession = mock(async () => {})
+    const connectStream = mock(() => new AbortController())
+    let finish!: () => void
+    const pending = new Promise<void>((resolve) => { finish = resolve })
+    const catchUpLiveTurn = mock(async (id: unknown) => {
+      if (id === 'session-1') await pending
+      return 'reload' as const
+    })
+    const props = { loadSession, connectStream, catchUpLiveTurn }
+    const view = render(<Harness {...props} />)
+    useAgentStore.setState({ _workspace: '/repo/app' })
+    await act(async () => { window.dispatchEvent(new Event('pageshow')) })
+    expect(catchUpLiveTurn).toHaveBeenCalledTimes(1)
+    useAgentStore.setState({ sessionId: 'session-2' })
+    view.rerender(<Harness {...props} sessionId="session-2" />)
+    loadSession.mockClear()
+    await act(async () => { window.dispatchEvent(new Event('pageshow')) })
+    await act(async () => { finish() })
+    expect(catchUpLiveTurn).toHaveBeenCalledWith('session-2', '/repo/app')
+    expect(loadSession).toHaveBeenCalledTimes(1)
+    expect(loadSession).toHaveBeenCalledWith('session-2', '/repo/app')
+  })
+
   it('waits for the phone shell to answer before catching up', async () => {
     suspendsSockets = true
     const catchUpLiveTurn = mock(async () => 'attach' as const)

@@ -133,8 +133,8 @@ describe('Review panel on a phone — a page over the chat', () => {
   it('puts "+" in the bar, where an iOS bar keeps its action, and leaves the strip to the tabs', async () => {
     const panel = await renderPanel({ onRequestClose: () => {}, git: true })
     const bar = panel.querySelector<HTMLElement>('[data-phone-nav-bar]')!
-    // One tab: the bar names it, so there is no strip under it.
-    expect(panel.querySelector('[data-dock-strip]')).toBeNull()
+    // One tab: the strip is there, as with two.
+    expect(within(panel.querySelector<HTMLElement>('[data-dock-strip]')!).getByRole('button', { name: 'Changes' })).toBeTruthy()
     const plus = within(bar).getByRole('button', { name: 'Open in canvas' })
     expect(plus.textContent).toBe('')
 
@@ -152,7 +152,7 @@ describe('Review panel on a phone — a page over the chat', () => {
 
     await user.click(within(sheet).getByRole('button', { name: 'Terminal' }))
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Open in canvas' })).toBeNull())
-    // Two tabs: the strip comes back, with the tabs and no "+" of its own.
+    // Two tabs: the same strip, with the tabs and no "+" of its own.
     const strip = panel.querySelector<HTMLElement>('[data-dock-strip]')!
     expect(within(strip).getByRole('button', { name: 'Changes' })).toBeTruthy()
     expect(within(strip).getByRole('button', { name: /^Close Terminal 1/ })).toBeTruthy()
@@ -161,7 +161,7 @@ describe('Review panel on a phone — a page over the chat', () => {
     expect(bar.className).toContain('border-transparent!')
   })
 
-  it('has no tab strip with no tab or one: the page starts under the bar, which draws the hairline', async () => {
+  it('has no tab strip with no tab: the page starts under the bar, which draws the hairline', async () => {
     const empty = await renderPanel({ onRequestClose: () => {} })
     expect(empty.querySelector('[data-dock-strip]')).toBeNull()
     // An iOS grouped list: Changes (Git) among the views, Files among the tools.
@@ -172,8 +172,8 @@ describe('Review panel on a phone — a page over the chat', () => {
     cleanup()
 
     const one = await renderPanel({ onRequestClose: () => {}, git: true })
-    expect(one.querySelector('[data-dock-strip]')).toBeNull()
-    expect(one.querySelector('[data-phone-nav-bar]')!.className).not.toContain('border-transparent')
+    expect(one.querySelector('[data-dock-strip]')).not.toBeNull()
+    expect(one.querySelector('[data-phone-nav-bar]')!.className).toContain('border-transparent!')
   })
 
   it('keeps the drawer under the header on a narrow mouse window, as it was', async () => {

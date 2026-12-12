@@ -65,12 +65,12 @@ export default async function planReview({ page, expect, step, newSessionInDemo,
       await expect(page.getByLabel("Transcript").getByRole("button", { name: "Open plan" })).toHaveCount(0)
     } else {
       // Two answers under the thumb, no hint line or turns row; the page's bar
-      // says the plan's status and holds its ⋯, and one tab has no strip.
+      // says the plan's status and holds its ⋯, and the strip names the one open tab.
       const canvas = page.getByRole("complementary", { name: "Canvas" })
       const bar = canvas.locator("[data-phone-nav-bar]")
       await expect(bar).toContainText(/Canvas · Plan · rev \d+ · Needs you/)
       await expect(bar.getByRole("button", { name: "More plan actions" })).toBeVisible()
-      await expect(canvas.locator("[data-dock-strip]")).toHaveCount(0)
+      await expect(canvas.locator("[data-dock-strip]")).toHaveCount(1)
       await expect(canvas.locator("[data-canvas-toolbar]")).toHaveCount(0)
       await expect(canvas.getByText("Select plan text to comment, or reply in chat")).toHaveCount(0)
       await expect(canvas.getByLabel("Turns for this goal")).toHaveCount(0)

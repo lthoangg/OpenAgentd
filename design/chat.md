@@ -95,8 +95,7 @@ own, opens a sheet with Approve, **Approve and keep going (N turns)** and
 the turns. There is no hint line and no turns row: Approve says why it
 waits in its own description. Approving plays the success haptic once the
 server took it. The page's bar says the plan's status (**Canvas · Plan ·
-rev N · Needs you**) and holds its ⋯, so the tab has no toolbar row, and
-one open tab has no tab strip under the bar.
+rev N · Needs you**) and holds its ⋯, so the tab has no toolbar row.
 
 ## Touch menus
 

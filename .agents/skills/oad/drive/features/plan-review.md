@@ -41,7 +41,7 @@ anything else, which withdraws it (a draft again, with no Approve).
   whose **⌄** (**More ways to approve**) opens a sheet with Approve,
   Approve and keep going and the turns. No hint line, no turns row; the
   page's bar says "Canvas · Plan · rev N · Needs you" and holds the ⋯, and
-  one open tab has no strip. Approving plays the success haptic (not
+  the strip under it names the one open tab. Approving plays the success haptic (not
   visible in a browser).
 - Approving posts `/plan/approve`; the server sends a user message that
   tells the model to implement the plan from its first step, in order,

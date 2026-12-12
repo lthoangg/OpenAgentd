@@ -220,7 +220,7 @@ in `.agents/plans/phone-ux-sweep-one-design-system-end-to-end-a0dfe956/mockups/`
   and every Settings list (Models, Agents, Skills, Connectors) pins its filter.
 - **The canvas bar names the open tab.** The bar's subtitle carries the tab
   and its status (Plan · rev N · Needs you), and that tab's own actions sit
-  beside "+"; the tab strip shows only while two or more tabs are open.
+  beside "+"; the tab strip shows while any tab is open, one or many.
 - **Thumb reach and full screens.** Jump to latest is a round ↓ at the
   right corner; Preview's address bar sits at the bottom. A memory page
   edits full screen with Save in the bar and a formatting bar above the

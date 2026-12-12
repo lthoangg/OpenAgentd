@@ -523,10 +523,10 @@ export function WorkspacePanel({
   }
 
   // A phone's page: the bar says the plan's status and holds the open tab's
-  // own actions (``PhoneBarSlot``), and one tab needs no strip under it.
+  // own actions (``PhoneBarSlot``); the strip under it shows for any open tab.
   const [phoneBarSlot, setPhoneBarSlot] = useState<HTMLElement | null>(null)
   const planBarStatus = usePlanBarStatus(plan, sessionId, phone && activeTab?.type === 'plan')
-  const phoneStrip = visibleTabs.length > 1
+  const phoneStrip = visibleTabs.length > 0
 
   return (
     <ResizableAside
@@ -603,8 +603,8 @@ export function WorkspacePanel({
         />
         <div data-dock-canvas="" data-focus-region="dock" className="relative flex min-h-0 flex-1 flex-col">
           {/* A phone's "+" is in the page's navigation bar, which names the open
-              tab: an empty page or one tab has no strip, the tab starts right
-              under the bar. */}
+              tab: an empty page has no strip, the launcher starts right under
+              the bar. */}
           {!(phone && !phoneStrip) && (
             <DockTabBar
               tabs={visibleTabs}

@@ -1,4 +1,4 @@
-// size-ceiling: 1417 — split the Chat Completions handler from the Responses handler
+// size-ceiling: 1421 — split the Chat Completions handler from the Responses handler
 //! OpenAI Chat Completions + Responses, plus the thin compatible variants
 //! (deepseek, zai, xai, local, router9,
 //! chat-completions-only gateways).
@@ -289,6 +289,11 @@ pub fn convert_messages(messages: &[ChatMessage], dialect: CompletionsDialect) -
                     }
                     if let Some(tcs) = tcs {
                         m.insert("tool_calls".into(), json!(oai_tool_calls(tcs)));
+                    }
+                    // Self-hosted templates render earlier turns with their reasoning (a reasoning-only turn has it as content).
+                    let resend = dialect == CompletionsDialect::Legacy && !(content_empty && tcs.is_none());
+                    if let Some(r) = a.reasoning_content.as_ref().filter(|r| resend && !r.is_empty()) {
+                        m.insert("reasoning_content".into(), json!(r));
                     }
                 }
                 out.push(Value::Object(m));

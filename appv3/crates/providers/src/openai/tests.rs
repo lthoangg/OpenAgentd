@@ -58,6 +58,26 @@ fn assistant_content_rules_match_v2() {
     assert_eq!(out[4]["content"], "...");
 }
 
+/// Only the self-hosted dialect sends earlier reasoning back, next to the
+/// content or tool calls; a reasoning-only turn keeps it as content.
+#[test]
+fn self_hosted_sends_earlier_reasoning() {
+    let tc = ToolCall::new("c1", "read", "{}");
+    let msgs = vec![
+        ChatMessage::user("hi"),
+        ChatMessage::Assistant(AssistantMessage { reasoning_content: Some("plan".into()), tool_calls: Some(vec![tc]), ..Default::default() }),
+        ChatMessage::tool("c1", Some("read".into()), "ok"),
+        ChatMessage::Assistant(AssistantMessage { reasoning_content: Some("check".into()), content: Some("done".into()), ..Default::default() }),
+        ChatMessage::Assistant(AssistantMessage { reasoning_content: Some("only".into()), ..Default::default() }),
+    ];
+    let out = convert_messages(&msgs, CompletionsDialect::Legacy);
+    assert_eq!(out[1]["reasoning_content"], "plan");
+    assert_eq!(out[3]["reasoning_content"], "check");
+    assert_eq!((&out[4]["content"], out[4].get("reasoning_content")), (&json!("only"), None));
+    let out = convert_messages(&msgs, CompletionsDialect::OpenAi);
+    assert!(out.iter().all(|m| m.get("reasoning_content").is_none()));
+}
+
 #[test]
 fn request_fields_per_dialect() {
     let mut kw = Kwargs::new();

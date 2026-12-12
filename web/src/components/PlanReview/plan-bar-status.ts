@@ -1,6 +1,6 @@
 /**
  * The plan's status as a phone's canvas bar says it under the chat's title
- * ("Canvas · Plan · rev 2 · Needs you"), where the Plan tab elsewhere draws a
+ * ("Canvas · rev 2 · Needs you"), where the Plan tab elsewhere draws a
  * toolbar row with a chip: the same words (``workStatusLabel``).
  */
 import type { SessionGoal, SessionPlan } from '@/api/types'

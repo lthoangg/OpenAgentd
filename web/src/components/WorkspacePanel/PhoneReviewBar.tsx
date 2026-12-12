@@ -1,7 +1,7 @@
 /**
- * A phone's canvas page bar: ‹ Chat, the chat's title over "Canvas · <the
- * open tab>" (so the page says whose canvas it is; the plan adds its
- * status, "rev 2 · Needs you", which its tab then draws no row for), the
+ * A phone's canvas page bar: ‹ Chat, the chat's title over "Canvas" (so the page says whose canvas it is; the
+ * plan adds its status, "Canvas · rev 2 · Needs you", which its tab then
+ * draws no row for; the tab strip names the open tab), the
  * open tab's own actions (a slot it portals into: the plan's ⋯), and the "+"
  * that opens a view or tool, as the tab strip's "+" does on other layouts,
  * with the action sheet it opens.
@@ -21,7 +21,6 @@ export function PhoneReviewBar({
   items: phoneOpenItems,
   stripShown: phoneStripShown,
   chatTitle,
-  tabTitle,
   tabStatus,
   onActionsSlot,
   onRequestClose,
@@ -34,9 +33,7 @@ export function PhoneReviewBar({
   stripShown: boolean
   /** The chat this canvas belongs to; without one the bar says "Canvas". */
   chatTitle?: string | null
-  /** The open tab's name, after "Canvas ·" under the chat's title. */
-  tabTitle?: string | null
-  /** The open tab's status, after its name (the plan's revision and state). */
+  /** The open tab's status, after "Canvas ·" (the plan's revision and state). */
   tabStatus?: string | null
   /** Receives the element the open tab puts its own actions in (``PhoneBarSlot``). */
   onActionsSlot?: (node: HTMLElement | null) => void
@@ -55,7 +52,7 @@ export function PhoneReviewBar({
           className={phoneStripShown ? 'border-transparent!' : undefined}
           back={onRequestClose ? { label: 'Chat', onBack: onRequestClose } : undefined}
           title={chatTitle || 'Canvas'}
-          subtitle={chatTitle ? ['Canvas', tabTitle, tabTitle && tabStatus].filter(Boolean).join(' · ') : undefined}
+          subtitle={chatTitle ? ['Canvas', tabStatus].filter(Boolean).join(' · ') : undefined}
           trailing={(
             <>
               <span data-phone-bar-actions="" ref={onActionsSlot} className="flex items-center empty:hidden" />

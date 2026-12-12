@@ -40,7 +40,7 @@ anything else, which withdraws it (a draft again, with no Approve).
   comments, Reply in chat is in the plan's **⋯**) and a split **Approve**
   whose **⌄** (**More ways to approve**) opens a sheet with Approve,
   Approve and keep going and the turns. No hint line, no turns row; the
-  page's bar says "Canvas · Plan · rev N · Needs you" and holds the ⋯, and
+  page's bar says "Canvas · rev N · Needs you" and holds the ⋯, and
   the strip under it names the one open tab. Approving plays the success haptic (not
   visible in a browser).
 - Approving posts `/plan/approve`; the server sends a user message that

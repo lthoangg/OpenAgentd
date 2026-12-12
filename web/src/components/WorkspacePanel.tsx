@@ -596,7 +596,6 @@ export function WorkspacePanel({
           items={phone ? openItems : []}
           stripShown={phoneStrip}
           chatTitle={chatTitle}
-          tabTitle={activeTab ? activeTab.title : null}
           tabStatus={planBarStatus}
           onActionsSlot={setPhoneBarSlot}
           onRequestClose={onRequestClose}

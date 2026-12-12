@@ -60,10 +60,10 @@ describe('CanvasCoverLead', () => {
 })
 
 describe('PhoneReviewBar', () => {
-  it('names a phone\'s canvas page for its session, with the open tab under it', () => {
-    render(<PhoneReviewBar phone items={[]} stripShown chatTitle="Fix the login loop" tabTitle="Plan" onRequestClose={() => {}} />)
+  it('names a phone\'s canvas page for its session', () => {
+    render(<PhoneReviewBar phone items={[]} stripShown chatTitle="Fix the login loop" onRequestClose={() => {}} />)
     expect(screen.getByRole('heading', { name: 'Fix the login loop' })).toBeTruthy()
-    expect(screen.getByText('Canvas · Plan')).toBeTruthy()
+    expect(screen.getByText('Canvas')).toBeTruthy()
   })
 
   it('says Canvas when it has no session to name', () => {

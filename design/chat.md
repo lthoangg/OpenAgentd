@@ -94,8 +94,8 @@ thumb (`PlanPhoneAnswers`): the left one sends the comments from the plan
 own, opens a sheet with Approve, **Approve and keep going (N turns)** and
 the turns. There is no hint line and no turns row: Approve says why it
 waits in its own description. Approving plays the success haptic once the
-server took it. The page's bar says the plan's status (**Canvas · Plan ·
-rev N · Needs you**) and holds its ⋯, so the tab has no toolbar row.
+server took it. The page's bar says the plan's status (**Canvas · rev N ·
+Needs you**) and holds its ⋯, so the tab has no toolbar row.
 
 ## Touch menus
 

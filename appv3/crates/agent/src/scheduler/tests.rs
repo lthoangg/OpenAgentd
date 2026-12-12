@@ -76,7 +76,7 @@ async fn a_fire_that_fails_before_dispatch_counts_a_failed_run() {
     let (s, _dir) = own_scheduler().await;
     let t = hourly_task(&s, "no-workspace").await;
 
-    s.clone().fire_task(t.clone(), Some(0), FireKind::RunNow).await;
+    s.clone().fire_task(t.clone(), 0, FireKind::RunNow).await;
 
     let fresh = db::get_task(&s.pool, &t.id).await.unwrap().unwrap();
     assert_eq!((fresh.status.as_str(), fresh.run_count), ("failed", 1));
@@ -93,11 +93,31 @@ async fn a_failed_last_allowed_run_stops_the_task() {
     t.max_runs = Some(1);
     let t = db::save_task(&s.pool, &t).await.unwrap();
 
-    s.clone().fire_task(t.clone(), Some(0), FireKind::RunNow).await;
+    s.clone().fire_task(t.clone(), 0, FireKind::RunNow).await;
 
     let fresh = db::get_task(&s.pool, &t.id).await.unwrap().unwrap();
     assert_eq!((fresh.status.as_str(), fresh.run_count), ("failed", 1));
     assert!(!fresh.enabled && fresh.next_fire_at.is_none(), "a task fired past max_runs after its last run failed");
+}
+
+#[tokio::test]
+async fn replacing_a_timer_before_its_detached_slot_starts_supersedes_the_slot() {
+    let (s, _dir) = own_scheduler().await;
+    let t = hourly_task(&s, "old-slot").await;
+    let scheduler = s.clone();
+    let task = t.clone();
+    let (send, receive) = tokio::sync::oneshot::channel();
+    let timer = tokio::spawn(async move {
+        let slot = scheduler.spawn_slot(task.clone(), Utc::now());
+        // The current-thread runtime cannot poll the detached fire until we yield.
+        scheduler.invalidate_fire(&task.id);
+        scheduler.cancel_timer(&task.slug);
+        send.send(slot).unwrap();
+    });
+    s.st.lock().unwrap().timers.insert(t.slug.clone(), timer);
+    receive.await.unwrap().await.unwrap();
+    let fresh = db::get_task(&s.pool, &t.id).await.unwrap().unwrap();
+    assert_eq!(fresh.run_count, 0);
 }
 
 /// An edit that lands after a fire passed its version check, but before
@@ -109,7 +129,7 @@ async fn an_edit_landing_while_a_fire_waits_leaves_the_task_pending() {
     let (s, _dir) = own_scheduler().await;
     let t = hourly_task(&s, "edited").await;
     let held = s.state_lock.lock().await;
-    let fire = tokio::spawn(s.clone().fire_task(t.clone(), Some(0), FireKind::RunNow));
+    let fire = tokio::spawn(s.clone().fire_task(t.clone(), 0, FireKind::RunNow));
     // The fire passed its version check and now waits for the lock.
     while !s.st.lock().unwrap().dispatch.state(&t.id).is_firing() {
         tokio::task::yield_now().await;
@@ -133,12 +153,12 @@ async fn two_simultaneous_fires_of_one_task_run_it_once() {
     let (s, _dir) = own_scheduler().await;
     let t = hourly_task(&s, "double-fire").await;
     let held = s.state_lock.lock().await;
-    let first = tokio::spawn(s.clone().fire_task(t.clone(), Some(0), FireKind::RunNow));
+    let first = tokio::spawn(s.clone().fire_task(t.clone(), 0, FireKind::RunNow));
     while !s.st.lock().unwrap().dispatch.state(&t.id).is_firing() {
         tokio::task::yield_now().await;
     }
     // The first waits on the lock inside its firing section; this one is refused.
-    s.clone().fire_task(t.clone(), Some(0), FireKind::RunNow).await;
+    s.clone().fire_task(t.clone(), 0, FireKind::RunNow).await;
     drop(held);
     first.await.unwrap();
 
@@ -185,6 +205,15 @@ fn task(schedule_type: &str, status: &str, enabled: bool, run_count: i64, max_ru
 }
 
 /// Each counted run's next state, by schedule and outcome.
+#[test]
+fn failed_one_time_task_waits_for_manual_retry() {
+    let mut t = task("at", "running", true, 0, None);
+    record_run(&mut t, Some("failed".into()), Utc::now());
+    assert_eq!(TaskState::of(&t), TaskState::Failed { retrying: false });
+    assert!(t.next_fire_at.is_none() && !exhausted(&t));
+    assert_eq!(transition(&mut t, TaskEvent::RunNow).unwrap(), TaskState::Pending);
+}
+
 #[test]
 fn a_counted_run_sets_the_tasks_next_state() {
     let now = Utc::now();

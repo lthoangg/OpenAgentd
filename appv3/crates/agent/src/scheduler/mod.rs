@@ -83,6 +83,16 @@ fn schedule_fields_check(st: &str, at: bool, every: bool, cron_expr: Option<&str
     Ok(())
 }
 
+fn validate_interval(seconds: Option<i64>, errors: &mut Vec<(String, String)>) {
+    if let Some(s) = seconds {
+        if s <= 0 {
+            errors.push(("every_seconds".into(), "Input should be greater than 0".into()));
+        } else if next_fire("every", None, Some(s), None, "UTC", None, 0).is_none() {
+            errors.push(("every_seconds".into(), "Interval exceeds the supported date range".into()));
+        }
+    }
+}
+
 impl TaskCreate {
     /// Field constraints + `_validate_schedule`. Returns `(loc, msg)` pairs.
     pub fn validate(&mut self) -> Result<(), Vec<(String, String)>> {
@@ -90,9 +100,7 @@ impl TaskCreate {
         if self.workspace.is_empty() {
             errs.push(("workspace".into(), "String should have at least 1 character".into()));
         }
-        if matches!(self.every_seconds, Some(s) if s <= 0) {
-            errs.push(("every_seconds".into(), "Input should be greater than 0".into()));
-        }
+        validate_interval(self.every_seconds, &mut errs);
         if matches!(self.max_runs, Some(s) if s <= 0) {
             errs.push(("max_runs".into(), "Input should be greater than 0".into()));
         }
@@ -155,9 +163,7 @@ impl TaskUpdate {
         if matches!(&self.workspace, Some(w) if w.is_empty()) {
             errs.push(("workspace".into(), "String should have at least 1 character".into()));
         }
-        if matches!(self.every_seconds, Some(s) if s <= 0) {
-            errs.push(("every_seconds".into(), "Input should be greater than 0".into()));
-        }
+        validate_interval(self.every_seconds, &mut errs);
         if matches!(self.max_runs, Some(s) if s <= 0) {
             errs.push(("max_runs".into(), "Input should be greater than 0".into()));
         }
@@ -413,7 +419,7 @@ impl TaskScheduler {
                 let me = self.clone();
                 let tc = t.clone();
                 let missed = FireKind::Missed(dt(&t.at_datetime).unwrap_or(now));
-                self.spawn_fire(&t.id, async move { me.fire_task(tc, Some(v), missed).await });
+                self.spawn_fire(&t.id, async move { me.fire_task(tc, v, missed).await });
             } else {
                 self.start_timer(t.clone());
             }
@@ -425,7 +431,7 @@ impl TaskScheduler {
     async fn fire_overdue_and_restart(self: Arc<Self>, task: ScheduledTask, v: u64) {
         let slug = task.slug.clone();
         let missed = FireKind::Missed(dt(&task.next_fire_at).unwrap_or_else(Utc::now));
-        self.clone().fire_task(task, Some(v), missed).await;
+        self.clone().fire_task(task, v, missed).await;
         if let Ok(Some(fresh)) = db::get_task_by_slug(&self.pool, &slug).await {
             if fresh.enabled && fresh.schedule_type != "at" {
                 self.start_timer(fresh);
@@ -616,7 +622,7 @@ impl TaskScheduler {
         let v = self.version(&t.id);
         let me = self.clone();
         let id = t.id.clone();
-        self.spawn_fire(&id, async move { me.fire_task(t, Some(v), FireKind::RunNow).await });
+        self.spawn_fire(&id, async move { me.fire_task(t, v, FireKind::RunNow).await });
         Ok(())
     }
 
@@ -628,7 +634,7 @@ impl TaskScheduler {
         db::get_task_by_slug(&self.pool, slug).await
     }
 
-    fn spawn_fire<F>(self: &Arc<Self>, id: &str, fut: F)
+    fn spawn_fire<F>(self: &Arc<Self>, id: &str, fut: F) -> tokio::task::JoinHandle<()>
     where
         F: std::future::Future<Output = ()> + Send + 'static,
     {
@@ -638,7 +644,7 @@ impl TaskScheduler {
         tokio::spawn(async move {
             fut.await;
             me.st.lock().unwrap().dispatch.dequeue(&id);
-        });
+        })
     }
 
     fn invalidate_fire(&self, id: &str) {
@@ -649,8 +655,9 @@ impl TaskScheduler {
         self.cancel_timer(&task.slug);
         let me = self.clone();
         let slug = task.slug.clone();
+        let mut st = self.st.lock().unwrap();
         let h = tokio::spawn(async move { me.timer_loop(task).await });
-        self.st.lock().unwrap().timers.insert(slug, h);
+        st.timers.insert(slug, h);
     }
 
     fn cancel_timer(&self, slug: &str) {
@@ -659,13 +666,25 @@ impl TaskScheduler {
         }
     }
 
+    fn spawn_slot(self: &Arc<Self>, task: ScheduledTask, slot: DateTime<Utc>) -> tokio::task::JoinHandle<()> {
+        let me = self.clone();
+        let id = task.id.clone();
+        let version = self.version(&id);
+        self.spawn_fire(&id, async move { me.fire_task(task, version, FireKind::Slot(slot)).await })
+    }
+
     async fn timer_loop(self: Arc<Self>, mut task: ScheduledTask) {
         while let Some(nxt) = next_fire(&task.schedule_type, task.cron_expression.as_deref(), task.every_seconds, dt(&task.at_datetime), &task.timezone, None, task.run_count) {
             wait_until(nxt, Utc::now).await;
-            // Firing runs detached so aborting the timer never cancels a dispatch mid-way.
-            let me = self.clone();
-            let t = task.clone();
-            let _ = tokio::spawn(async move { me.fire_task(t, None, FireKind::Slot(nxt)).await }).await;
+            // Register the detached slot before an edit can invalidate its version.
+            let fire = {
+                let _g = self.state_lock.lock().await;
+                if !self.st.lock().unwrap().timers.get(&task.slug).is_some_and(|h| h.id() == tokio::task::id()) {
+                    return;
+                }
+                self.spawn_slot(task.clone(), nxt)
+            };
+            let _ = fire.await;
             let fresh = match db::get_task_by_slug(&self.pool, &task.slug).await {
                 Ok(Some(f)) => f,
                 _ => break,
@@ -675,10 +694,13 @@ impl TaskScheduler {
                 break;
             }
         }
-        self.st.lock().unwrap().timers.remove(&task.slug);
+        let mut st = self.st.lock().unwrap();
+        if st.timers.get(&task.slug).is_some_and(|h| h.id() == tokio::task::id()) {
+            st.timers.remove(&task.slug);
+        }
     }
 
-    async fn fire_task(self: Arc<Self>, task: ScheduledTask, v: Option<u64>, kind: FireKind) {
+    async fn fire_task(self: Arc<Self>, task: ScheduledTask, v: u64, kind: FireKind) {
         // Superseded, or another fire of this task is running: nothing to do.
         let Some(v) = self.st.lock().unwrap().dispatch.begin(&task.id, v) else {
             return;

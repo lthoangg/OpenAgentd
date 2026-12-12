@@ -66,7 +66,7 @@ fn parse_field(spec: &str, min: u32, max: u32, names: Option<(&[&str], u32)>) ->
         let mut v = lo;
         while v <= hi {
             allowed[v as usize] = true;
-            v += step;
+            v = v.checked_add(step)?;
         }
     }
     Some(Field { allowed, star })
@@ -203,7 +203,7 @@ pub fn next_fire(
         }
         "every" => {
             let s = every_seconds.filter(|s| *s > 0)?;
-            Some(now + Duration::seconds(s))
+            now.checked_add_signed(Duration::try_seconds(s)?)
         }
         "cron" => {
             let expr = cron_expression.filter(|e| !e.is_empty())?;
@@ -214,7 +214,10 @@ pub fn next_fire(
             for _ in 0..10_000 {
                 match tz.from_local_datetime(&cand) {
                     chrono::LocalResult::Single(d) => return Some(d.with_timezone(&Utc)),
-                    chrono::LocalResult::Ambiguous(a, _) => return Some(a.with_timezone(&Utc)),
+                    chrono::LocalResult::Ambiguous(first, second) => {
+                        let future = if first > now { first } else { second };
+                        return Some(future.with_timezone(&Utc));
+                    }
                     chrono::LocalResult::None => cand = c.next_after(cand)?,
                 }
             }
@@ -230,6 +233,28 @@ mod tests {
 
     fn utc(s: &str) -> DateTime<Utc> {
         DateTime::parse_from_rfc3339(s).unwrap().with_timezone(&Utc)
+    }
+
+    #[test]
+    fn reject_overflowing_step() {
+        assert!(!validate_cron("1/4294967295 * * * *"));
+    }
+
+    #[test]
+    fn reject_unrepresentable_interval() {
+        for seconds in [i64::MAX, 10_000_000_000_000] {
+            assert_eq!(next_fire("every", None, Some(seconds), None, "UTC", None, 0), None);
+            let mut edit = super::super::TaskUpdate { every_seconds: Some(seconds), ..Default::default() };
+            assert!(edit.validate().is_err());
+        }
+    }
+
+    #[test]
+    fn repeated_hour_never_returns_a_past_slot() {
+        let next = |after| next_fire("cron", Some("15 1 * * *"), None, None, "America/New_York", Some(utc(after)), 0);
+        assert_eq!(next("2026-11-01T05:10:00Z"), Some(utc("2026-11-01T05:15:00Z")));
+        assert_eq!(next("2026-11-01T06:10:00Z"), Some(utc("2026-11-01T06:15:00Z")));
+        assert_eq!(next("2026-11-01T06:15:00Z"), Some(utc("2026-11-02T06:15:00Z")));
     }
 
     #[test]

@@ -18,11 +18,11 @@ use std::collections::HashMap;
 pub(super) enum DispatchState {
     /// Nothing in flight.
     Idle,
-    /// `n` spawned fires (start-up and Run now) have not finished and none is
+    /// `n` spawned fires have not finished and none is
     /// inside its firing section yet.
     Queued { n: u32, version: u64 },
     /// One fire is inside its firing section. `queued`: spawned fires not
-    /// finished, including this one when it was spawned (a timer's is not).
+    /// finished, including this one when it was spawned.
     Firing { version: u64, queued: u32 },
 }
 
@@ -30,9 +30,8 @@ pub(super) enum DispatchState {
 pub(super) enum DispatchEvent {
     /// A fire was spawned.
     Queue,
-    /// A fire starts. `version`: the one it was scheduled under, or `None`
-    /// for a timer's, which takes whatever is current.
-    Begin { version: Option<u64> },
+    /// A fire must still match its scheduled version.
+    Begin { version: u64 },
     /// The fire's firing section ended.
     End,
     /// A spawned fire finished.
@@ -87,8 +86,8 @@ impl Machine for DispatchMachine {
             (S::Idle, E::Queue) => S::Queued { n: 1, version: 0 },
             (S::Queued { n, version }, E::Queue) => S::Queued { n: n + 1, version },
             (S::Firing { version, queued }, E::Queue) => S::Firing { version, queued: queued + 1 },
-            (S::Idle, E::Begin { version }) if version.unwrap_or(0) == 0 => S::Firing { version: 0, queued: 0 },
-            (S::Queued { n, version }, E::Begin { version: v }) if v.unwrap_or(version) == version => S::Firing { version, queued: n },
+            (S::Idle, E::Begin { version: 0 }) => S::Firing { version: 0, queued: 0 },
+            (S::Queued { n, version }, E::Begin { version: v }) if v == version => S::Firing { version, queued: n },
             (S::Firing { version, queued }, E::End) => settled(version, queued),
             (S::Queued { n, version }, E::Dequeue) if n > 0 => settled(version, n - 1),
             (S::Firing { version, queued }, E::Dequeue) if queued > 0 => S::Firing { version, queued: queued - 1 },
@@ -171,7 +170,7 @@ impl Dispatches {
 
     /// Start a fire: its version, or `None` when it is superseded or another
     /// fire of the task is running (an ordinary refusal).
-    pub(super) fn begin(&mut self, id: &str, version: Option<u64>) -> Option<u64> {
+    pub(super) fn begin(&mut self, id: &str, version: u64) -> Option<u64> {
         let next = DispatchMachine::step(&self.state(id), &DispatchEvent::Begin { version })?;
         self.store(id, next);
         Some(next.version())
@@ -204,7 +203,7 @@ mod tests {
     /// targets the state's data picks between.
     #[test]
     fn step_lands_only_where_the_table_says() {
-        let events = [E::Queue, E::Begin { version: None }, E::Begin { version: Some(0) }, E::Begin { version: Some(2) }, E::End, E::Dequeue, E::Invalidate];
+        let events = [E::Queue, E::Begin { version: 0 }, E::Begin { version: 2 }, E::End, E::Dequeue, E::Invalidate];
         let mut wrong = Vec::new();
         let mut reached = std::collections::HashSet::new();
         for s in states() {
@@ -230,14 +229,14 @@ mod tests {
     #[test]
     fn a_second_fire_is_refused_while_one_runs() {
         let firing = S::Firing { version: 0, queued: 0 };
-        assert_eq!(DispatchMachine::step(&firing, &E::Begin { version: None }), None);
+        assert_eq!(DispatchMachine::step(&firing, &E::Begin { version: 0 }), None);
     }
 
     #[test]
     fn a_superseded_fire_is_refused() {
         let queued = S::Queued { n: 1, version: 3 };
-        assert_eq!(DispatchMachine::step(&queued, &E::Begin { version: Some(2) }), None);
-        assert_eq!(DispatchMachine::step(&S::Idle, &E::Begin { version: Some(1) }), None);
+        assert_eq!(DispatchMachine::step(&queued, &E::Begin { version: 2 }), None);
+        assert_eq!(DispatchMachine::step(&S::Idle, &E::Begin { version: 1 }), None);
     }
 
     #[test]
@@ -264,7 +263,7 @@ mod tests {
     fn a_spawned_fire_runs_queue_begin_end_dequeue() {
         let mut d = Dispatches::default();
         d.queue("t");
-        assert_eq!(d.begin("t", Some(0)), Some(0));
+        assert_eq!(d.begin("t", 0), Some(0));
         assert_eq!(d.state("t"), S::Firing { version: 0, queued: 1 });
         d.end("t");
         assert_eq!(d.state("t"), S::Queued { n: 1, version: 0 });
@@ -282,7 +281,7 @@ mod tests {
                 let (d, gate) = (d.clone(), gate.clone());
                 std::thread::spawn(move || {
                     gate.wait();
-                    let won = d.lock().unwrap().begin("t", None).is_some();
+                    let won = d.lock().unwrap().begin("t", 0).is_some();
                     won as usize
                 })
             })

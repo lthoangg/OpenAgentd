@@ -118,7 +118,7 @@ impl Machine for TaskMachine {
             (S::Pending | S::Running | S::Failed { .. }, E::Fire) => S::Running,
             (S::Running | S::Pending | S::Failed { retrying: true }, E::Ran { failed, at_limit, one_shot }) => {
                 if failed {
-                    S::Failed { retrying: !at_limit }
+                    S::Failed { retrying: !at_limit && !one_shot }
                 } else if at_limit || one_shot {
                     S::Completed
                 } else {

@@ -35,11 +35,12 @@ impl std::fmt::Display for ServerState {
     }
 }
 
-/// Lifecycle of one runner, which starts at most once (a restart replaces
-/// the runner). `Starting` and `Stopping` are the unsettled states: the
-/// others end the start attempt, and only `Ready` means the server is
-/// usable. A ready server can still stop or fail; every other settled state is
-/// final, so a late completion cannot overwrite it.
+/// Lifecycle of one runner (a restart replaces the runner). `Starting` and
+/// `Stopping` are the unsettled states: the others end the start attempt, and
+/// only `Ready` means the server is usable. A ready server can still stop,
+/// fail, or lose its connection, which takes it back to `Starting` while the
+/// runner connects again; every other settled state is final, so a late
+/// completion cannot overwrite it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum RunnerState {
     Stopped,
@@ -88,8 +89,10 @@ impl RunnerState {
 pub(crate) enum RunnerEvent {
     /// The server answered and its tools are known.
     Ready,
-    /// The start attempt failed, or a ready server's connection ended.
+    /// The start attempt failed, or the runner gave up reconnecting.
     Failed,
+    /// A ready server's connection ended: the runner connects again.
+    Lost,
     /// The server needs the user to sign in, or to add OAuth credentials.
     NeedsAuth,
     /// Someone asked the runner to stop.
@@ -108,7 +111,8 @@ impl Machine for RunnerMachine {
         ("starting", "needs_auth", "auth_required"),
         ("starting", "stop", "stopping"),
         ("ready", "stop", "stopping"),
-        // The server's connection ended on its own.
+        // The server's connection ended on its own: connect again, or give up.
+        ("ready", "lost", "starting"),
         ("ready", "failed", "error"),
         // A second asker joins the stop in progress; the process going down wins.
         ("stopping", "stop", "stopping"),
@@ -136,6 +140,7 @@ impl Machine for RunnerMachine {
         match e {
             RunnerEvent::Ready => "ready",
             RunnerEvent::Failed => "failed",
+            RunnerEvent::Lost => "lost",
             RunnerEvent::NeedsAuth => "needs_auth",
             RunnerEvent::Stop { .. } => "stop",
             RunnerEvent::Finished => "finished",
@@ -147,6 +152,7 @@ impl Machine for RunnerMachine {
         match (s, e) {
             (Starting, RunnerEvent::Ready) => Some(Ready),
             (Starting | Ready | Stopping { .. }, RunnerEvent::Failed) => Some(Error),
+            (Ready, RunnerEvent::Lost) => Some(Starting),
             (Starting | Stopping { .. }, RunnerEvent::NeedsAuth) => Some(AuthRequired),
             (Starting | Ready, RunnerEvent::Stop { keep_session }) => Some(Stopping { keep_session: *keep_session }),
             (Stopping { keep_session: kept }, RunnerEvent::Stop { keep_session }) => Some(Stopping { keep_session: *kept || *keep_session }),

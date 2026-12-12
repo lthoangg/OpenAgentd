@@ -34,9 +34,8 @@ pub async fn create_session(pool: &DbPool, sender: &str, workspace: &str, reply:
     let mut thinking_level = nonempty(sender_row.as_ref().and_then(|r| r.thinking_level.clone()));
     if read_only {
         let settings = appv3_core::runtime_settings::agent_settings().unwrap_or_default();
-        if let Some(m) = settings.read_only_model {
-            (model, thinking_level) = (Some(m), settings.read_only_thinking_level);
-        }
+        let layer = layer_model(&settings, Job::Explore, model, thinking_level);
+        (model, thinking_level) = (layer.model, layer.thinking_level);
     }
     let fork = fork && !read_only;
     db::create_session(
@@ -54,6 +53,43 @@ pub async fn create_session(pool: &DbPool, sender: &str, workspace: &str, reply:
             }
             Err(e)
         }
+    }
+}
+
+/// The work a delegated session is started for; it picks the model layer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Job {
+    /// Changes files: every tool, on the middle layer.
+    Full,
+    /// Reviews work: read-only tools, on the middle layer.
+    Review,
+    /// Finds facts: read-only tools, on the fast layer.
+    Explore,
+}
+
+/// The model a delegated session runs, from [`layer_model`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Layer {
+    pub model: Option<String>,
+    pub thinking_level: Option<String>,
+    /// It runs its sender's model and thinking level, so a fork reads the
+    /// sender's prompt cache. A session on another model never forks.
+    pub may_fork: bool,
+}
+
+/// The model and thinking level for `job`, from the layers in Settings. An
+/// empty layer uses the one above it: explore, then edit and review
+/// (`agent_model`), then the sender's own model (the top layer). A layer's
+/// level goes with its model; unset means the model's default.
+pub fn layer_model(settings: &appv3_core::runtime_settings::AgentSettings, job: Job, sender_model: Option<String>, sender_level: Option<String>) -> Layer {
+    let explore = (job == Job::Explore).then(|| settings.explore_model.clone().map(|m| (m, settings.explore_thinking_level.clone()))).flatten();
+    let middle = || settings.agent_model.clone().map(|m| (m, settings.agent_thinking_level.clone()));
+    match explore.or_else(middle) {
+        Some((model, level)) => {
+            let may_fork = sender_model.as_deref() == Some(model.as_str()) && sender_level == level;
+            Layer { model: Some(model), thinking_level: level, may_fork }
+        }
+        None => Layer { model: sender_model, thinking_level: sender_level, may_fork: true },
     }
 }
 
@@ -135,6 +171,50 @@ mod tests {
             kind: "chat".into(),
             pinned: false,
         }
+    }
+
+    #[test]
+    fn each_job_runs_its_layer_and_an_empty_layer_uses_the_one_above() {
+        use appv3_core::runtime_settings::AgentSettings;
+        let s = |agent: Option<&str>, explore: Option<&str>| AgentSettings {
+            agent_model: agent.map(String::from),
+            agent_thinking_level: agent.map(|_| "medium".into()),
+            explore_model: explore.map(String::from),
+            explore_thinking_level: explore.map(|_| "low".into()),
+            ..Default::default()
+        };
+        let pick = |settings: &AgentSettings, job| {
+            let l = layer_model(settings, job, Some("p:strong".into()), Some("high".into()));
+            (l.model.unwrap(), l.thinking_level, l.may_fork)
+        };
+        let (strong, mid, fast) =
+            (("p:strong".to_string(), Some("high".to_string())), ("p:mid".to_string(), Some("medium".to_string())), ("p:fast".to_string(), Some("low".to_string())));
+        let row = |(m, l): &(String, Option<String>), fork| (m.clone(), l.clone(), fork);
+        // Nothing set: every job on the sender's model, and a fork is allowed.
+        for job in [Job::Full, Job::Review, Job::Explore] {
+            assert_eq!(pick(&s(None, None), job), row(&strong, true), "{job:?}");
+        }
+        // Middle layer set: edit and review move there, explore follows it.
+        for job in [Job::Full, Job::Review, Job::Explore] {
+            assert_eq!(pick(&s(Some("p:mid"), None), job), row(&mid, false), "{job:?}");
+        }
+        // Fast layer set alone: only explore moves.
+        assert_eq!(pick(&s(None, Some("p:fast")), Job::Explore), row(&fast, false));
+        assert_eq!(pick(&s(None, Some("p:fast")), Job::Full), row(&strong, true));
+        assert_eq!(pick(&s(None, Some("p:fast")), Job::Review), row(&strong, true));
+        // Both set.
+        assert_eq!(pick(&s(Some("p:mid"), Some("p:fast")), Job::Full), row(&mid, false));
+        assert_eq!(pick(&s(Some("p:mid"), Some("p:fast")), Job::Explore), row(&fast, false));
+    }
+
+    #[test]
+    fn a_layer_equal_to_the_senders_model_and_level_may_fork() {
+        use appv3_core::runtime_settings::AgentSettings;
+        let mid = AgentSettings { agent_model: Some("p:mid".into()), agent_thinking_level: Some("medium".into()), ..Default::default() };
+        let same = layer_model(&mid, Job::Full, Some("p:mid".into()), Some("medium".into()));
+        assert!(same.may_fork, "an agent of a middle-layer agent forks");
+        let other_level = layer_model(&mid, Job::Full, Some("p:mid".into()), Some("high".into()));
+        assert!(!other_level.may_fork, "another thinking level reads another cache");
     }
 
     fn call(id: &str) -> String {

@@ -32,8 +32,8 @@ fn user_texts(call: &appv3_providers::mock::MockCall) -> Vec<String> {
 
 fn save_read_only_model(model: Option<&str>, level: Option<&str>) {
     let mut a = appv3_core::runtime_settings::agent_settings().unwrap();
-    a.read_only_model = model.map(String::from);
-    a.read_only_thinking_level = level.map(String::from);
+    a.explore_model = model.map(String::from);
+    a.explore_thinking_level = level.map(String::from);
     appv3_core::runtime_settings::save_agent_settings(&a).unwrap();
 }
 

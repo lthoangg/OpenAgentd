@@ -214,7 +214,7 @@ async fn get_registry() -> ApiResult<Response> {
 // ── agent settings ──────────────────────────────────────────────────────────
 
 fn settings_json(a: &rs::AgentSettings) -> Value {
-    json!({"model": a.model, "thinking_level": a.thinking_level, "read_only_model": a.read_only_model, "read_only_thinking_level": a.read_only_thinking_level})
+    json!({"model": a.model, "thinking_level": a.thinking_level, "read_only_model": a.explore_model, "read_only_thinking_level": a.explore_thinking_level})
 }
 
 async fn get_settings() -> ApiResult<Response> {
@@ -249,7 +249,7 @@ fn apply_settings_with(mut a: rs::AgentSettings, body: &Value, levels_of: impl F
         return Err(ApiError::unprocessable(format!("Unknown field '{k}'.")));
     }
     apply_model(&mut a.model, &mut a.thinking_level, field(body, "model")?, field(body, "thinking_level")?, &levels_of)?;
-    apply_model(&mut a.read_only_model, &mut a.read_only_thinking_level, field(body, "read_only_model")?, field(body, "read_only_thinking_level")?, &levels_of)?;
+    apply_model(&mut a.explore_model, &mut a.explore_thinking_level, field(body, "read_only_model")?, field(body, "read_only_thinking_level")?, &levels_of)?;
     Ok(a)
 }
 
@@ -303,8 +303,8 @@ async fn put_settings(raw: Bytes) -> ApiResult<Response> {
         "agent_settings_saved model={:?} thinking_level={:?} read_only_model={:?} read_only_thinking_level={:?}",
         saved.model,
         saved.thinking_level,
-        saved.read_only_model,
-        saved.read_only_thinking_level
+        saved.explore_model,
+        saved.explore_thinking_level
     );
     Ok(json(settings_json(&saved)))
 }
@@ -357,12 +357,12 @@ mod tests {
         let levels = |m: Option<&str>| if m == Some("p:thinks") { vec!["low".to_string(), "high".to_string()] } else { vec![] };
         let put = |a, body| apply_settings_with(a, &body, levels);
         let a = put(settings(Some("p:main"), None), json!({"read_only_model": "p:thinks", "read_only_thinking_level": "low"})).unwrap();
-        assert_eq!((a.model.as_deref(), a.read_only_model.as_deref(), a.read_only_thinking_level.as_deref()), (Some("p:main"), Some("p:thinks"), Some("low")));
+        assert_eq!((a.model.as_deref(), a.explore_model.as_deref(), a.explore_thinking_level.as_deref()), (Some("p:main"), Some("p:thinks"), Some("low")));
         let e = put(a.clone(), json!({"read_only_thinking_level": "max"})).unwrap_err();
         assert!(e.detail.as_str().unwrap().contains("does not offer thinking level 'max'"), "{e:?}");
         assert!(put(a.clone(), json!({"read_only_model": "thinks"})).is_err(), "the id needs a provider");
         let cleared = put(a, json!({"read_only_model": null})).unwrap();
-        assert_eq!((cleared.read_only_model, cleared.read_only_thinking_level), (None, None), "Same as main clears both");
+        assert_eq!((cleared.explore_model, cleared.explore_thinking_level), (None, None), "Same as main clears both");
         assert_eq!(settings_json(&settings(None, None))["read_only_model"], Value::Null);
     }
 

@@ -197,11 +197,18 @@ pub struct AgentSettings {
     pub model: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub thinking_level: Option<String>,
-    /// The model `team` gives a `read_only` agent; `None`: its sender's.
+    /// The model `team` gives agents that edit or review (the middle
+    /// layer); `None`: their sender's.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub read_only_model: Option<String>,
+    pub agent_model: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub read_only_thinking_level: Option<String>,
+    pub agent_thinking_level: Option<String>,
+    /// The model `team` gives agents that explore (the fast layer); `None`:
+    /// the middle layer's. Read from the earlier `read_only_*` keys too.
+    #[serde(skip_serializing_if = "Option::is_none", alias = "read_only_model")]
+    pub explore_model: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none", alias = "read_only_thinking_level")]
+    pub explore_thinking_level: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
@@ -408,8 +415,10 @@ pub fn agent_settings_from(path: &Path) -> Result<AgentSettings> {
     Ok(AgentSettings {
         model: some(a.model),
         thinking_level: some(a.thinking_level),
-        read_only_model: some(a.read_only_model),
-        read_only_thinking_level: some(a.read_only_thinking_level),
+        agent_model: some(a.agent_model),
+        agent_thinking_level: some(a.agent_thinking_level),
+        explore_model: some(a.explore_model),
+        explore_thinking_level: some(a.explore_thinking_level),
     })
 }
 
@@ -768,7 +777,14 @@ mod tests {
         assert_eq!(agent_settings_from(&p).unwrap(), AgentSettings::default(), "empty values are unset");
         std::fs::write(&p, "agent:\n  read_only_model: p:small\n  read_only_thinking_level: low\n").unwrap();
         let ro = agent_settings_from(&p).unwrap();
-        assert_eq!((ro.model, ro.read_only_model.as_deref(), ro.read_only_thinking_level.as_deref()), (None, Some("p:small"), Some("low")));
+        assert_eq!(
+            (ro.model, ro.explore_model.as_deref(), ro.explore_thinking_level.as_deref()),
+            (None, Some("p:small"), Some("low")),
+            "the earlier read_only keys read as explore"
+        );
+        std::fs::write(&p, "agent:\n  agent_model: p:mid\n  explore_model: p:small\n").unwrap();
+        let layers = agent_settings_from(&p).unwrap();
+        assert_eq!((layers.agent_model.as_deref(), layers.explore_model.as_deref()), (Some("p:mid"), Some("p:small")));
     }
 
     /// A model's Responses API choice is written only once made, reads

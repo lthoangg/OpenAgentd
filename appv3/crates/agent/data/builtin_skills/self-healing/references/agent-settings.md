@@ -2,24 +2,32 @@
 
 There is one agent, and its prompt and tools are built into OpenAgentd: there
 is no agent file to edit. The `team` tool starts a copy of the agent (same
-prompt, tools, skills, model and thinking level). `team` takes no `profile`
-and no `model`. An `agents/` folder or `code.md` left from earlier releases
+prompt and skills) on the model of its mode's layer below. `team` takes no
+`profile` and no `model`. An `agents/` folder or `code.md` left from earlier releases
 is ignored. Don't create or edit them.
 
-What the user can change is the **default model** and **thinking level**,
-under `agent:` in `<CONFIG_DIR>/settings.yaml` (Settings → Models & keys →
-Default model in the app):
+What the user can change is three models and their thinking levels, under
+`agent:` in `<CONFIG_DIR>/settings.yaml` (Settings → Models & keys → Models
+in the app):
 
 ```yaml
 agent:
-  model: anthropic:claude-sonnet-4-6
+  model: openai:gpt-5            # the default model: sessions and the lead
   thinking_level: high
+  agent_model: openai:gpt-5-mini # team modes full and review
+  agent_thinking_level: medium
+  explore_model: openai:gpt-5-nano # team mode explore
+  explore_thinking_level: low
 ```
+
+An unset `explore_model` uses `agent_model`, and an unset `agent_model` the
+starting session's model. Each `*thinking_level` belongs to the model beside
+it.
 
 | Field | Values |
 |-------|--------|
-| `model` | `provider:model`, which must contain `:`. Provider ids: `anthropic`, `openai`, `googlegenai`, `openrouter`, `vertexai`, `bedrock`, `copilot`, `codex`, `local`, `deepseek`, `xai`, `zai`, … plus provider plugins. The provider must already be configured. |
-| `thinking_level` | `none`, `low`, `medium`, `high`; some models also accept `xhigh` / `max`. Omit it for the model's default. |
+| `model`, `agent_model`, `explore_model` | `provider:model`, which must contain `:`. Provider ids: `anthropic`, `openai`, `googlegenai`, `openrouter`, `vertexai`, `bedrock`, `copilot`, `codex`, `local`, `deepseek`, `xai`, `zai`, … plus provider plugins. The provider must already be configured. |
+| `thinking_level`, `agent_thinking_level`, `explore_thinking_level` | `none`, `low`, `medium`, `high`; some models also accept `xhigh` / `max`. Omit it for the model's default. |
 
 Edit only the `agent:` block and keep the rest of `settings.yaml` as it is.
 
@@ -42,7 +50,7 @@ skill, not in a prompt file.
 | Change | Takes effect |
 |--------|-------------|
 | `agent:` edited | Next turn. An unreadable `settings.yaml` keeps the previous config and logs `agent_config_refresh_failed`. |
-| Copies already running | Keep the config they started with; a new `team` copy uses the new default. |
+| Copies already running | Keep the model they started with; a new `team` copy uses the new settings. |
 
 ## Failure modes
 

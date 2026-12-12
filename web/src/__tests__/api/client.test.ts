@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it, mock } from 'bun:test'
+import { afterEach, describe, expect, it, mock, spyOn } from 'bun:test'
+import * as platform from '@/utils/client-platform'
 import {
   cancelQueuedMessage, createWorktree, getAgentSettings, getRegistry,
   listTeam, listWaiting, postAgentChat,
@@ -39,6 +40,29 @@ describe('resolveApiUrl', () => {
 })
 
 describe('postAgentChat', () => {
+  it('reports the sending platform, independently of window width', async () => {
+    const sent = recordFetch(() => new Response('{}'))
+    const getPlatform = spyOn(platform, 'getClientPlatform')
+    const width = window.innerWidth
+    try {
+      for (const [os, isTauri, expected] of [
+        ['macos', true, 'desktop_app'], ['ios', true, 'mobile_app'],
+        ['linux', false, 'desktop_browser'], ['android', false, 'mobile_browser'],
+        ['unknown', false, null],
+      ] as const) {
+        getPlatform.mockReturnValue({ os, isTauri })
+        for (const size of [390, 1440]) {
+          window.innerWidth = size
+          await postAgentChat('hello', 'sid', false, '/repo/app')
+          expect((sent[sent.length - 1].body as FormData).get('client_surface')).toBe(expected)
+        }
+      }
+    } finally {
+      window.innerWidth = width
+      getPlatform.mockRestore()
+    }
+  })
+
   it('submitOAuthCallback sends credential_id only when an account is given', async () => {
     const bodies: unknown[] = []
     globalThis.fetch = mock((_url, init) => {

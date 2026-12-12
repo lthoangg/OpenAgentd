@@ -59,7 +59,8 @@ async fn harness_with(name: &str, sid: String, turns: Vec<appv3_providers::mock:
 
 impl Harness {
     async fn send(&self, text: &str) {
-        self.session.handle_user_message(UserMessage { content: text.into(), session_id: self.sid.clone(), origin: "user".into(), ..Default::default() }).await.unwrap();
+        let extra = json!({"client_surface":"desktop_app"}).as_object().cloned();
+        self.session.handle_user_message(UserMessage { content: text.into(), session_id: self.sid.clone(), origin: "user".into(), extra, ..Default::default() }).await.unwrap();
         if let Some(mut sub) = store().attach(&self.sid) {
             let _ = tokio::time::timeout(Duration::from_secs(10), async { while sub.next().await.is_some() {} }).await;
         }
@@ -135,6 +136,28 @@ async fn a_new_message_does_not_overtake_steers_left_queued() {
 const STEER: &str = "also check @src/a.rs";
 const CONTEXT: &str = "<file path=\"src/a.rs\">fn a() {}</file>";
 
+#[tokio::test]
+async fn handoff_ignores_cancelled_messages_and_follows_delivery_order() {
+    let h = harness("handoff").await;
+    h.send("start").await;
+    let tag = |surface: &str| json!({"client_surface":surface}).as_object().cloned();
+    let held = |text, surface| appv3_db::save_held_user_message(&h.pool, &h.sid, text, tag(surface));
+    held("later", "mobile_app").await.unwrap();
+    let cancelled = held("cancel", "desktop_browser").await.unwrap();
+    assert!(appv3_db::cancel_queued_user_message(&h.pool, &h.sid, &cancelled.id).await.unwrap());
+    held("again", "mobile_app").await.unwrap();
+    held("back", "desktop_app").await.unwrap();
+    appv3_db::save_queued_user_message(&h.pool, &h.sid, "now", tag("desktop_app")).await.unwrap();
+    appv3_db::release_queued_user_messages_with(&h.pool, &h.sid, None, false).await.unwrap();
+    appv3_db::release_queued_user_messages(&h.pool, &h.sid, None).await.unwrap();
+    let messages = appv3_agent::history::get_messages_for_llm(&h.pool, &h.sid).await.unwrap();
+    let notes: Vec<_> = messages.iter().filter_map(|m| m.content()).filter(|c| c.starts_with("The user switched")).collect();
+    assert_eq!(notes.len(), 2);
+    assert!(notes[0].contains("desktop app to the mobile app"));
+    assert!(notes[1].contains("mobile app to the desktop app"));
+    assert_eq!(h.stored_user_texts().await, ["start", "now", "later", "again", "back"]);
+}
+
 /// While it runs, saves a steer with an @-mention the way the chat route does
 /// (`persist_queued_user_message`): a queued row, plus a hidden context row
 /// pointing at it.
@@ -149,7 +172,8 @@ impl Tool for SteerWhileRunning {
         "steer_now"
     }
     async fn run(&self, _ctx: &ToolContext, _args: Value) -> ToolResult {
-        let queued = appv3_db::save_queued_user_message(&self.pool, &self.sid, STEER, None).await.unwrap();
+        let mobile = json!({"client_surface":"mobile_app"}).as_object().cloned();
+        let queued = appv3_db::save_queued_user_message(&self.pool, &self.sid, STEER, mobile).await.unwrap();
         let extra = json!({
             "hidden_from_user": true,
             "hidden_from_summary": true,
@@ -166,7 +190,7 @@ impl Tool for SteerWhileRunning {
 /// A steer read mid-turn reaches the model with the files it mentions, and
 /// the transcript keeps that context with it, after the steer.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_steer_read_mid_turn_brings_its_mention_context() {
+async fn a_steer_read_mid_turn_brings_its_mention_context_and_handoff() {
     let h = harness_with("mention", uuid::Uuid::now_v7().to_string(), vec![MockProvider::tool_call("call_1", "steer_now", "{}"), MockProvider::text("Done.")], |pool, sid| {
         vec![Arc::new(SteerWhileRunning { pool, sid }) as Arc<dyn Tool>]
     })
@@ -178,6 +202,7 @@ async fn a_steer_read_mid_turn_brings_its_mention_context() {
     let steer = read.find(STEER).unwrap_or_else(|| panic!("steer not read: {read:?}"));
     let context = read.find(CONTEXT).unwrap_or_else(|| panic!("the steer's context was not read with it: {read:?}"));
     assert!(steer < context, "context read before its steer: {read:?}");
+    assert_eq!(read.matches("from the desktop app to the mobile app").count(), 1);
     let sent_roles: Vec<&str> = {
         let calls = h.mock.calls.lock().unwrap();
         calls[1]

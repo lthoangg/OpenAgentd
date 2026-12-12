@@ -234,8 +234,11 @@ async fn agent_chat(State(st): State<AppState>, req: Request) -> ApiResult<Respo
         save_run_settings(&st.pool, &sid, row, model_change, None, Some(Some(cred))).await?;
     }
     let message = message.unwrap_or_default();
-    let attachments = form.files;
     let mut extra = serde_json::Map::new();
+    if let Some(surface) = form.get("client_surface").and_then(|s| serde_json::from_value::<appv3_agent::history::ClientSurface>(json!(s)).ok()) {
+        extra.insert("client_surface".into(), json!(surface));
+    }
+    let attachments = form.files;
     if one_shot_run {
         extra.insert(appv3_agent::agent::ONE_SHOT_RUN_EXTRA.to_string(), json!(true));
     }

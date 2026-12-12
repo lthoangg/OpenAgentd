@@ -752,6 +752,7 @@ async fn http_api_end_to_end() {
     old_mode_fields_flow(&c, root.path()).await;
     skill_slash_command_flow(&c, &pool, root.path()).await;
     concurrent_first_chat_flow(&c, &pool, root.path()).await;
+    client_handoff_flow(&c, &pool, root.path()).await;
     server_name_flow(&c).await;
     model_settings_flow(&c).await;
     provider_credentials_flow(&c, &pool, root.path()).await;
@@ -1275,6 +1276,23 @@ async fn concurrent_first_chat_flow(c: &Client, pool: &appv3_db::DbPool, root: &
     }
     let row = appv3_db::get_workspace_by_path(pool, &appv3_db::resolve_path(wss)).await.unwrap().expect("registered");
     assert_eq!(row.state(), appv3_db::WorkspaceState::Live);
+}
+
+async fn client_handoff_flow(c: &Client, pool: &appv3_db::DbPool, root: &std::path::Path) {
+    let ws = root.join("handoff");
+    std::fs::create_dir_all(&ws).unwrap();
+    let mut sid = String::new();
+    for surface in ["desktop_app", "not a client", "mobile_app", "mobile_app", "desktop_app"] {
+        let (status, v) = c.form("/api/agent/chat", &[("workspace", ws.to_str().unwrap()), ("session_id", &sid), ("message", "hello"), ("client_surface", surface)]).await;
+        assert_eq!(status, StatusCode::ACCEPTED, "{v}");
+        sid = v["session_id"].as_str().unwrap().to_owned();
+        wait_idle(&sid).await;
+    }
+    let messages = appv3_agent::history::get_messages_for_llm(pool, &sid).await.unwrap();
+    let notes: Vec<_> = messages.iter().filter_map(|m| m.content()).filter(|c| c.starts_with("The user switched")).collect();
+    assert_eq!(notes.len(), 2);
+    assert!(notes[0].contains("desktop app to the mobile app"));
+    assert!(notes[1].contains("mobile app to the desktop app"));
 }
 
 async fn preview_routes(c: &Client, root: &std::path::Path) {

@@ -124,7 +124,13 @@ impl Checkpointer {
                 })
                 .collect()
         };
-        let new_idx: Vec<usize> = (0..state.messages.len()).filter(|&i| state.messages[i].meta().db_id.is_none()).collect();
+        // Handoffs are reconstructed from delivered prompts on every load.
+        let new_idx: Vec<usize> = (0..state.messages.len())
+            .filter(|&i| {
+                let meta = state.messages[i].meta();
+                meta.db_id.is_none() && !meta.extra.as_ref().is_some_and(|e| e.contains_key("client_handoff"))
+            })
+            .collect();
         if !new_idx.is_empty() || !pin_updates.is_empty() {
             // One write transaction per sync: the batch lands whole or not at
             // all (unsaved messages keep no `db_id` and go again next sync).

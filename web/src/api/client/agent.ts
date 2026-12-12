@@ -2,6 +2,7 @@
  * OpenAgentd API client — agent sessions, workspace, and files.
  */
 
+import { getClientPlatform } from '@/utils/client-platform'
 import { apiBaseUrl, apiUrl } from '../base-url'
 import { apiAuthHeaders, withTokenParam } from '../auth'
 import { readSSE } from '../sse'
@@ -64,6 +65,11 @@ export async function postAgentChat(
   holdUntilTurnEnd = false,
 ): Promise<AgentChatResponse> {
   const formData = new FormData()
+  const { os, isTauri } = getClientPlatform()
+  if (os !== 'unknown') {
+    const device = os === 'ios' || os === 'android' ? 'mobile' : 'desktop'
+    formData.append('client_surface', `${device}_${isTauri ? 'app' : 'browser'}`)
+  }
   if (message) {
     formData.append('message', message)
   }

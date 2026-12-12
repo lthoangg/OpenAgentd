@@ -7,6 +7,9 @@ use appv3_providers::{AssistantMessage, ChatMessage, ContentBlock, EncryptedReas
 use serde_json::{json, Map, Value};
 use std::collections::HashSet;
 
+mod handoff;
+pub use handoff::ClientSurface;
+
 pub const INTERRUPTED_TOOL_RESULT: &str = "Tool execution was interrupted before a result could be recorded.";
 
 fn meta_from_row(row: &SessionMessage) -> MessageMeta {
@@ -197,6 +200,10 @@ fn attachment_hint_parts(message: &str, attachments: &[Value]) -> Vec<ContentBlo
 
 /// `apply_llm_content_overrides`.
 pub fn apply_llm_content_overrides(messages: Vec<ChatMessage>) -> Vec<ChatMessage> {
+    with_handoffs(messages, handoff::Handoff::default())
+}
+
+fn with_handoffs(messages: Vec<ChatMessage>, mut handoff: handoff::Handoff) -> Vec<ChatMessage> {
     let mut out = Vec::with_capacity(messages.len());
     for mut msg in messages {
         if let ChatMessage::User { content, parts, meta } = &mut msg {
@@ -223,7 +230,9 @@ pub fn apply_llm_content_overrides(messages: Vec<ChatMessage>) -> Vec<ChatMessag
                 }
             }
         }
+        let note = handoff.observe(&msg);
         out.push(msg);
+        out.extend(note);
     }
     out
 }
@@ -333,7 +342,11 @@ pub async fn get_messages_for_llm(pool: &DbPool, session_id: &str) -> Result<Vec
     let started = std::time::Instant::now();
     let rows = db::llm_window_rows(pool, session_id, true).await?;
     let rows_count = rows.len();
-    let messages = window_messages(rows);
+    let handoff = match rows.iter().find(|r| r.kind == db::kind::SUMMARY) {
+        Some(summary) => handoff::Handoff::before(pool, summary).await?,
+        None => handoff::Handoff::default(),
+    };
+    let messages = window_messages(rows, handoff);
     tracing::debug!("llm_window_loaded session_id={} rows={} elapsed_ms={}", session_id, rows_count, started.elapsed().as_millis());
     Ok(messages)
 }
@@ -342,14 +355,14 @@ pub async fn get_messages_for_llm(pool: &DbPool, session_id: &str) -> Result<Vec
 /// summary keeps its text but not its signed thinking: Anthropic binds that
 /// to the conversation the summary replaced, and rejects it once sent after
 /// the summary ("bound to a different conversation").
-fn window_messages(rows: Vec<SessionMessage>) -> Vec<ChatMessage> {
+fn window_messages(rows: Vec<SessionMessage>, handoff: handoff::Handoff) -> Vec<ChatMessage> {
     // `created_at` is the fixed-width `dt_db` form: text order is time order.
     let summarized_at = rows.iter().filter(|r| r.kind == db::kind::SUMMARY).map(|r| r.created_at.clone()).max();
     let stale: HashSet<String> = match &summarized_at {
         Some(at) => rows.iter().filter(|r| r.role == "assistant" && r.created_at < *at).map(|r| db::codec::api_uuid(&r.id)).collect(),
         None => HashSet::new(),
     };
-    let mut messages = apply_llm_content_overrides(deserialize_messages(rows, true));
+    let mut messages = with_handoffs(deserialize_messages(rows, true), handoff);
     for m in messages.iter_mut() {
         if let ChatMessage::Assistant(a) = m {
             if a.meta.db_id.as_ref().is_some_and(|id| stale.contains(id)) {
@@ -363,6 +376,16 @@ fn window_messages(rows: Vec<SessionMessage>) -> Vec<ChatMessage> {
 /// Rows → runtime messages without the pair sanitiser (queued injection).
 pub fn rows_to_llm_messages(rows: Vec<SessionMessage>) -> Vec<ChatMessage> {
     apply_llm_content_overrides(deserialize_messages(rows, false))
+}
+
+/// Already promoted rows must reach the agent even if the context lookup fails.
+pub(crate) async fn steer_messages(pool: &DbPool, rows: Vec<SessionMessage>) -> Vec<ChatMessage> {
+    let Some(first) = rows.first() else { return Vec::new() };
+    let handoff = handoff::Handoff::before(pool, first).await.unwrap_or_else(|error| {
+        tracing::warn!(%error, "steer_handoff_lookup_failed");
+        handoff::Handoff::default()
+    });
+    with_handoffs(deserialize_messages(rows, false), handoff)
 }
 
 // ── Persistence (typed save_message) ─────────────────────────────────────────
@@ -565,7 +588,7 @@ mod tests {
             row('c', "assistant", "chat", "2026-11-16 10:51:00.000000", signed),
         ];
 
-        let out = window_messages(rows);
+        let out = window_messages(rows, handoff::Handoff::default());
 
         let kept = out[1].as_assistant().unwrap();
         assert_eq!(kept.reasoning_signature, None);
@@ -648,6 +671,26 @@ mod tests {
         meta.kind = kind.into();
         meta.extra = extra.as_object().cloned();
         m
+    }
+
+    #[test]
+    fn handoff_only_between_known_clients_on_replay() {
+        let clients = ["desktop_app", "mobile_app", "desktop_browser", "mobile_browser"];
+        for a in clients {
+            for b in clients {
+                let prompt = |client| user_msg("chat", json!({"client_surface":client}));
+                let input = vec![prompt(a), prompt("unknown"), user_msg("chat", json!({})), prompt(b)];
+                for _ in 0..2 {
+                    let out = apply_llm_content_overrides(input.clone());
+                    assert_eq!(out.len(), 4 + usize::from(a != b));
+                    if a != b {
+                        assert_eq!(out[2].meta().kind, "chat");
+                        assert_eq!(out[4].meta().kind, "note");
+                        assert!(prompt_text(&out[4]).unwrap().contains(&format!("from the {} to the {}", a.replace('_', " "), b.replace('_', " "))));
+                    }
+                }
+            }
+        }
     }
 
     /// Notes and other agents' messages travel in the user role; only what

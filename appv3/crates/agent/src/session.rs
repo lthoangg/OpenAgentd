@@ -151,7 +151,7 @@ pub struct AgentSession {
     idle_compaction_delay: Mutex<Duration>,
     /// Pending expiry of the question the session waits on
     /// ([`crate::question_expiry`]); a new one replaces it.
-    question_timer: Mutex<Option<tokio::task::JoinHandle<()>>>,
+    question_timer: Mutex<Option<(String, tokio::task::JoinHandle<()>)>>,
     question_reply_window: Mutex<Duration>,
     /// How long a stopped turn may wind down before it is force-ended.
     stop_grace: Mutex<Duration>,

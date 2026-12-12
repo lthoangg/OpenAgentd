@@ -41,6 +41,7 @@ pub mod link;
 pub mod mux;
 pub mod names;
 pub mod noise;
+pub mod nonce;
 pub mod recovery;
 pub mod relay;
 pub mod roster;

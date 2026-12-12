@@ -106,12 +106,46 @@ fn make_room<V>(open: &mut HashMap<String, (Instant, V)>, key: &str, max: usize)
     }
 }
 
+/// The client the signer routes share: the routes build a [`Member`] per
+/// call, and a new client per call threw away the nonce the last answer
+/// brought, so each call began with a nonce fetch. Each call now takes a
+/// client that shares the held nonce (single-use: calls at the same time take
+/// turns, and one that finds none fetches its own). Kept for the device and
+/// account it was made for, and dropped when no account is signed in.
+fn client() -> &'static Mutex<Option<Cloud>> {
+    static CLIENT: OnceLock<Mutex<Option<Cloud>>> = OnceLock::new();
+    CLIENT.get_or_init(|| Mutex::new(None))
+}
+
+/// A client for `keys` and `account` that shares the held nonce of the
+/// previous call's, when it was for the same device, account and cloud.
+fn shared_client(keys: keys::DeviceKeys, account: Option<String>) -> Cloud {
+    let endpoints = Endpoints::current();
+    let mut held = client().lock().expect("signer client");
+    if let Some(c) = held.as_ref().filter(|c| c.device_id() == keys.id() && c.account_id == account && c.endpoints == endpoints) {
+        return c.sharing_nonce();
+    }
+    let fresh = Cloud::new(super::http(), endpoints, keys, account);
+    let out = fresh.sharing_nonce();
+    *held = Some(fresh);
+    out
+}
+
 /// This host's account as a member with its full keys and verified roster.
 pub(super) fn member() -> Result<Member, SignerError> {
+    let member = signed_in_member();
+    if member.is_err() {
+        // Signed out: its nonce is not kept.
+        *client().lock().expect("signer client") = None;
+    }
+    member
+}
+
+fn signed_in_member() -> Result<Member, SignerError> {
     let id = idstore::load(&super::identity_store()).ok().flatten().filter(|i| i.account_id.is_some()).ok_or(SignerError::NotSignedIn)?;
     let keys = id.keys().map_err(|_| SignerError::NotSignedIn)?;
     let known = id.roster.as_deref().and_then(|b| roster::parse(b).ok()).ok_or(SignerError::NotSignedIn)?;
-    Ok(Member::new(Cloud::new(super::http(), Endpoints::current(), keys, id.account_id.clone()), Some(known)))
+    Ok(Member::new(shared_client(keys, id.account_id.clone()), Some(known)))
 }
 
 /// Notes which devices the cloud lists as departed, so a roster written

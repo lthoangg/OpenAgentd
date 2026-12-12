@@ -166,6 +166,20 @@ async fn a_computer_creates_the_account_and_approves_the_others() {
     let mine = devices.iter().find(|d| d["me"] == true).unwrap();
     assert_eq!((mine["signer"].as_bool(), mine["server"].as_bool()), (Some(true), Some(true)));
 
+    // Asking for the pending requests again and again costs the nonce fetches
+    // of at most one: each answer brings the nonce the next call signs with.
+    let counts = || {
+        let f = fake.0.lock().unwrap();
+        (f.signed_requests, f.nonce_fetches)
+    };
+    let (before, nonces) = counts();
+    for _ in 0..5 {
+        let (s, _) = local(&app, "GET", "/api/cloud/pending", None).await;
+        assert_eq!(s, StatusCode::OK);
+    }
+    let (asked, fetched) = (counts().0 - before, counts().1 - nonces);
+    assert!(asked >= 5 && fetched <= 2, "{asked} signed requests, {fetched} nonce fetches");
+
     // 3. The phone reaches this server through the relay.
     let server_id = mine["device_id"].as_str().unwrap().to_string();
     let hosts: Vec<_> = phone.roster.as_ref().unwrap().body.servers().map(|d| d.id.clone()).collect();

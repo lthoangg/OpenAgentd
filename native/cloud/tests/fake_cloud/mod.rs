@@ -70,6 +70,8 @@ pub struct Inner {
     /// Rewrites the next pending object served (a malicious cloud).
     pub tamper_pending: Option<fn(&mut Value)>,
     pub signed_requests: usize,
+    /// Nonces handed out by `POST /v1/auth/nonce` (not the ones that ride on answers).
+    pub nonce_fetches: usize,
     /// relay token → (account, device)
     pub tokens: HashMap<String, (String, String)>,
     /// slot id → invitation.
@@ -541,6 +543,7 @@ macro_rules! signed_or_return {
 
 async fn nonce(State(f): State<Fake>, Json(body): Json<Value>) -> Response {
     let mut s = f.0.lock().unwrap();
+    s.nonce_fetches += 1;
     let n = format!("n1.{}.{}", rand_id(24), rand_id(24));
     s.nonces.insert(n.clone(), (body["account_id"].as_str().unwrap_or("").into(), body["device_id"].as_str().unwrap_or("").into()));
     Json(json!({ "nonce": n, "expires_in": 120, "expires_at": 0 })).into_response()

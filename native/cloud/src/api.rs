@@ -22,6 +22,7 @@ use crate::encoding::b64;
 use crate::endpoints::{valid_user_code, Endpoints};
 use crate::keys::{DeviceKeys, Roles};
 use crate::lines;
+use crate::nonce::NonceSlot;
 
 /// A credential string. `Debug` and `Display` never show it.
 #[derive(Clone, PartialEq, Eq)]
@@ -391,7 +392,7 @@ pub struct Cloud {
     /// it: this crate's own version is not the app's. The cloud stores it
     /// for servers only; `None` leaves it out, keeping the last stored one.
     pub app_version: Option<String>,
-    nonce: Mutex<Option<Secret>>,
+    pub(crate) nonce: NonceSlot,
     /// The relay closed a socket (1003) on the text `ping` keepalive before
     /// ever answering `pong`: it predates the keepalive, so this client
     /// sends protocol pings only from then on, on presence and data
@@ -421,7 +422,7 @@ impl Cloud {
             roles: Roles::platform_default(),
             account_id,
             app_version: None,
-            nonce: Mutex::new(None),
+            nonce: NonceSlot::default(),
             text_keepalive_off: Arc::new(AtomicBool::new(false)),
             relay_tokens: Arc::new(TokenCache::default()),
         }
@@ -446,7 +447,21 @@ impl Cloud {
     /// sequence: for a request that outlives this one (a best-effort cancel
     /// after the flow that owned this client was dropped).
     pub fn detached(&self) -> Cloud {
+        self.copy_with(NonceSlot::default())
+    }
+
+    /// Another client for the same device and account that holds the same
+    /// nonce as this one: a nonce is single-use, so concurrent requests take
+    /// turns with it and one that finds none fetches its own. For callers
+    /// that build a client per call, so a request there costs no nonce fetch
+    /// when the one the last answer brought is still young.
+    pub fn sharing_nonce(&self) -> Cloud {
+        self.copy_with(self.nonce.clone())
+    }
+
+    fn copy_with(&self, nonce: NonceSlot) -> Cloud {
         let mut c = Cloud::new(self.http.clone(), self.endpoints.clone(), self.keys.clone(), self.account_id.clone());
+        c.nonce = nonce;
         c.roles = self.roles;
         c.app_version = self.app_version.clone();
         c.text_keepalive_off = self.text_keepalive_off.clone();
@@ -665,8 +680,7 @@ impl Cloud {
     }
 
     async fn signed_once(&self, method: &Method, path: &str, body: &[u8]) -> ApiResult<reqwest::Response> {
-        let held = self.nonce.lock().expect("nonce lock").take();
-        let nonce = match held {
+        let nonce = match self.nonce.take_fresh() {
             Some(n) => n,
             None => self.fresh_nonce().await?,
         };
@@ -691,7 +705,7 @@ impl Cloud {
         }
         let resp = req.send().await.map_err(|e| ApiError::network(&e))?;
         if let Some(next) = resp.headers().get("x-agentd-next-nonce").and_then(|v| v.to_str().ok()) {
-            *self.nonce.lock().expect("nonce lock") = Some(Secret::new(next));
+            self.nonce.put(Secret::new(next));
         }
         Ok(resp)
     }
@@ -705,7 +719,7 @@ impl Cloud {
         };
         let mut resp = self.signed_once(&method, path, &bytes).await?;
         if resp.status() == StatusCode::UNAUTHORIZED {
-            *self.nonce.lock().expect("nonce lock") = None;
+            self.nonce.clear();
             resp = self.signed_once(&method, path, &bytes).await?;
         }
         Self::answer(resp).await

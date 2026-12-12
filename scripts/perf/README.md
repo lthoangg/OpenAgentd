@@ -18,7 +18,7 @@ or later, when the agent crate's tests became one binary.
 | Script | Measures |
 |---|---|
 | `appv3/crates/agent/tests/perf_bench.rs` (`run-backend.sh`) | Stream-store fan-out, `save_message`, turn-start heal, request-body build, OpenAI/Anthropic stream parsing, Codex provider build. Release mode; copied into the baseline tree for its run. |
-| `appv3/crates/agent/tests/perf_seed_reopen.rs` + `reopen.py` | Opening a long plan-mode session the way the web client does (history page walk): requests, bytes, server time, repeated member rows. Also 60 s of idle server CPU. |
+| `appv3/crates/agent/tests/perf_seed_reopen.rs` + `reopen.py` | Opening a long session the way the web client does (history page walk): requests, bytes, server time, repeated member rows. Also 60 s of idle server CPU. |
 | `web_store.bench.ts` | Replaying one long streamed turn into the agent store: time and Immer drafts. |
 | `web_render.bench.tsx` | Rendering 80 finished turns, then 300 streaming flushes, under happy-dom. Use the ratio, not the absolute time. |
 | `run-browser.sh` → `browser_measure.mjs` | The production web bundle in Chromium against a release backend: cold opens of the home page and of a long session, the same open in a profile that visited before, switching sessions, typing, and a reply streaming at 50 words a second. Desktop (1440×900) and phone (402×874, touch, CPU slowed 4×); session opens also with every API response delayed 150 and 400 ms. |

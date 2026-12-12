@@ -1,4 +1,4 @@
-//! Seeds the "reopen after a long plan-mode run" database used by
+//! Seeds the long-session database used by
 //! `scripts/perf/reopen.py`. Ignored by default; `scripts/perf/run-all.sh`
 //! runs it once with `OAD_SEED_DB` and `OAD_SEED_WS` set.
 //!

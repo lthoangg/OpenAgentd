@@ -150,17 +150,12 @@ export const createHistorySlice: StateCreator<
       return 'reload'
     }
     const gen = state._sessionGeneration
-    let delta: SessionHistoryResponse
-    try {
-      delta = await sessionHistorySince(sessionId, since)
-    } catch {
-      return 'reload'
-    }
+    const delta = await sessionHistorySince(sessionId, since).catch(() => null)
     const now = get()
     if (now._sessionGeneration !== gen || now.sessionId !== sessionId || now._workspace !== workspace) return 'stale'
     // The turn ended or stopped while away (its final rows replace the live
     // tail), or too much happened to stitch.
-    if (delta.truncated || delta.lead.running !== true) return 'reload'
+    if (!delta || delta.truncated || delta.lead.running !== true) return 'reload'
     const rows = deltaRows(delta)
     if (holdsUnseenRows(now, rows)) return 'reload'
     // The attach replays only the step in progress, so a shown tool that
@@ -206,20 +201,13 @@ export const createHistorySlice: StateCreator<
 
     const gen = state._sessionGeneration
     const settingsSeq = state.runSettingsState.seq
-    let delta: Awaited<ReturnType<typeof sessionHistorySince>>
-    try {
-      delta = await sessionHistorySince(sessionId, since)
-    } catch {
-      // Never leave the tail unreconciled — fall back to the full page.
-      await reload()
-      return
-    }
-
-    if (get()._sessionGeneration !== gen || get().sessionId !== sessionId) return
+    const delta = await sessionHistorySince(sessionId, since).catch(() => null)
+    const current = get()
+    if (current._sessionGeneration !== gen || current.sessionId !== sessionId || current._workspace !== state._workspace) return
 
     // Too far behind to stitch, or a new turn started while the delta was in
     // flight (its blocks postdate this snapshot).
-    if (delta.truncated || isRunLive(get().sessionRun)) {
+    if (!delta || delta.truncated || isRunLive(current.sessionRun)) {
       await reload()
       return
     }

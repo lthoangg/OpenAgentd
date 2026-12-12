@@ -66,6 +66,20 @@ beforeEach(() => {
 })
 
 describe("catchUpLiveTurn", () => {
+  it("releases the old stream on each reconnect and the last one on disconnect", () => {
+    const store = useAgentStore.getState()
+    let controller = store.connectStream()
+    for (let i = 0; i < 100; i++) {
+      const previous = controller
+      controller = store.connectStream()
+      expect(previous.signal.aborted).toBe(true)
+      expect(controller.signal.aborted).toBe(false)
+    }
+    store.disconnect()
+    expect(controller.signal.aborted).toBe(true)
+    expect(useAgentStore.getState()._abortController).toBeNull()
+  })
+
   it("reattaches with only the rows since the last sync when nothing is missing", async () => {
     const verdict = await useAgentStore.getState().catchUpLiveTurn("s1", "/repo")
 
@@ -128,6 +142,20 @@ describe("catchUpLiveTurn", () => {
 
     expect(await useAgentStore.getState().catchUpLiveTurn("s1", "/repo")).toBe("reload")
   })
+
+  for (const destination of ["s2", "s1"]) {
+    it(`ignores failed deltas after switching to a new generation of ${destination}`, async () => {
+      mockSessionHistorySince.mockImplementation(async () => { throw new Error("offline") })
+      const resume = useAgentStore.getState().catchUpLiveTurn("s1", "/repo")
+      useAgentStore.setState({ sessionRun: runOf(false) })
+      const reconcile = useAgentStore.getState().reconcileTurnTail("s1", "/repo")
+      useAgentStore.setState((s) => ({ sessionId: destination, _sessionGeneration: s._sessionGeneration + 1 }))
+      await reconcile
+      expect(await resume).toBe("stale")
+      expect(mockSessionHistory).not.toHaveBeenCalled()
+      expect(useAgentStore.getState().sessionId).toBe(destination)
+    })
+  }
 
   it("asks for the full page without a sync point or with the session idle", async () => {
     useAgentStore.setState({ _syncedThrough: null })

@@ -1,7 +1,7 @@
 /**
- * Settings → Models → Default model: one provider·model picker and the
- * thinking levels of the chosen model, and the same for read-only agents.
- * Each change saves at once.
+ * Settings → Models → Models: one provider·model picker and the thinking
+ * levels of the chosen model, and the same for agents that edit and review
+ * and agents that explore. Each change saves at once.
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
@@ -11,7 +11,7 @@ const MODELS = [
   { id: 'openai:gpt-4.1', provider: 'openai', model: 'gpt-4.1', vision: true, output_image: false, output_video: false, thinking_levels: [], summary_trigger_tokens: 0, fast_mode: false },
   { id: 'openai:gpt-image', provider: 'openai', model: 'gpt-image', vision: false, output_image: true, output_video: false, thinking_levels: [], summary_trigger_tokens: 0, fast_mode: false },
 ]
-type Settings = { model: string | null; thinking_level: string | null; read_only_model?: string | null; read_only_thinking_level?: string | null }
+type Settings = { model: string | null; thinking_level: string | null; agent_model?: string | null; agent_thinking_level?: string | null; explore_model?: string | null; explore_thinking_level?: string | null }
 let settings: Settings = { model: null, thinking_level: null }
 let saved: unknown[] = []
 let phone = false
@@ -94,24 +94,35 @@ describe('DefaultModelCard', () => {
     expect(screen.getAllByText('anthropic:claude-old').length).toBeGreaterThan(0)
   })
 
-  it('leaves read-only agents on the default model until one is picked', () => {
-    settings = { model: 'openai:gpt-5', thinking_level: null, read_only_model: null }
+  it('leaves both agent layers on the model above until one is picked', () => {
+    settings = { model: 'openai:gpt-5', thinking_level: null, agent_model: null, explore_model: null }
     render(<DefaultModelCard />)
-    const picker = screen.getByTestId('Read-only agents model')
-    expect(picker.dataset.value).toBe('')
-    expect(picker.dataset.placeholder).toBe('Same as default model')
-    expect(screen.queryByRole('radiogroup', { name: 'Read-only agents thinking level' })).toBeNull()
-    fireEvent.click(within(picker).getByText('openai:gpt-4.1'))
-    expect(saved).toEqual([{ read_only_model: 'openai:gpt-4.1' }])
+    const agents = screen.getByTestId('Edit and review agents model')
+    const explore = screen.getByTestId('Explore agents model')
+    expect([agents.dataset.value, agents.dataset.placeholder]).toEqual(['', 'Same as default model'])
+    expect([explore.dataset.value, explore.dataset.placeholder]).toEqual(['', 'Same as default model'])
+    expect(screen.queryByRole('radiogroup', { name: 'Edit and review agents thinking level' })).toBeNull()
+    fireEvent.click(within(agents).getByText('openai:gpt-4.1'))
+    fireEvent.click(within(explore).getByText('openai:gpt-4.1'))
+    expect(saved).toEqual([{ agent_model: 'openai:gpt-4.1' }, { explore_model: 'openai:gpt-4.1' }])
   })
 
-  it("saves the read-only model's thinking level, and clearing the model goes back to the default", () => {
-    settings = { model: 'openai:gpt-4.1', thinking_level: null, read_only_model: 'openai:gpt-5', read_only_thinking_level: 'low' }
+  it('says an empty explore model follows the edit and review model once that is set', () => {
+    settings = { model: 'openai:gpt-5', thinking_level: null, agent_model: 'openai:gpt-4.1', explore_model: null }
     render(<DefaultModelCard />)
-    const group = screen.getByRole('radiogroup', { name: 'Read-only agents thinking level' })
-    expect(within(group).getByRole('radio', { name: 'Low' }).getAttribute('aria-checked')).toBe('true')
-    fireEvent.click(within(group).getByRole('radio', { name: 'High' }))
-    fireEvent.click(within(screen.getByTestId('Read-only agents model')).getByText('clear'))
-    expect(saved).toEqual([{ read_only_thinking_level: 'high' }, { read_only_model: null }])
+    expect(screen.getByTestId('Explore agents model').dataset.placeholder).toBe('Same as edit and review')
+  })
+
+  it("saves each layer's thinking level, and clearing its model goes back to the one above", () => {
+    settings = { model: 'openai:gpt-4.1', thinking_level: null, agent_model: 'openai:gpt-5', agent_thinking_level: 'medium', explore_model: 'openai:gpt-5', explore_thinking_level: 'low' }
+    render(<DefaultModelCard />)
+    const agents = screen.getByRole('radiogroup', { name: 'Edit and review agents thinking level' })
+    const explore = screen.getByRole('radiogroup', { name: 'Explore agents thinking level' })
+    expect(within(agents).getByRole('radio', { name: 'Medium' }).getAttribute('aria-checked')).toBe('true')
+    expect(within(explore).getByRole('radio', { name: 'Low' }).getAttribute('aria-checked')).toBe('true')
+    fireEvent.click(within(agents).getByRole('radio', { name: 'High' }))
+    fireEvent.click(within(explore).getByRole('radio', { name: 'Default' }))
+    fireEvent.click(within(screen.getByTestId('Explore agents model')).getByText('clear'))
+    expect(saved).toEqual([{ agent_thinking_level: 'high' }, { explore_thinking_level: null }, { explore_model: null }])
   })
 })

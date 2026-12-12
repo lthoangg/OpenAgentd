@@ -35,7 +35,8 @@ export default async function gettingStarted({ page, expect, step, newSessionInD
     // Keys are named only where there is a keyboard.
     if (phone) await expect(card.locator("kbd")).toHaveCount(0)
     else await expect(card.locator("kbd").first()).toBeVisible()
-    await expect(card.getByRole("combobox", { name: "Read-only agents model" })).toBeVisible()
+    await expect(card.getByRole("combobox", { name: "Edit and review agents model" })).toBeVisible()
+    await expect(card.getByRole("combobox", { name: "Explore agents model" })).toBeVisible()
   })
 
   await step("Done closes the card", async () => {

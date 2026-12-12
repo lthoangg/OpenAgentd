@@ -1,6 +1,6 @@
 /**
- * The first-run card after a model connects: its tips, then an optional
- * model for read-only agents (saved at once), and Done.
+ * The first-run card after a model connects: its tips, then optional models
+ * for the agents it starts (saved at once), and Done.
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
@@ -10,7 +10,7 @@ const MODELS = [
   { id: 'openai:gpt-5-mini', provider: 'openai', model: 'gpt-5-mini', vision: true, output_image: false, output_video: false, thinking_levels: [], summary_trigger_tokens: 0, fast_mode: false },
   { id: 'openai:gpt-image', provider: 'openai', model: 'gpt-image', vision: false, output_image: true, output_video: false, thinking_levels: [], summary_trigger_tokens: 0, fast_mode: false },
 ]
-let settings: Record<string, string | null> = { model: 'openai:gpt-5', thinking_level: null, read_only_model: null }
+let settings: Record<string, string | null> = { model: 'openai:gpt-5', thinking_level: null, agent_model: null, explore_model: null }
 let saved: unknown[] = []
 let preset: string | undefined = 'developer'
 
@@ -38,7 +38,7 @@ const realMatchMedia = window.matchMedia
 beforeEach(() => {
   saved = []
   preset = 'developer'
-  settings = { model: 'openai:gpt-5', thinking_level: null, read_only_model: null }
+  settings = { model: 'openai:gpt-5', thinking_level: null, agent_model: null, explore_model: null }
   useGettingStartedStore.setState({ offered: true })
 })
 afterEach(() => {
@@ -75,13 +75,21 @@ describe('GettingStartedCard', () => {
     expect(screen.getAllByText(/\+ menu/).length).toBeGreaterThan(0)
   })
 
-  it('offers a text model for read-only agents, empty meaning the default model, and saves a pick', () => {
+  it('offers text models for the agents it starts, empty meaning the model above, and saves a pick', () => {
     render(<GettingStartedCard />)
-    const picker = screen.getByTestId('Read-only agents model')
-    expect(picker.dataset.placeholder).toBe('Same as default model')
-    expect(within(picker).queryByText('openai:gpt-image')).toBeNull()
-    fireEvent.click(within(picker).getByText('openai:gpt-5-mini'))
-    expect(saved).toEqual([{ read_only_model: 'openai:gpt-5-mini' }])
+    const agents = screen.getByTestId('Edit and review agents model')
+    const explore = screen.getByTestId('Explore agents model')
+    expect([agents.dataset.placeholder, explore.dataset.placeholder]).toEqual(['Same as default model', 'Same as default model'])
+    expect(within(explore).queryByText('openai:gpt-image')).toBeNull()
+    fireEvent.click(within(agents).getByText('openai:gpt-5'))
+    fireEvent.click(within(explore).getByText('openai:gpt-5-mini'))
+    expect(saved).toEqual([{ agent_model: 'openai:gpt-5' }, { explore_model: 'openai:gpt-5-mini' }])
+  })
+
+  it('says an empty explore model follows the edit and review model once that is set', () => {
+    settings = { model: 'openai:gpt-5', thinking_level: null, agent_model: 'openai:gpt-5-mini', explore_model: null }
+    render(<GettingStartedCard />)
+    expect(screen.getByTestId('Explore agents model').dataset.placeholder).toBe('Same as edit and review')
   })
 
   it('closes on Done, whether or not a model was picked, and saves nothing by itself', () => {

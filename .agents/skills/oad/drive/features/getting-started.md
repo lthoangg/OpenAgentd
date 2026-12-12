@@ -12,7 +12,7 @@ What a newcomer sees after connecting a model, and how to see it again.
   title is typed or stored.
 - Then a **You're set** card: tips for search, `@`, `/`, plans, choosing a
   workspace and what runs unasked (it names the preset in use), the
-  optional **Model for read-only agents**, and Done.
+  optional **Models for agents** (edit and review, explore), and Done.
 - Done closes it for good. **Getting started** offers both again on a new
   session: the question, now with the preset in force marked and a change
   saved, then the tips.

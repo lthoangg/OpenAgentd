@@ -1,9 +1,9 @@
 /**
  * GettingStartedCard — the first-run card after a model connects (and
  * whenever Getting started is asked for): a few things that save time, then
- * one optional choice, the model read-only agents run on (the agent's
- * `team(mode='read_only')`; empty means the default model). The same
- * setting is in Settings → Models & keys. Done closes it.
+ * one optional choice, the models of the agents the agent starts
+ * (`AGENT_LAYERS`; an empty one uses the model above it). The same settings
+ * are in Settings → Models & keys. Done closes it.
  *
  * On a touch screen there are no keys to name, so the tips say where to
  * find the same things instead (the + menu).
@@ -16,6 +16,7 @@ import { usePermissionSettingsQuery } from '@/queries/usePermissionSettingsQuery
 import { Button } from '@/components/ui/button'
 import { Kbd } from '@/components/ui/kbd'
 import { ModelCombobox } from '@/components/settings/ModelCombobox'
+import { AGENT_LAYERS, layerPlaceholder, type AgentLayer } from '@/components/settings/DefaultModelCard'
 import { usePlatform } from '@/hooks/use-platform'
 import { APP_SHORTCUTS, shortcutLabel } from '@/lib/app-shortcuts'
 import { hasFinePointer } from '@/lib/pointer'
@@ -76,14 +77,14 @@ export function GettingStartedCard() {
   const push = useToastStore((s) => s.push)
   const options = useMemo(() => (registry.data?.models ?? []).filter((m) => !m.output_image && !m.output_video), [registry.data?.models])
   if (!offered || !settings.data) return null
-  const model = settings.data.read_only_model ?? ''
+  const data = settings.data
   const keys = hasFinePointer()
   const tips = tipsFor(keys, shortcutLabel(APP_SHORTCUTS.commandPalette, os), permissions.data?.preset)
 
-  const pick = (next: string) => {
-    if (next === model || (next !== '' && !options.some((m) => m.id === next))) return
-    update.mutate({ read_only_model: next || null }, {
-      onError: (err) => push(failureToast("Couldn't save the model for read-only agents", err)),
+  const pick = (layer: AgentLayer, next: string) => {
+    if (next === (data[layer.model] ?? '') || (next !== '' && !options.some((m) => m.id === next))) return
+    update.mutate({ [layer.model]: next || null }, {
+      onError: (err) => push(failureToast("Couldn't save the model for agents", err)),
     })
   }
 
@@ -111,22 +112,25 @@ export function GettingStartedCard() {
       </ul>
       <div className="border-t border-(--color-border-subtle) pt-3">
         <h3 className="text-xs font-semibold text-(--color-text)">
-          Model for read-only agents <span className="font-normal text-(--color-text-muted)">· optional</span>
+          Models for agents <span className="font-normal text-(--color-text-muted)">· optional</span>
         </h3>
         <p className="mt-0.5 text-xs text-(--color-text-muted)">
-          Helpers that only read and search, like a code search or a review, can use a smaller model.
+          Your agent can start agents to edit, review or explore. They can use smaller models.
         </p>
-        <div className="mt-2">
-          <ModelCombobox
-            value={model}
-            options={options}
-            onChange={pick}
-            disabled={update.isPending}
-            ariaLabel="Read-only agents model"
-            placeholder="Same as default model"
-            openOnFocus={false}
-          />
-        </div>
+        {AGENT_LAYERS.map((layer) => (
+          <div key={layer.model} className="mt-2">
+            <span aria-hidden className="mb-1 block text-xs text-(--color-text-2)">{layer.label}</span>
+            <ModelCombobox
+              value={data[layer.model] ?? ''}
+              options={options}
+              onChange={(next) => pick(layer, next)}
+              disabled={update.isPending}
+              ariaLabel={`${layer.name} model`}
+              placeholder={layerPlaceholder(data, layer)}
+              openOnFocus={false}
+            />
+          </div>
+        ))}
       </div>
       <div className="mt-2.5 flex items-center justify-between gap-2 text-meta text-(--color-text-muted)">
         <span className="min-w-0">

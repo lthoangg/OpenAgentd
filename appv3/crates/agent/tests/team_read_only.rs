@@ -33,7 +33,7 @@ fn user_texts(call: &appv3_providers::mock::MockCall) -> Vec<String> {
         .collect()
 }
 
-fn save_read_only_model(model: Option<&str>, level: Option<&str>) {
+fn save_explore_model(model: Option<&str>, level: Option<&str>) {
     let mut a = appv3_core::runtime_settings::agent_settings().unwrap();
     a.explore_model = model.map(String::from);
     a.explore_thinking_level = level.map(String::from);
@@ -61,7 +61,7 @@ async fn a_read_only_agent_starts_fresh_on_its_own_model_without_editing_tools()
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path();
     common::setup_roots_on(root, "mock:lead");
-    save_read_only_model(Some("mock:small"), Some("low"));
+    save_explore_model(Some("mock:small"), Some("low"));
     let lead_mock = Arc::new(MockProvider::new(vec![]));
     let copy_mock = Arc::new(MockProvider::new(vec![MockProvider::text("Defined in src/lib.rs:3.")]));
     let row = appv3_db::NewSession { model: Some("mock:lead".into()), thinking_level: Some("high".into()), ..Default::default() };
@@ -130,7 +130,7 @@ async fn each_mode_runs_its_layer_and_a_full_agent_on_another_model_starts_fresh
     let root = tmp.path();
     common::setup_roots_on(root, "mock:lead");
     save_agent_model(Some("mock:mid"), Some("medium"));
-    save_read_only_model(Some("mock:small"), None);
+    save_explore_model(Some("mock:small"), None);
     let lead_mock = Arc::new(MockProvider::new(vec![]));
     let copy_mock = Arc::new(MockProvider::new(vec![]));
     let row = appv3_db::NewSession { model: Some("mock:lead".into()), thinking_level: Some("high".into()), ..Default::default() };

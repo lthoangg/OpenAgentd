@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test'
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { renderWithQuery, scheduledTask } from '@/__tests__/helpers/comp-nz/scheduler'
 import { CreateTaskForm } from '@/components/SchedulerPanel/CreateTaskForm'
 import { EditTaskForm } from '@/components/SchedulerPanel/EditTaskForm'
@@ -8,7 +8,7 @@ import '@testing-library/jest-dom'
 
 mock.module('lucide-react', () => new Proxy({}, { get: () => () => null }))
 
-type MutationOptions = { onSuccess?: () => void; onError?: (error: Error) => void }
+type MutationOptions = { onSuccess: (task: ReturnType<typeof scheduledTask>) => void; onError: (error: Error) => void }
 const createMutate = mock((..._args: unknown[]) => {})
 const updateMutate = mock((..._args: unknown[]) => {})
 let createPending = false
@@ -40,6 +40,53 @@ describe('scheduler TanStack Form mutations', () => {
   })
 
   afterEach(() => cleanup())
+
+  for (const mode of ['create', 'edit'] as const) {
+    const mutate = mode === 'create' ? createMutate : updateMutate
+    const submit = (onSuccess: () => void) => {
+      renderWithQuery(mode === 'create'
+        ? <CreateTaskForm contextWorkspace="/repo/app" onSuccess={onSuccess} />
+        : <EditTaskForm task={scheduledTask()} onSuccess={onSuccess} onCancel={() => {}} />)
+      fireEvent.change(screen.getByLabelText(PROMPT), { target: { value: 'Submitted' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+      return mutate.mock.calls[0][1] as MutationOptions
+    }
+
+    it(`keeps typing during ${mode} and saves it to the same automation`, () => {
+      const onSuccess = mock(() => {})
+      const request = submit(onSuccess)
+      fireEvent.change(screen.getByLabelText(PROMPT), { target: { value: 'Newer draft' } })
+      act(() => request.onSuccess(scheduledTask({ prompt: 'Submitted' })))
+      expect(onSuccess).not.toHaveBeenCalled()
+      expect(screen.getByLabelText(PROMPT)).toHaveValue('Newer draft')
+
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+      expect(createMutate).toHaveBeenCalledTimes(mode === 'create' ? 1 : 0)
+      const [payload, callbacks] = updateMutate.mock.calls.at(-1)!
+      expect(payload).toMatchObject({ slug: 'existing-task', body: { prompt: 'Newer draft' } })
+      act(() => (callbacks as MutationOptions).onSuccess(scheduledTask({ prompt: 'Newer draft' })))
+      expect(onSuccess).toHaveBeenCalledTimes(1)
+    })
+
+    it(`does not submit twice before ${mode} settles`, () => {
+      const onSuccess = mock(() => {})
+      const request = submit(onSuccess)
+      fireEvent.submit(screen.getByLabelText(PROMPT).closest('form')!)
+      expect(mutate).toHaveBeenCalledTimes(1)
+      act(() => request.onSuccess(scheduledTask({ prompt: 'Submitted' })))
+      expect(onSuccess).toHaveBeenCalledTimes(1)
+    })
+
+    it(`keeps later changes after ${mode} fails and lets the user retry`, () => {
+      const request = submit(() => {})
+      fireEvent.change(screen.getByLabelText(PROMPT), { target: { value: 'Retry this' } })
+      act(() => request.onError(new Error('Save failed')))
+      expect(screen.getByRole('alert')).toHaveTextContent('Save failed')
+      expect(screen.getByLabelText(PROMPT)).toHaveValue('Retry this')
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+      expect(mutate).toHaveBeenCalledTimes(2)
+    })
+  }
 
   it('asks three questions and where the reply goes, and nothing else, on the first page', () => {
     renderWithQuery(<CreateTaskForm contextWorkspace="/repo/app" onSuccess={() => {}} />)
@@ -251,6 +298,15 @@ describe('scheduler TanStack Form mutations', () => {
   })
 
   describe('More options', () => {
+    it('locks the create-only name while saving but leaves other fields editable', () => {
+      createPending = true
+      renderWithQuery(<CreateTaskForm contextWorkspace="/repo/app" onSuccess={() => {}} />)
+      fireEvent.click(screen.getByRole('button', { name: 'More options' }))
+      expect(screen.getByLabelText('Name')).toHaveAttribute('readonly')
+      expect(screen.getByLabelText('Stop after')).not.toHaveAttribute('readonly')
+      expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    })
+
     it('is a second page with the name, a run limit, the time zone and a session ID', () => {
       renderWithQuery(<CreateTaskForm contextWorkspace="/repo/app" onSuccess={() => {}} />)
 

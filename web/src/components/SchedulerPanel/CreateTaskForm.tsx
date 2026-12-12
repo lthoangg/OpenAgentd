@@ -1,11 +1,11 @@
 import { useState, useEffect } from 'react'
 import { useForm, useStore } from '@tanstack/react-form'
 import { Button } from '@/components/ui/button'
-import { useCreateScheduledTaskMutation, useScheduledTasksQuery } from '@/queries'
+import { useScheduledTasksQuery } from '@/queries'
 import { Callout } from '@/components/ui/callout'
-import { createTaskDefaults, toCreatePayload, validateTaskValues } from './taskForm'
+import { createTaskDefaults, validateTaskValues } from './taskForm'
 import { useTaskFieldErrors } from './useTaskFieldErrors'
-import { taskValuesChanged, useReportSchedulerDraft } from './draftGuard'
+import { useTaskSave } from './useTaskSave'
 import { TaskFields, TaskPageButton, pageWithErrors, type TaskFormPage } from './TaskFields'
 import { useAgentStore } from '@/stores/useAgentStore'
 import { SchedulerBackButton, useSchedulerFooterSafeArea, useSchedulerPaneHeaderClass } from './chrome'
@@ -29,14 +29,12 @@ export function CreateTaskForm({
   const defaults = createTaskDefaults(contextWorkspace, localTz)
   const headerClass = useSchedulerPaneHeaderClass()
   const footerSafeArea = useSchedulerFooterSafeArea()
-  const [error, setError] = useState<string | null>(null)
   const [page, setPage] = useState<TaskFormPage>('main')
 
   const currentSessionId = useAgentStore((state) => state.sessionId)
   const currentSessionTitle = useAgentStore((state) => state.sessionTitle)
   const activeSessionWorkspace = useAgentStore((state) => state._workspace)
 
-  const createMutation = useCreateScheduledTaskMutation()
   const { data: existing } = useScheduledTasksQuery()
   const form = useForm({
     defaultValues: defaults,
@@ -44,15 +42,14 @@ export function CreateTaskForm({
   })
   const values = useStore(form.store, (state) => state.values)
   const { formRef, fieldErrors, validateForSubmit, resetErrors } = useTaskFieldErrors(values)
-  useReportSchedulerDraft(taskValuesChanged(values, defaults))
+  const { save, error, pending, editing } = useTaskSave(values, defaults)
   const validationSummary = Object.values(fieldErrors)[0]
   const isSessionCompatible =
     !!currentSessionId &&
     values.workspace === activeSessionWorkspace
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-    setError(null)
     const submitValues = form.state.values
     if (!validateForSubmit(submitValues)) {
       setPage(pageWithErrors(validateTaskValues(submitValues), page))
@@ -60,19 +57,12 @@ export function CreateTaskForm({
     }
     // Task names are unique: a name written from the prompt steps past the ones taken.
     const takenSlugs = existing?.tasks.map((task) => task.slug) ?? []
-    const payload = toCreatePayload(submitValues, localTz, currentSessionId, takenSlugs)
-
-    createMutation.mutate(payload, {
-      onSuccess: () => {
-        form.reset()
-        resetErrors()
-        setPage('main')
-        onSuccess()
-      },
-      onError: (err) => {
-        setError(err instanceof Error ? err.message : "Couldn't create the automation")
-      },
-    })
+    save(form, localTz, currentSessionId, () => {
+      form.reset()
+      resetErrors()
+      setPage('main')
+      onSuccess()
+    }, takenSlugs)
   }
 
   useEffect(() => {
@@ -88,7 +78,7 @@ export function CreateTaskForm({
         <div className={headerClass}>
           <div className="flex items-center gap-2">
             {onBack && <SchedulerBackButton onClick={onBack} />}
-            <h2 className="text-title font-semibold text-(--color-text)">New automation</h2>
+            <h2 className="text-title font-semibold text-(--color-text)">{editing ? 'Edit automation' : 'New automation'}</h2>
           </div>
         </div>
       )}
@@ -98,7 +88,8 @@ export function CreateTaskForm({
         <div className="flex-1 space-y-6 overflow-x-hidden overflow-y-auto overscroll-contain touch-pan-y px-4 py-5 @xl:px-6 @xl:py-6">
           <TaskFields
             idPrefix="task"
-            mode="create"
+            mode={editing ? 'edit' : 'create'}
+            nameReadOnly={pending}
             page={page}
             values={values}
             set={(key, value) => form.setFieldValue(key, value as never)}
@@ -121,7 +112,7 @@ export function CreateTaskForm({
           <Button
             type="submit"
             variant="primary"
-            pending={createMutation.isPending}
+            pending={pending}
             className="flex-1 md:min-w-28 md:flex-none"
           >
             Save

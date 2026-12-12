@@ -1,13 +1,12 @@
 import { useState, useEffect } from 'react'
 import { useForm, useStore } from '@tanstack/react-form'
 import { Button } from '@/components/ui/button'
-import { useUpdateScheduledTaskMutation } from '@/queries'
 import type { ScheduledTaskResponse } from '@/api/types'
 
 import { Callout } from '@/components/ui/callout'
-import { editTaskDefaults, toUpdatePayload, validateTaskValues } from './taskForm'
+import { editTaskDefaults, validateTaskValues } from './taskForm'
 import { useTaskFieldErrors } from './useTaskFieldErrors'
-import { taskValuesChanged, useReportSchedulerDraft } from './draftGuard'
+import { useTaskSave } from './useTaskSave'
 import { TaskFields, TaskPageButton, pageWithErrors, type TaskFormPage } from './TaskFields'
 import { useAgentStore } from '@/stores/useAgentStore'
 import { useSchedulerFooterSafeArea, useSchedulerPaneHeaderClass } from './chrome'
@@ -37,13 +36,11 @@ export function EditTaskForm({
   const activeSessionWorkspace = useAgentStore((state) => state._workspace)
 
   const defaults = editTaskDefaults(task, currentSessionId)
-  const [error, setError] = useState<string | null>(null)
   const [page, setPage] = useState<TaskFormPage>('main')
-  const updateMutation = useUpdateScheduledTaskMutation()
   const form = useForm({ defaultValues: defaults, onSubmit: () => {} })
   const values = useStore(form.store, (state) => state.values)
   const { formRef, fieldErrors, validateForSubmit } = useTaskFieldErrors(values)
-  useReportSchedulerDraft(taskValuesChanged(values, defaults))
+  const { save, error, pending } = useTaskSave(values, defaults, task.slug)
   const validationSummary = Object.values(fieldErrors)[0]
   const isSessionCompatible = !!currentSessionId && values.workspace === activeSessionWorkspace
 
@@ -53,16 +50,12 @@ export function EditTaskForm({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-    setError(null)
     const submitValues = form.state.values
     if (!validateForSubmit(submitValues)) {
       setPage(pageWithErrors(validateTaskValues(submitValues), page))
       return
     }
-    updateMutation.mutate(
-      { slug: task.slug, body: toUpdatePayload(submitValues, localTz, currentSessionId) },
-      { onSuccess, onError: (err) => setError(err instanceof Error ? err.message : "Couldn't update the automation") },
-    )
+    save(form, localTz, currentSessionId, onSuccess)
   }
 
   return (
@@ -107,7 +100,7 @@ export function EditTaskForm({
             type="button"
             variant="secondary"
             onClick={onCancel}
-            disabled={updateMutation.isPending}
+            disabled={pending}
             className="flex-1 md:flex-none"
           >
             Cancel
@@ -115,7 +108,7 @@ export function EditTaskForm({
           <Button
             type="submit"
             variant="primary"
-            pending={updateMutation.isPending}
+            pending={pending}
             className="flex-1 md:min-w-28 md:flex-none"
           >
             Save

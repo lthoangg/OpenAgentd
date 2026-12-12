@@ -24,6 +24,21 @@ export default async function automations({ page, expect, step, newSessionInDemo
   const prompt = `Check the build ${run} and tell me if it broke`
   let panel
 
+  // Wait for a real save, then type again before the browser receives its result.
+  async function typeDuringSave(path, draft) {
+    const save = panel.getByRole("button", { name: "Save", exact: true })
+    const field = panel.getByLabel("What should it do?")
+    await page.route(path, async (route) => {
+      const response = await route.fetch()
+      await field.fill(draft)
+      await route.fulfill({ response })
+    }, { times: 1 })
+    await save.click()
+    await expect(field).toHaveValue(draft)
+    await expect(save).toBeEnabled()
+    await expect(field).toHaveValue(draft)
+  }
+
   await step("start a new session in demo", async () => {
     await newSessionInDemo()
   })
@@ -46,17 +61,23 @@ export default async function automations({ page, expect, step, newSessionInDemo
     await shot("list")
   })
 
-  await step("New asks the three questions; Save lists it as one line in words", async () => {
+  await step("New asks the three questions and keeps edits made while creating", async () => {
     // An empty list offers New twice (toolbar and empty state): either opens the form.
     await panel.getByRole("button", { name: "New", exact: true }).first().click()
     await expect(panel.getByRole("heading", { name: "New automation" })).toBeVisible()
     await panel.getByLabel("What should it do?").fill(prompt)
     await shot("form")
+    await typeDuringSave("**/scheduler/tasks", `${prompt} today`)
+    const { tasks } = await api("GET", "/scheduler/tasks")
+    expect(tasks.find((t) => t.prompt === prompt)?.cron_expression).toBe("0 9 * * *")
+  })
+
+  await step("saving the draft updates the same automation and lists it once", async () => {
     await panel.getByRole("button", { name: "Save", exact: true }).click()
     const row = panel.getByRole("button", { name: new RegExp(`^Check the build ${run}`) })
     await expect(row.locator("[data-schedule-label]")).toHaveText(/^Every day at 09:00 · demo · next /)
     const { tasks } = await api("GET", "/scheduler/tasks")
-    expect(tasks.find((t) => t.prompt === prompt)?.cron_expression).toBe("0 9 * * *")
+    expect(tasks.filter((t) => t.prompt.startsWith(prompt)).map((t) => t.prompt)).toEqual([`${prompt} today`])
     await shot("list-one")
   })
 
@@ -68,6 +89,19 @@ export default async function automations({ page, expect, step, newSessionInDemo
     await expect(panel.getByRole("button", { name: "Run now", exact: true })).toBeVisible()
     await expect(panel.getByText("A new session each time")).toBeVisible()
     await shot("detail")
+  })
+
+  await step("Edit keeps the draft when an earlier save finishes", async () => {
+    await panel.getByRole("button", { name: "Edit", exact: true }).click()
+    await panel.getByLabel("What should it do?").fill(`${prompt} tomorrow`)
+    await typeDuringSave("**/scheduler/tasks/*", prompt)
+    const { tasks } = await api("GET", "/scheduler/tasks")
+    expect(tasks.some((t) => t.prompt === `${prompt} tomorrow`)).toBe(true)
+  })
+
+  await step("Save returns to detail when the latest draft is stored", async () => {
+    await panel.getByRole("button", { name: "Save", exact: true }).click()
+    await expect(panel.getByRole("heading", { name: "Does" })).toBeVisible()
     const { tasks } = await api("GET", "/scheduler/tasks")
     await api("DELETE", `/scheduler/tasks/${tasks.find((t) => t.prompt === prompt).slug}`)
   })

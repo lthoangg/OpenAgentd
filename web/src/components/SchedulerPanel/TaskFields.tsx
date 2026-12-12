@@ -87,6 +87,7 @@ function replyOption(value: SessionType, full: string, short: string): Segmented
 export function TaskFields({
   idPrefix,
   mode,
+  nameReadOnly,
   page,
   values,
   set,
@@ -98,6 +99,8 @@ export function TaskFields({
   /** ``task`` on the create form, ``edit-task`` on the edit form. */
   idPrefix: string
   mode: 'create' | 'edit'
+  /** Name cannot be changed after creation, unlike the other fields. */
+  nameReadOnly?: boolean
   page: TaskFormPage
   values: TaskFormValues
   set: <K extends keyof TaskFormValues>(key: K, value: TaskFormValues[K]) => void
@@ -129,6 +132,7 @@ export function TaskFields({
             <label htmlFor={id('title')} className={FIELD_LABEL}>Name</label>
             <Input
               id={id('title')}
+              readOnly={nameReadOnly}
               enterKeyHint="next"
               autoCapitalize="sentences"
               autoCorrect="on"

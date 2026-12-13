@@ -250,7 +250,14 @@ export function ProviderCard({ provider, defaultExpanded = true }: { provider: P
         return { ok: true, count: listed.models.length }
       }
       sendCheck({ type: 'unreachable' })
-      return { ok: false, title: 'Unreachable', message: `${provider.label} did not answer. Check the key or the address.` }
+      // The provider's own reason when it could be asked and refused (a bad
+      // key, a wrong address); the generic message only when it never answered.
+      const reason = listed.reason?.trim()
+      return {
+        ok: false,
+        title: 'Unreachable',
+        message: reason ? `${provider.label}: ${reason}` : `${provider.label} did not answer. Check the key or the address.`,
+      }
     } catch (err) {
       sendCheck({ type: 'unreachable' })
       return { ok: false, title: "Couldn't test", message: err instanceof Error ? err.message : String(err) }

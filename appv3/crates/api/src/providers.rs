@@ -274,13 +274,18 @@ pub async fn discover_provider_models(entry: &Value, overrides: &HashMap<String,
 /// `credential_id` is given: that row's values plus `overrides` (values
 /// being tried), never the credential in use. `[]` when the row is gone.
 pub async fn discover_provider_models_for(entry: &Value, overrides: &HashMap<String, String>, credential_id: Option<&str>) -> Vec<String> {
-    match try_discover_provider_models(entry, overrides, credential_id).await {
-        Ok(models) => models,
-        Err(e) => {
-            tracing::info!("provider_models_unavailable provider={} error={}", s(entry, "id"), e);
-            vec![]
-        }
+    discover_provider_models_result_for(entry, overrides, credential_id).await.unwrap_or_default()
+}
+
+/// [`discover_provider_models_for`], or why the provider could not be asked.
+/// A `Test` in the settings UI shows the reason; the cached-models path stays
+/// silent.
+pub async fn discover_provider_models_result_for(entry: &Value, overrides: &HashMap<String, String>, credential_id: Option<&str>) -> anyhow::Result<Vec<String>> {
+    let result = try_discover_provider_models(entry, overrides, credential_id).await;
+    if let Err(e) = &result {
+        tracing::info!("provider_models_unavailable provider={} error={}", s(entry, "id"), e);
     }
+    result
 }
 
 /// [`discover_provider_models_for`], or why the provider could not be asked.

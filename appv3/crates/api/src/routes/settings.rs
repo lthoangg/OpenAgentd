@@ -409,21 +409,29 @@ async fn provider_models(AxPath(id): AxPath<String>, raw: Bytes) -> ApiResult<Re
         return Err(ApiError::conflict(format!("Provider '{id}' is disconnected. Reconnect it first.")));
     }
     let typed: std::collections::HashMap<String, String> = build_overrides(entry, &token, &extra).into_iter().collect();
-    let found = match credential_id.as_deref() {
+    let discovery = match credential_id.as_deref() {
         // One credential: its own stored values plus what is being tried,
         // never the values of the credential in use.
         Some(cid) => {
             ensure_credential(&id, cid)?;
-            prov::filter_agent_model_ids(prov::discover_provider_models_for(entry, &typed, Some(cid)).await)
+            prov::discover_provider_models_result_for(entry, &typed, Some(cid)).await
         }
         None => {
             // An opted-in plugin's values come from its scoped account (see
             // `discover_provider_models_for`), not a merge of the active one.
             let mut overrides = if prov::is_optin_plugin(&id) { Default::default() } else { prov::saved_overrides(entry) };
             overrides.extend(typed);
-            prov::filter_agent_model_ids(prov::discover_provider_models(entry, &overrides).await)
+            prov::discover_provider_models_result_for(entry, &overrides, None).await
         }
     };
+    // The provider's own error, when it could not be asked. Surfaced on the
+    // response so the settings card can say why the test failed instead of the
+    // generic "did not answer".
+    let reason = match &discovery {
+        Err(e) => Some(format!("{e:#}")),
+        Ok(_) => None,
+    };
+    let found = prov::filter_agent_model_ids(discovery.unwrap_or_default());
     if !found.is_empty() {
         if token.is_empty() && extra.is_empty() && credential_id.is_none() {
             let _ = rs::set_provider_cached_models(&id, &found);
@@ -431,7 +439,7 @@ async fn provider_models(AxPath(id): AxPath<String>, raw: Bytes) -> ApiResult<Re
         let costs = model_costs(&id, &found);
         return Ok(json(json!({"provider": id, "models": found, "source": "provider", "model_costs": costs})));
     }
-    Ok(json(json!({"provider": id, "models": [], "source": "provider", "model_costs": {}})))
+    Ok(json(json!({"provider": id, "models": [], "source": "provider", "model_costs": {}, "reason": reason})))
 }
 
 async fn usage_summary(q: Qs) -> ApiResult<Response> {

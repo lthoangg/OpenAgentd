@@ -354,6 +354,8 @@ export type ProviderModelsResponse = {
   models: string[]
   source: 'provider'
   model_costs?: Record<string, ModelCostInfo>
+  /** The provider's own error when it could not be asked. Omitted on success. */
+  reason?: string | null
 }
 
 export type ProviderUsageWindow = {

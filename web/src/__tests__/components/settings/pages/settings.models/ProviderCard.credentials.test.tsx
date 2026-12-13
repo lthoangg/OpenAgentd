@@ -354,6 +354,19 @@ describe('ProviderCard — Save checks the key first', () => {
     expect(mockListModels).toHaveBeenCalledTimes(2)
   })
 
+  it('shows the provider\'s own reason when it refuses, not the generic message', async () => {
+    mockListModels.mockImplementation(() =>
+      Promise.resolve({ provider: 'openai', models: [], source: 'provider', reason: 'Incorrect API key provided.' }),
+    )
+    renderCard(openai)
+    type('sk-test-third')
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    const alert = await screen.findByRole('alert')
+    expect(alert.textContent).toContain('OpenAI: Incorrect API key provided.')
+    expect(alert.textContent).not.toContain('did not answer')
+  })
+
   it('lets Save anyway store a key the provider could not be asked about', async () => {
     mockListModels.mockImplementation(() => Promise.reject(new Error('socket hang up')))
     renderCard(openai)

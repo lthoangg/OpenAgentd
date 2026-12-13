@@ -114,9 +114,10 @@ function getToolDisplayInternal(name: string, parsed: Record<string, unknown>): 
   if (name === 'shell') {
     const description = str(parsed, 'description')
     const command = str(parsed, 'command')
-    // `stop` ends background command N instead of running one.
+    // `stop` alone ends background command N. A call with a command or a
+    // description is a run: some models send `stop` beside them.
     const stop = typeof parsed.stop === 'number' ? parsed.stop : null
-    if (stop !== null && !command) {
+    if (stop !== null && !command && !description) {
       const label = `Stop command ${stop}`
       return { header: <Arg>{label}</Arg>, headerTitle: label, formattedArgs: null }
     }

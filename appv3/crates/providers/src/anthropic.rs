@@ -19,6 +19,9 @@ pub const ANTHROPIC_API_VERSION: &str = "2023-06-01";
 /// Beta that allows `thinking.block_binding` (what the API does with a
 /// thinking block bound to another conversation prefix).
 pub const THINKING_BINDING_BETA: &str = "thinking-binding-controls-2026-08-01";
+/// Set on the retry after the API refused a stale thinking block: that attempt
+/// asks for the block to be dropped so the turn can finish.
+const DROP_STALE_THINKING_KWARG: &str = "anthropic_drop_stale_thinking";
 const DEFAULT_MAX_OUTPUT_TOKENS: i64 = 32000;
 
 fn parse_args(s: &str) -> Value {
@@ -271,6 +274,54 @@ fn model_name(model: &str) -> String {
     l.strip_prefix("anthropic.").map(String::from).unwrap_or(l)
 }
 
+/// Whether `kw`'s value counts as set (anything but null, false, empty or 0).
+fn truthy(v: &Value) -> bool {
+    !v.is_null() && v != &json!(false) && !(v.is_string() && v.as_str() == Some("")) && v != &json!(0)
+}
+
+/// Whether Anthropic's own API is the target, where the `thinking.block_binding`
+/// setting is known to be accepted. A proxy or a Bedrock/Vertex gateway may
+/// reject the setting, so it is only sent here.
+fn binding_setting_supported(base_url: &str) -> bool {
+    base_url.contains("api.anthropic.com")
+}
+
+/// The `input_transformations` entries the binding beta adds to a response: the
+/// thinking blocks the API dropped (`thinking_dropped`) or let through after the
+/// conversation prefix they were bound to had changed (`thinking_mismatch_allowed`).
+/// A `thinking_mismatch_allowed` entry is a silent edit this app otherwise
+/// cannot see, so each one is logged.
+fn input_transformations(data: &Value) -> Vec<(String, String, String)> {
+    data.get("input_transformations")
+        .and_then(Value::as_array)
+        .map(|arr| {
+            arr.iter()
+                .map(|t| {
+                    let kind = t.get("type").and_then(Value::as_str).unwrap_or("").to_string();
+                    let path = t.get("path").and_then(Value::as_str).unwrap_or("").to_string();
+                    let reason = t.get("reason").and_then(Value::as_str).unwrap_or("").to_string();
+                    (kind, path, reason)
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+fn log_input_transformations(model: &str, data: &Value) {
+    for (kind, path, reason) in input_transformations(data) {
+        tracing::warn!("anthropic_input_transformation model={} type={} path={} reason={}", model, kind, path, reason);
+    }
+}
+
+/// Whether an error is the API refusing a replayed thinking block whose prefix
+/// changed. Only this refusal is worth the `"drop_block"` retry: every other
+/// 400 (a bad tool schema, an over-long prompt) fails the same way again.
+fn is_stale_thinking_refusal(e: &ProviderError) -> bool {
+    let Some(400) = e.status() else { return false };
+    // A stream error carries the message in its text, an HTTP one in its body.
+    e.body().contains("bound to a different conversation") || e.to_string().contains("bound to a different conversation")
+}
+
 fn finish_reason(stop: Option<&str>) -> Option<String> {
     stop.map(|s| if s == "tool_use" { "tool_calls".to_string() } else { s.to_string() })
 }
@@ -437,14 +488,20 @@ impl AnthropicProvider {
             }
         }
         apply_thinking(&self.model, kw, &mut p);
-        // A thinking block sent back is checked against the conversation
-        // that produced it. When that prefix changed (an edited system
-        // prompt or tool list), let the API drop the block instead of failing
-        // the turn with "bound to a different conversation". Only Anthropic's
-        // own API is known to take the setting; proxies may reject it.
-        if self.base_url.contains("api.anthropic.com") {
+        // A thinking block sent back is checked against the conversation that
+        // produced it. Ask for the refusal (`"error"`) so a stale block is a
+        // visible 400 that [`Self::chat`] and [`Self::stream`] retry once with
+        // `"drop_block"`: sending the drop up front on every request hides
+        // those refusals, which the API docs say not to do. The setting is sent
+        // only on Anthropic's own API, which is known to accept it; a proxy or a
+        // Bedrock/Vertex gateway may reject it. The beta header still goes on
+        // every request, because it makes the response report blocks the API
+        // dropped or let through (`input_transformations`), without changing
+        // what the model receives.
+        if binding_setting_supported(&self.base_url) {
+            let behavior = if kw.get(DROP_STALE_THINKING_KWARG).map(truthy).unwrap_or(false) { "drop_block" } else { "error" };
             if let Some(t) = p.get_mut("thinking").and_then(Value::as_object_mut).filter(|t| t.get("type") == Some(&json!("adaptive"))) {
-                t.insert("block_binding".into(), json!({"prefix_mismatch_behavior": "drop_block"}));
+                t.insert("block_binding".into(), json!({"prefix_mismatch_behavior": behavior}));
             }
         }
         Value::Object(p)
@@ -462,7 +519,11 @@ impl AnthropicProvider {
     fn request(&self, url: &str, body: &Value) -> reqwest::RequestBuilder {
         // Headers before `json()`, which would otherwise add a second Content-Type.
         let mut r = self.client.post(url);
-        let binding = body.pointer("/thinking/block_binding").is_some();
+        // The binding beta is sent on every request to Anthropic's own API, not
+        // only when a binding value is set: it makes the response report the
+        // thinking blocks the API dropped or let through (`input_transformations`)
+        // and does not change what the model receives.
+        let binding = binding_setting_supported(&self.base_url);
         let mut beta_sent = false;
         for (k, v) in self.headers.read().unwrap().iter() {
             if binding && k.eq_ignore_ascii_case("anthropic-beta") {
@@ -479,6 +540,7 @@ impl AnthropicProvider {
     }
 
     pub fn parse_response(&self, data: &Value) -> AssistantMessage {
+        log_input_transformations(&self.model, data);
         let blocks = data.get("content").and_then(|v| v.as_array()).cloned().unwrap_or_default();
         let join = |t: &str, k: &str| blocks.iter().filter(|b| b["type"] == t).map(|b| b.get(k).and_then(|v| v.as_str()).unwrap_or("")).collect::<String>();
         let text = join("text", "text");
@@ -528,26 +590,12 @@ impl AnthropicProvider {
         }
         a
     }
-}
 
-#[async_trait]
-impl LlmProvider for AnthropicProvider {
-    fn model(&self) -> &str {
-        &self.model
-    }
-    fn provider_name(&self) -> Option<&str> {
-        self.provider_name.as_deref()
-    }
-    fn base_kwargs(&self) -> &Kwargs {
-        &self.base_kwargs
-    }
-    async fn web_search(&self, query: &str, max: usize) -> ProviderResult<crate::web_search::WebSearchAnswer> {
-        self.web_search_messages(&[ChatMessage::user(crate::web_search::prompt(query))], max).await
-    }
-    async fn chat(&self, messages: &[ChatMessage], tools: Option<&[ToolSpec]>, kwargs: &Kwargs) -> ProviderResult<AssistantMessage> {
-        let merged = self.merged_kwargs(kwargs);
-        let body = self.payload(messages, tools, &merged);
-        let url = format!("{}{}", self.base_url, self.path(&merged));
+    /// One `chat` request. Split out so `chat` can retry a refusal once with
+    /// the stale thinking block dropped.
+    async fn chat_once(&self, messages: &[ChatMessage], tools: Option<&[ToolSpec]>, merged: &Kwargs) -> ProviderResult<AssistantMessage> {
+        let body = self.payload(messages, tools, merged);
+        let url = format!("{}{}", self.base_url, self.path(merged));
         let mut req = self.request(&url, &body);
         if let Some(t) = self.timeout {
             req = req.timeout(t);
@@ -557,13 +605,18 @@ impl LlmProvider for AnthropicProvider {
         Ok(self.parse_response(&data))
     }
 
-    async fn stream(&self, messages: &[ChatMessage], tools: Option<&[ToolSpec]>, kwargs: &Kwargs) -> ProviderResult<ChunkStream> {
-        let merged = self.merged_kwargs(kwargs);
-        let mut body = self.payload(messages, tools, &merged);
+    /// One `stream` request, as in `chat_once`.
+    async fn stream_once(&self, messages: &[ChatMessage], tools: Option<&[ToolSpec]>, merged: &Kwargs) -> ProviderResult<ChunkStream> {
+        let mut body = self.payload(messages, tools, merged);
         body["stream"] = json!(true);
-        let url = format!("{}{}", self.base_url, self.path(&merged));
+        let url = format!("{}{}", self.base_url, self.path(merged));
         // httpx timeouts bound each read, not the whole stream.
         let resp = sse::send_stream(self.request(&url, &body), self.timeout, "anthropic_stream").await?;
+        self.stream_body(resp)
+    }
+
+    /// Turn a streamed response into the chunk stream (the SSE loop).
+    fn stream_body(&self, resp: reqwest::Response) -> ProviderResult<ChunkStream> {
         let model = self.model.clone();
         let chunk_id = format!("anthropic-{}", now_ts());
         let lines = sse::lines_idle(resp, self.timeout);
@@ -586,6 +639,7 @@ impl LlmProvider for AnthropicProvider {
                 if et == "error" { yield Err(stream_error(&event, raw)); return; }
                 match et {
                     "message_start" => {
+                        log_input_transformations(&model, &event);
                         if let Some(u) = event.pointer("/message/usage").filter(|u| u.is_object()) {
                             let (pt, cr, cw) = prompt_usage(u);
                             usage.prompt_tokens = pt; usage.cached_tokens = cr; usage.cache_write_tokens = cw;
@@ -661,6 +715,50 @@ impl LlmProvider for AnthropicProvider {
     }
 }
 
+#[async_trait]
+impl LlmProvider for AnthropicProvider {
+    fn model(&self) -> &str {
+        &self.model
+    }
+    fn provider_name(&self) -> Option<&str> {
+        self.provider_name.as_deref()
+    }
+    fn base_kwargs(&self) -> &Kwargs {
+        &self.base_kwargs
+    }
+    async fn web_search(&self, query: &str, max: usize) -> ProviderResult<crate::web_search::WebSearchAnswer> {
+        self.web_search_messages(&[ChatMessage::user(crate::web_search::prompt(query))], max).await
+    }
+    async fn chat(&self, messages: &[ChatMessage], tools: Option<&[ToolSpec]>, kwargs: &Kwargs) -> ProviderResult<AssistantMessage> {
+        let merged = self.merged_kwargs(kwargs);
+        match self.chat_once(messages, tools, &merged).await {
+            // The API refused a thinking block bound to an earlier prefix: ask
+            // once more with the block dropped, so the turn can finish.
+            Err(e) if is_stale_thinking_refusal(&e) => {
+                tracing::warn!("anthropic_stale_thinking_retry model={} reason=prefix_mismatch", self.model);
+                let mut retry = merged.clone();
+                retry.insert(DROP_STALE_THINKING_KWARG.into(), json!(true));
+                self.chat_once(messages, tools, &retry).await
+            }
+            r => r,
+        }
+    }
+
+    async fn stream(&self, messages: &[ChatMessage], tools: Option<&[ToolSpec]>, kwargs: &Kwargs) -> ProviderResult<ChunkStream> {
+        let merged = self.merged_kwargs(kwargs);
+        match self.stream_once(messages, tools, &merged).await {
+            // As in `chat`: one more attempt with the stale block dropped.
+            Err(e) if is_stale_thinking_refusal(&e) => {
+                tracing::warn!("anthropic_stale_thinking_retry model={} stream=true reason=prefix_mismatch", self.model);
+                let mut retry = merged.clone();
+                retry.insert(DROP_STALE_THINKING_KWARG.into(), json!(true));
+                self.stream_once(messages, tools, &retry).await
+            }
+            r => r,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -708,13 +806,13 @@ mod tests {
 
     /// Thinking blocks are bound to the conversation before them; one whose
     /// prefix changed (a system prompt or tool edit, a summary) fails the
-    /// whole request unless the API may drop it.
+    /// request. The beta header is what lets the setting be sent at all.
     #[test]
-    fn adaptive_thinking_lets_the_api_drop_a_block_bound_elsewhere() {
+    fn the_binding_setting_goes_with_the_beta_header() {
         let kw: Kwargs = [("thinking_level".to_string(), json!("high"))].into_iter().collect();
         let p = AnthropicProvider::new("k", "claude-opus-5-5", ANTHROPIC_API_BASE, Kwargs::new()).unwrap();
         let body = p.payload(&[ChatMessage::user("hi")], None, &kw);
-        assert_eq!(body["thinking"]["block_binding"], json!({"prefix_mismatch_behavior": "drop_block"}));
+        assert_eq!(body["thinking"]["block_binding"], json!({"prefix_mismatch_behavior": "error"}));
         let req = p.request("http://127.0.0.1:9/v1/messages", &body).build().unwrap();
         assert_eq!(req.headers().get("anthropic-beta").unwrap(), THINKING_BINDING_BETA);
 
@@ -722,11 +820,114 @@ mod tests {
         let proxy = AnthropicProvider::new("k", "claude-opus-5-5", "http://127.0.0.1:9", Kwargs::new()).unwrap();
         assert!(proxy.payload(&[ChatMessage::user("hi")], None, &kw)["thinking"].get("block_binding").is_none());
 
-        // Budget thinking on an older model takes no binding setting.
+        // Budget thinking (a model that predates adaptive) takes no binding setting.
         let old = AnthropicProvider::new("k", "claude-sonnet-4-5", ANTHROPIC_API_BASE, Kwargs::new()).unwrap();
         let body = old.payload(&[ChatMessage::user("hi")], None, &kw);
         assert!(body["thinking"].get("block_binding").is_none());
-        assert!(old.request("http://127.0.0.1:9/v1/messages", &body).build().unwrap().headers().get("anthropic-beta").is_none());
+    }
+
+    /// A conversation the API has not refused yet asks for `"error"`: the 400
+    /// is the signal that says this conversation may drop a stale block.
+    /// Sending `"drop_block"` up front hides those refusals (the API's own
+    /// guidance: do not send it on every conversation).
+    #[test]
+    fn a_fresh_conversation_asks_the_api_to_error_on_a_stale_block() {
+        let kw: Kwargs = [("thinking_level".to_string(), json!("high"))].into_iter().collect();
+        let p = AnthropicProvider::new("k", "claude-opus-5-5", ANTHROPIC_API_BASE, Kwargs::new()).unwrap();
+        let body = p.payload(&[ChatMessage::user("hi")], None, &kw);
+        assert_eq!(body["thinking"]["block_binding"], json!({"prefix_mismatch_behavior": "error"}));
+    }
+
+    /// One retry after the API refused a stale thinking block: that attempt
+    /// asks for `"drop_block"` so the turn can finish without the block.
+    #[test]
+    fn a_refused_conversation_drops_the_block_on_its_retry() {
+        let kw: Kwargs = [("thinking_level".to_string(), json!("high"))].into_iter().collect();
+        let p = AnthropicProvider::new("k", "claude-opus-5-5", ANTHROPIC_API_BASE, Kwargs::new()).unwrap();
+        let mut kw = kw.clone();
+        kw.insert("anthropic_drop_stale_thinking".into(), json!(true));
+        let body = p.payload(&[ChatMessage::user("hi")], None, &kw);
+        assert_eq!(body["thinking"]["block_binding"], json!({"prefix_mismatch_behavior": "drop_block"}));
+        // The first attempt of the same conversation asks for the refusal, so
+        // the retry is what differs.
+        let first = p.payload(&[ChatMessage::user("hi")], None, &kw_str_only("high"));
+        assert_eq!(first["thinking"]["block_binding"], json!({"prefix_mismatch_behavior": "error"}));
+    }
+
+    fn kw_str_only(level: &str) -> Kwargs {
+        [("thinking_level".to_string(), json!(level))].into_iter().collect()
+    }
+
+    /// Thinking off makes the binding setting a 400 on every model, so a
+    /// conversation that turned thinking off sends neither value.
+    #[test]
+    fn thinking_off_sends_no_binding_setting() {
+        for level in ["none", "off"] {
+            let kw: Kwargs = [("thinking_level".to_string(), json!(level))].into_iter().collect();
+            let p = AnthropicProvider::new("k", "claude-opus-5-5", ANTHROPIC_API_BASE, Kwargs::new()).unwrap();
+            let body = p.payload(&[ChatMessage::user("hi")], None, &kw);
+            assert!(body["thinking"].get("block_binding").is_none(), "{level}: {body}");
+        }
+    }
+
+    /// The binding beta goes on every Anthropic request, even one with no
+    /// binding value (a model without adaptive thinking): it makes the response
+    /// report the blocks the API dropped or let through, and does not change
+    /// what the model receives.
+    #[test]
+    fn the_binding_beta_goes_on_a_request_with_no_binding_setting() {
+        let p = AnthropicProvider::new("k", "claude-sonnet-4-5", ANTHROPIC_API_BASE, Kwargs::new()).unwrap();
+        let body = p.payload(&[ChatMessage::user("hi")], None, &Kwargs::new());
+        assert!(body["thinking"].get("block_binding").is_none());
+        let req = p.request("http://127.0.0.1:9/v1/messages", &body).build().unwrap();
+        assert_eq!(req.headers().get("anthropic-beta").unwrap(), THINKING_BINDING_BETA);
+    }
+
+    /// A response carries the blocks the API dropped or let through after the
+    /// conversation prefix changed; a `thinking_mismatch_allowed` entry is the
+    /// silent edit this app would otherwise never see.
+    #[test]
+    fn the_response_reports_which_thinking_blocks_were_moved() {
+        let data = json!({
+            "content": [{"type": "text", "text": "ok"}],
+            "input_transformations": [
+                {"type": "thinking_mismatch_allowed", "path": "messages.1.content.0", "reason": "prefix_binding_mismatch"},
+                {"type": "thinking_dropped", "path": "messages.1.content.2", "reason": "prefix_binding_mismatch"}
+            ]
+        });
+        assert_eq!(
+            input_transformations(&data),
+            vec![
+                ("thinking_mismatch_allowed".to_string(), "messages.1.content.0".to_string(), "prefix_binding_mismatch".to_string()),
+                ("thinking_dropped".to_string(), "messages.1.content.2".to_string(), "prefix_binding_mismatch".to_string())
+            ]
+        );
+        // A response with nothing moved carries no entries.
+        assert!(input_transformations(&json!({"content": []})).is_empty());
+    }
+
+    /// The retry is for this refusal and nothing else: a 400 about a tool
+    /// schema or an over-long prompt would fail the same way again.
+    #[test]
+    fn only_the_stale_thinking_refusal_earns_the_retry() {
+        let refusal = ProviderError::http(400, "https://api.anthropic.com/v1/messages", r#"{"type":"error","error":{"type":"invalid_request_error","message":"messages.8.content.0: Invalid `signature` in `thinking` block. The block is bound to a different conversation."}}"#.into(), vec![]);
+        assert!(is_stale_thinking_refusal(&refusal));
+        // The same message arriving as a stream error.
+        let streamed = stream_error(
+            &json!({"type": "error", "error": {"type": "invalid_request_error", "message": "The block is bound to a different conversation. Remove the block, or set `thinking.block_binding.prefix_mismatch_behavior` to \"drop_block\"."}}),
+            "{}",
+        );
+        assert!(is_stale_thinking_refusal(&streamed));
+        for body in [
+            r#"{"type":"error","error":{"type":"invalid_request_error","message":"tools.0.input_schema: too large"}}"#,
+            r#"{"type":"error","error":{"type":"invalid_request_error","message":"prompt is too long"}}"#,
+        ] {
+            let e = ProviderError::http(400, "https://api.anthropic.com/v1/messages", body.into(), vec![]);
+            assert!(!is_stale_thinking_refusal(&e), "{body}");
+        }
+        // A 401 carrying the same words is not a refusal to retry.
+        let unauth = ProviderError::http(401, "https://api.anthropic.com/v1/messages", "bound to a different conversation".into(), vec![]);
+        assert!(!is_stale_thinking_refusal(&unauth));
     }
 
     /// The OAuth plugin sends its own betas; the binding beta joins them.

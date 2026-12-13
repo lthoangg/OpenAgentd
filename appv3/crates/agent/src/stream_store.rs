@@ -120,6 +120,9 @@ struct TurnState {
     /// every attach: a client that missed the live frame (a reattach, a feed
     /// that went quiet) otherwise saw the agent waiting with no card to answer.
     open_question: Option<(String, Arc<WireEvent>)>,
+    /// Made by [`StreamStore::ensure_parked_turn`] for a session whose turn
+    /// ended on a question: it carries the card to a client and runs nothing.
+    parked: bool,
     subscribers: Vec<Sub>,
     /// Deltas waiting to be joined, in the order their streams were opened.
     pending: Vec<PendingDelta>,
@@ -157,11 +160,16 @@ impl TurnState {
             agent_not_configured: None,
             queued_turns: Vec::new(),
             open_question: None,
+            parked: false,
             subscribers: Vec::new(),
             pending: Vec::new(),
             last_sent: Vec::new(),
             delta_stats: DeltaStats::default(),
         }
+    }
+    /// A turn is running: streaming, and not only parked on its question.
+    fn running(&self) -> bool {
+        self.life.is_streaming() && !self.parked
     }
     fn reset_for_next_turn(&mut self, now: Instant) {
         self.life.apply(StreamEvent::Begin(now));
@@ -175,6 +183,7 @@ impl TurnState {
         self.agent_not_configured = None;
         self.queued_turns.clear();
         self.open_question = None;
+        self.parked = false;
         self.last_sent.clear();
         self.delta_stats = DeltaStats::default();
     }
@@ -476,6 +485,7 @@ impl StreamStore {
         }
         let mut state = TurnState::fresh(Instant::now());
         state.open_question = Some((qid, env.to_wire()));
+        state.parked = true;
         turns.insert(session_id.to_string(), state);
     }
 
@@ -538,11 +548,11 @@ impl StreamStore {
     }
 
     pub fn running_session_ids(&self) -> Vec<String> {
-        self.turns.lock().unwrap().iter().filter(|(_, s)| s.life.is_streaming()).map(|(k, _)| k.clone()).collect()
+        self.turns.lock().unwrap().iter().filter(|(_, s)| s.running()).map(|(k, _)| k.clone()).collect()
     }
 
     pub fn is_running(&self, session_id: &str) -> bool {
-        self.turns.lock().unwrap().get(session_id).map(|s| s.life.is_streaming()).unwrap_or(false)
+        self.turns.lock().unwrap().get(session_id).map(|s| s.running()).unwrap_or(false)
     }
 
     /// Expiry pass (replaces v2's per-turn `call_later` timers).

@@ -330,6 +330,20 @@ async fn a_parked_session_with_no_turn_gets_one_that_replays_its_question() {
     assert_eq!(replay_names(s, "p"), vec!["question_asked"]);
 }
 
+/// The turn made for a parked session only carries the question card to a
+/// client; no turn runs. Counting it as running showed "Working" and
+/// greyed Approve on a plan in review, but only once the finished turn's
+/// entry had expired (a minute after it ended).
+#[tokio::test]
+async fn a_parked_session_is_not_running_until_a_turn_starts() {
+    let s = leak();
+    s.ensure_parked_turn("p", &pending_row("01a163e0795772a9a1756a6f30bd379e", json!({"questions": [{"question": "Which?"}]})));
+    assert!(!s.is_running("p") && s.running_session_ids().is_empty());
+    assert!(s.attach("p").is_some(), "the card still reaches an attaching client");
+    s.init_turn("p", true);
+    assert!(s.is_running("p") && s.running_session_ids() == vec!["p".to_string()], "the turn the answer starts runs");
+}
+
 /// The row was read just before a new message superseded it and started
 /// a turn: that turn must not replay the closed question.
 #[tokio::test]

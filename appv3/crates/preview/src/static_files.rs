@@ -1,7 +1,7 @@
 //! Serve a workspace directory for previews of plain HTML files.
 //!
-//! Paths stay inside the root: `..`, absolute paths and symlinks that lead
-//! out of it are refused.
+//! Paths stay inside the root: `..`, absolute paths outside it and symlinks
+//! that lead out of it are refused.
 
 use crate::inject::inject;
 use crate::proxy::plain;
@@ -25,17 +25,32 @@ pub fn url_path(rel: &str) -> String {
     format!("/{}", encoded.join("/"))
 }
 
-/// A workspace file to preview: relative and inside the root.
+/// A workspace file to preview, as a path relative to the root. An absolute
+/// path is accepted when it resolves inside the root (both sides resolved,
+/// so `/var` and `/private/var` agree) and is returned relative to it.
 pub fn resolve_workspace_file(root: &Path, rel: &str) -> Result<String, String> {
     let rel = rel.trim().trim_start_matches("./").replace('\\', "/");
-    if rel.is_empty() || rel.starts_with('/') || (rel.len() >= 2 && rel.as_bytes()[1] == b':') {
-        return Err("path must be relative to the workspace.".into());
+    if rel.is_empty() {
+        return Err("path is empty: give a workspace HTML file.".into());
     }
     if Path::new(&rel).components().any(|c| matches!(c, std::path::Component::ParentDir)) {
         return Err(format!("'{rel}' cannot be previewed."));
     }
     let root = appv3_tools::paths::resolve(root);
-    let resolved = appv3_tools::paths::resolve(&root.join(&rel));
+    let drive = rel.len() >= 2 && rel.as_bytes()[1] == b':' && rel.as_bytes()[0].is_ascii_alphabetic();
+    let (rel, resolved) = if rel.starts_with('/') || drive || Path::new(&rel).is_absolute() {
+        let resolved = appv3_tools::paths::resolve(Path::new(&rel));
+        let inside = resolved.strip_prefix(&root).ok().map(|r| r.components().map(|c| c.as_os_str().to_string_lossy()).collect::<Vec<_>>().join("/"));
+        let Some(inside) = inside.filter(|_| !drive || cfg!(windows)) else {
+            return Err(format!(
+                "'{rel}' is outside the workspace, and the preview serves only workspace files. Copy the file into the workspace and open that path, or serve its folder with a local server (for example `python3 -m http.server` run there) and open its localhost url."
+            ));
+        };
+        (inside, resolved)
+    } else {
+        let resolved = appv3_tools::paths::resolve(&root.join(&rel));
+        (rel, resolved)
+    };
     if !resolved.starts_with(&root) {
         return Err(format!("'{rel}' is outside the workspace."));
     }
@@ -331,5 +346,56 @@ mod tests {
         for bad in ["", "/etc/passwd", "../x.html", "sub", "missing.html", "C:/x.html"] {
             assert!(resolve_workspace_file(dir.path(), bad).is_err(), "{bad}");
         }
+    }
+
+    #[test]
+    fn an_absolute_path_inside_the_workspace_becomes_relative() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        std::fs::create_dir_all(root.join("docs/deep")).unwrap();
+        std::fs::write(root.join("docs/deep/a b.html"), "x").unwrap();
+        std::fs::write(root.join("index.html"), "x").unwrap();
+        // As given (on macOS the tempdir is under /var, a link to /private/var)
+        // and fully resolved: both name the same file.
+        for base in [root.to_path_buf(), root.canonicalize().unwrap()] {
+            assert_eq!(resolve_workspace_file(root, &base.join("docs/deep/a b.html").to_string_lossy()).unwrap(), "docs/deep/a b.html");
+            assert_eq!(resolve_workspace_file(&base, &root.join("index.html").to_string_lossy()).unwrap(), "index.html");
+        }
+        let err = resolve_workspace_file(root, &root.join("docs").to_string_lossy()).unwrap_err();
+        assert!(err.contains("not a file in the workspace"), "{err}");
+        let err = resolve_workspace_file(root, &root.join("docs/../../x.html").to_string_lossy()).unwrap_err();
+        assert!(err.contains("cannot be previewed"), "{err}");
+    }
+
+    #[test]
+    fn an_absolute_path_outside_the_workspace_says_what_to_do() {
+        let dir = tempfile::tempdir().unwrap();
+        let (ws, other) = (dir.path().join("ws"), dir.path().join("other"));
+        std::fs::create_dir_all(&ws).unwrap();
+        std::fs::create_dir_all(&other).unwrap();
+        std::fs::write(other.join("t.html"), "x").unwrap();
+        // A sibling that shares the root's name as a prefix is not inside it.
+        let sibling = dir.path().join("ws-two");
+        std::fs::create_dir_all(&sibling).unwrap();
+        std::fs::write(sibling.join("t.html"), "x").unwrap();
+        for outside in [other.join("t.html"), sibling.join("t.html")] {
+            let err = resolve_workspace_file(&ws, &outside.to_string_lossy()).unwrap_err();
+            assert!(err.contains("outside the workspace") && err.contains("local server") && err.contains("Copy the file"), "{err}");
+        }
+        let err = resolve_workspace_file(&ws, "C:\\Users\\x\\t.html").unwrap_err();
+        assert!(err.contains("outside the workspace") || cfg!(windows), "{err}");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_symlink_out_of_the_workspace_is_refused_by_absolute_and_relative_path() {
+        let dir = tempfile::tempdir().unwrap();
+        let (ws, other) = (dir.path().join("ws"), dir.path().join("other"));
+        std::fs::create_dir_all(&ws).unwrap();
+        std::fs::create_dir_all(&other).unwrap();
+        std::fs::write(other.join("t.html"), "x").unwrap();
+        std::os::unix::fs::symlink(&other, ws.join("link")).unwrap();
+        assert!(resolve_workspace_file(&ws, "link/t.html").unwrap_err().contains("outside the workspace"));
+        assert!(resolve_workspace_file(&ws, &ws.join("link/t.html").to_string_lossy()).unwrap_err().contains("outside the workspace"));
     }
 }

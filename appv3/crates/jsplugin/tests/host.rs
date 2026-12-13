@@ -332,6 +332,7 @@ async fn timers_keep_firing_after_a_background_job_is_interrupted() {
     assert_eq!(p.call(&t, "check", &[], Mode::Value).await.unwrap().value, json!(true));
 }
 
+#[cfg(unix)]
 const SLOW_NATIVE: &str = r#"
 import { fs } from "openagentd";
 export function slowRead(path: string) {

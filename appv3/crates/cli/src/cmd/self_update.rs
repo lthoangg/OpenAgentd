@@ -227,6 +227,7 @@ mod tests {
         assert!(verify_sha256(b"data", "").is_err());
     }
 
+    #[cfg(unix)]
     fn put(dir: &Path, name: &str, body: &str) -> PathBuf {
         let p = dir.join(name);
         std::fs::write(&p, body).unwrap();

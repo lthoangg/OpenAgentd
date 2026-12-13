@@ -776,6 +776,14 @@ impl Tool for WebFetchTool {
     }
 }
 
+/// The page a DuckDuckGo result link redirects to (its `uddg` parameter,
+/// percent-decoded); the link itself when it has none or the target is not UTF-8.
+fn ddg_target(href: &str) -> String {
+    let Some(i) = href.find("uddg=") else { return href.to_string() };
+    let enc = href[i + 5..].split('&').next().unwrap_or("");
+    percent_encoding::percent_decode_str(enc).decode_utf8().map_or_else(|_| href.to_string(), |c| c.into_owned())
+}
+
 async fn ddg_search(query: &str, max: usize, page: i64, safesearch: &str) -> Vec<Value> {
     let kp = match safesearch {
         "on" => "1",
@@ -803,11 +811,7 @@ async fn ddg_search(query: &str, max: usize, page: i64, safesearch: &str) -> Vec
         let Some(a) = r.select(&a_sel).next() else {
             continue;
         };
-        let mut href = a.value().attr("href").unwrap_or("").to_string();
-        if let Some(i) = href.find("uddg=") {
-            let enc = href[i + 5..].split('&').next().unwrap_or("");
-            href = urlencoding::decode(enc).map(|c| c.into_owned()).unwrap_or(href);
-        }
+        let href = ddg_target(a.value().attr("href").unwrap_or(""));
         if href.contains("duckduckgo.com/y.js") {
             continue;
         }
@@ -933,6 +937,19 @@ pub(crate) mod tests {
     fn search_results_reach_the_model_as_compact_utf8() {
         let results = json!([{"title": "Hướng dẫn cài đặt", "href": "https://example.vn/a", "body": "日本語のテキスト"}]);
         assert_eq!(model_json(&results), r#"[{"title":"Hướng dẫn cài đặt","href":"https://example.vn/a","body":"日本語のテキスト"}]"#);
+    }
+
+    #[test]
+    fn a_duckduckgo_link_resolves_to_its_decoded_target() {
+        let link = "//duckduckgo.com/l/?uddg=https%3A%2F%2Fexample.vn%2Fa%3Fq%3Dx%2By%20z&rut=abc";
+        assert_eq!(ddg_target(link), "https://example.vn/a?q=x+y z");
+    }
+
+    #[test]
+    fn a_duckduckgo_link_stays_as_it_is_without_a_decodable_target() {
+        assert_eq!(ddg_target("https://example.vn/a"), "https://example.vn/a");
+        let not_utf8 = "//duckduckgo.com/l/?uddg=https%3A%2F%2Fexample.vn%2F%FF";
+        assert_eq!(ddg_target(not_utf8), not_utf8);
     }
 
     /// A valid single-page PDF with a text layer (exact xref offsets), as in

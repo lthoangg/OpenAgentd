@@ -60,7 +60,7 @@ anydoc = "=0.2.5"
 # anydoc 0.2.4 wheel was built with, so PDF text no longer matches v2 byte
 # for byte (sub/superscripts, de-hyphenation, fenced code).
 pdf-inspector = "=1.27.2"
-urlencoding = "2"
+percent-encoding = "2"
 toml = "1.1"
 
 [target.'cfg(unix)'.dependencies]

@@ -529,9 +529,10 @@ impl Tool for ShellTool {
         let background = a.bool_or(&["background"], false);
         let wait = a.bool_or(&["wait"], false);
         a.finish()?;
-        if let Some(number) = stop {
-            if !command.trim().is_empty() || background {
-                return Err(ToolError::Argument("shell: give either a command to run or stop=<number> to end a background command, not both.".into()));
+        // A command to run wins: some models fill every field, `stop` included.
+        if let Some(number) = stop.filter(|_| command.trim().is_empty()) {
+            if background {
+                return Err(ToolError::Argument("shell: stop=<number> ends a background command; leave background false.".into()));
             }
             return stop_background(ctx, number).await;
         }

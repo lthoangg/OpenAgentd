@@ -59,11 +59,20 @@ async fn stop_ends_a_background_command_and_returns_its_output() {
 }
 
 #[tokio::test]
-async fn stop_refuses_a_command_beside_it_and_an_unknown_number() {
+async fn stop_beside_a_command_is_ignored() {
     let dir = tempfile::tempdir().unwrap();
     let (ctx, _) = context(dir.path());
-    let both = ShellTool.run(&ctx, json!({"stop": 1, "command": "ls"})).await.unwrap_err();
-    assert!(matches!(both, ToolError::Argument(ref m) if m.contains("not both")), "{both:?}");
+    let out = text(&ctx, json!({"command": "echo hi", "workdir": ".", "timeout_seconds": 10, "background": false, "wait": false, "stop": 1})).await;
+    assert!(out.contains("hi"), "{out}");
+    assert!(!out.contains("Background command"), "{out}");
+}
+
+#[tokio::test]
+async fn stop_refuses_background_and_an_unknown_number() {
+    let dir = tempfile::tempdir().unwrap();
+    let (ctx, _) = context(dir.path());
+    let both = ShellTool.run(&ctx, json!({"stop": 1, "background": true})).await.unwrap_err();
+    assert!(matches!(both, ToolError::Argument(ref m) if m.contains("leave background false")), "{both:?}");
     let unknown = ShellTool.run(&ctx, json!({"stop": 7})).await.unwrap_err();
     assert_eq!(unknown.to_string(), "There is no background command 7 in this session.");
     let missing = ShellTool.run(&ctx, json!({})).await.unwrap_err();

@@ -54,6 +54,24 @@
   <tr>
     <td width="50%" valign="top">
       <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="documents/assets/readme/telemetry-dark.webp">
+        <img src="documents/assets/readme/telemetry-light.webp" alt="The Usage tab: estimated spend per day, turn time, tokens and cache hits, and a table of recent turns">
+      </picture>
+      <h3>See what it costs</h3>
+      The Usage tab breaks down estimated spend, turn time, tokens and cache hits by workspace, session, model and tool, from telemetry kept on your computer.
+    </td>
+    <td width="50%" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="documents/assets/readme/providers-dark.webp">
+        <img src="documents/assets/readme/providers-light.webp" alt="Settings, Models and keys: the default model, thinking level and the connected providers">
+      </picture>
+      <h3>Bring your own models</h3>
+      Connect the providers you already use and choose a default model and thinking level. Keys stay on this computer.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <picture>
         <source media="(prefers-color-scheme: dark)" srcset="documents/assets/readme/btw-dark.webp">
         <img src="documents/assets/readme/btw-light.webp" alt="A side question answered in the Side questions tab beside the chat">
       </picture>
@@ -95,7 +113,10 @@ Open **OpenAgentd**, connect a model on the first screen (an API key, a ChatGPT,
 
 **iPhone, iPad and Android.** The apps connect to OpenAgentd on your computer, so the work still happens there. Get the iOS app on the [App Store](https://apps.apple.com/app/openagentd/id6831600179) and the Android APK from the [latest release](https://github.com/lthoangg/openagentd/releases/latest); see the [iOS](https://openagentd.dev/download/ios/) and [Android](https://openagentd.dev/download/android/) guides.
 
-**Command line only.** Install just the backend to script the agent, run it in CI, or serve the apps from a machine without a desktop:
+<details>
+<summary><b>Command line only</b>: script the agent, run it in CI, or serve the apps from a machine without a desktop</summary>
+
+Install just the backend:
 
 ```bash
 curl -fsSL https://openagentd.dev/install.sh | sh -s -- --cli
@@ -106,7 +127,9 @@ agentd server start                       # serve the desktop and phone apps
 
 `agentd --help` lists every command. On Windows, use `& ([scriptblock]::Create((irm https://openagentd.dev/install.ps1))) -Cli`.
 
-Every feature has its own page on [openagentd.dev](https://openagentd.dev/features/), and the [release notes](https://github.com/lthoangg/openagentd/releases) say what changed in each version.
+</details>
+
+The [release notes](https://github.com/lthoangg/openagentd/releases) say what changed in each version.
 
 ## Build from source
 

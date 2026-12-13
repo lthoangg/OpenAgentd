@@ -207,7 +207,7 @@ describe('Sessions settings: Summaries', () => {
     fireEvent.click(screen.getByRole('button', { name: /^save$/i }))
 
     await toasted('success')
-    expect(bodies).toEqual([{ prompt_token_threshold: 50_000, idle_compaction: false, idle_compaction_percent: null }])
+    expect(bodies).toEqual([{ prompt_token_threshold: 50_000, idle_compaction: true, idle_compaction_percent: null }])
   })
 
   it('echoes the entered threshold as "Now N tokens."', async () => {
@@ -276,30 +276,27 @@ describe('Sessions settings: Summaries', () => {
     await toasted('error')
   })
 
-  it('keeps idle compaction off for an older backend, and shows its percent only once the switch is on', async () => {
+  it('defaults idle compaction on for an older backend, and shows its percent row immediately', async () => {
     // baseHandlers returns only prompt_token_threshold, like an older backend.
+    // The frontend default is on, so the switch is checked and the percent row shows.
     server.use(...baseHandlers(null))
     renderPage(<ContextSettingsPage />)
 
     const toggle = await screen.findByRole('switch', { name: /summarize idle sessions/i })
-    expect(toggle.getAttribute('aria-checked')).toBe('false')
-    // A row that cannot be used takes no room (it read "Turn on … to change this").
-    expect(screen.queryByLabelText('Only once it is this full')).toBeNull()
-    expect(screen.queryByText(/Turn on Summarize idle sessions/)).toBeNull()
-    expect(screen.queryByText('Unsaved changes')).toBeNull()
-
-    fireEvent.click(toggle)
-    const percent = await screen.findByLabelText('Only once it is this full') as HTMLInputElement
+    expect(toggle.getAttribute('aria-checked')).toBe('true')
+    // The percent row shows because the switch is on.
+    const percent = screen.getByLabelText('Only once it is this full') as HTMLInputElement
     expect(percent.disabled).toBe(false)
     expect(percent.placeholder).toBe('70')
+    expect(screen.queryByText('Unsaved changes')).toBeNull()
   })
 
-  it('turns idle compaction on with a custom percent', async () => {
+  it('saves a custom idle compaction percent with the switch on', async () => {
     const { bodies, handler } = echoPut('summarization')
     server.use(...baseHandlers(null), handler)
     renderPage(<ContextSettingsPage />)
 
-    fireEvent.click(await screen.findByRole('switch', { name: /summarize idle sessions/i }))
+    // The switch is already on (default), so just change the percent and save.
     const percent = await screen.findByLabelText('Only once it is this full')
     fireEvent.change(percent, { target: { value: '55' } })
     fireEvent.click(await screen.findByRole('button', { name: /^save$/i }))
@@ -311,12 +308,19 @@ describe('Sessions settings: Summaries', () => {
     )
   })
 
-  it('sends null for an empty percent', async () => {
+  it('sends null for an empty percent with the switch on', async () => {
     const { bodies, handler } = echoPut('summarization')
-    server.use(...baseHandlers(null), handler)
+    server.use(
+      http.get('http://localhost/api/settings/summarization', () =>
+        HttpResponse.json({ prompt_token_threshold: null, idle_compaction: true, idle_compaction_percent: 80 }),
+      ),
+      handler,
+    )
     renderPage(<ContextSettingsPage />)
 
-    fireEvent.click(await screen.findByRole('switch', { name: /summarize idle sessions/i }))
+    // The switch is on (default); clear the saved percent to send null.
+    const percent = await screen.findByLabelText('Only once it is this full')
+    fireEvent.change(percent, { target: { value: '' } })
     fireEvent.click(await screen.findByRole('button', { name: /^save$/i }))
     await waitFor(() =>
       expect(bodies).toEqual([
@@ -336,7 +340,7 @@ describe('Sessions settings: Summaries', () => {
     )
     renderPage(<ContextSettingsPage />)
 
-    fireEvent.click(await screen.findByRole('switch', { name: /summarize idle sessions/i }))
+    // The switch is already on (default); the percent row is visible.
     fireEvent.change(await screen.findByLabelText('Only once it is this full'), { target: { value } })
 
     expect(await screen.findByText(/whole number from 1 to 100/i)).toBeTruthy()

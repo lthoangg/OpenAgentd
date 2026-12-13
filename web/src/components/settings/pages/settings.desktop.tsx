@@ -20,7 +20,7 @@ const NOTCH_OPTIONS: ReadonlyArray<{ key: Exclude<keyof IslandSettings, 'enabled
   {
     key: 'showWhenFrontmost',
     label: 'Show while OpenAgentd is in front',
-    description: 'By default it steps aside while you use the app, whose sidebar shows the same status.',
+    description: 'Show the notch status while an OpenAgentd window is in front. Off, it steps aside while you use the app.',
   },
   {
     key: 'showFinished',
@@ -30,7 +30,7 @@ const NOTCH_OPTIONS: ReadonlyArray<{ key: Exclude<keyof IslandSettings, 'enabled
   {
     key: 'expandOnHover',
     label: 'Expand on hover',
-    description: 'Open the list just by pointing at it. Off, a click opens it, so passing the notch does not.',
+    description: 'Open the list by pointing at it. Off, a click opens it, so passing the notch does not.',
   },
 ]
 

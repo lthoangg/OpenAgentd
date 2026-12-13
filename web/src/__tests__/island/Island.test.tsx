@@ -83,7 +83,7 @@ const rowTitles = () => within(list()).getAllByRole('listitem').map((li) => li.q
 const openList = () => fireEvent.click(screen.getByRole('button', { name: /Show the list/ }))
 
 async function mount(settings: Partial<IslandSettings> = {}) {
-  view = { ...view, settings: { ...DEFAULT_ISLAND_SETTINGS, ...settings } }
+  view = { ...view, settings: { ...DEFAULT_ISLAND_SETTINGS, expandOnHover: false, ...settings } }
   render(<Island />)
   await waitFor(() => expect(handlers.has('island-pointer')).toBe(true))
   await waitFor(() => expect(lastFit()).toBeDefined())
@@ -225,7 +225,7 @@ describe('Island', () => {
     expect(trail()).toBe('99+')
   })
 
-  it('opens on a click, not on hover, by default: the panel never lands on the menu bar by chance', async () => {
+  it('opens on a click when hover is off: the panel never lands on the menu bar by chance', async () => {
     await mount()
     push(status(2, [waiting('w', 'Plan review', 'Keep the old token format?'), running('a', 'Docs')]))
     expect(screen.getByText('Needs you')).toBeInTheDocument()

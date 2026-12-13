@@ -57,7 +57,7 @@ beforeEach(() => {
     const init = rawInit as RequestInit | undefined
     const url = String(input)
     if (url.includes('/approve')) calls.push({ url, body: init?.body ? JSON.parse(String(init.body)) : null })
-    if (url.includes('/settings/goals')) return new Response(JSON.stringify({ max_turns: 50, keep_going_default: false }))
+    if (url.includes('/settings/goals')) return new Response(JSON.stringify({ max_turns: 50, keep_going_default: true }))
     if (url.includes('/goal')) return new Response(JSON.stringify({ goal: null }))
     return new Response(JSON.stringify({ plan }))
   }) as typeof fetch

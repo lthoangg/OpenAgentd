@@ -50,10 +50,10 @@ beforeEach(() => {
 afterEach(cleanup)
 
 describe('Desktop app page', () => {
-  it('shows the saved settings, with showing in front off by default', async () => {
+  it('shows the saved settings, with showing in front on by default', async () => {
     render(<DesktopSettingsPage />)
     expect(await toggle('Agent status in the notch')).toHaveAttribute('aria-checked', 'true')
-    expect(await toggle('Show while OpenAgentd is in front')).toHaveAttribute('aria-checked', 'false')
+    expect(await toggle('Show while OpenAgentd is in front')).toHaveAttribute('aria-checked', 'true')
     expect(await toggle('Keep finished sessions until opened')).toHaveAttribute('aria-checked', 'true')
     // Whatever the default is: it follows the island's own defaults, which the notch work changes.
     expect(await toggle('Expand on hover')).toHaveAttribute('aria-checked', String(DEFAULT_ISLAND_SETTINGS.expandOnHover))
@@ -63,8 +63,8 @@ describe('Desktop app page', () => {
   it('saves only the option that changed', async () => {
     render(<DesktopSettingsPage />)
     fireEvent.click(await toggle('Show while OpenAgentd is in front'))
-    await waitFor(() => expect(patches).toEqual([{ showWhenFrontmost: true }]))
-    expect(await toggle('Show while OpenAgentd is in front')).toHaveAttribute('aria-checked', 'true')
+    await waitFor(() => expect(patches).toEqual([{ showWhenFrontmost: false }]))
+    expect(await toggle('Show while OpenAgentd is in front')).toHaveAttribute('aria-checked', 'false')
   })
 
   it('shows one row while the notch status is off, and its options once it is on', async () => {

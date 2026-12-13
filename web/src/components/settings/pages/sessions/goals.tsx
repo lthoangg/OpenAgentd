@@ -20,14 +20,14 @@ const MAX_TURNS_LIMIT = 1000
 
 type GoalForm = Pick<GoalSettings, 'max_turns' | 'allow_questions' | 'keep_going_default'>
 
-/** Shown only until the settings load. */
-const GOALS_DEFAULT: GoalForm = { max_turns: 50, allow_questions: false, keep_going_default: false }
+/** Shown only until the settings load. Matches the backend defaults. */
+const GOALS_DEFAULT: GoalForm = { max_turns: 50, allow_questions: false, keep_going_default: true }
 
 function hydrateGoals(data: GoalForm): GoalForm {
   return {
     max_turns: data.max_turns,
     allow_questions: data.allow_questions ?? false,
-    keep_going_default: data.keep_going_default ?? false,
+    keep_going_default: data.keep_going_default ?? true,
   }
 }
 

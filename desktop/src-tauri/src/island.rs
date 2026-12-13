@@ -141,9 +141,7 @@ pub struct IslandSettings {
     pub show_when_frontmost: bool,
     /// Keep finished sessions ("Done" / "Failed") until they are opened.
     pub show_finished: bool,
-    /// Open the list when the pointer rests on the pill. Off by default: the
-    /// pill opens when clicked, so a 400 px black panel never lands over the
-    /// menu bar or the window beneath it on a stray hover.
+    /// Open the list when the pointer rests on the pill.
     pub expand_on_hover: bool,
 }
 
@@ -151,9 +149,9 @@ impl Default for IslandSettings {
     fn default() -> Self {
         Self {
             enabled: true,
-            show_when_frontmost: false,
+            show_when_frontmost: true,
             show_finished: true,
-            expand_on_hover: false,
+            expand_on_hover: true,
         }
     }
 }

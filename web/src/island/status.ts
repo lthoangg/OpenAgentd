@@ -76,9 +76,9 @@ export interface IslandSettings {
 
 export const DEFAULT_ISLAND_SETTINGS: IslandSettings = {
   enabled: true,
-  showWhenFrontmost: false,
+  showWhenFrontmost: true,
   showFinished: true,
-  expandOnHover: false,
+  expandOnHover: true,
 }
 
 export interface IslandView {

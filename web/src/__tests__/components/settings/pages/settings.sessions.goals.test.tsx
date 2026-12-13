@@ -24,7 +24,7 @@ function GoalsSettingsPage() {
 
 const server = useSettingsServer()
 
-const GOALS = { max_turns: 50, default_max_turns: 50, allow_questions: false, keep_going_default: false }
+const GOALS = { max_turns: 50, default_max_turns: 50, allow_questions: false, keep_going_default: true }
 
 function handlers() {
   return [http.get('http://localhost/api/settings/goals', () => HttpResponse.json(GOALS))]
@@ -54,10 +54,10 @@ describe('Sessions settings: Goals', () => {
     fireEvent.change(screen.getByLabelText('Turns per goal'), { target: { value: '20' } })
     fireEvent.click(await screen.findByRole('button', { name: /^save$/i }))
 
-    await waitFor(() => expect(bodies).toEqual([{ max_turns: 20, allow_questions: true, keep_going_default: false }]))
+    await waitFor(() => expect(bodies).toEqual([{ max_turns: 20, allow_questions: true, keep_going_default: true }]))
   })
 
-  it('saves Keep going after approval', async () => {
+  it('saves turning Keep going off', async () => {
     const bodies: unknown[] = []
     server.use(
       ...handlers(),
@@ -70,11 +70,11 @@ describe('Sessions settings: Goals', () => {
     renderPage()
 
     const keepGoing = await screen.findByRole('switch', { name: 'Keep going after approval' })
-    await waitFor(() => expect(keepGoing.getAttribute('aria-checked')).toBe('false'))
+    await waitFor(() => expect(keepGoing.getAttribute('aria-checked')).toBe('true'))
     fireEvent.click(keepGoing)
     fireEvent.click(await screen.findByRole('button', { name: /^save$/i }))
 
-    await waitFor(() => expect(bodies).toEqual([{ max_turns: 50, allow_questions: false, keep_going_default: true }]))
+    await waitFor(() => expect(bodies).toEqual([{ max_turns: 50, allow_questions: false, keep_going_default: false }]))
   })
 
   it('offers no token budget: a goal runs until done, blocked or out of turns', async () => {

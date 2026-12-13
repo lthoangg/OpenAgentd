@@ -42,7 +42,7 @@ beforeEach(() => {
         ? new Response(JSON.stringify({ status: 'accepted', message_id: 'm' }), { status: 202 })
         : new Response(JSON.stringify({ detail: 'boom' }), { status: answerStatus })
     }
-    return new Response(JSON.stringify({ max_turns: 50, keep_going_default: false }))
+    return new Response(JSON.stringify({ max_turns: 50, keep_going_default: true }))
   }) as unknown as typeof fetch
 })
 afterEach(() => {

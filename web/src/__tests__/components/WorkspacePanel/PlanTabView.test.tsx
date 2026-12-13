@@ -63,7 +63,7 @@ const markTurnResuming = mock(() => {})
 beforeEach(() => {
   calls = []
   workspaceFiles = []
-  goalSettings = { max_turns: 50, default_max_turns: 50, allow_questions: true, keep_going_default: false }
+  goalSettings = { max_turns: 50, default_max_turns: 50, allow_questions: true, keep_going_default: true }
   markTurnResuming.mockClear()
   clearQuestionDrafts()
   clearPlanReviewDrafts()
@@ -499,7 +499,7 @@ describe('PlanTabView — Approve and Approve and keep going', () => {
   })
 
   it('reads Approve, then Approve and keep going with the turns behind its ⌄, once', async () => {
-    goalSettings = { ...goalSettings, max_turns: 30 }
+    goalSettings = { ...goalSettings, max_turns: 30, keep_going_default: false }
     renderTab({ plan: WITH_DONE_WHEN })
     await screen.findByRole('button', { name: 'Approve and keep going (30 turns)' })
     expect(deckNames()).toEqual(['Reply in chat', 'Approve', 'Approve and keep going (30 turns)', 'Change turns'])
@@ -510,7 +510,7 @@ describe('PlanTabView — Approve and Approve and keep going', () => {
   })
 
   it('offers only Approve and keep going when Settings say to keep going', async () => {
-    goalSettings = { ...goalSettings, keep_going_default: true, max_turns: 30 }
+    goalSettings = { ...goalSettings, max_turns: 30 }
     renderTab({ plan: WITH_DONE_WHEN })
     const keepGoing = await screen.findByRole('button', { name: 'Approve and keep going (30 turns)' })
     await waitFor(() => expect(keepGoing.getAttribute('data-variant')).toBe('primary'))
@@ -525,7 +525,7 @@ describe('PlanTabView — Approve and Approve and keep going', () => {
   })
 
   it('approves and keeps going with ⌘↵ when Settings say to keep going', async () => {
-    goalSettings = { ...goalSettings, keep_going_default: true }
+    // keep_going_default is true by default now
     usePlanSurface.setState({ tabShown: true })
     renderTab({ plan: WITH_DONE_WHEN })
     await screen.findByRole('button', { name: /^Approve and keep going/ })
@@ -536,13 +536,14 @@ describe('PlanTabView — Approve and Approve and keep going', () => {
   })
 
   it('offers plain Approve without a Done when, even when Settings say to keep going', async () => {
-    goalSettings = { ...goalSettings, keep_going_default: true }
+    // keep_going_default is true by default now
     renderTab()
     await waitFor(() => expect(calls.some((call) => call.url.includes('/settings/goals'))).toBe(true))
     expect(deckNames()).toEqual(['Reply in chat', 'Approve'])
   })
 
   it('starts no goal with plain Approve', async () => {
+    goalSettings = { ...goalSettings, keep_going_default: false }
     renderTab({ plan: WITH_DONE_WHEN })
     await screen.findByRole('button', { name: /^Approve and keep going/ })
     fireEvent.click(screen.getByRole('button', { name: 'Approve' }))
@@ -561,6 +562,7 @@ describe('PlanTabView — Approve and Approve and keep going', () => {
   })
 
   it('blocks only Approve and keep going on turns out of range', async () => {
+    goalSettings = { ...goalSettings, keep_going_default: false }
     renderTab({ plan: WITH_DONE_WHEN })
     fireEvent.click(await screen.findByRole('button', { name: 'Change turns' }))
     fireEvent.change(await screen.findByLabelText('Turns for this goal'), { target: { value: '0' } })

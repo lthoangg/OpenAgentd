@@ -33,15 +33,14 @@ impl Default for TitleGenerationSettings {
     }
 }
 
-#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct SummarizationSettings {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub prompt_token_threshold: Option<i64>,
     /// Compact an idle session (lead or member) before its prompt cache
-    /// expires (v3 only, opt-in). Written only when on, so existing files
-    /// stay unchanged.
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    /// expires. Written only when off, so existing files stay unchanged.
+    #[serde(skip_serializing_if = "skip_if_on")]
     pub idle_compaction: bool,
     /// Share of the effective compaction trigger (1-100) a session must reach
     /// before idle compaction runs; `None` means
@@ -51,6 +50,12 @@ pub struct SummarizationSettings {
 }
 
 pub const DEFAULT_IDLE_COMPACTION_PERCENT: i64 = 70;
+
+impl Default for SummarizationSettings {
+    fn default() -> Self {
+        Self { prompt_token_threshold: None, idle_compaction: true, idle_compaction_percent: None }
+    }
+}
 
 impl SummarizationSettings {
     /// The effective idle-compaction percent. A hand-edited value outside
@@ -74,7 +79,7 @@ impl SummarizationSettings {
 /// runs on the session's own model, so it reuses the turn's prompt cache.
 /// A goal has no token budget; a `token_budget` left in an older file is
 /// ignored and dropped on the next save.
-#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct GoalSettings {
     /// Turns a new goal may run; `None` means [`DEFAULT_GOAL_MAX_TURNS`].
@@ -84,8 +89,10 @@ pub struct GoalSettings {
     /// run unattended: `ask_human` refuses, and `plan` saves without a review.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub allow_questions: bool,
-    /// "Approve and keep going" is the main button on a plan review.
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    /// "Approve and keep going" is the main button on a plan review. On by
+    /// default; off is written only when turned off, so existing files stay
+    /// unchanged.
+    #[serde(skip_serializing_if = "skip_if_on")]
     pub keep_going_default: bool,
 }
 
@@ -93,7 +100,22 @@ pub const DEFAULT_GOAL_MAX_TURNS: i64 = 50;
 /// Largest accepted `max_turns`.
 pub const MAX_GOAL_MAX_TURNS: i64 = 1000;
 
+/// `skip_serializing_if` for a field whose default is on: only "off" is
+/// written, so a file without the key reads the default and files stay
+/// unchanged until the user turns it off.
+fn skip_if_on(v: &bool) -> bool {
+    *v
+}
+
+impl Default for GoalSettings {
+    fn default() -> Self {
+        Self { max_turns: None, allow_questions: false, keep_going_default: true }
+    }
+}
+
 impl GoalSettings {
+    /// `keep_going_default` is on by default; the block is written only when
+    /// it differs (off, a turn limit, or questions on).
     fn is_default(&self) -> bool {
         *self == Self::default()
     }
@@ -673,12 +695,20 @@ mod tests {
     #[test]
     fn goal_settings_written_only_when_set() {
         let mut cfg = RuntimeSettings::default();
+        // The default (keep_going_default: true) is the default, so no goals block.
         assert!(!to_pyyaml(&cfg).unwrap().contains("goals"));
         assert_eq!(cfg.goals.max_turns(), DEFAULT_GOAL_MAX_TURNS);
+        assert!(cfg.goals.keep_going_default, "keep going is on by default");
         assert!(!cfg.goals.allow_questions);
+        // Turning it off writes the block with keep_going_default: false.
+        cfg.goals.keep_going_default = false;
+        let text = to_pyyaml(&cfg).unwrap();
+        assert!(text.contains("goals:\n  keep_going_default: false\n"), "{text}");
+        // A non-default combination is written in full.
         cfg.goals = GoalSettings { max_turns: Some(20), allow_questions: true, keep_going_default: true };
         let text = to_pyyaml(&cfg).unwrap();
-        assert!(text.ends_with("goals:\n  max_turns: 20\n  allow_questions: true\n  keep_going_default: true\n"), "{text}");
+        // keep_going_default is on by default, so it is not written.
+        assert!(text.ends_with("goals:\n  max_turns: 20\n  allow_questions: true\n"), "{text}");
         let dir = tempfile::tempdir().unwrap();
         let p = dir.path().join("settings.yaml");
         std::fs::write(&p, &text).unwrap();
@@ -708,16 +738,18 @@ mod tests {
     #[test]
     fn idle_compaction_keys_written_only_when_set() {
         let mut cfg = RuntimeSettings::default();
+        // idle_compaction is on by default, so it is skipped (not written).
         assert!(to_pyyaml(&cfg).unwrap().contains("summarization: {}\n"));
-        cfg.summarization.idle_compaction = true;
+        // Turning it off writes it, so the choice survives a reload.
+        cfg.summarization.idle_compaction = false;
         cfg.summarization.idle_compaction_percent = Some(60);
         let text = to_pyyaml(&cfg).unwrap();
-        assert!(text.contains("summarization:\n  idle_compaction: true\n  idle_compaction_percent: 60\n"), "{text}");
+        assert!(text.contains("summarization:\n  idle_compaction: false\n  idle_compaction_percent: 60\n"), "{text}");
         let dir = tempfile::tempdir().unwrap();
         let p = dir.path().join("settings.yaml");
         std::fs::write(&p, &text).unwrap();
         let back = load_runtime_settings_from(&p).unwrap().summarization;
-        assert!(back.idle_compaction);
+        assert!(!back.idle_compaction);
         assert_eq!(back.idle_compaction_percent(), 60);
     }
 

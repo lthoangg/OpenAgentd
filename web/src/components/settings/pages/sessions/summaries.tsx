@@ -16,7 +16,7 @@ import type { SummarizationSettings } from '@/api/client'
 
 const SUMMARIZATION_DEFAULT: SummarizationSettings = {
   prompt_token_threshold: null,
-  idle_compaction: false,
+  idle_compaction: true,
   idle_compaction_percent: null,
 }
 
@@ -39,7 +39,7 @@ function normalizeSummarization(form: SummarizationSettings): SummarizationSetti
 function hydrateSummarization(data: SummarizationSettings): SummarizationSettings {
   return {
     prompt_token_threshold: data.prompt_token_threshold ?? null,
-    idle_compaction: data.idle_compaction ?? false,
+    idle_compaction: data.idle_compaction ?? true,
     idle_compaction_percent: data.idle_compaction_percent ?? null,
   }
 }

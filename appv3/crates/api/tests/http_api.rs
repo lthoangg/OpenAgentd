@@ -271,7 +271,7 @@ async fn http_api_end_to_end() {
     // ── idle compaction (v3 only) ────────────────────────────────────────
     let summ = "/api/settings/summarization";
     let (st, v) = c.json("GET", summ, None).await;
-    assert_eq!((st, v), (StatusCode::OK, json!({"prompt_token_threshold": null, "idle_compaction": false, "idle_compaction_percent": null})));
+    assert_eq!((st, v), (StatusCode::OK, json!({"prompt_token_threshold": null, "idle_compaction": true, "idle_compaction_percent": null})));
     let (st, v) = c.json("PUT", summ, Some(json!({"prompt_token_threshold": null, "idle_compaction": true, "idle_compaction_percent": 60}))).await;
     assert_eq!((st, v), (StatusCode::OK, json!({"prompt_token_threshold": null, "idle_compaction": true, "idle_compaction_percent": 60})));
     // A body without the idle keys (an older client) keeps them.
@@ -1049,7 +1049,7 @@ async fn goal_flow(c: &Client, pool: &appv3_db::DbPool, root: &std::path::Path) 
     use appv3_agent::plan::{self, PlanChange, PlanTarget};
     let uri = "/api/settings/goals";
     let (st, v) = c.json("GET", uri, None).await;
-    assert_eq!((st, v), (StatusCode::OK, json!({"max_turns": 50, "default_max_turns": 50, "allow_questions": false, "keep_going_default": false})));
+    assert_eq!((st, v), (StatusCode::OK, json!({"max_turns": 50, "default_max_turns": 50, "allow_questions": false, "keep_going_default": true})));
     // The check always runs on the session's own model, so there is no model to set.
     for bad in [
         json!({"max_turns": 0}),
@@ -1063,11 +1063,11 @@ async fn goal_flow(c: &Client, pool: &appv3_db::DbPool, root: &std::path::Path) 
         let (st, v) = c.json("PUT", uri, Some(bad.clone())).await;
         assert_eq!(st, StatusCode::UNPROCESSABLE_ENTITY, "{bad}: {v}");
     }
-    let (st, v) = c.json("PUT", uri, Some(json!({"max_turns": 7, "allow_questions": true, "keep_going_default": true}))).await;
-    assert_eq!((st, v), (StatusCode::OK, json!({"max_turns": 7, "default_max_turns": 50, "allow_questions": true, "keep_going_default": true})));
+    let (st, v) = c.json("PUT", uri, Some(json!({"max_turns": 7, "allow_questions": true, "keep_going_default": false}))).await;
+    assert_eq!((st, v), (StatusCode::OK, json!({"max_turns": 7, "default_max_turns": 50, "allow_questions": true, "keep_going_default": false})));
     // Omitted fields keep their values; null restores the default.
     let (_, v) = c.json("PUT", uri, Some(json!({"max_turns": null, "allow_questions": false}))).await;
-    assert_eq!((v["max_turns"].clone(), v["allow_questions"].clone(), v["keep_going_default"].clone()), (json!(50), json!(false), json!(true)));
+    assert_eq!((v["max_turns"].clone(), v["allow_questions"].clone(), v["keep_going_default"].clone()), (json!(50), json!(false), json!(false)));
 
     // A session with a plan under review.
     let ws = root.join("goal-ws");

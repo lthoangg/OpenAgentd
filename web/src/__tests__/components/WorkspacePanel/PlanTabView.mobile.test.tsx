@@ -38,12 +38,12 @@ const PLAN: SessionPlan = {
 let answers: unknown[] = []
 const sendPlanComments = mock((..._args: unknown[]) => {})
 let postResult = true
-let keepGoingDefault = false
+let keepGoingDefault = true
 const postPlanComments = mock(async (..._args: unknown[]) => postResult)
 
 beforeEach(() => {
   answers = []
-  keepGoingDefault = false
+  keepGoingDefault = true
   sendPlanComments.mockClear()
   postPlanComments.mockClear()
   postResult = true
@@ -320,6 +320,7 @@ describe('PlanTabView on a phone', () => {
   })
 
   it('rests as two answers: Reply in chat and Approve, no text box, no turns row', async () => {
+    keepGoingDefault = false
     renderTab()
     expect(screen.queryByRole('textbox')).toBeNull()
     const deck = screen.getByRole('button', { name: 'Approve' }).closest('[data-plan-answers]') as HTMLElement
@@ -341,6 +342,7 @@ describe('PlanTabView on a phone', () => {
   })
 
   it("offers Approve and keep going, with turns to change, behind Approve's ⌄", async () => {
+    keepGoingDefault = false
     renderTab()
     fireEvent.click(await screen.findByRole('button', { name: 'More ways to approve' }))
     const turns = screen.getByLabelText('Turns for this goal') as HTMLInputElement

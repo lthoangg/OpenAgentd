@@ -59,10 +59,9 @@ describe('islandMode', () => {
     expect(islandMode([running('a'), waiting('b')], [done('x')], false, defaults)).toBe('needs_input')
   })
 
-  // The notch used to open a 400px panel over the menu bar on a stray hover.
-  it('opens on a click by default, and hover is an option', () => {
-    expect(defaults.expandOnHover).toBe(false)
-    expect(islandMode([running('a')], [], true, defaults)).toBe('running')
+  it('opens on hover by default, and click is always an option', () => {
+    expect(defaults.expandOnHover).toBe(true)
+    expect(islandMode([running('a')], [], true, defaults)).toBe('expanded')
     expect(islandMode([running('a')], [], false, defaults, true)).toBe('expanded')
     expect(islandMode([], [done('x')], false, defaults, true)).toBe('expanded')
   })

@@ -19,7 +19,7 @@ import { useSettingsServer } from '@/__tests__/helpers/settings/server'
 
 const server = useSettingsServer()
 
-const GOALS = { max_turns: 50, default_max_turns: 50, allow_questions: false, keep_going_default: false }
+const GOALS = { max_turns: 50, default_max_turns: 50, allow_questions: false, keep_going_default: true }
 const TELEMETRY = { retention_days: 90, default_retention_days: 90, max_retention_days: 3650 }
 const QUESTIONS = { on_no_reply: 'stop', reply_window_seconds: 240 }
 
@@ -74,7 +74,7 @@ describe('Settings → Sessions', () => {
 
   it('says why Save is off when a summary field is wrong', async () => {
     renderPage()
-    fireEvent.click(await screen.findByRole('switch', { name: 'Summarize idle sessions' }))
+    // Idle compaction is on by default; the percent row is visible.
     fireEvent.change(await screen.findByRole('spinbutton', { name: /Only once it is this full/ }), { target: { value: '150' } })
     expect(await screen.findByText('Fix how full an idle session must be to save.')).toBeTruthy()
   })
@@ -91,10 +91,12 @@ describe('Settings → Sessions', () => {
   it('shows no save bar until something changes, then saves only the part that changed', async () => {
     renderPage()
 
+    // Keep going is on by default; no save bar yet.
     const keepGoing = await screen.findByRole('switch', { name: 'Keep going after approval' })
-    await waitFor(() => expect(keepGoing.getAttribute('aria-checked')).toBe('false'))
+    await waitFor(() => expect(keepGoing.getAttribute('aria-checked')).toBe('true'))
     expect(screen.queryByRole('button', { name: /^save$/i })).toBeNull()
 
+    // Toggle it off to make a change.
     fireEvent.click(keepGoing)
     fireEvent.click(await screen.findByRole('button', { name: /^save$/i }))
 
@@ -104,9 +106,11 @@ describe('Settings → Sessions', () => {
   it('saves two edited parts with one Save', async () => {
     renderPage()
 
+    // Keep going is on by default; toggle it off to make a change.
     const keepGoing = await screen.findByRole('switch', { name: 'Keep going after approval' })
-    await waitFor(() => expect(keepGoing.getAttribute('aria-checked')).toBe('false'))
+    await waitFor(() => expect(keepGoing.getAttribute('aria-checked')).toBe('true'))
     fireEvent.click(keepGoing)
+    // Idle compaction is on by default; toggle it off to make a change.
     fireEvent.click(screen.getByRole('switch', { name: 'Summarize idle sessions' }))
     fireEvent.click(await screen.findByRole('button', { name: /^save$/i }))
 
@@ -116,8 +120,9 @@ describe('Settings → Sessions', () => {
   it('does not let a mistake under one heading block saving another', async () => {
     renderPage()
 
+    // Keep going is on by default; toggle it off to make a change.
     const keepGoing = await screen.findByRole('switch', { name: 'Keep going after approval' })
-    await waitFor(() => expect(keepGoing.getAttribute('aria-checked')).toBe('false'))
+    await waitFor(() => expect(keepGoing.getAttribute('aria-checked')).toBe('true'))
     fireEvent.change(screen.getByLabelText('Summarize when a session reaches'), { target: { value: '0' } })
     expect(await screen.findByText('A whole number of tokens, or empty for Auto.')).toBeTruthy()
 

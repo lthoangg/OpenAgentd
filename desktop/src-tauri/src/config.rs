@@ -321,8 +321,9 @@ mod tests {
         // The first version stored only the switch.
         let old = island_settings_from(Some(br#"{"enabled": false}"#));
         assert_eq!(old, crate::island::IslandSettings { enabled: false, ..defaults });
-        let opted_in = island_settings_from(Some(br#"{"showWhenFrontmost": true}"#));
-        assert!(opted_in.enabled && opted_in.show_when_frontmost);
+        // A file that turns show_when_frontmost off keeps it off.
+        let opted_out = island_settings_from(Some(br#"{"showWhenFrontmost": false}"#));
+        assert!(opted_out.enabled && !opted_out.show_when_frontmost);
     }
 
     #[test]

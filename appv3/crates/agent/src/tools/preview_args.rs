@@ -136,7 +136,15 @@ fn page_command(action: &str, args: &Value) -> Result<(Value, Duration), Vec<Str
             cmd.insert("key".into(), json!(key));
         }
         "navigate" => {
-            let to = str_arg(args, "to").map_err(one)?.ok_or_else(|| vec!["navigate needs to: a path such as /pricing, or back, forward, or reload".to_string()])?;
+            // Models often send the destination as `url` or `path` (the
+            // fields that name a page for the other actions): read it as the
+            // destination, and the same field still picks the page.
+            let to = match str_arg(args, "to").map_err(one)? {
+                Some(to) => to,
+                None => destination(str_arg(args, "url").map_err(one)?, str_arg(args, "path").map_err(one)?).ok_or_else(|| {
+                    vec!["navigate needs to: a path such as /pricing, or back, forward, or reload. To load another address, call action 'open' with its url".to_string()]
+                })?,
+            };
             cmd.insert("to".into(), json!(to));
         }
         "scroll" => {
@@ -173,6 +181,20 @@ fn page_command(action: &str, args: &Value) -> Result<(Value, Duration), Vec<Str
         _ => {}
     }
     Ok((Value::Object(cmd), timeout))
+}
+
+/// The served path (query and fragment kept) a `navigate` without `to` goes
+/// to: that of `url`, or `path` made absolute.
+fn destination(url: Option<String>, path: Option<String>) -> Option<String> {
+    let rest = match (url, path) {
+        (Some(u), _) => {
+            let host_and_rest = u.split_once("://").map_or(u.as_str(), |(_, r)| r);
+            host_and_rest.find(['/', '?', '#']).map_or("", |i| &host_and_rest[i..]).to_string()
+        }
+        (None, Some(p)) => p,
+        (None, None) => return None,
+    };
+    Some(if rest.starts_with('/') { rest } else { format!("/{rest}") })
 }
 
 #[cfg(test)]
@@ -221,5 +243,31 @@ mod tests {
         assert_eq!(command, json!({"action": "fill", "ref": "e2", "value": ""}));
         let Args::Page { command, target: Some(Target::Url(_)), .. } = parse_args(&json!({"action": "snapshot", "url": "http://localhost:5173"})).unwrap() else { panic!() };
         assert_eq!(command, json!({"action": "snapshot"}));
+    }
+
+    #[test]
+    fn navigate_reads_url_or_path_as_the_destination_when_to_is_missing() {
+        for (given, to) in [
+            (json!({"url": "http://localhost:8741/snap.html"}), "/snap.html"),
+            (json!({"url": "http://127.0.0.1:8799/"}), "/"),
+            (json!({"url": "http://127.0.0.1:8799"}), "/"),
+            (json!({"url": "http://localhost:1/a?x=1#top"}), "/a?x=1#top"),
+            (json!({"url": "http://localhost:1?x=1"}), "/?x=1"),
+            (json!({"path": "/snap.html"}), "/snap.html"),
+            (json!({"path": "snap.html"}), "/snap.html"),
+            (json!({"url": "http://localhost:8799/", "device": "phone"}), "/"),
+        ] {
+            let mut a = json!({"action": "navigate"});
+            a.as_object_mut().unwrap().extend(given.as_object().unwrap().clone());
+            let Args::Page { command, target, .. } = parse_args(&a).unwrap() else { panic!("{a}") };
+            assert_eq!(command, json!({"action": "navigate", "to": to}), "{a}");
+            assert!(target.is_some(), "the page is still picked by the same field: {a}");
+        }
+        // `to` wins over url/path.
+        let Args::Page { command, .. } = parse_args(&json!({"action": "navigate", "to": "reload", "url": "http://localhost:1/x"})).unwrap() else { panic!() };
+        assert_eq!(command, json!({"action": "navigate", "to": "reload"}));
+        // With no destination at all the error says what to send.
+        let err = parse_args(&json!({"action": "navigate", "key": "reload"})).err().unwrap();
+        assert!(err[0].contains("action 'open'"), "{err:?}");
     }
 }

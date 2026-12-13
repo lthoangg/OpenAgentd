@@ -197,9 +197,10 @@ pub fn handle_image(resolved: &Path, rel: &str) -> Result<ToolOutput, ToolError>
         return Err(ToolError::Execution(format!("Image '{rel}' is {} KB — exceeds the {} KB limit for vision input.", size / 1024, MAX_IMAGE_BYTES / 1024)));
     }
     let raw = std::fs::read(resolved)?;
-    // Shrink before encoding: one decode, one base64 pass (images::MAX_IMAGE_EDGE).
-    let (label, raw, media_type) = match appv3_providers::images::fit_image_bytes(&raw, appv3_providers::images::MAX_IMAGE_EDGE) {
-        Some(f) => (format!("[Image: {rel} (resized {}×{} → {}×{})]", f.from.0, f.from.1, f.to.0, f.to.1), f.bytes, f.media_type.to_string()),
+    // Fit before encoding (shrink, PNG to lossless WebP): one decode, one base64 pass.
+    let (label, raw, media_type) = match appv3_providers::images::fit_tool_image_bytes(&raw, appv3_providers::images::MAX_IMAGE_EDGE) {
+        Some(f) if f.from != f.to => (format!("[Image: {rel} (resized {}×{} → {}×{})]", f.from.0, f.from.1, f.to.0, f.to.1), f.bytes, f.media_type.to_string()),
+        Some(f) => (format!("[Image: {rel}]"), f.bytes, f.media_type.to_string()),
         None => {
             // Only formats every provider accepts go out as image data: one
             // other block fails the request, and every later turn with it.
@@ -384,7 +385,7 @@ mod tests {
     }
 
     #[test]
-    fn large_images_are_resized_before_encoding_and_small_ones_sent_as_is() {
+    fn images_are_fitted_before_encoding_and_small_jpegs_sent_as_is() {
         use appv3_providers::images::{dimensions_b64, fixtures};
         let d = tempfile::tempdir().unwrap();
         let big = d.path().join("big.png");
@@ -392,7 +393,15 @@ mod tests {
         let ToolOutput::Parts { parts, .. } = handle_image(&big, "big.png").unwrap() else { panic!("parts") };
         assert_eq!(parts[0], ContentBlock::text("[Image: big.png (resized 2400×1600 → 2000×1333)]"));
         let ContentBlock::ImageData { data, media_type } = &parts[1] else { panic!("image") };
-        assert_eq!((dimensions_b64(data), media_type.as_str()), (Some((2000, 1333)), "image/png"));
+        assert_eq!((dimensions_b64(data), media_type.as_str()), (Some((2000, 1333)), "image/webp"));
+
+        // A PNG that fits is stored as lossless WebP here, so execute() has nothing left to do.
+        let png = d.path().join("shot.png");
+        std::fs::write(&png, fixtures::png(1200, 800)).unwrap();
+        let ToolOutput::Parts { parts, .. } = handle_image(&png, "shot.png").unwrap() else { panic!("parts") };
+        assert_eq!(parts[0], ContentBlock::text("[Image: shot.png]"));
+        let ContentBlock::ImageData { data, media_type } = &parts[1] else { panic!("image") };
+        assert_eq!((dimensions_b64(data), media_type.as_str()), (Some((1200, 800)), "image/webp"));
 
         let small_bytes = fixtures::jpeg(320, 200);
         let small = d.path().join("small.jpg");

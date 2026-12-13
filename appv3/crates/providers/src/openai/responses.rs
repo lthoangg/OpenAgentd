@@ -105,7 +105,19 @@ impl ResponsesHandler {
                         continue;
                     }
                     let output = match parts.as_ref().filter(|p| !p.is_empty()) {
-                        Some(p) => json!(resp_parts(p)),
+                        // The Responses API accepts text parts only inside a
+                        // function_call_output; a tool result carrying an
+                        // image is demoted to its text (some servers, e.g. a
+                        // self-hosted vLLM, reject any other part there).
+                        Some(p) if p.iter().all(|b| matches!(b, ContentBlock::Text { .. })) => json!(resp_parts(p)),
+                        Some(p) => json!(p
+                            .iter()
+                            .filter_map(|b| match b {
+                                ContentBlock::Text { text } => Some(text.clone()),
+                                _ => None,
+                            })
+                            .collect::<Vec<_>>()
+                            .join("\n")),
                         None => json!(content.clone().unwrap_or_default()),
                     };
                     items.push(json!({"type": "function_call_output", "call_id": tool_call_id, "output": output}));

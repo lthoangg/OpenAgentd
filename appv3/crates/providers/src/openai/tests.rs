@@ -316,3 +316,25 @@ async fn codex_turn_state_and_stream_assembly() {
     assert!(has(0, "session-id: s1") && has(0, "x-codex-routing-hint: model=gpt-5.4"));
     assert!(reqs[0].contains("\"instructions\":\"sys\"") && reqs[0].contains("\"prompt_cache_key\":\"s1\""));
 }
+
+/// The Responses API takes text parts only in a function_call_output: a tool
+/// result carrying an image must arrive as its text, not as input_image parts.
+#[test]
+fn responses_tool_output_is_text_only_even_with_images() {
+    let h = ResponsesHandler::new("m", "http://127.0.0.1:1", vec![], false);
+    let image = ContentBlock::ImageData { data: "QUJD".into(), media_type: "image/png".into() };
+    let msgs = vec![ChatMessage::Tool {
+        content: Some("see image".into()),
+        tool_call_id: "c1".into(),
+        name: Some("read".into()),
+        parts: Some(vec![ContentBlock::text("see image"), image]),
+        meta: Default::default(),
+    }];
+    let out = h.convert_messages(&msgs);
+    assert_eq!(out[0], json!({"type": "function_call_output", "call_id": "c1", "output": "see image"}));
+    // All-text parts keep their input_text shape.
+    let msgs =
+        vec![ChatMessage::Tool { content: None, tool_call_id: "c2".into(), name: Some("read".into()), parts: Some(vec![ContentBlock::text("ok")]), meta: Default::default() }];
+    let out = h.convert_messages(&msgs);
+    assert_eq!(out[0]["output"], json!([{"type": "input_text", "text": "ok"}]));
+}

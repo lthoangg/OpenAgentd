@@ -23,7 +23,7 @@
 //! only reach the loopback API (an agent's shell); the app makes it without
 //! asking for Touch ID.
 
-use hmac::{Hmac, Mac};
+use hmac::{Hmac, KeyInit, Mac};
 use sha2::Sha256;
 use subtle::ConstantTimeEq;
 use zeroize::Zeroizing;

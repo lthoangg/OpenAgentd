@@ -49,7 +49,7 @@ impl fmt::Debug for Seed {
 /// `N` random bytes from the operating system.
 pub fn random_bytes<const N: usize>() -> [u8; N] {
     let mut out = [0u8; N];
-    getrandom::getrandom(&mut out).expect("the operating system's random source failed");
+    getrandom::fill(&mut out).expect("the operating system's random source failed");
     out
 }
 

@@ -63,9 +63,10 @@ import { isLiveGoal } from '@/lib/goal'
 import { useSessionGoalQuery, useStartGoalMutation } from '@/queries/useSessionGoalQuery'
 import { useAgentStore } from '@/stores/useAgentStore'
 import { isRunLive } from '@/stores/useAgentStore/run-state'
+import { statCodingWorkspaceFile } from '@/api/client'
 import { useToastStore } from '@/stores/useToastStore'
 import { formatCompactRelative, formatRelativeDate } from '@/utils/format'
-import { workspaceRelativePath } from '@/utils/file-refs'
+import { documentRefCandidates, workspaceRelativePath } from '@/utils/file-refs'
 import { MarkdownBlock } from '@/utils/markdown'
 import { FileRefContext, type FileRefOpener } from '../FileRefLink'
 import { PlanAnswerKeys } from '../PlanReview/PlanAnswerKeys'
@@ -137,22 +138,57 @@ export interface PlanTabViewProps {
   onPostPlanComments?: (block: PlanCommentsBlock) => Promise<boolean>
 }
 
-/** How plan links open workspace files: HTML in Preview, the rest as file tabs. */
+/**
+ * The workspace paths a plan link may mean, most likely first. A relative
+ * link reads from the plan file's folder (as on GitHub), then from the
+ * workspace root, where the agent usually writes it; an absolute one must be
+ * inside the workspace.
+ */
+function planLinkCandidates(path: string, workspace: string | null, planFile: string | null): string[] {
+  if (path.startsWith('/') || !workspace) {
+    const rel = workspaceRelativePath(path, workspace)
+    return rel ? [rel] : []
+  }
+  return documentRefCandidates(planFile ?? '', path, workspace)
+}
+
+/** The first of ``paths`` the server finds as a file; ``null`` when none exists. */
+async function firstExistingFile(workspace: string, paths: readonly string[]): Promise<string | null> {
+  for (const path of paths) {
+    if (await statCodingWorkspaceFile(workspace, path).catch(() => null)) return path
+  }
+  return null
+}
+
+/**
+ * How plan links open workspace files: HTML in Preview, the rest as file tabs.
+ * ``planFile`` is the plan's workspace-relative path, for links written from
+ * its folder.
+ */
 export function planFileOpener(
   workspace: string | null,
+  planFile: string | null,
   onOpenFile?: (path: string) => void,
   onOpenPreview?: (path: string) => void,
 ): FileRefOpener | null {
   if (!onOpenFile && !onOpenPreview) return null
-  const target = (path: string) => {
-    const rel = workspaceRelativePath(path, workspace)
-    if (!rel) return null
-    if (HTML_FILE.test(rel) && onOpenPreview) return () => onOpenPreview(rel)
-    return onOpenFile ? () => onOpenFile(rel) : null
+  const show = (rel: string) => {
+    if (HTML_FILE.test(rel) && onOpenPreview) onOpenPreview(rel)
+    else onOpenFile?.(rel)
   }
   return {
-    canOpen: (ref) => target(ref.path) !== null,
-    open: (ref) => target(ref.path)?.(),
+    canOpen: (ref) => (onOpenFile !== undefined || HTML_FILE.test(ref.path)) && planLinkCandidates(ref.path, workspace, planFile).length > 0,
+    open: (ref) => {
+      const candidates = planLinkCandidates(ref.path, workspace, planFile)
+      if (candidates.length === 1 || !workspace) {
+        if (candidates[0]) show(candidates[0])
+        return
+      }
+      void firstExistingFile(workspace, candidates).then((rel) => {
+        if (rel) show(rel)
+        else useToastStore.getState().push({ tone: 'info', title: 'File not found', description: `No file in this workspace matches ${ref.path}.` })
+      })
+    },
   }
 }
 
@@ -178,7 +214,7 @@ export function PlanTabView({ plan, sessionId, onOpenFile, onOpenPreview, worksp
   const { os } = usePlatform()
   const rootRef = useRef<HTMLDivElement>(null)
   const commentIdPrefix = useId()
-  const fileOpener = useMemo(() => planFileOpener(workspace, onOpenFile, onOpenPreview), [workspace, onOpenFile, onOpenPreview])
+  const fileOpener = useMemo(() => planFileOpener(workspace, plan?.workspace_path ?? null, onOpenFile, onOpenPreview), [workspace, plan?.workspace_path, onOpenFile, onOpenPreview])
 
   // Plan or Changes, kept per session so a transcript row can open a diff.
   const changesRange = usePlanChangesView((s) => (sessionId ? s.bySession[sessionId] : undefined))

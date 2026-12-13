@@ -315,6 +315,13 @@ fn discover_in(roots: &[PathBuf], plugins: &[Arc<PluginSkills>], workspace: Opti
     let mut seen = std::collections::HashSet::new();
     for c in candidates(roots, plugins) {
         let path = &c.path;
+        // A skill root only becomes a candidate when its `SKILL.md` exists; a
+        // plugin's folder may have been renamed or deleted since it registered,
+        // so skip one whose file is gone rather than listing it or warning each
+        // turn. The plugin's own loader already reported the folder.
+        if !path.is_file() {
+            continue;
+        }
         let (name, description, model_invocable, user_invocable, argument_hint, actions) = match std::fs::read_to_string(path) {
             Ok(text) => match try_parse_frontmatter_at(&text, path) {
                 Ok((meta, body)) => (
@@ -553,6 +560,20 @@ mod tests {
         let good = plugin_with_skill(&d.path().join("plugin"));
         let hit = find_skill(&[], &[broken, good], "changelog-tools/release-notes", None).await.unwrap().unwrap();
         assert_eq!(hit.name, "changelog-tools/release-notes");
+    }
+
+    /// A plugin skill whose folder was renamed or deleted is not a skill: the
+    /// per-turn discovery skips it without listing it or warning, the way a
+    /// skill root with no `SKILL.md` is skipped. The plugin's own loader has
+    /// already reported the folder; this scan runs every turn.
+    #[test]
+    fn a_plugin_skill_folder_that_is_gone_is_not_listed() {
+        let d = tempfile::tempdir().unwrap();
+        let broken = plugin_with_missing_skill(&d.path().join("moved"));
+        let good = plugin_with_skill(&d.path().join("plugin"));
+        let skills = discover_in(&[], &[broken, good], None);
+        let names: Vec<&str> = skills.iter().map(|s| s.name.as_str()).collect();
+        assert_eq!(names, ["changelog-tools/release-notes"], "the missing folder is not listed: {names:?}");
     }
 
     #[tokio::test]

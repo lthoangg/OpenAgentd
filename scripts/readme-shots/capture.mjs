@@ -144,7 +144,15 @@ const scenes = {
     await open(page, `/${S.audit}`)
     await tryClick(page.getByRole("button", { name: /Expand \d+ agents?/ }))
     await settle(page)
-    await scrollTranscriptToEnd(page)
+    // The shot is the handoff: start at the `team start` row, so the agent's
+    // reply follows it, rather than at the end of a long summary.
+    const handoff = page.locator("[data-tool-label]").filter({ hasText: /^team/ }).first()
+    await handoff.waitFor()
+    await handoff.evaluate((el) => {
+      el.style.scrollMarginTop = "24px"
+      el.scrollIntoView({ block: "start" })
+    })
+    await settle(page, 800)
     await blur(page)
   },
 

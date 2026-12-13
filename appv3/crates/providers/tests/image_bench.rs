@@ -266,7 +266,7 @@ fn image_cap_benchmark() {
             for _ in 0..n {
                 s.spawn(|| {
                     for _ in 0..per {
-                        std::hint::black_box(images::fit_image_bytes(b_bytes, MAX_IMAGE_EDGE));
+                        std::hint::black_box(images::fit_tool_image_bytes(b_bytes, MAX_IMAGE_EDGE));
                     }
                 });
             }
@@ -296,8 +296,24 @@ fn image_cap_benchmark() {
     row("fit_request 20 × B cached", cached, "");
     budgets.push(("fit_request 20 × B cached".into(), cached.median, 20.0));
 
-    // 6. Header check alone.
-    header("6. header check (dimensions_b64)");
+    // 6. Tool-result PNGs stored as lossless WebP (fit_tool_parts).
+    header("6. tool image: PNG kept vs lossless WebP");
+    for f in fx.iter().filter(|f| f.name.contains("PNG")) {
+        let out = images::fit_tool_image_bytes(&f.bytes, MAX_IMAGE_EDGE);
+        let plain = images::fit_image_bytes(&f.bytes, MAX_IMAGE_EDGE);
+        let kept = plain.as_ref().map_or(f.bytes.len(), |p| p.bytes.len());
+        let stat = measure(2, f.iters.min(10), || {
+            std::hint::black_box(images::fit_tool_image_bytes(&f.bytes, MAX_IMAGE_EDGE));
+        });
+        let note = match &out {
+            Some(o) => format!("{} {} KB vs PNG {} KB ({:.0}%)", o.media_type, o.bytes.len() / 1024, kept / 1024, o.bytes.len() as f64 * 100.0 / kept as f64),
+            None => "kept as is".to_string(),
+        };
+        row(f.name, stat, &note);
+    }
+
+    // 7. Header check alone.
+    header("7. header check (dimensions_b64)");
     for f in &fx {
         let data = B64.encode(&f.bytes);
         row(

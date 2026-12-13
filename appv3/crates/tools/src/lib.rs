@@ -265,11 +265,11 @@ pub async fn execute(tools: &ToolSet, ctx: &ToolContext, name: &str, raw_args: &
             Ok(ExecOutcome { text: t, parts: None, mcp_app: None })
         }
         Ok(ToolOutput::Parts { mut parts, mcp_app }) => {
-            // MCP/plugin images: header check inline, resize only oversized ones off the runtime.
+            // Tool images: shrink oversized ones and store PNGs as lossless WebP, off the runtime.
             let t = std::time::Instant::now();
-            let resized = appv3_providers::images::fit_tool_parts(&mut parts).await;
-            if resized > 0 {
-                tracing::debug!("tool_images_resized tool={name} count={resized} ms={}", t.elapsed().as_millis());
+            let fitted = appv3_providers::images::fit_tool_parts(&mut parts).await;
+            if fitted > 0 {
+                tracing::debug!("tool_images_fitted tool={name} count={fitted} ms={}", t.elapsed().as_millis());
             }
             let mut text = parts
                 .iter()
@@ -430,9 +430,9 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn execute_shrinks_oversized_tool_images_and_keeps_small_ones() {
+    async fn execute_shrinks_oversized_tool_images_and_stores_pngs_as_webp() {
         let b64 = |b: &[u8]| base64::engine::general_purpose::STANDARD.encode(b);
-        let small = ContentBlock::ImageData { data: b64(&fixtures::png(200, 100)).into(), media_type: "image/png".into() };
+        let small = ContentBlock::ImageData { data: b64(&fixtures::jpeg(200, 100)).into(), media_type: "image/jpeg".into() };
         let big = ContentBlock::ImageData { data: b64(&fixtures::png(2400, 1600)).into(), media_type: "image/png".into() };
         let mut set = ToolSet::new();
         set.add(Arc::new(ImageTool(vec![ContentBlock::text("[screenshot]"), big, small.clone()])));
@@ -441,7 +441,7 @@ mod tests {
         assert_eq!(out.text, "[screenshot]");
         let parts = out.parts.unwrap();
         let ContentBlock::ImageData { data, media_type } = &parts[1] else { panic!("image") };
-        assert_eq!((dimensions_b64(data), media_type.as_str()), (Some((2000, 1333)), "image/png"));
+        assert_eq!((dimensions_b64(data), media_type.as_str()), (Some((2000, 1333)), "image/webp"));
         assert_eq!(parts[2], small);
     }
 

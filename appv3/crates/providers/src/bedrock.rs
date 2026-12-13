@@ -2,7 +2,10 @@
 //!
 //! Mantle exposes Bedrock models through Anthropic Messages or
 //! OpenAI-compatible surfaces. Bearer tokens are supplied directly or
-//! generated (SigV4 presign) from the AWS credential chain per request.
+//! generated (SigV4 presign) from the AWS credential chain per request. The
+//! credential's profile picks both the token and the region: a cached
+//! `aws login` session belongs to one account, so only the profile's own
+//! entry is used, and one past its expiry is refused rather than signed with.
 
 use crate::anthropic::AnthropicProvider;
 use crate::openai::{CompletionsDialect, OpenAiProvider};
@@ -109,8 +112,37 @@ fn creds_from_json(v: &Value) -> Option<Creds> {
     Some((s("accessKeyId")?, s("secretAccessKey")?, s("sessionToken")))
 }
 
+/// The ARN a profile's `aws login` session belongs to, as `~/.aws/config`
+/// records it. The CLI names a login-cache file the sha256 of this string,
+/// so it is the only way to tell whose cached token a file holds.
+fn login_session_arn(ini: &Ini, profile: &str) -> Option<String> {
+    for name in [format!("profile {profile}"), profile.to_string()] {
+        if let Some(arn) = ini.get(&name)?.get("login_session") {
+            return Some(arn.clone());
+        }
+    }
+    None
+}
+
+/// Whether a cached `expiresAt` is still in the future. A missing or
+/// unparseable stamp counts as valid: the CLI writes one, and guessing wrong
+/// only costs a 401 the caller can act on.
+fn cache_token_fresh(expires_at: Option<&Value>) -> bool {
+    let Some(Value::String(s)) = expires_at else { return true };
+    match chrono::DateTime::parse_from_rfc3339(s) {
+        Ok(t) => t > chrono::Utc::now(),
+        Err(_) => true,
+    }
+}
+
 /// `resolve_aws_credentials(profile_name)`.
 pub fn resolve_aws_credentials(profile_name: Option<&str>) -> Result<Creds, String> {
+    resolve_aws_credentials_in(&home(), profile_name)
+}
+
+/// [`resolve_aws_credentials`] under an explicit `~`, so a test can point
+/// it at a throw-away home instead of the real one.
+fn resolve_aws_credentials_in(base: &Path, profile_name: Option<&str>) -> Result<Creds, String> {
     let profile_name = profile_name.filter(|p| !p.is_empty());
     let profile = profile_name.map(String::from).or_else(|| env("AWS_PROFILE")).unwrap_or_else(|| "default".into());
     if profile == "default" || profile_name.is_none() {
@@ -118,7 +150,7 @@ pub fn resolve_aws_credentials(profile_name: Option<&str>) -> Result<Creds, Stri
             return Ok(c);
         }
     }
-    let aws = home().join(".aws");
+    let aws = base.join(".aws");
     if let Some(ini) = read_ini(&aws.join("credentials")) {
         for name in [profile.clone(), format!("profile {profile}")] {
             if let Some(c) = ini.get(&name).and_then(from_section) {
@@ -133,18 +165,25 @@ pub fn resolve_aws_credentials(profile_name: Option<&str>) -> Result<Creds, Stri
             }
         }
     }
-    for dir in [aws.join("login").join("cache"), aws.join("sso").join("cache"), aws.join("cli").join("cache")] {
-        let Ok(rd) = std::fs::read_dir(&dir) else { continue };
-        let mut files: Vec<PathBuf> = rd.flatten().map(|e| e.path()).filter(|p| p.extension().and_then(|e| e.to_str()) == Some("json")).collect();
-        files.sort();
-        for f in files {
-            let Some(data) = std::fs::read(&f).ok().and_then(|b| serde_json::from_slice::<Value>(&b).ok()) else { continue };
-            let found = match data.get("accessToken") {
-                Some(v @ Value::Object(_)) => creds_from_json(v),
-                Some(Value::String(s)) => serde_json::from_str::<Value>(s).ok().filter(|p| p.is_object()).and_then(|p| creds_from_json(&p)),
+    // A login-cache file holds one session's token and says whose only by the
+    // sha256 of its ARN in the filename. Reading whichever file sorts first
+    // would answer as another account, or as an expired session, so this
+    // profile's own file is the only one tried.
+    let own = login_session_arn(&read_ini(&aws.join("config")).unwrap_or_default(), &profile).map(|arn| format!("{}.json", hex::encode(Sha256::digest(arn.as_bytes()))));
+    if let Some(name) = own.as_deref() {
+        for dir in [aws.join("login").join("cache"), aws.join("sso").join("cache"), aws.join("cli").join("cache")] {
+            let Ok(data) = std::fs::read(dir.join(name)).map(|b| serde_json::from_slice::<Value>(&b)) else { continue };
+            let Ok(data) = data else { continue };
+            let token: Option<Value> = match data.get("accessToken") {
+                Some(v @ Value::Object(_)) => Some(v.clone()),
+                Some(Value::String(s)) => serde_json::from_str::<Value>(s).ok().filter(|p| p.is_object()),
                 _ => None,
             };
-            if let Some(c) = found {
+            let Some(token) = token else { continue };
+            if !cache_token_fresh(token.get("expiresAt")) {
+                break;
+            }
+            if let Some(c) = creds_from_json(&token) {
                 return Ok(c);
             }
         }
@@ -152,11 +191,21 @@ pub fn resolve_aws_credentials(profile_name: Option<&str>) -> Result<Creds, Stri
     if let Some(c) = env_creds() {
         return Ok(c);
     }
-    Err(format!("AWS credentials for profile {} not found in environment, ~/.aws/config, ~/.aws/credentials, or login cache", crate::plugin::py_repr_str(&profile)))
+    Err(format!(
+        "AWS credentials for profile {} not found in environment, ~/.aws/config, ~/.aws/credentials, or the login cache; run `aws login --profile {}` to sign in again",
+        crate::plugin::py_repr_str(&profile),
+        profile
+    ))
 }
 
 /// `resolve_aws_region(region_name, profile_name)`.
 pub fn resolve_aws_region(region_name: Option<&str>, profile_name: Option<&str>) -> String {
+    resolve_aws_region_in(&home(), region_name, profile_name)
+}
+
+/// [`resolve_aws_region`] under an explicit `~`, so a test can point it at a
+/// throw-away home instead of the real one.
+fn resolve_aws_region_in(base: &Path, region_name: Option<&str>, profile_name: Option<&str>) -> String {
     if let Some(r) = region_name.filter(|r| !r.is_empty()) {
         return r.to_string();
     }
@@ -164,7 +213,7 @@ pub fn resolve_aws_region(region_name: Option<&str>, profile_name: Option<&str>)
         return r;
     }
     let profile = profile_name.filter(|p| !p.is_empty()).map(String::from).or_else(|| env("AWS_PROFILE")).unwrap_or_else(|| "default".into());
-    if let Some(ini) = read_ini(&home().join(".aws").join("config")) {
+    if let Some(ini) = read_ini(&base.join(".aws").join("config")) {
         for name in [format!("profile {profile}"), profile.clone(), "default".into(), "profile default".into()] {
             if let Some(r) = ini.get(&name).and_then(|s| s.get("region")) {
                 let r = r.trim();
@@ -177,9 +226,11 @@ pub fn resolve_aws_region(region_name: Option<&str>, profile_name: Option<&str>)
     "us-east-1".into()
 }
 
-/// `resolve_bedrock_region` — validated so it can build the Mantle host.
-pub fn resolve_bedrock_region(region_name: Option<&str>) -> Result<String, String> {
-    let region = resolve_aws_region(region_name, None);
+/// `resolve_bedrock_region` — validated so it can build the Mantle host. The
+/// profile decides the region when none is set, so a profile that lives in
+/// another region does not get another region's host.
+pub fn resolve_bedrock_region(region_name: Option<&str>, profile_name: Option<&str>) -> Result<String, String> {
+    let region = resolve_aws_region(region_name, profile_name);
     static RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
     let re = RE.get_or_init(|| regex::Regex::new(r"^[a-z]{2}(?:-[a-z0-9]+)+-\d$").unwrap());
     if !re.is_match(&region) {
@@ -271,15 +322,9 @@ fn is_anthropic_model(m: &str) -> bool {
 /// settings / env.
 pub fn build(model: &str, model_kwargs: Kwargs, creds: &crate::creds::CredentialStore) -> ProviderResult<Arc<dyn LlmProvider>> {
     let setting = |n: &str| Some(creds.get(n)).filter(|v| !v.is_empty());
-    let region = resolve_bedrock_region(setting("AWS_BEDROCK_REGION").as_deref()).map_err(ProviderError::Invalid)?;
-    Ok(Arc::new(BedrockProvider {
-        model: model.into(),
-        region,
-        profile: setting("AWS_BEDROCK_PROFILE"),
-        bearer: setting("AWS_BEARER_TOKEN_BEDROCK"),
-        kw: model_kwargs,
-        provider_name: Some("bedrock".into()),
-    }))
+    let profile = setting("AWS_BEDROCK_PROFILE");
+    let region = resolve_bedrock_region(setting("AWS_BEDROCK_REGION").as_deref(), profile.as_deref()).map_err(ProviderError::Invalid)?;
+    Ok(Arc::new(BedrockProvider { model: model.into(), region, profile, bearer: setting("AWS_BEARER_TOKEN_BEDROCK"), kw: model_kwargs, provider_name: Some("bedrock".into()) }))
 }
 
 impl BedrockProvider {
@@ -345,10 +390,11 @@ impl LlmProvider for BedrockProvider {
 pub async fn discover_models(overrides: &HashMap<String, String>) -> Result<Vec<String>, String> {
     let creds = crate::creds::CredentialStore::for_provider("bedrock", overrides.clone());
     let resolve = |n: &str| Some(creds.get(n)).filter(|v| !v.is_empty());
-    let region = resolve_bedrock_region(resolve("AWS_BEDROCK_REGION").or_else(|| env("AWS_DEFAULT_REGION")).as_deref())?;
+    let profile = resolve("AWS_BEDROCK_PROFILE");
+    let region = resolve_bedrock_region(resolve("AWS_BEDROCK_REGION").or_else(|| env("AWS_DEFAULT_REGION")).as_deref(), profile.as_deref())?;
     let token = match resolve("AWS_BEARER_TOKEN_BEDROCK") {
         Some(t) => t,
-        None => generate_bearer_token(&region, resolve("AWS_BEDROCK_PROFILE").as_deref())?,
+        None => generate_bearer_token(&region, profile.as_deref())?,
     };
     let url = format!("https://bedrock-mantle.{region}.api.aws/v1/models");
     let r = crate::openai::shared_client()
@@ -388,8 +434,85 @@ mod tests {
 
     #[test]
     fn region_validation() {
-        assert!(resolve_bedrock_region(Some("us-west-2")).is_ok());
-        assert_eq!(resolve_bedrock_region(Some("bad")).unwrap_err(), "Invalid AWS Bedrock region: 'bad'");
+        assert!(resolve_bedrock_region(Some("us-west-2"), None).is_ok());
+        assert_eq!(resolve_bedrock_region(Some("bad"), None).unwrap_err(), "Invalid AWS Bedrock region: 'bad'");
+    }
+
+    #[test]
+    fn the_profile_region_beats_the_default_profile_region() {
+        // Without a profile the region falls back to [default]; with one,
+        // that profile's region decides the Mantle host.
+        let root = aws_home("[default]\nregion = us-east-1\n\n[profile oad-hoang]\nregion = us-west-2\n", &[]);
+        assert_eq!(resolve_aws_region_in(root.path(), None, Some("oad-hoang")), "us-west-2");
+        assert_eq!(resolve_aws_region_in(root.path(), None, None), "us-east-1");
+    }
+
+    /// Writes a `~/.aws` tree: `config` sections, and optional login-cache
+    /// entries keyed by the sha256 of the `login_session` ARN (how the AWS
+    /// CLI names its cache files).
+    fn aws_home(config: &str, cache: &[(&str, &str, &str)]) -> tempfile::TempDir {
+        let root = tempfile::tempdir().unwrap();
+        let aws = root.path().join(".aws");
+        std::fs::create_dir_all(&aws).unwrap();
+        std::fs::write(aws.join("config"), config).unwrap();
+        for (arn, expires_at, key_id) in cache {
+            let dir = aws.join("login").join("cache");
+            std::fs::create_dir_all(&dir).unwrap();
+            use sha2::{Digest as _, Sha256};
+            let name = format!("{}{}", hex::encode(Sha256::digest(arn.as_bytes())), ".json");
+            std::fs::write(
+                dir.join(name),
+                json!({"accessToken": {"accessKeyId": key_id, "secretAccessKey": format!("sk-{key_id}"), "sessionToken": "st", "expiresAt": expires_at, "accountId": "1"}})
+                    .to_string(),
+            )
+            .unwrap();
+        }
+        root
+    }
+
+    #[test]
+    fn credentials_come_from_the_configured_profile_not_another_cache_entry() {
+        // Two `aws login` sessions cached: the one whose ARN sorts first
+        // belongs to another account, and it is the only valid token. The
+        // configured profile's own (expired) entry must still win: signing
+        // with another account's token would answer as the wrong identity.
+        let root = aws_home(
+            "[profile oad-hoang]\nlogin_session = arn:aws:iam::324009945991:user/hoang\nregion = us-west-2\n",
+            &[("arn:aws:iam::953305873291:user/hoang", "2099-01-01T00:00:00Z", "ASIAOTHER"), ("arn:aws:iam::324009945991:user/hoang", "2020-01-01T00:00:00Z", "ASIAMINE")],
+        );
+        let err = resolve_aws_credentials_in(root.path(), Some("oad-hoang")).unwrap_err();
+        assert!(err.contains("aws login"), "the fix is to re-login this profile, got: {err}");
+    }
+
+    #[test]
+    fn an_expired_cached_token_is_not_used_while_a_valid_one_exists() {
+        let root = aws_home(
+            "[profile oad-hoang]\nlogin_session = arn:aws:iam::324009945991:user/hoang\nregion = us-west-2\n",
+            &[
+                // Sorted first by filename, and expired.
+                ("arn:aws:iam::111111111111:user/expired", "2020-01-01T00:00:00Z", "ASIAEXPIRED"),
+                ("arn:aws:iam::324009945991:user/hoang", "2099-01-01T00:00:00Z", "ASIALIVE"),
+            ],
+        );
+        let creds = resolve_aws_credentials_in(root.path(), Some("oad-hoang")).unwrap();
+        assert_eq!(creds.0, "ASIALIVE", "an expired token must not be signed with");
+    }
+
+    #[test]
+    fn an_expired_only_cache_says_what_to_do_instead_of_signing_with_it() {
+        let root = aws_home(
+            "[profile oad-hoang]\nlogin_session = arn:aws:iam::324009945991:user/hoang\nregion = us-west-2\n",
+            &[("arn:aws:iam::324009945991:user/hoang", "2020-01-01T00:00:00Z", "ASIAEXPIRED")],
+        );
+        let err = resolve_aws_credentials_in(root.path(), Some("oad-hoang")).unwrap_err();
+        assert!(err.contains("aws login"), "the error must name the fix, got: {err}");
+    }
+
+    #[test]
+    fn the_configured_profile_decides_the_region() {
+        let root = aws_home("[default]\nregion = us-east-1\n\n[profile oad-hoang]\nregion = us-west-2\n", &[]);
+        let region = resolve_aws_region_in(root.path(), None, Some("oad-hoang"));
+        assert_eq!(region, "us-west-2", "another profile's region must not decide this one's host");
     }
 
     #[test]

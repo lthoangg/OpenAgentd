@@ -58,7 +58,7 @@ pub struct QuestionItem {
 pub struct OpenQuestion {
     pub id: String,
     /// Set for plan reviews and change confirmations: they need the app.
-    kind: Option<String>,
+    pub kind: Option<String>,
     pub items: Vec<QuestionItem>,
 }
 

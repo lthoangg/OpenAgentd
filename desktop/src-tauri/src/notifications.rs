@@ -242,27 +242,38 @@ fn another_app_window_focused(app: &AppHandle, caller: &str) -> bool {
 const QUESTION_WAIT: Duration = Duration::from_secs(3);
 
 /// A notification's buttons, in order, as (id, label): one per option of a
-/// question that can be answered in place, and the way into the app. A click
-/// on the notification itself is `default`, the same as that one.
+/// question that can be answered in place, and the way into the app, named
+/// `open` ([`open_label`]). A click on the notification itself is `default`,
+/// the same as that one.
 ///
 /// With `open_first` the way into the app leads. macOS folds several actions
 /// into one "Options" dropdown, and notify-rust answers a click on the
 /// dropdown's face with the *first* action: that must open the app, never
 /// answer a question by accident. Elsewhere the options lead.
-fn notification_actions(choices: &[String], asks: bool, open_first: bool) -> Vec<(String, String)> {
+fn notification_actions(choices: &[String], open: &str, open_first: bool) -> Vec<(String, String)> {
     let mut actions: Vec<(String, String)> = choices
         .iter()
         .take(crate::answers::MAX_QUICK_CHOICES)
         .enumerate()
         .map(|(index, choice)| (format!("answer:{index}"), choice.clone()))
         .collect();
-    let open = ("default".to_string(), if asks { "Open to answer" } else { "Open" }.to_string());
+    let open = ("default".to_string(), open.to_string());
     if open_first {
         actions.insert(0, open);
     } else {
         actions.push(open);
     }
     actions
+}
+
+/// What the way into the app says: "Review plan" for a submitted plan,
+/// "Open to answer" for another question, else "Open".
+fn open_label(asks: bool, question: Option<&crate::answers::OpenQuestion>) -> &'static str {
+    match question.and_then(|q| q.kind.as_deref()) {
+        Some("plan_approval") => "Review plan",
+        _ if asks => "Open to answer",
+        _ => "Open",
+    }
 }
 
 /// The option an action id picks (`answer:<index>`), if it is one.
@@ -376,7 +387,7 @@ pub fn show_desktop_notification(
             .summary(&summary)
             .body(&payload.body);
         if routes_clicks {
-            for (id, label) in notification_actions(&choices, asks, cfg!(target_os = "macos")) {
+            for (id, label) in notification_actions(&choices, open_label(asks, question.as_ref()), cfg!(target_os = "macos")) {
                 notification.action(&id, &label);
             }
         }
@@ -533,22 +544,30 @@ mod tests {
 
     #[test]
     fn a_notification_keeps_its_single_open_button_unless_it_asks_something() {
-        let plain = notification_actions(&[], false, false);
+        let plain = notification_actions(&[], open_label(false, None), false);
         assert_eq!(plain, [("default".to_string(), "Open".to_string())]);
         // A question that can't be answered here still says what opening does.
-        assert_eq!(labels(&notification_actions(&[], true, false)), ["Open to answer"]);
+        assert_eq!(labels(&notification_actions(&[], open_label(true, None), false)), ["Open to answer"]);
+    }
+
+    #[test]
+    fn a_submitted_plan_offers_review_plan() {
+        let plan = crate::answers::parse_question(&serde_json::json!({"question": {"id": "q1", "kind": "plan_approval", "questions": []}})).unwrap();
+        assert_eq!(open_label(true, Some(&plan)), "Review plan");
+        let card = crate::answers::parse_question(&serde_json::json!({"question": {"id": "q2", "kind": "confirm_change", "questions": []}})).unwrap();
+        assert_eq!(open_label(true, Some(&card)), "Open to answer");
     }
 
     #[test]
     fn a_question_gets_one_button_per_option_and_a_way_into_the_app() {
         let choices = vec!["Wait for Work".to_string(), "Use Auto".to_string()];
-        let actions = notification_actions(&choices, true, false);
+        let actions = notification_actions(&choices, "Open to answer", false);
         assert_eq!(labels(&actions), ["Wait for Work", "Use Auto", "Open to answer"]);
         assert_eq!(actions.iter().map(|(id, _)| id.as_str()).collect::<Vec<_>>(), ["answer:0", "answer:1", "default"]);
 
         // Windows toasts take five buttons; four options and Open fit.
         let many: Vec<String> = (0..9).map(|i| format!("Option {i}")).collect();
-        assert_eq!(notification_actions(&many, true, false).len(), crate::answers::MAX_QUICK_CHOICES + 1);
+        assert_eq!(notification_actions(&many, "Open to answer", false).len(), crate::answers::MAX_QUICK_CHOICES + 1);
     }
 
     // notify-rust turns a click on macOS's "Options" button itself into the
@@ -556,7 +575,7 @@ mod tests {
     #[test]
     fn on_macos_the_way_into_the_app_leads_so_a_stray_click_never_answers() {
         let choices = vec!["Wait for Work".to_string(), "Use Auto".to_string()];
-        let actions = notification_actions(&choices, true, true);
+        let actions = notification_actions(&choices, "Open to answer", true);
         assert_eq!(actions[0].0, "default");
         assert_eq!(labels(&actions), ["Open to answer", "Wait for Work", "Use Auto"]);
     }

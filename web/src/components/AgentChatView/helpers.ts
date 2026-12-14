@@ -36,13 +36,14 @@ export const BASE_SLASH_COMMANDS: SlashCommand[] = [
 ]
 
 /**
- * Typed commands that run without a row in the menu: ``/model`` and
- * ``/think`` open the picker the model button under the box already opens,
- * and ``/compact`` and ``/mcp`` are the earlier names of two that are listed.
+ * Typed commands that run without a row in the menu: ``/model``, ``/think``
+ * and ``/account`` open the run chip's menus under the box, and
+ * ``/compact`` and ``/mcp`` are the earlier names of two that are listed.
  */
 const TYPED_SLASH_COMMANDS: Record<string, string> = {
   model: 'model',
   think: 'think',
+  account: 'account',
   compact: 'summarize',
   mcp: 'connectors',
   redo_all: 'redo-all',

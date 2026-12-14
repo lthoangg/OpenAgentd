@@ -1,0 +1,168 @@
+/**
+ * RunAccountMenu — the run chip's account menu: the provider's accounts with
+ * their quota, as radios. No Auto row: every session moves on when its
+ * account hits a limit. The check is the session's choice (its lock, or the
+ * account in use without one); "in use" marks the account it moved to when
+ * that differs. A signed-out account offers Reconnect (Settings → Model
+ * providers).
+ *
+ * ↑/↓ move, Enter or a click picks and closes; ←/→ and Tab move to the
+ * neighbouring run menu (``onStep``). In the phone sheet (``touch``) it is a
+ * group headed "Account", at touch size.
+ */
+import { useEffect, useRef, type KeyboardEvent } from 'react'
+import { Check } from 'lucide-react'
+
+import type { StoredCredential } from '@/api/client'
+import { Button } from '@/components/ui/button'
+import { Chip, StatusChip } from '@/components/ui/chip'
+import { MENU_GROUP_HEADING_CLASS, MENU_ITEM_CLASS } from '@/components/ui/menu/menu-styles'
+import { selectionHapticFeedback } from '@/lib/haptics'
+import { quotaSegments } from '@/lib/run-settings'
+import { STATUS } from '@/lib/status'
+import { cn } from '@/lib/utils'
+import { useProviderUsageQuery } from '@/queries/useProvidersQuery'
+import { useAgentStore } from '@/stores/useAgentStore'
+import { useSettingsStore } from '@/stores/useSettingsStore'
+import type { RunMenuProps } from './RunPicker'
+
+export function RunAccountMenu({ settings, onDone, onStep, touch = false }: RunMenuProps) {
+  const setRun = useAgentStore((s) => s.setSessionRunSettings)
+  const listRef = useRef<HTMLDivElement>(null)
+  const provider = settings.providerInfo
+  const accounts = settings.accounts ?? []
+  const locked = settings.pinnedAccount
+  const inUse = settings.inUseAccount
+  const checked = locked?.id ?? inUse?.id ?? null
+  const movedTo = inUse && inUse.id !== checked ? inUse : null
+  const signedOut = accounts.filter((account) => account.status === 'needs_reconnect')
+  const usage = provider?.supports_credential_usage === true
+  const providerId = provider?.id ?? settings.provider
+  const providerLabel = provider?.label ?? settings.provider
+
+  const pick = (id: string) => {
+    selectionHapticFeedback()
+    if (id !== locked?.id) void setRun({ credentialId: id })
+    onDone()
+  }
+  const reconnect = () => {
+    onDone()
+    useSettingsStore.getState().openSettings('models')
+  }
+
+  const radios = () => Array.from(listRef.current?.querySelectorAll<HTMLElement>('[role="radio"]') ?? [])
+  // The keys start on the checked account. Touch focuses nothing.
+  useEffect(() => {
+    if (touch) return
+    const id = requestAnimationFrame(() => {
+      const all = radios()
+      ;(all.find((r) => r.getAttribute('aria-checked') === 'true') ?? all[0])?.focus()
+    })
+    return () => cancelAnimationFrame(id)
+    // Once, on open.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.altKey || event.metaKey || event.ctrlKey) return
+    const all = radios()
+    const at = all.indexOf(document.activeElement as HTMLElement)
+    const move = (to: number) => {
+      event.preventDefault()
+      all[(to + all.length) % all.length]?.focus()
+    }
+    if (event.key === 'ArrowDown') return move(at + 1)
+    if (event.key === 'ArrowUp') return move(at < 0 ? all.length - 1 : at - 1)
+    if (event.key === 'Home') return move(0)
+    if (event.key === 'End') return move(all.length - 1)
+    if ((event.key === 'Enter' || event.key === ' ') && at >= 0) {
+      event.preventDefault()
+      pick(accounts[at].id)
+      return
+    }
+    if (event.key === 'ArrowRight' || event.key === 'ArrowLeft' || event.key === 'Tab') {
+      // Reconnect is a button under the radios: Tab reaches it while one is signed out.
+      if (event.key === 'Tab' && !event.shiftKey && signedOut.length > 0 && at >= 0) return
+      event.preventDefault()
+      onStep(event.key === 'ArrowLeft' || (event.key === 'Tab' && event.shiftKey) ? -1 : 1)
+    }
+  }
+
+  const rowClass = cn(MENU_ITEM_CLASS, touch ? 'min-h-(--phone-control) text-sm' : 'min-h-8')
+  return (
+    <div data-run-picker="" data-run-menu="account" data-account-list="" className="flex min-w-0 flex-col" onKeyDown={onKeyDown}>
+      <div aria-hidden="true" className={cn(MENU_GROUP_HEADING_CLASS, 'flex gap-2')}>
+        {touch ? <><span>Account</span><span className="ml-auto">moves on at a limit</span></> : <span>{providerLabel} accounts</span>}
+      </div>
+      <div ref={listRef} id="run-picker-accounts" role="radiogroup" aria-label={`${providerLabel} account`} className="flex flex-col">
+        {accounts.map((account) => (
+          <button
+            key={account.id}
+            type="button"
+            role="radio"
+            aria-checked={checked === account.id}
+            tabIndex={checked === account.id ? 0 : -1}
+            onClick={() => pick(account.id)}
+            className={rowClass}
+          >
+            <span className="min-w-0 flex-1 truncate text-(--color-text)">{account.label}</span>
+            {movedTo?.id === account.id && (
+              <StatusChip status={STATUS.inUse} data-in-use="" />
+            )}
+            <AccountState account={account} providerId={providerId} usage={usage} />
+            <Check size={13} aria-hidden="true" className={checked === account.id ? 'opacity-100' : 'opacity-0'} />
+          </button>
+        ))}
+      </div>
+      {(movedTo && locked) || !touch ? (
+        <p className="px-2 pt-0.5 pb-1 text-meta text-(--color-text-muted)">
+          {movedTo && locked
+            ? `Back on ${locked.label} when its limit resets.`
+            : 'Starts on the checked account and moves to the next one when it hits a limit.'}
+        </p>
+      ) : null}
+      {/* Beside the radios, not inside one: a radio holds no second control. */}
+      {signedOut.map((account) => (
+        <Button key={account.id} type="button" size="xs" variant="quiet" className="mt-0.5 ml-1 self-start" onClick={reconnect}>
+          Reconnect {account.label}…
+        </Button>
+      ))}
+    </div>
+  )
+}
+
+const QUOTA_TONE_CLASS = {
+  muted: 'text-(--color-text-muted)',
+  warning: 'text-(--accent-orange-text)',
+  error: 'text-(--color-error)',
+} as const
+
+/**
+ * Each of the account's limits, in % used as Settings → Model providers shows
+ * them (`5h 12% · 7d 100%`), the one it hit in red; reset times and other
+ * models' limits are in the tooltip. A signed-out account says Reconnect; a
+ * cooling account says so until its numbers are known.
+ */
+function AccountState({ account, providerId, usage }: { account: StoredCredential; providerId: string; usage: boolean }) {
+  const query = useProviderUsageQuery(providerId, usage && (account.status === 'ready' || account.status === 'cooling_down'), account.id)
+  if (account.status === 'needs_reconnect') return <Chip tone="error">Reconnect</Chip>
+  const quota = usage ? quotaSegments(query.data) : null
+  const cooling = account.status === 'cooling_down'
+  if (quota === null) return cooling ? <Chip tone="warning">Cooling down</Chip> : null
+  // A cooling account whose numbers show no limit hit (a short rate limit) still says it is cooling.
+  const coolingNote = cooling && !quota.segments.some((s) => s.tone === 'error')
+  return (
+    <>
+      {coolingNote && <Chip tone="warning">Cooling down</Chip>}
+      {/* `title` becomes the app's tooltip (TitleTooltipLayer). */}
+      <span data-account-usage="" title={quota.detail} className="max-w-[15rem] min-w-0 truncate font-mono text-meta tabular-nums text-(--color-text-muted)">
+        {quota.segments.map((segment, index) => (
+          <span key={index}>
+            {index > 0 && <span aria-hidden="true" className="opacity-60"> · </span>}
+            <span className={QUOTA_TONE_CLASS[segment.tone]}>{segment.text}</span>
+          </span>
+        ))}
+      </span>
+    </>
+  )
+}

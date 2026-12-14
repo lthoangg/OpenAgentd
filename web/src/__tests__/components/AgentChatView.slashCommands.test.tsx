@@ -5,6 +5,8 @@ import { BASE_SLASH_COMMANDS, btwSubmit, filterBaseSlashCommands, parseBtwComman
 import { useSlashCommands } from '@/components/AgentChatView/useSlashCommands'
 import { useBtwStore } from '@/stores/useBtwStore'
 import { useOnboardStore } from '@/stores/useOnboardStore'
+import { useUIStore } from '@/stores/useUIStore'
+import { runPickerFocusOf } from '@/stores/overlay-state'
 import type { PendingMessage } from '@/stores/useAgentStore'
 
 const redo = mock(async (): Promise<AgentCommandResponse | undefined> => undefined)
@@ -241,6 +243,17 @@ describe('useSlashCommands', () => {
     expect(useOnboardStore.getState().open).toBe(true)
   })
 
+  it('opens the run chip\'s menus with /model, /think and /account', async () => {
+    const { result } = renderHook(() => useSlashCommands({ agentWorkspace: '/tmp/project', inputRef, handleNewSession }))
+    for (const [command, menu] of [['model', 'model'], ['think', 'thinking'], ['account', 'account']] as const) {
+      useUIStore.getState().closeAll()
+      await act(async () => { result.current.handleSlashCommand(command) })
+      expect(useUIStore.getState().uiOverlay.kind).toBe('runPicker')
+      expect(runPickerFocusOf(useUIStore.getState().uiOverlay)).toBe(menu)
+    }
+    useUIStore.getState().closeAll()
+  })
+
   it('lists skills after the custom commands, badged as skills', () => {
     listedCommands = [
       { name: 'review', description: 'Review the diff', source: 'global-openagentd' },
@@ -381,6 +394,7 @@ describe('parseBuiltInSlashCommand', () => {
     expect(parseBuiltInSlashCommand('/connectors')).toBe('connectors')
     expect(parseBuiltInSlashCommand('/model')).toBe('model')
     expect(parseBuiltInSlashCommand('/think')).toBe('think')
+    expect(parseBuiltInSlashCommand('/account')).toBe('account')
     expect(parseBuiltInSlashCommand('/init')).toBe('init')
   })
 

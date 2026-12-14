@@ -102,21 +102,24 @@ describe('Composer (docked)', () => {
 })
 
 describe('RunChip', () => {
-  it('names the model in sans, then the level and the account in use', () => {
+  const modelPart = () => document.querySelector('[data-run-chip-part="model"]') as HTMLElement
+  const part = (name: 'thinking' | 'account') => document.querySelector(`[data-run-chip-part="${name}"]`) as HTMLElement | null
+
+  it('names the model in sans, then the level and the account in use, each a part of its own', () => {
     const account = { id: 'w', label: 'Work', disabled: false, kind: 'oauth' as const, hint: null, settings: {}, status: 'ready' as const, in_use: false, cooldown_until: null, cooldown_reason: null }
     wrap(<RunChip settings={runSettings({ inUseAccount: account, accounts: [account, { ...account, id: 'h', label: 'Home' }] })} />)
     const chip = document.querySelector('[data-run-chip]') as HTMLElement
-    expect(chip.textContent).toBe('claude-sonnet-4-5·High · Work')
-    expect(chip.getAttribute('aria-label')).toMatch(/^Model anthropic:claude-sonnet-4-5, thinking High, account Work\. Change/)
+    expect(chip.textContent).toBe('claude-sonnet-4-5·High·Work')
+    expect(modelPart().getAttribute('aria-label')).toMatch(/^Model anthropic:claude-sonnet-4-5\. Change/)
+    expect(part('thinking')?.textContent).toBe('High')
+    expect(part('account')?.textContent).toBe('Work')
     expect(chip.querySelector('.font-mono')).toBeNull()
     expect(chip.querySelector('[data-run-chip-model]')?.textContent).toBe('claude-sonnet-4-5')
   })
 
   it('names provider:model in mono in its tooltip, with the shortcut', async () => {
     wrap(<RunChip settings={runSettings()} />)
-    const chip = document.querySelector('[data-run-chip]') as HTMLElement
-
-    fireEvent.mouseEnter(chip.parentElement!)
+    fireEvent.mouseEnter(modelPart().parentElement!)
     // The hover hint waits 500ms (ui/tooltip); a loaded runner needs the slack.
     const tip = await screen.findByRole('tooltip', undefined, { timeout: 3000 })
     expect(tip.querySelector('.font-mono')?.textContent).toBe('anthropic:claude-sonnet-4-5')
@@ -127,9 +130,8 @@ describe('RunChip', () => {
     const account = { id: 'w', label: 'Work', disabled: false, kind: 'oauth' as const, hint: null, settings: {}, status: 'cooling_down' as const, in_use: false, cooldown_until: null, cooldown_reason: null }
     const home = { ...account, id: 'h', label: 'Home', status: 'ready' as const }
     wrap(<RunChip settings={runSettings({ pinnedAccount: account, credentialId: 'w', inUseAccount: home, accounts: [account, home] })} />)
-    const chip = document.querySelector('[data-run-chip]') as HTMLElement
-    expect(chip.textContent).toContain('Home')
-    expect(chip.getAttribute('aria-label')).not.toContain('Auto')
+    expect(part('account')?.textContent).toBe('Home')
+    expect(part('account')?.getAttribute('aria-label')).not.toContain('Auto')
   })
 
   it('keeps the end of a long model name when it truncates, and stacks under 520px', () => {
@@ -143,19 +145,19 @@ describe('RunChip', () => {
     expect(head.className).toContain('truncate')
     expect(tail.textContent).toBe('sonnet-4-5')
     expect(tail.className).toContain('whitespace-nowrap')
-    expect(chip.innerHTML).toContain('@max-[520px]:flex-col')
+    expect(chip.className).toContain('@max-[520px]:flex-col')
   })
 
-  it('opens the run picker in one click', async () => {
+  it('opens the model menu in one click', async () => {
     wrap(<RunChip settings={runSettings()} />)
-    fireEvent.click(document.querySelector('[data-run-chip]') as HTMLElement)
+    fireEvent.click(modelPart())
     expect(isOverlayOpen(useUIStore.getState(), 'runPicker')).toBe(true)
-    expect(await screen.findByRole('dialog', { name: 'Model and thinking' })).toBeTruthy()
+    expect(await screen.findByRole('dialog', { name: 'Model' })).toBeTruthy()
   })
 
-  it('closes the run picker on Escape from its search', async () => {
+  it('closes the model menu on Escape from its search', async () => {
     wrap(<RunChip settings={runSettings()} />)
-    fireEvent.click(document.querySelector('[data-run-chip]') as HTMLElement)
+    fireEvent.click(modelPart())
     const search = await screen.findByRole('searchbox', { name: 'Search models' })
     fireEvent.keyDown(search, { key: 'Escape' })
     expect(isOverlayOpen(useUIStore.getState(), 'runPicker')).toBe(false)
@@ -179,17 +181,17 @@ describe('RunChip', () => {
 
     act(() => useUIStore.getState().toggleRunPicker())
     expect(document.activeElement).toBe(input)
-    expect(document.activeElement).not.toBe(document.querySelector('[data-run-chip]'))
+    expect(document.activeElement).not.toBe(modelPart())
   })
 
-  it('hands focus back to the chip when the keyboard reached the chip first', async () => {
+  it('hands focus back to the part when the keyboard reached it first', async () => {
     wrap(
       <div>
         <textarea aria-label="Message input" />
         <RunChip settings={runSettings()} />
       </div>,
     )
-    const chip = document.querySelector('[data-run-chip]') as HTMLElement
+    const chip = modelPart()
     chip.focus()
     fireEvent.click(chip)
     const search = await screen.findByRole('searchbox', { name: 'Search models' })
@@ -197,7 +199,7 @@ describe('RunChip', () => {
     expect(document.activeElement).toBe(chip)
   })
 
-  it('falls back to the message box when the picker was opened from nowhere in particular', async () => {
+  it('falls back to the message box when the menu was opened from nowhere in particular', async () => {
     wrap(
       <div>
         <textarea aria-label="Message input" />
@@ -205,7 +207,7 @@ describe('RunChip', () => {
       </div>,
     )
     ;(document.activeElement as HTMLElement | null)?.blur()
-    fireEvent.click(document.querySelector('[data-run-chip]') as HTMLElement)
+    fireEvent.click(modelPart())
     const search = await screen.findByRole('searchbox', { name: 'Search models' })
     search.focus()
     fireEvent.keyDown(search, { key: 'Escape' })

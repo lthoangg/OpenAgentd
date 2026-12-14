@@ -170,6 +170,9 @@ export function useSlashCommands({
       case 'think':
         useUIStore.getState().openRunPicker('thinking')
         break
+      case 'account':
+        useUIStore.getState().openRunPicker('account')
+        break
       case 'connectors':
         useUIStore.getState().openPlusMenu('mcp')
         break

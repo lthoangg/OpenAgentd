@@ -74,6 +74,7 @@ export function shortcutHelp(os: OS, { desktopApp = false }: ShortcutHelpOptions
         keys('Queue until done', { key: 'Enter', alt: true }),
         keys('Stop the run (press twice)', { key: 'Escape' }),
         app('sessionSettings', 'Model and thinking'),
+        app('runThinking', 'Thinking level'),
         app('focusChat', 'Focus the message input'),
         keys('Earlier and later sent messages', { key: 'ArrowUp' }, { key: 'ArrowDown' }),
         keys('Previous prompt', promptKeys.previous),

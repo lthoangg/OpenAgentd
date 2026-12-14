@@ -39,7 +39,6 @@ interface HeaderCrumbProps {
   /** The chat in another project that sent this one its work; wins over the parent. */
   sentFrom?: SessionSentFrom | null
   onOpenSession?: (sessionId: string, workspace: string) => void
-  /** The agent profile the session runs as, when it is not the default one. */
 }
 
 function Part({ children, mono = false }: { children: ReactNode; mono?: boolean }) {

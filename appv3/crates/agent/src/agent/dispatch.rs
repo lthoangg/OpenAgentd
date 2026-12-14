@@ -227,7 +227,7 @@ impl Agent {
             all_hooks: hooks.to_vec(),
             tools: tools.clone(),
             base,
-            sem: tokio::sync::Semaphore::new(crate::tools::script::MAX_CONCURRENT_NESTED),
+            sem: tokio::sync::Semaphore::new(super::MAX_CONCURRENT_TOOLS),
             parent: parent_id.to_string(),
             seq: Default::default(),
         });

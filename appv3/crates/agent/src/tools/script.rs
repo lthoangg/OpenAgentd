@@ -37,8 +37,6 @@ pub const MAX_SCRIPT_CALLS: usize = 200;
 pub const MAX_SCRIPT_OUTPUT: usize = 50_000;
 /// Most nested calls listed in the result; the rest are counted.
 const MAX_TRACE_LINES: usize = 30;
-/// Nested calls a script runs at once.
-pub const MAX_CONCURRENT_NESTED: usize = 10;
 /// Most media blocks (images) one script returns to the model; when a script
 /// produces more, the latest are kept in call order.
 pub const MAX_SCRIPT_IMAGES: usize = 10;

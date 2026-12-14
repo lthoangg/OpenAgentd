@@ -19,7 +19,9 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 pub const MAX_AGENT_ITERATIONS: usize = 5000;
-pub const MAX_CONCURRENT_TOOLS: usize = 10;
+/// Tool calls that run at once, in a step and inside one `script`; the rest
+/// wait for a slot, so none is dropped.
+pub const MAX_CONCURRENT_TOOLS: usize = 25;
 pub const ASK_HUMAN: &str = "ask_human";
 pub const PLAN: &str = crate::tools::plan::PLAN_TOOL;
 pub const SCRIPT: &str = crate::tools::script::SCRIPT_TOOL;

@@ -9,7 +9,7 @@
 'use no memo'
 import { useCallback, useMemo, useState, type Dispatch, type SetStateAction } from 'react'
 import type { DesignFeedback } from '@/lib/design-feedback'
-import type { PastedText } from '@/lib/pasted-text'
+import type { PastedText } from '@/lib/composer/pasted-text'
 import type { PlanCommentsBlock } from '../PlanReview/plan-comments-block'
 import { splitMessageBlocks } from './blocks'
 import type { SuggestionRange } from './suggestionEngine'

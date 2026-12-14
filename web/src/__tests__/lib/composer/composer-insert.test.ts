@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
-import { onComposerInsert, requestComposerInsert } from '@/lib/composer-insert'
+import { onComposerInsert, requestComposerInsert } from '@/lib/composer/composer-insert'
 import { onOpenWorkspaceFileRequest, requestOpenWorkspaceFile } from '@/lib/open-file-request'
 
 describe('composer insert requests', () => {

@@ -1,5 +1,5 @@
 /**
- * Long pastes (lib/pasted-text): the composer's chips, with a peek to read,
+ * Long pastes (lib/composer/pasted-text): the composer's chips, with a peek to read,
  * edit or put the text back in the box, and the card a sent message shows
  * instead of the raw block. A desktop peek is a popover over the chip; a
  * phone's is a bottom sheet.
@@ -14,7 +14,7 @@ import { CopyButton } from '@/components/ui/copy-button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { RemoveBadge } from '@/components/ui/remove-badge'
 import { useIsMobile } from '@/hooks/use-mobile'
-import { pastedTextFirstLine, pastedTextSummary, type PastedText } from '@/lib/pasted-text'
+import { pastedTextFirstLine, pastedTextSummary, type PastedText } from '@/lib/composer/pasted-text'
 import { cn } from '@/lib/utils'
 import { formatBytes } from '@/utils/format'
 

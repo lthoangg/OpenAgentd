@@ -5,7 +5,7 @@
  * outside (restores, history, Edit and resend) has them turned back into chips.
  */
 import { composeWithDesignFeedback, designFeedbackPlainText, splitDesignFeedback, type DesignFeedback } from '@/lib/design-feedback'
-import { composeWithPastedText, pastedTextPlainText, splitPastedText, type PastedText } from '@/lib/pasted-text'
+import { composeWithPastedText, pastedTextPlainText, splitPastedText, type PastedText } from '@/lib/composer/pasted-text'
 import { composeWithPlanComments, planCommentsPlainText, splitPlanComments, type PlanCommentsBlock } from '../PlanReview/plan-comments-block'
 
 export interface SplitMessage {

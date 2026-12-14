@@ -13,7 +13,7 @@ import {
   pastedTextSummary,
   serializePastedText,
   splitPastedText,
-} from '@/lib/pasted-text'
+} from '@/lib/composer/pasted-text'
 
 const lines = (n: number) => Array.from({ length: n }, (_, i) => `line ${i + 1}`).join('\n')
 

@@ -140,7 +140,7 @@ fn should_skip(text: &str) -> bool {
 
 /// What a title is made from in a prompt: the typed text, without the long
 /// pastes the composer writes after it as `<pasted-text lines=… chars=…>`
-/// blocks (web `lib/pasted-text.ts`). A prompt that is only a paste is
+/// blocks (web `lib/composer/pasted-text.ts`). A prompt that is only a paste is
 /// titled from the paste's text.
 pub fn typed_prompt(text: &str) -> &str {
     const OPEN: &str = "<pasted-text lines=\"";

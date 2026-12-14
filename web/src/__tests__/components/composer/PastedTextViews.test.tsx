@@ -4,7 +4,7 @@
  */
 import { describe, it, expect, afterEach } from 'bun:test'
 import { render, screen, cleanup, fireEvent } from '@testing-library/react'
-import { PastedTextCard } from '@/components/PastedTextViews'
+import { PastedTextCard } from '@/components/composer/PastedTextViews'
 import { composeMessageBlocks, messagePlainText, splitMessageBlocks } from '@/components/InputComposer/blocks'
 import type { PlanCommentsBlock } from '@/components/PlanReview/plan-comments-block'
 

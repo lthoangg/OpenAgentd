@@ -6,7 +6,7 @@
 import { useImperativeHandle, type Dispatch, type ForwardedRef, type RefObject, type SetStateAction } from 'react'
 import { focusQuietly } from '@/lib/focus/quiet'
 import type { DesignFeedback } from '@/lib/design-feedback'
-import type { PastedText } from '@/lib/pasted-text'
+import type { PastedText } from '@/lib/composer/pasted-text'
 import { mergePlanComments, type PlanCommentsBlock } from '../PlanReview/plan-comments-block'
 import { splitMessageBlocks } from './blocks'
 import type { InputComposerHandle } from './index'

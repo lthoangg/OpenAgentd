@@ -6,7 +6,7 @@ import {
   formatTerminalSelection,
   pasteIntoTerminal,
 } from '@/components/Terminal/terminal-actions'
-import { onComposerInsert } from '@/lib/composer-insert'
+import { onComposerInsert } from '@/lib/composer/composer-insert'
 
 describe('formatTerminalSelection', () => {
   it('labels the output and fences it as text', () => {

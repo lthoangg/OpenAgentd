@@ -152,7 +152,7 @@ stacked chip (below) is 36px: its two lines need it.
   puts it in the box as text, and so does a paste inside an open code
   block. The chip opens a peek to read or edit it, with "Put in the box"
   (a popover on desktop, a bottom sheet on a phone). On send it follows
-  the typed text as a `<pasted-text>` block (`lib/pasted-text`), and the
+  the typed text as a `<pasted-text>` block (`lib/composer/pasted-text`), and the
   sent prompt shows it as a card under the bubble: closed to its size and
   first line, opened in place to a scrolling block with Copy.
 - **New lines follow the text.** ⇧↵ (a phone's Return, which never sends)

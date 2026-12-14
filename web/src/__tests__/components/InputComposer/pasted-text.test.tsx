@@ -6,7 +6,7 @@ import { describe, it, expect, afterEach, mock } from 'bun:test'
 import { render, screen, cleanup, fireEvent, act } from '@testing-library/react'
 import { createRef } from 'react'
 import { InputComposer, type InputComposerHandle } from '@/components/InputComposer'
-import { composeWithPastedText } from '@/lib/pasted-text'
+import { composeWithPastedText } from '@/lib/composer/pasted-text'
 
 mock.module('lucide-react', () => new Proxy({}, { get: () => () => null }))
 

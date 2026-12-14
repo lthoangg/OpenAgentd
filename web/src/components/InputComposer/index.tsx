@@ -41,7 +41,7 @@ import { useStopKey } from './useStopKey'
 import type { StopKind } from '@/stores/useAgentStore/run-state'
 
 // Loaded on the first long paste: most sessions never show it.
-const PastedTextStrip = lazySurface(() => import('../PastedTextViews'), 'PastedTextStrip')
+const PastedTextStrip = lazySurface(() => import('../composer/PastedTextViews'), 'PastedTextStrip')
 
 // Literal class names, so Tailwind sees each one.
 const MIN_LINES_CLASS = { 1: '', 2: 'min-h-[2lh]', 3: 'min-h-[3lh]', 4: 'min-h-[4lh]' } as const

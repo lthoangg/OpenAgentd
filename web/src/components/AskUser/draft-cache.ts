@@ -11,7 +11,7 @@
  * a draft can never leak into a different question. Answering or dismissing
  * drops the entry.
  */
-import { createPersistedDraftMap } from '@/lib/persisted-drafts'
+import { createPersistedDraftMap } from '@/lib/composer/persisted-drafts'
 
 export interface QuestionDraft {
   /** Selected option labels per question index. */

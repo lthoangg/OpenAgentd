@@ -1,12 +1,12 @@
 /**
- * Long pastes as chips (lib/pasted-text): a text paste of 40 or more lines
+ * Long pastes as chips (lib/composer/pasted-text): a text paste of 40 or more lines
  * (or 4,000 characters) becomes a chip in the strip above the box instead
  * of filling it. ⌘Z / Ctrl+Z right after turns it back into the text at the
  * caret; "Put in the box" in the peek does the same later. A paste inside an
  * open code block stays text: the user is writing code there.
  */
 import { useCallback, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from 'react'
-import { isLongPaste, normalizePaste, type PastedText } from '@/lib/pasted-text'
+import { isLongPaste, normalizePaste, type PastedText } from '@/lib/composer/pasted-text'
 import { isInsideOpenFence } from './helpers'
 
 export function usePastedTexts({ textareaRef, setValue, resizeAfterLayout }: {

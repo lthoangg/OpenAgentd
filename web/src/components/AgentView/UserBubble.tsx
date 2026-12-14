@@ -17,7 +17,7 @@ import { lazySurface } from '@/lib/lazy-surface'
 import { PlanCommentsCard } from '../PlanReview/PlanCommentsViews'
 import { splitPlanComments } from '../PlanReview/plan-comments-block'
 import { splitDesignFeedback } from '@/lib/design-feedback'
-import { splitPastedText } from '@/lib/pasted-text'
+import { splitPastedText } from '@/lib/composer/pasted-text'
 import { resolveApiUrl } from '@/api/client'
 import { formatTime, formatFullDateTime } from '@/utils/format'
 import { ModelName } from '@/components/ui/model-name'
@@ -34,7 +34,7 @@ import { replyLabel, type ReplyFrom, type SentFrom } from '@/utils/workspace-mes
 import { TurnActionButton } from './TurnActionButton'
 
 // Loaded with the first message that holds a long paste.
-const PastedTextCard = lazySurface(() => import('../PastedTextViews'), 'PastedTextCard')
+const PastedTextCard = lazySurface(() => import('../composer/PastedTextViews'), 'PastedTextCard')
 
 /**
  * A phone's Edit and Copy sit side by side at 28px: each keeps a 44px target

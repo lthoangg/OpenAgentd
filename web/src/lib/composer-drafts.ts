@@ -5,7 +5,7 @@
  * the sidebar reads it to mark sessions with unsent text.
  */
 import { useCallback, useSyncExternalStore } from 'react'
-import { createPersistedDraftMap } from '@/lib/persisted-drafts'
+import { createPersistedDraftMap } from '@/lib/composer/persisted-drafts'
 
 export interface SessionDraft {
   value: string

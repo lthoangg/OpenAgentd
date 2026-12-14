@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'bun:test'
-import { createPersistedDraftMap } from '@/lib/persisted-drafts'
+import { createPersistedDraftMap } from '@/lib/composer/persisted-drafts'
 
 const KEY = 'oa.drafts.test.v1'
 

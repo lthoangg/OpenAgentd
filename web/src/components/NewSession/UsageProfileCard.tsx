@@ -18,6 +18,7 @@ import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { failureToast } from '@/lib/failure-toast'
 import { usePermissionSettingsQuery, useUpdatePermissionSettingsMutation } from '@/queries/usePermissionSettingsQuery'
+import { useAgentSettingsQuery } from '@/queries'
 import { useGettingStartedStore } from '@/stores/useGettingStartedStore'
 import { useToastStore } from '@/stores/useToastStore'
 
@@ -31,6 +32,7 @@ export function UsageProfileCard() {
   const answer = useGettingStartedStore((s) => s.answerProfile)
   const again = useGettingStartedStore((s) => s.again)
   const permissions = usePermissionSettingsQuery()
+  const model = useAgentSettingsQuery().data?.model
   const update = useUpdatePermissionSettingsMutation()
   const push = useToastStore((s) => s.push)
   const data = permissions.data
@@ -62,6 +64,7 @@ export function UsageProfileCard() {
       <p className="mt-0.5 text-xs text-(--color-text-muted)">
         This sets what the agent may do without asking. You can change it in Settings → Permissions.
       </p>
+      {model && <p className="mt-1.5 text-meta text-(--color-text-muted)">Replies use {model}.</p>}
       <div className="mt-2.5 flex flex-col gap-2 min-[560px]:flex-row">
         <button type="button" className={OPTION} aria-pressed={marked('developer')} disabled={update.isPending} onClick={() => choose('developer')}>
           <span className="text-xs font-semibold text-(--color-text)">Writing software</span>

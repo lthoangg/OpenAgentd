@@ -31,7 +31,6 @@ import {
   type ModelReadiness,
 } from '@/lib/model-readiness'
 import { invalidateModelSetup } from '@/queries/model-setup'
-import { useToastStore } from '@/stores/useToastStore'
 import { cn } from '@/lib/utils'
 import { inlineFailure } from '@/lib/inline-failure'
 import { CHECKING, modelSetupMachine, pendingOf, SETUP_IDLE, setupError, type ModelSetupEvent } from './model-setup-state'
@@ -68,7 +67,6 @@ export function ModelSetupCard({
   onOpenProviders: () => void
 }) {
   const queryClient = useQueryClient()
-  const push = useToastStore((s) => s.push)
   const needsProvider = readiness.status === 'needs-provider' ? readiness.provider : null
   const currentModel = readiness.status === 'needs-provider' ? readiness.model : null
   const [selectedId, setSelectedId] = useState<string | null>(needsProvider?.kind === 'api_key' ? needsProvider.id : null)
@@ -105,22 +103,16 @@ export function ModelSetupCard({
   const selected = providers.find((provider) => provider.id === selectedId) ?? null
   const localRunning = detected.some((item) => item.source === 'local')
 
-  const announce = (provider: ProviderInfo, model: string | null | undefined) => {
-    // Before the refetch that replaces this card: the step follows it.
-    useGettingStartedStore.getState().offerAfterSetup()
-    push({
-      tone: 'success',
-      title: `${shortLabel(provider)} connected`,
-      description: model ? `Replies use ${model}. Change it with the model button under the message box.` : 'You can send a message now.',
-    })
-  }
+  // Before the refetch that replaces this card: the next card follows it and
+  // names the model, so no toast (it would sit over that card's title).
+  const announce = () => useGettingStartedStore.getState().offerAfterSetup()
 
   const handleUse = async (provider: ProviderInfo) => {
     if (!begin({ type: 'use', providerId: provider.id })) return
     try {
-      const result = await configureDefaultModel({ provider: provider.id })
+      await configureDefaultModel({ provider: provider.id })
       await invalidateModelSetup(queryClient)
-      announce(provider, result.provider_model)
+      announce()
       move({ type: 'done' })
     } catch (err) {
       move({ type: 'failed', error: inlineFailure(err, `Couldn't use ${shortLabel(provider)}. Try again, or pick another model.`) })
@@ -138,10 +130,10 @@ export function ModelSetupCard({
         move({ type: 'failed', error: { sentence: `${shortLabel(selected)} did not accept this key. Check it and try again.`, raw: null } })
         return
       }
-      const saved = await saveProvider(selected.id, { api_key: key })
+      await saveProvider(selected.id, { api_key: key })
       setApiKey('')
       await invalidateModelSetup(queryClient)
-      announce(selected, saved.default_model ?? currentModel)
+      announce()
       move({ type: 'done' })
     } catch (err) {
       move({ type: 'failed', error: inlineFailure(err, `Couldn't connect ${shortLabel(selected)}. Check the key and try again.`) })

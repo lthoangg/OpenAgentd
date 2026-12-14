@@ -127,12 +127,11 @@ describe('ModelSetupCard', () => {
     await user.type(screen.getByLabelText('anthropic API key'), PASTED)
     await user.click(screen.getByRole('button', { name: 'Connect' }))
 
-    await waitFor(() => expect(useToastStore.getState().toasts).toHaveLength(1))
+    await waitFor(() => expect(useGettingStartedStore.getState().offered).toBe(true))
     expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual(['POST /settings/providers/anthropic/models', 'PUT /settings/providers/anthropic'])
     expect(calls.every((c) => c.body?.api_key === PASTED)).toBe(true)
-    expect(useToastStore.getState().toasts[0]).toMatchObject({ tone: 'success', title: 'Anthropic connected' })
-    // In the user's words: "the model button", not this codebase's "run chip".
-    expect(useToastStore.getState().toasts[0].description).toBe('Replies use anthropic:claude-sonnet-5-5. Change it with the model button under the message box.')
+    // The next card names the model; a toast would cover its title.
+    expect(useToastStore.getState().toasts).toEqual([])
     expect(invalidated).toContainEqual([...queryKeys.agents()])
     expect(invalidated).toContainEqual([...queryKeys.settings.providers()])
     // The next screen asks how it will be used, then offers a model for read-only agents.
@@ -180,10 +179,9 @@ describe('ModelSetupCard', () => {
     expect(screen.queryByText(/Start the server/)).toBeNull()
 
     await userEvent.setup().click(screen.getByRole('button', { name: 'Use OpenAI' }))
-    await waitFor(() => expect(useToastStore.getState().toasts).toHaveLength(1))
+    await waitFor(() => expect(useGettingStartedStore.getState().offered).toBe(true))
     expect(calls).toEqual([{ method: 'POST', path: '/settings/default-model', body: { provider: 'openai' } }])
-    expect(useToastStore.getState().toasts[0].description).toContain('gpt-6-sol')
-    expect(useGettingStartedStore.getState().offered).toBe(true)
+    expect(useToastStore.getState().toasts).toEqual([])
   })
 
   it('asks only for the missing provider when the agent already has a model', () => {

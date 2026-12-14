@@ -10,6 +10,8 @@ use serde_json::{json, Map, Value};
 use std::collections::{HashMap, HashSet};
 use std::time::Duration;
 
+mod files;
+
 pub const API_BASE_URL: &str = "https://generativelanguage.googleapis.com/v1beta";
 
 /// Schema keys the Gemini API rejects, so `sanitize_schema` drops them.
@@ -388,6 +390,8 @@ impl LlmProvider for GoogleGenAiProvider {
 
     async fn chat(&self, messages: &[ChatMessage], tools: Option<&[ToolSpec]>, kwargs: &Kwargs) -> ProviderResult<AssistantMessage> {
         let merged = self.merged_kwargs(kwargs);
+        let resolved = self.resolve_media(messages).await;
+        let messages = resolved.as_deref().unwrap_or(messages);
         let body = self.build_request(messages, tools, &merged);
         let req = self.client.post(self.url("generateContent")).header("x-goog-api-key", &self.api_key).timeout(Duration::from_secs(120)).json(&body);
         let data: Value = sse::send_checked(req, "gemini_api").await?.json().await.map_err(ProviderError::from_reqwest)?;
@@ -431,6 +435,8 @@ impl LlmProvider for GoogleGenAiProvider {
 
     async fn stream(&self, messages: &[ChatMessage], tools: Option<&[ToolSpec]>, kwargs: &Kwargs) -> ProviderResult<ChunkStream> {
         let merged = self.merged_kwargs(kwargs);
+        let resolved = self.resolve_media(messages).await;
+        let messages = resolved.as_deref().unwrap_or(messages);
         let body = self.build_request(messages, tools, &merged);
         let req = self.client.post(format!("{}?alt=sse", self.url("streamGenerateContent"))).header("x-goog-api-key", &self.api_key).json(&body);
         let resp = sse::send_stream(req, Some(Duration::from_secs(120)), "gemini_api").await?;

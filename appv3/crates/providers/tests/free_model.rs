@@ -166,6 +166,18 @@ async fn every_request_carries_the_token_and_cache_key_and_no_saved_key() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_call_with_only_the_session_id_keys_the_cache_by_it() {
+    let root = tempfile::tempdir().unwrap();
+    let (url, seen) = endpoint(vec![]).await;
+    free_model_at(root.path(), &url, Tokens::default());
+    let id = uuid::Uuid::now_v7();
+    // A lead session's turn, a summary or a goal check: the id, no cache root.
+    let lead = Kwargs::from_iter([("session_id".to_string(), json!(id.simple().to_string()))]);
+    assert_eq!(ask(&free(), &lead).await.unwrap(), "hello");
+    assert_eq!(seen.lock().unwrap()[0].json()["prompt_cache_key"], json!(id.hyphenated().to_string()));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_401_costs_one_new_token_and_one_retry() {
     let root = tempfile::tempdir().unwrap();
     let (url, seen) = endpoint(vec![401]).await;

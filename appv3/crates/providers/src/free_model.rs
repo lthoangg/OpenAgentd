@@ -18,7 +18,8 @@
 //! - Chat Completions in the self-hosted dialect, so earlier reasoning goes
 //!   back as `reasoning_content`. The session's cache root goes as
 //!   `prompt_cache_key` (`agent::streaming::routes_by_session`), which keeps
-//!   a session on one server.
+//!   a session on one server; a call with only the session's id (a lead
+//!   session, a summary, a goal check) sends that id instead.
 //! - The endpoint takes text and inline (`data:`) images only. A request
 //!   with an image link is refused here, before a token is fetched, and the
 //!   endpoint's own `400 unsupported_content` gets the same message
@@ -26,6 +27,7 @@
 
 use crate::openai::{shared_client, CompletionsDialect, CompletionsHandler};
 use crate::types::*;
+use serde_json::json;
 use std::fmt;
 use std::future::Future;
 use std::sync::{Arc, RwLock};
@@ -150,6 +152,20 @@ pub struct FreeModelProvider {
 }
 
 impl FreeModelProvider {
+    /// The call's kwargs, with the session's id as `prompt_cache_key` when
+    /// the caller gave no cache root: Chat Completions has no other field
+    /// that keeps a session on one server.
+    fn request_kwargs(&self, call: &Kwargs) -> Kwargs {
+        let mut m = self.merged_kwargs(call);
+        if m.get("prompt_cache_key").is_none_or(|v| v.is_null()) {
+            if let Some(sid) = m.get("session_id").and_then(|v| v.as_str()).filter(|s| !s.is_empty()) {
+                let key = uuid::Uuid::parse_str(sid).map(|u| u.hyphenated().to_string()).unwrap_or_else(|_| sid.to_string());
+                m.insert("prompt_cache_key".into(), json!(key));
+            }
+        }
+        m
+    }
+
     /// The request's handler: the token is its only credential.
     fn handler(&self, token: &ModelToken) -> CompletionsHandler {
         let headers = vec![("Authorization".to_string(), format!("Bearer {}", token.expose())), ("Content-Type".to_string(), "application/json".to_string())];
@@ -196,12 +212,12 @@ impl LlmProvider for FreeModelProvider {
         &self.kw
     }
     async fn chat(&self, messages: &[ChatMessage], tools: Option<&[ToolSpec]>, kwargs: &Kwargs) -> ProviderResult<AssistantMessage> {
-        let merged = self.merged_kwargs(kwargs);
+        let merged = self.request_kwargs(kwargs);
         let (client, merged, model) = (&self.client, &merged, self.model.as_str());
         self.send(messages, |h| async move { h.chat(client, messages, tools, merged, Some(model)).await }).await
     }
     async fn stream(&self, messages: &[ChatMessage], tools: Option<&[ToolSpec]>, kwargs: &Kwargs) -> ProviderResult<ChunkStream> {
-        let merged = self.merged_kwargs(kwargs);
+        let merged = self.request_kwargs(kwargs);
         let (client, merged) = (&self.client, &merged);
         self.send(messages, |h| async move { h.stream(client, messages, tools, merged).await }).await
     }

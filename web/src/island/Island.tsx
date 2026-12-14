@@ -60,6 +60,8 @@ const EXIT_MS = DURATIONS_S.base * 1000
 const NO_HOVER = { inside: false, hit: null }
 const MARK_ALL_READ_COMMAND = 'island_mark_all_read'
 const MARK_ALL_READ_HIT = 'mark-all-read'
+const OPEN_DASHBOARD_COMMAND = 'island_open_dashboard'
+const OPEN_DASHBOARD_HIT = 'open-dashboard'
 /** A list opened by a click closes once the pointer has been away this long. */
 const PINNED_LEAVE_MS = 2500
 /** A failed first read of the shell's state is tried again this often, this many times. */
@@ -454,10 +456,10 @@ export function Island() {
                   onLater={(item) => putOff(`server:${item.id}`, serverSignature(item))}
                 />
               ))}
-              {(unread.length > 1 || moreUnread > 0) && (
-                <li className="island-foot">
-                  {/* Finished rows past the few on show: reading these brings them up. */}
-                  {moreUnread > 0 && <span className="island-more">+{moreUnread} more</span>}
+              <li className="island-foot">
+                {/* Finished rows past the few on show: reading these brings them up. */}
+                {moreUnread > 0 && <span className="island-more">+{moreUnread} more</span>}
+                {(unread.length > 1 || moreUnread > 0) && (
                   <button
                     type="button"
                     className="island-mark-read"
@@ -467,8 +469,17 @@ export function Island() {
                   >
                     Mark all read
                   </button>
-                </li>
-              )}
+                )}
+                <button
+                  type="button"
+                  className="island-mark-read"
+                  data-hit={OPEN_DASHBOARD_HIT}
+                  data-hover={hit === OPEN_DASHBOARD_HIT ? '' : undefined}
+                  onClick={() => void invoke(OPEN_DASHBOARD_COMMAND).catch(() => {})}
+                >
+                  Open Dashboard
+                </button>
+              </li>
             </ul>
           )}
         </div>

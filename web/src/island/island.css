@@ -425,7 +425,7 @@ button:focus-visible {
   grid-template-columns: subgrid;
 }
 
-/* The list's foot: "+N more" and Mark all read. */
+/* The list's foot: "+N more", Mark all read and Open Dashboard (one style). */
 .island-foot {
   grid-column: 1 / -1;
   display: flex;

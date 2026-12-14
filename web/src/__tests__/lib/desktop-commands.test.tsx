@@ -413,6 +413,15 @@ describe('useDesktopCommands', () => {
     }
   })
 
+  // The notch's Open Dashboard link.
+  it('goes to the Dashboard for dashboard', async () => {
+    await renderBridge()
+
+    listener?.({ payload: 'dashboard' })
+
+    expect(navigate).toHaveBeenCalledWith({ to: '/dashboard' })
+  })
+
   it('unsubscribes from the Tauri event bus when the root unmounts', async () => {
     const view = await renderBridge()
 

@@ -40,6 +40,7 @@ fn main() {
                 "island_dismiss_session",
                 "island_retry",
                 "island_fix_key",
+                "island_open_dashboard",
                 "island_context_menu",
                 "island_mark_all_read",
                 "island_viewing",

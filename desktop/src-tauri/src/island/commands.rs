@@ -51,6 +51,15 @@ pub fn island_fix_key(window: WebviewWindow) {
     }
 }
 
+/// Open Dashboard in the island's list: the app window shows the Dashboard.
+/// A fixed route, so the island still cannot open any other page.
+#[tauri::command]
+pub fn island_open_dashboard(window: WebviewWindow) {
+    if window.label() == ISLAND_WINDOW {
+        crate::window::emit_frontend_command(window.app_handle(), "dashboard");
+    }
+}
+
 /// An app window read a session (its sidebar cleared the unread mark): the
 /// island and the other windows clear it too.
 #[tauri::command]

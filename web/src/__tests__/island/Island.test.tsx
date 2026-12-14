@@ -77,8 +77,15 @@ const pill = () => document.querySelector('.island') as HTMLElement
 /** The number in the compact pill's right wing. */
 const trail = () => document.querySelector('.island-trail')?.textContent
 const list = () => screen.getByRole('list', { name: 'Sessions' })
+/** The open list's session and server rows, without its foot (Open Dashboard is always there). */
+const rows = () => within(list()).getAllByRole('listitem').filter((li) => !li.classList.contains('island-foot'))
+const onlyRow = () => {
+  const [row, ...rest] = rows()
+  expect(rest).toHaveLength(0)
+  return row
+}
 /** The title of each row of the open list, in order. */
-const rowTitles = () => within(list()).getAllByRole('listitem').map((li) => li.querySelector('.island-row-title')?.textContent)
+const rowTitles = () => rows().map((li) => li.querySelector('.island-row-title')?.textContent)
 /** Open the list the way a click does. */
 const openList = () => fireEvent.click(screen.getByRole('button', { name: /Show the list/ }))
 
@@ -373,6 +380,15 @@ describe('Island', () => {
     expect(within(list()).queryByText(/more$/)).toBeNull()
   })
 
+  it('opens the Dashboard from the open list, whatever is unread', async () => {
+    await mount()
+    push(status(2, [running('a', 'Docs')]))
+    openList()
+    fireEvent.click(within(list()).getByRole('button', { name: 'Open Dashboard' }))
+    expect(calls).toContainEqual(['island_open_dashboard', undefined])
+    expect(opened()).toEqual([])
+  })
+
   it('keeps a finished session up until it is read, then shrinks away', async () => {
     await mount()
     push(status(2, [running('a', 'Refactor auth')]))
@@ -424,7 +440,7 @@ describe('Island', () => {
     push(status(2, [running('a', 'Docs'), waiting('w', 'Plan', 'Ship it?')], [done('d', 'Fix tooltip slide')]))
     openList()
     expect(rowTitles()).toEqual(['Plan', 'Fix tooltip slide', 'Docs'])
-    const chips = within(list()).getAllByRole('listitem').map((li) => li.querySelector('.island-chip')?.textContent)
+    const chips = rows().map((li) => li.querySelector('.island-chip')?.textContent)
     expect(chips).toEqual(['Needs you', 'Done', undefined])
     expect(within(list()).queryByText('Running')).toBeNull()
   })
@@ -453,7 +469,7 @@ describe('Island', () => {
     expect(asked()).toEqual([])
     expect(pill().dataset.mode).toBe('expanded')
     expect(rowTitles()).toEqual(['Plan'])
-    const row = within(list()).getByRole('listitem')
+    const row = onlyRow()
     expect(row).toHaveAttribute('data-deferred')
     expect(within(row).queryByRole('button', { name: /^Later/ })).toBeNull()
 
@@ -499,7 +515,7 @@ describe('Island', () => {
     await mount()
     push(status(2, [asking('w', 'Pin credentials', 'What should this session do?'), waiting('t', 'Name it', 'What should it be called?')]))
     openList()
-    for (const row of within(list()).getAllByRole('listitem')) {
+    for (const row of rows()) {
       const names = within(row).getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)
       expect(names).toHaveLength(2)
       expect(names[1]).toMatch(/^Later: /)
@@ -517,7 +533,7 @@ describe('Island', () => {
     expect(screen.getByText('Goal 7/50')).toBeInTheDocument()
     openList()
     // The goal has its own line: the workspace stays in the meta.
-    const working = within(list()).getByRole('listitem')
+    const working = onlyRow()
     expect(working.querySelector('.island-row-goal')?.textContent).toBe('Goal 7/50')
     expect(working.querySelector('.island-row-meta')?.textContent).toBe('web')
     fireEvent.click(screen.getByRole('button', { name: /Close the list/ }))
@@ -537,7 +553,7 @@ describe('Island', () => {
     push(status(2, [], [{ ...done('a', 'Migrate'), goal: { status: 'blocked' } }]))
     expect(pill().querySelector('.island-lead .island-mark--failed')).not.toBeNull()
     openList()
-    const chip = within(list()).getByRole('listitem').querySelector('.island-chip')
+    const chip = onlyRow().querySelector('.island-chip')
     expect(chip?.textContent).toBe('Goal blocked')
     expect(chip).toHaveAttribute('data-state', 'blocked')
   })
@@ -557,7 +573,7 @@ describe('Island', () => {
       { ...running('r', 'Deploy'), server: 'LAN server' },
     ], [{ ...done('d', 'Migrate'), server: 'LAN server' }]))
     openList()
-    const metas = within(list()).getAllByRole('listitem').map((li) => li.querySelector('.island-row-meta')?.textContent)
+    const metas = rows().map((li) => li.querySelector('.island-row-meta')?.textContent)
     expect(metas).toEqual(['Built-in server · api', 'LAN server · web', 'LAN server · web'])
   })
 
@@ -565,7 +581,7 @@ describe('Island', () => {
     await mount()
     push(status(2, [{ ...running('a', 'Docs'), server: null }]))
     openList()
-    expect(within(list()).getByRole('listitem').querySelector('.island-row-meta')?.textContent).toBe('web')
+    expect(onlyRow().querySelector('.island-row-meta')?.textContent).toBe('web')
   })
 
   // A server that dropped off used to take its rows with it, in silence.

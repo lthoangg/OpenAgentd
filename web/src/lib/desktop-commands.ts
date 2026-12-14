@@ -172,6 +172,9 @@ function runDesktopCommand(command: unknown, router: AnyRouter): void {
     case 'settings_connection':
       useSettingsStore.getState().openSettings('local_servers')
       break
+    case 'dashboard':
+      void router.navigate({ to: '/dashboard' })
+      break
   }
 }
 

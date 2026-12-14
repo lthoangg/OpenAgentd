@@ -184,45 +184,6 @@ export function sessionActivityTime(session: SessionResponse): string | null {
   return session.last_message_at ?? session.updated_at ?? session.created_at
 }
 
-/** Local midnight ``daysAgo`` calendar days before ``now`` (DST-safe). */
-function localMidnight(now: Date, daysAgo: number): number {
-  return new Date(now.getFullYear(), now.getMonth(), now.getDate() - daysAgo).getTime()
-}
-
-/**
- * Today · Yesterday · Previous 7 days · Previous 30 days · Older, by the
- * last activity and local midnight. Keeps the input order inside each group
- * and drops empty groups. Sessions without a time count as Older.
- */
-export function groupSessionsByDate(
-  sessions: readonly SessionResponse[],
-  now: Date = new Date(),
-): SessionGroup[] {
-  const today = localMidnight(now, 0)
-  const yesterday = localMidnight(now, 1)
-  const week = localMidnight(now, 7)
-  const month = localMidnight(now, 30)
-  const groups: SessionGroup[] = [
-    { id: 'today', label: 'Today', sessions: [] },
-    { id: 'yesterday', label: 'Yesterday', sessions: [] },
-    { id: 'week', label: 'Previous 7 days', sessions: [] },
-    { id: 'month', label: 'Previous 30 days', sessions: [] },
-    { id: 'older', label: 'Older', sessions: [] },
-  ]
-  for (const session of sessions) {
-    const raw = sessionActivityTime(session)
-    const time = raw ? Date.parse(raw) : Number.NaN
-    const index = Number.isNaN(time) ? 4
-      : time >= today ? 0
-        : time >= yesterday ? 1
-          : time >= week ? 2
-            : time >= month ? 3
-              : 4
-    groups[index].sessions.push(session)
-  }
-  return groups.filter((group) => group.sessions.length > 0)
-}
-
 /**
  * Needs you · Running · Recent. ``active`` is every session running or
  * waiting (one page, any age); ``recent`` the paged list, which may repeat

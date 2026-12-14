@@ -679,10 +679,9 @@ export function Sidebar({
       />
 
       {groupBy !== 'project' ? (
-      /* Every session in one list, grouped by status or date (or not). */
+      /* Every session in one list, grouped by status. */
       <div className="flex flex-1 flex-col pb-2">
         <FlatSessionGroups
-          groupBy={groupBy}
           currentSessionId={currentSessionId}
           workspaceName={workspaceDisplayName}
           draftWorkspace={draftWorkspace}

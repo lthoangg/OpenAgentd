@@ -5,11 +5,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { SessionResponse } from '@/api/types'
 import { FlatSessionGroups } from '@/components/Sidebar/FlatSessionGroups'
 import { queryKeys } from '@/queries/keys'
-import { useSidebarViewStore, type SidebarGroupBy } from '@/stores/useSidebarViewStore'
+import { useSidebarViewStore } from '@/stores/useSidebarViewStore'
 
 const originalFetch = globalThis.fetch
 const HOUR = 60 * 60 * 1000
-const DAY = 24 * HOUR
 
 function session(id: string, title: string, workspace: string, agoMs: number, extra: Partial<SessionResponse> = {}): SessionResponse {
   const at = new Date(Date.now() - agoMs).toISOString()
@@ -27,14 +26,12 @@ const handlers = {
 }
 
 function setup({
-  groupBy,
   all,
   active = [],
   hasMore = false,
   remaining,
   draftWorkspace = null,
 }: {
-  groupBy: Exclude<SidebarGroupBy, 'project'>
   all: SessionResponse[]
   active?: SessionResponse[]
   hasMore?: boolean
@@ -53,7 +50,6 @@ function setup({
   render(
     <QueryClientProvider client={queryClient}>
       <FlatSessionGroups
-        groupBy={groupBy}
         workspaceName={(path) => (path === '/home/user' ? 'Chat' : path.split('/').pop() ?? path)}
         draftWorkspace={draftWorkspace}
         {...handlers}
@@ -80,8 +76,7 @@ describe('FlatSessionGroups', () => {
     const waiting = session('s-wait', 'Migrate auth tokens', '/repo/openagentd', HOUR, { needs_input: true })
     const running = session('s-run', 'Sidebar redesign', '/repo/openagentd', 2 * HOUR, { running: true })
     setup({
-      groupBy: 'status',
-      all: [waiting, running, session('s-idle', 'Weekly notes', '/home/user', 3 * HOUR)],
+            all: [waiting, running, session('s-idle', 'Weekly notes', '/home/user', 3 * HOUR)],
       active: [waiting, running],
     })
 
@@ -94,36 +89,12 @@ describe('FlatSessionGroups', () => {
     expect(recent.textContent).toContain('Chat')
   })
 
-  it('groups by date and hides empty groups', () => {
-    setup({
-      groupBy: 'date',
-      all: [
-        session('s-today', 'Today work', '/repo/web', 0),
-        session('s-old', 'Old work', '/repo/web', 90 * DAY),
-      ],
-    })
-
-    expect(groupLabels()).toEqual(['Today', 'Older'])
-    expect(within(screen.getByRole('region', { name: 'Older' })).getByText('Old work')).toBeTruthy()
-  })
-
-  it('lists everything without headers when not grouped', () => {
-    setup({
-      groupBy: 'none',
-      all: [session('s-1', 'First', '/repo/web', 0), session('s-2', 'Second', '/repo/api', DAY)],
-    })
-
-    expect(groupLabels()).toEqual([])
-    expect(screen.getByText('First')).toBeTruthy()
-    expect(screen.getByText('Second')).toBeTruthy()
-  })
-
-  it('folds a group and remembers it per view', () => {
-    setup({ groupBy: 'date', all: [session('s-today', 'Today work', '/repo/web', 0)] })
+  it('folds a group and remembers it', () => {
+    setup({ all: [session('s-today', 'Today work', '/repo/web', 0)] })
 
     const timers = useFakeTimers()
     try {
-      fireEvent.click(screen.getByRole('button', { name: /Today/, expanded: true }))
+      fireEvent.click(screen.getByRole('button', { name: /Recent/, expanded: true }))
       // Out of reach at once; gone once the fold has finished closing.
       expect(screen.getByText('Today work').closest('[inert]')).not.toBeNull()
       act(() => timers.tick(300))
@@ -131,13 +102,12 @@ describe('FlatSessionGroups', () => {
     } finally {
       timers.restore()
     }
-    expect(useSidebarViewStore.getState().collapsedGroups).toContain('date:today')
+    expect(useSidebarViewStore.getState().collapsedGroups).toContain('status:recent')
   })
 
   it('shows the open draft on top and one Show more row at the bottom', () => {
     setup({
-      groupBy: 'none',
-      all: [session('s-1', 'First', '/repo/web', 0)],
+            all: [session('s-1', 'First', '/repo/web', 0)],
       hasMore: true,
       draftWorkspace: '/repo/web',
     })
@@ -154,15 +124,15 @@ describe('FlatSessionGroups', () => {
   })
 
   it('says how many sessions Show more adds, at most one page', () => {
-    setup({ groupBy: 'none', all: [session('s-1', 'First', '/repo/web', 0)], hasMore: true, remaining: 7 })
+    setup({ all: [session('s-1', 'First', '/repo/web', 0)], hasMore: true, remaining: 7 })
     expect(screen.getByRole('button', { name: 'Show 7 more' })).toBeTruthy()
     cleanup()
-    setup({ groupBy: 'none', all: [session('s-1', 'First', '/repo/web', 0)], hasMore: true, remaining: 140 })
+    setup({ all: [session('s-1', 'First', '/repo/web', 0)], hasMore: true, remaining: 140 })
     expect(screen.getByRole('button', { name: 'Show 20 more' })).toBeTruthy()
   })
 
   it('says so when there are no sessions', () => {
-    setup({ groupBy: 'status', all: [] })
+    setup({ all: [] })
     // An empty state at row scale: sentence case, no trailing period.
     expect(screen.getByText('No sessions yet').closest('[data-empty-state="compact"]')).toBeTruthy()
     expect(screen.queryByText('No sessions yet.')).toBeNull()
@@ -181,7 +151,7 @@ describe('FlatSessionGroups', () => {
       return () => { failing = false }
     }
 
-    function renderUnloaded(groupBy: Exclude<SidebarGroupBy, 'project'>, active: SessionResponse[] = []) {
+    function renderUnloaded(active: SessionResponse[] = []) {
       const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
       queryClient.setQueryData(queryKeys.session.sessions.active(), {
         pages: [{ data: active, has_more: false, next_cursor: null }],
@@ -190,14 +160,14 @@ describe('FlatSessionGroups', () => {
       queryClient.setQueryDefaults(queryKeys.session.sessions.active(), { staleTime: Infinity })
       render(
         <QueryClientProvider client={queryClient}>
-          <FlatSessionGroups groupBy={groupBy} workspaceName={(path) => path.split('/').pop() ?? path} {...handlers} />
+          <FlatSessionGroups workspaceName={(path) => path.split('/').pop() ?? path} {...handlers} />
         </QueryClientProvider>,
       )
     }
 
     it('says so with Retry instead of "No sessions yet", and lists them once it loads', async () => {
       const recover = failingBackend([session('s-1', 'First', '/repo/web', 0)])
-      renderUnloaded('none')
+      renderUnloaded()
 
       expect((await screen.findByRole('alert')).textContent).toContain("Couldn't load sessions.")
       expect(screen.queryByText('No sessions yet')).toBeNull()
@@ -211,7 +181,7 @@ describe('FlatSessionGroups', () => {
     it('still says so under the sessions that are running', async () => {
       failingBackend([])
       const running = session('s-run', 'Sidebar redesign', '/repo/openagentd', HOUR, { running: true })
-      renderUnloaded('status', [running])
+      renderUnloaded([running])
 
       const alert = await screen.findByRole('alert')
       expect(alert.textContent).toContain("Couldn't load sessions.")
@@ -225,8 +195,7 @@ describe('FlatSessionGroups', () => {
     const waiting = session('s-wait', 'Migrate auth tokens', '/repo/openagentd', HOUR, { needs_input: true })
     const running = session('s-run', 'Sidebar redesign', '/repo/openagentd', 2 * HOUR, { running: true })
     setup({
-      groupBy: 'status',
-      all: [waiting, running, session('s-idle', 'Weekly notes', '/home/user', 3 * HOUR)],
+            all: [waiting, running, session('s-idle', 'Weekly notes', '/home/user', 3 * HOUR)],
       active: [waiting, running],
     })
 
@@ -250,18 +219,10 @@ describe('FlatSessionGroups', () => {
   it('counts a group of sessions waiting on you in words, and the others by number', () => {
     const waiting = session('s-wait', 'Migrate auth tokens', '/repo/openagentd', HOUR, { needs_input: true })
     const running = session('s-run', 'Sidebar redesign', '/repo/openagentd', 2 * HOUR, { running: true })
-    setup({ groupBy: 'status', all: [waiting, running], active: [waiting, running] })
+    setup({ all: [waiting, running], active: [waiting, running] })
 
     expect(within(screen.getByRole('button', { name: /Needs you/ })).getByText('1 waiting')).toBeTruthy()
     expect(within(screen.getByRole('button', { name: /Running/ })).getByText('1')).toBeTruthy()
-  })
-
-  it('keeps the heading sentence case for date groups too', () => {
-    setup({ groupBy: 'date', all: [session('s-today', 'Today work', '/repo/web', 0)] })
-
-    const button = screen.getByRole('button', { name: /Today/, expanded: true })
-    expect(button.textContent).toBe('Today1')
-    expect(button.querySelector('.label-caps')).toBeNull()
   })
 
   describe('sessions another workspace started, and delegated sessions', () => {
@@ -273,23 +234,15 @@ describe('FlatSessionGroups', () => {
     const ownRows = (root: ParentNode = document) =>
       Array.from(root.querySelectorAll('[data-session-row]')).map((row) => row.querySelector('[data-sidebar-session]')?.getAttribute('title')?.split(' · ')[0])
 
-    for (const groupBy of ['date', 'none'] as const) {
-      it(`list as rows of their own, newest first, beside their sender (${groupBy})`, () => {
-        setup({ groupBy, all: [delegate, web, infra, app] })
-        expect(ownRows()).toEqual(['agent#1', 'Orders page', 'Orders table', 'Orders API'])
-        expect(document.querySelector('[data-linked-toggle], [data-count-chip]')).toBeNull()
-      })
-    }
-
     it('group by status like any other: a question under Needs you, work under Running', () => {
-      setup({ groupBy: 'status', all: [delegate, web, infra, app], active: [delegate, web, infra, app] })
+      setup({ all: [delegate, web, infra, app], active: [delegate, web, infra, app] })
       expect(groupLabels()).toEqual(['Needs you', 'Running'])
       expect(ownRows(screen.getByRole('region', { name: 'Needs you' }))).toEqual(['Orders page'])
       expect(ownRows(screen.getByRole('region', { name: 'Running' }))).toEqual(['agent#1', 'Orders table', 'Orders API'])
     })
 
     it('mark the sender on a row whose sender is not listed too', () => {
-      setup({ groupBy: 'none', all: [infra] })
+      setup({ all: [infra] })
       expect(ownRows()).toEqual(['Orders table'])
       expect(document.querySelector('[data-sent-from="s-app"]')?.textContent).toBe('app')
     })

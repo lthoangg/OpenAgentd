@@ -2,8 +2,9 @@
  * useSidebarViewStore — the sidebar's View options, persisted per device.
  *
  * ``groupBy`` picks the shape of the session list: the workspace tree
- * (``project``) or one flat list across workspaces grouped by status, by
- * date, or not at all. Sessions are always in recent-activity order.
+ * (``project``) or one flat list across workspaces grouped by status. A
+ * value stored by a build that had more views (``date``, ``none``) reads as
+ * the workspace tree. Sessions are always in recent-activity order.
  * ``groupFilter`` narrows the Project view to one workspace group's
  * repositories (Chat always stays).
  */
@@ -12,13 +13,11 @@ import { createJSONStorage, persist } from 'zustand/middleware'
 
 export const SIDEBAR_VIEW_STORAGE_KEY = 'oa.sidebarView.v1'
 
-export type SidebarGroupBy = 'project' | 'status' | 'date' | 'none'
+export type SidebarGroupBy = 'project' | 'status'
 
 export const SIDEBAR_GROUP_BY: readonly { value: SidebarGroupBy; label: string }[] = [
   { value: 'project', label: 'Workspace' },
   { value: 'status', label: 'Status' },
-  { value: 'date', label: 'Date' },
-  { value: 'none', label: 'None' },
 ]
 
 interface SidebarViewPrefs {

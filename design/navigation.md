@@ -19,9 +19,13 @@ Every section uses one header (`Sidebar/SidebarHeading.tsx`): the name in
 sentence case, `text-xs` semibold muted, a count, and a chevron that is
 always visible when the section folds. Needs you counts in a warning chip
 with words ("2 waiting"), so colour is never the only signal. Sections are
-separated by their headers, not by rules. The Workspaces header holds the
-icon buttons (`IconButton`): Search sessions and **View options** (which holds
-Collapse all and Open workspace…). The workspace tree shows placeholder rows
+separated by their headers, not by rules. The session list's header leads
+with the **Workspace / Status** switch (a small segmented control, the
+view's name kept as the heading for screen readers) and holds the icon
+buttons (`IconButton`): Search sessions and **View options** (which holds
+the workspace group, Show details, Collapse all, Open workspace… and Reset).
+Workspace is the tree; Status is one list grouped Needs you · Running ·
+Recent. The workspace tree shows placeholder rows
 while it first loads and the one load error (`LoadError`, "Couldn't load
 workspaces." and Retry) when it fails; "No workspaces yet" means the tree
 loaded empty.
@@ -94,9 +98,9 @@ Files, which the arrow keys walk as one list. ⌘P opens it on Files
 widens it to every group, and a leading ">" keeps to commands. A page that is
 still loading shows a Loading… row, never "Nothing here yet". The field is
 16px on phones, so iOS does not zoom on focus.
-View options is a context menu of `menuitemradio` groups (Group by, and Workspace group in the Workspace view)
+View options is a context menu: a `menuitemradio` group (Workspace group, in the Workspace view)
 and a `menuitemcheckbox` (Show details); it stays open while choices apply.
-Rows in flat views and Pinned name their workspace in mono 11px subtle text,
+Rows in the Status view and Pinned name their workspace in mono 11px subtle text,
 which gives way first when the row is narrow.
 
 ## Sidebar row actions

@@ -17,9 +17,15 @@ export function SidebarHeading({
   onToggle,
   controls,
   actions,
+  lead,
   className = '',
 }: {
   label: string
+  /**
+   * Shown in place of the name (the Workspace / Status switch); the name
+   * stays the heading for screen readers.
+   */
+  lead?: ReactNode
   count?: number
   /** Words for the count, e.g. "2 waiting"; the number alone otherwise. */
   countLabel?: string
@@ -60,6 +66,11 @@ export function SidebarHeading({
             className={`shrink-0 text-(--color-text-muted) transition-transform duration-(--motion-fast) ${collapsed ? '' : 'rotate-90'}`}
           />
         </button>
+      ) : lead ? (
+        <div className="flex min-w-0 flex-1 items-center pl-1.5">
+          <h2 className="sr-only">{label}</h2>
+          {lead}
+        </div>
       ) : (
         <h2 className="flex min-w-0 flex-1 items-center gap-1.5 pl-3 text-xs font-semibold text-(--color-text-muted)">{title}</h2>
       )}

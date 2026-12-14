@@ -2,22 +2,24 @@ import { useState, type Ref } from 'react'
 import { ListFilter, Search } from 'lucide-react'
 import { IconButton } from '@/components/ui/icon-button'
 import type { WorkspaceGroup } from '@/api/types'
-import type { SidebarGroupBy } from '@/stores/useSidebarViewStore'
+import { SIDEBAR_GROUP_BY, useSidebarViewStore, type SidebarGroupBy } from '@/stores/useSidebarViewStore'
+import { SegmentedControl } from '@/components/ui/segmented-control'
 import { usePlatform } from '@/hooks/use-platform'
 import { APP_SHORTCUTS, shortcutLabel } from '@/lib/app-shortcuts'
 import { SidebarViewMenu } from './SidebarViewMenu'
 import { SidebarHeading } from './SidebarHeading'
 
 /**
- * The sessions section header: its name with Search and View options.
+ * The sessions section header: the Workspace / Status switch (the view of
+ * the list under it) with Search and View options.
  * Collapse all and Open workspace… live in View options. New sessions start
  * from New session at the top of the sidebar, a workspace's "+", ⌘N or the
  * command palette. It sticks to the top of the sidebar's one scroller, so its
  * actions stay reachable however long the list is.
  *
  * On the phone's Sessions screen (``page``) the search field above the list
- * is the one way in, so the header keeps only View options, and it sticks on
- * the page's own tone.
+ * is the one way in, so the header keeps the switch and View options, and it
+ * sticks on the page's own tone.
  */
 export function SidebarSectionHeader({
   groupBy,
@@ -53,6 +55,7 @@ export function SidebarSectionHeader({
 }) {
   const [viewMenuAt, setViewMenuAt] = useState<{ x: number; y: number } | null>(null)
   const project = groupBy === 'project'
+  const setGroupBy = useSidebarViewStore((s) => s.setGroupBy)
   const { os } = usePlatform()
 
   if (page && empty) return null
@@ -60,6 +63,15 @@ export function SidebarSectionHeader({
     <div data-list-header="" className={`sticky top-0 z-10 shrink-0 bg-(--bg-page) ${hold ? 'invisible' : ''}`}>
       <SidebarHeading
         label={project ? 'Workspaces' : 'Sessions'}
+        lead={(
+          <SegmentedControl
+            label="Group sessions by"
+            size={page ? 'default' : 'sm'}
+            value={groupBy}
+            onChange={setGroupBy}
+            options={SIDEBAR_GROUP_BY.map((option) => ({ value: option.value, label: option.label }))}
+          />
+        )}
         actions={(
           <>
           {!page && (searchOpen || !searchInHeader) && (

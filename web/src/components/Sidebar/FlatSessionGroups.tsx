@@ -4,8 +4,8 @@ import type { SessionResponse } from '@/api/types'
 import { useFlipReorder } from '@/hooks/useFlipReorder'
 import { useActiveSessionsQuery, useAllSessionsQuery } from '@/queries/useSessionsQuery'
 import { SESSION_PAGE_SIZE, nextPageCount } from '@/lib/session-pages'
-import { useSidebarViewStore, type SidebarGroupBy } from '@/stores/useSidebarViewStore'
-import { groupSessionsByDate, groupSessionsByStatus, type SessionGroup } from './helpers'
+import { useSidebarViewStore } from '@/stores/useSidebarViewStore'
+import { groupSessionsByStatus, type SessionGroup } from './helpers'
 import { SessionGroupHeader } from './SessionGroupHeader'
 import { LoadError } from '@/components/ui/load-error'
 import { Collapsible } from '@/components/ui/collapsible'
@@ -23,15 +23,14 @@ function uniqueById(sessions: readonly SessionResponse[]): SessionResponse[] {
 }
 
 /**
- * The sidebar's flat views: every session across workspaces in one list,
- * grouped by status (Needs you · Running · Recent), by date, or not at all.
+ * The sidebar's Status view: every session across workspaces in one list,
+ * grouped by status (Needs you · Running · Recent).
  * Rows name their workspace. One Show more row at the bottom pages the
  * shared list, so the sidebar keeps its single scroller. Agent sessions fold
  * under their lead; one that runs or waits on the user is also a row of
  * the status groups.
  */
 export function FlatSessionGroups({
-  groupBy,
   currentSessionId,
   workspaceName,
   draftWorkspace = null,
@@ -40,7 +39,6 @@ export function FlatSessionGroups({
   mobileLongPressActions = false,
   ...handlers
 }: SessionHandlers & {
-  groupBy: Exclude<SidebarGroupBy, 'project'>
   currentSessionId?: string
   workspaceName: (path: string) => string
   /** The workspace of the open new-session draft, shown on top. */
@@ -68,11 +66,7 @@ export function FlatSessionGroups({
     () => (active.data?.pages.flatMap((page) => page.data) ?? []).filter((s) => Boolean(s.workspace)),
     [active.data],
   )
-  const groups: SessionGroup[] = useMemo(() => {
-    if (groupBy === 'status') return groupSessionsByStatus(sessions, activeSessions)
-    if (groupBy === 'date') return groupSessionsByDate(sessions)
-    return sessions.length > 0 ? [{ id: 'all', label: 'All', sessions }] : []
-  }, [groupBy, sessions, activeSessions])
+  const groups: SessionGroup[] = useMemo(() => groupSessionsByStatus(sessions, activeSessions), [sessions, activeSessions])
 
   const renderRow = (session: SessionResponse) => (
     <Fragment key={session.id}>
@@ -102,12 +96,11 @@ export function FlatSessionGroups({
         // The icon sits in the status-mark slot, so the words line up with the titles.
         <EmptyState compact icon={MessageCircle} title="No sessions yet" className="px-1.5 py-1" />
       )}
-      {groupBy === 'none'
-        ? groups[0] && <div className="space-y-px">{groups[0].sessions.map(renderRow)}</div>
-        : groups.map((group) => {
-          const key = `${groupBy}:${group.id}`
+      {groups.map((group) => {
+          // The ``status:`` prefix keeps folds stored by earlier builds.
+          const key = `status:${group.id}`
           const collapsed = collapsedGroups.includes(key)
-          const listId = `sidebar-group-${groupBy}-${group.id}`
+          const listId = `sidebar-group-status-${group.id}`
           return (
             <section key={group.id} aria-label={group.label}>
               <div className="-mx-1.5">

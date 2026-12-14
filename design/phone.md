@@ -79,6 +79,8 @@ Back at a time.
   Computers too), then Needs you, Running, Pinned and the workspaces
   (Running is the phone page's own section; the desktop sidebar keeps only
   Needs you), and at the end **On <computer>**: Automations and Usage.
+  The Workspaces header leads with the **Workspace / Status** switch (the
+  segmented control at the phone's control step) and keeps View options.
   Each workspace is a group, not a fold: its name as a small heading (a tap
   or a hold opens its action sheet: New session there, worktrees, Hide), the
   worktree chip beside it, and its three latest sessions in a card, then

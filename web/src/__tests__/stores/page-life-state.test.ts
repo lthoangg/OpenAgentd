@@ -12,9 +12,11 @@ describe("page lifecycle machine", () => {
       ["live", "leave"],
       ["live", "restore"],
       ["live", "shown"],
+      ["live", "stay"],
       ["leaving", "leave"],
       ["leaving", "restore"],
       ["leaving", "shown"],
+      ["leaving", "stay"],
     ])
   })
 
@@ -24,6 +26,12 @@ describe("page lifecycle machine", () => {
     expect(pageLifeMachine.transition(leaving, { type: "leave" })).toBe(leaving)
     expect(pageLifeMachine.transition(leaving, { type: "restore" })).toEqual(PAGE_LIVE)
     expect(pageLifeMachine.transition(leaving, { type: "shown" })).toEqual(PAGE_LIVE)
+  })
+
+  it("is live again when a reload the person cancelled stays", () => {
+    const leaving = pageLifeMachine.transition(PAGE_LIVE, { type: "leave" })
+    expect(pageLifeMachine.transition(leaving, { type: "stay" })).toEqual(PAGE_LIVE)
+    expect(pageLifeMachine.transition(PAGE_LIVE, { type: "stay" })).toBe(PAGE_LIVE)
   })
 
   it("stays live when a live page is shown or restored", () => {

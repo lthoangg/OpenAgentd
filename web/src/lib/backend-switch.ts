@@ -9,7 +9,7 @@ import { apiBaseUrl, setApiBaseUrl } from '@/api/base-url'
 import { getStoredAccessKey, installDesktopAuth, primeStoredAccessKey, refreshStoredAccessKey, setStoredAccessKey } from '@/api/auth'
 import { queryClient } from '@/lib/query-client'
 import { startAppHere } from '@/lib/app-start'
-import { markPageUnloading } from '@/stores/page-life'
+import { markPageReloading } from '@/stores/page-life'
 import { forgetRouteForBackendSwitch } from '@/lib/route-restore'
 import { checkServerAuth, pingServer } from '@/lib/server-probe'
 import { queryKeys } from '@/queries/keys'
@@ -81,7 +81,7 @@ export function currentBackendOrigin(status: AppBackendStatus | null): string {
 /** Reload the window onto a new backend, forgetting the route of the old one. */
 export function reloadForBackendSwitch(): void {
   forgetRouteForBackendSwitch()
-  markPageUnloading()
+  markPageReloading()
   window.location.reload()
 }
 
@@ -91,7 +91,7 @@ export function reloadForBackendSwitch(): void {
  * so the route stays and the person is back where they were.
  */
 export function reloadOntoMovedBridge(): void {
-  markPageUnloading()
+  markPageReloading()
   window.location.reload()
 }
 

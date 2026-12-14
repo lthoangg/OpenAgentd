@@ -36,6 +36,9 @@ message:
 - a user message holding ``drive:read <JSON arguments>``: one ``read`` tool
   call with those arguments, e.g. ``{"path": "README.md"}`` (only when the
   request offers ``read``)
+- a user message holding ``drive:web <JSON arguments>``: one ``web`` tool
+  call with those arguments, e.g. ``{"query": "…"}`` or ``{"url": "…"}``
+  (only when the request offers ``web``)
 - a user message holding ``drive:patch <JSON arguments>``: one ``patch`` tool
   call with those arguments, e.g. ``{"patch_text": "*** Begin Patch\\n…"}``
   (only when the request offers ``patch``)
@@ -109,11 +112,11 @@ from typing import Any
 MODEL = "stub"
 RESPONSES_MODEL = "stub-responses"
 # A directive names the tool to call; the rest of its line is the tool's input.
-DIRECTIVE = re.compile(r"drive:(shell|script|preview|plan|read|patch|memory|team|mcp|ask_human)\s+(.+)")
+DIRECTIVE = re.compile(r"drive:(shell|script|preview|plan|read|patch|memory|team|mcp|ask_human|web)\s+(.+)")
 # A call of a tool the request does not offer: a removed one.
 RETIRED = re.compile(r"drive:retired\s+(\w+)\s+(\{.+)")
 # Directives whose input is the tool call's JSON arguments as written.
-JSON_DIRECTIVES = ("preview", "plan", "read", "patch", "memory", "team", "mcp", "ask_human")
+JSON_DIRECTIVES = ("preview", "plan", "read", "patch", "memory", "team", "mcp", "ask_human", "web")
 # A 1x1 PNG, what the OpenAI Images stand-in returns.
 PNG_1X1 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
 LIMIT = re.compile(r"drive:limit\s+(\d+)")

@@ -1,6 +1,6 @@
 # Web search
 
-Choose the sources the agent's `web_search` tries, in order: the free search,
+Choose the sources the agent's `web` tool tries for a search, in order: the free search,
 Exa or Firecrawl with your own key, and the built-in search of connected
 models (ChatGPT, Claude, Gemini, …). A failing source hands over to the next.
 
@@ -14,8 +14,11 @@ models (ChatGPT, Claude, Gemini, …). A failing source hands over to the next.
   Remove key. Saving a key adds the service above the free search.
 - "Search with your models": providers not connected yet, and connected ones
   without built-in search.
-- The `web_search` tool trying the order, with a one-line note naming what
+- The `web` tool trying the order, with a one-line note naming what
   failed and which source answered; a cooling source shows "Skipped for N min".
+- A `web` row in the chat: a query shows the hits as links, a url the fetched
+  page as text (or one "Fetch failed: …" line). A call by the old name
+  `web_search` still runs and shows.
 
 ## How to get to it (user POV)
 
@@ -34,8 +37,10 @@ models (ChatGPT, Claude, Gemini, …). A failing source hands over to the next.
   Test reports "✓ Works — N results in X s" or "✕ <reason>".
 - Exa is a stand-in the journey serves on `EXA_STUB_PORT` (8793);
   `drive.sh` sets the backend's `EXA_BASE_URL` to it.
-- The agent searches through `drive:script return await tools.web_search(…)`;
-  the tool result is read from `ctx.modelRequests()`.
+- The agent searches through `drive:script return await tools.web(…)`;
+  the tool result is read from `ctx.modelRequests()`. `drive:web {…}` makes
+  a `web` row of its own, and `drive:retired web_search {…}` a call by the
+  old name.
 - Model search uses `anthropic:stub`: the stub answers with text, so a Test
   passes with an answer and no sources.
 
@@ -45,3 +50,8 @@ models (ChatGPT, Claude, Gemini, …). A failing source hands over to the next.
   key first.
 - The fallback step runs the real free search (DuckDuckGo); the check is the
   note, not its results, so it passes offline too.
+- A row's result loads only once the row is opened (the backend keeps most
+  tool output on the server). Wait for "Loading result…" to go before
+  checking it; a step that only checks what is absent passes while it loads.
+  The url step fetches a page that does not exist, so it reads the 404 line
+  online and a "Fetch failed" line offline.

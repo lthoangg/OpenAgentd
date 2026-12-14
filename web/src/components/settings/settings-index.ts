@@ -51,6 +51,8 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   { section: 'account_devices', label: 'Sign in to Remote control', keywords: ['account', 'cloud', 'login', 'phone', 'remote', 'anywhere', 'optional', 'guest', 'connect your phone', 'pair', 'qr', 'scan', 'sign-in code'], anchor: 'Sign in' },
   { section: 'account_devices', label: 'Add a device', keywords: ['account', 'cloud', 'sign out', 'logout', 'remove this device', 'can add devices', 'devices', 'remote control'] },
   // Tools, skills, connectors, plugins, memory
+  { section: 'agents', label: 'New agent', keywords: ['create', 'add', 'agent profile', 'subagent', 'helper', 'persona'] },
+  { section: 'agents', label: 'Default model', keywords: ['model', 'thinking', 'thinking level', 'reasoning', 'effort', 'default agent', 'main agent', 'openagentd.md'], anchor: 'Agents' },
   { section: 'tools', label: 'Built-in tools', keywords: ['tools', 'read', 'shell', 'patch', 'preview', 'browser', 'capabilities'], anchor: 'Files' },
   { section: 'skills', label: 'Skill instructions', keywords: ['skill.md', 'instruction pack', 'new skill', 'create skill'], anchor: 'Skills' },
   { section: 'connectors', label: 'Connector tools', keywords: ['mcp server', 'model context protocol', 'stdio', 'http', 'oauth', 'restart', 'new server', 'new connector', 'tool'], anchor: 'Connectors' },

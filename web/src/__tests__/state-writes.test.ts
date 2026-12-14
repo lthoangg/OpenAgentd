@@ -51,13 +51,15 @@ interface MachineEntry {
    * ``initial``: only that expression is allowed, in any file.
    */
   initialValues?: string[]
-  /** The component that holds it with ``useReducer`` (``heldIn`` above). */
-  heldIn?: ReducerHost
+  /** The component that holds it with ``useReducer`` (``heldIn`` above); a list when several do. */
+  heldIn?: ReducerHost | ReducerHost[]
 }
 
 interface ReducerHost {
   /** The file of the component or hook that calls ``useReducer``. */
   file: string
+  /** The machine's fields this one holds, when several components hold it; else all. */
+  fields?: string[]
   /** Every other ``useState`` in that component, by name, with why it is not part of the machine. */
   siblings: Record<string, string>
 }
@@ -619,9 +621,25 @@ export const MACHINES: Record<string, MachineEntry> = {
   'memory dialog': {
     file: 'components/settings/pages/memory-dialog-state.ts',
     // A ref, so a second press in one frame finds the request running; ``dialog`` mirrors it.
-    fields: ['memoryDialog.current'],
+    // Settings → Agents holds the same machine as ``agentDialog``.
+    fields: ['memoryDialog.current', 'agentDialog.current'],
     initial: [],
-    heldIn: SETTINGS_MEMORY_HOST,
+    heldIn: [
+      { ...SETTINGS_MEMORY_HOST, fields: ['memoryDialog.current'] },
+      {
+        file: 'components/settings/pages/settings.agents.tsx',
+        fields: ['agentDialog.current'],
+        siblings: {
+          chosenKey: 'the file chosen in the list: a target',
+          edit: 'what was typed into the open file, until the loaded file holds it: form input',
+          dialog: 'the mirror of agentDialog.current for drawing, set only by move',
+          newName: "the New agent dialog's name: form input",
+          newPlace: "the New agent dialog's Global or This workspace: form input",
+          phoneEditing: "whether a phone's full-screen editor is up: a toggle",
+          deleteTarget: 'the file Delete agent… asked about, as it was then: a target',
+        },
+      },
+    ],
   },
   'memory lint': {
     file: 'components/settings/pages/memory-lint-state.ts',
@@ -895,6 +913,11 @@ function siblingStates(text: string, field: string): string[] | null {
 const IN_FLIGHT = /(?:loading|busy|pending|saving|scanning|submitting|sending|fetching|inflight)$/i
 
 /** What a reducer host breaks: an unlisted sibling, a listed one that is gone, or an in-flight one. */
+/** The components that hold `m`: none, one, or several. */
+function hostsOf(m: MachineEntry): ReducerHost[] {
+  return m.heldIn === undefined ? [] : Array.isArray(m.heldIn) ? m.heldIn : [m.heldIn]
+}
+
 function hostProblems(text: string, field: string, siblings: Record<string, string>): string[] {
   const found = siblingStates(text, field)
   if (!found) return [`no \`useReducer\` or \`useRef\` holding \`${field}\``]
@@ -973,7 +996,7 @@ describe('state machines', () => {
         for (const { rel, text } of FILES) if (ref.test(text)) held.push(`${rel}: ${field}`)
       }
     }
-    const named = Object.values(MACHINES).flatMap((m) => (m.heldIn ? m.fields.map((field) => `${m.heldIn!.file}: ${field}`) : []))
+    const named = Object.values(MACHINES).flatMap((m) => hostsOf(m).flatMap((host) => (host.fields ?? m.fields).map((field) => `${host.file}: ${field}`)))
     expect(held.sort()).toEqual(named.sort())
   })
 
@@ -986,12 +1009,12 @@ describe('state machines', () => {
   })
 
   for (const [name, machine] of Object.entries(MACHINES)) {
-    if (!machine.heldIn) continue
-    const host = machine.heldIn
-    it(`${name}: every other useState in ${host.file} is listed, and none is in flight`, () => {
-      const text = FILES.find(({ rel }) => rel === host.file)?.text ?? ''
-      expect(machine.fields.flatMap((field) => hostProblems(text, field, host.siblings))).toEqual([])
-    })
+    for (const host of hostsOf(machine)) {
+      it(`${name}: every other useState in ${host.file} is listed, and none is in flight`, () => {
+        const text = FILES.find(({ rel }) => rel === host.file)?.text ?? ''
+        expect((host.fields ?? machine.fields).flatMap((field) => hostProblems(text, field, host.siblings))).toEqual([])
+      })
+    }
   }
 
   it('a reducer host fails on a useState beside the machine that is not listed, or is in flight', () => {

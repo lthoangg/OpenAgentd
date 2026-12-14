@@ -185,4 +185,10 @@ export const queryKeys = {
     file: (path: string) => ['memory', 'file', path] as const,
     lint: () => ['memory', 'lint'] as const,
   },
+  agentProfiles: {
+    all: () => ['agent-profiles'] as const,
+    list: (workspace?: string | null) => ['agent-profiles', 'list', workspace ?? ''] as const,
+    file: (ref: { place: string; file: string; workspace?: string | null; plugin?: string | null } | null) =>
+      ['agent-profiles', 'file', ref?.place ?? '', ref?.workspace ?? '', ref?.plugin ?? '', ref?.file ?? ''] as const,
+  },
 }

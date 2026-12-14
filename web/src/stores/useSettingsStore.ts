@@ -29,6 +29,7 @@ export const SETTINGS_SECTION_IDS = [
   'about',
   // Agent: Model providers, then what the agent uses and remembers.
   'models',
+  'agents',
   'tools',
   'web_search',
   'permissions',
@@ -67,7 +68,6 @@ export const MOVED_SECTIONS: Readonly<Record<string, SettingsSection>> = {
   general: 'appearance',
   extensions: 'skills',
   agent: 'models',
-  agents: 'models',
   blocked_files: 'tools',
 }
 

@@ -127,7 +127,7 @@ export function invalidateGlobalEventQueries(queryClient: QueryClient): void {
  * and `['settings']` covers providers and every settings page.
  */
 const CONFIG_RESOURCE_KEYS: Record<string, readonly (readonly unknown[])[]> = {
-  agents: [queryKeys.agents()],
+  agents: [queryKeys.agents(), queryKeys.agentProfiles.all()],
   skills: [queryKeys.skillFiles.all()],
   commands: [['commands']],
   snippets: [['snippets']],

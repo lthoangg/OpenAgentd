@@ -63,6 +63,7 @@ import { SkillEditorPage } from '@/components/settings/pages/settings.skills.$na
 import { NewConnectorPage } from '@/components/settings/pages/settings.connectors.new'
 import { ConnectorDetailPage } from '@/components/settings/pages/settings.connectors.$name'
 import { MemorySettingsPage } from '@/components/settings/pages/settings.memory'
+import { AgentsSettingsPage } from '@/components/settings/pages/settings.agents'
 import { ModelsSettingsPage } from '@/components/settings/pages/settings.models'
 import { WebSearchSettingsPage } from '@/components/settings/pages/settings.web_search'
 import { PermissionsSettingsPage } from '@/components/settings/pages/settings.permissions'
@@ -311,6 +312,7 @@ function SectionContent({
         <ConnectorDetailPage name={selectedName} onBack={() => setSection('connectors')} />
       ) : null
     case 'memory':       return <MemorySettingsPage />
+    case 'agents':       return <AgentsSettingsPage />
     case 'plugins':      return <PluginsSettingsPage />
     case 'models':        return <ModelsSettingsPage />
     case 'web_search': return <WebSearchSettingsPage />

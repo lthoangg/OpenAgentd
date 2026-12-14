@@ -78,8 +78,6 @@ export const overlayMachine = defineMachine<Overlay, OverlayEvent>('overlay', {
   shortcutsHelp: EVERY,
 })
 
-export const overlayOpen = (s: Overlay, kind: OverlayKind): boolean => s.kind === kind
-
 /** A store that holds the overlay (``useUIStore``). */
 export interface HoldsOverlay {
   uiOverlay: Overlay

@@ -6,15 +6,26 @@ import {
   initTool,
   addTool,
   completeTool,
-  appendToolOutput,
+  appendToolOutputInto,
   LIVE_OUTPUT_MAX_LINES,
   startCompaction,
-  appendCompactionContent,
+  appendCompactionContentInto,
   endCompaction,
   countBlocksAfter,
   liveBlockTail,
 } from "@/utils/blocks";
 import type { ContentBlock } from "@/api/types";
+
+// The stream writes in place (``…Into``); these copies give each case a
+// fresh array and keep the original when nothing matched.
+function appendToolOutput(blocks: ContentBlock[], name: string, toolCallId: string | undefined, text: string): ContentBlock[] {
+  const next = [...blocks];
+  return appendToolOutputInto(next, name, toolCallId, text) ? next : blocks;
+}
+function appendCompactionContent(blocks: ContentBlock[], text: string): ContentBlock[] {
+  const next = [...blocks];
+  return appendCompactionContentInto(next, text) ? next : blocks;
+}
 
 describe("countBlocksAfter", () => {
   const block = (id: string, content = id, type: ContentBlock["type"] = "text"): ContentBlock => ({ id, type, content });

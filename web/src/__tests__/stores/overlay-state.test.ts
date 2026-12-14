@@ -2,7 +2,6 @@ import { describe, expect, it } from 'bun:test'
 import {
   NO_OVERLAY,
   overlayMachine as machine,
-  overlayOpen,
   palettePageOf,
   quickOpenQueryOf,
   runPickerFocusOf,
@@ -84,8 +83,6 @@ describe('overlay', () => {
   })
 
   it('reads each surface and its data from the one state', () => {
-    expect(overlayOpen(STATES[1], 'scheduler')).toBe(true)
-    expect(overlayOpen(STATES[1], 'palette')).toBe(false)
     expect(runPickerFocusOf(STATES[2])).toBe('thinking')
     expect(runPickerFocusOf(NO_OVERLAY)).toBe('model')
     expect(plusMenuSectionOf(STATES[3])).toBe('mcp')

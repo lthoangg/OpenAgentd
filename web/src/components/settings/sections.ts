@@ -114,11 +114,6 @@ export function sectionDef(section: SettingsSection): SettingsSectionDef | undef
   return BY_ID.get(parentSection(section))
 }
 
-/** Whether a section is one of the pages in the sidebar. */
-export function isTopLevel(section: SettingsSection): section is TopLevelSection {
-  return BY_ID.has(section as TopLevelSection)
-}
-
 /** Which sidebar row a section belongs to: an editor's list, else itself. */
 export function parentSection(section: SettingsSection): TopLevelSection {
   return listOfEditor(section) as TopLevelSection

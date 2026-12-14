@@ -1,13 +1,11 @@
-import { beforeEach, describe, expect, it } from 'bun:test'
+import { describe, expect, it } from 'bun:test'
 import type { ProviderInfo, ProviderUsageResponse, StoredCredential } from '@/api/client'
 import {
   accountChoices,
   effectiveRun,
-  loadRecentModels,
   accountInUse,
   quotaSegments,
   shortWindowLabel,
-  rememberRecentModel,
   splitModelId,
   thinkingLevelLabel,
   thinkingLevelShortLabel,
@@ -31,15 +29,6 @@ describe('thinkingLevelLabel', () => {
     expect(thinkingLevelShortLabel('xhigh')).toBe('XHigh')
     expect(thinkingLevelShortLabel('high')).toBe('High')
     expect(thinkingLevelShortLabel('very-deep')).toBe('Very Deep')
-  })
-})
-
-describe('recent models', () => {
-  beforeEach(() => window.localStorage.clear())
-
-  it('keeps the five most recent, newest first, without repeats', () => {
-    for (const id of ['a:1', 'a:2', 'a:3', 'a:4', 'a:5', 'a:6', 'a:3']) rememberRecentModel(id)
-    expect(loadRecentModels()).toEqual(['a:3', 'a:6', 'a:5', 'a:4', 'a:2'])
   })
 })
 

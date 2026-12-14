@@ -127,4 +127,3 @@ function Button({ className, variant = 'secondary', size = 'default', pending = 
 
 export { Button, buttonVariants }
 export type { ButtonProps }
-export type ButtonVariant = keyof typeof VARIANT

@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
-import { DISPLAY_PREFS_STORAGE_KEY, TEXT_SIZES, applyTextSize, textSizeScale, useDisplayPrefsStore } from '@/stores/useDisplayPrefsStore'
+import { DISPLAY_PREFS_STORAGE_KEY, TEXT_SIZES, applyTextSize, useDisplayPrefsStore } from '@/stores/useDisplayPrefsStore'
 
 const css = readFileSync(fileURLToPath(new URL('../../index.css', import.meta.url)), 'utf8')
 
@@ -22,12 +22,6 @@ describe('text size', () => {
   it('offers Compact, Default and Large, defaulting to Default', () => {
     expect(TEXT_SIZES.map((s) => s.label)).toEqual(['Compact', 'Default', 'Large'])
     expect(useDisplayPrefsStore.getState().textSize).toBe('default')
-  })
-
-  it('makes Default 13px UI text and Large 14px, with Compact at the old 12px', () => {
-    expect(12 * textSizeScale('compact')).toBeCloseTo(12)
-    expect(12 * textSizeScale('default')).toBeCloseTo(13)
-    expect(12 * textSizeScale('large')).toBeCloseTo(14)
   })
 
   it('remembers a pick and applies it to the document', () => {

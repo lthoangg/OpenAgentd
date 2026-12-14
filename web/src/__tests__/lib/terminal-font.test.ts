@@ -5,7 +5,6 @@ import { describe, expect, it } from 'bun:test'
 import {
   BUNDLED_ICONS_FAMILY,
   TERMINAL_FONT_FAMILY,
-  TERMINAL_FONT_SIZE,
   terminalFontSize,
 } from '@/lib/terminal-font'
 
@@ -24,7 +23,7 @@ describe('TERMINAL_FONT_FAMILY', () => {
   })
 
   it('is 13 px at the default Text size', () => {
-    expect(TERMINAL_FONT_SIZE).toBe(13)
+    expect(terminalFontSize('default')).toBe(13)
   })
 
   it('follows Text size: Compact 12, Default 13, Large 14', () => {

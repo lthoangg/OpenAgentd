@@ -20,7 +20,9 @@ import {
 import type { DockTab } from '@/components/WorkspacePanel/dock-tabs'
 import { useFakeTimers } from '../fake-timers'
 import { closedReasonOf, shellErrorOf } from '@/stores/terminal-state'
-import { TERMINAL_FONT_FAMILY, TERMINAL_FONT_SIZE } from '@/lib/terminal-font'
+import { TERMINAL_FONT_FAMILY, terminalFontSize } from '@/lib/terminal-font'
+
+const TERMINAL_FONT_SIZE = terminalFontSize('default')
 
 // ── Module mocks (must precede store import) ────────────────────────────────
 

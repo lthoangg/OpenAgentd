@@ -273,28 +273,3 @@ export function usageLimitReached(usage: ProviderUsageResponse | undefined, now 
   const resets = reached.map((r) => r.resets_at)
   return { reason: windows.length > 0 ? 'quota' : 'spend_limit', resetsAt: resets.every(finite) ? Math.max(...resets) : null }
 }
-// ── Recent models ───────────────────────────────────────────────────────────
-
-const RECENT_KEY = 'oa.recentModels.v1'
-const RECENT_MAX = 5
-
-export function loadRecentModels(): string[] {
-  try {
-    const raw = window.localStorage.getItem(RECENT_KEY)
-    const parsed: unknown = raw ? JSON.parse(raw) : []
-    return Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === 'string').slice(0, RECENT_MAX) : []
-  } catch {
-    return []
-  }
-}
-
-/** Move `id` to the front of the recent list (most recent first, five kept). */
-export function rememberRecentModel(id: string): string[] {
-  const next = [id, ...loadRecentModels().filter((m) => m !== id)].slice(0, RECENT_MAX)
-  try {
-    window.localStorage.setItem(RECENT_KEY, JSON.stringify(next))
-  } catch {
-    // A full or blocked storage only loses the shortcut list.
-  }
-  return next
-}

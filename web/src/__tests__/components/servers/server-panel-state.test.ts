@@ -5,7 +5,6 @@ import {
   panelRev,
   panelStatus,
   serverPanelMachine,
-  serverPanelStep,
   type ServerPanelEvent,
   type ServerPanelState,
 } from '@/components/servers/server-panel-state'
@@ -16,7 +15,7 @@ const status = (base_url: string) => ({ base_url, mode: 'external', sidecar_runn
 const A = status('http://a:4082')
 const B = status('http://b:4082')
 
-const run = (events: ServerPanelEvent[], from: ServerPanelState = PANEL_LOADING) => events.reduce(serverPanelStep, from)
+const run = (events: ServerPanelEvent[], from: ServerPanelState = PANEL_LOADING) => events.reduce(serverPanelMachine.transition, from)
 const ready = run([{ type: 'loaded', status: A, rev: 0 }])
 
 describe('server panel', () => {

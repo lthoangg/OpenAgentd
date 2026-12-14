@@ -69,13 +69,6 @@ export const PREVIEW_OPENS: readonly { value: PreviewOpen; label: string }[] = [
   { value: 'click', label: 'When I choose' },
 ]
 
-/** UI text px at each size over the 12px design size (mirrors index.css). */
-const TEXT_SIZE_UI_PX: Record<TextSize, number> = { compact: 12, default: 13, large: 14 }
-
-export function textSizeScale(size: TextSize): number {
-  return TEXT_SIZE_UI_PX[size] / 12
-}
-
 /** Put ``size`` on <html> as ``data-text-size`` (index.css maps it to a scale). */
 export function applyTextSize(size: TextSize, root: HTMLElement | null = typeof document === 'undefined' ? null : document.documentElement): void {
   if (!root) return

@@ -9,11 +9,6 @@ export function extractSleepPrefix(content: string): string | null {
   return null
 }
 
-/** Me check if content ends with a sleep sentinel */
-export function isSleepMessage(content: string): boolean {
-  return extractSleepPrefix(content) !== null
-}
-
 export function shortId(id: string): string {
   return id.slice(0, 8)
 }

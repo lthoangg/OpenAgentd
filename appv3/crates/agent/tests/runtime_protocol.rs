@@ -164,11 +164,13 @@ async fn global_and_workspace_agents_md_are_both_loaded() {
     assert_eq!(users.len(), 1, "the notes go out with the prompt as one user message: {users:?}");
     let first = users[0];
     let (workspace, instructions) = (at(first, "<workspace>"), at(first, "<project_instructions source=\"AGENTS.md\">\nWorkspace rule: run make verify.\n</project_instructions>"));
+    let files = at(first, "<workspace_files>\nFiles in the workspace at the start (ignored folders left out):\nAGENTS.md\n");
+    assert!(!prompt.contains("<workspace_files>"), "the workspace's files are not in the system prompt:\n{prompt}");
     let global = at(first, "<global_instructions>\nGlobal rule: write plain prose.\n</global_instructions>");
     assert!(!first.contains("Legacy config-dir rule."), "`~/.agents/AGENTS.md` wins over the config-dir file:\n{first}");
     let memory = at(first, "<openagentd_memory>");
     let date = at(first, "<current_date>");
-    assert!(workspace < instructions && instructions < global && global < memory && memory < date && first.ends_with("</current_date>\n\nhi"), "{first}");
+    assert!(workspace < instructions && instructions < files && files < global && global < memory && memory < date && first.ends_with("</current_date>\n\nhi"), "{first}");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

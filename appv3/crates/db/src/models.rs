@@ -20,6 +20,11 @@ pub const WORKSPACE_NOTE_KEY: &str = "workspace_note";
 /// note and kept by an undo like one.
 pub const PROJECT_INSTRUCTIONS_KEY: &str = "project_instructions";
 
+/// `extra` key of a `<workspace_files>` note (`agent::workspace_files`):
+/// the workspace whose files it lists. Saved with a
+/// `<project_instructions>` note and kept like one.
+pub const WORKSPACE_FILES_KEY: &str = "workspace_files";
+
 /// `extra` key of a `<openagentd_memory>` note (`agent::memory_note`):
 /// what the block holds (`appv3_memory::BlockStats`). Written once, kept by
 /// an undo and by compaction like a `<workspace>` note.
@@ -52,7 +57,8 @@ pub const AGENTS_NOTE_KEY: &str = "agents_note";
 /// deleted, and a change is told by a new note after it. An undo keeps
 /// them (`queries::queued::revert_tail`); compaction, the one sanctioned
 /// rewrite, keeps the newest of each (`agent::hooks::summarization`).
-pub const KEPT_NOTE_KEYS: [&str; 7] = [WORKSPACE_NOTE_KEY, PROJECT_INSTRUCTIONS_KEY, GLOBAL_INSTRUCTIONS_KEY, MEMORY_NOTE_KEY, DATE_NOTE_KEY, SKILLS_NOTE_KEY, AGENTS_NOTE_KEY];
+pub const KEPT_NOTE_KEYS: [&str; 8] =
+    [WORKSPACE_NOTE_KEY, PROJECT_INSTRUCTIONS_KEY, WORKSPACE_FILES_KEY, GLOBAL_INSTRUCTIONS_KEY, MEMORY_NOTE_KEY, DATE_NOTE_KEY, SKILLS_NOTE_KEY, AGENTS_NOTE_KEY];
 
 /// `session_messages.kind` values.
 pub mod kind {

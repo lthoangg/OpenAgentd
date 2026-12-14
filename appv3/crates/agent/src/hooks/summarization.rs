@@ -427,6 +427,7 @@ fn skill_tool_pairs(messages: &[ChatMessage], pool: &[usize]) -> HashSet<usize> 
 
 /// The newest note of each of [`appv3_db::KEPT_NOTE_KEYS`] in `pool`: the
 /// `<workspace>` and `<project_instructions>` notes (`crate::workspace_note`),
+/// `<workspace_files>` (`crate::workspace_files`),
 /// `<global_instructions>` (`crate::global_note`), `<openagentd_memory>`
 /// (`crate::memory_note`) and `<current_date>` (`crate::date_note`). The
 /// skills and agents notes are [`skills_list`]'s and [`agents_list`]'s.

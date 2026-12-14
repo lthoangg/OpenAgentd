@@ -14,9 +14,11 @@ pub fn is_date_note(row: &appv3_db::SessionMessage) -> bool {
 
 /// Whether `row` is a note every session gets before its first prompt: a
 /// `<workspace>` note (`appv3_agent::workspace_note`), which names its
-/// folder, an `<available_skills>` note or a `<current_date>` note.
+/// folder, a `<workspace_files>` note, an `<available_skills>` note or a
+/// `<current_date>` note.
 pub fn is_context_note(row: &appv3_db::SessionMessage) -> bool {
-    row.extra_json().is_some_and(|e| [appv3_db::WORKSPACE_NOTE_KEY, appv3_db::SKILLS_NOTE_KEY, appv3_db::DATE_NOTE_KEY].iter().any(|k| e.get(*k).is_some()))
+    row.extra_json()
+        .is_some_and(|e| [appv3_db::WORKSPACE_NOTE_KEY, appv3_db::WORKSPACE_FILES_KEY, appv3_db::SKILLS_NOTE_KEY, appv3_db::DATE_NOTE_KEY].iter().any(|k| e.get(*k).is_some()))
 }
 
 /// `rows` without their context notes ([`is_context_note`]), for tests
@@ -29,7 +31,7 @@ pub fn without_context_notes(mut rows: Vec<appv3_db::SessionMessage>) -> Vec<app
 /// A user message's text after the leading context notes it was merged
 /// with (consecutive user messages go out as one).
 pub fn after_context_notes(mut text: &str) -> &str {
-    for tag in ["workspace", "available_skills", "current_date"] {
+    for tag in ["workspace", "workspace_files", "available_skills", "current_date"] {
         if let Some(rest) = text.strip_prefix(&format!("<{tag}>")) {
             text = rest.split_once(&format!("</{tag}>")).map(|(_, after)| after.trim_start()).unwrap_or(text);
         }

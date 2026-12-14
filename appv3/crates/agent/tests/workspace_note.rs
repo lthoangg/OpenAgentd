@@ -48,11 +48,20 @@ async fn notes(pool: &appv3_db::DbPool, sid: &str) -> Vec<String> {
     rows.into_iter().filter(|r| r.extra_json().is_some_and(|e| e.get(WORKSPACE_NOTE_KEY).is_some())).filter_map(|r| r.content).collect()
 }
 
-/// Everything in the session's model window but its `<current_date>` and
-/// `<available_skills>` notes (tested on their own), oldest first.
+/// Everything in the session's model window but its `<current_date>`,
+/// `<available_skills>` and `<workspace_files>` notes (tested on their
+/// own), oldest first.
 async fn window(pool: &appv3_db::DbPool, sid: &str) -> Vec<String> {
-    let other_note = |r: &appv3_db::SessionMessage| common::is_date_note(r) || r.extra_json().is_some_and(|e| e.get(appv3_db::SKILLS_NOTE_KEY).is_some());
+    let other_note = |r: &appv3_db::SessionMessage| {
+        common::is_date_note(r) || r.extra_json().is_some_and(|e| e.get(appv3_db::SKILLS_NOTE_KEY).is_some() || e.get(appv3_db::WORKSPACE_FILES_KEY).is_some())
+    };
     appv3_db::llm_window_rows(pool, sid, true).await.unwrap().into_iter().filter(|r| !other_note(r)).filter_map(|r| r.content).collect()
+}
+
+/// The session's `<workspace_files>` notes, oldest first.
+async fn files(pool: &appv3_db::DbPool, sid: &str) -> Vec<String> {
+    let rows = appv3_db::llm_window_rows(pool, sid, true).await.unwrap();
+    rows.into_iter().filter(|r| r.extra_json().is_some_and(|e| e.get(appv3_db::WORKSPACE_FILES_KEY).is_some())).filter_map(|r| r.content).collect()
 }
 
 /// The note holding a project's root `AGENTS.md`.
@@ -99,16 +108,19 @@ async fn team() -> Team {
     Team { _tmp: tmp, pool, lead, app, worktree, other, chat }
 }
 
-/// S1, S2: a lead is given its project's `AGENTS.md` after the
-/// `<workspace>` note; in Chat, none.
+/// S1, S2: a lead is given its project's `AGENTS.md` and files after the
+/// `<workspace>` note; in Chat, neither.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_lead_gets_its_projects_instructions_and_chat_gets_none() {
     let t = team().await;
     assert_eq!(window(&t.pool, &t.lead).await, [first_note(&t.app, false), rules("App rule.", false), "map the code".into()]);
+    let listed = files(&t.pool, &t.lead).await;
+    assert!(listed.len() == 1 && listed[0].contains("\nAGENTS.md\nREADME.md\n"), "{listed:?}");
 
     let chat = session(&t.pool, &t.chat).await;
     workspace_note::transition(&t.pool, &chat, AnnounceEvent::sync(&t.chat)).await.unwrap();
     assert_eq!(window(&t.pool, &chat).await, [first_note(&t.chat, true)]);
+    assert!(files(&t.pool, &chat).await.is_empty());
 }
 
 /// S4, S5, S11: in the sender's checkout a fork starts with the sender's

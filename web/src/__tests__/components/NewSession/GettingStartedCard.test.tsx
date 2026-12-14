@@ -13,6 +13,9 @@ const MODELS = [
 let settings: Record<string, string | null> = { model: 'openai:gpt-5', thinking_level: null, agent_model: null, explore_model: null }
 let saved: unknown[] = []
 let preset: string | undefined = 'developer'
+let phone = false
+
+mock.module('@/hooks/use-is-phone', () => ({ useIsPhone: () => phone }))
 
 mock.module('@/queries', () => ({
   useAgentSettingsQuery: () => ({ data: settings }),
@@ -39,6 +42,7 @@ const realMatchMedia = window.matchMedia
 beforeEach(() => {
   saved = []
   preset = 'developer'
+  phone = false
   settings = { model: 'openai:gpt-5', thinking_level: null, agent_model: null, explore_model: null }
   useGettingStartedStore.setState({ offered: true })
   useOnboardStore.setState({ open: false })
@@ -110,6 +114,28 @@ describe('GettingStartedCard', () => {
     fireEvent.click(within(agents).getByText('openai:gpt-5'))
     fireEvent.click(within(explore).getByText('openai:gpt-5-mini'))
     expect(saved).toEqual([{ agent_model: 'openai:gpt-5' }, { explore_model: 'openai:gpt-5-mini' }])
+  })
+
+  it('folds the models for agents behind a link on a phone, so Done stays in reach', () => {
+    phone = true
+    render(<GettingStartedCard />)
+    const card = screen.getByRole('region', { name: "You're set" })
+    expect(within(card).getByText('Models for agents · optional')).toBeTruthy()
+    expect(screen.queryByTestId('Edit and review agents model')).toBeNull()
+    expect(screen.queryByTestId('Explore agents model')).toBeNull()
+    expect(within(card).queryByText(/start agents to edit, review or explore/)).toBeNull()
+    expect(within(card).getByRole('button', { name: 'Done' })).toBeTruthy()
+
+    fireEvent.click(within(card).getByRole('button', { name: 'Choose models' }))
+    expect(screen.getByTestId('Edit and review agents model')).toBeTruthy()
+    expect(screen.getByTestId('Explore agents model')).toBeTruthy()
+    expect(within(card).queryByRole('button', { name: 'Choose models' })).toBeNull()
+  })
+
+  it('shows the two model pickers at once on a wide screen', () => {
+    render(<GettingStartedCard />)
+    expect(screen.getByTestId('Edit and review agents model')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Choose models' })).toBeNull()
   })
 
   it('says an empty explore model follows the edit and review model once that is set', () => {

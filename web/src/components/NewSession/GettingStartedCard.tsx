@@ -9,7 +9,7 @@
  * find the same things instead (the + menu). One row, "Tell it about you",
  * has a Start button that opens the ``/onboard`` form (`components/onboard`).
  */
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 
 import type { PermissionPreset } from '@/api/client'
 import { useAgentSettingsQuery, useRegistryQuery, useUpdateAgentSettingsMutation } from '@/queries'
@@ -18,6 +18,7 @@ import { Button } from '@/components/ui/button'
 import { Kbd } from '@/components/ui/kbd'
 import { ModelCombobox } from '@/components/settings/ModelCombobox'
 import { AGENT_LAYERS, layerPlaceholder, type AgentLayer } from '@/components/settings/DefaultModelCard'
+import { useIsPhone } from '@/hooks/use-is-phone'
 import { usePlatform } from '@/hooks/use-platform'
 import { APP_SHORTCUTS, shortcutLabel } from '@/lib/app-shortcuts'
 import { hasFinePointer } from '@/lib/pointer'
@@ -86,6 +87,8 @@ export function GettingStartedCard() {
   const update = useUpdateAgentSettingsMutation()
   const permissions = usePermissionSettingsQuery()
   const push = useToastStore((s) => s.push)
+  const phone = useIsPhone()
+  const [modelsOpen, setModelsOpen] = useState(false)
   const options = useMemo(() => (registry.data?.models ?? []).filter((m) => !m.output_image && !m.output_video), [registry.data?.models])
   if (!offered || !settings.data) return null
   const data = settings.data
@@ -132,28 +135,38 @@ export function GettingStartedCard() {
           </li>
         ))}
       </ul>
-      <div className="border-t border-(--color-border-subtle) pt-3">
-        <h3 className="text-xs font-semibold text-(--color-text)">
-          Models for agents <span className="font-normal text-(--color-text-muted)">· optional</span>
-        </h3>
-        <p className="mt-0.5 text-xs text-(--color-text-muted)">
-          Your agent can start agents to edit, review or explore. They can use smaller models.
-        </p>
-        {AGENT_LAYERS.map((layer) => (
-          <div key={layer.model} className="mt-2">
-            <span aria-hidden className="mb-1 block text-xs text-(--color-text-2)">{layer.label}</span>
-            <ModelCombobox
-              value={data[layer.model] ?? ''}
-              options={options}
-              onChange={(next) => pick(layer, next)}
-              disabled={update.isPending}
-              ariaLabel={`${layer.name} model`}
-              placeholder={layerPlaceholder(data, layer)}
-              openOnFocus={false}
-            />
-          </div>
-        ))}
-      </div>
+      {phone && !modelsOpen ? (
+        // A phone: the two pickers would push Done under the composer.
+        <div className="flex items-center justify-between gap-3 border-t border-(--color-border-subtle) pt-2.5 text-xs">
+          <span className="min-w-0 text-(--color-text-muted)">Models for agents · optional</span>
+          <Button type="button" variant="link" size="inline" onClick={() => setModelsOpen(true)}>
+            Choose models
+          </Button>
+        </div>
+      ) : (
+        <div className="border-t border-(--color-border-subtle) pt-3">
+          <h3 className="text-xs font-semibold text-(--color-text)">
+            Models for agents <span className="font-normal text-(--color-text-muted)">· optional</span>
+          </h3>
+          <p className="mt-0.5 text-xs text-(--color-text-muted)">
+            Your agent can start agents to edit, review or explore. They can use smaller models.
+          </p>
+          {AGENT_LAYERS.map((layer) => (
+            <div key={layer.model} className="mt-2">
+              <span aria-hidden className="mb-1 block text-xs text-(--color-text-2)">{layer.label}</span>
+              <ModelCombobox
+                value={data[layer.model] ?? ''}
+                options={options}
+                onChange={(next) => pick(layer, next)}
+                disabled={update.isPending}
+                ariaLabel={`${layer.name} model`}
+                placeholder={layerPlaceholder(data, layer)}
+                openOnFocus={false}
+              />
+            </div>
+          ))}
+        </div>
+      )}
       <div className="mt-2.5 flex items-center justify-between gap-2 text-meta text-(--color-text-muted)">
         <span className="min-w-0">
           {keys ? <>All shortcuts: <Kbd>{shortcutLabel(APP_SHORTCUTS.shortcutsHelp, os)}</Kbd></> : 'Change the model later in Settings → Models & keys.'}

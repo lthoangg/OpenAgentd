@@ -514,7 +514,7 @@ async fn obs_summary(State(st): State<AppState>, q: Qs) -> ApiResult<Response> {
     with_subagent_sessions(&st.pool, &mut filters).await;
     with_checkouts(&st.pool, &mut filters).await;
     let known = known_workspaces(&st.pool).await;
-    let leads = session_leads(&st.pool).await;
+    let leads = session_leads(&st.pool, filters.sessions.as_ref()).await;
     let mut v = tokio::task::spawn_blocking(move || crate::observability::summarize(days, &filters, &known, &leads)).await.map_err(|e| ApiError::internal(e.to_string()))?;
     label_sessions(&st.pool, &mut v).await;
     label_workspaces(&st.pool, &mut v).await;
@@ -522,10 +522,19 @@ async fn obs_summary(State(st): State<AppState>, q: Qs) -> ApiResult<Response> {
 }
 
 /// Who started each agent session, so `by_session` can fold agents under
-/// their lead. A failed lookup lists every session on its own.
-async fn session_leads(pool: &appv3_db::DbPool) -> crate::observability::SessionLeads {
+/// their lead. Under a session filter only pairs with both ends inside it
+/// count, so an agent picked on its own heads its rows instead of folding
+/// under a lead row the filter left with no numbers. A failed lookup lists
+/// every session on its own.
+async fn session_leads(pool: &appv3_db::DbPool, sessions: Option<&std::collections::BTreeSet<String>>) -> crate::observability::SessionLeads {
     match appv3_db::session_parents(pool).await {
-        Ok(rows) => crate::observability::session_leads(rows),
+        Ok(mut rows) => {
+            if let Some(sessions) = sessions {
+                let inside: std::collections::HashSet<String> = sessions.iter().map(|id| appv3_db::codec::db_id(id)).collect();
+                rows.retain(|(id, parent)| inside.contains(&appv3_db::codec::db_id(id)) && inside.contains(&appv3_db::codec::db_id(parent)));
+            }
+            crate::observability::session_leads(rows)
+        }
         Err(e) => {
             tracing::warn!("observability_session_parents_failed error={}", e);
             Default::default()
@@ -727,10 +736,18 @@ mod tests {
         let lead = create_session(&pool, NewSession { workspace: "/w".into(), ..Default::default() }).await.unwrap();
         let child = create_session(&pool, NewSession { workspace: "/w".into(), parent_session_id: Some(lead.id.clone()), ..Default::default() }).await.unwrap();
         let grandchild = create_session(&pool, NewSession { workspace: "/w".into(), parent_session_id: Some(child.id.clone()), ..Default::default() }).await.unwrap();
-        let leads = session_leads(&pool).await;
+        let leads = session_leads(&pool, None).await;
         assert_eq!(leads.len(), 2);
         assert_eq!(leads.get(&grandchild.id), Some(&lead.id));
         assert_eq!(leads.get(&child.id), Some(&lead.id));
+
+        // Filtered to the agent, it heads its own chain: no lead outside
+        // the filter gets a row.
+        let mut filters = crate::observability::Filters { sessions: Some([api_uuid(&child.id)].into()), ..Default::default() };
+        with_subagent_sessions(&pool, &mut filters).await;
+        let leads = session_leads(&pool, filters.sessions.as_ref()).await;
+        assert_eq!(leads.len(), 1);
+        assert_eq!(leads.get(&grandchild.id), Some(&child.id));
     }
 
     /// Worktrees, removed ones too, file under their repository: rows and

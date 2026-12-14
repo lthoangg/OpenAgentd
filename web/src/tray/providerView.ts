@@ -47,6 +47,13 @@ export type Row = MeterRow | ValueRow
 
 export interface ProviderView {
   key: string
+  /** The provider's id; accounts of one provider share it. */
+  provider: string
+  /** The provider's name without the account ("ChatGPT"). */
+  label: string
+  /** The account these limits belong to, when the provider pools several. */
+  account: string | null
+  /** "ChatGPT · Work": the provider and its account, for names read aloud. */
   name: string
   /** Plan tier, capitalised ("Plus"), when the provider reports one. */
   plan: string | null
@@ -216,7 +223,10 @@ export function providerView(item: TrayUsageItem, now: number = Date.now() / 100
   const unavailableWithNumbers = item.status === 'unavailable' && limits.length > 0
   const stale = item.stale || rateLimited || unavailableWithNumbers
   const base = {
-    key: item.provider,
+    key: item.account ? `${item.provider}:${item.account}` : item.provider,
+    provider: item.provider,
+    label: item.label,
+    account: item.account ?? null,
     // With several accounts, say whose limits these are (the one in use).
     name: item.account ? `${item.label} · ${item.account}` : item.label,
     stale,

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test'
+import { groupProviders, shortReset, tightestRow } from '@/tray/providerGroups'
 import { TRAY_STATUS_LABEL, failureReason, hasNoServer, providerView, trayStatus, windowLabel } from '@/tray/providerView'
 import type { TrayUsageItem, TrayUsageResult } from '@/tray/usage'
 
@@ -334,5 +335,49 @@ describe('providerView rate limiting', () => {
     expect(view.rows).toHaveLength(1)
     expect(view.rateLimited).toBe(false)
     expect(providerView(item({ provider: 'p', label: 'P', status: 'some_future_status' }), NOW).status).toBe('no-data')
+  })
+})
+
+describe('accounts of one provider', () => {
+  const account = (name: string, primary: number, secondary: number, over: Partial<TrayUsageItem> = {}) => item({
+    ...codex,
+    account: name,
+    usage: { provider: 'openai', limits: [{ primary: { used_percent: primary, window_minutes: 300 }, secondary: { used_percent: secondary, window_minutes: 10_080 } }] },
+    ...over,
+  })
+
+  it('groups accounts under their provider, providers in the server\'s order', () => {
+    const views = [account('Work', 10, 20), item({ provider: 'copilot', label: 'GitHub Copilot' }), account('Personal', 5, 5)].map((it) => providerView(it, NOW))
+    const groups = groupProviders(views)
+    expect(groups.map((group) => [group.label, group.views.map((view) => view.account ?? view.label)])).toEqual([
+      ['ChatGPT', ['Work', 'Personal']],
+      ['GitHub Copilot', ['GitHub Copilot']],
+    ])
+    expect(new Set(views.map((view) => view.key)).size).toBe(3)
+  })
+
+  it('puts the accounts near or at a limit first and counts them, the rest in order', () => {
+    const views = [
+      account('A', 10, 20),
+      account('B', 92, 20),
+      account('C', 30, 75),
+      account('D', 100, 10),
+      account('E', 99, 10, { status: 'rate_limited', stale: true }),
+    ].map((it) => providerView(it, NOW))
+    const [group] = groupProviders(views)
+    expect(group!.views.map((view) => view.account)).toEqual(['B', 'D', 'A', 'C', 'E'])
+    expect([group!.near, group!.reached]).toEqual([1, 1])
+  })
+
+  it('stands an account for its fullest limit, a reached one before a fuller number', () => {
+    expect(tightestRow(providerView(account('A', 30, 81), NOW))).toMatchObject({ label: 'Weekly', percent: 81 })
+    const balance = providerView(item({ provider: 'or', label: 'OpenRouter', usage: { provider: 'or', limits: [{ credits: { has_credits: true, unlimited: false, balance: '5' } }] } }), NOW)
+    expect(tightestRow(balance)).toMatchObject({ kind: 'value', value: '5' })
+  })
+
+  it('shortens a reset to the time left', () => {
+    expect(shortReset('Resets in 2h 5m')).toBe('2h 5m')
+    expect(shortReset('Resetting now')).toBe('now')
+    expect(shortReset(null)).toBeNull()
   })
 })

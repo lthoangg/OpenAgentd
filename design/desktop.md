@@ -177,7 +177,10 @@ the tray keep their own text.
 #### Tray
 
 The macOS tray popup (`web/tray.html`) lists no sessions, only provider limits
-and actions. The Windows and Linux tray menu lists none either, and shows its
+and actions: one list with a hairline between providers, a limit per row, and
+colour only on a limit near or at its end. A provider with several accounts
+shows a row per account, its fullest limit, which unfolds into the rest. The
+Windows and Linux tray menu lists none either, and shows its
 status row only while the backend is not running normally. The popup is a
 separate, small entry with no
 Tailwind. Its stylesheet `tray/tray.css` imports `styles/tokens.css`, the same

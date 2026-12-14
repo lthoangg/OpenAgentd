@@ -1,7 +1,7 @@
 /* macOS tray popup, on the app's own tokens (styles/tokens.css) so the two
  * can't drift. The window is transparent and sized to this popup by
  * tray_fit; the root paints the frosted rounded surface. Only the glass and
- * the meter's "now" tick have values of their own, in the block below.
+ * its shadows have values of their own, in the block below.
  * tray-css.test.ts keeps every other colour and all motion on tokens. */
 @import "../styles/tokens.css";
 
@@ -11,14 +11,12 @@
   --tray-edge: rgba(120, 110, 90, 0.22);
   --tray-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 12px 32px rgba(28, 23, 18, 0.22), 0 2px 8px rgba(28, 23, 18, 0.12);
   --menu-shadow: 0 8px 24px rgba(28, 23, 18, 0.18), 0 2px 6px rgba(28, 23, 18, 0.08);
-  --meter-now-halo: rgba(255, 254, 251, 0.9);
 }
 :root.dark {
   --tray-glass: rgba(21, 17, 13, 0.94);
   --tray-edge: rgba(255, 255, 255, 0.12);
   --tray-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 12px 32px rgba(11, 9, 7, 0.5), 0 2px 8px rgba(11, 9, 7, 0.35);
   --menu-shadow: 0 8px 24px rgba(11, 9, 7, 0.45), 0 2px 6px rgba(11, 9, 7, 0.2);
-  --meter-now-halo: rgba(21, 17, 13, 0.85);
 }
 /* ── End tray-only values ─────────────────────────────────────────────── */
 
@@ -97,12 +95,14 @@ button:focus-visible {
   }
 }
 
-/* ── Header and toolbar ──────────────────────────────────────────────── */
+/* ── Header ──────────────────────────────────────────────────────────── */
 .tray-head {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
-  padding: 6px 8px 8px;
+  min-height: 40px;
+  padding: 4px 4px 6px 8px;
 }
 
 .brand {
@@ -117,45 +117,7 @@ button:focus-visible {
   text-overflow: ellipsis;
   font-size: 12px;
   color: var(--color-text-muted);
-}
-
-.status {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-right: auto;
-  font-size: 12px;
-  font-weight: 400;
-  color: var(--color-text-muted);
-}
-
-.status::before {
-  content: "";
-  width: 6px;
-  height: 6px;
-  border-radius: 9999px;
-  background: var(--color-text-subtle);
-}
-
-.status[data-tone="ok"]::before { background: var(--accent-green-text); }
-.status[data-tone="warn"]::before { background: var(--accent-orange-text); }
-.status:is([data-tone="crit"], [data-tone="reached"])::before { background: var(--color-error); }
-
-.toolbar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 0 4px 6px 8px;
-}
-
-.toolbar-label {
-  font-weight: 600;
-}
-
-.toolbar-controls {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
+  padding-right: 4px;
 }
 
 .icon-btn {
@@ -315,73 +277,34 @@ button:focus-visible {
   visibility: visible;
 }
 
-/* ── Providers ───────────────────────────────────────────────────────── */
+/* ── Providers ───────────────────────────────────────────────────────────
+ * One list, a hairline between providers, no box around each. It scrolls
+ * between the header and the foot; a fade marks more below (data-more). */
 .list {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
   min-height: 0;
   overflow-y: auto;
-  padding: 0 2px;
-}
-
-.card {
-  flex-shrink: 0;
-  overflow: hidden;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 8px;
-  background: var(--bg-card);
-}
-
-.card[data-tone="crit"] {
-  border-color: color-mix(in srgb, var(--color-error) 35%, transparent);
-}
-
-.card-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 6px 10px;
-  border-bottom: 1px solid var(--color-border-subtle);
-  background: color-mix(in srgb, var(--bg-key) 35%, transparent);
-}
-
-.card[data-tone="crit"] .card-head {
-  background: var(--color-error-subtle);
-  border-bottom-color: color-mix(in srgb, var(--color-error) 20%, transparent);
-}
-
-.card-name {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  font-weight: 600;
-}
-
-.card-meta {
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  gap: 6px;
-  font-size: 11px;
-  color: var(--color-text-muted);
-}
-
-.card-alert {
-  font-weight: 600;
-  color: var(--color-error);
-}
-
-.row {
-  padding: 7px 10px 8px;
-}
-
-.row + .row {
   border-top: 1px solid var(--color-border-subtle);
 }
 
-.row-top {
+.list[data-more] {
+  -webkit-mask-image: linear-gradient(to bottom, var(--color-text) calc(100% - 20px), transparent);
+  mask-image: linear-gradient(to bottom, var(--color-text) calc(100% - 20px), transparent);
+}
+
+.list-body {
+  display: flex;
+  flex-direction: column;
+}
+
+.group {
+  padding: 8px 8px 9px;
+}
+
+.group + .group {
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.group-head {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
@@ -389,26 +312,64 @@ button:focus-visible {
   margin-bottom: 6px;
 }
 
-.row-label {
+.group-title {
   display: inline-flex;
   align-items: baseline;
   gap: 6px;
   min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  font-weight: 400;
 }
 
-.row-owner {
+.group-name {
   overflow: hidden;
+  white-space: nowrap;
   text-overflow: ellipsis;
   font-weight: 600;
 }
 
-.row-window {
-  font-size: 11px;
-  font-weight: 400;
+.group-head > .group-sub {
+  margin-right: auto;
+}
+
+.group-sub {
+  flex-shrink: 0;
   color: var(--color-text-muted);
+}
+
+.group-meta {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--color-text-subtle);
+}
+
+.group-alert {
+  font-weight: 600;
+  color: var(--color-error);
+}
+
+/* A limit per row: label, bar, figures. The rows of one account share the
+ * columns, so its bars start and end together. */
+.limits {
+  display: grid;
+  grid-template-columns: minmax(0, max-content) minmax(48px, 1fr) max-content;
+  align-items: center;
+  column-gap: 10px;
+  row-gap: 6px;
+}
+
+.limit {
+  display: contents;
+}
+
+.limit-label {
+  min-width: 3.5rem;
+  max-width: 8.5rem;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--color-text-2);
 }
 
 .row-figures {
@@ -428,17 +389,20 @@ button:focus-visible {
 .row-percent[data-tone="crit"] { color: var(--color-error); }
 
 .row-detail {
-  margin-top: 5px;
+  grid-column: 1 / -1;
+  margin-top: -2px;
   font-size: 11px;
   font-variant-numeric: tabular-nums;
   color: var(--color-text-muted);
 }
 
 /* The fill is usage consumed; it scales (no width animation) so a refresh
- * glides. The tick is how much of the quota window has gone. */
+ * glides. Neutral until a limit needs attention (meterTone). The tick is how
+ * much of the quota window has gone. */
 .meter {
   position: relative;
-  height: 4px;
+  display: block;
+  height: 3px;
   border-radius: 9999px;
   background: var(--bg-key);
 }
@@ -454,7 +418,7 @@ button:focus-visible {
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  background: var(--accent-green-text);
+  background: color-mix(in srgb, var(--color-text-2) 55%, transparent);
   transform-origin: left;
   transition: transform var(--motion-base) var(--ease-out);
 }
@@ -464,14 +428,87 @@ button:focus-visible {
 
 .meter-now {
   position: absolute;
-  top: -3px;
-  bottom: -3px;
-  width: 2px;
-  border-radius: 2px;
-  background: var(--color-text);
-  box-shadow: 0 0 0 1px var(--meter-now-halo);
+  top: -2px;
+  bottom: -2px;
+  width: 1px;
+  background: var(--color-text-muted);
   transform: translateX(-50%);
   pointer-events: none;
+}
+
+/* One account of several, standing for its fullest limit. */
+.account-row {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(40px, 1fr) 9.5rem 12px;
+  align-items: center;
+  column-gap: 10px;
+  width: calc(100% + 8px);
+  height: 26px;
+  margin: 0 -4px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  text-align: left;
+  transition: background-color var(--motion-instant);
+}
+
+.account-row:hover {
+  background: var(--bg-key);
+}
+
+/* A fixed column, so the bars of every account end together. */
+.account-row .row-figures {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: right;
+}
+
+.account-name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--color-text-2);
+}
+
+.account-note {
+  grid-column: 2 / 4;
+  justify-self: end;
+  font-size: 11px;
+  color: var(--color-text-muted);
+}
+
+.account-row[data-stale] .row-figures {
+  color: var(--color-text-subtle);
+}
+
+.account-chev {
+  color: var(--color-text-subtle);
+  transition: transform var(--motion-fast) var(--ease-out);
+}
+
+.account-row[aria-expanded="true"] .account-chev {
+  transform: rotate(90deg);
+}
+
+/* An unfolded account: its limits on a guide line under its row. */
+.account-open {
+  margin: 2px 0 6px 6px;
+  padding: 2px 0 2px 12px;
+  border-left: 1px solid var(--color-border-subtle);
+}
+
+.account-meta {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 4px;
+  font-size: 11px;
+  color: var(--color-text-subtle);
+}
+
+.account-status {
+  display: flex;
+  justify-content: flex-end;
 }
 
 .line {
@@ -480,14 +517,6 @@ button:focus-visible {
   justify-content: space-between;
   gap: 8px;
   min-height: 36px;
-  padding: 6px 10px;
-}
-
-.line-name {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  font-weight: 600;
 }
 
 .line-end {
@@ -611,10 +640,16 @@ button:focus-visible {
 .foot {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 6px;
-  padding: 6px 8px 2px;
+  padding: 2px 4px 0 8px;
+  border-top: 1px solid var(--color-border-subtle);
   font-size: 12px;
   color: var(--color-text-muted);
+}
+
+.blank + .foot {
+  border-top: 0;
 }
 
 /* A refresh that failed: the reason in words, and a button to try again. */
@@ -674,7 +709,7 @@ button:focus-visible {
 }
 
 .action[data-primary] {
-  font-weight: 400;
+  font-weight: 600;
   color: var(--color-text);
 }
 

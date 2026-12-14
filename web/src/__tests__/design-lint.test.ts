@@ -459,7 +459,7 @@ const RULES: Rule[] = [
       // The menu-bar popup and the island are their own small windows,
       // drawn to the menu bar's weights.
       'tray/TrayPopup.tsx': 4,
-      'tray/ProviderCard.tsx': 1,
+      'tray/ProviderList.tsx': 1,
       'tray/ServerPicker.tsx': 3,
       'island/Island.tsx': 4,
     },

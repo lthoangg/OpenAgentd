@@ -34,6 +34,14 @@ describe('tray.css', () => {
     expect(CSS).toMatch(/\.row-percent\[data-tone="warn"\]\s*\{\s*color:\s*var\(--accent-orange-text\);/)
   })
 
+  // Colour marks a limit that needs attention: a bar in the normal state is neutral.
+  it('draws a normal bar neutral and only warn and crit in colour', () => {
+    const fill = /\n\.meter-fill\s*\{([^}]*)\}/.exec(CSS)![1]!
+    expect(fill).not.toMatch(/green|success/)
+    expect(CSS).not.toMatch(/\.meter-fill\[data-tone="ok"\]/)
+    expect(CSS).toMatch(/\.meter-fill\[data-tone="warn"\]\s*\{\s*background:\s*var\(--accent-orange-text\);/)
+  })
+
   // The glass is the app's paper at 94%, and shadows are tinted with ink as
   // the app's are (styles/tokens.css → --shadow-depth), never pure black.
   it('builds the glass from the page colour and casts warm shadows', () => {

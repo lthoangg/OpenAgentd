@@ -714,6 +714,7 @@ export const MACHINES: Record<string, MachineEntry> = {
         selectedServer: 'the server picked: a choice, which the shell may replace with Auto',
         menuOpen: 'whether the server menu is open: a toggle',
         activeOption: "the server menu's highlighted row: a cursor",
+        openAccounts: 'the accounts unfolded in the list: toggles, kept while the popup runs',
         reading: 'the mirror of trayReading.current for drawing, set only by move',
       },
     },

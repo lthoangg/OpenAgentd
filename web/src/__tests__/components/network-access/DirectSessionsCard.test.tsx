@@ -91,4 +91,31 @@ describe('DirectSessionsCard', () => {
     expect(directFirewallNote('windows')).toContain('private networks')
     expect(directFirewallNote('linux')).toBeNull()
   })
+
+  it('a failed load says so with Retry instead of hiding the row', async () => {
+    let calls = 0
+    server.use(
+      http.get(STATUS_URL, () => HttpResponse.json(connected(true))),
+      http.get(SETTING_URL, () => {
+        calls += 1
+        return calls === 1 ? HttpResponse.json({ detail: 'busy' }, { status: 500 }) : HttpResponse.json({ on: true, port: 4181 })
+      }),
+    )
+    renderCard()
+    const retry = await screen.findByRole('button', { name: 'Retry' })
+    expect(screen.getByRole('switch', { name: /connect directly/i })).toBeTruthy()
+    await userEvent.click(retry)
+    await waitFor(() => expect(screen.getByText(/Listening on port 4181/)).toBeTruthy())
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
+  })
+
+  it('hides the row only when the server has no such route', async () => {
+    server.use(
+      http.get(STATUS_URL, () => HttpResponse.json(connected(true))),
+      http.get(SETTING_URL, () => HttpResponse.json({ detail: 'Not Found' }, { status: 404 })),
+    )
+    const { container } = renderCard()
+    await act(async () => { await new Promise((r) => setTimeout(r, 50)) })
+    expect(container.textContent).toBe('')
+  })
 })

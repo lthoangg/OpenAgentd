@@ -188,6 +188,13 @@ export const MACHINES: Record<string, MachineEntry> = {
     initial: [],
     heldIn: NETWORK_ACCESS_CARD_HOST,
   },
+  'direct sessions': {
+    file: 'components/network-access/direct-sessions-state.ts',
+    // Held by ``useReducer(directSessionsStep)``, so it has no write to look for.
+    fields: ['directSessions'],
+    initial: [],
+    heldIn: { file: 'components/network-access/DirectSessionsCard.tsx', siblings: {} },
+  },
   'app backend': {
     file: 'hooks/app-backend-state.ts',
     // Held by ``useReducer(appBackendStep)``, so it has no write to look for.

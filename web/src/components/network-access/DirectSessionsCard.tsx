@@ -6,9 +6,11 @@
  * connect" (`NetworkAccessCard`). It is not network access (the access key)
  * and shares nothing with it.
  */
-import { useEffect, useState } from 'react'
+import { useEffect, useReducer } from 'react'
 
 import { getDirectSetting, setDirectSetting, type DirectSetting } from '@/api/cloud'
+import { ApiValidationError } from '@/api/client/_shared'
+import { Button } from '@/components/ui/button'
 import { Callout } from '@/components/ui/callout'
 import { PanelRow } from '@/components/ui/panel-row'
 import { Switch } from '@/components/ui/switch'
@@ -16,6 +18,7 @@ import { TEXT } from '@/components/settings/tokens'
 import { getPlatform, type OS } from '@/hooks/use-platform'
 import { cn } from '@/lib/utils'
 import { useCloudStatusQuery } from '@/queries/cloud'
+import { DIRECT_IDLE, directSessionsStep } from './direct-sessions-state'
 
 /** What the OS may ask the first time, per platform. */
 export function directFirewallNote(os: OS): string | null {
@@ -27,30 +30,37 @@ export function directFirewallNote(os: OS): string | null {
 export function DirectSessionsRow() {
   const status = useCloudStatusQuery().data
   const server = status?.state === 'connected' && status.server !== false
-  const [setting, setSetting] = useState<DirectSetting | null>(null)
-  const [pending, setPending] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  // An older server without the route: nothing to show.
-  const [unsupported, setUnsupported] = useState(false)
+  const [directSessions, send] = useReducer(directSessionsStep, DIRECT_IDLE)
 
+  // Read the setting while this computer is a server; forget it when it stops being one.
   useEffect(() => {
-    if (!server) return
+    if (!server) send({ type: 'serverLost' })
+    else if (directSessions.kind === 'idle') send({ type: 'load' })
+  }, [server, directSessions.kind])
+
+  // The read runs while the state says loading (the first one, and each Retry).
+  useEffect(() => {
+    if (directSessions.kind !== 'loading') return
     let cancelled = false
     getDirectSetting()
-      .then((next) => { if (!cancelled) setSetting(next) })
-      .catch(() => { if (!cancelled) setUnsupported(true) })
+      .then((setting) => { if (!cancelled) send({ type: 'loaded', setting }) })
+      .catch((err: unknown) => {
+        // An older server without the route (404): nothing to show. Anything else may pass: Retry.
+        if (!cancelled) send({ type: 'loadFailed', missing: err instanceof ApiValidationError && err.status === 404, message: errorText(err, 'Couldn\u2019t read the setting.') })
+      })
     return () => { cancelled = true }
-  }, [server])
+  }, [directSessions.kind])
 
-  if (!server || unsupported) return null
+  if (!server || directSessions.kind === 'unsupported') return null
+
+  const setting: DirectSetting | null = directSessions.kind === 'ready' || directSessions.kind === 'saving' ? directSessions.setting : null
+  const error = directSessions.kind === 'ready' ? directSessions.error : directSessions.kind === 'failed' ? directSessions.message : null
 
   function toggle(on: boolean) {
-    setPending(true)
-    setError(null)
+    send({ type: 'toggle' })
     setDirectSetting(on)
-      .then(setSetting)
-      .catch((err: unknown) => setError(err instanceof Error ? err.message : 'Couldn\u2019t change the setting.'))
-      .finally(() => setPending(false))
+      .then((next) => send({ type: 'saved', setting: next }))
+      .catch((err: unknown) => send({ type: 'saveFailed', message: errorText(err, 'Couldn\u2019t change the setting.') }))
   }
 
   const note = directFirewallNote(getPlatform().os)
@@ -71,15 +81,22 @@ export function DirectSessionsRow() {
           aria-labelledby="direct-sessions-label"
           checked={setting?.on ?? false}
           onCheckedChange={toggle}
-          disabled={pending || !setting}
+          disabled={directSessions.kind !== 'ready'}
         />
       </PanelRow>
       {setting?.on && note ? <p className={cn('px-4 pb-3', TEXT.hint)}>{note}</p> : null}
       {error ? (
-        <div className="px-4 py-3">
+        <div className="flex items-start gap-2 px-4 py-3">
           <Callout tone="error" role="alert">{error}</Callout>
+          {directSessions.kind === 'failed' ? (
+            <Button variant="secondary" size="sm" onClick={() => send({ type: 'load' })}>Retry</Button>
+          ) : null}
         </div>
       ) : null}
     </>
   )
+}
+
+function errorText(err: unknown, fallback: string): string {
+  return err instanceof Error && err.message ? err.message : fallback
 }

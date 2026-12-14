@@ -12,7 +12,9 @@ use std::time::Instant;
 /// `last_tick` is the watchdog's heartbeat (`runtime.rs`). A sync native
 /// blocks the plugin's thread and with it the ticker, so the time it took is
 /// not JavaScript running without yielding: the heartbeat is refreshed when
-/// the native returns.
+/// the native returns. An async native that returns has done the same: the
+/// script resumes right then, possibly before the ticker has run, so it
+/// refreshes the heartbeat too (`await sleep(1)` hands the script a new budget).
 pub fn install(ctx: &Ctx<'_>, st: Rc<HostState>, last_tick: Rc<Cell<Instant>>) -> rquickjs::Result<()> {
     let n = Object::new(ctx.clone())?;
     let plugin = st.plugin.clone();
@@ -26,7 +28,7 @@ pub fn install(ctx: &Ctx<'_>, st: Rc<HostState>, last_tick: Rc<Cell<Instant>>) -
         })?,
     )?;
     let s1 = st.clone();
-    let beat = last_tick;
+    let beat = last_tick.clone();
     n.set(
         "sync",
         Function::new(ctx.clone(), move |name: String, arg: String| -> String {
@@ -59,9 +61,12 @@ pub fn install(ctx: &Ctx<'_>, st: Rc<HostState>, last_tick: Rc<Cell<Instant>>) -
             ctx.clone(),
             Async(move |name: String, arg: String| {
                 let st = s2.clone();
+                let beat = last_tick.clone();
                 async move {
                     let arg: Value = serde_json::from_str(&arg).unwrap_or(Value::Null);
-                    Ok::<String, rquickjs::Error>(envelope(async_call(st, &name, arg).await))
+                    let reply = envelope(async_call(st, &name, arg).await);
+                    beat.set(Instant::now());
+                    Ok::<String, rquickjs::Error>(reply)
                 }
             }),
         )?,

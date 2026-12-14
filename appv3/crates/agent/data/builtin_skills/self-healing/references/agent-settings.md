@@ -1,9 +1,11 @@
 # Agent settings
 
-The default agent's prompt and tools are built into OpenAgentd: there is no
-prompt file to edit. The `team` tool starts a copy of the agent (same prompt,
-tools and skills) on the starting session's model. An `agents/code.md` left
-from earlier releases is ignored. Don't create or edit it.
+The default agent's instructions are its profile,
+`<CONFIG_DIR>/agents/openagentd.md` (see `agent-profiles.md`). The `team`
+tool starts a copy of the agent (same profile, tools and skills) on the
+starting session's model, or another profile with `agent`. An
+`agents/code.md` left from earlier releases is ignored. Don't create or
+edit it.
 
 What the user can change here is the default model and its thinking level,
 under `agent:` in `<CONFIG_DIR>/settings.yaml` (Settings → Models & keys →
@@ -28,13 +30,14 @@ also tell the user to switch it in the model picker.
 
 ## Tools
 
-Every built-in tool is always on (Settings → Tools lists them): nothing to
-add or remove. MCP tools are reached through `mcp` (see `mcp.md`), and plugin
-tools such as image and video generation come from plugins (see `plugins.md`).
-Which other workspaces `team` reaches is decided by workspace groups.
+Every built-in tool is on for the default agent (Settings → Tools lists
+them); a profile can limit them. MCP tools are reached through `mcp` (see
+`mcp.md`), and plugin tools such as image and video generation come from
+plugins (see `plugins.md`). Which other workspaces `team` reaches is decided
+by workspace groups.
 
-Instructions for the agent go in an `AGENTS.md` (global or per project) or a
-skill, not in a prompt file.
+Instructions for every agent go in an `AGENTS.md` (global or per project)
+or a skill; instructions for one agent go in its profile.
 
 ## When changes take effect
 

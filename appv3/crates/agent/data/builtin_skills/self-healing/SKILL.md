@@ -2,9 +2,10 @@
 name: self-healing
 description: >-
   Change the agent's own OpenAgentd setup on request — default model or
-  thinking level, MCP servers, skills (install from a URL or write one), slash commands, workspaces (add, hide,
+  thinking level, agent profiles, MCP servers, skills (install from a URL or write one), slash commands, workspaces (add, hide,
   relocate after a rename) and workspace groups, plugins, and
   image/video generation. Use for requests like "switch your model to X",
+  "make me a video-editing agent",
   "install this skill", "add the GitHub MCP", "make a /review command", "I renamed the repo",
   "write a plugin that…", "use Gemini for images". Not for the user's own
   project code.
@@ -19,7 +20,8 @@ one holds the file formats, recipes, and when changes take effect.
 
 | Topic | Read | Covers |
 |-------|------|--------|
-| Agent settings | `{SKILL_DIR}/references/agent-settings.md` | the default model and its thinking level in `settings.yaml`; the built-in prompt and tools |
+| Agent settings | `{SKILL_DIR}/references/agent-settings.md` | the default model and its thinking level in `settings.yaml`; tools |
+| Agent profiles | `{SKILL_DIR}/references/agent-profiles.md` | write or change an agent (`agents/*.md`): format, places, the default `openagentd.md` |
 | MCP servers | `{SKILL_DIR}/references/mcp.md` | list, add, change or remove servers with `mcp`; secrets and sign-in |
 | Skills | `{SKILL_DIR}/references/skills.md` | install from a URL, write a new skill, discovery order, overrides |
 | Slash commands | `{SKILL_DIR}/references/commands.md` | where command files live, format, `$ARGUMENTS`, names to avoid |

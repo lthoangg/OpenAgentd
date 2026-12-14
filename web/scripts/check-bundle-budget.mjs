@@ -141,7 +141,11 @@ export const LAZY_SURFACES = ['SettingsModal', 'TelemetryOverlay', 'settings.plu
 // handling, all on the first screen) went 0.4 kB over the gzip limit
 // (677.0 kB). Making the fold lazy made Rolldown merge the shared
 // session-queries chunk into index and cost more, so the gzip limit rose 1 kB.
-export const LIMITS = { eagerBytes: 2_006_000, eagerGzipBytes: 677_500, largestChunkBytes: 1_011_500 }
+// The start-up and plan-approval machines (a start that hangs reaches the
+// recovery screen; one approval at a time) went 0.3 kB over eagerBytes
+// (2.006 MB). Both run before or on the first screen, and the build of each
+// commit showed no other module moving into startup, so eagerBytes rose 1 kB.
+export const LIMITS = { eagerBytes: 2_007_000, eagerGzipBytes: 677_500, largestChunkBytes: 1_011_500 }
 
 /** Each lazy surface must have a chunk of its own, outside the startup path. */
 export function lazySurfaceFailures(directory, names = LAZY_SURFACES) {

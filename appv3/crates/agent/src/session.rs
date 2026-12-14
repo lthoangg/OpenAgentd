@@ -490,15 +490,6 @@ impl AgentSession {
         self.test_hooks.lock().unwrap().push(hook);
     }
 
-    /// Read as paused on `question_id`, as a turn that asked it leaves the
-    /// session, without running one (tests only).
-    #[doc(hidden)]
-    pub fn suspend_on_question(&self, question_id: &str) {
-        for t in [Transition::Begin, Transition::WaitForQuestion(question_id.into()), Transition::ReleaseTurn] {
-            self.transition(t);
-        }
-    }
-
     /// Resolves [`STOP_GRACE`] after a hard stop. A summary is not stoppable:
     /// the grace period starts once it is saved (at most
     /// [`COMPACTION_STOP_CAP`] later), except at shutdown, which a restart

@@ -72,7 +72,6 @@ pub mod kind {
     /// next turn to read.
     pub const QUEUED_PASSIVE: &str = "queued_passive";
     pub const SUMMARY: &str = "summary";
-    pub const REVERTED: &str = "reverted";
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, sqlx::FromRow)]

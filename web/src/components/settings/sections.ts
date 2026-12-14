@@ -99,7 +99,7 @@ const SECTION_DEFS = {
   account_devices: { label: 'Account devices', description: "Your account's computers and phones", keywords: ['devices', 'remote control', 'account', 'cloud', 'sign in', 'connect your phone', 'add a device', 'phones'], icon: MonitorSmartphone, group: 'remote', capability: 'api.cloud', inApps: true },
   skills: { label: 'Skills', description: 'Reusable instruction packs', keywords: ['extensions', 'skill.md', 'instructions'], icon: Sparkles, group: 'extensions' },
   connectors: { label: 'Connectors', description: 'Outside tools and services the agent can use', keywords: ['extensions', 'mcp servers', 'mcp', 'model context protocol'], icon: Plug, group: 'extensions' },
-  plugins: { label: 'Plugins', description: 'Skills, connectors and tools from plugins', keywords: ['extensions', 'bundles'], icon: Puzzle, group: 'extensions', capability: 'api.plugins' },
+  plugins: { label: 'Plugins', description: 'Skills, connectors, tools and agents from plugins', keywords: ['extensions', 'bundles'], icon: Puzzle, group: 'extensions', capability: 'api.plugins' },
   about: { label: 'About', description: 'Version, updates and the usage count', keywords: ['about openagentd', 'usage count', 'privacy', 'telemetry', 'analytics', 'do not track'], icon: Info, group: 'footer' },
 } satisfies Record<TopLevelSection, Omit<SettingsSectionDef, 'id'>>
 

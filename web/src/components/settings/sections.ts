@@ -4,7 +4,7 @@
  * The single source for grouping, order, labels, icons and the one-line
  * descriptions shown in the section list. Every page is a row of the
  * sidebar, under a heading for what it is about: General, Agent (Models &
- * keys first, then what the agent uses and remembers), Remote control,
+ * keys first, then Agents, then what the agent uses and remembers), Remote control,
  * Extensions (Skills, Connectors, Plugins), then About apart at the bottom.
  * No page is a list of links to others. The content switch stays in
  * SettingsModal because each section takes genuinely different props; it
@@ -26,6 +26,7 @@ import {
   Server,
   ShieldCheck,
   Sparkles,
+  Users,
   Wrench,
   type LucideIcon,
 } from 'lucide-react'
@@ -86,6 +87,7 @@ const SECTION_DEFS = {
   desktop: { label: 'Desktop app', description: 'Open at login, the notch', keywords: ['general', 'desktop', 'this mac', 'startup'], icon: AppWindow, group: 'general', desktopOnly: true },
   // Agent: what it runs on, then what it may use and what it remembers.
   models: { label: 'Models & keys', description: 'Default model, providers, keys', keywords: ['agent', 'models', 'providers', 'provider', 'default model', 'thinking level', 'api keys', 'tokens', 'credentials', 'environment variables'], icon: KeyRound, group: 'agent' },
+  agents: { label: 'Agents', description: 'Agent profiles: what each one does, runs on and may use', keywords: ['agent', 'agent profile', 'profiles', 'subagent', 'helper', 'team', 'persona', 'role', 'agents.md', 'instructions'], icon: Users, group: 'agent' },
   tools: { label: 'Tools', description: 'Built-in tools the agent can use', keywords: ['agent', 'built-in tools', 'capabilities'], icon: Wrench, group: 'agent' },
   permissions: { label: 'Permissions', description: 'Which tool calls run, ask first, or are refused', keywords: ['agent', 'approval', 'approve', 'allow', 'deny', 'ask', 'rules', 'restricted', 'developer', 'preset', 'ask first', 'shell off'], icon: ShieldCheck, group: 'agent' },
   web_search: { label: 'Web search', description: 'Free search, Exa, Firecrawl and your models, in order', keywords: ['agent', 'exa', 'firecrawl', 'search api key', 'search engine', 'duckduckgo', 'google search', 'fallback'], icon: Globe, group: 'agent' },

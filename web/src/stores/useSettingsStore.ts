@@ -29,6 +29,9 @@ export const SETTINGS_SECTION_IDS = [
   'about',
   // Agent: Models & keys, then what the agent uses and remembers.
   'models',
+  'agents',
+  'agents-new',
+  'agents-edit',
   'tools',
   'web_search',
   'permissions',
@@ -75,7 +78,7 @@ export const MOVED_SECTIONS: Readonly<Record<string, SettingsSection>> = {
  * next to the union it describes, so the store and the section registry share
  * one definition instead of both hardcoding the same prefixes.
  */
-const DRILL_DOWN_FAMILIES = ['skills', 'connectors'] as const
+const DRILL_DOWN_FAMILIES = ['skills', 'connectors', 'agents'] as const
 
 /**
  * Collapses a drill-down section to the list it belongs to. Used for restoring
@@ -93,7 +96,7 @@ interface SettingsStore {
   setDraftDirty: (id: string, dirty: boolean) => void
   resolvePendingNavigation: (discard: boolean) => void
   section: SettingsSection
-  /** Name param for editor views (skills-edit, mcp-edit). */
+  /** Name param for editor views (skills-edit, connectors-edit, agents-edit). */
   selectedName: string | null
   /**
    * Phones show either the grouped section list (`index`) or one section

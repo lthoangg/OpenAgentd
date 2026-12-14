@@ -62,6 +62,8 @@ import { NewSkillPage } from '@/components/settings/pages/settings.skills.new'
 import { SkillEditorPage } from '@/components/settings/pages/settings.skills.$name'
 import { NewConnectorPage } from '@/components/settings/pages/settings.connectors.new'
 import { ConnectorDetailPage } from '@/components/settings/pages/settings.connectors.$name'
+import { AgentsSettingsPage } from '@/components/settings/pages/settings.agents'
+import { AgentEditorPage } from '@/components/settings/pages/settings.agents.$name'
 import { MemorySettingsPage } from '@/components/settings/pages/settings.memory'
 import { ModelsSettingsPage } from '@/components/settings/pages/settings.models'
 import { WebSearchSettingsPage } from '@/components/settings/pages/settings.web_search'
@@ -281,6 +283,14 @@ function SectionContent({
       return <LocalServersSettingsPage />
     case 'account_devices':
       return <AccountDevicesSettingsPage />
+    case 'agents':
+      return <AgentsSettingsPage onOpen={setSection} />
+    case 'agents-new':
+      return <AgentEditorPage mode="new" selected={selectedName} onBack={() => setSection('agents')} onSaved={(key) => setSection('agents-edit', key)} />
+    case 'agents-edit':
+      return selectedName ? (
+        <AgentEditorPage mode="edit" selected={selectedName} onBack={() => setSection('agents')} onSaved={(key) => { if (key !== selectedName) setSection('agents-edit', key) }} />
+      ) : null
     case 'tools':
       return <ToolsSettingsPage />
     // The Extensions group: a page per kind (an editor's Back lands on its list).

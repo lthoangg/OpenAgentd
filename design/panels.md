@@ -120,13 +120,13 @@ Settings adds its own shell on top:
 - **Pages.** Every page is a row of the sidebar, under a heading for what
   it is about; no page is a list of links to others. **General**:
   Appearance, Session view, and Desktop app in the desktop app. **Agent**: Models
-  & keys, Tools, Web search, Memory, Sessions, Workspaces. **Remote control**:
+  & keys, Agents, Tools, Permissions, Web search, Memory, Sessions, Workspaces. **Remote control**:
   Local servers (this computer, the ones added by address, the local
   network) and Account devices (the account's computers and phones; shown
   where the server has the account, and always in the desktop and phone
   apps). **Extensions**: Skills, Connectors, Plugins. About sits apart at
   the bottom. The phone's Settings list has the same headings and rows.
-  Only an editor (a skill, a connector) opens with Back to its list. A
+  Only an editor (a skill, a connector, an agent) opens with Back to its list. A
   sentence that names a page uses its sidebar name and opens it
   (`SettingsPageLink`); a path names the heading too ("Agent → Web
   search", `pagePath`).
@@ -181,6 +181,17 @@ Settings adds its own shell on top:
 - **Long lists are rows, not cards.** Models is one bordered list of
   rows (name, a subline such as "API key · 1 key · 13 models", a status
   chip); a row opens in place. Secondary row actions go in a "More" menu.
+- **Agents.** Agent profiles, listed in groups by where the file lives: This
+  project (the open workspace), Global, then one group per plugin. A row is
+  the name with chips for what it allows ("You can start", "Agents can
+  start", "Overrides global", "Default"), the description, the model in
+  mono (or "Default model"), and one line per warning; the default agent
+  with no instructions adds a hint. A row opens the editor; a plugin's row
+  is read-only with "Copy to edit". On a phone New agent docks under the
+  list. The editor follows One save rule: Name, Where, Description, Model
+  and Thinking, "Who can start it" (two switches), Tools, Skills,
+  Connectors and Instructions, with the file it writes under the name and
+  Delete as the danger row.
 - **Local servers.** The same `AppBackendPanel` appears in Settings →
   Local servers and as the Computers dialog (with the account's computers
   added). The dialog is used before the app is ready, from the footer

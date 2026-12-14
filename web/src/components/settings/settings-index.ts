@@ -54,6 +54,8 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   { section: 'models', label: 'Default model', keywords: ['model', 'thinking', 'thinking level', 'reasoning', 'effort', 'default agent', 'main agent'], anchor: 'Default model' },
   { section: 'models', label: 'Agents that edit and review', keywords: ['subagent', 'helper', 'agent model', 'mid model', 'editor', 'coder', 'review', 'reviewer'], anchor: 'Default model' },
   { section: 'models', label: 'Agents that explore', keywords: ['read-only', 'read only', 'subagent', 'helper', 'cheap model', 'small model', 'fast model', 'explorer', 'search'], anchor: 'Default model' },
+  { section: 'agents', label: 'New agent', keywords: ['create', 'add', 'agent profile', 'subagent', 'helper', 'persona'] },
+  { section: 'agents', label: 'Who can start it', keywords: ['user invocable', 'model invocable', 'team', 'hand off', 'delegate', 'agent picker', 'new session'], anchor: 'Who can start it' },
   { section: 'tools', label: 'Built-in tools', keywords: ['tools', 'read', 'shell', 'patch', 'preview', 'browser', 'capabilities'], anchor: 'Files' },
   { section: 'skills', label: 'Skill instructions', keywords: ['skill.md', 'instruction pack', 'new skill', 'create skill'], anchor: 'Skills' },
   { section: 'connectors', label: 'Connector tools', keywords: ['mcp server', 'model context protocol', 'stdio', 'http', 'oauth', 'restart', 'new server', 'new connector', 'tool'], anchor: 'Connectors' },

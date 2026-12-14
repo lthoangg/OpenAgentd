@@ -15,24 +15,13 @@ import { PanelSection } from '@/components/ui/panel-section'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ModelCombobox, type ModelOption } from '@/components/settings/ModelCombobox'
+import { levelLabel, withSaved } from '@/components/settings/model-options'
 import { useIsPhone } from '@/hooks/use-is-phone'
 import { useToastStore } from '@/stores/useToastStore'
 import { failureToast } from '@/lib/failure-toast'
 import { isUnconfiguredModel } from '@/lib/model-readiness'
 import { SettingsLoadError } from '@/components/settings/SettingsPage'
 import type { AgentSettings, ModelCatalogEntry } from '@/api/types'
-
-/** `high` → `High`. */
-function levelLabel(level: string): string {
-  return level.charAt(0).toUpperCase() + level.slice(1)
-}
-
-/** `options` with `model` added when its provider no longer lists it, so the picker never shows a blank for a real value. */
-function withSaved(options: ModelCatalogEntry[], model: string): ModelCatalogEntry[] {
-  if (!model || !model.includes(':') || options.some((m) => m.id === model)) return options
-  const [provider, name] = model.split(':', 2)
-  return [...options, { id: model, provider, model: name, vision: false, output_image: false, output_video: false, thinking_levels: [], summary_trigger_tokens: 0, fast_mode: false }]
-}
 
 type Patch = Partial<AgentSettings>
 

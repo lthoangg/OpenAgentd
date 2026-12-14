@@ -60,8 +60,9 @@ export default async function message({ page, expect, step, phone, newSessionInD
     // Nothing was undone, on the screen or on the server.
     await expect(page.getByLabel("Transcript").getByText(`Stub reply (chat): ${text}`)).toBeVisible()
     expect((await history(sessionId())).messages.map((m) => m.role)).toEqual(["user", "assistant"])
-    // The photo shows the toast once it has come in.
-    await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().endTime !== Infinity).map((a) => a.finished.catch(() => {}))))
+    // The photo shows the toast once it has come in. `finished` resolves to the
+    // Animation, which the page cannot hand back: return nothing.
+    await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().endTime !== Infinity).map((a) => a.finished.catch(() => {}))).then(() => {}))
   })
 
   await step("a phone keyboard's Return picks the open slash command", async () => {

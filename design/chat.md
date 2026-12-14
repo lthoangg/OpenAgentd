@@ -209,9 +209,12 @@ stacked chip (below) is 36px: its two lines need it.
   While a run goes it is the ■ Stop; a first Escape shows "esc again to
   stop" beside it, and a second one stops.
 - **The tray** above the text holds what waits on the composer: the side
-  question, the Undo notice and the "↓ N new" chip. Queued messages (each
-  with Remove) wait at the bottom of the transcript, under the running turn,
-  faded. The transcript never shows the tray's items a second time.
+  question, the Undo notice and the "↓ N new" chip. Queued messages wait at
+  the bottom of the transcript, under the running turn, faded, with Edit
+  (back into the box, after what is typed) and Remove; on a phone a tap
+  edits. One held until the turn ends also offers "Send now" after its
+  label, which steers it into the running turn. The transcript never shows
+  the tray's items a second time.
 
 ## Bottom sheets
 

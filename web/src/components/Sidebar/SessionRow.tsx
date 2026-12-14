@@ -12,6 +12,7 @@ import { InlineTitleInput } from '@/components/ui/inline-title-input'
 import { AnimatedTitle, useTitleWash } from '@/components/ui/animated-title'
 import { Skeleton } from '@/components/ui/skeleton'
 import { sessionPrefetchProps } from '@/lib/session-prefetch-row'
+import { useComposerDraftPreview } from '@/lib/composer-drafts'
 import { SessionStatusMark, sessionStateWord, sessionStatus } from './SessionStatusMark'
 import { LIST_ROW_GEOMETRY, ROW_ACTION, listRowSurface, listRowText, rowActionsReveal } from '@/components/ui/list-row'
 import { SwipeRow, type SwipeAction } from '@/components/phone/SwipeRow'
@@ -117,6 +118,11 @@ function SessionRowView({
   // last, at the edge. A session still asks before it is deleted, and the
   // row stays put while it is renamed or a chat covers the screen.
   const page = useSidebarPage()
+  // Unsent text waiting in a session's composer. The open session's draft is
+  // on screen, so it carries no mark, unless the phone's Sessions screen
+  // covers the chat.
+  const draftPreview = useComposerDraftPreview(session.id)
+  const draft = isCurrent && !page?.active ? null : draftPreview
   const swipeActions: SwipeAction[] | null = page
     ? [
         ...(canPin
@@ -176,7 +182,7 @@ function SessionRowView({
         // A ``title``, drawn by the app's title layer: a long session list
         // mounted a full tooltip component per row.
         <LongPressButton
-                title={[sessionTitle, session.read_only && 'read-only', stateWord, contextLabel, checkoutName && `worktree ${checkoutName}`, sessionDate].filter(Boolean).join(' · ')}
+                title={[sessionTitle, session.read_only && 'read-only', stateWord, contextLabel, checkoutName && `worktree ${checkoutName}`, sessionDate, draft && `Draft: ${draft}`].filter(Boolean).join(' · ')}
                 enabled={mobileLongPressActions}
                 onLongPress={() => onSessionLongPress(session)}
                 type="button"
@@ -213,6 +219,7 @@ function SessionRowView({
                 {sentFromName && <span className="sr-only">{`, sent from ${sentFromName}`}</span>}
                 {pinned && <span className="sr-only">, pinned</span>}
                 {session.goal_status && <span className="sr-only">{`, goal ${session.goal_status}`}</span>}
+                {draft && <span className="sr-only">{`, draft: ${draft}`}</span>}
               </LongPressButton>
         )}
         </div>
@@ -263,7 +270,14 @@ function SessionRowView({
             repeated the mark and squeezed the title. A running row shows its
             spinner alone. The goal stays in the row's accessible name
             (sr-only above). */}
-        {!isEditing && status !== 'running' && sessionAge && (
+        {/* A draft takes the age's place, and stays with "Show details" off:
+            it is work the user left, not a detail. */}
+        {!isEditing && status !== 'running' && draft && (
+          <span data-draft-mark className={`shrink-0 pl-1 pr-1 text-meta text-(--accent-orange-text) ${metaVisibility}`} aria-hidden="true">
+            Draft
+          </span>
+        )}
+        {!isEditing && status !== 'running' && !draft && sessionAge && (
           <span className={`shrink-0 pl-1 pr-1 text-meta tabular-nums text-(--color-text-muted) ${ageVisibility}`} aria-hidden="true">
             {sessionAge}
           </span>

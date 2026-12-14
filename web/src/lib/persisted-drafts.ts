@@ -13,6 +13,7 @@
  * this window holds a newer write it has not saved yet) and tells
  * `subscribe` listeners which keys changed, so a composer in the background
  * window can show what is being typed in the other one.
+ * `watch` hears every change, this window's included (a sidebar mark).
  */
 
 const WRITE_DELAY_MS = 250
@@ -24,6 +25,8 @@ export interface PersistedDraftMap<T> {
   clear(): void
   /** Hear about drafts another window changed (``undefined``: it was cleared). */
   subscribe(listener: (key: string, value: T | undefined) => void): () => void
+  /** Hear about every change, from this window or another. */
+  watch(listener: () => void): () => void
 }
 
 export interface PersistedDraftOptions {
@@ -72,6 +75,10 @@ export function createPersistedDraftMap<T>({ storageKey, max, maxBytesPerEntry =
   /** Keys written here since the last save: newer than anything another window sends. */
   const unsaved = new Set<string>()
   const listeners = new Set<(key: string, value: T | undefined) => void>()
+  const watchers = new Set<() => void>()
+  const notify = () => {
+    for (const watcher of watchers) watcher()
+  }
   let timer: ReturnType<typeof setTimeout> | null = null
   let listening = false
 
@@ -113,14 +120,17 @@ export function createPersistedDraftMap<T>({ storageKey, max, maxBytesPerEntry =
     const map = load()
     const theirs = parsePairs<T>(event.newValue)
     const keys = new Set([...map.keys(), ...theirs.keys()])
+    let changed = false
     for (const key of keys) {
       if (unsaved.has(key) || memoryOnly.has(key)) continue
       const next = theirs.get(key)
       if (sameJson(map.get(key), next)) continue
       if (next === undefined) map.delete(key)
       else map.set(key, next)
+      changed = true
       for (const listener of listeners) listener(key, next)
     }
+    if (changed) notify()
   }
 
   const schedule = () => {
@@ -157,6 +167,7 @@ export function createPersistedDraftMap<T>({ storageKey, max, maxBytesPerEntry =
         memoryOnly.delete(oldest.value)
       }
       schedule()
+      notify()
     },
     delete: (key) => {
       const map = load()
@@ -164,17 +175,26 @@ export function createPersistedDraftMap<T>({ storageKey, max, maxBytesPerEntry =
       memoryOnly.delete(key)
       unsaved.add(key)
       schedule()
+      notify()
     },
     clear: () => {
       entries = new Map()
       memoryOnly.clear()
       flush()
+      notify()
     },
     subscribe: (listener) => {
       load()
       listeners.add(listener)
       return () => {
         listeners.delete(listener)
+      }
+    },
+    watch: (listener) => {
+      load()
+      watchers.add(listener)
+      return () => {
+        watchers.delete(listener)
       }
     },
   }

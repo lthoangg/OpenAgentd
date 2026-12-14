@@ -14,6 +14,8 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import type { SessionResponse } from '@/api/types'
 import { useUnreadStore } from '@/stores/useUnreadStore'
 import { formatRelativeDate } from '@/utils/format'
+import { composerDrafts } from '@/lib/composer-drafts'
+import { SidebarPageContext } from '@/components/Sidebar/SidebarPageContext'
 
 const { DraftSessionRow, SessionRow } = await import('@/components/Sidebar/SessionRow')
 
@@ -309,6 +311,48 @@ describe('SessionRow weight and icons', () => {
     // The running mark and More (Pin is in More, not on the row).
     expect(sizes.length).toBeGreaterThanOrEqual(2)
     expect(new Set(sizes)).toEqual(new Set(['12']))
+  })
+})
+
+describe('SessionRow draft mark', () => {
+  afterEach(() => {
+    composerDrafts.delete('lead')
+  })
+
+  it('shows Draft in place of the age while unsent text waits in the session', () => {
+    const { container } = render(row(() => {}, lead, { isCurrent: false }))
+    expect(container.querySelector('[data-draft-mark]')).toBeNull()
+
+    act(() => composerDrafts.set('lead', { value: 'also check the PATH\nsecond line' }))
+    expect(container.querySelector('[data-draft-mark]')?.textContent).toBe('Draft')
+    const button = container.querySelector('[data-sidebar-session]')
+    expect(button?.getAttribute('title')).toContain('Draft: also check the PATH')
+    expect(button?.textContent).toContain(', draft: also check the PATH')
+
+    // Sending or clearing the box deletes the draft, and the age comes back.
+    act(() => composerDrafts.delete('lead'))
+    expect(container.querySelector('[data-draft-mark]')).toBeNull()
+  })
+
+  it('marks nothing on the open session: its draft is on screen', () => {
+    composerDrafts.set('lead', { value: 'typing here' })
+    const { container } = render(row(() => {}, lead, { isCurrent: true }))
+    expect(container.querySelector('[data-draft-mark]')).toBeNull()
+    expect(container.querySelector('[data-sidebar-session]')?.getAttribute('title')).not.toContain('Draft')
+  })
+
+  it('ignores a draft of only spaces', () => {
+    composerDrafts.set('lead', { value: '  \n ' })
+    const { container } = render(row(() => {}, lead, { isCurrent: false }))
+    expect(container.querySelector('[data-draft-mark]')).toBeNull()
+  })
+
+  it('marks the open session on the phone’s Sessions screen, which covers its chat', () => {
+    composerDrafts.set('lead', { value: 'typing here' })
+    const { container } = render(
+      <SidebarPageContext.Provider value={{ active: true }}>{row(() => {}, lead, { isCurrent: true })}</SidebarPageContext.Provider>,
+    )
+    expect(container.querySelector('[data-draft-mark]')?.textContent).toBe('Draft')
   })
 })
 

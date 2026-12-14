@@ -86,9 +86,26 @@ export function decideQueuedAfterFailure(input: {
  * (or before a reload) stays queued and goes out with the next message.
  * A prompt another workspace's agent sent is not the user's to take back.
  */
-function canCallOff(message: PendingMessage): boolean {
+export function canCallOff(message: PendingMessage): boolean {
   if (message.sentFromWorkspace) return false
   return !message.attachments?.length || Boolean(message.files?.length)
+}
+
+/**
+ * "Send now" on a held message: take it off the server's hold (the queued
+ * row's cancel) and steer it into the running turn, as the composer's steer
+ * would. A turn that ended meanwhile starts a new one with it, as the hold
+ * would have. ``already``: its turn started first; ``unsent``: the steer
+ * failed after the hold was dropped, so the caller hands the text back.
+ */
+export async function sendHeldNow(message: PendingMessage): Promise<'sent' | 'already' | 'unsent' | 'failed'> {
+  const { _workspace: workspace, removePendingMessage } = useAgentStore.getState()
+  if (!workspace || !canCallOff(message)) return 'failed'
+  const outcome = await removePendingMessage(message.id)
+  if (outcome === 'sent') return 'already'
+  if (outcome === 'failed') return 'failed'
+  const delivered = await sendFromComposer(workspace, message.content, message.files, message.mentions)
+  return delivered ? 'sent' : 'unsent'
 }
 
 /**

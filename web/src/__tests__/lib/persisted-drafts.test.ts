@@ -144,4 +144,22 @@ describe('drafts shared between windows', () => {
     expect(a.get('s1')).toBe('typing here')
     stop()
   })
+
+  it('tells watchers about every change, this window’s and another’s', () => {
+    const a = reload<string>()
+    let calls = 0
+    const stop = a.watch(() => calls++)
+
+    a.set('s1', 'typed')
+    a.delete('s1')
+    a.delete('s1')
+    expect(calls).toBe(2)
+    hide()
+
+    writeFromOtherWindow([['s2', 'from the other window']])
+    expect(calls).toBe(3)
+    stop()
+    a.set('s3', 'unheard')
+    expect(calls).toBe(3)
+  })
 })

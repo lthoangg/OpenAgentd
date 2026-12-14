@@ -36,20 +36,11 @@ import { backgroundSuspendsSockets } from '@/hooks/use-platform'
 import { shellResumed } from '@/lib/shell-resume'
 import { isDirectUserBlock } from '@/stores/useAgentStore/helpers'
 import { topBlockingLayer } from '@/lib/keyboard/layers'
-import { createPersistedDraftMap } from '@/lib/persisted-drafts'
+import { composerDrafts } from '@/lib/composer-drafts'
+import { returnToComposer } from './heldMessages'
 import { nextPaint } from '@/lib/next-paint'
 import type { InputComposerHandle } from '../InputComposer'
 import type { MessageAttachment } from '@/api/types'
-
-interface SessionDraft {
-  value: string
-}
-
-/**
- * Composer text per session. Persisted so a reload or a renderer crash does
- * not lose a half-written prompt (attachments are not: they are `File`s).
- */
-const composerDrafts = createPersistedDraftMap<SessionDraft>({ storageKey: 'oa.drafts.composer.v1', max: 50 })
 
 export interface UseSessionBootstrapArgs {
   sessionId?: string
@@ -308,7 +299,10 @@ export function useSessionBootstrap({
   // — the latter decouples future callers (buttons elsewhere, other views)
   // from this component's ref.
   const handleDraftValueChange = useCallback((value: string) => {
-    const key = useAgentStore.getState().sessionId ?? (!sessionId && workspace ? draftComposerKey(workspace) : null)
+    // The view's own session first: opening a session mounts its view (and
+    // its empty composer) while the store still names the session being
+    // left, whose draft an empty box would otherwise delete.
+    const key = sessionId ?? useAgentStore.getState().sessionId ?? (workspace ? draftComposerKey(workspace) : null)
     if (!key) return
     if (value) {
       composerDrafts.set(key, { value })
@@ -407,18 +401,15 @@ export function useSessionBootstrap({
     inputRef.current?.focus()
   }, [inputRef])
 
-  // Restore a queued message's text and files into the composer (fired by
-  // the X button on PendingMessageQueue). Overwrites any current draft —
-  // matches the /undo restore semantics above. Files come back as the
-  // original File objects kept on the pending message, since cancelling
-  // deletes the persisted uploads server-side.
+  // Put a queued message's text and files back in the composer (Edit and
+  // Undo on PendingMessageQueue), after anything already typed, so nothing
+  // the user wrote meanwhile is lost. Files come back as the original File
+  // objects kept on the pending message, since cancelling deletes the
+  // persisted uploads server-side.
   useEffect(() => {
     const handler = (e: Event) => {
-      const detail = (e as CustomEvent<{ content?: string; files?: File[] }>).detail
-      const content = detail?.content ?? ''
-      inputRef.current?.setValue(content)
-      inputRef.current?.setFiles(detail?.files ?? [])
-      inputRef.current?.focus()
+      const detail = (e as CustomEvent<{ content?: string; files?: File[]; mentions?: string[] }>).detail
+      returnToComposer(inputRef.current, [{ content: detail?.content ?? '', files: detail?.files, mentions: detail?.mentions }])
     }
     window.addEventListener('queue:restore-draft', handler)
     return () => window.removeEventListener('queue:restore-draft', handler)

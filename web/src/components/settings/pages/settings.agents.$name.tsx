@@ -23,7 +23,7 @@ import { EditorDeleteRow } from '@/components/settings/EditorDeleteRow'
 import { EditorSubHeader } from '@/components/settings/EditorSubHeader'
 import { ModelCombobox, type ModelOption } from '@/components/settings/ModelCombobox'
 import { levelLabel, withSaved } from '@/components/settings/model-options'
-import { profileKey } from '@/components/settings/pages/settings.agents'
+import { profileKey, useProfileWorkspace } from '@/components/settings/pages/settings.agents'
 import { SaveBar } from '@/components/settings/SaveBar'
 import { SettingsLoadError, SettingsSkeleton } from '@/components/settings/SettingsPage'
 import { TagField } from '@/components/settings/TagField'
@@ -48,7 +48,6 @@ import {
   useSaveAgentProfileMutation,
   useSkillFilesQuery,
 } from '@/queries'
-import { useAgentStore } from '@/stores/useAgentStore'
 import { useToastStore } from '@/stores/useToastStore'
 import { errorMessage } from '@/utils/errors'
 import { workspaceLabel } from '@/utils/workspace'
@@ -66,7 +65,7 @@ interface AgentEditorPageProps {
 }
 
 export function AgentEditorPage({ mode, selected, onBack, onSaved }: AgentEditorPageProps) {
-  const workspace = useAgentStore((s) => s._workspace)
+  const workspace = useProfileWorkspace()
   const profilesQ = useAgentProfilesQuery(workspace)
   const profiles = profilesQ.data?.profiles
   const original = mode === 'edit' ? profiles?.find((p) => profileKey(p) === selected) : undefined

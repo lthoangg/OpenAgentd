@@ -29,9 +29,11 @@ const PROFILES: AgentProfile[] = [
 let saved: AgentProfileSaveBody[]
 let deleted: string[]
 
-function renderEditor(props: { mode: 'new' | 'edit'; selected: string | null }) {
+/** `chat`: the session is in the Chat workspace, which has no project folder. */
+function renderEditor(props: { mode: 'new' | 'edit'; selected: string | null }, { chat = false } = {}) {
   const client = testQueryClient({ staleTime: Number.POSITIVE_INFINITY })
-  client.setQueryData(queryKeys.agentProfiles(WORKSPACE), { profiles: PROFILES })
+  client.setQueryData(queryKeys.agentProfiles(chat ? null : WORKSPACE), { profiles: chat ? PROFILES.filter((p) => p.source !== 'project') : PROFILES })
+  client.setQueryData(queryKeys.coding.tree(), { repositories: [], chat: chat ? { path: WORKSPACE, name: 'Chat' } : null })
   client.setQueryData(queryKeys.agentFiles.registry(), {
     tools: [{ name: 'read', description: 'Read files' }, { name: 'shell', description: 'Run commands' }, { name: 'patch', description: 'Edit files' }],
     skills: [],
@@ -73,6 +75,17 @@ afterEach(() => {
 const saveBar = () => screen.queryByRole('region', { name: 'Unsaved changes' })
 
 describe('editing a profile', () => {
+  it('saves a new agent globally from the Chat workspace, which has no project folder', async () => {
+    renderEditor({ mode: 'new', selected: null }, { chat: true })
+    expect(screen.queryByRole('radiogroup', { name: 'Where' })).toBeNull()
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'notes' } })
+    fireEvent.change(screen.getByLabelText('Description'), { target: { value: 'Writes notes.' } })
+    fireEvent.click(within(saveBar()!).getByRole('button', { name: /^Create agent/ }))
+    await waitFor(() => expect(saved).toHaveLength(1))
+    expect(saved[0].scope).toBe('global')
+    expect(saved[0].workspace).toBeUndefined()
+  })
+
   it('names the page for the agent and the file Save writes, with its fields filled in', () => {
     renderEditor({ mode: 'edit', selected: 'project:reviewer' })
     expect(screen.getByRole('heading', { level: 1, name: 'reviewer' })).toBeInTheDocument()

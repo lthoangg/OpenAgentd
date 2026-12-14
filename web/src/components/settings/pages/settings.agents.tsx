@@ -16,6 +16,7 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { SectionCard } from '@/components/ui/section-card'
 import { useIsPhone } from '@/hooks/use-is-phone'
 import { useAgentProfilesQuery } from '@/queries'
+import { isChatWorkspacePath, useChatWorkspace } from '@/queries/useChatWorkspace'
 import { useAgentStore } from '@/stores/useAgentStore'
 import type { SettingsSection } from '@/stores/useSettingsStore'
 import { cn } from '@/lib/utils'
@@ -24,6 +25,17 @@ import { workspaceLabel } from '@/utils/workspace'
 /** How the settings store names a profile it opens: `project:reviewer`, `global:openagentd`. */
 export function profileKey(profile: Pick<AgentProfile, 'source' | 'name'>): string {
   return `${profile.source}:${profile.name}`
+}
+
+/**
+ * The workspace whose own profiles the Agents pages show and save, or null.
+ * The Chat workspace has no project folder for profiles (the server refuses
+ * one there), so it counts as none.
+ */
+export function useProfileWorkspace(): string | null {
+  const workspace = useAgentStore((s) => s._workspace)
+  const chat = useChatWorkspace()
+  return workspace && !isChatWorkspacePath(workspace, chat) ? workspace : null
 }
 
 interface Group {
@@ -50,7 +62,7 @@ function groupsOf(profiles: readonly AgentProfile[], workspace: string | null): 
 }
 
 export function AgentsSettingsPage({ onOpen }: { onOpen: (section: SettingsSection, name?: string) => void }) {
-  const workspace = useAgentStore((s) => s._workspace)
+  const workspace = useProfileWorkspace()
   const query = useAgentProfilesQuery(workspace)
   const isPhone = useIsPhone()
   const groups = groupsOf(query.data?.profiles ?? [], workspace)

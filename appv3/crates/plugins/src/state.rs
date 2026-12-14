@@ -42,7 +42,7 @@ pub fn disabled(config_dir: &Path) -> BTreeSet<String> {
 }
 
 /// Enables or disables the plugin `name` and writes `plugins.json`
-/// atomically (a temporary file, then a rename), creating `config_dir` if
+/// atomically and durably (a synced temporary file, a rename, a synced directory), creating `config_dir` if
 /// needed. Other keys in an existing file are kept; an invalid file is
 /// replaced.
 pub fn set_enabled(config_dir: &Path, name: &str, enabled: bool) -> io::Result<()> {
@@ -83,6 +83,19 @@ fn write_atomic(path: &Path, data: &[u8]) -> io::Result<()> {
     let result = result.and_then(|()| fs::rename(&temporary, path));
     if result.is_err() {
         let _ = fs::remove_file(&temporary);
+    } else if let Some(dir) = path.parent() {
+        sync_dir(dir);
     }
     result
+}
+
+/// Best-effort fsync of a directory, making a rename in it durable. Windows
+/// cannot open directories for this (and NTFS journals renames).
+fn sync_dir(dir: &Path) {
+    #[cfg(unix)]
+    if let Ok(d) = fs::File::open(dir) {
+        let _ = d.sync_all();
+    }
+    #[cfg(not(unix))]
+    let _ = dir;
 }

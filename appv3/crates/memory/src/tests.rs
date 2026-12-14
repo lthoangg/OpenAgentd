@@ -250,3 +250,21 @@ fn a_symlinked_folder_of_pages_is_still_listed() {
     walk_md(d.path(), &mut all);
     assert_eq!(all.len(), 1);
 }
+
+/// A page is replaced whole through core's writer (synced file, synced
+/// directory), stays owner-only as before, and leaves no temporary file.
+#[test]
+fn a_written_page_is_replaced_whole_and_owner_only() {
+    let d = tempfile::tempdir().unwrap();
+    let page = d.path().join("topics").join("db.md");
+    write_atomic(&page, "one").unwrap();
+    write_atomic(&page, "two").unwrap();
+    assert_eq!(std::fs::read_to_string(&page).unwrap(), "two");
+    let names: Vec<_> = std::fs::read_dir(page.parent().unwrap()).unwrap().map(|e| e.unwrap().file_name()).collect();
+    assert_eq!(names, ["db.md"]);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        assert_eq!(std::fs::metadata(&page).unwrap().permissions().mode() & 0o777, 0o600);
+    }
+}

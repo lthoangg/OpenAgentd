@@ -646,13 +646,10 @@ pub fn read_page(root: &Path, rel: &str) -> Result<Page, MemoryError> {
     Ok(Page { path: rel.replace('\\', "/"), content, frontmatter: fm, etag: compute_etag(&raw) })
 }
 
-fn write_atomic(target: &Path, raw: &[u8]) -> std::io::Result<()> {
-    let parent = target.parent().unwrap_or(Path::new("."));
-    std::fs::create_dir_all(parent)?;
-    let mut tf = tempfile::Builder::new().prefix(".tmp_mem_").tempfile_in(parent)?;
-    std::io::Write::write_all(&mut tf, raw)?;
-    tf.persist(target).map_err(|e| e.error)?;
-    Ok(())
+/// Owner-only, like every file the agent keeps for the user, and durable:
+/// the page is synced before the rename and the directory after it.
+fn write_atomic(target: &Path, text: &str) -> std::io::Result<()> {
+    appv3_core::secret_files::write_secret_file(target, text)
 }
 
 /// `write_page` → `(page, is_no_op)`.
@@ -680,7 +677,7 @@ pub async fn write_page(root: &Path, rel: &str, content: &str, if_match: Option<
             return Err(MemoryError::PreconditionFailed("Target file was modified before commit.".into()));
         }
     }
-    write_atomic(&target, raw)?;
+    write_atomic(&target, content)?;
     let (fm, _) = parse_frontmatter(content);
     Ok((Page { path: rel.replace('\\', "/"), content: content.into(), frontmatter: fm, etag: compute_etag(raw) }, false))
 }

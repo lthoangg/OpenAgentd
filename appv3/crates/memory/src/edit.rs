@@ -128,7 +128,7 @@ pub fn apply(root: &Path, page: &str, action: &Action) -> Result<String, String>
         None => None,
     };
     match &next {
-        Some(content) => write_atomic(&target, content.as_bytes()).map_err(|e| e.to_string())?,
+        Some(content) => write_atomic(&target, content).map_err(|e| e.to_string())?,
         None => std::fs::remove_file(&target).map_err(|e| e.to_string())?,
     }
     let what = match (&next, action) {

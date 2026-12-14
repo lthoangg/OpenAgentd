@@ -277,7 +277,6 @@ export function useMobileViewportGuards() {
     // Only the apps block zoom; a phone browser keeps its pinch and double tap.
     const blocksZoom = isMobileApp({ isTauri, os })
     if (blocksZoom) {
-      root.setAttribute('data-mobile-app', '')
       document.addEventListener('gesturestart', preventGestureZoom)
       document.addEventListener('gesturechange', preventGestureZoom)
       document.addEventListener('gestureend', preventGestureZoom)
@@ -290,7 +289,6 @@ export function useMobileViewportGuards() {
       document.removeEventListener('focusin', handleFocusIn)
       document.removeEventListener('focusout', handleFocusOut)
       root.removeAttribute('data-mobile-shell')
-      root.removeAttribute('data-mobile-app')
       root.removeAttribute('data-keyboard-open')
       if (riseTimer) clearTimeout(riseTimer)
       root.removeAttribute('data-vp-rise')

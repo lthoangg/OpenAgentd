@@ -86,10 +86,7 @@ describe('useMobileViewportGuards', () => {
     const gesture = new Event('gesturestart', { cancelable: true })
     document.dispatchEvent(gesture)
     expect(gesture.defaultPrevented).toBe(true)
-    // index.css lets only a browser keep ``pinch-zoom`` in its touch-action.
-    expect(document.documentElement.hasAttribute('data-mobile-app')).toBe(true)
     unmount()
-    expect(document.documentElement.hasAttribute('data-mobile-app')).toBe(false)
   })
 
   it('shrinks --app-vh and flags keyboard-open when the keyboard opens', () => {
@@ -371,7 +368,6 @@ describe('useMobileViewportGuards', () => {
       const gesture = new Event('gesturestart', { cancelable: true })
       document.dispatchEvent(gesture)
       expect(gesture.defaultPrevented).toBe(false)
-      expect(root.hasAttribute('data-mobile-app')).toBe(false)
 
       // Zoomed in, the visual viewport is smaller than the layout: not the keyboard.
       vv.scale = 2

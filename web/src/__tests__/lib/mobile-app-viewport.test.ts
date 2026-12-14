@@ -20,6 +20,7 @@ beforeEach(() => {
 
 afterEach(() => {
   meta.remove()
+  document.documentElement.removeAttribute('data-mobile-app')
 })
 
 describe('lockViewportZoomInApp', () => {
@@ -34,10 +35,17 @@ describe('lockViewportZoomInApp', () => {
     }
   })
 
+  it('marks the app on <html> at startup, so index.css has it from the first frame', () => {
+    platform = { isTauri: true, os: 'ios', isMacOverlay: false }
+    lockViewportZoomInApp()
+    expect(document.documentElement.hasAttribute('data-mobile-app')).toBe(true)
+  })
+
   it('leaves a phone browser zoomable (WCAG 1.4.4)', () => {
     platform = { isTauri: false, os: 'ios', isMacOverlay: false }
     lockViewportZoomInApp()
     expect(meta.content).toBe(PAGE_VIEWPORT)
+    expect(document.documentElement.hasAttribute('data-mobile-app')).toBe(false)
   })
 
   it('leaves the desktop app alone', () => {

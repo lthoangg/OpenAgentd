@@ -13,9 +13,11 @@ import { FileTypeIcon } from '../FileTypeIcon'
 import { FileRefContext, MarkdownLink } from '../FileRefLink'
 import { findCommittedMentions } from '../InputComposer/mentions'
 import { DesignFeedbackCard } from '../DesignFeedbackViews'
+import { lazySurface } from '@/lib/lazy-surface'
 import { PlanCommentsCard } from '../PlanReview/PlanCommentsViews'
 import { splitPlanComments } from '../PlanReview/plan-comments-block'
 import { splitDesignFeedback } from '@/lib/design-feedback'
+import { splitPastedText } from '@/lib/pasted-text'
 import { resolveApiUrl } from '@/api/client'
 import { formatTime, formatFullDateTime } from '@/utils/format'
 import { ModelName } from '@/components/ui/model-name'
@@ -30,6 +32,9 @@ import { useImageBox } from '@/lib/image-size'
 import { DURATIONS_S, EASINGS, cssEasing } from '@/lib/motion'
 import { replyLabel, type ReplyFrom, type SentFrom } from '@/utils/workspace-messages'
 import { TurnActionButton } from './TurnActionButton'
+
+// Loaded with the first message that holds a long paste.
+const PastedTextCard = lazySurface(() => import('../PastedTextViews'), 'PastedTextCard')
 
 /**
  * A phone's Edit and Copy sit side by side at 28px: each keeps a 44px target
@@ -429,10 +434,12 @@ export const UserBubble = memo(function UserBubble({ content, timestamp, attachm
     setActionsOpen(true)
   })
 
-  // Design feedback from the Preview tab and comments from the Plan tab show
-  // as cards, not raw text; the collapse and mention rendering below only
-  // see the typed text.
-  const { text: withoutPlan, block: planComments } = splitPlanComments(content)
+  // Long pastes, design feedback from the Preview tab and comments from the
+  // Plan tab show as cards, not raw text; the collapse and mention rendering
+  // below only see the typed text. Pastes come out first: they are read by
+  // length, and the others tidy blank lines.
+  const { text: withoutPastes, blocks: pastedTexts } = splitPastedText(content)
+  const { text: withoutPlan, block: planComments } = splitPlanComments(withoutPastes)
   const { text, blocks: feedbackBlocks } = splitDesignFeedback(withoutPlan)
   const renderedLines = useRenderedLines(textRef, text)
   const needsCollapse = (renderedLines ?? estimateWrappedLines(text)) > USER_COLLAPSE_AFTER_LINES
@@ -600,6 +607,9 @@ export const UserBubble = memo(function UserBubble({ content, timestamp, attachm
          </div>
           )}
 
+         {pastedTexts.map((paste, index) => (
+           <PastedTextCard key={`paste-${index}`} paste={paste} />
+         ))}
          {feedbackBlocks.map((feedback, index) => (
            <DesignFeedbackCard key={index} feedback={feedback} onMentionFileOpen={onMentionFileOpen} />
          ))}

@@ -146,6 +146,21 @@ stacked chip (below) is 36px: its two lines need it.
   button: while one needs the user, "+" carries a 6px dot in the orange
   text tone (its description names the connector) and opens at that
   section.
+- **A long paste** (40 or more lines, or 4,000 characters) becomes a
+  "Pasted text · N lines" chip above the box, beside the files, showing
+  its first line in mono, instead of filling the box. ⌘Z right after
+  puts it in the box as text, and so does a paste inside an open code
+  block. The chip opens a peek to read or edit it, with "Put in the box"
+  (a popover on desktop, a bottom sheet on a phone). On send it follows
+  the typed text as a `<pasted-text>` block (`lib/pasted-text`), and the
+  sent prompt shows it as a card under the bubble: closed to its size and
+  first line, opened in place to a scrolling block with Copy.
+- **New lines follow the text.** ⇧↵ (a phone's Return, which never sends)
+  on a `- `, `* `, `1. ` or `- [ ] ` line starts the next item; on an empty
+  item the marker goes and the list ends. Inside a code block that is still
+  open, Enter adds a line and the deck shows `↵ new line · ⌘↵ send`; ⌘↵ /
+  Ctrl+↵ sends from there (⌥↵ queues during a turn). Closing the block gives
+  Enter back.
 - **The run chip** names the model in sans (`claude-sonnet-4-6`), a label
   rather than an ID to copy, then the thinking level and a pinned account in
   words. The `provider:model` ID is in mono in its tooltip

@@ -730,8 +730,8 @@ fn save_tokens(tokens: &Map<String, Value>, slot: &mut TokenSlot, sink: Option<&
     say(
         sink,
         "success",
-        &format!("Saved to {}{suffix}. Use model: codex:gpt-5.4", slot.display()),
-        json!({"credential_id": slot.credential_id, "account_label": slot.label(), "account_id": account_id.unwrap_or_default(), "suggested_model": "codex:gpt-5.4"}),
+        &format!("Saved to {}{suffix}. Use model: codex:gpt-6-luna", slot.display()),
+        json!({"credential_id": slot.credential_id, "account_label": slot.label(), "account_id": account_id.unwrap_or_default(), "suggested_model": "codex:gpt-6-luna"}),
     );
     Ok(())
 }
@@ -859,16 +859,16 @@ mod tests {
     #[test]
     fn overlay_matches_v2_rules() {
         let data = json!({"models": [
-            {"slug": "gpt-5.4", "context_window": 272000},
+            {"slug": "gpt-6-luna", "context_window": 272000},
             {"slug": "GPT-X", "max_context_window": 1000, "effective_context_window_percent": 50},
             {"slug": "bad", "context_window": true},
             {"slug": "pct", "context_window": 100, "effective_context_window_percent": 0},
         ]});
         let o = model_registry_overlay(Some(&data));
-        assert_eq!(o["codex:gpt-5.4"]["limits"]["max_input_tokens"], 258400);
+        assert_eq!(o["codex:gpt-6-luna"]["limits"]["max_input_tokens"], 258400);
         assert_eq!(o["codex:gpt-x"]["limits"]["max_input_tokens"], 500);
         assert!(!o.contains_key("codex:bad") && !o.contains_key("codex:pct"));
-        assert_eq!(model_ids(Some(&data)), vec!["GPT-X", "bad", "gpt-5.4", "pct"]);
+        assert_eq!(model_ids(Some(&data)), vec!["GPT-X", "bad", "gpt-6-luna", "pct"]);
     }
 
     #[test]

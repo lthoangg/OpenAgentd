@@ -196,7 +196,8 @@
     "description": "Use your Copilot subscription \u2014 OAuth, no API key.",
     "kind": "oauth",
     "suggested_models": [
-      "gpt-4.1"
+      "gpt-*-sol",
+      "gpt-*"
     ],
     "env_var": "",
     "models_dev_provider_id": "github-copilot",

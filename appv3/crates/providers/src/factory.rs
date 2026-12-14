@@ -165,14 +165,14 @@ pub fn parse_model_str(model_str: Option<&str>) -> ProviderResult<(&str, &str)> 
     let model_str = model_str.unwrap_or("");
     if model_str.is_empty() {
         return Err(ProviderError::Invalid(
-            "No model specified. Set 'model' in the agent's .md frontmatter (format: 'provider:model', e.g. 'googlegenai:gemini-3.1-flash').".into(),
+            "No model specified. Set 'model' in the agent's .md frontmatter (format: 'provider:model', e.g. 'googlegenai:gemini-4-carbon').".into(),
         ));
     }
     if model_str.contains(UNCONFIGURED_TOKEN) {
         return Err(ProviderError::Unconfigured(unconfigured_message(None)));
     }
     let Some((name, model)) = model_str.split_once(':') else {
-        return Err(ProviderError::Invalid(format!("Invalid model format '{model_str}'. Expected 'provider:model' (e.g. 'zai:glm-5-turbo', 'googlegenai:gemini-3.1-flash').")));
+        return Err(ProviderError::Invalid(format!("Invalid model format '{model_str}'. Expected 'provider:model' (e.g. 'zai:glm-5-turbo', 'googlegenai:gemini-4-carbon').")));
     };
     Ok((name, model))
 }
@@ -511,7 +511,7 @@ mod tests {
     fn official_openai_keeps_chat_completions_when_configured() {
         let mut kw = Kwargs::new();
         kw.insert("responses_api".into(), serde_json::json!(false));
-        assert!(!openai_provider("sk-test", "gpt-4.1", kw).unwrap().use_responses);
+        assert!(!openai_provider("sk-test", "gpt-6-luna", kw).unwrap().use_responses);
     }
 
     #[test]

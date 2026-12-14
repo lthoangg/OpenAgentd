@@ -577,7 +577,7 @@ mod tests {
             (serde_json::json!({"source": "exa"}), vec!["exa", "free"], vec![]),
             (serde_json::json!({"source": "exa", "fallback": true}), vec!["exa", "free"], vec![]),
             (serde_json::json!({"source": "firecrawl", "fallback": false}), vec!["firecrawl"], vec![]),
-            (serde_json::json!({"source": "model", "model": "openai:gpt-5-mini", "fallback": true}), vec!["openai", "free"], vec![("openai", "gpt-5-mini")]),
+            (serde_json::json!({"source": "model", "model": "openai:gpt-6-luna", "fallback": true}), vec!["openai", "free"], vec![("openai", "gpt-6-luna")]),
             (serde_json::json!({"source": "model", "model": "anthropic:claude-haiku-4-5", "fallback": false}), vec!["anthropic"], vec![("anthropic", "claude-haiku-4-5")]),
             (serde_json::json!({"source": "model", "fallback": false}), vec!["free"], vec![]),
         ];
@@ -604,11 +604,11 @@ mod tests {
     #[test]
     fn serialises_like_pydantic_model_dump() {
         let mut cfg = RuntimeSettings::default();
-        cfg.providers.insert("openai".into(), ProviderUiSettings { visible_models: vec!["gpt-5".into()], ..Default::default() });
+        cfg.providers.insert("openai".into(), ProviderUiSettings { visible_models: vec!["gpt-6-luna".into()], ..Default::default() });
         let text = to_pyyaml(&cfg).unwrap();
         assert_eq!(
             text,
-            "title_generation:\n  enabled: true\nsummarization: {}\nproviders:\n  openai:\n    visible_models:\n    - gpt-5\n    cached_models: []\n    is_disconnected: false\nlsp: {}\n"
+            "title_generation:\n  enabled: true\nsummarization: {}\nproviders:\n  openai:\n    visible_models:\n    - gpt-6-luna\n    cached_models: []\n    is_disconnected: false\nlsp: {}\n"
         );
     }
 

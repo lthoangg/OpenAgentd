@@ -579,6 +579,33 @@ describe('Sidebar page mode: Settings top right, Automations and Usage at the en
     }
   })
 
+  it('puts missing folders in one card row above the list end, and keeps them there once unfolded', async () => {
+    globalThis.fetch = mock(async (input: unknown) => {
+      if (String(input).includes('/api/agent/workspace/tree')) {
+        return new Response(JSON.stringify({
+          repositories: [
+            { path: '/repo/project', name: 'project', worktrees: [], group_ids: [] },
+            { path: '/repo/gone', name: 'gone', missing: true, worktrees: [], group_ids: [] },
+          ],
+          chat: null,
+          groups: [],
+        }))
+      }
+      return new Response(null, { status: 404 })
+    }) as typeof fetch
+    const { view } = await renderPage()
+    const fold = await screen.findByRole('button', { name: '1 missing folder' })
+    expect(fold.closest('[data-sidebar-missing-folders]')?.querySelector('.rounded-surface')).toBeTruthy()
+    const end = view.container.querySelector('[data-sessions-page-end]') as HTMLElement
+    expect(fold.compareDocumentPosition(end) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Actions for gone' })).toBeNull()
+
+    fireEvent.click(fold)
+    // Inside the fold a missing folder stays even with no chats, so it can be located or removed.
+    const group = (await screen.findByRole('button', { name: 'Actions for gone' })).closest('[data-sidebar-workspace-group]')!
+    expect(group.hasAttribute('data-hide-when-empty')).toBe(false)
+  })
+
   it('closes the list with Automations and Usage, each with one line', async () => {
     const onOpenScheduler = mock(() => {})
     const { view } = await renderPage({ onOpenScheduler })

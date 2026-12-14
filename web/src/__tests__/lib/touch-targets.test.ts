@@ -130,6 +130,14 @@ describe('controls that measured under the size rule', () => {
     expect(rowChipClass()).toMatch(/phone:h-\(--phone-control\) phone:min-w-\(--phone-control\)/)
   })
 
+  it('sizes the sidebar\'s Show more, workspace rows and the missing-folders row at the list row step on touch', () => {
+    // The session rows' step: 36px on a tablet, the phone step on a phone.
+    expect(readSrc('components/Sidebar/SessionRow.tsx')).toMatch(/className="flex h-6 [^"]*pointer-coarse:h-\(--spacing-list-row\)"/)
+    const tree = readSrc('components/Sidebar/WorkspaceTree.tsx')
+    expect(tree).toContain("'group mx-1.5 flex h-(--spacing-list-row) items-center rounded-control'")
+    expect(tree).toContain("'flex h-(--spacing-list-row) w-full items-center gap-1.5 rounded-control")
+  })
+
   it('gives the row chip a 24px target with a mouse without changing the 20px pill', () => {
     expect(rowChipClass()).toMatch(/(^|\s)h-5(\s|$)/)
     expect(rowChipClass()).toContain('pointer-fine:before:-inset-y-0.5')

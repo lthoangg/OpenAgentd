@@ -37,6 +37,13 @@ the workspace's latest session (a draft when it has none). The workspace on
 screen just unfolds. From the keyboard ←/→ on the name fold, so the chevron
 is not a Tab stop. The active workspace's name is in ink, at the row's one
 weight; a row's hover and press wash is the list row's (`listRowSurface`).
+A folded workspace in which a session waits on you or works shows that
+state's mark and count beside its name (touch shows it unfolded too).
+Workspaces whose folder is gone leave the list: one muted **N missing
+folders** row after the last workspace, above a hairline, unfolds to them,
+each with its ⚠ and its actions (Locate, Remove). It opens by itself while
+the workspace on screen is one of them. Rows, Show more and that row take
+the list row's height, so on touch they follow the session rows' step.
 
 ## Agent sessions
 

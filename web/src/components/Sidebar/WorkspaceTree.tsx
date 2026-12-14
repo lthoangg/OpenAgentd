@@ -11,8 +11,12 @@
  * iOS lists group: its name as a small heading (a tap or a hold opens its
  * actions sheet), the worktree chip beside it, and its latest three chats in
  * a card under it, then "Show all N". Nothing folds there.
+ *
+ * Workspaces whose folder is gone leave the list for one "N missing
+ * folders" row at its end (a card on the page), which unfolds to them; it
+ * opens by itself while the workspace on screen is one of them.
  */
-import type { Dispatch, SetStateAction } from 'react'
+import { useState, type Dispatch, type SetStateAction } from 'react'
 import type { ReactNode } from 'react'
 import { ChevronRight, FolderPlus, GitBranch, Loader2, MessageCircle, MoreHorizontal, Plus } from 'lucide-react'
 import type { SessionResponse } from '@/api/types'
@@ -156,47 +160,16 @@ export function WorkspaceTree({
   // The phone's Chats lists workspaces that have chats (gallery page 5). With
   // none anywhere, it says what to do instead of a bare heading.
   const noChatsOnPhone = isMobile && noChats && sourceWorkspaces.length > 0
+  const isMissing = (path: string) => Boolean(workspaceByPath.get(path)?.missing)
+  const presentWorkspaces = sourceWorkspaces.filter((path) => !isMissing(path))
+  const missingWorkspaces = sourceWorkspaces.filter(isMissing)
+  const activeIsMissing = missingWorkspaces.some((path) => path === activeWorkspace || path === activeWorktreeSource)
+  // Folded until opened; null follows the workspace on screen.
+  const [missingChoice, setMissingOpen] = useState<boolean | null>(null)
+  const missingOpen = missingChoice ?? activeIsMissing
+  const missingLabel = `${missingWorkspaces.length} missing folder${missingWorkspaces.length === 1 ? '' : 's'}`
 
-  return (
-    <div data-sidebar-tree="" data-settling={settling ? '' : undefined} className="flex flex-1 flex-col pb-2">
-      {workspaceTreeFailed && workspaceTree.length === 0 && (
-        <LoadError
-          message="Couldn't load workspaces."
-          retrying={workspaceTreeRetrying}
-          onRetry={() => { void refetchWorkspaceTree() }}
-          className="mx-1.5 my-1"
-        />
-      )}
-
-      {!workspaceTreePending && !workspaceTreeFailed && visibleWorkspaces.length === 0 && (
-        <EmptyState
-          compact
-          icon={FolderPlus}
-          title="No workspaces yet"
-          body="A workspace is a folder the agent works in."
-          className="px-3 py-3"
-          action={(
-            <Button type="button" size="sm" onClick={() => { onOpenWorkspace() }}>
-              Open workspace…
-            </Button>
-          )}
-        />
-      )}
-
-      {activeGroupFilter && (
-        // The group filter, named above the list, with a one-step way back.
-        <FilterStrip
-          className="mx-1.5"
-          data-sidebar-group-filter=""
-          dot={groupColor(activeGroupFilter)}
-          prefix="Group: "
-          name={activeGroupFilter.name}
-          showAllLabel="Show all workspaces"
-          onShowAll={() => setGroupFilter(null)}
-        />
-      )}
-
-      {!noChatsOnPhone && sourceWorkspaces.map((path) => {
+  const renderWorkspace = (path: string, inMissing = false) => {
         // Chat is pinned and not a repository: no worktrees, no rename, no
         // removal — only the expand toggle and "New session" apply.
         const sourceIsChat = isChatPath(path)
@@ -216,8 +189,8 @@ export function WorkspaceTree({
           .filter(sessionWorking)
           .sort((a, b) => (sessionActivityTime(b) ?? '').localeCompare(sessionActivityTime(a) ?? ''))
         const sourceHasRunningSession = sourceRunningSessions.length > 0
-        // Touch: the row says when a session inside waits or runs, so a
-        // folded workspace still shows it (mockup J2).
+        // The row says when a session inside waits on you or works: always
+        // on touch, and while the workspace is folded with a mouse.
         const sourceWaitingCount = checkouts.listPaths
           .flatMap((checkout) => sessionsByWorkspace.get(checkout) ?? [])
           .filter((session) => sessionActivity(session) === 'needs_input').length
@@ -245,7 +218,7 @@ export function WorkspaceTree({
 
         if (page) {
           return (
-            <div key={path} className={cn('relative mt-1', settling && 'hidden')} data-sidebar-workspace-group="" data-hide-when-empty="">
+            <div key={path} className={cn('relative mt-1', settling && 'hidden')} data-sidebar-workspace-group="" data-hide-when-empty={inMissing ? undefined : ''}>
               {/* The group's heading: the name is the way to its actions
                   (New session here, worktrees, Hide), a tap or a hold, as rows
                   on a phone have no ⋯. Lined up with the other headings. */}
@@ -300,7 +273,7 @@ export function WorkspaceTree({
         }
 
         return (
-          <div key={path} className="relative" data-sidebar-workspace-group="" data-hide-when-empty={isMobile ? '' : undefined}>
+          <div key={path} className="relative" data-sidebar-workspace-group="" data-hide-when-empty={isMobile && !inMissing ? '' : undefined}>
             <div className={cn('group mx-1.5 flex h-(--spacing-list-row) items-center rounded-control', listRowSurface())}>
               {/* The chevron folds; the name opens. Keyboard users fold with
                   ←/→ on the name, so the chevron is not a Tab stop. Its
@@ -360,7 +333,7 @@ export function WorkspaceTree({
                       </span>
                       {sourceMissing && <MissingBadge />}
                       <WorkspaceGroupDots groups={sourceGroups} />
-                      {mobileLongPressActions && (sourceWaitingCount > 0 || sourceHasRunningSession) && (
+                      {(mobileLongPressActions || !sourceIsExpanded) && (sourceWaitingCount > 0 || sourceHasRunningSession) && (
                         <span data-workspace-status="" className="ml-auto flex shrink-0 items-center gap-1 pl-2 text-meta tabular-nums text-(--color-text-muted)">
                           <SessionStatusMark
                             status={sourceWaitingCount > 0 ? 'needs_input' : 'running'}
@@ -474,7 +447,69 @@ export function WorkspaceTree({
             </Collapsible>
           </div>
         )
-      })}
+  }
+
+  return (
+    <div data-sidebar-tree="" data-settling={settling ? '' : undefined} className="flex flex-1 flex-col pb-2">
+      {workspaceTreeFailed && workspaceTree.length === 0 && (
+        <LoadError
+          message="Couldn't load workspaces."
+          retrying={workspaceTreeRetrying}
+          onRetry={() => { void refetchWorkspaceTree() }}
+          className="mx-1.5 my-1"
+        />
+      )}
+
+      {!workspaceTreePending && !workspaceTreeFailed && visibleWorkspaces.length === 0 && (
+        <EmptyState
+          compact
+          icon={FolderPlus}
+          title="No workspaces yet"
+          body="A workspace is a folder the agent works in."
+          className="px-3 py-3"
+          action={(
+            <Button type="button" size="sm" onClick={() => { onOpenWorkspace() }}>
+              Open workspace…
+            </Button>
+          )}
+        />
+      )}
+
+      {activeGroupFilter && (
+        // The group filter, named above the list, with a one-step way back.
+        <FilterStrip
+          className="mx-1.5"
+          data-sidebar-group-filter=""
+          dot={groupColor(activeGroupFilter)}
+          prefix="Group: "
+          name={activeGroupFilter.name}
+          showAllLabel="Show all workspaces"
+          onShowAll={() => setGroupFilter(null)}
+        />
+      )}
+
+      {!noChatsOnPhone && presentWorkspaces.map((path) => renderWorkspace(path))}
+
+      {!noChatsOnPhone && missingWorkspaces.length > 0 && (
+        <div data-sidebar-missing-folders="" className={cn(page ? 'mt-3' : 'mt-1', page && settling && 'hidden')}>
+          {!page && <div aria-hidden="true" className="mx-3 mb-1 border-t border-(--color-border-subtle)" />}
+          <div className={page ? 'mx-1.5 overflow-hidden rounded-surface bg-(--bg-card) p-0.5' : 'mx-1.5'}>
+            <button
+              type="button"
+              onClick={() => setMissingOpen(!missingOpen)}
+              aria-expanded={missingOpen}
+              aria-controls="sidebar-missing-folders"
+              className={cn('flex h-(--spacing-list-row) w-full items-center gap-1.5 rounded-control pl-1.5 pr-1.5 text-left text-xs text-(--color-text-muted)', listRowSurface())}
+            >
+              <FoldChevron open={missingOpen} />
+              <span className="min-w-0 flex-1 truncate">{missingLabel}</span>
+            </button>
+          </div>
+          <Collapsible open={missingOpen}>
+            <div id="sidebar-missing-folders">{missingWorkspaces.map((path) => renderWorkspace(path, true))}</div>
+          </Collapsible>
+        </div>
+      )}
 
       {noChatsOnPhone && (page ? (
         // First run: one line, no button. The floating New session button

@@ -88,9 +88,11 @@ Back at a time.
   is not listed again in its workspace's three (the next latest takes its
   place; Show all still lists every one), and the heading carries no
   count. Every card on the screen has the same 6px inset. Empty workspaces
-  are hidden. With no session anywhere the page shows one muted line and
-  the floating New session button: no Workspaces header, View options or
-  Start button.
+  are hidden. Workspaces whose folder is gone come last, behind one card
+  row, **N missing folders**, above On <computer>; it unfolds to their
+  groups, shown even when empty so they can be located or removed.
+  With no session anywhere the page shows one muted line and the floating
+  New session button: no Workspaces header, View options or Start button.
   **Pull down**: a pull of 24px or more reveals the search field under the
   title, as iOS's Mail keeps it there; a pull past 64px refreshes as well,
   so one gesture never means two different things at one distance.

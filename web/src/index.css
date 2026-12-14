@@ -499,6 +499,7 @@ html[data-shell="desktop"][data-window-inactive] [aria-current]:not([aria-curren
   display: block;
 }
 [data-sidebar-tree]:has([data-workspace-loading]) > [data-sidebar-workspace-group],
+[data-sidebar-tree]:has([data-workspace-loading]) > [data-sidebar-missing-folders],
 [data-sidebar-scroller]:has([data-workspace-loading]) [data-list-section] {
   display: none;
 }

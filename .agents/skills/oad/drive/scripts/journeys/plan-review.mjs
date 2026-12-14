@@ -87,6 +87,17 @@ export default async function planReview({ page, expect, step, newSessionInDemo,
     }
   })
 
+  await step("reopened while the plan waits, the transcript shows the waiting row and no closed one", async () => {
+    // A pending submission's stored result is the question placeholder.
+    await page.reload()
+    await expect(review).toBeVisible()
+    await expect(page.getByText("Closed without a review")).toHaveCount(0)
+    await openPlan()
+    await expect(planLine).toBeVisible()
+    // The photo shows the plan once it has come in.
+    await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))).then(() => {}))
+  })
+
   await step("the user comments on a passage", async () => {
     if (!phone) {
       // With nothing to move, the Plan tab's Reply in chat focuses the message box.

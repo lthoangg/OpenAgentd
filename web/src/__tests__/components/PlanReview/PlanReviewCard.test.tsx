@@ -30,6 +30,7 @@ function render(ui: ReactElement) {
 }
 
 const SUBMITTED = 'Submitted plan revision 3 for review. Your turn ends here; the user\'s decision arrives as their next message.'
+const PLACEHOLDER = 'Waiting for the user to answer. Do not continue until their reply arrives.'
 const changesResult = (feedback: string) => `The user requested changes to plan revision 3:\n\n${feedback}\n\nAddress every point, update the plan with the \`plan\` tool, then submit it again with \`submit: true\`.`
 
 const PLAN: SessionPlan = {
@@ -100,6 +101,51 @@ describe('PlanReviewCard', () => {
     const { container } = render(<PlanReviewCard toolCallId="call-1" result={SUBMITTED} done />)
     await waitFor(() => expect(screen.getByText('Submitted for review')).toBeTruthy())
     expect(container.querySelector('[data-question-waiting]')).toBeNull()
+  })
+
+  // While the review waits, the stored result is the question placeholder
+  // (`create_pending_question_with`); the card read it as a closed review.
+  it('waits on the plan in review while its stored result is the placeholder', async () => {
+    const { container } = render(<PlanReviewCard toolCallId="call-1" result={PLACEHOLDER} done />)
+    await waitFor(() => expect(container.textContent).toBe('Needs you · plan rev 3Open plan'))
+    expect(screen.queryByText('Closed without a review')).toBeNull()
+  })
+
+  it('says a placeholder review closed once the plan is no longer in review', async () => {
+    plan = { ...PLAN, review: { state: 'drafting', revision: null } }
+    render(<PlanReviewCard toolCallId="call-1" result={PLACEHOLDER} done />)
+    await waitFor(() => expect(screen.getByText('Closed without a review')).toBeTruthy())
+  })
+
+  // The results the backend writes now (`plan::decision`), each after the
+  // line a call that also wrote the plan reports first.
+  const SAVED = 'Plan saved as revision 3 (10 lines) at .agents/plans/ship-it-0000abcd.md.\n'
+
+  it('reads an approval after the saved line', async () => {
+    plan = { ...PLAN, approved_revision: 3, review: { state: 'approved', revision: 3 } }
+    render(<PlanReviewCard toolCallId="call-1" result={`${SAVED}The user approved plan revision 3. Their approval follows as a message.`} done />)
+    await waitFor(() => expect(screen.getByText('Approved')).toBeTruthy())
+  })
+
+  it('reads comments that sent the revision back from the plan, then a newer revision as revised since', async () => {
+    const sentBack = `${SAVED}Not approved: the user sent comments on plan revision 3, which follow as a message. Revise the plan and submit it again.`
+    plan = { ...PLAN, review: { state: 'changes_requested', revision: 3 } }
+    const { unmount } = render(<PlanReviewCard toolCallId="call-1" result={sentBack} done />)
+    await waitFor(() => expect(screen.getByText('Changes requested')).toBeTruthy())
+    unmount()
+    // Revision 4 is up for review now: this card is not the one waiting.
+    plan = { ...PLAN, revision: 4, review: { state: 'in_review', revision: 4 } }
+    render(<PlanReviewCard toolCallId="call-1" result={sentBack} done />)
+    await waitFor(() => expect(screen.getByText('Revised since')).toBeTruthy())
+    expect(screen.queryByText(/^Needs you/)).toBeNull()
+  })
+
+  it('reads a review closed by a message or by Stop', () => {
+    const { unmount } = render(<PlanReviewCard toolCallId="call-1" result={`${SAVED}Not approved: the user wrote a message instead of deciding, so plan revision 3 is a draft again. Answer their message; submit the plan again before you implement it.`} done />)
+    expect(screen.getByText('Superseded by your next message')).toBeTruthy()
+    unmount()
+    render(<PlanReviewCard toolCallId="call-1" result="Not approved: the user stopped the review, so plan revision 3 is a draft again." done />)
+    expect(screen.getByText('Dismissed')).toBeTruthy()
   })
 
   it('shows the approval of its revision', async () => {

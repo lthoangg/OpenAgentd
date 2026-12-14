@@ -33,9 +33,13 @@ import { parsePlanReview } from './plan-comments'
 import { planShownPlace, usePlanSurface } from './plan-surface'
 import { PlanRevisionDelta } from './PlanRevisionDelta'
 
-/** Mirrors the pending-question placeholder older versions wrote as the result. */
+/** Mirrors ``PLACEHOLDER_RESULT``: a submission's stored result while its review waits. */
 const PLACEHOLDER_PREFIX = 'Waiting for the user to answer'
 const EDITED_PREFIX = 'The user edited the plan during review'
+/** What a call that also wrote the plan reports before its decision (``decision::call_result``). */
+const SAVED_LINE = /^(?:Plan saved as revision|Started a new plan as revision|Plan unchanged)[^\n]*\n/
+/** ``decision::close_text`` when the user's comments sent the revision back. */
+const SENT_BACK = /^Not approved: the user sent comments on plan revision (\d+)/
 /** Comments shown on the card; the rest are counted. */
 const SHOWN_COMMENTS = 3
 
@@ -54,6 +58,9 @@ export type PlanReviewState =
   | { kind: 'failed'; message: string | null }
 
 const CLOSED_PREFIXES: readonly (readonly [string, PlanReviewState])[] = [
+  // ``decision::close_text``: a message instead of a decision, or Stop.
+  ['Not approved: the user wrote a message instead', { kind: 'closed', reason: 'superseded' }],
+  ['Not approved: the user stopped the review', { kind: 'closed', reason: 'dismissed' }],
   ['Superseded', { kind: 'closed', reason: 'superseded' }],
   ['Question(s) being dismissed', { kind: 'closed', reason: 'dismissed' }],
   ['This question is no longer relevant', { kind: 'closed', reason: 'expired' }],
@@ -93,7 +100,7 @@ export function submittedState(revision: number, plan: SessionPlan | null | unde
   if (!plan) return { kind: 'closed', reason: null }
   if (plan.approved_revision === revision) return { kind: 'approved' }
   if (plan.review?.state === 'changes_requested' && plan.review.revision === revision) return { kind: 'changes', feedback: null }
-  if (plan.review?.state === 'in_review') return agentWorking ? { kind: 'submitted' } : { kind: 'waiting' }
+  if (plan.review?.state === 'in_review' && plan.review.revision === revision) return agentWorking ? { kind: 'submitted' } : { kind: 'waiting' }
   if (plan.revision !== undefined && plan.revision > revision) return { kind: 'revised' }
   return { kind: 'submitted' }
 }
@@ -109,12 +116,19 @@ export function planReviewState({
   plan: SessionPlan | null | undefined
   agentWorking: boolean
 }): PlanReviewState {
-  const text = (result ?? '').trim()
+  const text = (result ?? '').trim().replace(SAVED_LINE, '')
   if (!text) return done ? { kind: 'waiting' } : { kind: 'submitting' }
   const submitted = submittedPlanRevision(text)
   if (submitted !== null) return submittedState(submitted, plan, agentWorking)
-  // A cold load of an older version's review: the row still holds the placeholder.
-  if (text.startsWith(PLACEHOLDER_PREFIX)) return { kind: 'closed', reason: null }
+  // Sent back with comments: where it stands now is the plan's to say.
+  const sentBack = text.match(SENT_BACK)
+  if (sentBack) return submittedState(Number(sentBack[1]), plan, agentWorking)
+  // The review still waits (the plan says so), or an older version's review
+  // closed and left the placeholder in the row.
+  if (text.startsWith(PLACEHOLDER_PREFIX)) {
+    const waiting = plan?.review?.state === 'in_review' ? plan.review.revision : null
+    return waiting !== null ? submittedState(waiting, plan, agentWorking) : { kind: 'closed', reason: null }
+  }
   return planReviewFromResult(text)
 }
 
@@ -211,7 +225,8 @@ export function PlanReviewCard({
   const shownElsewhere = usePlanSurface((s) => planShownPlace(s) !== 'none')
 
   const state = planReviewState({ result, done, plan: data?.plan, agentWorking })
-  const revision = revisionIn(result)
+  // A waiting submission's placeholder names no revision; the plan in review does.
+  const revision = revisionIn(result) ?? (state.kind === 'waiting' || state.kind === 'submitted' ? data?.plan?.review?.revision ?? null : null)
   const summary = parseSummary(args)
   const comments = commentCount(state)
   const canOpen = state.kind !== 'submitting' && state.kind !== 'not_submitted' && state.kind !== 'merged' && state.kind !== 'failed'

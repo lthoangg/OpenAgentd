@@ -96,6 +96,12 @@ anything else, which withdraws it (a draft again, with no Approve).
   wait for it.
 - `modelRequests()` throws until the stub has answered once; count with a
   guard in a fresh sandbox.
+- The transcript row reads the `plan` call's stored result: the question
+  placeholder while the review waits (the plan says which revision), then
+  `plan::decision` texts, after a "Plan saved as revision N" line when the
+  call also wrote the plan. A text the card does not know reads "Closed
+  without a review"; the journey reloads once while the plan waits to catch
+  that.
 
 - The text "Needs you · plan rev N" shows on the transcript row and the
   strip above the composer ("Needs you · plan to review" in the Result tab);

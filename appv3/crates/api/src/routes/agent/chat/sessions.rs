@@ -10,6 +10,7 @@ use crate::error::{loc, verr, verr_ctx, ApiError, ApiResult};
 use crate::util::*;
 use crate::AppState;
 use appv3_agent::session_activity::{self, Snapshot, TurnRunning};
+use appv3_agent::session_now;
 use appv3_agent::{manager, store};
 use appv3_core::settings;
 use appv3_db::api::{session_response, MessagesView, SessionOverlay};
@@ -59,9 +60,10 @@ pub(super) async fn list_sessions(State(st): State<AppState>, q: Qs) -> ApiResul
     // v3 addition: `parent=<id>` lists the agents that session started with
     // `team`, oldest first, in one page. v2 ignores it.
     let parent = q.opt("parent").filter(|p| !p.is_empty()).map(|p| parse_uuid_loc(&["query", "parent"], &p)).transpose()?;
+    let active_only = parent.is_none() && q.opt("active").as_deref() == Some("true");
     let (sessions, next_cursor, has_more) = if let Some(parent) = parent {
         (db::list_child_sessions(&st.pool, &[parent]).await?, None, false)
-    } else if q.opt("active").as_deref() == Some("true") {
+    } else if active_only {
         // A session only compacting while idle is not active (its activity
         // stays `idle`); one compacting while it waits is, as owed work.
         let mut rows = db::get_sessions_by_ids(&st.pool, &snapshot.active_ids()).await?;
@@ -107,6 +109,16 @@ pub(super) async fn list_sessions(State(st): State<AppState>, q: Qs) -> ApiResul
         let needs_you = own.iter().any(|c| snapshot.needs_input(&c.id) || snapshot.plan_in_review(&c.id));
         Some(json!({"count": own.len(), "running": running, "needs_you": needs_you}))
     };
+    // v3 addition, on the active list only: what each session does now (the
+    // dashboard's second line, `session_now`).
+    let mut nows: HashMap<String, Value> = HashMap::new();
+    if active_only {
+        for s in &sessions {
+            if let Some(now) = session_now::now(&st.pool, &snapshot, &s.id, activity(s)).await {
+                nows.insert(s.id.clone(), now);
+            }
+        }
+    }
     let data: Vec<Value> = sessions
         .iter()
         .map(|s| {
@@ -124,6 +136,9 @@ pub(super) async fn list_sessions(State(st): State<AppState>, q: Qs) -> ApiResul
             let mut m = session_json(s, &overlay);
             if let Some(a) = agents(s) {
                 m.insert("agents".into(), a);
+            }
+            if let Some(now) = nows.remove(&s.id) {
+                m.insert("now".into(), now);
             }
             Value::Object(m)
         })

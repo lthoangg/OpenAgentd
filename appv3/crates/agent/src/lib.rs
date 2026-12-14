@@ -40,6 +40,7 @@ pub mod service;
 pub mod session;
 pub mod session_activity;
 pub mod session_frozen;
+pub mod session_now;
 pub mod session_profile;
 pub mod side_question;
 pub mod skills;

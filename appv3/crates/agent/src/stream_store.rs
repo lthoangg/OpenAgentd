@@ -125,6 +125,9 @@ struct TurnState {
     /// reason: a session opened while a call waits for approval has no
     /// other way to show the card.
     open_approval: Option<(String, Arc<WireEvent>)>,
+    /// The newest output of the running tool call, its last few KB: what
+    /// the dashboard shows as a session's tail. Cleared when a call starts.
+    output_tail: String,
     subscribers: Vec<Sub>,
     /// Deltas waiting to be joined, in the order their streams were opened.
     pending: Vec<PendingDelta>,
@@ -132,6 +135,38 @@ struct TurnState {
     /// window sends its next piece at once.
     last_sent: Vec<(DeltaKey, tokio::time::Instant)>,
     delta_stats: DeltaStats,
+}
+
+/// A running turn as [`StreamStore::live_turn`] reads it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LiveTurn {
+    /// The running tool call: its name and arguments.
+    pub tool: Option<(String, Value)>,
+    /// Its last output lines, when it printed any.
+    pub tail: Option<String>,
+    /// A `patch` call started in this turn.
+    pub edited: bool,
+}
+
+const TAIL_BYTES: usize = 4096;
+const TAIL_LINES: usize = 3;
+
+/// Appends `text` to `tail`, keeping its last [`TAIL_BYTES`].
+fn push_tail(tail: &mut String, text: &str) {
+    tail.push_str(text);
+    if tail.len() > TAIL_BYTES {
+        let mut cut = tail.len() - TAIL_BYTES;
+        while !tail.is_char_boundary(cut) {
+            cut += 1;
+        }
+        tail.drain(..cut);
+    }
+}
+
+/// The last `n` non-blank lines of `text`, or `None` when it has none.
+fn last_lines(text: &str, n: usize) -> Option<String> {
+    let lines: Vec<&str> = text.lines().map(str::trim_end).filter(|l| !l.trim().is_empty()).collect();
+    (!lines.is_empty()).then(|| lines[lines.len().saturating_sub(n)..].join("\n"))
 }
 
 fn entry<'a, T: Default>(v: &'a mut Vec<(String, T)>, key: &str) -> &'a mut T {
@@ -170,6 +205,7 @@ impl TurnState {
             queued_turns: Vec::new(),
             open_question: None,
             open_approval: None,
+            output_tail: String::new(),
             subscribers: Vec::new(),
             pending: Vec::new(),
             last_sent: Vec::new(),
@@ -193,6 +229,7 @@ impl TurnState {
         self.queued_turns.clear();
         self.open_question = None;
         self.open_approval = None;
+        self.output_tail.clear();
         self.last_sent.clear();
         self.delta_stats = DeltaStats::default();
     }
@@ -374,7 +411,13 @@ impl StreamStore {
                 let meta = data.get("metadata").filter(|v| v.as_object().is_some_and(|o| !o.is_empty())).cloned();
                 state.tool_calls.push(ToolCallReplay::announced(get_str("tool_call_id"), get_str("name").unwrap_or(""), agent, meta));
             }
+            "tool_output_delta" => {
+                if let Some(t) = get_str("text") {
+                    push_tail(&mut state.output_tail, t);
+                }
+            }
             "tool_start" => {
+                state.output_tail.clear();
                 match_tool_start(&mut state.tool_calls, get_str("tool_call_id"), get_str("name").unwrap_or(""), data.get("arguments").cloned().unwrap_or(Value::Null), agent)
             }
             "tool_end" => {
@@ -584,6 +627,29 @@ impl StreamStore {
 
     pub fn running_session_ids(&self) -> Vec<String> {
         self.turns.lock().unwrap().iter().filter(|(_, s)| s.running()).map(|(k, _)| k.clone()).collect()
+    }
+
+    /// What the running turn of `session_id` (either id form) does now: its
+    /// running tool call, that call's last output lines, and whether the turn
+    /// edited files. `None` when no turn runs.
+    pub fn live_turn(&self, session_id: &str) -> Option<LiveTurn> {
+        let turns = self.turns.lock().unwrap();
+        let api = appv3_db::codec::api_uuid(session_id);
+        let state = turns.get(session_id).or_else(|| turns.get(&api)).filter(|s| s.running())?;
+        let running = state.tool_calls.iter().rev().find(|tc| tc.is_running());
+        let tail = running.and_then(|_| last_lines(&state.output_tail, TAIL_LINES));
+        Some(LiveTurn {
+            // Arguments arrive as the call's JSON text.
+            tool: running.map(|tc| {
+                let args = match tc.arguments() {
+                    Value::String(text) => serde_json::from_str(text).unwrap_or(Value::Null),
+                    other => other.clone(),
+                };
+                (tc.name().to_string(), args)
+            }),
+            tail,
+            edited: state.tool_calls.iter().any(|tc| tc.name() == "patch" && tc.has_started()),
+        })
     }
 
     pub fn is_running(&self, session_id: &str) -> bool {

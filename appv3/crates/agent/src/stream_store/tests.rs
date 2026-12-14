@@ -596,3 +596,34 @@ async fn replay_resends_each_tool_call_in_its_phase() {
         ]
     );
 }
+
+#[test]
+fn live_turn_reads_the_running_call_its_tail_and_edits() {
+    let s = leak();
+    assert_eq!(s.live_turn("lt"), None, "no turn");
+    s.init_turn("lt", false);
+    s.push_event("lt", &events::tool_call("a", Some("p1"), "patch", None), false);
+    s.push_event("lt", &events::tool_start("a", Some("p1"), "patch", Some("{}")), false);
+    s.push_event("lt", &events::tool_end("a", Some("p1"), "patch", Some("ok"), None), false);
+    s.push_event("lt", &events::tool_call("a", Some("t1"), "shell", None), false);
+    s.push_event("lt", &events::tool_start("a", Some("t1"), "shell", Some("{\"command\":\"bun test\"}")), false);
+    for (n, text) in ["one\n", "two\n\n", "three\nfour"].iter().enumerate() {
+        s.push_event("lt", &events::tool_output_delta("a", Some("t1"), "shell", text, n as i64 + 1), false);
+    }
+    let live = s.live_turn("lt").unwrap();
+    assert_eq!(live.tool, Some(("shell".to_string(), json!({"command": "bun test"}))));
+    assert_eq!(live.tail.as_deref(), Some("two\nthree\nfour"));
+    assert!(live.edited);
+    s.push_event("lt", &events::tool_end("a", Some("t1"), "shell", Some("ok"), None), false);
+    let after = s.live_turn("lt").unwrap();
+    assert_eq!((after.tool, after.tail), (None, None), "no call runs, so no tail");
+    s.mark_done("lt");
+    assert_eq!(s.live_turn("lt"), None, "a finished turn says nothing");
+}
+
+#[test]
+fn the_tail_keeps_only_its_last_kilobytes() {
+    let mut tail = String::new();
+    push_tail(&mut tail, &"é".repeat(3000));
+    assert!(tail.len() <= TAIL_BYTES && tail.chars().all(|c| c == 'é'));
+}

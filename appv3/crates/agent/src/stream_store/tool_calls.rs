@@ -51,6 +51,23 @@ impl ToolCallReplay {
         &self.agent
     }
 
+    pub(super) fn name(&self) -> &str {
+        &self.name
+    }
+
+    pub(super) fn arguments(&self) -> &Value {
+        &self.arguments
+    }
+
+    /// Started and not ended yet.
+    pub(super) fn is_running(&self) -> bool {
+        self.phase == ToolPhase::Running
+    }
+
+    pub(super) fn has_started(&self) -> bool {
+        self.phase.started()
+    }
+
     fn claim_agent(&mut self, agent: &str) {
         if !agent.is_empty() && self.agent.is_empty() {
             self.agent = agent.into();

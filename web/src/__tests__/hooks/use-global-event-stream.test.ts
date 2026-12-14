@@ -875,6 +875,18 @@ describe('handleGlobalEvent', () => {
     expect(await handleGlobalEvent(new QueryClient(), 'session_activity', { last_message_at: '2026-10-31T09:00:00Z' }, 1, () => 1)).toBe(false)
   })
 
+  // A tool call started or ended: only the Dashboard's now line changes, in place.
+  it('sets what a session does now on the active list, without a refetch', async () => {
+    const client = new QueryClient()
+    const row = { id: 'busy', title: 'Busy', agent_name: null, created_at: null, updated_at: null, workspace: '/w', activity: 'working' } as SessionResponse
+    client.setQueryData(queryKeys.session.sessions.active(), { pages: [{ data: [row], has_more: false, next_cursor: null }], pageParams: [null] })
+    const now = { kind: 'tool', label: 'shell · bun test' }
+    expect(await handleGlobalEvent(client, 'session_activity', { session_id: 'busy', now }, 1, () => 1)).toBe(true)
+    const data = client.getQueryData<{ pages: { data: SessionResponse[] }[] }>(queryKeys.session.sessions.active())
+    expect(data?.pages[0]?.data[0]?.now).toEqual(now)
+    expect(client.getQueryState(queryKeys.session.sessions.active())?.isInvalidated).toBe(false)
+  })
+
   // Read on a phone, another computer or another browser: the server says so.
   it('clears the Done or Failed mark of a session read on another device', async () => {
     useUnreadStore.setState({ ids: ['0192f5a0-b1c2-7d3e-8f40-a1b2c3d4e5f6', 'kept'], failed: ['0192f5a0-b1c2-7d3e-8f40-a1b2c3d4e5f6'] })

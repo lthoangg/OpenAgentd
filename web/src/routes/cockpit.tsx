@@ -50,12 +50,16 @@ function AgentLayoutBase() {
   const atSessions = isPhone && !routeSessionId && !routeDraftWorkspace
   // /servers is under Sessions: Sessions and the kept chat stay mounted on it.
   const atServers = atSessions && pathname === '/servers'
+  // /dashboard (desktop and tablet) takes the chat's place; the chat that
+  // was open stays mounted under it, as on a phone's Sessions screen.
+  const atDashboard = !isPhone && pathname === '/dashboard'
+  const holding = atSessions || atDashboard
   const [kept, setKept] = useState({ sessionId: routeSessionId, draftWorkspace: routeDraftWorkspace })
-  if (!atSessions && (kept.sessionId !== routeSessionId || kept.draftWorkspace !== routeDraftWorkspace)) {
+  if (!holding && (kept.sessionId !== routeSessionId || kept.draftWorkspace !== routeDraftWorkspace)) {
     setKept({ sessionId: routeSessionId, draftWorkspace: routeDraftWorkspace })
   }
-  const sessionId = atSessions ? kept.sessionId : routeSessionId
-  const draftWorkspace = atSessions ? kept.draftWorkspace : routeDraftWorkspace
+  const sessionId = holding ? kept.sessionId : routeSessionId
+  const draftWorkspace = holding ? kept.draftWorkspace : routeDraftWorkspace
   const queryClient = useQueryClient()
   const cachedWorkspace = sessionId ? cachedSessionWorkspace(queryClient, sessionId) : null
   // On a cold open the route already asked for this (`lib/session-prefetch-route.ts`).
@@ -110,6 +114,10 @@ function AgentLayoutBase() {
   }, [atSessions, locationHasDraft, navigate, pathname])
   // Desktop and tablets list sessions in the sidebar: /sessions shows it.
   // They switch servers from the server chip, so /servers is just /.
+  // A phone has no Dashboard: its Sessions screen lists what runs.
+  useEffect(() => {
+    if (isPhone && pathname === '/dashboard') navigate({ to: '/sessions', replace: true })
+  }, [isPhone, navigate, pathname])
   useEffect(() => {
     if (isPhone || (pathname !== '/sessions' && pathname !== '/servers')) return
     if (pathname === '/sessions') useLayoutStore.getState().setSidebarCollapsed(false, false)
@@ -149,7 +157,7 @@ function AgentLayoutBase() {
   // phone, whose first screen is Sessions.
   const chatPath = chatWorkspace?.path ?? null
   useEffect(() => {
-    if (sessionId || draftWorkspace || atSessions || pathname === '/sessions' || pathname === '/servers') return
+    if (sessionId || draftWorkspace || atSessions || pathname === '/sessions' || pathname === '/servers' || pathname === '/dashboard') return
     let cancelled = false
     const openDraft = (path: string) => {
       startNewSession({ navigate: navigateRef.current, workspace: path, replace: true })
@@ -298,6 +306,7 @@ function AgentLayoutBase() {
         sessionLoading={Boolean(sessionId) && !workspace && sessionQuery.isLoading}
         sessionNotFound={Boolean(sessionId) && !workspace && isMissingSessionError(sessionQuery.error)}
         phoneStack={phoneStack}
+        dashboard={atDashboard}
       />
       <Outlet />
     </>

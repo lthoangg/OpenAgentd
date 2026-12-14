@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import type { QueryClient } from '@tanstack/react-query'
+import type { InfiniteData, QueryClient } from '@tanstack/react-query'
 import { sharedGlobalEventStream } from '@/api/stream-hub'
 import { onApiBaseUrlChange } from '@/api/base-url'
 import { pageHasAttention, reportSessionSeen } from '@/api/client/session-seen'
@@ -10,7 +10,7 @@ import { haptic } from '@/lib/haptics'
 import { queryKeys } from '@/queries'
 import { bumpSessionActivity, patchSessionActivity, patchSessionGoalStatus, patchSessionRunning, patchSessionTitle } from '@/stores/cache-invalidation-bridge'
 import { SESSION_ACTIVITIES } from '@/api/types'
-import type { SessionActivity, SessionGoalResponse } from '@/api/types'
+import type { SessionActivity, SessionGoalResponse, SessionNow, SessionPageResponse } from '@/api/types'
 import { isSessionGoal } from '@/lib/goal'
 import { useAgentStore } from '@/stores/useAgentStore'
 import { isRunLive } from '@/stores/useAgentStore/run-state'
@@ -137,6 +137,14 @@ const CONFIG_RESOURCE_KEYS: Record<string, readonly (readonly unknown[])[]> = {
 }
 
 type CachedPages = { pages?: { data: { id: string }[] }[] } | undefined
+
+/** Sets ``now`` on ``sessionId``'s row of the active list, in place (no refetch). */
+function patchActiveNow(queryClient: QueryClient, sessionId: string, now: SessionNow): void {
+  queryClient.setQueryData<InfiniteData<SessionPageResponse>>(queryKeys.session.sessions.active(), (data) => {
+    if (!data?.pages.some((page) => page.data.some((row) => row.id === sessionId))) return data
+    return { ...data, pages: data.pages.map((page) => ({ ...page, data: page.data.map((row) => (row.id === sessionId ? { ...row, now } : row)) })) }
+  })
+}
 
 /** Whether a cached session list holds the row ``sessionId``. */
 function holdsRow(data: CachedPages, sessionId: string): boolean {
@@ -337,6 +345,12 @@ async function handleEvent(
     // a tool call's approval card opened or closed.
     const sessionId = typeof event.session_id === 'string' ? event.session_id : null
     if (!sessionId) return false
+    // A tool call started or ended (``now`` alone): what the session does
+    // now changes on the Dashboard, and nothing else does.
+    if (event.now && typeof event.now === 'object' && !activityOf(event) && typeof event.last_message_at !== 'string') {
+      patchActiveNow(queryClient, sessionId, event.now as SessionNow)
+      return true
+    }
     // A tool call's approval card opened (``needs_input``) or closed
     // (``working``) while the turn runs: the row's state changes, nothing else.
     const activity = activityOf(event)

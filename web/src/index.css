@@ -1607,6 +1607,11 @@ html[data-app-hidden="true"] *::after {
 /* Something running right now (a turn, a command): a ring breathes
  * out of a still 6px ink dot (``ui/live-mark.tsx``). The dot never moves and
  * no text blinks; under reduced motion the ring does not show. */
+/* The Dashboard: a working session's curve flows towards its branch
+ * (Dashboard/DashboardGraph.tsx). Reduce motion stills it, as every loop. */
+@keyframes oa-dash-flow {
+  to { stroke-dashoffset: -18; }
+}
 @keyframes oa-live-ring {
   0%   { opacity: 0.5; scale: 1; }
   70%  { opacity: 0; scale: 2.75; }

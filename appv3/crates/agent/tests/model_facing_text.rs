@@ -259,7 +259,9 @@ async fn every_tool_schema_reaches_every_provider_intact() {
 /// profile, and the rest went to the descriptions of the tools it is about.
 /// Raised by 346 for `team`'s `agent` argument, which starts a profile from
 /// the `<agents>` note: without it a model cannot name one.
-const LEAD_ALWAYS_ON_CHARS: usize = 36_078;
+/// Raised by 167 for `app_guide`'s Dashboard line, so a model can point a
+/// user who asks what is running to it.
+const LEAD_ALWAYS_ON_CHARS: usize = 36_245;
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_coding_leads_always_on_text_stays_within_its_budget() {

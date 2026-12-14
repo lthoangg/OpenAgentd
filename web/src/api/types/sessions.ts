@@ -73,6 +73,13 @@ export interface ToolCall {
  * ``waiting``: its own turn ended, but work it started (a background command
  * it waits for, a delegate, another workspace's reply) will run it again.
  */
+export interface SessionNow {
+  kind: 'tool' | 'question' | 'waiting'
+  label: string
+  tail?: string
+  edits?: boolean
+}
+
 export const SESSION_ACTIVITIES = ['working', 'needs_input', 'waiting', 'idle'] as const
 export type SessionActivity = (typeof SESSION_ACTIVITIES)[number]
 
@@ -109,6 +116,14 @@ export interface SessionResponse {
    * ``sessionActivity``, which falls back to the flags on older servers.
    */
   activity?: SessionActivity
+  /**
+   * What an active session does right now (v3, the active list and the
+   * ``session_activity`` event only; ``appv3/crates/agent/src/session_now.rs``):
+   * the running call (``tool``), the question it asks (``question``) or what
+   * it waits on (``waiting``). ``tail``: the running call's last output
+   * lines; ``edits``: this turn changed files.
+   */
+  now?: SessionNow | null
   /**
    * Full-session usage totals — every user-visible message, compaction
    * summaries included (the summariser is a billed model call). Populated on

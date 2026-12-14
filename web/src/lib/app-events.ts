@@ -22,6 +22,8 @@ export const APP_EVENTS = {
   resetLayout: 'oa:reset-layout',
   // Show the Review panel (a plugin's panel was asked for; the dock opens its tab).
   openReviewPanel: 'oa:open-review-panel',
+  // The Dashboard's branch menu: the open session's changes in the canvas.
+  openChanges: 'oa:open-changes',
 } as const
 
 export type AppEvent = (typeof APP_EVENTS)[keyof typeof APP_EVENTS]

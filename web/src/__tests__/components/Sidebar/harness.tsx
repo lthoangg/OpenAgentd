@@ -191,6 +191,7 @@ mock.module('lucide-react', () => ({
   AppWindow: Icon,
   ArrowLeft: Icon,
   ArrowUpRight: Icon,
+  LayoutDashboard: Icon,
   Bot: Icon,
   Check: Icon,
   ChevronDown: Icon,

@@ -92,6 +92,7 @@ import { CheckoutMenu, useCheckoutFilter } from './Sidebar/CheckoutMenu'
 import { useWorkspaceTree } from './Sidebar/useWorkspaceTree'
 import { WorkspaceTree } from './Sidebar/WorkspaceTree'
 import { SidebarStageHeader } from './Sidebar/SidebarStageHeader'
+import { DashboardRow } from './Sidebar/DashboardRow'
 import { SidebarFoot } from './Sidebar/SidebarFoot'
 import { stagePanelClass, stageSidebarGapClass } from './stage/StageLayout'
 import { STAGE_GAP } from '@/lib/workbench-layout'
@@ -156,6 +157,8 @@ interface SidebarProps {
   onOpenServers?: () => void
   /** The shell's ``useTauriDrag`` handlers: the desktop header drags the window. */
   dragHandlers?: HTMLAttributes<HTMLElement>
+  /** The Dashboard is shown: its row atop the list is selected. */
+  dashboard?: boolean
 }
 
 export function Sidebar({
@@ -176,6 +179,7 @@ export function Sidebar({
   onOpenScheduler,
   onOpenServers,
   dragHandlers,
+  dashboard = false,
 }: SidebarProps) {
   // The page is a phone layout whatever the window says: sheets for row
   // actions, no desktop resize. Only the drawer's own motion (scrim, slide,
@@ -614,6 +618,8 @@ export function Sidebar({
         </button>
       </div>
       )}
+
+      {!isPage && <DashboardRow current={dashboard} onNavigate={drawer || isMobile ? onMobileClose : undefined} />}
 
       {/* Section header — actions stay reachable however long the list is. */}
       {searchOpen && !isPage && (

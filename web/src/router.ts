@@ -61,6 +61,13 @@ const sessionsRoute = createRoute({
 })
 // /servers: the phone's bottom level, the saved servers, with Sessions (and
 // a chat over it) pushed on top. Elsewhere the layout sends it to /.
+// /dashboard: every running session across workspaces, in the main area
+// (desktop and tablet). A phone has none: the layout sends it to /sessions.
+const dashboardRoute = createRoute({
+  getParentRoute: () => appLayoutRoute,
+  path: '/dashboard',
+  component: () => null,
+})
 const serversRoute = createRoute({
   getParentRoute: () => appLayoutRoute,
   path: '/servers',
@@ -108,7 +115,7 @@ const settingsSectionRoute = createRoute({
 
 const routeTree = rootRoute.addChildren([
   packagedIndexRoute,
-  appLayoutRoute.addChildren([newSessionRoute, sessionsRoute, serversRoute, sessionRoute]),
+  appLayoutRoute.addChildren([newSessionRoute, sessionsRoute, serversRoute, dashboardRoute, sessionRoute]),
   telemetryRoute,
   schedulerRoute,
   settingsRoute,

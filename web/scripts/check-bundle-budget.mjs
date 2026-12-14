@@ -40,7 +40,7 @@ export function measureBundle(directory) {
 // Surfaces kept out of the startup path (`web/src/lib/lazy-surface.tsx`):
 // each loads on first use or while the app is idle after it starts. A static
 // import from startup code would quietly put it back; this check fails then.
-export const LAZY_SURFACES = ['SettingsModal', 'TelemetryOverlay', 'settings.plugins', 'SchedulerPanel', 'SchedulerDockView', 'MCPAppResult', 'RunPicker', 'PlanTabView', 'ResultTabView', 'TerminalFindBar', 'TerminalSubPanel', 'CommitTabView', 'AppBackendDialog', 'SessionMcpServers', 'KeyboardShortcutsSheet', 'ServersScreen', 'DiffTabView', 'RelocateWorkspaceDialog', 'ScriptView', 'WorkspacePanel']
+export const LAZY_SURFACES = ['SettingsModal', 'TelemetryOverlay', 'settings.plugins', 'SchedulerPanel', 'SchedulerDockView', 'MCPAppResult', 'RunPicker', 'PlanTabView', 'ResultTabView', 'TerminalFindBar', 'TerminalSubPanel', 'CommitTabView', 'AppBackendDialog', 'SessionMcpServers', 'KeyboardShortcutsSheet', 'ServersScreen', 'DiffTabView', 'RelocateWorkspaceDialog', 'ScriptView', 'WorkspacePanel', 'DashboardView']
 
 // The startup path loads everything not behind a dynamic import. History:
 // features had grown it from 2.37 MB / 705 kB gzip (early October) to
@@ -145,7 +145,14 @@ export const LAZY_SURFACES = ['SettingsModal', 'TelemetryOverlay', 'settings.plu
 // recovery screen; one approval at a time) went 0.3 kB over eagerBytes
 // (2.006 MB). Both run before or on the first screen, and the build of each
 // commit showed no other module moving into startup, so eagerBytes rose 1 kB.
-export const LIMITS = { eagerBytes: 2_007_000, eagerGzipBytes: 677_500, largestChunkBytes: 1_011_500 }
+// The Dashboard (after v3.67.0) added 3.6 kB raw / 1.2 kB gzip to startup
+// (2.010 MB / 678.4 kB).
+// Its view loads behind lazySurface (`DashboardView`); what stays on the
+// startup path is the glue the first screen needs: the sidebar's Dashboard
+// row (1.3 kB, it reuses an icon and the active-sessions query already
+// there), the /dashboard route in the layout, the ⌘K entry and the live
+// `now` patch on the global feed. The limits rose by that much.
+export const LIMITS = { eagerBytes: 2_011_000, eagerGzipBytes: 679_000, largestChunkBytes: 1_011_500 }
 
 /** Each lazy surface must have a chunk of its own, outside the startup path. */
 export function lazySurfaceFailures(directory, names = LAZY_SURFACES) {

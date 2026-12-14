@@ -56,7 +56,15 @@ afterEach(() => {
 describe("app guide contract (appv3/crates/agent/data/builtin_prompts.json app_guide)", () => {
   it("has a rule for each thing checked here, and no others", () => {
     const titles = guide.split("\n").flatMap((l) => l.match(/^- \*\*(.+?)\.\*\*/)?.[1] ?? [])
-    expect(titles).toEqual(["Commands the user must run", "Documents", "Local pages", "Goals", "Images and video", "Diagrams and math", "Code", "About the user"])
+    expect(titles).toEqual(["Commands the user must run", "Documents", "Local pages", "Goals", "Images and video", "Diagrams and math", "Code", "Dashboard", "About the user"])
+  })
+
+  it("names the Dashboard as the app offers it: a /dashboard route, the sidebar row and Open Dashboard in ⌘K", () => {
+    const source = (path: string) => readFileSync(fileURLToPath(new URL(`../../${path}`, import.meta.url)), "utf8")
+    expect(rule("Dashboard")).toContain("Open Dashboard")
+    expect(source("components/AgentChatView/useAgentCommands.ts")).toContain("label: 'Open Dashboard'")
+    expect(source("router.ts")).toContain("path: '/dashboard'")
+    expect(source("components/Sidebar.tsx")).toContain("<DashboardRow")
   })
 
   it("names /onboard, which the app's slash menu lists and opens as a form", () => {

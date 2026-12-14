@@ -62,7 +62,7 @@ import { workspaceLabel } from '@/utils/workspace'
 import type { ContentBlock } from '@/api/types'
 import { ConnectionBanner } from '@/components/ConnectionBanner'
 import { TranscriptFind } from '@/components/TranscriptFind'
-import { AgentChatHeader } from './AgentChatHeader'
+import { AgentChatHeader, ChatHeaderLead } from './AgentChatHeader'
 import { CanvasCoverLead } from './CanvasCoverLead'
 import { PluginStatusChips } from '../plugins/PluginStatusChips'
 import { ChatFrame, type PhoneStackState } from './ChatFrame'
@@ -91,6 +91,7 @@ const WorkspacePanel = lazySurface(() => import('../WorkspacePanel'), 'Workspace
 // Shown once, after first setup: kept out of the startup bundle.
 const GettingStartedCard = lazySurface(() => import('../NewSession/GettingStartedCard'), 'GettingStartedCard')
 const UsageProfileCard = lazySurface(() => import('../NewSession/UsageProfileCard'), 'UsageProfileCard')
+const DashboardView = lazySurface(() => import('../Dashboard/DashboardView'), 'DashboardView')
 
 const EMPTY_BLOCKS: ContentBlock[] = []
 
@@ -107,9 +108,11 @@ interface AgentChatViewProps {
    * (‹, the edge swipe, Android Back).
    */
   phoneStack?: PhoneStackState
+  /** /dashboard (desktop and tablet): the Dashboard takes the chat's place; the chat stays mounted under it. */
+  dashboard?: boolean
 }
 
-export function AgentChatView({ sessionId, workspace = null, sessionLoading = false, sessionNotFound = false, phoneStack }: AgentChatViewProps) {
+export function AgentChatView({ sessionId, workspace = null, sessionLoading = false, sessionNotFound = false, phoneStack, dashboard = false }: AgentChatViewProps) {
   const navigate = useNavigate()
   // Opened while the server is down, nothing loaded, so no workspace is known:
   // say so instead of asking for a workspace.
@@ -585,7 +588,7 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
         // Beside the chat on desktop. A narrow window's drawer is
         // position:fixed and takes no room; a phone's is the Sessions screen.
         sidebar={<Sidebar
-            currentSessionId={sessionIdState || undefined}
+            currentSessionId={dashboard ? undefined : sessionIdState || undefined}
             workspace={workspace}
             draftWorkspace={sessionId ? null : workspace}
             onNewSession={handleNewSession}
@@ -601,6 +604,7 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
             onOpenScheduler={handleToggleScheduler}
             onOpenServers={phoneStack?.onBackToServers}
             dragHandlers={dragHandlers}
+            dashboard={dashboard}
             onMobileClose={() => {
               setMobileSidebarOpen(false)
               setSidebarDrawerOpen(false)
@@ -610,9 +614,29 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
         {/* A crash in the chat or the canvas shows in their place. */}
         <ViewErrorBoundary resetKey={sessionIdState}>
         <div ref={centerRef} data-workbench-center="" className="relative flex min-w-0 flex-1 overflow-hidden">
+        {dashboard && (
+          <section id="main" aria-label="Dashboard" className={cn('relative flex min-w-0 flex-1 flex-col overflow-hidden bg-(--bg-page)', stage && stagePanelClass)} data-stage-panel={stage ? '' : undefined}>
+            <DashboardView
+              dragHandlers={dragHandlers}
+              selectable={isMacOverlay}
+              lead={stage ? (
+                <ChatHeaderLead
+                  sidebarShown={sidebarShown}
+                  isMacOverlay={isMacOverlay}
+                  os={os}
+                  onSidebarToggle={handleSidebarToggle}
+                  onSearch={handleTogglePalette}
+                  onNewChat={handleNewSession}
+                  needsYouCount={needsYouCount}
+                  altKey={false}
+                />
+              ) : null}
+            />
+          </section>
+        )}
         <main
-          id="main"
-          className={cn('relative flex min-w-0 flex-1 flex-col overflow-hidden', stage && stagePanelClass)}
+          id={dashboard ? undefined : 'main'}
+          className={cn('relative flex min-w-0 flex-1 flex-col overflow-hidden', stage && stagePanelClass, dashboard && 'hidden')}
           data-stage-panel={stage ? '' : undefined}
           inert={chatCoveredByDock}
           aria-hidden={chatCoveredByDock || undefined}

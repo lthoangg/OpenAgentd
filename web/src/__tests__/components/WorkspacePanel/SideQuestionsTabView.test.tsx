@@ -77,6 +77,29 @@ describe('SideQuestionsTabView', () => {
     expect(screen.getByText('first answer')).toBeTruthy()
   })
 
+  // A phone's closed Review panel is parked beside the screen: scrollIntoView
+  // on the newest exchange scrolled <body> sideways.
+  it('scrolls its own list to the newest exchange and never calls scrollIntoView', async () => {
+    const scrollIntoView = mock(() => {})
+    const originalScrollIntoView = Element.prototype.scrollIntoView
+    const originalRect = HTMLElement.prototype.getBoundingClientRect
+    Element.prototype.scrollIntoView = scrollIntoView
+    HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
+      const top = this.getAttribute('aria-label') === 'question b' ? 300 : 100
+      return { top, bottom: top, left: 0, right: 0, width: 0, height: 0, x: 0, y: top, toJSON: () => ({}) }
+    }
+    try {
+      renderTab()
+      await screen.findByText('second answer')
+      const list = screen.getByRole('list').parentElement!
+      await waitFor(() => expect(list.scrollTop).toBe(200))
+      expect(scrollIntoView).not.toHaveBeenCalled()
+    } finally {
+      Element.prototype.scrollIntoView = originalScrollIntoView
+      HTMLElement.prototype.getBoundingClientRect = originalRect
+    }
+  })
+
   it('keeps a reading column that a maximized dock widens without going full width', async () => {
     renderTab()
     await screen.findByText('first answer')

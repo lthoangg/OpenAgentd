@@ -5,7 +5,7 @@
  */
 import { afterEach, describe, expect, it } from 'bun:test'
 
-import { revealTab } from '@/components/WorkspacePanel/reveal-tab'
+import { revealAtStart, revealTab } from '@/lib/reveal-tab'
 
 function box(el: HTMLElement, left: number, right: number) {
   el.getBoundingClientRect = () => ({ left, right, top: 0, bottom: 28, width: right - left, height: 28, x: left, y: 0, toJSON: () => ({}) })
@@ -54,5 +54,23 @@ describe('revealTab', () => {
     revealTab(tab)
     expect(shell.scrollLeft).toBe(0)
     expect(document.body.scrollLeft).toBe(0)
+  })
+})
+
+describe('revealAtStart', () => {
+  it('scrolls the list so the item sits at its top, and nothing else', () => {
+    const { shell, scroller, tab } = strip(0, 0)
+    box(scroller, 0, 0)
+    scroller.getBoundingClientRect = () => ({ left: 0, right: 0, top: 100, bottom: 400, width: 0, height: 300, x: 0, y: 100, toJSON: () => ({}) })
+    tab.getBoundingClientRect = () => ({ left: 0, right: 0, top: 340, bottom: 380, width: 0, height: 40, x: 0, y: 340, toJSON: () => ({}) })
+    scroller.scrollTop = 10
+    revealAtStart(tab, scroller)
+    expect(scroller.scrollTop).toBe(250)
+    expect(shell.scrollTop).toBe(0)
+    expect(document.body.scrollTop).toBe(0)
+  })
+
+  it('does nothing without an item or a list', () => {
+    expect(() => revealAtStart(null, null)).not.toThrow()
   })
 })

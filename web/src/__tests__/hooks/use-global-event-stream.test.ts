@@ -291,6 +291,27 @@ describe('health follows the global connection', () => {
     onlineManager.setOnline(true)
   })
 
+  // The network coming back is the one moment a failed check (the strip) can
+  // be cleared at once; a stream that never dropped has nothing else to do it.
+  it('rechecks a failed health check the moment the device comes back online', async () => {
+    const health = await mount(false)
+    ;(globalCallbacks as Callbacks).onOpen?.()
+    // The open itself rechecks a failed check; that one is not under test.
+    await waitFor(() => expect(health.requests()).toBe(1))
+    window.dispatchEvent(new Event('online'))
+    await waitFor(() => expect(health.requests()).toBe(2))
+    health.unsubscribe()
+  })
+
+  it('leaves a healthy check alone when the device comes back online', async () => {
+    const health = await mount(true)
+    ;(globalCallbacks as Callbacks).onOpen?.()
+    window.dispatchEvent(new Event('online'))
+    await new Promise((r) => setTimeout(r, 20))
+    expect(health.requests()).toBe(0)
+    health.unsubscribe()
+  })
+
   // An app back from the background may hold a stream that died while asleep.
   it('rechecks health when the app comes back to the foreground', async () => {
     const health = await mount(true)

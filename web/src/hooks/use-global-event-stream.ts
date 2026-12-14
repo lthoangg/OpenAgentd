@@ -701,7 +701,14 @@ export function useGlobalEventStream(): void {
     // The OS knows the network is gone long before a half-open stream fails,
     // so the dot and the banner stop saying "connected" at once.
     const onOffline = () => recheckHealth()
-    window.addEventListener('online', resume)
+    // Back online, a failed check (the strip) must not wait for the stream:
+    // one that never dropped has nothing to reopen, and the five-minute
+    // fallback poll is far too late.
+    const onOnline = () => {
+      recheckFailedHealth()
+      resume()
+    }
+    window.addEventListener('online', onOnline)
     window.addEventListener('offline', onOffline)
     window.addEventListener('pageshow', resume)
     document.addEventListener('visibilitychange', onVisibilityChange)
@@ -712,7 +719,7 @@ export function useGlobalEventStream(): void {
       if (retryTimer) clearTimeout(retryTimer)
       clearSettleTimer()
       unsubscribeApiBaseUrl()
-      window.removeEventListener('online', resume)
+      window.removeEventListener('online', onOnline)
       window.removeEventListener('offline', onOffline)
       window.removeEventListener('pageshow', resume)
       document.removeEventListener('visibilitychange', onVisibilityChange)

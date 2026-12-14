@@ -35,7 +35,8 @@ impl Seen {
 type Log = Arc<Mutex<Vec<Seen>>>;
 
 /// An OpenAI-compatible endpoint that answers the statuses in `script`
-/// in turn (401 or 200), then 200: a one-word streamed answer.
+/// in turn (401, 400 `unsupported_content` or 200), then 200: a one-word
+/// streamed answer.
 async fn endpoint(script: Vec<u16>) -> (String, Log) {
     let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = l.local_addr().unwrap();
@@ -59,12 +60,19 @@ async fn endpoint(script: Vec<u16>) -> (String, Log) {
                 }
             };
             seen.lock().unwrap().push(Seen { head, body });
-            let resp = if script.next() == Some(401) {
-                let body = r#"{"error":"unauthorized"}"#;
-                format!("HTTP/1.1 401 Unauthorized\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}", body.len())
-            } else {
-                let body = "data: {\"id\":\"c\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"hello\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n";
-                format!("HTTP/1.1 200 OK\r\ncontent-type: text/event-stream\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}", body.len())
+            let resp = match script.next() {
+                Some(401) => {
+                    let body = r#"{"error":"unauthorized"}"#;
+                    format!("HTTP/1.1 401 Unauthorized\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}", body.len())
+                }
+                Some(400) => {
+                    let body = r#"{"error":{"code":"unsupported_content"}}"#;
+                    format!("HTTP/1.1 400 Bad Request\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}", body.len())
+                }
+                _ => {
+                    let body = "data: {\"id\":\"c\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"hello\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n";
+                    format!("HTTP/1.1 200 OK\r\ncontent-type: text/event-stream\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}", body.len())
+                }
             };
             s.write_all(resp.as_bytes()).await.unwrap();
             let _ = s.shutdown().await;
@@ -276,4 +284,40 @@ async fn off_the_provider_is_gone() {
         other => panic!("{:?}", other.map(|p| p.model().to_string())),
     }
     assert!(seen.lock().unwrap().is_empty());
+}
+
+fn with_image(url: &str) -> Vec<ChatMessage> {
+    let parts = vec![appv3_providers::ContentBlock::text("what is this?"), appv3_providers::ContentBlock::ImageUrl { url: url.into(), media_type: None, detail: None }];
+    vec![ChatMessage::User { content: None, parts: Some(parts), meta: Default::default() }]
+}
+
+async fn ask_with(p: &Arc<dyn LlmProvider>, messages: &[ChatMessage]) -> Result<(), ProviderError> {
+    let mut s = p.stream(messages, None, &Kwargs::new()).await?;
+    while let Some(c) = s.next().await {
+        c?;
+    }
+    Ok(())
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_image_link_is_refused_with_a_clear_error_and_never_retried() {
+    let root = tempfile::tempdir().unwrap();
+    let (url, seen) = endpoint(vec![200, 400]).await;
+    let tokens = free_model_at(root.path(), &url, Tokens::default());
+    let p = free();
+    // A link is refused here: no token, no request.
+    match ask_with(&p, &with_image("https://example.com/cat.png")).await {
+        Err(ProviderError::Invalid(m)) => assert_eq!(m, free_model::IMAGE_LINK),
+        other => panic!("{other:?}"),
+    }
+    assert!(tokens.issued.lock().unwrap().is_empty() && seen.lock().unwrap().is_empty());
+    // An inline image goes as it is.
+    ask_with(&p, &with_image("data:image/png;base64,iVBORw0KGgo=")).await.unwrap();
+    assert!(seen.lock().unwrap()[0].body.contains("data:image/png;base64,iVBORw0KGgo="));
+    // The endpoint's own refusal gets the same message, after one request.
+    match ask_with(&p, &[ChatMessage::user("hi")]).await {
+        Err(ProviderError::Invalid(m)) => assert_eq!(m, free_model::IMAGE_LINK),
+        other => panic!("{other:?}"),
+    }
+    assert_eq!(seen.lock().unwrap().len(), 2);
 }

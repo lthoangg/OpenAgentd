@@ -19,6 +19,10 @@
 //!   back as `reasoning_content`. The session's cache root goes as
 //!   `prompt_cache_key` (`agent::streaming::routes_by_session`), which keeps
 //!   a session on one server.
+//! - The endpoint takes text and inline (`data:`) images only. A request
+//!   with an image link is refused here, before a token is fetched, and the
+//!   endpoint's own `400 unsupported_content` gets the same message
+//!   ([`IMAGE_LINK`]); neither is retried.
 
 use crate::openai::{shared_client, CompletionsDialect, CompletionsHandler};
 use crate::types::*;
@@ -40,6 +44,7 @@ const PINNED_BASE_URL: &str = "";
 
 pub const UNAVAILABLE: &str = "The free model is not available right now.";
 pub const SIGN_IN: &str = "Sign in to an OpenAgentd account to use the free model.";
+pub const IMAGE_LINK: &str = "This model can't open image links; attach the image instead.";
 
 /// Whether the free model is on (`OPENAGENTD_FREE_MODEL=on`).
 pub fn enabled() -> bool {
@@ -116,6 +121,20 @@ fn model_tokens() -> Option<Arc<dyn ModelTokens>> {
     TOKENS.read().expect("model tokens lock").clone()
 }
 
+/// Whether a message carries an image by link rather than inline.
+fn has_image_link(messages: &[ChatMessage]) -> bool {
+    messages.iter().any(|m| match m {
+        ChatMessage::User { parts: Some(p), .. } | ChatMessage::Tool { parts: Some(p), .. } => {
+            p.iter().any(|b| matches!(b, ContentBlock::ImageUrl { url, .. } if !url.starts_with("data:")))
+        }
+        _ => false,
+    })
+}
+
+fn unsupported_content(e: &ProviderError) -> bool {
+    matches!(e, ProviderError::Http { status: 400, body, .. } if body.contains("unsupported_content"))
+}
+
 /// The provider for `model`, or why there is none.
 pub fn build(model: &str, kw: Kwargs) -> ProviderResult<Arc<dyn LlmProvider>> {
     let base_url = base_url().ok_or_else(|| ProviderError::Unconfigured(UNAVAILABLE.into()))?;
@@ -138,7 +157,14 @@ impl FreeModelProvider {
     }
 
     /// Runs `call` with a token; on a 401, once more with a new one.
-    async fn send<T, Fut: Future<Output = ProviderResult<T>>>(&self, call: impl Fn(CompletionsHandler) -> Fut) -> ProviderResult<T> {
+    async fn send<T, Fut: Future<Output = ProviderResult<T>>>(&self, messages: &[ChatMessage], call: impl Fn(CompletionsHandler) -> Fut) -> ProviderResult<T> {
+        if has_image_link(messages) {
+            return Err(ProviderError::Invalid(IMAGE_LINK.into()));
+        }
+        self.send_with_token(call).await.map_err(|e| if unsupported_content(&e) { ProviderError::Invalid(IMAGE_LINK.into()) } else { e })
+    }
+
+    async fn send_with_token<T, Fut: Future<Output = ProviderResult<T>>>(&self, call: impl Fn(CompletionsHandler) -> Fut) -> ProviderResult<T> {
         let tokens = model_tokens().ok_or(TokenRefusal::SignedOut)?;
         let token = tokens.token().await?;
         match call(self.handler(&token)).await {
@@ -172,11 +198,11 @@ impl LlmProvider for FreeModelProvider {
     async fn chat(&self, messages: &[ChatMessage], tools: Option<&[ToolSpec]>, kwargs: &Kwargs) -> ProviderResult<AssistantMessage> {
         let merged = self.merged_kwargs(kwargs);
         let (client, merged, model) = (&self.client, &merged, self.model.as_str());
-        self.send(|h| async move { h.chat(client, messages, tools, merged, Some(model)).await }).await
+        self.send(messages, |h| async move { h.chat(client, messages, tools, merged, Some(model)).await }).await
     }
     async fn stream(&self, messages: &[ChatMessage], tools: Option<&[ToolSpec]>, kwargs: &Kwargs) -> ProviderResult<ChunkStream> {
         let merged = self.merged_kwargs(kwargs);
         let (client, merged) = (&self.client, &merged);
-        self.send(|h| async move { h.stream(client, messages, tools, merged).await }).await
+        self.send(messages, |h| async move { h.stream(client, messages, tools, merged).await }).await
     }
 }

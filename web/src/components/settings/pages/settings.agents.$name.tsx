@@ -246,6 +246,7 @@ function AgentForm({ profiles, workspace, original, template, onBack, onSaved }:
               <Field label="Where" hint="Global works in every workspace.">
                 <SegmentedControl
                   label="Where"
+                  className="self-start"
                   value={draft.scope}
                   onChange={(v) => patch({ scope: v as AgentProfileScope })}
                   fill={isPhone}
@@ -280,6 +281,7 @@ function AgentForm({ profiles, workspace, original, template, onBack, onSaved }:
               <Field label="Thinking">
                 <SegmentedControl
                   label="Thinking level"
+                  className="self-start"
                   value={draft.thinkingLevel ?? '__default__'}
                   onChange={(v) => patch({ thinkingLevel: v === '__default__' ? null : v })}
                   fill={isPhone}
@@ -301,8 +303,10 @@ function AgentForm({ profiles, workspace, original, template, onBack, onSaved }:
             <Field label="Tools" hint={draft.allTools ? 'Every tool is on for this agent.' : 'Tools not listed are off for this agent.'} className="md:col-span-2" error={dirty ? problems.tools : null}>
               <SegmentedControl
                 label="Tools"
+                className="self-start"
                 value={draft.allTools ? 'all' : 'choose'}
                 onChange={(v) => patch({ allTools: v === 'all' })}
+                fill={isPhone}
                 disabled={pending}
                 options={[{ value: 'all', label: 'All tools' }, { value: 'choose', label: 'Choose…' }]}
               />

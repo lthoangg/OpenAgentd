@@ -135,6 +135,25 @@ const PROVIDER_CARD_HOST: ReducerHost = {
   },
 }
 
+const PREVIEW_TAB_SIBLINGS: Record<string, string> = {
+  info: 'the preview listener the tab frames: data from the server',
+  error: "the last failure to open the listener, or the relay's reason: a message",
+  addressError: 'why what was typed in the address bar cannot be shown: a message',
+  src: 'the address the frame loads',
+  frameKey: 'a counter that makes a new frame element',
+  path: 'the page path the page last reported',
+  pageView: 'the mirror of framePage.current for drawing, set only by movePage',
+  mode: 'browse or pick elements to comment on: a toggle the page mirrors',
+  deviceId: 'the chosen screen size',
+  rotated: 'whether the fixed size is on its side: a toggle',
+  consoleEntries: "the page's console lines: data",
+  consoleOpen: 'whether the console shows: a toggle',
+  comments: 'the comments collected on this page: data',
+  draft: 'the element a comment is being written for: a target',
+  agentAction: "the agent's latest command here, shown until a timer clears it: data with an expiry",
+  resized: "whether the Responsive page's size caption shows after a resize: a toggle a timer turns off",
+}
+
 export const MACHINES: Record<string, MachineEntry> = {
   'session run': {
     file: 'stores/useAgentStore/run-state.ts',
@@ -187,6 +206,13 @@ export const MACHINES: Record<string, MachineEntry> = {
     fields: ['networkChange'],
     initial: [],
     heldIn: NETWORK_ACCESS_CARD_HOST,
+  },
+  'preview recovery': {
+    file: 'components/Preview/preview-recovery-state.ts',
+    // A ref, so a coming back that the app returns to twice finds one under way; nothing draws it.
+    fields: ['previewRecovery.current'],
+    initial: [],
+    heldIn: { file: 'components/Preview/PreviewTabView.tsx', siblings: PREVIEW_TAB_SIBLINGS },
   },
   'plan approval': {
     file: 'components/PlanReview/plan-approval-state.ts',
@@ -512,24 +538,7 @@ export const MACHINES: Record<string, MachineEntry> = {
     initial: [],
     heldIn: {
       file: 'components/Preview/PreviewTabView.tsx',
-      siblings: {
-        info: 'the preview listener the tab frames: data from the server',
-        error: "the last failure to open the listener, or the relay's reason: a message",
-        addressError: 'why what was typed in the address bar cannot be shown: a message',
-        src: 'the address the frame loads',
-        frameKey: 'a counter that makes a new frame element',
-        path: 'the page path the page last reported',
-        pageView: 'the mirror of framePage.current for drawing, set only by movePage',
-        mode: 'browse or pick elements to comment on: a toggle the page mirrors',
-        deviceId: 'the chosen screen size',
-        rotated: 'whether the fixed size is on its side: a toggle',
-        consoleEntries: "the page's console lines: data",
-        consoleOpen: 'whether the console shows: a toggle',
-        comments: 'the comments collected on this page: data',
-        draft: 'the element a comment is being written for: a target',
-        agentAction: "the agent's latest command here, shown until a timer clears it: data with an expiry",
-        resized: "whether the Responsive page's size caption shows after a resize: a toggle a timer turns off",
-      },
+      siblings: PREVIEW_TAB_SIBLINGS,
     },
   },
   'terminal menu': {

@@ -16,7 +16,8 @@ export default async function uiStates({ page, expect, step, open, phone, run, d
     if (await back.isVisible()) await back.click()
   }
   /** Wait for the page's finite animations (a toast or a sheet coming in), so the photo shows it settled. A cancelled one counts as done. */
-  const settled = () => page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().endTime !== Infinity).map((a) => a.finished.catch(() => {}))))
+  // Resolves to nothing: a finished Animation cannot be serialized back to the journey.
+  const settled = () => page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().endTime !== Infinity).map((a) => a.finished.catch(() => {}))).then(() => {}))
   const down = (route) => route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ detail: "The server is busy." }) })
 
   await step("a folder list that fails to load says so, with Retry", async () => {

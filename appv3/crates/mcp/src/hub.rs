@@ -165,6 +165,13 @@ pub fn describe_servers(statuses: &[ServerStatus], plugins: &[String]) -> String
     format!("Servers: {}. Search with a server and an empty query to list its tools.", names.join(", "))
 }
 
+/// The connectors an agent profile limits this session to; `None` for every one.
+fn connectors_of(ctx: &ToolContext) -> Option<Vec<String>> {
+    let m = ctx.metadata.lock().unwrap();
+    let list = m.get(appv3_agent::session_profile::CONNECTORS_META)?.as_array()?;
+    Some(list.iter().filter_map(|v| v.as_str().map(String::from)).collect())
+}
+
 /// The fields of this tool itself; anything else in a call is not its own.
 const OWN_FIELDS: [&str; 8] = ["action", "query", "server", "tool", "arguments", "config", "limit", "status"];
 
@@ -264,7 +271,7 @@ impl McpHubTool {
     /// The servers the agent in `workspace` can reach, for the description:
     /// the ones running, plus the project's entries (they may not have been
     /// synced yet when a session's description is frozen).
-    fn describe(&self, workspace: Option<&str>) -> String {
+    fn describe(&self, workspace: Option<&str>, allowed: Option<&[String]>) -> String {
         let mut statuses = self.manager.statuses_in(workspace);
         for name in workspace.map(project::enabled_names).unwrap_or_default() {
             if !statuses.iter().any(|s| s.name == name && s.enabled) {
@@ -281,7 +288,10 @@ impl McpHubTool {
                 });
             }
         }
-        describe_servers(&statuses, &plugin_names(&self.plugin_tools()))
+        let permitted = |n: &str| allowed.is_none_or(|a| a.iter().any(|x| x == n));
+        statuses.retain(|s| permitted(&s.name));
+        let plugins: Vec<String> = plugin_names(&self.plugin_tools()).into_iter().filter(|p| permitted(p)).collect();
+        describe_servers(&statuses, &plugins)
     }
 
     fn check_server(&self, server: &str, plugins: &[String], workspace: Option<&str>) -> Result<(), ToolError> {
@@ -332,9 +342,10 @@ impl McpHubTool {
         Some(appv3_agent::confirm::ask(ctx, None, MCP_TOOL, project::propose_approval(&p.workspace, &p.name, &runner.config)).await)
     }
 
-    async fn search(&self, ctx: &ToolContext, query: &str, server: Option<&str>, limit: usize) -> ToolResult {
+    async fn search(&self, ctx: &ToolContext, query: &str, server: Option<&str>, limit: usize, allowed: Option<&[String]>) -> ToolResult {
         let workspace = ctx.workspace.as_deref();
-        let plugin_tools = self.plugin_tools();
+        let permitted = |n: &str| allowed.is_none_or(|a| a.iter().any(|x| x == n));
+        let plugin_tools: Vec<Arc<ExtraTool>> = self.plugin_tools().into_iter().filter(|t| permitted(&t.plugin)).collect();
         let plugins = plugin_names(&plugin_tools);
         if let Some(s) = server.filter(|s| !plugins.iter().any(|p| p == s)) {
             if let Some(gated) = self.approval_gate(ctx, s).await {
@@ -342,8 +353,11 @@ impl McpHubTool {
             }
             self.check_server(s, &plugins, workspace)?;
         }
-        let hits = rank(query, server, &self.candidates(server, &plugin_tools, workspace), limit);
-        let statuses = self.manager.statuses_in(workspace);
+        let mut found = self.candidates(server, &plugin_tools, workspace);
+        found.retain(|t| permitted(t.server()));
+        let hits = rank(query, server, &found, limit);
+        let mut statuses = self.manager.statuses_in(workspace);
+        statuses.retain(|s| permitted(&s.name));
         let mut out = if hits.is_empty() {
             let mut out = if query.trim().is_empty() { "No MCP tools are available.".to_string() } else { format!("No MCP tools match '{}'.", query.trim()) };
             let mut ready: Vec<String> =
@@ -454,7 +468,7 @@ impl Tool for McpHubTool {
     }
 
     fn definition(&self) -> Value {
-        definition(&self.describe(None))
+        definition(&self.describe(None, None))
     }
 
     /// The description lists the servers, and it opens the cached prompt
@@ -463,13 +477,14 @@ impl Tool for McpHubTool {
     /// `save` result and `servers` report the current ones.
     fn definition_for(&self, ctx: &ToolContext) -> Value {
         let workspace = ctx.workspace.as_deref().filter(|w| !w.is_empty());
+        let allowed = connectors_of(ctx);
         let servers = appv3_agent::session_frozen::get_or_freeze(ctx.session_id.as_deref(), FROZEN_KEY, || {
             // A session starting in a workspace brings its approved project servers up.
             if let (Some(ws), Ok(rt)) = (workspace, tokio::runtime::Handle::try_current()) {
                 let (m, ws) = (self.manager.clone(), ws.to_string());
                 rt.spawn(async move { m.sync_project(&ws).await });
             }
-            self.describe(workspace)
+            self.describe(workspace, allowed.as_deref())
         });
         definition(&servers)
     }
@@ -488,8 +503,27 @@ impl Tool for McpHubTool {
         if let Some(ws) = ctx.workspace.as_deref().filter(|w| !w.is_empty()) {
             self.manager.sync_project(ws).await;
         }
+        // An agent profile may limit the connectors this session reaches.
+        let allowed = connectors_of(ctx);
+        if let Some(list) = &allowed {
+            let refuse = |name: &str| {
+                ToolError::Execution(format!(
+                    "MCP server '{name}' is not available to this agent. Its connectors: {}.",
+                    if list.is_empty() { "none".to_string() } else { list.join(", ") }
+                ))
+            };
+            if matches!(action.as_str(), "save" | "remove") {
+                return Err(refuse(server.as_deref().unwrap_or("-")));
+            }
+            if let Some(s) = server.as_deref().filter(|s| !list.iter().any(|x| x == s)) {
+                return Err(refuse(s));
+            }
+            if action == "servers" {
+                return Ok(ToolOutput::Text(self.describe(ctx.workspace.as_deref(), Some(list))));
+            }
+        }
         match action.as_str() {
-            "search" => self.search(ctx, &query, server.as_deref(), limit.map(|l| l as usize).unwrap_or(DEFAULT_LIMIT)).await,
+            "search" => self.search(ctx, &query, server.as_deref(), limit.map(|l| l as usize).unwrap_or(DEFAULT_LIMIT), allowed.as_deref()).await,
             "call" => {
                 let (Some(server), Some(tool)) = (server, tool) else {
                     return Err(ToolError::Argument("action='call' needs server and tool; search first to find them.".into()));

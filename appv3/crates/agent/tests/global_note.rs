@@ -101,8 +101,8 @@ async fn copies_get_one_global_note_each_and_no_file_means_none() {
     assert!(!global_note::ensure(&pool, &lead).await.unwrap(), "said once");
     appv3_db::save_message(&pool, &lead, appv3_db::NewMessage::user("map the code")).await.unwrap();
 
-    let (fork, _, _) = engine::create_session(&pool, &lead, &workspace, false, true).await.unwrap();
-    let (fresh, _, _) = engine::create_session(&pool, &lead, &workspace, false, false).await.unwrap();
+    let (fork, _, _) = engine::create_session(&pool, &lead, &workspace, false, true, None).await.unwrap();
+    let (fresh, _, _) = engine::create_session(&pool, &lead, &workspace, false, false, None).await.unwrap();
     for sid in [&lead, &fork, &fresh] {
         assert_eq!(global_notes(&pool, sid).await, [global_note::text("Rule.")], "{sid}");
     }

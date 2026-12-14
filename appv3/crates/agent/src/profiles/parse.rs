@@ -129,7 +129,7 @@ pub fn parse_file(path: &Path, source: Source, plugin: Option<&str>, env: &Env) 
     parse_text(&text, stem, path, source, plugin, env)
 }
 
-fn parse_text(text: &str, stem: &str, path: &Path, source: Source, plugin: Option<&str>, env: &Env) -> Result<Profile, String> {
+pub(super) fn parse_text(text: &str, stem: &str, path: &Path, source: Source, plugin: Option<&str>, env: &Env) -> Result<Profile, String> {
     let (header, body, _) = crate::loader::split_frontmatter(text).ok_or("no header: the file must start with a --- block")?;
     let meta = match appv3_core::pyyaml::safe_load(&header) {
         Ok(Value::Object(m)) => m,

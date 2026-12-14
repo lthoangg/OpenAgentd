@@ -330,6 +330,41 @@ async fn compaction_keeps_a_full_skill_list() {
     assert!(crate::skills_note::Record::of(note.meta().extra.as_ref()).is_some_and(|r| r.full));
 }
 
+/// An agents note as `agents_note::ensure` saves it.
+fn agents_note(text: &str, full: bool, agents: &[(&str, &str)]) -> ChatMessage {
+    let record = crate::agents_note::Record { full, agents: agents.iter().map(|(n, d)| (n.to_string(), d.to_string())).collect() };
+    let mut m = workspace_note(appv3_db::AGENTS_NOTE_KEY, text);
+    m.meta_mut().extra.as_mut().unwrap().insert(appv3_db::AGENTS_NOTE_KEY.into(), serde_json::to_value(&record).unwrap());
+    m
+}
+
+/// The agents list is kept like the skills list: a full note stays, a change
+/// note is replaced by a full list before the summary.
+#[tokio::test]
+async fn compaction_keeps_a_full_agent_list() {
+    let (full, delta) = ("<agents>\nFULL media\n</agents>", "<agents>\nADDED writer\n</agents>");
+    let kept = compact(0, vec![agents_note(full, true, &[("media", "Edits video.")]), ChatMessage::user("Fix it."), ChatMessage::assistant("Fixed.")]).await;
+    let (i, note) = find(&kept, full);
+    assert!(visible(&kept, full) && note.meta().pinned && i < summary_index(&kept));
+
+    let state = compact(
+        0,
+        vec![
+            agents_note(full, true, &[("media", "Edits video.")]),
+            ChatMessage::user("Fix it."),
+            ChatMessage::assistant("Fixed."),
+            agents_note(delta, false, &[("media", "Edits video."), ("writer", "Writes docs.")]),
+            ChatMessage::user("Port it."),
+            ChatMessage::assistant("Ported."),
+        ],
+    )
+    .await;
+    assert!(!visible(&state, full) && !visible(&state, delta), "both folded away");
+    let restated = crate::agents_note::full_text(&[("media".to_string(), "Edits video.".to_string()), ("writer".into(), "Writes docs.".into())].into_iter().collect());
+    let (i, note) = find(&state, &restated);
+    assert!(visible(&state, &restated) && note.meta().pinned && i + 1 == summary_index(&state), "a full list right before the summary");
+}
+
 /// The summary records what the agent said it started; only the runtime
 /// knows what still runs.
 #[cfg(unix)]

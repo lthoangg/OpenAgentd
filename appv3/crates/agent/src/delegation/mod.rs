@@ -12,8 +12,10 @@ pub mod state;
 use appv3_db::{self as db, DbPool, Delegation};
 use state::{DelegationEvent, Moved};
 
-/// The prefix of a new link's handle (`agent#1`). Links opened before agent
-/// profiles went keep the handle they had (`explorer#2`).
+/// The prefix of a new link's handle when the session is a copy of its
+/// sender (`agent#1`). A session that runs another profile has that
+/// profile's name instead (`media#1`). Links opened before agent profiles
+/// went keep the handle they had (`explorer#2`).
 pub const HANDLE_PREFIX: &str = "agent";
 
 /// The session at the top of `session`'s chain of senders (itself when
@@ -35,6 +37,11 @@ pub async fn root_session(pool: &DbPool, session: &str) -> String {
 /// follow-up: either way the work just sent is on it. A new link's handle
 /// is `agent#<n>`, counted per sender.
 pub async fn link(pool: &DbPool, sender: &str, session: &str, reply: bool) -> anyhow::Result<Delegation> {
+    link_as(pool, sender, session, reply, HANDLE_PREFIX).await
+}
+
+/// [`link`] with a new link's handle `<prefix>#<n>`, counted per sender and prefix.
+pub async fn link_as(pool: &DbPool, sender: &str, session: &str, reply: bool, prefix: &str) -> anyhow::Result<Delegation> {
     if let Some(row) = db::get_delegation(pool, sender, session).await? {
         return Ok(match state::transition(pool, &row, &DelegationEvent::FollowUp { reply }).await? {
             Moved::To(r, _) | Moved::Refused(r) => r,
@@ -46,11 +53,11 @@ pub async fn link(pool: &DbPool, sender: &str, session: &str, reply: bool) -> an
     // A delegated sender is itself `agent#k` to its own sender; its links
     // skip that number, since clients tell the agents a session shows
     // apart by name (its own, then its links').
-    let own = db::get_session(pool, sender).await?.and_then(|r| r.agent_name).and_then(|name| own_handle_number(&name));
+    let own = db::get_session(pool, sender).await?.and_then(|r| r.agent_name).and_then(|name| own_handle_number(&name, prefix));
     let mut last = None;
     for _ in 0..3 {
-        let n = next_handle_number(db::count_delegation_handles(pool, sender, HANDLE_PREFIX).await?, own);
-        match state::open(pool, sender, session, &format!("{HANDLE_PREFIX}#{n}"), reply).await {
+        let n = next_handle_number(db::count_delegation_handles(pool, sender, prefix).await?, own);
+        match state::open(pool, sender, session, &format!("{prefix}#{n}"), reply).await {
             Ok(row) => return Ok(row),
             Err(e) => {
                 if let Some(row) = db::get_delegation(pool, sender, session).await? {
@@ -63,9 +70,9 @@ pub async fn link(pool: &DbPool, sender: &str, session: &str, reply: bool) -> an
     Err(last.unwrap_or_else(|| anyhow::anyhow!("could not open the delegation")))
 }
 
-/// `k` of an `agent#k` handle.
-fn own_handle_number(name: &str) -> Option<i64> {
-    name.strip_prefix(HANDLE_PREFIX)?.strip_prefix('#')?.parse().ok()
+/// `k` of a `<prefix>#k` handle.
+fn own_handle_number(name: &str, prefix: &str) -> Option<i64> {
+    name.strip_prefix(prefix)?.strip_prefix('#')?.parse().ok()
 }
 
 /// The number of a sender's next handle after `opened` links, skipping
@@ -188,8 +195,10 @@ mod tests {
 
     #[test]
     fn only_a_current_handle_has_a_number() {
-        assert_eq!(own_handle_number("agent#12"), Some(12));
-        assert_eq!(own_handle_number("code"), None);
-        assert_eq!(own_handle_number("explorer#1"), None, "old handles are counted under their own prefix");
+        assert_eq!(own_handle_number("agent#12", "agent"), Some(12));
+        assert_eq!(own_handle_number("code", "agent"), None);
+        assert_eq!(own_handle_number("explorer#1", "agent"), None, "old handles are counted under their own prefix");
+        assert_eq!(own_handle_number("media#2", "media"), Some(2));
+        assert_eq!(own_handle_number("media#2", "agent"), None, "a profile's numbers are its own");
     }
 }

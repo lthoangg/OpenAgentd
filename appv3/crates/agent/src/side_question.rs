@@ -90,6 +90,11 @@ pub(crate) async fn rebuild_frame(session: &AgentSession, agent: &Agent, sid: &s
     if let Err(e) = crate::session_frozen::load(&session.pool, sid).await {
         tracing::warn!("session_frozen_load_failed session_id={} error={}", sid, e);
     }
+    let profile = crate::session_profile::ensure(&session.pool, sid, workspace).await.unwrap_or_else(|e| {
+        tracing::warn!("session_profile_load_failed session_id={} error={}", sid, e);
+        crate::profiles::ProfileCopy::virtual_default()
+    });
+    let agent = &crate::session_profile::apply(agent, &profile);
     let ws = (!workspace.is_empty()).then(|| workspace.to_string());
     let agent_mode = settings().workspace_mode(ws.as_deref().map(Path::new));
     let ctx = RunContext { session_id: Some(sid.to_string()), run_id: "side_question".into(), agent_name: agent.name.clone(), workspace: ws.clone() };
@@ -99,7 +104,9 @@ pub(crate) async fn rebuild_frame(session: &AgentSession, agent: &Agent, sid: &s
     prompt = WorkspaceInstructionsHook::new(Some(workspace)).wrap_system_prompt(&ctx, &state, prompt).await;
 
     let mut tools = agent.tools.clone();
-    for t in session.injected_tools(sid, &agent.name, workspace, agent_mode) {
+    let mut injected = session.injected_tools(sid, &agent.name, workspace, agent_mode);
+    crate::session_profile::retain_injected(&profile, &mut injected);
+    for t in injected {
         tools.add(t);
     }
     crate::tool_registry::order_block(&mut tools);
@@ -114,6 +121,9 @@ pub(crate) async fn rebuild_frame(session: &AgentSession, agent: &Agent, sid: &s
         metadata: state.metadata.clone(),
         messages: None,
     };
+    if let Some(connectors) = &profile.connectors {
+        tctx.metadata.lock().unwrap().insert(crate::session_profile::CONNECTORS_META.into(), serde_json::json!(connectors));
+    }
     RequestFrame { session_id: sid.to_string(), system_prompt: prompt, tool_defs: Arc::new(tools.definitions_for(&tctx)) }
 }
 

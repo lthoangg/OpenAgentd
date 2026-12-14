@@ -8,6 +8,7 @@ use appv3_db::{self as db, DbPool, SessionMessage};
 use serde_json::{json, Value};
 use std::collections::HashSet;
 
+use crate::profiles::ProfileCopy;
 use crate::workspace_note::{self, AnnounceEvent};
 
 /// Most characters of a delegated session's answer its sender receives.
@@ -17,25 +18,50 @@ pub const MAX_REPORT_CHARS: usize = crate::workspace_messages::MAX_REPLY_CHARS;
 pub const FORKED_FROM: &str = "forked_from";
 
 /// Create the row of a new delegated session of `sender` in `workspace` and
-/// open its link, on the sender's model and thinking level. When `fork`, it
-/// starts with a copy of the sender's conversation. Its handle (`agent#1`) is
-/// its title: the task is its first message, not its name. Returns the row's
-/// API id, the link's handle, and whether it forked.
-pub async fn create_session(pool: &DbPool, sender: &str, workspace: &str, reply: bool, fork: bool) -> anyhow::Result<(String, String, bool)> {
+/// open its link. Without `profile` it is a copy of its sender: the sender's
+/// profile copy, model and thinking level, and when `fork` a copy of the
+/// sender's conversation. With `profile` (from `agent:` in `team`) it runs
+/// that profile, on the profile's model when it names one, and never forks.
+/// Its handle (`agent#1`, or `media#1` for a profile) is its title: the task
+/// is its first message, not its name. Returns the row's API id, the link's
+/// handle, and whether it forked.
+pub async fn create_session(pool: &DbPool, sender: &str, workspace: &str, reply: bool, fork: bool, profile: Option<ProfileCopy>) -> anyhow::Result<(String, String, bool)> {
     let sender_row = db::get_session(pool, sender).await?;
     let id = uuid::Uuid::now_v7();
     let sid = id.to_string();
     let nonempty = |v: Option<String>| v.filter(|s| !s.is_empty());
-    let model = nonempty(sender_row.as_ref().and_then(|r| r.model.clone()));
-    let thinking_level = nonempty(sender_row.as_ref().and_then(|r| r.thinking_level.clone()));
+    let mut model = nonempty(sender_row.as_ref().and_then(|r| r.model.clone()));
+    let mut thinking_level = nonempty(sender_row.as_ref().and_then(|r| r.thinking_level.clone()));
+    let sender_workspace = sender_row.as_ref().map(|r| r.workspace.clone()).unwrap_or_default();
+    let (copy, prefix, fork) = match profile {
+        Some(p) => {
+            if p.model.is_some() {
+                model = p.model.clone();
+                thinking_level = p.thinking_level.clone();
+            } else if p.thinking_level.is_some() {
+                thinking_level = p.thinking_level.clone();
+            }
+            let prefix = p.name.clone();
+            (p, prefix, false)
+        }
+        None => (crate::session_profile::ensure(pool, sender, &sender_workspace).await?, super::HANDLE_PREFIX.to_string(), fork),
+    };
     db::create_session(
         pool,
-        db::NewSession { id: Some(id), parent_session_id: Some(sender.to_string()), workspace: workspace.to_string(), model, thinking_level, ..Default::default() },
+        db::NewSession {
+            id: Some(id),
+            parent_session_id: Some(sender.to_string()),
+            workspace: workspace.to_string(),
+            model,
+            thinking_level,
+            agent_profile: Some(serde_json::to_string(&copy)?),
+            ..Default::default()
+        },
     )
     .await?;
     // The row exists now: a failure below must not leave a half-made session
     // in the sender's list.
-    match set_up(pool, sender, sender_row.as_ref(), &sid, workspace, reply, fork).await {
+    match set_up(pool, sender, sender_row.as_ref(), &sid, workspace, reply, fork, &prefix).await {
         Ok(handle) => Ok((sid, handle, fork)),
         Err(e) => {
             if let Err(cleanup) = db::delete_session_rows(pool, &sid).await {
@@ -48,7 +74,8 @@ pub async fn create_session(pool: &DbPool, sender: &str, workspace: &str, reply:
 
 /// Everything a new delegated session gets after its row: the copied
 /// conversation, the notes, and the link to its sender. Returns its handle.
-async fn set_up(pool: &DbPool, sender: &str, sender_row: Option<&db::ChatSession>, sid: &str, workspace: &str, reply: bool, fork: bool) -> anyhow::Result<String> {
+#[allow(clippy::too_many_arguments)]
+async fn set_up(pool: &DbPool, sender: &str, sender_row: Option<&db::ChatSession>, sid: &str, workspace: &str, reply: bool, fork: bool, prefix: &str) -> anyhow::Result<String> {
     if fork {
         let rows = db::llm_window_rows(pool, sender, true).await?;
         let copies = fork_rows(rows, &db::codec::api_uuid(sender));
@@ -66,8 +93,9 @@ async fn set_up(pool: &DbPool, sender: &str, sender_row: Option<&db::ChatSession
     crate::global_note::ensure(pool, sid).await?;
     crate::memory_note::ensure(pool, sid, workspace).await?;
     crate::skills_note::ensure(pool, sid, workspace).await?;
+    crate::agents_note::ensure(pool, sid, workspace).await?;
     crate::date_note::ensure(pool, sid).await?;
-    let link = super::link(pool, sender, sid, reply).await?;
+    let link = super::link_as(pool, sender, sid, reply, prefix).await?;
     db::update_session(pool, sid, db::SessionUpdate { agent_name: Some(Some(link.handle.clone())), title: Some(Some(link.handle.clone())), ..Default::default() }).await?;
     Ok(link.handle)
 }

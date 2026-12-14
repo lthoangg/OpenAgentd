@@ -129,8 +129,8 @@ async fn copies_get_one_memory_note_each() {
     assert!(!memory_note::ensure(&pool, &lead, &workspace).await.unwrap(), "said once");
     appv3_db::save_message(&pool, &lead, appv3_db::NewMessage::user("map the code")).await.unwrap();
 
-    let (fork, _, _) = engine::create_session(&pool, &lead, &workspace, false, true).await.unwrap();
-    let (fresh, _, _) = engine::create_session(&pool, &lead, &workspace, false, false).await.unwrap();
+    let (fork, _, _) = engine::create_session(&pool, &lead, &workspace, false, true, None).await.unwrap();
+    let (fresh, _, _) = engine::create_session(&pool, &lead, &workspace, false, false, None).await.unwrap();
     for sid in [&lead, &fork, &fresh] {
         let notes = memory_notes(&pool, sid).await;
         assert_eq!(notes.len(), 1, "{sid}: {notes:?}");

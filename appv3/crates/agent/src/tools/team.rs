@@ -57,6 +57,9 @@ pub struct Call {
     pub reply: bool,
     /// `None`: a fork in this checkout, a fresh copy elsewhere.
     pub fork: Option<bool>,
+    /// [send] The agent profile to start, from the `<agents>` note; `None`
+    /// is a copy of the sender.
+    pub agent: Option<String>,
 }
 
 fn field<'a>(o: &'a Map<String, Value>, keys: &[&str]) -> Option<&'a Value> {
@@ -77,7 +80,7 @@ fn opt_str(errs: &mut Vec<String>, o: &Map<String, Value>, keys: &[&str]) -> Opt
 /// Parse and validate `team` arguments. Former names of the fields
 /// (`task`, `session_id`, ...) still read, so a model trained on the old
 /// tools does not loop on a rejection; fields that are gone (`profile`,
-/// `model`) are ignored.
+/// `model`) are ignored. `mode` is refused, with the way to `agent`.
 pub fn parse(args: &Value) -> Result<Call, Vec<String>> {
     let o = args.as_object().cloned().unwrap_or_default();
     let mut errs = vec![];
@@ -111,6 +114,9 @@ pub fn parse(args: &Value) -> Result<Call, Vec<String>> {
             None
         }),
     };
+    if field(&o, &["mode"]).is_some() {
+        errs.push("mode: There is no mode any more. To start another kind of agent, pass agent='<name>' from the <agents> note; leave it out for a copy of yourself.".into());
+    }
     let call = Call {
         action: Some(action),
         message: opt_str(&mut errs, &o, &["message", "task", "instruction", "query"]).unwrap_or_default(),
@@ -120,6 +126,7 @@ pub fn parse(args: &Value) -> Result<Call, Vec<String>> {
         folder: opt_str(&mut errs, &o, &["folder"]),
         reply,
         fork,
+        agent: opt_str(&mut errs, &o, &["agent"]),
     };
     if matches!(action, Action::Send | Action::Interrupt) && call.message.is_empty() && errs.is_empty() {
         errs.push("message: Field required: what the agent should do".into());
@@ -378,7 +385,11 @@ impl Tool for TeamTool {
                 // A fork reads this conversation from the prompt cache: worth
                 // it here, where it shares the files this conversation read.
                 let here = call.workspace.is_none() && call.worktree.is_none();
-                let fork = session_id.is_none() && call.fork.unwrap_or(here);
+                // An agent started by name starts fresh: its prompt is not this one's.
+                let fork = session_id.is_none() && call.agent.is_none() && call.fork.unwrap_or(here);
+                if session_id.is_none() && call.agent.is_some() && call.fork == Some(true) {
+                    notes.push("An agent started with `agent` sees only your message, so fork was ignored: put everything it needs in the message.".into());
+                }
                 // A follow-up goes to the workspace its session runs in.
                 let workspace = match &session_id {
                     Some(sid) => db::get_session(&self.pool, sid).await.ok().flatten().map(|r| r.workspace).filter(|w| !wm::same_path(w, &current)).unwrap_or_default(),
@@ -394,6 +405,7 @@ impl Tool for TeamTool {
                     delivery: if action == Action::Interrupt { DeliveryMode::StopAndSend } else { DeliveryMode::Steer },
                     worktree: call.worktree.clone(),
                     fork,
+                    agent: call.agent.clone(),
                 };
                 match wm::send(&self.pool, req).await {
                     Ok(sent) => Ok(ToolOutput::text(sent_text(&sent, &call, follow_up, &notes))),
@@ -417,6 +429,16 @@ mod tests {
         let c = parse(&json!({"message": " map it "})).unwrap();
         assert_eq!((c.action, c.message.as_str(), c.reply, c.fork), (Some(Action::Send), "map it", true, None));
         assert_eq!(c.target, None);
+    }
+
+    #[test]
+    fn agent_picks_a_profile_and_the_old_mode_is_refused_with_the_way_to_it() {
+        assert_eq!(parse(&json!({"message": "m"})).unwrap().agent, None);
+        assert_eq!(parse(&json!({"message": "m", "agent": " media "})).unwrap().agent.as_deref(), Some("media"));
+        for mode in ["full", "review", "explore", "read-only"] {
+            let e = parse(&json!({"message": "m", "mode": mode})).unwrap_err();
+            assert!(e[0].starts_with("mode: There is no mode any more") && e[0].contains("agent='<name>'"), "{e:?}");
+        }
     }
 
     /// Calls written while agent profiles existed still start an agent.

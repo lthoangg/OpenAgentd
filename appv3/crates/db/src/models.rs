@@ -41,12 +41,18 @@ pub const GLOBAL_INSTRUCTIONS_KEY: &str = "global_instructions";
 /// a full list in its place.
 pub const SKILLS_NOTE_KEY: &str = "skills_note";
 
+/// `extra` key of an `<agents>` note (`agent::agents_note`): the agent
+/// profiles an agent may start with `team`, as the full list as of the note
+/// and whether its text is that list or only the change since the note
+/// before. Kept like [`SKILLS_NOTE_KEY`].
+pub const AGENTS_NOTE_KEY: &str = "agents_note";
+
 /// The notes that record what a session was told rather than what was
 /// said. Each is append-only: once sent it is never edited, moved or
 /// deleted, and a change is told by a new note after it. An undo keeps
 /// them (`queries::queued::revert_tail`); compaction, the one sanctioned
 /// rewrite, keeps the newest of each (`agent::hooks::summarization`).
-pub const KEPT_NOTE_KEYS: [&str; 6] = [WORKSPACE_NOTE_KEY, PROJECT_INSTRUCTIONS_KEY, GLOBAL_INSTRUCTIONS_KEY, MEMORY_NOTE_KEY, DATE_NOTE_KEY, SKILLS_NOTE_KEY];
+pub const KEPT_NOTE_KEYS: [&str; 7] = [WORKSPACE_NOTE_KEY, PROJECT_INSTRUCTIONS_KEY, GLOBAL_INSTRUCTIONS_KEY, MEMORY_NOTE_KEY, DATE_NOTE_KEY, SKILLS_NOTE_KEY, AGENTS_NOTE_KEY];
 
 /// `session_messages.kind` values.
 pub mod kind {
@@ -103,9 +109,27 @@ pub struct ChatSession {
     #[sqlx(default)]
     #[serde(default)]
     pub interaction_mode: String,
+    /// The copy of the agent profile the session started with, as JSON
+    /// (`agent::profiles::ProfileCopy`); `None` until the session's first
+    /// turn for a row from before profiles, which reads as the default.
+    #[sqlx(default)]
+    #[serde(default)]
+    pub agent_profile: Option<String>,
 }
 
+/// The name of the default agent profile, which a session without a stored
+/// copy runs.
+pub const DEFAULT_AGENT_PROFILE: &str = "openagentd";
+
 impl ChatSession {
+    /// The profile the session runs, by name.
+    pub fn agent_profile_name(&self) -> String {
+        self.agent_profile
+            .as_deref()
+            .and_then(|j| serde_json::from_str::<Value>(j).ok())
+            .and_then(|v| v.get("name").and_then(Value::as_str).map(String::from))
+            .unwrap_or_else(|| DEFAULT_AGENT_PROFILE.to_string())
+    }
     pub fn uuid(&self) -> Uuid {
         parse_uuid(&self.id).unwrap_or_default()
     }

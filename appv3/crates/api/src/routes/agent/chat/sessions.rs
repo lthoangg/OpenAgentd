@@ -149,7 +149,9 @@ pub(super) async fn resolve_session(State(st): State<AppState>, raw: Bytes) -> A
     };
     let model = opt_str_field(&b, "model")?;
     let thinking = opt_str_field(&b, "thinking_level")?;
-    let mut create = opt_bool_field(&b, "create")?.unwrap_or(false);
+    // v4 addition: start the new session as an agent profile.
+    let profile = opt_str_field(&b, "agent_profile")?.map(|p| p.trim().to_string()).filter(|p| !p.is_empty());
+    let mut create = opt_bool_field(&b, "create")?.unwrap_or(false) || profile.is_some();
     let wt_from = opt_str_field(&b, "worktree_from")?;
     let wt_name = opt_str_field(&b, "worktree_name")?;
     let wt_branch = opt_str_field(&b, "worktree_branch")?;
@@ -175,8 +177,22 @@ pub(super) async fn resolve_session(State(st): State<AppState>, raw: Bytes) -> A
     let session = match session {
         Some(s) => s,
         None => {
-            db::create_session(&st.pool, db::NewSession { workspace: workspace.clone(), model, thinking_level: thinking, agent_name: Some("code".into()), ..Default::default() })
-                .await?
+            // The profile's model and level start the session unless the request names a model.
+            let copy = match profile.as_deref() {
+                Some(name) => Some(appv3_agent::profiles::start_copy(Some(&workspace), name, appv3_agent::profiles::StartedBy::User).await.map_err(ApiError::unprocessable)?),
+                None => None,
+            };
+            let from_profile = model.is_none().then(|| copy.as_ref().map(|c| (c.model.clone(), c.thinking_level.clone()))).flatten();
+            let (model, thinking) = match from_profile {
+                Some((m, t)) => (m, thinking.or(t)),
+                None => (model, thinking),
+            };
+            let agent_profile = copy.as_ref().map(serde_json::to_string).transpose().map_err(ApiError::internal)?;
+            db::create_session(
+                &st.pool,
+                db::NewSession { workspace: workspace.clone(), model, thinking_level: thinking, agent_name: Some("code".into()), agent_profile, ..Default::default() },
+            )
+            .await?
         }
     };
     // v3 addition: a new session can start pinned to an account.

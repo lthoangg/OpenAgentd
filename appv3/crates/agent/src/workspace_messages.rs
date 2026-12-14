@@ -194,6 +194,10 @@ pub struct SendRequest {
     /// A new delegated session starts with a copy of the sender's
     /// conversation (`delegation::engine::fork_rows`).
     pub fork: bool,
+    /// The agent profile a new delegated session runs (`team`'s `agent`);
+    /// `None` is a copy of the sender. It is looked up in the workspace the
+    /// session works in, and only a profile an agent may start is taken.
+    pub agent: Option<String>,
 }
 
 /// Delegated sessions one conversation may have working at once, counted
@@ -367,6 +371,9 @@ pub async fn send(pool: &DbPool, req: SendRequest) -> Result<Sent, String> {
             let Some(u) = codec::parse_uuid(raw) else {
                 return Err(format!("session_id must be a UUID; got '{raw}'."));
             };
+            if req.agent.is_some() {
+                return Err("`agent` only picks the agent for a new one: this message goes to an agent that already works. Omit `agent`, or omit `target` to start another.".into());
+            }
             if Some(u) == source_uuid {
                 return Err("session_id is this session. Message another session or omit session_id to start one.".into());
             }
@@ -390,7 +397,11 @@ pub async fn send(pool: &DbPool, req: SendRequest) -> Result<Sent, String> {
                     "{working} agents already work in this conversation (at most {MAX_WORKING_DELEGATES}). Wait for their reports, or stop one with team(action='stop')."
                 ));
             }
-            let (sid, _, forked) = delegation::engine::create_session(pool, &req.source_session_id, &ws, req.reply, req.fork).await.map_err(err)?;
+            let profile = match req.agent.as_deref() {
+                Some(name) => Some(crate::profiles::start_copy(Some(&ws), name, crate::profiles::StartedBy::Agent).await?),
+                None => None,
+            };
+            let (sid, _, forked) = delegation::engine::create_session(pool, &req.source_session_id, &ws, req.reply, req.fork, profile).await.map_err(err)?;
             if let Some(Value::Object(sf)) = extra.get_mut("sent_from") {
                 sf.insert("start".into(), json!(if forked { "fork" } else { "copy" }));
             }

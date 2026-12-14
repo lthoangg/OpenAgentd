@@ -50,6 +50,8 @@ fn the_nearest_source_wins_and_says_what_it_overrides() {
     assert_eq!((by_name("writer").source, by_name("writer").overrides), (Source::Global, Some(Source::Plugin)));
     assert_eq!((by_name("scout").source, by_name("scout").plugin.as_deref(), by_name("scout").overrides), (Source::Plugin, Some("kit"), None));
     assert_eq!(loaded.profiles.len(), 3);
+    let hidden: Vec<(&str, Source)> = loaded.shadowed.iter().map(|p| (p.name.as_str(), p.source)).collect();
+    assert_eq!(hidden, [("media", Source::Global), ("media", Source::Plugin), ("writer", Source::Plugin)], "what a nearer profile hides is kept apart");
 }
 
 #[test]

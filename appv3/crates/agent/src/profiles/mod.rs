@@ -91,6 +91,38 @@ pub struct Profile {
     pub warnings: Vec<String>,
 }
 
+impl Profile {
+    /// The profile as the API sends it.
+    pub fn to_json(&self) -> serde_json::Value {
+        let mut m = serde_json::json!({
+            "name": self.name,
+            "description": self.description,
+            "source": self.source.as_str(),
+            "path": self.path.display().to_string(),
+            "tools": self.tools,
+            "disallowed_tools": self.disallowed_tools,
+            "skills": self.skills,
+            "connectors": self.connectors,
+            "user_invocable": self.user_invocable,
+            "model_invocable": self.model_invocable,
+            "instructions": self.instructions,
+            "is_default": self.is_default,
+            "warnings": self.warnings,
+        });
+        let o = m.as_object_mut().expect("an object");
+        let mut put = |k: &str, v: Option<&str>| {
+            if let Some(v) = v {
+                o.insert(k.into(), v.into());
+            }
+        };
+        put("plugin", self.plugin.as_deref());
+        put("model", self.model.as_deref());
+        put("thinking_level", self.thinking_level.as_deref());
+        put("overrides", self.overrides.map(Source::as_str));
+        m
+    }
+}
+
 /// A file that could not become a profile, and why.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Skipped {
@@ -103,10 +135,23 @@ pub struct Skipped {
 pub struct Loaded {
     /// The profile each name resolves to, the default first, then by name.
     pub profiles: Vec<Profile>,
+    /// The profiles a nearer one of the same name hides, in the same order.
+    pub shadowed: Vec<Profile>,
     pub skipped: Vec<Skipped>,
 }
 
 impl Loaded {
+    /// The `GET /api/agent-profiles` body: every profile, the ones a nearer
+    /// profile hides included, and the files that were skipped.
+    pub fn to_json(&self) -> serde_json::Value {
+        let mut all: Vec<&Profile> = self.profiles.iter().chain(self.shadowed.iter()).collect();
+        all.sort_by(|a, b| b.is_default.cmp(&a.is_default).then_with(|| a.name.cmp(&b.name)).then(a.source.cmp(&b.source)));
+        serde_json::json!({
+            "profiles": all.iter().map(|p| p.to_json()).collect::<Vec<_>>(),
+            "skipped": self.skipped.iter().map(|s| serde_json::json!({"path": s.path.display().to_string(), "reason": s.reason})).collect::<Vec<_>>(),
+        })
+    }
+
     pub fn find(&self, name: &str) -> Option<&Profile> {
         self.profiles.iter().find(|p| p.name == name)
     }
@@ -170,11 +215,27 @@ pub fn project_dir(workspace: Option<&str>) -> Option<PathBuf> {
     Some(resolved.join(".agents").join("agents"))
 }
 
-/// [`load`] from the app's own folders and checks.
+/// [`load`] from the app's own folders and checks. Without an
+/// `openagentd.md` the default agent is still listed, with no instructions,
+/// since that is what a default session then runs.
 pub fn load_live(workspace: Option<&str>) -> Loaded {
     let global = global_dir();
     let plugins = plugin_agents();
-    load(&Roots { project: project_dir(workspace), global: &global, plugins: &plugins }, &Env::live())
+    let mut loaded = load(&Roots { project: project_dir(workspace), global: &global, plugins: &plugins }, &Env::live());
+    if loaded.find(DEFAULT_NAME).is_none() {
+        loaded.profiles.insert(0, virtual_default_profile(&global));
+    }
+    loaded
+}
+
+/// The default profile while no `openagentd.md` exists: the shipped file's
+/// header with no instructions, at the path a save would write.
+fn virtual_default_profile(global: &Path) -> Profile {
+    let path = global.join(format!("{DEFAULT_NAME}.md"));
+    let mut p = parse::parse_text(DEFAULT_PROFILE, DEFAULT_NAME, &path, Source::Global, None, &Env::live()).expect("the shipped default profile parses");
+    p.instructions.clear();
+    p.is_default = true;
+    p
 }
 
 fn markdown_files(dir: &Path) -> Vec<PathBuf> {
@@ -212,14 +273,17 @@ pub fn load(roots: &Roots, env: &Env) -> Loaded {
         files.sort();
         found.extend(files.iter().filter_map(|f| read(f, Source::Plugin, Some(&p.plugin))));
     }
-    Loaded { profiles: resolve(found), skipped }
+    let (profiles, shadowed) = resolve(found);
+    Loaded { profiles, shadowed, skipped }
 }
 
 /// The winner of each name, with what it overrides and the plugin clash
-/// warnings. `found` is in precedence order, so the first of a name wins and
-/// the first of another source after it is the nearest one it overrides.
-fn resolve(found: Vec<Profile>) -> Vec<Profile> {
+/// warnings, and the profiles the winners hide. `found` is in precedence
+/// order, so the first of a name wins and the first of another source after
+/// it is the nearest one it overrides.
+fn resolve(found: Vec<Profile>) -> (Vec<Profile>, Vec<Profile>) {
     let mut winners: BTreeMap<String, Profile> = BTreeMap::new();
+    let mut hidden = vec![];
     for p in found {
         let Some(w) = winners.get_mut(&p.name) else {
             winners.insert(p.name.clone(), p);
@@ -231,13 +295,16 @@ fn resolve(found: Vec<Profile>) -> Vec<Profile> {
         if w.source == Source::Plugin && p.source == Source::Plugin {
             w.warnings.push(format!("plugin {} ships a profile of the same name; plugin {}'s is used", p.plugin.as_deref().unwrap_or("?"), w.plugin.as_deref().unwrap_or("?")));
         }
+        hidden.push(p);
     }
     let mut out: Vec<Profile> = winners.into_values().collect();
-    for p in &mut out {
+    let order = |a: &Profile, b: &Profile| b.is_default.cmp(&a.is_default).then_with(|| a.name.cmp(&b.name));
+    for p in out.iter_mut().chain(hidden.iter_mut()) {
         p.is_default = p.name == DEFAULT_NAME;
     }
-    out.sort_by(|a, b| b.is_default.cmp(&a.is_default).then_with(|| a.name.cmp(&b.name)));
-    out
+    out.sort_by(order);
+    hidden.sort_by(|a, b| order(a, b).then(a.source.cmp(&b.source)));
+    (out, hidden)
 }
 
 /// What a session keeps of the profile it started with. Stored with the
@@ -290,20 +357,41 @@ impl ProfileCopy {
     }
 }
 
-/// The profile named `name` as it stands now, for a session that starts as
-/// it: the file's profile, or the virtual default for [`DEFAULT_NAME`].
-pub fn resolve_copy(workspace: Option<&str>, name: &str) -> Option<ProfileCopy> {
-    match load_live(workspace).find(name) {
-        Some(p) => Some(ProfileCopy::from(p)),
-        None if name == DEFAULT_NAME => Some(ProfileCopy::virtual_default()),
-        None => None,
-    }
+/// Who starts a session: a person on the New session screen, or an agent
+/// with `team`. Each may start only the profiles that allow it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StartedBy {
+    User,
+    Agent,
 }
 
-/// The instructions of the default agent: the body of `openagentd.md`, or
-/// nothing while there is no such file.
-pub fn default_body() -> String {
-    resolve_copy(None, DEFAULT_NAME).map(|c| c.body).unwrap_or_default()
+/// The copy a new session of profile `name` keeps: the file as it stands
+/// now (or the virtual default for [`DEFAULT_NAME`]), with the skills it
+/// lists loaded in full after its instructions. A skill that cannot be found
+/// is left out and logged.
+pub async fn start_copy(workspace: Option<&str>, name: &str, by: StartedBy) -> Result<ProfileCopy, String> {
+    let loaded = load_live(workspace);
+    let mut copy = match loaded.find(name) {
+        Some(p) if by == StartedBy::User && !p.user_invocable => return Err(format!("The agent `{name}` is not for starting a session by hand.")),
+        Some(p) if by == StartedBy::Agent && !p.model_invocable => return Err(format!("The agent `{name}` cannot be started by another agent.")),
+        Some(p) => ProfileCopy::from(p),
+        None if name == DEFAULT_NAME => ProfileCopy::virtual_default(),
+        None => return Err(format!("There is no agent named `{name}`.")),
+    };
+    let ws = workspace.map(str::trim).filter(|w| !w.is_empty()).map(Path::new);
+    let mut blocks = vec![];
+    for skill in &copy.skills {
+        match crate::skills::invocation::profile_skill(skill, ws).await {
+            Some((found, text)) => blocks.push(format!("<skill name=\"{found}\">\n{text}\n</skill>")),
+            None => tracing::warn!("agent_profile_skill_missing profile={} skill={}", name, skill),
+        }
+    }
+    if !blocks.is_empty() {
+        let head = "These skills are loaded for you; follow them when their task comes up.";
+        let sep = if copy.body.is_empty() { "" } else { "\n\n" };
+        copy.body = format!("{}{sep}{head}\n\n{}", copy.body, blocks.join("\n\n"));
+    }
+    Ok(copy)
 }
 
 /// The instructions of the file as shipped, for tests of the whole prompt.

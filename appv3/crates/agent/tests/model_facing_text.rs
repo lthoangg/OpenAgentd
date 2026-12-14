@@ -61,9 +61,19 @@ async fn first_call_with(name: &str, delegated: bool, tools: Vec<appv3_tools::To
     } else {
         None
     };
-    let agent = Agent::new(provider, name, &appv3_agent::profiles::shipped_default_body(), tools, Some("mock:mock".into()));
-    let session = AgentSession::new(agent, None, Some(ws.display().to_string()), pool, factory, parent);
+    let agent = Agent::new(provider, name, "", tools, Some("mock:mock".into()));
+    let session = AgentSession::new(agent, None, Some(ws.display().to_string()), pool.clone(), factory, parent.clone());
     let sid = uuid::Uuid::now_v7().to_string();
+    // A session of the default profile as a first start writes it.
+    let copy = appv3_agent::profiles::ProfileCopy { name: "openagentd".into(), body: appv3_agent::profiles::shipped_default_body(), ..Default::default() };
+    let row = appv3_db::NewSession {
+        id: uuid::Uuid::parse_str(&sid).ok(),
+        parent_session_id: parent,
+        workspace: ws.display().to_string(),
+        agent_profile: Some(serde_json::to_string(&copy).unwrap()),
+        ..Default::default()
+    };
+    appv3_db::create_session(&pool, row).await.unwrap();
     session.handle_user_message(UserMessage { content: "hi".into(), session_id: sid.clone(), origin: "user".into(), ..Default::default() }).await.unwrap();
     if let Some(mut sub) = store().attach(&sid) {
         let _ = tokio::time::timeout(Duration::from_secs(10), async { while sub.next().await.is_some() {} }).await;
@@ -247,7 +257,9 @@ async fn every_tool_schema_reaches_every_provider_intact() {
 /// Lowered by 6714 when the runtime protocol and the agent prompt shrank to
 /// the core (`prompts::core`), the coding guidance moved to the default
 /// profile, and the rest went to the descriptions of the tools it is about.
-const LEAD_ALWAYS_ON_CHARS: usize = 35_732;
+/// Raised by 346 for `team`'s `agent` argument, which starts a profile from
+/// the `<agents>` note: without it a model cannot name one.
+const LEAD_ALWAYS_ON_CHARS: usize = 36_078;
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_coding_leads_always_on_text_stays_within_its_budget() {

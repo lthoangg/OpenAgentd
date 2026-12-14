@@ -50,6 +50,19 @@ fn root() -> &'static Path {
     .path()
 }
 
+/// Make session `sid` run an agent profile whose instructions are `body`.
+async fn start_as(pool: &appv3_db::DbPool, sid: &str, ws: &Path, parent: Option<String>, body: &str) {
+    let copy = appv3_agent::profiles::ProfileCopy { name: "custom".into(), body: body.into(), ..Default::default() };
+    let new = appv3_db::NewSession {
+        id: uuid::Uuid::parse_str(sid).ok(),
+        parent_session_id: parent,
+        workspace: ws.display().to_string(),
+        agent_profile: Some(serde_json::to_string(&copy).unwrap()),
+        ..Default::default()
+    };
+    appv3_db::create_session(pool, new).await.unwrap();
+}
+
 /// The messages of the first model call of one turn ("hi").
 async fn first_request(name: &str, prompt: &str, delegated: bool) -> Vec<ChatMessage> {
     let root = root();
@@ -69,9 +82,10 @@ async fn first_request(name: &str, prompt: &str, delegated: bool) -> Vec<ChatMes
     } else {
         None
     };
-    let agent = Agent::new(provider, name, prompt, vec![], Some("mock:mock".into()));
-    let session = AgentSession::new(agent, None, Some(ws.display().to_string()), pool, factory, parent);
+    let agent = Agent::new(provider, name, "", vec![], Some("mock:mock".into()));
+    let session = AgentSession::new(agent, None, Some(ws.display().to_string()), pool.clone(), factory, parent.clone());
     let sid = uuid::Uuid::now_v7().to_string();
+    start_as(&pool, &sid, &ws, parent, prompt).await;
     session.handle_user_message(UserMessage { content: "hi".into(), session_id: sid.clone(), origin: "user".into(), ..Default::default() }).await.unwrap();
     if let Some(mut sub) = store().attach(&sid) {
         let _ = tokio::time::timeout(Duration::from_secs(10), async { while sub.next().await.is_some() {} }).await;
@@ -167,9 +181,10 @@ async fn memory_is_frozen_for_the_whole_session() {
     let provider: Arc<dyn LlmProvider> = mock.clone();
     let p2 = provider.clone();
     let factory: ProviderFactory = Arc::new(move |_, _| Ok(p2.clone()));
-    let agent = Agent::new(provider, "frozen", "You are a lead.", vec![], Some("mock:mock".into()));
-    let session = AgentSession::new(agent, None, Some(ws.display().to_string()), pool, factory, None);
+    let agent = Agent::new(provider, "frozen", "", vec![], Some("mock:mock".into()));
+    let session = AgentSession::new(agent, None, Some(ws.display().to_string()), pool.clone(), factory, None);
     let sid = uuid::Uuid::now_v7().to_string();
+    start_as(&pool, &sid, &ws, None, "You are a lead.").await;
     // A new page, not an edit: other tests share the memory directory.
     let page = root.join("config").join("memory").join("frozen-late-page.md");
 

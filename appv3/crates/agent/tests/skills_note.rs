@@ -138,8 +138,8 @@ async fn copies_get_the_skill_list() {
     assert!(!skills_note::ensure(&pool, &lead, &workspace).await.unwrap(), "nothing changed");
     appv3_db::save_message(&pool, &lead, appv3_db::NewMessage::user("map the code")).await.unwrap();
 
-    let (fork, _, _) = engine::create_session(&pool, &lead, &workspace, false, true).await.unwrap();
-    let (fresh, _, _) = engine::create_session(&pool, &lead, &workspace, false, false).await.unwrap();
+    let (fork, _, _) = engine::create_session(&pool, &lead, &workspace, false, true, None).await.unwrap();
+    let (fresh, _, _) = engine::create_session(&pool, &lead, &workspace, false, false, None).await.unwrap();
     let want = skills_notes(&pool, &lead).await;
     for sid in [&fork, &fresh] {
         assert_eq!(skills_notes(&pool, sid).await, want, "{sid}");

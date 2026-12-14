@@ -15,6 +15,25 @@ async fn fresh() -> (tempfile::TempDir, appv3_db::DbPool) {
     (dir, pool)
 }
 
+/// A session from before profiles has no copy and reads as the default
+/// profile; the first copy stored stays.
+#[tokio::test]
+async fn a_session_keeps_the_profile_copy_it_first_stored() {
+    let (_d, pool) = fresh().await;
+    let s = create_session(&pool, NewSession { workspace: "/w".into(), ..Default::default() }).await.unwrap();
+    assert_eq!((s.agent_profile.clone(), s.agent_profile_name()), (None, "openagentd".to_string()));
+    assert_eq!(api::session_response(&s, &Default::default())["agent_profile"], serde_json::json!("openagentd"));
+
+    assert!(set_session_agent_profile_if_unset(&pool, &s.id, r#"{"name":"media","body":"Cut."}"#).await.unwrap());
+    assert!(!set_session_agent_profile_if_unset(&pool, &s.id, r#"{"name":"other"}"#).await.unwrap());
+
+    let row = get_session(&pool, &s.id).await.unwrap().unwrap();
+    assert_eq!(row.agent_profile_name(), "media");
+    assert_eq!(api::session_response(&row, &Default::default())["agent_profile"], serde_json::json!("media"));
+    let started = create_session(&pool, NewSession { workspace: "/w".into(), agent_profile: Some(r#"{"name":"writer"}"#.into()), ..Default::default() }).await.unwrap();
+    assert_eq!(started.agent_profile_name(), "writer");
+}
+
 /// Deleting a session tree takes its `/btw` side questions and goal
 /// goals with it.
 #[tokio::test]

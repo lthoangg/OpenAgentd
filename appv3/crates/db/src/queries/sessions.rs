@@ -16,6 +16,8 @@ pub struct NewSession {
     pub model: Option<String>,
     pub thinking_level: Option<String>,
     pub credential_id: Option<String>,
+    /// The profile copy, as JSON (`ChatSession::agent_profile`).
+    pub agent_profile: Option<String>,
 }
 
 pub async fn create_session(pool: &DbPool, new: NewSession) -> Result<ChatSession> {
@@ -26,8 +28,8 @@ pub async fn create_session(pool: &DbPool, new: NewSession) -> Result<ChatSessio
            (id, parent_session_id, agent_name, title, scheduled_task_name,
             created_at, updated_at, workspace, revert, model, thinking_level,
             history_revision, history_structure_revision,
-            last_message_at, credential_id, interaction_mode)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'null', ?, ?, 0, 0, ?, ?, ?)"#,
+            last_message_at, credential_id, interaction_mode, agent_profile)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'null', ?, ?, 0, 0, ?, ?, ?, ?)"#,
     )
     .bind(&id)
     .bind(new.parent_session_id.as_deref().map(db_id))
@@ -42,6 +44,7 @@ pub async fn create_session(pool: &DbPool, new: NewSession) -> Result<ChatSessio
     .bind(&now)
     .bind(new.credential_id)
     .bind("code")
+    .bind(new.agent_profile)
     .execute(pool)
     .await?;
     get_session(pool, &id).await?.ok_or_else(|| anyhow!("session vanished after insert"))
@@ -384,6 +387,14 @@ pub async fn session_frozen_prompt(pool: &DbPool, session_id: &str) -> Result<Op
 pub async fn set_session_frozen_prompt(pool: &DbPool, session_id: &str, json: &str) -> Result<()> {
     sqlx::query("UPDATE chat_sessions SET frozen_prompt = ? WHERE id = ? AND frozen_prompt IS NOT ?").bind(json).bind(db_id(session_id)).bind(json).execute(pool).await?;
     Ok(())
+}
+
+/// Store the session's profile copy when it has none. `true` when this call
+/// stored it; `false` when one was there already, which stays. Leaves
+/// `updated_at` alone: it is not an edit to the chat.
+pub async fn set_session_agent_profile_if_unset(pool: &DbPool, session_id: &str, json: &str) -> Result<bool> {
+    let done = sqlx::query("UPDATE chat_sessions SET agent_profile = ? WHERE id = ? AND agent_profile IS NULL").bind(json).bind(db_id(session_id)).execute(pool).await?;
+    Ok(done.rows_affected() > 0)
 }
 
 /// Move `chat_sessions.announced_workspace` from `from` to `to` and save

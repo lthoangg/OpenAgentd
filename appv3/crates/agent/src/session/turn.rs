@@ -57,6 +57,7 @@ impl AgentSession {
         crate::global_note::ensure(&self.pool, sid).await?;
         crate::memory_note::ensure(&self.pool, sid, ws).await?;
         crate::skills_note::ensure(&self.pool, sid, ws).await?;
+        crate::agents_note::ensure(&self.pool, sid, ws).await?;
         crate::date_note::ensure(&self.pool, sid).await?;
         Ok(TurnSettings::resolve(&self.agent(), runtime.0.as_deref(), runtime.1.as_deref()))
     }
@@ -360,10 +361,12 @@ impl AgentSession {
     async fn execute_turn(&self, opts: &TurnOptions) -> Result<(), AgentError> {
         let sid = self.session_id();
         let workspace = self.workspace();
-        let agent = self.agent();
+        let dberr = |e: anyhow::Error| AgentError::Other(e.to_string());
+        // The agent as this session's profile copy holds it.
+        let profile = crate::session_profile::ensure(&self.pool, &sid, &workspace).await.map_err(dberr)?;
+        let agent = Arc::new(crate::session_profile::apply(&self.agent(), &profile));
         let name = agent.name.clone();
         let agent_mode = settings().workspace_mode(if workspace.is_empty() { None } else { Some(Path::new(&workspace)) });
-        let dberr = |e: anyhow::Error| AgentError::Other(e.to_string());
 
         let mut runtime_model = opts.runtime_model.clone().filter(|m| !m.is_empty());
         let mut runtime_thinking = opts.runtime_thinking_level.clone().filter(|m| !m.is_empty());
@@ -375,6 +378,7 @@ impl AgentSession {
         crate::global_note::ensure(&self.pool, &sid).await.map_err(dberr)?;
         crate::memory_note::ensure(&self.pool, &sid, &workspace).await.map_err(dberr)?;
         crate::skills_note::ensure(&self.pool, &sid, &workspace).await.map_err(dberr)?;
+        crate::agents_note::ensure(&self.pool, &sid, &workspace).await.map_err(dberr)?;
         crate::date_note::ensure(&self.pool, &sid).await.map_err(dberr)?;
         crate::session_frozen::load(&self.pool, &sid).await.map_err(dberr)?;
         if let Some(row) = db::get_session(&self.pool, &sid).await.map_err(dberr)? {
@@ -481,10 +485,14 @@ impl AgentSession {
             hooks.push(Arc::new(crate::side_question::RequestFrameHook::new(self.request_frame.clone())));
         }
 
-        let injected = self.injected_tools(&sid, &name, &workspace, agent_mode);
+        let mut injected = self.injected_tools(&sid, &name, &workspace, agent_mode);
+        crate::session_profile::retain_injected(&profile, &mut injected);
 
         let mut meta = Map::new();
         meta.insert("session_id".into(), json!(sid));
+        if let Some(connectors) = &profile.connectors {
+            meta.insert(crate::session_profile::CONNECTORS_META.into(), json!(connectors));
+        }
         // One prompt cache key per conversation tree, as codex-rs keys its
         // sub-agents: copies share their sender's prefix, and the cache is
         // content-addressed, so siblings read it without overwriting each

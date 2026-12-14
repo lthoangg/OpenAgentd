@@ -429,7 +429,7 @@ fn skill_tool_pairs(messages: &[ChatMessage], pool: &[usize]) -> HashSet<usize> 
 /// `<workspace>` and `<project_instructions>` notes (`crate::workspace_note`),
 /// `<global_instructions>` (`crate::global_note`), `<openagentd_memory>`
 /// (`crate::memory_note`) and `<current_date>` (`crate::date_note`). The
-/// skills notes are [`skills_list`]'s.
+/// skills and agents notes are [`skills_list`]'s and [`agents_list`]'s.
 ///
 /// Each is written once, and again only when the workspace moves, so
 /// compacting them away would leave the agent without its root, its
@@ -440,33 +440,53 @@ fn skill_tool_pairs(messages: &[ChatMessage], pool: &[usize]) -> HashSet<usize> 
 fn workspace_notes(messages: &[ChatMessage], pool: &[usize]) -> impl Iterator<Item = usize> {
     let newest =
         |key: &str| pool.iter().rev().copied().find(|&i| messages[i].meta().kind == appv3_db::kind::NOTE && messages[i].meta().extra.as_ref().is_some_and(|e| e.contains_key(key)));
-    appv3_db::KEPT_NOTE_KEYS.into_iter().filter(|k| *k != appv3_db::SKILLS_NOTE_KEY).filter_map(newest).collect::<Vec<_>>().into_iter()
+    appv3_db::KEPT_NOTE_KEYS.into_iter().filter(|k| *k != appv3_db::SKILLS_NOTE_KEY && *k != appv3_db::AGENTS_NOTE_KEY).filter_map(newest).collect::<Vec<_>>().into_iter()
 }
 
-/// What compaction keeps of the `<available_skills>` notes it folds away
-/// (`crate::skills_note`): the newest of them when it lists every skill
+/// What compaction keeps of a kind of list note (`<available_skills>`,
+/// `<agents>`) it folds away: the newest of them when it lists everything
 /// (`Ok`, kept in place), or the list as of it, for a full note in its
 /// place (`Err`). Notes after it stay as they are. `None` when none is
-/// folded.
-fn skills_list(messages: &[ChatMessage], to_summarise: &[usize]) -> Option<Result<usize, crate::skills_note::Skills>> {
-    let (i, record) = to_summarise.iter().rev().find_map(|&i| {
+/// folded. `record` reads a note's `(full, list)`.
+fn folded_list<T>(messages: &[ChatMessage], to_summarise: &[usize], record: impl Fn(Option<&Map<String, Value>>) -> Option<(bool, T)>) -> Option<Result<usize, T>> {
+    let (i, (full, list)) = to_summarise.iter().rev().find_map(|&i| {
         let m = &messages[i];
-        (m.meta().kind == appv3_db::kind::NOTE).then(|| crate::skills_note::Record::of(m.meta().extra.as_ref())).flatten().map(|r| (i, r))
+        (m.meta().kind == appv3_db::kind::NOTE).then(|| record(m.meta().extra.as_ref())).flatten().map(|r| (i, r))
     })?;
-    Some(if record.full { Ok(i) } else { Err(record.skills) })
+    Some(if full { Ok(i) } else { Err(list) })
 }
 
-/// Restate the skill list in a full `<available_skills>` note just before
-/// the summary at `summary_at`, in place of the change notes folded away.
-fn carry_skills(state: &mut AgentState, summary_at: usize, skills: crate::skills_note::Skills) {
-    let record = crate::skills_note::Record { full: true, skills };
-    let text = crate::skills_note::full_text(&record.skills);
+/// The skills notes compaction folds away (`crate::skills_note`).
+fn skills_list(messages: &[ChatMessage], to_summarise: &[usize]) -> Option<Result<usize, crate::skills_note::Skills>> {
+    folded_list(messages, to_summarise, |e| crate::skills_note::Record::of(e).map(|r| (r.full, r.skills)))
+}
+
+/// The agents notes compaction folds away (`crate::agents_note`).
+fn agents_list(messages: &[ChatMessage], to_summarise: &[usize]) -> Option<Result<usize, crate::agents_note::Agents>> {
+    folded_list(messages, to_summarise, |e| crate::agents_note::Record::of(e).map(|r| (r.full, r.agents)))
+}
+
+/// Restate a list in a full note just before the summary at `summary_at`, in
+/// place of the change notes folded away.
+fn carry_list(state: &mut AgentState, summary_at: usize, key: &str, text: String, record: Value) {
     let mut extra = Map::new();
     extra.insert("hidden_from_user".into(), json!(true));
     extra.insert("hidden_from_summary".into(), json!(true));
-    extra.insert(appv3_db::SKILLS_NOTE_KEY.into(), serde_json::to_value(&record).unwrap_or(Value::Null));
+    extra.insert(key.into(), record);
     let meta = MessageMeta { kind: appv3_db::kind::NOTE.into(), pinned: true, extra: Some(extra), ..Default::default() };
     state.messages.insert(summary_at, ChatMessage::User { content: Some(text), parts: None, meta });
+}
+
+fn carry_skills(state: &mut AgentState, summary_at: usize, skills: crate::skills_note::Skills) {
+    let record = crate::skills_note::Record { full: true, skills };
+    let text = crate::skills_note::full_text(&record.skills);
+    carry_list(state, summary_at, appv3_db::SKILLS_NOTE_KEY, text, serde_json::to_value(&record).unwrap_or(Value::Null));
+}
+
+fn carry_agents(state: &mut AgentState, summary_at: usize, agents: crate::agents_note::Agents) {
+    let record = crate::agents_note::Record { full: true, agents };
+    let text = crate::agents_note::full_text(&record.agents);
+    carry_list(state, summary_at, appv3_db::AGENTS_NOTE_KEY, text, serde_json::to_value(&record).unwrap_or(Value::Null));
 }
 
 /// Restate the session plan in a pinned note just before the summary at
@@ -757,6 +777,14 @@ impl SummarizationHook {
             Some(Err(skills)) => Some(skills),
             None => None,
         };
+        let agents_restated = match agents_list(&state.messages, &to_summarise) {
+            Some(Ok(i)) => {
+                retained.insert(i);
+                None
+            }
+            Some(Err(agents)) => Some(agents),
+            None => None,
+        };
         let has_prior = to_summarise.iter().any(|&i| state.messages[i].meta().is_summary());
         let request_line = prompts::s(if has_prior { "summary_merge" } else { "summary_request" });
         let plan_note = self.plan_dir.as_deref().and_then(plan::carry_note);
@@ -858,6 +886,9 @@ impl SummarizationHook {
         let plan_carried = carry_plan(state, first_kept, plan_note);
         if let Some(skills) = skills_restated {
             carry_skills(state, first_kept, skills);
+        }
+        if let Some(agents) = agents_restated {
+            carry_agents(state, first_kept, agents);
         }
         let delegated = match ctx.session_id.as_deref() {
             Some(sid) => crate::delegation::carry::note(sid).await,

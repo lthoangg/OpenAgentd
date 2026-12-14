@@ -109,8 +109,8 @@ async fn copies_get_one_date_note_each() {
     assert!(!date_note::ensure_on(&pool, &lead, today).await.unwrap(), "said once a day");
     appv3_db::save_message(&pool, &lead, appv3_db::NewMessage::user("map the code")).await.unwrap();
 
-    let (fork, _, _) = engine::create_session(&pool, &lead, &workspace, false, true).await.unwrap();
-    let (fresh, _, _) = engine::create_session(&pool, &lead, &workspace, false, false).await.unwrap();
+    let (fork, _, _) = engine::create_session(&pool, &lead, &workspace, false, true, None).await.unwrap();
+    let (fresh, _, _) = engine::create_session(&pool, &lead, &workspace, false, false, None).await.unwrap();
     for sid in [&lead, &fork, &fresh] {
         assert_eq!(date_notes(&pool, sid).await, [date_note::text(today)], "{sid}");
     }

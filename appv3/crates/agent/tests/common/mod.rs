@@ -116,9 +116,7 @@ pub struct CopyRouter {
 impl CopyRouter {
     pub fn is_copy(messages: &[appv3_providers::ChatMessage]) -> bool {
         messages.iter().any(|m| match m {
-            appv3_providers::ChatMessage::User { content: Some(c), .. } => {
-                c.contains("[You are a copy of the agent") || c.contains("[You are a fork of the conversation") || c.contains("[You are a read-only agent")
-            }
+            appv3_providers::ChatMessage::User { content: Some(c), .. } => c.contains("[You are a copy of the agent") || c.contains("[You are a fork of the conversation"),
             _ => false,
         })
     }

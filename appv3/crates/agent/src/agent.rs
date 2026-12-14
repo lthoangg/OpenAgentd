@@ -348,6 +348,11 @@ impl Agent {
             metadata: state.metadata.clone(),
             messages: None,
         };
+        // Before the tool definitions: a tool's description may depend on them
+        // (the connectors an agent profile allows).
+        for (k, v) in &opts.metadata {
+            state.metadata.lock().unwrap().entry(k.clone()).or_insert_with(|| v.clone());
+        }
         let tool_defs = run_tools.definitions_for(&base_ctx);
         state.tool_names = {
             let mut n = run_tools.names();

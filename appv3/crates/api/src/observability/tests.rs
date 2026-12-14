@@ -68,10 +68,14 @@ fn summary_for(spans: &[Map<String, Value>], f: &Filters) -> Value {
 }
 
 fn summary_with(spans: &[Map<String, Value>], f: &Filters, known: &KnownWorkspaces) -> Value {
+    summary_full(spans, f, known, &SessionLeads::new())
+}
+
+fn summary_full(spans: &[Map<String, Value>], f: &Filters, known: &KnownWorkspaces, leads: &SessionLeads) -> Value {
     let index = TurnIndex::build(spans);
     let r = Resolver { index: &index, known };
     let now = Utc::now();
-    run_queries(&apply_filters(spans, &r, f), &r, now, now)
+    run_queries(&apply_filters(spans, &r, f), &r, leads, now, now)
 }
 
 fn workspace_row<'a>(v: &'a Value, ws: Option<&str>) -> Option<&'a Value> {
@@ -102,7 +106,7 @@ fn compaction_spend_without_a_run_span_is_attributed_through_its_trace() {
     // Only the pre-tracking turn stays unrecorded.
     assert!((cost(workspace_row(&v, None).unwrap()) - 0.125).abs() < 1e-9, "{}", v["by_workspace"]);
 
-    let site = summary_for(&spans, &Filters { workspace: Some("/w/site".into()), ..Default::default() });
+    let site = summary_for(&spans, &Filters { workspaces: Some(BTreeSet::from(["/w/site".to_string()])), ..Default::default() });
     assert!((site["totals"]["estimated_cost_usd"].as_f64().unwrap() - 0.76).abs() < 1e-9);
     let session = summary_for(&spans, &Filters { sessions: Some(BTreeSet::from(["s-0xc".to_string()])), ..Default::default() });
     assert!((session["totals"]["estimated_cost_usd"].as_f64().unwrap() - 0.76).abs() < 1e-9);
@@ -123,7 +127,7 @@ fn spans_of_a_turn_still_running_use_their_own_workspace() {
     ));
     let v = summary_for(&spans, &Filters::default());
     assert!((cost(workspace_row(&v, Some("/w/app")).unwrap()) - 2.05).abs() < 1e-9, "{}", v["by_workspace"]);
-    let app = summary_for(&spans, &Filters { workspace: Some("/w/app".into()), ..Default::default() });
+    let app = summary_for(&spans, &Filters { workspaces: Some(BTreeSet::from(["/w/app".to_string()])), ..Default::default() });
     assert_eq!(app["totals"]["turns"], 2);
     assert!((app["totals"]["estimated_cost_usd"].as_f64().unwrap() - 2.05).abs() < 1e-9);
 }
@@ -143,7 +147,7 @@ fn turns_before_workspace_tracking_use_the_session_workspace_on_record() {
     let index = TurnIndex::build(&spans);
     let r = Resolver { index: &index, known: &known };
     assert!(facets(&spans, &r)["workspaces"].as_array().unwrap().contains(&json!("/w/old")));
-    let old_only = Filters { workspace: Some("/w/old".into()), ..Default::default() };
+    let old_only = Filters { workspaces: Some(BTreeSet::from(["/w/old".to_string()])), ..Default::default() };
     let (items, total) = list_traces(&apply_filters(&spans, &r, &old_only), &r, 50, 0, false);
     assert_eq!(total, 1);
     assert_eq!(items[0]["trace_id"], "0xd");
@@ -168,7 +172,7 @@ fn session_workspaces_on_record_match_either_id_form() {
 #[test]
 fn workspace_filter_keeps_whole_turns_and_session_spans() {
     let spans = fixture();
-    let v = summary_for(&spans, &Filters { workspace: Some("/w/site".into()), ..Default::default() });
+    let v = summary_for(&spans, &Filters { workspaces: Some(BTreeSet::from(["/w/site".to_string()])), ..Default::default() });
     assert_eq!(v["totals"]["turns"], 1);
     assert!((v["totals"]["estimated_cost_usd"].as_f64().unwrap() - 0.26).abs() < 1e-9);
     assert_eq!(v["by_workspace"][0]["workspace"], "/w/site");
@@ -274,7 +278,7 @@ fn trace_list_filters_failed_turns_and_reports_workspace() {
     assert_eq!(items[0]["workspace"], "/w/app");
     assert_eq!(items[0]["error"], true);
 
-    let (items, _) = list_traces(&apply_filters(&spans, &index, &Filters { workspace: Some("/w/app".into()), ..Default::default() }), &index, 50, 0, false);
+    let (items, _) = list_traces(&apply_filters(&spans, &index, &Filters { workspaces: Some(BTreeSet::from(["/w/app".to_string()])), ..Default::default() }), &index, 50, 0, false);
     assert_eq!(items.len(), 2);
 }
 
@@ -411,4 +415,67 @@ fn calls_of_a_run_not_yet_written_are_not_charged_to_another_turn_in_the_trace()
     assert_eq!(sub["input_tokens"], 10);
     let lead = summary_for(&spans, &Filters { sessions: Some(BTreeSet::from(["s-lead".to_string()])), ..Default::default() });
     assert_eq!(lead["totals"]["input_tokens"], 1000);
+}
+
+#[test]
+fn session_leads_follow_the_chain_to_its_top() {
+    let leads = session_leads(vec![("b".into(), "a".into()), ("c".into(), "b".into()), ("x".into(), "y".into()), ("y".into(), "x".into())]);
+    assert_eq!(leads.get("b").map(String::as_str), Some("a"));
+    assert_eq!(leads.get("c").map(String::as_str), Some("a"));
+    assert!(!leads.contains_key("a"));
+    // A loop ends at the last session before it repeats.
+    assert_eq!(leads.get("x").map(String::as_str), Some("y"));
+    assert_eq!(leads.get("y").map(String::as_str), Some("x"));
+}
+
+/// `s-0xa` started `s-0xb`, which started `s-0xc`: all three fold under
+/// `s-0xa`, ranked by their total, ahead of `s-0xd`.
+#[test]
+fn by_session_folds_agents_under_their_lead_and_ranks_by_the_total() {
+    let spans = fixture();
+    let leads = SessionLeads::from([("s-0xb".to_string(), "s-0xa".to_string()), ("s-0xc".to_string(), "s-0xa".to_string())]);
+    let v = summary_full(&spans, &Filters::default(), &KnownWorkspaces::new(), &leads);
+    let rows = v["by_session"].as_array().unwrap();
+    let ids: Vec<&str> = rows.iter().map(|s| s["session_id"].as_str().unwrap()).collect();
+    assert_eq!(ids, vec!["s-0xa", "s-0xb", "s-0xc", "s-0xd"]);
+    let lead = &rows[0];
+    assert!(lead["lead_session_id"].is_null());
+    assert!((cost(lead) - 0.5).abs() < 1e-9, "own spend stays own: {lead}");
+    let all = &lead["with_agents"];
+    assert_eq!(all["agent_count"], 2);
+    assert_eq!(all["turns"], 3);
+    assert_eq!(all["errors"], 1);
+    assert!((cost(all) - 2.01).abs() < 1e-9, "{all}");
+    assert_eq!(rows[1]["lead_session_id"], "s-0xa");
+    assert!(rows[1].get("with_agents").is_none());
+    assert_eq!(rows[3]["with_agents"]["agent_count"], 0);
+    assert!((v["totals"]["agent_cost_usd"].as_f64().unwrap() - 1.51).abs() < 1e-9, "{}", v["totals"]);
+}
+
+/// An agent whose lead had no turn in the window still folds under it:
+/// the lead is listed with no numbers of its own.
+#[test]
+fn an_agent_whose_lead_is_outside_the_window_heads_a_lead_row() {
+    let spans = fixture();
+    let lead_id = "0190a1b2000070008000000000000000";
+    let leads = SessionLeads::from([("s-0xb".to_string(), lead_id.to_string())]);
+    let v = summary_full(&spans, &Filters::default(), &KnownWorkspaces::new(), &leads);
+    let rows = v["by_session"].as_array().unwrap();
+    let i = rows.iter().position(|s| s["session_id"] == "0190a1b2-0000-7000-8000-000000000000").unwrap_or_else(|| panic!("{}", v["by_session"]));
+    assert_eq!(i, 0, "ranked by its agent's spend");
+    assert_eq!(rows[0]["turns"], 0);
+    assert_eq!(rows[0]["with_agents"]["turns"], 1);
+    assert_eq!(rows[0]["last_active_ms"], rows[1]["last_active_ms"]);
+    assert_eq!(rows[1]["session_id"], "s-0xb");
+    assert_eq!(rows[1]["lead_session_id"], "0190a1b2-0000-7000-8000-000000000000");
+}
+
+#[test]
+fn a_workspace_filter_keeps_every_workspace_in_the_set() {
+    let spans = fixture();
+    let both = Filters { workspaces: Some(BTreeSet::from(["/w/app".to_string(), "/w/site".to_string()])), ..Default::default() };
+    let v = summary_for(&spans, &both);
+    assert_eq!(v["totals"]["turns"], 3);
+    let app = Filters { workspaces: Some(BTreeSet::from(["/w/app".to_string()])), ..Default::default() };
+    assert_ne!(both.key_parts(), app.key_parts());
 }

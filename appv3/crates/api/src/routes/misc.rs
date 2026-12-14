@@ -512,10 +512,52 @@ async fn obs_summary(State(st): State<AppState>, q: Qs) -> ApiResult<Response> {
     let days = q.int("days", 7, Some(1), Some(90))?;
     let mut filters = obs_filters(&q);
     with_subagent_sessions(&st.pool, &mut filters).await;
+    with_checkouts(&st.pool, &mut filters).await;
     let known = known_workspaces(&st.pool).await;
-    let mut v = tokio::task::spawn_blocking(move || crate::observability::summarize(days, &filters, &known)).await.map_err(|e| ApiError::internal(e.to_string()))?;
+    let leads = session_leads(&st.pool).await;
+    let mut v = tokio::task::spawn_blocking(move || crate::observability::summarize(days, &filters, &known, &leads)).await.map_err(|e| ApiError::internal(e.to_string()))?;
     label_sessions(&st.pool, &mut v).await;
+    label_workspaces(&st.pool, &mut v).await;
     Ok(json(v))
+}
+
+/// Who started each agent session, so `by_session` can fold agents under
+/// their lead. A failed lookup lists every session on its own.
+async fn session_leads(pool: &appv3_db::DbPool) -> crate::observability::SessionLeads {
+    match appv3_db::session_parents(pool).await {
+        Ok(rows) => crate::observability::session_leads(rows),
+        Err(e) => {
+            tracing::warn!("observability_session_parents_failed error={}", e);
+            Default::default()
+        }
+    }
+}
+
+/// Add `repository` (the repository a worktree or subfolder is filed
+/// under, else null) and `removed` to each `by_workspace` row, and
+/// `facets.repositories` (checkout path → repository) for the filter menu,
+/// so the page can fold checkouts under their repository. Removed
+/// checkouts keep their filing. A failed lookup leaves rows unfiled.
+async fn label_workspaces(pool: &appv3_db::DbPool, summary: &mut Value) {
+    let Ok(rows) = appv3_db::checkout_repositories(pool).await else { return };
+    let filed: std::collections::HashMap<String, (String, bool)> = rows.into_iter().map(|(path, source, removed)| (path, (source, removed))).collect();
+    if let Some(rows) = summary.get_mut("by_workspace").and_then(Value::as_array_mut) {
+        for row in rows.iter_mut() {
+            let entry = row["workspace"].as_str().and_then(|ws| filed.get(ws));
+            row["repository"] = json!(entry.map(|(source, _)| source));
+            row["removed"] = json!(entry.is_some_and(|(_, removed)| *removed));
+        }
+    }
+    if let Some(facets) = summary.get_mut("facets").filter(|f| f.is_object()) {
+        let repositories: serde_json::Map<String, Value> = facets["workspaces"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|ws| ws.as_str())
+            .filter_map(|ws| filed.get(ws).map(|(source, _)| (ws.to_string(), json!(source))))
+            .collect();
+        facets["repositories"] = Value::Object(repositories);
+    }
 }
 
 /// Every session's workspace, for spans that name a session but not its
@@ -551,7 +593,19 @@ async fn label_sessions(pool: &appv3_db::DbPool, summary: &mut Value) {
 /// `workspace` / `model` / `session` query filters; blank values mean "all".
 fn obs_filters(q: &Qs) -> crate::observability::Filters {
     let non_blank = |k: &str| q.opt(k).filter(|v| !v.trim().is_empty());
-    crate::observability::Filters { workspace: non_blank("workspace"), model: non_blank("model"), sessions: non_blank("session").map(|id| [id].into()) }
+    crate::observability::Filters { workspaces: non_blank("workspace").map(|ws| [ws].into()), model: non_blank("model"), sessions: non_blank("session").map(|id| [id].into()) }
+}
+
+/// Widen a workspace filter on a repository to the worktrees and
+/// subfolders filed under it, removed ones included, as the sidebar groups
+/// them. A failed lookup keeps the filter to the selected path.
+async fn with_checkouts(pool: &appv3_db::DbPool, filters: &mut crate::observability::Filters) {
+    let Some(workspaces) = filters.workspaces.as_mut() else { return };
+    let selected: Vec<String> = workspaces.iter().cloned().collect();
+    for path in selected {
+        let Ok(rows) = appv3_db::list_coding_workspaces_under(pool, &path).await else { continue };
+        workspaces.extend(rows.into_iter().map(|row| row.path));
+    }
 }
 
 /// Widen a session filter to the session's sub-agent sessions, recursively,
@@ -582,6 +636,7 @@ async fn obs_traces(State(st): State<AppState>, q: Qs) -> ApiResult<Response> {
     };
     let mut filters = obs_filters(&q);
     with_subagent_sessions(&st.pool, &mut filters).await;
+    with_checkouts(&st.pool, &mut filters).await;
     let known = known_workspaces(&st.pool).await;
     let (items, total) = tokio::task::spawn_blocking(move || crate::observability::traces::list_traces_with_count(days, limit, offset, &filters, errors_only, &known))
         .await
@@ -663,6 +718,60 @@ mod tests {
         let mut filters = crate::observability::Filters { sessions: Some([gone.clone()].into()), ..Default::default() };
         with_subagent_sessions(&pool, &mut filters).await;
         assert_eq!(filters.sessions.unwrap(), [gone].into());
+    }
+
+    #[tokio::test]
+    async fn agent_sessions_lead_to_the_top_of_their_chain() {
+        let dir = tempfile::tempdir().unwrap();
+        let pool = appv3_db::create_pool(dir.path().join("oad.db")).await.unwrap();
+        let lead = create_session(&pool, NewSession { workspace: "/w".into(), ..Default::default() }).await.unwrap();
+        let child = create_session(&pool, NewSession { workspace: "/w".into(), parent_session_id: Some(lead.id.clone()), ..Default::default() }).await.unwrap();
+        let grandchild = create_session(&pool, NewSession { workspace: "/w".into(), parent_session_id: Some(child.id.clone()), ..Default::default() }).await.unwrap();
+        let leads = session_leads(&pool).await;
+        assert_eq!(leads.len(), 2);
+        assert_eq!(leads.get(&grandchild.id), Some(&lead.id));
+        assert_eq!(leads.get(&child.id), Some(&lead.id));
+    }
+
+    /// Worktrees, removed ones too, file under their repository: rows and
+    /// facets name it, and a filter on the repository widens to them.
+    #[tokio::test]
+    async fn checkouts_are_filed_under_their_repository() {
+        let dir = tempfile::tempdir().unwrap();
+        let pool = appv3_db::create_pool(dir.path().join("oad.db")).await.unwrap();
+        let root = dir.path().join("code");
+        let (repo, wt, gone) = (root.join("app"), root.join("wt-a"), root.join("wt-b"));
+        for p in [&repo, &wt, &gone] {
+            std::fs::create_dir_all(p).unwrap();
+        }
+        let resolved = |p: &std::path::Path| appv3_db::resolve_path(&p.display().to_string());
+        let (repo, wt, gone) = (resolved(&repo), resolved(&wt), resolved(&gone));
+        appv3_db::upsert_coding_workspace(&pool, &repo, "repo", None, None, false, false).await.unwrap();
+        appv3_db::upsert_coding_workspace(&pool, &wt, "worktree", Some(&repo), None, true, false).await.unwrap();
+        appv3_db::upsert_coding_workspace(&pool, &gone, "worktree", Some(&repo), None, true, false).await.unwrap();
+        appv3_db::mark_coding_workspace_deleted(&pool, &gone).await.unwrap();
+
+        let mut summary = json!({
+            "by_workspace": [{"workspace": repo}, {"workspace": wt}, {"workspace": gone}, {"workspace": null}],
+            "facets": {"workspaces": [repo, wt]},
+        });
+        label_workspaces(&pool, &mut summary).await;
+        let rows = summary["by_workspace"].as_array().unwrap();
+        assert!(rows[0]["repository"].is_null());
+        assert_eq!(rows[1]["repository"], repo);
+        assert_eq!(rows[1]["removed"], false);
+        assert_eq!(rows[2]["repository"], repo);
+        assert_eq!(rows[2]["removed"], true);
+        assert!(rows[3]["repository"].is_null());
+        assert_eq!(summary["facets"]["repositories"], json!({ wt.clone(): repo }));
+
+        let mut filters = crate::observability::Filters { workspaces: Some([repo.clone()].into()), ..Default::default() };
+        with_checkouts(&pool, &mut filters).await;
+        assert_eq!(filters.workspaces.unwrap(), [repo.clone(), wt.clone(), gone.clone()].into());
+        // A worktree on its own stays itself.
+        let mut filters = crate::observability::Filters { workspaces: Some([wt.clone()].into()), ..Default::default() };
+        with_checkouts(&pool, &mut filters).await;
+        assert_eq!(filters.workspaces.unwrap(), [wt].into());
     }
 
     /// A sign-in that returned still waiting (a pasted-code flow the user

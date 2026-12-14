@@ -244,7 +244,7 @@ describe('TrayPopup', () => {
     expect(calls.some(([cmd]) => cmd === 'tray_sessions')).toBe(false)
   })
 
-  it('offers Settings → Models when no account is connected', async () => {
+  it('offers Settings → Model providers when no account is connected', async () => {
     answer = async () => ({ ...usageResult, summary: { checked_at: NOW, items: [] } })
     render(<TrayPopup />)
 
@@ -252,7 +252,7 @@ describe('TrayPopup', () => {
     expect(actions()).toEqual(['usage_manage'])
   })
 
-  it('sends Reconnect to Settings → Models', async () => {
+  it('sends Reconnect to Settings → Model providers', async () => {
     render(<TrayPopup />)
 
     fireEvent.click(await screen.findByRole('button', { name: 'Reconnect GitHub Copilot' }))

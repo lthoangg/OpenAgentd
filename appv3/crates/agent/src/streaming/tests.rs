@@ -366,7 +366,7 @@ fn a_provider_that_keeps_failing_is_reported_in_plain_words() {
     assert_eq!(info["title"], "mock:mock is unavailable");
     assert_eq!(
         info["message"],
-        "The request could not be completed, and trying again will not help. Check the provider's base URL in Settings → Models. Your messages and the files changed so far are kept."
+        "The request could not be completed, and trying again will not help. Check the provider's base URL in Settings → Model providers. Your messages and the files changed so far are kept."
     );
     assert_eq!(info["details"], "builder error: relative URL without a base");
 }

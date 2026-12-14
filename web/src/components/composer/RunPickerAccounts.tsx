@@ -46,7 +46,7 @@ export interface AccountRowProps {
   onPick: (id: string) => void
   /** Enter on an account: pick it and close, as Enter on a level does. */
   onPickAndClose: (id: string) => void
-  /** Sign a signed-out account back in (Settings → Models). */
+  /** Sign a signed-out account back in (Settings → Model providers). */
   onReconnect: () => void
   /** ``group`` in the phone sheet, ``menu`` on a desktop. */
   shape: 'menu' | 'group'
@@ -203,7 +203,7 @@ const QUOTA_TONE_CLASS = {
 } as const
 
 /**
- * Each of the account's limits, in % used as Settings → Models shows
+ * Each of the account's limits, in % used as Settings → Model providers shows
  * them (`5h 12% · 7d 100%`), the one it hit in red; reset times and other
  * models' limits are in the tooltip. A signed-out account says Reconnect; a
  * cooling account says so until its numbers are known.

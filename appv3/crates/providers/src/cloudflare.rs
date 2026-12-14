@@ -40,7 +40,7 @@ impl CfSettings {
             .map(|(label, var, _)| format!("its {label} ({var})"))
             .collect();
         if !missing.is_empty() {
-            return Err(ProviderError::Unconfigured(format!("Cloudflare needs {}. Add it in Settings → Models, or export it.", missing.join(" and "))));
+            return Err(ProviderError::Unconfigured(format!("Cloudflare needs {}. Add it in Settings → Model providers, or export it.", missing.join(" and "))));
         }
         Ok(Self { account_id, token })
     }

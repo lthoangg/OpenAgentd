@@ -270,8 +270,8 @@ fn provider_failures_read_as_reasons_without_urls() {
     assert_eq!((r.0.as_str(), r.1), ("ChatGPT search rate or usage limit reached (HTTP 429)", FailKind::Quota));
     let r = model::reason("Claude search", &ProviderError::http(401, "https://x", String::new(), vec![]));
     assert_eq!(r.1, FailKind::Auth);
-    let r = model::reason("Gemini search", &ProviderError::Unconfigured("Google API key is required. Add one in Settings → Models.".into()));
-    assert_eq!(r.0, "Gemini search: Google API key is required. Add one in Settings → Models");
+    let r = model::reason("Gemini search", &ProviderError::Unconfigured("Google API key is required. Add one in Settings → Model providers.".into()));
+    assert_eq!(r.0, "Gemini search: Google API key is required. Add one in Settings → Model providers");
 }
 
 // ── provider built-in search, against stand-ins ─────────────────────────

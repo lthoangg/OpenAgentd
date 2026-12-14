@@ -234,7 +234,7 @@ fn plan_recovery(err: &ProviderError, spent: Spent, network_limit: Option<i64>, 
         // A bad address, a refused certificate, an answer that cannot be read.
         ProviderError::NetworkPermanent(m) => Plan::fail(
             AgentError::Unavailable {
-                message: format!("The request could not be completed, and trying again will not help. Check the provider's base URL in Settings → Models. {KEPT}"),
+                message: format!("The request could not be completed, and trying again will not help. Check the provider's base URL in Settings → Model providers. {KEPT}"),
                 details: m.clone(),
                 status: None,
                 provider: Some(label.to_string()),

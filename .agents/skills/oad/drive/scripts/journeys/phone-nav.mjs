@@ -101,18 +101,23 @@ export default async function phoneNav({ page, expect, step, open, phone, newSes
     await page.keyboard.press("Escape")
   })
 
-  await step("a new session's bar says New session alone, and its chip names the workspace once: Chat, or Repo: <name>", async () => {
+  await step("a new session's bar says New session alone, and its chip says Chat", async () => {
     await page.locator("[data-sessions-new-float]").getByRole("button", { name: "New session" }).click()
-    const title = page.locator("[data-phone-nav-title]").filter({ hasText: "New session" })
-    await expect(title).toHaveText("New session")
-    // Chat is just "Chat"; a Git repository reads "Repo: <name>".
+    await expect(page.locator("[data-phone-nav-title]").filter({ hasText: "New session" })).toHaveText("New session")
+    await expect(page.getByRole("button", { name: "Workspace: Chat. Change workspace" })).toHaveText("Chat")
+  })
+
+  await step("picking a Git repository makes the chip read Repo: <name>, with no \"on <computer>\" while one computer is known", async () => {
     await page.getByRole("button", { name: "Workspace: Chat. Change workspace" }).click()
     await page.getByRole("option", { name: "demo", exact: true }).click()
     await expect(page.getByRole("button", { name: /^Repo: demo\. Change workspace$/ })).toBeVisible()
-    await expect(title).toHaveText("New session")
-    // One computer known: no "on <computer>" beside it.
+    await expect(page.locator("[data-phone-nav-title]").filter({ hasText: "New session" })).toHaveText("New session")
     await expect(page.getByText(/^on (this|[A-Z])/)).toHaveCount(0)
+  })
+
+  await step("‹ Sessions returns from the draft", async () => {
     await page.getByRole("button", { name: "Back to Sessions" }).click()
+    await expect(page.locator("[data-sessions-page-bar]")).toBeVisible()
   })
 
   await step("Settings opens from the top right", async () => {

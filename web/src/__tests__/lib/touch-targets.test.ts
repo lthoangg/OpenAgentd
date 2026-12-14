@@ -203,4 +203,34 @@ describe('controls that measured under the size rule', () => {
     }
     expect(unpositioned).toEqual([])
   })
+
+  it("sizes Usage's Show all from the phone step, with a 44px touch area", () => {
+    const breakdowns = src('Telemetry/Breakdowns.tsx')
+    expect(breakdowns).toMatch(/relative touch-hit [^"]*pointer-coarse:min-h-9 phone:min-h-\(--phone-control\)"\s*>\s*\{expanded \? 'Show fewer'/)
+  })
+
+  it('keeps the run chip compact on a phone (the run deck rule) with a 44px touch area', () => {
+    // index.css → the run deck stays 36px on a phone and grows its touch area, not its box.
+    const chip = src('composer/RunChip.tsx')
+    expect(chip).toMatch(/'relative touch-hit flex h-8 [^']*'[\s\S]{0,400}'pointer-coarse:h-9'/)
+    expect(css).toMatch(/\.touch-hit::before\s*\{\s*inset:\s*min\(0px, calc\(\(100% - 44px\) \/ 2\)\);/)
+  })
+})
+
+/**
+ * Nothing on a phone depends on hover (design/phone.md → One thumb). Tailwind's
+ * ``hover:`` already sits in ``@media (hover: hover)``; a raw ``:hover`` inside
+ * an arbitrary variant does not, and sticks after a tap.
+ */
+describe('hover that a tap would leave behind', () => {
+  it('gates every raw :hover selector in a class on the hover media', () => {
+    const root = fileURLToPath(new URL('../../components', import.meta.url))
+    const offenders: string[] = []
+    for (const file of readdirSync(root, { recursive: true, encoding: 'utf8' }).filter((f) => /\.tsx?$/.test(f))) {
+      for (const match of readFileSync(`${root}/${file}`, 'utf8').matchAll(/\S*:hover\]\S*/g)) {
+        if (!match[0].includes('[@media(hover:hover)]:')) offenders.push(`${file}: ${match[0]}`)
+      }
+    }
+    expect(offenders).toEqual([])
+  })
 })

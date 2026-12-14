@@ -138,7 +138,9 @@ function BreakdownRow({
         'relative flex w-full flex-col px-3 py-2 text-left',
         selected && 'bg-(--bg-key)',
         // The name is the row's button, stretched over the whole row; the row lifts with it.
-        onSelect && 'transition-colors duration-(--motion-instant) has-[[data-row-select]:hover]:bg-(--bg-page) has-[[data-row-select]:focus-visible]:bg-(--bg-page)',
+        // A raw `:hover` selector is not gated like `hover:`, so it takes the hover media
+        // itself: otherwise a tap on a phone leaves the row lifted.
+        onSelect && 'transition-colors duration-(--motion-instant) [@media(hover:hover)]:has-[[data-row-select]:hover]:bg-(--bg-page) has-[[data-row-select]:focus-visible]:bg-(--bg-page)',
       )}
     >
       {depth > 0 && (
@@ -248,7 +250,7 @@ function ShowAllButton({ expanded, total, noun, onToggle }: { expanded: boolean;
       type="button"
       onClick={onToggle}
       aria-expanded={expanded}
-      className="w-full border-t border-(--color-border-subtle) px-3 py-1.5 text-left text-meta text-(--color-text-muted) transition-colors hover:bg-(--bg-page) hover:text-(--color-text) pointer-coarse:min-h-9"
+      className="relative touch-hit w-full border-t border-(--color-border-subtle) px-3 py-1.5 text-left text-meta text-(--color-text-muted) transition-colors hover:bg-(--bg-page) hover:text-(--color-text) pointer-coarse:min-h-9 phone:min-h-(--phone-control)"
     >
       {expanded ? 'Show fewer' : `Show all ${total} ${noun}`}
     </button>

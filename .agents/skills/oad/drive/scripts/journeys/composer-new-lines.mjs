@@ -20,6 +20,18 @@ export default async function composerNewLines({ page, expect, step, phone, newS
     await expect(box).toHaveValue(`Steps for ${run}:\n1. bump the version\n2. run make verify\n`)
   })
 
+  if (phone) {
+    await step("an Android Return, which arrives only as a line-break input, starts the next bullet", async () => {
+      await box.fill(`Buy for ${run}:\n- milk`)
+      await atEnd()
+      // Android keyboards send Return as keyCode 229 with no Enter key event:
+      // only a line-break input arrives. No browser key press produces that.
+      await box.evaluate((el) => el.dispatchEvent(new InputEvent("beforeinput", { inputType: "insertLineBreak", bubbles: true, cancelable: true })))
+      await expect(box).toHaveValue(`Buy for ${run}:\n- milk\n- `)
+      await expect(page.getByLabel("Transcript")).toHaveCount(0)
+    })
+  }
+
   if (phone) return
 
   await step("Enter inside an open code block adds a line, and the deck says how to send", async () => {

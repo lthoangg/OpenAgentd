@@ -87,14 +87,21 @@ describe("AgentView — workspace messages", () => {
 
     expect(screen.getByText("Reply")).toBeTruthy()
     expect(screen.queryByText("Report from")).toBeNull()
-    await userEvent.setup().click(screen.getByRole("button", { name: "Open the replying session in infra" }))
+    await userEvent.setup().click(screen.getByRole("button", { name: "Open infra's session" }))
     expect(onOpenSession).toHaveBeenCalledWith("infra-session", "/r/infra")
   })
 
-  it("starts a reply closed and shows it once its header is clicked", async () => {
+  it("keeps a linked reply to one line: no fold, the sender's session holds it", () => {
     render(<AgentView blocks={[reply("completed")]} currentBlocks={[]} isWorking={false} onOpenSession={() => {}} />)
 
     expect(screen.queryByText("Queue URL is sqs://orders.")).toBeNull()
+    expect(screen.queryByRole("button", { name: /Expand reply/ })).toBeNull()
+    expect(screen.getByRole("button", { name: "Copy reply" })).toBeTruthy()
+  })
+
+  it("folds a reply it cannot link, as before", async () => {
+    render(<AgentView blocks={[reply("completed")]} currentBlocks={[]} isWorking={false} />)
+
     await userEvent.setup().click(screen.getByRole("button", { name: "Expand reply from infra" }))
     expect(screen.getByText("Queue URL is sqs://orders.")).toBeTruthy()
   })
@@ -116,7 +123,7 @@ describe("AgentView — workspace messages", () => {
     expect(onOpenSession).toHaveBeenLastCalledWith("app-session", "/r/app")
     // Reader mode folds a reply with the turn's other work: opening the fold shows it.
     await user.click(screen.getByRole("button", { name: /report/ }))
-    await user.click(screen.getByRole("button", { name: "Open the replying session in infra" }))
+    await user.click(screen.getByRole("button", { name: "Open infra's session" }))
     expect(onOpenSession).toHaveBeenLastCalledWith("infra-session", "/r/infra")
   })
 })

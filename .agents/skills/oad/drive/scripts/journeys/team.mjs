@@ -30,7 +30,7 @@ export default async function team({ page, expect, step, api, history, run, newS
     // done. A phone folds a short turn's rows (see Gotchas), so desktop only.
     if (!phone) {
       await expect(page.getByRole("button", { name: "Open agent#1 session, Done" })).toBeVisible()
-      await expect(page.getByRole("button", { name: "Open the replying session in demo" }).filter({ hasText: "agent#1" })).toBeVisible()
+      await expect(page.getByRole("button", { name: "Open agent#1's session" }).first()).toBeVisible()
     }
     // Cross-check: the new agent's own session got the task and answered it.
     const { team } = await api("GET", `/agent/sessions/${lead}/team`)
@@ -88,9 +88,13 @@ export default async function team({ page, expect, step, api, history, run, newS
     expect(replies[0].content).toContain("Background command 1 succeeded")
     expect(replies[0].content).not.toContain("the tool finished")
     if (!phone) {
-      // The reply starts closed: its header opens it.
-      await page.getByRole("button", { name: "Expand reply from agent#3", exact: true }).click()
-      await expect(page.getByText(`built-${run}`).last()).toBeVisible()
+      // The reply is one line: the agent's name opens its session, where the reply is read.
+      await expect(page.getByRole("button", { name: "Expand reply from agent#3", exact: true })).toHaveCount(0)
+      await page.getByRole("button", { name: "Open agent#3's session" }).click()
+      await until("agent#3's session to open", async () => sessionId() === copy)
+      await expect(page.getByLabel("Transcript").getByText(`built-${run}`).last()).toBeVisible()
+      await page.goBack()
+      await until("the lead to open again", async () => sessionId() === lead)
     }
   })
 

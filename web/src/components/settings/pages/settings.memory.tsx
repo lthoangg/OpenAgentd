@@ -72,7 +72,11 @@ export function MemorySettingsPage() {
   const tellAboutYou = useOnboardInNewChat()
 
   const [selectedPath, setSelectedPath] = useState<string | null>(null)
-  const [draftContent, setDraftContent] = useState<string>('')
+  // What was typed into the open page. Until then the editor shows the page
+  // as loaded, so a page that just loaded is never dirty and a refetch (the
+  // agent saved the page, the window regained focus) never replaces typing:
+  // a conflict surfaces on Save instead (412).
+  const [edit, setEdit] = useState<{ path: string; text: string } | null>(null)
   const [newFileName, setNewFileName] = useState('')
   // The one dialog up (memory-dialog-state). A ref, so a second press in the
   // same frame, before the disabled button re-renders, finds the request
@@ -135,23 +139,15 @@ export function MemorySettingsPage() {
     }
   }, [selectedPath, requestListed, treeData])
 
-  // The draft follows the loaded page until it is edited: a refetch (the
-  // agent saved the page, the window regained focus) must never replace
-  // what the user typed. A conflict surfaces on Save instead (412).
-  const baselineRef = useRef<{ path: string | null; content: string | null }>({ path: null, content: null })
-  useEffect(() => {
-    if (!fileData || !selectedPath) return
-    const base = baselineRef.current
-    const edited = base.path === selectedPath && base.content !== null && draftContent !== base.content
-    baselineRef.current = { path: selectedPath, content: fileData.content }
-    if (!edited) setDraftContent(fileData.content)
-    // Only a new snapshot rebases; typing must not re-run this.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fileData, selectedPath])
-
+  // Typing the loaded page now holds (a save landed, or it was typed back)
+  // is no edit any more, so a later refetch shows through.
+  if (edit !== null && fileData && edit.path === selectedPath && edit.text === fileData.content) setEdit(null)
+  const typed = edit !== null && edit.path === selectedPath ? edit.text : null
+  const draftContent = typed ?? fileData?.content ?? ''
   // Only a loaded page can be dirty: while a page loads or fails to load the
   // editor holds no content of its own, so Save must never write it back.
-  const isDirty = fileData ? draftContent !== fileData.content : false
+  const isDirty = fileData ? typed !== null && typed !== fileData.content : false
+  const setDraftContent = (text: string) => { if (selectedPath) setEdit({ path: selectedPath, text }) }
   // A pinned page's room, counted as the draft is typed.
   const limit = selectedPath ? PINNED_LIMITS[selectedPath] ?? null : null
   const shown = limit !== null && fileData ? shownChars(draftContent) : 0
@@ -172,8 +168,7 @@ export function MemorySettingsPage() {
     selectPage(path)
   }
   const selectPage = (path: string | null) => {
-    baselineRef.current = { path: null, content: null }
-    setDraftContent('')
+    setEdit(null)
     setSelectedPath(path)
   }
 
@@ -203,7 +198,7 @@ export function MemorySettingsPage() {
     canSave: Boolean(selectedPath && fileData && isDirty && !saveMut.isPending),
     isSaving: saveMut.isPending,
     save: handleSave,
-    reset: () => { if (fileData) setDraftContent(fileData.content) },
+    reset: () => setEdit(null),
   }
 
   const handleDelete = async () => {
@@ -575,9 +570,7 @@ export function MemorySettingsPage() {
               variant="primary"
               onClick={async () => {
                 const reloaded = await refetchFile()
-                if (reloaded.data) {
-                  setDraftContent(reloaded.data.content)
-                }
+                if (reloaded.data) setEdit(null)
                 if (conflictShown(memoryDialog.current)) move({ type: 'close' })
                 push({ tone: 'info', title: 'Reloaded file from disk' })
               }}

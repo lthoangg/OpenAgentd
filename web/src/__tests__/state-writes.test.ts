@@ -91,7 +91,7 @@ const SETTINGS_MEMORY_HOST: ReducerHost = {
   file: 'components/settings/pages/settings.memory.tsx',
   siblings: {
     selectedPath: 'the page open in the editor: a target',
-    draftContent: "the editor's text: form input",
+    edit: "what was typed into the open page, until the loaded page holds it: form input",
     newFileName: "the New page dialog's path: form input, kept after a Cancel",
     dialog: 'the mirror of memoryDialog.current for drawing, set only by move',
     phoneEditing: "whether a phone's full-screen editor is up: a toggle",

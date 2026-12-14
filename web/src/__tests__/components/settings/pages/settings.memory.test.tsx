@@ -320,6 +320,39 @@ describe('MemorySettingsPage', () => {
     expect((screen.getByPlaceholderText('Markdown content…') as HTMLTextAreaElement).value).toBe('Mine')
   })
 
+  it('shows a later version of the page once its edits are saved', () => {
+    const { rerender } = render(<MemorySettingsPage />)
+    fireEvent.change(screen.getByPlaceholderText('Markdown content…'), { target: { value: 'Mine' } })
+    // The save landed and the page was fetched again, then the agent saved it.
+    mockFileData = { path: 'preferences.md', content: 'Mine', etag: '"etag-456"', frontmatter: null }
+    rerender(<MemorySettingsPage />)
+    mockFileData = { path: 'preferences.md', content: 'Theirs', etag: '"etag-789"', frontmatter: null }
+    rerender(<MemorySettingsPage />)
+
+    expect((screen.getByPlaceholderText('Markdown content…') as HTMLTextAreaElement).value).toBe('Theirs')
+    expect(screen.queryByText('Unsaved')).toBeNull()
+  })
+
+  // The draft used to be copied from the page in an effect, so the render
+  // before it counted a page that had just loaded as edited.
+  it('never marks a page that just loaded as unsaved, not even for a frame', async () => {
+    mockFiles = {
+      'preferences.md': { path: 'preferences.md', content: 'Prefs', etag: '"a"', frontmatter: null },
+      'topics/db.md': { path: 'topics/db.md', content: 'Database notes', etag: '"b"', frontmatter: null },
+    }
+    const shown: string[] = []
+    const observer = new MutationObserver((records) => {
+      for (const r of records) for (const node of r.addedNodes) shown.push(node.textContent ?? '')
+    })
+    observer.observe(document.body, { childList: true, subtree: true, characterData: true })
+    render(<MemorySettingsPage />)
+    fireEvent.click(screen.getByRole('button', { name: 'topics/db.md' }))
+    await waitFor(() => expect((screen.getByPlaceholderText('Markdown content…') as HTMLTextAreaElement).value).toBe('Database notes'))
+    await new Promise((r) => setTimeout(r, 0))
+    observer.disconnect()
+    expect(shown.some((text) => text.includes('Unsaved'))).toBe(false)
+  })
+
   it('runs lint and displays findings banner', async () => {
     render(<MemorySettingsPage />)
     const lintBtn = screen.getByText('Check pages')

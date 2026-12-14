@@ -162,6 +162,15 @@ export default {
       await newSessionInDemo()
       await send(`drive:shell echo asked-${run}`)
       await expect(card.getByText("Allow shell command?")).toBeVisible()
+    })
+
+    await step("a session opened while the card waits (reload) shows the card again", async () => {
+      await page.reload()
+      await expect(card.getByText("Allow shell command?")).toBeVisible()
+      await expect(page.getByRole("textbox", { name: "Message input" })).toBeHidden()
+    })
+
+    await step("Allow once on the reopened card runs the command", async () => {
       await card.getByRole("button", { name: "Allow once" }).click()
       await expect(finished).toHaveCount(1)
       expect(await toolResult(sessionId())).toContain(`asked-${run}`)

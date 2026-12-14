@@ -310,6 +310,56 @@ async fn a_new_turn_forgets_the_question() {
     assert!(!replay_names(s, "n").contains(&"question_asked".to_string()));
 }
 
+fn approval_requested(sid: &str, id: &str, waiting: u64) -> Envelope {
+    Envelope::typed(json!({"type": "approval_requested", "approval_id": id, "session_id": sid, "tool_call_id": "c1", "tool": "shell", "waiting": waiting}))
+}
+
+fn approval_resolved(sid: &str, id: &str) -> Envelope {
+    Envelope::typed(json!({"type": "approval_resolved", "approval_id": id, "session_id": sid, "tool_call_id": "c1", "outcome": "allowed"}))
+}
+
+#[tokio::test]
+async fn an_attach_replays_the_open_approval_with_its_latest_count() {
+    let s = leak();
+    s.init_turn("a", false);
+    s.push_event("a", &events::tool_call("x", Some("c1"), "shell", None), false);
+    s.push_event("a", &approval_requested("a", "ap1", 0), true);
+    s.push_event("a", &approval_requested("a", "ap1", 2), true);
+
+    let sub = s.attach("a").unwrap();
+    let frames: Vec<_> = sub.replay.iter().filter(|e| e.event == "approval_requested").collect();
+    assert_eq!(frames.len(), 1);
+    let data: Value = serde_json::from_str(&frames[0].data).unwrap();
+    assert_eq!((data["approval_id"].as_str(), data["waiting"].as_u64()), (Some("ap1"), Some(2)));
+}
+
+#[tokio::test]
+async fn a_resolved_approval_is_not_replayed() {
+    let s = leak();
+    s.init_turn("b", false);
+    s.push_event("b", &approval_requested("b", "ap1", 0), true);
+    s.push_event("b", &approval_resolved("b", "ap1"), true);
+    assert!(!replay_names(s, "b").contains(&"approval_requested".to_string()));
+}
+
+#[tokio::test]
+async fn an_approval_resolved_out_of_order_keeps_the_card_that_is_open() {
+    let s = leak();
+    s.init_turn("c", false);
+    s.push_event("c", &approval_requested("c", "ap2", 0), true);
+    s.push_event("c", &approval_resolved("c", "ap1"), true);
+    assert!(replay_names(s, "c").contains(&"approval_requested".to_string()));
+}
+
+#[tokio::test]
+async fn a_new_turn_forgets_the_approval() {
+    let s = leak();
+    s.init_turn("d", false);
+    s.push_event("d", &approval_requested("d", "ap1", 0), true);
+    s.init_turn("d", true);
+    assert!(!replay_names(s, "d").contains(&"approval_requested".to_string()));
+}
+
 fn pending_row(qid: &str, payload: Value) -> appv3_db::PendingQuestion {
     appv3_db::PendingQuestion {
         id: qid.into(),

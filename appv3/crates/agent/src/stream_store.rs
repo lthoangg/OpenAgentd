@@ -120,6 +120,11 @@ struct TurnState {
     /// every attach: a client that missed the live frame (a reattach, a feed
     /// that went quiet) otherwise saw the agent waiting with no card to answer.
     open_question: Option<(String, Arc<WireEvent>)>,
+    /// The turn's open `approval_requested` (approval id, latest frame, its
+    /// waiting count included), replayed after the question for the same
+    /// reason: a session opened while a call waits for approval has no
+    /// other way to show the card.
+    open_approval: Option<(String, Arc<WireEvent>)>,
     /// Made by [`StreamStore::ensure_parked_turn`] for a session whose turn
     /// ended on a question: it carries the card to a client and runs nothing.
     parked: bool,
@@ -160,6 +165,7 @@ impl TurnState {
             agent_not_configured: None,
             queued_turns: Vec::new(),
             open_question: None,
+            open_approval: None,
             parked: false,
             subscribers: Vec::new(),
             pending: Vec::new(),
@@ -183,6 +189,7 @@ impl TurnState {
         self.agent_not_configured = None;
         self.queued_turns.clear();
         self.open_question = None;
+        self.open_approval = None;
         self.parked = false;
         self.last_sent.clear();
         self.delta_stats = DeltaStats::default();
@@ -386,6 +393,17 @@ impl StreamStore {
                 let resolved = get_str("question_id");
                 if state.open_question.as_ref().is_some_and(|(qid, _)| resolved.is_none_or(|r| r == qid)) {
                     state.open_question = None;
+                }
+            }
+            "approval_requested" => {
+                if let Some(id) = get_str("approval_id") {
+                    state.open_approval = Some((id.to_string(), env.to_wire()));
+                }
+            }
+            "approval_resolved" => {
+                // Only the card it names: a later one may already be open.
+                if state.open_approval.as_ref().is_some_and(|(id, _)| get_str("approval_id").is_none_or(|r| r == id)) {
+                    state.open_approval = None;
                 }
             }
             "agent_status" => {
@@ -655,6 +673,9 @@ impl StreamStore {
         }
         let mut replay: std::collections::VecDeque<Arc<WireEvent>> = replay.into_iter().map(|e| e.to_wire()).collect();
         if let Some((_, frame)) = &state.open_question {
+            replay.push_back(frame.clone());
+        }
+        if let Some((_, frame)) = &state.open_approval {
             replay.push_back(frame.clone());
         }
         Some(Subscription { store: self, session_id: session_id.to_string(), replay, queue: q })

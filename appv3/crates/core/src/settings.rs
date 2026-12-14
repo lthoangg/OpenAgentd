@@ -23,10 +23,9 @@ pub struct Settings {
     pub workspace_dir: PathBuf,
     /// Where new managed git worktrees go (see [`worktrees_dir_for`]).
     pub worktrees_dir: PathBuf,
-    /// The former agents folder (`OPENAGENTD_AGENTS_DIR`, else
-    /// `config_dir/agents`). Nothing reads it except the one-time move of
-    /// `code.md`'s model into `settings.yaml`; the app never creates it.
-    pub legacy_agents_dir: PathBuf,
+    /// The global agent profiles folder (`OPENAGENTD_AGENTS_DIR`, else
+    /// `config_dir/agents`), and where `code.md`'s model is read from once.
+    pub agents_dir: PathBuf,
     pub skills_dir: PathBuf,
     pub plugins_dirs: Vec<PathBuf>,
     pub chat_workspace_dir: Option<PathBuf>,
@@ -220,7 +219,7 @@ impl Settings {
             api_port: env_var("OPENAGENTD_PORT").and_then(|p| p.parse().ok()).unwrap_or(4082),
             api_allow_insecure_lan: env_var("OPENAGENTD_ALLOW_INSECURE_LAN").map(|v| crate::server_yaml::parse_env_bool(&v)).or(server_yaml.allow_insecure_lan).unwrap_or(false),
             cors_origins,
-            legacy_agents_dir: env_var("OPENAGENTD_AGENTS_DIR").map(|p| abs(&p)).unwrap_or_else(|| config_dir.join("agents")),
+            agents_dir: env_var("OPENAGENTD_AGENTS_DIR").map(|p| abs(&p)).unwrap_or_else(|| config_dir.join("agents")),
             skills_dir: env_var("OPENAGENTD_SKILLS_DIR").map(|p| abs(&p)).unwrap_or_else(|| config_dir.join("skills")),
             plugins_dirs,
             chat_workspace_dir: env_var("OPENAGENTD_CHAT_WORKSPACE_DIR").map(|p| abs(&p)),

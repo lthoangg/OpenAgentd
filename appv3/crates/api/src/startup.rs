@@ -20,8 +20,8 @@ pub fn ensure_workspace_initialized() -> anyhow::Result<()> {
     appv3_core::runtime_settings::ensure_runtime_settings(&s.runtime_settings_path(), appv3_core::runtime_settings::PROVIDER_MODEL_PLACEHOLDER)?;
     // The agent's prompt is built in; an older install's `agents/code.md`
     // gives its model and thinking level to `settings.yaml` once.
-    match loader::migrate_legacy_agent_file(&s.legacy_agents_dir, &s.runtime_settings_path()) {
-        Ok(true) => tracing::info!("workspace_agent_settings_migrated from={}", s.legacy_agents_dir.display()),
+    match loader::migrate_legacy_agent_file(&s.agents_dir, &s.runtime_settings_path()) {
+        Ok(true) => tracing::info!("workspace_agent_settings_migrated from={}", s.agents_dir.display()),
         Ok(false) => {}
         Err(e) => tracing::warn!("workspace_agent_settings_migration_failed error={}", e),
     }

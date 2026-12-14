@@ -161,7 +161,7 @@ async fn http_api_end_to_end() {
         (st, v),
         (StatusCode::OK, json!({"model": null, "thinking_level": null, "agent_model": null, "agent_thinking_level": null, "explore_model": null, "explore_thinking_level": null}))
     );
-    assert!(!appv3_core::settings().legacy_agents_dir.exists(), "no agents folder is created");
+    assert!(!appv3_core::settings().agents_dir.exists(), "no agents folder is created");
     let (st, _) = c.json("GET", "/api/agents", None).await;
     assert_eq!(st, StatusCode::NOT_FOUND, "the agent file API is gone");
 

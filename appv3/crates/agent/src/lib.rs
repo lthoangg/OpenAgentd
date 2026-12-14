@@ -25,6 +25,7 @@ pub mod notification;
 pub mod permissions;
 pub mod plan;
 pub mod plugins;
+pub mod profiles;
 pub mod prompts;
 pub mod pystr;
 pub mod question;

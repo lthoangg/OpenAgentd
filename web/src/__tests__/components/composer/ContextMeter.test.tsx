@@ -60,13 +60,11 @@ describe('ContextMeter', () => {
     expect(screen.getByRole('button', { name: /^Context 100% full/ }).textContent).toBe('100%')
   })
 
-  it('gives the numbers and where it summarizes in its popover, in one short row each', () => {
+  it('gives the context in one row, its limit included, with no second row repeating the limit', () => {
     render(<ContextMeter input={1000} output={10} trigger={50000} canSummarize />)
     fireEvent.click(screen.getByRole('button', { name: /^Context 2% full/ }))
     expect(screen.getByText('1K / 50K · 2%')).toBeTruthy()
-    const at = screen.getByText('Summarizes at')
-    expect(at.tagName).toBe('DT')
-    expect(at.nextElementSibling?.textContent).toBe('50K')
+    expect(screen.queryByText('Summarizes at')).toBeNull()
     expect(screen.queryByText(/Older messages/)).toBeNull()
   })
 

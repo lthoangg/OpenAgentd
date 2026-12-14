@@ -356,4 +356,7 @@ and so do an inline form's buttons: both use `ActionRow` (write Cancel first).
 exclusive with the palette and utility panels. Telemetry reads top-down: a
 filter bar (range, workspace, model, session chip), a headline stat strip,
 per-day activity, then dense section-card breakdowns whose rows double as
-filters, then recent turns. Escape steps out of a trace before it closes the overlay.
+filters, then recent turns. A breakdown row folds what belongs to it: a
+repository its worktrees and subfolders, a session the agent sessions it
+started. Its numbers include them, and the sidebar's count chip unfolds them
+one indent in on a guide line. Escape steps out of a trace before it closes the overlay.

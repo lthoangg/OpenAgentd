@@ -307,7 +307,7 @@ describe('TelemetryView overview', () => {
 
     // Per model: TTFT p50 and tok/s are table columns
     await showBreakdown('Models')
-    const gpt = screen.getByRole('button', { name: /show only turns on this model/ })
+    const gpt = screen.getByRole('button', { name: /show only turns on this model/ }).closest('[data-breakdown-row]') as HTMLElement
     const mini = screen.getByText('gpt-5-mini').closest('div') as HTMLElement
     expect(gpt.textContent).toContain('TTFT p50 1.4 s')
     expect(gpt.textContent).toContain('tok/s 48')
@@ -332,6 +332,76 @@ describe('TelemetryView overview', () => {
     await waitFor(() => expect(traceRequests.at(-1)?.get('workspace')).toBe('/w/site'))
     await waitFor(() => expect(screen.queryByText('Workspaces')).toBeNull())
     expect(screen.queryByRole('columnheader', { name: 'Workspace' })).toBeNull()
+  })
+
+  it('folds worktrees under their repository, totalled with it, and filters by either', async () => {
+    const ws = (workspace: string | null, cost: number, more: { repository?: string | null; removed?: boolean } = {}) => (
+      { workspace, turns: 2, errors: 0, input_tokens: 100, output_tokens: 10, estimated_cost_usd: cost, repository: null, removed: false, ...more }
+    )
+    useHandlers({
+      summary: () => summaryFixture({
+        by_workspace: [
+          ws('/w/api', 0.5),
+          ws('/code/app', 0.2),
+          ws('/wt/app-1/fix-login', 0.3, { repository: '/code/app' }),
+          ws('/wt/app-1/old-try', 0.1, { repository: '/code/app', removed: true }),
+          ws('/a/overta', 0.05),
+          ws('/b/overta', 0.04),
+        ],
+      }),
+    })
+    const user = userEvent.setup()
+    renderView()
+
+    const names = async () => (await screen.findAllByRole('button', { name: /show only this/ })).map((row) => row.textContent)
+    expect(await names()).toEqual([
+      expect.stringContaining('app'),
+      expect.stringContaining('api'),
+      // Two folders with one name are told apart by their parent folder.
+      expect.stringContaining('a/overta'),
+      expect.stringContaining('b/overta'),
+    ])
+    const repo = screen.getByRole('button', { name: /show only this repository and its worktrees/ })
+    expect(repo.closest('[data-breakdown-row]')?.textContent).toContain('Spend $0.60')
+
+    await user.click(screen.getByRole('button', { name: 'Show 2 worktrees and folders of app' }))
+    expect((await names()).slice(0, 3)).toEqual([
+      expect.stringContaining('app'),
+      expect.stringContaining('fix-login'),
+      expect.stringContaining('old-tryremoved'),
+    ])
+
+    await user.click(screen.getByRole('button', { name: /^fix-login/ }))
+    expect(useTelemetryStore.getState().workspace).toBe('/wt/app-1/fix-login')
+    useTelemetryStore.setState({ workspace: null })
+    await user.click(await screen.findByRole('button', { name: /show only this repository and its worktrees/ }))
+    await waitFor(() => expect(summaryRequests.at(-1)?.get('workspace')).toBe('/code/app'))
+  })
+
+  it('previews eight workspaces and expands to all', async () => {
+    useHandlers({
+      summary: () => summaryFixture({
+        by_workspace: Array.from({ length: 10 }, (_, i) => ({ workspace: `/w/p${i}`, turns: 1, errors: 0, input_tokens: 1, output_tokens: 1, estimated_cost_usd: 1 - i / 20 })),
+      }),
+    })
+    const user = userEvent.setup()
+    renderView()
+    await screen.findByText('p0')
+    expect(screen.queryByText('p9')).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Show all 10 workspaces' }))
+    expect(screen.getByText('p9')).toBeTruthy()
+  })
+
+  it('lists worktrees one step in under their repository in the workspace filter', async () => {
+    useHandlers({
+      summary: () => summaryFixture({ facets: { workspaces: ['/wt/app-1/fix', '/w/site', '/code/app'], models: [], repositories: { '/wt/app-1/fix': '/code/app' } } }),
+    })
+    const user = userEvent.setup()
+    renderView()
+    await user.click(await screen.findByRole('button', { name: 'Workspace' }))
+    const options = await screen.findAllByRole('option')
+    expect(options.map((o) => o.textContent)).toEqual(['All workspaces', 'site', 'app', 'fix'])
+    expect(options[3].className).toContain('pl-6')
   })
 
   it('model rows filter only when the backend can filter by that model', async () => {
@@ -518,7 +588,7 @@ describe('TelemetryView sessions', () => {
       expect.stringContaining('Deleted session'),
     ])
     // Sessions are a table too: turns, failed, from cache, spend
-    expect(rows[0].textContent).toContain('From cache 52%')
+    expect(rows[0].closest('[data-breakdown-row]')?.textContent).toContain('From cache 52%')
 
     await user.click(rows[0])
     expect(useTelemetryStore.getState().session).toBe('sess-1')
@@ -539,25 +609,81 @@ describe('TelemetryView sessions', () => {
     await screen.findAllByText('Sessions')
   })
 
-  it('lists a sub-agent session under the session that started it', async () => {
+  it('folds agent sessions under the session that started them, ranked and totalled with it', async () => {
     useHandlers({
       summary: () => summaryFixture({
         by_session: [
-          sessionRow({ session_id: 'sess-1', title: 'Fix login redirect', estimated_cost_usd: 0.3 }),
-          sessionRow({ session_id: 'sess-3', title: 'Write docs', estimated_cost_usd: 0.2 }),
-          sessionRow({ session_id: 'sess-1-explorer', title: null, parent_session_id: 'sess-1', agent_name: 'explorer', estimated_cost_usd: 0.1 }),
+          sessionRow({ session_id: 'sess-3', title: 'Write docs', estimated_cost_usd: 0.25, with_agents: { turns: 1, errors: 0, agent_count: 0, cache_percent: 50, estimated_cost_usd: 0.25 } }),
+          sessionRow({ session_id: 'sess-1', title: 'Fix login redirect', turns: 2, estimated_cost_usd: 0.2, with_agents: { turns: 5, errors: 1, agent_count: 2, cache_percent: 40, estimated_cost_usd: 0.5 } }),
+          sessionRow({ session_id: 'sess-1-explorer', title: null, lead_session_id: 'sess-1', parent_session_id: 'sess-1', agent_name: 'explorer', estimated_cost_usd: 0.2 }),
+          sessionRow({ session_id: 'sess-1-grep', title: 'Grep the logs', lead_session_id: 'sess-1', parent_session_id: 'sess-1-explorer', estimated_cost_usd: 0.1 }),
+        ],
+      }),
+    })
+    const user = userEvent.setup()
+    renderView()
+    await showBreakdown('Sessions')
+
+    const names = () => screen.getAllByRole('button', { name: /show only this session/ }).map((row) => row.textContent)
+    await waitFor(() => expect(names()).toEqual([expect.stringContaining('Fix login redirect'), expect.stringContaining('Write docs')]))
+    expect(screen.getByText('Sorted by spend · agents included · select to filter')).toBeTruthy()
+    // The lead's numbers include its agents, and its bar is two-toned: its own share, then its agents'.
+    const lead = screen.getByRole('button', { name: /^Fix login redirect/ }).closest('[data-breakdown-row]') as HTMLElement
+    expect(lead.textContent).toContain('Turns 5')
+    expect(lead.textContent).toContain('Spend $0.50')
+    expect(lead.querySelector('[title^="Share of total spend"]')?.children).toHaveLength(2)
+
+    const chip = screen.getByRole('button', { name: 'Show 2 agents of Fix login redirect' })
+    expect(chip.getAttribute('aria-expanded')).toBe('false')
+    await user.click(chip)
+    expect(names()).toEqual([
+      expect.stringContaining('Fix login redirect'),
+      expect.stringContaining('explorer sub-agent'),
+      expect.stringContaining('Grep the logs'),
+      expect.stringContaining('Write docs'),
+    ])
+    const depth = (name: RegExp) => (screen.getByRole('button', { name }).closest('[data-breakdown-row]') as HTMLElement).style.paddingLeft
+    expect(depth(/^explorer sub-agent/)).toBe('1.875rem')
+    expect(depth(/^Grep the logs/)).toBe('3rem')
+
+    await user.click(screen.getByRole('button', { name: 'Fold 2 agents of Fix login redirect' }))
+    expect(names()).toHaveLength(2)
+  })
+
+  it('keeps a lead unfolded once the view narrows to it, even after it was unfolded by hand', async () => {
+    const rows = [
+      sessionRow({ session_id: 'sess-1', title: 'Fix login redirect', with_agents: { turns: 2, errors: 0, agent_count: 1, cache_percent: 50, estimated_cost_usd: 0.4 } }),
+      sessionRow({ session_id: 'sess-1-explorer', title: 'Map the API', lead_session_id: 'sess-1', parent_session_id: 'sess-1' }),
+      sessionRow({ session_id: 'sess-3', title: 'Write docs' }),
+    ]
+    useHandlers({ summary: (params) => summaryFixture({ by_session: params.get('session') ? rows.slice(0, 2) : rows }) })
+    const user = userEvent.setup()
+    renderView()
+    await showBreakdown('Sessions')
+
+    await user.click(await screen.findByRole('button', { name: 'Show 1 agent of Fix login redirect' }))
+    await user.click(screen.getByRole('button', { name: /^Fix login redirect/ }))
+    await screen.findByRole('heading', { name: 'Fix login redirect' })
+    expect((await screen.findByRole('button', { name: 'Fold 1 agent of Fix login redirect' })).getAttribute('aria-expanded')).toBe('true')
+    expect(screen.getByRole('button', { name: /^Map the API/ })).toBeTruthy()
+  })
+
+  it('heads agents whose lead had no turns in the range with that lead', async () => {
+    useHandlers({
+      summary: () => summaryFixture({
+        by_session: [
+          sessionRow({ session_id: 'sess-old', title: 'Last week’s plan', turns: 0, estimated_cost_usd: 0, cached_tokens: 0, input_tokens: 0, with_agents: { turns: 1, errors: 0, agent_count: 1, cache_percent: 50, estimated_cost_usd: 0.3 } }),
+          sessionRow({ session_id: 'sess-agent', title: 'Late agent', lead_session_id: 'sess-old', parent_session_id: 'sess-old', estimated_cost_usd: 0.3 }),
+          sessionRow({ session_id: 'sess-3', title: 'Write docs', estimated_cost_usd: 0.1 }),
         ],
       }),
     })
     renderView()
     await showBreakdown('Sessions')
 
-    const rows = await screen.findAllByRole('button', { name: /show only this session/ })
-    expect(rows.map((row) => row.textContent)).toEqual([
-      expect.stringContaining('Fix login redirect'),
-      expect.stringContaining('explorer sub-agent'),
-      expect.stringContaining('Write docs'),
-    ])
+    const lead = (await screen.findByRole('button', { name: /^Last week’s plan/ })).closest('[data-breakdown-row]') as HTMLElement
+    expect(lead.textContent).toContain('agents only in this range')
+    expect(lead.textContent).toContain('Spend $0.30')
   })
 
   it('counts a session’s sub-agents in its view and says which agent ran each turn', async () => {

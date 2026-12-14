@@ -45,6 +45,19 @@ export interface SessionUsage {
   parent_session_id?: string | null
   /** The session no longer exists (its spans outlive it). */
   deleted?: boolean
+  /**
+   * Agent rows: the session at the top of the chain that started it; their
+   * rows follow their lead's. ``null`` on a lead. Absent on older backends.
+   */
+  lead_session_id?: string | null
+  /** Lead rows: their own numbers plus every agent's under them. */
+  with_agents?: {
+    turns: number
+    errors: number
+    agent_count: number
+    cache_percent: number
+    estimated_cost_usd: number
+  }
 }
 
 export interface ObservabilitySummary {
@@ -62,6 +75,8 @@ export interface ObservabilitySummary {
     cache_percent: number
     estimated_cost_usd: number
     errors: number
+    /** What agent sessions spent. Absent on older backends. */
+    agent_cost_usd?: number
   }
   latency_ms: {
     turn_p50: number
@@ -126,11 +141,20 @@ export interface ObservabilitySummary {
     input_tokens: number
     output_tokens: number
     estimated_cost_usd: number
+    /** The repository a worktree or subfolder is filed under; null for others. Absent on older backends. */
+    repository?: string | null
+    /** The checkout was removed; its past spend still counts. */
+    removed?: boolean
   }>
   /** Spend and usage per session, most expensive first. Absent before v3.0.0. */
   by_session?: SessionUsage[]
   /** Filter options for the whole window, most-used first. */
-  facets?: { workspaces: string[]; models: string[] }
+  facets?: {
+    workspaces: string[]
+    models: string[]
+    /** Checkout path → the repository it is filed under. Absent on older backends. */
+    repositories?: Record<string, string>
+  }
 }
 
 export async function getObservabilitySummary(

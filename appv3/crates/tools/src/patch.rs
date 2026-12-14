@@ -41,6 +41,8 @@ fn verr(s: impl Into<String>) -> ToolError {
     ToolError::Execution(s.into())
 }
 
+const FILE_OPS: [(&str, Kind); 3] = [("*** Add File: ", Kind::Add), ("*** Update File: ", Kind::Update), ("*** Delete File: ", Kind::Delete)];
+
 pub fn clean_patch_text(t: &str) -> String {
     let mut text = t.trim().to_string();
     if text.starts_with("```") {
@@ -78,16 +80,23 @@ pub fn parse_patch(patch_text: &str) -> Result<Vec<FilePatch>, ToolError> {
     // Name the missing marker and quote where the text starts, so a model
     // that dropped it resends the whole patch rather than guessing.
     let quote = |l: &str| l.trim().chars().take(80).collect::<String>();
-    if lines[0].trim() != "*** Begin Patch" {
+    let is_file_op = |l: &str| FILE_OPS.iter().any(|(p, _)| l.starts_with(p));
+    // A patch that opens directly with a file operation line only lacks its
+    // opening marker; any other first line is not a patch at all.
+    let first = if lines[0].trim() == "*** Begin Patch" {
+        1
+    } else if is_file_op(lines[0]) {
+        0
+    } else {
         return Err(verr(format!(
             "patch_text does not start with '*** Begin Patch'; it starts with: `{}`. Resend the whole patch with '*** Begin Patch' as its first line.",
             quote(lines[0])
         )));
-    }
+    };
     // The closing line is optional: models sometimes leave it out of a
     // complete patch, and text cut off mid-reply never gets here (a tool
     // call whose arguments are not whole JSON is dropped before it runs).
-    let end = if lines.len() > 1 && lines[lines.len() - 1].trim() == "*** End Patch" { lines.len() - 1 } else { lines.len() };
+    let end = if lines.len() > first && lines[lines.len() - 1].trim() == "*** End Patch" { lines.len() - 1 } else { lines.len() };
     // The marker written as a hunk line would become a line of the file.
     let last = lines[lines.len() - 1];
     if end == lines.len() && last.strip_prefix(['+', '-']).is_some_and(|rest| rest.trim() == "*** End Patch") {
@@ -107,11 +116,9 @@ pub fn parse_patch(patch_text: &str) -> Result<Vec<FilePatch>, ToolError> {
             }
         };
     }
-    for line in &lines[1..end] {
+    for line in &lines[first..end] {
         let line = *line;
-        let header = [("*** Add File: ", Kind::Add), ("*** Update File: ", Kind::Update), ("*** Delete File: ", Kind::Delete)]
-            .iter()
-            .find_map(|(p, k)| line.strip_prefix(p).map(|rest| (*k, rest.trim().to_string())));
+        let header = FILE_OPS.iter().find_map(|(p, k)| line.strip_prefix(p).map(|rest| (*k, rest.trim().to_string())));
         if let Some((kind, path)) = header {
             finish!();
             patches.push(FilePatch { kind, path, move_to: None, contents: vec![], chunks: vec![] });
@@ -160,9 +167,8 @@ pub fn parse_patch(patch_text: &str) -> Result<Vec<FilePatch>, ToolError> {
             Kind::Delete => return Err(verr("Delete file operations must not include content.")),
             Kind::Update => {}
         }
-        let Some(c) = chunk.as_mut() else {
-            return Err(verr("Update operations must include an '@@' hunk before changes."));
-        };
+        // Hunk lines with no `@@` above them are one hunk with an empty header.
+        let c = chunk.get_or_insert_with(Chunk::default);
         if let Some(r) = line.strip_prefix('+') {
             c.new.push(r.into());
             c.raw_new.push(r.into());

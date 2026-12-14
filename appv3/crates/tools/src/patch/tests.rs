@@ -21,18 +21,68 @@ fn add_update_delete_move() {
     assert!(!t.path().join("b.txt").exists());
 }
 
-/// A patch without its opening marker says which marker is missing and
-/// where the text starts, so the model can resend it whole instead of
-/// guessing.
+/// A patch whose first line is not the opening marker says which marker is
+/// missing and where the text starts, so the model can resend it whole
+/// instead of guessing.
 #[test]
 fn a_missing_envelope_marker_is_named() {
     let t = tempfile::tempdir().unwrap();
     let d = dp(t.path());
     std::fs::write(t.path().join("a.txt"), "one\n").unwrap();
-    let e = apply_patch(&d, "*** Update File: a.txt\n@@\n-one\n+uno\n*** End Patch").unwrap_err().to_string();
+    let e = apply_patch(&d, "Here is the patch:\n*** Update File: a.txt\n@@\n-one\n+uno\n*** End Patch").unwrap_err().to_string();
     assert!(e.contains("does not start with '*** Begin Patch'"), "{e}");
-    assert!(e.contains("it starts with: `*** Update File: a.txt`"), "{e}");
+    assert!(e.contains("it starts with: `Here is the patch:`"), "{e}");
     assert_eq!(std::fs::read_to_string(t.path().join("a.txt")).unwrap(), "one\n", "nothing was written");
+}
+
+/// A patch that opens directly with a file operation line is the same patch
+/// with its opening marker left off: it applies, with or without the
+/// closing line.
+#[test]
+fn a_patch_without_its_opening_marker_applies() {
+    let t = tempfile::tempdir().unwrap();
+    let d = dp(t.path());
+    std::fs::write(t.path().join("a.txt"), "one\ntwo\n").unwrap();
+    apply_patch(&d, "*** Update File: a.txt\n@@\n-one\n+uno\n two\n*** End Patch").unwrap();
+    assert_eq!(std::fs::read_to_string(t.path().join("a.txt")).unwrap(), "uno\ntwo\n");
+    apply_patch(&d, "\n  *** Add File: b.txt\n+b").unwrap();
+    assert_eq!(std::fs::read_to_string(t.path().join("b.txt")).unwrap(), "b\n");
+    apply_patch(&d, "*** Delete File: b.txt\n").unwrap();
+    assert!(!t.path().join("b.txt").exists());
+    // Anything else without the marker stays refused, and writes nothing.
+    for text in ["@@\n-one\n+uno", "-one\n+uno\n*** End Patch", "Done:\n*** Delete File: a.txt", "```\nplain text\n```"] {
+        let e = apply_patch(&d, text).unwrap_err().to_string();
+        assert!(e.contains("does not start with '*** Begin Patch'"), "{e}");
+    }
+    assert!(t.path().join("a.txt").exists());
+    // The paths a patch names, which the permission checks read, are the
+    // same with or without the marker.
+    let bare = parse_patch("*** Update File: ../x.txt\n-a\n+b\n*** Delete File: y.txt").unwrap();
+    let full = parse_patch("*** Begin Patch\n*** Update File: ../x.txt\n-a\n+b\n*** Delete File: y.txt\n*** End Patch").unwrap();
+    assert_eq!(bare.iter().map(|p| (p.kind, p.path.as_str())).collect::<Vec<_>>(), full.iter().map(|p| (p.kind, p.path.as_str())).collect::<Vec<_>>());
+}
+
+/// Hunk lines straight under an Update line, with no `@@`, are one hunk
+/// with an empty header: located by their context, and refused when that
+/// context does not match exactly once.
+#[test]
+fn an_update_without_a_hunk_header_is_one_hunk() {
+    let t = tempfile::tempdir().unwrap();
+    let d = dp(t.path());
+    std::fs::write(t.path().join("a.txt"), "one\ntwo\nthree\n").unwrap();
+    apply_patch(&d, "*** Begin Patch\n*** Update File: a.txt\n two\n-three\n+tres\n*** End Patch").unwrap();
+    assert_eq!(std::fs::read_to_string(t.path().join("a.txt")).unwrap(), "one\ntwo\ntres\n");
+    // The same, without either marker.
+    apply_patch(&d, "*** Update File: a.txt\n-one\n+uno").unwrap();
+    assert_eq!(std::fs::read_to_string(t.path().join("a.txt")).unwrap(), "uno\ntwo\ntres\n");
+    // A hunk that matches twice is refused, and nothing is written.
+    std::fs::write(t.path().join("dup.txt"), "x\ny\nx\n").unwrap();
+    let e = apply_patch(&d, "*** Begin Patch\n*** Update File: dup.txt\n-x\n+z\n*** End Patch").unwrap_err().to_string();
+    assert!(e.contains("ambiguous") || e.contains("more than once") || e.contains("matching"), "{e}");
+    assert_eq!(std::fs::read_to_string(t.path().join("dup.txt")).unwrap(), "x\ny\nx\n");
+    // Context that is not in the file is still a miss.
+    let e = apply_patch(&d, "*** Begin Patch\n*** Update File: a.txt\n-missing\n+x\n*** End Patch").unwrap_err().to_string();
+    assert!(e.starts_with("Could not find patch context in a.txt."), "{e}");
 }
 
 /// Models sometimes leave out the closing line of an otherwise complete
@@ -50,8 +100,8 @@ fn a_patch_without_its_closing_line_applies() {
     // Everything else about the patch is still checked.
     let e = apply_patch(&d, "*** Begin Patch\n*** Update File: a.txt\n@@\n-missing\n+x").unwrap_err().to_string();
     assert!(e.starts_with("Could not find patch context in a.txt."), "{e}");
-    let e = apply_patch(&d, "*** Begin Patch\n*** Update File: a.txt\n-uno\n+one").unwrap_err().to_string();
-    assert!(e.contains("must include an '@@' hunk"), "{e}");
+    let e = apply_patch(&d, "*** Begin Patch\n*** Update File: a.txt").unwrap_err().to_string();
+    assert!(e.contains("would change nothing"), "{e}");
     let e = apply_patch(&d, "*** Begin Patch").unwrap_err().to_string();
     assert!(e.contains("no file operations"), "{e}");
     assert_eq!(std::fs::read_to_string(t.path().join("a.txt")).unwrap(), "uno\ntwo\n", "a refused patch wrote nothing");

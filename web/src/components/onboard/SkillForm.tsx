@@ -51,8 +51,9 @@ function FieldControl({ field, id, value, onChange }: { field: SkillFormField; i
     case 'choice':
       return <SegmentedControl<string> label={field.label} value={text} onChange={onChange} options={(field.options ?? []).map((o) => ({ value: o, label: o }))} fill />
     case 'select':
+      // `value` always set (`''` before an answer) keeps the Dropdown a select: as a menu it would not report the pick.
       return (
-        <Dropdown id={id} aria-label={field.label} value={text || undefined} onValueChange={onChange} trigger={field.placeholder ?? 'Choose…'} className="w-full justify-between">
+        <Dropdown id={id} aria-label={field.label} value={text} onValueChange={onChange} trigger={field.placeholder ?? 'Choose…'} className="w-full justify-between">
           {(field.options ?? []).map((o) => <DropdownItem key={o} value={o}>{o}</DropdownItem>)}
         </Dropdown>
       )

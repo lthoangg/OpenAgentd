@@ -70,6 +70,19 @@ describe('SkillForm', () => {
     expect(sendMessage).not.toHaveBeenCalled()
     expect(useSkillFormStore.getState().request).toBeNull()
   })
+
+  it('a select starts on its placeholder and shows the option picked', () => {
+    const form: SkillFormSpec = { fields: [{ id: 'who', label: 'Audience', type: 'select', options: ['Users', 'Both'], required: false, placeholder: 'Pick one' }] }
+    act(() => useSkillFormStore.getState().show({ name: 'a', description: '', form }))
+    render(<SkillForm workspace="/tmp/project" />)
+    const trigger = screen.getByRole('button', { name: 'Audience' })
+    expect(trigger.textContent).toBe('Pick one')
+    fireEvent.click(trigger)
+    fireEvent.click(screen.getByRole('option', { name: 'Both' }))
+    expect(trigger.textContent).toBe('Both')
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    expect(sendMessage.mock.calls[0][0]).toBe('/a\n- Audience: Both')
+  })
 })
 
 describe('skillFormMessage', () => {

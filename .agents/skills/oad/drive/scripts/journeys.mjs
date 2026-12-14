@@ -42,6 +42,20 @@ async function api(method, path, body) {
   return text ? JSON.parse(text) : {}
 }
 
+/**
+ * Precondition: the default agent's model, the `model:` line of the sandbox's
+ * `agents/openagentd.md` (`null` removes it: the app is then not set up).
+ * The file is the only place it is set.
+ */
+function setDefaultModel(model) {
+  const file = `${DRIVE_DIR}/config/agents/openagentd.md`
+  const text = readFileSync(file, "utf8")
+  const [, header, body] = text.match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/)
+  const lines = header.split("\n").filter((l) => !l.startsWith("model:") && !l.startsWith("thinking_level:"))
+  if (model) lines.push(`model: ${model}`)
+  writeFileSync(file, `---\n${lines.join("\n")}\n---\n${body}`)
+}
+
 /** The lead agent's messages of a session, oldest first. */
 async function history(sessionId) {
   return (await api("GET", `/agent/${sessionId}/history`)).lead
@@ -102,6 +116,7 @@ async function runJourney(browser, name, run, width, report) {
     api,
     history,
     seedSession,
+    setDefaultModel,
     demo: `${DRIVE_DIR}/code/demo`,
     /** The server's sandbox: its config, data, state (OTEL spans) and log, for side-effect checks. */
     sandbox: DRIVE_DIR,

@@ -79,15 +79,3 @@ pub async fn call(app: &Router, method: &str, uri: &str, body: Option<Value>) ->
     let (status, _, text) = send(app, method, uri, body, &[]).await;
     (status, serde_json::from_str(&text).unwrap_or(Value::Null))
 }
-
-/// A `POST` of `fields` as an urlencoded form, the way the chat route takes
-/// them; the body read as JSON (`Null` when it is not).
-pub async fn post_form(app: &Router, uri: &str, fields: &[(&str, &str)]) -> (StatusCode, Value) {
-    let body = form_urlencoded::Serializer::new(String::new()).extend_pairs(fields).finish();
-    let mut req = Request::post(uri).header("content-type", "application/x-www-form-urlencoded").body(Body::from(body)).unwrap();
-    req.extensions_mut().insert(ConnectInfo(ConnInfo { local: Some("127.0.0.1:8000".parse().unwrap()), remote: Some("127.0.0.1:50000".parse().unwrap()) }));
-    let resp = app.clone().oneshot(req).await.unwrap();
-    let (parts, body) = resp.into_parts();
-    let bytes = tokio::time::timeout(Duration::from_secs(20), body.collect()).await.expect("response body ended").unwrap().to_bytes();
-    (parts.status, serde_json::from_slice(&bytes).unwrap_or(Value::Null))
-}

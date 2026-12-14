@@ -20,8 +20,7 @@ one holds the file formats, recipes, and when changes take effect.
 
 | Topic | Read | Covers |
 |-------|------|--------|
-| Agent settings | `{SKILL_DIR}/references/agent-settings.md` | the default model and its thinking level in `settings.yaml`; tools |
-| Agent profiles | `{SKILL_DIR}/references/agent-profiles.md` | write or change an agent (`agents/*.md`): format, places, the default `openagentd.md` |
+| Agents and models | `{SKILL_DIR}/references/agent-profiles.md` | the default model and thinking level; write or change an agent (`agents/*.md`): format, places, tools |
 | MCP servers | `{SKILL_DIR}/references/mcp.md` | list, add, change or remove servers with `mcp`; secrets and sign-in |
 | Skills | `{SKILL_DIR}/references/skills.md` | install from a URL, write a new skill, discovery order, overrides |
 | Slash commands | `{SKILL_DIR}/references/commands.md` | where command files live, format, `$ARGUMENTS`, names to avoid |
@@ -41,7 +40,7 @@ plugin. When the user asks for it and the `mcp` tool has no
 `media-generation` server, install the plugin from the link or folder they
 give (Plugins). Its models and defaults are its settings under Settings →
 Plugins → media-generation; it uses the keys and ChatGPT sign-in saved under
-Settings → Models & keys.
+Settings → Model providers.
 
 ## Paths
 
@@ -59,7 +58,7 @@ References use these placeholders; substitute the real paths:
 - Never restart OpenAgentd from `shell`; it ends the current turn. When a
   change needs a restart, tell the user.
 - Use absolute paths; file tools refuse `~`.
-- Secrets: API keys and sign-ins go through Settings → Models & keys
+- Secrets: API keys and sign-ins go through Settings → Model providers
   (`agentd auth <provider>` signs in to an OAuth provider). The file tools
   can open `.env`, `credentials.yaml` and `mcp.json`, but never copy a
   secret out of them or write one into a config file without the user's

@@ -277,17 +277,6 @@ function BundleDetails({ bundle }: { bundle: PluginBundle }) {
         </Detail>
         <Detail label="Permissions">
           <Permissions bundle={bundle} />
-          {bundle.agents && bundle.agents.length > 0 && (
-            <p className="mt-2">
-              <span className={TEXT.hint}>Adds agents:</span>{' '}
-              {bundle.agents.map((name, index) => (
-                <span key={name}>
-                  {index > 0 && ', '}
-                  <code className={CODE}>{name}</code>
-                </span>
-              ))}
-            </p>
-          )}
         </Detail>
         {bundle.contributes?.settings && (
           <Detail label="Settings">

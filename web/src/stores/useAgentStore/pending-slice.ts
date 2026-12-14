@@ -13,24 +13,18 @@ import { createDefaultAgentStream } from './defaults'
 import { clearReconnectTimer } from './stream-slice'
 import type { PendingMessage, AgentStore, SendMessageOptions } from './types'
 import type { MessageAttachment } from '@/api/types'
-import { isUnconfiguredModel } from '@/lib/model-readiness'
 
 /** The account a new-session draft was pinned to; an existing session has it saved. */
 function draftCredentialId(state: AgentStore): string | null {
   return state.sessionId ? null : state.sessionCredentialId
 }
 
-/** The profile a new-session draft was started as; an existing session has its own. */
-function draftAgentProfile(state: AgentStore): string | null {
-  return state.sessionId ? null : state.sessionAgentProfile
-}
-
 type SendOptions = SendMessageOptions
 
 function effectiveLeadModel(state: AgentStore, leadName: string | null, requestedModel?: string | null): string | null {
   const model = requestedModel ?? state.sessionModel ?? (leadName ? state.agentStreams[leadName]?.model : null) ?? null
-  // The placeholder a new install starts with is not a model to show: the answer names the real one.
-  return isUnconfiguredModel(model) ? null : model
+  // An unset model is not one to show: the answer names the real one.
+  return model?.trim() ? model : null
 }
 
 /** Display metadata for an immediate send — images carry a blob URL so the
@@ -240,7 +234,6 @@ export const createPendingSlice: StateCreator<
           false,
           draftCredentialId(get()),
           options?.holdUntilTurnEnd ?? false,
-          draftAgentProfile(get()),
         )
         if (result.status !== 'queued') {
           // The lead had already gone idle by the time the POST landed, so
@@ -342,7 +335,6 @@ export const createPendingSlice: StateCreator<
         false,
         draftCredentialId(get()),
         options?.holdUntilTurnEnd ?? false,
-        draftAgentProfile(get()),
       )
       if (result.status === 'queued' && !options?.holdUntilTurnEnd) {
         // The server was mid-turn and this client did not show it: the trace

@@ -185,8 +185,7 @@ in `.agents/plans/phone-ux-sweep-one-design-system-end-to-end-a0dfe956/mockups/`
   The context ring is a thin gauge, never a spinner; it follows the run
   controls on the left, away from Send, and Send (or Stop) is drawn at
   32pt with a 44pt touch area. A new draft shows only the
-  folder chip, and beside it the Agent chip when more than one agent can be
-  started (a bottom sheet lists them): no heading, no suggestions.
+  folder chip: no heading, no suggestions.
 - **Above the composer, in this order:** the open question (pinned, orange
   frame, 48pt options; the transcript draws no card of its own for it), the plan
   awaiting approval ("View" opens it full screen with Approve pinned), one

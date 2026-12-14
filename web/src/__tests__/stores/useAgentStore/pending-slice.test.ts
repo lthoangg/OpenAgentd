@@ -47,13 +47,12 @@ describe("sendMessage", () => {
     expect(leadBlocks[0].extra?.model).toBe("openai:gpt-5.5")
   })
 
-  it("leaves the model off an optimistic block while the lead still has the placeholder a new install starts with", async () => {
-    // A model connected a moment ago has not reached this store yet; the
-    // placeholder must not be shown as the model the prompt ran with.
+  it("leaves the model off an optimistic block while the lead has no model yet", async () => {
+    // A model connected a moment ago has not reached this store yet.
     useAgentStore.setState({
       leadName: "lead",
       sessionModel: null,
-      agentStreams: { lead: makeStream({ model: "__PROVIDER_MODEL__" }) },
+      agentStreams: { lead: makeStream({ model: "" }) },
     })
 
     await useAgentStore.getState().sendMessage("hello team", undefined, { workspace: "/repo/app" })
@@ -110,23 +109,6 @@ describe("sendMessage", () => {
     await useAgentStore.getState().sendMessage("test message", undefined, { workspace: "/repo/app" })
     expect(mockPostAgentChat).toHaveBeenCalledTimes(1)
     expect(mockPostAgentChat.mock.calls[0][0]).toBe("test message")
-  })
-
-  it("sends the profile chosen on a new-session draft with its first message", async () => {
-    useAgentStore.setState({ leadName: "lead", sessionId: null, agentStreams: { lead: makeStream() } })
-    useAgentStore.getState().setDraftAgentProfile("media")
-
-    await useAgentStore.getState().sendMessage("make a thumbnail", undefined, { workspace: "/repo/app" })
-
-    expect(mockPostAgentChat.mock.calls[0][12]).toBe("media")
-  })
-
-  it("does not send a profile once the session exists", async () => {
-    useAgentStore.setState({ leadName: "lead", sessionId: "session-a", sessionAgentProfile: "media", agentStreams: { lead: makeStream() } })
-
-    await useAgentStore.getState().sendMessage("and a banner", undefined, { workspace: "/repo/app" })
-
-    expect(mockPostAgentChat.mock.calls[0][12]).toBeNull()
   })
 
   it("calls postAgentChat with interrupt=false when not working", async () => {

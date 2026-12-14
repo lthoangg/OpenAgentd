@@ -206,9 +206,7 @@ under the finger is scrolled down; until then the pull scrolls back up.
 **New-session hero** (the draft screen): the workspace's name at the Title
 step (`text-sm` semibold), a button that opens a filterable listbox of
 workspaces (the only `shadow-depth` here), "on" the computer in muted
-text, and, when more than one agent profile can be started, a second chip
-"Agent: openagentd ▾" that lists them with their descriptions (a popover on
-desktop, a bottom sheet on a phone); then, on desktop, the full composer inline in a column up to 768px,
+text; then, on desktop, the full composer inline in a column up to 768px,
 sitting a little above the optical middle. A folder list that fails to load
 says so with Retry, and the picker still opens. Phones keep the composer docked at the bottom and never
 collapse it. No starter prompts: the composer is the call to action. On desktop a

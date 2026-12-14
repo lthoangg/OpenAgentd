@@ -1,6 +1,6 @@
 import { describe, expect, it, mock } from 'bun:test'
-import { act, renderHook } from '@testing-library/react'
-import { queryKeys, useRegistryQuery, useUpdateAgentSettingsMutation } from '@/queries'
+import { renderHook } from '@testing-library/react'
+import { queryKeys, useRegistryQuery } from '@/queries'
 import type { ProvidersListBody } from '@/api/client'
 import { jsonResponse, noRetryClient, pendingFetch, queryWrapper } from '@/__tests__/helpers/rest/query'
 import { restoreFetchAfterEach } from '@/__tests__/helpers/rest/fetch'
@@ -44,25 +44,6 @@ function placeholderRegistry(providers: Provider[], hasAnyConfigured = true) {
 }
 
 restoreFetchAfterEach()
-
-describe('useUpdateAgentSettingsMutation', () => {
-  it('shows the saved model at once instead of waiting for the refetch', async () => {
-    const saved = { model: 'openai:gpt-5', thinking_level: 'high' }
-    globalThis.fetch = mock(async (_input: unknown, init: unknown) =>
-      (init as RequestInit | undefined)?.method === 'PUT'
-        ? jsonResponse(saved)
-        // Refetches never answer, so only the save response can update the cache.
-        : new Promise<Response>(() => {}),
-    ) as typeof fetch
-    const queryClient = noRetryClient({ defaultOptions: { mutations: { retry: false } } })
-    queryClient.setQueryData(queryKeys.agentSettings(), { model: 'openai:gpt-4.1', thinking_level: null })
-
-    const { result } = renderHook(() => useUpdateAgentSettingsMutation(), { wrapper: queryWrapper(queryClient) })
-    await act(async () => { await result.current.mutateAsync({ model: 'openai:gpt-5', thinking_level: 'high' }) })
-
-    expect(queryClient.getQueryData(queryKeys.agentSettings())).toEqual(saved)
-  })
-})
 
 describe('useRegistryQuery', () => {
   it('keeps the agent registry as app-lifetime metadata', () => {

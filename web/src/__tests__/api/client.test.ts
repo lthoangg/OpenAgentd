@@ -3,7 +3,7 @@ import * as platform from '@/utils/client-platform'
 import {
   cancelQueuedMessage, createWorktree, getAgentSettings, getRegistry,
   listTeam, listWaiting, postAgentChat,
-  resolveApiUrl, resolveSession, setCodingWorkspaceVisibility, stopCommand, updateAgentSettings,
+  resolveApiUrl, resolveSession, setCodingWorkspaceVisibility, stopCommand,
   submitOAuthCallback, updateSessionTitle,
 } from '@/api/client'
 import * as api from '@/api/client'
@@ -358,7 +358,7 @@ describe('team API', () => {
     expect(await stopCommand('session-123', 3)).toBe(false)
   })
 
-  it('reads and saves the default model, and reads the registry', async () => {
+  it('reads the default model and the registry', async () => {
     const calls: { url: string; method?: string; body?: unknown }[] = []
     globalThis.fetch = mock((input: unknown, init?: unknown) => {
       const req = init as RequestInit | undefined
@@ -371,10 +371,8 @@ describe('team API', () => {
 
     expect(await getAgentSettings()).toMatchObject({ model: 'openai:gpt-5' })
     expect(calls[0]).toEqual({ url: '/api/agent/settings', method: undefined, body: undefined })
-    await updateAgentSettings({ thinking_level: 'high' })
-    expect(calls[1]).toEqual({ url: '/api/agent/settings', method: 'PUT', body: '{"thinking_level":"high"}' })
     await getRegistry()
-    expect(calls[2]).toMatchObject({ url: '/api/agents/registry', method: undefined })
+    expect(calls[1]).toMatchObject({ url: '/api/agents/registry', method: undefined })
   })
 
   it('has no client for agent profiles: the server has only the one agent', () => {

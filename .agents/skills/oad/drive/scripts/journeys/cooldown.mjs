@@ -93,7 +93,7 @@ export default async function cooldown({ page, expect, step, phone, api, newSess
     // A phone's Settings button is on the home screen, not in a session.
     if (phone) await open("/")
     await page.getByRole("button", { name: "Settings", exact: true }).click()
-    await settings.getByRole("button", { name: /^Models/ }).first().click()
+    await settings.getByRole("button", { name: /^Model providers/ }).first().click()
     await settings.getByRole("button", { name: /^9Router/ }).click()
     await expect(keyRow(limited)).toContainText(/Rate-limited · resets in \d+s/)
     await expect(keyRow(spare)).toContainText("Ready")

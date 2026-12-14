@@ -1,6 +1,5 @@
 //! Server lifespan and workspace initialisation.
 
-use appv3_agent::loader;
 use appv3_core::settings;
 use appv3_db::DbPool;
 
@@ -18,18 +17,12 @@ pub fn ensure_workspace_initialized() -> anyhow::Result<()> {
         std::fs::write(&pref, appv3_memory::PREFERENCES_TEMPLATE)?;
     }
     appv3_core::runtime_settings::ensure_runtime_settings(&s.runtime_settings_path(), appv3_core::runtime_settings::PROVIDER_MODEL_PLACEHOLDER)?;
-    // An older install's `agents/code.md` gives its model and thinking level
-    // to `settings.yaml` once; the folder's other files are agent profiles.
-    match loader::migrate_legacy_agent_file(&s.agents_dir, &s.runtime_settings_path()) {
-        Ok(true) => tracing::info!("workspace_agent_settings_migrated from={}", s.agents_dir.display()),
+    // The default agent's model lives in `openagentd.md`; an older install's
+    // (`settings.yaml` or `agents/code.md`) moves there once it has none.
+    match appv3_agent::profiles::default::migrate_model(&s.agents_dir, &s.runtime_settings_path()) {
+        Ok(true) => tracing::info!("default_agent_model_migrated path={}", appv3_agent::profiles::default::default_file(&s.agents_dir).display()),
         Ok(false) => {}
-        Err(e) => tracing::warn!("workspace_agent_settings_migration_failed error={}", e),
-    }
-    // The default agent's profile, once: deleting it later is respected.
-    match appv3_agent::profiles::ensure_default_file(&s.agents_dir, &s.runtime_settings_path()) {
-        Ok(true) => tracing::info!("default_agent_profile_created path={}", s.agents_dir.join("openagentd.md").display()),
-        Ok(false) => {}
-        Err(e) => tracing::warn!("default_agent_profile_failed error={}", e),
+        Err(e) => tracing::warn!("default_agent_model_migration_failed error={}", e),
     }
     Ok(())
 }

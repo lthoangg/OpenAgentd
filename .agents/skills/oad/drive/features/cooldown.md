@@ -13,7 +13,7 @@ cooldown ends. The limited row then turns ready again by itself.
   band's Account row opens the accounts as a menu beside the picker (a pick
   or Escape closes only the menu); in the phone sheet they are a group under
   the models.
-- Settings → Models & keys → the provider: the limited row says "Rate-limited ·
+- Settings → Model providers → the provider: the limited row says "Rate-limited ·
   resets in Ns", then "Ready" when the cooldown ends, without a reload.
 - An open provider is rows in the provider list's one frame: its keys split
   by a hairline, then "Models · N available" as its last row. The journey
@@ -28,7 +28,7 @@ cooldown ends. The limited row then turns ready again by itself.
 
 ## How to get to it (user POV)
 
-- Add a second key or account in Settings → Models & keys; the list says "Tried in
+- Add a second key or account in Settings → Model providers; the list says "Tried in
   this order".
 - The model chip in the composer, or `/think`, opens the picker; the
   provider's accounts are under Account (desktop: the band's row).

@@ -77,9 +77,6 @@ pub fn session_response(s: &ChatSession, o: &SessionOverlay) -> Map<String, Valu
     if o.plan_review {
         m.insert("plan_review".into(), Value::Bool(true));
     }
-    // v4 addition: the agent profile the session runs (the default one for
-    // a session from before profiles).
-    m.insert("agent_profile".into(), Value::String(s.agent_profile_name()));
     put(&mut m, "activity", o.activity.map(|a| Value::String(a.into())));
     // v3 addition, omitted without a live goal.
     put(&mut m, "goal_status", o.goal_status.clone().map(Value::String));

@@ -21,7 +21,6 @@ const BUNDLED: &[(&str, &str)] = &[
     ("onboard/SKILL.md", include_str!("../data/builtin_skills/onboard/SKILL.md")),
     ("self-healing/SKILL.md", include_str!("../data/builtin_skills/self-healing/SKILL.md")),
     ("self-healing/references/agent-profiles.md", include_str!("../data/builtin_skills/self-healing/references/agent-profiles.md")),
-    ("self-healing/references/agent-settings.md", include_str!("../data/builtin_skills/self-healing/references/agent-settings.md")),
     ("self-healing/references/commands.md", include_str!("../data/builtin_skills/self-healing/references/commands.md")),
     ("self-healing/references/mcp.md", include_str!("../data/builtin_skills/self-healing/references/mcp.md")),
     ("self-healing/references/plugins.md", include_str!("../data/builtin_skills/self-healing/references/plugins.md")),

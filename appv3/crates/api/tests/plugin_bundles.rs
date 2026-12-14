@@ -445,20 +445,19 @@ async fn a_plugin_adds_agent_profiles_and_the_first_plugin_by_name_wins_a_clash(
     e.fresh().await;
     let plugin = |name: &str| format!(r#"{{"$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json", "name": "{name}"}}"#);
     write(&e.plugins.join("alpha-kit/plugin.json"), &plugin("alpha-kit"));
-    write(&e.plugins.join("alpha-kit/agents/media.md"), "---\ndescription: Makes pictures (alpha).\n---\nAlpha body.\n");
+    write(&e.plugins.join("alpha-kit/agents/media.md"), "---\ndescription: Makes pictures (alpha).\nmodel: p:a\n---\nAlpha body.\n");
     write(&e.plugins.join("zeta-kit/plugin.json"), &plugin("zeta-kit"));
-    write(&e.plugins.join("zeta-kit/agents/media.md"), "---\ndescription: Makes pictures (zeta).\n---\nZeta body.\n");
-    write(&e.plugins.join("zeta-kit/agents/scribe.md"), "---\ndescription: Writes notes.\n---\nScribe body.\n");
+    write(&e.plugins.join("zeta-kit/agents/media.md"), "---\ndescription: Makes pictures (zeta).\nmodel: p:z\n---\nZeta body.\n");
+    write(&e.plugins.join("zeta-kit/agents/scribe.md"), "---\ndescription: Writes notes.\nmodel: p:s\n---\nScribe body.\n");
 
     let (st, list) = e.call("POST", "/api/plugins/reload", None).await;
     assert_eq!(st, StatusCode::OK, "{list}");
     assert_eq!(e.bundle(&list, "alpha-kit")["agents"], json!(["media"]));
     assert_eq!(e.bundle(&list, "zeta-kit")["agents"], json!(["media", "scribe"]));
 
-    let (st, body) = e.call("GET", "/api/agent-profiles", None).await;
-    assert_eq!(st, StatusCode::OK, "{body}");
-    let media = body["profiles"].as_array().unwrap().iter().find(|p| p["name"] == "media").unwrap_or_else(|| panic!("{body}"));
-    assert_eq!((media["source"].as_str(), media["plugin"].as_str()), (Some("plugin"), Some("alpha-kit")), "{media}");
-    assert!(media["warnings"][0].as_str().unwrap().contains("zeta-kit"), "{media}");
-    assert!(body["profiles"].as_array().unwrap().iter().any(|p| p["name"] == "scribe" && p["plugin"] == "zeta-kit"), "{body}");
+    let loaded = appv3_agent::profiles::load_live(None);
+    let media = loaded.find("media").unwrap_or_else(|| panic!("{loaded:?}"));
+    assert_eq!((media.source, media.plugin.as_deref()), (appv3_agent::profiles::Source::Plugin, Some("alpha-kit")), "{media:?}");
+    assert!(media.warnings[0].contains("zeta-kit"), "{media:?}");
+    assert!(loaded.find("scribe").is_some_and(|p| p.plugin.as_deref() == Some("zeta-kit")), "{loaded:?}");
 }

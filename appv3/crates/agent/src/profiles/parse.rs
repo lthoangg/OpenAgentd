@@ -5,8 +5,7 @@ use super::{Env, Profile, Source, MAX_FILE_BYTES};
 use serde_json::{Map, Value};
 use std::path::Path;
 
-/// Header keys read, by the field they set. The first is the canonical one
-/// (the one a save writes).
+/// Header keys read, by the field they set; the first is the canonical one.
 const NAME: &[&str] = &["name"];
 const DESCRIPTION: &[&str] = &["description"];
 const MODEL: &[&str] = &["model"];
@@ -15,10 +14,9 @@ const TOOLS: &[&str] = &["tools"];
 const DISALLOWED: &[&str] = &["disallowed-tools", "disallowed_tools", "disallowedTools"];
 const SKILLS: &[&str] = &["skills"];
 const CONNECTORS: &[&str] = &["connectors", "mcpServers", "mcp-servers", "mcp_servers"];
-const USER_INVOCABLE: &[&str] = &["user-invocable", "user_invocable", "userInvocable"];
 const DISABLE_MODEL: &[&str] = &["disable-model-invocation", "disable_model_invocation", "disableModelInvocation"];
 
-const KNOWN_KEYS: [&[&str]; 10] = [NAME, DESCRIPTION, MODEL, THINKING, TOOLS, DISALLOWED, SKILLS, CONNECTORS, USER_INVOCABLE, DISABLE_MODEL];
+const KNOWN_KEYS: [&[&str]; 9] = [NAME, DESCRIPTION, MODEL, THINKING, TOOLS, DISALLOWED, SKILLS, CONNECTORS, DISABLE_MODEL];
 
 /// Thinking levels a provider takes; another value is dropped.
 pub(super) const THINKING_LEVELS: [&str; 7] = ["none", "minimal", "low", "medium", "high", "xhigh", "max"];
@@ -143,14 +141,15 @@ pub(super) fn parse_text(text: &str, stem: &str, path: &Path, source: Source, pl
     }
     let description = pick(&meta, DESCRIPTION).and_then(scalar).filter(|d| !d.is_empty()).ok_or("no description: it says what the agent is for")?;
 
-    let model = pick(&meta, MODEL).and_then(scalar).filter(|m| !m.is_empty() && !m.eq_ignore_ascii_case("inherit"));
-    let model = match model {
-        Some(m) if !(env.known_model)(&m) => {
-            warnings.push(format!("model: `{m}` is not a model here; your default model is used"));
-            None
-        }
-        other => other,
-    };
+    // Whether the provider is there is checked when a session runs: a
+    // plugin's provider registers after the files are first read.
+    let model = pick(&meta, MODEL)
+        .and_then(scalar)
+        .filter(|m| !m.is_empty() && !m.eq_ignore_ascii_case("inherit"))
+        .ok_or("no model: every agent names its own, as `model: <provider>:<model>`")?;
+    if !model.split_once(':').is_some_and(|(p, n)| !p.trim().is_empty() && !n.trim().is_empty()) {
+        return Err(format!("model `{model}` is not `<provider>:<model>`"));
+    }
     let thinking_level = pick(&meta, THINKING).and_then(scalar).map(|t| t.to_ascii_lowercase()).filter(|t| !t.is_empty());
     let thinking_level = match thinking_level {
         Some(t) if !THINKING_LEVELS.contains(&t.as_str()) => {
@@ -193,7 +192,6 @@ pub(super) fn parse_text(text: &str, stem: &str, path: &Path, source: Source, pl
         disallowed_tools,
         skills,
         connectors,
-        user_invocable: flag(pick(&meta, USER_INVOCABLE), true),
         model_invocable: !flag(pick(&meta, DISABLE_MODEL), false),
         instructions: body.trim().to_string(),
         overrides: None,

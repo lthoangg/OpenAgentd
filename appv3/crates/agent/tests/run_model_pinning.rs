@@ -1,8 +1,9 @@
-//! A run keeps the agent config it started with. Changing the agent's
-//! default model in Settings while a session runs must not switch the
-//! turns that continue that run (a subagent report, a queued steer, an
-//! answered question); the next message the user sends picks it up. Its own
-//! binary: the env and settings are process-global.
+//! A session keeps the model it started with. Changing the default agent's
+//! model (`openagentd.md`) while a session runs must not switch the turns
+//! that continue its run (a subagent report, a queued steer, an answered
+//! question) nor its next message, so its prompt cache holds; only a new
+//! session takes the new default. The env and settings are process-global, so each
+//! test is its own process.
 
 use appv3_agent::loader::{self, ProviderFactory};
 use appv3_agent::session::{AgentSession, UserMessage};
@@ -27,10 +28,11 @@ fn setup_env(root: &Path) {
     appv3_core::settings::install(appv3_core::settings::Settings::from_env());
 }
 
-/// Write the agent file with `model`, stamped `age_secs` in the past so a
-/// rewrite always reads as a change.
+/// Write the default agent's profile with `model`, stamped `age_secs` in the
+/// past so a rewrite always reads as a change.
 fn write_agent(path: &Path, model: &str, age_secs: u64) {
-    std::fs::write(path, format!("agent:\n  model: {model}\n")).unwrap();
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(path, format!("---\nname: openagentd\ndescription: The default agent.\nmodel: {model}\n---\n")).unwrap();
     let f = std::fs::File::options().write(true).open(path).unwrap();
     f.set_modified(SystemTime::now() - Duration::from_secs(age_secs)).unwrap();
 }
@@ -56,7 +58,7 @@ async fn changing_the_default_model_mid_run_keeps_the_run_on_its_model() {
     let pool = appv3_db::create_pool(root.path().join("oad.db")).await.unwrap();
     let ws = root.path().join("project");
     std::fs::create_dir_all(&ws).unwrap();
-    let agent_md = root.path().join("tester-settings.yaml");
+    let agent_md = appv3_agent::profiles::default::default_file(&appv3_core::settings().agents_dir);
     write_agent(&agent_md, "mock:a", 60);
 
     let provider: Arc<dyn LlmProvider> = Arc::new(MockProvider::new(vec![]));
@@ -85,8 +87,8 @@ async fn changing_the_default_model_mid_run_keeps_the_run_on_its_model() {
     wait_turn(&session, &sid).await;
     assert_eq!(last_model(&pool, &sid).await.as_deref(), Some("mock:a"), "a resumed turn switched the run's model");
 
-    // The next message from the user starts a new run on the new default.
+    // The user's next message stays on it too: the session keeps its model.
     session.handle_user_message(msg("next")).await.unwrap();
     wait_turn(&session, &sid).await;
-    assert_eq!(last_model(&pool, &sid).await.as_deref(), Some("mock:b"));
+    assert_eq!(last_model(&pool, &sid).await.as_deref(), Some("mock:a"), "a session switched models after it started");
 }

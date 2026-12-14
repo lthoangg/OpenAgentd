@@ -153,8 +153,6 @@ async fn agent_chat(State(st): State<AppState>, req: Request) -> ApiResult<Respo
     let thinking_raw = form.opt("thinking_level");
     // v3 addition: the account a new session's draft was pinned to.
     let credential_raw = form.opt("credential_id").map(|c| c.trim().to_string()).filter(|c| !c.is_empty());
-    // v4 addition: the agent profile a new session starts as.
-    let profile_raw = form.opt("agent_profile").map(|p| p.trim().to_string()).filter(|p| !p.is_empty());
     let mentions: Option<Vec<String>> = match form.opt("mentions") {
         None => None,
         Some(raw) => match serde_json::from_str::<Value>(&raw) {
@@ -213,34 +211,6 @@ async fn agent_chat(State(st): State<AppState>, req: Request) -> ApiResult<Respo
     if resolved.existed_id.is_none() {
         if let Some(w) = ws.as_deref() {
             register_session_workspace(&st.pool, w).await?;
-        }
-    }
-    // A new session that starts as an agent profile keeps a copy of it from
-    // the start. The profile's model is the session's, unless this message
-    // names one. Starting the agent can already have made the row, so the
-    // copy goes onto it then.
-    if let (Some(name), None) = (profile_raw.as_deref(), resolved.existed_id.as_ref()) {
-        let copy = appv3_agent::profiles::start_copy(ws.as_deref(), name, appv3_agent::profiles::StartedBy::User).await.map_err(ApiError::unprocessable)?;
-        let (own_model, own_thinking) = if model.is_some() { (None, None) } else { (copy.model.clone(), copy.thinking_level.clone()) };
-        let json = serde_json::to_string(&copy).map_err(ApiError::internal)?;
-        if db::get_session(&st.pool, &sid).await?.is_none() {
-            let id = db::codec::parse_uuid(&sid).ok_or_else(|| ApiError::unprocessable("Invalid session id."))?;
-            let new = db::NewSession {
-                id: Some(id),
-                agent_name: Some(agent.name()),
-                workspace: ws.clone().unwrap_or_default(),
-                model: model.clone().or(own_model).or_else(|| agent.agent().model_id.clone()),
-                thinking_level: thinking_level.clone().or(own_thinking),
-                agent_profile: Some(json),
-                ..Default::default()
-            };
-            db::create_session(&st.pool, new).await?;
-        } else {
-            db::set_session_agent_profile_if_unset(&st.pool, &sid, &json).await?;
-            if own_model.is_some() || own_thinking.is_some() {
-                let update = db::SessionUpdate { model: own_model.map(Some), thinking_level: thinking_level.clone().or(own_thinking).map(Some), ..Default::default() };
-                db::update_session(&st.pool, &sid, update).await?;
-            }
         }
     }
     // Pinned before the message is dispatched, so the first turn already

@@ -77,7 +77,6 @@ export const INITIAL_STATE = {
   liveAgentNames: null,
   sidebarOpen: false,
   sessionId: null,
-  sessionAgentProfile: null,
   runSettingsState: SETTINGS_CONFIRMED,
   sessionRun: runOf(false),
   isContinuing: false,

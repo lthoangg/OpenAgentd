@@ -186,7 +186,7 @@ export function ExtensionsSettingsPage({
   )
 
   if (kind === 'connectors') {
-    // As on Models & keys: what you added, then what you can add. With none
+    // As on Model providers: what you added, then what you can add. With none
     // added the ready-made list is the page, so there is no empty card.
     return (
       <SettingsPage title={page.title} description={page.description} error={query.error ?? null}>

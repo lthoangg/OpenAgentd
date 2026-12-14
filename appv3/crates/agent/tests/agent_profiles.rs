@@ -17,7 +17,8 @@ use std::sync::Arc;
 fn profile_file(project: &Path, name: &str, header: &str, body: &str) {
     let dir = project.join(".agents/agents");
     std::fs::create_dir_all(&dir).unwrap();
-    std::fs::write(dir.join(format!("{name}.md")), format!("---\nname: {name}\n{header}\n---\n{body}\n")).unwrap();
+    let model = if header.contains("model:") { String::new() } else { "\nmodel: mock:profile".to_string() };
+    std::fs::write(dir.join(format!("{name}.md")), format!("---\nname: {name}\n{header}{model}\n---\n{body}\n")).unwrap();
 }
 
 fn system(call: &MockCall) -> String {
@@ -111,7 +112,7 @@ async fn an_edit_of_a_profile_reaches_new_sessions_only() {
     profile_file(&project, "media", "description: Edits video.", "Version one.");
     std::fs::create_dir_all(&project).unwrap();
     let ws = appv3_agent::manager::validate_workspace(&project.display().to_string(), true).unwrap();
-    let copy = profiles::start_copy(Some(&ws), "media", StartedBy::User).await.unwrap();
+    let copy = profiles::start_copy(Some(&ws), "media", StartedBy::App).await.unwrap();
     let lead_mock = Arc::new(MockProvider::new(vec![MockProvider::text("One."), MockProvider::text("Two.")]));
     let row = appv3_db::NewSession { agent_profile: Some(serde_json::to_string(&copy).unwrap()), ..Default::default() };
     let lead = start_lead_in(root, project.clone(), CopyRouter::factory(lead_mock.clone(), lead_mock.clone()), row).await;
@@ -123,13 +124,13 @@ async fn an_edit_of_a_profile_reaches_new_sessions_only() {
     let calls = lead_mock.calls.lock().unwrap().clone();
     assert!(system(&calls[0]).contains("Version one."), "{}", system(&calls[0]));
     assert_eq!(system(&calls[0]), system(&calls[1]), "a running session keeps the profile it started with");
-    let later = profiles::start_copy(Some(&ws), "media", StartedBy::User).await.unwrap();
+    let later = profiles::start_copy(Some(&ws), "media", StartedBy::App).await.unwrap();
     assert_eq!(later.body, "Version two.", "a session started after the edit reads it");
     std::fs::remove_file(project.join(".agents/agents/media.md")).unwrap();
     lead_mock.turns.lock().unwrap().push_back(MockProvider::text("Three."));
     lead.say("third").await;
     assert_eq!(system(&lead_mock.calls.lock().unwrap()[2]), system(&calls[0]), "deleting the file changes nothing for it either");
-    assert!(profiles::start_copy(Some(&ws), "media", StartedBy::User).await.is_err());
+    assert!(profiles::start_copy(Some(&ws), "media", StartedBy::App).await.is_err());
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -138,14 +139,16 @@ async fn a_session_from_before_profiles_takes_the_default_on_its_first_turn_and_
     let root = tmp.path();
     common::setup_roots_on(root, "mock:lead");
     let agents = root.join("config/agents");
-    profiles::ensure_default_file(&agents, &root.join("config/settings.yaml")).unwrap();
+    // The file a first model choice writes, coding guidance included.
+    std::fs::remove_file(agents.join("openagentd.md")).unwrap();
+    profiles::default::set_model_if_unset(&agents, "mock:lead", None).unwrap();
     let lead_mock = Arc::new(MockProvider::new(vec![MockProvider::text("One."), MockProvider::text("Two.")]));
     let lead = start_lead_in(root, root.join("project"), CopyRouter::factory(lead_mock.clone(), lead_mock.clone()), Default::default()).await;
     let row = appv3_db::get_session(&lead.pool, &lead.sid).await.unwrap().unwrap();
     assert_eq!((row.agent_profile.as_deref(), row.agent_profile_name().as_str()), (None, "openagentd"), "an old row reads as the default");
 
     lead.say("first").await;
-    std::fs::write(agents.join("openagentd.md"), "---\nname: openagentd\ndescription: Edited.\n---\nBe terse.\n").unwrap();
+    std::fs::write(agents.join("openagentd.md"), "---\nname: openagentd\ndescription: Edited.\nmodel: mock:lead\n---\nBe terse.\n").unwrap();
     lead.say("second").await;
 
     let calls = lead_mock.calls.lock().unwrap().clone();
@@ -154,8 +157,7 @@ async fn a_session_from_before_profiles_takes_the_default_on_its_first_turn_and_
     let stored: ProfileCopy = serde_json::from_str(appv3_db::get_session(&lead.pool, &lead.sid).await.unwrap().unwrap().agent_profile.as_deref().unwrap()).unwrap();
     assert_eq!(stored.name, "openagentd");
     std::fs::remove_file(agents.join("openagentd.md")).unwrap();
-    let empty = profiles::start_copy(None, "openagentd", StartedBy::User).await.unwrap();
-    assert_eq!(empty, ProfileCopy::virtual_default(), "with the file gone the default agent has no instructions of its own");
+    assert!(profiles::start_copy(None, "openagentd", StartedBy::App).await.is_err(), "with the file gone the app is not set up");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -170,7 +172,7 @@ async fn a_profile_loads_its_skills_in_full_after_its_instructions() {
     profile_file(&project, "media", "description: Edits video.\nskills: [media-generation, not-installed]", "Be quick.");
     let ws = appv3_agent::manager::validate_workspace(&project.display().to_string(), true).unwrap();
 
-    let copy = profiles::start_copy(Some(&ws), "media", StartedBy::User).await.unwrap();
+    let copy = profiles::start_copy(Some(&ws), "media", StartedBy::App).await.unwrap();
 
     assert!(copy.body.starts_with("Be quick.\n\nThese skills are loaded for you"), "{}", copy.body);
     assert!(copy.body.contains("<skill name=\"media-generation\">") && copy.body.contains("Render with ffmpeg at 30 fps."), "{}", copy.body);

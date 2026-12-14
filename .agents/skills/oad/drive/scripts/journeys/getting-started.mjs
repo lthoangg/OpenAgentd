@@ -7,12 +7,12 @@
 // brings the question and the card back; on either width Settings → About →
 // Show again does too, with the current choice marked.
 // Feature notes: ../../features/getting-started.md
-export default async function gettingStarted({ page, expect, step, newSessionInDemo, api, phone, run }) {
+export default async function gettingStarted({ page, expect, step, newSessionInDemo, api, phone, run, setDefaultModel }) {
   const card = page.getByRole("region", { name: "You're set" })
   const question = page.getByRole("region", { name: "How will you use OpenAgentd?" })
 
   await step("with no default model the new session offers to connect one", async () => {
-    await api("PUT", "/agent/settings", { model: null, thinking_level: null })
+    setDefaultModel(null)
     await newSessionInDemo()
     await expect(page.getByRole("button", { name: /^Use / }).first()).toBeVisible()
   })
@@ -115,7 +115,7 @@ export default async function gettingStarted({ page, expect, step, newSessionInD
 
   try {
     await step("Other work starts the user on Ask first, and the tips follow", async () => {
-      await api("PUT", "/agent/settings", { model: null, thinking_level: null })
+      setDefaultModel(null)
       await newSessionInDemo()
       await page.getByRole("button", { name: /^Use / }).first().click()
       await question.getByRole("button", { name: /^Other work/ }).click()
@@ -150,6 +150,6 @@ export default async function gettingStarted({ page, expect, step, newSessionInD
   } finally {
     // For the journeys after this one: the stub model, and Developer.
     await api("PUT", "/settings/permissions", { preset: "developer" }).catch(() => {})
-    await api("PUT", "/agent/settings", { model: "local:stub", thinking_level: null }).catch(() => {})
+    setDefaultModel("local:stub")
   }
 }

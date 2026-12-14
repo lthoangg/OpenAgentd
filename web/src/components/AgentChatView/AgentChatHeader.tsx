@@ -9,7 +9,6 @@ import { BottomSheet } from '@/components/ui/bottom-sheet'
 
 import { IconButton } from '@/components/ui/icon-button'
 import { PhoneNavBar } from '@/components/phone/PhoneNavBar'
-import { AgentProfileTag } from './AgentProfileTag'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -60,7 +59,6 @@ interface AgentChatHeaderProps {
   checkoutName?: string | null
   sessionTitle: string | null
   /** The agent profile the session runs as, when it is not the default one: shown small and muted beside the title. */
-  agentProfile?: string | null
   /** The session is on its way and its title not known yet: a placeholder holds its place. */
   titlePending?: boolean
   onSidebarToggle: () => void
@@ -278,7 +276,6 @@ export const AgentChatHeader = memo(function AgentChatHeader({
   workspaceTitle = null,
   checkoutName = null,
   sessionTitle,
-  agentProfile = null,
   titlePending = false,
   onSidebarToggle,
   onBack,
@@ -373,7 +370,6 @@ export const AgentChatHeader = memo(function AgentChatHeader({
                 isChat={isChatWorkspace}
                 sessionId={sessionId}
                 sessionTitle={sessionTitle}
-                agentProfile={agentProfile}
                 parentSessionId={parentSessionId}
                 onOpenParent={onOpenParent}
                 sentFrom={sentFrom}
@@ -417,7 +413,6 @@ export const AgentChatHeader = memo(function AgentChatHeader({
         workspaceName={workspaceName}
         sessionId={sessionId}
         sessionTitle={sessionTitle}
-        agentProfile={agentProfile}
         titlePending={titlePending}
         actions={reviewAction}
       />
@@ -456,7 +451,6 @@ export const AgentChatHeader = memo(function AgentChatHeader({
                     <span className="truncate text-sm font-semibold text-(--color-text)">
                       {sessionTitle ? <AnimatedTitle text={sessionTitle} sessionId={sessionId} /> : sessionId ? 'Untitled session' : 'New session'}
                     </span>
-                    {agentProfile && <AgentProfileTag name={agentProfile} />}
                   </span>
                   <span className="truncate text-meta text-(--color-text-muted)">{workspaceName}</span>
                 </>
@@ -487,13 +481,12 @@ function TitlePlaceholder() {
  * opens the session's info, with its branch), then its actions as direct
  * buttons.
  */
-function PhoneChatNavBar({ onBack, workspace, workspaceName, sessionId, sessionTitle, agentProfile = null, titlePending = false, actions }: {
+function PhoneChatNavBar({ onBack, workspace, workspaceName, sessionId, sessionTitle, titlePending = false, actions }: {
   onBack: () => void
   workspace: string | null
   workspaceName: string
   sessionId: string | null | undefined
   sessionTitle: string | null
-  agentProfile?: string | null
   titlePending?: boolean
   actions: ReactNode
 }) {
@@ -535,7 +528,6 @@ function PhoneChatNavBar({ onBack, workspace, workspaceName, sessionId, sessionT
           >
             {titleText}
           </Button>
-          {agentProfile && <AgentProfileTag name={agentProfile} />}
           </span>
         ) : titleText}
         // A draft names its workspace on the chip below; the bar says it once there.

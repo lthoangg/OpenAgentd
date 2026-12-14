@@ -1,8 +1,9 @@
-use super::store::{delete_in, save_in};
+use super::default::{migrate_model, set_model_if_unset, settings_of};
 use super::*;
+use appv3_core::runtime_settings::AgentSettings;
 
 fn env() -> Env {
-    Env { tools: vec!["read", "shell", "patch", "web_fetch", "web_search", "team", "skill"], known_model: |m| m.starts_with("p:") }
+    Env { tools: vec!["read", "shell", "patch", "web_fetch", "web_search", "team", "skill"] }
 }
 
 fn write(dir: &Path, file: &str, text: &str) -> PathBuf {
@@ -13,7 +14,7 @@ fn write(dir: &Path, file: &str, text: &str) -> PathBuf {
 }
 
 fn profile(name: &str, description: &str) -> String {
-    format!("---\nname: {name}\ndescription: {description}\n---\nBody of {name}.\n")
+    format!("---\nname: {name}\ndescription: {description}\nmodel: p:big\n---\nBody of {name}.\n")
 }
 
 fn plugin(name: &str, files: Vec<PathBuf>) -> Arc<PluginAgents> {
@@ -95,9 +96,9 @@ fn the_default_profile_is_listed_first() {
 
 #[test]
 fn a_file_without_a_name_takes_its_file_name_and_needs_a_description() {
-    let p = one("---\ndescription: Edits video.\n---\nBody.\n").unwrap();
+    let p = one("---\ndescription: Edits video.\nmodel: p:big\n---\nBody.\n").unwrap();
     assert_eq!((p.name.as_str(), p.instructions.as_str()), ("media", "Body."));
-    assert!(one("---\nname: media\n---\nBody.\n").unwrap_err().contains("no description"));
+    assert!(one("---\nname: media\nmodel: p:big\n---\nBody.\n").unwrap_err().contains("no description"));
     assert!(one("Just text, no header.\n").unwrap_err().contains("no header"));
     assert!(one("---\n- a\n- b\n---\nBody.\n").unwrap_err().contains("not a list of fields"));
     assert!(one("---\nname: Media Editor\ndescription: x\n---\n").unwrap_err().contains("lowercase letters, digits and -"));
@@ -107,59 +108,68 @@ fn a_file_without_a_name_takes_its_file_name_and_needs_a_description() {
 #[test]
 fn other_apps_field_names_are_read() {
     let p = one(
-        "---\nname: media\ndescription: Edits video.\nmodel: p:big\neffort: HIGH\ndisallowedTools: Bash, WebFetch\nmcp-servers: [figma, linear]\nuserInvocable: false\ndisableModelInvocation: true\nskills: media-generation, deploy\n---\nBody.\n",
+        "---\nname: media\ndescription: Edits video.\nmodel: p:big\neffort: HIGH\ndisallowedTools: Bash, WebFetch\nmcp-servers: [figma, linear]\ndisableModelInvocation: true\nskills: media-generation, deploy\n---\nBody.\n",
     )
     .unwrap();
-    assert_eq!((p.model.as_deref(), p.thinking_level.as_deref()), (Some("p:big"), Some("high")));
+    assert_eq!((p.model.as_str(), p.thinking_level.as_deref()), ("p:big", Some("high")));
     assert_eq!(p.disallowed_tools, ["shell", "web_fetch"]);
     assert_eq!(p.connectors, Some(vec!["figma".into(), "linear".into()]));
-    assert_eq!((p.user_invocable, p.model_invocable), (false, false));
+    assert!(!p.model_invocable);
     assert_eq!(p.skills, ["media-generation", "deploy"]);
     assert!(p.warnings.is_empty(), "{:?}", p.warnings);
 
-    let q = one("---\nname: media\ndescription: d\nreasoning-effort: low\nmcpServers: figma\n---\n").unwrap();
+    let q = one("---\nname: media\ndescription: d\nmodel: p:big\nreasoning-effort: low\nmcpServers: figma\n---\n").unwrap();
     assert_eq!((q.thinking_level.as_deref(), q.connectors), (Some("low"), Some(vec!["figma".into()])));
-    let flags = one("---\nname: media\ndescription: d\n---\n").unwrap();
-    assert_eq!((flags.user_invocable, flags.model_invocable, flags.tools, flags.connectors), (true, true, None, None));
+    let flags = one("---\nname: media\ndescription: d\nmodel: p:big\n---\n").unwrap();
+    assert_eq!((flags.model_invocable, flags.tools, flags.connectors), (true, None, None));
 }
 
 #[test]
 fn common_tool_names_map_to_ours_and_unknown_ones_warn() {
-    let p = one("---\nname: media\ndescription: d\ntools: Read, Write, Edit, Bash, WebFetch, WebSearch, Task, mcp__figma__get\n---\n").unwrap();
+    let p = one("---\nname: media\ndescription: d\nmodel: p:big\ntools: Read, Write, Edit, Bash, WebFetch, WebSearch, Task, mcp__figma__get\n---\n").unwrap();
     assert_eq!(p.tools, Some(["read", "patch", "shell", "web_fetch", "web_search"].map(String::from).to_vec()));
     assert_eq!(p.warnings, ["tools: `Task` is not a tool here; ignored", "tools: `mcp__figma__get` is not a tool here; ignored"]);
 
-    let limited = one("---\nname: media\ndescription: d\ntools: [Bash(git status)]\n---\n").unwrap();
+    let limited = one("---\nname: media\ndescription: d\nmodel: p:big\ntools: [Bash(git status)]\n---\n").unwrap();
     assert_eq!(limited.tools, Some(vec!["shell".into()]));
     assert!(limited.warnings[0].contains("the limit in `Bash(git status)` is ignored"), "{:?}", limited.warnings);
 
-    let none_left = one("---\nname: media\ndescription: d\ntools: [Task, NotebookEdit]\n---\n").unwrap_err();
+    let none_left = one("---\nname: media\ndescription: d\nmodel: p:big\ntools: [Task, NotebookEdit]\n---\n").unwrap_err();
     assert_eq!(none_left, "none of its tools exist here");
 }
 
 #[test]
-fn an_unknown_model_falls_back_to_the_default_with_a_warning() {
-    let p = one("---\nname: media\ndescription: d\nmodel: sonnet\nthinking_level: extreme\n---\n").unwrap();
-    assert_eq!((p.model, p.thinking_level), (None, None));
-    assert_eq!(p.warnings, ["model: `sonnet` is not a model here; your default model is used", "thinking_level: `extreme` is not a level here; ignored"]);
-    let inherit = one("---\nname: media\ndescription: d\nmodel: inherit\n---\n").unwrap();
-    assert_eq!((inherit.model, inherit.warnings.len()), (None, 0));
+fn a_profile_without_its_own_model_is_skipped_with_its_reason() {
+    for header in ["", "model: inherit\n", "model: ''\n"] {
+        let e = one(&format!("---\nname: media\ndescription: d\n{header}---\n")).unwrap_err();
+        assert!(e.starts_with("no model"), "{header:?}: {e}");
+    }
+    assert_eq!(one("---\nname: media\ndescription: d\nmodel: sonnet\n---\n").unwrap_err(), "model `sonnet` is not `<provider>:<model>`");
+    let p = one("---\nname: media\ndescription: d\nmodel: someprovider:big\nthinking_level: extreme\n---\n").unwrap();
+    assert_eq!((p.model.as_str(), p.thinking_level), ("someprovider:big", None), "a provider is checked when the session runs");
+    assert_eq!(p.warnings, ["thinking_level: `extreme` is not a level here; ignored"]);
+}
+
+#[test]
+fn user_invocable_is_ignored_like_other_fields_this_app_does_not_take() {
+    let p = one("---\nname: media\ndescription: d\nmodel: p:big\nuser-invocable: false\n---\n").unwrap();
+    assert_eq!(p.warnings, ["user-invocable: not supported here; ignored"]);
 }
 
 #[test]
 fn a_connector_defined_inside_the_file_is_ignored_and_a_named_one_works() {
-    let mixed = one("---\nname: media\ndescription: d\nmcpServers:\n  - figma\n  - local:\n      command: ./run.sh\n---\n").unwrap();
+    let mixed = one("---\nname: media\ndescription: d\nmodel: p:big\nmcpServers:\n  - figma\n  - local:\n      command: ./run.sh\n---\n").unwrap();
     assert_eq!(mixed.connectors, Some(vec!["figma".into()]));
     assert_eq!(mixed.warnings.len(), 1);
     assert!(mixed.warnings[0].starts_with("connectors: `local` is defined inside this file"), "{:?}", mixed.warnings);
 
-    let only_inline = one("---\nname: media\ndescription: d\nmcpServers:\n  local:\n    command: ./run.sh\n---\n").unwrap();
+    let only_inline = one("---\nname: media\ndescription: d\nmodel: p:big\nmcpServers:\n  local:\n    command: ./run.sh\n---\n").unwrap();
     assert_eq!(only_inline.connectors, Some(vec![]), "the file asked for its own servers, so it gets none of the others");
 }
 
 #[test]
 fn fields_this_app_does_not_take_are_ignored_with_a_warning() {
-    let p = one("---\nname: media\ndescription: d\ncolor: blue\nhooks:\n  PreToolUse: []\npermissionMode: plan\n---\n").unwrap();
+    let p = one("---\nname: media\ndescription: d\nmodel: p:big\ncolor: blue\nhooks:\n  PreToolUse: []\npermissionMode: plan\n---\n").unwrap();
     assert_eq!(p.warnings, ["color: not supported here; ignored", "hooks: not supported here; ignored", "permissionMode: not supported here; ignored"]);
 }
 
@@ -167,119 +177,11 @@ fn fields_this_app_does_not_take_are_ignored_with_a_warning() {
 fn a_skipped_file_is_listed_with_its_reason() {
     let d = tempfile::tempdir().unwrap();
     write(d.path(), "good.md", &profile("good", "Fine."));
-    write(d.path(), "bad.md", "---\nname: bad\n---\nNo description.\n");
+    write(d.path(), "bad.md", "---\nname: bad\nmodel: p:big\n---\nNo description.\n");
     let loaded = load_from(None, d.path(), &[]);
     assert_eq!(loaded.profiles.len(), 1);
     assert_eq!(loaded.skipped.len(), 1);
     assert!(loaded.skipped[0].path.ends_with("bad.md") && loaded.skipped[0].reason.contains("no description"), "{:?}", loaded.skipped);
-}
-
-fn input(name: &str) -> ProfileInput {
-    ProfileInput { name: name.into(), description: "Edits video and makes thumbnails.".into(), ..Default::default() }
-}
-
-#[test]
-fn a_save_writes_the_canonical_keys_and_reads_back_the_same() {
-    let d = tempfile::tempdir().unwrap();
-    let full = ProfileInput {
-        model: Some("p:big".into()),
-        thinking_level: Some("high".into()),
-        tools: Some(vec!["read".into(), "shell".into()]),
-        disallowed_tools: Some(vec!["team".into()]),
-        skills: Some(vec!["media-generation".into()]),
-        connectors: Some(vec!["figma".into()]),
-        user_invocable: Some(false),
-        model_invocable: Some(true),
-        instructions: Some("  Cut it short.\n".into()),
-        ..input("media")
-    };
-
-    let saved = save_in(d.path(), None, Source::Global, None, &full, &env()).unwrap();
-
-    let file = std::fs::read_to_string(d.path().join("media.md")).unwrap();
-    assert_eq!(
-        file,
-        "---\nname: media\ndescription: Edits video and makes thumbnails.\nmodel: p:big\nthinking_level: high\ntools: [read, shell]\ndisallowed-tools: [team]\nskills: [media-generation]\nconnectors: [figma]\nuser-invocable: false\n---\nCut it short.\n"
-    );
-    assert!(saved.warnings.is_empty(), "{:?}", saved.warnings);
-    assert_eq!((saved.user_invocable, saved.model_invocable, saved.instructions.as_str()), (false, true, "Cut it short."));
-    assert_eq!(ProfileCopy::from(&saved).connectors, Some(vec!["figma".into()]));
-}
-
-#[test]
-fn text_that_is_not_plain_is_quoted_so_it_reads_back() {
-    let d = tempfile::tempdir().unwrap();
-    let tricky = ProfileInput { description: "Use it: for #1 media \"tasks\", yes".into(), ..input("media") };
-    let saved = save_in(d.path(), None, Source::Global, None, &tricky, &env()).unwrap();
-    assert_eq!(saved.description, "Use it: for #1 media \"tasks\", yes");
-    let off = ProfileInput { description: "yes".into(), connectors: Some(vec![]), ..input("media") };
-    let again = save_in(d.path(), None, Source::Global, Some("media"), &off, &env()).unwrap();
-    assert_eq!((again.description.as_str(), again.connectors), ("yes", Some(vec![])));
-}
-
-#[test]
-fn renaming_moves_the_file_and_a_taken_name_is_refused() {
-    let d = tempfile::tempdir().unwrap();
-    save_in(d.path(), None, Source::Global, None, &input("media"), &env()).unwrap();
-    save_in(d.path(), None, Source::Global, None, &input("writer"), &env()).unwrap();
-    assert!(save_in(d.path(), None, Source::Global, None, &input("media"), &env()).unwrap_err().contains("already exists"));
-    assert!(save_in(d.path(), None, Source::Global, Some("writer"), &input("media"), &env()).unwrap_err().contains("already exists"));
-
-    let renamed = save_in(d.path(), None, Source::Global, Some("media"), &input("video"), &env()).unwrap();
-
-    assert!(renamed.path.ends_with("video.md") && !d.path().join("media.md").exists());
-    assert!(save_in(d.path(), None, Source::Global, Some("gone"), &input("other"), &env()).unwrap_err().contains("no profile `gone`"));
-}
-
-#[test]
-fn a_save_checks_the_name_the_description_and_the_tools() {
-    let d = tempfile::tempdir().unwrap();
-    let bad = |i: ProfileInput| save_in(d.path(), None, Source::Global, None, &i, &env()).unwrap_err();
-    assert!(bad(input("Media")).contains("lowercase"));
-    assert!(bad(input("a/b")).contains("lowercase"));
-    assert!(bad(ProfileInput { description: "  ".into(), ..input("media") }).contains("description is required"));
-    assert!(bad(ProfileInput { tools: Some(vec!["Task".into()]), ..input("media") }).contains("`Task` is not a tool"));
-    assert!(bad(ProfileInput { thinking_level: Some("extreme".into()), ..input("media") }).contains("not a thinking level"));
-    assert_eq!(std::fs::read_dir(d.path()).unwrap().count(), 0, "nothing is written");
-}
-
-#[cfg(unix)]
-#[test]
-fn a_project_folder_that_leads_outside_the_project_is_refused() {
-    let d = tempfile::tempdir().unwrap();
-    let (project, outside) = (d.path().join("project"), d.path().join("outside"));
-    std::fs::create_dir_all(project.join(".agents")).unwrap();
-    std::fs::create_dir_all(&outside).unwrap();
-    std::os::unix::fs::symlink(&outside, project.join(".agents/agents")).unwrap();
-
-    let err = save_in(&project.join(".agents/agents"), Some(&project), Source::Project, None, &input("media"), &env()).unwrap_err();
-
-    assert!(err.contains("outside the project"), "{err}");
-    assert_eq!(std::fs::read_dir(&outside).unwrap().count(), 0);
-}
-
-#[cfg(unix)]
-#[test]
-fn a_profile_file_that_is_a_link_is_not_written_through() {
-    let d = tempfile::tempdir().unwrap();
-    let elsewhere = write(&d.path().join("elsewhere"), "shared.md", &profile("media", "Shared."));
-    let dir = d.path().join("agents");
-    std::fs::create_dir_all(&dir).unwrap();
-    std::os::unix::fs::symlink(&elsewhere, dir.join("media.md")).unwrap();
-
-    let err = save_in(&dir, None, Source::Global, Some("media"), &input("media"), &env()).unwrap_err();
-
-    assert!(err.contains("is a link"), "{err}");
-    assert!(std::fs::read_to_string(&elsewhere).unwrap().contains("Shared."));
-}
-
-#[test]
-fn delete_removes_the_file_of_that_name() {
-    let d = tempfile::tempdir().unwrap();
-    save_in(d.path(), None, Source::Global, None, &input("media"), &env()).unwrap();
-    delete_in(d.path(), None, "media", &env()).unwrap();
-    assert!(!d.path().join("media.md").exists());
-    assert!(delete_in(d.path(), None, "media", &env()).unwrap_err().contains("no profile `media`"));
 }
 
 #[test]
@@ -290,33 +192,85 @@ fn a_session_copy_limits_tools_by_allow_and_deny_lists() {
     assert!(listed.allows_tool("read") && !listed.allows_tool("shell") && !listed.allows_tool("patch"));
 }
 
-#[test]
-fn the_default_profile_file_is_written_once_and_a_deleted_one_stays_deleted() {
-    let d = tempfile::tempdir().unwrap();
-    let (agents, settings) = (d.path().join("agents"), d.path().join("settings.yaml"));
-    std::fs::write(&settings, "goals:\n  max_turns: 20\n").unwrap();
-
-    assert!(ensure_default_file(&agents, &settings).unwrap());
-    let file = agents.join("openagentd.md");
-    assert_eq!(std::fs::read_to_string(&file).unwrap(), DEFAULT_PROFILE);
-    let loaded = load_from(None, &agents, &[]);
-    let p = loaded.find(DEFAULT_NAME).expect("the shipped file is a profile");
-    assert!(p.is_default && p.warnings.is_empty() && p.instructions.contains("nearest one wins"), "{p:?}");
-    assert_eq!(appv3_core::runtime_settings::load_runtime_settings_from(&settings).unwrap().goals.max_turns(), 20, "the rest of settings.yaml is kept");
-
-    std::fs::remove_file(&file).unwrap();
-    assert!(!ensure_default_file(&agents, &settings).unwrap());
-    assert!(!file.exists(), "a deleted file is not brought back");
+fn settings(model: &str, level: Option<&str>) -> AgentSettings {
+    AgentSettings { model: Some(model.into()), thinking_level: level.map(String::from) }
 }
 
 #[test]
-fn an_existing_default_profile_is_kept() {
+fn the_default_model_is_the_model_line_of_openagentd_md() {
     let d = tempfile::tempdir().unwrap();
-    let (agents, settings) = (d.path().join("agents"), d.path().join("settings.yaml"));
-    write(&agents, "openagentd.md", &profile("openagentd", "Mine."));
+    let file = d.path().join("openagentd.md");
+    assert_eq!(settings_of(&file), AgentSettings::default(), "no file");
+    write(d.path(), "openagentd.md", "---\nname: openagentd\ndescription: d\nthinking_level: high\n---\nBody.\n");
+    assert_eq!(settings_of(&file), AgentSettings::default(), "no model, so no level either");
+    write(d.path(), "openagentd.md", "---\nname: openagentd\ndescription: d\nmodel: __PROVIDER_MODEL__\n---\n");
+    assert_eq!(settings_of(&file), AgentSettings::default(), "an old placeholder is no model");
+    write(d.path(), "openagentd.md", "---\nname: openagentd\ndescription: d\nmodel: p:big\nthinking_level: high\n---\n");
+    assert_eq!(settings_of(&file), settings("p:big", Some("high")));
+}
 
-    assert!(!ensure_default_file(&agents, &settings).unwrap());
+#[test]
+fn choosing_the_first_model_writes_the_default_profile_from_the_template() {
+    let d = tempfile::tempdir().unwrap();
+    let agents = d.path().join("agents");
 
-    assert!(std::fs::read_to_string(agents.join("openagentd.md")).unwrap().contains("Mine."));
-    assert!(appv3_core::runtime_settings::load_runtime_settings_from(&settings).unwrap().default_agent_profile_created);
+    assert!(set_model_if_unset(&agents, "p:big", None).unwrap());
+
+    let loaded = load_from(None, &agents, &[]);
+    let p = loaded.find(DEFAULT_NAME).expect("the written file is a profile");
+    assert!(p.is_default && p.warnings.is_empty() && p.instructions == shipped_default_body(), "{p:?}");
+    assert_eq!(p.model, "p:big");
+    assert!(!set_model_if_unset(&agents, "p:other", Some("high")).unwrap(), "a model that is set is kept");
+    assert_eq!(settings_of(&agents.join("openagentd.md")), settings("p:big", None));
+}
+
+#[test]
+fn a_model_is_added_to_an_existing_file_keeping_its_body_and_fields() {
+    let d = tempfile::tempdir().unwrap();
+    let file = write(d.path(), "openagentd.md", "---\nname: openagentd\ndescription: Mine.\nmodel: inherit\ntools: [read, shell]\n---\nMy own rules.\n");
+
+    assert!(set_model_if_unset(d.path(), "p:big", Some("high")).unwrap());
+
+    assert_eq!(
+        std::fs::read_to_string(&file).unwrap(),
+        "---\nname: openagentd\ndescription: Mine.\nmodel: p:big\ntools: [read, shell]\nthinking_level: high\n---\nMy own rules.\n"
+    );
+    let headless = write(d.path(), "openagentd.md", "Just my rules.\n");
+    assert!(set_model_if_unset(d.path(), "local:my model", None).unwrap());
+    let p = load_from(None, d.path(), &[]).find(DEFAULT_NAME).cloned().expect("a header is added");
+    assert_eq!((p.model.as_str(), p.instructions.as_str()), ("local:my model", "Just my rules."));
+    assert!(std::fs::read_to_string(&headless).unwrap().contains("model: \"local:my model\""));
+}
+
+#[test]
+fn the_upgrade_moves_an_older_installs_model_into_openagentd_md_once() {
+    let d = tempfile::tempdir().unwrap();
+    let (agents, settings_path) = (d.path().join("agents"), d.path().join("settings.yaml"));
+    let yaml = "goals:\n  max_turns: 20\nagent:\n  model: p:main\n  thinking_level: high\n";
+    std::fs::write(&settings_path, yaml).unwrap();
+    write(&agents, "openagentd.md", "---\nname: openagentd\ndescription: Mine.\n---\nMine.\n");
+
+    assert!(migrate_model(&agents, &settings_path).unwrap());
+
+    let p = load_from(None, &agents, &[]).find(DEFAULT_NAME).cloned().unwrap();
+    assert_eq!((p.model.as_str(), p.thinking_level.as_deref(), p.instructions.as_str()), ("p:main", Some("high"), "Mine."));
+    assert_eq!(std::fs::read_to_string(&settings_path).unwrap(), yaml, "settings.yaml is read, never changed");
+    std::fs::write(&settings_path, "agent:\n  model: p:changed\n").unwrap();
+    assert!(!migrate_model(&agents, &settings_path).unwrap(), "a file with a model is left alone");
+}
+
+#[test]
+fn the_upgrade_reads_the_pre_v4_agent_file_and_skips_placeholders() {
+    let d = tempfile::tempdir().unwrap();
+    let (agents, settings_path) = (d.path().join("agents"), d.path().join("settings.yaml"));
+    std::fs::write(&settings_path, "agent:\n  model: __PROVIDER_MODEL__\n").unwrap();
+    assert!(!migrate_model(&agents, &settings_path).unwrap(), "nothing chosen: nothing written");
+    assert!(!agents.join("openagentd.md").exists());
+
+    write(&agents, "code.md", "---\nname: code\nmodel: p:old\nthinking_level: low\n---\nOld prompt.\n");
+    assert!(migrate_model(&agents, &settings_path).unwrap());
+
+    let p = load_from(None, &agents, &[]).find(DEFAULT_NAME).cloned().expect("written from the template");
+    assert_eq!((p.model.as_str(), p.thinking_level.as_deref()), ("p:old", Some("low")));
+    assert_eq!(p.instructions, shipped_default_body());
 }

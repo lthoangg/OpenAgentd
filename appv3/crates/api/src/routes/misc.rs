@@ -470,10 +470,7 @@ async fn diagnostics(q: Qs) -> ApiResult<Response> {
     let body = blocking(move || {
         let s = settings();
         let providers: Map<String, Value> = SECRET_FIELDS.iter().map(|k| (k.to_string(), json!(secret_present(k)))).collect();
-        let loadable = match std::panic::catch_unwind(manager::agent_model_configured) {
-            Ok(Ok(b)) => json!(b),
-            _ => Value::Null,
-        };
+        let loadable = std::panic::catch_unwind(manager::agent_model_configured).map(|b| json!(b)).unwrap_or(Value::Null);
         let exe = std::env::current_exe().map(|p| pstr(&p)).unwrap_or_default();
         let dirs = |p: &PathBuf| dir_info(p);
         json!({

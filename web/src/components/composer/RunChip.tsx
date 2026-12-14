@@ -25,7 +25,6 @@ import { useIsMobile } from '@/hooks/use-mobile'
 import { usePlatform } from '@/hooks/use-platform'
 import { APP_SHORTCUTS, shortcutLabel } from '@/lib/app-shortcuts'
 import { lazySurface } from '@/lib/lazy-surface'
-import { isUnconfiguredModel } from '@/lib/model-readiness'
 import { splitModelId, thinkingLevelLabel, thinkingLevelShortLabel } from '@/lib/run-settings'
 import { cn } from '@/lib/utils'
 import { useUIStore } from '@/stores/useUIStore'
@@ -80,8 +79,7 @@ export function RunChip({ settings, disabled = false }: { settings: RunSettings;
     else ui.closeRunPicker()
   }
 
-  // A new install's agent file holds a placeholder until a model is connected.
-  const modelId = isUnconfiguredModel(settings.model) ? null : settings.model
+  const modelId = settings.model?.trim() ? settings.model : null
   const { model } = modelId ? splitModelId(modelId) : { model: 'No model' }
   const level = settings.thinkingLevel ? thinkingLevelLabel(settings.thinkingLevel) : null
   // With several accounts the chip always names the one in use.

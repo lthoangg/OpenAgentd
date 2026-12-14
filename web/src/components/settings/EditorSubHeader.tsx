@@ -26,7 +26,7 @@ import { useUnsavedSettings } from '@/hooks/useUnsavedSettings'
 import { cn } from '@/lib/utils'
 
 /** The list each kind of editor goes back to. */
-const LIST = { skill: 'skills', mcp: 'connectors', agent: 'agents' } as const
+const LIST = { skill: 'skills', mcp: 'connectors' } as const
 
 interface EditorSubHeaderProps {
   /** What the user sees: skill or server name, or "New skill". */

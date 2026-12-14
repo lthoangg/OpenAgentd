@@ -240,10 +240,6 @@ pub struct RuntimeSettings {
     pub permissions: permissions::PermissionSettings,
     #[serde(skip_serializing_if = "TelemetrySettings::is_default")]
     pub telemetry: TelemetrySettings,
-    /// The default agent's profile file (`openagentd.md`) was created once,
-    /// so deleting it is respected. Written only when set.
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
-    pub default_agent_profile_created: bool,
     /// `false` turns off the daily anonymous usage count (Settings →
     /// About, `appv3_api::usage_count`). Written only when off.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -256,9 +252,9 @@ pub struct RuntimeSettings {
     /// differs from the default, so existing files stay unchanged.
     #[serde(skip_serializing_if = "WebSearchSettings::is_default")]
     pub web_search: WebSearchSettings,
-    /// The agent's default model and thinking level (Settings → Models).
-    /// `None` when the file has no `agent:` block: a fresh install, or one
-    /// not yet migrated from the former `agents/code.md`.
+    /// An older install's default model and thinking level. The default
+    /// agent's profile (`openagentd.md`) holds them now; this block is read
+    /// only to move them there, and kept as it is.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub agent: Option<AgentSettings>,
 }
@@ -421,30 +417,12 @@ pub fn goal_settings() -> GoalSettings {
     load_runtime_settings().map(|c| c.goals).unwrap_or_default()
 }
 
-/// The agent's default model and thinking level from `path`; an empty
-/// value counts as unset.
+/// An older install's default model and thinking level from `path`
+/// (`agent:`); an empty value counts as unset.
 pub fn agent_settings_from(path: &Path) -> Result<AgentSettings> {
     let a = load_runtime_settings_from(path)?.agent.unwrap_or_default();
     let some = |v: Option<String>| v.map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
     Ok(AgentSettings { model: some(a.model), thinking_level: some(a.thinking_level) })
-}
-
-/// [`agent_settings_from`] the process's `settings.yaml`.
-pub fn agent_settings() -> Result<AgentSettings> {
-    agent_settings_from(&settings().runtime_settings_path())
-}
-
-/// Save the agent's default model and thinking level to `path`, keeping
-/// the rest of the file.
-pub fn save_agent_settings_to(path: &Path, agent: &AgentSettings) -> Result<()> {
-    update_runtime_settings_at(path, |cfg| {
-        cfg.agent = Some(agent.clone());
-        Ok(())
-    })
-}
-
-pub fn save_agent_settings(agent: &AgentSettings) -> Result<()> {
-    save_agent_settings_to(&settings().runtime_settings_path(), agent)
 }
 
 /// Telemetry settings (defaults when the file is unreadable).
@@ -773,32 +751,25 @@ mod tests {
         assert_eq!(with(Some(365)), 365);
     }
 
-    /// A fresh file has no `agent:` block; once saved, the model and thinking
-    /// level read back and the rest of the file is kept.
+    /// An older install's `agent:` block reads back, empty values as unset,
+    /// and a write of another section keeps it.
     #[test]
-    fn agent_block_is_absent_until_saved_and_reads_back() {
+    fn an_older_agent_block_reads_back_and_is_kept() {
         let dir = tempfile::tempdir().unwrap();
         let p = dir.path().join("settings.yaml");
         std::fs::write(&p, "goals:\n  max_turns: 20\n").unwrap();
-        assert_eq!(load_runtime_settings_from(&p).unwrap().agent, None);
         assert_eq!(agent_settings_from(&p).unwrap(), AgentSettings::default());
 
-        save_agent_settings_to(&p, &AgentSettings { model: Some("openai:gpt-5".into()), thinking_level: Some("high".into()) }).unwrap();
-
-        let text = std::fs::read_to_string(&p).unwrap();
-        assert!(text.ends_with("agent:\n  model: openai:gpt-5\n  thinking_level: high\n"), "{text}");
-        assert_eq!(load_runtime_settings_from(&p).unwrap().goals.max_turns(), 20);
+        std::fs::write(&p, "agent:\n  model: openai:gpt-5\n  thinking_level: high\n").unwrap();
+        update_runtime_settings_at::<(), anyhow::Error>(&p, |cfg| {
+            cfg.computer_name = Some("mini".into());
+            Ok(())
+        })
+        .unwrap();
         let back = agent_settings_from(&p).unwrap();
         assert_eq!((back.model.as_deref(), back.thinking_level.as_deref()), (Some("openai:gpt-5"), Some("high")));
         std::fs::write(&p, "agent:\n  model: ''\n  thinking_level: ' '\n").unwrap();
         assert_eq!(agent_settings_from(&p).unwrap(), AgentSettings::default(), "empty values are unset");
-        // Keys of the model layers `team` once read are unknown now and ignored.
-        std::fs::write(&p, "agent:\n  model: p:main\n  agent_model: p:mid\n  explore_model: p:small\n  read_only_model: p:old\n").unwrap();
-        let layers = agent_settings_from(&p).unwrap();
-        assert_eq!(layers, AgentSettings { model: Some("p:main".into()), thinking_level: None });
-        save_agent_settings_to(&p, &AgentSettings { model: layers.model, thinking_level: Some("low".into()) }).unwrap();
-        let text = std::fs::read_to_string(&p).unwrap();
-        assert!(text.ends_with("agent:\n  model: p:main\n  thinking_level: low\n"), "the next save drops them: {text}");
     }
 
     /// A model's Responses API choice is written only once made, reads
@@ -845,19 +816,23 @@ mod tests {
                 }
             })
         };
-        let agent = {
+        let names = {
             let p = p.clone();
             std::thread::spawn(move || {
                 for i in 1..=N {
-                    save_agent_settings_to(&p, &AgentSettings { model: Some(format!("p:m{i}")), ..Default::default() }).unwrap();
+                    update_runtime_settings_at::<(), anyhow::Error>(&p, |cfg| {
+                        cfg.computer_name = Some(format!("m{i}"));
+                        Ok(())
+                    })
+                    .unwrap();
                 }
             })
         };
         rules.join().unwrap();
-        agent.join().unwrap();
+        names.join().unwrap();
         let cfg = load_runtime_settings_from(&p).unwrap();
         assert_eq!(cfg.permissions.developer.len(), N, "every rule is kept");
-        assert_eq!(cfg.agent.and_then(|a| a.model), Some(format!("p:m{N}")), "the last model is kept");
+        assert_eq!(cfg.computer_name, Some(format!("m{N}")), "the last name is kept");
         assert_eq!(cfg.goals.max_turns(), 20, "an untouched section is kept");
     }
 }

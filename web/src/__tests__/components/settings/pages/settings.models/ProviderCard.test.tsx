@@ -10,7 +10,7 @@ mock.module('@/api/client', () => ({
   disconnectOauthProvider: mockDisconnectOauthProvider,
   listProviders: () => Promise.resolve({ providers: [] }),
   getProviderUsage: () => Promise.reject(new Error('no usage')),
-  configureDefaultModel: () => Promise.resolve({ agents_updated: 0 }),
+  configureDefaultModel: () => Promise.resolve({ provider_model: null, set: false }),
 }))
 
 describe('ProviderCard — OAuth disconnect and reconnect', () => {

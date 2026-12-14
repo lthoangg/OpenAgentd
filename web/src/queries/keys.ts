@@ -17,7 +17,6 @@ export const queryKeys = {
   /** Under ``agents``: a `config_changed` for `agents` (settings.yaml) refetches it. */
   agentSettings: () => ['agents', 'settings'] as const,
   /** One workspace's agent profiles, plus (without one) every list, as a prefix. */
-  agentProfiles: (workspace?: string | null) => workspace ? ['agent-profiles', workspace] as const : ['agent-profiles'] as const,
   plugins: () => ['plugins'] as const,
   /** Under ``plugins``, so whatever refreshes the plugin list refreshes this too. */
   pluginContributions: () => ['plugins', 'contributions'] as const,

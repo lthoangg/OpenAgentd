@@ -197,9 +197,9 @@ const scenes = {
 
   async providers(page) {
     await open(page, `/${S.hero}`)
-    // Opens on Models & keys.
+    // Opens on Model providers.
     await runCommand(page, "Open Settings")
-    await page.getByRole("heading", { name: "Models & keys" }).first().waitFor()
+    await page.getByRole("heading", { name: "Model providers" }).first().waitFor()
     await settle(page, 1200)
     await blur(page)
   },

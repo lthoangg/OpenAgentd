@@ -4,10 +4,11 @@
 //!
 //! The copy sets the session's instructions (the system prompt, after the
 //! built-in rules), the tools it holds, and which connectors the `mcp` tool
-//! reaches ([`CONNECTORS_META`]). Its model and thinking level are the
-//! session's starting ones, chosen when the row is made. A row from before
-//! profiles has no copy; its first turn takes the default profile as it is
-//! then and stores that.
+//! reaches ([`CONNECTORS_META`]). Its model and thinking level are what the
+//! session runs on while no model is picked for it (`session::turn`); a
+//! session the app starts takes the default profile on its first turn.
+//! Nothing changes a stored copy, so a session keeps one agent, model,
+//! prompt and tool list, and with them its prompt cache, for its whole life.
 
 use crate::agent::Agent;
 use crate::profiles::{self, ProfileCopy, StartedBy};
@@ -31,7 +32,7 @@ pub async fn ensure(pool: &DbPool, sid: &str, workspace: &str) -> anyhow::Result
             }
         }
     }
-    let copy = profiles::start_copy(Some(workspace), profiles::DEFAULT_NAME, StartedBy::User).await.unwrap_or_else(|_| ProfileCopy::virtual_default());
+    let copy = profiles::start_copy(Some(workspace), profiles::DEFAULT_NAME, StartedBy::App).await.unwrap_or_else(|_| ProfileCopy::virtual_default());
     if !db::set_session_agent_profile_if_unset(pool, sid, &serde_json::to_string(&copy)?).await? {
         // Another turn stored one first; that one stands.
         let row = db::get_session(pool, sid).await?;

@@ -316,9 +316,9 @@ export function ModelSetupCard({
       <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-meta text-(--color-text-muted)">
         <span>
           {needsProvider
-            ? 'Or use a different model in Settings → Models & keys.'
+            ? 'Or use a different model in Settings → Model providers.'
             : localRunning
-              ? 'The rest are in Settings → Models & keys.'
+              ? 'The rest are in Settings → Model providers.'
               : 'A model on a self-hosted server shows up here once its base URL is set.'}
         </span>
         <Button type="button" variant="link" size="xs" onClick={onOpenProviders}>

@@ -3,8 +3,8 @@
 The agent hands a task to a copy of itself with `team`: in the same checkout
 (a fork that starts with the lead's conversation so far), a session on a new
 worktree, or a session in another workspace. New copies are `agent#1`,
-`agent#2`, … With `agent` it starts an agent profile instead (`media#1`; see
-`agent-profiles.md`). Each one reports back as a message that starts the
+`agent#2`, … With `agent` it starts an agent profile instead (`media#1`), a profile file
+in the project's agents folder with its own model. Each one reports back as a message that starts the
 lead's next turn.
 
 ## Sub-features

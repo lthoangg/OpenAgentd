@@ -146,13 +146,10 @@ const BUILTIN: &[Spec] = &[
         critical: true,
         start: Some(|_| {
             Box::pin(async {
-                // The agent is built in; only its model can be missing. An
-                // unreadable settings.yaml is reported, and each session
-                // start reports it again until it is fixed.
-                match manager::agent_model_configured() {
-                    Ok(true) => {}
-                    Ok(false) => tracing::warn!("agent_model_unconfigured path={}", settings().runtime_settings_path().display()),
-                    Err(e) => tracing::error!("agent_settings_unreadable path={} error={}", settings().runtime_settings_path().display(), e),
+                // The agent is built in; only its model can be missing: the
+                // default agent's profile (`openagentd.md`) names it.
+                if !manager::agent_model_configured() {
+                    tracing::warn!("agent_model_unconfigured path={}", appv3_agent::profiles::default::default_file(&settings().agents_dir).display());
                 }
                 Ok(())
             })

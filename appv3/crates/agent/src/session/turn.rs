@@ -383,10 +383,16 @@ impl AgentSession {
         crate::session_frozen::load(&self.pool, &sid).await.map_err(dberr)?;
         if let Some(row) = db::get_session(&self.pool, &sid).await.map_err(dberr)? {
             if runtime_model.is_none() {
-                runtime_model = row.model.clone();
+                runtime_model = row.model.clone().filter(|m| !m.is_empty());
             }
             if runtime_thinking.is_none() {
                 runtime_thinking = row.thinking_level.clone();
+            }
+            // No model picked for the session: it runs on its profile's,
+            // as copied when it started, not on today's default.
+            if runtime_model.is_none() && profile.model.is_some() {
+                runtime_model = profile.model.clone();
+                runtime_thinking = runtime_thinking.or_else(|| profile.thinking_level.clone());
             }
             self.release_stale_pin(&sid, &row).await;
             credential = self.pinned_credential(&row).await;

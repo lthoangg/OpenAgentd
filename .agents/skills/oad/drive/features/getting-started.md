@@ -30,8 +30,10 @@ What a newcomer sees after connecting a model, and how to see it again.
 
 ## Driving it with Playwright
 
-- The journey clears the default model through the settings API, uses the
-  stub as the detected local model, then puts `local:stub` and Developer back.
+- The journey clears the default model by removing the `model:` line of the
+  sandbox's `config/agents/openagentd.md` (`ctx.setDefaultModel(null)`), uses
+  the stub as the detected local model, then puts `local:stub` and Developer
+  back.
 
 ## Gotchas
 

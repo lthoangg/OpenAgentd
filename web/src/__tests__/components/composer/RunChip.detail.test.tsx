@@ -47,11 +47,10 @@ describe('RunChip and the Detail setting', () => {
     expect(chip.getAttribute('aria-label')).toContain('thinking Low, account work')
   })
 
-  it('reads "No model" on a new install, never the placeholder the agent file starts with', () => {
-    const chip = renderChip({ model: '__PROVIDER_MODEL__', agentModel: '__PROVIDER_MODEL__', thinkingLevel: null, inUseAccount: null })
+  it('reads "No model" on a new install, never an empty model', () => {
+    const chip = renderChip({ model: null, agentModel: null, thinkingLevel: null, inUseAccount: null })
 
     expect(chip.textContent).toBe('No model')
     expect(chip.getAttribute('aria-label')).toContain('Model not set')
-    expect(chip.getAttribute('aria-label')).not.toContain('PROVIDER_MODEL')
   })
 })

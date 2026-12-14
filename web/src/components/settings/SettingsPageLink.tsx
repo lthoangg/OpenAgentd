@@ -1,6 +1,6 @@
 /**
  * SettingsPageLink — a page's name inside a sentence that opens that page
- * ("Connect one in Models & keys"). The name comes from `sections.ts`, so a
+ * ("Connect one in Model providers"). The name comes from `sections.ts`, so a
  * renamed page is never named the old way; opening it goes through the
  * unsaved-changes check as every other move between pages does.
  */

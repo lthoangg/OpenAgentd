@@ -403,11 +403,10 @@ export type ProviderUsageResponse = {
 export type ProviderSaveResponse = {
   saved: boolean
   /**
-   * `<provider>:<model>` the save gave to agents that had no model yet;
-   * `null` when no agent was waiting. Omitted by older backends.
+   * `<provider>:<model>` the save set as the model while none was set;
+   * `null` when one already was. Omitted by older backends.
    */
   default_model?: string | null
-  agents_updated?: string[]
 }
 
 export type ProviderModelSettings = {
@@ -426,9 +425,10 @@ export type ProviderVisibleModelsResponse = {
 }
 
 export type DefaultModelResponse = {
-  agents_updated: string[]
-  /** The model that was applied. Omitted by older backends. */
-  provider_model?: string
+  /** The model now set, or `null` when none could be chosen. */
+  provider_model: string | null
+  /** Whether this call set it (a model already set is kept). */
+  set: boolean
 }
 
 export type OAuthLoginEvent = {
@@ -550,7 +550,7 @@ export async function disconnectProvider(
 }
 
 /**
- * Set a model on every agent that has none yet: an explicit
+ * Set the model while none is set: an explicit
  * `<provider>:<model>`, or `{ provider }` to let the server pick that
  * provider's suggested model from its live list.
  */
@@ -628,7 +628,7 @@ function credentialsUrl(providerId: string, credentialId?: string): string {
 export async function addProviderCredential(
   providerId: string,
   body: { label?: string; api_key?: string; extra?: Record<string, string> },
-): Promise<StoredCredential & Pick<ProviderSaveResponse, 'default_model' | 'agents_updated'>> {
+): Promise<StoredCredential & Pick<ProviderSaveResponse, 'default_model'>> {
   const res = await fetch(credentialsUrl(providerId), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

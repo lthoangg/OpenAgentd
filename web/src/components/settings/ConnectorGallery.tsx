@@ -1,7 +1,7 @@
 /**
  * Ready-made connectors on Settings → Connectors: the marketplace's list,
  * minus the ones already added, under "Add a connector". It follows the
- * Models & keys pattern (DESIGN.md → Panels and management surfaces): a
+ * Model providers pattern (DESIGN.md → Panels and management surfaces): a
  * filter, the first four, then "Show N more".
  *
  * Each row's one button says what adding takes: Add (free), Add and sign in

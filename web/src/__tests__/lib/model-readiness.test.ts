@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import type { ProviderInfo } from '@/api/client'
-import { detectedProviders, modelReadiness, UNCONFIGURED_MODEL } from '@/lib/model-readiness'
+import { detectedProviders, modelReadiness } from '@/lib/model-readiness'
 
 function provider(id: string, overrides: Partial<ProviderInfo> = {}): ProviderInfo {
   return {
@@ -35,9 +35,8 @@ describe('modelReadiness', () => {
     expect(modelReadiness([], undefined)).toEqual({ status: 'unknown' })
   })
 
-  it('needs a model while the agent has the placeholder or none', () => {
+  it('needs a model while the agent has none', () => {
     const connected = [provider('anthropic', { is_configured: true })]
-    expect(modelReadiness(connected, UNCONFIGURED_MODEL).status).toBe('needs-model')
     expect(modelReadiness(connected, null).status).toBe('needs-model')
     expect(modelReadiness(connected, '  ').status).toBe('needs-model')
   })

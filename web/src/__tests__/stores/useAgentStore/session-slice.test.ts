@@ -23,12 +23,6 @@ describe("newSession and beginResolvedSession", () => {
     expect(useAgentStore.getState()._pendingMessages).toHaveLength(0)
   })
 
-  it("newSession forgets the profile picked on the last draft", () => {
-    useAgentStore.getState().setDraftAgentProfile("media")
-    useAgentStore.getState().newSession()
-    expect(useAgentStore.getState().sessionAgentProfile).toBeNull()
-  })
-
   it("marks a resolved empty session ready for one route restore skip", () => {
     useAgentStore.setState({
       leadName: "lead",

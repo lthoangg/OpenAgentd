@@ -1,7 +1,7 @@
 //! `/api/agents/registry` (models, skills and the built-in tools) and
-//! `GET|PUT /api/agent/settings`: the agent's default model and thinking
-//! level, kept in `settings.yaml` under `agent:`. The agent's prompt and
-//! tools are built in; there is no agent file.
+//! `GET /api/agent/settings`: the default agent's model and thinking level,
+//! read from its profile file (`openagentd.md`), which is where they are
+//! changed.
 
 use crate::error::{ApiError, ApiResult};
 use crate::providers::{self as prov, s};
@@ -14,7 +14,6 @@ use appv3_core::runtime_settings as rs;
 use axum::response::Response;
 use axum::routing::get;
 use axum::Router;
-use bytes::Bytes;
 use serde_json::{json, Value};
 use std::collections::HashSet;
 
@@ -24,7 +23,7 @@ pub fn router() -> Router<AppState> {
 
 /// Merged into `/api/agent`.
 pub fn settings_router() -> Router<AppState> {
-    Router::new().route("/settings", get(get_settings).put(put_settings))
+    Router::new().route("/settings", get(get_settings))
 }
 
 // ── registry ────────────────────────────────────────────────────────────────
@@ -220,91 +219,12 @@ fn settings_json(a: &rs::AgentSettings) -> Value {
     })
 }
 
+/// The default agent's model and thinking level, from its profile
+/// (`openagentd.md`); both `null` while no model is set.
 async fn get_settings() -> ApiResult<Response> {
-    let a = blocking(rs::agent_settings).await.map_err(settings_err)?;
+    let a = blocking(appv3_agent::profiles::default::default_settings).await;
     Ok(json(settings_json(&a)))
 }
-
-/// A field of the body: `None` when absent, `Some(None)` when null or empty
-/// (clears it), `Some(Some(text))` otherwise.
-fn field(v: &Value, k: &str) -> ApiResult<Option<Option<String>>> {
-    match v.get(k) {
-        None => Ok(None),
-        Some(Value::Null) => Ok(Some(None)),
-        Some(Value::String(s)) => Ok(Some(Some(s.trim().to_string()).filter(|s| !s.is_empty()))),
-        Some(_) => Err(ApiError::unprocessable(format!("{k} must be a string or null."))),
-    }
-}
-
-/// Apply a `PUT` body (`model` and `thinking_level`, both optional) to the
-/// saved settings. A model must be `<provider>:<model>`; a thinking level
-/// must be one its model lists (any level when the catalog lists none for
-/// it). A new model drops a saved level it does not offer.
-fn apply_settings(a: rs::AgentSettings, body: &Value) -> ApiResult<rs::AgentSettings> {
-    apply_settings_with(a, body, appv3_providers::registry::get_model_thinking_levels)
-}
-
-/// [`apply_settings`] with the thinking levels each model offers.
-fn apply_settings_with(mut a: rs::AgentSettings, body: &Value, levels_of: impl Fn(Option<&str>) -> Vec<String>) -> ApiResult<rs::AgentSettings> {
-    let Some(obj) = body.as_object() else { return Err(ApiError::unprocessable("Body must be a JSON object.")) };
-    const FIELDS: [&str; 2] = ["model", "thinking_level"];
-    if let Some(k) = obj.keys().find(|k| !FIELDS.contains(&k.as_str())) {
-        return Err(ApiError::unprocessable(format!("Unknown field '{k}'.")));
-    }
-    apply_model(&mut a.model, &mut a.thinking_level, field(body, "model")?, field(body, "thinking_level")?, &levels_of)?;
-    Ok(a)
-}
-
-/// One model and its thinking level, from their `PUT` fields.
-fn apply_model(
-    saved_model: &mut Option<String>,
-    saved_level: &mut Option<String>,
-    model: Option<Option<String>>,
-    level: Option<Option<String>>,
-    levels_of: &impl Fn(Option<&str>) -> Vec<String>,
-) -> ApiResult<()> {
-    if let Some(m) = model {
-        if let Some(id) = &m {
-            if !id.split_once(':').is_some_and(|(p, n)| !p.is_empty() && !n.is_empty()) {
-                return Err(ApiError::unprocessable(format!("Invalid model '{id}': expected '<provider>:<model>', e.g. 'openai:gpt-5'.")));
-            }
-        }
-        if m != *saved_model {
-            let offered = levels_of(m.as_deref());
-            if m.is_none() || saved_level.as_ref().is_some_and(|l| !offered.contains(l)) {
-                *saved_level = None;
-            }
-        }
-        *saved_model = m;
-    }
-    if let Some(l) = level {
-        if let Some(level) = &l {
-            let offered = levels_of(saved_model.as_deref());
-            if !offered.is_empty() && !offered.contains(level) {
-                return Err(ApiError::unprocessable(format!(
-                    "'{}' does not offer thinking level '{level}' (it offers: {}).",
-                    saved_model.as_deref().unwrap_or("no model"),
-                    offered.join(", ")
-                )));
-            }
-        }
-        *saved_level = l;
-    }
-    Ok(())
-}
-
-async fn put_settings(raw: Bytes) -> ApiResult<Response> {
-    let body = body_value(&raw)?;
-    let saved = blocking(move || -> ApiResult<rs::AgentSettings> {
-        let next = apply_settings(rs::agent_settings().map_err(settings_err)?, &body)?;
-        rs::save_agent_settings(&next).map_err(settings_err)?;
-        Ok(next)
-    })
-    .await?;
-    tracing::info!("agent_settings_saved model={:?} thinking_level={:?}", saved.model, saved.thinking_level);
-    Ok(json(settings_json(&saved)))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -342,46 +262,5 @@ mod tests {
             assert_eq!(t["description"], session_tool_summary(name), "{name}");
             assert!(t["details"].as_str().unwrap().len() > 40, "{name}: {}", t["details"]);
         }
-    }
-
-    fn settings(model: Option<&str>, level: Option<&str>) -> rs::AgentSettings {
-        rs::AgentSettings { model: model.map(String::from), thinking_level: level.map(String::from) }
-    }
-
-    #[test]
-    fn a_put_rejects_the_fields_of_the_model_layers_that_are_gone() {
-        let a = apply_settings(settings(Some("p:main"), None), &json!({"model": "p:other"})).unwrap();
-        assert_eq!(a.model.as_deref(), Some("p:other"));
-        for gone in ["agent_model", "agent_thinking_level", "explore_model", "explore_thinking_level", "read_only_model"] {
-            assert!(apply_settings(a.clone(), &json!({ gone: "p:x" })).is_err(), "{gone}");
-        }
-        assert_eq!(settings_json(&settings(None, None)), json!({"model": null, "thinking_level": null}));
-    }
-
-    #[test]
-    fn a_put_validates_the_model_id_and_unknown_fields() {
-        let e = apply_settings(settings(None, None), &json!({"model": "gpt-5"})).unwrap_err();
-        assert!(e.detail.as_str().unwrap().contains("expected '<provider>:<model>'"), "{e:?}");
-        assert!(apply_settings(settings(None, None), &json!({"tools": ["read"]})).is_err());
-        assert!(apply_settings(settings(None, None), &json!({"model": 3})).is_err());
-        let a = apply_settings(settings(Some("openai:gpt-5"), None), &json!({"model": "anthropic:claude"})).unwrap();
-        assert_eq!(a.model.as_deref(), Some("anthropic:claude"));
-        assert_eq!(apply_settings(a, &json!({"model": null})).unwrap().model, None, "null clears it");
-    }
-
-    #[test]
-    fn a_put_keeps_the_thinking_level_to_what_the_model_offers() {
-        let levels = |m: Option<&str>| if m == Some("p:thinks") { vec!["low".to_string(), "high".to_string()] } else { vec![] };
-        let put = |a, body| apply_settings_with(a, &body, levels);
-        let a = put(settings(None, None), json!({"model": "p:thinks", "thinking_level": "high"})).unwrap();
-        assert_eq!(a.thinking_level.as_deref(), Some("high"));
-        let e = put(a.clone(), json!({"thinking_level": "max"})).unwrap_err();
-        assert!(e.detail.as_str().unwrap().contains("does not offer thinking level 'max'"), "{e:?}");
-        let kept = put(a.clone(), json!({"model": "p:thinks"})).unwrap();
-        assert_eq!(kept.thinking_level.as_deref(), Some("high"), "the same model keeps its level");
-        let switched = put(a, json!({"model": "p:plain"})).unwrap();
-        assert_eq!(switched.thinking_level, None, "a new model drops a level it does not offer");
-        let any = put(switched, json!({"thinking_level": "medium"})).unwrap();
-        assert_eq!(any.thinking_level.as_deref(), Some("medium"), "a model the catalog lists no levels for takes any");
     }
 }

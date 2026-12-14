@@ -28,7 +28,7 @@ mock.module('@/api/client', () => ({
   oauthLoginStream: mockLoginStream,
   listProviders: () => Promise.resolve({ providers: [] }),
   getProviderUsage: mockUsage,
-  configureDefaultModel: () => Promise.resolve({ agents_updated: 0 }),
+  configureDefaultModel: () => Promise.resolve({ provider_model: null, set: false }),
 }))
 
 // A per-account Test goes straight to the daemon.

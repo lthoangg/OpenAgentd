@@ -81,8 +81,6 @@ export interface SessionResponse {
   parent_session_id?: string | null
   title: string | null
   agent_name: string | null
-  /** The agent profile the session runs as (absent from a server without profiles). */
-  agent_profile?: string | null
   revert?: { message_id?: string; keep_files?: boolean } | null
   created_at: string | null
   updated_at: string | null

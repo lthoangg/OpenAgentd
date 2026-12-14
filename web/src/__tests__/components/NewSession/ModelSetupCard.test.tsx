@@ -119,7 +119,7 @@ describe('ModelSetupCard', () => {
   it('connects a pasted key in one step: checks it, saves it, and refetches the agents', async () => {
     const calls = mockApi({
       'POST /settings/providers/anthropic/models': { provider: 'anthropic', models: ['claude-sonnet-5-5'], source: 'provider' },
-      'PUT /settings/providers/anthropic': { saved: true, default_model: 'anthropic:claude-sonnet-5-5', agents_updated: ['code.md'] },
+      'PUT /settings/providers/anthropic': { saved: true, default_model: 'anthropic:claude-sonnet-5-5' },
     })
     const { invalidated } = renderCard()
     const user = userEvent.setup()
@@ -167,7 +167,7 @@ describe('ModelSetupCard', () => {
   })
 
   it('uses a detected provider with one click, letting the server pick the model', async () => {
-    const calls = mockApi({ 'POST /settings/default-model': { agents_updated: ['code.md'], provider_model: 'openai:gpt-6-sol' } })
+    const calls = mockApi({ 'POST /settings/default-model': { provider_model: 'openai:gpt-6-sol', set: true } })
     const providers = [
       ...FRESH.filter((p) => p.id !== 'openai' && p.id !== 'local'),
       provider('openai', { is_configured: true, env_pinned: true }),
@@ -207,10 +207,10 @@ describe('ModelSetupCard', () => {
     expect(ready.queryByRole('button', { name: 'Use' })).toBeNull()
   })
 
-  it('points to Settings → Models & keys when it asks for one missing sign-in or key', () => {
+  it('points to Settings → Model providers when it asks for one missing sign-in or key', () => {
     const { onOpenProviders } = renderCard({ readiness: { status: 'needs-provider', model: 'anthropic:claude-sonnet-5-5', provider: provider('anthropic') } })
     const card = screen.getByTestId('model-setup-card')
-    expect(card.textContent).toContain('Or use a different model in Settings → Models & keys.')
+    expect(card.textContent).toContain('Or use a different model in Settings → Model providers.')
     expect(card.textContent).not.toContain('Settings → Agents')
     screen.getByRole('button', { name: 'More models' }).click()
     expect(onOpenProviders).toHaveBeenCalledTimes(1)

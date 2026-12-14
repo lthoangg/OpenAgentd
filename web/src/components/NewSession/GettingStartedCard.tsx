@@ -122,7 +122,7 @@ export function GettingStartedCard() {
       </ul>
       <div className="mt-2.5 flex items-center justify-between gap-2 text-meta text-(--color-text-muted)">
         <span className="min-w-0">
-          {keys ? <>All shortcuts: <Kbd>{shortcutLabel(APP_SHORTCUTS.shortcutsHelp, os)}</Kbd></> : 'Change the model later in Settings → Models & keys.'}
+          {keys ? <>All shortcuts: <Kbd>{shortcutLabel(APP_SHORTCUTS.shortcutsHelp, os)}</Kbd></> : 'Change the model later in Settings → Model providers.'}
         </span>
         <Button type="button" size="sm" variant="primary" onClick={close} className="pointer-coarse:min-h-9 phone:min-h-(--phone-control)">
           Done

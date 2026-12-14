@@ -1,12 +1,13 @@
-// Settings → Models → Models: one provider·model picker and the model's
-// thinking levels, saved to settings.yaml; Settings → Tools lists the
-// built-in tools with nothing to turn on.
+// The default model is the `model:` line of the default agent's profile
+// (config/agents/openagentd.md): Settings → Model providers has no picker for
+// it, and an edit of the file is what new sessions use. Settings → Tools lists
+// the built-in tools with nothing to turn on.
 // Feature notes: ../../features/default-model.md
 import { readFileSync } from "node:fs"
 
-export default async function defaultModel({ page, expect, step, open, phone, api, sandbox }) {
+export default async function defaultModel({ page, expect, step, open, phone, api, sandbox, setDefaultModel }) {
   const dialog = page.getByRole("dialog", { name: "Settings" })
-  const settingsYaml = () => readFileSync(`${sandbox}/config/settings.yaml`, "utf8")
+  const profile = () => readFileSync(`${sandbox}/config/agents/openagentd.md`, "utf8")
   const openSection = async (name) => {
     await open("/")
     await page.getByRole("button", { name: "Settings", exact: true }).click()
@@ -15,31 +16,22 @@ export default async function defaultModel({ page, expect, step, open, phone, ap
     await expect(dialog.getByRole("heading", { name, level: 1 })).toBeVisible()
   }
 
-  await step("Models opens on the default model, set to the stub", async () => {
-    await api("PUT", "/agent/settings", { model: "local:stub", thinking_level: null })
-    await openSection("Models & keys")
-    await expect(dialog.getByRole("heading", { name: "Models", exact: true })).toBeVisible()
-    await expect(dialog.getByRole("combobox").first()).toHaveValue(/stub/)
-    // local:stub has no thinking levels in the drive registry.
+  await step("the first model choice wrote the default agent's profile", async () => {
+    expect(profile()).toContain("model: local:stub")
+    expect(profile()).toContain("Work on the user's code")
+    expect(await api("GET", "/agent/settings")).toEqual({ model: "local:stub", thinking_level: null })
+  })
+
+  await step("Model providers lists the providers, with no default model picker", async () => {
+    await openSection("Model providers")
+    await expect(dialog.getByRole("heading", { name: "Default model" })).toHaveCount(0)
     await expect(dialog.getByRole("radiogroup", { name: "Thinking level", exact: true })).toHaveCount(0)
+    await expect(dialog.getByRole("button", { name: "Agents", exact: true })).toHaveCount(0)
   })
 
-  await step("pick another provider's model from the one picker", async () => {
-    const picker = dialog.getByRole("combobox").first()
-    await picker.click()
-    await picker.fill("anthropic")
-    await page.getByRole("option", { name: /stub/ }).first().click()
+  await step("an edit of the file is the new default", async () => {
+    setDefaultModel("anthropic:stub")
     await expect.poll(async () => (await api("GET", "/agent/settings")).model).toBe("anthropic:stub")
-    expect(settingsYaml()).toContain("model: anthropic:stub")
-  })
-
-  await step("its thinking levels show, and a pick is saved", async () => {
-    const levels = dialog.getByRole("radiogroup", { name: "Thinking level", exact: true })
-    await expect(levels).toBeVisible()
-    await levels.getByRole("radio", { name: "High" }).click()
-    await expect(levels.getByRole("radio", { name: "High" })).toBeChecked()
-    await expect.poll(async () => (await api("GET", "/agent/settings")).thinking_level).toBe("high")
-    expect(settingsYaml()).toContain("thinking_level: high")
   })
 
   await step("Tools lists the built-in tools, with nothing to change", async () => {
@@ -69,7 +61,7 @@ export default async function defaultModel({ page, expect, step, open, phone, ap
   })
 
   await step("put the stub back as the default", async () => {
-    await api("PUT", "/agent/settings", { model: "local:stub", thinking_level: null })
+    setDefaultModel("local:stub")
     expect((await api("GET", "/agent/settings")).model).toBe("local:stub")
   })
 }

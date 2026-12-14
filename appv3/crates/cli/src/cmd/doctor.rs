@@ -4,10 +4,12 @@
 use crate::net::{display_host, http_get_with_headers, resolve_addr};
 use crate::ui::{self, dim, tilde, tilde_text, Checks};
 use anyhow::Result;
+use appv3_agent::profiles::{self, Env, Loaded, PluginAgents, Roots};
 use appv3_core::server_yaml::ServerYaml;
 use serde_json::Value;
 use std::path::Path;
 use std::process::ExitCode;
+use std::sync::Arc;
 use std::time::Duration;
 
 /// Lead-agent providers that need neither an API key nor an OAuth login.
@@ -35,11 +37,58 @@ fn key_source(provider: &str, var: &str) -> Option<&'static str> {
     appv3_core::credentials::stored(Some(provider), var).map(|_| "credentials.yaml")
 }
 
-/// The agent's default model (`agent.model` in `settings.yaml`), when one
-/// is chosen.
-fn read_default_model(settings_path: &Path) -> Option<String> {
-    let model = appv3_core::runtime_settings::agent_settings_from(settings_path).ok()?.model;
-    model.filter(|m| !appv3_agent::loader::is_unconfigured_model(Some(m)))
+/// The default agent's model: `model:` in `<agents_dir>/openagentd.md`, or
+/// an older install's that the next start moves there.
+fn read_default_model(agents_dir: &Path, settings_path: &Path) -> Option<String> {
+    use appv3_agent::profiles::default;
+    default::settings_of(&default::default_file(agents_dir)).model.or_else(|| default::legacy_settings(agents_dir, settings_path).model)
+}
+
+/// The profile files of the plugins that are on: each one's `agents/`.
+fn plugin_agents(s: &appv3_core::settings::Settings) -> Vec<Arc<PluginAgents>> {
+    let off = appv3_plugins::disabled(&s.config_dir);
+    let data_root = s.data_dir.join("plugin-data");
+    appv3_plugins::discover(&s.plugins_dirs)
+        .iter()
+        .filter_map(|root| appv3_plugins::load(root, &data_root).ok())
+        .filter(|b| !off.contains(&b.name) && !b.agents.is_empty())
+        .map(|b| Arc::new(PluginAgents { plugin: b.name.clone(), files: b.agents.iter().map(|a| a.file.clone()).collect() }))
+        .collect()
+}
+
+/// The Agent profiles section: each profile with where it comes from and
+/// its model, then its warnings, then the files that are not profiles.
+fn profile_lines(loaded: &Loaded) -> Vec<(Mark, String)> {
+    let width = loaded.profiles.iter().map(|p| p.name.len()).max().unwrap_or(0);
+    let mut out = vec![];
+    for p in &loaded.profiles {
+        let from = match (&p.plugin, p.overrides) {
+            (Some(plugin), _) => format!("plugin {plugin}"),
+            (None, Some(lower)) => format!("{}, overrides {}", p.source.as_str(), lower.as_str()),
+            (None, None) => p.source.as_str().to_string(),
+        };
+        let default = if p.is_default { "  (default)" } else { "" };
+        out.push((Mark::Ok, format!("{:width$}  {}  {from}{default}", p.name, p.model)));
+        out.extend(p.warnings.iter().map(|w| (Mark::Warn, format!("{}: {w}", p.name))));
+    }
+    for s in &loaded.skipped {
+        out.push((Mark::Warn, format!("Skipped {}: {}", tilde(&s.path), s.reason)));
+    }
+    out
+}
+
+fn report_profiles(checks: &mut Checks, s: &appv3_core::settings::Settings) {
+    ui::section("Agent profiles");
+    let plugins = plugin_agents(s);
+    let loaded = profiles::load(&Roots { project: None, global: &s.agents_dir, plugins: &plugins }, &Env::live());
+    for (mark, text) in profile_lines(&loaded) {
+        match mark {
+            Mark::Warn => checks.warn(&text),
+            Mark::Fail => checks.fail(&text),
+            _ => checks.ok(&text),
+        }
+    }
+    println!("     {}", dim(&format!("Files in {}; a project adds its own in .agents/agents/", tilde(&s.agents_dir))));
 }
 
 /// Provider prefix of a `<provider>:<model>` id.
@@ -250,7 +299,7 @@ pub fn doctor() -> Result<ExitCode> {
     let ignored = appv3_providers::credentials_migration::ignored_dotenv_credentials();
     if !ignored.is_empty() {
         checks.warn(&format!("Ignored provider keys from a .env file: {}", ignored.join(", ")));
-        println!("     {}", dim("Add them in Settings → Models, or run `agentd credentials import <file>`"));
+        println!("     {}", dim("Add them in Settings → Model providers, or run `agentd credentials import <file>`"));
     }
     for n in appv3_core::env::env_notices() {
         checks.warn(&tilde_text(&n));
@@ -261,11 +310,11 @@ pub fn doctor() -> Result<ExitCode> {
     } else {
         checks.warn(&format!("Database not found: {}  (created on first start)", tilde(&s.database_path)));
     }
-    // The agent's default model.
-    let default_model = read_default_model(&s.runtime_settings_path());
+    // The default agent's model.
+    let default_model = read_default_model(&s.agents_dir, &s.runtime_settings_path());
     match &default_model {
         Some(m) => checks.ok(&format!("Default model: {m}")),
-        None => checks.fail("No default model  (choose one in Settings → Models)"),
+        None => checks.fail(&format!("No default model  (set `model:` in {})", tilde(&appv3_agent::profiles::default::default_file(&s.agents_dir)))),
     }
 
     ui::section("Providers");
@@ -288,7 +337,7 @@ pub fn doctor() -> Result<ExitCode> {
         } else {
             checks.fail("No LLM provider API key configured");
             let names: Vec<&str> = key_vars.iter().map(|(_, v)| v.as_str()).collect();
-            println!("     {}", dim(&format!("Add one in Settings → Models, or export one of: {}", names.join(", "))));
+            println!("     {}", dim(&format!("Add one in Settings → Model providers, or export one of: {}", names.join(", "))));
         }
     }
     if let Some(p) = lead_oauth {
@@ -310,6 +359,8 @@ pub fn doctor() -> Result<ExitCode> {
             }
         }
     }
+
+    report_profiles(&mut checks, s);
 
     ui::section("Server");
     let server = crate::net::server_settings();
@@ -342,20 +393,42 @@ pub fn doctor() -> Result<ExitCode> {
 
 #[cfg(test)]
 mod tests {
-    use super::{collapsed, module_lines, modules_section, provider_of, read_default_model, Mark, ModulesSection};
+    use super::{collapsed, module_lines, modules_section, profile_lines, provider_of, read_default_model, Mark, ModulesSection};
+    use appv3_agent::profiles::{self, Env, Roots};
     use serde_json::{json, Value};
 
     #[test]
-    fn the_default_model_comes_from_settings_yaml() {
+    fn the_default_model_comes_from_openagentd_md() {
         let dir = tempfile::tempdir().unwrap();
-        let p = dir.path().join("settings.yaml");
-        assert_eq!(read_default_model(&p), None, "no file");
-        std::fs::write(&p, "agent:\n  model: __PROVIDER_MODEL__\n").unwrap();
-        assert_eq!(read_default_model(&p), None, "the placeholder is no model");
-        std::fs::write(&p, "agent:\n  model: anthropic:claude\n").unwrap();
-        assert_eq!(read_default_model(&p).as_deref(), Some("anthropic:claude"));
+        let (p, yaml) = (dir.path().join("openagentd.md"), dir.path().join("settings.yaml"));
+        assert_eq!(read_default_model(dir.path(), &yaml), None, "no file");
+        std::fs::write(&p, "---\nname: openagentd\ndescription: d\n---\n").unwrap();
+        assert_eq!(read_default_model(dir.path(), &yaml), None, "no model line");
+        std::fs::write(&yaml, "agent:\n  model: openai:gpt-5\n").unwrap();
+        assert_eq!(read_default_model(dir.path(), &yaml).as_deref(), Some("openai:gpt-5"), "an older install's, before the next start moves it");
+        std::fs::write(&p, "---\nname: openagentd\ndescription: d\nmodel: anthropic:claude\n---\n").unwrap();
+        assert_eq!(read_default_model(dir.path(), &yaml).as_deref(), Some("anthropic:claude"));
         assert_eq!(provider_of("anthropic:claude").as_deref(), Some("anthropic"));
         assert_eq!(provider_of(":x"), None);
+    }
+
+    #[test]
+    fn the_profiles_section_lists_each_profile_its_warnings_and_the_skipped_files() {
+        let dir = tempfile::tempdir().unwrap();
+        let write = |name: &str, text: &str| std::fs::write(dir.path().join(name), text).unwrap();
+        write("openagentd.md", "---\nname: openagentd\ndescription: The default.\nmodel: p:big\n---\n");
+        write("media.md", "---\nname: media\ndescription: Edits video.\nmodel: p:small\ncolor: blue\n---\n");
+        write("draft.md", "---\nname: draft\ndescription: No model yet.\n---\n");
+
+        let loaded = profiles::load(&Roots { project: None, global: dir.path(), plugins: &[] }, &Env { tools: vec!["read"] });
+        let lines = profile_lines(&loaded);
+
+        assert_eq!(lines[0], (Mark::Ok, "openagentd  p:big  global  (default)".to_string()));
+        assert_eq!(lines[1], (Mark::Ok, "media       p:small  global".to_string()));
+        assert_eq!(lines[2], (Mark::Warn, "media: color: not supported here; ignored".to_string()));
+        assert_eq!(lines[3].0, Mark::Warn);
+        assert!(lines[3].1.starts_with("Skipped ") && lines[3].1.contains("draft.md: no model"), "{:?}", lines[3]);
+        assert_eq!(lines.len(), 4);
     }
 
     fn module(id: &str, state: &str, error: Option<&str>) -> Value {

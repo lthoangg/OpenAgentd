@@ -127,8 +127,9 @@ cmd_up() {
   echo $! >"$DRIVE_DIR/api.pid"
   wait_for "backend" "$API/health/ready" api
 
-  # Point the agent's default model at the stub (settings.yaml → agent:).
-  curl -sf -X PUT "$API/agent/settings" -H 'Content-Type: application/json' -d '{"model": "local:stub"}' >/dev/null \
+  # Give the default agent the stub, as a first model choice does: it writes
+  # config/agents/openagentd.md.
+  curl -sf -X POST "$API/settings/default-model" -H 'Content-Type: application/json' -d '{"provider_model": "local:stub"}' >/dev/null \
     || fail "the backend did not take the stub as the default model"
 
   # Have the backend read each provider's model list from the stub, as the

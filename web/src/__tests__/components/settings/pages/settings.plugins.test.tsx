@@ -371,22 +371,6 @@ describe('PluginsSettingsPage — bundles', () => {
     expect(within(quiet).getByText('None requested')).toBeInTheDocument()
   })
 
-  it('names the agents a bundle adds under its permissions, and says nothing when it adds none', () => {
-    const withAgents: PluginBundle = { ...CHANGELOG, agents: ['media', 'editor'] }
-    renderPage({ ...DATA, bundles: [withAgents, { ...CHANGELOG, name: 'plain', agents: [] }] })
-
-    const row = bundleRow('changelog-tools')
-    expect(within(row).getByText(/1 skill · 1 connector · 1 tool · 2 agents/)).toBeInTheDocument()
-    fireEvent.click(within(row).getByRole('button'))
-    const line = within(row).getByText('Adds agents:').parentElement as HTMLElement
-    expect(line).toHaveTextContent('Adds agents: media, editor')
-    expect(within(line).getByText('editor').tagName).toBe('CODE')
-
-    const plain = bundleRow('plain')
-    fireEvent.click(within(plain).getByRole('button'))
-    expect(within(plain).queryByText('Adds agents:')).toBeNull()
-  })
-
   it('says "None" for a kind of content a bundle does not have', () => {
     renderPage(WITH_BUNDLES)
     const row = bundleRow('broken-bundle')

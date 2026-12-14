@@ -158,7 +158,7 @@ async fn http_api_end_to_end() {
     // ── first-run workspace: the built-in agent waits for a model ─────────
     let (st, v) = c.json("GET", "/api/agent/settings", None).await;
     assert_eq!((st, v), (StatusCode::OK, json!({"model": null, "thinking_level": null})));
-    assert!(appv3_core::settings().agents_dir.join("openagentd.md").is_file(), "the default agent's profile is created once");
+    assert!(!appv3_core::settings().agents_dir.join("openagentd.md").exists(), "the default agent's profile is written when a model is first chosen");
     let (st, _) = c.json("GET", "/api/agents", None).await;
     assert_eq!(st, StatusCode::NOT_FOUND, "the agent file API is gone");
 

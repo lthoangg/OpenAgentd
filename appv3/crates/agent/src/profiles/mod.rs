@@ -8,34 +8,36 @@
 //! global, then plugin; between two plugins the one whose name sorts first
 //! wins, and its profile says so in a warning. [`load`] returns the winners.
 //!
+//! Every profile names its own model (`<provider>:<model>`); the default
+//! agent, `openagentd`, is the one new sessions run, and its model is the
+//! app's default ([`default`]). Profiles are only files: people edit them by
+//! hand or ask an agent to, and `agentd doctor` lists them with their
+//! warnings.
+//!
 //! A file written for another app loads when it can: field aliases are read
-//! (`parse`), a tool or a model this app lacks is dropped with a warning,
-//! and a connector given as a whole server definition is ignored, because a
+//! (`parse`), a tool this app lacks is dropped with a warning, and a
+//! connector given as a whole server definition is ignored, because a
 //! downloaded file must not start a program. A file that cannot be a
-//! profile at all (no header, no description, a bad name) is skipped and
-//! listed in [`Loaded::skipped`].
+//! profile at all (no header, no description, no model, a bad name) is
+//! skipped and listed in [`Loaded::skipped`]. Both are logged once per
+//! process ([`log_once`]).
 //!
 //! Nothing here keeps a profile in memory: files are read when asked, and a
 //! session keeps its own copy of the profile it started with ([`ProfileCopy`]).
-//! Writing goes through [`store`]: only the canonical header keys are
-//! written, and project paths stay inside the validated workspace.
 
-mod default;
+pub mod default;
 mod parse;
-mod store;
 #[cfg(test)]
 mod tests;
 
-pub use default::{ensure_default_file, DEFAULT_PROFILE};
-pub use store::{delete, save, ProfileInput, Scope};
+pub use default::DEFAULT_PROFILE;
 
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, OnceLock};
 
-/// The default agent's profile name: `openagentd.md`, or a virtual profile
-/// with no instructions while no such file exists.
+/// The default agent's profile name: `openagentd.md`.
 pub const DEFAULT_NAME: &str = "openagentd";
 
 /// The pre-v4 agent file, which is not a profile.
@@ -72,7 +74,8 @@ pub struct Profile {
     /// The plugin that ships it, for [`Source::Plugin`].
     pub plugin: Option<String>,
     pub path: PathBuf,
-    pub model: Option<String>,
+    /// `<provider>:<model>`.
+    pub model: String,
     pub thinking_level: Option<String>,
     /// This app's tool names; `None` means every tool.
     pub tools: Option<Vec<String>>,
@@ -80,8 +83,6 @@ pub struct Profile {
     pub skills: Vec<String>,
     /// Connector (MCP server) names; `None` means every connector.
     pub connectors: Option<Vec<String>>,
-    /// The user may start a session as this profile.
-    pub user_invocable: bool,
     /// An agent may start it with `team`.
     pub model_invocable: bool,
     pub instructions: String,
@@ -89,38 +90,6 @@ pub struct Profile {
     pub overrides: Option<Source>,
     pub is_default: bool,
     pub warnings: Vec<String>,
-}
-
-impl Profile {
-    /// The profile as the API sends it.
-    pub fn to_json(&self) -> serde_json::Value {
-        let mut m = serde_json::json!({
-            "name": self.name,
-            "description": self.description,
-            "source": self.source.as_str(),
-            "path": self.path.display().to_string(),
-            "tools": self.tools,
-            "disallowed_tools": self.disallowed_tools,
-            "skills": self.skills,
-            "connectors": self.connectors,
-            "user_invocable": self.user_invocable,
-            "model_invocable": self.model_invocable,
-            "instructions": self.instructions,
-            "is_default": self.is_default,
-            "warnings": self.warnings,
-        });
-        let o = m.as_object_mut().expect("an object");
-        let mut put = |k: &str, v: Option<&str>| {
-            if let Some(v) = v {
-                o.insert(k.into(), v.into());
-            }
-        };
-        put("plugin", self.plugin.as_deref());
-        put("model", self.model.as_deref());
-        put("thinking_level", self.thinking_level.as_deref());
-        put("overrides", self.overrides.map(Source::as_str));
-        m
-    }
 }
 
 /// A file that could not become a profile, and why.
@@ -141,17 +110,6 @@ pub struct Loaded {
 }
 
 impl Loaded {
-    /// The `GET /api/agent-profiles` body: every profile, the ones a nearer
-    /// profile hides included, and the files that were skipped.
-    pub fn to_json(&self) -> serde_json::Value {
-        let mut all: Vec<&Profile> = self.profiles.iter().chain(self.shadowed.iter()).collect();
-        all.sort_by(|a, b| b.is_default.cmp(&a.is_default).then_with(|| a.name.cmp(&b.name)).then(a.source.cmp(&b.source)));
-        serde_json::json!({
-            "profiles": all.iter().map(|p| p.to_json()).collect::<Vec<_>>(),
-            "skipped": self.skipped.iter().map(|s| serde_json::json!({"path": s.path.display().to_string(), "reason": s.reason})).collect::<Vec<_>>(),
-        })
-    }
-
     pub fn find(&self, name: &str) -> Option<&Profile> {
         self.profiles.iter().find(|p| p.name == name)
     }
@@ -179,23 +137,15 @@ pub struct Roots<'a> {
     pub plugins: &'a [Arc<PluginAgents>],
 }
 
-/// What a profile is checked against: this app's tools and models.
+/// What a profile is checked against: this app's tools.
 pub struct Env {
     pub tools: Vec<&'static str>,
-    pub known_model: fn(&str) -> bool,
 }
 
 impl Env {
     pub fn live() -> Self {
-        Env { tools: crate::tool_registry::TOOLS.iter().map(|e| e.name).collect(), known_model: model_is_known }
+        Env { tools: crate::tool_registry::TOOLS.iter().map(|e| e.name).collect() }
     }
-}
-
-/// Whether `model` is `<provider>:<model>` of a provider this app has.
-/// Which models a provider serves is its own list, so the name is not
-/// checked past that.
-pub fn model_is_known(model: &str) -> bool {
-    model.split_once(':').is_some_and(|(provider, name)| !name.trim().is_empty() && appv3_providers::catalog::find(provider).is_some())
 }
 
 /// The global profiles folder.
@@ -215,27 +165,18 @@ pub fn project_dir(workspace: Option<&str>) -> Option<PathBuf> {
     Some(resolved.join(".agents").join("agents"))
 }
 
-/// [`load`] from the app's own folders and checks. Without an
-/// `openagentd.md` the default agent is still listed, with no instructions,
-/// since that is what a default session then runs.
+/// [`load`] from the app's own folders and checks.
 pub fn load_live(workspace: Option<&str>) -> Loaded {
     let global = global_dir();
     let plugins = plugin_agents();
-    let mut loaded = load(&Roots { project: project_dir(workspace), global: &global, plugins: &plugins }, &Env::live());
-    if loaded.find(DEFAULT_NAME).is_none() {
-        loaded.profiles.insert(0, virtual_default_profile(&global));
-    }
-    loaded
+    load(&Roots { project: project_dir(workspace), global: &global, plugins: &plugins }, &Env::live())
 }
 
-/// The default profile while no `openagentd.md` exists: the shipped file's
-/// header with no instructions, at the path a save would write.
-fn virtual_default_profile(global: &Path) -> Profile {
-    let path = global.join(format!("{DEFAULT_NAME}.md"));
-    let mut p = parse::parse_text(DEFAULT_PROFILE, DEFAULT_NAME, &path, Source::Global, None, &Env::live()).expect("the shipped default profile parses");
-    p.instructions.clear();
-    p.is_default = true;
-    p
+/// Log `line` for `path` unless this process logged the same before: the
+/// files are read on every turn, and a warning repeated each time is noise.
+fn log_once(path: &Path, line: &str) -> bool {
+    static SEEN: OnceLock<Mutex<HashSet<(PathBuf, String)>>> = OnceLock::new();
+    SEEN.get_or_init(Default::default).lock().unwrap().insert((path.to_path_buf(), line.to_string()))
 }
 
 fn markdown_files(dir: &Path) -> Vec<PathBuf> {
@@ -254,9 +195,17 @@ fn markdown_files(dir: &Path) -> Vec<PathBuf> {
 pub fn load(roots: &Roots, env: &Env) -> Loaded {
     let mut skipped = vec![];
     let mut read = |path: &Path, source: Source, plugin: Option<&str>| match parse::parse_file(path, source, plugin, env) {
-        Ok(p) => Some(p),
+        Ok(p) => {
+            let warnings = p.warnings.join("; ");
+            if !warnings.is_empty() && log_once(path, &warnings) {
+                tracing::warn!("agent_profile_warnings name={} path={} warnings={}", p.name, path.display(), warnings);
+            }
+            Some(p)
+        }
         Err(reason) => {
-            tracing::warn!("agent_profile_skipped path={} reason={}", path.display(), reason);
+            if log_once(path, &reason) {
+                tracing::warn!("agent_profile_skipped path={} reason={}", path.display(), reason);
+            }
             skipped.push(Skipped { path: path.to_path_buf(), reason });
             None
         }
@@ -338,15 +287,16 @@ impl From<&Profile> for ProfileCopy {
             disallowed_tools: p.disallowed_tools.clone(),
             skills: p.skills.clone(),
             connectors: p.connectors.clone(),
-            model: p.model.clone(),
+            model: Some(p.model.clone()),
             thinking_level: p.thinking_level.clone(),
         }
     }
 }
 
 impl ProfileCopy {
-    /// The default agent with no instructions, used while no `openagentd.md`
-    /// exists.
+    /// The default agent with no instructions and no model of its own: what
+    /// a session runs while the app is not set up (its turn then reports
+    /// that no model is chosen) or when its stored copy cannot be read.
     pub fn virtual_default() -> Self {
         ProfileCopy { name: DEFAULT_NAME.into(), ..Default::default() }
     }
@@ -357,25 +307,22 @@ impl ProfileCopy {
     }
 }
 
-/// Who starts a session: a person on the New session screen, or an agent
-/// with `team`. Each may start only the profiles that allow it.
+/// Who starts a session: the app for a new session, which runs the default
+/// agent, or an agent with `team`, which may start only profiles that allow it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum StartedBy {
-    User,
+    App,
     Agent,
 }
 
 /// The copy a new session of profile `name` keeps: the file as it stands
-/// now (or the virtual default for [`DEFAULT_NAME`]), with the skills it
-/// lists loaded in full after its instructions. A skill that cannot be found
-/// is left out and logged.
+/// now, with the skills it lists loaded in full after its instructions. A
+/// skill that cannot be found is left out and logged.
 pub async fn start_copy(workspace: Option<&str>, name: &str, by: StartedBy) -> Result<ProfileCopy, String> {
     let loaded = load_live(workspace);
     let mut copy = match loaded.find(name) {
-        Some(p) if by == StartedBy::User && !p.user_invocable => return Err(format!("The agent `{name}` is not for starting a session by hand.")),
         Some(p) if by == StartedBy::Agent && !p.model_invocable => return Err(format!("The agent `{name}` cannot be started by another agent.")),
         Some(p) => ProfileCopy::from(p),
-        None if name == DEFAULT_NAME => ProfileCopy::virtual_default(),
         None => return Err(format!("There is no agent named `{name}`.")),
     };
     let ws = workspace.map(str::trim).filter(|w| !w.is_empty()).map(Path::new);

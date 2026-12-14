@@ -15,7 +15,6 @@ import type { ReactNode } from 'react'
 
 import { getCodingWorkspaceStatus } from '@/api/client'
 import type { SessionSentFrom } from '@/api/types'
-import { AgentProfileTag } from './AgentProfileTag'
 import { HeaderSessionTitle } from './HeaderSessionTitle'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { queryKeys } from '@/queries/keys'
@@ -41,7 +40,6 @@ interface HeaderCrumbProps {
   sentFrom?: SessionSentFrom | null
   onOpenSession?: (sessionId: string, workspace: string) => void
   /** The agent profile the session runs as, when it is not the default one. */
-  agentProfile?: string | null
 }
 
 function Part({ children, mono = false }: { children: ReactNode; mono?: boolean }) {
@@ -89,7 +87,6 @@ export function HeaderCrumb({
   onOpenParent,
   sentFrom = null,
   onOpenSession,
-  agentProfile = null,
 }: HeaderCrumbProps) {
   const repo = useRepoPart(workspace, checkoutName, isChat)
   // The parent's title, usually cached already (the sidebar, or the chat
@@ -122,7 +119,6 @@ export function HeaderCrumb({
           <span data-header-crumb-title="" className="flex min-w-0 text-(--color-text)">
             <HeaderSessionTitle key={sessionId ?? 'new'} sessionId={sessionId} title={sessionTitle} />
           </span>
-          {agentProfile && <AgentProfileTag name={agentProfile} />}
         </>
       )}
       {repo && (

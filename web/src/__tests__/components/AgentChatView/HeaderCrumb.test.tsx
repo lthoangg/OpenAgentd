@@ -38,15 +38,6 @@ describe('HeaderCrumb', () => {
     expect(text()).toBe('storefront · Fix checkout total rounding · main')
   })
 
-  it('names the agent profile, small and muted, right after the title', () => {
-    const { text, crumb } = renderCrumb({ agentProfile: 'reviewer' })
-    expect(text()).toBe('storefront · Fix checkout total rounding Agent: reviewer · main')
-    const tag = crumb.querySelector('[data-agent-profile]') as HTMLElement
-    expect(tag).toHaveTextContent('reviewer')
-    expect(tag.className).toContain('text-meta')
-    expect(tag.className).toContain('text-(--color-text-muted)')
-  })
-
   it('names the worktree instead of the branch inside a worktree', () => {
     const { text } = renderCrumb({ checkoutName: 'fix-rounding' }, { is_git_repo: true, branch: 'oad/fix-rounding' })
     expect(text()).toBe('storefront · Fix checkout total rounding · fix-rounding')

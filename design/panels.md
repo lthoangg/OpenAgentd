@@ -119,8 +119,8 @@ Settings adds its own shell on top:
   column.
 - **Pages.** Every page is a row of the sidebar, under a heading for what
   it is about; no page is a list of links to others. **General**:
-  Appearance, Session view, and Desktop app in the desktop app. **Agent**: Models
-  & keys, Agents, Tools, Permissions, Web search, Memory, Sessions, Workspaces. **Remote control**:
+  Appearance, Session view, and Desktop app in the desktop app. **Agent**: Model
+  providers, Tools, Permissions, Web search, Memory, Sessions, Workspaces. **Remote control**:
   Local servers (this computer, the ones added by address, the local
   network) and Account devices (the account's computers and phones; shown
   where the server has the account, and always in the desktop and phone
@@ -136,7 +136,7 @@ Settings adds its own shell on top:
   narrow or short for the sidebar, keeps the overlay header
   (`OverlayHeader`) with Back and Done; in dark mode it is `bg-page` with
   no bottom line, so it reads as the card's top.
-- **Models & keys.** Providers split in two: **Connected** (a key, a
+- **Model providers.** Providers split in two: **Connected** (a key, a
   sign-in or a running local server, hidden ones included with their chip)
   first, then **Add a provider**: a filter, the first four, and "Show N
   more" for the rest. A provider to add shows a Connect button where the
@@ -181,17 +181,9 @@ Settings adds its own shell on top:
 - **Long lists are rows, not cards.** Models is one bordered list of
   rows (name, a subline such as "API key · 1 key · 13 models", a status
   chip); a row opens in place. Secondary row actions go in a "More" menu.
-- **Agents.** Agent profiles, listed in groups by where the file lives: This
-  workspace (the open one), Global, then one group per plugin. A row is
-  the name with chips for what it allows ("You can start", "Agents can
-  start", "Overrides global", "Default"), the description, the model in
-  mono (or "Default model"), and one line per warning; the default agent
-  with no instructions adds a hint. A row opens the editor; a plugin's row
-  is read-only with "Copy to edit". On a phone New agent docks under the
-  list. The editor follows One save rule: Name, Where, Description, Model
-  and Thinking, "Who can start it" (two switches), Tools, Skills,
-  Connectors and Instructions, with the file it writes under the name and
-  Delete as the danger row.
+- **Agent profiles have no page.** They are files (`agents/*.md`), each
+  naming its own model; the default agent's `model:` is the default model.
+  People edit them by hand or ask an agent, and `agentd doctor` lists them.
 - **Local servers.** The same `AppBackendPanel` appears in Settings →
   Local servers and as the Computers dialog (with the account's computers
   added). The dialog is used before the app is ready, from the footer

@@ -13,8 +13,6 @@ mock.module("pele/lazy", () => ({
 
 import { BASE_SLASH_COMMANDS, parseBuiltInSlashCommand } from "@/components/AgentChatView/helpers"
 import { FileRefContext, type FileRefOpener } from "@/components/FileRefLink"
-import { AgentPicker } from "@/components/NewSession/AgentPicker"
-import { pageLabel } from "@/components/settings/sections"
 import { restoreDockStrip } from "@/components/WorkspacePanel/dock-strip"
 import { RESULT_TAB } from "@/components/WorkspacePanel/dock-tabs"
 import { isShellLanguage, registerTerminalRunner } from "@/lib/terminal-run"
@@ -58,16 +56,7 @@ afterEach(() => {
 describe("app guide contract (appv3/crates/agent/data/builtin_prompts.json app_guide)", () => {
   it("has a rule for each thing checked here, and no others", () => {
     const titles = guide.split("\n").flatMap((l) => l.match(/^- \*\*(.+?)\.\*\*/)?.[1] ?? [])
-    expect(titles).toEqual(["Commands the user must run", "Documents", "Local pages", "Goals", "Images and video", "Diagrams and math", "Code", "About the user", "Agents"])
-  })
-
-  it("names the Agent chip and Settings → Agents as the app labels them", () => {
-    const agents = rule("Agents")
-    expect(agents).toContain("Agent chip")
-    expect(agents).toContain(`Settings → ${pageLabel("agents")}`)
-    const profile = { name: "openagentd", description: "The default agent." } as Parameters<typeof AgentPicker>[0]["profiles"][number]
-    render(<AgentPicker profiles={[profile]} current="openagentd" phone={false} onSelect={() => {}} />)
-    expect(screen.getByRole("button", { name: "Agent: openagentd. Change agent" })).toBeTruthy()
+    expect(titles).toEqual(["Commands the user must run", "Documents", "Local pages", "Goals", "Images and video", "Diagrams and math", "Code", "About the user"])
   })
 
   it("names /onboard, which the app's slash menu lists and opens as a form", () => {

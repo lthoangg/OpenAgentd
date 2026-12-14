@@ -28,7 +28,6 @@ export function useChatSessionState() {
         parentSessionId: s.parentSessionId,
         leadName: s.leadName,
         sessionTitle: s.sessionTitle,
-        sessionAgentProfile: s.sessionAgentProfile,
         sessionSentFrom: s.sessionSentFrom,
         sessionModel: s.sessionModel,
         sessionFastMode: s.sessionFastMode,

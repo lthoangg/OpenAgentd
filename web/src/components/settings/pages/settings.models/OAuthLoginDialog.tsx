@@ -119,13 +119,14 @@ export function OAuthLoginDialog({
             const model = event.suggested_model
             if (model) {
               void configureDefaultModel(model)
-                .then(() => {
-                  // The agents' model changed on disk only now: refetch after.
+                .then(({ set }) => {
+                  // The model was set only now: refetch after.
                   void invalidateModelSetup(queryClient)
                   useToastStore.getState().push({
                     tone: 'success',
                     title: `Signed in to ${provider.label}`,
-                    description: 'Your agents are ready.',
+                    // Only a first model is set; a chosen one is kept.
+                    description: set ? `New sessions use ${model}.` : undefined,
                   })
                 })
                 .catch((err: unknown) => {

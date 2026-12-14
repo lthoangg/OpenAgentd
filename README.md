@@ -63,10 +63,10 @@
     <td width="50%" valign="top">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="documents/assets/readme/providers-dark.webp">
-        <img src="documents/assets/readme/providers-light.webp" alt="Settings, Models and keys: the default model, thinking level and the connected providers">
+        <img src="documents/assets/readme/providers-light.webp" alt="Settings, Model providers: the connected providers and their models">
       </picture>
       <h3>Bring your own models</h3>
-      Connect the providers you already use and choose a default model and thinking level. Keys stay on this computer.
+      Connect the providers you already use; each agent names the model it runs on. Keys stay on this computer.
     </td>
   </tr>
   <tr>

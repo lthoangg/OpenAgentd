@@ -2,7 +2,23 @@
 // the second, and the first turns back to ready by itself when its cooldown
 // ends, in the run picker and in Settings, with no reload.
 // Feature notes: ../../features/cooldown.md
-export default async function cooldown({ page, expect, step, phone, api, newSessionInDemo, send, open, run, modelUrl }) {
+export default async function cooldown(ctx) {
+  // The keys point at the stub, so a 9Router "stub" would sit beside every
+  // other provider's in the model picker of the journeys that run after this
+  // one. They go when it ends, whether it passed or not.
+  try {
+    await journey(ctx)
+  } finally {
+    await removeKeys(ctx.api)
+  }
+}
+
+async function removeKeys(api) {
+  const { credentials } = await api("GET", "/settings/providers/router9/credentials")
+  for (const c of credentials) await api("DELETE", `/settings/providers/router9/credentials/${c.id}`)
+}
+
+async function journey({ page, expect, step, phone, api, newSessionInDemo, send, open, run, modelUrl }) {
   const SECONDS = 6
   // The cooldown is Retry-After plus the backend's clock-skew buffer, and the
   // list is read again a second after it ends.
@@ -27,8 +43,7 @@ export default async function cooldown({ page, expect, step, phone, api, newSess
 
   await step("two 9Router keys point at the stub", async () => {
     // Precondition: only this run's keys, the one the stub limits first.
-    const { credentials } = await api("GET", "/settings/providers/router9/credentials")
-    for (const c of credentials) await api("DELETE", `/settings/providers/router9/credentials/${c.id}`)
+    await removeKeys(api)
     const extra = { ROUTER9_BASE_URL: modelUrl }
     // The stub limits the key named drive-limited (see stub_model.py).
     const add = (label, key) => api("POST", "/settings/providers/router9/credentials", { label, extra, ...Object.fromEntries([["api_key", key]]) })

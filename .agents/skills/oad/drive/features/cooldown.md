@@ -43,7 +43,10 @@ cooldown ends. The limited row then turns ready again by itself.
   other key. The cooldown is that wait plus the backend's 2 s clock-skew
   buffer.
 - The journey deletes every 9Router key first, so the other width's keys
-  (and its sticky "in use" key) do not change which key a turn starts on.
+  (and its sticky "in use" key) do not change which key a turn starts on,
+  and deletes them again when it ends, pass or fail: a 9Router "stub" left in
+  the model picker would make later journeys (`protocols`, `run-picker`) find
+  two `stub` options.
 - `usage-limit` cannot sign in to a real provider: it adds two ChatGPT
   accounts to the `/settings/providers` answer and serves their `/usage`
   from the journey (`page.route`), so only the Settings rendering is real.

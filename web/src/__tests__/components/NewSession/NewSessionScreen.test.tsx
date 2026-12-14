@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { renderWithQuery } from '@/__tests__/helpers/comp-nz/render'
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
@@ -43,6 +44,7 @@ function renderScreen({
   here = [],
   everywhere = [],
   phone = false,
+  setup = null,
 }: {
   workspace?: string
   isChat?: boolean
@@ -52,6 +54,7 @@ function renderScreen({
   here?: SessionResponse[]
   everywhere?: SessionResponse[]
   phone?: boolean
+  setup?: ReactNode
   /** Whether any session exists (the starters); ``undefined``: not known yet. */
 } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
@@ -73,6 +76,7 @@ function renderScreen({
         composer={isMobile || leaving ? null : <textarea aria-label="Composer" />}
         isMobile={isMobile}
         phone={phone}
+        setup={setup}
         leaving={leaving}
         composerPlaceholderHeight={composerPlaceholderHeight}
         onSelectWorkspace={onSelectWorkspace}
@@ -185,6 +189,17 @@ describe('NewSessionScreen', () => {
     expect(screen.queryByLabelText('Shortcuts')).toBeNull()
     expect(screen.queryByText(/for commands/)).toBeNull()
     expect(screen.queryByText(/Start typing/)).toBeNull()
+  })
+
+  it('gives the setup card the composer\'s width on desktop, so their edges line up', () => {
+    renderScreen({ setup: <section aria-label="Setup card" /> })
+    // The composer's own wrapper (components/composer/Composer.tsx) is max-w-160.
+    expect(screen.getByRole('region', { name: 'Setup card' }).parentElement!.className).toContain('max-w-160')
+  })
+
+  it('lets the setup card fill the width on a phone', () => {
+    renderScreen({ phone: true, isMobile: true, setup: <section aria-label="Setup card" /> })
+    expect(screen.getByRole('region', { name: 'Setup card' }).parentElement!.className).not.toContain('max-w-160')
   })
 
   it('fades out as an inert copy that holds the composer’s place while leaving', () => {

@@ -127,7 +127,8 @@ export function NewSessionScreen({
         <div className="flex flex-col gap-3.5">
           {where}
           {treeError}
-          {setup && <div className="w-full">{setup}</div>}
+          {/* The composer's width (components/composer/Composer.tsx, max-w-160), so the card's edges line up with it. */}
+          {setup && <div className={`w-full ${isMobile ? '' : 'mx-auto max-w-160'}`}>{setup}</div>}
           {composer && <div className="w-full">{composer}</div>}
           {composer && !setup && !leaving && !isMobile && <KeyHintsLine />}
           {leaving && composerPlaceholderHeight !== undefined && (

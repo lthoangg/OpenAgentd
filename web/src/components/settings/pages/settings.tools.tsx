@@ -1,13 +1,17 @@
 /**
- * Settings → Tools: the agent's built-in tools. Every one is always on, so
- * the page only shows them, grouped by what they are for; connectors and
- * plugins add more on their own pages. Each row opens to the full
- * description the model gets.
+ * Settings → Tools: the Code checks switch (language servers, on by
+ * default), then the agent's built-in tools. Every tool is always on, so the
+ * page only shows them, grouped by what they are for; connectors and plugins
+ * add more on their own pages. Each row opens to the full description the
+ * model gets.
  */
 import { Fragment, useId, useMemo, useState, type ReactNode } from 'react'
 
 import { useRegistryQuery } from '@/queries'
+import { useLspSettingsQuery, useUpdateLspSettingsMutation } from '@/queries/useLspSettingsQuery'
 import { PanelSection } from '@/components/ui/panel-section'
+import { PanelRow } from '@/components/ui/panel-row'
+import { Switch } from '@/components/ui/switch'
 import { TEXT } from '@/components/ui/panel-tokens'
 import { Collapsible } from '@/components/ui/collapsible'
 import { InlineCode } from '@/components/ui/inline-code'
@@ -15,6 +19,8 @@ import { DisclosureButton } from '@/components/ui/link-row'
 import { SettingsLoadError, SettingsPage, SettingsSkeleton } from '@/components/settings/SettingsPage'
 import type { ToolCatalogEntry } from '@/api/types'
 import { cn } from '@/lib/utils'
+import { failureToast } from '@/lib/failure-toast'
+import { useToastStore } from '@/stores/useToastStore'
 import { pagePath } from '@/components/settings/sections'
 import type { SettingsSection } from '@/stores/useSettingsStore'
 
@@ -90,6 +96,35 @@ function ToolRow({ tool }: { tool: ToolCatalogEntry }) {
   )
 }
 
+/**
+ * Code checks: language servers check the files the agent edits
+ * (`appv3_tools::lsp`). Hidden for a server that predates the switch.
+ */
+function CodeChecksSection() {
+  const query = useLspSettingsQuery()
+  const update = useUpdateLspSettingsMutation()
+  const enabled = query.data?.enabled
+  if (typeof enabled !== 'boolean') return null
+  return (
+    <PanelSection title="Code checks" flush>
+      <PanelRow
+        label="Check code after edits"
+        htmlFor="code-checks"
+        description="After the agent edits a file, a language server for that language reports errors, and the agent sees them. Each server uses memory while it runs. Off stops the running servers."
+      >
+        <Switch
+          id="code-checks"
+          checked={enabled}
+          disabled={update.isPending}
+          onCheckedChange={(checked) => update.mutate({ enabled: checked }, {
+            onError: (cause) => useToastStore.getState().push(failureToast("Couldn't save the code checks setting", cause)),
+          })}
+        />
+      </PanelRow>
+    </PanelSection>
+  )
+}
+
 export function ToolsSettingsPage() {
   const registry = useRegistryQuery()
   const groups = useMemo(() => groupTools(registry.data?.tools ?? []), [registry.data?.tools])
@@ -97,7 +132,7 @@ export function ToolsSettingsPage() {
   const loading = registry.isLoading || (registry.isPlaceholderData && groups.length === 0)
 
   return (
-    <SettingsPage title="Tools" description="Built into the agent and always available. Nothing to turn on.">
+    <SettingsPage title="Tools" description="Built into the agent and always available.">
       {loading ? (
         <SettingsSkeleton label="Loading tools" />
       ) : registry.isError ? (
@@ -110,6 +145,7 @@ export function ToolsSettingsPage() {
       ) : (
         // The page sets the space between sections; no inner stack of its own.
         <>
+          <CodeChecksSection />
           {groups.map((g) => (
             <PanelSection key={g.title} title={g.title} flush>
               {g.tools.map((t) => (

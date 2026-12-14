@@ -174,4 +174,29 @@ export default async function settings({ page, expect, step, open, phone, api })
     await expect(dialog.getByRole("radiogroup", { name: "Text size" }).getByRole("radio", { name: "Large" })).toBeChecked()
     await expect(dialog.getByRole("radiogroup", { name: "Theme" }).getByRole("radio", { name: "Dark" })).toBeChecked()
   })
+
+  await step("Tools → Check code after edits: on by default, found by searching language server", async () => {
+    if (phone) await dialog.getByRole("button", { name: "Back to Settings" }).click()
+    await dialog.getByRole("searchbox", { name: "Search settings" }).fill("language server")
+    await dialog.getByRole("list", { name: "Search results" }).getByRole("button", { name: "Check code after edits, in Tools" }).click()
+    await expect(dialog.getByRole("heading", { name: "Tools", level: 1 })).toBeVisible()
+    await expect(dialog.getByRole("switch", { name: "Check code after edits" })).toBeChecked()
+    expect((await api("GET", "/settings/lsp")).enabled).toBe(true)
+  })
+
+  await step("turning code checks off is saved on the server and kept after a reload", async () => {
+    await dialog.getByRole("switch", { name: "Check code after edits" }).click()
+    await expect(dialog.getByRole("switch", { name: "Check code after edits" })).not.toBeChecked()
+    await expect.poll(async () => (await api("GET", "/settings/lsp")).enabled).toBe(false)
+    await page.reload({ waitUntil: "load" })
+    await openSettings()
+    await pageRow("Tools").click()
+    await expect(dialog.getByRole("switch", { name: "Check code after edits" })).not.toBeChecked()
+  })
+
+  await step("turning code checks on again saves it", async () => {
+    await dialog.getByRole("switch", { name: "Check code after edits" }).click()
+    await expect(dialog.getByRole("switch", { name: "Check code after edits" })).toBeChecked()
+    await expect.poll(async () => (await api("GET", "/settings/lsp")).enabled).toBe(true)
+  })
 }

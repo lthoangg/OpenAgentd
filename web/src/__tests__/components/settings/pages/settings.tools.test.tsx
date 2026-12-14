@@ -1,9 +1,9 @@
 /**
- * Settings → Tools lists every built-in tool, grouped, and offers nothing to
- * change: they are all always on.
+ * Settings → Tools: the Code checks switch (language servers), then every
+ * built-in tool, grouped, with nothing to change: they are all always on.
  */
 import { afterEach, describe, expect, it, mock } from 'bun:test'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 
 const TOOLS = [
   {
@@ -19,22 +19,78 @@ const TOOLS = [
 let registry: Record<string, unknown> = {}
 mock.module('@/queries', () => ({ useRegistryQuery: () => registry }))
 
+let lsp: { data?: { enabled?: boolean } } = { data: { enabled: true } }
+let saveFails = false
+const saved: unknown[] = []
+const pushed: unknown[] = []
+mock.module('@/queries/useLspSettingsQuery', () => ({
+  useLspSettingsQuery: () => lsp,
+  useUpdateLspSettingsMutation: () => ({
+    isPending: false,
+    mutate: (body: { enabled: boolean }, opts: { onError: (e: Error) => void }) => {
+      saved.push(body)
+      if (saveFails) opts.onError(new Error('PUT /settings/lsp: 500'))
+      else lsp = { data: { ...lsp.data, enabled: body.enabled } }
+    },
+  }),
+}))
+mock.module('@/stores/useToastStore', () => ({ useToastStore: { getState: () => ({ push: (t: unknown) => pushed.push(t) }) } }))
+
 const { ToolsSettingsPage, groupTools } = await import('@/components/settings/pages/settings.tools')
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  lsp = { data: { enabled: true } }
+  saveFails = false
+  saved.length = 0
+  pushed.length = 0
+})
+
+const LOADED = { data: { tools: TOOLS, skills: [], providers: [], models: [] }, isLoading: false, isError: false, isPlaceholderData: false }
 
 describe('ToolsSettingsPage', () => {
-  it('lists every tool under its group, with no switch or Save', () => {
-    registry = { data: { tools: TOOLS, skills: [], providers: [], models: [] }, isLoading: false, isError: false, isPlaceholderData: false }
+  it('lists every tool under its group, with no switch or Save of its own', () => {
+    registry = LOADED
     render(<ToolsSettingsPage />)
     for (const t of TOOLS) expect(screen.getByText(t.name)).toBeTruthy()
     for (const heading of ['Files', 'Commands and web', 'Planning and teamwork', 'Other']) {
       expect(screen.getByRole('heading', { name: heading })).toBeTruthy()
     }
     expect(screen.getByText(/Set up in Agent → Web search\./)).toBeTruthy()
-    expect(screen.queryByRole('switch')).toBeNull()
+    expect(screen.getAllByRole('switch')).toHaveLength(1)
     expect(screen.queryByRole('checkbox')).toBeNull()
     expect(screen.queryByRole('button', { name: /save/i })).toBeNull()
+  })
+
+  it('shows Code checks first, on as the server says, and saves turning it off', () => {
+    registry = LOADED
+    const { rerender } = render(<ToolsSettingsPage />)
+    expect(screen.getAllByRole('heading', { level: 2 })[0]?.textContent).toBe('Code checks')
+    const sw = screen.getByRole('switch', { name: 'Check code after edits' })
+    expect(sw.getAttribute('aria-checked')).toBe('true')
+    fireEvent.click(sw)
+    expect(saved).toEqual([{ enabled: false }])
+    rerender(<ToolsSettingsPage />)
+    expect(screen.getByRole('switch', { name: 'Check code after edits' }).getAttribute('aria-checked')).toBe('false')
+  })
+
+  it('says a failed save and keeps the switch where the server has it', async () => {
+    registry = LOADED
+    saveFails = true
+    render(<ToolsSettingsPage />)
+    const sw = screen.getByRole('switch', { name: 'Check code after edits' })
+    fireEvent.click(sw)
+    await waitFor(() => expect(pushed).toHaveLength(1))
+    expect(JSON.stringify(pushed[0])).toContain("Couldn't save the code checks setting")
+    expect(sw.getAttribute('aria-checked')).toBe('true')
+  })
+
+  it('leaves Code checks out for a server without the switch', () => {
+    registry = LOADED
+    lsp = { data: {} }
+    render(<ToolsSettingsPage />)
+    expect(screen.queryByRole('switch')).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Code checks' })).toBeNull()
   })
 
   it('opens a tool to its full description only, with no parameter list', () => {

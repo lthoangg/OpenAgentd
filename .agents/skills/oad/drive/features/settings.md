@@ -17,6 +17,9 @@ Find a setting, change it, and have it stay changed.
   Connect button on each (no "Not connected" chip).
 - AWS Bedrock's card: region, profile, API key, and an optional project ID
   with a help line.
+- Tools → Code checks: the "Check code after edits" switch turns language
+  servers on or off on the server (`GET|PUT /settings/lsp`, `enabled`); on
+  by default.
 
 ## How to get to it (user POV)
 

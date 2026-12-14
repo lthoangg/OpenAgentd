@@ -8,6 +8,8 @@ import type { SSECallbacks } from '../sse'
 import { parseDetailOrThrow } from './_shared'
 
 export type LspToolsStatus = {
+  /** Settings → Tools → Code checks; off stops the servers and skips checks. */
+  enabled: boolean
   downloads_enabled: boolean
   python: { ty: boolean; ruff: boolean }
   typescript: {
@@ -21,6 +23,22 @@ export type LspToolsStatus = {
 export async function installTypeScriptLsp(): Promise<LspToolsStatus> {
   const res = await fetch(`${apiBaseUrl()}/settings/lsp/typescript/install`, { method: 'POST' })
   if (!res.ok) await parseDetailOrThrow(res, 'POST /settings/lsp/typescript/install')
+  return res.json()
+}
+
+export async function getLspSettings(): Promise<LspToolsStatus> {
+  const res = await fetch(`${apiBaseUrl()}/settings/lsp`)
+  if (!res.ok) await parseDetailOrThrow(res, 'GET /settings/lsp')
+  return res.json()
+}
+
+export async function updateLspSettings(body: { enabled: boolean }): Promise<LspToolsStatus> {
+  const res = await fetch(`${apiBaseUrl()}/settings/lsp`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+  if (!res.ok) await parseDetailOrThrow(res, 'PUT /settings/lsp')
   return res.json()
 }
 

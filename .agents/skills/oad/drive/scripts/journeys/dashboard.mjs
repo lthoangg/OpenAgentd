@@ -1,0 +1,71 @@
+// The Dashboard maps what runs: each running session as a card that says
+// what it does now, under the branch pill of the checkout it works in, and
+// two sessions on one branch share one pill. Desktop and a tablet's drawer
+// have it; a phone has none, and /dashboard there lands on Sessions.
+// Feature notes: ../../features/dashboard.md
+export default async function dashboard({ page, expect, step, api, seedSession, open, phone, width, run, demo }) {
+  if (phone) {
+    await step("a phone has no Dashboard: no row, and /dashboard opens Sessions", async () => {
+      await open("/")
+      await expect(page.getByRole("button", { name: /^Dashboard, / })).toHaveCount(0)
+      await open("/dashboard")
+      await expect(page).toHaveURL(/\/sessions$/)
+      await expect(page.getByRole("heading", { name: "Dashboard" })).toHaveCount(0)
+    })
+    return
+  }
+
+  // Preconditions: an earlier width's sessions are gone, so the counts are
+  // this run's. One session runs a shell command, one waits on a build it
+  // started; both in demo on main. A third waits in a worktree.
+  const earlier = ((await api("GET", "/agent/sessions?active=true")).data ?? []).filter((s) => s.title?.startsWith("Dash "))
+  for (const s of earlier) await api("DELETE", `/agent/sessions/${s.id}`).catch(() => {})
+  const working = `Dash working ${run}`
+  const waiting = `Dash waiting ${run}`
+  const elsewhere = `Dash worktree ${run}`
+  const wait = (description) => JSON.stringify({ command: "sleep 25; echo built", background: true, wait: true, description })
+  const form = new FormData()
+  form.set("workspace", demo)
+  form.set("message", `${working} drive:shell ${JSON.stringify({ command: "sleep 20; echo done" })}`)
+  await api("POST", "/agent/chat", form)
+  await seedSession(`${waiting} drive:shell ${wait(`Build ${run}`)}`)
+  const tree = await api("POST", "/agent/workspace/worktrees", { source_workspace: demo, name: `dash-${run}` })
+  await seedSession(`${elsewhere} drive:shell ${wait(`Other ${run}`)}`, { workspace: tree.directory })
+
+  const card = (title) => page.getByRole("button", { name: new RegExp(`^${title}`) })
+
+  await step("the Dashboard row opens the map of what runs", async () => {
+    await open("/")
+    if (width === "tablet") await page.getByRole("button", { name: "Show sidebar" }).click()
+    const row = page.getByRole("button", { name: /^Dashboard, / })
+    await expect(row).toBeVisible()
+    await expect(row).toHaveAccessibleName(/working/)
+    await row.click()
+    await expect(page).toHaveURL(/\/dashboard$/)
+    await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible()
+  })
+
+  await step("each card says what its session does now; two on main share a pill", async () => {
+    await expect(card(working)).toHaveAccessibleName(/Working: shell · sleep 20/)
+    await expect(card(waiting)).toHaveAccessibleName(/Waits on: sleep 25/)
+    await expect(card(elsewhere)).toBeVisible()
+    await expect(page.getByRole("button", { name: "demo, main: 2 sessions" })).toBeVisible()
+    // The worktree is its own checkout, so its own pill.
+    await expect(page.getByRole("button", { name: /: 1 session$/ })).toBeVisible()
+  })
+
+  await step("a branch pill's menu offers its changes, a terminal and the filter", async () => {
+    await page.getByRole("button", { name: "demo, main: 2 sessions" }).click()
+    await page.getByRole("menuitem", { name: "Only this branch" }).click()
+    await expect(card(elsewhere)).toHaveCount(0)
+    await expect(card(working)).toBeVisible()
+    await page.getByRole("button", { name: /^Show everything/ }).click()
+    await expect(card(elsewhere)).toBeVisible()
+  })
+
+  await step("clicking a card opens its session", async () => {
+    await card(waiting).click()
+    await expect(page).toHaveURL(/\/[0-9a-f]{8}-[0-9a-f-]{27}/)
+    await expect(page.getByRole("heading", { name: "Dashboard" })).toHaveCount(0)
+  })
+}

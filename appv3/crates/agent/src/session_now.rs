@@ -110,6 +110,8 @@ mod tests {
         assert_eq!(tool_label("read", &json!({"path": "web/src/tray/tray.css"})), "read · web/src/tray/tray.css");
         assert_eq!(tool_label("patch", &json!({"patch_text": "*** Begin Patch\n*** Update File: web/src/a/tray.css\n@@"})), "patch · tray.css");
         assert_eq!(tool_label("plan", &json!({})), "plan");
+        assert_eq!(tool_label("web", &json!({"url": "https://example.com/a"})), "web · https://example.com/a");
+        assert_eq!(tool_label("web", &json!({"query": "rust axum"})), "web · rust axum");
     }
 
     #[test]

@@ -1,6 +1,6 @@
 /**
  * OpenAgentd API client — Settings → Web search: the ordered sources the
- * agent's `web_search` tool tries (top to bottom, moving on when one fails),
+ * agent's `web` tool tries for a search (top to bottom, moving on when one fails),
  * the model each provider source searches with, the Exa / Firecrawl keys,
  * and a test search.
  */

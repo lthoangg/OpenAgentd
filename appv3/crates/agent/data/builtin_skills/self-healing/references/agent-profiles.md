@@ -3,7 +3,8 @@
 An agent is a profile: a Markdown file with a YAML header and its
 instructions as the body. Every new session runs the default agent,
 `openagentd`; an agent starts another one with `team(agent="<name>")`.
-There is no settings screen for profiles: edit the files.
+Edit the files: by hand, with `patch`, or in Settings → Agents, which
+shows each one as its text.
 
 ## Where
 

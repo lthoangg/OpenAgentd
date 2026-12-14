@@ -120,7 +120,7 @@ Settings adds its own shell on top:
 - **Pages.** Every page is a row of the sidebar, under a heading for what
   it is about; no page is a list of links to others. **General**:
   Appearance, Session view, and Desktop app in the desktop app. **Agent**: Model
-  providers, Tools, Permissions, Web search, Memory, Sessions, Workspaces. **Remote control**:
+  providers, Agents, Tools, Permissions, Web search, Memory, Sessions, Workspaces. **Remote control**:
   Local servers (this computer, the ones added by address, the local
   network) and Account devices (the account's computers and phones; shown
   where the server has the account, and always in the desktop and phone
@@ -181,9 +181,13 @@ Settings adds its own shell on top:
 - **Long lists are rows, not cards.** Models is one bordered list of
   rows (name, a subline such as "API key · 1 key · 13 models", a status
   chip); a row opens in place. Secondary row actions go in a "More" menu.
-- **Agent profiles have no page.** They are files (`agents/*.md`), each
-  naming its own model; the default agent's `model:` is the default model.
-  People edit them by hand or ask an agent, and `agentd doctor` lists them.
+- **Agents are files.** Each profile is a file (`agents/*.md`) naming its
+  own model; the default agent's `model:` is the default model. Settings →
+  Agents shows them as Memory shows pages: the list (where each comes from,
+  its model, "N notes" for fields the app ignores, and "Not loaded" files
+  with why), and the open file as its highlighted text, saved from the save
+  bar. No fields or pickers stand in for the file. A plugin's file is
+  read-only; a phone edits one full screen.
 - **Local servers.** The same `AppBackendPanel` appears in Settings →
   Local servers and as the Computers dialog (with the account's computers
   added). The dialog is used before the app is ready, from the footer

@@ -128,7 +128,7 @@ mock.module('@/components/AgentChatView/useSlashCommands', () => ({
     handleSlashCommand: () => {},
     handleSnippetCommand: () => {},
     expandUserCommand: (content: string) => content,
-    formCommandFor: () => null,
+    openFormFor: () => false,
   }),
 }))
 mock.module('@/components/AgentChatView/useCommandPalette', () => ({

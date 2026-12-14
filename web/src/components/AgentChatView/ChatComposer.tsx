@@ -63,8 +63,8 @@ interface ChatComposerProps {
   onSnippetCommand: ComposerProps['onSnippetCommand']
   /** A user command's text expanded, else the text as it is. */
   expandUserCommand: (content: string) => Promise<string>
-  /** The skill whose form a bare ``/name`` opens instead of sending, or null. */
-  formCommandFor: (content: string) => string | null
+  /** Opens the form a bare ``/name`` asks for instead of sending; true when it did. */
+  openFormFor: (content: string) => boolean
   historyPrompts: string[]
   onDesignFeedbackRemoved: ComposerProps['onDesignFeedbackRemoved']
   onPlanCommentsRemoved: ComposerProps['onPlanCommentsRemoved']
@@ -116,7 +116,7 @@ export function ChatComposer({
   onSlashCommand,
   onSnippetCommand,
   expandUserCommand,
-  formCommandFor,
+  openFormFor,
   historyPrompts,
   onDesignFeedbackRemoved,
   onPlanCommentsRemoved,
@@ -260,11 +260,12 @@ export function ChatComposer({
         if (!workspace) return
         if (handleBtwSubmit(content, files)) return
         if (!files || files.length === 0) {
-          const builtInCmd = parseBuiltInSlashCommand(content) ?? formCommandFor(content)
+          const builtInCmd = parseBuiltInSlashCommand(content)
           if (builtInCmd) {
             onSlashCommand(builtInCmd)
             return
           }
+          if (openFormFor(content)) return
         }
         await steer.submit({ workspace, content, files, mentions, delivery })
       }}

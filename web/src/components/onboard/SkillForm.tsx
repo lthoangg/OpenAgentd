@@ -64,7 +64,7 @@ function FieldControl({ field, id, value, onChange }: { field: SkillFormField; i
   }
 }
 
-function SkillFormFields({ request, workspace, phone, onClose }: { request: SkillFormRequest; workspace: string; phone: boolean; onClose: () => void }) {
+function SkillFormFields({ request, workspace, phone, onClose, onCancel }: { request: SkillFormRequest; workspace: string; phone: boolean; onClose: () => void; onCancel: () => void }) {
   const ids = useId()
   const { form, name } = request
   const [answers, setAnswers] = useState<Answers>(() => startingAnswers(form))
@@ -80,7 +80,7 @@ function SkillFormFields({ request, workspace, phone, onClose }: { request: Skil
 
   const buttons = (
     <>
-      <Button type="button" onClick={onClose}>Cancel</Button>
+      <Button type="button" onClick={onCancel}>Cancel</Button>
       <Button type="submit" variant="primary" disabled={!canSend}>{form.submit ?? 'Send'}</Button>
     </>
   )
@@ -114,14 +114,19 @@ export function SkillForm({ workspace }: { workspace: string }) {
   const [shown, setShown] = useState(request)
   if (request && request !== shown) setShown(request)
   if (!shown) return null
+  // Closing without sending (Cancel, the sheet's close, the dialog's dismiss).
+  const cancel = () => {
+    if (request) request.onCancel?.()
+    close()
+  }
   const open = request !== null
   const title = shown.form.title ?? `/${shown.name.replace('/', ':')}`
   const description = shown.form.description ?? shown.description
-  const fields = <SkillFormFields key={shown.name} request={shown} workspace={workspace} phone={phone} onClose={close} />
+  const fields = <SkillFormFields key={shown.name} request={shown} workspace={workspace} phone={phone} onClose={close} onCancel={cancel} />
 
   if (phone) {
     return (
-      <BottomSheet open={open} onClose={close} label={title}>
+      <BottomSheet open={open} onClose={cancel} label={title}>
         <div className="px-4 pb-2">
           <h2 className="text-title leading-snug font-semibold text-(--color-text)">{title}</h2>
           {description && <p className="mt-1.5 text-meta text-(--color-text-muted)">{description}</p>}
@@ -131,7 +136,7 @@ export function SkillForm({ workspace }: { workspace: string }) {
     )
   }
   return (
-    <Dialog open={open} onOpenChange={(next) => { if (!next) close() }}>
+    <Dialog open={open} onOpenChange={(next) => { if (!next) cancel() }}>
       <DialogContent size="md">
         <DialogHeader className="mb-4">
           <DialogTitle>{title}</DialogTitle>

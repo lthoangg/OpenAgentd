@@ -1,7 +1,7 @@
 /**
  * The skill form on screen (`components/onboard/SkillForm`): the skill a
  * pick from the `/` menu or the palette asked for, or `null`. The form
- * closes itself on Cancel and on Send.
+ * closes itself on Send and cancels on Cancel.
  */
 import { create } from 'zustand'
 
@@ -13,6 +13,8 @@ export interface SkillFormRequest {
   /** The skill's description, shown when the form has none. */
   description: string
   form: SkillFormSpec
+  /** Runs when the user cancels the form rather than sending it. */
+  onCancel?: () => void
 }
 
 interface SkillFormStore {

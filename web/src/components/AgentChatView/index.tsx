@@ -379,7 +379,7 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
     handleSlashCommand,
     handleSnippetCommand,
     expandUserCommand,
-    formCommandFor,
+    openFormFor,
   } = useSlashCommands({
     agentWorkspace,
     inputRef,
@@ -498,7 +498,7 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
       onSlashCommand={handleSlashCommand}
       onSnippetCommand={handleSnippetCommand}
       expandUserCommand={expandUserCommand}
-      formCommandFor={formCommandFor}
+      openFormFor={openFormFor}
       historyPrompts={historyPrompts}
       onDesignFeedbackRemoved={handleDesignFeedbackRemoved}
       onPlanCommentsRemoved={handlePlanCommentsRemoved}

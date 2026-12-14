@@ -91,13 +91,14 @@ export default async function skillForms({ page, expect, step, phone, newSession
     expect(prompt).toContain(`ARGUMENTS: - Since tag: v-${slug}\n- Tone: Upbeat\n- Breaking only: Yes`)
   })
 
-  await step("a bare /name sent opens the form; Cancel keeps the chat as it was", async () => {
+  await step("a bare /name sent opens the form; Cancel puts /name back and sends nothing", async () => {
     await input().fill(`/${skill}`)
     await input().press("Enter")
     const form = page.getByRole("dialog", { name: title })
     await expect(form).toBeVisible()
     await form.getByRole("button", { name: "Cancel" }).click()
     await expect(form).toHaveCount(0)
+    await expect(input()).toHaveValue(`/${skill}`)
     await expect(page.getByText(/^Stub reply \(chat\): /)).toHaveCount(2)
   })
 

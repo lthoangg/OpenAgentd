@@ -64,11 +64,24 @@ describe('SkillForm', () => {
     expect(useSkillFormStore.getState().request).toBeNull()
   })
 
-  it('Cancel closes without sending', () => {
+  it('Cancel closes without sending, and runs the opener\'s cancel', () => {
+    const onCancel = mock(() => {})
+    act(() => useSkillFormStore.getState().show({ name: 'notes', description: 'Draft notes', form, onCancel }))
     render(<SkillForm workspace="/tmp/project" />)
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(sendMessage).not.toHaveBeenCalled()
+    expect(onCancel).toHaveBeenCalledTimes(1)
     expect(useSkillFormStore.getState().request).toBeNull()
+  })
+
+  it('Send does not run the opener\'s cancel', () => {
+    const onCancel = mock(() => {})
+    act(() => useSkillFormStore.getState().show({ name: 'notes', description: 'Draft notes', form, onCancel }))
+    render(<SkillForm workspace="/tmp/project" />)
+    fireEvent.change(screen.getByLabelText(/Since tag/), { target: { value: 'v1' } })
+    fireEvent.click(draft())
+    expect(sendMessage).toHaveBeenCalledTimes(1)
+    expect(onCancel).not.toHaveBeenCalled()
   })
 
   it('a select starts on its placeholder and shows the option picked', () => {

@@ -12,7 +12,7 @@
  *     actions read straight off ``useAgentStore.getState()`` since they're
  *     one-shot imperative calls, not part of the render subscription).
  *     A skill that declares a form opens it (``useSkillFormStore``) on pick
- *     or as a bare ``/name``.
+ *     or as a bare ``/name``; Cancel puts ``/name`` back in the box.
  *     ``onboard`` only opens the form (``useOnboardStore``); the form sends
  *     ``/onboard`` plus the answers as typed, and the server loads the skill
  *     of that name. The backend lists that skill as a command too: the menu
@@ -68,8 +68,8 @@ export interface UseSlashCommandsResult {
   /** Command files ``expandUserCommand`` expands: none on a server that runs them itself. */
   userCommandNames: Set<string>
   handleSlashCommand: (id: string) => void
-  /** The skill whose form a bare ``/name`` opens, or null. */
-  formCommandFor: (content: string) => string | null
+  /** Opens the form a bare ``/name`` asks for, and says whether it did. */
+  openFormFor: (content: string) => boolean
   handleSnippetCommand: (id: string) => Promise<string | null>
   /** *content* with a command file expanded, for an older server; unchanged otherwise. */
   expandUserCommand: (content: string) => Promise<string>
@@ -153,13 +153,24 @@ export function useSlashCommands({
 
   const formSkills = useMemo(() => (commandsQ.data?.commands ?? []).filter((c) => c.form), [commandsQ.data?.commands])
 
-  /** The skill a bare ``/name`` opens the form of, or null: ``/name text`` sends as typed. */
-  const formCommandFor = useCallback((content: string): string | null => {
+  /** Opens skill ``name``'s form from the box; Cancel puts ``/name`` back (the dialog hands focus back to the box). */
+  const openForm = useCallback((name: string): boolean => {
+    const skill = formSkills.find((c) => c.name === name)
+    if (!skill?.form) return false
+    useSkillFormStore.getState().show({
+      name: skill.name,
+      description: skill.description,
+      form: skill.form,
+      onCancel: () => inputRef.current?.setValue(`/${skill.name.replace('/', ':')}`),
+    })
+    return true
+  }, [formSkills, inputRef])
+
+  /** A bare ``/name`` sent opens that skill's form; ``/name text`` sends as typed (``false``). */
+  const openFormFor = useCallback((content: string): boolean => {
     const typed = content.trim()
-    if (!typed.startsWith('/') || /\s/.test(typed)) return null
-    const name = typed.slice(1).replace(':', '/')
-    return formSkills.some((c) => c.name === name) ? name : null
-  }, [formSkills])
+    return /^\/\S+$/.test(typed) && openForm(typed.slice(1).replace(':', '/'))
+  }, [openForm])
 
   const handleSlashCommand = useCallback((id: string) => {
     // A new-session draft has no session yet: say so instead of failing.
@@ -167,11 +178,7 @@ export function useSlashCommands({
       pushToast({ tone: 'info', title: 'Start a conversation first', description: `/${id} works on a session, and this one starts with your first message.` })
       return
     }
-    const formSkill = formSkills.find((c) => c.name === id)
-    if (formSkill?.form) {
-      useSkillFormStore.getState().show({ name: formSkill.name, description: formSkill.description, form: formSkill.form })
-      return
-    }
+    if (openForm(id)) return
     switch (id) {
       case 'stop':
         void stopTurn(inputRef.current)
@@ -252,7 +259,7 @@ export function useSlashCommands({
           )
         break
     }
-  }, [handleNewSession, inputRef, agentWorkspace, pushToast, onOpenSideQuestions, formSkills])
+  }, [handleNewSession, inputRef, agentWorkspace, pushToast, onOpenSideQuestions, openForm])
 
   /** On a server without ``chat.command_files``: if *content* starts with a
    *  command file's name, render it there and return the expanded body;
@@ -294,7 +301,7 @@ export function useSlashCommands({
     snippetCommands,
     userCommandNames,
     handleSlashCommand,
-    formCommandFor,
+    openFormFor,
     handleSnippetCommand,
     expandUserCommand,
   }

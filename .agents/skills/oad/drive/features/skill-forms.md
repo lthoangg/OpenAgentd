@@ -9,6 +9,7 @@ arguments in a form.
 - The `/` menu lists command files as skills.
 - Picking a form skill, or sending a bare `/name`, opens the form (a dialog
   on desktop, a bottom sheet on a phone); `/name text` sends as typed.
+  Cancel on a form opened from the box puts `/name` back in it.
 - Send posts `/name` and a `- Label: answer` line per answer; a toggle
   answers Yes or No.
 - ⌘K lists each form skill under Skills.

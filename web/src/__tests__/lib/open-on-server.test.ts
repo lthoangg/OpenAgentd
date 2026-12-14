@@ -21,7 +21,13 @@ let switchResult: Switch = { ok: true, reload: true }
 const connectAccountComputer = mock(async (..._args: unknown[]) => switchResult)
 const connectExternalBackend = mock(async (..._args: unknown[]) => switchResult)
 const reloadForBackendSwitch = mock(() => {})
-mock.module('@/lib/backend-switch', () => ({ connectAccountComputer, connectExternalBackend, reloadForBackendSwitch }))
+/** Whether the app has started on this page: where it has not, a switch lands by starting it. */
+let landing: 'started' | 'reloading' = 'reloading'
+const landOnSwitchedBackend = mock(async () => {
+  if (landing === 'reloading') reloadForBackendSwitch()
+  return landing
+})
+mock.module('@/lib/backend-switch', () => ({ connectAccountComputer, connectExternalBackend, reloadForBackendSwitch, landOnSwitchedBackend }))
 
 const { openSessionOnServer, sessionServerUnknown } = await import('@/lib/open-on-server')
 const { takePendingSessionOpen, PENDING_OPEN_EVENT } = await import('@/lib/pending-session-open')
@@ -56,6 +62,8 @@ beforeEach(() => {
   connectAccountComputer.mockClear()
   connectExternalBackend.mockClear()
   reloadForBackendSwitch.mockClear()
+  landOnSwitchedBackend.mockClear()
+  landing = 'reloading'
   useToastStore.setState({ toasts: [] })
   opened = 0
   window.addEventListener(PENDING_OPEN_EVENT, countOpen)
@@ -125,6 +133,16 @@ describe('openSessionOnServer', () => {
     status = onServer('', { servers: [], last_account_device: 'dev-mac' })
     expect(await openSessionOnServer({ sessionId: 's-linux', deviceId: 'dev-linux' })).toBe('switching')
     expect(connectAccountComputer.mock.calls[0][0]).toEqual({ deviceId: 'dev-linux', label: 'Linux · 9C02 E1B7', currentBaseUrl: '' })
+    expect(takePendingSessionOpen()).toBe('s-linux')
+  })
+
+  it('starts the app on the computer instead of reloading it when the tap launched the app', async () => {
+    landing = 'started'
+    status = onServer('', { servers: [] })
+    expect(await openSessionOnServer({ sessionId: 's-linux', deviceId: 'dev-linux' })).toBe('opened')
+    expect(landOnSwitchedBackend).toHaveBeenCalledTimes(1)
+    expect(reloadForBackendSwitch).not.toHaveBeenCalled()
+    // The root route of the app that just started opens it.
     expect(takePendingSessionOpen()).toBe('s-linux')
   })
 

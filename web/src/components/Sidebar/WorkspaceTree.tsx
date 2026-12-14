@@ -16,7 +16,8 @@ import type { Dispatch, SetStateAction } from 'react'
 import type { ReactNode } from 'react'
 import { ChevronRight, FolderPlus, GitBranch, Loader2, MessageCircle, MoreHorizontal, Plus } from 'lucide-react'
 import type { SessionResponse } from '@/api/types'
-import { sessionActivity, sessionWorking } from '@/lib/active-sessions'
+import { needsYouSessions, runningSessions, sessionActivity, sessionWorking } from '@/lib/active-sessions'
+import { useActiveSessionsQuery } from '@/queries/useSessionsQuery'
 import { cn } from '@/lib/utils'
 import { useRecentInput } from '@/hooks/useRecentInput'
 import { useSidebarViewStore } from '@/stores/useSidebarViewStore'
@@ -129,6 +130,12 @@ export function WorkspaceTree({
     visibleWorkspaces,
   } = tree
   const setGroupFilter = useSidebarViewStore((s) => s.setGroupFilter)
+  // The page lists a chat that waits or runs under Needs you or Running; its
+  // workspace's short list leaves it out.
+  const activeSessions = useActiveSessionsQuery().data
+  const elsewhereIds = page
+    ? new Set([...needsYouSessions(activeSessions), ...runningSessions(activeSessions)].map((session) => session.id))
+    : undefined
 
   // Chat, then repositories in a workspace group, then the rest; each part
   // most recently active first.
@@ -254,15 +261,6 @@ export function WorkspaceTree({
                     <span className="truncate">{sourceLabel}</span>
                     {sourceMissing && <MissingBadge />}
                     <WorkspaceGroupDots groups={sourceGroups} />
-                    {(sourceWaitingCount > 0 || sourceHasRunningSession) && (
-                      <span data-workspace-status="" className="flex shrink-0 items-center gap-1 pl-1 text-meta font-normal tabular-nums">
-                        <SessionStatusMark
-                          status={sourceWaitingCount > 0 ? 'needs_input' : 'running'}
-                          label={sourceWaitingCount > 0 ? `${sourceWaitingCount} waiting for you` : `${sourceRunningSessions.length} running`}
-                        />
-                        <span aria-hidden="true">{sourceWaitingCount > 0 ? sourceWaitingCount : sourceRunningSessions.length}</span>
-                      </span>
-                    )}
                     {sourceIsPending && <Loader2 size={12} className="shrink-0 animate-spin" aria-hidden="true" />}
                   </LongPressButton>
                 </h3>
@@ -284,6 +282,7 @@ export function WorkspaceTree({
                   currentSessionId={currentSessionId}
                   runningSessions={sourceRunningSessions}
                   limit={PAGE_GROUP_CHATS}
+                  elsewhereIds={elsewhereIds}
                   label={sourceLabel}
                   showDetails={showDetails}
                   draftActive={draftWorkspace !== null && checkouts.listPaths.includes(draftWorkspace)}
@@ -474,7 +473,13 @@ export function WorkspaceTree({
         )
       })}
 
-      {noChatsOnPhone && (
+      {noChatsOnPhone && (page ? (
+        // First run: one line, no button. The floating New session button
+        // is the way in, and nothing else on the page has a row yet.
+        <p data-sessions-empty="" className="mx-4 mt-4 text-sm text-(--color-text-muted)">
+          No sessions yet. Use the button below to start one.
+        </p>
+      ) : (
         <EmptyState
           compact
           icon={MessageCircle}
@@ -487,7 +492,7 @@ export function WorkspaceTree({
             </Button>
           )}
         />
-      )}
+      ))}
 
       {workspaceTreePending && (
         // First load: what the tree will be (a workspace's row, its sessions

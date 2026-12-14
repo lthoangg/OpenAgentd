@@ -34,9 +34,11 @@ The phone is a stack of screens: Computers › Chats › Chat › Canvas.
   <name>" after the third.
 - `[data-sessions-page-end]`: buttons named "Automations. …" and "Usage. …".
 - In a chat, "Back to Chats".
-- The empty state: the text "No chats yet" and the button "Start a chat"
-  (the `phone-nav` journey checks it before seeding any chat).
-- The tree's heading is "Workspaces".
+- The empty state: the line "No sessions yet. Use the button below to start
+  one." with the floating New session button, and no "Workspaces" heading,
+  View options or "Start a session" button (the `phone-nav` journey checks
+  it before seeding any chat).
+- The tree's heading is "Workspaces", shown once a session exists.
 
 ## Gotchas
 

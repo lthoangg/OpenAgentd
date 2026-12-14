@@ -56,6 +56,7 @@ import { useSettingsStore } from '@/stores/useSettingsStore'
 import { openTelemetry } from '@/stores/useTelemetryStore'
 import type { SessionResponse } from '@/api/types'
 import { NeedsYouSection, RunningSection } from './Sidebar/NeedsYouSection'
+import { useExpandedWorkspaces } from './Sidebar/useExpandedWorkspaces'
 import { SidebarConfirmDialogs } from './Sidebar/ConfirmDialogs'
 import { SidebarSectionHeader } from './Sidebar/SidebarSectionHeader'
 import { PinnedSection } from './Sidebar/PinnedSection'
@@ -68,7 +69,6 @@ import {
   repositoryCheckouts,
   sessionActivityTime,
   sourceWorkspacePaths,
-  toggleExpandedPath,
 } from './Sidebar/helpers'
 import {
   confirmWorkspaceRemoval,
@@ -211,6 +211,8 @@ export function Sidebar({
   // Indexed once per `workspaceSessions` change instead of re-filtering the full
   // session list for every workspace/worktree row on every render.
   const sessionsByWorkspace = useMemo(() => groupSessionsByWorkspace(workspaceSessions), [workspaceSessions])
+  // The server has no sessions at all: its whole list loaded empty.
+  const noChats = sessions.isSuccess && !sessions.hasNextPage && workspaceSessions.length === 0
   const sessionActions = useSessionActions({ currentSessionId, workspaceSessions, isMobile, isPage, mobileOpen, onMobileClose })
   const { editingSessionId, sessionRowHandlers, handleSessionSelect } = sessionActions
 
@@ -226,20 +228,7 @@ export function Sidebar({
   } = workspaceTreeState
   const activeWorkspace = workspace ?? null
 
-  // ``expandedWorkspaces`` is local UI state — it auto-tracks the active
-  // workspace but the user can also expand/collapse any other workspace
-  // independently.
-  const [expandedWorkspaces, setExpandedWorkspaces] = useState<Set<string>>(
-    () => new Set(activeWorkspace ? [activeWorkspace] : []),
-  )
-  useEffect(() => {
-    if (!activeWorkspace) return
-    setExpandedWorkspaces((current) => addExpandedPaths(current, [activeWorkspace]))
-  }, [activeWorkspace])
-
-  const toggleWorkspaceExpanded = (path: string) => {
-    setExpandedWorkspaces((current) => toggleExpandedPath(current, path))
-  }
+  const { expandedWorkspaces, setExpandedWorkspaces, toggleWorkspaceExpanded } = useExpandedWorkspaces(activeWorkspace)
 
   const [error, setError] = useState<string | null>(null)
   const [pendingWorkspace, setPendingWorkspace] = useState<string | null>(null)
@@ -475,7 +464,7 @@ export function Sidebar({
   useEffect(() => {
     if (!activeWorktreeSource) return
     setExpandedWorkspaces((current) => addExpandedPaths(current, [activeWorktreeSource]))
-  }, [activeWorktreeSource])
+  }, [activeWorktreeSource, setExpandedWorkspaces])
 
   const { checkoutFilter, selectCheckout } = useCheckoutFilter({ currentSessionId, activeWorkspace, activeWorktreeSource })
 
@@ -682,6 +671,7 @@ export function Sidebar({
         onOpenFolder={() => { void openWorkspace.open() }}
         page={isPage}
         searchInHeader={!isMobile}
+        empty={noChats}
       />
 
       {groupBy !== 'project' ? (
@@ -721,7 +711,7 @@ export function Sidebar({
         setDesktopWorkspaceActions={setDesktopWorkspaceActions}
         isMobile={isMobile}
         page={isPage}
-        noChats={sessions.isSuccess && !sessions.hasNextPage && workspaceSessions.length === 0}
+        noChats={noChats}
         mobileLongPressActions={mobileLongPressActions}
         currentSessionId={currentSessionId}
         showDetails={showDetails}

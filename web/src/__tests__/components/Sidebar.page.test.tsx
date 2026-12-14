@@ -109,7 +109,7 @@ mock.module('@/components/ui/bottom-sheet', () => ({
 }))
 
 mock.module('@/queries/useSessionsQuery', () => ({
-  useSessionsQuery: () => ({ data: { pages: [{ data: workspaceSessionsData }] }, isFetching: false, refetch: () => {} }),
+  useSessionsQuery: () => ({ data: { pages: [{ data: workspaceSessionsData }] }, isSuccess: true, hasNextPage: false, isFetching: false, refetch: () => {} }),
   useWorkspaceSessionsQuery: () => ({
     data: { pages: [{ data: workspaceSessionsData }] },
     isLoading: false,
@@ -295,15 +295,47 @@ describe('Sidebar page mode: the Sessions screen', () => {
     expect(screen.getAllByRole('button', { name: 'Search sessions' })).toHaveLength(1)
   })
 
-  it('marks a workspace row when a session inside waits for you', async () => {
-    const waiting = session('w-1', 'Asks a question', { needs_input: true, running: true })
+  it('lists a waiting chat once: under Needs you, not again in its workspace, whose heading carries no count', async () => {
+    const waiting = session('w-1', 'Asks a question', { needs_input: true, running: true, updated_at: '2026-05-20T00:00:00Z' })
+    workspaceSessionsData = [waiting, session('a', 'Older chat', { updated_at: '2026-05-10T00:00:00Z' })]
+    activeSessionsData = [waiting]
+    const { view } = await renderPage()
+
+    const needsYou = screen.getByRole('region', { name: 'Needs you' })
+    expect(within(needsYou).getByText('Asks a question')).toBeTruthy()
+    const card = view.container.querySelector('[data-workspace-card]') as HTMLElement
+    expect(within(card).queryByText('Asks a question')).toBeNull()
+    expect(within(card).getByText('Older chat')).toBeTruthy()
+    const heading = screen.getByRole('button', { name: 'Actions for project' })
+    expect(heading.querySelector('[data-workspace-status]')).toBeNull()
+    // The section's own chip still says how many wait.
+    expect(within(needsYou).getByText('1 waiting')).toBeTruthy()
+  })
+
+  it('lists a running chat once, under Running, and shows the next latest in its workspace', async () => {
+    const running = session('r-1', 'Refactor auth', { running: true, updated_at: '2026-05-20T00:00:00Z' })
+    workspaceSessionsData = [running, ...['a', 'b', 'c', 'd'].map((id, index) => session(id, `Session ${id}`, { updated_at: `2026-05-1${9 - index}T00:00:00Z` }))]
+    activeSessionsData = [running]
+    const { view } = await renderPage()
+    const card = view.container.querySelector('[data-workspace-card]') as HTMLElement
+
+    expect(within(card).getAllByText(/^Session [a-d]$/).map((el) => el.textContent)).toEqual(['Session a', 'Session b', 'Session c'])
+    expect(within(card).queryByText('Refactor auth')).toBeNull()
+    expect(within(screen.getByRole('region', { name: 'Running' })).getByText('Refactor auth')).toBeTruthy()
+    // Show all counts every chat of the workspace, and lists them all.
+    fireEvent.click(screen.getByRole('button', { name: 'Show all 5 sessions in project' }))
+    expect(within(card).getByText('Refactor auth')).toBeTruthy()
+    expect(within(card).getAllByText(/^Session [a-d]$/)).toHaveLength(4)
+  })
+
+  it('hides a workspace whose only chats wait or run, as an empty one', async () => {
+    const waiting = session('w-1', 'Asks a question', { needs_input: true })
     workspaceSessionsData = [waiting]
     activeSessionsData = [waiting]
-    await renderPage()
-    const row = screen.getByRole('button', { name: 'Actions for project' })
-    const mark = row.querySelector('[data-workspace-status]')
-    expect(mark).not.toBeNull()
-    expect(within(row).getByLabelText('1 waiting for you')).toBeTruthy()
+    const { view } = await renderPage()
+    const group = view.container.querySelector('[data-sidebar-workspace-group]') as HTMLElement
+    expect(group.hasAttribute('data-hide-when-empty')).toBe(true)
+    expect(group.querySelector('[data-workspace-empty]')).not.toBeNull()
   })
 
   it('heads each workspace with its name over its three latest sessions in a card, then Show all N', async () => {
@@ -715,6 +747,26 @@ describe('Sidebar page mode: swipe actions', () => {
     expect(within(sheet).getByRole('button', { name: 'Delete session' })).toBeTruthy()
   })
 })
+describe('Sidebar page mode: first run', () => {
+  it('says one muted line, with no Start a session button, no Workspaces header and no View options', async () => {
+    workspaceSessionsData = []
+    await renderPage()
+    expect(screen.getByText('No sessions yet. Use the button below to start one.')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Start a session' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Workspaces' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'View options' })).toBeNull()
+    // The floating button is the way in.
+    expect(screen.getByRole('button', { name: 'New session' })).toBeTruthy()
+  })
+
+  it('shows the Workspaces header and View options once a session exists', async () => {
+    await renderPage()
+    expect(screen.getByRole('heading', { name: 'Workspaces' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'View options' })).toBeTruthy()
+    expect(screen.queryByText(/^No sessions yet/)).toBeNull()
+  })
+})
+
 describe('Sidebar page mode: section order', () => {
   const waiting = () => session('w-1', 'Approve the plan', { needs_input: true })
   const pin = () => session('p-1', 'Release notes', { pinned_at: '2026-05-14T00:00:00Z' })

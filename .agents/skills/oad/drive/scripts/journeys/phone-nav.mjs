@@ -33,10 +33,13 @@ export default async function phoneNav({ page, expect, step, open, phone, newSes
 
   // Only on a fresh server: once any journey has made a chat, the list has one.
   if ((await api("GET", "/agent/sessions?limit=1")).data.length === 0) {
-    await step("with no sessions anywhere, Sessions says to start one instead of a bare heading", async () => {
+    await step("with no sessions anywhere, Sessions has one hint line and the floating New session button, no heading or button of its own", async () => {
       await open("/")
-      await expect(page.getByText("No sessions yet")).toBeVisible()
-      await expect(page.getByRole("button", { name: "Start a session" })).toBeVisible()
+      await expect(page.getByText("No sessions yet. Use the button below to start one.")).toBeVisible()
+      await expect(page.getByRole("button", { name: "Start a session" })).toHaveCount(0)
+      await expect(page.getByRole("heading", { name: "Workspaces" })).toHaveCount(0)
+      await expect(page.getByRole("button", { name: "View options" })).toHaveCount(0)
+      await expect(page.locator("[data-sessions-new-float]").getByRole("button", { name: "New session" })).toBeVisible()
       await shot("chats-empty")
     })
   }

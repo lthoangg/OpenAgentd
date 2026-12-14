@@ -79,8 +79,13 @@ Back at a time.
   Each workspace is a group, not a fold: its name as a small heading (a tap
   or a hold opens its action sheet: New session there, worktrees, Hide), the
   worktree chip beside it, and its three latest sessions in a card, then
-  **Show all N** (and **Show fewer**). Every card on the screen has the
-  same 6px inset. Empty workspaces are hidden.
+  **Show all N** (and **Show fewer**). A session under Needs you or Running
+  is not listed again in its workspace's three (the next latest takes its
+  place; Show all still lists every one), and the heading carries no
+  count. Every card on the screen has the same 6px inset. Empty workspaces
+  are hidden. With no session anywhere the page shows one muted line and
+  the floating New session button: no Workspaces header, View options or
+  Start button.
   **Pull down**: a pull of 24px or more reveals the search field under the
   title, as iOS's Mail keeps it there; a pull past 64px refreshes as well,
   so one gesture never means two different things at one distance.

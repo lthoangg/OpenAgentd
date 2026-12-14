@@ -13,7 +13,7 @@
  * a bare "Approve". The turns last for the review's lifetime (the Plan tab
  * may unmount and come back), starting from Settings → Sessions.
  */
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { create } from 'zustand'
 
@@ -23,6 +23,7 @@ import { queryKeys } from '@/queries/keys'
 import { useGoalSettingsQuery } from '@/queries/useGoalSettingsQuery'
 import { useAgentStore } from '@/stores/useAgentStore'
 import { forgetPlanReviewDraft } from './plan-comments'
+import { APPROVAL_IDLE, planApprovalMachine, type PlanApprovalEvent } from './plan-approval-state'
 import type { PlanReviewTarget } from './plan-review-state'
 
 export const APPROVE = 'Approve'
@@ -71,14 +72,6 @@ function causeText(cause: unknown): string | null {
   return typeof cause === 'string' && cause ? cause : null
 }
 
-interface Submission {
-  submitting: boolean
-  error: string | null
-  errorDetail: string | null
-}
-
-const IDLE: Submission = { submitting: false, error: null, errorDetail: null }
-
 export function usePlanDecision({
   review,
   doneWhen,
@@ -90,7 +83,14 @@ export function usePlanDecision({
   const reviewId = review?.id ?? null
   const queryClient = useQueryClient()
   const markTurnResuming = useAgentStore((s) => s.markTurnResuming)
-  const [submission, setSubmission] = useState<Submission>(IDLE)
+  // One approval at a time (plan-approval-state). A ref, so a second tap
+  // before React re-renders finds the first one out; ``view`` mirrors it.
+  const planApproval = useRef(APPROVAL_IDLE)
+  const [view, setView] = useState(APPROVAL_IDLE)
+  const move = (event: PlanApprovalEvent) => {
+    planApproval.current = planApprovalMachine.transition(planApproval.current, event)
+    setView(planApproval.current)
+  }
   const { data: goalSettings } = useGoalSettingsQuery()
   const stored = useChoice()
   const mine = stored.reviewId === reviewId ? stored : NO_CHOICE
@@ -105,12 +105,12 @@ export function usePlanDecision({
   // The tap ticks as every answer does; the plan going ahead ends in the
   // system's success pattern once the server took it (phones only).
   const send = async (keepGoing: { maxTurns?: number } | undefined) => {
-    if (!review || review.agentWorking || submission.submitting) return
+    if (!review || review.agentWorking || !planApprovalMachine.can(planApproval.current, { type: 'submit' })) return
     softHapticFeedback()
-    setSubmission({ ...IDLE, submitting: true })
+    move({ type: 'submit' })
     try {
       await approvePlan(review.sessionId, review.revision, keepGoing ? { keepGoing } : undefined)
-      setSubmission(IDLE)
+      move({ type: 'approved' })
       forgetPlanReviewDraft(review.id)
       // The approval's turn adds its message from the stream; show the
       // "about to respond" dots now.
@@ -118,8 +118,8 @@ export function usePlanDecision({
       outcomeHapticFeedback('success')
     } catch (cause) {
       const conflict = isConflict(cause)
-      setSubmission({
-        submitting: false,
+      move({
+        type: 'refused',
         error: conflict ? 'The plan changed or the agent started working. Review it again.' : "Couldn't approve the plan. Try again.",
         errorDetail: causeText(cause),
       })
@@ -137,12 +137,12 @@ export function usePlanDecision({
   }
 
   return {
-    submitting: submission.submitting,
+    submitting: view.kind === 'submitting',
     /** Approve waits for the agent's turn to end. */
     agentWorking: review?.agentWorking ?? false,
-    error: submission.error,
+    error: view.kind === 'failed' ? view.error : null,
     /** The raw cause of ``error``, behind Details. */
-    errorDetail: submission.errorDetail,
+    errorDetail: view.kind === 'failed' ? view.errorDetail : null,
     canKeepGoing,
     /** Settings make Approve and keep going the one answer: no plain Approve anywhere. */
     onlyKeepGoing,

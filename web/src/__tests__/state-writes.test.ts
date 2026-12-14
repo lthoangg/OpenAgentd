@@ -188,6 +188,13 @@ export const MACHINES: Record<string, MachineEntry> = {
     initial: [],
     heldIn: NETWORK_ACCESS_CARD_HOST,
   },
+  'plan approval': {
+    file: 'components/PlanReview/plan-approval-state.ts',
+    // A ref changed in one ``move``, so a second tap before a re-render finds the first approval out.
+    fields: ['planApproval.current'],
+    initial: [],
+    heldIn: { file: 'components/PlanReview/usePlanDecision.ts', siblings: { view: 'the mirror of planApproval.current for drawing, set only by move' } },
+  },
   'direct sessions': {
     file: 'components/network-access/direct-sessions-state.ts',
     // Held by ``useReducer(directSessionsStep)``, so it has no write to look for.

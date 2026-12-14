@@ -1,5 +1,6 @@
 //! A stdio JSON-RPC LSP client.
 
+use appv3_core::proctree::ProcessTree;
 use serde_json::{json, Map, Value};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -144,6 +145,8 @@ pub struct LspClient {
     inner: Arc<Mutex<Inner>>,
     stdin: tokio::sync::Mutex<Option<ChildStdin>>,
     child: Mutex<Option<Child>>,
+    /// The server's process group: stopping it also ends the helpers it started.
+    tree: Mutex<Option<ProcessTree>>,
     read_task: Mutex<Option<JoinHandle<()>>>,
     last_used: Mutex<Instant>,
 }
@@ -158,6 +161,7 @@ impl LspClient {
             inner: Arc::new(Mutex::new(Inner::default())),
             stdin: tokio::sync::Mutex::new(None),
             child: Mutex::new(None),
+            tree: Mutex::new(None),
             read_task: Mutex::new(None),
             last_used: Mutex::new(Instant::now()),
         }
@@ -205,7 +209,7 @@ impl LspClient {
         }
         tracing::info!("Starting LSP server: {} in {}", py_list_repr(&self.command), self.workspace_root.display());
         let mut cmd = tokio::process::Command::new(&self.command[0]);
-        appv3_core::proctree::hide_window(&mut cmd);
+        appv3_core::proctree::configure(&mut cmd);
         cmd.args(&self.command[1..]).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).current_dir(&self.workspace_root).kill_on_drop(true);
         if let Some(env) = &self.env {
             cmd.env_clear();
@@ -213,6 +217,7 @@ impl LspClient {
             cmd.env(appv3_core::auth::AGENT_MARKER_ENV, "1");
         }
         let mut child = cmd.spawn().map_err(|e| crate::lsp::py_os_error(&e, &self.command[0]))?;
+        *self.tree.lock().unwrap() = Some(ProcessTree::attach(&child));
         let stdout = child.stdout.take();
         *self.stdin.lock().await = child.stdin.take();
         *self.child.lock().unwrap() = Some(child);
@@ -374,11 +379,14 @@ impl LspClient {
                 }
             }
             let child = self.child.lock().unwrap().take();
+            let tree = self.tree.lock().unwrap().take();
             if let Some(mut child) = child {
-                if matches!(child.try_wait(), Ok(None)) {
-                    terminate(&child);
-                    // A server that ignores the signal is killed, not waited on.
-                    if tokio::time::timeout(TERMINATE_GRACE, child.wait()).await.is_err() {
+                // The whole group, even when the server itself already exited:
+                // its helpers may not have. A server that ignores the signal
+                // is killed after the grace period, not waited on.
+                match tree {
+                    Some(tree) => tree.terminate(&mut child, TERMINATE_GRACE).await,
+                    None => {
                         let _ = child.kill().await;
                     }
                 }
@@ -400,14 +408,13 @@ impl LspClient {
     }
 }
 
-fn terminate(child: &Child) {
-    #[cfg(unix)]
-    if let Some(pid) = child.id() {
-        let _ = nix::sys::signal::kill(nix::unistd::Pid::from_raw(pid as i32), nix::sys::signal::Signal::SIGTERM);
-    }
-    #[cfg(not(unix))]
-    {
-        let _ = child;
+impl Drop for LspClient {
+    /// `kill_on_drop` ends only the server; a client dropped without
+    /// [`LspClient::stop`] ends its helpers too.
+    fn drop(&mut self) {
+        if let Some(tree) = self.tree.get_mut().ok().and_then(|t| t.take()) {
+            tree.kill();
+        }
     }
 }
 
@@ -563,12 +570,51 @@ mod process_tests {
     #[tokio::test]
     async fn stop_kills_a_server_that_ignores_the_stop_signal() {
         let client = LspClient::new(vec!["sh".into()], std::env::temp_dir(), None, None);
-        let child = tokio::process::Command::new("sh").args(["-c", "trap '' TERM; exec sleep 30"]).spawn().unwrap();
+        let mut cmd = tokio::process::Command::new("sh");
+        cmd.args(["-c", "trap '' TERM; exec sleep 30"]);
+        appv3_core::proctree::configure(&mut cmd);
+        let child = cmd.spawn().unwrap();
+        *client.tree.lock().unwrap() = Some(ProcessTree::attach(&child));
         *client.child.lock().unwrap() = Some(child);
         // Let the shell install its trap before the signal comes.
         tokio::time::sleep(Duration::from_millis(300)).await;
         tokio::time::timeout(Duration::from_secs(5), client.stop()).await.expect("stop returned");
         assert!(client.child.lock().unwrap().is_none());
+    }
+
+    /// A server that starts helpers (a node wrapper, a worker pool) must not
+    /// leave them running once it is stopped.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn stop_kills_the_processes_the_server_started() {
+        let dir = tempfile::tempdir().unwrap();
+        let pidfile = dir.path().join("helper.pid");
+        let script = format!("sleep 60 >/dev/null 2>&1 </dev/null & echo $! > '{}'; exec cat >/dev/null", pidfile.display());
+        let client = LspClient::new(vec!["sh".into(), "-c".into(), script], dir.path().to_path_buf(), None, None);
+        // The fake server never answers `initialize`; only its process matters.
+        let _ = tokio::time::timeout(Duration::from_millis(500), client.start()).await;
+        let mut helper = None;
+        for _ in 0..100 {
+            if let Some(p) = std::fs::read_to_string(&pidfile).ok().and_then(|s| s.trim().parse::<i32>().ok()) {
+                helper = Some(p);
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        let helper = nix::unistd::Pid::from_raw(helper.expect("helper started"));
+        tokio::time::timeout(Duration::from_secs(10), client.stop()).await.expect("stop returned");
+        let mut alive = true;
+        for _ in 0..50 {
+            // An orphan that PID 1 has not reaped yet is a zombie: dead.
+            let zombie = std::fs::read_to_string(format!("/proc/{helper}/stat")).ok().and_then(|s| s.rsplit_once(") ").map(|(_, rest)| rest.starts_with('Z'))).unwrap_or(false);
+            alive = nix::sys::signal::kill(helper, None).is_ok() && !zombie;
+            if !alive {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        let _ = nix::sys::signal::kill(helper, nix::sys::signal::Signal::SIGKILL);
+        assert!(!alive, "helper {helper} outlived its stopped server");
     }
 
     #[tokio::test]

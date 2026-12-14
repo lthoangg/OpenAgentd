@@ -13,6 +13,7 @@ import { useDynamicType } from '@/hooks/use-dynamic-type'
 import { useIsPhone } from '@/hooks/use-is-phone'
 import { useMobileViewportGuards } from '@/hooks/use-mobile-viewport'
 import { isMobileApp } from '@/lib/mobile-app'
+import { holdAppStart } from '@/lib/app-start'
 import { getAppBackendStatus, getBundledBackendLogPath } from '@/lib/app-backend'
 import { WEB_BUILD_VERSION } from '@/lib/app-version'
 import { isDesktopShell } from '@/lib/desktop-shell'
@@ -65,8 +66,11 @@ function App() {
   // is told (`cloud_poke`) when the app comes back (also when this page
   // starts), goes away, or the network changes, and once when health fails
   // on an account computer. A failed launch attempt shows Servers.
+  // The app's start waits for the launch check: it may move a phone that has
+  // a saved server onto the computer last used (see `lib/app-start`).
   useEffect(() => {
     if (!isMobileApp()) return
+    const release = holdAppStart()
     let cancelled = false
     let stop: (() => void) | undefined
     void import('@/lib/account-route')
@@ -77,8 +81,10 @@ function App() {
       })
       .then((outcome) => { if (outcome === 'failed') send({ type: 'slow' }) })
       .catch(() => {})
+      .finally(release)
     return () => {
       cancelled = true
+      release()
       stop?.()
     }
   }, [])

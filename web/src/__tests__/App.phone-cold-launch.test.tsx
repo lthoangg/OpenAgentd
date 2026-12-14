@@ -166,11 +166,46 @@ describe('a tapped notification that launches a phone with no server of its own'
 })
 
 describe('a launch on a phone that has a saved server too', () => {
-  it('reloads onto the computer last used: the app had already started on the saved server', async () => {
-    atLaunch = onSavedServer
+  beforeEach(() => { atLaunch = onSavedServer })
+
+  it('starts the app on the computer last used, never on the saved server, without loading the page again', async () => {
+    render(<App />)
+    await launched()
+    expect(reload).not.toHaveBeenCalled()
+    expect(screen.getByTestId('app-running')).toBeTruthy()
+    expect(useBackendSwitchStore.getState().target).toBeNull()
+  })
+
+  it('comes back to the session the person was in', async () => {
+    window.localStorage.setItem(lastRouteStorageKey(), '/session-before')
+    render(<App />)
+    await launched()
+    expect(window.localStorage.getItem(lastRouteStorageKey())).toBe('/session-before')
+  })
+
+  it('keeps the approval sheet a tapped "A device wants to join" opened', async () => {
+    taps = [{ kind: 'approval' }]
+    render(<App />)
+    expect((await screen.findByTestId('approval-sheet')).textContent).toBe('request-1')
+    await launched()
+    expect(reload).not.toHaveBeenCalled()
+    expect(screen.getByTestId('approval-sheet').textContent).toBe('request-1')
+    expect(sheetMounts).toBe(1)
+  })
+
+  it('starts on the saved server when the computer last used cannot be opened', async () => {
+    openFails = true
     render(<App />)
     await screen.findByTestId('app-running')
-    await waitFor(() => expect(opened).toBe(true))
-    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1))
+    expect(reload).not.toHaveBeenCalled()
+    expect(opened).toBe(false)
+  })
+
+  it('starts on the saved server at once when no computer was used last', async () => {
+    atLaunch = { ...onSavedServer, last_account_device: null as unknown as string }
+    render(<App />)
+    await screen.findByTestId('app-running')
+    expect(reload).not.toHaveBeenCalled()
+    expect(opened).toBe(false)
   })
 })

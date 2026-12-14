@@ -8,7 +8,7 @@ import {
   switchToBundledAppBackend,
 } from '@/lib/app-backend'
 import { queryClient } from '@/lib/query-client'
-import { noteAppStarted, setAppStarter } from '@/lib/app-start'
+import { appStartHeld, noteAppStarted, setAppStarter } from '@/lib/app-start'
 import { clearProviderUsage } from '@/queries/providerUsageCache'
 import { preloadConnectedApp } from '@/lib/connected-app-preload'
 import { backendSwitchActive } from '@/stores/useBackendSwitchStore'
@@ -176,6 +176,10 @@ export function useAppBackendBootstrap(): AppBackendBootstrap {
           return
         }
         if (isBootstrapReady(status, isTauri)) {
+          // The launch check may move a phone to the computer last used;
+          // starting on the server it leaves would be a page load wasted.
+          await appStartHeld()
+          if (cancelled || starting) return
           // A switch still under way ends in a reload onto its server (or is
           // called off, and the next poll starts the app). Starting on this
           // page meanwhile would mount the router only for the reload to

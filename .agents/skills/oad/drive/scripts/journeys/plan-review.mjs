@@ -130,8 +130,8 @@ export default async function planReview({ page, expect, step, newSessionInDemo,
       await expect(page.locator("[data-plan-waiting]").getByRole("button", { name: "Open plan" })).toBeVisible()
       await expect(page.locator("[data-plan-waiting]")).toContainText(`Ship it ${run}`)
       await expect(page.getByLabel("Transcript").getByRole("button", { name: "Open plan" })).toHaveCount(0)
-      // The strip's Approve waits for the comments in the box, as the plan's does.
-      await approvesDisabled()
+      // A phone approves only in the plan's own page: the strip opens it, and nothing else.
+      await expect(page.locator("[data-plan-waiting]").getByRole("button")).toHaveCount(1)
       // The plan's page parks beside the screen a moment after it closes, and
       // showing its open tab then slid the whole chat off the left edge until
       // the next keystroke. Nothing on screen marks that moment, hence the wait.

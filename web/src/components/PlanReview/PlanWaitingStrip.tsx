@@ -5,9 +5,13 @@
  * "Approve"). Comments and Keep going's turns live with the plan, so the
  * composer stays a composer for replies. It shows while the submitted plan
  * waits and no turn runs (``usePlanReview``), and steps aside while the
- * Plan tab is on screen.
+ * Plan tab is on screen. A phone offers **Open plan** alone: the plan is
+ * approved where it is read, in the Plan page's own answers
+ * (``PlanPhoneAnswers``).
  */
 import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
+import { useIsPhone } from '@/hooks/use-is-phone'
 import { APP_EVENTS, dispatchAppEvent } from '@/lib/app-events'
 import { planTitle } from '@/lib/plan'
 import { planReviewLabel } from '@/lib/status'
@@ -22,11 +26,12 @@ export function PlanWaitingStrip() {
   const sessionId = useAgentStore((s) => s.sessionId)
   const { plan, target, waiting } = usePlanReview(sessionId)
   const tabShown = usePlanSurface((s) => s.tabShown)
+  const phone = useIsPhone()
   if (!plan || !target || !waiting || tabShown) return null
-  return <PlanLink target={target} title={planTitle(plan.content)} doneWhen={plan.done_when} />
+  return <PlanLink target={target} title={planTitle(plan.content)} doneWhen={plan.done_when} phone={phone} />
 }
 
-function PlanLink({ target, title, doneWhen }: { target: PlanReviewTarget; title: string | null; doneWhen: string | null | undefined }) {
+function PlanLink({ target, title, doneWhen, phone }: { target: PlanReviewTarget; title: string | null; doneWhen: string | null | undefined; phone: boolean }) {
   usePlanLinkHost()
   const decision = usePlanDecision({ review: target, doneWhen })
   // Comments waiting in the composer or still in the Plan tab are sent or
@@ -39,17 +44,17 @@ function PlanLink({ target, title, doneWhen }: { target: PlanReviewTarget; title
     <div className="@container min-w-0">
       <div role="status" data-plan-waiting="" className="flex min-w-0 items-center gap-1.5 px-1 pb-1.5 text-xs">
         <span className="shrink-0 text-(--accent-orange-text)">{planReviewLabel(revision)}</span>
-        {/* The title only where it has room; on a phone it would squeeze to a stray "·". */}
+        {/* The title only where it has room: beside Approve it would squeeze to a stray "·". */}
         {title && (
           <>
-            <span aria-hidden="true" className="hidden shrink-0 text-(--color-text-muted) @md:inline">·</span>
-            <span className="hidden min-w-0 truncate text-(--color-text) @md:inline" title={title}>{title}</span>
+            <span aria-hidden="true" className={cn('shrink-0 text-(--color-text-muted)', !phone && 'hidden @md:inline')}>·</span>
+            <span className={cn('min-w-0 truncate text-(--color-text)', !phone && 'hidden @md:inline')} title={title}>{title}</span>
           </>
         )}
-        <Button type="button" size="xs" variant="quiet" className="ml-auto shrink-0" onClick={() => dispatchAppEvent(APP_EVENTS.openPlan)}>
+        <Button type="button" size="xs" variant={phone ? 'primary' : 'quiet'} className="ml-auto shrink-0" onClick={() => dispatchAppEvent(APP_EVENTS.openPlan)}>
           Open plan
         </Button>
-        <Button
+        {!phone && <Button
           type="button"
           size="xs"
           variant="primary"
@@ -68,7 +73,7 @@ function PlanLink({ target, title, doneWhen }: { target: PlanReviewTarget; title
           ) : (
             decision.approveLabel
           )}
-        </Button>
+        </Button>}
       </div>
     </div>
   )

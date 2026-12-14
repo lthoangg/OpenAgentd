@@ -50,10 +50,11 @@ phone menu is the shared action sheet (`ui/action-sheet.tsx`): a title,
 hidden, then workspace · session title; the canvas toggle on the right. The command palette has no
 button: ⌘K and the View menu open it. The session title renames in place: double-click it, or press F2
 or Enter on it; a single click does nothing, so a stray click keeps the
-title. A delegated session's title is its handle, `<profile>#n` (`media#1`; `agent#1` when it
-runs a copy of its parent), never the message it was sent, and is read-only: its sidebar row, a row like any other
+title. A delegated session's title starts with its handle, `<profile>#n` (`media#1`; `agent#1` when it
+runs a copy of its parent); its first turn adds a short title made from its task
+(`worker#2: Map the sidebar title flow`), never the message itself. It is read-only: its sidebar row, a row like any other
 (listed in its own workspace, grouped, pinned and swiped like the rest), shows
-the handle alone and offers no Rename. A narrow mouse window keeps the sidebar toggle,
+that title and offers no Rename. A narrow mouse window keeps the sidebar toggle,
 the title over its workspace, and canvas; a phone's bar is
 ‹ Sessions, the title, and canvas (Mobile shell). The canvas toggle counts the
 workspace's uncommitted files while the canvas is hidden (the Changes tab's

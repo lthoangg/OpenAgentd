@@ -154,14 +154,17 @@ pub fn clean_title(raw: &str) -> String {
 
 /// What a session's first title is made from: the user's message, while the
 /// history holds no answer yet. A compacted history has no answer either,
-/// but its session was titled long ago (and retitled from the summary).
+/// but its session was titled long ago (and retitled from the summary). A
+/// fork's copy of its sender's conversation does not count: it is titled
+/// from the task it was sent.
 fn first_title_text(messages: &[ChatMessage]) -> Option<String> {
-    if messages.iter().any(|m| matches!(m, ChatMessage::Assistant(_)) || m.meta().is_summary()) {
+    let own = |m: &&ChatMessage| m.meta().extra.as_ref().is_none_or(|e| !e.contains_key(crate::delegation::engine::FORKED_FROM));
+    if messages.iter().filter(own).any(|m| matches!(m, ChatMessage::Assistant(_)) || m.meta().is_summary()) {
         return None;
     }
     // What the user wrote: not a runtime note, and without the
     // model-only header of a request from another workspace.
-    let text = messages.iter().rev().filter(|m| crate::history::is_user_prompt(m)).find_map(|m| crate::history::prompt_text(m).filter(|t| !t.is_empty()))?;
+    let text = messages.iter().filter(own).rev().filter(|m| crate::history::is_user_prompt(m)).find_map(|m| crate::history::prompt_text(m).filter(|t| !t.is_empty()))?;
     (!text.starts_with("[Scheduled Task:") && !should_skip(text)).then(|| text.to_string())
 }
 
@@ -380,6 +383,11 @@ async fn generate_inner(span: &Span, source: TitleSource, session_id: String, us
         Ok(s) => s,
         Err(settled) => return settled,
     };
+    // A spawned agent keeps its handle first: it is how its sender names it.
+    let title = match current.agent_name.as_deref().filter(|h| current.parent_session_id.is_some() && !h.is_empty()) {
+        Some(handle) => format!("{handle}: {title}"),
+        None => title,
+    };
     if current.title.as_deref() == Some(title.as_str()) {
         span.set_attr("title_generation.skipped", "unchanged");
         span.set_ok();
@@ -595,6 +603,38 @@ mod tests {
 
     async fn title_of(pool: &DbPool, id: &str) -> Option<String> {
         appv3_db::get_session(pool, id).await.unwrap().unwrap().title
+    }
+
+    /// A spawned agent's sidebar row and header read its handle alone.
+    #[tokio::test]
+    async fn a_spawned_agent_is_titled_after_its_handle() {
+        use appv3_providers::mock::MockProvider;
+        let dir = tempfile::tempdir().unwrap();
+        let pool = appv3_db::create_pool(dir.path().join("oad.db")).await.unwrap();
+        let lead = session(&pool, "Ship v4", Default::default()).await;
+        let child = appv3_db::create_session(&pool, appv3_db::NewSession { workspace: "/w".into(), parent_session_id: Some(lead), ..Default::default() }).await.unwrap().id;
+        appv3_db::update_session(&pool, &child, appv3_db::SessionUpdate { agent_name: Some(Some("worker#2".into())), title: Some(Some("worker#2".into())), ..Default::default() })
+            .await
+            .unwrap();
+        let provider = Arc::new(MockProvider::new(vec![MockProvider::text("Map the sidebar title flow")]));
+        assert!(generate_and_save_title(child.clone(), "find where the sidebar gets its titles".into(), provider, pool.clone()).await);
+        assert_eq!(title_of(&pool, &child).await.as_deref(), Some("worker#2: Map the sidebar title flow"));
+    }
+
+    /// A fork starts with its sender's conversation, answers included, so
+    /// it was never titled from the task it was sent.
+    #[test]
+    fn a_fork_is_titled_from_its_task_not_the_copied_conversation() {
+        let forked = |mut m: ChatMessage| {
+            let mut extra = serde_json::Map::new();
+            extra.insert(crate::delegation::engine::FORKED_FROM.into(), json!("lead"));
+            m.meta_mut().extra = Some(extra);
+            m
+        };
+        let copied = vec![forked(ChatMessage::user("plan the v4 release please")), forked(ChatMessage::assistant("Sure."))];
+        let task = ChatMessage::user("write the release notes for v4");
+        assert_eq!(first_title_text(&[copied.clone(), vec![task]].concat()).as_deref(), Some("write the release notes for v4"));
+        assert_eq!(first_title_text(&copied), None);
     }
 
     #[tokio::test]

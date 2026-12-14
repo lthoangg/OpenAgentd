@@ -22,7 +22,7 @@ export default async function team({ page, expect, step, api, history, run, newS
 
   await step("a delegated agent reports back to the lead", async () => {
     await newSessionInDemo()
-    await send(`Team check ${run} drive:team {"message": "Explore ${run}"}`)
+    await send(`Team check ${run} drive:team {"message": "Explore the demo repo ${run}"}`)
     lead = await until("the new session's address", async () => sessionId())
     await until("the agent's report", async () => (await reports(lead)) >= 1)
     await idle(lead)
@@ -36,7 +36,7 @@ export default async function team({ page, expect, step, api, history, run, newS
     const { team } = await api("GET", `/agent/sessions/${lead}/team`)
     const agent = team.find((m) => m.handle === "agent#1")
     expect(agent?.status).toBe("answered")
-    expect(JSON.stringify((await history(agent.session_id)).messages)).toContain(`Explore ${run}`)
+    expect(JSON.stringify((await history(agent.session_id)).messages)).toContain(`Explore the demo repo ${run}`)
   })
 
   await step("a follow-up to the agent reports back again", async () => {
@@ -129,6 +129,9 @@ export default async function team({ page, expect, step, api, history, run, newS
     // Every run's agents are named agent#1, so find this run's by its session.
     const agentRow = list.locator(`[data-flip-id="${agentId}"] [data-sidebar-session]`)
     await expect(agentRow).toHaveCount(1)
+    // Its title is its handle, then a title made from its task (the stub
+    // titles a session after the message's first 40 characters).
+    await expect(agentRow).toContainText(`agent#1: Explore the demo repo ${run}`.slice(0, 40))
     await expect(list.locator(`[data-flip-id="${lead}"]`)).toHaveCount(1)
     // Nothing folds under the lead: no agent count, no indent.
     await expect(list.getByRole("button", { name: /^(Expand|Collapse) \d+ agents?$/ })).toHaveCount(0)

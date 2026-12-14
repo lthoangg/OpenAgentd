@@ -450,11 +450,10 @@ impl AgentSession {
                 }),
             }),
         }));
-        if is_lead {
-            if let Some(t) = build_title_generation_hook(provider_for_hooks.clone(), self.pool.clone(), credential.as_deref()) {
-                hooks.push(Arc::new(t));
-            }
-        } else {
+        if let Some(t) = build_title_generation_hook(provider_for_hooks.clone(), self.pool.clone(), credential.as_deref()) {
+            hooks.push(Arc::new(t));
+        }
+        if !is_lead {
             hooks.push(Arc::new(crate::delegation::stall::StallHook::new(&sid, self.pool.clone())));
         }
         // The project's `AGENTS.md` is a note in the conversation

@@ -22,9 +22,9 @@ pub const FORKED_FROM: &str = "forked_from";
 /// profile copy, model and thinking level, and when `fork` a copy of the
 /// sender's conversation. With `profile` (from `agent:` in `team`) it runs
 /// that profile, on the profile's model when it names one, and never forks.
-/// Its handle (`agent#1`, or `media#1` for a profile) is its title: the task
-/// is its first message, not its name. Returns the row's API id, the link's
-/// handle, and whether it forked.
+/// Its handle (`agent#1`, or `media#1` for a profile) is its title until its
+/// first turn titles it `<handle>: <title>` from the task (`hooks::title`).
+/// Returns the row's API id, the link's handle, and whether it forked.
 pub async fn create_session(pool: &DbPool, sender: &str, workspace: &str, reply: bool, fork: bool, profile: Option<ProfileCopy>) -> anyhow::Result<(String, String, bool)> {
     let sender_row = db::get_session(pool, sender).await?;
     let id = uuid::Uuid::now_v7();

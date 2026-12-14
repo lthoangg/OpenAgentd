@@ -135,9 +135,9 @@ area to 44px; on a phone the ring and the run chip sit by the "+", away
 from Send; the message
 is 15px and the deck's labels 13px, the phone scale's Default steps. All
 are rounded `rounded-control` (10px) but Send, a full
-circle. The context ring stands alone, on a phone and on desktop, with a
-full visible track; its percentage is written beside it from 80%, when the
-summary is near, and the popover always has the number. With a mouse, the
+circle. The context ring has a full visible track and its percentage
+beside it, on a phone and on desktop; its popover has the numbers, where it
+summarizes, and "Summarize now". With a mouse, the
 stacked chip (below) is 36px: its two lines need it.
 
 - **"+"** opens the add menu: Attach, Mention a file, Snippet, Commands and skills, Side question

@@ -1,9 +1,8 @@
 /**
  * ContextMeter — the run deck's context ring: how full the context is before
  * older messages are summarized, with the numbers and "Summarize now" behind
- * a click. The ring stands alone (its full, visible track keeps a near-empty
- * one from reading as an unticked radio button); the percent is written
- * beside it only from ``SHOW_PERCENT_FROM``, when the summary is near.
+ * a click. The percent is written beside the ring; the ring's full, visible
+ * track keeps a near-empty one from reading as an unticked radio button.
  *
  * It shows from a session's first message with either Detail setting.
  *
@@ -28,9 +27,6 @@ export interface ContextMeterProps {
   /** "Summarize now" works on an idle session with messages. */
   canSummarize: boolean
 }
-
-/** The share of the limit from which the percent is written beside the ring. */
-const SHOW_PERCENT_FROM = 80
 
 const RADIUS = 7
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS
@@ -68,13 +64,15 @@ export function ContextMeter({ input, output, cachedPercent, trigger = DEFAULT_S
             strokeDashoffset={CIRCUMFERENCE * (1 - progress)}
           />}
         </svg>
-        {percent >= SHOW_PERCENT_FROM && <span>{percent}%</span>}
+        <span>{percent}%</span>
       </PopoverTrigger>
       <PopoverContent side="top" align="end" sideOffset={8} className="w-60 gap-2 p-3">
         {/* Labels in the UI font, numbers in mono, as in the turn details. */}
         <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-meta">
           <dt className="text-(--color-text-muted)">Context</dt>
           <dd className="text-right font-mono tabular-nums">{formatCompact(input)} / {formatCompact(limit)} · {percent}%</dd>
+          <dt className="text-(--color-text-muted)">Summarizes at</dt>
+          <dd className="text-right font-mono tabular-nums">{formatCompact(limit)}</dd>
           <dt className="text-(--color-text-muted)">Output</dt>
           <dd className="text-right font-mono tabular-nums">{formatCompact(output)}</dd>
           {cachedPercent !== undefined && cachedPercent > 0 && (
@@ -90,9 +88,6 @@ export function ContextMeter({ input, output, cachedPercent, trigger = DEFAULT_S
             </>
           )}
         </dl>
-        <p className="text-meta leading-relaxed text-(--color-text-muted)">
-          Older messages are summarized when the context reaches {formatCompact(limit)} tokens.
-        </p>
         <Button
           type="button"
           size="sm"

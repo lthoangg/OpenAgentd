@@ -45,36 +45,37 @@ describe('ContextMeter', () => {
     }
   })
 
-  it('in Full shows the ring alone from the first message', () => {
+  it('in Full shows the ring and its percentage from the first message', () => {
     render(<ContextMeter input={1000} output={10} trigger={50000} canSummarize />)
     const ring = screen.getByRole('button', { name: /^Context 2% full/ })
     expect(ring.querySelector('svg')).toBeTruthy()
-    expect(ring.textContent).toBe('')
+    expect(ring.textContent).toBe('2%')
   })
 
-  it('writes the percentage beside the ring only from 80%, where the context is about to be summarized', () => {
-    const { rerender } = render(<ContextMeter input={39_999} output={0} trigger={50000} canSummarize />)
-    expect(screen.getByRole('button', { name: /^Context 80% full/ }).textContent).toBe('80%')
-
-    rerender(<ContextMeter input={39_000} output={0} trigger={50000} canSummarize />)
-    expect(screen.getByRole('button', { name: /^Context 78% full/ }).textContent).toBe('')
+  it('always writes the percentage beside the ring, empty or full', () => {
+    const { rerender } = render(<ContextMeter input={0} output={0} trigger={50000} canSummarize={false} />)
+    expect(screen.getByRole('button', { name: /^Context 0% full/ }).textContent).toBe('0%')
 
     rerender(<ContextMeter input={50_000} output={0} trigger={50000} canSummarize />)
     expect(screen.getByRole('button', { name: /^Context 100% full/ }).textContent).toBe('100%')
   })
 
-  it('keeps the number in its popover, the ring alone or not', () => {
+  it('gives the numbers and where it summarizes in its popover, in one short row each', () => {
     render(<ContextMeter input={1000} output={10} trigger={50000} canSummarize />)
     fireEvent.click(screen.getByRole('button', { name: /^Context 2% full/ }))
     expect(screen.getByText('1K / 50K · 2%')).toBeTruthy()
+    const at = screen.getByText('Summarizes at')
+    expect(at.tagName).toBe('DT')
+    expect(at.nextElementSibling?.textContent).toBe('50K')
+    expect(screen.queryByText(/Older messages/)).toBeNull()
   })
 
-  it('in Simple shows the ring from the first message, alone, as in Full', () => {
+  it('in Simple shows the ring and its percentage from the first message, as in Full', () => {
     useDisplayPrefsStore.setState({ transcriptStyle: 'reader' })
 
     render(<ContextMeter input={1000} output={10} trigger={50000} canSummarize />)
     const ring = screen.getByRole('button', { name: /^Context 2% full/ })
-    expect(ring.textContent).toBe('')
+    expect(ring.textContent).toBe('2%')
 
     // The numbers and Summarize now are behind it, as in Full.
     fireEvent.click(ring)

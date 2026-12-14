@@ -13,6 +13,7 @@ import { queryKeys, useProvidersQuery } from '@/queries'
 import { useAgentsQuery } from '@/queries/useAgentsQuery'
 import { useRegistryQuery } from '@/queries/useAgentSettingsQueries'
 import { accountChoices, accountInUse, effectiveRun, splitModelId } from '@/lib/run-settings'
+import { fitThinkingLevel, pickableThinkingLevels } from '@/lib/thinking-levels'
 import { useAgentStore } from '@/stores/useAgentStore'
 import { turnAccount } from '@/utils/turns'
 
@@ -79,8 +80,12 @@ export function useRunSettings(workspace: string | null): RunSettings {
   return useMemo(() => {
     const agentModel = agent?.model ?? null
     const agentThinkingLevel = agent?.thinking_level ?? null
-    const run = effectiveRun(session, { model: agentModel, thinkingLevel: agentThinkingLevel })
     const models = (registry.data?.models ?? []).filter((m) => !m.output_image && !m.output_video)
+    const saved = effectiveRun(session, { model: agentModel, thinkingLevel: agentThinkingLevel })
+    // The menu and chip show the level that runs: a saved Off on a model
+    // that cannot turn thinking off runs (and shows) as its lowest level.
+    const levels = pickableThinkingLevels(models.find((m) => m.id === saved.model), !modelsLoading)
+    const run = { ...saved, thinkingLevel: fitThinkingLevel(levels, saved.thinkingLevel) }
     const provider = run.model ? splitModelId(run.model).provider : ''
     const providerInfo = providers.data?.providers.find((p) => p.id === provider)
     const accounts = accountChoices(providerInfo)

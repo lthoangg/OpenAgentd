@@ -221,7 +221,7 @@ impl ResponsesHandler {
         if let Some(turn) = self.codex() {
             let level = merged.get("thinking_level").filter(|v| !v.is_null());
             if matches!(level.and_then(|v| v.as_str()), Some("none" | "off")) {
-                body.insert("reasoning".into(), json!({"effort": "none"}));
+                body.insert("reasoning".into(), json!({"effort": super::official_off_effort(&self.model)}));
                 return;
             }
             let effort = match level {
@@ -238,7 +238,8 @@ impl ResponsesHandler {
         }
         match kw_str(merged, "thinking_level") {
             Some("none") | Some("off") => {
-                body.insert("reasoning".into(), json!({"effort": "none"}));
+                let effort = if self.base_url.contains("api.openai.com") { super::official_off_effort(&self.model) } else { "none" };
+                body.insert("reasoning".into(), json!({"effort": effort}));
             }
             Some(l) if !l.is_empty() => {
                 body.insert("reasoning".into(), json!({"effort": l, "summary": "auto"}));

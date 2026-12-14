@@ -23,24 +23,11 @@ pub const TOKEN_ENV: [&str; 4] = ["COPILOT_GITHUB_TOKEN", "GH_TOKEN", "GITHUB_TO
 /// v2 re-fetches `/models` on every call; v3 keeps it for a short while.
 const CATALOG_TTL: Duration = Duration::from_secs(300);
 
-const REASONING_EFFORT_MODELS: [&str; 4] = ["gpt-5-mini", "gpt-5.1", "gpt-5.2", "gpt-5.4-mini"];
-const MODEL_ENDPOINT_MAP: [(&str, &str); 15] = [
-    ("gpt-5-mini", "completions"),
-    ("gpt-5.1", "completions"),
-    ("gpt-5.2", "completions"),
-    ("claude-sonnet-4", "completions"),
-    ("claude-sonnet-4.5", "completions"),
-    ("claude-opus-4.5", "completions"),
-    ("claude-haiku-4.5", "completions"),
-    ("gemini-3.1-pro-preview", "completions"),
-    ("gemini-3-flash-preview", "completions"),
-    ("gemini-2.5-pro", "completions"),
-    ("grok-code-fast-1", "completions"),
-    ("gpt-5.4-mini", "responses"),
-    ("gpt-5.4", "responses"),
-    ("gpt-5.2-codex", "responses"),
-    ("gpt-5.3-codex", "responses"),
-];
+/// Older GPT models that stay on chat completions when the live `/models`
+/// list cannot be read. Without that list, a GPT model uses the Responses
+/// endpoint and takes a reasoning effort, and every other family uses chat
+/// completions, so a new release works without a code change. Only shrinks.
+const LEGACY_COMPLETIONS_GPT_MODELS: [&str; 3] = ["gpt-5-mini", "gpt-5.1", "gpt-5.2"];
 
 fn user_agent() -> String {
     format!("opencode/{VERSION}")
@@ -246,13 +233,17 @@ fn endpoint_for_model(cat: &Catalog, model: &str) -> &'static str {
             return "completions";
         }
     }
-    MODEL_ENDPOINT_MAP.iter().find(|(k, _)| *k == model).map(|(_, v)| *v).unwrap_or("completions")
+    if model.starts_with("gpt-") && !LEGACY_COMPLETIONS_GPT_MODELS.contains(&model) {
+        "responses"
+    } else {
+        "completions"
+    }
 }
 
 fn supports_reasoning_effort(cat: &Catalog, model: &str) -> bool {
     match cat.get(model) {
         Some(m) => !m.reasoning_effort.is_empty(),
-        None => REASONING_EFFORT_MODELS.contains(&model),
+        None => model.starts_with("gpt-"),
     }
 }
 
@@ -643,6 +634,19 @@ pub async fn login(sink: Option<OAuthSink>, enterprise_url: Option<&str>, slot: 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Without the live `/models` list a GPT model nobody has listed uses
+    /// the Responses endpoint and a reasoning effort; other families and the
+    /// older GPT models stay on chat completions.
+    #[test]
+    fn an_unlisted_model_gets_the_current_endpoint_without_the_catalog() {
+        let cat = Catalog::new();
+        assert_eq!(endpoint_for_model(&cat, "gpt-9-zeta"), "responses");
+        assert!(supports_reasoning_effort(&cat, "gpt-9-zeta"));
+        assert_eq!(endpoint_for_model(&cat, "claude-nova-7"), "completions");
+        assert!(!supports_reasoning_effort(&cat, "claude-nova-7"));
+        assert_eq!(endpoint_for_model(&cat, "gpt-5.1"), "completions");
+    }
 
     #[test]
     fn enterprise_urls() {

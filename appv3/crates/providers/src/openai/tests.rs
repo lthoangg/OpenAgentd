@@ -338,3 +338,26 @@ fn responses_tool_output_is_text_only_even_with_images() {
     let out = h.convert_messages(&msgs);
     assert_eq!(out[0]["output"], json!([{"type": "input_text", "text": "ok"}]));
 }
+
+fn off_kw() -> Kwargs {
+    [("thinking_level".to_string(), json!("none"))].into_iter().collect()
+}
+
+/// A model nobody has listed yet gets the current API's rules: OpenAI's own
+/// models from GPT-6 on reject `reasoning effort: none`, so Off sends `low`;
+/// the older models that take `none` are the listed exception, and other
+/// OpenAI-compatible servers keep `none`.
+#[test]
+fn off_on_an_unlisted_openai_model_sends_the_lowest_effort() {
+    let msgs = [ChatMessage::user("x")];
+    let chat = |model: &str, base: &str| CompletionsHandler::new(model, base, vec![], CompletionsDialect::OpenAi).build_request(&msgs, None, false, &off_kw());
+    assert_eq!(chat("gpt-9-zeta", "https://api.openai.com/v1")["reasoning_effort"], "low");
+    assert_eq!(chat("gpt-5-legacy-made-up", "https://api.openai.com/v1")["reasoning_effort"], "none");
+    assert_eq!(chat("gpt-9-zeta", "https://openrouter.ai/api/v1")["reasoning_effort"], "none");
+    let responses = |base: &str| ResponsesHandler::new("gpt-9-zeta", base, vec![], false).build_request(&msgs, None, false, &off_kw());
+    assert_eq!(responses("https://api.openai.com/v1")["reasoning"], json!({"effort": "low"}));
+    assert_eq!(responses("https://opencode.ai/zen/v1")["reasoning"], json!({"effort": "none"}));
+    let mut codex = ResponsesHandler::new("gpt-9-zeta", "https://chatgpt.com/backend-api/codex", vec![], true);
+    codex.flavor = Flavor::Codex(Arc::new(CodexTurn::default()));
+    assert_eq!(codex.build_request(&msgs, None, false, &off_kw())["reasoning"], json!({"effort": "low"}));
+}

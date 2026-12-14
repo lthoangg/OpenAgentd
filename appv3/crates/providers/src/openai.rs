@@ -58,6 +58,24 @@ pub struct CodexTurn {
 }
 
 const CODEX_TURN_STATE_HEADER: &str = "x-codex-turn-state";
+
+/// OpenAI models that still take `reasoning effort: none` when the registry
+/// does not list their levels. Current models (GPT-6 on) reject `none` with a
+/// 400, so every model not listed here gets `low` for Off. Only shrinks.
+const LEGACY_EFFORT_NONE_MODELS: [&str; 1] = ["gpt-5"];
+
+/// What Off sends as the reasoning effort on OpenAI's own API (and Codex).
+/// A model the registry lists already had its level fitted
+/// ([`crate::registry::fit_thinking_level`]): `none` reaching here means it
+/// takes `none`.
+pub(crate) fn official_off_effort(model: &str) -> &'static str {
+    let m = model.to_lowercase();
+    if !crate::registry::get_model_thinking_levels(Some(&m)).is_empty() || LEGACY_EFFORT_NONE_MODELS.iter().any(|p| m.starts_with(p)) {
+        "none"
+    } else {
+        "low"
+    }
+}
 const CODEX_NO_SERVICE_TIER: [&str; 6] = ["", "auto", "default", "none", "off", "standard"];
 
 /// Python `str(value or "")`.
@@ -431,7 +449,9 @@ impl CompletionsHandler {
             _ => match level {
                 Some(l) if !l.is_empty() => {
                     let off = matches!(l, "none" | "off");
-                    body.insert("reasoning_effort".into(), json!(if off { "none" } else { l }));
+                    let official = self.dialect == CompletionsDialect::OpenAi && self.base_url.contains("api.openai.com");
+                    let off_effort = if official { official_off_effort(&self.model) } else { "none" };
+                    body.insert("reasoning_effort".into(), json!(if off { off_effort } else { l }));
                     // Self-hosted servers (vLLM, SGLang, llama.cpp) pass these to the chat
                     // template; templates and servers that don't use them ignore them.
                     if self.dialect == CompletionsDialect::Legacy {

@@ -418,10 +418,19 @@ pub trait LlmProvider: Send + Sync {
     }
     /// Provider-level kwargs (max_tokens + model_kwargs).
     fn base_kwargs(&self) -> &Kwargs;
+    /// The provider's kwargs with the call's on top. A `thinking_level` the
+    /// model does not list is fitted to one it does
+    /// ([`crate::registry::fit_thinking_level`]), so a session saved with Off
+    /// runs at the lowest level of a model that cannot turn thinking off.
     fn merged_kwargs(&self, call: &Kwargs) -> Kwargs {
         let mut m = self.base_kwargs().clone();
         for (k, v) in call {
             m.insert(k.clone(), v.clone());
+        }
+        if let Some(level) = kw_str(&m, "thinking_level").filter(|l| !l.is_empty()) {
+            let levels = crate::registry::get_model_thinking_levels(self.cost_model_id().as_deref());
+            let fitted = crate::registry::fit_thinking_level(&levels, level);
+            m.insert("thinking_level".into(), Value::String(fitted));
         }
         m
     }

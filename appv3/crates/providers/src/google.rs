@@ -306,7 +306,16 @@ impl GoogleGenAiProvider {
         if let Some(mt) = kw.get("max_tokens").filter(|v| !v.is_null()) {
             gc.insert("maxOutputTokens".into(), mt.clone());
         }
-        let no_thinking = level.and_then(|v| v.as_str()) == Some("none") || self.model.to_lowercase().contains("gemma");
+        // Off on a model the registry does not list: current Gemini models
+        // cannot turn thinking off, and leaving `thinkingConfig` out runs them
+        // at their default (high) level, so ask for the lowest level instead.
+        // A listed model that kept `none` takes it (the registry fitted it).
+        let off = level.and_then(|v| v.as_str()) == Some("none");
+        let gemma = self.model.to_lowercase().contains("gemma");
+        let unlisted_off = off && !gemma && crate::registry::get_model_thinking_levels(Some(&self.model)).is_empty();
+        let low = json!("low");
+        let level = if unlisted_off { Some(&low) } else { level };
+        let no_thinking = (off && !unlisted_off) || gemma;
         if !no_thinking {
             let mut tc = Map::new();
             tc.insert("includeThoughts".into(), json!(true));
@@ -475,6 +484,17 @@ impl LlmProvider for GoogleGenAiProvider {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Off on a Gemini model nobody has listed yet asks for the lowest level:
+    /// current Gemini models cannot turn thinking off, and leaving the config
+    /// out runs them at their default (high). Gemma has no thinking config.
+    #[test]
+    fn off_on_an_unlisted_gemini_model_asks_for_low_thinking() {
+        let kw: Kwargs = [("thinking_level".to_string(), json!("none"))].into_iter().collect();
+        let body = |model: &str| GoogleGenAiProvider::new("k", model, API_BASE_URL, Kwargs::new()).unwrap().build_request(&[ChatMessage::user("x")], None, &kw);
+        assert_eq!(body("gemini-9-zeta")["generationConfig"]["thinkingConfig"]["thinkingLevel"], "low");
+        assert!(body("gemma-9-it")["generationConfig"].get("thinkingConfig").is_none());
+    }
 
     #[test]
     fn function_call_args_are_compact_utf8() {

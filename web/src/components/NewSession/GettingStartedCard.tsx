@@ -6,7 +6,8 @@
  * are in Settings → Models & keys. Done closes it.
  *
  * On a touch screen there are no keys to name, so the tips say where to
- * find the same things instead (the + menu).
+ * find the same things instead (the + menu). One row, "Tell it about you",
+ * has a Start button that opens the ``/onboard`` form (`components/onboard`).
  */
 import { useMemo } from 'react'
 
@@ -23,6 +24,8 @@ import { hasFinePointer } from '@/lib/pointer'
 import { useToastStore } from '@/stores/useToastStore'
 import { failureToast } from '@/lib/failure-toast'
 import { useGettingStartedStore } from '@/stores/useGettingStartedStore'
+import { useOnboardStore } from '@/stores/useOnboardStore'
+import { cn } from '@/lib/utils'
 
 interface Tip {
   /** The key or word that leads the row; none on a touch screen. */
@@ -30,6 +33,8 @@ interface Tip {
   key?: boolean
   title: string
   detail: string
+  /** The row has a Start button: it opens the ``/onboard`` form. */
+  onboard?: boolean
 }
 
 /** What the agent may do unasked, in the user's words. */
@@ -50,7 +55,7 @@ function tipsFor(keys: boolean, searchKeys: string, preset: PermissionPreset | u
   if (!keys) {
     return [
       { title: 'Point at a file', detail: 'Mention it from the + menu.' },
-      { title: 'Commands and skills', detail: 'Also in the + menu.' },
+      { title: 'Tell it about you', detail: 'Name, work, reply style. Commands are in the + menu.', onboard: true },
       plan,
       folder,
       rules,
@@ -59,7 +64,13 @@ function tipsFor(keys: boolean, searchKeys: string, preset: PermissionPreset | u
   return [
     { lead: searchKeys, key: true, title: 'Search anything', detail: 'Sessions, files and commands, from one box.' },
     { lead: '@', key: true, title: 'Point at a file', detail: 'Type @ in a message to mention it.' },
-    { lead: '/', key: true, title: 'Commands and skills', detail: 'Type / to see what the agent can run.' },
+    {
+      lead: '/',
+      key: true,
+      title: 'Tell it about you',
+      detail: 'Type /onboard: your name, your work, how you like replies. / lists every command and skill.',
+      onboard: true,
+    },
     plan,
     folder,
     rules,
@@ -97,16 +108,27 @@ export function GettingStartedCard() {
       <p className="mt-0.5 text-xs text-(--color-text-muted)">A few things that save time.</p>
       <ul className="mt-2 divide-y divide-(--color-border-subtle)">
         {tips.map((tip) => (
-          <li key={tip.title} className="flex gap-3 py-2">
+          <li key={tip.title} className={cn('flex gap-3 py-2', tip.onboard && 'items-center')}>
             {keys && (
               <span className="w-14 shrink-0 text-xs text-(--color-text-2)">
                 {tip.key ? <Kbd>{tip.lead}</Kbd> : tip.lead}
               </span>
             )}
-            <span className="min-w-0">
+            <span className="min-w-0 flex-1">
               <span className="block text-xs font-semibold text-(--color-text)">{tip.title}</span>
               <span className="block text-xs text-(--color-text-muted)">{tip.detail}</span>
             </span>
+            {tip.onboard && (
+              <Button
+                type="button"
+                size="xs"
+                variant="secondary"
+                onClick={() => useOnboardStore.getState().show()}
+                className="shrink-0 pointer-coarse:min-h-9 phone:min-h-(--phone-control)"
+              >
+                Start
+              </Button>
+            )}
           </li>
         ))}
       </ul>

@@ -8,9 +8,13 @@
  *     ``InputComposer`` renders in its picker (built-ins + backend-discovered).
  *   - Dispatching a picked or typed slash command (``stop`` / ``btw`` /
  *     ``summarize`` / ``undo`` / ``redo`` / ``redo-all`` / ``new`` / ``init`` /
- *     ``connectors``, and the typed-only ``model`` / ``think`` — agent lifecycle
+ *     ``onboard`` / ``connectors``, and the typed-only ``model`` / ``think`` — agent lifecycle
  *     actions read straight off ``useAgentStore.getState()`` since they're
  *     one-shot imperative calls, not part of the render subscription).
+ *     ``onboard`` only opens the form (``useOnboardStore``); the form sends
+ *     ``/onboard`` plus the answers as typed, and the server loads the skill
+ *     of that name. The backend lists that skill as a command too: the menu
+ *     keeps its own row and drops the skill's.
  *   - Expanding a user-defined ``/command`` at submit time by rendering it
  *     server-side (``expandUserCommand``), used by the composer to swap the
  *     typed shorthand for its full body before sending. A skill's ``/name``
@@ -25,6 +29,7 @@ import { renderCommand, renderSnippet } from '@/api/client'
 import { restoredPromptText } from '@/lib/goal'
 import { useAgentStore } from '@/stores/useAgentStore'
 import { useBtwStore } from '@/stores/useBtwStore'
+import { useOnboardStore } from '@/stores/useOnboardStore'
 import { useToastStore } from '@/stores/useToastStore'
 import { useUIStore } from '@/stores/useUIStore'
 import { type InputComposerHandle } from '../InputComposer'
@@ -104,7 +109,7 @@ export function useSlashCommands({
 
   const slashCommands: SlashCommand[] = useMemo(() => [
     ...baseCommands,
-    ...(commandsQ.data?.commands ?? []).map((c) => {
+    ...(commandsQ.data?.commands ?? []).filter((c) => !(c.source === 'skill' && c.name === 'onboard')).map((c) => {
       const displayName = c.name.replace('/', ':')
       // The backend lists skills as commands too (`source: 'skill'`).
       const isSkill = c.source === 'skill'
@@ -204,6 +209,9 @@ export function useSlashCommands({
         break
       case 'new':
         handleNewSession()
+        break
+      case 'onboard':
+        useOnboardStore.getState().show()
         break
       case 'init':
         // Prompt body lives on the backend so it can be tweaked without a

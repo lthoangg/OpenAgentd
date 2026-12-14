@@ -11,6 +11,7 @@ mock.module("pele/lazy", () => ({
   },
 }))
 
+import { BASE_SLASH_COMMANDS, parseBuiltInSlashCommand } from "@/components/AgentChatView/helpers"
 import { FileRefContext, type FileRefOpener } from "@/components/FileRefLink"
 import { restoreDockStrip } from "@/components/WorkspacePanel/dock-strip"
 import { RESULT_TAB } from "@/components/WorkspacePanel/dock-tabs"
@@ -55,7 +56,13 @@ afterEach(() => {
 describe("app guide contract (appv3/crates/agent/data/builtin_prompts.json app_guide)", () => {
   it("has a rule for each thing checked here, and no others", () => {
     const titles = guide.split("\n").flatMap((l) => l.match(/^- \*\*(.+?)\.\*\*/)?.[1] ?? [])
-    expect(titles).toEqual(["Commands the user must run", "Documents", "Local pages", "Goals", "Images and video", "Diagrams and math", "Code"])
+    expect(titles).toEqual(["Commands the user must run", "Documents", "Local pages", "Goals", "Images and video", "Diagrams and math", "Code", "About the user"])
+  })
+
+  it("names /onboard, which the app's slash menu lists and opens as a form", () => {
+    expect(rule("About the user")).toContain("`/onboard` opens a short form")
+    expect(BASE_SLASH_COMMANDS.map((command) => command.id)).toContain("onboard")
+    expect(parseBuiltInSlashCommand("/onboard")).toBe("onboard")
   })
 
   it("names the canvas tab a goal's check opens, and a saved Goal tab comes back as it", () => {

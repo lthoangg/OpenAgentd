@@ -21,6 +21,7 @@ import { useReducedMotion } from '@/hooks/useReducedMotion'
 import { useNavigate } from '@tanstack/react-router'
 import { useFileRefOpener } from './useFileRefOpener'
 import { ModelSetupCard } from '../NewSession/ModelSetupCard'
+import { OnboardForm } from '../onboard/LazyOnboardForm'
 import { useGettingStartedStore } from '@/stores/useGettingStartedStore'
 import { startNewSession } from '@/lib/new-session'
 import { Sidebar } from '../Sidebar'
@@ -753,6 +754,7 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
         onClosePalette={closePalette}
         onCloseQuickOpen={closeQuickOpen}
       />
+      <OnboardForm workspace={agentWorkspace ?? ''} />
     </div>
   )
 }

@@ -679,7 +679,12 @@ async fn accept(st: &HostState, arg: &Value) -> NResult {
     };
     let fut = async {
         loop {
-            let Ok((mut sock, _)) = listener.accept().await else { continue };
+            let Ok((mut sock, _)) = listener.accept().await else {
+                // Out of file descriptors fails every accept at once: wait
+                // instead of spinning a core until the plugin gives up.
+                tokio::time::sleep(Duration::from_millis(100)).await;
+                continue;
+            };
             let mut buf = vec![0u8; 16384];
             let mut n = 0;
             loop {

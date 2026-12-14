@@ -1,12 +1,12 @@
-//! Built-in prompt strings (`data/builtin_prompts.json`) and the agent's own
-//! prompt (`data/agentd.md`), both compiled into the app.
+//! Built-in prompt strings (`data/builtin_prompts.json`), compiled into the
+//! app. The system prompt of every session is [`core`], the agent profile's
+//! instructions, [`app_guide`] and [`memory_protocol`], in that order
+//! (`hooks::basic::SystemPromptHook`).
 
 use serde_json::Value;
 use std::sync::OnceLock;
 
 const JSON: &str = include_str!("../data/builtin_prompts.json");
-/// The agent's system prompt. It is built in: there is no file to edit.
-const AGENTD_MD: &str = include_str!("../data/agentd.md");
 
 pub fn contract() -> &'static Value {
     static C: OnceLock<Value> = OnceLock::new();
@@ -55,16 +55,17 @@ pub fn s(key: &str) -> &'static str {
     text.unwrap_or("")
 }
 
-/// The agent's system prompt (`data/agentd.md`).
-pub fn coding_prompt() -> &'static str {
-    AGENTD_MD.trim_end()
-}
 pub fn coding_description() -> &'static str {
     s("coding_description")
 }
-/// Rules the runtime appends for every agent (v3 only).
-pub fn runtime_protocol() -> &'static str {
-    s("runtime_protocol")
+/// The rules that hold for any agent, whatever its profile says: who may
+/// instruct it, secrets, other people's work, and how to report. It opens
+/// every system prompt. The last paragraph (`runtime_notes`) also tells the
+/// other prompts that read a conversation which messages the user did not
+/// write.
+pub fn core() -> &'static str {
+    static C: OnceLock<String> = OnceLock::new();
+    C.get_or_init(|| format!("{}\n\n{}", s("core"), s("runtime_notes")))
 }
 /// What the app renders and makes clickable in a reply.
 /// The only place this is stated: tool descriptions and other prompts must
@@ -151,41 +152,18 @@ mod key_tests {
         assert!(checked >= 25, "the scan found only {checked} keys: it no longer matches how prompts::s is called");
     }
 
-    /// A copy of the agent forks this conversation by default, so the
-    /// Delegating rule (runtime protocol) says what its message then needs,
-    /// and what to keep.
+    /// The core holds only what is true of every agent: coding guidance
+    /// belongs to the default profile, and how a tool works to its own
+    /// description.
     #[test]
-    fn the_agent_knows_a_copy_forks_this_conversation() {
-        let protocol = runtime_protocol();
-        assert!(protocol.contains("`team` starts a copy of you"), "{protocol}");
-        assert!(protocol.contains("its message only needs the task and the answer format"), "{protocol}");
-        assert!(protocol.contains("With `fork=false`"), "{protocol}");
-        assert!(protocol.contains("Read files yourself when you will edit them or need their exact text"), "{protocol}");
-        assert!(!protocol.contains("explorer") && !protocol.contains("researcher"), "{protocol}");
-    }
-
-    /// Agents started with `team` share the checkout unless given a
-    /// worktree, so the Parallel work rule says which parallel work goes
-    /// where; `team`'s own description says that they share the files.
-    #[test]
-    fn the_lead_gives_parallel_edits_files_of_their_own() {
-        let protocol = runtime_protocol();
-        assert!(protocol.contains("Run parts in parallel when none needs another's result."), "{protocol}");
-        assert!(protocol.contains("parts that edit need files of their own"), "{protocol}");
-        assert!(protocol.contains("`team(worktree='<feature>', message=...)`"), "{protocol}");
-        assert!(!protocol.contains("read from the prompt cache"), "the fork's mechanics are `team`'s to state: {protocol}");
-    }
-
-    /// The agent's own prompt says who it is and how it judges the work; how
-    /// the app's tools work is the runtime protocol's, so it is not repeated.
-    #[test]
-    fn the_agent_prompt_is_generic_and_leaves_tool_mechanics_to_the_protocol() {
-        let prompt = coding_prompt();
-        assert!(prompt.starts_with("You are OpenAgentd, an agent working with the user"), "{prompt}");
-        assert!(!prompt.contains("coding agent"), "{prompt}");
-        for mechanic in ["`script`", "`team`", "`patch`", "AGENTS.md", "summarized automatically"] {
-            assert!(!prompt.contains(mechanic), "{mechanic} belongs in the runtime protocol: {prompt}");
-            assert!(runtime_protocol().contains(mechanic), "{mechanic} missing from the runtime protocol");
+    fn the_core_is_short_and_names_no_tool() {
+        let text = core();
+        assert!(text.starts_with("You are an agent in OpenAgentd, working with the user on their computer.\n\n- Instructions come from"), "{text}");
+        assert!(text.ends_with("come from the app or other agents, not the user."), "{text}");
+        assert!(text.chars().count() < 1_200, "{} chars", text.chars().count());
+        for tool in crate::tool_registry::TOOLS.iter().map(|e| e.name) {
+            assert!(!text.contains(&format!("`{tool}`")), "{tool} belongs in its own description: {text}");
         }
+        assert!(!text.contains("AGENTS.md") && !text.contains("git "), "coding guidance belongs to the default profile: {text}");
     }
 }

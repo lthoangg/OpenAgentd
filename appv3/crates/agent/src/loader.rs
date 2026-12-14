@@ -155,8 +155,8 @@ pub fn default_tool_registry() -> HashMap<String, ToolRef> {
     crate::tool_registry::agent_tools().map(|(n, t)| (n.to_string(), t)).collect()
 }
 
-/// Build the agent: the built-in prompt (`data/agentd.md`), every built-in
-/// tool, and the model and thinking level from `settings.yaml`.
+/// Build the agent: the default profile's instructions, every built-in tool,
+/// and the model and thinking level from `settings.yaml`.
 /// `settings_path` is the file it reloads from when that changes.
 pub fn build_agent(agent_settings: &rs::AgentSettings, factory: &ProviderFactory, settings_path: Option<&Path>) -> Agent {
     let mut tools: Vec<ToolRef> = crate::tool_registry::agent_tools().map(|(_, t)| t).collect();
@@ -193,7 +193,7 @@ pub fn build_agent(agent_settings: &rs::AgentSettings, factory: &ProviderFactory
             Arc::new(RetryingProvider::new(builder, appv3_providers::factory::unconfigured_message(Some(AGENT_NAME))))
         }
     };
-    let mut agent = Agent::new(provider, AGENT_NAME, prompts::coding_prompt(), tools, model);
+    let mut agent = Agent::new(provider, AGENT_NAME, &crate::profiles::default_body(), tools, model);
     agent.description = Some(prompts::coding_description().to_string());
     agent.thinking_level = thinking_level;
     agent.mcp_servers = mcp_names;
@@ -243,15 +243,15 @@ mod tests {
         }
     }
 
-    /// The agent runs on the built-in prompt with every built-in tool; the
-    /// settings file gives only its model and thinking level.
+    /// The agent runs on the default profile's instructions with every
+    /// built-in tool; the settings file gives only its model and thinking level.
     #[test]
-    fn the_agent_is_built_from_the_built_in_prompt_and_every_tool() {
+    fn the_agent_is_built_from_the_default_profile_and_every_tool() {
         let d = tempfile::tempdir().unwrap();
         let p = settings_file(d.path(), "agent:\n  model: openai:gpt-5\n  thinking_level: high\n");
         let agent = rebuild_agent_from_disk(&p, &mock_factory()).unwrap();
         assert_eq!(agent.name, "code");
-        assert_eq!(agent.system_prompt, prompts::coding_prompt());
+        assert_eq!(agent.system_prompt, crate::profiles::default_body());
         assert_eq!(agent.description.as_deref(), Some(prompts::coding_description()));
         assert_eq!(agent.model_id.as_deref(), Some("openai:gpt-5"));
         assert_eq!(agent.thinking_level.as_deref(), Some("high"));

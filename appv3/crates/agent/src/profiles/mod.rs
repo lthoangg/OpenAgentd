@@ -299,3 +299,14 @@ pub fn resolve_copy(workspace: Option<&str>, name: &str) -> Option<ProfileCopy> 
         None => None,
     }
 }
+
+/// The instructions of the default agent: the body of `openagentd.md`, or
+/// nothing while there is no such file.
+pub fn default_body() -> String {
+    resolve_copy(None, DEFAULT_NAME).map(|c| c.body).unwrap_or_default()
+}
+
+/// The instructions of the file as shipped, for tests of the whole prompt.
+pub fn shipped_default_body() -> String {
+    crate::loader::split_frontmatter(DEFAULT_PROFILE).map(|(_, body, _)| body.trim().to_string()).unwrap_or_default()
+}

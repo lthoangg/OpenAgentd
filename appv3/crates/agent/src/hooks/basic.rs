@@ -1,4 +1,4 @@
-//! Small hooks: workspace instructions, runtime protocol, memory context,
+//! Small hooks: workspace instructions, the system prompt, memory context,
 //! tool-result offload, queued-message injection. The date is a note in the
 //! history (`crate::date_note`), not a hook.
 
@@ -102,22 +102,25 @@ pub(crate) fn same_file(a: &Path, b: &Path) -> bool {
     }
 }
 
-// ── RuntimeProtocolHook ──────────────────────────────────────────────────────
+// ── SystemPromptHook ─────────────────────────────────────────────────────────
 
-/// Appends the runtime protocol (instruction sources, secrets, workspace and
-/// git safety) to every agent. It lives here, not in the built-in prompt,
-/// because an agent file's own prompt replaces that prompt entirely. Then
-/// the app guide and the memory rules: unconditional, since with no pages
-/// yet the agent still has to learn it may save the first one (the pages
-/// themselves are in a note, `crate::memory_note`). A delegated session gets
-/// the same text as its sender (it is a copy of it), which keeps the cached
-/// prompt prefix shared.
-pub struct RuntimeProtocolHook;
+/// Builds the system prompt of every agent: the built-in rules
+/// (`prompts::core`), then the agent's own instructions (its profile's
+/// body, which the session set as the agent's prompt), then the app guide
+/// and the memory rules: unconditional, since with no pages yet the agent
+/// still has to learn it may save the first one (the pages themselves are in
+/// a note, `crate::memory_note`). The rules come first and are added here,
+/// not in the profile, so no profile can leave them out. A delegated session
+/// gets the same text as its sender (it is a copy of it), which keeps the
+/// cached prompt prefix shared.
+pub struct SystemPromptHook;
 
 #[async_trait]
-impl Hook for RuntimeProtocolHook {
+impl Hook for SystemPromptHook {
     async fn before_agent(&self, _ctx: &RunContext, state: &mut AgentState) {
-        append_block(&mut state.system_prompt, prompts::runtime_protocol());
+        let own = std::mem::take(&mut state.system_prompt);
+        append_block(&mut state.system_prompt, prompts::core());
+        append_block(&mut state.system_prompt, &own);
         append_block(&mut state.system_prompt, prompts::app_guide());
         append_block(&mut state.system_prompt, prompts::memory_protocol());
     }

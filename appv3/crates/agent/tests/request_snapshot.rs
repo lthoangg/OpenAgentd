@@ -47,6 +47,9 @@ fn root() -> &'static Path {
         appv3_core::settings::install(appv3_core::settings::Settings::from_env());
         std::fs::create_dir_all(root.path().join("config")).unwrap();
         std::fs::write(root.path().join("config/settings.yaml"), "title_generation:\n  enabled: false\n").unwrap();
+        // A user's first start writes the default agent's profile, whose body
+        // is part of the prompt.
+        appv3_agent::profiles::ensure_default_file(&root.path().join("config/agents"), &root.path().join("config/settings.yaml")).unwrap();
         root
     })
     .path()

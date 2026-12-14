@@ -14,7 +14,7 @@ use crate::checkpointer::Checkpointer;
 use crate::delegation::state::TurnOutcome;
 use crate::errors::{format_agent_error, AgentError};
 use crate::events::{self, Envelope};
-use crate::hooks::basic::{QueuedInjectionHook, RuntimeProtocolHook, ToolResultOffloadHook, WorkspaceInstructionsHook};
+use crate::hooks::basic::{QueuedInjectionHook, SystemPromptHook, ToolResultOffloadHook, WorkspaceInstructionsHook};
 use crate::hooks::publisher::StreamPublisherHook;
 use crate::hooks::summarization::build_summarization_hook;
 use crate::hooks::title::{build_summary_retitle, build_title_generation_hook};
@@ -414,7 +414,7 @@ impl AgentSession {
             Arc::new(crate::session_frozen::PersistHook { pool: self.pool.clone(), done: Default::default() }),
             Arc::new(otel_hook),
             Arc::new(crate::hooks::lsp::LspHook { enabled: agent_mode == "coding", paths: paths.clone() }),
-            Arc::new(RuntimeProtocolHook),
+            Arc::new(SystemPromptHook),
         ];
         // Every session reads a steered message before its next step: the
         // user's, or its sender's follow-up to a delegated session.

@@ -61,7 +61,7 @@ async fn first_call_with(name: &str, delegated: bool, tools: Vec<appv3_tools::To
     } else {
         None
     };
-    let agent = Agent::new(provider, name, prompts::coding_prompt(), tools, Some("mock:mock".into()));
+    let agent = Agent::new(provider, name, &appv3_agent::profiles::shipped_default_body(), tools, Some("mock:mock".into()));
     let session = AgentSession::new(agent, None, Some(ws.display().to_string()), pool, factory, parent);
     let sid = uuid::Uuid::now_v7().to_string();
     session.handle_user_message(UserMessage { content: "hi".into(), session_id: sid.clone(), origin: "user".into(), ..Default::default() }).await.unwrap();
@@ -244,7 +244,10 @@ async fn every_tool_schema_reaches_every_provider_intact() {
 /// Raised by 204 when the agent's prompt (`data/agentd.md`) became generic
 /// and its tool mechanics moved to the runtime protocol under a heading of
 /// their own, each rule with a bold label.
-const LEAD_ALWAYS_ON_CHARS: usize = 42_446;
+/// Lowered by 6714 when the runtime protocol and the agent prompt shrank to
+/// the core (`prompts::core`), the coding guidance moved to the default
+/// profile, and the rest went to the descriptions of the tools it is about.
+const LEAD_ALWAYS_ON_CHARS: usize = 35_732;
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_coding_leads_always_on_text_stays_within_its_budget() {
@@ -327,6 +330,11 @@ fn team_text_says_what_parallel_work_shares() {
     assert!(team.contains("so do not poll: do other work or end your turn"), "{team}");
     assert!(team.contains("Agents in this checkout share your files: give each its own files, or a worktree to edit on, and tell it what the others are changing."), "{team}");
     assert!(team.contains("which keeps its context"), "{team}");
+    // What the Delegating and Parallel work rules of the system prompt said.
+    assert!(team.contains("Hand off work that takes many steps when you need only its result"), "{team}");
+    assert!(team.contains("Read files yourself when you will edit them or need their exact text"), "{team}");
+    assert!(team.contains("A whole feature, or work another session here would collide with, gets its own worktree."), "{team}");
+    assert!(team.contains("Do not redo delegated work, and check the claims you rely on."), "{team}");
     assert!(team.contains("from the last commit, without uncommitted changes, installed dependencies or build output"), "{team}");
 }
 

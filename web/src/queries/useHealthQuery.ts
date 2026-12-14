@@ -37,6 +37,8 @@ export const CAPABILITY = {
   plugins: 'api.plugins',
   configEvents: 'events.config_changed',
   mcpEvents: 'events.mcp_status_changed',
+  /** `/name args` runs the user's command file on the server: send it as typed. */
+  commandFiles: 'chat.command_files',
 } as const
 
 /**

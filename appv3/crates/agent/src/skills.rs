@@ -1,6 +1,7 @@
 //! Skill discovery + the `skill` tool.
 
 pub mod actions;
+pub mod commands;
 pub mod frontmatter;
 pub mod invocation;
 
@@ -21,7 +22,6 @@ const BUNDLED: &[(&str, &str)] = &[
     ("onboard/SKILL.md", include_str!("../data/builtin_skills/onboard/SKILL.md")),
     ("self-healing/SKILL.md", include_str!("../data/builtin_skills/self-healing/SKILL.md")),
     ("self-healing/references/agent-profiles.md", include_str!("../data/builtin_skills/self-healing/references/agent-profiles.md")),
-    ("self-healing/references/commands.md", include_str!("../data/builtin_skills/self-healing/references/commands.md")),
     ("self-healing/references/mcp.md", include_str!("../data/builtin_skills/self-healing/references/mcp.md")),
     ("self-healing/references/plugins.md", include_str!("../data/builtin_skills/self-healing/references/plugins.md")),
     ("self-healing/references/skills.md", include_str!("../data/builtin_skills/self-healing/references/skills.md")),

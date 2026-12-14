@@ -15,15 +15,17 @@
  *     ``/onboard`` plus the answers as typed, and the server loads the skill
  *     of that name. The backend lists that skill as a command too: the menu
  *     keeps its own row and drops the skill's.
- *   - Expanding a user-defined ``/command`` at submit time by rendering it
- *     server-side (``expandUserCommand``), used by the composer to swap the
- *     typed shorthand for its full body before sending. A skill's ``/name``
- *     is sent as typed: the server loads the skill for the model.
+ *   - Sending ``/name args`` as typed: the server runs the user's command
+ *     file or skill of that name. Command files are listed as skills, one
+ *     kind of prompt the user runs by name. A server without
+ *     ``chat.command_files`` (older) gets a command file expanded here first
+ *     (``expandUserCommand``), as it expected.
  */
 import { failureToast } from '@/lib/failure-toast'
 import { useCallback, useMemo } from 'react'
 import type { RefObject } from 'react'
 import { useCommandsQuery } from '@/queries/useCommandsQuery'
+import { CAPABILITY, useServerCapability } from '@/queries/useHealthQuery'
 import { useSnippetsQuery } from '@/queries/useSnippetsQuery'
 import { renderCommand, renderSnippet } from '@/api/client'
 import { restoredPromptText } from '@/lib/goal'
@@ -60,12 +62,11 @@ export interface UseSlashCommandsArgs {
 export interface UseSlashCommandsResult {
   slashCommands: SlashCommand[]
   snippetCommands: SnippetCommand[]
-  /** Names of the user-defined commands (not skills) ``expandUserCommand`` expands. */
+  /** Command files ``expandUserCommand`` expands: none on a server that runs them itself. */
   userCommandNames: Set<string>
   handleSlashCommand: (id: string) => void
   handleSnippetCommand: (id: string) => Promise<string | null>
-  /** If *content* starts with a known user-defined command, render server-side
-   *  and return the expanded body; otherwise return *content* unchanged. */
+  /** *content* with a command file expanded, for an older server; unchanged otherwise. */
   expandUserCommand: (content: string) => Promise<string>
 }
 
@@ -84,14 +85,15 @@ export function useSlashCommands({
   const pushToast = useToastStore((s) => s.push)
 
   // Slash commands for the input bar (type / to trigger).
-  // Built-ins execute immediately on pick; user-defined commands are inserted
-  // into the textarea (``keepInputOpen``) so the user can append
-  // ``$ARGUMENTS`` before submitting.
+  // Built-ins execute immediately on pick; skills (command files included)
+  // are inserted into the textarea (``keepInputOpen``) so the user can type
+  // their arguments before submitting.
   const commandsQ = useCommandsQuery(agentWorkspace)
   const snippetsQ = useSnippetsQuery(agentWorkspace)
+  const serverRunsCommandFiles = useServerCapability(CAPABILITY.commandFiles)
   const userCommandNames = useMemo(
-    () => new Set<string>((commandsQ.data?.commands ?? []).filter((c) => c.source !== 'skill').map((c) => c.name)),
-    [commandsQ.data],
+    () => new Set<string>(serverRunsCommandFiles ? [] : (commandsQ.data?.commands ?? []).filter((c) => c.source !== 'skill').map((c) => c.name)),
+    [commandsQ.data, serverRunsCommandFiles],
   )
   const baseCommands = useMemo(
     () =>
@@ -111,17 +113,15 @@ export function useSlashCommands({
     ...baseCommands,
     ...(commandsQ.data?.commands ?? []).filter((c) => !(c.source === 'skill' && c.name === 'onboard')).map((c) => {
       const displayName = c.name.replace('/', ':')
-      // The backend lists skills as commands too (`source: 'skill'`).
-      const isSkill = c.source === 'skill'
       return {
         id: c.name,
         label: displayName,
         displayName,
         insertText: displayName,
-        description: c.description || `Custom command (${c.source})`,
+        description: c.description,
         ...(c.argument_hint ? { argumentHint: c.argument_hint } : {}),
         ...(c.actions?.length ? { actions: c.actions } : {}),
-        category: isSkill ? 'skill' : 'command',
+        category: 'skill',
         keepInputOpen: true,
       }
     }),
@@ -233,8 +233,9 @@ export function useSlashCommands({
     }
   }, [handleNewSession, inputRef, agentWorkspace, pushToast, onOpenSideQuestions])
 
-  /** If *content* starts with a known user-defined command, render server-side
-   *  and return the expanded body; otherwise return *content* unchanged. */
+  /** On a server without ``chat.command_files``: if *content* starts with a
+   *  command file's name, render it there and return the expanded body;
+   *  otherwise (and always on a current server) *content* unchanged. */
   const expandUserCommand = useCallback(
     async (content: string): Promise<string> => {
       if (!content.startsWith('/')) return content

@@ -29,6 +29,11 @@ let listedCommands: CommandSummary[] = []
 mock.module('@/queries/useCommandsQuery', () => ({
   useCommandsQuery: () => ({ data: { commands: listedCommands } }),
 }))
+let capabilities: string[] = ['chat.command_files']
+mock.module('@/queries/useHealthQuery', () => ({
+  CAPABILITY: { commandFiles: 'chat.command_files' },
+  useServerCapability: (name: string) => capabilities.includes(name),
+}))
 mock.module('@/queries/useSnippetsQuery', () => ({
   useSnippetsQuery: () => ({ data: { snippets: [] } }),
 }))
@@ -254,27 +259,39 @@ describe('useSlashCommands', () => {
     useUIStore.getState().closeAll()
   })
 
-  it('lists skills after the custom commands, badged as skills', () => {
+  it('lists command files as skills, after the built-ins', () => {
     listedCommands = [
       { name: 'review', description: 'Review the diff', source: 'global-openagentd' },
       { name: 'review-kit/code-review', description: 'Review a diff for bugs', source: 'skill' },
     ]
     const { result } = renderHook(() => useSlashCommands({ agentWorkspace: '/tmp/project', inputRef, handleNewSession }))
     const custom = result.current.slashCommands.filter((c) => c.keepInputOpen && c.id !== 'btw')
-    expect(custom.map((c) => [c.displayName, c.category])).toEqual([['review', 'command'], ['review-kit:code-review', 'skill']])
-    expect(result.current.userCommandNames.has('review')).toBe(true)
-    expect(result.current.userCommandNames.has('review-kit/code-review')).toBe(false)
+    expect(custom.map((c) => [c.displayName, c.category])).toEqual([['review', 'skill'], ['review-kit:code-review', 'skill']])
   })
 
-  it('sends a skill as typed for the server to load, and expands a custom command', async () => {
+  it('sends skills and command files as typed for the server to run', async () => {
+    capabilities = ['chat.command_files']
     listedCommands = [
       { name: 'review', description: 'Review the diff', source: 'global-openagentd' },
       { name: 'impeccable', description: 'Design UI', source: 'skill', argument_hint: '[command] [target]' },
     ]
     const { result } = renderHook(() => useSlashCommands({ agentWorkspace: '/tmp/project', inputRef, handleNewSession }))
     expect(await result.current.expandUserCommand('/impeccable polish the header')).toBe('/impeccable polish the header')
-    expect(await result.current.expandUserCommand('/review src/a.ts')).toBe('expanded review: src/a.ts')
+    expect(await result.current.expandUserCommand('/review src/a.ts')).toBe('/review src/a.ts')
+    expect(result.current.userCommandNames.size).toBe(0)
     expect(result.current.slashCommands.find((c) => c.id === 'impeccable')?.argumentHint).toBe('[command] [target]')
+  })
+
+  it('expands a command file here for an older server that cannot run it', async () => {
+    capabilities = []
+    listedCommands = [
+      { name: 'review', description: 'Review the diff', source: 'global-openagentd' },
+      { name: 'impeccable', description: 'Design UI', source: 'skill' },
+    ]
+    const { result } = renderHook(() => useSlashCommands({ agentWorkspace: '/tmp/project', inputRef, handleNewSession }))
+    expect(await result.current.expandUserCommand('/review src/a.ts')).toBe('expanded review: src/a.ts')
+    expect(await result.current.expandUserCommand('/impeccable polish')).toBe('/impeccable polish')
+    capabilities = ['chat.command_files']
   })
 
   for (const command of ['redo', 'redo-all'] as const) {

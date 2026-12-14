@@ -22,8 +22,7 @@ one holds the file formats, recipes, and when changes take effect.
 |-------|------|--------|
 | Agents and models | `{SKILL_DIR}/references/agent-profiles.md` | the default model and thinking level; write or change an agent (`agents/*.md`): format, places, tools |
 | MCP servers | `{SKILL_DIR}/references/mcp.md` | list, add, change or remove servers with `mcp`; secrets and sign-in |
-| Skills | `{SKILL_DIR}/references/skills.md` | install from a URL, write a new skill, discovery order, overrides |
-| Slash commands | `{SKILL_DIR}/references/commands.md` | where command files live, format, `$ARGUMENTS`, names to avoid |
+| Skills | `{SKILL_DIR}/references/skills.md` | install from a URL, write a new skill or a `/name` prompt, discovery order, overrides, names to avoid |
 | Workspaces | `{SKILL_DIR}/references/workspaces.md` | add, hide, or relocate a sidebar workspace; renaming a repository |
 | Workspace groups | `{SKILL_DIR}/references/workspace-groups.md` | which repos may hand each other work; join or leave a group |
 | Plugins | `{SKILL_DIR}/references/plugins.md` | plugin folders (skills, MCP servers, tools), `agentd plugin add/check/disable`, single-file provider and hook plugins |

@@ -1,6 +1,7 @@
 # Skills
 
-Use this for adding a **new skill body** — from a URL or from scratch.
+Use this for adding a **new skill body** — from a URL or from scratch — and for a
+prompt the user runs as `/name` ("make a /review command"): that is a skill too.
 
 ## Discovery order
 
@@ -72,8 +73,28 @@ Full instructions the agent reads when it calls skill("skill-name").
   it by name. `user-invocable: false` does the opposite: the skill stays out
   of the `/` menu and only the model loads it. `argument-hint` is shown after
   the skill's name in the `/` menu.
+- `$ARGUMENTS` in the body is replaced by the text typed after `/name`
+  (`$0`, `$1`… by its words); without a placeholder that text follows as
+  `ARGUMENTS: …`.
+- A prompt the user runs as `/name` is a skill with
+  `disable-model-invocation: true`, written as an instruction to the agent.
 - Never overwrite an existing skill without reading it first and confirming
   with the user.
+
+## Command files
+
+Prompt files at `<workspace>/.agents/commands/<name>.md`,
+`<CONFIG_DIR>/commands/<name>.md` and `~/.agents/commands/<name>.md` (first
+wins; `git/commit.md` runs as `/git:commit`) still run as `/name`, with
+`$ARGUMENTS` replaced, and win over a skill of the same name. Edit one in
+place when asked; write new prompts as skills.
+
+## Names to avoid
+
+`stop`, `btw`, `summarize` (and `compact`), `undo`, `undo-messages`, `redo`,
+`redo-all`, `new`, `init`, `onboard`, `connectors` (and `mcp`), `model`,
+`think`, `account` and `memory` are built in: a skill with one of these names
+does not run from the `/` menu. Pick another name.
 
 ## From a URL
 

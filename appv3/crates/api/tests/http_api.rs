@@ -804,6 +804,7 @@ async fn server_name_flow(c: &Client) {
     let (s, v) = c.json("GET", "/api/health/live", None).await;
     assert_eq!(s, 200);
     assert!(v["capabilities"].as_array().unwrap().iter().any(|c| c == "api.server_name"), "{v}");
+    assert!(v["capabilities"].as_array().unwrap().iter().any(|c| c == "chat.command_files"), "{v}");
 
     let (s, v) = c.json("GET", "/api/server/name", None).await;
     assert_eq!(s, 200, "{v}");
@@ -1236,16 +1237,17 @@ async fn old_mode_fields_flow(c: &Client, root: &std::path::Path) {
     assert!(v.get("interaction_mode").is_none(), "{v}");
 }
 
-/// `/name args` runs that skill as Claude Code does: the message stays as
-/// typed, and the skill's text with `ARGUMENTS:` follows it in what the model
-/// reads. A user command of the same name wins.
+/// `/name args` runs that skill: the message stays as typed, and the
+/// skill's text with `ARGUMENTS:` follows it in what the model reads. A
+/// command file of the same name wins, and runs the same way with
+/// `$ARGUMENTS` filled in.
 async fn skill_slash_command_flow(c: &Client, pool: &appv3_db::DbPool, root: &std::path::Path) {
     let ws = root.join("skill-slash-ws");
     let skill = ws.join(".agents/skills/polishy");
     std::fs::create_dir_all(&skill).unwrap();
     std::fs::write(skill.join("SKILL.md"), "---\nname: polishy\ndescription: Polish a UI\nargument-hint: \"[target]\"\n---\n## Commands\n\n| Command | Category | Description |\n|---|---|---|\n| `polish [target]` | Refine | Final pass |\n\nNo argument: show the menu.\n").unwrap();
     std::fs::create_dir_all(ws.join(".agents/commands")).unwrap();
-    std::fs::write(ws.join(".agents/commands/shadowed.md"), "---\ndescription: mine\n---\nCommand body").unwrap();
+    std::fs::write(ws.join(".agents/commands/shadowed.md"), "---\ndescription: mine\n---\nCommand body for $ARGUMENTS.").unwrap();
     let shadowed = ws.join(".agents/skills/shadowed");
     std::fs::create_dir_all(&shadowed).unwrap();
     std::fs::write(shadowed.join("SKILL.md"), "---\nname: shadowed\ndescription: A skill\n---\nSkill body\n").unwrap();
@@ -1256,6 +1258,8 @@ async fn skill_slash_command_flow(c: &Client, pool: &appv3_db::DbPool, root: &st
     let row = list["commands"].as_array().unwrap().iter().find(|c| c["name"] == "polishy").cloned().unwrap_or_else(|| panic!("{list}"));
     assert_eq!((row["source"].as_str(), row["argument_hint"].as_str()), (Some("skill"), Some("[target]")), "{row}");
     assert_eq!(row["actions"], json!([{"name": "polish", "args": "[target]", "description": "Final pass", "group": "Refine"}]), "the Commands table: {row}");
+    let row = list["commands"].as_array().unwrap().iter().find(|c| c["name"] == "shadowed").cloned().unwrap_or_else(|| panic!("{list}"));
+    assert_eq!(row["source"], "project-agents", "old clients still see the command as one: {row}");
 
     let (st, v) = c.form("/api/agent/chat", &[("message", "/polishy fix the header"), ("workspace", &wss)]).await;
     assert_eq!(st, StatusCode::ACCEPTED, "{v}");
@@ -1284,6 +1288,14 @@ async fn skill_slash_command_flow(c: &Client, pool: &appv3_db::DbPool, root: &st
     wait_idle(&sid).await;
     let window = appv3_agent::history::get_messages_for_llm(pool, &sid).await.unwrap();
     assert!(window.iter().all(|m| !m.content().unwrap_or_default().contains("Skill body")), "a user command of that name wins: {window:?}");
+    let at = window.iter().position(|m| m.content() == Some("/shadowed go")).unwrap_or_else(|| panic!("the message as typed: {window:?}"));
+    assert_eq!(window[at].meta().extra.as_ref().and_then(|e| e.get("skill")).cloned(), Some(json!({"name": "shadowed", "arguments": "go"})));
+    let note = window[at + 1].content().unwrap_or_default();
+    assert!(note.starts_with("The user ran `/shadowed`") && note.ends_with("Command body for go."), "{note}");
+
+    // An old client expands a command itself, as before.
+    let (st, v) = c.json("POST", &format!("/api/commands/shadowed/render?workspace={}", urlencode(&wss)), Some(json!({"arguments": "go"}))).await;
+    assert_eq!((st, v["content"].as_str()), (StatusCode::OK, Some("Command body for go.")), "{v}");
 }
 
 /// `/onboard` is a built-in skill: the form's message stays as typed, the

@@ -2,7 +2,7 @@
  * Dynamic Type for the iOS app. WKWebView resolves ``font:
  * -apple-system-body`` to the body text style at the user's text size
  * (Settings > Display & Brightness > Text Size, or Control Center) and
- * re-resolves it when that changes. The mobile shell blocks pinch zoom, so
+ * re-resolves it when that changes. The app blocks pinch zoom, so
  * this is how someone who needs larger text gets it.
  *
  * The root font size scales by the body size relative to the iOS default,

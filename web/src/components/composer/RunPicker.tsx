@@ -478,8 +478,9 @@ export function RunPicker({ settings, focus, onDone, touch = false }: RunPickerP
           spellCheck={false}
           className={cn(
             'min-w-0 flex-1 bg-transparent text-(--color-text) placeholder-(--color-text-muted) outline-none',
-            // A touch row's height; the shell's maximum-scale=1 keeps iOS
-            // from zooming on focus at the phone's 15px. A tablet's popover
+            // A touch row's height; the app's maximum-scale=1 keeps iOS
+            // from zooming on focus at the phone's 15px (a browser's fields
+            // take 16px in index.css). A tablet's popover
             // takes the 36px touch size.
             touch ? 'h-(--phone-control) text-sm' : 'h-8 text-sm pointer-coarse:h-9',
           )}

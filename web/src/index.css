@@ -349,7 +349,28 @@ html[data-mobile-shell] body {
 
 html[data-mobile-shell] {
   -webkit-text-size-adjust: 100%;
+  touch-action: pan-x pan-y pinch-zoom;
+}
+
+/* The apps follow the system text size and do not zoom the page; a phone
+ * browser keeps its pinch (``lib/mobile-app``). */
+html[data-mobile-app] {
   touch-action: pan-x pan-y;
+}
+
+/* iOS Safari zooms the page into a focused field set below 16px unless the
+ * viewport forbids zoom. The apps forbid it (``lib/mobile-app``); a phone
+ * browser, which may zoom, keeps its fields at 16px instead. */
+@supports (-webkit-touch-callout: none) {
+  @media (pointer: coarse) {
+    html:not([data-mobile-app]) :is(
+      input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='color']),
+      textarea,
+      select
+    ) {
+      font-size: 16px;
+    }
+  }
 }
 
 /* The phone composer's keyboard swipe (``useComposerKeyboardSwipe``): the

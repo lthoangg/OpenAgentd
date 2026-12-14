@@ -20,7 +20,10 @@ resizing. While the keyboard is up, `.pb-safe` drops from the home-indicator
 inset to a flat 8px, because the indicator is hidden behind the keyboard and the
 inset would only waste a strip of space.
 
-The shell blocks pinch zoom, so the iOS app follows **Dynamic Type** instead
+The iOS and Android apps block pinch zoom (`lib/mobile-app` sets the
+viewport at startup; a phone browser keeps its pinch and double tap, and
+its fields at 16px so iOS does not zoom into them). The iOS app follows
+**Dynamic Type** instead
 (`lib/dynamic-type.ts`). A hidden probe set in `font: -apple-system-body` reads
 the user's text size, and the root font size scales from 16px by that size over
 iOS's default of 17px. The scale never goes below 1, because the type scale

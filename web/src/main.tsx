@@ -12,6 +12,7 @@ import { installAndroidBackButton } from './lib/back-button'
 import { initBackgroundThrottle } from './lib/background-throttle'
 import { installDesktopShell } from './lib/desktop-shell'
 import { initTheme } from './lib/theme'
+import { lockViewportZoomInApp } from './lib/mobile-app'
 import { installSessionReadSync } from './stores/useUnreadStore'
 
 // Install the desktop session token interceptor *before* any other module
@@ -19,6 +20,7 @@ import { installSessionReadSync } from './stores/useUnreadStore'
 installDesktopAuth()
 initBackgroundThrottle()
 initTheme()
+lockViewportZoomInApp()
 installDesktopShell()
 installSessionReadSync()
 installAndroidBackButton()

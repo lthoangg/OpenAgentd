@@ -18,6 +18,7 @@ use std::sync::{Arc, OnceLock};
 /// from `data/builtin_skills` and written under
 /// [`appv3_tools::paths::builtin_skills_root`], where the agent reads them.
 const BUNDLED: &[(&str, &str)] = &[
+    ("onboard/SKILL.md", include_str!("../data/builtin_skills/onboard/SKILL.md")),
     ("self-healing/SKILL.md", include_str!("../data/builtin_skills/self-healing/SKILL.md")),
     ("self-healing/references/agent-settings.md", include_str!("../data/builtin_skills/self-healing/references/agent-settings.md")),
     ("self-healing/references/commands.md", include_str!("../data/builtin_skills/self-healing/references/commands.md")),

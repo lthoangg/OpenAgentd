@@ -751,6 +751,7 @@ async fn http_api_end_to_end() {
     preview_tunnel(&c, &pool, root.path()).await;
     old_mode_fields_flow(&c, root.path()).await;
     skill_slash_command_flow(&c, &pool, root.path()).await;
+    onboard_skill_flow(&c, &pool, root.path()).await;
     concurrent_first_chat_flow(&c, &pool, root.path()).await;
     client_handoff_flow(&c, &pool, root.path()).await;
     server_name_flow(&c).await;
@@ -1253,6 +1254,37 @@ async fn skill_slash_command_flow(c: &Client, pool: &appv3_db::DbPool, root: &st
     wait_idle(&sid).await;
     let window = appv3_agent::history::get_messages_for_llm(pool, &sid).await.unwrap();
     assert!(window.iter().all(|m| !m.content().unwrap_or_default().contains("Skill body")), "a user command of that name wins: {window:?}");
+}
+
+/// `/onboard` is a built-in skill: the form's message stays as typed, the
+/// skill's text and the answers reach the model in a hidden note, and the
+/// model's skill list does not offer it. The `/` menu still lists it as a
+/// skill command.
+async fn onboard_skill_flow(c: &Client, pool: &appv3_db::DbPool, root: &std::path::Path) {
+    let ws = root.join("onboard-ws");
+    std::fs::create_dir_all(&ws).unwrap();
+    let wss = ws.display().to_string();
+
+    let skill = appv3_agent::skills::discover_skills(Some(&ws)).into_iter().find(|s| s.name == "onboard").expect("built-in skill");
+    assert!(skill.user_invocable && !skill.model_invocable, "only the user runs it: {skill:?}");
+
+    let (st, list) = c.json("GET", &format!("/api/commands?workspace={}", urlencode(&wss)), None).await;
+    assert_eq!(st, StatusCode::OK, "{list}");
+    let rows: Vec<_> = list["commands"].as_array().unwrap().iter().filter(|c| c["name"] == "onboard").collect();
+    assert_eq!(rows.len(), 1, "{list}");
+    assert_eq!(rows[0]["source"], "skill", "{list}");
+
+    let message = "/onboard\n- Call me: Alex\n- Work: Backend engineer, mostly Rust\n- Reply in: English\n- Replies: short\n- Always/never: Run the tests before saying it's done.";
+    let (st, v) = c.form("/api/agent/chat", &[("message", message), ("workspace", &wss)]).await;
+    assert_eq!(st, StatusCode::ACCEPTED, "{v}");
+    let sid = v["session_id"].as_str().unwrap().to_string();
+    wait_idle(&sid).await;
+    let window = appv3_agent::history::get_messages_for_llm(pool, &sid).await.unwrap();
+    let at = window.iter().position(|m| m.content() == Some(message)).unwrap_or_else(|| panic!("the message as typed: {window:?}"));
+    assert_eq!(window[at].meta().extra.as_ref().and_then(|e| e.get("skill")).and_then(|s| s.get("name")).cloned(), Some(json!("onboard")));
+    let note = window[at + 1].content().unwrap_or_default();
+    assert!(note.contains("`memory` call per page") && note.ends_with(&format!("ARGUMENTS: {}", message.strip_prefix("/onboard\n").unwrap())), "{note}");
+    assert_eq!(window[at + 1].meta().extra.as_ref().and_then(|e| e.get("skill_load")).cloned(), Some(json!("onboard")));
 }
 
 /// Two first messages at once into a folder the sidebar has not seen: both

@@ -180,12 +180,6 @@ export interface AgentUsage {
 export interface AgentSettings {
   model: string | null
   thinking_level: string | null
-  /** The model agents that edit or review run on; `null`: the default model. */
-  agent_model?: string | null
-  agent_thinking_level?: string | null
-  /** The model agents that explore run on; `null`: `agent_model`, then the default model. */
-  explore_model?: string | null
-  explore_thinking_level?: string | null
 }
 
 /** A built-in tool: every one is always on (Settings → Tools lists them). */

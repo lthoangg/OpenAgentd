@@ -115,7 +115,7 @@ export function RunBar() {
 
 /** The still dot for "the agent is stopped on you": the warning tone, no breathing ring. */
 function WaitingDot() {
-  return <span role="img" aria-label="Waiting" className="size-1.5 shrink-0 rounded-full bg-(--color-warning)" />
+  return <span role="img" aria-label="Waiting" className="size-1.5 shrink-0 rounded-full bg-(--accent-orange-text)" />
 }
 
 /**

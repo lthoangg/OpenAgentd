@@ -957,6 +957,55 @@ function hostProblems(text: string, field: string, siblings: Record<string, stri
   ]
 }
 
+/**
+ * A ``useState`` or ``useRef`` named for a phase (in flight, failed) is a
+ * lifecycle kept beside the code instead of in a machine. Today's ones are
+ * listed; the list may only shrink: a new one fails, and so does an entry
+ * whose state is gone (take it off the list).
+ */
+const PHASE_NAME = /(?:busy|pending|saving|submitting|loading|retrying|scanning|sending|fetching|inflight|recovering|error)(?:Ref)?$/i
+
+const PHASE_STATES_ALLOWED: string[] = [
+  'components/AgentChatView/useDraftHandoff.ts: pendingRef',
+  'components/AgentView/UserBubble.tsx: imgError',
+  'components/AgentView/index.tsx: revealBusyRef',
+  'components/AppBackendPanel.tsx: listError',
+  'components/Approval/ApprovalCard.tsx: inFlight',
+  'components/FileLightbox.tsx: error',
+  'components/FilePreviewStrip.tsx: error',
+  'components/MCPAppResult.tsx: error',
+  'components/Preview/PreviewTabView.tsx: addressError',
+  'components/Preview/PreviewTabView.tsx: error',
+  'components/SchedulerPanel/draftGuard.tsx: pending',
+  'components/SchedulerPanel/useTaskSave.ts: error',
+  'components/SchedulerPanel/useTaskSave.ts: submitting',
+  'components/Sidebar.tsx: error',
+  'components/WorkspacePanel/AttachmentTabView.tsx: error',
+  'components/account/DeviceRows.tsx: promoteError',
+  'components/network-access/NetworkAccessCard.tsx: keyError',
+  'components/network-access/NetworkAccessCard.tsx: networkError',
+  'components/phone/ServersScreen.tsx: addError',
+  'components/plugins/PluginPanelView.tsx: error',
+  'components/settings/WorkspaceGroupsSettings.tsx: error',
+  'components/settings/pages/settings.connectors.$name.tsx: saveError',
+  'components/settings/pages/settings.connectors.new.tsx: saveError',
+  'components/settings/pages/settings.desktop.tsx: error',
+  'components/settings/pages/settings.permissions.tsx: error',
+  'components/settings/pages/settings.skills.$name.tsx: saveError',
+  'components/settings/pages/settings.skills.new.tsx: saveError',
+  'components/ui/confirm-dialog.tsx: pending',
+]
+
+/** Every ``useState`` and ``useRef`` named for a phase, as ``file: name``. */
+function phaseStates(files: SourceFile[]): string[] {
+  return files.flatMap(({ rel, text }) =>
+    [...text.matchAll(/const \[(\w+),\s*\w+\]\s*=\s*useState\b|const (\w+)\s*=\s*useRef\b/g)]
+      .map((match) => match[1] ?? match[2])
+      .filter((name) => PHASE_NAME.test(name))
+      .map((name) => `${rel}: ${name}`),
+  )
+}
+
 describe('state machines', () => {
   it('every defineMachine is registered in MACHINES', () => {
     const defining = FILES.filter(({ rel, text }) => rel !== 'utils/machine.ts' && /\bdefineMachine\s*[<(]/.test(text)).map(({ rel }) => rel)
@@ -1062,5 +1111,19 @@ describe('state machines', () => {
       'in-flight flag `busy` belongs in the machine',
     ])
     expect(hostProblems(component, 'form', { open: 'a toggle', busy: 'x', gone: 'y' })).toContain('listed but gone `gone`')
+  })
+  it('no new useState or useRef named for a phase: it belongs in a machine', () => {
+    const allowed = new Set(PHASE_STATES_ALLOWED)
+    expect(phaseStates(FILES).filter((entry) => !allowed.has(entry))).toEqual([])
+  })
+
+  it('the list of phase-named states only shrinks: an entry whose state is gone comes off', () => {
+    const found = new Set(phaseStates(FILES))
+    expect(PHASE_STATES_ALLOWED.filter((entry) => !found.has(entry))).toEqual([])
+  })
+
+  it('finds a phase-named useState or useRef, and leaves other names', () => {
+    const files = [{ rel: 'x.tsx', text: 'const [saving, setSaving] = useState(false)\nconst loadingRef = useRef(false)\nconst [open, setOpen] = useState(false)\nconst errorText = useMemo(() => 1)' }]
+    expect(phaseStates(files)).toEqual(['x.tsx: saving', 'x.tsx: loadingRef'])
   })
 })

@@ -35,7 +35,7 @@ interface Group {
 function groupsOf(profiles: readonly AgentProfile[], workspace: string | null): Group[] {
   const groups: Group[] = []
   const project = profiles.filter((p) => p.source === 'project')
-  if (workspace && project.length > 0) groups.push({ key: 'project', title: `This project (${workspaceLabel(workspace)})`, profiles: project })
+  if (workspace && project.length > 0) groups.push({ key: 'project', title: `This workspace (${workspaceLabel(workspace)})`, profiles: project })
   const global = profiles.filter((p) => p.source === 'global')
   if (global.length > 0) groups.push({ key: 'global', title: 'Global', profiles: global })
   const plugins = [...new Set(profiles.filter((p) => p.source === 'plugin').map((p) => p.plugin ?? ''))]
@@ -65,7 +65,7 @@ export function AgentsSettingsPage({ onOpen }: { onOpen: (section: SettingsSecti
     <>
       <SettingsPage
         title="Agents"
-        description="Profiles a session can run as. Project agents beat global ones with the same name."
+        description="Profiles a session can run as. A workspace's own agents beat global ones with the same name."
         actions={isPhone ? undefined : newAgent}
       >
         {query.isLoading ? (

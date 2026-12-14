@@ -45,14 +45,14 @@ describe('AgentsSettingsPage', () => {
   it('groups profiles by where their file lives, with each group\'s size', () => {
     renderPage()
     expect(screen.getByRole('heading', { level: 1, name: 'Agents' })).toBeInTheDocument()
-    expect(screen.getByRole('region', { name: 'This project (demo) 2' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'This workspace (demo) 2' })).toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Global 3' })).toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'From plugins (media-generation) 1' })).toBeInTheDocument()
   })
 
   it('shows what each profile allows, its model and what it overrides', () => {
     renderPage()
-    const project = screen.getByRole('region', { name: 'This project (demo) 2' })
+    const project = screen.getByRole('region', { name: 'This workspace (demo) 2' })
     const reviewer = within(project).getByRole('button', { name: /reviewer/ })
     expect(within(reviewer).getByText('You can start')).toBeInTheDocument()
     expect(within(reviewer).getByText('Agents can start')).toBeInTheDocument()
@@ -86,7 +86,7 @@ describe('AgentsSettingsPage', () => {
     const { onOpen } = renderPage()
     fireEvent.click(within(screen.getByRole('region', { name: 'Global 3' })).getByRole('button', { name: /reviewer/ }))
     expect(onOpen).toHaveBeenLastCalledWith('agents-edit', 'global:reviewer')
-    fireEvent.click(within(screen.getByRole('region', { name: 'This project (demo) 2' })).getByRole('button', { name: /reviewer/ }))
+    fireEvent.click(within(screen.getByRole('region', { name: 'This workspace (demo) 2' })).getByRole('button', { name: /reviewer/ }))
     expect(onOpen).toHaveBeenLastCalledWith('agents-edit', 'project:reviewer')
   })
 
@@ -106,7 +106,7 @@ describe('AgentsSettingsPage', () => {
 
   it('has no project group without a workspace', () => {
     renderPage(PROFILES.filter((p) => p.source !== 'project'), null)
-    expect(screen.queryByRole('region', { name: /^This project/ })).toBeNull()
+    expect(screen.queryByRole('region', { name: /^This workspace/ })).toBeNull()
     expect(screen.getByRole('region', { name: 'Global 3' })).toBeInTheDocument()
   })
 })

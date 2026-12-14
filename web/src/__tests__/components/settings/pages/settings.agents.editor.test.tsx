@@ -185,7 +185,7 @@ describe('a new agent', () => {
     renderEditor({ mode: 'new', selected: null })
     expect(screen.getByRole('heading', { level: 1, name: 'New agent' })).toBeInTheDocument()
     expect(screen.getByLabelText('Name')).toHaveValue('')
-    expect(screen.getByRole('radio', { name: 'This project (demo)' })).toBeChecked()
+    expect(screen.getByRole('radio', { name: 'This workspace (demo)' })).toBeChecked()
     expect(screen.getByText('.agents/agents/<name>.md')).toBeInTheDocument()
     expect(saveBar()).toBeNull()
     expect(screen.queryByRole('button', { name: 'Delete…' })).toBeNull()
@@ -224,7 +224,7 @@ describe('a new agent', () => {
     const { onSaved } = renderEditor({ mode: 'new', selected: 'media' })
     expect(screen.getByLabelText('Name')).toHaveValue('media')
     expect(screen.getByLabelText('Description')).toHaveValue('Makes media.')
-    expect(screen.getByRole('radio', { name: 'This project (demo)' })).toBeChecked()
+    expect(screen.getByRole('radio', { name: 'This workspace (demo)' })).toBeChecked()
     fireEvent.click(within(saveBar()!).getByRole('button', { name: 'Create agent' }))
 
     await waitFor(() => expect(saved).toHaveLength(1))

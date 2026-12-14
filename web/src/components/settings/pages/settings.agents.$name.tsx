@@ -219,7 +219,6 @@ function AgentForm({ profiles, workspace, original, template, onBack, onSaved }:
         invalid={invalid}
         saving={pending}
         error={saveError}
-        validationHint={firstProblem}
         onBack={guardedBack}
       />
 
@@ -253,7 +252,7 @@ function AgentForm({ profiles, workspace, original, template, onBack, onSaved }:
                   fill={isPhone}
                   disabled={pending}
                   options={[
-                    { value: 'project', label: `This project (${workspaceLabel(workspace)})` },
+                    { value: 'project', label: `This workspace (${workspaceLabel(workspace)})` },
                     { value: 'global', label: 'Global' },
                   ]}
                 />

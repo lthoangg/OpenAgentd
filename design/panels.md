@@ -182,7 +182,7 @@ Settings adds its own shell on top:
   rows (name, a subline such as "API key · 1 key · 13 models", a status
   chip); a row opens in place. Secondary row actions go in a "More" menu.
 - **Agents.** Agent profiles, listed in groups by where the file lives: This
-  project (the open workspace), Global, then one group per plugin. A row is
+  workspace (the open one), Global, then one group per plugin. A row is
   the name with chips for what it allows ("You can start", "Agents can
   start", "Overrides global", "Default"), the description, the model in
   mono (or "Default model"), and one line per warning; the default agent

@@ -50,7 +50,7 @@ export function TagField({
             type="button"
             aria-label={`Remove ${value}`}
             onClick={() => onChange(values.filter((v) => v !== value))}
-            className="touch-hit flex size-4 shrink-0 items-center justify-center rounded-full text-(--color-text-muted) transition-colors hover:text-(--color-text) phone:size-5"
+            className="touch-hit relative flex size-4 shrink-0 items-center justify-center rounded-full text-(--color-text-muted) transition-colors hover:text-(--color-text) phone:size-5"
           >
             <X size={12} aria-hidden="true" />
           </button>
@@ -60,7 +60,7 @@ export function TagField({
         <Dropdown
           aria-label={addLabel}
           trigger={<><Plus size={12} aria-hidden="true" />{addLabel}</>}
-          panelClassName="max-h-72 min-w-56 overflow-y-auto"
+          panelClassName="max-h-72 min-w-56 scroll-y"
           className="h-6 phone:h-8"
           dense
         >

@@ -1,0 +1,182 @@
+//! The free model: an OpenAI-compatible endpoint that only signed-in
+//! OpenAgentd accounts may use (provider id [`PROVIDER_ID`]).
+//!
+//! Its credential is a short-lived model token the signed-in device fetches
+//! from OpenAgentd Cloud. This crate does not know the cloud: the server
+//! hands it a [`ModelTokens`] source ([`set_model_tokens`]). The provider
+//! never reads saved keys, so no other provider's key is sent on it, and
+//! the token goes only to the endpoint below.
+//!
+//! - Off unless `OPENAGENTD_FREE_MODEL=on` ([`enabled`]): off, the id is
+//!   not built, and no plugin may take it.
+//! - The endpoint is pinned in the build ([`PINNED_BASE_URL`]); debug
+//!   builds may point it elsewhere with `OPENAGENTD_FREE_MODEL_URL`. It
+//!   never comes from the cloud, so the cloud cannot send prompts elsewhere.
+//! - The source refreshes a token before it expires. A 401 from the
+//!   endpoint drops the token, fetches one more and retries once; a second
+//!   401 ends the request with [`UNAVAILABLE`] instead of a retry loop.
+//! - Chat Completions in the self-hosted dialect, so earlier reasoning goes
+//!   back as `reasoning_content`. The session's cache root goes as
+//!   `prompt_cache_key` (`agent::streaming::routes_by_session`), which keeps
+//!   a session on one server.
+
+use crate::openai::{shared_client, CompletionsDialect, CompletionsHandler};
+use crate::types::*;
+use std::fmt;
+use std::future::Future;
+use std::sync::{Arc, RwLock};
+
+pub const PROVIDER_ID: &str = "openagentd";
+
+/// `on` turns the free model on. Off by default.
+pub const FLAG_ENV: &str = "OPENAGENTD_FREE_MODEL";
+
+/// Points a debug build at another endpoint (a local gate).
+pub const BASE_URL_ENV: &str = "OPENAGENTD_FREE_MODEL_URL";
+
+/// The endpoint release builds use. Empty until it is public: a build
+/// without one has no free model.
+const PINNED_BASE_URL: &str = "";
+
+pub const UNAVAILABLE: &str = "The free model is not available right now.";
+pub const SIGN_IN: &str = "Sign in to an OpenAgentd account to use the free model.";
+
+/// Whether the free model is on (`OPENAGENTD_FREE_MODEL=on`).
+pub fn enabled() -> bool {
+    std::env::var(FLAG_ENV).is_ok_and(|v| v.trim().eq_ignore_ascii_case("on"))
+}
+
+/// The endpoint's base URL: the pinned one, or in a debug build the
+/// development override.
+pub fn base_url() -> Option<String> {
+    #[cfg(debug_assertions)]
+    if let Some(url) = std::env::var(BASE_URL_ENV).ok().filter(|v| !v.trim().is_empty()) {
+        return Some(url.trim().trim_end_matches('/').to_string());
+    }
+    Some(PINNED_BASE_URL.to_string()).filter(|u| !u.is_empty())
+}
+
+/// A model token. Opaque; `Debug` never shows it.
+#[derive(Clone, PartialEq, Eq)]
+pub struct ModelToken(String);
+
+impl ModelToken {
+    pub fn new(token: impl Into<String>) -> Self {
+        ModelToken(token.into())
+    }
+    pub fn expose(&self) -> &str {
+        &self.0
+    }
+}
+
+impl fmt::Debug for ModelToken {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("[redacted]")
+    }
+}
+
+/// Why no token was given.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum TokenRefusal {
+    /// No account on this device, or this device is no longer in it.
+    SignedOut,
+    /// The cloud issues none now (turned off, the account locked).
+    Unavailable,
+    /// No answer from the cloud: worth asking again once it is back.
+    Unreachable(String),
+}
+
+impl From<TokenRefusal> for ProviderError {
+    fn from(r: TokenRefusal) -> Self {
+        match r {
+            TokenRefusal::SignedOut => ProviderError::Auth(SIGN_IN.into()),
+            TokenRefusal::Unavailable => ProviderError::Auth(UNAVAILABLE.into()),
+            TokenRefusal::Unreachable(why) => ProviderError::Network(why),
+        }
+    }
+}
+
+/// Where model tokens come from: the signed-in device.
+#[async_trait::async_trait]
+pub trait ModelTokens: Send + Sync {
+    /// A token with more than a minute to live.
+    async fn token(&self) -> Result<ModelToken, TokenRefusal>;
+    /// The endpoint refused `used`: do not give it out again.
+    fn forget(&self, used: &ModelToken);
+}
+
+static TOKENS: RwLock<Option<Arc<dyn ModelTokens>>> = RwLock::new(None);
+
+/// Sets the token source (the server's cloud module), or removes it.
+pub fn set_model_tokens(tokens: Option<Arc<dyn ModelTokens>>) {
+    *TOKENS.write().expect("model tokens lock") = tokens;
+}
+
+fn model_tokens() -> Option<Arc<dyn ModelTokens>> {
+    TOKENS.read().expect("model tokens lock").clone()
+}
+
+/// The provider for `model`, or why there is none.
+pub fn build(model: &str, kw: Kwargs) -> ProviderResult<Arc<dyn LlmProvider>> {
+    let base_url = base_url().ok_or_else(|| ProviderError::Unconfigured(UNAVAILABLE.into()))?;
+    Ok(Arc::new(FreeModelProvider { model: model.to_string(), provider_name: PROVIDER_ID.to_string(), base_url, kw, client: shared_client() }))
+}
+
+pub struct FreeModelProvider {
+    model: String,
+    provider_name: String,
+    base_url: String,
+    kw: Kwargs,
+    client: reqwest::Client,
+}
+
+impl FreeModelProvider {
+    /// The request's handler: the token is its only credential.
+    fn handler(&self, token: &ModelToken) -> CompletionsHandler {
+        let headers = vec![("Authorization".to_string(), format!("Bearer {}", token.expose())), ("Content-Type".to_string(), "application/json".to_string())];
+        CompletionsHandler::new(&self.model, &self.base_url, headers, CompletionsDialect::Legacy)
+    }
+
+    /// Runs `call` with a token; on a 401, once more with a new one.
+    async fn send<T, Fut: Future<Output = ProviderResult<T>>>(&self, call: impl Fn(CompletionsHandler) -> Fut) -> ProviderResult<T> {
+        let tokens = model_tokens().ok_or(TokenRefusal::SignedOut)?;
+        let token = tokens.token().await?;
+        match call(self.handler(&token)).await {
+            Err(e) if e.status() == Some(401) => tokens.forget(&token),
+            done => return done,
+        }
+        tracing::info!("free_model_token_refused retry=1");
+        let token = tokens.token().await?;
+        match call(self.handler(&token)).await {
+            Err(e) if e.status() == Some(401) => {
+                tokens.forget(&token);
+                tracing::warn!("free_model_token_refused retry=0");
+                Err(ProviderError::Auth(UNAVAILABLE.into()))
+            }
+            done => done,
+        }
+    }
+}
+
+#[async_trait::async_trait]
+impl LlmProvider for FreeModelProvider {
+    fn model(&self) -> &str {
+        &self.model
+    }
+    fn provider_name(&self) -> Option<&str> {
+        Some(&self.provider_name)
+    }
+    fn base_kwargs(&self) -> &Kwargs {
+        &self.kw
+    }
+    async fn chat(&self, messages: &[ChatMessage], tools: Option<&[ToolSpec]>, kwargs: &Kwargs) -> ProviderResult<AssistantMessage> {
+        let merged = self.merged_kwargs(kwargs);
+        let (client, merged, model) = (&self.client, &merged, self.model.as_str());
+        self.send(|h| async move { h.chat(client, messages, tools, merged, Some(model)).await }).await
+    }
+    async fn stream(&self, messages: &[ChatMessage], tools: Option<&[ToolSpec]>, kwargs: &Kwargs) -> ProviderResult<ChunkStream> {
+        let merged = self.merged_kwargs(kwargs);
+        let (client, merged) = (&self.client, &merged);
+        self.send(|h| async move { h.stream(client, messages, tools, merged).await }).await
+    }
+}

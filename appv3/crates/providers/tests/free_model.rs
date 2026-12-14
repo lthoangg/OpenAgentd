@@ -1,0 +1,279 @@
+#![allow(dead_code)] // `common`'s other helpers are unused in this binary.
+
+//! The free model against a fake endpoint: the model token is its only
+//! credential and goes nowhere else, the session's cache key rides along,
+//! a 401 costs one new token and one retry, and a refusal sends nothing.
+//! Synthetic tokens and keys only.
+
+use appv3_providers::factory::build_provider;
+use appv3_providers::free_model::{self, ModelToken, ModelTokens, TokenRefusal, BASE_URL_ENV, FLAG_ENV, PROVIDER_ID};
+use appv3_providers::{AssistantMessage, ChatMessage, Kwargs, LlmProvider, ProviderError};
+use futures::StreamExt;
+use serde_json::{json, Value};
+use std::sync::{Arc, Mutex};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+mod common;
+use common::setup;
+
+/// One request as the endpoint saw it: the header block and the body.
+#[derive(Clone, Debug)]
+struct Seen {
+    head: String,
+    body: String,
+}
+
+impl Seen {
+    fn bearer(&self) -> String {
+        self.head.lines().find_map(|l| l.strip_prefix("authorization: Bearer ")).unwrap_or_default().trim().to_string()
+    }
+    fn json(&self) -> Value {
+        serde_json::from_str(&self.body).unwrap()
+    }
+}
+
+type Log = Arc<Mutex<Vec<Seen>>>;
+
+/// An OpenAI-compatible endpoint that answers the statuses in `script`
+/// in turn (401 or 200), then 200: a one-word streamed answer.
+async fn endpoint(script: Vec<u16>) -> (String, Log) {
+    let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = l.local_addr().unwrap();
+    let log: Log = Default::default();
+    let seen = log.clone();
+    tokio::spawn(async move {
+        let mut script = script.into_iter();
+        loop {
+            let (mut s, _) = l.accept().await.unwrap();
+            let mut buf = vec![0u8; 1 << 20];
+            let mut got = 0;
+            let (head, body) = loop {
+                let k = s.read(&mut buf[got..]).await.unwrap();
+                got += k;
+                let text = String::from_utf8_lossy(&buf[..got]).to_string();
+                if let Some(h) = text.find("\r\n\r\n") {
+                    let cl: usize = text[..h].lines().find_map(|l| l.to_lowercase().strip_prefix("content-length: ").map(|v| v.trim().parse().unwrap())).unwrap_or(0);
+                    if got >= h + 4 + cl || k == 0 {
+                        break (text[..h].to_string(), text[h + 4..].to_string());
+                    }
+                }
+            };
+            seen.lock().unwrap().push(Seen { head, body });
+            let resp = if script.next() == Some(401) {
+                let body = r#"{"error":"unauthorized"}"#;
+                format!("HTTP/1.1 401 Unauthorized\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}", body.len())
+            } else {
+                let body = "data: {\"id\":\"c\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"hello\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n";
+                format!("HTTP/1.1 200 OK\r\ncontent-type: text/event-stream\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}", body.len())
+            };
+            s.write_all(resp.as_bytes()).await.unwrap();
+            let _ = s.shutdown().await;
+        }
+    });
+    (format!("http://{addr}/v1"), log)
+}
+
+/// A token source that issues `oadm1.synthetic.<n>`, or refuses.
+#[derive(Default)]
+struct Tokens {
+    issued: Mutex<Vec<String>>,
+    forgotten: Mutex<Vec<String>>,
+    refuse: Option<TokenRefusal>,
+}
+
+#[async_trait::async_trait]
+impl ModelTokens for Tokens {
+    async fn token(&self) -> Result<ModelToken, TokenRefusal> {
+        if let Some(r) = &self.refuse {
+            return Err(r.clone());
+        }
+        let mut issued = self.issued.lock().unwrap();
+        let t = format!("oadm1.synthetic.{}", issued.len() + 1);
+        issued.push(t.clone());
+        Ok(ModelToken::new(t))
+    }
+    fn forget(&self, used: &ModelToken) {
+        self.forgotten.lock().unwrap().push(used.expose().to_string());
+    }
+}
+
+/// An isolated home with the free model on at `url`, and `tokens` as its source.
+fn free_model_at(root: &std::path::Path, url: &str, tokens: Tokens) -> Arc<Tokens> {
+    setup(root);
+    std::env::set_var(FLAG_ENV, "on");
+    std::env::set_var(BASE_URL_ENV, url);
+    let tokens = Arc::new(tokens);
+    free_model::set_model_tokens(Some(tokens.clone()));
+    tokens
+}
+
+fn free() -> Arc<dyn LlmProvider> {
+    build_provider(Some(&format!("{PROVIDER_ID}:free-model")), Kwargs::new()).unwrap()
+}
+
+async fn ask(p: &Arc<dyn LlmProvider>, kwargs: &Kwargs) -> Result<String, ProviderError> {
+    let history = vec![
+        ChatMessage::user("first"),
+        ChatMessage::Assistant(AssistantMessage { content: Some("one".into()), reasoning_content: Some("earlier thought".into()), ..Default::default() }),
+        ChatMessage::user("second"),
+    ];
+    let mut s = p.stream(&history, None, kwargs).await?;
+    let mut out = String::new();
+    while let Some(c) = s.next().await {
+        out.extend(c?.choices.iter().filter_map(|ch| ch.delta.content.clone()));
+    }
+    Ok(out)
+}
+
+fn cache_key(root: &str) -> Kwargs {
+    Kwargs::from_iter([("prompt_cache_key".to_string(), json!(root)), ("session_id".to_string(), json!("session-1"))])
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn every_request_carries_the_token_and_cache_key_and_no_saved_key() {
+    let root = tempfile::tempdir().unwrap();
+    let (url, seen) = endpoint(vec![]).await;
+    let tokens = free_model_at(root.path(), &url, Tokens::default());
+    // Keys saved for other providers, exported and stored.
+    std::env::set_var("OPENAI_API_KEY", "sk-saved-openai-synthetic");
+    std::env::set_var("LOCALAI_API_KEY", "saved-local-synthetic");
+    common::add("work", "saved-router9-synthetic", "http://127.0.0.1:9/v1");
+    let p = free();
+    assert_eq!(p.provider_name(), Some(PROVIDER_ID));
+    assert_eq!(ask(&p, &cache_key("root-session")).await.unwrap(), "hello");
+    assert_eq!(ask(&p, &cache_key("root-session")).await.unwrap(), "hello");
+    let seen = seen.lock().unwrap().clone();
+    assert_eq!(seen.len(), 2);
+    assert_eq!(*tokens.issued.lock().unwrap(), ["oadm1.synthetic.1", "oadm1.synthetic.2"]);
+    for (i, s) in seen.iter().enumerate() {
+        assert!(s.head.starts_with("POST /v1/chat/completions "), "{}", s.head);
+        assert_eq!(s.bearer(), format!("oadm1.synthetic.{}", i + 1));
+        let body = s.json();
+        assert_eq!((body["model"].clone(), body["prompt_cache_key"].clone()), (json!("free-model"), json!("root-session")));
+        assert_eq!(body["messages"][1]["reasoning_content"], "earlier thought", "earlier reasoning goes back");
+        for saved in ["sk-saved-openai-synthetic", "saved-local-synthetic", "saved-router9-synthetic"] {
+            assert!(!s.head.contains(saved) && !s.body.contains(saved), "{saved} was sent");
+        }
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_401_costs_one_new_token_and_one_retry() {
+    let root = tempfile::tempdir().unwrap();
+    let (url, seen) = endpoint(vec![401]).await;
+    let tokens = free_model_at(root.path(), &url, Tokens::default());
+    assert_eq!(ask(&free(), &Kwargs::new()).await.unwrap(), "hello");
+    let bearers: Vec<String> = seen.lock().unwrap().iter().map(Seen::bearer).collect();
+    assert_eq!(bearers, ["oadm1.synthetic.1", "oadm1.synthetic.2"]);
+    assert_eq!(*tokens.forgotten.lock().unwrap(), ["oadm1.synthetic.1"], "the refused token is dropped");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_second_401_is_an_error_not_a_loop() {
+    let root = tempfile::tempdir().unwrap();
+    let (url, seen) = endpoint(vec![401, 401]).await;
+    let tokens = free_model_at(root.path(), &url, Tokens::default());
+    match ask(&free(), &Kwargs::new()).await {
+        Err(ProviderError::Auth(m)) => assert_eq!(m, free_model::UNAVAILABLE),
+        other => panic!("{other:?}"),
+    }
+    assert_eq!(seen.lock().unwrap().len(), 2);
+    assert_eq!(tokens.issued.lock().unwrap().len(), 2);
+    // Non-streaming calls follow the same rule.
+    let (url, seen) = endpoint(vec![401, 401]).await;
+    std::env::set_var(BASE_URL_ENV, &url);
+    assert!(matches!(free().chat(&[ChatMessage::user("hi")], None, &Kwargs::new()).await, Err(ProviderError::Auth(_))));
+    assert_eq!(seen.lock().unwrap().len(), 2);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_refused_token_sends_no_model_request() {
+    let root = tempfile::tempdir().unwrap();
+    let (url, seen) = endpoint(vec![]).await;
+    free_model_at(root.path(), &url, Tokens { refuse: Some(TokenRefusal::SignedOut), ..Default::default() });
+    assert!(matches!(ask(&free(), &Kwargs::new()).await, Err(ProviderError::Auth(m)) if m == free_model::SIGN_IN));
+    free_model::set_model_tokens(Some(Arc::new(Tokens { refuse: Some(TokenRefusal::Unavailable), ..Default::default() })));
+    assert!(matches!(ask(&free(), &Kwargs::new()).await, Err(ProviderError::Auth(m)) if m == free_model::UNAVAILABLE));
+    free_model::set_model_tokens(Some(Arc::new(Tokens { refuse: Some(TokenRefusal::Unreachable("cloud unreachable".into())), ..Default::default() })));
+    assert!(matches!(ask(&free(), &Kwargs::new()).await, Err(ProviderError::Network(_))), "an unreachable cloud is waited out like an offline network");
+    free_model::set_model_tokens(None);
+    assert!(matches!(ask(&free(), &Kwargs::new()).await, Err(ProviderError::Auth(m)) if m == free_model::SIGN_IN), "no account on this server");
+    assert!(seen.lock().unwrap().is_empty());
+}
+
+/// Every tracing line of the process, at every level.
+#[derive(Clone, Default)]
+struct Captured(Arc<Mutex<Vec<u8>>>);
+
+impl std::io::Write for Captured {
+    fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
+        self.0.lock().unwrap().extend_from_slice(b);
+        Ok(b.len())
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+fn files_containing(dir: &std::path::Path, needle: &[u8]) -> Vec<std::path::PathBuf> {
+    let mut out = Vec::new();
+    for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+        let path = e.path();
+        if path.is_dir() {
+            out.extend(files_containing(&path, needle));
+        } else if std::fs::read(&path).is_ok_and(|b| b.windows(needle.len()).any(|w| w == needle)) {
+            out.push(path);
+        }
+    }
+    out
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_token_goes_to_no_other_host_and_never_to_disk_or_a_log() {
+    let log = Captured::default();
+    let writer = log.clone();
+    tracing::subscriber::set_global_default(tracing_subscriber::fmt().with_max_level(tracing::Level::TRACE).with_writer(move || writer.clone()).finish()).unwrap();
+    let root = tempfile::tempdir().unwrap();
+    let (url, _) = endpoint(vec![401, 401, 401]).await;
+    let tokens = free_model_at(root.path(), &url, Tokens::default());
+    // A refused token, a retry, an error, then a success.
+    assert!(ask(&free(), &Kwargs::new()).await.is_err());
+    assert_eq!(ask(&free(), &Kwargs::new()).await.unwrap(), "hello");
+    // Another provider's request, from the same process.
+    let (other_url, other_seen) = endpoint(vec![]).await;
+    std::env::set_var("LOCALAI_BASE_URL", &other_url);
+    let local = build_provider(Some("local:some-model"), Kwargs::new()).unwrap();
+    assert_eq!(ask(&local, &Kwargs::new()).await.unwrap(), "hello");
+
+    let issued = tokens.issued.lock().unwrap().clone();
+    assert_eq!(issued.len(), 4);
+    let other = other_seen.lock().unwrap().clone();
+    assert_eq!(other.len(), 1);
+    let logged = String::from_utf8(log.0.lock().unwrap().clone()).unwrap();
+    assert!(logged.contains("free_model_token_refused"), "the capture works");
+    for t in &issued {
+        assert!(other.iter().all(|s| !s.head.contains(t.as_str()) && !s.body.contains(t.as_str())), "{t} went to another host");
+        assert!(!logged.contains(t.as_str()), "{t} was logged");
+        assert_eq!(files_containing(root.path(), t.as_bytes()), Vec::<std::path::PathBuf>::new(), "{t} was written to disk");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn off_the_provider_is_gone() {
+    let root = tempfile::tempdir().unwrap();
+    let (url, seen) = endpoint(vec![]).await;
+    free_model_at(root.path(), &url, Tokens::default());
+    std::env::remove_var(FLAG_ENV);
+    let e = build_provider(Some(&format!("{PROVIDER_ID}:free-model")), Kwargs::new()).err().unwrap();
+    assert!(e.to_string().starts_with("Unsupported provider 'openagentd'."), "{e}");
+    std::env::set_var(FLAG_ENV, "off");
+    assert!(build_provider(Some(&format!("{PROVIDER_ID}:free-model")), Kwargs::new()).is_err());
+    // On, with no endpoint in this build and no override: not available.
+    std::env::set_var(FLAG_ENV, "on");
+    std::env::remove_var(BASE_URL_ENV);
+    match build_provider(Some(&format!("{PROVIDER_ID}:free-model")), Kwargs::new()) {
+        Err(ProviderError::Unconfigured(m)) => assert_eq!(m, free_model::UNAVAILABLE),
+        other => panic!("{:?}", other.map(|p| p.model().to_string())),
+    }
+    assert!(seen.lock().unwrap().is_empty());
+}

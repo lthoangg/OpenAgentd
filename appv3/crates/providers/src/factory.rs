@@ -243,6 +243,8 @@ pub fn build_member(name: &str, model: &str, model_kwargs: Kwargs, creds: &Crede
             p.provider_name = pname;
             Ok(named(p))
         }
+        // Reads nothing from `creds`: its only credential is the account's model token.
+        crate::free_model::PROVIDER_ID if crate::free_model::enabled() => crate::free_model::build(model, kw),
         // A local server with no base URL is not configured, whatever the
         // credential store holds.
         _ if compat_spec(name).is_some() && name == "local" && spec_base_url(name, creds).is_empty() => Err(ProviderError::Unconfigured(

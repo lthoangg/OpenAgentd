@@ -120,7 +120,20 @@ export default async function settings({ page, expect, step, open, phone, api })
     if (phone) await dialog.getByRole("button", { name: "Back to Settings" }).click()
   })
 
+  await step("AWS Bedrock asks for an optional project ID beside its region and profile", async () => {
+    await pageRow("Models & keys").click()
+    const add = dialog.getByRole("region", { name: /^Add a provider \d+$/ })
+    await add.getByRole("searchbox", { name: /^Filter \d+ providers$/ }).fill("bedrock")
+    await add.getByRole("button", { name: /^AWS Bedrock\b/ }).click()
+    const project = dialog.getByRole("textbox", { name: "Bedrock Project ID" })
+    await expect(project).toHaveAttribute("placeholder", "proj_…")
+    await expect(dialog.getByText(/^Optional\. Tags requests with a Bedrock project/)).toBeVisible()
+    await project.scrollIntoViewIfNeeded()
+    await shot("models-bedrock")
+  })
+
   await step("Sessions → Goals: Keep going after approval says what Approve then does", async () => {
+    if (phone) await dialog.getByRole("button", { name: "Back to Settings" }).click()
     await pageRow("Sessions").click()
     await expect(dialog.getByRole("heading", { name: "Sessions", level: 1 })).toBeVisible()
     const keepGoing = dialog.getByRole("switch", { name: "Keep going after approval" })

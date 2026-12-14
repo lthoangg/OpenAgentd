@@ -228,7 +228,8 @@
     "env_vars": [
       "AWS_BEDROCK_REGION",
       "AWS_BEDROCK_PROFILE",
-      "AWS_BEARER_TOKEN_BEDROCK"
+      "AWS_BEARER_TOKEN_BEDROCK",
+      "AWS_BEDROCK_PROJECT"
     ],
     "credentials": [
       {
@@ -251,6 +252,15 @@
         "secret": true,
         "required": false,
         "placeholder": "\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022"
+      },
+      {
+        "name": "AWS_BEDROCK_PROJECT",
+        "label": "Bedrock Project ID",
+        "secret": false,
+        "required": false,
+        "placeholder": "proj_\u2026",
+        "help": "Optional. Tags requests with a Bedrock project for cost tracking and access control; empty uses your account's default project.",
+        "help_url": "https://docs.aws.amazon.com/bedrock/latest/userguide/workspaces.html"
       }
     ],
     "docs_url": "https://docs.aws.amazon.com/bedrock/latest/userguide/setting-up.html"

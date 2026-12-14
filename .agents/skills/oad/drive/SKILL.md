@@ -72,6 +72,7 @@ serves. `run` calls it before driving. A `FAIL` line means: run `up` again.
 .agents/skills/oad/drive/scripts/drive.sh run review terminal # only these
 WIDTHS=phone .agents/skills/oad/drive/scripts/drive.sh run    # one width
 WIDTHS=tablet .agents/skills/oad/drive/scripts/drive.sh run message review # an iPad, upright
+COLOR_SCHEME=dark .agents/skills/oad/drive/scripts/drive.sh run review      # the dark theme
 ```
 
 A journey is one file in `scripts/journeys/`. It runs once per width in a

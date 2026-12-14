@@ -77,7 +77,7 @@ async function settle(before) {
 
 async function runJourney(browser, name, run, width, report) {
   const waitingBefore = new Set((await activeSessions().catch(() => [])).map((s) => s.id))
-  const context = await browser.newContext({ ...WIDTHS[width], reducedMotion: "reduce", deviceScaleFactor: 1 })
+  const context = await browser.newContext({ ...WIDTHS[width], reducedMotion: "reduce", deviceScaleFactor: 1, colorScheme: process.env.COLOR_SCHEME === "dark" ? "dark" : "light" })
   // Headless screenshots miss xterm's WebGL canvas; without WebGL it uses the DOM renderer.
   await context.addInitScript(() => {
     const getContext = HTMLCanvasElement.prototype.getContext

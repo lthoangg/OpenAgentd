@@ -89,10 +89,12 @@ describe('saveBodyOf', () => {
     expect(body.disallowed_tools).toEqual(['team'])
   })
 
-  it('does not name a previous profile when the name stayed or the file moves scope', () => {
+  it('names the edited profile when the name stayed, and not when the file moves scope or copies a plugin', () => {
     const original = profile('media')
-    expect(saveBodyOf(draftFromProfile(original), { workspace: null, original }).previous_name).toBeUndefined()
+    expect(saveBodyOf(draftFromProfile(original), { workspace: null, original }).previous_name).toBe('media')
     expect(saveBodyOf({ ...draftFromProfile(original), name: 'video', scope: 'project' }, { workspace: '/r', original }).previous_name).toBeUndefined()
+    const fromPlugin = profile('media', { source: 'plugin', plugin: 'kit' })
+    expect(saveBodyOf({ ...draftFromProfile(fromPlugin), scope: 'global' }, { workspace: null, original: fromPlugin }).previous_name).toBeUndefined()
   })
 
   it('trims the text and drops an empty model', () => {

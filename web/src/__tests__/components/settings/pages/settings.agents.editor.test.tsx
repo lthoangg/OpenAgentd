@@ -106,7 +106,7 @@ describe('editing a profile', () => {
       scope: 'project', workspace: WORKSPACE, name: 'reviewer', description: 'Reviews a diff for bugs.',
       tools: ['read', 'shell'], disallowed_tools: ['team'], user_invocable: true, model_invocable: false, model: null,
     })
-    expect(saved[0].previous_name).toBeUndefined()
+    expect(saved[0].previous_name).toBe('reviewer')
     // The name is unchanged, so Settings stays on this profile.
     await waitFor(() => expect(saveBar()).toBeNull())
     expect(onSaved).toHaveBeenCalledWith('project:reviewer')

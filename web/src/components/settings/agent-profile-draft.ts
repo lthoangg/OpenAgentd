@@ -86,9 +86,11 @@ export function draftProblems(
 }
 
 /**
- * The body to save. `original` is the profile being edited: a rename inside
- * its place names it as `previous_name`, so the server drops the old file.
- * (A move to the other place leaves the old file for the caller to delete.)
+ * The body to save. `original` is the profile being edited: an edit inside
+ * its place names it as `previous_name`, which lets the server overwrite its
+ * file, and on a rename drop the old one (without it a save under an
+ * existing name is refused). A move to the other place leaves the old file
+ * for the caller to delete; a plugin's profile is only copied.
  * Its disallowed tools are kept, since the form has no field for them.
  */
 export function saveBodyOf(
@@ -97,11 +99,11 @@ export function saveBodyOf(
 ): AgentProfileSaveBody {
   const name = draft.name.trim()
   const { original } = options
-  const renamedInPlace = original !== undefined && original.name !== name && (original.source === 'project' ? 'project' : 'global') === draft.scope
+  const editedInPlace = original !== undefined && original.source === draft.scope
   return {
     scope: draft.scope,
     ...(draft.scope === 'project' && options.workspace ? { workspace: options.workspace } : {}),
-    ...(renamedInPlace ? { previous_name: original.name } : {}),
+    ...(editedInPlace ? { previous_name: original.name } : {}),
     name,
     description: draft.description.trim(),
     model: draft.model.trim() || null,

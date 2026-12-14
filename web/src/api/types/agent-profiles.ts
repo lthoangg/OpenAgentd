@@ -48,7 +48,10 @@ export interface AgentProfileSaveBody {
   scope: AgentProfileScope
   /** Required for `scope: 'project'`. */
   workspace?: string
-  /** Set when the save renames a profile: the file under the old name, in `scope`, is removed. */
+  /**
+   * The profile this save edits, in `scope`: its file is overwritten, or on
+   * a rename removed. Without it a save under an existing name is refused.
+   */
   previous_name?: string
   name: string
   description: string

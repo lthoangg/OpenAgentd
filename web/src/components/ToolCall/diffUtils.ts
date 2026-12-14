@@ -156,14 +156,47 @@ export function parseDiffMeta(result?: string): DiffMeta | null {
   }
 }
 
-export function parsePatchText(patchText: string, meta?: DiffMeta | null): FileDiff[] {
-  const lines = patchText.replace(/\r\n/g, '\n').split('\n')
-  if (lines.length > 0 && lines[lines.length - 1] === '') {
-    lines.pop()
+const FILE_OP_PREFIXES = ['*** Add File: ', '*** Update File: ', '*** Delete File: ']
+const END_MARKER = '*** End Patch'
+
+/**
+ * The lines between a patch's markers, read the way the `patch` tool reads
+ * them (`clean_patch_text` and `parse_patch` in `appv3/crates/tools`): a
+ * code fence, text around the markers, a missing `*** Begin Patch` before a
+ * file line and a missing `*** End Patch` are all accepted. Empty when the
+ * text is not a patch.
+ */
+function patchBodyLines(patchText: string): string[] {
+  let text = patchText.replace(/\r\n?/g, '\n').trim()
+  if (text.startsWith('```')) {
+    const rest = text.slice(text.indexOf('\n') + 1 || text.length)
+    const lastStart = rest.lastIndexOf('\n') + 1
+    text = (rest.slice(lastStart).trim().startsWith('```') ? rest.slice(0, Math.max(lastStart - 1, 0)) : rest).trim()
   }
-  if (lines.length < 1 || lines[0] !== '*** Begin Patch') {
+  const begin = text.indexOf('*** Begin Patch')
+  // Only a line that starts with the closing marker closes the patch.
+  let close = text.lastIndexOf(END_MARKER)
+  while (close >= 0 && text.slice(text.lastIndexOf('\n', close - 1) + 1, close).trim() !== '') {
+    close = close === 0 ? -1 : text.lastIndexOf(END_MARKER, close - 1)
+  }
+  if (close >= 0 && begin <= close) {
+    text = text.slice(Math.max(begin, 0), close + END_MARKER.length)
+  }
+  const lines = text.split('\n')
+  if (lines[lines.length - 1] === '') lines.pop()
+  if (lines.length === 0) return []
+  let start = 0
+  if (lines[0].trim() === '*** Begin Patch') {
+    start = 1
+  } else if (!FILE_OP_PREFIXES.some((prefix) => lines[0].startsWith(prefix))) {
     return []
   }
+  const end = lines.length > start && lines[lines.length - 1].trim() === END_MARKER ? lines.length - 1 : lines.length
+  return lines.slice(start, end)
+}
+
+export function parsePatchText(patchText: string, meta?: DiffMeta | null): FileDiff[] {
+  const lines = patchBodyLines(patchText)
 
   const diffs: FileDiff[] = []
   let current: FileDiff | null = null
@@ -183,11 +216,7 @@ export function parsePatchText(patchText: string, meta?: DiffMeta | null): FileD
     current.lines.push(line)
   }
 
-  const hasEnd = lines.length > 0 && lines[lines.length - 1] === '*** End Patch'
-  const endLimit = hasEnd ? lines.length - 1 : lines.length
-
-  for (let i = 1; i < endLimit; i++) {
-    const line = lines[i]
+  for (const line of lines) {
     if (line.startsWith('*** Add File: ')) {
       current = {
         path: line.substring('*** Add File: '.length).trim(),

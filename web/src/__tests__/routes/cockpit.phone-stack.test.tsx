@@ -19,7 +19,7 @@ let pathname = '/'
 let locationSearch: { workspace?: string } | null = null
 let phone = true
 const navigate = mock((..._args: unknown[]) => {})
-const latestSession = mock(async () => null)
+const latestTopLevelSession = mock(async () => null)
 const invoke = mock(async (..._args: unknown[]) => {})
 
 mock.module('@tanstack/react-router', () => ({
@@ -51,7 +51,7 @@ mock.module('@/components/AgentChatView', () => ({
   },
 }))
 
-mock.module('@/components/Sidebar/workspace', () => ({ latestSession }))
+mock.module('@/components/Sidebar/workspace', () => ({ latestTopLevelSession }))
 mock.module('@/hooks/use-is-phone', () => ({ useIsPhone: () => phone }))
 mock.module('@tauri-apps/api/core', () => ({ invoke }))
 await mockCockpitSurroundings()
@@ -72,7 +72,7 @@ beforeEach(() => {
   locationSearch = null
   phone = true
   navigate.mockClear()
-  latestSession.mockClear()
+  latestTopLevelSession.mockClear()
   invoke.mockClear()
   chatViewProps.length = 0
   _resetBackHandlersForTests()
@@ -88,7 +88,7 @@ describe('the phone stack in the app layout', () => {
     await settle()
     expect(navigate).toHaveBeenCalledWith({ to: '/sessions', replace: true })
     expect(navigate).not.toHaveBeenCalledWith(expect.objectContaining({ to: '/$sessionId' }))
-    expect(latestSession).not.toHaveBeenCalled()
+    expect(latestTopLevelSession).not.toHaveBeenCalled()
     expect(chatViewProps.at(-1)?.phoneStack?.atSessions).toBe(true)
   })
 

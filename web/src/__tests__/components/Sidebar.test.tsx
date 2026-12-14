@@ -152,6 +152,18 @@ describe('Sidebar workspace trust flow', () => {
       expect(screen.getByRole('button', { name: 'Expand workspace project' }).getAttribute('aria-expanded')).toBe('false')
     })
 
+    it('opens the newest session the user started from a workspace name, not an agent newer than it', async () => {
+      seedSessions(
+        codingSession('session-1', 'Feature'),
+        codingSession('session-2', 'Other work', { workspace: '/repo/other' }, '2026-05-12T00:00:00Z'),
+        codingSession('agent-3', 'agent#3', { workspace: '/repo/other', parent_session_id: 'session-2' }, '2026-05-12T01:00:00Z'),
+      )
+      await renderSidebarForSessions('session-1')
+
+      fireEvent.click(screen.getByRole('button', { name: 'Open workspace other' }))
+      await waitFor(() => expect(navigate).toHaveBeenCalledWith({ to: '/$sessionId', params: { sessionId: 'session-2' } }))
+    })
+
     it('opens a draft from a workspace name when the workspace has no sessions', async () => {
       twoWorkspaces()
       fx.worktreesByRepo = {}

@@ -73,6 +73,7 @@ import {
 import {
   confirmWorkspaceRemoval,
   openWorkspaceDraft,
+  newestUserSession,
   restoreHiddenWorkspace,
 } from './Sidebar/workspace'
 import { SessionSearch } from './Sidebar/SessionSearch'
@@ -346,21 +347,22 @@ export function Sidebar({
     setExpandedWorkspaces((current) => addExpandedPaths(current, [path]))
     if (path === activeWorkspace || worktreeSourceByDirectory.get(activeWorkspace ?? '') === path) return
     const inList = (session: SessionResponse) => listPaths.includes(session.workspace ?? '')
-    // The all-workspaces list is newest first, so a workspace's newest
-    // session is in it whenever any of its sessions is.
-    let latest: SessionResponse | undefined = listPaths
+    // Opens the newest session the user started, not an agent's: a loaded
+    // one answers, else a page is read.
+    const loaded = listPaths
       .flatMap((checkout) => sessionsByWorkspace.get(checkout) ?? [])
       .filter(inList)
-      .sort((a, b) => (sessionActivityTime(b) ?? '').localeCompare(sessionActivityTime(a) ?? ''))[0]
+      .sort((a, b) => (sessionActivityTime(b) ?? '').localeCompare(sessionActivityTime(a) ?? ''))
+    let latest: SessionResponse | undefined = loaded.find((session) => !session.parent_session_id)
     if (!latest) {
       try {
         const page = await listSessions(
           null,
-          5,
+          20,
           listPaths.length === 1 ? { workspace: listPaths[0], sort: 'activity' } : { workspaces: listPaths, sort: 'activity' },
         )
         // An older server ignores ``workspaces``: keep only this repository's rows.
-        latest = page.data.find(inList)
+        latest = newestUserSession(page.data.filter(inList)) ?? loaded[0]
       } catch (err) {
         // Not "no sessions": a blank draft here would hide the failure
         // (DESIGN.md → Rulebook 10).

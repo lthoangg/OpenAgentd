@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { AgentChatView } from '@/components/AgentChatView'
 import { validateWorkspace } from '@/api/client'
 import { isMissingSessionError } from '@/lib/session-errors'
-import { latestSession } from '@/components/Sidebar/workspace'
+import { latestTopLevelSession } from '@/components/Sidebar/workspace'
 import { useAgentStore } from '@/stores/useAgentStore'
 import { applyFailure } from '@/stores/useAgentStore/failure-state'
 import { applyCacheInvalidations, patchSessionTitle } from '@/stores/cache-invalidation-bridge'
@@ -166,7 +166,7 @@ function AgentLayoutBase() {
       }
       ;(async () => {
         try {
-          const latest = await latestSession(lastWorkspace.path)
+          const latest = await latestTopLevelSession(lastWorkspace.path)
           if (cancelled || sessionIdRef.current) return
           if (!latest) {
             // Reject a folder that is gone before offering a draft there.

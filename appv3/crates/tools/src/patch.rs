@@ -26,6 +26,8 @@ pub struct Chunk {
     pub scope_anchor: Option<String>,
     pub scope_is_literal: bool,
     pub context_pairs: Vec<(usize, usize)>,
+    /// Lines that came with no `@@` line above them.
+    pub headerless: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -58,11 +60,12 @@ pub fn clean_patch_text(t: &str) -> String {
     // The closing marker starts its line. Text that only mentions it inside
     // a line is content, and must not cut the patch short there.
     let starts_line = |at: usize| text[..at].rsplit('\n').next().is_some_and(|before| before.trim().is_empty());
-    let (b, e) = (text.find("*** Begin Patch"), text.rmatch_indices("*** End Patch").map(|(at, _)| at).find(|at| starts_line(*at)));
-    if let (Some(b), Some(e)) = (b, e) {
-        if e >= b {
-            text = text[b..e + "*** End Patch".len()].to_string();
-        }
+    // Without an opening marker, text before the patch is not dropped (the
+    // parser names it), but text after the closing line still is.
+    let b = text.find("*** Begin Patch");
+    let e = text.rmatch_indices("*** End Patch").map(|(at, _)| at).find(|at| starts_line(*at));
+    if let Some(e) = e.filter(|e| b.is_none_or(|b| b <= *e)) {
+        text = text[b.unwrap_or(0)..e + "*** End Patch".len()].to_string();
     }
     text
 }
@@ -168,7 +171,7 @@ pub fn parse_patch(patch_text: &str) -> Result<Vec<FilePatch>, ToolError> {
             Kind::Update => {}
         }
         // Hunk lines with no `@@` above them are one hunk with an empty header.
-        let c = chunk.get_or_insert_with(Chunk::default);
+        let c = chunk.get_or_insert_with(|| Chunk { headerless: true, ..Default::default() });
         if let Some(r) = line.strip_prefix('+') {
             c.new.push(r.into());
             c.raw_new.push(r.into());
@@ -189,6 +192,14 @@ pub fn parse_patch(patch_text: &str) -> Result<Vec<FilePatch>, ToolError> {
         return Err(verr("Patch contains no file operations."));
     }
     for p in &patches {
+        // Nothing locates a headerless hunk that only adds lines, and an
+        // empty `old` inserts at the top of the file.
+        if p.kind == Kind::Update && p.chunks.iter().any(|c| c.headerless && c.old.is_empty()) {
+            return Err(verr(format!(
+                "Update section for {} has a hunk with no '@@' header and no context or '-' line, so there is nowhere to place its '+' lines. Add unchanged context lines beside them, or an '@@' header line above them.",
+                p.path
+            )));
+        }
         if p.kind == Kind::Update && p.move_to.is_none() && !p.chunks.iter().any(|c| c.old != c.new) {
             let detail = if p.chunks.is_empty() { "it has no '@@' hunk" } else { "no hunk line starts with '-' or '+', so every line reads as unchanged context" };
             return Err(verr(format!(

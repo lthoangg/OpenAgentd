@@ -227,6 +227,9 @@ describe('BottomSheet', () => {
     expect(sheet?.getAttribute('role')).toBe('dialog')
     await focusLandsOn(sheet)
     expect(document.activeElement?.tagName).toBe('DIV')
+    // The sheet takes focus only to hold it inside; it is not a control, so
+    // opening it from the keyboard draws no focus outline round its edge.
+    expect(sheet?.getAttribute('data-focus-ring')).toBe('off')
   })
 
   it('still focuses the element it is asked to', async () => {

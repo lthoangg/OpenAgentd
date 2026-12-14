@@ -294,6 +294,7 @@ export function BottomSheet({ open, onClose, label, children, initialFocus, clas
             key="sheet"
             ref={sheetRef}
             tabIndex={-1}
+            data-focus-ring="off"
             data-swipe-ignore
             data-bottom-sheet=""
             data-detent={detent}

@@ -12,6 +12,7 @@ workspace = true
 ignored = ["pdf-inspector"]
 
 [dependencies]
+anyhow.workspace = true
 dunce.workspace = true
 appv3-core.workspace = true
 appv3-memory.workspace = true

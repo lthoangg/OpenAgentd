@@ -673,6 +673,9 @@ impl LspManager {
     }
 
     pub async fn get_diagnostics(&self, file_path: &Path, workspace_root: &Path) -> Vec<Value> {
+        if !super::enabled() {
+            return vec![];
+        }
         let Some(lang_id) = lang_for_path(file_path) else {
             return vec![];
         };

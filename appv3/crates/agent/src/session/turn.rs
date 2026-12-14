@@ -423,7 +423,7 @@ impl AgentSession {
             Arc::new(StreamPublisherHook::new(&sid, &name, true)),
             Arc::new(crate::session_frozen::PersistHook { pool: self.pool.clone(), done: Default::default() }),
             Arc::new(otel_hook),
-            Arc::new(crate::hooks::lsp::LspHook { enabled: agent_mode == "coding", paths: paths.clone() }),
+            Arc::new(crate::hooks::lsp::LspHook { enabled: agent_mode == "coding" && appv3_tools::lsp::enabled(), paths: paths.clone() }),
             Arc::new(SystemPromptHook),
         ];
         // Every session reads a steered message before its next step: the

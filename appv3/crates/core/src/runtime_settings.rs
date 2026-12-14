@@ -230,6 +230,10 @@ pub struct RuntimeSettings {
     pub server: Option<LegacyServerBlock>,
     pub providers: IndexMap<String, ProviderUiSettings>,
     pub lsp: IndexMap<String, Vec<String>>,
+    /// `false` turns language servers off (Settings → Tools → Code checks,
+    /// `appv3_tools::lsp::set_enabled`). Written only when off.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lsp_enabled: Option<bool>,
     #[serde(skip_serializing_if = "GoalSettings::is_default")]
     pub goals: GoalSettings,
     #[serde(skip_serializing_if = "questions::QuestionSettings::is_default")]

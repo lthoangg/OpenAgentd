@@ -557,6 +557,7 @@ name = "appv3-tools"
 version = "3.67.0"
 dependencies = [
  "anydoc",
+ "anyhow",
  "appv3-core",
  "appv3-memory",
  "appv3-providers",

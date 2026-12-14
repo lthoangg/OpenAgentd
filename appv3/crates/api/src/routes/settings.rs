@@ -18,7 +18,7 @@ use serde_json::{json, Map, Value};
 
 pub fn router() -> Router<AppState> {
     Router::new()
-        .route("/lsp", get(get_lsp))
+        .route("/lsp", get(get_lsp).put(put_lsp))
         .route("/lsp/typescript/install", post(install_typescript))
         .route("/summarization", get(get_summarization).put(put_summarization))
         .route("/title-generation", get(get_title).put(put_title))
@@ -52,6 +52,7 @@ fn internal(e: impl std::fmt::Display) -> ApiError {
 fn lsp_body(st: &appv3_tools::lsp::ManagedLspStatus) -> Value {
     use appv3_tools::lsp::managed::{TYPESCRIPT_LANGUAGE_SERVER_VERSION, TYPESCRIPT_VERSION};
     json!({
+        "enabled": appv3_tools::lsp::enabled(),
         "downloads_enabled": st.downloads_enabled,
         "python": {"ty": st.ty_available, "ruff": st.ruff_available},
         "typescript": {"state": st.state, "detail": st.detail, "language_server_version": TYPESCRIPT_LANGUAGE_SERVER_VERSION, "typescript_version": TYPESCRIPT_VERSION},
@@ -60,6 +61,16 @@ fn lsp_body(st: &appv3_tools::lsp::ManagedLspStatus) -> Value {
 
 async fn get_lsp() -> Response {
     json(blocking(|| lsp_body(&appv3_tools::lsp::managed_lsp_tools().status())).await)
+}
+
+/// `enabled` saves the switch; off stops the running servers.
+async fn put_lsp(raw: Bytes) -> ApiResult<Response> {
+    let v = body_value(&raw)?;
+    let mut b = Body::new(&v)?;
+    let enabled = b.bool("enabled", None);
+    b.finish(&["enabled"])?;
+    appv3_tools::lsp::set_enabled(enabled).await.map_err(internal)?;
+    Ok(get_lsp().await)
 }
 
 async fn install_typescript() -> ApiResult<Response> {

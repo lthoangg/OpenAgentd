@@ -18,6 +18,10 @@ fn print_status(st: &appv3_tools::lsp::ManagedLspStatus) {
     use appv3_tools::lsp::managed::{TYPESCRIPT_LANGUAGE_SERVER_VERSION, TYPESCRIPT_VERSION};
     let m = appv3_tools::lsp::managed_lsp_tools();
     ui::header("Language servers", "managed by OpenAgentd");
+    if !appv3_tools::lsp::enabled() {
+        ui::mark_line(&ui::warn_mark(), "Turned off: edits get no code checks and no server starts (Settings → Tools → Code checks).");
+        println!();
+    }
     let mut table = Table::new();
     let (mark, word) = state_cell(st.state);
     let ts_detail = if st.state == "ready" {

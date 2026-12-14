@@ -265,6 +265,32 @@ async fn http_api_end_to_end() {
     let yaml = std::fs::read_to_string(appv3_core::settings().runtime_settings_path()).unwrap();
     assert!(!yaml.contains("usage_count"), "on is the default, so nothing is written: {yaml}");
 
+    // ── language servers (Settings → Tools → Code checks) ────────────────
+    let lsp = "/api/settings/lsp";
+    let (st, v) = c.json("GET", lsp, None).await;
+    assert_eq!((st, v["enabled"].clone()), (StatusCode::OK, json!(true)), "on when unset: {v}");
+    for bad in [json!({}), json!({"enabled": "maybe"}), json!({"enabled": true, "nope": 1})] {
+        let (st, v) = c.json("PUT", lsp, Some(bad.clone())).await;
+        assert_eq!(st, StatusCode::UNPROCESSABLE_ENTITY, "{bad}: {v}");
+    }
+    assert!(appv3_tools::lsp::enabled(), "a refused body saves nothing");
+    let (st, v) = c.json("PUT", lsp, Some(json!({"enabled": false}))).await;
+    assert_eq!((st, v["enabled"].clone()), (StatusCode::OK, json!(false)), "{v}");
+    assert!(v["typescript"].is_object(), "the status comes back with it: {v}");
+    let yaml = std::fs::read_to_string(appv3_core::settings().runtime_settings_path()).unwrap();
+    assert!(yaml.contains("lsp_enabled: false"), "{yaml}");
+    // Off: diagnostics are skipped before any server could start.
+    let ws = tempfile::tempdir().unwrap();
+    let file = ws.path().join("broken.py");
+    std::fs::write(&file, "def f(:\n").unwrap();
+    assert!(appv3_tools::lsp::lsp_manager().get_diagnostics(&file, ws.path()).await.is_empty());
+    let (_, v) = c.json("GET", lsp, None).await;
+    assert_eq!(v["enabled"], json!(false));
+    let (_, v) = c.json("PUT", lsp, Some(json!({"enabled": true}))).await;
+    assert_eq!(v["enabled"], json!(true));
+    let yaml = std::fs::read_to_string(appv3_core::settings().runtime_settings_path()).unwrap();
+    assert!(!yaml.contains("lsp_enabled"), "on is the default, so nothing is written: {yaml}");
+
     // ── idle compaction (v3 only) ────────────────────────────────────────
     let summ = "/api/settings/summarization";
     let (st, v) = c.json("GET", summ, None).await;

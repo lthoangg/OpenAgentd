@@ -21,7 +21,7 @@ pub(crate) async fn deliver_agent_message(session: &str, content: &str, extra: M
     }
     if let Some(s) = live {
         let _g = s.user_message_lock.lock().await;
-        if !s.has_active_user_turn() {
+        if !s.is_busy() {
             if s.session_id() != session {
                 s.attach_to_session(session, None).await?;
             }

@@ -354,7 +354,7 @@ impl Tool for TeamTool {
                 let Some(link) = link else { return err(format!("Session {sid} does not work for this session, so it cannot be stopped from here.")) };
                 let stopped = delegation::stop_link(&self.pool, &self.session_id, &sid).await;
                 let running = crate::manager::find_live_session_serving_session(&sid);
-                if let Some(agent) = running.filter(|a| a.has_active_user_turn() || a.is_awaiting_question_answer()) {
+                if let Some(agent) = running.filter(|a| a.is_busy() || a.is_awaiting_question_answer()) {
                     crate::service::interrupt_agent_keeping_goal(&agent, Some(&sid)).await;
                 }
                 Ok(ToolOutput::text(if stopped {

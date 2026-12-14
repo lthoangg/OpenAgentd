@@ -5,8 +5,10 @@
 //! - **Start:** the user approves a plan with "Approve and keep going". The
 //!   review route stores the goal with the plan's Done when as its objective
 //!   ([`AgentSession::start_goal_from_plan`]) and saves the rules in a pinned
-//!   note kept out of compaction ([`note_text`]); the goal's work is what
-//!   follows that note. The note is released (unpinned, summarizable) once
+//!   note ([`note_text`]); the goal's work is what follows that note.
+//!   Compaction summarises a live goal's note like any message: the summary
+//!   prompts tell the summariser to copy it verbatim under `## Goal`, and
+//!   that is how the rules outlive it. The note is released (unpinned) once
 //!   the goal is no longer live, and a short `<goal_ended>` note follows it
 //!   ([`release_ended_notes`]).
 //! - **Turns:** a lead turn that starts while the goal is active is a goal
@@ -359,11 +361,8 @@ pub async fn has_active_goal(pool: &DbPool, session_id: &str) -> Result<bool> {
 /// between turns: it appends rows. Returns how many goals it released.
 pub async fn release_ended_notes(pool: &DbPool, session_id: &str) -> Result<usize> {
     // Most sessions never had a goal: skip the note scan for them.
-    if db::latest_session_goal(pool, session_id).await?.is_none() {
-        return Ok(0);
-    }
+    let Some(latest) = db::latest_session_goal(pool, session_id).await?.map(|g| g.id) else { return Ok(0) };
     let mut released = 0;
-    let latest = db::latest_session_goal(pool, session_id).await?.map(|g| g.id);
     for (id, extra) in db::unreleased_goal_notes(pool, session_id).await? {
         let Some(Value::Object(mut extra)) = json_col(extra.as_deref()) else { continue };
         let Some(goal_id) = extra.get("goal_id").and_then(Value::as_str).map(String::from) else { continue };
@@ -374,7 +373,7 @@ pub async fn release_ended_notes(pool: &DbPool, session_id: &str) -> Result<usiz
         extra.shift_remove("hidden_from_summary");
         // A newer goal (from a newly approved plan) replaced this one: its
         // end must not read as "stop working".
-        let replaced = latest.as_deref().is_some_and(|l| !same_id(l, &goal_id));
+        let replaced = !same_id(&latest, &goal_id);
         let status = goal.map(|g| g.status).unwrap_or_else(|| GOAL_CLEARED.into());
         let mut e = Map::new();
         e.insert("hidden_from_user".into(), json!(true));
@@ -632,7 +631,7 @@ impl AgentSession {
     /// resume). A running turn continues the goal itself when it ends.
     pub async fn kick_goal(&self, session_id: &str, resumed: bool) -> bool {
         let _guard = self.user_message_lock.lock().await;
-        if self.has_active_user_turn() || self.parent_session_id.is_some() {
+        if self.is_busy() || self.parent_session_id.is_some() {
             return false;
         }
         match self.continue_goal(session_id, resumed).await {
@@ -733,7 +732,7 @@ impl AgentSession {
     /// releases them when it ends.
     pub async fn release_goal_notes_if_idle(&self, session_id: &str) {
         let _guard = self.user_message_lock.lock().await;
-        if self.has_active_user_turn() {
+        if self.is_busy() {
             return;
         }
         if let Err(e) = release_ended_notes(&self.pool, session_id).await {

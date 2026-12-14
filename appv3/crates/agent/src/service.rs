@@ -534,7 +534,7 @@ async fn interrupt_agent_with(session: &AgentSession, session_id: Option<&str>, 
 pub async fn activate_queued_after_stop(session: Arc<AgentSession>, session_id: String) {
     session.wait_turn_finished().await;
     let _guard = session.user_message_lock.lock().await;
-    if !session.has_active_user_turn() {
+    if !session.is_busy() {
         session.activate_queued_user_messages(&session_id).await;
     }
 }

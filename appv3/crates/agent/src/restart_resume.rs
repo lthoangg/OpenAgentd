@@ -192,7 +192,7 @@ async fn resume_lead(pool: &DbPool, sid: &str, row: &db::ChatSession, mark: Infl
     }
     let _g = agent.user_message_lock.lock().await;
     // Something started a turn first: it picks the note up from the queue.
-    if agent.has_active_user_turn() {
+    if agent.is_busy() {
         tracing::info!("restart_resume_joined_running_turn session_id={}", sid);
         return Outcome::Continued;
     }

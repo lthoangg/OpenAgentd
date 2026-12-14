@@ -390,9 +390,6 @@ impl AgentSession {
     pub fn is_active(&self) -> bool {
         self.is_busy() || crate::background_commands::has_waited(&self.session_id())
     }
-    pub fn has_active_user_turn(&self) -> bool {
-        self.is_busy()
-    }
     pub fn is_awaiting_question_answer(&self) -> bool {
         matches!(self.control.lock().unwrap().status(), SessionStatus::WaitingInput { .. })
     }

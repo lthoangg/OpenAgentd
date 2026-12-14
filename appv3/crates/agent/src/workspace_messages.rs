@@ -419,7 +419,7 @@ pub async fn send(pool: &DbPool, req: SendRequest) -> Result<Sent, String> {
     // stopped anything is recorded on the request now, once; the row's
     // model-visible header is never rewritten.
     let mut stopped = false;
-    if existing && req.delivery == DeliveryMode::StopAndSend && (agent.has_active_user_turn() || agent.is_awaiting_question_answer()) {
+    if existing && req.delivery == DeliveryMode::StopAndSend && (agent.is_busy() || agent.is_awaiting_question_answer()) {
         // Stopped first, so the turn it cuts off sends the sender nothing.
         delegation::stop_link(pool, &req.source_session_id, &sid).await;
         crate::service::interrupt_agent_keeping_goal(&agent, Some(&sid)).await;
@@ -445,13 +445,13 @@ pub async fn send(pool: &DbPool, req: SendRequest) -> Result<Sent, String> {
                     if hold { db::save_held_user_message(pool, &sid, &message, Some(extra)).await } else { db::save_queued_user_message(pool, &sid, &message, Some(extra)).await }
                         .map_err(err)?;
                 crate::broadcaster::publish_session_activity(&sid, &row.created_at);
-                if !agent.has_active_user_turn() {
+                if !agent.is_busy() {
                     agent.activate_queued_user_messages(&sid).await;
                 }
                 Ok::<Delivery, String>(if hold { Delivery::Held } else { Delivery::Queued })
             }
         };
-        if existing && agent.has_active_user_turn() && !agent.is_awaiting_question_answer() {
+        if existing && agent.is_busy() && !agent.is_awaiting_question_answer() {
             queue(extra).await
         } else {
             let d = Dispatch {

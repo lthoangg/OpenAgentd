@@ -782,7 +782,7 @@ impl TaskScheduler {
             // first (and this run skips), and one sent after waits and
             // queues behind this run, so the session never runs two turns.
             let _sending = agent.user_message_lock.lock().await;
-            if !fresh && agent.has_active_user_turn() {
+            if !fresh && agent.is_busy() {
                 self.reschedule_without_firing(task, v).await;
                 tracing::info!("scheduler_skip_active_session task_slug={} name={} session_id={:?}", task.slug, task.name, resolved_sid);
                 return Ok(FireOutcome::Skipped(SkipReason::ActiveTurn));

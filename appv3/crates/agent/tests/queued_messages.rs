@@ -250,7 +250,7 @@ async fn a_row_queued_as_the_turn_finishes_still_runs() {
     .await
     .expect("the first turn reached finalization");
 
-    assert!(h.session.has_active_user_turn(), "the turn read as idle while a sender held the lock");
+    assert!(h.session.is_busy(), "the turn read as idle while a sender held the lock");
     appv3_db::save_queued_user_message(&h.pool, &h.sid, "late", None).await.unwrap();
     drop(sender);
 

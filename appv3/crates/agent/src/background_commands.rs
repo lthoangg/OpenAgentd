@@ -353,7 +353,7 @@ async fn tell(pool: &DbPool, session_id: &str, content: &str, extra: Map<String,
         Some(s) => Some(s.user_message_lock.lock().await),
         None => None,
     };
-    let row = if live.as_ref().is_some_and(|s| s.has_active_user_turn()) {
+    let row = if live.as_ref().is_some_and(|s| s.is_busy()) {
         db::save_passive_user_message(pool, session_id, content, Some(extra)).await?
     } else {
         db::save_message(pool, session_id, db::NewMessage { extra: Some(extra), ..db::NewMessage::user(content) }).await?

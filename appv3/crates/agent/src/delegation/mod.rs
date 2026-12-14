@@ -175,7 +175,7 @@ pub async fn stop_all(pool: &DbPool, sender: &str) {
     for link in waiting_on(pool, sender).await {
         let sid = db::codec::api_uuid(&link.session_id);
         stop_link(pool, sender, &sid).await;
-        if let Some(agent) = crate::manager::find_live_session_serving_session(&sid).filter(|a| a.has_active_user_turn() || a.is_awaiting_question_answer()) {
+        if let Some(agent) = crate::manager::find_live_session_serving_session(&sid).filter(|a| a.is_busy() || a.is_awaiting_question_answer()) {
             Box::pin(crate::service::interrupt_agent_keeping_goal(&agent, Some(&sid))).await;
         }
     }

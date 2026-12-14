@@ -75,10 +75,13 @@ const BUILTIN: &[Spec] = &[
         start: Some(|_| {
             Box::pin(async {
                 appv3_mcp::set_event_publisher(appv3_agent::broadcaster::publish);
+                // Created even with no server, so the agent built next has
+                // the `mcp` tool: a plugin's servers arrive after it.
+                let manager = appv3_mcp::mcp_manager();
                 match appv3_mcp::config::load_config() {
                     Err(e) => tracing::error!("mcp_config_invalid err={}", e),
                     Ok(c) if c.servers.is_empty() => tracing::info!("mcp_no_servers_configured"),
-                    Ok(_) => appv3_mcp::mcp_manager().start().await,
+                    Ok(_) => manager.start().await,
                 }
                 Ok(())
             })

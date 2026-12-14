@@ -24,6 +24,7 @@ mod local_app;
 mod mcp_gallery;
 mod mcp_secrets;
 mod mcp_sign_in;
+mod mcp_startup;
 mod memory_routes;
 mod plugin_bundle_provider;
 mod plugin_bundles;

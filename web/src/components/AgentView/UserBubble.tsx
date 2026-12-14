@@ -608,7 +608,9 @@ export const UserBubble = memo(function UserBubble({ content, timestamp, attachm
           )}
 
          {pastedTexts.map((paste, index) => (
-           <PastedTextCard key={`paste-${index}`} paste={paste} />
+           // The send time survives the message id's change from the
+           // optimistic one to the server's; the index tells pastes apart.
+           <PastedTextCard key={`paste-${index}`} paste={paste} openKey={timestamp ? `${timestamp.getTime()}:${index}` : undefined} />
          ))}
          {feedbackBlocks.map((feedback, index) => (
            <DesignFeedbackCard key={index} feedback={feedback} onMentionFileOpen={onMentionFileOpen} />

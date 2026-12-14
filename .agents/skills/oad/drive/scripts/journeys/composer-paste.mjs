@@ -1,6 +1,6 @@
 // A long paste becomes a chip, opens to a peek, is sent as a tagged block and
 // shows as a card under the prompt. Feature notes: ../../features/composer-paste.md
-export default async function composerPaste({ page, expect, step, phone, newSessionInDemo, run, history, sessionId, modelRequests }) {
+export default async function composerPaste({ page, expect, step, phone, newSessionInDemo, run, history, sessionId, modelRequests, api }) {
   const box = page.getByRole("textbox", { name: "Message input" })
   const log = Array.from({ length: 312 }, (_, i) => `2026-12-14T09:12:${String(i % 60).padStart(2, "0")}Z INFO ${run} line ${i + 1}`).join("\n")
   const paste = (text) => box.evaluate((el, value) => {
@@ -48,6 +48,12 @@ export default async function composerPaste({ page, expect, step, phone, newSess
   await step("send: the prompt shows the question and a closed paste card", async () => {
     await box.click()
     await box.fill(question)
+    // A slow link: the send is accepted after the card is tapped, so the
+    // bubble remounts under the server's message id while the card is open.
+    await page.route("**/agent/chat", async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 1500))
+      await route.continue()
+    }, { times: 1 })
     await page.getByRole("button", { name: "Send message" }).click()
     await expect(page.getByRole("main").getByText(question, { exact: true })).toBeVisible()
     const card = page.getByRole("button", { name: /Pasted text · 312 lines/ })
@@ -59,6 +65,8 @@ export default async function composerPaste({ page, expect, step, phone, newSess
   await step("the card opens in place to the whole text with Copy", async () => {
     const card = page.getByRole("button", { name: /Pasted text · 312 lines/ })
     await card.click()
+    // The send is accepted and answered after the tap: the card stays open.
+    await expect(page.getByLabel("Transcript").getByText(/Stub reply \(chat\)/)).toBeVisible()
     await expect(card).toHaveAttribute("aria-expanded", "true")
     await expect(page.getByRole("button", { name: "Copy pasted text" })).toBeVisible()
     await expect(page.getByText(`${run} line 1`, { exact: false }).first()).toBeVisible()
@@ -72,5 +80,9 @@ export default async function composerPaste({ page, expect, step, phone, newSess
     expect(prompt.endsWith(`${log}\n</pasted-text>`)).toBe(true)
     const asked = modelRequests().filter((r) => r.stream && JSON.stringify(r.request.messages).includes(question))
     expect(JSON.stringify(asked.at(-1).request.messages)).toContain("<pasted-text lines=\\\"312\\\"")
+  })
+
+  await step("the session is titled after the question, not the paste", async () => {
+    expect((await api("GET", `/agent/sessions/${sessionId()}`)).title).toBe(question)
   })
 }

@@ -27,3 +27,9 @@ Paste a long log or file into the composer, check it, and send it.
 
 - Multipart form posts turn line ends into CRLF: compare stored content
   after replacing `\r\n` with `\n`.
+- The transcript remounts a prompt's bubble when its id changes from the
+  optimistic `user-<time>` to the server's, after the send is accepted. The
+  journey holds that POST back 1.5 s and checks the card after the reply, so
+  a card that closes on the remount fails every run, not only a slow one.
+- With the stub, a short question is its own title: the step checks the
+  server's `title`, which must not hold the `<pasted-text` block.

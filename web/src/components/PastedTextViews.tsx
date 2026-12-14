@@ -135,9 +135,24 @@ export function PastedTextStrip({ items, below = false, onChange, onRemove, onPu
   )
 }
 
+/**
+ * The cards opened in this tab, by `openKey`. The transcript remounts a
+ * bubble when its message id changes from the optimistic one to the
+ * server's, which on a slow link comes after the person tapped the card;
+ * kept here, the card stays open through it.
+ */
+const openCards = new Set<string>()
+
 /** A sent paste, as the user sees it in the chat: closed to its size, opened in place. */
-export function PastedTextCard({ paste }: { paste: PastedText }) {
-  const [open, setOpen] = useState(false)
+export function PastedTextCard({ paste, openKey }: { paste: PastedText; openKey?: string }) {
+  const [open, setOpen] = useState(() => openKey !== undefined && openCards.has(openKey))
+  const toggle = () => {
+    if (openKey !== undefined) {
+      if (open) openCards.delete(openKey)
+      else openCards.add(openKey)
+    }
+    setOpen(!open)
+  }
   const bodyId = useId()
   return (
     <section
@@ -149,7 +164,7 @@ export function PastedTextCard({ paste }: { paste: PastedText }) {
         type="button"
         aria-expanded={open}
         aria-controls={bodyId}
-        onClick={() => setOpen((value) => !value)}
+        onClick={toggle}
         className="flex w-full min-w-0 items-center gap-2 px-3 py-2 text-left transition-colors duration-(--motion-instant) hover:bg-(--color-fill-hover)"
       >
         <ClipboardPaste size={12} className="shrink-0 text-(--color-text-muted)" aria-hidden="true" />

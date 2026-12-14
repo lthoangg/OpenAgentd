@@ -484,7 +484,7 @@ impl AnthropicProvider {
         }
         if let Some(tier) = kw_str(kw, "service_tier").filter(|s| !s.is_empty()) {
             if self.base_url.contains("api.anthropic.com") {
-                p.insert("service_tier".into(), json!(if tier == "fast" { "auto" } else { tier }));
+                p.insert("service_tier".into(), json!(tier));
             }
         }
         apply_thinking(&self.model, kw, &mut p);

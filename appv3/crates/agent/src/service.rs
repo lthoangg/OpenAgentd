@@ -421,7 +421,6 @@ pub struct Dispatch {
     pub model_provided: bool,
     pub thinking_level: Option<String>,
     pub thinking_level_provided: bool,
-    pub service_tier: Option<String>,
     pub mentions: Option<Vec<String>>,
     pub origin: String,
     /// Extra keys stored on the user message row.
@@ -446,7 +445,6 @@ pub async fn dispatch_user_message(session: &AgentSession, d: Dispatch) -> Resul
             model: d.model,
             thinking_level_provided: d.thinking_level_provided || d.thinking_level.is_some(),
             thinking_level: d.thinking_level,
-            service_tier: d.service_tier,
             mentions: d.mentions,
             origin: if d.origin.is_empty() { "user".into() } else { d.origin },
             extra: d.extra,

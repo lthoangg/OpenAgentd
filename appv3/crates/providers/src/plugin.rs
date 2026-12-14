@@ -43,7 +43,6 @@ pub struct PluginInfo {
     pub model_registry_aliases: Vec<(String, String)>,
     pub docs_url: String,
     pub oauth_command: String,
-    pub supports_fast_mode: bool,
     pub supports_prompt_cache_key: bool,
     pub supports_multiple_credentials: bool,
 }
@@ -235,7 +234,6 @@ pub fn catalog_entry(p: &PluginInfo) -> Value {
         "models_dev_provider_id": p.models_dev_provider_id,
         "metadata_source_provider": p.metadata_source_provider,
         "model_registry_aliases": aliases,
-        "supports_fast_mode": p.supports_fast_mode,
         "supports_prompt_cache_key": p.supports_prompt_cache_key,
         "supports_multiple_credentials": p.supports_multiple_credentials,
         "credentials": credential_map(&p.credentials),

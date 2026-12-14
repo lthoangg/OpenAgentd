@@ -19,7 +19,6 @@ function provider(id: string, overrides: Partial<ProviderInfo> = {}): ProviderIn
     cached_models: [],
     visible_models: [],
     is_disconnected: false,
-    supports_fast_mode: false,
     public_access: false,
     stored_credentials: [],
     env_pinned: false,

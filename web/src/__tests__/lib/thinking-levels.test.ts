@@ -4,7 +4,7 @@ import { fitThinkingLevel, pickableThinkingLevels } from '@/lib/thinking-levels'
 
 function model(id: string, thinking_levels: string[]): ModelCatalogEntry {
   const [provider, name] = id.split(':')
-  return { id, provider, model: name, vision: false, output_image: false, output_video: false, thinking_levels, summary_trigger_tokens: 0, fast_mode: false }
+  return { id, provider, model: name, vision: false, output_image: false, output_video: false, thinking_levels, summary_trigger_tokens: 0 }
 }
 
 const models = [model('openai:gpt-5', ['low', 'high']), model('zai:glm-4.6', [])]

@@ -21,7 +21,6 @@ export function sendFromComposer(workspace: string, content: string, files?: Fil
     workspace,
     model: current.sessionModel || null,
     thinkingLevel: current.sessionThinkingLevel || null,
-    fastMode: current.sessionFastMode,
     mentions,
     ...(holdUntilTurnEnd ? { holdUntilTurnEnd } : {}),
   })

@@ -125,7 +125,7 @@ describe('postAgentChat', () => {
   it('sends empty form fields for explicit model setting resets', async () => {
     const sent = recordFetch(() => new Response(JSON.stringify({ status: 'accepted', session_id: 'sid' })))
 
-    await postAgentChat('hello', 'sid', false, '/tmp', undefined, null, null, false)
+    await postAgentChat('hello', 'sid', false, '/tmp', undefined, null, null)
 
     const form = sent[0].body as FormData
     expect(form.has('model')).toBe(true)
@@ -144,15 +144,6 @@ describe('postAgentChat', () => {
     expect(form.get('thinking_level')).toBe('high')
   })
 
-  it('sends fast_mode only when requested', async () => {
-    const sent = recordFetch(() => new Response(JSON.stringify({ status: 'accepted', session_id: 'sid' })))
-
-    await postAgentChat('hello', 'sid', false, '/tmp', undefined, 'codex:gpt-5.4', null, true)
-
-    const form = sent[0].body as FormData
-    expect(form.get('fast_mode')).toBe('true')
-  })
-
   it('sends keep_goal only with an interrupt that asks for it', async () => {
     const forms: FormData[] = []
     globalThis.fetch = mock((_url, init) => {
@@ -160,9 +151,9 @@ describe('postAgentChat', () => {
       return Promise.resolve(new Response(JSON.stringify({ status: 'interrupted', session_id: 'sid' })))
     }) as typeof fetch
 
-    await postAgentChat(null, 'sid', true, '/tmp', undefined, undefined, undefined, false, undefined, true)
+    await postAgentChat(null, 'sid', true, '/tmp', undefined, undefined, undefined, undefined, true)
     await postAgentChat(null, 'sid', true, '/tmp')
-    await postAgentChat('hello', 'sid', false, '/tmp', undefined, undefined, undefined, false, undefined, true)
+    await postAgentChat('hello', 'sid', false, '/tmp', undefined, undefined, undefined, undefined, true)
 
     expect(forms.map((form) => form.get('keep_goal'))).toEqual(['true', null, null])
   })
@@ -175,7 +166,7 @@ describe('postAgentChat', () => {
       return Promise.resolve(new Response(JSON.stringify({ status: 'queued', session_id: 'sid', message_id: 'm' })))
     }) as typeof fetch
 
-    await postAgentChat('later', 'sid', false, '/tmp', undefined, undefined, undefined, false, undefined, false, null, true)
+    await postAgentChat('later', 'sid', false, '/tmp', undefined, undefined, undefined, undefined, false, null, true)
     await postAgentChat('now', 'sid', false, '/tmp')
 
     expect(forms.map((form) => form.get('hold_until_turn_end'))).toEqual(['true', null])

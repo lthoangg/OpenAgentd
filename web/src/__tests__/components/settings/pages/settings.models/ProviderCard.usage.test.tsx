@@ -57,7 +57,7 @@ function cred(overrides: Partial<StoredCredential>): StoredCredential {
 const codex: ProviderInfo = {
   id: 'codex', label: 'Codex', description: 'Codex sign-in.', kind: 'oauth', credentials: [], saved_credentials: {},
   env_var: '', env_vars: [], oauth_command: '', docs_url: '', is_configured: true, is_saved: true, is_reachable: true,
-  cached_models: [], visible_models: [], is_disconnected: false, supports_fast_mode: false, public_access: false,
+  cached_models: [], visible_models: [], is_disconnected: false, public_access: false,
   env_pinned: false, supports_multiple_credentials: true, supports_credential_usage: true, supports_usage: true,
   stored_credentials: [cred({ id: 'cred_a', label: 'Personal', in_use: true }), cred({ id: 'cred_b', label: 'Work' })],
 }

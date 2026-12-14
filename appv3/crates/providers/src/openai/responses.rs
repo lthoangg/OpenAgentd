@@ -172,7 +172,7 @@ impl ResponsesHandler {
         }
         let tier = py_str_or_empty(merged.get("service_tier")).to_lowercase();
         if !CODEX_NO_SERVICE_TIER.contains(&tier.as_str()) {
-            body.insert("service_tier".into(), json!(if tier == "fast" { "priority".to_string() } else { tier }));
+            body.insert("service_tier".into(), json!(tier));
         }
         Value::Object(body)
     }
@@ -210,7 +210,7 @@ impl ResponsesHandler {
         }
         if let Some(tier) = kw_str(merged, "service_tier").filter(|s| !s.is_empty()) {
             if self.base_url.contains("api.openai.com") {
-                body.insert("service_tier".into(), json!(if tier == "fast" { "priority" } else { tier }));
+                body.insert("service_tier".into(), json!(tier));
             }
         }
         self.customize_thinking(merged, &mut body);

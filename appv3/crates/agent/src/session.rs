@@ -71,7 +71,6 @@ pub struct UserMessage {
     pub model_provided: bool,
     pub thinking_level: Option<String>,
     pub thinking_level_provided: bool,
-    pub service_tier: Option<String>,
     pub mentions: Option<Vec<String>>,
     /// `user` | `scheduler` | `agent` | `workspace` (another workspace's agent)
     pub origin: String,
@@ -681,9 +680,6 @@ impl AgentSession {
             extra.insert("thinking_level".into(), json!(level));
         } else if m.thinking_level_provided {
             extra.insert("thinking_level".into(), Value::Null);
-        }
-        if let Some(t) = &m.service_tier {
-            extra.insert("service_tier".into(), json!(t));
         }
         if let Some(ms) = m.mentions.as_ref().filter(|x| !x.is_empty()) {
             extra.insert("mentions".into(), json!(ms));

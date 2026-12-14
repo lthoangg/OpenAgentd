@@ -19,7 +19,7 @@ export const providerRow = (id: string, overrides: Partial<ProviderRow> = {}): P
   id, label: id, description: `${id} provider`, kind: 'api_key', credentials: [],
   saved_credentials: {}, env_var: '', env_vars: [], oauth_command: '', docs_url: '',
   is_configured: true, is_saved: true, is_reachable: true, cached_models: [],
-  visible_models: [], is_disconnected: false, supports_fast_mode: false, public_access: false,
+  visible_models: [], is_disconnected: false, public_access: false,
   ...overrides,
 })
 

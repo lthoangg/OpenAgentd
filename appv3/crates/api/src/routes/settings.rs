@@ -367,7 +367,6 @@ async fn list_providers() -> ApiResult<Response> {
             "cached_models": cached,
             "visible_models": visible,
             "is_disconnected": pui.is_disconnected,
-            "supports_fast_mode": entry.get("supports_fast_mode").and_then(|v| v.as_bool()).unwrap_or(false),
             "public_access": entry.get("public_access").and_then(|v| v.as_bool()).unwrap_or(false),
             "model_costs": model_costs(id, &cached),
             "model_settings": model_settings_json(id, &cached, &pui),

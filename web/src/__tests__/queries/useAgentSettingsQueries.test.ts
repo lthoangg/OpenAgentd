@@ -26,7 +26,6 @@ function provider(over: Partial<Provider>): Provider {
     cached_models: ['gpt-5'],
     visible_models: [],
     is_disconnected: false,
-    supports_fast_mode: false,
     public_access: false,
     ...over,
   }
@@ -81,22 +80,6 @@ describe('useRegistryQuery', () => {
     expect(result.current.data?.models.map((model) => model.id)).toEqual([
       'claude:claude-sonnet-4-6',
     ])
-  })
-
-  it('placeholder model inherits fast_mode=true from a provider that supports it', async () => {
-    const result = placeholderRegistry([provider({ supports_fast_mode: true })])
-
-    const model = result.current.data?.models.find((m) => m.id === 'openai:gpt-5')
-    expect(model?.fast_mode).toBe(true)
-  })
-
-  it('placeholder model inherits fast_mode=false from a provider that does not support it', async () => {
-    const result = placeholderRegistry([
-      provider({ id: 'local', label: 'Local', description: 'OpenAI-compatible local server', kind: 'local', env_var: '', cached_models: ['llama3'] }),
-    ])
-
-    const model = result.current.data?.models.find((m) => m.id === 'local:llama3')
-    expect(model?.fast_mode).toBe(false)
   })
 
   it('placeholder registry drops stale visible models no longer in the cached list', async () => {

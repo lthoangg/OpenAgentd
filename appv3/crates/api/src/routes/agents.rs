@@ -142,7 +142,6 @@ async fn get_registry() -> ApiResult<Response> {
     let mut providers: Vec<String> = entries.iter().map(|e| s(e, "id").to_string()).collect();
     providers.sort();
     providers.dedup();
-    let fast: HashSet<&str> = entries.iter().filter(|e| e.get("supports_fast_mode").and_then(|v| v.as_bool()).unwrap_or(false)).map(|e| s(e, "id")).collect();
 
     let mut seen = HashSet::new();
     let mut models: Vec<(String, String, Value)> = vec![];
@@ -165,7 +164,6 @@ async fn get_registry() -> ApiResult<Response> {
                 "output_video": b("output", "video"),
                 "thinking_levels": appv3_providers::registry::get_model_thinking_levels(Some(&id)),
                 "summary_trigger_tokens": resolve_prompt_token_threshold(Some(&id), custom),
-                "fast_mode": fast.contains(provider),
             }),
         ));
     };

@@ -35,7 +35,6 @@ export async function retryLatestPrompt(workspace: string): Promise<boolean> {
     workspace,
     model: current.sessionModel || null,
     thinkingLevel: current.sessionThinkingLevel || null,
-    fastMode: current.sessionFastMode,
     mentions,
   })
   // The prompt is already rewound; a failed resend must not lose it.

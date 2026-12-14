@@ -5,7 +5,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 const sendMessage = mock(async (..._args: unknown[]) => {})
 mock.module('@/stores/useAgentStore', () => ({
   useAgentStore: {
-    getState: () => ({ sendMessage, sessionModel: '', sessionThinkingLevel: '', sessionFastMode: false }),
+    getState: () => ({ sendMessage, sessionModel: '', sessionThinkingLevel: '' }),
   },
 }))
 mock.module('@/hooks/use-is-phone', () => ({ useIsPhone: () => true }))

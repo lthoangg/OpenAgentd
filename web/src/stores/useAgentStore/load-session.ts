@@ -28,7 +28,6 @@ import {
   snapshotCoverableCount,
 } from './history-alignment'
 import {
-  fastModeFromMessages,
   messagesBeforeRevert,
   messagesBeforeTime,
   newestMessageAt,
@@ -174,7 +173,6 @@ async function loadSessionImpl(
         draft.sessionThinkingLevel = history.lead.thinking_level ?? null
         draft.sessionCredentialId = history.lead.credential_id ?? null
       }
-      draft.sessionFastMode = fastModeFromMessages(history.lead.messages)
       applyFailure(draft, 'load', { type: 'clear' })
 
       const memberNames = history.members.map((m) => m.name)

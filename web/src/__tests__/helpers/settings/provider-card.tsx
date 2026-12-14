@@ -14,7 +14,7 @@ export const providerInfo = (fields: Partial<ProviderInfo>): ProviderInfo => ({
   id: 'provider', label: 'Provider', description: '', kind: 'api_key', credentials: [],
   saved_credentials: {}, env_var: '', env_vars: [], oauth_command: '', docs_url: '',
   is_configured: true, is_saved: true, cached_models: [], visible_models: [],
-  is_disconnected: false, supports_fast_mode: false, public_access: false,
+  is_disconnected: false, public_access: false,
   ...fields,
 })
 

@@ -55,7 +55,6 @@ export async function postAgentChat(
   files?: File[],
   model?: string | null,
   thinkingLevel?: string | null,
-  fastMode = false,
   mentions?: string[],
   /** With ``interrupt``: leave the session's active goal active (Stop & send). */
   keepGoal = false,
@@ -88,9 +87,6 @@ export async function postAgentChat(
   }
   if (thinkingLevel !== undefined) {
     formData.append('thinking_level', thinkingLevel ?? '')
-  }
-  if (fastMode) {
-    formData.append('fast_mode', 'true')
   }
   if (mentions && mentions.length > 0) {
     formData.append('mentions', JSON.stringify(mentions))

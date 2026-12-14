@@ -333,8 +333,7 @@ impl GoogleGenAiProvider {
             body.insert("toolConfig".into(), json!({"functionCallingConfig": {"mode": "NONE"}}));
         }
         if let Some(tier) = kw.get("service_tier").filter(|v| !v.is_null()) {
-            let t = if tier == "fast" { json!("priority") } else { tier.clone() };
-            body.insert("serviceTier".into(), t);
+            body.insert("serviceTier".into(), tier.clone());
         }
         Value::Object(body)
     }

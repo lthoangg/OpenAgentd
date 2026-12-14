@@ -14,7 +14,7 @@ const sendMessage = mock(async (..._args: unknown[]) => {
 const setState = mock((_patch: unknown) => {})
 mock.module('@/stores/useAgentStore', () => ({
   useAgentStore: {
-    getState: () => ({ ...agentState, sendMessage, sessionModel: '', sessionThinkingLevel: '', sessionFastMode: false }),
+    getState: () => ({ ...agentState, sendMessage, sessionModel: '', sessionThinkingLevel: '' }),
     setState,
   },
 }))

@@ -8,7 +8,7 @@ import type { RunSettings } from '@/components/composer/useRunSettings'
 
 function model(id: string, levels: string[]): ModelCatalogEntry {
   const [provider, name] = id.split(':')
-  return { id, provider, model: name, vision: false, output_image: false, output_video: false, thinking_levels: levels, summary_trigger_tokens: 0, fast_mode: false }
+  return { id, provider, model: name, vision: false, output_image: false, output_video: false, thinking_levels: levels, summary_trigger_tokens: 0 }
 }
 
 const accounts = [{ id: 'a' }, { id: 'b' }] as StoredCredential[]

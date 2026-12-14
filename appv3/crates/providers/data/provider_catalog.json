@@ -8,7 +8,6 @@
       "claude-sonnet-*"
     ],
     "env_var": "ANTHROPIC_API_KEY",
-    "supports_fast_mode": true,
     "models_dev_provider_id": "anthropic",
     "credentials": [
       {
@@ -38,7 +37,6 @@
       "gemini-*-pro"
     ],
     "env_var": "GOOGLE_API_KEY",
-    "supports_fast_mode": true,
     "models_dev_provider_id": "google",
     "docs_url": "https://aistudio.google.com/apikey"
   },
@@ -52,7 +50,6 @@
       "gpt-*"
     ],
     "env_var": "OPENAI_API_KEY",
-    "supports_fast_mode": true,
     "docs_url": "https://platform.openai.com/api-keys"
   },
   {
@@ -212,7 +209,6 @@
     "description": "Use your ChatGPT subscription. No API key.",
     "kind": "oauth",
     "env_var": "",
-    "supports_fast_mode": true,
     "supports_prompt_cache_key": true,
     "metadata_source_provider": "openai",
     "oauth_command": "agentd auth codex",
@@ -271,7 +267,6 @@
     "description": "Google Cloud's enterprise-grade Gemini.",
     "kind": "cloud_creds",
     "env_var": "",
-    "supports_fast_mode": true,
     "models_dev_provider_id": "google-vertex",
     "env_vars": [
       "GOOGLE_CLOUD_PROJECT",

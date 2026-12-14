@@ -349,7 +349,7 @@ describe('deliverFromComposer', () => {
     expect(sendMessage.mock.calls).toEqual([[
       'then run the tests',
       undefined,
-      { workspace: '/repo', model: 'gpt-5', thinkingLevel: null, fastMode: false, mentions: ['a.ts'], holdUntilTurnEnd: true },
+      { workspace: '/repo', model: 'gpt-5', thinkingLevel: null, mentions: ['a.ts'], holdUntilTurnEnd: true },
     ]])
   })
 

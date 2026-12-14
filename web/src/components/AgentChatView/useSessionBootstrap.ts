@@ -61,7 +61,7 @@ export interface UseSessionBootstrapArgs {
   loadSession: (sessionId: string, workspace?: string | null, options?: { holdUntil?: Promise<unknown> }) => Promise<void>
   /** Foreground resume of a running turn from the rows since the last sync (see the store action). */
   catchUpLiveTurn: (sessionId: string, workspace: string | null) => Promise<'attach' | 'reload' | 'stale'>
-  beginResolvedSession: (sessionId: string | null, options: { workspace: string; model?: string | null; thinkingLevel?: string | null; fastMode?: boolean; skipInitialRestore?: boolean }) => void
+  beginResolvedSession: (sessionId: string | null, options: { workspace: string; model?: string | null; thinkingLevel?: string | null; skipInitialRestore?: boolean }) => void
   consumeResolvedSessionReady: (sessionId: string, workspace?: string | null) => boolean
 }
 

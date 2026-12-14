@@ -305,7 +305,6 @@ export type ProviderInfo = {
   cached_models: string[]
   visible_models: string[]
   is_disconnected: boolean
-  supports_fast_mode: boolean
   public_access: boolean
   model_costs?: Record<string, ModelCostInfo>
   /**

@@ -397,7 +397,7 @@ impl CompletionsHandler {
         if self.dialect != CompletionsDialect::DeepSeek {
             if let Some(tier) = kw_str(merged, "service_tier").filter(|s| !s.is_empty()) {
                 if self.base_url.contains("api.openai.com") {
-                    body.insert("service_tier".into(), json!(if tier == "fast" { "priority" } else { tier }));
+                    body.insert("service_tier".into(), json!(tier));
                 }
             }
         }

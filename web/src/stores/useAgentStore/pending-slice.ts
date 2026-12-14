@@ -69,7 +69,6 @@ function appendOptimisticUserBlock(
     extra: {
       ...(effectiveModel ? { model: effectiveModel } : {}),
       ...(effectiveThinkingLevel ? { thinking_level: effectiveThinkingLevel } : {}),
-      ...((args.options?.fastMode ?? draft.sessionFastMode) ? { service_tier: 'fast' } : {}),
       ...(args.options?.mentions && args.options.mentions.length > 0
         ? { mentions: args.options.mentions }
         : {}),
@@ -229,7 +228,6 @@ export const createPendingSlice: StateCreator<
           files,
           options?.model ?? get().sessionModel,
           options?.thinkingLevel ?? get().sessionThinkingLevel,
-          options?.fastMode ?? get().sessionFastMode,
           options?.mentions,
           false,
           draftCredentialId(get()),
@@ -330,7 +328,6 @@ export const createPendingSlice: StateCreator<
         files,
         options?.model ?? get().sessionModel,
         options?.thinkingLevel ?? get().sessionThinkingLevel,
-        options?.fastMode ?? get().sessionFastMode,
         options?.mentions,
         false,
         draftCredentialId(get()),

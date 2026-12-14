@@ -231,7 +231,6 @@ fn info_from_json(p: &Value) -> PluginInfo {
             .unwrap_or_default(),
         docs_url: str_field(p, "docsUrl"),
         oauth_command: str_field(p, "oauthCommand"),
-        supports_fast_mode: bool_field(p, "supportsFastMode", false),
         supports_prompt_cache_key: bool_field(p, "supportsPromptCacheKey", false),
         supports_multiple_credentials: bool_field(p, "supportsMultipleCredentials", false),
     }

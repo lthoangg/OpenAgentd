@@ -34,6 +34,7 @@ mod plugin_marketplace;
 mod plugin_ui;
 mod provider_credentials;
 mod session_activity_list;
+mod session_agents_list;
 mod terminal_ws;
 mod usage_rate_limit;
 mod web_search_api;

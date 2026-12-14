@@ -24,6 +24,9 @@
 //!   with an image link is refused here, before a token is fetched, and the
 //!   endpoint's own `400 unsupported_content` gets the same message
 //!   ([`IMAGE_LINK`]); neither is retried.
+//! - Every request says it is the app ([`call_headers`]): `User-Agent`,
+//!   the `prompt_cache_key` as `x-openagentd-session`, and one
+//!   `x-openagentd-request` id per call, which the 401 retry keeps.
 
 use crate::openai::{shared_client, CompletionsDialect, CompletionsHandler};
 use crate::types::*;
@@ -137,6 +140,18 @@ fn unsupported_content(e: &ProviderError) -> bool {
     matches!(e, ProviderError::Http { status: 400, body, .. } if body.contains("unsupported_content"))
 }
 
+/// The headers one model call sends on every attempt: the app's version,
+/// the session (its `prompt_cache_key`, when it has one that fits in a
+/// header) and a new id for this call.
+fn call_headers(merged: &Kwargs) -> Vec<(String, String)> {
+    let mut h = vec![("User-Agent".to_string(), format!("openagentd/{}", appv3_core::VERSION)), ("x-openagentd-request".to_string(), uuid::Uuid::now_v7().to_string())];
+    let session = merged.get("prompt_cache_key").and_then(|v| v.as_str());
+    if let Some(key) = session.filter(|k| !k.is_empty() && reqwest::header::HeaderValue::from_str(k).is_ok()) {
+        h.push(("x-openagentd-session".to_string(), key.to_string()));
+    }
+    h
+}
+
 /// The provider for `model`, or why there is none.
 pub fn build(model: &str, kw: Kwargs) -> ProviderResult<Arc<dyn LlmProvider>> {
     let base_url = base_url().ok_or_else(|| ProviderError::Unconfigured(UNAVAILABLE.into()))?;
@@ -167,29 +182,30 @@ impl FreeModelProvider {
     }
 
     /// The request's handler: the token is its only credential.
-    fn handler(&self, token: &ModelToken) -> CompletionsHandler {
-        let headers = vec![("Authorization".to_string(), format!("Bearer {}", token.expose())), ("Content-Type".to_string(), "application/json".to_string())];
+    fn handler(&self, token: &ModelToken, call: &[(String, String)]) -> CompletionsHandler {
+        let mut headers = vec![("Authorization".to_string(), format!("Bearer {}", token.expose())), ("Content-Type".to_string(), "application/json".to_string())];
+        headers.extend_from_slice(call);
         CompletionsHandler::new(&self.model, &self.base_url, headers, CompletionsDialect::Legacy)
     }
 
     /// Runs `call` with a token; on a 401, once more with a new one.
-    async fn send<T, Fut: Future<Output = ProviderResult<T>>>(&self, messages: &[ChatMessage], call: impl Fn(CompletionsHandler) -> Fut) -> ProviderResult<T> {
+    async fn send<T, Fut: Future<Output = ProviderResult<T>>>(&self, messages: &[ChatMessage], merged: &Kwargs, call: impl Fn(CompletionsHandler) -> Fut) -> ProviderResult<T> {
         if has_image_link(messages) {
             return Err(ProviderError::Invalid(IMAGE_LINK.into()));
         }
-        self.send_with_token(call).await.map_err(|e| if unsupported_content(&e) { ProviderError::Invalid(IMAGE_LINK.into()) } else { e })
+        self.send_with_token(&call_headers(merged), call).await.map_err(|e| if unsupported_content(&e) { ProviderError::Invalid(IMAGE_LINK.into()) } else { e })
     }
 
-    async fn send_with_token<T, Fut: Future<Output = ProviderResult<T>>>(&self, call: impl Fn(CompletionsHandler) -> Fut) -> ProviderResult<T> {
+    async fn send_with_token<T, Fut: Future<Output = ProviderResult<T>>>(&self, headers: &[(String, String)], call: impl Fn(CompletionsHandler) -> Fut) -> ProviderResult<T> {
         let tokens = model_tokens().ok_or(TokenRefusal::SignedOut)?;
         let token = tokens.token().await?;
-        match call(self.handler(&token)).await {
+        match call(self.handler(&token, headers)).await {
             Err(e) if e.status() == Some(401) => tokens.forget(&token),
             done => return done,
         }
         tracing::info!("free_model_token_refused retry=1");
         let token = tokens.token().await?;
-        match call(self.handler(&token)).await {
+        match call(self.handler(&token, headers)).await {
             Err(e) if e.status() == Some(401) => {
                 tokens.forget(&token);
                 tracing::warn!("free_model_token_refused retry=0");
@@ -214,11 +230,11 @@ impl LlmProvider for FreeModelProvider {
     async fn chat(&self, messages: &[ChatMessage], tools: Option<&[ToolSpec]>, kwargs: &Kwargs) -> ProviderResult<AssistantMessage> {
         let merged = self.request_kwargs(kwargs);
         let (client, merged, model) = (&self.client, &merged, self.model.as_str());
-        self.send(messages, |h| async move { h.chat(client, messages, tools, merged, Some(model)).await }).await
+        self.send(messages, merged, |h| async move { h.chat(client, messages, tools, merged, Some(model)).await }).await
     }
     async fn stream(&self, messages: &[ChatMessage], tools: Option<&[ToolSpec]>, kwargs: &Kwargs) -> ProviderResult<ChunkStream> {
         let merged = self.request_kwargs(kwargs);
         let (client, merged) = (&self.client, &merged);
-        self.send(messages, |h| async move { h.stream(client, messages, tools, merged).await }).await
+        self.send(messages, merged, |h| async move { h.stream(client, messages, tools, merged).await }).await
     }
 }

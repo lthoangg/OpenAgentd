@@ -7,6 +7,7 @@
 
 use appv3_providers::factory::build_provider;
 use appv3_providers::free_model::{self, ModelToken, ModelTokens, TokenRefusal, BASE_URL_ENV, FLAG_ENV, PROVIDER_ID};
+use appv3_providers::openai::{CompletionsDialect, OpenAiProvider};
 use appv3_providers::{AssistantMessage, ChatMessage, Kwargs, LlmProvider, ProviderError};
 use futures::StreamExt;
 use serde_json::{json, Value};
@@ -29,6 +30,14 @@ impl Seen {
     }
     fn json(&self) -> Value {
         serde_json::from_str(&self.body).unwrap()
+    }
+    fn header(&self, name: &str) -> Option<String> {
+        self.head.lines().find_map(|l| l.split_once(": ").filter(|(k, _)| k.eq_ignore_ascii_case(name)).map(|(_, v)| v.to_string()))
+    }
+    fn request_id(&self) -> uuid::Uuid {
+        let id = uuid::Uuid::parse_str(&self.header("x-openagentd-request").expect("a request id")).unwrap();
+        assert_eq!(id.get_version_num(), 7);
+        id
     }
 }
 
@@ -158,11 +167,14 @@ async fn every_request_carries_the_token_and_cache_key_and_no_saved_key() {
         assert_eq!(s.bearer(), format!("oadm1.synthetic.{}", i + 1));
         let body = s.json();
         assert_eq!((body["model"].clone(), body["prompt_cache_key"].clone()), (json!("free-model"), json!("root-session")));
+        assert_eq!(s.header("user-agent"), Some(format!("openagentd/{}", appv3_core::VERSION)));
+        assert_eq!(s.header("x-openagentd-session").as_deref(), body["prompt_cache_key"].as_str(), "the session header is the cache key");
         assert_eq!(body["messages"][1]["reasoning_content"], "earlier thought", "earlier reasoning goes back");
         for saved in ["sk-saved-openai-synthetic", "saved-local-synthetic", "saved-router9-synthetic"] {
             assert!(!s.head.contains(saved) && !s.body.contains(saved), "{saved} was sent");
         }
     }
+    assert_ne!(seen[0].request_id(), seen[1].request_id(), "each call has its own id");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -174,7 +186,14 @@ async fn a_call_with_only_the_session_id_keys_the_cache_by_it() {
     // A lead session's turn, a summary or a goal check: the id, no cache root.
     let lead = Kwargs::from_iter([("session_id".to_string(), json!(id.simple().to_string()))]);
     assert_eq!(ask(&free(), &lead).await.unwrap(), "hello");
-    assert_eq!(seen.lock().unwrap()[0].json()["prompt_cache_key"], json!(id.hyphenated().to_string()));
+    let s = seen.lock().unwrap()[0].clone();
+    assert_eq!(s.json()["prompt_cache_key"], json!(id.hyphenated().to_string()));
+    assert_eq!(s.header("x-openagentd-session"), Some(id.hyphenated().to_string()));
+    // No session at all: no session header, the others still go.
+    assert_eq!(ask(&free(), &Kwargs::new()).await.unwrap(), "hello");
+    let s = seen.lock().unwrap()[1].clone();
+    assert!(s.json().get("prompt_cache_key").is_none() && s.header("x-openagentd-session").is_none());
+    s.request_id();
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -183,9 +202,33 @@ async fn a_401_costs_one_new_token_and_one_retry() {
     let (url, seen) = endpoint(vec![401]).await;
     let tokens = free_model_at(root.path(), &url, Tokens::default());
     assert_eq!(ask(&free(), &Kwargs::new()).await.unwrap(), "hello");
-    let bearers: Vec<String> = seen.lock().unwrap().iter().map(Seen::bearer).collect();
+    let seen = seen.lock().unwrap().clone();
+    let bearers: Vec<String> = seen.iter().map(Seen::bearer).collect();
     assert_eq!(bearers, ["oadm1.synthetic.1", "oadm1.synthetic.2"]);
+    assert_eq!(seen[0].request_id(), seen[1].request_id(), "the retry is the same call");
     assert_eq!(*tokens.forgotten.lock().unwrap(), ["oadm1.synthetic.1"], "the refused token is dropped");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn other_providers_send_no_openagentd_headers() {
+    let root = tempfile::tempdir().unwrap();
+    setup(root.path());
+    let (url, seen) = endpoint(vec![]).await;
+    let mut openai = OpenAiProvider::new("sk-synthetic", "gpt-x", &url, Kwargs::new(), CompletionsDialect::OpenAi, false).unwrap();
+    openai.provider_name = Some("openai".into());
+    let openai: Arc<dyn LlmProvider> = Arc::new(openai);
+    std::env::set_var("LOCALAI_BASE_URL", &url);
+    let local = build_provider(Some("local:some-model"), Kwargs::new()).unwrap();
+    for p in [&openai, &local] {
+        assert_eq!(ask(p, &cache_key("root-session")).await.unwrap(), "hello");
+    }
+    let seen = seen.lock().unwrap().clone();
+    assert_eq!(seen.len(), 2);
+    assert_eq!(seen[0].json()["prompt_cache_key"], "root-session", "the same kwargs as the free model's calls");
+    for s in &seen {
+        assert!(!s.head.to_lowercase().contains("x-openagentd-"), "{}", s.head);
+        assert_ne!(s.header("user-agent"), Some(format!("openagentd/{}", appv3_core::VERSION)));
+    }
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

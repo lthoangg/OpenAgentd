@@ -90,6 +90,8 @@ async fn a_session_keeps_the_profile_it_started_with_and_takes_its_model() {
     let root = tempfile::tempdir().unwrap();
     local_app::isolated_home(root.path(), &[]);
     let pool = local_app::migrated_pool().await;
+    // The chat route below dispatches to the agent manager.
+    appv3_api::startup::startup(&pool).await.unwrap();
     let app = create_app(AppState { pool: pool.clone() }, Policy::from_env());
     let ws = root.path().join("project");
     std::fs::create_dir_all(&ws).unwrap();
@@ -132,6 +134,13 @@ async fn a_session_keeps_the_profile_it_started_with_and_takes_its_model() {
     assert_eq!(history["agent_profile"], "scribe", "{history}");
     let (_, plain) = resolve(None).await;
     assert_eq!(plain["agent_profile"], "openagentd");
+
+    // A first message with no session (the web's new-session draft) starts the session as the profile.
+    let (st, sent) = local_app::post_form(&app, "/api/agent/chat", &[("message", "hi"), ("workspace", &wss), ("agent_profile", "scribe")]).await;
+    assert!(st.is_success(), "{st}: {sent}");
+    let (_, row) = local_app::call(&app, "GET", &format!("/api/agent/sessions/{}", sent["session_id"].as_str().unwrap()), None).await;
+    assert_eq!((&row["agent_profile"], &row["thinking_level"]), (&json!("scribe"), &json!("low")), "{row}");
+    appv3_api::startup::shutdown().await;
 
     // Unknown names and profiles nobody may start are refused.
     let (st, body) = resolve(Some("nobody")).await;

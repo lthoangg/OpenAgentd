@@ -252,4 +252,15 @@ describe('ModelSetupCard', () => {
     renderCard({ providers })
     expect(screen.getByText('Models on your own server, no key needed').className).not.toContain('truncate')
   })
+
+  it('lets the title of a ready model wrap on a narrow screen instead of cutting the name', () => {
+    const providers = [
+      ...FRESH.filter((p) => p.id !== 'local'),
+      provider('local', { kind: 'local', is_configured: true }),
+    ]
+    renderCard({ providers })
+    const title = screen.getByText(/is reachable$/)
+    expect(title.className).not.toContain('truncate')
+    expect(title.className).toContain('[overflow-wrap:anywhere]')
+  })
 })

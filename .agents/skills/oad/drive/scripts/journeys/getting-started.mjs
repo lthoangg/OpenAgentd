@@ -27,7 +27,8 @@ export default async function gettingStarted({ page, expect, step, newSessionInD
 
   await step("then the You're set card shows its tips", async () => {
     await expect(card).toBeVisible()
-    await expect(card.getByText("Commands and skills")).toBeVisible()
+    await expect(card.getByText("Tell it about you")).toBeVisible()
+    await expect(card.getByRole("button", { name: "Start" })).toBeVisible()
     await expect(card.getByText("Ask for a plan first")).toBeVisible()
     await expect(card.getByText("Choose a workspace")).toBeVisible()
     await expect(card.getByText("You decide what runs")).toBeVisible()

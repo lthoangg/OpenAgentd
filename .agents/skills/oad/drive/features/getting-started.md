@@ -10,9 +10,10 @@ What a newcomer sees after connecting a model, and how to see it again.
   first preset, Skip changes nothing. Someone whose permissions are already
   set is not asked. The answer is the preset (Settings → Permissions); no job
   title is typed or stored.
-- Then a **You're set** card: tips for search, `@`, `/`, plans, choosing a
-  workspace and what runs unasked (it names the preset in use), the
-  optional **Models for agents** (edit and review, explore), and Done.
+- Then a **You're set** card: tips for search, `@`, **Tell it about you**
+  (its Start button opens the `/onboard` form), plans, choosing a workspace
+  and what runs unasked (it names the preset in use), the optional **Models
+  for agents** (edit and review, explore), and Done.
 - Done closes it for good. **Getting started** offers both again on a new
   session: the question, now with the preset in force marked and a change
   saved, then the tips.

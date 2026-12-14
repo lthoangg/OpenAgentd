@@ -61,7 +61,8 @@ export default async function memory({ page, expect, step, newSessionInDemo, sen
       await expect(page.getByRole("button", { name: "Collapse change" }).last()).toBeVisible()
       await expect(page.getByLabel("Transcript").getByText(fact, { exact: true }).last()).toBeVisible()
       await expect(page.getByLabel("Transcript").getByText(/^Saved to user\.md/)).toHaveCount(0)
-      await row.last().click()
+      // Open, the row's name says Collapse.
+      await page.getByRole("button", { name: "Collapse memory details" }).last().click()
     })
 
     await step("Open page shows the saved page in Settings with its room", async () => {

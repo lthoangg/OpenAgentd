@@ -62,8 +62,9 @@ pub static TOOLS: &[ToolEntry] = &[
     ToolEntry { name: "read", offer: Offer::Always(|| Arc::new(appv3_tools::read::ReadTool)) },
     // Its description ends with the OS and shell (`shell::environment_summary`).
     ToolEntry { name: "shell", offer: Offer::Always(|| Arc::new(appv3_tools::shell::ShellTool)) },
-    ToolEntry { name: "web_fetch", offer: Offer::Always(|| Arc::new(appv3_tools::web::WebFetchTool)) },
-    ToolEntry { name: "web_search", offer: Offer::Always(|| Arc::new(appv3_tools::web_search::WebSearchTool)) },
+    // Search (`query`) and fetch (`url`) in one tool; `web_search` and
+    // `web_fetch` calls from older sessions alias to it (`TOOL_ALIASES`).
+    ToolEntry { name: "web", offer: Offer::Always(|| Arc::new(appv3_tools::web::WebTool)) },
     // Fixed text: the skills themselves are in `<available_skills>` notes (`crate::skills_note`).
     ToolEntry { name: "skill", offer: Offer::Always(|| Arc::new(crate::skills::SkillTool)) },
     ToolEntry { name: "ask_human", offer: Offer::Session(|s| some(crate::tools::ask_human::AskHumanTool { session_id: s.sid.to_string(), pool: s.pool.clone() })) },
@@ -144,11 +145,8 @@ mod tests {
     #[test]
     fn tools_with_per_user_text_come_last() {
         let names: Vec<&str> = TOOLS.iter().map(|e| e.name).collect();
-        assert_eq!(
-            names,
-            ["schedule", "script", "memory", "patch", "read", "shell", "web_fetch", "web_search", "skill", "ask_human", "team", "plan", "update_goal", "preview", "mcp"]
-        );
-        assert_eq!(own_tool_names(), ["schedule", "script", "memory", "patch", "read", "shell", "web_fetch", "web_search", "skill"]);
+        assert_eq!(names, ["schedule", "script", "memory", "patch", "read", "shell", "web", "skill", "ask_human", "team", "plan", "update_goal", "preview", "mcp"]);
+        assert_eq!(own_tool_names(), ["schedule", "script", "memory", "patch", "read", "shell", "web", "skill"]);
     }
 
     #[test]
@@ -159,6 +157,6 @@ mod tests {
         }
         set.add(Arc::new(crate::tools::preview::PreviewTool));
         order_block(&mut set);
-        assert_eq!(set.names(), ["schedule", "script", "memory", "patch", "read", "shell", "web_fetch", "web_search", "skill", "preview"]);
+        assert_eq!(set.names(), ["schedule", "script", "memory", "patch", "read", "shell", "web", "skill", "preview"]);
     }
 }

@@ -53,7 +53,7 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   // Tools, skills, connectors, plugins, memory
   { section: 'agents', label: 'New agent', keywords: ['create', 'add', 'agent profile', 'subagent', 'helper', 'persona'] },
   { section: 'agents', label: 'Default model', keywords: ['model', 'thinking', 'thinking level', 'reasoning', 'effort', 'default agent', 'main agent', 'openagentd.md'], anchor: 'Agents' },
-  { section: 'tools', label: 'Built-in tools', keywords: ['tools', 'read', 'shell', 'patch', 'preview', 'browser', 'capabilities'], anchor: 'Files' },
+  { section: 'tools', label: 'Built-in tools', keywords: ['tools', 'read', 'shell', 'patch', 'web', 'web_search', 'web_fetch', 'preview', 'browser', 'capabilities'], anchor: 'Files' },
   { section: 'tools', label: 'Check code after edits', keywords: ['language server', 'lsp', 'diagnostics', 'type errors', 'code checks', 'typescript', 'python'] },
   { section: 'skills', label: 'Skill instructions', keywords: ['skill.md', 'instruction pack', 'new skill', 'create skill'], anchor: 'Skills' },
   { section: 'connectors', label: 'Connector tools', keywords: ['mcp server', 'model context protocol', 'stdio', 'http', 'oauth', 'restart', 'new server', 'new connector', 'tool'], anchor: 'Connectors' },

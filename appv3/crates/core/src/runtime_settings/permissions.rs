@@ -32,6 +32,10 @@ pub const SHELL_TOOL: &str = "shell";
 pub const MCP_TOOL: &str = "mcp";
 /// The tool whose file deletions and moves `deletes` rules match.
 pub const PATCH_TOOL: &str = "patch";
+/// The tool that searches (`query`) and fetches (`url`). Rules saved before
+/// it merged name `web_search` or `web_fetch`; each still applies to its half
+/// (`appv3_agent::permissions`).
+pub const WEB_TOOL: &str = "web";
 
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
@@ -251,8 +255,7 @@ pub fn restricted_defaults() -> Vec<Rule> {
     vec![
         tool(SHELL_TOOL, Action::Deny),
         Rule { subject: Subject::FileDelete, action: Action::Ask },
-        tool("web_fetch", Action::Ask),
-        tool("web_search", Action::Ask),
+        tool(WEB_TOOL, Action::Ask),
         Rule { subject: Subject::Mcp { server: "*".into(), name: None }, action: Action::Ask },
     ]
 }

@@ -33,7 +33,7 @@ base64 = "0.23"
 zip = { version = "9", default-features = false, features = ["deflate"] }
 memchr = "2"
 os_pipe = "1"
-# HTML → Markdown for web_fetch. htmd is pinned to 0.5.6: 0.6.0 through
+# HTML → Markdown for the web tool's fetch. htmd is pinned to 0.5.6: 0.6.0 through
 # 0.7.0 escape `&` as `\&` (inside link URLs too) and pad link text with
 # spaces, which the model then copies (compared on real pages, 2026-11-18;
 # `ampersands_and_link_text_are_left_as_written` fails on 0.6.1 and 0.7.0,
@@ -47,12 +47,12 @@ markup5ever_rcdom = "0.38"
 html5ever = "0.40"
 encoding_rs = "0.8"
 scraper = "0.29"
-# Main-content extraction for web_fetch (port of go-trafilatura, the Go port
+# Main-content extraction for the web tool's fetch (port of go-trafilatura, the Go port
 # of the Python library v2 uses). No default features: its Markdown converter
 # is replaced by htmd + our code-block handlers.
 trafilatura = { version = "=0.6.1", default-features = false }
 unicode-normalization = "0.1"
-# PDF/DOCX → Markdown for `read` and `web_fetch`: the same Rust crate v2's
+# PDF/DOCX → Markdown for `read` and the `web` tool: the same Rust crate v2's
 # `firecrawl-anydoc` wheel wraps. 0.2.5 is the first release on zip >= 9.0.5
 # (the zip 8 advisories); its only other change is how a table's header row
 # is told from data.

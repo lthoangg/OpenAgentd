@@ -13,7 +13,7 @@ const TOOLS = [
   },
   { name: 'shell', description: 'Run a command.' },
   { name: 'team', description: 'Start copies of the agent that work in the background.' },
-  { name: 'web_search', description: 'Search the public web.' },
+  { name: 'web', description: 'Search the public web, or fetch a page.' },
   { name: 'brand_new', description: 'A tool this page does not know yet.' },
 ]
 let registry: Record<string, unknown> = {}

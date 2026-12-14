@@ -252,7 +252,7 @@ pub struct RuntimeSettings {
     /// unset (`GET|PUT /api/server/name`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub computer_name: Option<String>,
-    /// Where `web_search` gets results (v3 only). Written only when it
+    /// Where the `web` tool's search gets results (v3 only). Written only when it
     /// differs from the default, so existing files stay unchanged.
     #[serde(skip_serializing_if = "WebSearchSettings::is_default")]
     pub web_search: WebSearchSettings,
@@ -264,7 +264,7 @@ pub struct RuntimeSettings {
 }
 
 /// `web_search` in `settings.yaml` (Settings → Web search): the sources the
-/// `web_search` tool tries, top to bottom, moving on when one fails.
+/// `web` tool's search tries, top to bottom, moving on when one fails.
 ///
 /// Source ids are `free`, `exa`, `firecrawl`, or a model provider id
 /// (`codex`, `anthropic`, a plugin's id, …) whose built-in search runs on

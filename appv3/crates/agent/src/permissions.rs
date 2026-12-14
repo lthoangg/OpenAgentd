@@ -13,7 +13,7 @@
 //! approve commands and are not a sandbox, since a command can be
 //! written in ways a rule does not match.
 
-use appv3_core::runtime_settings::permissions::{Action, Rule, Subject, MCP_TOOL, PATCH_TOOL, SHELL_TOOL};
+use appv3_core::runtime_settings::permissions::{Action, Rule, Subject, MCP_TOOL, PATCH_TOOL, SHELL_TOOL, WEB_TOOL};
 use serde_json::Value;
 
 /// What the rules say about one call.
@@ -35,8 +35,18 @@ impl Verdict {
 /// The call as rules see it.
 enum Call<'a> {
     Shell(Vec<String>),
-    Mcp { server: &'a str, tool: &'a str },
-    Patch { deletes: bool },
+    Mcp {
+        server: &'a str,
+        tool: &'a str,
+    },
+    Patch {
+        deletes: bool,
+    },
+    /// A `web` call, with the name its half had before the tools merged: a
+    /// rule saved for `web_fetch` still decides fetches, `web_search` searches.
+    Web {
+        former: &'static str,
+    },
     Other,
 }
 
@@ -58,6 +68,7 @@ fn view<'a>(tool: &str, args: Option<&'a Value>) -> Call<'a> {
                 _ => Call::Other,
             }
         }
+        WEB_TOOL => Call::Web { former: if str_arg(args, &["url", "uri", "link"]).is_some_and(|u| !u.is_empty()) { "web_fetch" } else { "web_search" } },
         PATCH_TOOL => Call::Patch { deletes: str_arg(args, &["patch_text", "patch", "text", "content", "diff"]).is_some_and(patch_deletes) },
         _ => Call::Other,
     }
@@ -72,6 +83,7 @@ fn patch_deletes(text: &str) -> bool {
 fn specificity(subject: &Subject, tool: &str, call: &Call<'_>, segment: Option<&str>) -> Option<(u8, usize)> {
     match (subject, call) {
         (Subject::Tool(t), _) if t == tool => Some((1, 0)),
+        (Subject::Tool(t), Call::Web { former }) if t == former => Some((1, 0)),
         (Subject::Mcp { server, name: None }, Call::Mcp { server: s, .. }) if glob(server, s) => Some((2, literal(server))),
         (Subject::Mcp { server, name: Some(n) }, Call::Mcp { server: s, tool: t }) if glob(server, s) && glob(n, t) => Some((3, literal(server) + literal(n))),
         (Subject::Command(c), Call::Shell(_)) if segment.is_some_and(|seg| glob(c, seg)) => Some((2, literal(c))),
@@ -268,7 +280,7 @@ pub fn subject_text(tool: &str, args: &str) -> String {
                 ops.join("\n")
             }
         }
-        Call::Other => str_arg(a, &["url", "query", "path", "server", "action"]).map(|s| s.trim().to_string()).unwrap_or_else(|| tool.to_string()),
+        Call::Web { .. } | Call::Other => str_arg(a, &["url", "query", "path", "server", "action"]).map(|s| s.trim().to_string()).unwrap_or_else(|| tool.to_string()),
     }
 }
 
@@ -345,8 +357,8 @@ mod tests {
             ("patch", json!({"patch_text": "*** Begin Patch\n*** Delete File: a.rs\n*** End Patch"}).to_string(), Ask),
             ("patch", json!({"patch_text": "*** Begin Patch\n*** Update File: a.rs\n*** Move to: b.rs\n@@\n-x\n+y\n*** End Patch"}).to_string(), Ask),
             ("patch", json!({"patch_text": "*** Begin Patch\n*** Update File: a.rs\n@@\n-x\n+y\n*** End Patch"}).to_string(), Allow),
-            ("web_fetch", json!({"url": "https://x"}).to_string(), Deny),
-            ("web_fetch", "not json".into(), Deny),
+            ("web", json!({"url": "https://x"}).to_string(), Deny),
+            ("web", json!({"query": "x"}).to_string(), Allow),
             ("read", json!({"path": "a"}).to_string(), Allow),
         ];
         for (t, a, want) in cases {
@@ -375,16 +387,32 @@ mod tests {
         assert_eq!(decide(&r, "shell", &sh("ls")).action, Deny);
         assert_eq!(decide(&r, "mcp", &call("gmail", "send_email")).action, Ask);
         assert_eq!(decide(&r, "mcp", &json!({"action": "search"}).to_string()).action, Allow);
-        assert_eq!(decide(&r, "web_fetch", "{}").action, Ask);
-        assert_eq!(decide(&r, "web_search", "{}").action, Ask);
+        assert_eq!(decide(&r, "web", &json!({"url": "https://x"}).to_string()).action, Ask);
+        assert_eq!(decide(&r, "web", &json!({"query": "x"}).to_string()).action, Ask);
         assert_eq!(decide(&r, "read", "{}").action, Allow);
+    }
+
+    /// Rules saved before search and fetch merged into `web` name the old
+    /// tools; each still decides its own half and leaves the other alone.
+    #[test]
+    fn rules_saved_for_web_search_or_web_fetch_decide_their_half_of_web() {
+        let fetch = json!({"url": "https://x"}).to_string();
+        let search = json!({"query": "x"}).to_string();
+        let saved = vec![tool("web_fetch", Deny), tool("web_search", Ask)];
+        assert_eq!(decide(&saved, "web", &fetch).action, Deny);
+        assert_eq!(decide(&saved, "web", &search).action, Ask);
+        let only_fetch = vec![tool("web_fetch", Ask)];
+        assert_eq!(decide(&only_fetch, "web", &search).action, Allow);
+        assert_eq!(decide(&only_fetch, "web", "not json").action, Allow);
+        // Always allow on a card adds `web`, which beats the saved ask.
+        assert_eq!(always_allow_rule(&only_fetch, "web", &fetch), Some(tool("web", Allow)));
     }
 
     #[test]
     fn ask_first_asks_before_a_command_and_still_reads_freely() {
         let r = ask_first_defaults();
         assert_eq!(decide(&r, "shell", &sh("ls")).action, Ask);
-        assert_eq!(decide(&r, "web_fetch", "{}").action, Ask);
+        assert_eq!(decide(&r, "web", &json!({"url": "https://x"}).to_string()).action, Ask);
         assert_eq!(decide(&r, "read", "{}").action, Allow);
     }
 
@@ -403,7 +431,7 @@ mod tests {
         assert_eq!(always_allow_rule(&restricted_defaults(), "mcp", &call("gmail", "send_email")), Some(mcp("gmail", Some("send_email"), Allow)));
         let del = json!({"patch_text": "*** Delete File: a"}).to_string();
         assert_eq!(always_allow_rule(&restricted_defaults(), "patch", &del), Some(Rule { subject: Subject::FileDelete, action: Allow }));
-        assert_eq!(always_allow_rule(&restricted_defaults(), "web_fetch", "{}"), Some(tool("web_fetch", Allow)));
+        assert_eq!(always_allow_rule(&restricted_defaults(), "web", "{}"), Some(tool("web", Allow)));
     }
 
     #[test]
@@ -436,7 +464,8 @@ mod tests {
         assert_eq!(subject_text("mcp", &call("gmail", "send_email")), "gmail / send_email");
         let p = json!({"patch_text": "*** Begin Patch\n*** Delete File: a.rs\n*** Update File: b.rs\n*** Move to: c.rs\n*** End Patch"}).to_string();
         assert_eq!(subject_text("patch", &p), "delete a.rs\nupdate b.rs\nmove to c.rs");
-        assert_eq!(subject_text("web_fetch", &json!({"url": "https://x"}).to_string()), "https://x");
+        assert_eq!(subject_text("web", &json!({"url": "https://x"}).to_string()), "https://x");
+        assert_eq!(subject_text("web", &json!({"query": " rust 2027 "}).to_string()), "rust 2027");
         assert_eq!(subject_text("read", "nope"), "read");
     }
 

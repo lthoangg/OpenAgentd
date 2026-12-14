@@ -150,8 +150,8 @@ describe('summarizeWork', () => {
     const blocks = [
       thinking('t1'),
       tool('r1', 'read'), tool('r2', 'read'),
-      tool('w1', 'web_search'),
-      tool('f1', 'web_fetch'),
+      tool('w1', 'web', { query: 'rust' }),
+      tool('f1', 'web', { url: 'https://a.example/' }),
       tool('s1', 'shell', {}, { toolResult: '[Failed — exit code 1]\nnope' }),
       patch('p1', ['*** Update File: a.ts', '@@', '-a', '+b']),
       tool('d1', 'team'),

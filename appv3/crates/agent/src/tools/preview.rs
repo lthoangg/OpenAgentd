@@ -9,7 +9,7 @@
 //!
 //! The Preview tab is local only: a server on this computer or a workspace
 //! file. An address on another machine is refused ([`not_local`]); reading
-//! a public page is `web_fetch`'s job.
+//! a public page is the `web` tool's job.
 //! What a call may say is checked in `preview_args`.
 
 use super::invalid_args;
@@ -111,7 +111,7 @@ fn matches(entry: &Entry, target: &Target, ws: &str) -> Result<bool, ToolError> 
 fn not_local(e: TargetError) -> ToolError {
     match e {
         TargetError::NotLocal(host) => ToolError::exec(format!(
-            "The preview tool only opens pages on this computer: a local server (localhost, 127.0.0.1, ::1) or a workspace HTML file (path), not {host}. To read a public page, use web_fetch."
+            "The preview tool only opens pages on this computer: a local server (localhost, 127.0.0.1, ::1) or a workspace HTML file (path), not {host}. To read a public page, use the web tool with its url."
         )),
         other => ToolError::exec(other.to_string()),
     }
@@ -236,7 +236,7 @@ impl Tool for PreviewTool {
             "type": "function",
             "function": {
                 "name": PREVIEW_TOOL,
-                "description": "Use a page on this computer in the user's Preview tab, to check a web UI you built or changed. It opens only local addresses; to read a public page, use web_fetch.\nOpen: url (a server on this computer: localhost, 127.0.0.1, ::1) or path (a workspace HTML file). Returns the loaded page's snapshot.\nRead: 'snapshot' outlines the page with refs (e1, e2, …) on controls; 'inspect' gives an element's selector, source file, styles, and HTML; 'logs' gives console output, newest first.\nAct: 'click', 'fill' (value), 'press' (key), 'scroll' take a ref or a CSS selector; 'navigate' takes to (a path, back, forward, reload); 'wait' waits for text or a selector (gone=true: to disappear). click, fill, press and navigate return the new snapshot; older refs go stale. For several actions in one step, call preview from script.\n'close' when done (no url or path: all your pages); unused pages close after 15 minutes. No screenshots. Ask before submitting a form that changes real data.",
+                "description": "Use a page on this computer in the user's Preview tab, to check a web UI you built or changed. It opens only local addresses; to read a public page, use the web tool.\nOpen: url (a server on this computer: localhost, 127.0.0.1, ::1) or path (a workspace HTML file). Returns the loaded page's snapshot.\nRead: 'snapshot' outlines the page with refs (e1, e2, …) on controls; 'inspect' gives an element's selector, source file, styles, and HTML; 'logs' gives console output, newest first.\nAct: 'click', 'fill' (value), 'press' (key), 'scroll' take a ref or a CSS selector; 'navigate' takes to (a path, back, forward, reload); 'wait' waits for text or a selector (gone=true: to disappear). click, fill, press and navigate return the new snapshot; older refs go stale. For several actions in one step, call preview from script.\n'close' when done (no url or path: all your pages); unused pages close after 15 minutes. No screenshots. Ask before submitting a form that changes real data.",
                 "parameters": {
                     "type": "object",
                     "properties": properties,
@@ -796,7 +796,7 @@ pub(super) mod tests {
         let ws = workspace_of(dir.path());
         for public in ["https://example.com", "example.com/docs", "http://192.168.1.20:3000/"] {
             let err = PreviewTool.run(&c, json!({"action": "open", "url": public})).await.unwrap_err().to_string();
-            assert!(err.contains("only opens pages on this computer") && err.contains("web_fetch"), "{public}: {err}");
+            assert!(err.contains("only opens pages on this computer") && err.contains("web tool"), "{public}: {err}");
         }
         assert!(global().list(Some(&ws)).is_empty(), "a refused address opens nothing");
         let opened = text(PreviewTool.run(&c, json!({"action": "open", "url": "http://127.0.0.1:5173"})).await);

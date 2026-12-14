@@ -373,7 +373,7 @@ return {
             if input.tool == "shell" and string.find(state.args.command or "", "rm %-rf") then
                 return { action = "deny", reason = "blocked destructive shell command" }
             end
-            if input.tool == "web_fetch" then
+            if input.tool == "web" then
                 return { action = "ask", reason = "leaves the computer" }
             end
             if input.tool == "shell" then
@@ -414,8 +414,8 @@ return {
     assert!(out2.contains("echo safe"), "{out2}");
 
     // Typed ask decision.
-    let ctx3 = appv3_agent::plugins::PluginCtx { tool: "web_fetch", session_id: None, run_id: "r1", agent_name: "code", call_id: "c3" };
-    let fetch = appv3_providers::ToolCall::new("c3", "web_fetch", r#"{"url": "https://x"}"#);
+    let ctx3 = appv3_agent::plugins::PluginCtx { tool: "web", session_id: None, run_id: "r1", agent_name: "code", call_id: "c3" };
+    let fetch = appv3_providers::ToolCall::new("c3", "web", r#"{"url": "https://x"}"#);
     let (out3, ()) = appv3_agent::plugins::wrap_tool_call(&hooks, ctx3, &fetch, |_, asks| async move { Ok::<_, ()>((format!("{asks:?}"), ())) }).await.unwrap();
     assert_eq!(out3, r#"[PluginAsk { plugin: "luau-hooks", reason: Some("leaves the computer") }]"#);
 

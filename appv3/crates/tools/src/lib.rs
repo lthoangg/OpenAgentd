@@ -325,6 +325,8 @@ const TOOL_ALIASES: &[(&str, &str)] = &[
     // Our own former names: sessions from before the renames call them.
     ("browser", "preview"),
     ("ask_user", "ask_human"),
+    ("web_search", "web"),
+    ("web_fetch", "web"),
 ];
 
 /// The tool of `tools` the model most likely meant by `name`: the same name
@@ -550,6 +552,17 @@ mod tests {
         set.add(Arc::new(AskHuman));
         let args = r#"{"questions": [{"question": "Which?", "header": "Pick"}]}"#;
         assert_eq!(resolve_tool_alias(&set, "ask_user", args).as_deref(), Some("ask_human"));
+    }
+
+    /// Sessions from before search and fetch merged call `web_search` and
+    /// `web_fetch`: those calls run `web`, whose arguments pick the half.
+    #[test]
+    fn calls_by_the_former_web_tool_names_run_web() {
+        let mut set = ToolSet::new();
+        set.add(Arc::new(web::WebTool));
+        assert_eq!(resolve_tool_alias(&set, "web_search", r#"{"query": "rust", "max_results": 3}"#).as_deref(), Some("web"));
+        assert_eq!(resolve_tool_alias(&set, "web_fetch", r#"{"url": "https://x", "format": "raw"}"#).as_deref(), Some("web"));
+        assert_eq!(resolve_tool_alias(&set, "web", r#"{"query": "rust"}"#), None);
     }
 
     /// Arguments shaped for another harness's tool would run ours wrong, so

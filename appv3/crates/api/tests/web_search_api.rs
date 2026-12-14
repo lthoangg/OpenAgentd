@@ -1,6 +1,6 @@
 //! `/api/settings/web-search`: the ordered sources, Exa / Firecrawl keys that
-//! go in and never come back out, the test search, and the `web_search`
-//! tool routing through what was saved. One test: settings are process-global.
+//! go in and never come back out, the test search, and the `web`
+//! tool's search routing through what was saved. One test: settings are process-global.
 
 use crate::local_app;
 

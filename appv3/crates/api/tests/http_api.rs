@@ -1030,13 +1030,13 @@ async fn permission_settings_flow(c: &Client) {
     rules.push(json!({"tool": "shell", "action": "maybe"}));
     let (_, v) = c.json("PUT", uri, Some(json!({"rules": rules}))).await;
     assert_eq!(v["presets"]["restricted"]["edited"], json!(true));
-    assert_eq!(v["presets"]["restricted"]["problems"], json!([{"index": 6, "message": "'maybe' is not allow, ask or deny"}]));
+    assert_eq!(v["presets"]["restricted"]["problems"], json!([{"index": 5, "message": "'maybe' is not allow, ask or deny"}]));
     let (_, v) = c.json("PUT", uri, Some(json!({"preset": "developer"}))).await;
     assert_eq!((v["preset"].clone(), v["presets"]["developer"]["rules"].clone()), (json!("developer"), json!([])));
     let (_, v) = c.json("PUT", uri, Some(json!({"preset": "restricted"}))).await;
-    assert_eq!(v["presets"]["restricted"]["rules"].as_array().unwrap().len(), 7, "the edited list came back: {v}");
+    assert_eq!(v["presets"]["restricted"]["rules"].as_array().unwrap().len(), 6, "the edited list came back: {v}");
     let (_, v) = c.json("PUT", uri, Some(json!({"reset": true}))).await;
-    assert_eq!((v["presets"]["restricted"]["edited"].clone(), v["presets"]["restricted"]["rules"].as_array().unwrap().len()), (json!(false), 5));
+    assert_eq!((v["presets"]["restricted"]["edited"].clone(), v["presets"]["restricted"]["rules"].as_array().unwrap().len()), (json!(false), 4));
     let (_, v) = c.json("PUT", uri, Some(json!({"preset": "developer"}))).await;
     assert_eq!(v["preset"], json!("developer"));
 }

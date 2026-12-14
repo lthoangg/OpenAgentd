@@ -1,5 +1,6 @@
 // size-ceiling: 1203 — split web_fetch from web_search
-//! The `web_fetch` / `web_search` tools.
+//! The `web` tool's fetch half, and the free search its search half falls
+//! back to. [`tool::WebTool`] picks the half from the call's arguments.
 //!
 //! HTML → Markdown follows v2's conversion: main-content extraction
 //! (the `trafilatura` crate, a port of go-trafilatura, standing in for Python
@@ -9,15 +10,14 @@
 //!
 //! Difference (inherent): the free search scrapes DuckDuckGo's HTML endpoint
 //! instead of the `ddgs` library, then falls back to Exa MCP exactly like v2.
-//! The `web_search` tool itself, with its keyed sources, is in
+//! The search half, with its keyed sources, is in
 //! [`crate::web_search`].
 //!
 //! v3 addition: known anti-bot interstitials become a typed "browser
 //! verification" error instead of junk content.
 
 use crate::args::Args;
-use crate::{Tool, ToolContext, ToolError, ToolOutput, ToolResult};
-use async_trait::async_trait;
+use crate::{ToolError, ToolOutput, ToolResult};
 use htmd::element_handler::{HandlerResult, Handlers};
 use htmd::Element;
 use markup5ever_rcdom::{Node, NodeData};
@@ -109,7 +109,9 @@ fn bot_wall(status: u16, headers: &reqwest::header::HeaderMap, body: &[u8]) -> O
 }
 
 mod dns;
+pub mod tool;
 use dns::is_global;
+pub use tool::WebTool;
 
 async fn validate_destination(url: &reqwest::Url) -> Result<(), FetchError> {
     let scheme = url.scheme().to_lowercase();
@@ -139,7 +141,7 @@ async fn validate_destination(url: &reqwest::Url) -> Result<(), FetchError> {
 fn http_error(status: u16) -> FetchError {
     let reason = reqwest::StatusCode::from_u16(status).ok().and_then(|s| s.canonical_reason()).unwrap_or("HTTP error");
     match status {
-        404 | 410 => fe(&format!("{status} {reason}."), Some("The page may have moved or been removed. Use web_search to find the current URL.".into())),
+        404 | 410 => fe(&format!("{status} {reason}."), Some("The page may have moved or been removed. Search the web for the current URL.".into())),
         401 | 403 => fe(&format!("{status} {reason}."), Some("The server denied the request or requires authentication/browser access.".into())),
         429 => fe("429 Too Many Requests.", Some("The server is rate limiting requests. Retry later or use another source.".into())),
         _ => {
@@ -736,44 +738,37 @@ fn process_capped(content: &[u8], ct: Option<&str>, fmt: &str, html_cap: usize) 
     }
 }
 
-pub struct WebFetchTool;
-
-#[async_trait]
-impl Tool for WebFetchTool {
-    fn name(&self) -> &str {
-        "web_fetch"
-    }
-    async fn run(&self, _ctx: &ToolContext, args: Value) -> ToolResult {
-        let mut a = Args::new("web_fetch", &args);
-        let mut url = a.req_str(&["url", "uri", "link"]);
-        let fmt = a.literal(&["format"], &["markdown", "html", "text", "raw"], "markdown");
-        let timeout = a.opt_int(&["timeout"], Some(1), Some(120));
-        if !url.is_empty() {
-            if !url.contains("://") {
-                url = format!("https://{url}");
-            }
-            match reqwest::Url::parse(&url) {
-                Ok(u) if (u.scheme() == "http" || u.scheme() == "https") && u.host_str().is_some() => {}
-                _ => a.err("url", "Value error, url must be an http(s) URL with a host"),
-            }
+/// A `web` call with a `url`: fetch one page (`tool::WebTool` picks this).
+pub(crate) async fn run_fetch(args: &Value) -> ToolResult {
+    let mut a = Args::new(tool::WEB_TOOL, args);
+    let mut url = a.req_str(&["url", "uri", "link"]);
+    let fmt = a.literal(&["format"], &["markdown", "html", "text", "raw"], "markdown");
+    let timeout = a.opt_int(&["timeout"], Some(1), Some(120));
+    if !url.is_empty() {
+        if !url.contains("://") {
+            url = format!("https://{url}");
         }
-        a.finish()?;
-        let timeout_s = timeout.map(|t| t as f64).unwrap_or(DEFAULT_TIMEOUT).min(MAX_TIMEOUT);
-        let parsed = reqwest::Url::parse(&url).map_err(ToolError::exec)?;
-        let res = match fetch(parsed, &fmt, timeout_s).await {
-            Err(e) => render(e),
-            Ok(f) if f.status == 204 => "Fetch succeeded but the server returned no content.".into(),
-            Ok(f) if f.content.is_empty() => "Fetch succeeded but the response body was empty.".into(),
-            // Extraction is CPU-bound (tens of ms on large pages); v2 runs it
-            // under `to_thread` too.
-            Ok(f) => match tokio::task::spawn_blocking(move || process(&f.content, f.content_type.as_deref(), &fmt)).await.map_err(ToolError::exec)? {
-                Err(e) => render(e),
-                Ok(c) if c.trim().is_empty() => "Fetch succeeded, but no readable page content could be extracted. The page may require JavaScript rendering.".into(),
-                Ok(c) => c,
-            },
-        };
-        Ok(ToolOutput::Text(res))
+        match reqwest::Url::parse(&url) {
+            Ok(u) if (u.scheme() == "http" || u.scheme() == "https") && u.host_str().is_some() => {}
+            _ => a.err("url", "Value error, url must be an http(s) URL with a host"),
+        }
     }
+    a.finish()?;
+    let timeout_s = timeout.map(|t| t as f64).unwrap_or(DEFAULT_TIMEOUT).min(MAX_TIMEOUT);
+    let parsed = reqwest::Url::parse(&url).map_err(ToolError::exec)?;
+    let res = match fetch(parsed, &fmt, timeout_s).await {
+        Err(e) => render(e),
+        Ok(f) if f.status == 204 => "Fetch succeeded but the server returned no content.".into(),
+        Ok(f) if f.content.is_empty() => "Fetch succeeded but the response body was empty.".into(),
+        // Extraction is CPU-bound (tens of ms on large pages); v2 runs it
+        // under `to_thread` too.
+        Ok(f) => match tokio::task::spawn_blocking(move || process(&f.content, f.content_type.as_deref(), &fmt)).await.map_err(ToolError::exec)? {
+            Err(e) => render(e),
+            Ok(c) if c.trim().is_empty() => "Fetch succeeded, but no readable page content could be extracted. The page may require JavaScript rendering.".into(),
+            Ok(c) => c,
+        },
+    };
+    Ok(ToolOutput::Text(res))
 }
 
 /// The page a DuckDuckGo result link redirects to (its `uddg` parameter,

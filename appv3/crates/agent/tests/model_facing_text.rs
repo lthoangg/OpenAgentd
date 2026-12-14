@@ -196,7 +196,7 @@ async fn every_tool_schema_reaches_every_provider_intact() {
 /// where they open, that the user is asked once per site, and never to type
 /// the user's passwords. Without it a model does not know it may open one.
 /// Raised by 90 when `browser` was regrouped (open, read, act, chain) and
-/// told the model when to use it and when `web_fetch` is enough, so it does
+/// told the model when to use it and when fetching a page was enough, so it does
 /// not open a public site, and ask the user, only to read a page's text.
 /// Raised by 441 for `shell`'s `wait` argument and the line that a
 /// background command saves its output and reports its exit: without it a

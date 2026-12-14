@@ -1,4 +1,4 @@
-//! Name resolution for `web_fetch` that only returns public addresses.
+//! Name resolution for the `web` tool's fetch that only returns public addresses.
 //!
 //! `validate_destination` checks the name before a request, but the HTTP
 //! client would then resolve it again and a hostile DNS server can answer

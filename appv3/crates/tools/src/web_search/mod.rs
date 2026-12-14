@@ -1,4 +1,4 @@
-//! The `web_search` tool. Where results come from is an ordered list of
+//! The `web` tool's search half. Where results come from is an ordered list of
 //! sources (Settings → Web search, `web_search.order` in `settings.yaml`),
 //! tried top to bottom:
 //!
@@ -21,7 +21,7 @@ mod tests;
 
 use crate::args::Args;
 use crate::web::{free_search, model_json};
-use crate::{Tool, ToolContext, ToolOutput, ToolResult};
+use crate::{ToolOutput, ToolResult};
 use appv3_core::runtime_settings::{self as rs, WebSearchSettings};
 use async_trait::async_trait;
 use serde_json::Value;
@@ -339,26 +339,20 @@ fn with_notes(notes: &[String], id: &str, label: &str, text: String) -> String {
     format!("Note: {}; used {used} instead.\n{text}", notes.join("; "))
 }
 
-/// One `web_search` call under `cfg`.
+/// One search under `cfg`.
 pub async fn search(cfg: &WebSearchSettings, q: &Query) -> String {
     route(&LiveSources { settings: cfg }, Cooldowns::global(), &cfg.effective_order(), q).await
 }
 
-pub struct WebSearchTool;
-
-#[async_trait]
-impl Tool for WebSearchTool {
-    fn name(&self) -> &str {
-        "web_search"
-    }
-    async fn run(&self, _ctx: &ToolContext, args: Value) -> ToolResult {
-        let mut a = Args::new("web_search", &args);
-        let text = a.req_str(&["query", "q", "search_query"]);
-        let max = a.opt_int(&["max_results"], Some(1), Some(20)).unwrap_or(5) as usize;
-        let page = a.opt_int(&["page"], Some(1), None).unwrap_or(1);
-        let safesearch = a.literal(&["safesearch"], &["on", "moderate", "off"], "moderate");
-        a.finish()?;
-        let cfg = tokio::task::spawn_blocking(rs::web_search_settings).await.unwrap_or_default();
-        Ok(ToolOutput::Text(search(&cfg, &Query { text, max, page, safesearch }).await))
-    }
+/// A `web` call with a `query`: search under the user's sources
+/// (`crate::web::WebTool` picks this).
+pub(crate) async fn run_search(args: &Value) -> ToolResult {
+    let mut a = Args::new(crate::web::tool::WEB_TOOL, args);
+    let text = a.req_str(&["query", "q", "search_query"]);
+    let max = a.opt_int(&["max_results"], Some(1), Some(20)).unwrap_or(5) as usize;
+    let page = a.opt_int(&["page"], Some(1), None).unwrap_or(1);
+    let safesearch = a.literal(&["safesearch"], &["on", "moderate", "off"], "moderate");
+    a.finish()?;
+    let cfg = tokio::task::spawn_blocking(rs::web_search_settings).await.unwrap_or_default();
+    Ok(ToolOutput::Text(search(&cfg, &Query { text, max, page, safesearch }).await))
 }

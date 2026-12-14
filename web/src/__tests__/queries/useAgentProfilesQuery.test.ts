@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
-import { defaultProfile, effectiveProfiles, headerProfileName } from '@/lib/agent-profiles'
+import { defaultProfile, effectiveProfiles, headerProfileName } from '@/queries/useAgentProfilesQuery'
 import { profile } from '@/__tests__/helpers/agent-profiles/profiles'
 
 describe('effectiveProfiles', () => {

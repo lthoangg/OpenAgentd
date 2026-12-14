@@ -28,7 +28,7 @@ import type { CodingWorkspaceTreeChat, CodingWorkspaceTreeRepository } from '@/a
 import { queryKeys } from '@/queries/keys'
 import { useAgentProfilesQuery } from '@/queries/useAgentProfilesQuery'
 import { useAgentStore } from '@/stores/useAgentStore'
-import { defaultProfile, effectiveProfiles } from '@/lib/agent-profiles'
+import { defaultProfile, effectiveProfiles } from '@/queries/useAgentProfilesQuery'
 import { useComputerName } from '@/hooks/use-computer-name'
 import { useReducedMotion } from '@/hooks/useReducedMotion'
 import { LoadError } from '@/components/ui/load-error'

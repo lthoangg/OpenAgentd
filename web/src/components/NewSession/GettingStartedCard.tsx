@@ -7,9 +7,11 @@
  *
  * On a touch screen there are no keys to name, so the tips say where to
  * find the same things instead (the + menu). One row, "Tell it about you",
- * has a Start button that opens the ``/onboard`` form (`components/onboard`).
+ * has a Start button that opens the ``/onboard`` form (`components/onboard`);
+ * once the form was sent (this app run) it says Saved instead.
  */
 import { useMemo, useState } from 'react'
+import { Check } from 'lucide-react'
 
 import type { PermissionPreset } from '@/api/client'
 import { useAgentSettingsQuery, useRegistryQuery, useUpdateAgentSettingsMutation } from '@/queries'
@@ -87,6 +89,7 @@ export function GettingStartedCard() {
   const update = useUpdateAgentSettingsMutation()
   const permissions = usePermissionSettingsQuery()
   const push = useToastStore((s) => s.push)
+  const onboardSent = useOnboardStore((s) => s.sent)
   const phone = useIsPhone()
   const [modelsOpen, setModelsOpen] = useState(false)
   const options = useMemo(() => (registry.data?.models ?? []).filter((m) => !m.output_image && !m.output_video), [registry.data?.models])
@@ -121,7 +124,13 @@ export function GettingStartedCard() {
               <span className="block text-xs font-semibold text-(--color-text)">{tip.title}</span>
               <span className="block text-xs text-(--color-text-muted)">{tip.detail}</span>
             </span>
-            {tip.onboard && (
+            {tip.onboard && onboardSent && (
+              <span role="status" className="inline-flex shrink-0 items-center gap-1 px-1 text-xs text-(--color-text-muted)">
+                <Check size={14} aria-hidden="true" />
+                Saved
+              </span>
+            )}
+            {tip.onboard && !onboardSent && (
               <Button
                 type="button"
                 size="xs"

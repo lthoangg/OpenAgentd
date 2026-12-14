@@ -45,7 +45,7 @@ beforeEach(() => {
   phone = false
   settings = { model: 'openai:gpt-5', thinking_level: null, agent_model: null, explore_model: null }
   useGettingStartedStore.setState({ offered: true })
-  useOnboardStore.setState({ open: false })
+  useOnboardStore.setState({ open: false, sent: false })
 })
 afterEach(() => {
   cleanup()
@@ -103,6 +103,23 @@ describe('GettingStartedCard', () => {
     expect(screen.queryByText('Commands and skills')).toBeNull()
     fireEvent.click(within(row).getByRole('button', { name: 'Start' }))
     expect(useOnboardStore.getState().open).toBe(true)
+  })
+
+  it('says Saved in place of Start once the form was sent, on a wide screen and a phone', () => {
+    useOnboardStore.setState({ sent: true })
+    const { unmount } = render(<GettingStartedCard />)
+    const row = screen.getByText('Tell it about you').closest('li')!
+    expect(within(row).queryByRole('button', { name: 'Start' })).toBeNull()
+    const saved = within(row).getByRole('status')
+    expect(saved.textContent).toBe('Saved')
+    expect(saved.className).toContain('text-(--color-text-muted)')
+    expect(saved.querySelector('svg')).toBeTruthy()
+    expect(screen.queryAllByRole('button', { name: 'Start' })).toHaveLength(0)
+    unmount()
+
+    phone = true
+    render(<GettingStartedCard />)
+    expect(within(screen.getByText('Tell it about you').closest('li')!).getByRole('status').textContent).toBe('Saved')
   })
 
   it('offers text models for the agents it starts, empty meaning the model above, and saves a pick', () => {

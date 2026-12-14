@@ -26,7 +26,6 @@ export default async function defaultModel({ page, expect, step, open, phone, ap
     await openSection("Model providers")
     await expect(dialog.getByRole("heading", { name: "Default model" })).toHaveCount(0)
     await expect(dialog.getByRole("radiogroup", { name: "Thinking level", exact: true })).toHaveCount(0)
-    await expect(dialog.getByRole("button", { name: "Agents", exact: true })).toHaveCount(0)
   })
 
   await step("an edit of the file is the new default", async () => {

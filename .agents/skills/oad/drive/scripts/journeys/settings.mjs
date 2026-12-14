@@ -6,7 +6,7 @@
 import { mkdirSync } from "node:fs"
 
 const SHOTS = process.env.STAGE_SHOTS
-const PAGES = ["Appearance", "Session view", "Model providers", "Tools", "Web search", "Memory", "Sessions", "Workspaces", "Local servers", "Skills", "Connectors", "About"]
+const PAGES = ["Appearance", "Session view", "Model providers", "Agents", "Tools", "Web search", "Memory", "Sessions", "Workspaces", "Local servers", "Skills", "Connectors", "About"]
 const HEADINGS = ["General", "Agent", "Remote control", "Extensions"]
 
 export default async function settings({ page, expect, step, open, phone, api }) {

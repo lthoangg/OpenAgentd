@@ -17,6 +17,7 @@
 //! - [`letter`]: sealed mailbox letters.
 //! - [`noise`]: the Noise IK handshake and transport of relay sessions.
 //! - [`account_state`]: what the cloud's account errors mean for a device.
+//! - [`tokens`]: relay and model tokens, kept in memory.
 //! - [`relay`]: relay sockets, the send rule, and tunnels.
 //! - [`link`]: one self-healing link per computer, on top of [`relay`].
 //! - `bridge` (feature `bridge`): a loopback HTTP origin in front of a link.
@@ -46,6 +47,7 @@ pub mod recovery;
 pub mod relay;
 pub mod roster;
 pub mod store;
+pub mod tokens;
 
 /// Every way a protocol operation fails. Messages never carry key material.
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]

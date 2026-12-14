@@ -86,6 +86,14 @@ pub struct Inner {
     pub pending_cap: Option<usize>,
     /// Relay tokens issued so far.
     pub relay_tokens_issued: usize,
+    /// Model tokens issued so far, in order.
+    pub model_tokens: Vec<String>,
+    /// The life of the model tokens issued, in seconds (`None`: 900).
+    pub model_token_life: Option<u64>,
+    /// The cloud issues no model tokens (`403 free_model_off`).
+    pub free_model_off: bool,
+    /// Every header value of every signed request, in order.
+    pub signed_headers: Vec<String>,
     /// The body of each relay token request, in order.
     pub relay_token_bodies: Vec<Value>,
     /// The server's own time for a relay token (the real one writes to the
@@ -149,6 +157,7 @@ impl Fake {
             .route("/v1/devices/{id}/name", axum::routing::put(device_name))
             .route("/v1/relay/token", post(relay_token))
             .route("/v1/relay/usage", get(relay_usage))
+            .route("/v1/model/token", post(model_token))
             .route("/v1/mailbox/{to}", post(mailbox_send))
             .route("/v1/mailbox", get(mailbox_get))
             .route("/v1/push/register", post(push_register))
@@ -513,6 +522,7 @@ fn next_nonce(s: &mut Inner, account: &str, device: &str) -> HeaderMap {
 /// The signature and nonce checks alone: (account, device, auth_pub b64).
 fn signature(s: &mut Inner, method: &Method, uri: &Uri, headers: &HeaderMap, body: &[u8]) -> Result<(String, String, String), Response> {
     s.signed_requests += 1;
+    s.signed_headers.extend(headers.values().map(|v| String::from_utf8_lossy(v.as_bytes()).into_owned()));
     let h = |n: &str| headers.get(n).and_then(|v| v.to_str().ok()).map(str::to_string).ok_or_else(|| err(401, "unauthorized"));
     let (account, device, auth, nonce, sig) = (h("x-agentd-account")?, h("x-agentd-device")?, h("x-agentd-auth-pub")?, h("x-agentd-nonce")?, h("x-agentd-signature")?);
     let auth_pub: [u8; 32] = from_b64_array(&auth).map_err(|_| err(401, "unauthorized"))?;
@@ -813,6 +823,20 @@ async fn relay_token(State(f): State<Fake>, method: Method, uri: Uri, headers: H
     s.relay_tokens_issued += 1;
     s.relay_token_bodies.push(serde_json::from_slice(&body).unwrap_or(Value::Null));
     (h, Json(json!({ "token": token, "expires_in": 900, "roster_version": v }))).into_response()
+}
+
+async fn model_token(State(f): State<Fake>, method: Method, uri: Uri, headers: HeaderMap, body: axum::body::Bytes) -> Response {
+    let mut s = f.0.lock().unwrap();
+    let (_, _, _, h) = signed_or_return!(s, method, uri, headers, &body, false);
+    if serde_json::from_slice::<Value>(&body).ok() != Some(json!({})) {
+        return err(400, "invalid_request");
+    }
+    if s.free_model_off {
+        return (StatusCode::FORBIDDEN, h, Json(json!({ "error": "free_model_off" }))).into_response();
+    }
+    let token = format!("oadm1.{}.{}", rand_id(24), rand_id(24));
+    s.model_tokens.push(token.clone());
+    (h, Json(json!({ "token": token, "expires_in": s.model_token_life.unwrap_or(900) }))).into_response()
 }
 
 async fn mailbox_send(State(f): State<Fake>, method: Method, uri: Uri, headers: HeaderMap, Path(to): Path<String>, body: axum::body::Bytes) -> Response {

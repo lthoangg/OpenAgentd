@@ -1,14 +1,15 @@
 //! The cloud's device API: device code sign-in, enrollment, signed
-//! requests, the roster, relay tokens and the mailbox.
+//! requests, the roster and the mailbox. Relay and model tokens are in
+//! [`crate::tokens`].
 //!
-//! Credentials (enrollment sessions, relay tokens, nonces) are held in
+//! Credentials (enrollment sessions, tokens, nonces) are held in
 //! [`Secret`], which never prints, and are never written anywhere.
 
 use std::collections::HashMap;
 use std::fmt;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant, SystemTime};
+use std::sync::Arc;
+use std::time::Duration;
 
 use reqwest::{Method, StatusCode};
 use serde::de::DeserializeOwned;
@@ -23,6 +24,7 @@ use crate::endpoints::{valid_user_code, Endpoints};
 use crate::keys::{DeviceKeys, Roles};
 use crate::lines;
 use crate::nonce::NonceSlot;
+use crate::tokens::{ModelToken, RelayToken, TokenCache};
 
 /// A credential string. `Debug` and `Display` never show it.
 #[derive(Clone, PartialEq, Eq)]
@@ -62,7 +64,7 @@ impl ApiError {
         ApiError { status: 0, code: "network".into(), body: None, retry_after: None }
     }
 
-    fn bad_response() -> Self {
+    pub(crate) fn bad_response() -> Self {
         ApiError { status: 0, code: "bad_response".into(), body: None, retry_after: None }
     }
 
@@ -291,47 +293,6 @@ pub async fn read_body(mut resp: reqwest::Response) -> ApiResult<Vec<u8>> {
     Ok(out)
 }
 
-/// A relay token and when to stop using it.
-#[derive(Debug, Clone)]
-pub struct RelayToken {
-    pub token: Secret,
-    pub expires_in: u64,
-    pub roster_version: u64,
-}
-
-/// A relay token is reused until this long before it expires.
-pub const RELAY_TOKEN_MARGIN: Duration = Duration::from_secs(60);
-
-/// The relay token in use, and when it stops being reused: by the wall
-/// clock and by the monotonic one (which stands still while a phone
-/// sleeps), whichever says so first.
-struct CachedToken {
-    token: RelayToken,
-    until_wall: SystemTime,
-    until: Instant,
-}
-
-impl CachedToken {
-    fn fresh(&self) -> bool {
-        Instant::now() < self.until && SystemTime::now() < self.until_wall
-    }
-}
-
-/// The relay token every socket of one client shares (memory only).
-#[derive(Default)]
-struct TokenCache {
-    token: Mutex<Option<CachedToken>>,
-    /// One fetch at a time: sockets that open together share it.
-    fetching: tokio::sync::Mutex<()>,
-}
-
-impl TokenCache {
-    fn get(&self) -> Option<RelayToken> {
-        let held = self.token.lock().expect("relay token lock");
-        held.as_ref().filter(|c| c.fresh()).map(|c| c.token.clone())
-    }
-}
-
 /// One host in `GET /v1/relay/usage`. Only what a device shows is read.
 #[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
 pub struct HostUsage {
@@ -400,7 +361,9 @@ pub struct Cloud {
     /// tunnels this client opened.
     text_keepalive_off: Arc<AtomicBool>,
     /// The relay token in use (never on disk, never printed).
-    relay_tokens: Arc<TokenCache>,
+    pub(crate) relay_tokens: Arc<TokenCache<RelayToken>>,
+    /// The model token in use (never on disk, never printed).
+    pub(crate) model_tokens: Arc<TokenCache<ModelToken>>,
 }
 
 impl fmt::Debug for Cloud {
@@ -425,6 +388,7 @@ impl Cloud {
             nonce: NonceSlot::default(),
             text_keepalive_off: Arc::new(AtomicBool::new(false)),
             relay_tokens: Arc::new(TokenCache::default()),
+            model_tokens: Arc::new(TokenCache::default()),
         }
     }
 
@@ -466,6 +430,7 @@ impl Cloud {
         c.app_version = self.app_version.clone();
         c.text_keepalive_off = self.text_keepalive_off.clone();
         c.relay_tokens = self.relay_tokens.clone();
+        c.model_tokens = self.model_tokens.clone();
         c
     }
 
@@ -806,58 +771,6 @@ impl Cloud {
     pub async fn leave(&self) -> ApiResult<()> {
         let _: Value = self.signed(Method::POST, "/v1/devices/self/leave", Some(json!({}))).await?;
         Ok(())
-    }
-
-    // ---- 5. Relay tokens ------------------------------------------------
-
-    /// The relay token for this client's sockets: the one in use until
-    /// [`RELAY_TOKEN_MARGIN`] before it expires, else a new one. Sockets
-    /// that open together share one fetch. A token is valid for 15 minutes
-    /// and may be used for many sockets; fetching one per socket spent the
-    /// device's token allowance on retries.
-    pub async fn relay_token(&self) -> ApiResult<RelayToken> {
-        if let Some(t) = self.relay_tokens.get() {
-            return Ok(t);
-        }
-        let _one = self.relay_tokens.fetching.lock().await;
-        if let Some(t) = self.relay_tokens.get() {
-            return Ok(t);
-        }
-        let token = self.fetch_relay_token().await?;
-        let life = Duration::from_secs(token.expires_in).saturating_sub(RELAY_TOKEN_MARGIN);
-        let cached = (!life.is_zero()).then(|| CachedToken { token: token.clone(), until_wall: SystemTime::now() + life, until: Instant::now() + life });
-        *self.relay_tokens.token.lock().expect("relay token lock") = cached;
-        Ok(token)
-    }
-
-    /// Drops the relay token in use, so the next socket fetches a new one:
-    /// after a roster change, and on sign-out.
-    pub fn forget_relay_token(&self) {
-        self.relay_tokens.token.lock().expect("relay token lock").take();
-    }
-
-    /// Drops `used` if it is still the token in use (the relay refused it).
-    pub fn forget_relay_token_if(&self, used: &Secret) {
-        let mut held = self.relay_tokens.token.lock().expect("relay token lock");
-        if held.as_ref().is_some_and(|c| &c.token.token == used) {
-            held.take();
-        }
-    }
-
-    /// A new relay token from the cloud, bypassing the one in use.
-    pub async fn fetch_relay_token(&self) -> ApiResult<RelayToken> {
-        #[derive(Deserialize)]
-        struct Raw {
-            token: String,
-            expires_in: u64,
-            roster_version: u64,
-        }
-        let body = match &self.app_version {
-            Some(v) => json!({ "app_version": v }),
-            None => json!({}),
-        };
-        let raw: Raw = self.signed(Method::POST, "/v1/relay/token", Some(body)).await?;
-        Ok(RelayToken { token: Secret::new(raw.token), expires_in: raw.expires_in, roster_version: raw.roster_version })
     }
 
     /// Today's relay use, and which hosts are online now.

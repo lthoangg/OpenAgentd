@@ -150,9 +150,26 @@ impl From<std::io::Error> for ToolError {
 
 pub type ToolResult = Result<ToolOutput, ToolError>;
 
+/// What a tool's calls do, which decides when they run beside the other
+/// calls of their step (the agent's dispatcher).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ToolEffect {
+    /// It only reads: it may run together with other reads.
+    Reads,
+    /// It writes workspace files: a step with such a call runs its calls in
+    /// the order written.
+    Edits,
+    /// Anything else, such as a command or an MCP or plugin tool. In a step
+    /// that runs in order, it runs alone.
+    Acts,
+}
+
 #[async_trait]
 pub trait Tool: Send + Sync {
     fn name(&self) -> &str;
+    fn effect(&self) -> ToolEffect {
+        ToolEffect::Acts
+    }
     /// OpenAI-style definition `{"type":"function","function":{...}}`.
     fn definition(&self) -> Value {
         contract_definition(self.name()).unwrap_or_else(

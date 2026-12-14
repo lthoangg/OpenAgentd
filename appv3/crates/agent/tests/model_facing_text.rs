@@ -261,7 +261,9 @@ async fn every_tool_schema_reaches_every_provider_intact() {
 /// the `<agents>` note: without it a model cannot name one.
 /// Raised by 167 for `app_guide`'s Dashboard line, so a model can point a
 /// user who asks what is running to it.
-const LEAD_ALWAYS_ON_CHARS: usize = 36_245;
+/// Raised by 141 for `patch` to say a step's edits and commands run in the
+/// order written, so a model puts several edits and their test in one step.
+const LEAD_ALWAYS_ON_CHARS: usize = 36_386;
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_coding_leads_always_on_text_stays_within_its_budget() {

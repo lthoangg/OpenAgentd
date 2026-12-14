@@ -462,6 +462,9 @@ impl Tool for SkillTool {
     fn name(&self) -> &str {
         "skill"
     }
+    fn effect(&self) -> appv3_tools::ToolEffect {
+        appv3_tools::ToolEffect::Reads
+    }
     async fn run(&self, ctx: &ToolContext, args: Value) -> ToolResult {
         let obj = args.as_object().cloned().unwrap_or_default();
         let raw = obj.get("skill_name").or_else(|| obj.get("name")).or_else(|| obj.get("skill"));

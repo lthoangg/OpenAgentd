@@ -306,6 +306,9 @@ impl Tool for ReadTool {
     fn name(&self) -> &str {
         "read"
     }
+    fn effect(&self) -> crate::ToolEffect {
+        crate::ToolEffect::Reads
+    }
     async fn run(&self, ctx: &ToolContext, args: Value) -> ToolResult {
         let mut a = Args::new("read", &args);
         let path = a.req_str(&["path", "file_path", "filename", "filepath"]);

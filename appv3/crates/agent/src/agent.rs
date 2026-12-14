@@ -702,13 +702,11 @@ impl Agent {
             }
             let mut results: Vec<Option<Result<ToolRunResult, Suspension>>> = (0..other_calls.len()).map(|_| None).collect();
             let progress: Vec<Arc<ToolProgress>> = other_calls.iter().map(|_| Arc::default()).collect();
-            {
-                let mut futs: FuturesUnordered<_> = other_calls
-                    .iter()
-                    .zip(&progress)
-                    .enumerate()
-                    .map(|(i, (tc, p))| {
-                        let fut = self.run_tool(&ctx, &meta, &hooks, &run_tools, base_ctx, tc, &sem, Some(p));
+            'groups: for group in dispatch::run_order(&run_tools, &other_calls) {
+                let mut futs: FuturesUnordered<_> = group
+                    .into_iter()
+                    .map(|i| {
+                        let fut = self.run_tool(&ctx, &meta, &hooks, &run_tools, base_ctx, &other_calls[i], &sem, Some(&progress[i]));
                         async move { (i, fut.await) }
                     })
                     .collect();
@@ -722,13 +720,14 @@ impl Agent {
                         None => Some(futs.next().await),
                     };
                     match next {
-                        None => break,
+                        None => break 'groups,
                         Some(None) => break,
                         Some(Some((i, r))) => results[i] = Some(r),
                     }
                 }
             }
-            // Leaving the block above dropped any call a stop interrupted.
+            // Leaving the loop above dropped any call a stop interrupted;
+            // calls of later groups never started.
             for ((tc, r), p) in other_calls.iter().zip(results).zip(&progress) {
                 match r {
                     None => {

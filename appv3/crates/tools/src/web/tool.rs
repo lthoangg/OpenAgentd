@@ -41,6 +41,9 @@ impl Tool for WebTool {
     fn name(&self) -> &str {
         WEB_TOOL
     }
+    fn effect(&self) -> crate::ToolEffect {
+        crate::ToolEffect::Reads
+    }
     async fn run(&self, _ctx: &ToolContext, args: Value) -> ToolResult {
         match half(&args)? {
             Half::Search => crate::web_search::run_search(&args).await,

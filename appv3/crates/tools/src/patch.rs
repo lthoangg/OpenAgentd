@@ -721,6 +721,9 @@ impl Tool for PatchTool {
     fn name(&self) -> &str {
         "patch"
     }
+    fn effect(&self) -> crate::ToolEffect {
+        crate::ToolEffect::Edits
+    }
     async fn run(&self, ctx: &ToolContext, args: Value) -> ToolResult {
         let mut a = Args::new("patch", &args);
         let text = match a.raw(&["patch_text", "patch", "text", "content", "diff"]) {

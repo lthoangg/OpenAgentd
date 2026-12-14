@@ -217,3 +217,186 @@ async fn an_aliased_call_runs_the_tool_it_means() {
     assert_eq!(results.len(), 1);
     assert!(results[0].starts_with("ran shell with"), "{results:?}");
 }
+
+/// The results of a step's calls, in the order the model wrote them.
+fn tool_results(messages: &[ChatMessage]) -> Vec<String> {
+    messages.iter().filter_map(|m| if let ChatMessage::Tool { content, .. } = m { content.clone() } else { None }).collect()
+}
+
+fn add_file(path: &str, text: &str) -> String {
+    json!({"patch_text": format!("*** Begin Patch\n*** Add File: {path}\n+{text}\n*** End Patch")}).to_string()
+}
+
+/// Runs one step of `calls`, then answers "done".
+async fn run_step(tools: Vec<appv3_tools::ToolRef>, calls: &[(&str, &str, &str)], root: &Path, stop: Option<Event>) -> RunOutcome {
+    use appv3_providers::mock::MockProvider;
+    let provider = Arc::new(MockProvider::new(vec![MockProvider::tool_calls(calls), MockProvider::text("done")]));
+    let agent = Agent::new(provider, "code", "You help.", tools, Some("mock:mock".into()));
+    agent.run(vec![ChatMessage::user("go")], run_opts(root, stop)).await.unwrap()
+}
+
+/// Two edits and the command that tests them, in one step: the command
+/// sees both edits.
+#[tokio::test]
+async fn a_command_after_two_patches_sees_both_edits() {
+    let root = tempfile::tempdir().unwrap();
+    let tools: Vec<appv3_tools::ToolRef> = vec![Arc::new(appv3_tools::patch::PatchTool), Arc::new(appv3_tools::shell::ShellTool)];
+    let (a, b) = (add_file("a.txt", "first edit"), add_file("b.txt", "second edit"));
+    let calls = [("c1", "patch", a.as_str()), ("c2", "patch", b.as_str()), ("c3", "shell", r#"{"command": "cat a.txt b.txt"}"#)];
+
+    let out = run_step(tools, &calls, root.path(), None).await;
+
+    let results = tool_results(&out.messages);
+    assert_eq!(results.len(), 3, "{results:?}");
+    assert!(results[2].contains("first edit") && results[2].contains("second edit"), "{results:?}");
+}
+
+/// A read after a patch in the same step reads the edited file.
+#[tokio::test]
+async fn a_read_after_a_patch_sees_the_edit() {
+    let root = tempfile::tempdir().unwrap();
+    std::fs::write(root.path().join("notes.txt"), "old line\n").unwrap();
+    let tools: Vec<appv3_tools::ToolRef> = vec![Arc::new(appv3_tools::read::ReadTool), Arc::new(appv3_tools::patch::PatchTool)];
+    let edit = json!({"patch_text": "*** Begin Patch\n*** Update File: notes.txt\n@@\n-old line\n+new line\n*** End Patch"}).to_string();
+    let read = r#"{"path": "notes.txt"}"#;
+    let calls = [("c1", "read", read), ("c2", "patch", edit.as_str()), ("c3", "read", read)];
+
+    let out = run_step(tools, &calls, root.path(), None).await;
+
+    let results = tool_results(&out.messages);
+    assert!(results[0].contains("old line"), "{results:?}");
+    assert!(results[2].contains("new line") && !results[2].contains("old line"), "{results:?}");
+}
+
+/// A patch that fails does not stop the calls after it, and every result
+/// comes back in the order written.
+#[tokio::test]
+async fn a_failed_patch_does_not_stop_the_command_after_it() {
+    let root = tempfile::tempdir().unwrap();
+    let tools: Vec<appv3_tools::ToolRef> = vec![Arc::new(appv3_tools::patch::PatchTool), Arc::new(appv3_tools::shell::ShellTool)];
+    let edit = json!({"patch_text": "*** Begin Patch\n*** Update File: missing.txt\n@@\n-a\n+b\n*** End Patch"}).to_string();
+    let calls = [("c1", "patch", edit.as_str()), ("c2", "shell", r#"{"command": "echo still ran"}"#)];
+
+    let out = run_step(tools, &calls, root.path(), None).await;
+
+    let results = tool_results(&out.messages);
+    assert_eq!(results.len(), 2, "{results:?}");
+    assert!(results[0].starts_with("Error"), "{results:?}");
+    assert!(results[1].contains("still ran"), "{results:?}");
+}
+
+/// When each call of a step started and ended, by the `id` in its arguments.
+type Timeline = Arc<Mutex<Vec<(String, &'static str)>>>;
+
+/// A stand-in tool under a real tool's name and effect: it logs when it
+/// starts and ends, and takes `hold` in between.
+struct Probe {
+    name: &'static str,
+    effect: appv3_tools::ToolEffect,
+    hold: Duration,
+    log: Timeline,
+}
+
+#[async_trait::async_trait]
+impl appv3_tools::Tool for Probe {
+    fn name(&self) -> &str {
+        self.name
+    }
+    fn effect(&self) -> appv3_tools::ToolEffect {
+        self.effect
+    }
+    async fn run(&self, _: &appv3_tools::ToolContext, args: Value) -> appv3_tools::ToolResult {
+        let id = args["id"].as_str().unwrap_or_default().to_string();
+        self.log.lock().unwrap().push((id.clone(), "start"));
+        tokio::time::sleep(self.hold).await;
+        self.log.lock().unwrap().push((id.clone(), "end"));
+        Ok(appv3_tools::ToolOutput::text(format!("{id} done")))
+    }
+}
+
+fn probes(log: &Timeline) -> Vec<appv3_tools::ToolRef> {
+    use appv3_tools::ToolEffect::*;
+    [("read", Reads), ("patch", Edits), ("shell", Acts)]
+        .into_iter()
+        .map(|(name, effect)| Arc::new(Probe { name, effect, hold: Duration::from_millis(50), log: log.clone() }) as appv3_tools::ToolRef)
+        .collect()
+}
+
+/// Where `id`'s `event` sits in the timeline.
+fn at(log: &Timeline, id: &str, event: &str) -> usize {
+    log.lock().unwrap().iter().position(|(i, e)| i == id && *e == event).unwrap_or_else(|| panic!("{id} never logged {event}"))
+}
+
+/// Reads, edits and commands in one step, by id.
+fn step(calls: &[(&'static str, &'static str)]) -> Vec<(String, &'static str, String)> {
+    calls.iter().map(|(id, name)| (format!("c_{id}"), *name, json!({"id": id}).to_string())).collect()
+}
+
+async fn run_probes(calls: &[(&'static str, &'static str)]) -> Timeline {
+    let log = Timeline::default();
+    let root = tempfile::tempdir().unwrap();
+    let owned = step(calls);
+    let calls: Vec<(&str, &str, &str)> = owned.iter().map(|(c, n, a)| (c.as_str(), *n, a.as_str())).collect();
+    run_step(probes(&log), &calls, root.path(), None).await;
+    log
+}
+
+/// A step without an edit runs every call at once, reads and commands alike.
+#[tokio::test(start_paused = true)]
+async fn a_step_without_edits_runs_its_calls_together() {
+    let log = run_probes(&[("r1", "read"), ("r2", "read"), ("r3", "read")]).await;
+    assert!(at(&log, "r3", "start") < at(&log, "r1", "end"), "{log:?}");
+
+    let log = run_probes(&[("s1", "shell"), ("r1", "read"), ("s2", "shell")]).await;
+    assert!(at(&log, "s2", "start") < at(&log, "s1", "end"), "{log:?}");
+}
+
+/// A step with an edit runs in the order written: adjacent reads together,
+/// each edit or command alone, after everything before it.
+#[tokio::test(start_paused = true)]
+async fn a_step_with_an_edit_runs_its_calls_in_order() {
+    let log = run_probes(&[("r1", "read"), ("r2", "read"), ("p1", "patch"), ("p2", "patch"), ("s1", "shell"), ("r3", "read"), ("r4", "read")]).await;
+
+    assert!(at(&log, "r2", "start") < at(&log, "r1", "end"), "adjacent reads run together: {log:?}");
+    let after = |first: &[&str], next: &str| first.iter().all(|f| at(&log, f, "end") < at(&log, next, "start"));
+    assert!(after(&["r1", "r2"], "p1"), "{log:?}");
+    assert!(after(&["p1"], "p2"), "{log:?}");
+    assert!(after(&["p2"], "s1"), "{log:?}");
+    assert!(after(&["s1"], "r3") && after(&["s1"], "r4"), "{log:?}");
+    assert!(at(&log, "r4", "start") < at(&log, "r3", "end"), "{log:?}");
+}
+
+/// Stands in for `shell`: the user presses Stop while it runs.
+struct StoppedWhileRunning(Event);
+
+#[async_trait::async_trait]
+impl appv3_tools::Tool for StoppedWhileRunning {
+    fn name(&self) -> &str {
+        "shell"
+    }
+    async fn run(&self, _: &appv3_tools::ToolContext, _: Value) -> appv3_tools::ToolResult {
+        self.0.set();
+        futures::future::pending().await
+    }
+}
+
+/// Stop during the second of three ordered calls: the first keeps its
+/// result, and the third never starts and is recorded as cancelled.
+#[tokio::test(start_paused = true)]
+async fn stop_during_an_ordered_call_cancels_the_calls_after_it() {
+    let log = Timeline::default();
+    let stop = Event::new();
+    let root = tempfile::tempdir().unwrap();
+    let patch = Arc::new(Probe { name: "patch", effect: appv3_tools::ToolEffect::Edits, hold: Duration::from_millis(50), log: log.clone() });
+    let tools: Vec<appv3_tools::ToolRef> = vec![patch, Arc::new(StoppedWhileRunning(stop.clone()))];
+    let calls = [("c1", "patch", r#"{"id": "p1"}"#), ("c2", "shell", "{}"), ("c3", "patch", r#"{"id": "p2"}"#)];
+
+    let out = run_step(tools, &calls, root.path(), Some(stop)).await;
+
+    let results = tool_results(&out.messages);
+    assert_eq!(results.len(), 3, "{results:?}");
+    assert_eq!(results[0], "p1 done");
+    assert!(results[1].starts_with("Cancelled by user after"), "{results:?}");
+    assert_eq!(results[2], "Cancelled by user.");
+    assert!(!log.lock().unwrap().iter().any(|(id, _)| id == "p2"), "{log:?}");
+}

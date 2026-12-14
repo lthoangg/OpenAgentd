@@ -176,7 +176,7 @@
       "type": "function",
       "function": {
         "name": "patch",
-        "description": "The only tool that creates, edits, deletes, or moves files. One envelope may change several files, and nothing is written unless every section applies cleanly. Add and move destinations must not already exist unless they were deleted earlier in the same envelope. To replace a file wholesale, delete and re-add it in the same envelope. Directories cannot be deleted — use shell for that. Put related edits in one call, and run a generator or codemod with shell only for generated files or one mechanical change across many files.",
+        "description": "The only tool that creates, edits, deletes, or moves files. One envelope may change several files, and nothing is written unless every section applies cleanly. Add and move destinations must not already exist unless they were deleted earlier in the same envelope. To replace a file wholesale, delete and re-add it in the same envelope. Directories cannot be deleted — use shell for that. Put related edits in one call, and run a generator or codemod with shell only for generated files or one mechanical change across many files. Several patch calls and then the command that tests them may go in one step: calls that edit files or run commands run in the order written.",
         "parameters": {
           "type": "object",
           "properties": {

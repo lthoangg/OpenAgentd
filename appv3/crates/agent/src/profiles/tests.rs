@@ -287,3 +287,34 @@ fn a_session_copy_limits_tools_by_allow_and_deny_lists() {
     let listed = ProfileCopy { tools: Some(vec!["read".into(), "shell".into()]), disallowed_tools: vec!["shell".into()], ..all };
     assert!(listed.allows_tool("read") && !listed.allows_tool("shell") && !listed.allows_tool("patch"));
 }
+
+#[test]
+fn the_default_profile_file_is_written_once_and_a_deleted_one_stays_deleted() {
+    let d = tempfile::tempdir().unwrap();
+    let (agents, settings) = (d.path().join("agents"), d.path().join("settings.yaml"));
+    std::fs::write(&settings, "goals:\n  max_turns: 20\n").unwrap();
+
+    assert!(ensure_default_file(&agents, &settings).unwrap());
+    let file = agents.join("openagentd.md");
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), DEFAULT_PROFILE);
+    let loaded = load_from(None, &agents, &[]);
+    let p = loaded.find(DEFAULT_NAME).expect("the shipped file is a profile");
+    assert!(p.is_default && p.warnings.is_empty() && p.instructions.contains("nearest one wins"), "{p:?}");
+    assert_eq!(appv3_core::runtime_settings::load_runtime_settings_from(&settings).unwrap().goals.max_turns(), 20, "the rest of settings.yaml is kept");
+
+    std::fs::remove_file(&file).unwrap();
+    assert!(!ensure_default_file(&agents, &settings).unwrap());
+    assert!(!file.exists(), "a deleted file is not brought back");
+}
+
+#[test]
+fn an_existing_default_profile_is_kept() {
+    let d = tempfile::tempdir().unwrap();
+    let (agents, settings) = (d.path().join("agents"), d.path().join("settings.yaml"));
+    write(&agents, "openagentd.md", &profile("openagentd", "Mine."));
+
+    assert!(!ensure_default_file(&agents, &settings).unwrap());
+
+    assert!(std::fs::read_to_string(agents.join("openagentd.md")).unwrap().contains("Mine."));
+    assert!(appv3_core::runtime_settings::load_runtime_settings_from(&settings).unwrap().default_agent_profile_created);
+}

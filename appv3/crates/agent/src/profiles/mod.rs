@@ -20,11 +20,13 @@
 //! Writing goes through [`store`]: only the canonical header keys are
 //! written, and project paths stay inside the validated workspace.
 
+mod default;
 mod parse;
 mod store;
 #[cfg(test)]
 mod tests;
 
+pub use default::{ensure_default_file, DEFAULT_PROFILE};
 pub use store::{delete, save, ProfileInput, Scope};
 
 use serde::{Deserialize, Serialize};

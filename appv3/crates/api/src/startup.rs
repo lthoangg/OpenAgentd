@@ -18,15 +18,18 @@ pub fn ensure_workspace_initialized() -> anyhow::Result<()> {
         std::fs::write(&pref, appv3_memory::PREFERENCES_TEMPLATE)?;
     }
     appv3_core::runtime_settings::ensure_runtime_settings(&s.runtime_settings_path(), appv3_core::runtime_settings::PROVIDER_MODEL_PLACEHOLDER)?;
-    // The agent's prompt is built in; an older install's `agents/code.md`
-    // gives its model and thinking level to `settings.yaml` once.
+    // An older install's `agents/code.md` gives its model and thinking level
+    // to `settings.yaml` once; the folder's other files are agent profiles.
     match loader::migrate_legacy_agent_file(&s.agents_dir, &s.runtime_settings_path()) {
         Ok(true) => tracing::info!("workspace_agent_settings_migrated from={}", s.agents_dir.display()),
         Ok(false) => {}
         Err(e) => tracing::warn!("workspace_agent_settings_migration_failed error={}", e),
     }
-    if appv3_core::settings::env_var("OPENAGENTD_AGENTS_DIR").is_some() {
-        tracing::warn!("agents_dir_setting_ignored: OPENAGENTD_AGENTS_DIR is only read to move an old code.md; the agent's model lives in settings.yaml");
+    // The default agent's profile, once: deleting it later is respected.
+    match appv3_agent::profiles::ensure_default_file(&s.agents_dir, &s.runtime_settings_path()) {
+        Ok(true) => tracing::info!("default_agent_profile_created path={}", s.agents_dir.join("openagentd.md").display()),
+        Ok(false) => {}
+        Err(e) => tracing::warn!("default_agent_profile_failed error={}", e),
     }
     Ok(())
 }

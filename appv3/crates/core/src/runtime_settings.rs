@@ -240,6 +240,10 @@ pub struct RuntimeSettings {
     pub permissions: permissions::PermissionSettings,
     #[serde(skip_serializing_if = "TelemetrySettings::is_default")]
     pub telemetry: TelemetrySettings,
+    /// The default agent's profile file (`openagentd.md`) was created once,
+    /// so deleting it is respected. Written only when set.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub default_agent_profile_created: bool,
     /// `false` turns off the daily anonymous usage count (Settings →
     /// About, `appv3_api::usage_count`). Written only when off.
     #[serde(skip_serializing_if = "Option::is_none")]

@@ -59,11 +59,12 @@ function OnboardFields({ workspace, phone, onClose }: { workspace: string; phone
     event.preventDefault()
     if (!canSend || !workspace || message === null) return
     onClose()
-    useOnboardStore.getState().markSent()
     const startsSession = !useAgentStore.getState().sessionId
     void sendFromComposer(workspace, message).then(async (accepted) => {
+      if (!accepted) return
+      useOnboardStore.getState().markSent()
       const id = useAgentStore.getState().sessionId
-      if (!accepted || !startsSession || !id) return
+      if (!startsSession || !id) return
       // The title is a nicety: a failure leaves the placeholder one.
       await updateSessionTitle(id, SESSION_TITLE).then((updated) => applySessionRename(queryClient, updated), () => {})
     })

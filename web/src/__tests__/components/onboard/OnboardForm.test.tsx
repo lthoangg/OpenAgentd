@@ -68,7 +68,7 @@ describe('OnboardForm', () => {
     expect(send().disabled).toBe(false)
   })
 
-  it('sends /onboard with every answer, closes, and sends nothing before that', () => {
+  it('sends /onboard with every answer, closes, and sends nothing before that', async () => {
     render(<OnboardForm workspace="/tmp/project" />)
     type('What should I call you?', 'Alex')
     type('What do you work on?', 'Backend engineer, mostly Rust')
@@ -89,7 +89,7 @@ describe('OnboardForm', () => {
     expect(files).toBeUndefined()
     expect(options.workspace).toBe('/tmp/project')
     expect(useOnboardStore.getState().open).toBe(false)
-    expect(useOnboardStore.getState().sent).toBe(true)
+    await waitFor(() => expect(useOnboardStore.getState().sent).toBe(true))
   })
 
   it('titles the session it starts "About you"', async () => {
@@ -110,7 +110,7 @@ describe('OnboardForm', () => {
     expect(updateSessionTitle).not.toHaveBeenCalled()
   })
 
-  it('leaves the title alone when the send fails', async () => {
+  it('leaves the title and `sent` alone when the server refuses the send', async () => {
     agentState.accepts = false
     render(<OnboardForm workspace="/tmp/project" />)
     type('What should I call you?', 'Alex')
@@ -118,6 +118,7 @@ describe('OnboardForm', () => {
     await waitFor(() => expect(sendMessage).toHaveBeenCalledTimes(1))
     await act(async () => { await Promise.resolve() })
     expect(updateSessionTitle).not.toHaveBeenCalled()
+    expect(useOnboardStore.getState().sent).toBe(false)
   })
 
   it('leaves out the lines nobody answered', () => {

@@ -7,6 +7,10 @@
  * changes it). Nothing is saved until the first message. No starter
  * prompts: the composer, four lines tall, is the call to action.
  *
+ * A second chip, "Agent: openagentd", sits beside it when more than one agent
+ * profile can be started (``AgentPicker``); the pick goes with the first
+ * message.
+ *
  * ``setup``: until a message could run (no model, or its provider is not
  * connected), the model setup card sits above the composer.
  *
@@ -15,17 +19,21 @@
  * glides to the bottom; ``composerPlaceholderHeight`` holds the composer's
  * place so the copy does not reflow as it fades.
  */
-import type { ReactNode } from 'react'
+import { useEffect, useMemo, type ReactNode } from 'react'
 import { m } from 'framer-motion'
 import { DURATIONS_S, EASINGS } from '@/lib/motion'
 import { useQuery } from '@tanstack/react-query'
 import { getCodingWorkspaceTree } from '@/api/client'
 import type { CodingWorkspaceTreeChat, CodingWorkspaceTreeRepository } from '@/api/types'
 import { queryKeys } from '@/queries/keys'
+import { useAgentProfilesQuery } from '@/queries/useAgentProfilesQuery'
+import { useAgentStore } from '@/stores/useAgentStore'
+import { defaultProfile, effectiveProfiles } from '@/lib/agent-profiles'
 import { useComputerName } from '@/hooks/use-computer-name'
 import { useReducedMotion } from '@/hooks/useReducedMotion'
 import { LoadError } from '@/components/ui/load-error'
 import { WorkspacePicker } from './WorkspacePicker'
+import { AgentPicker } from './AgentPicker'
 import { KeyHintsLine } from './KeyHintsLine'
 import { computerMidSentence } from '@/lib/app-backend'
 
@@ -78,8 +86,20 @@ export function NewSessionScreen({
     : null
   const { name: computer, several: severalComputers } = useComputerName()
 
+  // The agent chip shows only when there is a choice: more than one profile you can start.
+  const { data: profileList } = useAgentProfilesQuery(workspace)
+  const startable = useMemo(() => effectiveProfiles(profileList?.profiles ?? []).filter((p) => p.user_invocable), [profileList])
+  const fallback = defaultProfile(startable)
+  const picked = useAgentStore((s) => s.sessionAgentProfile)
+  const setDraftAgentProfile = useAgentStore((s) => s.setDraftAgentProfile)
+  const current = startable.find((p) => p.name === picked) ?? fallback
+  // A pick this workspace does not list (it came from another one) is not sent.
+  useEffect(() => {
+    if (picked && profileList && !startable.some((p) => p.name === picked)) setDraftAgentProfile(null)
+  }, [picked, profileList, startable, setDraftAgentProfile])
+
   const where = (
-    <div className={`flex min-w-0 max-w-full items-center gap-1 ${phone ? '' : 'justify-center'}`}>
+    <div className={`flex min-w-0 max-w-full flex-wrap items-center gap-1 ${phone ? '' : 'justify-center'}`}>
       <WorkspacePicker
         workspace={workspace}
         label={workspaceName}
@@ -90,6 +110,14 @@ export function NewSessionScreen({
         onOpenFolder={onOpenFolder}
       />
       {severalComputers && <span className="min-w-0 truncate text-sm text-(--color-text-muted)">on {computerMidSentence(computer)}</span>}
+      {startable.length > 1 && current && (
+        <AgentPicker
+          profiles={startable}
+          current={current.name}
+          phone={phone}
+          onSelect={(name) => setDraftAgentProfile(name === fallback?.name ? null : name)}
+        />
+      )}
     </div>
   )
 

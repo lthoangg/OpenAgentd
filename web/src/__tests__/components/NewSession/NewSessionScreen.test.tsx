@@ -7,6 +7,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { CodingWorkspaceTreeResponse, SessionResponse } from '@/api/types'
 import { queryKeys } from '@/queries/keys'
 import { useDisplayPrefsStore } from '@/stores/useDisplayPrefsStore'
+import { useAgentStore } from '@/stores/useAgentStore'
+import { profile } from '@/__tests__/helpers/agent-profiles/profiles'
+import type { AgentProfile } from '@/api/types'
 
 const navigate = mock((..._args: unknown[]) => {})
 mock.module('@tanstack/react-router', () => ({ useNavigate: () => navigate }))
@@ -47,6 +50,7 @@ function renderScreen({
   phone = false,
   setup = null,
   computers,
+  profiles,
 }: {
   workspace?: string
   isChat?: boolean
@@ -59,6 +63,8 @@ function renderScreen({
   setup?: ReactNode
   /** Saved servers the app knows, as the shell reports them: with several, the screen names the computer. */
   computers?: { base_url: string; name: string }[]
+  /** The agent profiles the server lists for the workspace; none loaded when absent. */
+  profiles?: AgentProfile[]
   /** Whether any session exists (the starters); ``undefined``: not known yet. */
 } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
@@ -68,6 +74,7 @@ function renderScreen({
       base_url: computers[0].base_url, mode: 'external', sidecar_running: false, external: true, supports_bundled: false, servers: computers,
     })
   }
+  if (profiles) client.setQueryData(queryKeys.agentProfiles(workspace), { profiles })
   // A repository with a branch: the screen must still not show it, nor ask for it.
   client.setQueryData(queryKeys.coding.status(workspace), { is_git_repo: true, branch: 'main' })
   client.setQueryData(queryKeys.session.sessions.workspace(workspace, 'activity'), page(here))
@@ -103,6 +110,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  useAgentStore.setState({ sessionAgentProfile: null })
   navigate.mockClear()
   globalThis.fetch = realFetch
 })
@@ -289,5 +297,58 @@ describe('WorkspacePicker', () => {
     // The panel plays its exit before it unmounts.
     await act(() => new Promise((resolve) => setTimeout(resolve, 300)))
     expect(screen.queryByRole('listbox')).toBeNull()
+  })
+})
+
+describe('NewSessionScreen agent chip', () => {
+  const several = [
+    profile('openagentd', { is_default: true, description: 'Runs when you pick no other agent.' }),
+    profile('reviewer', { description: 'Reviews a diff.' }),
+    profile('docs', { description: 'Writes docs.', user_invocable: false }),
+  ]
+
+  it('is not shown while there is only the default agent to start', () => {
+    renderScreen({ profiles: [several[0], several[2]] })
+    expect(screen.queryByRole('button', { name: /^Agent:/ })).toBeNull()
+  })
+
+  it('is not shown before the profiles are known', () => {
+    renderScreen()
+    expect(screen.queryByRole('button', { name: /^Agent:/ })).toBeNull()
+  })
+
+  it('sits beside the workspace chip, names the default agent, and leaves out one you cannot start', async () => {
+    renderScreen({ profiles: several })
+    const user = userEvent.setup()
+    expect(screen.getByRole('button', { name: 'Repo: openagentd. Change workspace' })).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Agent: openagentd. Change agent' }))
+    expect(within(screen.getByRole('listbox', { name: 'Agent' })).getAllByRole('option').map((o) => o.textContent?.split(/(?=[A-Z])/)[0])).toEqual(['openagentd', 'reviewer'])
+  })
+
+  it('keeps the pick for the first message, and none when the default is picked again', async () => {
+    renderScreen({ profiles: several })
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'Agent: openagentd. Change agent' }))
+    await user.click(screen.getByRole('option', { name: /reviewer/ }))
+    expect(useAgentStore.getState().sessionAgentProfile).toBe('reviewer')
+    expect(screen.getByRole('button', { name: 'Agent: reviewer. Change agent' })).toBeTruthy()
+
+    await user.click(screen.getByRole('button', { name: 'Agent: reviewer. Change agent' }))
+    await user.click(screen.getByRole('option', { name: /openagentd/ }))
+    expect(useAgentStore.getState().sessionAgentProfile).toBeNull()
+  })
+
+  it('drops a pick this workspace no longer lists', () => {
+    useAgentStore.setState({ sessionAgentProfile: 'gone' })
+    renderScreen({ profiles: several })
+    expect(useAgentStore.getState().sessionAgentProfile).toBeNull()
+    expect(screen.getByRole('button', { name: 'Agent: openagentd. Change agent' })).toBeTruthy()
+  })
+
+  it('opens as a sheet on a phone', async () => {
+    renderScreen({ profiles: several, isMobile: true, phone: true })
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'Agent: openagentd. Change agent' }))
+    expect(screen.getByRole('dialog', { name: 'Agent' })).toBeTruthy()
   })
 })

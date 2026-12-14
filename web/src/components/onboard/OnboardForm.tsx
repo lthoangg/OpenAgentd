@@ -9,6 +9,13 @@
  * answer: Send waits for a field to differ from where it started. The fields
  * live in ``OnboardFields``, which mounts with the surface, so each opening
  * starts empty. The form does not read memory back: it is free text.
+ *
+ * A send that starts a new session titles it "About you" once the server has
+ * accepted it. The title is saved as a user title, which automatic titling
+ * leaves alone. It goes after the accept because the server writes the
+ * placeholder title (the message's first words) while accepting, and the
+ * model-made title checks for a user title again just before it saves. A
+ * send in an existing session keeps that session's title.
  */
 import { useId, useState, type FormEvent } from 'react'
 
@@ -20,11 +27,16 @@ import { Input } from '@/components/ui/input'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { Textarea } from '@/components/ui/textarea'
 import { useIsPhone } from '@/hooks/use-is-phone'
+import { updateSessionTitle } from '@/api/client'
 import { sendFromComposer } from '@/components/AgentChatView/heldMessages'
+import { queryClient } from '@/lib/query-client'
+import { applySessionRename } from '@/queries/session-rename'
+import { useAgentStore } from '@/stores/useAgentStore'
 import { useOnboardStore } from '@/stores/useOnboardStore'
 import { browserLanguageName, onboardMessage, type OnboardAnswers, type OnboardReplies } from './onboard-message'
 
 const TITLE = 'Tell the agent about you'
+const SESSION_TITLE = 'About you'
 const DESCRIPTION = 'Every question is optional. The agent saves what is useful to its memory; edit it any time in Settings → Memory.'
 
 const REPLIES: { value: OnboardReplies; label: string }[] = [
@@ -47,7 +59,14 @@ function OnboardFields({ workspace, phone, onClose }: { workspace: string; phone
     event.preventDefault()
     if (!canSend || !workspace || message === null) return
     onClose()
-    void sendFromComposer(workspace, message)
+    useOnboardStore.getState().markSent()
+    const startsSession = !useAgentStore.getState().sessionId
+    void sendFromComposer(workspace, message).then(async (accepted) => {
+      const id = useAgentStore.getState().sessionId
+      if (!accepted || !startsSession || !id) return
+      // The title is a nicety: a failure leaves the placeholder one.
+      await updateSessionTitle(id, SESSION_TITLE).then((updated) => applySessionRename(queryClient, updated), () => {})
+    })
   }
 
   const buttons = (

@@ -3,14 +3,23 @@
  * message it sends is `/onboard` and a line per answer.
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 
-const sendMessage = mock(async (..._args: unknown[]) => {})
+const agentState: { sessionId: string | null; accepts: boolean } = { sessionId: null, accepts: true }
+// The server's answer to the send: a new session gets its id once accepted.
+const sendMessage = mock(async (..._args: unknown[]) => {
+  if (agentState.accepts) agentState.sessionId ??= 'new-session'
+  return agentState.accepts
+})
+const setState = mock((_patch: unknown) => {})
 mock.module('@/stores/useAgentStore', () => ({
   useAgentStore: {
-    getState: () => ({ sendMessage, sessionModel: '', sessionThinkingLevel: '', sessionFastMode: false }),
+    getState: () => ({ ...agentState, sendMessage, sessionModel: '', sessionThinkingLevel: '', sessionFastMode: false }),
+    setState,
   },
 }))
+const updateSessionTitle = mock(async (...args: unknown[]) => ({ id: args[0], title: args[1] }))
+mock.module('@/api/client', () => ({ updateSessionTitle, pauseSessionGoal: async () => {} }))
 
 const { OnboardForm } = await import('@/components/onboard/OnboardForm')
 const { useOnboardStore } = await import('@/stores/useOnboardStore')
@@ -19,8 +28,11 @@ const realLanguage = Object.getOwnPropertyDescriptor(window.navigator, 'language
 
 beforeEach(() => {
   sendMessage.mockClear()
+  updateSessionTitle.mockClear()
+  agentState.sessionId = null
+  agentState.accepts = true
   Object.defineProperty(window.navigator, 'language', { value: 'en-US', configurable: true })
-  useOnboardStore.setState({ open: true })
+  useOnboardStore.setState({ open: true, sent: false })
 })
 afterEach(() => {
   cleanup()
@@ -77,6 +89,35 @@ describe('OnboardForm', () => {
     expect(files).toBeUndefined()
     expect(options.workspace).toBe('/tmp/project')
     expect(useOnboardStore.getState().open).toBe(false)
+    expect(useOnboardStore.getState().sent).toBe(true)
+  })
+
+  it('titles the session it starts "About you"', async () => {
+    render(<OnboardForm workspace="/tmp/project" />)
+    type('What should I call you?', 'Alex')
+    fireEvent.click(send())
+    await waitFor(() => expect(updateSessionTitle).toHaveBeenCalledTimes(1))
+    expect(updateSessionTitle).toHaveBeenCalledWith('new-session', 'About you')
+  })
+
+  it('leaves the title of a session that already exists', async () => {
+    agentState.sessionId = 'old-session'
+    render(<OnboardForm workspace="/tmp/project" />)
+    type('What should I call you?', 'Alex')
+    fireEvent.click(send())
+    await waitFor(() => expect(sendMessage).toHaveBeenCalledTimes(1))
+    await act(async () => { await Promise.resolve() })
+    expect(updateSessionTitle).not.toHaveBeenCalled()
+  })
+
+  it('leaves the title alone when the send fails', async () => {
+    agentState.accepts = false
+    render(<OnboardForm workspace="/tmp/project" />)
+    type('What should I call you?', 'Alex')
+    fireEvent.click(send())
+    await waitFor(() => expect(sendMessage).toHaveBeenCalledTimes(1))
+    await act(async () => { await Promise.resolve() })
+    expect(updateSessionTitle).not.toHaveBeenCalled()
   })
 
   it('leaves out the lines nobody answered', () => {
@@ -95,12 +136,13 @@ describe('OnboardForm', () => {
     unmount()
 
     sendMessage.mockClear()
-    useOnboardStore.setState({ open: true })
+    useOnboardStore.setState({ open: true, sent: false })
     render(<OnboardForm workspace="/tmp/project" />)
     type('What should I call you?', 'Alex')
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(sendMessage).not.toHaveBeenCalled()
     expect(useOnboardStore.getState().open).toBe(false)
+    expect(useOnboardStore.getState().sent).toBe(false)
   })
 
   it('starts empty each time it opens', async () => {

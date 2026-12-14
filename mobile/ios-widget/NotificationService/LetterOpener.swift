@@ -25,6 +25,15 @@ enum LetterOpener {
         let body: String
         let session: String?
         let at: UInt64
+        /// A question the notification can offer answers for, or a plan to
+        /// review (absent from older computers).
+        let ask: Ask?
+    }
+
+    struct Ask: Decodable, Equatable {
+        let q: String
+        let options: [String]?
+        let plan: Bool?
     }
 
     struct Opened {

@@ -28,7 +28,11 @@ internal object Letters {
         val session: String?,
         val sender: String,
         val kind: String,
+        /** The question its answers are for, with them, or a plan to review. */
+        val ask: Ask? = null,
     )
+
+    class Ask(val question: String, val options: List<String>, val plan: Boolean)
 
     @JvmStatic
     private external fun openNative(sealed: String, boxSeed: String, context: String): String?
@@ -52,6 +56,11 @@ internal object Letters {
                 session = if (o.has("session")) o.getString("session") else null,
                 sender = o.getString("sender"),
                 kind = o.getString("kind"),
+                ask = o.optJSONObject("ask")?.let { a ->
+                    val list = a.optJSONArray("options")
+                    val options = (0 until (list?.length() ?: 0)).mapNotNull { list?.optString(it)?.takeIf(String::isNotBlank) }
+                    a.optString("q").takeIf(String::isNotEmpty)?.let { Ask(it, options.take(4), a.optBoolean("plan")) }
+                },
             )
         } catch (_: Exception) {
             null

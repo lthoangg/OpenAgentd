@@ -23,10 +23,14 @@ export interface NotificationTarget {
   deviceId?: string
 }
 
-/** A tap the shell queued (see `taps.rs`). */
+/**
+ * A tap the shell queued (see `taps.rs`). A session tap from one of a
+ * push's answer actions also names the question and the option chosen
+ * (`notification-answer.ts` sends it once the session is open).
+ */
 export type NativeTap =
   | { kind: 'approval' }
-  | { kind: 'session'; session: string; sender?: string }
+  | { kind: 'session'; session: string; sender?: string; question?: string; answer?: string }
   | { kind: 'local'; id: number }
 
 const STORAGE_KEY = 'oa-notification-taps'
@@ -81,7 +85,12 @@ function isNativeTap(value: unknown): value is NativeTap {
   if (!value || typeof value !== 'object') return false
   const t = value as Record<string, unknown>
   if (t.kind === 'approval') return true
-  if (t.kind === 'session') return typeof t.session === 'string' && (t.sender === undefined || typeof t.sender === 'string')
+  if (t.kind === 'session') {
+    return typeof t.session === 'string'
+      && (t.sender === undefined || typeof t.sender === 'string')
+      && (t.question === undefined || typeof t.question === 'string')
+      && (t.answer === undefined || typeof t.answer === 'string')
+  }
   return t.kind === 'local' && typeof t.id === 'number'
 }
 

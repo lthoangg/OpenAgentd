@@ -5,7 +5,7 @@ import { ApprovalSheet } from '@/components/phone/ApprovalSheet'
 import { NO_TAP, approvalTapStep } from '@/hooks/approval-tap-state'
 import { listenForNotificationTaps } from '@/lib/desktop-notifications'
 import type { NotificationTarget } from '@/lib/notification-taps'
-import { openSessionOnServer } from '@/lib/open-on-server'
+import { openSessionOnServer, sessionServerOpenInFlight } from '@/lib/open-on-server'
 import { usePhoneCloudStatus } from '@/queries/phone-cloud'
 
 /** The same notification reported twice within this long opens once. */
@@ -27,7 +27,10 @@ const SAME_TAP_MS = 3_000
  *   newest request (signers only). The push names no device; the sheet reads
  *   the requests with signed calls and still needs the 6-digit code.
  * - Done / Needs you / Failed opens that session on the computer or server
- *   it came from, switching to it first when needed.
+ *   it came from, switching to it first when needed. An answer chosen on a
+ *   Needs you push's action is held and sent once the app talks to that
+ *   session's server: at once, or by the page a server switch reloads
+ *   (`notification-answer.ts`).
  */
 export function PhoneCloudSync() {
   const status = usePhoneCloudStatus().data
@@ -43,24 +46,39 @@ export function PhoneCloudSync() {
     const open = (target: NotificationTarget) => {
       const key = JSON.stringify([target.sessionId, target.deviceId ?? '', target.baseUrl ?? ''])
       const now = Date.now()
-      if (last && last.key === key && now - last.at < SAME_TAP_MS) return
+      if (last && last.key === key && now - last.at < SAME_TAP_MS) return Promise.resolve('opened' as const)
       last = { key, at: now }
-      void openSessionOnServer(target)
+      return openSessionOnServer(target)
     }
     const check = async () => {
       if (document.visibilityState !== 'visible') return
       // Loaded here, not at startup: the tap queue is read only on the phone.
-      const { takeNativeTaps, tapTarget } = await import('@/lib/notification-taps')
+      const [{ takeNativeTaps, tapTarget }, answers] = await Promise.all([
+        import('@/lib/notification-taps'),
+        import('@/lib/notification-answer'),
+      ])
       const taps = await takeNativeTaps()
       if (cancelled) return
       // Only the newest session tap: older ones were superseded by it.
       let session: NotificationTarget | null = null
+      let answered: { question: string; answer: string } | null = null
       for (const tap of taps) {
         const target = tapTarget(tap)
         if (target === 'approval') sendTap({ type: 'tap' })
-        else if (target) session = target
+        else if (target) {
+          session = target
+          answered = tap.kind === 'session' && tap.question && tap.answer ? { question: tap.question, answer: tap.answer } : null
+        }
       }
-      if (session) open(session)
+      if (session && answered) {
+        answers.holdNotificationAnswer({ sessionId: session.sessionId, questionId: answered.question, answer: answered.answer })
+        // A second tap on the same session with an answer still goes through.
+        last = null
+      }
+      // 'switching' reloads the page, whose first check sends the answer.
+      if (session) {
+        if ((await open(session)) === 'opened') void answers.sendHeldNotificationAnswer()
+      } else if (!sessionServerOpenInFlight()) void answers.sendHeldNotificationAnswer()
     }
     void check()
     document.addEventListener('visibilitychange', check)

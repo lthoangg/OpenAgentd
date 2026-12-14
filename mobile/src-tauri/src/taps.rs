@@ -30,11 +30,17 @@ pub enum Tap {
     /// "A device wants to join your account".
     Approval,
     /// An account push the phone opened: the session it is about, and the
-    /// computer that sealed it.
+    /// computer that sealed it. One of the notification's answer actions
+    /// also names the question and the option chosen: the page sends it
+    /// once the session is open (`web/src/lib/notification-answer.ts`).
     Session {
         session: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         sender: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        question: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        answer: Option<String>,
     },
     /// A notification the app posted itself, by its id.
     Local { id: i64 },
@@ -49,13 +55,23 @@ fn id_ok(s: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
 }
 
+/// An option label a notification offered (`MAX_OPTION_CHARS` in
+/// `appv3_agent::tools`): short, one line.
+fn answer_ok(s: &str) -> bool {
+    !s.trim().is_empty() && s.chars().count() <= 40 && !s.chars().any(char::is_control)
+}
+
 impl Tap {
     fn valid(self) -> Option<Tap> {
         match self {
-            Tap::Session { session, sender } => id_ok(&session).then(|| Tap::Session {
-                session,
-                sender: sender.filter(|s| id_ok(s)),
-            }),
+            Tap::Session { session, sender, question, answer } => {
+                // An answer only travels with the question it answers.
+                let (question, answer) = match (question, answer) {
+                    (Some(q), Some(a)) if id_ok(&q) && answer_ok(&a) => (Some(q), Some(a)),
+                    _ => (None, None),
+                };
+                id_ok(&session).then(|| Tap::Session { session, sender: sender.filter(|s| id_ok(s)), question, answer })
+            }
             other => Some(other),
         }
     }
@@ -168,11 +184,15 @@ mod tests {
                 Tap::Approval,
                 Tap::Session {
                     session: "0e6c5a0c-1f7e-4a3c-9a55-3b7a2c1d9e10".into(),
-                    sender: Some("dev_Mac-1".into())
+                    sender: Some("dev_Mac-1".into()),
+                    question: None,
+                    answer: None
                 },
                 Tap::Session {
                     session: "s2".into(),
-                    sender: None
+                    sender: None,
+                    question: None,
+                    answer: None
                 },
                 Tap::Local { id: 123456 },
             ]
@@ -194,9 +214,31 @@ mod tests {
             taps,
             vec![Tap::Session {
                 session: "ok".into(),
-                sender: None
+                sender: None,
+                question: None,
+                answer: None
             }]
         );
+    }
+
+    #[test]
+    fn an_answer_travels_only_with_its_question() {
+        let taps = parse(
+            r#"[{"kind":"session","session":"s1","question":"q1","answer":"Yes"},
+                {"kind":"session","session":"s2","answer":"Yes"},
+                {"kind":"session","session":"s3","question":"../q","answer":"Yes"},
+                {"kind":"session","session":"s4","question":"q4","answer":"line\nbreak"},
+                {"kind":"session","session":"s5","question":"q5","answer":"                                                  x"}]"#,
+        );
+        let answered: Vec<_> = taps
+            .iter()
+            .map(|t| match t {
+                Tap::Session { question, answer, .. } => (question.as_deref(), answer.as_deref()),
+                _ => (None, None),
+            })
+            .collect();
+        assert_eq!(answered, vec![(Some("q1"), Some("Yes")), (None, None), (None, None), (None, None), (None, None)]);
+        assert_eq!(taps.len(), 5, "each still opens its session");
     }
 
     #[test]
@@ -206,6 +248,8 @@ mod tests {
             Tap::Session {
                 session: "s".into(),
                 sender: None,
+                question: None,
+                answer: None,
             },
             Tap::Local { id: 5 },
         ])

@@ -35,7 +35,10 @@ final class NotificationService: UNNotificationServiceExtension {
         // goes to; a push that names them in plain text is not believed.
         content.userInfo.removeValue(forKey: "session")
         content.userInfo.removeValue(forKey: "sender")
+        content.userInfo.removeValue(forKey: "q")
+        content.userInfo.removeValue(forKey: "options")
         UNUserNotificationCenter.current().getNotificationSettings { settings in
+            var actions: NotificationActions.Spec?
             if let opened = Self.open(info), let text = LetterOpener.text(opened.json) {
                 // Show Previews off: the placeholder stays, the tap still
                 // opens the session (PreviewPolicy.swift).
@@ -52,10 +55,29 @@ final class NotificationService: UNNotificationServiceExtension {
                     content.userInfo["session"] = route.session
                     content.userInfo["sender"] = route.sender
                     Self.updateWidgets(session: route.session, kind: opened.kind)
+                    // A question's answers, or Review plan, as actions that
+                    // open the app (NotificationActions.swift).
+                    actions = NotificationActions.spec(
+                        question: text.ask?.q, options: text.ask?.options, plan: text.ask?.plan,
+                        showsText: fill.text != nil
+                    )
                 }
                 content.userInfo.removeValue(forKey: "l")
             }
-            contentHandler(content)
+            guard let actions else {
+                contentHandler(content)
+                return
+            }
+            content.categoryIdentifier = actions.category
+            for (key, value) in actions.userInfo { content.userInfo[key] = value }
+            if !actions.options.isEmpty { content.userInfo["options"] = actions.options }
+            let center = UNUserNotificationCenter.current()
+            center.getNotificationCategories { existing in
+                center.setNotificationCategories(Set(NotificationActions.merged(Array(existing), adding: actions)))
+                // Read back, so the category is registered before the
+                // notification that names it shows.
+                center.getNotificationCategories { _ in contentHandler(content) }
+            }
         }
     }
 

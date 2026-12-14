@@ -78,7 +78,6 @@ mod team;
 mod team_filled_fields;
 mod team_fork;
 mod team_limits;
-mod team_read_only;
 mod thinking_duration;
 mod turn_claims;
 mod turn_panic;

@@ -74,8 +74,7 @@ pub fn setup_roots_on(root: &std::path::Path, model: &str) {
     std::fs::create_dir_all(root.join("config")).unwrap();
     std::fs::write(root.join("config").join("settings.yaml"), "title_generation:\n  enabled: false\n").unwrap();
     appv3_core::settings::install(appv3_core::settings::Settings::from_env());
-    appv3_core::runtime_settings::save_agent_settings(&appv3_core::runtime_settings::AgentSettings { model: Some(model.into()), thinking_level: None, ..Default::default() })
-        .unwrap();
+    appv3_core::runtime_settings::save_agent_settings(&appv3_core::runtime_settings::AgentSettings { model: Some(model.into()), thinking_level: None }).unwrap();
 }
 
 /// How long a test waits for something the runtime does in the background.

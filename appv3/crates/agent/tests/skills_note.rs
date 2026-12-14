@@ -5,7 +5,7 @@
 
 use crate::common;
 
-use appv3_agent::delegation::engine::{self, Job};
+use appv3_agent::delegation::engine;
 use appv3_agent::loader::{self, ProviderFactory};
 use appv3_agent::session::{AgentSession, UserMessage};
 use appv3_agent::skills_note::{self, SKILLS_NOTE_KEY};
@@ -138,8 +138,8 @@ async fn copies_get_the_skill_list() {
     assert!(!skills_note::ensure(&pool, &lead, &workspace).await.unwrap(), "nothing changed");
     appv3_db::save_message(&pool, &lead, appv3_db::NewMessage::user("map the code")).await.unwrap();
 
-    let (fork, _, _) = engine::create_session(&pool, &lead, &workspace, false, true, Job::Full).await.unwrap();
-    let (fresh, _, _) = engine::create_session(&pool, &lead, &workspace, false, false, Job::Full).await.unwrap();
+    let (fork, _, _) = engine::create_session(&pool, &lead, &workspace, false, true).await.unwrap();
+    let (fresh, _, _) = engine::create_session(&pool, &lead, &workspace, false, false).await.unwrap();
     let want = skills_notes(&pool, &lead).await;
     for sid in [&fork, &fresh] {
         assert_eq!(skills_notes(&pool, sid).await, want, "{sid}");

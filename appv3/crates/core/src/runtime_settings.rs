@@ -219,18 +219,6 @@ pub struct AgentSettings {
     pub model: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub thinking_level: Option<String>,
-    /// The model `team` gives agents that edit or review (the middle
-    /// layer); `None`: their sender's.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub agent_model: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub agent_thinking_level: Option<String>,
-    /// The model `team` gives agents that explore (the fast layer); `None`:
-    /// the middle layer's. Read from the earlier `read_only_*` keys too.
-    #[serde(skip_serializing_if = "Option::is_none", alias = "read_only_model")]
-    pub explore_model: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none", alias = "read_only_thinking_level")]
-    pub explore_thinking_level: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
@@ -434,14 +422,7 @@ pub fn goal_settings() -> GoalSettings {
 pub fn agent_settings_from(path: &Path) -> Result<AgentSettings> {
     let a = load_runtime_settings_from(path)?.agent.unwrap_or_default();
     let some = |v: Option<String>| v.map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
-    Ok(AgentSettings {
-        model: some(a.model),
-        thinking_level: some(a.thinking_level),
-        agent_model: some(a.agent_model),
-        agent_thinking_level: some(a.agent_thinking_level),
-        explore_model: some(a.explore_model),
-        explore_thinking_level: some(a.explore_thinking_level),
-    })
+    Ok(AgentSettings { model: some(a.model), thinking_level: some(a.thinking_level) })
 }
 
 /// [`agent_settings_from`] the process's `settings.yaml`.
@@ -798,7 +779,7 @@ mod tests {
         assert_eq!(load_runtime_settings_from(&p).unwrap().agent, None);
         assert_eq!(agent_settings_from(&p).unwrap(), AgentSettings::default());
 
-        save_agent_settings_to(&p, &AgentSettings { model: Some("openai:gpt-5".into()), thinking_level: Some("high".into()), ..Default::default() }).unwrap();
+        save_agent_settings_to(&p, &AgentSettings { model: Some("openai:gpt-5".into()), thinking_level: Some("high".into()) }).unwrap();
 
         let text = std::fs::read_to_string(&p).unwrap();
         assert!(text.ends_with("agent:\n  model: openai:gpt-5\n  thinking_level: high\n"), "{text}");
@@ -807,16 +788,13 @@ mod tests {
         assert_eq!((back.model.as_deref(), back.thinking_level.as_deref()), (Some("openai:gpt-5"), Some("high")));
         std::fs::write(&p, "agent:\n  model: ''\n  thinking_level: ' '\n").unwrap();
         assert_eq!(agent_settings_from(&p).unwrap(), AgentSettings::default(), "empty values are unset");
-        std::fs::write(&p, "agent:\n  read_only_model: p:small\n  read_only_thinking_level: low\n").unwrap();
-        let ro = agent_settings_from(&p).unwrap();
-        assert_eq!(
-            (ro.model, ro.explore_model.as_deref(), ro.explore_thinking_level.as_deref()),
-            (None, Some("p:small"), Some("low")),
-            "the earlier read_only keys read as explore"
-        );
-        std::fs::write(&p, "agent:\n  agent_model: p:mid\n  explore_model: p:small\n").unwrap();
+        // Keys of the model layers `team` once read are unknown now and ignored.
+        std::fs::write(&p, "agent:\n  model: p:main\n  agent_model: p:mid\n  explore_model: p:small\n  read_only_model: p:old\n").unwrap();
         let layers = agent_settings_from(&p).unwrap();
-        assert_eq!((layers.agent_model.as_deref(), layers.explore_model.as_deref()), (Some("p:mid"), Some("p:small")));
+        assert_eq!(layers, AgentSettings { model: Some("p:main".into()), thinking_level: None });
+        save_agent_settings_to(&p, &AgentSettings { model: layers.model, thinking_level: Some("low".into()) }).unwrap();
+        let text = std::fs::read_to_string(&p).unwrap();
+        assert!(text.ends_with("agent:\n  model: p:main\n  thinking_level: low\n"), "the next save drops them: {text}");
     }
 
     /// A model's Responses API choice is written only once made, reads

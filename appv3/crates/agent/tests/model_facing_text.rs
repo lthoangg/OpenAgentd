@@ -318,12 +318,11 @@ fn team_text_says_what_parallel_work_shares() {
     root();
     let team = appv3_agent::tools::team::description();
     assert!(team.starts_with("Start a copy of yourself"), "{team}");
-    // The copy has the sender's prompt and skills, so nothing lists profiles;
-    // its model comes from Settings, by mode.
-    assert!(team.contains("same prompt and skills, on the model Settings names for its mode"), "{team}");
+    // The copy has the sender's prompt, tools and skills, and its model.
+    assert!(team.contains("same prompt, tools and skills, on your model"), "{team}");
     assert!(!team.contains("profile"), "{team}");
     assert!(team.contains("A fork (the default in this checkout) starts with this conversation so far"), "{team}");
-    assert!(team.contains("with fork=false (the default elsewhere), or when its mode's model is not yours (the result says so), it sees only your message"), "{team}");
+    assert!(team.contains("with fork=false (the default elsewhere) it sees only your message"), "{team}");
     assert!(team.contains("in this checkout unless workspace names another workspace or worktree a checkout of this repo"), "{team}");
     assert!(team.contains("so do not poll: do other work or end your turn"), "{team}");
     assert!(team.contains("Agents in this checkout share your files: give each its own files, or a worktree to edit on, and tell it what the others are changing."), "{team}");

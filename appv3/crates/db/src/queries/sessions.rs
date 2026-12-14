@@ -16,8 +16,6 @@ pub struct NewSession {
     pub model: Option<String>,
     pub thinking_level: Option<String>,
     pub credential_id: Option<String>,
-    /// A read-only agent ([`crate::models::READ_ONLY_MODE`]).
-    pub read_only: bool,
 }
 
 pub async fn create_session(pool: &DbPool, new: NewSession) -> Result<ChatSession> {
@@ -43,7 +41,7 @@ pub async fn create_session(pool: &DbPool, new: NewSession) -> Result<ChatSessio
     .bind(new.thinking_level)
     .bind(&now)
     .bind(new.credential_id)
-    .bind(if new.read_only { crate::models::READ_ONLY_MODE } else { "code" })
+    .bind("code")
     .execute(pool)
     .await?;
     get_session(pool, &id).await?.ok_or_else(|| anyhow!("session vanished after insert"))

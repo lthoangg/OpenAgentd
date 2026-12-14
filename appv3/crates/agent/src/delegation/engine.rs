@@ -3,12 +3,6 @@
 //! its requests open with its sender's bytes and read the same prompt
 //! cache; only its row's `parent_session_id` (and the link) make it work
 //! for another session. A fork also starts with its sender's conversation.
-//! Settings can name two lower model layers ([`layer_model`]): agents that
-//! edit or review run the middle one, agents that explore the fast one. An
-//! agent on another model than its sender's never forks, since a fork is
-//! worth it only for the sender's prompt cache. Review and explore agents
-//! never fork, and their turns leave out the tools that change things
-//! (`tool_registry::READ_ONLY_WITHHELD`).
 
 use appv3_db::{self as db, DbPool, SessionMessage};
 use serde_json::{json, Value};
@@ -23,25 +17,20 @@ pub const MAX_REPORT_CHARS: usize = crate::workspace_messages::MAX_REPLY_CHARS;
 pub const FORKED_FROM: &str = "forked_from";
 
 /// Create the row of a new delegated session of `sender` in `workspace` and
-/// open its link, on the model [`layer_model`] picks for `job`. When `fork`
-/// and that model and thinking level are the sender's, it starts with a copy
-/// of the sender's conversation; on another model it starts fresh. Its
-/// handle (`agent#1`) is its title: the task is its first message, not its
-/// name. Returns the row's API id, the link's handle, and whether it forked.
-pub async fn create_session(pool: &DbPool, sender: &str, workspace: &str, reply: bool, fork: bool, job: Job) -> anyhow::Result<(String, String, bool)> {
+/// open its link, on the sender's model and thinking level. When `fork`, it
+/// starts with a copy of the sender's conversation. Its handle (`agent#1`) is
+/// its title: the task is its first message, not its name. Returns the row's
+/// API id, the link's handle, and whether it forked.
+pub async fn create_session(pool: &DbPool, sender: &str, workspace: &str, reply: bool, fork: bool) -> anyhow::Result<(String, String, bool)> {
     let sender_row = db::get_session(pool, sender).await?;
     let id = uuid::Uuid::now_v7();
     let sid = id.to_string();
     let nonempty = |v: Option<String>| v.filter(|s| !s.is_empty());
-    let sender_model = nonempty(sender_row.as_ref().and_then(|r| r.model.clone()));
-    let sender_level = nonempty(sender_row.as_ref().and_then(|r| r.thinking_level.clone()));
-    let settings = appv3_core::runtime_settings::agent_settings().unwrap_or_default();
-    let Layer { model, thinking_level, may_fork } = layer_model(&settings, job, sender_model, sender_level);
-    let read_only = job != Job::Full;
-    let fork = fork && !read_only && may_fork;
+    let model = nonempty(sender_row.as_ref().and_then(|r| r.model.clone()));
+    let thinking_level = nonempty(sender_row.as_ref().and_then(|r| r.thinking_level.clone()));
     db::create_session(
         pool,
-        db::NewSession { id: Some(id), parent_session_id: Some(sender.to_string()), workspace: workspace.to_string(), model, thinking_level, read_only, ..Default::default() },
+        db::NewSession { id: Some(id), parent_session_id: Some(sender.to_string()), workspace: workspace.to_string(), model, thinking_level, ..Default::default() },
     )
     .await?;
     // The row exists now: a failure below must not leave a half-made session
@@ -54,44 +43,6 @@ pub async fn create_session(pool: &DbPool, sender: &str, workspace: &str, reply:
             }
             Err(e)
         }
-    }
-}
-
-/// The work a delegated session is started for; it picks the model layer.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum Job {
-    /// Changes files: every tool, on the middle layer.
-    #[default]
-    Full,
-    /// Reviews work: read-only tools, on the middle layer.
-    Review,
-    /// Finds facts: read-only tools, on the fast layer.
-    Explore,
-}
-
-/// The model a delegated session runs, from [`layer_model`].
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Layer {
-    pub model: Option<String>,
-    pub thinking_level: Option<String>,
-    /// It runs its sender's model and thinking level, so a fork reads the
-    /// sender's prompt cache. A session on another model never forks.
-    pub may_fork: bool,
-}
-
-/// The model and thinking level for `job`, from the layers in Settings. An
-/// empty layer uses the one above it: explore, then edit and review
-/// (`agent_model`), then the sender's own model (the top layer). A layer's
-/// level goes with its model; unset means the model's default.
-pub fn layer_model(settings: &appv3_core::runtime_settings::AgentSettings, job: Job, sender_model: Option<String>, sender_level: Option<String>) -> Layer {
-    let explore = (job == Job::Explore).then(|| settings.explore_model.clone().map(|m| (m, settings.explore_thinking_level.clone()))).flatten();
-    let middle = || settings.agent_model.clone().map(|m| (m, settings.agent_thinking_level.clone()));
-    match explore.or_else(middle) {
-        Some((model, level)) => {
-            let may_fork = sender_model.as_deref() == Some(model.as_str()) && sender_level == level;
-            Layer { model: Some(model), thinking_level: level, may_fork }
-        }
-        None => Layer { model: sender_model, thinking_level: sender_level, may_fork: true },
     }
 }
 
@@ -173,50 +124,6 @@ mod tests {
             kind: "chat".into(),
             pinned: false,
         }
-    }
-
-    #[test]
-    fn each_job_runs_its_layer_and_an_empty_layer_uses_the_one_above() {
-        use appv3_core::runtime_settings::AgentSettings;
-        let s = |agent: Option<&str>, explore: Option<&str>| AgentSettings {
-            agent_model: agent.map(String::from),
-            agent_thinking_level: agent.map(|_| "medium".into()),
-            explore_model: explore.map(String::from),
-            explore_thinking_level: explore.map(|_| "low".into()),
-            ..Default::default()
-        };
-        let pick = |settings: &AgentSettings, job| {
-            let l = layer_model(settings, job, Some("p:strong".into()), Some("high".into()));
-            (l.model.unwrap(), l.thinking_level, l.may_fork)
-        };
-        let (strong, mid, fast) =
-            (("p:strong".to_string(), Some("high".to_string())), ("p:mid".to_string(), Some("medium".to_string())), ("p:fast".to_string(), Some("low".to_string())));
-        let row = |(m, l): &(String, Option<String>), fork| (m.clone(), l.clone(), fork);
-        // Nothing set: every job on the sender's model, and a fork is allowed.
-        for job in [Job::Full, Job::Review, Job::Explore] {
-            assert_eq!(pick(&s(None, None), job), row(&strong, true), "{job:?}");
-        }
-        // Middle layer set: edit and review move there, explore follows it.
-        for job in [Job::Full, Job::Review, Job::Explore] {
-            assert_eq!(pick(&s(Some("p:mid"), None), job), row(&mid, false), "{job:?}");
-        }
-        // Fast layer set alone: only explore moves.
-        assert_eq!(pick(&s(None, Some("p:fast")), Job::Explore), row(&fast, false));
-        assert_eq!(pick(&s(None, Some("p:fast")), Job::Full), row(&strong, true));
-        assert_eq!(pick(&s(None, Some("p:fast")), Job::Review), row(&strong, true));
-        // Both set.
-        assert_eq!(pick(&s(Some("p:mid"), Some("p:fast")), Job::Full), row(&mid, false));
-        assert_eq!(pick(&s(Some("p:mid"), Some("p:fast")), Job::Explore), row(&fast, false));
-    }
-
-    #[test]
-    fn a_layer_equal_to_the_senders_model_and_level_may_fork() {
-        use appv3_core::runtime_settings::AgentSettings;
-        let mid = AgentSettings { agent_model: Some("p:mid".into()), agent_thinking_level: Some("medium".into()), ..Default::default() };
-        let same = layer_model(&mid, Job::Full, Some("p:mid".into()), Some("medium".into()));
-        assert!(same.may_fork, "an agent of a middle-layer agent forks");
-        let other_level = layer_model(&mid, Job::Full, Some("p:mid".into()), Some("high".into()));
-        assert!(!other_level.may_fork, "another thinking level reads another cache");
     }
 
     fn call(id: &str) -> String {

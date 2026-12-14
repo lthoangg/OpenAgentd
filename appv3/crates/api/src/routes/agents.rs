@@ -217,10 +217,6 @@ fn settings_json(a: &rs::AgentSettings) -> Value {
     json!({
         "model": a.model,
         "thinking_level": a.thinking_level,
-        "agent_model": a.agent_model,
-        "agent_thinking_level": a.agent_thinking_level,
-        "explore_model": a.explore_model,
-        "explore_thinking_level": a.explore_thinking_level,
     })
 }
 
@@ -240,11 +236,10 @@ fn field(v: &Value, k: &str) -> ApiResult<Option<Option<String>>> {
     }
 }
 
-/// Apply a `PUT` body (`model`, `agent_model`, `explore_model` and each one's
-/// `*thinking_level`, all optional) to the saved settings. A model
-/// must be `<provider>:<model>`; a thinking level must be one its model
-/// lists (any level when the catalog lists none for it). A new model drops a
-/// saved level it does not offer.
+/// Apply a `PUT` body (`model` and `thinking_level`, both optional) to the
+/// saved settings. A model must be `<provider>:<model>`; a thinking level
+/// must be one its model lists (any level when the catalog lists none for
+/// it). A new model drops a saved level it does not offer.
 fn apply_settings(a: rs::AgentSettings, body: &Value) -> ApiResult<rs::AgentSettings> {
     apply_settings_with(a, body, appv3_providers::registry::get_model_thinking_levels)
 }
@@ -252,13 +247,11 @@ fn apply_settings(a: rs::AgentSettings, body: &Value) -> ApiResult<rs::AgentSett
 /// [`apply_settings`] with the thinking levels each model offers.
 fn apply_settings_with(mut a: rs::AgentSettings, body: &Value, levels_of: impl Fn(Option<&str>) -> Vec<String>) -> ApiResult<rs::AgentSettings> {
     let Some(obj) = body.as_object() else { return Err(ApiError::unprocessable("Body must be a JSON object.")) };
-    const FIELDS: [&str; 6] = ["model", "thinking_level", "agent_model", "agent_thinking_level", "explore_model", "explore_thinking_level"];
+    const FIELDS: [&str; 2] = ["model", "thinking_level"];
     if let Some(k) = obj.keys().find(|k| !FIELDS.contains(&k.as_str())) {
         return Err(ApiError::unprocessable(format!("Unknown field '{k}'.")));
     }
     apply_model(&mut a.model, &mut a.thinking_level, field(body, "model")?, field(body, "thinking_level")?, &levels_of)?;
-    apply_model(&mut a.agent_model, &mut a.agent_thinking_level, field(body, "agent_model")?, field(body, "agent_thinking_level")?, &levels_of)?;
-    apply_model(&mut a.explore_model, &mut a.explore_thinking_level, field(body, "explore_model")?, field(body, "explore_thinking_level")?, &levels_of)?;
     Ok(a)
 }
 
@@ -308,15 +301,7 @@ async fn put_settings(raw: Bytes) -> ApiResult<Response> {
         Ok(next)
     })
     .await?;
-    tracing::info!(
-        "agent_settings_saved model={:?} thinking_level={:?} agent_model={:?} agent_thinking_level={:?} explore_model={:?} explore_thinking_level={:?}",
-        saved.model,
-        saved.thinking_level,
-        saved.agent_model,
-        saved.agent_thinking_level,
-        saved.explore_model,
-        saved.explore_thinking_level
-    );
+    tracing::info!("agent_settings_saved model={:?} thinking_level={:?}", saved.model, saved.thinking_level);
     Ok(json(settings_json(&saved)))
 }
 
@@ -360,26 +345,17 @@ mod tests {
     }
 
     fn settings(model: Option<&str>, level: Option<&str>) -> rs::AgentSettings {
-        rs::AgentSettings { model: model.map(String::from), thinking_level: level.map(String::from), ..Default::default() }
+        rs::AgentSettings { model: model.map(String::from), thinking_level: level.map(String::from) }
     }
 
     #[test]
-    fn a_put_sets_each_agent_layer_apart_from_the_main_model() {
-        let levels = |m: Option<&str>| if m == Some("p:thinks") { vec!["low".to_string(), "high".to_string()] } else { vec![] };
-        let put = |a, body| apply_settings_with(a, &body, levels);
-        let a = put(settings(Some("p:main"), None), json!({"explore_model": "p:thinks", "explore_thinking_level": "low", "agent_model": "p:mid"})).unwrap();
-        assert_eq!((a.model.as_deref(), a.explore_model.as_deref(), a.explore_thinking_level.as_deref()), (Some("p:main"), Some("p:thinks"), Some("low")));
-        assert_eq!(a.agent_model.as_deref(), Some("p:mid"));
-        let e = put(a.clone(), json!({"explore_thinking_level": "max"})).unwrap_err();
-        assert!(e.detail.as_str().unwrap().contains("does not offer thinking level 'max'"), "{e:?}");
-        assert!(put(a.clone(), json!({"agent_model": "thinks"})).is_err(), "the id needs a provider");
-        assert!(put(a.clone(), json!({"read_only_model": "p:x"})).is_err(), "the earlier field is gone from the API");
-        let cleared = put(a, json!({"explore_model": null})).unwrap();
-        assert_eq!((cleared.explore_model, cleared.explore_thinking_level), (None, None), "an empty layer clears its level too");
-        assert_eq!(
-            settings_json(&settings(None, None)),
-            json!({"model": null, "thinking_level": null, "agent_model": null, "agent_thinking_level": null, "explore_model": null, "explore_thinking_level": null})
-        );
+    fn a_put_rejects_the_fields_of_the_model_layers_that_are_gone() {
+        let a = apply_settings(settings(Some("p:main"), None), &json!({"model": "p:other"})).unwrap();
+        assert_eq!(a.model.as_deref(), Some("p:other"));
+        for gone in ["agent_model", "agent_thinking_level", "explore_model", "explore_thinking_level", "read_only_model"] {
+            assert!(apply_settings(a.clone(), &json!({ gone: "p:x" })).is_err(), "{gone}");
+        }
+        assert_eq!(settings_json(&settings(None, None)), json!({"model": null, "thinking_level": null}));
     }
 
     #[test]

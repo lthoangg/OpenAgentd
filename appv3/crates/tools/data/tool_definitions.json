@@ -466,7 +466,7 @@
     "type": "function",
     "function": {
       "name": "team",
-      "description": "Start a copy of yourself (same prompt and skills, on the model Settings names for its mode) that works in the background, and talk to the ones you started. Pass only the fields you need: team(message='...') is a whole call. A new agent works in this checkout unless workspace names another workspace or worktree a checkout of this repo (a new worktree starts from the last commit, without uncommitted changes, installed dependencies or build output). It is told where it works, so the message need not say so. A fork (the default in this checkout) starts with this conversation so far, so the message needs only its task; with fork=false (the default elsewhere), or when its mode's model is not yours (the result says so), it sees only your message. Agents in this checkout share your files: give each its own files, or a worktree to edit on, and tell it what the others are changing. To run independent tasks concurrently, call team several times in one turn; when tasks share an interface, decide it first and put it in every message. Its final answer arrives as a message that starts your next turn, so do not poll: do other work or end your turn. One that needs a decision ends with a question: answer it with target, which keeps its context.",
+      "description": "Start a copy of yourself (same prompt, tools and skills, on your model) that works in the background, and talk to the ones you started. Pass only the fields you need: team(message='...') is a whole call. A new agent works in this checkout unless workspace names another workspace or worktree a checkout of this repo (a new worktree starts from the last commit, without uncommitted changes, installed dependencies or build output). It is told where it works, so the message need not say so. A fork (the default in this checkout) starts with this conversation so far, so the message needs only its task; with fork=false (the default elsewhere) it sees only your message. Agents in this checkout share your files: give each its own files, or a worktree to edit on, and tell it what the others are changing. To run independent tasks concurrently, call team several times in one turn; when tasks share an interface, decide it first and put it in every message. Its final answer arrives as a message that starts your next turn, so do not poll: do other work or end your turn. One that needs a decision ends with a question: answer it with target, which keeps its context.",
       "parameters": {
         "type": "object",
         "properties": {
@@ -499,12 +499,6 @@
             "type": "boolean",
             "default": null,
             "description": "[new agent] true: it starts with a copy of this conversation, read from the prompt cache, so it knows what you read and decided. false: it starts with only your message."
-          },
-          "mode": {
-            "type": "string",
-            "enum": ["full", "review", "explore"],
-            "default": "full",
-            "description": "[new agent] 'full' (default): every tool, for work that edits files. 'review': reviews a diff or a design and reports findings. 'explore': finds facts (search the code, trace a call path, read docs). review and explore start fresh with only your message, never a fork, and have no tools that edit files, so put the question, paths and what to report in the message. Each mode runs the model the user picked for it: full and review the edit-and-review model, explore the explore model."
           },
           "workspace": {
             "type": "string",

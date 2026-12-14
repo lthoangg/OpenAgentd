@@ -19,7 +19,7 @@ one holds the file formats, recipes, and when changes take effect.
 
 | Topic | Read | Covers |
 |-------|------|--------|
-| Agent settings | `{SKILL_DIR}/references/agent-settings.md` | the default model, the models for agents that edit, review and explore, and their thinking levels in `settings.yaml`; the built-in prompt and tools |
+| Agent settings | `{SKILL_DIR}/references/agent-settings.md` | the default model and its thinking level in `settings.yaml`; the built-in prompt and tools |
 | MCP servers | `{SKILL_DIR}/references/mcp.md` | list, add, change or remove servers with `mcp`; secrets and sign-in |
 | Skills | `{SKILL_DIR}/references/skills.md` | install from a URL, write a new skill, discovery order, overrides |
 | Slash commands | `{SKILL_DIR}/references/commands.md` | where command files live, format, `$ARGUMENTS`, names to avoid |

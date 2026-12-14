@@ -79,11 +79,6 @@ pub static TOOLS: &[ToolEntry] = &[
     ToolEntry { name: "mcp", offer: Offer::Mcp },
 ];
 
-/// Tools a read-only agent's turns leave out: those that edit files, save
-/// memory, schedule work, or hold a plan or goal. `shell` stays, so it can
-/// run read-only commands; its prompt asks it not to change files there.
-pub const READ_ONLY_WITHHELD: &[&str] = &["patch", "memory", "schedule", "plan", "update_goal"];
-
 /// Every built-in tool the agent itself holds (all but MCP and the
 /// session-built ones), in entry order.
 pub fn own_tool_names() -> Vec<&'static str> {

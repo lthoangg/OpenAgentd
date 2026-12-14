@@ -39,9 +39,7 @@ export type TestSession = {
   needs_input?: boolean
   pinned_at?: string | null
   parent_session_id?: string | null
-  subagents?: TestSession[]
   sent_from?: { session_id: string; workspace: string; title?: string | null } | null
-  linked_sessions?: TestSession[]
 }
 
 /** A coding session of the lead agent in `/repo/project`, created and last updated `at`. */

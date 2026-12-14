@@ -516,7 +516,8 @@ pub async fn list(pool: &DbPool, current_workspace: &str, workspace: Option<&str
     let ws = manager::validate_workspace(&target.path, false)?;
     // The sidebar's order (last message first), so the session an agent picks
     // is the one the user sees on top, not merely the newest created.
-    let filter = db::SessionListFilter { workspaces: std::slice::from_ref(&ws), sort: db::SessionSort::Activity, ..Default::default() };
+    // The sessions the user started, not the agents' own copies.
+    let filter = db::SessionListFilter { workspaces: std::slice::from_ref(&ws), sort: db::SessionSort::Activity, top_level_only: true, ..Default::default() };
     let (rows, _, more) = db::list_sessions_page(pool, None, LIST_SESSIONS_MAX, &filter).await.map_err(err)?;
     if rows.is_empty() {
         return Ok(format!("No sessions yet in '{}' ({ws}). Omit session_id to start one.", target.name));

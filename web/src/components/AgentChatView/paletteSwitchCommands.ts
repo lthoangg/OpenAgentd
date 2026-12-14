@@ -54,8 +54,8 @@ const URGENCY: Record<SessionStatus, number> = { needs_input: 0, running: 1, fai
 
 /**
  * A session's state as the sidebar reads it (no unread state here: the
- * palette is built from query data alone). A lead whose subagents still
- * work is running.
+ * palette is built from query data alone). A lead whose delegated agents
+ * still work is running.
  */
 function stateOf(session: SessionResponse): SessionStatus {
   return sessionStatus(session, false)
@@ -85,7 +85,7 @@ function sessionPage(
     ? input.workspaceSessions.sessions
     : input.sessions
   const sessions = loaded
-    .filter((s) => s.id !== input.currentSessionId && !s.parent_session_id && sameWorkspacePath(s.workspace, path))
+    .filter((s) => s.id !== input.currentSessionId && sameWorkspacePath(s.workspace, path))
     .sort(byUrgency)
     .map((s): Command => ({
       id: `session:${s.id}`,
@@ -127,7 +127,7 @@ function workspaceCommands(input: SwitchCommandsInput, handlers: SwitchCommandHa
     const row = s.workspace ? rows.find((r) => sameWorkspacePath(r.path, s.workspace)) : undefined
     const at = sessionActivityTime(s) ?? ''
     if (row && at > (lastActive.get(row.path) ?? '')) lastActive.set(row.path, at)
-    if (!row || s.parent_session_id || s.id === input.currentSessionId) continue
+    if (!row || s.id === input.currentSessionId) continue
     const state = stateOf(s)
     if (state !== 'needs_input' && state !== 'running') continue
     const held = urgent.get(row.path)

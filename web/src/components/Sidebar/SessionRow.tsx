@@ -1,85 +1,25 @@
-import { memo, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useEffect, useMemo, useRef } from 'react'
 import type React from 'react'
-import { ArrowUpRight, Bot, MoreHorizontal, Pin, PinOff, Trash2 } from 'lucide-react'
-import { useSessionTeamQuery } from '@/queries/useSessionsQuery'
-import type { SessionResponse, TeamMember } from '@/api/types'
-import { teamStatusView } from '@/components/ToolCall/teamStatus'
+import { MoreHorizontal, Pin, PinOff, Trash2 } from 'lucide-react'
+import type { SessionResponse } from '@/api/types'
 import { useUnreadStore } from '@/stores/useUnreadStore'
 import { formatRelativeDate } from '@/utils/format'
 import { workspaceLabel } from '@/utils/workspace'
 import { useCompactRelative } from '@/hooks/useCompactRelative'
-import { newestFirst, sessionActivityTime } from './helpers'
+import { sessionActivityTime } from './helpers'
 import { LongPressButton } from '@/components/ui/long-press-button'
 import { InlineTitleInput } from '@/components/ui/inline-title-input'
 import { AnimatedTitle, useTitleWash } from '@/components/ui/animated-title'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Collapsible } from '@/components/ui/collapsible'
 import { sessionPrefetchProps } from '@/lib/session-prefetch-row'
 import { SessionStatusMark, sessionStateWord, sessionStatus } from './SessionStatusMark'
-import { sessionActivity, sessionWorking } from '@/lib/active-sessions'
 import { LIST_ROW_GEOMETRY, ROW_ACTION, listRowSurface, listRowText, rowActionsReveal } from '@/components/ui/list-row'
 import { SwipeRow, type SwipeAction } from '@/components/phone/SwipeRow'
 import { cn } from '@/lib/utils'
-import { CountChip } from './CountChip'
-import { TREE_INDENT_PX } from './tree-indent'
 import { useSidebarPage } from './SidebarPageContext'
 
 function isModifiedPrimaryClick(event: React.MouseEvent): boolean {
   return event.button === 0 && (event.metaKey || event.ctrlKey)
-}
-
-/** One session a row handed work to, as the sidebar lists it. */
-interface ChildRow {
-  session: SessionResponse
-  /** ``agent#<n>`` (older sessions: ``<profile>#<n>``): the name the sender's ``team`` calls use. */
-  handle: string
-  title: string
-  workspace: string
-  /** The state mark, from the link's state and the session's own turn. */
-  mark: 'needs_input' | 'running' | 'failed' | 'idle'
-  /** The state in words, for the row's tooltip and the mark's label. */
-  word: string | null
-}
-
-/**
- * The rows under a session: the sessions it handed work to (child session
- * rows, which may run in other workspaces), enriched with the team roster
- * (handle, link state) when that is loaded. A roster entry the list does not
- * carry yet (a send the list has not refetched) still gets its row.
- */
-function childRows(session: SessionResponse, team: readonly TeamMember[] | undefined): ChildRow[] {
-  const bySession = new Map((team ?? []).map((member) => [member.session_id, member]))
-  const rows = (session.subagents ?? []).map((child): ChildRow => build(session, child, bySession.get(child.id)))
-  const listed = new Set(rows.map((row) => row.session.id))
-  for (const member of team ?? []) {
-    if (listed.has(member.session_id)) continue
-    const child: SessionResponse = {
-      id: member.session_id,
-      parent_session_id: session.id,
-      title: member.title,
-      workspace: member.workspace,
-      running: member.running,
-      created_at: member.created_at,
-      agent_name: member.handle,
-      updated_at: member.updated_at,
-    }
-    rows.push(build(session, child, member))
-  }
-  return rows
-}
-
-function build(parent: SessionResponse, child: SessionResponse, member: TeamMember | undefined): ChildRow {
-  const handle = member?.handle || child.agent_name || child.id
-  const workspace = child.workspace || member?.workspace || parent.workspace || ''
-  const view = teamStatusView(member?.status, { running: child.running ?? member?.running, needsInput: child.needs_input === true })
-  const rawTitle = child.title || member?.title || ''
-  // An agent is named by its handle. Its automatic title is the handle, or
-  // on older rows the handle and its task (``explorer#1: Map the code``);
-  // either way no second name shows. A title someone gave it (which may
-  // merely have a colon in it) shows after the handle.
-  const title = rawTitle === handle || /^[\w.-]+#\d+:/.test(rawTitle) ? '' : rawTitle
-  const mark = view?.waiting ? 'needs_input' : view?.running ? 'running' : view?.tone === 'error' ? 'failed' : 'idle'
-  return { session: { ...child, parent_session_id: parent.id, workspace, title: rawTitle || null }, handle, title, workspace, mark, word: view?.label ?? null }
 }
 
 /** Where a session's context menu opens: the pointer, or the row for keys. */
@@ -99,7 +39,7 @@ function menuBelow(button: HTMLElement): MenuPoint {
 
 /**
  * A row on the phone's Sessions screen swipes left to Pin and Delete; any
- * other row (the drawer, desktop, a subagent) is drawn as it is. A full
+ * other row (the drawer, desktop) is drawn as it is. A full
  * swipe deletes, as Mail's does.
  */
 function SwipeActions({
@@ -119,73 +59,10 @@ function SwipeActions({
   )
 }
 
-/**
- * A session another workspace ran for this row's session: the workspace in
- * mono, then the title, like a subagent row. Selecting it opens that
- * session in its own workspace. A child row has the geometry and text of
- * every other list row (``list-row``): the name is its one emphasis.
- */
-function LinkedSessionRow({
-  session,
-  isCurrent,
-  mobileLongPressActions,
-  onSelect,
-  onContextActions,
-}: {
-  session: SessionResponse
-  isCurrent: boolean
-  mobileLongPressActions: boolean
-  onSelect: (session: SessionResponse, event: React.MouseEvent) => void
-  onContextActions: (session: SessionResponse, at: MenuPoint) => void
-}) {
-  const unread = useUnreadStore((state) => state.ids.includes(session.id))
-  const failed = useUnreadStore((state) => state.failed.includes(session.id))
-  const status = sessionStatus(session, unread, failed)
-  const title = session.title || 'Untitled'
-  const where = workspaceLabel(session.workspace ?? '')
-  const stateWord = sessionStateWord(status)
-  return (
-    <div data-linked-session={session.id} className={`group/sub flex h-(--spacing-list-row) items-center rounded-control pr-1 ${listRowSurface(isCurrent)}`}>
-      <button
-        type="button"
-        title={[title, where, stateWord].filter(Boolean).join(' · ')}
-        data-sidebar-session=""
-        aria-current={isCurrent ? 'page' : undefined}
-        aria-label={`${title}, in ${where}${stateWord ? `, ${stateWord}` : ''}`}
-        {...(isCurrent ? {} : sessionPrefetchProps(session.id, session.workspace))}
-        onClick={(e) => onSelect(session, e)}
-        onContextMenu={(e) => {
-          if (mobileLongPressActions) return
-          e.preventDefault()
-          onContextActions(session, e)
-        }}
-        className={`${LIST_ROW_GEOMETRY} transition-colors ${listRowText(isCurrent)}`}
-      >
-        <SessionStatusMark status={status} />
-        <span data-linked-workspace className="max-w-[45%] shrink-0 truncate font-mono text-(--color-text)">
-          {where}
-        </span>
-        <span className="min-w-0 flex-1 truncate">{title}</span>
-      </button>
-      <button
-        type="button"
-        onClick={(e) => onContextActions(session, menuBelow(e.currentTarget))}
-        className={`${ROW_ACTION} ${mobileLongPressActions ? 'hidden' : rowActionsReveal('sub')}`}
-        aria-haspopup="menu"
-        aria-label={`More actions for ${title}`}
-        title="More"
-      >
-        <MoreHorizontal size={12} aria-hidden="true" />
-      </button>
-    </div>
-  )
-}
-
 function SessionRowView({
   session,
   isCurrent,
   isEditing,
-  currentSessionId,
   path,
   checkoutName,
   contextLabel = null,
@@ -203,7 +80,6 @@ function SessionRowView({
   session: SessionResponse
   isCurrent: boolean
   isEditing: boolean
-  currentSessionId?: string
   path: string
   /** Worktree the session runs in, when the list spans several checkouts. */
   checkoutName: string | null
@@ -236,13 +112,12 @@ function SessionRowView({
   const sessionDate = formatRelativeDate(activityAt)
   const sessionAge = useCompactRelative(activityAt)
   const pinned = Boolean(session.pinned_at)
-  // Only top-level sessions can be pinned.
-  const canPin = Boolean(onSessionPinToggle) && !session.parent_session_id
+  const canPin = Boolean(onSessionPinToggle)
   // The Sessions screen (``page``): Pin and Delete behind a left swipe, Delete
   // last, at the edge. A session still asks before it is deleted, and the
   // row stays put while it is renamed or a chat covers the screen.
   const page = useSidebarPage()
-  const swipeActions: SwipeAction[] | null = page && !session.parent_session_id
+  const swipeActions: SwipeAction[] | null = page
     ? [
         ...(canPin
           ? [{
@@ -270,60 +145,10 @@ function SessionRowView({
   // "Show details" off hides the age; the tooltip still carries it.
   const ageVisibility = showDetails ? metaVisibility : 'hidden'
 
-  const isChildSessionCurrent = Boolean(
-    currentSessionId && session.subagents?.some((s) => s.id === currentSessionId)
-  )
-  const isTargetSession = isCurrent || currentSessionId === session.id || isChildSessionCurrent
-  const { data: teamData } = useSessionTeamQuery(session.id, isTargetSession)
-  const team = teamData?.team
-  const subagentRows = childRows(session, team)
-  // Newest update on top: the list row's last message when the session list
-  // carries it, else when the agent started.
-  const subagents = newestFirst(subagentRows, (sub) => sessionActivityTime(sub.session))
-
-  const hasSubagents = subagents.length > 0
-  const isChildActive = subagents.some((sub) => sub.session.id === currentSessionId)
-  const hasWaitingSubagent = subagents.some((sub) => sub.mark === 'needs_input')
-  const hasWorkingSubagent = subagents.some((sub) => sub.mark === 'running')
-  const hasActiveWork = hasWaitingSubagent || hasWorkingSubagent
-
-  // Subagents start folded behind the count pill (its dot still shows
-  // activity); only an open subagent forces its lead's list open.
-  const [expandedOverride, setExpandedOverride] = useState<boolean | null>(null)
-  const isExpanded = isChildActive || (expandedOverride ?? false)
-  const subagentToggleLabel = `${isExpanded ? 'Collapse' : 'Expand'} ${subagents.length} ${subagents.length === 1 ? 'agent' : 'agents'}`
-
-  // Sessions other workspaces ran for this one fold behind their own count
-  // pill; opening one of them keeps the group open. Newest update on top
-  // (the server sends them oldest first).
-  // A child another workspace runs is also in ``subagents``: list it once.
-  const childIds = new Set(subagents.map((sub) => sub.session.id))
-  const linked = newestFirst((session.linked_sessions ?? []).filter((s) => !childIds.has(s.id)), sessionActivityTime)
-  const hasLinked = linked.length > 0
-  const isLinkedCurrent = Boolean(currentSessionId) && linked.some((s) => s.id === currentSessionId)
-  const [linkedOverride, setLinkedOverride] = useState<boolean | null>(null)
-  const isLinkedExpanded = isLinkedCurrent || (linkedOverride ?? false)
-  const linkedWaiting = linked.some((s) => sessionActivity(s) === 'needs_input')
-  const linkedWorking = linked.some(sessionWorking)
-  const linkedToggleLabel = `${isLinkedExpanded ? 'Collapse' : 'Expand'} ${linked.length} ${linked.length === 1 ? 'session' : 'sessions'} in other workspaces`
   const sentFrom = session.sent_from ?? null
   const sentFromName = sentFrom ? workspaceLabel(sentFrom.workspace) : null
-  const selectLinked = (target: SessionResponse, event: React.MouseEvent) => onSessionSelect(target, target.workspace ?? path, event)
-
-  // Right and Left expand and collapse the row's subagents.
-  const handleRowKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
-    if (hasSubagents && event.key === 'ArrowRight' && !isExpanded) {
-      event.preventDefault()
-      setExpandedOverride(true)
-    } else if (hasSubagents && event.key === 'ArrowLeft' && isExpanded && !isChildActive) {
-      // Otherwise Left moves up to the workspace (Sidebar handles it).
-      event.preventDefault()
-      setExpandedOverride(false)
-    }
-  }
-
   return (
-    // data-flip-id: the list slides this row (and its subagents) when it moves.
+    // data-flip-id: the list slides this row when it moves.
     <div className="space-y-px" data-flip-id={session.id}>
       {/* The row's own markup is wrapped, not re-indented, so a diff of it
           stays readable; off the page the wrapper renders nothing. */}
@@ -351,14 +176,13 @@ function SessionRowView({
         // A ``title``, drawn by the app's title layer: a long session list
         // mounted a full tooltip component per row.
         <LongPressButton
-                title={[sessionTitle, stateWord, contextLabel, checkoutName && `worktree ${checkoutName}`, sessionDate].filter(Boolean).join(' · ')}
+                title={[sessionTitle, session.read_only && 'read-only', stateWord, contextLabel, checkoutName && `worktree ${checkoutName}`, sessionDate].filter(Boolean).join(' · ')}
                 enabled={mobileLongPressActions}
                 onLongPress={() => onSessionLongPress(session)}
                 type="button"
                 data-sidebar-session=""
                 aria-current={isCurrent ? 'page' : undefined}
                 {...(isCurrent ? {} : sessionPrefetchProps(session.id, session.workspace))}
-                onKeyDown={handleRowKeyDown}
                 onMouseDown={(e) => {
                   if (!isModifiedPrimaryClick(e)) return
                   onSessionSelect(session, path, e)
@@ -392,55 +216,6 @@ function SessionRowView({
               </LongPressButton>
         )}
         </div>
-        {/* Subagents fold behind a count pill beside the title, so rows
-            without any keep no chevron gutter before it. */}
-        {hasSubagents && !isEditing && (
-          <CountChip
-            icon={Bot}
-            count={subagents.length}
-            active={!isExpanded && hasActiveWork}
-            expanded={isExpanded}
-            mark={!isExpanded && hasActiveWork ? (
-              <SessionStatusMark
-                status={hasWaitingSubagent ? 'needs_input' : 'running'}
-                label={hasWaitingSubagent ? 'An agent it started needs you' : 'An agent it started is working'}
-              />
-            ) : undefined}
-            onClick={(e) => {
-              e.stopPropagation()
-              e.preventDefault()
-              setExpandedOverride(!isExpanded)
-            }}
-            aria-expanded={isExpanded}
-            aria-label={subagentToggleLabel}
-            title={subagentToggleLabel}
-          />
-        )}
-        {/* Sessions other workspaces ran for this one, behind their own
-            pill: the arrow says they live elsewhere. */}
-        {hasLinked && !isEditing && (
-          <CountChip
-            data-linked-toggle=""
-            icon={ArrowUpRight}
-            count={linked.length}
-            active={!isLinkedExpanded && (linkedWaiting || linkedWorking)}
-            expanded={isLinkedExpanded}
-            mark={!isLinkedExpanded && (linkedWaiting || linkedWorking) ? (
-              <SessionStatusMark
-                status={linkedWaiting ? 'needs_input' : 'running'}
-                label={linkedWaiting ? 'A session in another workspace needs you' : 'A session in another workspace is running'}
-              />
-            ) : undefined}
-            onClick={(e) => {
-              e.stopPropagation()
-              e.preventDefault()
-              setLinkedOverride(!isLinkedExpanded)
-            }}
-            aria-expanded={isLinkedExpanded}
-            aria-label={linkedToggleLabel}
-            title={linkedToggleLabel}
-          />
-        )}
         {/* Meta slot: at rest it reads the age and nothing else; hover/focus
             swaps it for the row actions in the same place, so neither
             covers the title. Where the session lives (its
@@ -514,80 +289,6 @@ function SessionRowView({
       </div>
       </SwipeActions>
 
-      {/* Flat, no guide: subagent marks line up under the lead's title (the
-          tree's one indent). The rows fold open and shut (height motion). */}
-      <Collapsible open={hasSubagents && isExpanded}>
-        <div className="space-y-px py-0.5" style={{ paddingLeft: TREE_INDENT_PX }}>
-          {subagents.map((sub) => {
-            const subId = sub.session.id
-            const isSubCurrent = subId === currentSessionId
-            return (
-              <div key={subId} className={`group/sub flex h-(--spacing-list-row) items-center rounded-control pr-1 ${listRowSurface(isSubCurrent)}`}>
-                    <button
-                      type="button"
-                      title={[sub.title ? `${sub.handle}: ${sub.title}` : sub.handle, sub.session.read_only ? 'read-only' : null, sub.word].filter(Boolean).join(' · ')}
-                      data-sidebar-session=""
-                      aria-current={isSubCurrent ? 'page' : undefined}
-                      {...(isSubCurrent ? {} : sessionPrefetchProps(subId, sub.workspace))}
-                      onClick={(e) => {
-                        // It may run in another workspace than its sender.
-                        onSessionSelect(sub.session, sub.workspace || path, e)
-                      }}
-                      onContextMenu={(e) => {
-                        if (mobileLongPressActions) return
-                        e.preventDefault()
-                        onSessionContextActions(sub.session, e)
-                      }}
-                      className={`${LIST_ROW_GEOMETRY} transition-colors ${listRowText(isSubCurrent)}`}
-                    >
-                      <SessionStatusMark
-                        status={sub.mark}
-                        label={sub.mark === 'needs_input' ? 'Agent needs you' : sub.mark === 'failed' ? 'Agent ended with an error' : 'Agent working'}
-                      />
-                      {/* Capped: a handle can fall back to the session id. */}
-                      <span className="max-w-[45%] shrink-0 truncate font-mono text-(--color-text)">
-                        {sub.handle}
-                      </span>
-                      {sub.session.read_only && (
-                        <span className="shrink-0 text-meta text-(--color-text-muted)">read-only</span>
-                      )}
-                      {sub.title && (
-                        <span className="min-w-0 flex-1 truncate">
-                          {sub.title}
-                        </span>
-                      )}
-                    </button>
-              <button
-                type="button"
-                onClick={(e) => onSessionContextActions(sub.session, menuBelow(e.currentTarget))}
-                className={`${ROW_ACTION} ${mobileLongPressActions ? 'hidden' : rowActionsReveal('sub')}`}
-                aria-haspopup="menu"
-                aria-label={`More actions for agent ${sub.handle}`}
-                title="More"
-              >
-                <MoreHorizontal size={12} aria-hidden="true" />
-              </button>
-            </div>
-            )
-          })}
-        </div>
-      </Collapsible>
-
-      {/* Sessions other workspaces ran for this one, down the whole chain. */}
-      <Collapsible open={hasLinked && isLinkedExpanded}>
-        <div className="space-y-px py-0.5" style={{ paddingLeft: TREE_INDENT_PX }} data-linked-sessions="">
-          {linked.map((item) => (
-            <LinkedSessionRow
-              key={item.id}
-              session={item}
-              isCurrent={item.id === currentSessionId}
-              mobileLongPressActions={mobileLongPressActions}
-              onSelect={selectLinked}
-              onContextActions={onSessionContextActions}
-            />
-          ))}
-        </div>
-      </Collapsible>
     </div>
   )
 }

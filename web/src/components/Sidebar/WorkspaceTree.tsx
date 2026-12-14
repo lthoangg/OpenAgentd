@@ -442,9 +442,8 @@ export function WorkspaceTree({
 
             <Collapsible open={sourceIsExpanded || sourceHasRunningSession} motion="input">
               {/* One level: every checkout's sessions hang off a single
-                  guide under the chevron (the tree's one indent, which a
-                  session's subagent rows use too), status marks under the
-                  folder. Expanding and collapsing fold the rows (height motion). */}
+                  guide under the chevron (the tree's one indent), status
+                  marks under the folder. Expanding and collapsing fold the rows (height motion). */}
               <div className="mr-1.5 border-l border-(--color-border-subtle) pb-1 pl-1" style={{ marginLeft: TREE_INDENT_PX }}>
                 {checkouts.selected && sourceIsExpanded && (
                   // The active filter, named where its sessions are, with

@@ -116,6 +116,8 @@ export function useSessionActions({
   }
 
   const handleSessionEdit = (session: SessionResponse) => {
+    // A delegated session is named by its handle, which is not renamed.
+    if (session.parent_session_id) return
     setEditingSessionId(session.id)
   }
 
@@ -148,20 +150,17 @@ export function useSessionActions({
 
   // One list for a session's ⋯ menu, right-click and the phone's sheet.
   const sessionMenuActions = (session: SessionResponse): SessionMenuAction[] => {
-    // Subagents are their parent's: no pin, and their title is their task.
-    const topLevel = !session.parent_session_id
     const actions: SessionMenuAction[] = []
     if (isTauri && !isTauriMobile) {
       actions.push({ id: 'window', label: 'Open in new window', run: () => openInNewWindow(session) })
     }
-    if (topLevel) {
-      actions.push({ id: 'rename', label: 'Rename', run: () => handleSessionEdit(session) })
-      actions.push({
-        id: 'pin',
-        label: session.pinned_at ? 'Unpin' : 'Pin',
-        run: () => toggleSessionPinned(session),
-      })
-    }
+    // A delegated session is named by its handle, which is not renamed.
+    if (!session.parent_session_id) actions.push({ id: 'rename', label: 'Rename', run: () => handleSessionEdit(session) })
+    actions.push({
+      id: 'pin',
+      label: session.pinned_at ? 'Unpin' : 'Pin',
+      run: () => toggleSessionPinned(session),
+    })
     // The ellipsis says a dialog follows, which only a working session gets.
     actions.push({ id: 'delete', label: sessionWorking(session) ? 'Delete session…' : 'Delete session', danger: true, separatorBefore: actions.length > 0, run: () => requestSessionDelete(session) })
     return actions

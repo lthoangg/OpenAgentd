@@ -345,8 +345,7 @@ export function Sidebar({
   const openWorkspaceLatest = async (path: string, listPaths: readonly string[], sessionTarget: string) => {
     setExpandedWorkspaces((current) => addExpandedPaths(current, [path]))
     if (path === activeWorkspace || worktreeSourceByDirectory.get(activeWorkspace ?? '') === path) return
-    const inList = (session: SessionResponse) =>
-      !session.parent_session_id && listPaths.includes(session.workspace ?? '')
+    const inList = (session: SessionResponse) => listPaths.includes(session.workspace ?? '')
     // The all-workspaces list is newest first, so a workspace's newest
     // session is in it whenever any of its sessions is.
     let latest: SessionResponse | undefined = listPaths

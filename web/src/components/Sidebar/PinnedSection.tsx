@@ -30,7 +30,7 @@ export function PinnedSection({
   const setCollapsed = useSidebarViewStore((s) => s.setPinnedCollapsed)
   const stable = useStableSessionHandlers(handlers)
   const listId = useId()
-  const sessions = (data?.pages.flatMap((page) => page.data) ?? []).filter((session) => !session.parent_session_id)
+  const sessions = data?.pages.flatMap((page) => page.data) ?? []
   // The section folds in with the first pin and out with the last, instead
   // of pushing the list below it in one frame; while it folds out it keeps
   // showing the row that was just unpinned.
@@ -60,7 +60,6 @@ export function PinnedSection({
               session={session}
               isCurrent={session.id === currentSessionId}
               isEditing={session.id === editingSessionId}
-              currentSessionId={currentSessionId}
               path={session.workspace ?? ''}
               checkoutName={null}
               contextLabel={workspaceName(session.workspace ?? '')}

@@ -23,10 +23,10 @@ as a message that starts the lead's next turn.
   (the note it copied), a fork on a worktree (still the copied one) and a
   fresh copy (its own). The demo repository commits an `AGENTS.md` for this,
   and the transcript never shows it.
-- The agent's session is nested under the lead in the sidebar (and only
-  there), opens with a **Forked from <lead> · N messages** divider over its
-  own task, a composer and a **Started by <lead>** strip, and the strip opens
-  the lead again.
+- The agent's session is a row of its own in the sidebar, beside the lead's
+  (no count pill, no fold under the lead). It opens with a **Forked from
+  <lead> · N messages** divider over its own task, a composer and a **Started
+  by <lead>** strip, and the strip opens the lead again.
 - `team(mode="explore")` (`read_only` is the earlier name) and
   `mode="review"` start a fresh agent (no fork divider) on the explore model
   and the edit-and-review model from Settings; an empty one uses the model
@@ -77,7 +77,7 @@ as a message that starts the lead's next turn.
   nothing about the transcript; the fork divider does. An earlier bug (a
   fork's own `agent#1` named like the fork) rendered the session empty while
   those two checks passed.
-- Every run leaves leads with the same "Expand 2 agents" toggle, so the
-  journey expands its own lead with ArrowRight on that lead's row.
+- Every run's agents are named `agent#1`, so the journey finds its own row by
+  the session id the team roster gives (`data-flip-id` on the row).
 - `model.jsonl` keeps every request since `up`, so a failed earlier run's
   conversations show in `cache_prefix.py` too.

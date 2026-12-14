@@ -160,14 +160,14 @@ describe('a workspace session page', () => {
     expect(handlers.newSession).toHaveBeenCalledWith('/repo/docs')
   })
 
-  it('lists the workspace’s other top-level sessions, what needs you first, then running, then newest', () => {
+  it('lists the workspace’s other sessions, what needs you first, then running, then newest', () => {
     const { commands, handlers } = build({
       sessions: [
         session('current'),
         session('idle', { title: null, updated_at: '2026-05-01T09:00:00Z' }),
         session('busy', { title: 'Fix login', running: true }),
         session('asking', { title: 'Plan release', running: true, needs_input: true, updated_at: '2026-05-01T10:00:00Z' }),
-        session('child', { parent_session_id: 'busy' }),
+        session('child', { title: 'agent#1', parent_session_id: 'busy', updated_at: '2026-05-01T08:00:00Z' }),
         session('elsewhere', { workspace: '/repo/docs' }),
       ],
     })
@@ -177,14 +177,15 @@ describe('a workspace session page', () => {
       ['Plan release', 'Needs you'],
       ['Fix login', 'Running'],
       ['Untitled session', '3h'],
+      ['agent#1', '4h'],
     ])
-    expect(page.commands.slice(1).map((c) => c.status)).toEqual(['needs_input', 'running', 'idle'])
+    expect(page.commands.slice(1).map((c) => c.status)).toEqual(['needs_input', 'running', 'idle', 'idle'])
     page.commands[2].action()
     expect(handlers.openSession).toHaveBeenCalledWith(expect.objectContaining({ id: 'busy' }))
   })
 
-  it('counts a lead whose subagents still work as running', () => {
-    const { commands } = build({ sessions: [session('lead', { title: 'Lead', running: false, subagents: [session('sub', { running: true, parent_session_id: 'lead' })] })] })
+  it('counts a lead whose delegated agents still work as running', () => {
+    const { commands } = build({ sessions: [session('lead', { title: 'Lead', running: false, activity: 'waiting' })] })
     const [, lead] = byId(workspaces(commands), 'workspace:/repo/app').page!.commands
     expect([lead.description, lead.status]).toEqual(['Running', 'running'])
   })

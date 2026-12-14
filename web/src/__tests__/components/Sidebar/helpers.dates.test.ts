@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import type { SessionResponse } from '@/api/types'
-import { groupSessionsByDate, groupSessionsByStatus, newestFirst, orderWorkspacePaths } from '@/components/Sidebar/helpers'
+import { groupSessionsByDate, groupSessionsByStatus, orderWorkspacePaths } from '@/components/Sidebar/helpers'
 import type { CodingWorkspaceTreeRepository } from '@/api/types'
 
 const session = (id: string, fields: Partial<SessionResponse> = {}): SessionResponse => ({
@@ -104,21 +104,22 @@ describe('groupSessionsByStatus', () => {
     expect(groupSessionsByStatus([], [])).toEqual([])
   })
 
-  it('keeps a lead under Running while its subagents still work', () => {
-    const lead = session('lead', { running: false, subagents: [session('child', { running: true, parent_session_id: 'lead' })] })
+  it('keeps a lead under Running while its delegated agents still work', () => {
+    const lead = session('lead', { running: false, activity: 'waiting' })
     const groups = groupSessionsByStatus([lead], [lead])
     expect(groups.map((g) => [g.label, g.sessions.map((s) => s.id)])).toEqual([['Running', ['lead']]])
   })
 
-  it('keeps a session an agent started out of Running, in Recent instead', () => {
+  it('lists a delegated session and one another workspace started under Running like any other', () => {
+    const delegated = session('delegated', { running: true, parent_session_id: 'lead' })
     const sent = session('sent', { running: true, sent_from: { session_id: 'elsewhere', workspace: '/w' } })
-    const groups = groupSessionsByStatus([sent], [sent])
-    expect(groups.map((g) => [g.label, g.sessions.map((s) => s.id)])).toEqual([['Recent', ['sent']]])
+    const groups = groupSessionsByStatus([delegated, sent], [delegated, sent])
+    expect(groups.map((g) => [g.label, g.sessions.map((s) => s.id)])).toEqual([['Running', ['delegated', 'sent']]])
   })
 
-  it('orders newest first, keeping ties and putting undated items last', () => {
-    const rows = [{ id: 'a', t: '2026-01-01T00:00:00Z' }, { id: 'none', t: null }, { id: 'b', t: '2026-03-01T00:00:00Z' }, { id: 'a2', t: '2026-01-01T00:00:00Z' }]
-    expect(newestFirst(rows, (r) => r.t).map((r) => r.id)).toEqual(['b', 'a', 'a2', 'none'])
+  it('lists a delegated session that asks the user a question under Needs you', () => {
+    const delegated = session('delegated', { running: true, needs_input: true, parent_session_id: 'lead' })
+    expect(groupSessionsByStatus([delegated], [delegated]).map((g) => [g.label, g.sessions.map((s) => s.id)])).toEqual([['Needs you', ['delegated']]])
   })
 
   it('shows a pinned session only in Pinned, even when it needs you', () => {

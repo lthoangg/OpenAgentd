@@ -29,7 +29,7 @@ use sqlx::{Connection, SqliteConnection, SqlitePool};
 use std::path::Path;
 
 /// Alembic head revision this build is schema-compatible with.
-pub const ALEMBIC_HEAD: &str = "00000041";
+pub const ALEMBIC_HEAD: &str = "00000042";
 
 /// `(revision, statements)` in upgrade order.
 ///
@@ -121,7 +121,12 @@ pub const ALEMBIC_HEAD: &str = "00000041";
 /// - 00000041: `chat_sessions.frozen_prompt`, the prompt text a session froze
 ///   on its first call (`agent::session_frozen`), as a JSON object, so a
 ///   restart sends the same tools block. NULL until the first freeze.
-pub const MIGRATIONS: [(&str, &str); 41] = [
+/// - 00000042: the session list's four indexes (`created_at` and
+///   `last_message_at`, each alone and under `workspace`) no longer lead with
+///   `parent_session_id`. The list holds delegated sessions too, so it no
+///   longer filters on `parent_session_id IS NULL`; the lookups that still do
+///   (the newest session of a workspace) filter on the index's rows instead.
+pub const MIGRATIONS: [(&str, &str); 42] = [
     ("00000001", include_str!("../resources/migrations/00000001.sql")),
     ("00000002", include_str!("../resources/migrations/00000002.sql")),
     ("00000003", include_str!("../resources/migrations/00000003.sql")),
@@ -163,6 +168,7 @@ pub const MIGRATIONS: [(&str, &str); 41] = [
     ("00000039", include_str!("../resources/migrations/00000039.sql")),
     ("00000040", include_str!("../resources/migrations/00000040.sql")),
     ("00000041", include_str!("../resources/migrations/00000041.sql")),
+    ("00000042", include_str!("../resources/migrations/00000042.sql")),
 ];
 
 /// The values each status column may hold (00000034). The machines that
@@ -566,10 +572,10 @@ CREATE INDEX ix_session_messages_session_seq_id ON session_messages (session_id,
 CREATE INDEX ix_session_messages_session_id ON session_messages (session_id, id);
 CREATE INDEX ix_chat_sessions_parent_agent_created ON chat_sessions (parent_session_id, agent_name, created_at);
 CREATE INDEX ix_chat_sessions_parent_created ON chat_sessions (parent_session_id, created_at, id);
-CREATE INDEX ix_chat_sessions_top_created ON chat_sessions (parent_session_id, created_at, id);
-CREATE INDEX ix_chat_sessions_top_workspace_created ON chat_sessions (parent_session_id, workspace, created_at, id);
-CREATE INDEX ix_chat_sessions_top_last_message ON chat_sessions (parent_session_id, last_message_at, id);
-CREATE INDEX ix_chat_sessions_top_workspace_last_message ON chat_sessions (parent_session_id, workspace, last_message_at, id);
+CREATE INDEX ix_chat_sessions_created ON chat_sessions (created_at, id);
+CREATE INDEX ix_chat_sessions_workspace_created ON chat_sessions (workspace, created_at, id);
+CREATE INDEX ix_chat_sessions_last_message ON chat_sessions (last_message_at, id);
+CREATE INDEX ix_chat_sessions_workspace_last_message ON chat_sessions (workspace, last_message_at, id);
 CREATE INDEX ix_chat_sessions_sent_from ON chat_sessions (sent_from_session_id) WHERE sent_from_session_id IS NOT NULL;
 CREATE UNIQUE INDEX ix_scheduled_task_slug ON scheduled_task (slug);
 CREATE UNIQUE INDEX ix_scheduled_task_name ON scheduled_task (name);

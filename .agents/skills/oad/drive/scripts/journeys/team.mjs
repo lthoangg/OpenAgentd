@@ -120,21 +120,26 @@ export default async function team({ page, expect, step, api, history, run, newS
     expect(JSON.stringify((await history(lead)).messages)).not.toContain("<project_instructions")
   })
 
-  await step("the agent is nested under the lead in the sidebar and opens", async () => {
+  let agentId
+  await step("the agent is a row of its own in the sidebar, beside the lead", async () => {
     if (phone) await page.getByRole("button", { name: "Back to Sessions" }).click()
     const list = page.getByRole("complementary").first()
-    // Earlier runs leave leads with the same toggle label, so open this
-    // lead's children from its own row: ArrowRight expands a row.
-    const leadRow = list.getByRole("button", { name: new RegExp(`^Team check ${run}`) })
-    await leadRow.focus()
-    await leadRow.press("ArrowRight")
-    const agentRow = list.getByRole("button", { name: /agent#1/ })
+    const { team } = await api("GET", `/agent/sessions/${lead}/team`)
+    agentId = team.find((m) => m.handle === "agent#1")?.session_id
+    // Every run's agents are named agent#1, so find this run's by its session.
+    const agentRow = list.locator(`[data-flip-id="${agentId}"] [data-sidebar-session]`)
     await expect(agentRow).toHaveCount(1)
-    await agentRow.click()
+    await expect(list.locator(`[data-flip-id="${lead}"]`)).toHaveCount(1)
+    // Nothing folds under the lead: no agent count, no indent.
+    await expect(list.getByRole("button", { name: /^(Expand|Collapse) \d+ agents?$/ })).toHaveCount(0)
+  })
+
+  await step("the agent's row opens its session", async () => {
+    const list = page.getByRole("complementary").first()
+    await list.locator(`[data-flip-id="${agentId}"] [data-sidebar-session]`).click()
     await until("the agent's session to open", async () => sessionId() && sessionId() !== lead)
     // Cross-check: the open session is the lead's agent#1.
-    const { team } = await api("GET", `/agent/sessions/${lead}/team`)
-    expect(team.find((m) => m.handle === "agent#1")?.session_id).toBe(sessionId())
+    expect(sessionId()).toBe(agentId)
     // The phone keeps the Started by strip over the composer; the desktop
     // header names the lead instead (HeaderCrumb).
     if (phone) await expect(page.getByRole("status").filter({ hasText: "Started by" })).toBeVisible()

@@ -264,39 +264,31 @@ describe('FlatSessionGroups', () => {
     expect(button.querySelector('.label-caps')).toBeNull()
   })
 
-  describe('sessions another workspace started', () => {
+  describe('sessions another workspace started, and delegated sessions', () => {
     const from = { session_id: 's-app', workspace: '/r/app', title: 'Orders API' }
     const infra = session('s-infra', 'Orders table', '/r/infra', HOUR, { running: true, sent_from: from })
-    // Newer than Orders table, so it nests first: the latest update is on top.
     const web = session('s-web', 'Orders page', '/r/web', HOUR / 2, { needs_input: true, sent_from: from })
-    const app = session('s-app', 'Orders API', '/r/app', 2 * HOUR, { background_work: true, linked_sessions: [infra, web] })
-    /** Titles of the list's own rows (not the ones nested under a sender). */
+    const app = session('s-app', 'Orders API', '/r/app', 2 * HOUR, { background_work: true })
+    const delegate = session('s-agent', 'agent#1', '/r/app', HOUR / 4, { running: true, parent_session_id: 's-app' })
     const ownRows = (root: ParentNode = document) =>
       Array.from(root.querySelectorAll('[data-session-row]')).map((row) => row.querySelector('[data-sidebar-session]')?.getAttribute('title')?.split(' · ')[0])
-    const expandLinked = () => fireEvent.click(screen.getByRole('button', { name: 'Expand 2 sessions in other workspaces' }))
-    const nested = () => Array.from(document.querySelectorAll('[data-linked-session]')).map((row) => row.getAttribute('data-linked-session'))
 
     for (const groupBy of ['date', 'none'] as const) {
-      it(`list once, under their sender (${groupBy})`, () => {
-        setup({ groupBy, all: [infra, app, web] })
-        expect(ownRows()).toEqual(['Orders API'])
-        expandLinked()
-        expect(nested()).toEqual(['s-web', 's-infra'])
+      it(`list as rows of their own, newest first, beside their sender (${groupBy})`, () => {
+        setup({ groupBy, all: [delegate, web, infra, app] })
+        expect(ownRows()).toEqual(['agent#1', 'Orders page', 'Orders table', 'Orders API'])
+        expect(document.querySelector('[data-linked-toggle], [data-count-chip]')).toBeNull()
       })
     }
 
-    it('list once by status too, and a question still shows under Needs you', () => {
-      setup({ groupBy: 'status', all: [infra, app, web], active: [infra, app, web] })
-      // Orders table runs, but only under its sender; the sender itself waits
-      // on the replies it is owed, so it is the one under Running.
+    it('group by status like any other: a question under Needs you, work under Running', () => {
+      setup({ groupBy: 'status', all: [delegate, web, infra, app], active: [delegate, web, infra, app] })
       expect(groupLabels()).toEqual(['Needs you', 'Running'])
       expect(ownRows(screen.getByRole('region', { name: 'Needs you' }))).toEqual(['Orders page'])
-      expect(ownRows(screen.getByRole('region', { name: 'Running' }))).toEqual(['Orders API'])
-      expandLinked()
-      expect(nested()).toEqual(['s-web', 's-infra'])
+      expect(ownRows(screen.getByRole('region', { name: 'Running' }))).toEqual(['agent#1', 'Orders table', 'Orders API'])
     })
 
-    it('keep their own row, marked with the sender, when the sender is not listed', () => {
+    it('mark the sender on a row whose sender is not listed too', () => {
       setup({ groupBy: 'none', all: [infra] })
       expect(ownRows()).toEqual(['Orders table'])
       expect(document.querySelector('[data-sent-from="s-app"]')?.textContent).toBe('app')

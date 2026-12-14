@@ -10,11 +10,11 @@ import type { Command } from '../CommandPalette'
 
 export const PIN_SESSION_COMMAND_ID = 'pin-session'
 
-type PinnableSession = Pick<SessionResponse, 'id' | 'pinned_at' | 'parent_session_id'>
+type PinnableSession = Pick<SessionResponse, 'id' | 'pinned_at'>
 
-/** No command for a draft, an unknown row, or a subagent (pinned with its parent). */
+/** No command for a draft or an unknown row. */
 export function buildPinCommand(session: PinnableSession | null, toggle: (id: string, pinned: boolean) => void): Command[] {
-  if (!session || session.parent_session_id) return []
+  if (!session) return []
   const pinned = Boolean(session.pinned_at)
   return [{
     id: PIN_SESSION_COMMAND_ID,

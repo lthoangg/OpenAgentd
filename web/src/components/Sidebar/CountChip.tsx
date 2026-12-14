@@ -4,11 +4,10 @@ import { rowChipClass } from '@/components/ui/list-row'
 import { cn } from '@/lib/utils'
 
 /**
- * The one count pill of a sidebar row: subagents, sessions in other
- * workspaces and worktrees all read the same way, ``[state mark] kind icon ·
- * count [fold chevron]``, in the 20px mono pill (``rowChipClass``) that inks
- * when ``active``. A pill that folds a list shows its chevron
- * (``expanded`` set); one that opens a menu (worktrees) has none.
+ * The one count pill of a sidebar row, ``[state mark] kind icon · count
+ * [fold chevron]``, in the 20px mono pill (``rowChipClass``) that inks when
+ * ``active``. A pill that folds a list shows its chevron (``expanded`` set);
+ * one that opens a menu (worktrees) has none.
  */
 export function CountChip({
   icon: Icon,

@@ -51,11 +51,10 @@ async fn deleting_a_session_removes_its_side_questions() {
     assert!(live_session_goal(&pool, &other.id).await.unwrap().is_some());
 }
 
-/// Sessions a workspace send started list under the session that sent it,
-/// down a chain of sends; the first sender keeps the link, and deleting it
-/// leaves the started sessions in place, unlinked.
+/// A workspace send records who sent it; the first sender keeps the link, and
+/// deleting it leaves the started sessions in place, unlinked.
 #[tokio::test]
-async fn linked_sessions_follow_sends_down_the_chain() {
+async fn a_send_links_its_session_to_the_first_sender() {
     let (_d, pool) = fresh().await;
     let new = |ws: &str| NewSession { workspace: ws.into(), ..Default::default() };
     let app = create_session(&pool, new("/r/app")).await.unwrap();
@@ -72,11 +71,6 @@ async fn linked_sessions_follow_sends_down_the_chain() {
     set_sent_from_session(&pool, &other.id, &other.id).await.unwrap();
     set_sent_from_session(&pool, &other.id, "00000000000000000000000000000001").await.unwrap();
 
-    let linked = list_linked_sessions(&pool, &[app.id.clone(), infra.id.clone(), other.id.clone()]).await.unwrap();
-    let under = |root: &str| linked.iter().filter(|(r, _)| r == root).map(|(_, s)| s.id.clone()).collect::<Vec<_>>();
-    assert_eq!(under(&app.id), vec![infra.id.clone(), web.id.clone(), seed.id.clone()]);
-    assert_eq!(under(&infra.id), vec![seed.id.clone()]);
-    assert!(under(&other.id).is_empty());
     assert_eq!(get_session(&pool, &infra.id).await.unwrap().unwrap().sent_from_session_id.as_deref(), Some(app.id.as_str()));
     assert_eq!(get_session(&pool, &other.id).await.unwrap().unwrap().sent_from_session_id, None);
 
@@ -236,6 +230,32 @@ async fn session_workspaces_lists_every_session_with_its_workspace() {
     let mut expected = vec![(a.id.clone(), "/w/app".to_string()), (b.id.clone(), "/w/site".to_string())];
     expected.sort();
     assert_eq!(rows, expected);
+}
+
+/// The list holds delegated sessions as it holds any other: paged, counted,
+/// filtered by workspace and pinned like the rest.
+#[tokio::test]
+async fn session_lists_include_delegated_sessions() {
+    let (_d, pool) = fresh().await;
+    let lead = create_session(&pool, NewSession { workspace: "/w/app".into(), ..Default::default() }).await.unwrap();
+    let child = create_session(&pool, NewSession { workspace: "/w/app".into(), parent_session_id: Some(lead.id.clone()), ..Default::default() }).await.unwrap();
+    let elsewhere = create_session(&pool, NewSession { workspace: "/w/web".into(), parent_session_id: Some(lead.id.clone()), ..Default::default() }).await.unwrap();
+    let ids = |rows: Vec<appv3_db::ChatSession>| rows.into_iter().map(|s| s.id).collect::<Vec<_>>();
+
+    let all = SessionListFilter::default();
+    let (first, cursor, more) = list_sessions_page(&pool, None, 2, &all).await.unwrap();
+    assert_eq!((ids(first), more), (vec![elsewhere.id.clone(), child.id.clone()], true));
+    assert_eq!(count_sessions_before(&pool, &cursor.unwrap(), &all).await.unwrap(), 1);
+    let scoped = ["/w/web".to_string()];
+    let only_web = SessionListFilter { workspaces: &scoped, ..Default::default() };
+    assert_eq!(ids(list_sessions_page(&pool, None, 10, &only_web).await.unwrap().0), vec![elsewhere.id.clone()]);
+
+    // Agents' own lists leave delegated sessions out.
+    let top = SessionListFilter { top_level_only: true, ..Default::default() };
+    assert_eq!(ids(list_sessions_page(&pool, None, 10, &top).await.unwrap().0), vec![lead.id.clone()]);
+
+    set_session_pinned(&pool, &child.id, true).await.unwrap();
+    assert_eq!(ids(list_pinned_sessions(&pool, &[]).await.unwrap()), vec![child.id.clone()]);
 }
 
 #[tokio::test]

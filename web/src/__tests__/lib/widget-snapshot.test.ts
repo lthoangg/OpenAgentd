@@ -82,10 +82,10 @@ describe('buildWidgetSnapshot', () => {
     expect(snapshot.updatedAt).toBe(NOW.toISOString())
   })
 
-  it('counts a lead whose subagents still work, or with background work, as working', () => {
+  it('counts a lead whose delegated agents still work, or with background work, as working', () => {
     const snapshot = buildWidgetSnapshot({
       active: pages(
-        session('delegating', 5, { subagents: [session('sub', 5, { running: true, parent_session_id: 'delegating' })] }),
+        session('delegating', 5, { activity: 'waiting' }),
         session('background', 6, { background_work: true }),
       ),
       recent: pages(),

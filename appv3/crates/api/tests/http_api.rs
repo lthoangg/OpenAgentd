@@ -582,10 +582,17 @@ async fn http_api_end_to_end() {
     assert_eq!(ids(&v), vec![sid.clone()], "{v}");
     let (_, v) = c.json("GET", &format!("/api/agent/sessions?{both}"), None).await;
     assert_eq!(ids(&v).len(), 2, "no pinned filter lists both: {v}");
-    // Only top-level sessions can be pinned: a child is not found here.
+    // A delegated session is a row like any other: it lists, and it pins.
     let child = appv3_db::create_session(&pool, appv3_db::NewSession { workspace: tree.into(), parent_session_id: Some(other.id.clone()), ..Default::default() }).await.unwrap();
-    let (st, _) = c.json("PATCH", &format!("/api/agent/sessions/{}", appv3_db::codec::api_uuid(&child.id)), Some(json!({"pinned": true}))).await;
-    assert_eq!(st, StatusCode::NOT_FOUND);
+    let child_id = appv3_db::codec::api_uuid(&child.id);
+    let (st, v) = c.json("PATCH", &format!("/api/agent/sessions/{child_id}"), Some(json!({"pinned": true}))).await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    let (_, v) = c.json("GET", &format!("/api/agent/sessions?{both}&pinned=true"), None).await;
+    let row = v["data"].as_array().unwrap().iter().find(|r| r["id"] == json!(child_id)).unwrap_or_else(|| panic!("the delegated session is not listed: {v}"));
+    assert_eq!(row["parent_session_id"], json!(other_id), "{v}");
+    assert!(row.get("subagents").is_none(), "{v}");
+    let (st, v) = c.json("PATCH", &format!("/api/agent/sessions/{child_id}"), Some(json!({"pinned": false}))).await;
+    assert_eq!(st, StatusCode::OK, "{v}");
     let (st, v) = c.json("PATCH", &other_uri, Some(json!({"pinned": false}))).await;
     assert_eq!(st, StatusCode::OK, "{v}");
     assert!(v.get("pinned_at").is_none(), "{v}");
@@ -2122,9 +2129,9 @@ async fn background_commands_flow(c: &Client, pool: &appv3_db::DbPool) {
     assert!(!dir.exists(), "the session's logs outlived it");
 }
 
-/// Sessions a workspace send started (v3 addition): the list nests them,
-/// down a chain, under the session that sent them (`linked_sessions`), and
-/// each names its sender (`sent_from`), in the list and in its detail.
+/// Sessions a workspace send started (v3 addition): each is a row of its own
+/// workspace's list and names its sender (`sent_from`), in the list and in its
+/// detail. Nothing nests under the sender.
 async fn linked_sessions_flow(c: &Client, pool: &appv3_db::DbPool) {
     let new = |ws: &str, title: &str| appv3_db::NewSession { workspace: ws.into(), title: Some(title.into()), ..Default::default() };
     let app = appv3_db::create_session(pool, new("/r/linked-app", "Orders API")).await.unwrap();
@@ -2137,17 +2144,15 @@ async fn linked_sessions_flow(c: &Client, pool: &appv3_db::DbPool) {
 
     let (st, v) = c.json("GET", &format!("/api/agent/sessions?workspaces={}", enc("/r/linked-app")), None).await;
     assert_eq!(st, StatusCode::OK, "{v}");
+    assert_eq!(v["data"].as_array().unwrap().len(), 1, "{v}");
     let row = &v["data"][0];
     assert_eq!(row["id"], json!(id(&app)), "{v}");
-    assert!(row.get("sent_from").is_none(), "{v}");
-    let linked: Vec<_> = row["linked_sessions"].as_array().unwrap().iter().map(|l| (l["id"].clone(), l["workspace"].clone(), l["running"].clone())).collect();
-    assert_eq!(linked, vec![(json!(id(&infra)), json!("/r/linked-infra"), json!(false)), (json!(id(&seed)), json!("/r/linked-web"), json!(false))], "{v}");
-    assert_eq!(row["linked_sessions"][1]["sent_from"]["session_id"], json!(id(&infra)), "{v}");
+    assert!(row.get("sent_from").is_none() && row.get("linked_sessions").is_none(), "{v}");
 
     let (_, v) = c.json("GET", &format!("/api/agent/sessions?workspaces={}", enc("/r/linked-infra")), None).await;
     let row = &v["data"][0];
     assert_eq!(row["sent_from"], json!({"session_id": id(&app), "workspace": "/r/linked-app", "title": "Orders API"}), "{v}");
-    assert_eq!(row["linked_sessions"][0]["id"], json!(id(&seed)), "{v}");
+    assert!(row.get("linked_sessions").is_none(), "{v}");
 
     let (_, v) = c.json("GET", &format!("/api/agent/sessions/{}", id(&infra)), None).await;
     assert_eq!(v["sent_from"]["session_id"], json!(id(&app)), "{v}");

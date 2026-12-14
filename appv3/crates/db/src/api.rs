@@ -28,7 +28,6 @@ pub struct SessionOverlay {
     pub estimated_cost_usd: Option<f64>,
     pub completion_tokens: Option<i64>,
     pub agent_name: Option<String>,
-    pub subagents: Vec<Value>,
     /// The session's live goal status (`active` or `paused`), if any.
     pub goal_status: Option<String>,
     /// The live goal's `(turns_used, max_turns)`, if any.
@@ -36,9 +35,6 @@ pub struct SessionOverlay {
     /// The session in another workspace whose send started this one:
     /// `{session_id, workspace, title}` (v3 addition, omitted when none).
     pub sent_from: Option<Value>,
-    /// Sessions in other workspaces this one's sends started, directly or
-    /// down a chain, oldest first (v3 addition, omitted when empty).
-    pub linked_sessions: Vec<Value>,
 }
 
 fn put(map: &mut Map<String, Value>, key: &str, value: Option<Value>) {
@@ -68,7 +64,6 @@ pub fn session_response(s: &ChatSession, o: &SessionOverlay) -> Map<String, Valu
     put(&mut m, "estimated_cost_usd", o.estimated_cost_usd.map(|c| serde_json::json!(c)));
     put(&mut m, "completion_tokens", o.completion_tokens.map(|c| serde_json::json!(c)));
     m.insert("needs_input".into(), Value::Bool(o.needs_input));
-    m.insert("subagents".into(), Value::Array(o.subagents.clone()));
     m.insert("created_at".into(), Value::String(api_dt(&s.created_at)));
     m.insert("updated_at".into(), Value::String(api_dt(&s.updated_at)));
     // v3 addition: the activity time (see `ChatSession::last_message_at`).
@@ -97,9 +92,6 @@ pub fn session_response(s: &ChatSession, o: &SessionOverlay) -> Map<String, Valu
     // v3 addition, omitted unless the last turn stopped on an error and no
     // turn runs now: what the chat shows in place of the composer.
     put(&mut m, "last_error", s.last_error.clone().filter(|_| !o.running).map(Value::String));
-    if !o.linked_sessions.is_empty() {
-        m.insert("linked_sessions".into(), Value::Array(o.linked_sessions.clone()));
-    }
     m
 }
 

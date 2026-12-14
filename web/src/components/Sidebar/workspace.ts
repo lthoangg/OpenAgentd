@@ -32,13 +32,13 @@ export async function openWorkspaceDraft(options: {
   return !options.listed
 }
 
-/** The newest top-level session in ``workspace``, or null (created order). */
-export async function latestTopLevelSession(
+/** The newest session in ``workspace``, or null (created order). */
+export async function latestSession(
   workspace: string,
   listSessionsFn: typeof listSessions = listSessions,
 ): Promise<SessionResponse | null> {
   const page = await listSessionsFn(null, 1, { workspace })
-  return page.data.find((session) => !session.parent_session_id && sameWorkspacePath(session.workspace, workspace)) ?? null
+  return page.data.find((session) => sameWorkspacePath(session.workspace, workspace)) ?? null
 }
 
 /**

@@ -34,7 +34,6 @@ type TestSession = {
   needs_input?: boolean
   pinned_at?: string | null
   parent_session_id?: string | null
-  subagents?: TestSession[]
 }
 
 const session = (id: string, title: string, extra: Partial<TestSession> = {}): TestSession => ({
@@ -129,7 +128,6 @@ mock.module('@/queries/useSessionsQuery', () => ({
     isFetchingNextPage: false,
     fetchNextPage: () => {},
   }),
-  useSessionTeamQuery: () => ({ data: undefined }),
   useSetSessionPinnedMutation: () => ({ mutate: setSessionPinnedMutate }),
   useSessionSearchQuery: (query: string) => ({
     data: query ? { pages: [{ data: [session('hit', 'Search hit')], has_more: false }] } : undefined,
@@ -677,15 +675,14 @@ describe('Sidebar page mode: swipe actions', () => {
     expect(view.container).toBeTruthy()
   })
 
-  it('does not wrap a subagent row', async () => {
-    const child = session('child', 'explorer#1', { parent_session_id: 's-1', agent_name: 'explorer#1', running: true })
-    workspaceSessionsData = [session('s-1', 'Fix login redirect loop', { subagents: [child] })]
-    // The open subagent keeps its lead's list unfolded.
-    await renderPage({ currentSessionId: 'child' })
+  it('wraps a delegated session in the swipe like any other, with Pin and Delete', async () => {
+    workspaceSessionsData = [
+      session('child', 'explorer#1', { parent_session_id: 's-1', agent_name: 'explorer#1', running: true }),
+      session('s-1', 'Fix login redirect loop'),
+    ]
+    await renderPage()
 
-    const subagent = screen.getByText('explorer#1').closest('button') as HTMLElement
-    expect(subagent).toBeTruthy()
-    expect(subagent.closest('[data-swipe-row]')).toBeNull()
+    expect(actionsOf(swipeRowOf('explorer#1')).map((button) => button.textContent)).toEqual(['Pin', 'Delete'])
     expect(swipeRowOf('Fix login redirect loop')).toBeTruthy()
   })
 

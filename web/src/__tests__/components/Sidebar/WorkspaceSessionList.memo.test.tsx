@@ -26,9 +26,12 @@ const listResult = {
 let rowRenders = 0
 mock.module('@/queries/useSessionsQuery', () => ({
   useWorkspaceSessionsQuery: () => listResult,
-  useSessionTeamQuery: () => {
+}))
+// Every render of a row reads its age once.
+mock.module('@/hooks/useCompactRelative', () => ({
+  useCompactRelative: () => {
     rowRenders += 1
-    return { data: undefined }
+    return ''
   },
 }))
 
@@ -73,9 +76,10 @@ describe('WorkspaceSessionList row memoization', () => {
     expect(latest).toHaveBeenCalledTimes(1)
   })
 
-  it('re-renders rows when the current session changes', () => {
+  it('re-renders only the rows whose open state changes when the current session changes', () => {
     const { rerender } = render(list('a', () => {}))
     rerender(list('b', () => {}))
-    expect(rowRenders).toBe(6)
+    // Rows a and b change; c is skipped.
+    expect(rowRenders).toBe(5)
   })
 })

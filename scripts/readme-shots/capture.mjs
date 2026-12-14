@@ -101,13 +101,6 @@ async function blur(page) {
   await settle(page, 300)
 }
 
-/** Click if present (UI that is already open, e.g. an auto-expanded sidebar row, is fine). */
-async function tryClick(locator) {
-  try {
-    await locator.first().click({ timeout: 2500 })
-  } catch {}
-}
-
 /** Terminals live on the server, so a fresh page reopens them as canvas tabs: close them between scenes. */
 async function closeTerminals() {
   const workspace = `${SHOTS_DIR}/code/linkly`
@@ -142,7 +135,6 @@ const scenes = {
 
   async subagents(page) {
     await open(page, `/${S.audit}`)
-    await tryClick(page.getByRole("button", { name: /Expand \d+ agents?/ }))
     await settle(page)
     // The shot is the handoff: start at the `team start` row, so the agent's
     // reply follows it, rather than at the end of a long summary.

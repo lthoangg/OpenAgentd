@@ -49,7 +49,7 @@ describe("warming a session on route enter", () => {
 
   it("skips the session's own request when the session list already names its folder", () => {
     queryClient.setQueryData(queryKeys.session.sessions.infinite(), {
-      pages: [{ data: [{ id: "lead", workspace: "/repo", subagents: [{ id: "s1" }] }] }],
+      pages: [{ data: [{ id: "lead", workspace: "/repo" }, { id: "s1", workspace: "/repo", parent_session_id: "lead" }] }],
       pageParams: [0],
     })
     warmSessionRoute("s1")

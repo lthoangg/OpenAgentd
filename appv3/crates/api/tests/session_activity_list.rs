@@ -36,4 +36,11 @@ async fn a_lead_reads_the_same_on_the_list_and_its_detail() {
 
     appv3_agent::store().mark_done(&child_id);
     assert_eq!(read().await, (json!("idle"), json!("idle")));
+
+    // The delegated session is a row of the same list, not nested in its lead's.
+    let (_, list) = local_app::call(&app, "GET", &format!("/api/agent/sessions?workspace={ws}"), None).await;
+    let rows = list["data"].as_array().unwrap();
+    let child_row = rows.iter().find(|r| r["id"] == json!(child_id)).expect("the delegated session is listed");
+    assert_eq!(child_row["parent_session_id"], json!(lead_id));
+    assert!(rows.iter().all(|r| r.get("subagents").is_none()), "{list}");
 }

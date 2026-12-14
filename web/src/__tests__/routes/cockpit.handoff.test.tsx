@@ -24,7 +24,7 @@ mock.module('@/components/AgentChatView', () => ({
   },
 }))
 
-mock.module('@/components/Sidebar/workspace', () => ({ latestTopLevelSession: async () => null }))
+mock.module('@/components/Sidebar/workspace', () => ({ latestSession: async () => null }))
 await mockCockpitSurroundings()
 
 const { useAgentStore } = await import('@/stores/useAgentStore')

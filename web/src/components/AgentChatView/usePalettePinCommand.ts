@@ -22,12 +22,11 @@ export function usePalettePinCommand({ sessionId, paletteOpen }: { sessionId: st
     ? findCachedSession(queryClient, sessionId) ?? queryClient.getQueryData<SessionResponse>(queryKeys.session.sessions.detail(sessionId)) ?? null
     : null
   const pinnedAt = session?.pinned_at ?? null
-  const parent = session?.parent_session_id ?? null
   const id = session?.id ?? null
-  return useMemo(() => buildPinCommand(id ? { id, pinned_at: pinnedAt, parent_session_id: parent } : null, (target, pinned) => {
+  return useMemo(() => buildPinCommand(id ? { id, pinned_at: pinnedAt } : null, (target, pinned) => {
     mutate(
       { id: target, pinned },
       { onError: () => pushToast({ tone: 'error', title: pinned ? "Couldn't pin session" : "Couldn't unpin session" }) },
     )
-  }), [id, pinnedAt, parent, mutate, pushToast])
+  }), [id, pinnedAt, mutate, pushToast])
 }

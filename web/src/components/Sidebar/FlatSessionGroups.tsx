@@ -2,11 +2,10 @@ import { useMemo, useRef } from 'react'
 import { MessageCircle } from 'lucide-react'
 import type { SessionResponse } from '@/api/types'
 import { useFlipReorder } from '@/hooks/useFlipReorder'
-import { sessionActivity } from '@/lib/active-sessions'
 import { useActiveSessionsQuery, useAllSessionsQuery } from '@/queries/useSessionsQuery'
 import { SESSION_PAGE_SIZE, nextPageCount } from '@/lib/session-pages'
 import { useSidebarViewStore, type SidebarGroupBy } from '@/stores/useSidebarViewStore'
-import { groupSessionsByDate, groupSessionsByStatus, nestedUnderSender, type SessionGroup } from './helpers'
+import { groupSessionsByDate, groupSessionsByStatus, type SessionGroup } from './helpers'
 import { SessionGroupHeader } from './SessionGroupHeader'
 import { LoadError } from '@/components/ui/load-error'
 import { Collapsible } from '@/components/ui/collapsible'
@@ -26,10 +25,8 @@ function uniqueById(sessions: readonly SessionResponse[]): SessionResponse[] {
  * The sidebar's flat views: every session across workspaces in one list,
  * grouped by status (Needs you · Running · Recent), by date, or not at all.
  * Rows name their workspace. One Show more row at the bottom pages the
- * shared list, so the sidebar keeps its single scroller.
- * A session another workspace's send started sits under its sender's row
- * instead of on its own, when the sender is listed; Needs you still lists
- * it, so a question never hides.
+ * shared list, so the sidebar keeps its single scroller. A delegated session
+ * is a row like any other.
  */
 export function FlatSessionGroups({
   groupBy,
@@ -61,22 +58,17 @@ export function FlatSessionGroups({
 
   // A session that moved while paging (activity order) can show up twice.
   const sessions = useMemo(
-    () => uniqueById((all.data?.pages.flatMap((page) => page.data) ?? []).filter((s) => !s.parent_session_id && Boolean(s.workspace))),
+    () => uniqueById((all.data?.pages.flatMap((page) => page.data) ?? []).filter((s) => Boolean(s.workspace))),
     [all.data],
   )
   const activeSessions = useMemo(
-    () => (active.data?.pages.flatMap((page) => page.data) ?? []).filter((s) => !s.parent_session_id && Boolean(s.workspace)),
+    () => (active.data?.pages.flatMap((page) => page.data) ?? []).filter((s) => Boolean(s.workspace)),
     [active.data],
   )
   const groups: SessionGroup[] = useMemo(() => {
-    const listedIds = new Set([...sessions, ...activeSessions].map((session) => session.id))
-    const own = sessions.filter((session) => !nestedUnderSender(session, listedIds))
-    if (groupBy === 'status') {
-      const active = activeSessions.filter((session) => sessionActivity(session) === 'needs_input' || !nestedUnderSender(session, listedIds))
-      return groupSessionsByStatus(own, active)
-    }
-    if (groupBy === 'date') return groupSessionsByDate(own)
-    return own.length > 0 ? [{ id: 'all', label: 'All', sessions: own }] : []
+    if (groupBy === 'status') return groupSessionsByStatus(sessions, activeSessions)
+    if (groupBy === 'date') return groupSessionsByDate(sessions)
+    return sessions.length > 0 ? [{ id: 'all', label: 'All', sessions }] : []
   }, [groupBy, sessions, activeSessions])
 
   const renderRow = (session: SessionResponse) => (
@@ -85,7 +77,6 @@ export function FlatSessionGroups({
       session={session}
       isCurrent={session.id === currentSessionId}
       isEditing={session.id === editingSessionId}
-      currentSessionId={currentSessionId}
       path={session.workspace ?? ''}
       checkoutName={null}
       contextLabel={workspaceName(session.workspace ?? '')}

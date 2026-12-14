@@ -3,7 +3,7 @@ import type {
   CodingWorkspaceTreeWorktree,
   SessionResponse,
 } from '@/api/types'
-import { sessionActivity, sessionWorking, startedByAgent } from '@/lib/active-sessions'
+import { sessionActivity, sessionWorking } from '@/lib/active-sessions'
 
 export function toggleExpandedPath(current: Set<string>, path: string): Set<string> {
   const next = new Set(current)
@@ -177,38 +177,11 @@ export interface SessionGroup {
 }
 
 /**
- * Whether a flat list already shows ``session`` under the session that
- * sent it: a send from another workspace started it, and that sender is
- * one of ``listedIds``, whose row nests it (``linked_sessions``).
- */
-export function nestedUnderSender(session: SessionResponse, listedIds: ReadonlySet<string>): boolean {
-  const sender = session.sent_from?.session_id
-  return Boolean(sender && sender !== session.id && listedIds.has(sender))
-}
-
-/**
  * When a session was last used: its newest message. ``updated_at`` stands in
  * for a server that predates ``last_message_at``.
  */
 export function sessionActivityTime(session: SessionResponse): string | null {
   return session.last_message_at ?? session.updated_at ?? session.created_at
-}
-
-/**
- * ``items`` with the newest time first (a copy; ties keep their order, and
- * items without a time go last). The nested subagent and ↗ lists use it, so
- * the latest update is on top.
- */
-export function newestFirst<T>(items: readonly T[], time: (item: T) => string | null | undefined): T[] {
-  const at = (item: T) => {
-    const raw = time(item)
-    const ms = raw ? Date.parse(raw) : Number.NaN
-    return Number.isNaN(ms) ? Number.NEGATIVE_INFINITY : ms
-  }
-  return items
-    .map((item, index) => ({ item, index, ms: at(item) }))
-    .sort((a, b) => (b.ms === a.ms ? a.index - b.index : b.ms - a.ms))
-    .map(({ item }) => item)
 }
 
 /** Local midnight ``daysAgo`` calendar days before ``now`` (DST-safe). */
@@ -256,8 +229,6 @@ export function groupSessionsByDate(
  * them. Keeps each input's order and drops empty groups. A session shows in
  * one place only: pinned ones live in Pinned (which carries their status),
  * never again under Needs you, Running or Recent.
- * A session an agent started from another workspace is not listed under
- * Running: it is the sender's work and nests under it (or stays in Recent).
  */
 export function groupSessionsByStatus(
   recentRows: readonly SessionResponse[],
@@ -266,7 +237,7 @@ export function groupSessionsByStatus(
   const recent = recentRows.filter((session) => !session.pinned_at)
   const active = activeRows.filter((session) => !session.pinned_at)
   const needsYou = active.filter((session) => sessionActivity(session) === 'needs_input')
-  const working = active.filter((session) => sessionWorking(session) && !startedByAgent(session))
+  const working = active.filter(sessionWorking)
   const activeIds = new Set([...needsYou, ...working].map((session) => session.id))
   const groups: SessionGroup[] = [
     { id: 'needs_input', label: 'Needs you', sessions: needsYou },

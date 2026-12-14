@@ -51,8 +51,9 @@ hidden, then workspace · session title; the canvas toggle on the right. The com
 button: ⌘K and the View menu open it. The session title renames in place: double-click it, or press F2
 or Enter on it; a single click does nothing, so a stray click keeps the
 title. A delegated session's title is its handle (`agent#1`), never the
-message it was sent, and is read-only, like its sidebar row, which shows the
-handle alone. A narrow mouse window keeps the sidebar toggle,
+message it was sent, and is read-only: its sidebar row, a row like any other
+(listed in its own workspace, grouped, pinned and swiped like the rest), shows
+the handle alone and offers no Rename. A narrow mouse window keeps the sidebar toggle,
 the title over its workspace, and canvas; a phone's bar is
 ‹ Sessions, the title, and canvas (Mobile shell). The canvas toggle counts the
 workspace's uncommitted files while the canvas is hidden (the Changes tab's
@@ -92,9 +93,9 @@ tags) on hover or keyboard focus and hold no room at rest, so titles and
 folder names keep the row; touch shows them always. The pin mark stays on a
 pinned row, except on the phone's Sessions screen, where Pinned and the swipe's
 Unpin already say it. Session rows offer **More** (Pin is in it, and in the
-phone's swipe), subagent rows **More**, folder rows **+** and **More**. More
+phone's swipe), folder rows **+** and **More**. More
 opens the same menu as right-click, so destructive actions are never one
 click from a row. Text actions in rows ("Show all") use `ROW_TEXT_ACTION`
-(24px), and count chips (subagents, worktrees) one 20px mono pill
+(24px), and the worktrees count chip is one 20px mono pill
 (`rowChipClass`) that inks when active. Long titles always truncate: a fold
 must never take the width of its longest line.

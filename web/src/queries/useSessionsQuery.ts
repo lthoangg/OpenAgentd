@@ -1,9 +1,9 @@
 import { useInfiniteQuery, useMutation, useQueryClient, useQuery, type InfiniteData, type QueryClient } from '@tanstack/react-query'
-import { listSessions, deleteSession, updateSessionTitle, listTeam, listWaiting, setSessionPinned, stopCommand } from '@/api/client'
+import { listSessions, deleteSession, updateSessionTitle, listWaiting, setSessionPinned, stopCommand } from '@/api/client'
 import type { SessionPageResponse, SessionResponse, WaitingItem } from '@/api/types'
 import { queryKeys } from './keys'
 import { applyOptimisticTitle, applySessionRename } from './session-rename'
-import { removeSubagent } from '@/stores/cache-invalidation-bridge'
+import { removeFromTeam } from '@/stores/cache-invalidation-bridge'
 import { broadcastMessage } from '@/lib/broadcast-channel'
 import { SESSION_PAGE_SIZE, WORKSPACE_SESSION_PAGE_SIZE } from '@/lib/session-pages'
 
@@ -83,7 +83,7 @@ export function useWorkspaceSessionsQuery(
 }
 
 /**
- * Every unpinned top-level session across workspaces, most recently active first: the
+ * Every unpinned session across workspaces, most recently active first: the
  * sidebar's Status / Date / None views. Only fetched while one is shown.
  */
 export function useAllSessionsQuery(enabled = true) {
@@ -285,7 +285,7 @@ export function useDeleteSessionMutation() {
       queryClient.setQueriesData<SessionPages>({ queryKey: queryKeys.session.sessions.all() }, (old) =>
         old && Array.isArray(old.pages) ? keepRows(old, (session) => session.id !== id) : old,
       )
-      removeSubagent(queryClient, id, parentId)
+      removeFromTeam(queryClient, id, parentId)
       return { lists }
     },
     onError: (_error, _target, context) => {
@@ -296,16 +296,6 @@ export function useDeleteSessionMutation() {
       queryClient.invalidateQueries({ queryKey: queryKeys.session.sessions.all(), refetchType: 'none' })
       queryClient.invalidateQueries({ queryKey: ['session', 'team'] })
     },
-  })
-}
-
-/** The agents a session handed work to (its team roster), with each one's link state. */
-export function useSessionTeamQuery(sessionId: string | null | undefined, enabled = true) {
-  return useQuery({
-    queryKey: queryKeys.session.team(sessionId ?? ''),
-    queryFn: () => listTeam(sessionId!),
-    enabled: Boolean(sessionId) && enabled,
-    staleTime: 5000,
   })
 }
 

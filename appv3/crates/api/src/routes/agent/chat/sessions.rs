@@ -60,7 +60,7 @@ pub(super) async fn list_sessions(State(st): State<AppState>, q: Qs) -> ApiResul
         // A session only compacting while idle is not active (its activity
         // stays `idle`); one compacting while it waits is, as owed work.
         let mut rows = db::get_sessions_by_ids(&st.pool, &snapshot.active_ids()).await?;
-        rows.retain(|s| s.parent_session_id.is_none() && (workspaces.is_empty() || workspaces.contains(&s.workspace)));
+        rows.retain(|s| workspaces.is_empty() || workspaces.contains(&s.workspace));
         rows.sort_by(|a, b| (&b.created_at, &b.id).cmp(&(&a.created_at, &a.id)));
         (rows, None, false)
     } else if pinned == Some(true) {
@@ -68,7 +68,7 @@ pub(super) async fn list_sessions(State(st): State<AppState>, q: Qs) -> ApiResul
     } else {
         // `q` is a v3 addition too (sidebar search); v2 ignores it.
         let title_query = q.opt("q");
-        let filter = db::SessionListFilter { workspaces: &workspaces, title_query: title_query.as_deref().map(str::trim), sort, pinned };
+        let filter = db::SessionListFilter { workspaces: &workspaces, title_query: title_query.as_deref().map(str::trim), sort, pinned, ..Default::default() };
         let page = db::list_sessions_page(&st.pool, before.as_deref(), limit, &filter).await.map_err(|_| ApiError::unprocessable("Invalid 'before' cursor."))?;
         if let Some(cursor) = page.1.as_deref() {
             remaining = Some(db::count_sessions_before(&st.pool, cursor, &filter).await?);
@@ -77,34 +77,30 @@ pub(super) async fn list_sessions(State(st): State<AppState>, q: Qs) -> ApiResul
     };
     let ids: Vec<String> = sessions.iter().map(|s| s.id.clone()).collect();
     let children = db::list_child_sessions(&st.pool, &ids).await?;
-    // v3 addition: sessions other workspaces ran for these (`linked_sessions`)
-    // and, on any row a send started, who sent it (`sent_from`).
-    let linked = db::list_linked_sessions(&st.pool, &ids).await?;
-    let senders = sent_from_by_id(&st.pool, sessions.iter().chain(linked.iter().map(|(_, s)| s))).await?;
+    // v3 addition: on any row a send started, who sent it (`sent_from`).
+    let senders = sent_from_by_id(&st.pool, sessions.iter()).await?;
     let goals = db::live_goal_summaries(&st.pool, &ids).await?;
+    // A session waits while a session it delegated to works, so its activity
+    // reads its children's.
     let activity = |s: &db::ChatSession| {
         let own = children.iter().filter(|c| c.parent_session_id.as_deref() == Some(s.id.as_str()));
         snapshot.activity(&s.id, own.map(|c| c.id.as_str()))
     };
-    let overlay = |s: &db::ChatSession| SessionOverlay {
-        running: snapshot.turn(&s.id) != TurnRunning::None,
-        needs_input: snapshot.needs_input(&s.id),
-        background_work: snapshot.owed_work(&s.id),
-        plan_review: snapshot.plan_in_review(&s.id),
-        activity: Some(activity(s).as_str()),
-        goal_status: goals.get(&s.id).map(|g| g.status.clone()),
-        goal_turns: goals.get(&s.id).map(|g| (g.turns_used, g.max_turns)),
-        sent_from: s.sent_from_session_id.as_ref().and_then(|o| senders.get(o).cloned()),
-        ..Default::default()
-    };
     let data: Vec<Value> = sessions
         .iter()
         .map(|s| {
-            let subs: Vec<Value> = children.iter().filter(|c| c.parent_session_id.as_deref() == Some(s.id.as_str())).map(|c| Value::Object(session_json(c, &overlay(c)))).collect();
-            let mut o = overlay(s);
-            o.subagents = subs;
-            o.linked_sessions = linked.iter().filter(|(root, _)| *root == s.id).map(|(_, l)| Value::Object(session_json(l, &overlay(l)))).collect();
-            Value::Object(session_json(s, &o))
+            let overlay = SessionOverlay {
+                running: snapshot.turn(&s.id) != TurnRunning::None,
+                needs_input: snapshot.needs_input(&s.id),
+                background_work: snapshot.owed_work(&s.id),
+                plan_review: snapshot.plan_in_review(&s.id),
+                activity: Some(activity(s).as_str()),
+                goal_status: goals.get(&s.id).map(|g| g.status.clone()),
+                goal_turns: goals.get(&s.id).map(|g| (g.turns_used, g.max_turns)),
+                sent_from: s.sent_from_session_id.as_ref().and_then(|o| senders.get(o).cloned()),
+                ..Default::default()
+            };
+            Value::Object(session_json(s, &overlay))
         })
         .collect();
     let mut body = json!({"data": data, "next_cursor": next_cursor, "has_more": has_more});
@@ -276,7 +272,7 @@ pub(super) async fn update_session(State(st): State<AppState>, AxPath(raw): AxPa
             }
         }
     };
-    let row = db::get_session(&st.pool, &sid).await?.filter(|s| s.parent_session_id.is_none()).ok_or_else(|| ApiError::not_found("Session not found."))?;
+    let row = db::get_session(&st.pool, &sid).await?.ok_or_else(|| ApiError::not_found("Session not found."))?;
     // Pinning never touches `updated_at`, so it runs first and the other
     // updates below return the row with the new pin.
     let row = match pinned {

@@ -1,11 +1,10 @@
 import { describe, it, expect, mock, afterEach } from 'bun:test'
 import type { ComponentProps } from 'react'
-import { act, screen, cleanup, fireEvent } from '@testing-library/react'
+import { screen, cleanup, fireEvent } from '@testing-library/react'
 import type { QueryClient } from '@tanstack/react-query'
 import { WorkspaceSessionList } from '@/components/Sidebar/WorkspaceSessionList'
 import type { SessionResponse } from '@/api/types'
 import { queryKeys } from '@/queries/keys'
-import { useFakeTimers } from '../../fake-timers'
 import { renderWithQuery, testQueryClient } from '../../helpers/settings/query'
 
 const originalFetch = globalThis.fetch
@@ -94,137 +93,65 @@ describe('WorkspaceSessionList — first load', () => {
   })
 })
 
-/** A delegated session as the session list carries it (a child row of its sender). */
-const childRow = (id: string, parent: string, handle: string, title: string, extra: Partial<SessionResponse> = {}): SessionResponse => ({
+/** A delegated session as the session list carries it: a row like any other, with its sender named. */
+const childRow = (id: string, parent: string, handle: string, extra: Partial<SessionResponse> = {}): SessionResponse => ({
   id,
   parent_session_id: parent,
-  title,
+  title: handle,
   workspace: '/test/workspace',
   created_at: new Date().toISOString(),
   updated_at: null,
   agent_name: handle,
   ...extra,
 })
-/** The team roster entry for it (`GET /sessions/{id}/team`). */
-const member = (id: string, sender: string, handle: string, status = 'answered', extra: Record<string, unknown> = {}) => ({
-  id: `link-${id}`,
-  sender_session_id: sender,
-  session_id: id,
-  handle,
-  status,
-  detail: null,
-  created_at: new Date().toISOString(),
-  updated_at: new Date().toISOString(),
-  running: false,
-  title: null,
-  workspace: '/test/workspace',
-  workspace_name: 'workspace',
-  ...extra,
-})
 
-/** A lead with one `explorer#1` subagent, seeded with its roster. */
-function seedLeadWithChild(lead: { id: string; title: string }, child: { id: string; title: string }): QueryClient {
-  const client = testQueryClient()
-  seedPage(client, [session(lead.id, lead.title, { subagents: [childRow(child.id, lead.id, 'explorer#1', child.title)] })])
-  client.setQueryData(queryKeys.session.team(lead.id), { team: [member(child.id, lead.id, 'explorer#1')] })
-  return client
-}
-
-describe('WorkspaceSessionList — subagent sessions', () => {
-  it('renders subagent sessions directly indented under parent session and selects them on click', async () => {
-    const client = seedLeadWithChild({ id: 'parent-123', title: 'Implement feature X' }, { id: 'sub-456', title: 'Audit authentication routes' })
+describe('WorkspaceSessionList — delegated sessions', () => {
+  it('lists a delegated session as a row beside its sender, with no pill or fold, and selects it on click', () => {
+    const client = testQueryClient()
+    seedPage(client, [
+      childRow('sub-456', 'parent-123', 'explorer#1', { last_message_at: '2026-09-01T10:30:00Z' }),
+      session('parent-123', 'Implement feature X', { last_message_at: '2026-09-01T10:00:00Z' }),
+    ])
     const handleSelect = mock(() => {})
     renderList({ currentSessionId: 'parent-123', onSessionSelect: handleSelect }, client)
 
-    // Subagents start collapsed, even under the open session.
     expect(screen.getByText('Implement feature X')).toBeTruthy()
-    expect(screen.queryByText('Audit authentication routes')).toBeNull()
-    fireEvent.click(screen.getByLabelText('Expand 1 agent'))
-    expect(screen.getByText('explorer#1')).toBeTruthy()
-    expect(screen.getByText('Audit authentication routes')).toBeTruthy()
+    expect(screen.queryByLabelText(/^(Expand|Collapse) \d+ agents?$/)).toBeNull()
+    expect(document.querySelector('[data-count-chip]')).toBeNull()
+    const titles = screen.getAllByText(/^(explorer#1|Implement feature X)$/).map((node) => node.textContent)
+    expect(titles).toEqual(['explorer#1', 'Implement feature X'])
 
-    // Click subagent
     fireEvent.click(screen.getByText('explorer#1'))
     expect(handleSelect).toHaveBeenCalledTimes(1)
-    const selectedArg = handleSelect.mock.calls[0][0] as SessionResponse
-    expect(selectedArg.id).toBe('sub-456')
-    expect(selectedArg.parent_session_id).toBe('parent-123')
-    expect(selectedArg.title).toBe('Audit authentication routes')
+    const selected = handleSelect.mock.calls[0][0] as SessionResponse
+    expect(selected).toMatchObject({ id: 'sub-456', parent_session_id: 'parent-123' })
     expect(handleSelect.mock.calls[0][1]).toBe('/test/workspace')
   })
 
-  it('opens a delegated session that runs in another workspace in that workspace, named by its handle from the roster', async () => {
+  it('opens a delegated session that runs in another workspace in that workspace', () => {
     const client = testQueryClient()
-    // The row has no agent name yet: the roster supplies the handle.
-    seedPage(client, [session('parent-far', 'Ship the orders API', { subagents: [childRow('far-1', 'parent-far', '', 'Add the queue', { workspace: '/other/infra', agent_name: null })] })])
-    client.setQueryData(queryKeys.session.team('parent-far'), {
-      team: [member('far-1', 'parent-far', 'code#1', 'working', { workspace: '/other/infra', workspace_name: 'infra' })],
-    })
+    seedPage(client, [childRow('far-1', 'parent-far', 'code#1', { workspace: '/other/infra' })], { path: '/other/infra' })
     const handleSelect = mock(() => {})
-    renderList({ currentSessionId: 'parent-far', onSessionSelect: handleSelect }, client)
+    renderList({ path: '/other/infra', onSessionSelect: handleSelect }, client)
 
-    fireEvent.click(screen.getByLabelText('Expand 1 agent'))
     fireEvent.click(screen.getByText('code#1'))
     expect(handleSelect).toHaveBeenCalledTimes(1)
     expect((handleSelect.mock.calls[0][0] as SessionResponse).id).toBe('far-1')
     expect(handleSelect.mock.calls[0][1]).toBe('/other/infra')
   })
 
-  it('allows collapsing and expanding subagents via the count pill', async () => {
-    const client = seedLeadWithChild({ id: 'parent-collapse-test', title: 'Refactor parser' }, { id: 'sub-789', title: 'Trace AST nodes' })
-    renderList({ currentSessionId: 'parent-collapse-test' }, client)
-
-    // Collapsed by default, even though it is currentSessionId
-    expect(screen.queryByText('Trace AST nodes')).toBeNull()
-    const toggleBtn = screen.getByLabelText('Expand 1 agent')
-    expect(toggleBtn).toBeTruthy()
-    // The pill is its own control beside the title, not nested in the row
-    // button, and there is no chevron gutter before the title.
-    expect(toggleBtn.closest('button')).toBe(toggleBtn)
-    expect(screen.getByText('Refactor parser').closest('button')?.contains(toggleBtn)).toBe(false)
-    expect(toggleBtn.textContent).toContain('1')
-
-    // Expand
-    fireEvent.click(toggleBtn)
-    expect(screen.getByText('Trace AST nodes')).toBeTruthy()
-
-    // Collapse again: the rows fold away (out of reach at once), then go.
-    const timers = useFakeTimers()
-    try {
-      fireEvent.click(screen.getByLabelText('Collapse 1 agent'))
-      expect(screen.getByLabelText('Expand 1 agent')).toBeTruthy()
-      expect(screen.getByText('Trace AST nodes').closest('[inert]')).toBeTruthy()
-      act(() => timers.tick(300))
-      expect(screen.queryByText('Trace AST nodes')).toBeNull()
-    } finally {
-      timers.restore()
-    }
-  })
-
-  it('expands the lead when one of its subagents is the open session', async () => {
-    const client = seedLeadWithChild({ id: 'parent-open-child', title: 'Port the router' }, { id: 'sub-open-1', title: 'Read the routes' })
-    renderList({ currentSessionId: 'sub-open-1' }, client)
-
-    expect(screen.getByText('Read the routes')).toBeTruthy()
-    expect(screen.getByLabelText('Collapse 1 agent').getAttribute('aria-expanded')).toBe('true')
-  })
-
-  it('opens the row actions for a subagent from its More button', async () => {
-    const client = seedLeadWithChild({ id: 'parent-del-test', title: 'Database migration' }, { id: 'sub-del-1', title: 'Check schema' })
+  it('opens the row actions for a delegated session from its More button', () => {
+    const client = testQueryClient()
+    seedPage(client, [childRow('sub-del-1', 'parent-del-test', 'explorer#1')])
     const handleActions = mock(() => {})
-    renderList({ currentSessionId: 'parent-del-test', onSessionContextActions: handleActions }, client)
+    renderList({ onSessionContextActions: handleActions }, client)
 
-    fireEvent.click(screen.getByLabelText('Expand 1 agent'))
-    const subMore = screen.getByLabelText('More actions for agent explorer#1')
-    // Row actions and the subagent pill grow on touch (DESIGN.md touch parity).
-    expect(subMore.className).toContain('pointer-coarse:size-9')
-    expect(screen.getByLabelText(/^More actions for (?!agent )/).className).toContain('pointer-coarse:size-9')
-    expect(screen.getByLabelText(/^(Collapse|Expand) 1 agent$/).className).toContain('pointer-coarse:h-9')
-    fireEvent.click(subMore)
+    const more = screen.getByLabelText('More actions for explorer#1')
+    // Row actions grow on touch (DESIGN.md touch parity).
+    expect(more.className).toContain('pointer-coarse:size-9')
+    fireEvent.click(more)
     expect(handleActions).toHaveBeenCalledTimes(1)
-    const target = handleActions.mock.calls[0][0] as SessionResponse
-    expect(target.id).toBe('sub-del-1')
-    expect(target.parent_session_id).toBe('parent-del-test')
+    expect(handleActions.mock.calls[0][0]).toMatchObject({ id: 'sub-del-1', parent_session_id: 'parent-del-test' })
   })
 })
 
@@ -296,29 +223,22 @@ describe('WorkspaceSessionList — the open session', () => {
     expect(screen.getByText('Recent one')).toBeTruthy()
   })
 
-  it('lists an open delegated session only under its parent, not again at the top level', async () => {
+  it('lists an open delegated session that sits past the loaded page, like any other', async () => {
     const client = testQueryClient()
-    const parent: SessionResponse = { ...session('lead-1', 'Port the router'), subagents: [childRow('child-1', 'lead-1', 'explorer#1', 'Read the routes')] }
-    seedPage(client, [parent], { has_more: true, next_cursor: 'c1' })
-    client.setQueryData(queryKeys.session.team('lead-1'), { team: [member('child-1', 'lead-1', 'explorer#1')] })
-    client.setQueryData(queryKeys.session.sessions.detail('child-1'), {
-      ...session('child-1', 'explorer#1: Read the routes'),
-      parent_session_id: 'lead-1',
-      messages: [],
-    })
+    seedPage(client, [session('lead-1', 'Port the router')], { has_more: true, next_cursor: 'c1' })
+    client.setQueryData(queryKeys.session.sessions.detail('child-1'), { ...childRow('child-1', 'lead-1', 'explorer#1'), messages: [] })
     renderList({ currentSessionId: 'child-1' }, client)
 
-    expect(await screen.findByText('Read the routes')).toBeTruthy()
-    expect(screen.queryByText('explorer#1: Read the routes')).toBeNull()
+    expect(await screen.findByText('explorer#1')).toBeTruthy()
+    expect(screen.getByText('Port the router')).toBeTruthy()
   })
 
-  it('does not list a running delegated session at the top level', () => {
+  it('lists a running delegated session while the workspace is folded, with the other working sessions', () => {
     const client = testQueryClient()
     seedPage(client, [session('lead-2', 'Port the router')])
-    renderList({ runningSessions: [{ ...session('child-2', 'explorer#1: Scan'), parent_session_id: 'lead-2', running: true }] }, client)
+    renderList({ collapsed: true, runningSessions: [childRow('child-2', 'lead-2', 'explorer#1', { running: true })] }, client)
 
-    expect(screen.getByText('Port the router')).toBeTruthy()
-    expect(screen.queryByText('explorer#1: Scan')).toBeNull()
+    expect(screen.getByText('explorer#1')).toBeTruthy()
   })
 
   it('puts an open session beyond the loaded page first when it has the newest activity', async () => {

@@ -57,8 +57,8 @@ export function usePaletteSessions({ currentSessionId }: { currentSessionId: str
     for (const page of pages) {
       for (const session of page.data) {
         const title = session.title?.trim()
-        // Subagents belong to their parent; the current session is already open.
-        if (!title || seen.has(session.id) || session.parent_session_id || session.id === currentSessionId) continue
+        // The current session is already open.
+        if (!title || seen.has(session.id) || session.id === currentSessionId) continue
         seen.add(session.id)
         out.push({
           id: session.id,

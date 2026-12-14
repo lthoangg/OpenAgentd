@@ -104,7 +104,6 @@ export interface SessionResponse {
    * ``sessionActivity``, which falls back to the flags on older servers.
    */
   activity?: SessionActivity
-  subagents?: SessionResponse[]
   /**
    * Full-session usage totals — every user-visible message, compaction
    * summaries included (the summariser is a billed model call). Populated on
@@ -123,7 +122,7 @@ export interface SessionResponse {
    */
   needs_input?: boolean
   /**
-   * The session's own turn ended, but subagents (or another workspace) still
+   * The session's own turn ended, but delegated agents (or another workspace) still
    * work for it, and their reports will run it again (v3). Set on session
    * list rows, which `active=true` then includes; absent when false.
    */
@@ -147,11 +146,6 @@ export interface SessionResponse {
    * how a chat opened later still shows it.
    */
   last_error?: string | null
-  /**
-   * Sessions in other workspaces this one's sends started, directly or down
-   * a chain, oldest first (v3, list rows); absent when none.
-   */
-  linked_sessions?: SessionResponse[]
 }
 
 /** Who started a session from another workspace (``SessionResponse.sent_from``). */

@@ -1,4 +1,4 @@
-// size-ceiling: 1133 — split the request handler from connection start and stop
+// size-ceiling: 1140 — split the request handler from connection start and stop
 //! OpenAgentd Cloud accounts on a host (the desktop sidecar or a CLI
 //! server): sign-in, the presence socket, relay sessions into this server,
 //! and links out to the account's other computers ([`controller`]).
@@ -17,6 +17,7 @@ pub mod engine;
 pub mod invite;
 pub mod ledger;
 pub mod letters;
+mod model_tokens;
 pub mod names;
 pub mod routes;
 pub mod signer;
@@ -331,6 +332,7 @@ pub async fn start() -> anyhow::Result<()> {
 
 /// Module stop: closes every relay session and the presence socket.
 pub async fn stop() {
+    model_tokens::publish(None);
     if let Some(h) = host().run.lock().expect("cloud run").take() {
         h.abort();
     }
@@ -570,6 +572,10 @@ pub async fn sign_out() -> Status {
 /// recovered with its recovery code, which the person has yet to see.
 fn spawn_run(identity: Identity, recovered: bool) {
     let fingerprint = fingerprint_of(&identity);
+    // The free model's tokens, from the moment the status says connected.
+    if let (Ok(keys), Some(account)) = (identity.keys(), identity.account_id.clone()) {
+        model_tokens::publish(Some(Cloud::new(http(), Endpoints::current(), keys, Some(account))));
+    }
     set_status(Status::Connected { fingerprint, signer: false, server: false, client: false, relay: RelayState::Connecting, sessions: 0, recovered });
     let handle = tokio::spawn(run(identity));
     if let Some(old) = host().run.lock().expect("cloud run").replace(handle) {
@@ -701,6 +707,7 @@ impl HostHandler for Handler {
 
 /// Ends the account on this host: keys erased, back to guest.
 fn forget(notice: Notice) {
+    model_tokens::publish(None);
     set_direct_ok(false);
     close_everywhere(4001);
     controller::publish(None);

@@ -199,7 +199,8 @@ fn title_of(payload: &Value, name: Option<&str>) -> String {
 /// title; long text is cut so it fits a letter.
 pub fn text_of(payload: &Value, name: Option<&str>, now_ms: u64) -> Text {
     let session = payload["session_id"].as_str().filter(|s| collapse_ok(s)).map(str::to_string);
-    let mut t = Text { v: 1, title: title_of(payload, name), body: clamp(payload["body"].as_str().unwrap_or(""), 600), session, at: now_ms };
+    let ask = ask_of(&payload["ask"]);
+    let mut t = Text { v: 1, title: title_of(payload, name), body: clamp(payload["body"].as_str().unwrap_or(""), 600), session, at: now_ms, ask };
     // The largest letter holds 1,998 bytes of `J`; wide characters can
     // need more than the character limits allow.
     while serde_json::to_vec(&t).map_or(0, |j| j.len()) > letter::SIZES[3] - 50 {
@@ -208,11 +209,28 @@ pub fn text_of(payload: &Value, name: Option<&str>, now_ms: u64) -> Text {
             t.body = clamp(&t.body, n * 3 / 4);
         } else if t.title.chars().count() > 1 {
             t.title = clamp(&t.title, t.title.chars().count() * 3 / 4);
+        } else if t.ask.is_some() {
+            t.ask = None;
         } else {
             break;
         }
     }
     t
+}
+
+/// The payload's `ask` (`appv3_agent::tools::Ask`), as a phone may offer it:
+/// a question id it can answer and at most four short options, or a plan.
+/// Anything malformed offers nothing; the notification still opens the
+/// session.
+fn ask_of(ask: &Value) -> Option<letter::Ask> {
+    let q = ask["q"].as_str().filter(|q| collapse_ok(q))?.to_string();
+    let plan = ask["plan"].as_bool().unwrap_or(false);
+    let options: Vec<String> = ask["options"].as_array().map(|list| list.iter().filter_map(Value::as_str).map(str::to_string).collect()).unwrap_or_default();
+    let options_ok = options.len() <= 4 && options.iter().all(|o| !o.trim().is_empty() && o.chars().count() <= 40);
+    if !options_ok || (options.is_empty() && !plan) {
+        return None;
+    }
+    Some(letter::Ask { q, options, plan })
 }
 
 /// The `collapse` key the cloud sees: one per session, so a newer
@@ -411,6 +429,27 @@ mod tests {
         }
         let t = text_of(&json!({"title": "Done", "session_id": "not a collapse key!"}), None, 1);
         assert_eq!(t.session, None);
+    }
+
+    #[test]
+    fn a_question_s_options_and_a_plan_ride_in_the_letter() {
+        let q = "0e6c5a0c-1f7e-4a3c-9a55-3b7a2c1d9e10";
+        let t = text_of(&json!({"title": "Needs you", "ask": {"q": q, "options": ["Yes", "No"]}}), None, 1);
+        assert_eq!(t.ask, Some(letter::Ask { q: q.into(), options: vec!["Yes".into(), "No".into()], plan: false }));
+        let t = text_of(&json!({"title": "Plan ready", "ask": {"q": q, "plan": true}}), None, 1);
+        assert_eq!(t.ask, Some(letter::Ask { q: q.into(), options: vec![], plan: true }));
+        // Malformed, or nothing to offer: the letter carries no ask.
+        for ask in [
+            json!({"q": "../x", "options": ["Yes"]}),
+            json!({"q": q}),
+            json!({"q": q, "options": ["a", "b", "c", "d", "e"]}),
+            json!({"q": q, "options": ["x".repeat(41)]}),
+            json!({"q": q, "options": [" "]}),
+            json!("text"),
+        ] {
+            assert_eq!(text_of(&json!({"title": "Needs you", "ask": ask}), None, 1).ask, None, "{ask}");
+        }
+        assert_eq!(text_of(&json!({"title": "Needs you"}), None, 1).ask, None);
     }
 
     // A phone hears from every computer of the account: the title says which.

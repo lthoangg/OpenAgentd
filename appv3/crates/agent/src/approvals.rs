@@ -191,7 +191,7 @@ fn notify(card: &Card) {
     let first_line = card.subject.lines().next().unwrap_or_default().to_string();
     let body = if first_line.is_empty() || first_line == card.tool { card.tool.clone() } else { format!("{}: {}", card.tool, first_line) };
     tokio::spawn(async move {
-        crate::tools::publish_input_needed(&pool, &sid, &qid, "Approve tool", |title| match title {
+        crate::tools::publish_input_needed(&pool, &sid, &qid, "Approve tool", crate::tools::Ask::Open, |title| match title {
             Some(t) if !t.trim().is_empty() => format!("{t}: {body}"),
             _ => body,
         })

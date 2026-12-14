@@ -54,6 +54,26 @@ pub struct Text {
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub session: Option<String>,
     pub at: u64,
+    /// A question the notification can answer: absent for anything else,
+    /// and from hosts before it existed (an older phone ignores it).
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub ask: Option<Ask>,
+}
+
+/// The open question a Needs you letter is about, so the phone can offer
+/// its answers as notification actions. The phone never answers from the
+/// notification itself: a chosen action opens the app, which sends the
+/// answer over its own signed-in connection, and only to question `q`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Ask {
+    /// The question's id.
+    pub q: String,
+    /// Its options, for a single plain question with a few short ones.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub options: Vec<String>,
+    /// A submitted plan waiting for review: the action reads "Review plan".
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub plan: bool,
 }
 
 pub struct Context<'a> {

@@ -766,6 +766,7 @@ so the plaintext is that size minus 48 bytes:
 ```
 plaintext = uint16 big-endian length of J || J || zero bytes to the size
 J         = {"v":1,"title":"...","body":"...","session":"<optional id>","at":<ms>}
+            optional: "ask":{"q":"<question id>","options":["..."],"plan":true}
 ```
 
 The recipient takes `S` from the letter's `from`, looks up `S.box` in its
@@ -779,6 +780,13 @@ the workspace (`Done · api · studio-mini`): a phone hears from every computer
 of the account, and the title is all it shows without opening the app. The
 name is inside `J`, so the cloud never sees it. `title` stays within 120
 characters; a long one is cut before the name.
+
+A Needs you letter may carry `ask`: the open question `q` and at most four
+options of 40 characters or fewer, or `plan: true` for a plan waiting for
+review. The phone offers them as notification actions that open the app;
+the app sends a chosen answer over its own connection, to question `q`
+only. To fit a letter a host cuts the body, then the title, and drops `ask`
+last; a recipient ignores fields it does not know.
 
 ## 7. Device kind
 

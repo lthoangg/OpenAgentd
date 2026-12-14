@@ -5,11 +5,12 @@
  * phone's Sessions search keeps its flat list.
  */
 import { afterEach, describe, expect, it, mock } from 'bun:test'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
 mock.module('lucide-react', () => new Proxy({}, { get: () => () => null }))
 mock.module('@tanstack/react-pacer', () => ({ useDebouncedValue: (value: unknown) => [value] }))
-const MATCHES = [
+const MATCHES: { id: string; title: string; workspace: string; parent_session_id?: string }[] = [
   { id: '1', title: 'Fix flaky auth test', workspace: '/w/openagentd' },
   { id: '2', title: 'Magic-link AUTH', workspace: '/w/FitYourCV' },
   { id: '3', title: 'Rotate auth tokens', workspace: '/w/openagentd' },
@@ -23,13 +24,21 @@ mock.module('@/queries/useSessionsQuery', () => ({
 }))
 
 import { SessionSearch } from '@/components/Sidebar/SessionSearch'
+import { queryKeys } from '@/queries/keys'
 
 afterEach(cleanup)
 
 const workspaceName = (path: string) => path.split('/').at(-1) ?? path
 
 function search(text: string, cancel = false) {
-  render(<SessionSearch cancel={cancel} focusKey={0} workspaceName={workspaceName} onSessionSelect={() => {}} onClose={() => {}} />)
+  // An agent's lead, as the open chat or an earlier read left it cached.
+  const client = new QueryClient()
+  client.setQueryData(queryKeys.session.sessions.detail('lead-9'), { id: 'lead-9', title: 'Ship the login page' })
+  render(
+    <QueryClientProvider client={client}>
+      <SessionSearch cancel={cancel} focusKey={0} workspaceName={workspaceName} onSessionSelect={() => {}} onClose={() => {}} />
+    </QueryClientProvider>,
+  )
   const input = screen.getByRole('searchbox')
   fireEvent.change(input, { target: { value: text } })
   return { input, results: screen.getByRole('region', { name: 'Search results' }) }
@@ -73,5 +82,18 @@ describe('SessionSearch on desktop', () => {
     expect(within(results).getAllByRole('list')).toHaveLength(1)
     expect(results.querySelector('mark')).toBeNull()
     expect(within(results).getAllByRole('button')[0].textContent).toBe('Fix flaky auth testopenagentd')
+  })
+
+  it('names the lead an agent session works for', async () => {
+    MATCHES.push({ id: '4', title: 'auth scout', workspace: '/w/FitYourCV', parent_session_id: 'lead-9' })
+    try {
+      const { results } = search('auth')
+      await waitFor(() => {
+        const lead = results.querySelectorAll('[data-search-lead]')
+        expect(Array.from(lead).map((node) => node.textContent)).toEqual(['for Ship the login page'])
+      })
+    } finally {
+      MATCHES.pop()
+    }
   })
 })

@@ -136,6 +136,21 @@ const CONFIG_RESOURCE_KEYS: Record<string, readonly (readonly unknown[])[]> = {
   settings: [['settings']],
 }
 
+type CachedPages = { pages?: { data: { id: string }[] }[] } | undefined
+
+/** Whether a cached session list holds the row ``sessionId``. */
+function holdsRow(data: CachedPages, sessionId: string): boolean {
+  return data?.pages?.some((page) => page.data.some((row) => row.id === sessionId)) === true
+}
+
+/** The lead whose cached fold (``parent=`` list) holds agent ``sessionId``, if one does. */
+function cachedLeadOf(queryClient: QueryClient, sessionId: string): string | null {
+  for (const [key, data] of queryClient.getQueriesData<CachedPages>({ queryKey: ['session', 'sessions', 'agents'] })) {
+    if (holdsRow(data, sessionId)) return String(key[3])
+  }
+  return null
+}
+
 /**
  * A turn started/finished/suspended somewhere — possibly in another window or a
  * scheduled task. ``running`` and ``needs_input`` are the only turn-dependent
@@ -152,6 +167,7 @@ function markSessionRunning(
   running: boolean,
   needsInput: boolean = false,
   activity?: SessionActivity,
+  leadId?: string | null,
 ): void {
   // Whatever waits for this session (its lead, or a session in another
   // workspace that asked it for a reply) reads its list again. Only a
@@ -162,6 +178,17 @@ function markSessionRunning(
   // Bump even when no list holds the row: it may be cached only as the open
   // chat's detail, which bumping reads to lift the row into the lists.
   const bumped = bumpSessionActivity(queryClient, sessionId)
+  // An agent's row lives only in its lead's fold, patched above. The lead's
+  // row carries the agents' summary (its chip), which the server computes:
+  // read again only the lists that hold the lead, not every list.
+  if (leadId) {
+    queryClient.invalidateQueries({
+      queryKey: queryKeys.session.sessions.all(),
+      predicate: (query) => holdsRow(query.state.data as CachedPages, leadId),
+    })
+    queryClient.invalidateQueries({ queryKey: queryKeys.session.sessions.active() })
+    return
+  }
   if (!patched && !bumped) {
     queryClient.invalidateQueries({ queryKey: queryKeys.session.sessions.all() })
     return
@@ -230,11 +257,11 @@ async function handleEvent(
       return false
     }
     // An idle compaction says the session keeps its activity (`idle` or `waiting`).
-    markSessionRunning(queryClient, sessionId, true, false, activityOf(event))
+    const parentSessionId = typeof event.parent_session_id === 'string' ? event.parent_session_id : null
+    markSessionRunning(queryClient, sessionId, true, false, activityOf(event), parentSessionId)
     // A delegated session's turn starting (a follow-up from its sender, or
     // the user chatting in it) changes what the sender's team roster
     // reports; the row reads it from there while that sender is open.
-    const parentSessionId = typeof event.parent_session_id === 'string' ? event.parent_session_id : null
     if (parentSessionId) {
       queryClient.invalidateQueries({ queryKey: queryKeys.session.team(parentSessionId) })
     }
@@ -272,8 +299,8 @@ async function handleEvent(
     // `waiting`: the answer is in, but work the session started (a command
     // it waits for, a delegate) will run it again. It stays running.
     const activity = activityOf(event)
-    markSessionRunning(queryClient, sessionId, false, false, activity)
     const parentSessionId = typeof event.parent_session_id === 'string' ? event.parent_session_id : null
+    markSessionRunning(queryClient, sessionId, false, false, activity, parentSessionId)
     if (parentSessionId) {
       queryClient.invalidateQueries({ queryKey: queryKeys.session.team(parentSessionId) })
     }
@@ -314,7 +341,8 @@ async function handleEvent(
     // (``working``) while the turn runs: the row's state changes, nothing else.
     const activity = activityOf(event)
     if (activity) {
-      markSessionRunning(queryClient, sessionId, true, activity === 'needs_input', activity)
+      const leadId = typeof event.parent_session_id === 'string' ? event.parent_session_id : cachedLeadOf(queryClient, sessionId)
+      markSessionRunning(queryClient, sessionId, true, activity === 'needs_input', activity, leadId)
       return true
     }
     const at = typeof event.last_message_at === 'string' ? event.last_message_at : undefined

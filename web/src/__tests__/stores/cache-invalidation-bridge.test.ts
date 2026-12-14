@@ -800,7 +800,7 @@ describe('bumpSessionActivity', () => {
     expect(client.getQueryData(created)).toBe(createdBefore)
   })
 
-  it('never inserts a pinned session into unpinned lists, but lifts a delegated one like any other', () => {
+  it('never inserts a pinned session into unpinned lists, nor an agent into top-level ones', () => {
     const client = new QueryClient()
     const workspace = queryKeys.session.sessions.workspace('/repo', 'activity')
     const pinnedRow = { ...makeSession('pinned', 'P'), workspace: '/repo', pinned_at: '2026-10-01T00:00:00Z' }
@@ -812,6 +812,7 @@ describe('bumpSessionActivity', () => {
     bumpSessionActivity(client, 'pinned', AT)
     bumpSessionActivity(client, 'child', AT)
 
-    expect(ids(client, workspace)).toEqual([['child', 's1']])
+    // An agent folds under its lead's row.
+    expect(ids(client, workspace)).toEqual([['s1']])
   })
 })

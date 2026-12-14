@@ -1051,6 +1051,29 @@ describe('handleGlobalEvent', () => {
     expect(client.getQueryState(queryKeys.session.team('lead-parent'))?.isInvalidated).toBe(true)
   })
 
+  // Top-level lists never hold an agent: its row in the lead's fold is
+  // patched in place, and only the lists holding the lead (whose chip sums
+  // up its agents) are read again, not every list.
+  it("patches an agent's row in its lead's fold and refreshes only the lists holding the lead", async () => {
+    const client = new QueryClient()
+    useAgentStore.setState({ sessionId: 'other', loadSession: mock(async () => {}) })
+    const row = (id: string, extra: Partial<SessionResponse> = {}) => ({ id, title: id, agent_name: 'code', workspace: '/repo', created_at: null, updated_at: null, ...extra })
+    const page = (rows: unknown[]) => ({ pages: [{ data: rows, has_more: false, next_cursor: null }], pageParams: [null] })
+    const leadList = queryKeys.session.sessions.workspace('/repo', 'activity')
+    const otherList = queryKeys.session.sessions.workspace('/elsewhere', 'activity')
+    const fold = queryKeys.session.sessions.agents('lead-a')
+    client.setQueryData(leadList, page([row('lead-a', { agents: { count: 1, running: false } })]))
+    client.setQueryData(otherList, page([row('unrelated', { workspace: '/elsewhere' })]))
+    client.setQueryData(fold, page([row('agent-a', { parent_session_id: 'lead-a', running: false })]))
+
+    await handleGlobalEvent(client, 'session_turn_started', { session_id: 'agent-a', parent_session_id: 'lead-a' }, 1, () => 1)
+
+    const agent = client.getQueryData<{ pages: { data: SessionResponse[] }[] }>(fold)?.pages[0].data[0]
+    expect(agent?.running).toBe(true)
+    expect(client.getQueryState(leadList)?.isInvalidated).toBe(true)
+    expect(client.getQueryState(otherList)?.isInvalidated).toBe(false)
+  })
+
   it('invalidates coding and session file queries on workspace_files_changed', async () => {
     const client = new QueryClient()
     const keys = [

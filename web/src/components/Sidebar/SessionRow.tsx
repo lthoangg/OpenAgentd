@@ -1,6 +1,6 @@
 import { memo, useEffect, useMemo, useRef } from 'react'
 import type React from 'react'
-import { MoreHorizontal, Pin, PinOff, Trash2 } from 'lucide-react'
+import { Bot, Loader2, MoreHorizontal, Pin, PinOff, Trash2 } from 'lucide-react'
 import type { SessionResponse } from '@/api/types'
 import { useUnreadStore } from '@/stores/useUnreadStore'
 import { formatRelativeDate } from '@/utils/format'
@@ -18,6 +18,7 @@ import { LIST_ROW_GEOMETRY, ROW_ACTION, listRowSurface, listRowText, rowActionsR
 import { SwipeRow, type SwipeAction } from '@/components/phone/SwipeRow'
 import { cn } from '@/lib/utils'
 import { useSidebarPage } from './SidebarPageContext'
+import { CountChip } from './CountChip'
 
 function isModifiedPrimaryClick(event: React.MouseEvent): boolean {
   return event.button === 0 && (event.metaKey || event.ctrlKey)
@@ -77,6 +78,9 @@ function SessionRowView({
   onSessionLongPress,
   onSessionContextActions,
   onSessionPinToggle,
+  agentRow = false,
+  agentsOpen = false,
+  onAgentsToggle,
 }: {
   session: SessionResponse
   isCurrent: boolean
@@ -101,6 +105,12 @@ function SessionRowView({
   onSessionContextActions: (session: SessionResponse, at: MenuPoint) => void
   /** Pin or unpin; omit to leave the row without a pin action. */
   onSessionPinToggle?: (session: SessionResponse) => void
+  /** An agent's row under its lead: its handle follows the title. */
+  agentRow?: boolean
+  /** The session's agents are unfolded under it. */
+  agentsOpen?: boolean
+  /** Fold or unfold the session's agents; omit to leave the row without its agents chip. */
+  onAgentsToggle?: (sessionId: string) => void
 }) {
   const unread = useUnreadStore((state) => state.ids.includes(session.id))
   const failed = useUnreadStore((state) => state.failed.includes(session.id))
@@ -153,6 +163,13 @@ function SessionRowView({
 
   const sentFrom = session.sent_from ?? null
   const sentFromName = sentFrom ? workspaceLabel(sentFrom.workspace) : null
+  const agents = onAgentsToggle && session.agents && session.agents.count > 0 ? session.agents : null
+  // An agent's handle, and the workspace it works in when not its lead's.
+  const handle = agentRow ? [session.agent_name, contextLabel].filter(Boolean).join(' · ') || null : null
+  // An agent's title starts with its handle (`agent#2: Map the flow`); the
+  // row shows the handle at the end instead, so the task leads.
+  const handlePrefix = agentRow && session.agent_name ? `${session.agent_name}: ` : null
+  const rowTitle = handlePrefix && sessionTitle.startsWith(handlePrefix) ? sessionTitle.slice(handlePrefix.length) : sessionTitle
   return (
     // data-flip-id: the list slides this row when it moves.
     <div className="space-y-px" data-flip-id={session.id}>
@@ -210,10 +227,11 @@ function SessionRowView({
               >
                 <SessionStatusMark status={status} />
                 <AnimatedTitle
-                  text={sessionTitle}
+                  text={rowTitle}
                   sessionId={session.id}
                   className={`flex-1 ${isCurrent || status !== 'idle' ? 'text-(--color-text)' : ''}`}
                 />
+                {handle && <span data-agent-handle className="max-w-[40%] shrink-0 truncate pl-1 font-mono text-meta text-(--color-text-muted)">{handle}</span>}
                 {checkoutName && <span className="sr-only">{`, in worktree ${checkoutName}`}</span>}
                 {contextLabel && <span className="sr-only">{`, in ${contextLabel}`}</span>}
                 {sentFromName && <span className="sr-only">{`, sent from ${sentFromName}`}</span>}
@@ -234,7 +252,7 @@ function SessionRowView({
             <span data-checkout-tag className="truncate">{checkoutName}</span>
           </span>
         )}
-        {mobileLongPressActions && contextLabel && !isEditing && (
+        {mobileLongPressActions && contextLabel && !agentRow && !isEditing && (
           <span
             data-context-label
             className={`ml-1 min-w-8 max-w-24 shrink-2 truncate text-meta text-(--color-text-muted) ${ageVisibility}`}
@@ -272,12 +290,37 @@ function SessionRowView({
             (sr-only above). */}
         {/* A draft takes the age's place, and stays with "Show details" off:
             it is work the user left, not a detail. */}
+        {/* The agents it started fold under it: the chip counts them, carries
+            their liveliest state, and folds them. It stays on hover. */}
+        {agents && !isEditing && (
+          <CountChip
+            icon={Bot}
+            count={agents.count}
+            active={agentsOpen}
+            expanded={agentsOpen}
+            mark={agents.needs_you
+              ? <span data-agents-needs-you className="size-1.5 shrink-0 rounded-full bg-(--accent-orange-text)" aria-hidden="true" />
+              : agents.running ? <Loader2 size={12} className="shrink-0 animate-spin" aria-hidden="true" /> : undefined}
+            aria-expanded={agentsOpen}
+            aria-label={`${agentsOpen ? 'Fold' : 'Show'} ${agents.count} ${agents.count === 1 ? 'agent' : 'agents'} of ${sessionTitle}${agents.needs_you ? ', one needs you' : agents.running ? ', working' : ''}`}
+            title={agentsOpen ? 'Fold agents' : 'Show agents'}
+            onClick={(e) => {
+              e.stopPropagation()
+              onAgentsToggle?.(session.id)
+            }}
+            className="shrink-0"
+          />
+        )}
         {!isEditing && status !== 'running' && draft && (
           <span data-draft-mark className={`shrink-0 pl-1 pr-1 text-meta text-(--accent-orange-text) ${metaVisibility}`} aria-hidden="true">
             Draft
           </span>
         )}
-        {!isEditing && status !== 'running' && !draft && sessionAge && (
+        {/* An agent's row ends with its handle, not an age. */}
+        {/* At rest, the room More takes on hover, so the agents chip does not
+            move under the pointer. */}
+        {!isEditing && agentRow && agents && <span className={`w-6 shrink-0 ${metaVisibility}`} aria-hidden="true" />}
+        {!isEditing && status !== 'running' && !draft && !agentRow && sessionAge && (
           <span className={`shrink-0 pl-1 pr-1 text-meta tabular-nums text-(--color-text-muted) ${ageVisibility}`} aria-hidden="true">
             {sessionAge}
           </span>

@@ -21,9 +21,19 @@ describe('useSidebarViewStore', () => {
     state.setShowDetails(false)
     state.toggleGroupCollapsed('today')
 
-    expect(stored()).toEqual({ groupBy: 'date', showDetails: false, pinnedCollapsed: false, collapsedGroups: ['today'], groupFilter: null })
+    expect(stored()).toEqual({ groupBy: 'date', showDetails: false, pinnedCollapsed: false, collapsedGroups: ['today'], groupFilter: null, unfoldedLeads: [] })
     useSidebarViewStore.getState().toggleGroupCollapsed('today')
     expect(useSidebarViewStore.getState().collapsedGroups).toEqual([])
+  })
+
+  it('remembers which leads show their agents, and folds them again', () => {
+    const state = useSidebarViewStore.getState()
+    state.toggleLeadUnfolded('lead-1')
+    state.toggleLeadUnfolded('lead-2')
+    expect(stored().unfoldedLeads).toEqual(['lead-2', 'lead-1'])
+    useSidebarViewStore.getState().toggleLeadUnfolded('lead-1')
+    expect(useSidebarViewStore.getState().unfoldedLeads).toEqual(['lead-2'])
+    useSidebarViewStore.getState().toggleLeadUnfolded('lead-2')
   })
 
   it('remembers the workspace group filter, and reset clears it', () => {

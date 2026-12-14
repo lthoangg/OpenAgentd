@@ -11,7 +11,8 @@ import { Collapsible } from '@/components/ui/collapsible'
 import { EmptyState } from '@/components/ui/empty-state'
 import type { SessionResponse } from '@/api/types'
 import { sessionActivityTime } from './helpers'
-import { DraftSessionRow, SessionRow, SessionRowsSkeleton, ShowMoreRow, useStableSessionHandlers, type MenuPoint, type SessionDeleteHandler } from './SessionRow'
+import { DraftSessionRow, SessionRowsSkeleton, ShowMoreRow, useStableSessionHandlers, type MenuPoint, type SessionDeleteHandler } from './SessionRow'
+import { LeadSessionRow, useUnfoldOpenAgentLeads } from './LeadSessionRow'
 import { LoadError } from '@/components/ui/load-error'
 
 export type { MenuPoint } from './SessionRow'
@@ -95,8 +96,9 @@ export function WorkspaceSessionList({
   // An older server ignores the multi-checkout filter and sends every
   // workspace's sessions, so keep only the listed checkouts.
   const listed = (session: SessionResponse) => !multiCheckout || paths.includes(session.workspace ?? '')
-  // Collapsed, only working sessions show; pinned ones already sit in Pinned.
-  const working = (runningSessions ?? []).filter((session) => !session.pinned_at)
+  // Collapsed, only working sessions show; pinned ones already sit in Pinned,
+  // and agents fold under their lead (whose chip shows them working).
+  const working = (runningSessions ?? []).filter((session) => !session.pinned_at && !session.parent_session_id)
   const workingIds = new Set(working.map((session) => session.id))
   // The loaded list stays (its cache outlives the fold), so collapsing folds
   // the idle rows away one by one around the working ones, and expanding
@@ -118,7 +120,8 @@ export function WorkspaceSessionList({
     retry: false,
   })
   const currentWorkspace = current.data?.workspace ?? null
-  const extraCurrent = needCurrent && current.data && currentWorkspace
+  // An open agent shows under its lead, not as a row of its own.
+  const extraCurrent = needCurrent && current.data && currentWorkspace && !current.data.parent_session_id
     && (multiCheckout ? paths.includes(currentWorkspace) : currentWorkspace === path)
     ? current.data
     : null
@@ -132,6 +135,7 @@ export function WorkspaceSessionList({
     .map(({ session }) => session)
 
   const handlers = useStableSessionHandlers({ onSessionSelect, onSessionDelete, onSessionEdit, onSessionRename, onSessionRenameCancel, onSessionLongPress, onSessionContextActions, onSessionPinToggle })
+  useUnfoldOpenAgentLeads(currentSessionId)
   const listRef = useRef<HTMLDivElement>(null)
   useFlipReorder(listRef)
 
@@ -170,14 +174,13 @@ export function WorkspaceSessionList({
         </div>
       )}
       {rows.map((session) => {
-        const isCurrent = session.id === currentSessionId
         const workspace = session.workspace || path
         return (
           <Collapsible key={session.id} open={(!collapsed || workingIds.has(session.id)) && shownIds.has(session.id)}>
-          <SessionRow
+          <LeadSessionRow
             session={session}
-            isCurrent={isCurrent}
-            isEditing={session.id === editingSessionId}
+            currentSessionId={currentSessionId}
+            editingSessionId={editingSessionId}
             path={workspace}
             checkoutName={checkoutNames?.get(workspace) ?? null}
             showDetails={showDetails}

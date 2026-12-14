@@ -24,8 +24,9 @@ lead's next turn.
   (the note it copied), a fork on a worktree (still the copied one) and a
   fresh copy (its own). The demo repository commits an `AGENTS.md` for this,
   and the transcript never shows it.
-- The agent's session is a row of its own in the sidebar, beside the lead's
-  (no count pill, no fold under the lead). It opens with a **Forked from
+- The agent's session folds under the lead's row: the lead's agents chip
+  counts it, and a tap on the chip unfolds it one indent under the lead,
+  its task first and its handle after it. It opens with a **Forked from
   <lead> · N messages** divider over its own task, a composer and a **Started
   by <lead>** strip, and the strip opens the lead again.
 - `team(agent="<profile>")` starts that profile fresh (no fork divider), on

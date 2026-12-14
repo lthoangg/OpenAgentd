@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react'
+import { Fragment, useMemo, useRef } from 'react'
 import { MessageCircle } from 'lucide-react'
 import type { SessionResponse } from '@/api/types'
 import { useFlipReorder } from '@/hooks/useFlipReorder'
@@ -10,7 +10,8 @@ import { SessionGroupHeader } from './SessionGroupHeader'
 import { LoadError } from '@/components/ui/load-error'
 import { Collapsible } from '@/components/ui/collapsible'
 import { EmptyState } from '@/components/ui/empty-state'
-import { DraftSessionRow, SessionRow, SessionRowsSkeleton, ShowMoreRow, useStableSessionHandlers, type SessionHandlers } from './SessionRow'
+import { DraftSessionRow, SessionRowsSkeleton, ShowMoreRow, useStableSessionHandlers, type SessionHandlers } from './SessionRow'
+import { LeadSessionRow, useUnfoldOpenAgentLeads } from './LeadSessionRow'
 
 function uniqueById(sessions: readonly SessionResponse[]): SessionResponse[] {
   const seen = new Set<string>()
@@ -25,8 +26,9 @@ function uniqueById(sessions: readonly SessionResponse[]): SessionResponse[] {
  * The sidebar's flat views: every session across workspaces in one list,
  * grouped by status (Needs you · Running · Recent), by date, or not at all.
  * Rows name their workspace. One Show more row at the bottom pages the
- * shared list, so the sidebar keeps its single scroller. A delegated session
- * is a row like any other.
+ * shared list, so the sidebar keeps its single scroller. Agent sessions fold
+ * under their lead; one that runs or waits on the user is also a row of
+ * the status groups.
  */
 export function FlatSessionGroups({
   groupBy,
@@ -52,6 +54,7 @@ export function FlatSessionGroups({
   const collapsedGroups = useSidebarViewStore((s) => s.collapsedGroups)
   const toggleGroup = useSidebarViewStore((s) => s.toggleGroupCollapsed)
   const stable = useStableSessionHandlers(handlers)
+  useUnfoldOpenAgentLeads(currentSessionId)
   // One root for every group, so a row moving between groups slides too.
   const listRef = useRef<HTMLDivElement>(null)
   useFlipReorder(listRef)
@@ -72,11 +75,11 @@ export function FlatSessionGroups({
   }, [groupBy, sessions, activeSessions])
 
   const renderRow = (session: SessionResponse) => (
-    <SessionRow
-      key={session.id}
+    <Fragment key={session.id}>
+    <LeadSessionRow
       session={session}
-      isCurrent={session.id === currentSessionId}
-      isEditing={session.id === editingSessionId}
+      currentSessionId={currentSessionId}
+      editingSessionId={editingSessionId}
       path={session.workspace ?? ''}
       checkoutName={null}
       contextLabel={workspaceName(session.workspace ?? '')}
@@ -84,6 +87,7 @@ export function FlatSessionGroups({
       mobileLongPressActions={mobileLongPressActions}
       {...stable}
     />
+    </Fragment>
   )
 
   return (

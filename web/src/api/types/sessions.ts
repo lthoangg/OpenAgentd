@@ -100,6 +100,11 @@ export interface SessionResponse {
   credential_id?: string | null
   running?: boolean
   /**
+   * The agents this session started with `team` (v3, list rows only; absent
+   * without any): how many, and whether one works or waits on the user.
+   */
+  agents?: { count: number; running?: boolean; needs_you?: boolean }
+  /**
    * What the session is doing (v3; see ``SessionActivity``). Read it through
    * ``sessionActivity``, which falls back to the flags on older servers.
    */

@@ -34,6 +34,21 @@ screen just unfolds. From the keyboard ←/→ on the name fold, so the chevron
 is not a Tab stop. The active workspace's name is in ink, at the row's one
 weight; a row's hover and press wash is the list row's (`listRowSurface`).
 
+## Agent sessions
+
+**Agent sessions** (started with `team`) fold under the session that
+started them, so a few busy agents never push your own sessions down or off
+the first page; paging and Show N more count only those. The lead's row
+carries the count chip (`CountChip`: agent icon, count, fold chevron), with
+the running spinner while an agent works and the orange dot while one waits
+on you; it stays on hover. Unfolded, the agents sit one tree indent in
+(`TREE_INDENT_PX`) on a guide line, oldest first, each with its status mark,
+title and mono handle (and the workspace's name when it works in another
+one); an agent's own agents fold under it the same way. Folds start closed
+and are remembered per lead on the device; opening an agent unfolds its
+leads. An agent that waits on you is also in Needs you, and search finds
+agents, each with "for <lead title>" after its title.
+
 ## Session menu
 
 **Session menu.** ⋯, right-click and the phone's long-press sheet show one
@@ -52,9 +67,8 @@ button: ⌘K and the View menu open it. The session title renames in place: doub
 or Enter on it; a single click does nothing, so a stray click keeps the
 title. A delegated session's title starts with its handle, `<profile>#n` (`media#1`; `agent#1` when it
 runs a copy of its parent); its first turn adds a short title made from its task
-(`worker#2: Map the sidebar title flow`), never the message itself. It is read-only: its sidebar row, a row like any other
-(listed in its own workspace, grouped, pinned and swiped like the rest), shows
-that title and offers no Rename. A narrow mouse window keeps the sidebar toggle,
+(`worker#2: Map the sidebar title flow`), never the message itself. It is read-only: its sidebar row
+(folded under its lead, see Agent sessions) shows that title and offers no Rename. A narrow mouse window keeps the sidebar toggle,
 the title over its workspace, and canvas; a phone's bar is
 ‹ Sessions, the title, and canvas (Mobile shell). The canvas toggle counts the
 workspace's uncommitted files while the canvas is hidden (the Changes tab's

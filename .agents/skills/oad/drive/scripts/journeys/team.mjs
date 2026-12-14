@@ -121,20 +121,30 @@ export default async function team({ page, expect, step, api, history, run, newS
   })
 
   let agentId
-  await step("the agent is a row of its own in the sidebar, beside the lead", async () => {
+  await step("the agent folds under the lead's row, behind its agents chip", async () => {
     if (phone) await page.getByRole("button", { name: "Back to Sessions" }).click()
     const list = page.getByRole("complementary").first()
     const { team } = await api("GET", `/agent/sessions/${lead}/team`)
     agentId = team.find((m) => m.handle === "agent#1")?.session_id
     // Every run's agents are named agent#1, so find this run's by its session.
     const agentRow = list.locator(`[data-flip-id="${agentId}"] [data-sidebar-session]`)
-    await expect(agentRow).toHaveCount(1)
-    // Its title is its handle, then a title made from its task (the stub
-    // titles a session after the message's first 40 characters).
-    await expect(agentRow).toContainText(`agent#1: Explore the demo repo ${run}`.slice(0, 40))
     await expect(list.locator(`[data-flip-id="${lead}"]`)).toHaveCount(1)
-    // Nothing folds under the lead: no agent count, no indent.
-    await expect(list.getByRole("button", { name: /^(Expand|Collapse) \d+ agents?$/ })).toHaveCount(0)
+    // Folded: the lead's chip counts its agents, and no agent has a row yet.
+    await expect(agentRow).toHaveCount(0)
+    const chip = list.getByRole("button", { name: new RegExp(`^Show \\d+ agents? of Team check ${run}`) })
+    await chip.click()
+    await expect(list.getByRole("button", { name: new RegExp(`^Fold \\d+ agents? of Team check ${run}`) })).toHaveAttribute("aria-expanded", "true")
+    // Unfolded: one indent under the lead, the task first and the handle after
+    // it (the stub titles a session after the message's first 40 characters).
+    await expect(agentRow).toHaveCount(1)
+    await expect(list.locator(`[data-lead-agents="${lead}"] [data-flip-id="${agentId}"]`)).toHaveCount(1)
+    await expect(agentRow).toContainText(`Explore the demo repo ${run}`.slice(0, 30))
+    await expect(agentRow.locator("[data-agent-handle]")).toHaveText("agent#1")
+    // Cross-check: top-level lists leave the agent out; its lead's agents hold it.
+    const top = await api("GET", "/agent/sessions?top_level=true&limit=100")
+    expect(top.data.some((s) => s.id === agentId)).toBe(false)
+    const agents = await api("GET", `/agent/sessions?parent=${lead}`)
+    expect(agents.data.some((s) => s.id === agentId)).toBe(true)
   })
 
   await step("the agent's row opens its session", async () => {

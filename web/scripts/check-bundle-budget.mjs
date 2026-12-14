@@ -137,7 +137,11 @@ export const LAZY_SURFACES = ['SettingsModal', 'TelemetryOverlay', 'settings.plu
 // with zod/mini instead of all of zod (1.939 MB / 653.8 kB, a 977 kB index
 // chunk). The limits came down to ~3.5% headroom over that, so pulling any
 // of them back into startup fails the check.
-export const LIMITS = { eagerBytes: 2_006_000, eagerGzipBytes: 676_500, largestChunkBytes: 1_011_500 }
+// Sidebar agent folds (the chip, agent rows, auto-unfold and their event
+// handling, all on the first screen) went 0.4 kB over the gzip limit
+// (677.0 kB). Making the fold lazy made Rolldown merge the shared
+// session-queries chunk into index and cost more, so the gzip limit rose 1 kB.
+export const LIMITS = { eagerBytes: 2_006_000, eagerGzipBytes: 677_500, largestChunkBytes: 1_011_500 }
 
 /** Each lazy surface must have a chunk of its own, outside the startup path. */
 export function lazySurfaceFailures(directory, names = LAZY_SURFACES) {

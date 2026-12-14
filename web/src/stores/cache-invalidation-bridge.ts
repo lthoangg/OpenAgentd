@@ -214,6 +214,8 @@ function listShouldHold(queryKey: readonly unknown[], session: SessionResponse):
   const scope = queryKey[3]
   if (kind === 'workspace' && scope === ALL_WORKSPACES) return true
   if (session.pinned_at) return false
+  // Agent sessions fold under their lead's row (`top_level` lists).
+  if (session.parent_session_id) return false
   if (kind === 'everywhere') return true
   if (!session.workspace) return false
   if (kind === 'workspace') return scope === session.workspace

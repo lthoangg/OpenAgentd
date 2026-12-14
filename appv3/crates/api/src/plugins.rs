@@ -120,6 +120,9 @@ impl Module for PluginModule {
             let skills = b.skills.iter().map(|s| (s.name.clone(), s.dir.clone())).collect();
             r.add(PluginSkills { plugin: b.name.clone(), root: b.root.clone(), data_dir: b.data_dir.clone(), skills });
         }
+        if !b.agents.is_empty() {
+            r.add(appv3_agent::profiles::PluginAgents { plugin: b.name.clone(), files: b.agents.iter().map(|a| a.file.clone()).collect() });
+        }
         if !b.mcp_servers.is_empty() {
             r.add(PluginServers { plugin: b.name.clone(), servers: b.mcp_servers.iter().map(|s| (s.name.clone(), server_config(&s.transport))).collect() });
         }
@@ -372,7 +375,7 @@ pub fn bundle_json(f: &Found, modules: &[appv3_kernel::ModuleStatus]) -> Value {
     let Ok(b) = &f.bundle else {
         return json!({
             "name": f.name, "version": null, "description": null, "path": f.path.display().to_string(),
-            "enabled": f.enabled, "state": state, "errors": errors, "warnings": [], "skills": [], "mcp_servers": [], "tools": [],
+            "enabled": f.enabled, "state": state, "errors": errors, "warnings": [], "skills": [], "agents": [], "mcp_servers": [], "tools": [],
             "permissions": null, "has_code": false,
         });
     };
@@ -411,7 +414,7 @@ pub fn bundle_json(f: &Found, modules: &[appv3_kernel::ModuleStatus]) -> Value {
     }
     json!({
         "name": b.name, "version": b.version, "description": b.description, "path": b.root.display().to_string(),
-        "enabled": f.enabled, "state": state, "errors": errors, "warnings": warnings, "skills": skills, "mcp_servers": servers, "tools": tools,
+        "enabled": f.enabled, "state": state, "errors": errors, "warnings": warnings, "skills": skills, "agents": b.agents.iter().map(|a| a.name.as_str()).collect::<Vec<_>>(), "mcp_servers": servers, "tools": tools,
         "permissions": permissions, "has_code": b.code.is_some(), "api": b.api,
         "contributes": {"commands": b.contributes.commands.len(), "panels": b.contributes.panels.len(), "settings": b.contributes.settings.is_some() || b.contributes.settings_page.is_some()},
     })

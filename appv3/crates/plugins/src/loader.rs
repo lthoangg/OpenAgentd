@@ -61,6 +61,7 @@ pub(crate) fn load_with(root: &Path, data_root: &Path, home: Option<&Path>) -> R
     let mut scan = Scan::new(&root, &mut warnings, &mut files);
     scan.container(&root.join("skills"));
     let skills = scan.finish();
+    let agents = crate::agents::scan(&root, &mut warnings, &mut files);
 
     let mcp_servers = match (root.to_str(), data_dir.to_str()) {
         (Some(root_text), Some(data_text)) => {
@@ -76,7 +77,7 @@ pub(crate) fn load_with(root: &Path, data_root: &Path, home: Option<&Path>) -> R
     let code = find_code(&root, &mut warnings);
     let contributes = contributes::parse(contributes.as_ref(), &root, AGENT_PLUGINS_FILE, &mut warnings);
     let fingerprint = fingerprint::compute(&root, &files);
-    Ok(Bundle { root, name, version, description, data_dir, skills, mcp_servers, code, permissions, api, contributes, warnings, fingerprint })
+    Ok(Bundle { root, name, version, description, data_dir, skills, agents, mcp_servers, code, permissions, api, contributes, warnings, fingerprint })
 }
 
 /// `dev.openagentd/plugin.ts`, `dev.openagentd/plugin.js`, or

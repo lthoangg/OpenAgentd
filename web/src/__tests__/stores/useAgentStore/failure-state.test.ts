@@ -9,7 +9,7 @@ import { mockPostAgentChat, mockSessionHistory, makeMessageResponse, makeStream,
 import { useAgentStore } from "@/stores/useAgentStore"
 import { useToastStore } from "@/stores/useToastStore"
 import { IllegalTransition } from "@/utils/machine"
-import { NO_FAILURES, failureMachine, failureOf, failuresWith } from "@/stores/useAgentStore/failure-state"
+import { NO_FAILURES, failureMachine, failureOf, failuresWith, isProviderFailure } from "@/stores/useAgentStore/failure-state"
 import { runOf } from "@/stores/useAgentStore/run-state"
 
 beforeEach(() => {
@@ -99,5 +99,55 @@ describe("failures in the store", () => {
     useAgentStore.setState({ sessionRun: runOf(false), failureSlots: { ...failuresWith("load", "x"), send: { kind: "failed", error: "y" } } })
     useAgentStore.getState().beginResolvedSession("s2", { workspace: "/w" })
     expect(useAgentStore.getState().failureSlots).toEqual(NO_FAILURES)
+  })
+})
+
+// One rule decides whether a failure is the provider's: the transcript shows
+// it and no toast repeats it. Two lists once disagreed on these words.
+describe("isProviderFailure", () => {
+  it.each([
+    ["provider", "The provider is down"],
+    ["rate limit", "Rate limit reached"],
+    ["quota", "You exceeded your current quota"],
+    ["429", "HTTP 429"],
+    ["invalid api key", "Invalid API key"],
+    ["authentication", "Authentication failed"],
+    ["anthropic", "Anthropic returned an error"],
+    ["openai", "OpenAI returned an error"],
+  ])("reads %s in the text as the provider's", (_word, message) => {
+    expect(isProviderFailure(undefined, message)).toBe(true)
+    expect(isProviderFailure(message, "x")).toBe(true)
+  })
+
+  it("reads the server's category and codes before the text", () => {
+    expect(isProviderFailure(undefined, "x", undefined, "provider")).toBe(true)
+    expect(isProviderFailure(undefined, "x", "provider_unavailable")).toBe(true)
+    expect(isProviderFailure(undefined, "x", "agent_not_configured")).toBe(true)
+  })
+
+  it("leaves other failures alone", () => {
+    expect(isProviderFailure(undefined, "snapshot failed", "io", "system")).toBe(false)
+  })
+
+  it("shows a quota failure in the transcript and raises no toast", () => {
+    const push = mock(() => "t-1")
+    const real = useToastStore.getState().push
+    useToastStore.setState({ push: push as never })
+    try {
+      useAgentStore.setState({ leadName: "lead", agentStreams: { lead: makeStream({ status: "working" as const }) } })
+      useAgentStore.getState()._handleSSEEvent("error", { message: "You exceeded your current quota" })
+      const lead = useAgentStore.getState().agentStreams.lead
+      expect(lead.blocks.some((b) => b.type === "provider_status")).toBe(true)
+      expect(push).not.toHaveBeenCalled()
+    } finally {
+      useToastStore.setState({ push: real })
+    }
+  })
+
+  it("shows a 429 failure in the transcript, as the toast already assumed", () => {
+    useAgentStore.setState({ leadName: "lead", agentStreams: { lead: makeStream({ status: "working" as const }) } })
+    useAgentStore.getState()._handleSSEEvent("error", { message: "HTTP 429 from upstream" })
+    const lead = useAgentStore.getState().agentStreams.lead
+    expect(lead.blocks.some((b) => b.type === "provider_status")).toBe(true)
   })
 })

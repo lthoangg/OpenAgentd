@@ -41,6 +41,20 @@ export type FailureEvent =
 const CLEAR: Failure = { kind: 'clear' }
 const toClear = (): Failure => CLEAR
 
+const PROVIDER_WORDS = ['provider', 'rate limit', 'quota', '429', 'invalid api key', 'authentication', 'anthropic', 'openai']
+
+/**
+ * True when a failure is the model provider's: the transcript shows it, and
+ * no toast repeats it. The one rule for both; the server's category and code
+ * win, the words in the text are the fallback.
+ */
+export function isProviderFailure(title: string | undefined, message: string, code?: string, category?: AgentError['category']): boolean {
+  if (category === 'provider') return true
+  if (code?.startsWith('provider_') || code === 'agent_not_configured') return true
+  const text = `${title ?? ''} ${message}`.toLowerCase()
+  return PROVIDER_WORDS.some((word) => text.includes(word))
+}
+
 const messageOf = (error: FailureValue): string => (typeof error === 'string' ? error : error.message)
 
 export const failureMachine = defineMachine<Failure, FailureEvent>('failure', {

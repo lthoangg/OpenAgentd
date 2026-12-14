@@ -72,6 +72,7 @@ export function WorkspaceTree({
   setDesktopWorkspaceActions,
   isMobile,
   page = false,
+  settling = false,
   noChats,
   mobileLongPressActions,
   currentSessionId,
@@ -106,6 +107,8 @@ export function WorkspaceTree({
   isMobile: boolean
   /** The phone's Chats screen: workspaces as groups (see the module comment). */
   page?: boolean
+  /** The page's first load is not over (``usePageSettling``): groups wait behind the placeholder. */
+  settling?: boolean
   /** The server has no chats at all (its whole session list loaded empty). */
   noChats: boolean
   mobileLongPressActions: boolean
@@ -155,7 +158,7 @@ export function WorkspaceTree({
   const noChatsOnPhone = isMobile && noChats && sourceWorkspaces.length > 0
 
   return (
-    <div className="flex flex-1 flex-col pb-2">
+    <div data-sidebar-tree="" data-settling={settling ? '' : undefined} className="flex flex-1 flex-col pb-2">
       {workspaceTreeFailed && workspaceTree.length === 0 && (
         <LoadError
           message="Couldn't load workspaces."
@@ -242,7 +245,7 @@ export function WorkspaceTree({
 
         if (page) {
           return (
-            <div key={path} className="relative mt-1" data-sidebar-workspace-group="" data-hide-when-empty="">
+            <div key={path} className={cn('relative mt-1', settling && 'hidden')} data-sidebar-workspace-group="" data-hide-when-empty="">
               {/* The group's heading: the name is the way to its actions
                   (New session here, worktrees, Hide), a tap or a hold, as rows
                   on a phone have no ⋯. Lined up with the other headings. */}
@@ -494,10 +497,11 @@ export function WorkspaceTree({
         />
       ))}
 
-      {workspaceTreePending && (
+      {(workspaceTreePending || page) && (
         // First load: what the tree will be (a workspace's row, its sessions
-        // under the guide), not "No workspaces yet" or loose bars.
-        <div role="status" aria-label="Loading workspaces" className="oa-fade-in-late" data-sidebar-tree-loading="">
+        // under the guide), not "No workspaces yet" or loose bars. On the
+        // page it stays, by index.css, until every group's chats are in too.
+        <div role="status" aria-label="Loading workspaces" className="oa-fade-in-late" data-sidebar-tree-loading="" data-hold={workspaceTreePending || settling ? '' : undefined}>
           {SKELETON_WORKSPACES.map(({ name, sessions }) => (
             <div key={name} aria-hidden="true">
               <div className="mx-1.5 flex h-(--spacing-list-row) items-center gap-1.5 pl-1.5">

@@ -30,6 +30,7 @@ export function SidebarSectionHeader({
   page = false,
   searchInHeader = false,
   empty = false,
+  hold = false,
 }: {
   groupBy: SidebarGroupBy
   /** Workspace groups for the View options filter (Workspace view). */
@@ -47,6 +48,8 @@ export function SidebarSectionHeader({
   searchInHeader?: boolean
   /** Nothing is listed yet: on the phone's page there is no header, and no View options, until a session exists. */
   empty?: boolean
+  /** The page's first load is not over: the header keeps its place unseen, so the list under it does not move when it shows. */
+  hold?: boolean
 }) {
   const [viewMenuAt, setViewMenuAt] = useState<{ x: number; y: number } | null>(null)
   const project = groupBy === 'project'
@@ -54,7 +57,7 @@ export function SidebarSectionHeader({
 
   if (page && empty) return null
   return (
-    <div className="sticky top-0 z-10 shrink-0 bg-(--bg-page)">
+    <div data-list-header="" className={`sticky top-0 z-10 shrink-0 bg-(--bg-page) ${hold ? 'invisible' : ''}`}>
       <SidebarHeading
         label={project ? 'Workspaces' : 'Sessions'}
         actions={(

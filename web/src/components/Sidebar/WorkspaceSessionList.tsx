@@ -155,7 +155,10 @@ export function WorkspaceSessionList({
   return (
     <div ref={listRef} className={className ? `relative ${className}` : 'relative'}>
       {draftActive && <DraftSessionRow />}
-      {!collapsed && sessions.isLoading && <SessionRowsSkeleton />}
+      {!collapsed && sessions.isLoading && (limit === undefined
+        ? <SessionRowsSkeleton />
+        // On the page the whole tree waits behind one placeholder (index.css).
+        : <div data-workspace-loading="" className="contents" />)}
       {!collapsed && sessions.isError && workspaceSessions.length === 0 && (
         <LoadError message="Couldn't load sessions." retrying={sessions.isRefetching} onRetry={() => { void sessions.refetch() }} className="my-1" />
       )}

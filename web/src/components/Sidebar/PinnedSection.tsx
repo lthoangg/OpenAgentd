@@ -44,7 +44,7 @@ export function PinnedSection({
   if (shown.length === 0) return null
   return (
     <Collapsible open={sessions.length > 0}>
-    <section aria-label="Pinned" className="shrink-0 pb-1.5">
+    <section aria-label="Pinned" data-list-section="" className="shrink-0 pb-1.5">
       <SidebarHeading
         label="Pinned"
         count={shown.length}

@@ -466,6 +466,29 @@ html[data-shell="desktop"][data-window-inactive] [aria-current]:not([aria-curren
   display: none;
 }
 
+/* The phone's Sessions page shows its list once. While any workspace's
+ * chats still load, its sections and groups wait behind the tree's
+ * placeholder, its header keeps its place unseen, and the list's end stays
+ * unseen: nothing arrives above or below what is already there. The
+ * placeholder shows only while held. */
+[data-sidebar-tree-loading]:not([data-hold]) {
+  display: none;
+}
+[data-sidebar-tree]:has([data-workspace-loading]) [data-sidebar-tree-loading] {
+  display: block;
+}
+[data-sidebar-tree]:has([data-workspace-loading]) > [data-sidebar-workspace-group],
+[data-sidebar-scroller]:has([data-workspace-loading]) [data-list-section] {
+  display: none;
+}
+[data-sidebar-scroller]:has([data-workspace-loading]) [data-list-header] {
+  visibility: hidden;
+}
+[data-sidebar-tree][data-settling] ~ [data-sessions-page-end],
+[data-sidebar-tree]:has([data-workspace-loading]) ~ [data-sessions-page-end] {
+  visibility: hidden;
+}
+
 /* An autofilled field keeps the field's own fill and ink, not the engine's tint. */
 input:-webkit-autofill,
 input:-webkit-autofill:hover,

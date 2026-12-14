@@ -72,6 +72,23 @@ export default async function phoneNav({ page, expect, step, open, phone, newSes
     await shot("chats")
   })
 
+  await step("a fresh load of Sessions holds its sections behind one placeholder: the list does not shift as they arrive", async () => {
+    await page.addInitScript(() => {
+      window.__listShift = 0
+      new PerformanceObserver((entries) => {
+        for (const entry of entries.getEntries()) {
+          const inList = entry.sources.some((source) => source.node?.closest?.("[data-sidebar-scroller]")?.querySelector("[data-sessions-page-header]"))
+          // A fresh load: the tap that came before it is no excuse (``hadRecentInput``).
+          if (inList) window.__listShift += entry.value
+        }
+      }).observe({ type: "layout-shift", buffered: true })
+    })
+    await open("/")
+    await expect(page.getByRole("heading", { name: "Actions for demo" })).toBeVisible()
+    await page.waitForTimeout(500)
+    expect(await page.evaluate(() => window.__listShift)).toBeLessThan(0.005)
+  })
+
   await step("the list ends with Automations and Usage, each with one line", async () => {
     const end = page.locator("[data-sessions-page-end]")
     await end.scrollIntoViewIfNeeded()

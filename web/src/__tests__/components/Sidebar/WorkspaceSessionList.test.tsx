@@ -62,6 +62,13 @@ describe('WorkspaceSessionList — first load', () => {
     expect(screen.queryByText('No sessions yet')).toBeNull()
   })
 
+  it('holds no placeholder rows on the page, whose tree waits behind one placeholder', () => {
+    globalThis.fetch = mock(() => new Promise<Response>(() => {})) as unknown as typeof fetch
+    const { container } = renderList({ path: '/page-loading/workspace', limit: 3 })
+    expect(container.querySelector('[data-workspace-loading]')).not.toBeNull()
+    expect(screen.queryByRole('status', { name: 'Loading sessions' })).toBeNull()
+  })
+
   it('says "No sessions yet" as a compact empty state once the list loaded empty', async () => {
     globalThis.fetch = mock(async () => new Response(JSON.stringify({ data: [], has_more: false, next_cursor: null }))) as unknown as typeof fetch
     renderList({ path: '/empty/workspace' })

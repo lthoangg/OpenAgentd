@@ -45,7 +45,7 @@ export function NeedsYouSection({ currentSessionId, workspaceName, onSessionSele
   if (sessions.length === 0) return null
 
   return (
-    <section aria-label="Needs you" className="shrink-0 pb-1.5">
+    <section aria-label="Needs you" data-list-section="" className="shrink-0 pb-1.5">
       <SidebarHeading label="Needs you" count={sessions.length} countLabel={`${sessions.length} waiting`} tone="warning" />
       <ul className="space-y-px px-1.5">
         {sessions.map((session) => (
@@ -75,7 +75,7 @@ export function RunningSection({ currentSessionId, workspaceName, onSessionSelec
   if (sessions.length === 0) return null
 
   return (
-    <section aria-label="Running" className="shrink-0 pb-1.5">
+    <section aria-label="Running" data-list-section="" className="shrink-0 pb-1.5">
       <SidebarHeading label="Running" count={sessions.length} countLabel={`${sessions.length} running`} />
       <ul className="space-y-px px-1.5">
         {sessions.map((session) => (

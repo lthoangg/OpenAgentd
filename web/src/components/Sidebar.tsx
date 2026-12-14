@@ -57,6 +57,7 @@ import { openTelemetry } from '@/stores/useTelemetryStore'
 import type { SessionResponse } from '@/api/types'
 import { NeedsYouSection, RunningSection } from './Sidebar/NeedsYouSection'
 import { useExpandedWorkspaces } from './Sidebar/useExpandedWorkspaces'
+import { usePageSettling } from './Sidebar/usePageSettling'
 import { SidebarConfirmDialogs } from './Sidebar/ConfirmDialogs'
 import { SidebarSectionHeader } from './Sidebar/SidebarSectionHeader'
 import { PinnedSection } from './Sidebar/PinnedSection'
@@ -227,6 +228,8 @@ export function Sidebar({
     refreshWorkspaceTree,
   } = workspaceTreeState
   const activeWorkspace = workspace ?? null
+  // The phone's page holds its sections and groups until all have loaded.
+  const settling = usePageSettling(isPage, workspaceTreeState.workspaceTreePending)
 
   const { expandedWorkspaces, setExpandedWorkspaces, toggleWorkspaceExpanded } = useExpandedWorkspaces(activeWorkspace)
 
@@ -487,7 +490,7 @@ export function Sidebar({
   const newSessionKeys = isPrimaryModifierOS(os) ? 'Meta+N' : 'Control+N'
   // Status grouping lists the waiting sessions itself. The sidebar puts this
   // section after Pinned; the Sessions page puts it first, above everything.
-  const needsYouSection = groupBy !== 'status' && (
+  const needsYouSection = groupBy !== 'status' && !settling && (
     <NeedsYouSection
       currentSessionId={currentSessionId}
       workspaceName={workspaceDisplayName}
@@ -645,21 +648,21 @@ export function Sidebar({
       <SidebarScroller page={isPage} onRefresh={refreshSessionList} onReveal={isPage ? () => setPageSearchShown(true) : undefined} onScroll={onListScroll}>
       {isPage && <SessionsPageHeader titleRef={titleRef} searchShown={pageSearchShown} onSearch={openSessionSearch} onOpenServers={onOpenServers} />}
       {needsYouSection}
-      {isPage && groupBy !== 'status' && (
+      {isPage && groupBy !== 'status' && !settling && (
         <RunningSection
           currentSessionId={currentSessionId}
           workspaceName={workspaceDisplayName}
           onSessionSelect={handleSessionSelect}
         />
       )}
-      <PinnedSection
+      {!settling && <PinnedSection
         currentSessionId={currentSessionId}
         workspaceName={workspaceDisplayName}
         editingSessionId={editingSessionId}
         showDetails={showDetails}
         mobileLongPressActions={mobileLongPressActions}
         {...sessionRowHandlers}
-      />
+      />}
 
       <SidebarSectionHeader
         groupBy={groupBy}
@@ -672,6 +675,7 @@ export function Sidebar({
         page={isPage}
         searchInHeader={!isMobile}
         empty={noChats}
+        hold={settling}
       />
 
       {groupBy !== 'project' ? (
@@ -712,6 +716,7 @@ export function Sidebar({
         isMobile={isMobile}
         page={isPage}
         noChats={noChats}
+        settling={settling}
         mobileLongPressActions={mobileLongPressActions}
         currentSessionId={currentSessionId}
         showDetails={showDetails}

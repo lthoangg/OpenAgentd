@@ -1,7 +1,7 @@
-//! Reading one profile file: the header's keys and their aliases, the tool
-//! name mapping, and the warnings for what this app does not take.
+//! Reading one profile file: the header's keys and their aliases, and the
+//! warnings for what this app does not take.
 
-use super::{Env, Profile, Source, MAX_FILE_BYTES};
+use super::{Profile, Source, MAX_FILE_BYTES};
 use serde_json::{Map, Value};
 use std::path::Path;
 
@@ -10,27 +10,19 @@ const NAME: &[&str] = &["name"];
 const DESCRIPTION: &[&str] = &["description"];
 const MODEL: &[&str] = &["model"];
 const THINKING: &[&str] = &["thinking_level", "thinking-level", "effort", "reasoning-effort", "reasoning_effort"];
-const TOOLS: &[&str] = &["tools"];
-const DISALLOWED: &[&str] = &["disallowed-tools", "disallowed_tools", "disallowedTools"];
 const SKILLS: &[&str] = &["skills"];
-const CONNECTORS: &[&str] = &["connectors", "mcpServers", "mcp-servers", "mcp_servers"];
+const USER_INVOCABLE: &[&str] = &["user-invocable", "user_invocable", "userInvocable"];
 const DISABLE_MODEL: &[&str] = &["disable-model-invocation", "disable_model_invocation", "disableModelInvocation"];
 
-const KNOWN_KEYS: [&[&str]; 9] = [NAME, DESCRIPTION, MODEL, THINKING, TOOLS, DISALLOWED, SKILLS, CONNECTORS, DISABLE_MODEL];
+const KNOWN_KEYS: [&[&str]; 7] = [NAME, DESCRIPTION, MODEL, THINKING, SKILLS, USER_INVOCABLE, DISABLE_MODEL];
+
+/// Keys that limit an agent's tools in other apps. Every agent here has
+/// every tool, skill, plugin and connector, so they are read as notes.
+const LIMITS: &[&str] =
+    &["tools", "allowed-tools", "allowed_tools", "disallowed-tools", "disallowed_tools", "disallowedTools", "connectors", "mcpServers", "mcp-servers", "mcp_servers"];
 
 /// Thinking levels a provider takes; another value is dropped.
 pub(super) const THINKING_LEVELS: [&str; 7] = ["none", "minimal", "low", "medium", "high", "xhigh", "max"];
-
-/// A tool name another app uses, mapped to this app's.
-fn mapped_tool(lower: &str) -> &str {
-    match lower {
-        "write" | "edit" => "patch",
-        "bash" => "shell",
-        "webfetch" => "web_fetch",
-        "websearch" => "web_search",
-        other => other,
-    }
-}
 
 /// Whether `name` is a profile name: lowercase letters, digits and `-`.
 pub fn valid_name(name: &str) -> bool {
@@ -72,62 +64,18 @@ fn flag(v: Option<&Value>, default: bool) -> bool {
     }
 }
 
-/// Map `raw` tool names to this app's, dropping and warning about the rest.
-fn map_tools(raw: &[String], field: &str, env: &Env, warnings: &mut Vec<String>) -> Vec<String> {
-    let mut out: Vec<String> = vec![];
-    for item in raw {
-        let (base, limited) = match item.split_once('(') {
-            Some((b, _)) => (b.trim(), true),
-            None => (item.trim(), false),
-        };
-        let mapped = mapped_tool(&base.to_ascii_lowercase()).to_string();
-        if !env.tools.contains(&mapped.as_str()) {
-            warnings.push(format!("{field}: `{item}` is not a tool here; ignored"));
-            continue;
-        }
-        if limited {
-            warnings.push(format!("{field}: the limit in `{item}` is ignored; `{mapped}` is allowed whole"));
-        }
-        if !out.contains(&mapped) {
-            out.push(mapped);
-        }
-    }
-    out
-}
-
-/// Connector names; a whole server definition is ignored with a warning.
-fn connectors(v: &Value, warnings: &mut Vec<String>) -> Vec<String> {
-    let mut inline = |name: &str| warnings.push(format!("connectors: `{name}` is defined inside this file, which is ignored: add the server in Settings, then name it here"));
-    let mut out = vec![];
-    match v {
-        Value::Object(map) => map.keys().for_each(|k| inline(k)),
-        Value::Array(items) => {
-            for item in items {
-                match item {
-                    Value::Object(map) => map.keys().for_each(|k| inline(k)),
-                    other => out.extend(scalar(other).filter(|s| !s.is_empty())),
-                }
-            }
-        }
-        Value::String(_) => out = names(v),
-        _ => {}
-    }
-    out.dedup();
-    out
-}
-
 /// Read the profile in `path`. `Err` is why the file is not a profile.
-pub fn parse_file(path: &Path, source: Source, plugin: Option<&str>, env: &Env) -> Result<Profile, String> {
+pub fn parse_file(path: &Path, source: Source, plugin: Option<&str>) -> Result<Profile, String> {
     let meta_len = std::fs::metadata(path).map_err(|e| format!("cannot be read: {e}"))?.len();
     if meta_len > MAX_FILE_BYTES {
         return Err(format!("larger than {} KB", MAX_FILE_BYTES / 1024));
     }
     let text = std::fs::read_to_string(path).map_err(|e| format!("cannot be read: {e}"))?;
     let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or_default();
-    parse_text(&text, stem, path, source, plugin, env)
+    parse_text(&text, stem, path, source, plugin)
 }
 
-pub(super) fn parse_text(text: &str, stem: &str, path: &Path, source: Source, plugin: Option<&str>, env: &Env) -> Result<Profile, String> {
+pub(super) fn parse_text(text: &str, stem: &str, path: &Path, source: Source, plugin: Option<&str>) -> Result<Profile, String> {
     let (header, body, _) = crate::loader::split_frontmatter(text).ok_or("no header: the file must start with a --- block")?;
     let meta = match appv3_core::pyyaml::safe_load(&header) {
         Ok(Value::Object(m)) => m,
@@ -159,23 +107,12 @@ pub(super) fn parse_text(text: &str, stem: &str, path: &Path, source: Source, pl
         other => other,
     };
 
-    let listed = pick(&meta, TOOLS).map(names).filter(|l| !l.is_empty());
-    let tools = match listed {
-        Some(raw) => {
-            let mapped = map_tools(&raw, "tools", env, &mut warnings);
-            if mapped.is_empty() {
-                return Err("none of its tools exist here".into());
-            }
-            Some(mapped)
-        }
-        None => None,
-    };
-    let disallowed_tools = pick(&meta, DISALLOWED).map(|v| map_tools(&names(v), "disallowed-tools", env, &mut warnings)).unwrap_or_default();
     let skills = pick(&meta, SKILLS).map(names).unwrap_or_default();
-    let connectors = pick(&meta, CONNECTORS).map(|v| connectors(v, &mut warnings));
 
     for key in meta.keys() {
-        if !KNOWN_KEYS.iter().any(|aliases| aliases.contains(&key.as_str())) {
+        if LIMITS.contains(&key.as_str()) {
+            warnings.push(format!("{key}: ignored; every agent has every tool, skill, plugin and connector"));
+        } else if !KNOWN_KEYS.iter().any(|aliases| aliases.contains(&key.as_str())) {
             warnings.push(format!("{key}: not supported here; ignored"));
         }
     }
@@ -188,10 +125,8 @@ pub(super) fn parse_text(text: &str, stem: &str, path: &Path, source: Source, pl
         path: path.to_path_buf(),
         model,
         thinking_level,
-        tools,
-        disallowed_tools,
         skills,
-        connectors,
+        user_invocable: flag(pick(&meta, USER_INVOCABLE), true),
         model_invocable: !flag(pick(&meta, DISABLE_MODEL), false),
         instructions: body.trim().to_string(),
         overrides: None,

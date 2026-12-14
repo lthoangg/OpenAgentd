@@ -1,5 +1,5 @@
 //! Agent profiles: Markdown files that name an agent, say what it is for,
-//! limit what it gets, and carry its instructions.
+//! pick its model, and carry its instructions.
 //!
 //! A profile is a `*.md` file with a YAML header and a body (the common
 //! agent-file format), found in three places: the project's
@@ -10,14 +10,15 @@
 //!
 //! Every profile names its own model (`<provider>:<model>`); the default
 //! agent, `openagentd`, is the one new sessions run, and its model is the
-//! app's default ([`default`]). Profiles are only files: people edit them by
-//! hand or ask an agent to, and `agentd doctor` lists them with their
-//! warnings.
+//! app's default ([`default`]). Every agent has every tool, skill, plugin
+//! and connector; `user-invocable: false` only takes `team` away, so that
+//! agent starts no others. Profiles are files: people edit them in Settings
+//! → Agents, by hand or by asking an agent, and `agentd doctor` lists them
+//! with their warnings.
 //!
 //! A file written for another app loads when it can: field aliases are read
-//! (`parse`), a tool this app lacks is dropped with a warning, and a
-//! connector given as a whole server definition is ignored, because a
-//! downloaded file must not start a program. A file that cannot be a
+//! (`parse`) and the fields that limit tools elsewhere are noted as ignored,
+//! so a downloaded file never starts a program. A file that cannot be a
 //! profile at all (no header, no description, no model, a bad name) is
 //! skipped and listed in [`Loaded::skipped`]. Both are logged once per
 //! process ([`log_once`]).
@@ -77,12 +78,9 @@ pub struct Profile {
     /// `<provider>:<model>`.
     pub model: String,
     pub thinking_level: Option<String>,
-    /// This app's tool names; `None` means every tool.
-    pub tools: Option<Vec<String>>,
-    pub disallowed_tools: Vec<String>,
     pub skills: Vec<String>,
-    /// Connector (MCP server) names; `None` means every connector.
-    pub connectors: Option<Vec<String>>,
+    /// False: the agent has no `team` tool, so it starts no other agent.
+    pub user_invocable: bool,
     /// An agent may start it with `team`.
     pub model_invocable: bool,
     pub instructions: String,
@@ -137,17 +135,6 @@ pub struct Roots<'a> {
     pub plugins: &'a [Arc<PluginAgents>],
 }
 
-/// What a profile is checked against: this app's tools.
-pub struct Env {
-    pub tools: Vec<&'static str>,
-}
-
-impl Env {
-    pub fn live() -> Self {
-        Env { tools: crate::tool_registry::TOOLS.iter().map(|e| e.name).collect() }
-    }
-}
-
 /// The global profiles folder.
 pub fn global_dir() -> PathBuf {
     appv3_core::settings().agents_dir.clone()
@@ -169,7 +156,7 @@ pub fn project_dir(workspace: Option<&str>) -> Option<PathBuf> {
 pub fn load_live(workspace: Option<&str>) -> Loaded {
     let global = global_dir();
     let plugins = plugin_agents();
-    load(&Roots { project: project_dir(workspace), global: &global, plugins: &plugins }, &Env::live())
+    load(&Roots { project: project_dir(workspace), global: &global, plugins: &plugins })
 }
 
 /// Log `line` for `path` unless this process logged the same before: the
@@ -192,9 +179,9 @@ fn markdown_files(dir: &Path) -> Vec<PathBuf> {
 }
 
 /// Read every profile in `roots`, and keep the nearest of each name.
-pub fn load(roots: &Roots, env: &Env) -> Loaded {
+pub fn load(roots: &Roots) -> Loaded {
     let mut skipped = vec![];
-    let mut read = |path: &Path, source: Source, plugin: Option<&str>| match parse::parse_file(path, source, plugin, env) {
+    let mut read = |path: &Path, source: Source, plugin: Option<&str>| match parse::parse_file(path, source, plugin) {
         Ok(p) => {
             let warnings = p.warnings.join("; ");
             if !warnings.is_empty() && log_once(path, &warnings) {
@@ -258,20 +245,17 @@ fn resolve(found: Vec<Profile>) -> (Vec<Profile>, Vec<Profile>) {
 
 /// What a session keeps of the profile it started with. Stored with the
 /// session row, so a later edit of the file changes only new sessions.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ProfileCopy {
     pub name: String,
     /// The instructions, added after the built-in rules.
     #[serde(default)]
     pub body: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub tools: Option<Vec<String>>,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub disallowed_tools: Vec<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub skills: Vec<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub connectors: Option<Vec<String>>,
+    /// False: no `team` tool. A copy stored before this field has `team`.
+    #[serde(default = "yes", skip_serializing_if = "is_yes")]
+    pub user_invocable: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -283,10 +267,8 @@ impl From<&Profile> for ProfileCopy {
         ProfileCopy {
             name: p.name.clone(),
             body: p.instructions.clone(),
-            tools: p.tools.clone(),
-            disallowed_tools: p.disallowed_tools.clone(),
             skills: p.skills.clone(),
-            connectors: p.connectors.clone(),
+            user_invocable: p.user_invocable,
             model: Some(p.model.clone()),
             thinking_level: p.thinking_level.clone(),
         }
@@ -301,10 +283,25 @@ impl ProfileCopy {
         ProfileCopy { name: DEFAULT_NAME.into(), ..Default::default() }
     }
 
-    /// Whether the session may use tool `name`.
+    /// Whether the session holds tool `name`: every tool, but `team` only
+    /// when the profile is user-invocable.
     pub fn allows_tool(&self, name: &str) -> bool {
-        self.tools.as_ref().is_none_or(|t| t.iter().any(|n| n == name)) && !self.disallowed_tools.iter().any(|n| n == name)
+        self.user_invocable || name != "team"
     }
+}
+
+impl Default for ProfileCopy {
+    fn default() -> Self {
+        ProfileCopy { name: String::new(), body: String::new(), skills: vec![], user_invocable: true, model: None, thinking_level: None }
+    }
+}
+
+fn yes() -> bool {
+    true
+}
+
+fn is_yes(v: &bool) -> bool {
+    *v
 }
 
 /// Who starts a session: the app for a new session, which runs the default

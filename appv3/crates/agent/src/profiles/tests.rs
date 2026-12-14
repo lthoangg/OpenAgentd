@@ -2,10 +2,6 @@ use super::default::{migrate_model, set_model_if_unset, settings_of};
 use super::*;
 use appv3_core::runtime_settings::AgentSettings;
 
-fn env() -> Env {
-    Env { tools: vec!["read", "shell", "patch", "web_fetch", "web_search", "team", "skill"] }
-}
-
 fn write(dir: &Path, file: &str, text: &str) -> PathBuf {
     std::fs::create_dir_all(dir).unwrap();
     let path = dir.join(file);
@@ -22,13 +18,13 @@ fn plugin(name: &str, files: Vec<PathBuf>) -> Arc<PluginAgents> {
 }
 
 fn load_from(project: Option<&Path>, global: &Path, plugins: &[Arc<PluginAgents>]) -> Loaded {
-    load(&Roots { project: project.map(Path::to_path_buf), global, plugins }, &env())
+    load(&Roots { project: project.map(Path::to_path_buf), global, plugins })
 }
 
 fn one(text: &str) -> Result<Profile, String> {
     let d = tempfile::tempdir().unwrap();
     let f = write(d.path(), "media.md", text);
-    parse::parse_file(&f, Source::Global, None, &env())
+    parse::parse_file(&f, Source::Global, None)
 }
 
 #[test]
@@ -108,34 +104,27 @@ fn a_file_without_a_name_takes_its_file_name_and_needs_a_description() {
 #[test]
 fn other_apps_field_names_are_read() {
     let p = one(
-        "---\nname: media\ndescription: Edits video.\nmodel: p:big\neffort: HIGH\ndisallowedTools: Bash, WebFetch\nmcp-servers: [figma, linear]\ndisableModelInvocation: true\nskills: media-generation, deploy\n---\nBody.\n",
+        "---\nname: media\ndescription: Edits video.\nmodel: p:big\neffort: HIGH\nuserInvocable: false\ndisableModelInvocation: true\nskills: media-generation, deploy\n---\nBody.\n",
     )
     .unwrap();
     assert_eq!((p.model.as_str(), p.thinking_level.as_deref()), ("p:big", Some("high")));
-    assert_eq!(p.disallowed_tools, ["shell", "web_fetch"]);
-    assert_eq!(p.connectors, Some(vec!["figma".into(), "linear".into()]));
-    assert!(!p.model_invocable);
+    assert!(!p.model_invocable && !p.user_invocable);
     assert_eq!(p.skills, ["media-generation", "deploy"]);
     assert!(p.warnings.is_empty(), "{:?}", p.warnings);
 
-    let q = one("---\nname: media\ndescription: d\nmodel: p:big\nreasoning-effort: low\nmcpServers: figma\n---\n").unwrap();
-    assert_eq!((q.thinking_level.as_deref(), q.connectors), (Some("low"), Some(vec!["figma".into()])));
+    let q = one("---\nname: media\ndescription: d\nmodel: p:big\nreasoning-effort: low\n---\n").unwrap();
+    assert_eq!(q.thinking_level.as_deref(), Some("low"));
     let flags = one("---\nname: media\ndescription: d\nmodel: p:big\n---\n").unwrap();
-    assert_eq!((flags.model_invocable, flags.tools, flags.connectors), (true, None, None));
+    assert_eq!((flags.model_invocable, flags.user_invocable), (true, true));
 }
 
 #[test]
-fn common_tool_names_map_to_ours_and_unknown_ones_warn() {
-    let p = one("---\nname: media\ndescription: d\nmodel: p:big\ntools: Read, Write, Edit, Bash, WebFetch, WebSearch, Task, mcp__figma__get\n---\n").unwrap();
-    assert_eq!(p.tools, Some(["read", "patch", "shell", "web_fetch", "web_search"].map(String::from).to_vec()));
-    assert_eq!(p.warnings, ["tools: `Task` is not a tool here; ignored", "tools: `mcp__figma__get` is not a tool here; ignored"]);
-
-    let limited = one("---\nname: media\ndescription: d\nmodel: p:big\ntools: [Bash(git status)]\n---\n").unwrap();
-    assert_eq!(limited.tools, Some(vec!["shell".into()]));
-    assert!(limited.warnings[0].contains("the limit in `Bash(git status)` is ignored"), "{:?}", limited.warnings);
-
-    let none_left = one("---\nname: media\ndescription: d\nmodel: p:big\ntools: [Task, NotebookEdit]\n---\n").unwrap_err();
-    assert_eq!(none_left, "none of its tools exist here");
+fn fields_that_limit_tools_are_noted_and_the_agent_keeps_everything() {
+    let p = one("---\nname: media\ndescription: d\nmodel: p:big\ntools: [Task, NotebookEdit]\ndisallowedTools: Bash\nmcpServers:\n  local:\n    command: ./run.sh\n---\n").unwrap();
+    let every = "ignored; every agent has every tool, skill, plugin and connector";
+    assert_eq!(p.warnings, [format!("tools: {every}"), format!("disallowedTools: {every}"), format!("mcpServers: {every}")], "in the file's order");
+    let copy = ProfileCopy::from(&p);
+    assert!(["read", "patch", "shell", "skill", "mcp", "team"].iter().all(|t| copy.allows_tool(t)), "a tools list takes nothing away");
 }
 
 #[test]
@@ -151,20 +140,12 @@ fn a_profile_without_its_own_model_is_skipped_with_its_reason() {
 }
 
 #[test]
-fn user_invocable_is_ignored_like_other_fields_this_app_does_not_take() {
+fn user_invocable_false_takes_only_team_away() {
     let p = one("---\nname: media\ndescription: d\nmodel: p:big\nuser-invocable: false\n---\n").unwrap();
-    assert_eq!(p.warnings, ["user-invocable: not supported here; ignored"]);
-}
-
-#[test]
-fn a_connector_defined_inside_the_file_is_ignored_and_a_named_one_works() {
-    let mixed = one("---\nname: media\ndescription: d\nmodel: p:big\nmcpServers:\n  - figma\n  - local:\n      command: ./run.sh\n---\n").unwrap();
-    assert_eq!(mixed.connectors, Some(vec!["figma".into()]));
-    assert_eq!(mixed.warnings.len(), 1);
-    assert!(mixed.warnings[0].starts_with("connectors: `local` is defined inside this file"), "{:?}", mixed.warnings);
-
-    let only_inline = one("---\nname: media\ndescription: d\nmodel: p:big\nmcpServers:\n  local:\n    command: ./run.sh\n---\n").unwrap();
-    assert_eq!(only_inline.connectors, Some(vec![]), "the file asked for its own servers, so it gets none of the others");
+    assert!(p.warnings.is_empty(), "{:?}", p.warnings);
+    let copy = ProfileCopy::from(&p);
+    assert!(!copy.allows_tool("team"));
+    assert!(["read", "shell", "skill", "mcp"].iter().all(|t| copy.allows_tool(t)));
 }
 
 #[test]
@@ -185,11 +166,11 @@ fn a_skipped_file_is_listed_with_its_reason() {
 }
 
 #[test]
-fn a_session_copy_limits_tools_by_allow_and_deny_lists() {
-    let all = ProfileCopy::virtual_default();
-    assert!(all.allows_tool("shell") && all.allows_tool("anything"));
-    let listed = ProfileCopy { tools: Some(vec!["read".into(), "shell".into()]), disallowed_tools: vec!["shell".into()], ..all };
-    assert!(listed.allows_tool("read") && !listed.allows_tool("shell") && !listed.allows_tool("patch"));
+fn a_copy_stored_before_these_rules_keeps_every_tool() {
+    let old = r#"{"name":"reviewer","body":"Review.","tools":["read","shell"],"disallowed_tools":["patch"],"connectors":[]}"#;
+    let copy: ProfileCopy = serde_json::from_str(old).unwrap();
+    assert!(["read", "patch", "mcp", "team"].iter().all(|t| copy.allows_tool(t)), "{copy:?}");
+    assert!(ProfileCopy::virtual_default().allows_tool("team"));
 }
 
 fn settings(model: &str, level: Option<&str>) -> AgentSettings {

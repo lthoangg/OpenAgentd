@@ -495,9 +495,6 @@ impl AgentSession {
 
         let mut meta = Map::new();
         meta.insert("session_id".into(), json!(sid));
-        if let Some(connectors) = &profile.connectors {
-            meta.insert(crate::session_profile::CONNECTORS_META.into(), json!(connectors));
-        }
         // One prompt cache key per conversation tree, as codex-rs keys its
         // sub-agents: copies share their sender's prefix, and the cache is
         // content-addressed, so siblings read it without overwriting each

@@ -4,7 +4,7 @@
 use crate::net::{display_host, http_get_with_headers, resolve_addr};
 use crate::ui::{self, dim, tilde, tilde_text, Checks};
 use anyhow::Result;
-use appv3_agent::profiles::{self, Env, Loaded, PluginAgents, Roots};
+use appv3_agent::profiles::{self, Loaded, PluginAgents, Roots};
 use appv3_core::server_yaml::ServerYaml;
 use serde_json::Value;
 use std::path::Path;
@@ -80,7 +80,7 @@ fn profile_lines(loaded: &Loaded) -> Vec<(Mark, String)> {
 fn report_profiles(checks: &mut Checks, s: &appv3_core::settings::Settings) {
     ui::section("Agent profiles");
     let plugins = plugin_agents(s);
-    let loaded = profiles::load(&Roots { project: None, global: &s.agents_dir, plugins: &plugins }, &Env::live());
+    let loaded = profiles::load(&Roots { project: None, global: &s.agents_dir, plugins: &plugins });
     for (mark, text) in profile_lines(&loaded) {
         match mark {
             Mark::Warn => checks.warn(&text),
@@ -394,7 +394,7 @@ pub fn doctor() -> Result<ExitCode> {
 #[cfg(test)]
 mod tests {
     use super::{collapsed, module_lines, modules_section, profile_lines, provider_of, read_default_model, Mark, ModulesSection};
-    use appv3_agent::profiles::{self, Env, Roots};
+    use appv3_agent::profiles::{self, Roots};
     use serde_json::{json, Value};
 
     #[test]
@@ -420,7 +420,7 @@ mod tests {
         write("media.md", "---\nname: media\ndescription: Edits video.\nmodel: p:small\ncolor: blue\n---\n");
         write("draft.md", "---\nname: draft\ndescription: No model yet.\n---\n");
 
-        let loaded = profiles::load(&Roots { project: None, global: dir.path(), plugins: &[] }, &Env { tools: vec!["read"] });
+        let loaded = profiles::load(&Roots { project: None, global: dir.path(), plugins: &[] });
         let lines = profile_lines(&loaded);
 
         assert_eq!(lines[0], (Mark::Ok, "openagentd  p:big  global  (default)".to_string()));

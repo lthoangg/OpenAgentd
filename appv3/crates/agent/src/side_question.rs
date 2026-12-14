@@ -121,9 +121,6 @@ pub(crate) async fn rebuild_frame(session: &AgentSession, agent: &Agent, sid: &s
         metadata: state.metadata.clone(),
         messages: None,
     };
-    if let Some(connectors) = &profile.connectors {
-        tctx.metadata.lock().unwrap().insert(crate::session_profile::CONNECTORS_META.into(), serde_json::json!(connectors));
-    }
     RequestFrame { session_id: sid.to_string(), system_prompt: prompt, tool_defs: Arc::new(tools.definitions_for(&tctx)) }
 }
 

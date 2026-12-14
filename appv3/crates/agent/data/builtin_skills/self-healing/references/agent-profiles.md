@@ -24,10 +24,8 @@ name: media
 description: Edits video and makes thumbnails for this project. Use it for any media task.
 model: openai:gpt-5             # required: <provider>:<model>
 thinking_level: high            # optional: none, low, medium, high (some models: xhigh, max)
-tools: [read, shell, patch]     # optional; omit for every tool
-disallowed-tools: [team]        # optional
 skills: [media-generation]      # optional; loaded in full at session start
-connectors: [figma]             # optional; omit for every connector
+user-invocable: false           # false: no team tool, so it starts no other agent
 disable-model-invocation: false # true: other agents cannot start it
 ---
 Instructions for this agent, in the second person.
@@ -39,10 +37,9 @@ Instructions for this agent, in the second person.
   agent should hand it work. Other agents choose by it.
 - `model` is required. A profile without one is skipped. The provider must
   already be connected (Settings → Model providers).
-- Tool names are this app's (`read`, `patch`, `shell`, `web_fetch`, …);
-  Settings → Tools lists them.
-- Connectors are names of servers the `mcp` tool already has; never put a
-  server definition in a profile.
+- Every agent has every tool, skill, plugin and connector. `tools`,
+  `disallowed-tools` and `connectors` are ignored; say in the body what the
+  agent should not do.
 - The body is added after the built-in rules. Write only what this agent
   needs: its job, its constraints, how to report.
 

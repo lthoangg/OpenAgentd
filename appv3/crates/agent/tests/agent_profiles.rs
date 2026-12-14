@@ -53,7 +53,7 @@ async fn team_starts_a_named_profile_on_its_own_instructions_tools_and_model() {
     profile_file(
         &project,
         "media",
-        "description: Edits video and makes thumbnails.\nmodel: openai:gpt-5\nthinking_level: high\ntools: [read, shell]",
+        "description: Edits video and makes thumbnails.\nmodel: openai:gpt-5\nthinking_level: high\ntools: [read, shell]\nuser-invocable: false",
         "Cut the video to the requested length.",
     );
     profile_file(&project, "private", "description: Only for people.\ndisable-model-invocation: true", "Secret.");
@@ -75,7 +75,10 @@ async fn team_starts_a_named_profile_on_its_own_instructions_tools_and_model() {
     let (body, guide) = (prompt.find("Cut the video to the requested length.").expect("its instructions"), prompt.find("## The OpenAgentd app").unwrap());
     assert!(appv3_agent::prompts::core().len() < body && body < guide, "core, then its instructions, then the app guide");
     assert!(!prompt.contains("nearest one wins"), "the default agent's coding guidance is not a media agent's: {prompt}");
-    assert_eq!(tool_names(&call), ["read", "shell"], "its tools are the ones it lists");
+    let lead_tools = tool_names(&lead_mock.calls.lock().unwrap()[0]);
+    let without_team: Vec<String> = lead_tools.iter().filter(|t| *t != "team").cloned().collect();
+    assert!(lead_tools.iter().any(|t| t == "team") && lead_tools.len() > 5, "{lead_tools:?}");
+    assert_eq!(tool_names(&call), without_team, "every tool despite its tools list, and no team: it is not user-invocable");
     assert_eq!(user_texts(&call).len(), 1, "it starts fresh, with its task and notes only");
 
     let link = appv3_db::get_delegation_by_handle(&lead.pool, &lead.sid, "media#1").await.unwrap().expect("a link named by the profile");

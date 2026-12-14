@@ -58,13 +58,17 @@ pub async fn insert_task(pool: &DbPool, t: &ScheduledTask) -> Result<ScheduledTa
     Ok(get_task(pool, &id).await?.expect("row just inserted"))
 }
 
-/// Write every mutable column of `t` back (bumps `updated_at`).
-pub async fn save_task(pool: &DbPool, t: &ScheduledTask) -> Result<ScheduledTask> {
-    sqlx::query(
+/// Write every mutable column of `t` back (bumps `updated_at`), only if the
+/// stored status is still `from_status`, the one `t` was read in and moved
+/// from by the scheduler's machine. `None` when it moved meanwhile: a copy
+/// read before a fire marked the task running must not write its old status
+/// back over it.
+pub async fn save_task(pool: &DbPool, t: &ScheduledTask, from_status: &str) -> Result<Option<ScheduledTask>> {
+    let done = sqlx::query(
         r#"UPDATE scheduled_task SET name = ?, schedule_type = ?, at_datetime = ?, every_seconds = ?,
            cron_expression = ?, timezone = ?, prompt = ?, session_id = ?, enabled = ?, status = ?,
            run_count = ?, last_run_at = ?, last_error = ?, next_fire_at = ?, updated_at = ?,
-           workspace = ?, max_runs = ?, slug = ? WHERE id = ?"#,
+           workspace = ?, max_runs = ?, slug = ? WHERE id = ? AND status = ?"#,
     )
     .bind(&t.name)
     .bind(&t.schedule_type)
@@ -85,9 +89,13 @@ pub async fn save_task(pool: &DbPool, t: &ScheduledTask) -> Result<ScheduledTask
     .bind(t.max_runs)
     .bind(&t.slug)
     .bind(&t.id)
+    .bind(from_status)
     .execute(pool)
     .await?;
-    Ok(get_task(pool, &t.id).await?.expect("row exists"))
+    if done.rows_affected() == 0 {
+        return Ok(None);
+    }
+    Ok(Some(get_task(pool, &t.id).await?.expect("row exists")))
 }
 
 pub async fn delete_task(pool: &DbPool, id: &str) -> Result<bool> {

@@ -46,6 +46,13 @@
      * take over; on Android it is Roboto or the maker's font. Code stays in
      * JetBrains Mono (index.css --font-mono). */
     --font-ui: var(--font-desktop, -apple-system), BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", system-ui, Roboto, Ubuntu, Cantarell, "Noto Sans", "Helvetica Neue", Arial, sans-serif;
+
+    /* A segment that draws its own thumb (before the track's is measured, or
+     * a toggle group without one) rings it with the thumb's hairline; a switch
+     * thumb wears the same hairline under the depth shadow. Each theme sets
+     * the colours (--color-thumb-edge, --shadow-depth). */
+    --shadow-thumb-ring:   0 0 0 1px var(--color-thumb-edge);
+    --shadow-switch-thumb: 0 0 0 1px var(--color-thumb-edge), var(--shadow-depth);
 }
 
 /* ─────────────────────────────────────────────────────────────
@@ -104,6 +111,12 @@
      * glows brighter than the words around it). */
     --color-fill-selected:   #4A3C2E;
     --color-text-on-selected: #F5EBD8;
+    /* The thumb a chosen segment or tab sits on (ui/segment-thumb): the
+     * chosen segment's raised warm tone, a cream hairline at 13% as its edge,
+     * and a short shadow in the stage's brown-black. */
+    --color-thumb:           #4A3C2E;
+    --color-thumb-edge:      rgba(245, 235, 216, 0.13);
+    --shadow-thumb:          0 1px 1.5px rgba(11, 9, 7, 0.45);
     /* The menu row under the pointer or keyboard: a wash a step softer than
      * a chosen segment, since it only follows the pointer. */
     --color-fill-highlight:   #372D22;
@@ -234,6 +247,11 @@
      * Bark blocks behind a chosen segment, a menu row or a tooltip. */
     --color-fill-selected:   #D0C5B2;
     --color-text-on-selected: #1C1712;
+    /* The thumb (see the dark theme): card white, an ink hairline at 11% that
+     * holds on any track, and a short warm shadow. */
+    --color-thumb:           #FFFEFB;
+    --color-thumb-edge:      rgba(28, 23, 18, 0.11);
+    --shadow-thumb:          0 1px 1.5px rgba(28, 23, 18, 0.10);
     /* The menu row under the pointer or keyboard: a light wash, as a native
      * list's hover, so a moving pointer does not darken every row it crosses. */
     --color-fill-highlight:   #F1EDE6;
@@ -330,6 +348,8 @@
         /* The chosen segment and highlighted row at 3:1 on the track: Bark. */
         --color-fill-selected:    #3F3429;
         --color-text-on-selected: #FFFDF7;
+        /* The thumb's edge at 3:1 on the track. */
+        --color-thumb-edge:       #6E604F;
         --color-fill-highlight:   #3F3429;
         --color-text-on-highlight: #FFFDF7;
         --color-fill-key-hover:   #E3D6BA;
@@ -347,6 +367,8 @@
         /* The chosen segment and highlighted row at 3:1 on the track. */
         --color-fill-selected:    #C5B59A;
         --color-text-on-selected: #15110D;
+        /* The thumb's edge at 3:1 on the track. */
+        --color-thumb-edge:       #9C8A72;
         --color-fill-highlight:   #C5B59A;
         --color-text-on-highlight: #15110D;
         --color-fill-key-hover:   #4A3B2D;

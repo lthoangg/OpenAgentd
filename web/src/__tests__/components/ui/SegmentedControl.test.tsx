@@ -9,7 +9,7 @@ type Box = { x: number; y: number; w: number; h: number }
 
 /** happy-dom has no layout: give each segment (found by its text) a box. Returns the restore function. */
 function stubLayout(boxes: Record<string, Box>): () => void {
-  const props = { offsetLeft: 'x', offsetTop: 'y', offsetWidth: 'w', offsetHeight: 'h' } as const
+  const props = { offsetLeft: 'x', offsetTop: 'y', offsetWidth: 'w', offsetHeight: 'h', scrollWidth: 'w', scrollHeight: 'h' } as const
   const saved = Object.entries(props).map(([name]) => [name, Object.getOwnPropertyDescriptor(HTMLElement.prototype, name)] as const)
   for (const [name, key] of Object.entries(props)) {
     Object.defineProperty(HTMLElement.prototype, name, {
@@ -30,6 +30,9 @@ const OPTIONS = [
   { value: 'b', label: 'Beta', disabled: true },
   { value: 'c', label: 'Gamma' },
 ] as const
+
+const body = () => document.querySelector<HTMLElement>('[data-thumb-body]')!
+const edge = () => document.querySelector<HTMLElement>('[data-thumb-edge]')!
 
 function renderControl(value: 'a' | 'b' | 'c' = 'a', onChange = mock(() => {})) {
   render(<SegmentedControl label="Letters" value={value} onChange={onChange} options={OPTIONS} />)
@@ -91,58 +94,108 @@ describe('SegmentedControl', () => {
     expect(screen.getByRole('radio', { name: 'Dark' })).toBeTruthy()
   })
 
-  // Like a native segmented control, the fill slides from the old choice to
-  // the new one instead of jumping. Before layout (no widths yet) the chosen
-  // segment keeps its own fill.
-  test('slides one fill under the chosen segment once the segments have widths', () => {
+  // The chosen segment sits on one thumb, cut out of a layer the size of the
+  // track by a clip-path (the edge 1px larger than the body), so it moves
+  // without a layout property and its corners never stretch.
+  test('cuts one thumb to the chosen segment once the segments have widths, and moves it to a new choice', () => {
     const restore = stubLayout({
+      AlphaBetaGamma: { x: 0, y: 0, w: 150, h: 32 },
       Alpha: { x: 0, y: 0, w: 50, h: 32 },
       Beta: { x: 50, y: 0, w: 40, h: 32 },
       Gamma: { x: 90, y: 0, w: 60, h: 32 },
     })
     try {
       const view = render(<SegmentedControl label="Letters" value="a" onChange={() => {}} options={OPTIONS} />)
-      const fill = document.querySelector<HTMLElement>('[data-segment-indicator]')!
-      expect(fill.style.translate).toBe('0px 0px')
-      expect(fill.style.scale).toBe('50 32')
+      expect(body().style.clipPath).toBe('inset(0px 100px 0px 0px round 0px)')
+      expect(edge().style.clipPath).toBe('inset(-1px 99px -1px -1px round 1px)')
       expect(screen.getByRole('radio', { name: 'Alpha' }).className).toContain('bg-transparent')
 
       view.rerender(<SegmentedControl label="Letters" value="c" onChange={() => {}} options={OPTIONS} />)
-      expect(fill.style.translate).toBe('90px 0px')
-      expect(fill.style.scale).toBe('60 32')
-      expect(fill.className).toContain('transition-[translate,scale]')
+      expect(body().style.clipPath).toBe('inset(0px 0px 0px 90px round 0px)')
     } finally {
       restore()
     }
   })
 
-  // A wrapped track (the phone Providers filter) has several rows: the fill
+  // A wrapped track (the phone Providers filter) has several rows: the thumb
   // is the chosen segment's own box, not a full-height bar across every row.
-  test('puts the fill on the chosen segment\'s own row when the track wraps', () => {
+  test("puts the thumb on the chosen segment's own row when the track wraps", () => {
     const restore = stubLayout({
+      AlphaBetaGamma: { x: 0, y: 0, w: 90, h: 80 },
       Alpha: { x: 0, y: 0, w: 50, h: 36 },
       Beta: { x: 50, y: 0, w: 40, h: 36 },
       Gamma: { x: 0, y: 36, w: 60, h: 44 },
     })
     try {
       const view = render(<SegmentedControl label="Letters" value="c" onChange={() => {}} options={OPTIONS} />)
-      const fill = document.querySelector<HTMLElement>('[data-segment-indicator]')!
-      expect(fill.style.translate).toBe('0px 36px')
-      expect(fill.style.scale).toBe('60 44')
-      expect(fill.className).not.toContain('inset-y-0')
-      expect(fill.className).toContain('origin-top-left')
-
+      expect(body().style.clipPath).toBe('inset(36px 30px 0px 0px round 0px)')
       view.rerender(<SegmentedControl label="Letters" value="a" onChange={() => {}} options={OPTIONS} />)
-      expect(fill.style.translate).toBe('0px 0px')
-      expect(fill.style.scale).toBe('50 36')
+      expect(body().style.clipPath).toBe('inset(0px 40px 44px 0px round 0px)')
     } finally {
       restore()
     }
   })
 
-  test('keeps the plain fill on the chosen segment until it can measure', () => {
+  test('keeps its own thumb on the chosen segment until it can measure', () => {
     renderControl('a')
-    expect(screen.getByRole('radio', { name: 'Alpha' }).className).toContain('bg-(--color-fill-selected)')
+    expect(document.querySelector('[data-segment-indicator]')).toBeNull()
+    expect(screen.getByRole('radio', { name: 'Alpha' }).className).toContain('bg-(--color-thumb)')
     expect(screen.getByRole('radio', { name: 'Alpha' }).className).not.toContain('bg-transparent')
+  })
+
+  describe('the elastic move', () => {
+    const BOXES = {
+      AlphaBetaGamma: { x: 0, y: 0, w: 150, h: 32 },
+      Alpha: { x: 0, y: 0, w: 50, h: 32 },
+      Beta: { x: 50, y: 0, w: 40, h: 32 },
+      Gamma: { x: 90, y: 0, w: 60, h: 32 },
+    }
+
+    /** Records the keyframes each thumb layer is animated with. */
+    function spyAnimate() {
+      const saved = HTMLElement.prototype.animate
+      const calls: { el: HTMLElement; frames: Keyframe[] }[] = []
+      HTMLElement.prototype.animate = function (this: HTMLElement, frames: Keyframe[] | PropertyIndexedKeyframes | null) {
+        calls.push({ el: this, frames: frames as Keyframe[] })
+        return { cancel() {}, finished: Promise.resolve() } as unknown as Animation
+      } as typeof HTMLElement.prototype.animate
+      return { calls, restore: () => { HTMLElement.prototype.animate = saved } }
+    }
+
+    test('travels to a new choice with its leading edge ahead, then settles', () => {
+      const restore = stubLayout(BOXES)
+      const spy = spyAnimate()
+      try {
+        const view = render(<SegmentedControl label="Letters" value="a" onChange={() => {}} options={OPTIONS} />)
+        expect(spy.calls).toHaveLength(0)
+        view.rerender(<SegmentedControl label="Letters" value="c" onChange={() => {}} options={OPTIONS} />)
+        const bodyCall = spy.calls.find((call) => call.el === body())!
+        expect(bodyCall.frames).toHaveLength(3)
+        expect(bodyCall.frames[0].clipPath).toBe('inset(0px 100px 0px 0px round 0px)')
+        // Moving right: the right edge (leading) is 80% there, the left (trailing) 25%.
+        expect(bodyCall.frames[1]).toMatchObject({ offset: 0.42, clipPath: 'inset(0px 20px 0px 22.5px round 0px)' })
+        expect(bodyCall.frames[2].clipPath).toBe('inset(0px 0px 0px 90px round 0px)')
+      } finally {
+        spy.restore()
+        restore()
+      }
+    })
+
+    test('jumps under reduced motion', () => {
+      const restore = stubLayout(BOXES)
+      const spy = spyAnimate()
+      const savedMatch = window.matchMedia
+      window.matchMedia = ((query: string) => ({ matches: query.includes('reduce'), media: query, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia
+      try {
+        const view = render(<SegmentedControl label="Letters" value="a" onChange={() => {}} options={OPTIONS} />)
+        view.rerender(<SegmentedControl label="Letters" value="c" onChange={() => {}} options={OPTIONS} />)
+        expect(spy.calls).toHaveLength(0)
+        expect(body().style.clipPath).toBe('inset(0px 0px 0px 90px round 0px)')
+      } finally {
+        window.matchMedia = savedMatch
+        spy.restore()
+        restore()
+      }
+    })
   })
 })

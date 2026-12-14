@@ -366,6 +366,8 @@ const RULES: Rule[] = [
       'components/ui/switch.tsx': 1,
       'components/ui/swap.tsx': 1,
       'components/WorkspacePanel/useTabDrag.ts': 1,
+      // The segmented thumb settles a pick with a small spring (ui/segment-thumb).
+      'components/ui/segment-thumb.tsx': 1,
     },
   },
   {

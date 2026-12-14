@@ -22,13 +22,15 @@ it('moves focus and selection with arrows, skipping disabled tabs', () => {
   expect(document.activeElement).toBe(first)
 })
 
-it('fills the active tab with the selection fill, never a border colour', () => {
+it('puts the active tab on the thumb, never a border colour', () => {
   render(<Tabs defaultValue="one"><TabsList size="sm">
     <TabsTrigger value="one">One</TabsTrigger>
     <TabsTrigger value="two">Two</TabsTrigger>
   </TabsList></Tabs>)
   const active = screen.getByRole('tab', { name: 'One' }).className
-  expect(active).toContain('data-active:bg-(--color-fill-selected)')
-  expect(active).toContain('data-active:text-(--color-text-on-selected)')
+  // Until the list measures (happy-dom has no layout) the tab draws its own thumb.
+  expect(active).toContain('bg-(--color-thumb)')
+  expect(active).toContain('text-(--color-text)')
   expect(active).not.toMatch(/data-active:border-/)
+  expect(screen.getByRole('tab', { name: 'Two' }).className).toContain('text-(--color-text-muted)')
 })

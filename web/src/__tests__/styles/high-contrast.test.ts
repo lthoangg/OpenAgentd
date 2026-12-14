@@ -76,6 +76,12 @@ describe('prefers-contrast: more', () => {
       expect(contrast(high['--color-text-on-danger'], high['--color-fill-danger'])).toBeGreaterThanOrEqual(4.5)
     })
 
+    it(`lifts the ${theme.name} thumb edge to 3:1 on the track`, () => {
+      const base = props(baseTokens, theme.selector)
+      const high = props(contrastBlock, theme.selector)
+      expect(contrast(high['--color-thumb-edge'], base['--bg-key'])).toBeGreaterThanOrEqual(3)
+    })
+
     it(`lifts the ${theme.name} menu highlight to 3:1 on the menu, its label still AA`, () => {
       const base = props(baseTokens, theme.selector)
       const high = props(contrastBlock, theme.selector)

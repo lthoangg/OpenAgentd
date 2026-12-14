@@ -124,7 +124,9 @@ describe('controls that measured under the size rule', () => {
   })
 
   it('sizes default segments and the row chip from the phone step on a phone', () => {
-    expect(segmentedItemClass({ active: false })).toContain('phone:min-h-(--phone-control)')
+    // The track takes the phone step; a segment is that less the thumb's 3px padding above and below.
+    expect(segmentedTrackClass()).toContain('phone:min-h-(--phone-control)')
+    expect(segmentedItemClass({ active: false })).toContain('phone:min-h-[calc(var(--phone-control)-6px)]')
     expect(rowChipClass()).toMatch(/phone:h-\(--phone-control\) phone:min-w-\(--phone-control\)/)
   })
 

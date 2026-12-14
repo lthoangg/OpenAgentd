@@ -84,10 +84,22 @@ for layout (no `translateX(-50%)` centering) — center fixed elements with
 - **Controls answer the press.** On touch, a pressed button sinks slightly
   (`pointer-coarse:active:scale-*`); on desktop it only darkens. A switch
   thumb stretches toward where it will go and can be dragged; a checkbox
-  draws its check; a segmented selection sinks and can be slid; a rejected
+  draws its check; a segmented selection's thumb pulls in and can be slid; a rejected
   field shakes (`lib/shake`); the focus ring settles in from outside
   (`oa-focus-ring-in`). Snapping a resize onto its default width ticks the
   trackpad on macOS.
+- **The elastic thumb.** The thumb of a segmented control or tab list
+  (`ui/segment-thumb`) travels to a new pick with its leading edge ahead: at
+  0.42 of the way the leading edge has covered 80% and the trailing edge
+  25%, then both settle on `ease-spring-snappy`, `base` in all (the first
+  part on `ease-in-out`). It animates `clip-path` on one layer cut to the
+  segment (the edge 1px larger than the body), never width or left, so a
+  corner never stretches. A pick mid-flight starts from where the thumb is
+  drawn. Dragged, it follows the option under the pointer at `fast`
+  (`ease-out`) with a haptic tick on each. Held more than 24px off the track,
+  it fades to 55% and goes back home, and letting go there changes nothing,
+  as the iOS segmented control cancels. A switch's press has the same
+  cancel. A resize moves it at once; under reduced motion it jumps.
 - **Live words shimmer, never pulse.** A label the agent is still working on
   ("Thinking…", a running tool's name and target) carries a light sweep (`oa-shimmer`) over a
   muted base that keeps AA contrast; a dot, mark or skeleton breathes

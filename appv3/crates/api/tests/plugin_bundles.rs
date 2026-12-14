@@ -460,4 +460,13 @@ async fn a_plugin_adds_agent_profiles_and_the_first_plugin_by_name_wins_a_clash(
     assert_eq!((media.source, media.plugin.as_deref()), (appv3_agent::profiles::Source::Plugin, Some("alpha-kit")), "{media:?}");
     assert!(media.warnings[0].contains("zeta-kit"), "{media:?}");
     assert!(loaded.find("scribe").is_some_and(|p| p.plugin.as_deref() == Some("zeta-kit")), "{loaded:?}");
+
+    // Settings → Agents opens a plugin's file read-only.
+    let file = "/api/agent-profiles/file?place=plugin&plugin=zeta-kit&file=scribe.md";
+    let (st, read) = e.call("GET", file, None).await;
+    assert_eq!((st, read["read_only"].as_bool()), (StatusCode::OK, Some(true)), "{read}");
+    assert!(read["content"].as_str().unwrap().contains("Scribe body."), "{read}");
+    let (st, _) = e.call("PUT", file, Some(json!({"content": "changed"}))).await;
+    assert_eq!(st, StatusCode::FORBIDDEN);
+    assert!(std::fs::read_to_string(e.plugins.join("zeta-kit/agents/scribe.md")).unwrap().contains("Scribe body."));
 }

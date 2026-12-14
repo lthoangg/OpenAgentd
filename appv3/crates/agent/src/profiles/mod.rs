@@ -27,6 +27,7 @@
 //! session keeps its own copy of the profile it started with ([`ProfileCopy`]).
 
 pub mod default;
+pub mod files;
 mod parse;
 #[cfg(test)]
 mod tests;
@@ -94,6 +95,8 @@ pub struct Profile {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Skipped {
     pub path: PathBuf,
+    pub source: Source,
+    pub plugin: Option<String>,
     pub reason: String,
 }
 
@@ -193,7 +196,7 @@ pub fn load(roots: &Roots) -> Loaded {
             if log_once(path, &reason) {
                 tracing::warn!("agent_profile_skipped path={} reason={}", path.display(), reason);
             }
-            skipped.push(Skipped { path: path.to_path_buf(), reason });
+            skipped.push(Skipped { path: path.to_path_buf(), source, plugin: plugin.map(String::from), reason });
             None
         }
     };

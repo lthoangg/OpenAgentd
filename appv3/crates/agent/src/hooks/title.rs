@@ -105,7 +105,7 @@ fn summary_title_sections(summary: &str) -> Option<String> {
 /// summariser could take from a runtime note (a Code-mode note, a goal
 /// reminder) instead.
 fn summary_title_input(summary: &str, latest_prompt: Option<&str>) -> String {
-    let Some(prompt) = latest_prompt.map(str::trim).filter(|p| !p.is_empty()) else {
+    let Some(prompt) = latest_prompt.map(|p| typed_prompt(p).trim()).filter(|p| !p.is_empty()) else {
         return summary_title_sections(summary).unwrap_or_else(|| summary.to_string());
     };
     let goal = summary_sections(summary, &["Goal"]).unwrap_or_else(|| crate::util::head_chars(summary.trim(), PROSE_GOAL_CHARS).to_string());
@@ -138,6 +138,21 @@ fn should_skip(text: &str) -> bool {
     re.is_match(t) || t.split_whitespace().count() < MIN_TITLE_WORDS
 }
 
+/// What a title is made from in a prompt: the typed text, without the long
+/// pastes the composer writes after it as `<pasted-text lines=… chars=…>`
+/// blocks (web `lib/pasted-text.ts`). A prompt that is only a paste is
+/// titled from the paste's text.
+pub fn typed_prompt(text: &str) -> &str {
+    const OPEN: &str = "<pasted-text lines=\"";
+    let Some(at) = text.find(OPEN) else { return text };
+    let typed = text[..at].trim_end();
+    if !typed.is_empty() {
+        return typed;
+    }
+    let paste = text[at..].split_once('\n').map_or("", |(_, rest)| rest);
+    paste.split("\n</pasted-text>").next().unwrap_or(paste)
+}
+
 /// Cleaned-up generated title.
 pub fn clean_title(raw: &str) -> String {
     static LABEL: OnceLock<Regex> = OnceLock::new();
@@ -165,6 +180,7 @@ fn first_title_text(messages: &[ChatMessage]) -> Option<String> {
     // What the user wrote: not a runtime note, and without the
     // model-only header of a request from another workspace.
     let text = messages.iter().filter(own).rev().filter(|m| crate::history::is_user_prompt(m)).find_map(|m| crate::history::prompt_text(m).filter(|t| !t.is_empty()))?;
+    let text = typed_prompt(text);
     (!text.starts_with("[Scheduled Task:") && !should_skip(text)).then(|| text.to_string())
 }
 
@@ -388,12 +404,11 @@ async fn generate_inner(span: &Span, source: TitleSource, session_id: String, us
         Some(handle) => format!("{handle}: {title}"),
         None => title,
     };
+    // A title equal to the stored one (a short prompt is its own provisional
+    // title) is still announced: nothing told clients the provisional one.
     if current.title.as_deref() == Some(title.as_str()) {
         span.set_attr("title_generation.skipped", "unchanged");
-        span.set_ok();
-        return true;
-    }
-    if let Err(e) = appv3_db::update_session(&pool, &session_id, appv3_db::SessionUpdate { title: Some(Some(title.clone())), ..Default::default() }).await {
+    } else if let Err(e) = appv3_db::update_session(&pool, &session_id, appv3_db::SessionUpdate { title: Some(Some(title.clone())), ..Default::default() }).await {
         tracing::warn!("title_generation_failed session_id={} error={}", session_id, e);
         span.set_error();
         return false;
@@ -505,6 +520,17 @@ mod tests {
         assert!(!should_skip("fix the build please"));
     }
 
+    /// A long paste after the question made the title "why does this fail? <p".
+    #[test]
+    fn a_title_is_made_from_the_typed_text_not_the_paste() {
+        let prompt = "why does this fail at startup?\n\n<pasted-text lines=\"2\" chars=\"9\">\nlog\nline2\n</pasted-text>";
+        assert_eq!(typed_prompt(prompt), "why does this fail at startup?");
+        assert_eq!(typed_prompt("<pasted-text lines=\"2\" chars=\"9\">\nlog\nline2\n</pasted-text>"), "log\nline2");
+        assert_eq!(typed_prompt("no paste here"), "no paste here");
+        let messages = vec![ChatMessage::user(prompt)];
+        assert_eq!(first_title_text(&messages).as_deref(), Some("why does this fail at startup?"));
+    }
+
     /// Titles were saved with the model's label and markdown around them.
     #[test]
     fn clean_title_drops_labels_and_emphasis() {
@@ -529,6 +555,23 @@ mod tests {
         let provider = Arc::new(MockProvider::new(vec![MockProvider::text(answer)]));
         generate_and_save_title(id.clone(), "install the printer driver on my laptop".into(), provider, pool.clone()).await;
         assert_eq!(title_of(&pool, &id).await.as_deref(), Some("install the printer driver on my laptop"));
+    }
+
+    /// A short prompt is its own provisional title, which no event carries:
+    /// a generated title equal to it was skipped, and a new session's header
+    /// read "Untitled session".
+    #[tokio::test]
+    async fn a_title_equal_to_the_provisional_one_is_still_announced() {
+        use appv3_providers::mock::MockProvider;
+        let dir = tempfile::tempdir().unwrap();
+        let pool = appv3_db::create_pool(dir.path().join("oad.db")).await.unwrap();
+        let id = session(&pool, "why does the build fail on CI", Default::default()).await;
+        let mut heard = crate::broadcaster::broadcaster().tap("title_update");
+        let provider = Arc::new(MockProvider::new(vec![MockProvider::text("why does the build fail on CI")]));
+        assert!(generate_and_save_title(id.clone(), "why does the build fail on CI".into(), provider, pool.clone()).await);
+        let event = heard.try_recv().expect("a title_update");
+        assert_eq!(event["session_id"].as_str().map(|s| s.replace('-', "")), Some(id.replace('-', "")));
+        assert_eq!(event["title"].as_str(), Some("why does the build fail on CI"));
     }
 
     #[test]

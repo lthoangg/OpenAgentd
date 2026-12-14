@@ -662,7 +662,8 @@ impl AgentSession {
     /// The body of [`Self::handle_user_message`] once the session is claimed.
     async fn start_user_turn(&self, m: UserMessage) -> Result<(String, String), SessionError> {
         let sid = m.session_id.clone();
-        let title: Option<String> = if m.content.is_empty() { None } else { Some(m.content.chars().take(100).collect()) };
+        let typed = crate::hooks::title::typed_prompt(&m.content);
+        let title: Option<String> = if typed.is_empty() { None } else { Some(typed.chars().take(100).collect()) };
         self.bind_session(&sid, m.workspace.as_deref(), title.as_deref()).await?;
 
         // The workspace snapshot (the state before this turn, for revert)

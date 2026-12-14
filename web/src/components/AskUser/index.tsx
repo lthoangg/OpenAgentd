@@ -9,7 +9,8 @@
  *
  * Two states, decided by the store rather than by the persisted tool result:
  *
- * 1. **Waiting** — this tool call is the open question. Show the form. The
+ * 1. **Waiting** — this tool call is the open question. Show the form, or
+ *    nothing while the pinned card holds it. The
  *    question opens as soon as it is asked, so the reply's other tool calls
  *    may still be running beside it; an answer given then is used when they
  *    finish.
@@ -219,7 +220,9 @@ export function AskUser({
     const { waiting, body } = describeResolution(resolved, result, args, inLiveTurn)
     return <QuestionShell waiting={waiting}>{body}</QuestionShell>
   }
-  if (pinned) return <QuestionShell waiting><QuestionNote text="Answer below" /></QuestionShell>
+  // The pinned card right below is the one to answer; a second card here
+  // would only point at it.
+  if (pinned) return null
 
   return (
     <QuestionShell waiting open>

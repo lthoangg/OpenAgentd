@@ -179,7 +179,7 @@ in `.agents/plans/phone-ux-sweep-one-design-system-end-to-end-a0dfe956/mockups/`
   32pt with a 44pt touch area. A new draft shows only the
   folder chip: no heading, no suggestions.
 - **Above the composer, in this order:** the open question (pinned, orange
-  frame, 48pt options; the transcript card says "Answer below"), the plan
+  frame, 48pt options; the transcript draws no card of its own for it), the plan
   awaiting approval ("View" opens it full screen with Approve pinned), one
   28pt status line (the run on the left, "Running · step 7 · 3:12" while the
   agent works, "Waiting for you" while an approval or a question is open; it

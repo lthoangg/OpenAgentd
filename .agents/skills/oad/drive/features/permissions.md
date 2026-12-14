@@ -13,7 +13,9 @@ Command rules match text: the page says they are not a sandbox.
   search, and every connector or plugin tool call ask) and Restricted (the
   same, with the shell off). Switching keeps all lists; Reset to defaults
   puts the list in use back to its start.
-- The card takes the composer's place on every width; the call's row says
+- The card takes the composer's place on every width, with "Why" and the
+  rule Always allow adds in one closed Details row, and a phone's run line
+  reads "Waiting for you"; the call's row says
   "Waiting for approval", then Allowed once, Denied by you, Denied by your
   rule or Not run.
 - A plugin's ask names the plugin and has no Always allow.

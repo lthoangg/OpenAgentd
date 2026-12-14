@@ -47,26 +47,28 @@ describe('PinnedQuestion on a phone', () => {
     expect(screen.getByText('Where should I save the results?').closest('.scroll-y')).not.toBeNull()
   })
 
-  it('leaves a note in the transcript instead of a second form', () => {
+  it('leaves no card in the transcript while the pinned one holds the form', () => {
     render(<><AskUser toolCallId="call-1" /><PinnedQuestion /></>)
-    expect(screen.getByText('Answer below')).toBeTruthy()
+    expect(screen.queryByText('Answer below')).toBeNull()
+    expect(screen.queryByText('Needs you · a question')).toBeNull()
     expect(screen.getAllByText('Where should I save the results?')).toHaveLength(1)
   })
 
   it('answers in place where no composer holds the pinned card', () => {
     render(<AskUser toolCallId="call-1" />)
-    expect(screen.queryByText('Answer below')).toBeNull()
+    expect(screen.getByText('Needs you · a question')).toBeTruthy()
     expect(screen.getByText('Where should I save the results?')).toBeTruthy()
   })
 
   it('takes the form back when the composer goes away, and hands it over when one returns', () => {
     const { rerender } = render(<><AskUser toolCallId="call-1" /><PinnedQuestion /></>)
-    expect(screen.getByText('Answer below')).toBeTruthy()
+    expect(screen.queryByText('Needs you · a question')).toBeNull()
     rerender(<AskUser toolCallId="call-1" />)
-    expect(screen.queryByText('Answer below')).toBeNull()
+    expect(screen.getByText('Needs you · a question')).toBeTruthy()
     expect(screen.getAllByText('Where should I save the results?')).toHaveLength(1)
     rerender(<><AskUser toolCallId="call-1" /><PinnedQuestion /></>)
-    expect(screen.getByText('Answer below')).toBeTruthy()
+    expect(screen.queryByText('Needs you · a question')).toBeNull()
+    expect(screen.getAllByText('Where should I save the results?')).toHaveLength(1)
   })
 
 })

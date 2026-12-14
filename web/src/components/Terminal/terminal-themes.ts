@@ -44,10 +44,12 @@ const DARK: ITheme = {
 }
 
 const LIGHT: ITheme = {
-  background: '#fffefb',
+  // The paper (--bg-page), like the tabs and panels around it; the frame in
+  // TerminalView paints the same colour.
+  background: '#fbf9f5',
   foreground: '#1a1714',
   cursor: '#1a1714',
-  cursorAccent: '#fffefb',
+  cursorAccent: '#fbf9f5',
   selectionBackground: '#dcd4c680',
   black: '#1a1714',
   brightBlack: '#6e604f',

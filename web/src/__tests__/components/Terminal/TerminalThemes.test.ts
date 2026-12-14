@@ -30,4 +30,15 @@ describe('terminal themes', () => {
     const dark = TERMINAL_THEMES.dark
     expect(contrast(dark.brightBlack!, dark.background!)).toBeGreaterThanOrEqual(4.5)
   })
+
+  it('paints the light terminal on the paper (bg-page), not on a near-white card', () => {
+    const light = TERMINAL_THEMES.light
+    expect(light.background?.toLowerCase()).toBe('#fbf9f5')
+    expect(light.cursorAccent).toBe(light.background)
+  })
+
+  it('sets dim text at AA on the light background too', () => {
+    const light = TERMINAL_THEMES.light
+    expect(contrast(light.brightBlack!, light.background!)).toBeGreaterThanOrEqual(4.5)
+  })
 })

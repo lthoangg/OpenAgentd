@@ -28,12 +28,13 @@ pub mod flow;
 mod life;
 #[cfg(feature = "vt-mirror")]
 mod mirror;
+mod reaper;
 
 use life::{Life, LifeEvent, LifeMachine};
 use portable_pty::{native_pty_system, Child, CommandBuilder, MasterPty, PtySize};
 use std::collections::{HashMap, VecDeque};
 use std::io::{Read, Write};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, OnceLock};
 use std::time::{Duration, Instant, SystemTime};
 use tokio::sync::Notify;
@@ -72,7 +73,7 @@ pub fn set_detached_grace(grace: Option<Duration>) {
 }
 
 /// Wakes the reaper when a shell's output ends, so exited sessions go at once.
-static REAP_NOW: Notify = Notify::const_new();
+pub(crate) static REAP_NOW: Notify = Notify::const_new();
 
 /// A session's screen rebuilt as a VT stream (title, both screens, modes,
 /// cursor, history) for a client that resets its terminal and applies it,
@@ -609,67 +610,9 @@ pub fn create_session(workspace: &str, rows: i64, cols: i64) -> Result<Arc<Termi
     });
     session.resize(rows, cols);
     sessions().lock().unwrap().insert(session.session_id.clone(), session.clone());
-    ensure_reaper();
+    reaper::ensure_reaper();
     tracing::info!("terminal_session_created session_id={} pid={:?} shell={} workspace={}", session.session_id, session.pid, name, workspace);
     Ok(session)
-}
-
-/// Why a session should be closed now, if it should: its shell exited, nobody
-/// has been attached for [`detached_grace`], or it is idle (with no command
-/// running).
-fn reap_reason(s: &TerminalSession) -> Option<&'static str> {
-    if !s.alive() {
-        return Some("exited");
-    }
-    if s.output.detached_for().is_some_and(|d| d > detached_grace()) {
-        return Some("detached");
-    }
-    // A running command keeps its session, however quiet it is.
-    if s.idle_for() > IDLE_TIMEOUT && !s.busy() {
-        return Some("idle");
-    }
-    None
-}
-
-/// Close `s` if [`reap_reason`] says so; whether it was closed.
-async fn reap_session(s: &Arc<TerminalSession>) -> bool {
-    let Some(reason) = reap_reason(s) else { return false };
-    tracing::info!("terminal_session_reaped session_id={} reason={} idle_s={:.0}", s.session_id, reason, s.idle_for().as_secs_f64());
-    s.close().await;
-    true
-}
-
-async fn reap_pass() {
-    let all: Vec<Arc<TerminalSession>> = sessions().lock().unwrap().values().cloned().collect();
-    for s in all {
-        reap_session(&s).await;
-    }
-}
-
-fn ensure_reaper() {
-    // Unit tests reap explicitly (the reaper walks every session in the process).
-    if cfg!(test) {
-        return;
-    }
-    static RUNNING: AtomicBool = AtomicBool::new(false);
-    if RUNNING.swap(true, Ordering::SeqCst) {
-        return;
-    }
-    let Ok(handle) = tokio::runtime::Handle::try_current() else {
-        RUNNING.store(false, Ordering::SeqCst);
-        return;
-    };
-    handle.spawn(async {
-        while session_count() > 0 {
-            let tick = (IDLE_TIMEOUT.min(detached_grace()) / 10).clamp(Duration::from_millis(50), Duration::from_secs(30));
-            tokio::select! {
-                _ = tokio::time::sleep(tick) => {}
-                _ = REAP_NOW.notified() => {}
-            }
-            reap_pass().await;
-        }
-        RUNNING.store(false, Ordering::SeqCst);
-    });
 }
 
 /// `close_all` (shutdown).
@@ -683,6 +626,7 @@ pub async fn close_all() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::reaper::{reap_reason, reap_session};
 
     /// A plain shell: the developer's login shell rc files can swallow
     /// scripted input. Every test that spawns one sets the same value.

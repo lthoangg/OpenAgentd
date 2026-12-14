@@ -312,6 +312,10 @@ function PopoverContent({
         '--anchor-width': `${pos?.anchorWidth ?? 0}px`,
       } as React.CSSProperties}
       onClick={(e) => e.stopPropagation()}
+      // Closing, it plays its exit and is about to unmount: content that
+      // focuses a field on its next frame must not take focus from the
+      // control Escape just handed it back to.
+      inert={!open}
       {...props}
     >
       <KeyLayerScope layer={layer}>{children}</KeyLayerScope>

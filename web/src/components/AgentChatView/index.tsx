@@ -22,6 +22,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { useFileRefOpener } from './useFileRefOpener'
 import { ModelSetupCard } from '../NewSession/ModelSetupCard'
 import { OnboardForm } from '../onboard/LazyOnboardForm'
+import { SkillForm } from '../onboard/LazySkillForm'
 import { useGettingStartedStore } from '@/stores/useGettingStartedStore'
 import { startNewSession } from '@/lib/new-session'
 import { Sidebar } from '../Sidebar'
@@ -378,6 +379,7 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
     handleSlashCommand,
     handleSnippetCommand,
     expandUserCommand,
+    formCommandFor,
   } = useSlashCommands({
     agentWorkspace,
     inputRef,
@@ -496,6 +498,7 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
       onSlashCommand={handleSlashCommand}
       onSnippetCommand={handleSnippetCommand}
       expandUserCommand={expandUserCommand}
+      formCommandFor={formCommandFor}
       historyPrompts={historyPrompts}
       onDesignFeedbackRemoved={handleDesignFeedbackRemoved}
       onPlanCommentsRemoved={handlePlanCommentsRemoved}
@@ -779,6 +782,7 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
         onCloseQuickOpen={closeQuickOpen}
       />
       <OnboardForm workspace={agentWorkspace ?? ''} />
+      <SkillForm workspace={agentWorkspace ?? ''} />
     </div>
   )
 }

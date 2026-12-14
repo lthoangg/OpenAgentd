@@ -5,6 +5,7 @@ import { BASE_SLASH_COMMANDS, btwSubmit, filterBaseSlashCommands, parseBtwComman
 import { useSlashCommands } from '@/components/AgentChatView/useSlashCommands'
 import { useBtwStore } from '@/stores/useBtwStore'
 import { useOnboardStore } from '@/stores/useOnboardStore'
+import { useSkillFormStore } from '@/stores/useSkillFormStore'
 import { useUIStore } from '@/stores/useUIStore'
 import { runPickerFocusOf } from '@/stores/overlay-state'
 import type { PendingMessage } from '@/stores/useAgentStore'
@@ -292,6 +293,24 @@ describe('useSlashCommands', () => {
     expect(await result.current.expandUserCommand('/review src/a.ts')).toBe('expanded review: src/a.ts')
     expect(await result.current.expandUserCommand('/impeccable polish')).toBe('/impeccable polish')
     capabilities = ['chat.command_files']
+  })
+
+  it('opens a skill\'s form on a pick or a bare /name, and sends /name text as typed', async () => {
+    const form = { fields: [{ id: 'since', label: 'Since tag', type: 'text' as const, required: true }] }
+    listedCommands = [
+      { name: 'notes', description: 'Draft notes', source: 'skill', form },
+      { name: 'review', description: 'Review the diff', source: 'global-openagentd' },
+    ]
+    useSkillFormStore.setState({ request: null })
+    const { result } = renderHook(() => useSlashCommands({ agentWorkspace: '/tmp/project', inputRef, handleNewSession }))
+    expect(result.current.slashCommands.find((c) => c.id === 'notes')?.keepInputOpen).toBe(false)
+    expect(result.current.formCommandFor('/notes')).toBe('notes')
+    expect(result.current.formCommandFor(' /notes ')).toBe('notes')
+    expect(result.current.formCommandFor('/notes v1.2.0')).toBeNull()
+    expect(result.current.formCommandFor('/review')).toBeNull()
+    await act(async () => { result.current.handleSlashCommand('notes') })
+    expect(useSkillFormStore.getState().request).toEqual({ name: 'notes', description: 'Draft notes', form })
+    useSkillFormStore.setState({ request: null })
   })
 
   for (const command of ['redo', 'redo-all'] as const) {

@@ -1240,7 +1240,7 @@ async fn old_mode_fields_flow(c: &Client, root: &std::path::Path) {
 /// `/name args` runs that skill: the message stays as typed, and the
 /// skill's text with `ARGUMENTS:` follows it in what the model reads. A
 /// command file of the same name wins, and runs the same way with
-/// `$ARGUMENTS` filled in.
+/// `$ARGUMENTS` filled in. A skill's valid `form` is listed with it.
 async fn skill_slash_command_flow(c: &Client, pool: &appv3_db::DbPool, root: &std::path::Path) {
     let ws = root.join("skill-slash-ws");
     let skill = ws.join(".agents/skills/polishy");
@@ -1248,6 +1248,13 @@ async fn skill_slash_command_flow(c: &Client, pool: &appv3_db::DbPool, root: &st
     std::fs::write(skill.join("SKILL.md"), "---\nname: polishy\ndescription: Polish a UI\nargument-hint: \"[target]\"\n---\n## Commands\n\n| Command | Category | Description |\n|---|---|---|\n| `polish [target]` | Refine | Final pass |\n\nNo argument: show the menu.\n").unwrap();
     std::fs::create_dir_all(ws.join(".agents/commands")).unwrap();
     std::fs::write(ws.join(".agents/commands/shadowed.md"), "---\ndescription: mine\n---\nCommand body for $ARGUMENTS.").unwrap();
+    let formy = ws.join(".agents/skills/formy");
+    std::fs::create_dir_all(&formy).unwrap();
+    std::fs::write(
+        formy.join("SKILL.md"),
+        "---\nname: formy\ndescription: Ask first\nform:\n  title: Draft notes\n  fields:\n    - id: version\n      label: Version\n      required: true\n---\nBody\n",
+    )
+    .unwrap();
     let shadowed = ws.join(".agents/skills/shadowed");
     std::fs::create_dir_all(&shadowed).unwrap();
     std::fs::write(shadowed.join("SKILL.md"), "---\nname: shadowed\ndescription: A skill\n---\nSkill body\n").unwrap();
@@ -1258,6 +1265,9 @@ async fn skill_slash_command_flow(c: &Client, pool: &appv3_db::DbPool, root: &st
     let row = list["commands"].as_array().unwrap().iter().find(|c| c["name"] == "polishy").cloned().unwrap_or_else(|| panic!("{list}"));
     assert_eq!((row["source"].as_str(), row["argument_hint"].as_str()), (Some("skill"), Some("[target]")), "{row}");
     assert_eq!(row["actions"], json!([{"name": "polish", "args": "[target]", "description": "Final pass", "group": "Refine"}]), "the Commands table: {row}");
+    assert!(row.get("form").is_none(), "{row}");
+    let row = list["commands"].as_array().unwrap().iter().find(|c| c["name"] == "formy").cloned().unwrap_or_else(|| panic!("{list}"));
+    assert_eq!(row["form"], json!({"title": "Draft notes", "fields": [{"id": "version", "label": "Version", "type": "text", "required": true}]}), "{row}");
     let row = list["commands"].as_array().unwrap().iter().find(|c| c["name"] == "shadowed").cloned().unwrap_or_else(|| panic!("{list}"));
     assert_eq!(row["source"], "project-agents", "old clients still see the command as one: {row}");
 

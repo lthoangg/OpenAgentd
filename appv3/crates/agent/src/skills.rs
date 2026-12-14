@@ -2,6 +2,7 @@
 
 pub mod actions;
 pub mod commands;
+pub mod form;
 pub mod frontmatter;
 pub mod invocation;
 
@@ -264,6 +265,8 @@ pub struct SkillInfo {
     pub argument_hint: Option<String>,
     /// What `/name ` offers next, from the skill's "Commands" table ([`actions`]).
     pub actions: Vec<actions::SkillAction>,
+    /// The form `/name` opens ([`form`]), when it declares a valid one.
+    pub form: Option<form::SkillForm>,
 }
 
 impl SkillInfo {
@@ -323,7 +326,7 @@ fn discover_in(roots: &[PathBuf], plugins: &[Arc<PluginSkills>], workspace: Opti
         if !path.is_file() {
             continue;
         }
-        let (name, description, model_invocable, user_invocable, argument_hint, actions) = match std::fs::read_to_string(path) {
+        let (name, description, model_invocable, user_invocable, argument_hint, actions, form) = match std::fs::read_to_string(path) {
             Ok(text) => match try_parse_frontmatter_at(&text, path) {
                 Ok((meta, body)) => (
                     c.name(&meta),
@@ -332,15 +335,16 @@ fn discover_in(roots: &[PathBuf], plugins: &[Arc<PluginSkills>], workspace: Opti
                     self::user_invocable(&meta),
                     self::argument_hint(&meta),
                     actions::parse_actions(&body),
+                    form::parse_form(&meta).and_then(Result::ok),
                 ),
                 Err(e) => {
                     warn_skipped(path, &e);
-                    (c.stem.clone(), String::new(), true, true, None, vec![])
+                    (c.stem.clone(), String::new(), true, true, None, vec![], None)
                 }
             },
             Err(e) => {
                 warn_skipped(path, &e);
-                (c.stem.clone(), String::new(), true, true, None, vec![])
+                (c.stem.clone(), String::new(), true, true, None, vec![], None)
             }
         };
         if !seen.insert(name.clone()) {
@@ -356,6 +360,7 @@ fn discover_in(roots: &[PathBuf], plugins: &[Arc<PluginSkills>], workspace: Opti
             user_invocable,
             argument_hint,
             actions,
+            form,
         });
     }
     skills

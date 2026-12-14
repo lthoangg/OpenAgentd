@@ -15,22 +15,27 @@ export interface OnboardAnswers {
 }
 
 /** One line: runs of whitespace (a textarea's line breaks too) become one space. */
-function oneLine(text: string): string {
+export function oneLine(text: string): string {
   return text.replace(/\s+/g, ' ').trim()
+}
+
+/** ``/command`` and a ``- Label: answer`` line per answered question, the
+ *  shape a skill's form sends; an empty answer has no line. */
+export function formMessage(command: string, answers: [label: string, answer: string][]): string {
+  const lines = answers.map(([label, answer]) => [label, oneLine(answer)]).filter(([, answer]) => answer !== '').map(([label, answer]) => `- ${label}: ${answer}`)
+  return [`/${command}`, ...lines].join('\n')
 }
 
 /** The message for ``answers``, or ``null`` when nothing is answered (a bare ``/onboard`` would reopen the form). */
 export function onboardMessage(answers: OnboardAnswers): string | null {
-  const lines = [
-    ['Call me', oneLine(answers.name)],
-    ['Work', oneLine(answers.work)],
-    ['Reply in', oneLine(answers.language)],
+  const message = formMessage('onboard', [
+    ['Call me', answers.name],
+    ['Work', answers.work],
+    ['Reply in', answers.language],
     ['Replies', answers.replies],
-    ['Always/never', oneLine(answers.rules)],
-  ]
-    .filter(([, answer]) => answer !== '')
-    .map(([label, answer]) => `- ${label}: ${answer}`)
-  return lines.length > 0 ? ['/onboard', ...lines].join('\n') : null
+    ['Always/never', answers.rules],
+  ])
+  return message === '/onboard' ? null : message
 }
 
 /** The browser language's English name ("English", "Vietnamese"), or ``''`` when it has none. */

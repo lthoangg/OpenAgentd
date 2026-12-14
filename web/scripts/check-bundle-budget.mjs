@@ -152,7 +152,12 @@ export const LAZY_SURFACES = ['SettingsModal', 'TelemetryOverlay', 'settings.plu
 // row (1.3 kB, it reuses an icon and the active-sessions query already
 // there), the /dashboard route in the layout, the ⌘K entry and the live
 // `now` patch on the global feed. The limits rose by that much.
-export const LIMITS = { eagerBytes: 2_011_000, eagerGzipBytes: 679_000, largestChunkBytes: 1_011_500 }
+// Skill forms added 1.7 kB raw / 0.6 kB gzip (2.0117 MB / 679.0 kB, the
+// index chunk 1.0123 MB): a pick in the `/` menu, a bare `/name` and ⌘K's
+// Skills group open a form, so that glue, the form store and the
+// `chat.command_files` check load at startup; the form itself is lazy
+// (`LazySkillForm`). The limits rose by that much.
+export const LIMITS = { eagerBytes: 2_012_500, eagerGzipBytes: 679_500, largestChunkBytes: 1_013_000 }
 
 /** Each lazy surface must have a chunk of its own, outside the startup path. */
 export function lazySurfaceFailures(directory, names = LAZY_SURFACES) {

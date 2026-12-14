@@ -81,6 +81,29 @@ Full instructions the agent reads when it calls skill("skill-name").
 - Never overwrite an existing skill without reading it first and confirming
   with the user.
 
+## Forms
+
+A skill the user runs from the `/` menu can ask its arguments in a form:
+picking it, or sending a bare `/name`, opens the form, and Send posts
+`/name` with one `- Label: answer` line per answer as `ARGUMENTS`.
+
+```yaml
+form:
+  title: Release notes        # optional, also description and submit
+  fields:
+    - id: since               # letters, digits, - or _
+      label: Since tag        # one line, up to 60 characters
+      required: true
+      placeholder: v1.2.0
+    - id: tone
+      label: Tone
+      type: choice            # text (default), text-long, choice (2-4 options), select (1-20), toggle
+      options: [Plain, Upbeat]
+      default: Plain          # one of the options; true or false for a toggle
+```
+
+At most 8 fields. An invalid form is ignored and Settings shows why.
+
 ## Command files
 
 Prompt files at `<workspace>/.agents/commands/<name>.md`,

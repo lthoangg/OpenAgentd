@@ -42,6 +42,28 @@ export interface CommandSummary {
   argument_hint?: string
   /** A skill's actions, from its "Commands" table, offered after ``/name ``. */
   actions?: SkillAction[]
+  /** The form ``/name`` opens before it runs, when the skill declares one. */
+  form?: SkillFormSpec
+}
+
+/** A skill's ``form:`` (``appv3_agent::skills::form``), validated by the server. */
+export interface SkillFormSpec {
+  title?: string
+  description?: string
+  /** The send button's label. */
+  submit?: string
+  fields: SkillFormField[]
+}
+
+export interface SkillFormField {
+  id: string
+  label: string
+  type: 'text' | 'text-long' | 'choice' | 'select' | 'toggle'
+  placeholder?: string
+  /** One of ``options`` for a choice or select, a boolean for a toggle. */
+  default?: string | boolean
+  required: boolean
+  options?: string[]
 }
 
 export interface SkillAction {

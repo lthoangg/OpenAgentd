@@ -47,6 +47,8 @@ pub struct MdItem {
     pub argument_hint: Option<String>,
     /// A skill's actions, offered after `/name ` in the `/` menu.
     pub actions: Vec<skills::actions::SkillAction>,
+    /// The form `/name` opens, when it declares a valid one.
+    pub form: Option<skills::form::SkillForm>,
 }
 
 fn discover(kind: &str, workspace: Option<&Path>) -> Result<Vec<MdItem>, ApiError> {
@@ -54,7 +56,8 @@ fn discover(kind: &str, workspace: Option<&Path>) -> Result<Vec<MdItem>, ApiErro
     Ok(files
         .into_iter()
         .map(|f| {
-            MdItem { name: f.name, description: f.description, body: f.body, source: f.source.into(), argument_hint: None, actions: vec![] }
+            let form = skills::form::parse_form(&f.meta).and_then(Result::ok);
+            MdItem { name: f.name, description: f.description, body: f.body, source: f.source.into(), argument_hint: None, actions: vec![], form }
         })
         .collect())
 }
@@ -75,6 +78,9 @@ fn summaries(mut items: Vec<MdItem>) -> Vec<Value> {
             }
             if !i.actions.is_empty() {
                 v["actions"] = json!(i.actions);
+            }
+            if let Some(form) = i.form {
+                v["form"] = json!(form);
             }
             v
         })
@@ -106,6 +112,7 @@ fn skill_commands(workspace: Option<&Path>, commands: &[MdItem]) -> Vec<MdItem> 
             source: "skill".into(),
             argument_hint: s.argument_hint,
             actions: s.actions,
+            form: s.form,
         })
         .collect()
 }
@@ -343,6 +350,11 @@ fn read_skill(name: &str, content: &str) -> (String, Option<String>, Option<Stri
         Err(e) => (String::new(), Some(e), None),
         Ok((meta, _, warning)) => {
             let (desc, err) = skill_meta(name, &meta);
+            let form_warning = skills::form::parse_form(&meta).and_then(Result::err);
+            let warning = match (warning, form_warning) {
+                (Some(a), Some(b)) => Some(format!("{a} {b}")),
+                (a, b) => a.or(b),
+            };
             (desc, err, warning)
         }
     }

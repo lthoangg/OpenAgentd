@@ -100,6 +100,63 @@ describe("historyLoad", () => {
   })
 })
 
+// ── Reloading the session on screen ─────────────────────────────────────────
+
+describe("loadSession of the session on screen", () => {
+  const row = (id: string, at: number) => makeMessageResponse({
+    id,
+    role: id.startsWith("p") ? "user" : "assistant",
+    content: id,
+    created_at: `2024-03-01T00:00:${String(at).padStart(2, "0")}Z`,
+  })
+  const contents = () => useAgentStore.getState().agentStreams.lead.blocks.map((b) => b.content)
+
+  async function readBack() {
+    useAgentStore.setState({ leadName: "lead", liveAgentNames: ["lead"] })
+    mockSessionHistory.mockImplementation((_sid: string, cursor?: string) => Promise.resolve(cursor
+      ? historyPage({ messages: [row("p1", 1), row("a1", 2)] })
+      : historyPage({ messages: [row("p2", 3), row("a2", 4)] }, { has_more: true, next_cursor: "c-older" })))
+    await useAgentStore.getState().loadSession("sess-1")
+    await useAgentStore.getState().loadOlderMessages()
+    expect(contents()).toEqual(["p1", "a1", "p2", "a2"])
+  }
+
+  // A turn that summarized earlier messages ends with a full reload; the
+  // reader scrolled back into an earlier page must not lose it.
+  it("keeps the earlier pages the reader scrolled into", async () => {
+    await readBack()
+    mockSessionHistory.mockImplementation(() => Promise.resolve(historyPage(
+      { messages: [row("p2", 3), row("a2", 4), row("p3", 5), row("a3", 6)] },
+      { has_more: true, next_cursor: "c-newest" },
+    )))
+    await useAgentStore.getState().loadSession("sess-1")
+    expect(contents()).toEqual(["p1", "a1", "p2", "a2", "p3", "a3"])
+    // Paging on continues above the oldest page loaded.
+    expect(useAgentStore.getState().historyPaging.cursor).toBeNull()
+  })
+
+  it("keeps the rows a newer first page starts after", async () => {
+    await readBack()
+    mockSessionHistory.mockImplementation(() => Promise.resolve(historyPage(
+      { messages: [row("a2", 4), row("p3", 5)] },
+      { has_more: true, next_cursor: "c-newest" },
+    )))
+    await useAgentStore.getState().loadSession("sess-1")
+    expect(contents()).toEqual(["p1", "a1", "p2", "a2", "p3"])
+  })
+
+  it("takes the page alone when it shares no row with what is shown", async () => {
+    await readBack()
+    mockSessionHistory.mockImplementation(() => Promise.resolve(historyPage(
+      { messages: [row("p9", 9)] },
+      { has_more: true, next_cursor: "c-other" },
+    )))
+    await useAgentStore.getState().loadSession("sess-1")
+    expect(contents()).toEqual(["p9"])
+    expect(useAgentStore.getState().historyPaging.cursor).toBe("c-other")
+  })
+})
+
 // ── loadOlderMessages ─────────────────────────────────────────────────────────
 
 describe("loadOlderMessages", () => {

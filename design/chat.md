@@ -149,40 +149,44 @@ stacked chip (below) is 36px: its two lines need it.
 - **The run chip** names the model in sans (`claude-sonnet-4-6`), a label
   rather than an ID to copy, then the thinking level and a pinned account in
   words. The `provider:model` ID is in mono in its tooltip
-  (`anthropic:claude-sonnet-4-6 · Change (⌘.)`, hidden while the picker is
-  open), in its accessible name with the shortcut, and in the picker. A long
+  (`anthropic:claude-sonnet-4-6 · Change (⌘.)`, hidden while a menu is
+  open), in its accessible name with the shortcut, and in the model menu. A long
   model name gives up its start (`…sonnet-4-6`), since models differ at the
   end, everywhere a model is named; a phone shows that end alone. Under 520px
-  of composer width (container query) the chip stacks into two lines.
-- **The run picker** (⌘., `/model`, `/think`, the palette's "Model and
-  Thinking…") is one pane for all three: the model search and list, then a
-  band under a hairline titled "For <model>": the checked model, or the row
-  the keys move to (never the pointer's, which crosses the list on its way
-  down). A level picked for another model picks it first. Its **Thinking**
-  is a full-width segmented control on its own line, every level by its
-  whole name (Default first while the model decides, the agent's level named
-  its default); its **Account** row names the account in use with its quota
-  and opens the provider's accounts as a menu beside the picker, so the
-  picker never changes height (open from the start while one is signed out;
-  a pick or Escape closes only the menu). A click on a model picks it and keeps
-  the picker open while it has levels or accounts; a model with neither is
-  picked and closes. Keyboard only: ↑/↓ and Enter pick a model and close;
-  ⌥←/⌥→ (Alt elsewhere) step the highlighted model's level from the search,
-  picking it first; Tab reaches Thinking (←/→, Home/End, 0–9 by position,
-  Enter closes) and then Account. On desktop the search names ↑↓ ↵ and the
-  foot the band's keys (⌥←→ thinking, ⇥ account when it has one, Esc close).
-  `/think` opens with the keys on the checked level. A level saves 300 ms
-  after the last arrow, one save for several presses, and closing sends one
-  still waiting. No Reset or Make default: the agent's own model and level
-  save no override. A popover on desktop and tablet (30rem). On phones a
-  bottom sheet titled "Model": the accounts are a group under the models,
-  Thinking ("Thinking for <model>") is pinned under the list at the phone's
-  control height, and Mode sits under it. Every pick saves on the session; a
-  refused save puts the previous choice back and says so. The search is borderless over a hairline
-  like the other pickers, matches with fuzzysort and ranks in one list; the
-  list keeps its height while a search narrows it, so the field never moves
-  under the typing. A popover placed above its trigger is held by its bottom
-  edge (`ui/popover`), so a change of height never leaves it hanging.
+  of composer width (container query) the chip stacks into two lines. On
+  desktop and tablet each part (model, level, account) is its own target.
+- **The run menus.** On desktop and tablet each part of the chip opens its
+  own menu right above it, kept inside the window: the model (⌘.,
+  `/model`), the thinking level (⌘⇧., `/think`) and the account
+  (`/account`). The level menu shows only when the model has levels and the
+  account menu only when the provider has accounts to choose from. The
+  **model menu** is a search over the models grouped under their provider;
+  the **thinking menu** lists the levels by their whole name (Auto first
+  while the agent sets none, the agent's level marked default), a digit
+  picking the row at that position (`⌘⇧. 3` sets High); the **account menu**
+  lists the accounts with their quota and offers Reconnect for a signed-out
+  one. ↑/↓ and Enter or a click pick and close; ←/→ and Tab move to the
+  neighbouring menu as in a menu bar (from the search, Tab or → at the end
+  of the text picks the highlighted model first), so `⌘. opus → 5` sets a
+  model and its level. No Reset or Make default: the agent's own model and
+  level save no override. Every pick saves on the session; a refused save
+  puts the previous choice back and says so. The search is borderless over a
+  hairline like the other pickers, matches with fuzzysort and ranks in one
+  list; the list keeps its height while a search narrows it, so the field
+  never moves under the typing. A popover placed above its trigger is held by
+  its bottom edge (`ui/popover`), so a change of height never leaves it
+  hanging.
+- **The run sheet** (phones) holds the same three menus as tabs, one list at
+  a time at touch size, in one sheet "Model and thinking" that keeps its
+  height on every tab. The tab bar sits at the foot of the sheet, in the
+  thumb's reach (`ui/expanding-tabs`): the chosen tab is wider and reads its
+  name over its value ("Thinking / High"); the others show their icon and
+  value. With only the model there is no bar. The chip opens on Model,
+  `/think` on Thinking and `/account` on Account. A tap on a row picks it and
+  closes the sheet. A sideways swipe on the list changes tab: the list
+  follows the finger with its neighbour beside it, and the tab changes past
+  30% of the width or on a flick (design/motion.md → Expanding tabs). While
+  the model search has the keyboard up, the bar steps aside.
 - **The context ring** opens the numbers and "Summarize now".
 - **Send** is a keycap fill until there is something to send, then Bark. It is
   36px on a touch tablet like the controls beside it (32px on a phone), so

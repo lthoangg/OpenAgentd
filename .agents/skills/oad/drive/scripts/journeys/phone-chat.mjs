@@ -29,9 +29,9 @@ export default async function phoneChat({ page, expect, step, phone, newSessionI
   })
 
   if (!phone) {
-    await step("the desktop model popover keeps to model and thinking", async () => {
+    await step("the desktop model menu keeps to the models", async () => {
       await chip.click()
-      const picker = page.getByRole("dialog", { name: "Model and thinking" })
+      const picker = page.getByRole("dialog", { name: "Model" })
       await expect(picker).toBeVisible()
       await expect(picker.getByRole("radiogroup", { name: "Mode" })).toHaveCount(0)
       await page.keyboard.press("Escape")

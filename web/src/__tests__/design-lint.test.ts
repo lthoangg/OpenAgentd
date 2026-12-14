@@ -368,6 +368,8 @@ const RULES: Rule[] = [
       'components/WorkspacePanel/useTabDrag.ts': 1,
       // The segmented thumb settles a pick with a small spring (ui/segment-thumb).
       'components/ui/segment-thumb.tsx': 1,
+      // The expanding tabs' contents slide and their icon pops inside the bar (ui/expanding-tabs).
+      'components/ui/expanding-tabs.tsx': 2,
     },
   },
   {

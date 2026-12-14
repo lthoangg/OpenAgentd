@@ -218,8 +218,9 @@ export function RunPicker({ settings, onDone, onStep, touch = false }: RunMenuPr
 
   return (
     <div className="flex min-h-0 flex-col" data-run-picker="" data-run-menu="model">
-      {/* Borderless, over a hairline, like the palette and the other pickers. */}
-      <div className="flex items-center gap-1.5 border-b border-(--color-border-subtle) px-2 pb-1.5">
+      {/* Borderless, over a hairline, like the palette and the other pickers.
+          In the phone sheet it stays on top while the list scrolls under it. */}
+      <div className={cn('flex items-center gap-1.5 border-b border-(--color-border-subtle) px-2 pb-1.5', touch && 'sticky top-0 z-10 bg-(--bg-page)')}>
         <Search size={13} aria-hidden="true" className="shrink-0 text-(--color-text-muted)" />
         <input
           ref={searchRef}

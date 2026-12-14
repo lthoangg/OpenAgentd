@@ -81,23 +81,19 @@ export default async function composerOverlays({ page, expect, step, newSessionI
     await page.getByRole("button", { name: /^Model .*Change/ }).click()
     const picker = page.locator("[data-run-picker]")
     await expect(picker).toBeVisible()
-    // A phone's sheet says what it is; a desktop's list names its keys in the search.
-    if (phone) await expect(picker.getByRole("heading", { name: "Model" })).toBeVisible()
+    // A phone's sheet is named for what it holds; a desktop's list names its keys in the search.
+    if (phone) await expect(page.getByRole("dialog", { name: "Model and thinking" })).toBeVisible()
     else await expect(picker.locator("[data-run-picker-search-hint]")).toHaveText("↑↓↵")
     await closeUp("run-picker", picker)
   })
 
-  await step("a search moves the band to its best match: Thinking for it, every level in full", async () => {
+  await step("a search ranks its best match first, with the provider named on the row", async () => {
     const picker = page.locator("[data-run-picker]")
     await picker.getByRole("searchbox", { name: "Search models" }).fill("anthropic:stub")
-    const band = picker.locator("[data-run-picker-footer]")
-    await expect(band).toContainText(phone ? "Thinking for" : "For")
-    await expect(band).toContainText("anthropic:stub")
-    const thinking = band.getByRole("radiogroup", { name: "Thinking for anthropic:stub" })
-    await expect(thinking.getByRole("radio")).toHaveText(["Default", "Low", "Medium", "High"])
-    // Pinned at the foot of the sheet, under the list, where the thumb rests.
-    if (phone) await expect(thinking).toBeInViewport()
-    await closeUp("run-picker-band", picker)
+    const first = picker.getByRole("listbox", { name: "Models" }).getByRole("option").first()
+    await expect(first).toContainText("stub")
+    await expect(first).toContainText("Anthropic")
+    await closeUp("run-picker-search", picker)
   })
 
   await step("closing without a pick leaves the model as it was", async () => {

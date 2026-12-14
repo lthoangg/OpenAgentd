@@ -14,13 +14,12 @@
  * above it (run-menus.ts): the model (⌘.), the thinking level (⌘⇧.) and the
  * account. The open overlay's focus names the menu that is open, and the
  * arrow keys and Tab move between them, as in a menu bar. The shared popover
- * keeps each menu inside the window. A phone opens one bottom sheet.
+ * keeps each menu inside the window. A phone opens one bottom sheet with the
+ * same three menus as tabs (RunSheet).
  */
 import { useLayoutEffect, useRef, useState, type ReactElement } from 'react'
 import { ChevronDown } from 'lucide-react'
 
-import { BottomSheet } from '@/components/ui/bottom-sheet'
-import type { SheetDetent } from '@/components/ui/_sheet'
 import { ModelPart, splitModelTail } from '@/components/ui/model-name'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -41,9 +40,7 @@ import type { RunSettings } from './useRunSettings'
 const RunPicker = lazySurface(() => import('./RunPicker'), 'RunPicker')
 const RunThinkingMenu = lazySurface(() => import('./RunThinkingMenu'), 'RunThinkingMenu')
 const RunAccountMenu = lazySurface(() => import('./RunAccountMenu'), 'RunAccountMenu')
-
-/** The phone sheet opens at medium and pulls up to large; a shorter picker just fits its content. */
-const SHEET_DETENTS: SheetDetent[] = ['medium', 'large']
+const RunSheet = lazySurface(() => import('./RunSheet'), 'RunSheet')
 
 /** Each menu's width and accessible name. */
 const MENU_CONTENT: Record<RunPickerFocus, { className: string; label: string }> = {
@@ -157,22 +154,7 @@ export function RunChip({ settings, disabled = false }: { settings: RunSettings;
           </span>
           <ChevronDown size={12} aria-hidden="true" className="shrink-0 text-(--color-text-muted) phone:@max-[300px]:hidden" />
         </button>
-        <BottomSheet open={open} onClose={close} label="Model and thinking" detents={SHEET_DETENTS}>
-          <div className="flex flex-col gap-1 px-3 pb-3">
-            <h2 className="px-2 pb-2 text-title font-semibold text-(--color-text)">Model</h2>
-            <RunPicker settings={settings} onDone={close} onStep={() => {}} touch />
-            {menus.includes('thinking') && (
-              <div className="border-t border-(--color-border-subtle) pt-1">
-                <RunThinkingMenu settings={settings} onDone={close} onStep={() => {}} touch />
-              </div>
-            )}
-            {menus.includes('account') && (
-              <div className="border-t border-(--color-border-subtle) pt-1">
-                <RunAccountMenu settings={settings} onDone={close} onStep={() => {}} touch />
-              </div>
-            )}
-          </div>
-        </BottomSheet>
+        <RunSheet settings={settings} open={open} onClose={close} />
       </>
     )
   }

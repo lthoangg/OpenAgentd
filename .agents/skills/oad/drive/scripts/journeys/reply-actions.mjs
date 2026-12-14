@@ -31,9 +31,9 @@ export default async function replyActions({ page, expect, step, phone, newSessi
     await step("keyboard: the model picker hands focus back to its chip with the ring", async () => {
       await chip.focus()
       await page.keyboard.press("Enter")
-      await expect(page.getByRole("dialog", { name: "Model and thinking" })).toBeVisible()
+      await expect(page.getByRole("dialog", { name: "Model" })).toBeVisible()
       await page.keyboard.press("Escape")
-      await expect(page.getByRole("dialog", { name: "Model and thinking" })).toHaveCount(0)
+      await expect(page.getByRole("dialog", { name: "Model" })).toHaveCount(0)
       await expect(chip).toBeFocused()
       expect(await outline(chip)).not.toBe("none")
     })

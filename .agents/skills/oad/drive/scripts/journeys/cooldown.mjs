@@ -10,7 +10,7 @@ export default async function cooldown({ page, expect, step, phone, api, newSess
   const limited = `Limited ${run}`
   const spare = `Spare ${run}`
   // On a desktop the chip's parts each open a menu (Model, Account); a
-  // phone's chip opens one sheet that lists the accounts under the models.
+  // phone's chip opens one sheet with a tab per menu.
   const chip = page.getByRole("button", { name: /^Model .*Change/ })
   const picker = page.getByRole("dialog", { name: /^Model( and thinking)?$/ })
   const accountPart = page.getByRole("button", { name: /^Account .*Change$/ })
@@ -18,6 +18,7 @@ export default async function cooldown({ page, expect, step, phone, api, newSess
   const accounts = accountMenu.getByRole("radiogroup", { name: "9Router account" })
   const openAccounts = async () => {
     await (phone ? chip : accountPart).click()
+    if (phone) await picker.getByRole("tab", { name: /^Account/ }).click()
     await expect(accounts).toBeVisible()
   }
   const settings = page.getByRole("dialog", { name: "Settings" })

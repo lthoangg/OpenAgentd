@@ -16,6 +16,9 @@
  *   the trailing one leaves, then both settle on ``ease-spring-snappy``
  *   (``base``). A new pick mid-flight starts from where the thumb is drawn.
  * - While dragged it follows the segment under the pointer at ``fast``.
+ * - Held by a gesture outside the track (``holdThumb`` in ``expanding-tabs``,
+ *   a swipe between its panels) it is drawn where the gesture puts it; the
+ *   pick that follows glides on from there at ``fast``.
  * - A resize (Text size, a reflow) moves it at once.
  * - Reduced motion: it jumps.
  *
@@ -51,7 +54,8 @@ export interface SegmentDragHandlers {
   onClick: () => void
 }
 
-function boxOf(segment: HTMLElement): ThumbBox {
+/** A segment's thumb box: its own rectangle in the track and its corner. */
+export function boxOf(segment: HTMLElement): ThumbBox {
   const radius = parseFloat(getComputedStyle(segment).borderTopLeftRadius) || 0
   return { x: segment.offsetLeft, y: segment.offsetTop, w: segment.offsetWidth, h: segment.offsetHeight, r: radius }
 }
@@ -178,7 +182,13 @@ export function useSegmentThumb(
   useLayoutEffect(() => {
     const edge = edgeRef.current
     const body = bodyRef.current
-    const kind = motion.current
+    // A thumb a gesture held (``data-thumb-held``) glides on from where it was
+    // held, as after a drag, rather than travelling elastically from its
+    // old segment.
+    const track = trackRef.current
+    const held = track?.dataset.thumbHeld === 'true'
+    if (held) delete track.dataset.thumbHeld
+    const kind = held && motion.current === 'pick' ? 'drag' : motion.current
     motion.current = 'none'
     const previous = drawn.current
     if (!edge || !body || !shown || !edgeClip || !bodyClip) {

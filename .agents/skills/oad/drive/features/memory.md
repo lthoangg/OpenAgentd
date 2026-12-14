@@ -18,6 +18,10 @@ Open page (Settings → Memory, at that page). There is no Undo.
   screen on a phone). The list shows a pinned page's "chars / limit" and
   other pages' size; the editor counts the draft and says when a pinned
   page is longer than a session shows.
+- With no pages, the list offers "Tell the agent about you" (primary) before
+  "Create page". It closes Settings, opens a new session in the current
+  workspace (else Chat) and opens the `/onboard` form there. The empty list
+  is not capped to the phone's 11 rem, so both buttons show.
 
 ## How to get to it (user POV)
 

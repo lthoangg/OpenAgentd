@@ -66,6 +66,9 @@ mock.module('@/queries', () => ({
   }),
 }))
 
+const mockOnboard = mock(() => {})
+mock.module('@/hooks/useDraftInNewChat', () => ({ useOnboardInNewChat: () => mockOnboard }))
+
 mock.module('@/api/client', () => ({
   ApiValidationError,
   lintMemory: mock(async () => ({
@@ -93,6 +96,7 @@ describe('MemorySettingsPage', () => {
     mockFileError = null
     mockTreeError = false
     mockRefetchTree.mockClear()
+    mockOnboard.mockClear()
     mockFiles = null
     mockFileData = {
       path: 'preferences.md',
@@ -109,6 +113,39 @@ describe('MemorySettingsPage', () => {
     expect(screen.getByText('topics/db.md')).toBeDefined()
     // The list header counts the pages
     expect(screen.getByText('Pages', { selector: 'span' }).textContent).toBe('Pages 2')
+  })
+
+  it('offers to tell the agent about you before Create page when no page exists', () => {
+    mockTreeData = { pages: [] }
+    try {
+      render(<MemorySettingsPage />)
+      const tell = screen.getByRole('button', { name: 'Tell the agent about you' })
+      const create = screen.getByRole('button', { name: 'Create page' })
+      expect(tell.compareDocumentPosition(create) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      fireEvent.click(tell)
+      expect(mockOnboard).toHaveBeenCalledTimes(1)
+    } finally {
+      mockTreeData = { pages: [{ path: 'preferences.md', title: 'Preferences', type: 'general' }, { path: 'topics/db.md', title: 'Database', type: 'topic' }] }
+    }
+  })
+
+  it('does not offer it once there are pages', () => {
+    render(<MemorySettingsPage />)
+    expect(screen.queryByRole('button', { name: 'Tell the agent about you' })).toBeNull()
+  })
+
+  it('caps the stacked list of pages, but shows an empty list whole so its buttons are not cut off', () => {
+    const list = () => document.querySelector('[data-memory-pane] > div:first-child')!
+    render(<MemorySettingsPage />)
+    expect(list().classList.contains('max-h-44')).toBe(true)
+    cleanup()
+    mockTreeData = { pages: [] }
+    try {
+      render(<MemorySettingsPage />)
+      expect(list().classList.contains('max-h-44')).toBe(false)
+    } finally {
+      mockTreeData = { pages: [{ path: 'preferences.md', title: 'Preferences', type: 'general' }, { path: 'topics/db.md', title: 'Database', type: 'topic' }] }
+    }
   })
 
   it('says how full a pinned page is in the list and while it is edited', () => {

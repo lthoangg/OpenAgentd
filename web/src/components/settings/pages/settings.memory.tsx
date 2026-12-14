@@ -44,6 +44,7 @@ import { cn } from '@/lib/utils'
 import { createPortal } from 'react-dom'
 import { PhoneNavBar } from '@/components/phone/PhoneNavBar'
 import { useIsPhone } from '@/hooks/use-is-phone'
+import { useOnboardInNewChat } from '@/hooks/useDraftInNewChat'
 import { failureToast } from '@/lib/failure-toast'
 import {
   conflictShown,
@@ -68,6 +69,7 @@ const MARKDOWN_TOOLS = [
 
 export function MemorySettingsPage() {
   const push = useToastStore((s) => s.push)
+  const tellAboutYou = useOnboardInNewChat()
 
   const [selectedPath, setSelectedPath] = useState<string | null>(null)
   const [draftContent, setDraftContent] = useState<string>('')
@@ -313,7 +315,8 @@ export function MemorySettingsPage() {
       {/* Split pane: File list + Editor */}
       <div data-memory-pane="" className="mb-6 flex min-h-0 flex-1 flex-col overflow-hidden rounded-surface border border-(--color-border-subtle) bg-(--bg-page) lg:flex-row">
         {/* Left pane: File list */}
-        <div className="flex max-h-44 w-full shrink-0 flex-col border-b border-(--color-border-subtle) bg-(--bg-sidebar) lg:max-h-none lg:w-64 lg:border-r lg:border-b-0">
+        {/* Stacked above the editor the list scrolls inside 11rem; an empty list is its own empty state and shows whole. */}
+        <div className={cn('flex w-full shrink-0 flex-col border-b border-(--color-border-subtle) bg-(--bg-sidebar) lg:max-h-none lg:w-64 lg:border-r lg:border-b-0', treeData?.pages.length !== 0 && 'max-h-44')}>
           <div className="flex h-10 shrink-0 items-center justify-between border-b border-(--color-border-subtle) pr-2 pl-3 select-none">
             <span className="text-xs text-(--color-text-muted)">
               Pages <span className="tabular-nums">{treeData?.pages.length ?? 0}</span>
@@ -338,9 +341,14 @@ export function MemorySettingsPage() {
                 icon={FileText}
                 title="No memory pages yet"
                 action={(
-                  <Button variant="secondary" size="sm" onClick={() => move({ type: 'new_page' })}>
-                    Create page
-                  </Button>
+                  <div className="flex flex-wrap justify-center gap-2">
+                    <Button variant="primary" size="sm" onClick={tellAboutYou}>
+                      Tell the agent about you
+                    </Button>
+                    <Button variant="secondary" size="sm" onClick={() => move({ type: 'new_page' })}>
+                      Create page
+                    </Button>
+                  </div>
                 )}
               />
             ) : (

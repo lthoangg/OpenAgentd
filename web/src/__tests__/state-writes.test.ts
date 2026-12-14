@@ -85,7 +85,8 @@ const NETWORK_ACCESS_CARD_HOST: ReducerHost = {
     port: 'the port typed in: form input',
     keyView: 'the mirror of accessKey.current for drawing, written only by moveKey',
     customKey: 'the custom key typed in: form input',
-    error: "the last failure to say, from any of the card's requests: data",
+    networkError: 'the last failure of the switch, the port or the status read, said under them: a message',
+    keyError: 'the last failure to read or replace the key, said beside it: a message',
     confirmKey: 'which key change waits for its confirm dialog: a target',
   },
 }

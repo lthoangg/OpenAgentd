@@ -9,6 +9,8 @@ let failSet: string | null = null
 // When set, the next key read waits on it (a slow keychain).
 let keyRead: { promise: Promise<string>; resolve: (key: string) => void } | null = null
 let storedKey = 'generated-key-0123456789abcdef'
+// When set, the next key read fails with it (a locked keychain).
+let failKeyRead: string | null = null
 
 function base(overrides: Partial<NetworkAccessStatus> = {}): NetworkAccessStatus {
   return {
@@ -38,7 +40,14 @@ const invokeMock = mock(async (...args: unknown[]) => {
     status = enabled ? listening() : base()
     return status
   }
-  if (command === 'app_network_access_key') return keyRead ? keyRead.promise : storedKey
+  if (command === 'app_network_access_key') {
+    if (failKeyRead) {
+      const reason = failKeyRead
+      failKeyRead = null
+      throw reason
+    }
+    return keyRead ? keyRead.promise : storedKey
+  }
   if (command === 'app_set_network_access_key') {
     storedKey = 'replaced-key-fedcba9876543210'
     return status
@@ -95,6 +104,7 @@ describe('NetworkAccessCard', () => {
     status = base()
     failSet = null
     keyRead = null
+    failKeyRead = null
     storedKey = 'generated-key-0123456789abcdef'
   })
   afterEach(() => cleanup())
@@ -211,5 +221,33 @@ describe('NetworkAccessCard', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Show' }))
     await waitFor(() => expect(screen.getByTestId('network-access-key').textContent).toBe('replaced-key-fedcba9876543210'))
+  })
+
+  it('says a failed key read beside the key, and drops it once the key reads', async () => {
+    status = listening()
+    render(<NetworkAccessCard />)
+    failKeyRead = 'keychain locked'
+    await userEvent.click(await screen.findByRole('button', { name: 'Show' }))
+    const alert = await screen.findByRole('alert')
+    expect(alert.textContent).toContain('keychain locked')
+    // In the key's section, not under the network switch.
+    expect(alert.compareDocumentPosition(screen.getByTestId('network-access-key')) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Show' }))
+    await waitFor(() => expect(screen.getByTestId('network-access-key').textContent).toBe('generated-key-0123456789abcdef'))
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('a port error goes once a valid port is typed', async () => {
+    render(<NetworkAccessCard />)
+    const toggle = await screen.findByRole('switch')
+    await waitFor(() => expect((toggle as HTMLButtonElement).disabled).toBe(false))
+    const port = screen.getByRole('textbox', { name: 'Port' })
+    await userEvent.clear(port)
+    await userEvent.type(port, '80')
+    await userEvent.click(toggle)
+    expect((await screen.findByRole('alert')).textContent).toContain('between 1024 and 65535')
+    await userEvent.type(port, '80')
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 })

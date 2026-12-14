@@ -9,7 +9,7 @@ import { hoverIntent } from '@/hooks/use-hover-intent'
 import { cn } from '@/lib/utils'
 
 /** The same keyed-list rows as the workspace picker: only the active row is lit. */
-const ROW_CLASS = cn(MENU_ITEM_CLASS, 'oa-menu-item-keyed items-start gap-3 text-(--color-text-2)')
+const ROW_CLASS = cn(MENU_ITEM_CLASS, 'oa-menu-item-keyed text-(--color-text-2)')
 
 const TRIGGER_CLASS =
   'h-7 max-w-full items-center gap-1 rounded-control px-2 text-sm text-(--color-text) transition-colors hover:bg-(--color-fill-hover) aria-expanded:bg-(--bg-key) pointer-coarse:h-9 phone:h-(--phone-control)'
@@ -91,7 +91,7 @@ export function AgentPicker({
               <span className="block truncate">{p.name}</span>
               <span className="block text-meta leading-snug text-(--color-text-muted) line-clamp-2">{p.description}</span>
             </span>
-            {selected && <Check size={13} aria-hidden="true" className="mt-0.5 shrink-0" />}
+            {selected && <Check size={13} aria-hidden="true" className="shrink-0" />}
           </div>
         )
       })}

@@ -197,12 +197,15 @@ export const MACHINES: Record<string, MachineEntry> = {
   },
   'app backend': {
     file: 'hooks/app-backend-state.ts',
-    // Held by ``useReducer(appBackendStep)``, so it has no write to look for.
-    fields: ['appBackend'],
+    // A ref changed in one ``move``, so the poll and a switch see a start already out.
+    fields: ['appBackend.current'],
     initial: [],
     heldIn: {
       file: 'hooks/use-app-backend-bootstrap.ts',
-      siblings: { retryKey: 'a counter that restarts the bootstrap effect after Retry' },
+      siblings: {
+        view: 'the mirror of appBackend.current for drawing, set only by move',
+        retryKey: 'a counter that restarts the bootstrap effect after Retry',
+      },
     },
   },
   'global feed': {

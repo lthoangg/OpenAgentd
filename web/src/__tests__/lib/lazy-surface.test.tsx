@@ -79,4 +79,13 @@ describe('useSurfaceMounted', () => {
     await act(async () => { await prefetchSurfaces() })
     expect(result.current).toBe(true)
   })
+
+  it('keeps every surface unmounted when the idle prefetch fails, and mounts one when it is needed', async () => {
+    lazySurface(() => Promise.reject(new Error('offline')), 'Hello')
+    const { result, rerender } = renderHook(({ needed }) => useSurfaceMounted(needed), { initialProps: { needed: false } })
+    await act(async () => { await prefetchSurfaces() })
+    expect(result.current).toBe(false)
+    rerender({ needed: true })
+    expect(result.current).toBe(true)
+  })
 })

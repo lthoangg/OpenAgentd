@@ -1,8 +1,9 @@
 /**
  * ContextMeter — the run deck's context ring: how full the context is before
  * older messages are summarized, with the numbers and "Summarize now" behind
- * a click. The number always stays beside the ring: alone, a near-empty ring
- * read as an unticked radio button next to the model chip.
+ * a click. The ring stands alone (its full, visible track keeps a near-empty
+ * one from reading as an unticked radio button); the percent is written
+ * beside it only from ``SHOW_PERCENT_FROM``, when the summary is near.
  *
  * It shows from a session's first message with either Detail setting.
  *
@@ -28,6 +29,9 @@ export interface ContextMeterProps {
   canSummarize: boolean
 }
 
+/** The share of the limit from which the percent is written beside the ring. */
+const SHOW_PERCENT_FROM = 80
+
 const RADIUS = 7
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS
 
@@ -41,7 +45,7 @@ export function ContextMeter({ input, output, cachedPercent, trigger = DEFAULT_S
       <PopoverTrigger
         aria-label={label}
         data-context-meter=""
-        className="relative touch-hit h-8 shrink-0 items-center gap-1 rounded-full px-1.5 font-mono text-meta phone:text-subhead tabular-nums text-(--color-text-muted) transition-colors duration-(--motion-instant) hover:bg-(--color-fill-hover) hover:text-(--color-text) aria-expanded:bg-(--bg-key) aria-expanded:text-(--color-text) md:h-7 pointer-coarse:h-9 pointer-coarse:min-w-9 pointer-coarse:justify-center"
+        className="relative touch-hit h-8 shrink-0 items-center gap-1 rounded-full px-1.5 text-meta phone:text-subhead tabular-nums text-(--color-text-muted) transition-colors duration-(--motion-instant) hover:bg-(--color-fill-hover) hover:text-(--color-text) aria-expanded:bg-(--bg-key) aria-expanded:text-(--color-text) md:h-7 pointer-coarse:h-9 pointer-coarse:min-w-9 pointer-coarse:justify-center"
       >
         <svg className="size-4 -rotate-90" viewBox="0 0 18 18" aria-hidden="true">
           {/* A full, visible track: with a faint one, a part-filled ring read
@@ -64,7 +68,7 @@ export function ContextMeter({ input, output, cachedPercent, trigger = DEFAULT_S
             strokeDashoffset={CIRCUMFERENCE * (1 - progress)}
           />}
         </svg>
-        <span>{percent}%</span>
+        {percent >= SHOW_PERCENT_FROM && <span>{percent}%</span>}
       </PopoverTrigger>
       <PopoverContent side="top" align="end" sideOffset={8} className="w-60 gap-2 p-3">
         {/* Labels in the UI font, numbers in mono, as in the turn details. */}

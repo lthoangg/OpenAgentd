@@ -124,7 +124,7 @@ phone keeps the system's indicator. Under the text sits the run deck, which
 says how the next message runs:
 
 ```
-[+•]                  (ring 42%) [model · Level · Account ▾] [Send]
+[+•]                  (ring) [model · Level · Account ▾] [Send]
 ```
 
 Every control in the deck is one height, the same steps as Send: 28px on
@@ -135,8 +135,9 @@ area to 44px; on a phone the ring and the run chip sit by the "+", away
 from Send; the message
 is 15px and the deck's labels 13px, the phone scale's Default steps. All
 are rounded `rounded-control` (10px) but Send, a full
-circle. The context ring keeps its percentage on a phone too: a near-empty
-ring alone reads as an unticked radio button. With a mouse, the
+circle. The context ring stands alone, on a phone and on desktop, with a
+full visible track; its percentage is written beside it from 80%, when the
+summary is near, and the popover always has the number. With a mouse, the
 stacked chip (below) is 36px: its two lines need it.
 
 - **"+"** opens the add menu: Attach, Mention a file, Snippet, Commands and skills, Side question

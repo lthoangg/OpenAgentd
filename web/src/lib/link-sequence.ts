@@ -5,8 +5,8 @@
  * The deep-link plugin reports the last opened link for the life of the app,
  * so a page that reloads reads it again and must skip it. The link alone
  * cannot tell that apart from the same link opened again while no page was
- * listening (iOS ended it in the background): a widget's row and a QR code
- * each have one fixed link. The phone shell counts the links it has seen
+ * listening (iOS ended it in the background): a QR code or a
+ * Shortcut each have one fixed link. The phone shell counts the links it has seen
  * arrive (`deep_link_sequence`, `mobile/src-tauri/src/links.rs`), and a link
  * is remembered with that count, so the later one runs. Where the shell does
  * not count (the desktop, an older phone shell) the link alone tells.

@@ -12,9 +12,9 @@ const realPlatform = await import('@/hooks/use-platform')
 let os = 'ios'
 mock.module('@/hooks/use-platform', () => ({ ...realPlatform, getPlatform: () => ({ isTauri: true, os, isMacOverlay: false, isFullscreen: false }) }))
 
-const WIDGET_LINK = 'openagentd://session/s1'
+const SESSION_LINK = 'openagentd://session/s1'
 /** What the plugin reports as the link the app was last opened with. */
-let lastOpened: string[] = [WIDGET_LINK]
+let lastOpened: string[] = [SESSION_LINK]
 const getCurrent = mock(() => Promise.resolve(lastOpened))
 let openUrl: ((urls: string[]) => void) | null = null
 mock.module('@tauri-apps/plugin-deep-link', () => ({
@@ -54,7 +54,7 @@ async function loadPage() {
 beforeEach(() => {
   os = 'ios'
   linksOpened = 1
-  lastOpened = [WIDGET_LINK]
+  lastOpened = [SESSION_LINK]
   openUrl = null
   localStorage.clear()
   sessionStorage.clear()
@@ -76,7 +76,7 @@ describe('the link the app was last opened with, read again by a reloaded page',
     await loadPage()
     expect(navigate).toHaveBeenCalledTimes(1)
     cleanup()
-    // The same widget row, tapped again: the shell counted another link.
+    // The same link, opened again: the shell counted another link.
     linksOpened = 2
     await loadPage()
     expect(navigate).toHaveBeenCalledTimes(2)
@@ -91,8 +91,8 @@ describe('the link the app was last opened with, read again by a reloaded page',
     lastOpened = []
     await loadPage()
     linksOpened = 2
-    lastOpened = [WIDGET_LINK]
-    openUrl?.([WIDGET_LINK])
+    lastOpened = [SESSION_LINK]
+    openUrl?.([SESSION_LINK])
     await waitFor(() => expect(navigate).toHaveBeenCalledTimes(1))
     cleanup()
     await loadPage()

@@ -51,6 +51,5 @@ struct SwiftChecks {
         check(!ForegroundPush.showsBanner(remote: false, notice: nil), "the app's own notifications go to the plugin")
         print("swift checks: 14 passed")
         NotificationActionChecks.run(check)
-        WidgetChecks.run(check)
     }
 }

@@ -1,5 +1,6 @@
-"""mobile/scripts/patch-ios-widget.sh adds the home-screen widget extension to
-the generated Xcode project and the app names its App Group."""
+"""mobile/scripts/patch-ios-widget.sh adds the native iOS parts (the Swift
+bridges and the Notification Service Extension) to the generated Xcode
+project, and the app names its App Group."""
 
 from __future__ import annotations
 
@@ -91,22 +92,37 @@ def _regenerations(mobile: Path) -> int:
     return len(log.read_text().splitlines()) if log.exists() else 0
 
 
-def test_adds_the_widget_extension_embedded_in_the_app(tmp_path: Path):
+def test_adds_the_notification_service_embedded_in_the_app(tmp_path: Path):
     mobile = _project(tmp_path)
 
     _run(mobile)
     yml = _yml(mobile)
 
-    assert "  OpenAgentdWidgets:\n    type: app-extension\n" in yml
-    assert "      - target: OpenAgentdWidgets # openagentd-widgets\n" in yml
+    assert "  OpenAgentdNotifications:\n    type: app-extension\n" in yml
+    assert "      - target: OpenAgentdNotifications # openagentd-widgets\n" in yml
     assert "      - path: ../../../ios-widget/App # openagentd-widgets\n" in yml
-    assert "      - path: ../../../ios-widget/Extension\n" in yml
-    # The app, the widgets and the Notification Service (which updates the
-    # widgets from a push) all read the snapshot.
-    assert yml.count("      - path: ../../../ios-widget/Shared") == 3
-    assert "        NSExtensionPointIdentifier: com.apple.widgetkit-extension\n" in yml
+    # The app and the Notification Service compile the shared files.
+    assert yml.count("      - path: ../../../ios-widget/Shared") == 2
+    assert "WidgetKit" not in yml and "OpenAgentdWidgets" not in yml
     # The template's last line is not glued to the appended block.
-    assert "libapp.a\n  # >>> OpenAgentdWidgets" in yml
+    assert "libapp.a\n  # >>> OpenAgentdNotifications" in yml
+    assert _regenerations(mobile) == 1
+
+
+def test_drops_the_widget_extension_an_older_patch_added(tmp_path: Path):
+    mobile = _project(tmp_path)
+    yml_path = mobile / "src-tauri" / "gen" / "apple" / "project.yml"
+    yml_path.write_text(
+        TEMPLATE
+        + "\n  # >>> OpenAgentdWidgets (scripts/patch-ios-widget.sh)\n  OpenAgentdWidgets:\n    type: app-extension\n"
+        + "  # <<< OpenAgentdWidgets\n"
+    )
+    pbxproj = mobile / "src-tauri" / "gen" / "apple" / "openagentd-mobile.xcodeproj" / "project.pbxproj"
+    pbxproj.write_text("// OpenAgentdWidgets OpenAgentdNotifications\n")
+
+    _run(mobile)
+
+    assert "OpenAgentdWidgets" not in _yml(mobile)
     assert _regenerations(mobile) == 1
 
 
@@ -119,7 +135,6 @@ def test_app_and_extension_share_an_app_group_named_after_the_app(tmp_path: Path
     assert "          - group.$(PRODUCT_BUNDLE_IDENTIFIER) # openagentd-widgets\n" in yml
     assert "          - group.$(OA_APP_BUNDLE_ID)\n" in yml
     assert "        OA_APP_BUNDLE_ID: com.openagentd.mobile\n" in yml
-    assert "        PRODUCT_BUNDLE_IDENTIFIER: com.openagentd.mobile.widgets\n" in yml
     # The Notification Service Extension opens OpenAgentd Cloud letters.
     assert "        PRODUCT_BUNDLE_IDENTIFIER: com.openagentd.mobile.notifications\n" in yml
     assert "          NSExtensionPointIdentifier: com.apple.usernotifications.service\n" in yml
@@ -133,13 +148,12 @@ def test_running_again_changes_nothing_and_skips_xcodegen(tmp_path: Path):
     _run(mobile)
     # A real xcodegen run leaves the target in the project.
     pbxproj = mobile / "src-tauri" / "gen" / "apple" / "openagentd-mobile.xcodeproj" / "project.pbxproj"
-    pbxproj.write_text("// OpenAgentdWidgets OpenAgentdNotifications\n")
+    pbxproj.write_text("// OpenAgentdNotifications\n")
     first = _yml(mobile)
 
     _run(mobile)
 
     assert _yml(mobile) == first
-    assert first.count("OpenAgentdWidgets:") == 1
     assert first.count("OpenAgentdNotifications:") == 1
     assert _regenerations(mobile) == 1
 
@@ -148,13 +162,13 @@ def test_follows_the_dev_bundle_id_and_back(tmp_path: Path):
     mobile = _project(tmp_path)
 
     _run(mobile, IOS_APP_ID="com.dev.openagentd.mobile")
-    assert "        PRODUCT_BUNDLE_IDENTIFIER: com.dev.openagentd.mobile.widgets\n" in _yml(mobile)
+    assert "        PRODUCT_BUNDLE_IDENTIFIER: com.dev.openagentd.mobile.notifications\n" in _yml(mobile)
 
     _run(mobile)
     yml = _yml(mobile)
-    assert "        PRODUCT_BUNDLE_IDENTIFIER: com.openagentd.mobile.widgets\n" in yml
+    assert "        PRODUCT_BUNDLE_IDENTIFIER: com.openagentd.mobile.notifications\n" in yml
     assert "com.dev.openagentd.mobile" not in yml
-    assert yml.count("OpenAgentdWidgets:") == 1
+    assert yml.count("OpenAgentdNotifications:") == 1
 
 
 def test_skips_without_a_generated_project(tmp_path: Path):
@@ -182,7 +196,7 @@ def _recipe(target: str) -> list[str]:
     return recipe
 
 
-def test_every_ios_build_adds_the_widget_before_the_xcode_patch():
+def test_every_ios_build_adds_the_native_parts_before_the_xcode_patch():
     for target in ("ios-init", "ios-dev", "ios-dev-device", "ios-install-device", "ios-install-device-fast", "ios-build"):
         recipe = _recipe(target)
         widget = next(i for i, line in enumerate(recipe) if "patch-ios-widget.sh" in line)
@@ -194,9 +208,9 @@ def test_dev_device_builds_use_the_dev_bundle_id():
     assert "IOS_APP_ID=$(IOS_DEV_IDENTIFIER) ./scripts/patch-ios-widget.sh" in _recipe("ios-dev-device")
 
 
-def test_app_names_its_app_group_for_the_widget_storage():
+def test_app_names_its_app_group_for_the_notification_service():
     plist = INFO_IOS_PLIST.read_text()
-    assert "<key>OAWidgetAppGroup</key>\n  <string>group.$(PRODUCT_BUNDLE_IDENTIFIER)</string>" in plist
+    assert "<key>OAAppGroup</key>\n  <string>group.$(PRODUCT_BUNDLE_IDENTIFIER)</string>" in plist
 
 
 def test_app_says_why_it_uses_face_id():

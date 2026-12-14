@@ -208,13 +208,7 @@ export const phoneCloudMakeApprover = (deviceId: string) => call<PhoneCloudStatu
 export const phoneCloudRecover = (code: string) => call<PhoneCloudStatus>('cloud_recover', { code })
 /** The person read that the account was recovered. */
 export const phoneCloudRecoveredAck = () => call<PhoneCloudStatus>('cloud_recovered_ack')
-export const phoneCloudSignOut = async () => {
-  const status = await call<PhoneCloudStatus>('cloud_sign_out')
-  // The home-screen widgets must not keep the sessions of a computer the
-  // phone can no longer open.
-  await import('@/lib/widget-snapshot').then((widgets) => widgets.forgetWidgetServer({ account: true })).catch(() => {})
-  return status
-}
+export const phoneCloudSignOut = () => call<PhoneCloudStatus>('cloud_sign_out')
 /**
  * Renames a computer of the account without switching to it (desktop and
  * phone shells): the shell opens its link, sends `PUT /api/server/name`

@@ -214,7 +214,7 @@ describe('useOverlayState app events', () => {
     expect(args.toggleScheduler).not.toHaveBeenCalled()
   })
 
-  // The home-screen widget's deep link can arrive before the chat view mounts.
+  // A deep link can arrive before the chat view mounts.
   it('opens the scheduler a deep link asked for before it mounted, once', () => {
     useUIStore.getState().requestSchedulerOpen('task-7')
 

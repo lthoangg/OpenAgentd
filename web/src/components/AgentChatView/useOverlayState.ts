@@ -564,7 +564,7 @@ export function useOverlayState({
   }, [closeOtherMobileOverlays, schedulerInDock])
 
   // A surface asked for (``overlayRequest``: a ``/scheduler`` or
-  // ``/telemetry`` link, the home-screen widget, Usage from anywhere),
+  // ``/telemetry`` link, Usage from anywhere),
   // possibly before this view mounted. Taken once, so a remount does not
   // reopen it; ``serveOverlayRequestWhen`` says whether now, or after a
   // restored workspace has had time to arrive and give it the canvas.

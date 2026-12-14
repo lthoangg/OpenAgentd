@@ -115,7 +115,7 @@ def test_every_source_a_web_test_reads_outside_web_selects_the_web_gate():
                 read.add(prefix)
     outside = sorted(path for path in read if not path.startswith("web/"))
     assert "appv3/crates/agent/data/sse_events.json" in outside
-    assert "mobile/ios-widget/Extension/OpenAgentdWidgets.swift" in outside
+    assert "mobile/src-tauri/src/theme.rs" in outside
     assert [path for path in outside if "verify-web" not in mod.targets_for([path])] == []
 
 

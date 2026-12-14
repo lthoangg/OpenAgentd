@@ -121,8 +121,8 @@ Back at a time.
   count of uncommitted files while the canvas is closed).
 - **Back is by level, not by history**: ‹, a swipe from the left edge (it
   follows the finger and springs on with its speed) and Android Back all go
-  to the parent: a chat to Sessions, Sessions to Computers. A link, a
-  notification or a widget opens the chat with Sessions under it; Android
+  to the parent: a chat to Sessions, Sessions to Computers. A link or a
+  notification opens the chat with Sessions under it; Android
   Back on Computers sends the app to the background.
 - **The composer takes a vertical swipe**: up on the box raises the soft
   keyboard (focus is given on `touchend`, the gesture iOS needs), down puts

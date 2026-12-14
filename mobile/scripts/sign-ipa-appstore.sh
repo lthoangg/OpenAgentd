@@ -8,7 +8,6 @@
 # Environment:
 #   IOS_SIGNING_IDENTITY     keychain identity (default "Apple Distribution")
 #   IOS_PROFILE_APP_PATH     App Store profile for the app bundle id
-#   IOS_PROFILE_WIDGET_PATH  App Store profile for the widget extension
 #   IOS_PROFILE_NOTIFICATIONS_PATH  App Store profile for the Notification
 #                            Service Extension (<bundle id>.notifications,
 #                            with the same App Group)
@@ -18,7 +17,8 @@
 #
 # Release CI archives the app with code signing disabled (the build job has
 # no certificate), so this script is the only place the app is signed:
-# nested frameworks first, then the widget extension and the app, each with
+# nested frameworks first, then the Notification Service Extension and the
+# app, each with
 # the entitlements from its own provisioning profile (application
 # identifier, team, App Group, beta-reports-active) and the profile
 # embedded. The never-loaded Rust static library is dropped.
@@ -32,7 +32,6 @@ log() { echo "sign-ipa-appstore: $*"; }
 src_app=$1 out=$2
 identity=${IOS_SIGNING_IDENTITY:-Apple Distribution}
 app_profile=${IOS_PROFILE_APP_PATH:?IOS_PROFILE_APP_PATH is required}
-widget_profile=${IOS_PROFILE_WIDGET_PATH:?IOS_PROFILE_WIDGET_PATH is required}
 nse_profile=${IOS_PROFILE_NOTIFICATIONS_PATH:?IOS_PROFILE_NOTIFICATIONS_PATH is required}
 build_number=${IOS_BUILD_NUMBER:?IOS_BUILD_NUMBER is required}
 [ -d "$src_app" ] || die "no app at $src_app"
@@ -90,10 +89,9 @@ if [ -d "$app/PlugIns" ]; then
   while IFS= read -r -d '' x; do appexes+=("$x"); done \
     < <(find "$app/PlugIns" -maxdepth 1 -name '*.appex' -print0)
 fi
-[ ${#appexes[@]} -eq 2 ] || die "expected two app extensions (widgets, notifications), found ${#appexes[@]}"
+[ ${#appexes[@]} -eq 1 ] || die "expected one app extension (notifications), found ${#appexes[@]}"
 for x in "${appexes[@]}"; do
   case "$(basename "$x")" in
-    OpenAgentdWidgets.appex) sign_bundle "$x" "$widget_profile" ;;
     OpenAgentdNotifications.appex) sign_bundle "$x" "$nse_profile" ;;
     *) die "unexpected app extension $(basename "$x")" ;;
   esac

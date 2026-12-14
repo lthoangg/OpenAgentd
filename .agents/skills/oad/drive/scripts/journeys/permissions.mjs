@@ -94,14 +94,17 @@ export default {
       await expect(card.getByText(`Allow ${plugin} / send_email?`)).toBeVisible()
       // Why and the rule Always allow adds sit in one closed Details row.
       await expect(card.getByText("Why: your rule mcp: */*: ask")).toBeHidden()
-      await card.getByText("Details", { exact: true }).click()
-      await expect(card.getByText("Why: your rule mcp: */*: ask")).toBeVisible()
-      await expect(card.getByText("allow mcp: ")).toBeVisible()
       await expect(card.getByRole("button", { name: "Always allow" })).toBeVisible()
       // A phone's run line says who the turn waits on.
       if (phone) await expect(page.getByText("Waiting for you")).toBeVisible()
       await expect(transcript.getByText("Waiting for approval").first()).toBeVisible()
       expect((await api("GET", `/agent/${sessionId()}/approval`)).approval.tool).toBe("mcp")
+    })
+
+    await step("Details opens to the rule and what Always allow adds", async () => {
+      await card.getByText("Details", { exact: true }).click()
+      await expect(card.getByText("Why: your rule mcp: */*: ask")).toBeVisible()
+      await expect(card.getByText("allow mcp: ")).toBeVisible()
     })
 
     await step("Allow once runs it", async () => {

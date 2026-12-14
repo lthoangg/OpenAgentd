@@ -31,8 +31,15 @@ export default async function composerOverlays({ page, expect, step, newSessionI
     await expect(row.locator(".oa-shimmer").first()).toBeVisible()
     await expect(row.getByText("running…")).toHaveCount(0)
     await closeUp("running-tool", row)
+    // A phone's run line slides open above the composer, and slides shut with the run.
+    const runLine = page.getByText(/^Running · /)
+    if (phone) {
+      await expect(runLine).toBeVisible()
+      await closeUp("run-line", runLine, 24)
+    }
     await expect(page.getByLabel("Transcript").getByText("Stub (chat): the tool finished.")).toBeVisible({ timeout: 15_000 })
     await expect(row.locator(".oa-shimmer")).toHaveCount(0)
+    if (phone) await expect(runLine).toHaveCount(0)
   })
 
   await step("the waiting line opens its list", async () => {

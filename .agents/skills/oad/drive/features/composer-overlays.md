@@ -8,7 +8,8 @@ keeps a close-up of each beside the full-page shot, for the eye.
 ## Sub-features
 
 - A running tool row has no "running…" word: a light sweeps over its name
-  and target, and the timer counts.
+  and target, and the timer counts. On a phone the run line above the
+  composer ("Running · step n · 0:04") slides open with it and shut after it.
 - The waiting list is a menu: a running command wears the live mark, Stop is
   quiet.
 - A popover's own padding (the "+" menu's 4px) wins over the default 14px.

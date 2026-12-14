@@ -7,14 +7,17 @@ import { act, cleanup, render, screen } from '@testing-library/react'
 
 mock.module('@/hooks/use-is-phone', () => ({ useIsPhone: () => true }))
 
-import { RunBar, runBarLabel } from '@/components/composer/RunBar'
+import { PhoneStatusLine, RunBar, runBarLabel } from '@/components/composer/RunBar'
 import { useAgentStore } from '@/stores/useAgentStore'
 import { useDisplayPrefsStore } from '@/stores/useDisplayPrefsStore'
 import { runOf } from '@/stores/useAgentStore/run-state'
+import { questionCardOf } from '@/stores/useAgentStore/question-state'
+import { useApprovalStore } from '@/stores/useApprovalStore'
 
 afterEach(() => {
   cleanup()
-  useAgentStore.setState({ leadName: null, agentStreams: {}, sessionRun: runOf(false), pinnedPrompt: null })
+  useAgentStore.setState({ leadName: null, agentStreams: {}, sessionRun: runOf(false), pinnedPrompt: null, sessionId: null, questionCard: questionCardOf(null) })
+  useApprovalStore.setState({ open: {} })
   useDisplayPrefsStore.setState({ transcriptStyle: 'detailed' })
 })
 
@@ -59,7 +62,57 @@ describe('RunBar', () => {
     useAgentStore.setState({ leadName: 'lead', sessionRun: startedAgo(65_000), agentStreams: { lead: stream('working', 1) as never } })
     const { container } = render(<RunBar />)
     act(() => { useAgentStore.setState({ sessionRun: runOf(false), agentStreams: { lead: stream('idle', 1) as never } }) })
-    expect(container.textContent).toBe('')
+    // It closes with a slide and leaves the page once that has run.
+    expect(container.querySelector('[data-slot="collapsible"]')?.getAttribute('data-state')).toBe('closed')
+  })
+
+  it('is not on the page at all before the first run', () => {
+    const { container } = render(<RunBar />)
+    expect(container.innerHTML).toBe('')
+  })
+
+  it('opens with a slide, not at once, when a run starts', () => {
+    useAgentStore.setState({ leadName: 'lead', sessionRun: runOf(false), agentStreams: { lead: stream('idle', 0) as never } })
+    const { container } = render(<RunBar />)
+    act(() => { useAgentStore.setState({ sessionRun: startedAgo(1_000), agentStreams: { lead: stream('working', 0) as never } }) })
+    expect(container.querySelector('[data-slot="collapsible"]')?.getAttribute('data-state')).toBe('open')
+  })
+
+  describe('while something waits for the person', () => {
+    const approval = {
+      approvalId: 'a-1', sessionId: 's-1', toolCallId: 't-1', inScript: false, agent: 'lead', tool: 'shell',
+      subject: 'ls', arguments: null, reasons: [], alwaysRule: null, waiting: 0,
+    }
+    const question = { id: 'q-1', sessionId: 's-1', toolCallId: 't-2', questions: [], createdAt: new Date() }
+
+    it('reads Waiting for you while an approval is open, though the turn is held', () => {
+      useAgentStore.setState({ sessionId: 's-1', leadName: 'lead', sessionRun: startedAgo(5_000), agentStreams: { lead: stream('working', 2) as never } })
+      useApprovalStore.setState({ open: { 's-1': approval } })
+      render(<RunBar />)
+      expect(screen.getByText('Waiting for you')).toBeTruthy()
+      expect(screen.queryByText(/Running/)).toBeNull()
+    })
+
+    it('reads Waiting for you while a question is open, though the run is not working', () => {
+      useAgentStore.setState({ sessionId: 's-1', leadName: 'lead', sessionRun: runOf(false), agentStreams: { lead: stream('waiting_input', 2) as never }, questionCard: questionCardOf(question as never) })
+      render(<RunBar />)
+      expect(screen.getByText('Waiting for you')).toBeTruthy()
+    })
+
+    it('goes back to Running when the approval is answered', () => {
+      useAgentStore.setState({ sessionId: 's-1', leadName: 'lead', sessionRun: startedAgo(5_000), agentStreams: { lead: stream('working', 2) as never } })
+      useApprovalStore.setState({ open: { 's-1': approval } })
+      render(<RunBar />)
+      act(() => { useApprovalStore.setState({ open: {} }) })
+      expect(screen.getByText(/^Running · step 2 · /)).toBeTruthy()
+    })
+
+    it('ignores an approval that waits in another session', () => {
+      useAgentStore.setState({ sessionId: 's-2', leadName: 'lead', sessionRun: startedAgo(5_000), agentStreams: { lead: stream('working', 2) as never } })
+      useApprovalStore.setState({ open: { 's-1': approval } })
+      render(<RunBar />)
+      expect(screen.getByText(/^Running · step 2 · /)).toBeTruthy()
+    })
   })
 
   describe('counts every tool call of the running turn, wherever its blocks sit', () => {
@@ -132,5 +185,13 @@ describe('RunBar', () => {
       renderWith([user('u1'), tool('a')], [], Date.now() - 65_000)
       expect(screen.getByText(/^Running · step 1 · 1:0\d$/)).toBeTruthy()
     })
+  })
+})
+
+describe('PhoneStatusLine', () => {
+  it('takes no room while nothing is in it', () => {
+    const { container } = render(<PhoneStatusLine>{null}</PhoneStatusLine>)
+    const line = container.querySelector('[data-phone-status-line]') as HTMLElement
+    expect(line.className).toContain('empty:hidden')
   })
 })

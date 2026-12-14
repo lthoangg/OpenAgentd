@@ -182,7 +182,9 @@ in `.agents/plans/phone-ux-sweep-one-design-system-end-to-end-a0dfe956/mockups/`
   frame, 48pt options; the transcript card says "Answer below"), the plan
   awaiting approval ("View" opens it full screen with Approve pinned), one
   28pt status line (the run on the left, "Running · step 7 · 3:12" while the
-  agent works; a 24pt **btw** pill with the count on the right, which opens
+  agent works, "Waiting for you" while an approval or a question is open; it
+  slides open and closed, instantly under reduced motion, so the transcript
+  never jumps a line; a 24pt **btw** pill with the count on the right, which opens
   side questions in a sheet and stays, pressed, while the sheet is open so
   nothing behind it moves). All of it is in the flow, never floating over
   the transcript, and a reader at the end stays at the end as it grows, with

@@ -2,9 +2,10 @@
 
 Journey: [`compaction-scroll`](../scripts/journeys/compaction-scroll.mjs)
 
-A reader scrolled back into earlier messages stays there when the session
-summarizes its earlier messages: when the summary starts mid-turn, and when
-the turn ends after it. Jump to latest then shows the summary and the reply.
+A reader scrolled back into earlier messages stays there when the chat
+reloads under them: a summary of earlier messages starting mid-turn, the
+turn ending after it, and Stop. Jump to latest then shows the summary and
+the reply.
 
 ## How a user gets there
 
@@ -24,6 +25,9 @@ the turn ends after it. Jump to latest then shows the summary and the reply.
   `drive:slow-summary 3` holds the summary).
 - After the turn ends, the same prompt is first on screen and Jump to latest
   still shows.
+- Stop while a command runs, read back again: the full reload Stop makes
+  lands and the same prompt is still first on screen. The summary threshold
+  is put back first, or the turn would summarize before its command.
 
 ## Gotchas
 
@@ -31,6 +35,10 @@ the turn ends after it. Jump to latest then shows the summary and the reply.
   It used to drop the earlier pages the reader was in, which put the view on
   the end; the reload now keeps the blocks older than the new page
   (`olderThanPage` in `web/src/stores/useAgentStore/load-session.ts`).
+- Coming back to the app and the network returning reload the chat only
+  where the system suspends sockets in the background (the phone shells);
+  a browser keeps its stream open, so the journey cannot drive them. The
+  store test covers the reload whatever starts it.
 - With history that fits in one page the reader stayed even before that
   fix, so the journey needs the long seeded chat.
 - The phone swipes are fast and long (about 18 s to turn 99); at the speed

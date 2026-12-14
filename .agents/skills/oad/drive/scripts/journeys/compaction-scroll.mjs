@@ -1,5 +1,6 @@
-// Read back while a turn runs: a summary of earlier messages starting mid-turn,
-// and the turn ending after it, leave the reader where they were.
+// Read back in a long chat: a summary of earlier messages starting mid-turn,
+// the turn ending after it, and Stop each reload the chat, and leave the
+// reader where they were.
 // Feature notes: ../../features/compaction-scroll.md
 import { execFileSync } from "node:child_process"
 import { fileURLToPath } from "node:url"
@@ -87,10 +88,36 @@ export default async function compactionScroll({ page, expect, step, run, sandbo
       await expect(jumpToLatest).toBeVisible()
     })
 
+    /** The next reload of the newest history page (not an earlier page, not the rows since a sync). */
+    const nextReload = () => page.waitForResponse((r) => {
+      const url = new URL(r.url())
+      return url.pathname.endsWith(`/agent/${id}/history`) && url.search === ""
+    }, { timeout: 15_000 })
+    /** `reload` runs and the same prompt is still first on screen. */
+    async function staysThrough(reload) {
+      const reloaded = nextReload()
+      await reload()
+      await reloaded
+      await page.waitForTimeout(800)
+      expect(await topTurn()).toBe(reading)
+      await expect(jumpToLatest).toBeVisible()
+    }
+
     await step("Jump to latest shows the summary and the reply", async () => {
       await jumpToLatest.click()
       await expect(page.getByRole("region", { name: "Earlier messages summarized" })).toBeVisible()
       await expect(transcript.getByText(/^Stub reply \(chat\): /).last()).toBeVisible()
+    })
+
+    await step("Stop reloads the chat, and the reader stays", async () => {
+      // This turn runs its command, not a summary first.
+      await api("PUT", "/settings/summarization", before)
+      await send(`Stop me ${run}\ndrive:shell sleep 60`)
+      await expect(page.getByRole("button", { name: "Stop generation" })).toBeVisible()
+      await scrollUpUntil(async () => (await topTurn()) < 100)
+      reading = await topTurn()
+      await staysThrough(() => page.getByRole("button", { name: "Stop generation" }).click())
+      await expect.poll(async () => (await history(id)).running, { timeout: 20_000 }).toBeFalsy()
     })
   } finally {
     await api("PUT", "/settings/summarization", before)

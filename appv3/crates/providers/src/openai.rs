@@ -215,6 +215,9 @@ fn oai_parts(parts: &[ContentBlock]) -> Vec<Value> {
                 }
                 json!({"type": "image_url", "image_url": img})
             }
+            ContentBlock::ImageData { data, media_type } if media_type == "application/pdf" => {
+                json!({"type": "file", "file": {"filename": "document.pdf", "file_data": format!("data:{media_type};base64,{data}")}})
+            }
             ContentBlock::ImageData { data, media_type } => {
                 json!({"type": "image_url", "image_url": {"url": format!("data:{media_type};base64,{data}"), "detail": "auto"}})
             }

@@ -64,7 +64,9 @@ fn image_blocks(parts: &[ContentBlock]) -> Vec<Value> {
                 blocks.push(json!({"type": "image", "source": src}));
             }
             ContentBlock::ImageData { data, media_type } => {
-                blocks.push(json!({"type": "image", "source": {"type": "base64", "media_type": media_type, "data": data}}));
+                // A PDF is a `document`: the API refuses an `image` block with a PDF media type.
+                let kind = if media_type == "application/pdf" { "document" } else { "image" };
+                blocks.push(json!({"type": kind, "source": {"type": "base64", "media_type": media_type, "data": data}}));
             }
         }
     }
@@ -787,6 +789,17 @@ mod tests {
         assert_eq!(results.len(), 2);
         assert_eq!(results[1]["is_error"], true);
         assert_eq!(results[1]["cache_control"]["type"], "ephemeral");
+    }
+
+    /// A PDF the `read` tool returned goes out as a `document` block; an
+    /// `image` block with a PDF media type is refused by the API.
+    #[test]
+    fn a_pdf_in_a_tool_result_is_a_document_block() {
+        let pdf = ContentBlock::ImageData { data: "JVBERi0=".into(), media_type: "application/pdf".into() };
+        let png = ContentBlock::ImageData { data: "iVBORw0=".into(), media_type: "image/png".into() };
+        let blocks = image_blocks(&[pdf, png]);
+        assert_eq!(blocks[0], json!({"type": "document", "source": {"type": "base64", "media_type": "application/pdf", "data": "JVBERi0="}}));
+        assert_eq!(blocks[1]["type"], "image");
     }
 
     #[test]

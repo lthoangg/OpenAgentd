@@ -27,6 +27,9 @@ pub(super) fn resp_parts(parts: &[ContentBlock]) -> Vec<Value> {
             ContentBlock::ImageUrl { url, detail, .. } => {
                 json!({"type": "input_image", "image_url": url, "detail": detail.clone().unwrap_or_else(|| "auto".into())})
             }
+            ContentBlock::ImageData { data, media_type } if media_type == "application/pdf" => {
+                json!({"type": "input_file", "filename": "document.pdf", "file_data": format!("data:{media_type};base64,{data}")})
+            }
             ContentBlock::ImageData { data, media_type } => {
                 json!({"type": "input_image", "image_url": format!("data:{media_type};base64,{data}"), "detail": "auto"})
             }

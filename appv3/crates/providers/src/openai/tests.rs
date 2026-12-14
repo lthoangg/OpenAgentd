@@ -361,3 +361,12 @@ fn off_on_an_unlisted_openai_model_sends_the_lowest_effort() {
     codex.flavor = Flavor::Codex(Arc::new(CodexTurn::default()));
     assert_eq!(codex.build_request(&msgs, None, false, &off_kw())["reasoning"], json!({"effort": "low"}));
 }
+
+/// A PDF from `read` goes out as a file part; an image part with a PDF data
+/// URL is refused.
+#[test]
+fn a_pdf_part_is_sent_as_a_file() {
+    let parts = [ContentBlock::ImageData { data: "JVBERi0=".into(), media_type: "application/pdf".into() }];
+    assert_eq!(oai_parts(&parts)[0], json!({"type": "file", "file": {"filename": "document.pdf", "file_data": "data:application/pdf;base64,JVBERi0="}}));
+    assert_eq!(responses::resp_parts(&parts)[0], json!({"type": "input_file", "filename": "document.pdf", "file_data": "data:application/pdf;base64,JVBERi0="}));
+}

@@ -403,6 +403,7 @@ pub fn content_block_dump(b: &ContentBlock) -> Value {
         ContentBlock::ImageData { data, media_type } => {
             json!({"type": "image_data", "data": data, "media_type": media_type})
         }
+        ContentBlock::MediaFile { path, media_type } => json!({"type": "media_file", "path": path, "media_type": media_type}),
     }
 }
 

@@ -75,6 +75,11 @@ impl WireHash {
                     self.bytes(&image_digest(data));
                     self.bytes(media_type.as_bytes());
                 }
+                ContentBlock::MediaFile { path, media_type } => {
+                    self.0.update(b"m");
+                    self.bytes(path.as_bytes());
+                    self.bytes(media_type.as_bytes());
+                }
             }
         }
     }

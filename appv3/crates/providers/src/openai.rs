@@ -218,9 +218,16 @@ fn oai_parts(parts: &[ContentBlock]) -> Vec<Value> {
             ContentBlock::ImageData { data, media_type } if media_type == "application/pdf" => {
                 json!({"type": "file", "file": {"filename": "document.pdf", "file_data": format!("data:{media_type};base64,{data}")}})
             }
+            // Audio `media::to_user_turns` loaded for an audio model; Chat Completions takes WAV and MP3.
+            ContentBlock::ImageData { data, media_type } if media_type.starts_with("audio/") => match media_type.as_str() {
+                "audio/wav" => json!({"type": "input_audio", "input_audio": {"data": data, "format": "wav"}}),
+                "audio/mpeg" => json!({"type": "input_audio", "input_audio": {"data": data, "format": "mp3"}}),
+                _ => json!({"type": "text", "text": format!("[Audio ({media_type}) left out: this endpoint takes WAV or MP3.]")}),
+            },
             ContentBlock::ImageData { data, media_type } => {
                 json!({"type": "image_url", "image_url": {"url": format!("data:{media_type};base64,{data}"), "detail": "auto"}})
             }
+            ContentBlock::MediaFile { path, media_type } => json!({"type": "text", "text": crate::media::unavailable_note(path, media_type)}),
         })
         .collect()
 }
@@ -613,6 +620,16 @@ pub struct OpenAiProvider {
 }
 
 impl OpenAiProvider {
+    /// Audio from `read`, loaded and moved into user messages (the only place
+    /// OpenAI takes it); `None` when the request holds no media file.
+    fn lift_media(&self, messages: &[ChatMessage]) -> Option<Vec<ChatMessage>> {
+        if !crate::media::has_media(messages) {
+            return None;
+        }
+        let model = self.cost_model_id();
+        Some(crate::media::lift_to_user_turns(messages, model.as_deref(), crate::media::input_flags(model.as_deref())))
+    }
+
     /// `responses_allowed=false` → `ChatCompletionsOnlyProvider`.
     pub fn new(api_key: &str, model: &str, base_url: &str, model_kwargs: Kwargs, dialect: CompletionsDialect, responses_allowed: bool) -> ProviderResult<Self> {
         if api_key.is_empty() {
@@ -669,6 +686,8 @@ impl LlmProvider for OpenAiProvider {
     }
     async fn chat(&self, messages: &[ChatMessage], tools: Option<&[ToolSpec]>, kwargs: &Kwargs) -> ProviderResult<AssistantMessage> {
         let merged = self.merged_kwargs(kwargs);
+        let lifted = self.lift_media(messages);
+        let messages = lifted.as_deref().unwrap_or(messages);
         // v2 handlers price with `provider_cost_model_id(handler)` — the
         // handler carries only the bare model id.
         let cm = Some(self.model.clone());
@@ -680,6 +699,8 @@ impl LlmProvider for OpenAiProvider {
     }
     async fn stream(&self, messages: &[ChatMessage], tools: Option<&[ToolSpec]>, kwargs: &Kwargs) -> ProviderResult<ChunkStream> {
         let merged = self.merged_kwargs(kwargs);
+        let lifted = self.lift_media(messages);
+        let messages = lifted.as_deref().unwrap_or(messages);
         if self.use_responses {
             self.responses.stream(&self.client, messages, tools, &merged).await
         } else {

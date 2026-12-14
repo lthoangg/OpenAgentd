@@ -215,7 +215,7 @@ fn result_size(text: &str, images: usize) -> String {
 fn is_media(block: &ContentBlock) -> bool {
     match block {
         ContentBlock::Text { .. } => false,
-        ContentBlock::ImageData { .. } | ContentBlock::ImageUrl { .. } => true,
+        ContentBlock::ImageData { .. } | ContentBlock::ImageUrl { .. } | ContentBlock::MediaFile { .. } => true,
     }
 }
 

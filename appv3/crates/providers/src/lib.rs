@@ -15,6 +15,7 @@ pub mod grok;
 pub mod http;
 pub mod images;
 pub mod js_plugin;
+pub mod media;
 pub mod mock;
 pub mod oauth;
 pub mod openai;

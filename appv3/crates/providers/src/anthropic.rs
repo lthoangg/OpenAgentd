@@ -68,6 +68,9 @@ fn image_blocks(parts: &[ContentBlock]) -> Vec<Value> {
                 let kind = if media_type == "application/pdf" { "document" } else { "image" };
                 blocks.push(json!({"type": kind, "source": {"type": "base64", "media_type": media_type, "data": data}}));
             }
+            ContentBlock::MediaFile { path, media_type } => {
+                blocks.push(json!({"type": "text", "text": crate::media::unavailable_note(path, media_type)}));
+            }
         }
     }
     blocks

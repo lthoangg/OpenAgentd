@@ -33,6 +33,8 @@ pub fn classify_file(p: &Path) -> &'static str {
         "image"
     } else if DOC_EXT.contains(&e.as_str()) {
         "document"
+    } else if appv3_providers::media::media_type_for_ext(e.trim_start_matches('.')).is_some() {
+        "media"
     } else {
         "text"
     }
@@ -277,6 +279,26 @@ pub fn handle_document(resolved: &Path, rel: &str) -> Result<ToolOutput, ToolErr
     })
 }
 
+/// Audio and video: a reference the provider loads when it builds the
+/// request (`appv3_providers::media`), or one line when `model` cannot take
+/// the file, so the agent moves on (transcribe it, or ask the user).
+/// `flags` are the registry's `(audio, video)` input flags for `model`.
+pub fn handle_media(resolved: &Path, rel: &str, model: Option<&str>, flags: (bool, bool)) -> Result<ToolOutput, ToolError> {
+    let media_type = appv3_providers::media::media_type_for_ext(ext_of(resolved).trim_start_matches('.')).unwrap_or("application/octet-stream");
+    let size = std::fs::metadata(resolved)?.len();
+    if let Some(line) = appv3_providers::media::refusal(model, flags, rel, media_type, size) {
+        return Ok(ToolOutput::Text(line));
+    }
+    let noun = if media_type.starts_with("audio/") { "Audio" } else { "Video" };
+    Ok(ToolOutput::Parts {
+        parts: vec![
+            ContentBlock::text(format!("[{noun}: {rel}] ({media_type}, {} bytes)", thousands(size as usize))),
+            ContentBlock::MediaFile { path: resolved.to_string_lossy().into_owned(), media_type: media_type.into() },
+        ],
+        mcp_app: None,
+    })
+}
+
 pub struct ReadTool;
 
 #[async_trait]
@@ -307,6 +329,8 @@ impl Tool for ReadTool {
         };
         a.finish()?;
 
+        // The model this run talks to decides whether audio and video go out.
+        let model = ctx.metadata.lock().unwrap().get("effective_model").and_then(Value::as_str).map(String::from);
         let paths = ctx.paths.clone();
         tokio::task::spawn_blocking(move || -> ToolResult {
             let resolved = paths.resolve_input(&path)?;
@@ -323,6 +347,7 @@ impl Tool for ReadTool {
             match classify_file(&resolved) {
                 "image" => handle_image(&resolved, &rel),
                 "document" => handle_document(&resolved, &rel),
+                "media" => handle_media(&resolved, &rel, model.as_deref(), appv3_providers::media::input_flags(model.as_deref())),
                 _ => Ok(ToolOutput::Text(read_text(&resolved, &rel, offset, limit)?)),
             }
         })
@@ -425,6 +450,23 @@ mod tests {
 
     /// SVG is XML: sent as `image/svg+xml` it made every provider reject the
     /// request (and every later turn of the session).
+    #[test]
+    fn audio_and_video_go_out_only_to_models_that_take_them() {
+        let dir = tempfile::tempdir().unwrap();
+        let clip = dir.path().join("talk.mp3");
+        std::fs::write(&clip, b"ID3").unwrap();
+        assert_eq!(classify_file(&clip), "media");
+        let ToolOutput::Parts { parts, .. } = handle_media(&clip, "talk.mp3", Some("googlegenai:gemini-4-carbon"), (true, true)).unwrap() else { panic!("parts") };
+        assert_eq!(parts[0], ContentBlock::text("[Audio: talk.mp3] (audio/mpeg, 3 bytes)"));
+        assert_eq!(parts[1], ContentBlock::MediaFile { path: clip.to_string_lossy().into_owned(), media_type: "audio/mpeg".into() });
+        let ToolOutput::Text(line) = handle_media(&clip, "talk.mp3", Some("anthropic:claude-x"), (false, false)).unwrap() else { panic!("text") };
+        assert_eq!(line, "[Audio: talk.mp3] anthropic:claude-x can't hear audio files. Transcribe or describe it with another tool, or ask the user what it contains.");
+        let film = dir.path().join("demo.MOV");
+        std::fs::write(&film, b"x").unwrap();
+        let ToolOutput::Text(line) = handle_media(&film, "demo.MOV", None, (false, false)).unwrap() else { panic!("text") };
+        assert!(line.starts_with("[Video: demo.MOV] This model can't watch video files."), "{line}");
+    }
+
     #[test]
     fn svg_reads_as_text() {
         let d = tempfile::tempdir().unwrap();

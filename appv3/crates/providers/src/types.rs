@@ -26,6 +26,10 @@ pub enum ContentBlock {
     /// Base64 bytes, shared: the agent copies its history into every request,
     /// and an image is usually the largest thing in it.
     ImageData { data: Arc<str>, media_type: String },
+    /// Audio or video on disk, loaded when a provider builds a request
+    /// (`media.rs`): too large to keep in the history as base64.
+    #[serde(rename = "media_file")]
+    MediaFile { path: String, media_type: String },
 }
 
 impl ContentBlock {

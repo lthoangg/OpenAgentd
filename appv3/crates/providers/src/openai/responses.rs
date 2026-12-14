@@ -30,9 +30,13 @@ pub(super) fn resp_parts(parts: &[ContentBlock]) -> Vec<Value> {
             ContentBlock::ImageData { data, media_type } if media_type == "application/pdf" => {
                 json!({"type": "input_file", "filename": "document.pdf", "file_data": format!("data:{media_type};base64,{data}")})
             }
+            ContentBlock::ImageData { data, media_type } if media_type.starts_with("audio/") => {
+                json!({"type": "input_audio", "audio_url": format!("data:{media_type};base64,{data}")})
+            }
             ContentBlock::ImageData { data, media_type } => {
                 json!({"type": "input_image", "image_url": format!("data:{media_type};base64,{data}"), "detail": "auto"})
             }
+            ContentBlock::MediaFile { path, media_type } => json!({"type": "input_text", "text": crate::media::unavailable_note(path, media_type)}),
         })
         .collect()
 }

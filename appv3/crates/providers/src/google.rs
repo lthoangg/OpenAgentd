@@ -54,6 +54,8 @@ fn media_parts(parts: &[ContentBlock]) -> Vec<Value> {
         match p {
             ContentBlock::Text { text } => out.push(text_part(text)),
             ContentBlock::ImageData { data, media_type } => out.push(json!({"inlineData": {"mimeType": media_type, "data": data}})),
+            // Loaded by `media_for_gemini` before the request is built; one left here could not be.
+            ContentBlock::MediaFile { path, media_type } => out.push(text_part(&crate::media::unavailable_note(path, media_type))),
             ContentBlock::ImageUrl { url, media_type, .. } => {
                 if let Some(rest) = url.strip_prefix("data:") {
                     let (header, b64) = rest.split_once(',').unwrap_or((rest, ""));

@@ -22,7 +22,7 @@
     "type": "function",
     "function": {
       "name": "read",
-      "description": "Read a file, or list a directory's immediate children (use shell, such as `rg --files`, for recursive listings). Text comes back verbatim (including HTML), PNG/JPG/GIF/WebP images as vision input, and PDF/DOCX as extracted text. Content is byte-exact, so a line can be copied straight into a patch hunk. Output stops at 50,000 characters; use offset and limit for more. Call this in parallel when you already know several files you need whole; to take a few lines from many files, read them in a script.",
+      "description": "Read a file, or list a directory's immediate children (use shell, such as `rg --files`, for recursive listings). Text comes back verbatim (including HTML), images as vision input, PDF/DOCX as text, and audio/video as media. Content is byte-exact, so a line can be copied straight into a patch hunk. Output stops at 50,000 characters; use offset and limit for more. Call this in parallel when you already know several files you need whole; to take a few lines from many files, read them in a script.",
       "parameters": {
         "type": "object",
         "properties": {

@@ -380,6 +380,22 @@ async fn a_parked_session_with_no_turn_gets_one_that_replays_its_question() {
     assert_eq!(replay_names(s, "p"), vec!["question_asked"]);
 }
 
+/// A parked turn exists only to carry its question. Once that question is
+/// dismissed with no new turn, nothing is left to stream: the turn ends, a
+/// client attaching reads the history instead, and the sweep drops it even
+/// while a client is still attached (it was renewed as a live stream forever).
+#[tokio::test]
+async fn a_parked_turn_ends_when_its_question_is_resolved() {
+    let s = leak();
+    let qid = "01a163e0795772a9a1756a6f30bd379e";
+    s.ensure_parked_turn("pd", &pending_row(qid, json!({"questions": [{"question": "Which?"}]})));
+    let _watching = s.attach("pd").unwrap();
+    s.push_event("pd", &events::question_dismissed(&appv3_db::codec::api_uuid(qid), "pd", "dismissed"), true);
+    assert!(s.attach("pd").is_none(), "no live stream is left to attach to");
+    s.sweep(Instant::now() + MAX_TURN_LIFETIME + Duration::from_secs(1));
+    assert!(!s.has_turn("pd"), "the sweep drops it like any finished turn");
+}
+
 /// The turn made for a parked session only carries the question card to a
 /// client; no turn runs. Counting it as running showed "Working" and
 /// greyed Approve on a plan in review, but only once the finished turn's

@@ -125,9 +125,6 @@ struct TurnState {
     /// reason: a session opened while a call waits for approval has no
     /// other way to show the card.
     open_approval: Option<(String, Arc<WireEvent>)>,
-    /// Made by [`StreamStore::ensure_parked_turn`] for a session whose turn
-    /// ended on a question: it carries the card to a client and runs nothing.
-    parked: bool,
     subscribers: Vec<Sub>,
     /// Deltas waiting to be joined, in the order their streams were opened.
     pending: Vec<PendingDelta>,
@@ -151,8 +148,15 @@ fn remove<T>(v: &mut Vec<(String, T)>, key: &str) -> Option<T> {
 
 impl TurnState {
     fn fresh(now: Instant) -> Self {
+        Self::with_life(StreamEvent::Begin(now))
+    }
+    /// A parked entry: it carries a question card and runs nothing.
+    fn parked(now: Instant) -> Self {
+        Self::with_life(StreamEvent::Park(now))
+    }
+    fn with_life(first: StreamEvent) -> Self {
         let mut life = Lifecycle::absent();
-        life.apply(StreamEvent::Begin(now));
+        life.apply(first);
         Self {
             life,
             content: Vec::new(),
@@ -166,16 +170,15 @@ impl TurnState {
             queued_turns: Vec::new(),
             open_question: None,
             open_approval: None,
-            parked: false,
             subscribers: Vec::new(),
             pending: Vec::new(),
             last_sent: Vec::new(),
             delta_stats: DeltaStats::default(),
         }
     }
-    /// A turn is running: streaming, and not only parked on its question.
+    /// A turn is running (a parked entry only carries its question).
     fn running(&self) -> bool {
-        self.life.is_streaming() && !self.parked
+        self.life.is_streaming()
     }
     fn reset_for_next_turn(&mut self, now: Instant) {
         self.life.apply(StreamEvent::Begin(now));
@@ -190,7 +193,6 @@ impl TurnState {
         self.queued_turns.clear();
         self.open_question = None;
         self.open_approval = None;
-        self.parked = false;
         self.last_sent.clear();
         self.delta_stats = DeltaStats::default();
     }
@@ -356,6 +358,7 @@ impl StreamStore {
         let data = &env.data;
         let agent = env.agent();
         let get_str = |k: &str| data.get(k).and_then(|v| v.as_str());
+        let mut resolved_parked = false;
         match env.event.as_str() {
             "message" => {
                 if let Some(t) = get_str("text").filter(|t| !t.is_empty()) {
@@ -397,6 +400,12 @@ impl StreamStore {
                 let resolved = get_str("question_id");
                 if state.open_question.as_ref().is_some_and(|(qid, _)| resolved.is_none_or(|r| r == qid)) {
                     state.open_question = None;
+                    // A parked entry held only this card: it ends, and its
+                    // clients read the history (after this event, below).
+                    if state.life.is_parked() {
+                        state.life.apply(StreamEvent::Resolve(now));
+                        resolved_parked = true;
+                    }
                 }
             }
             "approval_requested" => {
@@ -479,6 +488,11 @@ impl StreamStore {
         }
         state.flush_pending(session_id);
         state.broadcast(session_id, env.to_wire());
+        if resolved_parked {
+            for q in &state.subscribers {
+                q.terminate();
+            }
+        }
     }
 
     /// Timer side of delta joining: send what has waited a full window.
@@ -505,9 +519,8 @@ impl StreamStore {
         if turns.contains_key(session_id) {
             return;
         }
-        let mut state = TurnState::fresh(Instant::now());
+        let mut state = TurnState::parked(Instant::now());
         state.open_question = Some((qid, env.to_wire()));
-        state.parked = true;
         turns.insert(session_id.to_string(), state);
     }
 
@@ -586,7 +599,7 @@ impl StreamStore {
                 continue;
             }
             st.flush_pending(sid);
-            if st.life.is_streaming() && !st.subscribers.is_empty() {
+            if st.life.is_live() && !st.subscribers.is_empty() {
                 st.clear_replay_payload();
                 st.life.apply(StreamEvent::Renew(now));
             } else {
@@ -615,7 +628,7 @@ impl StreamStore {
     pub fn attach(&'static self, session_id: &str) -> Option<Subscription> {
         let mut turns = self.turns.lock().unwrap();
         let state = turns.get_mut(session_id)?;
-        if !state.life.is_streaming() {
+        if !state.life.is_live() {
             return None;
         }
         // Held text goes to the subscribers already here; the new one gets

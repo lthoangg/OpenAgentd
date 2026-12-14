@@ -154,6 +154,7 @@ async function loadSessionImpl(
       draft.parentSessionId = history.lead.parent_session_id ?? null
       draft.sessionTitle = history.lead.title ?? null
       draft.sessionSentFrom = history.lead.sent_from ?? null
+      draft.sessionAgentProfile = history.lead.agent_profile ?? null
       if (!settingsMovedSince(draft.runSettingsState, settingsSeq)) {
         draft.sessionModel = history.lead.model ?? null
         draft.sessionThinkingLevel = history.lead.thinking_level ?? null

@@ -37,6 +37,8 @@ function resetSessionState(
     credentialId?: string | null
     fastMode?: boolean
     workspace?: string | null
+    /** Kept across the hand-off of a draft into its session. */
+    agentProfile?: string | null
   },
 ) {
   const leadCandidate = state.leadName && !state.leadName.includes('#') ? state.leadName : null
@@ -49,6 +51,7 @@ function resetSessionState(
   state.sessionModel = options.model ?? null
   state.sessionThinkingLevel = options.thinkingLevel ?? null
   state.sessionCredentialId = options.credentialId ?? null
+  state.sessionAgentProfile = options.agentProfile ?? null
   applySettings(state, { type: 'reset' })
   state.sessionFastMode = options.fastMode ?? false
   applyRun(state, { type: 'reset' })
@@ -109,6 +112,7 @@ export type SessionSlice = Pick<
   | 'sessionModel'
   | 'sessionThinkingLevel'
   | 'sessionCredentialId'
+  | 'sessionAgentProfile'
   | 'runSettingsState'
   | 'sessionFastMode'
   | '_sessionGeneration'
@@ -121,6 +125,7 @@ export type SessionSlice = Pick<
   | 'consumeResolvedSessionReady'
   | 'setSessionModelSettings'
   | 'setSessionRunSettings'
+  | 'setDraftAgentProfile'
   | 'loadAgentStatus'
 >
 
@@ -140,6 +145,7 @@ export const createSessionSlice: StateCreator<
   sessionModel: null,
   sessionThinkingLevel: null,
   sessionCredentialId: null,
+  sessionAgentProfile: null,
   runSettingsState: SETTINGS_CONFIRMED,
   sessionFastMode: false,
   _sessionGeneration: 0,
@@ -189,12 +195,14 @@ export const createSessionSlice: StateCreator<
     const localModel = get().sessionModel
     const localThinkingLevel = get().sessionThinkingLevel
     const localCredentialId = get().sessionCredentialId
+    const localAgentProfile = get().sessionAgentProfile
     set((state) => {
       resetSessionState(state, {
         sessionId,
         model: preserveLocalSettings ? localModel : options?.model,
         thinkingLevel: preserveLocalSettings ? localThinkingLevel : options?.thinkingLevel,
         credentialId: preserveLocalSettings ? localCredentialId : options?.credentialId,
+        agentProfile: staysOnSameSession ? localAgentProfile : null,
         fastMode: options?.fastMode,
         workspace: options?.workspace,
       })
@@ -236,6 +244,12 @@ export const createSessionSlice: StateCreator<
       draft.sessionThinkingLevel = thinkingLevel
       applySettings(draft, { type: 'edit' })
       if (fastMode !== undefined) draft.sessionFastMode = fastMode
+    })
+  },
+
+  setDraftAgentProfile: (name) => {
+    set((draft) => {
+      draft.sessionAgentProfile = name
     })
   },
 

@@ -160,6 +160,12 @@ export interface AgentStoreState {
    */
   sessionCredentialId: string | null
   /**
+   * The agent profile the session runs as; ``null`` is the default one. A
+   * new-session draft holds the pick locally and sends it with the first
+   * message; an open session reads it from the server.
+   */
+  sessionAgentProfile: string | null
+  /**
    * Whether the model, thinking level and credential above are saved
    * (``run-settings-state.ts``). Read it with ``isSettingsConfirmed``;
    * change it only with ``applySettings``.
@@ -292,6 +298,8 @@ export interface AgentStoreActions {
    * choice back. Resolves ``true`` once saved (or held locally on a draft).
    */
   setSessionRunSettings: (patch: RunSettingsPatch) => Promise<boolean>
+  /** Pick the profile a new-session draft starts as; ``null`` is the default one. */
+  setDraftAgentProfile: (name: string | null) => void
   compactAgent: () => Promise<void>
   /**
    * ``restoreDraft: false`` skips putting the undone prompt back in the composer.

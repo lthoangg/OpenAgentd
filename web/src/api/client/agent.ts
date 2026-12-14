@@ -63,6 +63,8 @@ export async function postAgentChat(
   credentialId: string | null = null,
   /** "Queue until done": a message that queues waits for the running turn to end (v3). */
   holdUntilTurnEnd = false,
+  /** The agent profile a new session runs as; ignored when null (the default one). */
+  agentProfile: string | null = null,
 ): Promise<AgentChatResponse> {
   const formData = new FormData()
   const { os, isTauri } = getClientPlatform()
@@ -100,6 +102,9 @@ export async function postAgentChat(
   }
   if (holdUntilTurnEnd) {
     formData.append('hold_until_turn_end', 'true')
+  }
+  if (agentProfile) {
+    formData.append('agent_profile', agentProfile)
   }
   if (files && files.length > 0) {
     for (const file of files) {

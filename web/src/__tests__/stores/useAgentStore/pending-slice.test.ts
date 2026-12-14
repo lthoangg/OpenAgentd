@@ -112,6 +112,23 @@ describe("sendMessage", () => {
     expect(mockPostAgentChat.mock.calls[0][0]).toBe("test message")
   })
 
+  it("sends the profile chosen on a new-session draft with its first message", async () => {
+    useAgentStore.setState({ leadName: "lead", sessionId: null, agentStreams: { lead: makeStream() } })
+    useAgentStore.getState().setDraftAgentProfile("media")
+
+    await useAgentStore.getState().sendMessage("make a thumbnail", undefined, { workspace: "/repo/app" })
+
+    expect(mockPostAgentChat.mock.calls[0][12]).toBe("media")
+  })
+
+  it("does not send a profile once the session exists", async () => {
+    useAgentStore.setState({ leadName: "lead", sessionId: "session-a", sessionAgentProfile: "media", agentStreams: { lead: makeStream() } })
+
+    await useAgentStore.getState().sendMessage("and a banner", undefined, { workspace: "/repo/app" })
+
+    expect(mockPostAgentChat.mock.calls[0][12]).toBeNull()
+  })
+
   it("calls postAgentChat with interrupt=false when not working", async () => {
     useAgentStore.setState({ leadName: "lead", agentStreams: { lead: makeStream() } })
     await useAgentStore.getState().sendMessage("hello", undefined, { workspace: "/repo/app" })

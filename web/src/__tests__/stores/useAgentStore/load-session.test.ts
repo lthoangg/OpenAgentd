@@ -35,6 +35,23 @@ describe("loadSession", () => {
     expect(useAgentStore.getState().agentStreams.lead.blocks.map((b) => b.content)).toEqual(["step 900"])
   })
 
+  it("takes the session's agent profile from its history", async () => {
+    mockSessionHistory.mockImplementation(() => Promise.resolve(historyPage({ agent_profile: "media" })))
+
+    await useAgentStore.getState().loadSession("sess-1")
+
+    expect(useAgentStore.getState().sessionAgentProfile).toBe("media")
+  })
+
+  it("has no profile for a session from a server without profiles", async () => {
+    useAgentStore.setState({ sessionAgentProfile: "media" })
+    mockSessionHistory.mockImplementation(() => Promise.resolve(historyPage()))
+
+    await useAgentStore.getState().loadSession("sess-1")
+
+    expect(useAgentStore.getState().sessionAgentProfile).toBeNull()
+  })
+
   it("drops a pin the new page no longer needs", async () => {
     useAgentStore.setState({ pinnedPrompt: { id: "p0", type: "user", content: "old" } })
 

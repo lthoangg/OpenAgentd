@@ -130,6 +130,8 @@ export interface PluginBundle {
   skills: PluginBundleSkill[]
   mcp_servers: PluginBundleMcpServer[]
   tools: PluginBundleTool[]
+  /** Names of the agent profiles it adds (absent on older servers). */
+  agents?: string[]
   /** Null when the bundle has no code. */
   permissions: PluginBundlePermissions | null
   has_code: boolean

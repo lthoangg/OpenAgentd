@@ -394,6 +394,19 @@ async fn a_parked_session_is_not_running_until_a_turn_starts() {
     assert!(s.is_running("p") && s.running_session_ids() == vec!["p".to_string()], "the turn the answer starts runs");
 }
 
+/// A question answered or dismissed once its turn entry has expired has no
+/// card to remove and nobody to tell: it must not make a streaming turn, which
+/// would read as running until it expires (Stop on a plan in review a minute
+/// after its turn ended).
+#[tokio::test]
+async fn a_resolved_question_with_no_turn_does_not_make_one() {
+    let s = leak();
+    for (sid, resolution) in [("r1", events::question_answered("q1", "r1", &json!([["Approve"]]))), ("r2", events::question_dismissed("q1", "r2", "dismissed"))] {
+        s.push_event(sid, &resolution, true);
+        assert!(!s.has_turn(sid) && !s.is_running(sid) && s.running_session_ids().is_empty(), "{sid}");
+    }
+}
+
 /// The row was read just before a new message superseded it and started
 /// a turn: that turn must not replay the closed question.
 #[tokio::test]

@@ -338,12 +338,16 @@ impl StreamStore {
     }
 
     /// `push_event`.
+    ///
+    /// `create_if_missing` makes a turn for an event with no turn to land on,
+    /// except a question's resolution: it only removes a card from a turn that
+    /// holds it, and a turn made for it would read as running.
     pub fn push_event(&'static self, session_id: &str, env: &Envelope, create_if_missing: bool) {
         crate::events::check_contract(crate::events::Stream::Session, &env.event);
         let now = Instant::now();
         let mut turns = self.turns.lock().unwrap();
         if !turns.contains_key(session_id) {
-            if !create_if_missing {
+            if !create_if_missing || matches!(env.event.as_str(), "question_answered" | "question_dismissed") {
                 return;
             }
             turns.insert(session_id.to_string(), TurnState::fresh(now));

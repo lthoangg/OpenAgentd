@@ -57,6 +57,28 @@ describe('AgentChatHeader', () => {
     expect(main.children[0]).toHaveTextContent('Fix updater restart')
   })
 
+  describe('the agent profile', () => {
+    it('shows beside the title on desktop and on the narrow bar', () => {
+      const desktop = renderHeader({ isMobile: false, agentProfile: 'reviewer' })
+      expect((document.querySelector('[data-header-crumb]') as HTMLElement).querySelector('[data-agent-profile]')).toHaveTextContent('reviewer')
+      desktop.unmount()
+      renderHeader({ isMobile: true, agentProfile: 'reviewer' })
+      expect((document.querySelector('header') as HTMLElement).querySelector('[data-agent-profile]')).toHaveTextContent('reviewer')
+    })
+
+    it('shows on the phone stack bar, on the title line, with the workspace under it', () => {
+      renderHeader({ onBack: () => undefined, agentProfile: 'reviewer' })
+      const bar = document.querySelector('[data-phone-nav-bar]') as HTMLElement
+      expect(bar.querySelector('h1 [data-agent-profile]')).toHaveTextContent('reviewer')
+      expect(screen.getByText('Workspace A')).toBeInTheDocument()
+    })
+
+    it('is not drawn for the default profile', () => {
+      renderHeader({ isMobile: false })
+      expect(document.querySelector('[data-agent-profile]')).toBeNull()
+    })
+  })
+
   describe('inside the session panel on the desktop stage', () => {
     it('leaves the sidebar button to the sidebar while it shows', () => {
       renderHeader({ isMobile: false, sidebarShown: true })

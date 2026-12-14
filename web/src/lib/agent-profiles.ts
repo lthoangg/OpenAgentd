@@ -21,3 +21,22 @@ export function effectiveProfiles(profiles: readonly AgentProfile[]): AgentProfi
 export function defaultProfile(profiles: readonly AgentProfile[]): AgentProfile | undefined {
   return profiles.find((profile) => profile.is_default) ?? profiles[0]
 }
+
+/**
+ * The profile name a session's header shows beside its title: the profile it
+ * runs as when that is not the default one, else nothing. A delegated
+ * session is titled `<profile>#n`, which already says it. Until the list is
+ * loaded the default is taken to be `openagentd`, so the default's name never
+ * flashes in.
+ */
+export function headerProfileName(
+  name: string | null | undefined,
+  sessionTitle: string | null | undefined,
+  profiles: readonly AgentProfile[] | undefined,
+): string | null {
+  if (!name) return null
+  const fallback = profiles ? defaultProfile(effectiveProfiles(profiles))?.name : undefined
+  if (name === (fallback ?? 'openagentd')) return null
+  if (sessionTitle?.startsWith(`${name}#`)) return null
+  return name
+}

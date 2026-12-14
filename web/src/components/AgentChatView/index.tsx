@@ -44,6 +44,8 @@ import { useDockCover } from './useDockCover'
 import { usePlanTabShown } from '../PlanReview/plan-surface'
 import { useSessionLinks } from './useSessionLinks'
 import { useLeadModel } from './useLeadModel'
+import { headerProfileName } from '@/lib/agent-profiles'
+import { useAgentProfilesQuery } from '@/queries/useAgentProfilesQuery'
 import { useChatSessionState } from './useChatSessionState'
 import { useSessionWork } from './useSessionWork'
 import { useSettingsStore } from '@/stores/useSettingsStore'
@@ -160,6 +162,7 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
     sessionId: sessionIdState,
     parentSessionId,
     sessionTitle,
+    sessionAgentProfile,
     sessionSentFrom,
     sessionModel,
 
@@ -268,6 +271,9 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
   const hasWorkspace = Boolean(workspace)
   const folderMissing = useFolderMissing(sessionId ? workspace : null)
   const isSessionLoading = sessionLoading
+  // A session that runs as a profile other than the default one names it in its header.
+  const profilesQ = useAgentProfilesQuery(workspace, Boolean(sessionIdState))
+  const headerAgentProfile = sessionIdState ? headerProfileName(sessionAgentProfile, sessionTitle, profilesQ.data?.profiles) : null
   const titlePending = useTitlePending(sessionId, sessionTitle, sessionNotFound, isSessionLoading)
   const {
     providersData,
@@ -545,6 +551,7 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
       workspaceTitle={headerLabel?.workspace}
       checkoutName={headerLabel?.checkout}
       sessionTitle={sessionTitle}
+      agentProfile={headerAgentProfile}
       titlePending={titlePending}
       onSidebarToggle={handleSidebarToggle}
       onBack={phoneStack?.onBack}

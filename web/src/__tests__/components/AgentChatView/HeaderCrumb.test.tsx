@@ -4,6 +4,7 @@
  * name and left out outside git; a chat started by another reads
  * project · parent › chat · repo, and the parent's name opens it.
  */
+import '@testing-library/jest-dom'
 import { afterEach, describe, expect, it, mock } from 'bun:test'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -35,6 +36,15 @@ describe('HeaderCrumb', () => {
   it('reads project · session title · branch', () => {
     const { text } = renderCrumb()
     expect(text()).toBe('storefront · Fix checkout total rounding · main')
+  })
+
+  it('names the agent profile, small and muted, right after the title', () => {
+    const { text, crumb } = renderCrumb({ agentProfile: 'reviewer' })
+    expect(text()).toBe('storefront · Fix checkout total rounding Agent: reviewer · main')
+    const tag = crumb.querySelector('[data-agent-profile]') as HTMLElement
+    expect(tag).toHaveTextContent('reviewer')
+    expect(tag.className).toContain('text-meta')
+    expect(tag.className).toContain('text-(--color-text-muted)')
   })
 
   it('names the worktree instead of the branch inside a worktree', () => {

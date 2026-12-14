@@ -171,6 +171,24 @@ def test_the_real_workspace_maps_every_crate_folder_to_its_package():
     assert mod.v3_packages(["appv3/crates/cli/src/main.rs"], crates) == ["appv3-cli"]
 
 
+@pytest.mark.parametrize(
+    "path",
+    [
+        "appv3/crates/tools/data/tool_definitions.json",
+        "appv3/crates/tools/src/shell.rs",
+        "appv3/crates/agent/data/builtin_prompts.json",
+        "appv3/crates/agent/src/tools/browser.rs",
+        "appv3/crates/agent/src/prompts.rs",
+    ],
+)
+def test_a_change_to_text_the_model_reads_runs_the_always_on_budget_test(path: str):
+    # tests/model_facing_text.rs (a_coding_leads_always_on_text_stays_within_its_budget)
+    # is in appv3-agent: every tool description and prompt that feeds the
+    # lead's always-on text must select that package.
+    assert "verify-v3" in mod.targets_for([path])
+    assert "appv3-agent" in mod.v3_packages([path], mod.workspace_crates(REPO_ROOT))
+
+
 def test_web_tests_follow_imports_unless_the_preload_or_a_non_source_file_changed():
     preload = mod.preload_closure(REPO_ROOT)
     assert "web/src/__tests__/setup.ts" in preload

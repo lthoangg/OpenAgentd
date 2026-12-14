@@ -791,6 +791,24 @@ mod tests {
         assert_eq!(results[1]["cache_control"]["type"], "ephemeral");
     }
 
+    /// Current Claude models reject sampling settings alongside thinking, and
+    /// later API versions drop them: a kwarg that asks for one is not sent.
+    #[test]
+    fn no_request_sends_sampling_settings() {
+        let kw: Kwargs = [("temperature", json!(0.2)), ("top_p", json!(0.9)), ("top_k", json!(40))].into_iter().map(|(k, v)| (k.to_string(), v)).collect();
+        for level in [None, Some("none"), Some("high")] {
+            let mut kw = kw.clone();
+            if let Some(l) = level {
+                kw.insert("thinking_level".into(), json!(l));
+            }
+            let p = AnthropicProvider::new("k", "claude-made-up-9", "https://api.anthropic.com", Kwargs::new()).unwrap();
+            let body = p.payload(&[ChatMessage::user("hi")], None, &kw);
+            for key in ["temperature", "top_p", "top_k"] {
+                assert!(body.get(key).is_none(), "{key} sent with thinking {level:?}: {body}");
+            }
+        }
+    }
+
     /// A PDF the `read` tool returned goes out as a `document` block; an
     /// `image` block with a PDF media type is refused by the API.
     #[test]

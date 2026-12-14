@@ -370,3 +370,38 @@ fn a_pdf_part_is_sent_as_a_file() {
     assert_eq!(oai_parts(&parts)[0], json!({"type": "file", "file": {"filename": "document.pdf", "file_data": "data:application/pdf;base64,JVBERi0="}}));
     assert_eq!(responses::resp_parts(&parts)[0], json!({"type": "input_file", "filename": "document.pdf", "file_data": "data:application/pdf;base64,JVBERi0="}));
 }
+
+/// An output item type this code does not know (a new hosted tool, say) is
+/// skipped, streamed or not, and the text around it still arrives.
+#[test]
+fn unknown_responses_output_items_are_skipped() {
+    let h = ResponsesHandler::new("m", "https://api.openai.com/v1", vec![], false);
+    let data = json!({"output": [
+        {"type": "future_tool_call", "id": "x1", "payload": {"a": 1}},
+        {"type": "message", "content": [{"type": "output_text", "text": "done"}]},
+    ]});
+    let a = h.parse_response(&data, None);
+    assert_eq!(a.content.as_deref(), Some("done"));
+    assert!(a.tool_calls.is_none());
+
+    let mut p = ResponsesStreamParser::new("m".into());
+    let mut all = vec![];
+    all.extend(p.feed(&json!({"type": "response.output_item.added", "output_index": 0, "item": {"type": "future_tool_call", "id": "x1"}}), "").unwrap());
+    all.extend(p.feed(&json!({"type": "response.future_tool_call.delta", "item_id": "x1", "delta": "?"}), "").unwrap());
+    all.extend(p.feed(&json!({"type": "response.output_item.done", "output_index": 0, "item": {"type": "future_tool_call", "id": "x1"}}), "").unwrap());
+    all.extend(p.feed(&json!({"type": "response.output_text.delta", "item_id": "msg_1", "delta": "done"}), "").unwrap());
+    assert_eq!(streamed_text(&all), "done");
+    assert!(all.iter().all(|c| c.choices.iter().all(|ch| ch.delta.tool_calls.is_none())));
+}
+
+/// Cloudflare Workers AI (Kimi and others) streams its thinking in a
+/// `reasoning` field; it reaches the reasoning text, not the reply.
+#[test]
+fn a_reasoning_field_is_read_as_reasoning() {
+    let chunk = parse_stream_chunk_ext(&json!({"id": "c1", "choices": [{"index": 0, "delta": {"reasoning": "think"}}]}), false).unwrap();
+    assert_eq!(chunk.choices[0].delta.reasoning_content.as_deref(), Some("think"));
+    assert_eq!(chunk.choices[0].delta.content, None);
+    let h = h(CompletionsDialect::OpenAi);
+    let a = h.parse_response(&json!({"choices": [{"message": {"content": "hi", "reasoning": "think"}}]}), None);
+    assert_eq!((a.content.as_deref(), a.reasoning_content.as_deref()), (Some("hi"), Some("think")));
+}

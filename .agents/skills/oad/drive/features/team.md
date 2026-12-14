@@ -2,9 +2,10 @@
 
 The agent hands a task to a copy of itself with `team`: in the same checkout
 (a fork that starts with the lead's conversation so far), a session on a new
-worktree, or a session in another workspace. There is one agent, so the call
-takes no profile; new agents are `agent#1`, `agent#2`, … Each one reports back
-as a message that starts the lead's next turn.
+worktree, or a session in another workspace. New copies are `agent#1`,
+`agent#2`, … With `agent` it starts an agent profile instead (`media#1`; see
+`agent-profiles.md`). Each one reports back as a message that starts the
+lead's next turn.
 
 ## Sub-features
 
@@ -27,16 +28,10 @@ as a message that starts the lead's next turn.
   (no count pill, no fold under the lead). It opens with a **Forked from
   <lead> · N messages** divider over its own task, a composer and a **Started
   by <lead>** strip, and the strip opens the lead again.
-- `team(mode="explore")` (`read_only` is the earlier name) and
-  `mode="review"` start a fresh agent (no fork divider) on the explore model
-  and the edit-and-review model from Settings; an empty one uses the model
-  above it, the lead's last. Their requests have no `patch` or `memory` tool
-  but keep `shell`, and their sidebar rows say "read-only". With
-  `fork: true` too they still start fresh, and the lead's tool result says
-  the fork was ignored.
-- A `full` agent forks only on the lead's own model and thinking level.
-  With an edit-and-review model set to another model, it starts fresh, and
-  the lead's tool result says it "started fresh".
+- `team(agent="<profile>")` starts that profile fresh (no fork divider), on
+  its own instructions, tools and model. With `fork: true` too it still
+  starts fresh, and the lead's tool result says the fork was ignored. The
+  old `mode` argument is refused with a pointer to `agent`.
 - A session the subagent engine saved (a `team` call with the old `task`
   argument and text result, then a `from_agent` report) still opens with its
   report and a composer, and no error screen. Its history is rewritten in
@@ -47,9 +42,7 @@ as a message that starts the lead's next turn.
 - **Both widths:** the user asks the agent; the transcript shows the
   delegation rows and the reports. The stub makes the call from a prompt with
   `drive:team {…}`; a worktree is `drive:team {"worktree": …, "message": …}`.
-  An exploring agent is `drive:team {"mode": "explore", "message": …}`; set
-  the explore model to `anthropic:stub` first and its request goes out
-  over the Messages protocol, which tells it apart in `model-requests.jsonl`.
+  A profile is `drive:team {"agent": "<name>", "message": …}`.
 
 ## Driving it with Playwright
 

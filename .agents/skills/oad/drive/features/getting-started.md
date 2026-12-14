@@ -12,10 +12,8 @@ What a newcomer sees after connecting a model, and how to see it again.
   title is typed or stored.
 - Then a **You're set** card: tips for search, `@`, **Tell it about you**
   (its Start button opens the `/onboard` form), plans, choosing a workspace
-  and what runs unasked (it names the preset in use), the optional **Models
-  for agents** (edit and review, explore), and Done. On a phone "Models for
-  agents" is one row with a **Choose models** link, so Done stays above the
-  message box.
+  and what runs unasked (it names the preset in use), and Done. On a phone
+  Done stays above the message box.
 - Once the `/onboard` form was sent, the **Tell it about you** row says
   **Saved** in place of Start, until the app is reloaded.
 - Done closes it for good. **Getting started** offers both again on a new

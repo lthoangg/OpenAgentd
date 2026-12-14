@@ -2,8 +2,7 @@
 // the detected local model replaces it with the question "How will you use
 // OpenAgentd?" and then the "You're set" card, which Done closes; Other work
 // starts the user on Ask first; the question names the model with no toast over
-// it; on a phone the models for agents fold behind "Choose models" so Done
-// stays above the message box; once the /onboard form was sent the row says
+// it; on a phone Done stays above the message box; once the /onboard form was sent the row says
 // Saved; on a desktop the palette's Getting started
 // brings the question and the card back; on either width Settings → About →
 // Show again does too, with the current choice marked.
@@ -46,20 +45,12 @@ export default async function gettingStarted({ page, expect, step, newSessionInD
   })
 
   const done = card.getByRole("button", { name: "Done" })
-  const editors = card.getByRole("combobox", { name: "Edit and review agents model" })
-  await step("on a phone the models for agents fold, so Done is above the message box", async () => {
+  await step("the card has no model pickers, and on a phone Done is above the message box", async () => {
+    await expect(card.getByRole("combobox")).toHaveCount(0)
     if (!phone) return
-    await expect(card.getByText("Models for agents · optional")).toBeVisible()
-    await expect(editors).toHaveCount(0)
     const doneBox = await done.boundingBox()
     const composerBox = await page.getByRole("textbox", { name: "Message input" }).boundingBox()
     expect(doneBox.y + doneBox.height).toBeLessThanOrEqual(composerBox.y)
-  })
-
-  await step("the two model pickers are there, after Choose models on a phone", async () => {
-    if (phone) await card.getByRole("button", { name: "Choose models" }).click()
-    await expect(editors).toBeVisible()
-    await expect(card.getByRole("combobox", { name: "Explore agents model" })).toBeVisible()
   })
 
   await step("Done closes the card", async () => {

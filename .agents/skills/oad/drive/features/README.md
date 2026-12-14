@@ -19,6 +19,7 @@ view; find code paths in the source when you need them.
 | [Locate a moved workspace](relocate.md) | `relocate` | A workspace whose folder moved on disk offers Locate folder…; the server folder browser finds it, the dry run says what moves, Back keeps the folder, and Move workspace moves the chat |
 | [Worktree list](worktrees.md) | `worktrees` | A worktree removed outside the app drops off while its session stays; a plain-git one is listed as external |
 | [Handing work to the team](team.md) | `team` | A delegated agent and a session on a new worktree report back to the lead, follow-ups included; each conversation's requests extend the one before (prompt cache) |
+| [Agent profiles](agent-profiles.md) | `agent-profiles` | Settings → Agents lists the default; New agent writes a global profile file; the New session Agent chip starts a session on its instructions and the header names it; `team(agent=…)` runs it as `<name>#1` |
 | [Changes and History](review.md) | `review` | A file the agent changed shows in the Changes tab with its diff, and matches `git diff` on disk |
 | [What a turn changed](turn-changes.md) | `turn-changes` | A shell command's and a script's file edits list under each reply with line counts and open their diff, also after a reload; the canvas button counts the uncommitted files, and the header line does not |
 | [Terminal](terminal.md) | `terminal` | A command typed in the panel's terminal runs in the session's workspace; on a phone, the key bar and the touch gestures |

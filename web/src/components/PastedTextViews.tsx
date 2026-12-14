@@ -67,7 +67,7 @@ function Chip({ paste, onRemove, ...actions }: PeekActions & { paste: PastedText
     <button
       type="button"
       aria-label={`${pastedTextSummary(paste)}. Open`}
-      className="flex max-w-72 items-center gap-2 rounded-control border border-(--color-border-subtle) bg-(--bg-card) px-2.5 py-1.5 text-left text-xs text-(--color-text) transition-colors duration-(--motion-instant) hover:bg-(--color-fill-hover)"
+      className="flex max-w-72 items-center gap-2 rounded-control bg-(--bg-key) px-2.5 py-1.5 text-left text-xs text-(--color-text) transition-colors duration-(--motion-instant) hover:bg-(--color-fill-hover)"
       onClick={isMobile ? () => setOpen(true) : undefined}
     >
       <ClipboardPaste size={14} className="shrink-0 text-(--color-text-muted)" aria-hidden="true" />

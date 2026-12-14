@@ -47,6 +47,5 @@ export function continueList(text: string, caret: number): { value: string; care
   return { value: text.slice(0, caret) + insert + text.slice(caret), caret: caret + insert.length }
 }
 
-// NOTE: word-by-word caret navigation (Alt/Ctrl+Arrow) is intentionally NOT
-// implemented here — the browser's native textarea behaviour handles it, and
-// mention-picker sync is covered by the textarea's `onSelect` handler.
+// Word-by-word caret navigation (Alt/Ctrl+Arrow) is left to the browser's
+// textarea, and the textarea's onSelect handler keeps the mention picker in step.

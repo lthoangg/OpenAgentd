@@ -24,6 +24,7 @@ const tree: CodingWorkspaceTreeResponse = {
     { path: REPO, name: 'openagentd', worktrees: [{ path: '/wt/sidebar', name: 'wt-sidebar', managed: true }] },
     { path: '/work/web-landing', name: 'web-landing', worktrees: [] },
     { path: '/work/agent-sdk', name: 'agent-sdk', worktrees: [] },
+    { path: '/work/notes', name: 'notes', worktrees: [], git: false },
   ],
   chat: CHAT,
 }
@@ -45,6 +46,7 @@ function renderScreen({
   everywhere = [],
   phone = false,
   setup = null,
+  computers,
 }: {
   workspace?: string
   isChat?: boolean
@@ -55,10 +57,17 @@ function renderScreen({
   everywhere?: SessionResponse[]
   phone?: boolean
   setup?: ReactNode
+  /** Saved servers the app knows, as the shell reports them: with several, the screen names the computer. */
+  computers?: { base_url: string; name: string }[]
   /** Whether any session exists (the starters); ``undefined``: not known yet. */
 } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
   client.setQueryData(queryKeys.coding.tree(), tree)
+  if (computers) {
+    client.setQueryData(queryKeys.backendStatus(), {
+      base_url: computers[0].base_url, mode: 'external', sidecar_running: false, external: true, supports_bundled: false, servers: computers,
+    })
+  }
   // A repository with a branch: the screen must still not show it, nor ask for it.
   client.setQueryData(queryKeys.coding.status(workspace), { is_git_repo: true, branch: 'main' })
   client.setQueryData(queryKeys.session.sessions.workspace(workspace, 'activity'), page(here))
@@ -111,25 +120,43 @@ describe('NewSessionScreen', () => {
     expect(screen.queryByText('all shortcuts')).toBeNull()
   })
 
-  it('is just the composer under "<project> on <computer>": no heading, no Continue', () => {
+  it('is just the composer under the workspace chip: no heading, no Continue', () => {
     renderScreen({ here: [session('s1', 'Earlier work', REPO)], everywhere: [session('s1', 'Earlier work', REPO)] })
     expect(screen.queryByRole('heading', { level: 1 })).toBeNull()
     expect(screen.queryByText('Continue')).toBeNull()
     expect(screen.queryByText('Earlier work')).toBeNull()
-    expect(screen.getByRole('button', { name: 'Workspace: openagentd. Change workspace' }).textContent).toBe('openagentd')
-    // The computer is a label, not a button.
-    expect(screen.getByText(/^on /).tagName).not.toBe('BUTTON')
-    // Mid-sentence, "This computer" and "This server" read lower case.
-    expect(screen.getByText(/^on /).textContent).toMatch(/^on this (?:computer|server)$/)
+    expect(within(screen.getByRole('button', { name: 'Repo: openagentd. Change workspace' })).getByText('Repo:')).toBeTruthy()
     expect(screen.getByRole('textbox', { name: 'Composer' })).toBeTruthy()
     expect(screen.queryByText('main')).toBeNull()
   })
 
-  it('on a phone: the project and computer above, the composer docked below', () => {
+  it('on a phone: the workspace above, the composer docked below', () => {
     renderScreen({ isMobile: true, phone: true })
-    expect(screen.getByRole('button', { name: 'Workspace: openagentd. Change workspace' })).toBeTruthy()
-    expect(screen.getByText(/^on /)).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Repo: openagentd. Change workspace' })).toBeTruthy()
     expect(screen.queryByRole('textbox', { name: 'Composer' })).toBeNull()
+  })
+
+  it('calls a git repository a Repo, a folder without git a Folder, and leaves Chat as it is', () => {
+    renderScreen({ workspace: '/work/web-landing' })
+    expect(within(screen.getByRole('button', { name: 'Repo: web-landing. Change workspace' })).getByText('Repo:')).toBeTruthy()
+    cleanup()
+    renderScreen({ workspace: '/work/notes' })
+    expect(within(screen.getByRole('button', { name: 'Folder: notes. Change workspace' })).getByText('Folder:')).toBeTruthy()
+    cleanup()
+    renderScreen({ workspace: CHAT.path, isChat: true })
+    expect(screen.getByRole('button', { name: 'Workspace: Chat. Change workspace' }).textContent).toBe('Chat')
+    cleanup()
+    // A worktree is a checkout of its repository.
+    renderScreen({ workspace: '/wt/sidebar' })
+    expect(screen.getByRole('button', { name: 'Repo: sidebar. Change workspace' })).toBeTruthy()
+  })
+
+  it('names the computer only while the app knows more than one', () => {
+    renderScreen()
+    expect(screen.queryByText(/^on /)).toBeNull()
+    cleanup()
+    renderScreen({ computers: [{ base_url: 'http://192.168.1.20:4082', name: 'Studio Mac' }, { base_url: 'http://192.168.1.30:4082', name: 'Lab' }] })
+    expect(screen.getByText('on Studio Mac').tagName).not.toBe('BUTTON')
   })
 
   it('does not fetch the git status: nothing here shows it', async () => {
@@ -219,7 +246,7 @@ describe('WorkspacePicker', () => {
   it('filters folders and picks one with the keyboard', async () => {
     const user = userEvent.setup()
     const { onSelectWorkspace } = renderScreen()
-    await user.click(screen.getByRole('button', { name: 'Workspace: openagentd. Change workspace' }))
+    await user.click(screen.getByRole('button', { name: 'Repo: openagentd. Change workspace' }))
 
     const listbox = await screen.findByRole('listbox', { name: 'Workspaces' })
     expect(within(listbox).getAllByRole('option').map((option) => option.textContent)).toEqual([
@@ -228,6 +255,7 @@ describe('WorkspacePicker', () => {
       'wt-sidebar',
       'web-landing',
       'agent-sdk',
+      'notes',
       'Open workspace…',
     ])
     expect(within(listbox).getByRole('option', { name: 'openagentd' }).getAttribute('aria-selected')).toBe('true')
@@ -241,7 +269,7 @@ describe('WorkspacePicker', () => {
   it('reaches Open workspace… with the arrows', async () => {
     const user = userEvent.setup()
     const { onOpenFolder } = renderScreen()
-    await user.click(screen.getByRole('button', { name: 'Workspace: openagentd. Change workspace' }))
+    await user.click(screen.getByRole('button', { name: 'Repo: openagentd. Change workspace' }))
     await screen.findByRole('listbox', { name: 'Workspaces' })
 
     await user.keyboard('{End}{Enter}')
@@ -251,7 +279,7 @@ describe('WorkspacePicker', () => {
   it('closes on Escape and gives focus back to the chip', async () => {
     const user = userEvent.setup()
     renderScreen()
-    const chip = screen.getByRole('button', { name: 'Workspace: openagentd. Change workspace' })
+    const chip = screen.getByRole('button', { name: 'Repo: openagentd. Change workspace' })
     await user.click(chip)
     await screen.findByRole('listbox', { name: 'Workspaces' })
 

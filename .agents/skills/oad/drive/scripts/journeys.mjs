@@ -115,7 +115,7 @@ async function runJourney(browser, name, run, width, report) {
     async newSessionInDemo() {
       await ctx.open("/")
       if (ctx.phone) await page.getByRole("button", { name: "New session", exact: true }).click()
-      const project = page.getByRole("button", { name: /^Workspace: .*Change workspace$/ })
+      const project = page.getByRole("button", { name: /^(Workspace|Repo|Folder): .*Change workspace$/ })
       // A desktop `/` can reopen the last chat (route restore): start a new one.
       if (!ctx.phone && !(await project.waitFor({ timeout: 3000 }).then(() => true, () => false))) {
         await page.getByRole("button", { name: "New session", exact: true }).click()
@@ -135,7 +135,7 @@ async function runJourney(browser, name, run, width, report) {
         await dialog.getByRole("button", { name: "Open this folder" }).click()
         await page.getByRole("dialog", { name: "Let agents work in demo?" }).getByRole("button", { name: "Allow and open" }).click()
       }
-      await expect(page.getByRole("button", { name: /^Workspace: demo\. Change workspace$/ })).toBeVisible()
+      await expect(page.getByRole("button", { name: /^Repo: demo\. Change workspace$/ })).toBeVisible()
       await expect(page.getByRole("textbox", { name: "Message input" })).toBeVisible()
     },
     /** Type a message in the composer and send it. */

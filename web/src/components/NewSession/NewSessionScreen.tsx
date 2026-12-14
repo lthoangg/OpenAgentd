@@ -1,9 +1,10 @@
 /**
  * NewSessionScreen: the new chat (`/?workspace=<path>`, gallery page 2).
  *
- * Just the composer. Above it, "<project> on <computer>": the project is a
- * picker, the computer a label (a window is on one computer; the sidebar
- * foot changes it). Nothing is saved until the first message. No starter
+ * Just the composer. Above it, the workspace chip ("Repo: demo", "Folder:
+ * notes", or Chat), a picker, and "on <computer>" as a label while the app
+ * knows more than one (a window is on one computer; the sidebar foot
+ * changes it). Nothing is saved until the first message. No starter
  * prompts: the composer, four lines tall, is the call to action.
  *
  * ``setup``: until a message could run (no model, or its provider is not
@@ -75,7 +76,7 @@ export function NewSessionScreen({
   const treeError = treeFailed && !tree
     ? <LoadError message="Couldn't load folders." onRetry={() => { void refetchTree() }} retrying={treeFetching} />
     : null
-  const { name: computer } = useComputerName()
+  const { name: computer, several: severalComputers } = useComputerName()
 
   const where = (
     <div className={`flex min-w-0 max-w-full items-center gap-1 ${phone ? '' : 'justify-center'}`}>
@@ -88,7 +89,7 @@ export function NewSessionScreen({
         onSelect={onSelectWorkspace}
         onOpenFolder={onOpenFolder}
       />
-      <span className="min-w-0 truncate text-sm text-(--color-text-muted)">on {computerMidSentence(computer)}</span>
+      {severalComputers && <span className="min-w-0 truncate text-sm text-(--color-text-muted)">on {computerMidSentence(computer)}</span>}
     </div>
   )
 

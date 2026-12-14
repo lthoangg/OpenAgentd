@@ -525,7 +525,8 @@ function PhoneChatNavBar({ onBack, workspace, workspaceName, sessionId, sessionT
             {titleText}
           </Button>
         ) : titleText}
-        subtitle={workspace ? workspaceName : undefined}
+        // A draft names its workspace on the chip below; the bar says it once there.
+        subtitle={workspace && sessionId ? workspaceName : undefined}
         trailing={(
           <div data-header-cluster="end" className="flex items-center">
             {actions}

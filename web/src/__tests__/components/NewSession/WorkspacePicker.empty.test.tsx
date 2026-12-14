@@ -23,7 +23,7 @@ describe('WorkspacePicker empty filter', () => {
         onOpenFolder={() => {}}
       />,
     )
-    await user.click(screen.getByRole('button', { name: 'Workspace: app. Change workspace' }))
+    await user.click(screen.getByRole('button', { name: 'Repo: app. Change workspace' }))
     fireEvent.change(await screen.findByRole('combobox', { name: 'Filter workspaces' }), { target: { value: 'zzz' } })
 
     const list = screen.getByRole('listbox', { name: 'Workspaces' })

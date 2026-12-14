@@ -1,6 +1,6 @@
 import type { ComponentProps } from 'react'
 import { describe, expect, it, mock } from 'bun:test'
-import { render, screen } from '@testing-library/react'
+import { cleanup, render, screen } from '@testing-library/react'
 import '@testing-library/jest-dom'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -348,6 +348,17 @@ describe('AgentChatHeader', () => {
       expect(screen.getByRole('status', { name: "Loading the session's title" })).toBeTruthy()
       expect(screen.queryByText('Choose a workspace')).toBeNull()
       expect(screen.queryByText('Untitled session')).toBeNull()
+    })
+
+    it('gives a draft the title alone: its workspace is on the chip below, not repeated in the bar', () => {
+      const { container } = renderHeader({ onBack: () => undefined, sessionId: null, sessionTitle: null })
+      const title = container.querySelector('[data-phone-nav-title]')!
+      expect(title).toHaveTextContent('New session')
+      expect(title).not.toHaveTextContent('Workspace A')
+      // A saved session keeps its workspace line.
+      cleanup()
+      const saved = renderHeader({ onBack: () => undefined })
+      expect(saved.container.querySelector('[data-phone-nav-title]')).toHaveTextContent('Workspace A')
     })
 
     it('trades the sidebar toggle for ‹ Sessions, which goes back', async () => {

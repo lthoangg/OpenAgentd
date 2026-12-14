@@ -250,15 +250,15 @@ const BUILT_IN_NOTIFICATION_NAME = 'This computer'
 const NOTIFICATION_NAME_MAX_CHARS = 40
 
 /**
- * The name a notification raised from the server in use carries, or null
- * when it names none. A computer of the account is always named, as its
- * pushes are. Any other server is named once the app knows more than one:
- * the built-in (desktop), the saved servers, and the account computers the
- * app has been on. The name is the one the server lists show.
+ * Whether the app knows more than one computer: the built-in one (desktop),
+ * the saved servers, and the account computers it has been on. The window
+ * is then on one of several, so a screen that says which one is useful;
+ * with one, naming it only adds words. A browser (no status) knows one.
  */
-export function notificationServerName(status: AppBackendStatus | null): string | null {
-  if (!status) return null
-  if (status.account_device) return accountComputerTitle(status.account_device, status.computer_names)
+export function knowsSeveralComputers(status: AppBackendStatus | null): boolean {
+  if (!status) return false
+  // A computer of the account: its others are the account's.
+  if (status.account_device) return true
   const builtIn = isBuiltInServer(status)
   const current = normalizeServerOrigin(status.base_url)
   const saved = new Set(status.servers.map((server) => normalizeServerOrigin(server.base_url)))
@@ -268,8 +268,20 @@ export function notificationServerName(status: AppBackendStatus | null): string 
     .filter((key) => key !== BUILT_IN_NAME_KEY && !key.includes('://')).length
   const known = (status.supports_bundled ? 1 : 0) + saved.size + accountComputers
   // Opened over its LAN address, it is still the account's computer.
-  if (known <= 1 && !(status.last_account_device && !builtIn)) return null
-  if (builtIn) return status.computer_names?.[BUILT_IN_NAME_KEY]?.trim() || BUILT_IN_NOTIFICATION_NAME
+  return known > 1 || Boolean(status.last_account_device && !builtIn)
+}
+
+/**
+ * The name a notification raised from the server in use carries, or null
+ * when it names none. A computer of the account is always named, as its
+ * pushes are. Any other server is named once the app knows more than one
+ * (`knowsSeveralComputers`). The name is the one the server lists show.
+ */
+export function notificationServerName(status: AppBackendStatus | null): string | null {
+  if (!status) return null
+  if (status.account_device) return accountComputerTitle(status.account_device, status.computer_names)
+  if (!knowsSeveralComputers(status)) return null
+  if (isBuiltInServer(status)) return status.computer_names?.[BUILT_IN_NAME_KEY]?.trim() || BUILT_IN_NOTIFICATION_NAME
   return formatBackendConnectionLabel(status, '')
 }
 

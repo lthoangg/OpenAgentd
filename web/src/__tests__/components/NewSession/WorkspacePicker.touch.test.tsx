@@ -28,7 +28,7 @@ async function openPicker() {
       onOpenFolder={() => {}}
     />,
   )
-  await user.click(screen.getByRole('button', { name: 'Workspace: app. Change workspace' }))
+  await user.click(screen.getByRole('button', { name: 'Repo: app. Change workspace' }))
   return screen.findByRole('combobox', { name: 'Filter workspaces' })
 }
 

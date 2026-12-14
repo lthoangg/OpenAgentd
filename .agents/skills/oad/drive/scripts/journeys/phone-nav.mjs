@@ -101,6 +101,20 @@ export default async function phoneNav({ page, expect, step, open, phone, newSes
     await page.keyboard.press("Escape")
   })
 
+  await step("a new session's bar says New session alone, and its chip names the workspace once: Chat, or Repo: <name>", async () => {
+    await page.locator("[data-sessions-new-float]").getByRole("button", { name: "New session" }).click()
+    const title = page.locator("[data-phone-nav-title]").filter({ hasText: "New session" })
+    await expect(title).toHaveText("New session")
+    // Chat is just "Chat"; a Git repository reads "Repo: <name>".
+    await page.getByRole("button", { name: "Workspace: Chat. Change workspace" }).click()
+    await page.getByRole("option", { name: "demo", exact: true }).click()
+    await expect(page.getByRole("button", { name: /^Repo: demo\. Change workspace$/ })).toBeVisible()
+    await expect(title).toHaveText("New session")
+    // One computer known: no "on <computer>" beside it.
+    await expect(page.getByText(/^on (this|[A-Z])/)).toHaveCount(0)
+    await page.getByRole("button", { name: "Back to Sessions" }).click()
+  })
+
   await step("Settings opens from the top right", async () => {
     await page.locator("[data-sessions-page-bar]").getByRole("button", { name: "Settings" }).click()
     await expect(page.getByRole("dialog", { name: "Settings" })).toBeVisible()

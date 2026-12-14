@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { notificationServerName, titleWithServer } from '@/lib/app-backend'
+import { knowsSeveralComputers, notificationServerName, titleWithServer } from '@/lib/app-backend'
 import type { AppBackendStatus } from '@/lib/app-backend'
 
 /** A phone on a saved LAN server. */
@@ -77,5 +77,27 @@ describe('titleWithServer', () => {
     const name = titled.slice('Done · web · '.length)
     expect(Array.from(new Intl.Segmenter().segment(name))).toHaveLength(40)
     expect(name.endsWith('…')).toBe(true)
+  })
+})
+
+describe('knowsSeveralComputers', () => {
+  it('is false in a browser and on a lone saved server', () => {
+    expect(knowsSeveralComputers(null)).toBe(false)
+    expect(knowsSeveralComputers(phone())).toBe(false)
+  })
+
+  it('is true once a second saved server, or a computer of the account the app has been on, is known', () => {
+    expect(knowsSeveralComputers(phone({ servers: [{ base_url: 'http://192.168.1.20:4082', name: 'Studio Mac' }, LAB] }))).toBe(true)
+    expect(knowsSeveralComputers(phone({ computer_names: { 'dev-mac': 'studio-mini' } }))).toBe(true)
+  })
+
+  it('counts the desktop\'s own server with the ones it saved', () => {
+    const builtIn = phone({ base_url: 'http://127.0.0.1:4082', mode: 'bundled', external: false, supports_bundled: true, sidecar_running: true, servers: [] })
+    expect(knowsSeveralComputers(builtIn)).toBe(false)
+    expect(knowsSeveralComputers({ ...builtIn, servers: [LAB] })).toBe(true)
+  })
+
+  it('is true on an account computer, where the others are the account\'s', () => {
+    expect(knowsSeveralComputers(phone({ base_url: 'http://127.0.0.1:5999', servers: [], account_device: BRIDGE }))).toBe(true)
   })
 })

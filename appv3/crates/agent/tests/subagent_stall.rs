@@ -43,7 +43,7 @@ async fn a_delegate_out_of_quota_alerts_its_sender_and_can_be_stopped_and_resume
     assert!(appv3_agent::delegation::has_waiting(pool, sid).await, "a stalled delegate still works for its sender");
     assert_eq!(lead.link_status("agent#1").await, "stalled");
     let listed = call(serde_json::json!({"action": "list"})).await;
-    assert!(listed.contains("- agent#1 in 'project': stalled: mock:lead is out of quota"), "{listed}");
+    assert!(listed.contains("- agent#1: stalled: mock:lead is out of quota"), "{listed}");
     tokio::time::timeout(Duration::from_secs(20), lead.session.wait_turn_finished()).await.expect("the sender's turn on the notice ends");
 
     // The sender stops it: no report follows, and it no longer holds the sender.
@@ -54,7 +54,7 @@ async fn a_delegate_out_of_quota_alerts_its_sender_and_can_be_stopped_and_resume
     assert!(!appv3_agent::delegation::has_waiting(pool, sid).await);
     assert_eq!(lead.link_status("agent#1").await, "stopped");
     let listed = call(serde_json::json!({"action": "list"})).await;
-    assert!(listed.contains("- agent#1 in 'project': stopped (a message resumes it)"), "{listed}");
+    assert!(listed.contains("- agent#1: stopped (a message resumes it)"), "{listed}");
     let reports =
         user_texts(&lead_mock).into_iter().filter(|t| t.contains("Reply from agent#1") || t.contains("Status update from agent#1") || t.contains("no text answer")).count();
     assert_eq!(reports, 0, "a stopped delegate reported to its sender");

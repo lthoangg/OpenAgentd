@@ -120,8 +120,8 @@ async fn a_lead_delegates_follows_up_interrupts_stops_and_plans() {
     assert!(again.contains("owed you nothing"), "{again}");
 
     let listed = call(json!({"action": "list"})).await;
-    assert!(listed.starts_with("Your team (handle in workspace: status):"), "{listed}");
-    for line in ["- agent#1 in 'project': done (report delivered)", "- agent#3 in 'project': stopped (a message resumes it)"] {
+    assert!(listed.starts_with("Your team: 3 finished (handle: status; the workspace when not this one):"), "{listed}");
+    for line in ["- agent#1: done (report delivered)", "- agent#3: stopped (a message resumes it)"] {
         assert!(listed.contains(line), "{line}\n{listed}");
     }
 

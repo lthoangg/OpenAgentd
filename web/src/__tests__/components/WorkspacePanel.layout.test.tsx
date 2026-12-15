@@ -362,7 +362,7 @@ describe('Review dock layout', () => {
     chat.remove()
   })
 
-  it('lands stranded focus on the launcher when the covering dock is empty', async () => {
+  it('lands stranded focus on "+" when the covering dock is empty', async () => {
     const chat = document.createElement('main')
     chat.setAttribute('inert', '')
     const composer = document.createElement('textarea')
@@ -372,7 +372,7 @@ describe('Review dock layout', () => {
 
     await renderPanel({ centerWidth: 600 })
 
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: /^Changes \(/ }))
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Open in canvas' }))
     chat.remove()
   })
 

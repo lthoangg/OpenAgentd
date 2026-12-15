@@ -1,12 +1,14 @@
 /**
- * The launcher's rows by place: views then tools in a repository, tools
- * first where there is no Git (Chat, a plain folder), on desktop and phone.
+ * The empty canvas: a phone lists the "+" menu's rows (views then tools in a
+ * repository, tools first where there is no Git); desktop and tablet say no
+ * tab is open and point an arrow at "+".
  */
-import { afterEach, describe, expect, it } from 'bun:test'
+import { afterEach, describe, expect, it, spyOn } from 'bun:test'
 import { cleanup, render, screen } from '@testing-library/react'
 
 import { DockLauncher, dockOpenItems } from '@/components/WorkspacePanel/DockLauncher'
 import { DockOpenMenu } from '@/components/WorkspacePanel/DockOpenMenu'
+import { arrowGeometry } from '@/components/WorkspacePanel/DockEmptyArrow'
 
 afterEach(cleanup)
 
@@ -32,41 +34,103 @@ describe('dockOpenItems', () => {
 
 // Menus are text only: a row names what it opens, with no icon beside it.
 describe('rows are words only', () => {
-  it('on the desktop launcher', () => {
-    render(<DockLauncher items={dockOpenItems('macos', everything)} />)
-    for (const row of screen.getAllByRole('button')) expect(row.querySelector('svg')).toBeNull()
-  })
-
-  // By input, not width: a touch tablet is wider than md and has no keys to press.
-  it('hides its keycaps on touch at any width', () => {
-    render(<DockLauncher items={dockOpenItems('macos', everything)} />)
-    const keys = [...document.querySelectorAll('kbd')]
-    expect(keys.length).toBeGreaterThan(0)
-    for (const kbd of keys) expect(kbd.className).toContain('pointer-coarse:hidden')
-  })
-
   it('in the "+" menu', () => {
     render(<DockOpenMenu at={{ x: 0, y: 0 }} items={dockOpenItems('macos', everything)} onDismiss={run} />)
     for (const row of screen.getAllByRole('menuitem')) expect(row.querySelector('svg')).toBeNull()
   })
 
   it('on a phone, where only the chevron follows the words', () => {
-    render(<DockLauncher phone items={dockOpenItems('ios', everything)} />)
+    render(<DockLauncher phone os="ios" items={dockOpenItems('ios', everything)} />)
     for (const row of screen.getAllByRole('button')) expect(row.querySelectorAll('svg').length).toBe(1)
   })
 })
 
 describe('DockLauncher on a phone', () => {
   it('puts Views first in a repository', () => {
-    render(<DockLauncher phone items={dockOpenItems('ios', { onOpenChanges: run, onOpenSchedule: run, onOpenTerminal: run, onOpenFile: run })} />)
+    render(<DockLauncher phone os="ios" items={dockOpenItems('ios', { onOpenChanges: run, onOpenSchedule: run, onOpenTerminal: run, onOpenFile: run })} />)
     expect(screen.getAllByRole('group').map((group) => group.getAttribute('aria-label'))).toEqual(['Views', 'Tools'])
   })
 
   it('puts Tools first where there is no Git, with the files leading', () => {
-    render(<DockLauncher phone items={dockOpenItems('ios', { onOpenSchedule: run, onOpenTerminal: run, onOpenPreview: run, onOpenFile: run }, new Set(), {}, { toolsFirst: true })} />)
+    render(<DockLauncher phone os="ios" items={dockOpenItems('ios', { onOpenSchedule: run, onOpenTerminal: run, onOpenPreview: run, onOpenFile: run }, new Set(), {}, { toolsFirst: true })} />)
     const groups = screen.getAllByRole('group')
     expect(groups.map((group) => group.getAttribute('aria-label'))).toEqual(['Tools', 'Views'])
     expect(Array.from(groups[0].querySelectorAll('button'), (row) => row.textContent)).toEqual(['Find file', 'Preview', 'Terminal'])
     expect(Array.from(groups[1].querySelectorAll('button'), (row) => row.textContent)).toEqual(['Automations'])
+  })
+})
+
+describe('DockLauncher on desktop and tablet', () => {
+  it('says no tab is open, with the way to open one, and lists no rows', () => {
+    render(<DockLauncher os="macos" items={dockOpenItems('macos', everything)} />)
+    expect(screen.getByText('No tab open')).toBeTruthy()
+    expect(screen.queryAllByRole('button')).toHaveLength(0)
+    expect(screen.queryByRole('group')).toBeNull()
+    // The shortcut as this platform spells it, hidden on touch (no keys to press).
+    const kbd = document.querySelector('kbd')!
+    expect(kbd.textContent).toBe('⌘T')
+    expect(kbd.className).toContain('pointer-coarse:hidden')
+    expect(kbd.parentElement!.textContent).toBe('Open one with +⌘T')
+  })
+
+  it('spells the shortcut for the platform', () => {
+    render(<DockLauncher os="linux" items={dockOpenItems('linux', everything)} />)
+    expect(document.querySelector('kbd')?.textContent).toBe('Ctrl+T')
+  })
+
+  it('draws no arrow without a "+" to point at', () => {
+    render(<DockLauncher os="macos" items={dockOpenItems('macos', everything)} />)
+    expect(document.querySelector('[data-dock-empty-arrow]')).toBeNull()
+  })
+
+  it('points the arrow, hidden from assistive tech, at the "+" above it', () => {
+    const boxes: Record<string, DOMRect> = {
+      plus: new DOMRect(380, 6, 26, 26),
+      body: new DOMRect(0, 38, 480, 520),
+      message: new DOMRect(190, 300, 100, 40),
+    }
+    const spy = spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      if (this.hasAttribute('data-dock-add')) return boxes.plus
+      if (this.hasAttribute('data-dock-empty')) return boxes.body
+      return boxes.message
+    })
+    try {
+      render(
+        <div data-dock-canvas="">
+          <div data-dock-strip=""><button type="button" data-dock-add="">+</button></div>
+          <DockLauncher os="macos" items={dockOpenItems('macos', everything)} />
+        </div>,
+      )
+      const arrow = document.querySelector('[data-dock-empty-arrow]')!
+      expect(arrow.getAttribute('aria-hidden')).toBe('true')
+      // The head's tip sits under the middle of "+", just below the strip.
+      const tip = arrow.querySelector('.oa-arrow-head')!.getAttribute('d')!.split(' L')[1].split(' ').map(Number)
+      expect(tip[0]).toBeCloseTo(393, 0)
+      expect(tip[1]).toBeGreaterThan(0)
+      expect(tip[1]).toBeLessThan(8)
+    } finally {
+      spy.mockRestore()
+    }
+  })
+})
+
+describe('arrowGeometry', () => {
+  it('runs from the start to the end, with the head just past the end', () => {
+    const arrow = arrowGeometry({ x: 280, y: 260 }, { x: 400, y: 4 })!
+    expect(arrow.line.startsWith('M280 260 C')).toBe(true)
+    expect(arrow.line.endsWith(' 400 4')).toBe(true)
+    expect(arrow.length).toBeGreaterThan(256)
+    // The nudge leads toward "+": up.
+    expect(arrow.nudge.y).toBeLessThan(0)
+  })
+
+  it('swings out on the side away from "+", whichever side "+" is on', () => {
+    const firstControlX = (line: string) => Number(line.split(' C')[1].split(' ')[0])
+    expect(firstControlX(arrowGeometry({ x: 280, y: 260 }, { x: 400, y: 4 })!.line)).toBeLessThan(280)
+    expect(firstControlX(arrowGeometry({ x: 200, y: 260 }, { x: 80, y: 4 })!.line)).toBeGreaterThan(200)
+  })
+
+  it('draws nothing when "+" is too close above the start', () => {
+    expect(arrowGeometry({ x: 280, y: 40 }, { x: 400, y: 4 })).toBeNull()
   })
 })

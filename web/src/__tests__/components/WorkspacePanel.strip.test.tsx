@@ -126,11 +126,11 @@ describe('one tab strip', () => {
     expect(screen.getAllByRole('button', { name: /^Restore canvas/ })).toHaveLength(1)
   })
 
-  it('closing the last tab shows the launcher in the same strip', async () => {
+  it('closing the last tab says no tab is open, under the same strip', async () => {
     await renderPanel({ viewRequest: GIT })
     await act(async () => { screen.getByRole('button', { name: 'Close Changes' }).click() })
     expect(screen.queryByRole('button', { name: 'Changes' })).toBeNull()
-    expect(screen.getByRole('group', { name: 'Open in canvas' })).toBeTruthy()
+    expect(screen.getByText('No tab open')).toBeTruthy()
     expect(document.querySelectorAll('[data-dock-strip]')).toHaveLength(1)
   })
 })

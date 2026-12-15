@@ -161,7 +161,7 @@ async function runJourney(browser, name, run, width, report) {
     /**
      * Open the Review panel and the tool named `tool` in it ("Git" or
      * "Terminal"). The panel is in one of three states: the tool is already
-     * showing, the launcher lists it, or another tool is open and the
+     * showing, an empty phone panel lists it, or the
      * "Open in canvas" menu lists it. `ready` picks the element that
      * proves the tool is showing.
      */

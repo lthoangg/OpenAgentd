@@ -22,6 +22,7 @@ view; find code paths in the source when you need them.
 | [Changes and History](review.md) | `review` | A file the agent changed shows in the Changes tab with its diff, and matches `git diff` on disk |
 | [What a turn changed](turn-changes.md) | `turn-changes` | A shell command's and a script's file edits list under each reply with line counts and open their diff, also after a reload; the canvas button counts the uncommitted files, and the header line does not |
 | [Terminal](terminal.md) | `terminal` | A command typed in the panel's terminal runs in the session's workspace; on a phone, the key bar and the touch gestures |
+| [Empty canvas](canvas-empty.md) | `canvas-empty` | An empty canvas says "No tab open" and its dotted arrow ends under "+", maximized too; ⌘T opens the menu there; a phone keeps the list |
 | [New tab and Switch tab](switch-tab.md) | `switch-tab` | ⌘T opens the canvas's "Open in canvas" menu, showing a hidden canvas first; the palette's Switch tab… lists the open tabs, a pick shows the tab and the canvas; nothing on a phone |
 | [Pin session](pin-session.md) | `pin-session` | ⌘K → Pin session / Unpin session for the session on show; it joins or leaves the sidebar's Pinned section; nothing on a phone |
 | [Script tool row](script.md) | `script` | A `script` call's nested tool calls run; its row shows the code, the calls and the result, and is the same after a reload |

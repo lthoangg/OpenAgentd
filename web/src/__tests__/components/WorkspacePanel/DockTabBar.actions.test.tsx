@@ -191,10 +191,10 @@ describe('the tab menu', () => {
       expect(screen.queryByRole('menu', { name: 'Open in canvas' })).toBeNull()
     })
 
-    it('opens no menu over an empty canvas, whose launcher lists the same rows', () => {
+    it('opens it over an empty canvas too, which only points at "+"', () => {
       requestDockAddMenu()
       renderStrip({ tabs: [], activeTabId: undefined })
-      expect(screen.queryByRole('menu', { name: 'Open in canvas' })).toBeNull()
+      expect(screen.getByRole('menu', { name: 'Open in canvas' })).toBeTruthy()
       expect(useDockAddMenuRequest.getState().pending).toBe(false)
     })
 

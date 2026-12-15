@@ -165,7 +165,7 @@ export function WorkspacePanel({
   attachmentRequest?: AttachmentTabRequest | null
   /**
    * Grows when the user opens the panel (⌘D, the header button): if it opens
-   * empty, the launcher's first row takes focus.
+   * empty, its first choice takes focus (useDockOpenFocus.ts).
    */
   launcherFocusKey?: number
   /**
@@ -518,7 +518,7 @@ export function WorkspacePanel({
       case 'preview':
         return null
       default:
-        return <DockLauncher items={openItems} phone={phone} />
+        return <DockLauncher items={openItems} os={os} phone={phone} />
     }
   }
 

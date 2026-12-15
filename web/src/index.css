@@ -1623,6 +1623,32 @@ html[data-app-hidden="true"] *::after {
 @media (prefers-reduced-motion: reduce) {
   .oa-live-ring { display: none; }
 }
+/* An empty canvas's arrow to "+" (WorkspacePanel/DockEmptyArrow.tsx): the
+ * dots draw in behind a mask, the head pops in, the arrow nudges toward "+"
+ * twice and rests. It never loops; under reduced motion it is drawn and still. */
+@keyframes oa-arrow-draw {
+  to { stroke-dashoffset: 0; }
+}
+@keyframes oa-arrow-head {
+  from { opacity: 0; translate: calc(var(--nudge-x) * -1) calc(var(--nudge-y) * -1); }
+}
+@keyframes oa-arrow-nudge {
+  50% { translate: var(--nudge-x) var(--nudge-y); }
+}
+.oa-arrow-draw {
+  stroke-dasharray: var(--arrow-length);
+  stroke-dashoffset: var(--arrow-length);
+  animation: oa-arrow-draw var(--motion-glacial) var(--ease-out) var(--motion-fast) forwards;
+}
+.oa-arrow-head {
+  animation: oa-arrow-head var(--motion-base) var(--ease-out) var(--motion-glacial) backwards;
+}
+.oa-arrow-nudge {
+  animation: oa-arrow-nudge var(--motion-loop) var(--ease-in-out) calc(var(--motion-glacial) + var(--motion-slow)) 2;
+}
+@media (prefers-reduced-motion: reduce) {
+  .oa-arrow-draw, .oa-arrow-head, .oa-arrow-nudge { animation: none; stroke-dashoffset: 0; }
+}
 /* Work in progress said in words ("Thinking…", a running tool's name and
  * target): a light passes over the label, as Apple Intelligence marks it. The words stay the muted
  * tone (AA) with the ink tone sweeping across; under reduced motion the

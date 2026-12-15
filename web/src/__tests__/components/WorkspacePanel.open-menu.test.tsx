@@ -20,6 +20,7 @@ import { isOverlayOpen } from '@/stores/overlay-state'
 import { queryKeys } from '@/queries/keys'
 import type { SessionGoal, SessionPlan } from '@/api/types'
 import { runOf } from '@/stores/useAgentStore/run-state'
+import { requestDockAddMenu } from '@/components/WorkspacePanel/dock-add-menu-request'
 
 const WORKSPACE = '/repo/project'
 
@@ -189,29 +190,10 @@ describe('Review dock "+" menu', () => {
   })
 
   // The phone has no More sheet: terminal, find file and scheduled tasks open
-  // from the Review panel. Once it shows (the header button, or a swipe from
-  // the right edge), the empty launcher opens each in one tap and the "+"
-  // menu, beside open tabs, in two.
+  // from the canvas. Beside open tabs, the "+" menu opens each in two taps
+  // (an empty phone canvas lists them itself: WorkspacePanel.phone.test.tsx).
   describe('on a phone, without the More sheet', () => {
     beforeEach(() => useUIStore.setState({ uiOverlay: { kind: 'none' } }))
-
-    it('opens find file and terminal from the empty launcher in one tap', async () => {
-      await renderPanel({ mobile: true, plan: null })
-      const user = userEvent.setup()
-      const launcher = () => screen.getByRole('group', { name: 'Open in canvas' })
-
-      await user.click(within(launcher()).getByRole('button', { name: /^Find file…/ }))
-      expect(isOverlayOpen(useUIStore.getState(), 'quickOpen')).toBe(true)
-
-      await user.click(within(launcher()).getByRole('button', { name: 'Terminal' }))
-      expect(screen.getByRole('button', { name: /^Close Terminal 1/ })).toBeTruthy()
-    })
-
-    it('opens scheduled tasks from the empty launcher in one tap', async () => {
-      await renderPanel({ mobile: true, plan: null })
-      await userEvent.setup().click(within(screen.getByRole('group', { name: 'Open in canvas' })).getByRole('button', { name: 'Automations' }))
-      expect(screen.getByRole('button', { name: 'Automations' }).getAttribute('aria-current')).toBe('true')
-    })
 
     it('opens each from "+" beside open tabs in two taps', async () => {
       await renderPanel({ mobile: true })
@@ -260,25 +242,28 @@ describe('Review dock "+" menu', () => {
     expect(await screen.findByRole('button', { name: 'Result' })).toBeTruthy()
   })
 
-  it('puts a live goal on the empty launcher', async () => {
-    await renderPanel({ plan: null, goal: GOAL })
-    const launcher = screen.getByRole('group', { name: 'Open in canvas' })
-    expect(launcher.textContent).toContain('Result')
-    expect(screen.getByRole('heading', { name: 'Open in canvas' })).toBeTruthy()
-  })
-
-  it('lists on the empty launcher what the "+" menu lists, views then tools', async () => {
+  it('says an empty canvas has no tab open, and lists nothing of its own', async () => {
     await renderPanel({ plan: null })
-    const launcher = screen.getByRole('group', { name: 'Open in canvas' })
-    const names = within(launcher).getAllByRole('button').map((row) => row.getAttribute('aria-label')?.replace(/ \(.*\)$/, ''))
-    expect(names).toEqual(['Changes', 'History', 'Automations', 'Usage', 'Terminal', 'Preview', 'Find file…'])
-    expect(launcher.querySelectorAll('[data-launcher-divider]')).toHaveLength(1)
+    const empty = document.querySelector<HTMLElement>('[data-dock-empty]')!
+    expect(within(empty).getByText('No tab open')).toBeTruthy()
+    // The way to open one: "+" and its shortcut, spelled for this platform.
+    expect(empty.textContent).toContain('Open one with +')
+    expect(empty.querySelector('kbd')?.textContent).toBe('Ctrl+T')
+    expect(within(empty).queryAllByRole('button')).toHaveLength(0)
+    expect(screen.queryByRole('group', { name: 'Open in canvas' })).toBeNull()
 
-    await userEvent.setup().click(within(launcher).getByRole('button', { name: 'Automations' }))
+    await userEvent.setup().click(within(await openMenu()).getByRole('menuitem', { name: 'Automations' }))
     expect(screen.getByRole('button', { name: 'Automations' }).getAttribute('aria-current')).toBe('true')
+    expect(document.querySelector('[data-dock-empty]')).toBeNull()
   })
 
-  it('opened by the user with nothing in it, puts focus on the launcher, and the arrows move down its rows', async () => {
+  it('opens the "+" menu on New tab (⌘T) over an empty canvas', async () => {
+    await renderPanel({ plan: null })
+    await act(async () => requestDockAddMenu())
+    expect(screen.getByRole('menu', { name: 'Open in canvas' })).toBeTruthy()
+  })
+
+  it('opened by the user with nothing in it, puts focus on "+", and Return opens its menu', async () => {
     const { WorkspacePanel } = await import('@/components/WorkspacePanel')
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     // The shell mounts the panel as it opens, with the request that opened it.
@@ -288,23 +273,13 @@ describe('Review dock "+" menu', () => {
         <WorkspacePanel workspace={WORKSPACE} open sessionId="session-1" plan={null} launcherFocusKey={1} onRequestHandled={(slot, key) => { if (slot === 'launcherFocus') handled.push(key) }} />
       </QueryClientProvider>,
     )
-    const launcher = await screen.findByRole('group', { name: 'Open in canvas' })
-    const rows = within(launcher).getAllByRole('button')
+    const plus = await screen.findByRole('button', { name: 'Open in canvas' })
     // Two animation frames after opening; give a loaded machine time for them.
-    await waitFor(() => expect(document.activeElement).toBe(rows[0]), { timeout: 3000 })
+    await waitFor(() => expect(document.activeElement).toBe(plus), { timeout: 3000 })
     expect(handled).toEqual([1])
 
-    const user = userEvent.setup()
-    await user.keyboard('{ArrowDown}')
-    expect(document.activeElement).toBe(rows[1])
-    await user.keyboard('{End}')
-    expect(document.activeElement).toBe(rows.at(-1))
-    await user.keyboard('{ArrowDown}')
-    expect(document.activeElement).toBe(rows[0])
-    await user.keyboard('{ArrowUp}')
-    expect(document.activeElement).toBe(rows.at(-1))
-    await user.keyboard('{Home}')
-    expect(document.activeElement).toBe(rows[0])
+    await userEvent.setup().keyboard('{Enter}')
+    expect(screen.getByRole('menu', { name: 'Open in canvas' })).toBeTruthy()
     // Mounts the whole panel and waits two frames: slow on a loaded machine.
   }, 20_000)
 

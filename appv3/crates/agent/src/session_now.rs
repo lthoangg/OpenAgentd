@@ -6,7 +6,7 @@
 //! |---------------|------------|-----------------------------------------------|
 //! | `working`     | `tool`     | the running call and its target (`shell · make verify-v3`), else `Thinking` |
 //! | `needs_input` | `question` | `Asks: <question>`, `Plan waits for your review`, or `Approve <tool>` |
-//! | `waiting`     | `waiting`  | `Waits on: <command>`, else `Waits on its agents` |
+//! | `waiting`     | `waiting`  | `Waits on: <command>`, else `Waits on its agents` while one works, else `Waits for a report` |
 //!
 //! `tail` is the running call's last output lines; `edits` says the turn
 //! started a `patch` (two sessions editing one checkout can collide).
@@ -25,7 +25,7 @@ pub async fn now(pool: &DbPool, snapshot: &Snapshot, session_id: &str, activity:
         SessionActivity::Idle => None,
         SessionActivity::Working => Some(working(session_id)),
         SessionActivity::NeedsInput => Some(needs_input(pool, snapshot, session_id).await),
-        SessionActivity::Waiting => Some(waiting(session_id)),
+        SessionActivity::Waiting => Some(waiting(pool, snapshot, session_id).await),
     }
 }
 
@@ -57,16 +57,20 @@ async fn needs_input(pool: &DbPool, snapshot: &Snapshot, session_id: &str) -> Va
     json!({"kind": "question", "label": label})
 }
 
-fn waiting(session_id: &str) -> Value {
+async fn waiting(pool: &DbPool, snapshot: &Snapshot, session_id: &str) -> Value {
     let api = db::codec::api_uuid(session_id);
     let command = crate::background_commands::running(&api).into_iter().find(|j| j.wait).map(|j| j.command);
-    waiting_from(command.as_deref())
+    // The agents it started, and the sessions it waits on a report from.
+    let mut agents: Vec<String> = db::list_child_sessions(pool, std::slice::from_ref(&api)).await.unwrap_or_default().into_iter().map(|c| c.id).collect();
+    agents.extend(crate::delegation::waiting_on(pool, &api).await.into_iter().map(|l| l.session_id));
+    waiting_from(command.as_deref(), agents.iter().any(|a| snapshot.own_activity(a).is_active()))
 }
 
-fn waiting_from(command: Option<&str>) -> Value {
-    let label = match command {
-        Some(c) => format!("Waits on: {}", one_line(c)),
-        None => "Waits on its agents".to_string(),
+fn waiting_from(command: Option<&str>, agents_busy: bool) -> Value {
+    let label = match (command, agents_busy) {
+        (Some(c), _) => format!("Waits on: {}", one_line(c)),
+        (None, true) => "Waits on its agents".to_string(),
+        (None, false) => "Waits for a report".to_string(),
     };
     json!({"kind": "waiting", "label": label})
 }
@@ -115,9 +119,10 @@ mod tests {
     }
 
     #[test]
-    fn waiting_names_the_command_else_the_agents() {
-        assert_eq!(waiting_from(Some("bun test  src/quiz")), json!({"kind": "waiting", "label": "Waits on: bun test src/quiz"}));
-        assert_eq!(waiting_from(None), json!({"kind": "waiting", "label": "Waits on its agents"}));
+    fn waiting_names_the_command_else_the_agents_at_work() {
+        assert_eq!(waiting_from(Some("bun test  src/quiz"), false), json!({"kind": "waiting", "label": "Waits on: bun test src/quiz"}));
+        assert_eq!(waiting_from(None, true), json!({"kind": "waiting", "label": "Waits on its agents"}));
+        assert_eq!(waiting_from(None, false), json!({"kind": "waiting", "label": "Waits for a report"}));
     }
 
     #[test]

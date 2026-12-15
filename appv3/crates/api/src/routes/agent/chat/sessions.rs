@@ -66,7 +66,7 @@ pub(super) async fn list_sessions(State(st): State<AppState>, q: Qs) -> ApiResul
     } else if active_only {
         // A session only compacting while idle is not active (its activity
         // stays `idle`); one compacting while it waits is, as owed work.
-        let mut rows = db::get_sessions_by_ids(&st.pool, &snapshot.active_ids()).await?;
+        let mut rows = snapshot.active_sessions(&st.pool).await?;
         rows.retain(|s| workspaces.is_empty() || workspaces.contains(&s.workspace));
         rows.sort_by(|a, b| (&b.created_at, &b.id).cmp(&(&a.created_at, &a.id)));
         (rows, None, false)

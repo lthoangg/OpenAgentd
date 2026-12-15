@@ -23,10 +23,18 @@
 //! Like v2's Alembic environment, migrations run with `foreign_keys=OFF`
 //! (so the DELETEs in 00000021 do not cascade) under a sibling
 //! `<db>.migrate.lock` file lock, and each revision is applied atomically.
+//!
+//! Every process holds a shared lock on `<db>.users.lock` while it has the
+//! database open, and one with revisions to apply first waits for that lock
+//! alone. sqlx keeps each statement's column list, so a running older
+//! server whose `SELECT *` gains a column panics on its next read: an app
+//! update starts the new server while the old one is still saving its turns.
 
 use anyhow::{bail, Context, Result};
 use sqlx::{Connection, SqliteConnection, SqlitePool};
-use std::path::Path;
+
+mod lock;
+use lock::{hold_shared, migration_lock, wait_for_sole_use};
 
 /// Alembic head revision this build is schema-compatible with.
 pub const ALEMBIC_HEAD: &str = "00000043";
@@ -416,9 +424,17 @@ pub async fn run_migrations(pool: &SqlitePool) -> Result<SchemaState> {
         None => None,
     };
     let mut conn = pool.acquire().await?;
+    let alone = match &db_file {
+        Some(f) if !at_head(&mut conn).await? => Some(wait_for_sole_use(f).await?),
+        _ => None,
+    };
     sqlx::raw_sql("PRAGMA foreign_keys=OFF").execute(&mut *conn).await?;
     let res = upgrade(&mut conn).await;
     let _ = sqlx::raw_sql("PRAGMA foreign_keys=ON").execute(&mut *conn).await;
+    drop(alone);
+    if let Some(f) = &db_file {
+        hold_shared(f)?;
+    }
     let state = res.inspect_err(|e| tracing::error!("auto_migrate_failed error={}", e))?;
     if state != SchemaState::Current {
         tracing::info!("auto_migrate_complete");
@@ -450,16 +466,13 @@ async fn optimize(conn: &mut SqliteConnection) {
     let _ = sqlx::query("PRAGMA wal_checkpoint(TRUNCATE)").execute(&mut *conn).await;
 }
 
-/// Exclusive lock on `<db>.migrate.lock`.
-fn migration_lock(db: &Path) -> Result<std::fs::File> {
-    let name = db.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-    let path = db.with_file_name(format!("{name}.migrate.lock"));
-    if let Some(p) = path.parent() {
-        std::fs::create_dir_all(p)?;
+/// Whether the database is stamped at [`ALEMBIC_HEAD`].
+async fn at_head(conn: &mut SqliteConnection) -> Result<bool> {
+    if !table_exists(conn, "alembic_version").await? {
+        return Ok(false);
     }
-    let f = std::fs::File::create(&path)?;
-    f.lock()?;
-    Ok(f)
+    let v: Option<String> = sqlx::query_scalar("SELECT version_num FROM alembic_version LIMIT 1").fetch_optional(&mut *conn).await?;
+    Ok(v.as_deref() == Some(ALEMBIC_HEAD))
 }
 
 #[cfg(test)]

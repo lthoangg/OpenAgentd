@@ -118,7 +118,7 @@ irm https://openagentd.dev/install.ps1 | iex
 brew install --cask lthoangg/tap/openagentd
 ```
 
-The [setup guide](https://openagentd.dev/download/desktop/) has the details, and every build is on the [releases page](https://github.com/lthoangg/openagentd/releases/latest). The Windows installer is signed through SignPath Foundation (see the [code signing policy](https://openagentd.dev/code-signing-policy/)).
+The [setup guide](https://openagentd.dev/download/desktop/) has the details, and every build is on the [releases page](https://github.com/lthoangg/openagentd/releases/latest). Windows builds are not code-signed yet, so Windows may ask you to confirm the first launch.
 
 **iPhone, iPad and Android.** The apps connect to OpenAgentd on your computer, so the work still happens there. Get the iOS app on the [App Store](https://apps.apple.com/app/openagentd/id6831600179) and the Android APK from the [latest release](https://github.com/lthoangg/openagentd/releases/latest); see the [iOS](https://openagentd.dev/download/ios/) and [Android](https://openagentd.dev/download/android/) guides. <!-- copy-check: ignore -->
 

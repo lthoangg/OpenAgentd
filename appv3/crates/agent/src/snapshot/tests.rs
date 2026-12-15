@@ -13,7 +13,7 @@ async fn track_restore_roundtrip() {
     // Use an explicit gitdir under tmp by pointing snapshot internals at it.
     let gitdir = tmp.path().join("snap");
     assert!(init_repo(&gitdir, &ws).await);
-    let paths = list_candidate_paths(&gitdir, &ws).await;
+    let paths = list_candidate_paths(&gitdir, &ws, MAX_NEW_FILES).await.unwrap();
     assert_eq!(paths.len(), 2);
     assert!(stage(&gitdir, &ws, &paths).await);
     let (gd, wt) = (p(&gitdir), p(&ws));
@@ -22,13 +22,32 @@ async fn track_restore_roundtrip() {
     std::fs::write(ws.join("a.txt"), "two").unwrap();
     std::fs::write(ws.join("c.txt"), "new").unwrap();
     std::fs::remove_file(ws.join("sub/b.txt")).unwrap();
-    let live = list_candidate_paths(&gitdir, &ws).await;
+    let live = list_candidate_paths(&gitdir, &ws, MAX_NEW_FILES).await.unwrap();
     stage(&gitdir, &ws, &live).await;
     let d = git(&wt_args(&gd, &wt, &["diff-index", "-R", "--cached", "--name-status", "-r", "-z", "--no-renames", &t1]), Some(&ws), &[], None).await;
     let s = String::from_utf8_lossy(&d.stdout).replace('\0', "|");
     assert!(s.contains("M|a.txt") && s.contains("A|sub/b.txt") && s.contains("D|c.txt"), "{s}");
     delete_extras(&ws, &["c.txt".into()]);
     assert!(!ws.join("c.txt").exists());
+}
+
+/// The CLI engine refuses a workspace with more new files than the limit,
+/// like the gix engine (`snapshot_gix::tests`).
+#[tokio::test]
+async fn cli_refuses_more_new_files_than_the_limit() {
+    if !is_available() {
+        return;
+    }
+    let tmp = tempfile::tempdir().unwrap();
+    let ws = tmp.path().join("ws");
+    std::fs::create_dir_all(&ws).unwrap();
+    for i in 0..3 {
+        std::fs::write(ws.join(format!("{i}.json")), "{}").unwrap();
+    }
+    let gitdir = tmp.path().join("snap");
+    assert!(init_repo(&gitdir, &ws).await);
+    assert!(list_candidate_paths(&gitdir, &ws, 2).await.is_err());
+    assert_eq!(list_candidate_paths(&gitdir, &ws, 3).await.unwrap().len(), 3);
 }
 
 /// Two snapshot trees compare file by file, with line counts, whatever made
@@ -46,7 +65,7 @@ async fn diff_trees_lists_what_changed_between_two_snapshots() {
     let gitdir = tmp.path().join("snap");
     assert!(init_repo(&gitdir, &ws).await);
     let write_tree = || async {
-        let live = list_candidate_paths(&gitdir, &ws).await;
+        let live = list_candidate_paths(&gitdir, &ws, MAX_NEW_FILES).await.unwrap();
         stage(&gitdir, &ws, &live).await;
         git(&wt_args(&p(&gitdir), &p(&ws), &["write-tree"]), Some(&ws), &[], None).await.text().trim().to_string()
     };
@@ -124,7 +143,7 @@ async fn repack_drops_refs_whose_objects_are_gone_and_keeps_the_rest() {
     assert!(gitdir.join("objects/info/alternates").exists(), "seeded from the workspace repo");
     let (gd, wt) = (p(&gitdir), p(&ws));
     write(&ws, "b.txt", b"new");
-    let paths = list_candidate_paths(&gitdir, &ws).await;
+    let paths = list_candidate_paths(&gitdir, &ws, MAX_NEW_FILES).await.unwrap();
     assert!(stage(&gitdir, &ws, &paths).await);
     let borrowed = git(&wt_args(&gd, &wt, &["write-tree"]), Some(&ws), &[], None).await.text().trim().to_string();
     ensure_ref(&gitdir, &borrowed).await;
@@ -247,7 +266,7 @@ async fn gix_engine_matches_git_cli() {
     for step in 0..5 {
         mutate(&ws_g, step);
         mutate(&ws_c, step);
-        let tg = crate::snapshot_gix::track(&gd_g, &ws_g, last_g.as_deref(), MAX_FILE_SIZE).unwrap();
+        let tg = crate::snapshot_gix::track(&gd_g, &ws_g, last_g.as_deref(), MAX_FILE_SIZE, MAX_NEW_FILES).unwrap();
         let tc = track_cli("cli", &gd_c, &ws_c, &key_c).await.unwrap();
         LAST_HASHES.lock().unwrap().insert(key_c.clone(), tc.clone());
         assert_eq!(tg, tc, "tree mismatch after step {step}");
@@ -268,7 +287,7 @@ async fn gix_engine_matches_git_cli() {
 
     // Restore the first snapshot with gix; re-tracking must reproduce it.
     let first = first.unwrap();
-    let r = crate::snapshot_gix::restore(&gd_g, &ws_g, &first, false, MAX_FILE_SIZE).unwrap();
+    let r = crate::snapshot_gix::restore(&gd_g, &ws_g, &first, false, MAX_FILE_SIZE, MAX_NEW_FILES).unwrap();
     delete_extras(&ws_g, &r.removed);
     assert!(r.added.contains(&"dir/b.txt".to_string()), "{:?}", r.added);
     assert!(r.removed.contains(&"dir/new.txt".to_string()), "{:?}", r.removed);
@@ -280,7 +299,7 @@ async fn gix_engine_matches_git_cli() {
         assert!(std::fs::metadata(ws_g.join("run.sh")).unwrap().permissions().mode() & 0o111 != 0);
         assert_eq!(std::fs::read_link(ws_g.join("link")).unwrap(), Path::new("a.txt"));
     }
-    let again = crate::snapshot_gix::track(&gd_g, &ws_g, None, MAX_FILE_SIZE).unwrap();
+    let again = crate::snapshot_gix::track(&gd_g, &ws_g, None, MAX_FILE_SIZE, MAX_NEW_FILES).unwrap();
     // `nested/` (an untracked repo dir after restore) re-adds as a gitlink.
     let (gd, wt) = (p(&gd_g), p(&ws_g));
     let d = git(&wt_args(&gd, &wt, &["diff-tree", "-r", "--name-only", &first, &again]), Some(&ws_g), &[], None).await.text();

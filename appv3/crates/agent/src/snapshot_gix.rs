@@ -29,6 +29,18 @@ pub(crate) type Result<T> = std::result::Result<T, Error>;
 const USER_EMAIL: &str = "snapshot@openagentd.local";
 const USER_NAME: &str = "openagentd-snapshot";
 
+/// More new (untracked, not ignored) files than one snapshot stages.
+#[derive(Debug)]
+pub(crate) struct TooManyNewFiles(pub usize);
+
+impl std::fmt::Display for TooManyNewFiles {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "more than {} new files to snapshot", self.0)
+    }
+}
+
+impl std::error::Error for TooManyNewFiles {}
+
 /// Open the snapshot repo with the same per-call overrides the CLI engine
 /// passes (`CORE_FLAGS` + `--work-tree`).
 pub(crate) fn open(gitdir: &Path, workspace: &Path) -> Result<gix::Repository> {
@@ -125,13 +137,14 @@ struct Staged {
 }
 
 /// `list_candidate_paths` + `stage`, applied to `index` in memory.
-fn stage_changes(repo: &gix::Repository, workspace: &Path, index: &mut gix::index::File, max_untracked: u64) -> Result<Staged> {
+fn stage_changes(repo: &gix::Repository, workspace: &Path, index: &mut gix::index::File, max_untracked: u64, max_new_files: usize) -> Result<Staged> {
     use gix::status::index_worktree::Item;
     use gix::status::plumbing::index_as_worktree::{Change, EntryStatus};
 
     let mut removed: Vec<BString> = vec![];
     let mut restage: Vec<BString> = vec![];
     let mut stat_fix: Vec<(BString, Stat)> = vec![];
+    let mut new_files = 0usize;
     let iter = repo
         .status(gix::progress::Discard)?
         .index(gix::worktree::IndexPersistedOrInMemory::InMemory(index.clone()))
@@ -154,7 +167,14 @@ fn stage_changes(repo: &gix::Repository, workspace: &Path, index: &mut gix::inde
                 // anything `stat` can't follow, e.g. dangling symlinks).
                 match std::fs::metadata(workspace.join(gix::path::from_bstr(entry.rela_path.as_bstr())?)) {
                     Ok(m) if m.len() > max_untracked => continue,
-                    Ok(_) => restage.push(entry.rela_path),
+                    Ok(_) => {
+                        // Dropping the iterator on return stops the walk too.
+                        new_files += 1;
+                        if new_files > max_new_files {
+                            return Err(Box::new(TooManyNewFiles(max_new_files)));
+                        }
+                        restage.push(entry.rela_path)
+                    }
                     Err(_) => continue,
                 }
             }
@@ -305,10 +325,10 @@ fn ensure_ref(repo: &gix::Repository, tree: ObjectId) -> Result<()> {
 
 /// Snapshot `workspace` into the repo at `gitdir` → tree hash. When nothing
 /// changed and `last` is known, returns `last` without writing anything.
-pub(crate) fn track(gitdir: &Path, workspace: &Path, last: Option<&str>, max_untracked: u64) -> Result<String> {
+pub(crate) fn track(gitdir: &Path, workspace: &Path, last: Option<&str>, max_untracked: u64, max_new_files: usize) -> Result<String> {
     let repo = open(gitdir, workspace)?;
     let mut index = load_index(&repo)?;
-    let staged = stage_changes(&repo, workspace, &mut index, max_untracked)?;
+    let staged = stage_changes(&repo, workspace, &mut index, max_untracked, max_new_files)?;
     if staged.dirty {
         write_index(&mut index)?;
     }
@@ -346,10 +366,10 @@ fn flatten_tree(repo: &gix::Repository, id: ObjectId, prefix: &[u8], out: &mut B
 
 /// `diff-index -R --cached <snapshot>` + `checkout-index -f` for the added and
 /// modified paths. Deleting the extras is left to the caller.
-pub(crate) fn restore(gitdir: &Path, workspace: &Path, snapshot: &str, skip_stage: bool, max_untracked: u64) -> Result<Restored> {
+pub(crate) fn restore(gitdir: &Path, workspace: &Path, snapshot: &str, skip_stage: bool, max_untracked: u64, max_new_files: usize) -> Result<Restored> {
     let repo = open(gitdir, workspace)?;
     let mut index = load_index(&repo)?;
-    if !skip_stage && stage_changes(&repo, workspace, &mut index, max_untracked)?.dirty {
+    if !skip_stage && stage_changes(&repo, workspace, &mut index, max_untracked, max_new_files)?.dirty {
         write_index(&mut index)?;
     }
     let tree_id = ObjectId::from_hex(snapshot.as_bytes())?;
@@ -484,11 +504,33 @@ mod tests {
         std::fs::create_dir_all(&old).unwrap();
         std::fs::write(old.join("a.txt"), "a").unwrap();
         init(&gitdir, &old).unwrap();
-        let first = track(&gitdir, &old, None, 1 << 20).unwrap();
+        let first = track(&gitdir, &old, None, 1 << 20, 100).unwrap();
 
         std::fs::rename(&old, &new).unwrap();
         std::fs::write(new.join("b.txt"), "b").unwrap();
-        let second = track(&gitdir, &new, Some(&first), 1 << 20).expect("the moved workspace is snapshotted");
+        let second = track(&gitdir, &new, Some(&first), 1 << 20, 100).expect("the moved workspace is snapshotted");
         assert_ne!(first, second, "b.txt is in the new snapshot");
+    }
+
+    /// A folder of run outputs with no `.gitignore` holds millions of new
+    /// files. Hashing them one by one held the turn that waited on the
+    /// snapshot for minutes, with no reply streaming: past the limit the
+    /// snapshot is refused instead, and writes nothing.
+    #[test]
+    fn refuses_more_new_files_than_the_limit() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (gitdir, ws) = (tmp.path().join("snap"), tmp.path().join("ws"));
+        std::fs::create_dir_all(ws.join("runs")).unwrap();
+        for i in 0..5 {
+            std::fs::write(ws.join("runs").join(format!("{i}.json")), "{}").unwrap();
+        }
+        init(&gitdir, &ws).unwrap();
+        let err = track(&gitdir, &ws, None, 1 << 20, 4).unwrap_err();
+        assert!(err.downcast_ref::<TooManyNewFiles>().is_some(), "{err}");
+        assert!(!gitdir.join("index").exists(), "nothing was staged");
+
+        // Ignored, they no longer count.
+        std::fs::write(ws.join(".gitignore"), "runs/\n").unwrap();
+        track(&gitdir, &ws, None, 1 << 20, 4).expect("the rest is snapshotted");
     }
 }

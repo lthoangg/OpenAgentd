@@ -28,6 +28,11 @@ impl RestoreResult {
 }
 
 const MAX_FILE_SIZE: u64 = 2 * 1024 * 1024;
+/// Most new (untracked, not ignored) files one snapshot stages. The turn
+/// waits for its snapshot before it starts, so a workspace past this (a
+/// folder of run outputs with no `.gitignore`) goes without one rather than
+/// hold the turn while every file is hashed.
+const MAX_NEW_FILES: usize = 20_000;
 const CORE_FLAGS: &[&str] =
     &["--no-optional-locks", "-c", "core.longpaths=true", "-c", "core.symlinks=true", "-c", "core.autocrlf=false", "-c", "core.fsmonitor=false", "-c", "core.quotepath=false"];
 const MAINTENANCE_INTERVAL: u64 = 16;
@@ -614,19 +619,24 @@ fn split_nul(b: &[u8]) -> Vec<String> {
     String::from_utf8_lossy(b).split('\0').filter(|s| !s.is_empty()).map(String::from).collect()
 }
 
-async fn list_candidate_paths(gitdir: &Path, worktree: &Path) -> Vec<String> {
+/// Changed tracked paths and new files under the size cap; `Err` past
+/// `max_new_files` new files (see [`MAX_NEW_FILES`]).
+async fn list_candidate_paths(gitdir: &Path, worktree: &Path, max_new_files: usize) -> Result<Vec<String>, crate::snapshot_gix::TooManyNewFiles> {
     let (gd, wt) = (p(gitdir), p(worktree));
     let a1 = wt_args(&gd, &wt, &["diff-files", "--name-only", "-z", "--", "."]);
     let a2 = wt_args(&gd, &wt, &["ls-files", "--others", "--exclude-standard", "-z", "--", "."]);
     let (d, o) = tokio::join!(git(&a1, Some(worktree), &[], None), git(&a2, Some(worktree), &[], None));
     if d.code != 0 || o.code != 0 {
-        return vec![];
+        return Ok(vec![]);
     }
     let tracked = split_nul(&d.stdout);
     let untracked = split_nul(&o.stdout);
+    if untracked.len() > max_new_files {
+        return Err(crate::snapshot_gix::TooManyNewFiles(max_new_files));
+    }
     let mut seen = HashSet::new();
     if untracked.is_empty() {
-        return tracked.into_iter().filter(|x| seen.insert(x.clone())).collect();
+        return Ok(tracked.into_iter().filter(|x| seen.insert(x.clone())).collect());
     }
     let untracked_set: HashSet<&String> = untracked.iter().collect();
     let mut out = Vec::new();
@@ -643,7 +653,7 @@ async fn list_candidate_paths(gitdir: &Path, worktree: &Path) -> Vec<String> {
         }
         out.push(path.clone());
     }
-    out
+    Ok(out)
 }
 
 async fn stage(gitdir: &Path, worktree: &Path, paths: &[String]) -> bool {
@@ -680,9 +690,10 @@ pub async fn track(session_id: &str, workspace: &Path) -> Option<String> {
     }
     let hash = match engine() {
         Engine::Gix => match track_gix(session_id, &gitdir, workspace, &key).await {
-            Some(h) => Some(h),
-            None if is_available() => track_cli(session_id, &gitdir, workspace, &key).await,
-            None => None,
+            GixTrack::Hash(h) => Some(h),
+            GixTrack::TooManyNewFiles => None,
+            GixTrack::Failed if is_available() => track_cli(session_id, &gitdir, workspace, &key).await,
+            GixTrack::Failed => None,
         },
         Engine::Git => track_cli(session_id, &gitdir, workspace, &key).await,
     }?;
@@ -700,18 +711,29 @@ pub async fn track(session_id: &str, workspace: &Path) -> Option<String> {
     Some(hash)
 }
 
-async fn track_gix(session_id: &str, gitdir: &Path, workspace: &Path, key: &(String, PathBuf)) -> Option<String> {
+enum GixTrack {
+    Hash(String),
+    /// Refused (see [`MAX_NEW_FILES`]): the CLI would walk the same files.
+    TooManyNewFiles,
+    Failed,
+}
+
+async fn track_gix(session_id: &str, gitdir: &Path, workspace: &Path, key: &(String, PathBuf)) -> GixTrack {
     let last = LAST_HASHES.lock().unwrap().get(key).cloned();
     let (g2, w2) = (gitdir.to_path_buf(), workspace.to_path_buf());
-    match tokio::task::spawn_blocking(move || crate::snapshot_gix::track(&g2, &w2, last.as_deref(), MAX_FILE_SIZE)).await {
-        Ok(Ok(h)) => Some(h),
+    match tokio::task::spawn_blocking(move || crate::snapshot_gix::track(&g2, &w2, last.as_deref(), MAX_FILE_SIZE, MAX_NEW_FILES)).await {
+        Ok(Ok(h)) => GixTrack::Hash(h),
+        Ok(Err(e)) if e.is::<crate::snapshot_gix::TooManyNewFiles>() => {
+            tracing::warn!("snapshot_skipped session_id={} reason=too_many_new_files limit={} workspace={}", session_id, MAX_NEW_FILES, workspace.display());
+            GixTrack::TooManyNewFiles
+        }
         Ok(Err(e)) => {
             tracing::warn!("snapshot_gix_track_failed session_id={} error={}", session_id, e);
-            None
+            GixTrack::Failed
         }
         Err(e) => {
             tracing::warn!("snapshot_gix_track_failed session_id={} error={}", session_id, e);
-            None
+            GixTrack::Failed
         }
     }
 }
@@ -719,7 +741,10 @@ async fn track_gix(session_id: &str, gitdir: &Path, workspace: &Path, key: &(Str
 /// The git CLI engine (v2's exact command sequence).
 async fn track_cli(session_id: &str, gitdir: &Path, workspace: &Path, key: &(String, PathBuf)) -> Option<String> {
     let gitdir = gitdir.to_path_buf();
-    let paths = list_candidate_paths(&gitdir, workspace).await;
+    let Ok(paths) = list_candidate_paths(&gitdir, workspace, MAX_NEW_FILES).await else {
+        tracing::warn!("snapshot_skipped session_id={} reason=too_many_new_files limit={} workspace={}", session_id, MAX_NEW_FILES, workspace.display());
+        return None;
+    };
     if !paths.is_empty() {
         stage(&gitdir, workspace, &paths).await;
     } else if let Some(h) = LAST_HASHES.lock().unwrap().get(key).cloned() {
@@ -783,7 +808,7 @@ pub async fn restore(session_id: &str, workspace: &Path, snapshot: &str, skip_st
     let _g = l.lock().await;
     if engine() == Engine::Gix {
         let (g2, w2, s2) = (gitdir.clone(), workspace.to_path_buf(), snapshot.to_string());
-        match tokio::task::spawn_blocking(move || crate::snapshot_gix::restore(&g2, &w2, &s2, skip_stage, MAX_FILE_SIZE)).await {
+        match tokio::task::spawn_blocking(move || crate::snapshot_gix::restore(&g2, &w2, &s2, skip_stage, MAX_FILE_SIZE, MAX_NEW_FILES)).await {
             Ok(Ok(r)) => {
                 delete_extras(workspace, &r.removed);
                 tracing::debug!(
@@ -795,6 +820,11 @@ pub async fn restore(session_id: &str, workspace: &Path, snapshot: &str, skip_st
                 );
                 return RestoreResult { ok: true, added: r.added, modified: r.modified, removed: r.removed };
             }
+            // The CLI would walk the same files: no fallback.
+            Ok(Err(e)) if e.is::<crate::snapshot_gix::TooManyNewFiles>() => {
+                tracing::warn!("snapshot_restore_skipped session_id={} reason=too_many_new_files limit={}", session_id, MAX_NEW_FILES);
+                return RestoreResult::fail();
+            }
             Ok(Err(e)) => tracing::warn!("snapshot_gix_restore_failed session_id={} hash={} error={}", session_id, snapshot, e),
             Err(e) => tracing::warn!("snapshot_gix_restore_failed session_id={} hash={} error={}", session_id, snapshot, e),
         }
@@ -803,7 +833,10 @@ pub async fn restore(session_id: &str, workspace: &Path, snapshot: &str, skip_st
         }
     }
     if !skip_stage {
-        let live = list_candidate_paths(&gitdir, workspace).await;
+        let Ok(live) = list_candidate_paths(&gitdir, workspace, MAX_NEW_FILES).await else {
+            tracing::warn!("snapshot_restore_skipped session_id={} reason=too_many_new_files limit={}", session_id, MAX_NEW_FILES);
+            return RestoreResult::fail();
+        };
         if !live.is_empty() {
             stage(&gitdir, workspace, &live).await;
         }

@@ -18,7 +18,7 @@ export default async function dashboard({ page, expect, step, api, seedSession, 
   // Preconditions: an earlier width's sessions are gone, so the counts are
   // this run's. One session runs a shell command, one waits on a build it
   // started; both in demo on main. A third waits in a worktree.
-  const earlier = ((await api("GET", "/agent/sessions?active=true")).data ?? []).filter((s) => s.title?.startsWith("Dash "))
+  const earlier = ((await api("GET", "/agent/sessions?active=true")).data ?? []).filter((s) => s.title?.includes("Dash "))
   for (const s of earlier) await api("DELETE", `/agent/sessions/${s.id}`).catch(() => {})
   const working = `Dash working ${run}`
   const waiting = `Dash waiting ${run}`
@@ -31,6 +31,22 @@ export default async function dashboard({ page, expect, step, api, seedSession, 
   await seedSession(`${waiting} drive:shell ${wait(`Build ${run}`)}`)
   const tree = await api("POST", "/agent/workspace/worktrees", { source_workspace: demo, name: `dash-${run}` })
   await seedSession(`${elsewhere} drive:shell ${wait(`Other ${run}`)}`, { workspace: tree.directory })
+
+  // One session asks the user a question; a lead started an agent in its own
+  // worktree, so the agent works on another branch than its lead.
+  const asking = `Dash asks ${run}`
+  const lead = `Dash lead ${run}`
+  const agent = `Dash agent ${run}`
+  // Neither is awaited: a question holds its turn open.
+  const start = async (message) => {
+    const body = new FormData()
+    body.set("workspace", demo)
+    body.set("message", message)
+    await api("POST", "/agent/chat", body)
+  }
+  await start(`${asking} drive:ask_human ${JSON.stringify({ questions: [{ question: `Which table ${run}?`, header: "Table" }] })}`)
+  const task = `${agent} drive:shell ${JSON.stringify({ command: "sleep 30; echo agent-done" })}`
+  await start(`${lead} drive:team ${JSON.stringify({ worktree: `dash-agent-${run}`, fork: false, message: task })}`)
 
   const card = (title) => page.getByRole("button", { name: new RegExp(`^${title}`) })
 
@@ -45,17 +61,31 @@ export default async function dashboard({ page, expect, step, api, seedSession, 
     await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible()
   })
 
-  await step("each card says what its session does now; two on main share a pill", async () => {
+  await step("each card says what its session does now; four on main share a pill", async () => {
     await expect(card(working)).toHaveAccessibleName(/Working: shell · sleep 20/)
     await expect(card(waiting)).toHaveAccessibleName(/Waits on: sleep 25/)
     await expect(card(elsewhere)).toBeVisible()
-    await expect(page.getByRole("button", { name: "demo, main: 2 sessions" })).toBeVisible()
+    await expect(page.getByRole("button", { name: "demo, main: 4 sessions" })).toBeVisible()
     // The worktree is its own checkout, so its own pill.
-    await expect(page.getByRole("button", { name: /: 1 session$/ })).toBeVisible()
+    await expect(page.getByRole("button", { name: new RegExp(`dash-${run}: 1 session$`) })).toBeVisible()
+  })
+
+  await step("a session that asks a question stays on the Dashboard, marked as needing you", async () => {
+    await expect(card(asking)).toHaveAccessibleName(/Needs you: Asks: Which table/)
+  })
+
+  await step("an agent on another branch stands right under its lead, and its curve goes to its own branch", async () => {
+    await expect(card(lead)).toHaveAccessibleName(/Waits on its agents/)
+    const leadBox = await card(lead).boundingBox()
+    const agentBox = await card(agent).boundingBox()
+    expect(agentBox.y).toBeGreaterThan(leadBox.y)
+    expect(agentBox.y - leadBox.y).toBeLessThan(80)
+    expect(agentBox.x).toBeGreaterThan(leadBox.x)
+    await expect(page.getByRole("button", { name: /dash-agent-.*: 1 session$/ })).toBeVisible()
   })
 
   await step("a branch pill's menu offers its changes, a terminal and the filter", async () => {
-    await page.getByRole("button", { name: "demo, main: 2 sessions" }).click()
+    await page.getByRole("button", { name: "demo, main: 4 sessions" }).click()
     await page.getByRole("menuitem", { name: "Only this branch" }).click()
     await expect(card(elsewhere)).toHaveCount(0)
     await expect(card(working)).toBeVisible()

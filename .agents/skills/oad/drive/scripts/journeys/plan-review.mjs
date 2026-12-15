@@ -158,7 +158,15 @@ export default async function planReview({ page, expect, step, newSessionInDemo,
     // The chip left the chat box with the message, and the plan was sent back.
     await expect(page.getByText("Plan comments · 1 comment")).toHaveCount(1)
     await expect(review).toHaveCount(0)
-    await expect(page.getByLabel("Transcript").getByText("Changes requested")).toBeVisible()
+    // A decided plan card is one more step of its turn's work, so a turn can
+    // fold it behind its work row ("1 plan update") as it settles: open that
+    // row until the card shows.
+    const decided = page.getByLabel("Transcript").getByText("Changes requested")
+    const folds = page.getByLabel("Transcript").getByRole("button", { name: /\b\d+ plan updates?\b/ })
+    await expect(async () => {
+      for (const fold of await folds.all()) if ((await fold.getAttribute("aria-expanded")) !== "true") await fold.click()
+      await expect(decided).toBeVisible({ timeout: 1000 })
+    }).toPass({ timeout: 10_000 })
     // The server stored the message with the block and the decision, and the model read it.
     const lead = await history(sessionId())
     const user = lead.messages.filter((m) => m.role === "user").pop()

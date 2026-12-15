@@ -589,3 +589,23 @@ describe('one QR scanner for all three kinds of code', () => {
     expect(ran('cloud_join_invite')).toHaveLength(0)
   })
 })
+
+describe('the bottom bar and the keyboard', () => {
+  afterEach(() => document.documentElement.removeAttribute('data-keyboard-open'))
+
+  it('steps aside while the keyboard is up, so the add form above it stays uncovered', async () => {
+    shell(GUEST)
+    render(<ServersScreen active onOpenSessions={() => {}} />)
+    await screen.findByText('Home NAS')
+    const bar = () => document.querySelector('[data-computers-actions]')
+
+    fireEvent.click(within(bar() as HTMLElement).getByRole('button', { name: 'Add by address' }))
+    expect(await screen.findByText('Add a computer by address')).toBeTruthy()
+    act(() => document.documentElement.setAttribute('data-keyboard-open', ''))
+    await waitFor(() => expect(bar()).toBeNull())
+    expect(screen.getByText('Add a computer by address')).toBeTruthy()
+
+    act(() => document.documentElement.removeAttribute('data-keyboard-open'))
+    await waitFor(() => expect(bar()).not.toBeNull())
+  })
+})

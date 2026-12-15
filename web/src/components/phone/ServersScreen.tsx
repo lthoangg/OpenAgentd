@@ -19,6 +19,8 @@
  * computer answers, so a phone can sign in and approve devices first). At
  * the bottom, **Add by address** and one **Scan QR code**, which reads both
  * an account invitation and a computer's connect code (`useScanAnyCode`).
+ * The two buttons step aside while the keyboard is up, so they don't ride
+ * above it over the form being typed in.
  *
  * A computer's sign-in code scanned before this phone can approve devices
  * is held in memory (`account-flow-state`) while the Account sheet signs the phone
@@ -62,6 +64,7 @@ import { cancelQrScan, canScanQr } from '@/lib/qr-scan'
 import { isPhoneCloudShell } from '@/api/phone-cloud'
 import { usePhoneCloudStatus } from '@/queries/phone-cloud'
 import { useLargeTitleCollapse } from '@/components/Sidebar/useLargeTitleCollapse'
+import { useKeyboardOpen } from '@/hooks/use-keyboard-open'
 import { takeServersPrefill, useServersScreenStore } from '@/stores/useServersScreenStore'
 import { ACCOUNT_CLOSED, accountFlowMachine, accountSheetOpen, pendingAddLink, type AccountFlowEvent } from './account-flow-state'
 import { NO_WELCOME, welcomeEvent, welcomeStep } from './welcome-state'
@@ -87,6 +90,7 @@ export function ServersScreen({ active, onOpenSessions }: {
   onOpenSessions?: () => void
 }) {
   const { barRef, titleRef, onScroll } = useLargeTitleCollapse(false)
+  const keyboardOpen = useKeyboardOpen()
   const panel = useRef<AppBackendPanelControl>(null)
   // The Account sheet and what it waits for (account-flow-state). A ref, so
   // the account's changes are read against the flow as it is now; ``flow``
@@ -216,7 +220,7 @@ export function ServersScreen({ active, onOpenSessions }: {
         </div>
       </PullToRefresh>
       {/* Where the thumb rests: add a computer by its address, or scan its code. */}
-      <div data-computers-actions="" className="flex shrink-0 gap-2 border-t border-(--color-border-subtle) bg-(--bg-page) px-4 pt-2.5 pb-safe">
+      {!keyboardOpen && <div data-computers-actions="" className="flex shrink-0 gap-2 border-t border-(--color-border-subtle) bg-(--bg-page) px-4 pt-2.5 pb-safe">
         <Button type="button" variant="secondary" size="lg" className="min-w-0 flex-1" onClick={(event) => panel.current?.openAdd(event.currentTarget)}>
           <Plus aria-hidden="true" />
           Add by address
@@ -227,7 +231,7 @@ export function ServersScreen({ active, onOpenSessions }: {
             Scan QR code
           </Button>
         ) : null}
-      </div>
+      </div>}
       <AccountSheet open={accountSheetOpen(flow)} onClose={closeAccount} note={pendingAdd ? ADD_AFTER_SIGN_IN : null} />
       {addComputer && <AddScannedSheet link={addComputer} onClose={() => setAddComputer(null)} />}
       {scanner.scanning && <QrScanOverlay onCancel={() => { void cancelQrScan() }} />}

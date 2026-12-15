@@ -908,4 +908,6 @@ fn summary_prompts_know_the_session_log_keeps_the_lists() {
         assert!(prompts::s(key).contains("a session log the runtime writes"), "{key}");
     }
     assert!(prompts::s("summary_coding").contains("The session log keeps the lists"));
+    // The log lists only changed files, so the summary still names files the agent only read.
+    assert!(prompts::s("summary_coding").contains("why it matters: read only, or edited"));
 }

@@ -450,6 +450,8 @@ dependencies = [
  "rand 0.10.5",
  "regex",
  "reqwest",
+ "rustls",
+ "rustls-native-certs",
  "serde",
  "serde_json",
  "sha2",

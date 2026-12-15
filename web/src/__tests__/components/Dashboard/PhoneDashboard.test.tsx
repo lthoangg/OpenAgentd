@@ -24,17 +24,17 @@ const row = (id: string, workspace: string, activity: SessionResponse['activity'
   id, title: `Task ${id}`, agent_name: null, created_at: new Date().toISOString(), updated_at: null, workspace, activity, ...extra,
 })
 
-function setup(active: SessionResponse[]) {
+function setup(active: SessionResponse[], { branchRead = true } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
   client.setQueryData(queryKeys.session.sessions.active(), { pages: [{ data: active, has_more: false, next_cursor: null }], pageParams: [null] })
   client.setQueryData(queryKeys.coding.tree(), { chat: { path: '/chat', name: 'Chat' }, repositories: [{ path: '/r/oad', name: 'openagentd', worktrees: [] }] })
-  client.setQueryData(queryKeys.coding.status('/r/oad'), { workspace: '/r/oad', name: 'oad', is_git_repo: true, branch: 'main' })
+  if (branchRead) client.setQueryData(queryKeys.coding.status('/r/oad'), { workspace: '/r/oad', name: 'oad', is_git_repo: true, branch: 'main' })
   const onBack = mock(() => {})
   const rootRoute = createRootRoute({ component: () => <PhoneDashboard active onBack={onBack} /> })
   const sessionRoute = createRoute({ getParentRoute: () => rootRoute, path: '$sessionId', component: () => null })
   const router = createRouter({ routeTree: rootRoute.addChildren([sessionRoute]), history: createMemoryHistory({ initialEntries: ['/'] }) })
   render(<QueryClientProvider client={client}><RouterProvider router={router} /></QueryClientProvider>)
-  return { router, onBack }
+  return { router, onBack, client }
 }
 
 const busy = [
@@ -77,6 +77,17 @@ describe('PhoneDashboard', () => {
     const { router } = setup(busy)
     fireEvent.click(await card('Task a'))
     await waitFor(() => expect(router.state.location.pathname).toBe('/a'))
+  })
+
+  it('keeps a card in place when its checkout\'s branch arrives, instead of drawing it again', async () => {
+    const { client } = setup(busy, { branchRead: false })
+    const before = (await screen.findByText('Task a')).closest('button')!
+    await act(async () => {
+      await client.cancelQueries({ queryKey: queryKeys.coding.status('/r/oad') })
+      client.setQueryData(queryKeys.coding.status('/r/oad'), { workspace: '/r/oad', name: 'oad', is_git_repo: true, branch: 'main' })
+      await client.invalidateQueries({ queryKey: ['dashboard-statuses'] })
+    })
+    expect(await card('Task a')).toBe(before)
   })
 
   it('opens the chat, then its plan view, on Review plan', async () => {

@@ -43,7 +43,10 @@ export function DashboardCards({
   return (
     <div data-dashboard-cards="" className="flex flex-col gap-2.5">
       {nodes.map(({ repo, node, depths }) => (
-        <section key={node.key} aria-label={`${repo.name}, ${node.branch ?? repo.name}`} className="rounded-panel border border-(--color-border-subtle) bg-(--bg-key) p-2">
+        // Keyed by its checkout, known from the start: `node.key` names the
+        // branch once the checkout's status answers, and a new key would draw
+        // the cards again under a finger or a focused card.
+        <section key={node.checkout} aria-label={`${repo.name}, ${node.branch ?? repo.name}`} className="rounded-panel border border-(--color-border-subtle) bg-(--bg-key) p-2">
           <button type="button" className="relative touch-hit mb-1.5 rounded-md px-1 text-xs font-semibold text-(--color-text) hover:bg-(--color-fill-hover) phone:text-subhead" onClick={() => onFilterRepository(repo.path)} aria-label={`Only ${repo.name}`}>
             {repo.name}
           </button>

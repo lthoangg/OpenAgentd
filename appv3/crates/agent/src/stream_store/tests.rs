@@ -423,6 +423,18 @@ async fn a_resolved_question_with_no_turn_does_not_make_one() {
     }
 }
 
+/// An approval resolved after its turn expired only closes a card; a turn
+/// made for it would read as running.
+#[tokio::test]
+async fn a_resolved_approval_with_no_turn_does_not_make_one() {
+    let s = leak();
+    let resolved = Envelope::typed(
+        json!({"type": "approval_resolved", "approval_id": "a1", "session_id": "ra", "tool_call_id": "c1", "outcome": "approved", "rule": null, "rule_error": null}),
+    );
+    s.push_event("ra", &resolved, true);
+    assert!(!s.has_turn("ra") && !s.is_running("ra") && s.running_session_ids().is_empty());
+}
+
 /// The row was read just before a new message superseded it and started
 /// a turn: that turn must not replay the closed question.
 #[tokio::test]

@@ -7,6 +7,18 @@ import { readSSE } from '../sse'
 import type { SSECallbacks } from '../sse'
 import { parseDetailOrThrow } from './_shared'
 
+/** Where a language server comes from (`appv3_tools::lsp::languages::Source`). */
+export type LspServerSource = 'bundled' | 'managed' | 'path' | 'settings' | 'missing'
+
+/** A checked language: its file types, the servers an edit would start, and how many projects run one now. */
+export type LspLanguage = {
+  id: string
+  name: string
+  extensions: string[]
+  servers: { name: string; source: LspServerSource; install: string | null }[]
+  running: number
+}
+
 export type LspToolsStatus = {
   /** Settings → Tools → Code checks; off stops the servers and skips checks. */
   enabled: boolean
@@ -18,6 +30,8 @@ export type LspToolsStatus = {
     language_server_version: string
     typescript_version: string
   }
+  /** Absent from a server that predates the language list. */
+  languages?: LspLanguage[]
 }
 
 export async function installTypeScriptLsp(): Promise<LspToolsStatus> {

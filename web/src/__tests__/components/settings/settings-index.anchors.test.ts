@@ -26,7 +26,7 @@ const PAGE_SOURCES: Record<TopLevelSection, readonly string[]> = {
   local_servers: [`${P}/settings.local_servers.tsx`, 'components/AppBackendPanel.tsx', 'components/network-access/NetworkAccessCard.tsx', 'components/network-access/DirectSessionsCard.tsx'],
   account_devices: [`${P}/settings.account_devices.tsx`, `${P}/settings.remote.tsx`, 'components/account/DeviceRows.tsx'],
   about: [`${P}/settings.about.tsx`],
-  tools: [`${P}/settings.tools.tsx`],
+  tools: [`${P}/settings.tools.tsx`, `${P}/code-checks.tsx`],
   web_search: [`${P}/settings.web_search.tsx`, `${P}/web-search/SourceList.tsx`],
   permissions: [`${P}/settings.permissions.tsx`],
   memory: [`${P}/settings.memory.tsx`],

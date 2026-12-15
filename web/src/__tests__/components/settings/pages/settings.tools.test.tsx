@@ -19,7 +19,13 @@ const TOOLS = [
 let registry: Record<string, unknown> = {}
 mock.module('@/queries', () => ({ useRegistryQuery: () => registry }))
 
-let lsp: { data?: { enabled?: boolean } } = { data: { enabled: true } }
+const LANGUAGES = [
+  { id: 'python', name: 'Python', extensions: ['.py'], servers: [{ name: 'ty', source: 'bundled', install: null }, { name: 'ruff', source: 'bundled', install: null }], running: 2 },
+  { id: 'typescript', name: 'TypeScript, JavaScript', extensions: ['.ts', '.tsx', '.js', '.jsx'], servers: [{ name: 'typescript-language-server', source: 'managed', install: null }], running: 0 },
+  { id: 'go', name: 'Go', extensions: ['.go'], servers: [{ name: 'gopls', source: 'path', install: null }], running: 0 },
+  { id: 'c', name: 'C, C++', extensions: ['.c', '.cpp', '.h', '.hpp'], servers: [{ name: 'clangd', source: 'missing', install: 'xcode-select --install' }], running: 0 },
+]
+let lsp: { data?: { enabled?: boolean; downloads_enabled?: boolean; languages?: unknown[] } } = { data: { enabled: true } }
 let saveFails = false
 const saved: unknown[] = []
 const pushed: unknown[] = []
@@ -91,6 +97,57 @@ describe('ToolsSettingsPage', () => {
     render(<ToolsSettingsPage />)
     expect(screen.queryByRole('switch')).toBeNull()
     expect(screen.queryByRole('heading', { name: 'Code checks' })).toBeNull()
+  })
+
+  it('lists each checked language with its servers, where they come from and their status', () => {
+    registry = LOADED
+    lsp = { data: { enabled: true, downloads_enabled: true, languages: LANGUAGES } }
+    const { container } = render(<ToolsSettingsPage />)
+    const row = (id: string) => container.querySelector(`[data-language="${id}"]`) as HTMLElement
+    expect(row('python').textContent).toContain('.py')
+    expect(row('python').textContent).toContain('Bundled with OpenAgentd')
+    expect(row('python').textContent).toContain('Running · 2 folders')
+    expect([...row('python').querySelectorAll('code')].map((c) => c.textContent)).toEqual(['ty', 'ruff'])
+    expect(row('typescript').textContent).toContain("Uses the workspace's TypeScript, or one OpenAgentd downloads")
+    expect(row('typescript').dataset.status).toBe('ready')
+    expect(row('go').textContent).toContain('Found on this computer')
+    expect(row('go').textContent).toContain('Ready')
+    expect(screen.getByText('Other languages are not checked.')).toBeTruthy()
+  })
+
+  it('gives a missing server its install command with a Copy button', () => {
+    registry = LOADED
+    lsp = { data: { enabled: true, downloads_enabled: true, languages: LANGUAGES } }
+    const { container } = render(<ToolsSettingsPage />)
+    const c = container.querySelector('[data-language="c"]') as HTMLElement
+    expect(c.dataset.status).toBe('missing')
+    expect(c.textContent).toContain('Not found')
+    expect(c.textContent).toContain('Not installed. Install it with')
+    expect(screen.getByText('xcode-select --install').tagName).toBe('CODE')
+    expect(screen.getAllByRole('button', { name: 'Copy install command' })).toHaveLength(1)
+  })
+
+  it('says OpenAgentd offers the TypeScript download when it is missing', () => {
+    registry = LOADED
+    const ts = { ...LANGUAGES[1], servers: [{ name: 'typescript-language-server', source: 'missing', install: 'npm install -g typescript-language-server typescript' }] }
+    lsp = { data: { enabled: true, downloads_enabled: true, languages: [ts] } }
+    const { container } = render(<ToolsSettingsPage />)
+    const row = container.querySelector('[data-language="typescript"]') as HTMLElement
+    expect(row.textContent).toContain('OpenAgentd offers to download it when the agent edits one, or install it with')
+  })
+
+  it('keeps the rows dimmed and reading Off while the switch is off', () => {
+    registry = LOADED
+    lsp = { data: { enabled: false, languages: LANGUAGES } }
+    const { container } = render(<ToolsSettingsPage />)
+    const rows = [...container.querySelectorAll<HTMLElement>('[data-language]')]
+    expect(rows).toHaveLength(4)
+    for (const r of rows) {
+      expect(r.dataset.status).toBe('off')
+      expect(r.textContent).toContain('Off')
+      expect(r.className).toContain('opacity-60')
+    }
+    expect(screen.queryByText(/Running/)).toBeNull()
   })
 
   it('opens a tool to its full description only, with no parameter list', () => {

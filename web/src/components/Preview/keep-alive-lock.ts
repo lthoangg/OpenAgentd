@@ -10,6 +10,11 @@
  * window takes the lock from a hidden holder (`steal`). A window whose
  * lock was taken queues again, and gets it back when the other closes.
  * A hidden window still holds the lock when no window is visible.
+ *
+ * It queues again only after holding the lock. A request that ends
+ * without it was refused: WebKit refuses every request of a document that
+ * is unloading, and asking again at once chained promises without end,
+ * which froze the tab and the page loading next in it.
  */
 
 /** What the lock needs from the browser; tests give their own. */
@@ -45,12 +50,14 @@ export function holdKeepAliveLock(name: string, env: KeepAliveLockEnv, onHeld: (
 
   const request = (steal: boolean) => {
     const id = ++generation
+    let granted = false
     queued?.abort()
     queued = steal ? null : new AbortController()
     const options: LockOptions = steal ? { steal: true } : { signal: queued!.signal }
     void locks
       .request(name, options, () => {
         if (stopped || id !== generation) return undefined
+        granted = true
         mine = true
         queued = null
         publish()
@@ -68,7 +75,7 @@ export function holdKeepAliveLock(name: string, env: KeepAliveLockEnv, onHeld: (
           release = null
           onHeld(false)
         }
-        if (!stopped) request(false)
+        if (!stopped && granted) request(false)
       })
   }
 

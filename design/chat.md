@@ -124,15 +124,15 @@ phone keeps the system's indicator. Under the text sits the run deck, which
 says how the next message runs:
 
 ```
-[+•]                  (ring) [model · Level · Account ▾] [Send]
+[+•] [model · Level · Account ▾] (ring)                  [Send]
 ```
 
 Every control in the deck is one height, the same steps as Send: 28px on
-desktop, 32px in a narrow mouse window, 36px on touch. A phone keeps the
+desktop, 32px in a narrow mouse window, 36px on touch. The run chip and the
+ring sit by the "+" at every width, away from Send. A phone keeps the
 composer compact: its controls stay 36px (the deck's "+" skips the phone's
 Button floor), Send is a 32px circle, and `touch-hit` grows their touch
-area to 44px; on a phone the ring and the run chip sit by the "+", away
-from Send; the message
+area to 44px; the message
 is 15px and the deck's labels 13px, the phone scale's Default steps. All
 are rounded `rounded-control` (10px) but Send, a full
 circle. The context ring has a full visible track and its percentage

@@ -198,9 +198,9 @@ export function RunChip({ settings, disabled = false }: { settings: RunSettings;
       ) : <PopoverTrigger render={trigger} />}
       <PopoverContent
         side="top"
-        // The chip sits at the right end of the composer: a menu grows left
-        // from its part, and the popover keeps it inside the window.
-        align="end"
+        // The chip sits by the "+": a menu grows right from its part, over
+        // the composer, and the popover keeps it inside the window.
+        align="start"
         sideOffset={8}
         role="dialog"
         aria-label={MENU_CONTENT[part].label}

@@ -692,12 +692,10 @@ export const InputComposer = forwardRef<InputComposerHandle, InputComposerProps>
         >
           {plusEl}
         </div>
-        {/* Context and model on the right; a phone keeps them by the plus, away from Send. */}
-        {isPhone && deck}
-        {isPhone && deckEnd}
+        {/* Every control sits by the plus; only Send (and its hints) on the right. */}
+        {deck}
+        {deckEnd}
         <div className="min-w-0 flex-1" />
-        {!isPhone && deckEnd}
-        {!isPhone && deck}
         {escStop.hint && <span role="status" className="oa-stage-fade shrink-0 whitespace-nowrap px-1 text-meta text-(--color-text-muted)">esc again to stop</span>}
         {/* In an open code block Enter adds a line: say how to send. */}
         {inFence && !escStop.hint && !isMobile && (

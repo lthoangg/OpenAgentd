@@ -34,4 +34,18 @@ describe('InputComposer onValueChange', () => {
     rerender(<InputComposer onSubmit={() => {}} onValueChange={second} />)
     expect(second).not.toHaveBeenCalled()
   })
+
+  // The first message of a new chat moves the chat's draft to the session it
+  // creates; when the empty box was reported only after that, the sent text
+  // was saved as the session's draft and came back on reload.
+  it('reports the cleared box before it hands the message over', () => {
+    const seen: string[] = []
+    const onSubmit = mock(() => { seen.push('submit') })
+    render(<InputComposer onSubmit={onSubmit} onValueChange={(v) => seen.push(v)} />)
+    const input = screen.getByLabelText('Message input')
+    fireEvent.change(input, { target: { value: 'ship it' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    expect(onSubmit).toHaveBeenCalledTimes(1)
+    expect(seen).toEqual(['ship it', '', 'submit'])
+  })
 })

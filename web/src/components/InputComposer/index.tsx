@@ -354,6 +354,12 @@ export const InputComposer = forwardRef<InputComposerHandle, InputComposerProps>
     const message = composeMessageBlocks(trimmed, designFeedback, planComments, pastedTexts)
     const allMentions = [...new Set([...mentions, ...designFeedback.flatMap(designFeedbackMentions)])]
 
+    // Say the box is empty before the owner sees the message: the first
+    // message of a new chat moves the chat's draft to the session it
+    // creates, and the clear reported afterwards (or never, when the chat's
+    // composer remounts) left the sent text there as an unsent draft.
+    reportedValueRef.current = ''
+    onValueChange?.('')
     onSubmit(
       message,
       files.length > 0 ? files : undefined,
@@ -373,7 +379,7 @@ export const InputComposer = forwardRef<InputComposerHandle, InputComposerProps>
     // Reset the visible height synchronously — see ``resetHeightNow`` for
     // why this can't wait for the next animation frame.
     resetHeightNow()
-  }, [disabled, sendBlockedReason, value, files, isStreaming, onSubmit, mentions, pastedTexts, setPastedTexts, designFeedback, planComments, rememberPrompt, resetDraftState, resetHeightNow, setFiles, setMentions, setMenuIndex])
+  }, [disabled, sendBlockedReason, value, files, isStreaming, onSubmit, mentions, pastedTexts, setPastedTexts, designFeedback, planComments, onValueChange, rememberPrompt, resetDraftState, resetHeightNow, setFiles, setMentions, setMenuIndex])
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.nativeEvent.isComposing || e.keyCode === 229) return

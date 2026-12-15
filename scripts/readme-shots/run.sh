@@ -3,7 +3,7 @@
 #
 #   scripts/readme-shots/run.sh up        fresh sandbox + demo repos, start backend and web UI
 #   scripts/readme-shots/run.sh start     start backend and web UI on the existing sandbox (retake without restaging)
-#   scripts/readme-shots/run.sh stage     run the demo agent sessions (real model calls)
+#   scripts/readme-shots/run.sh stage     run the demo agent sessions (real model calls); `stage plan` only the plan
 #   scripts/readme-shots/run.sh capture   take light + dark screenshots into documents/assets/readme/
 #   scripts/readme-shots/run.sh down      stop the sandbox servers
 #
@@ -26,7 +26,6 @@ SHOTS_DIR=${SHOTS_DIR:-/tmp/oad-demo}
 API_PORT=${API_PORT:-8787}
 WEB_PORT=${WEB_PORT:-5199}
 MODEL=${MODEL:-openai:gpt-6-luna}
-THINKING=${THINKING:-medium}
 SHOTS_ENV_FILE=${SHOTS_ENV_FILE:-$ROOT/.env}
 API="http://127.0.0.1:$API_PORT/api"
 
@@ -84,9 +83,9 @@ cmd_start() {
   echo $! >"$SHOTS_DIR/api.pid"
   wait_up "$API/health/ready" "$SHOTS_DIR/api.pid" "$SHOTS_DIR/api.log"
 
-  # The agent's default model and thinking level live in settings.yaml (agent:).
-  curl -sf -X PUT "$API/agent/settings" -H 'Content-Type: application/json' \
-    -d "{\"model\": \"$MODEL\", \"thinking_level\": \"$THINKING\"}" >/dev/null \
+  # The default agent (config/agents/openagentd.md) takes MODEL, at that model's default thinking level.
+  curl -sf -X POST "$API/settings/default-model" -H 'Content-Type: application/json' \
+    -d "{\"provider_model\": \"$MODEL\"}" >/dev/null \
     || { echo "the backend did not take $MODEL as the default model" >&2; exit 1; }
 
   log "starting web UI on :$WEB_PORT"
@@ -99,7 +98,7 @@ cmd_start() {
 }
 
 cmd_stage() {
-  SHOTS_DIR="$SHOTS_DIR" API="$API" python3 "$HERE/stage.py"
+  SHOTS_DIR="$SHOTS_DIR" API="$API" python3 "$HERE/stage.py" "$@"
 }
 
 cmd_capture() {
@@ -111,7 +110,7 @@ cmd_capture() {
 case "${1:-}" in
   up) cmd_up ;;
   start) cmd_start ;;
-  stage) cmd_stage ;;
+  stage) shift; cmd_stage "$@" ;;
   capture) shift; cmd_capture "$@" ;;
   down) cmd_down ;;
   *) sed -n '2,20p' "$0"; exit 1 ;;

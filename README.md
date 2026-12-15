@@ -43,13 +43,12 @@ Open OpenAgentd, connect a model (an API key, a ChatGPT sign-in, a GitHub Copilo
 <table>
   <tr>
     <td width="50%" valign="top">
-      <!-- v4.0.0: retake this screenshot from the release build -->
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="documents/assets/readme/plan-dark.webp">
         <img src="documents/assets/readme/plan-light.webp" alt="A plan open in the Plan tab beside the chat">
       </picture>
       <h3>Plan, then approve</h3>
-      Ask for a plan and the agent writes one, which opens in the Plan tab. Select any passage to comment on it, then <b>Approve</b>. A plan that says when it is done is approved with <b>Approve and keep going</b>, which starts a goal; with Settings, Sessions, Keep going after approval off, plain <b>Approve</b> returns beside it.
+      Ask for a plan and the agent writes one, which opens in the Plan tab. Select any passage to comment on it, then approve it. A plan that says when it is done is approved with <b>Approve and keep going</b>, which starts a goal; with Settings, Sessions, Keep going after approval off, plain <b>Approve</b> returns beside it.
     </td>
     <td width="50%" valign="top">
       <picture>

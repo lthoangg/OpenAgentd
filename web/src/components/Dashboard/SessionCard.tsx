@@ -129,7 +129,7 @@ export function SessionCard({
         aria-expanded={peekOpen}
         onClick={act}
         onKeyUp={(event) => { if (event.key === ' ') event.preventDefault() }}
-        className="flex h-12 min-w-0 flex-1 items-center gap-2.5 rounded-xl pr-2 pl-2.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2"
+        className="flex h-12 min-w-0 flex-1 items-center gap-2.5 rounded-xl pr-2 pl-2.5 text-left"
       >
         <StatusRing state={session.state} />
         <span className="flex min-w-0 flex-1 flex-col">

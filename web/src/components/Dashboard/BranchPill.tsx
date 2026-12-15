@@ -84,7 +84,7 @@ export function BranchPill({
         aria-label={`${node.repositoryName}, ${label}: ${node.sessions.length} ${node.sessions.length === 1 ? 'session' : 'sessions'}`}
         aria-pressed={selected}
         onClick={() => onSelect?.(selected ? null : node.key)}
-        className={cn('flex h-full min-w-0 flex-1 items-center gap-1.5 rounded-md pl-2.5 pr-1 text-left focus-visible:outline-2 focus-visible:outline-offset-1', PRESS)}
+        className={cn('flex h-full min-w-0 flex-1 items-center gap-1.5 rounded-md pl-2.5 pr-1 text-left', PRESS)}
       >
         {!node.chat && node.branch && <GitBranch aria-hidden="true" className="size-3 shrink-0" />}
         <span className={cn('min-w-[4.5em] flex-1 truncate', !node.branch && 'text-(--color-text-muted)')}>{label}</span>
@@ -100,7 +100,7 @@ export function BranchPill({
         aria-haspopup="menu"
         aria-expanded={menuAt !== null}
         onClick={openMenu}
-        className={cn('mr-1 grid size-6 shrink-0 place-items-center rounded-md text-(--color-text-muted) hover:bg-(--color-fill-hover) hover:text-(--color-text) focus-visible:outline-2', PRESS)}
+        className={cn('mr-1 grid size-6 shrink-0 place-items-center rounded-md text-(--color-text-muted) hover:bg-(--color-fill-hover) hover:text-(--color-text)', PRESS)}
       >
         <MoreHorizontal aria-hidden="true" className="size-3.5" />
       </button>

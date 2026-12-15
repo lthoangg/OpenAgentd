@@ -10,6 +10,7 @@ import type React from 'react'
 import { act, cleanup, render, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { setApiBaseUrl } from '@/api/base-url'
+import type { SessionActivity } from '@/api/types'
 import { queryKeys } from '@/queries'
 import { useAgentStore } from '@/stores/useAgentStore'
 import { useUnreadStore } from '@/stores/useUnreadStore'
@@ -37,6 +38,8 @@ export type TestSession = {
   workspace?: string | null
   running?: boolean
   needs_input?: boolean
+  background_work?: boolean
+  activity?: SessionActivity
   pinned_at?: string | null
   parent_session_id?: string | null
   sent_from?: { session_id: string; workspace: string; title?: string | null } | null

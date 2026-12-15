@@ -234,11 +234,11 @@ describe('FlatSessionGroups', () => {
     const ownRows = (root: ParentNode = document) =>
       Array.from(root.querySelectorAll('[data-session-row]')).map((row) => row.querySelector('[data-sidebar-session]')?.getAttribute('title')?.split(' · ')[0])
 
-    it('group by status like any other: a question under Needs you, work under Running', () => {
+    it('group by status like any other: a question under Needs you, work under Running, an agent only under its lead', () => {
       setup({ all: [delegate, web, infra, app], active: [delegate, web, infra, app] })
       expect(groupLabels()).toEqual(['Needs you', 'Running'])
       expect(ownRows(screen.getByRole('region', { name: 'Needs you' }))).toEqual(['Orders page'])
-      expect(ownRows(screen.getByRole('region', { name: 'Running' }))).toEqual(['agent#1', 'Orders table', 'Orders API'])
+      expect(ownRows(screen.getByRole('region', { name: 'Running' }))).toEqual(['Orders table', 'Orders API'])
     })
 
     it('mark the sender on a row whose sender is not listed too', () => {

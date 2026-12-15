@@ -36,6 +36,26 @@ export function runningSessions(data: InfiniteData<SessionPageResponse> | undefi
   return listedSessions(data).filter(sessionWorking)
 }
 
+/**
+ * The rows of the Needs you and Running lists, from active ``sessions``:
+ * without agents, which show only under their lead (its agents chip and
+ * fold). The server lists the lead of an agent at work itself, reading
+ * ``waiting``. An agent never waits on the user: its turns refuse
+ * questions, plan reviews and approvals (``Unattended::Delegate``).
+ */
+export function activeRows(sessions: readonly SessionResponse[]): { needsYou: SessionResponse[]; running: SessionResponse[] } {
+  const leads = sessions.filter((session) => !session.parent_session_id)
+  return {
+    needsYou: leads.filter((session) => sessionActivity(session) === 'needs_input'),
+    running: leads.filter(sessionWorking),
+  }
+}
+
+/** ``activeRows`` of ``useActiveSessionsQuery`` data. */
+export function activeRowsOf(data: InfiniteData<SessionPageResponse> | undefined) {
+  return activeRows(listedSessions(data))
+}
+
 function listedSessions(data: InfiniteData<SessionPageResponse> | undefined): SessionResponse[] {
   return (data?.pages.flatMap((page) => page.data) ?? []).filter((session) => Boolean(session.workspace))
 }

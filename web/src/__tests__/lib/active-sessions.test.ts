@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import type { SessionResponse } from '@/api/types'
-import { needsYouSessions, runningSessions, sessionActivity, sessionWorking, sessionsAtWork, sessionsSpending } from '@/lib/active-sessions'
+import { activeRows, needsYouSessions, runningSessions, sessionActivity, sessionWorking, sessionsAtWork, sessionsSpending } from '@/lib/active-sessions'
 
 function session(overrides: Partial<SessionResponse>): SessionResponse {
   return { id: 's', title: null, agent_name: 'lead', created_at: null, updated_at: null, workspace: '/w', ...overrides }
@@ -55,6 +55,23 @@ describe('runningSessions', () => {
 
   it('is empty before the list loads', () => {
     expect(runningSessions(undefined)).toEqual([])
+  })
+})
+
+describe('activeRows', () => {
+  it('lists leads only: an agent at work or asking shows under its lead, in neither list', () => {
+    const rows = [
+      session({ id: 'lead', running: false, activity: 'waiting' }),
+      session({ id: 'agent', running: true, activity: 'working', parent_session_id: 'lead' }),
+      session({ id: 'asking', activity: 'needs_input', parent_session_id: 'lead' }),
+      session({ id: 'ask', activity: 'needs_input' }),
+      session({ id: 'solo', running: true }),
+    ]
+
+    const { needsYou, running } = activeRows(rows)
+
+    expect(needsYou.map((s) => s.id)).toEqual(['ask'])
+    expect(running.map((s) => s.id)).toEqual(['lead', 'solo'])
   })
 })
 

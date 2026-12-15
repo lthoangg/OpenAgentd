@@ -27,8 +27,7 @@ function uniqueById(sessions: readonly SessionResponse[]): SessionResponse[] {
  * grouped by status (Needs you · Running · Recent).
  * Rows name their workspace. One Show more row at the bottom pages the
  * shared list, so the sidebar keeps its single scroller. Agent sessions fold
- * under their lead; one that runs or waits on the user is also a row of
- * the status groups.
+ * under their lead, never a row of their own.
  */
 export function FlatSessionGroups({
   currentSessionId,

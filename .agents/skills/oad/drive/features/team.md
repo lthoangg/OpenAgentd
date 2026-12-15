@@ -19,6 +19,10 @@ lead's next turn.
   that starts `wait=true` work and ends sends nothing (the link stays
   `working`); the turn the command's result starts sends the one reply.
 - The lead answers a plain message after its delegations.
+- An agent shows only under its lead, at both widths: while it works, the
+  phone's Running section lists the lead, never the agent's own row. An agent
+  cannot wait on the user (its turns refuse questions and plan reviews), so
+  Needs you never lists one.
 - Every agent gets the project's `AGENTS.md` once, in a hidden
   `<project_instructions>` note and not in its system prompt: the lead, a fork
   (the note it copied), a fork on a worktree (still the copied one) and a

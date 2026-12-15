@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { cleanupSidebarHarness, fx, navigate, renderSidebarForSessions, resetSidebarHarness } from './harness'
+import { cleanupSidebarHarness, fx, navigate, renderSidebarForSessions, renderSidebarWithProps, resetSidebarHarness } from './harness'
 
 describe('Sidebar workspace trust flow', () => {
   beforeEach(resetSidebarHarness)
@@ -82,5 +82,28 @@ describe('Sidebar workspace trust flow', () => {
     await renderSidebarForSessions(undefined)
 
     expect(screen.queryByRole('region', { name: 'Needs you' })).toBeNull()
+  })
+
+  it('lists a spawned agent in neither section: it shows under its lead', async () => {
+    const row = (id: string, title: string, extra: object) => ({
+      id, title, agent_name: 'lead', created_at: '2026-05-13T00:00:00Z', updated_at: '2026-05-13T00:00:00Z', workspace: '/repo/project', ...extra,
+    })
+    fx.activeSessionsData = [
+      row('lead', 'Ship the release', { activity: 'waiting', background_work: true }),
+      row('busy', 'Agent at work', { activity: 'working', running: true, parent_session_id: 'lead' }),
+      row('asking', 'Agent asks a question', { activity: 'needs_input', needs_input: true, parent_session_id: 'lead' }),
+      row('ask', 'Pick a migration plan', { activity: 'needs_input', needs_input: true, running: true }),
+    ]
+
+    // The Sessions page shows both sections; the desktop sidebar shows Needs you.
+    await renderSidebarWithProps({ page: true, workspace: '/repo/project' })
+
+    const needsYou = screen.getByRole('region', { name: 'Needs you' })
+    const running = screen.getByRole('region', { name: 'Running' })
+    expect(needsYou.textContent).toContain('Pick a migration plan')
+    expect(running.textContent).toContain('Ship the release')
+    for (const section of [needsYou, running]) {
+      for (const agent of ['Agent at work', 'Agent asks a question']) expect(section.textContent).not.toContain(agent)
+    }
   })
 })

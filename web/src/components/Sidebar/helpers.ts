@@ -3,7 +3,7 @@ import type {
   CodingWorkspaceTreeWorktree,
   SessionResponse,
 } from '@/api/types'
-import { sessionActivity, sessionWorking } from '@/lib/active-sessions'
+import { activeRows } from '@/lib/active-sessions'
 
 export function toggleExpandedPath(current: Set<string>, path: string): Set<string> {
   const next = new Set(current)
@@ -193,12 +193,11 @@ export function sessionActivityTime(session: SessionResponse): string | null {
  */
 export function groupSessionsByStatus(
   recentRows: readonly SessionResponse[],
-  activeRows: readonly SessionResponse[],
+  activeSessions: readonly SessionResponse[],
 ): SessionGroup[] {
-  const recent = recentRows.filter((session) => !session.pinned_at)
-  const active = activeRows.filter((session) => !session.pinned_at)
-  const needsYou = active.filter((session) => sessionActivity(session) === 'needs_input')
-  const working = active.filter(sessionWorking)
+  // Agents show under their lead; an older server ignores `top_level` and lists them.
+  const recent = recentRows.filter((session) => !session.pinned_at && !session.parent_session_id)
+  const { needsYou, running: working } = activeRows(activeSessions.filter((session) => !session.pinned_at))
   const activeIds = new Set([...needsYou, ...working].map((session) => session.id))
   const groups: SessionGroup[] = [
     { id: 'needs_input', label: 'Needs you', sessions: needsYou },

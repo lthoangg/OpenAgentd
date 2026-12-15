@@ -125,6 +125,34 @@ export default async function team({ page, expect, step, api, history, run, newS
   })
 
   let agentId
+  await step("an agent at work shows under its lead, never as a row of its own", async () => {
+    const shell = JSON.stringify({ command: `sleep 25; echo slow-${run}`, background: true, wait: true })
+    await send(`Slow ${run} drive:team ${JSON.stringify({ message: `Slow agent ${run} drive:shell ${shell}`, fork: false })}`)
+    const agent4 = async () => (await api("GET", `/agent/sessions/${lead}/team`)).team.find((m) => m.handle === "agent#4")
+    const slow = (await until("agent#4", agent4)).session_id
+    await until("agent#4 to wait on its command", async () => JSON.stringify((await history(slow)).messages).includes("the tool finished"))
+    if (phone) await page.getByRole("button", { name: "Back to Sessions" }).click()
+    const list = page.getByRole("complementary").first()
+    if (phone) {
+      // The phone's Running section lists the lead, which waits on its agent.
+      const running = list.getByRole("region", { name: "Running" })
+      await expect(running.getByText(`Team check ${run}`)).toBeVisible()
+      await expect(running.getByText(`Slow agent ${run}`)).toHaveCount(0)
+    }
+    // Nowhere in the list is the agent a row outside its lead's fold.
+    await expect(list.locator(`[data-flip-id="${slow}"]:not([data-lead-agents] *)`)).toHaveCount(0)
+    await expect(list.getByText(`Slow agent ${run}`)).toHaveCount(0)
+    // Cross-check: the active list holds both, so the page chose to fold it.
+    const active = await api("GET", "/agent/sessions?active=true&limit=100")
+    expect(active.data.some((s) => s.id === slow)).toBe(true)
+  })
+
+  await step("the agent's reply reaches the lead", async () => {
+    await until("agent#4's reply", async () => (await history(lead)).messages.some((m) => m.extra?.reply_from?.handle === "agent#4"), 60_000)
+    await idle(lead)
+    if (phone) await open(`/${lead}`)
+  })
+
   await step("the agent folds under the lead's row, behind its agents chip", async () => {
     if (phone) await page.getByRole("button", { name: "Back to Sessions" }).click()
     const list = page.getByRole("complementary").first()

@@ -61,8 +61,8 @@ pub fn close_event_streams() {
     appv3_agent::stream_store::store().close_all();
 }
 
-/// Lifespan shutdown: stops the modules in reverse start order.
+/// Lifespan shutdown: stops the modules (`crate::modules::stop_for_shutdown`).
 pub async fn shutdown() {
-    appv3_kernel::global().stop_all().await;
+    crate::modules::stop_for_shutdown(appv3_kernel::global()).await;
     tracing::info!("server_shutdown");
 }

@@ -12,10 +12,12 @@ import { APP_EVENTS } from '@/lib/app-events'
 import { useAgentStore } from '@/stores/useAgentStore'
 import type { SessionResponse } from '@/api/types'
 import { queryKeys } from '@/queries/keys'
+import { saveLastWorkspace } from '@/utils/workspace'
 
 afterEach(() => {
   cleanup()
   useAgentStore.setState({ sessionId: null, _workspace: null })
+  localStorage.clear()
 })
 
 const row = (id: string, workspace: string, activity: SessionResponse['activity'], extra: Partial<SessionResponse> = {}): SessionResponse => ({
@@ -126,5 +128,19 @@ describe('PhoneDashboard', () => {
     setup([])
     expect(await screen.findByText('Nothing running')).toBeTruthy()
     expect(document.querySelector('[data-dashboard-counts]')).toBeNull()
+  })
+
+  it('opens a new session in Chat from New session when no workspace was used last', async () => {
+    const { router } = setup([])
+    fireEvent.click(await screen.findByRole('button', { name: 'New session' }))
+    await waitFor(() => expect(router.state.location.search).toEqual({ workspace: '/chat' }))
+    expect(router.state.location.pathname).toBe('/')
+  })
+
+  it('opens New session in the workspace used last', async () => {
+    saveLastWorkspace('/r/oad')
+    const { router } = setup([])
+    fireEvent.click(await screen.findByRole('button', { name: 'New session' }))
+    await waitFor(() => expect(router.state.location.search).toEqual({ workspace: '/r/oad' }))
   })
 })

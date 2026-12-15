@@ -14,10 +14,9 @@ import { LayoutDashboard, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Skeleton } from '@/components/ui/skeleton'
-import { dispatchAppEvent, APP_EVENTS } from '@/lib/app-events'
 import { cn } from '@/lib/utils'
 import { useDashboardCanvasStore, type DashboardCanvasView } from '@/stores/useDashboardCanvasStore'
-import { useDashboardActions } from './actions'
+import { useDashboardActions, useDashboardNewSession } from './actions'
 import { DashboardCards } from './DashboardCards'
 import { DashboardCounts } from './DashboardCounts'
 import { DashboardGraph } from './DashboardGraph'
@@ -48,6 +47,7 @@ export function DashboardView({ lead, dragHandlers, selectable = false, lastSess
   const [peekId, setPeekId] = useState<string | null>(null)
   const { model, loading, now } = useDashboardData({ pollTail: peekId !== null })
   const actions = useDashboardActions()
+  const newSession = useDashboardNewSession()
   const [filter, setFilter] = useState<DashboardFilter>(null)
   const shown = useMemo(() => applyFilter(model.repositories, filter), [model.repositories, filter])
   const scrollRef = useRef<HTMLDivElement>(null)
@@ -182,7 +182,7 @@ export function DashboardView({ lead, dragHandlers, selectable = false, lastSess
               icon={LayoutDashboard}
               title="Nothing running"
               body="Sessions show here while they work, wait on a command or need you."
-              action={<Button size="sm" variant="primary" onClick={() => dispatchAppEvent(APP_EVENTS.newSession)}>New session</Button>}
+              action={newSession && <Button size="sm" variant="primary" onClick={newSession}>New session</Button>}
             />
           ) : narrow ? (
             <DashboardCards {...graphProps} />

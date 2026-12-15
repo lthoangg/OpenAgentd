@@ -15,8 +15,7 @@ import { useLargeTitleCollapse } from '@/components/Sidebar/useLargeTitleCollaps
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Skeleton } from '@/components/ui/skeleton'
-import { dispatchAppEvent, APP_EVENTS } from '@/lib/app-events'
-import { useDashboardActions } from './actions'
+import { useDashboardActions, useDashboardNewSession } from './actions'
 import { DashboardCards } from './DashboardCards'
 import { DashboardCounts } from './DashboardCounts'
 import { applyFilter, filterLabel, type DashboardFilter } from './model'
@@ -26,6 +25,7 @@ export function PhoneDashboard({ active, onBack }: { active: boolean; onBack: ()
   const { barRef, titleRef, onScroll } = useLargeTitleCollapse(false)
   const { model, loading, now } = useDashboardData({ pollTail: false, clock: active })
   const actions = useDashboardActions({ phone: true })
+  const newSession = useDashboardNewSession()
   const [filter, setFilter] = useState<DashboardFilter>(null)
   const [selected, setSelected] = useState<string | null>(null)
   const shown = useMemo(() => applyFilter(model.repositories, filter), [model.repositories, filter])
@@ -57,7 +57,7 @@ export function PhoneDashboard({ active, onBack }: { active: boolean; onBack: ()
               icon={LayoutDashboard}
               title="Nothing running"
               body="Sessions show here while they work, wait on a command or need you."
-              action={<Button size="sm" variant="primary" onClick={() => dispatchAppEvent(APP_EVENTS.newSession)}>New session</Button>}
+              action={newSession && <Button size="sm" variant="primary" onClick={newSession}>New session</Button>}
             />
           ) : (
             <DashboardCards

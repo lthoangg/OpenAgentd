@@ -206,6 +206,14 @@ describe('Dashboard', () => {
     expect(await screen.findByText('Nothing running')).toBeTruthy()
   })
 
+  it('opens a new session from New session when nothing is running', async () => {
+    width = 1000
+    const { router } = setup([])
+    fireEvent.click(await screen.findByRole('button', { name: 'New session' }))
+    await waitFor(() => expect(router.state.location.search).toEqual({ workspace: '/chat' }))
+    expect(router.state.location.pathname).toBe('/')
+  })
+
   const plane = () => document.querySelector('[data-dashboard-plane]') as HTMLElement
   const ground = () => document.querySelector('[data-dashboard-ground]') as HTMLElement
 

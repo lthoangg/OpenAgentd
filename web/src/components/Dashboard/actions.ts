@@ -5,6 +5,9 @@
  * A phone has no room beside it (`phone`): they open the chat, then its
  * canvas over it once the chat holds that session.
  * Open a terminal here opens the chat, then its terminal.
+ * New session (the empty state) opens a draft itself, in the last workspace
+ * or Chat: the chat's own New session keeps a draft hidden behind the
+ * Dashboard, or does nothing without a workspace.
  */
 import { useCallback } from 'react'
 import { useRouter } from '@tanstack/react-router'
@@ -12,10 +15,13 @@ import { useQueryClient } from '@tanstack/react-query'
 import { postAgentChat } from '@/api/client'
 import { failureToast } from '@/lib/failure-toast'
 import { APP_EVENTS, dispatchAppEvent, type AppEvent } from '@/lib/app-events'
+import { startNewSession } from '@/lib/new-session'
 import { queryKeys } from '@/queries'
+import { useChatWorkspace } from '@/queries/useChatWorkspace'
 import { useAgentStore } from '@/stores/useAgentStore'
 import { useDashboardCanvasStore, type DashboardCanvasView } from '@/stores/useDashboardCanvasStore'
 import { useToastStore } from '@/stores/useToastStore'
+import { loadLastWorkspace } from '@/utils/workspace'
 import type { DashboardAsk, DashboardSession } from './model'
 
 export interface DashboardActions {
@@ -66,6 +72,15 @@ function whenChatHolds(sessionId: string, event: AppEvent): void {
 /** Show `sessionId`'s canvas beside the Dashboard (DashboardView serves it). */
 function showSessionCanvas(sessionId: string, view: DashboardCanvasView): void {
   useDashboardCanvasStore.setState({ request: { sessionId, view } })
+}
+
+/** New session from the empty state, or `null` (no button) before any workspace is known. */
+export function useDashboardNewSession(): (() => void) | null {
+  const router = useRouter()
+  const chat = useChatWorkspace()
+  const workspace = loadLastWorkspace()?.path ?? chat?.path
+  if (!workspace) return null
+  return () => { startNewSession({ navigate: (args) => router.navigate(args), workspace }) }
 }
 
 export function useDashboardActions({ phone = false }: { phone?: boolean } = {}): DashboardActions {

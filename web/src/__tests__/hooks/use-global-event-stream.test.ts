@@ -1086,6 +1086,27 @@ describe('handleGlobalEvent', () => {
     expect(client.getQueryState(otherList)?.isInvalidated).toBe(false)
   })
 
+  // The server sums a lead's chip from its own agents only, so an agent of
+  // an agent changes its parent's row, which sits in the top lead's fold.
+  it("refreshes the top lead's fold, which holds the parent, when an agent of an agent starts", async () => {
+    const client = new QueryClient()
+    useAgentStore.setState({ sessionId: 'other', loadSession: mock(async () => {}) })
+    const row = (id: string, extra: Partial<SessionResponse> = {}) => ({ id, title: id, agent_name: 'code', workspace: '/repo', created_at: null, updated_at: null, ...extra })
+    const page = (rows: unknown[]) => ({ pages: [{ data: rows, has_more: false, next_cursor: null }], pageParams: [null] })
+    const topList = queryKeys.session.sessions.workspace('/repo', 'activity')
+    const topFold = queryKeys.session.sessions.agents('lead-a')
+    const middleFold = queryKeys.session.sessions.agents('agent-a')
+    client.setQueryData(topList, page([row('lead-a', { agents: { count: 1, running: false } })]))
+    client.setQueryData(topFold, page([row('agent-a', { parent_session_id: 'lead-a', agents: { count: 1, running: false } })]))
+    client.setQueryData(middleFold, page([row('agent-b', { parent_session_id: 'agent-a', running: false })]))
+
+    await handleGlobalEvent(client, 'session_turn_started', { session_id: 'agent-b', parent_session_id: 'agent-a' }, 1, () => 1)
+
+    expect(client.getQueryData<{ pages: { data: SessionResponse[] }[] }>(middleFold)?.pages[0].data[0].running).toBe(true)
+    expect(client.getQueryState(topFold)?.isInvalidated).toBe(true)
+    expect(client.getQueryState(topList)?.isInvalidated).toBe(false)
+  })
+
   it('invalidates coding and session file queries on workspace_files_changed', async () => {
     const client = new QueryClient()
     const keys = [

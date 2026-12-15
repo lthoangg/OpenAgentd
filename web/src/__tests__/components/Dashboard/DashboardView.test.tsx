@@ -163,6 +163,14 @@ describe('Dashboard', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/a'))
   })
 
+  it('opens the same card menu from the keyboard with Shift+F10', async () => {
+    width = 1000
+    setup(busy)
+    fireEvent.keyDown((await screen.findByText('Task a')).closest('button')!, { key: 'F10', shiftKey: true })
+    const menu = await screen.findByRole('menu')
+    expect(within(menu).getAllByRole('menuitem').map((i) => i.textContent)).toEqual(['Open', 'Stop', 'Changes'])
+  })
+
   it('marks the card whose canvas is open, and Escape closes the canvas', async () => {
     width = 1000
     let closed = 0

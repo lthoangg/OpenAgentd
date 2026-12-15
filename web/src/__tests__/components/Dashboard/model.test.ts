@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { buildDashboard, checkoutsToRead, elapsed, indentWithin, locateCheckout } from '@/components/Dashboard/model'
+import { askOf, buildDashboard, checkoutsToRead, elapsed, indentWithin, locateCheckout } from '@/components/Dashboard/model'
 import { layoutDiagram, CARD_H, CLUSTER_MAX_W, CLUSTER_MIN_W, PILL_H } from '@/components/Dashboard/layout'
 import type { SessionResponse, WorkspaceStatusResponse } from '@/api/types'
 
@@ -124,6 +124,15 @@ describe('Dashboard model', () => {
     expect(elapsed('2026-12-14T10:00:00Z', t0 + 42_000)).toBe('42s')
     expect(elapsed('2026-12-14T10:00:00Z', t0 + 4 * 60_000)).toBe('4m')
     expect(elapsed('2026-12-14T10:00:00Z', t0 + 72 * 60_000)).toBe('1h 12m')
+  })
+
+  it('says what a session that needs you asks for: a question first, then a plan, else an approval', () => {
+    expect(askOf({ now: { kind: 'question', label: 'Asks: Which?' }, plan_review: true })).toBe('answer')
+    expect(askOf({ now: { kind: 'question', label: 'Plan waits for your review' } })).toBe('review')
+    expect(askOf({ now: null, plan_review: true })).toBe('review')
+    expect(askOf({ now: { kind: 'question', label: 'Waits for your approval' } })).toBe('approve')
+    const model = buildDashboard([row('q', '/r/oad', 'needs_input', { now: { kind: 'question', label: 'Asks: Why?' } }), row('w', '/r/oad', 'working')], tree, statusOf)
+    expect(model.repositories[0]!.nodes[0]!.sessions.map((s) => [s.id, s.ask])).toEqual([['q', 'answer'], ['w', null]])
   })
 })
 

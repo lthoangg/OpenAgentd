@@ -22,6 +22,7 @@ import { useIsPhone } from '@/hooks/use-is-phone'
 import { moveAppToBackground, useBackHandler } from '@/lib/back-button'
 import { useLayoutStore } from '@/stores/useLayoutStore'
 import { useServersScreenStore } from '@/stores/useServersScreenStore'
+import { useDashboardCanvasStore } from '@/stores/useDashboardCanvasStore'
 
 /**
  * The app layout for / (new session), /<session id> and, on a phone,
@@ -58,6 +59,10 @@ function AgentLayoutBase() {
   if (!holding && (kept.sessionId !== routeSessionId || kept.draftWorkspace !== routeDraftWorkspace)) {
     setKept({ sessionId: routeSessionId, draftWorkspace: routeDraftWorkspace })
   }
+  // The Dashboard asked for a session's canvas: that session becomes the
+  // one kept under it (stores/useDashboardCanvasStore).
+  const canvasFor = useDashboardCanvasStore((s) => s.request?.sessionId)
+  if (atDashboard && canvasFor && kept.sessionId !== canvasFor) setKept({ sessionId: canvasFor, draftWorkspace: null })
   const sessionId = holding ? kept.sessionId : routeSessionId
   const draftWorkspace = holding ? kept.draftWorkspace : routeDraftWorkspace
   const queryClient = useQueryClient()

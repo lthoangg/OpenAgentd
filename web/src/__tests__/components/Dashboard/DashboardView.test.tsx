@@ -11,6 +11,7 @@ import { RouterProvider, createMemoryHistory, createRootRoute, createRoute, crea
 import { DashboardView } from '@/components/Dashboard/DashboardView'
 import { PEEK_DELAY_MS } from '@/components/Dashboard/SessionCard'
 import { resetRememberedPan } from '@/components/Dashboard/usePan'
+import { useDashboardCanvasStore } from '@/stores/useDashboardCanvasStore'
 import type { SessionResponse } from '@/api/types'
 import { queryKeys } from '@/queries/keys'
 
@@ -27,20 +28,21 @@ afterAll(() => {
 afterEach(() => {
   cleanup()
   resetRememberedPan()
+  useDashboardCanvasStore.setState({ request: null })
 })
 
 const row = (id: string, workspace: string, activity: SessionResponse['activity'], extra: Partial<SessionResponse> = {}): SessionResponse => ({
   id, title: `Task ${id}`, agent_name: null, created_at: new Date().toISOString(), updated_at: null, workspace, activity, ...extra,
 })
 
-function setup(active: SessionResponse[]) {
+function setup(active: SessionResponse[], props: Parameters<typeof DashboardView>[0] = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
   const setActive = (rows: SessionResponse[]) => client.setQueryData(queryKeys.session.sessions.active(), { pages: [{ data: rows, has_more: false, next_cursor: null }], pageParams: [null] })
   setActive(active)
   client.setQueryData(queryKeys.coding.tree(), { chat: { path: '/chat', name: 'Chat' }, repositories: [{ path: '/r/oad', name: 'openagentd', worktrees: [{ path: '/wt/lsp', name: 'lsp', managed: true, kind: 'worktree' }] }] })
   client.setQueryData(queryKeys.coding.status('/r/oad'), { workspace: '/r/oad', name: 'oad', is_git_repo: true, branch: 'main' })
   client.setQueryData(queryKeys.coding.status('/wt/lsp'), { workspace: '/wt/lsp', name: 'lsp', is_git_repo: true, branch: 'oad/lsp-switch' })
-  const rootRoute = createRootRoute({ component: () => <DashboardView /> })
+  const rootRoute = createRootRoute({ component: () => <DashboardView {...props} /> })
   const sessionRoute = createRoute({ getParentRoute: () => rootRoute, path: '$sessionId', component: () => null })
   const router = createRouter({ routeTree: rootRoute.addChildren([sessionRoute]), history: createMemoryHistory({ initialEntries: ['/'] }) })
   render(<QueryClientProvider client={client}><RouterProvider router={router} /></QueryClientProvider>)
@@ -93,14 +95,46 @@ describe('Dashboard', () => {
     expect(document.querySelector('[data-dashboard-peek]')).toBeNull()
   })
 
-  it('a session that needs you offers Answer, which opens it', async () => {
+  it('a session that asks a question shows Answer at rest, which opens it', async () => {
     width = 1000
     const { router } = setup(busy)
-    const card = (await screen.findByText('Task b')).closest('button')!
-    fireEvent.focus(card)
-    await act(() => new Promise((resolve) => setTimeout(resolve, PEEK_DELAY_MS + 50)))
-    fireEvent.click(within(document.querySelector('[data-dashboard-peek]') as HTMLElement).getByRole('button', { name: 'Answer' }))
+    await screen.findByText('Task b')
+    // One action at rest, on the card that needs you only.
+    expect(screen.getAllByRole('button', { name: /^(Answer|Approve|Review plan)$/ }).map((b) => b.textContent)).toEqual(['Answer'])
+    fireEvent.click(screen.getByRole('button', { name: 'Answer' }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/b'))
+  })
+
+  it('Review plan and a plain click keep the Dashboard and ask for that session\'s Plan or Changes', async () => {
+    width = 1000
+    const { router } = setup([...busy, row('p', '/r/oad', 'needs_input', { plan_review: true, now: { kind: 'question', label: 'Plan waits for your review' } })])
+    fireEvent.click(await screen.findByRole('button', { name: 'Review plan' }))
+    expect(useDashboardCanvasStore.getState().request).toEqual({ sessionId: 'p', view: 'plan' })
+    // A card that needs nothing shows its Changes.
+    fireEvent.click(screen.getByText('Task c').closest('button')!)
+    expect(useDashboardCanvasStore.getState().request).toEqual({ sessionId: 'c', view: 'review' })
+    expect(router.state.location.pathname).toBe('/')
+  })
+
+  it('right-click on a card offers Open, Stop and Changes; Open leaves for the session', async () => {
+    width = 1000
+    const { router } = setup(busy)
+    fireEvent.contextMenu((await screen.findByText('Task a')).closest('button')!, { clientX: 50, clientY: 50 })
+    const menu = await screen.findByRole('menu')
+    expect(within(menu).getAllByRole('menuitem').map((i) => i.textContent)).toEqual(['Open', 'Stop', 'Changes'])
+    fireEvent.click(within(menu).getByRole('menuitem', { name: 'Open' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/a'))
+  })
+
+  it('marks the card whose canvas is open, and Escape closes the canvas', async () => {
+    width = 1000
+    let closed = 0
+    setup(busy, { canvasSessionId: 'c', onCloseCanvas: () => { closed += 1 } })
+    const card = (await screen.findByText('Task c')).closest('button')!
+    expect(document.querySelectorAll('[data-marked]')).toHaveLength(1)
+    expect(card.closest('[data-dashboard-card-frame]')!.hasAttribute('data-marked')).toBe(true)
+    fireEvent.keyDown(card, { key: 'Escape' })
+    expect(closed).toBe(1)
   })
 
   it('narrows to a repository from its name, and Clear shows everything again', async () => {

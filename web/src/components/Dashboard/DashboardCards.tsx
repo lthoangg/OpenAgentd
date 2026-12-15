@@ -18,6 +18,7 @@ export function DashboardCards({
   onFilter,
   onFilterRepository,
   actions,
+  canvasSessionId,
 }: {
   repositories: DashboardRepository[]
   now: number
@@ -27,6 +28,8 @@ export function DashboardCards({
   onFilter: (key: string | null) => void
   onFilterRepository: (path: string) => void
   actions: DashboardActions
+  /** The session whose canvas is open beside the Dashboard. */
+  canvasSessionId: string | null
 }) {
   const nodes = repositories.flatMap((repo) => repo.nodes.map((node) => ({ repo, node, depths: indentWithin(node.sessions) })))
   return (
@@ -47,6 +50,7 @@ export function DashboardCards({
                 // No lines tie an agent to a lead on another branch: it names its lead.
                 leadTitle={session.parent !== null && depths.get(session.id) === 0 ? session.parentTitle : null}
                 peekOpen={peekId === session.id}
+                marked={canvasSessionId === session.id}
                 onPeek={onPeek}
                 actions={actions}
                 className={peekId === session.id ? 'relative z-30' : 'relative'}

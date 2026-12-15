@@ -85,6 +85,7 @@ import { useSlashCommands } from './useSlashCommands'
 import { useCommandPalette } from './useCommandPalette'
 import { composerHistoryPrompts } from './helpers'
 import { useReturnQueuedAfterFailure } from './heldMessages'
+import type { PlanCommentsHandoff } from '../PlanReview/plan-comments-block'
 
 // The review dock is closed on the first screen of most visits; it loads
 // while the app is idle after startup (`lazySurface`), so it still opens at once.
@@ -372,6 +373,12 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
     handlePlanCommentsRemoved,
     handlePlanCommentsChange,
   } = useChatPlanComments({ workspace, isMobile, inputRef, setWorkspacePanel })
+  // Reply in chat from a plan the Dashboard showed: the comments go to that
+  // session's chat, which comes forward.
+  const sendPlanComments = useCallback((handoff: PlanCommentsHandoff) => {
+    if (!dashboard || !sessionIdState) return handleSendPlanComments(handoff)
+    void navigate({ to: '/$sessionId', params: { sessionId: sessionIdState } }).then(() => handleSendPlanComments(handoff))
+  }, [dashboard, handleSendPlanComments, navigate, sessionIdState])
 
   const {
     slashCommands,
@@ -446,7 +453,8 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
   // canvas is a page of its own, so the strip stays there.
   usePlanTabShown(!isMobile && dockViewsEnabled && workspacePanel !== null && dockActiveView === 'plan')
   // What the chat is called where the canvas stands in for it (its covering strip, a phone's canvas page).
-  const chatTitle = sessionTitle || (sessionIdState ? 'Untitled session' : 'New session')
+  // Over the Dashboard, "‹" goes back to the Dashboard.
+  const chatTitle = dashboard ? 'Dashboard' : sessionTitle || (sessionIdState ? 'Untitled session' : 'New session')
   // A desktop app always has a focused control: never leave focus on
   // <body>, and start in the composer once a session is on screen (with a
   // mouse or trackpad; a touch tablet waits for a tap, see useStartInComposer).
@@ -618,10 +626,14 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
         <ViewErrorBoundary resetKey={sessionIdState}>
         <div ref={centerRef} data-workbench-center="" className="relative flex min-w-0 flex-1 overflow-hidden">
         {dashboard && (
-          <section id="main" aria-label="Dashboard" className={cn('relative flex min-w-0 flex-1 flex-col overflow-hidden bg-(--bg-page)', stage && stagePanelClass)} data-stage-panel={stage ? '' : undefined}>
+          <section id="main" aria-label="Dashboard" className={cn('relative flex min-w-0 flex-1 flex-col overflow-hidden bg-(--bg-page)', stage && stagePanelClass)} data-stage-panel={stage ? '' : undefined} inert={chatCoveredByDock}>
             <DashboardView
               dragHandlers={dragHandlers}
               selectable={isMacOverlay}
+              canvasSessionId={workspace && workspacePanel !== null ? sessionIdState : null}
+              shownSessionId={workspace ? sessionIdState : null}
+              onOpenCanvas={(view) => (view === 'plan' ? handleOpenPlan : handleOpenGit)()}
+              onCloseCanvas={() => setWorkspacePanel(null)}
               lead={stage ? (
                 <ChatHeaderLead
                   sidebarShown={sidebarShown}
@@ -730,7 +742,7 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
               launcherFocusKey={dockLauncherFocusKey}
               onRequestHandled={onDockRequestHandled}
               onSendPreviewComments={handleSendPreviewComments}
-              onSendPlanComments={handleSendPlanComments}
+              onSendPlanComments={sendPlanComments}
               onPostPlanComments={handlePostPlanComments}
               onActiveViewChange={setDockActiveView}
               sessionId={sessionIdState}

@@ -31,6 +31,7 @@ export function DashboardGraph({
   onFilter,
   onFilterRepository,
   actions,
+  canvasSessionId,
 }: {
   repositories: DashboardRepository[]
   width: number
@@ -41,6 +42,8 @@ export function DashboardGraph({
   onFilter: (key: string | null) => void
   onFilterRepository: (path: string) => void
   actions: DashboardActions
+  /** The session whose canvas is open beside the Dashboard. */
+  canvasSessionId: string | null
 }) {
   const layout = useMemo(() => layoutDiagram(repositories, width), [repositories, width])
   const [hover, setHover] = useState<{ session?: string; node?: string } | null>(null)
@@ -78,6 +81,7 @@ export function DashboardGraph({
           peekOpen={peekId === p.session.id}
           onPeek={onPeek}
           highlighted={hover?.node === p.session.nodeKey}
+          marked={canvasSessionId === p.session.id}
           dimmed={Boolean(hover) && !lit(p.session.id, p.session.nodeKey)}
           onHover={(id) => setHover(id ? { session: id, node: nodeOf.get(id) } : null)}
           actions={actions}

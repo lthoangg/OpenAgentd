@@ -14,13 +14,22 @@ a narrow window's drawer only; a phone has none.
   works on another branch or in another repository; its curve ends at its
   own branch. A lead says it waits on its agents only while one works.
 - A session that waits on you (a question, a plan, an approval) stays on
-  the map, marked Needs you.
-- The peek (hover or focus): what it does, its output tail, Open / Answer,
-  Stop, Changes.
+  the map, marked Needs you, with one action at rest: Review plan, Answer
+  or Approve.
+- Review plan opens that session's Plan in the canvas beside the
+  Dashboard (over it under ~1100px); a click on a card that needs nothing
+  opens its Changes there. The card stays marked; Escape or ✕ closes the
+  canvas; Reply in chat opens the session. Answer and Approve open the
+  session.
+- Right-click on a card: Open (leaves the Dashboard), Stop, Changes.
+- The peek (hover or focus): what it does, its output tail, Open, Stop,
+  Changes.
 - The pill menu: Show changes, Open a terminal here, Only this branch; the
   repository name filters to that repository.
 - A session that finishes shows Done for a minute, then fades out.
 - Below 720px of main area the diagram becomes a list of cards.
+- Each repository box is as wide as its longest branch row (240–420px).
+- Drag empty space or scroll to move the whole diagram; Fit brings it back.
 
 ## How to get to it (user POV)
 
@@ -38,6 +47,11 @@ The **Dashboard** row atop the sidebar (the drawer on a narrow window), or
   turn to end, which a question never does.
 - A card is a button named `<title>. <state>: <now>`; a pill is a button
   named `<repository>, <branch>: <n> sessions`.
+- `seedSession` with `drive:plan {"action": "write", …, "submit": true}`
+  leaves a session waiting on its plan (the turn ends on the review).
+- The hidden chat under the Dashboard holds the session whose canvas is
+  open: match plan text with `exact: true`, or the prompt that carried it
+  matches too.
 - The tablet opens the drawer with **Show sidebar**.
 
 ## Gotchas

@@ -12,12 +12,17 @@ import type { CodingWorkspaceTreeChat, CodingWorkspaceTreeRepository, SessionNow
 /** `done`: its work just ended; it stays a minute, then fades out. */
 export type DashboardState = 'working' | 'needs_input' | 'waiting' | 'done'
 
+/** What a session that needs you waits for: a plan to review, a question, an approval. */
+export type DashboardAsk = 'review' | 'answer' | 'approve'
+
 export interface DashboardSession {
   id: string
   title: string
   /** An agent's handle (`agent#2`); null for a session the user started. */
   handle: string | null
   state: DashboardState
+  /** What it needs from you; null unless it needs you. */
+  ask: DashboardAsk | null
   /** What it does now (the server's `now`), when it says. */
   now: SessionNow | null
   /** When it started its current work, for the elapsed time. */
@@ -85,6 +90,18 @@ export function locateCheckout(workspace: string, tree: Tree | undefined): { rep
 function stateOf(session: SessionResponse): Exclude<DashboardState, 'done'> | null {
   const activity = sessionActivity(session)
   return activity === 'idle' ? null : activity
+}
+
+/**
+ * What a session that needs you asks for, in the server's order
+ * (`session_now.rs`): a pending question first, then a plan in review, else
+ * a tool call to approve.
+ */
+export function askOf(session: Pick<SessionResponse, 'now' | 'plan_review'>): DashboardAsk {
+  const label = session.now?.label ?? ''
+  if (label.startsWith('Asks:')) return 'answer'
+  if (session.plan_review || label === 'Plan waits for your review') return 'review'
+  return 'approve'
 }
 
 /** An agent's title starts with its handle (`agent#2: Map the flow`): the task leads instead. */
@@ -196,6 +213,7 @@ export function buildDashboard(
       title: titleOf(session),
       handle: depth > 0 || session.parent_session_id ? (session.agent_name ?? null) : null,
       state,
+      ask: state === 'needs_input' ? askOf(session) : null,
       now: state === 'done' ? null : (session.now ?? null),
       since: session.last_message_at ?? session.updated_at ?? session.created_at,
       workspace,

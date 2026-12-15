@@ -8,13 +8,14 @@
  * main area it is a scrolling list of cards instead. Loaded on first use
  * (`lazySurface`).
  */
-import { useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type HTMLAttributes, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type HTMLAttributes, type KeyboardEvent, type ReactNode } from 'react'
 import { LayoutDashboard, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Skeleton } from '@/components/ui/skeleton'
 import { dispatchAppEvent, APP_EVENTS } from '@/lib/app-events'
 import { cn } from '@/lib/utils'
+import { useDashboardCanvasStore, type DashboardCanvasView } from '@/stores/useDashboardCanvasStore'
 import { useDashboardActions } from './actions'
 import { DashboardCards } from './DashboardCards'
 import { DashboardGraph } from './DashboardGraph'
@@ -35,11 +36,18 @@ function applyFilter(repositories: DashboardRepository[], filter: Filter): Dashb
   return repositories.map((r) => ({ ...r, nodes: r.nodes.filter((n) => n.key === filter.key) })).filter((r) => r.nodes.length > 0)
 }
 
-export function DashboardView({ lead, dragHandlers, selectable = false }: {
+export function DashboardView({ lead, dragHandlers, selectable = false, canvasSessionId = null, shownSessionId = null, onOpenCanvas, onCloseCanvas }: {
   /** The chat header's lead (the traffic lights' room, the sidebar buttons when it is hidden). */
   lead?: ReactNode
   dragHandlers?: HTMLAttributes<HTMLElement>
   selectable?: boolean
+  /** The session whose canvas (Plan, Changes) is open beside the Dashboard; its card stays marked. */
+  canvasSessionId?: string | null
+  /** The session the chat under the Dashboard holds, once its workspace is known. */
+  shownSessionId?: string | null
+  /** Opens that chat's canvas on a view. */
+  onOpenCanvas?: (view: DashboardCanvasView) => void
+  onCloseCanvas?: () => void
 }) {
   const [peekId, setPeekId] = useState<string | null>(null)
   const { model, loading, now } = useDashboardData({ pollTail: peekId !== null })
@@ -48,6 +56,41 @@ export function DashboardView({ lead, dragHandlers, selectable = false }: {
   const shown = useMemo(() => applyFilter(model.repositories, filter), [model.repositories, filter])
   const scrollRef = useRef<HTMLDivElement>(null)
   const planeRef = useRef<HTMLDivElement>(null)
+  // A card asked for a session's Plan or Changes (actions.ts): once the chat
+  // under the Dashboard holds that session, open the view there.
+  const canvasRequest = useDashboardCanvasStore((s) => s.request)
+  useEffect(() => {
+    if (!canvasRequest || canvasRequest.sessionId !== shownSessionId || !onOpenCanvas) return
+    useDashboardCanvasStore.setState({ request: null })
+    onOpenCanvas(canvasRequest.view)
+  }, [canvasRequest, onOpenCanvas, shownSessionId])
+  // Leaving the Dashboard drops a request it did not get to serve.
+  useEffect(() => () => useDashboardCanvasStore.setState({ request: null }), [])
+  // Escape closes the canvas open beside the Dashboard, from the Dashboard or
+  // the canvas; a field, a shell or a menu keeps the key (they stop it).
+  useEffect(() => {
+    if (!canvasSessionId || !onCloseCanvas) return
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      const target = event.target as Element
+      if (event.key !== 'Escape' || event.defaultPrevented || !target.closest('[data-review-dock], [data-dashboard]') || target.closest('.xterm, input, textarea, [contenteditable="true"]')) return
+      event.preventDefault()
+      onCloseCanvas()
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [canvasSessionId, onCloseCanvas])
+  // The canvas closed and left focus nowhere: hand it to the card it showed.
+  const shownCanvas = useRef(canvasSessionId)
+  useEffect(() => {
+    const closed = shownCanvas.current
+    shownCanvas.current = canvasSessionId
+    if (!closed || canvasSessionId) return
+    const frame = requestAnimationFrame(() => {
+      if (document.activeElement && document.activeElement !== document.body) return
+      scrollRef.current?.querySelector<HTMLElement>(`[data-dashboard-session="${CSS.escape(closed)}"] [data-dashboard-card]`)?.focus()
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [canvasSessionId])
   const [width, setWidth] = useState(0)
   useLayoutEffect(() => {
     const el = scrollRef.current
@@ -79,6 +122,7 @@ export function DashboardView({ lead, dragHandlers, selectable = false }: {
     onFilter: (key: string | null) => setFilter(key ? { kind: 'node', key } : null),
     onFilterRepository: (path: string) => setFilter({ kind: 'repository', path }),
     actions,
+    canvasSessionId,
   }
   return (
     <div data-dashboard="" className="flex min-h-0 flex-1 flex-col">

@@ -47,8 +47,13 @@ export default async function dashboard({ page, expect, step, api, seedSession, 
   await start(`${asking} drive:ask_human ${JSON.stringify({ questions: [{ question: `Which table ${run}?`, header: "Table" }] })}`)
   const task = `${agent} drive:shell ${JSON.stringify({ command: "sleep 30; echo agent-done" })}`
   await start(`${lead} drive:team ${JSON.stringify({ worktree: `dash-agent-${run}`, fork: false, message: task })}`)
+  // One session submitted a plan and waits for its review.
+  const planned = `Dash plan ${run}`
+  const planText = `Ship the map ${run}`
+  await seedSession(`${planned} drive:plan ${JSON.stringify({ action: "write", content: `# ${planText}\n\n**Outcome:** it ships.\n\n## Approach\n\n1. Build it ${run}.\n\n**Done when:** it ships.`, submit: true })}`)
 
   const card = (title) => page.getByRole("button", { name: new RegExp(`^${title}`) })
+  const dashboardHeading = page.getByRole("heading", { name: "Dashboard", exact: true })
 
   await step("the Dashboard row opens the map of what runs", async () => {
     await open("/")
@@ -65,7 +70,7 @@ export default async function dashboard({ page, expect, step, api, seedSession, 
     await expect(card(working)).toHaveAccessibleName(/Working: shell · sleep 20/)
     await expect(card(waiting)).toHaveAccessibleName(/Waits on: sleep 25/)
     await expect(card(elsewhere)).toBeVisible()
-    await expect(page.getByRole("button", { name: "demo, main: 4 sessions" })).toBeVisible()
+    await expect(page.getByRole("button", { name: "demo, main: 5 sessions" })).toBeVisible()
     // The worktree is its own checkout, so its own pill.
     await expect(page.getByRole("button", { name: new RegExp(`dash-${run}: 1 session$`) })).toBeVisible()
   })
@@ -85,7 +90,7 @@ export default async function dashboard({ page, expect, step, api, seedSession, 
   })
 
   await step("a branch pill's menu offers its changes, a terminal and the filter", async () => {
-    await page.getByRole("button", { name: "demo, main: 4 sessions" }).click()
+    await page.getByRole("button", { name: "demo, main: 5 sessions" }).click()
     await page.getByRole("menuitem", { name: "Only this branch" }).click()
     await expect(card(elsewhere)).toHaveCount(0)
     await expect(card(working)).toBeVisible()
@@ -93,9 +98,41 @@ export default async function dashboard({ page, expect, step, api, seedSession, 
     await expect(card(elsewhere)).toBeVisible()
   })
 
-  await step("clicking a card opens its session", async () => {
+  await step("Review plan opens the plan beside the Dashboard, and Escape closes it", async () => {
+    // The one action a card that needs you shows at rest.
+    await expect(page.getByRole("button", { name: "Answer", exact: true })).toBeVisible()
+    await page.getByRole("button", { name: "Review plan", exact: true }).click()
+    await expect(page.getByRole("button", { name: /^Reply in chat/ }).first()).toBeVisible()
+    await expect(page.getByText(`Build it ${run}.`, { exact: true })).toBeVisible()
+    await expect(page).toHaveURL(/\/dashboard$/)
+    // Beside the plan the Dashboard stays, its card still there, marked.
+    if (width !== "tablet") {
+      await expect(dashboardHeading).toBeVisible()
+      await expect(card(planned)).toBeVisible()
+    }
+    await page.getByRole("button", { name: /^Reply in chat/ }).first().focus()
+    await page.keyboard.press("Escape")
+    await expect(page.getByRole("button", { name: /^Reply in chat/ })).toHaveCount(0)
+    await expect(dashboardHeading).toBeVisible()
+  })
+
+  await step("a click on a card that needs nothing opens its Changes beside the Dashboard", async () => {
     await card(waiting).click()
+    await expect(page.getByRole("region", { name: "Changes" })).toBeVisible()
+    await expect(page).toHaveURL(/\/dashboard$/)
+    if (width !== "tablet") await expect(card(working)).toBeVisible()
+    // Escape from the Dashboard (the card keeps focus) closes it too.
+    await card(waiting).focus()
+    await page.keyboard.press("Escape")
+    await expect(page.getByRole("region", { name: "Changes" })).toHaveCount(0)
+  })
+
+  await step("right-click on a card offers Open, Stop and Changes; Open leaves for the session", async () => {
+    await card(waiting).click({ button: "right" })
+    await expect(page.getByRole("menuitem", { name: "Stop" })).toBeVisible()
+    await expect(page.getByRole("menuitem", { name: "Changes" })).toBeVisible()
+    await page.getByRole("menuitem", { name: "Open" }).click()
     await expect(page).toHaveURL(/\/[0-9a-f]{8}-[0-9a-f-]{27}/)
-    await expect(page.getByRole("heading", { name: "Dashboard" })).toHaveCount(0)
+    await expect(dashboardHeading).toHaveCount(0)
   })
 }

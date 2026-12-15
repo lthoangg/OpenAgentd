@@ -3,10 +3,12 @@
  * session at work across every workspace, in the main area where the chat
  * is, so what runs is seen without opening sessions one by one. Sessions
  * point to the repository + branch they work on; one line of counts under
- * the diagram is its legend. Below 720px of main area it is a list of
- * cards instead. Loaded on first use (`lazySurface`).
+ * the diagram is its legend. The diagram moves as a whole (`usePan`: drag
+ * empty space, scroll or the trackpad; Fit brings it back); below 720px of
+ * main area it is a scrolling list of cards instead. Loaded on first use
+ * (`lazySurface`).
  */
-import { useLayoutEffect, useMemo, useRef, useState, type HTMLAttributes, type KeyboardEvent, type ReactNode } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type HTMLAttributes, type KeyboardEvent, type ReactNode } from 'react'
 import { LayoutDashboard, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -19,6 +21,7 @@ import { DashboardGraph } from './DashboardGraph'
 import { nodeLabel, type DashboardRepository } from './model'
 import { StatusRing } from './StatusRing'
 import { useDashboardData } from './useDashboardData'
+import { usePan } from './usePan'
 
 /** Under this main-area width the diagram gives way to cards. */
 export const DIAGRAM_MIN_WIDTH = 720
@@ -44,6 +47,7 @@ export function DashboardView({ lead, dragHandlers, selectable = false }: {
   const [filter, setFilter] = useState<Filter>(null)
   const shown = useMemo(() => applyFilter(model.repositories, filter), [model.repositories, filter])
   const scrollRef = useRef<HTMLDivElement>(null)
+  const planeRef = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(0)
   useLayoutEffect(() => {
     const el = scrollRef.current
@@ -64,6 +68,8 @@ export function DashboardView({ lead, dragHandlers, selectable = false }: {
       : undefined
   const empty = !loading && model.repositories.length === 0
   const narrow = width > 0 && width < DIAGRAM_MIN_WIDTH
+  const diagram = !loading && !empty && width > 0 && !narrow
+  const pan = usePan(scrollRef, planeRef, diagram)
   const graphProps = {
     repositories: shown,
     now,
@@ -91,11 +97,21 @@ export function DashboardView({ lead, dragHandlers, selectable = false }: {
       </header>
       <div
         ref={scrollRef}
-        className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden"
+        data-dashboard-ground={diagram ? '' : undefined}
+        className={cn(
+          'relative min-h-0 flex-1 overflow-x-hidden',
+          // The ground moves the diagram: a hand over it, a closed hand while it drags.
+          diagram ? 'cursor-grab touch-none overflow-y-hidden select-none data-panning:cursor-grabbing' : 'overflow-y-auto',
+        )}
         style={{ backgroundImage: 'radial-gradient(circle, color-mix(in srgb, var(--color-text-muted) 22%, transparent) 1px, transparent 1.2px)', backgroundSize: '16px 16px' }}
-        onKeyDown={(event) => moveBetweenCards(event)}
+        onKeyDown={moveBetweenCards}
+        onFocus={diagram ? (event: FocusEvent<HTMLElement>) => { if (event.target !== event.currentTarget) pan.show(event.target) } : undefined}
+        onPointerDown={pan.onPointerDown}
+        onPointerMove={pan.onPointerMove}
+        onPointerUp={pan.end}
+        onPointerCancel={pan.end}
       >
-        <div className={cn('pb-10 pt-4', narrow ? 'px-4' : 'px-6.5')}>
+        <div ref={planeRef} data-dashboard-plane="" className={cn('pb-10 pt-4', narrow ? 'px-4' : 'w-max px-6.5')}>
           {loading ? (
             <div className="flex flex-col gap-2" aria-label="Loading the Dashboard">
               {[0, 1, 2].map((i) => <Skeleton key={i} className="h-12 w-72 rounded-xl" />)}
@@ -112,15 +128,18 @@ export function DashboardView({ lead, dragHandlers, selectable = false }: {
           ) : width > 0 ? (
             <DashboardGraph {...graphProps} width={Math.max(DIAGRAM_MIN_WIDTH, width) - PAD_X} />
           ) : null}
-          {!loading && !empty && (
-            <p data-dashboard-counts="" className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-meta text-(--color-text-muted)">
-              <span className="inline-flex items-center gap-1.5"><StatusRing state="working" size="sm" /><b className="font-semibold text-(--color-text)">{model.counts.working}</b> working</span>
-              <span className="inline-flex items-center gap-1.5"><StatusRing state="needs_input" size="sm" /><b className="font-semibold text-(--color-text)">{model.counts.needs_input}</b> {model.counts.needs_input === 1 ? 'needs' : 'need'} you</span>
-              <span className="inline-flex items-center gap-1.5"><StatusRing state="waiting" size="sm" /><b className="font-semibold text-(--color-text)">{model.counts.waiting}</b> waiting on a command or agents</span>
-            </p>
-          )}
         </div>
       </div>
+      {!loading && !empty && (
+        <footer className={cn('flex min-h-9 shrink-0 items-center gap-3 border-t border-(--color-border-subtle) py-1.5', narrow ? 'px-4' : 'px-6.5')}>
+          <p data-dashboard-counts="" className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1 text-meta text-(--color-text-muted)">
+            <span className="inline-flex items-center gap-1.5"><StatusRing state="working" size="sm" /><b className="font-semibold text-(--color-text)">{model.counts.working}</b> working</span>
+            <span className="inline-flex items-center gap-1.5"><StatusRing state="needs_input" size="sm" /><b className="font-semibold text-(--color-text)">{model.counts.needs_input}</b> {model.counts.needs_input === 1 ? 'needs' : 'need'} you</span>
+            <span className="inline-flex items-center gap-1.5"><StatusRing state="waiting" size="sm" /><b className="font-semibold text-(--color-text)">{model.counts.waiting}</b> waiting on a command or agents</span>
+          </p>
+          {diagram && <Button size="xs" variant="quiet" onClick={pan.fit} title="Move the diagram back into view">Fit</Button>}
+        </footer>
+      )}
     </div>
   )
 }

@@ -10,18 +10,24 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { RouterProvider, createMemoryHistory, createRootRoute, createRoute, createRouter } from '@tanstack/react-router'
 import { DashboardView } from '@/components/Dashboard/DashboardView'
 import { PEEK_DELAY_MS } from '@/components/Dashboard/SessionCard'
+import { resetRememberedPan } from '@/components/Dashboard/usePan'
 import type { SessionResponse } from '@/api/types'
 import { queryKeys } from '@/queries/keys'
 
 let width = 1000
-const realWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth')
+// The ground is 1000×600 and the diagram 1200×1000, so it can move either way.
+const sizes: Record<string, number> = { clientWidth: 0, clientHeight: 600, offsetWidth: 1200, offsetHeight: 1000 }
+const real = Object.fromEntries(Object.keys(sizes).map((key) => [key, Object.getOwnPropertyDescriptor(HTMLElement.prototype, key)]))
 beforeAll(() => {
-  Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get: () => width })
+  for (const key of Object.keys(sizes)) Object.defineProperty(HTMLElement.prototype, key, { configurable: true, get: () => (key === 'clientWidth' ? width : sizes[key]) })
 })
 afterAll(() => {
-  if (realWidth) Object.defineProperty(HTMLElement.prototype, 'clientWidth', realWidth)
+  for (const [key, descriptor] of Object.entries(real)) if (descriptor) Object.defineProperty(HTMLElement.prototype, key, descriptor)
 })
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  resetRememberedPan()
+})
 
 const row = (id: string, workspace: string, activity: SessionResponse['activity'], extra: Partial<SessionResponse> = {}): SessionResponse => ({
   id, title: `Task ${id}`, agent_name: null, created_at: new Date().toISOString(), updated_at: null, workspace, activity, ...extra,
@@ -119,5 +125,42 @@ describe('Dashboard', () => {
     width = 1000
     setup([row('idle', '/r/oad', 'idle')])
     expect(await screen.findByText('Nothing running')).toBeTruthy()
+  })
+
+  const plane = () => document.querySelector('[data-dashboard-plane]') as HTMLElement
+  const ground = () => document.querySelector('[data-dashboard-ground]') as HTMLElement
+
+  it('moves the whole diagram with the wheel and with a drag on empty space, and Fit brings it back', async () => {
+    width = 1000
+    setup(busy)
+    await screen.findByText('Task a')
+    fireEvent.wheel(ground(), { deltaX: 30, deltaY: 120 })
+    expect(plane().style.transform).toBe('translate(-30px, -120px)')
+    fireEvent.pointerDown(ground(), { button: 0, pointerId: 1, clientX: 300, clientY: 300 })
+    fireEvent.pointerMove(ground(), { pointerId: 1, clientX: 302, clientY: 301 })
+    // Under the threshold: nothing moves yet.
+    expect(plane().style.transform).toBe('translate(-30px, -120px)')
+    fireEvent.pointerMove(ground(), { pointerId: 1, clientX: 340, clientY: 260 })
+    expect(ground().hasAttribute('data-panning')).toBe(true)
+    fireEvent.pointerUp(ground(), { pointerId: 1, clientX: 340, clientY: 260 })
+    expect(plane().style.transform).toBe('translate(10px, -160px)')
+    expect(ground().hasAttribute('data-panning')).toBe(false)
+    fireEvent.click(screen.getByRole('button', { name: 'Fit' }))
+    expect(plane().style.transform).toBe('translate(0px, 0px)')
+  })
+
+  it('does not move the diagram from a press on a card, and keeps where it was after leaving', async () => {
+    width = 1000
+    setup(busy)
+    const card = (await screen.findByText('Task a')).closest('button')!
+    fireEvent.pointerDown(card, { button: 0, pointerId: 1, clientX: 100, clientY: 100 })
+    fireEvent.pointerMove(card, { pointerId: 1, clientX: 200, clientY: 200 })
+    fireEvent.pointerUp(card, { pointerId: 1, clientX: 200, clientY: 200 })
+    expect(plane().style.transform).toBe('translate(0px, 0px)')
+    fireEvent.wheel(ground(), { deltaY: 50 })
+    cleanup()
+    setup(busy)
+    await screen.findByText('Task a')
+    expect(plane().style.transform).toBe('translate(0px, -50px)')
   })
 })

@@ -79,16 +79,16 @@ describe('Dashboard', () => {
     expect(document.querySelector('[data-edge-state]')).toBeNull()
   })
 
-  it('opens a peek with Space, with its output and actions, and Escape closes it', async () => {
+  it('shows no buttons on hover, opens a peek with Space, with its output and actions, and Escape closes it', async () => {
     width = 1000
     setup(busy)
     const card = (await screen.findByText('Task a')).closest('button')!
-    // A plain hover no longer opens it: Open, Stop and Changes sit on the card.
-    fireEvent.pointerEnter(card.closest('[data-dashboard-session]')!)
+    // A hover opens no peek and adds no buttons: Open, Stop and Changes are in the menu and the peek.
+    const frame = card.closest('[data-dashboard-session]')!
+    fireEvent.pointerEnter(frame)
     await act(() => new Promise((resolve) => setTimeout(resolve, PEEK_DELAY_MS + 50)))
     expect(document.querySelector('[data-dashboard-peek]')).toBeNull()
-    const quick = card.closest('[data-dashboard-session]')!.querySelector('[data-dashboard-quick]') as HTMLElement
-    expect(within(quick).getAllByRole('button').map((b) => b.textContent)).toEqual(['Open', 'Stop', 'Changes'])
+    expect(within(frame as HTMLElement).getAllByRole('button')).toEqual([card])
     fireEvent.keyDown(card, { key: ' ' })
     const peek = document.querySelector('[data-dashboard-peek]') as HTMLElement
     expect(peek).toBeTruthy()
@@ -174,7 +174,7 @@ describe('Dashboard', () => {
   it('marks the card whose canvas is open, and Escape closes the canvas', async () => {
     width = 1000
     let closed = 0
-    setup(busy, { lastSession: { id: 'c', title: 'The last one' }, canvasReady: true, canvasOpen: true, onCloseCanvas: () => { closed += 1 } })
+    setup(busy, { chat: { sessionId: 'c' }, canvasReady: true, canvasOpen: true, onCloseCanvas: () => { closed += 1 } })
     const card = (await screen.findByText('Task c')).closest('button')!
     expect(document.querySelectorAll('[data-marked]')).toHaveLength(1)
     expect(card.closest('[data-dashboard-card-frame]')!.hasAttribute('data-marked')).toBe(true)

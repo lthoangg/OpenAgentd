@@ -48,13 +48,16 @@ describe('HeaderCrumb', () => {
     expect(text()).toBe('storefront · Fix checkout total rounding')
   })
 
-  it('puts the title in full ink and lets it shorten first', () => {
+  it('puts the title in full ink and lets it shorten first, the other parts after it', () => {
     const { crumb } = renderCrumb()
     const title = crumb.querySelector('[data-header-crumb-title]') as HTMLElement
     expect(title.className).toContain('text-(--color-text)')
     expect(title.className).toContain('min-w-0')
     for (const part of crumb.querySelectorAll('[data-header-crumb-part]')) {
-      expect(part.className).toContain('shrink-0')
+      // A hundredth of the title's shrink, so they truncate only once it is gone
+      // (the project's lives on its tooltip's wrapper).
+      expect(part.className).toContain('truncate')
+      expect(`${part.className} ${(part.parentElement as HTMLElement).className}`).toContain('shrink-[0.01]')
     }
   })
 

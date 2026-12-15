@@ -1,7 +1,8 @@
 /**
  * HeaderCrumb — the chat header's one line (design/redesign.md → Stage
  * layout): ``project · chat title · repo``. The title is the one part in full
- * ink and the first to shorten; the repo is the branch, or the worktree's
+ * ink and the first to shorten; once it is gone the other parts shorten too,
+ * so the line never runs under the header's actions. The repo is the branch, or the worktree's
  * name inside a worktree, and is left out where the folder is not a git
  * repository (and in Chat). A chat another chat started reads
  * ``project · parent › chat · repo``, and the parent's name opens it: the way
@@ -41,8 +42,11 @@ interface HeaderCrumbProps {
   onOpenSession?: (sessionId: string, workspace: string) => void
 }
 
+/** The parts other than the title: they shorten only after it (a hundredth of its shrink). */
+const PART_FIT = 'min-w-0 shrink-[0.01] truncate'
+
 function Part({ children, mono = false }: { children: ReactNode; mono?: boolean }) {
-  return <span data-header-crumb-part="" className={mono ? 'shrink-0 font-mono text-xs' : 'shrink-0'}>{children}</span>
+  return <span data-header-crumb-part="" className={mono ? `${PART_FIT} font-mono text-xs` : PART_FIT}>{children}</span>
 }
 
 const SEP = <span aria-hidden="true" className="shrink-0 opacity-45">·</span>
@@ -67,7 +71,7 @@ function ParentLink({ title, onOpen }: { title: string; onOpen?: () => void }) {
       onClick={onOpen}
       aria-label={label}
       title={label}
-      className="shrink-0 truncate rounded-xs underline-offset-2 hover:text-(--color-text) hover:underline focus-visible:underline"
+      className={`${PART_FIT} rounded-xs underline-offset-2 hover:text-(--color-text) hover:underline focus-visible:underline`}
     >
       {title}
     </button>
@@ -100,8 +104,8 @@ export function HeaderCrumb({
   return (
     <div data-header-crumb="" className="flex min-w-0 items-center gap-2 whitespace-nowrap text-sm text-(--color-text-muted)">
       {projectTooltip ? (
-        <Tooltip className="shrink-0">
-          <TooltipTrigger render={<span data-header-crumb-part="" data-header-workspace="" className="shrink-0">{projectName}</span>} />
+        <Tooltip className={PART_FIT}>
+          <TooltipTrigger render={<span data-header-crumb-part="" data-header-workspace="" className="min-w-0 truncate">{projectName}</span>} />
           <TooltipContent>{projectTooltip}</TooltipContent>
         </Tooltip>
       ) : <Part>{projectName}</Part>}

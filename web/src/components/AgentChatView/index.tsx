@@ -535,8 +535,8 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
   // as it slides back, in step with the chat panel's edge.
   const sidebarShown = stage && (sidebarDrawer ? sidebarDrawerOpen : !sidebarCollapsed)
   const needsYouCount = needsYouSessions(useActiveSessionsQuery().data).length
-  // The session ⌘E and the title bar's switch go back to from the Dashboard.
-  const lastSession = sessionIdState ? { id: sessionIdState, title: sessionTitle || 'Untitled session' } : null
+  // Where ⌘E and the title bar's switch go back to from the Dashboard: this session or its draft.
+  const switchChat = sessionIdState ? { sessionId: sessionIdState } : workspace ? { draft: workspace } : null
   const chatHeader = (
     <AgentChatHeader
       dragHandlers={dragHandlers}
@@ -563,7 +563,7 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
       workspacePanel={workspacePanel}
       onWorkspaceFiles={handleWorkspaceFiles}
       pluginStatus={<PluginStatusChips workspace={workspace ?? null} sessionId={sessionIdState ?? null} />}
-      viewSwitch={isPhone ? null : <DashboardSwitch view="session" session={lastSession} shortcut={!dashboard} />}
+      viewSwitch={isPhone ? null : <DashboardSwitch view="session" chat={switchChat} shortcut={!dashboard} />}
     />
   )
 
@@ -628,7 +628,7 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
             <DashboardView
               dragHandlers={dragHandlers}
               selectable={isMacOverlay}
-              lastSession={lastSession}
+              chat={switchChat}
               canvasReady={Boolean(workspace)}
               canvasOpen={workspacePanel !== null}
               onOpenCanvas={(view) => (view === 'plan' ? handleOpenPlan : handleOpenGit)()}

@@ -102,12 +102,11 @@ export default async function dashboard({ page, expect, step, api, seedSession, 
     await expect(card(elsewhere)).toBeVisible()
   })
 
-  // A touch screen has no hover: its card actions are the tap and the menu.
-  if (width !== "tablet") await step("hovering a card shows Open, Stop and Changes on it instead of a peek over the cards below", async () => {
+  // A touch screen has no hover.
+  if (width !== "tablet") await step("hovering a card adds no buttons and opens no peek", async () => {
     await card(working).hover()
-    await expect(page.getByRole("button", { name: "Open", exact: true })).toBeVisible()
-    await expect(page.getByRole("button", { name: "Stop", exact: true })).toBeVisible()
-    await expect(page.getByRole("button", { name: "Changes", exact: true })).toBeVisible()
+    await page.waitForTimeout(400)
+    for (const name of ["Open", "Stop", "Changes"]) await expect(page.getByRole("button", { name, exact: true })).toHaveCount(0)
   })
 
   await step("a drag on empty space moves the whole diagram together, and Fit brings it back", async () => {
@@ -177,7 +176,7 @@ export default async function dashboard({ page, expect, step, api, seedSession, 
   await step("⌘E goes to the Dashboard and back to that session; the title bar's switch says where you are", async () => {
     const sessionUrl = page.url()
     const views = page.getByRole("radiogroup", { name: "Dashboard or session" })
-    await expect(views.getByRole("radio", { name: new RegExp(`^${waiting}`) })).toBeChecked()
+    await expect(views.getByRole("radio", { name: "Session" })).toBeChecked()
     await page.keyboard.press("ControlOrMeta+e")
     await expect(page).toHaveURL(/\/dashboard$/)
     await expect(dashboardHeading).toBeVisible()
@@ -188,5 +187,30 @@ export default async function dashboard({ page, expect, step, api, seedSession, 
     // The switch's Dashboard half does the same.
     await page.getByRole("radiogroup", { name: "Dashboard or session" }).getByRole("radio", { name: "Dashboard" }).click()
     await expect(page).toHaveURL(/\/dashboard$/)
+  })
+
+  await step("in a narrow window the switch stays clear of the session's title", async () => {
+    await page.getByRole("radiogroup", { name: "Dashboard or session" }).getByRole("radio", { name: "Session" }).click()
+    await expect(dashboardHeading).toHaveCount(0)
+    const size = page.viewportSize()
+    await page.setViewportSize({ width: 800, height: 800 })
+    const views = await page.getByRole("radiogroup", { name: "Dashboard or session" }).boundingBox()
+    expect(views.x + views.width).toBeLessThanOrEqual(800)
+    // The title's crumb (`demo · <title> · main`; the sidebar is a drawer
+    // here) shortens instead of running under the switch.
+    const title = await page.getByText("main", { exact: true }).filter({ visible: true }).first().boundingBox()
+    expect(title.x + title.width).toBeLessThanOrEqual(views.x)
+    await page.setViewportSize(size)
+  })
+
+  await step("from a new session, the Dashboard's switch comes back to it", async () => {
+    await page.getByRole("button", { name: /^New session/ }).first().click()
+    await expect(page).toHaveURL(/\?workspace=/)
+    const draft = page.url()
+    await page.getByRole("radiogroup", { name: "Dashboard or session" }).getByRole("radio", { name: "Dashboard" }).click()
+    await expect(dashboardHeading).toBeVisible()
+    await page.getByRole("radiogroup", { name: "Dashboard or session" }).getByRole("radio", { name: "Session" }).click()
+    await expect(page).toHaveURL(draft)
+    await expect(page.getByRole("textbox", { name: "Message input" })).toBeVisible()
   })
 }

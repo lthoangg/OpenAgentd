@@ -22,9 +22,10 @@ a narrow window's drawer; a phone's is [phone-dashboard.md](phone-dashboard.md).
   canvas; Reply in chat opens the session. Answer and Approve open the
   session.
 - Right-click on a card: Open (leaves the Dashboard), Stop, Changes.
-- Hovering a card shows Open, Stop and Changes on it. The peek (Space, or
-  keyboard focus resting on a card): what it does, its output tail, Open,
-  Stop, Changes.
+  Hovering a card adds no buttons. The peek (Space, or keyboard focus
+  resting on a card): what it does, its output tail, Open, Stop, Changes.
+- A card's first line is its title and time; the second its agent's handle
+  and what it does now.
 - A click on a branch pill selects it: its sessions and curves stay lit,
   the rest dim, until it is clicked again, empty space is clicked or Escape
   is pressed. Its ⋯ menu: Show changes, Open a terminal here, Only this
@@ -35,9 +36,11 @@ a narrow window's drawer; a phone's is [phone-dashboard.md](phone-dashboard.md).
 - Below 720px of main area the diagram becomes a list of cards.
 - Each repository box is as wide as its longest branch row (240–420px).
 - Drag empty space or scroll to move the whole diagram; Fit brings it back.
-- The title bar's `Dashboard | <last session>` switch (desktop and tablet,
-  the same in both views) and ⌘E (Ctrl+E) flip between the Dashboard and
-  the last session opened; with none opened the session half is hidden.
+- The title bar's `Dashboard | Session` switch (desktop and tablet, the
+  same in both views) and ⌘E (Ctrl+E) flip between the Dashboard and the
+  chat under it: the last session opened, or a new-session draft; with
+  neither the Session half is hidden. In a narrow window the session's
+  title shortens rather than running under it.
 
 ## How to get to it (user POV)
 

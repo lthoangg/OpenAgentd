@@ -525,6 +525,19 @@ describe('patchSessionRunning', () => {
     expect('activity' in readInfinite(client)!.pages[0].data[0]).toBe(false)
   })
 
+  // Opening a session whose plan waits for review closes its stream at
+  // once (no turn runs); that must not drop it from Needs you.
+  it('keeps a plan in review needing you when the chat\'s own stream ends the run', () => {
+    const client = new QueryClient()
+    seedInfinite(client, [[{ ...makeSession('s1', 'A'), running: false, needs_input: true, plan_review: true, activity: 'needs_input' as const }]])
+    patchSessionRunning(client, 's1', false)
+    const row = readInfinite(client)!.pages[0].data[0]
+    expect([row.activity, row.needs_input]).toEqual(['needs_input', true])
+    // The server's word still wins once the plan is decided.
+    patchSessionRunning(client, 's1', true, false, 'working')
+    expect(readInfinite(client)!.pages[0].data[0].activity).toBe('working')
+  })
+
   it('patches the flag across pages and reports the session as found', () => {
     const client = new QueryClient()
     seedInfinite(client, [

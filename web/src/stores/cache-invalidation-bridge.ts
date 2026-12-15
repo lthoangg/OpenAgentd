@@ -108,7 +108,9 @@ function isInfiniteSessionData(value: unknown): value is InfiniteData<SessionPag
  * older server) a row that carries one follows the turn locally: a start
  * reads ``working``, a question ``needs_input``, and an end keeps what it
  * had, since only the server knows whether the session still waits on work
- * it started (its turn-completed event says ``waiting`` or ``idle``).
+ * it started (its turn-completed event says ``waiting`` or ``idle``). A plan
+ * in review needs the user with no turn running, so an end without the
+ * server's word leaves it needing you (opening its chat ends a run locally).
  */
 export function patchSessionRunning(
   queryClient: Pick<QueryClient, 'setQueriesData' | 'setQueryData'>,
@@ -119,10 +121,11 @@ export function patchSessionRunning(
 ): boolean {
   let found = false
   const patchRow = (row: SessionResponse): SessionResponse => {
+    const waits = needsInput || (!running && activity === undefined && row.plan_review === true && row.activity === 'needs_input')
     const nextActivity = activity
-      ?? (row.activity === undefined ? undefined : needsInput ? 'needs_input' : running ? 'working' : row.activity === 'needs_input' ? 'idle' : row.activity)
-    if (row.running === running && (row.needs_input ?? false) === needsInput && row.activity === nextActivity) return row
-    const next: SessionResponse = { ...row, running, needs_input: needsInput }
+      ?? (row.activity === undefined ? undefined : waits ? 'needs_input' : running ? 'working' : row.activity === 'needs_input' ? 'idle' : row.activity)
+    if (row.running === running && (row.needs_input ?? false) === waits && row.activity === nextActivity) return row
+    const next: SessionResponse = { ...row, running, needs_input: waits }
     if (nextActivity === undefined) delete next.activity
     else next.activity = nextActivity
     return next

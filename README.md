@@ -21,7 +21,7 @@
   <a href="CONTRIBUTING.md">Contribute</a>
 </p>
 
-**OpenAgentd is an open-source coding agent that runs on your own computer and shows its work.** Give it a folder and a task. It plans, reads, edits and runs your tests while you watch every tool call, every diff and what each turn cost. Use the models and subscriptions you already pay for, and follow along from your phone.
+**OpenAgentd is an open-source coding agent that runs on your own computer and shows its work.** Give it a folder and a task. It plans, reads, edits and runs your tests while you watch every tool call, every diff and what each turn cost. Use the models you already pay for, with your own keys or a ChatGPT sign-in. Follow along from your phone.
 
 ```bash
 curl -fsSL https://openagentd.dev/install.sh | sh
@@ -43,12 +43,13 @@ Open OpenAgentd, connect a model (an API key, a ChatGPT sign-in, or a local serv
 <table>
   <tr>
     <td width="50%" valign="top">
+      <!-- v4.0.0: retake this screenshot from the release build -->
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="documents/assets/readme/plan-dark.webp">
-        <img src="documents/assets/readme/plan-light.webp" alt="A plan open in the Plan tab beside the chat, with Reply in chat and Approve in its footer">
+        <img src="documents/assets/readme/plan-light.webp" alt="A plan open in the Plan tab beside the chat">
       </picture>
       <h3>Plan, then approve</h3>
-      Ask for a plan and the agent writes one, which opens in the Plan tab. Select any passage to comment on it, then <b>Approve</b>; a plan that says when it is done also offers <b>Approve and keep going</b>, which lets the agent work until it is.
+      Ask for a plan and the agent writes one, which opens in the Plan tab. Select any passage to comment on it, then <b>Approve</b>. A plan that says when it is done is approved with <b>Approve and keep going</b>, which starts a goal; with Settings, Sessions, Keep going after approval off, plain <b>Approve</b> returns beside it.
     </td>
     <td width="50%" valign="top">
       <picture>
@@ -66,7 +67,7 @@ Open OpenAgentd, connect a model (an API key, a ChatGPT sign-in, or a local serv
         <img src="documents/assets/readme/telemetry-light.webp" alt="The Usage tab: estimated spend per day, turn time, tokens and cache hits, and a table of recent turns">
       </picture>
       <h3>See what it costs</h3>
-      The Usage tab breaks down estimated spend, turn time, tokens and cache hits by workspace, session, model and tool, from telemetry kept on your computer.
+      The Usage tab breaks down estimated spend, turn time, tokens and cache hits by workspace, session, model and tool, from session records kept on your computer.
     </td>
     <td width="50%" valign="top">
       <picture>

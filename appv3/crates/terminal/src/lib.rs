@@ -563,7 +563,7 @@ pub fn create_session(workspace: &str, rows: i64, cols: i64) -> Result<Arc<Termi
     let child = pair.slave.spawn_command(cmd).map_err(|e| e.to_string())?;
     drop(pair.slave);
     let mut reader = pair.master.try_clone_reader().map_err(|e| e.to_string())?;
-    let writer = pair.master.take_writer().map_err(|e| e.to_string())?;
+    let writer = Arc::new(Mutex::new(Some(pair.master.take_writer().map_err(|e| e.to_string())?)));
     let last_activity = Arc::new(Mutex::new(Instant::now()));
     let output = Output::new();
     #[cfg(feature = "vt-mirror")]
@@ -571,14 +571,24 @@ pub fn create_session(workspace: &str, rows: i64, cols: i64) -> Result<Arc<Termi
     #[cfg(feature = "vt-mirror")]
     let mut feed = mirror.as_ref().and_then(mirror::Mirror::feeder);
     let (la, out) = (last_activity.clone(), output.clone());
+    #[cfg(windows)]
+    let startup_writer = writer.clone();
     std::thread::Builder::new()
         .name("terminal-reader".into())
         .spawn(move || {
             let mut buf = vec![0u8; READ_CHUNK];
+            // ConPTY asks for the cursor position before it starts the shell.
+            #[cfg(windows)]
+            let mut first_chunk = true;
             loop {
                 match reader.read(&mut buf) {
                     Ok(0) | Err(_) => break,
-                    Ok(n) => {
+                    #[allow(unused_mut)]
+                    Ok(mut n) => {
+                        #[cfg(windows)]
+                        if std::mem::take(&mut first_chunk) {
+                            n = answer_startup_cursor_query(&mut buf, n, &startup_writer);
+                        }
                         *la.lock().unwrap() = Instant::now();
                         if !out.push(&buf[..n]) {
                             break;
@@ -601,7 +611,7 @@ pub fn create_session(workspace: &str, rows: i64, cols: i64) -> Result<Arc<Termi
         created_at: SystemTime::now(),
         output,
         master: Mutex::new(Some(pair.master)),
-        writer: Arc::new(Mutex::new(Some(writer))),
+        writer,
         child: Mutex::new(child),
         last_activity,
         life: Mutex::new(Life::Running),
@@ -623,9 +633,53 @@ pub async fn close_all() {
     }
 }
 
+/// ConPTY's cursor-position query (DSR 6).
+#[cfg(any(windows, test))]
+const CURSOR_QUERY: &[u8] = b"\x1b[6n";
+
+/// Remove the first [`CURSOR_QUERY`] from `chunk`, returning whether it was there.
+#[cfg(any(windows, test))]
+fn strip_cursor_query(chunk: &mut Vec<u8>) -> bool {
+    match chunk.windows(CURSOR_QUERY.len()).position(|w| w == CURSOR_QUERY) {
+        Some(at) => {
+            chunk.drain(at..at + CURSOR_QUERY.len());
+            true
+        }
+        None => false,
+    }
+}
+
+/// ConPTY (with the inherit-cursor flag portable-pty sets) sends a cursor
+/// query as its first output and holds the shell until it is answered. A
+/// client may attach late or through a restored screen and never see it, so
+/// the server answers it (a new console's cursor is at 1;1) and keeps it out
+/// of the output. Returns the chunk's new length.
+#[cfg(windows)]
+fn answer_startup_cursor_query(buf: &mut [u8], n: usize, writer: &Arc<Mutex<Option<Box<dyn Write + Send>>>>) -> usize {
+    let mut chunk = buf[..n].to_vec();
+    if !strip_cursor_query(&mut chunk) {
+        return n;
+    }
+    if let Some(w) = writer.lock().unwrap().as_mut() {
+        let _ = w.write_all(b"\x1b[1;1R").and_then(|_| w.flush());
+    }
+    buf[..chunk.len()].copy_from_slice(&chunk);
+    chunk.len()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_startup_cursor_query_is_removed_once() {
+        let mut chunk = b"a\x1b[6nb\x1b[6n".to_vec();
+        assert!(strip_cursor_query(&mut chunk));
+        assert_eq!(chunk, b"ab\x1b[6n");
+        let mut plain = b"prompt> ".to_vec();
+        assert!(!strip_cursor_query(&mut plain));
+        assert_eq!(plain, b"prompt> ");
+    }
 
     /// A plain shell: the developer's login shell rc files can swallow
     /// scripted input. Every test that spawns one sets the same value.

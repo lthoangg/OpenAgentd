@@ -496,15 +496,16 @@ impl AnthropicProvider {
         // A thinking block sent back is checked against the conversation that
         // produced it. Ask for the refusal (`"error"`) so a stale block is a
         // visible 400 that [`Self::chat`] and [`Self::stream`] retry once with
-        // `"drop_block"`: sending the drop up front on every request hides
-        // those refusals, which the API docs say not to do. The setting is sent
-        // only on Anthropic's own API, which is known to accept it; a proxy or a
-        // Bedrock/Vertex gateway may reject it. The beta header still goes on
-        // every request, because it makes the response report blocks the API
-        // dropped or let through (`input_transformations`), without changing
-        // what the model receives.
+        // `"drop_block"`, as later calls replaying a refused block do at once:
+        // sending the drop on every request hides those refusals, which the
+        // API docs say not to do. The setting is sent only on Anthropic's own
+        // API, which is known to accept it; a proxy or a Bedrock/Vertex gateway
+        // may reject it. The beta header still goes on every request: it makes
+        // the response report blocks the API dropped or let through
+        // (`input_transformations`), without changing what the model receives.
         if binding_setting_supported(&self.base_url) {
-            let behavior = if kw.get(DROP_STALE_THINKING_KWARG).map(truthy).unwrap_or(false) { "drop_block" } else { "error" };
+            let drop = kw.get(DROP_STALE_THINKING_KWARG).map(truthy).unwrap_or(false) || thinking::replays_refused(p.get("messages").unwrap_or(&Value::Null));
+            let behavior = if drop { "drop_block" } else { "error" };
             if let Some(t) = p.get_mut("thinking").and_then(Value::as_object_mut).filter(|t| t.get("type") == Some(&json!("adaptive"))) {
                 t.insert("block_binding".into(), json!({"prefix_mismatch_behavior": behavior}));
             }
@@ -741,6 +742,7 @@ impl LlmProvider for AnthropicProvider {
             // once more with the block dropped, so the turn can finish.
             Err(e) if is_stale_thinking_refusal(&e) => {
                 tracing::warn!("anthropic_stale_thinking_retry model={} reason=prefix_mismatch", self.model);
+                thinking::remember_refused(&self.payload(messages, tools, &merged)["messages"]);
                 let mut retry = merged.clone();
                 retry.insert(DROP_STALE_THINKING_KWARG.into(), json!(true));
                 self.chat_once(messages, tools, &retry).await
@@ -755,6 +757,7 @@ impl LlmProvider for AnthropicProvider {
             // As in `chat`: one more attempt with the stale block dropped.
             Err(e) if is_stale_thinking_refusal(&e) => {
                 tracing::warn!("anthropic_stale_thinking_retry model={} stream=true reason=prefix_mismatch", self.model);
+                thinking::remember_refused(&self.payload(messages, tools, &merged)["messages"]);
                 let mut retry = merged.clone();
                 retry.insert(DROP_STALE_THINKING_KWARG.into(), json!(true));
                 self.stream_once(messages, tools, &retry).await
@@ -876,9 +879,8 @@ mod tests {
     /// asks for `"drop_block"` so the turn can finish without the block.
     #[test]
     fn a_refused_conversation_drops_the_block_on_its_retry() {
-        let kw: Kwargs = [("thinking_level".to_string(), json!("high"))].into_iter().collect();
         let p = AnthropicProvider::new("k", "claude-opus-5-5", ANTHROPIC_API_BASE, Kwargs::new()).unwrap();
-        let mut kw = kw.clone();
+        let mut kw = kw_str_only("high");
         kw.insert("anthropic_drop_stale_thinking".into(), json!(true));
         let body = p.payload(&[ChatMessage::user("hi")], None, &kw);
         assert_eq!(body["thinking"]["block_binding"], json!({"prefix_mismatch_behavior": "drop_block"}));

@@ -1,11 +1,68 @@
 //! How a thinking level becomes the Messages API's `thinking` and
 //! `output_config` fields: adaptive thinking, token budgets for the models
-//! that predate it, and each model's off switch.
+//! that predate it, and each model's off switch; and which conversations
+//! carry a thinking block the API already refused as stale.
 
 use super::{model_name, DEFAULT_MAX_OUTPUT_TOKENS};
 use crate::registry::get_model_thinking_levels;
 use crate::types::{kw_str, Kwargs};
 use serde_json::{json, Map, Value};
+use std::collections::{HashSet, VecDeque};
+use std::hash::{DefaultHasher, Hash, Hasher};
+use std::sync::{Mutex, OnceLock};
+
+/// How many refused thinking blocks are remembered, oldest forgotten first.
+const REFUSED_MAX: usize = 4096;
+
+/// Hashes of the thinking-block signatures sent in requests the API refused
+/// as bound to another prefix. Such a block stays in its conversation's
+/// history until compaction, so every later call would be refused and
+/// retried again.
+fn refused() -> &'static Mutex<(HashSet<u64>, VecDeque<u64>)> {
+    static R: OnceLock<Mutex<(HashSet<u64>, VecDeque<u64>)>> = OnceLock::new();
+    R.get_or_init(Default::default)
+}
+
+/// The signature hashes of the thinking blocks in a request's `messages`.
+fn signatures(messages: &Value) -> impl Iterator<Item = u64> + '_ {
+    messages
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|m| m["content"].as_array())
+        .flatten()
+        .filter(|b| b["type"] == "thinking")
+        .filter_map(|b| b["signature"].as_str().filter(|s| !s.is_empty()))
+        .map(|s| {
+            let mut h = DefaultHasher::new();
+            s.hash(&mut h);
+            h.finish()
+        })
+}
+
+/// Remember the thinking blocks of a request the API refused as stale.
+pub(super) fn remember_refused(messages: &Value) {
+    let mut r = refused().lock().unwrap();
+    let (set, order) = &mut *r;
+    for h in signatures(messages) {
+        if set.insert(h) {
+            order.push_back(h);
+        }
+    }
+    while order.len() > REFUSED_MAX {
+        if let Some(old) = order.pop_front() {
+            set.remove(&old);
+        }
+    }
+}
+
+/// Whether `messages` replays a thinking block the API refused before: its
+/// conversation asks for `"drop_block"` up front, as the refusal allowed,
+/// instead of paying a refused call each time.
+pub(super) fn replays_refused(messages: &Value) -> bool {
+    let r = refused().lock().unwrap();
+    !r.0.is_empty() && signatures(messages).any(|h| r.0.contains(&h))
+}
 
 /// Claude 4.x models from before adaptive thinking, by id prefix (with
 /// Claude 3 and the minor-less Claude 4 ids below). Only shrinks.
@@ -167,6 +224,30 @@ pub(super) fn apply_thinking(model: &str, kw: &Kwargs, payload: &mut Map<String,
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::anthropic::{AnthropicProvider, ANTHROPIC_API_BASE};
+    use crate::types::{AssistantMessage, ChatMessage};
+
+    /// After the API refused a conversation's stale thinking block, the next
+    /// call of that conversation asks for `"drop_block"` up front instead of
+    /// being refused and retried again; another conversation still asks for
+    /// the refusal.
+    #[test]
+    fn a_conversation_with_a_refused_block_drops_it_up_front() {
+        let kw: Kwargs = [("thinking_level".to_string(), json!("high"))].into_iter().collect();
+        let p = AnthropicProvider::new("k", "claude-opus-5-5", ANTHROPIC_API_BASE, Kwargs::new()).unwrap();
+        let turn = |sig: &str| {
+            let a = AssistantMessage { content: Some("ok".into()), reasoning_content: Some("hm".into()), reasoning_signature: Some(sig.into()), ..Default::default() };
+            vec![ChatMessage::user("hi"), ChatMessage::Assistant(a), ChatMessage::user("next")]
+        };
+        let behavior = |msgs: &[ChatMessage]| p.payload(msgs, None, &kw)["thinking"]["block_binding"]["prefix_mismatch_behavior"].clone();
+        let refused = turn("sig-refused-by-test");
+        assert_eq!(behavior(&refused), "error");
+        remember_refused(&p.payload(&refused, None, &kw)["messages"]);
+        let mut later = refused.clone();
+        later.extend([ChatMessage::assistant("more"), ChatMessage::user("again")]);
+        assert_eq!(behavior(&later), "drop_block");
+        assert_eq!(behavior(&turn("sig-of-another-conversation")), "error");
+    }
 
     #[test]
     fn thinking_budget_matches_v2() {

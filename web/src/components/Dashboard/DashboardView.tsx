@@ -18,9 +18,9 @@ import { cn } from '@/lib/utils'
 import { useDashboardCanvasStore, type DashboardCanvasView } from '@/stores/useDashboardCanvasStore'
 import { useDashboardActions } from './actions'
 import { DashboardCards } from './DashboardCards'
+import { DashboardCounts } from './DashboardCounts'
 import { DashboardGraph } from './DashboardGraph'
-import { nodeLabel, type DashboardRepository } from './model'
-import { StatusRing } from './StatusRing'
+import { applyFilter, filterLabel as labelOf, type DashboardFilter } from './model'
 import { useDashboardData } from './useDashboardData'
 import { DashboardSwitch } from './DashboardSwitch'
 import { usePan } from './usePan'
@@ -28,14 +28,6 @@ import { usePan } from './usePan'
 /** Under this main-area width the diagram gives way to cards. */
 export const DIAGRAM_MIN_WIDTH = 720
 const PAD_X = 52
-
-type Filter = { kind: 'node'; key: string } | { kind: 'repository'; path: string } | null
-
-function applyFilter(repositories: DashboardRepository[], filter: Filter): DashboardRepository[] {
-  if (!filter) return repositories
-  if (filter.kind === 'repository') return repositories.filter((r) => r.path === filter.path)
-  return repositories.map((r) => ({ ...r, nodes: r.nodes.filter((n) => n.key === filter.key) })).filter((r) => r.nodes.length > 0)
-}
 
 export function DashboardView({ lead, dragHandlers, selectable = false, lastSession = null, canvasReady = false, canvasOpen = false, onOpenCanvas, onCloseCanvas }: {
   /** The chat header's lead (the traffic lights' room, the sidebar buttons when it is hidden). */
@@ -55,7 +47,7 @@ export function DashboardView({ lead, dragHandlers, selectable = false, lastSess
   const [peekId, setPeekId] = useState<string | null>(null)
   const { model, loading, now } = useDashboardData({ pollTail: peekId !== null })
   const actions = useDashboardActions()
-  const [filter, setFilter] = useState<Filter>(null)
+  const [filter, setFilter] = useState<DashboardFilter>(null)
   const shown = useMemo(() => applyFilter(model.repositories, filter), [model.repositories, filter])
   const scrollRef = useRef<HTMLDivElement>(null)
   const planeRef = useRef<HTMLDivElement>(null)
@@ -107,14 +99,7 @@ export function DashboardView({ lead, dragHandlers, selectable = false, lastSess
     observer.observe(el)
     return () => observer.disconnect()
   }, [])
-  const filterLabel = filter?.kind === 'repository'
-    ? model.repositories.find((r) => r.path === filter.path)?.name
-    : filter?.kind === 'node'
-      ? (() => {
-          const node = model.repositories.flatMap((r) => r.nodes).find((n) => n.key === filter.key)
-          return node ? `${node.repositoryName} · ${nodeLabel(node)}` : undefined
-        })()
-      : undefined
+  const filterLabel = labelOf(model.repositories, filter)
   const empty = !loading && model.repositories.length === 0
   const narrow = width > 0 && width < DIAGRAM_MIN_WIDTH
   const diagram = !loading && !empty && width > 0 && !narrow
@@ -207,11 +192,7 @@ export function DashboardView({ lead, dragHandlers, selectable = false, lastSess
       </div>
       {!loading && !empty && (
         <footer className={cn('flex min-h-9 shrink-0 items-center gap-3 border-t border-(--color-border-subtle) py-1.5', narrow ? 'px-4' : 'px-6.5')}>
-          <p data-dashboard-counts="" className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1 text-meta text-(--color-text-muted)">
-            <span className="inline-flex items-center gap-1.5"><StatusRing state="working" size="sm" /><b className="font-semibold text-(--color-text)">{model.counts.working}</b> working</span>
-            <span className="inline-flex items-center gap-1.5"><StatusRing state="needs_input" size="sm" /><b className="font-semibold text-(--color-text)">{model.counts.needs_input}</b> {model.counts.needs_input === 1 ? 'needs' : 'need'} you</span>
-            <span className="inline-flex items-center gap-1.5"><StatusRing state="waiting" size="sm" /><b className="font-semibold text-(--color-text)">{model.counts.waiting}</b> waiting on a command or agents</span>
-          </p>
+          <DashboardCounts counts={model.counts} className="flex-1" />
           {diagram && <Button size="xs" variant="quiet" onClick={pan.fit} title="Move the diagram back into view">Fit</Button>}
         </footer>
       )}

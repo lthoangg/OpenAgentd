@@ -67,6 +67,23 @@ export interface DashboardModel {
   counts: Record<Exclude<DashboardState, 'done'>, number>
 }
 
+/** What the Dashboard is narrowed to: one repository + branch, or one repository. */
+export type DashboardFilter = { kind: 'node'; key: string } | { kind: 'repository'; path: string } | null
+
+export function applyFilter(repositories: DashboardRepository[], filter: DashboardFilter): DashboardRepository[] {
+  if (!filter) return repositories
+  if (filter.kind === 'repository') return repositories.filter((r) => r.path === filter.path)
+  return repositories.map((r) => ({ ...r, nodes: r.nodes.filter((n) => n.key === filter.key) })).filter((r) => r.nodes.length > 0)
+}
+
+/** The filter's name, for "Only <name>". */
+export function filterLabel(repositories: DashboardRepository[], filter: DashboardFilter): string | undefined {
+  if (filter?.kind === 'repository') return repositories.find((r) => r.path === filter.path)?.name
+  if (filter?.kind !== 'node') return undefined
+  const node = repositories.flatMap((r) => r.nodes).find((n) => n.key === filter.key)
+  return node ? `${node.repositoryName} · ${nodeLabel(node)}` : undefined
+}
+
 interface Tree {
   repositories?: CodingWorkspaceTreeRepository[]
   chat?: CodingWorkspaceTreeChat | null

@@ -626,7 +626,6 @@ pub async fn close_all() {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::reaper::{reap_reason, reap_session};
 
     /// A plain shell: the developer's login shell rc files can swallow
     /// scripted input. Every test that spawns one sets the same value.
@@ -821,6 +820,7 @@ mod tests {
     #[cfg(unix)]
     #[tokio::test(start_paused = true)]
     async fn a_detached_session_is_reaped_after_the_grace_but_not_before() {
+        use crate::reaper::{reap_reason, reap_session};
         plain_shell();
         let d = std::env::temp_dir();
         let s = create_session(&d.display().to_string(), 24, 80).unwrap();

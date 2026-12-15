@@ -18,8 +18,12 @@ export default async function relocate({ page, expect, step, open, phone, run, s
   const list = page.getByRole("complementary").first()
   const dialog = page.getByRole("dialog", { name: new RegExp(`"${before}"`) })
 
-  await step("the moved workspace's menu offers Locate folder…", async () => {
+  await step("the moved workspace sits under the missing folders row, and its menu offers Locate folder…", async () => {
     await open("/")
+    // Missing workspaces fold into one "N missing folders" row after the others.
+    const missing = list.getByRole("button", { name: /^\d+ missing folders?$/ })
+    await missing.click()
+    await expect(missing).toHaveAttribute("aria-expanded", "true")
     const actions = list.getByRole("button", { name: `Actions for ${before}`, exact: true })
     if (!phone) {
       const expand = list.getByRole("button", { name: `Expand workspace ${before}` })

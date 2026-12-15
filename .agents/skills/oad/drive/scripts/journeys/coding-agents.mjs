@@ -1,5 +1,5 @@
-// Coding-agent plugins: openagentd-claude-code, -codex and -antigravity (kept
-// outside this repository) install as skills whose script the agent runs as
+// Coding-agent plugins: claude-code, codex and antigravity (kept in the
+// plugins repository beside this one) install as skills whose script the agent runs as
 // a background shell command. The CLI works in the folder `--cwd` names, the
 // session wakes with its answer and resume id, `--resume` continues it, and
 // Stop ends the CLI and what it started. Fake CLIs in <sandbox>/bin, first on
@@ -7,6 +7,7 @@
 // Feature notes: ../../features/coding-agents.md
 import { cpSync, existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync, chmodSync } from "node:fs"
 import { execFileSync } from "node:child_process"
+import { dirname } from "node:path"
 
 const PLUGINS = [
   ["claude-code", "claude.mjs"],
@@ -59,10 +60,12 @@ const alive = (pid) => {
 }
 
 export default async function codingAgents({ page, expect, step, open, send, newSessionInDemo, history, sessionId, modelRequests, run, sandbox, demo }) {
-  const source = process.env.PLUGINS_REPO_DIR || `${process.env.ROOT}/../openagentd-plugins`
+  // The plugins repository sits beside the main checkout (a worktree's own parent is elsewhere).
+  const common = execFileSync("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], { cwd: process.env.ROOT, encoding: "utf8" }).trim()
+  const source = process.env.PLUGINS_REPO_DIR || `${dirname(dirname(common))}/plugins/plugins`
   const bin = `${sandbox}/bin`
   const api = `${sandbox}/code/api-${run}`
-  const script = (folder, file) => `${sandbox}/config/plugins/openagentd-${folder}/skills/${folder}/scripts/${file}`
+  const script = (folder, file) => `${sandbox}/config/plugins/${folder}/skills/${folder}/scripts/${file}`
   const dialog = page.getByRole("dialog", { name: "Settings" })
   const report = page.locator("[data-command-report]")
   const waitingLine = page.getByRole("button", { name: /^Waiting for 1 command/ })
@@ -81,7 +84,7 @@ export default async function codingAgents({ page, expect, step, open, send, new
   await step("Reload in Settings → Plugins finds the three plugins, each with its skill and no permissions", async () => {
     for (const [folder] of PLUGINS) {
       if (!existsSync(`${source}/${folder}/plugin.json`)) throw new Error(`the ${folder} plugin is not at ${source}/${folder}; set PLUGINS_REPO_DIR`)
-      cpSync(`${source}/${folder}`, `${sandbox}/config/plugins/openagentd-${folder}`, { recursive: true, force: true, filter: (p) => !p.includes("/test") })
+      cpSync(`${source}/${folder}`, `${sandbox}/config/plugins/${folder}`, { recursive: true, force: true, filter: (p) => !p.includes("/test") })
     }
     writeFakes(bin, run)
     // The folder the delegated CLI works in: a repository beside demo, reached as ../api-<run>.
@@ -93,10 +96,10 @@ export default async function codingAgents({ page, expect, step, open, send, new
     await dialog.getByRole("list", { name: "Search results" }).getByRole("button", { name: /^Plugin folders/ }).first().click()
     await dialog.getByRole("button", { name: "Reload" }).click()
     for (const [folder] of PLUGINS) {
-      const row = dialog.getByRole("listitem", { name: `openagentd-${folder}` })
+      const row = dialog.getByRole("listitem", { name: folder, exact: true })
       await expect(row).toBeVisible()
       await row.getByRole("button").first().click()
-      await expect(row.getByText(`openagentd-${folder}/${folder}`)).toBeVisible()
+      await expect(row.getByText(`${folder}/${folder}`)).toBeVisible()
       await expect(row.getByText("None. It has no plugin code.")).toBeVisible()
     }
     await page.keyboard.press("Escape")

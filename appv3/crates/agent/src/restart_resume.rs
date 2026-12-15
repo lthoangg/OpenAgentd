@@ -12,7 +12,10 @@
 //!   tells the agent and the transcript what happened. A turn that a restart
 //!   already continued is not continued again, so a turn that brings the
 //!   server down cannot restart it forever;
-//! - keeps active goals running (see [`crate::goal::continue_after_restart`]).
+//! - keeps active goals running (see [`crate::goal::continue_after_restart`]);
+//! - closes the links of delegated sessions that no turn will run again
+//!   ([`close_orphaned_links`]), so a lead does not wait on a report nothing
+//!   will send.
 //!
 //! A turn the user stopped clears its row like any other ending, so it is
 //! never continued. A row that says its turn ended (`Ended{outcome}`: the
@@ -137,10 +140,37 @@ pub async fn resume_after_restart(pool: &DbPool) -> Report {
         }
     }
     crate::goal::continue_after_restart(pool, &report.continued, &report.not_continued).await;
+    close_orphaned_links(pool).await;
     if !report.continued.is_empty() || !report.not_continued.is_empty() {
         tracing::info!("restart_resume_done continued={} not_continued={}", report.continued.len(), report.not_continued.len());
     }
     report
+}
+
+/// Close every link that waits on a delegated session nothing will run
+/// again: no turn runs, no question, approval, plan, queued message or own
+/// work of its own is open. A restart left them: the turn was continued once
+/// already, or the link was written before the turn ever marked itself.
+/// Each sender is told the session was stopped, as after any stopped turn,
+/// and stops waiting. Run after the continued turns have started.
+async fn close_orphaned_links(pool: &DbPool) {
+    let links = db::waiting_delegations(pool).await.unwrap_or_default();
+    let open_cards = crate::approvals::sessions_with_open();
+    let plans = crate::plan::sessions_in_review();
+    let mut seen = std::collections::HashSet::new();
+    for link in links {
+        let agent = db::codec::api_uuid(&link.session_id);
+        if !seen.insert(agent.clone()) || crate::session_activity::turn_running(&agent) != crate::session_activity::TurnRunning::None || open_cards.contains(&agent) {
+            continue;
+        }
+        let parked = db::get_pending_question(pool, &agent).await.ok().flatten().is_some();
+        let queued = db::has_queued_user_messages(pool, &agent).await.unwrap_or(false);
+        if parked || queued || plans.contains(&agent) || crate::delegation::has_pending_work(pool, &agent).await {
+            continue;
+        }
+        tracing::warn!("restart_resume_link_closed session_id={} reason=no_turn_will_run", agent);
+        crate::workspace_messages::on_turn_closed(pool, &agent, TurnOutcome::Stopped, None).await;
+    }
 }
 
 async fn resume_lead(pool: &DbPool, sid: &str, row: &db::ChatSession, mark: InflightState) -> Outcome {
@@ -154,6 +184,8 @@ async fn resume_lead(pool: &DbPool, sid: &str, row: &db::ChatSession, mark: Infl
             return Outcome::Parked;
         }
         Resume::AlreadyEnded(outcome) => {
+            // Its link may not have heard how the turn ended yet.
+            crate::workspace_messages::on_turn_closed(pool, sid, outcome, None).await;
             clear(pool, sid).await;
             tracing::info!("restart_resume_skipped session_id={} reason=turn_finished outcome={:?}", sid, outcome);
             return Outcome::Ended;

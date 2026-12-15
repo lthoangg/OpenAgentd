@@ -148,6 +148,11 @@ pub async fn count_waiting_delegations_in_tree(pool: &DbPool, session: &str) -> 
     .await?)
 }
 
+/// Every link still working ([`DELEGATION_WAITING`]), oldest first.
+pub async fn waiting_delegations(pool: &DbPool) -> Result<Vec<Delegation>> {
+    Ok(sqlx::query_as::<_, Delegation>(sqlx::AssertSqlSafe(format!("SELECT * FROM delegations WHERE {WAITING_SQL} ORDER BY created_at ASC, id ASC"))).fetch_all(pool).await?)
+}
+
 /// Every sender that waits on a link, as API ids.
 pub async fn senders_with_waiting_delegations(pool: &DbPool) -> Result<Vec<String>> {
     let rows: Vec<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!("SELECT DISTINCT sender_session_id FROM delegations WHERE {WAITING_SQL}"))).fetch_all(pool).await?;

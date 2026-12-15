@@ -175,3 +175,75 @@ async fn each_kind_of_cut_off_turn_gets_its_own_outcome() {
         }
     }
 }
+
+/// A lead waits on an agent while its link is `working`. A restart that
+/// leaves the agent's turn stopped (continued once already, a mark that says
+/// the turn ended, or no mark at all) used to leave the link working for
+/// good: the lead waited on a report nothing would send, and the Dashboard
+/// showed it as "Waits on its agents" with no agent working.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_lead_stops_waiting_on_an_agent_the_restart_left_stopped() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    setup_roots(root);
+    let pool = appv3_db::create_pool(root.join("oad.db")).await.unwrap();
+    let provider: Arc<dyn LlmProvider> = Arc::new(MockProvider::new(vec![]));
+    let factory: ProviderFactory = Arc::new(move |_, _| Ok(provider.clone()));
+    manager::init(pool.clone(), factory);
+    let dir = root.join("project");
+    std::fs::create_dir_all(&dir).unwrap();
+    let ws = manager::validate_workspace(&dir.display().to_string(), true).unwrap();
+
+    let lead = cut_off_session(&pool, &ws, None, None).await;
+    appv3_db::save_message(&pool, &lead, NewMessage::tool("c1", "shell", "ok")).await.unwrap();
+    appv3_db::save_message(&pool, &lead, NewMessage::assistant(Some("Delegated.".into()))).await.unwrap();
+    let agent = |handle: &'static str| {
+        let (pool, ws, lead) = (pool.clone(), ws.clone(), lead.clone());
+        async move {
+            let sid = cut_off_session(&pool, &ws, Some(appv3_db::codec::db_id(&lead)), Some(handle)).await;
+            appv3_db::save_message(&pool, &sid, NewMessage::tool("c1", "shell", "ok")).await.unwrap();
+            appv3_db::save_message(&pool, &sid, NewMessage::assistant(Some(format!("{handle} is done.")))).await.unwrap();
+            appv3_agent::delegation::link(&pool, &lead, &sid, true).await.unwrap();
+            sid
+        }
+    };
+    // Continued once already, and cut off again: it stays stopped.
+    let capped = agent("agent#1").await;
+    mark(&pool, &capped, InflightEvent::Start { resume: false }).await;
+    mark(&pool, &capped, InflightEvent::Resume).await;
+    // Its mark says its turn ended well; the server went down before the report went out.
+    let ended = agent("agent#2").await;
+    mark(&pool, &ended, InflightEvent::Start { resume: false }).await;
+    mark(&pool, &ended, InflightEvent::End(TurnOutcome::Completed)).await;
+    // No mark at all (an earlier release left the link behind), and nothing queued.
+    let unmarked = agent("agent#3").await;
+    // Parked on a question: its answer resumes it, so the link still waits.
+    let parked = agent("agent#4").await;
+    mark(&pool, &parked, InflightEvent::Start { resume: false }).await;
+    appv3_db::create_pending_question(&pool, &parked, "q1", &[json!({"question": "Which?"})]).await.unwrap();
+
+    restart_resume::set_resume_spacing(Duration::ZERO);
+    restart_resume::resume_after_restart(&pool).await;
+
+    let status = |sid: &str| {
+        let (pool, lead, sid) = (pool.clone(), lead.clone(), sid.to_string());
+        async move { appv3_db::get_delegation(&pool, &lead, &sid).await.unwrap().unwrap().status }
+    };
+    assert_eq!(status(&capped).await, "notified", "a stopped agent owes its lead nothing");
+    assert_eq!(status(&ended).await, "answered", "its answer goes out");
+    assert_eq!(status(&unmarked).await, "notified", "a link nothing will run again is closed");
+    assert_eq!(status(&parked).await, "working", "an agent parked on a question is still owed");
+
+    // The lead hears of each: the stopped ones as notices, the finished one with its answer.
+    wait_until_async("the lead's turn on the reports", async || {
+        let heard = rows(&pool, &lead).await;
+        let from = |handle: &str, status: &str| heard.iter().any(|r| r.extra_json().is_some_and(|e| e["from_agent"] == handle && e["reply_from"]["status"] == status));
+        from("agent#1", "stopped") && from("agent#2", "completed") && from("agent#3", "stopped") && !from("agent#4", "stopped")
+    })
+    .await;
+    let answer = rows(&pool, &lead).await.into_iter().find(|r| r.extra_json().is_some_and(|e| e["from_agent"] == "agent#2")).unwrap();
+    assert_eq!(answer.content.as_deref(), Some("agent#2 is done."));
+    if let Some(s) = manager::find_live_session(&ws, Some(&lead)) {
+        tokio::time::timeout(Duration::from_secs(10), s.wait_turn_finished()).await.expect("turns finish");
+    }
+}

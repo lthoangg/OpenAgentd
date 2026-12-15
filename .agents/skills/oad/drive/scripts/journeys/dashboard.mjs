@@ -1,19 +1,10 @@
 // The Dashboard maps what runs: each running session as a card that says
 // what it does now, under the branch pill of the checkout it works in, and
 // two sessions on one branch share one pill. Desktop and a tablet's drawer
-// have it; a phone has none, and /dashboard there lands on Sessions.
+// have it; a phone's is the `phone-dashboard` journey.
 // Feature notes: ../../features/dashboard.md
 export default async function dashboard({ page, expect, step, api, seedSession, open, phone, width, run, demo }) {
-  if (phone) {
-    await step("a phone has no Dashboard: no row, and /dashboard opens Sessions", async () => {
-      await open("/")
-      await expect(page.getByRole("button", { name: /^Dashboard, / })).toHaveCount(0)
-      await open("/dashboard")
-      await expect(page).toHaveURL(/\/sessions$/)
-      await expect(page.getByRole("heading", { name: "Dashboard" })).toHaveCount(0)
-    })
-    return
-  }
+  if (phone) return
 
   // Preconditions: an earlier width's sessions are gone, so the counts are
   // this run's. One session runs a shell command, one waits on a build it

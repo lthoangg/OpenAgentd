@@ -558,6 +558,7 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
       titlePending={titlePending}
       onSidebarToggle={handleSidebarToggle}
       onBack={phoneStack?.onBack}
+      backLabel={phoneStack?.backLabel}
       sessionId={sessionIdState}
       workspacePanel={workspacePanel}
       onWorkspaceFiles={handleWorkspaceFiles}

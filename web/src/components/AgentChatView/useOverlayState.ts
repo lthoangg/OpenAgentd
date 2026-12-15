@@ -671,6 +671,7 @@ export function useOverlayState({
       [APP_EVENTS.searchSessions, handleSearchSessions],
       [APP_EVENTS.openTerminal, handleOpenTerminal],
       [APP_EVENTS.openPlan, handleOpenPlan],
+      [APP_EVENTS.openChanges, handleOpenGit],
       [APP_EVENTS.resetLayout, () => useLayoutStore.getState().resetLayout()],
       [APP_EVENTS.openReviewPanel, revealReviewPanel],
     ]
@@ -678,7 +679,7 @@ export function useOverlayState({
     return () => {
       for (const [event, handler] of routes) window.removeEventListener(event, handler)
     }
-  }, [handleOpenPlan, handleOpenScheduler, handleOpenTerminal, handleOpenWorkspaceDialog, handleSearchSessions, handleToggleScheduler, revealReviewPanel])
+  }, [handleOpenGit, handleOpenPlan, handleOpenScheduler, handleOpenTerminal, handleOpenWorkspaceDialog, handleSearchSessions, handleToggleScheduler, revealReviewPanel])
 
   // ── Mobile edge-swipe drawers ──────────────────────────────────────────────
   //

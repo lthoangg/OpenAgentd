@@ -10,11 +10,18 @@
  * peek under it: the now line in full and the running call's last output
  * lines. Escape closes the peek. A press sinks it to 98% (not under Reduce
  * motion).
+ *
+ * `touch` (the phone): a tap does what it needs from you, else opens the
+ * chat; a long press opens an action sheet with Open, Changes and Stop. No
+ * peek and no hover buttons.
  */
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
+import { ActionSheet } from '@/components/ui/action-sheet'
 import { Button } from '@/components/ui/button'
 import { ContextMenu } from '@/components/ui/menu/context-menu'
 import { MenuAction } from '@/components/ui/menu/menu-action'
+import { useLongPress } from '@/hooks/use-long-press'
+import { mediumHapticFeedback } from '@/lib/haptics'
 import { cn } from '@/lib/utils'
 import { ASK_LABEL, cardAction, type DashboardActions } from './actions'
 import { PRESS } from './BranchPill'
@@ -35,6 +42,7 @@ export function SessionCard({
   marked = false,
   onHover,
   actions,
+  touch = false,
   className,
   style,
 }: {
@@ -52,12 +60,19 @@ export function SessionCard({
   marked?: boolean
   onHover?: (id: string | null) => void
   actions: DashboardActions
+  /** A phone: tap and long press instead of hover, peek and right-click. */
+  touch?: boolean
   className?: string
   style?: CSSProperties
 }) {
   const timer = useRef<number | undefined>(undefined)
   const cardRef = useRef<HTMLButtonElement>(null)
   const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null)
+  const [sheetOpen, setSheetOpen] = useState(false)
+  const hold = useLongPress(touch, () => {
+    mediumHapticFeedback()
+    setSheetOpen(true)
+  })
   useEffect(() => () => window.clearTimeout(timer.current), [])
   const schedule = (open: boolean, ms: number) => {
     window.clearTimeout(timer.current)
@@ -66,6 +81,8 @@ export function SessionCard({
   const needsYou = session.state === 'needs_input'
   const done = session.state === 'done'
   const act = cardAction(session, git, actions)
+  // A phone keeps Changes for the sheet: a tap that needs nothing opens the chat.
+  const tap = touch && !session.ask ? () => actions.open(session.id) : act
   const canStop = session.state === 'working' || session.state === 'waiting'
   const nowLine = done ? 'Done' : session.now?.label ?? STATE_LABEL[session.state]
   const time = done ? '' : elapsed(session.since, now)
@@ -96,12 +113,16 @@ export function SessionCard({
       className={cn(className ?? 'relative')}
       style={style}
       onPointerEnter={(event) => { if (event.pointerType === 'mouse') onHover?.(session.id) }}
-      onPointerLeave={() => onHover?.(null)}
+      onPointerLeave={(event) => { hold.onPointerLeave(event); onHover?.(null) }}
+      onPointerDown={hold.onPointerDown}
+      onPointerMove={hold.onPointerMove}
+      onPointerUp={hold.onPointerUp}
+      onPointerCancel={hold.onPointerCancel}
       // Keyboard focus rests into the peek; a click's focus does not.
-      onFocus={(event) => { if (event.target === (cardRef.current as EventTarget | null) && (event.target as Element).matches(':focus-visible')) schedule(true, PEEK_DELAY_MS) }}
+      onFocus={(event) => { if (!touch && event.target === (cardRef.current as EventTarget | null) && (event.target as Element).matches(':focus-visible')) schedule(true, PEEK_DELAY_MS) }}
       onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) schedule(false, 0) }}
-      onKeyDown={onKeyDown}
-      onContextMenu={(event) => {
+      onKeyDown={touch ? undefined : onKeyDown}
+      onContextMenu={touch ? hold.onContextMenu : (event) => {
         event.preventDefault()
         window.clearTimeout(timer.current)
         onPeek(null)
@@ -127,9 +148,10 @@ export function SessionCard({
         data-state={session.state}
         aria-label={`${session.title}${session.handle ? `, ${session.handle}${leadTitle ? ` of ${leadTitle}` : ''}` : ''}. ${STATE_LABEL[session.state]}${session.now ? `: ${session.now.label}` : ''}`}
         aria-expanded={peekOpen}
-        onClick={act}
+        aria-haspopup={touch ? 'dialog' : undefined}
+        onClick={tap}
         onKeyUp={(event) => { if (event.key === ' ') event.preventDefault() }}
-        className="flex h-12 min-w-0 flex-1 items-center gap-2.5 rounded-xl pr-2 pl-2.5 text-left"
+        className="flex h-12 min-w-0 flex-1 items-center gap-2.5 rounded-xl pr-2 pl-2.5 text-left phone:h-14 [-webkit-touch-callout:none]"
       >
         <StatusRing state={session.state} />
         <span className="flex min-w-0 flex-1 flex-col">
@@ -142,7 +164,7 @@ export function SessionCard({
         </span>
       </button>
       {/* At rest only what it needs from you; on hover or focus, Open / Stop / Changes too. */}
-      {!done && (
+      {!done && !touch && (
         <span data-dashboard-quick="" className="mr-2 hidden shrink-0 items-center gap-1 group-hover/card:flex group-has-[:focus-visible]/card:flex">
           <Button size="xs" variant="quiet" className={PRESS} onClick={() => actions.open(session.id)}>Open</Button>
           {canStop && <Button size="xs" variant="quiet" className={PRESS} onClick={() => actions.stop(session)}>Stop</Button>}
@@ -183,6 +205,18 @@ export function SessionCard({
           {canStop && <MenuAction onDismiss={() => setMenuAt(null)} onSelect={() => actions.stop(session)}>Stop</MenuAction>}
           {git && <MenuAction onDismiss={() => setMenuAt(null)} onSelect={() => actions.showChanges(session.id)}>Changes</MenuAction>}
         </ContextMenu>
+      )}
+      {touch && (
+        <ActionSheet
+          open={sheetOpen}
+          onClose={() => setSheetOpen(false)}
+          title={session.title}
+          items={[
+            { id: 'open', label: 'Open', run: () => actions.open(session.id) },
+            ...(git ? [{ id: 'changes', label: 'Changes', run: () => actions.showChanges(session.id) }] : []),
+            ...(canStop ? [{ id: 'stop', label: 'Stop', danger: true, run: () => actions.stop(session) }] : []),
+          ]}
+        />
       )}
     </div>
   )

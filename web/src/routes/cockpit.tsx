@@ -26,8 +26,9 @@ import { useDashboardCanvasStore } from '@/stores/useDashboardCanvasStore'
 
 /**
  * The app layout for / (new session), /<session id> and, on a phone,
- * /sessions (the session list, with the chat pushed over it) and /servers
- * (the saved servers, with Sessions pushed over them).
+ * /sessions (the session list, with the chat pushed over it), /dashboard
+ * (the Dashboard pushed over Sessions) and /servers (the saved servers,
+ * with Sessions pushed over them).
  * Stays mounted across URL changes — handles navigation when a new
  * agent session_id arrives from POST /agent/chat.
  */
@@ -51,9 +52,17 @@ function AgentLayoutBase() {
   const atSessions = isPhone && !routeSessionId && !routeDraftWorkspace
   // /servers is under Sessions: Sessions and the kept chat stay mounted on it.
   const atServers = atSessions && pathname === '/servers'
-  // /dashboard (desktop and tablet) takes the chat's place; the chat that
-  // was open stays mounted under it, as on a phone's Sessions screen.
+  // /dashboard takes the chat's place on desktop and tablet; the chat that
+  // was open stays mounted under it, as on a phone's Sessions screen. A
+  // phone pushes it over Sessions instead.
   const atDashboard = !isPhone && pathname === '/dashboard'
+  // The phone's Dashboard stays pushed while a chat opened from it is on
+  // top, so that chat's Back returns to it; Sessions (or Servers) drops it.
+  // Only those two: while a push to a chat is pending, the location is at
+  // the chat before the route has its id, which reads as no chat at all.
+  const [phoneDashboard, setPhoneDashboard] = useState(false)
+  if (isPhone && pathname === '/dashboard' && !phoneDashboard) setPhoneDashboard(true)
+  if (phoneDashboard && (!isPhone || pathname === '/sessions' || pathname === '/servers')) setPhoneDashboard(false)
   const holding = atSessions || atDashboard
   const [kept, setKept] = useState({ sessionId: routeSessionId, draftWorkspace: routeDraftWorkspace })
   if (!holding && (kept.sessionId !== routeSessionId || kept.draftWorkspace !== routeDraftWorkspace)) {
@@ -104,11 +113,21 @@ function AgentLayoutBase() {
   const backToSessions = useCallback(() => { void navigate({ to: '/sessions', replace: true }) }, [navigate])
   // And from Sessions down to Servers; Servers' "Sessions ›" comes back up.
   const backToServers = useCallback(() => { void navigate({ to: '/servers', replace: true }) }, [navigate])
+  const backToDashboard = useCallback(() => { void navigate({ to: '/dashboard', replace: true }) }, [navigate])
   const phoneStack = useMemo(
     () => (isPhone
-      ? { atSessions, atServers, onBack: backToSessions, onBackToServers: backToServers, onOpenSessions: backToSessions }
+      ? {
+          atSessions,
+          atServers,
+          onBack: phoneDashboard ? backToDashboard : backToSessions,
+          backLabel: phoneDashboard ? 'Dashboard' : 'Sessions',
+          onBackToServers: backToServers,
+          onOpenSessions: backToSessions,
+          dashboardShown: phoneDashboard,
+          onLeaveDashboard: backToSessions,
+        }
       : undefined),
-    [atSessions, atServers, backToSessions, backToServers, isPhone],
+    [atSessions, atServers, backToDashboard, backToSessions, backToServers, isPhone, phoneDashboard],
   )
   // A bare / on a phone is the Sessions screen: name it in the URL. Only a
   // bare one: a push from Sessions to a chat or a draft passes through a
@@ -119,10 +138,6 @@ function AgentLayoutBase() {
   }, [atSessions, locationHasDraft, navigate, pathname])
   // Desktop and tablets list sessions in the sidebar: /sessions shows it.
   // They switch servers from the server chip, so /servers is just /.
-  // A phone has no Dashboard: its Sessions screen lists what runs.
-  useEffect(() => {
-    if (isPhone && pathname === '/dashboard') navigate({ to: '/sessions', replace: true })
-  }, [isPhone, navigate, pathname])
   useEffect(() => {
     if (isPhone || (pathname !== '/sessions' && pathname !== '/servers')) return
     if (pathname === '/sessions') useLayoutStore.getState().setSidebarCollapsed(false, false)

@@ -622,6 +622,15 @@ describe('Sidebar page mode: Settings top right, Automations and Usage at the en
     expect(useUIStore.getState().overlayRequest.kind === 'usage').toBe(true)
   })
 
+  it('leads the list with the Dashboard row, which pushes the Dashboard', async () => {
+    const { view } = await renderPage()
+    const row = view.container.querySelector('[data-sessions-dashboard]') as HTMLElement
+    expect(scrollerEl(view.container).contains(row)).toBe(true)
+    expect(row.compareDocumentPosition(screen.getByText('Fix login redirect loop')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    fireEvent.click(within(row).getByRole('button', { name: /^Dashboard\. / }))
+    expect(navigate).toHaveBeenCalledWith({ to: '/dashboard' })
+  })
+
   it('steps aside while searching', async () => {
     const { view } = await renderPage()
     const end = () => view.container.querySelector('[data-sessions-page-end]')

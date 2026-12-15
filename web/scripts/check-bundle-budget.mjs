@@ -40,7 +40,7 @@ export function measureBundle(directory) {
 // Surfaces kept out of the startup path (`web/src/lib/lazy-surface.tsx`):
 // each loads on first use or while the app is idle after it starts. A static
 // import from startup code would quietly put it back; this check fails then.
-export const LAZY_SURFACES = ['SettingsModal', 'TelemetryOverlay', 'settings.plugins', 'SchedulerPanel', 'SchedulerDockView', 'MCPAppResult', 'RunPicker', 'PlanTabView', 'ResultTabView', 'TerminalFindBar', 'TerminalSubPanel', 'CommitTabView', 'AppBackendDialog', 'SessionMcpServers', 'KeyboardShortcutsSheet', 'ServersScreen', 'DiffTabView', 'RelocateWorkspaceDialog', 'ScriptView', 'WorkspacePanel', 'DashboardView']
+export const LAZY_SURFACES = ['SettingsModal', 'TelemetryOverlay', 'settings.plugins', 'SchedulerPanel', 'SchedulerDockView', 'MCPAppResult', 'RunPicker', 'PlanTabView', 'ResultTabView', 'TerminalFindBar', 'TerminalSubPanel', 'CommitTabView', 'AppBackendDialog', 'SessionMcpServers', 'KeyboardShortcutsSheet', 'ServersScreen', 'DiffTabView', 'RelocateWorkspaceDialog', 'ScriptView', 'WorkspacePanel', 'DashboardView', 'PhoneDashboard']
 
 // The startup path loads everything not behind a dynamic import. History:
 // features had grown it from 2.37 MB / 705 kB gzip (early October) to
@@ -157,7 +157,14 @@ export const LAZY_SURFACES = ['SettingsModal', 'TelemetryOverlay', 'settings.plu
 // Skills group open a form, so that glue, the form store and the
 // `chat.command_files` check load at startup; the form itself is lazy
 // (`LazySkillForm`). The limits rose by that much.
-export const LIMITS = { eagerBytes: 2_012_500, eagerGzipBytes: 679_500, largestChunkBytes: 1_013_000 }
+// The phone's Dashboard added 2.0 kB raw / 0.8 kB gzip (2.0127 MB / 679.6 kB,
+// the index chunk 1.0143 MB). The screen and its touch cards are lazy
+// (`PhoneDashboard`); the Sessions row, the third level of the phone stack
+// and the chat's ‹ Dashboard are drawn or decided on the first screen. The
+// row reuses the list end's row instead of a styled copy (0.4 kB less), and
+// opening a card's plan or changes lives in the lazy actions, not the chat.
+// The limits rose by that much.
+export const LIMITS = { eagerBytes: 2_013_000, eagerGzipBytes: 680_000, largestChunkBytes: 1_014_500 }
 
 /** Each lazy surface must have a chunk of its own, outside the startup path. */
 export function lazySurfaceFailures(directory, names = LAZY_SURFACES) {

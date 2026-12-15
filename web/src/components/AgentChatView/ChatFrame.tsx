@@ -3,6 +3,7 @@ import { useHealthQuery } from '@/queries'
 import { StageLayout } from '@/components/stage/StageLayout'
 import { PhoneStack } from '@/components/phone/PhoneStack'
 import { ServersScreen } from '@/components/phone/LazyServersScreen'
+import { PhoneDashboard } from '@/components/Dashboard/LazyPhoneDashboard'
 
 export interface PhoneStackState {
   atSessions: boolean
@@ -13,6 +14,12 @@ export interface PhoneStackState {
   onBackToServers?: () => void
   /** From Servers up to the Sessions of the server in use. */
   onOpenSessions?: () => void
+  /** The Dashboard is pushed over Sessions (on top, or under the chat it opened). */
+  dashboardShown?: boolean
+  /** From the Dashboard back to Sessions. */
+  onLeaveDashboard?: () => void
+  /** The chat's ‹ names where it goes: "Sessions" or "Dashboard". */
+  backLabel?: string
 }
 
 interface ChatFrameProps {
@@ -37,9 +44,11 @@ interface ChatFrameProps {
  * chat and the canvas as floating panels. A narrow mouse window: the header
  * over the sidebar drawer and the chat. A phone: a navigation stack, the sidebar as the
  * Sessions screen with the chat, header and all, pushed over it; and that
- * stack is itself the page of a second one, over the Servers screen. Only
- * one of the two takes the edge swipe and Back at a time: the inner one
- * while a chat is pushed, the outer one while Sessions is on top.
+ * stack is itself the page of a second one, over the Servers screen. The
+ * Dashboard is a third, inside the first's root: Sessions with the Dashboard
+ * pushed over it, so a chat opened there pops back to it. Only one stack
+ * takes the edge swipe and Back at a time: the chat's while a chat is
+ * pushed, the Dashboard's while it is on top, Servers' while Sessions is.
  */
 export function ChatFrame({ phoneStack, backEnabled, header, sidebar, stage = false, dragHandlers, children }: ChatFrameProps) {
   // Swiping left on Servers opens Sessions only while a server answers.
@@ -59,17 +68,27 @@ export function ChatFrame({ phoneStack, backEnabled, header, sidebar, stage = fa
       </>
     )
   }
+  const dashboardShown = Boolean(phoneStack.dashboardShown)
+  const atServers = Boolean(phoneStack.atServers)
+  const { onBackToServers, onOpenSessions, onLeaveDashboard } = phoneStack
   const sessionsStack = (
     <PhoneStack
-      root={sidebar}
+      // Always the same tree, so Sessions never remounts when the Dashboard first loads.
+      root={onLeaveDashboard ? (
+        <PhoneStack
+          root={sidebar}
+          page={<PhoneDashboard shown={dashboardShown} active={phoneStack.atSessions && !atServers} onBack={onLeaveDashboard} />}
+          pushed={dashboardShown}
+          onBack={onLeaveDashboard}
+          backEnabled={backEnabled && phoneStack.atSessions && !atServers}
+        />
+      ) : sidebar}
       page={<div className="flex h-full flex-col">{header}{body}</div>}
       pushed={!phoneStack.atSessions}
       onBack={phoneStack.onBack}
       backEnabled={backEnabled}
     />
   )
-  const { onBackToServers, onOpenSessions } = phoneStack
-  const atServers = Boolean(phoneStack.atServers)
   // Servers loads (and pings its servers) while it is on top or one swipe
   // away under Sessions, so a swipe back reveals the real list, not the
   // panel's placeholder rows; under a chat it rests.
@@ -81,7 +100,7 @@ export function ChatFrame({ phoneStack, backEnabled, header, sidebar, stage = fa
           page={sessionsStack}
           pushed={!atServers}
           onBack={onBackToServers}
-          backEnabled={backEnabled && phoneStack.atSessions && !atServers}
+          backEnabled={backEnabled && phoneStack.atSessions && !atServers && !dashboardShown}
           onForward={backEnabled ? onOpenSessions : undefined}
           forwardBlocked={!connected}
         />

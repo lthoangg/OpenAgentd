@@ -17,7 +17,9 @@ export const DONE_MS = 60_000
 const TREE_STALE_MS = 60_000
 const STATUS_STALE_MS = 15_000
 
-export function useDashboardData(options: { pollTail: boolean }): { model: DashboardModel; loading: boolean; now: number } {
+/** `clock: false` stops the elapsed-time clock (the phone's Dashboard while a chat covers it). */
+export function useDashboardData(options: { pollTail: boolean; clock?: boolean }): { model: DashboardModel; loading: boolean; now: number } {
+  const clock = options.clock ?? true
   const queryClient = useQueryClient()
   const activeQuery = useActiveSessionsQuery()
   const active = useMemo(() => activeQuery.data?.pages.flatMap((page) => page.data) ?? [], [activeQuery.data])
@@ -63,9 +65,16 @@ export function useDashboardData(options: { pollTail: boolean }): { model: Dashb
   // The clock for elapsed times, and for dropping Done rows.
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 5_000)
-    return () => window.clearInterval(timer)
-  }, [])
+    if (!clock) return
+    // Back on top: catch up at once, then every 5 s.
+    const tick = () => setNow(Date.now())
+    const first = window.setTimeout(tick, 0)
+    const timer = window.setInterval(tick, 5_000)
+    return () => {
+      window.clearTimeout(first)
+      window.clearInterval(timer)
+    }
+  }, [clock])
   useEffect(() => {
     if (done.some((d) => now - d.at >= DONE_MS)) setDone((list) => list.filter((d) => now - d.at < DONE_MS))
   }, [done, now])

@@ -18,6 +18,8 @@ export const APP_EVENTS = {
   openTerminal: 'oa:open-terminal',
   // A transcript plan-review card or ``plan`` row asks for the session plan.
   openPlan: 'oa:open-plan',
+  // A phone's Dashboard asks for the chat's Changes view.
+  openChanges: 'oa:open-changes',
   // View menu: layout commands (their keys match physical codes or Control).
   resetLayout: 'oa:reset-layout',
   // Show the Review panel (a plugin's panel was asked for; the dock opens its tab).

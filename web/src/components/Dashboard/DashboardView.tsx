@@ -1,5 +1,6 @@
 /**
- * The Dashboard (/dashboard, desktop and tablet; a phone has none): every
+ * The Dashboard (/dashboard, desktop and tablet; a phone's is
+ * `PhoneDashboard`, pushed over Sessions): every
  * session at work across every workspace, in the main area where the chat
  * is, so what runs is seen without opening sessions one by one. Sessions
  * point to the repository + branch they work on; one line of counts under

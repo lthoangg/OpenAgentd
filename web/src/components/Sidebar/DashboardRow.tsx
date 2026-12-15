@@ -1,7 +1,7 @@
 /**
  * The Dashboard's row atop the desktop sidebar and a tablet's drawer, with
  * what runs in a few words ("4 working · 2 need you"); selected while the
- * Dashboard is shown. A phone has no Dashboard, so no row.
+ * Dashboard is shown. A phone's Sessions screen has its own (SessionsPage).
  */
 import { LayoutDashboard } from 'lucide-react'
 import { useNavigate } from '@tanstack/react-router'

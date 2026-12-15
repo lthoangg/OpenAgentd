@@ -117,6 +117,22 @@ describe('PlanReviewCard', () => {
     await waitFor(() => expect(screen.getByText('Closed without a review')).toBeTruthy())
   })
 
+  // Comments were sent while this client still held the placeholder result.
+  it('reads a placeholder whose revision was sent back as changes requested', async () => {
+    plan = { ...PLAN, review: { state: 'changes_requested', revision: 3 } }
+    render(<PlanReviewCard toolCallId="call-1" result={PLACEHOLDER} done />)
+    await waitFor(() => expect(screen.getByText('Changes requested')).toBeTruthy())
+  })
+
+  it('never reads a plan still loading as a closed review', () => {
+    const sentBack = 'Not approved: the user sent comments on plan revision 3, which follow as a message. Revise the plan and submit it again.'
+    const { unmount } = render(<PlanReviewCard toolCallId="call-1" result={sentBack} done />)
+    expect(screen.queryByText('Closed without a review')).toBeNull()
+    unmount()
+    render(<PlanReviewCard toolCallId="call-1" result={PLACEHOLDER} done />)
+    expect(screen.queryByText('Closed without a review')).toBeNull()
+  })
+
   // The results the backend writes now (`plan::decision`), each after the
   // line a call that also wrote the plan reports first.
   const SAVED = 'Plan saved as revision 3 (10 lines) at .agents/plans/ship-it-0000abcd.md.\n'

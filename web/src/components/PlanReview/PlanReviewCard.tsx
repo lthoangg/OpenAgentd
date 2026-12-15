@@ -95,8 +95,13 @@ export function planReviewFromResult(result: string): PlanReviewState {
   return CLOSED_PREFIXES.find(([prefix]) => text.startsWith(prefix))?.[1] ?? { kind: 'closed', reason: null }
 }
 
-/** Where submitted ``revision`` stands, read from the plan now. */
+/**
+ * Where submitted ``revision`` stands, read from the plan now. A plan still
+ * loading (``undefined``) says nothing yet, so it reads as submitted; only a
+ * session with no plan (``null``) reads as closed.
+ */
 export function submittedState(revision: number, plan: SessionPlan | null | undefined, agentWorking: boolean): PlanReviewState {
+  if (plan === undefined) return { kind: 'submitted' }
   if (!plan) return { kind: 'closed', reason: null }
   if (plan.approved_revision === revision) return { kind: 'approved' }
   if (plan.review?.state === 'changes_requested' && plan.review.revision === revision) return { kind: 'changes', feedback: null }
@@ -123,11 +128,13 @@ export function planReviewState({
   // Sent back with comments: where it stands now is the plan's to say.
   const sentBack = text.match(SENT_BACK)
   if (sentBack) return submittedState(Number(sentBack[1]), plan, agentWorking)
-  // The review still waits (the plan says so), or an older version's review
-  // closed and left the placeholder in the row.
+  // The placeholder names no revision: the plan's review does, whatever its
+  // state (comments may have been sent since). None, once the plan loaded:
+  // an older version's review closed and left the placeholder in the row.
   if (text.startsWith(PLACEHOLDER_PREFIX)) {
-    const waiting = plan?.review?.state === 'in_review' ? plan.review.revision : null
-    return waiting !== null ? submittedState(waiting, plan, agentWorking) : { kind: 'closed', reason: null }
+    if (plan === undefined) return { kind: 'submitted' }
+    const reviewed = plan?.review?.revision ?? null
+    return reviewed !== null ? submittedState(reviewed, plan, agentWorking) : { kind: 'closed', reason: null }
   }
   return planReviewFromResult(text)
 }

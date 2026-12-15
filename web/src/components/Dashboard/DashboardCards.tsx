@@ -19,6 +19,8 @@ export function DashboardCards({
   onFilterRepository,
   actions,
   canvasSessionId,
+  selected,
+  onSelect,
 }: {
   repositories: DashboardRepository[]
   now: number
@@ -30,6 +32,8 @@ export function DashboardCards({
   actions: DashboardActions
   /** The session whose canvas is open beside the Dashboard. */
   canvasSessionId: string | null
+  selected: string | null
+  onSelect: (key: string | null) => void
 }) {
   const nodes = repositories.flatMap((repo) => repo.nodes.map((node) => ({ repo, node, depths: indentWithin(node.sessions) })))
   return (
@@ -39,7 +43,7 @@ export function DashboardCards({
           <button type="button" className="mb-1.5 rounded-md px-1 text-xs font-semibold text-(--color-text) hover:bg-(--color-fill-hover)" onClick={() => onFilterRepository(repo.path)} aria-label={`Only ${repo.name}`}>
             {repo.name}
           </button>
-          <BranchPill node={node} filtered={filter === node.key} onFilter={onFilter} actions={actions} />
+          <BranchPill node={node} filtered={filter === node.key} onFilter={onFilter} selected={selected === node.key} onSelect={onSelect} dimmed={selected !== null && selected !== node.key} actions={actions} />
           <div className="mt-1.5 flex flex-col gap-1.5">
             {node.sessions.map((session) => (
               <SessionCard
@@ -51,6 +55,7 @@ export function DashboardCards({
                 leadTitle={session.parent !== null && depths.get(session.id) === 0 ? session.parentTitle : null}
                 peekOpen={peekId === session.id}
                 marked={canvasSessionId === session.id}
+                dimmed={selected !== null && selected !== node.key}
                 onPeek={onPeek}
                 actions={actions}
                 className={peekId === session.id ? 'relative z-30' : 'relative'}

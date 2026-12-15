@@ -89,13 +89,34 @@ export default async function dashboard({ page, expect, step, api, seedSession, 
     await expect(page.getByRole("button", { name: /dash-agent-.*: 1 session$/ })).toBeVisible()
   })
 
-  await step("a branch pill's menu offers its changes, a terminal and the filter", async () => {
-    await page.getByRole("button", { name: "demo, main: 5 sessions" }).click()
+  const mainPill = page.getByRole("button", { name: "demo, main: 5 sessions" })
+  await step("a click on a branch selects it: its sessions and curves stay lit, the rest dim", async () => {
+    await mainPill.click()
+    await expect(mainPill).toHaveAttribute("aria-pressed", "true")
+    await expect(page.getByRole("button", { name: new RegExp(`dash-${run}: 1 session$`) })).toHaveAttribute("aria-pressed", "false")
+  })
+
+  await step("Escape clears the selected branch", async () => {
+    await page.keyboard.press("Escape")
+    await expect(mainPill).toHaveAttribute("aria-pressed", "false")
+  })
+
+  await step("a branch's ⋯ menu offers its changes, a terminal and the filter", async () => {
+    await page.getByRole("button", { name: "More for demo, main" }).click()
+    await expect(page.getByRole("menuitem", { name: "Open a terminal here" })).toBeVisible()
     await page.getByRole("menuitem", { name: "Only this branch" }).click()
     await expect(card(elsewhere)).toHaveCount(0)
     await expect(card(working)).toBeVisible()
     await page.getByRole("button", { name: /^Show everything/ }).click()
     await expect(card(elsewhere)).toBeVisible()
+  })
+
+  // A touch screen has no hover: its card actions are the tap and the menu.
+  if (width !== "tablet") await step("hovering a card shows Open, Stop and Changes on it instead of a peek over the cards below", async () => {
+    await card(working).hover()
+    await expect(page.getByRole("button", { name: "Open", exact: true })).toBeVisible()
+    await expect(page.getByRole("button", { name: "Stop", exact: true })).toBeVisible()
+    await expect(page.getByRole("button", { name: "Changes", exact: true })).toBeVisible()
   })
 
   await step("a drag on empty space moves the whole diagram together, and Fit brings it back", async () => {
@@ -118,7 +139,7 @@ export default async function dashboard({ page, expect, step, api, seedSession, 
     expect(Math.round(fitted.y)).toBe(Math.round(before[0].y))
   })
 
-  await step("Review plan opens the plan beside the Dashboard, and Escape closes it", async () => {
+  await step("Review plan opens the plan beside the Dashboard (over it on a tablet), its card marked", async () => {
     // The one action a card that needs you shows at rest.
     await expect(page.getByRole("button", { name: "Answer", exact: true })).toBeVisible()
     await page.getByRole("button", { name: "Review plan", exact: true }).click()
@@ -130,6 +151,9 @@ export default async function dashboard({ page, expect, step, api, seedSession, 
       await expect(dashboardHeading).toBeVisible()
       await expect(card(planned)).toBeVisible()
     }
+  })
+
+  await step("Escape closes the plan", async () => {
     await page.getByRole("button", { name: /^Reply in chat/ }).first().focus()
     await page.keyboard.press("Escape")
     await expect(page.getByRole("button", { name: /^Reply in chat/ })).toHaveCount(0)
@@ -141,8 +165,11 @@ export default async function dashboard({ page, expect, step, api, seedSession, 
     await expect(page.getByRole("region", { name: "Changes" })).toBeVisible()
     await expect(page).toHaveURL(/\/dashboard$/)
     if (width !== "tablet") await expect(card(working)).toBeVisible()
-    // Escape from the Dashboard (the card keeps focus) closes it too.
-    await card(waiting).focus()
+  })
+
+  await step("Escape from the Dashboard closes the Changes too", async () => {
+    // The card keeps focus (on a tablet the canvas covers it, and focus is nowhere).
+    if (width !== "tablet") await card(waiting).focus()
     await page.keyboard.press("Escape")
     await expect(page.getByRole("region", { name: "Changes" })).toHaveCount(0)
   })

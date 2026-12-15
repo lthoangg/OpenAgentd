@@ -22,10 +22,15 @@ a narrow window's drawer only; a phone has none.
   canvas; Reply in chat opens the session. Answer and Approve open the
   session.
 - Right-click on a card: Open (leaves the Dashboard), Stop, Changes.
-- The peek (hover or focus): what it does, its output tail, Open, Stop,
-  Changes.
-- The pill menu: Show changes, Open a terminal here, Only this branch; the
-  repository name filters to that repository.
+- Hovering a card shows Open, Stop and Changes on it. The peek (Space, or
+  keyboard focus resting on a card): what it does, its output tail, Open,
+  Stop, Changes.
+- A click on a branch pill selects it: its sessions and curves stay lit,
+  the rest dim, until it is clicked again, empty space is clicked or Escape
+  is pressed. Its ⋯ menu: Show changes, Open a terminal here, Only this
+  branch; the repository name filters to that repository.
+- Cards, rows and buttons sink to 98% while pressed (not under Reduce
+  motion).
 - A session that finishes shows Done for a minute, then fades out.
 - Below 720px of main area the diagram becomes a list of cards.
 - Each repository box is as wide as its longest branch row (240–420px).
@@ -50,7 +55,8 @@ opens Sessions.
   Start them with a plain `POST /agent/chat`: `seedSession` waits for the
   turn to end, which a question never does.
 - A card is a button named `<title>. <state>: <now>`; a pill is a button
-  named `<repository>, <branch>: <n> sessions`.
+  named `<repository>, <branch>: <n> sessions` (pressed while selected),
+  its menu `More for <repository>, <branch>`.
 - `seedSession` with `drive:plan {"action": "write", …, "submit": true}`
   leaves a session waiting on its plan (the turn ends on the review).
 - The hidden chat under the Dashboard holds the session whose canvas is
@@ -62,3 +68,5 @@ opens Sessions.
 
 - The sleeps are shorter than the journey's own steps would allow if the
   machine is loaded; a card whose session ended reads Done, not Working.
+- A tablet has no hover, so the hover step runs on desktop only; at 820px
+  the canvas covers the Dashboard, which is inert under it.

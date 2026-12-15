@@ -58,23 +58,23 @@ function groupRows(roots: DashboardSession[], childrenOf: Map<string, DashboardS
 }
 
 /** The words a branch pill shows after its label, as BranchPill draws them. */
-export function pillTags(node: DashboardNode): string[] {
-  const tags: string[] = []
-  if (node.editing >= 2) tags.push(`${node.editing} editing`)
-  if (node.worktree) tags.push('worktree')
-  if (node.dirty) tags.push('uncommitted')
-  if (node.ahead > 0) tags.push(`↑${node.ahead}`)
-  if (node.behind > 0) tags.push(`↓${node.behind}`)
+export function pillTags(node: DashboardNode): Array<{ text: string; warn: boolean }> {
+  const tags: Array<{ text: string; warn: boolean }> = []
+  if (node.editing >= 2) tags.push({ text: `${node.editing} editing`, warn: true })
+  if (node.worktree) tags.push({ text: 'worktree', warn: false })
+  if (node.dirty) tags.push({ text: 'uncommitted', warn: true })
+  if (node.ahead > 0) tags.push({ text: `↑${node.ahead}`, warn: false })
+  if (node.behind > 0) tags.push({ text: `↓${node.behind}`, warn: false })
   return tags
 }
 
-/** About how wide a branch pill's content is, borders and padding included. */
+/** About how wide a branch pill's content is: borders, padding and its ⋯ included. */
 export function pillContentWidth(node: DashboardNode): number {
   const icon = !node.chat && node.branch ? 12 + ROW_GAP : 0
   const label = Math.max(54, nodeLabel(node).length * MONO_CHAR)
-  const tags = pillTags(node).reduce((sum, tag) => sum + tag.length * META_CHAR + 12 + ROW_GAP, 0)
+  const tags = pillTags(node).reduce((sum, tag) => sum + tag.text.length * META_CHAR + 12 + ROW_GAP, 0)
   const count = 18 + ROW_GAP
-  return Math.ceil(20 + icon + label + tags + count)
+  return Math.ceil(16 + icon + label + tags + count + 28)
 }
 
 /** A repository cluster's width: its longest branch row (or its title), within 240–420px. */
@@ -110,7 +110,8 @@ export function layoutDiagram(repositories: DashboardRepository[], width: number
   let y = 0
   let right = clusterX + CLUSTER_MIN_W
   for (const repo of repositories) {
-    const clusterWidth = clusterWidthOf(repo)
+    // Within the room left of the window, when there is that much.
+    const clusterWidth = Math.min(clusterWidthOf(repo), Math.max(CLUSTER_MIN_W, width - clusterX))
     right = Math.max(right, clusterX + clusterWidth)
     const top = y
     y += LABEL_H

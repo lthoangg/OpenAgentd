@@ -4,7 +4,8 @@
  * branch pills on the right, and a curve from each session to its branch.
  * A working session's curve flows towards the branch (still under Reduce
  * motion), one that needs you is solid in the warning tone, one waiting is
- * dotted. Hovering a session or a pill lights its curves and dims the rest.
+ * dotted. Hovering a session or a pill lights its curves and dims the rest;
+ * a selected pill keeps its sessions and curves lit until it is cleared.
  */
 import { useMemo, useState } from 'react'
 import { cn } from '@/lib/utils'
@@ -32,6 +33,8 @@ export function DashboardGraph({
   onFilterRepository,
   actions,
   canvasSessionId,
+  selected,
+  onSelect,
 }: {
   repositories: DashboardRepository[]
   width: number
@@ -44,11 +47,15 @@ export function DashboardGraph({
   actions: DashboardActions
   /** The session whose canvas is open beside the Dashboard. */
   canvasSessionId: string | null
+  /** The selected branch pill: its sessions lit, the rest dimmed. */
+  selected: string | null
+  onSelect: (key: string | null) => void
 }) {
   const layout = useMemo(() => layoutDiagram(repositories, width), [repositories, width])
   const [hover, setHover] = useState<{ session?: string; node?: string } | null>(null)
   const nodeOf = useMemo(() => new Map(layout.sessions.map((p) => [p.session.id, p.session.nodeKey])), [layout.sessions])
-  const lit = (session: string, node: string) => !hover || hover.session === session || hover.node === node
+  const lit = (session: string, node: string) => (selected ? node === selected : !hover || hover.session === session || hover.node === node)
+  const dim = Boolean(selected || hover)
   const gitNode = useMemo(() => new Set(repositories.flatMap((r) => r.nodes.filter((n) => n.branch !== null && !n.chat).map((n) => n.key))), [repositories])
   return (
     <div data-dashboard-graph="" className="relative" style={{ width: layout.width, height: layout.height }}>
@@ -82,10 +89,10 @@ export function DashboardGraph({
           onPeek={onPeek}
           highlighted={hover?.node === p.session.nodeKey}
           marked={canvasSessionId === p.session.id}
-          dimmed={Boolean(hover) && !lit(p.session.id, p.session.nodeKey)}
+          dimmed={dim && !lit(p.session.id, p.session.nodeKey)}
           onHover={(id) => setHover(id ? { session: id, node: nodeOf.get(id) } : null)}
           actions={actions}
-          className={cn('absolute', peekId === p.session.id && 'z-30')}
+          className={cn('absolute hover:z-20 focus-within:z-20', peekId === p.session.id && 'z-30')}
           style={{ left: p.x, top: p.y, width: p.width }}
         />
       ))}
@@ -97,8 +104,10 @@ export function DashboardGraph({
             node={node}
             filtered={filter === p.key}
             onFilter={onFilter}
+            selected={selected === p.key}
+            onSelect={onSelect}
             highlighted={hover?.node === p.key}
-            dimmed={Boolean(hover) && hover?.node !== p.key}
+            dimmed={selected ? selected !== p.key : Boolean(hover) && hover?.node !== p.key}
             onHover={(key) => setHover(key ? { node: key } : null)}
             actions={actions}
             className="absolute"

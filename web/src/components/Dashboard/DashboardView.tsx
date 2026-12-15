@@ -71,13 +71,14 @@ export function DashboardView({ lead, dragHandlers, selectable = false, lastSess
   }, [canvasRequest, onOpenCanvas, shownSessionId])
   // Leaving the Dashboard drops a request it did not get to serve.
   useEffect(() => () => useDashboardCanvasStore.setState({ request: null }), [])
-  // Escape closes the canvas open beside the Dashboard, from the Dashboard or
-  // the canvas; a field, a shell or a menu keeps the key (they stop it).
+  // Escape closes the canvas open beside the Dashboard, from the Dashboard,
+  // the canvas or nowhere in particular; a field, a shell or a menu keeps the
+  // key (they stop it).
   useEffect(() => {
     if (!canvasSessionId || !onCloseCanvas) return
     const onKey = (event: globalThis.KeyboardEvent) => {
       const target = event.target as Element
-      if (event.key !== 'Escape' || event.defaultPrevented || !target.closest('[data-review-dock], [data-dashboard]') || target.closest('.xterm, input, textarea, [contenteditable="true"]')) return
+      if (event.key !== 'Escape' || event.defaultPrevented || (target !== document.body && !target.closest('[data-review-dock], [data-dashboard]')) || target.closest('.xterm, input, textarea, [contenteditable="true"]')) return
       event.preventDefault()
       onCloseCanvas()
     }
@@ -118,6 +119,11 @@ export function DashboardView({ lead, dragHandlers, selectable = false, lastSess
   const narrow = width > 0 && width < DIAGRAM_MIN_WIDTH
   const diagram = !loading && !empty && width > 0 && !narrow
   const pan = usePan(scrollRef, planeRef, diagram)
+  // The selected branch pill (BranchPill); one filtered out is no selection.
+  const [selected, setSelected] = useState<string | null>(null)
+  const selectedKey = selected && shown.some((r) => r.nodes.some((n) => n.key === selected)) ? selected : null
+  // The press that ended was a pan: its click is not a click on the ground.
+  const panned = useRef(false)
   const graphProps = {
     repositories: shown,
     now,
@@ -128,9 +134,20 @@ export function DashboardView({ lead, dragHandlers, selectable = false, lastSess
     onFilterRepository: (path: string) => setFilter({ kind: 'repository', path }),
     actions,
     canvasSessionId,
+    selected: selectedKey,
+    onSelect: setSelected,
   }
   return (
-    <div data-dashboard="" className="flex min-h-0 flex-1 flex-col">
+    <div
+      data-dashboard=""
+      className="flex min-h-0 flex-1 flex-col"
+      // Escape clears a selected branch first (then the canvas, then nothing).
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape' || event.defaultPrevented || !selectedKey) return
+        event.preventDefault()
+        setSelected(null)
+      }}
+    >
       <header {...dragHandlers} className={cn('flex h-(--spacing-app-header) shrink-0 items-stretch overflow-hidden', selectable && 'select-none')}>
         {lead}
         <div className={cn('flex min-w-0 flex-1 items-center gap-2 pr-3', lead ? 'pl-3' : 'pl-4')}>
@@ -157,10 +174,16 @@ export function DashboardView({ lead, dragHandlers, selectable = false, lastSess
         )}
         style={{ backgroundImage: 'radial-gradient(circle, color-mix(in srgb, var(--color-text-muted) 22%, transparent) 1px, transparent 1.2px)', backgroundSize: '16px 16px' }}
         onKeyDown={moveBetweenCards}
-        onFocus={diagram ? (event: FocusEvent<HTMLElement>) => { if (event.target !== event.currentTarget) pan.show(event.target) } : undefined}
+        // Keyboard focus brings its card into view; a press must not move what it presses.
+        onFocus={diagram ? (event: FocusEvent<HTMLElement>) => { if (event.target !== event.currentTarget && event.target.matches(':focus-visible')) pan.show(event.target) } : undefined}
         onPointerDown={pan.onPointerDown}
         onPointerMove={pan.onPointerMove}
-        onPointerUp={pan.end}
+        onPointerUp={(event) => { panned.current = pan.end(event) }}
+        // A click on empty space clears the selected branch.
+        onClick={(event) => {
+          if (panned.current) panned.current = false
+          else if (!(event.target as Element).closest('button, a, [role="menu"], [data-dashboard-peek]')) setSelected(null)
+        }}
         onPointerCancel={pan.end}
       >
         <div ref={planeRef} data-dashboard-plane="" className={cn('pb-10 pt-4', narrow ? 'px-4' : 'w-max px-6.5')}>

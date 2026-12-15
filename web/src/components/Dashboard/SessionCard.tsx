@@ -4,10 +4,12 @@
  * that needs you shows its one action at rest: Review plan, Answer or
  * Approve. A click (or Enter) does that action, or shows its Changes when it
  * needs nothing (`cardAction`); Review plan and Changes open beside the
- * Dashboard, and the card whose canvas is open stays marked. Right-click (or
- * Shift+F10) offers Open, Stop and Changes. Resting on it (or focusing it)
- * for 300 ms opens a peek under it: the now line in full, the running call's
- * last output lines and the same actions. Escape closes the peek.
+ * Dashboard, and the card whose canvas is open stays marked. Hover or focus
+ * shows Open, Stop and Changes inline; right-click (or Shift+F10) offers the
+ * same as a menu. Space, or resting keyboard focus on it for 300 ms, opens a
+ * peek under it: the now line in full and the running call's last output
+ * lines. Escape closes the peek. A press sinks it to 98% (not under Reduce
+ * motion).
  */
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { Button } from '@/components/ui/button'
@@ -15,11 +17,11 @@ import { ContextMenu } from '@/components/ui/menu/context-menu'
 import { MenuAction } from '@/components/ui/menu/menu-action'
 import { cn } from '@/lib/utils'
 import { ASK_LABEL, cardAction, type DashboardActions } from './actions'
+import { PRESS } from './BranchPill'
 import { elapsed, type DashboardSession } from './model'
 import { STATE_LABEL, StatusRing } from './StatusRing'
 
 export const PEEK_DELAY_MS = 300
-const PEEK_LEAVE_MS = 150
 
 export function SessionCard({
   session,
@@ -74,6 +76,13 @@ export function SessionCard({
       setMenuAt({ x: box ? box.left + 24 : 0, y: box ? box.bottom : 0 })
       return
     }
+    // Space opens the peek (the command's last output) instead of clicking.
+    if (event.key === ' ' && event.target === cardRef.current) {
+      event.preventDefault()
+      window.clearTimeout(timer.current)
+      onPeek(peekOpen ? null : session.id)
+      return
+    }
     if (event.key === 'Escape' && peekOpen) {
       event.stopPropagation()
       window.clearTimeout(timer.current)
@@ -86,9 +95,10 @@ export function SessionCard({
       data-dashboard-session={session.id}
       className={cn(className ?? 'relative')}
       style={style}
-      onPointerEnter={() => { onHover?.(session.id); schedule(true, PEEK_DELAY_MS) }}
-      onPointerLeave={() => { onHover?.(null); schedule(false, PEEK_LEAVE_MS) }}
-      onFocus={() => schedule(true, PEEK_DELAY_MS)}
+      onPointerEnter={(event) => { if (event.pointerType === 'mouse') onHover?.(session.id) }}
+      onPointerLeave={() => onHover?.(null)}
+      // Keyboard focus rests into the peek; a click's focus does not.
+      onFocus={(event) => { if (event.target === (cardRef.current as EventTarget | null) && (event.target as Element).matches(':focus-visible')) schedule(true, PEEK_DELAY_MS) }}
       onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) schedule(false, 0) }}
       onKeyDown={onKeyDown}
       onContextMenu={(event) => {
@@ -103,7 +113,7 @@ export function SessionCard({
         data-dashboard-card-frame=""
         data-marked={marked || undefined}
         className={cn(
-          'flex items-center rounded-xl border bg-(--bg-card) transition-[opacity,border-color] duration-(--motion-fast)',
+          'group/card flex items-center rounded-xl border bg-(--bg-card) transition-[opacity,border-color,scale] duration-(--motion-instant) motion-safe:has-[[data-dashboard-card]:active]:scale-[0.98]',
           needsYou ? 'border-(--accent-orange-text)/60' : highlighted ? 'border-(--color-border-strong)' : 'border-(--color-border-subtle) hover:border-(--color-border)',
           marked && 'outline-2 outline-offset-1 outline-(--focus-ring)',
           dimmed && 'opacity-55',
@@ -118,20 +128,29 @@ export function SessionCard({
         aria-label={`${session.title}${session.handle ? `, ${session.handle}${leadTitle ? ` of ${leadTitle}` : ''}` : ''}. ${STATE_LABEL[session.state]}${session.now ? `: ${session.now.label}` : ''}`}
         aria-expanded={peekOpen}
         onClick={act}
-        className={cn('flex h-12 min-w-0 flex-1 items-center gap-2.5 rounded-xl pl-2.5 text-left', session.ask ? 'pr-2' : 'pr-3')}
+        onKeyUp={(event) => { if (event.key === ' ') event.preventDefault() }}
+        className="flex h-12 min-w-0 flex-1 items-center gap-2.5 rounded-xl pr-2 pl-2.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2"
       >
         <StatusRing state={session.state} />
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="flex min-w-0 items-baseline gap-1.5">
             <span className="min-w-0 flex-1 truncate text-xs text-(--color-text)">{session.title}</span>
             {session.handle && <span className={cn('font-mono text-meta text-(--color-text-subtle)', leadTitle ? 'max-w-[45%] truncate' : 'shrink-0')}>{leadTitle ? `${session.handle} of ${leadTitle}` : session.handle}</span>}
-            {time && <span className="shrink-0 font-mono text-meta tabular-nums text-(--color-text-muted)">{time}</span>}
+            {time && <span className="shrink-0 font-mono text-meta tabular-nums text-(--color-text-muted) group-hover/card:hidden group-has-[:focus-visible]/card:hidden">{time}</span>}
           </span>
           <span className={cn('min-w-0 truncate font-mono text-meta', needsYou ? 'text-(--accent-orange-text)' : 'text-(--color-text-muted)')}>{nowLine}</span>
         </span>
       </button>
+      {/* At rest only what it needs from you; on hover or focus, Open / Stop / Changes too. */}
+      {!done && (
+        <span data-dashboard-quick="" className="mr-2 hidden shrink-0 items-center gap-1 group-hover/card:flex group-has-[:focus-visible]/card:flex">
+          <Button size="xs" variant="quiet" className={PRESS} onClick={() => actions.open(session.id)}>Open</Button>
+          {canStop && <Button size="xs" variant="quiet" className={PRESS} onClick={() => actions.stop(session)}>Stop</Button>}
+          {git && <Button size="xs" variant="quiet" className={PRESS} onClick={() => actions.showChanges(session.id)}>Changes</Button>}
+        </span>
+      )}
       {session.ask && (
-        <Button size="xs" variant="primary" className="mr-2.5" onClick={act} data-dashboard-ask={session.ask}>{ASK_LABEL[session.ask]}</Button>
+        <Button size="xs" variant="primary" className={cn('mr-2.5', PRESS)} onClick={act} data-dashboard-ask={session.ask}>{ASK_LABEL[session.ask]}</Button>
       )}
       </div>
       {peekOpen && !done && (

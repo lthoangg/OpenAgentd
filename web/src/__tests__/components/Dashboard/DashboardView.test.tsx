@@ -79,12 +79,17 @@ describe('Dashboard', () => {
     expect(document.querySelector('[data-edge-state]')).toBeNull()
   })
 
-  it('opens a peek on a resting session, with its output and actions, and Escape closes it', async () => {
+  it('opens a peek with Space, with its output and actions, and Escape closes it', async () => {
     width = 1000
     setup(busy)
     const card = (await screen.findByText('Task a')).closest('button')!
-    fireEvent.focus(card)
+    // A plain hover no longer opens it: Open, Stop and Changes sit on the card.
+    fireEvent.pointerEnter(card.closest('[data-dashboard-session]')!)
     await act(() => new Promise((resolve) => setTimeout(resolve, PEEK_DELAY_MS + 50)))
+    expect(document.querySelector('[data-dashboard-peek]')).toBeNull()
+    const quick = card.closest('[data-dashboard-session]')!.querySelector('[data-dashboard-quick]') as HTMLElement
+    expect(within(quick).getAllByRole('button').map((b) => b.textContent)).toEqual(['Open', 'Stop', 'Changes'])
+    fireEvent.keyDown(card, { key: ' ' })
     const peek = document.querySelector('[data-dashboard-peek]') as HTMLElement
     expect(peek).toBeTruthy()
     expect(within(peek).getByText('test ok')).toBeTruthy()
@@ -93,6 +98,38 @@ describe('Dashboard', () => {
     expect(within(peek).getByRole('button', { name: 'Changes' })).toBeTruthy()
     fireEvent.keyDown(card, { key: 'Escape' })
     expect(document.querySelector('[data-dashboard-peek]')).toBeNull()
+  })
+
+  it('selects a branch with a click: its sessions stay lit, the rest dim, until it is cleared', async () => {
+    width = 1000
+    setup(busy)
+    await screen.findByText('Task a')
+    const main = screen.getByRole('button', { name: 'openagentd, main: 2 sessions' })
+    const frame = (title: string) => screen.getByText(title).closest('[data-dashboard-card-frame]')!
+    const dimmed = (title: string) => frame(title).className.includes('opacity-55')
+    fireEvent.click(main)
+    expect(main.getAttribute('aria-pressed')).toBe('true')
+    expect([dimmed('Task a'), dimmed('Task b'), dimmed('Task c')]).toEqual([false, false, true])
+    // Click it again: cleared.
+    fireEvent.click(main)
+    expect(dimmed('Task c')).toBe(false)
+    // Escape clears it, and so does a click on empty space.
+    fireEvent.click(main)
+    fireEvent.keyDown(main, { key: 'Escape' })
+    expect(main.getAttribute('aria-pressed')).toBe('false')
+    fireEvent.click(main)
+    fireEvent.click(ground())
+    expect(main.getAttribute('aria-pressed')).toBe('false')
+  })
+
+  it('keeps the branch menu on its ⋯: changes, a terminal and the filter', async () => {
+    width = 1000
+    setup(busy)
+    fireEvent.click(await screen.findByRole('button', { name: 'More for openagentd, main' }))
+    const menu = await screen.findByRole('menu')
+    expect(within(menu).getAllByRole('menuitem').map((i) => i.textContent)).toEqual(['Show changes', 'Open a terminal here', 'Only this branch'])
+    fireEvent.click(within(menu).getByRole('menuitem', { name: 'Only this branch' }))
+    await waitFor(() => expect(screen.queryByText('Task c')).toBeNull())
   })
 
   it('a session that asks a question shows Answer at rest, which opens it', async () => {

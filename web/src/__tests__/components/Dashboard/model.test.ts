@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import { askOf, buildDashboard, checkoutsToRead, elapsed, indentWithin, locateCheckout } from '@/components/Dashboard/model'
-import { layoutDiagram, CARD_H, CLUSTER_MAX_W, CLUSTER_MIN_W, PILL_H } from '@/components/Dashboard/layout'
+import { clusterHeightOf, layoutDiagram, CARD_H, CLUSTER_MAX_W, CLUSTER_MIN_W, PILL_GAP, PILL_H } from '@/components/Dashboard/layout'
 import type { SessionResponse, WorkspaceStatusResponse } from '@/api/types'
 
 const tree = {
@@ -137,7 +137,7 @@ describe('Dashboard model', () => {
 })
 
 describe('Dashboard layout', () => {
-  it('sets each branch pill level with its sessions, with one curve per session and a tree line per agent', () => {
+  it('stacks the branch pills in a box only as tall as them, with one curve per session and a tree line per agent', () => {
     const model = buildDashboard([
       row('lead', '/r/oad', 'working'),
       row('ag', '/r/oad', 'working', { parent_session_id: 'lead', agent_name: 'agent#1' }),
@@ -147,13 +147,51 @@ describe('Dashboard layout', () => {
     expect(layout.edges).toHaveLength(3)
     expect(layout.tree).toHaveLength(1)
     const [lead, agent] = layout.sessions
-    const mainPill = layout.pills[0]!
-    expect(mainPill.y + PILL_H / 2).toBe((lead!.y + agent!.y + CARD_H) / 2)
     expect(agent!.x).toBeGreaterThan(lead!.x)
     expect(layout.clusters).toHaveLength(1)
-    expect(layout.clusters[0]!.branches).toBe(2)
-    // The second pill starts below the first.
-    expect(layout.pills[1]!.y).toBeGreaterThan(mainPill.y + PILL_H)
+    const box = layout.clusters[0]!
+    expect(box.branches).toBe(2)
+    expect(box.height).toBe(clusterHeightOf(2))
+    // The pills sit one under the other, inside the box.
+    const [first, second] = layout.pills
+    expect(second!.y).toBe(first!.y + PILL_H + PILL_GAP)
+    expect(first!.y).toBeGreaterThan(box.y)
+    expect(second!.y + PILL_H).toBeLessThan(box.y + box.height)
+  })
+
+  it('centres a repository box on its cards, never above them, and keeps repositories apart', () => {
+    // Five cards beside a box of two pills: the box is centred on the cards.
+    const many = buildDashboard([
+      ...['a', 'b', 'c', 'd'].map((id) => row(id, '/r/oad', 'working')),
+      row('wt', '/wt/lsp', 'working'),
+      row('t', '/r/tf', 'working'),
+    ], tree, statusOf)
+    const layout = layoutDiagram(many.repositories, 800)
+    const [oad, tf] = layout.clusters
+    const cardsOf = (ids: string[]) => layout.sessions.filter((p) => ids.includes(p.session.id))
+    const oadCards = cardsOf(['a', 'b', 'c', 'd', 'wt'])
+    const top = Math.min(...oadCards.map((p) => p.y))
+    const bottom = Math.max(...oadCards.map((p) => p.y + CARD_H))
+    expect(oad!.height).toBe(clusterHeightOf(2))
+    expect(oad!.y + oad!.height / 2).toBe((top + bottom) / 2)
+    // The next repository starts below both this box and these cards.
+    const tfCard = cardsOf(['t'])[0]!
+    expect(tfCard.y).toBeGreaterThan(Math.max(bottom, oad!.y + oad!.height))
+    expect(tf!.y).toBeGreaterThanOrEqual(tfCard.y)
+    expect(tf!.y).toBeGreaterThan(oad!.y + oad!.height)
+  })
+
+  it('lets a box taller than its cards push the next repository down', () => {
+    // One card beside a box with its title and one pill: the box is taller.
+    const model = buildDashboard([row('a', '/r/oad', 'working'), row('t', '/r/tf', 'working')], tree, statusOf)
+    const layout = layoutDiagram(model.repositories, 800)
+    const oad = layout.clusters.find((c) => c.name === 'openagentd')!
+    const a = layout.sessions.find((p) => p.session.id === 'a')!
+    expect(oad.y + oad.height).toBeGreaterThan(a.y + CARD_H)
+    // Never above the repository's card.
+    expect(oad.y).toBe(a.y)
+    const t = layout.sessions.find((p) => p.session.id === 't')!
+    expect(t.y).toBeGreaterThan(oad.y + oad.height)
   })
 
   const sessionRows = (layout: ReturnType<typeof layoutDiagram>) => layout.sessions.map((p) => [p.session.id, p.x > 0 ? 'indented' : 'flush', p.y])

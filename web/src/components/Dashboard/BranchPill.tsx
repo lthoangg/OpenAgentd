@@ -100,7 +100,7 @@ export function BranchPill({
         aria-haspopup="menu"
         aria-expanded={menuAt !== null}
         onClick={openMenu}
-        className={cn('mr-1 grid size-6 shrink-0 place-items-center rounded-md text-(--color-text-muted) hover:bg-(--color-fill-hover) hover:text-(--color-text)', PRESS)}
+        className={cn('mr-1 ml-1 grid size-6 shrink-0 place-items-center rounded-md text-(--color-text-muted) hover:bg-(--color-fill-hover) hover:text-(--color-text)', PRESS)}
       >
         <MoreHorizontal aria-hidden="true" className="size-3.5" />
       </button>

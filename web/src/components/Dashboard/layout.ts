@@ -2,10 +2,11 @@
  * Where each piece of the Dashboard's diagram sits (pure, so it is tested
  * without a browser): sessions in a column on the left, agents indented
  * under the session that started them; one cluster per repository on the
- * right, as wide as its longest branch row (240–420px), its branch pills
- * each level with the sessions that point to it; and the curves between
- * them. Row widths are estimated from the text (the pill's monospace label,
- * its tags), so the layout needs no measuring pass.
+ * right, as wide as its longest branch row (240–420px) and only as tall as
+ * its branch pills, stacked and centred on the repository's cards; and the
+ * curves from each card to its own branch's pill. Row widths are estimated
+ * from the text (the pill's monospace label, its tags), so the layout needs
+ * no measuring pass.
  */
 import { indentWithin, nodeLabel, type DashboardNode, type DashboardRepository, type DashboardSession } from './model'
 
@@ -16,6 +17,8 @@ const REPO_GAP = 20
 const LABEL_H = 30
 const CLUSTER_PAD = 10
 export const PILL_H = 36
+/** Between stacked branch pills in a repository box. */
+export const PILL_GAP = 6
 const INDENT = 22
 const CURVE_GAP = 72
 const PILL_INSET = 12
@@ -23,7 +26,7 @@ export const CLUSTER_MIN_W = 240
 export const CLUSTER_MAX_W = 420
 /** JetBrains Mono at 12px (the pill's label) and the UI font at 11px (its tags), per character. */
 const MONO_CHAR = 7.2
-const META_CHAR = 6.2
+const META_CHAR = 6.6
 const ROW_GAP = 6
 
 export interface PlacedSession { session: DashboardSession; x: number; y: number; width: number }
@@ -68,13 +71,18 @@ export function pillTags(node: DashboardNode): Array<{ text: string; warn: boole
   return tags
 }
 
-/** About how wide a branch pill's content is: borders, padding and its ⋯ included. */
+/** About how wide a branch pill's content is: borders, padding and its ⋯ (with its gap) included. */
 export function pillContentWidth(node: DashboardNode): number {
   const icon = !node.chat && node.branch ? 12 + ROW_GAP : 0
   const label = Math.max(54, nodeLabel(node).length * MONO_CHAR)
   const tags = pillTags(node).reduce((sum, tag) => sum + tag.text.length * META_CHAR + 12 + ROW_GAP, 0)
   const count = 18 + ROW_GAP
-  return Math.ceil(16 + icon + label + tags + count + 28)
+  return Math.ceil(16 + icon + label + tags + count + 32)
+}
+
+/** A repository box's height: its title and its branch pills, stacked. */
+export function clusterHeightOf(branches: number): number {
+  return LABEL_H + branches * PILL_H + Math.max(0, branches - 1) * PILL_GAP + CLUSTER_PAD
 }
 
 /** A repository cluster's width: its longest branch row (or its title), within 240–420px. */
@@ -114,10 +122,8 @@ export function layoutDiagram(repositories: DashboardRepository[], width: number
     const clusterWidth = Math.min(clusterWidthOf(repo), Math.max(CLUSTER_MIN_W, width - clusterX))
     right = Math.max(right, clusterX + clusterWidth)
     const top = y
-    y += LABEL_H
-    let bottom = y
+    let cardsBottom = top
     for (const node of repo.nodes) {
-      const first = y
       const group = groupRows(rootsOf.get(node.key) ?? [], childrenOf)
       const depths = indentWithin(group)
       for (const session of group) {
@@ -136,16 +142,21 @@ export function layoutDiagram(repositories: DashboardRepository[], width: number
         y += CARD_H + CARD_GAP
       }
       // A branch with no group of its own (its sessions are agents of leads
-      // elsewhere) still gets its pill, in the room of one.
-      y = group.length ? y - CARD_GAP : y + PILL_H
-      const pillY = (first + y) / 2 - PILL_H / 2
-      pills.push({ key: node.key, x: clusterX + PILL_INSET, y: pillY, width: clusterWidth - PILL_INSET * 2 })
-      bottom = Math.max(y, pillY + PILL_H)
-      y = bottom + NODE_GAP
+      // elsewhere) takes no room in the card column; its pill is in the box.
+      if (group.length) {
+        cardsBottom = y - CARD_GAP
+        y = cardsBottom + NODE_GAP
+      }
     }
-    y = bottom + CLUSTER_PAD
-    clusters.push({ path: repo.path, name: repo.name, branches: repo.nodes.length, x: clusterX, y: top, width: clusterWidth, height: y - top })
-    y += REPO_GAP
+    // The box holds only its pills, stacked, centred on the repository's
+    // cards and never above them; the curves reach each pill.
+    const height = clusterHeightOf(repo.nodes.length)
+    const clusterTop = Math.max(top, (top + cardsBottom) / 2 - height / 2)
+    repo.nodes.forEach((node, i) => {
+      pills.push({ key: node.key, x: clusterX + PILL_INSET, y: clusterTop + LABEL_H + i * (PILL_H + PILL_GAP), width: clusterWidth - PILL_INSET * 2 })
+    })
+    clusters.push({ path: repo.path, name: repo.name, branches: repo.nodes.length, x: clusterX, y: clusterTop, width: clusterWidth, height })
+    y = Math.max(cardsBottom, clusterTop + height) + REPO_GAP
   }
   const pillOf = new Map(pills.map((p) => [p.key, p]))
   for (const { placed, node } of rows) {

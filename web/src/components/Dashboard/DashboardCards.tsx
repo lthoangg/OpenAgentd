@@ -6,7 +6,7 @@
  */
 import type { DashboardActions } from './actions'
 import { BranchPill } from './BranchPill'
-import type { DashboardRepository } from './model'
+import { indentWithin, type DashboardRepository } from './model'
 import { SessionCard } from './SessionCard'
 
 export function DashboardCards({
@@ -28,10 +28,10 @@ export function DashboardCards({
   onFilterRepository: (path: string) => void
   actions: DashboardActions
 }) {
-  const nodes = repositories.flatMap((repo) => repo.nodes.map((node) => ({ repo, node })))
+  const nodes = repositories.flatMap((repo) => repo.nodes.map((node) => ({ repo, node, depths: indentWithin(node.sessions) })))
   return (
     <div data-dashboard-cards="" className="flex flex-col gap-2.5">
-      {nodes.map(({ repo, node }) => (
+      {nodes.map(({ repo, node, depths }) => (
         <section key={node.key} aria-label={`${repo.name}, ${node.branch ?? repo.name}`} className="rounded-panel border border-(--color-border-subtle) bg-(--bg-key) p-2">
           <button type="button" className="mb-1.5 rounded-md px-1 text-xs font-semibold text-(--color-text) hover:bg-(--color-fill-hover)" onClick={() => onFilterRepository(repo.path)} aria-label={`Only ${repo.name}`}>
             {repo.name}
@@ -44,11 +44,13 @@ export function DashboardCards({
                 session={session}
                 now={now}
                 git={node.branch !== null && !node.chat}
+                // No lines tie an agent to a lead on another branch: it names its lead.
+                leadTitle={session.parent !== null && depths.get(session.id) === 0 ? session.parentTitle : null}
                 peekOpen={peekId === session.id}
                 onPeek={onPeek}
                 actions={actions}
                 className={peekId === session.id ? 'relative z-30' : 'relative'}
-                style={{ marginLeft: session.depth * 16 }}
+                style={{ marginLeft: depths.get(session.id)! * 16 }}
               />
             ))}
           </div>

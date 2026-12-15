@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { buildDashboard, checkoutsToRead, elapsed, locateCheckout } from '@/components/Dashboard/model'
+import { buildDashboard, checkoutsToRead, elapsed, indentWithin, locateCheckout } from '@/components/Dashboard/model'
 import { layoutDiagram, CARD_H, PILL_H } from '@/components/Dashboard/layout'
 import type { SessionResponse, WorkspaceStatusResponse } from '@/api/types'
 
@@ -71,6 +71,45 @@ describe('Dashboard model', () => {
     expect(sessions[1]!.title).toBe('Map canvas tabs')
   })
 
+  it('shows every session that works, waits on you or waits on work, leads and agents alike', () => {
+    const model = buildDashboard([
+      row('plan', '/r/oad', 'needs_input', { now: { kind: 'question', label: 'Plan waits for your review' } }),
+      row('ask', '/r/oad', 'needs_input', { now: { kind: 'question', label: 'Asks: Which?' } }),
+      row('lead', '/r/oad', 'waiting', { now: { kind: 'waiting', label: 'Waits on its agents' } }),
+      row('ag', '/r/oad', 'waiting', { parent_session_id: 'lead', agent_name: 'agent#1', now: { kind: 'waiting', label: 'Waits on: bun test' } }),
+      row('idle', '/r/oad', 'idle'),
+    ], tree, statusOf)
+    const sessions = model.repositories.flatMap((r) => r.nodes.flatMap((n) => n.sessions))
+    expect(sessions.map((s) => [s.id, s.state]).sort((a, b) => a[0]!.localeCompare(b[0]!))).toEqual([['ag', 'waiting'], ['ask', 'needs_input'], ['lead', 'waiting'], ['plan', 'needs_input']])
+    expect(model.counts).toEqual({ working: 0, needs_input: 2, waiting: 2 })
+  })
+
+  it('names the lead of each agent whose lead is shown, wherever the lead works', () => {
+    const model = buildDashboard([
+      row('lead', '/r/oad', 'waiting', { title: 'Ship the switch' }),
+      row('ag', '/wt/lsp', 'working', { parent_session_id: 'lead', agent_name: 'agent#1' }),
+      row('orphan', '/r/oad', 'working', { parent_session_id: 'gone', agent_name: 'agent#2' }),
+    ], tree, statusOf)
+    const all = model.repositories.flatMap((r) => r.nodes.flatMap((n) => n.sessions))
+    const by = (id: string) => all.find((s) => s.id === id)!
+    expect([by('lead').parent, by('ag').parent, by('ag').parentTitle, by('orphan').parent]).toEqual([null, 'lead', 'Ship the switch', null])
+  })
+
+  it('indents an agent only under a lead that is in the same list, at most two levels', () => {
+    const model = buildDashboard([
+      row('a', '/r/oad', 'working'),
+      row('b', '/r/oad', 'working', { parent_session_id: 'a' }),
+      row('c', '/r/oad', 'working', { parent_session_id: 'b' }),
+      row('d', '/r/oad', 'working', { parent_session_id: 'c' }),
+      row('x', '/wt/lsp', 'working', { parent_session_id: 'a' }),
+    ], tree, statusOf)
+    const main = model.repositories[0]!.nodes.find((n) => !n.worktree)!.sessions
+    expect([...indentWithin(main)]).toEqual([['a', 0], ['b', 1], ['c', 2], ['d', 2]])
+    const other = model.repositories[0]!.nodes.find((n) => n.worktree)!.sessions
+    // Its lead is on another branch.
+    expect([...indentWithin(other)]).toEqual([['x', 0]])
+  })
+
   it('says two sessions edit one checkout, and shows a finished one as done', () => {
     const edits = { kind: 'tool' as const, label: 'patch · a.ts', edits: true }
     const model = buildDashboard([row('a', '/r/oad', 'working', { now: edits }), row('b', '/r/oad', 'working', { now: edits })], tree, statusOf, [row('gone', '/r/oad', 'working')])
@@ -106,5 +145,81 @@ describe('Dashboard layout', () => {
     expect(layout.clusters[0]!.branches).toBe(2)
     // The second pill starts below the first.
     expect(layout.pills[1]!.y).toBeGreaterThan(mainPill.y + PILL_H)
+  })
+
+  const sessionRows = (layout: ReturnType<typeof layoutDiagram>) => layout.sessions.map((p) => [p.session.id, p.x > 0 ? 'indented' : 'flush', p.y])
+
+  it('draws an agent on another branch right under its lead, with a curve to its own branch', () => {
+    const model = buildDashboard([
+      row('lead', '/r/oad', 'working'),
+      row('other', '/r/oad', 'working'),
+      row('ag', '/wt/lsp', 'working', { parent_session_id: 'lead', agent_name: 'agent#1' }),
+    ], tree, statusOf)
+    const layout = layoutDiagram(model.repositories, 800)
+    const [lead, ag, other] = ['lead', 'ag', 'other'].map((id) => layout.sessions.find((p) => p.session.id === id)!)
+    // Under its lead:
+    expect(ag.y).toBe(lead.y + CARD_H + 8)
+    // The next lead follows the family:
+    expect(other.y).toBeGreaterThan(ag.y)
+    expect(ag.x).toBeGreaterThan(lead.x)
+    expect(layout.tree.map((t) => t.key)).toEqual(['ag'])
+    // Its curve ends at the pill of its own branch, not its lead's.
+    const pillOf = (key: string) => layout.pills.find((p) => p.key === key)!
+    const edgeEnd = (id: string) => Number(layout.edges.find((e) => e.from === id)!.d.split(' ').pop())
+    expect(edgeEnd('ag')).toBe(pillOf(ag.session.nodeKey).y + PILL_H / 2)
+    expect(edgeEnd('lead')).toBe(pillOf(lead.session.nodeKey).y + PILL_H / 2)
+    expect(ag.session.nodeKey).not.toBe(lead.session.nodeKey)
+    expect(layout.edges).toHaveLength(3)
+    expect(layout.pills).toHaveLength(2)
+  })
+
+  it('keeps a branch whose only sessions are agents of leads elsewhere, and an agent of an agent', () => {
+    const model = buildDashboard([
+      row('lead', '/r/oad', 'working'),
+      row('mid', '/wt/lsp', 'working', { parent_session_id: 'lead', agent_name: 'agent#1' }),
+      row('leaf', '/r/tf', 'working', { parent_session_id: 'mid', agent_name: 'agent#2' }),
+    ], tree, statusOf)
+    const layout = layoutDiagram(model.repositories, 800)
+    expect(sessionRows(layout).map(([id, indent]) => [id, indent])).toEqual([['lead', 'flush'], ['mid', 'indented'], ['leaf', 'indented']])
+    const [lead, mid, leaf] = layout.sessions
+    expect(leaf!.x).toBeGreaterThan(mid!.x)
+    expect(layout.pills).toHaveLength(3)
+    const ys = layout.pills.map((p) => p.y).sort((a, b) => a - b)
+    // The pills do not overlap.
+    expect(ys.every((y, i) => i === 0 || y >= ys[i - 1]! + PILL_H)).toBe(true)
+    // The tree line of each agent starts at its own lead's row.
+    expect(layout.tree.map((t) => t.key)).toEqual(['mid', 'leaf'])
+    expect(lead!.y).toBeLessThan(mid!.y)
+  })
+
+  it('ties an agent to its lead with a tree line from the lead\'s card to its own, on another branch and in another repository', () => {
+    const model = buildDashboard([
+      row('lead', '/r/oad', 'working'),
+      row('branch', '/wt/lsp', 'working', { parent_session_id: 'lead', agent_name: 'agent#1' }),
+      row('repo', '/r/tf', 'working', { parent_session_id: 'lead', agent_name: 'agent#2' }),
+    ], tree, statusOf)
+    const layout = layoutDiagram(model.repositories, 800)
+    const rowOf = (id: string) => layout.sessions.find((p) => p.session.id === id)!
+    const lead = rowOf('lead')
+    expect(layout.tree.map((t) => t.key)).toEqual(['branch', 'repo'])
+    for (const t of layout.tree) {
+      const agent = rowOf(t.key)
+      const [from, to] = [/^M(\S+) (\S+) V/.exec(t.d)!, /H(\S+)$/.exec(t.d)!]
+      expect(Number(from[2])).toBe(lead.y + CARD_H / 2 + 12)
+      expect(Number(from[1])).toBe(20)
+      expect(t.d).toContain(` ${agent.y + CARD_H / 2} `)
+      expect(Number(to[1])).toBe(agent.x)
+    }
+    expect(rowOf('repo').y).toBe(rowOf('branch').y + CARD_H + 8)
+  })
+
+  it('stands an agent on its own when its lead is not shown, and under a filter', () => {
+    const model = buildDashboard([
+      row('lead', '/r/oad', 'working'),
+      row('ag', '/wt/lsp', 'working', { parent_session_id: 'lead', agent_name: 'agent#1' }),
+    ], tree, statusOf)
+    const onlyAgent = layoutDiagram(model.repositories.map((r) => ({ ...r, nodes: r.nodes.filter((n) => n.worktree) })), 800)
+    expect(sessionRows(onlyAgent).map(([id, indent]) => [id, indent])).toEqual([['ag', 'flush']])
+    expect(onlyAgent.tree).toHaveLength(0)
   })
 })

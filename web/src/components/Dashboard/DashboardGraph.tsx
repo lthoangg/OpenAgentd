@@ -58,7 +58,7 @@ export function DashboardGraph({
         </div>
       ))}
       <svg aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-visible" width={layout.width} height={layout.height}>
-        {layout.tree.map((t) => <path key={t.key} d={t.d} fill="none" className="stroke-(--color-border) [stroke-width:1.2]" />)}
+        {layout.tree.map((t) => <path key={t.key} d={t.d} fill="none" className="stroke-(--color-border-strong) [stroke-width:1.5]" />)}
         {layout.edges.map((e) => (
           <path
             key={e.from}

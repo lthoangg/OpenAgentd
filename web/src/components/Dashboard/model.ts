@@ -25,6 +25,11 @@ export interface DashboardSession {
   workspace: string
   /** 0 for a session the user started, 1 for its agent, 2 for an agent's agent. */
   depth: number
+  /** The session that started it, when that one is listed too (on any branch). */
+  parent: string | null
+  parentTitle: string | null
+  /** Its place in the order of the listed sessions, each under its lead. */
+  order: number
   nodeKey: string
 }
 
@@ -98,20 +103,35 @@ export function nodeKey(repository: string, branch: string | null, checkout: str
  * the server listed the leads; an agent whose lead is not active stands
  * on its own.
  */
-function ordered(sessions: SessionResponse[]): Array<{ session: SessionResponse; depth: number }> {
+function ordered(sessions: SessionResponse[]): Array<{ session: SessionResponse; depth: number; parent: SessionResponse | null }> {
   const ids = new Set(sessions.map((s) => s.id))
   const children = new Map<string, SessionResponse[]>()
   for (const s of sessions) {
     const parent = s.parent_session_id
     if (parent && ids.has(parent)) children.set(parent, [...(children.get(parent) ?? []), s])
   }
-  const out: Array<{ session: SessionResponse; depth: number }> = []
-  const walk = (s: SessionResponse, depth: number) => {
-    out.push({ session: s, depth })
-    for (const child of children.get(s.id) ?? []) walk(child, Math.min(depth + 1, 2))
+  const out: Array<{ session: SessionResponse; depth: number; parent: SessionResponse | null }> = []
+  const walk = (s: SessionResponse, depth: number, parent: SessionResponse | null) => {
+    out.push({ session: s, depth, parent })
+    for (const child of children.get(s.id) ?? []) walk(child, Math.min(depth + 1, 2), s)
   }
-  for (const s of sessions) if (!s.parent_session_id || !ids.has(s.parent_session_id)) walk(s, 0)
+  for (const s of sessions) if (!s.parent_session_id || !ids.has(s.parent_session_id)) walk(s, 0, null)
   return out
+}
+
+/**
+ * How far each of `sessions` (agents after the session that started them)
+ * is indented: under a lead in the same list, one level further, two at
+ * most; an agent whose lead is not in it (another branch, filtered out)
+ * stands flush.
+ */
+export function indentWithin(sessions: Array<Pick<DashboardSession, 'id' | 'parent'>>): Map<string, number> {
+  const depth = new Map<string, number>()
+  for (const s of sessions) {
+    const above = s.parent === null ? undefined : depth.get(s.parent)
+    depth.set(s.id, above === undefined ? 0 : Math.min(above + 1, 2))
+  }
+  return depth
 }
 
 const RANK: Record<DashboardState, number> = { needs_input: 0, working: 1, waiting: 2, done: 3 }
@@ -132,7 +152,7 @@ export function buildDashboard(
   const live = [...active.filter((s) => s.workspace && stateOf(s) && !doneIds.has(s.id)), ...done.filter((s) => s.workspace)]
   const nodes = new Map<string, DashboardNode>()
   const repos = new Map<string, DashboardRepository>()
-  for (const { session, depth } of ordered(live)) {
+  for (const [order, { session, depth, parent }] of ordered(live).entries()) {
     const state: DashboardState = doneIds.has(session.id) ? 'done' : stateOf(session)!
     if (state !== 'done') counts[state] += 1
     const workspace = session.workspace!
@@ -174,6 +194,9 @@ export function buildDashboard(
       since: session.last_message_at ?? session.updated_at ?? session.created_at,
       workspace,
       depth,
+      parent: parent?.id ?? null,
+      parentTitle: parent ? titleOf(parent) : null,
+      order,
       nodeKey: key,
     })
   }

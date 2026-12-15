@@ -20,6 +20,7 @@ export function SessionCard({
   session,
   now,
   git,
+  leadTitle = null,
   peekOpen,
   onPeek,
   highlighted,
@@ -33,6 +34,8 @@ export function SessionCard({
   now: number
   /** Its checkout is a Git repository (Changes applies). */
   git: boolean
+  /** The lead of an agent whose lead is listed on another branch. */
+  leadTitle?: string | null
   peekOpen: boolean
   onPeek: (id: string | null) => void
   highlighted?: boolean
@@ -87,7 +90,7 @@ export function SessionCard({
         type="button"
         data-dashboard-card=""
         data-state={session.state}
-        aria-label={`${session.title}${session.handle ? `, ${session.handle}` : ''}. ${STATE_LABEL[session.state]}${session.now ? `: ${session.now.label}` : ''}`}
+        aria-label={`${session.title}${session.handle ? `, ${session.handle}${leadTitle ? ` of ${leadTitle}` : ''}` : ''}. ${STATE_LABEL[session.state]}${session.now ? `: ${session.now.label}` : ''}`}
         aria-expanded={peekOpen}
         onClick={() => actions.open(session.id)}
         className="flex h-12 w-full min-w-0 items-center gap-2.5 rounded-xl pl-2.5 pr-3 text-left"
@@ -96,7 +99,7 @@ export function SessionCard({
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="flex min-w-0 items-baseline gap-1.5">
             <span className="min-w-0 flex-1 truncate text-xs text-(--color-text)">{session.title}</span>
-            {session.handle && <span className="shrink-0 font-mono text-meta text-(--color-text-subtle)">{session.handle}</span>}
+            {session.handle && <span className={cn('font-mono text-meta text-(--color-text-subtle)', leadTitle ? 'max-w-[45%] truncate' : 'shrink-0')}>{leadTitle ? `${session.handle} of ${leadTitle}` : session.handle}</span>}
             {time && <span className="shrink-0 font-mono text-meta tabular-nums text-(--color-text-muted)">{time}</span>}
           </span>
           <span className={cn('min-w-0 truncate font-mono text-meta', needsYou ? 'text-(--accent-orange-text)' : 'text-(--color-text-muted)')}>{nowLine}</span>

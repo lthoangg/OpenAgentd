@@ -5,7 +5,7 @@
  * right, its branch pills each level with the sessions that point to it;
  * and the curves between them.
  */
-import type { DashboardRepository, DashboardSession } from './model'
+import { indentWithin, type DashboardRepository, type DashboardSession } from './model'
 
 export const CARD_H = 48
 const CARD_GAP = 8
@@ -34,6 +34,21 @@ export interface DiagramLayout {
   tree: TreeLine[]
 }
 
+/**
+ * The rows of one branch's group, top to bottom: the sessions on it that
+ * nobody listed started, each followed by its agents (and theirs), whichever
+ * branch those work on. The pill a row's curve ends at is its own branch's.
+ */
+function groupRows(roots: DashboardSession[], childrenOf: Map<string, DashboardSession[]>): DashboardSession[] {
+  const rows: DashboardSession[] = []
+  const walk = (s: DashboardSession) => {
+    rows.push(s)
+    for (const child of childrenOf.get(s.id) ?? []) walk(child)
+  }
+  for (const root of roots) walk(root)
+  return rows
+}
+
 export function layoutDiagram(repositories: DashboardRepository[], width: number): DiagramLayout {
   const sessionWidth = Math.round(Math.min(400, Math.max(240, width * 0.44)))
   const clusterX = sessionWidth + CURVE_GAP
@@ -43,6 +58,21 @@ export function layoutDiagram(repositories: DashboardRepository[], width: number
   const clusters: PlacedCluster[] = []
   const edges: Edge[] = []
   const tree: TreeLine[] = []
+  // A session whose lead is shown stands under it, even when it works on
+  // another branch: its row goes with the lead's, and only its curve goes
+  // to its own branch. Without a lead in view (filtered out, not active) it
+  // heads its own group.
+  const shown = new Map(repositories.flatMap((r) => r.nodes.flatMap((n) => n.sessions)).map((s) => [s.id, s]))
+  const childrenOf = new Map<string, DashboardSession[]>()
+  const rootsOf = new Map<string, DashboardSession[]>()
+  for (const s of [...shown.values()].sort((a, b) => a.order - b.order)) {
+    const lead = s.parent === null ? undefined : shown.get(s.parent)
+    const bucket = lead ? childrenOf : rootsOf
+    const key = lead ? lead.id : s.nodeKey
+    bucket.set(key, [...(bucket.get(key) ?? []), s])
+  }
+  const rows: Array<{ placed: PlacedSession; node: string }> = []
+  const ringAt = new Map<string, number>()
   let y = 0
   for (const repo of repositories) {
     const top = y
@@ -50,36 +80,43 @@ export function layoutDiagram(repositories: DashboardRepository[], width: number
     let bottom = y
     for (const node of repo.nodes) {
       const first = y
-      // The ring's centre of the latest session at each depth, for the tree line.
-      const ringAt: number[] = []
-      for (const session of node.sessions) {
-        const x = session.depth * INDENT
+      const group = groupRows(rootsOf.get(node.key) ?? [], childrenOf)
+      const depths = indentWithin(group)
+      for (const session of group) {
+        const depth = depths.get(session.id)!
+        const x = depth * INDENT
         const center = y + CARD_H / 2
-        if (session.depth > 0 && ringAt[session.depth - 1] !== undefined) {
-          const px = (session.depth - 1) * INDENT + 20
-          tree.push({ key: session.id, d: `M${px} ${ringAt[session.depth - 1]! + 12} V${center - 6} Q${px} ${center} ${px + 6} ${center} H${x}` })
+        const lead = session.parent === null ? undefined : shown.get(session.parent)
+        if (lead && ringAt.has(lead.id)) {
+          const px = depths.get(lead.id)! * INDENT + 20
+          tree.push({ key: session.id, d: `M${px} ${ringAt.get(lead.id)! + 12} V${center - 6} Q${px} ${center} ${px + 6} ${center} H${x}` })
         }
-        ringAt[session.depth] = center
-        ringAt.length = session.depth + 1
-        sessions.push({ session, x, y, width: sessionWidth - x })
+        ringAt.set(session.id, center)
+        const placed = { session, x, y, width: sessionWidth - x }
+        sessions.push(placed)
+        rows.push({ placed, node: session.nodeKey })
         y += CARD_H + CARD_GAP
       }
-      y -= CARD_GAP
+      // A branch with no group of its own (its sessions are agents of leads
+      // elsewhere) still gets its pill, in the room of one.
+      y = group.length ? y - CARD_GAP : y + PILL_H
       const pillY = (first + y) / 2 - PILL_H / 2
       pills.push({ key: node.key, x: clusterX + PILL_INSET, y: pillY, width: clusterWidth - PILL_INSET * 2 })
-      for (const placed of sessions.slice(sessions.length - node.sessions.length)) {
-        const y1 = placed.y + CARD_H / 2
-        const y2 = pillY + PILL_H / 2
-        const x1 = sessionWidth
-        const x2 = clusterX + PILL_INSET
-        edges.push({ from: placed.session.id, to: node.key, state: placed.session.state, d: `M${x1} ${y1} C${x1 + 44} ${y1} ${x2 - 44} ${y2} ${x2} ${y2}` })
-      }
       bottom = Math.max(y, pillY + PILL_H)
       y = bottom + NODE_GAP
     }
     y = bottom + CLUSTER_PAD
     clusters.push({ path: repo.path, name: repo.name, branches: repo.nodes.length, x: clusterX, y: top, width: clusterWidth, height: y - top })
     y += REPO_GAP
+  }
+  const pillOf = new Map(pills.map((p) => [p.key, p]))
+  for (const { placed, node } of rows) {
+    const pill = pillOf.get(node)!
+    const y1 = placed.y + CARD_H / 2
+    const y2 = pill.y + PILL_H / 2
+    const x1 = sessionWidth
+    const x2 = clusterX + PILL_INSET
+    edges.push({ from: placed.session.id, to: node, state: placed.session.state, d: `M${x1} ${y1} C${x1 + 44} ${y1} ${x2 - 44} ${y2} ${x2} ${y2}` })
   }
   return { width: clusterX + clusterWidth, height: Math.max(0, y - REPO_GAP), sessions, pills, clusters, edges, tree }
 }

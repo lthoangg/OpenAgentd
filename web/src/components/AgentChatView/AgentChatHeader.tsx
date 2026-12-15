@@ -58,7 +58,6 @@ interface AgentChatHeaderProps {
   /** The worktree or subfolder name, shown as "repo (name)". */
   checkoutName?: string | null
   sessionTitle: string | null
-  /** The agent profile the session runs as, when it is not the default one: shown small and muted beside the title. */
   /** The session is on its way and its title not known yet: a placeholder holds its place. */
   titlePending?: boolean
   onSidebarToggle: () => void

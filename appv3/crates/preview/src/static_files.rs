@@ -320,7 +320,7 @@ mod tests {
     #[tokio::test]
     async fn a_page_too_big_to_rewrite_is_streamed_as_it_is() {
         let dir = tempfile::tempdir().unwrap();
-        let root = dir.path().canonicalize().unwrap();
+        let root = appv3_tools::paths::resolve(dir.path());
         std::fs::write(root.join("small.html"), "<html><head></head></html>").unwrap();
         std::fs::File::create(root.join("huge.html")).unwrap().set_len(MAX_INSPECTED_HTML_BYTES + 1).unwrap();
         let get = |path: &str| Request::builder().uri(path).body(Body::empty()).unwrap();

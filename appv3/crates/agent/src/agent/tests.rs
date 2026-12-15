@@ -242,7 +242,7 @@ async fn a_command_after_two_patches_sees_both_edits() {
     let root = tempfile::tempdir().unwrap();
     let tools: Vec<appv3_tools::ToolRef> = vec![Arc::new(appv3_tools::patch::PatchTool), Arc::new(appv3_tools::shell::ShellTool)];
     let (a, b) = (add_file("a.txt", "first edit"), add_file("b.txt", "second edit"));
-    let calls = [("c1", "patch", a.as_str()), ("c2", "patch", b.as_str()), ("c3", "shell", r#"{"command": "cat a.txt b.txt"}"#)];
+    let calls = [("c1", "patch", a.as_str()), ("c2", "patch", b.as_str()), ("c3", "shell", r#"{"command": "cat a.txt; cat b.txt"}"#)];
 
     let out = run_step(tools, &calls, root.path(), None).await;
 
@@ -275,7 +275,7 @@ async fn a_failed_patch_does_not_stop_the_command_after_it() {
     let root = tempfile::tempdir().unwrap();
     let tools: Vec<appv3_tools::ToolRef> = vec![Arc::new(appv3_tools::patch::PatchTool), Arc::new(appv3_tools::shell::ShellTool)];
     let edit = json!({"patch_text": "*** Begin Patch\n*** Update File: missing.txt\n@@\n-a\n+b\n*** End Patch"}).to_string();
-    let calls = [("c1", "patch", edit.as_str()), ("c2", "shell", r#"{"command": "echo still ran"}"#)];
+    let calls = [("c1", "patch", edit.as_str()), ("c2", "shell", r#"{"command": "echo 'still ran'"}"#)];
 
     let out = run_step(tools, &calls, root.path(), None).await;
 

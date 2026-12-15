@@ -23,6 +23,14 @@
 
 **OpenAgentd is an open-source coding agent that runs on your own computer and shows its work.** Give it a folder and a task. It plans, reads, edits and runs your tests while you watch every tool call, every diff and what each turn cost. Use the models and subscriptions you already pay for, and follow along from your phone.
 
+```bash
+curl -fsSL https://openagentd.dev/install.sh | sh
+```
+
+macOS on Apple Silicon and Debian or Ubuntu Linux. Windows (PowerShell): `irm https://openagentd.dev/install.ps1 | iex`. Homebrew: `brew install --cask lthoangg/tap/openagentd`. [Read the script first](install.sh). [Other platforms and the CLI](#install).
+
+Open OpenAgentd, connect a model (an API key, a ChatGPT sign-in, or a local server such as Ollama or LM Studio), open a folder, and ask: `Summarize this project`.
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="documents/assets/readme/hero-dark.webp">
   <img src="documents/assets/readme/hero-light.webp" alt="OpenAgentd workspace: the agent's tool calls and test runs on the left, its uncommitted Git diff on the right">
@@ -109,7 +117,7 @@ irm https://openagentd.dev/install.ps1 | iex
 brew install --cask lthoangg/tap/openagentd
 ```
 
-Open **OpenAgentd**, connect a model on the first screen (an API key, a ChatGPT, Copilot or Grok sign-in, or a local server it finds), then open a folder and say what you want. The app runs its own backend; there is nothing else to start. The [setup guide](https://openagentd.dev/download/desktop/) has the details, and every build is on the [releases page](https://github.com/lthoangg/openagentd/releases/latest). Windows builds are not code-signed yet, so Windows may ask you to confirm the first launch.
+The [setup guide](https://openagentd.dev/download/desktop/) has the details, and every build is on the [releases page](https://github.com/lthoangg/openagentd/releases/latest). The Windows installer is signed through SignPath Foundation (see the [code signing policy](https://openagentd.dev/code-signing-policy/)).
 
 **iPhone, iPad and Android.** The apps connect to OpenAgentd on your computer, so the work still happens there. Get the iOS app on the [App Store](https://apps.apple.com/app/openagentd/id6831600179) and the Android APK from the [latest release](https://github.com/lthoangg/openagentd/releases/latest); see the [iOS](https://openagentd.dev/download/ios/) and [Android](https://openagentd.dev/download/android/) guides.
 

@@ -22,6 +22,7 @@ import { DashboardGraph } from './DashboardGraph'
 import { nodeLabel, type DashboardRepository } from './model'
 import { StatusRing } from './StatusRing'
 import { useDashboardData } from './useDashboardData'
+import { DashboardSwitch } from './DashboardSwitch'
 import { usePan } from './usePan'
 
 /** Under this main-area width the diagram gives way to cards. */
@@ -36,15 +37,17 @@ function applyFilter(repositories: DashboardRepository[], filter: Filter): Dashb
   return repositories.map((r) => ({ ...r, nodes: r.nodes.filter((n) => n.key === filter.key) })).filter((r) => r.nodes.length > 0)
 }
 
-export function DashboardView({ lead, dragHandlers, selectable = false, canvasSessionId = null, shownSessionId = null, onOpenCanvas, onCloseCanvas }: {
+export function DashboardView({ lead, dragHandlers, selectable = false, lastSession = null, canvasReady = false, canvasOpen = false, onOpenCanvas, onCloseCanvas }: {
   /** The chat header's lead (the traffic lights' room, the sidebar buttons when it is hidden). */
   lead?: ReactNode
   dragHandlers?: HTMLAttributes<HTMLElement>
   selectable?: boolean
-  /** The session whose canvas (Plan, Changes) is open beside the Dashboard; its card stays marked. */
-  canvasSessionId?: string | null
-  /** The session the chat under the Dashboard holds, once its workspace is known. */
-  shownSessionId?: string | null
+  /** The session the switch and ⌘E go back to; null before one was opened. */
+  lastSession?: { id: string; title: string } | null
+  /** The chat under the Dashboard (`lastSession`) knows its workspace, so its canvas can open. */
+  canvasReady?: boolean
+  /** Its canvas (Plan, Changes) is open beside the Dashboard; that card stays marked. */
+  canvasOpen?: boolean
   /** Opens that chat's canvas on a view. */
   onOpenCanvas?: (view: DashboardCanvasView) => void
   onCloseCanvas?: () => void
@@ -56,6 +59,8 @@ export function DashboardView({ lead, dragHandlers, selectable = false, canvasSe
   const shown = useMemo(() => applyFilter(model.repositories, filter), [model.repositories, filter])
   const scrollRef = useRef<HTMLDivElement>(null)
   const planeRef = useRef<HTMLDivElement>(null)
+  const shownSessionId = canvasReady ? lastSession?.id ?? null : null
+  const canvasSessionId = canvasOpen ? shownSessionId : null
   // A card asked for a session's Plan or Changes (actions.ts): once the chat
   // under the Dashboard holds that session, open the view there.
   const canvasRequest = useDashboardCanvasStore((s) => s.request)
@@ -128,24 +133,27 @@ export function DashboardView({ lead, dragHandlers, selectable = false, canvasSe
     <div data-dashboard="" className="flex min-h-0 flex-1 flex-col">
       <header {...dragHandlers} className={cn('flex h-(--spacing-app-header) shrink-0 items-stretch overflow-hidden', selectable && 'select-none')}>
         {lead}
-        <div className={cn('flex min-w-0 flex-1 items-center gap-2 pr-3', !lead && 'pl-4')}>
+        <div className={cn('flex min-w-0 flex-1 items-center gap-2 pr-3', lead ? 'pl-3' : 'pl-4')}>
           <h1 className="text-xs font-semibold text-(--color-text)">Dashboard</h1>
           <span className="truncate text-xs text-(--color-text-muted)">across every workspace</span>
           {filterLabel && (
-            <Button size="xs" variant="secondary" className="ml-auto max-w-[50%]" onClick={() => setFilter(null)} aria-label={`Show everything (now only ${filterLabel})`}>
+            <Button size="xs" variant="secondary" className="ml-auto max-w-[40%]" onClick={() => setFilter(null)} aria-label={`Show everything (now only ${filterLabel})`}>
               <span className="truncate">Only {filterLabel}</span>
               <X aria-hidden="true" className="size-3" />
             </Button>
           )}
+          <span className={cn('flex min-w-0 justify-end', !filterLabel && 'ml-auto')}>
+            <DashboardSwitch view="dashboard" session={lastSession} />
+          </span>
         </div>
       </header>
       <div
         ref={scrollRef}
         data-dashboard-ground={diagram ? '' : undefined}
         className={cn(
-          'relative min-h-0 flex-1 overflow-x-hidden',
+          'relative min-h-0 flex-1',
           // The ground moves the diagram: a hand over it, a closed hand while it drags.
-          diagram ? 'cursor-grab touch-none overflow-y-hidden select-none data-panning:cursor-grabbing' : 'overflow-y-auto',
+          diagram ? 'cursor-grab touch-none overflow-hidden select-none data-panning:cursor-grabbing' : 'overflow-y-auto overflow-x-hidden',
         )}
         style={{ backgroundImage: 'radial-gradient(circle, color-mix(in srgb, var(--color-text-muted) 22%, transparent) 1px, transparent 1.2px)', backgroundSize: '16px 16px' }}
         onKeyDown={moveBetweenCards}

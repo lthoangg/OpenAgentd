@@ -98,6 +98,26 @@ export default async function dashboard({ page, expect, step, api, seedSession, 
     await expect(card(elsewhere)).toBeVisible()
   })
 
+  await step("a drag on empty space moves the whole diagram together, and Fit brings it back", async () => {
+    const area = await page.getByRole("region", { name: "Dashboard" }).boundingBox()
+    const before = [await card(working).boundingBox(), await card(elsewhere).boundingBox()]
+    // An empty spot: the right end of the area, above the counts.
+    const from = { x: area.x + area.width - 30, y: area.y + area.height - 70 }
+    await page.mouse.move(from.x, from.y)
+    await page.mouse.down()
+    await page.mouse.move(from.x - 60, from.y - 40, { steps: 6 })
+    await page.mouse.up()
+    const after = [await card(working).boundingBox(), await card(elsewhere).boundingBox()]
+    for (const i of [0, 1]) {
+      expect(Math.round(after[i].x - before[i].x)).toBe(-60)
+      expect(Math.round(after[i].y - before[i].y)).toBe(-40)
+    }
+    await page.getByRole("button", { name: "Fit", exact: true }).click()
+    const fitted = await card(working).boundingBox()
+    expect(Math.round(fitted.x)).toBe(Math.round(before[0].x))
+    expect(Math.round(fitted.y)).toBe(Math.round(before[0].y))
+  })
+
   await step("Review plan opens the plan beside the Dashboard, and Escape closes it", async () => {
     // The one action a card that needs you shows at rest.
     await expect(page.getByRole("button", { name: "Answer", exact: true })).toBeVisible()
@@ -134,5 +154,21 @@ export default async function dashboard({ page, expect, step, api, seedSession, 
     await page.getByRole("menuitem", { name: "Open" }).click()
     await expect(page).toHaveURL(/\/[0-9a-f]{8}-[0-9a-f-]{27}/)
     await expect(dashboardHeading).toHaveCount(0)
+  })
+
+  await step("⌘E goes to the Dashboard and back to that session; the title bar's switch says where you are", async () => {
+    const sessionUrl = page.url()
+    const views = page.getByRole("radiogroup", { name: "Dashboard or session" })
+    await expect(views.getByRole("radio", { name: new RegExp(`^${waiting}`) })).toBeChecked()
+    await page.keyboard.press("ControlOrMeta+e")
+    await expect(page).toHaveURL(/\/dashboard$/)
+    await expect(dashboardHeading).toBeVisible()
+    await expect(page.getByRole("radiogroup", { name: "Dashboard or session" }).getByRole("radio", { name: "Dashboard" })).toBeChecked()
+    await page.keyboard.press("ControlOrMeta+e")
+    await expect(page).toHaveURL(sessionUrl)
+    await expect(dashboardHeading).toHaveCount(0)
+    // The switch's Dashboard half does the same.
+    await page.getByRole("radiogroup", { name: "Dashboard or session" }).getByRole("radio", { name: "Dashboard" }).click()
+    await expect(page).toHaveURL(/\/dashboard$/)
   })
 }

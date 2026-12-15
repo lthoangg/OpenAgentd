@@ -30,11 +30,15 @@ a narrow window's drawer only; a phone has none.
 - Below 720px of main area the diagram becomes a list of cards.
 - Each repository box is as wide as its longest branch row (240–420px).
 - Drag empty space or scroll to move the whole diagram; Fit brings it back.
+- The title bar's `Dashboard | <last session>` switch (desktop and tablet,
+  the same in both views) and ⌘E (Ctrl+E) flip between the Dashboard and
+  the last session opened; with none opened the session half is hidden.
 
 ## How to get to it (user POV)
 
 The **Dashboard** row atop the sidebar (the drawer on a narrow window), or
-⌘K → Dashboard. On a phone `/dashboard` opens Sessions.
+⌘K → Dashboard, ⌘E or the title bar's switch. On a phone `/dashboard`
+opens Sessions.
 
 ## Driving it with Playwright
 

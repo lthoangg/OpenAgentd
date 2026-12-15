@@ -85,7 +85,6 @@ import { useSlashCommands } from './useSlashCommands'
 import { useCommandPalette } from './useCommandPalette'
 import { composerHistoryPrompts } from './helpers'
 import { useReturnQueuedAfterFailure } from './heldMessages'
-import type { PlanCommentsHandoff } from '../PlanReview/plan-comments-block'
 
 // The review dock is closed on the first screen of most visits; it loads
 // while the app is idle after startup (`lazySurface`), so it still opens at once.
@@ -94,6 +93,7 @@ const WorkspacePanel = lazySurface(() => import('../WorkspacePanel'), 'Workspace
 const GettingStartedCard = lazySurface(() => import('../NewSession/GettingStartedCard'), 'GettingStartedCard')
 const UsageProfileCard = lazySurface(() => import('../NewSession/UsageProfileCard'), 'UsageProfileCard')
 const DashboardView = lazySurface(() => import('../Dashboard/DashboardView'), 'DashboardView')
+const DashboardSwitch = lazySurface(() => import('../Dashboard/DashboardSwitch'), 'DashboardSwitch')
 
 const EMPTY_BLOCKS: ContentBlock[] = []
 
@@ -373,12 +373,6 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
     handlePlanCommentsRemoved,
     handlePlanCommentsChange,
   } = useChatPlanComments({ workspace, isMobile, inputRef, setWorkspacePanel })
-  // Reply in chat from a plan the Dashboard showed: the comments go to that
-  // session's chat, which comes forward.
-  const sendPlanComments = useCallback((handoff: PlanCommentsHandoff) => {
-    if (!dashboard || !sessionIdState) return handleSendPlanComments(handoff)
-    void navigate({ to: '/$sessionId', params: { sessionId: sessionIdState } }).then(() => handleSendPlanComments(handoff))
-  }, [dashboard, handleSendPlanComments, navigate, sessionIdState])
 
   const {
     slashCommands,
@@ -541,6 +535,8 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
   // as it slides back, in step with the chat panel's edge.
   const sidebarShown = stage && (sidebarDrawer ? sidebarDrawerOpen : !sidebarCollapsed)
   const needsYouCount = needsYouSessions(useActiveSessionsQuery().data).length
+  // The session ⌘E and the title bar's switch go back to from the Dashboard.
+  const lastSession = sessionIdState ? { id: sessionIdState, title: sessionTitle || 'Untitled session' } : null
   const chatHeader = (
     <AgentChatHeader
       dragHandlers={dragHandlers}
@@ -566,6 +562,7 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
       workspacePanel={workspacePanel}
       onWorkspaceFiles={handleWorkspaceFiles}
       pluginStatus={<PluginStatusChips workspace={workspace ?? null} sessionId={sessionIdState ?? null} />}
+      viewSwitch={isPhone ? null : <DashboardSwitch view="session" session={lastSession} shortcut={!dashboard} />}
     />
   )
 
@@ -630,8 +627,9 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
             <DashboardView
               dragHandlers={dragHandlers}
               selectable={isMacOverlay}
-              canvasSessionId={workspace && workspacePanel !== null ? sessionIdState : null}
-              shownSessionId={workspace ? sessionIdState : null}
+              lastSession={lastSession}
+              canvasReady={Boolean(workspace)}
+              canvasOpen={workspacePanel !== null}
               onOpenCanvas={(view) => (view === 'plan' ? handleOpenPlan : handleOpenGit)()}
               onCloseCanvas={() => setWorkspacePanel(null)}
               lead={stage ? (
@@ -742,7 +740,8 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
               launcherFocusKey={dockLauncherFocusKey}
               onRequestHandled={onDockRequestHandled}
               onSendPreviewComments={handleSendPreviewComments}
-              onSendPlanComments={sendPlanComments}
+              // Reply in chat from a plan beside the Dashboard opens its session first.
+              onSendPlanComments={dashboard && sessionIdState ? (handoff) => { void navigate({ to: '/$sessionId', params: { sessionId: sessionIdState } }).then(() => handleSendPlanComments(handoff)) } : handleSendPlanComments}
               onPostPlanComments={handlePostPlanComments}
               onActiveViewChange={setDockActiveView}
               sessionId={sessionIdState}

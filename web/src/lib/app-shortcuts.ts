@@ -53,6 +53,8 @@ export const APP_SHORTCUTS = {
   searchSessions: { key: 'F', shift: true },
   // The next chat in Needs you, landing on its question (⌘⌥J does it from any app).
   nextNeedsYou: { key: 'J' },
+  // Between the Dashboard and the last session opened (desktop and tablet).
+  dashboardToggle: { key: 'E' },
   focusChat: { key: 'I' },
   closeTab: { key: 'W' },
   settings: { key: ',', switcher: true },

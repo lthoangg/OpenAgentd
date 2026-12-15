@@ -112,6 +112,7 @@ export function shortcutHelp(os: OS, { desktopApp = false }: ShortcutHelpOptions
       title: 'Moving around',
       entries: [
         app('nextNeedsYou', 'Next session that needs you'),
+        app('dashboardToggle', 'Dashboard and the last session'),
         keys('Next and previous area', NEXT_REGION_CHORD, PREV_REGION_CHORD),
         keys('Next and previous control', { key: 'Tab' }, { key: 'Tab', shift: true }),
         keys('Previous and next sidebar row', { key: 'ArrowUp' }, { key: 'ArrowDown' }),

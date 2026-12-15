@@ -129,7 +129,7 @@ describe('Dashboard', () => {
   it('marks the card whose canvas is open, and Escape closes the canvas', async () => {
     width = 1000
     let closed = 0
-    setup(busy, { canvasSessionId: 'c', onCloseCanvas: () => { closed += 1 } })
+    setup(busy, { lastSession: { id: 'c', title: 'The last one' }, canvasReady: true, canvasOpen: true, onCloseCanvas: () => { closed += 1 } })
     const card = (await screen.findByText('Task c')).closest('button')!
     expect(document.querySelectorAll('[data-marked]')).toHaveLength(1)
     expect(card.closest('[data-dashboard-card-frame]')!.hasAttribute('data-marked')).toBe(true)

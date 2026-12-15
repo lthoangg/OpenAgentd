@@ -617,14 +617,14 @@ impl AnthropicProvider {
         let url = format!("{}{}", self.base_url, self.path(merged));
         // httpx timeouts bound each read, not the whole stream.
         let resp = sse::send_stream(self.request(&url, &body), self.timeout, "anthropic_stream").await?;
-        self.stream_body(resp)
+        self.stream_lines(sse::lines_idle(resp, self.timeout))
     }
 
-    /// Turn a streamed response into the chunk stream (the SSE loop).
-    fn stream_body(&self, resp: reqwest::Response) -> ProviderResult<ChunkStream> {
+    /// Turn the `data:` lines of a Messages stream into the chunk stream (the
+    /// SSE loop). Bedrock Runtime feeds it the events it unwraps from its own framing.
+    pub(crate) fn stream_lines(&self, lines: impl futures::Stream<Item = ProviderResult<String>> + Send + 'static) -> ProviderResult<ChunkStream> {
         let model = self.model.clone();
         let chunk_id = format!("anthropic-{}", now_ts());
-        let lines = sse::lines_idle(resp, self.timeout);
         let s = async_stream::stream! {
             futures::pin_mut!(lines);
             let mut usage = Usage::default();

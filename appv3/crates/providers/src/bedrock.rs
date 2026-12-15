@@ -1,14 +1,19 @@
-//! AWS Bedrock Mantle.
+//! AWS Bedrock: Mantle and the runtime.
 //!
 //! Mantle exposes Bedrock models through Anthropic Messages or
-//! OpenAI-compatible surfaces. Bearer tokens are supplied directly or
+//! OpenAI-compatible surfaces under plain IDs (`anthropic.claude-haiku-4-5`).
+//! Cross-region inference profiles (`global.…`, `us.…`) and versioned IDs
+//! (`…-v1:0`) exist only on Bedrock Runtime ([`runtime`]); the model ID picks
+//! the endpoint. Bearer tokens are supplied directly or
 //! generated (SigV4 presign) from the AWS credential chain per request. The
 //! credential's profile picks both the token and the region: a cached
 //! `aws login` session belongs to one account, so only the profile's own
 //! entry is used, and one past its expiry is refused rather than signed with.
 //! An optional Mantle project ID (`AWS_BEDROCK_PROJECT`) tags each request
 //! for cost tracking and access control; without it AWS uses the account's
-//! default project.
+//! default project. The runtime has no projects.
+
+mod runtime;
 
 use crate::anthropic::AnthropicProvider;
 use crate::openai::{CompletionsDialect, OpenAiProvider};
@@ -374,13 +379,17 @@ impl BedrockProvider {
     fn delegate(&self) -> ProviderResult<Arc<dyn LlmProvider>> {
         let token = self.fresh_token()?;
         let model_id = format!("bedrock:{}", self.model);
-        if is_anthropic_model(&self.model) {
-            let mut kw = self.kw.clone();
-            if !kw.contains_key("max_tokens") {
-                if let Some(m) = get_model_limits(Some(&model_id)).max_completion_tokens {
-                    kw.insert("max_tokens".into(), json!(m));
-                }
+        let anthropic = is_anthropic_model(&self.model);
+        let mut kw = self.kw.clone();
+        if anthropic && !kw.contains_key("max_tokens") {
+            if let Some(m) = get_model_limits(Some(&model_id)).max_completion_tokens {
+                kw.insert("max_tokens".into(), json!(m));
             }
+        }
+        if runtime::is_runtime_model(&self.model) {
+            return runtime::provider(&token, &self.model, &runtime::runtime_base(&self.region), anthropic, kw);
+        }
+        if anthropic {
             // Messages names the project a workspace.
             let workspace: Vec<(String, String)> = self.project.iter().map(|p| ("anthropic-workspace-id".to_string(), p.clone())).collect();
             let p =
@@ -389,10 +398,18 @@ impl BedrockProvider {
         }
         let transport = get_model_transport_full(Some(&model_id));
         let suffix = if transport.as_ref().map(|t| t.0.as_str()) == Some("openai") { "/openai/v1" } else { "/v1" };
-        let mut kw = self.kw.clone();
-        if let Some((_, family)) = &transport {
-            if !kw.contains_key("responses_api") {
-                kw.insert("responses_api".into(), json!(family == "responses"));
+        // Mantle serves Responses for OpenAI's models only; any other model
+        // models.dev does not describe stays on Chat Completions even with
+        // thinking on (which would otherwise pick Responses and get a 400).
+        if !kw.contains_key("responses_api") {
+            match &transport {
+                Some((_, family)) => {
+                    kw.insert("responses_api".into(), json!(family == "responses"));
+                }
+                None if !self.model.starts_with("openai.") => {
+                    kw.insert("responses_api".into(), json!(false));
+                }
+                None => {}
             }
         }
         let mut p = OpenAiProvider::new(&token, &self.model, &format!("{}{suffix}", self.base), kw, CompletionsDialect::OpenAi, true)?;
@@ -424,7 +441,8 @@ impl LlmProvider for BedrockProvider {
     }
 }
 
-/// `model_discovery._bedrock_models(overrides)`.
+/// The models Mantle lists plus the account's inference profiles on the
+/// runtime. One endpoint failing still lists the other's models.
 pub async fn discover_models(overrides: &HashMap<String, String>) -> Result<Vec<String>, String> {
     let creds = crate::creds::CredentialStore::for_provider("bedrock", overrides.clone());
     let resolve = |n: &str| Some(creds.get(n)).filter(|v| !v.is_empty());
@@ -434,9 +452,28 @@ pub async fn discover_models(overrides: &HashMap<String, String>) -> Result<Vec<
         Some(t) => t,
         None => generate_bearer_token(&region, profile.as_deref())?,
     };
-    let url = format!("{}/v1/models", mantle_base(&region));
+    let project = resolve("AWS_BEDROCK_PROJECT");
+    let (mantle, profiles) = tokio::join!(mantle_models(&region, &token, project.as_deref()), runtime::inference_profiles(&region, &token));
+    let mut out = match (mantle, profiles) {
+        (Err(e), Err(_)) => return Err(e),
+        (Ok(a), Err(e)) | (Err(e), Ok(a)) => {
+            tracing::warn!("bedrock_models_partial error={e}");
+            a
+        }
+        (Ok(mut a), Ok(b)) => {
+            a.extend(b);
+            a
+        }
+    };
+    out.sort();
+    out.dedup();
+    Ok(out)
+}
+
+async fn mantle_models(region: &str, token: &str, project: Option<&str>) -> Result<Vec<String>, String> {
+    let url = format!("{}/v1/models", mantle_base(region));
     let mut req = crate::openai::shared_client().get(&url).header("Authorization", format!("Bearer {token}")).timeout(std::time::Duration::from_secs(3));
-    if let Some((k, v)) = openai_project_header(resolve("AWS_BEDROCK_PROJECT").as_deref().map(str::trim).filter(|p| !p.is_empty())) {
+    if let Some((k, v)) = openai_project_header(project.map(str::trim).filter(|p| !p.is_empty())) {
         req = req.header(k, v);
     }
     let r = req.send().await.map_err(|e| e.to_string())?;
@@ -445,9 +482,7 @@ pub async fn discover_models(overrides: &HashMap<String, String>) -> Result<Vec<
         return Err(crate::plugin::http_status_message(st, &url));
     }
     let data: Value = r.json().await.map_err(|e| e.to_string())?;
-    let mut out: Vec<String> = data.get("data").and_then(|d| d.as_array()).into_iter().flatten().filter_map(|i| i.get("id").and_then(|x| x.as_str()).map(String::from)).collect();
-    out.sort();
-    Ok(out)
+    Ok(data.get("data").and_then(|d| d.as_array()).into_iter().flatten().filter_map(|i| i.get("id").and_then(|x| x.as_str()).map(String::from)).collect())
 }
 
 #[cfg(test)]
@@ -633,5 +668,21 @@ mod tests {
         assert!(heads[0].contains("anthropic-workspace-id: proj_abc") && !heads[0].contains("openai-project"));
         assert!(heads[1].contains("openai-project: proj_abc") && !heads[1].contains("anthropic-workspace-id"));
         assert!(heads[2..].iter().all(|h| !h.contains("openai-project") && !h.contains("anthropic-workspace-id")));
+    }
+
+    /// Thinking on picks Responses by default, which Mantle serves only for
+    /// OpenAI's models: another model it does not describe stays on Chat Completions.
+    #[tokio::test]
+    async fn thinking_keeps_non_openai_mantle_models_on_chat_completions() {
+        let (base, seen) = recording_mantle().await;
+        for model in ["qwen.qwen3-next-80b-a3b-instruct", "openai.gpt-oss-120b"] {
+            // The agent puts the level in the provider's own kwargs.
+            let mut p = mantle_at(&base, model, None);
+            p.kw.insert("thinking_level".into(), json!("high"));
+            let _ = p.chat(&[ChatMessage::user("hi")], None, &Kwargs::new()).await;
+        }
+        let heads = seen.lock().unwrap().clone();
+        assert!(heads[0].starts_with("post /v1/chat/completions "), "{}", heads[0]);
+        assert!(heads[1].starts_with("post /v1/responses "), "{}", heads[1]);
     }
 }

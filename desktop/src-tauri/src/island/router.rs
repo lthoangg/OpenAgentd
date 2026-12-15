@@ -5,6 +5,7 @@
 
 use anyhow::Result;
 use tauri::{AppHandle, Manager};
+use std::collections::HashMap;
 
 use super::{id_key, shared};
 use crate::servers::ServerId;
@@ -19,23 +20,53 @@ pub(crate) enum OpenIn {
 }
 
 /// Bring forward the app window that already shows `session_id`, if one
-/// does (every app window reports its session: [`island_viewing`]). One
-/// session lives in one window, so this comes before any other choice.
+/// does ([`shown_sessions`]). One session lives in one window, so this comes
+/// before any other choice.
 pub(crate) fn focus_window_showing(app: &AppHandle, session_id: &str) -> bool {
     let key = id_key(session_id);
     let windows = crate::servers::app_window_labels(app);
     let focused = crate::servers::focused_app_window(app);
+    // Read before the lock: each read waits on the main thread.
+    let paths: Vec<(String, Option<String>)> = windows
+        .iter()
+        .map(|label| {
+            let path = app.get_webview_window(label).and_then(|w| w.url().ok()).map(|url| url.path().to_string());
+            (label.clone(), path)
+        })
+        .collect();
     let label = {
         let s = shared().lock().unwrap();
-        crate::servers::window_showing_session(&key, &s.viewing, focused.as_deref(), &windows)
+        let shown = shown_sessions(&s.viewing, &paths);
+        crate::servers::window_showing_session(&key, &shown, focused.as_deref(), &windows)
     };
     match label.and_then(|label| app.get_webview_window(&label)) {
         Some(window) => {
+            log::info!("open: session={key} is in window={}", window.label());
             crate::window::show_window(&window);
             true
         }
         None => false,
     }
+}
+
+/// The session ([`id_key`]) each app window shows: the one in the address it
+/// is on (`/<id>`), else the one its page last reported (`viewing`, from
+/// [`island_viewing`]: the Dashboard keeps a chat under `/dashboard`). The
+/// address is what is on screen; a report can trail it or be lost.
+///
+/// [`island_viewing`]: super::commands::island_viewing
+pub(crate) fn shown_sessions(viewing: &HashMap<String, String>, paths: &[(String, Option<String>)]) -> HashMap<String, String> {
+    paths
+        .iter()
+        .filter_map(|(label, path)| {
+            let key = path
+                .as_deref()
+                .and_then(session_id_from_path)
+                .map(|id| id_key(&id))
+                .or_else(|| viewing.get(label).cloned())?;
+            Some((label.clone(), key))
+        })
+        .collect()
 }
 
 /// Open `session_id` of `server`. The one router behind every way to open a
@@ -73,6 +104,7 @@ pub(crate) async fn open_session(app: &AppHandle, server: ServerId, session_id: 
     );
     match target.and_then(|label| app.get_webview_window(&label)) {
         Some(target) => {
+            log::info!("open: session={} sent to window={}", id_key(session_id), target.label());
             crate::window::show_window(&target);
             // Repeated while the window may still be loading (a reload after
             // a server switch, a window just opened): one emit could land

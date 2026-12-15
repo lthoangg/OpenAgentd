@@ -794,13 +794,21 @@ describe('Sidebar page mode: first load', () => {
     const { view, queryClient } = await renderPage()
 
     // The tree is in, Needs you is not: the page shows neither, nor the list.
-    expect(screen.getByRole('status', { name: 'Loading workspaces' }).hasAttribute('data-hold')).toBe(true)
+    const placeholder = screen.getByRole('status', { name: 'Loading workspaces' })
+    expect(placeholder.hasAttribute('data-hold')).toBe(true)
     expect(screen.queryByRole('region', { name: 'Needs you' })).toBeNull()
     expect(screen.queryByRole('region', { name: 'Pinned' })).toBeNull()
     // The header keeps its place, unseen, so the list does not move when it shows.
-    expect((view.container.querySelector('[data-list-header]') as HTMLElement).className).toContain('invisible')
-    expect((view.container.querySelector('[data-sidebar-workspace-group]') as HTMLElement).className).toContain('hidden')
-    expect(view.container.querySelector('[data-sidebar-tree]')?.hasAttribute('data-settling')).toBe(true)
+    const listHeader = view.container.querySelector('[data-list-header]') as HTMLElement
+    expect(listHeader.className).toContain('invisible')
+    // The placeholder sits under the page's header, above where the sections
+    // come, and the tree is not laid out: when the sections arrive nothing on
+    // screen moves down (a shown tree's box would, by their height).
+    const tree = view.container.querySelector('[data-sidebar-tree]') as HTMLElement
+    expect(tree.contains(placeholder)).toBe(false)
+    expect(placeholder.compareDocumentPosition(listHeader) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(tree.className).toContain('hidden')
+    expect(tree.hasAttribute('data-settling')).toBe(true)
 
     activeSessionsPending = false
     const { Sidebar } = await import('@/components/Sidebar')
@@ -815,8 +823,9 @@ describe('Sidebar page mode: first load', () => {
     expect(screen.getByRole('region', { name: 'Pinned' })).toBeTruthy()
     expect((view.container.querySelector('[data-list-header]') as HTMLElement).className).not.toContain('invisible')
     expect(screen.getByRole('heading', { name: 'Workspaces' })).toBeTruthy()
-    expect((view.container.querySelector('[data-sidebar-workspace-group]') as HTMLElement).className).not.toContain('hidden')
-    expect(view.container.querySelector('[data-sidebar-tree]')?.hasAttribute('data-settling')).toBe(false)
+    expect(tree.className).not.toContain('hidden')
+    expect(tree.hasAttribute('data-settling')).toBe(false)
+    expect(placeholder.hasAttribute('data-hold')).toBe(false)
   })
 
   it('never holds the drawer', async () => {

@@ -90,7 +90,7 @@ import { SessionActionsMenu } from './Sidebar/SessionActionsMenu'
 import { WorkspaceActionsContextMenu, WorkspaceActionsSheet } from './Sidebar/WorkspaceActionsMenu'
 import { CheckoutMenu, useCheckoutFilter } from './Sidebar/CheckoutMenu'
 import { useWorkspaceTree } from './Sidebar/useWorkspaceTree'
-import { WorkspaceTree } from './Sidebar/WorkspaceTree'
+import { TreeSkeleton, WorkspaceTree } from './Sidebar/WorkspaceTree'
 import { SidebarStageHeader } from './Sidebar/SidebarStageHeader'
 import { DashboardRow } from './Sidebar/DashboardRow'
 import { SidebarFoot } from './Sidebar/SidebarFoot'
@@ -492,8 +492,7 @@ export function Sidebar({
   }
   // ``aria-keyshortcuts`` for ⌘N, on the New session button and its menu entry.
   const newSessionKeys = isPrimaryModifierOS(os) ? 'Meta+N' : 'Control+N'
-  // Status grouping lists the waiting sessions itself. The sidebar puts this
-  // section after Pinned; the Sessions page puts it first, above everything.
+  // Status grouping lists the waiting sessions itself. It leads the list.
   const needsYouSection = groupBy !== 'status' && !settling && (
     <NeedsYouSection
       currentSessionId={currentSessionId}
@@ -653,6 +652,7 @@ export function Sidebar({
           header that sticks) scroll together. */}
       <SidebarScroller page={isPage} onRefresh={refreshSessionList} onReveal={isPage ? () => setPageSearchShown(true) : undefined} onScroll={onListScroll}>
       {isPage && <SessionsPageHeader titleRef={titleRef} searchShown={pageSearchShown} onSearch={openSessionSearch} onOpenServers={onOpenServers} />}
+      {isPage && groupBy === 'project' && <TreeSkeleton hold={settling} />}
       {needsYouSection}
       {isPage && groupBy !== 'status' && !settling && (
         <RunningSection

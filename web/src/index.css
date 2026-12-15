@@ -488,18 +488,17 @@ html[data-shell="desktop"][data-window-inactive] [aria-current]:not([aria-curren
 }
 
 /* The phone's Sessions page shows its list once. While any workspace's
- * chats still load, its sections and groups wait behind the tree's
- * placeholder, its header keeps its place unseen, and the list's end stays
- * unseen: nothing arrives above or below what is already there. The
- * placeholder shows only while held. */
+ * chats still load, its sections and the tree wait, not laid out, behind the
+ * placeholder under the page's header; the list's header keeps its place
+ * unseen, and the list's end stays unseen: nothing on screen moves when they
+ * arrive. The placeholder shows only while held. */
 [data-sidebar-tree-loading]:not([data-hold]) {
   display: none;
 }
-[data-sidebar-tree]:has([data-workspace-loading]) [data-sidebar-tree-loading] {
+[data-sidebar-scroller]:has([data-workspace-loading]) [data-sidebar-tree-loading] {
   display: block;
 }
-[data-sidebar-tree]:has([data-workspace-loading]) > [data-sidebar-workspace-group],
-[data-sidebar-tree]:has([data-workspace-loading]) > [data-sidebar-missing-folders],
+[data-sidebar-scroller]:has([data-workspace-loading]) [data-sidebar-tree],
 [data-sidebar-scroller]:has([data-workspace-loading]) [data-list-section] {
   display: none;
 }

@@ -218,7 +218,7 @@ export function WorkspaceTree({
 
         if (page) {
           return (
-            <div key={path} className={cn('relative mt-1', settling && 'hidden')} data-sidebar-workspace-group="" data-hide-when-empty={inMissing ? undefined : ''}>
+            <div key={path} className="relative mt-1" data-sidebar-workspace-group="" data-hide-when-empty={inMissing ? undefined : ''}>
               {/* The group's heading: the name is the way to its actions
                   (New session here, worktrees, Hide), a tap or a hold, as rows
                   on a phone have no ⋯. Lined up with the other headings. */}
@@ -450,7 +450,10 @@ export function WorkspaceTree({
   }
 
   return (
-    <div data-sidebar-tree="" data-settling={settling ? '' : undefined} className="flex flex-1 flex-col pb-2">
+    // On the page, while it settles, the tree is not laid out at all: its
+    // placeholder sits above the sections (Sidebar), so their arrival moves
+    // nothing already on screen.
+    <div data-sidebar-tree="" data-settling={settling ? '' : undefined} className={cn('flex flex-1 flex-col pb-2', settling && 'hidden')}>
       {workspaceTreeFailed && workspaceTree.length === 0 && (
         <LoadError
           message="Couldn't load workspaces."
@@ -491,7 +494,7 @@ export function WorkspaceTree({
       {!noChatsOnPhone && presentWorkspaces.map((path) => renderWorkspace(path))}
 
       {!noChatsOnPhone && missingWorkspaces.length > 0 && (
-        <div data-sidebar-missing-folders="" className={cn(page ? 'mt-3' : 'mt-1', page && settling && 'hidden')}>
+        <div data-sidebar-missing-folders="" className={page ? 'mt-3' : 'mt-1'}>
           {!page && <div aria-hidden="true" className="mx-3 mb-1 border-t border-(--color-border-subtle)" />}
           <div className={page ? 'mx-1.5 overflow-hidden rounded-surface bg-(--bg-card) p-0.5' : 'mx-1.5'}>
             <button
@@ -532,29 +535,37 @@ export function WorkspaceTree({
         />
       ))}
 
-      {(workspaceTreePending || page) && (
-        // First load: what the tree will be (a workspace's row, its sessions
-        // under the guide), not "No workspaces yet" or loose bars. On the
-        // page it stays, by index.css, until every group's chats are in too.
-        <div role="status" aria-label="Loading workspaces" className="oa-fade-in-late" data-sidebar-tree-loading="" data-hold={workspaceTreePending || settling ? '' : undefined}>
-          {SKELETON_WORKSPACES.map(({ name, sessions }) => (
-            <div key={name} aria-hidden="true">
-              <div className="mx-1.5 flex h-(--spacing-list-row) items-center gap-1.5 pl-1.5">
-                <Skeleton className="size-3 shrink-0" />
-                <Skeleton className={`h-3 ${name}`} />
+      {workspaceTreePending && !page && <TreeSkeleton hold />}
+    </div>
+  )
+}
+
+/**
+ * The first load's placeholder: what the tree will be (a workspace's row, its
+ * sessions under the guide), not "No workspaces yet" or loose bars. The
+ * sidebar shows it inside the tree while the tree loads. The phone's Sessions
+ * page shows it under its header, held while the page settles and, by
+ * index.css, until every group's chats are in too.
+ */
+export function TreeSkeleton({ hold }: { hold: boolean }) {
+  return (
+    <div role="status" aria-label="Loading workspaces" className="oa-fade-in-late" data-sidebar-tree-loading="" data-hold={hold ? '' : undefined}>
+      {SKELETON_WORKSPACES.map(({ name, sessions }) => (
+        <div key={name} aria-hidden="true">
+          <div className="mx-1.5 flex h-(--spacing-list-row) items-center gap-1.5 pl-1.5">
+            <Skeleton className="size-3 shrink-0" />
+            <Skeleton className={`h-3 ${name}`} />
+          </div>
+          <div className="mr-1.5 border-l border-(--color-border-subtle) pb-1 pl-1" style={{ marginLeft: TREE_INDENT_PX }}>
+            {sessions.map((width) => (
+              <div key={width} className="flex h-(--spacing-list-row) items-center gap-1.5 px-1.5">
+                <span className="flex size-3 shrink-0 items-center justify-center"><Skeleton className="size-1.5 rounded-full" /></span>
+                <Skeleton className={`h-2.5 ${width}`} />
               </div>
-              <div className="mr-1.5 border-l border-(--color-border-subtle) pb-1 pl-1" style={{ marginLeft: TREE_INDENT_PX }}>
-                {sessions.map((width) => (
-                  <div key={width} className="flex h-(--spacing-list-row) items-center gap-1.5 px-1.5">
-                    <span className="flex size-3 shrink-0 items-center justify-center"><Skeleton className="size-1.5 rounded-full" /></span>
-                    <Skeleton className={`h-2.5 ${width}`} />
-                  </div>
-                ))}
-              </div>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
-      )}
+      ))}
     </div>
   )
 }

@@ -235,13 +235,19 @@ fn normalize_models_dev(data: &Value) -> Registry {
                         _ => {}
                     }
                 }
+                // A budget with no effort values becomes the budget ladder.
+                // A model that also toggles keeps Off alone unless it is
+                // Claude: only the Messages adapter turns a level into a
+                // token budget, and others send an effort word such a model
+                // refuses (Gemini 2.5 rejects `thinkingLevel`).
+                if levels.is_empty() && budget && (!toggle || mid.to_lowercase().contains("claude")) {
+                    levels = ["none", "low", "medium", "high"].map(String::from).to_vec();
+                }
                 if toggle && !levels.iter().any(|l| l == "none") {
                     levels.insert(0, "none".into());
                 }
                 if !levels.is_empty() {
                     entry.insert("thinking".into(), json!({"levels": levels}));
-                } else if budget {
-                    entry.insert("thinking".into(), json!({"levels": ["none", "low", "medium", "high"]}));
                 }
             }
             // transport
@@ -687,6 +693,24 @@ mod tests {
         assert_eq!(g["thinking"]["levels"], json!(["none", "low", "medium", "high"]));
         // codex inherits openai metadata via metadata_source_provider
         assert!(reg.contains_key("codex:gpt-z"));
+    }
+
+    /// A Claude model that switches thinking on and off and takes a budget
+    /// (Haiku 4.5) lists every budget level, not only Off: a saved High must
+    /// not be fitted down to no thinking. Gemini 2.5 takes the same options
+    /// but rejects the level the Gemini adapter sends, so it keeps Off alone.
+    #[test]
+    fn a_toggle_with_a_budget_lists_the_budget_levels() {
+        let opts = json!([{"type": "toggle"}, {"type": "budget_tokens", "min": 1024}]);
+        let md = json!({
+            "anthropic": {"models": {"claude-haiku-4-5": {"reasoning_options": opts}}},
+            "amazon-bedrock": {"models": {"global.anthropic.claude-haiku-4-5-20251001-v1:0": {"reasoning_options": opts}}},
+            "google": {"models": {"gemini-2.5-flash": {"reasoning_options": opts}}}
+        });
+        let reg = build_registry(Some(&md), &Registry::new());
+        assert_eq!(reg["anthropic:claude-haiku-4-5"]["thinking"]["levels"], json!(["none", "low", "medium", "high"]));
+        assert_eq!(reg["bedrock:global.anthropic.claude-haiku-4-5-20251001-v1:0"]["thinking"]["levels"], json!(["none", "low", "medium", "high"]));
+        assert_eq!(reg["googlegenai:gemini-2.5-flash"]["thinking"]["levels"], json!(["none"]));
     }
 
     #[test]

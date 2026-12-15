@@ -1,6 +1,6 @@
 //! Running tool calls: the order a step's calls run in, and for one call
-//! its hooks, unattended refusals, plugin wrappers, credential masking,
-//! OTEL spans, and the nested calls of `script`.
+//! its hooks, unattended refusals, plugin wrappers, OTEL spans, and the
+//! nested calls of `script`.
 
 use super::{opens_confirm, round3, Agent, ToolRunResult, Unattended, ASK_HUMAN, SCRIPT};
 use crate::hooks::{HookRef, RunContext, SharedMeta, ToolCallScope};

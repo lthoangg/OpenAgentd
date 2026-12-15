@@ -36,7 +36,7 @@ pub struct CredentialsFile {
     pub secrets: IndexMap<String, String>,
     /// Keys the user gave the agent's removed `secret` tool (v3.59.0 to
     /// v3.67.0), kept as written so a rewrite or a downgrade loses none.
-    /// Nothing reads them; their values are still masked in tool output.
+    /// Nothing reads them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub agent_secrets: Option<Value>,
 }

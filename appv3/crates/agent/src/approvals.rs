@@ -58,7 +58,7 @@ pub struct Card {
     pub tool: String,
     /// The command, `server / tool`, the patch's file operations, …
     pub subject: String,
-    /// The call's arguments, credentials masked.
+    /// The call's arguments, as the model sent them.
     pub arguments: Value,
     pub reasons: Vec<Reason>,
     /// The rule **Always allow** adds; `None` hides the button.

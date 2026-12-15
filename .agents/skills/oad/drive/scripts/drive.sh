@@ -24,7 +24,8 @@ EVIDENCE_ROOT=${EVIDENCE_ROOT:-$ROOT/.openagentd/drive}
 # DRIVE_PROFILE=release runs an optimized backend (scripts/perf measures against one).
 DRIVE_PROFILE=${DRIVE_PROFILE:-debug}
 case "$DRIVE_PROFILE" in debug|release) ;; *) echo "[drive] DRIVE_PROFILE must be debug or release" >&2; exit 1 ;; esac
-AGENTD="$ROOT/appv3/target/$DRIVE_PROFILE/agentd"
+# cargo builds into CARGO_TARGET_DIR when it is set, so the binary is there too.
+AGENTD="${CARGO_TARGET_DIR:-$ROOT/appv3/target}/$DRIVE_PROFILE/agentd"
 API="http://127.0.0.1:$API_PORT/api"
 WEB="http://localhost:$WEB_PORT"
 
@@ -127,8 +128,9 @@ cmd_up() {
   echo $! >"$DRIVE_DIR/api.pid"
   wait_for "backend" "$API/health/ready" api
 
-  # Point the agent's default model at the stub (settings.yaml → agent:).
-  curl -sf -X PUT "$API/agent/settings" -H 'Content-Type: application/json' -d '{"model": "local:stub"}' >/dev/null \
+  # Give the default agent the stub, as a first model choice does: it writes
+  # config/agents/openagentd.md.
+  curl -sf -X POST "$API/settings/default-model" -H 'Content-Type: application/json' -d '{"provider_model": "local:stub"}' >/dev/null \
     || fail "the backend did not take the stub as the default model"
 
   # Have the backend read each provider's model list from the stub, as the

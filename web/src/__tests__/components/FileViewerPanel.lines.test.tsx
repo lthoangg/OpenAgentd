@@ -7,10 +7,23 @@
  * draws before it knows its scroll container: the first 60 lines.
  */
 import { afterEach, describe, expect, it, mock } from 'bun:test'
-import { Profiler } from 'react'
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 
+import * as realUtils from '@/lib/utils'
+
 mock.module('lucide-react', () => new Proxy({}, { get: () => () => null }))
+
+// Each rendered file line builds its class name once, so the calls that name
+// a line are the number of lines that rendered.
+let lineRenders = 0
+const utils = { ...realUtils }
+mock.module('@/lib/utils', () => ({
+  ...utils,
+  cn: (...args: Parameters<typeof utils.cn>) => {
+    if (typeof args[0] === 'string' && args[0].startsWith('relative flex w-full items-start')) lineRenders += 1
+    return utils.cn(...args)
+  },
+}))
 
 import { FilePreviewContent } from '@/components/FileViewerPanel'
 import type { WorkspaceFileInfo } from '@/api/types'
@@ -21,15 +34,11 @@ afterEach(() => {
   globalThis.fetch = originalFetch
 })
 
-async function renderFile(lines: number, onRender?: (actual: number, base: number) => void) {
+async function renderFile(lines: number) {
   const text = Array.from({ length: lines }, (_, i) => `const value${i} = ${i}`).join('\n')
   globalThis.fetch = mock(async () => new Response(text)) as unknown as typeof fetch
   const file: WorkspaceFileInfo = { path: 'src/big.ts', name: 'big.ts', size: text.length, mtime: 1, mime: 'text/plain' }
-  const view = render(
-    <Profiler id="viewer" onRender={(_id, _phase, actual, base) => onRender?.(actual, base)}>
-      <FilePreviewContent workspace="/w" file={file} />
-    </Profiler>,
-  )
+  const view = render(<FilePreviewContent workspace="/w" file={file} />)
   await waitFor(() => expect(view.container.querySelector('[data-line="1"]')).not.toBeNull())
   return view
 }
@@ -58,19 +67,16 @@ describe('FilePreviewContent — long files', () => {
     expect(gutter.style.width).toBe('5ch')
   })
 
-  it('renders only a small part of a long file while a selection is dragged', async () => {
-    const commits: Array<[number, number]> = []
-    const { container } = await renderFile(2000, (actual, base) => commits.push([actual, base]))
+  it('renders only the lines a dragged selection changes', async () => {
+    const { container } = await renderFile(2000)
     fireEvent.mouseDown(gutter(container, 10))
-    commits.length = 0
+    lineRenders = 0
     for (let line = 11; line <= 20; line++) act(() => { fireEvent.mouseOver(gutter(container, line)) })
     expect(container.querySelectorAll('[data-line].bg-\\(--bg-key\\)').length).toBe(11)
-    // Median over the steps: one GC pause under a loaded parallel run can
-    // inflate a single small commit. About 0.3 alone and up to ~0.55 under
-    // a loaded parallel run (the view itself re-renders around its 60 drawn
-    // lines); about 0.9 when every drawn line re-renders.
-    const ratios = commits.map(([actual, base]) => actual / base).sort((a, b) => a - b)
-    expect(ratios[Math.floor(ratios.length / 2)]).toBeLessThan(0.7)
+    // Each step changes the line it reaches and the one that held the
+    // add-comment button: a couple of lines, not the 60 drawn (600 over the drag).
+    expect(lineRenders).toBeGreaterThan(0)
+    expect(lineRenders).toBeLessThanOrEqual(3 * 10)
   })
 
   it('shows a large file as plain lines first, then highlighted', async () => {

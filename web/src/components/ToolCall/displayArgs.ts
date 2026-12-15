@@ -12,6 +12,15 @@ export function str(parsed: Record<string, unknown>, key: string): string | null
   return typeof v === 'string' && v.trim() ? v.trim() : null
 }
 
+/**
+ * Which half a `web` call runs, under the name its rows had before the merge:
+ * a fetch when it has a `url`, a search otherwise. Read from the raw text, so
+ * a call still streaming already knows.
+ */
+export function webHalf(args: string | undefined): 'web_search' | 'web_fetch' {
+  return /"(?:url|uri|link)"\s*:\s*"[^"\s]/.test(args ?? '') ? 'web_fetch' : 'web_search'
+}
+
 /** Truncate a string to maxLen chars, appending ellipsis if cut. */
 export function trunc(s: string, maxLen = 60): string {
   return s.length > maxLen ? s.slice(0, maxLen) + '…' : s

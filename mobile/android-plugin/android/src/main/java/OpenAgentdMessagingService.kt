@@ -45,10 +45,6 @@ class OpenAgentdMessagingService : FirebaseMessagingService() {
         // reports seen what it showed itself, so its computer drops that
         // push (`ForegroundPush.swift`).
         AccountNotifications.letter(this, opened, data["i"])
-        // The widgets' row for that session follows (Needs you, or no longer
-        // running) without waiting for the app; only its state changes.
-        val session = opened?.session
-        if (session != null && WidgetStore.mark(this, session, opened.kind)) Widgets.refreshAll(this)
     }
 }
 
@@ -90,8 +86,22 @@ internal object AccountNotifications {
         val tap = opened.session?.let {
             JSONObject().put("kind", "session").put("session", it).put("sender", opened.sender)
         }
+        // A question's answers, or Review plan, as buttons. Each opens the
+        // app with the session; an answer also names its question and option,
+        // and the app sends it over its own signed-in connection
+        // (`web/src/lib/notification-answer.ts`). The lock screen shows the
+        // public placeholder, buttons and all, unless the person allows
+        // sensitive content there.
+        val ask = opened.ask
+        val actions = when {
+            tap == null || ask == null -> emptyList()
+            ask.plan -> listOf("Review plan" to tap)
+            else -> ask.options.map { option ->
+                option to JSONObject(tap.toString()).put("question", ask.question).put("answer", option)
+            } + listOf("Open" to tap)
+        }
         // One notification per session: a newer letter replaces the older.
-        post(context, channel, (opened.session ?: letterId ?: opened.title).hashCode(), opened.title, opened.body, tap)
+        post(context, channel, (opened.session ?: letterId ?: opened.title).hashCode(), opened.title, opened.body, tap, actions)
     }
 
     /** The key a tap must carry; made once per install, never leaves the app. */
@@ -105,21 +115,37 @@ internal object AccountNotifications {
         return key
     }
 
-    private fun post(context: Context, channel: Channel, id: Int, title: String, body: String, tap: JSONObject?) {
+    private fun post(
+        context: Context,
+        channel: Channel,
+        id: Int,
+        title: String,
+        body: String,
+        tap: JSONObject?,
+        actions: List<Pair<String, JSONObject>> = emptyList(),
+    ) {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             manager.createNotificationChannel(NotificationChannel(channel.id, channel.name, channel.importance))
         }
-        val launch = context.packageManager.getLaunchIntentForPackage(context.packageName)?.apply {
-            addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
-            if (tap != null) {
-                putExtra(TAP_EXTRA, tap.toString())
-                putExtra(TAP_KEY_EXTRA, tapKey(context))
+        fun launch(tap: JSONObject?): Intent? =
+            context.packageManager.getLaunchIntentForPackage(context.packageName)?.apply {
+                addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                if (tap != null) {
+                    putExtra(TAP_EXTRA, tap.toString())
+                    putExtra(TAP_KEY_EXTRA, tapKey(context))
+                }
             }
-        }
         val flags = PendingIntent.FLAG_UPDATE_CURRENT or
             (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0)
-        val content = launch?.let { PendingIntent.getActivity(context, id, it, flags) }
+        val content = launch(tap)?.let { PendingIntent.getActivity(context, id, it, flags) }
+        // Each button its own request code, so their taps stay apart.
+        val buttons = actions.mapIndexedNotNull { index, (label, actionTap) ->
+            launch(actionTap)?.let { intent ->
+                val pending = PendingIntent.getActivity(context, id * 31 + index + 1, intent, flags)
+                Notification.Action.Builder(null as android.graphics.drawable.Icon?, label, pending).build()
+            }
+        }
         // A one-colour glyph (the tray template): Android draws only its alpha.
         val icon = R.drawable.openagentd_notification
         fun builder(): Notification.Builder =
@@ -139,6 +165,7 @@ internal object AccountNotifications {
             .setVisibility(Notification.VISIBILITY_PRIVATE)
             .setPublicVersion(placeholder)
             .apply { if (content != null) setContentIntent(content) }
+            .apply { buttons.forEach { addAction(it) } }
             .build()
         try {
             manager.notify(id, notification)

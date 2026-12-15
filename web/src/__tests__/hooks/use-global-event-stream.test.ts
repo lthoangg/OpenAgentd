@@ -291,6 +291,27 @@ describe('health follows the global connection', () => {
     onlineManager.setOnline(true)
   })
 
+  // The network coming back is the one moment a failed check (the strip) can
+  // be cleared at once; a stream that never dropped has nothing else to do it.
+  it('rechecks a failed health check the moment the device comes back online', async () => {
+    const health = await mount(false)
+    ;(globalCallbacks as Callbacks).onOpen?.()
+    // The open itself rechecks a failed check; that one is not under test.
+    await waitFor(() => expect(health.requests()).toBe(1))
+    window.dispatchEvent(new Event('online'))
+    await waitFor(() => expect(health.requests()).toBe(2))
+    health.unsubscribe()
+  })
+
+  it('leaves a healthy check alone when the device comes back online', async () => {
+    const health = await mount(true)
+    ;(globalCallbacks as Callbacks).onOpen?.()
+    window.dispatchEvent(new Event('online'))
+    await new Promise((r) => setTimeout(r, 20))
+    expect(health.requests()).toBe(0)
+    health.unsubscribe()
+  })
+
   // An app back from the background may hold a stream that died while asleep.
   it('rechecks health when the app comes back to the foreground', async () => {
     const health = await mount(true)
@@ -854,6 +875,18 @@ describe('handleGlobalEvent', () => {
     expect(await handleGlobalEvent(new QueryClient(), 'session_activity', { last_message_at: '2026-10-31T09:00:00Z' }, 1, () => 1)).toBe(false)
   })
 
+  // A tool call started or ended: only the Dashboard's now line changes, in place.
+  it('sets what a session does now on the active list, without a refetch', async () => {
+    const client = new QueryClient()
+    const row = { id: 'busy', title: 'Busy', agent_name: null, created_at: null, updated_at: null, workspace: '/w', activity: 'working' } as SessionResponse
+    client.setQueryData(queryKeys.session.sessions.active(), { pages: [{ data: [row], has_more: false, next_cursor: null }], pageParams: [null] })
+    const now = { kind: 'tool', label: 'shell · bun test' }
+    expect(await handleGlobalEvent(client, 'session_activity', { session_id: 'busy', now }, 1, () => 1)).toBe(true)
+    const data = client.getQueryData<{ pages: { data: SessionResponse[] }[] }>(queryKeys.session.sessions.active())
+    expect(data?.pages[0]?.data[0]?.now).toEqual(now)
+    expect(client.getQueryState(queryKeys.session.sessions.active())?.isInvalidated).toBe(false)
+  })
+
   // Read on a phone, another computer or another browser: the server says so.
   it('clears the Done or Failed mark of a session read on another device', async () => {
     useUnreadStore.setState({ ids: ['0192f5a0-b1c2-7d3e-8f40-a1b2c3d4e5f6', 'kept'], failed: ['0192f5a0-b1c2-7d3e-8f40-a1b2c3d4e5f6'] })
@@ -1030,6 +1063,50 @@ describe('handleGlobalEvent', () => {
     expect(client.getQueryState(queryKeys.session.team('lead-parent'))?.isInvalidated).toBe(true)
   })
 
+  // Top-level lists never hold an agent: its row in the lead's fold is
+  // patched in place, and only the lists holding the lead (whose chip sums
+  // up its agents) are read again, not every list.
+  it("patches an agent's row in its lead's fold and refreshes only the lists holding the lead", async () => {
+    const client = new QueryClient()
+    useAgentStore.setState({ sessionId: 'other', loadSession: mock(async () => {}) })
+    const row = (id: string, extra: Partial<SessionResponse> = {}) => ({ id, title: id, agent_name: 'code', workspace: '/repo', created_at: null, updated_at: null, ...extra })
+    const page = (rows: unknown[]) => ({ pages: [{ data: rows, has_more: false, next_cursor: null }], pageParams: [null] })
+    const leadList = queryKeys.session.sessions.workspace('/repo', 'activity')
+    const otherList = queryKeys.session.sessions.workspace('/elsewhere', 'activity')
+    const fold = queryKeys.session.sessions.agents('lead-a')
+    client.setQueryData(leadList, page([row('lead-a', { agents: { count: 1, running: false } })]))
+    client.setQueryData(otherList, page([row('unrelated', { workspace: '/elsewhere' })]))
+    client.setQueryData(fold, page([row('agent-a', { parent_session_id: 'lead-a', running: false })]))
+
+    await handleGlobalEvent(client, 'session_turn_started', { session_id: 'agent-a', parent_session_id: 'lead-a' }, 1, () => 1)
+
+    const agent = client.getQueryData<{ pages: { data: SessionResponse[] }[] }>(fold)?.pages[0].data[0]
+    expect(agent?.running).toBe(true)
+    expect(client.getQueryState(leadList)?.isInvalidated).toBe(true)
+    expect(client.getQueryState(otherList)?.isInvalidated).toBe(false)
+  })
+
+  // The server sums a lead's chip from its own agents only, so an agent of
+  // an agent changes its parent's row, which sits in the top lead's fold.
+  it("refreshes the top lead's fold, which holds the parent, when an agent of an agent starts", async () => {
+    const client = new QueryClient()
+    useAgentStore.setState({ sessionId: 'other', loadSession: mock(async () => {}) })
+    const row = (id: string, extra: Partial<SessionResponse> = {}) => ({ id, title: id, agent_name: 'code', workspace: '/repo', created_at: null, updated_at: null, ...extra })
+    const page = (rows: unknown[]) => ({ pages: [{ data: rows, has_more: false, next_cursor: null }], pageParams: [null] })
+    const topList = queryKeys.session.sessions.workspace('/repo', 'activity')
+    const topFold = queryKeys.session.sessions.agents('lead-a')
+    const middleFold = queryKeys.session.sessions.agents('agent-a')
+    client.setQueryData(topList, page([row('lead-a', { agents: { count: 1, running: false } })]))
+    client.setQueryData(topFold, page([row('agent-a', { parent_session_id: 'lead-a', agents: { count: 1, running: false } })]))
+    client.setQueryData(middleFold, page([row('agent-b', { parent_session_id: 'agent-a', running: false })]))
+
+    await handleGlobalEvent(client, 'session_turn_started', { session_id: 'agent-b', parent_session_id: 'agent-a' }, 1, () => 1)
+
+    expect(client.getQueryData<{ pages: { data: SessionResponse[] }[] }>(middleFold)?.pages[0].data[0].running).toBe(true)
+    expect(client.getQueryState(topFold)?.isInvalidated).toBe(true)
+    expect(client.getQueryState(topList)?.isInvalidated).toBe(false)
+  })
+
   it('invalidates coding and session file queries on workspace_files_changed', async () => {
     const client = new QueryClient()
     const keys = [
@@ -1066,6 +1143,7 @@ describe('handleGlobalEvent', () => {
       mcp: queryKeys.mcp.list(),
       registry: queryKeys.agentRegistry('/ws'),
       agentSettings: queryKeys.agentSettings(),
+      agentFiles: queryKeys.agentProfiles.list('/ws'),
       plugins: queryKeys.plugins(),
       providers: queryKeys.settings.providers(),
       commands: queryKeys.commands.list('/ws'),
@@ -1075,10 +1153,10 @@ describe('handleGlobalEvent', () => {
 
     expect(await handleGlobalEvent(client, 'config_changed', { resources: ['skills', 'mcp'] }, 1, () => 1)).toBe(true)
     expect([invalidated(keys.skills), invalidated(keys.mcp)]).toEqual([true, true])
-    expect([keys.registry, keys.agentSettings, keys.plugins, keys.providers, keys.commands].map(invalidated)).toEqual([false, false, false, false, false])
+    expect([keys.registry, keys.agentSettings, keys.agentFiles, keys.plugins, keys.providers, keys.commands].map(invalidated)).toEqual([false, false, false, false, false, false])
 
     await handleGlobalEvent(client, 'config_changed', { resources: ['agents', 'plugins'] }, 1, () => 1)
-    expect([keys.registry, keys.agentSettings, keys.plugins, keys.providers].map(invalidated)).toEqual([true, true, true, true])
+    expect([keys.registry, keys.agentSettings, keys.agentFiles, keys.plugins, keys.providers].map(invalidated)).toEqual([true, true, true, true, true])
     expect(invalidated(keys.commands)).toBe(false)
 
     expect(await handleGlobalEvent(client, 'config_changed', { resources: ['unknown'] }, 1, () => 1)).toBe(false)

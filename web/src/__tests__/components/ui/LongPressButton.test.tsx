@@ -91,6 +91,51 @@ describe('LongPressButton', () => {
     expect(button.dataset.pressing).toBeUndefined()
   })
 
+  it('swallows the release click after a hold even when the sheet it opened took the pointer', async () => {
+    // The opened sheet's scrim rises under the finger: the row gets a
+    // pointerleave, then the release's click lands on the scrim, which closes.
+    const onScrimClick = mock(() => {})
+    render(
+      <>
+        <LongPressButton enabled onLongPress={() => {}}>
+          Commit
+        </LongPressButton>
+        <div data-testid="scrim" onClick={onScrimClick} />
+      </>,
+    )
+    const button = screen.getByRole('button')
+    const scrim = screen.getByTestId('scrim')
+
+    fireEvent.pointerDown(button, pressOpts())
+    await waitFor(() => expect(hapticCalls).toEqual(['medium']), { timeout: 1500 })
+    fireEvent.pointerLeave(button, pressOpts())
+    fireEvent.pointerUp(scrim, pressOpts())
+    fireEvent.click(scrim)
+
+    expect(onScrimClick).not.toHaveBeenCalled()
+  })
+
+  it('lets the next tap through after a hold', async () => {
+    const onClick = mock(() => {})
+    render(
+      <LongPressButton enabled onLongPress={() => {}} onClick={onClick}>
+        Commit
+      </LongPressButton>,
+    )
+    const button = screen.getByRole('button')
+
+    fireEvent.pointerDown(button, pressOpts())
+    await waitFor(() => expect(hapticCalls).toEqual(['medium']), { timeout: 1500 })
+    fireEvent.pointerUp(button, pressOpts())
+    fireEvent.click(button)
+    expect(onClick).not.toHaveBeenCalled()
+
+    fireEvent.pointerDown(button, pressOpts())
+    fireEvent.pointerUp(button, pressOpts())
+    fireEvent.click(button)
+    expect(onClick).toHaveBeenCalledTimes(1)
+  })
+
   it('keeps the scale-press affordance classes on the button', () => {
     render(
       <LongPressButton enabled onLongPress={() => {}} className="custom">

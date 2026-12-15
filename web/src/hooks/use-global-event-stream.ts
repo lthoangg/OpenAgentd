@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import type { QueryClient } from '@tanstack/react-query'
+import type { InfiniteData, QueryClient } from '@tanstack/react-query'
 import { sharedGlobalEventStream } from '@/api/stream-hub'
 import { onApiBaseUrlChange } from '@/api/base-url'
 import { pageHasAttention, reportSessionSeen } from '@/api/client/session-seen'
@@ -10,7 +10,7 @@ import { haptic } from '@/lib/haptics'
 import { queryKeys } from '@/queries'
 import { bumpSessionActivity, patchSessionActivity, patchSessionGoalStatus, patchSessionRunning, patchSessionTitle } from '@/stores/cache-invalidation-bridge'
 import { SESSION_ACTIVITIES } from '@/api/types'
-import type { SessionActivity, SessionGoalResponse } from '@/api/types'
+import type { SessionActivity, SessionGoalResponse, SessionNow, SessionPageResponse } from '@/api/types'
 import { isSessionGoal } from '@/lib/goal'
 import { useAgentStore } from '@/stores/useAgentStore'
 import { isRunLive } from '@/stores/useAgentStore/run-state'
@@ -127,13 +127,36 @@ export function invalidateGlobalEventQueries(queryClient: QueryClient): void {
  * and `['settings']` covers providers and every settings page.
  */
 const CONFIG_RESOURCE_KEYS: Record<string, readonly (readonly unknown[])[]> = {
-  agents: [queryKeys.agents()],
+  agents: [queryKeys.agents(), queryKeys.agentProfiles.all()],
   skills: [queryKeys.skillFiles.all()],
   commands: [['commands']],
   snippets: [['snippets']],
   mcp: [queryKeys.mcp.all()],
   plugins: [queryKeys.plugins(), queryKeys.settings.providers()],
   settings: [['settings']],
+}
+
+type CachedPages = { pages?: { data: { id: string }[] }[] } | undefined
+
+/** Sets ``now`` on ``sessionId``'s row of the active list, in place (no refetch). */
+function patchActiveNow(queryClient: QueryClient, sessionId: string, now: SessionNow): void {
+  queryClient.setQueryData<InfiniteData<SessionPageResponse>>(queryKeys.session.sessions.active(), (data) => {
+    if (!data?.pages.some((page) => page.data.some((row) => row.id === sessionId))) return data
+    return { ...data, pages: data.pages.map((page) => ({ ...page, data: page.data.map((row) => (row.id === sessionId ? { ...row, now } : row)) })) }
+  })
+}
+
+/** Whether a cached session list holds the row ``sessionId``. */
+function holdsRow(data: CachedPages, sessionId: string): boolean {
+  return data?.pages?.some((page) => page.data.some((row) => row.id === sessionId)) === true
+}
+
+/** The lead whose cached fold (``parent=`` list) holds agent ``sessionId``, if one does. */
+function cachedLeadOf(queryClient: QueryClient, sessionId: string): string | null {
+  for (const [key, data] of queryClient.getQueriesData<CachedPages>({ queryKey: ['session', 'sessions', 'agents'] })) {
+    if (holdsRow(data, sessionId)) return String(key[3])
+  }
+  return null
 }
 
 /**
@@ -152,6 +175,7 @@ function markSessionRunning(
   running: boolean,
   needsInput: boolean = false,
   activity?: SessionActivity,
+  leadId?: string | null,
 ): void {
   // Whatever waits for this session (its lead, or a session in another
   // workspace that asked it for a reply) reads its list again. Only a
@@ -162,6 +186,17 @@ function markSessionRunning(
   // Bump even when no list holds the row: it may be cached only as the open
   // chat's detail, which bumping reads to lift the row into the lists.
   const bumped = bumpSessionActivity(queryClient, sessionId)
+  // An agent's row lives only in its lead's fold, patched above. The lead's
+  // row carries the agents' summary (its chip), which the server computes:
+  // read again only the lists that hold the lead, not every list.
+  if (leadId) {
+    queryClient.invalidateQueries({
+      queryKey: queryKeys.session.sessions.all(),
+      predicate: (query) => holdsRow(query.state.data as CachedPages, leadId),
+    })
+    queryClient.invalidateQueries({ queryKey: queryKeys.session.sessions.active() })
+    return
+  }
   if (!patched && !bumped) {
     queryClient.invalidateQueries({ queryKey: queryKeys.session.sessions.all() })
     return
@@ -230,11 +265,11 @@ async function handleEvent(
       return false
     }
     // An idle compaction says the session keeps its activity (`idle` or `waiting`).
-    markSessionRunning(queryClient, sessionId, true, false, activityOf(event))
+    const parentSessionId = typeof event.parent_session_id === 'string' ? event.parent_session_id : null
+    markSessionRunning(queryClient, sessionId, true, false, activityOf(event), parentSessionId)
     // A delegated session's turn starting (a follow-up from its sender, or
     // the user chatting in it) changes what the sender's team roster
     // reports; the row reads it from there while that sender is open.
-    const parentSessionId = typeof event.parent_session_id === 'string' ? event.parent_session_id : null
     if (parentSessionId) {
       queryClient.invalidateQueries({ queryKey: queryKeys.session.team(parentSessionId) })
     }
@@ -272,8 +307,8 @@ async function handleEvent(
     // `waiting`: the answer is in, but work the session started (a command
     // it waits for, a delegate) will run it again. It stays running.
     const activity = activityOf(event)
-    markSessionRunning(queryClient, sessionId, false, false, activity)
     const parentSessionId = typeof event.parent_session_id === 'string' ? event.parent_session_id : null
+    markSessionRunning(queryClient, sessionId, false, false, activity, parentSessionId)
     if (parentSessionId) {
       queryClient.invalidateQueries({ queryKey: queryKeys.session.team(parentSessionId) })
     }
@@ -310,11 +345,18 @@ async function handleEvent(
     // a tool call's approval card opened or closed.
     const sessionId = typeof event.session_id === 'string' ? event.session_id : null
     if (!sessionId) return false
+    // A tool call started or ended (``now`` alone): what the session does
+    // now changes on the Dashboard, and nothing else does.
+    if (event.now && typeof event.now === 'object' && !activityOf(event) && typeof event.last_message_at !== 'string') {
+      patchActiveNow(queryClient, sessionId, event.now as SessionNow)
+      return true
+    }
     // A tool call's approval card opened (``needs_input``) or closed
     // (``working``) while the turn runs: the row's state changes, nothing else.
     const activity = activityOf(event)
     if (activity) {
-      markSessionRunning(queryClient, sessionId, true, activity === 'needs_input', activity)
+      const leadId = typeof event.parent_session_id === 'string' ? event.parent_session_id : cachedLeadOf(queryClient, sessionId)
+      markSessionRunning(queryClient, sessionId, true, activity === 'needs_input', activity, leadId)
       return true
     }
     const at = typeof event.last_message_at === 'string' ? event.last_message_at : undefined
@@ -701,7 +743,14 @@ export function useGlobalEventStream(): void {
     // The OS knows the network is gone long before a half-open stream fails,
     // so the dot and the banner stop saying "connected" at once.
     const onOffline = () => recheckHealth()
-    window.addEventListener('online', resume)
+    // Back online, a failed check (the strip) must not wait for the stream:
+    // one that never dropped has nothing to reopen, and the five-minute
+    // fallback poll is far too late.
+    const onOnline = () => {
+      recheckFailedHealth()
+      resume()
+    }
+    window.addEventListener('online', onOnline)
     window.addEventListener('offline', onOffline)
     window.addEventListener('pageshow', resume)
     document.addEventListener('visibilitychange', onVisibilityChange)
@@ -712,7 +761,7 @@ export function useGlobalEventStream(): void {
       if (retryTimer) clearTimeout(retryTimer)
       clearSettleTimer()
       unsubscribeApiBaseUrl()
-      window.removeEventListener('online', resume)
+      window.removeEventListener('online', onOnline)
       window.removeEventListener('offline', onOffline)
       window.removeEventListener('pageshow', resume)
       document.removeEventListener('visibilitychange', onVisibilityChange)

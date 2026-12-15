@@ -1,9 +1,10 @@
-// A long press on an agent's reply (touch): Copy, Select text, Retry and
-// Details in one sheet; and no focus ring left behind by a sheet a finger
-// opened, while the keyboard keeps its ring on desktop.
+// An agent's reply has no app menu: a long press (touch) opens no sheet and
+// a right-click (desktop) keeps the system menu. And no focus ring is left
+// behind by a sheet a finger opened, while the keyboard keeps its ring on
+// desktop.
 // Feature notes: ../../features/reply-actions.md
 
-export default async function replyActions({ page, expect, step, phone, newSessionInDemo, send, run, hold, modelRequests }) {
+export default async function replyActions({ page, expect, step, phone, newSessionInDemo, send, run, hold }) {
   const transcript = page.getByLabel("Transcript")
   const replyText = `Stub reply (chat): Reply actions ${run}`
   const reply = transcript.getByText(replyText)
@@ -31,50 +32,19 @@ export default async function replyActions({ page, expect, step, phone, newSessi
     await step("keyboard: the model picker hands focus back to its chip with the ring", async () => {
       await chip.focus()
       await page.keyboard.press("Enter")
-      await expect(page.getByRole("dialog", { name: "Model and thinking" })).toBeVisible()
+      await expect(page.getByRole("dialog", { name: "Model" })).toBeVisible()
       await page.keyboard.press("Escape")
-      await expect(page.getByRole("dialog", { name: "Model and thinking" })).toHaveCount(0)
+      await expect(page.getByRole("dialog", { name: "Model" })).toHaveCount(0)
       await expect(chip).toBeFocused()
       expect(await outline(chip)).not.toBe("none")
     })
     return
   }
 
-  await step("holding the reply opens Copy, Select text, Retry and Details", async () => {
-    await hold(reply)
-    await expect(actions).toBeVisible()
-    await expect(actions.getByRole("button")).toHaveText(["Copy", "Select text", "Retry", /^Details/])
-    await expect(actions.getByRole("button", { name: /^Details/ })).toContainText("local:stub")
-  })
-
-  await step("Details shows the turn's numbers", async () => {
-    await actions.getByRole("button", { name: /^Details/ }).click()
-    const details = page.getByRole("dialog", { name: "Turn details" })
-    await expect(details).toBeVisible()
-    await expect(details.getByText("local:stub")).toBeVisible()
-    await page.mouse.click(200, 60)
-    await expect(details).toHaveCount(0)
-  })
-
-  await step("Select text selects the reply in place for the system's handles", async () => {
-    await hold(reply)
-    await actions.getByRole("button", { name: "Select text" }).click()
-    await expect(actions).toHaveCount(0)
-    await expect.poll(() => page.evaluate(() => window.getSelection()?.toString() ?? "")).toContain(replyText)
-    // The system owns the long press now: holding opens no sheet of ours.
+  await step("holding the reply opens no app sheet: the system keeps the selection", async () => {
     await hold(reply)
     await expect(actions).toHaveCount(0)
     await page.evaluate(() => window.getSelection()?.removeAllRanges())
-  })
-
-  await step("Retry sends the prompt to the model again", async () => {
-    const before = modelRequests().length
-    await hold(reply)
-    await actions.getByRole("button", { name: "Retry" }).click()
-    await expect.poll(() => modelRequests().length).toBeGreaterThan(before)
-    await expect(reply).toBeVisible()
-    // The retried turn has ended when Send is back.
-    await expect(page.getByRole("button", { name: "Send message" })).toBeVisible()
   })
 
   await step("a sheet a finger opened leaves no focus ring, on it or on the chip after it", async () => {
@@ -84,7 +54,7 @@ export default async function replyActions({ page, expect, step, phone, newSessi
     expect(await outline(sheet)).toBe("none")
     // Close it the touch way, once it has risen: a tap on the dimmed page above it.
     await page.waitForTimeout(400)
-    await page.touchscreen.tap(200, 300)
+    await page.touchscreen.tap(200, 100)
     await expect(sheet).toHaveCount(0)
     const active = await activeOutline()
     expect(active === null || active.outline === "none").toBe(true)
@@ -104,7 +74,7 @@ export default async function replyActions({ page, expect, step, phone, newSessi
     await expect(plus).toBeVisible()
     await expect.poll(() => page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle)).toBe("none")
     await page.waitForTimeout(400)
-    await page.touchscreen.tap(200, 300)
+    await page.touchscreen.tap(200, 100)
     await expect(plus).toHaveCount(0)
   })
 }

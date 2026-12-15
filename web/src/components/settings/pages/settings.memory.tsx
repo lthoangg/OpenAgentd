@@ -44,6 +44,7 @@ import { cn } from '@/lib/utils'
 import { createPortal } from 'react-dom'
 import { PhoneNavBar } from '@/components/phone/PhoneNavBar'
 import { useIsPhone } from '@/hooks/use-is-phone'
+import { useOnboardInNewChat } from '@/hooks/useDraftInNewChat'
 import { failureToast } from '@/lib/failure-toast'
 import {
   conflictShown,
@@ -68,9 +69,14 @@ const MARKDOWN_TOOLS = [
 
 export function MemorySettingsPage() {
   const push = useToastStore((s) => s.push)
+  const tellAboutYou = useOnboardInNewChat()
 
   const [selectedPath, setSelectedPath] = useState<string | null>(null)
-  const [draftContent, setDraftContent] = useState<string>('')
+  // What was typed into the open page. Until then the editor shows the page
+  // as loaded, so a page that just loaded is never dirty and a refetch (the
+  // agent saved the page, the window regained focus) never replaces typing:
+  // a conflict surfaces on Save instead (412).
+  const [edit, setEdit] = useState<{ path: string; text: string } | null>(null)
   const [newFileName, setNewFileName] = useState('')
   // The one dialog up (memory-dialog-state). A ref, so a second press in the
   // same frame, before the disabled button re-renders, finds the request
@@ -133,23 +139,15 @@ export function MemorySettingsPage() {
     }
   }, [selectedPath, requestListed, treeData])
 
-  // The draft follows the loaded page until it is edited: a refetch (the
-  // agent saved the page, the window regained focus) must never replace
-  // what the user typed. A conflict surfaces on Save instead (412).
-  const baselineRef = useRef<{ path: string | null; content: string | null }>({ path: null, content: null })
-  useEffect(() => {
-    if (!fileData || !selectedPath) return
-    const base = baselineRef.current
-    const edited = base.path === selectedPath && base.content !== null && draftContent !== base.content
-    baselineRef.current = { path: selectedPath, content: fileData.content }
-    if (!edited) setDraftContent(fileData.content)
-    // Only a new snapshot rebases; typing must not re-run this.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fileData, selectedPath])
-
+  // Typing the loaded page now holds (a save landed, or it was typed back)
+  // is no edit any more, so a later refetch shows through.
+  if (edit !== null && fileData && edit.path === selectedPath && edit.text === fileData.content) setEdit(null)
+  const typed = edit !== null && edit.path === selectedPath ? edit.text : null
+  const draftContent = typed ?? fileData?.content ?? ''
   // Only a loaded page can be dirty: while a page loads or fails to load the
   // editor holds no content of its own, so Save must never write it back.
-  const isDirty = fileData ? draftContent !== fileData.content : false
+  const isDirty = fileData ? typed !== null && typed !== fileData.content : false
+  const setDraftContent = (text: string) => { if (selectedPath) setEdit({ path: selectedPath, text }) }
   // A pinned page's room, counted as the draft is typed.
   const limit = selectedPath ? PINNED_LIMITS[selectedPath] ?? null : null
   const shown = limit !== null && fileData ? shownChars(draftContent) : 0
@@ -170,8 +168,7 @@ export function MemorySettingsPage() {
     selectPage(path)
   }
   const selectPage = (path: string | null) => {
-    baselineRef.current = { path: null, content: null }
-    setDraftContent('')
+    setEdit(null)
     setSelectedPath(path)
   }
 
@@ -201,7 +198,7 @@ export function MemorySettingsPage() {
     canSave: Boolean(selectedPath && fileData && isDirty && !saveMut.isPending),
     isSaving: saveMut.isPending,
     save: handleSave,
-    reset: () => { if (fileData) setDraftContent(fileData.content) },
+    reset: () => setEdit(null),
   }
 
   const handleDelete = async () => {
@@ -313,7 +310,8 @@ export function MemorySettingsPage() {
       {/* Split pane: File list + Editor */}
       <div data-memory-pane="" className="mb-6 flex min-h-0 flex-1 flex-col overflow-hidden rounded-surface border border-(--color-border-subtle) bg-(--bg-page) lg:flex-row">
         {/* Left pane: File list */}
-        <div className="flex max-h-44 w-full shrink-0 flex-col border-b border-(--color-border-subtle) bg-(--bg-sidebar) lg:max-h-none lg:w-64 lg:border-r lg:border-b-0">
+        {/* Stacked above the editor the list scrolls inside 11rem; an empty list is its own empty state and shows whole. */}
+        <div className={cn('flex w-full shrink-0 flex-col border-b border-(--color-border-subtle) bg-(--bg-sidebar) lg:max-h-none lg:w-64 lg:border-r lg:border-b-0', treeData?.pages.length !== 0 && 'max-h-44')}>
           <div className="flex h-10 shrink-0 items-center justify-between border-b border-(--color-border-subtle) pr-2 pl-3 select-none">
             <span className="text-xs text-(--color-text-muted)">
               Pages <span className="tabular-nums">{treeData?.pages.length ?? 0}</span>
@@ -338,9 +336,14 @@ export function MemorySettingsPage() {
                 icon={FileText}
                 title="No memory pages yet"
                 action={(
-                  <Button variant="secondary" size="sm" onClick={() => move({ type: 'new_page' })}>
-                    Create page
-                  </Button>
+                  <div className="flex flex-wrap justify-center gap-2">
+                    <Button variant="primary" size="sm" onClick={tellAboutYou}>
+                      Tell the agent about you
+                    </Button>
+                    <Button variant="secondary" size="sm" onClick={() => move({ type: 'new_page' })}>
+                      Create page
+                    </Button>
+                  </div>
                 )}
               />
             ) : (
@@ -465,7 +468,9 @@ export function MemorySettingsPage() {
         // Portaled out of the shell, so it follows the visual viewport itself
         // (``--app-vh``/``--app-vt``, as the shell does): with the keyboard up
         // the editor and its formatting bar end on top of it, not under it.
-        <div data-memory-editor="phone" className="fixed inset-x-0 top-0 z-60 flex h-(--app-vh,100svh) translate-y-(--app-vt,0px) flex-col bg-(--bg-page) pt-safe pb-safe">
+        // On the dialogs' layer: portaled after Settings it covers it, and a
+        // dialog it opens (a save conflict) is portaled after it, on top.
+        <div data-memory-editor="phone" className="fixed inset-x-0 top-0 z-50 flex h-(--app-vh,100svh) translate-y-(--app-vt,0px) flex-col bg-(--bg-page) pt-safe pb-safe">
           <PhoneNavBar
             back={{ label: 'Memory', onBack: () => setPhoneEditing(false) }}
             title={<span className="font-mono">{selectedPath}</span>}
@@ -567,9 +572,7 @@ export function MemorySettingsPage() {
               variant="primary"
               onClick={async () => {
                 const reloaded = await refetchFile()
-                if (reloaded.data) {
-                  setDraftContent(reloaded.data.content)
-                }
+                if (reloaded.data) setEdit(null)
                 if (conflictShown(memoryDialog.current)) move({ type: 'close' })
                 push({ tone: 'info', title: 'Reloaded file from disk' })
               }}

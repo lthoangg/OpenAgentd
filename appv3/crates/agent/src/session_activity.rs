@@ -175,14 +175,36 @@ impl Snapshot {
 
     /// Every session that may be active, as API ids: running a conversation
     /// turn (one only compacting while idle is not), waiting on the user (a
-    /// plan in review included), or owed work. A child counted only through
-    /// its lead is not among them.
+    /// plan in review included), or owed work. The lead that waits only
+    /// because an agent of it runs is not among them: [`Self::active_sessions`]
+    /// adds it.
     pub fn active_ids(&self) -> Vec<String> {
         let working = self.running.iter().filter(|id| !is_housekeeping(id));
         let mut ids: Vec<String> = working.chain(&self.awaiting).chain(&self.plans).chain(&self.owed).cloned().collect();
         ids.sort();
         ids.dedup();
         ids
+    }
+
+    /// The rows of every active session: [`Self::active_ids`], and the lead
+    /// of each of those that is an agent at work, since the lead waits for
+    /// it (its activity reads `waiting`) even when its link owes no report
+    /// (`reply=false`).
+    pub async fn active_sessions(&self, pool: &DbPool) -> anyhow::Result<Vec<db::ChatSession>> {
+        let mut rows = db::get_sessions_by_ids(pool, &self.active_ids()).await?;
+        let listed: HashSet<String> = rows.iter().map(|r| db::codec::api_uuid(&r.id)).collect();
+        let working = |id: &str| self.own_activity(id) == SessionActivity::Working;
+        let leads: HashSet<String> =
+            rows.iter().filter(|r| working(&r.id)).filter_map(|r| r.parent_session_id.as_deref()).map(db::codec::api_uuid).filter(|l| !listed.contains(l)).collect();
+        if !leads.is_empty() {
+            rows.extend(db::get_sessions_by_ids(pool, &leads.into_iter().collect::<Vec<_>>()).await?);
+        }
+        Ok(rows)
+    }
+
+    /// What `id` does by itself, without reading its agents.
+    pub fn own_activity(&self, id: &str) -> SessionActivity {
+        SessionActivity::derive(self.facts(id, false))
     }
 
     fn facts(&self, id: &str, owed_work: bool) -> Facts {
@@ -193,7 +215,7 @@ impl Snapshot {
     /// at work (its own activity `working`, not waiting on the user) runs
     /// its lead again with its report, so the lead waits for it.
     pub fn activity<'a>(&self, id: &str, children: impl IntoIterator<Item = &'a str>) -> SessionActivity {
-        let child_working = children.into_iter().any(|c| SessionActivity::derive(self.facts(c, false)) == SessionActivity::Working);
+        let child_working = children.into_iter().any(|c| self.own_activity(c) == SessionActivity::Working);
         SessionActivity::derive(self.facts(id, child_working))
     }
 }

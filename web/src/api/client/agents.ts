@@ -17,21 +17,10 @@ import type {
   SnippetRenderResponse,
 } from '../types'
 
-/** The agent's default model and thinking level (`settings.yaml` → `agent:`). */
+/** The agent's default model and thinking level (`openagentd.md`). */
 export async function getAgentSettings(): Promise<AgentSettings> {
   const res = await fetch(`${apiBaseUrl()}/agent/settings`)
   if (!res.ok) await parseDetailOrThrow(res, 'GET /agent/settings')
-  return res.json()
-}
-
-/** Change either field; `null` clears it. A new model drops a level it does not offer. */
-export async function updateAgentSettings(patch: Partial<AgentSettings>): Promise<AgentSettings> {
-  const res = await fetch(`${apiBaseUrl()}/agent/settings`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(patch),
-  })
-  if (!res.ok) await parseDetailOrThrow(res, 'PUT /agent/settings')
   return res.json()
 }
 

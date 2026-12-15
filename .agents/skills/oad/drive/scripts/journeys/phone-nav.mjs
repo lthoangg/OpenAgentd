@@ -33,10 +33,13 @@ export default async function phoneNav({ page, expect, step, open, phone, newSes
 
   // Only on a fresh server: once any journey has made a chat, the list has one.
   if ((await api("GET", "/agent/sessions?limit=1")).data.length === 0) {
-    await step("with no sessions anywhere, Sessions says to start one instead of a bare heading", async () => {
+    await step("with no sessions anywhere, Sessions has one hint line and the floating New session button, no heading or button of its own", async () => {
       await open("/")
-      await expect(page.getByText("No sessions yet")).toBeVisible()
-      await expect(page.getByRole("button", { name: "Start a session" })).toBeVisible()
+      await expect(page.getByText("No sessions yet. Use the button below to start one.")).toBeVisible()
+      await expect(page.getByRole("button", { name: "Start a session" })).toHaveCount(0)
+      await expect(page.getByRole("heading", { name: "Workspaces" })).toHaveCount(0)
+      await expect(page.getByRole("button", { name: "View options" })).toHaveCount(0)
+      await expect(page.locator("[data-sessions-new-float]").getByRole("button", { name: "New session" })).toBeVisible()
       await shot("chats-empty")
     })
   }
@@ -69,6 +72,23 @@ export default async function phoneNav({ page, expect, step, open, phone, newSes
     await shot("chats")
   })
 
+  await step("a fresh load of Sessions holds its sections behind one placeholder: the list does not shift as they arrive", async () => {
+    await page.addInitScript(() => {
+      window.__listShift = 0
+      new PerformanceObserver((entries) => {
+        for (const entry of entries.getEntries()) {
+          const inList = entry.sources.some((source) => source.node?.closest?.("[data-sidebar-scroller]")?.querySelector("[data-sessions-page-header]"))
+          // A fresh load: the tap that came before it is no excuse (``hadRecentInput``).
+          if (inList) window.__listShift += entry.value
+        }
+      }).observe({ type: "layout-shift", buffered: true })
+    })
+    await open("/")
+    await expect(page.getByRole("heading", { name: "Actions for demo" })).toBeVisible()
+    await page.waitForTimeout(500)
+    expect(await page.evaluate(() => window.__listShift)).toBeLessThan(0.005)
+  })
+
   await step("the list ends with Automations and Usage, each with one line", async () => {
     const end = page.locator("[data-sessions-page-end]")
     await end.scrollIntoViewIfNeeded()
@@ -79,6 +99,25 @@ export default async function phoneNav({ page, expect, step, open, phone, newSes
     await end.getByRole("button", { name: /^Usage\./ }).click()
     await expect(page.getByRole("dialog", { name: "Usage" })).toBeVisible()
     await page.keyboard.press("Escape")
+  })
+
+  await step("a new session's bar says New session alone, and its chip says Chat", async () => {
+    await page.locator("[data-sessions-new-float]").getByRole("button", { name: "New session" }).click()
+    await expect(page.locator("[data-phone-nav-title]").filter({ hasText: "New session" })).toHaveText("New session")
+    await expect(page.getByRole("button", { name: "Workspace: Chat. Change workspace" })).toHaveText("Chat")
+  })
+
+  await step("picking a Git repository makes the chip read Repo: <name>, with no \"on <computer>\" while one computer is known", async () => {
+    await page.getByRole("button", { name: "Workspace: Chat. Change workspace" }).click()
+    await page.getByRole("option", { name: "demo", exact: true }).click()
+    await expect(page.getByRole("button", { name: /^Repo: demo\. Change workspace$/ })).toBeVisible()
+    await expect(page.locator("[data-phone-nav-title]").filter({ hasText: "New session" })).toHaveText("New session")
+    await expect(page.getByText(/^on (this|[A-Z])/)).toHaveCount(0)
+  })
+
+  await step("‹ Sessions returns from the draft", async () => {
+    await page.getByRole("button", { name: "Back to Sessions" }).click()
+    await expect(page.locator("[data-sessions-page-bar]")).toBeVisible()
   })
 
   await step("Settings opens from the top right", async () => {

@@ -6,6 +6,10 @@
  *
  * - ``probing``: asking the shell for its server, polling until it answers
  *   ready (a browser is ready at once).
+ * - ``starting``: the shell answered ready and its server is being applied
+ *   (auth, the stored key). One start at a time: the poll and a switch both
+ *   ask ``can(start)``. The poll's deadline still holds, so a start that
+ *   never finishes reaches the recovery screen.
  * - ``ready``: the API base URL and auth are set; the app runs.
  * - ``unavailable``: no server came up. ``failed`` when the shell said its
  *   own start-up failed (its ``message`` is for Copy details), else it only
@@ -17,11 +21,16 @@ import { defineMachine } from '@/utils/machine'
 
 export type AppBackend =
   | { kind: 'probing' }
+  | { kind: 'starting'; from: 'probing' | 'unavailable' }
   | { kind: 'ready' }
   | { kind: 'unavailable'; failed: boolean; message: string | null }
   | { kind: 'retrying'; failed: boolean; message: string | null }
 
 export type AppBackendEvent =
+  /** Apply the server the shell answered with. */
+  | { type: 'start' }
+  /** Applying it failed: back to where it started from, and the poll goes on. */
+  | { type: 'startFailed' }
   /** The base URL and auth are applied (a poll, a switch, or the shell's ``backend-ready``). */
   | { type: 'ready' }
   /** The poll's deadline passed with no server ready. */
@@ -40,14 +49,25 @@ export const APP_BACKEND_PROBING: AppBackend = { kind: 'probing' }
 
 const ready = (): AppBackend => ({ kind: 'ready' })
 const shellError = (_: AppBackend, e: { message: string | null }): AppBackend => ({ kind: 'unavailable', failed: true, message: e.message })
+const tookTooLong = (): AppBackend => ({ kind: 'unavailable', failed: false, message: null })
 
 export const appBackendMachine = defineMachine<AppBackend, AppBackendEvent>('app backend', {
   probing: {
+    start: () => ({ kind: 'starting', from: 'probing' }),
     ready,
-    timedOut: () => ({ kind: 'unavailable', failed: false, message: null }),
+    timedOut: tookTooLong,
     backendFailed: () => ({ kind: 'unavailable', failed: true, message: null }),
     shellError,
-    applyFailed: () => ({ kind: 'unavailable', failed: false, message: null }),
+    applyFailed: tookTooLong,
+  },
+  starting: {
+    ready,
+    startFailed: (s) => (s.from === 'probing' ? APP_BACKEND_PROBING : tookTooLong()),
+    // The deadline passed while the start still runs: show the recovery screen.
+    timedOut: tookTooLong,
+    shellError,
+    // The shell's ``backend-ready`` failed to apply while this start runs: it decides.
+    applyFailed: (s) => s,
   },
   ready: {
     // A restarted or switched backend starts again over the running app.
@@ -57,8 +77,12 @@ export const appBackendMachine = defineMachine<AppBackend, AppBackendEvent>('app
     shellError,
     // A Retry pressed just before the app came up: the app is up either way.
     retried: (s) => s,
+    // A start still out when the shell's ``backend-ready`` started the app: it is up.
+    startFailed: (s) => s,
   },
   unavailable: {
+    // A switch, or a poll that was still out, lands on a server after all.
+    start: () => ({ kind: 'starting', from: 'unavailable' }),
     // The shell came up after all (its ``backend-ready``, or a late poll).
     ready,
     // A poll still running after a failed ``backend-ready`` reaches its deadline.
@@ -66,6 +90,8 @@ export const appBackendMachine = defineMachine<AppBackend, AppBackendEvent>('app
     backendFailed: (s) => ({ ...s, failed: true }),
     shellError,
     applyFailed: (s) => s,
+    // The start the recovery screen interrupted failed after all: nothing changes.
+    startFailed: (s) => s,
     retry: (s) => ({ kind: 'retrying', failed: s.failed, message: s.message }),
   },
   retrying: {
@@ -74,11 +100,10 @@ export const appBackendMachine = defineMachine<AppBackend, AppBackendEvent>('app
     backendFailed: (s) => ({ ...s, failed: true }),
     shellError: (_, e) => ({ kind: 'retrying', failed: true, message: e.message }),
     applyFailed: (s) => s,
+    startFailed: (s) => s,
     retried: () => APP_BACKEND_PROBING,
   },
 })
-
-export const appBackendStep = (s: AppBackend, e: AppBackendEvent): AppBackend => appBackendMachine.transition(s, e)
 
 /** The recovery screen shows: no server came up. */
 export const isBackendUnavailable = (s: AppBackend): boolean => s.kind === 'unavailable' || s.kind === 'retrying'

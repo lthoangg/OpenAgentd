@@ -47,13 +47,12 @@ describe("sendMessage", () => {
     expect(leadBlocks[0].extra?.model).toBe("openai:gpt-5.5")
   })
 
-  it("leaves the model off an optimistic block while the lead still has the placeholder a new install starts with", async () => {
-    // A model connected a moment ago has not reached this store yet; the
-    // placeholder must not be shown as the model the prompt ran with.
+  it("leaves the model off an optimistic block while the lead has no model yet", async () => {
+    // A model connected a moment ago has not reached this store yet.
     useAgentStore.setState({
       leadName: "lead",
       sessionModel: null,
-      agentStreams: { lead: makeStream({ model: "__PROVIDER_MODEL__" }) },
+      agentStreams: { lead: makeStream({ model: "" }) },
     })
 
     await useAgentStore.getState().sendMessage("hello team", undefined, { workspace: "/repo/app" })
@@ -336,7 +335,7 @@ describe("sendMessage: queue behaviour", () => {
     mockPostAgentChat.mockImplementationOnce(queuedAs("pm-held"))
     leadWorking()
     await useAgentStore.getState().sendMessage("then deploy @a.ts", undefined, { workspace: "/repo/a", mentions: ["a.ts"], holdUntilTurnEnd: true })
-    expect(mockPostAgentChat.mock.calls[0][11]).toBe(true)
+    expect(mockPostAgentChat.mock.calls[0][10]).toBe(true)
     const [pending] = useAgentStore.getState()._pendingMessages
     expect([pending.id, pending.heldUntilTurnEnd, pending.mentions]).toEqual(["pm-held", true, ["a.ts"]])
   })
@@ -345,7 +344,7 @@ describe("sendMessage: queue behaviour", () => {
     mockPostAgentChat.mockImplementationOnce(queuedAs("pm-steer"))
     leadWorking()
     await useAgentStore.getState().sendMessage("steer", undefined, { workspace: "/repo/a" })
-    expect(mockPostAgentChat.mock.calls[0][11]).toBe(false)
+    expect(mockPostAgentChat.mock.calls[0][10]).toBe(false)
     expect(useAgentStore.getState()._pendingMessages[0].heldUntilTurnEnd).toBeUndefined()
   })
 

@@ -271,7 +271,7 @@ describe('SettingsModal — nav search and groups', () => {
     const nav = screen.getByRole('navigation', { name: 'Settings categories' })
     const names = (group: HTMLElement) => within(group).getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)
     expect(names(within(nav).getByRole('group', { name: 'Agent' })))
-      .toEqual(['Models & keys', 'Tools', 'Permissions', 'Web search', 'Memory', 'Sessions', 'Workspaces'])
+      .toEqual(['Model providers', 'Agents', 'Tools', 'Permissions', 'Web search', 'Memory', 'Sessions', 'Workspaces'])
     // Plugins shows only when the server has them; this one advertises nothing.
     expect(names(within(nav).getByRole('group', { name: 'Extensions' }))).toEqual(['Skills', 'Connectors'])
     for (const heading of ['General', 'Agent', 'Remote control', 'Extensions']) {
@@ -324,7 +324,7 @@ describe('SettingsModal — nav search and groups', () => {
     act(() => { fireEvent.change(search, { target: { value: 'api keys' } }) })
     // The results list stands in for the section list while there is a query.
     const results = within(sidebar().getByRole('list', { name: 'Search results' }))
-    expect(results.getByRole('button', { name: 'Models & keys' })).toBeTruthy()
+    expect(results.getByRole('button', { name: 'Model providers' })).toBeTruthy()
     expect(results.queryByRole('button', { name: 'Memory' })).toBeNull()
 
     act(() => { fireEvent.keyDown(search, { key: 'Enter' }) })
@@ -336,7 +336,7 @@ describe('SettingsModal — nav search and groups', () => {
     renderModal()
 
     act(() => { fireEvent.change(sidebar().getByRole('searchbox', { name: 'Search settings' }), { target: { value: 'fallback order' } }) })
-    const result = sidebar().getByRole('button', { name: 'Accounts and fallback order, in Models & keys' })
+    const result = sidebar().getByRole('button', { name: 'Accounts and fallback order, in Model providers' })
     act(() => { fireEvent.click(result) })
     expect(useSettingsStore.getState().section).toBe('models')
   })
@@ -393,21 +393,21 @@ describe('SettingsModal — icon rail below 900px with a mouse', () => {
 
     expect(sidebar().className).toContain('w-12')
     expect(sidebar().className).toContain('settings-list:w-60')
-    const providers = within(sidebar()).getByRole('button', { name: 'Models & keys' })
-    expect(providers.querySelector('span.settings-rail\\:sr-only')?.textContent).toBe('Models & keys')
+    const providers = within(sidebar()).getByRole('button', { name: 'Model providers' })
+    expect(providers.querySelector('span.settings-rail\\:sr-only')?.textContent).toBe('Model providers')
   })
 
   it('names a section in an app tooltip, with what it holds', async () => {
     useSettingsStore.setState({ open: true, section: 'about', selectedName: null })
     renderModal()
 
-    const row = within(sidebar()).getByRole('button', { name: 'Models & keys' })
+    const row = within(sidebar()).getByRole('button', { name: 'Model providers' })
     expect(row.getAttribute('title')).toBeNull()
     fireEvent.mouseEnter(row.parentElement as HTMLElement)
     // The close button's own hint may be open too (it holds focus first).
     await waitFor(() => {
       const tips = [...document.querySelectorAll('[role="tooltip"]')].map((t) => t.textContent ?? '')
-      expect(tips.some((t) => t.includes('Models & keys') && t.includes('Default model, providers, keys'))).toBe(true)
+      expect(tips.some((t) => t.includes('Model providers') && t.includes('Providers, keys and accounts'))).toBe(true)
     }, { timeout: 1500 })
   })
 
@@ -446,7 +446,7 @@ describe('SettingsModal — Remote control', () => {
       act(() => { fireEvent.change(search, { target: { value: query } }) })
       return within(nav.getByRole('list', { name: 'Search results' })).getAllByRole('button')[0]?.textContent ?? ''
     }
-    expect(first('providers')).toContain('Models & keys')
+    expect(first('providers')).toContain('Model providers')
     expect(first('mcp')).toContain('Connectors')
     expect(first('retention')).toContain('Sessions')
     expect(first('server')).toContain('Local servers')
@@ -480,7 +480,7 @@ describe('SettingsModal — on a phone', () => {
 
     act(() => useSettingsStore.getState().setSection('models'))
     expect(document.querySelector('[data-phone-stack-page]')?.hasAttribute('inert')).toBe(false)
-    expect(screen.getByRole('heading', { name: 'Models & keys' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Model providers' })).toBeTruthy()
     // The list is still there, under the section, for the pop.
     expect(screen.getByRole('navigation', { name: 'Settings sections', hidden: true })).toBeTruthy()
   })

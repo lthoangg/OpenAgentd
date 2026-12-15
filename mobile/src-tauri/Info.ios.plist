@@ -40,7 +40,7 @@
   <string>OpenAgentd connects to local OpenAgentd servers on your network.</string>
   <key>NSMicrophoneUsageDescription</key>
   <string>OpenAgentd uses the microphone to record sound when you take a video to attach to a message.</string>
-  <key>OAWidgetAppGroup</key>
+  <key>OAAppGroup</key>
   <string>group.$(PRODUCT_BUNDLE_IDENTIFIER)</string>
   <key>UISupportedInterfaceOrientations</key>
   <array>

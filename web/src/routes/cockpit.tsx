@@ -22,11 +22,13 @@ import { useIsPhone } from '@/hooks/use-is-phone'
 import { moveAppToBackground, useBackHandler } from '@/lib/back-button'
 import { useLayoutStore } from '@/stores/useLayoutStore'
 import { useServersScreenStore } from '@/stores/useServersScreenStore'
+import { useDashboardCanvasStore } from '@/stores/useDashboardCanvasStore'
 
 /**
  * The app layout for / (new session), /<session id> and, on a phone,
- * /sessions (the session list, with the chat pushed over it) and /servers
- * (the saved servers, with Sessions pushed over them).
+ * /sessions (the session list, with the chat pushed over it), /dashboard
+ * (the Dashboard pushed over Sessions) and /servers (the saved servers,
+ * with Sessions pushed over them).
  * Stays mounted across URL changes — handles navigation when a new
  * agent session_id arrives from POST /agent/chat.
  */
@@ -50,12 +52,28 @@ function AgentLayoutBase() {
   const atSessions = isPhone && !routeSessionId && !routeDraftWorkspace
   // /servers is under Sessions: Sessions and the kept chat stay mounted on it.
   const atServers = atSessions && pathname === '/servers'
+  // /dashboard takes the chat's place on desktop and tablet; the chat that
+  // was open stays mounted under it, as on a phone's Sessions screen. A
+  // phone pushes it over Sessions instead.
+  const atDashboard = !isPhone && pathname === '/dashboard'
+  // The phone's Dashboard stays pushed while a chat opened from it is on
+  // top, so that chat's Back returns to it; Sessions (or Servers) drops it.
+  // Only those two: while a push to a chat is pending, the location is at
+  // the chat before the route has its id, which reads as no chat at all.
+  const [phoneDashboard, setPhoneDashboard] = useState(false)
+  if (isPhone && pathname === '/dashboard' && !phoneDashboard) setPhoneDashboard(true)
+  if (phoneDashboard && (!isPhone || pathname === '/sessions' || pathname === '/servers')) setPhoneDashboard(false)
+  const holding = atSessions || atDashboard
   const [kept, setKept] = useState({ sessionId: routeSessionId, draftWorkspace: routeDraftWorkspace })
-  if (!atSessions && (kept.sessionId !== routeSessionId || kept.draftWorkspace !== routeDraftWorkspace)) {
+  if (!holding && (kept.sessionId !== routeSessionId || kept.draftWorkspace !== routeDraftWorkspace)) {
     setKept({ sessionId: routeSessionId, draftWorkspace: routeDraftWorkspace })
   }
-  const sessionId = atSessions ? kept.sessionId : routeSessionId
-  const draftWorkspace = atSessions ? kept.draftWorkspace : routeDraftWorkspace
+  // The Dashboard asked for a session's canvas: that session becomes the
+  // one kept under it (stores/useDashboardCanvasStore).
+  const canvasFor = useDashboardCanvasStore((s) => s.request?.sessionId)
+  if (atDashboard && canvasFor && kept.sessionId !== canvasFor) setKept({ sessionId: canvasFor, draftWorkspace: null })
+  const sessionId = holding ? kept.sessionId : routeSessionId
+  const draftWorkspace = holding ? kept.draftWorkspace : routeDraftWorkspace
   const queryClient = useQueryClient()
   const cachedWorkspace = sessionId ? cachedSessionWorkspace(queryClient, sessionId) : null
   // On a cold open the route already asked for this (`lib/session-prefetch-route.ts`).
@@ -95,11 +113,21 @@ function AgentLayoutBase() {
   const backToSessions = useCallback(() => { void navigate({ to: '/sessions', replace: true }) }, [navigate])
   // And from Sessions down to Servers; Servers' "Sessions ›" comes back up.
   const backToServers = useCallback(() => { void navigate({ to: '/servers', replace: true }) }, [navigate])
+  const backToDashboard = useCallback(() => { void navigate({ to: '/dashboard', replace: true }) }, [navigate])
   const phoneStack = useMemo(
     () => (isPhone
-      ? { atSessions, atServers, onBack: backToSessions, onBackToServers: backToServers, onOpenSessions: backToSessions }
+      ? {
+          atSessions,
+          atServers,
+          onBack: phoneDashboard ? backToDashboard : backToSessions,
+          backLabel: phoneDashboard ? 'Dashboard' : 'Sessions',
+          onBackToServers: backToServers,
+          onOpenSessions: backToSessions,
+          dashboardShown: phoneDashboard,
+          onLeaveDashboard: backToSessions,
+        }
       : undefined),
-    [atSessions, atServers, backToSessions, backToServers, isPhone],
+    [atSessions, atServers, backToDashboard, backToSessions, backToServers, isPhone, phoneDashboard],
   )
   // A bare / on a phone is the Sessions screen: name it in the URL. Only a
   // bare one: a push from Sessions to a chat or a draft passes through a
@@ -149,7 +177,7 @@ function AgentLayoutBase() {
   // phone, whose first screen is Sessions.
   const chatPath = chatWorkspace?.path ?? null
   useEffect(() => {
-    if (sessionId || draftWorkspace || atSessions || pathname === '/sessions' || pathname === '/servers') return
+    if (sessionId || draftWorkspace || atSessions || pathname === '/sessions' || pathname === '/servers' || pathname === '/dashboard') return
     let cancelled = false
     const openDraft = (path: string) => {
       startNewSession({ navigate: navigateRef.current, workspace: path, replace: true })
@@ -298,6 +326,7 @@ function AgentLayoutBase() {
         sessionLoading={Boolean(sessionId) && !workspace && sessionQuery.isLoading}
         sessionNotFound={Boolean(sessionId) && !workspace && isMissingSessionError(sessionQuery.error)}
         phoneStack={phoneStack}
+        dashboard={atDashboard}
       />
       <Outlet />
     </>

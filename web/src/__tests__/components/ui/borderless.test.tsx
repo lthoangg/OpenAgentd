@@ -1,8 +1,8 @@
 /**
  * Fewer borders (DESIGN.md → Components): controls carry no border of their
- * own. A chosen segment fills its track edge to edge with the selection fill
- * (Bark in light, a raised warm tone in dark), buttons are fills, chips are
- * soft, and menu rows highlight with the same solid fill like the OS menus.
+ * own. A chosen segment sits on the thumb (a raised pill inset in its track,
+ * ringed by a hairline shadow, not a border), buttons are fills, chips are
+ * soft, and menu rows highlight with a solid fill like the OS menus.
  * Borders stay on region separators, text fields and the one hairline around
  * a container.
  */
@@ -40,25 +40,28 @@ describe('borderless controls', () => {
     expect(primary).toContain('text-(--color-text-on-accent)')
   })
 
-  it('gives a segmented track no border and no padding ring', () => {
+  it('gives a segmented track no border, only the padding the thumb sits in', () => {
     const track = segmentedTrackClass()
     expect(borderWidths(track)).toEqual([])
-    expect(track).not.toMatch(/(?:^|\s)p-0\.5(?:\s|$)/)
+    expect(track).toContain('p-0.75')
+    expect(segmentedTrackClass({ size: 'sm' })).toContain('p-0.5')
     expect(track).toContain('overflow-hidden')
   })
 
-  it('fills the chosen segment edge to edge with the selection fill', () => {
+  it('puts the chosen segment on its own thumb, ringed by a hairline shadow rather than a border', () => {
     const active = segmentedItemClass({ active: true })
-    expect(active).toContain('bg-(--color-fill-selected)')
-    expect(active).toContain('text-(--color-text-on-selected)')
+    expect(active).toContain('bg-(--color-thumb)')
+    expect(active).toContain('text-(--color-text)')
+    expect(active).toContain('shadow-(--shadow-thumb-ring)')
     expect(borderWidths(active)).toEqual([])
-    expect(active).not.toMatch(/(?:^|\s)rounded-xs(?:\s|$)/)
+    // Concentric with the track: its corner is the track's less the padding.
+    expect(active).toContain('rounded-[calc(var(--radius-control)-3px)]')
   })
 
   it('styles a tab list like a segmented track', () => {
     const list = tabsListVariants()
     expect(borderWidths(list)).toEqual([])
-    expect(list).not.toMatch(/(?:^|\s)p-0\.5(?:\s|$)/)
+    expect(list).toContain('p-0.75')
   })
 
   it('has one chip style: soft', () => {

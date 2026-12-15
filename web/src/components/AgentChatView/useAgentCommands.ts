@@ -15,6 +15,7 @@
  */
 import { useMemo } from 'react'
 import { useRouter } from '@tanstack/react-router'
+import { useIsPhone } from '@/hooks/use-is-phone'
 import type { Command } from '../CommandPalette'
 import { useSettingsStore } from '@/stores/useSettingsStore'
 import { openTelemetry } from '@/stores/useTelemetryStore'
@@ -115,6 +116,8 @@ export function useAgentCommands({
   const setTextSize = useDisplayPrefsStore((s) => s.setTextSize)
   const { os, isTauri } = usePlatform()
   const router = useRouter()
+  // A phone has no Dashboard (its Sessions screen lists what runs).
+  const isPhone = useIsPhone()
   return useMemo<Command[]>(() => [
     { id: 'new-chat', group: 'Session', label: 'New session', description: 'Start a fresh conversation', shortcut: shortcutLabel(KEYS.newSession, os), action: handleNewSession },
     ...goalCommands(goal),
@@ -172,6 +175,7 @@ export function useAgentCommands({
     { id: 'go-settings', group: 'Navigation', label: 'Open Settings',  description: 'Models, appearance, tools and more', keywords: 'preferences providers connectors mcp', shortcut: shortcutLabel(KEYS.settings, os), action: () => openSettings('models') },
     { id: 'open-workspace', group: 'Navigation', label: 'Open workspace…', description: 'Add a folder as a workspace', keywords: 'folder project repo add', shortcut: shortcutLabel(KEYS.openWorkspace, os), action: () => dispatchAppEvent(APP_EVENTS.openWorkspace) },
     { id: 'next-needs-you', group: 'Navigation', label: 'Next session that needs you', description: 'Jump to the next session waiting for an answer or a review', keywords: 'waiting attention ask question approve', shortcut: shortcutLabel(KEYS.nextNeedsYou, os), action: () => openNextNeedsYou(router) },
+    ...(isPhone ? [] : [{ id: 'go-dashboard', group: 'Navigation' as const, label: 'Open Dashboard', description: 'Every running session and the branch it works on', keywords: 'overview running agents sessions branches graph', action: () => { void router.navigate({ to: '/dashboard' }) } }]),
     { id: 'go-telemetry', group: 'Navigation', label: 'Open Usage', description: 'Spend, turns and traces by workspace and model', keywords: 'telemetry usage spend cost traces', action: () => openTelemetry() },
     // Remote control's two pages: each opens the page and starts nothing.
     { id: 'go-local-servers', group: 'Navigation', label: 'Open Local servers', description: 'This computer, the ones added by address, and your network', keywords: 'devices remote control computers switch computer server address local network lan qr scan', action: () => openSettings('local_servers') },
@@ -224,5 +228,5 @@ export function useAgentCommands({
     ...(isTauri
       ? [{ id: 'reload-window', group: 'View', label: 'Reload window', description: 'Reload the app UI (the server and running turns are unaffected)', action: () => window.location.reload() }]
       : []),
-  ], [os, isTauri, router, toggleRunPicker, toggleScheduler, handleWorkspaceFiles, handleOpenGit, handleOpenHistory, handleToggleDockMaximized, handleFindInSession, handleOpenPlan, hasPlan, planAwaitingReview, handleOpenPreview, handleOpenSideQuestions, goal, handleSidebarToggle, handleNewSession, handleOpenTerminal, openSettings, theme, setTheme, readerMode, toggleReaderMode, textSize, setTextSize])
+  ], [os, isTauri, isPhone, router, toggleRunPicker, toggleScheduler, handleWorkspaceFiles, handleOpenGit, handleOpenHistory, handleToggleDockMaximized, handleFindInSession, handleOpenPlan, hasPlan, planAwaitingReview, handleOpenPreview, handleOpenSideQuestions, goal, handleSidebarToggle, handleNewSession, handleOpenTerminal, openSettings, theme, setTheme, readerMode, toggleReaderMode, textSize, setTextSize])
 }

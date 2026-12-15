@@ -9,16 +9,10 @@
 // * `cloud-push.json`: the account id, this phone's device id, and the box
 //   keys of the computers in its verified roster. Not secret.
 // A letter that does not open keeps the placeholder; nothing is logged.
-//
-// A letter about a session the home-screen widgets show also updates that
-// row (Needs you, or no longer running), so the widgets do not wait for the
-// app to be opened. Only the state changes: no text, whatever the previews
-// setting, and never a row for a session the widgets do not already show.
 
 import Foundation
 import Security
 import UserNotifications
-import WidgetKit
 
 final class NotificationService: UNNotificationServiceExtension {
     private var handler: ((UNNotificationContent) -> Void)?
@@ -35,7 +29,10 @@ final class NotificationService: UNNotificationServiceExtension {
         // goes to; a push that names them in plain text is not believed.
         content.userInfo.removeValue(forKey: "session")
         content.userInfo.removeValue(forKey: "sender")
+        content.userInfo.removeValue(forKey: "q")
+        content.userInfo.removeValue(forKey: "options")
         UNUserNotificationCenter.current().getNotificationSettings { settings in
+            var actions: NotificationActions.Spec?
             if let opened = Self.open(info), let text = LetterOpener.text(opened.json) {
                 // Show Previews off: the placeholder stays, the tap still
                 // opens the session (PreviewPolicy.swift).
@@ -51,24 +48,34 @@ final class NotificationService: UNNotificationServiceExtension {
                     content.threadIdentifier = route.session
                     content.userInfo["session"] = route.session
                     content.userInfo["sender"] = route.sender
-                    Self.updateWidgets(session: route.session, kind: opened.kind)
+                    // A question's answers, or Review plan, as actions that
+                    // open the app (NotificationActions.swift).
+                    actions = NotificationActions.spec(
+                        question: text.ask?.q, options: text.ask?.options, plan: text.ask?.plan,
+                        showsText: fill.text != nil
+                    )
                 }
                 content.userInfo.removeValue(forKey: "l")
             }
-            contentHandler(content)
+            guard let actions else {
+                contentHandler(content)
+                return
+            }
+            content.categoryIdentifier = actions.category
+            for (key, value) in actions.userInfo { content.userInfo[key] = value }
+            if !actions.options.isEmpty { content.userInfo["options"] = actions.options }
+            let center = UNUserNotificationCenter.current()
+            center.getNotificationCategories { existing in
+                center.setNotificationCategories(Set(NotificationActions.merged(Array(existing), adding: actions)))
+                // Read back, so the category is registered before the
+                // notification that names it shows.
+                center.getNotificationCategories { _ in contentHandler(content) }
+            }
         }
     }
 
     override func serviceExtensionTimeWillExpire() {
         if let handler = handler, let content = content { handler(content) }
-    }
-
-    private static func updateWidgets(session: String, kind: String) {
-        guard let data = WidgetStorage.loadData(),
-              let patched = WidgetStorage.marking(data, session: session, kind: kind),
-              WidgetStorage.save(patched)
-        else { return }
-        WidgetCenter.shared.reloadAllTimelines()
     }
 
     private struct Context: Decodable {
@@ -78,7 +85,7 @@ final class NotificationService: UNNotificationServiceExtension {
     }
 
     static func appGroup() -> String? {
-        if let g = Bundle.main.infoDictionary?["OAWidgetAppGroup"] as? String, !g.isEmpty, !g.contains("$(") { return g }
+        if let g = Bundle.main.infoDictionary?["OAAppGroup"] as? String, !g.isEmpty, !g.contains("$(") { return g }
         return nil
     }
 

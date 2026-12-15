@@ -18,7 +18,7 @@ mock.module('@/api/client', () => ({
   saveProvider: mockSave,
   listProviders: () => Promise.resolve({ providers: [] }),
   getProviderUsage: () => Promise.reject(new Error('no usage')),
-  configureDefaultModel: () => Promise.resolve({ agents_updated: 0 }),
+  configureDefaultModel: () => Promise.resolve({ provider_model: null, set: false }),
 }))
 
 function localProvider(overrides: Partial<ProviderInfo> = {}): ProviderInfo {

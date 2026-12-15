@@ -1,11 +1,15 @@
 // A `memory` tool call: the closed row says what was saved and how full the
 // page is, the open row shows the added line (no Undo, no repeated result),
 // Open page shows it in Settings → Memory with its room, and the model made
-// one call, no read.
+// one call, no read. With no pages, Settings → Memory offers "Tell the agent
+// about you" before "Create page" (whole on a phone), and it closes Settings,
+// opens a new session and opens the form there.
 // Feature notes: ../../features/memory.md
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
 
-export default async function memory({ page, expect, step, newSessionInDemo, send, run, api, phone, modelRequests, sandbox }) {
+const SHOTS = process.env.OUT_DIR
+
+export default async function memory({ page, expect, step, newSessionInDemo, send, run, api, phone, width, open, modelRequests, sandbox }) {
   const fact = `- Shell: fish on Linux (${run}).`
   const row = page.getByRole("button", { name: "Expand memory details" })
   const folded = page.getByRole("button", { name: "1 memory update", exact: true })
@@ -38,6 +42,8 @@ export default async function memory({ page, expect, step, newSessionInDemo, sen
   const restore = (path, text) => (text === null ? rmSync(path, { force: true }) : writeFileSync(path, text))
   const prefsBefore = snapshot(prefs)
   const userBefore = snapshot(user)
+  const memoryDir = `${sandbox}/config/memory`
+  const aside = `${sandbox}/config/memory.aside`
   try {
     await step("start a new session in demo", async () => {
       await newSessionInDemo()
@@ -61,7 +67,8 @@ export default async function memory({ page, expect, step, newSessionInDemo, sen
       await expect(page.getByRole("button", { name: "Collapse change" }).last()).toBeVisible()
       await expect(page.getByLabel("Transcript").getByText(fact, { exact: true }).last()).toBeVisible()
       await expect(page.getByLabel("Transcript").getByText(/^Saved to user\.md/)).toHaveCount(0)
-      await row.last().click()
+      // Open, the row's name says Collapse.
+      await page.getByRole("button", { name: "Collapse memory details" }).last().click()
     })
 
     await step("Open page shows the saved page in Settings with its room", async () => {
@@ -81,7 +88,63 @@ export default async function memory({ page, expect, step, newSessionInDemo, sen
       await row.click()
       await expect(page.getByText(/Each session shows only the first 1,500 characters of this page/)).toBeVisible()
     })
+
+    const dialog = page.getByRole("dialog", { name: "Settings" })
+    const tell = dialog.getByRole("button", { name: "Tell the agent about you" })
+    // The page in both themes, for the evidence folder.
+    const shoot = async (name) => {
+      if (!SHOTS) return
+      for (const theme of ["light", "dark"]) {
+        await page.emulateMedia({ colorScheme: theme })
+        await page.waitForTimeout(250)
+        await page.screenshot({ path: `${SHOTS}/memory-${width}-${name}-${theme}.png` })
+      }
+      await page.emulateMedia({ colorScheme: null })
+    }
+
+    await step("with no pages, Memory offers Tell the agent about you before Create page, in view", async () => {
+      // Move the sandbox's pages aside: the list is empty until they come back.
+      renameSync(memoryDir, aside)
+      mkdirSync(memoryDir)
+      // A reload closes the Settings the last step left open.
+      await open("/")
+      await page.getByRole("button", { name: "Settings", exact: true }).click()
+      await dialog.getByRole("button", { name: /^Memory(?![\w])/ }).first().click()
+      await expect(dialog.getByText("No memory pages yet")).toBeVisible()
+      const create = dialog.getByRole("button", { name: "Create page", exact: true })
+      await expect(tell).toBeVisible()
+      await expect(create).toBeVisible()
+      const [a, b] = [await tell.boundingBox(), await create.boundingBox()]
+      // Side by side or stacked, the primary action comes first.
+      expect(a.y < b.y || (a.y === b.y && a.x < b.x)).toBe(true)
+      // Neither button is cut off by the pages list: what is drawn at its centre is the button itself.
+      for (const button of [tell, create]) {
+        expect(await button.evaluate((el) => {
+          const box = el.getBoundingClientRect()
+          return el.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2))
+        })).toBe(true)
+      }
+      await shoot("empty")
+    })
+
+    await step("Tell the agent about you closes Settings, opens a new session and the form", async () => {
+      await tell.click()
+      await expect(dialog).toHaveCount(0)
+      const form = page.getByRole("dialog", { name: "Tell the agent about you" })
+      await expect(form).toBeVisible()
+      await expect(page.getByRole("textbox", { name: "Message input" })).toBeVisible()
+      await expect(form.getByRole("button", { name: "Send" })).toBeDisabled()
+      await shoot("form")
+      await form.getByRole("button", { name: "Cancel" }).click()
+      await expect(form).toHaveCount(0)
+      // Opening it sent nothing: no page was written.
+      expect(existsSync(`${memoryDir}/user.md`)).toBe(false)
+    })
   } finally {
+    if (existsSync(aside)) {
+      rmSync(memoryDir, { recursive: true, force: true })
+      renameSync(aside, memoryDir)
+    }
     restore(prefs, prefsBefore)
     restore(user, userBefore)
   }

@@ -53,7 +53,6 @@ RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("appv3/crates/preview/assets/**", ("verify-web",)),
     ("desktop/src-tauri/src/**", ("verify-web",)),
     ("mobile/src-tauri/src/**", ("verify-web",)),
-    ("mobile/ios-widget/**", ("verify-web",)),
     ("mobile/android-plugin/**", ("verify-web",)),
     # First paint (lib/surface-parity.test.ts): every layer that paints before
     # the page is held to the page colour.

@@ -168,6 +168,8 @@ describe('Review panel on a phone — a page over the chat', () => {
     const views = within(empty).getByRole('group', { name: 'Views' })
     expect(within(views).getByRole('button', { name: 'Changes' }).className).toContain('min-h-11')
     expect(within(within(empty).getByRole('group', { name: 'Tools' })).getByRole('button', { name: /Find file/ })).toBeTruthy()
+    // The list, not the desktop's "No tab open": "+" is in another bar.
+    expect(within(empty).queryByText('No tab open')).toBeNull()
     expect(empty.querySelector('[data-phone-nav-bar]')!.className).not.toContain('border-transparent')
     cleanup()
 
@@ -186,6 +188,9 @@ describe('Review panel on a phone — a page over the chat', () => {
     // "+" stays in the tab strip.
     const strip = panel.querySelector<HTMLElement>('[data-dock-strip]')!
     expect(within(strip).getByRole('button', { name: 'Open in canvas' })).toBeTruthy()
+    // Empty, it points there instead of listing the rows, as on desktop.
+    expect(within(panel).getByText('No tab open')).toBeTruthy()
+    expect(within(panel).queryByRole('group', { name: 'Views' })).toBeNull()
   })
 })
 

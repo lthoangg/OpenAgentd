@@ -44,6 +44,28 @@ export function swallowReleaseClick(): () => void {
   return stop
 }
 
+/**
+ * After a hold fires, swallow the click its release raises, wherever the
+ * release lands. The sheet the hold opened rises under the finger, so the
+ * pressed row gets a pointerleave and may never see the pointerup: the
+ * release is watched on the document, not the row. A new press means the
+ * release was lost (the page never saw it): the watch ends there.
+ */
+function swallowClickOfRelease() {
+  const onUp = () => {
+    done()
+    swallowReleaseClick()
+  }
+  function done() {
+    document.removeEventListener('pointerup', onUp, true)
+    document.removeEventListener('pointercancel', done, true)
+    document.removeEventListener('pointerdown', done, true)
+  }
+  document.addEventListener('pointerup', onUp, true)
+  document.addEventListener('pointercancel', done, true)
+  document.addEventListener('pointerdown', done, true)
+}
+
 export interface LongPressHandlers {
   onPointerDown: (event: React.PointerEvent) => void
   onPointerMove: (event: React.PointerEvent) => void
@@ -60,14 +82,11 @@ export function useLongPress(
 ): LongPressHandlers {
   const timerRef = useRef<number | null>(null)
   const startRef = useRef<{ x: number; y: number } | null>(null)
-  // The hold fired during this press: its release's click is not a tap.
-  const firedRef = useRef(false)
 
   const clear = useCallback(() => {
     if (timerRef.current !== null) window.clearTimeout(timerRef.current)
     timerRef.current = null
     startRef.current = null
-    firedRef.current = false
     onPressChange?.(false)
   }, [onPressChange])
 
@@ -75,12 +94,11 @@ export function useLongPress(
     (event: React.PointerEvent) => {
       if (!enabled || event.pointerType === 'mouse') return
       startRef.current = { x: event.clientX, y: event.clientY }
-      firedRef.current = false
       onPressChange?.(true)
       timerRef.current = window.setTimeout(() => {
         timerRef.current = null
         startRef.current = null
-        firedRef.current = true
+        swallowClickOfRelease()
         onPressChange?.(false)
         onLongPress()
       }, LONG_PRESS_MS)
@@ -105,10 +123,7 @@ export function useLongPress(
   return {
     onPointerDown,
     onPointerMove,
-    onPointerUp: () => {
-      if (firedRef.current) swallowReleaseClick()
-      clear()
-    },
+    onPointerUp: clear,
     onPointerCancel: clear,
     onPointerLeave: clear,
     onContextMenu: (event: React.MouseEvent) => {

@@ -3,6 +3,7 @@
 #![deny(unsafe_code)]
 
 pub mod agent;
+pub mod agents_note;
 pub mod approvals;
 pub mod background_commands;
 pub mod broadcaster;
@@ -25,6 +26,7 @@ pub mod notification;
 pub mod permissions;
 pub mod plan;
 pub mod plugins;
+pub mod profiles;
 pub mod prompts;
 pub mod pystr;
 pub mod question;
@@ -38,6 +40,8 @@ pub mod service;
 pub mod session;
 pub mod session_activity;
 pub mod session_frozen;
+pub mod session_now;
+pub mod session_profile;
 pub mod side_question;
 pub mod skills;
 pub mod skills_note;
@@ -50,6 +54,7 @@ pub mod tools;
 pub mod turn_files;
 pub mod util;
 pub mod workspace_changes;
+pub mod workspace_files;
 pub mod workspace_groups;
 pub mod workspace_messages;
 pub mod workspace_note;

@@ -61,7 +61,9 @@ mock.module('@tauri-apps/api/core', () => ({
 
 import { BackendSwitchScreen } from '@/components/BackendSwitchScreen'
 import { usePaletteServerCommands } from '@/components/AgentChatView/usePaletteServerCommands'
-import { connectAccountComputer, connectBundledBackend, connectExternalBackend, returnFromBackendSwitch } from '@/lib/backend-switch'
+import { connectAccountComputer, connectBundledBackend, connectExternalBackend, reloadOntoMovedBridge, returnFromBackendSwitch } from '@/lib/backend-switch'
+import { RELOAD_GRACE_MS, pageUnloading, resetPageUnloading } from '@/stores/page-life'
+import { useFakeTimers } from '../fake-timers'
 import { queryKeys } from '@/queries/keys'
 import { cancelBackendSwitch, pendingBackendSwitch, useBackendSwitchStore } from '@/stores/useBackendSwitchStore'
 import { useToastStore } from '@/stores/useToastStore'
@@ -304,6 +306,23 @@ describe("the startup screen's Back after the reload", () => {
   it('has nothing to go back to without a known origin', async () => {
     expect(await returnFromBackendSwitch(undefined)).toBe('failed')
     expect(window.location.reload).not.toHaveBeenCalled()
+  })
+})
+
+describe('a reload of the window itself', () => {
+  // An unsaved-settings prompt answered with Stay fires no pagehide.
+  it('is the page leaving, until it is clear the page stayed', () => {
+    const timers = useFakeTimers()
+    try {
+      reloadOntoMovedBridge()
+      expect(window.location.reload).toHaveBeenCalledTimes(1)
+      expect(pageUnloading()).toBe(true)
+      timers.tick(RELOAD_GRACE_MS)
+      expect(pageUnloading()).toBe(false)
+    } finally {
+      timers.restore()
+      resetPageUnloading()
+    }
   })
 })
 

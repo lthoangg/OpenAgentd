@@ -21,7 +21,6 @@
 
 use crate::delegation::{
     self,
-    engine::Job,
     state::{AfterTurn, DelegationEvent, Effect, Moved, TurnOutcome},
 };
 use crate::manager;
@@ -195,10 +194,10 @@ pub struct SendRequest {
     /// A new delegated session starts with a copy of the sender's
     /// conversation (`delegation::engine::fork_rows`).
     pub fork: bool,
-    /// The work a new delegated session is for, which picks its model and
-    /// tools (`delegation::engine::layer_model`). A read-only session starts
-    /// only read-only ones: `Full` from it becomes `Explore`.
-    pub job: Job,
+    /// The agent profile a new delegated session runs (`team`'s `agent`);
+    /// `None` is a copy of the sender. It is looked up in the workspace the
+    /// session works in, and only a profile an agent may start is taken.
+    pub agent: Option<String>,
 }
 
 /// Delegated sessions one conversation may have working at once, counted
@@ -229,9 +228,6 @@ pub struct Sent {
     pub created_worktree: Option<CreatedWorktree>,
     /// The sender's name for the session (`explorer#1`).
     pub handle: String,
-    /// A fork was asked for, but the new session runs another model than
-    /// its sender's, so it started with only the message.
-    pub fork_refused: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -370,13 +366,14 @@ pub async fn send(pool: &DbPool, req: SendRequest) -> Result<Sent, String> {
     extra.insert("sent_from".into(), Value::Object(sent_from));
 
     let source_uuid = codec::parse_uuid(&req.source_session_id);
-    // A fork asked for but not made: the new session runs another model.
-    let mut fork_refused = false;
     let (sid, existing) = match req.session_id.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
         Some(raw) => {
             let Some(u) = codec::parse_uuid(raw) else {
                 return Err(format!("session_id must be a UUID; got '{raw}'."));
             };
+            if req.agent.is_some() {
+                return Err("`agent` only picks the agent for a new one: this message goes to an agent that already works. Omit `agent`, or omit `target` to start another.".into());
+            }
             if Some(u) == source_uuid {
                 return Err("session_id is this session. Message another session or omit session_id to start one.".into());
             }
@@ -400,20 +397,13 @@ pub async fn send(pool: &DbPool, req: SendRequest) -> Result<Sent, String> {
                     "{working} agents already work in this conversation (at most {MAX_WORKING_DELEGATES}). Wait for their reports, or stop one with team(action='stop')."
                 ));
             }
-            let job = if req.job == Job::Full && source_row.as_ref().is_some_and(|r| r.read_only()) { Job::Explore } else { req.job };
-            let (sid, _, forked) = delegation::engine::create_session(pool, &req.source_session_id, &ws, req.reply, req.fork, job).await.map_err(err)?;
-            fork_refused = req.fork && !forked && job == Job::Full;
+            let profile = match req.agent.as_deref() {
+                Some(name) => Some(crate::profiles::start_copy(Some(&ws), name, crate::profiles::StartedBy::Agent).await?),
+                None => None,
+            };
+            let (sid, _, forked) = delegation::engine::create_session(pool, &req.source_session_id, &ws, req.reply, req.fork, profile).await.map_err(err)?;
             if let Some(Value::Object(sf)) = extra.get_mut("sent_from") {
-                sf.insert(
-                    "start".into(),
-                    json!(if job != Job::Full {
-                        "read_only"
-                    } else if forked {
-                        "fork"
-                    } else {
-                        "copy"
-                    }),
-                );
+                sf.insert("start".into(), json!(if forked { "fork" } else { "copy" }));
             }
             (sid, false)
         }
@@ -429,7 +419,7 @@ pub async fn send(pool: &DbPool, req: SendRequest) -> Result<Sent, String> {
     // stopped anything is recorded on the request now, once; the row's
     // model-visible header is never rewritten.
     let mut stopped = false;
-    if existing && req.delivery == DeliveryMode::StopAndSend && (agent.has_active_user_turn() || agent.is_awaiting_question_answer()) {
+    if existing && req.delivery == DeliveryMode::StopAndSend && (agent.is_busy() || agent.is_awaiting_question_answer()) {
         // Stopped first, so the turn it cuts off sends the sender nothing.
         delegation::stop_link(pool, &req.source_session_id, &sid).await;
         crate::service::interrupt_agent_keeping_goal(&agent, Some(&sid)).await;
@@ -455,13 +445,13 @@ pub async fn send(pool: &DbPool, req: SendRequest) -> Result<Sent, String> {
                     if hold { db::save_held_user_message(pool, &sid, &message, Some(extra)).await } else { db::save_queued_user_message(pool, &sid, &message, Some(extra)).await }
                         .map_err(err)?;
                 crate::broadcaster::publish_session_activity(&sid, &row.created_at);
-                if !agent.has_active_user_turn() {
+                if !agent.is_busy() {
                     agent.activate_queued_user_messages(&sid).await;
                 }
                 Ok::<Delivery, String>(if hold { Delivery::Held } else { Delivery::Queued })
             }
         };
-        if existing && agent.has_active_user_turn() && !agent.is_awaiting_question_answer() {
+        if existing && agent.is_busy() && !agent.is_awaiting_question_answer() {
             queue(extra).await
         } else {
             let d = Dispatch {
@@ -499,7 +489,7 @@ pub async fn send(pool: &DbPool, req: SendRequest) -> Result<Sent, String> {
         req.reply,
         hops
     );
-    Ok(Sent { target, session_id: sid, delivery, created_worktree, handle: link.handle, fork_refused })
+    Ok(Sent { target, session_id: sid, delivery, created_worktree, handle: link.handle })
 }
 
 // ── list ─────────────────────────────────────────────────────────────────────
@@ -516,7 +506,8 @@ pub async fn list(pool: &DbPool, current_workspace: &str, workspace: Option<&str
     let ws = manager::validate_workspace(&target.path, false)?;
     // The sidebar's order (last message first), so the session an agent picks
     // is the one the user sees on top, not merely the newest created.
-    let filter = db::SessionListFilter { workspaces: std::slice::from_ref(&ws), sort: db::SessionSort::Activity, ..Default::default() };
+    // The sessions the user started, not the agents' own copies.
+    let filter = db::SessionListFilter { workspaces: std::slice::from_ref(&ws), sort: db::SessionSort::Activity, top_level_only: true, ..Default::default() };
     let (rows, _, more) = db::list_sessions_page(pool, None, LIST_SESSIONS_MAX, &filter).await.map_err(err)?;
     if rows.is_empty() {
         return Ok(format!("No sessions yet in '{}' ({ws}). Omit session_id to start one.", target.name));

@@ -8,7 +8,7 @@ import { sessionHistory } from '@/api/client'
 import { takePrefetchedHistory } from '@/lib/session-prefetch'
 import { readBlocks } from '@/utils/blocks'
 import { isTransientNetworkError } from '@/utils/errors'
-import { isQueuedKind, parseAgentBlocks, sumUsageFromMessages } from '@/utils/messages'
+import { applyOrphanToolResults, isQueuedKind, parseAgentBlocks, sumUsageFromMessages } from '@/utils/messages'
 import type { OrphanToolResult } from '@/utils/messages'
 import { applyFailure } from './failure-state'
 import { createDefaultAgentStream } from './defaults'
@@ -28,7 +28,6 @@ import {
   snapshotCoverableCount,
 } from './history-alignment'
 import {
-  fastModeFromMessages,
   messagesBeforeRevert,
   messagesBeforeTime,
   newestMessageAt,
@@ -40,10 +39,22 @@ import type { AgentStore, AgentStream, StoreGet, StoreSet } from './types'
 import type { ContentBlock, MessageResponse } from '@/api/types'
 
 /**
+ * The blocks shown above where a newer first page starts: the earlier pages
+ * a reader scrolled into, which a reload of the same session keeps so the
+ * view stays on them. None when the page shares no block with what is shown
+ * (another session, or history rewritten).
+ */
+function olderThanPage(shown: readonly ContentBlock[], page: readonly ContentBlock[]): ContentBlock[] {
+  const pageIds = new Set(page.map((b) => b.id))
+  const start = shown.findIndex((b) => pageIds.has(b.id))
+  return start > 0 ? shown.slice(0, start) : []
+}
+
+/**
  * Replace a stream's confirmed rows with a history page's, applying the
  * revert boundary. Provider errors only this client saw (they never persist)
  * are kept. ``keepLive``: the live blocks hold newer content and stay, so
- * their blob URLs must too.
+ * their blob URLs must too. Blocks older than the page stay (``olderThanPage``).
  */
 function installPage(
   stream: AgentStream,
@@ -51,13 +62,16 @@ function installPage(
   keepLive: boolean,
   revertTime: number | null,
   boundary: { boundaryId?: string; boundaryContent?: string | null },
-): ContentBlock[] {
+): { hidden: ContentBlock[]; keptOlder: boolean } {
   const localErrors = [...stream.blocks, ...stream.currentBlocks].filter(
     (b) => b.type === 'provider_status' && (b.extra?.status === 'error' || b.extra?.status === 'exhausted' || b.extra?.category === 'provider'),
   )
   if (!keepLive) revokeBlobUrlsFromBlocks(stream.currentBlocks)
   const orphans: Record<string, OrphanToolResult> = {}
-  stream.blocks = parseAgentBlocks(messages, orphans)
+  const page = parseAgentBlocks(messages, orphans)
+  const older = olderThanPage(readBlocks(stream.blocks), page)
+  // A result the page cut from its call finishes the kept card, if it is one.
+  stream.blocks = older.length > 0 ? [...applyOrphanToolResults(older, orphans), ...page] : page
   // Results whose calls sit in older, not-yet-loaded pages — parked for
   // loadOlderMessages to attach when the owning card scrolls in.
   stream._orphanToolResults = orphans
@@ -66,7 +80,7 @@ function installPage(
     const toKeep = localErrors.filter((b) => !existingIds.has(b.id))
     stream.blocks = [...stream.blocks, ...toKeep]
   }
-  return splitAtBoundary(stream, [], revertTime, boundary)
+  return { hidden: splitAtBoundary(stream, [], revertTime, boundary), keptOlder: older.length > 0 }
 }
 
 /**
@@ -159,7 +173,6 @@ async function loadSessionImpl(
         draft.sessionThinkingLevel = history.lead.thinking_level ?? null
         draft.sessionCredentialId = history.lead.credential_id ?? null
       }
-      draft.sessionFastMode = fastModeFromMessages(history.lead.messages)
       applyFailure(draft, 'load', { type: 'clear' })
 
       const memberNames = history.members.map((m) => m.name)
@@ -186,6 +199,7 @@ async function loadSessionImpl(
       const boundary = { boundaryId, boundaryContent: boundaryMsg?.content }
       // What each stream's page cuts off at the boundary, for the revert machine.
       const hiddenByStream: Record<string, ContentBlock[]> = {}
+      let leadKeptOlder = false
 
       // The client's run state lags the server: after a /stop the
       // backend keeps unwinding for seconds before its trailing `done` clears
@@ -257,7 +271,9 @@ async function loadSessionImpl(
           draft.agentStreams[leadName] = createDefaultAgentStream()
         }
         const leadStream = draft.agentStreams[leadName]
-        hiddenByStream[leadName] = installPage(leadStream, history.lead.messages, leadHadNewerActivity, leadRevertTime, boundary)
+        const installed = installPage(leadStream, history.lead.messages, leadHadNewerActivity, leadRevertTime, boundary)
+        hiddenByStream[leadName] = installed.hidden
+        leadKeptOlder = installed.keptOlder
         if (leadHadNewerActivity) {
           // A running turn keeps its live tail (the in-flight part is not in
           // the snapshot yet), so strip whatever the snapshot already covers
@@ -336,7 +352,7 @@ async function loadSessionImpl(
         }
         const memberStream = draft.agentStreams[streamKey]
         const memberHadNewerActivity = hasLiveContent(memberStream, isRunLive(draft.sessionRun), fetchStartedAt)
-        hiddenByStream[streamKey] = installPage(memberStream, member.messages, memberHadNewerActivity, leadRevertTime, boundary)
+        hiddenByStream[streamKey] = installPage(memberStream, member.messages, memberHadNewerActivity, leadRevertTime, boundary).hidden
         if (memberHadNewerActivity && turnStillRunning) {
           dropSnapshotAlignedPrefix(
             memberStream,
@@ -361,9 +377,13 @@ async function loadSessionImpl(
         restoreUsage(memberStream, messagesBeforeTime(member.messages, leadRevertTime), member, memberHadNewerActivity)
       })
 
-      // Any older page still on its way was asked for above the page this replaces.
-      applyHistoryPaging(draft, { type: 'installed', cursor: history.has_more ? history.next_cursor : null })
-      draft.pinnedPrompt = history.latest_prompt ? parseAgentBlocks([history.latest_prompt])[0] ?? null : null
+      // Any older page still on its way was asked for above the page this
+      // replaces; kept earlier pages page on from above the oldest of them.
+      const cursor = leadKeptOlder ? draft.historyPaging.cursor : history.has_more ? history.next_cursor : null
+      applyHistoryPaging(draft, { type: 'installed', cursor })
+      const pinned = history.latest_prompt ? parseAgentBlocks([history.latest_prompt])[0] ?? null : null
+      const pinnedShown = pinned !== null && leadKeptOlder && readBlocks(draft.agentStreams[leadName].blocks).some((b) => b.id === pinned.id)
+      draft.pinnedPrompt = pinnedShown ? null : pinned
       applyHistoryLoad(draft, { type: 'landed' })
       applyRevert(draft, { type: 'sync', boundary: leadRevertTime, keepsFiles: history.lead.revert?.keep_files === true, hidden: hiddenByStream })
       // Everything in this response is server-confirmed, so nothing is

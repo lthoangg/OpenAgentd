@@ -86,7 +86,7 @@ pub fn require_api_key(creds: &CredentialStore, env_var: &str, label: &str) -> P
     if !v.is_empty() {
         return Ok(v);
     }
-    Err(ProviderError::Unconfigured(format!("{label} API key is required. Add one in Settings → Models, or export {env_var}.")))
+    Err(ProviderError::Unconfigured(format!("{label} API key is required. Add one in Settings → Model providers, or export {env_var}.")))
 }
 
 pub const UNCONFIGURED_TOKEN: &str = "__PROVIDER_MODEL__";
@@ -96,7 +96,7 @@ pub fn unconfigured_message(agent_name: Option<&str>) -> String {
         Some(name) => format!("Agent '{name}' has no model configured."),
         None => "No model is configured yet.".to_string(),
     };
-    format!("{subject} Connect a model on the new-session screen or in Settings → Models.")
+    format!("{subject} Connect a model on the new-session screen or in Settings → Model providers.")
 }
 
 #[cfg(test)]
@@ -114,8 +114,7 @@ mod unconfigured_message_tests {
     #[test]
     fn says_where_to_connect_a_model_in_the_words_the_app_uses() {
         let message = unconfigured_message(None);
-        assert!(message.ends_with("Connect a model on the new-session screen or in Settings → Models."));
-        assert!(!message.to_lowercase().contains("provider"));
+        assert!(message.ends_with("Connect a model on the new-session screen or in Settings → Model providers."));
     }
 }
 
@@ -166,14 +165,14 @@ pub fn parse_model_str(model_str: Option<&str>) -> ProviderResult<(&str, &str)> 
     let model_str = model_str.unwrap_or("");
     if model_str.is_empty() {
         return Err(ProviderError::Invalid(
-            "No model specified. Set 'model' in the agent's .md frontmatter (format: 'provider:model', e.g. 'googlegenai:gemini-3.1-flash').".into(),
+            "No model specified. Set 'model' in the agent's .md frontmatter (format: 'provider:model', e.g. 'googlegenai:gemini-4-carbon').".into(),
         ));
     }
     if model_str.contains(UNCONFIGURED_TOKEN) {
         return Err(ProviderError::Unconfigured(unconfigured_message(None)));
     }
     let Some((name, model)) = model_str.split_once(':') else {
-        return Err(ProviderError::Invalid(format!("Invalid model format '{model_str}'. Expected 'provider:model' (e.g. 'zai:glm-5-turbo', 'googlegenai:gemini-3.1-flash').")));
+        return Err(ProviderError::Invalid(format!("Invalid model format '{model_str}'. Expected 'provider:model' (e.g. 'zai:glm-5-turbo', 'googlegenai:gemini-4-carbon').")));
     };
     Ok((name, model))
 }
@@ -193,7 +192,7 @@ pub fn openai_provider(key: &str, model: &str, kw: Kwargs) -> ProviderResult<Ope
 /// A self-hosted server. Chat completions by default, which carry the
 /// thinking level through the chat template (the Legacy dialect); servers
 /// differ in how far they implement `/responses`. A model opts in with
-/// `responses_api: true` in its settings (Settings → Models, kept in
+/// `responses_api: true` in its settings (Settings → Model providers, kept in
 /// `settings.yaml`) or `transport: {api_family: responses}` in its
 /// `model_registry.yaml` entry; the settings win.
 pub fn local_provider(key: &str, model: &str, base_url: &str, kw: Kwargs) -> ProviderResult<OpenAiProvider> {
@@ -247,7 +246,7 @@ pub fn build_member(name: &str, model: &str, model_kwargs: Kwargs, creds: &Crede
         // A local server with no base URL is not configured, whatever the
         // credential store holds.
         _ if compat_spec(name).is_some() && name == "local" && spec_base_url(name, creds).is_empty() => Err(ProviderError::Unconfigured(
-            "The self-hosted provider needs a base URL. Set it in Settings → Models (e.g. http://localhost:11434/v1) or export LOCALAI_BASE_URL.".into(),
+            "The self-hosted provider needs a base URL. Set it in Settings → Model providers (e.g. http://localhost:11434/v1) or export LOCALAI_BASE_URL.".into(),
         )),
         _ if compat_spec(name).is_some() => {
             let spec = compat_spec(name).unwrap();
@@ -512,7 +511,7 @@ mod tests {
     fn official_openai_keeps_chat_completions_when_configured() {
         let mut kw = Kwargs::new();
         kw.insert("responses_api".into(), serde_json::json!(false));
-        assert!(!openai_provider("sk-test", "gpt-4.1", kw).unwrap().use_responses);
+        assert!(!openai_provider("sk-test", "gpt-6-luna", kw).unwrap().use_responses);
     }
 
     #[test]

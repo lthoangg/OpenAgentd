@@ -67,7 +67,9 @@ function deck() {
   )
   return {
     plus: screen.getByRole('button', { name: 'Add to message' }),
-    chip: document.querySelector('[data-run-chip]') as HTMLElement,
+    // The model part: every part of the chip takes the same steps.
+    chip: document.querySelector('[data-run-chip-part="model"]') as HTMLElement,
+    chipRow: document.querySelector('[data-run-chip]') as HTMLElement,
     context: document.querySelector('[data-context-meter]') as HTMLElement,
   }
 }
@@ -85,7 +87,9 @@ describe('the run deck is one height per device', () => {
 
   it('gives the model chip and the context ring the same heights', () => {
     const { chip, context } = deck()
-    for (const el of [chip, context]) {
+    const parts = Array.from(document.querySelectorAll('[data-run-chip-part]'))
+    expect(parts.length).toBe(2)
+    for (const el of [...parts, context]) {
       expect(classes(el)).toEqual(expect.arrayContaining(steps('h')))
       expect(noPhoneStep(el)).toEqual([])
     }
@@ -130,8 +134,8 @@ describe('the phone composer\'s text, the phone\'s Default steps', () => {
   })
 
   it('labels the model chip and the context ring at 13px on a phone', () => {
-    const { chip, context } = deck()
-    for (const el of [chip, context]) {
+    const { chipRow, context } = deck()
+    for (const el of [chipRow, context]) {
       expect(classes(el)).toContain('phone:text-subhead')
       expect(classes(el)).not.toContain('phone:text-meta')
     }

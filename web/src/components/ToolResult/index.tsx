@@ -22,6 +22,7 @@ import { TeamToolResult } from './TeamToolResult'
 import { WebSearchResult } from './WebSearchResult'
 
 function ToolResultInner({ toolName, result }: { toolName: string; result: string }) {
+  // `web` calls arrive as the half they ran (ToolCall picks it from the arguments).
   if (toolName === 'web_search') {
     return <WebSearchResult result={result} />
   }

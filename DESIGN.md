@@ -25,7 +25,9 @@ colors:
   surface-2: "#F2EDE4"
 
   # ── Selection fills ────────────────────────────────────────────────────────
-  fill-selected: "#D0C5B2"    # Chosen segment, tab or option (a sand, 1.45:1 on the track)
+  fill-selected: "#D0C5B2"    # A chosen option or menu fill (a sand, 1.45:1 on the track)
+  thumb: "#FFFEFB"            # The raised pill a chosen segment, tab or switch-like option sits on
+  thumb-edge: "rgba(28, 23, 18, 0.11)"  # Its hairline edge (#6E604F under Increase contrast)
   on-selected: "#1C1712"
   fill-highlight: "#F1EDE6"   # Menu row under the pointer or keyboard (a lighter wash)
   on-highlight: "#1C1712"
@@ -258,14 +260,14 @@ components:
   menu-item-highlighted:      # Pointer or keyboard: filled edge to edge with the highlight wash
     backgroundColor: "{colors.fill-highlight}"
     textColor: "{colors.on-highlight}"
-  segmented-control:          # No border, no inset: the track is the segments
+  segmented-control:          # No border; the 3px inset (2px on sm) is the room the thumb sits in
     backgroundColor: "{colors.bg-key}"
     rounded: "{rounded.control}"
-    padding: 0px
-  segmented-item-active:
-    backgroundColor: "{colors.fill-selected}"
-    textColor: "{colors.on-selected}"
-    rounded: "{rounded.none}"
+    padding: 3px
+  segmented-item-active:      # On the thumb: a 1px thumb-edge ring and a short shadow, concentric with the track
+    backgroundColor: "{colors.thumb}"
+    textColor: "{colors.on-surface}"
+    rounded: 7px
   switch-off:                 # border-strong in both themes
     backgroundColor: "{colors.border-strong}"
     rounded: "{rounded.full}"
@@ -448,7 +450,8 @@ citation that names nothing, so rename a rule and its citations together.
 - Do let content carry the color; keep chrome in the neutral ramp.
 - Do keep blue for the logo (`tertiary`, Signal Blue) and keyboard focus
   (`focus-outline`, a deeper blue) only, and
-  `bg-send` as the only inverted surface. Selections fill with `fill-selected`, never the
+  `bg-send` as the only inverted surface. A chosen segment or tab sits on the
+  `thumb`, and other selections fill with `fill-selected`, never the
   accent: in dark mode the accent is near-white.
 - Don't introduce a new hue for emphasis — step the surface ramp or the text
   ramp instead.

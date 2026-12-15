@@ -147,6 +147,7 @@ function bundleContents(bundle: PluginBundle): string {
     bundle.skills.length > 0 ? plural(bundle.skills.length, 'skill') : null,
     bundle.mcp_servers.length > 0 ? plural(bundle.mcp_servers.length, 'connector') : null,
     bundle.tools.length > 0 ? plural(bundle.tools.length, 'tool') : null,
+    bundle.agents && bundle.agents.length > 0 ? plural(bundle.agents.length, 'agent') : null,
     ui && ui.commands > 0 ? plural(ui.commands, 'command') : null,
     ui && ui.panels > 0 ? plural(ui.panels, 'panel') : null,
     ui?.settings ? 'settings' : null,
@@ -274,7 +275,9 @@ function BundleDetails({ bundle }: { bundle: PluginBundle }) {
             </ul>
           )}
         </Detail>
-        <Detail label="Permissions"><Permissions bundle={bundle} /></Detail>
+        <Detail label="Permissions">
+          <Permissions bundle={bundle} />
+        </Detail>
         {bundle.contributes?.settings && (
           <Detail label="Settings">
             {bundle.enabled ? <PluginSettingsSlot plugin={bundle.name} /> : <None>Turn the plugin on to change its settings.</None>}
@@ -417,7 +420,7 @@ export function PluginsSettingsPage() {
   return (
     <SettingsPage
       title="Plugins"
-      description="Plugin folders add skills, connectors and tools to OpenAgentd."
+      description="Plugin folders add skills, connectors, tools and agents to OpenAgentd."
       actions={
         <Tooltip>
           <TooltipTrigger

@@ -10,6 +10,8 @@ use serde_json::{json, Map, Value};
 use std::collections::{HashMap, HashSet};
 use std::time::Duration;
 
+mod files;
+
 pub const API_BASE_URL: &str = "https://generativelanguage.googleapis.com/v1beta";
 
 /// Schema keys the Gemini API rejects, so `sanitize_schema` drops them.
@@ -54,6 +56,8 @@ fn media_parts(parts: &[ContentBlock]) -> Vec<Value> {
         match p {
             ContentBlock::Text { text } => out.push(text_part(text)),
             ContentBlock::ImageData { data, media_type } => out.push(json!({"inlineData": {"mimeType": media_type, "data": data}})),
+            // Loaded by `media_for_gemini` before the request is built; one left here could not be.
+            ContentBlock::MediaFile { path, media_type } => out.push(text_part(&crate::media::unavailable_note(path, media_type))),
             ContentBlock::ImageUrl { url, media_type, .. } => {
                 if let Some(rest) = url.strip_prefix("data:") {
                     let (header, b64) = rest.split_once(',').unwrap_or((rest, ""));
@@ -306,7 +310,16 @@ impl GoogleGenAiProvider {
         if let Some(mt) = kw.get("max_tokens").filter(|v| !v.is_null()) {
             gc.insert("maxOutputTokens".into(), mt.clone());
         }
-        let no_thinking = level.and_then(|v| v.as_str()) == Some("none") || self.model.to_lowercase().contains("gemma");
+        // Off on a model the registry does not list: current Gemini models
+        // cannot turn thinking off, and leaving `thinkingConfig` out runs them
+        // at their default (high) level, so ask for the lowest level instead.
+        // A listed model that kept `none` takes it (the registry fitted it).
+        let off = level.and_then(|v| v.as_str()) == Some("none");
+        let gemma = self.model.to_lowercase().contains("gemma");
+        let unlisted_off = off && !gemma && crate::registry::get_model_thinking_levels(Some(&self.model)).is_empty();
+        let low = json!("low");
+        let level = if unlisted_off { Some(&low) } else { level };
+        let no_thinking = (off && !unlisted_off) || gemma;
         if !no_thinking {
             let mut tc = Map::new();
             tc.insert("includeThoughts".into(), json!(true));
@@ -324,8 +337,7 @@ impl GoogleGenAiProvider {
             body.insert("toolConfig".into(), json!({"functionCallingConfig": {"mode": "NONE"}}));
         }
         if let Some(tier) = kw.get("service_tier").filter(|v| !v.is_null()) {
-            let t = if tier == "fast" { json!("priority") } else { tier.clone() };
-            body.insert("serviceTier".into(), t);
+            body.insert("serviceTier".into(), tier.clone());
         }
         Value::Object(body)
     }
@@ -378,6 +390,8 @@ impl LlmProvider for GoogleGenAiProvider {
 
     async fn chat(&self, messages: &[ChatMessage], tools: Option<&[ToolSpec]>, kwargs: &Kwargs) -> ProviderResult<AssistantMessage> {
         let merged = self.merged_kwargs(kwargs);
+        let resolved = self.resolve_media(messages).await;
+        let messages = resolved.as_deref().unwrap_or(messages);
         let body = self.build_request(messages, tools, &merged);
         let req = self.client.post(self.url("generateContent")).header("x-goog-api-key", &self.api_key).timeout(Duration::from_secs(120)).json(&body);
         let data: Value = sse::send_checked(req, "gemini_api").await?.json().await.map_err(ProviderError::from_reqwest)?;
@@ -421,6 +435,8 @@ impl LlmProvider for GoogleGenAiProvider {
 
     async fn stream(&self, messages: &[ChatMessage], tools: Option<&[ToolSpec]>, kwargs: &Kwargs) -> ProviderResult<ChunkStream> {
         let merged = self.merged_kwargs(kwargs);
+        let resolved = self.resolve_media(messages).await;
+        let messages = resolved.as_deref().unwrap_or(messages);
         let body = self.build_request(messages, tools, &merged);
         let req = self.client.post(format!("{}?alt=sse", self.url("streamGenerateContent"))).header("x-goog-api-key", &self.api_key).json(&body);
         let resp = sse::send_stream(req, Some(Duration::from_secs(120)), "gemini_api").await?;
@@ -475,6 +491,17 @@ impl LlmProvider for GoogleGenAiProvider {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Off on a Gemini model nobody has listed yet asks for the lowest level:
+    /// current Gemini models cannot turn thinking off, and leaving the config
+    /// out runs them at their default (high). Gemma has no thinking config.
+    #[test]
+    fn off_on_an_unlisted_gemini_model_asks_for_low_thinking() {
+        let kw: Kwargs = [("thinking_level".to_string(), json!("none"))].into_iter().collect();
+        let body = |model: &str| GoogleGenAiProvider::new("k", model, API_BASE_URL, Kwargs::new()).unwrap().build_request(&[ChatMessage::user("x")], None, &kw);
+        assert_eq!(body("gemini-9-zeta")["generationConfig"]["thinkingConfig"]["thinkingLevel"], "low");
+        assert!(body("gemma-9-it")["generationConfig"].get("thinkingConfig").is_none());
+    }
 
     #[test]
     fn function_call_args_are_compact_utf8() {

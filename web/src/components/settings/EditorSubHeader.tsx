@@ -1,5 +1,5 @@
 /**
- * EditorSubHeader — the sticky header of the skill and connector editors.
+ * EditorSubHeader — the sticky header of the skill, connector and agent editors.
  *
  * It reads as every other Settings page does, in the same page column:
  *

@@ -1,22 +1,6 @@
-import { formatBytes } from '@/utils/format'
-
 const DISPLAY_MAX_CHARS = 12_000
 const DISPLAY_HEAD_CHARS = 6_000
 const DISPLAY_TAIL_CHARS = 4_000
-
-export function byteLength(text: string): number {
-  return new TextEncoder().encode(text).length
-}
-
-export function lineCount(text: string): number {
-  if (!text) return 0
-  return text.split('\n').length
-}
-
-export function summarizeText(label: string, text: string | null): string {
-  if (!text) return `${label}: empty`
-  return `${label}: ${lineCount(text).toLocaleString()} lines · ${formatBytes(byteLength(text))}`
-}
 
 export function truncateForDisplay(text: string, maxChars = DISPLAY_MAX_CHARS): string {
   if (text.length <= maxChars) return text

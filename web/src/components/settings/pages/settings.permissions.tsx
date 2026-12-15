@@ -105,7 +105,7 @@ function AddRuleForm({ tools, busy, onAdd }: { tools: string[]; busy: boolean; o
   const tool = form.tool.trim()
   return (
     <form aria-label="Add a rule" onSubmit={(e) => void submit(e)} className="flex flex-col gap-3 border-t border-(--color-border-subtle) px-3 py-3 md:px-4">
-      <Field label="Tool" htmlFor={ids.tool} hint="A built-in tool's name, such as shell, patch, web_fetch or mcp.">
+      <Field label="Tool" htmlFor={ids.tool} hint="A built-in tool's name, such as shell, patch, web or mcp.">
         <Input id={ids.tool} list={ids.list} value={form.tool} autoComplete="off" spellCheck={false} className="h-9 font-mono text-xs" onChange={(e) => patch({ tool: e.target.value })} />
         <datalist id={ids.list}>{tools.map((t) => <option key={t} value={t} />)}</datalist>
       </Field>

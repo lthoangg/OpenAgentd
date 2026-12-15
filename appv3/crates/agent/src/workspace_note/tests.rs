@@ -1,4 +1,5 @@
 use super::*;
+use crate::workspace_files::WORKSPACE_FILES_KEY;
 use appv3_core::machine::check_table;
 
 async fn session(pool: &DbPool, workspace: &str) -> String {
@@ -33,13 +34,13 @@ fn resolved(p: &Path) -> String {
 }
 
 /// The session's whole model window, oldest first, as `(marker key, text)`;
-/// the key is `""` for a row that is neither note.
+/// the key is `""` for a row that is none of these notes.
 async fn window(pool: &DbPool, sid: &str) -> Vec<(&'static str, String)> {
     let rows = db::llm_window_rows(pool, sid, true).await.unwrap();
     rows.into_iter()
         .map(|r| {
             let extra = r.extra_json().unwrap_or_default();
-            let key = [WORKSPACE_NOTE_KEY, PROJECT_INSTRUCTIONS_KEY].into_iter().find(|k| extra.get(*k).is_some()).unwrap_or("");
+            let key = [WORKSPACE_NOTE_KEY, PROJECT_INSTRUCTIONS_KEY, WORKSPACE_FILES_KEY].into_iter().find(|k| extra.get(*k).is_some()).unwrap_or("");
             if !key.is_empty() {
                 assert!(r.pinned && r.kind == db::kind::NOTE && extra.get("hidden_from_user") == Some(&serde_json::json!(true)), "{key} is a hidden, pinned note");
             }
@@ -48,22 +49,29 @@ async fn window(pool: &DbPool, sid: &str) -> Vec<(&'static str, String)> {
         .collect()
 }
 
-/// A project's `AGENTS.md` is said once, right after the first
-/// `<workspace>` note and before anything the user says.
+/// A project's `AGENTS.md` and its files are said once, right after the
+/// first `<workspace>` note and before anything the user says.
 #[tokio::test]
 async fn a_project_session_is_given_its_agents_md_after_the_workspace_note() {
     let (dir, pool) = pool().await;
-    std::fs::write(dir.path().join("AGENTS.md"), "\nRun make verify.\n\n").unwrap();
-    let ws = resolved(dir.path());
+    let app = dir.path().join("app");
+    std::fs::create_dir_all(&app).unwrap();
+    std::fs::write(app.join("AGENTS.md"), "\nRun make verify.\n\n").unwrap();
+    let ws = resolved(&app);
     let sid = session(&pool, &ws).await;
     assert!(transition(&pool, &sid, AnnounceEvent::sync(&ws)).await.unwrap());
     db::save_message(&pool, &sid, NewMessage::user("hi")).await.unwrap();
-    std::fs::write(dir.path().join("AGENTS.md"), "Edited mid-session.").unwrap();
+    std::fs::write(app.join("AGENTS.md"), "Edited mid-session.").unwrap();
+    std::fs::write(app.join("new.rs"), "").unwrap();
     assert!(!transition(&pool, &sid, AnnounceEvent::sync(&ws)).await.unwrap());
 
     let instructions = instructions_note("AGENTS.md", "Run make verify.", false);
     assert_eq!(instructions, "<project_instructions source=\"AGENTS.md\">\nRun make verify.\n</project_instructions>");
-    assert_eq!(window(&pool, &sid).await, [(WORKSPACE_NOTE_KEY, first_note(&ws, false)), (PROJECT_INSTRUCTIONS_KEY, instructions), ("", "hi".into())]);
+    let files = "<workspace_files>\nFiles in the workspace at the start (ignored folders left out):\nAGENTS.md\n</workspace_files>".to_string();
+    assert_eq!(
+        window(&pool, &sid).await,
+        [(WORKSPACE_NOTE_KEY, first_note(&ws, false)), (PROJECT_INSTRUCTIONS_KEY, instructions), (WORKSPACE_FILES_KEY, files), ("", "hi".into())]
+    );
 }
 
 /// No file, an empty one, or one over the size cap: no note. The
@@ -101,7 +109,7 @@ async fn instructions_come_from_the_first_file_with_text_within_the_cap() {
 }
 
 /// Another folder (not a checkout of the same repository) brings its own
-/// instructions, which say they replace the earlier ones.
+/// instructions, which say they replace the earlier ones, and its files.
 #[tokio::test]
 async fn a_move_to_another_project_brings_its_instructions() {
     let (dir, pool) = pool().await;
@@ -110,18 +118,22 @@ async fn a_move_to_another_project_brings_its_instructions() {
         std::fs::create_dir_all(d).unwrap();
         std::fs::write(d.join("AGENTS.md"), rule).unwrap();
     }
+    std::fs::write(new.join("main.rs"), "").unwrap();
     let (old, new) = (resolved(&old), resolved(&new));
     let sid = session(&pool, &old).await;
     transition(&pool, &sid, AnnounceEvent::sync(&old)).await.unwrap();
     transition(&pool, &sid, AnnounceEvent::sync(&new)).await.unwrap();
 
+    let files = |paths: &str| format!("<workspace_files>\nFiles in the workspace at the start (ignored folders left out):\n{paths}\n</workspace_files>");
     assert_eq!(
         window(&pool, &sid).await,
         [
             (WORKSPACE_NOTE_KEY, first_note(&old, false)),
             (PROJECT_INSTRUCTIONS_KEY, instructions_note("AGENTS.md", "Old rule.", false)),
+            (WORKSPACE_FILES_KEY, files("AGENTS.md")),
             (WORKSPACE_NOTE_KEY, moved_note(&old, &new, false, false)),
             (PROJECT_INSTRUCTIONS_KEY, instructions_note("AGENTS.md", "New rule.", true)),
+            (WORKSPACE_FILES_KEY, files("AGENTS.md\nmain.rs")),
         ]
     );
     assert!(instructions_note("AGENTS.md", "New rule.", true).contains("These replace any project instructions given earlier"));
@@ -210,10 +222,16 @@ async fn an_undo_keeps_the_note_of_a_move() {
     db::update_session(&pool, &sid, db::SessionUpdate { revert: Some(Some(boundary)), ..Default::default() }).await.unwrap();
     db::cleanup_reverted_tail(&pool, &sid).await.unwrap();
 
-    let window: Vec<String> = db::llm_window_rows(&pool, &sid, true).await.unwrap().into_iter().filter_map(|r| r.content).collect();
+    let window: Vec<(&str, String)> = window(&pool, &sid).await.into_iter().map(|(k, t)| (k, if k == WORKSPACE_FILES_KEY { String::new() } else { t })).collect();
     assert_eq!(
         window,
-        [first_note(&old, false), moved_note(&old, &new, false, false), instructions_note("AGENTS.md", "Moved rule.", true)],
+        [
+            (WORKSPACE_NOTE_KEY, first_note(&old, false)),
+            (WORKSPACE_FILES_KEY, String::new()),
+            (WORKSPACE_NOTE_KEY, moved_note(&old, &new, false, false)),
+            (PROJECT_INSTRUCTIONS_KEY, instructions_note("AGENTS.md", "Moved rule.", true)),
+            (WORKSPACE_FILES_KEY, String::new()),
+        ],
         "the user messages are undone, the notes stay"
     );
     assert!(!transition(&pool, &sid, AnnounceEvent::sync(&new)).await.unwrap(), "the agent was told already");
@@ -230,7 +248,7 @@ async fn two_turns_racing_write_one_note() {
     let runs = (0..8).map(|_| transition(&pool, &sid, AnnounceEvent::sync(&ws)));
     let wins = futures::future::join_all(runs).await.into_iter().filter(|r| *r.as_ref().unwrap()).count();
     assert_eq!(wins, 1);
-    assert_eq!(window(&pool, &sid).await.len(), 2, "one `<workspace>` note and one `<project_instructions>`");
+    assert_eq!(window(&pool, &sid).await.len(), 3, "one `<workspace>` note, one `<project_instructions>` and one `<workspace_files>`");
 }
 
 /// `announced_workspace` is written only by [`transition`] (`appv3/AGENTS.md`

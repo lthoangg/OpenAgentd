@@ -114,7 +114,6 @@ pub struct QueueArgs<'a> {
     pub model_provided: bool,
     pub thinking_level: Option<String>,
     pub thinking_level_provided: bool,
-    pub fast: bool,
     /// "Queue until done": the running turn does not read it; it starts a
     /// turn of its own once that one ends (`db::HOLD_UNTIL_TURN_END`).
     pub hold_until_turn_end: bool,
@@ -136,9 +135,6 @@ pub async fn persist_queued_user_message(pool: &DbPool, a: QueueArgs<'_>) -> Api
     }
     if let Some(t) = a.thinking_level.as_ref().filter(|t| !t.is_empty()) {
         extra.insert("thinking_level".into(), json!(t));
-    }
-    if a.fast {
-        extra.insert("service_tier".into(), json!("fast"));
     }
     if !metas.is_empty() {
         extra.insert("attachments".into(), Value::Array(metas.clone()));
@@ -164,9 +160,6 @@ pub async fn persist_queued_user_message(pool: &DbPool, a: QueueArgs<'_>) -> Api
         }
         if let Some(t) = row.thinking_level.as_ref().filter(|t| !t.is_empty()) {
             extra.insert("thinking_level".into(), json!(t));
-        }
-        if a.fast {
-            extra.insert("service_tier".into(), json!("fast"));
         }
     }
     let queued = if a.hold_until_turn_end {
@@ -446,7 +439,6 @@ mod tests {
             model_provided: false,
             thinking_level: None,
             thinking_level_provided: false,
-            fast: false,
             hold_until_turn_end: hold,
             extra: None,
         };
@@ -488,7 +480,6 @@ mod tests {
             model_provided: false,
             thinking_level: None,
             thinking_level_provided: false,
-            fast: false,
             hold_until_turn_end: false,
             extra: None,
         };

@@ -18,7 +18,8 @@ import type { InputComposerHandle } from '@/components/InputComposer'
 import { composerRef } from '@/__tests__/helpers/chatview/composer-handle'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { _resetKeyboardForTests } from '@/lib/keyboard/dispatcher'
-import { requestComposerInsert } from '@/lib/composer-insert'
+import { requestComposerInsert } from '@/lib/composer/composer-insert'
+import { composerDrafts } from '@/lib/composer-drafts'
 import { noteShellResume, watchShellResume } from '@/lib/shell-resume'
 import { useAgentStore } from '@/stores/useAgentStore'
 import { useUIStore } from '@/stores/useUIStore'
@@ -776,6 +777,45 @@ describe('useSessionBootstrap draft in two windows', () => {
 
     otherWindowSaves([['session-1', { value: 'stale text' }]])
 
+    expect(setValue).not.toHaveBeenCalled()
+  })
+})
+
+describe('useSessionBootstrap draft keys', () => {
+  afterEach(() => {
+    localStorage.removeItem('oa.drafts.composer.v1')
+  })
+
+  it('writes a view’s draft under its own session, not the one the store still names', () => {
+    // Opening a session mounts its chat view while the store still names the
+    // session being left; the new composer reports an empty box first.
+    composerDrafts.set('session-1', { value: 'half a thought' })
+    let result: ReturnType<typeof useSessionBootstrap> | null = null
+    render(<Harness sessionId="session-2" loadSession={mock(async () => {})} connectStream={() => new AbortController()} onResult={(r) => { result = r }} />)
+    useAgentStore.setState({ sessionId: 'session-1' })
+
+    act(() => { result!.handleDraftValueChange('') })
+
+    expect(composerDrafts.get('session-1')).toEqual({ value: 'half a thought' })
+    composerDrafts.delete('session-1')
+  })
+})
+
+describe('useSessionBootstrap queued message back in the composer', () => {
+  it('adds it after what is typed, with its files and mentions, replacing nothing', () => {
+    const appendValue = mock((_text: unknown, _options?: unknown) => {})
+    const setValue = mock((_text: unknown) => {})
+    const addFiles = mock((_files: unknown) => {})
+    render(<Harness loadSession={mock(async () => {})} connectStream={() => new AbortController()} inputRef={composerRef({ appendValue, setValue, addFiles })} />)
+    setValue.mockClear()
+    const file = new File(['x'], 'a.txt')
+
+    act(() => {
+      window.dispatchEvent(new CustomEvent('queue:restore-draft', { detail: { content: 'Then run lint', files: [file], mentions: ['src/a.ts'] } }))
+    })
+
+    expect(appendValue.mock.calls).toEqual([['Then run lint', { paragraph: true, mentions: ['src/a.ts'] }]])
+    expect(addFiles.mock.calls).toEqual([[[file]]])
     expect(setValue).not.toHaveBeenCalled()
   })
 })

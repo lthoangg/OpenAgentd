@@ -27,9 +27,16 @@ pub(super) fn resp_parts(parts: &[ContentBlock]) -> Vec<Value> {
             ContentBlock::ImageUrl { url, detail, .. } => {
                 json!({"type": "input_image", "image_url": url, "detail": detail.clone().unwrap_or_else(|| "auto".into())})
             }
+            ContentBlock::ImageData { data, media_type } if media_type == "application/pdf" => {
+                json!({"type": "input_file", "filename": "document.pdf", "file_data": format!("data:{media_type};base64,{data}")})
+            }
+            ContentBlock::ImageData { data, media_type } if media_type.starts_with("audio/") => {
+                json!({"type": "input_audio", "audio_url": format!("data:{media_type};base64,{data}")})
+            }
             ContentBlock::ImageData { data, media_type } => {
                 json!({"type": "input_image", "image_url": format!("data:{media_type};base64,{data}"), "detail": "auto"})
             }
+            ContentBlock::MediaFile { path, media_type } => json!({"type": "input_text", "text": crate::media::unavailable_note(path, media_type)}),
         })
         .collect()
 }
@@ -172,7 +179,7 @@ impl ResponsesHandler {
         }
         let tier = py_str_or_empty(merged.get("service_tier")).to_lowercase();
         if !CODEX_NO_SERVICE_TIER.contains(&tier.as_str()) {
-            body.insert("service_tier".into(), json!(if tier == "fast" { "priority".to_string() } else { tier }));
+            body.insert("service_tier".into(), json!(tier));
         }
         Value::Object(body)
     }
@@ -210,7 +217,7 @@ impl ResponsesHandler {
         }
         if let Some(tier) = kw_str(merged, "service_tier").filter(|s| !s.is_empty()) {
             if self.base_url.contains("api.openai.com") {
-                body.insert("service_tier".into(), json!(if tier == "fast" { "priority" } else { tier }));
+                body.insert("service_tier".into(), json!(tier));
             }
         }
         self.customize_thinking(merged, &mut body);
@@ -221,7 +228,7 @@ impl ResponsesHandler {
         if let Some(turn) = self.codex() {
             let level = merged.get("thinking_level").filter(|v| !v.is_null());
             if matches!(level.and_then(|v| v.as_str()), Some("none" | "off")) {
-                body.insert("reasoning".into(), json!({"effort": "none"}));
+                body.insert("reasoning".into(), json!({"effort": super::official_off_effort(&self.model)}));
                 return;
             }
             let effort = match level {
@@ -238,7 +245,8 @@ impl ResponsesHandler {
         }
         match kw_str(merged, "thinking_level") {
             Some("none") | Some("off") => {
-                body.insert("reasoning".into(), json!({"effort": "none"}));
+                let effort = if self.base_url.contains("api.openai.com") { super::official_off_effort(&self.model) } else { "none" };
+                body.insert("reasoning".into(), json!({"effort": effort}));
             }
             Some(l) if !l.is_empty() => {
                 body.insert("reasoning".into(), json!({"effort": l, "summary": "auto"}));

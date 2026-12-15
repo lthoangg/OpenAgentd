@@ -53,6 +53,22 @@ describe('ApprovalCard', () => {
     expect(screen.getByRole('group', { name: 'Approval needed: shell' })).toBeTruthy()
   })
 
+  it('folds the why and the rule Always allow adds into one closed Details row', () => {
+    render(<ApprovalCard card={card()} onReply={() => {}} />)
+    const details = screen.getByText('Details').closest('details') as HTMLDetailsElement
+    expect(details.open).toBe(false)
+    expect(details.contains(screen.getByText('Why: your rule shell: git push *: ask'))).toBe(true)
+    expect(details.contains(screen.getByText('allow shell: git push *'))).toBe(true)
+    // The actions stay in view beside it.
+    expect(screen.getByRole('button', { name: 'Always allow' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Allow once' })).toBeTruthy()
+  })
+
+  it('has no Details row when there is nothing to say', () => {
+    render(<ApprovalCard card={card({ reasons: [], alwaysRule: null })} onReply={() => {}} />)
+    expect(screen.queryByText('Details')).toBeNull()
+  })
+
   it('posts Allow once once for a double tap', async () => {
     render(<ApprovalCard card={card()} onReply={() => {}} />)
     const allow = screen.getByRole('button', { name: 'Allow once' })

@@ -75,10 +75,13 @@ const BUILTIN: &[Spec] = &[
         start: Some(|_| {
             Box::pin(async {
                 appv3_mcp::set_event_publisher(appv3_agent::broadcaster::publish);
+                // Created even with no server, so the agent built next has
+                // the `mcp` tool: a plugin's servers arrive after it.
+                let manager = appv3_mcp::mcp_manager();
                 match appv3_mcp::config::load_config() {
                     Err(e) => tracing::error!("mcp_config_invalid err={}", e),
                     Ok(c) if c.servers.is_empty() => tracing::info!("mcp_no_servers_configured"),
-                    Ok(_) => appv3_mcp::mcp_manager().start().await,
+                    Ok(_) => manager.start().await,
                 }
                 Ok(())
             })
@@ -146,13 +149,10 @@ const BUILTIN: &[Spec] = &[
         critical: true,
         start: Some(|_| {
             Box::pin(async {
-                // The agent is built in; only its model can be missing. An
-                // unreadable settings.yaml is reported, and each session
-                // start reports it again until it is fixed.
-                match manager::agent_model_configured() {
-                    Ok(true) => {}
-                    Ok(false) => tracing::warn!("agent_model_unconfigured path={}", settings().runtime_settings_path().display()),
-                    Err(e) => tracing::error!("agent_settings_unreadable path={} error={}", settings().runtime_settings_path().display(), e),
+                // The agent is built in; only its model can be missing: the
+                // default agent's profile (`openagentd.md`) names it.
+                if !manager::agent_model_configured() {
+                    tracing::warn!("agent_model_unconfigured path={}", appv3_agent::profiles::default::default_file(&settings().agents_dir).display());
                 }
                 Ok(())
             })

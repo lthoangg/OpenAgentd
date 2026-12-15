@@ -29,6 +29,7 @@ import {
   formatSchedule,
   planDisplay,
   previewPageActionLabel,
+  webHalf,
 } from './displayArgs'
 
 /**
@@ -71,10 +72,12 @@ export function getToolDisplay(name: string, args: string | undefined): ToolDisp
     parsed = parsePartialJSON(args)
   }
 
-  const resultDisplay = name === 'plan' ? planDisplay(parsed) : getToolDisplayInternal(name, parsed)
+  // `web` is drawn as the half it runs; old web_search and web_fetch rows as themselves.
+  const shown = name === 'web' ? webHalf(args) : name
+  const resultDisplay = name === 'plan' ? planDisplay(parsed) : getToolDisplayInternal(shown, parsed)
   // A streaming plan reads better as its partial Markdown than as raw JSON.
   if (!isComplete && name !== 'plan') {
-    const shouldHideArgs = HIDE_ARGS_TOOLS.has(name)
+    const shouldHideArgs = HIDE_ARGS_TOOLS.has(shown)
     return {
       ...resultDisplay,
       formattedArgs: shouldHideArgs ? null : args,
@@ -114,9 +117,10 @@ function getToolDisplayInternal(name: string, parsed: Record<string, unknown>): 
   if (name === 'shell') {
     const description = str(parsed, 'description')
     const command = str(parsed, 'command')
-    // `stop` ends background command N instead of running one.
+    // `stop` alone ends background command N. A call with a command or a
+    // description is a run: some models send `stop` beside them.
     const stop = typeof parsed.stop === 'number' ? parsed.stop : null
-    if (stop !== null && !command) {
+    if (stop !== null && !command && !description) {
       const label = `Stop command ${stop}`
       return { header: <Arg>{label}</Arg>, headerTitle: label, formattedArgs: null }
     }
@@ -131,7 +135,7 @@ function getToolDisplayInternal(name: string, parsed: Record<string, unknown>): 
     }
   }
 
-  // ── web_search: conversational header with query ───────────────────
+  // ── web search (`web` with a query, or an old web_search call): the query ──
   if (name === 'web_search') {
     const query = str(parsed, 'query')
     const truncated = query ? trunc(query) : null
@@ -143,7 +147,7 @@ function getToolDisplayInternal(name: string, parsed: Record<string, unknown>): 
     }
   }
 
-  // ── web_fetch: conversational header with domain + path ────────────
+  // ── web fetch (`web` with a url, or an old web_fetch call): domain + path ──
   if (name === 'web_fetch') {
     const url = str(parsed, 'url')
     const label = url ? shortUrl(url) : null

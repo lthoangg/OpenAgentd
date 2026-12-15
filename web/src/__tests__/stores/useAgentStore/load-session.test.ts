@@ -121,7 +121,7 @@ describe("loadSession", () => {
     expect(useAgentStore.getState().leadName).toBe("lead")
   })
 
-  it("restores Codex fast mode from the latest user message", async () => {
+  it("still loads a message an older client sent in fast mode", async () => {
     mockSessionHistory.mockImplementation(() =>
       Promise.resolve(historyPage({
         model: "codex:gpt-5.4",
@@ -133,7 +133,9 @@ describe("loadSession", () => {
 
     await useAgentStore.getState().loadSession("sess-1")
 
-    expect(useAgentStore.getState().sessionFastMode).toBe(true)
+    const blocks = useAgentStore.getState().agentStreams.lead.blocks
+    expect(blocks).toHaveLength(1)
+    expect(blocks[0]).toMatchObject({ type: "user", content: "hi" })
   })
 
   it("falls back to live lead when history has no agent_name", async () => {

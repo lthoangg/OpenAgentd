@@ -477,7 +477,7 @@ fn format_window_suffix(
         .map(|resets_at| format!(" \u{00B7} {}", format_reset_in(resets_at, now_unix)))
         .unwrap_or_default();
     // Compact: the fact that the limit is reached is the signal; the
-    // provider-specific reason string is Settings → Models material.
+    // provider-specific reason string is Settings → Model providers material.
     let reached_suffix = rate_limit_reached_type
         .filter(|t| !t.is_empty())
         .map(|_| " \u{00B7} LIMIT REACHED")
@@ -1616,7 +1616,7 @@ mod tests {
         let rows = format_item_rows(&item, 1_000, 3);
         assert_eq!(rows.len(), 1);
         // Compact: the marker alone; the provider-specific reason string
-        // stays in Settings → Models, not the tray.
+        // stays in Settings → Model providers, not the tray.
         assert!(rows[0].text.ends_with("LIMIT REACHED"), "{}", rows[0].text);
         assert!(!rows[0].text.contains("workspace_member"));
     }

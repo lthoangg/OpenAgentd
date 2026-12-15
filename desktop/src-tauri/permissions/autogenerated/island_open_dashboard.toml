@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-island-open-dashboard"
+description = "Enables the island_open_dashboard command without any pre-configured scope."
+commands.allow = ["island_open_dashboard"]
+
+[[permission]]
+identifier = "deny-island-open-dashboard"
+description = "Denies the island_open_dashboard command without any pre-configured scope."
+commands.deny = ["island_open_dashboard"]

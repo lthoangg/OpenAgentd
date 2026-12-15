@@ -448,7 +448,7 @@ async fn letters_through_the_mailbox_open_only_with_the_roster_key() {
     let server = join(&fake, &base, &mut phone, &account).await;
     let to = phone.cloud.device_id();
     let ctx = letter::Context { account_id: &account, sender_id: &server.cloud.device_id(), recipient_id: &to, kind: letter::Kind::Done };
-    let text = letter::Text { v: 1, title: "Done".into(), body: "Tests pass.".into(), session: Some("s1".into()), at: 1 };
+    let text = letter::Text { v: 1, title: "Done".into(), body: "Tests pass.".into(), session: Some("s1".into()), at: 1, ask: None };
     let sealed = letter::seal(&server.cloud.keys.r#box, &server.box_of(&to).unwrap(), &ctx, &text).unwrap();
     server.cloud.send_letter(&to, letter::Kind::Done, &sealed, Some("s1")).await.unwrap();
     let got = phone.cloud.letters().await.unwrap();

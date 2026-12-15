@@ -3,7 +3,7 @@ import { defineMachine } from '@/utils/machine'
 /**
  * A surface asked for before the chat view can place it
  * (``useUIStore.overlayRequest``): a ``/scheduler`` or ``/telemetry`` link,
- * the home-screen widget, Usage from the palette or a turn. On a cold start
+ * Usage from the palette or a turn. On a cold start
  * the ask comes before the chat view mounts, so it is kept until the chat
  * view takes it, once. A later ask replaces an earlier one: both are
  * overlays, and only one shows.

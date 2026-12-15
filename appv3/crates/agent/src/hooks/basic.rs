@@ -1,4 +1,4 @@
-//! Small hooks: workspace instructions, runtime protocol, memory context,
+//! Small hooks: workspace instructions, the system prompt, memory context,
 //! tool-result offload, queued-message injection. The date is a note in the
 //! history (`crate::date_note`), not a hook.
 
@@ -102,22 +102,25 @@ pub(crate) fn same_file(a: &Path, b: &Path) -> bool {
     }
 }
 
-// ── RuntimeProtocolHook ──────────────────────────────────────────────────────
+// ── SystemPromptHook ─────────────────────────────────────────────────────────
 
-/// Appends the runtime protocol (instruction sources, secrets, workspace and
-/// git safety) to every agent. It lives here, not in the built-in prompt,
-/// because an agent file's own prompt replaces that prompt entirely. Then
-/// the app guide and the memory rules: unconditional, since with no pages
-/// yet the agent still has to learn it may save the first one (the pages
-/// themselves are in a note, `crate::memory_note`). A delegated session gets
-/// the same text as its sender (it is a copy of it), which keeps the cached
-/// prompt prefix shared.
-pub struct RuntimeProtocolHook;
+/// Builds the system prompt of every agent: the built-in rules
+/// (`prompts::core`), then the agent's own instructions (its profile's
+/// body, which the session set as the agent's prompt), then the app guide
+/// and the memory rules: unconditional, since with no pages yet the agent
+/// still has to learn it may save the first one (the pages themselves are in
+/// a note, `crate::memory_note`). The rules come first and are added here,
+/// not in the profile, so no profile can leave them out. A delegated session
+/// gets the same text as its sender (it is a copy of it), which keeps the
+/// cached prompt prefix shared.
+pub struct SystemPromptHook;
 
 #[async_trait]
-impl Hook for RuntimeProtocolHook {
+impl Hook for SystemPromptHook {
     async fn before_agent(&self, _ctx: &RunContext, state: &mut AgentState) {
-        append_block(&mut state.system_prompt, prompts::runtime_protocol());
+        let own = std::mem::take(&mut state.system_prompt);
+        append_block(&mut state.system_prompt, prompts::core());
+        append_block(&mut state.system_prompt, &own);
         append_block(&mut state.system_prompt, prompts::app_guide());
         append_block(&mut state.system_prompt, prompts::memory_protocol());
     }
@@ -127,6 +130,13 @@ impl Hook for RuntimeProtocolHook {
 
 pub const DEFAULT_CHAR_THRESHOLD: usize = 40_000;
 pub const DEFAULT_PREVIEW_CHARS: usize = 1000;
+/// How an offloaded result starts; the saved file's path follows it.
+const OFFLOAD_HEADER: &str = "[Tool result offloaded — content saved to session artifacts]\nFile: ";
+
+/// The file an offloaded result's header names.
+pub fn offloaded_path(result: &str) -> Option<&str> {
+    result.strip_prefix(OFFLOAD_HEADER)?.lines().next().filter(|p| !p.is_empty())
+}
 
 pub struct ToolResultOffloadHook {
     pub char_threshold: usize,
@@ -145,46 +155,62 @@ impl Hook for ToolResultOffloadHook {
     fn wraps_nested_calls(&self) -> bool {
         false
     }
-    async fn after_tool(&self, ctx: &RunContext, meta: &SharedMeta, tc: &ToolCall, _scope: &mut ToolCallScope, result: &mut String) {
+    async fn after_tool(&self, ctx: &RunContext, _meta: &SharedMeta, tc: &ToolCall, _scope: &mut ToolCallScope, result: &mut String) {
         let chars = result.chars().count();
         let name = tc.function.name.as_str();
         if self.char_threshold == 0 || chars <= self.char_threshold || name == "read" || name == "skill" {
             return;
         }
-        let tc_id = if tc.id.is_empty() { format!("tc_{name}") } else { tc.id.clone() };
         let dir = appv3_tools::paths::session_artifacts_dir(ctx.session_id.as_deref()).join(".tool_results").join(&ctx.agent_name);
-        let digest = Sha256::digest(tc_id.as_bytes());
-        let hex: String = digest.iter().map(|b| format!("{b:02x}")).collect();
-        let dest = dir.join(format!("{hex}.txt"));
-        let write = std::fs::create_dir_all(&dir).and_then(|_| appv3_core::secret_files::write_secret_file(&dest, result));
-        if let Err(e) = write {
-            tracing::warn!("tool_result_offload_write_failed agent={} tool={} tool_call_id={} error={}", ctx.agent_name, name, tc_id, e);
-            return;
+        match self.offload(&dir, name, &tc.id, result) {
+            Ok(compact) => {
+                tracing::info!(
+                    "tool_result_offloaded agent={} tool={} tool_call_id={} chars={} path={}",
+                    ctx.agent_name,
+                    name,
+                    tc.id,
+                    chars,
+                    offloaded_path(&compact).unwrap_or("")
+                );
+                *result = compact;
+            }
+            Err(e) => tracing::warn!("tool_result_offload_write_failed agent={} tool={} tool_call_id={} error={}", ctx.agent_name, name, tc.id, e),
         }
+    }
+}
+
+impl ToolResultOffloadHook {
+    /// `result` as a header and previews, its full text saved under `dir`.
+    /// Shell has already saved a cut result's full output, so that file is
+    /// the one named and nothing is written.
+    fn offload(&self, dir: &Path, name: &str, tc_id: &str, result: &str) -> std::io::Result<String> {
+        let chars = result.chars().count();
         let lines = result.matches('\n').count() + 1;
+        let (path, size) = match appv3_tools::shell::spill_path(result).filter(|_| name == "shell") {
+            Some(spilled) => {
+                let bytes = std::fs::metadata(spilled).map(|m| m.len()).unwrap_or(0);
+                (spilled.to_string(), format!("{} bytes (full output)", thousands(bytes as usize)))
+            }
+            None => {
+                // A call with no id is named by its text, so two of them never share a file.
+                let digest = if tc_id.is_empty() { Sha256::digest(format!("{name}\0{result}").as_bytes()) } else { Sha256::digest(tc_id.as_bytes()) };
+                let hex: String = digest.iter().map(|b| format!("{b:02x}")).collect();
+                let dest = dir.join(format!("{hex}.txt"));
+                std::fs::create_dir_all(dir).and_then(|_| appv3_core::secret_files::write_secret_file(&dest, result))?;
+                (dest.display().to_string(), format!("{} lines · {} chars", thousands(lines), thousands(chars)))
+            }
+        };
         let p = self.preview_chars;
         let head = head_chars(result, p).trim_end().to_string();
         let tail = if chars > p * 2 { tail_chars(result, p).trim_start().to_string() } else { String::new() };
         let omitted = if !tail.is_empty() { chars - p * 2 } else { chars.saturating_sub(p) };
-        let path = dest.display().to_string();
-        let mut compact = format!(
-            "[Tool result offloaded — content saved to session artifacts]\nFile: {path}\nSize: {} lines · {} chars\n\nPreview (first):\n{head}",
-            thousands(lines),
-            thousands(chars)
-        );
+        let mut compact = format!("{OFFLOAD_HEADER}{path}\nSize: {size}\n\nPreview (first):\n{head}");
         if !tail.is_empty() {
             compact.push_str(&format!("\n… ({} chars omitted)\n\nPreview (last):\n{tail}", thousands(omitted)));
         } else if chars > p {
             compact.push_str(&format!("\n… ({} more chars — use read to load full output)", thousands(omitted)));
         }
-        tracing::info!("tool_result_offloaded agent={} tool={} tool_call_id={} chars={} path={}", ctx.agent_name, name, tc_id, chars, path);
-        let mut m = meta.lock().unwrap();
-        let entry = m.entry("_offloaded_tool_results").or_insert_with(|| json!({}));
-        if let Some(o) = entry.as_object_mut() {
-            o.insert(tc_id, json!({"offloaded": true, "path": path, "lines": lines, "chars": chars}));
-        }
-        drop(m);
-        *result = compact;
+        Ok(compact)
     }
 }
 
@@ -324,6 +350,48 @@ impl Hook for QueuedInjectionHook {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn big(text: &str) -> String {
+        text.repeat(DEFAULT_CHAR_THRESHOLD / text.len() + 10)
+    }
+
+    fn saved_files(dir: &Path) -> usize {
+        std::fs::read_dir(dir).map(|d| d.count()).unwrap_or(0)
+    }
+
+    #[test]
+    fn an_offloaded_result_names_its_file_and_keeps_the_whole_text_there() {
+        let d = tempfile::tempdir().unwrap();
+        let result = big("line\n");
+        let compact = ToolResultOffloadHook::default().offload(d.path(), "web", "call_1", &result).unwrap();
+        let path = offloaded_path(&compact).expect("header names the file");
+        assert_eq!(std::fs::read_to_string(path).unwrap(), result);
+        assert!(compact.len() < 3 * DEFAULT_PREVIEW_CHARS, "{} chars inline", compact.len());
+        assert_eq!(offloaded_path("plain result"), None);
+    }
+
+    #[test]
+    fn calls_with_no_id_get_a_file_each() {
+        let d = tempfile::tempdir().unwrap();
+        let hook = ToolResultOffloadHook::default();
+        let a = hook.offload(d.path(), "web", "", &big("a")).unwrap();
+        let b = hook.offload(d.path(), "web", "", &big("b")).unwrap();
+        assert_ne!(offloaded_path(&a), offloaded_path(&b));
+        assert_eq!(saved_files(d.path()), 2);
+    }
+
+    #[test]
+    fn a_cut_shell_result_points_at_the_file_shell_saved() {
+        let d = tempfile::tempdir().unwrap();
+        let spill = d.path().join("shell.txt");
+        std::fs::write(&spill, "full output").unwrap();
+        let result = format!("[Failed — exit code 1]\n\n...output truncated — full output saved to {}\n\n{}", spill.display(), big("x"));
+        let own = d.path().join("own");
+        let compact = ToolResultOffloadHook::default().offload(&own, "shell", "call_1", &result).unwrap();
+        assert_eq!(offloaded_path(&compact), Some(spill.to_str().unwrap()));
+        assert!(compact.contains("Size: 11 bytes (full output)"), "{compact}");
+        assert_eq!(saved_files(&own), 0, "no second, cut copy");
+    }
 
     /// The UI links a cited file only when it can find it; a path from the
     /// root is the one form it never has to guess at. The root itself is a

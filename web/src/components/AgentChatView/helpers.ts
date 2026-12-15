@@ -31,17 +31,19 @@ export const BASE_SLASH_COMMANDS: SlashCommand[] = [
   { id: 'redo-all', label: 'Redo all', description: 'Redo every message you undid, up to the latest' },
   { id: 'new', label: 'New session', description: 'Start a new session', shortcut: 'newSession' },
   { id: 'init', label: 'Init', description: 'Create or update AGENTS.md for this workspace' },
+  { id: 'onboard', label: 'Onboard', description: 'Tell the agent about you' },
   { id: 'connectors', label: 'Connectors', description: 'Connectors for this session', aliases: ['mcp'] },
 ]
 
 /**
- * Typed commands that run without a row in the menu: ``/model`` and
- * ``/think`` open the picker the model button under the box already opens,
- * and ``/compact`` and ``/mcp`` are the earlier names of two that are listed.
+ * Typed commands that run without a row in the menu: ``/model``, ``/think``
+ * and ``/account`` open the run chip's menus under the box, and
+ * ``/compact`` and ``/mcp`` are the earlier names of two that are listed.
  */
 const TYPED_SLASH_COMMANDS: Record<string, string> = {
   model: 'model',
   think: 'think',
+  account: 'account',
   compact: 'summarize',
   mcp: 'connectors',
   redo_all: 'redo-all',

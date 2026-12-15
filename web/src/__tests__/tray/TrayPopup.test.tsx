@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import '@testing-library/jest-dom'
+import userEvent from '@testing-library/user-event'
 import type { TrayUsageResult } from '@/tray/usage'
 
 const NOW = Math.floor(Date.now() / 1000)
@@ -93,14 +94,16 @@ describe('TrayPopup', () => {
     expect(within(card).getByText('5-hour')).toBeInTheDocument()
     expect(within(card).getByText('Weekly')).toBeInTheDocument()
     expect(screen.getAllByText('ChatGPT')).toHaveLength(1)
-    expect(screen.getByText('Getting close')).toBeInTheDocument()
+    // 76% is past the warn line, not near the limit: the row says so, the head does not.
+    expect(within(card).getByText('76%')).toHaveAttribute('data-tone', 'warn')
+    expect(within(card).queryByText(/near limit/i)).toBeNull()
   })
 
   // "Usage" meant quotas here and spend in the app.
   it('calls the quotas "Usage limits"', async () => {
     render(<TrayPopup />)
     await screen.findByRole('group', { name: 'ChatGPT' })
-    expect(screen.getByText('Usage limits')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Usage limits' })).toBeInTheDocument()
     expect(screen.queryByText('Usage')).toBeNull()
     expect(screen.getByRole('button', { name: 'Refresh usage limits' })).toBeInTheDocument()
   })
@@ -144,7 +147,6 @@ describe('TrayPopup', () => {
     expect(within(bare).getByText('Rate limited · Retry later')).toBeInTheDocument()
     expect(within(bare).queryByRole('button', { name: /reconnect/i })).not.toBeInTheDocument()
 
-    expect(screen.getByText('Usage delayed')).toBeInTheDocument()
     expect(screen.queryByText('Limit reached')).not.toBeInTheDocument()
   })
 
@@ -176,7 +178,6 @@ describe('TrayPopup', () => {
     answer = () => new Promise(() => {})
     render(<TrayPopup />)
 
-    expect(screen.getByText('Checking')).toBeInTheDocument()
     expect(screen.getByLabelText('Loading usage')).toHaveAttribute('aria-busy', 'true')
     expect(screen.queryByText(/no providers/i)).not.toBeInTheDocument()
   })
@@ -186,7 +187,6 @@ describe('TrayPopup', () => {
     render(<TrayPopup />)
 
     expect(await screen.findByText("Can't reach This computer")).toBeInTheDocument()
-    expect(screen.getByText("Can't reach")).toBeInTheDocument()
     expect(screen.queryByText('Offline')).toBeNull()
     expect(screen.queryByText(/error sending request/)).not.toBeInTheDocument()
     expect(screen.getByText("The server didn't answer. It may be stopped or asleep.")).toBeInTheDocument()
@@ -244,7 +244,7 @@ describe('TrayPopup', () => {
     expect(calls.some(([cmd]) => cmd === 'tray_sessions')).toBe(false)
   })
 
-  it('offers Settings → Models when no account is connected', async () => {
+  it('offers Settings → Model providers when no account is connected', async () => {
     answer = async () => ({ ...usageResult, summary: { checked_at: NOW, items: [] } })
     render(<TrayPopup />)
 
@@ -252,7 +252,7 @@ describe('TrayPopup', () => {
     expect(actions()).toEqual(['usage_manage'])
   })
 
-  it('sends Reconnect to Settings → Models', async () => {
+  it('sends Reconnect to Settings → Model providers', async () => {
     render(<TrayPopup />)
 
     fireEvent.click(await screen.findByRole('button', { name: 'Reconnect GitHub Copilot' }))
@@ -355,7 +355,6 @@ describe('TrayPopup', () => {
     expect(screen.getByRole('button', { name: 'Server: Mac Studio' })).toBeInTheDocument()
     expect(screen.getByLabelText('Loading usage')).toBeInTheDocument()
     expect(screen.queryByText('5-hour')).toBeNull()
-    expect(screen.getByText('Checking')).toBeInTheDocument()
   })
 
   it('reads a picked server once', async () => {
@@ -488,5 +487,95 @@ describe('TrayPopup', () => {
     } finally {
       listenDelayMs = 0
     }
+  })
+
+  it('says the full reset time to assistive tech while the row shows the short form', async () => {
+    render(<TrayPopup />)
+    const meter = await screen.findByRole('meter', { name: 'ChatGPT 5-hour' })
+    expect(meter).toHaveAttribute('aria-valuetext', '42% used, resets in 1h')
+    expect(within(screen.getByRole('group', { name: 'ChatGPT' })).getByText('· 1h')).toBeInTheDocument()
+  })
+
+  it('names the only server plainly, with no picker to open', async () => {
+    answer = async () => ({ ...usageResult, servers: [{ id: 'bundled', name: 'This computer', detail: null }] })
+    render(<TrayPopup />)
+    await screen.findByText('5-hour')
+    expect(screen.queryByRole('button', { name: /^Server/ })).toBeNull()
+    expect(screen.getByText('This computer')).toBeInTheDocument()
+  })
+
+  describe('with several accounts of one provider', () => {
+    const account = (name: string, primary: number, secondary: number) => ({
+      provider: 'openai',
+      label: 'ChatGPT',
+      status: 'ok',
+      stale: false,
+      account: name,
+      usage: {
+        provider: 'openai',
+        limits: [{
+          primary: { used_percent: primary, window_minutes: 300, resets_at: NOW + 3600 },
+          secondary: { used_percent: secondary, window_minutes: 10_080, resets_at: NOW + 86_400 },
+        }],
+      },
+    })
+    const many: TrayUsageResult = {
+      ...usageResult,
+      summary: {
+        checked_at: NOW,
+        items: [
+          account('Work', 34, 50),
+          account('Team', 20, 10),
+          account('Personal', 96, 40),
+          { provider: 'openai', label: 'ChatGPT', status: 'credentials_missing', stale: false, account: 'Old', usage: null },
+        ],
+      },
+    }
+
+    it('gives each account one row with its fullest limit, the one near a limit first', async () => {
+      answer = async () => many
+      render(<TrayPopup />)
+      const group = await screen.findByRole('group', { name: 'ChatGPT' })
+      expect(within(group).getByText('4 accounts')).toBeInTheDocument()
+      expect(within(group).getByText('1 near limit')).toBeInTheDocument()
+      const rows = within(group).getAllByRole('button', { expanded: false })
+      expect(rows.map((row) => row.getAttribute('aria-label'))).toEqual([
+        'Personal: 5-hour 96% used, resets in 1h',
+        'Work: Weekly 50% used, resets in 1d',
+        'Team: 5-hour 20% used, resets in 1h',
+        'Old: Reconnect to see limits',
+      ])
+      // Folded, an account's limits are not meters of their own.
+      expect(screen.queryAllByRole('meter')).toHaveLength(0)
+    })
+
+    it('unfolds an account by click and by keyboard, and keeps it unfolded across a refresh', async () => {
+      answer = async () => many
+      render(<TrayPopup />)
+      const work = await screen.findByRole('button', { name: /^Work:/ })
+      fireEvent.click(work)
+      expect(work).toHaveAttribute('aria-expanded', 'true')
+      const body = screen.getByRole('group', { name: 'ChatGPT · Work' })
+      expect(within(body).getByRole('meter', { name: 'ChatGPT · Work 5-hour' })).toHaveAttribute('aria-valuenow', '34')
+
+      fireEvent.keyDown(document, { key: 'r', metaKey: true })
+      await waitFor(() => expect(usageCalls().filter((args) => args?.force)).toHaveLength(1))
+      expect(await screen.findByRole('button', { name: /^Work:/, expanded: true })).toBeInTheDocument()
+
+      const team = screen.getByRole('button', { name: /^Team:/ })
+      team.focus()
+      await userEvent.keyboard('{Enter}')
+      expect(team).toHaveAttribute('aria-expanded', 'true')
+      await userEvent.keyboard(' ')
+      expect(team).toHaveAttribute('aria-expanded', 'false')
+    })
+
+    it('offers Reconnect inside an account that has no reading', async () => {
+      answer = async () => many
+      render(<TrayPopup />)
+      fireEvent.click(await screen.findByRole('button', { name: /^Old:/ }))
+      fireEvent.click(screen.getByRole('button', { name: 'Reconnect ChatGPT · Old' }))
+      expect(actions()).toEqual(['usage_manage'])
+    })
   })
 })

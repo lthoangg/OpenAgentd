@@ -96,6 +96,19 @@ impl ProcessTree {
         }
         let _ = tokio::time::timeout(Duration::from_secs(2), child.wait()).await;
     }
+
+    /// Kill the whole tree now, without waiting: for `Drop`, where
+    /// [`terminate`](Self::terminate) cannot be awaited.
+    pub fn kill(&self) {
+        #[cfg(unix)]
+        if let Some(pgid) = self.pgid {
+            let _ = nix::sys::signal::killpg(nix::unistd::Pid::from_raw(pgid), nix::sys::signal::Signal::SIGKILL);
+        }
+        #[cfg(windows)]
+        if let Some(job) = &self.job {
+            job.terminate();
+        }
+    }
 }
 
 #[cfg(windows)]

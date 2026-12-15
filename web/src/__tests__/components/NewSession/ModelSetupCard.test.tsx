@@ -29,7 +29,6 @@ function provider(id: string, overrides: Partial<ProviderInfo> = {}): ProviderIn
     cached_models: [],
     visible_models: [],
     is_disconnected: false,
-    supports_fast_mode: false,
     public_access: false,
     stored_credentials: [],
     env_pinned: false,
@@ -119,7 +118,7 @@ describe('ModelSetupCard', () => {
   it('connects a pasted key in one step: checks it, saves it, and refetches the agents', async () => {
     const calls = mockApi({
       'POST /settings/providers/anthropic/models': { provider: 'anthropic', models: ['claude-sonnet-5-5'], source: 'provider' },
-      'PUT /settings/providers/anthropic': { saved: true, default_model: 'anthropic:claude-sonnet-5-5', agents_updated: ['code.md'] },
+      'PUT /settings/providers/anthropic': { saved: true, default_model: 'anthropic:claude-sonnet-5-5' },
     })
     const { invalidated } = renderCard()
     const user = userEvent.setup()
@@ -127,12 +126,11 @@ describe('ModelSetupCard', () => {
     await user.type(screen.getByLabelText('anthropic API key'), PASTED)
     await user.click(screen.getByRole('button', { name: 'Connect' }))
 
-    await waitFor(() => expect(useToastStore.getState().toasts).toHaveLength(1))
+    await waitFor(() => expect(useGettingStartedStore.getState().offered).toBe(true))
     expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual(['POST /settings/providers/anthropic/models', 'PUT /settings/providers/anthropic'])
     expect(calls.every((c) => c.body?.api_key === PASTED)).toBe(true)
-    expect(useToastStore.getState().toasts[0]).toMatchObject({ tone: 'success', title: 'Anthropic connected' })
-    // In the user's words: "the model button", not this codebase's "run chip".
-    expect(useToastStore.getState().toasts[0].description).toBe('Replies use anthropic:claude-sonnet-5-5. Change it with the model button under the message box.')
+    // The next card names the model; a toast would cover its title.
+    expect(useToastStore.getState().toasts).toEqual([])
     expect(invalidated).toContainEqual([...queryKeys.agents()])
     expect(invalidated).toContainEqual([...queryKeys.settings.providers()])
     // The next screen asks how it will be used, then offers a model for read-only agents.
@@ -168,7 +166,7 @@ describe('ModelSetupCard', () => {
   })
 
   it('uses a detected provider with one click, letting the server pick the model', async () => {
-    const calls = mockApi({ 'POST /settings/default-model': { agents_updated: ['code.md'], provider_model: 'openai:gpt-6-sol' } })
+    const calls = mockApi({ 'POST /settings/default-model': { provider_model: 'openai:gpt-6-sol', set: true } })
     const providers = [
       ...FRESH.filter((p) => p.id !== 'openai' && p.id !== 'local'),
       provider('openai', { is_configured: true, env_pinned: true }),
@@ -180,10 +178,9 @@ describe('ModelSetupCard', () => {
     expect(screen.queryByText(/Start the server/)).toBeNull()
 
     await userEvent.setup().click(screen.getByRole('button', { name: 'Use OpenAI' }))
-    await waitFor(() => expect(useToastStore.getState().toasts).toHaveLength(1))
+    await waitFor(() => expect(useGettingStartedStore.getState().offered).toBe(true))
     expect(calls).toEqual([{ method: 'POST', path: '/settings/default-model', body: { provider: 'openai' } }])
-    expect(useToastStore.getState().toasts[0].description).toContain('gpt-6-sol')
-    expect(useGettingStartedStore.getState().offered).toBe(true)
+    expect(useToastStore.getState().toasts).toEqual([])
   })
 
   it('asks only for the missing provider when the agent already has a model', () => {
@@ -209,10 +206,10 @@ describe('ModelSetupCard', () => {
     expect(ready.queryByRole('button', { name: 'Use' })).toBeNull()
   })
 
-  it('points to Settings → Models & keys when it asks for one missing sign-in or key', () => {
+  it('points to Settings → Model providers when it asks for one missing sign-in or key', () => {
     const { onOpenProviders } = renderCard({ readiness: { status: 'needs-provider', model: 'anthropic:claude-sonnet-5-5', provider: provider('anthropic') } })
     const card = screen.getByTestId('model-setup-card')
-    expect(card.textContent).toContain('Or use a different model in Settings → Models & keys.')
+    expect(card.textContent).toContain('Or use a different model in Settings → Model providers.')
     expect(card.textContent).not.toContain('Settings → Agents')
     screen.getByRole('button', { name: 'More models' }).click()
     expect(onOpenProviders).toHaveBeenCalledTimes(1)
@@ -253,5 +250,16 @@ describe('ModelSetupCard', () => {
     ]
     renderCard({ providers })
     expect(screen.getByText('Models on your own server, no key needed').className).not.toContain('truncate')
+  })
+
+  it('lets the title of a ready model wrap on a narrow screen instead of cutting the name', () => {
+    const providers = [
+      ...FRESH.filter((p) => p.id !== 'local'),
+      provider('local', { kind: 'local', is_configured: true }),
+    ]
+    renderCard({ providers })
+    const title = screen.getByText(/is reachable$/)
+    expect(title.className).not.toContain('truncate')
+    expect(title.className).toContain('[overflow-wrap:anywhere]')
   })
 })

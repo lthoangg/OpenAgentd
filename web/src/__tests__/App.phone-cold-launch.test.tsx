@@ -4,6 +4,9 @@
  * the shell. The app then starts on it on this same page. A reload there
  * loaded the bundle twice, forgot the session the person was in, and threw
  * away the approval sheet a tapped "A device wants to join" had opened.
+ * A phone with a saved server too holds the app's start for the same check,
+ * and so does a tapped notification: neither starts the app on a server it
+ * is about to leave.
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
@@ -43,6 +46,8 @@ const onSavedServer = { ...noServer, base_url: LAN, servers: [{ base_url: LAN, n
 
 /** The shell: where the app is, and the taps it queued. */
 let opened = false
+/** The computer cannot be reached: the shell refuses to open it. */
+let openFails = false
 /** The server the shell is on before the launch check opens the computer. */
 let atLaunch: typeof noServer = noServer
 let taps: unknown[] = []
@@ -53,6 +58,7 @@ mock.module('@tauri-apps/api/core', () => ({
       case 'cloud_status': return { state: 'connected', fingerprint: 'AA11 BB22', signer: true }
       case 'cloud_devices': return [ME, MAC]
       case 'cloud_open_computer':
+        if (openFails) throw 'This computer is offline, or not signed in to your account.'
         opened = true
         return { status: onBridge, via: 'account' }
       case 'cloud_pending': return [{ enrollment_id: 'request-1', fingerprint: '9C02 E1B7', country: null, created_at: 1, expires_at: null }]
@@ -77,6 +83,7 @@ const { setApiBaseUrl } = await import('@/api/base-url')
 const { resetAccountRoute } = await import('@/lib/account-route')
 const { resetAppStart } = await import('@/lib/app-start')
 const { lastRouteStorageKey } = await import('@/lib/route-restore')
+const { takePendingSessionOpen } = await import('@/lib/pending-session-open')
 const { queryClient } = await import('@/lib/query-client')
 const { useBackendSwitchStore } = await import('@/stores/useBackendSwitchStore')
 
@@ -86,6 +93,7 @@ let reload = mock(() => {})
 
 beforeEach(() => {
   opened = false
+  openFails = false
   atLaunch = noServer
   taps = []
   sheetMounts = 0
@@ -146,12 +154,58 @@ describe('a cold launch on a phone with no server of its own', () => {
   })
 })
 
+describe('a tapped notification that launches a phone with no server of its own', () => {
+  it('starts the app on the computer it came from, with its session left for the root route', async () => {
+    taps = [{ kind: 'session', session: 'session-from-mac', sender: 'dev-mac' }]
+    render(<App />)
+    await launched()
+    expect(reload).not.toHaveBeenCalled()
+    expect(screen.getByTestId('app-running')).toBeTruthy()
+    expect(takePendingSessionOpen()).toBe('session-from-mac')
+  })
+})
+
 describe('a launch on a phone that has a saved server too', () => {
-  it('reloads onto the computer last used: the app had already started on the saved server', async () => {
-    atLaunch = onSavedServer
+  beforeEach(() => { atLaunch = onSavedServer })
+
+  it('starts the app on the computer last used, never on the saved server, without loading the page again', async () => {
+    render(<App />)
+    await launched()
+    expect(reload).not.toHaveBeenCalled()
+    expect(screen.getByTestId('app-running')).toBeTruthy()
+    expect(useBackendSwitchStore.getState().target).toBeNull()
+  })
+
+  it('comes back to the session the person was in', async () => {
+    window.localStorage.setItem(lastRouteStorageKey(), '/session-before')
+    render(<App />)
+    await launched()
+    expect(window.localStorage.getItem(lastRouteStorageKey())).toBe('/session-before')
+  })
+
+  it('keeps the approval sheet a tapped "A device wants to join" opened', async () => {
+    taps = [{ kind: 'approval' }]
+    render(<App />)
+    expect((await screen.findByTestId('approval-sheet')).textContent).toBe('request-1')
+    await launched()
+    expect(reload).not.toHaveBeenCalled()
+    expect(screen.getByTestId('approval-sheet').textContent).toBe('request-1')
+    expect(sheetMounts).toBe(1)
+  })
+
+  it('starts on the saved server when the computer last used cannot be opened', async () => {
+    openFails = true
     render(<App />)
     await screen.findByTestId('app-running')
-    await waitFor(() => expect(opened).toBe(true))
-    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1))
+    expect(reload).not.toHaveBeenCalled()
+    expect(opened).toBe(false)
+  })
+
+  it('starts on the saved server at once when no computer was used last', async () => {
+    atLaunch = { ...onSavedServer, last_account_device: null as unknown as string }
+    render(<App />)
+    await screen.findByTestId('app-running')
+    expect(reload).not.toHaveBeenCalled()
+    expect(opened).toBe(false)
   })
 })

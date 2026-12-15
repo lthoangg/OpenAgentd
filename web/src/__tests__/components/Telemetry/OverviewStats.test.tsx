@@ -28,4 +28,12 @@ describe('SpendTile', () => {
     expect(screen.getByText('No turns in this range')).toBeInTheDocument()
     expect(screen.queryByText(/per turn/)).toBeNull()
   })
+
+  it('says what agent sessions spent, and nothing when they spent nothing', () => {
+    render(<SpendTile data={headline({ spend: 4, agentSpend: 1.68 })} days={7} />)
+    expect(screen.getByText('$1.68 by agents (42%)')).toBeInTheDocument()
+    cleanup()
+    render(<SpendTile data={headline({ spend: 4, agentSpend: 0 })} days={7} />)
+    expect(screen.queryByText(/by agents/)).toBeNull()
+  })
 })

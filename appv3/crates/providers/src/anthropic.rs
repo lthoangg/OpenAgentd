@@ -64,7 +64,12 @@ fn image_blocks(parts: &[ContentBlock]) -> Vec<Value> {
                 blocks.push(json!({"type": "image", "source": src}));
             }
             ContentBlock::ImageData { data, media_type } => {
-                blocks.push(json!({"type": "image", "source": {"type": "base64", "media_type": media_type, "data": data}}));
+                // A PDF is a `document`: the API refuses an `image` block with a PDF media type.
+                let kind = if media_type == "application/pdf" { "document" } else { "image" };
+                blocks.push(json!({"type": kind, "source": {"type": "base64", "media_type": media_type, "data": data}}));
+            }
+            ContentBlock::MediaFile { path, media_type } => {
+                blocks.push(json!({"type": "text", "text": crate::media::unavailable_note(path, media_type)}));
             }
         }
     }
@@ -484,7 +489,7 @@ impl AnthropicProvider {
         }
         if let Some(tier) = kw_str(kw, "service_tier").filter(|s| !s.is_empty()) {
             if self.base_url.contains("api.anthropic.com") {
-                p.insert("service_tier".into(), json!(if tier == "fast" { "auto" } else { tier }));
+                p.insert("service_tier".into(), json!(tier));
             }
         }
         apply_thinking(&self.model, kw, &mut p);
@@ -787,6 +792,35 @@ mod tests {
         assert_eq!(results.len(), 2);
         assert_eq!(results[1]["is_error"], true);
         assert_eq!(results[1]["cache_control"]["type"], "ephemeral");
+    }
+
+    /// Current Claude models reject sampling settings alongside thinking, and
+    /// later API versions drop them: a kwarg that asks for one is not sent.
+    #[test]
+    fn no_request_sends_sampling_settings() {
+        let kw: Kwargs = [("temperature", json!(0.2)), ("top_p", json!(0.9)), ("top_k", json!(40))].into_iter().map(|(k, v)| (k.to_string(), v)).collect();
+        for level in [None, Some("none"), Some("high")] {
+            let mut kw = kw.clone();
+            if let Some(l) = level {
+                kw.insert("thinking_level".into(), json!(l));
+            }
+            let p = AnthropicProvider::new("k", "claude-made-up-9", "https://api.anthropic.com", Kwargs::new()).unwrap();
+            let body = p.payload(&[ChatMessage::user("hi")], None, &kw);
+            for key in ["temperature", "top_p", "top_k"] {
+                assert!(body.get(key).is_none(), "{key} sent with thinking {level:?}: {body}");
+            }
+        }
+    }
+
+    /// A PDF the `read` tool returned goes out as a `document` block; an
+    /// `image` block with a PDF media type is refused by the API.
+    #[test]
+    fn a_pdf_in_a_tool_result_is_a_document_block() {
+        let pdf = ContentBlock::ImageData { data: "JVBERi0=".into(), media_type: "application/pdf".into() };
+        let png = ContentBlock::ImageData { data: "iVBORw0=".into(), media_type: "image/png".into() };
+        let blocks = image_blocks(&[pdf, png]);
+        assert_eq!(blocks[0], json!({"type": "document", "source": {"type": "base64", "media_type": "application/pdf", "data": "JVBERi0="}}));
+        assert_eq!(blocks[1]["type"], "image");
     }
 
     #[test]

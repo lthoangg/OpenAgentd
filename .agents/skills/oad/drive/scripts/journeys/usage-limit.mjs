@@ -46,7 +46,7 @@ export default async function usageLimit({ page, expect, step, open, run }) {
     })
     await open("/")
     await page.getByRole("button", { name: "Settings", exact: true }).click()
-    await settings.getByRole("button", { name: /^Models/ }).first().click()
+    await settings.getByRole("button", { name: /^Model providers/ }).first().click()
     await settings.getByRole("button", { name: /^ChatGPT/ }).click()
     await expect(accounts.getByRole("listitem")).toHaveCount(2)
   })

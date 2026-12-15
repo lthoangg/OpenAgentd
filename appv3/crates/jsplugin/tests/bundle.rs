@@ -23,6 +23,7 @@ struct Bundle {
 
 impl Bundle {
     fn new() -> Self {
+        quick_tls_roots();
         Self { dir: tempfile::tempdir().unwrap() }
     }
     fn root(&self) -> PathBuf {
@@ -51,6 +52,17 @@ impl Bundle {
 
 fn ctx() -> ToolCtx {
     ToolCtx { session_id: Some("s1".into()), agent_name: "alice".into(), workspace: Some("/work/space".into()), call_id: "call-1".into() }
+}
+
+/// Root certificates from the system's bundle file instead of the macOS
+/// keychain (`rustls-native-certs` reads `SSL_CERT_FILE`): a plugin's first
+/// `fetch` builds its client, and reading the keychain takes seconds and
+/// queues across the test processes, past `stop_call`'s wait.
+fn quick_tls_roots() {
+    const BUNDLE: &str = "/etc/ssl/cert.pem";
+    if cfg!(target_os = "macos") && Path::new(BUNDLE).is_file() {
+        std::env::set_var("SSL_CERT_FILE", BUNDLE);
+    }
 }
 
 #[allow(clippy::result_large_err)] // JsError carries name, message, stack and props

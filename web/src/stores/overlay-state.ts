@@ -7,14 +7,15 @@ import { defineMachine } from '@/utils/machine'
  * open, so opening any of them replaces the one that was.
  *
  * What a surface opens with lives in its state and goes when it closes: the
- * run picker's focus, the "+" menu's section, the palette's page (and the
+ * run menu that is open (model, thinking or account; opening another moves
+ * there), the "+" menu's section, the palette's page (and the
  * key that remounts it when it is sent to another page while open), Quick
  * Open's query. Each is read once, as the surface mounts.
  *
  * The "+" menu is one of them: opening it closes any other, and opening any
  * other closes it (it was paired with the run picker only).
  */
-export type RunPickerFocus = 'model' | 'thinking'
+export type RunPickerFocus = 'model' | 'thinking' | 'account'
 export type PlusMenuSection = 'mcp'
 
 export type Overlay =
@@ -76,8 +77,6 @@ export const overlayMachine = defineMachine<Overlay, OverlayEvent>('overlay', {
   telemetry: EVERY,
   shortcutsHelp: EVERY,
 })
-
-export const overlayOpen = (s: Overlay, kind: OverlayKind): boolean => s.kind === kind
 
 /** A store that holds the overlay (``useUIStore``). */
 export interface HoldsOverlay {

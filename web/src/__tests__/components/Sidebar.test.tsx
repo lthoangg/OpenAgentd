@@ -152,6 +152,18 @@ describe('Sidebar workspace trust flow', () => {
       expect(screen.getByRole('button', { name: 'Expand workspace project' }).getAttribute('aria-expanded')).toBe('false')
     })
 
+    it('opens the newest session the user started from a workspace name, not an agent newer than it', async () => {
+      seedSessions(
+        codingSession('session-1', 'Feature'),
+        codingSession('session-2', 'Other work', { workspace: '/repo/other' }, '2026-05-12T00:00:00Z'),
+        codingSession('agent-3', 'agent#3', { workspace: '/repo/other', parent_session_id: 'session-2' }, '2026-05-12T01:00:00Z'),
+      )
+      await renderSidebarForSessions('session-1')
+
+      fireEvent.click(screen.getByRole('button', { name: 'Open workspace other' }))
+      await waitFor(() => expect(navigate).toHaveBeenCalledWith({ to: '/$sessionId', params: { sessionId: 'session-2' } }))
+    })
+
     it('opens a draft from a workspace name when the workspace has no sessions', async () => {
       twoWorkspaces()
       fx.worktreesByRepo = {}
@@ -627,30 +639,38 @@ describe('Sidebar workspace trust flow', () => {
       )
     })
 
-    it('offers Delete but not Rename for a subagent', async () => {
-      const child = projectSession('child-1', 'explorer#1: Map the repo', { agent_name: 'explorer#1', parent_session_id: 'session-1' })
-      seedSessions(projectSession('session-1', 'Feature', { subagents: [child] }))
+    it('offers Pin and Delete but not Rename for a delegated session', async () => {
+      const child = projectSession('child-1', 'explorer#1', { agent_name: 'explorer#1', parent_session_id: 'session-1' })
+      seedSessions(projectSession('session-1', 'Feature'), child)
 
       await renderSidebarForSessions('session-1')
 
-      fireEvent.click(screen.getByRole('button', { name: 'Expand 1 agent' }))
-      fireEvent.click(screen.getByRole('button', { name: 'More actions for agent explorer#1' }))
+      fireEvent.click(screen.getByRole('button', { name: 'More actions for explorer#1' }))
       const menu = screen.getByRole('menu')
       expect(within(menu).queryByRole('menuitem', { name: 'Rename' })).toBeNull()
+      expect(within(menu).getByRole('menuitem', { name: 'Pin' })).toBeTruthy()
       expect(within(menu).getByRole('menuitem', { name: 'Delete session' })).toBeTruthy()
     })
 
-    it('lists a session another workspace ran under its sender, and its mark opens the sender', async () => {
-      const from = { session_id: 'session-1', workspace: '/repo/project', title: 'Orders API' }
-      const infra = projectSession('infra-1', 'Orders table', { workspace: '/repo/infra', running: true, sent_from: from })
-      seedSessions(projectSession('session-1', 'Orders API', { linked_sessions: [infra] }), infra)
+    it('lists a delegated session as a row of its own, with no pill or fold under its sender', async () => {
+      const child = projectSession('child-1', 'explorer#1', { agent_name: 'explorer#1', parent_session_id: 'session-1', running: true })
+      seedSessions(projectSession('session-1', 'Feature'), child)
 
       await renderSidebarForSessions('session-1')
 
-      const [toggle] = screen.getAllByRole('button', { name: 'Expand 1 session in other workspaces' })
-      expect(within(toggle).getByRole('img', { name: 'A session in another workspace is running' })).toBeTruthy()
-      fireEvent.click(toggle)
-      fireEvent.click(screen.getByRole('button', { name: 'Orders table, in infra, Running' }))
+      expect(screen.getAllByRole('button', { name: /explorer#1/ }).length).toBeGreaterThan(0)
+      expect(screen.queryByRole('button', { name: /^(Expand|Collapse) \d+ agents?$/ })).toBeNull()
+    })
+
+    it('lists a session another workspace ran as a row of its own, and its mark opens the sender', async () => {
+      const from = { session_id: 'session-1', workspace: '/repo/project', title: 'Orders API' }
+      const infra = projectSession('infra-1', 'Orders table', { workspace: '/repo/infra', running: true, sent_from: from })
+      seedSessions(projectSession('session-1', 'Orders API'), infra)
+
+      await renderSidebarForSessions('session-1')
+
+      expect(screen.queryByRole('button', { name: /sessions? in other workspaces/ })).toBeNull()
+      fireEvent.click(screen.getAllByRole('button', { name: /Orders table/ })[0])
       expect(navigate).toHaveBeenLastCalledWith({ to: '/$sessionId', params: { sessionId: 'infra-1' } })
 
       fireEvent.click(screen.getAllByRole('button', { name: 'Open the session that sent this, in project' })[0])

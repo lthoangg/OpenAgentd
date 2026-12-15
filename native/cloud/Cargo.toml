@@ -11,7 +11,7 @@ rust-version = "1.85"
 publish = false
 
 # Crypto dependencies (reviewed in appv3/contract/tunnel-threats.md):
-# - ed25519-dalek / x25519-dalek (dalek-cryptography, curve25519-dalek 4):
+# - ed25519-dalek / x25519-dalek (dalek-cryptography, curve25519-dalek 5):
 #   signatures are checked with `verify_strict`; low-order X25519 points are
 #   refused before any exchange.
 # - sha2, hmac, hkdf, aes-gcm (RustCrypto): the primitives the spec names.
@@ -23,26 +23,26 @@ publish = false
 # - subtle: constant-time comparison of MACs and commits.
 # - zeroize: private seeds are wiped on drop.
 [dependencies]
-aes-gcm = { version = "0.10", default-features = false, features = ["aes", "alloc"] }
+aes-gcm = { version = "0.11", default-features = false, features = ["aes", "alloc"] }
 data-encoding = "2.6"
 futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
-ed25519-dalek = { version = "2.2", default-features = false, features = ["std", "zeroize"] }
-getrandom = "0.2"
-hkdf = "0.12"
-hmac = "0.12"
+ed25519-dalek = { version = "3.0", default-features = false, features = ["zeroize"] }
+getrandom = "0.4"
+hkdf = "0.13"
+hmac = "0.13"
 # TLS and platform roots are chosen by each consumer's own reqwest
 # dependency (Cargo unifies features), as in native/shell-core.
 reqwest = { version = "0.12", default-features = false, features = ["json"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
-sha2 = "0.10"
+sha2 = "0.11"
 snow = { version = "0.10", default-features = false, features = ["default-resolver", "use-aes-gcm", "use-chacha20poly1305", "use-sha2", "use-curve25519", "use-getrandom"] }
 subtle = "2.6"
 thiserror = "2"
 tokio = { version = "1", features = ["io-util", "macros", "net", "rt", "sync", "time"] }
 # WebSocket framing only: the upgrade and TLS go through reqwest.
 tokio-tungstenite = { version = "0.29", default-features = false, features = ["handshake"] }
-x25519-dalek = { version = "2", default-features = false, features = ["static_secrets", "zeroize"] }
+x25519-dalek = { version = "3.0", default-features = false, features = ["static_secrets", "zeroize"] }
 zeroize = { version = "1.8", features = ["derive"] }
 # The host's private addresses and the controller's own subnet (direct
 # sessions, spec 5.5): getifaddrs / GetAdaptersAddresses, no unsafe here.

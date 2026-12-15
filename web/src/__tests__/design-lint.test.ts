@@ -366,6 +366,10 @@ const RULES: Rule[] = [
       'components/ui/switch.tsx': 1,
       'components/ui/swap.tsx': 1,
       'components/WorkspacePanel/useTabDrag.ts': 1,
+      // The segmented thumb settles a pick with a small spring (ui/segment-thumb).
+      'components/ui/segment-thumb.tsx': 1,
+      // The expanding tabs' contents slide and their icon pops inside the bar (ui/expanding-tabs).
+      'components/ui/expanding-tabs.tsx': 2,
     },
   },
   {
@@ -455,7 +459,7 @@ const RULES: Rule[] = [
       // The menu-bar popup and the island are their own small windows,
       // drawn to the menu bar's weights.
       'tray/TrayPopup.tsx': 4,
-      'tray/ProviderCard.tsx': 1,
+      'tray/ProviderList.tsx': 1,
       'tray/ServerPicker.tsx': 3,
       'island/Island.tsx': 4,
     },

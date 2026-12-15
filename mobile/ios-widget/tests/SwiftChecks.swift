@@ -1,5 +1,5 @@
-// Checks the Keychain write order, the Show Previews rule and the
-// foreground push rule on macOS.
+// Checks the Keychain write order, the Show Previews rule, the foreground
+// push rule and the notification actions on macOS.
 // Run by run-swift-checks.sh.
 
 import Foundation
@@ -50,6 +50,6 @@ struct SwiftChecks {
         check(!ForegroundPush.showsBanner(remote: true, notice: "approval"), "the approval notice keeps its handling")
         check(!ForegroundPush.showsBanner(remote: false, notice: nil), "the app's own notifications go to the plugin")
         print("swift checks: 14 passed")
-        WidgetChecks.run(check)
+        NotificationActionChecks.run(check)
     }
 }

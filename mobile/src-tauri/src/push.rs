@@ -412,6 +412,10 @@ pub struct OpenedLetter {
     pub sender: String,
     /// done, needs_you or failed.
     pub kind: &'static str,
+    /// A question the notification can offer answers for, or a plan to
+    /// review: the service turns it into actions that open the app.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ask: Option<openagentd_cloud::letter::Ask>,
 }
 
 /// The push context the shell keeps for the push service (`push_context` in
@@ -449,6 +453,7 @@ pub fn open_letter(sealed: &str, box_seed: &str, context: &str) -> Option<Opened
                     session: text.session,
                     sender: sender.clone(),
                     kind: kind.as_str(),
+                    ask: text.ask,
                 });
             }
         }
@@ -589,7 +594,8 @@ mod tests {
             let (other_seed, _) = seed();
             let other = X25519::from_seed(other_seed);
             let ctx = Context { account_id: "acct", sender_id: "mac", recipient_id: "phone", kind: Kind::NeedsYou };
-            let text = Text { v: 1, title: "Build box".into(), body: "Needs your answer".into(), session: Some("s-1".into()), at: 1 };
+            let ask = letter::Ask { q: "q-1".into(), options: vec!["Yes".into(), "No".into()], plan: false };
+            let text = Text { v: 1, title: "Build box".into(), body: "Needs your answer".into(), session: Some("s-1".into()), at: 1, ask: Some(ask.clone()) };
             let sealed = b64(&letter::seal(&computer, &phone.public(), &ctx, &text).unwrap());
             let context = serde_json::json!({
                 "account_id": "acct",
@@ -606,8 +612,11 @@ mod tests {
                     session: Some("s-1".into()),
                     sender: "mac".into(),
                     kind: "needs_you",
+                    ask: Some(ask),
                 }
             );
+            let json = serde_json::to_value(&opened).unwrap();
+            assert_eq!(json["ask"], serde_json::json!({"q": "q-1", "options": ["Yes", "No"]}), "Letters.kt reads it so");
             // A computer not in the roster, a wrong key, or junk: nothing opens.
             let without = serde_json::json!({ "account_id": "acct", "me": "phone", "senders": { "linux": b64(&other.public()) } }).to_string();
             assert_eq!(open_letter(&sealed, &phone_b64, &without), None);

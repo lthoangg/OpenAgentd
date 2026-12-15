@@ -24,6 +24,8 @@ const DEBOUNCE: Duration = Duration::from_millis(300);
 pub struct Layout {
     /// `settings.yaml`: holds the agent's model, so a change is `agents` too.
     pub settings_file: PathBuf,
+    /// The global agent profiles folder.
+    pub agents: PathBuf,
     pub skills: Vec<PathBuf>,
     pub commands: PathBuf,
     pub snippets: PathBuf,
@@ -51,6 +53,7 @@ impl Layout {
         let home = appv3_core::home::home_dir();
         Layout {
             settings_file: s.runtime_settings_path(),
+            agents: s.agents_dir.clone(),
             skills: vec![s.skills_dir.clone(), home.join(".agents/skills"), appv3_agent::skills::universal_skills_dir()],
             commands: s.commands_dir(),
             snippets: s.snippets_dir(),
@@ -64,6 +67,7 @@ impl Layout {
     fn resolved(self) -> Self {
         Layout {
             settings_file: resolved(&self.settings_file),
+            agents: resolved(&self.agents),
             skills: self.skills.iter().map(|p| resolved(p)).collect(),
             commands: resolved(&self.commands),
             snippets: resolved(&self.snippets),
@@ -116,6 +120,8 @@ impl Layout {
         } else if path.parent() == Some(self.config.as_path()) && name == appv3_plugins::STATE_FILE {
             // Which plugins are off: a reload starts or stops them.
             Some("plugins")
+        } else if under(&self.agents) {
+            Some("agents")
         } else if self.skills.iter().any(|r| under(r)) {
             Some("skills")
         } else if under(&self.commands) {
@@ -224,6 +230,7 @@ mod tests {
     fn layout(root: &Path) -> Layout {
         Layout {
             settings_file: root.join("settings.yaml"),
+            agents: root.join("agents"),
             skills: vec![root.join("skills"), root.join("home/.agents/skills")],
             commands: root.join("commands"),
             snippets: root.join("snippets"),
@@ -239,6 +246,7 @@ mod tests {
         assert_eq!(l.classify(Path::new("/cfg/mcp.json")), Some("mcp"));
         assert_eq!(l.classify(Path::new("/cfg/skills/x/SKILL.md")), Some("skills"));
         assert_eq!(l.classify(Path::new("/cfg/home/.agents/skills/y/SKILL.md")), Some("skills"));
+        assert_eq!(l.classify(Path::new("/cfg/agents/media.md")), Some("agents"), "an agent profile file changed");
         assert_eq!(l.classify(Path::new("/cfg/commands/review.md")), Some("commands"));
         assert_eq!(l.classify(Path::new("/cfg/plugins/scrub.ts")), Some("plugins"));
         assert_eq!(l.classify(Path::new("/cfg/plugins.json")), Some("plugins"), "turning a plugin on or off reloads the plugins");

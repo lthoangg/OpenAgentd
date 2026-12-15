@@ -18,8 +18,8 @@
 #                                  and issuer id
 #   API_PRIVATE_KEYS_DIR           folder with AuthKey_<ASC_API_KEY>.p8
 #                                  (default ~/.appstoreconnect/private_keys)
-#   IOS_PROFILE_APP_PATH / IOS_PROFILE_WIDGET_PATH / IOS_PROFILE_NOTIFICATIONS_PATH
-#                                  the three App Store profiles
+#   IOS_PROFILE_APP_PATH / IOS_PROFILE_NOTIFICATIONS_PATH
+#                                  the two App Store profiles
 #   IOS_SIGNING_IDENTITY           keychain identity (default "Apple Distribution")
 #   VERSION                        build as this version instead of
 #                                  appv3/Cargo.toml's, e.g. the next one once
@@ -49,10 +49,10 @@ MIN_IOS_SDK=27
 : "${ASC_API_ISSUER:?ASC_API_ISSUER is required (App Store Connect issuer id)}"
 key_file="$keys/AuthKey_$ASC_API_KEY.p8"
 [ -f "$key_file" ] || die "no $key_file (set API_PRIVATE_KEYS_DIR to the folder that holds it)"
-for v in IOS_PROFILE_APP_PATH IOS_PROFILE_WIDGET_PATH IOS_PROFILE_NOTIFICATIONS_PATH; do
+for v in IOS_PROFILE_APP_PATH IOS_PROFILE_NOTIFICATIONS_PATH; do
   [ -f "${!v:-}" ] || die "$v must name an App Store .mobileprovision file"
 done
-export IOS_PROFILE_APP_PATH IOS_PROFILE_WIDGET_PATH IOS_PROFILE_NOTIFICATIONS_PATH
+export IOS_PROFILE_APP_PATH IOS_PROFILE_NOTIFICATIONS_PATH
 security find-identity -v -p codesigning | grep -qF "\"$IOS_SIGNING_IDENTITY" \
   || die "no \"$IOS_SIGNING_IDENTITY\" signing identity in the keychain"
 for tool in bun xcodegen pod xcrun cargo; do

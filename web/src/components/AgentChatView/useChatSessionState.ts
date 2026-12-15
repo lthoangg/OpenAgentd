@@ -30,7 +30,6 @@ export function useChatSessionState() {
         sessionTitle: s.sessionTitle,
         sessionSentFrom: s.sessionSentFrom,
         sessionModel: s.sessionModel,
-        sessionFastMode: s.sessionFastMode,
 
         leadRevertedCount: revertedCountOf(s.revertState, s.leadName),
         leadRevertedMessages: revertedMessagesOf(s.revertState, s.leadName),

@@ -5,7 +5,7 @@
  */
 import { runPluginCommand as runOnServer, type PluginCommandAction, type PluginContribution } from '@/api/client'
 import { failureToast } from '@/lib/failure-toast'
-import { requestComposerInsert } from '@/lib/composer-insert'
+import { requestComposerInsert } from '@/lib/composer/composer-insert'
 import { openPluginPanel } from './open-plugin-panel'
 import { useToastStore } from '@/stores/useToastStore'
 

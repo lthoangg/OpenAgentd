@@ -1,7 +1,7 @@
 import type React from 'react'
 import type { SessionResponse } from '@/api/types'
 import { useCompactRelative } from '@/hooks/useCompactRelative'
-import { needsYouSessions, runningSessions } from '@/lib/active-sessions'
+import { activeRowsOf } from '@/lib/active-sessions'
 import { useActiveSessionsQuery } from '@/queries/useSessionsQuery'
 import { formatRelativeDate } from '@/utils/format'
 import { CompactSessionRow } from './CompactSessionRow'
@@ -40,12 +40,11 @@ function WaitingMeta({ session, workspaceName }: { session: SessionResponse; wor
 }
 
 export function NeedsYouSection({ currentSessionId, workspaceName, onSessionSelect }: SectionProps) {
-  const { data } = useActiveSessionsQuery()
-  const sessions = needsYouSessions(data)
+  const sessions = activeRowsOf(useActiveSessionsQuery().data).needsYou
   if (sessions.length === 0) return null
 
   return (
-    <section aria-label="Needs you" className="shrink-0 pb-1.5">
+    <section aria-label="Needs you" data-list-section="" className="shrink-0 pb-1.5">
       <SidebarHeading label="Needs you" count={sessions.length} countLabel={`${sessions.length} waiting`} tone="warning" />
       <ul className="space-y-px px-1.5">
         {sessions.map((session) => (
@@ -70,12 +69,11 @@ export function NeedsYouSection({ currentSessionId, workspaceName, onSessionSele
  * Sessions page: what an agent is doing is the first thing asked of it there.
  */
 export function RunningSection({ currentSessionId, workspaceName, onSessionSelect }: SectionProps) {
-  const { data } = useActiveSessionsQuery()
-  const sessions = runningSessions(data)
+  const sessions = activeRowsOf(useActiveSessionsQuery().data).running
   if (sessions.length === 0) return null
 
   return (
-    <section aria-label="Running" className="shrink-0 pb-1.5">
+    <section aria-label="Running" data-list-section="" className="shrink-0 pb-1.5">
       <SidebarHeading label="Running" count={sessions.length} countLabel={`${sessions.length} running`} />
       <ul className="space-y-px px-1.5">
         {sessions.map((session) => (

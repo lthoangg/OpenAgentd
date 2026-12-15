@@ -1,28 +1,25 @@
 /**
  * GettingStartedCard — the first-run card after a model connects (and
- * whenever Getting started is asked for): a few things that save time, then
- * one optional choice, the models of the agents the agent starts
- * (`AGENT_LAYERS`; an empty one uses the model above it). The same settings
- * are in Settings → Models & keys. Done closes it.
+ * whenever Getting started is asked for): a few things that save time, and
+ * Done to close it.
  *
  * On a touch screen there are no keys to name, so the tips say where to
- * find the same things instead (the + menu).
+ * find the same things instead (the + menu). One row, "Tell it about you",
+ * has a Start button that opens the ``/onboard`` form (`components/onboard`);
+ * once the form was sent (this app run) it says Saved instead.
  */
-import { useMemo } from 'react'
+import { Check } from 'lucide-react'
 
 import type { PermissionPreset } from '@/api/client'
-import { useAgentSettingsQuery, useRegistryQuery, useUpdateAgentSettingsMutation } from '@/queries'
 import { usePermissionSettingsQuery } from '@/queries/usePermissionSettingsQuery'
 import { Button } from '@/components/ui/button'
 import { Kbd } from '@/components/ui/kbd'
-import { ModelCombobox } from '@/components/settings/ModelCombobox'
-import { AGENT_LAYERS, layerPlaceholder, type AgentLayer } from '@/components/settings/DefaultModelCard'
 import { usePlatform } from '@/hooks/use-platform'
 import { APP_SHORTCUTS, shortcutLabel } from '@/lib/app-shortcuts'
 import { hasFinePointer } from '@/lib/pointer'
-import { useToastStore } from '@/stores/useToastStore'
-import { failureToast } from '@/lib/failure-toast'
 import { useGettingStartedStore } from '@/stores/useGettingStartedStore'
+import { useOnboardStore } from '@/stores/useOnboardStore'
+import { cn } from '@/lib/utils'
 
 interface Tip {
   /** The key or word that leads the row; none on a touch screen. */
@@ -30,6 +27,8 @@ interface Tip {
   key?: boolean
   title: string
   detail: string
+  /** The row has a Start button: it opens the ``/onboard`` form. */
+  onboard?: boolean
 }
 
 /** What the agent may do unasked, in the user's words. */
@@ -50,7 +49,7 @@ function tipsFor(keys: boolean, searchKeys: string, preset: PermissionPreset | u
   if (!keys) {
     return [
       { title: 'Point at a file', detail: 'Mention it from the + menu.' },
-      { title: 'Commands and skills', detail: 'Also in the + menu.' },
+      { title: 'Tell it about you', detail: 'Name, work, reply style. Commands are in the + menu.', onboard: true },
       plan,
       folder,
       rules,
@@ -59,7 +58,13 @@ function tipsFor(keys: boolean, searchKeys: string, preset: PermissionPreset | u
   return [
     { lead: searchKeys, key: true, title: 'Search anything', detail: 'Sessions, files and commands, from one box.' },
     { lead: '@', key: true, title: 'Point at a file', detail: 'Type @ in a message to mention it.' },
-    { lead: '/', key: true, title: 'Commands and skills', detail: 'Type / to see what the agent can run.' },
+    {
+      lead: '/',
+      key: true,
+      title: 'Tell it about you',
+      detail: 'Type /onboard: your name, your work, how you like replies. / lists every command and skill.',
+      onboard: true,
+    },
     plan,
     folder,
     rules,
@@ -70,23 +75,11 @@ export function GettingStartedCard() {
   const offered = useGettingStartedStore((s) => s.offered)
   const close = useGettingStartedStore((s) => s.close)
   const { os } = usePlatform()
-  const settings = useAgentSettingsQuery()
-  const registry = useRegistryQuery()
-  const update = useUpdateAgentSettingsMutation()
   const permissions = usePermissionSettingsQuery()
-  const push = useToastStore((s) => s.push)
-  const options = useMemo(() => (registry.data?.models ?? []).filter((m) => !m.output_image && !m.output_video), [registry.data?.models])
-  if (!offered || !settings.data) return null
-  const data = settings.data
+  const onboardSent = useOnboardStore((s) => s.sent)
+  if (!offered) return null
   const keys = hasFinePointer()
   const tips = tipsFor(keys, shortcutLabel(APP_SHORTCUTS.commandPalette, os), permissions.data?.preset)
-
-  const pick = (layer: AgentLayer, next: string) => {
-    if (next === (data[layer.model] ?? '') || (next !== '' && !options.some((m) => m.id === next))) return
-    update.mutate({ [layer.model]: next || null }, {
-      onError: (err) => push(failureToast("Couldn't save the model for agents", err)),
-    })
-  }
 
   return (
     <section
@@ -97,44 +90,39 @@ export function GettingStartedCard() {
       <p className="mt-0.5 text-xs text-(--color-text-muted)">A few things that save time.</p>
       <ul className="mt-2 divide-y divide-(--color-border-subtle)">
         {tips.map((tip) => (
-          <li key={tip.title} className="flex gap-3 py-2">
+          <li key={tip.title} className={cn('flex gap-3 py-2', tip.onboard && 'items-center')}>
             {keys && (
               <span className="w-14 shrink-0 text-xs text-(--color-text-2)">
                 {tip.key ? <Kbd>{tip.lead}</Kbd> : tip.lead}
               </span>
             )}
-            <span className="min-w-0">
+            <span className="min-w-0 flex-1">
               <span className="block text-xs font-semibold text-(--color-text)">{tip.title}</span>
               <span className="block text-xs text-(--color-text-muted)">{tip.detail}</span>
             </span>
+            {tip.onboard && onboardSent && (
+              <span role="status" className="inline-flex shrink-0 items-center gap-1 px-1 text-xs text-(--color-text-muted)">
+                <Check size={14} aria-hidden="true" />
+                Saved
+              </span>
+            )}
+            {tip.onboard && !onboardSent && (
+              <Button
+                type="button"
+                size="xs"
+                variant="secondary"
+                onClick={() => useOnboardStore.getState().show()}
+                className="shrink-0 pointer-coarse:min-h-9 phone:min-h-(--phone-control)"
+              >
+                Start
+              </Button>
+            )}
           </li>
         ))}
       </ul>
-      <div className="border-t border-(--color-border-subtle) pt-3">
-        <h3 className="text-xs font-semibold text-(--color-text)">
-          Models for agents <span className="font-normal text-(--color-text-muted)">· optional</span>
-        </h3>
-        <p className="mt-0.5 text-xs text-(--color-text-muted)">
-          Your agent can start agents to edit, review or explore. They can use smaller models.
-        </p>
-        {AGENT_LAYERS.map((layer) => (
-          <div key={layer.model} className="mt-2">
-            <span aria-hidden className="mb-1 block text-xs text-(--color-text-2)">{layer.label}</span>
-            <ModelCombobox
-              value={data[layer.model] ?? ''}
-              options={options}
-              onChange={(next) => pick(layer, next)}
-              disabled={update.isPending}
-              ariaLabel={`${layer.name} model`}
-              placeholder={layerPlaceholder(data, layer)}
-              openOnFocus={false}
-            />
-          </div>
-        ))}
-      </div>
       <div className="mt-2.5 flex items-center justify-between gap-2 text-meta text-(--color-text-muted)">
         <span className="min-w-0">
-          {keys ? <>All shortcuts: <Kbd>{shortcutLabel(APP_SHORTCUTS.shortcutsHelp, os)}</Kbd></> : 'Change the model later in Settings → Models & keys.'}
+          {keys ? <>All shortcuts: <Kbd>{shortcutLabel(APP_SHORTCUTS.shortcutsHelp, os)}</Kbd></> : 'Change the model later in Settings → Model providers.'}
         </span>
         <Button type="button" size="sm" variant="primary" onClick={close} className="pointer-coarse:min-h-9 phone:min-h-(--phone-control)">
           Done

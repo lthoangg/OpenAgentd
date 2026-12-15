@@ -34,7 +34,6 @@ type TestSession = {
   needs_input?: boolean
   pinned_at?: string | null
   parent_session_id?: string | null
-  subagents?: TestSession[]
 }
 
 const session = (id: string, title: string, extra: Partial<TestSession> = {}): TestSession => ({
@@ -51,6 +50,7 @@ const session = (id: string, title: string, extra: Partial<TestSession> = {}): T
 let workspaceSessionsData: TestSession[] = []
 let pinnedSessionsData: TestSession[] = []
 let activeSessionsData: TestSession[] = []
+let activeSessionsPending = false
 const deleteSessionMutate = mock(() => {})
 const setSessionPinnedMutate = mock(() => {})
 
@@ -110,7 +110,7 @@ mock.module('@/components/ui/bottom-sheet', () => ({
 }))
 
 mock.module('@/queries/useSessionsQuery', () => ({
-  useSessionsQuery: () => ({ data: { pages: [{ data: workspaceSessionsData }] }, isFetching: false, refetch: () => {} }),
+  useSessionsQuery: () => ({ data: { pages: [{ data: workspaceSessionsData }] }, isSuccess: true, hasNextPage: false, isFetching: false, refetch: () => {} }),
   useWorkspaceSessionsQuery: () => ({
     data: { pages: [{ data: workspaceSessionsData }] },
     isLoading: false,
@@ -120,7 +120,7 @@ mock.module('@/queries/useSessionsQuery', () => ({
     fetchNextPage: () => {},
     refetch: () => {},
   }),
-  useActiveSessionsQuery: () => ({ data: { pages: [{ data: activeSessionsData }] } }),
+  useActiveSessionsQuery: () => ({ data: activeSessionsPending ? undefined : { pages: [{ data: activeSessionsData }] }, isPending: activeSessionsPending }),
   usePinnedSessionsQuery: () => ({ data: { pages: [{ data: pinnedSessionsData }] } }),
   useAllSessionsQuery: () => ({
     data: { pages: [{ data: [] }] },
@@ -129,7 +129,6 @@ mock.module('@/queries/useSessionsQuery', () => ({
     isFetchingNextPage: false,
     fetchNextPage: () => {},
   }),
-  useSessionTeamQuery: () => ({ data: undefined }),
   useSetSessionPinnedMutation: () => ({ mutate: setSessionPinnedMutate }),
   useSessionSearchQuery: (query: string) => ({
     data: query ? { pages: [{ data: [session('hit', 'Search hit')], has_more: false }] } : undefined,
@@ -153,6 +152,7 @@ beforeEach(() => {
   workspaceSessionsData = [session('s-1', 'Fix login redirect loop')]
   pinnedSessionsData = []
   activeSessionsData = []
+  activeSessionsPending = false
   navigate.mockClear()
   deleteSessionMutate.mockClear()
   setSessionPinnedMutate.mockClear()
@@ -297,15 +297,47 @@ describe('Sidebar page mode: the Sessions screen', () => {
     expect(screen.getAllByRole('button', { name: 'Search sessions' })).toHaveLength(1)
   })
 
-  it('marks a workspace row when a session inside waits for you', async () => {
-    const waiting = session('w-1', 'Asks a question', { needs_input: true, running: true })
+  it('lists a waiting chat once: under Needs you, not again in its workspace, whose heading carries no count', async () => {
+    const waiting = session('w-1', 'Asks a question', { needs_input: true, running: true, updated_at: '2026-05-20T00:00:00Z' })
+    workspaceSessionsData = [waiting, session('a', 'Older chat', { updated_at: '2026-05-10T00:00:00Z' })]
+    activeSessionsData = [waiting]
+    const { view } = await renderPage()
+
+    const needsYou = screen.getByRole('region', { name: 'Needs you' })
+    expect(within(needsYou).getByText('Asks a question')).toBeTruthy()
+    const card = view.container.querySelector('[data-workspace-card]') as HTMLElement
+    expect(within(card).queryByText('Asks a question')).toBeNull()
+    expect(within(card).getByText('Older chat')).toBeTruthy()
+    const heading = screen.getByRole('button', { name: 'Actions for project' })
+    expect(heading.querySelector('[data-workspace-status]')).toBeNull()
+    // The section's own chip still says how many wait.
+    expect(within(needsYou).getByText('1 waiting')).toBeTruthy()
+  })
+
+  it('lists a running chat once, under Running, and shows the next latest in its workspace', async () => {
+    const running = session('r-1', 'Refactor auth', { running: true, updated_at: '2026-05-20T00:00:00Z' })
+    workspaceSessionsData = [running, ...['a', 'b', 'c', 'd'].map((id, index) => session(id, `Session ${id}`, { updated_at: `2026-05-1${9 - index}T00:00:00Z` }))]
+    activeSessionsData = [running]
+    const { view } = await renderPage()
+    const card = view.container.querySelector('[data-workspace-card]') as HTMLElement
+
+    expect(within(card).getAllByText(/^Session [a-d]$/).map((el) => el.textContent)).toEqual(['Session a', 'Session b', 'Session c'])
+    expect(within(card).queryByText('Refactor auth')).toBeNull()
+    expect(within(screen.getByRole('region', { name: 'Running' })).getByText('Refactor auth')).toBeTruthy()
+    // Show all counts every chat of the workspace, and lists them all.
+    fireEvent.click(screen.getByRole('button', { name: 'Show all 5 sessions in project' }))
+    expect(within(card).getByText('Refactor auth')).toBeTruthy()
+    expect(within(card).getAllByText(/^Session [a-d]$/)).toHaveLength(4)
+  })
+
+  it('hides a workspace whose only chats wait or run, as an empty one', async () => {
+    const waiting = session('w-1', 'Asks a question', { needs_input: true })
     workspaceSessionsData = [waiting]
     activeSessionsData = [waiting]
-    await renderPage()
-    const row = screen.getByRole('button', { name: 'Actions for project' })
-    const mark = row.querySelector('[data-workspace-status]')
-    expect(mark).not.toBeNull()
-    expect(within(row).getByLabelText('1 waiting for you')).toBeTruthy()
+    const { view } = await renderPage()
+    const group = view.container.querySelector('[data-sidebar-workspace-group]') as HTMLElement
+    expect(group.hasAttribute('data-hide-when-empty')).toBe(true)
+    expect(group.querySelector('[data-workspace-empty]')).not.toBeNull()
   })
 
   it('heads each workspace with its name over its three latest sessions in a card, then Show all N', async () => {
@@ -547,6 +579,33 @@ describe('Sidebar page mode: Settings top right, Automations and Usage at the en
     }
   })
 
+  it('puts missing folders in one card row above the list end, and keeps them there once unfolded', async () => {
+    globalThis.fetch = mock(async (input: unknown) => {
+      if (String(input).includes('/api/agent/workspace/tree')) {
+        return new Response(JSON.stringify({
+          repositories: [
+            { path: '/repo/project', name: 'project', worktrees: [], group_ids: [] },
+            { path: '/repo/gone', name: 'gone', missing: true, worktrees: [], group_ids: [] },
+          ],
+          chat: null,
+          groups: [],
+        }))
+      }
+      return new Response(null, { status: 404 })
+    }) as typeof fetch
+    const { view } = await renderPage()
+    const fold = await screen.findByRole('button', { name: '1 missing folder' })
+    expect(fold.closest('[data-sidebar-missing-folders]')?.querySelector('.rounded-surface')).toBeTruthy()
+    const end = view.container.querySelector('[data-sessions-page-end]') as HTMLElement
+    expect(fold.compareDocumentPosition(end) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Actions for gone' })).toBeNull()
+
+    fireEvent.click(fold)
+    // Inside the fold a missing folder stays even with no chats, so it can be located or removed.
+    const group = (await screen.findByRole('button', { name: 'Actions for gone' })).closest('[data-sidebar-workspace-group]')!
+    expect(group.hasAttribute('data-hide-when-empty')).toBe(false)
+  })
+
   it('closes the list with Automations and Usage, each with one line', async () => {
     const onOpenScheduler = mock(() => {})
     const { view } = await renderPage({ onOpenScheduler })
@@ -561,6 +620,15 @@ describe('Sidebar page mode: Settings top right, Automations and Usage at the en
     expect(useUIStore.getState().overlayRequest.kind === 'usage').toBe(false)
     fireEvent.click(within(end).getByRole('button', { name: /^Usage\./ }))
     expect(useUIStore.getState().overlayRequest.kind === 'usage').toBe(true)
+  })
+
+  it('leads the list with the Dashboard row, which pushes the Dashboard', async () => {
+    const { view } = await renderPage()
+    const row = view.container.querySelector('[data-sessions-dashboard]') as HTMLElement
+    expect(scrollerEl(view.container).contains(row)).toBe(true)
+    expect(row.compareDocumentPosition(screen.getByText('Fix login redirect loop')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    fireEvent.click(within(row).getByRole('button', { name: /^Dashboard\. / }))
+    expect(navigate).toHaveBeenCalledWith({ to: '/dashboard' })
   })
 
   it('steps aside while searching', async () => {
@@ -677,15 +745,14 @@ describe('Sidebar page mode: swipe actions', () => {
     expect(view.container).toBeTruthy()
   })
 
-  it('does not wrap a subagent row', async () => {
-    const child = session('child', 'explorer#1', { parent_session_id: 's-1', agent_name: 'explorer#1', running: true })
-    workspaceSessionsData = [session('s-1', 'Fix login redirect loop', { subagents: [child] })]
-    // The open subagent keeps its lead's list unfolded.
-    await renderPage({ currentSessionId: 'child' })
+  it('wraps a delegated session in the swipe like any other, with Pin and Delete', async () => {
+    workspaceSessionsData = [
+      session('child', 'explorer#1', { parent_session_id: 's-1', agent_name: 'explorer#1', running: true }),
+      session('s-1', 'Fix login redirect loop'),
+    ]
+    await renderPage()
 
-    const subagent = screen.getByText('explorer#1').closest('button') as HTMLElement
-    expect(subagent).toBeTruthy()
-    expect(subagent.closest('[data-swipe-row]')).toBeNull()
+    expect(actionsOf(swipeRowOf('explorer#1')).map((button) => button.textContent)).toEqual(['Pin', 'Delete'])
     expect(swipeRowOf('Fix login redirect loop')).toBeTruthy()
   })
 
@@ -718,6 +785,76 @@ describe('Sidebar page mode: swipe actions', () => {
     expect(within(sheet).getByRole('button', { name: 'Delete session' })).toBeTruthy()
   })
 })
+describe('Sidebar page mode: first load', () => {
+  it('holds every section behind the placeholder until all have loaded, then shows them together', async () => {
+    const waiting = session('w-1', 'Approve the plan', { needs_input: true })
+    activeSessionsData = [waiting]
+    pinnedSessionsData = [session('p-1', 'Release notes', { pinned_at: '2026-05-14T00:00:00Z' })]
+    activeSessionsPending = true
+    const { view, queryClient } = await renderPage()
+
+    // The tree is in, Needs you is not: the page shows neither, nor the list.
+    const placeholder = screen.getByRole('status', { name: 'Loading workspaces' })
+    expect(placeholder.hasAttribute('data-hold')).toBe(true)
+    expect(screen.queryByRole('region', { name: 'Needs you' })).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Pinned' })).toBeNull()
+    // The header keeps its place, unseen, so the list does not move when it shows.
+    const listHeader = view.container.querySelector('[data-list-header]') as HTMLElement
+    expect(listHeader.className).toContain('invisible')
+    // The placeholder sits under the page's header, above where the sections
+    // come, and the tree is not laid out: when the sections arrive nothing on
+    // screen moves down (a shown tree's box would, by their height).
+    const tree = view.container.querySelector('[data-sidebar-tree]') as HTMLElement
+    expect(tree.contains(placeholder)).toBe(false)
+    expect(placeholder.compareDocumentPosition(listHeader) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(tree.className).toContain('hidden')
+    expect(tree.hasAttribute('data-settling')).toBe(true)
+
+    activeSessionsPending = false
+    const { Sidebar } = await import('@/components/Sidebar')
+    await act(async () => {
+      view.rerender(
+        <QueryClientProvider client={queryClient}>
+          <Sidebar workspace="/repo/project" page mobileOpen />
+        </QueryClientProvider>,
+      )
+    })
+    expect(screen.getByRole('region', { name: 'Needs you' })).toBeTruthy()
+    expect(screen.getByRole('region', { name: 'Pinned' })).toBeTruthy()
+    expect((view.container.querySelector('[data-list-header]') as HTMLElement).className).not.toContain('invisible')
+    expect(screen.getByRole('heading', { name: 'Workspaces' })).toBeTruthy()
+    expect(tree.className).not.toContain('hidden')
+    expect(tree.hasAttribute('data-settling')).toBe(false)
+    expect(placeholder.hasAttribute('data-hold')).toBe(false)
+  })
+
+  it('never holds the drawer', async () => {
+    activeSessionsPending = true
+    const { view } = await renderSidebar({ mobileOpen: true })
+    expect(view.container.querySelector('[data-sidebar-tree]')?.hasAttribute('data-settling')).toBe(false)
+  })
+})
+
+describe('Sidebar page mode: first run', () => {
+  it('says one muted line, with no Start a session button, no Workspaces header and no View options', async () => {
+    workspaceSessionsData = []
+    await renderPage()
+    expect(screen.getByText('No sessions yet. Use the button below to start one.')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Start a session' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Workspaces' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'View options' })).toBeNull()
+    // The floating button is the way in.
+    expect(screen.getByRole('button', { name: 'New session' })).toBeTruthy()
+  })
+
+  it('shows the Workspaces header and View options once a session exists', async () => {
+    await renderPage()
+    expect(screen.getByRole('heading', { name: 'Workspaces' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'View options' })).toBeTruthy()
+    expect(screen.queryByText(/^No sessions yet/)).toBeNull()
+  })
+})
+
 describe('Sidebar page mode: section order', () => {
   const waiting = () => session('w-1', 'Approve the plan', { needs_input: true })
   const pin = () => session('p-1', 'Release notes', { pinned_at: '2026-05-14T00:00:00Z' })

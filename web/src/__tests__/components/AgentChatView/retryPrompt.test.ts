@@ -50,7 +50,6 @@ beforeEach(() => {
     sessionId: 'session-1',
     sessionModel: 'openai:gpt-5',
     sessionThinkingLevel: 'high',
-    sessionFastMode: false,
     sessionRun: runOf(false),
     failureSlots: NO_FAILURES,
     pendingDraft: null,
@@ -71,7 +70,7 @@ describe('retryLatestPrompt', () => {
     expect(args[3]).toBe('/repo')
     expect(args[5]).toBe('openai:gpt-5')
     expect(args[6]).toBe('high')
-    expect(args[8]).toEqual(['src/a.ts'])
+    expect(args[7]).toEqual(["src/a.ts"])
     expect(useAgentStore.getState().pendingDraft).toBeNull()
   })
 

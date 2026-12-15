@@ -16,6 +16,9 @@
 //!
 //! Events (session stream): `approval_requested` when a card opens or the
 //! number waiting behind it changes, `approval_resolved` when it closes.
+//! The stream store keeps the open card's latest frame and replays it on
+//! every attach, as it does an open question, so a client that opens the
+//! session late (a notification, a reload) still gets the card.
 //! The global stream's `session_activity` carries `needs_input` while a
 //! session has a card open, and the phone gets the `input_needed`
 //! notification questions use.
@@ -55,7 +58,7 @@ pub struct Card {
     pub tool: String,
     /// The command, `server / tool`, the patch's file operations, …
     pub subject: String,
-    /// The call's arguments, credentials masked.
+    /// The call's arguments, as the model sent them.
     pub arguments: Value,
     pub reasons: Vec<Reason>,
     /// The rule **Always allow** adds; `None` hides the button.
@@ -188,7 +191,7 @@ fn notify(card: &Card) {
     let first_line = card.subject.lines().next().unwrap_or_default().to_string();
     let body = if first_line.is_empty() || first_line == card.tool { card.tool.clone() } else { format!("{}: {}", card.tool, first_line) };
     tokio::spawn(async move {
-        crate::tools::publish_input_needed(&pool, &sid, &qid, "Approve tool", |title| match title {
+        crate::tools::publish_input_needed(&pool, &sid, &qid, "Approve tool", crate::tools::Ask::Open, |title| match title {
             Some(t) if !t.trim().is_empty() => format!("{t}: {body}"),
             _ => body,
         })

@@ -52,7 +52,7 @@ pub fn models(a: &ModelsArgs) -> Result<ExitCode> {
                 return Err(hinted(format!("unknown provider {id:?}"), format!("known providers: {}", known.join(", "))));
             };
             if !prov::provider_is_configured(&entry) || rs::provider_is_disconnected(id) {
-                return Err(hinted(format!("{id} is not connected"), "connect it in the app (Settings → Models), or with `agentd auth` / `agentd credentials import`"));
+                return Err(hinted(format!("{id} is not connected"), "connect it in the app (Settings → Model providers), or with `agentd auth` / `agentd credentials import`"));
             }
             vec![entry]
         }
@@ -65,7 +65,7 @@ pub fn models(a: &ModelsArgs) -> Result<ExitCode> {
         return Ok(ExitCode::SUCCESS);
     }
     if listed.is_empty() {
-        println!("\n  {}\n", dim("No provider is connected. Connect one in the app (Settings → Models), or with `agentd auth` / `agentd credentials import`."));
+        println!("\n  {}\n", dim("No provider is connected. Connect one in the app (Settings → Model providers), or with `agentd auth` / `agentd credentials import`."));
         return Ok(ExitCode::SUCCESS);
     }
     for l in &listed {

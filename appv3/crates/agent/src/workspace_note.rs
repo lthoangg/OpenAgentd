@@ -19,6 +19,7 @@
 //! no project instructions. The note is part of the history, so it is
 //! written once and only ever followed by later messages: the cached
 //! prompt prefix holds across turns, restarts and edits to the file.
+//! The workspace's files follow it the same way (`crate::workspace_files`).
 
 use appv3_core::machine::Machine;
 use appv3_db::{self as db, DbPool, NewMessage};
@@ -117,8 +118,8 @@ pub async fn transition(pool: &DbPool, sid: &str, event: AnnounceEvent) -> anyho
     let Some(next) = AnnouncementMachine::step(&state, &event) else { return Ok(false) };
     let to = next.path().unwrap_or_default();
     let chat = is_chat(to);
-    // The note to save, and whether the project's instructions go with it.
-    let (text, instructions) = match (&state, &event) {
+    // The note to save, and whether the project's instructions and files go with it.
+    let (text, project) = match (&state, &event) {
         (_, AnnounceEvent::Inherit { .. }) => (None, false),
         (Announcement::Unannounced, AnnounceEvent::Sync { .. }) => (Some(first_note(to, chat)), !chat),
         (Announcement::Announced { path: from }, AnnounceEvent::Sync { .. }) => {
@@ -127,10 +128,14 @@ pub async fn transition(pool: &DbPool, sid: &str, event: AnnounceEvent) -> anyho
         }
     };
     let mut notes: Vec<NewMessage> = text.map(|text| note(WORKSPACE_NOTE_KEY, to, text)).into_iter().collect();
-    if instructions {
+    if project {
         if let Some((source, body)) = project_instructions(Path::new(to)) {
             let replaces = matches!(state, Announcement::Announced { .. });
             notes.push(note(PROJECT_INSTRUCTIONS_KEY, to, instructions_note(source, &body, replaces)));
+        }
+        let root = Path::new(to).to_path_buf();
+        if let Ok(Some(files)) = tokio::task::spawn_blocking(move || crate::workspace_files::note(&root)).await {
+            notes.push(note(crate::workspace_files::WORKSPACE_FILES_KEY, to, files));
         }
     }
     let moved = db::move_announced_workspace(pool, sid, state.path(), to, notes).await?;

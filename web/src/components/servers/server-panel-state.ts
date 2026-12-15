@@ -91,8 +91,6 @@ export const serverPanelMachine = defineMachine<ServerPanelState, ServerPanelEve
   scanning: running,
 })
 
-export const serverPanelStep = (s: ServerPanelState, e: ServerPanelEvent): ServerPanelState => serverPanelMachine.transition(s, e)
-
 /** The status the list shows; ``null`` before the first read, and in a browser. */
 export const panelStatus = (s: ServerPanelState): AppBackendStatus | null => (s.kind === 'loading' ? null : s.status)
 export const isPanelLoaded = (s: ServerPanelState): boolean => s.kind !== 'loading'

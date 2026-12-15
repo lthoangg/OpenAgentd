@@ -1,7 +1,7 @@
 /**
  * On desktop too, the open ask_human question is pinned above the composer so
  * it cannot scroll away while the run waits on it (desktop mockup 6.1). The
- * transcript keeps "Answer below" where the question was asked.
+ * transcript draws no card of its own for it.
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { cleanup, render, screen } from '@testing-library/react'
@@ -44,16 +44,17 @@ describe('PinnedQuestion on desktop', () => {
     expect(screen.getByRole('radio', { name: /main/ }).getAttribute('aria-keyshortcuts')).toBe('1')
   })
 
-  it('leaves a note in the transcript instead of a second form', () => {
+  it('leaves no card in the transcript while the pinned one holds the form', () => {
     render(<><AskUser toolCallId="call-1" /><PinnedQuestion /></>)
-    expect(screen.getByText('Answer below')).toBeTruthy()
+    expect(screen.queryByText('Answer below')).toBeNull()
+    expect(screen.queryByText('Needs you · a question')).toBeNull()
     expect(screen.getAllByText('Which branch should I rebase onto?')).toHaveLength(1)
     expect(document.querySelector('[data-question-pinned]')?.textContent).toContain('Which branch should I rebase onto?')
   })
 
   it('answers in place where no composer holds the pinned card', () => {
     render(<AskUser toolCallId="call-1" />)
-    expect(screen.queryByText('Answer below')).toBeNull()
+    expect(screen.getByText('Needs you · a question')).toBeTruthy()
     expect(screen.getByText('Which branch should I rebase onto?')).toBeTruthy()
   })
 })

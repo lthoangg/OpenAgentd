@@ -17,7 +17,6 @@ fn main() {
                 "secure_delete_access_key",
                 "preview_relay_open",
                 "preview_relay_close",
-                "widget_update_snapshot",
                 "app_move_to_background",
                 "set_app_theme",
                 "cloud_status",
@@ -59,9 +58,9 @@ fn main() {
     )
     .expect("failed to build Tauri application");
 
-    // iOS: `widgets.rs` and `push.rs` call `openagentd_widget_write` and
-    // `openagentd_push_*`, which live in the Swift bridges compiled into
-    // the Xcode app, not in this crate. The
+    // iOS: `push.rs`, `cloud.rs` and `taps.rs` call `openagentd_*`
+    // functions, which live in the Swift bridges compiled into the Xcode
+    // app, not in this crate. The
     // staticlib is linked there, so the symbol resolves; the cdylib is only
     // for Android and would otherwise fail to link on iOS.
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("ios") {

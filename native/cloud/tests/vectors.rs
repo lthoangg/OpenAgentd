@@ -390,3 +390,19 @@ fn letters_at_every_size() {
     sizes.sort();
     assert_eq!(sizes, vec![256, 512, 1024, 2048]);
 }
+
+#[test]
+fn a_question_rides_inside_the_text_and_older_text_still_reads() {
+    let asked: letter::Text =
+        serde_json::from_str(r#"{"v":1,"title":"Needs you","body":"Which dates?","session":"s1","at":1,"ask":{"q":"q1","options":["20-23 Dec","27-30 Dec"]}}"#).unwrap();
+    let ask = asked.ask.clone().unwrap();
+    assert_eq!((ask.q.as_str(), ask.options.len(), ask.plan), ("q1", 2, false));
+    // An empty list and a false plan stay off the wire.
+    let plan = letter::Text { ask: Some(letter::Ask { q: "q2".into(), options: vec![], plan: true }), ..asked };
+    assert_eq!(serde_json::to_value(&plan).unwrap()["ask"], serde_json::json!({"q": "q2", "plan": true}));
+    // Every vector predates `ask`: it reads as none.
+    for c in vectors()["letter"].as_array().unwrap() {
+        let text: letter::Text = serde_json::from_str(s(c, "json")).unwrap();
+        assert_eq!(text.ask, None);
+    }
+}

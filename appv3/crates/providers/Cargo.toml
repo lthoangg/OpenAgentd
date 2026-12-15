@@ -33,6 +33,7 @@ hex = "0.4"
 rand = "0.10"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
 fast_image_resize = "6"
+webp = { version = "0.3.1", default-features = false }
 
 [dev-dependencies]
 tempfile = "3"

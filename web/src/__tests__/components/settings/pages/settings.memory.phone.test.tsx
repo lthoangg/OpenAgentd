@@ -59,6 +59,8 @@ mock.module('@/queries', () => ({
   }),
 }))
 
+mock.module('@/hooks/useDraftInNewChat', () => ({ useOnboardInNewChat: () => () => {} }))
+
 mock.module('@/api/client', () => ({
   ApiValidationError,
   lintMemory: mock(async () => ({

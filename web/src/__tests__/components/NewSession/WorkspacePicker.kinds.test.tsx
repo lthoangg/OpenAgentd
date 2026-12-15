@@ -32,7 +32,7 @@ describe('WorkspacePicker checkout kinds', () => {
         onOpenFolder={() => {}}
       />,
     )
-    await user.click(screen.getByRole('button', { name: 'Workspace: app. Change workspace' }))
+    await user.click(screen.getByRole('button', { name: 'Repo: app. Change workspace' }))
     const list = await screen.findByRole('listbox', { name: 'Workspaces' })
     const rows = within(list).getAllByRole('option').filter((row) => row.hasAttribute('data-picker-kind'))
     expect(rows.map((row) => [row.textContent, row.getAttribute('data-picker-kind')])).toEqual([

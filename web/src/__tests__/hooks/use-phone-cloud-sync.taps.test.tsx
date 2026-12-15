@@ -41,8 +41,9 @@ mock.module('@tauri-apps/api/event', () => ({
   },
 }))
 
-const openSessionOnServer = mock(async (..._args: unknown[]) => 'opened' as const)
-mock.module('@/lib/open-on-server', () => ({ openSessionOnServer }))
+let outcome: 'opened' | 'switching' = 'opened'
+const openSessionOnServer = mock(async (..._args: unknown[]) => outcome)
+mock.module('@/lib/open-on-server', () => ({ openSessionOnServer, sessionServerOpenInFlight: () => false }))
 
 const { PhoneCloudSync } = await import('@/hooks/use-phone-cloud-sync')
 const { rememberNotificationTarget } = await import('@/lib/notification-taps')
@@ -61,6 +62,7 @@ beforeEach(() => {
   pendingReads = 0
   tapped = null
   openSessionOnServer.mockClear()
+  outcome = 'opened'
   setVisibility('visible')
 })
 
@@ -75,6 +77,16 @@ describe('notification taps on the phone', () => {
     render(<PhoneCloudSync />)
     await waitFor(() => expect(openSessionOnServer).toHaveBeenCalledTimes(1))
     expect(openSessionOnServer.mock.calls[0][0]).toEqual({ sessionId: 's-linux', deviceId: 'dev-linux' })
+  })
+
+  it('holds an answer chosen on a push action while a server switch reloads the app', async () => {
+    outcome = 'switching'
+    queued = [{ kind: 'session', session: 's-linux', sender: 'dev-linux', question: 'q1', answer: 'Yes' }]
+    render(<PhoneCloudSync />)
+    await waitFor(() => expect(openSessionOnServer).toHaveBeenCalledTimes(1))
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    const { takeNotificationAnswer } = await import('@/lib/notification-answer')
+    expect(takeNotificationAnswer('s-linux')).toEqual({ sessionId: 's-linux', questionId: 'q1', answer: 'Yes' })
   })
 
   it('opens an app notification tapped after a relaunch, from what it remembered', async () => {

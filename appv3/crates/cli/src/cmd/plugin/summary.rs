@@ -70,7 +70,7 @@ fn permission_items(p: &Permissions) -> Vec<String> {
     out
 }
 
-/// Name, version, description, skills, MCP servers with their exact
+/// Name, version, description, skills, agents, MCP servers with their exact
 /// commands, permissions, and warnings. With `installed_at`, paths inside the
 /// plugin show where it will be installed rather than where it is staged.
 pub(super) fn summary(b: &Bundle, installed_at: Option<&Path>) -> Vec<Line> {
@@ -94,6 +94,11 @@ pub(super) fn summary(b: &Bundle, installed_at: Option<&Path>) -> Vec<Line> {
         out.push(item(Tone::Dim, "none"));
     }
     out.extend(b.skills.iter().map(|s| item(Tone::Plain, exact(&s.name))));
+
+    if !b.agents.is_empty() {
+        out.push(heading("Agents"));
+        out.extend(b.agents.iter().map(|a| item(Tone::Plain, exact(&a.name))));
+    }
 
     out.push(heading("MCP servers"));
     if b.mcp_servers.is_empty() {

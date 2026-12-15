@@ -340,6 +340,16 @@ fn a_retryable_429_is_announced_as_a_rate_limit_even_when_it_gives_up() {
     assert_eq!(plan(&http(429, "{}", Some("120")), Spent::default(), None).rate_limit, None, "a quota wait is announced as such");
 }
 
+/// A provider that says when to come back is waited for exactly that long,
+/// on an overload (503) as on a rate limit (429).
+#[test]
+fn retry_after_sets_the_wait_on_429_and_503() {
+    for status in [429, 503] {
+        let p = plan(&http(status, "{}", Some("7")), Spent::default(), None);
+        assert!(matches!(p.recovery, Recovery::Wait(Wait::Http { retry_after: 7, delay, .. }) if delay == 7.0), "{status}: {p:?}");
+    }
+}
+
 /// The card a turn ends on says what failed and what is kept. The
 /// transport's own text (the request URL, a link to MDN) is for Copy
 /// details only.
@@ -366,7 +376,7 @@ fn a_provider_that_keeps_failing_is_reported_in_plain_words() {
     assert_eq!(info["title"], "mock:mock is unavailable");
     assert_eq!(
         info["message"],
-        "The request could not be completed, and trying again will not help. Check the provider's base URL in Settings → Models. Your messages and the files changed so far are kept."
+        "The request could not be completed, and trying again will not help. Check the provider's base URL in Settings → Model providers. Your messages and the files changed so far are kept."
     );
     assert_eq!(info["details"], "builder error: relative URL without a base");
 }

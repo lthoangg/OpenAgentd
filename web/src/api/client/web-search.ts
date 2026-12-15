@@ -1,6 +1,6 @@
 /**
  * OpenAgentd API client — Settings → Web search: the ordered sources the
- * agent's `web_search` tool tries (top to bottom, moving on when one fails),
+ * agent's `web` tool tries for a search (top to bottom, moving on when one fails),
  * the model each provider source searches with, the Exa / Firecrawl keys,
  * and a test search.
  */
@@ -30,7 +30,7 @@ export type WebSearchSource = {
   enabled: boolean
   /** Skipped for now after a quota or key failure. */
   cooling: { reason: string; retry_in_s: number | null } | null
-  /** Provider sources: the provider's name in Settings → Models. */
+  /** Provider sources: the provider's name in Settings → Model providers. */
   provider_label?: string
   /** Provider sources: the model that searches (bare model id). */
   model?: string | null

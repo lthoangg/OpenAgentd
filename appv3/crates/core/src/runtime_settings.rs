@@ -219,18 +219,6 @@ pub struct AgentSettings {
     pub model: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub thinking_level: Option<String>,
-    /// The model `team` gives agents that edit or review (the middle
-    /// layer); `None`: their sender's.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub agent_model: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub agent_thinking_level: Option<String>,
-    /// The model `team` gives agents that explore (the fast layer); `None`:
-    /// the middle layer's. Read from the earlier `read_only_*` keys too.
-    #[serde(skip_serializing_if = "Option::is_none", alias = "read_only_model")]
-    pub explore_model: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none", alias = "read_only_thinking_level")]
-    pub explore_thinking_level: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
@@ -242,6 +230,10 @@ pub struct RuntimeSettings {
     pub server: Option<LegacyServerBlock>,
     pub providers: IndexMap<String, ProviderUiSettings>,
     pub lsp: IndexMap<String, Vec<String>>,
+    /// `false` turns language servers off (Settings → Tools → Code checks,
+    /// `appv3_tools::lsp::set_enabled`). Written only when off.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lsp_enabled: Option<bool>,
     #[serde(skip_serializing_if = "GoalSettings::is_default")]
     pub goals: GoalSettings,
     #[serde(skip_serializing_if = "questions::QuestionSettings::is_default")]
@@ -260,19 +252,19 @@ pub struct RuntimeSettings {
     /// unset (`GET|PUT /api/server/name`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub computer_name: Option<String>,
-    /// Where `web_search` gets results (v3 only). Written only when it
+    /// Where the `web` tool's search gets results (v3 only). Written only when it
     /// differs from the default, so existing files stay unchanged.
     #[serde(skip_serializing_if = "WebSearchSettings::is_default")]
     pub web_search: WebSearchSettings,
-    /// The agent's default model and thinking level (Settings → Models).
-    /// `None` when the file has no `agent:` block: a fresh install, or one
-    /// not yet migrated from the former `agents/code.md`.
+    /// An older install's default model and thinking level. The default
+    /// agent's profile (`openagentd.md`) holds them now; this block is read
+    /// only to move them there, and kept as it is.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub agent: Option<AgentSettings>,
 }
 
 /// `web_search` in `settings.yaml` (Settings → Web search): the sources the
-/// `web_search` tool tries, top to bottom, moving on when one fails.
+/// `web` tool's search tries, top to bottom, moving on when one fails.
 ///
 /// Source ids are `free`, `exa`, `firecrawl`, or a model provider id
 /// (`codex`, `anthropic`, a plugin's id, …) whose built-in search runs on
@@ -429,37 +421,12 @@ pub fn goal_settings() -> GoalSettings {
     load_runtime_settings().map(|c| c.goals).unwrap_or_default()
 }
 
-/// The agent's default model and thinking level from `path`; an empty
-/// value counts as unset.
+/// An older install's default model and thinking level from `path`
+/// (`agent:`); an empty value counts as unset.
 pub fn agent_settings_from(path: &Path) -> Result<AgentSettings> {
     let a = load_runtime_settings_from(path)?.agent.unwrap_or_default();
     let some = |v: Option<String>| v.map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
-    Ok(AgentSettings {
-        model: some(a.model),
-        thinking_level: some(a.thinking_level),
-        agent_model: some(a.agent_model),
-        agent_thinking_level: some(a.agent_thinking_level),
-        explore_model: some(a.explore_model),
-        explore_thinking_level: some(a.explore_thinking_level),
-    })
-}
-
-/// [`agent_settings_from`] the process's `settings.yaml`.
-pub fn agent_settings() -> Result<AgentSettings> {
-    agent_settings_from(&settings().runtime_settings_path())
-}
-
-/// Save the agent's default model and thinking level to `path`, keeping
-/// the rest of the file.
-pub fn save_agent_settings_to(path: &Path, agent: &AgentSettings) -> Result<()> {
-    update_runtime_settings_at(path, |cfg| {
-        cfg.agent = Some(agent.clone());
-        Ok(())
-    })
-}
-
-pub fn save_agent_settings(agent: &AgentSettings) -> Result<()> {
-    save_agent_settings_to(&settings().runtime_settings_path(), agent)
+    Ok(AgentSettings { model: some(a.model), thinking_level: some(a.thinking_level) })
 }
 
 /// Telemetry settings (defaults when the file is unreadable).
@@ -610,7 +577,7 @@ mod tests {
             (serde_json::json!({"source": "exa"}), vec!["exa", "free"], vec![]),
             (serde_json::json!({"source": "exa", "fallback": true}), vec!["exa", "free"], vec![]),
             (serde_json::json!({"source": "firecrawl", "fallback": false}), vec!["firecrawl"], vec![]),
-            (serde_json::json!({"source": "model", "model": "openai:gpt-5-mini", "fallback": true}), vec!["openai", "free"], vec![("openai", "gpt-5-mini")]),
+            (serde_json::json!({"source": "model", "model": "openai:gpt-6-luna", "fallback": true}), vec!["openai", "free"], vec![("openai", "gpt-6-luna")]),
             (serde_json::json!({"source": "model", "model": "anthropic:claude-haiku-4-5", "fallback": false}), vec!["anthropic"], vec![("anthropic", "claude-haiku-4-5")]),
             (serde_json::json!({"source": "model", "fallback": false}), vec!["free"], vec![]),
         ];
@@ -637,11 +604,11 @@ mod tests {
     #[test]
     fn serialises_like_pydantic_model_dump() {
         let mut cfg = RuntimeSettings::default();
-        cfg.providers.insert("openai".into(), ProviderUiSettings { visible_models: vec!["gpt-5".into()], ..Default::default() });
+        cfg.providers.insert("openai".into(), ProviderUiSettings { visible_models: vec!["gpt-6-luna".into()], ..Default::default() });
         let text = to_pyyaml(&cfg).unwrap();
         assert_eq!(
             text,
-            "title_generation:\n  enabled: true\nsummarization: {}\nproviders:\n  openai:\n    visible_models:\n    - gpt-5\n    cached_models: []\n    is_disconnected: false\nlsp: {}\n"
+            "title_generation:\n  enabled: true\nsummarization: {}\nproviders:\n  openai:\n    visible_models:\n    - gpt-6-luna\n    cached_models: []\n    is_disconnected: false\nlsp: {}\n"
         );
     }
 
@@ -788,35 +755,25 @@ mod tests {
         assert_eq!(with(Some(365)), 365);
     }
 
-    /// A fresh file has no `agent:` block; once saved, the model and thinking
-    /// level read back and the rest of the file is kept.
+    /// An older install's `agent:` block reads back, empty values as unset,
+    /// and a write of another section keeps it.
     #[test]
-    fn agent_block_is_absent_until_saved_and_reads_back() {
+    fn an_older_agent_block_reads_back_and_is_kept() {
         let dir = tempfile::tempdir().unwrap();
         let p = dir.path().join("settings.yaml");
         std::fs::write(&p, "goals:\n  max_turns: 20\n").unwrap();
-        assert_eq!(load_runtime_settings_from(&p).unwrap().agent, None);
         assert_eq!(agent_settings_from(&p).unwrap(), AgentSettings::default());
 
-        save_agent_settings_to(&p, &AgentSettings { model: Some("openai:gpt-5".into()), thinking_level: Some("high".into()), ..Default::default() }).unwrap();
-
-        let text = std::fs::read_to_string(&p).unwrap();
-        assert!(text.ends_with("agent:\n  model: openai:gpt-5\n  thinking_level: high\n"), "{text}");
-        assert_eq!(load_runtime_settings_from(&p).unwrap().goals.max_turns(), 20);
+        std::fs::write(&p, "agent:\n  model: openai:gpt-5\n  thinking_level: high\n").unwrap();
+        update_runtime_settings_at::<(), anyhow::Error>(&p, |cfg| {
+            cfg.computer_name = Some("mini".into());
+            Ok(())
+        })
+        .unwrap();
         let back = agent_settings_from(&p).unwrap();
         assert_eq!((back.model.as_deref(), back.thinking_level.as_deref()), (Some("openai:gpt-5"), Some("high")));
         std::fs::write(&p, "agent:\n  model: ''\n  thinking_level: ' '\n").unwrap();
         assert_eq!(agent_settings_from(&p).unwrap(), AgentSettings::default(), "empty values are unset");
-        std::fs::write(&p, "agent:\n  read_only_model: p:small\n  read_only_thinking_level: low\n").unwrap();
-        let ro = agent_settings_from(&p).unwrap();
-        assert_eq!(
-            (ro.model, ro.explore_model.as_deref(), ro.explore_thinking_level.as_deref()),
-            (None, Some("p:small"), Some("low")),
-            "the earlier read_only keys read as explore"
-        );
-        std::fs::write(&p, "agent:\n  agent_model: p:mid\n  explore_model: p:small\n").unwrap();
-        let layers = agent_settings_from(&p).unwrap();
-        assert_eq!((layers.agent_model.as_deref(), layers.explore_model.as_deref()), (Some("p:mid"), Some("p:small")));
     }
 
     /// A model's Responses API choice is written only once made, reads
@@ -863,19 +820,23 @@ mod tests {
                 }
             })
         };
-        let agent = {
+        let names = {
             let p = p.clone();
             std::thread::spawn(move || {
                 for i in 1..=N {
-                    save_agent_settings_to(&p, &AgentSettings { model: Some(format!("p:m{i}")), ..Default::default() }).unwrap();
+                    update_runtime_settings_at::<(), anyhow::Error>(&p, |cfg| {
+                        cfg.computer_name = Some(format!("m{i}"));
+                        Ok(())
+                    })
+                    .unwrap();
                 }
             })
         };
         rules.join().unwrap();
-        agent.join().unwrap();
+        names.join().unwrap();
         let cfg = load_runtime_settings_from(&p).unwrap();
         assert_eq!(cfg.permissions.developer.len(), N, "every rule is kept");
-        assert_eq!(cfg.agent.and_then(|a| a.model), Some(format!("p:m{N}")), "the last model is kept");
+        assert_eq!(cfg.computer_name, Some(format!("m{N}")), "the last name is kept");
         assert_eq!(cfg.goals.max_turns(), 20, "an untouched section is kept");
     }
 }

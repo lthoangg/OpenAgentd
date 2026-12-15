@@ -34,6 +34,7 @@ import { isAgentReport } from '@/utils/turns'
 import { isUserGated } from '@/utils/tool-names'
 
 import { patchFileStats } from '../ToolCall/diffUtils'
+import { webHalf } from '../ToolCall/displayArgs'
 import { isFailedResult } from '../ToolCall/toolResultStatus'
 import type { ChangedFileInfo } from '../WorkspacePanel/diff-helpers'
 
@@ -142,8 +143,8 @@ export const STEP_KIND: Record<string, StepKind> = {
   read: 'reads',
   // Loading a skill reads its instructions.
   skill: 'reads',
-  web_search: 'searches',
-  web_fetch: 'fetches',
+  // A `web` call with a url counts as a fetch (stepKind).
+  web: 'searches',
   shell: 'commands',
   script: 'scripts',
   patch: 'edits',
@@ -172,6 +173,7 @@ function stepKind(block: ContentBlock): StepKind {
   if (opensConfirmation(name, block.toolArgs)) return 'setupChanges'
   // The MCP hub both finds tools and calls them.
   if (name === 'mcp' && mcpAction(block.toolArgs) === 'search') return 'searches'
+  if (name === 'web' && webHalf(block.toolArgs) === 'web_fetch') return 'fetches'
   return Object.hasOwn(STEP_KIND, name) ? STEP_KIND[name] : 'other'
 }
 

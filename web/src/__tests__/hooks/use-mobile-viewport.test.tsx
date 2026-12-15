@@ -76,6 +76,19 @@ describe('useMobileViewportGuards', () => {
     expect(root.style.getPropertyValue('--app-vh')).toBe('')
   })
 
+  it('blocks pinch and gesture zoom in the app', () => {
+    installVisualViewport(800, 0)
+    const { unmount } = renderHook(() => useMobileViewportGuards())
+    const pinch = new Event('touchmove', { cancelable: true }) as Event & { touches: unknown[] }
+    pinch.touches = [{}, {}]
+    document.dispatchEvent(pinch)
+    expect(pinch.defaultPrevented).toBe(true)
+    const gesture = new Event('gesturestart', { cancelable: true })
+    document.dispatchEvent(gesture)
+    expect(gesture.defaultPrevented).toBe(true)
+    unmount()
+  })
+
   it('shrinks --app-vh and flags keyboard-open when the keyboard opens', () => {
     const vv = installVisualViewport(800, 0)
     renderHook(() => useMobileViewportGuards())
@@ -340,6 +353,28 @@ describe('useMobileViewportGuards', () => {
       expect(root.style.getPropertyValue('--app-vh')).toBe('460px')
       expect(root.hasAttribute('data-keyboard-open')).toBe(true)
       unmount()
+    })
+
+    it('lets a phone browser pinch: only the app blocks gestures, and a zoomed view is not a keyboard', () => {
+      platform = { isTauri: false, os: 'ios', isMacOverlay: false }
+      stubMedia(true)
+      const vv = installVisualViewport(800, 0) as FakeVV & { scale?: number }
+      renderHook(() => useMobileViewportGuards())
+      const root = document.documentElement
+      const pinch = new Event('touchmove', { cancelable: true }) as Event & { touches: unknown[] }
+      pinch.touches = [{}, {}]
+      document.dispatchEvent(pinch)
+      expect(pinch.defaultPrevented).toBe(false)
+      const gesture = new Event('gesturestart', { cancelable: true })
+      document.dispatchEvent(gesture)
+      expect(gesture.defaultPrevented).toBe(false)
+
+      // Zoomed in, the visual viewport is smaller than the layout: not the keyboard.
+      vv.scale = 2
+      vv.height = 400
+      vv.emit('resize')
+      expect(root.hasAttribute('data-keyboard-open')).toBe(false)
+      expect(root.style.getPropertyValue('--app-vh')).toBe('800px')
     })
 
     it('leaves a touchscreen laptop driven by a mouse alone', () => {

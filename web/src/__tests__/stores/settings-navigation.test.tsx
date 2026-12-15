@@ -63,7 +63,7 @@ it('reopens the last visited section, and Appearance when its id no longer exist
   await useSettingsStore.persist.rehydrate()
   expect(useSettingsStore.getState().section).toBe('tools')
 
-  // Agent's rows are pages of their own: it reopens on Models & keys, its first.
+  // Agent's rows are pages of their own: it reopens on Model providers, its first.
   window.localStorage.setItem('oa.settingsStore', JSON.stringify({ state: { section: 'agent' }, version: 0 }))
   await useSettingsStore.persist.rehydrate()
   expect(useSettingsStore.getState().section).toBe('models')

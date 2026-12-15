@@ -21,9 +21,15 @@ let switchResult: Switch = { ok: true, reload: true }
 const connectAccountComputer = mock(async (..._args: unknown[]) => switchResult)
 const connectExternalBackend = mock(async (..._args: unknown[]) => switchResult)
 const reloadForBackendSwitch = mock(() => {})
-mock.module('@/lib/backend-switch', () => ({ connectAccountComputer, connectExternalBackend, reloadForBackendSwitch }))
+/** Whether the app has started on this page: where it has not, a switch lands by starting it. */
+let landing: 'started' | 'reloading' = 'reloading'
+const landOnSwitchedBackend = mock(async () => {
+  if (landing === 'reloading') reloadForBackendSwitch()
+  return landing
+})
+mock.module('@/lib/backend-switch', () => ({ connectAccountComputer, connectExternalBackend, reloadForBackendSwitch, landOnSwitchedBackend }))
 
-const { openSessionOnServer, sessionServerUnknown } = await import('@/lib/open-on-server')
+const { openSessionOnServer } = await import('@/lib/open-on-server')
 const { takePendingSessionOpen, PENDING_OPEN_EVENT } = await import('@/lib/pending-session-open')
 const { markPageUnloading, resetPageUnloading } = await import('@/stores/page-life')
 const { useToastStore } = await import('@/stores/useToastStore')
@@ -56,6 +62,8 @@ beforeEach(() => {
   connectAccountComputer.mockClear()
   connectExternalBackend.mockClear()
   reloadForBackendSwitch.mockClear()
+  landOnSwitchedBackend.mockClear()
+  landing = 'reloading'
   useToastStore.setState({ toasts: [] })
   opened = 0
   window.addEventListener(PENDING_OPEN_EVENT, countOpen)
@@ -128,6 +136,16 @@ describe('openSessionOnServer', () => {
     expect(takePendingSessionOpen()).toBe('s-linux')
   })
 
+  it('starts the app on the computer instead of reloading it when the tap launched the app', async () => {
+    landing = 'started'
+    status = onServer('', { servers: [] })
+    expect(await openSessionOnServer({ sessionId: 's-linux', deviceId: 'dev-linux' })).toBe('opened')
+    expect(landOnSwitchedBackend).toHaveBeenCalledTimes(1)
+    expect(reloadForBackendSwitch).not.toHaveBeenCalled()
+    // The root route of the app that just started opens it.
+    expect(takePendingSessionOpen()).toBe('s-linux')
+  })
+
   it('waits for the shell to restore the account before it opens a computer', async () => {
     let restored: (connected: boolean) => void = () => {}
     accountRestored = new Promise((resolve) => { restored = resolve })
@@ -172,14 +190,6 @@ describe('openSessionOnServer', () => {
     await Promise.all([first, second])
     // The second ran after the first switch finished.
     expect(connectAccountComputer).toHaveBeenCalledTimes(1)
-  })
-
-  it('opens nothing for a server it no longer knows, says why and shows Servers', async () => {
-    const before = useServersScreenStore.getState().request
-    expect(await sessionServerUnknown()).toBe('failed')
-    expect(useToastStore.getState().toasts[0]).toMatchObject({ tone: 'error', title: "Couldn't open that session" })
-    expect(useServersScreenStore.getState().request).toBe(before + 1)
-    expect(takePendingSessionOpen()).toBeNull()
   })
 })
 

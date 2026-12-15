@@ -64,24 +64,53 @@ fn short_plan(m: &mut Map<String, Value>) -> bool {
     content || edits.is_some()
 }
 
-/// Files in a patch envelope, counted the way the web diff view counts
-/// them (`web/src/components/ToolCall/diffUtils.ts` `parsePatchText`).
-fn patch_files(text: &str) -> Vec<Value> {
-    let text = text.replace("\r\n", "\n");
+const FILE_OPS: [(&str, &str); 3] = [("*** Add File: ", "add"), ("*** Update File: ", "update"), ("*** Delete File: ", "delete")];
+
+/// The lines between a patch's markers, read the way the `patch` tool reads
+/// them (`appv3/crates/tools/src/patch.rs` `clean_patch_text` and
+/// `parse_patch`): a code fence, text around the markers, a missing
+/// `*** Begin Patch` before a file line and a missing `*** End Patch` are
+/// all accepted. Empty when the text is not a patch.
+fn patch_body(text: &str) -> Vec<String> {
+    let norm = text.replace("\r\n", "\n").replace('\r', "\n");
+    let mut text = norm.trim();
+    if text.starts_with("```") {
+        text = text.split_once('\n').map_or("", |(_, rest)| rest);
+        let last = text.rfind('\n').map_or(0, |i| i + 1);
+        if text[last..].trim().starts_with("```") {
+            text = &text[..last.saturating_sub(1)];
+        }
+        text = text.trim();
+    }
+    let begin = text.find("*** Begin Patch");
+    let starts_line = |at: usize| text[..at].rsplit('\n').next().is_some_and(|before| before.trim().is_empty());
+    let close = text.rmatch_indices("*** End Patch").map(|(at, _)| at).find(|at| starts_line(*at));
+    if let Some(close) = close.filter(|close| begin.is_none_or(|b| b <= *close)) {
+        text = &text[begin.unwrap_or(0)..close + "*** End Patch".len()];
+    }
     let mut lines: Vec<&str> = text.split('\n').collect();
     if lines.last() == Some(&"") {
         lines.pop();
     }
-    if lines.first() != Some(&"*** Begin Patch") {
+    let Some(first) = lines.first() else { return Vec::new() };
+    let start = if first.trim() == "*** Begin Patch" {
+        1
+    } else if FILE_OPS.iter().any(|(p, _)| first.starts_with(p)) {
+        0
+    } else {
         return Vec::new();
-    }
-    let end = if lines.last() == Some(&"*** End Patch") { lines.len() - 1 } else { lines.len() };
+    };
+    let end = if lines.len() > start && lines[lines.len() - 1].trim() == "*** End Patch" { lines.len() - 1 } else { lines.len() };
+    lines[start..end].iter().map(|l| l.to_string()).collect()
+}
+
+/// Files in a patch envelope, counted the way the web diff view counts
+/// them (`web/src/components/ToolCall/diffUtils.ts` `parsePatchText`).
+fn patch_files(text: &str) -> Vec<Value> {
     let mut files: Vec<Map<String, Value>> = Vec::new();
     let mut counts: Vec<(usize, usize)> = Vec::new();
-    for line in &lines[1..end.max(1)] {
-        let header = [("*** Add File: ", "add"), ("*** Update File: ", "update"), ("*** Delete File: ", "delete")]
-            .into_iter()
-            .find_map(|(prefix, kind)| line.strip_prefix(prefix).map(|p| (p.trim(), kind)));
+    for line in &patch_body(text) {
+        let header = FILE_OPS.iter().find_map(|(prefix, kind)| line.strip_prefix(prefix).map(|p| (p.trim(), *kind)));
         if let Some((path, kind)) = header {
             files.push(Map::from_iter([("path".to_string(), json!(path)), ("kind".to_string(), json!(kind))]));
             counts.push((0, 0));
@@ -164,6 +193,46 @@ mod tests {
         let patch = "*** Begin Patch\r\n*** Add File: a.md\r\n# Title\r\n\r\n+body\r\n*** End Patch";
         let got = short("patch", json!({"patch_text": patch})).unwrap();
         assert_eq!(got["files"], json!([{"path": "a.md", "kind": "add", "additions": 3, "deletions": 0}]));
+    }
+
+    /// The `patch` tool applies these inputs, so a tool card lists their
+    /// files too.
+    #[test]
+    fn a_patch_the_tool_accepts_lists_the_same_files_as_the_full_form() {
+        let full = "*** Begin Patch\n*** Add File: new.txt\n+one\n*** Update File: a.rs\n@@\n-old\n+new\n+more\n*** End Patch";
+        let want = short("patch", json!({"patch_text": full})).unwrap();
+        assert_eq!(want["files"].as_array().unwrap().len(), 2);
+        let variants = [
+            // no opening marker, with and without the closing line
+            "*** Add File: new.txt\n+one\n*** Update File: a.rs\n@@\n-old\n+new\n+more\n*** End Patch",
+            "*** Add File: new.txt\n+one\n*** Update File: a.rs\n@@\n-old\n+new\n+more",
+            // no closing line
+            "*** Begin Patch\n*** Add File: new.txt\n+one\n*** Update File: a.rs\n@@\n-old\n+new\n+more",
+            // text around the markers, a code fence, an indented first line
+            "Here it is:\n*** Begin Patch\n*** Add File: new.txt\n+one\n*** Update File: a.rs\n@@\n-old\n+new\n+more\n*** End Patch\nDone.",
+            "*** Add File: new.txt\n+one\n*** Update File: a.rs\n@@\n-old\n+new\n+more\n*** End Patch\nDone.",
+            "```\n*** Begin Patch\n*** Add File: new.txt\n+one\n*** Update File: a.rs\n@@\n-old\n+new\n+more\n*** End Patch\n```",
+            "```diff\n*** Add File: new.txt\n+one\n*** Update File: a.rs\n@@\n-old\n+new\n+more\n```",
+            "  *** Begin Patch  \n*** Add File: new.txt\n+one\n*** Update File: a.rs\n@@\n-old\n+new\n+more\n  *** End Patch  ",
+        ];
+        for patch in variants {
+            let got = short("patch", json!({"patch_text": patch})).unwrap();
+            assert_eq!(got, want, "{patch}");
+        }
+    }
+
+    #[test]
+    fn text_that_is_not_a_patch_lists_no_files() {
+        for patch in ["", "Here is the patch:\n*** Update File: a.rs\n-a\n+b", "-old\n+new", "```\nplain text\n```", "```"] {
+            assert_eq!(short("patch", json!({"patch_text": patch})).unwrap()["files"], json!([]), "{patch:?}");
+        }
+    }
+
+    #[test]
+    fn a_marker_inside_a_line_does_not_end_the_file_list() {
+        let patch = "*** Add File: n.txt\n+says *** End Patch here\n+last";
+        let got = short("patch", json!({"patch_text": patch})).unwrap();
+        assert_eq!(got["files"], json!([{"path": "n.txt", "kind": "add", "additions": 2, "deletions": 0}]));
     }
 
     #[test]

@@ -18,7 +18,7 @@ const mockCallback = mock((..._args: unknown[]) => Promise.resolve({ ok: true })
 mock.module('@/api/client', () => ({
   oauthLoginStream: mockLoginStream,
   submitOAuthCallback: mockCallback,
-  configureDefaultModel: () => Promise.resolve({ agents_updated: 0 }),
+  configureDefaultModel: () => Promise.resolve({ provider_model: null, set: false }),
 }))
 
 const provider: ProviderInfo = providerInfo({

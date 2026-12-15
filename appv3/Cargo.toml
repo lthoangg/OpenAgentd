@@ -21,7 +21,7 @@ members = [
 ]
 
 [workspace.package]
-version = "3.67.0"
+version = "4.0.0"
 edition = "2021"
 license = "Apache-2.0"
 homepage = "https://openagentd.dev"
@@ -57,7 +57,7 @@ gix = { version = "0.91", default-features = false, features = ["status", "attri
 regex = "1.11"
 glob = "0.3"
 shlex = "2.0"
-portable-pty = "0.8"
+portable-pty = "0.9"
 async-trait = "0.1"
 futures = "0.3"
 tokio-stream = "0.1"

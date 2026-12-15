@@ -6,6 +6,7 @@
 import { useImperativeHandle, type Dispatch, type ForwardedRef, type RefObject, type SetStateAction } from 'react'
 import { focusQuietly } from '@/lib/focus/quiet'
 import type { DesignFeedback } from '@/lib/design-feedback'
+import type { PastedText } from '@/lib/composer/pasted-text'
 import { mergePlanComments, type PlanCommentsBlock } from '../PlanReview/plan-comments-block'
 import { splitMessageBlocks } from './blocks'
 import type { InputComposerHandle } from './index'
@@ -15,6 +16,7 @@ export interface ComposerSubmission {
   value: string
   files: File[]
   mentions: string[]
+  pastedTexts: PastedText[]
   designFeedback: DesignFeedback[]
   planComments: PlanCommentsBlock | null
 }
@@ -23,6 +25,7 @@ interface ComposerHandleDeps {
   textareaRef: RefObject<HTMLTextAreaElement | null>
   value: string
   files: File[]
+  pastedTexts: PastedText[]
   designFeedback: DesignFeedback[]
   planComments: PlanCommentsBlock | null
   lastSubmissionRef: RefObject<ComposerSubmission | null>
@@ -30,6 +33,7 @@ interface ComposerHandleDeps {
   setFiles: (files: File[]) => void
   addAllowedFiles: (files: File[]) => void
   setMentions: Dispatch<SetStateAction<string[]>>
+  setPastedTexts: Dispatch<SetStateAction<PastedText[]>>
   setDesignFeedback: Dispatch<SetStateAction<DesignFeedback[]>>
   setPlanComments: Dispatch<SetStateAction<PlanCommentsBlock | null>>
   resetDraftState: () => void
@@ -38,8 +42,8 @@ interface ComposerHandleDeps {
 }
 
 export function useComposerHandle(ref: ForwardedRef<InputComposerHandle>, {
-  textareaRef, value, files, designFeedback, planComments, lastSubmissionRef,
-  setValue, setFiles, addAllowedFiles, setMentions, setDesignFeedback, setPlanComments,
+  textareaRef, value, files, pastedTexts, designFeedback, planComments, lastSubmissionRef,
+  setValue, setFiles, addAllowedFiles, setMentions, setPastedTexts, setDesignFeedback, setPlanComments,
   resetDraftState, resize, resizeAfterLayout,
 }: ComposerHandleDeps) {
   useImperativeHandle(ref, () => ({
@@ -58,6 +62,7 @@ export function useComposerHandle(ref: ForwardedRef<InputComposerHandle>, {
       // A restored message's blocks come back as chips.
       const split = splitMessageBlocks(text)
       setValue(split.text)
+      setPastedTexts(split.pastedTexts)
       setDesignFeedback(split.designFeedback)
       setPlanComments(split.planComments)
       resetDraftState()
@@ -67,6 +72,7 @@ export function useComposerHandle(ref: ForwardedRef<InputComposerHandle>, {
     },
     appendValue: (text: string, options?: { paragraph?: boolean; mentions?: readonly string[] }) => {
       const split = splitMessageBlocks(text)
+      if (split.pastedTexts.length > 0) setPastedTexts((prev) => [...prev, ...split.pastedTexts])
       if (split.designFeedback.length > 0) setDesignFeedback((prev) => [...prev, ...split.designFeedback])
       const addedPlan = split.planComments
       if (addedPlan) setPlanComments((prev) => mergePlanComments(prev, addedPlan))
@@ -132,11 +138,12 @@ export function useComposerHandle(ref: ForwardedRef<InputComposerHandle>, {
       // The failure can land seconds later, by which time the user may have
       // moved on and started typing. Their current draft wins; overwriting it
       // would trade one lost message for another.
-      if (value.trim().length > 0 || files.length > 0 || designFeedback.length > 0 || planComments) return
+      if (value.trim().length > 0 || files.length > 0 || pastedTexts.length > 0 || designFeedback.length > 0 || planComments) return
 
       setValue(snapshot.value)
       setFiles(snapshot.files)
       setMentions(snapshot.mentions)
+      setPastedTexts(snapshot.pastedTexts)
       setDesignFeedback(snapshot.designFeedback)
       setPlanComments(snapshot.planComments)
       resetDraftState()

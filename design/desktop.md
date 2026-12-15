@@ -177,7 +177,10 @@ the tray keep their own text.
 #### Tray
 
 The macOS tray popup (`web/tray.html`) lists no sessions, only provider limits
-and actions. The Windows and Linux tray menu lists none either, and shows its
+and actions: one list with a hairline between providers, a limit per row, and
+colour only on a limit near or at its end. A provider with several accounts
+shows a row per account, its fullest limit, which unfolds into the rest. The
+Windows and Linux tray menu lists none either, and shows its
 status row only while the backend is not running normally. The popup is a
 separate, small entry with no
 Tailwind. Its stylesheet `tray/tray.css` imports `styles/tokens.css`, the same
@@ -217,7 +220,7 @@ this file wins.
   running or waiting session stays unfolded, so its marks are in sight.
 - **Above the composer, in the flow.** The open question is pinned there
   (orange frame; 1–9 pick an option and ⌘↵ sends once focus is in it; the
-  transcript card says "Answer below"), then a plan awaiting approval as one
+  transcript draws no card of its own for it), then a plan awaiting approval as one
   bar, "Plan awaiting approval · View", where View brings the Plan tab
   forward. Nothing floats over the transcript.
 - **Run control stays quiet.** Stop is the ■ in the Send slot, and Escape

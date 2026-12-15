@@ -30,6 +30,15 @@ describe("ToolCall — shell display", () => {
     expect(document.body.textContent).toContain("serving")
   })
 
+  it("shows a call's description, not a stop label, when the model sends stop beside its description", () => {
+    // A described call's live event carries only the description; a model
+    // that fills every optional argument adds `stop` to it.
+    const args = JSON.stringify({ description: "Run unit tests", stop: 1 })
+    render(<ToolCall name="shell" args={args} done />)
+    getHeader("shell: Run unit tests")
+    expect(screen.queryByText("Stop command 1")).toBeNull()
+  })
+
   it("shows a background call as started, with its command number, not as output or a failure", () => {
     const args = JSON.stringify({ command: "make verify-v3", background: true, wait: true })
     const result = "[Started in the background: command 3]\nOutput: /data/sessions/s1/commands/3.log\nIts result arrives as a message when it exits."

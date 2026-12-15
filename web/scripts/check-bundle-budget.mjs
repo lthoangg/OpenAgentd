@@ -40,7 +40,7 @@ export function measureBundle(directory) {
 // Surfaces kept out of the startup path (`web/src/lib/lazy-surface.tsx`):
 // each loads on first use or while the app is idle after it starts. A static
 // import from startup code would quietly put it back; this check fails then.
-export const LAZY_SURFACES = ['SettingsModal', 'TelemetryOverlay', 'settings.plugins', 'SchedulerPanel', 'SchedulerDockView', 'MCPAppResult', 'RunPicker', 'PlanTabView', 'ResultTabView', 'TerminalFindBar', 'TerminalSubPanel', 'CommitTabView', 'AppBackendDialog', 'SessionMcpServers', 'KeyboardShortcutsSheet', 'ServersScreen', 'DiffTabView', 'RelocateWorkspaceDialog', 'ScriptView', 'WorkspacePanel']
+export const LAZY_SURFACES = ['SettingsModal', 'TelemetryOverlay', 'settings.plugins', 'SchedulerPanel', 'SchedulerDockView', 'MCPAppResult', 'RunPicker', 'PlanTabView', 'ResultTabView', 'TerminalFindBar', 'TerminalSubPanel', 'CommitTabView', 'AppBackendDialog', 'SessionMcpServers', 'KeyboardShortcutsSheet', 'ServersScreen', 'DiffTabView', 'RelocateWorkspaceDialog', 'ScriptView', 'WorkspacePanel', 'DashboardView', 'PhoneDashboard']
 
 // The startup path loads everything not behind a dynamic import. History:
 // features had grown it from 2.37 MB / 705 kB gzip (early October) to
@@ -137,7 +137,34 @@ export const LAZY_SURFACES = ['SettingsModal', 'TelemetryOverlay', 'settings.plu
 // with zod/mini instead of all of zod (1.939 MB / 653.8 kB, a 977 kB index
 // chunk). The limits came down to ~3.5% headroom over that, so pulling any
 // of them back into startup fails the check.
-export const LIMITS = { eagerBytes: 2_006_000, eagerGzipBytes: 676_500, largestChunkBytes: 1_011_500 }
+// Sidebar agent folds (the chip, agent rows, auto-unfold and their event
+// handling, all on the first screen) went 0.4 kB over the gzip limit
+// (677.0 kB). Making the fold lazy made Rolldown merge the shared
+// session-queries chunk into index and cost more, so the gzip limit rose 1 kB.
+// The start-up and plan-approval machines (a start that hangs reaches the
+// recovery screen; one approval at a time) went 0.3 kB over eagerBytes
+// (2.006 MB). Both run before or on the first screen, and the build of each
+// commit showed no other module moving into startup, so eagerBytes rose 1 kB.
+// The Dashboard (after v3.67.0) added 3.6 kB raw / 1.2 kB gzip to startup
+// (2.010 MB / 678.4 kB).
+// Its view loads behind lazySurface (`DashboardView`); what stays on the
+// startup path is the glue the first screen needs: the sidebar's Dashboard
+// row (1.3 kB, it reuses an icon and the active-sessions query already
+// there), the /dashboard route in the layout, the ⌘K entry and the live
+// `now` patch on the global feed. The limits rose by that much.
+// Skill forms added 1.7 kB raw / 0.6 kB gzip (2.0118 MB / 679.2 kB, the
+// index chunk 1.0129 MB): a pick in the `/` menu, a bare `/name` and ⌘K's
+// Skills group open a form, so that glue, the form store and the
+// `chat.command_files` check load at startup; the form itself is lazy
+// (`LazySkillForm`). The limits rose by that much.
+// The phone's Dashboard added 2.0 kB raw / 0.8 kB gzip (2.0127 MB / 679.6 kB,
+// the index chunk 1.0143 MB). The screen and its touch cards are lazy
+// (`PhoneDashboard`); the Sessions row, the third level of the phone stack
+// and the chat's ‹ Dashboard are drawn or decided on the first screen. The
+// row reuses the list end's row instead of a styled copy (0.4 kB less), and
+// opening a card's plan or changes lives in the lazy actions, not the chat.
+// The limits rose by that much.
+export const LIMITS = { eagerBytes: 2_013_000, eagerGzipBytes: 680_000, largestChunkBytes: 1_014_500 }
 
 /** Each lazy surface must have a chunk of its own, outside the startup path. */
 export function lazySurfaceFailures(directory, names = LAZY_SURFACES) {

@@ -1,11 +1,12 @@
-import { describe, it, expect, mock, afterEach } from 'bun:test'
+import { describe, it, expect, mock, afterEach, beforeEach } from 'bun:test'
 import type { ComponentProps } from 'react'
-import { act, screen, cleanup, fireEvent } from '@testing-library/react'
+import { screen, cleanup, fireEvent } from '@testing-library/react'
 import type { QueryClient } from '@tanstack/react-query'
 import { WorkspaceSessionList } from '@/components/Sidebar/WorkspaceSessionList'
 import type { SessionResponse } from '@/api/types'
 import { queryKeys } from '@/queries/keys'
-import { useFakeTimers } from '../../fake-timers'
+import { useSidebarViewStore } from '@/stores/useSidebarViewStore'
+import { useAgentStore } from '@/stores/useAgentStore'
 import { renderWithQuery, testQueryClient } from '../../helpers/settings/query'
 
 const originalFetch = globalThis.fetch
@@ -63,6 +64,13 @@ describe('WorkspaceSessionList — first load', () => {
     expect(screen.queryByText('No sessions yet')).toBeNull()
   })
 
+  it('holds no placeholder rows on the page, whose tree waits behind one placeholder', () => {
+    globalThis.fetch = mock(() => new Promise<Response>(() => {})) as unknown as typeof fetch
+    const { container } = renderList({ path: '/page-loading/workspace', limit: 3 })
+    expect(container.querySelector('[data-workspace-loading]')).not.toBeNull()
+    expect(screen.queryByRole('status', { name: 'Loading sessions' })).toBeNull()
+  })
+
   it('says "No sessions yet" as a compact empty state once the list loaded empty', async () => {
     globalThis.fetch = mock(async () => new Response(JSON.stringify({ data: [], has_more: false, next_cursor: null }))) as unknown as typeof fetch
     renderList({ path: '/empty/workspace' })
@@ -94,137 +102,151 @@ describe('WorkspaceSessionList — first load', () => {
   })
 })
 
-/** A delegated session as the session list carries it (a child row of its sender). */
-const childRow = (id: string, parent: string, handle: string, title: string, extra: Partial<SessionResponse> = {}): SessionResponse => ({
+/** An agent session (started with `team`) as the lead's agents list carries it. */
+const childRow = (id: string, parent: string, handle: string, extra: Partial<SessionResponse> = {}): SessionResponse => ({
   id,
   parent_session_id: parent,
-  title,
+  title: `${handle} task`,
   workspace: '/test/workspace',
   created_at: new Date().toISOString(),
   updated_at: null,
   agent_name: handle,
   ...extra,
 })
-/** The team roster entry for it (`GET /sessions/{id}/team`). */
-const member = (id: string, sender: string, handle: string, status = 'answered', extra: Record<string, unknown> = {}) => ({
-  id: `link-${id}`,
-  sender_session_id: sender,
-  session_id: id,
-  handle,
-  status,
-  detail: null,
-  created_at: new Date().toISOString(),
-  updated_at: new Date().toISOString(),
-  running: false,
-  title: null,
-  workspace: '/test/workspace',
-  workspace_name: 'workspace',
-  ...extra,
-})
 
-/** A lead with one `explorer#1` subagent, seeded with its roster. */
-function seedLeadWithChild(lead: { id: string; title: string }, child: { id: string; title: string }): QueryClient {
-  const client = testQueryClient()
-  seedPage(client, [session(lead.id, lead.title, { subagents: [childRow(child.id, lead.id, 'explorer#1', child.title)] })])
-  client.setQueryData(queryKeys.session.team(lead.id), { team: [member(child.id, lead.id, 'explorer#1')] })
-  return client
+/** Seeds a lead's agents, as the fold reads them. */
+function seedAgents(client: QueryClient, lead: string, data: SessionResponse[]) {
+  client.setQueryData(queryKeys.session.sessions.agents(lead), { pages: [{ data, has_more: false, next_cursor: null }], pageParams: [null] })
 }
 
-describe('WorkspaceSessionList — subagent sessions', () => {
-  it('renders subagent sessions directly indented under parent session and selects them on click', async () => {
-    const client = seedLeadWithChild({ id: 'parent-123', title: 'Implement feature X' }, { id: 'sub-456', title: 'Audit authentication routes' })
+describe('WorkspaceSessionList — agent sessions', () => {
+  beforeEach(() => {
+    useSidebarViewStore.setState({ unfoldedLeads: [] })
+    useAgentStore.setState({ sessionId: null, parentSessionId: null })
+  })
+
+  it("folds a lead's agents under its chip, and unfolds them on a click", () => {
+    const client = testQueryClient()
+    seedPage(client, [session('lead-1', 'Implement feature X', { agents: { count: 2 } })])
+    seedAgents(client, 'lead-1', [childRow('a-1', 'lead-1', 'explorer#1'), childRow('a-2', 'lead-1', 'agent#2')])
     const handleSelect = mock(() => {})
-    renderList({ currentSessionId: 'parent-123', onSessionSelect: handleSelect }, client)
+    renderList({ onSessionSelect: handleSelect }, client)
 
-    // Subagents start collapsed, even under the open session.
-    expect(screen.getByText('Implement feature X')).toBeTruthy()
-    expect(screen.queryByText('Audit authentication routes')).toBeNull()
-    fireEvent.click(screen.getByLabelText('Expand 1 agent'))
-    expect(screen.getByText('explorer#1')).toBeTruthy()
-    expect(screen.getByText('Audit authentication routes')).toBeTruthy()
+    const chip = screen.getByRole('button', { name: 'Show 2 agents of Implement feature X' })
+    expect(chip.getAttribute('aria-expanded')).toBe('false')
+    expect(screen.queryByText('explorer#1 task')).toBeNull()
 
-    // Click subagent
-    fireEvent.click(screen.getByText('explorer#1'))
+    fireEvent.click(chip)
+    expect(screen.getByRole('button', { name: 'Fold 2 agents of Implement feature X' }).getAttribute('aria-expanded')).toBe('true')
+    const titles = screen.getAllByText(/task$/).map((node) => node.textContent)
+    expect(titles).toEqual(['explorer#1 task', 'agent#2 task'])
+    const agentRow = screen.getByText('explorer#1 task').closest('[data-session-row]') as HTMLElement
+    expect(agentRow.querySelector('[data-agent-handle]')?.textContent).toBe('explorer#1')
+    expect(agentRow.closest('[data-lead-agents="lead-1"]')).not.toBeNull()
+    // Remembered on this device.
+    expect(useSidebarViewStore.getState().unfoldedLeads).toEqual(['lead-1'])
+
+    fireEvent.click(screen.getByText('explorer#1 task'))
     expect(handleSelect).toHaveBeenCalledTimes(1)
-    const selectedArg = handleSelect.mock.calls[0][0] as SessionResponse
-    expect(selectedArg.id).toBe('sub-456')
-    expect(selectedArg.parent_session_id).toBe('parent-123')
-    expect(selectedArg.title).toBe('Audit authentication routes')
+    expect(handleSelect.mock.calls[0][0]).toMatchObject({ id: 'a-1', parent_session_id: 'lead-1' })
     expect(handleSelect.mock.calls[0][1]).toBe('/test/workspace')
   })
 
-  it('opens a delegated session that runs in another workspace in that workspace, named by its handle from the roster', async () => {
+  it('marks the chip while an agent works, and with the needs-you dot when one waits', () => {
     const client = testQueryClient()
-    // The row has no agent name yet: the roster supplies the handle.
-    seedPage(client, [session('parent-far', 'Ship the orders API', { subagents: [childRow('far-1', 'parent-far', '', 'Add the queue', { workspace: '/other/infra', agent_name: null })] })])
-    client.setQueryData(queryKeys.session.team('parent-far'), {
-      team: [member('far-1', 'parent-far', 'code#1', 'working', { workspace: '/other/infra', workspace_name: 'infra' })],
-    })
-    const handleSelect = mock(() => {})
-    renderList({ currentSessionId: 'parent-far', onSessionSelect: handleSelect }, client)
+    seedPage(client, [
+      session('lead-run', 'Busy lead', { agents: { count: 1, running: true } }),
+      session('lead-ask', 'Asking lead', { agents: { count: 3, running: true, needs_you: true } }),
+      session('lone', 'No agents'),
+    ])
+    renderList({}, client)
 
-    fireEvent.click(screen.getByLabelText('Expand 1 agent'))
-    fireEvent.click(screen.getByText('code#1'))
-    expect(handleSelect).toHaveBeenCalledTimes(1)
-    expect((handleSelect.mock.calls[0][0] as SessionResponse).id).toBe('far-1')
+    expect(screen.getByRole('button', { name: 'Show 1 agent of Busy lead, working' })).toBeTruthy()
+    const asking = screen.getByRole('button', { name: 'Show 3 agents of Asking lead, one needs you' })
+    expect(asking.querySelector('[data-agents-needs-you]')).not.toBeNull()
+    expect(document.querySelectorAll('[data-count-chip]').length).toBe(2)
+  })
+
+  it("unfolds the lead of the open agent and marks the agent's row", () => {
+    const client = testQueryClient()
+    seedPage(client, [session('lead-3', 'Port the router', { agents: { count: 1 } })], { has_more: true, next_cursor: 'c1' })
+    seedAgents(client, 'lead-3', [childRow('child-3', 'lead-3', 'explorer#1')])
+    client.setQueryData(['session', 'leads', 'lead-3'], ['lead-3'])
+    useAgentStore.setState({ sessionId: 'child-3', parentSessionId: 'lead-3' })
+    renderList({ currentSessionId: 'child-3' }, client)
+
+    const row = screen.getByText('explorer#1 task').closest('[data-sidebar-session]') as HTMLElement
+    expect(row.getAttribute('aria-current')).toBe('page')
+    expect(useSidebarViewStore.getState().unfoldedLeads).toEqual(['lead-3'])
+    // Under its lead only, not a row of its own past the loaded page.
+    expect(screen.getAllByText('explorer#1 task').length).toBe(1)
+  })
+
+  it("leaves a running agent out of a folded workspace: its lead's chip shows it", () => {
+    const client = testQueryClient()
+    seedPage(client, [session('lead-2', 'Port the router')])
+    renderList({ collapsed: true, runningSessions: [childRow('child-2', 'lead-2', 'explorer#1', { running: true })] }, client)
+
+    expect(screen.queryByText('explorer#1 task')).toBeNull()
+  })
+
+  it('names the workspace of an agent that works in another one', () => {
+    const client = testQueryClient()
+    seedPage(client, [session('lead-far', 'Ship infra', { agents: { count: 1 } })])
+    seedAgents(client, 'lead-far', [childRow('far-1', 'lead-far', 'code#1', { workspace: '/other/infra', title: 'code#1: task' })])
+    useSidebarViewStore.setState({ unfoldedLeads: ['lead-far'] })
+    const handleSelect = mock(() => {})
+    renderList({ onSessionSelect: handleSelect }, client)
+
+    // The title's handle prefix moves to the end of the row.
+    const row = screen.getByText('task').closest('[data-session-row]') as HTMLElement
+    expect(row.querySelector('[data-agent-handle]')?.textContent).toBe('code#1 · infra')
+    fireEvent.click(screen.getByText('task'))
     expect(handleSelect.mock.calls[0][1]).toBe('/other/infra')
   })
 
-  it('allows collapsing and expanding subagents via the count pill', async () => {
-    const client = seedLeadWithChild({ id: 'parent-collapse-test', title: 'Refactor parser' }, { id: 'sub-789', title: 'Trace AST nodes' })
-    renderList({ currentSessionId: 'parent-collapse-test' }, client)
+  it("folds an agent's own agents under it, one more indent", () => {
+    const client = testQueryClient()
+    seedPage(client, [session('lead-n', 'Nested lead', { agents: { count: 1 } })])
+    seedAgents(client, 'lead-n', [childRow('mid', 'lead-n', 'agent#1', { agents: { count: 1 } })])
+    seedAgents(client, 'mid', [childRow('deep', 'mid', 'agent#9')])
+    useSidebarViewStore.setState({ unfoldedLeads: ['lead-n', 'mid'] })
+    renderList({}, client)
 
-    // Collapsed by default, even though it is currentSessionId
-    expect(screen.queryByText('Trace AST nodes')).toBeNull()
-    const toggleBtn = screen.getByLabelText('Expand 1 agent')
-    expect(toggleBtn).toBeTruthy()
-    // The pill is its own control beside the title, not nested in the row
-    // button, and there is no chevron gutter before the title.
-    expect(toggleBtn.closest('button')).toBe(toggleBtn)
-    expect(screen.getByText('Refactor parser').closest('button')?.contains(toggleBtn)).toBe(false)
-    expect(toggleBtn.textContent).toContain('1')
-
-    // Expand
-    fireEvent.click(toggleBtn)
-    expect(screen.getByText('Trace AST nodes')).toBeTruthy()
-
-    // Collapse again: the rows fold away (out of reach at once), then go.
-    const timers = useFakeTimers()
-    try {
-      fireEvent.click(screen.getByLabelText('Collapse 1 agent'))
-      expect(screen.getByLabelText('Expand 1 agent')).toBeTruthy()
-      expect(screen.getByText('Trace AST nodes').closest('[inert]')).toBeTruthy()
-      act(() => timers.tick(300))
-      expect(screen.queryByText('Trace AST nodes')).toBeNull()
-    } finally {
-      timers.restore()
-    }
+    const deep = screen.getByText('agent#9 task').closest('[data-lead-agents="mid"]') as HTMLElement
+    expect(deep.parentElement?.closest('[data-lead-agents="lead-n"]')).not.toBeNull()
   })
 
-  it('expands the lead when one of its subagents is the open session', async () => {
-    const client = seedLeadWithChild({ id: 'parent-open-child', title: 'Port the router' }, { id: 'sub-open-1', title: 'Read the routes' })
-    renderList({ currentSessionId: 'sub-open-1' }, client)
+  it("folds only the agent whose chip is clicked, not its lead", () => {
+    const client = testQueryClient()
+    seedPage(client, [session('lead-f', 'Fold lead', { agents: { count: 1 } })])
+    seedAgents(client, 'lead-f', [childRow('mid-f', 'lead-f', 'explorer#1', { agents: { count: 1 } })])
+    seedAgents(client, 'mid-f', [childRow('deep-f', 'mid-f', 'agent#3')])
+    const handleSelect = mock(() => {})
+    renderList({ onSessionSelect: handleSelect }, client)
 
-    expect(screen.getByText('Read the routes')).toBeTruthy()
-    expect(screen.getByLabelText('Collapse 1 agent').getAttribute('aria-expanded')).toBe('true')
+    fireEvent.click(screen.getByRole('button', { name: 'Show 1 agent of Fold lead' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Show 1 agent of explorer#1 task' }))
+    expect(useSidebarViewStore.getState().unfoldedLeads).toEqual(['mid-f', 'lead-f'])
+
+    fireEvent.click(screen.getByRole('button', { name: 'Fold 1 agent of explorer#1 task' }))
+    expect(useSidebarViewStore.getState().unfoldedLeads).toEqual(['lead-f'])
+    expect(screen.getByRole('button', { name: 'Fold 1 agent of Fold lead' }).getAttribute('aria-expanded')).toBe('true')
+    expect(screen.getByText('explorer#1 task')).toBeTruthy()
+    // The chip's click stays on the chip: no row opens.
+    expect(handleSelect).not.toHaveBeenCalled()
   })
 
-  it('opens the row actions for a subagent from its More button', async () => {
-    const client = seedLeadWithChild({ id: 'parent-del-test', title: 'Database migration' }, { id: 'sub-del-1', title: 'Check schema' })
+  it('opens the row actions for an agent from its More button', () => {
+    const client = testQueryClient()
+    seedPage(client, [session('lead-del', 'Lead', { agents: { count: 1 } })])
+    seedAgents(client, 'lead-del', [childRow('sub-del-1', 'lead-del', 'explorer#1')])
+    useSidebarViewStore.setState({ unfoldedLeads: ['lead-del'] })
     const handleActions = mock(() => {})
-    renderList({ currentSessionId: 'parent-del-test', onSessionContextActions: handleActions }, client)
+    renderList({ onSessionContextActions: handleActions }, client)
 
-    fireEvent.click(screen.getByLabelText('Expand 1 agent'))
-    const subMore = screen.getByLabelText('More actions for agent explorer#1')
-    // Row actions and the subagent pill grow on touch (DESIGN.md touch parity).
-    expect(subMore.className).toContain('pointer-coarse:size-9')
-    expect(screen.getByLabelText(/^More actions for (?!agent )/).className).toContain('pointer-coarse:size-9')
-    expect(screen.getByLabelText(/^(Collapse|Expand) 1 agent$/).className).toContain('pointer-coarse:h-9')
-    fireEvent.click(subMore)
-    expect(handleActions).toHaveBeenCalledTimes(1)
-    const target = handleActions.mock.calls[0][0] as SessionResponse
-    expect(target.id).toBe('sub-del-1')
-    expect(target.parent_session_id).toBe('parent-del-test')
+    fireEvent.click(screen.getByLabelText('More actions for explorer#1 task'))
+    expect(handleActions.mock.calls[0][0]).toMatchObject({ id: 'sub-del-1', parent_session_id: 'lead-del' })
   })
 })
 
@@ -294,31 +316,6 @@ describe('WorkspaceSessionList — the open session', () => {
 
     expect(await screen.findByText('Opened from a link')).toBeTruthy()
     expect(screen.getByText('Recent one')).toBeTruthy()
-  })
-
-  it('lists an open delegated session only under its parent, not again at the top level', async () => {
-    const client = testQueryClient()
-    const parent: SessionResponse = { ...session('lead-1', 'Port the router'), subagents: [childRow('child-1', 'lead-1', 'explorer#1', 'Read the routes')] }
-    seedPage(client, [parent], { has_more: true, next_cursor: 'c1' })
-    client.setQueryData(queryKeys.session.team('lead-1'), { team: [member('child-1', 'lead-1', 'explorer#1')] })
-    client.setQueryData(queryKeys.session.sessions.detail('child-1'), {
-      ...session('child-1', 'explorer#1: Read the routes'),
-      parent_session_id: 'lead-1',
-      messages: [],
-    })
-    renderList({ currentSessionId: 'child-1' }, client)
-
-    expect(await screen.findByText('Read the routes')).toBeTruthy()
-    expect(screen.queryByText('explorer#1: Read the routes')).toBeNull()
-  })
-
-  it('does not list a running delegated session at the top level', () => {
-    const client = testQueryClient()
-    seedPage(client, [session('lead-2', 'Port the router')])
-    renderList({ runningSessions: [{ ...session('child-2', 'explorer#1: Scan'), parent_session_id: 'lead-2', running: true }] }, client)
-
-    expect(screen.getByText('Port the router')).toBeTruthy()
-    expect(screen.queryByText('explorer#1: Scan')).toBeNull()
   })
 
   it('puts an open session beyond the loaded page first when it has the newest activity', async () => {

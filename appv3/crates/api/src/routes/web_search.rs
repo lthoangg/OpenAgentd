@@ -1,5 +1,5 @@
 //! `/api/settings/web-search` (v3 only): the ordered sources the
-//! `web_search` tool tries, the model each provider source searches with,
+//! `web` tool's search tries, the model each provider source searches with,
 //! the Exa / Firecrawl keys, and a test search.
 //!
 //! Keys are stored in `credentials.yaml` under the providers `exa` and

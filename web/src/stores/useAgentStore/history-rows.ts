@@ -93,14 +93,6 @@ export function newestMessageAt(history: {
   return newest
 }
 
-export function fastModeFromMessages(messages: MessageResponse[]): boolean {
-  for (let index = messages.length - 1; index >= 0; index -= 1) {
-    const msg = messages[index]
-    if (msg.role === 'user') return msg.extra?.service_tier === 'fast'
-  }
-  return false
-}
-
 /** Every row a since-delta carries: the lead's, then each member's. */
 export function deltaRows(delta: SessionHistoryResponse): MessageResponse[] {
   return [...delta.lead.messages, ...delta.members.flatMap((member: { messages: MessageResponse[] }) => member.messages)]

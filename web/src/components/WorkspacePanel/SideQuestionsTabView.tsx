@@ -19,6 +19,7 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { CanvasToolbar } from '@/components/ui/toolbar'
 import { ExchangeView, SideQuestionsMenu, SIDE_QUESTIONS_COPY as COPY } from '@/components/BtwExchangeView'
 import { useSideQuestions, type BtwExchange } from '@/queries/useSideQuestionsQuery'
+import { revealAtStart } from '@/lib/reveal-tab'
 import { useBtwStore } from '@/stores/useBtwStore'
 import { useToastStore } from '@/stores/useToastStore'
 import { DockLinesSkeleton } from './DockSkeleton'
@@ -34,14 +35,17 @@ export function SideQuestionsTabView({ sessionId, active }: SideQuestionsTabView
   const { exchanges } = btw
   const [confirmClear, setConfirmClear] = useState(false)
   const newestRef = useRef<HTMLElement>(null)
+  const listRef = useRef<HTMLDivElement>(null)
   const newestKey = exchanges.at(-1)?.key
   const newestQuestion = exchanges.at(-1)?.question
 
   // A new question (or the tab opening) brings the newest exchange into view;
-  // its answer then streams in below the question.
+  // its answer then streams in below the question. The list scrolls itself:
+  // ``scrollIntoView`` would also scroll ``<body>`` while a phone's closed
+  // panel is parked beside the screen.
   useEffect(() => {
     if (newestKey === undefined) return
-    newestRef.current?.scrollIntoView?.({ block: 'start' })
+    revealAtStart(newestRef.current, listRef.current)
   }, [newestKey, newestQuestion])
 
   if (!sessionId) {
@@ -82,7 +86,7 @@ export function SideQuestionsTabView({ sessionId, active }: SideQuestionsTabView
           <EmptyState icon={MessageCircleQuestion} title={COPY.emptyTitle} body={COPY.emptyBody} />
         )
       ) : (
-        <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain touch-pan-y">
+        <div ref={listRef} className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain touch-pan-y">
           {/* `oa-reading` (index.css): a maximized dock widens tables, code
               and diagrams while each exchange keeps the prose measure. */}
           <ol className="oa-reading mx-auto flex max-w-3xl flex-col divide-y divide-(--color-border-subtle) text-xs">

@@ -9,12 +9,12 @@ import { mobileBackTarget, pageLabel, pagePath, parentSection, sectionDef, SETTI
 import { SETTINGS_INDEX, searchSettings } from '@/components/settings/settings-index'
 
 describe('settings sections', () => {
-  it("lists Agent's pages in the sidebar, Models & keys first, under the Agent heading", () => {
+  it("lists Agent's pages in the sidebar, Model providers first, under the Agent heading", () => {
     const under = (group: string) => SETTINGS_SECTIONS.filter((s) => s.group === group).map((s) => s.label)
     expect(SETTINGS_GROUPS.map((g) => g.label)).toEqual(['General', 'Agent', 'Remote control', 'Extensions', null])
     expect(under('general')).toEqual(['Appearance', 'Session view', 'Desktop app'])
     expect(SETTINGS_SECTIONS.find((s) => s.id === 'desktop')?.desktopOnly).toBe(true)
-    expect(under('agent')).toEqual(['Models & keys', 'Tools', 'Permissions', 'Web search', 'Memory', 'Sessions', 'Workspaces'])
+    expect(under('agent')).toEqual(['Model providers', 'Agents', 'Tools', 'Permissions', 'Web search', 'Memory', 'Sessions', 'Workspaces'])
     expect(under('remote')).toEqual(['Local servers', 'Account devices'])
     expect(SETTINGS_SECTIONS.find((s) => s.id === 'account_devices')).toMatchObject({ capability: 'api.cloud', inApps: true })
     expect(under('extensions')).toEqual(['Skills', 'Connectors', 'Plugins'])
@@ -32,7 +32,7 @@ describe('settings sections', () => {
     expect(sectionDef('skills-new')?.label).toBe('Skills')
     expect(pageLabel('sessions')).toBe('Sessions')
     expect(pageLabel('tools')).toBe('Tools')
-    expect(pageLabel('models')).toBe('Models & keys')
+    expect(pageLabel('models')).toBe('Model providers')
   })
 
   it('names a page by its heading and its row', () => {

@@ -1,4 +1,5 @@
 import { createContext, useContext, useId, useMemo, useState, type ComponentPropsWithRef, type ReactNode } from 'react'
+import { useSegmentThumb } from '@/components/ui/segment-thumb'
 import { cn } from '@/lib/utils'
 
 interface TabsContextValue {
@@ -12,8 +13,8 @@ const TabsContext = createContext<TabsContextValue | null>(null)
 
 type TabsSize = 'default' | 'sm'
 
-/** Size chosen on ``TabsList`` and read by its triggers. */
-const TabsListSizeContext = createContext<TabsSize>('default')
+/** Size chosen on ``TabsList``, and its thumb's segment class, read by its triggers. */
+const TabsListContext = createContext<{ size: TabsSize; itemClass: string }>({ size: 'default', itemClass: '' })
 
 function useTabsContext() {
   const context = useContext(TabsContext)
@@ -62,9 +63,9 @@ function Tabs({ className, value, defaultValue, onValueChange, orientation = 'ho
   )
 }
 
-// Same look as a SegmentedControl: a keycap track with no border and no
-// padding ring; the chosen trigger fills it edge to edge with the accent.
-const TABS_LIST_BASE = 'group/tabs-list inline-flex w-fit max-w-full items-stretch justify-center overflow-hidden overflow-x-auto bg-(--bg-key) text-(--color-text-muted) data-[orientation=vertical]:h-fit data-[orientation=vertical]:flex-col data-[orientation=vertical]:overflow-x-visible data-[variant=line]:bg-transparent'
+// Same look as a SegmentedControl: a padded keycap track, and the chosen
+// trigger on the thumb (ui/segment-thumb), which travels and can be dragged.
+const TABS_LIST_BASE = 'group/tabs-list relative inline-flex w-fit max-w-full items-stretch justify-center overflow-hidden overflow-x-auto bg-(--bg-key) text-(--color-text-muted) data-[orientation=vertical]:h-fit data-[orientation=vertical]:flex-col data-[orientation=vertical]:overflow-x-visible data-[variant=line]:bg-transparent'
 const TABS_LIST_VARIANT: Record<string, string> = { default: '', line: 'gap-1' }
 // Height lives in the size map (not the base) because ``cn`` is a plain join:
 // a caller's ``h-*`` cannot override a base height it does not replace.
@@ -72,12 +73,13 @@ const TABS_LIST_SIZE: Record<TabsSize, string> = {
   // On touch a default list is 36px, one trigger tall. ``sm`` lives in a 32px
   // view toolbar, so on touch it stays compact at 28px to fit inside it; on a
   // phone it takes the control step and its toolbar grows around it.
-  default: 'rounded-control data-[orientation=horizontal]:h-8 pointer-coarse:data-[orientation=horizontal]:h-9',
-  sm: 'rounded-md data-[orientation=horizontal]:h-6 pointer-coarse:data-[orientation=horizontal]:h-7 phone:data-[orientation=horizontal]:h-(--phone-control)',
+  default: 'rounded-control p-0.75 data-[orientation=horizontal]:h-8 pointer-coarse:data-[orientation=horizontal]:h-9',
+  sm: 'rounded-md p-0.5 data-[orientation=horizontal]:h-6 pointer-coarse:data-[orientation=horizontal]:h-7 phone:data-[orientation=horizontal]:h-(--phone-control)',
 }
+// The corner is the list's minus its padding, so the curves stay concentric.
 const TABS_TRIGGER_SIZE: Record<TabsSize, string> = {
-  default: 'px-3 py-1 text-sm [&_svg:not([class*=size-])]:size-4',
-  sm: 'px-2 text-xs [&_svg:not([class*=size-])]:size-3',
+  default: 'rounded-[calc(var(--radius-control)-3px)] px-3 py-1 text-sm [&_svg:not([class*=size-])]:size-4',
+  sm: 'rounded-[calc(var(--radius-md)-2px)] px-2 text-xs [&_svg:not([class*=size-])]:size-3',
 }
 
 function tabsListVariants({ variant = 'default', size = 'default' }: { variant?: 'default' | 'line' | null; size?: TabsSize } = {}): string {
@@ -91,21 +93,34 @@ interface TabsListProps extends ComponentPropsWithRef<'div'> {
   size?: TabsSize
 }
 
-function TabsList({ className, variant = 'default', size = 'default', ...props }: TabsListProps) {
-  const { orientation } = useTabsContext()
+function TabsList({ className, variant = 'default', size = 'default', children, ref, ...props }: TabsListProps) {
+  const { orientation, value, setValue } = useTabsContext()
+  const line = variant === 'line'
+  const { trackRef, thumb, itemClass, trackProps } = useSegmentThumb(value, '[role="tab"][aria-selected="true"]', line ? undefined : setValue)
+  const listContext = useMemo(() => ({ size, itemClass: line ? '' : itemClass }), [size, itemClass, line])
   return (
-    <TabsListSizeContext.Provider value={size}>
+    <TabsListContext.Provider value={listContext}>
       <div
+        ref={(node) => {
+          trackRef.current = node
+          if (typeof ref === 'function') ref(node)
+          else if (ref) ref.current = node
+        }}
         role="tablist"
         data-slot="tabs-list"
         data-variant={variant}
         data-size={size}
         data-orientation={orientation}
         aria-orientation={orientation}
-        className={cn(tabsListVariants({ variant, size }), className)}
+        // ``touch-pan-y``: a horizontal swipe drags the thumb instead of scrolling the list.
+        className={cn(tabsListVariants({ variant, size }), !line && 'touch-pan-y', className)}
+        {...(line ? {} : trackProps)}
         {...props}
-      />
-    </TabsListSizeContext.Provider>
+      >
+        {!line && thumb}
+        {children}
+      </div>
+    </TabsListContext.Provider>
   )
 }
 
@@ -116,7 +131,7 @@ interface TabsTriggerProps extends ComponentPropsWithRef<'button'> {
 
 function TabsTrigger({ className, value, id, type = 'button', onClick, onKeyDown, ...props }: TabsTriggerProps) {
   const { id: groupId, value: activeValue, setValue, orientation } = useTabsContext()
-  const size = useContext(TabsListSizeContext)
+  const { size, itemClass } = useContext(TabsListContext)
   const active = activeValue === value
   const triggerId = id ?? `${groupId}-${encodeURIComponent(value)}-tab`
 
@@ -127,14 +142,17 @@ function TabsTrigger({ className, value, id, type = 'button', onClick, onKeyDown
       role="tab"
       data-slot="tabs-trigger"
       data-active={active ? '' : undefined}
+      data-segment-value={value}
       aria-selected={active}
       aria-controls={`${groupId}-${encodeURIComponent(value)}-panel`}
       tabIndex={active ? 0 : -1}
       className={cn(
-        'relative inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap text-(--color-text-muted) transition-colors',
+        'relative inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap transition-colors',
         TABS_TRIGGER_SIZE[size],
-        'hover:text-(--color-text-2) focus-visible:ring-inset disabled:pointer-events-none disabled:opacity-50',
-        'data-active:bg-(--color-fill-selected) data-active:text-(--color-text-on-selected)',
+        'focus-visible:ring-inset disabled:pointer-events-none disabled:opacity-50',
+        // Its own thumb until the list's thumb is drawn.
+        active ? 'bg-(--color-thumb) text-(--color-text) shadow-(--shadow-thumb-ring)' : 'text-(--color-text-muted) hover:text-(--color-text-2)',
+        itemClass,
         '[&_svg]:pointer-events-none [&_svg]:shrink-0',
         className,
       )}

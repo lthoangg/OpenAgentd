@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'bun:test'
 import type { SessionResponse } from '@/api/types'
-import { needsYouSessions, runningSessions, sessionActivity, sessionWorking, sessionsAtWork, sessionsSpending } from '@/lib/active-sessions'
+import { activeRows, needsYouSessions, runningSessions, sessionActivity, sessionWorking, sessionsAtWork, sessionsSpending } from '@/lib/active-sessions'
 
 function session(overrides: Partial<SessionResponse>): SessionResponse {
   return { id: 's', title: null, agent_name: 'lead', created_at: null, updated_at: null, workspace: '/w', ...overrides }
 }
 
 describe('needsYouSessions', () => {
-  it('keeps only top-level sessions waiting on the user', () => {
+  it('keeps the sessions waiting on the user, delegated ones too', () => {
     const rows = [
       session({ id: 'ask', running: true, needs_input: true }),
       // An older server ignores ``active`` and sends a normal page.
@@ -18,7 +18,7 @@ describe('needsYouSessions', () => {
 
     const kept = needsYouSessions({ pages: [{ data: rows, next_cursor: null, has_more: false }], pageParams: [null] })
 
-    expect(kept.map((s) => s.id)).toEqual(['ask'])
+    expect(kept.map((s) => s.id)).toEqual(['ask', 'child'])
   })
 
   it('is empty before the list loads', () => {
@@ -27,29 +27,28 @@ describe('needsYouSessions', () => {
 })
 
 describe('runningSessions', () => {
-  it('keeps top-level sessions at work, leaving the ones waiting on the user to Needs you', () => {
+  it('keeps the sessions at work, delegated ones too, leaving the ones waiting on the user to Needs you', () => {
     const rows = [
       session({ id: 'busy', running: true }),
       session({ id: 'ask', running: true, needs_input: true }),
-      session({ id: 'delegating', running: false, subagents: [session({ id: 'sub', running: true })] }),
+      session({ id: 'delegating', running: false, activity: 'waiting' }),
       session({ id: 'idle' }),
       session({ id: 'child', running: true, parent_session_id: 'lead' }),
     ]
 
     const kept = runningSessions({ pages: [{ data: rows, next_cursor: null, has_more: false }], pageParams: [null] })
 
-    expect(kept.map((s) => s.id)).toEqual(['busy', 'delegating'])
+    expect(kept.map((s) => s.id)).toEqual(['busy', 'delegating', 'child'])
   })
 
-  it('leaves out a session an agent started from another workspace', () => {
+  it('lists a session an agent started from another workspace like any other', () => {
     const rows = [
       session({ id: 'mine', running: true }),
       session({ id: 'sent', running: true, workspace: '/infra', sent_from: { session_id: 'mine', workspace: '/w' } }),
     ]
     const data = { pages: [{ data: rows, next_cursor: null, has_more: false }], pageParams: [null] }
 
-    expect(runningSessions(data).map((s) => s.id)).toEqual(['mine'])
-    // Waiting on the user, it still shows under Needs you.
+    expect(runningSessions(data).map((s) => s.id)).toEqual(['mine', 'sent'])
     const asking = [session({ id: 'sent', running: true, needs_input: true, sent_from: { session_id: 'mine', workspace: '/w' } })]
     expect(needsYouSessions({ pages: [{ data: asking, next_cursor: null, has_more: false }], pageParams: [null] }).map((s) => s.id)).toEqual(['sent'])
   })
@@ -59,16 +58,31 @@ describe('runningSessions', () => {
   })
 })
 
+describe('activeRows', () => {
+  it('lists leads only: an agent at work or asking shows under its lead, in neither list', () => {
+    const rows = [
+      session({ id: 'lead', running: false, activity: 'waiting' }),
+      session({ id: 'agent', running: true, activity: 'working', parent_session_id: 'lead' }),
+      session({ id: 'asking', activity: 'needs_input', parent_session_id: 'lead' }),
+      session({ id: 'ask', activity: 'needs_input' }),
+      session({ id: 'solo', running: true }),
+    ]
+
+    const { needsYou, running } = activeRows(rows)
+
+    expect(needsYou.map((s) => s.id)).toEqual(['ask'])
+    expect(running.map((s) => s.id)).toEqual(['lead', 'solo'])
+  })
+})
+
 describe('sessionWorking', () => {
-  it('counts a lead whose turn ended while a subagent still works', () => {
+  it('counts a lead whose turn ended while a delegate still works', () => {
     expect(sessionWorking(session({ running: true }))).toBe(true)
-    expect(sessionWorking(session({ running: false, subagents: [session({ id: 'c', running: true })] }))).toBe(true)
+    expect(sessionWorking(session({ running: false, activity: 'waiting' }))).toBe(true)
   })
 
-  it('does not count subagents that finished or wait on their lead', () => {
-    const done = session({ id: 'done', running: false })
-    const asking = session({ id: 'asking', running: true, needs_input: true })
-    expect(sessionWorking(session({ running: false, subagents: [done, asking] }))).toBe(false)
+  it('does not count a session that is idle or waits on the user', () => {
+    expect(sessionWorking(session({ running: true, needs_input: true, activity: 'needs_input' }))).toBe(false)
     expect(sessionWorking(session({}))).toBe(false)
   })
 })
@@ -76,13 +90,14 @@ describe('sessionWorking', () => {
 describe('sessionsSpending', () => {
   const page = (rows: SessionResponse[]) => ({ pages: [{ data: rows, next_cursor: null, has_more: false }], pageParams: [null] })
 
-  it('counts a subagent working under an idle lead', () => {
-    expect(sessionsSpending(page([session({ running: false, subagents: [session({ id: 'c', running: true })] })]))).toBe(true)
+  it('counts a delegated session working under an idle lead', () => {
+    const lead = session({ id: 'lead', running: false, activity: 'waiting' })
+    expect(sessionsSpending(page([lead, session({ id: 'c', running: true, parent_session_id: 'lead' })]))).toBe(true)
   })
 
   it('does not count sessions waiting on the user or a lead', () => {
-    const asking = session({ id: 'c', running: true, needs_input: true })
-    expect(sessionsSpending(page([session({ running: true, needs_input: true, subagents: [asking] })]))).toBe(false)
+    const asking = session({ id: 'c', running: true, needs_input: true, parent_session_id: 'lead' })
+    expect(sessionsSpending(page([session({ id: 'lead', running: true, needs_input: true }), asking]))).toBe(false)
   })
 })
 
@@ -101,7 +116,6 @@ describe('sessionActivity', () => {
     expect(sessionActivity(session({ running: true, needs_input: true }))).toBe('needs_input')
     expect(sessionActivity(session({ running: true }))).toBe('working')
     expect(sessionActivity(session({ background_work: true }))).toBe('waiting')
-    expect(sessionActivity(session({ subagents: [session({ id: 'c', running: true })] }))).toBe('waiting')
     expect(sessionActivity(session({}))).toBe('idle')
   })
 

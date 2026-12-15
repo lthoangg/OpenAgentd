@@ -14,7 +14,7 @@ use crate::checkpointer::Checkpointer;
 use crate::delegation::state::TurnOutcome;
 use crate::errors::{format_agent_error, AgentError};
 use crate::events::{self, Envelope};
-use crate::hooks::basic::{QueuedInjectionHook, RuntimeProtocolHook, ToolResultOffloadHook, WorkspaceInstructionsHook};
+use crate::hooks::basic::{QueuedInjectionHook, SystemPromptHook, ToolResultOffloadHook, WorkspaceInstructionsHook};
 use crate::hooks::publisher::StreamPublisherHook;
 use crate::hooks::summarization::build_summarization_hook;
 use crate::hooks::title::{build_summary_retitle, build_title_generation_hook};
@@ -57,6 +57,7 @@ impl AgentSession {
         crate::global_note::ensure(&self.pool, sid).await?;
         crate::memory_note::ensure(&self.pool, sid, ws).await?;
         crate::skills_note::ensure(&self.pool, sid, ws).await?;
+        crate::agents_note::ensure(&self.pool, sid, ws).await?;
         crate::date_note::ensure(&self.pool, sid).await?;
         Ok(TurnSettings::resolve(&self.agent(), runtime.0.as_deref(), runtime.1.as_deref()))
     }
@@ -360,15 +361,16 @@ impl AgentSession {
     async fn execute_turn(&self, opts: &TurnOptions) -> Result<(), AgentError> {
         let sid = self.session_id();
         let workspace = self.workspace();
-        let agent = self.agent();
+        let dberr = |e: anyhow::Error| AgentError::Other(e.to_string());
+        // The agent as this session's profile copy holds it.
+        let profile = crate::session_profile::ensure(&self.pool, &sid, &workspace).await.map_err(dberr)?;
+        let agent = Arc::new(crate::session_profile::apply(&self.agent(), &profile));
         let name = agent.name.clone();
         let agent_mode = settings().workspace_mode(if workspace.is_empty() { None } else { Some(Path::new(&workspace)) });
-        let dberr = |e: anyhow::Error| AgentError::Other(e.to_string());
 
         let mut runtime_model = opts.runtime_model.clone().filter(|m| !m.is_empty());
         let mut runtime_thinking = opts.runtime_thinking_level.clone().filter(|m| !m.is_empty());
         let mut credential = None;
-        let mut read_only = false;
         db::cleanup_reverted_tail(&self.pool, &sid).await.map_err(dberr)?;
         // A turn no user message started (a delegated task, a scheduled
         // run, a restart) is told its workspace here.
@@ -376,18 +378,24 @@ impl AgentSession {
         crate::global_note::ensure(&self.pool, &sid).await.map_err(dberr)?;
         crate::memory_note::ensure(&self.pool, &sid, &workspace).await.map_err(dberr)?;
         crate::skills_note::ensure(&self.pool, &sid, &workspace).await.map_err(dberr)?;
+        crate::agents_note::ensure(&self.pool, &sid, &workspace).await.map_err(dberr)?;
         crate::date_note::ensure(&self.pool, &sid).await.map_err(dberr)?;
         crate::session_frozen::load(&self.pool, &sid).await.map_err(dberr)?;
         if let Some(row) = db::get_session(&self.pool, &sid).await.map_err(dberr)? {
             if runtime_model.is_none() {
-                runtime_model = row.model.clone();
+                runtime_model = row.model.clone().filter(|m| !m.is_empty());
             }
             if runtime_thinking.is_none() {
                 runtime_thinking = row.thinking_level.clone();
             }
+            // No model picked for the session: it runs on its profile's,
+            // as copied when it started, not on today's default.
+            if runtime_model.is_none() && profile.model.is_some() {
+                runtime_model = profile.model.clone();
+                runtime_thinking = runtime_thinking.or_else(|| profile.thinking_level.clone());
+            }
             self.release_stale_pin(&sid, &row).await;
             credential = self.pinned_credential(&row).await;
-            read_only = row.read_only();
         }
         if self.parent_session_id.is_none() {
             let plan_dir = appv3_tools::paths::session_artifacts_dir(Some(&sid));
@@ -415,8 +423,8 @@ impl AgentSession {
             Arc::new(StreamPublisherHook::new(&sid, &name, true)),
             Arc::new(crate::session_frozen::PersistHook { pool: self.pool.clone(), done: Default::default() }),
             Arc::new(otel_hook),
-            Arc::new(crate::hooks::lsp::LspHook { enabled: agent_mode == "coding", paths: paths.clone() }),
-            Arc::new(RuntimeProtocolHook),
+            Arc::new(crate::hooks::lsp::LspHook { enabled: agent_mode == "coding" && appv3_tools::lsp::enabled(), paths: paths.clone() }),
+            Arc::new(SystemPromptHook),
         ];
         // Every session reads a steered message before its next step: the
         // user's, or its sender's follow-up to a delegated session.
@@ -442,11 +450,10 @@ impl AgentSession {
                 }),
             }),
         }));
-        if is_lead {
-            if let Some(t) = build_title_generation_hook(provider_for_hooks.clone(), self.pool.clone(), credential.as_deref()) {
-                hooks.push(Arc::new(t));
-            }
-        } else {
+        if let Some(t) = build_title_generation_hook(provider_for_hooks.clone(), self.pool.clone(), credential.as_deref()) {
+            hooks.push(Arc::new(t));
+        }
+        if !is_lead {
             hooks.push(Arc::new(crate::delegation::stall::StallHook::new(&sid, self.pool.clone())));
         }
         // The project's `AGENTS.md` is a note in the conversation
@@ -484,16 +491,7 @@ impl AgentSession {
         }
 
         let mut injected = self.injected_tools(&sid, &name, &workspace, agent_mode);
-        let agent = if read_only {
-            injected.retain(|t| !crate::tool_registry::READ_ONLY_WITHHELD.contains(&t.name()));
-            let mut a = (*agent).clone();
-            for n in crate::tool_registry::READ_ONLY_WITHHELD {
-                a.tools.remove(n);
-            }
-            Arc::new(a)
-        } else {
-            agent
-        };
+        crate::session_profile::retain_injected(&profile, &mut injected);
 
         let mut meta = Map::new();
         meta.insert("session_id".into(), json!(sid));

@@ -7,7 +7,21 @@ import { readSSE } from '../sse'
 import type { SSECallbacks } from '../sse'
 import { parseDetailOrThrow } from './_shared'
 
+/** Where a language server comes from (`appv3_tools::lsp::languages::Source`). */
+export type LspServerSource = 'bundled' | 'managed' | 'path' | 'settings' | 'missing'
+
+/** A checked language: its file types, the servers an edit would start, and how many projects run one now. */
+export type LspLanguage = {
+  id: string
+  name: string
+  extensions: string[]
+  servers: { name: string; source: LspServerSource; install: string | null }[]
+  running: number
+}
+
 export type LspToolsStatus = {
+  /** Settings → Tools → Code checks; off stops the servers and skips checks. */
+  enabled: boolean
   downloads_enabled: boolean
   python: { ty: boolean; ruff: boolean }
   typescript: {
@@ -16,11 +30,29 @@ export type LspToolsStatus = {
     language_server_version: string
     typescript_version: string
   }
+  /** Absent from a server that predates the language list. */
+  languages?: LspLanguage[]
 }
 
 export async function installTypeScriptLsp(): Promise<LspToolsStatus> {
   const res = await fetch(`${apiBaseUrl()}/settings/lsp/typescript/install`, { method: 'POST' })
   if (!res.ok) await parseDetailOrThrow(res, 'POST /settings/lsp/typescript/install')
+  return res.json()
+}
+
+export async function getLspSettings(): Promise<LspToolsStatus> {
+  const res = await fetch(`${apiBaseUrl()}/settings/lsp`)
+  if (!res.ok) await parseDetailOrThrow(res, 'GET /settings/lsp')
+  return res.json()
+}
+
+export async function updateLspSettings(body: { enabled: boolean }): Promise<LspToolsStatus> {
+  const res = await fetch(`${apiBaseUrl()}/settings/lsp`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+  if (!res.ok) await parseDetailOrThrow(res, 'PUT /settings/lsp')
   return res.json()
 }
 
@@ -287,7 +319,6 @@ export type ProviderInfo = {
   cached_models: string[]
   visible_models: string[]
   is_disconnected: boolean
-  supports_fast_mode: boolean
   public_access: boolean
   model_costs?: Record<string, ModelCostInfo>
   /**
@@ -403,11 +434,10 @@ export type ProviderUsageResponse = {
 export type ProviderSaveResponse = {
   saved: boolean
   /**
-   * `<provider>:<model>` the save gave to agents that had no model yet;
-   * `null` when no agent was waiting. Omitted by older backends.
+   * `<provider>:<model>` the save set as the model while none was set;
+   * `null` when one already was. Omitted by older backends.
    */
   default_model?: string | null
-  agents_updated?: string[]
 }
 
 export type ProviderModelSettings = {
@@ -426,9 +456,10 @@ export type ProviderVisibleModelsResponse = {
 }
 
 export type DefaultModelResponse = {
-  agents_updated: string[]
-  /** The model that was applied. Omitted by older backends. */
-  provider_model?: string
+  /** The model now set, or `null` when none could be chosen. */
+  provider_model: string | null
+  /** Whether this call set it (a model already set is kept). */
+  set: boolean
 }
 
 export type OAuthLoginEvent = {
@@ -550,7 +581,7 @@ export async function disconnectProvider(
 }
 
 /**
- * Set a model on every agent that has none yet: an explicit
+ * Set the model while none is set: an explicit
  * `<provider>:<model>`, or `{ provider }` to let the server pick that
  * provider's suggested model from its live list.
  */
@@ -628,7 +659,7 @@ function credentialsUrl(providerId: string, credentialId?: string): string {
 export async function addProviderCredential(
   providerId: string,
   body: { label?: string; api_key?: string; extra?: Record<string, string> },
-): Promise<StoredCredential & Pick<ProviderSaveResponse, 'default_model' | 'agents_updated'>> {
+): Promise<StoredCredential & Pick<ProviderSaveResponse, 'default_model'>> {
   const res = await fetch(credentialsUrl(providerId), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

@@ -41,6 +41,8 @@ let workspacePages: string[] = []
 let missingPaths = new Set<string>()
 // Workspace paths whose preview answer waits until released (a slow start).
 let heldPaths = new Map<string, Promise<void>>()
+// Every preview answer waits on this while it is set (a listener that never answers).
+let holdAll: Promise<void> | null = null
 
 // The previewed page is simulated with postMessage: answer the iframe's own
 // page load locally instead of reaching for the network.
@@ -61,12 +63,14 @@ beforeEach(() => {
   workspaceFiles = []
   missingPaths = new Set()
   heldPaths = new Map()
+  holdAll = null
   globalThis.fetch = mock(async (input: unknown, raw?: unknown) => {
     const url = String(input)
     const init = raw as RequestInit | undefined
     if (url.endsWith('/api/preview')) {
       const body = JSON.parse(String(init?.body)) as Record<string, unknown>
       previewBodies.push(body)
+      if (holdAll) await holdAll
       if (typeof body.path === 'string') await heldPaths.get(body.path)
       if (typeof body.path === 'string' && missingPaths.has(body.path)) {
         return new Response(JSON.stringify({ detail: `'${body.path}' is not a file in the workspace.` }), { status: 422 })
@@ -468,6 +472,19 @@ describe('PreviewTabView', () => {
     fromPage(frameWindow, { type: 'ready', path: '/pricing', title: 'Pricing', status: 'ok' })
     await waitFor(() => expect(screen.queryByText('Nothing is running on localhost:5173 yet')).toBeNull())
     expect((screen.getByRole('button', { name: /^Comment on an element/ }) as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  it('a coming back whose listener never answers does not block the next one', async () => {
+    await renderView()
+    const timers = (grace = useSkippableTimers({ atLeast: 5000 }))
+    holdAll = new Promise<void>(() => {})
+    const asked = previewBodies.length
+    act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+    await waitFor(() => expect(previewBodies.length).toBe(asked + 1))
+    // Past the coming back's deadline, the next one asks again.
+    await act(async () => { timers.skip(30_000) })
+    act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+    await waitFor(() => expect(previewBodies.length).toBe(asked + 2))
   })
 
   it('shows a loading bar from the moment the page starts to leave until the next one loads', async () => {

@@ -54,12 +54,6 @@ class PushContextArgs {
 }
 
 @InvokeArg
-class WidgetArgs {
-    /** Snapshot JSON, validated by the shell's `widgets.rs`. */
-    lateinit var snapshot: String
-}
-
-@InvokeArg
 class ThemeArgs {
     /** "light", "dark", or "system", validated by the shell's `theme.rs`. */
     lateinit var preference: String
@@ -89,14 +83,6 @@ class ShellPlugin(private val activity: Activity) : Plugin(activity) {
         fun textZoomPercent(fontScale: Float): Int =
             if (!fontScale.isFinite() || fontScale <= 0f) 100
             else (fontScale.coerceIn(1f, MAX_FONT_SCALE) * 100).roundToInt()
-
-        /**
-         * Whether the app's webview is up in this process. WidgetLinkActivity
-         * reads it to pick how to hand a widget's deep link to the app.
-         */
-        @Volatile
-        var webViewLoaded = false
-            private set
     }
 
     private val secrets by lazy { KeystoreSecretStore(activity.applicationContext) }
@@ -147,7 +133,6 @@ class ShellPlugin(private val activity: Activity) : Plugin(activity) {
     override fun load(webView: WebView) {
         super.load(webView)
         this.webView = webView
-        webViewLoaded = true
         launchNotification = activity.intent
             ?.takeIf { it.action == Intent.ACTION_MAIN }
             ?.getIntExtra(NOTIFICATION_ID_EXTRA, Int.MIN_VALUE)
@@ -234,18 +219,7 @@ class ShellPlugin(private val activity: Activity) : Plugin(activity) {
         applyFontScale(newConfig.fontScale)
     }
 
-    /**
-     * The widgets' "as of" is the moment the app left, stamped here: the
-     * page's own push as it goes to the background may not run in time.
-     */
-    override fun onPause() {
-        super.onPause()
-        val context = activity.applicationContext
-        if (WidgetStore.restamp(context, System.currentTimeMillis())) Widgets.refreshAll(context)
-    }
-
     override fun onDestroy() {
-        webViewLoaded = false
         webView = null
         super.onDestroy()
     }
@@ -397,20 +371,6 @@ class ShellPlugin(private val activity: Activity) : Plugin(activity) {
             invoke.resolve(result)
         } catch (ex: Exception) {
             invoke.reject(ex.message ?: "Keystore unavailable")
-        }
-    }
-
-    /** Save the home-screen widget snapshot and redraw the placed widgets. */
-    @Command
-    fun updateWidgets(invoke: Invoke) {
-        try {
-            val args = invoke.parseArgs(WidgetArgs::class.java)
-            val context = activity.applicationContext
-            WidgetStore.save(context, args.snapshot)
-            Widgets.refreshAll(context)
-            invoke.resolve()
-        } catch (ex: Exception) {
-            invoke.reject(ex.message ?: "Could not update widgets")
         }
     }
 

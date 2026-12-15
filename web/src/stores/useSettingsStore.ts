@@ -27,8 +27,9 @@ export const SETTINGS_SECTION_IDS = [
   'local_servers',
   'account_devices',
   'about',
-  // Agent: Models & keys, then what the agent uses and remembers.
+  // Agent: Model providers, then what the agent uses and remembers.
   'models',
+  'agents',
   'tools',
   'web_search',
   'permissions',
@@ -54,9 +55,9 @@ export function isSettingsSection(value: unknown): value is SettingsSection {
 
 /**
  * Pages that joined or split into others, by their old id, for a saved
- * section and a `/settings/<page>` link: Secrets (Models & keys); General,
+ * section and a `/settings/<page>` link: Secrets (Model providers); General,
  * Devices, Extensions and Agent split into their pages, each opening on its
- * first (Appearance, Local servers, Skills, Models & keys), and the old
+ * first (Appearance, Local servers, Skills, Model providers), and the old
  * Remote control page is Account devices; Blocked files is gone, so Tools
  * opens.
  */
@@ -93,7 +94,7 @@ interface SettingsStore {
   setDraftDirty: (id: string, dirty: boolean) => void
   resolvePendingNavigation: (discard: boolean) => void
   section: SettingsSection
-  /** Name param for editor views (skills-edit, mcp-edit). */
+  /** Name param for editor views (skills-edit, connectors-edit). */
   selectedName: string | null
   /**
    * Phones show either the grouped section list (`index`) or one section

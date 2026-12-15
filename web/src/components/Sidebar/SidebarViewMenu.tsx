@@ -1,16 +1,12 @@
 import type { ReactNode } from 'react'
 import { Check } from 'lucide-react'
 import { CONTEXT_MENU_ITEM_CLASS, ContextMenu, ContextMenuSeparator } from '@/components/ui/menu/context-menu'
-import {
-  SIDEBAR_GROUP_BY,
-  useSidebarViewStore,
-} from '@/stores/useSidebarViewStore'
+import { useSidebarViewStore } from '@/stores/useSidebarViewStore'
 import type { WorkspaceGroup } from '@/api/types'
 import { usePlatform } from '@/hooks/use-platform'
 import { APP_SHORTCUTS, shortcutLabel } from '@/lib/app-shortcuts'
 import { ActionSheet, type ActionSheetItem } from '@/components/ui/action-sheet'
 import { MENU_LABEL_CLASS } from '@/components/ui/menu/menu-styles'
-import { SegmentedControl } from '@/components/ui/segmented-control'
 import { useIsPhone } from '@/hooks/use-is-phone'
 import { groupColor } from './groupColor'
 import { MenuShortcut } from '@/components/ui/kbd'
@@ -71,9 +67,9 @@ function ActionItem({ onSelect, shortcut, children }: { onSelect: () => void; sh
 }
 
 /**
- * The sidebar's View options: how sessions group, and whether rows
- * show their age and place; in Workspace view, which workspace group's
- * repositories to show. Choices apply at once and the menu stays open,
+ * The sidebar's View options: whether rows show their age and place, and
+ * in Workspace view which workspace group's repositories to show. The view
+ * itself (Workspace or Status) is the switch in the section header. Choices apply at once and the menu stays open,
  * so several can be changed in one visit; Escape or a click outside closes
  * it and focus returns to the trigger.
  */
@@ -97,20 +93,17 @@ export function SidebarViewMenu({
   const { os } = usePlatform()
   const storedShowDetails = useSidebarViewStore((s) => s.showDetails)
   const groupFilter = useSidebarViewStore((s) => s.groupFilter)
-  const setGroupBy = useSidebarViewStore((s) => s.setGroupBy)
   const setShowDetails = useSidebarViewStore((s) => s.setShowDetails)
   const setGroupFilter = useSidebarViewStore((s) => s.setGroupFilter)
   const reset = useSidebarViewStore((s) => s.reset)
   const activeFilter = groups.some((g) => g.id === groupFilter) ? groupFilter : null
   const isPhone = useIsPhone()
 
-  // A phone gets a sheet (mockup J8): Group by as a segmented control, the
-  // actions as full-width rows under it. Details are always shown there.
-  // A phone gets an action sheet: Group by as a segmented control over the
-  // rows. Details are always shown there.
+  // A phone gets an action sheet. Details are always shown there.
   if (isPhone) {
+    const filtering = groupBy === 'project' && groups.length > 0
     const items: ActionSheetItem[] = [
-      ...(groupBy === 'project' && groups.length > 0
+      ...(filtering
         ? [{ id: null, name: 'All workspaces' } as const, ...groups].map((group, index): ActionSheetItem => ({
             id: `group:${group.id ?? 'all'}`,
             label: group.name,
@@ -122,33 +115,17 @@ export function SidebarViewMenu({
             run: () => setGroupFilter(group.id),
           }))
         : []),
-      ...(onCollapseAll ? [{ id: 'collapse', label: 'Collapse all workspaces', separatorBefore: true, run: onCollapseAll }] : []),
-      ...(onOpenFolder ? [{ id: 'open', label: 'Open workspace…', separatorBefore: !onCollapseAll, run: onOpenFolder }] : []),
-      { id: 'reset', label: 'Reset to defaults', separatorBefore: !onCollapseAll && !onOpenFolder, run: reset },
+      ...(onCollapseAll ? [{ id: 'collapse', label: 'Collapse all workspaces', separatorBefore: filtering, run: onCollapseAll }] : []),
+      ...(onOpenFolder ? [{ id: 'open', label: 'Open workspace…', separatorBefore: filtering && !onCollapseAll, run: onOpenFolder }] : []),
+      { id: 'reset', label: 'Reset to defaults', separatorBefore: true, run: reset },
     ]
     return (
-      <ActionSheet open onClose={onDismiss} title="View options" items={items}>
-        <SegmentedControl
-          label="Group by"
-          fill
-          value={groupBy}
-          onChange={setGroupBy}
-          options={SIDEBAR_GROUP_BY.map((option) => ({ value: option.value, label: option.label }))}
-        />
-      </ActionSheet>
+      <ActionSheet open onClose={onDismiss} title="View options" items={items} />
     )
   }
 
   return (
     <ContextMenu at={at} label="View options" onDismiss={onDismiss} className="min-w-48">
-      <MenuGroup label="Group by">
-        {SIDEBAR_GROUP_BY.map((option) => (
-          <CheckItem key={option.value} role="menuitemradio" checked={groupBy === option.value} onSelect={() => setGroupBy(option.value)}>
-            {option.label}
-          </CheckItem>
-        ))}
-      </MenuGroup>
-      <ContextMenuSeparator />
       {groupBy === 'project' && groups.length > 0 && (
         <>
           <MenuGroup label="Workspace group">

@@ -21,7 +21,7 @@
  * the comments rather than a flattened quote.
  */
 import { useCallback, useEffect, useState, useSyncExternalStore, type RefObject } from 'react'
-import { createPersistedDraftMap } from '@/lib/persisted-drafts'
+import { createPersistedDraftMap } from '@/lib/composer/persisted-drafts'
 
 export interface PlanComment {
   id: string

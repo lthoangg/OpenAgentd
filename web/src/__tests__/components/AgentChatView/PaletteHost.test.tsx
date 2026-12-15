@@ -98,8 +98,8 @@ describe('PaletteHost — Sessions group', () => {
     const group = await screen.findByRole('group', { name: 'Sessions' })
     await within(group).findByText('Fix login bug')
 
-    // The title that starts with the word first; a subagent, the open session
-    // and an untitled one are left out.
+    // The title that starts with the word first, a delegated session among
+    // them; the open session and an untitled one are left out.
     // (A marked title is drawn once and read once: drop the screen-reader copy.)
     const shown = (row: HTMLElement) => {
       const copy = row.cloneNode(true) as HTMLElement
@@ -107,6 +107,7 @@ describe('PaletteHost — Sessions group', () => {
       return copy.textContent
     }
     expect(within(group).getAllByRole('button').map(shown)).toEqual([
+      'Login helperapp · 3h',
       'Login pagedocs · 2d',
       'Fix login bugapp · 3h',
     ])

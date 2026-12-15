@@ -4,10 +4,10 @@
  * 2): a 44px top bar (‹ Computers; Search and Settings top right), a large
  * title naming the computer that scrolls with the list, a search field that
  * waits under the title until a pull asks for it (as iOS's Mail hides it),
- * the list's end (Automations and Usage), and a round New chat floating at
+ * the Dashboard's row, the list's end (Automations and Usage), and a round New chat floating at
  * the bottom right, under the thumb. The list itself (Needs you, Pinned, the
  * workspaces) is the sidebar's own. It is the middle level of the phone's
- * stack: Computers › Chats › Chat › Canvas.
+ * stack: Computers › Chats › (Dashboard ›) Chat › Canvas.
  */
 import { useRef, useState, type ReactNode, type Ref } from 'react'
 import { ChevronRight, Search, Settings, SquarePen } from 'lucide-react'
@@ -17,6 +17,10 @@ import { Collapsible } from '@/components/ui/collapsible'
 import { StatusDot, reachabilityLabel, type Reachability } from '@/components/ui/status-dot'
 import { HealthDot } from '@/components/HealthDot'
 import { PhoneBarButton, PhoneLargeTitle, PhoneNavBar } from '@/components/phone/PhoneNavBar'
+import { useNavigate } from '@tanstack/react-router'
+import { needsYouSessions, runningSessions } from '@/lib/active-sessions'
+import { useActiveSessionsQuery } from '@/queries/useSessionsQuery'
+import { dashboardSummary } from './DashboardRow'
 import { usePressSlide } from '@/hooks/use-press-slide'
 import { apiBaseUrl } from '@/api/base-url'
 import { computerMidSentence, connectionDisplayName, formatBackendConnectionLabel } from '@/lib/app-backend'
@@ -92,8 +96,8 @@ function SessionsServerLine({ onOpenServers }: { onOpenServers: () => void }) {
 
 /**
  * The large title (the computer's name), whether it answers, and the search
- * field under them once a pull has revealed it (``searchShown``), at the top
- * of the scroller. The field only looks like one: a tap opens
+ * field under them once a pull has revealed it (``searchShown``), then the
+ * Dashboard's row, at the top of the scroller. The field only looks like one: a tap opens
  * ``SessionSearch``, which has the real input. It is a plain button, sized
  * from the phone's control step like the real field (``SearchBar filled``).
  */
@@ -129,6 +133,18 @@ export function SessionsPageHeader({
           </button>
         </div>
       </Collapsible>
+      <SessionsDashboardRow />
+    </div>
+  )
+}
+
+/** The Dashboard, atop the list: what runs in a few words, and › to the screen it pushes. */
+function SessionsDashboardRow() {
+  const navigate = useNavigate()
+  const active = useActiveSessionsQuery().data
+  return (
+    <div data-sessions-dashboard="" className="mx-1.5 overflow-hidden rounded-surface bg-(--bg-card)">
+      <EndRow label="Dashboard" line={dashboardSummary(runningSessions(active).length, needsYouSessions(active).length)} onClick={() => { void navigate({ to: '/dashboard' }) }} />
     </div>
   )
 }

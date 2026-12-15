@@ -36,6 +36,9 @@ message:
 - a user message holding ``drive:read <JSON arguments>``: one ``read`` tool
   call with those arguments, e.g. ``{"path": "README.md"}`` (only when the
   request offers ``read``)
+- a user message holding ``drive:web <JSON arguments>``: one ``web`` tool
+  call with those arguments, e.g. ``{"query": "…"}`` or ``{"url": "…"}``
+  (only when the request offers ``web``)
 - a user message holding ``drive:patch <JSON arguments>``: one ``patch`` tool
   call with those arguments, e.g. ``{"patch_text": "*** Begin Patch\\n…"}``
   (only when the request offers ``patch``)
@@ -75,8 +78,9 @@ message:
   word by word; the first 200 characters of the message, or as many as
   ``--reply-chars`` says (a benchmark streams a long answer)
 - a ``<workspace>…</workspace>`` note never counts (nor its
-  ``<project_instructions>``, the ``<openagentd_memory>`` note, the
-  ``<available_skills>`` list or the ``<current_date>``): the
+  ``<workspace_files>`` and ``<project_instructions>``, the
+  ``<openagentd_memory>`` note, the ``<available_skills>`` and ``<agents>``
+  lists or the ``<current_date>``): the
   backend sends them as hidden notes merged into the user message after
   them, and the stub answers what the user wrote
 - a request without ``stream``: the title request's own ``<message>`` text,
@@ -108,11 +112,11 @@ from typing import Any
 MODEL = "stub"
 RESPONSES_MODEL = "stub-responses"
 # A directive names the tool to call; the rest of its line is the tool's input.
-DIRECTIVE = re.compile(r"drive:(shell|script|preview|plan|read|patch|memory|team|mcp|ask_human)\s+(.+)")
+DIRECTIVE = re.compile(r"drive:(shell|script|preview|plan|read|patch|memory|team|mcp|ask_human|web)\s+(.+)")
 # A call of a tool the request does not offer: a removed one.
 RETIRED = re.compile(r"drive:retired\s+(\w+)\s+(\{.+)")
 # Directives whose input is the tool call's JSON arguments as written.
-JSON_DIRECTIVES = ("preview", "plan", "read", "patch", "memory", "team", "mcp", "ask_human")
+JSON_DIRECTIVES = ("preview", "plan", "read", "patch", "memory", "team", "mcp", "ask_human", "web")
 # A 1x1 PNG, what the OpenAI Images stand-in returns.
 PNG_1X1 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
 LIMIT = re.compile(r"drive:limit\s+(\d+)")
@@ -130,7 +134,7 @@ COPY_HEADER = re.compile(r"\[You are a (?:fork|copy) of [^\n]*\n")
 # The hidden notes naming the session's workspace, holding its project's
 # AGENTS.md and its memory, the installed skills and the date. They go out merged into the next user message, so
 # the stub drops them and answers what the user wrote.
-WORKSPACE_NOTE = re.compile(r"<(workspace|project_instructions|openagentd_memory|available_skills|current_date)\b[^>]*>.*?</\1>\s*", re.S)
+WORKSPACE_NOTE = re.compile(r"<(workspace|workspace_files|project_instructions|openagentd_memory|available_skills|agents|current_date)\b[^>]*>.*?</\1>\s*", re.S)
 # A Markdown image in a tool result, which the reply after it repeats.
 MARKDOWN_IMAGE = re.compile(r"!\[[^\]\n]*\]\([^)\s]+\)")
 # How much of a user message a reply echoes (`--reply-chars`).

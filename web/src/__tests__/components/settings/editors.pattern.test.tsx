@@ -14,6 +14,10 @@ mock.module('@/queries', () => ({
   useUpdateSkillMutation: () => ({ mutateAsync: async () => ({}), isPending: false }),
   useDeleteSkillMutation: () => ({ mutateAsync: async () => {}, isPending: false }),
 }))
+mock.module('@/queries/useLspSettingsQuery', () => ({
+  useLspSettingsQuery: () => ({ data: { enabled: true } }),
+  useUpdateLspSettingsMutation: () => ({ mutate: () => {}, isPending: false }),
+}))
 
 const { ToolsSettingsPage } = await import('@/components/settings/pages/settings.tools')
 const { SkillEditorPage } = await import('@/components/settings/pages/settings.skills.$name')

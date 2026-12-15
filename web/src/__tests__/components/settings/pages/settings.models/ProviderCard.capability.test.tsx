@@ -22,7 +22,7 @@ mock.module('@/api/client', () => ({
   oauthLoginStream: mockLoginStream,
   listProviders: () => Promise.resolve({ providers: [] }),
   getProviderUsage: () => Promise.reject(new Error('no usage')),
-  configureDefaultModel: () => Promise.resolve({ agents_updated: 0 }),
+  configureDefaultModel: () => Promise.resolve({ provider_model: null, set: false }),
 }))
 
 /** Opens a credential's "More actions" menu and returns its menu items' names. */

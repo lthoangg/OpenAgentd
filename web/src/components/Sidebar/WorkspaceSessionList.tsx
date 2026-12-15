@@ -11,7 +11,8 @@ import { Collapsible } from '@/components/ui/collapsible'
 import { EmptyState } from '@/components/ui/empty-state'
 import type { SessionResponse } from '@/api/types'
 import { sessionActivityTime } from './helpers'
-import { DraftSessionRow, SessionRow, SessionRowsSkeleton, ShowMoreRow, useStableSessionHandlers, type MenuPoint, type SessionDeleteHandler } from './SessionRow'
+import { DraftSessionRow, SessionRowsSkeleton, ShowMoreRow, useStableSessionHandlers, type MenuPoint, type SessionDeleteHandler } from './SessionRow'
+import { LeadSessionRow, useUnfoldOpenAgentLeads } from './LeadSessionRow'
 import { LoadError } from '@/components/ui/load-error'
 
 export type { MenuPoint } from './SessionRow'
@@ -38,6 +39,7 @@ export function WorkspaceSessionList({
   className = 'space-y-px py-0.5',
   limit,
   label,
+  elsewhereIds,
   onSessionSelect,
   onSessionDelete,
   onSessionEdit,
@@ -72,6 +74,12 @@ export function WorkspaceSessionList({
   limit?: number
   /** The workspace's name, for the Show all row's accessible name. */
   label?: string
+  /**
+   * Chats already listed in another section of the page (Needs you,
+   * Running): the short list skips them and shows the next latest, so no
+   * chat is on the screen twice. "Show all" still lists every chat.
+   */
+  elsewhereIds?: ReadonlySet<string>
   onSessionSelect: (session: SessionResponse, workspacePath: string, event?: React.MouseEvent) => void
   onSessionDelete: SessionDeleteHandler
   onSessionEdit: (session: SessionResponse) => void
@@ -89,7 +97,7 @@ export function WorkspaceSessionList({
   // workspace's sessions, so keep only the listed checkouts.
   const listed = (session: SessionResponse) => !multiCheckout || paths.includes(session.workspace ?? '')
   // Collapsed, only working sessions show; pinned ones already sit in Pinned,
-  // and a delegated session sits under its parent.
+  // and agents fold under their lead (whose chip shows them working).
   const working = (runningSessions ?? []).filter((session) => !session.pinned_at && !session.parent_session_id)
   const workingIds = new Set(working.map((session) => session.id))
   // The loaded list stays (its cache outlives the fold), so collapsing folds
@@ -112,7 +120,7 @@ export function WorkspaceSessionList({
     retry: false,
   })
   const currentWorkspace = current.data?.workspace ?? null
-  // A delegated session is listed under its parent's row, never on its own.
+  // An open agent shows under its lead, not as a row of its own.
   const extraCurrent = needCurrent && current.data && currentWorkspace && !current.data.parent_session_id
     && (multiCheckout ? paths.includes(currentWorkspace) : currentWorkspace === path)
     ? current.data
@@ -127,6 +135,7 @@ export function WorkspaceSessionList({
     .map(({ session }) => session)
 
   const handlers = useStableSessionHandlers({ onSessionSelect, onSessionDelete, onSessionEdit, onSessionRename, onSessionRenameCancel, onSessionLongPress, onSessionContextActions, onSessionPinToggle })
+  useUnfoldOpenAgentLeads(currentSessionId)
   const listRef = useRef<HTMLDivElement>(null)
   useFlipReorder(listRef)
 
@@ -136,32 +145,42 @@ export function WorkspaceSessionList({
   const remaining = sessions.data?.pages.at(-1)?.remaining
   const total = typeof remaining === 'number' ? rows.length + remaining : hasNextPage ? null : rows.length
   const limited = limit !== undefined && !showAll
-  const hasMore = limit !== undefined && (rows.length > limit || hasNextPage === true)
+  // The rows the short list shows: the latest ``limit`` of those not listed
+  // elsewhere. The others stay mounted, folded, so one that starts running
+  // leaves the card by folding away.
+  const shownIds = new Set(
+    (limited && elsewhereIds ? rows.filter((session) => !elsewhereIds.has(session.id)) : rows)
+      .slice(0, limited ? limit : undefined)
+      .map((session) => session.id),
+  )
+  const elsewhereCount = limited && elsewhereIds ? rows.filter((session) => elsewhereIds.has(session.id)).length : 0
+  const hasMore = limit !== undefined && (rows.length - elsewhereCount > limit || hasNextPage === true)
 
   return (
     <div ref={listRef} className={className ? `relative ${className}` : 'relative'}>
       {draftActive && <DraftSessionRow />}
-      {!collapsed && sessions.isLoading && <SessionRowsSkeleton />}
+      {!collapsed && sessions.isLoading && (limit === undefined
+        ? <SessionRowsSkeleton />
+        // On the page the whole tree waits behind one placeholder (index.css).
+        : <div data-workspace-loading="" className="contents" />)}
       {!collapsed && sessions.isError && workspaceSessions.length === 0 && (
         <LoadError message="Couldn't load sessions." retrying={sessions.isRefetching} onRetry={() => { void sessions.refetch() }} className="my-1" />
       )}
-      {workspaceSessions.length === 0 && !collapsed && !sessions.isLoading && !sessions.isError && !draftActive && (
+      {(workspaceSessions.length === 0 || (shownIds.size === 0 && hasNextPage !== true)) && !collapsed && !sessions.isLoading && !sessions.isError && !draftActive && (
         // The icon sits in the status-mark slot, so the words line up with the titles.
         // ``data-workspace-empty``: the phone hides the whole workspace (index.css).
         <div data-workspace-empty="" className="contents">
           <EmptyState compact icon={MessageCircle} title="No sessions yet" className="px-1.5 py-1" />
         </div>
       )}
-      {rows.map((session, index) => {
-        const isCurrent = session.id === currentSessionId
+      {rows.map((session) => {
         const workspace = session.workspace || path
         return (
-          <Collapsible key={session.id} open={(!collapsed || workingIds.has(session.id)) && (!limited || index < limit)}>
-          <SessionRow
+          <Collapsible key={session.id} open={(!collapsed || workingIds.has(session.id)) && shownIds.has(session.id)}>
+          <LeadSessionRow
             session={session}
-            isCurrent={isCurrent}
-            isEditing={session.id === editingSessionId}
             currentSessionId={currentSessionId}
+            editingSessionId={editingSessionId}
             path={workspace}
             checkoutName={checkoutNames?.get(workspace) ?? null}
             showDetails={showDetails}

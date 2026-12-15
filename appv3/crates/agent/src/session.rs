@@ -71,7 +71,6 @@ pub struct UserMessage {
     pub model_provided: bool,
     pub thinking_level: Option<String>,
     pub thinking_level_provided: bool,
-    pub service_tier: Option<String>,
     pub mentions: Option<Vec<String>>,
     /// `user` | `scheduler` | `agent` | `workspace` (another workspace's agent)
     pub origin: String,
@@ -390,9 +389,6 @@ impl AgentSession {
     pub fn is_active(&self) -> bool {
         self.is_busy() || crate::background_commands::has_waited(&self.session_id())
     }
-    pub fn has_active_user_turn(&self) -> bool {
-        self.is_busy()
-    }
     pub fn is_awaiting_question_answer(&self) -> bool {
         matches!(self.control.lock().unwrap().status(), SessionStatus::WaitingInput { .. })
     }
@@ -491,15 +487,6 @@ impl AgentSession {
     #[doc(hidden)]
     pub fn push_test_hook(&self, hook: HookRef) {
         self.test_hooks.lock().unwrap().push(hook);
-    }
-
-    /// Read as paused on `question_id`, as a turn that asked it leaves the
-    /// session, without running one (tests only).
-    #[doc(hidden)]
-    pub fn suspend_on_question(&self, question_id: &str) {
-        for t in [Transition::Begin, Transition::WaitForQuestion(question_id.into()), Transition::ReleaseTurn] {
-            self.transition(t);
-        }
     }
 
     /// Resolves [`STOP_GRACE`] after a hard stop. A summary is not stoppable:
@@ -665,7 +652,8 @@ impl AgentSession {
     /// The body of [`Self::handle_user_message`] once the session is claimed.
     async fn start_user_turn(&self, m: UserMessage) -> Result<(String, String), SessionError> {
         let sid = m.session_id.clone();
-        let title: Option<String> = if m.content.is_empty() { None } else { Some(m.content.chars().take(100).collect()) };
+        let typed = crate::hooks::title::typed_prompt(&m.content);
+        let title: Option<String> = if typed.is_empty() { None } else { Some(typed.chars().take(100).collect()) };
         self.bind_session(&sid, m.workspace.as_deref(), title.as_deref()).await?;
 
         // The workspace snapshot (the state before this turn, for revert)
@@ -692,9 +680,6 @@ impl AgentSession {
             extra.insert("thinking_level".into(), json!(level));
         } else if m.thinking_level_provided {
             extra.insert("thinking_level".into(), Value::Null);
-        }
-        if let Some(t) = &m.service_tier {
-            extra.insert("service_tier".into(), json!(t));
         }
         if let Some(ms) = m.mentions.as_ref().filter(|x| !x.is_empty()) {
             extra.insert("mentions".into(), json!(ms));

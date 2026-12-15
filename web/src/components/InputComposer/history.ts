@@ -9,6 +9,7 @@
 'use no memo'
 import { useCallback, useMemo, useState, type Dispatch, type SetStateAction } from 'react'
 import type { DesignFeedback } from '@/lib/design-feedback'
+import type { PastedText } from '@/lib/composer/pasted-text'
 import type { PlanCommentsBlock } from '../PlanReview/plan-comments-block'
 import { splitMessageBlocks } from './blocks'
 import type { SuggestionRange } from './suggestionEngine'
@@ -31,9 +32,11 @@ export function buildHistoryEntries(
 export function usePromptHistory({
   historyPrompts,
   value,
+  hasPastedTexts,
   designFeedback,
   hasPlanComments,
   setValue,
+  setPastedTexts,
   setDesignFeedback,
   setPlanComments,
   setMentionRange,
@@ -44,10 +47,13 @@ export function usePromptHistory({
 }: {
   historyPrompts: string[]
   value: string
+  /** Long-paste chips count as a draft too. */
+  hasPastedTexts: boolean
   designFeedback: DesignFeedback[]
   /** The draft holds plan comments: like design feedback, ↑ must not replace them. */
   hasPlanComments: boolean
   setValue: Dispatch<SetStateAction<string>>
+  setPastedTexts: Dispatch<SetStateAction<PastedText[]>>
   setDesignFeedback: Dispatch<SetStateAction<DesignFeedback[]>>
   setPlanComments: Dispatch<SetStateAction<PlanCommentsBlock | null>>
   setMentionRange: Dispatch<SetStateAction<SuggestionRange>>
@@ -68,7 +74,7 @@ export function usePromptHistory({
     if (history.length === 0) return false
     const direction = dir === 'up' ? 1 : -1
     // Attached design feedback or plan comments count as a draft: ↑ must not replace them.
-    const canEnterHistory = dir === 'up' && value.length === 0 && designFeedback.length === 0 && !hasPlanComments && historyIndex === -1
+    const canEnterHistory = dir === 'up' && value.length === 0 && !hasPastedTexts && designFeedback.length === 0 && !hasPlanComments && historyIndex === -1
     const inHistory = historyIndex >= 0
 
     if (canEnterHistory || inHistory) {
@@ -76,6 +82,7 @@ export function usePromptHistory({
       if (nextIndex < 0) {
         setHistoryIndex(-1)
         setValue('')
+        setPastedTexts([])
         setDesignFeedback([])
         setPlanComments(null)
         setMentionRange(null)
@@ -90,6 +97,7 @@ export function usePromptHistory({
       const recalled = splitMessageBlocks(next)
       setHistoryIndex(nextIndex)
       setValue(recalled.text)
+      setPastedTexts(recalled.pastedTexts)
       setDesignFeedback(recalled.designFeedback)
       setPlanComments(recalled.planComments)
       setMentionRange(null)
@@ -103,7 +111,7 @@ export function usePromptHistory({
       return true
     }
     return false
-  }, [history, value, designFeedback.length, hasPlanComments, historyIndex, resize, setValue, setDesignFeedback, setPlanComments, setMentionRange, setSnippetRange, textareaRef, onHistoryRecall])
+  }, [history, value, hasPastedTexts, designFeedback.length, hasPlanComments, historyIndex, resize, setValue, setPastedTexts, setDesignFeedback, setPlanComments, setMentionRange, setSnippetRange, textareaRef, onHistoryRecall])
 
   const handleHistoryKeyDown = useCallback((e: React.KeyboardEvent<HTMLTextAreaElement>): boolean => {
     if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && history.length > 0) {

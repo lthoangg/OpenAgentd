@@ -1,7 +1,7 @@
 //! Invitations (spec section 4.3): the link and the two MACs; and scan to
 //! add (section 4.3.1): the code a new device shows, and the number.
 
-use hmac::{Hmac, Mac};
+use hmac::{Hmac, KeyInit, Mac};
 use sha2::Sha256;
 use subtle::ConstantTimeEq;
 use zeroize::Zeroizing;

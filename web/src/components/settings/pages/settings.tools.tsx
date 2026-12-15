@@ -1,8 +1,9 @@
 /**
- * Settings → Tools: the agent's built-in tools. Every one is always on, so
- * the page only shows them, grouped by what they are for; connectors and
- * plugins add more on their own pages. Each row opens to the full
- * description the model gets.
+ * Settings → Tools: Code checks (language servers, on by default;
+ * `code-checks.tsx`), then the agent's built-in tools. Every tool is always on, so the
+ * page only shows them, grouped by what they are for; connectors and plugins
+ * add more on their own pages. Each row opens to the full description the
+ * model gets.
  */
 import { Fragment, useId, useMemo, useState, type ReactNode } from 'react'
 
@@ -17,18 +18,19 @@ import type { ToolCatalogEntry } from '@/api/types'
 import { cn } from '@/lib/utils'
 import { pagePath } from '@/components/settings/sections'
 import type { SettingsSection } from '@/stores/useSettingsStore'
+import { CodeChecksSection } from './code-checks'
 
 /** Each tool's group; a tool not named here goes under Other. */
 const GROUPS: { title: string; tools: string[] }[] = [
   { title: 'Files', tools: ['read', 'patch', 'memory'] },
-  { title: 'Commands and web', tools: ['shell', 'script', 'web_search', 'web_fetch', 'preview'] },
+  { title: 'Commands and web', tools: ['shell', 'script', 'web', 'preview'] },
   { title: 'Planning and teamwork', tools: ['plan', 'update_goal', 'team', 'schedule', 'ask_human'] },
   { title: 'Extensions', tools: ['skill', 'mcp'] },
 ]
 
 /** Where a tool is configured, when somewhere is. */
 const CONFIGURED_IN: Record<string, SettingsSection> = {
-  web_search: 'web_search',
+  web: 'web_search',
   skill: 'skills',
   mcp: 'connectors',
   memory: 'memory',
@@ -97,7 +99,7 @@ export function ToolsSettingsPage() {
   const loading = registry.isLoading || (registry.isPlaceholderData && groups.length === 0)
 
   return (
-    <SettingsPage title="Tools" description="Built into the agent and always available. Nothing to turn on.">
+    <SettingsPage title="Tools" description="Built into the agent and always available.">
       {loading ? (
         <SettingsSkeleton label="Loading tools" />
       ) : registry.isError ? (
@@ -110,6 +112,7 @@ export function ToolsSettingsPage() {
       ) : (
         // The page sets the space between sections; no inner stack of its own.
         <>
+          <CodeChecksSection />
           {groups.map((g) => (
             <PanelSection key={g.title} title={g.title} flush>
               {g.tools.map((t) => (

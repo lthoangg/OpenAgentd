@@ -1,6 +1,7 @@
 # Skills
 
-Use this for adding a **new skill body** — from a URL or from scratch.
+Use this for adding a **new skill body** — from a URL or from scratch — and for a
+prompt the user runs as `/name` ("make a /review command"): that is a skill too.
 
 ## Discovery order
 
@@ -72,8 +73,51 @@ Full instructions the agent reads when it calls skill("skill-name").
   it by name. `user-invocable: false` does the opposite: the skill stays out
   of the `/` menu and only the model loads it. `argument-hint` is shown after
   the skill's name in the `/` menu.
+- `$ARGUMENTS` in the body is replaced by the text typed after `/name`
+  (`$0`, `$1`… by its words); without a placeholder that text follows as
+  `ARGUMENTS: …`.
+- A prompt the user runs as `/name` is a skill with
+  `disable-model-invocation: true`, written as an instruction to the agent.
 - Never overwrite an existing skill without reading it first and confirming
   with the user.
+
+## Forms
+
+A skill the user runs from the `/` menu can ask its arguments in a form:
+picking it, or sending a bare `/name`, opens the form, and Send posts
+`/name` with one `- Label: answer` line per answer as `ARGUMENTS`.
+
+```yaml
+form:
+  title: Release notes        # optional, also description and submit
+  fields:
+    - id: since               # letters, digits, - or _
+      label: Since tag        # one line, up to 60 characters
+      required: true
+      placeholder: v1.2.0
+    - id: tone
+      label: Tone
+      type: choice            # text (default), text-long, choice (2-4 options), select (1-20), toggle
+      options: [Plain, Upbeat]
+      default: Plain          # one of the options; true or false for a toggle
+```
+
+At most 8 fields. An invalid form is ignored and Settings shows why.
+
+## Command files
+
+Prompt files at `<workspace>/.agents/commands/<name>.md`,
+`<CONFIG_DIR>/commands/<name>.md` and `~/.agents/commands/<name>.md` (first
+wins; `git/commit.md` runs as `/git:commit`) still run as `/name`, with
+`$ARGUMENTS` replaced, and win over a skill of the same name. Edit one in
+place when asked; write new prompts as skills.
+
+## Names to avoid
+
+`stop`, `btw`, `summarize` (and `compact`), `undo`, `undo-messages`, `redo`,
+`redo-all`, `new`, `init`, `onboard`, `connectors` (and `mcp`), `model`,
+`think`, `account` and `memory` are built in: a skill with one of these names
+does not run from the `/` menu. Pick another name.
 
 ## From a URL
 
@@ -86,7 +130,7 @@ A repository with a `plugin.json` at its root (or in the folder the link points
 to) is a plugin, not a skill: install it with `agentd plugin add` as
 `plugins.md` describes, instead of copying its skills.
 
-1. Fetch with `web_fetch` (`format: raw`). Convert GitHub
+1. Fetch with `web` (`url`, `format: raw`). Convert GitHub
    `github.com/<owner>/<repo>/blob/<ref>/<path>` URLs to
    `raw.githubusercontent.com/<owner>/<repo>/<ref>/<path>` first.
 2. If the response is still HTML, ask for the raw URL and stop.

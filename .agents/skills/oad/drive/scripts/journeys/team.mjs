@@ -22,7 +22,7 @@ export default async function team({ page, expect, step, api, history, run, newS
 
   await step("a delegated agent reports back to the lead", async () => {
     await newSessionInDemo()
-    await send(`Team check ${run} drive:team {"message": "Explore ${run}"}`)
+    await send(`Team check ${run} drive:team {"message": "Explore the demo repo ${run}"}`)
     lead = await until("the new session's address", async () => sessionId())
     await until("the agent's report", async () => (await reports(lead)) >= 1)
     await idle(lead)
@@ -30,13 +30,13 @@ export default async function team({ page, expect, step, api, history, run, newS
     // done. A phone folds a short turn's rows (see Gotchas), so desktop only.
     if (!phone) {
       await expect(page.getByRole("button", { name: "Open agent#1 session, Done" })).toBeVisible()
-      await expect(page.getByRole("button", { name: "Open the replying session in demo" }).filter({ hasText: "agent#1" })).toBeVisible()
+      await expect(page.getByRole("button", { name: "Open agent#1's session" }).first()).toBeVisible()
     }
     // Cross-check: the new agent's own session got the task and answered it.
     const { team } = await api("GET", `/agent/sessions/${lead}/team`)
     const agent = team.find((m) => m.handle === "agent#1")
     expect(agent?.status).toBe("answered")
-    expect(JSON.stringify((await history(agent.session_id)).messages)).toContain(`Explore ${run}`)
+    expect(JSON.stringify((await history(agent.session_id)).messages)).toContain(`Explore the demo repo ${run}`)
   })
 
   await step("a follow-up to the agent reports back again", async () => {
@@ -88,9 +88,13 @@ export default async function team({ page, expect, step, api, history, run, newS
     expect(replies[0].content).toContain("Background command 1 succeeded")
     expect(replies[0].content).not.toContain("the tool finished")
     if (!phone) {
-      // The reply starts closed: its header opens it.
-      await page.getByRole("button", { name: "Expand reply from agent#3", exact: true }).click()
-      await expect(page.getByText(`built-${run}`).last()).toBeVisible()
+      // The reply is one line: the agent's name opens its session, where the reply is read.
+      await expect(page.getByRole("button", { name: "Expand reply from agent#3", exact: true })).toHaveCount(0)
+      await page.getByRole("button", { name: "Open agent#3's session" }).click()
+      await until("agent#3's session to open", async () => sessionId() === copy)
+      await expect(page.getByLabel("Transcript").getByText(`built-${run}`).last()).toBeVisible()
+      await page.goBack()
+      await until("the lead to open again", async () => sessionId() === lead)
     }
   })
 
@@ -120,21 +124,67 @@ export default async function team({ page, expect, step, api, history, run, newS
     expect(JSON.stringify((await history(lead)).messages)).not.toContain("<project_instructions")
   })
 
-  await step("the agent is nested under the lead in the sidebar and opens", async () => {
+  let agentId
+  await step("an agent at work shows under its lead, never as a row of its own", async () => {
+    const shell = JSON.stringify({ command: `sleep 25; echo slow-${run}`, background: true, wait: true })
+    await send(`Slow ${run} drive:team ${JSON.stringify({ message: `Slow agent ${run} drive:shell ${shell}`, fork: false })}`)
+    const agent4 = async () => (await api("GET", `/agent/sessions/${lead}/team`)).team.find((m) => m.handle === "agent#4")
+    const slow = (await until("agent#4", agent4)).session_id
+    await until("agent#4 to wait on its command", async () => JSON.stringify((await history(slow)).messages).includes("the tool finished"))
     if (phone) await page.getByRole("button", { name: "Back to Sessions" }).click()
     const list = page.getByRole("complementary").first()
-    // Earlier runs leave leads with the same toggle label, so open this
-    // lead's children from its own row: ArrowRight expands a row.
-    const leadRow = list.getByRole("button", { name: new RegExp(`^Team check ${run}`) })
-    await leadRow.focus()
-    await leadRow.press("ArrowRight")
-    const agentRow = list.getByRole("button", { name: /agent#1/ })
+    if (phone) {
+      // The phone's Running section lists the lead, which waits on its agent.
+      const running = list.getByRole("region", { name: "Running" })
+      await expect(running.getByText(`Team check ${run}`)).toBeVisible()
+      await expect(running.getByText(`Slow agent ${run}`)).toHaveCount(0)
+    }
+    // Nowhere in the list is the agent a row outside its lead's fold.
+    await expect(list.locator(`[data-flip-id="${slow}"]:not([data-lead-agents] *)`)).toHaveCount(0)
+    await expect(list.getByText(`Slow agent ${run}`)).toHaveCount(0)
+    // Cross-check: the active list holds both, so the page chose to fold it.
+    const active = await api("GET", "/agent/sessions?active=true&limit=100")
+    expect(active.data.some((s) => s.id === slow)).toBe(true)
+  })
+
+  await step("the agent's reply reaches the lead", async () => {
+    await until("agent#4's reply", async () => (await history(lead)).messages.some((m) => m.extra?.reply_from?.handle === "agent#4"), 60_000)
+    await idle(lead)
+    if (phone) await open(`/${lead}`)
+  })
+
+  await step("the agent folds under the lead's row, behind its agents chip", async () => {
+    if (phone) await page.getByRole("button", { name: "Back to Sessions" }).click()
+    const list = page.getByRole("complementary").first()
+    const { team } = await api("GET", `/agent/sessions/${lead}/team`)
+    agentId = team.find((m) => m.handle === "agent#1")?.session_id
+    // Every run's agents are named agent#1, so find this run's by its session.
+    const agentRow = list.locator(`[data-flip-id="${agentId}"] [data-sidebar-session]`)
+    await expect(list.locator(`[data-flip-id="${lead}"]`)).toHaveCount(1)
+    // Folded: the lead's chip counts its agents, and no agent has a row yet.
+    await expect(agentRow).toHaveCount(0)
+    const chip = list.getByRole("button", { name: new RegExp(`^Show \\d+ agents? of Team check ${run}`) })
+    await chip.click()
+    await expect(list.getByRole("button", { name: new RegExp(`^Fold \\d+ agents? of Team check ${run}`) })).toHaveAttribute("aria-expanded", "true")
+    // Unfolded: one indent under the lead, the task first and the handle after
+    // it (the stub titles a session after the message's first 40 characters).
     await expect(agentRow).toHaveCount(1)
-    await agentRow.click()
+    await expect(list.locator(`[data-lead-agents="${lead}"] [data-flip-id="${agentId}"]`)).toHaveCount(1)
+    await expect(agentRow).toContainText(`Explore the demo repo ${run}`.slice(0, 30))
+    await expect(agentRow.locator("[data-agent-handle]")).toHaveText("agent#1")
+    // Cross-check: top-level lists leave the agent out; its lead's agents hold it.
+    const top = await api("GET", "/agent/sessions?top_level=true&limit=100")
+    expect(top.data.some((s) => s.id === agentId)).toBe(false)
+    const agents = await api("GET", `/agent/sessions?parent=${lead}`)
+    expect(agents.data.some((s) => s.id === agentId)).toBe(true)
+  })
+
+  await step("the agent's row opens its session", async () => {
+    const list = page.getByRole("complementary").first()
+    await list.locator(`[data-flip-id="${agentId}"] [data-sidebar-session]`).click()
     await until("the agent's session to open", async () => sessionId() && sessionId() !== lead)
     // Cross-check: the open session is the lead's agent#1.
-    const { team } = await api("GET", `/agent/sessions/${lead}/team`)
-    expect(team.find((m) => m.handle === "agent#1")?.session_id).toBe(sessionId())
+    expect(sessionId()).toBe(agentId)
     // The phone keeps the Started by strip over the composer; the desktop
     // header names the lead instead (HeaderCrumb).
     if (phone) await expect(page.getByRole("status").filter({ hasText: "Started by" })).toBeVisible()

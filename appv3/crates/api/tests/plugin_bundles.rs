@@ -373,7 +373,7 @@ return {
             if input.tool == "shell" and string.find(state.args.command or "", "rm %-rf") then
                 return { action = "deny", reason = "blocked destructive shell command" }
             end
-            if input.tool == "web_fetch" then
+            if input.tool == "web" then
                 return { action = "ask", reason = "leaves the computer" }
             end
             if input.tool == "shell" then
@@ -414,8 +414,8 @@ return {
     assert!(out2.contains("echo safe"), "{out2}");
 
     // Typed ask decision.
-    let ctx3 = appv3_agent::plugins::PluginCtx { tool: "web_fetch", session_id: None, run_id: "r1", agent_name: "code", call_id: "c3" };
-    let fetch = appv3_providers::ToolCall::new("c3", "web_fetch", r#"{"url": "https://x"}"#);
+    let ctx3 = appv3_agent::plugins::PluginCtx { tool: "web", session_id: None, run_id: "r1", agent_name: "code", call_id: "c3" };
+    let fetch = appv3_providers::ToolCall::new("c3", "web", r#"{"url": "https://x"}"#);
     let (out3, ()) = appv3_agent::plugins::wrap_tool_call(&hooks, ctx3, &fetch, |_, asks| async move { Ok::<_, ()>((format!("{asks:?}"), ())) }).await.unwrap();
     assert_eq!(out3, r#"[PluginAsk { plugin: "luau-hooks", reason: Some("leaves the computer") }]"#);
 
@@ -436,4 +436,37 @@ return {
     assert_eq!(st, StatusCode::OK);
     let flag = appv3_core::settings().data_dir.join("plugin-data/luau-hooks/disposed.flag");
     assert_eq!(std::fs::read_to_string(&flag).unwrap(), "done");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_plugin_adds_agent_profiles_and_the_first_plugin_by_name_wins_a_clash() {
+    let e = env().await;
+    let _g = serial().lock().await;
+    e.fresh().await;
+    let plugin = |name: &str| format!(r#"{{"$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json", "name": "{name}"}}"#);
+    write(&e.plugins.join("alpha-kit/plugin.json"), &plugin("alpha-kit"));
+    write(&e.plugins.join("alpha-kit/agents/media.md"), "---\ndescription: Makes pictures (alpha).\nmodel: p:a\n---\nAlpha body.\n");
+    write(&e.plugins.join("zeta-kit/plugin.json"), &plugin("zeta-kit"));
+    write(&e.plugins.join("zeta-kit/agents/media.md"), "---\ndescription: Makes pictures (zeta).\nmodel: p:z\n---\nZeta body.\n");
+    write(&e.plugins.join("zeta-kit/agents/scribe.md"), "---\ndescription: Writes notes.\nmodel: p:s\n---\nScribe body.\n");
+
+    let (st, list) = e.call("POST", "/api/plugins/reload", None).await;
+    assert_eq!(st, StatusCode::OK, "{list}");
+    assert_eq!(e.bundle(&list, "alpha-kit")["agents"], json!(["media"]));
+    assert_eq!(e.bundle(&list, "zeta-kit")["agents"], json!(["media", "scribe"]));
+
+    let loaded = appv3_agent::profiles::load_live(None);
+    let media = loaded.find("media").unwrap_or_else(|| panic!("{loaded:?}"));
+    assert_eq!((media.source, media.plugin.as_deref()), (appv3_agent::profiles::Source::Plugin, Some("alpha-kit")), "{media:?}");
+    assert!(media.warnings[0].contains("zeta-kit"), "{media:?}");
+    assert!(loaded.find("scribe").is_some_and(|p| p.plugin.as_deref() == Some("zeta-kit")), "{loaded:?}");
+
+    // Settings → Agents opens a plugin's file read-only.
+    let file = "/api/agent-profiles/file?place=plugin&plugin=zeta-kit&file=scribe.md";
+    let (st, read) = e.call("GET", file, None).await;
+    assert_eq!((st, read["read_only"].as_bool()), (StatusCode::OK, Some(true)), "{read}");
+    assert!(read["content"].as_str().unwrap().contains("Scribe body."), "{read}");
+    let (st, _) = e.call("PUT", file, Some(json!({"content": "changed"}))).await;
+    assert_eq!(st, StatusCode::FORBIDDEN);
+    assert!(std::fs::read_to_string(e.plugins.join("zeta-kit/agents/scribe.md")).unwrap().contains("Scribe body."));
 }

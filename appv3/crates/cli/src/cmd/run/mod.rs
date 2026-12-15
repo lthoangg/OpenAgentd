@@ -261,7 +261,7 @@ async fn finish(args: &RunArgs, output: RunOutput, f: &Follow, backend: &Backend
     match &f.end {
         None => Ok(()),
         Some(e @ End::NotConfigured(_)) => {
-            Err(coded(e.code(), e.message(), Some("connect a model provider in the app (Settings → Models), or import keys with `agentd credentials import <.env>`")))
+            Err(coded(e.code(), e.message(), Some("connect a model provider in the app (Settings → Model providers), or import keys with `agentd credentials import <.env>`")))
         }
         Some(e) => Err(coded(e.code(), e.message(), None)),
     }

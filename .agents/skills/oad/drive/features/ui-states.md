@@ -42,8 +42,8 @@ confirm and action sheet (DESIGN.md → Rulebook 7, and DESIGN.md → Rulebook 1
 
 - **Folder picker:** a new session (phone: ✎), the folder chip.
 - **Workspace:** the workspace's row in the sidebar (phone: Sessions).
-- **Sessions in one list:** View options (the filter icon beside the list's
-  heading) → Group by Status, Date or None.
+- **Sessions in one list:** the Workspace / Status switch at the head of the
+  session list → Status.
 - **TypeScript line:** the server announces it when an edit in a folder
   needs the tools it does not have.
 - **Usage on a session:** a turn's footer → its usage, or a
@@ -61,8 +61,9 @@ confirm and action sheet (DESIGN.md → Rulebook 7, and DESIGN.md → Rulebook 1
 - Failures are made with `page.route` answering 503 for
   `/agent/workspace/tree`, `/agent/sessions?…` and `/scheduler/tasks`; the
   route is removed before the next step.
-- View options is a menu of `menuitemradio`s on a desktop and a sheet with a
-  `radio` group on a phone; the journey sets Group by back to Workspace.
+- The view switch is a `radiogroup` named "Group sessions by" in the list's
+  header, on a desktop and a phone alike; the journey sets it back to
+  Workspace.
 - The confirm is "Delete <group>?" with "Cancel" and "Delete group".
 - The TypeScript line comes from one faked `lsp_install_required` frame on
   `/events/stream` (the route then lets the real stream through).

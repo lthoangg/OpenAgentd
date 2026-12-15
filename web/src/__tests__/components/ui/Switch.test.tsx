@@ -126,9 +126,52 @@ describe('Switch', () => {
 })
 
 describe('Switch — motion tokens', () => {
-  it('slides the thumb with translate and width on the spring token', () => {
+  it('slides the thumb with translate and width on the spring token, and fades it with opacity', () => {
     render(<Switch checked aria-label="Wi-Fi" />)
-    expect(thumb().className).toContain('transition-[translate,width]')
+    expect(thumb().className).toContain('transition-[translate,width,opacity]')
     expect(thumb().className).toContain('ease-(--ease-spring-soft)')
+  })
+
+  it('wears the segmented thumb\'s hairline edge', () => {
+    render(<Switch checked={false} aria-label="Wi-Fi" />)
+    expect(thumb().className).toContain('shadow-(--shadow-switch-thumb)')
+  })
+})
+
+describe('Switch — drag to cancel', () => {
+  /** happy-dom has no layout: the track is 40×22 at the page's top left. */
+  function stubTrack() {
+    toggle().getBoundingClientRect = () => ({ top: 0, bottom: 22, left: 0, right: 40, width: 40, height: 22, x: 0, y: 0, toJSON: () => ({}) })
+  }
+
+  it('changes nothing when let go more than 24px below the track, and the click after it does not toggle', () => {
+    const onCheckedChange = mock(() => {})
+    render(<Switch checked={false} onCheckedChange={onCheckedChange} aria-label="Wi-Fi" />)
+    stubTrack()
+    press(5)
+    fireEvent.pointerMove(toggle(), { clientX: 30, clientY: 10, pointerId: 1 })
+    expect(thumb().className).toContain('translate-x-3')
+    fireEvent.pointerMove(toggle(), { clientX: 30, clientY: 60, pointerId: 1 })
+    expect(toggle().hasAttribute('data-cancel')).toBe(true)
+    // Home again, faded.
+    expect(thumb().className).toContain('translate-x-0')
+    expect(thumb().className).toContain('opacity-55')
+    fireEvent.pointerUp(toggle(), { clientX: 30, clientY: 60, pointerId: 1 })
+    fireEvent.click(toggle(), { detail: 1 })
+    expect(onCheckedChange).not.toHaveBeenCalled()
+    expect(toggle().hasAttribute('data-cancel')).toBe(false)
+  })
+
+  it('resumes the drag when the pointer comes back', () => {
+    const onCheckedChange = mock(() => {})
+    render(<Switch checked={false} onCheckedChange={onCheckedChange} aria-label="Wi-Fi" />)
+    stubTrack()
+    press(5)
+    fireEvent.pointerMove(toggle(), { clientX: 30, clientY: -40, pointerId: 1 })
+    expect(toggle().hasAttribute('data-cancel')).toBe(true)
+    fireEvent.pointerMove(toggle(), { clientX: 30, clientY: 10, pointerId: 1 })
+    expect(toggle().hasAttribute('data-cancel')).toBe(false)
+    fireEvent.pointerUp(toggle(), { clientX: 30, clientY: 10, pointerId: 1 })
+    expect(onCheckedChange).toHaveBeenCalledWith(true)
   })
 })

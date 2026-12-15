@@ -21,7 +21,15 @@
   <a href="CONTRIBUTING.md">Contribute</a>
 </p>
 
-**OpenAgentd is an open-source coding agent that runs on your own computer and shows its work.** Give it a folder and a task. It plans, reads, edits and runs your tests while you watch every tool call, every diff and what each turn cost. Use the models and subscriptions you already pay for, and follow along from your phone.
+**OpenAgentd is an open-source coding agent that runs on your own computer and shows its work.** Give it a folder and a task. It plans, reads, edits and runs your tests while you watch every tool call, every diff and what each turn cost. Use the models you already pay for, with your own keys, a ChatGPT sign-in, or a GitHub Copilot or Grok Build subscription. Follow along from your phone.
+
+```bash
+curl -fsSL https://openagentd.dev/install.sh | sh
+```
+
+macOS on Apple Silicon and Debian or Ubuntu Linux. Windows (PowerShell): `irm https://openagentd.dev/install.ps1 | iex`. Homebrew: `brew install --cask lthoangg/tap/openagentd`. [Read the script first](install.sh). [Other platforms and the CLI](#install).
+
+Open OpenAgentd, connect a model (an API key, a ChatGPT sign-in, a GitHub Copilot or Grok Build sign-in with a device code, or a local server such as Ollama or LM Studio), open a folder, and ask: `Summarize this project`.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="documents/assets/readme/hero-dark.webp">
@@ -35,12 +43,13 @@
 <table>
   <tr>
     <td width="50%" valign="top">
+      <!-- v4.0.0: retake this screenshot from the release build -->
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="documents/assets/readme/plan-dark.webp">
-        <img src="documents/assets/readme/plan-light.webp" alt="A plan open in the Plan tab beside the chat, with Reply in chat and Approve in its footer">
+        <img src="documents/assets/readme/plan-light.webp" alt="A plan open in the Plan tab beside the chat">
       </picture>
-      <h3>Plan first, then build</h3>
-      Ask for a plan and the agent writes one, which opens in the Plan tab. Select any passage to comment on it, then <b>Approve</b>; a plan that says when it is done also offers <b>Approve and keep going</b>, which lets the agent work until it is.
+      <h3>Plan, then approve</h3>
+      Ask for a plan and the agent writes one, which opens in the Plan tab. Select any passage to comment on it, then <b>Approve</b>. A plan that says when it is done is approved with <b>Approve and keep going</b>, which starts a goal; with Settings, Sessions, Keep going after approval off, plain <b>Approve</b> returns beside it.
     </td>
     <td width="50%" valign="top">
       <picture>
@@ -49,6 +58,24 @@
       </picture>
       <h3>Hand work to other agents</h3>
       The agent hands focused jobs to copies of itself, in this folder, on a worktree of their own, or in another repository. Each one is a chat of its own, and its report comes back into the conversation.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="documents/assets/readme/telemetry-dark.webp">
+        <img src="documents/assets/readme/telemetry-light.webp" alt="The Usage tab: estimated spend per day, turn time, tokens and cache hits, and a table of recent turns">
+      </picture>
+      <h3>See what it costs</h3>
+      The Usage tab breaks down estimated spend, turn time, tokens and cache hits by workspace, session, model and tool, from session records kept on your computer.
+    </td>
+    <td width="50%" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="documents/assets/readme/providers-dark.webp">
+        <img src="documents/assets/readme/providers-light.webp" alt="Settings, Model providers: the connected providers and their models">
+      </picture>
+      <h3>Bring your own models</h3>
+      Connect the providers you already use; each agent names the model it runs on. Keys stay on this computer.
     </td>
   </tr>
   <tr>
@@ -91,11 +118,14 @@ irm https://openagentd.dev/install.ps1 | iex
 brew install --cask lthoangg/tap/openagentd
 ```
 
-Open **OpenAgentd**, connect a model on the first screen (an API key, a ChatGPT, Copilot or Grok sign-in, or a local server it finds), then open a folder and say what you want. The app runs its own backend; there is nothing else to start. The [setup guide](https://openagentd.dev/download/desktop/) has the details, and every build is on the [releases page](https://github.com/lthoangg/openagentd/releases/latest). Windows builds are not code-signed yet, so Windows may ask you to confirm the first launch.
+The [setup guide](https://openagentd.dev/download/desktop/) has the details, and every build is on the [releases page](https://github.com/lthoangg/openagentd/releases/latest). Windows builds are not code-signed yet, so Windows may ask you to confirm the first launch.
 
-**iPhone, iPad and Android.** The apps connect to OpenAgentd on your computer, so the work still happens there. Get the iOS app on the [App Store](https://apps.apple.com/app/openagentd/id6831600179) and the Android APK from the [latest release](https://github.com/lthoangg/openagentd/releases/latest); see the [iOS](https://openagentd.dev/download/ios/) and [Android](https://openagentd.dev/download/android/) guides.
+**iPhone, iPad and Android.** The apps connect to OpenAgentd on your computer, so the work still happens there. Get the iOS app on the [App Store](https://apps.apple.com/app/openagentd/id6831600179) and the Android APK from the [latest release](https://github.com/lthoangg/openagentd/releases/latest); see the [iOS](https://openagentd.dev/download/ios/) and [Android](https://openagentd.dev/download/android/) guides. <!-- copy-check: ignore -->
 
-**Command line only.** Install just the backend to script the agent, run it in CI, or serve the apps from a machine without a desktop:
+<details>
+<summary><b>Command line only</b>: script the agent, run it in CI, or serve the apps from a machine without a desktop</summary>
+
+Install just the backend:
 
 ```bash
 curl -fsSL https://openagentd.dev/install.sh | sh -s -- --cli
@@ -106,7 +136,9 @@ agentd server start                       # serve the desktop and phone apps
 
 `agentd --help` lists every command. On Windows, use `& ([scriptblock]::Create((irm https://openagentd.dev/install.ps1))) -Cli`.
 
-Every feature has its own page on [openagentd.dev](https://openagentd.dev/features/), and the [release notes](https://github.com/lthoangg/openagentd/releases) say what changed in each version.
+</details>
+
+The [release notes](https://github.com/lthoangg/openagentd/releases) say what changed in each version.
 
 ## Build from source
 

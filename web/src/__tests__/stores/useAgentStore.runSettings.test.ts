@@ -126,6 +126,6 @@ describe('setSessionRunSettings', () => {
     await useAgentStore.getState().sendMessage('hi', undefined, { workspace: '/repo' })
     const args = postAgentChat.mock.calls.at(-1) as unknown as unknown[]
     // ``credentialId``, the 12th argument of ``postAgentChat``.
-    expect(args[10]).toBe('cred-work')
+    expect(args[9]).toBe("cred-work")
   })
 })

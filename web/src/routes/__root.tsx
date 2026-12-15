@@ -34,11 +34,6 @@ import { AiDataConsent } from '@/components/AiDataConsent'
 import { CAPABILITY, useServerCapability } from '@/queries'
 import { takeQuietOpenFromRoute } from '@/lib/quiet-open'
 
-// Home-screen widgets exist only in the phone apps; keep their sync out of
-// the desktop and browser bundle.
-const WidgetSnapshotSync = lazy(() =>
-  import('@/hooks/use-widget-snapshot').then((module) => ({ default: module.WidgetSnapshotSync })),
-)
 // A computer that approves devices hears about new requests (desktop app only).
 const DesktopApprovalWatcher = lazy(() =>
   import('@/components/account/DesktopApprovalWatcher').then((module) => ({ default: module.DesktopApprovalWatcher })),
@@ -161,11 +156,6 @@ export function Root() {
       <GlobalEventStream />
       <NeedsYouBadgeSync />
       <DetailSeed />
-      {isMobileApp() && (
-        <Suspense fallback={null}>
-          <WidgetSnapshotSync />
-        </Suspense>
-      )}
       {isDesktopShell() && (
         <Suspense fallback={null}>
           <DesktopApprovalWatcher />

@@ -1,8 +1,8 @@
 /**
  * ContextMeter — the run deck's context ring: how full the context is before
  * older messages are summarized, with the numbers and "Summarize now" behind
- * a click. The number always stays beside the ring: alone, a near-empty ring
- * read as an unticked radio button next to the model chip.
+ * a click. The percent is written beside the ring; the ring's full, visible
+ * track keeps a near-empty one from reading as an unticked radio button.
  *
  * It shows from a session's first message with either Detail setting.
  *
@@ -41,7 +41,7 @@ export function ContextMeter({ input, output, cachedPercent, trigger = DEFAULT_S
       <PopoverTrigger
         aria-label={label}
         data-context-meter=""
-        className="relative touch-hit h-8 shrink-0 items-center gap-1 rounded-full px-1.5 font-mono text-meta phone:text-subhead tabular-nums text-(--color-text-muted) transition-colors duration-(--motion-instant) hover:bg-(--color-fill-hover) hover:text-(--color-text) aria-expanded:bg-(--bg-key) aria-expanded:text-(--color-text) md:h-7 pointer-coarse:h-9 pointer-coarse:min-w-9 pointer-coarse:justify-center"
+        className="relative touch-hit h-8 shrink-0 items-center gap-1 rounded-full px-1.5 text-meta phone:text-subhead tabular-nums text-(--color-text-muted) transition-colors duration-(--motion-instant) hover:bg-(--color-fill-hover) hover:text-(--color-text) aria-expanded:bg-(--bg-key) aria-expanded:text-(--color-text) md:h-7 pointer-coarse:h-9 pointer-coarse:min-w-9 pointer-coarse:justify-center"
       >
         <svg className="size-4 -rotate-90" viewBox="0 0 18 18" aria-hidden="true">
           {/* A full, visible track: with a faint one, a part-filled ring read
@@ -66,7 +66,7 @@ export function ContextMeter({ input, output, cachedPercent, trigger = DEFAULT_S
         </svg>
         <span>{percent}%</span>
       </PopoverTrigger>
-      <PopoverContent side="top" align="end" sideOffset={8} className="w-60 gap-2 p-3">
+      <PopoverContent side="top" align="start" sideOffset={8} className="w-60 gap-2 p-3">
         {/* Labels in the UI font, numbers in mono, as in the turn details. */}
         <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-meta">
           <dt className="text-(--color-text-muted)">Context</dt>
@@ -86,9 +86,6 @@ export function ContextMeter({ input, output, cachedPercent, trigger = DEFAULT_S
             </>
           )}
         </dl>
-        <p className="text-meta leading-relaxed text-(--color-text-muted)">
-          Older messages are summarized when the context reaches {formatCompact(limit)} tokens.
-        </p>
         <Button
           type="button"
           size="sm"

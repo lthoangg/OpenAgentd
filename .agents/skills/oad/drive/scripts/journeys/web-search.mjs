@@ -3,6 +3,8 @@
 // mouse on desktop, a finger on the phone), turn on Claude search through
 // anthropic:stub and drag it to the top; the agent's web_search uses Claude,
 // and when Claude fails it moves on to Exa and says so in one line.
+// The `web` tool's rows: a query shows the search's hits as links, a url the
+// fetched page, and a call by the old name web_search still runs and shows.
 // Exa is a stand-in served here on EXA_STUB_PORT (drive.sh points the
 // backend's EXA_BASE_URL at it).
 // Feature notes: ../../features/web-search.md
@@ -72,6 +74,13 @@ export default async function webSearch({ page, expect, step, open, phone, run, 
       await page.mouse.down()
       await page.mouse.move(x, y1, { steps: 10 })
       await page.mouse.up()
+    }
+  }
+  // Simple detail (a phone's default) folds a finished turn's steps behind
+  // one line ("1 search"); the web row is inside.
+  const openFolds = async () => {
+    for (const fold of await page.getByLabel("Transcript").getByRole("button", { name: /^\d+ \w/ }).all()) {
+      if ((await fold.getAttribute("aria-expanded")) === "false") await fold.click()
     }
   }
   const toolResultSeen = (text) => modelRequests().some((r) => JSON.stringify(r.request).includes(text))
@@ -150,15 +159,53 @@ export default async function webSearch({ page, expect, step, open, phone, run, 
       })
     }
 
-    await step("the agent's next web_search gets Exa's results", async () => {
+    await step("the agent's next web search gets Exa's results", async () => {
       await newSessionInDemo()
       const before = exa.seen.length
-      await send(`drive:script return await tools.web_search({ query: "drive ${run}" })`)
+      await send(`drive:script return await tools.web({ query: "drive ${run}" })`)
       await expect(page.getByLabel("Transcript").getByText("Stub (chat): the tool finished.")).toBeVisible({ timeout: 20_000 })
       const call = exa.seen.slice(before).find((r) => r.body.includes(`drive ${run}`))
       expect(call?.key).toBe(GOOD_KEY)
       expect(toolResultSeen("Exa drive result one")).toBe(true)
       session = sessionId()
+    })
+
+    await step("a web call with a query shows the search's hits as links", async () => {
+      await newSessionInDemo()
+      await send(`drive:web ${JSON.stringify({ query: `row ${run}` })}`)
+      const transcript = page.getByLabel("Transcript")
+      await expect(transcript.getByText("Stub (chat): the tool finished.")).toBeVisible({ timeout: 20_000 })
+      await openFolds()
+      await transcript.getByRole("button", { name: "Expand web details" }).last().click()
+      await expect(transcript.getByRole("link", { name: "Exa drive result one" })).toBeVisible()
+      expect(exa.seen.some((r) => r.body.includes(`row ${run}`))).toBe(true)
+    })
+
+    await step("a web call with a url shows the fetched page or its fetch error", async () => {
+      await send(`drive:web ${JSON.stringify({ url: `https://example.com/drive-${run}` })}`)
+      const transcript = page.getByLabel("Transcript")
+      await expect(transcript.getByText("Stub (chat): the tool finished.").nth(1)).toBeVisible({ timeout: 30_000 })
+      await openFolds()
+      // Offline or online, the row names the page it fetched.
+      const fetchRow = transcript.getByRole("button", { name: "Expand web details" }).last()
+      await expect(fetchRow).toContainText(`example.com/drive-${run}`)
+      await fetchRow.click()
+      // The result loads when the row opens: the page's text, or (the page
+      // does not exist, or the sandbox is offline) the one fetch error line.
+      const region = page.locator(`[id="${await transcript.getByRole("button", { name: "Collapse web details" }).last().getAttribute("aria-controls")}"]`)
+      await expect(region.getByText("Loading result…")).toHaveCount(0, { timeout: 15_000 })
+      await expect(region).toContainText(/Fetch failed: |Example Domain/)
+      await expect(region.getByRole("link", { name: "Exa drive result one" })).toHaveCount(0)
+    })
+
+    await step("a call by the old name web_search runs as web and shows its hits", async () => {
+      await send(`drive:retired web_search ${JSON.stringify({ query: `old ${run}` })}`)
+      const transcript = page.getByLabel("Transcript")
+      await expect(transcript.getByText("Stub (chat): the tool finished.").nth(2)).toBeVisible({ timeout: 20_000 })
+      await openFolds()
+      await transcript.getByRole("button", { name: /^Expand web(_search)? details$/ }).last().click()
+      await expect(transcript.getByRole("link", { name: "Exa drive result one" })).toHaveCount(2)
+      expect(exa.seen.some((r) => r.body.includes(`old ${run}`))).toBe(true)
     })
 
     await step("turn on Claude search: it asks for the model that searches, then joins the order", async () => {
@@ -188,7 +235,7 @@ export default async function webSearch({ page, expect, step, open, phone, run, 
     await step("the agent searches with Claude first", async () => {
       await open(`/${session}`)
       const before = exa.seen.length
-      await send(`drive:script return await tools.web_search({ query: "claude ${run}" })`)
+      await send(`drive:script return await tools.web({ query: "claude ${run}" })`)
       await expect(page.getByLabel("Transcript").getByText("Stub (chat): the tool finished.").nth(1)).toBeVisible({ timeout: 20_000 })
       expect(modelRequests().some((r) => r.protocol === "messages" && JSON.stringify(r.request).includes(`Query: claude ${run}`))).toBe(true)
       expect(exa.seen.slice(before).length).toBe(0)
@@ -197,7 +244,7 @@ export default async function webSearch({ page, expect, step, open, phone, run, 
     await step("when Claude fails, Exa answers and the agent is told in one line", async () => {
       // The stub fails a request whose prompt holds "drive:status 429"; the
       // script builds it so the chat turn itself does not hold it.
-      await send(`drive:script return await tools.web_search({ query: ["drive", "status 429 ${run}"].join(":") })`)
+      await send(`drive:script return await tools.web({ query: ["drive", "status 429 ${run}"].join(":") })`)
       await expect(page.getByLabel("Transcript").getByText("Stub (chat): the tool finished.").nth(2)).toBeVisible({ timeout: 30_000 })
       expect(toolResultSeen("Note: Claude search rate or usage limit reached (HTTP 429); used Exa instead.")).toBe(true)
       expect(toolResultSeen("Exa drive result one")).toBe(true)

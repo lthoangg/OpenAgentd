@@ -24,6 +24,7 @@ const { useAgentStore } = await import('@/stores/useAgentStore')
 const REAL_FETCH = globalThis.fetch
 const review = { id: 'plan:s1', sessionId: 's1', revision: 2, submitted: true, agentWorking: false }
 let answerStatus = 200
+let approvals = 0
 
 function wrapper({ children }: { children: ReactNode }) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -33,11 +34,13 @@ function wrapper({ children }: { children: ReactNode }) {
 beforeEach(() => {
   haptics.length = 0
   answerStatus = 200
+  approvals = 0
   resetPlanDecisionChoice()
   useAgentStore.setState({ sessionId: 's1', markTurnResuming: () => {} })
   globalThis.fetch = mock(async (input: unknown) => {
     const url = String(input)
     if (url.includes('/plan/approve')) {
+      approvals += 1
       return answerStatus === 200
         ? new Response(JSON.stringify({ status: 'accepted', message_id: 'm' }), { status: 202 })
         : new Response(JSON.stringify({ detail: 'boom' }), { status: answerStatus })
@@ -63,5 +66,18 @@ describe('usePlanDecision — haptic', () => {
     await act(async () => { result.current.approveAs(true) })
     await waitFor(() => expect(result.current.error).not.toBeNull())
     expect(haptics).toEqual(['soft'])
+  })
+
+  it('a second tap in the same frame sends no second approval', async () => {
+    const { result } = renderHook(() => usePlanDecision({ review, doneWhen: 'It ships.' }), { wrapper })
+    // Both taps read the same render, as two taps before React re-renders do.
+    const decision = result.current
+    await act(async () => {
+      decision.approveAs(false)
+      decision.approveAs(false)
+    })
+    await waitFor(() => expect(haptics).toContain('outcome:success'))
+    expect(approvals).toBe(1)
+    expect(result.current.error).toBeNull()
   })
 })

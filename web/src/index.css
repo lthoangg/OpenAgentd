@@ -349,7 +349,28 @@ html[data-mobile-shell] body {
 
 html[data-mobile-shell] {
   -webkit-text-size-adjust: 100%;
+  touch-action: pan-x pan-y pinch-zoom;
+}
+
+/* The apps follow the system text size and do not zoom the page; a phone
+ * browser keeps its pinch (``lib/mobile-app``). */
+html[data-mobile-app] {
   touch-action: pan-x pan-y;
+}
+
+/* iOS Safari zooms the page into a focused field set below 16px unless the
+ * viewport forbids zoom. The apps forbid it (``lib/mobile-app``); a phone
+ * browser, which may zoom, keeps its fields at 16px instead. */
+@supports (-webkit-touch-callout: none) {
+  @media (pointer: coarse) {
+    html:not([data-mobile-app]) :is(
+      input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='color']),
+      textarea,
+      select
+    ) {
+      font-size: 16px;
+    }
+  }
 }
 
 /* The phone composer's keyboard swipe (``useComposerKeyboardSwipe``): the
@@ -464,6 +485,29 @@ html[data-shell="desktop"][data-window-inactive] [aria-current]:not([aria-curren
  * project whose list loaded empty goes. ✎'s hold sheet still offers it. */
 [data-hide-when-empty]:has([data-workspace-empty]) {
   display: none;
+}
+
+/* The phone's Sessions page shows its list once. While any workspace's
+ * chats still load, its sections and the tree wait, not laid out, behind the
+ * placeholder under the page's header; the list's header keeps its place
+ * unseen, and the list's end stays unseen: nothing on screen moves when they
+ * arrive. The placeholder shows only while held. */
+[data-sidebar-tree-loading]:not([data-hold]) {
+  display: none;
+}
+[data-sidebar-scroller]:has([data-workspace-loading]) [data-sidebar-tree-loading] {
+  display: block;
+}
+[data-sidebar-scroller]:has([data-workspace-loading]) [data-sidebar-tree],
+[data-sidebar-scroller]:has([data-workspace-loading]) [data-list-section] {
+  display: none;
+}
+[data-sidebar-scroller]:has([data-workspace-loading]) [data-list-header] {
+  visibility: hidden;
+}
+[data-sidebar-tree][data-settling] ~ [data-sessions-page-end],
+[data-sidebar-tree]:has([data-workspace-loading]) ~ [data-sessions-page-end] {
+  visibility: hidden;
 }
 
 /* An autofilled field keeps the field's own fill and ink, not the engine's tint. */
@@ -1562,6 +1606,11 @@ html[data-app-hidden="true"] *::after {
 /* Something running right now (a turn, a command): a ring breathes
  * out of a still 6px ink dot (``ui/live-mark.tsx``). The dot never moves and
  * no text blinks; under reduced motion the ring does not show. */
+/* The Dashboard: a working session's curve flows towards its branch
+ * (Dashboard/DashboardGraph.tsx). Reduce motion stills it, as every loop. */
+@keyframes oa-dash-flow {
+  to { stroke-dashoffset: -18; }
+}
 @keyframes oa-live-ring {
   0%   { opacity: 0.5; scale: 1; }
   70%  { opacity: 0; scale: 2.75; }
@@ -1572,6 +1621,32 @@ html[data-app-hidden="true"] *::after {
 }
 @media (prefers-reduced-motion: reduce) {
   .oa-live-ring { display: none; }
+}
+/* An empty canvas's arrow to "+" (WorkspacePanel/DockEmptyArrow.tsx): the
+ * dots draw in behind a mask, the head pops in, the arrow nudges toward "+"
+ * twice and rests. It never loops; under reduced motion it is drawn and still. */
+@keyframes oa-arrow-draw {
+  to { stroke-dashoffset: 0; }
+}
+@keyframes oa-arrow-head {
+  from { opacity: 0; translate: calc(var(--nudge-x) * -1) calc(var(--nudge-y) * -1); }
+}
+@keyframes oa-arrow-nudge {
+  50% { translate: var(--nudge-x) var(--nudge-y); }
+}
+.oa-arrow-draw {
+  stroke-dasharray: var(--arrow-length);
+  stroke-dashoffset: var(--arrow-length);
+  animation: oa-arrow-draw var(--motion-glacial) var(--ease-out) var(--motion-fast) forwards;
+}
+.oa-arrow-head {
+  animation: oa-arrow-head var(--motion-base) var(--ease-out) var(--motion-glacial) backwards;
+}
+.oa-arrow-nudge {
+  animation: oa-arrow-nudge var(--motion-loop) var(--ease-in-out) calc(var(--motion-glacial) + var(--motion-slow)) 2;
+}
+@media (prefers-reduced-motion: reduce) {
+  .oa-arrow-draw, .oa-arrow-head, .oa-arrow-nudge { animation: none; stroke-dashoffset: 0; }
 }
 /* Work in progress said in words ("Thinking…", a running tool's name and
  * target): a light passes over the label, as Apple Intelligence marks it. The words stay the muted

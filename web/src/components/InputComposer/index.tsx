@@ -6,6 +6,7 @@ import { Paperclip } from 'lucide-react'
 import { FilePreviewStrip } from '../FilePreviewStrip'
 import { Collapsible } from '@/components/ui/collapsible'
 import { DesignFeedbackStrip } from '../DesignFeedbackViews'
+import { lazySurface } from '@/lib/lazy-surface'
 import { PlanCommentsChip } from '../PlanReview/PlanCommentsViews'
 import type { PlanCommentsBlock } from '../PlanReview/plan-comments-block'
 import { composeMessageBlocks } from './blocks'
@@ -30,9 +31,14 @@ import { deliveryForKey, type SendDelivery } from './deliveries'
 import { SendButton } from './sendButton'
 import type { ComposerActions } from '../composer/PlusMenu'
 import { useComposerActions } from './plusActions'
+import { usePastedTexts } from './pastedText'
+import { useNewLines } from './newLines'
 import { useComposerHandle, type ComposerSubmission } from './handle'
 import { useStopKey } from './useStopKey'
 import type { StopKind } from '@/stores/useAgentStore/run-state'
+
+// Loaded on the first long paste: most sessions never show it.
+const PastedTextStrip = lazySurface(() => import('../composer/PastedTextViews'), 'PastedTextStrip')
 
 // Literal class names, so Tailwind sees each one.
 const MIN_LINES_CLASS = { 1: '', 2: 'min-h-[2lh]', 3: 'min-h-[3lh]', 4: 'min-h-[4lh]' } as const
@@ -226,6 +232,13 @@ export const InputComposer = forwardRef<InputComposerHandle, InputComposerProps>
     resizeAfterLayout,
     resetHeightNow,
   } = useTextareaAutosize(textareaRef)
+  // Long pastes as chips (pastedText.ts).
+  const {
+    pastedTexts, setPastedTexts, pasteAsChip, forgetLastPaste, undoPasteAsChip,
+    changePastedText, removePastedText, putBackPastedText,
+  } = usePastedTexts({ textareaRef, setValue, resizeAfterLayout })
+  // Lists continue and open code blocks take Enter as a new line (newLines.ts).
+  const { handleEnter } = useNewLines({ textareaRef, setValue, resizeAfterLayout, isMobile })
   // Desktop only: a phone's box keeps its own scroll indicator.
   const scrollThumb = useComposerScrollThumb(textareaRef, !isMobile, value)
 
@@ -265,9 +278,11 @@ export const InputComposer = forwardRef<InputComposerHandle, InputComposerProps>
   const { setHistoryIndex, handleHistoryKeyDown, rememberPrompt } = usePromptHistory({
     historyPrompts,
     value,
+    hasPastedTexts: pastedTexts.length > 0,
     designFeedback,
     hasPlanComments: planComments !== null,
     setValue,
+    setPastedTexts,
     setDesignFeedback,
     setPlanComments,
     setMentionRange,
@@ -314,8 +329,8 @@ export const InputComposer = forwardRef<InputComposerHandle, InputComposerProps>
 
   // What the parent may do to the draft (handle.ts).
   useComposerHandle(ref, {
-    textareaRef, value, files, designFeedback, planComments, lastSubmissionRef,
-    setValue, setFiles, addAllowedFiles, setMentions, setDesignFeedback, setPlanComments,
+    textareaRef, value, files, pastedTexts, designFeedback, planComments, lastSubmissionRef,
+    setValue, setFiles, addAllowedFiles, setMentions, setPastedTexts, setDesignFeedback, setPlanComments,
     resetDraftState, resize, resizeAfterLayout,
   })
 
@@ -326,19 +341,25 @@ export const InputComposer = forwardRef<InputComposerHandle, InputComposerProps>
   const submit = useCallback((delivery: SendDelivery = 'steer') => {
     if (disabled || sendBlockedReason) return
     const trimmed = value.trim()
-    const hasFeedback = designFeedback.length > 0 || planComments !== null
+    const hasFeedback = pastedTexts.length > 0 || designFeedback.length > 0 || planComments !== null
     if (trimmed.length === 0 && files.length === 0 && !hasFeedback) return
     if (isStreaming && trimmed.length === 0 && !hasFeedback) return
 
     // Snapshot everything the clear below is about to throw away, so a
     // failed send can hand it back (see ``restoreLastSubmission``).
-    lastSubmissionRef.current = { value: trimmed, files, mentions, designFeedback, planComments }
+    lastSubmissionRef.current = { value: trimmed, files, mentions, pastedTexts, designFeedback, planComments }
 
-    // Design feedback and plan comments are written after the typed text (so
-    // slash commands still lead), and design sources become mentions.
-    const message = composeMessageBlocks(trimmed, designFeedback, planComments)
+    // Pastes, design feedback and plan comments are written after the typed
+    // text (so slash commands still lead), and design sources become mentions.
+    const message = composeMessageBlocks(trimmed, designFeedback, planComments, pastedTexts)
     const allMentions = [...new Set([...mentions, ...designFeedback.flatMap(designFeedbackMentions)])]
 
+    // Say the box is empty before the owner sees the message: the first
+    // message of a new chat moves the chat's draft to the session it
+    // creates, and the clear reported afterwards (or never, when the chat's
+    // composer remounts) left the sent text there as an unsent draft.
+    reportedValueRef.current = ''
+    onValueChange?.('')
     onSubmit(
       message,
       files.length > 0 ? files : undefined,
@@ -349,6 +370,7 @@ export const InputComposer = forwardRef<InputComposerHandle, InputComposerProps>
     setValue('')
     setFiles([])
     setMentions([])
+    setPastedTexts([])
     setDesignFeedback([])
     setPlanComments(null)
     resetDraftState()
@@ -357,10 +379,11 @@ export const InputComposer = forwardRef<InputComposerHandle, InputComposerProps>
     // Reset the visible height synchronously — see ``resetHeightNow`` for
     // why this can't wait for the next animation frame.
     resetHeightNow()
-  }, [disabled, sendBlockedReason, value, files, isStreaming, onSubmit, mentions, designFeedback, planComments, rememberPrompt, resetDraftState, resetHeightNow, setFiles, setMentions, setMenuIndex])
+  }, [disabled, sendBlockedReason, value, files, isStreaming, onSubmit, mentions, pastedTexts, setPastedTexts, designFeedback, planComments, onValueChange, rememberPrompt, resetDraftState, resetHeightNow, setFiles, setMentions, setMenuIndex])
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.nativeEvent.isComposing || e.keyCode === 229) return
+    if (undoPasteAsChip(e)) return
 
     // Word-by-word caret movement (Alt/Ctrl+Arrow) is native textarea
     // behaviour; `onSelect` keeps the mention picker in sync afterwards.
@@ -368,6 +391,7 @@ export const InputComposer = forwardRef<InputComposerHandle, InputComposerProps>
     if (handleMenuKeyDown(e)) return
     if (handleHistoryKeyDown(e)) return
 
+    if (handleEnter(e) === 'handled') return
     if (e.key === 'Enter' && !e.shiftKey && !isMobile) {
       e.preventDefault()
       submit(isStreaming ? deliveryForKey(e) : 'steer')
@@ -380,6 +404,7 @@ export const InputComposer = forwardRef<InputComposerHandle, InputComposerProps>
   const handleChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     const nextValue = e.target.value
     if (escStop.hint) escStop.cancel()
+    forgetLastPaste()
     setValue(nextValue)
     setHistoryIndex(-1)
     setMenuIndex(0)
@@ -394,12 +419,21 @@ export const InputComposer = forwardRef<InputComposerHandle, InputComposerProps>
   }
 
   const hasText = value.trim().length > 0
-  // Design feedback or plan comments alone are a sendable message.
-  const hasMessage = hasText || designFeedback.length > 0 || planComments !== null
+  // A paste, design feedback or plan comments alone are a sendable message.
+  const hasMessage = hasText || pastedTexts.length > 0 || designFeedback.length > 0 || planComments !== null
+  // Report changes only: not the empty box a composer mounts with, nor a
+  // new `onValueChange` (another session's) holding the same text, either of
+  // which would write over the draft of the session being opened.
+  const reportedValueRef = useRef<string | null>(null)
   useEffect(() => {
     // Drafts include the blocks, so a restored draft brings the chips back.
-    onValueChange?.(designFeedback.length > 0 || planComments ? composeMessageBlocks(value, designFeedback, planComments) : value)
-  }, [onValueChange, value, designFeedback, planComments])
+    const blocks = pastedTexts.length > 0 || designFeedback.length > 0 || planComments
+    const next = blocks ? composeMessageBlocks(value, designFeedback, planComments, pastedTexts) : value
+    const previous = reportedValueRef.current
+    reportedValueRef.current = next
+    if (previous === null || previous === next) return
+    onValueChange?.(next)
+  }, [onValueChange, value, pastedTexts, designFeedback, planComments])
   useEffect(() => {
     onPlanCommentsChange?.(planComments)
   }, [onPlanCommentsChange, planComments])
@@ -435,6 +469,16 @@ export const InputComposer = forwardRef<InputComposerHandle, InputComposerProps>
       )}
     </Collapsible>
   )
+
+  const pasteChips = pastedTexts.length > 0 ? (
+    <PastedTextStrip
+      items={pastedTexts}
+      below={filesBelow}
+      onChange={changePastedText}
+      onRemove={removePastedText}
+      onPutBack={putBackPastedText}
+    />
+  ) : null
 
   const feedbackChips = designFeedback.length > 0 ? (
     <DesignFeedbackStrip
@@ -478,6 +522,7 @@ export const InputComposer = forwardRef<InputComposerHandle, InputComposerProps>
     setValue,
     setHistoryIndex,
     setDesignFeedback,
+    clearPastedTexts: () => setPastedTexts([]),
     clearPlanComments: removePlanComments,
     resetDraftState,
     setMentionRange,
@@ -538,13 +583,13 @@ export const InputComposer = forwardRef<InputComposerHandle, InputComposerProps>
         // right hook for keeping the picker in sync.
         onSelect={syncMention}
         onClick={syncMention}
-        onPaste={handlePaste}
+        onPaste={(e) => { if (!pasteAsChip(e)) handlePaste(e) }}
         onFocus={(e) => {
           onFocus?.()
           if (findActiveMention(value, e.currentTarget.selectionStart ?? value.length)) onFileRefsNeeded?.()
         }}
         onBlur={() => {
-          const empty = value.trim().length === 0 && files.length === 0 && designFeedback.length === 0 && !planComments
+          const empty = value.trim().length === 0 && files.length === 0 && pastedTexts.length === 0 && designFeedback.length === 0 && !planComments
           onBlur?.(empty)
           // Close all pickers on blur — clicks on their items use
           // ``onMouseDown`` with ``preventDefault`` so they fire before the
@@ -642,12 +687,10 @@ export const InputComposer = forwardRef<InputComposerHandle, InputComposerProps>
         >
           {plusEl}
         </div>
-        {/* Context and model on the right; a phone keeps them by the plus, away from Send. */}
-        {isPhone && deck}
-        {isPhone && deckEnd}
+        {/* Every control sits by the plus; only Send (and its hints) on the right. */}
+        {deck}
+        {deckEnd}
         <div className="min-w-0 flex-1" />
-        {!isPhone && deckEnd}
-        {!isPhone && deck}
         {escStop.hint && <span role="status" className="oa-stage-fade shrink-0 whitespace-nowrap px-1 text-meta text-(--color-text-muted)">esc again to stop</span>}
         <SendButton
           hasMessage={hasMessage}
@@ -670,6 +713,7 @@ export const InputComposer = forwardRef<InputComposerHandle, InputComposerProps>
     <div className={floating ? '' : 'bg-(--bg-page) px-4 py-3'}>
       <div className={floating ? 'relative' : 'relative mx-auto max-w-3xl'}>
         {!filesBelow && filePreviews}
+        {!filesBelow && pasteChips}
         {!filesBelow && feedbackChips}
         {!filesBelow && planChip}
 
@@ -686,6 +730,7 @@ export const InputComposer = forwardRef<InputComposerHandle, InputComposerProps>
         </div>
 
         {filesBelow && filePreviews}
+        {filesBelow && pasteChips}
         {filesBelow && feedbackChips}
         {filesBelow && planChip}
 

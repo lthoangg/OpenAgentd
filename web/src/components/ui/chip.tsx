@@ -51,7 +51,9 @@ export function Chip({ tone = 'neutral', mono = false, dot = false, spinner = fa
       ) : (
         dot && <span aria-hidden="true" className="size-1.25 shrink-0 rounded-full bg-current" />
       )}
-      <span className="truncate">{children}</span>
+      {/* The label clips its overflow, so it sets its own line height: the
+          chip's leading-none would cut the tail of a g, p or y. */}
+      <span className="truncate leading-4">{children}</span>
     </span>
   )
 }

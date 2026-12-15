@@ -151,18 +151,18 @@ pub async fn list_coding_workspaces_under(pool: &DbPool, source: &str) -> Result
 }
 
 /// Worktrees and subfolders that are gone from the sidebar (removed, or
-/// found missing) but still hold top-level sessions: the sidebar keeps those
+/// found missing) but still hold sessions: the sidebar keeps those
 /// sessions under their repository.
 pub async fn list_former_checkouts(pool: &DbPool) -> Result<Vec<CodingWorkspace>> {
     Ok(sqlx::query_as::<_, CodingWorkspace>(
         "SELECT * FROM coding_workspaces cw WHERE cw.deleted_at IS NOT NULL AND cw.kind IN ('worktree', 'folder') AND cw.source_path IS NOT NULL \
-         AND EXISTS (SELECT 1 FROM chat_sessions s WHERE s.parent_session_id IS NULL AND s.workspace = cw.path) ORDER BY cw.created_at ASC",
+         AND EXISTS (SELECT 1 FROM chat_sessions s WHERE s.workspace = cw.path) ORDER BY cw.created_at ASC",
     )
     .fetch_all(pool)
     .await?)
 }
 
-/// What still uses the folder `path`: sessions (any, subagents too) and
+/// What still uses the folder `path`: sessions (delegated ones too) and
 /// scheduled tasks that run there.
 pub async fn workspace_users(pool: &DbPool, path: &str) -> Result<(i64, i64)> {
     let sessions = sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM chat_sessions WHERE workspace = ?").bind(path).fetch_one(pool).await?;
@@ -202,7 +202,7 @@ pub fn relocate_path(p: &str) -> String {
 /// counts).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct RelocateSummary {
-    /// Top-level sessions (subagents ride along with their lead).
+    /// Sessions, delegated ones too.
     pub sessions: i64,
     pub scheduled_tasks: i64,
     /// Worktree rows filed under the repository: `(path, managed)`.
@@ -211,7 +211,7 @@ pub struct RelocateSummary {
     pub groups: Vec<String>,
     /// `to` is already a listed workspace: the two are merged.
     pub merge: bool,
-    /// Top-level sessions already at `to` (shown when merging).
+    /// Sessions already at `to` (shown when merging).
     pub target_sessions: i64,
 }
 
@@ -232,7 +232,7 @@ pub async fn relocate_summary(pool: &DbPool, from: &str, to: &str) -> Result<Rel
     let under = |p: &String| rebase_path(p, from, from).is_some() || s.worktrees.iter().any(|(w, _)| rebase_path(p, w, w).is_some());
     let mut sessions = 0;
     for ws in distinct_paths(pool, "SELECT DISTINCT workspace FROM chat_sessions").await?.iter().filter(|p| under(p)) {
-        sessions += sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM chat_sessions WHERE workspace = ? AND parent_session_id IS NULL").bind(ws).fetch_one(pool).await?;
+        sessions += sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM chat_sessions WHERE workspace = ?").bind(ws).fetch_one(pool).await?;
     }
     let mut tasks = 0;
     for ws in distinct_paths(pool, "SELECT DISTINCT workspace FROM scheduled_task").await?.iter().filter(|p| under(p)) {
@@ -246,7 +246,7 @@ pub async fn relocate_summary(pool: &DbPool, from: &str, to: &str) -> Result<Rel
     .bind(from)
     .fetch_all(pool)
     .await?;
-    s.target_sessions = sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM chat_sessions WHERE workspace = ? AND parent_session_id IS NULL").bind(to).fetch_one(pool).await?;
+    s.target_sessions = sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM chat_sessions WHERE workspace = ?").bind(to).fetch_one(pool).await?;
     let target_row = get_workspace_by_path(pool, to).await?;
     s.merge = target_row.is_some_and(|r| r.state() == WorkspaceState::Live) || s.target_sessions > 0;
     Ok(s)

@@ -12,7 +12,7 @@ const saved: Extra[] = []
 mock.module('@/api/client', () => ({
   listProviders: () => Promise.resolve({ providers: [] }),
   getProviderUsage: () => Promise.reject(new Error('no usage')),
-  configureDefaultModel: () => Promise.resolve({ agents_updated: 0 }),
+  configureDefaultModel: () => Promise.resolve({ provider_model: null, set: false }),
   listProviderModels: (_id: string, body: { extra?: Extra }) => {
     checked.push(body.extra)
     return Promise.resolve({ provider: 'cf', models: ['@cf/a'], source: 'provider' })

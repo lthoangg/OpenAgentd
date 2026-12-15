@@ -18,28 +18,17 @@ export function sessionDetailQueryOptions(sessionId: string) {
 }
 
 interface CachedSessionPages {
-  pages: Array<{
-    data: Array<{
-      id: string
-      workspace?: string | null
-      subagents?: Array<{ id: string; workspace?: string | null }>
-    }>
-  }>
+  pages: Array<{ data: Array<{ id: string; workspace?: string | null }> }>
 }
 
 /**
- * The folder of `sessionId` as the loaded session list knows it: a row's own,
- * or for a delegated child under a row its own (it may run in another
- * workspace than its sender) else its sender's.
+ * The folder of `sessionId` as the loaded session list knows it: its row's.
  */
 export function cachedSessionWorkspace(queryClient: QueryClient, sessionId: string): string | null {
   const cached = queryClient.getQueryData<CachedSessionPages>(queryKeys.session.sessions.infinite())
   for (const page of cached?.pages ?? []) {
-    for (const session of page.data) {
-      if (session.id === sessionId) return session.workspace ?? null
-      const sub = session.subagents?.find((candidate) => candidate.id === sessionId)
-      if (sub) return sub.workspace || session.workspace || null
-    }
+    const row = page.data.find((session) => session.id === sessionId)
+    if (row) return row.workspace ?? null
   }
   return null
 }

@@ -25,6 +25,16 @@ fn strips_ansi() {
 }
 
 #[test]
+fn spill_path_reads_the_file_a_cut_result_names() {
+    let spilled = "[Failed — exit code 1]\n\n...output truncated — full output saved to /s/.tool_results/shell/ab12.txt\n\n...output truncated (9 lines omitted)...\nlast";
+    assert_eq!(spill_path(spilled), Some("/s/.tool_results/shell/ab12.txt"));
+    let capped = "[Succeeded]\n\n...output truncated (spill file capped) — full output saved to /s/x.txt\n\ntail";
+    assert_eq!(spill_path(capped), Some("/s/x.txt"));
+    assert_eq!(spill_path("[Succeeded]\n\n...output truncated\n\ntail"), None, "cut, but no spill file");
+    assert_eq!(spill_path("[Succeeded]\n\nhello"), None);
+}
+
+#[test]
 fn live_text_keeps_characters_split_across_reads() {
     let (mut out, mut carry) = (String::new(), Vec::new());
     let bytes = "é 日本 🦀".as_bytes();

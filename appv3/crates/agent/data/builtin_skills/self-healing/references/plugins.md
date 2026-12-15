@@ -1,6 +1,6 @@
 # Plugins
 
-A plugin is a **folder** that adds skills, MCP servers and tools. Older
+A plugin is a **folder** that adds skills, agent profiles, MCP servers and tools. Older
 **single-file** plugins (one `.ts`/`.js` file) still work for providers and
 tool hooks. Both live in `<CONFIG_DIR>/plugins/` (unless
 `OPENAGENTD_PLUGINS_DIRS` overrides it; Settings → Plugins shows the active
@@ -12,6 +12,7 @@ directories).
 <CONFIG_DIR>/plugins/changelog-tools/
   plugin.json                  # manifest: $schema and name are required
   skills/release-notes/SKILL.md
+  agents/changelog-writer.md   # agent profiles (see agent-profiles.md)
   mcp.json                     # MCP servers: stdio, streamable-http or sse
   dev.openagentd/plugin.ts     # optional code: plugin.ts, plugin.js, or plugin.luau
 ```

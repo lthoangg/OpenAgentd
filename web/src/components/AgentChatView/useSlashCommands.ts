@@ -8,23 +8,33 @@
  *     ``InputComposer`` renders in its picker (built-ins + backend-discovered).
  *   - Dispatching a picked or typed slash command (``stop`` / ``btw`` /
  *     ``summarize`` / ``undo`` / ``redo`` / ``redo-all`` / ``new`` / ``init`` /
- *     ``connectors``, and the typed-only ``model`` / ``think`` — agent lifecycle
+ *     ``onboard`` / ``connectors``, and the typed-only ``model`` / ``think`` — agent lifecycle
  *     actions read straight off ``useAgentStore.getState()`` since they're
  *     one-shot imperative calls, not part of the render subscription).
- *   - Expanding a user-defined ``/command`` at submit time by rendering it
- *     server-side (``expandUserCommand``), used by the composer to swap the
- *     typed shorthand for its full body before sending. A skill's ``/name``
- *     is sent as typed: the server loads the skill for the model.
+ *     A skill that declares a form opens it (``useSkillFormStore``) on pick
+ *     or as a bare ``/name``; Cancel puts ``/name`` back in the box.
+ *     ``onboard`` only opens the form (``useOnboardStore``); the form sends
+ *     ``/onboard`` plus the answers as typed, and the server loads the skill
+ *     of that name. The backend lists that skill as a command too: the menu
+ *     keeps its own row and drops the skill's.
+ *   - Sending ``/name args`` as typed: the server runs the user's command
+ *     file or skill of that name. Command files are listed as skills, one
+ *     kind of prompt the user runs by name. A server without
+ *     ``chat.command_files`` (older) gets a command file expanded here first
+ *     (``expandUserCommand``), as it expected.
  */
 import { failureToast } from '@/lib/failure-toast'
 import { useCallback, useMemo } from 'react'
 import type { RefObject } from 'react'
 import { useCommandsQuery } from '@/queries/useCommandsQuery'
+import { CAPABILITY, useServerCapability } from '@/queries/useHealthQuery'
 import { useSnippetsQuery } from '@/queries/useSnippetsQuery'
 import { renderCommand, renderSnippet } from '@/api/client'
 import { restoredPromptText } from '@/lib/goal'
 import { useAgentStore } from '@/stores/useAgentStore'
 import { useBtwStore } from '@/stores/useBtwStore'
+import { useOnboardStore } from '@/stores/useOnboardStore'
+import { useSkillFormStore } from '@/stores/useSkillFormStore'
 import { useToastStore } from '@/stores/useToastStore'
 import { useUIStore } from '@/stores/useUIStore'
 import { type InputComposerHandle } from '../InputComposer'
@@ -55,12 +65,13 @@ export interface UseSlashCommandsArgs {
 export interface UseSlashCommandsResult {
   slashCommands: SlashCommand[]
   snippetCommands: SnippetCommand[]
-  /** Names of the user-defined commands (not skills) ``expandUserCommand`` expands. */
+  /** Command files ``expandUserCommand`` expands: none on a server that runs them itself. */
   userCommandNames: Set<string>
   handleSlashCommand: (id: string) => void
+  /** Opens the form a bare ``/name`` asks for, and says whether it did. */
+  openFormFor: (content: string) => boolean
   handleSnippetCommand: (id: string) => Promise<string | null>
-  /** If *content* starts with a known user-defined command, render server-side
-   *  and return the expanded body; otherwise return *content* unchanged. */
+  /** *content* with a command file expanded, for an older server; unchanged otherwise. */
   expandUserCommand: (content: string) => Promise<string>
 }
 
@@ -79,14 +90,15 @@ export function useSlashCommands({
   const pushToast = useToastStore((s) => s.push)
 
   // Slash commands for the input bar (type / to trigger).
-  // Built-ins execute immediately on pick; user-defined commands are inserted
-  // into the textarea (``keepInputOpen``) so the user can append
-  // ``$ARGUMENTS`` before submitting.
+  // Built-ins execute immediately on pick; skills (command files included)
+  // are inserted into the textarea (``keepInputOpen``) so the user can type
+  // their arguments before submitting.
   const commandsQ = useCommandsQuery(agentWorkspace)
   const snippetsQ = useSnippetsQuery(agentWorkspace)
+  const serverRunsCommandFiles = useServerCapability(CAPABILITY.commandFiles)
   const userCommandNames = useMemo(
-    () => new Set<string>((commandsQ.data?.commands ?? []).filter((c) => c.source !== 'skill').map((c) => c.name)),
-    [commandsQ.data],
+    () => new Set<string>(serverRunsCommandFiles ? [] : (commandsQ.data?.commands ?? []).filter((c) => c.source !== 'skill').map((c) => c.name)),
+    [commandsQ.data, serverRunsCommandFiles],
   )
   const baseCommands = useMemo(
     () =>
@@ -104,20 +116,19 @@ export function useSlashCommands({
 
   const slashCommands: SlashCommand[] = useMemo(() => [
     ...baseCommands,
-    ...(commandsQ.data?.commands ?? []).map((c) => {
+    ...(commandsQ.data?.commands ?? []).filter((c) => !(c.source === 'skill' && c.name === 'onboard')).map((c) => {
       const displayName = c.name.replace('/', ':')
-      // The backend lists skills as commands too (`source: 'skill'`).
-      const isSkill = c.source === 'skill'
       return {
         id: c.name,
         label: displayName,
         displayName,
         insertText: displayName,
-        description: c.description || `Custom command (${c.source})`,
+        description: c.description,
         ...(c.argument_hint ? { argumentHint: c.argument_hint } : {}),
         ...(c.actions?.length ? { actions: c.actions } : {}),
-        category: isSkill ? 'skill' : 'command',
-        keepInputOpen: true,
+        category: 'skill',
+        // A skill with a form opens it on pick (``handleSlashCommand``).
+        keepInputOpen: !c.form,
       }
     }),
   ], [baseCommands, commandsQ.data?.commands])
@@ -140,12 +151,34 @@ export function useSlashCommands({
     }
   }, [agentWorkspace, pushToast])
 
+  const formSkills = useMemo(() => (commandsQ.data?.commands ?? []).filter((c) => c.form), [commandsQ.data?.commands])
+
+  /** Opens skill ``name``'s form from the box; Cancel puts ``/name`` back (the dialog hands focus back to the box). */
+  const openForm = useCallback((name: string): boolean => {
+    const skill = formSkills.find((c) => c.name === name)
+    if (!skill?.form) return false
+    useSkillFormStore.getState().show({
+      name: skill.name,
+      description: skill.description,
+      form: skill.form,
+      onCancel: () => inputRef.current?.setValue(`/${skill.name.replace('/', ':')}`),
+    })
+    return true
+  }, [formSkills, inputRef])
+
+  /** A bare ``/name`` sent opens that skill's form; ``/name text`` sends as typed (``false``). */
+  const openFormFor = useCallback((content: string): boolean => {
+    const typed = content.trim()
+    return /^\/\S+$/.test(typed) && openForm(typed.slice(1).replace(':', '/'))
+  }, [openForm])
+
   const handleSlashCommand = useCallback((id: string) => {
     // A new-session draft has no session yet: say so instead of failing.
     if (SESSION_COMMANDS.has(id) && !useAgentStore.getState().sessionId) {
       pushToast({ tone: 'info', title: 'Start a conversation first', description: `/${id} works on a session, and this one starts with your first message.` })
       return
     }
+    if (openForm(id)) return
     switch (id) {
       case 'stop':
         void stopTurn(inputRef.current)
@@ -164,6 +197,9 @@ export function useSlashCommands({
         break
       case 'think':
         useUIStore.getState().openRunPicker('thinking')
+        break
+      case 'account':
+        useUIStore.getState().openRunPicker('account')
         break
       case 'connectors':
         useUIStore.getState().openPlusMenu('mcp')
@@ -205,6 +241,9 @@ export function useSlashCommands({
       case 'new':
         handleNewSession()
         break
+      case 'onboard':
+        useOnboardStore.getState().show()
+        break
       case 'init':
         // Prompt body lives on the backend so it can be tweaked without a
         // web rebuild and stays the single source of truth.
@@ -220,10 +259,11 @@ export function useSlashCommands({
           )
         break
     }
-  }, [handleNewSession, inputRef, agentWorkspace, pushToast, onOpenSideQuestions])
+  }, [handleNewSession, inputRef, agentWorkspace, pushToast, onOpenSideQuestions, openForm])
 
-  /** If *content* starts with a known user-defined command, render server-side
-   *  and return the expanded body; otherwise return *content* unchanged. */
+  /** On a server without ``chat.command_files``: if *content* starts with a
+   *  command file's name, render it there and return the expanded body;
+   *  otherwise (and always on a current server) *content* unchanged. */
   const expandUserCommand = useCallback(
     async (content: string): Promise<string> => {
       if (!content.startsWith('/')) return content
@@ -261,6 +301,7 @@ export function useSlashCommands({
     snippetCommands,
     userCommandNames,
     handleSlashCommand,
+    openFormFor,
     handleSnippetCommand,
     expandUserCommand,
   }

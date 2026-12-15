@@ -26,7 +26,7 @@ private let service = "dev.openagentd.cloud"
 /// The App Group, shared with the Notification Service Extension. Its name
 /// works as a keychain access group for every target that has the group.
 private func appGroup() -> String? {
-    if let group = Bundle.main.infoDictionary?["OAWidgetAppGroup"] as? String,
+    if let group = Bundle.main.infoDictionary?["OAAppGroup"] as? String,
        !group.isEmpty, !group.contains("$(") {
         return group
     }

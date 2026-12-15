@@ -56,7 +56,7 @@ export interface ActionSheetItem {
 
 /** One 44px row: icon, label; the menu item's fill on press, never on hover. */
 export const ACTION_SHEET_ROW_CLASS =
-  'oa-menu-item flex min-h-(--phone-control) w-full cursor-pointer items-center gap-3 rounded-control px-3 text-left text-sm text-(--color-text) disabled:cursor-default disabled:opacity-50'
+  'oa-menu-item flex min-h-(--phone-control) w-full cursor-pointer items-center gap-3 rounded-control px-3 text-left text-sm disabled:cursor-default disabled:opacity-50'
 
 export interface ActionSheetProps {
   open: boolean
@@ -90,7 +90,8 @@ export function ActionSheet({ open, onClose, title, description, items, cancel =
         aria-checked={role ? Boolean(checked) : undefined}
         disabled={disabled}
         data-action-sheet-item={id}
-        className={cn(ACTION_SHEET_ROW_CLASS, danger && 'oa-menu-item-danger text-(--color-error)')}
+        // One text colour only: `cn` does not merge, and with both the stylesheet's order would pick.
+        className={cn(ACTION_SHEET_ROW_CLASS, danger ? 'oa-menu-item-danger text-(--color-error)' : 'text-(--color-text)')}
         onClick={() => {
           if (keepOpen) { run(); return }
           onClose()

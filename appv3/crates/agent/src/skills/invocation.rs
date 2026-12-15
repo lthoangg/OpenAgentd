@@ -43,6 +43,37 @@ pub async fn skill_invocation(message: &str, workspace: Option<&Path>) -> Option
     invoke_in(&skill_roots(workspace), &plugin_skills(), &name, &arguments, workspace).await
 }
 
+/// What `/name args` at the start of `message` runs: the user's command
+/// file of that name ([`super::commands`]), else a skill the user may run.
+/// Built-in commands are the caller's to rule out first.
+pub async fn slash_invocation(message: &str, workspace: Option<&Path>) -> Option<SkillInvocation> {
+    let (name, arguments) = parse_slash_invocation(message)?;
+    let (n, a, ws) = (name.clone(), arguments.clone(), workspace.map(Path::to_path_buf));
+    let command = tokio::task::spawn_blocking(move || super::commands::command_invocation(&n, &a, ws.as_deref())).await.ok().flatten();
+    if command.is_some() {
+        return command;
+    }
+    invoke_in(&skill_roots(workspace), &plugin_skills(), &name, &arguments, workspace).await
+}
+
+/// The text of skill `name` as an agent profile loads it at session start:
+/// the skill's directory and body, whoever may run it. `None` when no skill
+/// has that name.
+pub async fn profile_skill(name: &str, workspace: Option<&Path>) -> Option<(String, String)> {
+    profile_skill_in(&skill_roots(workspace), &plugin_skills(), name, workspace).await
+}
+
+async fn profile_skill_in(roots: &[PathBuf], plugins: &[Arc<PluginSkills>], name: &str, workspace: Option<&Path>) -> Option<(String, String)> {
+    for c in candidates(roots, plugins) {
+        match load_candidate_with_meta(&c, workspace, |n, s| n == name || s == name).await {
+            Ok(Some((_, found))) => return Some((found.name, found.text)),
+            Ok(None) => {}
+            Err(e) => tracing::warn!("profile_skill_skipped path={} error={}", c.path.display(), e),
+        }
+    }
+    None
+}
+
 pub(super) async fn invoke_in(roots: &[PathBuf], plugins: &[Arc<PluginSkills>], name: &str, arguments: &str, workspace: Option<&Path>) -> Option<SkillInvocation> {
     for c in candidates(roots, plugins) {
         // A broken SKILL.md elsewhere must not turn the message into an error.
@@ -228,6 +259,18 @@ mod tests {
         assert!(hit.text.starts_with("The user ran `/impeccable`"), "{}", hit.text);
         let info = discover_in(std::slice::from_ref(&root), &[], None);
         assert_eq!(info[0].argument_hint.as_deref(), Some("[command] [target]"));
+    }
+
+    /// A profile loads its skills for the model whoever may run them by hand.
+    #[tokio::test]
+    async fn a_profile_loads_a_skill_the_user_cannot_run() {
+        let d = tempfile::tempdir().unwrap();
+        let root = d.path().to_path_buf();
+        skill_dir(&root, "background", "user-invocable: false\n", "Only the model runs this.");
+        let (name, text) = profile_skill_in(std::slice::from_ref(&root), &[], "background", None).await.unwrap();
+        assert_eq!(name, "background");
+        assert!(text.contains("Skill directory:") && text.ends_with("Only the model runs this."), "{text}");
+        assert!(profile_skill_in(std::slice::from_ref(&root), &[], "missing", None).await.is_none());
     }
 
     #[tokio::test]

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useReducer, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { installDesktopAuth, primeStoredAccessKey } from '@/api/auth'
 import { onApiBaseUrlChange, setApiBaseUrl } from '@/api/base-url'
 import { getPlatform } from '@/hooks/use-platform'
@@ -8,22 +8,29 @@ import {
   switchToBundledAppBackend,
 } from '@/lib/app-backend'
 import { queryClient } from '@/lib/query-client'
-import { noteAppStarted, setAppStarter } from '@/lib/app-start'
+import { appStartHeld, noteAppStarted, setAppStarter } from '@/lib/app-start'
 import { clearProviderUsage } from '@/queries/providerUsageCache'
 import { preloadConnectedApp } from '@/lib/connected-app-preload'
 import { backendSwitchActive } from '@/stores/useBackendSwitchStore'
 import { useLspInstallStore } from '@/stores/useLspInstallStore'
 import {
   APP_BACKEND_PROBING,
-  appBackendStep,
+  type AppBackendEvent,
+  appBackendMachine,
   backendFailed,
   backendFailureMessage,
   isBackendUnavailable,
 } from './app-backend-state'
 
-const DESKTOP_BOOTSTRAP_POLL_MS = 300
-const DESKTOP_BOOTSTRAP_TIMEOUT_MS = 60_000
+let DESKTOP_BOOTSTRAP_POLL_MS = 300
+let DESKTOP_BOOTSTRAP_TIMEOUT_MS = 60_000
 const ACTIVE_BACKEND_URL_STORAGE = 'openagentd.activeBackendUrl'
+
+/** Shorter waits, so a test reaches the deadline. */
+export function setBootstrapTimingForTests(timing: { pollMs: number; timeoutMs: number } | null): void {
+  DESKTOP_BOOTSTRAP_POLL_MS = timing?.pollMs ?? 300
+  DESKTOP_BOOTSTRAP_TIMEOUT_MS = timing?.timeoutMs ?? 60_000
+}
 
 export interface AppBackendBootstrap {
   ready: boolean
@@ -84,13 +91,18 @@ async function listenWebviewBackendEvents(callbacks: {
 }
 
 export function useAppBackendBootstrap(): AppBackendBootstrap {
-  // Where start-up is (``app-backend-state``); the flags below are read from it.
-  const [appBackend, send] = useReducer(appBackendStep, APP_BACKEND_PROBING)
+  // Where start-up is (``app-backend-state``). A ref, so the poll and a
+  // switch read whether a start is already out; ``view`` mirrors it.
+  const appBackend = useRef(APP_BACKEND_PROBING)
+  const [view, setView] = useState(APP_BACKEND_PROBING)
+  const move = useCallback((event: AppBackendEvent) => {
+    appBackend.current = appBackendMachine.transition(appBackend.current, event)
+    setView(appBackend.current)
+  }, [])
   const [retryKey, setRetryKey] = useState(0)
-  const canRetry = appBackend.kind === 'unavailable'
   const retry = useCallback(() => {
-    if (!canRetry) return
-    send({ type: 'retry' })
+    if (!appBackendMachine.can(appBackend.current, { type: 'retry' })) return
+    move({ type: 'retry' })
     void getAppBackendStatus()
       .then(async (status) => {
         // On desktop, a failed initial spawn needs a real native retry —
@@ -102,15 +114,16 @@ export function useAppBackendBootstrap(): AppBackendBootstrap {
       })
       .catch(() => {})
       .finally(() => {
-        send({ type: 'retried' })
+        move({ type: 'retried' })
         setRetryKey((key) => key + 1)
       })
-  }, [canRetry])
+  }, [move])
 
   useEffect(() => {
     let cancelled = false
     let unlistenBackendEvents: (() => void) | undefined
     let pollTimer: ReturnType<typeof setTimeout> | undefined
+    let startTimer: ReturnType<typeof setTimeout> | undefined
     const isTauri = getPlatform().isTauri
     const deadline = Date.now() + DESKTOP_BOOTSTRAP_TIMEOUT_MS
     const rememberedBackendUrl = isTauri
@@ -129,15 +142,23 @@ export function useAppBackendBootstrap(): AppBackendBootstrap {
       // restarted or switched backend, whose cache was just cleared.
       preloadConnectedApp(queryClient)
       noteAppStarted()
-      send({ type: 'ready' })
+      move({ type: 'ready' })
     }
 
+    /** Whether a start may begin now: none is out, and the app is not up. */
+    const mayStart = () => !cancelled && appBackendMachine.can(appBackend.current, { type: 'start' })
+
     // One start from the shell's status: the poll's, or the one a switch
-    // asks for (below). Whichever comes first is the only one.
-    let starting = false
+    // asks for (below). Whichever comes first is the only one. The poll's
+    // deadline holds for it too, so a start that never finishes (a stored
+    // key read that hangs) reaches the recovery screen.
     const start = async (status: AppBackendStatus | null) => {
-      starting = true
+      move({ type: 'start' })
       if (pollTimer) clearTimeout(pollTimer)
+      const left = deadline - Date.now()
+      startTimer = setTimeout(() => {
+        if (!cancelled && appBackend.current.kind === 'starting') move({ type: 'timedOut' })
+      }, left > 0 ? left : DESKTOP_BOOTSTRAP_TIMEOUT_MS)
       try {
         if (status?.base_url) {
           if (status.external) {
@@ -147,9 +168,11 @@ export function useAppBackendBootstrap(): AppBackendBootstrap {
         }
       } catch (error) {
         // Not started after all: the poll (or the switch's reload) goes on.
-        starting = false
+        clearTimeout(startTimer)
+        if (!cancelled) move({ type: 'startFailed' })
         throw error
       }
+      clearTimeout(startTimer)
       finishReady()
     }
 
@@ -159,7 +182,7 @@ export function useAppBackendBootstrap(): AppBackendBootstrap {
         return
       }
       if (Date.now() >= deadline) {
-        send({ type: 'timedOut' })
+        move({ type: 'timedOut' })
         return
       }
       pollTimer = setTimeout(() => {
@@ -170,12 +193,16 @@ export function useAppBackendBootstrap(): AppBackendBootstrap {
     const bootstrap = async () => {
       try {
         const status = await getAppBackendStatus()
-        if (cancelled || starting) return
+        if (!mayStart()) return
         if (status?.backend_failed) {
-          send({ type: 'backendFailed' })
+          move({ type: 'backendFailed' })
           return
         }
         if (isBootstrapReady(status, isTauri)) {
+          // The launch check may move a phone to the computer last used;
+          // starting on the server it leaves would be a page load wasted.
+          await appStartHeld()
+          if (!mayStart()) return
           // A switch still under way ends in a reload onto its server (or is
           // called off, and the next poll starts the app). Starting on this
           // page meanwhile would mount the router only for the reload to
@@ -190,7 +217,7 @@ export function useAppBackendBootstrap(): AppBackendBootstrap {
         }
         schedulePoll()
       } catch {
-        if (cancelled || starting) return
+        if (!mayStart()) return
         if (!isTauri) {
           finishReady()
           return
@@ -203,9 +230,9 @@ export function useAppBackendBootstrap(): AppBackendBootstrap {
     // starting it (`landOnSwitchedBackend`); the poll holds while its screen
     // is up. False leaves the switch to reload, as it does on a running app.
     const startForSwitch = async () => {
-      if (cancelled || starting) return false
+      if (!mayStart()) return false
       const status = await getAppBackendStatus()
-      if (cancelled || starting || !status?.base_url || !isBootstrapReady(status, isTauri)) return false
+      if (!mayStart() || !status?.base_url || !isBootstrapReady(status, isTauri)) return false
       await start(status)
       return !cancelled
     }
@@ -223,7 +250,7 @@ export function useAppBackendBootstrap(): AppBackendBootstrap {
       onReady: (payload) => {
         if (cancelled || !payload.base_url) return
         void applyDesktopBackend(payload).then(finishReady).catch(() => {
-          if (!cancelled) send({ type: 'applyFailed' })
+          if (!cancelled) move({ type: 'applyFailed' })
         })
       },
       onError: (message) => {
@@ -232,7 +259,7 @@ export function useAppBackendBootstrap(): AppBackendBootstrap {
         // died and could not be restarted. The shell's detailed error
         // remains in its log; the recovery UI shows only generic copy and
         // hands the message to Copy details.
-        if (!cancelled) send({ type: 'shellError', message })
+        if (!cancelled) move({ type: 'shellError', message })
       },
     }).then((unlisten) => {
       if (cancelled) unlisten()
@@ -249,18 +276,19 @@ export function useAppBackendBootstrap(): AppBackendBootstrap {
     return () => {
       cancelled = true
       if (pollTimer) clearTimeout(pollTimer)
+      clearTimeout(startTimer)
       setAppStarter(null)
       unlistenBackendEvents?.()
       unsubscribe()
     }
-  }, [retryKey])
+  }, [retryKey, move])
 
   return {
-    ready: appBackend.kind === 'ready',
-    unavailable: isBackendUnavailable(appBackend),
-    failed: backendFailed(appBackend),
-    failureMessage: backendFailureMessage(appBackend),
-    retrying: appBackend.kind === 'retrying',
+    ready: view.kind === 'ready',
+    unavailable: isBackendUnavailable(view),
+    failed: backendFailed(view),
+    failureMessage: backendFailureMessage(view),
+    retrying: view.kind === 'retrying',
     retry,
   }
 }

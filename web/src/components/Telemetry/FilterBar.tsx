@@ -5,7 +5,8 @@
  * Options come from the summary's ``facets`` (the whole window, not the
  * current selection), so picking a workspace never hides the others. A
  * selection that is no longer in the window stays listed so the trigger can
- * still show it. Sessions are too many for a picker: one is chosen from the
+ * still show it. Worktrees and subfolders are listed one step in under
+ * their repository. Sessions are too many for a picker: one is chosen from the
  * Sessions card or the palette and shows here as a removable chip.
  *
  * A phone, or a bar narrower than `FOLD_BELOW` (Usage in a canvas beside the
@@ -26,7 +27,7 @@ import { Dropdown, DropdownItem } from '@/components/ui/menu/dropdown'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { TELEMETRY_RANGES, type TelemetryRange } from '@/stores/useTelemetryStore'
 import { cn } from '@/lib/utils'
-import { workspaceName } from './model'
+import { workspaceOptions } from './model'
 import { ModelName } from '@/components/ui/model-name'
 
 const ALL = '__all__'
@@ -67,7 +68,7 @@ export interface FilterBarProps {
    * line says to update it. ``undefined`` while the summary is still loading:
    * nothing is known about the server yet, so nothing is said about it.
    */
-  facets: { workspaces: string[]; models: string[] } | null | undefined
+  facets: { workspaces: string[]; models: string[]; repositories?: Record<string, string> } | null | undefined
   onClear: () => void
   fetching: boolean
   /** Recent turns show failed turns only. */
@@ -95,7 +96,7 @@ export function FilterBar({
   errorsOnly = false,
   onErrorsOnlyChange,
 }: FilterBarProps) {
-  const workspaces = facets ? withSelection(facets.workspaces, workspace) : []
+  const workspaces = facets ? workspaceOptions(withSelection(facets.workspaces, workspace), facets.repositories) : []
   const models = facets ? withSelection(facets.models, model) : []
   const filtered = workspace !== null || model !== null || session !== null || errorsOnly
   const activeCount = [workspace, model, session].filter((value) => value !== null).length + (errorsOnly ? 1 : 0)
@@ -128,9 +129,10 @@ export function FilterBar({
           className="h-7 max-w-60 shrink-0 text-xs pointer-coarse:min-h-9"
         >
           <DropdownItem value={ALL}>All workspaces</DropdownItem>
-          {workspaces.map((path) => (
-            <DropdownItem key={path} value={path} title={path}>
-              {workspaceName(path)}
+          {workspaces.map(({ path, label, depth }) => (
+            // A worktree or subfolder sits one step in under its repository.
+            <DropdownItem key={path} value={path} title={path} className={depth === 1 ? 'pl-6' : undefined}>
+              {label}
             </DropdownItem>
           ))}
         </Dropdown>

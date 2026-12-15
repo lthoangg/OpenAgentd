@@ -22,6 +22,12 @@ pub const TOKEN_VAR: &str = "CLOUDFLARE_API_TOKEN";
 pub const GATEWAY: &str = "default";
 const API_ROOT: &str = "https://api.cloudflare.com/client/v4/accounts";
 
+/// An account ID is 32 hexadecimal characters. It goes into the URL path, so
+/// anything else (a `/`, `?` or `#` from a pasted URL) would change the path.
+fn is_account_id(id: &str) -> bool {
+    id.len() == 32 && id.bytes().all(|b| b.is_ascii_hexdigit())
+}
+
 /// The settings one request needs.
 #[derive(Debug, Clone, PartialEq)]
 pub struct CfSettings {
@@ -40,7 +46,13 @@ impl CfSettings {
             .map(|(label, var, _)| format!("its {label} ({var})"))
             .collect();
         if !missing.is_empty() {
-            return Err(ProviderError::Unconfigured(format!("Cloudflare needs {}. Add it in Settings → Models, or export it.", missing.join(" and "))));
+            return Err(ProviderError::Unconfigured(format!("Cloudflare needs {}. Add it in Settings → Model providers, or export it.", missing.join(" and "))));
+        }
+        if !is_account_id(&account_id) {
+            // The value is not echoed: a token pasted into the wrong field must not reach a log.
+            return Err(ProviderError::Unconfigured(format!(
+                "The Account ID ({ACCOUNT_VAR}) is not valid: it is 32 letters and digits from 0-9 and a-f, as shown on the dashboard. Fix it in Settings → Model providers."
+            )));
         }
         Ok(Self { account_id, token })
     }
@@ -162,6 +174,8 @@ mod tests {
     use super::*;
     use serde_json::json;
 
+    const ACCOUNT: &str = "372e67954025e0ba6aaa6d586b9e0b59";
+
     fn creds(pairs: &[(&str, &str)]) -> CredentialStore {
         store_from(&pairs.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect())
     }
@@ -172,12 +186,12 @@ mod tests {
 
     #[test]
     fn workers_ai_and_gateway_models_share_one_url_and_header_set() {
-        let c = creds(&[(ACCOUNT_VAR, "abc123"), (TOKEN_VAR, "tok")]);
+        let c = creds(&[(ACCOUNT_VAR, ACCOUNT), (TOKEN_VAR, "tok")]);
         for model in ["@cf/deepseek-ai/deepseek-v4.1-flash-1017", "openai/gpt-4.1", "anthropic/claude-sonnet-4.6"] {
             let p = build_openai(model, Kwargs::new(), &c).unwrap();
             assert_eq!(p.model, model, "the model id is sent unchanged");
             assert!(!p.use_responses, "{model} uses chat completions");
-            assert_eq!(p.completions.base_url, "https://api.cloudflare.com/client/v4/accounts/abc123/ai/v1");
+            assert_eq!(p.completions.base_url, "https://api.cloudflare.com/client/v4/accounts/372e67954025e0ba6aaa6d586b9e0b59/ai/v1");
             let h = &p.completions.headers;
             assert_eq!(header(h, "Authorization"), Some("Bearer tok"));
             assert_eq!(header(h, "cf-aig-gateway-id"), Some("default"));
@@ -192,6 +206,25 @@ mod tests {
         assert!(e.to_string().contains("Account ID (CLOUDFLARE_ACCOUNT_ID)") && !e.to_string().contains(TOKEN_VAR), "{e}");
         let e = build("x", Kwargs::new(), &creds(&[])).err().unwrap().to_string();
         assert!(e.contains(ACCOUNT_VAR) && e.contains("API token (CLOUDFLARE_API_TOKEN)"), "{e}");
+    }
+
+    #[test]
+    fn a_malformed_account_id_fails_before_it_reaches_a_url() {
+        for bad in [
+            "abc123",
+            "372e67954025e0ba6aaa6d586b9e0b5/",
+            "372e67954025e0ba6aaa6d586b9e0b59/x",
+            "372e67954025e0ba6aaa6d586b9e0b5?",
+            "https://dash.cloudflare.com/372e67954025e0ba6aaa6d586b9e0b59",
+            "372e67954025e0ba6aaa6d586b9e0b5g",
+        ] {
+            let e = build("x", Kwargs::new(), &creds(&[(ACCOUNT_VAR, bad), (TOKEN_VAR, "tok")])).err().expect(bad);
+            assert!(matches!(e, ProviderError::Unconfigured(_)), "{bad}");
+            let text = e.to_string();
+            assert!(text.contains(ACCOUNT_VAR) && !text.contains(bad), "{bad}: {text}");
+        }
+        let upper = ACCOUNT.to_uppercase();
+        assert!(CfSettings::from_creds(&creds(&[(ACCOUNT_VAR, &format!(" {upper} ")), (TOKEN_VAR, "tok")])).is_ok(), "case and surrounding spaces are fine");
     }
 
     #[test]

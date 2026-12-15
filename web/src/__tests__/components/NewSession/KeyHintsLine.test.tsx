@@ -53,6 +53,16 @@ describe('KeyHintsLine', () => {
     expect(useDisplayPrefsStore.getState().keyHintViews).toBe(KEY_HINT_VIEWS)
   })
 
+  it('stops for good when the shortcuts sheet or palette opens while the line is not on screen', () => {
+    useUIStore.getState().toggleShortcutsHelp()
+    expect(useDisplayPrefsStore.getState().keyHintViews).toBe(KEY_HINT_VIEWS)
+    useUIStore.getState().closeShortcutsHelp()
+    useDisplayPrefsStore.setState({ keyHintViews: 0 })
+    useUIStore.getState().togglePalette()
+    expect(useDisplayPrefsStore.getState().keyHintViews).toBe(KEY_HINT_VIEWS)
+    useUIStore.getState().closePalette()
+  })
+
   it('shows nothing and counts nothing on a touch screen', () => {
     window.matchMedia = ((query: string) => ({ matches: !query.includes('fine'), media: query, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia
     const { container } = render(<KeyHintsLine />)

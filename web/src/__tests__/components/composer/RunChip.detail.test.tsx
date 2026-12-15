@@ -32,26 +32,30 @@ function renderChip(overrides: Partial<RunSettings> = {}) {
   return screen.getByRole('button', { name: /^Model / })
 }
 
+const part = (name: 'thinking' | 'account') => document.querySelector(`[data-run-chip-part="${name}"]`)
+
 describe('RunChip and the Detail setting', () => {
   it('in Full names the model, the thinking level and the account', () => {
     const chip = renderChip()
     expect(chip.textContent).toContain('gpt-6-luna')
-    expect(chip.textContent).toContain('Low · work')
+    expect(part('thinking')?.textContent).toBe('Low')
+    expect(part('account')?.textContent).toBe('work')
   })
 
   it('in Simple still names the model, the thinking level and the account', () => {
     useDisplayPrefsStore.setState({ transcriptStyle: 'reader' })
     const chip = renderChip()
     expect(chip.textContent).toContain('gpt-6-luna')
-    expect(chip.textContent).toContain('Low · work')
-    expect(chip.getAttribute('aria-label')).toContain('thinking Low, account work')
+    expect(part('thinking')?.getAttribute('aria-label')).toMatch(/^Thinking Low\. Change/)
+    expect(part('account')?.getAttribute('aria-label')).toBe('Account work. Change')
   })
 
-  it('reads "No model" on a new install, never the placeholder the agent file starts with', () => {
-    const chip = renderChip({ model: '__PROVIDER_MODEL__', agentModel: '__PROVIDER_MODEL__', thinkingLevel: null, inUseAccount: null })
+  it('reads "No model" on a new install, never an empty model', () => {
+    const chip = renderChip({ model: null, agentModel: null, thinkingLevel: null, inUseAccount: null })
 
     expect(chip.textContent).toBe('No model')
     expect(chip.getAttribute('aria-label')).toContain('Model not set')
-    expect(chip.getAttribute('aria-label')).not.toContain('PROVIDER_MODEL')
+    expect(part('thinking')).toBeNull()
+    expect(part('account')).toBeNull()
   })
 })

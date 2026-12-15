@@ -13,19 +13,16 @@ describe('sessionStatus', () => {
     expect(sessionStatus(session({ running: true, activity: 'idle' }), true)).toBe('unread')
   })
 
-  it('reads running, not unread, while a subagent still works after the lead turn ended', () => {
-    const lead = session({ running: false, subagents: [session({ id: 'c', running: true })] })
-    expect(sessionStatus(lead, true)).toBe('running')
+  it('reads running, not unread, while a delegate still works after the lead turn ended', () => {
+    expect(sessionStatus(session({ running: false, activity: 'waiting' }), true)).toBe('running')
   })
 
-  it('reads unread once every subagent is done', () => {
-    const lead = session({ running: false, subagents: [session({ id: 'c', running: false })] })
-    expect(sessionStatus(lead, true)).toBe('unread')
+  it('reads unread once its delegates are done', () => {
+    expect(sessionStatus(session({ running: false, activity: 'idle' }), true)).toBe('unread')
   })
 
   it('still puts a question to the user first', () => {
-    const lead = session({ running: true, needs_input: true, subagents: [session({ id: 'c', running: true })] })
-    expect(sessionStatus(lead, false)).toBe('needs_input')
+    expect(sessionStatus(session({ running: true, needs_input: true, activity: 'needs_input' }), false)).toBe('needs_input')
   })
 
   it('reads failed only for an unread session whose last turn failed', () => {

@@ -1,6 +1,7 @@
 /**
- * On a phone View options is a sheet: Group by as a segmented control and no
- * Show details switch, since a phone always shows them (mockup J8).
+ * On a phone View options is an action sheet with no Group by (the
+ * Workspace / Status switch is on the header) and no Show details switch,
+ * since a phone always shows them.
  */
 import '@testing-library/jest-dom'
 import { afterEach, describe, expect, it, mock } from 'bun:test'
@@ -17,12 +18,10 @@ afterEach(() => {
 })
 
 describe('SidebarViewMenu on a phone', () => {
-  it('groups with a segmented control and has no Show details switch', () => {
+  it('has no Group by and no Show details switch', () => {
     render(<SidebarViewMenu at={{ x: 0, y: 0 }} onDismiss={() => {}} />)
     const sheet = document.querySelector<HTMLElement>('[data-action-sheet]')!
-    const group = within(sheet).getByRole('radiogroup', { name: 'Group by' })
-    fireEvent.click(within(group).getByRole('radio', { name: 'Date' }))
-    expect(useSidebarViewStore.getState().groupBy).toBe('date')
+    expect(within(sheet).queryByRole('radiogroup')).toBeNull()
 
     expect(within(sheet).queryByRole('switch', { name: 'Show details' })).toBeNull()
   })

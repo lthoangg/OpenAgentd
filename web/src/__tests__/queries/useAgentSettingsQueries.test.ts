@@ -1,6 +1,6 @@
 import { describe, expect, it, mock } from 'bun:test'
-import { act, renderHook } from '@testing-library/react'
-import { queryKeys, useRegistryQuery, useUpdateAgentSettingsMutation } from '@/queries'
+import { renderHook } from '@testing-library/react'
+import { queryKeys, useRegistryQuery } from '@/queries'
 import type { ProvidersListBody } from '@/api/client'
 import { jsonResponse, noRetryClient, pendingFetch, queryWrapper } from '@/__tests__/helpers/rest/query'
 import { restoreFetchAfterEach } from '@/__tests__/helpers/rest/fetch'
@@ -26,7 +26,6 @@ function provider(over: Partial<Provider>): Provider {
     cached_models: ['gpt-5'],
     visible_models: [],
     is_disconnected: false,
-    supports_fast_mode: false,
     public_access: false,
     ...over,
   }
@@ -44,25 +43,6 @@ function placeholderRegistry(providers: Provider[], hasAnyConfigured = true) {
 }
 
 restoreFetchAfterEach()
-
-describe('useUpdateAgentSettingsMutation', () => {
-  it('shows the saved model at once instead of waiting for the refetch', async () => {
-    const saved = { model: 'openai:gpt-5', thinking_level: 'high' }
-    globalThis.fetch = mock(async (_input: unknown, init: unknown) =>
-      (init as RequestInit | undefined)?.method === 'PUT'
-        ? jsonResponse(saved)
-        // Refetches never answer, so only the save response can update the cache.
-        : new Promise<Response>(() => {}),
-    ) as typeof fetch
-    const queryClient = noRetryClient({ defaultOptions: { mutations: { retry: false } } })
-    queryClient.setQueryData(queryKeys.agentSettings(), { model: 'openai:gpt-4.1', thinking_level: null })
-
-    const { result } = renderHook(() => useUpdateAgentSettingsMutation(), { wrapper: queryWrapper(queryClient) })
-    await act(async () => { await result.current.mutateAsync({ model: 'openai:gpt-5', thinking_level: 'high' }) })
-
-    expect(queryClient.getQueryData(queryKeys.agentSettings())).toEqual(saved)
-  })
-})
 
 describe('useRegistryQuery', () => {
   it('keeps the agent registry as app-lifetime metadata', () => {
@@ -100,22 +80,6 @@ describe('useRegistryQuery', () => {
     expect(result.current.data?.models.map((model) => model.id)).toEqual([
       'claude:claude-sonnet-4-6',
     ])
-  })
-
-  it('placeholder model inherits fast_mode=true from a provider that supports it', async () => {
-    const result = placeholderRegistry([provider({ supports_fast_mode: true })])
-
-    const model = result.current.data?.models.find((m) => m.id === 'openai:gpt-5')
-    expect(model?.fast_mode).toBe(true)
-  })
-
-  it('placeholder model inherits fast_mode=false from a provider that does not support it', async () => {
-    const result = placeholderRegistry([
-      provider({ id: 'local', label: 'Local', description: 'OpenAI-compatible local server', kind: 'local', env_var: '', cached_models: ['llama3'] }),
-    ])
-
-    const model = result.current.data?.models.find((m) => m.id === 'local:llama3')
-    expect(model?.fast_mode).toBe(false)
   })
 
   it('placeholder registry drops stale visible models no longer in the cached list', async () => {

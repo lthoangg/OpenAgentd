@@ -20,7 +20,7 @@ const WORKSPACE = '/repo'
 
 function model(id: string): ModelCatalogEntry {
   const [provider, name] = id.split(':')
-  return { id, provider, model: name, vision: false, output_image: false, output_video: false, thinking_levels: ['low', 'high'], summary_trigger_tokens: 0, fast_mode: false }
+  return { id, provider, model: name, vision: false, output_image: false, output_video: false, thinking_levels: ['low', 'high'], summary_trigger_tokens: 0 }
 }
 
 function provider(id: string, label: string): ProviderInfo {
@@ -29,7 +29,7 @@ function provider(id: string, label: string): ProviderInfo {
 
 function Harness() {
   const settings = useRunSettings(WORKSPACE)
-  return <RunPicker settings={settings} focus="model" onDone={() => {}} />
+  return <RunPicker settings={settings} onDone={() => {}} onStep={() => {}} />
 }
 
 function mountPicker({ withProviders = true } = {}) {
@@ -87,7 +87,7 @@ describe('RunPicker — provider names', () => {
     const codex = screen.getByRole('group', { name: 'Codex' })
     expect(within(codex).getAllByRole('option').map((option) => option.textContent)).toEqual(['gpt-5'])
     fireEvent.click(within(codex).getByRole('option', { name: 'gpt-5' }))
-    expect(screen.getByRole('radiogroup', { name: 'Thinking for codex:gpt-5' })).toBeTruthy()
+    expect(useAgentStore.getState().sessionModel).toBe('codex:gpt-5')
   })
 
   it('still matches a typed "provider:" to that provider\'s models, ranked, each naming its provider', () => {

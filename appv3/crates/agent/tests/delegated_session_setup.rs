@@ -3,7 +3,7 @@
 
 use crate::common;
 
-use appv3_agent::delegation::engine::{self, Job};
+use appv3_agent::delegation::engine;
 
 #[tokio::test]
 async fn a_delegated_session_that_cannot_be_linked_is_not_left_behind() {
@@ -19,7 +19,7 @@ async fn a_delegated_session_that_cannot_be_linked_is_not_left_behind() {
 
     // The last step is the link; without its table it fails after the row exists.
     sqlx::query("DROP TABLE delegations").execute(&pool).await.unwrap();
-    assert!(engine::create_session(&pool, &lead, &workspace, false, false, Job::Full).await.is_err());
+    assert!(engine::create_session(&pool, &lead, &workspace, false, false, None).await.is_err());
 
     let tree = appv3_db::session_descendants(&pool, &lead).await.unwrap();
     assert_eq!(tree.len(), 1, "a session was left behind: {tree:?}");

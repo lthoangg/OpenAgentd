@@ -12,20 +12,22 @@ mock.module('@/hooks/use-platform', () => ({ ...realPlatform, getPlatform: () =>
 mock.module('@/lib/connected-app-preload', () => ({ preloadConnectedApp: () => undefined }))
 
 const BRIDGE = 'http://127.0.0.1:5998'
+let bridge = BRIDGE
 let backendUp = false
 let restartGate: Promise<void> | null = null
+let keyGate: Promise<null> | null = null
 const commands: string[] = []
 mock.module('@tauri-apps/api/core', () => ({
   invoke: async (command: string) => {
     commands.push(command)
     if (command === 'app_backend_status') {
-      return { base_url: BRIDGE, external: false, sidecar_running: backendUp, backend_starting: false, supports_bundled: true, servers: [] }
+      return { base_url: bridge, external: false, sidecar_running: backendUp, backend_starting: false, supports_bundled: true, servers: [] }
     }
     if (command === 'app_use_bundled_backend') {
       await restartGate
       return null
     }
-    if (command === 'secure_get_access_key') return null
+    if (command === 'secure_get_access_key') return keyGate ?? null
     return null
   },
 }))
@@ -41,12 +43,14 @@ mock.module('@tauri-apps/api/webviewWindow', () => ({
 }))
 
 const { setApiBaseUrl } = await import('@/api/base-url')
-const { useAppBackendBootstrap } = await import('@/hooks/use-app-backend-bootstrap')
+const { useAppBackendBootstrap, setBootstrapTimingForTests } = await import('@/hooks/use-app-backend-bootstrap')
 const { resetAppStart } = await import('@/lib/app-start')
 
 beforeEach(() => {
   backendUp = false
   restartGate = null
+  keyGate = null
+  bridge = BRIDGE
   commands.length = 0
   handlers.clear()
   resetAppStart()
@@ -55,6 +59,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  setBootstrapTimingForTests(null)
   setApiBaseUrl('/api')
 })
 
@@ -83,5 +88,17 @@ describe('the app backend bootstrap', () => {
     await waitFor(() => expect(handlers.has('backend-error')).toBe(true))
     act(() => handlers.get('backend-error')!({ payload: { message: 'died' } }))
     expect(result.current).toMatchObject({ ready: false, unavailable: true, failed: true, failureMessage: 'died' })
+  })
+
+  it('a start that never finishes reaches the recovery screen at the deadline', async () => {
+    setBootstrapTimingForTests({ pollMs: 10, timeoutMs: 150 })
+    backendUp = true
+    // A server whose key was never read here (keys read once are kept per address).
+    bridge = 'http://127.0.0.1:5997'
+    // Reading the stored key hangs, so applying the server never finishes.
+    keyGate = new Promise<null>(() => {})
+    const { result } = renderHook(() => useAppBackendBootstrap())
+    await waitFor(() => expect(result.current.unavailable).toBe(true), { timeout: 2000 })
+    expect(result.current).toMatchObject({ ready: false, failed: false })
   })
 })

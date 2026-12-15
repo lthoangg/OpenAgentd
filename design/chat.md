@@ -124,19 +124,20 @@ phone keeps the system's indicator. Under the text sits the run deck, which
 says how the next message runs:
 
 ```
-[+•]                  (ring 42%) [model · Level · Account ▾] [Send]
+[+•] [model · Level · Account ▾] (ring)                  [Send]
 ```
 
 Every control in the deck is one height, the same steps as Send: 28px on
-desktop, 32px in a narrow mouse window, 36px on touch. A phone keeps the
+desktop, 32px in a narrow mouse window, 36px on touch. The run chip and the
+ring sit by the "+" at every width, away from Send. A phone keeps the
 composer compact: its controls stay 36px (the deck's "+" skips the phone's
 Button floor), Send is a 32px circle, and `touch-hit` grows their touch
-area to 44px; on a phone the ring and the run chip sit by the "+", away
-from Send; the message
+area to 44px; the message
 is 15px and the deck's labels 13px, the phone scale's Default steps. All
 are rounded `rounded-control` (10px) but Send, a full
-circle. The context ring keeps its percentage on a phone too: a near-empty
-ring alone reads as an unticked radio button. With a mouse, the
+circle. The context ring has a full visible track and its percentage
+beside it, on a phone and on desktop; its popover has the numbers, where it
+summarizes, and "Summarize now". With a mouse, the
 stacked chip (below) is 36px: its two lines need it.
 
 - **"+"** opens the add menu: Attach, Mention a file, Snippet, Commands and skills, Side question
@@ -145,43 +146,61 @@ stacked chip (below) is 36px: its two lines need it.
   button: while one needs the user, "+" carries a 6px dot in the orange
   text tone (its description names the connector) and opens at that
   section.
+- **A long paste** (40 or more lines, or 4,000 characters) becomes a
+  "Pasted text · N lines" chip above the box, beside the files, showing
+  its first line in mono, instead of filling the box. ⌘Z right after
+  puts it in the box as text, and so does a paste inside an open code
+  block. The chip opens a peek to read or edit it, with "Put in the box"
+  (a popover on desktop, a bottom sheet on a phone). On send it follows
+  the typed text as a `<pasted-text>` block (`lib/composer/pasted-text`), and the
+  sent prompt shows it as a card under the bubble: closed to its size and
+  first line, opened in place to a scrolling block with Copy.
+- **New lines follow the text.** ⇧↵ (a phone's Return, which never sends)
+  on a `- `, `* `, `1. ` or `- [ ] ` line starts the next item; on an empty
+  item the marker goes and the list ends. Enter means the same everywhere,
+  code blocks included: ↵ sends, ⇧↵ adds a line, and during a turn ⌘↵ /
+  Ctrl+↵ stops it and sends (⌥↵ queues).
 - **The run chip** names the model in sans (`claude-sonnet-4-6`), a label
   rather than an ID to copy, then the thinking level and a pinned account in
   words. The `provider:model` ID is in mono in its tooltip
-  (`anthropic:claude-sonnet-4-6 · Change (⌘.)`, hidden while the picker is
-  open), in its accessible name with the shortcut, and in the picker. A long
+  (`anthropic:claude-sonnet-4-6 · Change (⌘.)`, hidden while a menu is
+  open), in its accessible name with the shortcut, and in the model menu. A long
   model name gives up its start (`…sonnet-4-6`), since models differ at the
   end, everywhere a model is named; a phone shows that end alone. Under 520px
-  of composer width (container query) the chip stacks into two lines.
-- **The run picker** (⌘., `/model`, `/think`, the palette's "Model and
-  Thinking…") is one pane for all three: the model search and list, then a
-  band under a hairline titled "For <model>": the checked model, or the row
-  the keys move to (never the pointer's, which crosses the list on its way
-  down). A level picked for another model picks it first. Its **Thinking**
-  is a full-width segmented control on its own line, every level by its
-  whole name (Default first while the model decides, the agent's level named
-  its default); its **Account** row names the account in use with its quota
-  and opens the provider's accounts as a menu beside the picker, so the
-  picker never changes height (open from the start while one is signed out;
-  a pick or Escape closes only the menu). A click on a model picks it and keeps
-  the picker open while it has levels or accounts; a model with neither is
-  picked and closes. Keyboard only: ↑/↓ and Enter pick a model and close;
-  ⌥←/⌥→ (Alt elsewhere) step the highlighted model's level from the search,
-  picking it first; Tab reaches Thinking (←/→, Home/End, 0–9 by position,
-  Enter closes) and then Account. On desktop the search names ↑↓ ↵ and the
-  foot the band's keys (⌥←→ thinking, ⇥ account when it has one, Esc close).
-  `/think` opens with the keys on the checked level. A level saves 300 ms
-  after the last arrow, one save for several presses, and closing sends one
-  still waiting. No Reset or Make default: the agent's own model and level
-  save no override. A popover on desktop and tablet (30rem). On phones a
-  bottom sheet titled "Model": the accounts are a group under the models,
-  Thinking ("Thinking for <model>") is pinned under the list at the phone's
-  control height, and Mode sits under it. Every pick saves on the session; a
-  refused save puts the previous choice back and says so. The search is borderless over a hairline
-  like the other pickers, matches with fuzzysort and ranks in one list; the
-  list keeps its height while a search narrows it, so the field never moves
-  under the typing. A popover placed above its trigger is held by its bottom
-  edge (`ui/popover`), so a change of height never leaves it hanging.
+  of composer width (container query) the chip stacks into two lines. On
+  desktop and tablet each part (model, level, account) is its own target.
+- **The run menus.** On desktop and tablet each part of the chip opens its
+  own menu right above it, kept inside the window: the model (⌘.,
+  `/model`), the thinking level (⌘⇧., `/think`) and the account
+  (`/account`). The level menu shows only when the model has levels and the
+  account menu only when the provider has accounts to choose from. The
+  **model menu** is a search over the models grouped under their provider;
+  the **thinking menu** lists the levels by their whole name (Auto first
+  while the agent sets none, the agent's level marked default), a digit
+  picking the row at that position (`⌘⇧. 3` sets High); the **account menu**
+  lists the accounts with their quota and offers Reconnect for a signed-out
+  one. ↑/↓ and Enter or a click pick and close; ←/→ and Tab move to the
+  neighbouring menu as in a menu bar (from the search, Tab or → at the end
+  of the text picks the highlighted model first), so `⌘. opus → 5` sets a
+  model and its level. No Reset or Make default: the agent's own model and
+  level save no override. Every pick saves on the session; a refused save
+  puts the previous choice back and says so. The search is borderless over a
+  hairline like the other pickers, matches with fuzzysort and ranks in one
+  list; the list keeps its height while a search narrows it, so the field
+  never moves under the typing. A popover placed above its trigger is held by
+  its bottom edge (`ui/popover`), so a change of height never leaves it
+  hanging.
+- **The run sheet** (phones) holds the same three menus as tabs, one list at
+  a time at touch size, in one sheet "Model and thinking" that keeps its
+  height on every tab. The tab bar sits at the foot of the sheet, in the
+  thumb's reach (`ui/expanding-tabs`): the chosen tab is wider and reads its
+  name over its value ("Thinking / High"); the others show their icon and
+  value. With only the model there is no bar. The chip opens on Model,
+  `/think` on Thinking and `/account` on Account. A tap on a row picks it and
+  closes the sheet. A sideways swipe on the list changes tab: the list
+  follows the finger with its neighbour beside it, and the tab changes past
+  30% of the width or on a flick (design/motion.md → Expanding tabs). While
+  the model search has the keyboard up, the bar steps aside.
 - **The context ring** opens the numbers and "Summarize now".
 - **Send** is a keycap fill until there is something to send, then Bark. It is
   36px on a touch tablet like the controls beside it (32px on a phone), so
@@ -189,9 +208,12 @@ stacked chip (below) is 36px: its two lines need it.
   While a run goes it is the ■ Stop; a first Escape shows "esc again to
   stop" beside it, and a second one stops.
 - **The tray** above the text holds what waits on the composer: the side
-  question, the Undo notice and the "↓ N new" chip. Queued messages (each
-  with Remove) wait at the bottom of the transcript, under the running turn,
-  faded. The transcript never shows the tray's items a second time.
+  question, the Undo notice and the "↓ N new" chip. Queued messages wait at
+  the bottom of the transcript, under the running turn, faded, with Edit
+  (back into the box, after what is typed) and Remove; on a phone a tap
+  edits. One held until the turn ends also offers "Send now" after its
+  label, which steers it into the running turn. The transcript never shows
+  the tray's items a second time.
 
 ## Bottom sheets
 
@@ -204,7 +226,7 @@ under the finger is scrolled down; until then the pull scrolls back up.
 
 **New-session hero** (the draft screen): the workspace's name at the Title
 step (`text-sm` semibold), a button that opens a filterable listbox of
-workspaces (the only `shadow-depth` here), and "on" the computer in muted
+workspaces (the only `shadow-depth` here), "on" the computer in muted
 text; then, on desktop, the full composer inline in a column up to 768px,
 sitting a little above the optical middle. A folder list that fails to load
 says so with Retry, and the picker still opens. Phones keep the composer docked at the bottom and never

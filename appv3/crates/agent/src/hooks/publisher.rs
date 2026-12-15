@@ -99,6 +99,14 @@ impl StreamPublisherHook {
         store().push_event(&self.session_id, &e, false);
     }
 
+    /// A tool call started or ended: tell clients what the session does now
+    /// (the dashboard's second line). Only while its turn runs.
+    fn publish_now(&self) {
+        if store().is_running(&self.session_id) {
+            crate::broadcaster::publish("session_activity", json!({"session_id": self.session_id, "now": crate::session_now::working(&self.session_id)}));
+        }
+    }
+
     fn publish_usage(&self, usage: &Value, state: &AgentState) {
         let int = |k: &str| usage.get(k).and_then(|v| v.as_i64().or_else(|| v.as_f64().map(|f| f as i64)));
         let prompt = int("input").unwrap_or(0);
@@ -235,6 +243,7 @@ impl Hook for StreamPublisherHook {
         scope.started = Instant::now();
         let streamed = stream_arguments(&name, &tc.function.arguments);
         self.push(events::tool_start(&self.agent, Some(&ui_id), &name, Some(&streamed)));
+        self.publish_now();
         let seq = Arc::new(AtomicI64::new(0));
         let sid = self.session_id.clone();
         let agent = self.agent.clone();
@@ -263,6 +272,7 @@ impl Hook for StreamPublisherHook {
         let end_id = self.resolver.lock().unwrap().resolve_end(&tc.id);
         let r = if result.is_empty() { None } else { Some(result.as_str()) };
         self.push(events::tool_end(&self.agent, Some(&end_id), &tc.function.name, r, Some(metadata)));
+        self.publish_now();
     }
 
     async fn on_tool_cancelled(&self, _ctx: &RunContext, tc: &ToolCall, result: &str, duration_ms: Option<f64>) {

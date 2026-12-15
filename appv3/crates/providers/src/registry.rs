@@ -603,6 +603,28 @@ pub fn get_model_thinking_levels(model_id: Option<&str>) -> Vec<String> {
         .unwrap_or_default()
 }
 
+/// Thinking levels from least to most, for fitting a saved level to a model.
+const THINKING_LADDER: [&str; 7] = ["none", "minimal", "low", "medium", "high", "xhigh", "max"];
+
+/// The level a request sends for `level` on a model with these `levels`
+/// (the registry's list). A level the model lists is sent as is. Off
+/// (`none`/`off`) on a model that cannot turn thinking off becomes its
+/// lowest level; any other unlisted level becomes the nearest listed one at
+/// or above it, else the highest. A model with no listed levels gets `level`
+/// unchanged, so the provider's own default rule decides.
+pub fn fit_thinking_level(levels: &[String], level: &str) -> String {
+    let level = if level == "off" { "none" } else { level };
+    let listed: Vec<&str> = levels.iter().map(String::as_str).filter(|l| *l != "__none__").collect();
+    if listed.is_empty() || listed.contains(&level) {
+        return level.to_string();
+    }
+    let rank = |l: &str| THINKING_LADDER.iter().position(|x| *x == l);
+    let Some(wanted) = rank(level) else { return level.to_string() };
+    let mut ranked: Vec<(usize, &str)> = listed.iter().filter_map(|l| rank(l).map(|r| (r, *l))).collect();
+    ranked.sort();
+    ranked.iter().find(|(r, _)| *r >= wanted).or(ranked.last()).map(|(_, l)| l.to_string()).unwrap_or_else(|| level.to_string())
+}
+
 /// Returns `api_family` when the catalog defines a transport.
 pub fn get_model_transport(model_id: Option<&str>) -> Option<String> {
     get_model_entry(model_id)?.get("transport")?.get("api_family")?.as_str().map(String::from)
@@ -635,6 +657,20 @@ pub fn capabilities_dict(model_id: Option<&str>) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_saved_level_fits_the_levels_the_model_lists() {
+        let l = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let gpt6 = l(&["low", "medium", "high", "xhigh"]);
+        assert_eq!(fit_thinking_level(&gpt6, "none"), "low", "a model that cannot turn thinking off runs at its lowest level");
+        assert_eq!(fit_thinking_level(&gpt6, "off"), "low");
+        assert_eq!(fit_thinking_level(&gpt6, "minimal"), "low");
+        assert_eq!(fit_thinking_level(&gpt6, "high"), "high");
+        assert_eq!(fit_thinking_level(&l(&["low", "medium", "high"]), "max"), "high", "above the top level: the top level");
+        assert_eq!(fit_thinking_level(&l(&["none", "low", "high"]), "off"), "none");
+        assert_eq!(fit_thinking_level(&[], "none"), "none", "an unlisted model keeps the level for the provider's own rule");
+        assert_eq!(fit_thinking_level(&gpt6, "turbo"), "turbo", "an unknown word passes through");
+    }
 
     #[test]
     fn normalizes_models_dev_with_aliases() {

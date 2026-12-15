@@ -26,6 +26,8 @@ pub struct Chunk {
     pub scope_anchor: Option<String>,
     pub scope_is_literal: bool,
     pub context_pairs: Vec<(usize, usize)>,
+    /// Lines that came with no `@@` line above them.
+    pub headerless: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -40,6 +42,8 @@ pub struct FilePatch {
 fn verr(s: impl Into<String>) -> ToolError {
     ToolError::Execution(s.into())
 }
+
+const FILE_OPS: [(&str, Kind); 3] = [("*** Add File: ", Kind::Add), ("*** Update File: ", Kind::Update), ("*** Delete File: ", Kind::Delete)];
 
 pub fn clean_patch_text(t: &str) -> String {
     let mut text = t.trim().to_string();
@@ -56,11 +60,12 @@ pub fn clean_patch_text(t: &str) -> String {
     // The closing marker starts its line. Text that only mentions it inside
     // a line is content, and must not cut the patch short there.
     let starts_line = |at: usize| text[..at].rsplit('\n').next().is_some_and(|before| before.trim().is_empty());
-    let (b, e) = (text.find("*** Begin Patch"), text.rmatch_indices("*** End Patch").map(|(at, _)| at).find(|at| starts_line(*at)));
-    if let (Some(b), Some(e)) = (b, e) {
-        if e >= b {
-            text = text[b..e + "*** End Patch".len()].to_string();
-        }
+    // Without an opening marker, text before the patch is not dropped (the
+    // parser names it), but text after the closing line still is.
+    let b = text.find("*** Begin Patch");
+    let e = text.rmatch_indices("*** End Patch").map(|(at, _)| at).find(|at| starts_line(*at));
+    if let Some(e) = e.filter(|e| b.is_none_or(|b| b <= *e)) {
+        text = text[b.unwrap_or(0)..e + "*** End Patch".len()].to_string();
     }
     text
 }
@@ -78,16 +83,23 @@ pub fn parse_patch(patch_text: &str) -> Result<Vec<FilePatch>, ToolError> {
     // Name the missing marker and quote where the text starts, so a model
     // that dropped it resends the whole patch rather than guessing.
     let quote = |l: &str| l.trim().chars().take(80).collect::<String>();
-    if lines[0].trim() != "*** Begin Patch" {
+    let is_file_op = |l: &str| FILE_OPS.iter().any(|(p, _)| l.starts_with(p));
+    // A patch that opens directly with a file operation line only lacks its
+    // opening marker; any other first line is not a patch at all.
+    let first = if lines[0].trim() == "*** Begin Patch" {
+        1
+    } else if is_file_op(lines[0]) {
+        0
+    } else {
         return Err(verr(format!(
             "patch_text does not start with '*** Begin Patch'; it starts with: `{}`. Resend the whole patch with '*** Begin Patch' as its first line.",
             quote(lines[0])
         )));
-    }
+    };
     // The closing line is optional: models sometimes leave it out of a
     // complete patch, and text cut off mid-reply never gets here (a tool
     // call whose arguments are not whole JSON is dropped before it runs).
-    let end = if lines.len() > 1 && lines[lines.len() - 1].trim() == "*** End Patch" { lines.len() - 1 } else { lines.len() };
+    let end = if lines.len() > first && lines[lines.len() - 1].trim() == "*** End Patch" { lines.len() - 1 } else { lines.len() };
     // The marker written as a hunk line would become a line of the file.
     let last = lines[lines.len() - 1];
     if end == lines.len() && last.strip_prefix(['+', '-']).is_some_and(|rest| rest.trim() == "*** End Patch") {
@@ -107,11 +119,9 @@ pub fn parse_patch(patch_text: &str) -> Result<Vec<FilePatch>, ToolError> {
             }
         };
     }
-    for line in &lines[1..end] {
+    for line in &lines[first..end] {
         let line = *line;
-        let header = [("*** Add File: ", Kind::Add), ("*** Update File: ", Kind::Update), ("*** Delete File: ", Kind::Delete)]
-            .iter()
-            .find_map(|(p, k)| line.strip_prefix(p).map(|rest| (*k, rest.trim().to_string())));
+        let header = FILE_OPS.iter().find_map(|(p, k)| line.strip_prefix(p).map(|rest| (*k, rest.trim().to_string())));
         if let Some((kind, path)) = header {
             finish!();
             patches.push(FilePatch { kind, path, move_to: None, contents: vec![], chunks: vec![] });
@@ -160,9 +170,8 @@ pub fn parse_patch(patch_text: &str) -> Result<Vec<FilePatch>, ToolError> {
             Kind::Delete => return Err(verr("Delete file operations must not include content.")),
             Kind::Update => {}
         }
-        let Some(c) = chunk.as_mut() else {
-            return Err(verr("Update operations must include an '@@' hunk before changes."));
-        };
+        // Hunk lines with no `@@` above them are one hunk with an empty header.
+        let c = chunk.get_or_insert_with(|| Chunk { headerless: true, ..Default::default() });
         if let Some(r) = line.strip_prefix('+') {
             c.new.push(r.into());
             c.raw_new.push(r.into());
@@ -183,6 +192,14 @@ pub fn parse_patch(patch_text: &str) -> Result<Vec<FilePatch>, ToolError> {
         return Err(verr("Patch contains no file operations."));
     }
     for p in &patches {
+        // Nothing locates a headerless hunk that only adds lines, and an
+        // empty `old` inserts at the top of the file.
+        if p.kind == Kind::Update && p.chunks.iter().any(|c| c.headerless && c.old.is_empty()) {
+            return Err(verr(format!(
+                "Update section for {} has a hunk with no '@@' header and no context or '-' line, so there is nowhere to place its '+' lines. Add unchanged context lines beside them, or an '@@' header line above them.",
+                p.path
+            )));
+        }
         if p.kind == Kind::Update && p.move_to.is_none() && !p.chunks.iter().any(|c| c.old != c.new) {
             let detail = if p.chunks.is_empty() { "it has no '@@' hunk" } else { "no hunk line starts with '-' or '+', so every line reads as unchanged context" };
             return Err(verr(format!(
@@ -703,6 +720,9 @@ pub struct PatchTool;
 impl Tool for PatchTool {
     fn name(&self) -> &str {
         "patch"
+    }
+    fn effect(&self) -> crate::ToolEffect {
+        crate::ToolEffect::Edits
     }
     async fn run(&self, ctx: &ToolContext, args: Value) -> ToolResult {
         let mut a = Args::new("patch", &args);

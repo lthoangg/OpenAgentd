@@ -6,9 +6,6 @@
  */
 import type { ProviderInfo } from '@/api/client'
 
-/** The model new installs seed until a provider is connected. */
-export const UNCONFIGURED_MODEL = '__PROVIDER_MODEL__'
-
 export type ModelReadiness =
   /** Still loading: show nothing rather than flash a setup prompt. */
   | { status: 'unknown' }
@@ -18,17 +15,12 @@ export type ModelReadiness =
   /** A model is set, but its provider is not connected (or hidden). */
   | { status: 'needs-provider'; model: string; provider: ProviderInfo }
 
-export function isUnconfiguredModel(model: string | null | undefined): boolean {
-  const value = model?.trim() ?? ''
-  return value === '' || value.includes(UNCONFIGURED_MODEL)
-}
-
 export function modelReadiness(
   providers: readonly ProviderInfo[] | undefined,
   model: string | null | undefined,
 ): ModelReadiness {
   if (providers === undefined || model === undefined) return { status: 'unknown' }
-  if (model === null || isUnconfiguredModel(model)) return { status: 'needs-model' }
+  if (!model?.trim()) return { status: 'needs-model' }
   const providerId = model.split(':', 1)[0]
   const provider = providers.find((item) => item.id === providerId)
   // A provider the list does not know (e.g. a plugin that failed to load) is

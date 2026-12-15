@@ -1,6 +1,7 @@
 //! Router assembly.
 
 pub mod agent;
+pub mod agent_profiles;
 pub mod agents;
 pub mod desktop;
 pub mod events;
@@ -32,6 +33,7 @@ pub fn router() -> Router<AppState> {
         .nest("/api/events", events::router())
         .nest("/api/agent", agent::router())
         .nest("/api/agents", agents::router())
+        .nest("/api/agent-profiles", agent_profiles::router())
         .nest("/api/skills", library::skills_router())
         .nest("/api/commands", library::commands_router())
         .nest("/api/snippets", library::snippets_router())

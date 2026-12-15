@@ -11,7 +11,7 @@ use axum::response::Response;
 use axum::routing::{get, post};
 use axum::Router;
 use bytes::Bytes;
-use serde_json::{json, Map, Value};
+use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 
 pub fn commands_router() -> Router<AppState> {
@@ -28,81 +28,14 @@ pub fn skills_router() -> Router<AppState> {
 
 // ── shared markdown helpers ─────────────────────────────────────────────────
 
-/// `commands._parse_frontmatter` — YAML errors escape (v2 has no `except`).
-pub fn parse_frontmatter(text: &str) -> Result<(Map<String, Value>, String), appv3_core::pyyaml::LoadError> {
-    // v2's pattern without the always-matching `(.*)$` body group (see `skills::split_frontmatter`).
-    static RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
-    let re = RE.get_or_init(|| regex::Regex::new(r"(?s)\A---\s*\n(.*?)\n---\s*\n").unwrap());
-    let Some(c) = re.captures(text) else { return Ok((Map::new(), py_strip(text))) };
-    let meta = appv3_core::pyyaml::safe_load(&c[1])?.as_object().cloned().unwrap_or_default();
-    Ok((meta, py_strip(&text[c.get(0).map_or(text.len(), |m| m.end())..])))
-}
-
-/// Python `str.strip()` (whitespace set close enough to `char::is_whitespace`).
-pub fn py_strip(s: &str) -> String {
-    s.trim_matches(|c: char| c.is_whitespace() || c == '\u{1c}' || c == '\u{1d}' || c == '\u{1e}' || c == '\u{1f}').to_string()
-}
-
-fn description_of(meta: &Map<String, Value>) -> String {
-    match meta.get("description") {
-        Some(Value::String(s)) => py_strip(s),
-        _ => String::new(),
-    }
-}
-
-fn collect_md(dir: &Path, out: &mut Vec<PathBuf>) {
-    let Ok(rd) = std::fs::read_dir(dir) else { return };
-    for e in rd.flatten() {
-        let p = e.path();
-        let Ok(ft) = e.file_type() else { continue };
-        if ft.is_dir() {
-            collect_md(&p, out);
-        } else if p.extension().map(|x| x == "md").unwrap_or(false) && p.is_file() {
-            out.push(p);
-        }
-    }
-}
-
-/// `_iter_md(root)`: `(path, name)` for `*.md` at most one level deep.
-pub fn iter_md(root: &Path) -> Vec<(PathBuf, String)> {
-    if !root.is_dir() {
-        return vec![];
-    }
-    let mut all = vec![];
-    collect_md(root, &mut all);
-    all.sort_by(|a, b| a.components().cmp(b.components()));
-    all.into_iter()
-        .filter_map(|p| {
-            let rel = p.strip_prefix(root).ok()?.with_extension("");
-            if rel.components().count() > 2 {
-                return None;
-            }
-            Some((p.clone(), rel.to_string_lossy().replace('\\', "/")))
-        })
-        .collect()
-}
+pub use appv3_agent::skills::commands::py_strip;
+use appv3_agent::skills::commands::{discover_library, render_command};
 
 fn workspace_path(ws: Option<&str>) -> ApiResult<Option<PathBuf>> {
     match ws {
         None => Ok(None),
         Some(w) => manager::validate_workspace(w, true).map(|p| Some(PathBuf::from(p))).map_err(ApiError::unprocessable),
     }
-}
-
-/// Command/snippet roots in precedence order. `.agents/` is the only project
-/// folder read; `.openagentd/` and OpenCode folders are not.
-fn library_roots(kind: &str, workspace: Option<&Path>) -> Vec<(PathBuf, &'static str)> {
-    let h = home();
-    let cfg = &settings().config_dir;
-    let mut roots = vec![];
-    if let Some(ws) = workspace {
-        if !settings().is_chat_workspace(Some(ws)) {
-            roots.push((ws.join(".agents").join(kind), "project-agents"));
-        }
-    }
-    roots.push((cfg.join(kind), "global-openagentd"));
-    roots.push((h.join(".agents").join(kind), "global-agents"));
-    roots
 }
 
 pub struct MdItem {
@@ -114,21 +47,19 @@ pub struct MdItem {
     pub argument_hint: Option<String>,
     /// A skill's actions, offered after `/name ` in the `/` menu.
     pub actions: Vec<skills::actions::SkillAction>,
+    /// The form `/name` opens, when it declares a valid one.
+    pub form: Option<skills::form::SkillForm>,
 }
 
 fn discover(kind: &str, workspace: Option<&Path>) -> Result<Vec<MdItem>, ApiError> {
-    let mut out: Vec<MdItem> = vec![];
-    for (root, source) in library_roots(kind, workspace) {
-        for (path, name) in iter_md(&root) {
-            if out.iter().any(|i| i.name == name) {
-                continue;
-            }
-            let Ok(text) = std::fs::read_to_string(&path) else { continue };
-            let (meta, body) = parse_frontmatter(&text).map_err(|e| ApiError::internal(format!("{}: {e}", e.kind)))?;
-            out.push(MdItem { name, description: description_of(&meta), body, source: source.into(), argument_hint: None, actions: vec![] });
-        }
-    }
-    Ok(out)
+    let files = discover_library(kind, workspace).map_err(|e| ApiError::internal(format!("{}: {e}", e.kind)))?;
+    Ok(files
+        .into_iter()
+        .map(|f| {
+            let form = skills::form::parse_form(&f.meta).and_then(Result::ok);
+            MdItem { name: f.name, description: f.description, body: f.body, source: f.source.into(), argument_hint: None, actions: vec![], form }
+        })
+        .collect())
 }
 
 fn builtin_commands() -> &'static Value {
@@ -147,6 +78,9 @@ fn summaries(mut items: Vec<MdItem>) -> Vec<Value> {
             }
             if !i.actions.is_empty() {
                 v["actions"] = json!(i.actions);
+            }
+            if let Some(form) = i.form {
+                v["form"] = json!(form);
             }
             v
         })
@@ -178,6 +112,7 @@ fn skill_commands(workspace: Option<&Path>, commands: &[MdItem]) -> Vec<MdItem> 
             source: "skill".into(),
             argument_hint: s.argument_hint,
             actions: s.actions,
+            form: s.form,
         })
         .collect()
 }
@@ -190,36 +125,19 @@ fn skill_command_body(name: &str) -> String {
     format!("Run the `{name}` skill: load it with the `skill` tool, then follow its instructions.")
 }
 
-/// The skill a chat message runs (`/name args`), loaded for the model, as
-/// Claude Code does. A user command or built-in of that name wins, as in the
-/// `/` menu; a skill with `user-invocable: false` does not run.
+/// What a chat message runs (`/name args`), loaded for the model: the
+/// user's command file of that name, else a skill. A built-in of that name
+/// wins, as in the `/` menu.
 pub async fn skill_for_message(message: &str, workspace: Option<&Path>) -> Option<skills::invocation::SkillInvocation> {
     let (name, _) = skills::invocation::parse_slash_invocation(message)?;
     if builtin_commands().get(&name).is_some() {
         return None;
     }
-    let ws = workspace.map(Path::to_path_buf);
-    let shadowed = tokio::task::spawn_blocking(move || discover("commands", ws.as_deref()).map(|c| c.iter().any(|c| c.name == name)).unwrap_or(false)).await.unwrap_or(false);
-    if shadowed {
-        return None;
-    }
-    skills::invocation::skill_invocation(message, workspace).await
+    skills::invocation::slash_invocation(message, workspace).await
 }
 
 fn strip_render(rest: &str) -> Option<&str> {
     rest.strip_suffix("/render").filter(|n| !n.is_empty())
-}
-
-/// `render_command`.
-pub fn render_command(body: &str, arguments: &str) -> String {
-    let args = py_strip(arguments);
-    if body.contains("$ARGUMENTS") {
-        return body.replace("$ARGUMENTS", &args);
-    }
-    if !args.is_empty() {
-        return format!("{body}\n\n{args}");
-    }
-    body.to_string()
 }
 
 /// `render_memory_command`.
@@ -432,6 +350,11 @@ fn read_skill(name: &str, content: &str) -> (String, Option<String>, Option<Stri
         Err(e) => (String::new(), Some(e), None),
         Ok((meta, _, warning)) => {
             let (desc, err) = skill_meta(name, &meta);
+            let form_warning = skills::form::parse_form(&meta).and_then(Result::err);
+            let warning = match (warning, form_warning) {
+                (Some(a), Some(b)) => Some(format!("{a} {b}")),
+                (a, b) => a.or(b),
+            };
             (desc, err, warning)
         }
     }
@@ -633,18 +556,6 @@ async fn delete_skill(AxPath(name): AxPath<String>) -> ApiResult<Response> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn library_roots_only_agents_and_config() {
-        let d = tempfile::tempdir().unwrap();
-        for kind in ["commands", "snippets"] {
-            let roots = library_roots(kind, Some(d.path()));
-            let labels: Vec<&str> = roots.iter().map(|(_, l)| *l).collect();
-            assert_eq!(labels, ["project-agents", "global-openagentd", "global-agents"], "{kind}");
-            assert_eq!(roots[0].0, d.path().join(".agents").join(kind));
-            assert!(roots.iter().all(|(p, _)| !p.to_string_lossy().contains("opencode") && !p.ends_with(Path::new(".openagentd").join(kind))), "{roots:?}");
-        }
-    }
 
     #[test]
     fn classify_finds_builtin_by_label() {

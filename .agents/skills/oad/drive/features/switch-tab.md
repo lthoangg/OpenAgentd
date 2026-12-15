@@ -10,7 +10,7 @@ tab, opening the canvas first if it was hidden.
 
 - ⌘T with the canvas open: the "Open in canvas" menu, under "+".
 - ⌘T with the canvas hidden: the canvas shows, then the menu opens.
-- ⌘T on an empty canvas: its launcher lists the same rows; no menu opens.
+- ⌘T on an empty canvas: the menu opens, under the "+" the canvas points at.
 - Switch tab… (Command palette) lists the canvas's visible tabs in strip
   order, nothing else. It has no key.
 - ⌘⇧T (Ctrl+Shift+T) reopens the canvas tab closed last, where it was; a

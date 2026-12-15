@@ -157,11 +157,8 @@ async fn http_api_end_to_end() {
 
     // ── first-run workspace: the built-in agent waits for a model ─────────
     let (st, v) = c.json("GET", "/api/agent/settings", None).await;
-    assert_eq!(
-        (st, v),
-        (StatusCode::OK, json!({"model": null, "thinking_level": null, "agent_model": null, "agent_thinking_level": null, "explore_model": null, "explore_thinking_level": null}))
-    );
-    assert!(!appv3_core::settings().legacy_agents_dir.exists(), "no agents folder is created");
+    assert_eq!((st, v), (StatusCode::OK, json!({"model": null, "thinking_level": null})));
+    assert!(!appv3_core::settings().agents_dir.join("openagentd.md").exists(), "the default agent's profile is written when a model is first chosen");
     let (st, _) = c.json("GET", "/api/agents", None).await;
     assert_eq!(st, StatusCode::NOT_FOUND, "the agent file API is gone");
 
@@ -267,6 +264,35 @@ async fn http_api_end_to_end() {
     assert_eq!(v["enabled"], json!(true));
     let yaml = std::fs::read_to_string(appv3_core::settings().runtime_settings_path()).unwrap();
     assert!(!yaml.contains("usage_count"), "on is the default, so nothing is written: {yaml}");
+
+    // ── language servers (Settings → Tools → Code checks) ────────────────
+    let lsp = "/api/settings/lsp";
+    let (st, v) = c.json("GET", lsp, None).await;
+    assert_eq!((st, v["enabled"].clone()), (StatusCode::OK, json!(true)), "on when unset: {v}");
+    let ids: Vec<&str> = v["languages"].as_array().expect("languages").iter().filter_map(|l| l["id"].as_str()).collect();
+    assert_eq!(ids, ["python", "typescript", "go", "c"], "{v}");
+    assert!(v["languages"][0]["servers"].as_array().is_some_and(|s| !s.is_empty()), "{v}");
+    for bad in [json!({}), json!({"enabled": "maybe"}), json!({"enabled": true, "nope": 1})] {
+        let (st, v) = c.json("PUT", lsp, Some(bad.clone())).await;
+        assert_eq!(st, StatusCode::UNPROCESSABLE_ENTITY, "{bad}: {v}");
+    }
+    assert!(appv3_tools::lsp::enabled(), "a refused body saves nothing");
+    let (st, v) = c.json("PUT", lsp, Some(json!({"enabled": false}))).await;
+    assert_eq!((st, v["enabled"].clone()), (StatusCode::OK, json!(false)), "{v}");
+    assert!(v["typescript"].is_object(), "the status comes back with it: {v}");
+    let yaml = std::fs::read_to_string(appv3_core::settings().runtime_settings_path()).unwrap();
+    assert!(yaml.contains("lsp_enabled: false"), "{yaml}");
+    // Off: diagnostics are skipped before any server could start.
+    let ws = tempfile::tempdir().unwrap();
+    let file = ws.path().join("broken.py");
+    std::fs::write(&file, "def f(:\n").unwrap();
+    assert!(appv3_tools::lsp::lsp_manager().get_diagnostics(&file, ws.path()).await.is_empty());
+    let (_, v) = c.json("GET", lsp, None).await;
+    assert_eq!(v["enabled"], json!(false));
+    let (_, v) = c.json("PUT", lsp, Some(json!({"enabled": true}))).await;
+    assert_eq!(v["enabled"], json!(true));
+    let yaml = std::fs::read_to_string(appv3_core::settings().runtime_settings_path()).unwrap();
+    assert!(!yaml.contains("lsp_enabled"), "on is the default, so nothing is written: {yaml}");
 
     // ── idle compaction (v3 only) ────────────────────────────────────────
     let summ = "/api/settings/summarization";
@@ -582,10 +608,17 @@ async fn http_api_end_to_end() {
     assert_eq!(ids(&v), vec![sid.clone()], "{v}");
     let (_, v) = c.json("GET", &format!("/api/agent/sessions?{both}"), None).await;
     assert_eq!(ids(&v).len(), 2, "no pinned filter lists both: {v}");
-    // Only top-level sessions can be pinned: a child is not found here.
+    // A delegated session is a row like any other: it lists, and it pins.
     let child = appv3_db::create_session(&pool, appv3_db::NewSession { workspace: tree.into(), parent_session_id: Some(other.id.clone()), ..Default::default() }).await.unwrap();
-    let (st, _) = c.json("PATCH", &format!("/api/agent/sessions/{}", appv3_db::codec::api_uuid(&child.id)), Some(json!({"pinned": true}))).await;
-    assert_eq!(st, StatusCode::NOT_FOUND);
+    let child_id = appv3_db::codec::api_uuid(&child.id);
+    let (st, v) = c.json("PATCH", &format!("/api/agent/sessions/{child_id}"), Some(json!({"pinned": true}))).await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    let (_, v) = c.json("GET", &format!("/api/agent/sessions?{both}&pinned=true"), None).await;
+    let row = v["data"].as_array().unwrap().iter().find(|r| r["id"] == json!(child_id)).unwrap_or_else(|| panic!("the delegated session is not listed: {v}"));
+    assert_eq!(row["parent_session_id"], json!(other_id), "{v}");
+    assert!(row.get("subagents").is_none(), "{v}");
+    let (st, v) = c.json("PATCH", &format!("/api/agent/sessions/{child_id}"), Some(json!({"pinned": false}))).await;
+    assert_eq!(st, StatusCode::OK, "{v}");
     let (st, v) = c.json("PATCH", &other_uri, Some(json!({"pinned": false}))).await;
     assert_eq!(st, StatusCode::OK, "{v}");
     assert!(v.get("pinned_at").is_none(), "{v}");
@@ -751,6 +784,7 @@ async fn http_api_end_to_end() {
     preview_tunnel(&c, &pool, root.path()).await;
     old_mode_fields_flow(&c, root.path()).await;
     skill_slash_command_flow(&c, &pool, root.path()).await;
+    onboard_skill_flow(&c, &pool, root.path()).await;
     concurrent_first_chat_flow(&c, &pool, root.path()).await;
     client_handoff_flow(&c, &pool, root.path()).await;
     server_name_flow(&c).await;
@@ -773,6 +807,7 @@ async fn server_name_flow(c: &Client) {
     let (s, v) = c.json("GET", "/api/health/live", None).await;
     assert_eq!(s, 200);
     assert!(v["capabilities"].as_array().unwrap().iter().any(|c| c == "api.server_name"), "{v}");
+    assert!(v["capabilities"].as_array().unwrap().iter().any(|c| c == "chat.command_files"), "{v}");
 
     let (s, v) = c.json("GET", "/api/server/name", None).await;
     assert_eq!(s, 200, "{v}");
@@ -999,13 +1034,13 @@ async fn permission_settings_flow(c: &Client) {
     rules.push(json!({"tool": "shell", "action": "maybe"}));
     let (_, v) = c.json("PUT", uri, Some(json!({"rules": rules}))).await;
     assert_eq!(v["presets"]["restricted"]["edited"], json!(true));
-    assert_eq!(v["presets"]["restricted"]["problems"], json!([{"index": 6, "message": "'maybe' is not allow, ask or deny"}]));
+    assert_eq!(v["presets"]["restricted"]["problems"], json!([{"index": 5, "message": "'maybe' is not allow, ask or deny"}]));
     let (_, v) = c.json("PUT", uri, Some(json!({"preset": "developer"}))).await;
     assert_eq!((v["preset"].clone(), v["presets"]["developer"]["rules"].clone()), (json!("developer"), json!([])));
     let (_, v) = c.json("PUT", uri, Some(json!({"preset": "restricted"}))).await;
-    assert_eq!(v["presets"]["restricted"]["rules"].as_array().unwrap().len(), 7, "the edited list came back: {v}");
+    assert_eq!(v["presets"]["restricted"]["rules"].as_array().unwrap().len(), 6, "the edited list came back: {v}");
     let (_, v) = c.json("PUT", uri, Some(json!({"reset": true}))).await;
-    assert_eq!((v["presets"]["restricted"]["edited"].clone(), v["presets"]["restricted"]["rules"].as_array().unwrap().len()), (json!(false), 5));
+    assert_eq!((v["presets"]["restricted"]["edited"].clone(), v["presets"]["restricted"]["rules"].as_array().unwrap().len()), (json!(false), 4));
     let (_, v) = c.json("PUT", uri, Some(json!({"preset": "developer"}))).await;
     assert_eq!(v["preset"], json!("developer"));
 }
@@ -1205,16 +1240,24 @@ async fn old_mode_fields_flow(c: &Client, root: &std::path::Path) {
     assert!(v.get("interaction_mode").is_none(), "{v}");
 }
 
-/// `/name args` runs that skill as Claude Code does: the message stays as
-/// typed, and the skill's text with `ARGUMENTS:` follows it in what the model
-/// reads. A user command of the same name wins.
+/// `/name args` runs that skill: the message stays as typed, and the
+/// skill's text with `ARGUMENTS:` follows it in what the model reads. A
+/// command file of the same name wins, and runs the same way with
+/// `$ARGUMENTS` filled in. A skill's valid `form` is listed with it.
 async fn skill_slash_command_flow(c: &Client, pool: &appv3_db::DbPool, root: &std::path::Path) {
     let ws = root.join("skill-slash-ws");
     let skill = ws.join(".agents/skills/polishy");
     std::fs::create_dir_all(&skill).unwrap();
     std::fs::write(skill.join("SKILL.md"), "---\nname: polishy\ndescription: Polish a UI\nargument-hint: \"[target]\"\n---\n## Commands\n\n| Command | Category | Description |\n|---|---|---|\n| `polish [target]` | Refine | Final pass |\n\nNo argument: show the menu.\n").unwrap();
     std::fs::create_dir_all(ws.join(".agents/commands")).unwrap();
-    std::fs::write(ws.join(".agents/commands/shadowed.md"), "---\ndescription: mine\n---\nCommand body").unwrap();
+    std::fs::write(ws.join(".agents/commands/shadowed.md"), "---\ndescription: mine\n---\nCommand body for $ARGUMENTS.").unwrap();
+    let formy = ws.join(".agents/skills/formy");
+    std::fs::create_dir_all(&formy).unwrap();
+    std::fs::write(
+        formy.join("SKILL.md"),
+        "---\nname: formy\ndescription: Ask first\nform:\n  title: Draft notes\n  fields:\n    - id: version\n      label: Version\n      required: true\n---\nBody\n",
+    )
+    .unwrap();
     let shadowed = ws.join(".agents/skills/shadowed");
     std::fs::create_dir_all(&shadowed).unwrap();
     std::fs::write(shadowed.join("SKILL.md"), "---\nname: shadowed\ndescription: A skill\n---\nSkill body\n").unwrap();
@@ -1225,6 +1268,11 @@ async fn skill_slash_command_flow(c: &Client, pool: &appv3_db::DbPool, root: &st
     let row = list["commands"].as_array().unwrap().iter().find(|c| c["name"] == "polishy").cloned().unwrap_or_else(|| panic!("{list}"));
     assert_eq!((row["source"].as_str(), row["argument_hint"].as_str()), (Some("skill"), Some("[target]")), "{row}");
     assert_eq!(row["actions"], json!([{"name": "polish", "args": "[target]", "description": "Final pass", "group": "Refine"}]), "the Commands table: {row}");
+    assert!(row.get("form").is_none(), "{row}");
+    let row = list["commands"].as_array().unwrap().iter().find(|c| c["name"] == "formy").cloned().unwrap_or_else(|| panic!("{list}"));
+    assert_eq!(row["form"], json!({"title": "Draft notes", "fields": [{"id": "version", "label": "Version", "type": "text", "required": true}]}), "{row}");
+    let row = list["commands"].as_array().unwrap().iter().find(|c| c["name"] == "shadowed").cloned().unwrap_or_else(|| panic!("{list}"));
+    assert_eq!(row["source"], "project-agents", "old clients still see the command as one: {row}");
 
     let (st, v) = c.form("/api/agent/chat", &[("message", "/polishy fix the header"), ("workspace", &wss)]).await;
     assert_eq!(st, StatusCode::ACCEPTED, "{v}");
@@ -1253,6 +1301,45 @@ async fn skill_slash_command_flow(c: &Client, pool: &appv3_db::DbPool, root: &st
     wait_idle(&sid).await;
     let window = appv3_agent::history::get_messages_for_llm(pool, &sid).await.unwrap();
     assert!(window.iter().all(|m| !m.content().unwrap_or_default().contains("Skill body")), "a user command of that name wins: {window:?}");
+    let at = window.iter().position(|m| m.content() == Some("/shadowed go")).unwrap_or_else(|| panic!("the message as typed: {window:?}"));
+    assert_eq!(window[at].meta().extra.as_ref().and_then(|e| e.get("skill")).cloned(), Some(json!({"name": "shadowed", "arguments": "go"})));
+    let note = window[at + 1].content().unwrap_or_default();
+    assert!(note.starts_with("The user ran `/shadowed`") && note.ends_with("Command body for go."), "{note}");
+
+    // An old client expands a command itself, as before.
+    let (st, v) = c.json("POST", &format!("/api/commands/shadowed/render?workspace={}", urlencode(&wss)), Some(json!({"arguments": "go"}))).await;
+    assert_eq!((st, v["content"].as_str()), (StatusCode::OK, Some("Command body for go.")), "{v}");
+}
+
+/// `/onboard` is a built-in skill: the form's message stays as typed, the
+/// skill's text and the answers reach the model in a hidden note, and the
+/// model's skill list does not offer it. The `/` menu still lists it as a
+/// skill command.
+async fn onboard_skill_flow(c: &Client, pool: &appv3_db::DbPool, root: &std::path::Path) {
+    let ws = root.join("onboard-ws");
+    std::fs::create_dir_all(&ws).unwrap();
+    let wss = ws.display().to_string();
+
+    let skill = appv3_agent::skills::discover_skills(Some(&ws)).into_iter().find(|s| s.name == "onboard").expect("built-in skill");
+    assert!(skill.user_invocable && !skill.model_invocable, "only the user runs it: {skill:?}");
+
+    let (st, list) = c.json("GET", &format!("/api/commands?workspace={}", urlencode(&wss)), None).await;
+    assert_eq!(st, StatusCode::OK, "{list}");
+    let rows: Vec<_> = list["commands"].as_array().unwrap().iter().filter(|c| c["name"] == "onboard").collect();
+    assert_eq!(rows.len(), 1, "{list}");
+    assert_eq!(rows[0]["source"], "skill", "{list}");
+
+    let message = "/onboard\n- Call me: Alex\n- Work: Backend engineer, mostly Rust\n- Reply in: English\n- Replies: short\n- Always/never: Run the tests before saying it's done.";
+    let (st, v) = c.form("/api/agent/chat", &[("message", message), ("workspace", &wss)]).await;
+    assert_eq!(st, StatusCode::ACCEPTED, "{v}");
+    let sid = v["session_id"].as_str().unwrap().to_string();
+    wait_idle(&sid).await;
+    let window = appv3_agent::history::get_messages_for_llm(pool, &sid).await.unwrap();
+    let at = window.iter().position(|m| m.content() == Some(message)).unwrap_or_else(|| panic!("the message as typed: {window:?}"));
+    assert_eq!(window[at].meta().extra.as_ref().and_then(|e| e.get("skill")).and_then(|s| s.get("name")).cloned(), Some(json!("onboard")));
+    let note = window[at + 1].content().unwrap_or_default();
+    assert!(note.contains("`memory` call per page") && note.ends_with(&format!("ARGUMENTS: {}", message.strip_prefix("/onboard\n").unwrap())), "{note}");
+    assert_eq!(window[at + 1].meta().extra.as_ref().and_then(|e| e.get("skill_load")).cloned(), Some(json!("onboard")));
 }
 
 /// Two first messages at once into a folder the sidebar has not seen: both
@@ -2090,9 +2177,9 @@ async fn background_commands_flow(c: &Client, pool: &appv3_db::DbPool) {
     assert!(!dir.exists(), "the session's logs outlived it");
 }
 
-/// Sessions a workspace send started (v3 addition): the list nests them,
-/// down a chain, under the session that sent them (`linked_sessions`), and
-/// each names its sender (`sent_from`), in the list and in its detail.
+/// Sessions a workspace send started (v3 addition): each is a row of its own
+/// workspace's list and names its sender (`sent_from`), in the list and in its
+/// detail. Nothing nests under the sender.
 async fn linked_sessions_flow(c: &Client, pool: &appv3_db::DbPool) {
     let new = |ws: &str, title: &str| appv3_db::NewSession { workspace: ws.into(), title: Some(title.into()), ..Default::default() };
     let app = appv3_db::create_session(pool, new("/r/linked-app", "Orders API")).await.unwrap();
@@ -2105,17 +2192,15 @@ async fn linked_sessions_flow(c: &Client, pool: &appv3_db::DbPool) {
 
     let (st, v) = c.json("GET", &format!("/api/agent/sessions?workspaces={}", enc("/r/linked-app")), None).await;
     assert_eq!(st, StatusCode::OK, "{v}");
+    assert_eq!(v["data"].as_array().unwrap().len(), 1, "{v}");
     let row = &v["data"][0];
     assert_eq!(row["id"], json!(id(&app)), "{v}");
-    assert!(row.get("sent_from").is_none(), "{v}");
-    let linked: Vec<_> = row["linked_sessions"].as_array().unwrap().iter().map(|l| (l["id"].clone(), l["workspace"].clone(), l["running"].clone())).collect();
-    assert_eq!(linked, vec![(json!(id(&infra)), json!("/r/linked-infra"), json!(false)), (json!(id(&seed)), json!("/r/linked-web"), json!(false))], "{v}");
-    assert_eq!(row["linked_sessions"][1]["sent_from"]["session_id"], json!(id(&infra)), "{v}");
+    assert!(row.get("sent_from").is_none() && row.get("linked_sessions").is_none(), "{v}");
 
     let (_, v) = c.json("GET", &format!("/api/agent/sessions?workspaces={}", enc("/r/linked-infra")), None).await;
     let row = &v["data"][0];
     assert_eq!(row["sent_from"], json!({"session_id": id(&app), "workspace": "/r/linked-app", "title": "Orders API"}), "{v}");
-    assert_eq!(row["linked_sessions"][0]["id"], json!(id(&seed)), "{v}");
+    assert!(row.get("linked_sessions").is_none(), "{v}");
 
     let (_, v) = c.json("GET", &format!("/api/agent/sessions/{}", id(&infra)), None).await;
     assert_eq!(v["sent_from"]["session_id"], json!(id(&app)), "{v}");

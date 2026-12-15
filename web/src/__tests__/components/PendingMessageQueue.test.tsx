@@ -495,8 +495,72 @@ describe('PendingMessageQueue', () => {
     const heldBubble = screen.getByText('After the turn')
     expect(steer.compareDocumentPosition(heldBubble) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(screen.getByText('Read before the next step')).toBeTruthy()
-    expect(screen.getByText('Sends when this turn ends')).toBeTruthy()
+    expect(screen.getByText(/^Sends when this turn ends/)).toBeTruthy()
     expect(screen.queryByText('Other session')).toBeNull()
+  })
+
+  describe('Send now', () => {
+    const realSend = useAgentStore.getState().sendMessage
+    afterEach(() => {
+      useAgentStore.setState({ sendMessage: realSend, _workspace: null, sessionRun: runOf(false) })
+    })
+
+    function holdWithSend(sendResult: boolean) {
+      const sent: Array<{ content: string; files?: File[]; hold: unknown }> = []
+      answerCancel(204)
+      useAgentStore.setState({
+        sessionId: 'session-1',
+        _workspace: '/repo',
+        sessionRun: runOf(true),
+        _pendingMessages: [
+          { id: 'pending-1', sessionId: 'session-1', content: 'Steer me' },
+          { id: 'held-1', sessionId: 'session-1', content: 'After the turn', heldUntilTurnEnd: true },
+        ],
+        sendMessage: async (content: string, files?: File[], options?: { holdUntilTurnEnd?: boolean }) => {
+          sent.push({ content, files, hold: options?.holdUntilTurnEnd })
+          return sendResult
+        },
+      } as never)
+      return sent
+    }
+
+    it('is offered on a held message only: a steer already goes into the turn', () => {
+      holdWithSend(true)
+      render(<PendingMessageQueue />)
+      expect(screen.getAllByRole('button', { name: 'Send now' })).toHaveLength(1)
+    })
+
+    it('takes the message off the hold and steers it into the running turn', async () => {
+      const sent = holdWithSend(true)
+      render(<PendingMessageQueue />)
+
+      await userEvent.setup().click(screen.getByRole('button', { name: 'Send now' }))
+
+      expect(sent).toEqual([{ content: 'After the turn', files: undefined, hold: undefined }])
+      expect(useAgentStore.getState()._pendingMessages.map((m) => m.id)).toEqual(['pending-1'])
+    })
+
+    it('hands the text back to the composer when the steer fails after the hold was dropped', async () => {
+      holdWithSend(false)
+      const restored: string[] = []
+      const onRestore = (event: Event) => restored.push((event as CustomEvent).detail.content)
+      window.addEventListener('queue:restore-draft', onRestore)
+      render(<PendingMessageQueue />)
+
+      await userEvent.setup().click(screen.getByRole('button', { name: 'Send now' }))
+
+      expect(restored).toEqual(['After the turn'])
+      window.removeEventListener('queue:restore-draft', onRestore)
+    })
+
+    it('is not offered when the files live on another device (cancelling would delete them)', () => {
+      useAgentStore.setState({
+        sessionId: 'session-1',
+        _pendingMessages: [{ id: 'held-1', sessionId: 'session-1', content: 'See this', heldUntilTurnEnd: true, attachments: [{ filename: 'a.png' } as never] }],
+      })
+      render(<PendingMessageQueue />)
+      expect(screen.queryByRole('button', { name: 'Send now' })).toBeNull()
+    })
   })
 
   it('labels a message another workspace queued until the turn ends', () => {

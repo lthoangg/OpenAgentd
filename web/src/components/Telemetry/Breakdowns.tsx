@@ -6,16 +6,22 @@
  * as filter shortcuts (click to narrow the whole overlay); tools are
  * informational.
  * Share bars have no track: the bar length is the comparison.
+ *
+ * A repository's row holds its worktrees and subfolders, and a session's
+ * row the agent sessions it started: their numbers include them, and the
+ * sidebar's count chip unfolds them, one indent in on a guide line. Rows
+ * start folded; the session the view is narrowed to starts unfolded.
  */
-import { useState, type ReactNode } from 'react'
-import { ChevronRight } from 'lucide-react'
+import { useId, useState, type ReactNode } from 'react'
+import { Bot, ChevronRight, GitBranch } from 'lucide-react'
 import type { ObservabilitySummary, SessionUsage } from '@/api/client'
+import { CountChip } from '@/components/Sidebar/CountChip'
 import { Term, TERMS } from '@/components/ui/term'
 import { SectionCard, SectionCardHeader, SectionCardRows } from '@/components/ui/section-card'
 import { isChatWorkspacePath } from '@/queries/useChatWorkspace'
 import { cn } from '@/lib/utils'
 import { formatCompact, formatMs, formatPercent, formatSpend, formatTps, timeAgo } from '@/utils/telemetryFormat'
-import { nestSessions, sessionKey, sessionName, sharePct, workspaceName } from './model'
+import { groupSessions, groupWorkspaces, sessionKey, sessionName, sharePct, workspaceName, type WorkspaceUsage } from './model'
 import { ModelId } from './ModelId'
 
 /** The last two folders of a path, so the part that differs stays visible. */
@@ -24,12 +30,12 @@ function tailPath(path: string): string {
   return parts.length <= 2 ? path : `…/${parts.slice(-2).join('/')}`
 }
 
-type WorkspaceRow = NonNullable<ObservabilitySummary['by_workspace']>[number]
 type ModelRow = ObservabilitySummary['by_model'][number]
 type ToolRow = ObservabilitySummary['by_tool'][number]
 
 const TOOL_PREVIEW = 8
 const SESSION_PREVIEW = 8
+const WORKSPACE_PREVIEW = 8
 
 interface Metric {
   value: string
@@ -84,8 +90,10 @@ function BreakdownRow({
   columns,
   metrics,
   share,
+  innerShare = 0,
   shareTitle = 'Share of total spend',
   depth = 0,
+  chip,
   onSelect,
   selectHint,
   filterable,
@@ -97,10 +105,14 @@ function BreakdownRow({
   /** One per column, in column order. */
   metrics: Metric[]
   share: number
+  /** A light second segment after the bar: what the row's folded rows add (its agents' spend). */
+  innerShare?: number
   /** What the share bar measures, for its tooltip. */
   shareTitle?: string
-  /** Nesting level: a sub-agent session sits one step in from its parent. */
+  /** Nesting level: a folded row sits one step in from its parent, on a guide line. */
   depth?: number
+  /** The count chip that unfolds the rows under this one. */
+  chip?: ReactNode
   onSelect?: () => void
   /** Screen-reader suffix for clickable rows, e.g. "show only this workspace". */
   selectHint?: string
@@ -109,17 +121,61 @@ function BreakdownRow({
   /** The view is narrowed to this row: highlighted, and not a shortcut. */
   selected?: boolean
 }) {
-  const body = (
+  const metricsId = useId()
+  const name = (
     <>
+      {label}
+      {detail && <span className="ml-1.5 text-meta text-(--color-text-subtle)">{detail}</span>}
+    </>
+  )
+  const barTitle = `${shareTitle}: ${Math.round(share + innerShare)}%`
+  return (
+    <div
+      data-breakdown-row=""
+      aria-current={selected ? 'true' : undefined}
+      style={depth > 0 ? { paddingLeft: `${0.75 + depth * 1.125}rem` } : undefined}
+      className={cn(
+        'relative flex w-full flex-col px-3 py-2 text-left',
+        selected && 'bg-(--bg-key)',
+        // The name is the row's button, stretched over the whole row; the row lifts with it.
+        // A raw `:hover` selector is not gated like `hover:`, so it takes the hover media
+        // itself: otherwise a tap on a phone leaves the row lifted.
+        onSelect && 'transition-colors duration-(--motion-instant) [@media(hover:hover)]:has-[[data-row-select]:hover]:bg-(--bg-page) has-[[data-row-select]:focus-visible]:bg-(--bg-page)',
+      )}
+    >
+      {depth > 0 && (
+        <span
+          aria-hidden="true"
+          className="absolute inset-y-0 border-l border-(--color-border-subtle)"
+          style={{ left: `${0.75 + (depth - 1) * 1.125 + 0.375}rem` }}
+        />
+      )}
       <span className="grid items-baseline gap-x-3 gap-y-1 sm:[grid-template-columns:var(--breakdown-cols)]">
         <span className="flex min-w-0 flex-col gap-1">
-          <span className="min-w-0 truncate text-xs text-(--color-text)">
-            {label}
-            {detail && <span className="ml-1.5 text-meta text-(--color-text-subtle)">{detail}</span>}
+          <span className="flex min-w-0 items-center text-xs text-(--color-text)">
+            {onSelect ? (
+              <button
+                type="button"
+                data-row-select=""
+                onClick={onSelect}
+                aria-describedby={metricsId}
+                title={selectHint ? `Filter: ${selectHint}` : undefined}
+                className="min-w-0 truncate text-left before:absolute before:inset-0 focus-visible:-outline-offset-2"
+              >
+                {name}
+                {selectHint && <span className="sr-only">, {selectHint}</span>}
+              </button>
+            ) : (
+              <span className="min-w-0 truncate">{name}</span>
+            )}
+            {chip}
           </span>
-          <span aria-hidden="true" title={`${shareTitle}: ${Math.round(share)}%`} className="block h-0.5 rounded-full bg-(--color-accent)/55" style={{ width: `${share}%` }} />
+          <span aria-hidden="true" title={barTitle} className="flex h-0.5 gap-px">
+            <span className="block h-0.5 rounded-full bg-(--color-accent)/55" style={{ width: `${share}%` }} />
+            {innerShare > 0 && <span className="block h-0.5 rounded-full bg-(--color-accent)/20" style={{ width: `${innerShare}%` }} />}
+          </span>
         </span>
-        <span className="flex flex-wrap gap-x-3 gap-y-0.5 font-mono text-meta tabular-nums sm:contents">
+        <span id={metricsId} className="flex flex-wrap gap-x-3 gap-y-0.5 font-mono text-meta tabular-nums sm:contents">
           {metrics.map((m, i) => (
             <span
               key={columns[i]?.label ?? i}
@@ -145,26 +201,37 @@ function BreakdownRow({
           </span>
         )}
       </span>
-      {onSelect && selectHint && <span className="sr-only">, {selectHint}</span>}
-    </>
+    </div>
   )
-  const className = cn('group flex w-full flex-col px-3 py-2 text-left', selected && 'bg-(--bg-key)')
-  const style = depth > 0 ? { paddingLeft: `${0.75 + depth}rem` } : undefined
-  if (!onSelect) return <div className={className} style={style} aria-current={selected ? 'true' : undefined}>{body}</div>
+}
+
+/** The count chip that folds a row's checkouts or agents. */
+function FoldChip({ kind, count, open, of, onToggle }: { kind: 'worktree' | 'agent'; count: number; open: boolean; of: string; onToggle: () => void }) {
+  const noun = kind === 'agent' ? (count === 1 ? 'agent' : 'agents') : count === 1 ? 'worktree or folder' : 'worktrees and folders'
   return (
-    <button
-      type="button"
-      onClick={onSelect}
-      style={style}
-      title={selectHint ? `Filter: ${selectHint}` : undefined}
-      className={cn(
-        className,
-        'transition-colors duration-(--motion-instant) hover:bg-(--bg-page) focus-key:bg-(--bg-page) focus-visible:-outline-offset-2',
-      )}
-    >
-      {body}
-    </button>
+    <CountChip
+      icon={kind === 'agent' ? Bot : GitBranch}
+      count={count}
+      active={open}
+      expanded={open}
+      aria-expanded={open}
+      aria-label={`${open ? 'Fold' : 'Show'} ${count} ${noun} of ${of}`}
+      title={open ? `Fold ${kind}s` : `Show ${kind}s`}
+      onClick={onToggle}
+      className="ml-1.5"
+    />
   )
+}
+
+/**
+ * Which rows the person folded or unfolded, by key, kept while the card is
+ * mounted; a row they never touched takes its default.
+ */
+function useFolds(): [(key: string, byDefault: boolean) => boolean, (key: string, open: boolean) => void] {
+  const [chosen, setChosen] = useState<ReadonlyMap<string, boolean>>(() => new Map())
+  const isOpen = (key: string, byDefault: boolean) => chosen.get(key) ?? byDefault
+  const set = (key: string, open: boolean) => setChosen((current) => new Map(current).set(key, open))
+  return [isOpen, set]
 }
 
 /** The switch above the card names it (``BreakdownSwitch``); the header says how rows are sorted. */
@@ -183,7 +250,7 @@ function ShowAllButton({ expanded, total, noun, onToggle }: { expanded: boolean;
       type="button"
       onClick={onToggle}
       aria-expanded={expanded}
-      className="w-full border-t border-(--color-border-subtle) px-3 py-1.5 text-left text-meta text-(--color-text-muted) transition-colors hover:bg-(--bg-page) hover:text-(--color-text) pointer-coarse:min-h-9"
+      className="relative touch-hit w-full border-t border-(--color-border-subtle) px-3 py-1.5 text-left text-meta text-(--color-text-muted) transition-colors hover:bg-(--bg-page) hover:text-(--color-text) pointer-coarse:min-h-9 phone:min-h-(--phone-control)"
     >
       {expanded ? 'Show fewer' : `Show all ${total} ${noun}`}
     </button>
@@ -209,13 +276,14 @@ export function SessionsCard({
   onSelect: (sessionId: string) => void
 }) {
   const [expanded, setExpanded] = useState(false)
+  const [isOpen, setOpen] = useFolds()
   // Relative times are computed once per mount, like the turns table.
   const [now] = useState(() => Date.now())
-  const totalSpend = rows.reduce((sum, r) => sum + r.estimated_cost_usd, 0)
-  const totalTurns = rows.reduce((sum, r) => sum + r.turns, 0)
+  const groups = groupSessions(rows)
+  const totalSpend = groups.reduce((sum, g) => sum + g.total.cost, 0)
+  const totalTurns = groups.reduce((sum, g) => sum + g.total.turns, 0)
   const byCost = totalSpend > 0
-  const nested = nestSessions(rows)
-  const visible = expanded ? nested : nested.slice(0, SESSION_PREVIEW)
+  const visible = expanded ? groups : groups.slice(0, SESSION_PREVIEW)
   const selectedKey = selected === null ? null : sessionKey(selected)
   const columns: Column[] = [
     { header: 'Turns', label: 'Turns', width: '2.75rem' },
@@ -223,40 +291,69 @@ export function SessionsCard({
     { header: CACHE_HEADER, label: 'From cache', width: '4.5rem' },
     { header: SPEND_HEADER, label: 'Spend', width: '3.75rem' },
   ]
+  const share = (cost: number, turns: number) => (byCost ? sharePct(cost, totalSpend) : sharePct(turns, totalTurns))
+  const row = (session: SessionUsage, metrics: Metric[], props: Partial<Parameters<typeof BreakdownRow>[0]>) => {
+    const key = sessionKey(session.session_id)
+    return (
+      <BreakdownRow
+        key={session.session_id}
+        label={<span className={cn(session.deleted && 'text-(--color-text-muted)')}>{sessionName(session)}</span>}
+        metrics={metrics}
+        shareTitle={byCost ? 'Share of total spend' : 'Share of all turns'}
+        share={0}
+        columns={columns}
+        filterable
+        selected={key === selectedKey}
+        onSelect={key === selectedKey ? undefined : () => onSelect(session.session_id)}
+        selectHint="show only this session"
+        {...props}
+      />
+    )
+  }
   return (
     <SectionCard>
-      <Header title="Sessions" aside={`${SORTED(byCost, 'turns')} · select to filter`} />
+      <Header title="Sessions" aside={`${SORTED(byCost, 'turns')}${groups.some((g) => g.total.agentCount > 0) ? ' · agents included' : ''} · select to filter`} />
       <BreakdownTable nameHeader="Session" columns={columns} filterable>
-        {visible.map(({ row, depth }) => {
-          const metrics: Metric[] = [
-            { value: formatCompact(row.turns), tone: 'muted' },
-            failedMetric(row.errors),
-            { value: formatPercent(row.cache_percent), tone: 'muted' },
-            { value: formatSpend(row.estimated_cost_usd) },
+        {visible.map(({ lead, agents, total }) => {
+          const key = sessionKey(lead.session_id)
+          // The group the view is narrowed to starts unfolded; the chip still folds it.
+          const holdsSelected = key === selectedKey || agents.some((a) => sessionKey(a.row.session_id) === selectedKey)
+          const open = agents.length > 0 && isOpen(`${key}:${holdsSelected}`, holdsSelected)
+          const where = showWorkspace && lead.workspace !== null ? `${workspaceName(lead.workspace)}, ` : ''
+          // A lead whose own turns are outside the range heads its agents with none of its own.
+          const when = lead.turns === 0 && lead.estimated_cost_usd === 0 && agents.length > 0 ? 'agents only in this range' : timeAgo(lead.last_active_ms, now)
+          const own = share(lead.estimated_cost_usd, lead.turns)
+          return [
+            row(lead, [
+              { value: formatCompact(total.turns), tone: 'muted' },
+              failedMetric(total.errors),
+              { value: formatPercent(total.cachePercent), tone: 'muted' },
+              { value: formatSpend(total.cost) },
+            ], {
+              detail: `${where}${when}`,
+              share: own,
+              innerShare: Math.max(0, share(total.cost, total.turns) - own),
+              chip: agents.length > 0
+                ? <FoldChip kind="agent" count={total.agentCount} open={open} of={sessionName(lead)} onToggle={() => setOpen(`${key}:${holdsSelected}`, !open)} />
+                : undefined,
+            }),
+            ...(open
+              ? agents.map(({ row: agent, depth }) => row(agent, [
+                  { value: formatCompact(agent.turns), tone: 'muted' },
+                  failedMetric(agent.errors),
+                  { value: formatPercent(agent.cache_percent), tone: 'muted' },
+                  { value: formatSpend(agent.estimated_cost_usd) },
+                ], {
+                  detail: agent.workspace !== null && agent.workspace !== lead.workspace ? workspaceName(agent.workspace) : undefined,
+                  share: share(agent.estimated_cost_usd, agent.turns),
+                  depth,
+                }))
+              : []),
           ]
-          const where = showWorkspace && row.workspace !== null ? `${workspaceName(row.workspace)}, ` : ''
-          return (
-            <BreakdownRow
-              key={row.session_id}
-              label={
-                <span className={cn(row.deleted && 'text-(--color-text-muted)')}>{sessionName(row)}</span>
-              }
-              detail={`${where}${timeAgo(row.last_active_ms, now)}`}
-              metrics={metrics}
-              share={byCost ? sharePct(row.estimated_cost_usd, totalSpend) : sharePct(row.turns, totalTurns)}
-              shareTitle={byCost ? 'Share of total spend' : 'Share of all turns'}
-              columns={columns}
-              filterable
-              depth={depth}
-              selected={sessionKey(row.session_id) === selectedKey}
-              onSelect={sessionKey(row.session_id) === selectedKey ? undefined : () => onSelect(row.session_id)}
-              selectHint="show only this session"
-            />
-          )
         })}
       </BreakdownTable>
-      {rows.length > SESSION_PREVIEW && (
-        <ShowAllButton expanded={expanded} total={rows.length} noun="sessions" onToggle={() => setExpanded((v) => !v)} />
+      {groups.length > SESSION_PREVIEW && (
+        <ShowAllButton expanded={expanded} total={groups.length} noun="sessions" onToggle={() => setExpanded((v) => !v)} />
       )}
     </SectionCard>
   )
@@ -266,47 +363,77 @@ export function WorkspacesCard({
   rows,
   onSelect,
 }: {
-  rows: WorkspaceRow[]
+  rows: WorkspaceUsage[]
   onSelect: (workspace: string) => void
 }) {
-  const totalSpend = rows.reduce((sum, r) => sum + r.estimated_cost_usd, 0)
-  const totalTurns = rows.reduce((sum, r) => sum + r.turns, 0)
+  const [expanded, setExpanded] = useState(false)
+  const [isOpen, setOpen] = useFolds()
+  const groups = groupWorkspaces(rows)
+  const totalSpend = groups.reduce((sum, g) => sum + g.total.cost, 0)
+  const totalTurns = groups.reduce((sum, g) => sum + g.total.turns, 0)
   const byCost = totalSpend > 0
+  const visible = expanded ? groups : groups.slice(0, WORKSPACE_PREVIEW)
   const columns: Column[] = [
     { header: 'Turns', label: 'Turns', width: '2.75rem' },
     { header: 'Failed', label: 'Failed', width: '2.75rem' },
     { header: SPEND_HEADER, label: 'Spend', width: '3.75rem' },
   ]
+  const share = (cost: number, turns: number) => (byCost ? sharePct(cost, totalSpend) : sharePct(turns, totalTurns))
+  const metrics = (turns: number, errors: number, cost: number): Metric[] => [
+    { value: formatCompact(turns), tone: 'muted' },
+    failedMetric(errors),
+    { value: formatSpend(cost) },
+  ]
+  const shareTitle = byCost ? 'Share of total spend' : 'Share of all turns'
   return (
     <SectionCard>
-      <Header title="Workspaces" aside={`${SORTED(byCost, 'turns')} · select to filter`} />
+      <Header title="Workspaces" aside={`${SORTED(byCost, 'turns')}${groups.some((g) => g.checkouts.length > 0) ? ' · worktrees included' : ''} · select to filter`} />
       <BreakdownTable nameHeader="Workspace" columns={columns} filterable>
-        {rows.map((row) => {
-          const path = row.workspace
+        {visible.map(({ path, label, checkouts, total }) => {
+          const key = path ?? '__unrecorded__'
+          const open = checkouts.length > 0 && isOpen(key, false)
           const detail = path === null
             ? 'Turns from before workspaces were tracked, or from deleted sessions'
             : isChatWorkspacePath(path) ? undefined : <span className="font-mono" title={path}>{tailPath(path)}</span>
-          const metrics: Metric[] = [
-            { value: formatCompact(row.turns), tone: 'muted' },
-            failedMetric(row.errors),
-            { value: formatSpend(row.estimated_cost_usd) },
-          ]
-          return (
+          return [
             <BreakdownRow
-              key={path ?? '__unrecorded__'}
-              label={<span>{workspaceName(path)}</span>}
+              key={key}
+              label={<span>{label}</span>}
               detail={detail}
               columns={columns}
               filterable
-              metrics={metrics}
-              share={byCost ? sharePct(row.estimated_cost_usd, totalSpend) : sharePct(row.turns, totalTurns)}
-              shareTitle={byCost ? 'Share of total spend' : 'Share of all turns'}
+              metrics={metrics(total.turns, total.errors, total.cost)}
+              share={share(total.cost, total.turns)}
+              shareTitle={shareTitle}
+              chip={checkouts.length > 0
+                ? <FoldChip kind="worktree" count={checkouts.length} open={open} of={label} onToggle={() => setOpen(key, !open)} />
+                : undefined}
               onSelect={path === null ? undefined : () => onSelect(path)}
-              selectHint="show only this workspace"
-            />
-          )
+              selectHint={checkouts.length > 0 ? 'show only this repository and its worktrees' : 'show only this workspace'}
+            />,
+            ...(open
+              ? checkouts.map(({ row, label: name }) => (
+                  <BreakdownRow
+                    key={row.workspace}
+                    label={<span className={cn(row.removed && 'text-(--color-text-muted)')}>{name}</span>}
+                    detail={row.removed ? 'removed' : undefined}
+                    columns={columns}
+                    filterable
+                    depth={1}
+                    metrics={metrics(row.turns, row.errors, row.estimated_cost_usd)}
+                    share={share(row.estimated_cost_usd, row.turns)}
+                    shareTitle={shareTitle}
+                    onSelect={() => onSelect(row.workspace as string)}
+                    selectHint="show only this workspace"
+                  />
+                ))
+              : []),
+          ]
         })}
       </BreakdownTable>
+      {groups.length > WORKSPACE_PREVIEW && (
+        <ShowAllButton expanded={expanded} total={groups.length} noun="workspaces" onToggle={() => setExpanded((v) => !v)} />
+      )}
     </SectionCard>
   )
 }

@@ -109,7 +109,7 @@ async fn full_scenario() {
 
     // A sealed letter from the server opens on the phone.
     let account = phone.account_id().unwrap().to_string();
-    let text = Text { v: 1, title: "Done · staging".into(), body: "Scenario".into(), session: None, at: 1 };
+    let text = Text { v: 1, title: "Done · staging".into(), body: "Scenario".into(), session: None, at: 1, ask: None };
     let ctx = Context { account_id: &account, sender_id: &server.cloud.device_id(), recipient_id: &phone.cloud.device_id(), kind: Kind::Done };
     let sealed = letter::seal(&server.cloud.keys.r#box, &phone.cloud.keys.r#box.public(), &ctx, &text).unwrap();
     server.cloud.send_letter(&phone.cloud.device_id(), Kind::Done, &sealed, None).await.expect("letter");

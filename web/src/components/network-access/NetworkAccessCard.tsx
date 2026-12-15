@@ -104,7 +104,10 @@ export function NetworkAccessCard({ extraRows }: {
   const [customKey, setCustomKey] = useState('')
   const [networkChange, sendChange] = useReducer(networkChangeStep, CHANGE_IDLE)
   const pending = isChanging(networkChange)
-  const [error, setError] = useState<string | null>(null)
+  // Each flow says its own failure where it happened: the switch, port and
+  // status under the network rows; reading or replacing the key beside the key.
+  const [networkError, setNetworkError] = useState<string | null>(null)
+  const [keyError, setKeyError] = useState<string | null>(null)
   const [confirmKey, setConfirmKey] = useState<{ next: string | null } | null>(null)
   const portRef = useRef<HTMLInputElement>(null)
   const customKeyRef = useRef<HTMLInputElement>(null)
@@ -118,13 +121,13 @@ export function NetworkAccessCard({ extraRows }: {
         setPort(String(next.requested_port))
       })
       .catch((err: unknown) => {
-        if (!cancelled) setError(message(err))
+        if (!cancelled) setNetworkError(message(err))
       })
     return () => { cancelled = true }
   }, [])
 
   /** Runs a change; resolves true when it succeeded (no error came back). */
-  async function run(action: () => Promise<NetworkAccessStatus>): Promise<boolean> {
+  async function run(action: () => Promise<NetworkAccessStatus>, setError: (error: string | null) => void): Promise<boolean> {
     // Every control that sends a change is disabled while one is out.
     if (pending) return false
     sendChange({ type: 'send' })
@@ -149,12 +152,12 @@ export function NetworkAccessCard({ extraRows }: {
   function toggle(enabled: boolean) {
     const parsed = Number(port)
     if (!Number.isInteger(parsed) || parsed < 1024 || parsed > 65535) {
-      setError('Choose a port between 1024 and 65535.')
+      setNetworkError(PORT_RANGE_ERROR)
       shake(portRef.current)
       return
     }
     moveKey({ type: 'forget' })
-    void run(() => setNetworkAccess(enabled, parsed))
+    void run(() => setNetworkAccess(enabled, parsed), setNetworkError)
   }
 
   /** The key, read once; null when the read failed or the key changed meanwhile. */
@@ -166,9 +169,10 @@ export function NetworkAccessCard({ extraRows }: {
     try {
       const stored = await getNetworkAccessKey()
       moveKey(stored ? { type: 'readDone', seq, key: stored } : { type: 'readFailed', seq })
+      if (stored) setKeyError(null)
     } catch (err) {
       moveKey({ type: 'readFailed', seq })
-      setError(message(err))
+      setKeyError(message(err))
     }
     return knownKey(accessKey.current)
   }
@@ -199,7 +203,7 @@ export function NetworkAccessCard({ extraRows }: {
 
   function replaceKey(next: string | null) {
     moveKey({ type: 'forget' })
-    void run(() => setNetworkAccessKey(next)).then((ok) => {
+    void run(() => setNetworkAccessKey(next), setKeyError).then((ok) => {
       // A refused key shakes the field and stays in it to be fixed.
       if (ok) setCustomKey('')
       else shake(customKeyRef.current)
@@ -251,16 +255,20 @@ export function NetworkAccessCard({ extraRows }: {
             ref={portRef}
             id="network-access-port"
             value={port}
-            onChange={(event) => setPort(event.target.value.replace(/\D/g, ''))}
+            onChange={(event) => {
+              setPort(event.target.value.replace(/\D/g, ''))
+              // The port's own complaint goes with the next keystroke; a refused change stays said.
+              if (networkError === PORT_RANGE_ERROR) setNetworkError(null)
+            }}
             inputMode="numeric"
             className="h-9 w-28 font-mono"
             disabled={pending || switchOn}
           />
         </PanelRow>
 
-        {error ? (
+        {networkError ? (
           <div className="px-4 py-3">
-            <Callout tone="error" role="alert">{error}</Callout>
+            <Callout tone="error" role="alert">{networkError}</Callout>
           </div>
         ) : null}
 
@@ -353,6 +361,7 @@ export function NetworkAccessCard({ extraRows }: {
                     Use key…
                   </Button>
                 </div>
+                {keyError ? <Callout tone="error" role="alert">{keyError}</Callout> : null}
               </div>
             </PanelRow>
         </PanelSection>
@@ -379,5 +388,7 @@ export function NetworkAccessCard({ extraRows }: {
     </div>
   )
 }
+
+const PORT_RANGE_ERROR = 'Choose a port between 1024 and 65535.'
 
 const CODE_BOX = 'min-w-0 flex-1 truncate rounded-control border border-(--color-border-subtle) bg-(--bg-page) px-2.5 py-2 font-mono text-xs text-(--color-text) select-text'

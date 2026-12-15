@@ -342,7 +342,8 @@ impl McpHubTool {
             }
             self.check_server(s, &plugins, workspace)?;
         }
-        let hits = rank(query, server, &self.candidates(server, &plugin_tools, workspace), limit);
+        let found = self.candidates(server, &plugin_tools, workspace);
+        let hits = rank(query, server, &found, limit);
         let statuses = self.manager.statuses_in(workspace);
         let mut out = if hits.is_empty() {
             let mut out = if query.trim().is_empty() { "No MCP tools are available.".to_string() } else { format!("No MCP tools match '{}'.", query.trim()) };

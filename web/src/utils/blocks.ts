@@ -527,20 +527,6 @@ export function appendToolOutputInto(
   return true
 }
 
-/** Copy-on-write `appendToolOutputInto`: the original array when nothing matched. */
-export function appendToolOutput(
-  blocks: ContentBlock[],
-  name: string,
-  toolCallId: string | undefined,
-  text: string,
-): ContentBlock[] {
-  const i = toolOutputTarget(blocks, name, toolCallId)
-  if (i < 0) return blocks
-  const result = [...blocks]
-  result[i] = withToolOutput(blocks[i], text)
-  return result
-}
-
 /** Read ``state`` off a ``compaction`` block's ``extra`` bag. */
 function getCompactionState(block: ContentBlock): 'compacting' | 'compacted' | null {
   if (block.type !== 'compaction') return null
@@ -588,14 +574,6 @@ export function appendCompactionContentInto(blocks: ContentBlock[], text: string
     }
   }
   return false
-}
-
-export function appendCompactionContent(
-  blocks: ContentBlock[],
-  text: string,
-): ContentBlock[] {
-  const next = [...blocks]
-  return appendCompactionContentInto(next, text) ? next : blocks
 }
 
 /** summarization_end — flip the trailing ``compacting`` block to

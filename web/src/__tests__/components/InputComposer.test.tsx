@@ -656,7 +656,7 @@ describe("InputComposer — run deck", () => {
     expect(screen.queryByRole("button", { name: "Expand input bar" })).toBeNull()
   })
 
-  it("puts + on the left, context and model on the right, then Send", () => {
+  it("puts +, the run chip and the context ring on the left, Send alone on the right", () => {
     render(
       <InputComposer
         onSubmit={() => {}}
@@ -666,7 +666,9 @@ describe("InputComposer — run deck", () => {
     )
     const deck = document.querySelector("[data-run-deck]") as HTMLElement
     const names = Array.from(deck.querySelectorAll("button")).map((b) => b.getAttribute("aria-label") ?? b.textContent)
-    expect(names).toEqual(["Attach file", "Context", "Run chip", "Send message"])
+    expect(names).toEqual(["Attach file", "Run chip", "Context", "Send message"])
+    const spacer = Array.from(deck.children).find((child) => child.className.includes("flex-1"))!
+    expect(spacer.nextElementSibling).toBe(screen.getByRole("button", { name: "Send message" }))
   })
 
   it("hands the + control actions that start a mention at the caret", async () => {

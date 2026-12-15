@@ -255,7 +255,7 @@ impl PlanTool {
         let sid = appv3_db::codec::api_uuid(&appv3_db::codec::db_id(&self.session_id));
         let qid = appv3_db::codec::api_uuid(&row.id);
         let body = summary.map(String::from).or_else(|| plan::title(&doc.content)).unwrap_or_else(|| format!("Review plan revision {}", doc.revision));
-        super::publish_input_needed(&self.pool, &self.session_id, &qid, "Plan ready", |_| body).await;
+        super::publish_input_needed(&self.pool, &self.session_id, &qid, "Plan ready", super::Ask::Plan, |_| body).await;
         tracing::info!("plan_submitted session_id={} revision={} question_id={}", self.session_id, doc.revision, qid);
         Err(ToolError::Suspended(Suspension::Question { question_id: qid, session_id: sid }))
     }

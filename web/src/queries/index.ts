@@ -7,7 +7,6 @@ export { useChatWorkspace } from './useChatWorkspace'
 export {
   useAgentSettingsQuery,
   useRegistryQuery,
-  useUpdateAgentSettingsMutation,
 } from './useAgentSettingsQueries'
 export {
   useSkillFilesQuery,
@@ -22,6 +21,13 @@ export {
   useSaveMemoryFileMutation,
   useDeleteMemoryFileMutation,
 } from './useMemoryQuery'
+export {
+  useAgentProfilesQuery,
+  useAgentFileQuery,
+  useSaveAgentFileMutation,
+  useCreateAgentFileMutation,
+  useDeleteAgentFileMutation,
+} from './useAgentProfilesQuery'
 export { useObservabilitySummaryQuery } from './useObservabilitySummaryQuery'
 export {
   useInfiniteTracesQuery,

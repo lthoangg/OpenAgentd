@@ -10,7 +10,10 @@
 // * a remote push whose payload says `"t": "approval"` (the cloud's "A
 //   device wants to join your account", which carries no secret);
 // * a remote push the Notification Service Extension opened: the session it
-//   is about and the computer that sealed it (`session`, `sender`);
+//   is about and the computer that sealed it (`session`, `sender`), and,
+//   for one of its answer actions (`Shared/NotificationActions.swift`), the
+//   question and the option chosen (`question`, `answer`) for the app to
+//   send once the session is open;
 // * a notification the app posted itself, by its id (the web UI remembers
 //   which session and server each id is about).
 // Taps on the app's own notifications are not forwarded to the plugin: it
@@ -63,8 +66,9 @@ private final class NotificationTaps: NSObject, UNUserNotificationCenterDelegate
         onTap?()
     }
 
-    /// What a tap on this notification's body opens, or nil.
-    static func tap(for request: UNNotificationRequest) -> [String: Any]? {
+    /// What a tap on this notification's body, or one of its actions, opens,
+    /// or nil.
+    static func tap(for request: UNNotificationRequest, action: String = UNNotificationDefaultActionIdentifier) -> [String: Any]? {
         let content = request.content
         let remote = request.trigger?.isKind(of: UNPushNotificationTrigger.self) == true
         if remote {
@@ -74,6 +78,12 @@ private final class NotificationTaps: NSObject, UNUserNotificationCenterDelegate
             guard let session = content.userInfo["session"] as? String, !session.isEmpty else { return nil }
             var tap: [String: Any] = ["kind": "session", "session": session]
             if let sender = content.userInfo["sender"] as? String, !sender.isEmpty { tap["sender"] = sender }
+            let options = content.userInfo["options"] as? [String] ?? []
+            if let question = content.userInfo["q"] as? String, !question.isEmpty,
+               let answer = NotificationActions.answer(action: action, options: options) {
+                tap["question"] = question
+                tap["answer"] = answer
+            }
             return tap
         }
         guard let id = Int(request.identifier) else { return nil }
@@ -87,12 +97,19 @@ private final class NotificationTaps: NSObject, UNUserNotificationCenterDelegate
     ) {
         let request = response.notification.request
         let remote = request.trigger?.isKind(of: UNPushNotificationTrigger.self) == true
-        if response.actionIdentifier == UNNotificationDefaultActionIdentifier {
+        let action = response.actionIdentifier
+        let ours = remote && request.content.categoryIdentifier.hasPrefix(NotificationActions.prefix)
+        if action == UNNotificationDefaultActionIdentifier {
             if let tap = Self.tap(for: request) { push(tap) }
             if !remote {
                 completionHandler()
                 return
             }
+        } else if ours {
+            // An answer, Review plan or Open: each opens the session.
+            if let tap = Self.tap(for: request, action: action) { push(tap) }
+            completionHandler()
+            return
         }
         if let inner, inner.responds(to: #selector(UNUserNotificationCenterDelegate.userNotificationCenter(_:didReceive:withCompletionHandler:))) {
             inner.userNotificationCenter?(center, didReceive: response, withCompletionHandler: completionHandler)

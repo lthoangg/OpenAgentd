@@ -7,6 +7,7 @@
 //! its own process, so tests that set environment variables stay isolated.
 //! Run one file's tests with `cargo nextest run -p appv3-api <file_stem>::`.
 
+mod agent_profiles;
 mod cloud_approval_key_stdin;
 mod cloud_client_only_e2e;
 mod cloud_controller_e2e;
@@ -24,6 +25,7 @@ mod local_app;
 mod mcp_gallery;
 mod mcp_secrets;
 mod mcp_sign_in;
+mod mcp_startup;
 mod memory_routes;
 mod plugin_bundle_provider;
 mod plugin_bundles;
@@ -32,6 +34,7 @@ mod plugin_marketplace;
 mod plugin_ui;
 mod provider_credentials;
 mod session_activity_list;
+mod session_agents_list;
 mod terminal_ws;
 mod usage_rate_limit;
 mod web_search_api;

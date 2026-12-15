@@ -57,10 +57,10 @@ describe('RunChip on a phone', () => {
     expect(model.className).not.toContain('font-mono')
   })
 
-  it('holds model and thinking in one sheet', () => {
+  it('holds model and thinking in one sheet', async () => {
     renderChip()
     fireEvent.click(screen.getByRole('button', { name: /^Model / }))
-    const sheet = screen.getByRole('dialog', { name: 'Model and thinking' })
+    const sheet = await screen.findByRole('dialog', { name: 'Model and thinking' })
     expect(within(sheet).queryByRole('radiogroup', { name: 'Mode' })).toBeNull()
     expect(isOverlayOpen(useUIStore.getState(), 'runPicker')).toBe(true)
   })

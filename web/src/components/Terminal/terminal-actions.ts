@@ -4,7 +4,7 @@
  * chat. They take a structural slice of xterm's Terminal, so they are testable
  * without the renderer.
  */
-import { requestComposerInsert } from '@/lib/composer-insert'
+import { requestComposerInsert } from '@/lib/composer/composer-insert'
 
 export interface SelectionTerminal {
   hasSelection: () => boolean

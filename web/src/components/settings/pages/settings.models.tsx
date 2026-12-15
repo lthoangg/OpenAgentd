@@ -16,7 +16,6 @@ import { TEXT } from '@/components/settings/tokens'
 import { cn } from '@/lib/utils'
 import { useIsPhone } from '@/hooks/use-is-phone'
 import { ProviderCard } from './settings.models/ProviderCard'
-import { DefaultModelCard } from '@/components/settings/DefaultModelCard'
 
 // ─── Groups ──────────────────────────────────────────────────────────────────
 
@@ -73,11 +72,9 @@ export function ModelsSettingsPage() {
 
   return (
     <SettingsPage
-      title="Models & keys"
-      description="The default model, and the accounts and API keys models come from. Keys stay on this computer."
+      title="Model providers"
+      description="The accounts and API keys models come from. Keys stay on this computer."
     >
-      <DefaultModelCard />
-
       {providersQ.isLoading ? (
         <SettingsListSkeleton label="Loading models" rows={4} />
       ) : providersQ.error ? (

@@ -10,6 +10,7 @@ use std::cell::{Cell, OnceCell, RefCell};
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::rc::Rc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -28,6 +29,28 @@ const DEFAULT_RUN_TIMEOUT: Duration = Duration::from_secs(600);
 pub type NativeFn = Arc<dyn Fn(Value) -> Result<Value, String> + Send + Sync>;
 /// A Rust closure handed to one plugin call (`{"$oadCallback": id}` in the args).
 pub type CallbackFn = Arc<dyn Fn(Vec<Value>) -> Value + Send + Sync>;
+
+/// How many times this process read the system's root certificates.
+static NATIVE_ROOT_LOADS: AtomicUsize = AtomicUsize::new(0);
+
+/// The system's root certificates, read once per process: on macOS that
+/// reads the keychain and takes seconds, and every plugin's client needs
+/// them. A client given these trusts exactly what reqwest's own native
+/// roots would: the same certificates, without those rustls cannot parse,
+/// which reqwest skips too.
+fn native_roots() -> &'static [reqwest::Certificate] {
+    static ROOTS: OnceLock<Vec<reqwest::Certificate>> = OnceLock::new();
+    ROOTS.get_or_init(|| {
+        NATIVE_ROOT_LOADS.fetch_add(1, Ordering::Relaxed);
+        let mut probe = rustls::RootCertStore::empty();
+        rustls_native_certs::load_native_certs()
+            .certs
+            .into_iter()
+            .filter(|cert| probe.add(cert.clone()).is_ok())
+            .filter_map(|cert| reqwest::Certificate::from_der(&cert).ok())
+            .collect()
+    })
+}
 
 fn natives() -> &'static Mutex<HashMap<String, NativeFn>> {
     static N: OnceLock<Mutex<HashMap<String, NativeFn>>> = OnceLock::new();
@@ -105,8 +128,7 @@ pub struct HostState {
     pub plugin: String,
     /// What a plugin bundle's code may do; `None` = unrestricted (v1 plugins).
     policy: Option<Policy>,
-    /// Built on first `fetch`: loading the native root store costs ~100 ms, and
-    /// most plugins (tool hooks) never make a request.
+    /// Built on first `fetch`: most plugins (tool hooks) never make a request.
     client: OnceCell<reqwest::Client>,
     next_id: Cell<u64>,
     servers: RefCell<HashMap<u64, Rc<tokio::net::TcpListener>>>,
@@ -144,6 +166,14 @@ impl HostState {
     fn client(&self) -> &reqwest::Client {
         self.client.get_or_init(|| {
             let mut b = reqwest::Client::builder().pool_idle_timeout(Duration::from_secs(90));
+            // With none readable, reqwest reads them itself and says why it failed.
+            let roots = native_roots();
+            if !roots.is_empty() {
+                b = b.tls_built_in_native_certs(false);
+                for cert in roots {
+                    b = b.add_root_certificate(cert.clone());
+                }
+            }
             if let Some(p) = &self.policy {
                 b = b.redirect(p.redirect_policy());
             }
@@ -679,7 +709,12 @@ async fn accept(st: &HostState, arg: &Value) -> NResult {
     };
     let fut = async {
         loop {
-            let Ok((mut sock, _)) = listener.accept().await else { continue };
+            let Ok((mut sock, _)) = listener.accept().await else {
+                // Out of file descriptors fails every accept at once: wait
+                // instead of spinning a core until the plugin gives up.
+                tokio::time::sleep(Duration::from_millis(100)).await;
+                continue;
+            };
             let mut buf = vec![0u8; 16384];
             let mut n = 0;
             loop {
@@ -768,6 +803,13 @@ mod tests {
 
     fn st() -> Rc<HostState> {
         HostState::new("t", None)
+    }
+
+    #[test]
+    fn plugins_read_the_system_root_certificates_once() {
+        HostState::new("first", None).client();
+        HostState::new("second", None).client();
+        assert_eq!(NATIVE_ROOT_LOADS.load(Ordering::Relaxed), 1);
     }
 
     #[tokio::test]

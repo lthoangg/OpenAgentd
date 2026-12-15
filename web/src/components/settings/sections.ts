@@ -3,8 +3,8 @@
  *
  * The single source for grouping, order, labels, icons and the one-line
  * descriptions shown in the section list. Every page is a row of the
- * sidebar, under a heading for what it is about: General, Agent (Models &
- * keys first, then what the agent uses and remembers), Remote control,
+ * sidebar, under a heading for what it is about: General, Agent (Model
+ * providers and Agents first, then what the agent uses and remembers), Remote control,
  * Extensions (Skills, Connectors, Plugins), then About apart at the bottom.
  * No page is a list of links to others. The content switch stays in
  * SettingsModal because each section takes genuinely different props; it
@@ -13,6 +13,7 @@
 import {
   AppWindow,
   BookOpen,
+  Bot,
   FolderTree,
   Globe,
   Info,
@@ -85,7 +86,8 @@ const SECTION_DEFS = {
   chat: { label: 'Session view', description: 'How much detail sessions show, and when previews open', keywords: ['general', 'transcript'], icon: MessageSquare, group: 'general' },
   desktop: { label: 'Desktop app', description: 'Open at login, the notch', keywords: ['general', 'desktop', 'this mac', 'startup'], icon: AppWindow, group: 'general', desktopOnly: true },
   // Agent: what it runs on, then what it may use and what it remembers.
-  models: { label: 'Models & keys', description: 'Default model, providers, keys', keywords: ['agent', 'models', 'providers', 'provider', 'default model', 'thinking level', 'api keys', 'tokens', 'credentials', 'environment variables'], icon: KeyRound, group: 'agent' },
+  models: { label: 'Model providers', description: 'Providers, keys and accounts', keywords: ['agent', 'models', 'providers', 'provider', 'api keys', 'tokens', 'credentials', 'environment variables'], icon: KeyRound, group: 'agent' },
+  agents: { label: 'Agents', description: 'Agent files: the model and instructions of each', keywords: ['agent', 'agent profile', 'profiles', 'openagentd.md', 'default model', 'subagent', 'helper', 'team', 'persona', 'role', 'instructions'], icon: Bot, group: 'agent' },
   tools: { label: 'Tools', description: 'Built-in tools the agent can use', keywords: ['agent', 'built-in tools', 'capabilities'], icon: Wrench, group: 'agent' },
   permissions: { label: 'Permissions', description: 'Which tool calls run, ask first, or are refused', keywords: ['agent', 'approval', 'approve', 'allow', 'deny', 'ask', 'rules', 'restricted', 'developer', 'preset', 'ask first', 'shell off'], icon: ShieldCheck, group: 'agent' },
   web_search: { label: 'Web search', description: 'Free search, Exa, Firecrawl and your models, in order', keywords: ['agent', 'exa', 'firecrawl', 'search api key', 'search engine', 'duckduckgo', 'google search', 'fallback'], icon: Globe, group: 'agent' },
@@ -97,7 +99,7 @@ const SECTION_DEFS = {
   account_devices: { label: 'Account devices', description: "Your account's computers and phones", keywords: ['devices', 'remote control', 'account', 'cloud', 'sign in', 'connect your phone', 'add a device', 'phones'], icon: MonitorSmartphone, group: 'remote', capability: 'api.cloud', inApps: true },
   skills: { label: 'Skills', description: 'Reusable instruction packs', keywords: ['extensions', 'skill.md', 'instructions'], icon: Sparkles, group: 'extensions' },
   connectors: { label: 'Connectors', description: 'Outside tools and services the agent can use', keywords: ['extensions', 'mcp servers', 'mcp', 'model context protocol'], icon: Plug, group: 'extensions' },
-  plugins: { label: 'Plugins', description: 'Skills, connectors and tools from plugins', keywords: ['extensions', 'bundles'], icon: Puzzle, group: 'extensions', capability: 'api.plugins' },
+  plugins: { label: 'Plugins', description: 'Skills, connectors, tools and agents from plugins', keywords: ['extensions', 'bundles'], icon: Puzzle, group: 'extensions', capability: 'api.plugins' },
   about: { label: 'About', description: 'Version, updates and the usage count', keywords: ['about openagentd', 'usage count', 'privacy', 'telemetry', 'analytics', 'do not track'], icon: Info, group: 'footer' },
 } satisfies Record<TopLevelSection, Omit<SettingsSectionDef, 'id'>>
 
@@ -110,11 +112,6 @@ const BY_ID = new Map(SETTINGS_SECTIONS.map((s) => [s.id, s]))
 /** The sidebar row a (possibly nested) section shows under. */
 export function sectionDef(section: SettingsSection): SettingsSectionDef | undefined {
   return BY_ID.get(parentSection(section))
-}
-
-/** Whether a section is one of the pages in the sidebar. */
-export function isTopLevel(section: SettingsSection): section is TopLevelSection {
-  return BY_ID.has(section as TopLevelSection)
 }
 
 /** Which sidebar row a section belongs to: an editor's list, else itself. */

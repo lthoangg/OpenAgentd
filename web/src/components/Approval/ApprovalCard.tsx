@@ -4,6 +4,9 @@
  * on every width; "Reply in chat" brings the composer back, and a message
  * sent then closes the card (the call is not run).
  *
+ * Why it asked and what Always allow would add sit in one closed Details
+ * row, so the card is the call and its answers.
+ *
  * **Allow once** runs this call. **Always allow** adds the rule the card
  * names, then runs it; it is missing when a plugin asked, since a rule
  * cannot silence a plugin. **Deny…** opens an optional reason, which the
@@ -113,11 +116,16 @@ export function ApprovalCard({ card, onReply }: { card: Card; onReply: () => voi
             <pre className="mt-1.5 max-h-60 scroll-y rounded-md bg-(--bg-key) px-2.5 py-1.5 font-mono text-code whitespace-pre-wrap [overflow-wrap:anywhere]">{JSON.stringify(card.arguments, null, 2)}</pre>
           </details>
         )}
-        {card.reasons.length > 0 && (
-          <p className="text-meta text-(--color-text-muted)">Why: {card.reasons.map(reasonText).join('; ')}</p>
-        )}
-        {card.alwaysRule && !explaining && (
-          <p className="text-meta text-(--color-text-muted) [overflow-wrap:anywhere]">Always allow adds <code className="font-mono">allow {card.alwaysRule}</code></p>
+        {(card.reasons.length > 0 || (card.alwaysRule && !explaining)) && (
+          <details className="text-xs">
+            <summary className="touch-hit relative cursor-pointer text-(--color-text-2)">Details</summary>
+            <div className="mt-1 flex flex-col gap-1 text-meta text-(--color-text-muted)">
+              {card.reasons.length > 0 && <p>Why: {card.reasons.map(reasonText).join('; ')}</p>}
+              {card.alwaysRule && !explaining && (
+                <p className="[overflow-wrap:anywhere]">Always allow adds <code className="font-mono">allow {card.alwaysRule}</code></p>
+              )}
+            </div>
+          </details>
         )}
         {explaining && (
           <label className="flex flex-col gap-1 text-meta text-(--color-text-muted)">

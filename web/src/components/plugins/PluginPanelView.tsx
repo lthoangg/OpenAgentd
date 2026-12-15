@@ -13,7 +13,7 @@ import { callPluginPanelTool, issuePluginPanelFrameUrl, issuePluginSettingsFrame
 import { usePluginPanelStore } from '@/stores/usePluginPanelStore'
 import { useFrameKeys } from '@/lib/keyboard/frames'
 import { openExternalUrl } from '@/lib/open-external'
-import { requestComposerInsert } from '@/lib/composer-insert'
+import { requestComposerInsert } from '@/lib/composer/composer-insert'
 import {
   currentTheme,
   DeferredPostMessageTransport,

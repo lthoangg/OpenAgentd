@@ -41,14 +41,15 @@ describe('SidebarFoot', () => {
     expect(screen.getAllByText("Can't reach")).toHaveLength(2)
   })
 
-  it('adds the palette and Usage in the drawer only', () => {
+  it('offers Usage everywhere and the palette in the drawer only', () => {
     health = { isError: false, isSuccess: true }
     render(<SidebarFoot layout="drawer" onOpenPalette={() => {}} />)
     expect(screen.getByRole('button', { name: 'Command palette' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Usage' })).toBeTruthy()
     cleanup()
     render(<SidebarFoot />)
-    expect(screen.queryByRole('button', { name: 'Usage' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Usage' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Command palette' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Settings' })).toBeTruthy()
   })
 

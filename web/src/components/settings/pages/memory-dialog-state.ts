@@ -1,8 +1,9 @@
 import { defineMachine } from '@/utils/machine'
 
 /**
- * The Memory page's dialogs (``settings.memory``): one at a time, so two
- * stacked, or "creating" with no New page dialog, cannot be stated.
+ * The dialogs of a page that edits files (``settings.memory``, and
+ * ``settings.agents`` for agent files): one at a time, so two stacked, or
+ * "creating" with no New page dialog, cannot be stated.
  *
  * - ``naming``: the New page dialog; ``error`` says why the path was refused.
  *   The path typed is form input, kept by the page (it outlives a Cancel).

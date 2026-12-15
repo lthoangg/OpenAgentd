@@ -6,7 +6,7 @@ import { createSessionSlice } from './session-slice'
 import { createStreamSlice, clearReconnectTimer } from './stream-slice'
 import { createPendingSlice } from './pending-slice'
 import { createUISlice } from './ui-slice'
-import { FAILURE_SOURCES } from './failure-state'
+import { FAILURE_SOURCES, isProviderFailure } from './failure-state'
 import { markPageUnloading, pageUnloading } from '@/stores/page-life'
 import type { AgentStore } from './types'
 
@@ -20,21 +20,6 @@ export type {
   AgentStoreState,
   AgentStore,
 } from './types'
-
-export function isProviderError(title?: string, message?: string, code?: string, category?: string): boolean {
-  if (category === 'provider') return true
-  if (code?.startsWith('provider_') || code === 'agent_not_configured') return true
-  const combined = `${title ?? ''} ${message ?? ''}`.toLowerCase()
-  return (
-    combined.includes('provider') ||
-    combined.includes('rate limit') ||
-    combined.includes('429') ||
-    combined.includes('invalid api key') ||
-    combined.includes('authentication') ||
-    combined.includes('anthropic') ||
-    combined.includes('openai')
-  )
-}
 
 /** A title for an error that came without one. An action the user took names its own (`actionError`). */
 export function inferErrorTitle(message: string, category?: string): string {
@@ -91,7 +76,7 @@ useAgentStore.subscribe((state, prev) => {
     const code = isObj ? err.code : undefined
 
     // Provider errors are displayed in-transcript in the chat area and kept there — skip floating toasts for them.
-    if (isProviderError(customTitle, message, code, category)) {
+    if (isProviderFailure(customTitle, message, code, category)) {
       continue
     }
 

@@ -4,23 +4,12 @@
  * transcript and the error banner.
  */
 import { generateBlockId } from '@/utils/blocks'
-import { applyFailure } from './failure-state'
+import { applyFailure, isProviderFailure } from './failure-state'
 import { appendLocalBlocks, ensureAgent } from './helpers'
 import { applyRun, isLiveStatus, markRowRunning, reportAgents, setAgentStatus } from './run-state'
 import { commitLiveBlocks } from './sse-turn'
 import type { AgentError, StoreSet } from './types'
 import type { ContentBlock } from '@/api/types'
-
-/** True when a failure is the model provider's, so the transcript shows it. */
-function isProviderFailure(title: string | undefined, message: string, code?: string, category?: AgentError['category']): boolean {
-  const text = `${title ?? ''} ${message}`.toLowerCase()
-  return category === 'provider' ||
-    Boolean(code?.startsWith('provider_')) ||
-    text.includes('provider') ||
-    text.includes('rate limit') ||
-    text.includes('quota') ||
-    text.includes('invalid api key')
-}
 
 export function onAgentStatus(set: StoreSet, d: Record<string, unknown>) {
   const agent = d.agent as string

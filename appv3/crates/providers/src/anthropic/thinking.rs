@@ -7,6 +7,10 @@ use crate::registry::get_model_thinking_levels;
 use crate::types::{kw_str, Kwargs};
 use serde_json::{json, Map, Value};
 
+/// Claude 4.x models from before adaptive thinking, by id prefix (with
+/// Claude 3 and the minor-less Claude 4 ids below). Only shrinks.
+const LEGACY_BUDGET_MODELS: [&str; 6] = ["claude-opus-4-5", "claude-sonnet-4-5", "claude-haiku-4-5", "claude-opus-4-1", "claude-opus-4-0", "claude-sonnet-4-0"];
+
 /// Models from before adaptive thinking, which take a `budget_tokens` budget
 /// instead. Every other model gets adaptive thinking, so a new release works
 /// without a code change. Matches the dated, Bedrock (`us.anthropic.…-v1:0`)
@@ -19,7 +23,7 @@ fn uses_budget_thinking(model: &str) -> bool {
     if n.starts_with("claude-3") {
         return true;
     }
-    if ["claude-opus-4-5", "claude-sonnet-4-5", "claude-haiku-4-5", "claude-opus-4-1", "claude-opus-4-0", "claude-sonnet-4-0"].iter().any(|p| n.starts_with(p)) {
+    if LEGACY_BUDGET_MODELS.iter().any(|p| n.starts_with(p)) {
         return true;
     }
     // The first Claude 4 ids carry no minor version: `claude-sonnet-4`,

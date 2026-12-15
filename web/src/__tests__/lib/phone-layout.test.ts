@@ -22,11 +22,16 @@ describe('phone layout contracts', () => {
   })
 
   // Phone fields are 14–17px with Text size (the phone scale), under the 16px
-  // at which iOS stops zooming a focused field. maximum-scale=1 is what keeps
-  // the page still.
-  it('keeps iOS from zooming the page when a field takes focus', () => {
+  // at which iOS stops zooming a focused field. The apps' maximum-scale=1 keeps
+  // the page still; a phone browser, which may zoom (WCAG 1.4.4), sets its
+  // fields to 16px instead.
+  it('keeps iOS from zooming the page when a field takes focus, while a browser can still pinch', () => {
     const html = readFileSync(fileURLToPath(new URL('../../../index.html', import.meta.url)), 'utf8')
-    expect(html).toMatch(/<meta name="viewport" content="[^"]*maximum-scale=1\.0[^"]*"/)
+    expect(html).toMatch(/<meta name="viewport" content="[^"]*"/)
+    expect(html).not.toMatch(/maximum-scale|user-scalable/)
+    expect(readFileSync(fileURLToPath(new URL('../../lib/mobile-app.ts', import.meta.url)), 'utf8')).toContain('maximum-scale=1.0')
+    const css = readFileSync(fileURLToPath(new URL('../../index.css', import.meta.url)), 'utf8')
+    expect(css).toMatch(/@supports \(-webkit-touch-callout: none\)[\s\S]*html:not\(\[data-mobile-app\]\)[\s\S]*font-size: 16px/)
   })
 
   it('puts first-run provider picks in one column under 360px', () => {

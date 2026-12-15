@@ -20,6 +20,13 @@ pub(super) enum TurnStream {
     /// yet. The expiry slides with each event, capped at the hard lifetime
     /// from `created_at`.
     Streaming { created_at: Instant, last_event_at: Instant, error: Option<String> },
+    /// No turn runs: the session waits on its open question, and this entry
+    /// only carries that card to a client that attaches
+    /// ([`super::StreamStore::ensure_parked_turn`]). It expires like a
+    /// streaming turn, and ends when the question is resolved. It replaces a
+    /// `parked` flag beside `Streaming`, which every reader but `running()`
+    /// read as a live turn.
+    Parked { created_at: Instant, last_event_at: Instant },
     /// The turn ended; its blob is kept briefly for diagnostics.
     Finished { error: Option<String>, expires_at: Instant },
 }
@@ -28,6 +35,10 @@ pub(super) enum TurnStream {
 pub(super) enum StreamEvent {
     /// A turn starts (or starts again, keeping its subscribers).
     Begin(Instant),
+    /// A session waiting on its question gets an entry to carry the card.
+    Park(Instant),
+    /// The parked question was answered or dismissed and no turn followed.
+    Resolve(Instant),
     /// An event of the turn arrived.
     Touch(Instant),
     /// The turn's `error` event.
@@ -51,17 +62,25 @@ impl Machine for TurnStreamMachine {
     const TRANSITIONS: &'static [(&'static str, &'static str, &'static str)] = &[
         ("absent", "begin", "streaming"),
         ("streaming", "begin", "streaming"),
+        ("parked", "begin", "streaming"),
         ("finished", "begin", "streaming"),
+        ("absent", "park", "parked"),
+        ("parked", "resolve", "finished"),
         ("streaming", "touch", "streaming"),
+        ("parked", "touch", "parked"),
         ("streaming", "fail", "streaming"),
         ("streaming", "finish", "finished"),
+        ("parked", "finish", "finished"),
         // `done` and then `mark_done`: the second keeps the error and moves the expiry.
         ("finished", "finish", "finished"),
         ("streaming", "renew", "streaming"),
+        ("parked", "renew", "parked"),
         ("streaming", "expire", "absent"),
+        ("parked", "expire", "absent"),
         ("finished", "expire", "absent"),
         ("absent", "clear", "absent"),
         ("streaming", "clear", "absent"),
+        ("parked", "clear", "absent"),
         ("finished", "clear", "absent"),
     ];
     type State = TurnStream;
@@ -71,6 +90,7 @@ impl Machine for TurnStreamMachine {
         match s {
             TurnStream::Absent => "absent",
             TurnStream::Streaming { .. } => "streaming",
+            TurnStream::Parked { .. } => "parked",
             TurnStream::Finished { .. } => "finished",
         }
     }
@@ -78,6 +98,8 @@ impl Machine for TurnStreamMachine {
     fn event_kind(e: &StreamEvent) -> &'static str {
         match e {
             StreamEvent::Begin(_) => "begin",
+            StreamEvent::Park(_) => "park",
+            StreamEvent::Resolve(_) => "resolve",
             StreamEvent::Touch(_) => "touch",
             StreamEvent::Fail(_) => "fail",
             StreamEvent::Finish(_) => "finish",
@@ -92,14 +114,19 @@ impl Machine for TurnStreamMachine {
         let streaming = |at: Instant| S::Streaming { created_at: at, last_event_at: at, error: None };
         match (s, e) {
             (_, StreamEvent::Clear) => Some(S::Absent),
-            (_, StreamEvent::Begin(now)) => Some(streaming(*now)),
+            (S::Absent | S::Streaming { .. } | S::Parked { .. } | S::Finished { .. }, StreamEvent::Begin(now)) => Some(streaming(*now)),
+            (S::Absent, StreamEvent::Park(now)) => Some(S::Parked { created_at: *now, last_event_at: *now }),
+            (S::Parked { .. }, StreamEvent::Resolve(now)) => Some(S::Finished { error: None, expires_at: *now + FINISHED_TURN_TTL }),
+            (S::Parked { created_at, .. }, StreamEvent::Touch(now)) => Some(S::Parked { created_at: *created_at, last_event_at: *now }),
+            (S::Parked { .. }, StreamEvent::Renew(now)) => Some(S::Parked { created_at: *now, last_event_at: *now }),
+            (S::Parked { .. }, StreamEvent::Finish(now)) => Some(S::Finished { error: None, expires_at: *now + FINISHED_TURN_TTL }),
             (S::Streaming { created_at, error, .. }, StreamEvent::Touch(now)) => Some(S::Streaming { created_at: *created_at, last_event_at: *now, error: error.clone() }),
             (S::Streaming { created_at, last_event_at, .. }, StreamEvent::Fail(message)) => {
                 Some(S::Streaming { created_at: *created_at, last_event_at: *last_event_at, error: Some(message.clone()) })
             }
             (S::Streaming { error, .. } | S::Finished { error, .. }, StreamEvent::Finish(now)) => Some(S::Finished { error: error.clone(), expires_at: *now + FINISHED_TURN_TTL }),
             (S::Streaming { .. }, StreamEvent::Renew(now)) => Some(streaming(*now)),
-            (S::Streaming { .. } | S::Finished { .. }, StreamEvent::Expire) => Some(S::Absent),
+            (S::Streaming { .. } | S::Parked { .. } | S::Finished { .. }, StreamEvent::Expire) => Some(S::Absent),
             _ => None,
         }
     }
@@ -135,11 +162,21 @@ impl Lifecycle {
         matches!(self.0, TurnStream::Streaming { .. })
     }
 
+    /// Waiting on its question, with no turn running.
+    pub(super) fn is_parked(&self) -> bool {
+        matches!(self.0, TurnStream::Parked { .. })
+    }
+
+    /// A client may attach: a turn runs, or a parked question waits.
+    pub(super) fn is_live(&self) -> bool {
+        self.is_streaming() || self.is_parked()
+    }
+
     /// The error the turn failed with, until the next turn starts.
     pub(super) fn error(&self) -> Option<&str> {
         match &self.0 {
             TurnStream::Streaming { error, .. } | TurnStream::Finished { error, .. } => error.as_deref(),
-            TurnStream::Absent => None,
+            TurnStream::Absent | TurnStream::Parked { .. } => None,
         }
     }
 
@@ -152,7 +189,9 @@ impl Lifecycle {
     pub(super) fn expired(&self, now: Instant) -> bool {
         match &self.0 {
             TurnStream::Absent => false,
-            TurnStream::Streaming { created_at, last_event_at, .. } => (*last_event_at + STREAM_TTL).min(*created_at + MAX_TURN_LIFETIME) <= now,
+            TurnStream::Streaming { created_at, last_event_at, .. } | TurnStream::Parked { created_at, last_event_at } => {
+                (*last_event_at + STREAM_TTL).min(*created_at + MAX_TURN_LIFETIME) <= now
+            }
             TurnStream::Finished { expires_at, .. } => *expires_at <= now,
         }
     }
@@ -281,9 +320,11 @@ mod tests {
     #[test]
     fn the_turn_stream_makes_exactly_the_moves_in_its_table() {
         check_table::<TurnStreamMachine>(
-            &[TurnStream::Absent, streaming(None), streaming(Some("x")), finished(None), finished(Some("x"))],
+            &[TurnStream::Absent, streaming(None), streaming(Some("x")), TurnStream::Parked { created_at: at(0), last_event_at: at(0) }, finished(None), finished(Some("x"))],
             &[
                 StreamEvent::Begin(at(1)),
+                StreamEvent::Park(at(1)),
+                StreamEvent::Resolve(at(1)),
                 StreamEvent::Touch(at(1)),
                 StreamEvent::Fail("boom".into()),
                 StreamEvent::Finish(at(1)),
@@ -292,6 +333,17 @@ mod tests {
                 StreamEvent::Clear,
             ],
         );
+    }
+
+    /// A parked entry runs nothing: it cannot fail, and only a new turn
+    /// (`begin`) makes it streaming.
+    #[test]
+    fn a_parked_entry_is_not_a_running_turn() {
+        let parked = TurnStream::Parked { created_at: at(0), last_event_at: at(0) };
+        assert_eq!(TurnStreamMachine::step(&parked, &StreamEvent::Fail("x".into())), None);
+        assert!(matches!(TurnStreamMachine::step(&parked, &StreamEvent::Begin(at(1))), Some(TurnStream::Streaming { .. })));
+        assert!(matches!(TurnStreamMachine::step(&parked, &StreamEvent::Resolve(at(1))), Some(TurnStream::Finished { error: None, .. })));
+        assert_eq!(TurnStreamMachine::step(&streaming(None), &StreamEvent::Park(at(1))), None, "a running turn is never parked");
     }
 
     #[test]

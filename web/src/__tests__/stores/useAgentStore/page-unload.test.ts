@@ -8,7 +8,8 @@
 import { describe, it, expect, beforeEach } from "bun:test"
 import { resetAsyncStore } from "./async-fixture"
 import { useAgentStore } from "@/stores/useAgentStore"
-import { pageUnloading, resetPageUnloading } from "@/stores/page-life"
+import { RELOAD_GRACE_MS, markPageReloading, pageUnloading, resetPageUnloading } from "@/stores/page-life"
+import { useFakeTimers } from "../../fake-timers"
 
 beforeEach(() => {
   resetAsyncStore()
@@ -47,5 +48,33 @@ describe("the page leaving", () => {
     window.dispatchEvent(shown)
 
     expect(pageUnloading()).toBe(false)
+  })
+})
+
+describe("the app reloading itself", () => {
+  it("is leaving at once, and live again when no pagehide follows (Stay)", () => {
+    const timers = useFakeTimers()
+    try {
+      markPageReloading()
+      expect(pageUnloading()).toBe(true)
+      timers.tick(RELOAD_GRACE_MS - 1)
+      expect(pageUnloading()).toBe(true)
+      timers.tick(1)
+      expect(pageUnloading()).toBe(false)
+    } finally {
+      timers.restore()
+    }
+  })
+
+  it("stays leaving once the page goes", () => {
+    const timers = useFakeTimers()
+    try {
+      markPageReloading()
+      window.dispatchEvent(new Event("pagehide"))
+      timers.tick(RELOAD_GRACE_MS * 2)
+      expect(pageUnloading()).toBe(true)
+    } finally {
+      timers.restore()
+    }
   })
 })

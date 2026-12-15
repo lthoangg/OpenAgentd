@@ -24,8 +24,8 @@ canvas and a settings page. The journey uses the example plugin,
 
 - Settings → search "plugins" → Plugin folders → Reload; open the row for its
   settings.
-- The panel: the canvas's + menu (launcher on an empty panel; the + in
-  the bar on a phone), or the palette's "Open Release notes".
+- The panel: the canvas's + menu (the list on an empty phone panel; the
+  + in the bar on a phone), or the palette's "Open Release notes".
 - The command: ⌘K / Ctrl+K → "Draft release notes" (desktop; a phone has no
   palette).
 

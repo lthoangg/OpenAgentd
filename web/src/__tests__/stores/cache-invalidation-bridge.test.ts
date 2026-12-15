@@ -11,7 +11,7 @@
  */
 import { describe, it, expect, mock } from 'bun:test'
 import { QueryClient, type InfiniteData } from '@tanstack/react-query'
-import { bumpSessionActivity, removeSubagent, applyCacheInvalidations, patchSessionRunning, patchSessionTitle, prependSession, prependWorkspaceSession } from '@/stores/cache-invalidation-bridge'
+import { bumpSessionActivity, removeFromTeam, applyCacheInvalidations, patchSessionRunning, patchSessionTitle, prependSession, prependWorkspaceSession } from '@/stores/cache-invalidation-bridge'
 import { queryKeys } from '@/queries'
 import type { CacheInvalidation } from '@/stores/useAgentStore'
 import type { SessionPageResponse, SessionResponse } from '@/api/types'
@@ -525,6 +525,19 @@ describe('patchSessionRunning', () => {
     expect('activity' in readInfinite(client)!.pages[0].data[0]).toBe(false)
   })
 
+  // Opening a session whose plan waits for review closes its stream at
+  // once (no turn runs); that must not drop it from Needs you.
+  it('keeps a plan in review needing you when the chat\'s own stream ends the run', () => {
+    const client = new QueryClient()
+    seedInfinite(client, [[{ ...makeSession('s1', 'A'), running: false, needs_input: true, plan_review: true, activity: 'needs_input' as const }]])
+    patchSessionRunning(client, 's1', false)
+    const row = readInfinite(client)!.pages[0].data[0]
+    expect([row.activity, row.needs_input]).toEqual(['needs_input', true])
+    // The server's word still wins once the plan is decided.
+    patchSessionRunning(client, 's1', true, false, 'working')
+    expect(readInfinite(client)!.pages[0].data[0].activity).toBe('working')
+  })
+
   it('patches the flag across pages and reports the session as found', () => {
     const client = new QueryClient()
     seedInfinite(client, [
@@ -610,62 +623,27 @@ describe('patchSessionRunning', () => {
     expect(after.pages[0].data[0].running).toBe(true)
   })
 
-  it('patches nested subagent sessions in place when child id matches', () => {
+  it('patches a delegated session in the list like any other row', () => {
     const client = new QueryClient()
-    const lead = {
-      ...makeSession('lead-1', 'Lead'),
-      subagents: [
-        { ...makeSession('child-1', 'Child 1'), running: true },
-        { ...makeSession('child-2', 'Child 2'), running: false },
-      ],
-    }
-    seedInfinite(client, [[lead]])
+    const lead = makeSession('lead-1', 'Lead')
+    const child = { ...makeSession('child-1', 'child'), parent_session_id: 'lead-1', running: true }
+    seedInfinite(client, [[lead, child]])
 
     expect(patchSessionRunning(client, 'child-1', false)).toBe(true)
 
-    const after = readInfinite(client)!
-    const child = after.pages[0].data[0].subagents?.[0]
-    expect(child?.running).toBe(false)
-  })
-
-  it('patches a session another workspace runs for a listed row, where it is nested and where it is listed', () => {
-    const client = new QueryClient()
-    const infra = { ...makeSession('infra-1', 'Orders table'), workspace: '/r/infra' }
-    const sender = { ...makeSession('app-1', 'Orders API'), linked_sessions: [infra, { ...makeSession('web-1', 'Orders page'), running: true }] }
-    seedInfinite(client, [[sender, infra]])
-
-    expect(patchSessionRunning(client, 'infra-1', true, true)).toBe(true)
-
-    const [row, own] = readInfinite(client)!.pages[0].data
-    expect(row.linked_sessions?.map((s) => [s.id, s.running, s.needs_input ?? false])).toEqual([['infra-1', true, true], ['web-1', true, false]])
-    expect([own.running, own.needs_input]).toEqual([true, true])
-  })
-
-  it('finds a session that is only nested under its sender, so no refetch is needed', () => {
-    const client = new QueryClient()
-    const sender = { ...makeSession('app-1', 'Orders API'), linked_sessions: [{ ...makeSession('infra-1', 'Orders table'), running: true }] }
-    seedInfinite(client, [[sender]])
-    const before = readInfinite(client)
-
-    // Already in that state: found, and the cache is left as it was.
-    expect(patchSessionRunning(client, 'infra-1', true)).toBe(true)
-    expect(readInfinite(client)).toBe(before)
-    expect(patchSessionRunning(client, 'infra-1', false)).toBe(true)
-    expect(readInfinite(client)!.pages[0].data[0].linked_sessions?.[0].running).toBe(false)
+    const [leadRow, childRow] = readInfinite(client)!.pages[0].data
+    expect([leadRow.running, childRow.running]).toEqual([lead.running, false])
   })
 })
 
-describe('patchSessionTitle — sessions another workspace runs', () => {
-  it('retitles the nested row under its sender too', () => {
+describe('patchSessionTitle', () => {
+  it('retitles a delegated session in the list', () => {
     const client = new QueryClient()
-    const sender = { ...makeSession('app-1', 'Orders API'), linked_sessions: [makeSession('infra-1', null)] }
-    seedInfinite(client, [[sender]])
+    seedInfinite(client, [[{ ...makeSession('child-1', null), parent_session_id: 'lead-1' }]])
 
-    patchSessionTitle(client, 'infra-1', 'Orders table')
+    patchSessionTitle(client, 'child-1', 'agent#1')
 
-    const row = readInfinite(client)!.pages[0].data[0]
-    expect(row.title).toBe('Orders API')
-    expect(row.linked_sessions?.[0].title).toBe('Orders table')
+    expect(readInfinite(client)!.pages[0].data[0].title).toBe('agent#1')
   })
 })
 
@@ -711,17 +689,9 @@ describe('applyCacheInvalidations — session_running', () => {
   })
 })
 
-describe('removeSubagent', () => {
-  it('removes a child from the session list rows and the team roster', () => {
+describe('removeFromTeam', () => {
+  it("removes a deleted session from its sender's team roster", () => {
     const client = new QueryClient()
-    const parentSession = {
-      ...makeSession('lead-1', 'Lead Session'),
-      subagents: [
-        { ...makeSession('sub-1', 'Subagent 1'), parent_session_id: 'lead-1' },
-        { ...makeSession('sub-2', 'Subagent 2'), parent_session_id: 'lead-1' },
-      ],
-    }
-    seedInfinite(client, [[parentSession]])
     client.setQueryData(queryKeys.session.team('lead-1'), {
       team: [
         { session_id: 'sub-1', handle: 'explorer#1' },
@@ -729,14 +699,16 @@ describe('removeSubagent', () => {
       ],
     })
 
-    removeSubagent(client, 'sub-1', 'lead-1')
+    removeFromTeam(client, 'sub-1', 'lead-1')
 
-    const after = readInfinite(client)!
-    expect(after.pages[0].data[0].subagents?.map((s) => s.id)).toEqual(['sub-2'])
-    const teamCache = client.getQueryData<{ team: { session_id: string }[] }>(
-      queryKeys.session.team('lead-1'),
-    )
+    const teamCache = client.getQueryData<{ team: { session_id: string }[] }>(queryKeys.session.team('lead-1'))
     expect(teamCache?.team.map((m) => m.session_id)).toEqual(['sub-2'])
+  })
+
+  it('leaves the cache alone without a sender', () => {
+    const client = new QueryClient()
+    removeFromTeam(client, 'sub-1', null)
+    expect(client.getQueryCache().getAll()).toEqual([])
   })
 })
 
@@ -841,18 +813,19 @@ describe('bumpSessionActivity', () => {
     expect(client.getQueryData(created)).toBe(createdBefore)
   })
 
-  it('never inserts a pinned session into unpinned lists, nor a subagent anywhere', () => {
+  it('never inserts a pinned session into unpinned lists, nor an agent into top-level ones', () => {
     const client = new QueryClient()
     const workspace = queryKeys.session.sessions.workspace('/repo', 'activity')
     const pinnedRow = { ...makeSession('pinned', 'P'), workspace: '/repo', pinned_at: '2026-10-01T00:00:00Z' }
-    const lead = { ...makeSession('lead', 'L'), workspace: '/repo', subagents: [{ ...makeSession('child', 'C'), workspace: '/repo' }] }
+    const child = { ...makeSession('child', 'C'), workspace: '/repo', parent_session_id: 'lead' }
     seedInfinite(client, [[pinnedRow]], queryKeys.session.sessions.pinned())
-    seedInfinite(client, [[lead]], queryKeys.session.sessions.everywhere('activity'))
+    seedInfinite(client, [[child]], queryKeys.session.sessions.everywhere('activity'))
     seedInfinite(client, [[{ ...makeSession('s1', 'A'), workspace: '/repo' }]], workspace)
 
     bumpSessionActivity(client, 'pinned', AT)
     bumpSessionActivity(client, 'child', AT)
 
+    // An agent folds under its lead's row.
     expect(ids(client, workspace)).toEqual([['s1']])
   })
 })

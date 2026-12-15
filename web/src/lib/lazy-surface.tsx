@@ -7,7 +7,7 @@
  * surface renders it directly on the first render, with no Suspense fallback
  * and no remount. `useSurfaceMounted` holds back always-mounted surfaces
  * (modals that read their own open state) until they are needed or the idle
- * prefetch has run.
+ * prefetch has loaded them all.
  */
 import { lazy, Suspense, useState, useSyncExternalStore, type ComponentProps, type ComponentType, type JSX, type ReactNode } from 'react'
 
@@ -57,10 +57,15 @@ export function lazySurface<M extends Record<K, AnyComponent>, K extends keyof M
   return Object.assign(Surface, { preload: load })
 }
 
-/** Load every surface; failures are left for their first render to retry. */
+/**
+ * Load every surface. A failed import (the network dropped just after launch)
+ * leaves the idle mount off: mounting a surface whose import failed would
+ * throw into the route error boundary. Each surface retries when it is first
+ * needed.
+ */
 export async function prefetchSurfaces(): Promise<void> {
-  await Promise.allSettled(loaders.map((load) => load()))
-  if (!prefetched) {
+  const results = await Promise.allSettled(loaders.map((load) => load()))
+  if (!prefetched && results.every((result) => result.status === 'fulfilled')) {
     prefetched = true
     for (const listener of listeners) listener()
   }
@@ -97,7 +102,7 @@ function subscribe(listener: () => void) {
   return () => { listeners.delete(listener) }
 }
 
-/** True once `needed` has been true, or once the idle prefetch has run. */
+/** True once `needed` has been true, or once the idle prefetch has loaded every surface. */
 export function useSurfaceMounted(needed: boolean): boolean {
   const ready = useSyncExternalStore(subscribe, () => prefetched, () => prefetched)
   const [mounted, setMounted] = useState(false)

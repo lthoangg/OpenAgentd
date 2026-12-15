@@ -101,13 +101,6 @@ async function blur(page) {
   await settle(page, 300)
 }
 
-/** Click if present (UI that is already open, e.g. an auto-expanded sidebar row, is fine). */
-async function tryClick(locator) {
-  try {
-    await locator.first().click({ timeout: 2500 })
-  } catch {}
-}
-
 /** Terminals live on the server, so a fresh page reopens them as canvas tabs: close them between scenes. */
 async function closeTerminals() {
   const workspace = `${SHOTS_DIR}/code/linkly`
@@ -142,9 +135,16 @@ const scenes = {
 
   async subagents(page) {
     await open(page, `/${S.audit}`)
-    await tryClick(page.getByRole("button", { name: /Expand \d+ agents?/ }))
     await settle(page)
-    await scrollTranscriptToEnd(page)
+    // The shot is the handoff: start at the `team start` row, so the agent's
+    // reply follows it, rather than at the end of a long summary.
+    const handoff = page.locator("[data-tool-label]").filter({ hasText: /^team/ }).first()
+    await handoff.waitFor()
+    await handoff.evaluate((el) => {
+      el.style.scrollMarginTop = "24px"
+      el.scrollIntoView({ block: "start" })
+    })
+    await settle(page, 800)
     await blur(page)
   },
 
@@ -197,9 +197,9 @@ const scenes = {
 
   async providers(page) {
     await open(page, `/${S.hero}`)
-    // Opens on Models & keys.
+    // Opens on Model providers.
     await runCommand(page, "Open Settings")
-    await page.getByRole("heading", { name: "Models & keys" }).first().waitFor()
+    await page.getByRole("heading", { name: "Model providers" }).first().waitFor()
     await settle(page, 1200)
     await blur(page)
   },

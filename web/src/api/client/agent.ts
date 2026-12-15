@@ -55,7 +55,6 @@ export async function postAgentChat(
   files?: File[],
   model?: string | null,
   thinkingLevel?: string | null,
-  fastMode = false,
   mentions?: string[],
   /** With ``interrupt``: leave the session's active goal active (Stop & send). */
   keepGoal = false,
@@ -88,9 +87,6 @@ export async function postAgentChat(
   }
   if (thinkingLevel !== undefined) {
     formData.append('thinking_level', thinkingLevel ?? '')
-  }
-  if (fastMode) {
-    formData.append('fast_mode', 'true')
   }
   if (mentions && mentions.length > 0) {
     formData.append('mentions', JSON.stringify(mentions))
@@ -483,6 +479,10 @@ export async function listSessions(
     sort?: SessionSort
     /** Only pinned (`true`) or only unpinned (`false`) sessions (v3; v2 ignores it). */
     pinned?: boolean
+    /** Leave out agent sessions; they fold under their lead (v3; ignored with `query`). */
+    topLevel?: boolean
+    /** The agents this session started, oldest first, in one page (v3). */
+    parent?: string
   },
   signal?: AbortSignal,
 ): Promise<SessionPageResponse> {
@@ -495,6 +495,8 @@ export async function listSessions(
   if (filters?.query) params.set('q', filters.query)
   if (filters?.sort && filters.sort !== 'created') params.set('sort', filters.sort)
   if (filters?.pinned !== undefined) params.set('pinned', filters.pinned ? 'true' : 'false')
+  if (filters?.topLevel) params.set('top_level', 'true')
+  if (filters?.parent) params.set('parent', filters.parent)
   const res = await fetch(`${apiBaseUrl()}/agent/sessions?${params}`, { signal })
   if (!res.ok) await parseDetailOrThrow(res, 'listSessions')
   return res.json()

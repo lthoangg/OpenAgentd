@@ -20,7 +20,10 @@ resizing. While the keyboard is up, `.pb-safe` drops from the home-indicator
 inset to a flat 8px, because the indicator is hidden behind the keyboard and the
 inset would only waste a strip of space.
 
-The shell blocks pinch zoom, so the iOS app follows **Dynamic Type** instead
+The iOS and Android apps block pinch zoom (`lib/mobile-app` sets the
+viewport at startup; a phone browser keeps its pinch and double tap, and
+its fields at 16px so iOS does not zoom into them). The iOS app follows
+**Dynamic Type** instead
 (`lib/dynamic-type.ts`). A hidden probe set in `font: -apple-system-body` reads
 the user's text size, and the root font size scales from 16px by that size over
 iOS's default of 17px. The scale never goes below 1, because the type scale
@@ -76,11 +79,20 @@ Back at a time.
   Computers too), then Needs you, Running, Pinned and the workspaces
   (Running is the phone page's own section; the desktop sidebar keeps only
   Needs you), and at the end **On <computer>**: Automations and Usage.
+  The Workspaces header leads with the **Workspace / Status** switch (the
+  segmented control at the phone's control step) and keeps View options.
   Each workspace is a group, not a fold: its name as a small heading (a tap
   or a hold opens its action sheet: New session there, worktrees, Hide), the
   worktree chip beside it, and its three latest sessions in a card, then
-  **Show all N** (and **Show fewer**). Every card on the screen has the
-  same 6px inset. Empty workspaces are hidden.
+  **Show all N** (and **Show fewer**). A session under Needs you or Running
+  is not listed again in its workspace's three (the next latest takes its
+  place; Show all still lists every one), and the heading carries no
+  count. Every card on the screen has the same 6px inset. Empty workspaces
+  are hidden. Workspaces whose folder is gone come last, behind one card
+  row, **N missing folders**, above On <computer>; it unfolds to their
+  groups, shown even when empty so they can be located or removed.
+  With no session anywhere the page shows one muted line and the floating
+  New session button: no Workspaces header, View options or Start button.
   **Pull down**: a pull of 24px or more reveals the search field under the
   title, as iOS's Mail keeps it there; a pull past 64px refreshes as well,
   so one gesture never means two different things at one distance.
@@ -109,8 +121,8 @@ Back at a time.
   count of uncommitted files while the canvas is closed).
 - **Back is by level, not by history**: ‹, a swipe from the left edge (it
   follows the finger and springs on with its speed) and Android Back all go
-  to the parent: a chat to Sessions, Sessions to Computers. A link, a
-  notification or a widget opens the chat with Sessions under it; Android
+  to the parent: a chat to Sessions, Sessions to Computers. A link or a
+  notification opens the chat with Sessions under it; Android
   Back on Computers sends the app to the background.
 - **The composer takes a vertical swipe**: up on the box raises the soft
   keyboard (focus is given on `touchend`, the gesture iOS needs), down puts
@@ -179,10 +191,12 @@ in `.agents/plans/phone-ux-sweep-one-design-system-end-to-end-a0dfe956/mockups/`
   32pt with a 44pt touch area. A new draft shows only the
   folder chip: no heading, no suggestions.
 - **Above the composer, in this order:** the open question (pinned, orange
-  frame, 48pt options; the transcript card says "Answer below"), the plan
+  frame, 48pt options; the transcript draws no card of its own for it), the plan
   awaiting approval ("View" opens it full screen with Approve pinned), one
   28pt status line (the run on the left, "Running · step 7 · 3:12" while the
-  agent works; a 24pt **btw** pill with the count on the right, which opens
+  agent works, "Waiting for you" while an approval or a question is open; it
+  slides open and closed, instantly under reduced motion, so the transcript
+  never jumps a line; a 24pt **btw** pill with the count on the right, which opens
   side questions in a sheet and stays, pressed, while the sheet is open so
   nothing behind it moves). All of it is in the flow, never floating over
   the transcript, and a reader at the end stays at the end as it grows, with

@@ -299,6 +299,7 @@ declare module "openagentd" {
     modelRegistryAliases?: Record<string, string>;
     docsUrl?: string;
     oauthCommand?: string;
+    /** @deprecated Ignored: fast mode was removed. */
     supportsFastMode?: boolean;
     supportsPromptCacheKey?: boolean;
     /** Opt in only when instances, login, refresh and caches are isolated per account. */

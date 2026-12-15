@@ -8,7 +8,7 @@
 //! workspace (`crate::workspace_changes`), for the user to confirm.
 
 use super::invalid_args;
-use crate::delegation::{self, engine::Job, state::DelegationState};
+use crate::delegation::{self, state::DelegationState};
 use crate::workspace_messages::{self as wm, Delivery, DeliveryMode, SendRequest};
 use appv3_db::{self as db, DbPool, Delegation};
 use appv3_tools::{Tool, ToolContext, ToolOutput, ToolResult};
@@ -57,8 +57,9 @@ pub struct Call {
     pub reply: bool,
     /// `None`: a fork in this checkout, a fresh copy elsewhere.
     pub fork: Option<bool>,
-    /// `mode`; `None` when unset (full).
-    pub job: Option<Job>,
+    /// [send] The agent profile to start, from the `<agents>` note; `None`
+    /// is a copy of the sender.
+    pub agent: Option<String>,
 }
 
 fn field<'a>(o: &'a Map<String, Value>, keys: &[&str]) -> Option<&'a Value> {
@@ -79,7 +80,7 @@ fn opt_str(errs: &mut Vec<String>, o: &Map<String, Value>, keys: &[&str]) -> Opt
 /// Parse and validate `team` arguments. Former names of the fields
 /// (`task`, `session_id`, ...) still read, so a model trained on the old
 /// tools does not loop on a rejection; fields that are gone (`profile`,
-/// `model`) are ignored.
+/// `model`) are ignored. `mode` is refused, with the way to `agent`.
 pub fn parse(args: &Value) -> Result<Call, Vec<String>> {
     let o = args.as_object().cloned().unwrap_or_default();
     let mut errs = vec![];
@@ -113,17 +114,9 @@ pub fn parse(args: &Value) -> Result<Call, Vec<String>> {
             None
         }),
     };
-    let job = match opt_str(&mut errs, &o, &["mode"]).map(|m| m.to_ascii_lowercase().replace(['-', ' '], "_")).as_deref() {
-        None => None,
-        Some("full") => Some(Job::Full),
-        Some("review") => Some(Job::Review),
-        // `read_only` is the earlier name, still in older conversations.
-        Some("explore" | "read_only" | "readonly") => Some(Job::Explore),
-        Some(other) => {
-            errs.push(format!("mode: Input should be 'full', 'review' or 'explore'; got '{other}'"));
-            None
-        }
-    };
+    if field(&o, &["mode"]).is_some() {
+        errs.push("mode: There is no mode any more. To start another kind of agent, pass agent='<name>' from the <agents> note; leave it out for a copy of yourself.".into());
+    }
     let call = Call {
         action: Some(action),
         message: opt_str(&mut errs, &o, &["message", "task", "instruction", "query"]).unwrap_or_default(),
@@ -133,7 +126,7 @@ pub fn parse(args: &Value) -> Result<Call, Vec<String>> {
         folder: opt_str(&mut errs, &o, &["folder"]),
         reply,
         fork,
-        job,
+        agent: opt_str(&mut errs, &o, &["agent"]),
     };
     if matches!(action, Action::Send | Action::Interrupt) && call.message.is_empty() && errs.is_empty() {
         errs.push("message: Field required: what the agent should do".into());
@@ -289,11 +282,6 @@ fn sent_text(sent: &wm::Sent, call: &Call, follow_up: bool, notes: &[String]) ->
         text.push(' ');
         text.push_str(note);
     }
-    if sent.fork_refused {
-        text.push_str(&format!(
-            " It runs the model Settings names for agents, not yours, so it started fresh and sees only your message: if it needs more context, send it with target='{h}'."
-        ));
-    }
     if call.reply {
         text.push_str(" Its answer arrives as a message and starts your next turn; do not poll.");
     } else {
@@ -366,7 +354,7 @@ impl Tool for TeamTool {
                 let Some(link) = link else { return err(format!("Session {sid} does not work for this session, so it cannot be stopped from here.")) };
                 let stopped = delegation::stop_link(&self.pool, &self.session_id, &sid).await;
                 let running = crate::manager::find_live_session_serving_session(&sid);
-                if let Some(agent) = running.filter(|a| a.has_active_user_turn() || a.is_awaiting_question_answer()) {
+                if let Some(agent) = running.filter(|a| a.is_busy() || a.is_awaiting_question_answer()) {
                     crate::service::interrupt_agent_keeping_goal(&agent, Some(&sid)).await;
                 }
                 Ok(ToolOutput::text(if stopped {
@@ -394,28 +382,14 @@ impl Tool for TeamTool {
                     },
                     None => (None, false),
                 };
-                // A read-only agent starts only read-only ones
-                // (`workspace_messages::send` holds it to that too), and a
-                // read-only agent never forks: the result says what changed,
-                // so the next call asks for it.
-                let sender_read_only = db::get_session(&self.pool, &self.session_id).await.ok().flatten().is_some_and(|r| r.read_only());
-                let job = match call.job.unwrap_or(Job::Full) {
-                    Job::Full if sender_read_only => Job::Explore,
-                    job => job,
-                };
-                if session_id.is_none() {
-                    if sender_read_only && call.job.is_some_and(|j| j == Job::Full) {
-                        notes.push("It started read-only: you are read-only, so the agents you start are too.".into());
-                    }
-                    if job != Job::Full && call.fork == Some(true) {
-                        notes.push("Read-only agents start fresh and see only your message, so fork was ignored: put everything they need in the message.".into());
-                    }
-                }
                 // A fork reads this conversation from the prompt cache: worth
                 // it here, where it shares the files this conversation read.
-                // It is made only on this session's model (`create_session`).
                 let here = call.workspace.is_none() && call.worktree.is_none();
-                let fork = session_id.is_none() && job == Job::Full && call.fork.unwrap_or(here);
+                // An agent started by name starts fresh: its prompt is not this one's.
+                let fork = session_id.is_none() && call.agent.is_none() && call.fork.unwrap_or(here);
+                if session_id.is_none() && call.agent.is_some() && call.fork == Some(true) {
+                    notes.push("An agent started with `agent` sees only your message, so fork was ignored: put everything it needs in the message.".into());
+                }
                 // A follow-up goes to the workspace its session runs in.
                 let workspace = match &session_id {
                     Some(sid) => db::get_session(&self.pool, sid).await.ok().flatten().map(|r| r.workspace).filter(|w| !wm::same_path(w, &current)).unwrap_or_default(),
@@ -431,7 +405,7 @@ impl Tool for TeamTool {
                     delivery: if action == Action::Interrupt { DeliveryMode::StopAndSend } else { DeliveryMode::Steer },
                     worktree: call.worktree.clone(),
                     fork,
-                    job,
+                    agent: call.agent.clone(),
                 };
                 match wm::send(&self.pool, req).await {
                     Ok(sent) => Ok(ToolOutput::text(sent_text(&sent, &call, follow_up, &notes))),
@@ -458,13 +432,13 @@ mod tests {
     }
 
     #[test]
-    fn mode_reads_full_review_or_explore_and_refuses_anything_else() {
-        assert_eq!(parse(&json!({"message": "m"})).unwrap().job, None);
-        assert_eq!(parse(&json!({"message": "m", "mode": "full"})).unwrap().job, Some(Job::Full));
-        assert_eq!(parse(&json!({"message": "m", "mode": "Review"})).unwrap().job, Some(Job::Review));
-        assert_eq!(parse(&json!({"message": "m", "mode": "explore"})).unwrap().job, Some(Job::Explore));
-        assert_eq!(parse(&json!({"message": "m", "mode": "read-only"})).unwrap().job, Some(Job::Explore), "the earlier name");
-        assert!(parse(&json!({"message": "m", "mode": "fast"})).unwrap_err()[0].starts_with("mode: Input should be 'full', 'review' or 'explore'"));
+    fn agent_picks_a_profile_and_the_old_mode_is_refused_with_the_way_to_it() {
+        assert_eq!(parse(&json!({"message": "m"})).unwrap().agent, None);
+        assert_eq!(parse(&json!({"message": "m", "agent": " media "})).unwrap().agent.as_deref(), Some("media"));
+        for mode in ["full", "review", "explore", "read-only"] {
+            let e = parse(&json!({"message": "m", "mode": mode})).unwrap_err();
+            assert!(e[0].starts_with("mode: There is no mode any more") && e[0].contains("agent='<name>'"), "{e:?}");
+        }
     }
 
     /// Calls written while agent profiles existed still start an agent.

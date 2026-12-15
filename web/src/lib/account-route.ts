@@ -18,6 +18,9 @@
  *   (`open-on-server.ts`), or the person picked one on the Servers screen.
  *   So does a tap still on its way to its computer: the reload waits for
  *   it, and is left to the tap when it switches to a computer of its own.
+ *   With a saved server too, the app's start waits for this check
+ *   (`holdAppStart`, from `App.tsx`), so it starts once on the server it
+ *   stays on, not on the saved server and again on the computer.
  * - On resume and on a network change: `cloud_poke`, so each link checks its
  *   session and tries the direct route again. On resume the shell first
  *   makes its bridges listen again (iOS may take a suspended app's

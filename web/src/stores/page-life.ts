@@ -15,9 +15,27 @@ function move(event: PageLifeEvent): void {
   pageLife = pageLifeMachine.transition(pageLife, event)
 }
 
-/** The page is about to unload (called before `location.reload()`, and on `pagehide`). */
+/** How long a self-reload may go without a `pagehide` before the page counts as staying. */
+export const RELOAD_GRACE_MS = 3000
+
+let stayTimer: ReturnType<typeof setTimeout> | undefined
+
+/** The page is unloading (`pagehide`). */
 export function markPageUnloading(): void {
+  clearTimeout(stayTimer)
   move({ type: 'leave' })
+}
+
+/**
+ * The app is about to call `location.reload()`: leaving from now, so the
+ * `visibilitychange` WebKit fires first is not read as going to the
+ * background. A reload the person cancels with Stay (an unsaved-settings
+ * prompt) never fires `pagehide` and cannot be seen otherwise, so the page
+ * is live again after a grace period without one.
+ */
+export function markPageReloading(): void {
+  markPageUnloading()
+  stayTimer = setTimeout(() => move({ type: 'stay' }), RELOAD_GRACE_MS)
 }
 
 /** A page restored from the back/forward cache is live again. */

@@ -61,7 +61,7 @@ import { PhoneReviewBar } from './WorkspacePanel/PhoneReviewBar'
 import { PhoneBarSlot } from './WorkspacePanel/phone-bar-slot'
 import { usePlanBarStatus } from './PlanReview/plan-bar-status'
 import { useDockFrame } from './WorkspacePanel/useDockFrame'
-import { revealTab } from './WorkspacePanel/reveal-tab'
+import { revealTab } from '@/lib/reveal-tab'
 import { useDockOpenFocus } from './WorkspacePanel/useDockOpenFocus'
 import { useDockQueries } from './WorkspacePanel/useDockQueries'
 import { DockPreviewPages, usePreviewListeners } from './WorkspacePanel/DockPreviewPages'
@@ -165,7 +165,7 @@ export function WorkspacePanel({
   attachmentRequest?: AttachmentTabRequest | null
   /**
    * Grows when the user opens the panel (⌘D, the header button): if it opens
-   * empty, the launcher's first row takes focus.
+   * empty, its first choice takes focus (useDockOpenFocus.ts).
    */
   launcherFocusKey?: number
   /**
@@ -518,7 +518,7 @@ export function WorkspacePanel({
       case 'preview':
         return null
       default:
-        return <DockLauncher items={openItems} phone={phone} />
+        return <DockLauncher items={openItems} os={os} phone={phone} />
     }
   }
 

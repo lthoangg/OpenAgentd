@@ -42,6 +42,18 @@ export default async function nextNeedsYou({ page, expect, step, newSessionInDem
     for (const id of ids) expect(waiting).toContain(id)
   })
 
+  if (phone) {
+    await step("on a phone, Sessions lists each waiting chat once, under Needs you, and its workspace heading carries no count", async () => {
+      await open("/")
+      const needsYou = page.getByRole("region", { name: "Needs you" })
+      await expect(needsYou).toBeVisible()
+      await expect(needsYou.getByRole("listitem")).toHaveCount(2)
+      // Their titles are the prompts: the workspace's latest rows skip them.
+      await expect(page.locator("[data-workspace-card]").getByText(/^drive:ask_human/)).toHaveCount(0)
+      await expect(page.getByRole("heading", { name: "Actions for demo" }).locator("[data-workspace-status]")).toHaveCount(0)
+    })
+  }
+
   await step("⌘J opens the next chat that needs you, on its question", async () => {
     await open("/")
     const waiting = await waitingIds()

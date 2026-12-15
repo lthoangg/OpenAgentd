@@ -130,20 +130,13 @@ describe('PlusMenu on a phone', () => {
 })
 
 describe('RunChip on a phone', () => {
-  it('opens "Model and thinking" at medium when the picker is taller', () => {
+  it('opens "Model and thinking" at one height, with no medium detent between the tabs', async () => {
+    contentHeight = 520
     wrap(<RunChip settings={runSettings()} />)
     fireEvent.click(document.querySelector('[data-run-chip]') as HTMLElement)
-    const opened = sheet('Model and thinking')!
-    expect(opened.dataset.detent).toBe('medium')
-    expect(opened.style.height).toBe('400px')
-  })
-
-  it('just fits a picker shorter than medium', () => {
-    contentHeight = 260
-    wrap(<RunChip settings={runSettings()} />)
-    fireEvent.click(document.querySelector('[data-run-chip]') as HTMLElement)
+    await screen.findByRole('dialog', { name: 'Model and thinking' })
     const opened = sheet('Model and thinking')!
     expect(opened.dataset.detent).toBe('fit')
-    expect(opened.style.height).toBe('')
+    expect(opened.querySelector('[data-run-sheet]')).not.toBeNull()
   })
 })

@@ -73,6 +73,13 @@ export interface ToolCall {
  * ``waiting``: its own turn ended, but work it started (a background command
  * it waits for, a delegate, another workspace's reply) will run it again.
  */
+export interface SessionNow {
+  kind: 'tool' | 'question' | 'waiting'
+  label: string
+  tail?: string
+  edits?: boolean
+}
+
 export const SESSION_ACTIVITIES = ['working', 'needs_input', 'waiting', 'idle'] as const
 export type SessionActivity = (typeof SESSION_ACTIVITIES)[number]
 
@@ -100,11 +107,23 @@ export interface SessionResponse {
   credential_id?: string | null
   running?: boolean
   /**
+   * The agents this session started with `team` (v3, list rows only; absent
+   * without any): how many, and whether one works or waits on the user.
+   */
+  agents?: { count: number; running?: boolean; needs_you?: boolean }
+  /**
    * What the session is doing (v3; see ``SessionActivity``). Read it through
    * ``sessionActivity``, which falls back to the flags on older servers.
    */
   activity?: SessionActivity
-  subagents?: SessionResponse[]
+  /**
+   * What an active session does right now (v3, the active list and the
+   * ``session_activity`` event only; ``appv3/crates/agent/src/session_now.rs``):
+   * the running call (``tool``), the question it asks (``question``) or what
+   * it waits on (``waiting``). ``tail``: the running call's last output
+   * lines; ``edits``: this turn changed files.
+   */
+  now?: SessionNow | null
   /**
    * Full-session usage totals — every user-visible message, compaction
    * summaries included (the summariser is a billed model call). Populated on
@@ -123,7 +142,7 @@ export interface SessionResponse {
    */
   needs_input?: boolean
   /**
-   * The session's own turn ended, but subagents (or another workspace) still
+   * The session's own turn ended, but delegated agents (or another workspace) still
    * work for it, and their reports will run it again (v3). Set on session
    * list rows, which `active=true` then includes; absent when false.
    */
@@ -147,11 +166,6 @@ export interface SessionResponse {
    * how a chat opened later still shows it.
    */
   last_error?: string | null
-  /**
-   * Sessions in other workspaces this one's sends started, directly or down
-   * a chain, oldest first (v3, list rows); absent when none.
-   */
-  linked_sessions?: SessionResponse[]
 }
 
 /** Who started a session from another workspace (``SessionResponse.sent_from``). */

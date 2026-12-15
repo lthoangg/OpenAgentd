@@ -19,7 +19,9 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 pub const MAX_AGENT_ITERATIONS: usize = 5000;
-pub const MAX_CONCURRENT_TOOLS: usize = 10;
+/// Tool calls that run at once, in a step and inside one `script`; the rest
+/// wait for a slot, so none is dropped.
+pub const MAX_CONCURRENT_TOOLS: usize = 25;
 pub const ASK_HUMAN: &str = "ask_human";
 pub const PLAN: &str = crate::tools::plan::PLAN_TOOL;
 pub const SCRIPT: &str = crate::tools::script::SCRIPT_TOOL;
@@ -346,6 +348,11 @@ impl Agent {
             metadata: state.metadata.clone(),
             messages: None,
         };
+        // Before the tool definitions: a tool's description may depend on them
+        // (the connectors an agent profile allows).
+        for (k, v) in &opts.metadata {
+            state.metadata.lock().unwrap().entry(k.clone()).or_insert_with(|| v.clone());
+        }
         let tool_defs = run_tools.definitions_for(&base_ctx);
         state.tool_names = {
             let mut n = run_tools.names();
@@ -482,7 +489,7 @@ impl Agent {
                 Err(ModelError::Transient { error_type, .. }) => {
                     return Err(AgentError::Connection {
                         message: format!(
-                            "Could not reach the LLM provider after a transient connectivity failure ({error_type}). Check your network connection and the provider's base URL in Settings → Models."
+                            "Could not reach the LLM provider after a transient connectivity failure ({error_type}). Check your network connection and the provider's base URL in Settings → Model providers."
                         ),
                         error_type: Some(error_type),
                         provider: Some(label.clone()),
@@ -695,13 +702,11 @@ impl Agent {
             }
             let mut results: Vec<Option<Result<ToolRunResult, Suspension>>> = (0..other_calls.len()).map(|_| None).collect();
             let progress: Vec<Arc<ToolProgress>> = other_calls.iter().map(|_| Arc::default()).collect();
-            {
-                let mut futs: FuturesUnordered<_> = other_calls
-                    .iter()
-                    .zip(&progress)
-                    .enumerate()
-                    .map(|(i, (tc, p))| {
-                        let fut = self.run_tool(&ctx, &meta, &hooks, &run_tools, base_ctx, tc, &sem, Some(p));
+            'groups: for group in dispatch::run_order(&run_tools, &other_calls) {
+                let mut futs: FuturesUnordered<_> = group
+                    .into_iter()
+                    .map(|i| {
+                        let fut = self.run_tool(&ctx, &meta, &hooks, &run_tools, base_ctx, &other_calls[i], &sem, Some(&progress[i]));
                         async move { (i, fut.await) }
                     })
                     .collect();
@@ -715,13 +720,14 @@ impl Agent {
                         None => Some(futs.next().await),
                     };
                     match next {
-                        None => break,
+                        None => break 'groups,
                         Some(None) => break,
                         Some(Some((i, r))) => results[i] = Some(r),
                     }
                 }
             }
-            // Leaving the block above dropped any call a stop interrupted.
+            // Leaving the loop above dropped any call a stop interrupted;
+            // calls of later groups never started.
             for ((tc, r), p) in other_calls.iter().zip(results).zip(&progress) {
                 match r {
                     None => {

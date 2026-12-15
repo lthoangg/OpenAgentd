@@ -6,7 +6,7 @@
 import { mkdirSync } from "node:fs"
 
 const SHOTS = process.env.STAGE_SHOTS
-const PAGES = ["Appearance", "Session view", "Models & keys", "Tools", "Web search", "Memory", "Sessions", "Workspaces", "Local servers", "Skills", "Connectors", "About"]
+const PAGES = ["Appearance", "Session view", "Model providers", "Agents", "Tools", "Web search", "Memory", "Sessions", "Workspaces", "Local servers", "Skills", "Connectors", "About"]
 const HEADINGS = ["General", "Agent", "Remote control", "Extensions"]
 
 export default async function settings({ page, expect, step, open, phone, api }) {
@@ -68,13 +68,48 @@ export default async function settings({ page, expect, step, open, phone, api })
     await expect(dialog.getByRole("button", { name: "Back to Agent" })).toHaveCount(0)
     // The path denylist is gone, and with it its page.
     await expect(dialog.getByRole("button", { name: /^Blocked files\b/ })).toHaveCount(0)
+  })
+
+  await step("Tools → Code checks lists each checked language with its server and status", async () => {
+    const { languages } = await api("GET", "/settings/lsp")
+    expect(languages.map((l) => l.id)).toEqual(["python", "typescript", "go", "c"])
+    const rows = dialog.getByRole("list", { name: "Languages checked" }).getByRole("listitem")
+    await expect(rows).toHaveCount(4)
+    for (const [i, lang] of languages.entries()) {
+      const row = rows.nth(i)
+      await expect(row).toContainText(lang.name)
+      await expect(row).toContainText(lang.extensions.join(" "))
+      for (const server of lang.servers) await expect(row).toContainText(server.name)
+      await expect(row).toContainText(/Running · \d+ folders?|Ready|Not found/)
+      // A missing server shows the platform's install command beside a Copy button.
+      const install = lang.servers.find((s) => s.source === "missing" && s.install)?.install
+      if (install) {
+        await expect(row.getByText(install, { exact: true })).toBeVisible()
+        await expect(row.getByRole("button", { name: "Copy install command" }).first()).toBeVisible()
+      }
+    }
+    await expect(dialog.getByText("Other languages are not checked.")).toBeVisible()
     await shot("tools")
+  })
+
+  await step("with Check code after edits off, the rows stay and read Off", async () => {
+    const sw = dialog.getByRole("switch", { name: "Check code after edits" })
+    const rows = dialog.getByRole("list", { name: "Languages checked" }).getByRole("listitem")
+    try {
+      await sw.click()
+      await expect(sw).not.toBeChecked()
+      for (let i = 0; i < 4; i++) await expect(rows.nth(i)).toContainText("Off")
+      expect((await api("GET", "/settings/lsp")).enabled).toBe(false)
+      await shot("tools-off")
+    } finally {
+      await api("PUT", "/settings/lsp", { enabled: true })
+    }
     if (phone) await dialog.getByRole("button", { name: "Back to Settings" }).click()
   })
 
-  await step("Models & keys lists the connected providers first, then the ones to add, and no keys given to the agent", async () => {
-    await pageRow("Models & keys").click()
-    await expect(dialog.getByRole("heading", { name: "Models & keys", level: 1 })).toBeVisible()
+  await step("Model providers lists the connected providers first, then the ones to add, and no keys given to the agent", async () => {
+    await pageRow("Model providers").click()
+    await expect(dialog.getByRole("heading", { name: "Model providers", level: 1 })).toBeVisible()
     await expect(dialog.getByRole("heading", { name: /^Connected \d+$/, level: 2 })).toBeVisible({ timeout: 15_000 })
     const add = dialog.getByRole("region", { name: /^Add a provider \d+$/ })
     await expect(add).toBeVisible()
@@ -97,7 +132,7 @@ export default async function settings({ page, expect, step, open, phone, api })
       await api("PUT", `/settings/providers/${hidden.id}/disconnect`, { disconnected: true })
       await page.reload()
       await openSettings()
-      await pageRow("Models & keys").click()
+      await pageRow("Model providers").click()
       const rows = dialog.getByRole("region", { name: /^Connected \d+$/ }).locator("[data-provider]")
       await expect(rows.last()).toContainText("Hidden from pickers", { timeout: 15_000 })
       await expect(rows.first()).not.toContainText("Hidden from pickers")
@@ -109,7 +144,7 @@ export default async function settings({ page, expect, step, open, phone, api })
 
   await step("Add a provider shows a few, then Show more lists the rest", async () => {
     if (phone) await dialog.getByRole("button", { name: "Back to Settings" }).click()
-    await pageRow("Models & keys").click()
+    await pageRow("Model providers").click()
     const add = dialog.getByRole("region", { name: /^Add a provider \d+$/ })
     const more = add.getByRole("button", { name: /^Show \d+ more$/ })
     const rows = add.locator("[data-provider]")
@@ -120,7 +155,20 @@ export default async function settings({ page, expect, step, open, phone, api })
     if (phone) await dialog.getByRole("button", { name: "Back to Settings" }).click()
   })
 
+  await step("AWS Bedrock asks for an optional project ID beside its region and profile", async () => {
+    await pageRow("Model providers").click()
+    const add = dialog.getByRole("region", { name: /^Add a provider \d+$/ })
+    await add.getByRole("searchbox", { name: /^Filter \d+ providers$/ }).fill("bedrock")
+    await add.getByRole("button", { name: /^AWS Bedrock\b/ }).click()
+    const project = dialog.getByRole("textbox", { name: "Bedrock Project ID" })
+    await expect(project).toHaveAttribute("placeholder", "proj_…")
+    await expect(dialog.getByText(/^Optional\. Tags requests with a Bedrock project/)).toBeVisible()
+    await project.scrollIntoViewIfNeeded()
+    await shot("models-bedrock")
+  })
+
   await step("Sessions → Goals: Keep going after approval says what Approve then does", async () => {
+    if (phone) await dialog.getByRole("button", { name: "Back to Settings" }).click()
     await pageRow("Sessions").click()
     await expect(dialog.getByRole("heading", { name: "Sessions", level: 1 })).toBeVisible()
     const keepGoing = dialog.getByRole("switch", { name: "Keep going after approval" })
@@ -160,5 +208,30 @@ export default async function settings({ page, expect, step, open, phone, api })
     if (phone) await pageRow("Appearance").click()
     await expect(dialog.getByRole("radiogroup", { name: "Text size" }).getByRole("radio", { name: "Large" })).toBeChecked()
     await expect(dialog.getByRole("radiogroup", { name: "Theme" }).getByRole("radio", { name: "Dark" })).toBeChecked()
+  })
+
+  await step("Tools → Check code after edits: on by default, found by searching language server", async () => {
+    if (phone) await dialog.getByRole("button", { name: "Back to Settings" }).click()
+    await dialog.getByRole("searchbox", { name: "Search settings" }).fill("language server")
+    await dialog.getByRole("list", { name: "Search results" }).getByRole("button", { name: "Check code after edits, in Tools" }).click()
+    await expect(dialog.getByRole("heading", { name: "Tools", level: 1 })).toBeVisible()
+    await expect(dialog.getByRole("switch", { name: "Check code after edits" })).toBeChecked()
+    expect((await api("GET", "/settings/lsp")).enabled).toBe(true)
+  })
+
+  await step("turning code checks off is saved on the server and kept after a reload", async () => {
+    await dialog.getByRole("switch", { name: "Check code after edits" }).click()
+    await expect(dialog.getByRole("switch", { name: "Check code after edits" })).not.toBeChecked()
+    await expect.poll(async () => (await api("GET", "/settings/lsp")).enabled).toBe(false)
+    await page.reload({ waitUntil: "load" })
+    await openSettings()
+    await pageRow("Tools").click()
+    await expect(dialog.getByRole("switch", { name: "Check code after edits" })).not.toBeChecked()
+  })
+
+  await step("turning code checks on again saves it", async () => {
+    await dialog.getByRole("switch", { name: "Check code after edits" }).click()
+    await expect(dialog.getByRole("switch", { name: "Check code after edits" })).toBeChecked()
+    await expect.poll(async () => (await api("GET", "/settings/lsp")).enabled).toBe(true)
   })
 }

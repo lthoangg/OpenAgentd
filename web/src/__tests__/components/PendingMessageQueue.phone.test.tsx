@@ -50,11 +50,28 @@ describe('PendingMessageQueue on a phone', () => {
     render(<PendingMessageQueue />)
 
     expect(screen.queryByRole('button', { name: 'Remove queued message' })).toBeNull()
-    expect(screen.getByText('Sends when this turn ends · Tap to edit')).toBeTruthy()
+    expect(screen.getByText(/^Sends when this turn ends · Tap to edit/)).toBeTruthy()
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Edit queued message: Then run lint' })) })
     expect(restored).toEqual(['Then run lint'])
     expect(useAgentStore.getState()._pendingMessages).toEqual([])
     expect(useToastStore.getState().toasts).toEqual([])
     window.removeEventListener('queue:restore-draft', onRestore)
+  })
+
+  it('Send now takes it off the hold and steers it into the running turn', async () => {
+    hold()
+    const sent: Array<{ content: string; hold: unknown }> = []
+    useAgentStore.setState({
+      _workspace: '/repo',
+      sendMessage: async (content: string, _files?: File[], options?: { holdUntilTurnEnd?: boolean }) => {
+        sent.push({ content, hold: options?.holdUntilTurnEnd })
+        return true
+      },
+    } as never)
+    render(<PendingMessageQueue />)
+
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Send now' })) })
+    expect(sent).toEqual([{ content: 'Then run lint', hold: undefined }])
+    expect(useAgentStore.getState()._pendingMessages).toEqual([])
   })
 })

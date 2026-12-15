@@ -16,6 +16,7 @@
 //! warning in [`Bundle::warnings`].
 #![forbid(unsafe_code)]
 
+mod agents;
 mod contributes;
 mod find;
 mod fingerprint;
@@ -111,6 +112,8 @@ pub struct Bundle {
     /// [`load`] does not create it.
     pub data_dir: PathBuf,
     pub skills: Vec<Skill>,
+    /// The profiles in `agents/*.md`, by file name.
+    pub agents: Vec<Agent>,
     pub mcp_servers: Vec<McpServer>,
     /// The canonical `dev.openagentd/plugin.ts`, `plugin.js`, or `plugin.luau`,
     /// when one exists inside the root.
@@ -131,6 +134,15 @@ pub struct Bundle {
     /// `dev.openagentd/` (except `node_modules` and `.git`). Computed from
     /// each file's relative path, length, and modification time.
     pub fingerprint: u64,
+}
+
+/// One agent profile: a markdown file in `agents/`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Agent {
+    /// The profile's `name:`, else the file name without `.md`.
+    pub name: String,
+    /// The canonical file, inside the bundle root.
+    pub file: PathBuf,
 }
 
 /// One skill: a folder holding a `SKILL.md`.

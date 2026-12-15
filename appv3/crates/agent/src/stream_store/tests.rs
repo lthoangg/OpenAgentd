@@ -310,6 +310,56 @@ async fn a_new_turn_forgets_the_question() {
     assert!(!replay_names(s, "n").contains(&"question_asked".to_string()));
 }
 
+fn approval_requested(sid: &str, id: &str, waiting: u64) -> Envelope {
+    Envelope::typed(json!({"type": "approval_requested", "approval_id": id, "session_id": sid, "tool_call_id": "c1", "tool": "shell", "waiting": waiting}))
+}
+
+fn approval_resolved(sid: &str, id: &str) -> Envelope {
+    Envelope::typed(json!({"type": "approval_resolved", "approval_id": id, "session_id": sid, "tool_call_id": "c1", "outcome": "allowed"}))
+}
+
+#[tokio::test]
+async fn an_attach_replays_the_open_approval_with_its_latest_count() {
+    let s = leak();
+    s.init_turn("a", false);
+    s.push_event("a", &events::tool_call("x", Some("c1"), "shell", None), false);
+    s.push_event("a", &approval_requested("a", "ap1", 0), true);
+    s.push_event("a", &approval_requested("a", "ap1", 2), true);
+
+    let sub = s.attach("a").unwrap();
+    let frames: Vec<_> = sub.replay.iter().filter(|e| e.event == "approval_requested").collect();
+    assert_eq!(frames.len(), 1);
+    let data: Value = serde_json::from_str(&frames[0].data).unwrap();
+    assert_eq!((data["approval_id"].as_str(), data["waiting"].as_u64()), (Some("ap1"), Some(2)));
+}
+
+#[tokio::test]
+async fn a_resolved_approval_is_not_replayed() {
+    let s = leak();
+    s.init_turn("b", false);
+    s.push_event("b", &approval_requested("b", "ap1", 0), true);
+    s.push_event("b", &approval_resolved("b", "ap1"), true);
+    assert!(!replay_names(s, "b").contains(&"approval_requested".to_string()));
+}
+
+#[tokio::test]
+async fn an_approval_resolved_out_of_order_keeps_the_card_that_is_open() {
+    let s = leak();
+    s.init_turn("c", false);
+    s.push_event("c", &approval_requested("c", "ap2", 0), true);
+    s.push_event("c", &approval_resolved("c", "ap1"), true);
+    assert!(replay_names(s, "c").contains(&"approval_requested".to_string()));
+}
+
+#[tokio::test]
+async fn a_new_turn_forgets_the_approval() {
+    let s = leak();
+    s.init_turn("d", false);
+    s.push_event("d", &approval_requested("d", "ap1", 0), true);
+    s.init_turn("d", true);
+    assert!(!replay_names(s, "d").contains(&"approval_requested".to_string()));
+}
+
 fn pending_row(qid: &str, payload: Value) -> appv3_db::PendingQuestion {
     appv3_db::PendingQuestion {
         id: qid.into(),
@@ -328,6 +378,61 @@ async fn a_parked_session_with_no_turn_gets_one_that_replays_its_question() {
     let s = leak();
     s.ensure_parked_turn("p", &pending_row("01a163e0795772a9a1756a6f30bd379e", json!({"questions": [{"question": "Which?"}]})));
     assert_eq!(replay_names(s, "p"), vec!["question_asked"]);
+}
+
+/// A parked turn exists only to carry its question. Once that question is
+/// dismissed with no new turn, nothing is left to stream: the turn ends, a
+/// client attaching reads the history instead, and the sweep drops it even
+/// while a client is still attached (it was renewed as a live stream forever).
+#[tokio::test]
+async fn a_parked_turn_ends_when_its_question_is_resolved() {
+    let s = leak();
+    let qid = "01a163e0795772a9a1756a6f30bd379e";
+    s.ensure_parked_turn("pd", &pending_row(qid, json!({"questions": [{"question": "Which?"}]})));
+    let _watching = s.attach("pd").unwrap();
+    s.push_event("pd", &events::question_dismissed(&appv3_db::codec::api_uuid(qid), "pd", "dismissed"), true);
+    assert!(s.attach("pd").is_none(), "no live stream is left to attach to");
+    s.sweep(Instant::now() + MAX_TURN_LIFETIME + Duration::from_secs(1));
+    assert!(!s.has_turn("pd"), "the sweep drops it like any finished turn");
+}
+
+/// The turn made for a parked session only carries the question card to a
+/// client; no turn runs. Counting it as running showed "Working" and
+/// greyed Approve on a plan in review, but only once the finished turn's
+/// entry had expired (a minute after it ended).
+#[tokio::test]
+async fn a_parked_session_is_not_running_until_a_turn_starts() {
+    let s = leak();
+    s.ensure_parked_turn("p", &pending_row("01a163e0795772a9a1756a6f30bd379e", json!({"questions": [{"question": "Which?"}]})));
+    assert!(!s.is_running("p") && s.running_session_ids().is_empty());
+    assert!(s.attach("p").is_some(), "the card still reaches an attaching client");
+    s.init_turn("p", true);
+    assert!(s.is_running("p") && s.running_session_ids() == vec!["p".to_string()], "the turn the answer starts runs");
+}
+
+/// A question answered or dismissed once its turn entry has expired has no
+/// card to remove and nobody to tell: it must not make a streaming turn, which
+/// would read as running until it expires (Stop on a plan in review a minute
+/// after its turn ended).
+#[tokio::test]
+async fn a_resolved_question_with_no_turn_does_not_make_one() {
+    let s = leak();
+    for (sid, resolution) in [("r1", events::question_answered("q1", "r1", &json!([["Approve"]]))), ("r2", events::question_dismissed("q1", "r2", "dismissed"))] {
+        s.push_event(sid, &resolution, true);
+        assert!(!s.has_turn(sid) && !s.is_running(sid) && s.running_session_ids().is_empty(), "{sid}");
+    }
+}
+
+/// An approval resolved after its turn expired only closes a card; a turn
+/// made for it would read as running.
+#[tokio::test]
+async fn a_resolved_approval_with_no_turn_does_not_make_one() {
+    let s = leak();
+    let resolved = Envelope::typed(
+        json!({"type": "approval_resolved", "approval_id": "a1", "session_id": "ra", "tool_call_id": "c1", "outcome": "approved", "rule": null, "rule_error": null}),
+    );
+    s.push_event("ra", &resolved, true);
+    assert!(!s.has_turn("ra") && !s.is_running("ra") && s.running_session_ids().is_empty());
 }
 
 /// The row was read just before a new message superseded it and started
@@ -502,4 +607,35 @@ async fn replay_resends_each_tool_call_in_its_phase() {
             f("tool_end", "t5", Value::Null, json!("orphan")),
         ]
     );
+}
+
+#[test]
+fn live_turn_reads_the_running_call_its_tail_and_edits() {
+    let s = leak();
+    assert_eq!(s.live_turn("lt"), None, "no turn");
+    s.init_turn("lt", false);
+    s.push_event("lt", &events::tool_call("a", Some("p1"), "patch", None), false);
+    s.push_event("lt", &events::tool_start("a", Some("p1"), "patch", Some("{}")), false);
+    s.push_event("lt", &events::tool_end("a", Some("p1"), "patch", Some("ok"), None), false);
+    s.push_event("lt", &events::tool_call("a", Some("t1"), "shell", None), false);
+    s.push_event("lt", &events::tool_start("a", Some("t1"), "shell", Some("{\"command\":\"bun test\"}")), false);
+    for (n, text) in ["one\n", "two\n\n", "three\nfour"].iter().enumerate() {
+        s.push_event("lt", &events::tool_output_delta("a", Some("t1"), "shell", text, n as i64 + 1), false);
+    }
+    let live = s.live_turn("lt").unwrap();
+    assert_eq!(live.tool, Some(("shell".to_string(), json!({"command": "bun test"}))));
+    assert_eq!(live.tail.as_deref(), Some("two\nthree\nfour"));
+    assert!(live.edited);
+    s.push_event("lt", &events::tool_end("a", Some("t1"), "shell", Some("ok"), None), false);
+    let after = s.live_turn("lt").unwrap();
+    assert_eq!((after.tool, after.tail), (None, None), "no call runs, so no tail");
+    s.mark_done("lt");
+    assert_eq!(s.live_turn("lt"), None, "a finished turn says nothing");
+}
+
+#[test]
+fn the_tail_keeps_only_its_last_kilobytes() {
+    let mut tail = String::new();
+    push_tail(&mut tail, &"é".repeat(3000));
+    assert!(tail.len() <= TAIL_BYTES && tail.chars().all(|c| c == 'é'));
 }

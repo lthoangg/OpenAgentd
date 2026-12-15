@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
 import {
   initBackgroundThrottle,
-  isAppHidden,
   updateBackgroundThrottleState,
 } from '@/lib/background-throttle'
 
@@ -42,7 +41,6 @@ describe('background-throttle', () => {
 
     updateBackgroundThrottleState()
     expect(document.documentElement.getAttribute('data-app-hidden')).toBe('true')
-    expect(isAppHidden()).toBe(true)
   })
 
   it('removes data-app-hidden when document is visible', () => {
@@ -51,7 +49,6 @@ describe('background-throttle', () => {
 
     updateBackgroundThrottleState()
     expect(document.documentElement.hasAttribute('data-app-hidden')).toBe(false)
-    expect(isAppHidden()).toBe(false)
   })
 
   it('subscribes to visibilitychange and pagehide/pageshow events', () => {

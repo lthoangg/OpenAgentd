@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
 import type { PluginContribution } from '@/api/client'
 import { runPluginCommand } from '@/components/plugins/run-plugin-command'
-import { COMPOSER_INSERT_EVENT } from '@/lib/composer-insert'
+import { COMPOSER_INSERT_EVENT } from '@/lib/composer/composer-insert'
 import { usePluginPanelStore } from '@/stores/usePluginPanelStore'
 import { useToastStore } from '@/stores/useToastStore'
 

@@ -150,6 +150,10 @@ export function useMobileViewportGuards() {
     // When the keyboard last went away (focus left a field with it up).
     let dismissedAt = -Infinity
     const applyViewport = () => {
+      // A phone browser may be pinch-zoomed: its visual viewport is then
+      // smaller than the layout, which is not a keyboard. Hold what the
+      // shell had until the page is back at its own size.
+      if (vv && vv.scale > 1.01) return
       const height = vv ? vv.height : window.innerHeight
       const top = vv ? vv.offsetTop : 0
       // Mid-dismiss (``data-vp-anim``): the shell is already gliding to full
@@ -270,11 +274,15 @@ export function useMobileViewportGuards() {
     }
     document.addEventListener('focusout', handleFocusOut)
 
-    document.addEventListener('gesturestart', preventGestureZoom)
-    document.addEventListener('gesturechange', preventGestureZoom)
-    document.addEventListener('gestureend', preventGestureZoom)
-    document.addEventListener('touchend', preventDoubleTapZoom, { passive: false })
-    document.addEventListener('touchmove', preventPinchZoom, { passive: false })
+    // Only the apps block zoom; a phone browser keeps its pinch and double tap.
+    const blocksZoom = isMobileApp({ isTauri, os })
+    if (blocksZoom) {
+      document.addEventListener('gesturestart', preventGestureZoom)
+      document.addEventListener('gesturechange', preventGestureZoom)
+      document.addEventListener('gestureend', preventGestureZoom)
+      document.addEventListener('touchend', preventDoubleTapZoom, { passive: false })
+      document.addEventListener('touchmove', preventPinchZoom, { passive: false })
+    }
     window.addEventListener('scroll', preventWindowScroll)
 
     return () => {

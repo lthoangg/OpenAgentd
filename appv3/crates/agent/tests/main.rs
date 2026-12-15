@@ -7,6 +7,7 @@
 //! its own process, so tests that set environment variables stay isolated.
 //! Run one file's tests with `cargo nextest run -p appv3-agent <file_stem>::`.
 
+mod agent_profiles;
 mod background_commands;
 mod bench_turn;
 mod bundled_skill_references;
@@ -78,7 +79,6 @@ mod team;
 mod team_filled_fields;
 mod team_fork;
 mod team_limits;
-mod team_read_only;
 mod thinking_duration;
 mod turn_claims;
 mod turn_panic;

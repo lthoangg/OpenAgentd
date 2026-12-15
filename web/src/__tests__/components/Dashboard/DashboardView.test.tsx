@@ -1,0 +1,253 @@
+/**
+ * The Dashboard on screen: sessions on one branch share a pill, a narrow
+ * main area shows cards, resting on a session opens its peek, the pill's
+ * menu narrows the Dashboard, a finished session stays as Done, and with
+ * nothing running it says so.
+ */
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'bun:test'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { RouterProvider, createMemoryHistory, createRootRoute, createRoute, createRouter } from '@tanstack/react-router'
+import { DashboardView } from '@/components/Dashboard/DashboardView'
+import { PEEK_DELAY_MS } from '@/components/Dashboard/SessionCard'
+import { resetRememberedPan } from '@/components/Dashboard/usePan'
+import { useDashboardCanvasStore } from '@/stores/useDashboardCanvasStore'
+import type { SessionResponse } from '@/api/types'
+import { queryKeys } from '@/queries/keys'
+
+let width = 1000
+// The ground is 1000×600 and the diagram 1200×1000, so it can move either way.
+const sizes: Record<string, number> = { clientWidth: 0, clientHeight: 600, offsetWidth: 1200, offsetHeight: 1000 }
+const real = Object.fromEntries(Object.keys(sizes).map((key) => [key, Object.getOwnPropertyDescriptor(HTMLElement.prototype, key)]))
+beforeAll(() => {
+  for (const key of Object.keys(sizes)) Object.defineProperty(HTMLElement.prototype, key, { configurable: true, get: () => (key === 'clientWidth' ? width : sizes[key]) })
+})
+afterAll(() => {
+  for (const [key, descriptor] of Object.entries(real)) if (descriptor) Object.defineProperty(HTMLElement.prototype, key, descriptor)
+})
+afterEach(() => {
+  cleanup()
+  resetRememberedPan()
+  useDashboardCanvasStore.setState({ request: null })
+})
+
+const row = (id: string, workspace: string, activity: SessionResponse['activity'], extra: Partial<SessionResponse> = {}): SessionResponse => ({
+  id, title: `Task ${id}`, agent_name: null, created_at: new Date().toISOString(), updated_at: null, workspace, activity, ...extra,
+})
+
+function setup(active: SessionResponse[], props: Parameters<typeof DashboardView>[0] = {}) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
+  const setActive = (rows: SessionResponse[]) => client.setQueryData(queryKeys.session.sessions.active(), { pages: [{ data: rows, has_more: false, next_cursor: null }], pageParams: [null] })
+  setActive(active)
+  client.setQueryData(queryKeys.coding.tree(), { chat: { path: '/chat', name: 'Chat' }, repositories: [{ path: '/r/oad', name: 'openagentd', worktrees: [{ path: '/wt/lsp', name: 'lsp', managed: true, kind: 'worktree' }] }] })
+  client.setQueryData(queryKeys.coding.status('/r/oad'), { workspace: '/r/oad', name: 'oad', is_git_repo: true, branch: 'main' })
+  client.setQueryData(queryKeys.coding.status('/wt/lsp'), { workspace: '/wt/lsp', name: 'lsp', is_git_repo: true, branch: 'oad/lsp-switch' })
+  const rootRoute = createRootRoute({ component: () => <DashboardView {...props} /> })
+  const sessionRoute = createRoute({ getParentRoute: () => rootRoute, path: '$sessionId', component: () => null })
+  const router = createRouter({ routeTree: rootRoute.addChildren([sessionRoute]), history: createMemoryHistory({ initialEntries: ['/'] }) })
+  render(<QueryClientProvider client={client}><RouterProvider router={router} /></QueryClientProvider>)
+  return { client, router, setActive }
+}
+
+const busy = [
+  row('a', '/r/oad', 'working', { now: { kind: 'tool', label: 'shell · make verify-v3', tail: 'test ok' } }),
+  row('b', '/r/oad', 'needs_input', { parent_session_id: 'a', agent_name: 'explorer#5', now: { kind: 'question', label: 'Asks: Which dates?' } }),
+  row('c', '/wt/lsp', 'working'),
+]
+
+describe('Dashboard', () => {
+  it('points two sessions on one branch to one pill and says what each does now', async () => {
+    width = 1000
+    setup(busy)
+    await screen.findByText('Task a')
+    const pills = document.querySelectorAll('[data-dashboard-node]')
+    expect(pills).toHaveLength(2)
+    expect(within(pills[0] as HTMLElement).getByText('main')).toBeTruthy()
+    expect(within(pills[1] as HTMLElement).getByText('worktree')).toBeTruthy()
+    expect(screen.getByText('shell · make verify-v3')).toBeTruthy()
+    expect(screen.getByText('explorer#5')).toBeTruthy()
+    expect(document.querySelectorAll('[data-edge-state]')).toHaveLength(3)
+    expect(document.querySelector('[data-edge-state="needs_input"]')).toBeTruthy()
+    expect(document.querySelector('[data-dashboard-counts]')?.textContent).toContain('2 working')
+  })
+
+  it('shows cards, without curves, when the main area is narrow', async () => {
+    width = 600
+    setup(busy)
+    await screen.findByText('Task a')
+    expect(document.querySelector('[data-dashboard-cards]')).toBeTruthy()
+    expect(document.querySelector('[data-edge-state]')).toBeNull()
+  })
+
+  it('opens a peek with Space, with its output and actions, and Escape closes it', async () => {
+    width = 1000
+    setup(busy)
+    const card = (await screen.findByText('Task a')).closest('button')!
+    // A plain hover no longer opens it: Open, Stop and Changes sit on the card.
+    fireEvent.pointerEnter(card.closest('[data-dashboard-session]')!)
+    await act(() => new Promise((resolve) => setTimeout(resolve, PEEK_DELAY_MS + 50)))
+    expect(document.querySelector('[data-dashboard-peek]')).toBeNull()
+    const quick = card.closest('[data-dashboard-session]')!.querySelector('[data-dashboard-quick]') as HTMLElement
+    expect(within(quick).getAllByRole('button').map((b) => b.textContent)).toEqual(['Open', 'Stop', 'Changes'])
+    fireEvent.keyDown(card, { key: ' ' })
+    const peek = document.querySelector('[data-dashboard-peek]') as HTMLElement
+    expect(peek).toBeTruthy()
+    expect(within(peek).getByText('test ok')).toBeTruthy()
+    expect(within(peek).getByRole('button', { name: 'Open' })).toBeTruthy()
+    expect(within(peek).getByRole('button', { name: 'Stop' })).toBeTruthy()
+    expect(within(peek).getByRole('button', { name: 'Changes' })).toBeTruthy()
+    fireEvent.keyDown(card, { key: 'Escape' })
+    expect(document.querySelector('[data-dashboard-peek]')).toBeNull()
+  })
+
+  it('selects a branch with a click: its sessions stay lit, the rest dim, until it is cleared', async () => {
+    width = 1000
+    setup(busy)
+    await screen.findByText('Task a')
+    const main = screen.getByRole('button', { name: 'openagentd, main: 2 sessions' })
+    const frame = (title: string) => screen.getByText(title).closest('[data-dashboard-card-frame]')!
+    const dimmed = (title: string) => frame(title).className.includes('opacity-55')
+    fireEvent.click(main)
+    expect(main.getAttribute('aria-pressed')).toBe('true')
+    expect([dimmed('Task a'), dimmed('Task b'), dimmed('Task c')]).toEqual([false, false, true])
+    // Click it again: cleared.
+    fireEvent.click(main)
+    expect(dimmed('Task c')).toBe(false)
+    // Escape clears it, and so does a click on empty space.
+    fireEvent.click(main)
+    fireEvent.keyDown(main, { key: 'Escape' })
+    expect(main.getAttribute('aria-pressed')).toBe('false')
+    fireEvent.click(main)
+    fireEvent.click(ground())
+    expect(main.getAttribute('aria-pressed')).toBe('false')
+  })
+
+  it('keeps the branch menu on its ⋯: changes, a terminal and the filter', async () => {
+    width = 1000
+    setup(busy)
+    fireEvent.click(await screen.findByRole('button', { name: 'More for openagentd, main' }))
+    const menu = await screen.findByRole('menu')
+    expect(within(menu).getAllByRole('menuitem').map((i) => i.textContent)).toEqual(['Show changes', 'Open a terminal here', 'Only this branch'])
+    fireEvent.click(within(menu).getByRole('menuitem', { name: 'Only this branch' }))
+    await waitFor(() => expect(screen.queryByText('Task c')).toBeNull())
+  })
+
+  it('a session that asks a question shows Answer at rest, which opens it', async () => {
+    width = 1000
+    const { router } = setup(busy)
+    await screen.findByText('Task b')
+    // One action at rest, on the card that needs you only.
+    expect(screen.getAllByRole('button', { name: /^(Answer|Approve|Review plan)$/ }).map((b) => b.textContent)).toEqual(['Answer'])
+    fireEvent.click(screen.getByRole('button', { name: 'Answer' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/b'))
+  })
+
+  it('Review plan and a plain click keep the Dashboard and ask for that session\'s Plan or Changes', async () => {
+    width = 1000
+    const { router } = setup([...busy, row('p', '/r/oad', 'needs_input', { plan_review: true, now: { kind: 'question', label: 'Plan waits for your review' } })])
+    fireEvent.click(await screen.findByRole('button', { name: 'Review plan' }))
+    expect(useDashboardCanvasStore.getState().request).toEqual({ sessionId: 'p', view: 'plan' })
+    // A card that needs nothing shows its Changes.
+    fireEvent.click(screen.getByText('Task c').closest('button')!)
+    expect(useDashboardCanvasStore.getState().request).toEqual({ sessionId: 'c', view: 'review' })
+    expect(router.state.location.pathname).toBe('/')
+  })
+
+  it('right-click on a card offers Open, Stop and Changes; Open leaves for the session', async () => {
+    width = 1000
+    const { router } = setup(busy)
+    fireEvent.contextMenu((await screen.findByText('Task a')).closest('button')!, { clientX: 50, clientY: 50 })
+    const menu = await screen.findByRole('menu')
+    expect(within(menu).getAllByRole('menuitem').map((i) => i.textContent)).toEqual(['Open', 'Stop', 'Changes'])
+    fireEvent.click(within(menu).getByRole('menuitem', { name: 'Open' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/a'))
+  })
+
+  it('opens the same card menu from the keyboard with Shift+F10', async () => {
+    width = 1000
+    setup(busy)
+    fireEvent.keyDown((await screen.findByText('Task a')).closest('button')!, { key: 'F10', shiftKey: true })
+    const menu = await screen.findByRole('menu')
+    expect(within(menu).getAllByRole('menuitem').map((i) => i.textContent)).toEqual(['Open', 'Stop', 'Changes'])
+  })
+
+  it('marks the card whose canvas is open, and Escape closes the canvas', async () => {
+    width = 1000
+    let closed = 0
+    setup(busy, { lastSession: { id: 'c', title: 'The last one' }, canvasReady: true, canvasOpen: true, onCloseCanvas: () => { closed += 1 } })
+    const card = (await screen.findByText('Task c')).closest('button')!
+    expect(document.querySelectorAll('[data-marked]')).toHaveLength(1)
+    expect(card.closest('[data-dashboard-card-frame]')!.hasAttribute('data-marked')).toBe(true)
+    fireEvent.keyDown(card, { key: 'Escape' })
+    expect(closed).toBe(1)
+  })
+
+  it('narrows to a repository from its name, and Clear shows everything again', async () => {
+    width = 1000
+    setup([...busy, row('q', '/chat', 'working')])
+    fireEvent.click(await screen.findByRole('button', { name: 'Only openagentd' }))
+    expect(screen.queryByText('Task q')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /Show everything/ }))
+    expect(screen.getByText('Task q')).toBeTruthy()
+  })
+
+  it('keeps a finished session as Done', async () => {
+    width = 1000
+    const { setActive } = setup(busy)
+    await screen.findByText('Task c')
+    act(() => setActive(busy.slice(0, 2)))
+    await waitFor(() => expect(document.querySelector('[data-dashboard-card][data-state="done"]')).toBeTruthy())
+    expect(screen.getByText('Done')).toBeTruthy()
+  })
+
+  it('says nothing is running when nothing is', async () => {
+    width = 1000
+    setup([row('idle', '/r/oad', 'idle')])
+    expect(await screen.findByText('Nothing running')).toBeTruthy()
+  })
+
+  it('opens a new session from New session when nothing is running', async () => {
+    width = 1000
+    const { router } = setup([])
+    fireEvent.click(await screen.findByRole('button', { name: 'New session' }))
+    await waitFor(() => expect(router.state.location.search).toEqual({ workspace: '/chat' }))
+    expect(router.state.location.pathname).toBe('/')
+  })
+
+  const plane = () => document.querySelector('[data-dashboard-plane]') as HTMLElement
+  const ground = () => document.querySelector('[data-dashboard-ground]') as HTMLElement
+
+  it('moves the whole diagram with the wheel and with a drag on empty space, and Fit brings it back', async () => {
+    width = 1000
+    setup(busy)
+    await screen.findByText('Task a')
+    fireEvent.wheel(ground(), { deltaX: 30, deltaY: 120 })
+    expect(plane().style.transform).toBe('translate(-30px, -120px)')
+    fireEvent.pointerDown(ground(), { button: 0, pointerId: 1, clientX: 300, clientY: 300 })
+    fireEvent.pointerMove(ground(), { pointerId: 1, clientX: 302, clientY: 301 })
+    // Under the threshold: nothing moves yet.
+    expect(plane().style.transform).toBe('translate(-30px, -120px)')
+    fireEvent.pointerMove(ground(), { pointerId: 1, clientX: 340, clientY: 260 })
+    expect(ground().hasAttribute('data-panning')).toBe(true)
+    fireEvent.pointerUp(ground(), { pointerId: 1, clientX: 340, clientY: 260 })
+    expect(plane().style.transform).toBe('translate(10px, -160px)')
+    expect(ground().hasAttribute('data-panning')).toBe(false)
+    fireEvent.click(screen.getByRole('button', { name: 'Fit' }))
+    expect(plane().style.transform).toBe('translate(0px, 0px)')
+  })
+
+  it('does not move the diagram from a press on a card, and keeps where it was after leaving', async () => {
+    width = 1000
+    setup(busy)
+    const card = (await screen.findByText('Task a')).closest('button')!
+    fireEvent.pointerDown(card, { button: 0, pointerId: 1, clientX: 100, clientY: 100 })
+    fireEvent.pointerMove(card, { pointerId: 1, clientX: 200, clientY: 200 })
+    fireEvent.pointerUp(card, { pointerId: 1, clientX: 200, clientY: 200 })
+    expect(plane().style.transform).toBe('translate(0px, 0px)')
+    fireEvent.wheel(ground(), { deltaY: 50 })
+    cleanup()
+    setup(busy)
+    await screen.findByText('Task a')
+    expect(plane().style.transform).toBe('translate(0px, -50px)')
+  })
+})

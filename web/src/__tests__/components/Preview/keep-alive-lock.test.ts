@@ -172,4 +172,49 @@ describe('holdKeepAliveLock', () => {
     await settle()
     expect(first.held).toBe(true)
   })
+
+  // WebKit rejects at once every lock request of a document that is
+  // unloading. Asking again right away chained promises forever, which
+  // froze the tab, the next page loading in it included.
+  it('does not ask again for a lock the browser refuses', async () => {
+    let requests = 0
+    const locks = {
+      request: () => {
+        requests += 1
+        return Promise.reject(new DOMException('not fully active', 'InvalidStateError'))
+      },
+    } as unknown as KeepAliveLockEnv['locks']
+    const values = new Map<string, string>()
+    const storage = { getItem: (k: string) => values.get(k) ?? null, setItem: (k: string, v: string) => void values.set(k, v), removeItem: (k: string) => void values.delete(k) }
+    const doc = Object.assign(new EventTarget(), { hidden: false }) as unknown as Document
+    const stop = holdKeepAliveLock(NAME, { locks, storage, doc, win: new EventTarget() as unknown as Window }, () => {})
+    await settle()
+    stop()
+    expect(requests).toBe(1)
+  })
+
+  it('asks again after a window in front took the lock, and stops when that is refused', async () => {
+    let requests = 0
+    let steal: ((e: Error) => void) | null = null
+    const locks = {
+      request: (_n: string, _o: LockOptions, callback: () => Promise<void>) => {
+        requests += 1
+        if (requests > 1) return Promise.reject(new DOMException('not fully active', 'InvalidStateError'))
+        return new Promise((_resolve, reject) => {
+          steal = reject
+          void callback()
+        })
+      },
+    } as unknown as KeepAliveLockEnv['locks']
+    const storage = { getItem: () => null, setItem: () => {}, removeItem: () => {} }
+    const doc = Object.assign(new EventTarget(), { hidden: false }) as unknown as Document
+    let held = false
+    const stop = holdKeepAliveLock(NAME, { locks, storage, doc, win: new EventTarget() as unknown as Window }, (h) => { held = h })
+    await settle()
+    expect(held).toBe(true)
+    steal!(new DOMException('stolen', 'AbortError'))
+    await settle()
+    stop()
+    expect([held, requests]).toEqual([false, 2])
+  })
 })

@@ -47,8 +47,3 @@ export function initBackgroundThrottle(): () => void {
     window.removeEventListener('pageshow', onPageShow)
   }
 }
-
-export function isAppHidden(): boolean {
-  if (typeof document === 'undefined') return false
-  return Boolean(document.hidden || document.visibilityState === 'hidden' || document.documentElement.hasAttribute('data-app-hidden'))
-}

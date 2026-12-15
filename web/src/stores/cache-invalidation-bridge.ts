@@ -108,7 +108,9 @@ function isInfiniteSessionData(value: unknown): value is InfiniteData<SessionPag
  * older server) a row that carries one follows the turn locally: a start
  * reads ``working``, a question ``needs_input``, and an end keeps what it
  * had, since only the server knows whether the session still waits on work
- * it started (its turn-completed event says ``waiting`` or ``idle``).
+ * it started (its turn-completed event says ``waiting`` or ``idle``). A plan
+ * in review needs the user with no turn running, so an end without the
+ * server's word leaves it needing you (opening its chat ends a run locally).
  */
 export function patchSessionRunning(
   queryClient: Pick<QueryClient, 'setQueriesData' | 'setQueryData'>,
@@ -119,10 +121,11 @@ export function patchSessionRunning(
 ): boolean {
   let found = false
   const patchRow = (row: SessionResponse): SessionResponse => {
+    const waits = needsInput || (!running && activity === undefined && row.plan_review === true && row.activity === 'needs_input')
     const nextActivity = activity
-      ?? (row.activity === undefined ? undefined : needsInput ? 'needs_input' : running ? 'working' : row.activity === 'needs_input' ? 'idle' : row.activity)
-    if (row.running === running && (row.needs_input ?? false) === needsInput && row.activity === nextActivity) return row
-    const next: SessionResponse = { ...row, running, needs_input: needsInput }
+      ?? (row.activity === undefined ? undefined : waits ? 'needs_input' : running ? 'working' : row.activity === 'needs_input' ? 'idle' : row.activity)
+    if (row.running === running && (row.needs_input ?? false) === waits && row.activity === nextActivity) return row
+    const next: SessionResponse = { ...row, running, needs_input: waits }
     if (nextActivity === undefined) delete next.activity
     else next.activity = nextActivity
     return next
@@ -141,28 +144,6 @@ export function patchSessionRunning(
             const patched = patchRow(session)
             if (patched !== session) pageChanged = true
             return patched
-          }
-          if (session.subagents && session.subagents.some((sub) => sub.id === sessionId)) {
-            found = true
-            let subChanged = false
-            const newSubagents = session.subagents.map((sub) => {
-              if (sub.id !== sessionId) return sub
-              const patched = patchRow(sub)
-              if (patched !== sub) subChanged = true
-              return patched
-            })
-            if (subChanged) {
-              pageChanged = true
-              return { ...session, subagents: newSubagents }
-            }
-          }
-          const linked = patchLinkedSession(session, sessionId, patchRow)
-          if (linked) {
-            found = true
-            if (linked !== session) {
-              pageChanged = true
-              return linked
-            }
           }
           return session
         })
@@ -216,29 +197,6 @@ export function patchSessionActivity(
   return found
 }
 
-/**
- * ``row`` with its nested ``linked_sessions`` entry for ``sessionId`` (a
- * session another workspace ran for it) passed through ``patch``. ``null``
- * when the row does not nest that session; ``row`` itself when ``patch``
- * changed nothing.
- */
-function patchLinkedSession(
-  row: SessionResponse,
-  sessionId: string,
-  patch: (linked: SessionResponse) => SessionResponse,
-): SessionResponse | null {
-  const linked = row.linked_sessions
-  if (!linked || !linked.some((item) => item.id === sessionId)) return null
-  let changed = false
-  const next = linked.map((item) => {
-    if (item.id !== sessionId) return item
-    const patched = patch(item)
-    if (patched !== item) changed = true
-    return patched
-  })
-  return changed ? { ...row, linked_sessions: next } : row
-}
-
 /** Session lists the server orders by ``last_message_at`` (``sort=activity``). */
 function isActivitySortedList(queryKey: readonly unknown[]): boolean {
   const kind = queryKey[2]
@@ -259,14 +217,16 @@ function listShouldHold(queryKey: readonly unknown[], session: SessionResponse):
   const scope = queryKey[3]
   if (kind === 'workspace' && scope === ALL_WORKSPACES) return true
   if (session.pinned_at) return false
+  // Agent sessions fold under their lead's row (`top_level` lists).
+  if (session.parent_session_id) return false
   if (kind === 'everywhere') return true
   if (!session.workspace) return false
   if (kind === 'workspace') return scope === session.workspace
   return kind === 'checkouts' && Array.isArray(scope) && scope.includes(session.workspace)
 }
 
-/** A cached top-level row for ``sessionId``, from any session list or its detail. */
-function findTopLevelRow(
+/** A cached row for ``sessionId``, from any session list or its detail. */
+function findCachedRow(
   queryClient: Pick<QueryClient, 'getQueriesData' | 'getQueryData'>,
   sessionId: string,
 ): SessionResponse | null {
@@ -274,11 +234,11 @@ function findTopLevelRow(
     if (!isInfiniteSessionData(data)) continue
     for (const page of data.pages) {
       const row = page.data.find((session) => session.id === sessionId)
-      if (row && !row.parent_session_id) return row
+      if (row) return row
     }
   }
   const detail = queryClient.getQueryData<SessionResponse>(queryKeys.session.sessions.detail(sessionId))
-  return detail && !detail.parent_session_id ? detail : null
+  return detail ?? null
 }
 
 /**
@@ -294,9 +254,7 @@ function findTopLevelRow(
  * cache at its top. Otherwise a session an agent in a grouped workspace
  * messages, or an old one the user sends in, never leads its repository.
  *
- * Top-level rows only: a subagent's messages do not touch its parent.
- *
- * Returns whether a top-level row was cached anywhere; when not, there was
+ * Returns whether a row was cached anywhere; when not, there was
  * nothing to move or insert, and only a refetch can show the session.
  */
 export function bumpSessionActivity(
@@ -322,7 +280,7 @@ export function bumpSessionActivity(
   )
 
   // Read after the patch above, so the row carries the new time and turn state.
-  const cachedRow = findTopLevelRow(queryClient, sessionId)
+  const cachedRow = findCachedRow(queryClient, sessionId)
 
   const activityLists = queryClient.getQueriesData<InfiniteData<SessionPageResponse>>(
     { queryKey: queryKeys.session.sessions.all(), predicate: (query) => isActivitySortedList(query.queryKey) },
@@ -371,9 +329,7 @@ export function patchSessionTitle(
         ...old,
         pages: old.pages.map((page) => ({
           ...page,
-          data: page.data.map((s) => s.id === sessionId
-            ? { ...s, title }
-            : (patchLinkedSession(s, sessionId, (row) => (row.title === title ? row : { ...row, title })) ?? s)),
+          data: page.data.map((s) => (s.id === sessionId ? { ...s, title } : s)),
         })),
       }
     },
@@ -463,43 +419,15 @@ export function prependWorkspaceSession(
   )
 }
 
-export function removeSubagent(
-  queryClient: Pick<QueryClient, 'setQueriesData' | 'setQueryData'>,
+/** A deleted session leaves its sender's team roster. */
+export function removeFromTeam(
+  queryClient: Pick<QueryClient, 'setQueryData'>,
   childSessionId: string,
   parentSessionId?: string | null,
 ): void {
-  queryClient.setQueriesData<InfiniteData<SessionPageResponse>>(
-    { queryKey: queryKeys.session.sessions.all() },
-    (old) => {
-      if (!isInfiniteSessionData(old)) return old
-      let changed = false
-      const pages = old.pages.map((page) => {
-        let pageChanged = false
-        const data = page.data.map((session) => {
-          if (parentSessionId && session.id !== parentSessionId) return session
-          const existing = session.subagents ?? []
-          if (!existing.some((s) => s.id === childSessionId)) return session
-          pageChanged = true
-          return {
-            ...session,
-            subagents: existing.filter((s) => s.id !== childSessionId),
-          }
-        })
-        if (!pageChanged) return page
-        changed = true
-        return { ...page, data }
-      })
-      return changed ? { ...old, pages } : old
-    },
+  if (!parentSessionId) return
+  queryClient.setQueryData<TeamResponse>(
+    queryKeys.session.team(parentSessionId),
+    (old) => (old ? { ...old, team: old.team.filter((m) => m.session_id !== childSessionId) } : old),
   )
-
-  if (parentSessionId) {
-    queryClient.setQueryData<TeamResponse>(
-      queryKeys.session.team(parentSessionId),
-      (old) => {
-        if (!old) return old
-        return { ...old, team: old.team.filter((m) => m.session_id !== childSessionId) }
-      },
-    )
-  }
 }

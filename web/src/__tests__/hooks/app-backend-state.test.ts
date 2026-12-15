@@ -15,8 +15,11 @@ const STATES: AppBackend[] = [
   { kind: 'ready' },
   { kind: 'unavailable', failed: true, message: 'spawn failed' },
   { kind: 'retrying', failed: true, message: 'spawn failed' },
+  { kind: 'starting', from: 'probing' },
 ]
 const EVENTS: AppBackendEvent[] = [
+  { type: 'start' },
+  { type: 'startFailed' },
   { type: 'ready' },
   { type: 'timedOut' },
   { type: 'backendFailed' },
@@ -39,10 +42,11 @@ describe('app backend', () => {
       }
     }
     expect(rejected).toEqual([
-      'probing/retry', 'probing/retried',
-      'ready/timedOut', 'ready/backendFailed', 'ready/retry',
+      'probing/startFailed', 'probing/retry', 'probing/retried',
+      'ready/start', 'ready/timedOut', 'ready/backendFailed', 'ready/retry',
       'unavailable/retried',
-      'retrying/retry',
+      'retrying/start', 'retrying/retry',
+      'starting/start', 'starting/backendFailed', 'starting/retry', 'starting/retried',
     ])
   })
 
@@ -61,6 +65,15 @@ describe('app backend', () => {
     const retrying = run([{ type: 'retry' }], STATES[2])
     expect([isBackendUnavailable(retrying), backendFailed(retrying)]).toEqual([true, true])
     expect(run([{ type: 'retried' }], retrying)).toBe(APP_BACKEND_PROBING)
+  })
+
+  it('one start at a time; a failed start goes back, and the deadline still holds', () => {
+    const starting = run([{ type: 'start' }])
+    expect(appBackendMachine.can(starting, { type: 'start' })).toBe(false)
+    expect(run([{ type: 'startFailed' }], starting)).toBe(APP_BACKEND_PROBING)
+    expect(run([{ type: 'timedOut' }], starting)).toEqual({ kind: 'unavailable', failed: false, message: null })
+    expect(run([{ type: 'start' }, { type: 'startFailed' }], STATES[2]).kind).toBe('unavailable')
+    expect(run([{ type: 'timedOut' }, { type: 'ready' }], starting).kind).toBe('ready')
   })
 
   it('keeps the running app when a later backend-ready cannot be applied', () => {

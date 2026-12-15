@@ -131,7 +131,7 @@ async fn stop_then_send_starts_a_turn_mid_tool() {
 
     service::interrupt_agent(&h.session, Some(&h.sid)).await;
     // The chat route queues a message while this is true.
-    assert!(!h.session.has_active_user_turn(), "the interrupt returned while the stopped turn was still running");
+    assert!(!h.session.is_busy(), "the interrupt returned while the stopped turn was still running");
 
     h.send("next").await;
     h.turn_finished().await;
@@ -188,13 +188,13 @@ async fn wait_for_stop_reports_whether_the_turn_ended() {
     assert!(h.session.handle_stop().await);
     assert_eq!(h.session.state(), "idle", "Stop changes the display before the task has drained");
     assert!(h.session.is_busy(), "the stopped task still owns execution");
-    assert!(h.session.has_active_user_turn());
+    assert!(h.session.is_busy());
     assert!(h.session.is_stopping());
     assert!(!h.session.wait_for_stop(Duration::from_millis(50)).await, "the turn ended before its tool wound down");
     assert!(h.session.wait_for_stop(Duration::from_secs(5)).await);
     assert!(!h.session.is_stopping());
     assert!(!h.session.is_busy());
-    assert!(!h.session.has_active_user_turn());
+    assert!(!h.session.is_busy());
     assert!(h.session.is_cancelled(), "cancellation may remain set after ownership is released");
 }
 

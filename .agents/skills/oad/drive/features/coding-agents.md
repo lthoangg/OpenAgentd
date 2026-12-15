@@ -1,9 +1,10 @@
 # Coding-agent plugins
 
-Three plugins hand coding tasks to another CLI: `openagentd-claude-code`
-(`claude`), `openagentd-codex` (`codex`) and `openagentd-antigravity` (`agy`).
-They live outside this repository (by default `../openagentd-plugins/` next
-to the checkout; `PLUGINS_REPO_DIR` overrides it). Each is a skill plus a
+Three plugins hand coding tasks to another CLI: `claude-code` (`claude`),
+`codex` (`codex`) and `antigravity` (`agy`). They live in the plugins
+repository, by default `../plugins/plugins/` beside the main checkout (from a
+worktree too); `PLUGINS_REPO_DIR` names another folder that holds the three
+plugin folders. Each is a skill plus a
 Node.js script. The agent runs the script as a background `shell` command
 (`background=true wait=true`), so the feature is mostly
 [background commands](background-commands.md) with a known output shape.

@@ -255,6 +255,31 @@ describe("ToolCall — web_fetch display", () => {
 })
 
 // ---------------------------------------------------------------------------
+// `web`: a search or a fetch, by its arguments
+// ---------------------------------------------------------------------------
+
+describe("ToolCall — web display", () => {
+  it("shows a query as a search, with its hits as links", async () => {
+    const user = userEvent.setup()
+    const hits = JSON.stringify([{ title: "Python Docs", href: "https://docs.python.org/3/", body: "Docs." }])
+    render(<ToolCall name="web" args={JSON.stringify({ query: "latest python release" })} done result={hits} />)
+    expectPlainArg(getHeader('web: "latest python release"'), '"latest python release"')
+    await user.click(screen.getByRole("button"))
+    expect(screen.queryByText("arguments")).toBeNull()
+    expect(screen.getByText("Python Docs").tagName.toLowerCase()).toBe("a")
+  })
+
+  it("shows a url as a fetch, with the page as text", async () => {
+    const user = userEvent.setup()
+    render(<ToolCall name="web" args={JSON.stringify({ url: "https://www.example.com/page" })} done result="# Page" />)
+    expectPlainArg(getHeader("web: example.com/page"), "example.com/page")
+    await user.click(screen.getByRole("button"))
+    expect(screen.queryByText("arguments")).toBeNull()
+    expect(screen.getByText("# Page")).toBeTruthy()
+  })
+})
+
+// ---------------------------------------------------------------------------
 // Default display — uncustomised tools show name + JSON
 // ---------------------------------------------------------------------------
 

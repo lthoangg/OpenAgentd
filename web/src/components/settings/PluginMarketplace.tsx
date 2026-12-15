@@ -1,7 +1,7 @@
 /**
  * The plugin marketplace on Settings → Plugins, under the installed plugin
  * folders: plugins people have shared, each with who made it and how many
- * installed it. It follows the Models & keys pattern (DESIGN.md → Panels and
+ * installed it. It follows the Model providers pattern (DESIGN.md → Panels and
  * management surfaces): the first four, then "Show N more".
  *
  * Add installs nothing by itself. It opens a new session whose composer

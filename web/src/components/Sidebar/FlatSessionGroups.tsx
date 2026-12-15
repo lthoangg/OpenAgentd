@@ -1,17 +1,17 @@
-import { useMemo, useRef } from 'react'
+import { Fragment, useMemo, useRef } from 'react'
 import { MessageCircle } from 'lucide-react'
 import type { SessionResponse } from '@/api/types'
 import { useFlipReorder } from '@/hooks/useFlipReorder'
-import { sessionActivity } from '@/lib/active-sessions'
 import { useActiveSessionsQuery, useAllSessionsQuery } from '@/queries/useSessionsQuery'
 import { SESSION_PAGE_SIZE, nextPageCount } from '@/lib/session-pages'
-import { useSidebarViewStore, type SidebarGroupBy } from '@/stores/useSidebarViewStore'
-import { groupSessionsByDate, groupSessionsByStatus, nestedUnderSender, type SessionGroup } from './helpers'
+import { useSidebarViewStore } from '@/stores/useSidebarViewStore'
+import { groupSessionsByStatus, type SessionGroup } from './helpers'
 import { SessionGroupHeader } from './SessionGroupHeader'
 import { LoadError } from '@/components/ui/load-error'
 import { Collapsible } from '@/components/ui/collapsible'
 import { EmptyState } from '@/components/ui/empty-state'
-import { DraftSessionRow, SessionRow, SessionRowsSkeleton, ShowMoreRow, useStableSessionHandlers, type SessionHandlers } from './SessionRow'
+import { DraftSessionRow, SessionRowsSkeleton, ShowMoreRow, useStableSessionHandlers, type SessionHandlers } from './SessionRow'
+import { LeadSessionRow, useUnfoldOpenAgentLeads } from './LeadSessionRow'
 
 function uniqueById(sessions: readonly SessionResponse[]): SessionResponse[] {
   const seen = new Set<string>()
@@ -23,16 +23,13 @@ function uniqueById(sessions: readonly SessionResponse[]): SessionResponse[] {
 }
 
 /**
- * The sidebar's flat views: every session across workspaces in one list,
- * grouped by status (Needs you · Running · Recent), by date, or not at all.
+ * The sidebar's Status view: every session across workspaces in one list,
+ * grouped by status (Needs you · Running · Recent).
  * Rows name their workspace. One Show more row at the bottom pages the
- * shared list, so the sidebar keeps its single scroller.
- * A session another workspace's send started sits under its sender's row
- * instead of on its own, when the sender is listed; Needs you still lists
- * it, so a question never hides.
+ * shared list, so the sidebar keeps its single scroller. Agent sessions fold
+ * under their lead, never a row of their own.
  */
 export function FlatSessionGroups({
-  groupBy,
   currentSessionId,
   workspaceName,
   draftWorkspace = null,
@@ -41,7 +38,6 @@ export function FlatSessionGroups({
   mobileLongPressActions = false,
   ...handlers
 }: SessionHandlers & {
-  groupBy: Exclude<SidebarGroupBy, 'project'>
   currentSessionId?: string
   workspaceName: (path: string) => string
   /** The workspace of the open new-session draft, shown on top. */
@@ -55,37 +51,28 @@ export function FlatSessionGroups({
   const collapsedGroups = useSidebarViewStore((s) => s.collapsedGroups)
   const toggleGroup = useSidebarViewStore((s) => s.toggleGroupCollapsed)
   const stable = useStableSessionHandlers(handlers)
+  useUnfoldOpenAgentLeads(currentSessionId)
   // One root for every group, so a row moving between groups slides too.
   const listRef = useRef<HTMLDivElement>(null)
   useFlipReorder(listRef)
 
   // A session that moved while paging (activity order) can show up twice.
   const sessions = useMemo(
-    () => uniqueById((all.data?.pages.flatMap((page) => page.data) ?? []).filter((s) => !s.parent_session_id && Boolean(s.workspace))),
+    () => uniqueById((all.data?.pages.flatMap((page) => page.data) ?? []).filter((s) => Boolean(s.workspace))),
     [all.data],
   )
   const activeSessions = useMemo(
-    () => (active.data?.pages.flatMap((page) => page.data) ?? []).filter((s) => !s.parent_session_id && Boolean(s.workspace)),
+    () => (active.data?.pages.flatMap((page) => page.data) ?? []).filter((s) => Boolean(s.workspace)),
     [active.data],
   )
-  const groups: SessionGroup[] = useMemo(() => {
-    const listedIds = new Set([...sessions, ...activeSessions].map((session) => session.id))
-    const own = sessions.filter((session) => !nestedUnderSender(session, listedIds))
-    if (groupBy === 'status') {
-      const active = activeSessions.filter((session) => sessionActivity(session) === 'needs_input' || !nestedUnderSender(session, listedIds))
-      return groupSessionsByStatus(own, active)
-    }
-    if (groupBy === 'date') return groupSessionsByDate(own)
-    return own.length > 0 ? [{ id: 'all', label: 'All', sessions: own }] : []
-  }, [groupBy, sessions, activeSessions])
+  const groups: SessionGroup[] = useMemo(() => groupSessionsByStatus(sessions, activeSessions), [sessions, activeSessions])
 
   const renderRow = (session: SessionResponse) => (
-    <SessionRow
-      key={session.id}
+    <Fragment key={session.id}>
+    <LeadSessionRow
       session={session}
-      isCurrent={session.id === currentSessionId}
-      isEditing={session.id === editingSessionId}
       currentSessionId={currentSessionId}
+      editingSessionId={editingSessionId}
       path={session.workspace ?? ''}
       checkoutName={null}
       contextLabel={workspaceName(session.workspace ?? '')}
@@ -93,6 +80,7 @@ export function FlatSessionGroups({
       mobileLongPressActions={mobileLongPressActions}
       {...stable}
     />
+    </Fragment>
   )
 
   return (
@@ -107,12 +95,11 @@ export function FlatSessionGroups({
         // The icon sits in the status-mark slot, so the words line up with the titles.
         <EmptyState compact icon={MessageCircle} title="No sessions yet" className="px-1.5 py-1" />
       )}
-      {groupBy === 'none'
-        ? groups[0] && <div className="space-y-px">{groups[0].sessions.map(renderRow)}</div>
-        : groups.map((group) => {
-          const key = `${groupBy}:${group.id}`
+      {groups.map((group) => {
+          // The ``status:`` prefix keeps folds stored by earlier builds.
+          const key = `status:${group.id}`
           const collapsed = collapsedGroups.includes(key)
-          const listId = `sidebar-group-${groupBy}-${group.id}`
+          const listId = `sidebar-group-status-${group.id}`
           return (
             <section key={group.id} aria-label={group.label}>
               <div className="-mx-1.5">

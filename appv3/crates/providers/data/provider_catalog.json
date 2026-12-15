@@ -8,7 +8,6 @@
       "claude-sonnet-*"
     ],
     "env_var": "ANTHROPIC_API_KEY",
-    "supports_fast_mode": true,
     "models_dev_provider_id": "anthropic",
     "credentials": [
       {
@@ -38,7 +37,6 @@
       "gemini-*-pro"
     ],
     "env_var": "GOOGLE_API_KEY",
-    "supports_fast_mode": true,
     "models_dev_provider_id": "google",
     "docs_url": "https://aistudio.google.com/apikey"
   },
@@ -52,7 +50,6 @@
       "gpt-*"
     ],
     "env_var": "OPENAI_API_KEY",
-    "supports_fast_mode": true,
     "docs_url": "https://platform.openai.com/api-keys"
   },
   {
@@ -199,7 +196,8 @@
     "description": "Use your Copilot subscription \u2014 OAuth, no API key.",
     "kind": "oauth",
     "suggested_models": [
-      "gpt-4.1"
+      "gpt-*-sol",
+      "gpt-*"
     ],
     "env_var": "",
     "models_dev_provider_id": "github-copilot",
@@ -212,7 +210,6 @@
     "description": "Use your ChatGPT subscription. No API key.",
     "kind": "oauth",
     "env_var": "",
-    "supports_fast_mode": true,
     "supports_prompt_cache_key": true,
     "metadata_source_provider": "openai",
     "oauth_command": "agentd auth codex",
@@ -228,7 +225,8 @@
     "env_vars": [
       "AWS_BEDROCK_REGION",
       "AWS_BEDROCK_PROFILE",
-      "AWS_BEARER_TOKEN_BEDROCK"
+      "AWS_BEARER_TOKEN_BEDROCK",
+      "AWS_BEDROCK_PROJECT"
     ],
     "credentials": [
       {
@@ -251,6 +249,15 @@
         "secret": true,
         "required": false,
         "placeholder": "\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022"
+      },
+      {
+        "name": "AWS_BEDROCK_PROJECT",
+        "label": "Bedrock Project ID",
+        "secret": false,
+        "required": false,
+        "placeholder": "proj_\u2026",
+        "help": "Optional. Tags requests with a Bedrock project for cost tracking and access control; empty uses your account's default project.",
+        "help_url": "https://docs.aws.amazon.com/bedrock/latest/userguide/workspaces.html"
       }
     ],
     "docs_url": "https://docs.aws.amazon.com/bedrock/latest/userguide/setting-up.html"
@@ -261,7 +268,6 @@
     "description": "Google Cloud's enterprise-grade Gemini.",
     "kind": "cloud_creds",
     "env_var": "",
-    "supports_fast_mode": true,
     "models_dev_provider_id": "google-vertex",
     "env_vars": [
       "GOOGLE_CLOUD_PROJECT",

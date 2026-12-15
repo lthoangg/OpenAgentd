@@ -119,14 +119,14 @@ Settings adds its own shell on top:
   column.
 - **Pages.** Every page is a row of the sidebar, under a heading for what
   it is about; no page is a list of links to others. **General**:
-  Appearance, Session view, and Desktop app in the desktop app. **Agent**: Models
-  & keys, Tools, Web search, Memory, Sessions, Workspaces. **Remote control**:
+  Appearance, Session view, and Desktop app in the desktop app. **Agent**: Model
+  providers, Agents, Tools, Permissions, Web search, Memory, Sessions, Workspaces. **Remote control**:
   Local servers (this computer, the ones added by address, the local
   network) and Account devices (the account's computers and phones; shown
   where the server has the account, and always in the desktop and phone
   apps). **Extensions**: Skills, Connectors, Plugins. About sits apart at
   the bottom. The phone's Settings list has the same headings and rows.
-  Only an editor (a skill, a connector) opens with Back to its list. A
+  Only an editor (a skill, a connector, an agent) opens with Back to its list. A
   sentence that names a page uses its sidebar name and opens it
   (`SettingsPageLink`); a path names the heading too ("Agent → Web
   search", `pagePath`).
@@ -136,7 +136,7 @@ Settings adds its own shell on top:
   narrow or short for the sidebar, keeps the overlay header
   (`OverlayHeader`) with Back and Done; in dark mode it is `bg-page` with
   no bottom line, so it reads as the card's top.
-- **Models & keys.** Providers split in two: **Connected** (a key, a
+- **Model providers.** Providers split in two: **Connected** (a key, a
   sign-in or a running local server, hidden ones included with their chip)
   first, then **Add a provider**: a filter, the first four, and "Show N
   more" for the rest. A provider to add shows a Connect button where the
@@ -181,6 +181,13 @@ Settings adds its own shell on top:
 - **Long lists are rows, not cards.** Models is one bordered list of
   rows (name, a subline such as "API key · 1 key · 13 models", a status
   chip); a row opens in place. Secondary row actions go in a "More" menu.
+- **Agents are files.** Each profile is a file (`agents/*.md`) naming its
+  own model; the default agent's `model:` is the default model. Settings →
+  Agents shows them as Memory shows pages: the list (where each comes from,
+  its model, "N notes" for fields the app ignores, and "Not loaded" files
+  with why), and the open file as its highlighted text, saved from the save
+  bar. No fields or pickers stand in for the file. A plugin's file is
+  read-only; a phone edits one full screen.
 - **Local servers.** The same `AppBackendPanel` appears in Settings →
   Local servers and as the Computers dialog (with the account's computers
   added). The dialog is used before the app is ready, from the footer

@@ -21,12 +21,13 @@ use rquickjs::loader::{ImportAttributes, Loader, Resolver};
 use rquickjs::{AsyncContext, AsyncRuntime, Ctx, Function, JobError, Module, Object, Promise};
 use serde_json::{Map, Value};
 use std::cell::Cell;
+use std::future::Future;
 use std::path::{Component, Path, PathBuf};
 use std::rc::Rc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
-use tokio::sync::mpsc;
+use tokio::sync::{mpsc, watch};
 
 const PRELUDE: &str = include_str!("prelude.js");
 const MODULE: &str = include_str!("module.js");
@@ -63,6 +64,9 @@ thread_local! {
     static INTERRUPTED: Cell<bool> = const { Cell::new(false) };
     /// This plugin thread's [`Limits::busy`](appv3_plugin_host::Limits), for the timeout message.
     static BUSY: Cell<Duration> = const { Cell::new(BUSY_LIMIT) };
+    /// Counts the jobs the interrupt handler killed (see [`job_error`]); a call
+    /// in flight watches it to stop waiting for an answer that cannot come.
+    static JOB_INTERRUPTS: watch::Sender<u64> = watch::channel(0).0;
 }
 
 fn interrupted_error() -> JsError {
@@ -440,7 +444,7 @@ fn thread_main(path: PathBuf, label: String, policy: Option<Policy>, busy: Durat
         let (drt, dctx, who) = (qrt.clone(), ctx.clone(), label.clone());
         tokio::task::spawn_local(async move {
             while let Err(e) = drt.drive().await {
-                let je = dctx.with(|ctx| js_error(&ctx, rethrow(&ctx, &e))).await;
+                let je = dctx.with(|ctx| job_error(&ctx, &e)).await;
                 tracing::warn!("plugin_job_failed plugin={} error={}: {}", who, je.name, je.message);
             }
         });
@@ -521,52 +525,49 @@ fn js_error(ctx: &Ctx<'_>, e: rquickjs::Error) -> JsError {
 
 #[allow(clippy::result_large_err)] // see `JsPlugin::call`
 async fn invoke(ctx: &AsyncContext, target: String, method: String, args: String, mode: Mode) -> Result<CallResult, JsError> {
-    let out = ctx
-        .async_with(async |ctx| {
-            let r: rquickjs::Result<String> = async {
-                let f: Function = ctx.globals().get("__oad_invoke")?;
-                let p: Promise = f.call((target, method, args, mode.as_str()))?;
-                p.into_future::<String>().await
-            }
-            .await;
-            r.map_err(|e| js_error(&ctx, e))
-        })
+    let out = until_interrupted(ctx.async_with(async |ctx| {
+        let r: rquickjs::Result<String> = async {
+            let f: Function = ctx.globals().get("__oad_invoke")?;
+            let p: Promise = f.call((target, method, args, mode.as_str()))?;
+            p.into_future::<String>().await
+        }
         .await;
-    call_result(&settle(ctx, out).await?)
+        r.map_err(|e| js_error(&ctx, e))
+    }))
+    .await;
+    call_result(&settle(ctx, out?).await?)
 }
 
 /// `__oad_run_tool(name, args, ctx, key)`: the tool's result, validated by the prelude.
 #[allow(clippy::result_large_err)] // see `JsPlugin::call`
 async fn invoke_tool(ctx: &AsyncContext, name: String, args: String, call_ctx: String, key: u64) -> Result<CallResult, JsError> {
-    let out = ctx
-        .async_with(async |ctx| {
-            let r: rquickjs::Result<String> = async {
-                let f: Function = ctx.globals().get("__oad_run_tool")?;
-                let p: Promise = f.call((name, args, call_ctx, key as f64))?;
-                p.into_future::<String>().await
-            }
-            .await;
-            r.map_err(|e| js_error(&ctx, e))
-        })
+    let out = until_interrupted(ctx.async_with(async |ctx| {
+        let r: rquickjs::Result<String> = async {
+            let f: Function = ctx.globals().get("__oad_run_tool")?;
+            let p: Promise = f.call((name, args, call_ctx, key as f64))?;
+            p.into_future::<String>().await
+        }
         .await;
-    call_result(&settle(ctx, out).await?)
+        r.map_err(|e| js_error(&ctx, e))
+    }))
+    .await;
+    call_result(&settle(ctx, out?).await?)
 }
 
 /// `__oad_run_command(name, ctx)`: the command's result and the actions it asked for.
 #[allow(clippy::result_large_err)] // see `JsPlugin::call`
 async fn invoke_command(ctx: &AsyncContext, name: String, call_ctx: String) -> Result<CallResult, JsError> {
-    let out = ctx
-        .async_with(async |ctx| {
-            let r: rquickjs::Result<String> = async {
-                let f: Function = ctx.globals().get("__oad_run_command")?;
-                let p: Promise = f.call((name, call_ctx))?;
-                p.into_future::<String>().await
-            }
-            .await;
-            r.map_err(|e| js_error(&ctx, e))
-        })
+    let out = until_interrupted(ctx.async_with(async |ctx| {
+        let r: rquickjs::Result<String> = async {
+            let f: Function = ctx.globals().get("__oad_run_command")?;
+            let p: Promise = f.call((name, call_ctx))?;
+            p.into_future::<String>().await
+        }
         .await;
-    call_result(&settle(ctx, out).await?)
+        r.map_err(|e| js_error(&ctx, e))
+    }))
+    .await;
+    call_result(&settle(ctx, out?).await?)
 }
 
 /// The result of an `async_with` call. In it a queued job that throws cancels
@@ -575,7 +576,31 @@ async fn invoke_command(ctx: &AsyncContext, name: String, call_ctx: String) -> R
 async fn settle<T>(ctx: &AsyncContext, r: Result<Result<T, JsError>, JobError>) -> Result<T, JsError> {
     match r {
         Ok(r) => r,
-        Err(e) => Err(ctx.with(|ctx| js_error(&ctx, rethrow(&ctx, &e))).await),
+        Err(e) => Err(ctx.with(|ctx| job_error(&ctx, &e)).await),
+    }
+}
+
+/// The error of a queued job that threw. QuickJS cannot catch an interrupt: it
+/// ends the async function the job resumed without settling that function's
+/// promise, so whichever call awaited it would wait forever. A job killed that
+/// way tells every call in flight to stop waiting ([`until_interrupted`]); the
+/// dead chain is not known, only that one of them is.
+fn job_error(ctx: &Ctx<'_>, e: &JobError) -> JsError {
+    let interrupted = INTERRUPTED.with(Cell::get);
+    let err = js_error(ctx, rethrow(ctx, e));
+    if interrupted {
+        JOB_INTERRUPTS.with(|s| s.send_modify(|n| *n += 1));
+    }
+    err
+}
+
+/// `call`, or the interrupt error once a job is killed by the interrupt handler while it waits.
+#[allow(clippy::result_large_err)] // see `JsPlugin::call`
+async fn until_interrupted<T>(call: impl Future<Output = T>) -> Result<T, JsError> {
+    let mut killed = JOB_INTERRUPTS.with(|s| s.subscribe());
+    tokio::select! {
+        out = call => Ok(out),
+        _ = killed.changed() => Err(interrupted_error()),
     }
 }
 

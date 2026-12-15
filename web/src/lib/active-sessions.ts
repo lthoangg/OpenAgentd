@@ -15,7 +15,7 @@ export function sessionActivity(session: SessionResponse): SessionActivity {
   if (sent && (SESSION_ACTIVITIES as readonly string[]).includes(sent)) return sent
   if (session.needs_input === true) return 'needs_input'
   if (session.running === true) return 'working'
-  if (session.background_work === true || (session.subagents ?? []).some(spending)) return 'waiting'
+  if (session.background_work === true) return 'waiting'
   return 'idle'
 }
 
@@ -25,29 +25,39 @@ export function sessionActivity(session: SessionResponse): SessionActivity {
  * answers with a normal page of sessions.
  */
 export function needsYouSessions(data: InfiniteData<SessionPageResponse> | undefined): SessionResponse[] {
-  return topLevelSessions(data).filter((session) => sessionActivity(session) === 'needs_input')
+  return listedSessions(data).filter((session) => sessionActivity(session) === 'needs_input')
 }
 
 /**
  * Sessions at work, from ``useActiveSessionsQuery`` data: a turn running, or
  * a session waiting on work it started (``waiting``). One waiting on the user is in Needs you.
- * One an agent started from another workspace stays under the session that
- * sent it (its ↗ list), so Running lists only the user's own sessions.
  */
 export function runningSessions(data: InfiniteData<SessionPageResponse> | undefined): SessionResponse[] {
-  return topLevelSessions(data).filter((session) => sessionWorking(session) && !startedByAgent(session))
+  return listedSessions(data).filter(sessionWorking)
 }
 
-/** Whether an agent's ``workspace`` send in another workspace started this session. */
-export function startedByAgent(session: SessionResponse): boolean {
-  const sender = session.sent_from?.session_id
-  return Boolean(sender && sender !== session.id)
+/**
+ * The rows of the Needs you and Running lists, from active ``sessions``:
+ * without agents, which show only under their lead (its agents chip and
+ * fold). The server lists the lead of an agent at work itself, reading
+ * ``waiting``. An agent never waits on the user: its turns refuse
+ * questions, plan reviews and approvals (``Unattended::Delegate``).
+ */
+export function activeRows(sessions: readonly SessionResponse[]): { needsYou: SessionResponse[]; running: SessionResponse[] } {
+  const leads = sessions.filter((session) => !session.parent_session_id)
+  return {
+    needsYou: leads.filter((session) => sessionActivity(session) === 'needs_input'),
+    running: leads.filter(sessionWorking),
+  }
 }
 
-function topLevelSessions(data: InfiniteData<SessionPageResponse> | undefined): SessionResponse[] {
-  return (data?.pages.flatMap((page) => page.data) ?? []).filter(
-    (session) => !session.parent_session_id && Boolean(session.workspace),
-  )
+/** ``activeRows`` of ``useActiveSessionsQuery`` data. */
+export function activeRowsOf(data: InfiniteData<SessionPageResponse> | undefined) {
+  return activeRows(listedSessions(data))
+}
+
+function listedSessions(data: InfiniteData<SessionPageResponse> | undefined): SessionResponse[] {
+  return (data?.pages.flatMap((page) => page.data) ?? []).filter((session) => Boolean(session.workspace))
 }
 
 /**
@@ -68,12 +78,11 @@ function spending(session: SessionResponse): boolean {
 }
 
 /**
- * Whether any session, subagents included, is making model calls. A session
- * waiting on the user reports `running` too, but spends nothing. Subagents
- * come nested in their lead's row.
+ * Whether any session, delegated ones included, is making model calls. A
+ * session waiting on the user reports `running` too, but spends nothing.
  */
 export function sessionsSpending(data: InfiniteData<SessionPageResponse> | undefined): boolean {
-  return (data?.pages ?? []).some((page) => page.data.some((s) => spending(s) || (s.subagents ?? []).some(spending)))
+  return (data?.pages ?? []).some((page) => page.data.some(spending))
 }
 
 /**

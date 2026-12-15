@@ -23,7 +23,7 @@ describe('WorkspacePicker hover', () => {
         onOpenFolder={() => {}}
       />,
     )
-    await user.click(screen.getByRole('button', { name: 'Workspace: app. Change workspace' }))
+    await user.click(screen.getByRole('button', { name: 'Repo: app. Change workspace' }))
     const filter = await screen.findByRole('combobox', { name: 'Filter workspaces' })
     const active = () => document.getElementById(filter.getAttribute('aria-activedescendant') ?? '')?.textContent
     const before = active()
@@ -51,7 +51,7 @@ describe('WorkspacePicker hover', () => {
         onOpenFolder={() => {}}
       />,
     )
-    await user.click(screen.getByRole('button', { name: 'Workspace: app. Change workspace' }))
+    await user.click(screen.getByRole('button', { name: 'Repo: app. Change workspace' }))
     const filter = await screen.findByRole('combobox', { name: 'Filter workspaces' })
     const lit = () => screen.getAllByRole('option').filter((o) => o.hasAttribute('data-highlighted')).map((o) => o.textContent)
     expect(lit()).toEqual(['app'])

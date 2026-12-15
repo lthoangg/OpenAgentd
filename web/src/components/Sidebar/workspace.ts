@@ -32,13 +32,25 @@ export async function openWorkspaceDraft(options: {
   return !options.listed
 }
 
-/** The newest top-level session in ``workspace``, or null (created order). */
+/**
+ * The session to resume out of ``rows`` (newest first): the newest one the
+ * user started, not an agent's copy; the newest row when all are agents'.
+ */
+export function newestUserSession<T extends Pick<SessionResponse, 'parent_session_id'>>(rows: readonly T[]): T | undefined {
+  return rows.find((session) => !session.parent_session_id) ?? rows[0]
+}
+
+/**
+ * The newest session in ``workspace`` that the user started, or null
+ * (created order). Delegated sessions are listed too, and a lead with many
+ * agents has newer rows than its own, so a page is read, not one row.
+ */
 export async function latestTopLevelSession(
   workspace: string,
   listSessionsFn: typeof listSessions = listSessions,
 ): Promise<SessionResponse | null> {
-  const page = await listSessionsFn(null, 1, { workspace })
-  return page.data.find((session) => !session.parent_session_id && sameWorkspacePath(session.workspace, workspace)) ?? null
+  const page = await listSessionsFn(null, 20, { workspace })
+  return newestUserSession(page.data.filter((session) => sameWorkspacePath(session.workspace, workspace))) ?? null
 }
 
 /**

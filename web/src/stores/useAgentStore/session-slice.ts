@@ -35,7 +35,6 @@ function resetSessionState(
     model?: string | null
     thinkingLevel?: string | null
     credentialId?: string | null
-    fastMode?: boolean
     workspace?: string | null
   },
 ) {
@@ -50,7 +49,6 @@ function resetSessionState(
   state.sessionThinkingLevel = options.thinkingLevel ?? null
   state.sessionCredentialId = options.credentialId ?? null
   applySettings(state, { type: 'reset' })
-  state.sessionFastMode = options.fastMode ?? false
   applyRun(state, { type: 'reset' })
   applyQuestion(state, { type: 'reset' })
   state.resolvedQuestions = {}
@@ -110,7 +108,6 @@ export type SessionSlice = Pick<
   | 'sessionThinkingLevel'
   | 'sessionCredentialId'
   | 'runSettingsState'
-  | 'sessionFastMode'
   | '_sessionGeneration'
   | 'revertState'
   | '_workspace'
@@ -141,7 +138,6 @@ export const createSessionSlice: StateCreator<
   sessionThinkingLevel: null,
   sessionCredentialId: null,
   runSettingsState: SETTINGS_CONFIRMED,
-  sessionFastMode: false,
   _sessionGeneration: 0,
   revertState: REVERT_LIVE,
   _workspace: null,
@@ -179,7 +175,6 @@ export const createSessionSlice: StateCreator<
           state.sessionModel = options?.model ?? state.sessionModel
           state.sessionThinkingLevel = options?.thinkingLevel ?? state.sessionThinkingLevel
         }
-        if (options?.fastMode !== undefined) state.sessionFastMode = options.fastMode
         if (options?.workspace) state._workspace = options.workspace
         if (options?.skipInitialRestore && sessionId) state._resolvedSessionReadyId = sessionId
       })
@@ -195,7 +190,6 @@ export const createSessionSlice: StateCreator<
         model: preserveLocalSettings ? localModel : options?.model,
         thinkingLevel: preserveLocalSettings ? localThinkingLevel : options?.thinkingLevel,
         credentialId: preserveLocalSettings ? localCredentialId : options?.credentialId,
-        fastMode: options?.fastMode,
         workspace: options?.workspace,
       })
       if (options?.skipInitialRestore) {
@@ -230,12 +224,11 @@ export const createSessionSlice: StateCreator<
     return true
   },
 
-  setSessionModelSettings: (model: string | null, thinkingLevel: string | null, fastMode?: boolean) => {
+  setSessionModelSettings: (model: string | null, thinkingLevel: string | null) => {
     set((draft) => {
       draft.sessionModel = model
       draft.sessionThinkingLevel = thinkingLevel
       applySettings(draft, { type: 'edit' })
-      if (fastMode !== undefined) draft.sessionFastMode = fastMode
     })
   },
 

@@ -21,6 +21,7 @@ import { APP_EVENTS, dispatchAppEvent } from '@/lib/app-events'
 import { useFileRevealStore } from '@/stores/useFileRevealStore'
 import { useLayoutStore } from '@/stores/useLayoutStore'
 import { useUIStore } from '@/stores/useUIStore'
+import { isOverlayOpen, runPickerFocusOf } from '@/stores/overlay-state'
 import type { WorkspaceFileInfo } from '@/api/types'
 import type { UseAgentCommandsGoal } from './useAgentCommands'
 import type { Command } from '../CommandPalette'
@@ -28,6 +29,7 @@ import { useAgentCommands } from './useAgentCommands'
 import { usePaletteSwitchCommands } from './usePaletteSwitchCommands'
 import { usePaletteServerCommands } from './usePaletteServerCommands'
 import { usePalettePluginCommands } from './usePalettePluginCommands'
+import { usePaletteSkillForms } from './usePaletteSkillForms'
 import { switchPagePath } from './paletteSwitchCommands'
 import { buildDockTabCommands } from './paletteDockTabCommands'
 import { usePalettePinCommand } from './usePalettePinCommand'
@@ -155,6 +157,7 @@ export function useCommandPalette({
   const switchCommands = usePaletteSwitchCommands({ workspace, sessionId: sessionIdState })
   const serverCommands = usePaletteServerCommands()
   const pluginCommands = usePalettePluginCommands({ workspace, sessionId: sessionIdState })
+  const skillFormCommands = usePaletteSkillForms(workspace)
   const pinCommand = usePalettePinCommand({ sessionId: sessionIdState, paletteOpen })
   // Switch tab…: the canvas's open tabs; a pick shows the canvas too.
   // Read only while the palette is open, so switching tabs does not
@@ -169,8 +172,8 @@ export function useCommandPalette({
       })
     : []), [workspace, dockTabList, setWorkspacePanel])
   const paletteCommands = useMemo(
-    () => [...agentCommands, ...pinCommand, ...tabCommands, ...pluginCommands, ...switchCommands, ...serverCommands],
-    [agentCommands, pinCommand, tabCommands, pluginCommands, switchCommands, serverCommands],
+    () => [...agentCommands, ...pinCommand, ...tabCommands, ...skillFormCommands, ...pluginCommands, ...switchCommands, ...serverCommands],
+    [agentCommands, pinCommand, tabCommands, skillFormCommands, pluginCommands, switchCommands, serverCommands],
   )
 
   // ── Workspace file search (the palette's Files group, ⌘P's Find file) ──────
@@ -216,6 +219,12 @@ export function useCommandPalette({
     appShortcut('newSession', () => { handleNewSession() }),
     appShortcut('openWorkspace', () => { dispatchAppEvent(APP_EVENTS.openWorkspace) }),
     appShortcut('sessionSettings', () => { handleToggleRunPicker() }),
+    // The run chip's thinking menu; pressed again while it is open, it closes.
+    appShortcut('runThinking', () => {
+      const ui = useUIStore.getState()
+      if (isOverlayOpen(ui, 'runPicker') && runPickerFocusOf(ui.uiOverlay) === 'thinking') ui.closeRunPicker()
+      else ui.openRunPicker('thinking')
+    }),
     appShortcut('workspaceFiles', () => { handleWorkspaceFiles() }),
     appShortcut('maximizeDock', () => { handleToggleDockMaximized() }, { enabled: !isMobile && Boolean(workspace) }),
     appShortcut('quickOpen', () => { handleToggleQuickOpen() }, { enabled: !isMobile && hasQuickOpenWorkspace }),

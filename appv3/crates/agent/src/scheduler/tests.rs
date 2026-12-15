@@ -91,7 +91,7 @@ async fn a_failed_last_allowed_run_stops_the_task() {
     let (s, _dir) = own_scheduler().await;
     let mut t = hourly_task(&s, "last-run-fails").await;
     t.max_runs = Some(1);
-    let t = db::save_task(&s.pool, &t).await.unwrap();
+    let t = db::save_task(&s.pool, &t, &t.status).await.unwrap().unwrap();
 
     s.clone().fire_task(t.clone(), 0, FireKind::RunNow).await;
 
@@ -144,6 +144,25 @@ async fn an_edit_landing_while_a_fire_waits_leaves_the_task_pending() {
 
     let fresh = db::get_task(&s.pool, &t.id).await.unwrap().unwrap();
     assert_eq!((fresh.status.as_str(), fresh.run_count, fresh.last_error.as_deref()), ("pending", 0, None), "a superseded fire changed the task");
+}
+
+/// The task row's status moves only from the status it was read in. An
+/// update built from a copy read before a fire marked the task running
+/// wrote the whole row back, and with it a "pending" the machine never
+/// moved to: the run then ended on a task that no longer said it ran.
+#[tokio::test]
+async fn a_stale_copy_cannot_write_back_over_a_status_that_moved() {
+    let (s, _dir) = own_scheduler().await;
+    let t = hourly_task(&s, "stale-copy").await;
+    let mut stale = db::get_task(&s.pool, &t.id).await.unwrap().unwrap();
+    let mut running = stale.clone();
+    transition(&mut running, TaskEvent::Fire).unwrap();
+    s.persist(&running, &stale.status).await.unwrap();
+    stale.prompt = "edited".into();
+    assert!(s.update(stale).await.is_err(), "the stale copy must be refused");
+    s.stop();
+    let fresh = db::get_task(&s.pool, &t.id).await.unwrap().unwrap();
+    assert_eq!((fresh.status.as_str(), fresh.prompt.as_str()), ("running", t.prompt.as_str()));
 }
 
 /// Two fires of one task at once (a timer slot and Run now) run it once: the

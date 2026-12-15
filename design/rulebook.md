@@ -13,11 +13,14 @@ them is: **warm paper surface · fills, not borders · muted text · keycap hove
 **Fewer borders, one frame at most.** Controls carry no border of their own:
 a primary action is filled with Bark (`--color-accent`), a secondary one with
 the keycap wash (`bg-key`), a quiet one is text only. In a small group (a
-segmented control, a question's options) the chosen item is
-filled edge to edge with `fill-selected` (a sand in light, a raised warm
-tone in dark; see Colors → Selection fills) and its text turns `on-selected`; the
-highlighted menu item takes the softer `fill-highlight`; the track
-has no border and no inset. In a long list (sidebar rows, the canvas's tab strip)
+segmented control, a tab list) the chosen item sits on the **thumb**: a
+raised pill inset in the track (`thumb`: card white on paper, a raised warm
+tone in dark), ringed by a 1px `thumb-edge` hairline drawn as a shadow, not
+a border, with its label in the main text colour. This is the one place a
+control wears an edge of its own, because the thumb is the selection itself.
+A question's options fill with `fill-selected` and turn `on-selected`; the
+highlighted menu item takes the softer `fill-highlight`; a track has no
+border. In a long list (sidebar rows, the canvas's tab strip)
 the open row keeps a wash and takes the main text colour (no third weight),
 never a coloured bar. Borders are left for three jobs only: the boundary
 between large regions, text inputs, and one `border-subtle` hairline around a
@@ -209,9 +212,10 @@ on a box that holds a pinned control: a hidden-overflow box stops it pinning.
 #### Segmented Controls & Connected Tabs
 
 **Segmented Controls & Connected Tabs**:
-- **Track**: `rounded-control`, `bg-(--bg-key)`, no border and no padding, `overflow-hidden`: the segments are the track.
-- **Active Segment**: filled with `fill-selected` edge to edge (a sand in light, a raised warm tone in dark), `text-(--color-text-on-selected)`, regular weight. Nothing else marks it: no border, no inner card, no shadow.
-- **Inactive Segment**: square inside the track, `text-(--color-text-muted)`, hover `text-(--color-text-2)` and a keycap step. Keyboard focus is an inset ring so it never spills past the track.
+- **Track**: `rounded-control`, `bg-(--bg-key)`, no border, padded 3px (2px on `sm`), `overflow-hidden`. The padding comes out of the segments, so the track keeps its height.
+- **Thumb** (`ui/segment-thumb`): the chosen segment sits on one raised pill, `--color-thumb` with a 1px `--color-thumb-edge` ring and `--shadow-thumb`, its corner the track's minus the padding (concentric). It is one layer cut by `clip-path`, so it travels between options without a layout property (design/motion.md → The elastic thumb). Before the track measures, or in a toggle group without the hook, the chosen segment draws the same thumb itself (`segmentedItemClass`).
+- **Labels**: the chosen one in `--color-text`, the others `text-(--color-text-muted)` with hover `text-(--color-text-2)`, all at regular weight, so the width never jumps. The thumb's shape marks the choice, not only its colour. Keyboard focus is an inset ring with the segment's corner.
+- **Drag**: the thumb can be pressed (it pulls 1px in) and dragged across the options; held more than 24px above or below the track, the drag is cancelled and letting go changes nothing. The switch shares the thumb's hairline edge and the same cancel.
 - **Sizes**: `TabsList size="sm"` is the 24px variant for dense panel toolbars (12px label, no shadow); on touch it is 28px so it still fits the 32px toolbar (the `default` list grows to 42px on touch).
 - **Primitive**: pick-one controls use `SegmentedControl` (`ui/segmented-control.tsx`) — radio semantics with arrow-key roving, `default` (32px, 36px on touch), and `sm` (24px, 28px on touch so it fits the 32px toolbar, like `TabsList size="sm"`). Controls that need toggle-button semantics reuse its `segmentedTrackClass` / `segmentedItemClass`. `TabsList` stays for real tab panels.
 
@@ -352,4 +356,7 @@ and so do an inline form's buttons: both use `ActionRow` (write Cancel first).
 exclusive with the palette and utility panels. Telemetry reads top-down: a
 filter bar (range, workspace, model, session chip), a headline stat strip,
 per-day activity, then dense section-card breakdowns whose rows double as
-filters, then recent turns. Escape steps out of a trace before it closes the overlay.
+filters, then recent turns. A breakdown row folds what belongs to it: a
+repository its worktrees and subfolders, a session the agent sessions it
+started. Its numbers include them, and the sidebar's count chip unfolds them
+one indent in on a guide line. Escape steps out of a trace before it closes the overlay.

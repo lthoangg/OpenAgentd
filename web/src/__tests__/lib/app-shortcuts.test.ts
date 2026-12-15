@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 
 import { APP_SHORTCUTS, DOCK_TAB_SHORTCUTS, NEXT_DOCK_TAB_CHORD, PREV_DOCK_TAB_CHORD, chordOf, dockTabStepKeys, promptStepKeys, shortcutLabel } from '@/lib/app-shortcuts'
 import { isPrimaryShortcut } from '@/lib/keyboard-shortcut'
-import { formatChord } from '@/lib/keyboard/chord'
+import { formatChord, matchChord } from '@/lib/keyboard/chord'
 import { HISTORY_ALT_BACK, HISTORY_ALT_FORWARD, usesAltArrowHistory } from '@/lib/keyboard/history-keys'
 
 const srcDir = fileURLToPath(new URL('../../', import.meta.url))
@@ -69,6 +69,18 @@ describe('APP_SHORTCUTS', () => {
     expect(chordOf(APP_SHORTCUTS.sessionSettings)).toEqual({ key: '.', code: 'Period', mod: true, shift: false, alt: false })
     expect(shortcutLabel(APP_SHORTCUTS.sessionSettings, 'macos')).toBe('⌘.')
     expect(shortcutLabel(APP_SHORTCUTS.sessionSettings, 'windows')).toBe('Ctrl+.')
+  })
+
+  it('opens the thinking menu on ⌘⇧. (Ctrl+Shift+.), the run picker\'s key with Shift', () => {
+    expect(chordOf(APP_SHORTCUTS.runThinking)).toEqual({ key: '.', code: 'Period', mod: true, shift: true, alt: false })
+    expect(shortcutLabel(APP_SHORTCUTS.runThinking, 'macos')).toBe('⌘⇧.')
+    expect(shortcutLabel(APP_SHORTCUTS.runThinking, 'windows')).toBe('Ctrl+Shift+.')
+    // One physical key, told apart by Shift: neither chord takes the other's press.
+    const press = (shiftKey: boolean) => new KeyboardEvent('keydown', { key: shiftKey ? '>' : '.', code: 'Period', metaKey: true, shiftKey })
+    expect(matchChord(press(false), chordOf(APP_SHORTCUTS.sessionSettings), 'macos')).toBe(true)
+    expect(matchChord(press(true), chordOf(APP_SHORTCUTS.sessionSettings), 'macos')).toBe(false)
+    expect(matchChord(press(true), chordOf(APP_SHORTCUTS.runThinking), 'macos')).toBe(true)
+    expect(matchChord(press(false), chordOf(APP_SHORTCUTS.runThinking), 'macos')).toBe(false)
   })
 
   // Terminals open from the palette (Open Terminal) and the Review panel's

@@ -108,12 +108,12 @@ const handle = (label: string) => screen.getByRole('button', { name: `Drag to re
 const EXA_KEY = { saved: true as const, hint: '…abcd', env_pinned: false }
 
 describe('WebSearchSettingsPage', () => {
-  it('names Models & keys for a model to connect, and opens it', async () => {
+  it('names Model providers for a model to connect, and opens it', async () => {
     backend()
     useSettingsStore.setState({ open: true, section: 'web_search', selectedName: null, dirtyDrafts: {}, pendingNavigation: null })
     renderPage()
     const row = await screen.findByText(/to search with its built-in search/)
-    const link = within(row).getByRole('button', { name: 'Models & keys' })
+    const link = within(row).getByRole('button', { name: 'Model providers' })
     fireEvent.click(link)
     expect(useSettingsStore.getState().section).toBe('models')
   })

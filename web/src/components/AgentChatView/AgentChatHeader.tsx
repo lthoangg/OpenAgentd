@@ -66,11 +66,15 @@ interface AgentChatHeaderProps {
    * the bar takes iOS's layout (see PhoneNavBar).
    */
   onBack?: () => void
+  /** Where ‹ goes: "Sessions" (default) or "Dashboard". */
+  backLabel?: string
   sessionId: string | null
   workspacePanel: null | 'changed' | 'files'
   onWorkspaceFiles: () => void
   /** Optional plugin status chips rendered beside the topbar actions. */
   pluginStatus?: ReactNode
+  /** Desktop and tablet: the Dashboard | session switch (Dashboard/DashboardSwitch). */
+  viewSwitch?: ReactNode
 }
 
 /**
@@ -278,10 +282,12 @@ export const AgentChatHeader = memo(function AgentChatHeader({
   titlePending = false,
   onSidebarToggle,
   onBack,
+  backLabel = 'Sessions',
   sessionId,
   workspacePanel,
   onWorkspaceFiles,
   pluginStatus,
+  viewSwitch,
 }: AgentChatHeaderProps) {
   const platform = usePlatform()
   const { os } = platform
@@ -383,6 +389,7 @@ export const AgentChatHeader = memo(function AgentChatHeader({
             // closed that is this header's end.
             className={cn('flex shrink-0 items-center justify-end gap-0.5 pl-1', captionInset && !dockOpen ? 'pr-34.5' : 'pr-1')}
           >
+            {viewSwitch}
             {pluginStatus}
             {workspace && <CanvasToggle dockOpen={dockOpen} onClick={onWorkspaceFiles} os={os} changeCount={changeCount} />}
           </div>
@@ -408,6 +415,7 @@ export const AgentChatHeader = memo(function AgentChatHeader({
     return (
       <PhoneChatNavBar
         onBack={onBack}
+        backLabel={backLabel}
         workspace={workspace}
         workspaceName={workspaceName}
         sessionId={sessionId}
@@ -446,8 +454,10 @@ export const AgentChatHeader = memo(function AgentChatHeader({
                 <span className="truncate text-sm font-semibold text-(--color-text)">Choose a workspace</span>
               ) : (
                 <>
-                  <span className="truncate text-sm font-semibold text-(--color-text)">
-                    {sessionTitle ? <AnimatedTitle text={sessionTitle} sessionId={sessionId} /> : sessionId ? 'Untitled session' : 'New session'}
+                  <span className="flex min-w-0 items-baseline gap-1.5">
+                    <span className="truncate text-sm font-semibold text-(--color-text)">
+                      {sessionTitle ? <AnimatedTitle text={sessionTitle} sessionId={sessionId} /> : sessionId ? 'Untitled session' : 'New session'}
+                    </span>
                   </span>
                   <span className="truncate text-meta text-(--color-text-muted)">{workspaceName}</span>
                 </>
@@ -478,8 +488,9 @@ function TitlePlaceholder() {
  * opens the session's info, with its branch), then its actions as direct
  * buttons.
  */
-function PhoneChatNavBar({ onBack, workspace, workspaceName, sessionId, sessionTitle, titlePending = false, actions }: {
+function PhoneChatNavBar({ onBack, backLabel, workspace, workspaceName, sessionId, sessionTitle, titlePending = false, actions }: {
   onBack: () => void
+  backLabel: string
   workspace: string | null
   workspaceName: string
   sessionId: string | null | undefined
@@ -504,8 +515,9 @@ function PhoneChatNavBar({ onBack, workspace, workspaceName, sessionId, sessionT
       <PhoneNavBar
         separator="scrolled"
         titleAlign="start"
-        back={{ label: 'Sessions', onBack }}
+        back={{ label: backLabel, onBack }}
         title={sessionId ? (
+          <span className="flex min-w-0 items-baseline gap-1.5">
           <Button
             type="button"
             variant="quiet"
@@ -524,8 +536,10 @@ function PhoneChatNavBar({ onBack, workspace, workspaceName, sessionId, sessionT
           >
             {titleText}
           </Button>
+          </span>
         ) : titleText}
-        subtitle={workspace ? workspaceName : undefined}
+        // A draft names its workspace on the chip below; the bar says it once there.
+        subtitle={workspace && sessionId ? workspaceName : undefined}
         trailing={(
           <div data-header-cluster="end" className="flex items-center">
             {actions}

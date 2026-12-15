@@ -6,12 +6,15 @@ Part of the design system. [`DESIGN.md`](../DESIGN.md) holds the tokens and the 
 
 **Sidebar sections.** On the desktop stage the sidebar's header holds Hide
 sidebar, Search (the command palette) and **New session** (⌘N), and its foot
-the computer and Settings (`Sidebar/SidebarFoot.tsx`). The computer is one
+the computer, Usage and Settings (`Sidebar/SidebarFoot.tsx`). A
+**Dashboard** row (`Sidebar/DashboardRow.tsx`) sits atop the list on the
+desktop and in the drawer, never on the phone; it opens the diagram of
+running sessions in the main area. The computer is one
 list row: a status dot in the chevron column, the name, and a muted word
 only when it is news (Connecting…, Can't reach, or which computer this is);
 Connected is the dot alone. Like the header, the foot draws no rule. A narrow window's
 drawer keeps a **New session** row atop the list instead, and the same foot
-with the command palette and Usage beside Settings. Between them the
+with the command palette beside Usage and Settings. Between them the
 session list scrolls (Needs you, Pinned, then Workspaces), and the
 Workspaces header sticks to the top so its actions stay in reach. Automations
 live in the canvas and on the phone's Sessions screen, not in the sidebar.
@@ -19,9 +22,13 @@ Every section uses one header (`Sidebar/SidebarHeading.tsx`): the name in
 sentence case, `text-xs` semibold muted, a count, and a chevron that is
 always visible when the section folds. Needs you counts in a warning chip
 with words ("2 waiting"), so colour is never the only signal. Sections are
-separated by their headers, not by rules. The Workspaces header holds the
-icon buttons (`IconButton`): Search sessions and **View options** (which holds
-Collapse all and Open workspace…). The workspace tree shows placeholder rows
+separated by their headers, not by rules. The session list's header leads
+with the **Workspace / Status** switch (a small segmented control, the
+view's name kept as the heading for screen readers) and holds the icon
+buttons (`IconButton`): Search sessions and **View options** (which holds
+the workspace group, Show details, Collapse all, Open workspace… and Reset).
+Workspace is the tree; Status is one list grouped Needs you · Running ·
+Recent. The workspace tree shows placeholder rows
 while it first loads and the one load error (`LoadError`, "Couldn't load
 workspaces." and Retry) when it fails; "No workspaces yet" means the tree
 loaded empty.
@@ -33,6 +40,28 @@ the workspace's latest session (a draft when it has none). The workspace on
 screen just unfolds. From the keyboard ←/→ on the name fold, so the chevron
 is not a Tab stop. The active workspace's name is in ink, at the row's one
 weight; a row's hover and press wash is the list row's (`listRowSurface`).
+A folded workspace in which a session waits on you or works shows that
+state's mark and count beside its name (touch shows it unfolded too).
+Workspaces whose folder is gone leave the list: one muted **N missing
+folders** row after the last workspace, above a hairline, unfolds to them,
+each with its ⚠ and its actions (Locate, Remove). It opens by itself while
+the workspace on screen is one of them. Rows, Show more and that row take
+the list row's height, so on touch they follow the session rows' step.
+
+## Agent sessions
+
+**Agent sessions** (started with `team`) fold under the session that
+started them, so a few busy agents never push your own sessions down or off
+the first page; paging and Show N more count only those. The lead's row
+carries the count chip (`CountChip`: agent icon, count, fold chevron), with
+the running spinner while an agent works and the orange dot while one waits
+on you; it stays on hover. Unfolded, the agents sit one tree indent in
+(`TREE_INDENT_PX`) on a guide line, oldest first, each with its status mark,
+title and mono handle (and the workspace's name when it works in another
+one); an agent's own agents fold under it the same way. Folds start closed
+and are remembered per lead on the device; opening an agent unfolds its
+leads. An agent that waits on you is also in Needs you, and search finds
+agents, each with "for <lead title>" after its title.
 
 ## Session menu
 
@@ -50,9 +79,10 @@ phone menu is the shared action sheet (`ui/action-sheet.tsx`): a title,
 hidden, then workspace · session title; the canvas toggle on the right. The command palette has no
 button: ⌘K and the View menu open it. The session title renames in place: double-click it, or press F2
 or Enter on it; a single click does nothing, so a stray click keeps the
-title. A delegated session's title is its handle (`agent#1`), never the
-message it was sent, and is read-only, like its sidebar row, which shows the
-handle alone. A narrow mouse window keeps the sidebar toggle,
+title. A delegated session's title starts with its handle, `<profile>#n` (`media#1`; `agent#1` when it
+runs a copy of its parent); its first turn adds a short title made from its task
+(`worker#2: Map the sidebar title flow`), never the message itself. It is read-only: its sidebar row
+(folded under its lead, see Agent sessions) shows that title and offers no Rename. A narrow mouse window keeps the sidebar toggle,
 the title over its workspace, and canvas; a phone's bar is
 ‹ Sessions, the title, and canvas (Mobile shell). The canvas toggle counts the
 workspace's uncommitted files while the canvas is hidden (the Changes tab's
@@ -78,9 +108,9 @@ Files, which the arrow keys walk as one list. ⌘P opens it on Files
 widens it to every group, and a leading ">" keeps to commands. A page that is
 still loading shows a Loading… row, never "Nothing here yet". The field is
 16px on phones, so iOS does not zoom on focus.
-View options is a context menu of `menuitemradio` groups (Group by, and Workspace group in the Workspace view)
+View options is a context menu: a `menuitemradio` group (Workspace group, in the Workspace view)
 and a `menuitemcheckbox` (Show details); it stays open while choices apply.
-Rows in flat views and Pinned name their workspace in mono 11px subtle text,
+Rows in the Status view and Pinned name their workspace in mono 11px subtle text,
 which gives way first when the row is narrow.
 
 ## Sidebar row actions
@@ -92,9 +122,9 @@ tags) on hover or keyboard focus and hold no room at rest, so titles and
 folder names keep the row; touch shows them always. The pin mark stays on a
 pinned row, except on the phone's Sessions screen, where Pinned and the swipe's
 Unpin already say it. Session rows offer **More** (Pin is in it, and in the
-phone's swipe), subagent rows **More**, folder rows **+** and **More**. More
+phone's swipe), folder rows **+** and **More**. More
 opens the same menu as right-click, so destructive actions are never one
 click from a row. Text actions in rows ("Show all") use `ROW_TEXT_ACTION`
-(24px), and count chips (subagents, worktrees) one 20px mono pill
+(24px), and the worktrees count chip is one 20px mono pill
 (`rowChipClass`) that inks when active. Long titles always truncate: a fold
 must never take the width of its longest line.

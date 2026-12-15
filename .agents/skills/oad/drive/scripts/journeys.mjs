@@ -42,6 +42,20 @@ async function api(method, path, body) {
   return text ? JSON.parse(text) : {}
 }
 
+/**
+ * Precondition: the default agent's model, the `model:` line of the sandbox's
+ * `agents/openagentd.md` (`null` removes it: the app is then not set up).
+ * The file is the only place it is set.
+ */
+function setDefaultModel(model) {
+  const file = `${DRIVE_DIR}/config/agents/openagentd.md`
+  const text = readFileSync(file, "utf8")
+  const [, header, body] = text.match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/)
+  const lines = header.split("\n").filter((l) => !l.startsWith("model:") && !l.startsWith("thinking_level:"))
+  if (model) lines.push(`model: ${model}`)
+  writeFileSync(file, `---\n${lines.join("\n")}\n---\n${body}`)
+}
+
 /** The lead agent's messages of a session, oldest first. */
 async function history(sessionId) {
   return (await api("GET", `/agent/${sessionId}/history`)).lead
@@ -77,7 +91,7 @@ async function settle(before) {
 
 async function runJourney(browser, name, run, width, report) {
   const waitingBefore = new Set((await activeSessions().catch(() => [])).map((s) => s.id))
-  const context = await browser.newContext({ ...WIDTHS[width], reducedMotion: "reduce", deviceScaleFactor: 1 })
+  const context = await browser.newContext({ ...WIDTHS[width], reducedMotion: "reduce", deviceScaleFactor: 1, colorScheme: process.env.COLOR_SCHEME === "dark" ? "dark" : "light" })
   // Headless screenshots miss xterm's WebGL canvas; without WebGL it uses the DOM renderer.
   await context.addInitScript(() => {
     const getContext = HTMLCanvasElement.prototype.getContext
@@ -102,6 +116,7 @@ async function runJourney(browser, name, run, width, report) {
     api,
     history,
     seedSession,
+    setDefaultModel,
     demo: `${DRIVE_DIR}/code/demo`,
     /** The server's sandbox: its config, data, state (OTEL spans) and log, for side-effect checks. */
     sandbox: DRIVE_DIR,
@@ -115,7 +130,7 @@ async function runJourney(browser, name, run, width, report) {
     async newSessionInDemo() {
       await ctx.open("/")
       if (ctx.phone) await page.getByRole("button", { name: "New session", exact: true }).click()
-      const project = page.getByRole("button", { name: /^Workspace: .*Change workspace$/ })
+      const project = page.getByRole("button", { name: /^(Workspace|Repo|Folder): .*Change workspace$/ })
       // A desktop `/` can reopen the last chat (route restore): start a new one.
       if (!ctx.phone && !(await project.waitFor({ timeout: 3000 }).then(() => true, () => false))) {
         await page.getByRole("button", { name: "New session", exact: true }).click()
@@ -135,7 +150,7 @@ async function runJourney(browser, name, run, width, report) {
         await dialog.getByRole("button", { name: "Open this folder" }).click()
         await page.getByRole("dialog", { name: "Let agents work in demo?" }).getByRole("button", { name: "Allow and open" }).click()
       }
-      await expect(page.getByRole("button", { name: /^Workspace: demo\. Change workspace$/ })).toBeVisible()
+      await expect(page.getByRole("button", { name: /^Repo: demo\. Change workspace$/ })).toBeVisible()
       await expect(page.getByRole("textbox", { name: "Message input" })).toBeVisible()
     },
     /** Type a message in the composer and send it. */
@@ -146,7 +161,7 @@ async function runJourney(browser, name, run, width, report) {
     /**
      * Open the Review panel and the tool named `tool` in it ("Git" or
      * "Terminal"). The panel is in one of three states: the tool is already
-     * showing, the launcher lists it, or another tool is open and the
+     * showing, an empty phone panel lists it, or the
      * "Open in canvas" menu lists it. `ready` picks the element that
      * proves the tool is showing.
      */

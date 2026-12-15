@@ -3,7 +3,7 @@ import type {
   CodingWorkspaceTreeWorktree,
   SessionResponse,
 } from '@/api/types'
-import { sessionActivity, sessionWorking, startedByAgent } from '@/lib/active-sessions'
+import { activeRows } from '@/lib/active-sessions'
 
 export function toggleExpandedPath(current: Set<string>, path: string): Set<string> {
   const next = new Set(current)
@@ -177,16 +177,6 @@ export interface SessionGroup {
 }
 
 /**
- * Whether a flat list already shows ``session`` under the session that
- * sent it: a send from another workspace started it, and that sender is
- * one of ``listedIds``, whose row nests it (``linked_sessions``).
- */
-export function nestedUnderSender(session: SessionResponse, listedIds: ReadonlySet<string>): boolean {
-  const sender = session.sent_from?.session_id
-  return Boolean(sender && sender !== session.id && listedIds.has(sender))
-}
-
-/**
  * When a session was last used: its newest message. ``updated_at`` stands in
  * for a server that predates ``last_message_at``.
  */
@@ -195,78 +185,19 @@ export function sessionActivityTime(session: SessionResponse): string | null {
 }
 
 /**
- * ``items`` with the newest time first (a copy; ties keep their order, and
- * items without a time go last). The nested subagent and ↗ lists use it, so
- * the latest update is on top.
- */
-export function newestFirst<T>(items: readonly T[], time: (item: T) => string | null | undefined): T[] {
-  const at = (item: T) => {
-    const raw = time(item)
-    const ms = raw ? Date.parse(raw) : Number.NaN
-    return Number.isNaN(ms) ? Number.NEGATIVE_INFINITY : ms
-  }
-  return items
-    .map((item, index) => ({ item, index, ms: at(item) }))
-    .sort((a, b) => (b.ms === a.ms ? a.index - b.index : b.ms - a.ms))
-    .map(({ item }) => item)
-}
-
-/** Local midnight ``daysAgo`` calendar days before ``now`` (DST-safe). */
-function localMidnight(now: Date, daysAgo: number): number {
-  return new Date(now.getFullYear(), now.getMonth(), now.getDate() - daysAgo).getTime()
-}
-
-/**
- * Today · Yesterday · Previous 7 days · Previous 30 days · Older, by the
- * last activity and local midnight. Keeps the input order inside each group
- * and drops empty groups. Sessions without a time count as Older.
- */
-export function groupSessionsByDate(
-  sessions: readonly SessionResponse[],
-  now: Date = new Date(),
-): SessionGroup[] {
-  const today = localMidnight(now, 0)
-  const yesterday = localMidnight(now, 1)
-  const week = localMidnight(now, 7)
-  const month = localMidnight(now, 30)
-  const groups: SessionGroup[] = [
-    { id: 'today', label: 'Today', sessions: [] },
-    { id: 'yesterday', label: 'Yesterday', sessions: [] },
-    { id: 'week', label: 'Previous 7 days', sessions: [] },
-    { id: 'month', label: 'Previous 30 days', sessions: [] },
-    { id: 'older', label: 'Older', sessions: [] },
-  ]
-  for (const session of sessions) {
-    const raw = sessionActivityTime(session)
-    const time = raw ? Date.parse(raw) : Number.NaN
-    const index = Number.isNaN(time) ? 4
-      : time >= today ? 0
-        : time >= yesterday ? 1
-          : time >= week ? 2
-            : time >= month ? 3
-              : 4
-    groups[index].sessions.push(session)
-  }
-  return groups.filter((group) => group.sessions.length > 0)
-}
-
-/**
  * Needs you · Running · Recent. ``active`` is every session running or
  * waiting (one page, any age); ``recent`` the paged list, which may repeat
  * them. Keeps each input's order and drops empty groups. A session shows in
  * one place only: pinned ones live in Pinned (which carries their status),
  * never again under Needs you, Running or Recent.
- * A session an agent started from another workspace is not listed under
- * Running: it is the sender's work and nests under it (or stays in Recent).
  */
 export function groupSessionsByStatus(
   recentRows: readonly SessionResponse[],
-  activeRows: readonly SessionResponse[],
+  activeSessions: readonly SessionResponse[],
 ): SessionGroup[] {
-  const recent = recentRows.filter((session) => !session.pinned_at)
-  const active = activeRows.filter((session) => !session.pinned_at)
-  const needsYou = active.filter((session) => sessionActivity(session) === 'needs_input')
-  const working = active.filter((session) => sessionWorking(session) && !startedByAgent(session))
+  // Agents show under their lead; an older server ignores `top_level` and lists them.
+  const recent = recentRows.filter((session) => !session.pinned_at && !session.parent_session_id)
+  const { needsYou, running: working } = activeRows(activeSessions.filter((session) => !session.pinned_at))
   const activeIds = new Set([...needsYou, ...working].map((session) => session.id))
   const groups: SessionGroup[] = [
     { id: 'needs_input', label: 'Needs you', sessions: needsYou },

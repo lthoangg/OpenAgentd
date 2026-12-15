@@ -103,7 +103,8 @@ describe('ModelsSettingsPage', () => {
         { headers: { 'Content-Type': 'text/event-stream' } },
       )),
       http.post('http://localhost/api/settings/default-model', () => HttpResponse.json({
-        agents_updated: [],
+        provider_model: 'openai:gpt-6-sol',
+        set: true,
       })),
     )
 

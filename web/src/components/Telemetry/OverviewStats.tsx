@@ -68,8 +68,8 @@ const RANGE_NAMES: Record<number, string> = { 1: '24 hours', 7: '7 days', 30: '3
 
 /**
  * Spend first and on its own (gallery page 8): the estimate for the range,
- * what the last 24 hours cost (the old status bar's number), and the per-day
- * bars under it.
+ * what the last 24 hours cost (the old status bar's number), the part agent
+ * sessions spent, and the per-day bars under it.
  */
 export function SpendTile({ data, days, spend24h, chart }: { data: Headline; days: number; spend24h?: number; chart?: ReactNode }) {
   return (
@@ -86,6 +86,11 @@ export function SpendTile({ data, days, spend24h, chart }: { data: Headline; day
         <p className="text-meta leading-snug text-(--color-text-subtle)">
           {data.turns > 0 ? `${formatSpend(data.spendPerTurn)} per turn` : 'No turns in this range'}
         </p>
+        {data.agentSpend > 0 && data.spend > 0 && (
+          <p className="text-meta leading-snug text-(--color-text-subtle)">
+            {`${formatSpend(data.agentSpend)} by agents (${formatPercent((data.agentSpend / data.spend) * 100)})`}
+          </p>
+        )}
       </div>
       {chart}
     </section>

@@ -118,7 +118,6 @@ export function chatAgentState<E extends object = object>(extra?: E) {
     historyLoad: { kind: "loaded" as const },
     sessionModel: null,
     sessionThinkingLevel: null,
-    sessionFastMode: false,
     leadName: 'lead',
     streamLink: linkOf(false),
     revertState: REVERT_LIVE,

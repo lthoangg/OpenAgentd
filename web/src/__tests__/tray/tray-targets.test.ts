@@ -25,6 +25,6 @@ describe('tray.css targets and text', () => {
   it('keeps its text at 12px or 11px, never below', () => {
     const sizes = [...CSS.matchAll(/font-size:\s*([\d.]+)px/g)].map((m) => Number(m[1]))
     expect(Math.min(...sizes)).toBeGreaterThanOrEqual(11)
-    expect(px('.status', 'font-size')).toBe(12)
+    expect(px('.foot', 'font-size')).toBe(12)
   })
 })

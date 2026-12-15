@@ -349,7 +349,7 @@ export function TerminalView({ sessionId }: TerminalViewProps) {
       }}
     >
       {/* A phone keeps every column it can: 4px around the text, not 8. */}
-      <div data-terminal-frame className={cn('relative min-h-0 flex-1 overflow-hidden bg-(--color-surface)', isMobile ? 'p-1' : 'p-2')}>
+      <div data-terminal-frame className={cn('relative min-h-0 flex-1 overflow-hidden bg-(--bg-page) dark:bg-(--color-surface)', isMobile ? 'p-1' : 'p-2')}>
         <div
           ref={containerRef}
           data-testid="terminal-surface"
@@ -415,7 +415,7 @@ export function TerminalView({ sessionId }: TerminalViewProps) {
           </div>
         )}
         {status === 'exited' && (
-          <div className="absolute inset-x-0 bottom-0 flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 bg-(--color-surface)/90 px-3 py-2 text-center text-xs text-(--color-text-muted)">
+          <div className="absolute inset-x-0 bottom-0 flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 bg-(--bg-page)/90 px-3 py-2 dark:bg-(--color-surface)/90 text-center text-xs text-(--color-text-muted)">
             {terminalClosedMessage(closedReasonOf(meta))}
             <ReconnectButton onClick={reconnect} />
           </div>

@@ -28,6 +28,8 @@ const TERM_GRACE: Duration = Duration::from_secs(2);
 const OUTPUT_MAX_LINES: usize = 300;
 const OUTPUT_MAX_BYTES: usize = 131_072;
 const SPILL_MAX_BYTES: usize = 10 * 1024 * 1024;
+/// Joins the cut-output notice to the spill file's path in a result.
+const SPILL_NOTE: &str = " — full output saved to ";
 const STREAM_INTERVAL: Duration = Duration::from_millis(500);
 const LIVE_MAX_CHARS: usize = 100_000;
 const LIVE_MAX_LINES: usize = 100;
@@ -406,6 +408,14 @@ pub(crate) fn clip(command: &str) -> String {
     command.chars().take(200).collect()
 }
 
+/// The file a shell result says its full output was saved to: the notice
+/// sits on the line after the status line.
+pub fn spill_path(result: &str) -> Option<&str> {
+    let notice = result.lines().take(3).find(|l| l.starts_with("...output truncated"))?;
+    let (_, path) = notice.split_once(SPILL_NOTE)?;
+    Some(path).filter(|p| !p.is_empty())
+}
+
 pub fn format_exit_code(code: Option<i32>, signal: Option<i32>) -> String {
     if let Some(s) = signal {
         let name = match s {
@@ -529,9 +539,10 @@ impl Tool for ShellTool {
         let background = a.bool_or(&["background"], false);
         let wait = a.bool_or(&["wait"], false);
         a.finish()?;
-        if let Some(number) = stop {
-            if !command.trim().is_empty() || background {
-                return Err(ToolError::Argument("shell: give either a command to run or stop=<number> to end a background command, not both.".into()));
+        // A command to run wins: some models fill every field, `stop` included.
+        if let Some(number) = stop.filter(|_| command.trim().is_empty()) {
+            if background {
+                return Err(ToolError::Argument("shell: stop=<number> ends a background command; leave background false.".into()));
             }
             return stop_background(ctx, number).await;
         }
@@ -726,7 +737,7 @@ impl Tool for ShellTool {
         let mut result = if cut {
             match &col.spill_path {
                 Some(p) => {
-                    format!("{status_line}\n\n...output truncated{} — full output saved to {}\n\n{inline}", if col.capped { " (spill file capped)" } else { "" }, p.display())
+                    format!("{status_line}\n\n...output truncated{}{SPILL_NOTE}{}\n\n{inline}", if col.capped { " (spill file capped)" } else { "" }, p.display())
                 }
                 None => format!("{status_line}\n\n...output truncated\n\n{inline}"),
             }

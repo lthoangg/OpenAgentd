@@ -23,6 +23,7 @@ export function useComposerActions({
   setValue,
   setHistoryIndex,
   setDesignFeedback,
+  clearPastedTexts,
   clearPlanComments,
   resetDraftState,
   setMentionRange,
@@ -37,6 +38,8 @@ export function useComposerActions({
   setValue: Dispatch<SetStateAction<string>>
   setHistoryIndex: Dispatch<SetStateAction<number>>
   setDesignFeedback: Dispatch<SetStateAction<DesignFeedback[]>>
+  /** Drop the long-paste chips: a replaced draft starts clean. */
+  clearPastedTexts: () => void
   /** Drop the plan comments chip, handing its comments back to the plan. */
   clearPlanComments: () => void
   resetDraftState: () => void
@@ -81,6 +84,7 @@ export function useComposerActions({
     setDraft: (text) => {
       setValue(text)
       setDesignFeedback([])
+      clearPastedTexts()
       clearPlanComments()
       resetDraftState()
       // Focus now, inside the gesture that asked (iOS raises the keyboard
@@ -92,5 +96,5 @@ export function useComposerActions({
         el?.setSelectionRange(text.length, text.length)
       })
     },
-  }), [addAllowedFiles, clearPlanComments, fileInputRef, onFileRefsNeeded, resetDraftState, resize, resizeAfterLayout, setDesignFeedback, setHistoryIndex, setMentionRange, setSnippetRange, setValue, textareaRef])
+  }), [addAllowedFiles, clearPastedTexts, clearPlanComments, fileInputRef, onFileRefsNeeded, resetDraftState, resize, resizeAfterLayout, setDesignFeedback, setHistoryIndex, setMentionRange, setSnippetRange, setValue, textareaRef])
 }

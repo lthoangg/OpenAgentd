@@ -56,6 +56,8 @@ import { useSettingsStore } from '@/stores/useSettingsStore'
 import { openTelemetry } from '@/stores/useTelemetryStore'
 import type { SessionResponse } from '@/api/types'
 import { NeedsYouSection, RunningSection } from './Sidebar/NeedsYouSection'
+import { useExpandedWorkspaces } from './Sidebar/useExpandedWorkspaces'
+import { usePageSettling } from './Sidebar/usePageSettling'
 import { SidebarConfirmDialogs } from './Sidebar/ConfirmDialogs'
 import { SidebarSectionHeader } from './Sidebar/SidebarSectionHeader'
 import { PinnedSection } from './Sidebar/PinnedSection'
@@ -68,11 +70,11 @@ import {
   repositoryCheckouts,
   sessionActivityTime,
   sourceWorkspacePaths,
-  toggleExpandedPath,
 } from './Sidebar/helpers'
 import {
   confirmWorkspaceRemoval,
   openWorkspaceDraft,
+  newestUserSession,
   restoreHiddenWorkspace,
 } from './Sidebar/workspace'
 import { SessionSearch } from './Sidebar/SessionSearch'
@@ -88,8 +90,9 @@ import { SessionActionsMenu } from './Sidebar/SessionActionsMenu'
 import { WorkspaceActionsContextMenu, WorkspaceActionsSheet } from './Sidebar/WorkspaceActionsMenu'
 import { CheckoutMenu, useCheckoutFilter } from './Sidebar/CheckoutMenu'
 import { useWorkspaceTree } from './Sidebar/useWorkspaceTree'
-import { WorkspaceTree } from './Sidebar/WorkspaceTree'
+import { TreeSkeleton, WorkspaceTree } from './Sidebar/WorkspaceTree'
 import { SidebarStageHeader } from './Sidebar/SidebarStageHeader'
+import { DashboardRow } from './Sidebar/DashboardRow'
 import { SidebarFoot } from './Sidebar/SidebarFoot'
 import { stagePanelClass, stageSidebarGapClass } from './stage/StageLayout'
 import { STAGE_GAP } from '@/lib/workbench-layout'
@@ -154,6 +157,8 @@ interface SidebarProps {
   onOpenServers?: () => void
   /** The shell's ``useTauriDrag`` handlers: the desktop header drags the window. */
   dragHandlers?: HTMLAttributes<HTMLElement>
+  /** The Dashboard is shown: its row atop the list is selected. */
+  dashboard?: boolean
 }
 
 export function Sidebar({
@@ -174,6 +179,7 @@ export function Sidebar({
   onOpenScheduler,
   onOpenServers,
   dragHandlers,
+  dashboard = false,
 }: SidebarProps) {
   // The page is a phone layout whatever the window says: sheets for row
   // actions, no desktop resize. Only the drawer's own motion (scrim, slide,
@@ -210,6 +216,8 @@ export function Sidebar({
   // Indexed once per `workspaceSessions` change instead of re-filtering the full
   // session list for every workspace/worktree row on every render.
   const sessionsByWorkspace = useMemo(() => groupSessionsByWorkspace(workspaceSessions), [workspaceSessions])
+  // The server has no sessions at all: its whole list loaded empty.
+  const noChats = sessions.isSuccess && !sessions.hasNextPage && workspaceSessions.length === 0
   const sessionActions = useSessionActions({ currentSessionId, workspaceSessions, isMobile, isPage, mobileOpen, onMobileClose })
   const { editingSessionId, sessionRowHandlers, handleSessionSelect } = sessionActions
 
@@ -224,21 +232,10 @@ export function Sidebar({
     refreshWorkspaceTree,
   } = workspaceTreeState
   const activeWorkspace = workspace ?? null
+  // The phone's page holds its sections and groups until all have loaded.
+  const settling = usePageSettling(isPage, workspaceTreeState.workspaceTreePending)
 
-  // ``expandedWorkspaces`` is local UI state — it auto-tracks the active
-  // workspace but the user can also expand/collapse any other workspace
-  // independently.
-  const [expandedWorkspaces, setExpandedWorkspaces] = useState<Set<string>>(
-    () => new Set(activeWorkspace ? [activeWorkspace] : []),
-  )
-  useEffect(() => {
-    if (!activeWorkspace) return
-    setExpandedWorkspaces((current) => addExpandedPaths(current, [activeWorkspace]))
-  }, [activeWorkspace])
-
-  const toggleWorkspaceExpanded = (path: string) => {
-    setExpandedWorkspaces((current) => toggleExpandedPath(current, path))
-  }
+  const { expandedWorkspaces, setExpandedWorkspaces, toggleWorkspaceExpanded } = useExpandedWorkspaces(activeWorkspace)
 
   const [error, setError] = useState<string | null>(null)
   const [pendingWorkspace, setPendingWorkspace] = useState<string | null>(null)
@@ -345,23 +342,23 @@ export function Sidebar({
   const openWorkspaceLatest = async (path: string, listPaths: readonly string[], sessionTarget: string) => {
     setExpandedWorkspaces((current) => addExpandedPaths(current, [path]))
     if (path === activeWorkspace || worktreeSourceByDirectory.get(activeWorkspace ?? '') === path) return
-    const inList = (session: SessionResponse) =>
-      !session.parent_session_id && listPaths.includes(session.workspace ?? '')
-    // The all-workspaces list is newest first, so a workspace's newest
-    // session is in it whenever any of its sessions is.
-    let latest: SessionResponse | undefined = listPaths
+    const inList = (session: SessionResponse) => listPaths.includes(session.workspace ?? '')
+    // Opens the newest session the user started, not an agent's: a loaded
+    // one answers, else a page is read.
+    const loaded = listPaths
       .flatMap((checkout) => sessionsByWorkspace.get(checkout) ?? [])
       .filter(inList)
-      .sort((a, b) => (sessionActivityTime(b) ?? '').localeCompare(sessionActivityTime(a) ?? ''))[0]
+      .sort((a, b) => (sessionActivityTime(b) ?? '').localeCompare(sessionActivityTime(a) ?? ''))
+    let latest: SessionResponse | undefined = loaded.find((session) => !session.parent_session_id)
     if (!latest) {
       try {
         const page = await listSessions(
           null,
-          5,
+          20,
           listPaths.length === 1 ? { workspace: listPaths[0], sort: 'activity' } : { workspaces: listPaths, sort: 'activity' },
         )
         // An older server ignores ``workspaces``: keep only this repository's rows.
-        latest = page.data.find(inList)
+        latest = newestUserSession(page.data.filter(inList)) ?? loaded[0]
       } catch (err) {
         // Not "no sessions": a blank draft here would hide the failure
         // (DESIGN.md → Rulebook 10).
@@ -474,7 +471,7 @@ export function Sidebar({
   useEffect(() => {
     if (!activeWorktreeSource) return
     setExpandedWorkspaces((current) => addExpandedPaths(current, [activeWorktreeSource]))
-  }, [activeWorktreeSource])
+  }, [activeWorktreeSource, setExpandedWorkspaces])
 
   const { checkoutFilter, selectCheckout } = useCheckoutFilter({ currentSessionId, activeWorkspace, activeWorktreeSource })
 
@@ -495,9 +492,8 @@ export function Sidebar({
   }
   // ``aria-keyshortcuts`` for ⌘N, on the New session button and its menu entry.
   const newSessionKeys = isPrimaryModifierOS(os) ? 'Meta+N' : 'Control+N'
-  // Status grouping lists the waiting sessions itself. The sidebar puts this
-  // section after Pinned; the Sessions page puts it first, above everything.
-  const needsYouSection = groupBy !== 'status' && (
+  // Status grouping lists the waiting sessions itself. It leads the list.
+  const needsYouSection = groupBy !== 'status' && !settling && (
     <NeedsYouSection
       currentSessionId={currentSessionId}
       workspaceName={workspaceDisplayName}
@@ -622,6 +618,8 @@ export function Sidebar({
       </div>
       )}
 
+      {!isPage && <DashboardRow current={dashboard} onNavigate={drawer || isMobile ? onMobileClose : undefined} />}
+
       {/* Section header — actions stay reachable however long the list is. */}
       {searchOpen && !isPage && (
         <SidebarSectionHeader
@@ -654,22 +652,23 @@ export function Sidebar({
           header that sticks) scroll together. */}
       <SidebarScroller page={isPage} onRefresh={refreshSessionList} onReveal={isPage ? () => setPageSearchShown(true) : undefined} onScroll={onListScroll}>
       {isPage && <SessionsPageHeader titleRef={titleRef} searchShown={pageSearchShown} onSearch={openSessionSearch} onOpenServers={onOpenServers} />}
+      {isPage && groupBy === 'project' && <TreeSkeleton hold={settling} />}
       {needsYouSection}
-      {isPage && groupBy !== 'status' && (
+      {isPage && groupBy !== 'status' && !settling && (
         <RunningSection
           currentSessionId={currentSessionId}
           workspaceName={workspaceDisplayName}
           onSessionSelect={handleSessionSelect}
         />
       )}
-      <PinnedSection
+      {!settling && <PinnedSection
         currentSessionId={currentSessionId}
         workspaceName={workspaceDisplayName}
         editingSessionId={editingSessionId}
         showDetails={showDetails}
         mobileLongPressActions={mobileLongPressActions}
         {...sessionRowHandlers}
-      />
+      />}
 
       <SidebarSectionHeader
         groupBy={groupBy}
@@ -681,13 +680,14 @@ export function Sidebar({
         onOpenFolder={() => { void openWorkspace.open() }}
         page={isPage}
         searchInHeader={!isMobile}
+        empty={noChats}
+        hold={settling}
       />
 
       {groupBy !== 'project' ? (
-      /* Every session in one list, grouped by status or date (or not). */
+      /* Every session in one list, grouped by status. */
       <div className="flex flex-1 flex-col pb-2">
         <FlatSessionGroups
-          groupBy={groupBy}
           currentSessionId={currentSessionId}
           workspaceName={workspaceDisplayName}
           draftWorkspace={draftWorkspace}
@@ -720,7 +720,8 @@ export function Sidebar({
         setDesktopWorkspaceActions={setDesktopWorkspaceActions}
         isMobile={isMobile}
         page={isPage}
-        noChats={sessions.isSuccess && !sessions.hasNextPage && workspaceSessions.length === 0}
+        noChats={noChats}
+        settling={settling}
         mobileLongPressActions={mobileLongPressActions}
         currentSessionId={currentSessionId}
         showDetails={showDetails}

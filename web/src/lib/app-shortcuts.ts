@@ -31,6 +31,8 @@ export const APP_SHORTCUTS = {
   // The run picker (model, thinking, account): one short chord, matched on
   // the physical key for layouts that print another character there.
   sessionSettings: { key: '.', code: 'Period' },
+  // The run chip's thinking menu, on the same key with Shift: then a digit picks the level.
+  runThinking: { key: '.', code: 'Period', shift: true },
   workspaceFiles: { key: 'D' },
   maximizeDock: { key: 'D', shift: true },
   // Find in this session's transcript (only while focus is in the chat).
@@ -51,6 +53,8 @@ export const APP_SHORTCUTS = {
   searchSessions: { key: 'F', shift: true },
   // The next chat in Needs you, landing on its question (⌘⌥J does it from any app).
   nextNeedsYou: { key: 'J' },
+  // Between the Dashboard and the last session opened (desktop and tablet).
+  dashboardToggle: { key: 'E' },
   focusChat: { key: 'I' },
   closeTab: { key: 'W' },
   settings: { key: ',', switcher: true },

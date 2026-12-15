@@ -15,6 +15,7 @@ import { cn } from '@/lib/utils'
 import { messagePlainText } from './InputComposer/blocks'
 import { confirmedIdSet } from '@/utils/blocks'
 import { requestOpenSession } from '@/utils/workspace-messages'
+import { canCallOff, sendHeldNow } from './AgentChatView/heldMessages'
 
 const QUEUED_COLLAPSE_LINES = 10
 const QUEUED_COLLAPSE_CHARS = 700
@@ -111,7 +112,20 @@ function QueuedSenderChip({ sender }: { sender: QueuedSender }) {
   )
 }
 
-function QueuedBubble({ id, content, attachments, label, sender, onEdit, onRemove }: {
+/** "Send now" after a held message's label: it steers into the running turn. */
+function SendNowButton({ busy, onSendNow }: { busy: boolean; onSendNow?: () => void | Promise<void> }) {
+  if (!onSendNow) return null
+  return (
+    <>
+      {' · '}
+      <Button variant="link" size="inline" className="text-meta" onClick={() => { void onSendNow() }} disabled={busy}>
+        Send now
+      </Button>
+    </>
+  )
+}
+
+function QueuedBubble({ id, content, attachments, label, sender, onEdit, onRemove, onSendNow }: {
   id: string
   content: string
   attachments?: MessageAttachment[]
@@ -121,6 +135,8 @@ function QueuedBubble({ id, content, attachments, label, sender, onEdit, onRemov
   onEdit: () => void | Promise<void>
   /** Throws the message away; the queue offers Undo, which is why it asks nothing first. */
   onRemove: () => void | Promise<void>
+  /** Held messages only: steer it into the running turn instead of waiting. */
+  onSendNow?: () => void | Promise<void>
 }) {
   // A steer's edit or removal waits for the server's cancel (the store's
   // queued-message machine); a second click meanwhile would cancel it twice.
@@ -161,10 +177,10 @@ function QueuedBubble({ id, content, attachments, label, sender, onEdit, onRemov
         {sender ? (
           <span className="flex max-w-full flex-wrap items-center justify-end pr-6 text-meta text-(--color-text-subtle)">
             <QueuedSenderChip sender={sender} />
-            <span>· {label}</span>
+            <span>· {label}<SendNowButton busy={busy} onSendNow={onSendNow} /></span>
           </span>
         ) : (
-          <span className="pr-8 text-meta text-(--color-text-subtle)">{label}</span>
+          <span className="pr-8 text-meta text-(--color-text-subtle)">{label}<SendNowButton busy={busy} onSendNow={onSendNow} /></span>
         )}
       </div>
     </div>
@@ -175,10 +191,10 @@ function QueuedBubble({ id, content, attachments, label, sender, onEdit, onRemov
  * A phone's queued message: a faded bubble at the end of the transcript,
  * where it will land (user request: below the chat, not above the composer).
  * Its one action is a tap, which takes it back into the composer: to edit,
- * or to clear from there (user request: no ✕, nothing to undo). Long text
- * shows four lines.
+ * or to clear from there (user request: no ✕, nothing to undo). A held
+ * message also offers Send now after its label. Long text shows four lines.
  */
-function QueuedPhoneBubble({ id, content, label, onEdit }: {
+function QueuedPhoneBubble({ id, content, label, onEdit, onSendNow }: {
   id: string
   content: string
   attachments?: MessageAttachment[]
@@ -186,6 +202,7 @@ function QueuedPhoneBubble({ id, content, label, onEdit }: {
   sender?: QueuedSender
   onEdit: () => void | Promise<void>
   onRemove: () => void | Promise<void>
+  onSendNow?: () => void | Promise<void>
 }) {
   // A steer waits for the server's cancel; a second tap would cancel it twice.
   const busy = useAgentStore((s) => isCancelling(s, id))
@@ -201,26 +218,26 @@ function QueuedPhoneBubble({ id, content, label, onEdit }: {
       >
         <span className="line-clamp-4 break-words whitespace-pre-wrap [overflow-wrap:anywhere]">{text}</span>
       </button>
-      <span className="text-meta text-(--color-text-muted)">{label} · Tap to edit</span>
+      <span className="text-meta text-(--color-text-muted)">{label} · Tap to edit<SendNowButton busy={busy} onSendNow={onSendNow} /></span>
     </div>
   )
 }
 
 /** Move a queued message back into the composer (see ``useSessionBootstrap``). */
-function restoreDraft(content: string, files?: File[]) {
+function restoreDraft(content: string, files?: File[], mentions?: string[]) {
   // Files ride along because cancelling a server-queued message deletes its
   // persisted uploads. The event keeps this component free of the chat
   // view's composer ref.
-  window.dispatchEvent(new CustomEvent('queue:restore-draft', { detail: { content, files } }))
+  window.dispatchEvent(new CustomEvent('queue:restore-draft', { detail: { content, files, mentions } }))
 }
 
 /** Told after a removal, so a slip of the finger costs nothing: Undo puts the text back in the composer. */
-function offerUndo(content: string, files?: File[]) {
+function offerUndo(content: string, files?: File[], mentions?: string[]) {
   useToastStore.getState().push({
     tone: 'info',
     title: 'Queued message removed',
     description: 'It will not be sent.',
-    action: { label: 'Undo', onAction: () => restoreDraft(content, files) },
+    action: { label: 'Undo', onAction: () => restoreDraft(content, files, mentions) },
   })
 }
 
@@ -279,7 +296,7 @@ export const PendingMessageQueue = memo(function PendingMessageQueue() {
           sender={msg.sentFromWorkspace && msg.sentFromSession ? { workspaceName: msg.sentFromWorkspace, ...msg.sentFromSession } : undefined}
           onEdit={async () => {
             const outcome = await removePendingMessage(msg.id)
-            if (outcome === 'cancelled') restoreDraft(msg.content, msg.files)
+            if (outcome === 'cancelled') restoreDraft(msg.content, msg.files, msg.mentions)
             else if (outcome === 'sent') {
               useToastStore.getState().push({
                 tone: 'info',
@@ -290,7 +307,7 @@ export const PendingMessageQueue = memo(function PendingMessageQueue() {
           }}
           onRemove={async () => {
             const outcome = await removePendingMessage(msg.id)
-            if (outcome === 'cancelled') offerUndo(msg.content, msg.files)
+            if (outcome === 'cancelled') offerUndo(msg.content, msg.files, msg.mentions)
             else if (outcome === 'sent') {
               useToastStore.getState().push({
                 tone: 'info',
@@ -299,6 +316,11 @@ export const PendingMessageQueue = memo(function PendingMessageQueue() {
               })
             }
           }}
+          onSendNow={msg.heldUntilTurnEnd && !turnFailed && canCallOff(msg) ? async () => {
+            const outcome = await sendHeldNow(msg)
+            // The hold was dropped but the steer failed: the text comes back.
+            if (outcome === 'unsent') restoreDraft(msg.content, msg.files, msg.mentions)
+          } : undefined}
         />
       ))}
     </div>

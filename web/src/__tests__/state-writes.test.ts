@@ -51,13 +51,15 @@ interface MachineEntry {
    * ``initial``: only that expression is allowed, in any file.
    */
   initialValues?: string[]
-  /** The component that holds it with ``useReducer`` (``heldIn`` above). */
-  heldIn?: ReducerHost
+  /** The component that holds it with ``useReducer`` (``heldIn`` above); a list when several do. */
+  heldIn?: ReducerHost | ReducerHost[]
 }
 
 interface ReducerHost {
   /** The file of the component or hook that calls ``useReducer``. */
   file: string
+  /** The machine's fields this one holds, when several components hold it; else all. */
+  fields?: string[]
   /** Every other ``useState`` in that component, by name, with why it is not part of the machine. */
   siblings: Record<string, string>
 }
@@ -83,7 +85,8 @@ const NETWORK_ACCESS_CARD_HOST: ReducerHost = {
     port: 'the port typed in: form input',
     keyView: 'the mirror of accessKey.current for drawing, written only by moveKey',
     customKey: 'the custom key typed in: form input',
-    error: "the last failure to say, from any of the card's requests: data",
+    networkError: 'the last failure of the switch, the port or the status read, said under them: a message',
+    keyError: 'the last failure to read or replace the key, said beside it: a message',
     confirmKey: 'which key change waits for its confirm dialog: a target',
   },
 }
@@ -91,7 +94,7 @@ const SETTINGS_MEMORY_HOST: ReducerHost = {
   file: 'components/settings/pages/settings.memory.tsx',
   siblings: {
     selectedPath: 'the page open in the editor: a target',
-    draftContent: "the editor's text: form input",
+    edit: "what was typed into the open page, until the loaded page holds it: form input",
     newFileName: "the New page dialog's path: form input, kept after a Cancel",
     dialog: 'the mirror of memoryDialog.current for drawing, set only by move',
     phoneEditing: "whether a phone's full-screen editor is up: a toggle",
@@ -131,6 +134,25 @@ const PROVIDER_CARD_HOST: ReducerHost = {
     modelSearch: 'the models filter: form input',
     confirmSignOut: 'whether the sign-out question is open: a toggle',
   },
+}
+
+const PREVIEW_TAB_SIBLINGS: Record<string, string> = {
+  info: 'the preview listener the tab frames: data from the server',
+  error: "the last failure to open the listener, or the relay's reason: a message",
+  addressError: 'why what was typed in the address bar cannot be shown: a message',
+  src: 'the address the frame loads',
+  frameKey: 'a counter that makes a new frame element',
+  path: 'the page path the page last reported',
+  pageView: 'the mirror of framePage.current for drawing, set only by movePage',
+  mode: 'browse or pick elements to comment on: a toggle the page mirrors',
+  deviceId: 'the chosen screen size',
+  rotated: 'whether the fixed size is on its side: a toggle',
+  consoleEntries: "the page's console lines: data",
+  consoleOpen: 'whether the console shows: a toggle',
+  comments: 'the comments collected on this page: data',
+  draft: 'the element a comment is being written for: a target',
+  agentAction: "the agent's latest command here, shown until a timer clears it: data with an expiry",
+  resized: "whether the Responsive page's size caption shows after a resize: a toggle a timer turns off",
 }
 
 export const MACHINES: Record<string, MachineEntry> = {
@@ -186,14 +208,38 @@ export const MACHINES: Record<string, MachineEntry> = {
     initial: [],
     heldIn: NETWORK_ACCESS_CARD_HOST,
   },
+  'preview recovery': {
+    file: 'components/Preview/preview-recovery-state.ts',
+    // A ref, so a coming back that the app returns to twice finds one under way; nothing draws it.
+    fields: ['previewRecovery.current'],
+    initial: [],
+    heldIn: { file: 'components/Preview/PreviewTabView.tsx', siblings: PREVIEW_TAB_SIBLINGS },
+  },
+  'plan approval': {
+    file: 'components/PlanReview/plan-approval-state.ts',
+    // A ref changed in one ``move``, so a second tap before a re-render finds the first approval out.
+    fields: ['planApproval.current'],
+    initial: [],
+    heldIn: { file: 'components/PlanReview/usePlanDecision.ts', siblings: { view: 'the mirror of planApproval.current for drawing, set only by move' } },
+  },
+  'direct sessions': {
+    file: 'components/network-access/direct-sessions-state.ts',
+    // Held by ``useReducer(directSessionsStep)``, so it has no write to look for.
+    fields: ['directSessions'],
+    initial: [],
+    heldIn: { file: 'components/network-access/DirectSessionsCard.tsx', siblings: {} },
+  },
   'app backend': {
     file: 'hooks/app-backend-state.ts',
-    // Held by ``useReducer(appBackendStep)``, so it has no write to look for.
-    fields: ['appBackend'],
+    // A ref changed in one ``move``, so the poll and a switch see a start already out.
+    fields: ['appBackend.current'],
     initial: [],
     heldIn: {
       file: 'hooks/use-app-backend-bootstrap.ts',
-      siblings: { retryKey: 'a counter that restarts the bootstrap effect after Retry' },
+      siblings: {
+        view: 'the mirror of appBackend.current for drawing, set only by move',
+        retryKey: 'a counter that restarts the bootstrap effect after Retry',
+      },
     },
   },
   'global feed': {
@@ -493,24 +539,7 @@ export const MACHINES: Record<string, MachineEntry> = {
     initial: [],
     heldIn: {
       file: 'components/Preview/PreviewTabView.tsx',
-      siblings: {
-        info: 'the preview listener the tab frames: data from the server',
-        error: "the last failure to open the listener, or the relay's reason: a message",
-        addressError: 'why what was typed in the address bar cannot be shown: a message',
-        src: 'the address the frame loads',
-        frameKey: 'a counter that makes a new frame element',
-        path: 'the page path the page last reported',
-        pageView: 'the mirror of framePage.current for drawing, set only by movePage',
-        mode: 'browse or pick elements to comment on: a toggle the page mirrors',
-        deviceId: 'the chosen screen size',
-        rotated: 'whether the fixed size is on its side: a toggle',
-        consoleEntries: "the page's console lines: data",
-        consoleOpen: 'whether the console shows: a toggle',
-        comments: 'the comments collected on this page: data',
-        draft: 'the element a comment is being written for: a target',
-        agentAction: "the agent's latest command here, shown until a timer clears it: data with an expiry",
-        resized: "whether the Responsive page's size caption shows after a resize: a toggle a timer turns off",
-      },
+      siblings: PREVIEW_TAB_SIBLINGS,
     },
   },
   'terminal menu': {
@@ -619,9 +648,25 @@ export const MACHINES: Record<string, MachineEntry> = {
   'memory dialog': {
     file: 'components/settings/pages/memory-dialog-state.ts',
     // A ref, so a second press in one frame finds the request running; ``dialog`` mirrors it.
-    fields: ['memoryDialog.current'],
+    // Settings → Agents holds the same machine as ``agentDialog``.
+    fields: ['memoryDialog.current', 'agentDialog.current'],
     initial: [],
-    heldIn: SETTINGS_MEMORY_HOST,
+    heldIn: [
+      { ...SETTINGS_MEMORY_HOST, fields: ['memoryDialog.current'] },
+      {
+        file: 'components/settings/pages/settings.agents.tsx',
+        fields: ['agentDialog.current'],
+        siblings: {
+          chosenKey: 'the file chosen in the list: a target',
+          edit: 'what was typed into the open file, until the loaded file holds it: form input',
+          dialog: 'the mirror of agentDialog.current for drawing, set only by move',
+          newName: "the New agent dialog's name: form input",
+          newPlace: "the New agent dialog's Global or This workspace: form input",
+          phoneEditing: "whether a phone's full-screen editor is up: a toggle",
+          deleteTarget: 'the file Delete agent… asked about, as it was then: a target',
+        },
+      },
+    ],
   },
   'memory lint': {
     file: 'components/settings/pages/memory-lint-state.ts',
@@ -696,6 +741,7 @@ export const MACHINES: Record<string, MachineEntry> = {
         selectedServer: 'the server picked: a choice, which the shell may replace with Auto',
         menuOpen: 'whether the server menu is open: a toggle',
         activeOption: "the server menu's highlighted row: a cursor",
+        openAccounts: 'the accounts unfolded in the list: toggles, kept while the popup runs',
         reading: 'the mirror of trayReading.current for drawing, set only by move',
       },
     },
@@ -895,6 +941,11 @@ function siblingStates(text: string, field: string): string[] | null {
 const IN_FLIGHT = /(?:loading|busy|pending|saving|scanning|submitting|sending|fetching|inflight)$/i
 
 /** What a reducer host breaks: an unlisted sibling, a listed one that is gone, or an in-flight one. */
+/** The components that hold `m`: none, one, or several. */
+function hostsOf(m: MachineEntry): ReducerHost[] {
+  return m.heldIn === undefined ? [] : Array.isArray(m.heldIn) ? m.heldIn : [m.heldIn]
+}
+
 function hostProblems(text: string, field: string, siblings: Record<string, string>): string[] {
   const found = siblingStates(text, field)
   if (!found) return [`no \`useReducer\` or \`useRef\` holding \`${field}\``]
@@ -904,6 +955,55 @@ function hostProblems(text: string, field: string, siblings: Record<string, stri
     ...listed.filter((name) => !found.includes(name)).map((name) => `listed but gone \`${name}\``),
     ...listed.filter((name) => IN_FLIGHT.test(name)).map((name) => `in-flight flag \`${name}\` belongs in the machine`),
   ]
+}
+
+/**
+ * A ``useState`` or ``useRef`` named for a phase (in flight, failed) is a
+ * lifecycle kept beside the code instead of in a machine. Today's ones are
+ * listed; the list may only shrink: a new one fails, and so does an entry
+ * whose state is gone (take it off the list).
+ */
+const PHASE_NAME = /(?:busy|pending|saving|submitting|loading|retrying|scanning|sending|fetching|inflight|recovering|error)(?:Ref)?$/i
+
+const PHASE_STATES_ALLOWED: string[] = [
+  'components/AgentChatView/useDraftHandoff.ts: pendingRef',
+  'components/AgentView/UserBubble.tsx: imgError',
+  'components/AgentView/index.tsx: revealBusyRef',
+  'components/AppBackendPanel.tsx: listError',
+  'components/Approval/ApprovalCard.tsx: inFlight',
+  'components/FileLightbox.tsx: error',
+  'components/FilePreviewStrip.tsx: error',
+  'components/MCPAppResult.tsx: error',
+  'components/Preview/PreviewTabView.tsx: addressError',
+  'components/Preview/PreviewTabView.tsx: error',
+  'components/SchedulerPanel/draftGuard.tsx: pending',
+  'components/SchedulerPanel/useTaskSave.ts: error',
+  'components/SchedulerPanel/useTaskSave.ts: submitting',
+  'components/Sidebar.tsx: error',
+  'components/WorkspacePanel/AttachmentTabView.tsx: error',
+  'components/account/DeviceRows.tsx: promoteError',
+  'components/network-access/NetworkAccessCard.tsx: keyError',
+  'components/network-access/NetworkAccessCard.tsx: networkError',
+  'components/phone/ServersScreen.tsx: addError',
+  'components/plugins/PluginPanelView.tsx: error',
+  'components/settings/WorkspaceGroupsSettings.tsx: error',
+  'components/settings/pages/settings.connectors.$name.tsx: saveError',
+  'components/settings/pages/settings.connectors.new.tsx: saveError',
+  'components/settings/pages/settings.desktop.tsx: error',
+  'components/settings/pages/settings.permissions.tsx: error',
+  'components/settings/pages/settings.skills.$name.tsx: saveError',
+  'components/settings/pages/settings.skills.new.tsx: saveError',
+  'components/ui/confirm-dialog.tsx: pending',
+]
+
+/** Every ``useState`` and ``useRef`` named for a phase, as ``file: name``. */
+function phaseStates(files: SourceFile[]): string[] {
+  return files.flatMap(({ rel, text }) =>
+    [...text.matchAll(/const \[(\w+),\s*\w+\]\s*=\s*useState\b|const (\w+)\s*=\s*useRef\b/g)]
+      .map((match) => match[1] ?? match[2])
+      .filter((name) => PHASE_NAME.test(name))
+      .map((name) => `${rel}: ${name}`),
+  )
 }
 
 describe('state machines', () => {
@@ -973,7 +1073,7 @@ describe('state machines', () => {
         for (const { rel, text } of FILES) if (ref.test(text)) held.push(`${rel}: ${field}`)
       }
     }
-    const named = Object.values(MACHINES).flatMap((m) => (m.heldIn ? m.fields.map((field) => `${m.heldIn!.file}: ${field}`) : []))
+    const named = Object.values(MACHINES).flatMap((m) => hostsOf(m).flatMap((host) => (host.fields ?? m.fields).map((field) => `${host.file}: ${field}`)))
     expect(held.sort()).toEqual(named.sort())
   })
 
@@ -986,12 +1086,12 @@ describe('state machines', () => {
   })
 
   for (const [name, machine] of Object.entries(MACHINES)) {
-    if (!machine.heldIn) continue
-    const host = machine.heldIn
-    it(`${name}: every other useState in ${host.file} is listed, and none is in flight`, () => {
-      const text = FILES.find(({ rel }) => rel === host.file)?.text ?? ''
-      expect(machine.fields.flatMap((field) => hostProblems(text, field, host.siblings))).toEqual([])
-    })
+    for (const host of hostsOf(machine)) {
+      it(`${name}: every other useState in ${host.file} is listed, and none is in flight`, () => {
+        const text = FILES.find(({ rel }) => rel === host.file)?.text ?? ''
+        expect((host.fields ?? machine.fields).flatMap((field) => hostProblems(text, field, host.siblings))).toEqual([])
+      })
+    }
   }
 
   it('a reducer host fails on a useState beside the machine that is not listed, or is in flight', () => {
@@ -1011,5 +1111,19 @@ describe('state machines', () => {
       'in-flight flag `busy` belongs in the machine',
     ])
     expect(hostProblems(component, 'form', { open: 'a toggle', busy: 'x', gone: 'y' })).toContain('listed but gone `gone`')
+  })
+  it('no new useState or useRef named for a phase: it belongs in a machine', () => {
+    const allowed = new Set(PHASE_STATES_ALLOWED)
+    expect(phaseStates(FILES).filter((entry) => !allowed.has(entry))).toEqual([])
+  })
+
+  it('the list of phase-named states only shrinks: an entry whose state is gone comes off', () => {
+    const found = new Set(phaseStates(FILES))
+    expect(PHASE_STATES_ALLOWED.filter((entry) => !found.has(entry))).toEqual([])
+  })
+
+  it('finds a phase-named useState or useRef, and leaves other names', () => {
+    const files = [{ rel: 'x.tsx', text: 'const [saving, setSaving] = useState(false)\nconst loadingRef = useRef(false)\nconst [open, setOpen] = useState(false)\nconst errorText = useMemo(() => 1)' }]
+    expect(phaseStates(files)).toEqual(['x.tsx: saving', 'x.tsx: loadingRef'])
   })
 })

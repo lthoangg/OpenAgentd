@@ -2,7 +2,8 @@
  * A phone opens on Sessions and pushes chats over it: the layout keeps the
  * chat it popped from under the list, never restores a last session over
  * it, goes back by level (a chat to Sessions, Sessions to Servers), and
- * leaves the app on Android Back from Servers, the bottom level. A desktop
+ * leaves the app on Android Back from Servers, the bottom level. The
+ * Dashboard pushes over Sessions, and a chat opened there goes back to it. A desktop
  * has the list in its sidebar, so /sessions shows that instead, and
  * /servers is just /.
  */
@@ -41,6 +42,9 @@ type ChatViewProps = {
     onBack: () => void
     onBackToServers?: () => void
     onOpenSessions?: () => void
+    dashboardShown?: boolean
+    onLeaveDashboard?: () => void
+    backLabel?: string
   }
 }
 const chatViewProps: ChatViewProps[] = []
@@ -205,5 +209,41 @@ describe('the phone stack in the app layout', () => {
     renderLayout()
     expect(navigate).toHaveBeenCalledWith({ to: '/', replace: true })
     expect(useLayoutStore.getState().sidebarCollapsed).toBe(true)
+  })
+
+  it('pushes the Dashboard over Sessions, keeping the chat it popped from under them', () => {
+    params = { sessionId: 'open-chat' }
+    pathname = '/open-chat'
+    const { rerender } = renderLayout()
+    expect(chatViewProps.at(-1)?.phoneStack).toMatchObject({ dashboardShown: false, backLabel: 'Sessions' })
+
+    params = {}
+    pathname = '/dashboard'
+    rerender()
+
+    expect(chatViewProps.at(-1)).toMatchObject({ sessionId: 'open-chat', phoneStack: { atSessions: true, dashboardShown: true } })
+    // Not sent back to Sessions any more.
+    expect(navigate).not.toHaveBeenCalledWith({ to: '/sessions', replace: true })
+    chatViewProps.at(-1)?.phoneStack?.onLeaveDashboard?.()
+    expect(navigate).toHaveBeenLastCalledWith({ to: '/sessions', replace: true })
+  })
+
+  it('sends a chat opened from the Dashboard back to it, and Sessions drops it', () => {
+    pathname = '/dashboard'
+    const { rerender } = renderLayout()
+
+    // The pending render of the push: the location is at the chat, the route not yet.
+    pathname = '/from-dashboard'
+    rerender()
+    params = { sessionId: 'from-dashboard' }
+    rerender()
+    expect(chatViewProps.at(-1)?.phoneStack).toMatchObject({ atSessions: false, dashboardShown: true, backLabel: 'Dashboard' })
+    chatViewProps.at(-1)?.phoneStack?.onBack()
+    expect(navigate).toHaveBeenLastCalledWith({ to: '/dashboard', replace: true })
+
+    params = {}
+    pathname = '/sessions'
+    rerender()
+    expect(chatViewProps.at(-1)?.phoneStack).toMatchObject({ dashboardShown: false, backLabel: 'Sessions' })
   })
 })

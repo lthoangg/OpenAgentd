@@ -74,6 +74,7 @@ export function shortcutHelp(os: OS, { desktopApp = false }: ShortcutHelpOptions
         keys('Queue until done', { key: 'Enter', alt: true }),
         keys('Stop the run (press twice)', { key: 'Escape' }),
         app('sessionSettings', 'Model and thinking'),
+        app('runThinking', 'Thinking level'),
         app('focusChat', 'Focus the message input'),
         keys('Earlier and later sent messages', { key: 'ArrowUp' }, { key: 'ArrowDown' }),
         keys('Previous prompt', promptKeys.previous),
@@ -111,6 +112,7 @@ export function shortcutHelp(os: OS, { desktopApp = false }: ShortcutHelpOptions
       title: 'Moving around',
       entries: [
         app('nextNeedsYou', 'Next session that needs you'),
+        app('dashboardToggle', 'Dashboard and the last session'),
         keys('Next and previous area', NEXT_REGION_CHORD, PREV_REGION_CHORD),
         keys('Next and previous control', { key: 'Tab' }, { key: 'Tab', shift: true }),
         keys('Previous and next sidebar row', { key: 'ArrowUp' }, { key: 'ArrowDown' }),

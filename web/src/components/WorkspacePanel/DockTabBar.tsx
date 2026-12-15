@@ -297,9 +297,9 @@ export function DockTabBar({
   const openMenuAt = stripMenuAt(stripMenu, 'add')
   const listMenuAt = stripMenuAt(stripMenu, 'list')
   // New tab (⌘T): open "+" under its button, now or as the strip mounts on a
-  // canvas shown for it. An empty canvas's launcher already lists the rows.
+  // canvas shown for it, empty or not.
   const addMenuRequested = useDockAddMenuRequest((s) => s.pending)
-  const canOpenAdd = tabs.length > 0 && openItems.length > 0
+  const canOpenAdd = openItems.length > 0
   useEffect(() => {
     if (!addMenuRequested) return
     takeDockAddMenuRequest()

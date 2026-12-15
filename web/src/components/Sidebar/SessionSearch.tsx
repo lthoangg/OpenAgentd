@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import type React from 'react'
+import type { ReactNode } from 'react'
 import { useDebouncedValue } from '@tanstack/react-pacer'
+import { useQuery } from '@tanstack/react-query'
 import { Search } from 'lucide-react'
 import type { SessionResponse } from '@/api/types'
 import { SearchBar } from '@/components/ui/search-bar'
@@ -9,9 +11,10 @@ import { ROW_TEXT_ACTION } from '@/components/ui/list-row'
 import { MatchMarks } from '@/components/ui/match-marks'
 import { useCompactRelative } from '@/hooks/useCompactRelative'
 import { useSessionSearchQuery, useSessionsQuery } from '@/queries/useSessionsQuery'
+import { sessionDetailQueryOptions } from '@/queries/session-detail'
 import { useUnreadStore } from '@/stores/useUnreadStore'
 import { sessionActivityTime } from './helpers'
-import { CompactSessionRow } from './CompactSessionRow'
+import { CompactSessionRow, WorkspaceName } from './CompactSessionRow'
 import { sessionStatus } from './SessionStatusMark'
 
 /** Rows in the phone's "Recently opened" list before anything is typed. */
@@ -25,6 +28,16 @@ function SessionAge({ session }: { session: SessionResponse }) {
 
 function plural(count: number, word: string): string {
   return `${count} ${word}${count === 1 ? '' : 's'}`
+}
+
+/**
+ * "for <lead>": which session an agent found by search works for, in the
+ * result's meta slot; ``fallback`` until the lead's title is read.
+ */
+function SearchLeadNote({ leadId, fallback = null }: { leadId: string; fallback?: ReactNode }) {
+  const { data: lead } = useQuery(sessionDetailQueryOptions(leadId))
+  if (!lead) return fallback
+  return <span data-search-lead="" className="max-w-[45%] shrink-0 truncate pl-1 text-meta text-(--color-text-muted)">for {lead.title || 'Untitled'}</span>
 }
 
 /** Session title search across every workspace; shown in place of the tree. */
@@ -81,6 +94,7 @@ export function SessionSearch({
         status={sessionStatus(session, unreadIds.includes(session.id), failedIds.includes(session.id))}
         isCurrent={session.id === currentSessionId}
         workspaceName={workspaceName(session.workspace ?? '')}
+        meta={session.parent_session_id ? <SearchLeadNote leadId={session.parent_session_id} fallback={<WorkspaceName name={workspaceName(session.workspace ?? '')} />} /> : undefined}
         onSelect={(event) => onSessionSelect(session, session.workspace ?? '', event)}
       />
     </li>
@@ -106,7 +120,8 @@ export function SessionSearch({
         isCurrent={session.id === currentSessionId}
         workspaceName={workspaceName(session.workspace ?? '')}
         title={<span data-search-title=""><MatchMarks text={session.title || 'Untitled'} words={[needle]} /></span>}
-        meta={<SessionAge session={session} />}
+        // An agent says which session it works for instead of its age.
+        meta={session.parent_session_id ? <SearchLeadNote leadId={session.parent_session_id} fallback={<SessionAge session={session} />} /> : <SessionAge session={session} />}
         walkable
         onSelect={(event) => onSessionSelect(session, session.workspace ?? '', event)}
       />

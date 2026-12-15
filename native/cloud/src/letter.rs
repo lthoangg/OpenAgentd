@@ -3,6 +3,7 @@
 //! cannot forge one.
 
 use aes_gcm::aead::{Aead, KeyInit, Payload};
+use aes_gcm::aes::cipher::consts::U12;
 use aes_gcm::{Aes256Gcm, Nonce};
 use hkdf::Hkdf;
 use serde::{Deserialize, Serialize};
@@ -53,6 +54,26 @@ pub struct Text {
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub session: Option<String>,
     pub at: u64,
+    /// A question the notification can answer: absent for anything else,
+    /// and from hosts before it existed (an older phone ignores it).
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub ask: Option<Ask>,
+}
+
+/// The open question a Needs you letter is about, so the phone can offer
+/// its answers as notification actions. The phone never answers from the
+/// notification itself: a chosen action opens the app, which sends the
+/// answer over its own signed-in connection, and only to question `q`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Ask {
+    /// The question's id.
+    pub q: String,
+    /// Its options, for a single plain question with a few short ones.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub options: Vec<String>,
+    /// A submitted plan waiting for review: the action reads "Review plan".
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub plan: bool,
 }
 
 pub struct Context<'a> {
@@ -69,6 +90,10 @@ fn key_and_nonce(ikm: &[u8], ctx: &Context<'_>, e_pub: &[u8; 32]) -> Zeroizing<[
     okm
 }
 
+fn nonce(okm: &[u8; 44]) -> Nonce<U12> {
+    Nonce::try_from(&okm[32..44]).expect("12 bytes")
+}
+
 /// Seals `json` (the exact bytes of `J`) from `sender` to `recipient_box`.
 /// `ephemeral` fixes the ephemeral key (test vectors only).
 pub fn seal_json(sender: &X25519, recipient_box: &[u8; 32], ctx: &Context<'_>, json: &[u8], ephemeral: Option<Seed>) -> Result<Vec<u8>> {
@@ -83,7 +108,7 @@ pub fn seal_json(sender: &X25519, recipient_box: &[u8; 32], ctx: &Context<'_>, j
     ikm.extend_from_slice(sender.exchange(recipient_box)?.as_ref());
     let okm = key_and_nonce(&ikm, ctx, &e_pub);
     let cipher = Aes256Gcm::new_from_slice(&okm[..32]).expect("a 32-byte key");
-    let ct = cipher.encrypt(Nonce::from_slice(&okm[32..44]), Payload { msg: &plaintext, aad: &[] }).map_err(|_| Error::Letter)?;
+    let ct = cipher.encrypt(&nonce(&okm), Payload { msg: &plaintext, aad: &[] }).map_err(|_| Error::Letter)?;
     let mut out = e_pub.to_vec();
     out.extend_from_slice(&ct);
     Ok(out)
@@ -106,7 +131,7 @@ pub fn open_json(recipient: &X25519, sender_box: &[u8; 32], ctx: &Context<'_>, s
     ikm.extend_from_slice(recipient.exchange(sender_box).map_err(|_| Error::Letter)?.as_ref());
     let okm = key_and_nonce(&ikm, ctx, &e_pub);
     let cipher = Aes256Gcm::new_from_slice(&okm[..32]).expect("a 32-byte key");
-    let pt = Zeroizing::new(cipher.decrypt(Nonce::from_slice(&okm[32..44]), Payload { msg: &sealed[32..], aad: &[] }).map_err(|_| Error::Letter)?);
+    let pt = Zeroizing::new(cipher.decrypt(&nonce(&okm), Payload { msg: &sealed[32..], aad: &[] }).map_err(|_| Error::Letter)?);
     let len = u16::from_be_bytes([pt[0], pt[1]]) as usize;
     if len + 2 > pt.len() || pt[2 + len..].iter().any(|b| *b != 0) {
         return Err(Error::Letter);

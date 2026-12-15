@@ -469,6 +469,10 @@ impl LspManager {
     fn get_client(&self, key: &ClientKey) -> Option<Arc<LspClient>> {
         self.clients.lock().unwrap().iter().find(|(k, _)| k == key).map(|(_, c)| c.clone())
     }
+    /// (project root, language) of each server running now.
+    pub fn running_servers(&self) -> Vec<(String, String)> {
+        self.clients.lock().unwrap().iter().filter(|(_, c)| c.is_running()).map(|(k, _)| (k.0.clone(), k.1.clone())).collect()
+    }
     fn set_client(&self, key: ClientKey, c: Arc<LspClient>) {
         let mut g = self.clients.lock().unwrap();
         if let Some(slot) = g.iter_mut().find(|(k, _)| *k == key) {
@@ -673,6 +677,9 @@ impl LspManager {
     }
 
     pub async fn get_diagnostics(&self, file_path: &Path, workspace_root: &Path) -> Vec<Value> {
+        if !super::enabled() {
+            return vec![];
+        }
         let Some(lang_id) = lang_for_path(file_path) else {
             return vec![];
         };

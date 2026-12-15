@@ -10,9 +10,12 @@
  *   A saved server and an account computer are two different things, even
  *   on one machine: neither stands in for the other.
  *
- * A switch reloads the page; the session to open waits in sessionStorage and
- * is opened by the root route once the new server is up. A failure says why
- * and shows the Servers screen, where the person can retry.
+ * A switch reloads the page, unless the app has not started on it yet (a
+ * tap that launched the phone): then the app starts on the new server
+ * here (`landOnSwitchedBackend`). Either way the session to open waits in
+ * sessionStorage and is opened by the root route once the new server is
+ * up. A failure says why and shows the Servers screen, where the person
+ * can retry.
  *
  * A tap can also launch the app, before it is on any server: the computer
  * the tap names is opened then, not the one the app was last on (the launch
@@ -38,15 +41,6 @@ async function fail(error: string): Promise<OpenOutcome> {
   return 'failed'
 }
 
-/**
- * A link named its server by a token this app no longer knows (a home-screen
- * widget synced before the server was forgotten). The session id means
- * nothing on another server, so nothing is opened: say so and show Servers.
- */
-export function sessionServerUnknown(): Promise<OpenOutcome> {
-  return fail('This app no longer knows which computer that session is on. Choose the computer, then open the session from its list.')
-}
-
 async function afterSwitch(
   sessionId: string,
   result: { ok: true; reload: boolean } | { ok: false; error: string; cancelled?: undefined } | { ok: false; cancelled: true },
@@ -57,12 +51,12 @@ async function afterSwitch(
     requestSessionOpen(sessionId)
     return 'opened'
   }
-  const { reloadForBackendSwitch } = await import('@/lib/backend-switch')
-  // The reloaded page opens it; this one is leaving. Kept and reloaded in
-  // one step, so nothing on this page runs in between and takes it.
+  const { landOnSwitchedBackend } = await import('@/lib/backend-switch')
+  // The root route of the page that starts next opens it. Kept without
+  // telling this page: a page that is reloading must not take it on its way
+  // out, and one that has not started has no root route to take it yet.
   holdSessionOpen(sessionId)
-  reloadForBackendSwitch()
-  return 'switching'
+  return (await landOnSwitchedBackend()) === 'started' ? 'opened' : 'switching'
 }
 
 async function openOnDevice(target: NotificationTarget & { deviceId: string }, status: AppBackendStatus, current: string): Promise<OpenOutcome> {

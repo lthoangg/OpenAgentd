@@ -1,13 +1,39 @@
-//! Running one tool call: hooks, unattended refusals, plugin wrappers,
-//! credential masking, OTEL spans, and the nested calls of `script`.
+//! Running tool calls: the order a step's calls run in, and for one call
+//! its hooks, unattended refusals, plugin wrappers, OTEL spans, and the
+//! nested calls of `script`.
 
 use super::{opens_confirm, round3, Agent, ToolRunResult, Unattended, ASK_HUMAN, SCRIPT};
 use crate::hooks::{HookRef, RunContext, SharedMeta, ToolCallScope};
 use appv3_providers::{ContentBlock, ToolCall};
-use appv3_tools::{Suspension, ToolContext, ToolSet};
+use appv3_tools::{Suspension, ToolContext, ToolEffect, ToolSet};
 use serde_json::Value;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
+
+/// The order a step's calls run in, as groups of indexes into `calls`: a
+/// group's calls run together, and each group starts once the one before
+/// it has finished.
+///
+/// A step that edits no files runs every call at once. A step that edits
+/// runs in the order written, so a model can put several edits and the
+/// command that tests them in one step: adjacent read-only calls run
+/// together, and every other call runs alone. A tool not known here
+/// counts as neither reading nor editing.
+pub(super) fn run_order(tools: &ToolSet, calls: &[ToolCall]) -> Vec<Vec<usize>> {
+    let effects: Vec<ToolEffect> = calls.iter().map(|tc| tools.get(&tc.function.name).map_or(ToolEffect::Acts, |t| t.effect())).collect();
+    if !effects.contains(&ToolEffect::Edits) {
+        return vec![(0..calls.len()).collect()];
+    }
+    let mut groups: Vec<Vec<usize>> = Vec::new();
+    for (i, effect) in effects.iter().enumerate() {
+        let joins_reads = *effect == ToolEffect::Reads && i > 0 && effects[i - 1] == ToolEffect::Reads;
+        match groups.last_mut() {
+            Some(group) if joins_reads => group.push(i),
+            _ => groups.push(vec![i]),
+        }
+    }
+    groups
+}
 
 /// Most streamed output a cancelled call keeps (its tail), well under the
 /// tool-result offload threshold.
@@ -227,7 +253,7 @@ impl Agent {
             all_hooks: hooks.to_vec(),
             tools: tools.clone(),
             base,
-            sem: tokio::sync::Semaphore::new(crate::tools::script::MAX_CONCURRENT_NESTED),
+            sem: tokio::sync::Semaphore::new(super::MAX_CONCURRENT_TOOLS),
             parent: parent_id.to_string(),
             seq: Default::default(),
         });

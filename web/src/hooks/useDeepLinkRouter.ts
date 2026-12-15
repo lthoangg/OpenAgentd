@@ -18,13 +18,10 @@ import { isTelemetryRange, type TelemetryRange } from '@/stores/useTelemetryStor
 export const DEEP_LINK_PROMPT_MAX = 8000
 
 /**
- * The server a session link names: `srv` (the app's own opaque token, from
- * a home-screen widget), or `device` (an account computer) and `server` (an
- * address). Without one the link opens on the server in use; with a token
- * the app no longer knows, it opens nothing and says so.
+ * The server a session link names: `device` (an account computer) and
+ * `server` (an address). Without one the link opens on the server in use.
  */
 export interface DeepLinkServer {
-  token?: string
   deviceId?: string
   baseUrl?: string
 }
@@ -35,13 +32,12 @@ export type DeepLinkParsed =
   | { kind: 'mcp_oauth'; search: string }
   | { kind: 'navigate'; path: string; server?: DeepLinkServer }
   /**
-   * A new-session draft (home-screen widget); in the last folder when
-   * ``workspace`` is null, with ``prompt`` filled in (never sent) when set.
-   * ``server`` is the server the widget's folder is on (``srv``).
+   * A new-session draft; in the last folder when ``workspace`` is null, with
+   * ``prompt`` filled in (never sent) when set.
    */
-  | { kind: 'new_session'; workspace: string | null; prompt?: string; server?: DeepLinkServer }
-  /** The scheduler, on one task when ``task`` is set (home-screen widget, whose server ``srv`` names). */
-  | { kind: 'open_scheduler'; task: string | null; server?: DeepLinkServer }
+  | { kind: 'new_session'; workspace: string | null; prompt?: string }
+  /** The scheduler, on one task when ``task`` is set. */
+  | { kind: 'open_scheduler'; task: string | null }
   /** Settings, on ``section`` when set (an unknown one opens its first page). */
   | { kind: 'open_settings'; section: string | null }
   /** The telemetry view, on a range, trace or session when set. */
@@ -54,7 +50,6 @@ function nonEmptyParam(url: URL, name: string): string | null {
 }
 
 function linkServer(url: URL): DeepLinkServer | undefined {
-  const token = nonEmptyParam(url, 'srv')
   const deviceId = nonEmptyParam(url, 'device')
   const server = nonEmptyParam(url, 'server')
   let baseUrl: string | null = null
@@ -66,9 +61,8 @@ function linkServer(url: URL): DeepLinkServer | undefined {
       baseUrl = null
     }
   }
-  if (!token && !deviceId && !baseUrl) return undefined
+  if (!deviceId && !baseUrl) return undefined
   return {
-    ...(token ? { token } : {}),
     ...(deviceId ? { deviceId } : {}),
     ...(baseUrl ? { baseUrl } : {}),
   }
@@ -121,22 +115,19 @@ export function parseDeepLinkUrl(urlStr: string): DeepLinkParsed {
       return server ? { kind: 'navigate', path: target, server } : { kind: 'navigate', path: target || '/' }
     }
 
-    // `/` reopens the last session, so a widget's "New session" needs its own host.
+    // `/` reopens the last session, so a new draft needs its own host.
     if (host === 'new' && pathname === '') {
       const workspace = nonEmptyParam(url, 'workspace')
       const prompt = url.searchParams.get('prompt')
-      const server = linkServer(url)
       return {
         kind: 'new_session',
         workspace,
         ...(prompt?.trim() ? { prompt: prompt.slice(0, DEEP_LINK_PROMPT_MAX) } : {}),
-        ...(server ? { server } : {}),
       }
     }
 
     if (host === 'scheduler' && pathname === '') {
-      const server = linkServer(url)
-      return { kind: 'open_scheduler', task: nonEmptyParam(url, 'task'), ...(server ? { server } : {}) }
+      return { kind: 'open_scheduler', task: nonEmptyParam(url, 'task') }
     }
 
     if (host === 'settings' && !pathname.includes('/')) {
@@ -183,7 +174,7 @@ const DELIVERED_STORAGE_KEY = 'openagentd.deepLink.delivered'
  * the session again, start another draft, or repeat a one-time OAuth code.
  * sessionStorage survives those reloads; live `onOpenUrl` links always run.
  * A link is remembered with the shell's link count (`lib/link-sequence.ts`),
- * so a widget's row tapped again after iOS ended the page runs.
+ * so the same link opened again after iOS ended the page runs.
  */
 function loadDelivered(): string[] {
   try {
@@ -222,40 +213,13 @@ async function openOnLinkServer(path: string, server: DeepLinkServer | undefined
   if (!server || !isMobileApp()) return false
   const sessionId = /^\/([^/]+)$/.exec(path)?.[1]
   if (!sessionId) return false
-  const [{ serverForToken }, { openSessionOnServer, sessionServerUnknown }] = await Promise.all([
-    import('@/lib/server-refs'),
-    import('@/lib/open-on-server'),
-  ])
-  const ref = server.token ? serverForToken(server.token) : { deviceId: server.deviceId, baseUrl: server.baseUrl }
-  if (server.token && !ref) {
-    await sessionServerUnknown()
-    return true
-  }
-  if (!ref || (!ref.deviceId && !ref.baseUrl)) return false
+  const { openSessionOnServer } = await import('@/lib/open-on-server')
   await openSessionOnServer({
     sessionId: decodeURIComponent(sessionId),
-    ...(ref.deviceId ? { deviceId: ref.deviceId } : {}),
-    ...(ref.baseUrl ? { baseUrl: ref.baseUrl } : {}),
+    ...(server.deviceId ? { deviceId: server.deviceId } : {}),
+    ...(server.baseUrl ? { baseUrl: server.baseUrl } : {}),
   })
   return true
-}
-
-/**
- * Whether a widget's folder or task belongs to the server in use: a link
- * that names none does, a token the app no longer knows does not. A folder
- * path or task id from another server would name something else here.
- */
-async function onServerInUse(server: DeepLinkServer | undefined): Promise<boolean> {
-  if (!server?.token) return true
-  const [{ serverForToken }, { currentServerRef }] = await Promise.all([
-    import('@/lib/server-refs'),
-    import('@/lib/notification-taps'),
-  ])
-  const named = serverForToken(server.token)
-  if (!named) return false
-  const current = await currentServerRef()
-  if (named.deviceId || current.deviceId) return named.deviceId === current.deviceId
-  return Boolean(named.baseUrl) && named.baseUrl === current.baseUrl
 }
 
 export function useDeepLinkRouter(): void {
@@ -288,8 +252,7 @@ export function useDeepLinkRouter(): void {
         if (await openOnLinkServer(parsed.path, parsed.server).catch(() => false)) return
         void router.navigate({ href: parsed.path })
       } else if (parsed.kind === 'new_session') {
-        const named = parsed.workspace && (await onServerInUse(parsed.server).catch(() => false)) ? parsed.workspace : null
-        const workspace = named ?? loadLastWorkspace()?.path ?? null
+        const workspace = parsed.workspace ?? loadLastWorkspace()?.path ?? null
         // The draft is what the link asked to see: no overlay left over it.
         useUIStore.getState().closeAll()
         useSettingsStore.getState().closeSettings()
@@ -300,8 +263,7 @@ export function useDeepLinkRouter(): void {
           void router.navigate({ href: '/' })
         }
       } else if (parsed.kind === 'open_scheduler') {
-        const onThisServer = parsed.task ? await onServerInUse(parsed.server).catch(() => false) : true
-        useUIStore.getState().requestSchedulerOpen(onThisServer ? parsed.task : null)
+        useUIStore.getState().requestSchedulerOpen(parsed.task)
       } else if (parsed.kind === 'open_settings') {
         // The /settings pages open the Settings modal and return to the workspace.
         void router.navigate({ href: parsed.section ? `/settings/${encodeURIComponent(parsed.section)}` : '/settings' })

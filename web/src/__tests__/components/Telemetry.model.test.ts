@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'bun:test'
 import type { ObservabilitySummary, SessionUsage, SpanDetail } from '@/api/client'
-import { dailySeries, headline, nestSessions, sessionName, sharePct, traceSummary, workspaceName } from '@/components/Telemetry/model'
+import { dailySeries, groupSessions, groupWorkspaces, headline, nestSessions, sessionName, sharePct, traceSummary, workspaceName, workspaceOptions } from '@/components/Telemetry/model'
 import { setChatWorkspaceEntry } from '@/utils/workspace'
 
 afterEach(() => setChatWorkspaceEntry(null))
@@ -108,6 +108,66 @@ describe('telemetry model', () => {
   it('keeps sessions whose recorded parents form a cycle', () => {
     const nested = nestSessions([usage('x', 'y'), usage('y', 'x')])
     expect(nested.map(({ row }) => row.session_id).sort()).toEqual(['x', 'y'])
+  })
+
+  it('groups agent sessions under the lead the backend names, ranked by the total', () => {
+    const lead = { ...usage('lead'), estimated_cost_usd: 0.1, with_agents: { turns: 3, errors: 0, agent_count: 2, cache_percent: 10, estimated_cost_usd: 0.9 } }
+    const groups = groupSessions([
+      { ...usage('solo'), estimated_cost_usd: 0.5 },
+      lead,
+      { ...usage('a', 'lead'), lead_session_id: 'lead' },
+      { ...usage('b', 'a'), lead_session_id: 'lead' },
+    ])
+    expect(groups.map((g) => g.lead.session_id)).toEqual(['lead', 'solo'])
+    expect(groups[0].agents.map(({ row, depth }) => [row.session_id, depth])).toEqual([['a', 1], ['b', 2]])
+    expect(groups[0].total).toEqual({ turns: 3, errors: 0, cost: 0.9, cachePercent: 10, agentCount: 2 })
+  })
+
+  it('groups by the parent chain on older backends, summing what is listed', () => {
+    const lead = '0190a1b2-0000-7000-8000-00000000000a'
+    const groups = groupSessions([
+      { ...usage('child', lead), estimated_cost_usd: 0.3, input_tokens: 100, cached_tokens: 50 },
+      { ...usage(lead.replace(/-/g, '')), estimated_cost_usd: 0.1, input_tokens: 100, cached_tokens: 0 },
+      { ...usage('orphan', 'missing'), estimated_cost_usd: 0.2 },
+    ])
+    expect(groups.map((g) => g.lead.session_id)).toEqual([lead.replace(/-/g, ''), 'orphan'])
+    expect(groups[0].total.cost).toBeCloseTo(0.4)
+    expect(groups[0].total.cachePercent).toBe(25)
+    expect(groups[0].total.agentCount).toBe(1)
+  })
+
+  it('folds worktrees under their repository and names folders that share a name', () => {
+    const ws = (workspace: string | null, cost: number, repository: string | null = null) =>
+      ({ workspace, turns: 1, errors: 0, input_tokens: 0, output_tokens: 0, estimated_cost_usd: cost, repository })
+    const groups = groupWorkspaces([
+      ws('/x/overta', 0.3),
+      ws('/wt/app/b', 0.2, '/code/app'),
+      ws('/wt/app/a', 0.4, '/code/app'),
+      ws('/y/overta', 0.1),
+      ws(null, 0.05),
+    ])
+    // The repository had no turns of its own: it is listed with its worktrees' total.
+    expect(groups.map((g) => [g.path, g.label, g.row === null])).toEqual([
+      ['/code/app', 'app', true],
+      ['/x/overta', 'x/overta', false],
+      ['/y/overta', 'y/overta', false],
+      [null, 'Unknown workspace', false],
+    ])
+    expect(groups[0].total.cost).toBeCloseTo(0.6)
+    expect(groups[0].checkouts.map((c) => c.label)).toEqual(['a', 'b'])
+  })
+
+  it('orders the workspace filter as repositories with their checkouts under them', () => {
+    expect(workspaceOptions(['/wt/a', '/site', '/app', '/wt/lone'], { '/wt/a': '/app', '/wt/lone': '/gone' })).toEqual([
+      { path: '/site', label: 'site', depth: 0 },
+      { path: '/app', label: 'app', depth: 0 },
+      { path: '/wt/a', label: 'a', depth: 1 },
+      { path: '/wt/lone', label: 'lone', depth: 0 },
+    ])
+  })
+
+  it('tells two repositories with one name apart in the workspace filter', () => {
+    expect(workspaceOptions(['/a/overta', '/b/overta']).map((o) => o.label)).toEqual(['a/overta', 'b/overta'])
   })
 
   it('zero-fills every UTC day of the window', () => {

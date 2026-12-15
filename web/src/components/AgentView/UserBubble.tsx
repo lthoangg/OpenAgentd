@@ -13,9 +13,11 @@ import { FileTypeIcon } from '../FileTypeIcon'
 import { FileRefContext, MarkdownLink } from '../FileRefLink'
 import { findCommittedMentions } from '../InputComposer/mentions'
 import { DesignFeedbackCard } from '../DesignFeedbackViews'
+import { lazySurface } from '@/lib/lazy-surface'
 import { PlanCommentsCard } from '../PlanReview/PlanCommentsViews'
 import { splitPlanComments } from '../PlanReview/plan-comments-block'
 import { splitDesignFeedback } from '@/lib/design-feedback'
+import { splitPastedText } from '@/lib/composer/pasted-text'
 import { resolveApiUrl } from '@/api/client'
 import { formatTime, formatFullDateTime } from '@/utils/format'
 import { ModelName } from '@/components/ui/model-name'
@@ -30,6 +32,9 @@ import { useImageBox } from '@/lib/image-size'
 import { DURATIONS_S, EASINGS, cssEasing } from '@/lib/motion'
 import { replyLabel, type ReplyFrom, type SentFrom } from '@/utils/workspace-messages'
 import { TurnActionButton } from './TurnActionButton'
+
+// Loaded with the first message that holds a long paste.
+const PastedTextCard = lazySurface(() => import('../composer/PastedTextViews'), 'PastedTextCard')
 
 /**
  * A phone's Edit and Copy sit side by side at 28px: each keeps a 44px target
@@ -429,10 +434,12 @@ export const UserBubble = memo(function UserBubble({ content, timestamp, attachm
     setActionsOpen(true)
   })
 
-  // Design feedback from the Preview tab and comments from the Plan tab show
-  // as cards, not raw text; the collapse and mention rendering below only
-  // see the typed text.
-  const { text: withoutPlan, block: planComments } = splitPlanComments(content)
+  // Long pastes, design feedback from the Preview tab and comments from the
+  // Plan tab show as cards, not raw text; the collapse and mention rendering
+  // below only see the typed text. Pastes come out first: they are read by
+  // length, and the others tidy blank lines.
+  const { text: withoutPastes, blocks: pastedTexts } = splitPastedText(content)
+  const { text: withoutPlan, block: planComments } = splitPlanComments(withoutPastes)
   const { text, blocks: feedbackBlocks } = splitDesignFeedback(withoutPlan)
   const renderedLines = useRenderedLines(textRef, text)
   const needsCollapse = (renderedLines ?? estimateWrappedLines(text)) > USER_COLLAPSE_AFTER_LINES
@@ -477,19 +484,15 @@ export const UserBubble = memo(function UserBubble({ content, timestamp, attachm
 
   if (fromAgent) {
     const reply = replyFrom ?? null
-    // A reply links to the session that sent it: that link sits outside the
-    // header's toggle, since a button cannot hold another.
-    const senderLink = reply && onOpenSession ? (
-      <button
-        type="button"
-        onClick={() => onOpenSession(reply.sessionId, reply.workspace)}
-        className={cn(chipClass({ mono: true }), 'touch-hit relative transition-colors hover:bg-(--color-fill-key-hover) hover:text-(--color-text)')}
-        title={reply.workspace}
-        aria-label={`Open the replying session in ${reply.workspaceName}`}
-      >
-        {fromAgent}
-      </button>
-    ) : null
+    // A reply is read in the session that sent it: the sender's name opens
+    // that session, and the reply has no fold of its own.
+    const linked = reply && onOpenSession ? reply : null
+    const meta = (
+      <>
+        {reply && <span className="shrink-0 text-meta text-(--color-text-subtle)">{replyLabel(reply)}</span>}
+        {timestamp && <span className="shrink-0 text-meta text-(--color-text-subtle)">· {formatTime(timestamp)}</span>}
+      </>
+    )
     return (
       <div className="group mb-3 flex justify-start">
         <div className="flex max-w-full flex-col items-start gap-1.5 md:max-w-[85%]">
@@ -498,8 +501,20 @@ export const UserBubble = memo(function UserBubble({ content, timestamp, attachm
             ref={report.anchorRef}
             className={cn('flex max-w-full items-center gap-1.5 px-0.5 text-xs text-(--color-text-muted)', reportExpanded && cn(PINNED_HEADER, 'self-stretch bg-(--bg-page)'))}
           >
-            {senderLink}
-            <button
+            {linked ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => onOpenSession?.(linked.sessionId, linked.workspace)}
+                  className={cn(chipClass({ mono: true }), 'touch-hit relative transition-colors hover:bg-(--color-fill-key-hover) hover:text-(--color-text)')}
+                  title={linked.workspace}
+                  aria-label={`Open ${fromAgent}'s session`}
+                >
+                  {fromAgent}
+                </button>
+                {meta}
+              </>
+            ) : <button
               type="button"
               onClick={(event) => toggleReport(event.currentTarget)}
               aria-expanded={reportExpanded}
@@ -508,26 +523,21 @@ export const UserBubble = memo(function UserBubble({ content, timestamp, attachm
               className="-mx-1 flex min-w-0 items-center gap-1.5 rounded-xs px-1 py-0.5 text-left transition-colors duration-(--motion-instant) hover:bg-(--color-fill-hover) pointer-coarse:min-h-9"
             >
               {!reply && <span className="shrink-0 text-meta text-(--color-text-subtle)">Report from</span>}
-              {!senderLink && (
-                <Chip mono className="min-w-0">{fromAgent}</Chip>
-              )}
-              {reply && <span className="shrink-0 text-meta text-(--color-text-subtle)">{replyLabel(reply)}</span>}
-              {timestamp && (
-                <span className="shrink-0 text-meta text-(--color-text-subtle)">· {formatTime(timestamp)}</span>
-              )}
+              <Chip mono className="min-w-0">{fromAgent}</Chip>
+              {meta}
               <ChevronRight
                 size={12}
                 aria-hidden="true"
                 className={cn('shrink-0 transition-transform duration-(--motion-fast) ease-(--ease-out)', reportExpanded && 'rotate-90')}
               />
-            </button>
-            <CopyButton label="Copy report" text={content} className="ml-0.5" />
+            </button>}
+            <CopyButton label={linked ? 'Copy reply' : 'Copy report'} text={content} className="ml-0.5" />
           </div>
-          <Collapsible open={reportExpanded} id={reportBodyId} className="max-w-full">
+          {!linked && <Collapsible open={reportExpanded} id={reportBodyId} className="max-w-full">
             <div className="min-w-0 max-w-full rounded-control border border-(--color-border-subtle) bg-(--bg-card) px-3.5 py-2.5 text-sm leading-relaxed text-(--color-text)">
               <MarkdownBlock content={content} />
             </div>
-          </Collapsible>
+          </Collapsible>}
         </div>
       </div>
     )
@@ -600,6 +610,11 @@ export const UserBubble = memo(function UserBubble({ content, timestamp, attachm
          </div>
           )}
 
+         {pastedTexts.map((paste, index) => (
+           // The send time survives the message id's change from the
+           // optimistic one to the server's; the index tells pastes apart.
+           <PastedTextCard key={`paste-${index}`} paste={paste} openKey={timestamp ? `${timestamp.getTime()}:${index}` : undefined} />
+         ))}
          {feedbackBlocks.map((feedback, index) => (
            <DesignFeedbackCard key={index} feedback={feedback} onMentionFileOpen={onMentionFileOpen} />
          ))}

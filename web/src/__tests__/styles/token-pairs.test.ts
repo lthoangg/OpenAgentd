@@ -93,6 +93,15 @@ describe.each(THEMES)('token pairs ($name)', ({ name, t, raw }) => {
     expect(contrast(t['--color-text-on-danger'], t['--color-fill-danger'])).toBeGreaterThanOrEqual(4.5)
   })
 
+  it('raises the thumb a chosen segment sits on above its track, its label at AA', () => {
+    // The thumb is lighter than the keycap track in both themes, so it reads
+    // as raised; its hairline edge and shadow do the rest (Increase contrast
+    // takes the edge to 3:1).
+    expect(luminance(t['--color-thumb'])).toBeGreaterThan(luminance(t['--bg-key']))
+    expect(contrast(t['--color-text'], t['--color-thumb'])).toBeGreaterThanOrEqual(4.5)
+    expect(contrast(t['--color-text-muted'], t['--bg-key'])).toBeGreaterThanOrEqual(4.5)
+  })
+
   it('marks a chosen segment on the keycap track (Code / Plan) as clearly on dark as on paper', () => {
     const ratio = contrast(t['--color-fill-selected'], t['--bg-key'])
     expect({ shows: ratio >= 1.4, soft: ratio <= 1.6 }).toEqual({ shows: true, soft: true })

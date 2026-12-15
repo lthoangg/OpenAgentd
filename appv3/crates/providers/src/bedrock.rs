@@ -6,6 +6,9 @@
 //! credential's profile picks both the token and the region: a cached
 //! `aws login` session belongs to one account, so only the profile's own
 //! entry is used, and one past its expiry is refused rather than signed with.
+//! An optional Mantle project ID (`AWS_BEDROCK_PROJECT`) tags each request
+//! for cost tracking and access control; without it AWS uses the account's
+//! default project.
 
 use crate::anthropic::AnthropicProvider;
 use crate::openai::{CompletionsDialect, OpenAiProvider};
@@ -308,8 +311,11 @@ pub fn generate_bearer_token(region: &str, profile_name: Option<&str>) -> Result
 pub struct BedrockProvider {
     model: String,
     region: String,
+    /// Mantle origin, `https://bedrock-mantle.<region>.api.aws`.
+    base: String,
     profile: Option<String>,
     bearer: Option<String>,
+    project: Option<String>,
     kw: Kwargs,
     pub provider_name: Option<String>,
 }
@@ -318,13 +324,32 @@ fn is_anthropic_model(m: &str) -> bool {
     m.starts_with("anthropic.") || m.contains(".anthropic.")
 }
 
+fn mantle_base(region: &str) -> String {
+    format!("https://bedrock-mantle.{region}.api.aws")
+}
+
+/// The OpenAI-compatible APIs name the project in `OpenAI-Project`.
+fn openai_project_header(project: Option<&str>) -> Option<(String, String)> {
+    project.map(|p| ("OpenAI-Project".to_string(), p.to_string()))
+}
+
 /// Factory entry: token → named profile → default chain; region from
 /// settings / env.
 pub fn build(model: &str, model_kwargs: Kwargs, creds: &crate::creds::CredentialStore) -> ProviderResult<Arc<dyn LlmProvider>> {
     let setting = |n: &str| Some(creds.get(n)).filter(|v| !v.is_empty());
     let profile = setting("AWS_BEDROCK_PROFILE");
     let region = resolve_bedrock_region(setting("AWS_BEDROCK_REGION").as_deref(), profile.as_deref()).map_err(ProviderError::Invalid)?;
-    Ok(Arc::new(BedrockProvider { model: model.into(), region, profile, bearer: setting("AWS_BEARER_TOKEN_BEDROCK"), kw: model_kwargs, provider_name: Some("bedrock".into()) }))
+    let project = setting("AWS_BEDROCK_PROJECT").map(|p| p.trim().to_string()).filter(|p| !p.is_empty());
+    Ok(Arc::new(BedrockProvider {
+        model: model.into(),
+        base: mantle_base(&region),
+        region,
+        profile,
+        bearer: setting("AWS_BEARER_TOKEN_BEDROCK"),
+        project,
+        kw: model_kwargs,
+        provider_name: Some("bedrock".into()),
+    }))
 }
 
 impl BedrockProvider {
@@ -350,7 +375,10 @@ impl BedrockProvider {
                     kw.insert("max_tokens".into(), json!(m));
                 }
             }
-            let p = AnthropicProvider::new(&token, &self.model, &format!("https://bedrock-mantle.{}.api.aws/anthropic", self.region), kw)?;
+            // Messages names the project a workspace.
+            let workspace: Vec<(String, String)> = self.project.iter().map(|p| ("anthropic-workspace-id".to_string(), p.clone())).collect();
+            let p =
+                AnthropicProvider::with_options(&token, &self.model, &format!("{}/anthropic", self.base), kw, &workspace, true, false, Some(std::time::Duration::from_secs(120)))?;
             return Ok(Arc::new(p));
         }
         let transport = get_model_transport_full(Some(&model_id));
@@ -361,7 +389,11 @@ impl BedrockProvider {
                 kw.insert("responses_api".into(), json!(family == "responses"));
             }
         }
-        let mut p = OpenAiProvider::new(&token, &self.model, &format!("https://bedrock-mantle.{}.api.aws{suffix}", self.region), kw, CompletionsDialect::OpenAi, true)?;
+        let mut p = OpenAiProvider::new(&token, &self.model, &format!("{}{suffix}", self.base), kw, CompletionsDialect::OpenAi, true)?;
+        if let Some(h) = openai_project_header(self.project.as_deref()) {
+            p.completions.headers.push(h.clone());
+            p.responses.headers.push(h);
+        }
         p.responses.preserve_stateless_reasoning = true;
         Ok(Arc::new(p))
     }
@@ -396,14 +428,12 @@ pub async fn discover_models(overrides: &HashMap<String, String>) -> Result<Vec<
         Some(t) => t,
         None => generate_bearer_token(&region, profile.as_deref())?,
     };
-    let url = format!("https://bedrock-mantle.{region}.api.aws/v1/models");
-    let r = crate::openai::shared_client()
-        .get(&url)
-        .header("Authorization", format!("Bearer {token}"))
-        .timeout(std::time::Duration::from_secs(3))
-        .send()
-        .await
-        .map_err(|e| e.to_string())?;
+    let url = format!("{}/v1/models", mantle_base(&region));
+    let mut req = crate::openai::shared_client().get(&url).header("Authorization", format!("Bearer {token}")).timeout(std::time::Duration::from_secs(3));
+    if let Some((k, v)) = openai_project_header(resolve("AWS_BEDROCK_PROJECT").as_deref().map(str::trim).filter(|p| !p.is_empty())) {
+        req = req.header(k, v);
+    }
+    let r = req.send().await.map_err(|e| e.to_string())?;
     let st = r.status().as_u16();
     if st >= 400 {
         return Err(crate::plugin::http_status_message(st, &url));
@@ -524,5 +554,72 @@ mod tests {
         assert_eq!(a, "bedrock-api-key-YmVkcm9jay5ldS13ZXN0LTEuYW1hem9uYXdzLmNvbS8/QWN0aW9uPUNhbGxXaXRoQmVhcmVyVG9rZW4mWC1BbXotQWxnb3JpdGhtPUFXUzQtSE1BQy1TSEEyNTYmWC1BbXotQ3JlZGVudGlhbD1BS0lERVhBTVBMRSUyRjIwMjYwMTAyJTJGZXUtd2VzdC0xJTJGYmVkcm9jayUyRmF3czRfcmVxdWVzdCZYLUFtei1EYXRlPTIwMjYwMTAyVDAzMDQwNVomWC1BbXotRXhwaXJlcz00MzIwMCZYLUFtei1TZWN1cml0eS1Ub2tlbj10b2slMkZlbiUyQiUzRCZYLUFtei1TaWduZWRIZWFkZXJzPWhvc3QmWC1BbXotU2lnbmF0dXJlPWJlZThkMGU1NmQyODE0YWE2NmEyMzk1ZWVhNzc4MTYwNTU1YzVhNTZiZGY3ZDgwMTM5MmZlNjUyMDI0NzM0OGUmVmVyc2lvbj0x");
         let b = sign_bearer_token(&("AKID".into(), "SK".into(), None), "us-east-1", now, 900);
         assert_eq!(b, "bedrock-api-key-YmVkcm9jay5hbWF6b25hd3MuY29tLz9BY3Rpb249Q2FsbFdpdGhCZWFyZXJUb2tlbiZYLUFtei1BbGdvcml0aG09QVdTNC1ITUFDLVNIQTI1NiZYLUFtei1DcmVkZW50aWFsPUFLSUQlMkYyMDI2MDEwMiUyRnVzLWVhc3QtMSUyRmJlZHJvY2slMkZhd3M0X3JlcXVlc3QmWC1BbXotRGF0ZT0yMDI2MDEwMlQwMzA0MDVaJlgtQW16LUV4cGlyZXM9OTAwJlgtQW16LVNpZ25lZEhlYWRlcnM9aG9zdCZYLUFtei1TaWduYXR1cmU9MGVlNDFkZjQ0ZTU0MDk3MTgwNTVmZGIzYmJiNDNmMjZiOGEzYmZjMjVlMTgzMjVhZTViZjIyOTEyNDQ3NTFlNCZWZXJzaW9uPTE=");
+    }
+
+    /// A Mantle stand-in that records each request head and refuses it, so a
+    /// test sees exactly the headers a provider sent.
+    async fn recording_mantle() -> (String, Arc<std::sync::Mutex<Vec<String>>>) {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = l.local_addr().unwrap();
+        let seen: Arc<std::sync::Mutex<Vec<String>>> = Default::default();
+        let seen2 = seen.clone();
+        tokio::spawn(async move {
+            loop {
+                let (mut s, _) = l.accept().await.unwrap();
+                let mut buf = vec![0u8; 65536];
+                let mut got = 0;
+                loop {
+                    let k = s.read(&mut buf[got..]).await.unwrap();
+                    got += k;
+                    let text = String::from_utf8_lossy(&buf[..got]).to_string();
+                    if let Some(h) = text.find("\r\n\r\n") {
+                        let cl: usize = text[..h].lines().find_map(|l| l.to_lowercase().strip_prefix("content-length: ").map(|v| v.trim().parse().unwrap())).unwrap_or(0);
+                        if got >= h + 4 + cl || k == 0 {
+                            seen2.lock().unwrap().push(text[..h].to_lowercase());
+                            break;
+                        }
+                    }
+                }
+                let body = r#"{"error":{"type":"invalid_request_error","message":"stop"}}"#;
+                let resp = format!("HTTP/1.1 400 Bad Request\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}", body.len());
+                s.write_all(resp.as_bytes()).await.unwrap();
+                let _ = s.shutdown().await;
+            }
+        });
+        (format!("http://{addr}"), seen)
+    }
+
+    fn mantle_at(base: &str, model: &str, project: Option<&str>) -> BedrockProvider {
+        let mut kw = Kwargs::new();
+        kw.insert("max_tokens".into(), json!(16));
+        BedrockProvider {
+            model: model.into(),
+            region: "us-east-1".into(),
+            base: base.into(),
+            profile: None,
+            bearer: Some("t".into()),
+            project: project.map(String::from),
+            kw,
+            provider_name: None,
+        }
+    }
+
+    /// A project ID reaches Mantle in the header each surface reads:
+    /// `OpenAI-Project` for the OpenAI-compatible APIs, `anthropic-workspace-id`
+    /// for Messages. Without one, neither is sent and AWS uses the account's
+    /// default project.
+    #[tokio::test]
+    async fn the_project_id_is_sent_in_each_surfaces_header() {
+        let (base, seen) = recording_mantle().await;
+        let ask = [ChatMessage::user("hi")];
+        for (model, project) in [("anthropic.claude-x", Some("proj_abc")), ("openai.gpt-oss-120b", Some("proj_abc")), ("anthropic.claude-x", None), ("openai.gpt-oss-120b", None)] {
+            let _ = mantle_at(&base, model, project).chat(&ask, None, &Kwargs::new()).await;
+        }
+        let heads = seen.lock().unwrap().clone();
+        assert_eq!(heads.len(), 4, "one request per call, no retries: {heads:?}");
+        assert!(heads[0].contains("anthropic-workspace-id: proj_abc") && !heads[0].contains("openai-project"));
+        assert!(heads[1].contains("openai-project: proj_abc") && !heads[1].contains("anthropic-workspace-id"));
+        assert!(heads[2..].iter().all(|h| !h.contains("openai-project") && !h.contains("anthropic-workspace-id")));
     }
 }

@@ -2,9 +2,10 @@
 
 The agent hands a task to a copy of itself with `team`: in the same checkout
 (a fork that starts with the lead's conversation so far), a session on a new
-worktree, or a session in another workspace. There is one agent, so the call
-takes no profile; new agents are `agent#1`, `agent#2`, … Each one reports back
-as a message that starts the lead's next turn.
+worktree, or a session in another workspace. New copies are `agent#1`,
+`agent#2`, … With `agent` it starts an agent profile instead (`media#1`), a profile file
+in the project's agents folder with its own model. Each one reports back as a message that starts the
+lead's next turn.
 
 ## Sub-features
 
@@ -18,25 +19,24 @@ as a message that starts the lead's next turn.
   that starts `wait=true` work and ends sends nothing (the link stays
   `working`); the turn the command's result starts sends the one reply.
 - The lead answers a plain message after its delegations.
+- An agent shows only under its lead, at both widths: while it works, the
+  phone's Running section lists the lead, never the agent's own row. An agent
+  cannot wait on the user (its turns refuse questions and plan reviews), so
+  Needs you never lists one.
 - Every agent gets the project's `AGENTS.md` once, in a hidden
   `<project_instructions>` note and not in its system prompt: the lead, a fork
   (the note it copied), a fork on a worktree (still the copied one) and a
   fresh copy (its own). The demo repository commits an `AGENTS.md` for this,
   and the transcript never shows it.
-- The agent's session is nested under the lead in the sidebar (and only
-  there), opens with a **Forked from <lead> · N messages** divider over its
-  own task, a composer and a **Started by <lead>** strip, and the strip opens
-  the lead again.
-- `team(mode="explore")` (`read_only` is the earlier name) and
-  `mode="review"` start a fresh agent (no fork divider) on the explore model
-  and the edit-and-review model from Settings; an empty one uses the model
-  above it, the lead's last. Their requests have no `patch` or `memory` tool
-  but keep `shell`, and their sidebar rows say "read-only". With
-  `fork: true` too they still start fresh, and the lead's tool result says
-  the fork was ignored.
-- A `full` agent forks only on the lead's own model and thinking level.
-  With an edit-and-review model set to another model, it starts fresh, and
-  the lead's tool result says it "started fresh".
+- The agent's session folds under the lead's row: the lead's agents chip
+  counts it, and a tap on the chip unfolds it one indent under the lead,
+  its task first and its handle after it. It opens with a **Forked from
+  <lead> · N messages** divider over its own task, a composer and a **Started
+  by <lead>** strip, and the strip opens the lead again.
+- `team(agent="<profile>")` starts that profile fresh (no fork divider), on
+  its own instructions, tools and model. With `fork: true` too it still
+  starts fresh, and the lead's tool result says the fork was ignored. The
+  old `mode` argument is refused with a pointer to `agent`.
 - A session the subagent engine saved (a `team` call with the old `task`
   argument and text result, then a `from_agent` report) still opens with its
   report and a composer, and no error screen. Its history is rewritten in
@@ -47,9 +47,7 @@ as a message that starts the lead's next turn.
 - **Both widths:** the user asks the agent; the transcript shows the
   delegation rows and the reports. The stub makes the call from a prompt with
   `drive:team {…}`; a worktree is `drive:team {"worktree": …, "message": …}`.
-  An exploring agent is `drive:team {"mode": "explore", "message": …}`; set
-  the explore model to `anthropic:stub` first and its request goes out
-  over the Messages protocol, which tells it apart in `model-requests.jsonl`.
+  A profile is `drive:team {"agent": "<name>", "message": …}`.
 
 ## Driving it with Playwright
 
@@ -77,7 +75,7 @@ as a message that starts the lead's next turn.
   nothing about the transcript; the fork divider does. An earlier bug (a
   fork's own `agent#1` named like the fork) rendered the session empty while
   those two checks passed.
-- Every run leaves leads with the same "Expand 2 agents" toggle, so the
-  journey expands its own lead with ArrowRight on that lead's row.
+- Every run's agents are named `agent#1`, so the journey finds its own row by
+  the session id the team roster gives (`data-flip-id` on the row).
 - `model.jsonl` keeps every request since `up`, so a failed earlier run's
   conversations show in `cache_prefix.py` too.

@@ -10,7 +10,7 @@ export default async function protocols({ page, expect, step, phone, api, newSes
   await step("pick the Anthropic model in the picker", async () => {
     await newSessionInDemo()
     await page.getByRole("button", { name: /^Model .*Change/ }).click()
-    const picker = page.getByRole("dialog", { name: /^Model(, thinking and mode| and thinking)$/ })
+    const picker = page.getByRole("dialog", { name: /^Model(, thinking and mode| and thinking)?$/ })
     // Each provider's models are a group named after it: another journey's provider may list a "stub" too.
     await picker.getByRole("group", { name: "Anthropic Claude" }).getByRole("option", { name: "stub", exact: true }).click()
     // On a phone the picker is a sheet that stays open after a choice.
@@ -66,7 +66,7 @@ export default async function protocols({ page, expect, step, phone, api, newSes
       // A phone's Settings button is on the Sessions screen, not in a session.
       if (phone) await page.getByRole("button", { name: "Back to Sessions" }).click()
       await page.getByRole("button", { name: "Settings", exact: true }).click()
-      await settings.getByRole("button", { name: /^Models/ }).first().click()
+      await settings.getByRole("button", { name: /^Model providers/ }).first().click()
       await settings.getByRole("button", { name: /^Self-hosted/ }).click()
       await settings.locator('[data-provider="local"]').getByRole("button", { name: /^Models · \d+ available/ }).click()
       await expect(settings.getByText(/Chat completions works with every OpenAI-compatible server/)).toBeVisible()

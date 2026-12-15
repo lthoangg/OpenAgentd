@@ -859,6 +859,13 @@ pub async fn newest_skills_note(pool: &DbPool, session_id: &str) -> Result<Optio
     newest_note_extra(pool, session_id, crate::SKILLS_NOTE_KEY).await
 }
 
+/// `extra.agents_note` of the session's newest `<agents>` note
+/// ([`crate::AGENTS_NOTE_KEY`]), in any kind but `reverted`; `None` when it
+/// has none.
+pub async fn newest_agents_note(pool: &DbPool, session_id: &str) -> Result<Option<Value>> {
+    newest_note_extra(pool, session_id, crate::AGENTS_NOTE_KEY).await
+}
+
 async fn newest_note_extra(pool: &DbPool, session_id: &str, key: &'static str) -> Result<Option<Value>> {
     // `->` gives the value as JSON text whatever its type.
     let sql = format!(

@@ -16,6 +16,7 @@ export const queryKeys = {
   agents: () => ['agents'] as const,
   /** Under ``agents``: a `config_changed` for `agents` (settings.yaml) refetches it. */
   agentSettings: () => ['agents', 'settings'] as const,
+  /** One workspace's agent profiles, plus (without one) every list, as a prefix. */
   plugins: () => ['plugins'] as const,
   /** Under ``plugins``, so whatever refreshes the plugin list refreshes this too. */
   pluginContributions: () => ['plugins', 'contributions'] as const,
@@ -52,6 +53,8 @@ export const queryKeys = {
       everywhere: (sort: SessionSort) => ['session', 'sessions', 'everywhere', sort] as const,
       /** Every pinned session (one page). */
       pinned: () => ['session', 'sessions', 'pinned'] as const,
+      /** The agents one session started with `team`, oldest first (one page). */
+      agents: (leadId: string) => ['session', 'sessions', 'agents', leadId] as const,
       /** Whether any chat exists at all (one row): the new chat's starters. */
       /** One workspace's sessions for the palette's Switch Workspace/Session…, pinned included. */
       palette: (workspace: string) => ['session', 'sessions', 'palette', workspace] as const,
@@ -165,6 +168,7 @@ export const queryKeys = {
     questions: () => ['settings', 'questions'] as const,
     telemetry: () => ['settings', 'telemetry'] as const,
     usageCount: () => ['settings', 'usage-count'] as const,
+    lsp: () => ['settings', 'lsp'] as const,
     webSearch: () => ['settings', 'web-search'] as const,
     permissions: () => ['settings', 'permissions'] as const,
     providers: () => ['settings', 'providers'] as const,
@@ -183,5 +187,11 @@ export const queryKeys = {
     tree: () => ['memory', 'tree'] as const,
     file: (path: string) => ['memory', 'file', path] as const,
     lint: () => ['memory', 'lint'] as const,
+  },
+  agentProfiles: {
+    all: () => ['agent-profiles'] as const,
+    list: (workspace?: string | null) => ['agent-profiles', 'list', workspace ?? ''] as const,
+    file: (ref: { place: string; file: string; workspace?: string | null; plugin?: string | null } | null) =>
+      ['agent-profiles', 'file', ref?.place ?? '', ref?.workspace ?? '', ref?.plugin ?? '', ref?.file ?? ''] as const,
   },
 }

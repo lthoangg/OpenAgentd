@@ -230,14 +230,14 @@ describe('dock tab menu', () => {
     expect(isActive('Terminal 1')).toBe(true)
   })
 
-  it('Close All empties the strip and shows the launcher', async () => {
+  it('Close All empties the strip and says no tab is open', async () => {
     await renderDock({ exited: true })
     await pick('Terminal 3')
     fireEvent.contextMenu(tab('Terminal 3'))
     expect(screen.queryByRole('menuitem', { name: 'Close to the left' })).toBeNull()
     await act(async () => { screen.getByRole('menuitem', { name: 'Close all' }).click() })
     for (const name of ['Changes', 'Terminal 1', 'Terminal 2', 'Terminal 3']) expect(screen.queryByRole('button', { name })).toBeNull()
-    expect(screen.getByRole('button', { name: /^Changes \(/ })).toBeTruthy()
+    expect(screen.getByText('No tab open')).toBeTruthy()
   })
 
   it('Ctrl+Alt+arrows do nothing: there are no panes to send a tab to', async () => {
@@ -270,12 +270,12 @@ describe('closing tabs', () => {
     expect(isActive('Terminal 3')).toBe(true)
   })
 
-  it('shows the launcher once the last tab closes, and Ctrl+W there closes the dock', async () => {
+  it('says no tab is open once the last tab closes, and Ctrl+W there closes the dock', async () => {
     const onRequestClose = mock(() => {})
     await renderDock({ terminals: 0, onRequestClose })
     await press('w')
     expect(screen.queryByRole('button', { name: 'Changes' })).toBeNull()
-    expect(screen.getByRole('button', { name: /^Changes \(/ })).toBeTruthy()
+    expect(screen.getByText('No tab open')).toBeTruthy()
     expect(onRequestClose).not.toHaveBeenCalled()
 
     await press('w')

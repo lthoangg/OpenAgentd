@@ -50,11 +50,11 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   { section: 'local_servers', label: "Let your account's devices connect directly", keywords: ['direct', 'home network', 'account devices', 'relay'], anchor: 'Local network' },
   { section: 'account_devices', label: 'Sign in to Remote control', keywords: ['account', 'cloud', 'login', 'phone', 'remote', 'anywhere', 'optional', 'guest', 'connect your phone', 'pair', 'qr', 'scan', 'sign-in code'], anchor: 'Sign in' },
   { section: 'account_devices', label: 'Add a device', keywords: ['account', 'cloud', 'sign out', 'logout', 'remove this device', 'can add devices', 'devices', 'remote control'] },
-  // Default model, tools, skills, connectors, plugins, memory
-  { section: 'models', label: 'Default model', keywords: ['model', 'thinking', 'thinking level', 'reasoning', 'effort', 'default agent', 'main agent'], anchor: 'Default model' },
-  { section: 'models', label: 'Agents that edit and review', keywords: ['subagent', 'helper', 'agent model', 'mid model', 'editor', 'coder', 'review', 'reviewer'], anchor: 'Default model' },
-  { section: 'models', label: 'Agents that explore', keywords: ['read-only', 'read only', 'subagent', 'helper', 'cheap model', 'small model', 'fast model', 'explorer', 'search'], anchor: 'Default model' },
-  { section: 'tools', label: 'Built-in tools', keywords: ['tools', 'read', 'shell', 'patch', 'preview', 'browser', 'capabilities'], anchor: 'Files' },
+  // Tools, skills, connectors, plugins, memory
+  { section: 'agents', label: 'New agent', keywords: ['create', 'add', 'agent profile', 'subagent', 'helper', 'persona'] },
+  { section: 'agents', label: 'Default model', keywords: ['model', 'thinking', 'thinking level', 'reasoning', 'effort', 'default agent', 'main agent', 'openagentd.md'], anchor: 'Agents' },
+  { section: 'tools', label: 'Built-in tools', keywords: ['tools', 'read', 'shell', 'patch', 'web', 'web_search', 'web_fetch', 'preview', 'browser', 'capabilities'], anchor: 'Files' },
+  { section: 'tools', label: 'Check code after edits', keywords: ['language server', 'lsp', 'diagnostics', 'type errors', 'code checks', 'typescript', 'python', 'go', 'gopls', 'clangd', 'ruff'] },
   { section: 'skills', label: 'Skill instructions', keywords: ['skill.md', 'instruction pack', 'new skill', 'create skill'], anchor: 'Skills' },
   { section: 'connectors', label: 'Connector tools', keywords: ['mcp server', 'model context protocol', 'stdio', 'http', 'oauth', 'restart', 'new server', 'new connector', 'tool'], anchor: 'Connectors' },
   { section: 'plugins', label: 'Plugin folders', keywords: ['folder', 'bundle', 'skills', 'mcp servers', 'connectors', 'tools', 'permissions', 'enable', 'disable', 'reload', 'install', 'add plugin', 'agentd plugin add', 'commands', 'panels', 'plugin settings'] },
@@ -80,10 +80,10 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   { section: 'web_search', label: 'Search API keys', keywords: ['exa key', 'firecrawl key', 'api key', 'quota', 'rate limit'] },
   { section: 'web_search', label: 'Search with your models', keywords: ['built-in search', 'openai search', 'anthropic search', 'xai search', 'vertex search'] },
   // Models
-  { section: 'models', label: 'API keys', keywords: ['key', 'anthropic', 'openai', 'gemini', 'openrouter', 'save key', 'test key', 'credentials', 'provider'], anchor: 'Models & keys' },
-  { section: 'models', label: 'Accounts and fallback order', keywords: ['tried in this order', 'use first', 'move down', 'standby', 'rate limit', 'quota', 'pinned', 'sign in', 'account', 'rotate'], anchor: 'Models & keys' },
-  { section: 'models', label: 'Hide from pickers', keywords: ['hide a provider', 'hide', 'show', 'models list', 'visible models', 'picker'], anchor: 'Models & keys' },
-  { section: 'models', label: 'Sign out of a subscription', keywords: ['provider', 'oauth', 'chatgpt', 'copilot', 'codex', 'subscription', 'logout', 'reconnect'], anchor: 'Models & keys' },
+  { section: 'models', label: 'API keys', keywords: ['key', 'anthropic', 'openai', 'gemini', 'openrouter', 'save key', 'test key', 'credentials', 'provider'], anchor: 'Model providers' },
+  { section: 'models', label: 'Accounts and fallback order', keywords: ['tried in this order', 'use first', 'move down', 'standby', 'rate limit', 'quota', 'pinned', 'sign in', 'account', 'rotate'], anchor: 'Model providers' },
+  { section: 'models', label: 'Hide from pickers', keywords: ['hide a provider', 'hide', 'show', 'models list', 'visible models', 'picker'], anchor: 'Model providers' },
+  { section: 'models', label: 'Sign out of a subscription', keywords: ['provider', 'oauth', 'chatgpt', 'copilot', 'codex', 'subscription', 'logout', 'reconnect'], anchor: 'Model providers' },
   // About
   { section: 'about', label: 'Check for updates', keywords: ['version', 'update', 'download', 'restart', 'upgrade', 'release'], anchor: 'Version' },
   { section: 'about', label: 'Community and support', keywords: ['discord', 'facebook', 'website', 'help', 'feedback'] },

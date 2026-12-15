@@ -2,6 +2,7 @@
 //! managed TypeScript server.
 
 pub mod client;
+pub mod languages;
 pub mod managed;
 pub mod manager;
 
@@ -25,6 +26,28 @@ pub(crate) fn publish(event: &str, data: Value) {
     if let Some(p) = PUBLISHER.get() {
         p(event, data);
     }
+}
+
+/// Whether the user's setting allows language servers (`lsp_enabled: false`
+/// turns them off). Read on each use, so a change applies without a restart.
+pub fn enabled() -> bool {
+    appv3_core::runtime_settings::load_runtime_settings().map(|c| c.lsp_enabled != Some(false)).unwrap_or(true)
+}
+
+/// Saves the switch. Off stops the running servers; on starts nothing but
+/// the idle cleanup again, since servers start when an edit needs them.
+pub async fn set_enabled(on: bool) -> anyhow::Result<()> {
+    appv3_core::runtime_settings::update_runtime_settings(|cfg| {
+        cfg.lsp_enabled = if on { None } else { Some(false) };
+        Ok::<_, anyhow::Error>(())
+    })?;
+    tracing::info!("lsp_enabled_saved enabled={}", on);
+    if on {
+        lsp_manager().start();
+    } else {
+        lsp_manager().stop().await;
+    }
+    Ok(())
 }
 
 /// Python `str()` of a JSON-decoded value.

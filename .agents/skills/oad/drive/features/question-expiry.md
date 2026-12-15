@@ -35,3 +35,7 @@ recommendation** (it takes the recommended option and lists what it assumed).
   sets it first, so a run cut short does not leak into later journeys.
 - The window shown on the card is the real one (4 minutes) even when the
   backend runs with a shorter one.
+- `drive.sh up` cannot give every run the short window: the journeys share
+  one backend, and dashboard and next-needs-you keep a question open on
+  purpose. Run this journey on its own instance with the setting above; a
+  plain full run fails it at its first expiry.

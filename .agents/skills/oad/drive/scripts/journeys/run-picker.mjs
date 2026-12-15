@@ -1,71 +1,92 @@
-// The run picker in one pane: the models, then a footer with the checked
-// model's thinking levels. Keys on a desktop, taps on a phone.
+// The run menus: on a desktop the chip's parts each open their own menu
+// (model, thinking), stepped with the keys; on a phone one sheet holds them
+// as tabs at its foot, changed by a tap or a sideways swipe on the list.
 // Feature notes: ../../features/run-picker.md
 export default async function runPicker({ page, expect, step, phone, newSessionInDemo, send, run, modelRequests }) {
   const chip = page.getByRole("button", { name: /^Model .*Change/ })
-  const picker = page.getByRole("dialog", { name: /^Model(, thinking and mode| and thinking)$/ })
-  const models = picker.getByRole("listbox", { name: "Models" })
-  const search = picker.getByRole("searchbox", { name: "Search models" })
-  const levels = picker.getByRole("radiogroup", { name: "Thinking for anthropic:stub" })
+  const thinkingPart = page.getByRole("button", { name: /^Thinking .*Change/ })
+  // A phone's sheet holds every menu; a desktop's model and level menus are popovers of their own.
+  const sheet = page.getByRole("dialog", { name: "Model and thinking" })
+  const modelMenu = phone ? sheet : page.getByRole("dialog", { name: "Model" })
+  const thinkingMenu = phone ? sheet : page.getByRole("dialog", { name: "Thinking level" })
+  const models = modelMenu.getByRole("listbox", { name: "Models" })
+  const search = modelMenu.getByRole("searchbox", { name: "Search models" })
+  const levels = thinkingMenu.getByRole("radiogroup", { name: "Thinking for anthropic:stub" })
   const level = (name) => levels.getByRole("radio", { name: new RegExp(`^${name}`) })
+  const tab = (name) => sheet.getByRole("tab", { name: new RegExp(`^${name}`) })
   // Each provider's models are a group named after it: another journey's provider may list a "stub" too.
   const anthropicStub = models.getByRole("group", { name: "Anthropic Claude" }).getByRole("option", { name: "stub", exact: true })
 
-  await step("open the picker on the models, with no Reset or Make default", async () => {
+  await step("open the model menu, with no Reset or Make default and no Thinking", async () => {
     await newSessionInDemo()
     await chip.click()
     await expect(models).toBeVisible()
-    // Until the registry answers, the rows are a placeholder with no levels,
-    // and a pick closes the picker by design (RunPicker.test "keeps the level
-    // while the model list is still loading"). Fast keys beat a slow registry.
+    // Until the registry answers, the rows are a placeholder with no levels.
     await expect(models).not.toHaveAttribute("aria-busy", "true")
-    await expect(picker.getByRole("button", { name: /Reset to default|Make default/ })).toHaveCount(0)
-    // local:stub has no levels, so there is no Thinking row yet.
-    await expect(picker.getByRole("radiogroup", { name: /^Thinking for/ })).toHaveCount(0)
+    await expect(modelMenu.getByRole("button", { name: /Reset to default|Make default/ })).toHaveCount(0)
+    // local:stub has no levels: no Thinking part, and on a phone no tab bar.
+    await expect(thinkingPart).toHaveCount(0)
+    if (phone) await expect(sheet.getByRole("tablist")).toHaveCount(0)
   })
 
-  await step("pick the Anthropic stub: its levels show under the models, on the same pane", async () => {
+  await step("pick the Anthropic stub and set its level to High", async () => {
     if (phone) {
+      // A tap picks and closes; the chip opens again with a Thinking tab.
       await anthropicStub.click()
-      await expect(levels).toBeVisible()
-      await expect(level("Default")).toBeChecked()
+      await expect(sheet).toBeHidden()
+      await chip.click()
+      await expect(tab("Model")).toHaveAttribute("aria-selected", "true")
+      await tab("Thinking").click()
+      await expect(level("Auto")).toBeChecked()
       await level("High").click()
     } else {
-      // From the search: ⌥→ picks the highlighted model, then steps its level.
+      // Tab picks the highlighted model and moves on to its levels; a digit picks by position (Auto is 0).
       await search.fill("anthropic:stub")
-      for (let i = 0; i < 3; i++) await page.keyboard.press("Alt+ArrowRight")
-      await expect(search).toBeFocused()
-      await expect(picker.getByRole("status")).toHaveText("Thinking: High")
+      await page.keyboard.press("Tab")
+      await expect(levels.getByRole("radio")).toHaveText([/^Auto/, /^Low/, /^Medium/, /^High/])
+      // Auto is 0, so High is 3.
+      await page.keyboard.press("3")
     }
-    await expect(models).toBeVisible()
-    await expect(levels.getByRole("radio")).toHaveText(["Default", "Low", "Medium", "High"])
-    await expect(level("High")).toBeChecked()
-    await expect(chip).toHaveAccessibleName(/^Model anthropic:stub, thinking High\. /)
+    await expect(thinkingMenu).toBeHidden()
+    await expect(chip).toHaveAccessibleName(/^Model anthropic:stub/)
+    await expect(phone ? chip : thinkingPart).toHaveAccessibleName(/(thinking|Thinking) High/)
   })
 
-  await step("close it: the chip names the level", async () => {
-    await page.keyboard.press(phone ? "Escape" : "Enter")
-    await expect(picker).toBeHidden()
-    await expect(chip).toHaveAccessibleName(/^Model anthropic:stub, thinking High\. /)
-  })
+  if (phone) {
+    await step("swipe the model list left: the Thinking tab and its list come in", async () => {
+      await chip.click()
+      await expect(tab("Model")).toHaveAttribute("aria-selected", "true")
+      const box = await sheet.locator("[data-run-pane=model]").boundingBox()
+      const y = box.y + box.height * 0.7
+      await page.mouse.move(box.x + box.width * 0.8, y)
+      await page.mouse.down()
+      await page.mouse.move(box.x + box.width * 0.2, y + 4, { steps: 8 })
+      await page.mouse.up()
+      await expect(tab("Thinking")).toHaveAttribute("aria-selected", "true")
+      await expect(level("High")).toBeChecked()
+      await page.keyboard.press("Escape")
+      await expect(sheet).toBeHidden()
+    })
+  }
 
-  await step("/think opens with the running model's level in view", async () => {
+  await step("/think opens on the running model's levels", async () => {
     await send("/think")
     await expect(levels).toBeVisible()
     await expect(level("High")).toBeChecked()
-    if (!phone) {
-      // The keys are on Thinking: ← and → move the level, Enter closes.
-      await expect(level("High")).toBeFocused()
-      await page.keyboard.press("ArrowLeft")
-      await expect(level("Medium")).toBeChecked()
-      await page.keyboard.press("ArrowRight")
-      await expect(level("High")).toBeChecked()
-      await page.keyboard.press("Enter")
-    } else {
+    if (phone) {
+      await expect(tab("Thinking")).toHaveAttribute("aria-selected", "true")
       await page.keyboard.press("Escape")
+    } else {
+      // The keys are on the checked level: ↑ and Enter pick Medium and close.
+      await expect(level("High")).toBeFocused()
+      await page.keyboard.press("ArrowUp")
+      await page.keyboard.press("Enter")
+      await expect(thinkingPart).toHaveAccessibleName(/^Thinking Medium/)
+      await thinkingPart.click()
+      await level("High").click()
     }
-    await expect(picker).toBeHidden()
-    await expect(chip).toHaveAccessibleName(/^Model anthropic:stub, thinking High\. /)
+    await expect(thinkingMenu).toBeHidden()
+    await expect(phone ? chip : thinkingPart).toHaveAccessibleName(/(thinking|Thinking) High/)
   })
 
   await step("the turn runs with the level picked", async () => {

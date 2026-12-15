@@ -13,7 +13,6 @@ import { createDefaultAgentStream } from './defaults'
 import { clearReconnectTimer } from './stream-slice'
 import type { PendingMessage, AgentStore, SendMessageOptions } from './types'
 import type { MessageAttachment } from '@/api/types'
-import { isUnconfiguredModel } from '@/lib/model-readiness'
 
 /** The account a new-session draft was pinned to; an existing session has it saved. */
 function draftCredentialId(state: AgentStore): string | null {
@@ -24,8 +23,8 @@ type SendOptions = SendMessageOptions
 
 function effectiveLeadModel(state: AgentStore, leadName: string | null, requestedModel?: string | null): string | null {
   const model = requestedModel ?? state.sessionModel ?? (leadName ? state.agentStreams[leadName]?.model : null) ?? null
-  // The placeholder a new install starts with is not a model to show: the answer names the real one.
-  return isUnconfiguredModel(model) ? null : model
+  // An unset model is not one to show: the answer names the real one.
+  return model?.trim() ? model : null
 }
 
 /** Display metadata for an immediate send — images carry a blob URL so the
@@ -70,7 +69,6 @@ function appendOptimisticUserBlock(
     extra: {
       ...(effectiveModel ? { model: effectiveModel } : {}),
       ...(effectiveThinkingLevel ? { thinking_level: effectiveThinkingLevel } : {}),
-      ...((args.options?.fastMode ?? draft.sessionFastMode) ? { service_tier: 'fast' } : {}),
       ...(args.options?.mentions && args.options.mentions.length > 0
         ? { mentions: args.options.mentions }
         : {}),
@@ -230,7 +228,6 @@ export const createPendingSlice: StateCreator<
           files,
           options?.model ?? get().sessionModel,
           options?.thinkingLevel ?? get().sessionThinkingLevel,
-          options?.fastMode ?? get().sessionFastMode,
           options?.mentions,
           false,
           draftCredentialId(get()),
@@ -331,7 +328,6 @@ export const createPendingSlice: StateCreator<
         files,
         options?.model ?? get().sessionModel,
         options?.thinkingLevel ?? get().sessionThinkingLevel,
-        options?.fastMode ?? get().sessionFastMode,
         options?.mentions,
         false,
         draftCredentialId(get()),

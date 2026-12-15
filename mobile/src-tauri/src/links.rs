@@ -4,8 +4,8 @@
 //! page that reloads reads it again, and the web UI skips a link it already
 //! handled (`web/src/hooks/useDeepLinkRouter.ts`). The link alone cannot
 //! tell a handled one from the same one opened again while no page was
-//! listening: a home-screen widget's row or its New session button has one
-//! fixed link, and iOS ends the page of an app in the background. The count
+//! listening: the same link opened twice from a note or a Shortcut is the
+//! same text, and iOS ends the page of an app in the background. The count
 //! tells them apart: it moves with every link that arrives.
 
 use std::sync::atomic::{AtomicU64, Ordering};

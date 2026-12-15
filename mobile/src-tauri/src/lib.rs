@@ -32,7 +32,6 @@ mod push_android;
 mod taps;
 mod theme;
 mod updater;
-mod widgets;
 
 /// Total budget for one workspace download. Mobile talks to a remote
 /// server over whatever network the phone has, so keep this shorter than
@@ -286,17 +285,6 @@ fn save_last_account_device(app: &AppHandle, device_id: Option<&str>) {
         Some(id) => std::fs::write(path, id),
         None => std::fs::remove_file(path),
     };
-}
-
-/// Save what the home-screen widgets show (see `widgets.rs`).
-#[tauri::command]
-async fn widget_update_snapshot(
-    app: AppHandle,
-    snapshot: widgets::WidgetSnapshot,
-) -> Result<(), String> {
-    tauri::async_runtime::spawn_blocking(move || widgets::publish(&app, snapshot))
-        .await
-        .map_err(|e| format!("Widget update failed: {e}"))?
 }
 
 /// Android Back on the app's first screen: background the app like a root
@@ -807,7 +795,6 @@ pub fn run() {
             save_workspace_file,
             preview_relay_open,
             preview_relay_close,
-            widget_update_snapshot,
             app_move_to_background,
             theme::set_app_theme,
             cloud::cloud_status,

@@ -174,10 +174,13 @@ pub async fn saved_credential(provider: String) -> Result<Value, String> {
         use crate::codex::{oauth_slot, CodexAuth};
         let path = oauth_slot();
         let Some(mut auth) = CodexAuth::load(&path) else {
-            return Err("ChatGPT (Codex) is not signed in. The user signs in under Settings → Models, or with `agentd auth codex` in a terminal.".into());
+            return Err("ChatGPT (Codex) is not signed in. The user signs in under Settings → Model providers, or with `agentd auth codex` in a terminal.".into());
         };
         if auth.is_expired() {
-            auth = auth.refresh(&path).await.map_err(|e| format!("the ChatGPT (Codex) sign-in could not be renewed: {e}. The user signs in again under Settings → Models."))?;
+            auth = auth
+                .refresh(&path)
+                .await
+                .map_err(|e| format!("the ChatGPT (Codex) sign-in could not be renewed: {e}. The user signs in again under Settings → Model providers."))?;
         }
         return Ok(json!({"accessToken": auth.access_token, "accountId": auth.account_id}));
     }
@@ -187,7 +190,7 @@ pub async fn saved_credential(provider: String) -> Result<Value, String> {
     };
     let key = appv3_core::credentials::lookup(Some(&provider), &key_name);
     if key.is_empty() {
-        return Err(format!("no API key is saved for {provider}. The user adds one under Settings → Models, or exports {key_name}."));
+        return Err(format!("no API key is saved for {provider}. The user adds one under Settings → Model providers, or exports {key_name}."));
     }
     Ok(json!({"apiKey": key}))
 }
@@ -228,7 +231,6 @@ fn info_from_json(p: &Value) -> PluginInfo {
             .unwrap_or_default(),
         docs_url: str_field(p, "docsUrl"),
         oauth_command: str_field(p, "oauthCommand"),
-        supports_fast_mode: bool_field(p, "supportsFastMode", false),
         supports_prompt_cache_key: bool_field(p, "supportsPromptCacheKey", false),
         supports_multiple_credentials: bool_field(p, "supportsMultipleCredentials", false),
     }

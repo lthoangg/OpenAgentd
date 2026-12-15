@@ -124,8 +124,18 @@ describe('controls that measured under the size rule', () => {
   })
 
   it('sizes default segments and the row chip from the phone step on a phone', () => {
-    expect(segmentedItemClass({ active: false })).toContain('phone:min-h-(--phone-control)')
+    // The track takes the phone step; a segment is that less the thumb's 3px padding above and below.
+    expect(segmentedTrackClass()).toContain('phone:min-h-(--phone-control)')
+    expect(segmentedItemClass({ active: false })).toContain('phone:min-h-[calc(var(--phone-control)-6px)]')
     expect(rowChipClass()).toMatch(/phone:h-\(--phone-control\) phone:min-w-\(--phone-control\)/)
+  })
+
+  it('sizes the sidebar\'s Show more, workspace rows and the missing-folders row at the list row step on touch', () => {
+    // The session rows' step: 36px on a tablet, the phone step on a phone.
+    expect(readSrc('components/Sidebar/SessionRow.tsx')).toMatch(/className="flex h-6 [^"]*pointer-coarse:h-\(--spacing-list-row\)"/)
+    const tree = readSrc('components/Sidebar/WorkspaceTree.tsx')
+    expect(tree).toContain("'group mx-1.5 flex h-(--spacing-list-row) items-center rounded-control'")
+    expect(tree).toContain("'flex h-(--spacing-list-row) w-full items-center gap-1.5 rounded-control")
   })
 
   it('gives the row chip a 24px target with a mouse without changing the 20px pill', () => {
@@ -200,5 +210,35 @@ describe('controls that measured under the size rule', () => {
       })
     }
     expect(unpositioned).toEqual([])
+  })
+
+  it("sizes Usage's Show all from the phone step, with a 44px touch area", () => {
+    const breakdowns = src('Telemetry/Breakdowns.tsx')
+    expect(breakdowns).toMatch(/relative touch-hit [^"]*pointer-coarse:min-h-9 phone:min-h-\(--phone-control\)"\s*>\s*\{expanded \? 'Show fewer'/)
+  })
+
+  it('keeps the run chip compact on a phone (the run deck rule) with a 44px touch area', () => {
+    // index.css → the run deck stays 36px on a phone and grows its touch area, not its box.
+    const chip = src('composer/RunChip.tsx')
+    expect(chip).toMatch(/'relative touch-hit flex h-8 [^']*'[\s\S]{0,400}'pointer-coarse:h-9'/)
+    expect(css).toMatch(/\.touch-hit::before\s*\{\s*inset:\s*min\(0px, calc\(\(100% - 44px\) \/ 2\)\);/)
+  })
+})
+
+/**
+ * Nothing on a phone depends on hover (design/phone.md → One thumb). Tailwind's
+ * ``hover:`` already sits in ``@media (hover: hover)``; a raw ``:hover`` inside
+ * an arbitrary variant does not, and sticks after a tap.
+ */
+describe('hover that a tap would leave behind', () => {
+  it('gates every raw :hover selector in a class on the hover media', () => {
+    const root = fileURLToPath(new URL('../../components', import.meta.url))
+    const offenders: string[] = []
+    for (const file of readdirSync(root, { recursive: true, encoding: 'utf8' }).filter((f) => /\.tsx?$/.test(f))) {
+      for (const match of readFileSync(`${root}/${file}`, 'utf8').matchAll(/\S*:hover\]\S*/g)) {
+        if (!match[0].includes('[@media(hover:hover)]:')) offenders.push(`${file}: ${match[0]}`)
+      }
+    }
+    expect(offenders).toEqual([])
   })
 })

@@ -48,8 +48,6 @@ export const TERMINAL_FONT_FAMILY = [...GUESS_STACK, BUNDLED_ICONS_FAMILY].map((
 /** Terminal px per Text size: the desktop UI's own sizes, Default at 13. */
 const TERMINAL_FONT_SIZES: Record<TextSize, number> = { compact: 12, default: 13, large: 14 }
 
-export const TERMINAL_FONT_SIZE = TERMINAL_FONT_SIZES.default
-
 export function terminalFontSize(size: TextSize): number {
   return TERMINAL_FONT_SIZES[size]
 }

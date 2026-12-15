@@ -11,7 +11,7 @@ first group that has it. With nothing running on the address, the tab shows
 
 ## How to get to it (user POV)
 
-- Open the canvas, choose **Preview** in the launcher, and click the address
+- Open the canvas, choose **Preview** from its "+" menu, and click the address
   field. Type to filter; Enter or a click opens the row.
 
 ## Driving it with Playwright

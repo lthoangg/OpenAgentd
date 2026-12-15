@@ -207,6 +207,10 @@ fn is_own_target(target: &str) -> bool {
     target.starts_with("appv3") || target.starts_with("openagentd")
 }
 
+/// `log.target=` markers of document parsers whose recovered-input reports
+/// are dropped at every level.
+const PARSER_TARGETS: [&str; 2] = ["log.target=lopdf::", "log.target=html5ever::"];
+
 impl LoguruLayer {
     fn min_level(&self) -> u32 {
         self.files.iter().map(|f| f.min_level).chain([self.stderr_level]).min().unwrap_or(20)
@@ -233,6 +237,14 @@ impl<S: Subscriber> Layer<S> for LoguruLayer {
         // notify (bridged from `log`) warns `WatchNotFound` each time a
         // watched directory is deleted; routine, so keep only its errors.
         if meta.level() > &Level::ERROR && v.extra.contains("log.target=notify::") {
+            return;
+        }
+        // lopdf and html5ever log what they recover from in malformed input
+        // (a bad font encoding, an unreadable object, "foster parenting not
+        // implemented") at warning and error level, hundreds per PDF. The
+        // tools still return the text or fall back to the raw file, so the
+        // log lines carry nothing to act on.
+        if PARSER_TARGETS.iter().any(|t| v.extra.contains(t)) {
             return;
         }
         let message = format!("{}{}", v.message, v.extra);
@@ -372,6 +384,27 @@ mod tests {
         let text = std::fs::read_to_string(&path).unwrap();
         assert!(!text.contains("WatchNotFound"), "{text}");
         assert!(text.contains("kept_warning"), "{text}");
+    }
+
+    /// lopdf and html5ever report recovered malformed input, at error level
+    /// too (`Object load error`); none of it is kept.
+    #[test]
+    fn parser_recovery_reports_are_dropped_at_every_level() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("app.log");
+        let layer = LoguruLayer { stderr_level: 100, files: vec![FileSink::new(path.clone(), 10, 7)], start: Instant::now(), env_filter: false };
+        let sub = tracing_subscriber::registry().with(layer);
+        tracing::subscriber::with_default(sub, || {
+            tracing::warn!(target: "log", { log.target = "lopdf::object" }, "Could not parse the encoding");
+            tracing::error!(target: "log", { log.target = "lopdf::reader" }, "Object load error at offset 1");
+            tracing::warn!(target: "log", { log.target = "html5ever::tree_builder" }, "foster parenting not implemented");
+            tracing::error!(target: "log", { log.target = "other::crate" }, "kept_error");
+        });
+        let text = std::fs::read_to_string(&path).unwrap();
+        for dropped in ["Could not parse", "Object load error", "foster parenting"] {
+            assert!(!text.contains(dropped), "{dropped}: {text}");
+        }
+        assert!(text.contains("kept_error"), "{text}");
     }
 
     #[test]

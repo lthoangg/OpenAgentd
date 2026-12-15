@@ -1,6 +1,6 @@
 use super::super::tests::{fixture, span, turn, DAY_NS};
 use super::super::traces::{list_traces, trace_detail, trace_json};
-use super::super::{apply_filters, attrs_of, facets, run_queries, Filters, KnownWorkspaces, Resolver};
+use super::super::{apply_filters, attrs_of, facets, run_queries, Filters, KnownWorkspaces, Resolver, SessionLeads};
 use super::*;
 use chrono::TimeZone;
 
@@ -175,13 +175,13 @@ fn slim_parse_answers_exactly_like_a_whole_parse() {
     assert!(w.spans.iter().all(|s| !s.contains_key("events") && !s.contains_key("resource")));
     assert!(w.spans.iter().all(|s| !attrs_of(s).contains_key("gen_ai.tool.call.id")));
     let r = Resolver { index: &w.index, known: &KnownWorkspaces::new() };
-    let mut slim = run_queries(&apply_filters(&w.spans, &r, &Filters::default()), &r, start, end);
+    let mut slim = run_queries(&apply_filters(&w.spans, &r, &Filters::default()), &r, &SessionLeads::new(), start, end);
     slim["facets"] = facets(&w.spans, &r);
     let slim_traces = list_traces(&apply_filters(&w.spans, &r, &Filters::default()), &r, 200, 0, false);
 
     let index = TurnIndex::build(&all);
     let r = Resolver { index: &index, known: &KnownWorkspaces::new() };
-    let mut whole = run_queries(&apply_filters(&all, &r, &Filters::default()), &r, start, end);
+    let mut whole = run_queries(&apply_filters(&all, &r, &Filters::default()), &r, &SessionLeads::new(), start, end);
     whole["facets"] = facets(&all, &r);
     assert_eq!(slim, whole);
     assert_eq!(slim_traces, list_traces(&apply_filters(&all, &r, &Filters::default()), &r, 200, 0, false));

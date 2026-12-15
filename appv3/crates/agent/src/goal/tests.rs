@@ -135,7 +135,7 @@ fn the_check_knows_the_update_goal_call_is_the_claim() {
 #[test]
 fn the_check_knows_runtime_notes_are_neither_the_users_words_nor_evidence() {
     let text = check_text("tests pass", "bun test: 0 failures", "Nothing ran.");
-    assert!(text.contains("`<goal_reminder>`") && text.contains("`<session_goal>`"), "{text}");
+    assert!(text.contains("Tagged messages (`<workspace>`, `<session_goal>`") && text.contains("not the user"), "{text}");
     assert!(text.contains("neither the user's words nor evidence"), "{text}");
     assert!(!text.contains("{runtime_notes}"), "{text}");
 }

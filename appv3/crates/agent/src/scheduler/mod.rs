@@ -451,8 +451,10 @@ impl TaskScheduler {
         tracing::info!("scheduler_stopped");
     }
 
-    async fn persist(&self, t: &ScheduledTask) -> anyhow::Result<ScheduledTask> {
-        db::save_task(&self.pool, t).await
+    /// Save `t`, whose status the machine moved from `from` (the status it
+    /// was read in). Refused when the stored status moved meanwhile.
+    async fn persist(&self, t: &ScheduledTask, from: &str) -> anyhow::Result<ScheduledTask> {
+        db::save_task(&self.pool, t, from).await?.ok_or_else(|| anyhow::anyhow!("The task changed while it was being saved; read it again."))
     }
 
     /// `add`.
@@ -558,10 +560,11 @@ impl TaskScheduler {
         self.invalidate_fire(&task.id);
         self.cancel_timer(&task.slug);
         // The runs are used up by count only: a stored "completed" stays completed.
+        let from = task.status.clone();
         let edit = TaskEvent::Edit { enabled, used_up: used_up(&task) };
         let state = transition(&mut task, edit)?;
         task.next_fire_at = if state == TaskState::Completed { None } else { nf(&task, None) };
-        let t = self.persist(&task).await?;
+        let t = self.persist(&task, &from).await?;
         if t.enabled {
             self.start_timer(t.clone());
         }
@@ -586,18 +589,20 @@ impl TaskScheduler {
         let mut t = self.get_task(slug).await?.ok_or_else(|| anyhow::anyhow!("No row was found when one was required"))?;
         self.invalidate_fire(&t.id);
         self.cancel_timer(slug);
+        let from = t.status.clone();
         transition(&mut t, TaskEvent::Pause)?;
-        self.persist(&t).await
+        self.persist(&t, &from).await
     }
 
     pub async fn resume(self: &Arc<Self>, slug: &str) -> anyhow::Result<ScheduledTask> {
         let _g = self.state_lock.lock().await;
         let mut t = self.get_task(slug).await?.ok_or_else(|| anyhow::anyhow!("No row was found when one was required"))?;
         self.invalidate_fire(&t.id);
+        let from = t.status.clone();
         let resume = TaskEvent::Resume { used_up: used_up(&t) };
         let state = transition(&mut t, resume)?;
         t.next_fire_at = if state == TaskState::Completed { None } else { nf(&t, None) };
-        let t = self.persist(&t).await?;
+        let t = self.persist(&t, &from).await?;
         if t.enabled {
             self.start_timer(t.clone());
         }
@@ -607,16 +612,17 @@ impl TaskScheduler {
     pub async fn trigger(self: &Arc<Self>, slug: &str) -> anyhow::Result<()> {
         let _g = self.state_lock.lock().await;
         let mut t = self.get_task(slug).await?.ok_or_else(|| anyhow::anyhow!("No row was found when one was required"))?;
+        let from = t.status.clone();
         if exhausted(&t) {
             transition(&mut t, TaskEvent::Resume { used_up: true })?;
             t.next_fire_at = None;
-            self.persist(&t).await?;
+            self.persist(&t, &from).await?;
             return Ok(());
         }
         if !TaskState::of(&t).enabled() {
             transition(&mut t, TaskEvent::RunNow)?;
             t.next_fire_at = nf(&t, None);
-            t = self.persist(&t).await?;
+            t = self.persist(&t, &from).await?;
             self.start_timer(t.clone());
         }
         let v = self.version(&t.id);
@@ -727,9 +733,10 @@ impl TaskScheduler {
         let _g = self.state_lock.lock().await;
         if let Ok(Some(mut t)) = db::get_task(&self.pool, &task.id).await {
             if TaskState::of(&t).enabled() && self.version(&task.id) == v {
+                let from = t.status.clone();
                 let _ = transition(&mut t, TaskEvent::Skip);
                 t.next_fire_at = nf(&t, Some(Utc::now()));
-                let _ = self.persist(&t).await;
+                let _ = self.persist(&t, &from).await;
             }
         }
     }
@@ -750,7 +757,7 @@ impl TaskScheduler {
                     let before = t.clone();
                     let _ = transition(&mut t, TaskEvent::Fire);
                     t.last_run_at = Some(codec::dt_db(&now));
-                    let _ = self.persist(&t).await;
+                    let _ = self.persist(&t, &before.status).await;
                     before
                 }
                 _ => return,
@@ -782,7 +789,7 @@ impl TaskScheduler {
             // first (and this run skips), and one sent after waits and
             // queues behind this run, so the session never runs two turns.
             let _sending = agent.user_message_lock.lock().await;
-            if !fresh && agent.has_active_user_turn() {
+            if !fresh && agent.is_busy() {
                 self.reschedule_without_firing(task, v).await;
                 tracing::info!("scheduler_skip_active_session task_slug={} name={} session_id={:?}", task.slug, task.name, resolved_sid);
                 return Ok(FireOutcome::Skipped(SkipReason::ActiveTurn));
@@ -836,8 +843,9 @@ impl TaskScheduler {
         let Ok(Some(mut t)) = db::get_task(&self.pool, &task.id).await else {
             return;
         };
+        let from = t.status.clone();
         record_run(&mut t, error.clone(), Utc::now());
-        let _ = self.persist(&t).await;
+        let _ = self.persist(&t, &from).await;
         tracing::info!("scheduler_fired task_slug={} name={} run_count={} error={:?}", task.slug, task.name, task.run_count + 1, error);
     }
 }

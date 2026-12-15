@@ -72,8 +72,8 @@ Known rules:
 - `UISupportedInterfaceOrientations~ipad` must list all four orientations while
   the iPad app supports multitasking (error 90474).
 - Every bundle that calls a required-reason API needs its own privacy manifest
-  (ITMS-91053, reported by email after upload). The widget extension today only
-  reads a file from the App Group and needs none.
+  (ITMS-91053, reported by email after upload). The Notification Service
+  Extension today only reads a file from the App Group and needs none.
 - App Store review refuses a build with `BUILD_INDICATES_GAME_CENTER_ENABLED`
   when the embedded profile grants Game Center; TestFlight accepts it. Apple
   turns Game Center on for new App IDs, and the API cannot turn it off
@@ -81,7 +81,7 @@ Known rules:
   Untick it on developer.apple.com (Identifiers → the App ID → Capabilities),
   then make new App Store profiles and replace the `IOS_PROFILE_*` secrets in
   both environments. Do not enable Game Center for the version instead. It was
-  turned off for `com.openagentd.mobile` and `.widgets` in November 2026;
+  turned off for `com.openagentd.mobile` in November 2026;
   check any new App ID. `sign-ipa-appstore.sh` also strips it from the
   signature, but the embedded profile is what Apple reads.
 
@@ -117,9 +117,9 @@ build in.
 
 ## 4. Setup and secrets
 
-Apple: App IDs `com.openagentd.mobile`, `com.openagentd.mobile.widgets` and
+Apple: App IDs `com.openagentd.mobile` and
 `com.openagentd.mobile.notifications` (the Notification Service Extension that
-opens OpenAgentd Cloud notifications), all with the App Group
+opens OpenAgentd Cloud notifications), both with the App Group
 `group.com.openagentd.mobile`, and Push Notifications on the app; one *App
 Store* profile for each; an App Store Connect record with an Internal group (automatic
 distribution on) and an external group `Public Beta` with a public link
@@ -130,7 +130,7 @@ Secrets in the `release-ios` environment (`gh secret set <NAME> --env release-io
 | Secret | Value |
 |---|---|
 | `IOS_DIST_CERTIFICATE` / `_PASSWORD` | base64 of the Apple Distribution `.p12` / its password |
-| `IOS_PROFILE_APP` / `IOS_PROFILE_WIDGET` / `IOS_PROFILE_NOTIFICATIONS` | base64 of the three App Store `.mobileprovision` files |
+| `IOS_PROFILE_APP` / `IOS_PROFILE_NOTIFICATIONS` | base64 of the two App Store `.mobileprovision` files |
 | `ASC_API_KEY` / `ASC_API_ISSUER` | App Store Connect API key ID / issuer ID (role *App Manager*) |
 | `ASC_API_KEY_P8` | contents of `AuthKey_<id>.p8` |
 | `KEYCHAIN_PASSWORD` | any random string |
@@ -156,8 +156,8 @@ Review Notes (App Store) and Test Information (Beta App Review) cover:
 - 3–5 numbered steps to try it: install the server, Settings → Local servers →
   Connect a device → Show QR, then Scan QR code in the app, accept the AI-data
   consent, send a message;
-- the native parts (QR pairing, widgets, share sheet, photo and
-  file pickers), since a thin web wrapper is rejected under 4.2/4.3;
+- the native parts (QR pairing, notifications you can answer from, share
+  sheet, photo and file pickers), since a thin web wrapper is rejected under 4.2/4.3;
 - plugins and MCP servers run on the server; the app runs no downloaded code
   outside WebKit;
 - the demo video link.

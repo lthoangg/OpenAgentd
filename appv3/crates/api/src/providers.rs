@@ -170,8 +170,10 @@ pub fn saved_display_credentials(entry: &Value) -> serde_json::Map<String, Value
     keys.into_iter().map(|k| (k.clone(), Value::String(saved[k].clone()))).collect()
 }
 
-const NON_AGENT_MARKERS: [&str; 16] =
-    ["embedding", "embed", "rerank", "moderation", "whisper", "tts", "dall-e", "davinci", "gpt-audio", "gpt-image", "imagen", "image", "lyria", "nano-banana", "sora", "veo"];
+/// Model ids that are not chat models. Audio-input chat models (`gpt-audio`)
+/// are chat models: `read` gives them audio where an encoder can send it.
+const NON_AGENT_MARKERS: [&str; 15] =
+    ["embedding", "embed", "rerank", "moderation", "whisper", "tts", "dall-e", "davinci", "gpt-image", "imagen", "image", "lyria", "nano-banana", "sora", "veo"];
 
 pub fn is_agent_model_id(id: &str) -> bool {
     let l = id.to_lowercase();

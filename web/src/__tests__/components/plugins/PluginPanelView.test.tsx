@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, mock } from 'bun:test'
 import '@testing-library/jest-dom'
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
-import { COMPOSER_INSERT_EVENT } from '@/lib/composer-insert'
+import { COMPOSER_INSERT_EVENT } from '@/lib/composer/composer-insert'
 
 const issuePluginPanelFrameUrl = mock(async (..._args: unknown[]) => 'about:blank?frame=ticket-9')
 const issuePluginSettingsFrameUrl = mock(async (..._args: unknown[]) => 'about:blank?frame=settings-1')

@@ -54,7 +54,7 @@ describe('SettingsMobileIndex', () => {
     renderIndex(['api.plugins', 'api.cloud'])
     const nav = screen.getByRole('navigation', { name: 'Settings sections' })
     const rows = within(nav).getAllByRole('button').map((b) => b.querySelector('span span')?.textContent)
-    expect(rows).toEqual(['Appearance', 'Session view', 'Models & keys', 'Tools', 'Permissions', 'Web search', 'Memory', 'Sessions', 'Workspaces', 'Local servers', 'Account devices', 'Skills', 'Connectors', 'Plugins', 'About'])
+    expect(rows).toEqual(['Appearance', 'Session view', 'Model providers', 'Agents', 'Tools', 'Permissions', 'Web search', 'Memory', 'Sessions', 'Workspaces', 'Local servers', 'Account devices', 'Skills', 'Connectors', 'Plugins', 'About'])
     for (const heading of ['General', 'Agent', 'Remote control', 'Extensions']) {
       expect(screen.getByRole('heading', { name: heading })).toBeInTheDocument()
     }
@@ -79,7 +79,7 @@ describe('SettingsMobileIndex', () => {
   it('opens the section that was tapped', async () => {
     const selected: SettingsSection[] = []
     renderIndex([], (section) => { selected.push(section) })
-    await userEvent.click(screen.getByRole('button', { name: /^Models/ }))
+    await userEvent.click(screen.getByRole('button', { name: /^Model providers/ }))
     expect(selected).toEqual(['models'])
   })
 
@@ -102,7 +102,7 @@ describe('SettingsMobileIndex', () => {
       const hits: SettingsHit[] = []
       renderIndex([], () => {}, (hit) => { hits.push(hit) })
       await userEvent.type(screen.getByRole('searchbox', { name: 'Search settings' }), 'fallback')
-      await userEvent.click(screen.getByRole('button', { name: 'Accounts and fallback order, in Models & keys' }))
+      await userEvent.click(screen.getByRole('button', { name: 'Accounts and fallback order, in Model providers' }))
       expect(hits).toHaveLength(1)
       expect(hits[0]).toMatchObject({ kind: 'setting', section: 'models', label: 'Accounts and fallback order' })
     })
@@ -111,7 +111,7 @@ describe('SettingsMobileIndex', () => {
       const selected: SettingsSection[] = []
       renderIndex([], (section) => { selected.push(section) })
       await userEvent.type(screen.getByRole('searchbox', { name: 'Search settings' }), 'fallback')
-      await userEvent.click(screen.getByRole('button', { name: 'Accounts and fallback order, in Models & keys' }))
+      await userEvent.click(screen.getByRole('button', { name: 'Accounts and fallback order, in Model providers' }))
       expect(selected).toEqual(['models'])
     })
 

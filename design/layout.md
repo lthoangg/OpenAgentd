@@ -141,7 +141,7 @@ dock. Phones keep their navigation stack ([`phone.md`](phone.md)).
   (`onPanelSlideBeside`), so the panel re-measures and slides to its new
   width alongside, on the same curve, and the chat between them grows or
   shrinks in one motion instead of overshooting and snapping back.
-- **Folds fold.** Workspace session lists, a session's subagents, the reader
+- **Folds fold.** Workspace session lists, the reader
   fold and the turn's file list open and close through `ui/collapsible`
   (height and opacity, `base`); rows leaving stay on screen until the fold
   has closed over them. A segmented control's fill slides to the new choice

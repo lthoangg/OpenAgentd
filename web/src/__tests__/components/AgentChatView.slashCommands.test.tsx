@@ -4,6 +4,10 @@ import type { AgentCommandResponse, CommandSummary } from '@/api/types'
 import { BASE_SLASH_COMMANDS, btwSubmit, filterBaseSlashCommands, parseBtwCommand, parseBuiltInSlashCommand } from '@/components/AgentChatView/helpers'
 import { useSlashCommands } from '@/components/AgentChatView/useSlashCommands'
 import { useBtwStore } from '@/stores/useBtwStore'
+import { useOnboardStore } from '@/stores/useOnboardStore'
+import { useSkillFormStore } from '@/stores/useSkillFormStore'
+import { useUIStore } from '@/stores/useUIStore'
+import { runPickerFocusOf } from '@/stores/overlay-state'
 import type { PendingMessage } from '@/stores/useAgentStore'
 
 const redo = mock(async (): Promise<AgentCommandResponse | undefined> => undefined)
@@ -25,6 +29,11 @@ mock.module('lucide-react', () => new Proxy({}, { get: () => () => null }))
 let listedCommands: CommandSummary[] = []
 mock.module('@/queries/useCommandsQuery', () => ({
   useCommandsQuery: () => ({ data: { commands: listedCommands } }),
+}))
+let capabilities: string[] = ['chat.command_files']
+mock.module('@/queries/useHealthQuery', () => ({
+  CAPABILITY: { commandFiles: 'chat.command_files' },
+  useServerCapability: (name: string) => capabilities.includes(name),
 }))
 mock.module('@/queries/useSnippetsQuery', () => ({
   useSnippetsQuery: () => ({ data: { snippets: [] } }),
@@ -67,6 +76,20 @@ describe('BASE_SLASH_COMMANDS', () => {
   })
 })
 
+describe('/onboard', () => {
+  it('is listed in Chat and before a session exists', () => {
+    expect(filterBaseSlashCommands({ isChat: true }).map((c) => c.id)).toContain('onboard')
+    expect(filterBaseSlashCommands({ hasWorkspace: false }).map((c) => c.id)).toContain('onboard')
+  })
+
+  it('opens the form when typed alone, and is sent as typed with the form\'s answers', () => {
+    expect(parseBuiltInSlashCommand('/onboard')).toBe('onboard')
+    expect(parseBuiltInSlashCommand('  /Onboard ')).toBe('onboard')
+    expect(parseBuiltInSlashCommand('/onboard\n- Call me: Alex')).toBeNull()
+    expect(parseBuiltInSlashCommand('/onboard Alex')).toBeNull()
+  })
+})
+
 describe('filterBaseSlashCommands', () => {
   it('shows only /new on an empty idle session', () => {
     const commands = filterBaseSlashCommands({
@@ -75,7 +98,7 @@ describe('filterBaseSlashCommands', () => {
       hasVisibleMessages: false,
       hasWorkspace: false,
     })
-    expect(commands.map((c) => c.id)).toEqual(['new'])
+    expect(commands.map((c) => c.id)).toEqual(['new', 'onboard'])
   })
 
   it('shows /btw, /summarize, /undo, /new on a session with messages', () => {
@@ -85,7 +108,7 @@ describe('filterBaseSlashCommands', () => {
       hasVisibleMessages: true,
       hasWorkspace: false,
     })
-    expect(commands.map((c) => c.id)).toEqual(['btw', 'summarize', 'undo', 'undo-messages', 'new'])
+    expect(commands.map((c) => c.id)).toEqual(['btw', 'summarize', 'undo', 'undo-messages', 'new', 'onboard'])
   })
 
   it('shows /redo and /redo-all when revertedCount > 0', () => {
@@ -103,6 +126,7 @@ describe('filterBaseSlashCommands', () => {
       'redo',
       'redo-all',
       'new',
+      'onboard',
     ])
   })
 
@@ -113,7 +137,7 @@ describe('filterBaseSlashCommands', () => {
       hasVisibleMessages: true,
       hasWorkspace: false,
     })
-    expect(commands.map((c) => c.id)).toEqual(['stop', 'btw', 'new'])
+    expect(commands.map((c) => c.id)).toEqual(['stop', 'btw', 'new', 'onboard'])
   })
 
   it('shows /btw during a new session’s first turn, before any block is finalized', () => {
@@ -123,7 +147,7 @@ describe('filterBaseSlashCommands', () => {
       hasLiveMessages: true,
       hasWorkspace: false,
     })
-    expect(commands.map((c) => c.id)).toEqual(['stop', 'btw', 'new'])
+    expect(commands.map((c) => c.id)).toEqual(['stop', 'btw', 'new', 'onboard'])
   })
 
   it('shows /init in coding mode with a workspace attached', () => {
@@ -133,7 +157,7 @@ describe('filterBaseSlashCommands', () => {
       hasVisibleMessages: true,
       hasWorkspace: true,
     })
-    expect(commands.map((c) => c.id)).toEqual(['btw', 'summarize', 'undo', 'undo-messages', 'new', 'init'])
+    expect(commands.map((c) => c.id)).toEqual(['btw', 'summarize', 'undo', 'undo-messages', 'new', 'init', 'onboard'])
   })
 
   it('lists no /model or /think: the model button under the box opens the same picker', () => {
@@ -147,7 +171,7 @@ describe('filterBaseSlashCommands', () => {
 
   it('lists no /init in Session, where there is no project to describe', () => {
     const inChat = filterBaseSlashCommands({ hasVisibleMessages: true, hasWorkspace: true, isChat: true })
-    expect(inChat.map((c) => c.id)).toEqual(['btw', 'summarize', 'undo', 'new'])
+    expect(inChat.map((c) => c.id)).toEqual(['btw', 'summarize', 'undo', 'new', 'onboard'])
   })
 
   it('offers Undo messages beside Undo, saying which one keeps the file changes', () => {
@@ -161,7 +185,7 @@ describe('filterBaseSlashCommands', () => {
     const none = filterBaseSlashCommands({ hasVisibleMessages: true, hasWorkspace: true })
     expect(none.map((c) => c.id)).not.toContain('connectors')
     const some = filterBaseSlashCommands({ hasVisibleMessages: true, hasWorkspace: true, hasConnectors: true })
-    expect(some.map((c) => c.id)).toEqual(['btw', 'summarize', 'undo', 'undo-messages', 'new', 'init', 'connectors'])
+    expect(some.map((c) => c.id)).toEqual(['btw', 'summarize', 'undo', 'undo-messages', 'new', 'init', 'onboard', 'connectors'])
   })
 
   it('says what each row does in the words the rest of the app uses', () => {
@@ -178,7 +202,7 @@ describe('filterBaseSlashCommands', () => {
       hasVisibleMessages: true,
       hasWorkspace: false,
     })
-    expect(commands.map((c) => c.id)).toEqual(['btw', 'summarize', 'undo', 'undo-messages', 'new'])
+    expect(commands.map((c) => c.id)).toEqual(['btw', 'summarize', 'undo', 'undo-messages', 'new', 'onboard'])
   })
 })
 
@@ -206,27 +230,104 @@ describe('useSlashCommands', () => {
     listedCommands = []
   })
 
-  it('lists skills after the custom commands, badged as skills', () => {
+  it('lists /onboard once, with the built-in row, even though the backend lists a skill of that name', () => {
+    listedCommands = [
+      { name: 'onboard', description: 'Save what the user tells you', source: 'skill' },
+      { name: 'review', description: 'Review the diff', source: 'global-openagentd' },
+    ]
+    const { result } = renderHook(() => useSlashCommands({ agentWorkspace: '/tmp/project', inputRef, handleNewSession }))
+    const rows = result.current.slashCommands.filter((c) => c.id === 'onboard')
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({ label: 'Onboard', description: 'Tell the agent about you' })
+    expect(rows[0].keepInputOpen).toBeUndefined()
+  })
+
+  it('opens the /onboard form when it is picked', async () => {
+    useOnboardStore.setState({ open: false })
+    const { result } = renderHook(() => useSlashCommands({ agentWorkspace: '/tmp/project', inputRef, handleNewSession }))
+    await act(async () => { result.current.handleSlashCommand('onboard') })
+    expect(useOnboardStore.getState().open).toBe(true)
+  })
+
+  it('opens the run chip\'s menus with /model, /think and /account', async () => {
+    const { result } = renderHook(() => useSlashCommands({ agentWorkspace: '/tmp/project', inputRef, handleNewSession }))
+    for (const [command, menu] of [['model', 'model'], ['think', 'thinking'], ['account', 'account']] as const) {
+      useUIStore.getState().closeAll()
+      await act(async () => { result.current.handleSlashCommand(command) })
+      expect(useUIStore.getState().uiOverlay.kind).toBe('runPicker')
+      expect(runPickerFocusOf(useUIStore.getState().uiOverlay)).toBe(menu)
+    }
+    useUIStore.getState().closeAll()
+  })
+
+  it('lists command files as skills, after the built-ins', () => {
     listedCommands = [
       { name: 'review', description: 'Review the diff', source: 'global-openagentd' },
       { name: 'review-kit/code-review', description: 'Review a diff for bugs', source: 'skill' },
     ]
     const { result } = renderHook(() => useSlashCommands({ agentWorkspace: '/tmp/project', inputRef, handleNewSession }))
     const custom = result.current.slashCommands.filter((c) => c.keepInputOpen && c.id !== 'btw')
-    expect(custom.map((c) => [c.displayName, c.category])).toEqual([['review', 'command'], ['review-kit:code-review', 'skill']])
-    expect(result.current.userCommandNames.has('review')).toBe(true)
-    expect(result.current.userCommandNames.has('review-kit/code-review')).toBe(false)
+    expect(custom.map((c) => [c.displayName, c.category])).toEqual([['review', 'skill'], ['review-kit:code-review', 'skill']])
   })
 
-  it('sends a skill as typed for the server to load, and expands a custom command', async () => {
+  it('sends skills and command files as typed for the server to run', async () => {
+    capabilities = ['chat.command_files']
     listedCommands = [
       { name: 'review', description: 'Review the diff', source: 'global-openagentd' },
       { name: 'impeccable', description: 'Design UI', source: 'skill', argument_hint: '[command] [target]' },
     ]
     const { result } = renderHook(() => useSlashCommands({ agentWorkspace: '/tmp/project', inputRef, handleNewSession }))
     expect(await result.current.expandUserCommand('/impeccable polish the header')).toBe('/impeccable polish the header')
-    expect(await result.current.expandUserCommand('/review src/a.ts')).toBe('expanded review: src/a.ts')
+    expect(await result.current.expandUserCommand('/review src/a.ts')).toBe('/review src/a.ts')
+    expect(result.current.userCommandNames.size).toBe(0)
     expect(result.current.slashCommands.find((c) => c.id === 'impeccable')?.argumentHint).toBe('[command] [target]')
+  })
+
+  it('expands a command file here for an older server that cannot run it', async () => {
+    capabilities = []
+    listedCommands = [
+      { name: 'review', description: 'Review the diff', source: 'global-openagentd' },
+      { name: 'impeccable', description: 'Design UI', source: 'skill' },
+    ]
+    const { result } = renderHook(() => useSlashCommands({ agentWorkspace: '/tmp/project', inputRef, handleNewSession }))
+    expect(await result.current.expandUserCommand('/review src/a.ts')).toBe('expanded review: src/a.ts')
+    expect(await result.current.expandUserCommand('/impeccable polish')).toBe('/impeccable polish')
+    capabilities = ['chat.command_files']
+  })
+
+  it('opens a skill\'s form on a pick or a bare /name, and sends /name text as typed', async () => {
+    const form = { fields: [{ id: 'since', label: 'Since tag', type: 'text' as const, required: true }] }
+    listedCommands = [
+      { name: 'notes', description: 'Draft notes', source: 'skill', form },
+      { name: 'review', description: 'Review the diff', source: 'global-openagentd' },
+    ]
+    useSkillFormStore.setState({ request: null })
+    const { result } = renderHook(() => useSlashCommands({ agentWorkspace: '/tmp/project', inputRef, handleNewSession }))
+    expect(result.current.slashCommands.find((c) => c.id === 'notes')?.keepInputOpen).toBe(false)
+    expect(result.current.openFormFor('/notes v1.2.0')).toBe(false)
+    expect(result.current.openFormFor('/review')).toBe(false)
+    expect(useSkillFormStore.getState().request).toBeNull()
+    expect(result.current.openFormFor(' /notes ')).toBe(true)
+    expect(useSkillFormStore.getState().request).toMatchObject({ name: 'notes', description: 'Draft notes', form })
+    useSkillFormStore.setState({ request: null })
+    await act(async () => { result.current.handleSlashCommand('notes') })
+    expect(useSkillFormStore.getState().request).toMatchObject({ name: 'notes', description: 'Draft notes', form })
+    useSkillFormStore.setState({ request: null })
+  })
+
+  it('puts /name back in the box when a form opened from it is cancelled', async () => {
+    listedCommands = [{ name: 'notes', description: 'Draft notes', source: 'skill', form: { fields: [{ id: 'since', label: 'Since tag', type: 'text', required: true }] } }]
+    const { result } = renderHook(() => useSlashCommands({ agentWorkspace: '/tmp/project', inputRef, handleNewSession }))
+    inputRef.current.setValue.mockClear()
+    const cancel = () => act(() => useSkillFormStore.getState().request?.onCancel?.())
+    await act(async () => { result.current.handleSlashCommand('notes') })
+    cancel()
+    expect(inputRef.current.setValue).toHaveBeenCalledWith('/notes')
+    inputRef.current.setValue.mockClear()
+    act(() => { result.current.openFormFor(' /notes ') })
+    cancel()
+    expect(inputRef.current.setValue).toHaveBeenCalledWith('/notes')
+    useSkillFormStore.setState({ request: null })
   })
 
   for (const command of ['redo', 'redo-all'] as const) {
@@ -263,7 +364,7 @@ describe('useSlashCommands', () => {
     )
 
     const ids = result.current.slashCommands.map((c) => c.id)
-    expect(ids).toEqual(['btw', 'summarize', 'undo', 'undo-messages', 'redo', 'redo-all', 'new', 'init'])
+    expect(ids).toEqual(['btw', 'summarize', 'undo', 'undo-messages', 'redo', 'redo-all', 'new', 'init', 'onboard'])
   })
 
   const undone = (content: string, extra: Record<string, unknown> | null): AgentCommandResponse => ({
@@ -346,6 +447,7 @@ describe('parseBuiltInSlashCommand', () => {
     expect(parseBuiltInSlashCommand('/connectors')).toBe('connectors')
     expect(parseBuiltInSlashCommand('/model')).toBe('model')
     expect(parseBuiltInSlashCommand('/think')).toBe('think')
+    expect(parseBuiltInSlashCommand('/account')).toBe('account')
     expect(parseBuiltInSlashCommand('/init')).toBe('init')
   })
 

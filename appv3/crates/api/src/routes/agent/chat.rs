@@ -133,7 +133,6 @@ async fn agent_chat(State(st): State<AppState>, req: Request) -> ApiResult<Respo
     let mut errs = vec![];
     let interrupt = form_bool(&form, "interrupt", &mut errs);
     let keep_goal = form_bool(&form, "keep_goal", &mut errs);
-    let fast_mode = form_bool(&form, "fast_mode", &mut errs);
     // v3 addition: "Queue until done". Only matters when the message queues;
     // an idle agent runs it at once, which is what waiting would have done.
     let hold_until_turn_end = form_bool(&form, "hold_until_turn_end", &mut errs);
@@ -265,7 +264,7 @@ async fn agent_chat(State(st): State<AppState>, req: Request) -> ApiResult<Respo
     if resolved.existed_id.is_some() {
         db::cleanup_reverted_tail(&st.pool, &sid).await?;
     }
-    if resolved.existed_id.is_some() && waits_behind_turn(agent.has_active_user_turn(), agent.is_awaiting_question_answer(), hold_until_turn_end) {
+    if resolved.existed_id.is_some() && waits_behind_turn(agent.is_busy(), agent.is_awaiting_question_answer(), hold_until_turn_end) {
         // A question can be open while the turn still runs (it opens before
         // the reply's other tool calls finish). A steer replaces it there
         // too, and so does every tool call waiting for approval; a held
@@ -288,13 +287,12 @@ async fn agent_chat(State(st): State<AppState>, req: Request) -> ApiResult<Respo
                 model_provided,
                 thinking_level: thinking_level.clone(),
                 thinking_level_provided: thinking_provided,
-                fast: fast_mode,
                 hold_until_turn_end,
                 extra: extra.clone(),
             },
         )
         .await?;
-        if !agent.has_active_user_turn() {
+        if !agent.is_busy() {
             agent.activate_queued_user_messages(&sid).await;
         } else if agent.is_stopping() {
             // The stop outlasted the wait above: run the queue once it ends.
@@ -312,7 +310,6 @@ async fn agent_chat(State(st): State<AppState>, req: Request) -> ApiResult<Respo
         model_provided,
         thinking_level,
         thinking_level_provided: thinking_provided,
-        service_tier: fast_mode.then(|| "fast".to_string()),
         mentions,
         origin: "user".into(),
         extra,

@@ -16,8 +16,8 @@ pub struct NewSession {
     pub model: Option<String>,
     pub thinking_level: Option<String>,
     pub credential_id: Option<String>,
-    /// A read-only agent ([`crate::models::READ_ONLY_MODE`]).
-    pub read_only: bool,
+    /// The profile copy, as JSON (`ChatSession::agent_profile`).
+    pub agent_profile: Option<String>,
 }
 
 pub async fn create_session(pool: &DbPool, new: NewSession) -> Result<ChatSession> {
@@ -28,8 +28,8 @@ pub async fn create_session(pool: &DbPool, new: NewSession) -> Result<ChatSessio
            (id, parent_session_id, agent_name, title, scheduled_task_name,
             created_at, updated_at, workspace, revert, model, thinking_level,
             history_revision, history_structure_revision,
-            last_message_at, credential_id, interaction_mode)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'null', ?, ?, 0, 0, ?, ?, ?)"#,
+            last_message_at, credential_id, interaction_mode, agent_profile)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'null', ?, ?, 0, 0, ?, ?, ?, ?)"#,
     )
     .bind(&id)
     .bind(new.parent_session_id.as_deref().map(db_id))
@@ -43,7 +43,8 @@ pub async fn create_session(pool: &DbPool, new: NewSession) -> Result<ChatSessio
     .bind(new.thinking_level)
     .bind(&now)
     .bind(new.credential_id)
-    .bind(if new.read_only { crate::models::READ_ONLY_MODE } else { "code" })
+    .bind("code")
+    .bind(new.agent_profile)
     .execute(pool)
     .await?;
     get_session(pool, &id).await?.ok_or_else(|| anyhow!("session vanished after insert"))
@@ -73,8 +74,8 @@ impl SessionSort {
     }
 }
 
-/// Filters for [`list_sessions_page`]. The default lists every top-level
-/// session, newest created first.
+/// Filters for [`list_sessions_page`]. The default lists every session
+/// (delegated ones too), newest created first.
 #[derive(Debug, Default, Clone)]
 pub struct SessionListFilter<'a> {
     /// Keep sessions in any of these paths; empty lists every workspace.
@@ -86,6 +87,9 @@ pub struct SessionListFilter<'a> {
     pub sort: SessionSort,
     /// `Some(true)` keeps only pinned sessions, `Some(false)` only unpinned.
     pub pinned: Option<bool>,
+    /// Leave out the sessions an agent started with `team`, as the agents' own
+    /// session lists do; the sidebar lists them like any other.
+    pub top_level_only: bool,
 }
 
 fn push_session_filters(sql: &mut String, binds: &mut Vec<String>, workspaces: &[String], title_query: Option<&str>, pinned: Option<bool>) {
@@ -116,20 +120,29 @@ fn push_before_cursor(sql: &mut String, binds: &mut Vec<String>, col: &str, curs
     Ok(())
 }
 
-/// Cursor page of top-level sessions, newest first.
+/// The SELECT of one page (before its limit bind) and its binds.
+fn page_sql(before: Option<&str>, filter: &SessionListFilter<'_>) -> Result<(String, Vec<String>)> {
+    let col = filter.sort.column();
+    let mut sql = String::from("SELECT * FROM chat_sessions WHERE 1 = 1");
+    let mut binds: Vec<String> = Vec::new();
+    push_session_filters(&mut sql, &mut binds, filter.workspaces, filter.title_query, filter.pinned);
+    if filter.top_level_only {
+        sql.push_str(" AND parent_session_id IS NULL");
+    }
+    if let Some(cursor) = before.filter(|c| !c.is_empty()) {
+        push_before_cursor(&mut sql, &mut binds, col, cursor)?;
+    }
+    sql.push_str(&format!(" ORDER BY {col} DESC, id DESC LIMIT ?"));
+    Ok((sql, binds))
+}
+
+/// Cursor page of sessions, newest first.
 ///
 /// `before` is the `"<iso sort key>|<uuid>"` cursor this returns; the key is
 /// `created_at` or `last_message_at` per `filter.sort`.
 /// Returns `(rows, next_cursor, has_more)`; errors on a malformed cursor.
 pub async fn list_sessions_page(pool: &DbPool, before: Option<&str>, limit: i64, filter: &SessionListFilter<'_>) -> Result<(Vec<ChatSession>, Option<String>, bool)> {
-    let col = filter.sort.column();
-    let mut sql = String::from("SELECT * FROM chat_sessions WHERE parent_session_id IS NULL");
-    let mut binds: Vec<String> = Vec::new();
-    push_session_filters(&mut sql, &mut binds, filter.workspaces, filter.title_query, filter.pinned);
-    if let Some(cursor) = before.filter(|c| !c.is_empty()) {
-        push_before_cursor(&mut sql, &mut binds, col, cursor)?;
-    }
-    sql.push_str(&format!(" ORDER BY {col} DESC, id DESC LIMIT ?"));
+    let (sql, binds) = page_sql(before, filter)?;
     let mut q = sqlx::query_as::<_, ChatSession>(sqlx::AssertSqlSafe(&*sql));
     for b in &binds {
         q = q.bind(b);
@@ -151,12 +164,15 @@ pub async fn list_sessions_page(pool: &DbPool, before: Option<&str>, limit: i64,
     Ok((rows, next_cursor, has_more))
 }
 
-/// How many top-level sessions [`list_sessions_page`] would still return past
+/// How many sessions [`list_sessions_page`] would still return past
 /// `cursor` (a `next_cursor` it handed out) under the same `filter`.
 pub async fn count_sessions_before(pool: &DbPool, cursor: &str, filter: &SessionListFilter<'_>) -> Result<i64> {
-    let mut sql = String::from("SELECT COUNT(*) FROM chat_sessions WHERE parent_session_id IS NULL");
+    let mut sql = String::from("SELECT COUNT(*) FROM chat_sessions WHERE 1 = 1");
     let mut binds: Vec<String> = Vec::new();
     push_session_filters(&mut sql, &mut binds, filter.workspaces, filter.title_query, filter.pinned);
+    if filter.top_level_only {
+        sql.push_str(" AND parent_session_id IS NULL");
+    }
     push_before_cursor(&mut sql, &mut binds, filter.sort.column(), cursor)?;
     let mut q = sqlx::query_scalar::<_, i64>(sqlx::AssertSqlSafe(&*sql));
     for b in &binds {
@@ -165,10 +181,10 @@ pub async fn count_sessions_before(pool: &DbPool, cursor: &str, filter: &Session
     Ok(q.fetch_one(pool).await?)
 }
 
-/// Every pinned top-level session, most recently pinned first. `workspaces`
+/// Every pinned session, most recently pinned first. `workspaces`
 /// filters like [`SessionListFilter::workspaces`]. Pins are few, so no paging.
 pub async fn list_pinned_sessions(pool: &DbPool, workspaces: &[String]) -> Result<Vec<ChatSession>> {
-    let mut sql = String::from("SELECT * FROM chat_sessions WHERE parent_session_id IS NULL");
+    let mut sql = String::from("SELECT * FROM chat_sessions WHERE 1 = 1");
     let mut binds: Vec<String> = Vec::new();
     push_session_filters(&mut sql, &mut binds, workspaces, None, Some(true));
     sql.push_str(" ORDER BY pinned_at DESC, id DESC");
@@ -237,42 +253,6 @@ pub async fn set_sent_from_session(pool: &DbPool, id: &str, source: &str) -> Res
     Ok(())
 }
 
-/// Longest chain of sends [`list_linked_sessions`] follows (a guard; a send
-/// is refused after three hops).
-const MAX_LINK_DEPTH: i64 = 8;
-
-/// Every session that sends from `root_ids` started, directly or down a
-/// chain (A sent to B, B sent to C: both under A), as `(root id, session)`
-/// with the root in its stored form, oldest session first.
-pub async fn list_linked_sessions(pool: &DbPool, root_ids: &[String]) -> Result<Vec<(String, ChatSession)>> {
-    if root_ids.is_empty() {
-        return Ok(Vec::new());
-    }
-    let placeholders = vec!["?"; root_ids.len()].join(",");
-    let sql = format!(
-        "WITH RECURSIVE linked(root, id, depth) AS ( \
-           SELECT sent_from_session_id, id, 1 FROM chat_sessions WHERE sent_from_session_id IN ({placeholders}) \
-           UNION \
-           SELECT l.root, c.id, l.depth + 1 FROM chat_sessions c JOIN linked l ON c.sent_from_session_id = l.id WHERE l.depth < {MAX_LINK_DEPTH} \
-         ) SELECT DISTINCT root, id FROM linked WHERE root != id"
-    );
-    let mut q = sqlx::query_as::<_, (String, String)>(sqlx::AssertSqlSafe(&*sql));
-    for id in root_ids {
-        q = q.bind(db_id(id));
-    }
-    let pairs = q.fetch_all(pool).await?;
-    let ids: Vec<String> = pairs.iter().map(|(_, id)| id.clone()).collect();
-    let mut rows = get_sessions_by_ids(pool, &ids).await?;
-    rows.sort_by(|a, b| (&a.created_at, &a.id).cmp(&(&b.created_at, &b.id)));
-    let mut out = Vec::new();
-    for row in rows {
-        for (root, _) in pairs.iter().filter(|(_, id)| *id == row.id) {
-            out.push((root.clone(), row.clone()));
-        }
-    }
-    Ok(out)
-}
-
 /// `(id, workspace)` of every session, ids in their stored (hex) form.
 /// The telemetry page uses it to attribute spans that name a session but
 /// not its workspace.
@@ -280,7 +260,7 @@ pub async fn session_workspaces(pool: &DbPool) -> Result<Vec<(String, String)>> 
     Ok(sqlx::query_as::<_, (String, String)>("SELECT id, workspace FROM chat_sessions").fetch_all(pool).await?)
 }
 
-/// Newest top-level session for a workspace.
+/// Newest top-level session for a workspace (what opening the workspace resumes).
 pub async fn get_latest_top_level_session(pool: &DbPool, workspace: &str) -> Result<Option<ChatSession>> {
     Ok(sqlx::query_as::<_, ChatSession>(
         "SELECT * FROM chat_sessions WHERE parent_session_id IS NULL AND workspace = ? \
@@ -409,6 +389,14 @@ pub async fn set_session_frozen_prompt(pool: &DbPool, session_id: &str, json: &s
     Ok(())
 }
 
+/// Store the session's profile copy when it has none. `true` when this call
+/// stored it; `false` when one was there already, which stays. Leaves
+/// `updated_at` alone: it is not an edit to the chat.
+pub async fn set_session_agent_profile_if_unset(pool: &DbPool, session_id: &str, json: &str) -> Result<bool> {
+    let done = sqlx::query("UPDATE chat_sessions SET agent_profile = ? WHERE id = ? AND agent_profile IS NULL").bind(json).bind(db_id(session_id)).execute(pool).await?;
+    Ok(done.rows_affected() > 0)
+}
+
 /// Move `chat_sessions.announced_workspace` from `from` to `to` and save
 /// `notes` with it, in one transaction: the column never says the agent was
 /// told something its history does not hold. `false`, with nothing
@@ -472,4 +460,33 @@ pub async fn delete_session_rows(pool: &DbPool, id: &str) -> Result<Vec<(String,
     }
     tx.commit().await?;
     Ok(tree)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The list holds every session, so no `parent_session_id` index serves
+    /// it: each order, alone and under a workspace, reads its own index in
+    /// order, with no scan of the table and no sort.
+    #[tokio::test]
+    async fn a_page_reads_its_index_in_order() {
+        let dir = tempfile::tempdir().unwrap();
+        let pool = crate::create_pool(dir.path().join("t.db")).await.unwrap();
+        let cursor = "2026-01-01T00:00:00.000000Z|01a00000-0000-7000-8000-000000000001";
+        let one = ["/w/app".to_string()];
+        for sort in [SessionSort::Created, SessionSort::Activity] {
+            for workspaces in [&[][..], &one[..]] {
+                let filter = SessionListFilter { workspaces, sort, ..Default::default() };
+                let (sql, binds) = page_sql(Some(cursor), &filter).unwrap();
+                let explain = format!("EXPLAIN QUERY PLAN {sql}");
+                let mut q = sqlx::query_as::<_, (i64, i64, i64, String)>(sqlx::AssertSqlSafe(&*explain));
+                for b in &binds {
+                    q = q.bind(b);
+                }
+                let plan = q.bind(21).fetch_all(&pool).await.unwrap().into_iter().map(|r| r.3).collect::<Vec<_>>().join("\n");
+                assert!(plan.contains("USING INDEX ix_chat_sessions_") && !plan.contains("TEMP B-TREE"), "{sort:?} in {workspaces:?}: {plan}");
+            }
+        }
+    }
 }

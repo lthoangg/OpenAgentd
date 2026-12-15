@@ -1,6 +1,6 @@
 # New lines in the composer
 
-Write a list or a code block in the message box without sending early.
+Write a list in the message box without sending early.
 
 ## Sub-features
 
@@ -8,13 +8,11 @@ Write a list or a code block in the message box without sending early.
   the next item; on an empty item the marker goes and the list ends.
   An Android Return arrives only as a line-break input (no Enter key), and
   continues the list the same way.
-- Inside a code block that is still open, Enter adds a line and the deck
-  shows "↵ new line · ⌘↵ send"; ⌘↵ / Ctrl+↵ sends (⌥↵ queues during a turn).
-  A closed block gives Enter back.
+- Enter sends everywhere, an open code block included; ⇧↵ adds a line there.
 
 ## How to get to it (user POV)
 
-- **Desktop:** type a list and press ⇧↵; type ```` ``` ```` and press Enter.
+- **Desktop:** type a list and press ⇧↵; in a code block, ⇧↵ for a new line.
 - **Phone:** Return continues a list; the phone's Return never sends.
 
 ## Gotchas

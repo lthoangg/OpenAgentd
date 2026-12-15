@@ -157,10 +157,9 @@ stacked chip (below) is 36px: its two lines need it.
   first line, opened in place to a scrolling block with Copy.
 - **New lines follow the text.** ⇧↵ (a phone's Return, which never sends)
   on a `- `, `* `, `1. ` or `- [ ] ` line starts the next item; on an empty
-  item the marker goes and the list ends. Inside a code block that is still
-  open, Enter adds a line and the deck shows `↵ new line · ⌘↵ send`; ⌘↵ /
-  Ctrl+↵ sends from there (⌥↵ queues during a turn). Closing the block gives
-  Enter back.
+  item the marker goes and the list ends. Enter means the same everywhere,
+  code blocks included: ↵ sends, ⇧↵ adds a line, and during a turn ⌘↵ /
+  Ctrl+↵ stops it and sends (⌥↵ queues).
 - **The run chip** names the model in sans (`claude-sonnet-4-6`), a label
   rather than an ID to copy, then the thinking level and a pinned account in
   words. The `provider:model` ID is in mono in its tooltip

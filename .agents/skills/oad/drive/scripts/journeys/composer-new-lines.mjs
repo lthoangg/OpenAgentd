@@ -1,5 +1,5 @@
-// A list continues on a new line, and Enter inside an open code block adds a
-// line instead of sending. Feature notes: ../../features/composer-new-lines.md
+// A list continues on a new line; in a code block ⇧↵ adds a line and Enter
+// sends, as everywhere. Feature notes: ../../features/composer-new-lines.md
 export default async function composerNewLines({ page, expect, step, phone, newSessionInDemo, run, history, sessionId }) {
   const box = page.getByRole("textbox", { name: "Message input" })
   const atEnd = () => box.evaluate((el) => el.setSelectionRange(el.value.length, el.value.length))
@@ -34,19 +34,18 @@ export default async function composerNewLines({ page, expect, step, phone, newS
 
   if (phone) return
 
-  await step("Enter inside an open code block adds a line, and the deck says how to send", async () => {
+  await step("⇧↵ inside an open code block adds a line and sends nothing", async () => {
     await box.fill(`Why is ${run} slow?\n\`\`\`ts\nfor (const row of rows) {`)
     await atEnd()
-    await page.keyboard.press("Enter")
+    await page.keyboard.press("Shift+Enter")
     await expect(box).toHaveValue(`Why is ${run} slow?\n\`\`\`ts\nfor (const row of rows) {\n`)
-    await expect(page.locator("[data-run-deck]").getByText(/new line/)).toBeVisible()
     // Nothing was sent: the box still holds the prompt.
     await expect(page.getByLabel("Transcript")).toHaveCount(0)
   })
 
-  await step("⌘↵ sends from inside the block", async () => {
+  await step("Enter sends from inside the block", async () => {
     await page.keyboard.type("  await save(row)")
-    await page.keyboard.press("ControlOrMeta+Enter")
+    await page.keyboard.press("Enter")
     await expect(page.getByLabel("Transcript").getByText(/Stub reply \(chat\)/)).toBeVisible()
     const lead = await history(sessionId())
     expect(lead.messages[0].content.replace(/\r\n/g, "\n")).toBe(`Why is ${run} slow?\n\`\`\`ts\nfor (const row of rows) {\n  await save(row)`)

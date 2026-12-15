@@ -7,7 +7,6 @@ import { FilePreviewStrip } from '../FilePreviewStrip'
 import { Collapsible } from '@/components/ui/collapsible'
 import { DesignFeedbackStrip } from '../DesignFeedbackViews'
 import { lazySurface } from '@/lib/lazy-surface'
-import { formatChord } from '@/lib/keyboard/chord'
 import { PlanCommentsChip } from '../PlanReview/PlanCommentsViews'
 import type { PlanCommentsBlock } from '../PlanReview/plan-comments-block'
 import { composeMessageBlocks } from './blocks'
@@ -34,8 +33,6 @@ import type { ComposerActions } from '../composer/PlusMenu'
 import { useComposerActions } from './plusActions'
 import { usePastedTexts } from './pastedText'
 import { useNewLines } from './newLines'
-import { KeyHints } from '@/components/ui/kbd'
-import { usePlatform } from '@/hooks/use-platform'
 import { useComposerHandle, type ComposerSubmission } from './handle'
 import { useStopKey } from './useStopKey'
 import type { StopKind } from '@/stores/useAgentStore/run-state'
@@ -241,8 +238,7 @@ export const InputComposer = forwardRef<InputComposerHandle, InputComposerProps>
     changePastedText, removePastedText, putBackPastedText,
   } = usePastedTexts({ textareaRef, setValue, resizeAfterLayout })
   // Lists continue and open code blocks take Enter as a new line (newLines.ts).
-  const { inFence, syncFence, handleEnter } = useNewLines({ textareaRef, setValue, resizeAfterLayout, isMobile })
-  const { os } = usePlatform()
+  const { handleEnter } = useNewLines({ textareaRef, setValue, resizeAfterLayout, isMobile })
   // Desktop only: a phone's box keeps its own scroll indicator.
   const scrollThumb = useComposerScrollThumb(textareaRef, !isMobile, value)
 
@@ -305,7 +301,6 @@ export const InputComposer = forwardRef<InputComposerHandle, InputComposerProps>
     const caret = el.selectionStart ?? el.value.length
     const selectionEnd = el.selectionEnd ?? caret
 
-    syncFence()
     // Atomic mention selection: a caret inside a committed mention selects it whole.
     if (caret === selectionEnd && selectWholeMention(el, caret)) return
 
@@ -321,7 +316,7 @@ export const InputComposer = forwardRef<InputComposerHandle, InputComposerProps>
       ) return prev
       return next
     })
-  }, [selectWholeMention, setMentionRange, setSnippetRange, syncFence])
+  }, [selectWholeMention, setMentionRange, setSnippetRange])
 
   // Shared bookkeeping for every programmatic draft mutation: leave history
   // navigation and close any open picker — a value replacement invalidates
@@ -390,12 +385,7 @@ export const InputComposer = forwardRef<InputComposerHandle, InputComposerProps>
     if (handleMenuKeyDown(e)) return
     if (handleHistoryKeyDown(e)) return
 
-    const enter = handleEnter(e)
-    if (enter === 'handled') return
-    if (enter) {
-      submit(isStreaming ? enter.send : 'steer')
-      return
-    }
+    if (handleEnter(e) === 'handled') return
     if (e.key === 'Enter' && !e.shiftKey && !isMobile) {
       e.preventDefault()
       submit(isStreaming ? deliveryForKey(e) : 'steer')
@@ -419,7 +409,6 @@ export const InputComposer = forwardRef<InputComposerHandle, InputComposerProps>
     if (next) onFileRefsNeeded?.()
     setMentionRange(next)
     setSnippetRange(next !== null ? null : findActiveSnippet(nextValue, caret))
-    syncFence()
     scheduleResize()
   }
 
@@ -697,10 +686,6 @@ export const InputComposer = forwardRef<InputComposerHandle, InputComposerProps>
         {deckEnd}
         <div className="min-w-0 flex-1" />
         {escStop.hint && <span role="status" className="oa-stage-fade shrink-0 whitespace-nowrap px-1 text-meta text-(--color-text-muted)">esc again to stop</span>}
-        {/* In an open code block Enter adds a line: say how to send. */}
-        {inFence && !escStop.hint && !isMobile && (
-          <KeyHints className="oa-stage-fade shrink-0 px-1" hints={[{ keys: [formatChord({ key: 'Enter' }, os)], label: 'new line' }, { keys: [formatChord({ key: 'Enter', mod: true }, os)], label: 'send' }]} />
-        )}
         <SendButton
           hasMessage={hasMessage}
           isStreaming={isStreaming}

@@ -1,6 +1,6 @@
 /**
  * The composer's Enter next to lists and code blocks: ⇧↵ continues a list,
- * Enter inside an open code block adds a line, and ⌘↵ sends from there.
+ * and Enter sends everywhere, an open code block included.
  */
 import { describe, it, expect, afterEach, mock } from 'bun:test'
 import { render, screen, cleanup, fireEvent } from '@testing-library/react'
@@ -27,23 +27,17 @@ describe('Enter beside lists and code blocks', () => {
     expect(sent).toEqual([])
   })
 
-  it('Enter inside an open code block does not send', () => {
+  it('Enter inside an open code block sends, like anywhere else', () => {
     const { sent, box } = setup('Why slow?\n```ts\nfor (const row of rows) {')
-    const event = fireEvent.keyDown(box, { key: 'Enter' })
+    fireEvent.keyDown(box, { key: 'Enter' })
+    expect(sent).toEqual(['Why slow?\n```ts\nfor (const row of rows) {'])
+  })
+
+  it('⇧↵ inside an open code block adds a line and sends nothing', () => {
+    const { sent, box } = setup('Why slow?\n```ts\nfor (const row of rows) {')
+    const event = fireEvent.keyDown(box, { key: 'Enter', shiftKey: true })
     expect(sent).toEqual([])
     // Not prevented: the browser adds the line.
     expect(event).toBe(true)
-  })
-
-  it('⌘↵ inside an open code block sends', () => {
-    const { sent, box } = setup('Why slow?\n```ts\nfor (const row of rows) {}')
-    fireEvent.keyDown(box, { key: 'Enter', metaKey: true })
-    expect(sent).toEqual(['Why slow?\n```ts\nfor (const row of rows) {}'])
-  })
-
-  it('Enter sends again once the block is closed', () => {
-    const { sent, box } = setup('```\ncode\n```')
-    fireEvent.keyDown(box, { key: 'Enter' })
-    expect(sent).toEqual(['```\ncode\n```'])
   })
 })

@@ -68,7 +68,42 @@ export default async function settings({ page, expect, step, open, phone, api })
     await expect(dialog.getByRole("button", { name: "Back to Agent" })).toHaveCount(0)
     // The path denylist is gone, and with it its page.
     await expect(dialog.getByRole("button", { name: /^Blocked files\b/ })).toHaveCount(0)
+  })
+
+  await step("Tools → Code checks lists each checked language with its server and status", async () => {
+    const { languages } = await api("GET", "/settings/lsp")
+    expect(languages.map((l) => l.id)).toEqual(["python", "typescript", "go", "c"])
+    const rows = dialog.getByRole("list", { name: "Languages checked" }).getByRole("listitem")
+    await expect(rows).toHaveCount(4)
+    for (const [i, lang] of languages.entries()) {
+      const row = rows.nth(i)
+      await expect(row).toContainText(lang.name)
+      await expect(row).toContainText(lang.extensions.join(" "))
+      for (const server of lang.servers) await expect(row).toContainText(server.name)
+      await expect(row).toContainText(/Running · \d+ folders?|Ready|Not found/)
+      // A missing server shows the platform's install command beside a Copy button.
+      const install = lang.servers.find((s) => s.source === "missing" && s.install)?.install
+      if (install) {
+        await expect(row.getByText(install, { exact: true })).toBeVisible()
+        await expect(row.getByRole("button", { name: "Copy install command" }).first()).toBeVisible()
+      }
+    }
+    await expect(dialog.getByText("Other languages are not checked.")).toBeVisible()
     await shot("tools")
+  })
+
+  await step("with Check code after edits off, the rows stay and read Off", async () => {
+    const sw = dialog.getByRole("switch", { name: "Check code after edits" })
+    const rows = dialog.getByRole("list", { name: "Languages checked" }).getByRole("listitem")
+    try {
+      await sw.click()
+      await expect(sw).not.toBeChecked()
+      for (let i = 0; i < 4; i++) await expect(rows.nth(i)).toContainText("Off")
+      expect((await api("GET", "/settings/lsp")).enabled).toBe(false)
+      await shot("tools-off")
+    } finally {
+      await api("PUT", "/settings/lsp", { enabled: true })
+    }
     if (phone) await dialog.getByRole("button", { name: "Back to Settings" }).click()
   })
 

@@ -19,7 +19,11 @@ Find a setting, change it, and have it stay changed.
   with a help line.
 - Tools → Code checks: the "Check code after edits" switch turns language
   servers on or off on the server (`GET|PUT /settings/lsp`, `enabled`); on
-  by default.
+  by default. Under it, one row per checked language (Python, TypeScript and
+  JavaScript, Go, C and C++): its file types, the servers an edit would
+  start, where they come from, and Running · N folders, Ready, or Not found
+  with the platform's install command and a Copy button
+  (`GET /settings/lsp` → `languages`). Off dims the rows and they read Off.
 
 ## How to get to it (user POV)
 
@@ -32,6 +36,8 @@ Find a setting, change it, and have it stay changed.
 ## Driving it with Playwright
 
 - Dialog "Settings", searchbox "Search settings", list "Search results".
+- Tools → Code checks: switch "Check code after edits", list "Languages
+  checked" with one listitem per language.
 - A result for a setting is named "<setting>, in <page>" ("…, in Model providers").
 - Model providers: regions "Connected" and "Add a provider", searchbox
   "Filter N providers", button "Show N more".

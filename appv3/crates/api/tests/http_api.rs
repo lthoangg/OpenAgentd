@@ -269,6 +269,9 @@ async fn http_api_end_to_end() {
     let lsp = "/api/settings/lsp";
     let (st, v) = c.json("GET", lsp, None).await;
     assert_eq!((st, v["enabled"].clone()), (StatusCode::OK, json!(true)), "on when unset: {v}");
+    let ids: Vec<&str> = v["languages"].as_array().expect("languages").iter().filter_map(|l| l["id"].as_str()).collect();
+    assert_eq!(ids, ["python", "typescript", "go", "c"], "{v}");
+    assert!(v["languages"][0]["servers"].as_array().is_some_and(|s| !s.is_empty()), "{v}");
     for bad in [json!({}), json!({"enabled": "maybe"}), json!({"enabled": true, "nope": 1})] {
         let (st, v) = c.json("PUT", lsp, Some(bad.clone())).await;
         assert_eq!(st, StatusCode::UNPROCESSABLE_ENTITY, "{bad}: {v}");

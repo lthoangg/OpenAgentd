@@ -49,18 +49,22 @@ fn internal(e: impl std::fmt::Display) -> ApiError {
 
 // ── LSP (managed language servers) ──────────────────────────────────────────
 
-fn lsp_body(st: &appv3_tools::lsp::ManagedLspStatus) -> Value {
+/// The status, with `languages`: each checked language, its servers, where
+/// they come from and how many projects run one (`appv3_tools::lsp::languages`).
+fn lsp_body(st: &appv3_tools::lsp::ManagedLspStatus, languages: Value) -> Value {
     use appv3_tools::lsp::managed::{TYPESCRIPT_LANGUAGE_SERVER_VERSION, TYPESCRIPT_VERSION};
     json!({
         "enabled": appv3_tools::lsp::enabled(),
         "downloads_enabled": st.downloads_enabled,
         "python": {"ty": st.ty_available, "ruff": st.ruff_available},
         "typescript": {"state": st.state, "detail": st.detail, "language_server_version": TYPESCRIPT_LANGUAGE_SERVER_VERSION, "typescript_version": TYPESCRIPT_VERSION},
+        "languages": languages,
     })
 }
 
 async fn get_lsp() -> Response {
-    json(blocking(|| lsp_body(&appv3_tools::lsp::managed_lsp_tools().status())).await)
+    let languages = appv3_tools::lsp::languages::languages().await;
+    json(blocking(move || lsp_body(&appv3_tools::lsp::managed_lsp_tools().status(), languages)).await)
 }
 
 /// `enabled` saves the switch; off stops the running servers.
@@ -79,7 +83,10 @@ async fn install_typescript() -> ApiResult<Response> {
     // to finish, rather than cutting it off part-way.
     let install = tokio::spawn(appv3_tools::lsp::managed_lsp_tools().install_typescript()).await.map_err(ApiError::internal)?;
     match install {
-        Ok(st) => Ok(json(lsp_body(&st))),
+        Ok(st) => {
+            let languages = appv3_tools::lsp::languages::languages().await;
+            Ok(json(blocking(move || lsp_body(&st, languages)).await))
+        }
         Err(InstallError::Permission(msg)) => Err(ApiError::new(403, msg)),
         Err(e) => {
             let ty = match e {

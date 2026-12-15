@@ -2,6 +2,7 @@
 //! managed TypeScript server.
 
 pub mod client;
+pub mod languages;
 pub mod managed;
 pub mod manager;
 

@@ -12,6 +12,7 @@
  */
 import { create } from 'zustand'
 import { immer } from 'zustand/middleware/immer'
+import { useDisplayPrefsStore } from './useDisplayPrefsStore'
 import {
   NO_OVERLAY,
   coversSettings,
@@ -99,12 +100,17 @@ export const NEW_SCHEDULED_TASK = ':new'
 
 export const useUIStore = create<UIStore>()(
   immer((set, get) => {
-    /** The one way the overlay changes; a surface that now covers Settings closes it. */
+    /**
+     * The one way the overlay changes; a surface that now covers Settings
+     * closes it. Opening the palette or the shortcuts sheet ends the
+     * new-session key hints, wherever it opens: the user found the keys.
+     */
     const move = (event: OverlayEvent) => {
       const before = get().uiOverlay
       set((state) => { state.uiOverlay = overlayMachine.transition(state.uiOverlay, event) })
       const after = get().uiOverlay
       if (after !== before && coversSettings(after)) _closeSettings?.()
+      if (after.kind === 'palette' || after.kind === 'shortcutsHelp') useDisplayPrefsStore.getState().endKeyHints()
     }
     const request = (asked: AskedOverlay) => set((state) => {
       state.overlayRequest = overlayRequestMachine.transition(state.overlayRequest, { type: 'requested', request: asked })

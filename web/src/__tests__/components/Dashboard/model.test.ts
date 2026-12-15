@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import { buildDashboard, checkoutsToRead, elapsed, indentWithin, locateCheckout } from '@/components/Dashboard/model'
-import { layoutDiagram, CARD_H, PILL_H } from '@/components/Dashboard/layout'
+import { layoutDiagram, CARD_H, CLUSTER_MAX_W, CLUSTER_MIN_W, PILL_H } from '@/components/Dashboard/layout'
 import type { SessionResponse, WorkspaceStatusResponse } from '@/api/types'
 
 const tree = {
@@ -221,5 +221,22 @@ describe('Dashboard layout', () => {
     const onlyAgent = layoutDiagram(model.repositories.map((r) => ({ ...r, nodes: r.nodes.filter((n) => n.worktree) })), 800)
     expect(sessionRows(onlyAgent).map(([id, indent]) => [id, indent])).toEqual([['ag', 'flush']])
     expect(onlyAgent.tree).toHaveLength(0)
+  })
+
+  it('sizes a repository box to its longest branch row, from 240 to 420px, whatever the window', () => {
+    const short = buildDashboard([row('a', '/r/tf', 'working')], tree, (c) => (c === '/r/tf' ? status('main') : undefined))
+    const wide = layoutDiagram(short.repositories, 1600)
+    expect(wide.clusters[0]!.width).toBe(CLUSTER_MIN_W)
+    expect(wide.width).toBe(wide.clusters[0]!.x + CLUSTER_MIN_W)
+    // A long branch with tags widens its box, up to the cap.
+    const long = buildDashboard([row('a', '/r/oad', 'working'), row('b', '/wt/lsp', 'working')], tree, (c) => (c === '/wt/lsp' ? status('oad/a-branch-name-that-goes-on-and-on-forever', { commits_ahead: 3 }) : statuses[c]))
+    expect(layoutDiagram(long.repositories, 1600).clusters[0]!.width).toBe(CLUSTER_MAX_W)
+    const mid = buildDashboard([row('a', '/r/oad', 'working'), row('b', '/wt/lsp', 'working')], tree, statusOf)
+    const midWidth = layoutDiagram(mid.repositories, 1600).clusters[0]!.width
+    expect(midWidth).toBeGreaterThan(CLUSTER_MIN_W)
+    expect(midWidth).toBeLessThan(CLUSTER_MAX_W)
+    // Session cards keep their width; the box no longer follows the window.
+    expect(layoutDiagram(mid.repositories, 1200).clusters[0]!.width).toBe(midWidth)
+    for (const pill of layoutDiagram(mid.repositories, 1600).pills) expect(pill.width).toBe(midWidth - 24)
   })
 })

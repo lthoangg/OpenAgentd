@@ -98,6 +98,12 @@ export function nodeKey(repository: string, branch: string | null, checkout: str
   return branch ? `${repository}\u0000${branch}` : `${repository}\u0000@${checkout}`
 }
 
+/** What a branch pill says: the branch, Chat, or why there is none. */
+export function nodeLabel(node: DashboardNode): string {
+  if (node.chat) return 'Chat'
+  return node.branch ?? (node.worktree ? 'detached' : 'no branch')
+}
+
 /**
  * Sessions under the ones that started them, at every depth, in the order
  * the server listed the leads; an agent whose lead is not active stands

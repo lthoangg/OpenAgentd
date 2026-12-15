@@ -2,10 +2,12 @@
  * Where each piece of the Dashboard's diagram sits (pure, so it is tested
  * without a browser): sessions in a column on the left, agents indented
  * under the session that started them; one cluster per repository on the
- * right, its branch pills each level with the sessions that point to it;
- * and the curves between them.
+ * right, as wide as its longest branch row (240–420px), its branch pills
+ * each level with the sessions that point to it; and the curves between
+ * them. Row widths are estimated from the text (the pill's monospace label,
+ * its tags), so the layout needs no measuring pass.
  */
-import { indentWithin, type DashboardRepository, type DashboardSession } from './model'
+import { indentWithin, nodeLabel, type DashboardNode, type DashboardRepository, type DashboardSession } from './model'
 
 export const CARD_H = 48
 const CARD_GAP = 8
@@ -17,6 +19,12 @@ export const PILL_H = 36
 const INDENT = 22
 const CURVE_GAP = 72
 const PILL_INSET = 12
+export const CLUSTER_MIN_W = 240
+export const CLUSTER_MAX_W = 420
+/** JetBrains Mono at 12px (the pill's label) and the UI font at 11px (its tags), per character. */
+const MONO_CHAR = 7.2
+const META_CHAR = 6.2
+const ROW_GAP = 6
 
 export interface PlacedSession { session: DashboardSession; x: number; y: number; width: number }
 export interface PlacedPill { key: string; x: number; y: number; width: number }
@@ -49,10 +57,36 @@ function groupRows(roots: DashboardSession[], childrenOf: Map<string, DashboardS
   return rows
 }
 
+/** The words a branch pill shows after its label, as BranchPill draws them. */
+export function pillTags(node: DashboardNode): string[] {
+  const tags: string[] = []
+  if (node.editing >= 2) tags.push(`${node.editing} editing`)
+  if (node.worktree) tags.push('worktree')
+  if (node.dirty) tags.push('uncommitted')
+  if (node.ahead > 0) tags.push(`↑${node.ahead}`)
+  if (node.behind > 0) tags.push(`↓${node.behind}`)
+  return tags
+}
+
+/** About how wide a branch pill's content is, borders and padding included. */
+export function pillContentWidth(node: DashboardNode): number {
+  const icon = !node.chat && node.branch ? 12 + ROW_GAP : 0
+  const label = Math.max(54, nodeLabel(node).length * MONO_CHAR)
+  const tags = pillTags(node).reduce((sum, tag) => sum + tag.length * META_CHAR + 12 + ROW_GAP, 0)
+  const count = 18 + ROW_GAP
+  return Math.ceil(20 + icon + label + tags + count)
+}
+
+/** A repository cluster's width: its longest branch row (or its title), within 240–420px. */
+export function clusterWidthOf(repo: DashboardRepository): number {
+  const title = repo.name.length * 7 + 16 + (repo.nodes.length > 1 ? 80 : 0)
+  const rows = Math.max(0, ...repo.nodes.map((n) => pillContentWidth(n) + PILL_INSET * 2))
+  return Math.round(Math.min(CLUSTER_MAX_W, Math.max(CLUSTER_MIN_W, title, rows)))
+}
+
 export function layoutDiagram(repositories: DashboardRepository[], width: number): DiagramLayout {
   const sessionWidth = Math.round(Math.min(400, Math.max(240, width * 0.44)))
   const clusterX = sessionWidth + CURVE_GAP
-  const clusterWidth = Math.max(220, width - clusterX)
   const sessions: PlacedSession[] = []
   const pills: PlacedPill[] = []
   const clusters: PlacedCluster[] = []
@@ -74,7 +108,10 @@ export function layoutDiagram(repositories: DashboardRepository[], width: number
   const rows: Array<{ placed: PlacedSession; node: string }> = []
   const ringAt = new Map<string, number>()
   let y = 0
+  let right = clusterX + CLUSTER_MIN_W
   for (const repo of repositories) {
+    const clusterWidth = clusterWidthOf(repo)
+    right = Math.max(right, clusterX + clusterWidth)
     const top = y
     y += LABEL_H
     let bottom = y
@@ -118,5 +155,5 @@ export function layoutDiagram(repositories: DashboardRepository[], width: number
     const x2 = clusterX + PILL_INSET
     edges.push({ from: placed.session.id, to: node, state: placed.session.state, d: `M${x1} ${y1} C${x1 + 44} ${y1} ${x2 - 44} ${y2} ${x2} ${y2}` })
   }
-  return { width: clusterX + clusterWidth, height: Math.max(0, y - REPO_GAP), sessions, pills, clusters, edges, tree }
+  return { width: right, height: Math.max(0, y - REPO_GAP), sessions, pills, clusters, edges, tree }
 }

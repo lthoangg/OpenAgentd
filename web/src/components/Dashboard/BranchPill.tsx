@@ -10,15 +10,10 @@ import { GitBranch } from 'lucide-react'
 import { Dropdown, DropdownItem } from '@/components/ui/menu/dropdown'
 import { cn } from '@/lib/utils'
 import type { DashboardActions } from './actions'
-import type { DashboardNode } from './model'
+import { nodeLabel, type DashboardNode } from './model'
 
 function Tag({ children, warn = false }: { children: string; warn?: boolean }) {
   return <span className={cn('shrink-0 rounded-xs px-1.5 font-sans text-meta', warn ? 'bg-(--color-warning-subtle) text-(--accent-orange-text)' : 'bg-(--bg-key) text-(--color-text-muted)')}>{children}</span>
-}
-
-export function nodeLabel(node: DashboardNode): string {
-  if (node.chat) return 'Chat'
-  return node.branch ?? (node.worktree ? 'detached' : 'no branch')
 }
 
 export function BranchPill({

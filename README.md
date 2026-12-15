@@ -47,7 +47,7 @@ Open OpenAgentd, connect a model (an API key, a ChatGPT sign-in, or a local serv
         <source media="(prefers-color-scheme: dark)" srcset="documents/assets/readme/plan-dark.webp">
         <img src="documents/assets/readme/plan-light.webp" alt="A plan open in the Plan tab beside the chat, with Reply in chat and Approve in its footer">
       </picture>
-      <h3>Plan first, then build</h3>
+      <h3>Plan, then approve</h3>
       Ask for a plan and the agent writes one, which opens in the Plan tab. Select any passage to comment on it, then <b>Approve</b>; a plan that says when it is done also offers <b>Approve and keep going</b>, which lets the agent work until it is.
     </td>
     <td width="50%" valign="top">

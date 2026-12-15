@@ -34,8 +34,19 @@ Desktop and tablet: [dashboard.md](dashboard.md).
 - Seeding is the `dashboard` journey's: a working session from a plain
   `POST /agent/chat` with `drive:shell` (unawaited), a plan review from
   `seedSession` with `drive:plan`.
+- The repository row is `Only <name>`; the chip that clears the filter is
+  `Show everything (now only <name>)`.
+- Its reads are `GET /agent/workspace/tree` and `/agent/workspace/status`;
+  record them with `page.on("request")` to check they stop after ‹ Sessions.
+- The empty state needs no active session on the shared backend: stop each
+  with `POST /agent/chat` (`session_id`, `interrupt=true`, `workspace`),
+  delete the ones still waiting on the user, then load the page fresh.
 
 ## Gotchas
 
 - The working session's sleep (40 s) must outlast the steps before the
   long press, or its card reads Done and the sheet has no Stop.
+- Sessions stays mounted under the pushed Dashboard, so text such as
+  "Nothing running" is on the page twice: use roles (the heading).
+- A session that just stopped stays a minute as Done on an open Dashboard;
+  the empty-state step loads the page again first.

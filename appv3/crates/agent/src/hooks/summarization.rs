@@ -787,6 +787,7 @@ impl SummarizationHook {
             None => None,
         };
         let has_prior = to_summarise.iter().any(|&i| state.messages[i].meta().is_summary());
+        let log = ledger::of_summarised(&state.messages, &to_summarise);
         let request_line = prompts::s(if has_prior { "summary_merge" } else { "summary_request" });
         let plan_note = self.plan_dir.as_deref().and_then(plan::carry_note);
         let mut prefix = Vec::new();
@@ -884,6 +885,7 @@ impl SummarizationHook {
             meta.extra = Some(e);
         }
         state.messages.insert(first_kept, ChatMessage::User { content: Some(text.clone()), parts: None, meta });
+        ledger::carry(state, first_kept, log);
         let plan_carried = carry_plan(state, first_kept, plan_note);
         if let Some(skills) = skills_restated {
             carry_skills(state, first_kept, skills);
@@ -981,6 +983,7 @@ impl Hook for SummarizationHook {
     }
 }
 
+pub mod ledger;
 pub mod threshold;
 use threshold::{custom_threshold_from_settings, resolve_prompt_token_threshold, CustomThreshold};
 

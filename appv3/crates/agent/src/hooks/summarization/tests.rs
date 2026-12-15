@@ -828,3 +828,84 @@ async fn a_failed_compaction_is_not_retried_on_the_next_model_step() {
     }
     assert_eq!(provider.calls.lock().unwrap().len(), 1, "the summary was asked for again after it failed");
 }
+
+fn tool_turn(id: &str, name: &str, args: Value, out: &str) -> [ChatMessage; 2] {
+    let call = appv3_providers::ToolCall {
+        id: id.into(),
+        kind: "function".into(),
+        function: appv3_providers::FunctionCall { name: name.into(), arguments: args.to_string(), thought: None, thought_signature: None },
+    };
+    [ChatMessage::Assistant(appv3_providers::AssistantMessage { tool_calls: Some(vec![call]), ..Default::default() }), ChatMessage::tool(id, Some(name.into()), out)]
+}
+
+fn edit(id: &str, path: &str) -> [ChatMessage; 2] {
+    tool_turn(id, "patch", json!({"patch_text": format!("*** Begin Patch\n*** Update File: {path}\n@@\n-a\n+b\n*** End Patch")}), "Patch applied successfully.")
+}
+
+fn log_notes(state: &AgentState) -> Vec<(usize, &ChatMessage)> {
+    state.messages.iter().enumerate().filter(|(_, m)| !m.meta().exclude_from_context && m.meta().extra.as_ref().is_some_and(|e| e.contains_key(ledger::KEY))).collect()
+}
+
+/// The runtime, not the summary model, records which commands still fail and
+/// which files changed, in a pinned note read just before the summary.
+#[tokio::test]
+async fn compaction_puts_the_session_log_just_before_the_summary() {
+    let mut history = vec![ChatMessage::user("Fix the build.")];
+    history.extend(tool_turn("c1", "shell", json!({"command": "cargo build"}), "[Failed — exit code 101]\n\nerror[E0425]"));
+    history.extend(edit("c2", "src/main.rs"));
+    history.push(ChatMessage::assistant("Still failing."));
+
+    let state = compact(0, history).await;
+
+    let notes = log_notes(&state);
+    assert_eq!(notes.len(), 1, "one session log in context");
+    let (i, note) = notes[0];
+    assert_eq!(i + 1, summary_index(&state), "the log sits just before the summary");
+    assert!(note.meta().pinned);
+    let text = note.content().unwrap();
+    assert!(text.starts_with("<session_log>\n") && text.len() <= ledger::BUDGET, "{text}");
+    assert!(text.contains("Failing\n- shell: cargo build\n"), "{text}");
+    assert!(text.contains("Changed files\n- src/main.rs (1 edit)\n"), "{text}");
+}
+
+/// The log is rebuilt from the earlier log's record plus what happened
+/// since, so what came before the first compaction survives the second.
+#[tokio::test]
+async fn a_second_compaction_keeps_what_the_first_log_recorded() {
+    let provider = Arc::new(MockProvider::new(vec![MockProvider::text("Summary one."), MockProvider::text("Summary two.")]));
+    let hook = hook_with(provider, 0);
+    let mut first = vec![ChatMessage::user("Fix it.")];
+    first.extend(edit("c1", "src/a.rs"));
+    first.extend(tool_turn("c2", "shell", json!({"command": "make test"}), "[Failed — exit code 2]"));
+    first.push(ChatMessage::assistant("Edited a."));
+    let mut state = compact_with(&hook, first).await;
+    state.messages.push(ChatMessage::user("Go on."));
+    state.messages.extend(edit("c3", "src/b.rs"));
+    state.messages.extend(edit("c4", "src/a.rs"));
+    state.messages.extend(tool_turn("c5", "shell", json!({"command": "make test"}), "[Succeeded]"));
+    state.messages.push(ChatMessage::assistant("Edited b."));
+
+    assert!(hook.summarise(&ctx(), &mut state, "sys").await);
+
+    let notes = log_notes(&state);
+    assert_eq!(notes.len(), 1, "the earlier log was folded into the new one");
+    let text = notes[0].1.content().unwrap();
+    assert!(text.contains("- src/a.rs (2 edits)\n- src/b.rs (1 edit)\n"), "{text}");
+    assert!(!text.contains("Failing"), "make test passed since: {text}");
+}
+
+#[tokio::test]
+async fn a_session_without_tool_calls_gets_no_session_log() {
+    let state = compact(0, vec![ChatMessage::user("Hi."), ChatMessage::assistant("Hello.")]).await;
+    assert!(log_notes(&state).is_empty());
+}
+
+/// The summary model is told the log follows it, so it explains instead of
+/// repeating the lists.
+#[test]
+fn summary_prompts_know_the_session_log_keeps_the_lists() {
+    for key in ["summary_coding", "summary_chat"] {
+        assert!(prompts::s(key).contains("a session log the runtime writes"), "{key}");
+    }
+    assert!(prompts::s("summary_coding").contains("The session log keeps the lists"));
+}

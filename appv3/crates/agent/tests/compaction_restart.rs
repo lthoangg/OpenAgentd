@@ -95,3 +95,52 @@ async fn after_compaction_and_a_restart_the_next_request_extends_the_last_one() 
     assert!(note.is_some() && note < summary, "the full skill list goes before the summary: {text}");
     assert_eq!(&after[..before.len()], &before[..], "the request after the restart starts with the one before it, unchanged");
 }
+
+/// The session log compaction writes is saved before its summary too, so a
+/// restarted session still sends it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_session_log_is_still_sent_after_a_restart() {
+    let tmp = tempfile::tempdir().unwrap();
+    common::setup_roots(tmp.path());
+    let project = tmp.path().join("project");
+    std::fs::create_dir_all(&project).unwrap();
+    let workspace = appv3_agent::manager::validate_workspace(&project.display().to_string(), true).unwrap();
+    assert_eq!(appv3_core::settings::settings().workspace_mode(Some(&project)), "coding");
+    let pool = appv3_db::create_pool(tmp.path().join("oad.db")).await.unwrap();
+    let mock = Arc::new(MockProvider::new(vec![
+        MockProvider::tool_call("c1", "read", r#"{"path":"missing.txt"}"#),
+        MockProvider::text("A1."),
+        MockProvider::text("Summary of one."),
+        MockProvider::text("A2."),
+        MockProvider::text("A3."),
+    ]));
+    let live = || {
+        let provider: Arc<dyn LlmProvider> = mock.clone();
+        let factory: ProviderFactory = Arc::new(move |_, _| Ok(provider.clone()));
+        let agent = loader::rebuild_agent_from_disk(&appv3_core::settings::settings().runtime_settings_path(), &factory).unwrap();
+        AgentSession::new(agent, None, Some(workspace.clone()), pool.clone(), factory, None)
+    };
+    let send = |s: Arc<AgentSession>, sid: String, text: &'static str| async move {
+        s.handle_user_message(UserMessage { content: text.into(), session_id: sid, origin: "user".into(), ..Default::default() }).await.unwrap();
+        tokio::time::timeout(Duration::from_secs(20), s.wait_turn_finished()).await.expect("turn finishes");
+    };
+    let sid = uuid::Uuid::now_v7().to_string();
+
+    set_threshold(100_000);
+    let first = live();
+    send(first.clone(), sid.clone(), "one").await;
+    set_threshold(5);
+    send(first.clone(), sid.clone(), "two").await;
+    set_threshold(100_000);
+    drop(first);
+
+    send(live(), sid.clone(), "three").await;
+
+    let calls = mock.calls.lock().unwrap();
+    assert_eq!(calls.len(), 5, "a tool turn, a summary, two turns");
+    let (before, after) = (wire(&calls[3].0).join("\n"), wire(&calls[4].0).join("\n"));
+    let (log, summary) = (before.find("<session_log>"), before.find("Summary of one."));
+    assert!(log.is_some() && log < summary, "the log goes before the summary: {before}");
+    assert!(before.contains("Failing\n- read: "), "the failed read is listed: {before}");
+    assert!(after.contains("<session_log>") && after.find("<session_log>") < after.find("Summary of one."), "still sent after the restart: {after}");
+}

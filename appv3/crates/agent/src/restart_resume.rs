@@ -140,7 +140,7 @@ pub async fn resume_after_restart(pool: &DbPool) -> Report {
         }
     }
     crate::goal::continue_after_restart(pool, &report.continued, &report.not_continued).await;
-    close_orphaned_links(pool).await;
+    close_orphaned_links(pool, &report.continued).await;
     if !report.continued.is_empty() || !report.not_continued.is_empty() {
         tracing::info!("restart_resume_done continued={} not_continued={}", report.continued.len(), report.not_continued.len());
     }
@@ -152,15 +152,20 @@ pub async fn resume_after_restart(pool: &DbPool) -> Report {
 /// work of its own is open. A restart left them: the turn was continued once
 /// already, or the link was written before the turn ever marked itself.
 /// Each sender is told the session was stopped, as after any stopped turn,
-/// and stops waiting. Run after the continued turns have started.
-async fn close_orphaned_links(pool: &DbPool) {
+/// and stops waiting. Run after the continued turns have started; one this
+/// start continued keeps its link even before its turn shows as running.
+async fn close_orphaned_links(pool: &DbPool, continued: &[String]) {
     let links = db::waiting_delegations(pool).await.unwrap_or_default();
     let open_cards = crate::approvals::sessions_with_open();
     let plans = crate::plan::sessions_in_review();
     let mut seen = std::collections::HashSet::new();
     for link in links {
         let agent = db::codec::api_uuid(&link.session_id);
-        if !seen.insert(agent.clone()) || crate::session_activity::turn_running(&agent) != crate::session_activity::TurnRunning::None || open_cards.contains(&agent) {
+        if !seen.insert(agent.clone())
+            || continued.contains(&agent)
+            || crate::session_activity::turn_running(&agent) != crate::session_activity::TurnRunning::None
+            || open_cards.contains(&agent)
+        {
             continue;
         }
         let parked = db::get_pending_question(pool, &agent).await.ok().flatten().is_some();

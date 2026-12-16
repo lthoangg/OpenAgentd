@@ -58,6 +58,11 @@ folder as `dev.openagentd/plugin.ts` and move its exports into `export default`.
 
 `api` is the plugin API the plugin is written for (`1` or `2`). A plugin
 asking for a newer API than this OpenAgentd has is refused with a message.
+An API older than the previous one is refused too: the app supports the
+current API and the one before it. `"engines": { "openagentd": ">=4.1.0" }`
+(in `dev.openagentd`, next to `api`) names the app versions the plugin
+works with; another version refuses it with a message. Set it when the
+plugin uses `keybindings` or `themes`, which older apps ignore.
 API 2 adds Luau (`dev.openagentd/plugin.luau`, `local oad = require("@openagentd")`),
 lifecycle hooks (`turn.context`, `turn.stopping`, `dispose`, typed `tool.before`
 decisions `{ action: "allow" | "deny" | "ask" | "modify" }`), and UI v2 (`statusItems`,
@@ -146,6 +151,19 @@ Declare them in `plugin.json`, next to `permissions`:
 - **Settings** are a form under Settings → Plugins: string (with `enum` or
   `"format": "secret"`), number, integer or boolean properties. The code reads
   them with `settings()` from `"openagentd"`. Secrets are never shown back.
+- **Keybindings** give commands a default key:
+  `"keybindings": [{ "command": "draft", "key": "Mod+Alt+R" }]`. A key must
+  hold `Mod` (⌘ on macOS, Ctrl elsewhere) or `Ctrl`, so it never fires while
+  someone types. The user can change or remove it in Settings → Keyboard
+  shortcuts (`<CONFIG_DIR>/keybindings.json`), and their key always wins.
+- **Themes** restyle the app: `"themes": [{ "id": "night", "path":
+  "themes/night.json" }]`, a file in `dev.openagentd/` shaped
+  `{ "schema_version": 1, "name": "Night", "light": { "--bg-page": "#…" },
+  "dark": { … }, "effects": { "wash": { "stops": [[r, g, b], …] } } }`.
+  `light` and `dark` hold the app's colour tokens (unknown ones are ignored
+  with a warning, missing ones keep Paper's); the user picks a light and a
+  dark theme in Settings → Appearance and their mode chooses between them.
+  A user's own theme file goes in `<CONFIG_DIR>/themes/`.
 
 A complete example is the `release-notes` plugin in the OpenAgentd repository
 (`appv3/crates/plugins/tests/fixtures/release-notes`).

@@ -47,7 +47,7 @@
     "fuzzysort": "^4.0.2",
     "immer": "^11.2.14",
     "katex": "^0.19.1",
-    "lucide-react": "^1.90.0",
+    "lucide-react": "^1.91.0",
     "material-icon-theme": "^5.41.0",
     "pdfjs-dist": "6.5.438",
     "pele": "^1.13.0",

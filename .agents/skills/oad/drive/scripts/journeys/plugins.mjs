@@ -2,7 +2,7 @@
 // Review panel and (desktop) a palette command, and an edit shows on Reload
 // without a restart.
 // Feature notes: ../../features/plugins.md
-import { cpSync, readFileSync, writeFileSync } from "node:fs"
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 
 export default async function plugins({ page, expect, step, phone, open, newSessionInDemo, openInReviewPanel, run, sandbox, api }) {
   const folder = `${sandbox}/config/plugins/release-notes`
@@ -71,4 +71,28 @@ export default async function plugins({ page, expect, step, phone, open, newSess
     await openInReviewPanel(title, (p) => p.locator(`iframe[title="${title}"]`))
     await expect(panel.frameLocator(`iframe[title="${title}"]`).getByText(`Release notes for ${repo} (short)`)).toBeVisible()
   })
+
+  const broken = `${sandbox}/config/plugins/broken-${run}`
+  const toast = page.getByRole("status").filter({ hasText: "Some plugins are not running" })
+  try {
+    await step("a plugin folder that fails to load raises a toast at startup", async () => {
+      // Leave the app first: an open page hears the reload, shows the toast
+      // and marks it seen for this tab, so the next load would stay quiet.
+      await page.goto("about:blank")
+      mkdirSync(broken, { recursive: true })
+      writeFileSync(`${broken}/plugin.json`, "{ not json")
+      await api("POST", "/plugins/reload")
+      await open("/")
+      // The notice mounts after the idle prefetch, which a cold Vite server makes slow.
+      await expect(toast.getByText("1 failed to load.")).toBeVisible({ timeout: 30_000 })
+    })
+
+    await step("the toast's button opens Plugins at the failed folder", async () => {
+      await toast.getByRole("button", { name: "Open Plugins" }).click()
+      await expect(dialog.getByRole("listitem", { name: `broken-${run}` })).toBeVisible()
+    })
+  } finally {
+    rmSync(broken, { recursive: true, force: true })
+    await api("POST", "/plugins/reload")
+  }
 }

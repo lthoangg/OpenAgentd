@@ -9,9 +9,10 @@ import type { PluginBundle, PluginsResponse } from '@/api/client'
 // The marketplace card fetches its own list and has its own tests (PluginMarketplace.test.tsx).
 mock.module('@/components/settings/PluginMarketplace', () => ({ PluginMarketplace: () => null }))
 
-import { PluginsSettingsPage } from '@/components/settings/pages/settings.plugins'
+import { PluginsSettingsPage, pluginNoticeText, pluginNoticeToast } from '@/components/settings/pages/settings.plugins'
 import { revealSetting, SETTINGS_INDEX } from '@/components/settings/settings-index'
 import { queryKeys } from '@/queries'
+import { useSettingsStore } from '@/stores/useSettingsStore'
 import { useToastStore } from '@/stores/useToastStore'
 
 const DATA: PluginsResponse = {
@@ -551,5 +552,28 @@ describe('PluginsSettingsPage — empty lists', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
     await waitFor(() => expect(screen.getByRole('listitem', { name: 'changelog-tools' })).toBeInTheDocument())
     expect(screen.queryByText("Couldn't load plugins.")).toBeNull()
+  })
+})
+
+describe('pluginNoticeText', () => {
+  const failed = (name: string, enabled = true): PluginBundle => ({ ...CHANGELOG, name, enabled, state: 'failed', errors: ['plugin.json: bad'] })
+
+  it('counts failed plugin folders, keyed by their names', () => {
+    const n = pluginNoticeText({ ...DATA, bundles: [CHANGELOG, failed('b'), failed('a')] })!
+    expect(n.description).toBe('2 failed to load.')
+    expect(n.key).toContain('a,b')
+  })
+
+  it('is silent when every enabled plugin runs', () => {
+    expect(pluginNoticeText({ ...DATA, bundles: [CHANGELOG] })).toBeNull()
+    expect(pluginNoticeText({ ...DATA, bundles: [{ ...CHANGELOG, enabled: false, state: 'disabled' }] })).toBeNull()
+  })
+
+  it('opens Plugins from its one button', () => {
+    const toast = pluginNoticeToast('1 failed to load.')
+    expect(toast.action?.label).toBe('Open Plugins')
+    toast.action?.onAction()
+    expect(useSettingsStore.getState().open).toBe(true)
+    expect(useSettingsStore.getState().section).toBe('plugins')
   })
 })

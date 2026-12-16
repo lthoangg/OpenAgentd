@@ -6,20 +6,23 @@
  * switch and details that say what it adds, what will run on this machine and
  * what its code may do, and Reload rescans the plugin folders.
  */
-import { Fragment, useId, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useId, useState, type ReactNode } from 'react'
 import { Puzzle } from 'lucide-react'
 
 import type {
   PluginBundle,
   PluginBundleMcpServer,
   PluginBundleState,
+  PluginsResponse,
 } from '@/api/client'
+import { CAPABILITY, useServerCapability } from '@/queries'
 import {
   usePluginsQuery,
   useReloadPluginsMutation,
   useSetPluginBundleEnabledMutation,
 } from '@/queries/usePluginsQuery'
-import { useToastStore } from '@/stores/useToastStore'
+import { useSettingsStore } from '@/stores/useSettingsStore'
+import { useToastStore, type Toast } from '@/stores/useToastStore'
 import { Button } from '@/components/ui/button'
 import { PanelSection } from '@/components/ui/panel-section'
 import { Chip, type ChipTone } from '@/components/ui/chip'
@@ -421,4 +424,48 @@ export function PluginsSettingsPage() {
       <PluginMarketplace />
     </SettingsPage>
   )
+}
+
+const SEEN_PREFIX = 'oad.pluginNotice:'
+
+/** The startup heads-up for enabled plugin folders that failed to load; null when none did. */
+export function pluginNoticeText(data: PluginsResponse): { key: string; description: string } | null {
+  const failed = data.bundles.filter((b) => b.enabled && b.state === 'failed').map((b) => b.name)
+  if (failed.length === 0) return null
+  return {
+    key: SEEN_PREFIX + [...failed].sort().join(','),
+    description: `${failed.length} failed to load.`,
+  }
+}
+
+/** The heads-up toast, with a button that opens Settings → Plugins. */
+export function pluginNoticeToast(description: string): Omit<Toast, 'id'> {
+  return {
+    tone: 'info',
+    title: 'Some plugins are not running',
+    description,
+    action: { label: 'Open Plugins', onAction: () => useSettingsStore.getState().openSettings('plugins') },
+  }
+}
+
+/** Shows the heads-up once per browser session for each set of failed plugins. */
+export function PluginNotice(): null {
+  const supported = useServerCapability(CAPABILITY.plugins)
+  const { data } = usePluginsQuery(supported)
+  const push = useToastStore((s) => s.push)
+
+  useEffect(() => {
+    if (!supported || !data) return
+    const notice = pluginNoticeText(data)
+    if (!notice) return
+    try {
+      if (sessionStorage.getItem(notice.key)) return
+      sessionStorage.setItem(notice.key, '1')
+    } catch {
+      // Storage unavailable (private mode): still show it, just not deduplicated.
+    }
+    push(pluginNoticeToast(notice.description), 12_000)
+  }, [supported, data, push])
+
+  return null
 }

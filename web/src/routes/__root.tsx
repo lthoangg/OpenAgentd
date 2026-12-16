@@ -31,6 +31,7 @@ import { DetailSeed } from '@/hooks/use-seed-detail'
 import { isMobileApp } from '@/lib/mobile-app'
 import { FloatingNotices } from '@/components/FloatingNotices'
 import { AiDataConsent } from '@/components/AiDataConsent'
+import { CAPABILITY, useServerCapability } from '@/queries'
 import { takeQuietOpenFromRoute } from '@/lib/quiet-open'
 
 // A computer that approves devices hears about new requests (desktop app only).
@@ -47,9 +48,19 @@ const ComputerNameSync = lazy(() =>
 // app is idle after it starts (or when opened first), so they open at once.
 const SettingsModal = lazySurface(() => import('@/components/SettingsModal'), 'SettingsModal')
 const TelemetryOverlay = lazySurface(() => import('@/components/Telemetry/TelemetryOverlay'), 'TelemetryOverlay')
+const PluginNotice = lazySurface(() => import('@/components/settings/pages/settings.plugins'), 'PluginNotice')
 // Keyboard shortcuts (⌘/), with the help text for every shortcut: opened on
 // demand, never on the first screen.
 const KeyboardShortcutsSheet = lazySurface(() => import('@/components/KeyboardShortcutsSheet'), 'KeyboardShortcutsSheet')
+
+// Servers without the plugin runtime cannot answer the status request the notice makes.
+function PluginNoticeGate() {
+  const supported = useServerCapability(CAPABILITY.plugins)
+  // A notice, not a screen: it can wait for the idle prefetch.
+  const mounted = useSurfaceMounted(false)
+  if (!supported || !mounted) return null
+  return <PluginNotice />
+}
 
 function SettingsSurface() {
   const open = useSettingsStore((s) => s.open)
@@ -156,6 +167,7 @@ export function Root() {
           <ComputerNameSync />
         </Suspense>
       )}
+      <PluginNoticeGate />
       <SkipLink />
       <MacTitleBar />
       <WindowCaptionButtons />

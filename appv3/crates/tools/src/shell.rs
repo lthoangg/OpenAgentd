@@ -535,7 +535,8 @@ impl Tool for ShellTool {
         let command = if stop.is_some() { a.str_or(&["command", "cmd"], "") } else { a.req_str(&["command", "cmd"]) };
         let description = a.str_or(&["description"], "");
         let workdir = a.opt_str(&["workdir", "cwd", "dir"]);
-        let timeout_s = a.opt_int(&["timeout_seconds"], Some(1), None).map(|n| n as u64).unwrap_or(DEFAULT_TIMEOUT_SECONDS).min(MAX_TIMEOUT_SECONDS);
+        // `timeout_seconds` was the name until 2026-12; older transcripts and scripts still send it.
+        let timeout_s = a.opt_int(&["timeout", "timeout_seconds"], Some(1), None).map(|n| n as u64).unwrap_or(DEFAULT_TIMEOUT_SECONDS).min(MAX_TIMEOUT_SECONDS);
         let background = a.bool_or(&["background"], false);
         let wait = a.bool_or(&["wait"], false);
         a.finish()?;
@@ -828,7 +829,7 @@ fn handed_off_text(job: &jobs::Job, after_s: u64, so_far: &str) -> String {
 fn timeout_hint(timeout_s: u64, command: &str) -> String {
     let advice = if timeout_s < MAX_TIMEOUT_SECONDS {
         format!(
-            "If this command legitimately takes longer, retry with a higher timeout_seconds value (at most {MAX_TIMEOUT_SECONDS}), or run it with background=true if it may exceed {MAX_TIMEOUT_SECONDS}s."
+            "If this command legitimately takes longer, retry with a higher timeout value (at most {MAX_TIMEOUT_SECONDS}), or run it with background=true if it may exceed {MAX_TIMEOUT_SECONDS}s."
         )
     } else {
         format!(

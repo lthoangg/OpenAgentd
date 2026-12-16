@@ -244,7 +244,7 @@
               "default": null,
               "description": "Working directory, workspace-relative or absolute; prefer it over cd."
             },
-            "timeout_seconds": {
+            "timeout": {
               "minimum": 1,
               "maximum": 270,
               "type": "integer",

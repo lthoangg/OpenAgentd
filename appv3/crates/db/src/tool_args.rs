@@ -153,8 +153,8 @@ mod tests {
 
     #[test]
     fn a_described_shell_call_drops_its_command() {
-        let got = short("shell", json!({"command": "cargo test -p appv3-db", "description": "Run the db tests", "timeout_seconds": 200}));
-        assert_eq!(got, Some(json!({"description": "Run the db tests", "timeout_seconds": 200})));
+        let got = short("shell", json!({"command": "cargo test -p appv3-db", "description": "Run the db tests", "timeout": 200}));
+        assert_eq!(got, Some(json!({"description": "Run the db tests", "timeout": 200})));
     }
 
     #[test]

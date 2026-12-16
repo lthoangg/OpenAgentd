@@ -62,7 +62,7 @@ async fn stop_ends_a_background_command_and_returns_its_output() {
 async fn stop_beside_a_command_is_ignored() {
     let dir = tempfile::tempdir().unwrap();
     let (ctx, _) = context(dir.path());
-    let out = text(&ctx, json!({"command": "echo hi", "workdir": ".", "timeout_seconds": 10, "background": false, "wait": false, "stop": 1})).await;
+    let out = text(&ctx, json!({"command": "echo hi", "workdir": ".", "timeout": 10, "background": false, "wait": false, "stop": 1})).await;
     assert!(out.contains("hi"), "{out}");
     assert!(!out.contains("Background command"), "{out}");
 }

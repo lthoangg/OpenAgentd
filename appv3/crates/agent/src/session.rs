@@ -750,9 +750,18 @@ impl AgentSession {
             note.kind = Some("note".into());
             db::save_message(&self.pool, &sid, note).await?;
         }
+        // A one-shot run (`agentd run`) has no next turn for pending work,
+        // so the agent learns that before it plans its reply.
+        let one_shot_run = crate::agent::is_one_shot_run() || m.extra.as_ref().and_then(|e| e.get(crate::agent::ONE_SHOT_RUN_EXTRA)).and_then(Value::as_bool).unwrap_or(false);
+        if one_shot_run {
+            let mut note = NewMessage::user(crate::prompts::s("one_shot_run_note").to_string());
+            note.extra = Some(Map::from_iter([("hidden_from_user".to_string(), json!(true))]));
+            note.kind = Some("note".into());
+            note.pinned = Some(true);
+            db::save_message(&self.pool, &sid, note).await?;
+        }
         store().init_turn(&sid, true);
         *self.turn_suspension.lock().unwrap() = Suspension::None;
-        let one_shot_run = m.extra.as_ref().and_then(|e| e.get(crate::agent::ONE_SHOT_RUN_EXTRA)).and_then(Value::as_bool).unwrap_or(false);
         self.spawn_turn(TurnOptions::of(TurnOrigin::Message { unattended: m.origin == "scheduler", one_shot: one_shot_run }));
         Ok((sid, db::codec::api_uuid(&persisted.id)))
     }

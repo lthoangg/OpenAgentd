@@ -35,6 +35,7 @@ mod mcp_hub_tool;
 mod memory_note;
 mod model_facing_text;
 mod note_rows;
+mod one_shot_note;
 mod perf_bench;
 mod perf_seed_reopen;
 mod permission_gate;

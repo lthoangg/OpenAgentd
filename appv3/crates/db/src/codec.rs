@@ -1,5 +1,5 @@
-//! On-disk encoding rules. Ids and datetimes keep the forms the v2
-//! (Python/SQLAlchemy) backend wrote, so existing databases stay readable:
+//! On-disk encoding rules. Every released build wrote these forms (they began
+//! as the SQLAlchemy defaults), so changing one needs a migration:
 //!
 //! | Column type (SQLAlchemy)   | On-disk form                          |
 //! |----------------------------|---------------------------------------|

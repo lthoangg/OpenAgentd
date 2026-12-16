@@ -65,9 +65,10 @@ describes each. Focused commands per surface are in the nested `AGENTS.md`.
   source and rerun its build.
 - Change a release version by hand: the release scripts keep every file in
   step, and `make verify-version` checks them.
-- Stop reading data v2 installs wrote (DB rows, YAML configs and frontmatter,
-  snapshot repos). Wire and on-disk formats may change with the web client in
-  the same commit; name the change in that commit's Impact section.
+- Stop reading data a released v3 build wrote (DB rows, YAML configs and
+  frontmatter, snapshot repos). Data only v2 wrote is not supported. Wire and
+  on-disk formats may change with the web client in the same commit; name the
+  change in that commit's Impact section.
 - Put durable behaviour in an axum route handler (`appv3/crates/api/`):
   handlers validate transport and shape responses; the runtime crates own the rest.
 - Ship desktop-only or mobile-only behaviour in `web/` without the existing

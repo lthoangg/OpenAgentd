@@ -44,8 +44,16 @@ export async function setPluginAutoUpdate(auto: boolean): Promise<PluginUpdates>
   return res.json()
 }
 
-/** Installs the plugin's newest version, after the user saw what it asks for. */
-export async function updatePlugin(name: string): Promise<void> {
-  const res = await fetch(`${apiBaseUrl()}/plugins/bundles/${encodeURIComponent(name)}/update`, { method: 'POST' })
+/**
+ * Installs the waiting version `rev` the user saw and agreed to. The server
+ * refuses (409) when the marketplace has moved on since, and records what
+ * the newer one asks for instead.
+ */
+export async function updatePlugin({ name, rev }: { name: string; rev: string }): Promise<void> {
+  const res = await fetch(`${apiBaseUrl()}/plugins/bundles/${encodeURIComponent(name)}/update`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ rev }),
+  })
   if (!res.ok) await parseDetailOrThrow(res, `POST /plugins/bundles/${name}/update`)
 }

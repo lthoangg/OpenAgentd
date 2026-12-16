@@ -31,7 +31,7 @@ import { plural } from '@/lib/plural'
 import { cn } from '@/lib/utils'
 import { failureToast } from '@/lib/failure-toast'
 import { usePluginMarketplaceQuery } from '@/queries/usePluginsQuery'
-import { usePluginUpdatesQuery, useSetPluginAutoUpdateMutation, useUpdatePluginMutation } from '@/queries/usePluginUpdatesQuery'
+import { usePluginUpdatesQuery, useSetPluginAutoUpdateMutation, useUpdatePluginMutation, useUpdatingPlugins } from '@/queries/usePluginUpdatesQuery'
 import { useToastStore } from '@/stores/useToastStore'
 import { timeAgo } from '@/utils/telemetryFormat'
 
@@ -109,7 +109,7 @@ function MarketplaceRow({
   record: PluginInstallRecord | undefined
   updating: boolean
   onAdd: (p: MarketplacePlugin) => void
-  onUpdate: (p: MarketplacePlugin) => void
+  onUpdate: (p: MarketplacePlugin, rev: string) => void
 }) {
   const line = byline(plugin)
   const adds = addsLine(plugin.adds)
@@ -131,7 +131,7 @@ function MarketplaceRow({
       </div>
       <div className="flex min-h-8 shrink-0 items-center">
         {pending ? (
-          <Button size="sm" aria-label={`Update ${plugin.name}`} pending={updating} onClick={() => onUpdate(plugin)}>
+          <Button size="sm" aria-label={`Update ${plugin.name}`} pending={updating} onClick={() => onUpdate(plugin, pending.rev)}>
             {updating ? 'Updating…' : 'Update'}
           </Button>
         ) : plugin.installed ? (
@@ -173,11 +173,12 @@ export function PluginMarketplace() {
   const [showAll, setShowAll] = useState(false)
   const updates = usePluginUpdatesQuery()
   const update = useUpdatePluginMutation()
+  const updating = useUpdatingPlugins()
   const push = useToastStore((s) => s.push)
   const records = updates.data?.plugins ?? {}
 
-  const handleUpdate = (p: MarketplacePlugin) => {
-    update.mutate(p.id, {
+  const handleUpdate = (p: MarketplacePlugin, rev: string) => {
+    update.mutate({ name: p.id, rev }, {
       onSuccess: () => push({ tone: 'success', title: `Updated ${p.name}` }),
       onError: (cause) => push(failureToast(`Couldn't update ${p.name}`, cause)),
     })
@@ -207,7 +208,7 @@ export function PluginMarketplace() {
             key={p.id}
             plugin={p}
             record={records[p.id]}
-            updating={update.isPending && update.variables === p.id}
+            updating={updating.includes(p.id)}
             onAdd={(entry) => draft(installPrompt(entry))}
             onUpdate={handleUpdate}
           />

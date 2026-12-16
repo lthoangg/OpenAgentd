@@ -161,7 +161,7 @@ describe('Plugin updates', () => {
   it('shows an update that asks for more and installs it on Update; the switch turns updates off', async () => {
     serve({ source: 'cloud', plugins: [plugin({ id: 'office', name: 'Office', installed: true, adds: { tools: 11, permissions: ['workspace'] } })] })
     let records = { auto: true, marketplace: true, plugins: { office: { rev: REV, marketplace: true, pending: { rev: 'c'.repeat(40), asks: ['network access to api.example.com'] } } } }
-    const posts: string[] = []
+    const posts: unknown[] = []
     const puts: unknown[] = []
     server.use(
       http.get('http://localhost/api/plugins/updates', () => HttpResponse.json(records)),
@@ -171,8 +171,8 @@ describe('Plugin updates', () => {
         records = { ...records, auto: body.auto }
         return HttpResponse.json(records)
       }),
-      http.post('http://localhost/api/plugins/bundles/office/update', () => {
-        posts.push('office')
+      http.post('http://localhost/api/plugins/bundles/office/update', async ({ request }) => {
+        posts.push(await request.json())
         records = { ...records, plugins: { office: { rev: 'c'.repeat(40), marketplace: true, pending: undefined as never } } }
         return HttpResponse.json({ ok: true, output: '' })
       }),
@@ -183,7 +183,8 @@ describe('Plugin updates', () => {
     expect(row).toHaveTextContent('Adds 11 tools · Asks for workspace')
     await waitFor(() => expect(row).toHaveTextContent('Update needs your OK. It asks for: network access to api.example.com.'))
     await userEvent.click(within(row).getByRole('button', { name: 'Update Office' }))
-    await waitFor(() => expect(posts).toEqual(['office']))
+    // The OK is for the version the user saw, not whatever is newest by now.
+    await waitFor(() => expect(posts).toEqual([{ rev: 'c'.repeat(40) }]))
     await waitFor(() => expect(within(row).getByText('Installed')).toBeInTheDocument())
 
     const toggle = screen.getByRole('switch', { name: 'Update plugins automatically' })

@@ -1,11 +1,12 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useMutationState, useQuery, useQueryClient } from '@tanstack/react-query'
 import { getPluginUpdates, setPluginAutoUpdate, updatePlugin } from '@/api/client/plugin-updates'
 import { queryKeys } from './keys'
+import { useServerCapability } from './useHealthQuery'
+import { invalidateBundleContent } from './usePluginsQuery'
 
 /** Under ``plugins``, so a reload refreshes it. Kept here, not in `queryKeys`, which loads with the app. */
 const UPDATES_KEY = ['plugins', 'updates'] as const
-import { useServerCapability } from './useHealthQuery'
-import { invalidateBundleContent } from './usePluginsQuery'
+const UPDATE_PLUGIN_KEY = ['plugins', 'update'] as const
 
 /** Update records and the automatic update switch; none on an older server (`api.plugin_updates`). */
 export function usePluginUpdatesQuery() {
@@ -23,14 +24,26 @@ export function useSetPluginAutoUpdateMutation() {
   })
 }
 
-/** Installs a waiting update; the plugins, their content and the records refresh after. */
+/**
+ * Installs a waiting update; the plugins, their content and the records
+ * refresh after (also after a refusal, so a newer request shows).
+ */
 export function useUpdatePluginMutation() {
   const client = useQueryClient()
   return useMutation({
+    mutationKey: UPDATE_PLUGIN_KEY,
     mutationFn: updatePlugin,
     onSettled: () => {
       void client.invalidateQueries({ queryKey: queryKeys.plugins() })
       invalidateBundleContent(client)
     },
+  })
+}
+
+/** Names of the plugins updating now (several can run at once). */
+export function useUpdatingPlugins(): string[] {
+  return useMutationState({
+    filters: { mutationKey: UPDATE_PLUGIN_KEY, status: 'pending' },
+    select: (m) => (m.state.variables as { name: string } | undefined)?.name ?? '',
   })
 }

@@ -584,3 +584,83 @@ async fn stop_during_an_ordered_call_cancels_the_calls_after_it() {
     assert_eq!(results[2], "Cancelled by user.");
     assert!(!log.lock().unwrap().iter().any(|(id, _)| id == "p2"), "{log:?}");
 }
+
+/// A user message with a picture, as an upload or a tool's image becomes.
+fn with_image(text: &str) -> ChatMessage {
+    let parts = vec![ContentBlock::text(text), ContentBlock::ImageData { data: "iVBORw0KGgo=".into(), media_type: "image/png".into() }];
+    ChatMessage::User { content: None, parts: Some(parts), meta: Default::default() }
+}
+
+fn sent_images(sent: &[ChatMessage]) -> usize {
+    sent.iter()
+        .filter_map(|m| match m {
+            ChatMessage::User { parts, .. } | ChatMessage::Tool { parts, .. } => parts.as_ref(),
+            _ => None,
+        })
+        .flatten()
+        .filter(|b| matches!(b, ContentBlock::ImageData { .. } | ContentBlock::ImageUrl { .. }))
+        .count()
+}
+
+fn refused(status: u16) -> appv3_providers::mock::MockTurn {
+    let body = r#"{"error":{"message":"Unsupported parameter: 'messages[1].content[1]' is not supported with this model."}}"#;
+    appv3_providers::mock::MockTurn::Error(appv3_providers::ProviderError::http(status, "https://provider.test/v1", body.into(), vec![]))
+}
+
+/// A model the registry does not describe is sent images. When its
+/// provider refuses that request, the call goes again once without them,
+/// and later calls leave them out from the start.
+#[tokio::test(start_paused = true)]
+async fn images_refused_by_the_provider_are_left_out_and_the_turn_goes_on() {
+    use appv3_providers::mock::MockProvider;
+    let model = "mock:images-refused";
+    let provider = Arc::new(MockProvider::new(vec![refused(400), MockProvider::text("It is a chart."), MockProvider::text("Still here.")]));
+    let agent = Agent::new(provider.clone(), "code", "You help.", vec![], Some(model.into()));
+    let root = tempfile::tempdir().unwrap();
+
+    let out = agent.run(vec![with_image("what is this?")], run_opts(root.path(), None)).await.unwrap();
+
+    {
+        let calls = provider.calls.lock().unwrap();
+        assert_eq!(calls.len(), 2, "one retry");
+        assert_eq!(sent_images(&calls[0].0), 1);
+        assert_eq!(sent_images(&calls[1].0), 0);
+        assert!(format!("{:?}", calls[1].0).contains("can't view images"), "{:?}", calls[1].0);
+    }
+    assert!(matches!(out.messages.last(), Some(ChatMessage::Assistant(a)) if a.content.as_deref() == Some("It is a chart.")), "{:?}", out.messages.last());
+    assert!(!appv3_providers::registry::may_take_images(Some(model)));
+
+    agent.run(vec![with_image("and this?")], run_opts(root.path(), None)).await.unwrap();
+    assert_eq!(sent_images(&provider.calls.lock().unwrap()[2].0), 0, "a text-only model is not sent images again");
+}
+
+/// A 400 for a request without images is the request's fault: no retry.
+#[tokio::test(start_paused = true)]
+async fn a_refused_request_without_images_is_not_retried() {
+    use appv3_providers::mock::MockProvider;
+    let provider = Arc::new(MockProvider::new(vec![refused(400), MockProvider::text("unused")]));
+    let agent = Agent::new(provider.clone(), "code", "You help.", vec![], Some("mock:no-images".into()));
+    let root = tempfile::tempdir().unwrap();
+
+    let err = agent.run(vec![ChatMessage::user("hi")], run_opts(root.path(), None)).await.unwrap_err();
+
+    assert!(matches!(err, AgentError::Request { status: Some(400), .. }), "{err:?}");
+    assert_eq!(provider.calls.lock().unwrap().len(), 1);
+}
+
+/// When the call without images fails too, the images were not the cause:
+/// the model keeps taking images, and the first error is the one reported.
+#[tokio::test(start_paused = true)]
+async fn a_request_refused_with_and_without_images_keeps_the_model_able_to_see() {
+    use appv3_providers::mock::MockProvider;
+    let model = "mock:refuses-everything";
+    let provider = Arc::new(MockProvider::new(vec![refused(400), refused(400)]));
+    let agent = Agent::new(provider.clone(), "code", "You help.", vec![], Some(model.into()));
+    let root = tempfile::tempdir().unwrap();
+
+    let err = agent.run(vec![with_image("what is this?")], run_opts(root.path(), None)).await.unwrap_err();
+
+    assert!(matches!(err, AgentError::Request { status: Some(400), .. }), "{err:?}");
+    assert_eq!(provider.calls.lock().unwrap().len(), 2);
+    assert!(appv3_providers::registry::may_take_images(Some(model)));
+}

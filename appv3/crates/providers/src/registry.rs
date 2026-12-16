@@ -663,10 +663,32 @@ fn registry_capabilities(model_id: Option<&str>) -> Value {
 }
 
 /// Whether images may go to `model_id`: false only when the registry lists
-/// its inputs without images. A model the registry does not describe may
-/// take them, and its provider says so if it does not.
+/// its inputs without images, or its provider refused a request that carried
+/// them ([`mark_text_only`]). A model the registry does not describe may take
+/// them, and its provider says so if it does not.
 pub fn may_take_images(model_id: Option<&str>) -> bool {
+    if model_id.is_some_and(|id| TEXT_ONLY.read().unwrap().contains(&id.to_lowercase())) {
+        return false;
+    }
     takes_images(&registry_capabilities(model_id))
+}
+
+/// Models whose provider refused a request with images, while a request
+/// without them went through. Kept in memory only: a provider that adds
+/// image input is used again after a restart.
+static TEXT_ONLY: std::sync::LazyLock<std::sync::RwLock<std::collections::HashSet<String>>> = std::sync::LazyLock::new(Default::default);
+
+/// Sends no more images to `model_id` in this process.
+pub fn mark_text_only(model_id: &str) {
+    tracing::info!("model_marked_text_only model={model_id}");
+    TEXT_ONLY.write().unwrap().insert(model_id.to_lowercase());
+}
+
+/// What a model that cannot view images reads in place of one. `label` names
+/// the image, as `Image: chart.png`.
+pub fn no_images_note(label: &str, model_id: Option<&str>) -> String {
+    let model = model_id.unwrap_or("This model");
+    format!("[{label}] {model} can't view images. Get what you need from it another way (OCR, image tools, or the data it was made from), or ask the user what it shows.")
 }
 
 fn takes_images(caps: &Value) -> bool {

@@ -2,6 +2,7 @@
 
 mod dispatch;
 mod gate;
+mod images;
 mod pause;
 use dispatch::ToolProgress;
 use pause::Pause;
@@ -414,25 +415,50 @@ impl Agent {
         let model_span = otel_hook.map(|o| (o, o.start_model_span(ctx, &req)));
         let span_ctx = model_span.as_ref().map(|(_, s)| s.ctx()).or_else(appv3_core::otel::current);
         let call = appv3_core::otel::scope(span_ctx, async {
-            let ModelRequest { messages, system_prompt } = Self::prepare_call(hooks, ctx, state, req).await;
+            let ModelRequest { mut messages, system_prompt } = Self::prepare_call(hooks, ctx, state, req).await;
+            let model = active.named();
+            if !appv3_providers::registry::may_take_images(model) {
+                images::replace_images(&mut messages, model);
+            }
             if let Some((o, span)) = &model_span {
                 o.record_request(span, ctx, &system_prompt, tool_defs, &messages);
             }
-            stream_and_assemble(StreamArgs {
-                ctx,
-                state,
-                hooks,
-                interrupt: opts.interrupt.as_ref(),
-                hard_cancel: opts.hard_cancel.as_ref(),
-                system_prompt: &system_prompt,
-                messages,
-                tool_defs,
-                provider: active.provider.clone(),
-                label: &label,
-                agent_name: &self.name,
-                agent_id: &self.id,
-            })
-            .await
+            // Kept for one call without images, should the provider refuse them.
+            let mut without_images = images::has_images(&messages).then(|| messages.clone());
+            let mut refused = None;
+            loop {
+                let result = stream_and_assemble(StreamArgs {
+                    ctx,
+                    state: &mut *state,
+                    hooks,
+                    interrupt: opts.interrupt.as_ref(),
+                    hard_cancel: opts.hard_cancel.as_ref(),
+                    system_prompt: &system_prompt,
+                    messages,
+                    tool_defs,
+                    provider: active.provider.clone(),
+                    label: &label,
+                    agent_name: &self.name,
+                    agent_id: &self.id,
+                })
+                .await;
+                match (result, without_images.take()) {
+                    (Err(e @ ModelError::Agent(AgentError::Request { status: Some(400), .. })), Some(mut retry)) => {
+                        tracing::warn!("llm_images_refused model={label}: retrying once without images");
+                        images::replace_images(&mut retry, model);
+                        messages = retry;
+                        refused = Some(e);
+                    }
+                    (Ok(done), _) => {
+                        if let (Some(_), Some(m)) = (&refused, model) {
+                            appv3_providers::registry::mark_text_only(m);
+                        }
+                        break Ok(done);
+                    }
+                    // Refused without images too: the images were not the cause.
+                    (Err(e), _) => break Err(refused.unwrap_or(e)),
+                }
+            }
         })
         .await;
         if let Some((o, span)) = &model_span {

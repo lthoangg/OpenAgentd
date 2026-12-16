@@ -17,6 +17,7 @@
 #![forbid(unsafe_code)]
 
 mod agents;
+mod asks;
 mod contributes;
 mod find;
 mod fingerprint;
@@ -36,6 +37,7 @@ mod tests;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
+pub use asks::new_asks;
 pub use contributes::{check_settings_schema, Command, Contributes, Keybinding, Panel, PanelPlacement, SettingsPage, StatusItem, ThemeFile};
 pub use find::discover;
 pub use loader::{data_dir_name, load};

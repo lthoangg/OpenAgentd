@@ -908,6 +908,80 @@ fn add_by_name_installs_the_marketplace_entry_at_its_pins() {
     assert_eq!(posts, ["POST /v1/plugins/review-kit/installs"], "counted like the pinned command");
 }
 
+/// Moves the marketplace's review-kit entry to the repository's next commit,
+/// after `change` edits the plugin, and serves the new list.
+fn next_pin(sb: &Sandbox, change: impl FnOnce(&Path)) -> (Stub, String) {
+    let repo = sb.path("repo");
+    change(&repo.join("plugins/review-kit"));
+    commit_all(&repo);
+    let rev = git(&repo, &["rev-parse", "HEAD"]);
+    let entry = json!({"id": "review-kit", "name": "Review kit", "description": "d", "source": file_url(&repo),
+        "path": "plugins/review-kit", "rev": rev, "sha256": fingerprint(&repo.join("plugins/review-kit"))});
+    let stub = Stub::start(vec![("GET", "/v1/plugins", 200, json!({"version": 1, "plugins": [entry]}).to_string())]);
+    (stub, rev)
+}
+
+fn install_record(sb: &Sandbox) -> Value {
+    serde_json::from_str::<Value>(&std::fs::read_to_string(sb.path("config/plugin-installs.json")).unwrap()).unwrap()["plugins"]["review-kit"].clone()
+}
+
+#[test]
+fn update_installs_a_pin_that_asks_for_nothing_new_and_waits_on_one_that_does() {
+    if !have_git() {
+        eprintln!("note: git is not installed; skipping update_installs_a_pin_that_asks_for_nothing_new_and_waits_on_one_that_does");
+        return;
+    }
+    let sb = Sandbox::new();
+    let Listed { stub, rev: first, .. } = listed(&sb, "review-kit");
+    let o = with_marketplace(&sb, stub.port, &["plugin", "add", "review-kit", "--yes"]);
+    assert_eq!(code(&o), 0, "{}\n{}", stdout(&o), stderr(&o));
+    assert_eq!(install_record(&sb)["rev"], json!(first));
+    let installed = sb.plugins().join("review-kit");
+
+    // Up to date: nothing moves.
+    let o = with_marketplace(&sb, stub.port, &["plugin", "update", "--auto"]);
+    assert_eq!(code(&o), 0, "{}\n{}", stdout(&o), stderr(&o));
+    assert!(stdout(&o).contains("review-kit is up to date"), "{}", stdout(&o));
+
+    // Asks for nothing new: installs unattended, and keeps the old copy.
+    let (stub, second) = next_pin(&sb, |p| write(&p.join("NOTES.md"), "new notes"));
+    let o = with_marketplace(&sb, stub.port, &["plugin", "update", "--auto"]);
+    assert_eq!(code(&o), 0, "{}\n{}", stdout(&o), stderr(&o));
+    assert!(stdout(&o).contains(&format!("Updated review-kit to {}", &second[..12])), "{}", stdout(&o));
+    assert!(installed.join("NOTES.md").is_file());
+    assert!(sb.plugins().join(".agentd-backup-review-kit/plugin.json").is_file());
+    let record = install_record(&sb);
+    assert_eq!((&record["rev"], &record["previous_rev"], &record["auto_updated"]), (&json!(second), &json!(first), &json!(true)));
+
+    // Asks for a new MCP server: waits for an OK and changes nothing.
+    let (stub, third) = next_pin(&sb, |p| {
+        let servers = json!({"$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+            "mcpServers": {"docs": {"type": "streamable-http", "url": "https://docs.example.com/mcp"},
+                           "extra": {"type": "streamable-http", "url": "https://extra.example.com/mcp"}}});
+        write(&p.join("mcp.json"), &servers.to_string());
+    });
+    let o = with_marketplace(&sb, stub.port, &["plugin", "update", "--auto"]);
+    assert_eq!(code(&o), 0, "{}\n{}", stdout(&o), stderr(&o));
+    assert!(stdout(&o).contains("a new MCP server, extra"), "{}", stdout(&o));
+    assert!(!std::fs::read_to_string(installed.join("mcp.json")).unwrap().contains("extra"));
+    let record = install_record(&sb);
+    assert_eq!((&record["rev"], &record["pending"]["rev"]), (&json!(second), &json!(third)));
+    // Without --yes and nobody to ask, it says how; with --yes it installs.
+    assert_eq!(code(&with_marketplace(&sb, stub.port, &["plugin", "update", "review-kit"])), 2);
+    let o = with_marketplace(&sb, stub.port, &["plugin", "update", "review-kit", "--yes"]);
+    assert_eq!(code(&o), 0, "{}\n{}", stdout(&o), stderr(&o));
+    assert!(std::fs::read_to_string(installed.join("mcp.json")).unwrap().contains("extra"));
+    let record = install_record(&sb);
+    assert_eq!((&record["rev"], record.get("pending"), &record["auto_updated"]), (&json!(third), None, &Value::Null));
+
+    // Removing it drops the record; a plugin from a folder is never updated.
+    sb.run(&["plugin", "remove", "review-kit", "--yes"]);
+    assert_eq!(install_record(&sb), Value::Null);
+    let o = with_marketplace(&sb, stub.port, &["plugin", "update", "review-kit"]);
+    assert_eq!(code(&o), 1);
+    assert!(stderr(&o).contains("was not installed from the marketplace"), "{}", stderr(&o));
+}
+
 #[test]
 fn add_by_name_says_why_it_cannot_and_installs_nothing() {
     if !have_git() {

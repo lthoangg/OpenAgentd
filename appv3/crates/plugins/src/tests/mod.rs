@@ -1,6 +1,7 @@
 //! Unit tests, grouped by the part of the format they cover. Each builds a
 //! throw-away plugin folder with [`Fixture`].
 
+mod asks;
 mod code;
 mod contributes;
 mod discover;

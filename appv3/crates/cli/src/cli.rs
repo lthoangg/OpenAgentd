@@ -555,6 +555,15 @@ pub enum PluginCmd {
     /// the code does not load.
     #[command(verbatim_doc_comment)]
     Check(PluginCheckArgs),
+    /// Update marketplace plugins to their newest reviewed commit
+    ///
+    /// An update that asks for nothing new (no new permission, network host,
+    /// MCP server or page origin) installs; one that asks for more is shown
+    /// and needs your OK. The previous version is kept and put back if the
+    /// new one does not load. Plugins from a folder or a git URL are never
+    /// updated here.
+    #[command(verbatim_doc_comment)]
+    Update(PluginUpdateArgs),
 }
 
 #[derive(Debug, Args)]
@@ -596,6 +605,19 @@ pub struct PluginToggleArgs {
 pub struct PluginCheckArgs {
     /// The plugin folder
     pub folder: PathBuf,
+}
+
+#[derive(Debug, Args)]
+pub struct PluginUpdateArgs {
+    /// One plugin's name; every marketplace plugin when left out
+    pub name: Option<String>,
+    /// Install an update that asks for more without asking
+    #[arg(short, long)]
+    pub yes: bool,
+    /// Unattended (the server's daily check): install only updates that ask
+    /// for nothing new and leave the rest waiting for an OK
+    #[arg(long, conflicts_with = "yes")]
+    pub auto: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, ValueEnum)]

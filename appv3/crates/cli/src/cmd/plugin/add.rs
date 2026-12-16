@@ -176,6 +176,22 @@ pub(super) fn add(args: &PluginAddArgs) -> Result<ExitCode> {
         emit(&[vec![ind(2), sp(Tone::Dim, "New sessions get its skills, MCP servers and tools.")]]);
     }
     println!();
+    // A pinned install from a git URL is recorded, so `agentd plugin update`
+    // can move it to a newer pin; a marketplace one updates by itself.
+    if let (Some(rev), Some(sha256), Source::Git(_)) = (&rev, &sha256, &source) {
+        let record = appv3_core::plugin_installs::Install {
+            source: entry.as_ref().map(|e| e.source.clone()).unwrap_or_else(|| args.source.clone()),
+            path: path.as_ref().map(|p| p.to_string_lossy().into_owned()),
+            rev: rev.clone(),
+            sha256: sha256.clone(),
+            marketplace: entry.is_some(),
+            installed_at: appv3_core::plugin_installs::now(),
+            ..Default::default()
+        };
+        if let Err(e) = appv3_core::plugin_installs::update(&ctx.config_dir, |all| all.plugins.insert(bundle.name.clone(), record)) {
+            emit(&[verdict(Tone::Warn, "⚠", &format!("Installed, but could not record where it came from ({e:#}); it will not update by itself"))]);
+        }
+    }
     // A marketplace install (pinned by commit and fingerprint) counts itself.
     if let (Some(rev), Some(sha256)) = (&rev, &sha256) {
         crate::client::block_on(appv3_api::marketplace::count_install(&bundle.name, rev, sha256));

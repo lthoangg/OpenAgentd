@@ -23,6 +23,7 @@ mod server;
 mod source;
 mod summary;
 mod toggle;
+mod update;
 
 use crate::cli::PluginCmd;
 use anyhow::Result;
@@ -38,6 +39,7 @@ pub fn plugin(cmd: &PluginCmd) -> Result<ExitCode> {
         PluginCmd::Disable(a) => toggle::toggle(a, false),
         PluginCmd::List => list::list(),
         PluginCmd::Check(a) => check::check(a),
+        PluginCmd::Update(a) => update::update(a),
     }
 }
 

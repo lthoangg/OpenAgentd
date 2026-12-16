@@ -74,6 +74,9 @@ pub(super) fn remove(args: &PluginRemoveArgs) -> Result<ExitCode> {
     if data.exists() {
         emit(&[vec![ind(2), sp(Tone::Dim, format!("Data folder kept: {}", pth(&data)))]]);
     }
+    if let Err(e) = appv3_core::plugin_installs::update(&ctx.config_dir, |all| all.plugins.shift_remove(&name)) {
+        emit(&[verdict(Tone::Warn, "⚠", &format!("Could not update plugin-installs.json: {e:#}"))]);
+    }
     emit(&reload_server(&name, Change::Removed).0);
     println!();
     Ok(ExitCode::SUCCESS)

@@ -12,6 +12,7 @@ pub mod mimetypes;
 pub mod otel;
 pub mod path_locks;
 pub mod platform;
+pub mod plugin_installs;
 pub mod proctree;
 pub mod pyjson;
 pub mod pymath;

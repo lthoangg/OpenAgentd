@@ -7,7 +7,7 @@
  * what its code may do, and Reload rescans the plugin folders. Single-file
  * plugins stay read-only: they are files in the plugin folder, loaded once per
  * backend process, so the page surfaces what otherwise only reaches the
- * backend log — load errors, and v2 Python plugins that v3 does not run.
+ * backend log: load errors.
  */
 import { Fragment, useEffect, useId, useState, type ReactNode } from 'react'
 import { Puzzle } from 'lucide-react'

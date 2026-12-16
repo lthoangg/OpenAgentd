@@ -13,7 +13,7 @@ import type {
 export interface HealthResponse {
   status: string
   version: string
-  /** Optional server features (v3). Absent on v2, which has none of them. */
+  /** Server features a client may rely on; a server from before one was added does not list it. */
   capabilities?: string[]
 }
 

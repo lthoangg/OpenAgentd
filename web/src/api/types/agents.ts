@@ -28,7 +28,7 @@ export interface AgentInfo {
   name: string
   description: string
   model: string | null
-  /** The agent file's thinking level; v2 backends omit it. */
+  /** The agent file's thinking level; null when it sets none. */
   thinking_level?: string | null
   summary_trigger_tokens?: number
   tools: AgentToolInfo[]

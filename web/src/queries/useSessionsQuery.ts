@@ -182,8 +182,8 @@ export function findCachedSession(queryClient: ReturnType<typeof useQueryClient>
  * Every session running or waiting on the user, whatever page it sits on.
  * Kept in the infinite-list shape so the in-place row patches (turn state,
  * titles) reach it like any other session list; the global event stream
- * refetches it when a session joins or leaves. A v2 server ignores ``active``
- * and returns a normal page, so callers filter the rows they show.
+ * refetches it when a session joins or leaves. Callers filter the rows they
+ * show (waiting on the user, or at work).
  */
 export function useActiveSessionsQuery() {
   return useInfiniteQuery({

@@ -43,8 +43,8 @@ export const CAPABILITY = {
 
 /**
  * Whether the connected backend advertises `name` in `/health/ready`. False
- * while loading and on v2 (which reports none), so callers keep their v2
- * behaviour (polling, hidden v3-only UI) until the server opts in.
+ * while loading and on a server that predates the feature, so callers keep
+ * their fallback (polling, hidden UI) until the server opts in.
  */
 export function useServerCapability(name: string): boolean {
   const { data } = useHealthQuery()

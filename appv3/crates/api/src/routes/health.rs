@@ -14,8 +14,9 @@ pub fn router() -> Router<AppState> {
     Router::new().route("/live", get(live)).route("/ready", get(ready))
 }
 
-/// Optional features the web UI can rely on (v2 reports none): push events
-/// that replace polling, and the plugin and module status APIs.
+/// Features the web UI can rely on, so a newer client keeps its fallback on a
+/// server from before one was added: push events that replace polling, and
+/// the plugin and module status APIs.
 /// `chat.command_files`: a chat message `/name args` runs the user's command
 /// file of that name, so the client sends it as typed instead of expanding it.
 pub const CAPABILITIES: &[&str] = &[

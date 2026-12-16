@@ -124,7 +124,6 @@ pub fn serve(args: &ServeArgs) -> anyhow::Result<()> {
         tracing::warn!("env_notice {n}");
     }
     appv3_providers::credentials_migration::warn_ignored_dotenv_credentials();
-    crate::dotenv::migrate();
     if let Some(p) = args.parent_pid {
         start_parent_watch(p);
     }

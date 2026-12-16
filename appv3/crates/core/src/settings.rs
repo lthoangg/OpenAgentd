@@ -37,48 +37,11 @@ pub struct Settings {
     pub database_path: PathBuf,
 }
 
-fn env_str(key: &str) -> Option<String> {
-    std::env::var(key).ok().filter(|v| !v.is_empty())
-}
-
-/// Variables moved to the `OPENAGENTD_` prefix in v3.32.0, as (new, old).
-/// The old names are generic (`API_PORT`, `DATABASE_URL`, `LOG_LEVEL`), so a
-/// project's variables could configure the app. Standard names of other
-/// tools keep theirs (`OTEL_EXPORTER_OTLP_ENDPOINT`, `RUST_LOG`, `NO_COLOR`,
-/// provider `*_API_KEY` / `*_BASE_URL`). `APP_ENV` is handled by
-/// [`mode_from_env`].
-pub const RENAMED_ENV: [(&str, &str); 19] = [
-    ("OPENAGENTD_HOST", "API_HOST"),
-    ("OPENAGENTD_PORT", "API_PORT"),
-    ("OPENAGENTD_ALLOW_INSECURE_LAN", "API_ALLOW_INSECURE_LAN"),
-    ("OPENAGENTD_CORS_ORIGINS", "CORS_ORIGINS"),
-    ("OPENAGENTD_LOG_LEVEL", "LOG_LEVEL"),
-    ("OPENAGENTD_FILE_LOG_LEVEL", "FILE_LOG_LEVEL"),
-    ("OPENAGENTD_DATABASE_URL", "DATABASE_URL"),
-    ("OPENAGENTD_AGENTS_DIR", "AGENTS_DIR"),
-    ("OPENAGENTD_SKILLS_DIR", "SKILLS_DIR"),
-    ("OPENAGENTD_CHAT_WORKSPACE_DIR", "CHAT_WORKSPACE_DIR"),
-    ("OPENAGENTD_WEB_FETCH_ALLOW_PRIVATE_NETWORK", "WEB_FETCH_ALLOW_PRIVATE_NETWORK"),
-    ("OPENAGENTD_SNAPSHOT_MAINTENANCE_ENABLED", "SNAPSHOT_MAINTENANCE_ENABLED"),
-    ("OPENAGENTD_SNAPSHOT_SEED_OBJECTS", "SNAPSHOT_SEED_OBJECTS"),
-    ("OPENAGENTD_SNAPSHOT_MAINTENANCE_INTERVAL_HOURS", "SNAPSHOT_MAINTENANCE_INTERVAL_HOURS"),
-    ("OPENAGENTD_SNAPSHOT_MAINTENANCE_START_DELAY_SECONDS", "SNAPSHOT_MAINTENANCE_START_DELAY_SECONDS"),
-    ("OPENAGENTD_SNAPSHOT_MAX_BYTES", "SNAPSHOT_MAX_BYTES"),
-    ("OPENAGENTD_OTEL_SLOW_SPAN_MS", "OTEL_SLOW_SPAN_MS"),
-    ("OPENAGENTD_OTEL_SPAN_SAMPLE_RATIO", "OTEL_SPAN_SAMPLE_RATIO"),
-    ("OPENAGENTD_OTEL_RETENTION_SWEEP_INTERVAL_HOURS", "OTEL_RETENTION_SWEEP_INTERVAL_HOURS"),
-];
-
-/// A setting's value: `name`, else its pre-v3.32.0 name from
-/// [`RENAMED_ENV`] (noting the rename). Empty values count as unset.
+/// A setting's value from the environment. Empty values count as unset.
+/// Settings use the `OPENAGENTD_` prefix so a project's generic variables
+/// (`API_PORT`, `DATABASE_URL`, `LOG_LEVEL`) cannot configure the app.
 pub fn env_var(name: &str) -> Option<String> {
-    if let Some(v) = env_str(name) {
-        return Some(v);
-    }
-    let (_, old) = RENAMED_ENV.iter().find(|(new, _)| *new == name)?;
-    let v = env_str(old)?;
-    crate::env::notice(format!("{old} is deprecated; set {name} instead"));
-    Some(v)
+    std::env::var(name).ok().filter(|v| !v.is_empty())
 }
 
 fn env_bool(key: &str, default: bool) -> bool {
@@ -141,9 +104,6 @@ fn abs(p: &str) -> PathBuf {
 
 /// Overrides the mode the build picks (`production` or `development`).
 pub const MODE_ENV: &str = "OPENAGENTD_ENV";
-/// The mode's name before v3.32.0. A generic name other programs use too, so
-/// only `production` and `development` count, and a note asks for the new one.
-const OLD_MODE_ENV: &str = "APP_ENV";
 
 /// The build picks the mode: the installed app (a release build) is
 /// production and `cargo run` (a debug build) is development, whatever the
@@ -160,21 +120,15 @@ fn is_mode(v: &str) -> bool {
     matches!(v, "production" | "development")
 }
 
-/// The mode from the real environment: `OPENAGENTD_ENV`, else a
-/// `production`/`development` `APP_ENV`, else [`build_default_mode`].
+/// The mode from the real environment: `OPENAGENTD_ENV`, else [`build_default_mode`].
 /// `Err` names an `OPENAGENTD_ENV` that is not a mode; the CLI refuses to
 /// start on it. Read before any `.env` file: the mode picks the config dir
 /// whose `.env` is read, so a file cannot pick it.
 pub fn mode_from_env() -> Result<String, String> {
-    if let Some(v) = env_str(MODE_ENV) {
-        return if is_mode(&v) { Ok(v) } else { Err(format!("{MODE_ENV}={v} is not a mode; use production or development")) };
-    }
-    match env_str(OLD_MODE_ENV) {
-        Some(v) if is_mode(&v) => {
-            crate::env::notice(format!("{OLD_MODE_ENV} is deprecated; set {MODE_ENV}={v} instead"));
-            Ok(v)
-        }
-        _ => Ok(build_default_mode().into()),
+    match env_var(MODE_ENV) {
+        Some(v) if is_mode(&v) => Ok(v),
+        Some(v) => Err(format!("{MODE_ENV}={v} is not a mode; use production or development")),
+        None => Ok(build_default_mode().into()),
     }
 }
 
@@ -185,7 +139,7 @@ pub fn app_env_from_env() -> String {
 
 /// The config dir for `app_env`: `OPENAGENTD_CONFIG_DIR`, or the mode's default.
 pub fn config_dir_from_env(app_env: &str) -> PathBuf {
-    env_str("OPENAGENTD_CONFIG_DIR").map(|p| abs(&p)).unwrap_or_else(|| default_dirs(app_env).2)
+    env_var("OPENAGENTD_CONFIG_DIR").map(|p| abs(&p)).unwrap_or_else(|| default_dirs(app_env).2)
 }
 
 impl Settings {
@@ -193,12 +147,12 @@ impl Settings {
     pub fn from_env() -> Self {
         let app_env = app_env_from_env();
         let (d_data, d_ws, d_cfg, d_state, d_cache) = default_dirs(&app_env);
-        let data_dir = env_str("OPENAGENTD_DATA_DIR").map(|p| abs(&p)).unwrap_or(d_data);
-        let config_dir = env_str("OPENAGENTD_CONFIG_DIR").map(|p| abs(&p)).unwrap_or(d_cfg);
-        let state_dir = env_str("OPENAGENTD_STATE_DIR").map(|p| abs(&p)).unwrap_or(d_state);
-        let cache_dir = env_str("OPENAGENTD_CACHE_DIR").map(|p| abs(&p)).unwrap_or(d_cache);
-        let workspace_dir = env_str("OPENAGENTD_WORKSPACE_DIR").map(|p| abs(&p)).unwrap_or(d_ws);
-        let worktrees_dir = worktrees_dir_for(&app_env, env_str("OPENAGENTD_WORKTREES_DIR").as_deref(), env_str("OPENAGENTD_DATA_DIR").is_some(), &data_dir);
+        let data_dir = env_var("OPENAGENTD_DATA_DIR").map(|p| abs(&p)).unwrap_or(d_data);
+        let config_dir = env_var("OPENAGENTD_CONFIG_DIR").map(|p| abs(&p)).unwrap_or(d_cfg);
+        let state_dir = env_var("OPENAGENTD_STATE_DIR").map(|p| abs(&p)).unwrap_or(d_state);
+        let cache_dir = env_var("OPENAGENTD_CACHE_DIR").map(|p| abs(&p)).unwrap_or(d_cache);
+        let workspace_dir = env_var("OPENAGENTD_WORKSPACE_DIR").map(|p| abs(&p)).unwrap_or(d_ws);
+        let worktrees_dir = worktrees_dir_for(&app_env, env_var("OPENAGENTD_WORKTREES_DIR").as_deref(), env_var("OPENAGENTD_DATA_DIR").is_some(), &data_dir);
         let database_path = match env_var("OPENAGENTD_DATABASE_URL") {
             Some(url) => {
                 let path = url.strip_prefix("sqlite+aiosqlite:///").or_else(|| url.strip_prefix("sqlite:///")).unwrap_or(&url);
@@ -210,7 +164,7 @@ impl Settings {
         let server_yaml = crate::server_yaml::read_server_yaml_at(&config_dir.join("server.yaml")).unwrap_or_default();
         let cors_origins = env_var("OPENAGENTD_CORS_ORIGINS").map(|raw| crate::server_yaml::parse_origins(&raw)).or(server_yaml.cors_origins);
         let sep = if cfg!(windows) { ';' } else { ':' };
-        let plugins_dirs = env_str("OPENAGENTD_PLUGINS_DIRS")
+        let plugins_dirs = env_var("OPENAGENTD_PLUGINS_DIRS")
             .map(|raw| raw.split(sep).filter(|s| !s.trim().is_empty()).map(PathBuf::from).collect())
             .unwrap_or_else(|| vec![config_dir.join("plugins")]);
         Self {

@@ -16,16 +16,15 @@
 //!   when it shuts down gracefully, so a server stopped from outside the CLI
 //!   leaves nothing behind.
 //!
-//! v2 and older v3 builds wrote a bare pid. Such a record (or one written
-//! where the start time cannot be read) is trusted only while that pid runs
-//! an `agentd` or `openagentd` executable.
+//! A record written where the start time cannot be read is trusted only
+//! while that pid runs an `agentd` or `openagentd` executable.
 //!
 //! The pid stays in this file: no network route reports it.
 
 use std::fs::File;
 use std::path::PathBuf;
 
-const LEGACY_EXE_NAMES: [&str; 2] = ["agentd", "openagentd"];
+const SERVER_EXE_NAMES: [&str; 2] = ["agentd", "openagentd"];
 
 pub fn record_file() -> PathBuf {
     appv3_core::settings().state_dir.join("openagentd.pid")
@@ -52,7 +51,7 @@ impl Phase {
     }
 }
 
-/// One parsed record. `start` is `None` for a bare-pid record.
+/// One parsed record. `start` is `None` when it could not be read.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Record {
     pid: i32,
@@ -61,26 +60,20 @@ struct Record {
 }
 
 impl Record {
-    /// `pid=<pid> start=<start time> state=<phase>`, or a v2 bare pid. The
-    /// first non-empty line counts; a pid below 2 is no pid (signalling 0
-    /// would reach this process's own group, 1 is init).
+    /// `pid=<pid> start=<start time> state=<phase>`. The first non-empty
+    /// line counts; a pid below 2 is no pid (signalling 0 would reach this
+    /// process's own group, 1 is init).
     fn parse(text: &str) -> Option<Record> {
         let line = text.lines().map(str::trim).find(|l| !l.is_empty())?;
-        let (pid, start, phase) = match line.parse::<i32>() {
-            Ok(pid) => (Some(pid), None, Phase::Running),
-            Err(_) => {
-                let (mut pid, mut start, mut phase) = (None, None, Phase::Running);
-                for word in line.split_whitespace() {
-                    match word.split_once('=') {
-                        Some(("pid", v)) => pid = v.parse().ok(),
-                        Some(("start", v)) => start = v.parse().ok(),
-                        Some(("state", "starting")) => phase = Phase::Starting,
-                        _ => {}
-                    }
-                }
-                (pid, start, phase)
+        let (mut pid, mut start, mut phase) = (None, None, Phase::Running);
+        for word in line.split_whitespace() {
+            match word.split_once('=') {
+                Some(("pid", v)) => pid = v.parse().ok(),
+                Some(("start", v)) => start = v.parse().ok(),
+                Some(("state", "starting")) => phase = Phase::Starting,
+                _ => {}
             }
-        };
+        }
         Some(Record { pid: pid.filter(|&p| p > 1)?, start, phase })
     }
 
@@ -154,7 +147,7 @@ fn classify(record: Record, vouched_for: bool) -> ServerProcess {
 fn vouched(pid: i32, start: Option<u64>) -> bool {
     match start {
         Some(s) => process_start_time(pid) == Some(s),
-        None => exe_stem(pid).is_some_and(|n| LEGACY_EXE_NAMES.contains(&n.as_str())),
+        None => exe_stem(pid).is_some_and(|n| SERVER_EXE_NAMES.contains(&n.as_str())),
     }
 }
 
@@ -322,17 +315,16 @@ mod tests {
     use super::*;
 
     #[test]
-    fn records_round_trip_and_v2_bare_pids_still_parse() {
+    fn records_round_trip() {
         let r = Record { pid: 4321, start: Some(99), phase: Phase::Starting };
         assert_eq!(Record::parse(&r.render()), Some(r));
-        assert_eq!(Record::parse("4321\n"), Some(Record { pid: 4321, start: None, phase: Phase::Running }));
-        assert_eq!(Record::parse("\n  77 \n88\n").map(|r| r.pid), Some(77), "the first line counts");
+        assert_eq!(Record::parse("\n  pid=77 \npid=88\n").map(|r| r.pid), Some(77), "the first line counts");
         assert_eq!(Record::parse("pid=5 state=running").map(|r| r.start), Some(None));
     }
 
     #[test]
     fn no_record_names_this_process_group_or_init() {
-        for text in ["0", "1", "-5", "pid=0 start=3", "start=3 state=running", "garbage", ""] {
+        for text in ["4321", "pid=1", "pid=-5", "pid=0 start=3", "start=3 state=running", "garbage", ""] {
             assert_eq!(Record::parse(text), None, "{text:?}");
         }
     }

@@ -364,7 +364,7 @@ async fn oauth_callback(AxPath(id): AxPath<String>, raw: Bytes) -> ApiResult<Res
 
 // ── diagnostics ─────────────────────────────────────────────────────────────
 
-const SECRET_FIELDS: [&str; 17] = [
+const SECRET_FIELDS: [&str; 16] = [
     "ZAI_API_KEY",
     "GOOGLE_API_KEY",
     "ANTHROPIC_API_KEY",
@@ -381,7 +381,6 @@ const SECRET_FIELDS: [&str; 17] = [
     "LOCALAI_API_KEY",
     "VERTEXAI_API_KEY",
     "CLOUDFLARE_API_TOKEN",
-    "DATABASE_URL",
 ];
 const MAX_DIR_ENTRIES: usize = 1000;
 
@@ -433,16 +432,13 @@ fn tail(path: &Path, n: usize) -> Vec<String> {
 }
 
 fn secret_present(name: &str) -> bool {
-    if name == "DATABASE_URL" {
-        return true; // v2 defaults it to the SQLite path under DATA_DIR.
-    }
     std::env::var(name).map(|v| !v.trim().is_empty()).unwrap_or(false)
 }
 
 fn safe_env() -> Map<String, Value> {
     let mut out = Map::new();
     for (k, v) in std::env::vars() {
-        if !["OPENAGENTD_", "APP_", "PYTHON"].iter().any(|p| k.starts_with(p)) {
+        if !k.starts_with("OPENAGENTD_") {
             continue;
         }
         let up = k.to_uppercase();

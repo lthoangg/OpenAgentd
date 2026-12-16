@@ -5,7 +5,8 @@
 //! `PUT /api/plugins/bundles/{name}` turns one on or off.
 //!
 //! What plugin folders add to the app (`crate::plugin_ui`):
-//! `GET /contributions` lists it; `POST /bundles/{name}/commands/{id}` runs a
+//! `GET /contributions` lists it; `GET /themes` lists the theme files (the user's
+//! and plugins'); `POST /bundles/{name}/commands/{id}` runs a
 //! palette command; `POST /bundles/{name}/panels/{id}/frame` gives a panel's
 //! page a single-use frame address; `POST /bundles/{name}/tools/{tool}` is a
 //! panel calling its own plugin's tool; `GET`/`PUT /bundles/{name}/settings`
@@ -39,6 +40,7 @@ pub fn router() -> Router<AppState> {
         .route("/", get(list_plugins))
         .route("/reload", post(reload_plugins))
         .route("/contributions", get(contributions))
+        .route("/themes", get(themes))
         .route("/marketplace", get(marketplace))
         .route("/bundles/{name}", put(set_bundle_enabled))
         .route("/bundles/{name}/commands/{id}", post(run_command))
@@ -80,6 +82,10 @@ async fn marketplace(Query(q): Query<HashMap<String, String>>) -> Response {
 
 async fn contributions() -> Response {
     json(crate::plugin_ui::contributions_json())
+}
+
+async fn themes() -> Response {
+    json(crate::plugin_ui::themes_json())
 }
 
 /// `{"enabled": bool}`: records the choice in `plugins.json`, reloads, and

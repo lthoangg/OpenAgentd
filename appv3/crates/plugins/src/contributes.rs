@@ -29,12 +29,28 @@ pub struct Contributes {
     pub settings_page: Option<SettingsPage>,
     /// Default keyboard shortcuts for the plugin's commands; the user can rebind them.
     pub keybindings: Vec<Keybinding>,
+    /// Theme files (a light and a dark set of colour tokens) the user can pick in Settings → Appearance.
+    pub themes: Vec<ThemeFile>,
 }
 
 impl Contributes {
     pub fn is_empty(&self) -> bool {
-        self.commands.is_empty() && self.panels.is_empty() && self.status_items.is_empty() && self.settings.is_none() && self.settings_page.is_none() && self.keybindings.is_empty()
+        self.commands.is_empty()
+            && self.panels.is_empty()
+            && self.status_items.is_empty()
+            && self.settings.is_none()
+            && self.settings_page.is_none()
+            && self.keybindings.is_empty()
+            && self.themes.is_empty()
     }
+}
+
+/// `{"id", "path"}`: a theme file inside `dev.openagentd/`, read and checked
+/// by the server when the app asks for themes (`appv3_core::theme`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ThemeFile {
+    pub id: String,
+    pub path: PathBuf,
 }
 
 /// A default shortcut for one of the plugin's commands: `{"command", "key"}`.
@@ -215,6 +231,7 @@ pub(crate) fn parse(value: Option<&Value>, api: u32, root: &Path, file: &str, wa
             "panels" => out.panels = panels(value, root, file, warnings),
             "statusItems" => out.status_items = status_items(value, file, warnings),
             "keybindings" => out.keybindings = keybindings(value, file, warnings),
+            "themes" => out.themes = themes(value, root, file, warnings),
             "settings" => {
                 if value.as_object().is_some_and(|o| o.contains_key("entry")) {
                     match settings_page(value, root) {
@@ -373,6 +390,29 @@ fn domains(item: &Map<String, Value>, key: &str) -> Result<Vec<String>, String> 
         out.push(s.to_string());
     }
     Ok(out)
+}
+
+fn themes(value: &Value, root: &Path, file: &str, warnings: &mut Vec<String>) -> Vec<ThemeFile> {
+    let base = root.join(NAMESPACE);
+    let mut out = vec![];
+    for (label, id, item) in items(value, "themes", file, warnings) {
+        let parsed = (|| {
+            let path = match item.get("path").and_then(Value::as_str) {
+                Some(p) if !p.is_empty() && !Path::new(p).is_absolute() && p.ends_with(".json") => p,
+                _ => return Err(format!("'path' must be a .json file relative to {NAMESPACE}/")),
+            };
+            let real = resolve_inside(root, &base.join(path)).map_err(|why| format!("{NAMESPACE}/{path} {why}"))?;
+            if !real.starts_with(&base) || !real.is_file() {
+                return Err(format!("{NAMESPACE}/{path} must be a file inside {NAMESPACE}/"));
+            }
+            Ok(ThemeFile { id, path: real })
+        })();
+        match parsed {
+            Ok(t) => out.push(t),
+            Err(why) => warnings.push(format!("{file}: {label}: {why}; ignored")),
+        }
+    }
+    out
 }
 
 fn panels(value: &Value, root: &Path, file: &str, warnings: &mut Vec<String>) -> Vec<Panel> {

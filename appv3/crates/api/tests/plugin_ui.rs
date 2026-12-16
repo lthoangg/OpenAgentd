@@ -334,3 +334,44 @@ async fn keybindings_save_versioned_and_plugins_contribute_default_shortcuts() {
     let (st, _) = e.call("PUT", "/api/settings/keybindings", Some(json!({ "bindings": [] }))).await;
     assert_eq!(st, StatusCode::OK);
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn themes_come_from_the_user_folder_and_plugins_checked_against_the_token_list() {
+    let e = env().await;
+    let _g = serial().lock().await;
+    e.fresh_all().await;
+    let dir = e.plugins.join("harbor-themes");
+    write(
+        &dir.join("plugin.json"),
+        &json!({
+            "$schema": appv3_plugins::PLUGIN_SCHEMA,
+            "name": "harbor-themes",
+            "extensions": { "dev.openagentd": { "api": 2, "contributes": {
+                "themes": [{ "id": "harbor", "path": "themes/harbor.json" }, { "id": "outside", "path": "../plugin.json" }]
+            } } }
+        })
+        .to_string(),
+    );
+    write(
+        &dir.join("dev.openagentd/themes/harbor.json"),
+        &json!({ "schema_version": 1, "name": "Harbor", "light": { "--bg-page": "#F6F8FB", "--made-up": "#000" }, "dark": { "--bg-page": "#0D1522" }, "effects": { "wash": { "stops": [[66, 133, 244], [52, 168, 83]] } } }).to_string(),
+    );
+    let user = appv3_core::settings().config_dir.join("themes");
+    std::fs::create_dir_all(&user).unwrap();
+    std::fs::write(user.join("moss.json"), r##"{"name": "Moss", "dark": {"--bg-page": "#10140f"}}"##).unwrap();
+    let (st, _) = e.call("POST", "/api/plugins/reload", None).await;
+    assert_eq!(st, StatusCode::OK);
+
+    let (st, t) = e.call("GET", "/api/plugins/themes", None).await;
+    assert_eq!(st, StatusCode::OK);
+    let themes = t["themes"].as_array().unwrap();
+    let moss = themes.iter().find(|t| t["id"] == "user.moss").expect("the user's theme");
+    assert_eq!(moss["source"], "You");
+    let harbor = themes.iter().find(|t| t["id"] == "plugin.harbor-themes.harbor").expect("the plugin's theme");
+    assert_eq!(harbor["light"], json!({ "--bg-page": "#F6F8FB" }));
+    assert_eq!(harbor["dark"], json!({ "--bg-page": "#0D1522" }));
+    assert_eq!(harbor["wash"]["stops"], json!([[66, 133, 244], [52, 168, 83]]));
+    assert!(harbor["warnings"][0].as_str().unwrap().contains("--made-up"));
+    assert!(themes.iter().all(|t| t["id"] != "plugin.harbor-themes.outside"), "a path outside dev.openagentd/ is refused");
+    std::fs::remove_dir_all(&user).unwrap();
+}

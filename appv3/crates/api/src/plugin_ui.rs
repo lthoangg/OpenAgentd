@@ -187,3 +187,27 @@ pub fn contributions_json() -> Value {
     let plugins: Vec<Value> = found().iter().filter_map(contribution).collect();
     json!({"api": appv3_plugins::PLUGIN_API, "plugins": plugins})
 }
+
+/// `GET /api/plugins/themes`: the user's theme files (`config_dir/themes`)
+/// and every enabled plugin's `contributes.themes`, each checked
+/// (`appv3_core::theme`): `{themes: [{id, name, source, light, dark, wash?, warnings}]}`,
+/// or `{id, source, error}` for a file that is not a theme.
+pub fn themes_json() -> Value {
+    let mut themes = appv3_core::theme::user_themes(&appv3_core::settings().config_dir.join("themes"));
+    for f in found() {
+        let Some(b) = f.bundle.as_ref().ok().filter(|_| f.enabled) else { continue };
+        for t in &b.contributes.themes {
+            let id = format!("plugin.{}.{}", b.name, t.id);
+            themes.push(match appv3_core::theme::read(&t.path) {
+                Ok((mut theme, warnings)) => {
+                    theme["id"] = json!(id);
+                    theme["source"] = json!(b.name);
+                    theme["warnings"] = json!(warnings);
+                    theme
+                }
+                Err(error) => json!({"id": id, "source": b.name, "error": error}),
+            });
+        }
+    }
+    json!({"themes": themes})
+}

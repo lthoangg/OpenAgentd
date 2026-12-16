@@ -332,7 +332,7 @@ impl Tool for ReadTool {
         };
         a.finish()?;
 
-        // The model this run talks to decides whether audio and video go out.
+        // The model this run talks to decides whether images, audio and video go out.
         let model = ctx.metadata.lock().unwrap().get("effective_model").and_then(Value::as_str).map(String::from);
         let paths = ctx.paths.clone();
         tokio::task::spawn_blocking(move || -> ToolResult {
@@ -348,6 +348,9 @@ impl Tool for ReadTool {
                 return Err(ToolError::Execution(format!("Path is not a regular file: {rel}")));
             }
             match classify_file(&resolved) {
+                // A request carrying an image the model cannot take fails, and
+                // so does every later turn that replays it.
+                "image" if !appv3_providers::registry::may_take_images(model.as_deref()) => Ok(ToolOutput::Text(no_images_note(&rel, model.as_deref()))),
                 "image" => handle_image(&resolved, &rel),
                 "document" => handle_document(&resolved, &rel),
                 "media" => handle_media(&resolved, &rel, model.as_deref(), appv3_providers::media::input_flags(model.as_deref())),
@@ -357,6 +360,11 @@ impl Tool for ReadTool {
         .await
         .map_err(ToolError::exec)?
     }
+}
+
+fn no_images_note(rel: &str, model: Option<&str>) -> String {
+    let model = model.unwrap_or("This model");
+    format!("[Image: {rel}] {model} can't view images. Get what you need from it another way (OCR, image tools, or the data it was made from), or ask the user what it shows.")
 }
 
 #[cfg(test)]

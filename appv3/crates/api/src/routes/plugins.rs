@@ -91,11 +91,11 @@ async fn contributions() -> Response {
 }
 
 async fn themes() -> Response {
-    json(crate::plugin_ui::themes_json())
+    json(blocking(crate::plugin_ui::themes_json).await)
 }
 
 async fn updates() -> Response {
-    json(crate::plugin_updates::status_json())
+    json(blocking(crate::plugin_updates::status_json).await)
 }
 
 /// `{"auto": bool}`.
@@ -105,17 +105,28 @@ async fn put_updates(raw: Bytes) -> ApiResult<Response> {
     let auto = b.bool("auto", None);
     b.finish(&["auto"])?;
     blocking(move || crate::plugin_updates::set_enabled(auto)).await.map_err(ApiError::internal)?;
-    Ok(json(crate::plugin_updates::status_json()))
+    Ok(json(blocking(crate::plugin_updates::status_json).await))
 }
 
-/// Answers `{"ok": true, "output"}`, or 422 with what the update said.
-async fn update_bundle(AxPath(name): AxPath<String>) -> ApiResult<Response> {
+/// `{"rev"}`: the pending commit the user approved. Answers `{"ok": true}`;
+/// 409 when nothing waits at that commit (the marketplace moved on), 422
+/// when the update failed.
+async fn update_bundle(AxPath(name): AxPath<String>, raw: Bytes) -> ApiResult<Response> {
     if !crate::marketplace::valid_id(&name) {
         return Err(ApiError::bad_request(format!("'{name}' is not a plugin name.")));
     }
-    match crate::plugin_updates::update_now(&name).await {
-        Ok(output) => Ok(json(j!({"ok": true, "output": output}))),
-        Err(output) => Err(ApiError::new(422, output)),
+    let v = body_value(&raw)?;
+    let mut b = Body::new(&v)?;
+    let rev = b.str_min1("rev");
+    b.finish(&["rev"])?;
+    if !matches!(rev.len(), 40 | 64) || !rev.bytes().all(|c| c.is_ascii_hexdigit()) {
+        return Err(ApiError::bad_request("'rev' must be a full commit id."));
+    }
+    use crate::plugin_updates::UpdateError;
+    match crate::plugin_updates::update_now(name, rev).await {
+        Ok(()) => Ok(json(j!({"ok": true}))),
+        Err(UpdateError::Conflict(why)) => Err(ApiError::conflict(why)),
+        Err(UpdateError::Failed(why)) => Err(ApiError::new(422, why)),
     }
 }
 

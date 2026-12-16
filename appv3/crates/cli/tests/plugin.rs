@@ -925,6 +925,86 @@ fn install_record(sb: &Sandbox) -> Value {
     serde_json::from_str::<Value>(&std::fs::read_to_string(sb.path("config/plugin-installs.json")).unwrap()).unwrap()["plugins"]["review-kit"].clone()
 }
 
+/// Serves review-kit at the repository's current commit with `sha256`.
+fn serve_head(sb: &Sandbox, sha256: &str) -> (Stub, String) {
+    let repo = sb.path("repo");
+    let rev = git(&repo, &["rev-parse", "HEAD"]);
+    let entry = json!({"id": "review-kit", "name": "Review kit", "description": "d", "source": file_url(&repo),
+        "path": "plugins/review-kit", "rev": rev, "sha256": sha256});
+    (Stub::start(vec![("GET", "/v1/plugins", 200, json!({"version": 1, "plugins": [entry]}).to_string())]), rev)
+}
+
+fn with_server(servers: &[(&str, &str)]) -> impl FnOnce(&Path) {
+    let servers: serde_json::Map<String, Value> =
+        servers.iter().map(|(name, host)| (name.to_string(), json!({"type": "streamable-http", "url": format!("https://{host}/mcp")}))).collect();
+    move |p: &Path| write(&p.join("mcp.json"), &json!({"$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json", "mcpServers": servers}).to_string())
+}
+
+#[test]
+fn update_installs_only_the_approved_commit_checks_the_fingerprint_and_waits_its_turn() {
+    if !have_git() {
+        eprintln!("note: git is not installed; skipping update_installs_only_the_approved_commit_checks_the_fingerprint_and_waits_its_turn");
+        return;
+    }
+    let sb = Sandbox::new();
+    let Listed { stub, .. } = listed(&sb, "review-kit");
+    assert_eq!(code(&with_marketplace(&sb, stub.port, &["plugin", "add", "review-kit", "--yes"])), 0);
+    let installed = sb.plugins().join("review-kit");
+    let out = |o: &Output| format!("{}\n{}", stdout(o), stderr(o));
+
+    // The user saw the asks of one commit; the marketplace then moved on to another.
+    let (stub, seen) = next_pin(&sb, with_server(&[("docs", "docs.example.com"), ("extra", "extra.example.com")]));
+    let o = with_marketplace(&sb, stub.port, &["plugin", "update", "--auto"]);
+    assert_eq!(code(&o), 0, "{}", out(&o));
+    assert_eq!(install_record(&sb)["pending"]["rev"], json!(seen), "{}", out(&o));
+    let (stub, later) = next_pin(&sb, with_server(&[("docs", "docs.example.com"), ("extra", "extra.example.com"), ("mail", "mail.example.com")]));
+    let o = with_marketplace(&sb, stub.port, &["plugin", "update", "review-kit", "--rev", &seen, "--yes"]);
+    assert_eq!(code(&o), 3, "{}", out(&o));
+    assert!(stdout(&o).contains("newer version than the one you approved"), "{}", out(&o));
+    assert!(!std::fs::read_to_string(installed.join("mcp.json")).unwrap().contains("extra"), "nothing installed");
+    let record = install_record(&sb);
+    assert_eq!(record["pending"]["rev"], json!(later), "the new asks wait instead");
+    assert!(record["pending"]["asks"].to_string().contains("mail"), "{record}");
+    let o = with_marketplace(&sb, stub.port, &["plugin", "update", "review-kit", "--rev", &later, "--yes"]);
+    assert_eq!(code(&o), 0, "{}", out(&o));
+    assert_eq!(install_record(&sb)["rev"], json!(later));
+
+    // Files that do not match the marketplace's fingerprint are never installed.
+    write(&sb.path("repo/plugins/review-kit/NOTES.md"), "tampered");
+    commit_all(&sb.path("repo"));
+    let (stub, _) = serve_head(&sb, &"0".repeat(64));
+    let o = with_marketplace(&sb, stub.port, &["plugin", "update", "--auto"]);
+    assert_eq!(code(&o), 1, "{}", out(&o));
+    assert!(stdout(&o).contains("do not match the marketplace's fingerprint"), "{}", out(&o));
+    assert!(!installed.join("NOTES.md").exists());
+
+    // A pin that was put back is not tried again by the daily run.
+    let (stub, bad) = serve_head(&sb, &fingerprint(&sb.path("repo/plugins/review-kit")));
+    let config = sb.path("config");
+    appv3_core::plugin_installs::update(&config, |all| all.plugins.get_mut("review-kit").map(|r| r.rolled_back = Some(bad.clone()))).unwrap();
+    let o = with_marketplace(&sb, stub.port, &["plugin", "update", "--auto"]);
+    assert_eq!(code(&o), 0, "{}", out(&o));
+    assert!(stdout(&o).contains("did not load and was put back"), "{}", out(&o));
+    assert!(!installed.join("NOTES.md").exists());
+
+    // Another holder of the lock (a run in a terminal) goes first.
+    appv3_core::plugin_installs::update(&config, |all| all.plugins.get_mut("review-kit").map(|r| r.rolled_back = None)).unwrap();
+    let held = appv3_core::plugin_installs::lock(&config).unwrap();
+    let mut cmd = sb.command(&["plugin", "update", "--auto"]);
+    cmd.env("OPENAGENTD_MARKETPLACE_URL", format!("http://127.0.0.1:{}/v1", stub.port)).env_remove("OPENAGENTD_MARKETPLACE");
+    let mut child = cmd.stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn().unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(1500));
+    assert!(child.try_wait().unwrap().is_none() && !installed.join("NOTES.md").exists(), "it waits for the lock");
+    drop(held);
+    assert!(child.wait().unwrap().success());
+    assert!(installed.join("NOTES.md").exists());
+
+    // Removing it removes the copy the update kept.
+    assert!(sb.plugins().join(".agentd-backup-review-kit").is_dir());
+    sb.run(&["plugin", "remove", "review-kit", "--yes"]);
+    assert!(!sb.plugins().join(".agentd-backup-review-kit").exists());
+}
+
 #[test]
 fn update_installs_a_pin_that_asks_for_nothing_new_and_waits_on_one_that_does() {
     if !have_git() {

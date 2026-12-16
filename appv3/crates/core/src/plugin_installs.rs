@@ -1,16 +1,22 @@
 //! `plugin-installs.json`: where each plugin installed from the
-//! marketplace (or pinned by commit and fingerprint) came from, so it can
-//! be updated to a newer pin.
+//! marketplace came from, so it can be updated to a newer pin.
 //!
 //! `{"schema_version": 1, "plugins": {"<name>": {source, path, rev, sha256,
 //! marketplace, installed_at, updated_at, previous_rev, pending}}}`.
 //! `pending` holds a newer pin that asks for more than the installed one
 //! (`asks`), waiting for the user's OK. A plugin installed from a folder or
-//! an unpinned git URL has no record and is never updated by itself.
+//! a git URL has no record and is never updated by itself; records with
+//! `marketplace: false` (an earlier build wrote them for pinned git URLs)
+//! are read and left alone.
 //!
 //! An update keeps the installed folder beside it as
 //! `.agentd-backup-<folder>` ([`backup_of`]); [`roll_back`] puts it back
 //! when the new version does not load.
+//!
+//! Installs, updates, removals and rollbacks hold [`lock`] (a lock file
+//! beside the records), so the server's daily run, an update the user
+//! approved and an `agentd plugin` command in a terminal never move the
+//! same folders at once.
 
 use crate::schema_version::{Format, SchemaVersion};
 use anyhow::Result;
@@ -78,16 +84,54 @@ pub fn now() -> u64 {
 
 /// Where an update keeps the folder it replaced.
 pub fn backup_of(folder: &Path) -> PathBuf {
+    beside(folder, ".agentd-backup-")
+}
+
+/// Where a rollback puts the copy that did not load while it swaps.
+fn failed_of(folder: &Path) -> PathBuf {
+    beside(folder, ".agentd-failed-")
+}
+
+fn beside(folder: &Path, prefix: &str) -> PathBuf {
     let name = folder.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-    folder.with_file_name(format!(".agentd-backup-{name}"))
+    folder.with_file_name(format!("{prefix}{name}"))
+}
+
+/// Deletes the copies an update or a rollback left beside `folder`, so a
+/// plugin installed later under the same folder name never gets them back.
+pub fn remove_leftovers(folder: &Path) -> std::io::Result<()> {
+    for p in [backup_of(folder), failed_of(folder)] {
+        if std::fs::symlink_metadata(&p).is_ok() {
+            std::fs::remove_dir_all(&p)?;
+        }
+    }
+    Ok(())
+}
+
+/// Held while plugin folders and their records change; released on drop.
+pub struct Lock {
+    _file: std::fs::File,
+}
+
+/// Waits until no other process (or thread) changes plugins, then holds the
+/// lock file `plugin-installs.lock` in `config_dir` until the result drops.
+pub fn lock(config_dir: &Path) -> Result<Lock> {
+    std::fs::create_dir_all(config_dir)?;
+    let file = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(config_dir.join("plugin-installs.lock"))?;
+    file.lock()?;
+    Ok(Lock { _file: file })
 }
 
 /// Puts the folder an update replaced back in place of `folder`, and the
 /// record back to its previous pin, noting the commit that did not load.
+/// The caller holds [`lock`]. Refused unless the record names the previous
+/// pin, so a backup left by an earlier install never replaces a newer one.
 pub fn roll_back(config_dir: &Path, name: &str, folder: &Path) -> Result<()> {
     let backup = backup_of(folder);
     anyhow::ensure!(backup.is_dir(), "no previous version of {name} is kept");
-    let failed = folder.with_file_name(format!(".agentd-failed-{}", folder.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()));
+    let record = load(config_dir)?.plugins.get(name).cloned();
+    anyhow::ensure!(record.is_some_and(|r| r.previous_rev.is_some() && r.previous_sha256.is_some()), "the records name no previous version of {name}");
+    let failed = failed_of(folder);
     let _ = std::fs::remove_dir_all(&failed);
     std::fs::rename(folder, &failed)?;
     if let Err(e) = std::fs::rename(&backup, folder) {
@@ -178,5 +222,31 @@ mod tests {
         let r = &load(dir.path()).unwrap().plugins["office"];
         assert_eq!((r.rev.as_str(), r.sha256.as_str(), r.rolled_back.as_deref(), r.auto_updated), ("old", "o", Some("new"), false));
         assert!(roll_back(dir.path(), "office", &folder).is_err(), "nothing kept to go back to");
+    }
+
+    #[test]
+    fn a_backup_the_records_do_not_name_is_never_put_back_and_remove_clears_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let folder = dir.path().join("office");
+        for d in [&folder, &backup_of(&folder), &failed_of(&folder)] {
+            std::fs::create_dir_all(d).unwrap();
+        }
+        std::fs::write(folder.join("fresh.txt"), "x").unwrap();
+        // Re-added after a removal: a record without a previous pin.
+        update(dir.path(), |all| all.plugins.insert("office".into(), Install { rev: "fresh".into(), marketplace: true, ..Default::default() })).unwrap();
+        assert!(roll_back(dir.path(), "office", &folder).unwrap_err().to_string().contains("no previous version"));
+        assert!(folder.join("fresh.txt").exists());
+        remove_leftovers(&folder).unwrap();
+        assert!(!backup_of(&folder).exists() && !failed_of(&folder).exists() && folder.exists());
+    }
+
+    #[test]
+    fn the_lock_keeps_a_second_holder_out_until_it_drops() {
+        let dir = tempfile::tempdir().unwrap();
+        let held = lock(dir.path()).unwrap();
+        let other = std::fs::OpenOptions::new().write(true).open(dir.path().join("plugin-installs.lock")).unwrap();
+        assert!(other.try_lock().is_err(), "a second open of the lock file waits");
+        drop(held);
+        other.try_lock().unwrap();
     }
 }

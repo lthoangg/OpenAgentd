@@ -384,6 +384,8 @@ async fn update_records_and_the_automatic_update_switch_are_served() {
     appv3_core::plugin_installs::update(&config, |all| {
         let pending = appv3_core::plugin_installs::Pending { rev: "c".repeat(40), asks: vec!["network access to api.example.com".into()] };
         all.plugins.insert("office".into(), appv3_core::plugin_installs::Install { rev: "a".repeat(40), marketplace: true, pending: Some(pending), ..Default::default() });
+        let typed = "https://user:token@git.example.com/p.git".to_string();
+        all.plugins.insert("pinned".into(), appv3_core::plugin_installs::Install { source: typed, rev: "b".repeat(40), ..Default::default() });
     })
     .unwrap();
 
@@ -391,6 +393,8 @@ async fn update_records_and_the_automatic_update_switch_are_served() {
     assert_eq!(st, StatusCode::OK);
     assert_eq!(u["auto"], true);
     assert_eq!(u["plugins"]["office"]["pending"]["asks"], json!(["network access to api.example.com"]));
+    assert_eq!(u["plugins"]["office"].get("source"), None, "where it came from is not served");
+    assert_eq!(u["plugins"].get("pinned"), None, "only marketplace records are served");
 
     let (st, u) = e.call("PUT", "/api/plugins/updates", Some(json!({"auto": false}))).await;
     assert_eq!((st, &u["auto"]), (StatusCode::OK, &json!(false)));
@@ -401,7 +405,48 @@ async fn update_records_and_the_automatic_update_switch_are_served() {
     let (st, _) = e.call("PUT", "/api/plugins/updates", Some(json!({"auto": true, "extra": 1}))).await;
     assert_eq!(st, StatusCode::UNPROCESSABLE_ENTITY);
 
-    let (st, _) = e.call("POST", "/api/plugins/bundles/..%2Fx/update", None).await;
+    let rev = |r: String| Some(json!({ "rev": r }));
+    let (st, _) = e.call("POST", "/api/plugins/bundles/..%2Fx/update", rev("c".repeat(40))).await;
     assert_eq!(st, StatusCode::BAD_REQUEST, "only a plugin name is updated");
+    let (st, _) = e.call("POST", "/api/plugins/bundles/office/update", rev("--yes".into())).await;
+    assert_eq!(st, StatusCode::BAD_REQUEST, "only a commit id");
+    // Only the commit the user saw: another one, or none waiting, installs nothing.
+    let (st, v) = e.call("POST", "/api/plugins/bundles/office/update", rev("d".repeat(40))).await;
+    assert_eq!(st, StatusCode::CONFLICT, "{v}");
+    assert!(v["detail"].as_str().unwrap().contains("check what it asks for again"), "{v}");
+    let (st, v) = e.call("POST", "/api/plugins/bundles/pinned/update", rev("b".repeat(40))).await;
+    assert_eq!(st, StatusCode::CONFLICT, "{v}");
+    std::fs::remove_file(appv3_core::plugin_installs::path(&config)).unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_update_that_does_not_load_is_put_back() {
+    let e = env().await;
+    let _g = serial().lock().await;
+    e.fresh_all().await;
+    let config = appv3_core::settings().config_dir.clone();
+    let folder = e.plugins.join("future");
+    let good = manifest(json!({"api": 1})).replace("release-notes", "future");
+    write(&appv3_core::plugin_installs::backup_of(&folder).join("plugin.json"), &good);
+    write(&folder.join("plugin.json"), &manifest(json!({"api": appv3_plugins::PLUGIN_API + 1})).replace("release-notes", "future"));
+    let record = |rev: &str| appv3_core::plugin_installs::Install { rev: rev.repeat(40), sha256: "s".repeat(64), marketplace: true, ..Default::default() };
+    let before = appv3_core::plugin_installs::update(&config, |all| {
+        all.plugins.insert("future".into(), record("a"));
+        all.clone()
+    })
+    .unwrap();
+    appv3_core::plugin_installs::update(&config, |all| {
+        let r = all.plugins.get_mut("future").unwrap();
+        *r = appv3_core::plugin_installs::Install { previous_rev: Some("a".repeat(40)), previous_sha256: Some("s".repeat(64)), ..record("b") };
+    })
+    .unwrap();
+
+    appv3_api::plugin_updates::settle(&before).await;
+    assert_eq!(std::fs::read_to_string(folder.join("plugin.json")).unwrap(), good, "the previous version is back");
+    let r = &appv3_core::plugin_installs::load(&config).unwrap().plugins["future"];
+    assert_eq!((r.rev.clone(), r.rolled_back.clone()), ("a".repeat(40), Some("b".repeat(40))));
+    let (_, list) = e.call("GET", "/api/plugins", None).await;
+    assert!(list["bundles"].as_array().unwrap().iter().any(|b| b["name"] == "future" && b["state"] != "failed"), "{list}");
+    std::fs::remove_dir_all(&folder).unwrap();
     std::fs::remove_file(appv3_core::plugin_installs::path(&config)).unwrap();
 }

@@ -61,7 +61,12 @@ pub(super) fn remove(args: &PluginRemoveArgs) -> Result<ExitCode> {
         }
     }
 
+    let _lock = appv3_core::plugin_installs::lock(&ctx.config_dir).context("wait for other plugin changes to finish")?;
     delete_entry(&target.folder).with_context(|| format!("remove {}", pth(&target.folder)))?;
+    // Copies an update kept beside it; a later install of the same name must never get them back.
+    if let Err(e) = appv3_core::plugin_installs::remove_leftovers(&target.folder) {
+        emit(&[verdict(Tone::Warn, "⚠", &format!("Could not remove the copy an update kept: {e}"))]);
+    }
     println!();
     emit(&[verdict(Tone::Good, "✓", &format!("Removed {}", exact(&name)))]);
     // Drop it from the disabled list, so a plugin of the same name installed later starts enabled.

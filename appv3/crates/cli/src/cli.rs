@@ -614,6 +614,10 @@ pub struct PluginUpdateArgs {
     /// Install an update that asks for more without asking
     #[arg(short, long)]
     pub yes: bool,
+    /// Install only this commit (the one whose asks you saw); when the
+    /// marketplace has moved on, nothing is installed and it exits 3
+    #[arg(long, value_name = "COMMIT", requires = "name", conflicts_with = "auto")]
+    pub rev: Option<String>,
     /// Unattended (the server's daily check): install only updates that ask
     /// for nothing new and leave the rest waiting for an OK
     #[arg(long, conflicts_with = "yes")]

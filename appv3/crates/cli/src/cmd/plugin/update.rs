@@ -8,7 +8,10 @@
 //! otherwise it needs `--yes` or a person's OK, and `--auto` (the server's
 //! daily run) records it as pending instead. The installed copy is kept as
 //! (`plugin_installs::backup_of`) and put back when the new one does not
-//! load.
+//! load. `--auto` does not try again a pin that was put back; a newer one
+//! is tried. `--rev` installs only the commit the user approved: when the
+//! marketplace has moved on it records the new asks as pending instead and
+//! exits 3. The whole run holds `plugin_installs::lock`.
 
 use super::prompt::{ask, Consent};
 use super::reload::{reload_server, Change};
@@ -35,10 +38,13 @@ enum Outcome {
     Waiting,
     Cancelled,
     Failed,
+    /// `--rev` named a commit the marketplace no longer lists.
+    Moved,
 }
 
 pub(super) fn update(args: &PluginUpdateArgs) -> Result<ExitCode> {
     let ctx = Ctx::new();
+    let _lock = plugin_installs::lock(&ctx.config_dir).context("wait for other plugin changes to finish")?;
     let records = plugin_installs::load(&ctx.config_dir)?;
     let names: Vec<String> = match &args.name {
         Some(name) => match records.plugins.get(name) {
@@ -72,6 +78,7 @@ pub(super) fn update(args: &PluginUpdateArgs) -> Result<ExitCode> {
         });
         match outcome {
             Outcome::Failed | Outcome::Cancelled => code = ExitCode::FAILURE,
+            Outcome::Moved => code = ExitCode::from(3),
             Outcome::Waiting if !args.auto && code == ExitCode::SUCCESS => code = ExitCode::from(2),
             _ => {}
         }
@@ -89,6 +96,11 @@ fn update_one(ctx: &Ctx, name: &str, record: &Install, entry: &PluginEntry, args
         emit(&[verdict(Tone::Good, "✓", &format!("{shown} is up to date"))]);
         return Ok(Outcome::Current);
     }
+    if args.auto && record.rolled_back.as_deref() == Some(entry.rev.as_str()) {
+        emit(&[vec![ind(2), sp(Tone::Dim, format!("{shown}'s newest version did not load and was put back; waiting for a newer one."))]]);
+        return Ok(Outcome::Current);
+    }
+    let moved = args.rev.as_deref().is_some_and(|rev| rev != entry.rev);
     let items = installed(&ctx.dirs, &ctx.data_root);
     let found: Vec<_> = items.iter().filter(|i| i.matches(name)).collect();
     let [target] = found.as_slice() else {
@@ -116,9 +128,15 @@ fn update_one(ctx: &Ctx, name: &str, record: &Install, entry: &PluginEntry, args
         bail!("the new version's code does not load ({}); kept the installed one", inline(&why, 300));
     }
     let asks = match &target.bundle {
-        Ok(old) => new_asks(old, &new),
+        Ok(old) => new_asks(old, &new, got != record.sha256),
         Err(_) => vec!["everything it asks for (the installed copy does not load, so nothing can be compared)".to_string()],
     };
+    if moved {
+        let pending = (!asks.is_empty()).then(|| Pending { rev: entry.rev.clone(), asks });
+        plugin_installs::update(&ctx.config_dir, |all| all.plugins.get_mut(name).map(|r| r.pending = pending))?;
+        emit(&[verdict(Tone::Warn, "⚠", &format!("{shown}: the marketplace has a newer version than the one you approved; nothing was installed. Check what it asks for again."))]);
+        return Ok(Outcome::Moved);
+    }
     if !asks.is_empty() {
         let mut out = vec![blank(), vec![ind(2), sp(Tone::Plain, "A new version of "), sp(Tone::Bold, shown.clone()), sp(Tone::Plain, " asks for more:")]];
         out.extend(asks.iter().map(|a| note(4, Tone::Warn, "+", &inline(a, 200))));

@@ -5,12 +5,25 @@
 //! Counted as asking for more: a wider permission (a network host, any
 //! network, a listening port, a folder, a command, an environment variable,
 //! more workspace access, a provider's credentials), a new or changed MCP
-//! server, a panel that reaches a new origin, and code where there was none.
+//! server (its command, arguments, environment names, folder, address or
+//! headers), new files for a plugin that runs a local (stdio) MCP server, a
+//! panel or settings page that reaches a new origin, and code where there was
+//! none.
+//!
+//! Trust: the marketplace's pin (commit and fingerprint) proves the files
+//! are the ones its maintainers reviewed, not who wrote them. A plugin's own
+//! code runs in the sandbox, inside the permissions compared here, so new
+//! code there needs no OK. A stdio MCP server runs outside it with the
+//! user's rights, so any change to the files of a plugin that has one asks.
+//! Hooks, host APIs, skills and agents are not compared: the marketplace
+//! review is the check for those.
 
 use crate::{Bundle, Net, Transport, WorkspaceAccess};
 
 /// The new things `new` asks for, in a user's words; empty when none.
-pub fn new_asks(old: &Bundle, new: &Bundle) -> Vec<String> {
+/// `files_changed`: its files differ from the installed copy's (their
+/// fingerprints differ).
+pub fn new_asks(old: &Bundle, new: &Bundle, files_changed: bool) -> Vec<String> {
     let mut out = Vec::new();
     let (o, n) = (&old.permissions, &new.permissions);
     match (&o.net, &n.net) {
@@ -47,16 +60,20 @@ pub fn new_asks(old: &Bundle, new: &Bundle) -> Vec<String> {
     // A server's command lives under the plugin's own folder, which differs
     // between the installed copy and the new one: compare it relative to it.
     let shape = |b: &Bundle, t: &Transport| match t {
-        Transport::Stdio { command, args, env, .. } => {
+        Transport::Stdio { command, args, env, cwd } => {
             let root = b.root.to_string_lossy();
-            format!("{} {:?} {:?}", command.replace(root.as_ref(), "<root>"), args, env.keys().collect::<Vec<_>>())
+            let cwd = cwd.strip_prefix(&b.root).map(|p| p.to_path_buf()).unwrap_or_else(|_| cwd.clone());
+            format!("{} {:?} {:?} {:?}", command.replace(root.as_ref(), "<root>"), args, env.keys().collect::<Vec<_>>(), cwd)
         }
-        Transport::Http { url, .. } | Transport::Sse { url, .. } => url.clone(),
+        Transport::Http { url, headers } | Transport::Sse { url, headers } => format!("{url} {headers:?}"),
     };
     for server in &new.mcp_servers {
         match old.mcp_servers.iter().find(|s| s.name == server.name) {
             None => out.push(format!("a new MCP server, {}", server.name)),
             Some(before) if shape(old, &before.transport) != shape(new, &server.transport) => out.push(format!("a changed MCP server, {}", server.name)),
+            Some(_) if files_changed && matches!(server.transport, Transport::Stdio { .. }) => {
+                out.push(format!("new files for its MCP server {}, which runs outside the sandbox", server.name));
+            }
             Some(_) => {}
         }
     }

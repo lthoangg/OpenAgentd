@@ -4,31 +4,50 @@
 //! `agentd plugin update --auto` (this binary, argument list only). That
 //! installs a marketplace plugin's newer pin when it asks for nothing new
 //! and records one that asks for more as pending, for the user's OK in
-//! Settings → Plugins (`POST /api/plugins/bundles/{name}/update`, which runs
-//! `agentd plugin update <name> --yes`). Plugins from a folder, a link or a
-//! git URL the user gave are never touched (`appv3_core::plugin_installs`).
+//! Settings → Plugins (`POST /api/plugins/bundles/{name}/update` with the
+//! pending commit, which runs `agentd plugin update <name> --rev <commit>
+//! --yes`: only the version whose asks the user saw installs). Plugins from
+//! a folder, a link or a git URL the user gave are never touched
+//! (`appv3_core::plugin_installs`).
 //!
 //! After each run the server reloads its plugins, and an updated plugin
-//! that now fails to load is put back to its previous version.
+//! that still fails to load a moment later is put back to its previous
+//! version. One run at a time in this server ([`RUNS`]); the CLI's lock file
+//! keeps out a run from a terminal. A run is its own task, so a client that
+//! hangs up never stops it between moving folders.
 //!
 //! Off with `plugin_auto_update: false` in `settings.yaml` (Settings →
-//! Plugins, `GET|PUT /api/plugins/updates`), or with the marketplace off.
+//! Plugins, `GET|PUT /api/plugins/updates`), or with the marketplace off;
+//! also off while `settings.yaml` cannot be read.
 
 use appv3_core::plugin_installs::{self, Installs};
 use appv3_core::runtime_settings as rs;
-use serde_json::{json, Value};
+use serde_json::{json, Map, Value};
 use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
+use tokio::io::AsyncReadExt;
 use tokio::task::JoinHandle;
 
 const FIRST_CHECK: Duration = Duration::from_secs(600);
 const CHECK_EVERY: Duration = Duration::from_secs(24 * 3600);
 /// Longest one run may take (fetching every plugin that moved).
 const RUN_TIMEOUT: Duration = Duration::from_secs(600);
+/// How long a plugin that failed after an update gets before it is put back.
+const SETTLE_RETRY: Duration = Duration::from_secs(3);
 
-/// Whether the user's setting allows automatic updates.
+/// One update run at a time in this server.
+static RUNS: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+/// Whether the user's setting allows automatic updates; off when the
+/// settings cannot be read, so a choice to turn them off is never lost.
 pub fn enabled() -> bool {
-    rs::load_runtime_settings().map(|c| c.plugin_auto_update != Some(false)).unwrap_or(true)
+    match rs::load_runtime_settings() {
+        Ok(c) => c.plugin_auto_update != Some(false),
+        Err(e) => {
+            tracing::warn!("plugin_auto_update_off_settings_unreadable error={:#}", e);
+            false
+        }
+    }
 }
 
 pub fn set_enabled(on: bool) -> anyhow::Result<()> {
@@ -45,50 +64,112 @@ fn records() -> Installs {
     })
 }
 
-/// What `GET /api/plugins/updates` answers.
+/// What `GET /api/plugins/updates` answers: marketplace records only, and
+/// not where they came from.
 pub fn status_json() -> Value {
-    json!({"auto": enabled(), "marketplace": crate::marketplace::base().is_some(), "plugins": records().plugins})
+    let plugins: Map<String, Value> = records()
+        .plugins
+        .into_iter()
+        .filter(|(_, r)| r.marketplace)
+        .map(|(name, r)| {
+            let mut v = serde_json::to_value(r).unwrap_or_default();
+            if let Some(o) = v.as_object_mut() {
+                o.remove("source");
+                o.remove("path");
+            }
+            (name, v)
+        })
+        .collect();
+    json!({"auto": enabled(), "marketplace": crate::marketplace::base().is_some(), "plugins": plugins})
 }
 
-/// Runs `agentd <args>`; `Ok` with its output when it exits 0.
-async fn run_cli(args: &[&str]) -> Result<String, String> {
+/// How `agentd <args>` ended: its exit code (none when it was stopped) and output.
+struct Ran {
+    code: Option<i32>,
+    output: String,
+}
+
+/// Runs `agentd <args>`; past [`RUN_TIMEOUT`] its whole process tree is stopped.
+async fn run_cli(args: &[&str]) -> std::io::Result<Ran> {
     let mut cmd = tokio::process::Command::new(appv3_core::release::current_exe());
-    cmd.args(args).env(appv3_core::settings::MODE_ENV, &appv3_core::settings().app_env).env("NO_COLOR", "1").stdin(std::process::Stdio::null()).kill_on_drop(true);
-    appv3_core::proctree::hide_window(&mut cmd);
-    let out = match tokio::time::timeout(RUN_TIMEOUT, cmd.output()).await {
-        Ok(Ok(out)) => out,
-        Ok(Err(e)) => return Err(format!("Couldn't run the update: {e}")),
-        Err(_) => return Err("The update took too long and was stopped.".to_string()),
-    };
-    let text = format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr)).trim().to_string();
-    if out.status.success() {
-        Ok(text)
-    } else {
-        Err(text)
+    cmd.args(args)
+        .env(appv3_core::settings::MODE_ENV, &appv3_core::settings().app_env)
+        .env("NO_COLOR", "1")
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped());
+    appv3_core::proctree::configure(&mut cmd);
+    let mut child = cmd.spawn()?;
+    let tree = appv3_core::proctree::ProcessTree::attach(&child);
+    let (mut out, mut err) = (child.stdout.take(), child.stderr.take());
+    let ran = tokio::time::timeout(RUN_TIMEOUT, async {
+        let (mut a, mut b) = (Vec::new(), Vec::new());
+        let read_out = async {
+            if let Some(p) = out.as_mut() {
+                let _ = p.read_to_end(&mut a).await;
+            }
+        };
+        let read_err = async {
+            if let Some(p) = err.as_mut() {
+                let _ = p.read_to_end(&mut b).await;
+            }
+        };
+        tokio::join!(read_out, read_err);
+        let status = child.wait().await;
+        (a, b, status)
+    })
+    .await;
+    match ran {
+        Ok((a, b, status)) => {
+            let output = format!("{}{}", String::from_utf8_lossy(&a), String::from_utf8_lossy(&b)).trim().to_string();
+            Ok(Ran { code: status?.code(), output })
+        }
+        Err(_) => {
+            tree.terminate(&mut child, Duration::from_secs(5)).await;
+            Ok(Ran { code: None, output: "stopped after the time limit".to_string() })
+        }
     }
+}
+
+/// Updated plugins (their pin moved since `before`) that fail to load now.
+fn failed_since(before: &Installs) -> Vec<String> {
+    let bundles = crate::plugins::bundles_json();
+    records()
+        .plugins
+        .into_iter()
+        .filter(|(name, rec)| !before.plugins.get(name).is_some_and(|b| b.rev == rec.rev))
+        .filter(|(name, _)| bundles.iter().any(|b| b["name"] == name.as_str() && b["state"] == "failed"))
+        .map(|(name, _)| name)
+        .collect()
 }
 
 /// Reloads the plugins and puts back any plugin that moved since `before`
-/// and now fails to load.
-async fn settle(before: &Installs) {
+/// and still fails to load after a second try (an MCP server may fail once
+/// while the network settles). Public for the tests; runs after each update.
+pub async fn settle(before: &Installs) {
     crate::plugins::reload().await;
-    let config_dir = appv3_core::settings().config_dir.clone();
-    let mut rolled = false;
-    for (name, rec) in &records().plugins {
-        if before.plugins.get(name).is_some_and(|b| b.rev == rec.rev) {
-            continue;
-        }
-        let failed = crate::plugins::bundles_json().iter().any(|b| b["name"] == name.as_str() && b["state"] == "failed");
-        let Some(folder) = crate::plugins::found().into_iter().find(|f| &f.name == name).map(|f| f.path) else { continue };
-        if failed {
-            match plugin_installs::roll_back(&config_dir, name, &folder) {
-                Ok(()) => tracing::warn!("plugin_update_rolled_back plugin={} rev={}", name, rec.rev),
-                Err(e) => tracing::warn!("plugin_update_roll_back_failed plugin={} error={:#}", name, e),
-            }
-            rolled = true;
-        }
+    if !failed_since(before).is_empty() {
+        tokio::time::sleep(SETTLE_RETRY).await;
+        crate::plugins::reload().await;
     }
-    if rolled {
+    let failed = failed_since(before);
+    if !failed.is_empty() {
+        let folders: Vec<(String, std::path::PathBuf)> =
+            failed.into_iter().filter_map(|name| crate::plugins::found().into_iter().find(|f| f.name == name).map(|f| (name, f.path))).collect();
+        let config_dir = appv3_core::settings().config_dir.clone();
+        crate::util::blocking(move || {
+            let _lock = match plugin_installs::lock(&config_dir) {
+                Ok(l) => l,
+                Err(e) => return tracing::warn!("plugin_update_roll_back_failed error={:#}", e),
+            };
+            for (name, folder) in folders {
+                match plugin_installs::roll_back(&config_dir, &name, &folder) {
+                    Ok(()) => tracing::warn!("plugin_update_rolled_back plugin={}", name),
+                    Err(e) => tracing::warn!("plugin_update_roll_back_failed plugin={} error={:#}", name, e),
+                }
+            }
+        })
+        .await;
         crate::plugins::reload().await;
     }
     appv3_agent::broadcaster::publish(crate::config_watch::EVENT, json!({"resources": ["plugins"]}));
@@ -96,23 +177,61 @@ async fn settle(before: &Installs) {
 
 /// One unattended check.
 pub async fn check() {
+    let _run = RUNS.lock().await;
     let before = records();
     if !enabled() || crate::marketplace::base().is_none() || !before.plugins.values().any(|r| r.marketplace) {
         return;
     }
     match run_cli(&["plugin", "update", "--auto"]).await {
-        Ok(_) => tracing::info!("plugin_update_check_done"),
-        Err(out) => tracing::warn!("plugin_update_check_failed output={}", out),
+        Ok(Ran { code: Some(0), .. }) => tracing::info!("plugin_update_check_done"),
+        Ok(ran) => tracing::warn!("plugin_update_check_failed code={:?} output={}", ran.code, ran.output),
+        Err(e) => tracing::warn!("plugin_update_check_failed error={}", e),
     }
     settle(&before).await;
 }
 
-/// Installs `name`'s newest pin now, the user having seen what it asks for.
-pub async fn update_now(name: &str) -> Result<String, String> {
-    let before = records();
-    let out = run_cli(&["plugin", "update", name, "--yes"]).await;
-    settle(&before).await;
-    out
+/// Why [`update_now`] installed nothing.
+#[derive(Debug)]
+pub enum UpdateError {
+    /// Nothing waits for an OK at that commit, or the marketplace moved on
+    /// (its new asks are recorded as pending).
+    Conflict(String),
+    Failed(String),
+}
+
+/// Installs the pending commit `rev` of `name`, the user having seen what
+/// it asks for. Runs as its own task, so it finishes even when the request
+/// that started it is dropped.
+pub async fn update_now(name: String, rev: String) -> Result<(), UpdateError> {
+    tokio::spawn(async move {
+        let _run = RUNS.lock().await;
+        let before = records();
+        let waiting = before.plugins.get(&name).and_then(|r| r.pending.as_ref()).map(|p| p.rev.clone());
+        match waiting {
+            None => return Err(UpdateError::Conflict(format!("No update of {name} is waiting for your OK."))),
+            Some(p) if p != rev => return Err(UpdateError::Conflict(format!("A newer version of {name} is waiting; check what it asks for again."))),
+            Some(_) => {}
+        }
+        let ran = run_cli(&["plugin", "update", &name, "--rev", &rev, "--yes"]).await;
+        settle(&before).await;
+        let ran = ran.map_err(|e| {
+            tracing::warn!("plugin_update_failed plugin={} error={}", name, e);
+            UpdateError::Failed("Couldn't run the update.".to_string())
+        })?;
+        match ran.code {
+            Some(0) => Ok(()),
+            Some(3) => Err(UpdateError::Conflict(format!("The marketplace has a newer version of {name} than the one you approved; check what it asks for again."))),
+            code => {
+                tracing::warn!("plugin_update_failed plugin={} code={:?} output={}", name, code, ran.output);
+                Err(UpdateError::Failed(match code {
+                    None => "The update took too long and was stopped; the installed version is kept.".to_string(),
+                    Some(_) => format!("Couldn't update {name}; the installed version is kept. The app log says why."),
+                }))
+            }
+        }
+    })
+    .await
+    .unwrap_or_else(|e| Err(UpdateError::Failed(format!("The update stopped: {e}"))))
 }
 
 fn task() -> &'static Mutex<Option<JoinHandle<()>>> {

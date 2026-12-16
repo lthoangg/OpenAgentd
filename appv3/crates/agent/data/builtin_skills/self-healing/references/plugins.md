@@ -196,8 +196,9 @@ Use the `agentd plugin` command from `shell`:
    `<CONFIG_DIR>/plugins.json`, the file the Settings switch uses.
 5. Marketplace plugins update by themselves once a day when the new version
    asks for nothing new (no new permission, network host, MCP server or
-   panel origin); the previous version is put back if the new one does not
-   load. One that asks for more waits: `agentd plugin update <name>` shows
+   panel origin, and no new files when it runs a local MCP server); the
+   previous version is put back if the new one does not load, and not tried
+   again. One that asks for more waits: `agentd plugin update <name>` shows
    what it asks for; ask the user, then run it with `--yes`. Plugins added
    from a folder or a git URL never update; the user turns updates off in
    Settings → Plugins.

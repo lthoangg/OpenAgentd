@@ -156,6 +156,8 @@ pub(super) fn add(args: &PluginAddArgs) -> Result<ExitCode> {
         }
     }
 
+    // From here to its record, no update or removal moves plugin folders.
+    let _lock = appv3_core::plugin_installs::lock(&ctx.config_dir).context("wait for other plugin changes to finish")?;
     std::fs::rename(&root, &dest).with_context(|| format!("move the plugin into {}", pth(&dest)))?;
     let staging_path = staging.path().to_path_buf();
     if let Err(e) = staging.close() {
@@ -176,15 +178,15 @@ pub(super) fn add(args: &PluginAddArgs) -> Result<ExitCode> {
         emit(&[vec![ind(2), sp(Tone::Dim, "New sessions get its skills, MCP servers and tools.")]]);
     }
     println!();
-    // A pinned install from a git URL is recorded, so `agentd plugin update`
-    // can move it to a newer pin; a marketplace one updates by itself.
-    if let (Some(rev), Some(sha256), Source::Git(_)) = (&rev, &sha256, &source) {
+    // A marketplace install is recorded, so it can move to the entry's newer
+    // pins. Nothing else is: a git URL the user typed may carry a token.
+    if let (Some(rev), Some(sha256), Some(entry)) = (&rev, &sha256, &entry) {
         let record = appv3_core::plugin_installs::Install {
-            source: entry.as_ref().map(|e| e.source.clone()).unwrap_or_else(|| args.source.clone()),
+            source: entry.source.clone(),
             path: path.as_ref().map(|p| p.to_string_lossy().into_owned()),
             rev: rev.clone(),
             sha256: sha256.clone(),
-            marketplace: entry.is_some(),
+            marketplace: true,
             installed_at: appv3_core::plugin_installs::now(),
             ..Default::default()
         };

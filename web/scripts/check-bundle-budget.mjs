@@ -171,7 +171,10 @@ export const LAZY_SURFACES = ['SettingsModal', 'TelemetryOverlay', 'settings.plu
 // Keeping the user's app shortcuts on the device added 0.4 kB raw / 0.2 kB
 // gzip (2.0138 MB / 680.3 kB): without it a rebound key kept its default
 // action until the keymap loaded after the first screen.
-export const LIMITS = { eagerBytes: 2_014_000, eagerGzipBytes: 680_400, largestChunkBytes: 1_014_500 }
+// Refusing copy, paste, undo and quit keys and matching a rebound letter by
+// its keycap added 0.1 kB raw / 0.14 kB gzip (2.0141 MB / 680.5 kB). It is in
+// the parser that applies those kept shortcuts at startup, so the limits rose.
+export const LIMITS = { eagerBytes: 2_014_400, eagerGzipBytes: 680_700, largestChunkBytes: 1_014_500 }
 
 /** Each lazy surface must have a chunk of its own, outside the startup path. */
 export function lazySurfaceFailures(directory, names = LAZY_SURFACES) {

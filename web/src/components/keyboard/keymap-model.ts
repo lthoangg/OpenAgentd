@@ -5,6 +5,7 @@
  */
 import type { PluginContribution, UserKeybinding } from '@/api/client'
 import { isPrimaryModifierOS } from '@/lib/keyboard-shortcut'
+import { isReservedKey } from '@/lib/keyboard/keymap'
 import type { OS } from '@/hooks/use-platform'
 
 export interface PluginKeyBinding {
@@ -30,7 +31,7 @@ export function pluginKeyBindings(plugins: readonly PluginContribution[], user: 
       const command = pluginCommandId(contribution.plugin, cmd.id)
       const userKey = mine.get(command)
       const key = mine.has(command) ? userKey : defaults.get(cmd.id)
-      if (!key) continue
+      if (!key || isReservedKey(key)) continue
       out.push({ contribution, commandId: cmd.id, command, key, source: mine.has(command) ? 'user' : 'plugin' })
     }
   }
@@ -52,17 +53,21 @@ const NAMED = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter
 
 /**
  * The key press spelled the keymap's way (Mod+Shift+E), or null while it
- * is only modifiers or carries neither Mod nor Ctrl (such a key would fire
- * while someone types). Letters and digits come from the physical key, so
- * Alt (⌥T prints "†") still names T.
+ * is only modifiers, carries neither Mod nor Ctrl (such a key would fire
+ * while someone types), or both (⌘⌃, or Ctrl with the Windows key: no
+ * shortcut matches that). Letters and digits are the character on the
+ * keycap, so the layout's own letter is recorded; with Alt (⌥T prints "†"),
+ * or Shift on a digit, they come from the physical key.
  */
 export function keyFromEvent(event: Pick<KeyboardEvent, 'key' | 'code' | 'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey'>, os: OS): string | null {
   const mac = isPrimaryModifierOS(os)
   const mod = mac ? event.metaKey : event.ctrlKey
   const ctrl = mac && event.ctrlKey
-  if (mod === ctrl) return null
+  if (mod === ctrl || (!mac && event.metaKey)) return null
   let key: string | null = null
-  if (/^Key[A-Z]$/.test(event.code)) key = event.code.slice(3)
+  if (!event.altKey && /^[a-z]$/i.test(event.key)) key = event.key.toUpperCase()
+  else if (!event.altKey && !event.shiftKey && /^[0-9]$/.test(event.key)) key = event.key
+  else if (/^Key[A-Z]$/.test(event.code)) key = event.code.slice(3)
   else if (/^Digit[0-9]$/.test(event.code)) key = event.code.slice(5)
   else if (event.code === 'Space') key = 'Space'
   else if (NAMED.has(event.key)) key = event.key

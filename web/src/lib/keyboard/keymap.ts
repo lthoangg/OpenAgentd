@@ -15,10 +15,24 @@ export function appCommandId(name: AppShortcutName): string {
 const NAMED_KEYS: Record<string, string> = { Space: ' ' }
 
 /**
+ * Keys kept for editing and the window: copy, cut, paste, select all, undo,
+ * redo and quit. No keymap binding may take them (the server refuses them
+ * too). Ctrl is Mod off macOS, and the keymap is shared across devices, so
+ * both spellings are kept.
+ */
+const RESERVED = new Set(['C', 'X', 'V', 'A', 'Z', 'Shift+Z', 'Y', 'Q'].flatMap((k) => [`mod+${k}`, `ctrl+${k}`].map((s) => s.toLowerCase())))
+
+/** True for a key kept for editing or quitting (`Mod+C`, `Ctrl+V`, …). */
+export function isReservedKey(text: string): boolean {
+  return RESERVED.has(text.split('+').map((p) => p.trim()).join('+').toLowerCase())
+}
+
+/**
  * ``Mod+Shift+E`` → the shortcut it spells; ``null`` when it is not one the
- * app can bind (no Mod or Ctrl, or both, or an unknown part).
+ * app can bind (no Mod or Ctrl, or both, an unknown part, or a reserved key).
  */
 export function parseShortcutKey(text: string): AppShortcut | null {
+  if (isReservedKey(text)) return null
   const parts = text.split('+')
   let key = parts.pop() ?? ''
   if (key === '' && parts.at(-1) === '') {
@@ -40,9 +54,12 @@ export function parseShortcutKey(text: string): AppShortcut | null {
   if (mod === ctrl || !key) return null
   const shortcut: AppShortcut = { key: NAMED_KEYS[key] ?? key, shift, alt }
   if (ctrl) shortcut.ctrl = true
-  // A letter or digit matches the physical key, so Alt (⌥T prints "†") still finds it.
-  if (/^[A-Z]$/i.test(key)) shortcut.code = `Key${key.toUpperCase()}`
-  else if (/^[0-9]$/.test(key)) shortcut.code = `Digit${key}`
+  // A letter or digit matches the character on the keycap, as the app's own
+  // shortcuts do, so AZERTY and Dvorak users get the key they see. With Alt
+  // (⌥T prints "†"), or Shift on a digit, the character changes: those match
+  // the physical key instead.
+  if (/^[A-Z]$/i.test(key) && alt) shortcut.code = `Key${key.toUpperCase()}`
+  else if (/^[0-9]$/.test(key) && (alt || shift)) shortcut.code = `Digit${key}`
   return shortcut
 }
 

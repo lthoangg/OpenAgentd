@@ -20,7 +20,14 @@ export default async function keymap({ page, expect, step, phone, open, newSessi
   writeFileSync(`${dir}/dev.openagentd/plugin.ts`, `export default { commands: { ping(ctx) { ctx.toast("Pinged ${run}", "success"); return { ok: true } } } }\n`)
   await api("POST", "/plugins/reload")
   await api("PUT", "/settings/keybindings", { bindings: [] })
+  // The keymap outlives this journey: put it back even when a step fails.
+  try {
+    await drive()
+  } finally {
+    await api("PUT", "/settings/keybindings", { bindings: [] })
+  }
 
+  async function drive() {
   const openPage = async () => {
     if (phone) {
       await open("/")
@@ -46,9 +53,18 @@ export default async function keymap({ page, expect, step, phone, open, newSessi
   await step("Escape stops the recorder and leaves Settings open", async () => {
     await page.getByRole("button", { name: "Change the shortcut for Dashboard and the last session" }).click()
     await expect(page.getByRole("button", { name: "Press the new keys for Dashboard and the last session" })).toBeVisible()
+    await expect(page.getByRole("status").filter({ hasText: "Press the new keys for Dashboard and the last session, or Escape to cancel." })).toBeVisible()
     await page.keyboard.press("Escape")
     await expect(page.getByRole("button", { name: "Change the shortcut for Dashboard and the last session" })).toBeVisible()
     await expect(dialog).toBeVisible()
+  })
+
+  await step("a copy or paste key is refused, and the recorder says so", async () => {
+    await page.getByRole("button", { name: "Change the shortcut for Dashboard and the last session" }).click()
+    await page.keyboard.press("ControlOrMeta+v")
+    await expect(page.getByRole("status").filter({ hasText: "That key is kept for copy, paste, undo and quit." })).toBeVisible()
+    await page.keyboard.press("Escape")
+    expect((await api("GET", "/settings/keybindings")).bindings).toEqual([])
   })
 
   await step("a recorded key replaces the default and is saved on the server", async () => {
@@ -112,6 +128,6 @@ export default async function keymap({ page, expect, step, phone, open, newSessi
     await expect(toasts).toHaveCount(0)
     await page.keyboard.press("ControlOrMeta+Alt+K")
     await expect(toasts.first()).toBeVisible()
-    await api("PUT", "/settings/keybindings", { bindings: [] })
   })
+  }
 }

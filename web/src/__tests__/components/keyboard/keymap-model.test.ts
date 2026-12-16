@@ -24,6 +24,23 @@ describe('keymap model', () => {
     expect(keyFromEvent(ev({ key: 'Meta', code: 'MetaLeft', metaKey: true }), 'macos')).toBeNull()
   })
 
+  it('records the letter on the keycap, and refuses Ctrl with the Windows key', () => {
+    // AZERTY: the key where QWERTY has Q prints "a".
+    expect(keyFromEvent(ev({ key: 'a', code: 'KeyQ', ctrlKey: true }), 'windows')).toBe('Mod+A')
+    // Dvorak: the key where QWERTY has J prints "h".
+    expect(keyFromEvent(ev({ key: 'h', code: 'KeyJ', metaKey: true, shiftKey: true }), 'macos')).toBe('Mod+Shift+H')
+    // Shift on a digit prints a symbol: the physical key names it.
+    expect(keyFromEvent(ev({ key: '!', code: 'Digit1', metaKey: true, shiftKey: true }), 'macos')).toBe('Mod+Shift+1')
+    expect(keyFromEvent(ev({ key: 'k', code: 'KeyK', ctrlKey: true, metaKey: true }), 'windows')).toBeNull()
+    expect(keyFromEvent(ev({ key: 'k', code: 'KeyK', ctrlKey: true, metaKey: true }), 'linux')).toBeNull()
+  })
+
+  it('leaves out a plugin key kept for copy, paste, undo or quit', () => {
+    const greedy: PluginContribution = { ...plugin, keybindings: [{ command: 'next', key: 'Mod+V' }, { command: 'prev', key: 'Ctrl+Shift+Z' }, { command: 'open', key: 'Mod+Shift+O' }] }
+    expect(pluginKeyBindings([greedy], []).map((r) => r.key)).toEqual(['Mod+Shift+O'])
+    expect(pluginKeyBindings([plugin], [{ command: 'plugin.harbor.next', key: 'Mod+C' }]).map((r) => r.commandId)).toEqual(['prev'])
+  })
+
   it('takes the user key over the plugin default, and an unbound one away', () => {
     const rows = pluginKeyBindings([plugin], [{ command: 'plugin.harbor.next', key: 'Mod+Shift+N' }, { command: 'plugin.harbor.prev', key: null }, { command: 'plugin.harbor.open', key: 'Mod+Shift+O' }])
     expect(rows.map((r) => [r.command, r.key, r.source])).toEqual([

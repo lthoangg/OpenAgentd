@@ -3,11 +3,16 @@
  * (`applyUserShortcuts`), and each plugin command with a key (the plugin's
  * default or the user's) runs on it, and its label goes to the palette
  * (`usePluginKeysStore`). Plugin keys carry Mod or Ctrl (the
- * server refuses others), and a user key always wins over a plugin's.
+ * server refuses others), and a user key always wins over a plugin's. An
+ * app shortcut wins over a plugin key on the same chord (Settings shows the
+ * clash), so which one runs never depends on load order.
+ * The keymap is applied only once it has loaded: until then, and when the
+ * server cannot be reached, the keys stored on this device stay in use.
  * Mounted once at the root, loaded after the first screen.
  */
 import { useEffect } from 'react'
-import { chordOf, shortcutLabel } from '@/lib/app-shortcuts'
+import { appShortcutChords, chordOf, shortcutLabel } from '@/lib/app-shortcuts'
+import { chordId } from '@/lib/keyboard/chord'
 import { usePlatform } from '@/hooks/use-platform'
 import { usePluginKeysStore } from '@/stores/usePluginKeysStore'
 import { applyUserShortcuts, parseShortcutKey } from '@/lib/keyboard/keymap'
@@ -19,22 +24,27 @@ import { runPluginCommand } from '@/components/plugins/run-plugin-command'
 import { pluginKeyBindings } from './keymap-model'
 
 export function KeymapSync() {
-  const { keymap } = useKeybindingsQuery()
+  'use no memo' // Rebuilds its entries from the live shortcut table on every render; verify before compiling it.
+  const { data: keymap } = useKeybindingsQuery()
   const { data } = usePluginContributionsQuery()
   useEffect(() => {
-    applyUserShortcuts(keymap.bindings)
+    if (keymap) applyUserShortcuts(keymap.bindings)
   }, [keymap])
 
   const { os } = usePlatform()
-  const bindings = pluginKeyBindings(data?.plugins ?? [], keymap.bindings)
+  const bindings = pluginKeyBindings(data?.plugins ?? [], keymap?.bindings ?? [])
+  const taken = new Set(appShortcutChords().map(chordId))
   const labels = new Map<string, string>()
   const entries: ShortcutEntry[] = []
   for (const binding of bindings) {
     const shortcut = parseShortcutKey(binding.key)
     if (!shortcut) continue
+    const chord = chordOf(shortcut)
+    if (taken.has(chordId(chord))) continue
+    taken.add(chordId(chord))
     labels.set(binding.command, shortcutLabel(shortcut, os))
     entries.push({
-      chord: chordOf(shortcut),
+      chord,
       handler: () => {
         const state = useAgentStore.getState()
         void runPluginCommand(binding.contribution, binding.commandId, { workspace: state._workspace ?? null, sessionId: state.sessionId ?? null })
@@ -42,11 +52,9 @@ export function KeymapSync() {
     })
   }
   useShortcuts(entries)
-  const labelKey = [...labels].join('|')
   useEffect(() => {
-    usePluginKeysStore.setState({ labels })
-    // `labelKey` stands for `labels`, which is new on every render.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [labelKey])
+    const current = usePluginKeysStore.getState().labels
+    if ([...current].join('|') !== [...labels].join('|')) usePluginKeysStore.setState({ labels })
+  })
   return null
 }

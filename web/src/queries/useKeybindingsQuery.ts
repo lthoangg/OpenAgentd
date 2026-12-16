@@ -5,7 +5,11 @@ import { queryKeys } from './keys'
 
 const NONE: UserKeymap = { schema_version: 1, bindings: [] }
 
-/** The user's keymap; none on a server without it (`api.keybindings`). */
+/**
+ * The user's keymap; none on a server without it (`api.keybindings`).
+ * `keymap` is empty until it loads and after a failed load: act on
+ * `data` (what the server holds) before writing or applying anything.
+ */
 export function useKeybindingsQuery() {
   const supported = useServerCapability(CAPABILITY.keybindings)
   const query = useQuery({
@@ -17,11 +21,19 @@ export function useKeybindingsQuery() {
   return { ...query, supported, keymap: query.data ?? NONE }
 }
 
-/** Saves the whole keymap; the cache takes the server's answer. */
+/**
+ * Changes the keymap: `update` runs on the keymap the server holds now
+ * (fetched fresh, so another device's change since is kept), and saves run
+ * one after another, each from the one before.
+ */
 export function useSaveKeybindings() {
   const client = useQueryClient()
   return useMutation({
-    mutationFn: (bindings: UserKeybinding[]) => putKeybindings(bindings),
+    scope: { id: 'keybindings' },
+    mutationFn: async (update: (bindings: UserKeybinding[]) => UserKeybinding[]) => {
+      const current = await client.fetchQuery({ queryKey: queryKeys.keybindings(), queryFn: ({ signal }) => getKeybindings(signal), staleTime: 0 })
+      return putKeybindings(update(current.bindings))
+    },
     onSuccess: (saved) => client.setQueryData(queryKeys.keybindings(), saved),
   })
 }

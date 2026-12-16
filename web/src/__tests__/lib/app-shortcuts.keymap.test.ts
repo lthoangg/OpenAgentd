@@ -17,12 +17,30 @@ const press = (init: KeyboardEventInit) => new KeyboardEvent('keydown', init)
 
 describe('the user keymap', () => {
   it('parses keys the app can bind and refuses ones that fire while typing', () => {
-    expect(parseShortcutKey('Mod+Shift+E')).toEqual({ key: 'E', code: 'KeyE', shift: true, alt: false })
+    expect(parseShortcutKey('Mod+Shift+E')).toEqual({ key: 'E', shift: true, alt: false })
+    expect(parseShortcutKey('Mod+Alt+T')).toEqual({ key: 'T', code: 'KeyT', shift: false, alt: true })
+    expect(parseShortcutKey('Mod+Shift+2')?.code).toBe('Digit2')
     expect(parseShortcutKey('Ctrl+Alt+ArrowUp')).toEqual({ key: 'ArrowUp', shift: false, alt: true, ctrl: true })
     expect(parseShortcutKey('Mod++')?.key).toBe('+')
     expect(parseShortcutKey('Alt+Shift+G')).toBeNull()
     expect(parseShortcutKey('Mod+Ctrl+G')).toBeNull()
     expect(parseShortcutKey('Mod+Hyper+G')).toBeNull()
+  })
+
+  it('refuses the keys kept for copy, paste, undo and quit, in either spelling', () => {
+    for (const key of ['Mod+C', 'Mod+X', 'mod+v', 'Mod+A', 'Mod+Z', 'Mod+Shift+Z', 'Mod+Y', 'Mod+Q', 'Ctrl+C', 'Ctrl+Shift+Z']) {
+      expect(parseShortcutKey(key)).toBeNull()
+    }
+    expect(parseShortcutKey('Mod+Shift+C')).not.toBeNull()
+    applyUserShortcuts([{ command: 'app.newTab', key: 'Mod+V' }])
+    expect(APP_SHORTCUTS.newTab).toEqual(DEFAULT_APP_SHORTCUTS.newTab)
+  })
+
+  it('matches a letter by the character, so a rebound key follows the layout', () => {
+    applyUserShortcuts([{ command: 'app.dashboardToggle', key: 'Mod+Shift+H' }])
+    // Dvorak: "h" sits where QWERTY has J.
+    expect(matchChord(press({ key: 'h', code: 'KeyJ', metaKey: true, shiftKey: true }), chordOf(APP_SHORTCUTS.dashboardToggle), 'macos')).toBe(true)
+    expect(matchChord(press({ key: 'd', code: 'KeyH', metaKey: true, shiftKey: true }), chordOf(APP_SHORTCUTS.dashboardToggle), 'macos')).toBe(false)
   })
 
   it('spells a shortcut back the same way', () => {

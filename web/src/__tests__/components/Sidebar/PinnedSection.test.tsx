@@ -56,7 +56,7 @@ function newQueryClient() {
 }
 
 beforeEach(() => {
-  useSidebarViewStore.setState({ pinnedCollapsed: false })
+  useSidebarViewStore.setState({ pinnedCollapsed: false, unfoldedLeads: [] })
   handlers.onSessionSelect.mockClear()
   // PATCH never settles here, so the optimistic state is what the test sees.
   globalThis.fetch = mock(() => new Promise<Response>(() => {})) as unknown as typeof fetch
@@ -120,5 +120,20 @@ describe('PinnedSection', () => {
     })
     expect(await screen.findByText('Review PR')).toBeTruthy()
     expect(screen.queryByText('Release checklist')).toBeNull()
+  })
+
+  it('folds a pinned lead’s agents under it, as the session list does', () => {
+    const queryClient = newQueryClient()
+    seed(queryClient, [{ ...pinned('pin-1', 'Review PR', '/repo/web'), agents: { count: 1, running: false, needs_you: false } }])
+    const agent: SessionResponse = { ...pinned('agent-1', 'Check the tests', '/repo/web'), pinned_at: null, parent_session_id: 'pin-1' }
+    queryClient.setQueryData(queryKeys.session.sessions.agents('pin-1'), {
+      pages: [{ data: [agent], has_more: false, next_cursor: null }],
+      pageParams: [null],
+    })
+    renderSection(queryClient)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show 1 agent of Review PR' }))
+    expect(useSidebarViewStore.getState().unfoldedLeads).toContain('pin-1')
+    expect(screen.getByRole('button', { name: /^Check the tests/ })).toBeTruthy()
   })
 })

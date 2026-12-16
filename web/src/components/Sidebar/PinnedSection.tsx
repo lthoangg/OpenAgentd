@@ -4,12 +4,14 @@ import { usePinnedSessionsQuery } from '@/queries/useSessionsQuery'
 import { useSidebarViewStore } from '@/stores/useSidebarViewStore'
 import { SidebarHeading } from './SidebarHeading'
 import { Collapsible } from '@/components/ui/collapsible'
-import { SessionRow, useStableSessionHandlers, type SessionHandlers } from './SessionRow'
+import { LeadSessionRow } from './LeadSessionRow'
+import { useStableSessionHandlers, type SessionHandlers } from './SessionRow'
 
 /**
  * Pinned sessions from every workspace, above Needs you and the session
  * list, each with the name of the workspace it lives in. Not there at all
- * until something is pinned. Part of the sidebar's one scroller.
+ * until something is pinned. A pinned lead folds its agents under it, as in
+ * the session list. Part of the sidebar's one scroller.
  */
 export function PinnedSection({
   currentSessionId,
@@ -55,11 +57,11 @@ export function PinnedSection({
       <Collapsible open={!collapsed}>
         <div ref={listRef} id={listId} className="relative space-y-px px-1.5">
           {shown.map((session) => (
-            <SessionRow
+            <LeadSessionRow
               key={session.id}
               session={session}
-              isCurrent={session.id === currentSessionId}
-              isEditing={session.id === editingSessionId}
+              currentSessionId={currentSessionId}
+              editingSessionId={editingSessionId}
               path={session.workspace ?? ''}
               checkoutName={null}
               contextLabel={workspaceName(session.workspace ?? '')}

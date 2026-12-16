@@ -1,4 +1,5 @@
 // ⌘K → Pin session / Unpin session pins the session on show, as the sidebar row's Pin does.
+// A pinned lead folds the agents it started under it, as in the session list.
 // Feature notes: ../../features/pin-session.md
 
 export default async function pinSession({ page, expect, step, seedSession, open, api, run, phone }) {
@@ -7,6 +8,19 @@ export default async function pinSession({ page, expect, step, seedSession, open
   const palette = page.getByRole("dialog", { name: "Command palette" })
   const pinned = page.getByRole("region", { name: "Pinned" })
   const pinnedAt = async () => (await api("GET", `/agent/sessions/${id}`)).pinned_at ?? null
+
+  await step("a pinned lead shows its agent's chip and unfolds the agent", async () => {
+    const task = `Pinned agent task ${run}`
+    const lead = await seedSession(`Lead ${run} drive:team ${JSON.stringify({ message: task, fork: false })}`)
+    await expect.poll(async () => (await api("GET", `/agent/sessions?parent=${lead}`)).data?.length ?? 0).toBe(1)
+    await api("PATCH", `/agent/sessions/${lead}`, { pinned: true })
+    await open("/")
+    const chip = pinned.getByRole("button", { name: /^Show 1 agent of / })
+    await expect(chip).toBeVisible()
+    await chip.click()
+    await expect(pinned.locator("[data-lead-agents]").getByRole("button").first()).toBeVisible()
+    await api("PATCH", `/agent/sessions/${lead}`, { pinned: false })
+  })
 
   await step("open the session", async () => {
     await open(`/${id}`)

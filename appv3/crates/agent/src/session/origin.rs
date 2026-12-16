@@ -31,9 +31,8 @@ impl TurnWork {
 pub enum TurnOrigin {
     /// A message a user, a schedule or another agent sent. `unattended`: a
     /// scheduled task sent it, so nobody can answer a question or review a
-    /// plan (see [`crate::agent::UNATTENDED_META`]). `one_shot`: `agentd run`
-    /// sent it through a server (see [`crate::agent::ONE_SHOT_RUN_EXTRA`]).
-    Message { unattended: bool, one_shot: bool },
+    /// plan (see [`crate::agent::UNATTENDED_META`]).
+    Message { unattended: bool },
     /// The user's Continue.
     Continue,
     /// The user's `/compact`.
@@ -122,10 +121,6 @@ impl TurnOrigin {
     pub(super) fn is_unattended(self) -> bool {
         matches!(self, Self::Message { unattended: true, .. } | Self::RestartResume { unattended: true })
     }
-
-    pub(super) fn is_one_shot(self) -> bool {
-        matches!(self, Self::Message { one_shot: true, .. })
-    }
 }
 
 /// Options for one `run_turn`.
@@ -156,9 +151,8 @@ mod tests {
 
     fn every_origin() -> Vec<TurnOrigin> {
         vec![
-            TurnOrigin::Message { unattended: false, one_shot: false },
-            TurnOrigin::Message { unattended: true, one_shot: false },
-            TurnOrigin::Message { unattended: false, one_shot: true },
+            TurnOrigin::Message { unattended: false },
+            TurnOrigin::Message { unattended: true },
             TurnOrigin::Continue,
             TurnOrigin::Compact,
             TurnOrigin::IdleCompaction,
@@ -204,7 +198,7 @@ mod tests {
             }
             assert!(!(row.starts_run && (row.resumes_question || row.resumes_restart || row.from_queue)), "{origin:?}");
             assert!(!(row.resumes_question && row.resumes_restart), "{origin:?}");
-            if origin.is_unattended() || origin.is_one_shot() {
+            if origin.is_unattended() {
                 assert!(matches!(origin, TurnOrigin::Message { .. } | TurnOrigin::RestartResume { .. }), "{origin:?}");
             }
         }
@@ -213,7 +207,7 @@ mod tests {
     #[test]
     fn compaction_work_controls_accounting_and_notifications_independently() {
         for (origin, work, conversation, notify) in [
-            (TurnOrigin::Message { unattended: false, one_shot: false }, TurnWork::Conversation, true, true),
+            (TurnOrigin::Message { unattended: false }, TurnWork::Conversation, true, true),
             (TurnOrigin::Compact, TurnWork::ManualCompaction, false, true),
             (TurnOrigin::IdleCompaction, TurnWork::IdleCompaction, false, false),
         ] {
@@ -226,6 +220,6 @@ mod tests {
     #[test]
     fn only_a_scheduled_message_or_its_restart_is_unattended() {
         let unattended: Vec<_> = every_origin().into_iter().filter(|o| o.is_unattended()).collect();
-        assert_eq!(unattended, vec![TurnOrigin::Message { unattended: true, one_shot: false }, TurnOrigin::RestartResume { unattended: true }]);
+        assert_eq!(unattended, vec![TurnOrigin::Message { unattended: true }, TurnOrigin::RestartResume { unattended: true }]);
     }
 }

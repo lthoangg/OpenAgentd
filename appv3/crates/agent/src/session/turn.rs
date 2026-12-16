@@ -520,7 +520,7 @@ impl AgentSession {
         use crate::agent::Unattended;
         let unattended = if opts.origin.is_unattended() {
             Some(Unattended::Scheduled)
-        } else if opts.origin.is_one_shot() || crate::agent::is_one_shot_run() {
+        } else if self.one_shot_run.load(std::sync::atomic::Ordering::Relaxed) || crate::agent::is_one_shot_run() {
             Some(Unattended::Run)
         } else if goal.is_some() && !appv3_core::runtime_settings::goal_settings().allow_questions {
             // Nobody watches a goal by default: questions and plan reviews refuse.

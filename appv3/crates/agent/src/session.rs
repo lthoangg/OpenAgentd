@@ -121,6 +121,10 @@ pub struct AgentSession {
     turn_task: Mutex<Option<tokio::task::JoinHandle<()>>>,
     turn_generation: tokio::sync::watch::Sender<u64>,
     config_dirty: AtomicBool,
+    /// The last message came from a one-shot `agentd run`: the turns it
+    /// leads to (a background command's report) are unattended too. The
+    /// next message clears or sets it.
+    one_shot_run: AtomicBool,
     /// What the running turn will pause on when it ends, from its run
     /// metadata.
     /// Cleared when a turn starts; moved into the status when it pauses.
@@ -244,6 +248,7 @@ impl AgentSession {
             turn_task: Mutex::new(None),
             turn_generation: tokio::sync::watch::channel(0).0,
             config_dirty: AtomicBool::new(false),
+            one_shot_run: AtomicBool::new(false),
             turn_suspension: Mutex::new(Suspension::None),
             question_gate: tokio::sync::Mutex::new(()),
             question_track: Mutex::new(Default::default()),
@@ -753,6 +758,7 @@ impl AgentSession {
         // A one-shot run (`agentd run`) has no next turn for pending work,
         // so the agent learns that before it plans its reply.
         let one_shot_run = crate::agent::is_one_shot_run() || m.extra.as_ref().and_then(|e| e.get(crate::agent::ONE_SHOT_RUN_EXTRA)).and_then(Value::as_bool).unwrap_or(false);
+        self.one_shot_run.store(one_shot_run, Ordering::Relaxed);
         if one_shot_run {
             let mut note = NewMessage::user(crate::prompts::s("one_shot_run_note").to_string());
             note.extra = Some(Map::from_iter([("hidden_from_user".to_string(), json!(true))]));
@@ -762,7 +768,7 @@ impl AgentSession {
         }
         store().init_turn(&sid, true);
         *self.turn_suspension.lock().unwrap() = Suspension::None;
-        self.spawn_turn(TurnOptions::of(TurnOrigin::Message { unattended: m.origin == "scheduler", one_shot: one_shot_run }));
+        self.spawn_turn(TurnOptions::of(TurnOrigin::Message { unattended: m.origin == "scheduler" }));
         Ok((sid, db::codec::api_uuid(&persisted.id)))
     }
 

@@ -1,17 +1,14 @@
-//! `/api/terminal` — port of `app/api/routes/terminal.py` (single-use
-//! tickets + PTY over WebSocket).
+//! `/api/terminal` — single-use tickets + PTY over WebSocket.
 //!
-//! v3 adds a `{"type": "busy", "busy": bool}` frame, sent whenever a command
-//! starts or stops running in the shell, so the client can keep a terminal
-//! with a running command open.
-//!
-//! # Protocol v2 (`/ws?ticket=…&proto=2`)
+//! # Protocol (`/ws?ticket=…`)
 //!
 //! Shells outlive their socket. `POST /ticket` takes an optional
 //! `session_id` (reattach; 404 if unknown or in another workspace) and
 //! `since` (a `seq`, default 0), and answers `{ticket, expires_in,
 //! protocol: 2[, session_id]}`. `GET /sessions?workspace=` lists live
-//! sessions and `DELETE /sessions/{id}` kills one.
+//! sessions and `DELETE /sessions/{id}` kills one. `protocol: 2` and the
+//! `proto=2` query clients send back are what released clients check; the
+//! server speaks only this protocol.
 //!
 //! Server → client:
 //! - text `{"type":"attached","session_id","seq"}` first: `seq` is the offset
@@ -33,10 +30,6 @@
 //! than 512 KiB is unacknowledged and resumes at 128 KiB. Malformed or
 //! unknown frames are ignored. Ending the socket detaches; the session is
 //! closed after `DETACHED_GRACE` without a reattach.
-//!
-//! Without `proto=2` the original protocol applies unchanged (JSON `output`
-//! frames, the first non-JSON frame or the socket ending kills the shell),
-//! for older clients and remote servers on another version.
 //!
 //! # Restore
 //!
@@ -209,51 +202,11 @@ async fn terminal_ws(q: Qs, ws: Result<WebSocketUpgrade, axum::extract::ws::reje
         // Closing before accept → the handshake is answered with HTTP 403.
         return crate::middleware::ws_reject();
     };
-    let v2 = q.get("proto") == Some("2");
-    ws.on_upgrade(move |socket| run_socket(socket, t, v2))
+    ws.on_upgrade(move |socket| run_socket(socket, t))
 }
 
 async fn send_json(tx: &mut futures::stream::SplitSink<WebSocket, Message>, v: Value) -> bool {
     tx.send(Message::Text(v.to_string().into())).await.is_ok()
-}
-
-/// Incremental UTF-8 decoding (`codecs.getincrementaldecoder("utf-8")(errors="replace")`).
-struct Utf8Decoder {
-    pending: Vec<u8>,
-}
-
-impl Utf8Decoder {
-    fn decode(&mut self, chunk: &[u8], last: bool) -> String {
-        self.pending.extend_from_slice(chunk);
-        let mut out = String::new();
-        loop {
-            match std::str::from_utf8(&self.pending) {
-                Ok(s) => {
-                    out.push_str(s);
-                    self.pending.clear();
-                    return out;
-                }
-                Err(e) => {
-                    let good = e.valid_up_to();
-                    out.push_str(std::str::from_utf8(&self.pending[..good]).unwrap());
-                    match e.error_len() {
-                        Some(bad) => {
-                            out.push('\u{FFFD}');
-                            self.pending.drain(..good + bad);
-                        }
-                        None => {
-                            self.pending.drain(..good);
-                            if last {
-                                out.push('\u{FFFD}');
-                                self.pending.clear();
-                            }
-                            return out;
-                        }
-                    }
-                }
-            }
-        }
-    }
 }
 
 type WsTx = futures::stream::SplitSink<WebSocket, Message>;
@@ -262,15 +215,13 @@ fn close_message(code: u16, reason: &str) -> Message {
     Message::Close(Some(CloseFrame { code, reason: reason.to_string().into() }))
 }
 
-/// Report a failure to open the session, then close with `code`. The
-/// original protocol shows it as terminal output; v2 as an `error` frame.
-async fn fail(tx: &mut WsTx, v2: bool, message: &str, code: u16) {
-    let frame = if v2 { json!({"type": "error", "message": message}) } else { json!({"type": "output", "data": format!("\r\n{message}\r\n")}) };
-    let _ = send_json(tx, frame).await;
+/// Report a failure to open the session as an `error` frame, then close with `code`.
+async fn fail(tx: &mut WsTx, message: &str, code: u16) {
+    let _ = send_json(tx, json!({"type": "error", "message": message})).await;
     let _ = tx.send(close_message(code, "")).await;
 }
 
-async fn run_socket(socket: WebSocket, t: Ticket, v2: bool) {
+async fn run_socket(socket: WebSocket, t: Ticket) {
     let (mut tx, rx) = socket.split();
     let (session, since) = match &t.session_id {
         Some(id) => match appv3_terminal::get_session(id).filter(|s| s.workspace == t.workspace && s.alive()) {
@@ -279,7 +230,7 @@ async fn run_socket(socket: WebSocket, t: Ticket, v2: bool) {
                 (s, t.since)
             }
             None => {
-                fail(&mut tx, v2, "Terminal session not found.", 4404).await;
+                fail(&mut tx, "Terminal session not found.", 4404).await;
                 return;
             }
         },
@@ -289,7 +240,7 @@ async fn run_socket(socket: WebSocket, t: Ticket, v2: bool) {
                 Ok(Ok(s)) => (s, 0),
                 Ok(Err(e)) => {
                     tracing::warn!("terminal_spawn_failed workspace={} err={}", t.workspace, e);
-                    fail(&mut tx, v2, &e, 4429).await;
+                    fail(&mut tx, &e, 4429).await;
                     return;
                 }
                 Err(e) => {
@@ -300,22 +251,18 @@ async fn run_socket(socket: WebSocket, t: Ticket, v2: bool) {
             }
         }
     };
-    tracing::info!("terminal_ws_connected session_id={} workspace={} proto={}", session.session_id, t.workspace, if v2 { 2 } else { 1 });
+    tracing::info!("terminal_ws_connected session_id={} workspace={}", session.session_id, t.workspace);
     // Only a gap is worth a restore: bytes still in the ring replay exactly.
-    let restore = if v2 && t.restore && since < session.output().ring_start() { session.restore().await } else { None };
+    let restore = if t.restore && since < session.output().ring_start() { session.restore().await } else { None };
     // Attaching supersedes (and so closes) whichever socket had the session.
     let att = session.attach(restore.as_ref().map_or(since, |r| r.seq));
     // The mirror trails the ring by far less than the ring holds, so this
     // only fails if that stops being true: then it is a plain gap.
     let restore = restore.filter(|r| r.seq == att.start_seq());
-    if v2 {
-        run_v2(tx, rx, session, att, restore).await;
-    } else {
-        run_v1(tx, rx, session, att).await;
-    }
+    run(tx, rx, session, att, restore).await;
 }
 
-/// How a v2 socket's output side ended.
+/// How a socket's output side ended.
 enum End {
     /// The shell exited (or the session was killed): `exit` was sent.
     Exit,
@@ -326,7 +273,7 @@ enum End {
 }
 
 /// Handle one client frame. `Err` ends the socket.
-async fn client_frame(session: &TerminalSession, v: &Value, ack: Option<&tokio::sync::watch::Sender<u64>>) -> Result<(), std::io::Error> {
+async fn client_frame(session: &TerminalSession, v: &Value, ack: &tokio::sync::watch::Sender<u64>) -> Result<(), std::io::Error> {
     match v.get("type").and_then(|t| t.as_str()) {
         Some("input") => {
             if let Some(d) = v.get("data").and_then(|d| d.as_str()).filter(|d| !d.is_empty()) {
@@ -340,7 +287,7 @@ async fn client_frame(session: &TerminalSession, v: &Value, ack: Option<&tokio::
             }
         }
         Some("ack") => {
-            if let (Some(ack), Some(seq)) = (ack, v.get("seq").and_then(|n| n.as_u64())) {
+            if let Some(seq) = v.get("seq").and_then(|n| n.as_u64()) {
                 ack.send_if_modified(|cur| {
                     let moved = seq > *cur;
                     *cur = (*cur).max(seq);
@@ -348,14 +295,13 @@ async fn client_frame(session: &TerminalSession, v: &Value, ack: Option<&tokio::
                 });
             }
         }
-        _ => {}
+        _ => tracing::debug!("terminal_ws_unknown_frame session_id={}", session.session_id),
     }
     Ok(())
 }
 
-/// Client frames → shell. The original protocol ends on the first non-JSON
-/// frame; v2 (`ack` is `Some`) ignores it.
-async fn to_pty(mut rx: futures::stream::SplitStream<WebSocket>, session: Arc<TerminalSession>, ack: Option<tokio::sync::watch::Sender<u64>>) {
+/// Client frames → shell; a malformed frame is ignored.
+async fn to_pty(mut rx: futures::stream::SplitStream<WebSocket>, session: Arc<TerminalSession>, ack: tokio::sync::watch::Sender<u64>) {
     while let Some(Ok(msg)) = rx.next().await {
         let text = match msg {
             Message::Text(t) => t.to_string(),
@@ -364,23 +310,17 @@ async fn to_pty(mut rx: futures::stream::SplitStream<WebSocket>, session: Arc<Te
             _ => continue,
         };
         let Ok(v) = serde_json::from_str::<Value>(&text) else {
-            if ack.is_some() {
-                tracing::debug!("terminal_ws_bad_frame session_id={} len={}", session.session_id, text.len());
-                continue;
-            }
-            break;
+            tracing::debug!("terminal_ws_bad_frame session_id={} len={}", session.session_id, text.len());
+            continue;
         };
-        if ack.is_some() && !matches!(v.get("type").and_then(|t| t.as_str()), Some("input" | "resize" | "ack")) {
-            tracing::debug!("terminal_ws_unknown_frame session_id={}", session.session_id);
-        }
-        if let Err(e) = client_frame(&session, &v, ack.as_ref()).await {
+        if let Err(e) = client_frame(&session, &v, &ack).await {
             tracing::warn!("terminal_ws_error session_id={} err={}", session.session_id, e);
             break;
         }
     }
 }
 
-async fn run_v2(mut tx: WsTx, rx: futures::stream::SplitStream<WebSocket>, session: Arc<TerminalSession>, att: Attachment, restore: Option<Restore>) {
+async fn run(mut tx: WsTx, rx: futures::stream::SplitStream<WebSocket>, session: Arc<TerminalSession>, att: Attachment, restore: Option<Restore>) {
     let mut hello = json!({"type": "attached", "session_id": session.session_id, "seq": att.start_seq()});
     if let Some(r) = restore {
         use base64::Engine;
@@ -443,7 +383,7 @@ async fn run_v2(mut tx: WsTx, rx: futures::stream::SplitStream<WebSocket>, sessi
         };
         (tx, end)
     };
-    let pty = to_pty(rx, session.clone(), Some(ack_tx));
+    let pty = to_pty(rx, session.clone(), ack_tx);
     tokio::select! {
         (mut tx, end) = to_ws => match end {
             End::Exit => {
@@ -454,53 +394,5 @@ async fn run_v2(mut tx: WsTx, rx: futures::stream::SplitStream<WebSocket>, sessi
         },
         // The socket ended: dropping the attachment detaches, the shell lives on.
         _ = pty => {}
-    }
-}
-
-/// The original protocol: JSON `output` frames, and the shell dies with the socket.
-async fn run_v1(mut tx: WsTx, rx: futures::stream::SplitStream<WebSocket>, session: Arc<TerminalSession>, att: Attachment) {
-    let s_out = session.clone();
-    let to_ws = async move {
-        let mut dec = Utf8Decoder { pending: vec![] };
-        let mut busy = false;
-        let mut poll = tokio::time::interval(BUSY_POLL);
-        poll.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
-        loop {
-            tokio::select! {
-                next = att.next(CHUNK_BYTES) => match next {
-                    Next::Data { bytes, .. } => {
-                        let text = dec.decode(&bytes, false);
-                        if !send_json(&mut tx, json!({"type": "output", "data": text})).await {
-                            return tx;
-                        }
-                    }
-                    Next::Eof | Next::Superseded => {
-                        let tail = dec.decode(&[], true);
-                        if !tail.is_empty() {
-                            let _ = send_json(&mut tx, json!({"type": "output", "data": tail})).await;
-                        }
-                        let _ = send_json(&mut tx, json!({"type": "exit"})).await;
-                        return tx;
-                    }
-                },
-                _ = poll.tick() => {
-                    let now = s_out.busy();
-                    if now != busy {
-                        busy = now;
-                        if !send_json(&mut tx, json!({"type": "busy", "busy": now})).await {
-                            return tx;
-                        }
-                    }
-                }
-            }
-        }
-    };
-    let sink = tokio::select! {
-        tx = to_ws => Some(tx),
-        _ = to_pty(rx, session.clone(), None) => None,
-    };
-    session.close().await;
-    if let Some(mut tx) = sink {
-        let _ = tx.send(Message::Close(None)).await;
     }
 }

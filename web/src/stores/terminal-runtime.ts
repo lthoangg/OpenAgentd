@@ -32,7 +32,7 @@ export interface TerminalRuntime<H extends RuntimeHandle = RuntimeHandle> {
    * reattach to a shell with a long scrollback takes a moment.
    */
   pendingInput: string
-  /** Next byte expected from the server (v2): where a reattach resumes. */
+  /** Next byte expected from the server: where a reattach resumes. */
   seq: number
   /** The server has sent at least one `busy` frame (Unix); never on Windows. */
   busySupported: boolean

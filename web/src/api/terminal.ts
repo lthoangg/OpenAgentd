@@ -4,13 +4,13 @@
  * Connect flow:
  *   1. POST /api/terminal/ticket (desktop token / access
  *      key attached automatically by installDesktopAuth's fetch patch).
- *   2. Open ws(s)://…/api/terminal/ws?ticket=…[&proto=2]&_token=… — the
+ *   2. Open ws(s)://…/api/terminal/ws?ticket=…&proto=2&_token=… — the
  *      single-use ticket authorizes the session; `_token` additionally
  *      satisfies the middleware's defence-in-depth WS check when a token is
- *      configured.
+ *      configured. `proto=2` asks servers that still speak an older protocol
+ *      for this one; current servers speak nothing else.
  *
- * Protocol v2 (the ticket response says `protocol: 2`): shells outlive their
- * socket. Closing the socket only *detaches*; the shell keeps running, its
+ * Shells outlive their socket. Closing the socket only *detaches*; the shell keeps running, its
  * recent output is kept server-side, and a later connection with
  * `session_id` + `since` replays what was missed. Killing is an explicit
  * DELETE (see terminal-sessions.ts).
@@ -26,13 +26,8 @@
  * terminal and applies them at that size, and output resumes at `seq` with
  * no gap. Other servers ignore the request.
  *
- * Old protocol (no `protocol` in the ticket response): JSON frames only —
- *   send: {type:'input', data} | {type:'resize', rows, cols}
- *   recv: {type:'output', data} | {type:'exit'} | {type:'busy', busy}
- * and closing the socket kills the shell.
- *
  * `busy` arrives whenever a command starts or stops running in the shell
- * (v3 backends on Unix; it never arrives on Windows), so a terminal with a
+ * (Unix only; it never arrives on Windows), so a terminal with a
  * running command is neither idle-closed nor closed without asking.
  */
 
@@ -66,25 +61,23 @@ export interface TerminalRestore {
 }
 
 export interface TerminalSocketCallbacks {
-  /** Old protocol: a text chunk of output. */
-  onOutput: (data: string) => void
   /**
-   * Protocol v2: raw PTY bytes, already de-duplicated. Call `done` once the
+   * Raw PTY bytes, already de-duplicated. Call `done` once the
    * terminal has processed them — that is what drives the flow-control ack.
    */
-  onData?: (bytes: Uint8Array, done: () => void) => void
-  /** Protocol v2: older output was dropped before this point (not on a fresh replay). */
+  onData: (bytes: Uint8Array, done: () => void) => void
+  /** Older output was dropped before this point (not on a fresh replay). */
   onGap?: () => void
   /**
-   * Protocol v2: the server rebuilt the screen instead of a gap. Reset the
+   * The server rebuilt the screen instead of a gap. Reset the
    * terminal, apply `bytes` at `size` (on a smaller terminal a full-screen
    * program's screen would scroll away), then fit it back to its view.
    * Passing it is what asks for a restore.
    */
   onRestore?: (bytes: Uint8Array, size: { rows: number; cols: number }) => void
-  /** Protocol v2: the offset of the next expected byte moved. */
+  /** The offset of the next expected byte moved. */
   onSeq?: (seq: number) => void
-  /** Protocol v2: the shell is attached (always the first event). */
+  /** The shell is attached (always the first event). */
   onAttached?: (info: TerminalAttachedInfo) => void
   onExit?: () => void
   /** A command started (true) or finished (false) running in the shell. */
@@ -97,15 +90,14 @@ export interface TerminalSocketCallbacks {
 export interface TerminalSocket {
   sendInput: (data: string) => void
   sendResize: (rows: number, cols: number) => void
-  /** v2: detaches (the shell keeps running). Old protocol: kills the shell. */
+  /** Detaches; the shell keeps running. */
   close: () => void
-  protocol?: 1 | 2
-  /** The server-side session id (v2 only). */
+  /** The server-side session id. */
   readonly sessionId?: string
 }
 
 export interface TerminalConnectOptions {
-  /** Reattach to this existing shell (protocol v2). */
+  /** Reattach to this existing shell. */
   sessionId?: string
   /** Replay output from this byte offset. */
   since?: number
@@ -128,14 +120,12 @@ export class TerminalConnectError extends Error {
 export interface TerminalTicket {
   ticket: string
   expiresIn: number
-  protocol: 1 | 2
   sessionId?: string
 }
 
 interface TicketResponse {
   ticket: string
   expires_in: number
-  protocol?: number
   session_id?: string
 }
 
@@ -176,16 +166,14 @@ export async function requestTerminalTicket(
   return {
     ticket: body.ticket,
     expiresIn: body.expires_in,
-    protocol: typeof body.protocol === 'number' && body.protocol >= 2 ? 2 : 1,
     sessionId: body.session_id,
   }
 }
 
 /** Derive the ws(s):// URL for a given /api path from the active base URL. */
-export function terminalWsUrl(ticket: string, protocol: 1 | 2 = 1): string {
-  const proto = protocol === 2 ? '&proto=2' : ''
+export function terminalWsUrl(ticket: string): string {
   const httpUrl = new URL(
-    withTokenParam(`${apiUrl('/terminal/ws')}?ticket=${encodeURIComponent(ticket)}${proto}`),
+    withTokenParam(`${apiUrl('/terminal/ws')}?ticket=${encodeURIComponent(ticket)}&proto=2`),
     window.location.origin,
   )
   httpUrl.protocol = httpUrl.protocol === 'https:' ? 'wss:' : 'ws:'
@@ -194,16 +182,14 @@ export function terminalWsUrl(ticket: string, protocol: 1 | 2 = 1): string {
 
 /** Route one text frame to its callback; unknown frame types are ignored. */
 export function handleTerminalFrame(raw: string, callbacks: TerminalSocketCallbacks): void {
-  let msg: { type?: unknown; data?: unknown; busy?: unknown; session_id?: unknown; seq?: unknown; restore?: unknown }
+  let msg: { type?: unknown; busy?: unknown; session_id?: unknown; seq?: unknown; restore?: unknown }
   try {
     msg = JSON.parse(raw) as typeof msg
   } catch {
     callbacks.onError?.(new Error('Malformed terminal frame'))
     return
   }
-  if (msg.type === 'output' && typeof msg.data === 'string') {
-    callbacks.onOutput(msg.data)
-  } else if (msg.type === 'exit') {
+  if (msg.type === 'exit') {
     callbacks.onExit?.()
   } else if (msg.type === 'busy' && typeof msg.busy === 'boolean') {
     callbacks.onBusy?.(msg.busy)
@@ -221,7 +207,7 @@ function decodeBase64(b64: string): Uint8Array {
   return Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))
 }
 
-/** Split a v2 binary frame into its byte offset and payload; null when malformed. */
+/** Split a binary frame into its byte offset and payload; null when malformed. */
 export function parseBinaryFrame(
   data: ArrayBuffer | ArrayBufferView,
 ): { seq: number; payload: Uint8Array } | null {
@@ -254,8 +240,7 @@ export async function connectTerminal(
     ...options,
     restore: options.restore ?? Boolean(callbacks.onRestore),
   })
-  const v2 = ticket.protocol === 2
-  const ws = new WebSocket(terminalWsUrl(ticket.ticket, ticket.protocol))
+  const ws = new WebSocket(terminalWsUrl(ticket.ticket))
   ws.binaryType = 'arraybuffer'
 
   let sessionId = ticket.sessionId ?? options.sessionId
@@ -265,7 +250,6 @@ export async function connectTerminal(
   let processedSeq = expected
   let ackedSeq = expected
   let ackTimer: ReturnType<typeof setTimeout> | null = null
-  const decoder = new TextDecoder()
 
   const send = (frame: Record<string, unknown>) => {
     if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(frame))
@@ -312,12 +296,7 @@ export async function connectTerminal(
     const end = seq + payload.length
     expected = end
     callbacks.onSeq?.(end)
-    if (callbacks.onData) {
-      callbacks.onData(payload, () => noteProcessed(end))
-    } else {
-      callbacks.onOutput(decoder.decode(payload, { stream: true }))
-      noteProcessed(end)
-    }
+    callbacks.onData(payload, () => noteProcessed(end))
   }
 
   const routed: TerminalSocketCallbacks = {
@@ -343,7 +322,7 @@ export async function connectTerminal(
     const data = event.data
     if (typeof data === 'string') {
       handleTerminalFrame(data, routed)
-    } else if (v2 && (data instanceof ArrayBuffer || ArrayBuffer.isView(data))) {
+    } else if (data instanceof ArrayBuffer || ArrayBuffer.isView(data)) {
       handleBinary(data)
     }
   }
@@ -352,7 +331,6 @@ export async function connectTerminal(
   }
 
   const socket: TerminalSocket = {
-    protocol: ticket.protocol,
     get sessionId() {
       return sessionId
     },
@@ -377,10 +355,7 @@ export async function connectTerminal(
         reject(err)
       },
     }
-    // v2 is connected once the shell is attached; the old protocol on open.
-    ws.onopen = () => {
-      if (!v2) settle?.ok()
-    }
+    // Connected once the shell is attached (`routed.onAttached`).
     ws.onclose = (ev?: CloseEvent) => {
       clearAckTimer()
       if (!settled) {

@@ -1,7 +1,6 @@
-//! The terminal WebSocket against a real listener and real shells: protocol
-//! v2 (sessions that survive a disconnect, replay on reattach, takeover,
-//! flow control, list/kill routes) and the original protocol, which still
-//! ties the shell to the socket.
+//! The terminal WebSocket against a real listener and real shells: sessions
+//! that survive a disconnect, replay on reattach, takeover, flow control and
+//! the list/kill routes.
 //!
 //! Settings and the terminal registry are process-global (and capped at 8
 //! sessions), so everything runs in one test, one scenario after another.
@@ -108,14 +107,13 @@ struct Conn {
 }
 
 impl Conn {
-    async fn connect(f: &Fixture, ticket: &str, v2: bool) -> Ws {
-        let proto = if v2 { "&proto=2" } else { "" };
-        tokio_tungstenite::connect_async(format!("ws://{}/api/terminal/ws?ticket={ticket}{proto}", f.addr)).await.unwrap().0
+    async fn connect(f: &Fixture, ticket: &str) -> Ws {
+        tokio_tungstenite::connect_async(format!("ws://{}/api/terminal/ws?ticket={ticket}", f.addr)).await.unwrap().0
     }
 
-    /// Connect (protocol 2) and read the `attached` frame and the initial `busy`.
+    /// Connect and read the `attached` frame and the initial `busy`.
     async fn open(f: &Fixture, ticket: &str) -> Conn {
-        let mut c = Conn { ws: Self::connect(f, ticket, true).await, session_id: String::new(), attached: Value::Null, seq: 0, seen: vec![] };
+        let mut c = Conn { ws: Self::connect(f, ticket).await, session_id: String::new(), attached: Value::Null, seq: 0, seen: vec![] };
         let Ev::Text(a) = c.ev(Duration::from_secs(10)).await else { panic!("no attached frame") };
         assert_eq!(a["type"], json!("attached"), "{a}");
         c.session_id = a["session_id"].as_str().unwrap().to_string();
@@ -249,14 +247,13 @@ async fn fixture(root: &std::path::Path) -> Fixture {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn terminal_sessions_survive_the_socket_and_the_old_protocol_does_not() {
+async fn terminal_sessions_survive_the_socket() {
     let root = tempfile::tempdir().unwrap();
     let f = fixture(root.path()).await;
     session_survives_a_disconnect_and_replays_what_was_missed(&f).await;
     shell_exit_ends_the_socket_and_the_session(&f).await;
     acks_window_the_output(&f).await;
     a_gap_is_restored_with_the_mirror_and_replayed_without(&f).await;
-    the_original_protocol_kills_the_shell_with_the_socket(&f).await;
 }
 
 async fn session_survives_a_disconnect_and_replays_what_was_missed(f: &Fixture) {
@@ -486,46 +483,4 @@ async fn a_gap_is_restored_with_the_mirror_and_replayed_without(f: &Fixture) {
     assert_eq!(c.seq, since);
     assert!(c.attached.get("restore").is_none(), "{}", c.attached);
     assert_eq!(f.req("DELETE", &format!("/api/terminal/sessions/{sid}"), None).await.0, 204);
-}
-
-async fn the_original_protocol_kills_the_shell_with_the_socket(f: &Fixture) {
-    for how in ["the socket closing", "a non-JSON frame"] {
-        let (st, t) = f.ticket(json!({})).await;
-        assert_eq!(st, 200, "{t}");
-        let mut ws = Conn::connect(f, t["ticket"].as_str().unwrap(), false).await;
-        ws.send(M::text(json!({"type": "input", "data": "echo oad_$((40+2))_old\n"}).to_string())).await.unwrap();
-        // Old frames: JSON `output` text frames, no `attached`.
-        let mut out = String::new();
-        let started = Instant::now();
-        while !out.contains("oad_42_old") {
-            assert!(started.elapsed() < Duration::from_secs(20), "timed out: {out:?}");
-            match tokio::time::timeout(Duration::from_secs(5), ws.next()).await {
-                Ok(Some(Ok(M::Text(t)))) => {
-                    let v: Value = serde_json::from_str(t.as_str()).unwrap();
-                    assert_ne!(v["type"], json!("attached"), "the original protocol has no attached frame");
-                    if v["type"] == json!("output") {
-                        out.push_str(v["data"].as_str().unwrap());
-                    }
-                }
-                Ok(Some(Ok(M::Binary(_)))) => panic!("the original protocol has no binary frames"),
-                Ok(other) => panic!("unexpected {other:?}"),
-                Err(_) => {}
-            }
-        }
-        let live = appv3_terminal::list_sessions();
-        assert_eq!(live.len(), 1, "one live session");
-        let shell = live[0].clone();
-        if how == "a non-JSON frame" {
-            ws.send(M::text("garbage")).await.unwrap();
-            // Keep the socket open: the garbage alone must end the session.
-        } else {
-            drop(ws);
-        }
-        let started = Instant::now();
-        while appv3_terminal::get_session(&shell.session_id).is_some() || shell.alive() {
-            assert!(started.elapsed() < Duration::from_secs(10), "the shell survived {how}");
-            tokio::time::sleep(Duration::from_millis(50)).await;
-        }
-        assert_eq!(f.sessions().await.len(), 0);
-    }
 }

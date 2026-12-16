@@ -1,7 +1,6 @@
 /**
- * Terminal protocol v2 client: binary frames (seq / gap / overlap), ack
- * cadence, the `proto=2` URL, session reattach tickets, and the fallback to
- * the old JSON protocol when the server omits `protocol`.
+ * Terminal socket client: binary frames (seq / gap / overlap), ack cadence,
+ * the `proto=2` URL and session reattach tickets.
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 
@@ -79,7 +78,7 @@ beforeEach(() => {
   FakeWebSocket.instances = []
   ticketRequests = []
   ticketStatus = 200
-  ticketBody = { ticket: 'tkt', expires_in: 30, protocol: 2 }
+  ticketBody = { ticket: 'tkt', expires_in: 30, protocol: 2 } // as released servers answer
   globalThis.WebSocket = FakeWebSocket as unknown as typeof WebSocket
   globalThis.fetch = fn(async (_url: string, init?: RequestInit) => {
     ticketRequests.push(JSON.parse(String(init?.body)) as Record<string, unknown>)
@@ -95,7 +94,6 @@ afterEach(() => {
 function callbacks() {
   const chunks: Array<{ bytes: Uint8Array; done: () => void }> = []
   const cb = {
-    onOutput: fn((_d: string) => {}),
     onData: fn((bytes: Uint8Array, done: () => void) => {
       chunks.push({ bytes, done })
     }),
@@ -110,7 +108,7 @@ function callbacks() {
   return { cb: cb as unknown as TerminalSocketCallbacks & typeof cb, chunks }
 }
 
-/** Connect over the fake socket and finish the v2 handshake. */
+/** Connect over the fake socket and finish the handshake. */
 async function attach(
   cb: TerminalSocketCallbacks,
   options?: { sessionId?: string; since?: number },
@@ -128,16 +126,14 @@ async function attach(
 // ── Tests ───────────────────────────────────────────────────────────────────
 
 describe('terminalWsUrl', () => {
-  it('adds proto=2 only for protocol 2', () => {
-    expect(terminalWsUrl('t', 2)).toContain('proto=2')
-    expect(terminalWsUrl('t', 1)).not.toContain('proto')
-    expect(terminalWsUrl('t')).not.toContain('proto')
-    expect(terminalWsUrl('t', 2)).toContain('ticket=t')
+  it('always asks for proto=2', () => {
+    expect(terminalWsUrl('t')).toContain('proto=2')
+    expect(terminalWsUrl('t')).toContain('ticket=t')
   })
 })
 
 describe('requestTerminalTicket', () => {
-  it('sends session_id and since for a reattach and reads protocol + session_id', async () => {
+  it('sends session_id and since for a reattach and reads session_id', async () => {
     ticketBody = { ticket: 'tkt', expires_in: 30, protocol: 2, session_id: 'sess-9' }
     const t = await requestTerminalTicket({ workspace: '/ws' }, 30, 100, {
       sessionId: 'sess-9',
@@ -150,7 +146,7 @@ describe('requestTerminalTicket', () => {
       session_id: 'sess-9',
       since: 1234,
     })
-    expect(t).toEqual({ ticket: 'tkt', expiresIn: 30, protocol: 2, sessionId: 'sess-9' })
+    expect(t).toEqual({ ticket: 'tkt', expiresIn: 30, sessionId: 'sess-9' })
   })
 
   it('omits session_id and since for a new shell', async () => {
@@ -163,11 +159,6 @@ describe('requestTerminalTicket', () => {
     await requestTerminalTicket({ workspace: '/ws' }, 24, 80, { restore: true })
     expect(ticketRequests[0]).toEqual({ workspace: '/ws', rows: 24, cols: 80, session_id: 's', since: 5, restore: true })
     expect(ticketRequests[1]).toEqual({ workspace: '/ws', rows: 24, cols: 80 })
-  })
-
-  it('treats a missing protocol as the old protocol', async () => {
-    ticketBody = { ticket: 'tkt', expires_in: 30 }
-    expect((await requestTerminalTicket({ workspace: '/ws' })).protocol).toBe(1)
   })
 
   it('a 404 for a reattach means the session is gone', async () => {
@@ -194,7 +185,7 @@ describe('parseBinaryFrame', () => {
   })
 })
 
-describe('connectTerminal protocol v2', () => {
+describe('connectTerminal', () => {
   it('opens proto=2 with an arraybuffer socket and resolves on attached', async () => {
     const { cb } = callbacks()
     const { ws, socket } = await attach(cb, undefined, { session_id: 'sess-42', seq: 0 })
@@ -202,7 +193,6 @@ describe('connectTerminal protocol v2', () => {
     expect(ws.url).toContain('ticket=tkt')
     expect(ws.url).toContain('proto=2')
     expect(ws.binaryType).toBe('arraybuffer')
-    expect(socket.protocol).toBe(2)
     expect(socket.sessionId).toBe('sess-42')
     expect(cb.onAttached).toHaveBeenCalledWith({ sessionId: 'sess-42', seq: 0 })
     expect(ticketRequests[0]).toEqual({ workspace: '/ws', rows: 30, cols: 100 })
@@ -427,47 +417,5 @@ describe('connectTerminal protocol v2', () => {
       connectTerminal({ workspace: '/ws' }, cb, undefined, { sessionId: 'gone', since: 5 }),
     ).rejects.toMatchObject({ kind: 'gone' })
     expect(FakeWebSocket.instances).toHaveLength(0)
-  })
-})
-
-describe('connectTerminal old protocol fallback', () => {
-  beforeEach(() => {
-    ticketBody = { ticket: 'tkt', expires_in: 30 } // no `protocol`
-  })
-
-  it('uses no proto param, resolves on open, and speaks JSON output frames', async () => {
-    const { cb } = callbacks()
-    const pending = connectTerminal({ workspace: '/ws' }, cb)
-    await tick()
-    const ws = FakeWebSocket.instances[0]
-    expect(ws.url).not.toContain('proto')
-    ws.serverOpen()
-    const socket = await pending
-    expect(socket.protocol).toBe(1)
-    expect(socket.sessionId).toBeUndefined()
-
-    ws.serverText({ type: 'output', data: 'hi' })
-    ws.serverText({ type: 'busy', busy: true })
-    ws.serverText({ type: 'exit' })
-    expect(cb.onOutput).toHaveBeenCalledWith('hi')
-    expect(cb.onBusy).toHaveBeenCalledWith(true)
-    expect(cb.onExit).toHaveBeenCalledTimes(1)
-    expect(cb.onData).not.toHaveBeenCalled()
-
-    socket.sendInput('x')
-    expect(ws.sentJson()).toEqual([{ type: 'input', data: 'x' }])
-    ws.serverClose(1006)
-    expect(cb.onClose).toHaveBeenCalledWith(1006)
-  })
-
-  it('never sends acks', async () => {
-    const { cb } = callbacks()
-    const pending = connectTerminal({ workspace: '/ws' }, cb)
-    await tick()
-    const ws = FakeWebSocket.instances[0]
-    ws.serverOpen()
-    await pending
-    ws.serverText({ type: 'output', data: 'a'.repeat(200_000) })
-    expect(ws.sentJson()).toEqual([])
   })
 })

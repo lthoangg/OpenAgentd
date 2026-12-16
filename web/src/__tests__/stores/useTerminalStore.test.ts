@@ -94,13 +94,11 @@ interface FakeSocket {
   sendInput: ReturnType<typeof mock>
   sendResize: ReturnType<typeof mock>
   close: ReturnType<typeof mock>
-  protocol: 1 | 2
-  sessionId?: string
+  sessionId: string
 }
 
 type TerminalCallbacks = {
-  onOutput: (d: string) => void
-  onData?: (bytes: Uint8Array, done: () => void) => void
+  onData: (bytes: Uint8Array, done: () => void) => void
   onGap?: () => void
   onRestore?: (bytes: Uint8Array, size: { rows: number; cols: number }) => void
   onSeq?: (seq: number) => void
@@ -120,7 +118,6 @@ interface ConnectCall {
 
 let lastSocket: FakeSocket | null = null
 let lastCallbacks: TerminalCallbacks | null = null
-let connectProtocol: 1 | 2 = 1
 let connectFailures: Error[] = []
 let connectDelay: Promise<void> | null = null
 let sessionCounter = 0
@@ -137,9 +134,8 @@ mock.module('@/api/terminal', () => ({
     const err = connectFailures.shift()
     if (err) throw err
     lastCallbacks = callbacks
-    const sessionId = connectProtocol === 2 ? (options?.sessionId ?? `sess-${++sessionCounter}`) : undefined
+    const sessionId = options?.sessionId ?? `sess-${++sessionCounter}`
     const socket: FakeSocket = {
-      protocol: connectProtocol,
       sessionId,
       sendInput: fn(() => {}),
       sendResize: fn(() => {}),
@@ -148,7 +144,7 @@ mock.module('@/api/terminal', () => ({
       }),
     }
     lastSocket = socket
-    if (sessionId) callbacks.onAttached?.({ sessionId, seq: options?.since ?? 0 })
+    callbacks.onAttached?.({ sessionId, seq: options?.since ?? 0 })
     return socket
   }),
 }))
@@ -226,7 +222,6 @@ beforeEach(() => {
   listCalls.length = 0
   lastSocket = null
   lastCallbacks = null
-  connectProtocol = 1
   connectFailures = []
   connectDelay = null
   sessionCounter = 0
@@ -239,7 +234,7 @@ beforeEach(() => {
   localStorage.removeItem(TERMINAL_LAYOUT_KEY)
 })
 
-// ── Old protocol (and protocol-independent behaviour) ───────────────────────
+// ── Sessions ────────────────────────────────────────────────────────────────
 
 describe('useTerminalStore', () => {
   it('open() registers a connecting session, then connects', async () => {
@@ -248,8 +243,10 @@ describe('useTerminalStore', () => {
     await settle()
     expect(meta(id)?.shellState.kind).toBe('connected')
     // Server output is written to the persistent term instance.
-    lastCallbacks!.onOutput('hello')
-    expect(createdTerms[0].write).toHaveBeenCalledWith('hello')
+    const bytes = new Uint8Array([104, 105])
+    const done = () => {}
+    lastCallbacks!.onData(bytes, done)
+    expect(createdTerms[0].write).toHaveBeenCalledWith(bytes, done)
   })
 
   it('does not build the xterm instance until the lazy chunk resolves', async () => {
@@ -319,6 +316,8 @@ describe('useTerminalStore', () => {
     const s = useTerminalStore.getState()
     const id = open()
     await settle()
+    // Only a shell that reports `busy` can be idle-closed (see reapIdle).
+    getTerminalRuntime(id)!.busySupported = true
     s.setAttached(id, false)
     s.reapIdle(Date.now() + TERMINAL_IDLE_CLOSE_MS + 1)
     expect(meta(id)?.shellState.kind).toBe('exited')
@@ -335,6 +334,8 @@ describe('useTerminalStore', () => {
     s.setAttached(attached, true)
     const fresh = open()
     await settle()
+    getTerminalRuntime(attached)!.busySupported = true
+    getTerminalRuntime(fresh)!.busySupported = true
     s.setAttached(fresh, false)
     // Simulate recent activity relative to the reap time below.
     getTerminalRuntime(fresh)!.lastActivityAt = Date.now() + TERMINAL_IDLE_CLOSE_MS
@@ -612,12 +613,11 @@ describe('first connect size', () => {
   })
 })
 
-// ── Protocol v2 ─────────────────────────────────────────────────────────────
+// ── Shells that outlive their socket ────────────────────────────────────────
 
-describe('terminal protocol v2', () => {
+describe('terminal shells on the server', () => {
   let timers: ReturnType<typeof useFakeTimers>
   beforeEach(() => {
-    connectProtocol = 2
     timers = useFakeTimers()
   })
   afterEach(() => timers.restore())
@@ -630,10 +630,9 @@ describe('terminal protocol v2', () => {
   }
 
   describe('session state', () => {
-    it('keeps backendId, protocol, seq and busy support from the connection', async () => {
+    it('keeps backendId, seq and busy support from the connection', async () => {
       const id = await openConnected()
       expect(meta(id)?.backendId).toBe('sess-1')
-      expect(meta(id)?.protocol).toBe(2)
       expect(getTerminalRuntime(id)!.seq).toBe(0)
       expect(getTerminalRuntime(id)!.busySupported).toBe(false)
       lastCallbacks!.onSeq!(4096)
@@ -679,13 +678,6 @@ describe('terminal protocol v2', () => {
       expect([term.rows, term.cols]).toEqual([24, 80])
       expect(lastSocket!.sendResize).toHaveBeenCalledWith(24, 80)
     })
-
-    it('the old protocol keeps no backend id', async () => {
-      connectProtocol = 1
-      const id = await openConnected()
-      expect(meta(id)?.backendId).toBeUndefined()
-      expect(meta(id)?.protocol).toBe(1)
-    })
   })
 
   describe('closing', () => {
@@ -697,14 +689,6 @@ describe('terminal protocol v2', () => {
       expect(events).toEqual(['delete', 'socket.close'])
       expect(socket.close).toHaveBeenCalled()
       expect(meta(id)).toBeUndefined()
-    })
-
-    it('close() on an old-protocol session only closes the socket (that kills the shell)', async () => {
-      connectProtocol = 1
-      const id = await openConnected()
-      useTerminalStore.getState().close(id)
-      expect(deleteCalls).toEqual([])
-      expect(lastSocket!.close).toHaveBeenCalled()
     })
 
     it('close() does not DELETE a shell that already ended', async () => {
@@ -865,12 +849,6 @@ describe('terminal protocol v2', () => {
       timers.tick(60_000)
       await tick()
       expect(connectCalls).toHaveLength(2)
-    })
-
-    it('a ws error alone does not fail a v2 session (the close decides)', async () => {
-      const id = await openConnected()
-      lastCallbacks!.onError!(new Error('x'))
-      expect(meta(id)?.shellState.kind).toBe('connected')
     })
 
     it('spawn failure (4429) is an error, not a retry loop', async () => {

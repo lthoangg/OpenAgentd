@@ -26,7 +26,7 @@
  * Sessions running a command (`busy`, reported by the backend) are exempt
  * too, on both sides: a quiet dev server or build is never closed for idling.
  *
- * Protocol v2 (see api/terminal.ts): the shell outlives its socket.
+ * The shell outlives its socket (see api/terminal.ts).
  *  - Closing a tab (and idle-close) DELETEs the backend session, then closes
  *    the socket; a bare socket close only detaches.
  *  - An unexpected drop reattaches with backoff (`session_id` + `since=seq`);
@@ -97,10 +97,8 @@ export interface TerminalSessionMeta {
   title: string
   /** Its link to the shell; changed only through ``moveShell``. */
   shellState: TerminalShell
-  /** The server-side session id (protocol v2 only; set once attached). */
+  /** The server-side session id (set once attached). */
   backendId?: string
-  /** Wire protocol the session connected with. */
-  protocol?: 1 | 2
   /**
    * A command is running in the shell (not just the prompt). The backend
    * reports it on Unix; it stays unset on Windows. Busy sessions are never
@@ -169,7 +167,7 @@ export function getTerminalRuntime(id: string): TerminalRuntime | undefined {
 /** The shell the user is looking at now is the one to bring to the front after a reload. */
 function rememberActive(id: string): void {
   const meta = useTerminalStore.getState().sessions[id]
-  if (runtimes.get(id)?.attached && meta?.protocol === 2 && meta.backendId) {
+  if (runtimes.get(id)?.attached && meta?.backendId) {
     patchLayout(meta.contextKey, { active: meta.backendId })
   }
 }
@@ -183,7 +181,7 @@ interface TerminalStore {
    * place: reattach its shell when the server still has it, else start a new one.
    */
   reconnect: (id: string) => void
-  /** Tear down socket + renderer, kill the shell (v2), and forget the session. */
+  /** Tear down socket + renderer, kill the shell, and forget the session. */
   close: (id: string) => void
   /**
    * Once per workspace and page load: list the shells the server kept and
@@ -212,7 +210,7 @@ interface TerminalStore {
   runCommand: (id: string, command: string) => void
   /**
    * True for a connected shell known to sit at its prompt. A server that
-   * never reports `busy` (Windows, the old protocol) cannot say, so its
+   * never reports `busy` (Windows) cannot say, so its
    * shells count as busy: a command must never reach a running program.
    */
   isIdleShell: (id: string) => boolean
@@ -291,7 +289,7 @@ function dropSession(id: string): void {
   })
 }
 
-/** Kill a v2 shell on the server. Failure is harmless: its own reaper is the backstop. */
+/** Kill a shell on the server. Failure is harmless: its own reaper is the backstop. */
 function killBackendSession(backendId: string): void {
   deleteTerminalSession(backendId).catch(() => {})
 }
@@ -299,7 +297,7 @@ function killBackendSession(backendId: string): void {
 /** Does closing this session's tab have to kill a shell on the server? */
 function holdsLiveShell(meta: TerminalSessionMeta | undefined): meta is TerminalSessionMeta & { backendId: string } {
   // `exited` covers a shell that ended and one another window now owns.
-  return meta?.protocol === 2 && !!meta.backendId && meta.shellState.kind !== 'exited'
+  return !!meta?.backendId && meta.shellState.kind !== 'exited'
 }
 
 /** The kind of a connect failure (see TerminalConnectError), duck-typed. */
@@ -316,7 +314,7 @@ function resetForFreshShell(id: string, rt: TerminalRuntime): void {
   rt.seq = 0
   rt.busySupported = false
   rt.busySince = null
-  patchSession(id, { backendId: undefined, protocol: undefined, busy: false })
+  patchSession(id, { backendId: undefined, busy: false })
 }
 
 function scheduleReattach(id: string, rt: TerminalRuntime): void {
@@ -372,9 +370,6 @@ async function connect(id: string, resume?: Resume): Promise<void> {
   connectTerminal(
     rt.target,
     {
-      onOutput: (data) => {
-        if (live()) term.write(data)
-      },
       onData: (bytes, done) => {
         if (live()) term.write(bytes, done)
       },
@@ -420,22 +415,11 @@ async function connect(id: string, resume?: Resume): Promise<void> {
         }
         if (useTerminalStore.getState().sessions[id]?.busy !== busy) patch({ busy })
       },
-      onError: () => {
-        if (!live()) return
-        // v2: a socket error is always followed by a close, which decides.
-        if (useTerminalStore.getState().sessions[id]?.protocol === 2) return
-        if (useTerminalStore.getState().sessions[id]?.shellState.kind === 'connected') {
-          moveShell(id, { type: 'failed', message: 'Terminal connection error' }, { busy: false })
-        }
-      },
+      // No onError: a socket error is always followed by a close, which decides.
       onClose: (code) => {
         if (!live()) return
         const current = useTerminalStore.getState().sessions[id]
         if (current?.shellState.kind !== 'connected') return
-        if (current.protocol !== 2) {
-          moveShell(id, { type: 'exited', reason: 'exit' }, { busy: false })
-          return
-        }
         rt.gen++ // anything else this socket says is stale
         rt.socket = null
         if (code === 4409) {
@@ -453,20 +437,19 @@ async function connect(id: string, resume?: Resume): Promise<void> {
   )
     .then((socket) => {
       if (!live()) {
-        // Closed (or superseded) while the handshake was in flight. A v2
+        // Closed (or superseded) while the handshake was in flight. The
         // shell outlives its socket, so a closed tab must kill it explicitly.
-        if (runtimes.get(id) !== rt && socket.protocol === 2 && socket.sessionId) {
+        if (runtimes.get(id) !== rt && socket.sessionId) {
           killBackendSession(socket.sessionId)
         }
         socket.close()
         return
       }
-      const v2 = socket.protocol === 2
       rt.socket = socket
       rt.reattachAttempts = 0
       rt.lastActivityAt = Date.now()
-      const backendId = v2 ? socket.sessionId : undefined
-      moveShell(id, { type: 'attached' }, { protocol: v2 ? 2 : 1, backendId })
+      const backendId = socket.sessionId
+      moveShell(id, { type: 'attached' }, { backendId })
       if (rt.pendingInput) {
         socket.sendInput(rt.pendingInput)
         rt.pendingInput = ''
@@ -519,7 +502,7 @@ function createSession(
         title: init.title ?? nextTitle(state.sessions, contextKey),
         shellState: SHELL_CONNECTING,
         order: nextOrder,
-        ...(init.resume ? { backendId: init.resume.sessionId, protocol: 2 as const } : {}),
+        ...(init.resume ? { backendId: init.resume.sessionId } : {}),
         ...(init.busy ? { busy: true } : {}),
       },
     },
@@ -592,8 +575,7 @@ export const useTerminalStore = create<TerminalStore>()((set, get) => ({
     if (!rt || !meta || isShellLive(meta.shellState)) return
     // The same shell, if the server may still have it: another window took
     // it over, or we gave up reconnecting. An ended shell starts anew.
-    const sameShell =
-      meta.protocol === 2 && !!meta.backendId && (closedReasonOf(meta) === 'elsewhere' || meta.shellState.kind === 'error')
+    const sameShell = !!meta.backendId && (closedReasonOf(meta) === 'elsewhere' || meta.shellState.kind === 'error')
     rt.gen++
     if (rt.reattachTimer !== null) clearTimeout(rt.reattachTimer)
     rt.reattachTimer = null
@@ -612,7 +594,7 @@ export const useTerminalStore = create<TerminalStore>()((set, get) => ({
   close: (id) => {
     const rt = runtimes.get(id)
     const meta = get().sessions[id]
-    // Kill first, then drop the socket: with v2 the socket close alone only detaches.
+    // Kill first, then drop the socket: the socket close alone only detaches.
     if (holdsLiveShell(meta)) killBackendSession(meta.backendId)
     if (meta?.backendId) {
       forgetTitle(meta.backendId)
@@ -797,7 +779,7 @@ export const useTerminalStore = create<TerminalStore>()((set, get) => ({
       if (rt.attached || meta.busy) continue
       // A server that never reports `busy` (Windows) cannot tell us a dev
       // server is running, and closing kills the shell: never idle-close it.
-      if (meta.protocol === 2 && !rt.busySupported) continue
+      if (!rt.busySupported) continue
       if (now - rt.lastActivityAt <= TERMINAL_IDLE_CLOSE_MS) continue
       if (holdsLiveShell(meta)) killBackendSession(meta.backendId)
       teardownRuntime(rt)

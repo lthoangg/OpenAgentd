@@ -44,8 +44,8 @@ describe('useMcpServersQuery', () => {
       const observer = client.getQueryCache().find({ queryKey: queryKeys.mcp.list() })?.observers[0]
       return observer?.options.refetchInterval
     }
-    expect(typeof intervalFor(undefined)).toBe('function') // v2: poll while starting
-    expect(intervalFor(['events.mcp_status_changed'])).toBeUndefined() // v3: pushed
+    expect(typeof intervalFor(undefined)).toBe('function') // no status events: poll while starting
+    expect(intervalFor(['events.mcp_status_changed'])).toBeUndefined() // status events: pushed
   })
 })
 

@@ -2,7 +2,9 @@
 
 mod dispatch;
 mod gate;
+mod pause;
 use dispatch::ToolProgress;
+use pause::Pause;
 
 use crate::checkpointer::Checkpointer;
 use crate::errors::AgentError;
@@ -786,36 +788,13 @@ impl Agent {
                         for h in &hooks {
                             h.on_tool_cancelled(&ctx, tc, &text, duration_ms).await;
                         }
-                        let mut m = tool_msg(tc, &text);
-                        if let (Some(d), ChatMessage::Tool { meta, .. }) = (duration_ms, &mut m) {
-                            meta.extra = Some(Map::from_iter([("duration_ms".to_string(), json!(d))]));
-                        }
-                        state.messages.push(m);
+                        state.messages.push(dispatch::cancelled_msg(tc, &text, duration_ms));
                     }
                     Some(Err(_)) => {
-                        // A non-ask tool suspending is unexpected; record it like v2's gather error (dropped).
+                        // Only `ask_human` suspends, and it never runs here.
                         tracing::error!("tool_gather_error error=unexpected suspension tool={}", tc.function.name);
                     }
-                    Some(Ok(r)) => {
-                        let mut m = tool_msg(tc, &r.text);
-                        if let ChatMessage::Tool { parts, meta, .. } = &mut m {
-                            let mut e = Map::new();
-                            if let Some(d) = r.duration_ms {
-                                e.insert("duration_ms".into(), json!(d));
-                            }
-                            if let Some(p) = r.permission {
-                                e.insert("permission".into(), json!(p));
-                            }
-                            if let Some(app) = r.mcp_app {
-                                e.insert("mcp_app".into(), app);
-                            }
-                            if !e.is_empty() {
-                                meta.extra = Some(e);
-                            }
-                            *parts = r.parts;
-                        }
-                        state.messages.push(m);
-                    }
+                    Some(Ok(r)) => state.messages.push(dispatch::result_msg(tc, r)),
                 }
             }
             let dispatch = if interrupted() {
@@ -824,55 +803,29 @@ impl Agent {
                     state.messages.push(tool_msg(primary, &r.text));
                 }
                 Dispatch::Cancelled
-            } else if pausing_calls.is_empty() && asked_early.is_none() {
-                Dispatch::Ok
-            } else {
-                // ── _dispatch_question ──
-                // A question wins over a plan submission: the answer may
-                // change the plan, so the submission waits for it. Of several
-                // submissions the last opens the review. A change to confirm
-                // waits behind a question, and opens its card only alone.
-                let (submit_calls, rest): (Vec<ToolCall>, Vec<ToolCall>) = pausing_calls.into_iter().partition(submits_plan);
-                let (confirm_calls, ask_calls): (Vec<ToolCall>, Vec<ToolCall>) = rest.into_iter().partition(opens_confirm);
-                let mut confirm_calls = confirm_calls.into_iter();
-                let (held, held_reason, primary, asked) = if let Some((primary, asked)) = asked_early {
-                    for tc in &user_asks[1..] {
-                        state.messages.push(tool_msg(tc, ASK_MERGED_INTO_PRIMARY));
-                    }
-                    (submit_calls, SUBMIT_DEFERRED, primary, Some(asked))
-                } else if let Some(first) = ask_calls.first() {
-                    let mut primary = first.clone();
-                    let dups = &ask_calls[1..];
-                    if !dups.is_empty() {
-                        merge_question_calls(&mut primary, dups);
-                        for tc in dups {
-                            state.messages.push(tool_msg(tc, ASK_MERGED_INTO_PRIMARY));
-                        }
-                    }
-                    (submit_calls, SUBMIT_DEFERRED, primary, None)
-                } else if let Some(first) = confirm_calls.next() {
-                    (submit_calls, SUBMIT_DEFERRED, first, None)
-                } else {
-                    let mut submits = submit_calls;
-                    let last = submits.pop().expect("a pausing call");
-                    (submits, SUBMIT_MERGED, last, None)
-                };
-                for tc in confirm_calls {
-                    state.messages.push(tool_msg(&tc, crate::confirm::CONFIRM_DEFERRED));
+            } else if let Some(step) = pause::plan(asked_early, pausing_calls) {
+                for tc in user_asks.iter().skip(1) {
+                    state.messages.push(tool_msg(tc, ASK_MERGED_INTO_PRIMARY));
+                }
+                for tc in &step.deferred_confirms {
+                    state.messages.push(tool_msg(tc, crate::confirm::CONFIRM_DEFERRED));
                 }
                 // A held-back submission still saves its change, in order.
-                for tc in &held {
-                    crate::tools::plan::hold_submit(&meta, &tc.id, held_reason);
+                for tc in &step.held {
+                    crate::tools::plan::hold_submit(&meta, &tc.id, step.held_reason);
                     let text = match self.run_tool(&ctx, &meta, &hooks, &run_tools, base_ctx, tc, &sem, None).await {
                         Ok(r) => r.text,
-                        Err(_) => held_reason.to_string(),
+                        Err(_) => step.held_reason.to_string(),
                     };
                     state.messages.push(tool_msg(tc, &text));
                 }
                 Self::sync(opts.checkpointer, &ctx, &mut state).await;
-                let outcome = match asked {
-                    Some(asked) => asked,
-                    None => self.run_tool(&ctx, &meta, &hooks, &run_tools, base_ctx, &primary, &sem, None).await,
+                let (primary, outcome) = match step.pause {
+                    Pause::Asked { primary, outcome } => (primary, outcome),
+                    Pause::Confirm(primary) | Pause::Submit(primary) => {
+                        let outcome = self.run_tool(&ctx, &meta, &hooks, &run_tools, base_ctx, &primary, &sem, None).await;
+                        (primary, outcome)
+                    }
                 };
                 match outcome {
                     Err(Suspension::Question { question_id, .. }) => {
@@ -884,6 +837,8 @@ impl Agent {
                         Dispatch::Ok
                     }
                 }
+            } else {
+                Dispatch::Ok
             };
             match dispatch {
                 Dispatch::Cancelled => {

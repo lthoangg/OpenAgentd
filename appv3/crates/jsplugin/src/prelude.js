@@ -559,6 +559,7 @@
     ui: {
       emit: (panel, event, payload = null) => { sync("uiEmit", { panel: String(panel), event: String(event), payload }); },
       setStatus: (id, opts = {}) => { sync("uiSetStatus", { id: String(id), label: opts?.label ?? null, tone: opts?.tone ?? null, tooltip: opts?.tooltip ?? null }); },
+      setTheme: (theme = null) => { sync("uiSetTheme", { theme: theme && typeof theme === "object" ? theme : null }); },
     },
     // The plugin API this server implements (`extensions["dev.openagentd"].api`).
     API_VERSION: 2,

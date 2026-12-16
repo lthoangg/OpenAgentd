@@ -34,6 +34,39 @@ export interface PluginStatusItemContribution {
   tooltip: string | null
 }
 
+export interface PluginThemeGradientComponent {
+  enabled?: boolean
+  customStops?: [number, number, number][] | null
+  customName?: string | null
+}
+
+export interface PluginThemeSpec {
+  appearance?: 'light' | 'dark' | null
+  themeId?: string
+  themeLabel?: string
+  tokens?: Record<string, string>
+  gradient?: {
+    enabled: boolean
+    paletteName?: string
+    stops: [number, number, number][]
+    angles?: { base: number; bar: number; side: number; panel: number }
+    intensity?: number
+    seamless?: boolean
+    syntaxMode?: 'semantic' | 'palette'
+    breathe?: {
+      enabled: boolean
+      wave?: boolean
+      pulse?: boolean
+      shimmer?: boolean
+      morph?: boolean
+      speedPct?: number
+      morphPool?: Array<{ name?: string; stops: [number, number, number][] }>
+    }
+    components?: Record<string, PluginThemeGradientComponent>
+  }
+  shortcuts?: Record<string, string>
+}
+
 export interface PluginContribution {
   plugin: string
   description: string | null
@@ -45,6 +78,8 @@ export interface PluginContribution {
   settings_page?: boolean
   /** Status chips contributed to the workspace header (API v2). */
   status_items?: PluginStatusItemContribution[]
+  /** Live declarative theme & gradient overlay pushed via `ui.setTheme`. */
+  theme?: PluginThemeSpec | null
 }
 
 export interface PluginContributionsResponse {

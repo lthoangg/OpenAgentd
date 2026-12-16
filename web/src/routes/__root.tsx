@@ -56,8 +56,7 @@ const KeyboardShortcutsSheet = lazySurface(() => import('@/components/KeyboardSh
 // Only v3 backends can answer the plugin status request the notice makes.
 function PluginNoticeGate() {
   const supported = useServerCapability(CAPABILITY.plugins)
-  // A notice, not a screen: it can wait for the idle prefetch.
-  const mounted = useSurfaceMounted(false)
+  const mounted = useSurfaceMounted(supported)
   if (!supported || !mounted) return null
   return <PluginNotice />
 }

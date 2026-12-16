@@ -633,6 +633,7 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
               canvasOpen={workspacePanel !== null}
               onOpenCanvas={(view) => (view === 'plan' ? handleOpenPlan : handleOpenGit)()}
               onCloseCanvas={() => setWorkspacePanel(null)}
+              pluginStatus={<PluginStatusChips workspace={workspace ?? null} sessionId={sessionIdState ?? null} />}
               lead={stage ? (
                 <ChatHeaderLead
                   sidebarShown={sidebarShown}

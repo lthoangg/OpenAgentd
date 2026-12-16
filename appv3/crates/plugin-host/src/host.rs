@@ -352,6 +352,16 @@ pub fn sync_call(st: &HostState, name: &str, arg: Value) -> NResult {
             }
             Ok(Value::Null)
         }
+        "uiSetTheme" => {
+            if st.policy.is_some() {
+                let theme = match arg.get("theme") {
+                    Some(Value::Object(_)) => arg.get("theme").cloned(),
+                    _ => None,
+                };
+                sandbox::dispatch_ui(&st.plugin, sandbox::UiAction::SetTheme { theme });
+            }
+            Ok(Value::Null)
+        }
         "pyJsonDumps" => Ok(json!(appv3_core::pyjson::dumps(arg.get("value").unwrap_or(&Value::Null)))),
         "reCompile" => st.regexes.borrow_mut().compile(s(&arg, "pattern"), s(&arg, "flags")).map_err(|e| NativeError::new("SyntaxError", e)),
         "parseIso" => Ok(parse_iso_ts(arg.get("text").and_then(|x| x.as_str())).map(|t| json!(t)).unwrap_or(Value::Null)),

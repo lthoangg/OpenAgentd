@@ -31,6 +31,10 @@ export async function runPluginCommand(contribution: PluginContribution, command
       // A plugin opens its own panels only.
       const panel = contribution.panels.find((p) => p.id === action.panel)
       if (!panel) continue
+      if (contribution.theme != null) {
+        openPluginPanel({ plugin: contribution.plugin, panel: panel.id, title: panel.title, icon: panel.icon, placement: panel.placement }, true)
+        continue
+      }
       if (!context.workspace) {
         toast({ tone: 'info', title: `Open a workspace to see ${panel.title}` })
         continue

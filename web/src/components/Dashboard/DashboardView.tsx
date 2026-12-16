@@ -29,9 +29,11 @@ import { usePan } from './usePan'
 export const DIAGRAM_MIN_WIDTH = 720
 const PAD_X = 52
 
-export function DashboardView({ lead, dragHandlers, selectable = false, lastSession = null, canvasReady = false, canvasOpen = false, onOpenCanvas, onCloseCanvas }: {
+export function DashboardView({ lead, pluginStatus, dragHandlers, selectable = false, lastSession = null, canvasReady = false, canvasOpen = false, onOpenCanvas, onCloseCanvas }: {
   /** The chat header's lead (the traffic lights' room, the sidebar buttons when it is hidden). */
   lead?: ReactNode
+  /** Compact status chips contributed by enabled plugins. */
+  pluginStatus?: ReactNode
   dragHandlers?: HTMLAttributes<HTMLElement>
   selectable?: boolean
   /** The session the switch and ⌘E go back to; null before one was opened. */
@@ -145,7 +147,8 @@ export function DashboardView({ lead, dragHandlers, selectable = false, lastSess
               <X aria-hidden="true" className="size-3" />
             </Button>
           )}
-          <span className={cn('flex min-w-0 justify-end', !filterLabel && 'ml-auto')}>
+          <span className={cn('flex min-w-0 items-center justify-end gap-1.5', !filterLabel && 'ml-auto')}>
+            {pluginStatus}
             <DashboardSwitch view="dashboard" session={lastSession} />
           </span>
         </div>

@@ -464,7 +464,7 @@ async function handleEvent(
     return true
   }
 
-  if (type === 'plugin_status_changed') {
+  if (type === 'plugin_status_changed' || type === 'plugin_theme_changed') {
     if (typeof event.plugin !== 'string') return false
     queryClient.invalidateQueries({ queryKey: queryKeys.pluginContributions() })
     return true

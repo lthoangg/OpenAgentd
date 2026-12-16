@@ -647,10 +647,11 @@ declare module "openagentd" {
   export const bundle: { name: string; root: string; dataDir: string } | null;
   /** The plugin's saved settings, with the defaults its schema declares; `{}` in a single-file plugin. Read fresh on each call. */
   export function settings(): Record<string, Json>;
-  /** Push live events to open panels and update contributed status chips (API 2). */
+  /** Push live events to open panels, update status chips, and apply declarative themes (API 2). */
   export const ui: {
     emit(panelId: string, event: string, payload?: Json): void;
     setStatus(itemId: string, opts: { label?: string | null; tone?: "ok" | "warn" | "error" | "info" | null; tooltip?: string | null }): void;
+    setTheme(theme: Json | null): void;
   };
   /** The plugin API this OpenAgentd implements (`extensions["dev.openagentd"].api`). */
   export const API_VERSION: 2;

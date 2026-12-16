@@ -40,6 +40,7 @@ import { TERMS } from '@/components/ui/term'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { SettingsListSkeleton, SettingsLoadError, SettingsPage } from '@/components/settings/SettingsPage'
 import { PluginMarketplace } from '@/components/settings/PluginMarketplace'
+import { PluginThemeSync } from '@/components/plugins/PluginThemeSync'
 import { PluginSettingsForm } from '@/components/settings/PluginSettingsForm'
 import { PluginPanelView } from '@/components/plugins/PluginPanelView'
 import { usePluginContributionsQuery } from '@/queries/usePluginContributionsQuery'
@@ -551,7 +552,7 @@ export function pluginNoticeToast(description: string): Omit<Toast, 'id'> {
   }
 }
 
-export function PluginNotice(): null {
+export function PluginNotice() {
   const supported = useServerCapability(CAPABILITY.plugins)
   const { data } = usePluginsQuery(supported)
   const push = useToastStore((s) => s.push)
@@ -569,5 +570,5 @@ export function PluginNotice(): null {
     push(pluginNoticeToast(notice.description), 12_000)
   }, [supported, data, push])
 
-  return null
+  return supported ? <PluginThemeSync /> : null
 }

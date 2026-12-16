@@ -288,3 +288,64 @@ return {
         other => panic!("expected Parts with mcp_app, got {other:?}"),
     }
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn plugin_ui_set_theme_exposes_declarative_theme_and_clears_on_disable() {
+    let e = env().await;
+    let _g = serial().lock().await;
+    e.fresh_all().await;
+    let dir = e.plugins.join("theme-kit");
+    write(
+        &dir.join("plugin.json"),
+        &json!({
+            "$schema": appv3_plugins::PLUGIN_SCHEMA,
+            "name": "theme-kit",
+            "version": "1.0.0",
+            "extensions": {
+                "dev.openagentd": {
+                    "api": 2,
+                    "contributes": {
+                        "commands": [{ "id": "apply", "title": "Apply Theme", "run": "apply" }]
+                    }
+                }
+            }
+        })
+        .to_string(),
+    );
+    write(
+        &dir.join("dev.openagentd/plugin.ts"),
+        r##"
+import { ui } from "openagentd";
+ui.setTheme({ themeId: "glacier-light", tokens: { "--bg-page": "#FAFDFF" }, gradient: { enabled: true, stops: [[234,67,53],[251,188,4],[52,168,83],[66,133,244]] } });
+export default {
+  commands: {
+    apply() {
+      ui.setTheme({ themeId: "glacier-dark", appearance: "dark", tokens: { "--bg-page": "#0D1522" } });
+      return { ok: true };
+    }
+  }
+};
+"##,
+    );
+    let (st, _) = e.call("POST", "/api/plugins/reload", None).await;
+    assert_eq!(st, StatusCode::OK);
+
+    let (st, c) = e.call("GET", "/api/plugins/contributions", None).await;
+    assert_eq!(st, StatusCode::OK);
+    let p = c["plugins"].as_array().unwrap().iter().find(|p| p["plugin"] == "theme-kit").expect("theme-kit contribution");
+    assert_eq!(p["theme"]["themeId"], "glacier-light");
+    assert_eq!(p["theme"]["tokens"]["--bg-page"], "#FAFDFF");
+
+    let (st, _) = e.call("POST", "/api/plugins/bundles/theme-kit/commands/apply", Some(json!({}))).await;
+    assert_eq!(st, StatusCode::OK);
+    let (_, c2) = e.call("GET", "/api/plugins/contributions", None).await;
+    let p2 = c2["plugins"].as_array().unwrap().iter().find(|p| p["plugin"] == "theme-kit").unwrap();
+    assert_eq!(p2["theme"]["themeId"], "glacier-dark");
+    assert_eq!(p2["theme"]["appearance"], "dark");
+
+    // Disabling the plugin clears its live theme immediately.
+    let (st, _) = e.call("PUT", "/api/plugins/bundles/theme-kit", Some(json!({"enabled": false}))).await;
+    assert_eq!(st, StatusCode::OK);
+    let (_, c3) = e.call("GET", "/api/plugins/contributions", None).await;
+    assert!(c3["plugins"].as_array().unwrap().iter().all(|p| p["plugin"] != "theme-kit"));
+}

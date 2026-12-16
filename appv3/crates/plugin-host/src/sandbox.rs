@@ -88,11 +88,13 @@ pub fn settings_of(plugin: &str) -> Value {
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| source(plugin))).unwrap_or(Value::Null)
 }
 
-/// Live UI updates pushed by a plugin bundle (`ui.emit`, `ui.setStatus`).
+/// Live UI updates pushed by a plugin bundle (`ui.emit`, `ui.setStatus`, `ui.setTheme`).
 #[derive(Debug, Clone)]
 pub enum UiAction {
     Emit { panel: String, event: String, payload: Value },
     SetStatus { id: String, label: Option<String>, tone: Option<String>, tooltip: Option<String> },
+    /// Declarative, sanitized theme & gradient overlay specification (`None` clears it).
+    SetTheme { theme: Option<Value> },
 }
 
 /// Receives live UI updates from running plugin bundles.

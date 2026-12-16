@@ -1,0 +1,149 @@
+/* ─────────────────────────────────────────────────────────────────────────────
+ * OpenAgentd Plugin Theme & 4-Color Gradient Mesh Layer
+ *
+ * Strictly inert unless a running plugin pushes a declarative theme via
+ * `ui.setTheme(...)` (which toggles `html.oa-plugin-gradient-active`).
+ * ───────────────────────────────────────────────────────────────────────────── */
+
+#oa-plugin-aurora-backdrop {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  contain: strict;
+  background-image: var(--oa-g-workbench-mesh, none);
+  transition: opacity 180ms ease;
+}
+
+/* Base canvas behind the backdrop */
+html.oa-plugin-gradient-active,
+html.oa-plugin-gradient-active body {
+  background-color: var(--bg-page) !important;
+}
+
+/* Keep the app shell above the fixed backdrop while making layout wrappers transparent */
+html.oa-plugin-gradient-active #root,
+html.oa-plugin-gradient-active [data-chat-shell],
+html.oa-plugin-gradient-active .mobile-safe-shell,
+html.oa-plugin-gradient-active [data-stage] {
+  position: relative;
+  z-index: 1;
+  background-color: transparent !important;
+  background-image: none !important;
+}
+
+/* Unified Seamless Mode: panels stay gently translucent so #oa-plugin-aurora-backdrop shines across the whole window */
+html.oa-plugin-gradient-active:not(.oa-plugin-gradient-split):not(.oa-plugin-custom-chat) main,
+html.oa-plugin-gradient-active:not(.oa-plugin-gradient-split):not(.oa-plugin-custom-chat) section[data-stage-panel],
+html.oa-plugin-gradient-active:not(.oa-plugin-gradient-split):not(.oa-plugin-custom-chat) [data-phone-dashboard] {
+  background-color: color-mix(in srgb, var(--bg-page) 22%, transparent) !important;
+  background-image: none !important;
+}
+
+html.oa-plugin-gradient-active:not(.oa-plugin-gradient-split):not(.oa-plugin-custom-sidebar) [data-sidebar-panel] {
+  background-color: color-mix(in srgb, var(--bg-sidebar) 26%, transparent) !important;
+  background-image: none !important;
+}
+
+html.oa-plugin-gradient-active:not(.oa-plugin-gradient-split):not(.oa-plugin-custom-review) [data-review-dock] {
+  background-color: color-mix(in srgb, var(--bg-page) 28%, transparent) !important;
+  background-image: none !important;
+}
+
+html.oa-plugin-gradient-active:not(.oa-plugin-gradient-split):not(.oa-plugin-custom-bars) .mobile-safe-header {
+  background-color: transparent !important;
+}
+
+html.oa-plugin-gradient-active:not(.oa-plugin-gradient-split):not(.oa-plugin-custom-terminal) .xterm,
+html.oa-plugin-gradient-active:not(.oa-plugin-gradient-split):not(.oa-plugin-custom-terminal) .xterm-viewport {
+  background-color: transparent !important;
+}
+
+/* Soft translucent cards & composer pill so text stays crisp while the aurora gleams behind */
+html.oa-plugin-gradient-active .oa-composer-pill {
+  background-color: color-mix(in srgb, var(--bg-card) 72%, transparent) !important;
+}
+
+html.oa-plugin-gradient-active [data-workspace-card],
+html.oa-plugin-gradient-active [data-sessions-dashboard],
+html.oa-plugin-gradient-active [data-dashboard-repository] {
+  background-color: color-mix(in srgb, var(--bg-card) 62%, transparent) !important;
+}
+
+/* Per-Component Custom / Off Overrides in Seamless Mode */
+html.oa-plugin-gradient-active:not(.oa-plugin-gradient-split).oa-plugin-custom-chat main,
+html.oa-plugin-gradient-active:not(.oa-plugin-gradient-split).oa-plugin-custom-chat section[data-stage-panel] {
+  background-color: var(--bg-page) !important;
+  background-image: var(--oa-g-chat-mesh, none) !important;
+}
+
+html.oa-plugin-gradient-active:not(.oa-plugin-gradient-split).oa-plugin-custom-sidebar [data-sidebar-panel] {
+  background-color: var(--bg-sidebar) !important;
+  background-image: var(--oa-g-sidebar-mesh, none) !important;
+}
+
+html.oa-plugin-gradient-active:not(.oa-plugin-gradient-split).oa-plugin-custom-review [data-review-dock] {
+  background-color: var(--bg-page) !important;
+  background-image: var(--oa-g-review-mesh, none) !important;
+}
+
+html.oa-plugin-gradient-active:not(.oa-plugin-gradient-split).oa-plugin-custom-terminal .xterm,
+html.oa-plugin-gradient-active:not(.oa-plugin-gradient-split).oa-plugin-custom-terminal .xterm-viewport {
+  background-color: var(--bg-page) !important;
+  background-image: var(--oa-g-terminal-panel, none) !important;
+}
+
+html.oa-plugin-gradient-active:not(.oa-plugin-gradient-split).oa-plugin-custom-bars .mobile-safe-header,
+html.oa-plugin-gradient-active:not(.oa-plugin-gradient-split).oa-plugin-custom-bars [data-sidebar-header],
+html.oa-plugin-gradient-active:not(.oa-plugin-gradient-split).oa-plugin-custom-bars [data-sidebar-foot] {
+  background-color: var(--bg-page) !important;
+  background-image: var(--oa-g-bars-bar, none) !important;
+}
+
+/* Split / Per-Panel Mode */
+html.oa-plugin-gradient-active.oa-plugin-gradient-split main,
+html.oa-plugin-gradient-active.oa-plugin-gradient-split section[data-stage-panel] {
+  background-color: var(--bg-page) !important;
+  background-image: var(--oa-g-chat-mesh, none) !important;
+}
+
+html.oa-plugin-gradient-active.oa-plugin-gradient-split [data-sidebar-panel] {
+  background-color: var(--bg-sidebar) !important;
+  background-image: var(--oa-g-sidebar-side, none) !important;
+}
+
+html.oa-plugin-gradient-active.oa-plugin-gradient-split [data-review-dock] {
+  background-color: var(--bg-page) !important;
+  background-image: var(--oa-g-review-mesh, none) !important;
+}
+
+html.oa-plugin-gradient-active.oa-plugin-gradient-split .xterm,
+html.oa-plugin-gradient-active.oa-plugin-gradient-split .xterm-viewport {
+  background-color: var(--bg-page) !important;
+  background-image: var(--oa-g-terminal-panel, none) !important;
+}
+
+html.oa-plugin-gradient-active.oa-plugin-gradient-split .mobile-safe-header,
+html.oa-plugin-gradient-active.oa-plugin-gradient-split [data-sidebar-header],
+html.oa-plugin-gradient-active.oa-plugin-gradient-split [data-sidebar-foot] {
+  background-color: var(--bg-page) !important;
+  background-image: var(--oa-g-bars-bar, none) !important;
+}
+
+/* Translucent Gradient Text Selection */
+html.oa-plugin-gradient-active:not(.oa-plugin-no-selection) ::selection {
+  background-color: var(--oa-g-sel-tint, rgba(66, 133, 244, 0.28));
+}
+
+/* Accent 4-color ribbon on plugin status chips container */
+html.oa-plugin-gradient-active:not(.oa-plugin-no-bars) [data-testid="plugin-status-chips"] {
+  background-image: var(--oa-g-bars-bar, none);
+  border-radius: 999px;
+  padding: 1px 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #oa-plugin-aurora-backdrop {
+    transition: none;
+  }
+}

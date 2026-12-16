@@ -5,6 +5,8 @@
 @import "./assets/fonts/nerd-font-icons.css";
 /* Motion and palette tokens, shared with the tray popup. */
 @import "./styles/tokens.css";
+/* Declarative plugin theme & gradient wash layer (inert unless a plugin calls ui.setTheme). */
+@import "./styles/plugin-gradient.css";
 
 /* ─────────────────────────────────────────────────────────────
  * OpenAgentd — syntax highlighting (@tanstack/highlight)

@@ -43,6 +43,7 @@
     "preview_agent_pages",
     "plugin_ui_event",
     "plugin_status_changed",
+    "plugin_theme_changed",
     "stream_resume",
     "session_event",
     "session_stream_end"

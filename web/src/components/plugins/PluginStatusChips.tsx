@@ -40,10 +40,8 @@ export function PluginStatusChips({ workspace, sessionId }: PluginStatusChipsPro
           if (item.command) {
             void runPluginCommand(contribution, item.command, { workspace, sessionId })
           } else if (item.panel) {
-            const panel = contribution.panels.find((p) => p.id === item.panel)
-            if (panel) {
-              openPluginPanel({ plugin: contribution.plugin, panel: panel.id, title: panel.title, icon: panel.icon, placement: panel.placement })
-            }
+            const p = contribution.panels.find((x) => x.id === item.panel)
+            if (p) openPluginPanel({ plugin: contribution.plugin, panel: p.id, title: p.title, icon: p.icon, placement: p.placement }, !workspace || contribution.theme != null)
           }
         }
         return (

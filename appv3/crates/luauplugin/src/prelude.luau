@@ -209,6 +209,9 @@ local oad = {
 				tooltip = o.tooltip,
 			})
 		end,
+		setTheme = function(theme: any)
+			callSync("uiSetTheme", { theme = if type(theme) == "table" then jsonSafe(theme) else nil })
+		end,
 	},
 	native = function(name: string, arg: any)
 		return callSync("native", { name = name, arg = arg })

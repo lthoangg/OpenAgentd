@@ -28,15 +28,25 @@ struct StatusOverride {
 }
 
 type StatusMap = HashMap<String, HashMap<String, StatusOverride>>;
+type ThemeMap = HashMap<String, Value>;
 
 fn statuses() -> &'static RwLock<StatusMap> {
     static S: OnceLock<RwLock<StatusMap>> = OnceLock::new();
     S.get_or_init(Default::default)
 }
 
-/// Clear live status overrides when a plugin reloads or stops.
+fn themes() -> &'static RwLock<ThemeMap> {
+    static T: OnceLock<RwLock<ThemeMap>> = OnceLock::new();
+    T.get_or_init(Default::default)
+}
+
+/// Clear live status and theme overrides when a plugin reloads or stops.
 pub fn clear_status(plugin: &str) {
     statuses().write().unwrap_or_else(|p| p.into_inner()).remove(plugin);
+    let removed = themes().write().unwrap_or_else(|p| p.into_inner()).remove(plugin).is_some();
+    if removed {
+        appv3_agent::broadcaster::publish("plugin_theme_changed", json!({ "plugin": plugin, "theme": Value::Null }));
+    }
 }
 
 fn settings_file(name: &str) -> PathBuf {
@@ -96,6 +106,20 @@ pub fn install_ui_sink() {
             }
             appv3_agent::broadcaster::publish("plugin_status_changed", json!({ "plugin": plugin, "id": id, "label": label, "tone": tone, "tooltip": tooltip }));
         }
+        UiAction::SetTheme { theme } => {
+            {
+                let mut map = themes().write().unwrap_or_else(|p| p.into_inner());
+                match &theme {
+                    Some(v) => {
+                        map.insert(plugin.to_string(), v.clone());
+                    }
+                    None => {
+                        map.remove(plugin);
+                    }
+                }
+            }
+            appv3_agent::broadcaster::publish("plugin_theme_changed", json!({ "plugin": plugin, "theme": theme }));
+        }
     }));
 }
 
@@ -103,7 +127,8 @@ pub fn install_ui_sink() {
 fn contribution(f: &Found) -> Option<Value> {
     let b = f.bundle.as_ref().ok().filter(|_| f.enabled)?;
     let c = &b.contributes;
-    if c.is_empty() {
+    let active_theme = themes().read().unwrap_or_else(|p| p.into_inner()).get(&b.name).cloned();
+    if c.is_empty() && active_theme.is_none() {
         return None;
     }
     // A command whose handler the loaded code does not have would only fail when run.
@@ -153,6 +178,9 @@ fn contribution(f: &Found) -> Option<Value> {
             })
             .collect();
         out.insert("status_items".into(), json!(items));
+    }
+    if let Some(theme) = active_theme {
+        out.insert("theme".into(), theme);
     }
     Some(Value::Object(out))
 }

@@ -1,14 +1,3 @@
-/**
- * Me check if content ends with a sleep sentinel.
- * Returns the text before the sentinel (may be empty), or null if not present.
- */
-export function extractSleepPrefix(content: string): string | null {
-  const trimmed = content.trimEnd()
-  if (trimmed.endsWith('<sleep>')) return trimmed.slice(0, -'<sleep>'.length).trimEnd()
-  if (trimmed.endsWith('[sleep]')) return trimmed.slice(0, -'[sleep]'.length).trimEnd()
-  return null
-}
-
 export function shortId(id: string): string {
   return id.slice(0, 8)
 }
@@ -272,8 +261,8 @@ import type { ContentBlock } from '@/api/types'
 
 /**
  * The text blocks that make up a turn's final answer: prose after the turn's
- * last tool call. Earlier text is narration between tool calls. Blocks that
- * are blank or hold nothing but a sleep sentinel are left out.
+ * last tool call. Earlier text is narration between tool calls. Blank blocks
+ * are left out.
  */
 export function finalAnswerBlocks(turn: ContentBlock[]): ContentBlock[] {
   let start = 0
@@ -283,20 +272,13 @@ export function finalAnswerBlocks(turn: ContentBlock[]): ContentBlock[] {
       break
     }
   }
-  return turn.slice(start).filter((block) => {
-    if (block.type !== 'text') return false
-    const content = extractSleepPrefix(block.content) ?? block.content
-    return content.trim().length > 0
-  })
+  return turn.slice(start).filter((block) => block.type === 'text' && block.content.trim().length > 0)
 }
 
 /**
  * Extract copyable text from the last agent turn in a flat block list.
  *
- * A turn starts after the last `user` block. Within the turn, sleep-sentinel
- * text blocks (`<sleep>` / `[sleep]`) are stripped — they are internal signals,
- * not response content. For a text block that ends with a sentinel the prefix
- * before the sentinel is kept (it may still contain real content).
+ * A turn starts after the last `user` block.
  *
  * If the turn contains a `tool` block, only text blocks *after* the last one
  * count as the response — earlier text is narration the agent wrote before
@@ -314,8 +296,7 @@ export function lastTurnText(blocks: ContentBlock[]): string {
     }
   }
 
-  // A block ending in a sentinel keeps any real content before it.
   return finalAnswerBlocks(blocks.slice(startIdx))
-    .map((block) => extractSleepPrefix(block.content) ?? block.content)
+    .map((block) => block.content)
     .join('\n\n')
 }

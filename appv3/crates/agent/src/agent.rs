@@ -880,10 +880,6 @@ impl Agent {
                 Dispatch::Ok => {}
             }
             Self::sync(opts.checkpointer, &ctx, &mut state).await;
-            let sleep = matches!(assistant.content.as_deref().map(str::trim), Some("<sleep>") | Some("[sleep]"));
-            if sleep {
-                break;
-            }
         }
 
         // ── _finalize_run ──

@@ -22,7 +22,7 @@ import { DashboardCounts } from './DashboardCounts'
 import { DashboardGraph } from './DashboardGraph'
 import { applyFilter, filterLabel as labelOf, type DashboardFilter } from './model'
 import { useDashboardData } from './useDashboardData'
-import { DashboardSwitch, type ChatTarget } from './DashboardSwitch'
+import type { ChatTarget } from './useDashboardToggle'
 import { usePan } from './usePan'
 
 /** Under this main-area width the diagram gives way to cards. */
@@ -34,7 +34,7 @@ export function DashboardView({ lead, dragHandlers, selectable = false, chat = n
   lead?: ReactNode
   dragHandlers?: HTMLAttributes<HTMLElement>
   selectable?: boolean
-  /** The chat the switch and ⌘E go back to; null before one was opened. */
+  /** The chat under the Dashboard (its canvas opens here); null before one was opened. */
   chat?: ChatTarget | null
   /** The chat under the Dashboard knows its workspace, so its canvas can open. */
   canvasReady?: boolean
@@ -145,9 +145,6 @@ export function DashboardView({ lead, dragHandlers, selectable = false, chat = n
               <X aria-hidden="true" className="size-3" />
             </Button>
           )}
-          <span className={cn('flex min-w-0 justify-end', !filterLabel && 'ml-auto')}>
-            <DashboardSwitch view="dashboard" chat={chat} />
-          </span>
         </div>
       </header>
       <div

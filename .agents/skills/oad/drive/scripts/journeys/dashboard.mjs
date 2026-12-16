@@ -173,43 +173,26 @@ export default async function dashboard({ page, expect, step, api, seedSession, 
     await expect(dashboardHeading).toHaveCount(0)
   })
 
-  await step("⌘E goes to the Dashboard and back to that session; the title bar's switch says where you are", async () => {
+  await step("⌘E goes to the Dashboard and back to that session; the title bar has no Dashboard switch", async () => {
     const sessionUrl = page.url()
-    const views = page.getByRole("radiogroup", { name: "Dashboard or session" })
-    await expect(views.getByRole("radio", { name: "Session" })).toBeChecked()
+    await expect(page.getByRole("radiogroup", { name: "Dashboard or session" })).toHaveCount(0)
     await page.keyboard.press("ControlOrMeta+e")
     await expect(page).toHaveURL(/\/dashboard$/)
     await expect(dashboardHeading).toBeVisible()
-    await expect(page.getByRole("radiogroup", { name: "Dashboard or session" }).getByRole("radio", { name: "Dashboard" })).toBeChecked()
     await page.keyboard.press("ControlOrMeta+e")
     await expect(page).toHaveURL(sessionUrl)
     await expect(dashboardHeading).toHaveCount(0)
-    // The switch's Dashboard half does the same.
-    await page.getByRole("radiogroup", { name: "Dashboard or session" }).getByRole("radio", { name: "Dashboard" }).click()
-    await expect(page).toHaveURL(/\/dashboard$/)
   })
 
-  await step("in a narrow window the switch stays clear of the session's title", async () => {
-    await page.getByRole("radiogroup", { name: "Dashboard or session" }).getByRole("radio", { name: "Session" }).click()
-    await expect(dashboardHeading).toHaveCount(0)
-    const size = page.viewportSize()
-    await page.setViewportSize({ width: 800, height: 800 })
-    const views = await page.getByRole("radiogroup", { name: "Dashboard or session" }).boundingBox()
-    expect(views.x + views.width).toBeLessThanOrEqual(800)
-    // The title's crumb (`demo · <title> · main`; the sidebar is a drawer
-    // here) shortens instead of running under the switch.
-    const title = await page.getByText("main", { exact: true }).filter({ visible: true }).first().boundingBox()
-    expect(title.x + title.width).toBeLessThanOrEqual(views.x)
-    await page.setViewportSize(size)
-  })
-
-  await step("from a new session, the Dashboard's switch comes back to it", async () => {
+  await step("from a new session, the sidebar's Dashboard row opens the Dashboard and ⌘E comes back to the draft", async () => {
     await page.getByRole("button", { name: /^New session/ }).first().click()
     await expect(page).toHaveURL(/\?workspace=/)
     const draft = page.url()
-    await page.getByRole("radiogroup", { name: "Dashboard or session" }).getByRole("radio", { name: "Dashboard" }).click()
+    // The chat under the Dashboard keeps its own (hidden) header, so pick the visible button.
+    if (width === "tablet") await page.getByRole("button", { name: "Show sidebar" }).filter({ visible: true }).first().click()
+    await page.getByRole("button", { name: /^Dashboard, / }).click()
     await expect(dashboardHeading).toBeVisible()
-    await page.getByRole("radiogroup", { name: "Dashboard or session" }).getByRole("radio", { name: "Session" }).click()
+    await page.keyboard.press("ControlOrMeta+e")
     await expect(page).toHaveURL(draft)
     await expect(page.getByRole("textbox", { name: "Message input" })).toBeVisible()
   })

@@ -73,8 +73,6 @@ interface AgentChatHeaderProps {
   onWorkspaceFiles: () => void
   /** Optional plugin status chips rendered beside the topbar actions. */
   pluginStatus?: ReactNode
-  /** Desktop and tablet: the Dashboard | session switch (Dashboard/DashboardSwitch). */
-  viewSwitch?: ReactNode
 }
 
 /**
@@ -287,7 +285,6 @@ export const AgentChatHeader = memo(function AgentChatHeader({
   workspacePanel,
   onWorkspaceFiles,
   pluginStatus,
-  viewSwitch,
 }: AgentChatHeaderProps) {
   const platform = usePlatform()
   const { os } = platform
@@ -389,7 +386,6 @@ export const AgentChatHeader = memo(function AgentChatHeader({
             // closed that is this header's end.
             className={cn('flex shrink-0 items-center justify-end gap-0.5 pl-1', captionInset && !dockOpen ? 'pr-34.5' : 'pr-1')}
           >
-            {viewSwitch}
             {pluginStatus}
             {workspace && <CanvasToggle dockOpen={dockOpen} onClick={onWorkspaceFiles} os={os} changeCount={changeCount} />}
           </div>

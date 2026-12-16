@@ -24,7 +24,7 @@
  */
 import { getPlatform } from '@/hooks/use-platform'
 import { appShortcutChords } from '@/lib/app-shortcuts'
-import { isEditableTarget } from '@/lib/is-editable-target'
+import { isEditableTarget } from '@/lib/keyboard/is-editable-target'
 
 import { isImeComposing, matchChord, type KeyChord } from './chord'
 import { _resetLayersForTests, closeTransientLayers, layerStack, type KeyLayer } from './layers'

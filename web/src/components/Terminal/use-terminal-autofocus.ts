@@ -19,7 +19,7 @@
  */
 import { useEffect, useRef, type RefObject } from 'react'
 
-import { isEditableTarget } from '@/lib/is-editable-target'
+import { isEditableTarget } from '@/lib/keyboard/is-editable-target'
 
 export function useTerminalAutoFocus(term: { focus: () => void } | null | undefined, rootRef: RefObject<HTMLElement | null>): void {
   const owedRef = useRef(true)

@@ -6,7 +6,7 @@
 import { afterEach, describe, expect, it } from 'bun:test'
 
 import { APP_SHORTCUTS, DEFAULT_APP_SHORTCUTS, appShortcutChords, chordOf, getKeymapVersion, shortcutLabel, subscribeKeymap } from '@/lib/app-shortcuts'
-import { applyUserShortcuts, parseShortcutKey, shortcutKey } from '@/lib/keymap'
+import { applyUserShortcuts, parseShortcutKey, shortcutKey } from '@/lib/keyboard/keymap'
 import { matchChord } from '@/lib/keyboard/chord'
 
 afterEach(() => {

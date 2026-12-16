@@ -107,7 +107,7 @@ export function subscribeKeymap(listener: () => void): () => void {
   return () => keymapListeners.delete(listener)
 }
 
-/** Puts `next` in use (``lib/keymap.ts`` builds it); listeners hear of a change. */
+/** Puts `next` in use (``lib/keyboard/keymap.ts`` builds it); listeners hear of a change. */
 export function setAppShortcuts(next: Record<AppShortcutName, AppShortcut>): boolean {
   let changed = false
   for (const name of Object.keys(DEFAULT_APP_SHORTCUTS) as AppShortcutName[]) {

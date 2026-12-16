@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach } from 'bun:test'
-import { isEditableTarget } from '@/lib/is-editable-target'
+import { isEditableTarget } from '@/lib/keyboard/is-editable-target'
 
 afterEach(() => {
   document.body.innerHTML = ''

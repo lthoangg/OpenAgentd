@@ -7,7 +7,7 @@
  */
 import { useEffect } from 'react'
 import { chordOf } from '@/lib/app-shortcuts'
-import { applyUserShortcuts, parseShortcutKey } from '@/lib/keymap'
+import { applyUserShortcuts, parseShortcutKey } from '@/lib/keyboard/keymap'
 import { useShortcuts, type ShortcutEntry } from '@/lib/keyboard/hooks'
 import { useKeybindingsQuery } from '@/queries/useKeybindingsQuery'
 import { usePluginContributionsQuery } from '@/queries/usePluginContributionsQuery'

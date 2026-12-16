@@ -2,6 +2,7 @@
 //! log levels).
 
 use crate::runtime_settings::{load_yaml_or_empty, to_pyyaml};
+use crate::schema_version::{Format, SchemaVersion};
 use crate::secret_files::write_secret_file;
 use crate::settings::settings;
 use anyhow::{bail, Result};
@@ -11,6 +12,8 @@ use std::path::Path;
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct ServerYaml {
+    /// The file's format version (`crate::schema_version`); written first.
+    pub schema_version: SchemaVersion<{ SERVER_FORMAT.current }>,
     pub host: String,
     #[serde(deserialize_with = "lax_int")]
     pub port: i64,
@@ -33,9 +36,21 @@ pub struct ServerYaml {
 }
 impl Default for ServerYaml {
     fn default() -> Self {
-        Self { host: "127.0.0.1".into(), port: 4082, access_key: None, cors_origins: None, allow_insecure_lan: None, log_level: None, file_log_level: None }
+        Self {
+            schema_version: SchemaVersion::default(),
+            host: "127.0.0.1".into(),
+            port: 4082,
+            access_key: None,
+            cors_origins: None,
+            allow_insecure_lan: None,
+            log_level: None,
+            file_log_level: None,
+        }
     }
 }
+
+/// `server.yaml`'s format. Add a migration here when a key changes shape.
+pub const SERVER_FORMAT: Format = Format { file: "server.yaml", current: 1, oldest: 1, migrations: &[] };
 
 /// pydantic lax-mode `int`: ints, bools, integral floats, integer strings.
 fn lax_int_value(v: &serde_json::Value) -> Option<i64> {
@@ -74,11 +89,12 @@ fn try_read_server_yaml_at(path: &Path) -> Result<Option<ServerYaml>> {
     if !path.exists() {
         return Ok(None);
     }
-    let raw = load_yaml_or_empty(&std::fs::read_to_string(path)?, "server.yaml")?;
-    match raw {
-        serde_json::Value::Object(_) => Ok(Some(serde_json::from_value(raw)?)),
-        _ => bail!("server.yaml must contain a YAML mapping."),
+    let mut raw = load_yaml_or_empty(&std::fs::read_to_string(path)?, "server.yaml")?;
+    if !raw.is_object() {
+        bail!("server.yaml must contain a YAML mapping.");
     }
+    SERVER_FORMAT.upgrade_value(&mut raw).map_err(anyhow::Error::msg)?;
+    Ok(Some(serde_json::from_value(raw)?))
 }
 
 /// [`try_read_server_yaml_at`] for building settings: a missing or broken
@@ -96,4 +112,23 @@ pub fn parse_origins(raw: &str) -> Vec<String> {
 /// Boolean variable text, as the server reads it.
 pub fn parse_env_bool(raw: &str) -> bool {
     matches!(raw.trim().to_ascii_lowercase().as_str(), "1" | "true" | "yes" | "on" | "t" | "y")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_file_without_a_version_loads_and_saves_with_one_and_a_newer_one_is_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("server.yaml");
+        std::fs::write(&p, "port: 9000\n").unwrap();
+        let cfg = try_read_server_yaml_at(&p).unwrap().unwrap();
+        assert_eq!(cfg.port, 9000);
+        save_server_yaml_at(&p, &cfg).unwrap();
+        assert!(std::fs::read_to_string(&p).unwrap().starts_with("schema_version: 1\n"));
+        std::fs::write(&p, "schema_version: 7\nport: 9000\n").unwrap();
+        assert!(try_read_server_yaml_at(&p).unwrap_err().to_string().contains("Update OpenAgentd"));
+        assert_eq!(read_server_yaml_at(&p), None, "the server starts on its defaults");
+    }
 }

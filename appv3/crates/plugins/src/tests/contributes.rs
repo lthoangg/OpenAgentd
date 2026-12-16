@@ -162,3 +162,33 @@ fn settings_changes_are_checked_and_secrets_stay_hidden() {
         assert!(settings::apply(&schema, &first, bad.as_object().unwrap()).is_err(), "{bad}");
     }
 }
+
+#[test]
+fn engines_inside_the_range_load_and_outside_are_refused() {
+    let fixture = Fixture::empty();
+    let bundle = extension(&fixture, json!({ "api": 2, "engines": { "openagentd": ">=1.0.0" } })).bundle();
+    assert!(bundle.warnings.is_empty(), "{:?}", bundle.warnings);
+    let fixture = Fixture::empty();
+    let err = extension(&fixture, json!({ "api": 2, "engines": { "openagentd": ">=999.0.0" } })).load().unwrap_err();
+    assert!(err.contains("works with OpenAgentd >=999.0.0") && err.contains("Update OpenAgentd or the plugin"), "{err}");
+    let fixture = Fixture::empty();
+    let err = extension(&fixture, json!({ "api": 2, "engines": { "openagentd": "soon" } })).load().unwrap_err();
+    assert!(err.contains("not a version comparator"), "{err}");
+}
+
+#[test]
+fn engines_ranges_compare_versions_numerically() {
+    use crate::contributes::engines_allow;
+    assert!(engines_allow(">=4.1.0 <5", "4.10.2").unwrap());
+    assert!(!engines_allow(">=4.1.0 <5", "5.0.0").unwrap());
+    assert!(engines_allow("4.0", "4.0.0").unwrap(), "a bare version means >=");
+    assert!(!engines_allow(">4.0.0", "4.0.0-beta.1").unwrap());
+    assert!(engines_allow("=4.2.1", "4.2.1").unwrap());
+}
+
+#[test]
+fn a_key_newer_than_the_declared_api_says_which_api_to_declare() {
+    let fixture = Fixture::empty();
+    let bundle = extension(&fixture, json!({ "api": 1, "contributes": { "statusItems": [] } })).bundle();
+    assert!(warned(&bundle, "contributes.statusItems needs plugin API 2"), "{:?}", bundle.warnings);
+}

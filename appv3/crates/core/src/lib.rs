@@ -18,6 +18,7 @@ pub mod pystr;
 pub mod pyyaml;
 pub mod release;
 pub mod runtime_settings;
+pub mod schema_version;
 pub mod secret_files;
 pub mod server_yaml;
 pub mod settings;

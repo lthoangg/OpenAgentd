@@ -213,6 +213,8 @@ pub struct AgentSettings {
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct RuntimeSettings {
+    /// The file's format version (`crate::schema_version`); written first.
+    pub schema_version: crate::schema_version::SchemaVersion<{ SETTINGS_FORMAT.current }>,
     pub title_generation: TitleGenerationSettings,
     pub summarization: SummarizationSettings,
     pub providers: IndexMap<String, ProviderUiSettings>,
@@ -348,12 +350,16 @@ pub fn load_runtime_settings_from(path: &Path) -> Result<RuntimeSettings> {
         return Ok(RuntimeSettings::default());
     }
     let text = std::fs::read_to_string(path)?;
-    let raw = load_yaml_or_empty(&text, "settings.yaml")?;
-    match raw {
-        serde_json::Value::Object(_) => Ok(serde_json::from_value(raw)?),
-        _ => bail!("settings.yaml must contain a YAML mapping."),
+    let mut raw = load_yaml_or_empty(&text, "settings.yaml")?;
+    if !raw.is_object() {
+        bail!("settings.yaml must contain a YAML mapping.");
     }
+    SETTINGS_FORMAT.upgrade_value(&mut raw).map_err(anyhow::Error::msg)?;
+    Ok(serde_json::from_value(raw)?)
 }
+
+/// `settings.yaml`'s format. Add a migration here when a key changes shape.
+pub const SETTINGS_FORMAT: crate::schema_version::Format = crate::schema_version::Format { file: "settings.yaml", current: 1, oldest: 1, migrations: &[] };
 
 pub fn load_runtime_settings() -> Result<RuntimeSettings> {
     load_runtime_settings_from(&settings().runtime_settings_path())
@@ -596,8 +602,28 @@ mod tests {
         let text = to_pyyaml(&cfg).unwrap();
         assert_eq!(
             text,
-            "title_generation:\n  enabled: true\nsummarization: {}\nproviders:\n  openai:\n    visible_models:\n    - gpt-6-luna\n    cached_models: []\n    is_disconnected: false\nlsp: {}\n"
+            "schema_version: 1\ntitle_generation:\n  enabled: true\nsummarization: {}\nproviders:\n  openai:\n    visible_models:\n    - gpt-6-luna\n    cached_models: []\n    is_disconnected: false\nlsp: {}\n"
         );
+    }
+
+    #[test]
+    fn a_file_without_a_version_loads_and_a_newer_one_is_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("settings.yaml");
+        std::fs::write(&p, "usage_count: false\n").unwrap();
+        let cfg = load_runtime_settings_from(&p).unwrap();
+        assert_eq!(cfg.usage_count, Some(false));
+        assert!(to_pyyaml(&cfg).unwrap().starts_with("schema_version: 1\n"));
+        std::fs::write(&p, "schema_version: 2\nusage_count: false\n").unwrap();
+        let err = load_runtime_settings_from(&p).unwrap_err().to_string();
+        assert!(err.contains("settings.yaml was written by a newer OpenAgentd"), "{err}");
+        // A refused file is not rewritten by an update.
+        assert!(update_runtime_settings_at(&p, |c: &mut RuntimeSettings| -> anyhow::Result<()> {
+            c.usage_count = None;
+            Ok(())
+        })
+        .is_err());
+        assert_eq!(std::fs::read_to_string(&p).unwrap(), "schema_version: 2\nusage_count: false\n");
     }
 
     #[test]
@@ -639,7 +665,7 @@ mod tests {
         assert!(!to_pyyaml(&cfg).unwrap().contains("update_after_compaction"));
         cfg.title_generation.update_after_compaction = true;
         let text = to_pyyaml(&cfg).unwrap();
-        assert!(text.starts_with("title_generation:\n  enabled: true\n  update_after_compaction: true\n"), "{text}");
+        assert!(text.starts_with("schema_version: 1\ntitle_generation:\n  enabled: true\n  update_after_compaction: true\n"), "{text}");
         let dir = tempfile::tempdir().unwrap();
         let p = dir.path().join("settings.yaml");
         std::fs::write(&p, &text).unwrap();

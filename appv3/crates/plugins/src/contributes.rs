@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use serde_json::{Map, Value};
 
 use crate::util::{resolve_inside, shorten};
-use crate::{NAMESPACE, PLUGIN_API};
+use crate::{APP_VERSION, NAMESPACE, PLUGIN_API, PLUGIN_API_OLDEST};
 
 /// What a plugin adds to the app's UI. Empty when it declares nothing.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -104,28 +104,88 @@ pub struct SettingsPage {
 }
 
 /// `api` of the extension object: the plugin API version. A missing value
-/// means 1; anything this server does not know rejects the plugin.
+/// means 1; anything outside [`PLUGIN_API_OLDEST`]..=[`PLUGIN_API`] rejects
+/// the plugin.
 pub(crate) fn api_version(namespace: Option<&Map<String, Value>>, file: &str, warnings: &mut Vec<String>) -> Result<u32, String> {
     let Some(namespace) = namespace else { return Ok(1) };
-    match namespace.get("api") {
+    let api = match namespace.get("api") {
         None => {
             warnings.push(format!("{file}: extensions[\"{NAMESPACE}\"] has no 'api'; assuming 1. Add \"api\": 1 (or {PLUGIN_API}) to keep this plugin loading the same way."));
-            Ok(1)
+            1
         }
         Some(Value::Number(n)) => match n.as_u64() {
-            Some(v) if (1..=u64::from(PLUGIN_API)).contains(&v) => Ok(v as u32),
+            Some(v) if (1..=u64::from(PLUGIN_API)).contains(&v) => v as u32,
             Some(v) if v > u64::from(PLUGIN_API) => {
-                Err(format!("{file}: this plugin needs plugin API {v}, but this OpenAgentd supports plugin API {PLUGIN_API}. Update OpenAgentd to use it."))
+                return Err(format!("{file}: this plugin needs plugin API {v}, but this OpenAgentd supports plugin API {PLUGIN_API}. Update OpenAgentd to use it."));
             }
-            _ => Err(format!("{file}: extensions[\"{NAMESPACE}\"].api must be between 1 and {PLUGIN_API}, not {n}")),
+            _ => return Err(format!("{file}: extensions[\"{NAMESPACE}\"].api must be between 1 and {PLUGIN_API}, not {n}")),
         },
-        Some(other) => Err(format!("{file}: extensions[\"{NAMESPACE}\"].api must be a number, not {}", shorten(&other.to_string(), 40))),
+        Some(other) => return Err(format!("{file}: extensions[\"{NAMESPACE}\"].api must be a number, not {}", shorten(&other.to_string(), 40))),
+    };
+    if api < PLUGIN_API_OLDEST {
+        return Err(format!(
+            "{file}: this plugin is written for plugin API {api}, which this OpenAgentd no longer loads (it supports {PLUGIN_API_OLDEST} to {PLUGIN_API}). Update the plugin."
+        ));
     }
+    Ok(api)
+}
+
+/// `engines.openagentd` of the extension object: the app versions the plugin
+/// works with, as space-separated comparators (`">=4.1.0 <5"`; a bare
+/// version means `>=`). Outside the range the plugin is refused.
+pub(crate) fn check_engines(namespace: Option<&Map<String, Value>>, file: &str) -> Result<(), String> {
+    let Some(engines) = namespace.and_then(|n| n.get("engines")) else { return Ok(()) };
+    let range = match engines.get("openagentd") {
+        None => return Ok(()),
+        Some(Value::String(s)) => s.trim(),
+        Some(_) => return Err(format!("{file}: extensions[\"{NAMESPACE}\"].engines.openagentd must be a string such as \">=4.1.0\"")),
+    };
+    if engines_allow(range, APP_VERSION)? {
+        Ok(())
+    } else {
+        Err(format!("{file}: this plugin works with OpenAgentd {range}, and this is {APP_VERSION}. Update OpenAgentd or the plugin."))
+    }
+}
+
+fn version_parts(text: &str) -> Option<[u64; 3]> {
+    let core = text.split(['-', '+']).next()?;
+    let mut out = [0u64; 3];
+    let parts: Vec<&str> = core.split('.').collect();
+    if parts.is_empty() || parts.len() > 3 {
+        return None;
+    }
+    for (slot, part) in out.iter_mut().zip(&parts) {
+        *slot = part.parse().ok()?;
+    }
+    Some(out)
+}
+
+/// Whether `version` satisfies every comparator in `range`.
+pub(crate) fn engines_allow(range: &str, version: &str) -> Result<bool, String> {
+    let have = version_parts(version).ok_or_else(|| format!("not a version: {version}"))?;
+    if range.is_empty() {
+        return Err("engines.openagentd is empty".into());
+    }
+    for comparator in range.split_whitespace() {
+        let (op, rest) = [">=", "<=", ">", "<", "="].iter().find_map(|op| comparator.strip_prefix(op).map(|rest| (*op, rest))).unwrap_or((">=", comparator));
+        let want = version_parts(rest).ok_or_else(|| format!("engines.openagentd: '{}' is not a version comparator", shorten(comparator, 40)))?;
+        let ok = match op {
+            ">=" => have >= want,
+            "<=" => have <= want,
+            ">" => have > want,
+            "<" => have < want,
+            _ => have == want,
+        };
+        if !ok {
+            return Ok(false);
+        }
+    }
+    Ok(true)
 }
 
 /// Parses `contributes`. `root` is the canonical bundle root; panel pages
 /// resolve inside `root/dev.openagentd/`. Problems become warnings.
-pub(crate) fn parse(value: Option<&Value>, root: &Path, file: &str, warnings: &mut Vec<String>) -> Contributes {
+pub(crate) fn parse(value: Option<&Value>, api: u32, root: &Path, file: &str, warnings: &mut Vec<String>) -> Contributes {
     let mut out = Contributes::default();
     let Some(value) = value else { return out };
     let Some(object) = value.as_object() else {
@@ -133,6 +193,11 @@ pub(crate) fn parse(value: Option<&Value>, root: &Path, file: &str, warnings: &m
         return out;
     };
     for (key, value) in object {
+        // A key newer than the API the plugin declares still loads here, but
+        // an app of that older API would leave it out: say which API to declare.
+        if let Some(since) = since_api(key).filter(|since| *since > api) {
+            warnings.push(format!("{file}: contributes.{key} needs plugin API {since}; declare \"api\": {since} so older apps refuse the plugin instead of leaving it out"));
+        }
         match key.as_str() {
             "commands" => out.commands = commands(value, file, warnings),
             "panels" => out.panels = panels(value, root, file, warnings),
@@ -154,6 +219,14 @@ pub(crate) fn parse(value: Option<&Value>, root: &Path, file: &str, warnings: &m
         }
     }
     out
+}
+
+/// The plugin API that introduced a `contributes` key; `None` for API 1 keys.
+fn since_api(key: &str) -> Option<u32> {
+    match key {
+        "statusItems" => Some(2),
+        _ => None,
+    }
 }
 
 /// `^[a-z][a-z0-9-]{0,63}$`

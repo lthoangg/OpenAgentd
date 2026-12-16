@@ -13,6 +13,11 @@
 // `extensions["dev.openagentd"].api` (this file describes API_VERSION, 2). A plugin that asks for a newer API
 // than the running OpenAgentd supports is refused with a message saying so.
 //
+// Versions: `api` picks the plugin API (this OpenAgentd loads the current one and the one before it).
+// `extensions["dev.openagentd"].engines.openagentd` (optional, e.g. ">=4.1.0 <5") names the app versions the
+// plugin works with; outside it the plugin is refused. A member marked "(API N)" arrived in API N; a member
+// on its way out is marked `@deprecated` with its replacement and stays until the API after next.
+//
 //   import { defineTool } from "openagentd";
 //   export default {
 //     tools: [defineTool({ name: "greet", description: "Say hello.", input: { type: "object", properties: {} }, run: () => "hello" })],

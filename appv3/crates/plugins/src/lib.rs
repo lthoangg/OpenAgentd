@@ -49,6 +49,15 @@ pub const NAMESPACE: &str = "dev.openagentd";
 /// `openagentd.d.ts` and `openagentd.d.luau` export the same number as `API_VERSION`.
 pub const PLUGIN_API: u32 = 2;
 
+/// The oldest plugin API still loaded. The window is the current API and the
+/// one before it: when `PLUGIN_API` goes up, this follows one minor release
+/// later, and a plugin for an older API is refused with a message saying so.
+pub const PLUGIN_API_OLDEST: u32 = 1;
+
+/// The app version plugins are checked against (`engines.openagentd`). Every
+/// crate in the workspace carries the release version.
+pub const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
+
 /// What a bundle's code may do, from
 /// `extensions["dev.openagentd"].permissions`. The default allows nothing
 /// beyond reading the bundle's own files and writing its data folder.

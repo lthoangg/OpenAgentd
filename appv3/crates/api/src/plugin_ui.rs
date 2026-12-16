@@ -46,16 +46,34 @@ fn settings_file(name: &str) -> PathBuf {
 /// Serialises read-modify-write of settings files in this process.
 static WRITE_LOCK: Mutex<()> = Mutex::new(());
 
-/// The saved values of plugin `name`; empty when none are saved or the file is unreadable.
+/// `plugin-settings/<name>.json`'s format: the plugin's values plus
+/// `schema_version`, which is not one of them.
+const SETTINGS_FORMAT: appv3_core::schema_version::Format = appv3_core::schema_version::Format { file: "plugin settings", current: 1, oldest: 1, migrations: &[] };
+
+/// The saved values of plugin `name`; empty when none are saved or the file
+/// is unreadable (or from a newer OpenAgentd).
 pub fn saved(name: &str) -> Map<String, Value> {
-    std::fs::read(settings_file(name)).ok().and_then(|b| serde_json::from_slice::<Value>(&b).ok()).and_then(|v| v.as_object().cloned()).unwrap_or_default()
+    let Some(mut values) = std::fs::read(settings_file(name)).ok().and_then(|b| serde_json::from_slice::<Value>(&b).ok()).and_then(|v| v.as_object().cloned()) else {
+        return Map::new();
+    };
+    if SETTINGS_FORMAT.upgrade(&mut values).is_err() {
+        return Map::new();
+    }
+    values.remove(appv3_core::schema_version::KEY);
+    values
 }
 
 /// Applies `changes` (see [`settings::apply`]) and saves the result.
 pub fn save(name: &str, schema: &Value, changes: &Map<String, Value>) -> Result<Map<String, Value>, SaveError> {
     let _g = WRITE_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+    // A file from a newer OpenAgentd is not overwritten in an older format.
+    if let Some(mut on_disk) = std::fs::read(settings_file(name)).ok().and_then(|b| serde_json::from_slice::<Map<String, Value>>(&b).ok()) {
+        SETTINGS_FORMAT.upgrade(&mut on_disk).map_err(SaveError::Io)?;
+    }
     let next = settings::apply(schema, &saved(name), changes).map_err(SaveError::Invalid)?;
-    let text = serde_json::to_string_pretty(&Value::Object(next.clone())).unwrap_or_default();
+    let mut file = Map::from_iter([(appv3_core::schema_version::KEY.to_string(), Value::from(SETTINGS_FORMAT.current))]);
+    file.extend(next.clone());
+    let text = serde_json::to_string_pretty(&Value::Object(file)).unwrap_or_default();
     appv3_core::secret_files::write_secret_file(&settings_file(name), &text).map_err(|e| SaveError::Io(e.to_string()))?;
     Ok(next)
 }

@@ -74,7 +74,7 @@ fn disabling_twice_lists_the_plugin_once() {
     set_enabled(dir.path(), "alpha", false).unwrap();
 
     let text = std::fs::read_to_string(dir.path().join("plugins.json")).unwrap();
-    assert_eq!(serde_json::from_str::<serde_json::Value>(&text).unwrap(), serde_json::json!({ "disabled": ["alpha"] }));
+    assert_eq!(serde_json::from_str::<serde_json::Value>(&text).unwrap(), serde_json::json!({ "schema_version": 1, "disabled": ["alpha"] }));
 }
 
 #[test]
@@ -85,7 +85,7 @@ fn the_file_lists_names_sorted() {
     }
 
     let text = std::fs::read_to_string(dir.path().join("plugins.json")).unwrap();
-    assert_eq!(serde_json::from_str::<serde_json::Value>(&text).unwrap(), serde_json::json!({ "disabled": ["alpha", "mid", "zeta"] }));
+    assert_eq!(serde_json::from_str::<serde_json::Value>(&text).unwrap(), serde_json::json!({ "schema_version": 1, "disabled": ["alpha", "mid", "zeta"] }));
 }
 
 #[test]
@@ -96,7 +96,7 @@ fn an_unsorted_file_is_read_and_rewritten_sorted_and_unique() {
 
     set_enabled(dir.path(), "c", false).unwrap();
     let text = std::fs::read_to_string(dir.path().join("plugins.json")).unwrap();
-    assert_eq!(serde_json::from_str::<serde_json::Value>(&text).unwrap(), serde_json::json!({ "disabled": ["a", "b", "c"] }));
+    assert_eq!(serde_json::from_str::<serde_json::Value>(&text).unwrap(), serde_json::json!({ "schema_version": 1, "disabled": ["a", "b", "c"] }));
 }
 
 #[test]
@@ -171,4 +171,26 @@ fn concurrent_writers_do_not_lose_changes() {
     }
 
     assert_eq!(disabled(dir.path()).len(), 8);
+}
+
+#[test]
+fn a_file_from_a_newer_openagentd_is_neither_read_nor_overwritten() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("plugins.json");
+    let newer = r#"{"schema_version": 99, "disabled": ["alpha"]}"#;
+    std::fs::write(&path, newer).unwrap();
+    assert!(disabled(dir.path()).is_empty());
+    let err = set_enabled(dir.path(), "beta", false).unwrap_err();
+    assert!(err.to_string().contains("Update OpenAgentd"), "{err}");
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), newer);
+}
+
+#[test]
+fn a_file_without_a_version_is_read_and_stamped_on_the_next_write() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("plugins.json"), r#"{"disabled": ["alpha"]}"#).unwrap();
+    assert_eq!(disabled(dir.path()), set(&["alpha"]));
+    set_enabled(dir.path(), "beta", false).unwrap();
+    let text = std::fs::read_to_string(dir.path().join("plugins.json")).unwrap();
+    assert_eq!(serde_json::from_str::<serde_json::Value>(&text).unwrap(), serde_json::json!({ "schema_version": 1, "disabled": ["alpha", "beta"] }));
 }

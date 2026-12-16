@@ -75,7 +75,7 @@ pub(crate) fn load_with(root: &Path, data_root: &Path, home: Option<&Path>) -> R
     };
 
     let code = find_code(&root, &mut warnings);
-    let contributes = contributes::parse(contributes.as_ref(), &root, AGENT_PLUGINS_FILE, &mut warnings);
+    let contributes = contributes::parse(contributes.as_ref(), api, &root, AGENT_PLUGINS_FILE, &mut warnings);
     let fingerprint = fingerprint::compute(&root, &files);
     Ok(Bundle { root, name, version, description, data_dir, skills, agents, mcp_servers, code, permissions, api, contributes, warnings, fingerprint })
 }

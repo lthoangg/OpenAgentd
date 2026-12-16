@@ -66,9 +66,12 @@ describes each. Focused commands per surface are in the nested `AGENTS.md`.
 - Change a release version by hand: the release scripts keep every file in
   step, and `make verify-version` checks them.
 - Stop reading data a released v3 build wrote (DB rows, YAML configs and
-  frontmatter, snapshot repos). Data only v2 wrote is not supported. Wire and
-  on-disk formats may change with the web client in the same commit; name the
-  change in that commit's Impact section.
+  frontmatter, snapshot repos) without a migration. A config file carries
+  `schema_version` (`appv3/crates/core/src/schema_version.rs`) and migrates
+  once on load; keep each migration at least two minor releases (about six
+  months), then drop it with that version. Data only v2 wrote is not
+  supported. Wire and on-disk formats may change with the web client in the
+  same commit; name the change in that commit's Impact section.
 - Put durable behaviour in an axum route handler (`appv3/crates/api/`):
   handlers validate transport and shape responses; the runtime crates own the rest.
 - Ship desktop-only or mobile-only behaviour in `web/` without the existing

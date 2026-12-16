@@ -685,10 +685,7 @@ pub async fn on_turn_closed(pool: &DbPool, session_id: &str, turn: TurnOutcome, 
             }
         };
         let content = match effect {
-            Effect::SendFinal => {
-                let out = db::last_assistant_content(pool, session_id).await.ok().flatten().filter(|s| !s.trim().is_empty());
-                out.map(|o| prune_reply(&o, &sid)).unwrap_or_else(|| format!("The session in '{target_name}' finished without a text answer."))
-            }
+            Effect::SendFinal => final_reply(pool, &row.sender_session_id, session_id, &sid, &target_name).await,
             Effect::SendInterim => interim_notice(outcome, &target_name, last_error),
             Effect::None | Effect::NotifyStall => continue,
         };
@@ -703,6 +700,22 @@ pub async fn on_turn_closed(pool: &DbPool, session_id: &str, turn: TurnOutcome, 
         tracing::info!("workspace_message_replied source_session_id={} target_session_id={} status={}", source, sid, outcome);
     }
     delivered
+}
+
+/// The final reply's text: the answers to the sender's requests that its
+/// earlier replies did not carry (`db::owed_answers`), else the newest answer.
+async fn final_reply(pool: &DbPool, sender: &str, session_id: &str, sid: &str, target_name: &str) -> String {
+    let mut owed = db::owed_answers(pool, sender, session_id).await.unwrap_or_else(|e| {
+        tracing::warn!("owed_answers_failed session_id={} error={}", sid, e);
+        Vec::new()
+    });
+    if owed.is_empty() {
+        owed.extend(db::last_assistant_content(pool, session_id).await.ok().flatten().filter(|s| !s.trim().is_empty()));
+    }
+    if owed.is_empty() {
+        return format!("The session in '{target_name}' finished without a text answer.");
+    }
+    owed.iter().map(|o| prune_reply(o, sid)).collect::<Vec<_>>().join("\n\n---\n\n")
 }
 
 #[cfg(test)]

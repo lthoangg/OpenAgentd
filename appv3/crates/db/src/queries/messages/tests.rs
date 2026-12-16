@@ -106,6 +106,27 @@ async fn the_latest_request_from_another_session_counts_hops() {
     assert!(!has_queued_from(&pool, &sid, "b").await.unwrap(), "b's message already ran");
 }
 
+#[tokio::test]
+async fn a_prompt_the_user_writes_ends_the_chain_of_hops() {
+    let dir = tempfile::tempdir().unwrap();
+    let pool = crate::create_pool(dir.path().join("t.db")).await.unwrap();
+    let id = uuid::Uuid::now_v7();
+    let sid = id.to_string();
+    crate::create_session(&pool, crate::NewSession { id: Some(id), workspace: "/w".into(), ..Default::default() }).await.unwrap();
+    let mut e = Map::new();
+    e.insert("sent_from".into(), serde_json::json!({"session_id": "a", "reply": true, "hops": 3}));
+    save_message(&pool, &sid, NewMessage { extra: Some(e.clone()), ..NewMessage::user("do it") }).await.unwrap();
+    assert_eq!(latest_sent_from(&pool, &sid).await.unwrap().unwrap()["hops"], 3);
+    let mut hidden = Map::new();
+    hidden.insert("hidden_from_user".into(), Value::Bool(true));
+    save_message(&pool, &sid, NewMessage { extra: Some(hidden), ..NewMessage::user("runtime note") }).await.unwrap();
+    assert_eq!(latest_sent_from(&pool, &sid).await.unwrap().unwrap()["hops"], 3, "a hidden note is not the user's prompt");
+    save_message(&pool, &sid, NewMessage::user("now this")).await.unwrap();
+    assert!(latest_sent_from(&pool, &sid).await.unwrap().is_none(), "the user's prompt starts the chain again");
+    save_message(&pool, &sid, NewMessage { extra: Some(e), ..NewMessage::user("again") }).await.unwrap();
+    assert_eq!(latest_sent_from(&pool, &sid).await.unwrap().unwrap()["hops"], 3);
+}
+
 /// The snapshot sweep read every column of every row (13k rows with their
 /// tool output on a long session) only to find `extra.snapshot`.
 #[tokio::test]

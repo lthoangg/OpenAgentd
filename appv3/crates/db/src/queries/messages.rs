@@ -801,18 +801,17 @@ pub async fn snapshot_marks(pool: &DbPool, db_session_id: &str) -> Result<Vec<St
 }
 
 /// `extra.sent_from` of the newest user row that came from another
-/// workspace (for hop counting), queued rows included.
+/// workspace (for hop counting), queued rows included. `None` when a prompt
+/// the user wrote is newer: the user picked the work back up, so a chain
+/// of agents messaging each other starts again from them.
 pub async fn latest_sent_from(pool: &DbPool, session_id: &str) -> Result<Option<Value>> {
-    let row: Option<(Option<String>,)> = sqlx::query_as(concat!(
-        "SELECT json_extract(extra, '$.sent_from') FROM session_messages WHERE session_id = ? AND role = 'user' \
-         AND (kind = 'chat' OR kind IN ",
+    let sql = format!(
+        "SELECT json_extract(extra, '$.sent_from') FROM session_messages WHERE session_id = ? AND (({PROMPT}) OR (role = 'user' \
+         AND (kind = 'chat' OR kind IN {}) AND extra LIKE '%\"sent_from\"%' \
+         AND json_extract(extra, '$.sent_from') IS NOT NULL)) ORDER BY seq DESC, id DESC LIMIT 1",
         queued_kinds!(),
-        ") AND extra LIKE '%\"sent_from\"%' \
-         AND json_extract(extra, '$.sent_from') IS NOT NULL ORDER BY seq DESC, id DESC LIMIT 1",
-    ))
-    .bind(db_id(session_id))
-    .fetch_optional(pool)
-    .await?;
+    );
+    let row: Option<(Option<String>,)> = sqlx::query_as(sqlx::AssertSqlSafe(&*sql)).bind(db_id(session_id)).fetch_optional(pool).await?;
     Ok(row.and_then(|r| r.0).and_then(|s| serde_json::from_str(&s).ok()))
 }
 

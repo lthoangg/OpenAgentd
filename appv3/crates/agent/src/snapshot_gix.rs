@@ -1,8 +1,5 @@
-//! In-process snapshot engine on `gix` — the default for `track`/`restore`.
-//!
-//! It produces the same repo layout, index and tree hashes as the git CLI
-//! engine in `snapshot.rs` (which v2 uses), so both versions keep sharing
-//! snapshot repos:
+//! In-process snapshot engine on `gix` for `track`/`restore`. It stages the
+//! way `git add --all` would, so trees match what the git CLI writes:
 //! - candidate paths = tracked changes (`diff-files`) + untracked files
 //!   honouring the workspace `.gitignore`s and global excludes
 //!   (`ls-files --others --exclude-standard`), untracked files over the size
@@ -10,8 +7,7 @@
 //! - staging = `git add --all` per path: `.gitattributes` clean filters,
 //!   symlinks stored as links, executable bit (kept from the index when
 //!   `core.filemode=false`, as on Windows), nested repos as gitlinks;
-//! - the index is written without the stale cache-tree extension, so the git
-//!   CLI (v2) keeps producing correct trees from it;
+//! - the index is written without the stale cache-tree extension;
 //! - `write-tree`, `commit-tree` + `update-ref` for the snapshot ref.
 //!
 //! No `git` executable is needed. Repack/prune maintenance stays on the CLI.
@@ -41,8 +37,8 @@ impl std::fmt::Display for TooManyNewFiles {
 
 impl std::error::Error for TooManyNewFiles {}
 
-/// Open the snapshot repo with the same per-call overrides the CLI engine
-/// passes (`CORE_FLAGS` + `--work-tree`).
+/// Open the snapshot repo with the overrides the git CLI maintenance passes
+/// (`CORE_FLAGS` + `--work-tree`).
 pub(crate) fn open(gitdir: &Path, workspace: &Path) -> Result<gix::Repository> {
     repoint_worktree(gitdir, workspace)?;
     let overrides =
@@ -54,7 +50,6 @@ pub(crate) fn open(gitdir: &Path, workspace: &Path) -> Result<gix::Repository> {
 /// Make the repo's `core.worktree` the workspace's current path. gix takes the
 /// work tree from that file value, not from the override in [`open`], so a
 /// repo created before its workspace folder moved has no work tree to walk.
-/// The CLI engine passes `--work-tree` per call and is not affected.
 fn repoint_worktree(gitdir: &Path, workspace: &Path) -> Result<()> {
     let path = gitdir.join("config");
     let text = std::fs::read_to_string(&path)?;
@@ -163,7 +158,7 @@ fn stage_changes(repo: &gix::Repository, workspace: &Path, index: &mut gix::inde
                 if entry.status != gix::dir::entry::Status::Untracked {
                     continue;
                 }
-                // Like the CLI engine: skip untracked files over the cap (and
+                // Skip untracked files over the cap (and
                 // anything `stat` can't follow, e.g. dangling symlinks).
                 match std::fs::metadata(workspace.join(gix::path::from_bstr(entry.rela_path.as_bstr())?)) {
                     Ok(m) if m.len() > max_untracked => continue,
@@ -254,8 +249,8 @@ fn stage_changes(repo: &gix::Repository, workspace: &Path, index: &mut gix::inde
 }
 
 fn write_index(index: &mut gix::index::File) -> Result<()> {
-    // gix writes the cache-tree as-is; a stale one would make `git write-tree`
-    // (v2) produce wrong trees, so drop it after any change.
+    // gix writes the cache-tree as-is; a stale one would give the git CLI
+    // wrong trees, so drop it after any change.
     index.remove_tree();
     // Default permissions follow the umask, as gix did before 0.91.
     index.write(gix::index::write::Options::default(), Default::default())?;

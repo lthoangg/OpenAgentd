@@ -1,8 +1,10 @@
 //! Out-of-tree Git-based workspace snapshots for session undo/redo.
 //!
-//! The on-disk layout (`{STATE_DIR}/snapshot/<sid>`, refs under
-//! `refs/openagentd/snapshots/<tree>`, alternates seeding) and every git
-//! invocation match v2, so v2 and v3 can share snapshot repos.
+//! One bare repo per session (`{STATE_DIR}/snapshot/<sid>`), refs under
+//! `refs/openagentd/snapshots/<tree>`, objects seeded from the workspace repo
+//! through alternates. `track`/`restore` run in process on `gix`
+//! (`snapshot_gix`); diffs, repack and prune maintenance use the git CLI and
+//! are skipped when git is missing.
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -73,28 +75,6 @@ pub fn is_available() -> bool {
     appv3_core::which::which("git").is_some()
 }
 
-/// Which implementation runs `track`/`restore`.
-#[derive(Clone, Copy, PartialEq, Debug)]
-enum Engine {
-    /// In-process `gix` (default): no `git` executable needed, no process
-    /// launches per turn. Falls back to the CLI on error when git exists.
-    Gix,
-    /// The git CLI, exactly like v2 (`OPENAGENTD_SNAPSHOT_ENGINE=git`).
-    Git,
-}
-
-fn engine() -> Engine {
-    match appv3_core::settings::env_var("OPENAGENTD_SNAPSHOT_ENGINE").map(|v| v.trim().to_lowercase()) {
-        Some(v) if v == "git" => Engine::Git,
-        _ => Engine::Gix,
-    }
-}
-
-/// Snapshots can run: gix needs nothing, the CLI engine needs `git`.
-fn usable() -> bool {
-    engine() == Engine::Gix || is_available()
-}
-
 struct Out {
     code: i32,
     stdout: Vec<u8>,
@@ -142,14 +122,6 @@ async fn git(args: &[&str], cwd: Option<&Path>, env: &[(&str, &str)], stdin: Opt
 
 fn p(path: &Path) -> String {
     path.to_string_lossy().into_owned()
-}
-
-/// `[*CORE_FLAGS, --git-dir, G, --work-tree, W, *rest]`.
-fn wt_args<'a>(gd: &'a str, wt: &'a str, rest: &[&'a str]) -> Vec<&'a str> {
-    let mut v: Vec<&str> = CORE_FLAGS.to_vec();
-    v.extend(["--git-dir", gd, "--work-tree", wt]);
-    v.extend_from_slice(rest);
-    v
 }
 
 fn gd_args<'a>(gd: &'a str, rest: &[&'a str]) -> Vec<&'a str> {
@@ -574,107 +546,28 @@ async fn init_repo(gitdir: &Path, worktree: &Path) -> bool {
         return true;
     }
     let gd = p(gitdir);
-    if engine() == Engine::Gix {
-        let (g2, w2) = (gitdir.to_path_buf(), worktree.to_path_buf());
-        match tokio::task::spawn_blocking(move || crate::snapshot_gix::init(&g2, &w2)).await {
-            Ok(Ok(())) => {
-                ensure_seed(gitdir, worktree, true).await;
-                tracing::info!("snapshot_initialised session_gitdir={} engine=gix", gd);
-                return true;
-            }
-            Ok(Err(e)) => tracing::warn!("snapshot_gix_init_failed gitdir={} error={}", gd, e),
-            Err(e) => tracing::warn!("snapshot_gix_init_failed gitdir={} error={}", gd, e),
+    let (g2, w2) = (gitdir.to_path_buf(), worktree.to_path_buf());
+    match tokio::task::spawn_blocking(move || crate::snapshot_gix::init(&g2, &w2)).await {
+        Ok(Ok(())) => {
+            ensure_seed(gitdir, worktree, true).await;
+            tracing::info!("snapshot_initialised session_gitdir={}", gd);
+            true
         }
-        if !is_available() {
-            return false;
+        Ok(Err(e)) => {
+            tracing::warn!("snapshot_init_failed gitdir={} error={}", gd, e);
+            false
+        }
+        Err(e) => {
+            tracing::warn!("snapshot_init_failed gitdir={} error={}", gd, e);
+            false
         }
     }
-    init_repo_cli(gitdir, worktree).await
-}
-
-/// `git init` + config keys + seeding, via the git CLI (v2's sequence).
-async fn init_repo_cli(gitdir: &Path, worktree: &Path) -> bool {
-    let (gd, wt) = (p(gitdir), p(worktree));
-    let o = git(&["init"], None, &[("GIT_DIR", &gd), ("GIT_WORK_TREE", &wt)], None).await;
-    if o.code != 0 {
-        tracing::warn!("snapshot_init_failed gitdir={} stderr={}", gd, o.err());
-        return false;
-    }
-    for (k, v) in [
-        ("core.autocrlf", "false"),
-        ("core.longpaths", "true"),
-        ("core.symlinks", "true"),
-        ("core.fsmonitor", "false"),
-        ("user.email", "snapshot@openagentd.local"),
-        ("user.name", "openagentd-snapshot"),
-    ] {
-        git(&["--git-dir", &gd, "config", k, v], None, &[], None).await;
-    }
-    ensure_seed(gitdir, worktree, true).await;
-    tracing::info!("snapshot_initialised session_gitdir={}", gd);
-    true
-}
-
-fn split_nul(b: &[u8]) -> Vec<String> {
-    String::from_utf8_lossy(b).split('\0').filter(|s| !s.is_empty()).map(String::from).collect()
-}
-
-/// Changed tracked paths and new files under the size cap; `Err` past
-/// `max_new_files` new files (see [`MAX_NEW_FILES`]).
-async fn list_candidate_paths(gitdir: &Path, worktree: &Path, max_new_files: usize) -> Result<Vec<String>, crate::snapshot_gix::TooManyNewFiles> {
-    let (gd, wt) = (p(gitdir), p(worktree));
-    let a1 = wt_args(&gd, &wt, &["diff-files", "--name-only", "-z", "--", "."]);
-    let a2 = wt_args(&gd, &wt, &["ls-files", "--others", "--exclude-standard", "-z", "--", "."]);
-    let (d, o) = tokio::join!(git(&a1, Some(worktree), &[], None), git(&a2, Some(worktree), &[], None));
-    if d.code != 0 || o.code != 0 {
-        return Ok(vec![]);
-    }
-    let tracked = split_nul(&d.stdout);
-    let untracked = split_nul(&o.stdout);
-    if untracked.len() > max_new_files {
-        return Err(crate::snapshot_gix::TooManyNewFiles(max_new_files));
-    }
-    let mut seen = HashSet::new();
-    if untracked.is_empty() {
-        return Ok(tracked.into_iter().filter(|x| seen.insert(x.clone())).collect());
-    }
-    let untracked_set: HashSet<&String> = untracked.iter().collect();
-    let mut out = Vec::new();
-    for path in tracked.iter().chain(untracked.iter()) {
-        if !seen.insert(path.clone()) {
-            continue;
-        }
-        if untracked_set.contains(path) {
-            match std::fs::metadata(worktree.join(path)) {
-                Ok(m) if m.len() > MAX_FILE_SIZE => continue,
-                Ok(_) => {}
-                Err(_) => continue,
-            }
-        }
-        out.push(path.clone());
-    }
-    Ok(out)
-}
-
-async fn stage(gitdir: &Path, worktree: &Path, paths: &[String]) -> bool {
-    if paths.is_empty() {
-        return true;
-    }
-    let (gd, wt) = (p(gitdir), p(worktree));
-    let stdin = format!("{}\0", paths.join("\0")).into_bytes();
-    let a = wt_args(&gd, &wt, &["add", "--all", "--sparse", "--pathspec-from-file=-", "--pathspec-file-nul"]);
-    let o = git(&a, Some(worktree), &[], Some(stdin)).await;
-    if o.code != 0 {
-        tracing::warn!("snapshot_stage_failed stderr={}", o.err());
-        return false;
-    }
-    true
 }
 
 /// Snapshot the workspace and return its tree hash (`None` on any failure,
-/// for chat workspaces, or when git is missing).
+/// for chat workspaces, or past [`MAX_NEW_FILES`] new files).
 pub async fn track(session_id: &str, workspace: &Path) -> Option<String> {
-    if !usable() || !workspace.is_dir() {
+    if !workspace.is_dir() {
         return None;
     }
     if settings().is_chat_workspace(Some(workspace)) {
@@ -688,15 +581,7 @@ pub async fn track(session_id: &str, workspace: &Path) -> Option<String> {
     if !init_repo(&gitdir, workspace).await {
         return None;
     }
-    let hash = match engine() {
-        Engine::Gix => match track_gix(session_id, &gitdir, workspace, &key).await {
-            GixTrack::Hash(h) => Some(h),
-            GixTrack::TooManyNewFiles => None,
-            GixTrack::Failed if is_available() => track_cli(session_id, &gitdir, workspace, &key).await,
-            GixTrack::Failed => None,
-        },
-        Engine::Git => track_cli(session_id, &gitdir, workspace, &key).await,
-    }?;
+    let hash = track_gix(session_id, &gitdir, workspace, &key).await?;
     LAST_HASHES.lock().unwrap().insert(key, hash.clone());
     let n = {
         let mut c = TRACK_COUNTS.lock().unwrap();
@@ -711,57 +596,24 @@ pub async fn track(session_id: &str, workspace: &Path) -> Option<String> {
     Some(hash)
 }
 
-enum GixTrack {
-    Hash(String),
-    /// Refused (see [`MAX_NEW_FILES`]): the CLI would walk the same files.
-    TooManyNewFiles,
-    Failed,
-}
-
-async fn track_gix(session_id: &str, gitdir: &Path, workspace: &Path, key: &(String, PathBuf)) -> GixTrack {
+async fn track_gix(session_id: &str, gitdir: &Path, workspace: &Path, key: &(String, PathBuf)) -> Option<String> {
     let last = LAST_HASHES.lock().unwrap().get(key).cloned();
     let (g2, w2) = (gitdir.to_path_buf(), workspace.to_path_buf());
     match tokio::task::spawn_blocking(move || crate::snapshot_gix::track(&g2, &w2, last.as_deref(), MAX_FILE_SIZE, MAX_NEW_FILES)).await {
-        Ok(Ok(h)) => GixTrack::Hash(h),
+        Ok(Ok(h)) => Some(h),
         Ok(Err(e)) if e.is::<crate::snapshot_gix::TooManyNewFiles>() => {
             tracing::warn!("snapshot_skipped session_id={} reason=too_many_new_files limit={} workspace={}", session_id, MAX_NEW_FILES, workspace.display());
-            GixTrack::TooManyNewFiles
+            None
         }
         Ok(Err(e)) => {
-            tracing::warn!("snapshot_gix_track_failed session_id={} error={}", session_id, e);
-            GixTrack::Failed
+            tracing::warn!("snapshot_track_failed session_id={} error={}", session_id, e);
+            None
         }
         Err(e) => {
-            tracing::warn!("snapshot_gix_track_failed session_id={} error={}", session_id, e);
-            GixTrack::Failed
+            tracing::warn!("snapshot_track_failed session_id={} error={}", session_id, e);
+            None
         }
     }
-}
-
-/// The git CLI engine (v2's exact command sequence).
-async fn track_cli(session_id: &str, gitdir: &Path, workspace: &Path, key: &(String, PathBuf)) -> Option<String> {
-    let gitdir = gitdir.to_path_buf();
-    let Ok(paths) = list_candidate_paths(&gitdir, workspace, MAX_NEW_FILES).await else {
-        tracing::warn!("snapshot_skipped session_id={} reason=too_many_new_files limit={} workspace={}", session_id, MAX_NEW_FILES, workspace.display());
-        return None;
-    };
-    if !paths.is_empty() {
-        stage(&gitdir, workspace, &paths).await;
-    } else if let Some(h) = LAST_HASHES.lock().unwrap().get(key).cloned() {
-        return Some(h);
-    }
-    let (gd, wt) = (p(&gitdir), p(workspace));
-    let o = git(&wt_args(&gd, &wt, &["write-tree"]), Some(workspace), &[], None).await;
-    if o.code != 0 {
-        tracing::warn!("snapshot_write_tree_failed session_id={} stderr={}", session_id, o.err());
-        return None;
-    }
-    let hash = o.text().trim().to_string();
-    if hash.is_empty() {
-        return None;
-    }
-    ensure_ref(&gitdir, &hash).await;
-    Some(hash)
 }
 
 /// `diff-tree -r --no-renames` between two of the session's snapshot trees,
@@ -795,7 +647,7 @@ async fn diff_trees_in(gitdir: &Path, from: &str, to: &str) -> Result<(String, S
 
 /// Restore the workspace to the given snapshot tree.
 pub async fn restore(session_id: &str, workspace: &Path, snapshot: &str, skip_stage: bool) -> RestoreResult {
-    if !usable() || snapshot.is_empty() {
+    if snapshot.is_empty() {
         return RestoreResult::fail();
     }
     let gitdir = snapshot_dir(session_id);
@@ -806,93 +658,26 @@ pub async fn restore(session_id: &str, workspace: &Path, snapshot: &str, skip_st
     let _ = std::fs::create_dir_all(workspace);
     let l = lock(session_id);
     let _g = l.lock().await;
-    if engine() == Engine::Gix {
-        let (g2, w2, s2) = (gitdir.clone(), workspace.to_path_buf(), snapshot.to_string());
-        match tokio::task::spawn_blocking(move || crate::snapshot_gix::restore(&g2, &w2, &s2, skip_stage, MAX_FILE_SIZE, MAX_NEW_FILES)).await {
-            Ok(Ok(r)) => {
-                delete_extras(workspace, &r.removed);
-                tracing::debug!(
-                    "snapshot_restored session_id={} hash={} checkout={} extras={} engine=gix",
-                    session_id,
-                    snapshot,
-                    r.added.len() + r.modified.len(),
-                    r.removed.len()
-                );
-                return RestoreResult { ok: true, added: r.added, modified: r.modified, removed: r.removed };
-            }
-            // The CLI would walk the same files: no fallback.
-            Ok(Err(e)) if e.is::<crate::snapshot_gix::TooManyNewFiles>() => {
-                tracing::warn!("snapshot_restore_skipped session_id={} reason=too_many_new_files limit={}", session_id, MAX_NEW_FILES);
-                return RestoreResult::fail();
-            }
-            Ok(Err(e)) => tracing::warn!("snapshot_gix_restore_failed session_id={} hash={} error={}", session_id, snapshot, e),
-            Err(e) => tracing::warn!("snapshot_gix_restore_failed session_id={} hash={} error={}", session_id, snapshot, e),
+    let (g2, w2, s2) = (gitdir.clone(), workspace.to_path_buf(), snapshot.to_string());
+    match tokio::task::spawn_blocking(move || crate::snapshot_gix::restore(&g2, &w2, &s2, skip_stage, MAX_FILE_SIZE, MAX_NEW_FILES)).await {
+        Ok(Ok(r)) => {
+            delete_extras(workspace, &r.removed);
+            tracing::debug!("snapshot_restored session_id={} hash={} checkout={} extras={}", session_id, snapshot, r.added.len() + r.modified.len(), r.removed.len());
+            RestoreResult { ok: true, added: r.added, modified: r.modified, removed: r.removed }
         }
-        if !is_available() {
-            return RestoreResult::fail();
-        }
-    }
-    if !skip_stage {
-        let Ok(live) = list_candidate_paths(&gitdir, workspace, MAX_NEW_FILES).await else {
+        Ok(Err(e)) if e.is::<crate::snapshot_gix::TooManyNewFiles>() => {
             tracing::warn!("snapshot_restore_skipped session_id={} reason=too_many_new_files limit={}", session_id, MAX_NEW_FILES);
-            return RestoreResult::fail();
-        };
-        if !live.is_empty() {
-            stage(&gitdir, workspace, &live).await;
+            RestoreResult::fail()
+        }
+        Ok(Err(e)) => {
+            tracing::warn!("snapshot_restore_failed session_id={} hash={} error={}", session_id, snapshot, e);
+            RestoreResult::fail()
+        }
+        Err(e) => {
+            tracing::warn!("snapshot_restore_failed session_id={} hash={} error={}", session_id, snapshot, e);
+            RestoreResult::fail()
         }
     }
-    let (gd, wt) = (p(&gitdir), p(workspace));
-    let a = wt_args(&gd, &wt, &["diff-index", "-R", "--cached", "--name-status", "-r", "-z", "--no-renames", snapshot]);
-    let d = git(&a, Some(workspace), &[], None).await;
-    if d.code != 0 {
-        tracing::warn!("snapshot_diff_index_failed session_id={} hash={}", session_id, snapshot);
-        return RestoreResult::fail();
-    }
-    let (mut added, mut modified, mut to_delete) = (vec![], vec![], vec![]);
-    let text = String::from_utf8_lossy(&d.stdout).into_owned();
-    let parts: Vec<&str> = text.split('\0').collect();
-    let mut i = 0;
-    while i + 1 < parts.len() {
-        let (status, path) = (parts[i], parts[i + 1]);
-        i += 2;
-        if status.is_empty() || path.is_empty() {
-            continue;
-        }
-        match status.as_bytes()[0] {
-            b'A' => added.push(path.to_string()),
-            b'M' | b'T' => modified.push(path.to_string()),
-            b'D' => to_delete.push(path.to_string()),
-            _ => {}
-        }
-    }
-    let to_checkout: Vec<String> = added.iter().chain(modified.iter()).cloned().collect();
-    if !to_checkout.is_empty() {
-        let temp_index = gitdir.join(format!("restore-{}-{}.idx", std::process::id(), &snapshot[..snapshot.len().min(8)]));
-        let ti = p(&temp_index);
-        let env = [("GIT_INDEX_FILE", ti.as_str())];
-        let result = async {
-            let o = git(&wt_args(&gd, &wt, &["read-tree", snapshot]), Some(workspace), &env, None).await;
-            if o.code != 0 {
-                tracing::warn!("snapshot_read_tree_failed session_id={} hash={} stderr={}", session_id, snapshot, o.err());
-                return false;
-            }
-            let stdin = format!("{}\0", to_checkout.join("\0")).into_bytes();
-            let o = git(&wt_args(&gd, &wt, &["checkout-index", "-f", "-z", "--stdin"]), Some(workspace), &env, Some(stdin)).await;
-            if o.code != 0 {
-                tracing::warn!("snapshot_checkout_failed session_id={} hash={} stderr={} count={}", session_id, snapshot, o.err(), to_checkout.len());
-                return false;
-            }
-            true
-        }
-        .await;
-        let _ = std::fs::remove_file(&temp_index);
-        if !result {
-            return RestoreResult::fail();
-        }
-    }
-    delete_extras(workspace, &to_delete);
-    tracing::debug!("snapshot_restored session_id={} hash={} checkout={} extras={}", session_id, snapshot, to_checkout.len(), to_delete.len());
-    RestoreResult { ok: true, added, modified, removed: to_delete }
 }
 
 fn delete_extras(workspace: &Path, extras: &[String]) {

@@ -7,8 +7,6 @@
 //! holds the turn once the step's other calls finish, like `ask_human`:
 //! the call's result is the user's decision ([`crate::plan::decision`]),
 //! and nothing else starts a turn meanwhile. A failed save submits nothing.
-//! The review was a separate `submit_plan` tool before; old transcripts
-//! still carry that name.
 
 use super::{invalid_args, lax_bool};
 use crate::plan::{self, PlanChange, PlanEdit, PlanTarget};
@@ -19,8 +17,6 @@ use serde_json::{json, Value};
 use std::path::Path;
 
 pub const PLAN_TOOL: &str = "plan";
-/// The review tool before it merged into `plan`.
-pub const LEGACY_SUBMIT_PLAN_TOOL: &str = "submit_plan";
 /// Turn metadata: tool call id → why that call's `submit` is held back. The
 /// agent loop sets it for the submissions it does not open (another call in
 /// the response asks or submits); the call still saves its change.

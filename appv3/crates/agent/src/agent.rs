@@ -140,7 +140,7 @@ pub const TRUNCATED_REPLY_NOTICE: &str =
 pub const DROPPED_TOOL_CALL_NOTICE: &str = "Error: Your tool call could not be executed because it was incomplete or its arguments were not valid JSON. Retry the call with a tool name and complete, valid JSON arguments.";
 
 /// Tool names only the session injects; an agent config cannot claim them.
-const RESERVED_TOOLS: [&str; 3] = [ASK_HUMAN, PLAN, crate::tools::plan::LEGACY_SUBMIT_PLAN_TOOL];
+const RESERVED_TOOLS: [&str; 2] = [ASK_HUMAN, PLAN];
 
 #[derive(Clone)]
 pub struct Agent {

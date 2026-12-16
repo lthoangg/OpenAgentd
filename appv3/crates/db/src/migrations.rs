@@ -27,7 +27,7 @@ mod lock;
 use lock::{hold_shared, migration_lock, wait_for_sole_use};
 
 /// Alembic head revision this build is schema-compatible with.
-pub const ALEMBIC_HEAD: &str = "00000043";
+pub const ALEMBIC_HEAD: &str = "00000044";
 
 /// `(revision, statements)` in upgrade order.
 ///
@@ -127,7 +127,10 @@ pub const ALEMBIC_HEAD: &str = "00000043";
 /// - 00000043: `chat_sessions.agent_profile`, the copy of the agent profile
 ///   the session started with, as JSON (`agent::profiles::ProfileCopy`). NULL
 ///   reads as the default profile and is filled on the session's next turn.
-pub const MIGRATIONS: [(&str, &str); 22] = [
+/// - 00000044: plan reviews older builds left open as held questions
+///   (`payload.kind` `plan_review`) expire, their call told to submit again,
+///   and the unread `chat_sessions.interaction_mode` column goes.
+pub const MIGRATIONS: [(&str, &str); 23] = [
     ("00000022", include_str!("../resources/migrations/00000022.sql")),
     ("00000023", include_str!("../resources/migrations/00000023.sql")),
     ("00000024", include_str!("../resources/migrations/00000024.sql")),
@@ -150,6 +153,7 @@ pub const MIGRATIONS: [(&str, &str); 22] = [
     ("00000041", include_str!("../resources/migrations/00000041.sql")),
     ("00000042", include_str!("../resources/migrations/00000042.sql")),
     ("00000043", include_str!("../resources/migrations/00000043.sql")),
+    ("00000044", include_str!("../resources/migrations/00000044.sql")),
 ];
 
 /// The values each status column may hold (00000034). The machines that
@@ -394,7 +398,7 @@ CREATE TABLE "chat_sessions" (
 	model VARCHAR(255), 
 	thinking_level VARCHAR(50), 
 	history_revision INTEGER DEFAULT '0' NOT NULL, 
-	history_structure_revision INTEGER DEFAULT '0' NOT NULL, interaction_mode VARCHAR(16) DEFAULT 'code' NOT NULL, pinned_at DATETIME, last_message_at DATETIME, title_locked BOOLEAN DEFAULT 0 NOT NULL, credential_id VARCHAR(64), sent_from_session_id CHAR(32) REFERENCES chat_sessions (id) ON DELETE SET NULL, announced_workspace VARCHAR, last_error TEXT, frozen_prompt TEXT, agent_profile TEXT, 
+	history_structure_revision INTEGER DEFAULT '0' NOT NULL, pinned_at DATETIME, last_message_at DATETIME, title_locked BOOLEAN DEFAULT 0 NOT NULL, credential_id VARCHAR(64), sent_from_session_id CHAR(32) REFERENCES chat_sessions (id) ON DELETE SET NULL, announced_workspace VARCHAR, last_error TEXT, frozen_prompt TEXT, agent_profile TEXT, 
 	PRIMARY KEY (id), 
 	FOREIGN KEY(parent_session_id) REFERENCES chat_sessions (id) ON DELETE CASCADE
 );
@@ -800,5 +804,48 @@ CREATE TRIGGER ck_inflight_turns_status_update BEFORE UPDATE OF status ON inflig
         }
         let kept = rows.iter().find(|r| r.0 == "steer").and_then(|r| r.2.as_deref()).unwrap();
         assert!(kept.contains("queued_at"), "{kept}");
+    }
+
+    /// 00000044 expires an open plan review an older build held the turn
+    /// on and tells its call to submit again; other open questions stay.
+    /// The `interaction_mode` column goes.
+    #[tokio::test]
+    async fn open_plan_reviews_expire_and_interaction_mode_goes() {
+        let mut conn = SqliteConnection::connect("sqlite::memory:").await.unwrap();
+        for (rev, sql) in MIGRATIONS.iter().take_while(|(r, _)| *r <= "00000043") {
+            apply(&mut conn, rev, sql).await.unwrap();
+        }
+        let now = "2026-01-01 00:00:00.000000";
+        for s in ["a", "b"] {
+            exec(&mut conn, &format!("INSERT INTO chat_sessions (id, created_at, updated_at, workspace) VALUES ('{s}', '{now}', '{now}', '/w')")).await.unwrap();
+        }
+        for (id, sid, call, payload) in [("q1", "a", "c1", r#"{"kind": "plan_review", "plan_revision": 1}"#), ("q2", "b", "c2", r#"{"kind": "plan_approval", "plan_revision": 2}"#)]
+        {
+            exec(
+                &mut conn,
+                &format!(
+                    "INSERT INTO pending_questions (id, session_id, tool_call_id, payload, status, created_at) VALUES ('{id}', '{sid}', '{call}', '{payload}', 'pending', '{now}')"
+                ),
+            )
+            .await
+            .unwrap();
+            exec(
+                &mut conn,
+                &format!("INSERT INTO session_messages (id, session_id, role, content, tool_call_id, created_at, extra) VALUES ('m{id}', '{sid}', 'tool', 'waiting', '{call}', '{now}', '{{\"pending_question\": true, \"keep\": 1}}')"),
+            )
+            .await
+            .unwrap();
+        }
+        assert_eq!(upgrade(&mut conn).await.unwrap(), SchemaState::Upgraded("00000043".into()));
+
+        let q: Vec<(String, String, Option<String>)> = sqlx::query_as("SELECT id, status, answered_at FROM pending_questions ORDER BY id").fetch_all(&mut conn).await.unwrap();
+        assert_eq!((q[0].1.as_str(), q[0].2.as_ref().map(String::len)), ("expired", Some(26)), "{q:?}");
+        assert_eq!((q[1].1.as_str(), q[1].2.as_deref()), ("pending", None), "{q:?}");
+        let m: Vec<(String, String, String)> = sqlx::query_as("SELECT id, content, extra FROM session_messages ORDER BY id").fetch_all(&mut conn).await.unwrap();
+        assert!(m[0].1.starts_with("This plan review was closed by an update.") && !m[0].2.contains("pending_question") && m[0].2.contains("keep"), "{m:?}");
+        assert_eq!(m[1].1, "waiting");
+        let revs: Vec<(String, i64)> = sqlx::query_as("SELECT id, history_revision FROM chat_sessions ORDER BY id").fetch_all(&mut conn).await.unwrap();
+        assert_eq!(revs, [("a".to_string(), 1), ("b".to_string(), 0)]);
+        assert!(!column_names(&mut conn, "chat_sessions").await.unwrap().iter().any(|c| c == "interaction_mode"));
     }
 }

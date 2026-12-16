@@ -2225,8 +2225,6 @@ async fn plan_review_flow(c: &Client, pool: &appv3_db::DbPool, ws: &std::path::P
     use appv3_agent::plan::{self, PlanChange, PlanTarget};
     let new = appv3_db::NewSession { workspace: ws.display().to_string(), ..Default::default() };
     let psid = appv3_db::codec::api_uuid(&appv3_db::create_session(pool, new).await.unwrap().id);
-    // An older release left this session in Plan mode; nothing reads that now.
-    sqlx::query("UPDATE chat_sessions SET interaction_mode = 'plan' WHERE id = ?").bind(appv3_db::codec::db_id(&psid)).execute(pool).await.unwrap();
     let dir = appv3_tools::paths::session_artifacts_dir(Some(&psid));
     let saved = plan::save_agent(&dir, PlanTarget::Workspace { root: ws, session_id: &psid }, PlanChange::Write("# Ship it\n1. Build")).unwrap();
     let plan_uri = format!("/api/agent/sessions/{psid}/plan");

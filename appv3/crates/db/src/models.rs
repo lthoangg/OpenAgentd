@@ -110,10 +110,6 @@ pub struct ChatSession {
     /// The error the session's last turn stopped on; `None` while that turn
     /// runs or when it ended well. Written only by [`crate::set_session_last_error`].
     pub last_error: Option<String>,
-    /// v2 wrote `code` or `plan` here (its Build/Plan switch); nothing reads it.
-    #[sqlx(default)]
-    #[serde(default)]
-    pub interaction_mode: String,
     /// The copy of the agent profile the session started with, as JSON
     /// (`agent::profiles::ProfileCopy`); `None` until the session's first
     /// turn for a row from before profiles, which reads as the default.

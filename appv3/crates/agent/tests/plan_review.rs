@@ -525,25 +525,6 @@ async fn the_steps_other_calls_finish_before_the_turn_ends() {
     assert_eq!(h.review(), ReviewState::InReview { revision: 3 });
 }
 
-/// A review an older version left open as a held question is closed at
-/// startup: its call gets a submission's result, and the plan stays in
-/// review for Approve.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_review_left_open_by_an_older_version_is_closed_at_startup() {
-    let h = harness("legacy_review", None, vec![MockProvider::tool_call("c1", "plan", &write("# Old\n1. a")), MockProvider::text("Saved.")]).await;
-    h.send("Plan.").await;
-    let tool_calls = json!([{"id": "c9", "type": "function", "function": {"name": "submit_plan", "arguments": "{}"}}]);
-    appv3_db::save_message(&h.pool, &h.sid, appv3_db::NewMessage { tool_calls: Some(tool_calls), ..appv3_db::NewMessage::assistant(None) }).await.unwrap();
-    let payload = json!({"kind": "plan_review", "plan_revision": 1, "questions": [{"question": "Review plan revision 1.", "header": "Plan review", "options": []}]});
-    appv3_db::create_pending_question_with(&h.pool, &h.sid, "c9", "submit_plan", &payload).await.unwrap();
-
-    assert_eq!(appv3_agent::question::close_legacy_plan_reviews(&h.pool).await.unwrap(), 1);
-    assert!(appv3_db::get_pending_question(&h.pool, &h.sid).await.unwrap().is_none());
-    assert_eq!(h.stored_result("c9").await, plan::decision::submitted_text(1));
-    assert_eq!(h.review(), ReviewState::InReview { revision: 1 });
-    assert_eq!(appv3_agent::question::close_legacy_plan_reviews(&h.pool).await.unwrap(), 0);
-}
-
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn outside_edit_is_announced_once() {
     let h = harness(

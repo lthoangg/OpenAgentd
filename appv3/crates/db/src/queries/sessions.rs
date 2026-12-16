@@ -28,8 +28,8 @@ pub async fn create_session(pool: &DbPool, new: NewSession) -> Result<ChatSessio
            (id, parent_session_id, agent_name, title, scheduled_task_name,
             created_at, updated_at, workspace, revert, model, thinking_level,
             history_revision, history_structure_revision,
-            last_message_at, credential_id, interaction_mode, agent_profile)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'null', ?, ?, 0, 0, ?, ?, ?, ?)"#,
+            last_message_at, credential_id, agent_profile)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'null', ?, ?, 0, 0, ?, ?, ?)"#,
     )
     .bind(&id)
     .bind(new.parent_session_id.as_deref().map(db_id))
@@ -43,7 +43,6 @@ pub async fn create_session(pool: &DbPool, new: NewSession) -> Result<ChatSessio
     .bind(new.thinking_level)
     .bind(&now)
     .bind(new.credential_id)
-    .bind("code")
     .bind(new.agent_profile)
     .execute(pool)
     .await?;

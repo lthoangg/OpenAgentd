@@ -4,7 +4,7 @@ use crate::pool::DbPool;
 use anyhow::{anyhow, Result};
 use uuid::Uuid;
 
-/// Fields for a new `chat_sessions` row. Unset fields take v2 defaults.
+/// Fields for a new `chat_sessions` row. Unset fields take their defaults.
 #[derive(Debug, Default, Clone)]
 pub struct NewSession {
     pub id: Option<Uuid>,
@@ -56,7 +56,7 @@ pub async fn get_session<'e, E: sqlx::SqliteExecutor<'e>>(ex: E, id: &str) -> Re
 /// Order of [`list_sessions_page`].
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub enum SessionSort {
-    /// Newest created first (v2's only order).
+    /// Newest created first.
     #[default]
     Created,
     /// Most recent message first (`last_message_at`). Not `updated_at`: that
@@ -78,7 +78,6 @@ impl SessionSort {
 #[derive(Debug, Default, Clone)]
 pub struct SessionListFilter<'a> {
     /// Keep sessions in any of these paths; empty lists every workspace.
-    /// (v2 takes a single workspace; the list is a v3 addition.)
     pub workspaces: &'a [String],
     /// Keep titles containing this, ignoring ASCII case, with `%` and `_`
     /// matched literally (v3 addition).
@@ -281,7 +280,7 @@ pub struct SessionUpdate {
     pub agent_name: Option<Option<String>>,
     pub workspace: Option<String>,
     pub scheduled_task_name: Option<Option<String>>,
-    /// `Some(None)` clears the boundary (stores JSON `null`, like v2).
+    /// `Some(None)` clears the boundary (stores JSON `null`).
     pub revert: Option<Option<serde_json::Value>>,
     /// Set with a title the user typed; automatic retitling skips the session.
     pub title_locked: Option<bool>,
@@ -352,8 +351,7 @@ pub async fn update_session(pool: &DbPool, id: &str, upd: SessionUpdate) -> Resu
     get_session(pool, &sid).await
 }
 
-/// Bump the history revision. As in v2 (SQLAlchemy's `onupdate=_utcnow` fires
-/// for this Core UPDATE), `updated_at` moves too.
+/// Bump the history revision; `updated_at` moves too.
 pub async fn bump_history_revision<'e, E: sqlx::SqliteExecutor<'e>>(ex: E, id: &str, structural: bool) -> Result<()> {
     let sql = if structural {
         "UPDATE chat_sessions SET history_revision = history_revision + 1, \

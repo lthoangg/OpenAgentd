@@ -114,7 +114,7 @@ pub enum MemoryError {
 }
 
 impl MemoryError {
-    /// HTTP status v2 maps each error to.
+    /// HTTP status each error maps to.
     pub fn status(&self) -> u16 {
         match self {
             MemoryError::PreconditionRequired(_) => 428,

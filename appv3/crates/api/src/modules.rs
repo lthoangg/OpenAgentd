@@ -181,8 +181,8 @@ const BUILTIN: &[Spec] = &[
     },
     Spec { id: "preview", deps: &[], critical: false, start: None, stop: Some(|| Box::pin(async { appv3_preview::shutdown() })) },
     Spec { id: "terminal", deps: &[], critical: false, start: None, stop: Some(|| Box::pin(appv3_terminal::close_all())) },
-    // v2: refresh_model_registry(force=True) in the background; the
-    // registry route awaits it. On shutdown, a refresh still on the network
+    // Refresh the model registry in the background; the registry route
+    // awaits it. On shutdown, a refresh still on the network
     // must not outlast the desktop's shutdown grace period.
     Spec {
         id: "model_registry",

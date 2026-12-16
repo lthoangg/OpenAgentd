@@ -44,7 +44,7 @@ fn plain(status: StatusCode, body: &str) -> Response {
     (status, [(header::CONTENT_TYPE, "text/plain; charset=utf-8")], body.to_string()).into_response()
 }
 
-/// The quoted hex MD5 of `base`, the entity tag v2 sent.
+/// The quoted hex MD5 of `base`: the entity tag.
 fn etag_of(base: &str) -> String {
     let hex: String = Md5::digest(base.as_bytes()).iter().map(|b| format!("{b:02x}")).collect();
     format!("\"{hex}\"")
@@ -304,7 +304,7 @@ mod tests {
     }
 
     /// The entity tag is the quoted lowercase hex MD5 of `<mtime>-<size>`,
-    /// as v2 sent it, so a cache filled by v2 still validates.
+    /// as earlier releases sent it, so a cache they filled still validates.
     #[test]
     fn the_etag_is_the_quoted_hex_md5_of_its_base() {
         assert_eq!(etag_of("abc"), "\"900150983cd24fb0d6963f7d28e17f72\"");

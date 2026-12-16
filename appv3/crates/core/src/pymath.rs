@@ -1,5 +1,6 @@
 //! Bit-exact ports of CPython float helpers whose results end up in API
-//! payloads (costs, durations), so v2 and v3 serialise identical numbers.
+//! payloads (costs, durations), so they serialise the numbers earlier
+//! releases did.
 
 /// `round(x, ndigits)` for `ndigits >= 0`: correctly rounded to the nearest
 /// decimal with ties-to-even on the *exact* binary value (CPython uses

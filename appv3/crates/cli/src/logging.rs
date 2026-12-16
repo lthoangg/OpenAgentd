@@ -1,4 +1,4 @@
-//! File and stderr logging on top of `tracing`, shaped like v2's loguru sinks.
+//! File and stderr logging on top of `tracing`, in loguru's format.
 //!
 //! - stderr: loguru's colourised `HH:mm:ss.SSS | LEVEL | name:function:line | message`
 //!   at `OPENAGENTD_LOG_LEVEL` (default INFO).
@@ -7,8 +7,7 @@
 //!   older than 7 days removed on rotation.
 //! - `{STATE_DIR}/logs/app/app-error.log`: same format, ERROR+, 14 days.
 //!
-//! Records from third-party crates are kept at WARNING+ (v2 silences
-//! httpx/httpcore/uvicorn.access the same way). `RUST_LOG`, when set,
+//! Records from third-party crates are kept at WARNING+. `RUST_LOG`, when set,
 //! replaces the level logic with a tracing `EnvFilter`.
 //!
 //! `tracing` has no function names: the `function` field is `<module>`.
@@ -308,7 +307,7 @@ pub fn mark_start() {
 }
 
 /// `setup_logging(log_level, file_log_level)`. `files=false` keeps stderr only
-/// (CLI helpers that never configured file sinks in v2).
+/// (CLI helpers that write no log files).
 pub fn setup(log_level: &str, file_log_level: &str, files: bool) {
     let app_dir = appv3_core::settings().state_dir.join("logs").join("app");
     let mut sinks = vec![];

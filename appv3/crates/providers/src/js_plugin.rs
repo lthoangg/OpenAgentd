@@ -406,7 +406,7 @@ impl ProviderPlugin for JsProviderPlugin {
 }
 
 /// Validate a plugin's usage payload into the `ProviderUsageResponse` shape
-/// (every field present, v2 schema order), like pydantic does in v2.
+/// (every field present, in schema order).
 fn normalize_usage(v: &Value) -> Result<Value, String> {
     let o = v.as_object().ok_or("getUsage() must return {provider, limits}")?;
     let int = |x: Option<&Value>| x.and_then(|n| n.as_i64().or_else(|| n.as_f64().map(|f| f as i64)));

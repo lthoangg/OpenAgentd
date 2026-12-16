@@ -103,7 +103,7 @@ pub trait ToolPlugin: Send + Sync {
 
 pub type ToolPluginRef = Arc<dyn ToolPlugin>;
 
-/// v2 never sets a role for plugin filtering, so `applies_to` always sees
+/// No role is set for plugin filtering, so `applies_to` always sees
 /// `current_role()`'s default.
 const DEFAULT_ROLE: &str = "agent";
 

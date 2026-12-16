@@ -1635,7 +1635,7 @@ async fn history_paging_flow(c: &Client, pool: &appv3_db::DbPool, ws: &std::path
     assert_eq!(older["members"], json!([]), "older pages must not re-send member rows");
     assert!(older["lead"]["estimated_cost_usd"].is_null(), "older pages skip the session-wide totals: {older}");
 
-    // Cursors are `seq[|id]` and uuid7 ids; v2-era timestamp cursors are gone.
+    // Cursors are `seq[|id]` and uuid7 ids; timestamp cursors are gone.
     let seq_only = cursor.split('|').next().unwrap();
     let (st, by_seq) = c.json("GET", &format!("/api/agent/{lid}/history?before={seq_only}"), None).await;
     assert_eq!(st, StatusCode::OK, "{by_seq}");

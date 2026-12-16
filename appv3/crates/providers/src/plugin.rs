@@ -349,8 +349,6 @@ pub fn py_int(v: Option<&Value>) -> i64 {
     }
 }
 
-/// Run a future to completion on a private runtime thread — used where v2
-/// performs synchronous `httpx` calls from sync code (e.g. provider build).
 /// Run `fut` to completion from sync code (provider builders) on a helper
 /// thread with its own runtime, since the caller may already be inside one.
 /// On a multi-thread runtime the wait uses `block_in_place`, so the caller's

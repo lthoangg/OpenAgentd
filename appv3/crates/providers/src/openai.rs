@@ -31,7 +31,7 @@ pub enum CompletionsDialect {
     Zai,
 }
 
-/// Provider-specific handler behaviour (the v2 handler subclasses).
+/// Provider-specific handler behaviour.
 #[derive(Debug, Clone, Default)]
 pub enum Flavor {
     #[default]
@@ -688,8 +688,7 @@ impl LlmProvider for OpenAiProvider {
         let merged = self.merged_kwargs(kwargs);
         let lifted = self.lift_media(messages);
         let messages = lifted.as_deref().unwrap_or(messages);
-        // v2 handlers price with `provider_cost_model_id(handler)` — the
-        // handler carries only the bare model id.
+        // Price by the bare model id: the handler carries no provider prefix.
         let cm = Some(self.model.clone());
         if self.use_responses {
             self.responses.chat(&self.client, messages, tools, &merged, cm.as_deref()).await

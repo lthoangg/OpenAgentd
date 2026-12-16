@@ -19,7 +19,7 @@ fn compose_empty_and_catalog() {
     let d = tempfile::tempdir().unwrap();
     let root = d.path();
     let s = compose_memory_context(&compile_global_snapshot(root), root);
-    // v2 renders `global_root.as_posix()`.
+    // The root renders with forward slashes on every OS.
     assert_eq!(
         s,
         format!("<openagentd_memory>\n  <memory_roots>\n    <global_root>{}</global_root>\n  </memory_roots>\n</openagentd_memory>", root.to_string_lossy().replace('\\', "/"))

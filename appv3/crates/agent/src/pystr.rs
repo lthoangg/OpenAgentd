@@ -1,5 +1,5 @@
-//! Python `str()` / `repr()` renderings of JSON values, for places where v2
-//! interpolates parsed arguments into text.
+//! Python `str()` / `repr()` renderings of JSON values, for places that
+//! interpolate parsed arguments into text.
 
 use serde_json::Value;
 

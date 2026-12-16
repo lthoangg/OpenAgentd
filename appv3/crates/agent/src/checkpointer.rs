@@ -1,7 +1,6 @@
 //! `SQLiteCheckpointer` — persists a turn's messages to SQLite.
 //!
-//! v2 tracks persisted messages by Python object identity; here a message is
-//! persisted exactly when it carries a `db_id`.
+//! A message is persisted exactly when it carries a `db_id`.
 
 use crate::history::to_new_message;
 use crate::hooks::{AgentState, RunContext};

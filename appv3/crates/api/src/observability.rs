@@ -10,16 +10,14 @@
 //! fall back to their trace's turn, and only when the trace has one.
 //!
 //! Results are memoised per 5 s bucket + file signatures `(path, size,
-//! mtime_ns, inode)` exactly like v2's `lru_cache` wrappers, so repeated
-//! calls inside one bucket return the same window.
-//! v3 also keeps the latest window's parsed spans and turn index (see
+//! mtime_ns, inode)`, so repeated calls inside one bucket return the same
+//! window. The latest window's parsed spans and turn index are kept too (see
 //! `spans::SpanWindowCache`), so filter changes and the page's other requests
 //! reuse one parse until a span file changes.
 //!
-//! v3 additions (not in v2): workspace / model filters, `by_workspace`,
-//! filter `facets`, per-day cost, and `workspace` on trace rows. Filters
-//! apply per turn — a span belongs to the workspace and model of its
-//! turn — so every aggregate stays consistent.
+//! Workspace / model filters, `by_workspace`, filter `facets`, per-day cost
+//! and `workspace` on trace rows apply per turn — a span belongs to the
+//! workspace and model of its turn — so every aggregate stays consistent.
 //! A span's workspace is, in order: its turn's, its own
 //! (`openagentd.workspace` on chat / tool / summarization spans), its
 //! session's from spans in the window, one another span in its trace

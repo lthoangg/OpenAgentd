@@ -1,6 +1,6 @@
 //! MCP client integration (config, manager, tools).
 //! HTTP servers with an `oauth` block run the MCP SDK OAuth flow
-//! (`oauth.rs`), sharing `{CACHE_DIR}/mcp-oauth/<name>.json` with v2.
+//! (`oauth.rs`), cached in `{CACHE_DIR}/mcp-oauth/<name>.json`.
 //! Plugins can provide servers too (`plugin.rs`): they run next to the
 //! user's from the kernel's [`PluginServers`] contributions, as
 //! `<plugin>/<server>`, and are never written to `mcp.json`.

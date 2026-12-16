@@ -55,7 +55,7 @@ pub struct NewMessage {
     pub tool_call_id: Option<String>,
     pub name: Option<String>,
     pub extra: Option<Map<String, Value>>,
-    /// Explicit kind; derived like v2 when `None`.
+    /// Explicit kind; derived from the message when `None`.
     pub kind: Option<String>,
     pub is_summary: bool,
     pub pinned: Option<bool>,
@@ -94,7 +94,7 @@ pub async fn get_message<'e, E: sqlx::SqliteExecutor<'e>>(ex: E, id: &str) -> Re
     Ok(sqlx::query_as::<_, SessionMessage>("SELECT * FROM session_messages WHERE id = ?").bind(db_id(id)).fetch_optional(ex).await?)
 }
 
-/// The values `save_message` inserts, derived like v2.
+/// The values `save_message` inserts.
 struct InsertRow {
     id: String,
     sid: String,
@@ -269,7 +269,7 @@ struct LlmWindow {
 impl LlmWindow {
     async fn load(pool: &DbPool, session_id: &str, exclude_queued: bool) -> Result<Self> {
         let sid = db_id(session_id);
-        // v2 tolerates a missing session row (no revert boundary then).
+        // A missing session row is tolerated (no revert boundary then).
         let boundary = match get_session(pool, &sid).await? {
             Some(session) => revert_boundary(pool, &session).await?,
             None => None,

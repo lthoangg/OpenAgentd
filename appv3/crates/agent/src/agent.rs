@@ -800,7 +800,7 @@ impl Agent {
             extra.insert("duration_ms".into(), json!(round3(run_start.elapsed().as_secs_f64() * 1000.0)));
             let model_for_msg = effective.clone().or_else(|| active.model.clone());
             extra.insert("model".into(), model_for_msg.clone().map(Value::String).unwrap_or(Value::Null));
-            // Additive v3 key; v2 readers ignore it.
+            // Additive key; older readers ignore it.
             if let Some(t) = state.meta_str("thinking_level") {
                 extra.insert("thinking_level".into(), json!(t));
             }

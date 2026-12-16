@@ -1,8 +1,7 @@
 //! Agent lifecycle hooks.
 //!
-//! v2's `wrap_model_call` chains are only used to rewrite the system prompt
-//! (date, workspace instructions), so they map to [`Hook::wrap_system_prompt`]
-//! applied in hook order (outermost first). `wrap_tool_call` maps to
+//! [`Hook::wrap_system_prompt`] rewrites the system prompt (date, workspace
+//! instructions), applied in hook order (outermost first). Tool calls run
 //! [`Hook::before_tool`] (hook order) + [`Hook::after_tool`] (reverse order).
 
 pub mod basic;

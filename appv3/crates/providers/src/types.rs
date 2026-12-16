@@ -60,7 +60,7 @@ pub struct Usage {
 pub struct FunctionCall {
     pub name: String,
     pub arguments: String,
-    /// `bool | str | None` in v2.
+    /// A bool or a string.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub thought: Option<Value>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

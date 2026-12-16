@@ -1,17 +1,17 @@
 //! Shell snapshots: source the user's rc files once, reuse them per call.
 //!
-//! v2 runs every `shell` call as a login shell that sources `.zshrc` /
+//! Without snapshots every `shell` call runs as a login shell that sources `.zshrc` /
 //! `.bashrc` so aliases, functions and PATH tweaks work. Typical rc files
 //! (oh-my-zsh, nvm, compinit) cost 100+ ms per call. Instead, one login+rc
 //! shell dumps its functions (minus `_*` completion functions), aliases,
 //! non-default options and the environment variables the rc changed into a
 //! script; each call then runs a plain `-c` shell that sources it.
 //!
-//! Differences from v2: rc side effects are not re-run per call, and rc
+//! Trade-offs: rc side effects are not re-run per call, and rc
 //! changes are picked up when an rc file's mtime/size changes or after
 //! [`MAX_AGE`] (for files the rc sources indirectly; an aged snapshot keeps
 //! serving while it rebuilds in the background). Any build failure falls
-//! back to v2's argv; `OPENAGENTD_SHELL_SNAPSHOT=false` disables snapshots.
+//! back to the plain login+rc argv; `OPENAGENTD_SHELL_SNAPSHOT=false` disables snapshots.
 //! The script can hold values the rc exports, so it is written owner-only.
 
 use std::collections::{BTreeMap, HashMap};
@@ -62,7 +62,7 @@ impl Kind {
         }
     }
 
-    /// Run by a v2-style login+rc shell; `$1` = body file, `$2` = env file.
+    /// Run by a login+rc shell; `$1` = body file, `$2` = env file.
     fn dump_script(self) -> &'static str {
         match self {
             Kind::Zsh => {
@@ -142,7 +142,7 @@ fn render(kind: Kind, body: &str, rc_env: &[u8], base: &HashMap<String, String>,
 }
 
 /// Build a snapshot with `shell_bin` (a login+rc shell using `v2_prefix`,
-/// the same rc-sourcing prelude v2 runs before `eval`) under `env`.
+/// the rc-sourcing prelude the plain argv runs before `eval`) under `env`.
 pub async fn build(kind: Kind, shell_bin: &str, v2_prefix: &str, env: &HashMap<String, String>, never_export: &[&str], dest: &Path) -> Result<(), String> {
     let dir = dest.parent().ok_or("snapshot path has no parent")?;
     std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
@@ -175,7 +175,7 @@ pub async fn build(kind: Kind, shell_bin: &str, v2_prefix: &str, env: &HashMap<S
     appv3_core::secret_files::write_secret_file(dest, &render(kind, &body, &rc_env, env, never_export)).map_err(|e| e.to_string())
 }
 
-/// `-c` argv that sources `snapshot` and then runs `command` like v2 does.
+/// `-c` argv that sources `snapshot` and then runs `command` as the plain argv does.
 pub fn argv(kind: Kind, snapshot: &Path, command: &str) -> Vec<String> {
     let src = sh_quote(&snapshot.to_string_lossy());
     let script = match kind {
@@ -215,7 +215,7 @@ impl Cache {
     }
 
     /// A fresh snapshot path for `shell_bin`, building it if needed; `None`
-    /// means "use v2's argv" (build failed recently, or unsupported).
+    /// means "use the plain login+rc argv" (build failed recently, or unsupported).
     ///
     /// An rc change (fingerprint) rebuilds before returning. An entry that
     /// is only older than `max_age` is served as is while one background

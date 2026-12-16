@@ -628,7 +628,7 @@ mod tests {
         assert!(url.starts_with("bedrock.amazonaws.com/?Action=CallWithBearerToken&"), "{url}");
         assert!(url.contains("X-Amz-Credential=AKIDEXAMPLE%2F20260102%2Feu-west-1%2Fbedrock%2Faws4_request"), "{url}");
         assert!(url.ends_with("&Version=1"), "{url}");
-        // us-east-1, checked against the v2 generator with the same inputs.
+        // us-east-1, checked against a reference generator with the same inputs.
         let b = sign_bearer_token(&("AKID".into(), "SK".into(), None), "us-east-1", now, 900);
         assert_eq!(b, "bedrock-api-key-YmVkcm9jay5hbWF6b25hd3MuY29tLz9BY3Rpb249Q2FsbFdpdGhCZWFyZXJUb2tlbiZYLUFtei1BbGdvcml0aG09QVdTNC1ITUFDLVNIQTI1NiZYLUFtei1DcmVkZW50aWFsPUFLSUQlMkYyMDI2MDEwMiUyRnVzLWVhc3QtMSUyRmJlZHJvY2slMkZhd3M0X3JlcXVlc3QmWC1BbXotRGF0ZT0yMDI2MDEwMlQwMzA0MDVaJlgtQW16LUV4cGlyZXM9OTAwJlgtQW16LVNpZ25lZEhlYWRlcnM9aG9zdCZYLUFtei1TaWduYXR1cmU9MGVlNDFkZjQ0ZTU0MDk3MTgwNTVmZGIzYmJiNDNmMjZiOGEzYmZjMjVlMTgzMjVhZTViZjIyOTEyNDQ3NTFlNCZWZXJzaW9uPTE=");
     }

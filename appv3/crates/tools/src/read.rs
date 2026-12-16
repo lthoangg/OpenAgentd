@@ -96,7 +96,7 @@ fn cap_for_context(text: &str, rel: &str) -> String {
     )
 }
 
-/// Decode as UTF-8, else Latin-1 (v2 behaviour).
+/// Decode as UTF-8, else Latin-1.
 pub fn decode_text(raw: &[u8]) -> String {
     match std::str::from_utf8(raw) {
         Ok(s) => s.to_string(),
@@ -221,7 +221,7 @@ pub fn handle_image(resolved: &Path, rel: &str) -> Result<ToolOutput, ToolError>
     })
 }
 
-/// Documents (PDF, DOCX) → Markdown via `anydoc`, like v2's `handle_document`.
+/// Documents (PDF, DOCX) → Markdown via `anydoc`.
 ///
 /// A PDF with no extractable text layer (a scan) fails with `NeedsOcr`; the
 /// raw bytes then go to a vision model instead. Encryption is reported as

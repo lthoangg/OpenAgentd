@@ -1,5 +1,5 @@
-//! Pydantic-flavoured argument extraction with v2's alias choices and
-//! lax coercion. Errors read like `format_validation_error` output.
+//! Pydantic-flavoured argument extraction with alias choices and lax
+//! coercion. Errors read like `format_validation_error` output.
 
 use crate::ToolError;
 use serde_json::Value;
@@ -68,7 +68,7 @@ impl<'a> Args<'a> {
         }
     }
 
-    /// Lax int with v2's numeric-string repair (`"180, "` → 180).
+    /// Lax int with numeric-string repair (`"180, "` → 180).
     pub fn opt_int(&mut self, names: &[&str], ge: Option<i64>, le: Option<i64>) -> Option<i64> {
         let v = match self.get(names) {
             None | Some(Value::Null) => return None,

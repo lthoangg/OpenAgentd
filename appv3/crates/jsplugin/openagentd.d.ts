@@ -7,7 +7,7 @@
 //
 // What a file provides is decided by its exports:
 //   export const provider: ProviderPlugin      → an LLM provider (OAuth / API key)
-//   export async function plugin(): ToolHooks  → tool hooks (v2 functional contract)
+//   export async function plugin(): ToolHooks  → tool hooks
 // A file that exports `provider` is only a provider plugin.
 //
 // Plugins run in QuickJS (ES2023). There is no Node.js / npm; use the APIs below.
@@ -128,7 +128,7 @@ declare module "openagentd" {
     "turn.context"?: (ctx: TurnContextInput) => string | null | undefined | Promise<string | null | undefined>;
     /** Inspect the end of a turn and optionally steer another step (capped at 3 continuations, API 2). */
     "turn.stopping"?: (ctx: TurnStoppingInput) => TurnStoppingDecision | void | Promise<TurnStoppingDecision | void>;
-    /** Limit the hooks to some agents (like v2, `role` is currently always "agent"). */
+    /** Limit the hooks to some agents (`role` is currently always "agent"). */
     applies_to?: (agentName: string, role: string) => boolean;
   }
 
@@ -457,7 +457,7 @@ declare module "openagentd" {
   /** Identity helper that type-checks a tool; it throws, naming the tool, when the definition breaks the rules. */
   export function defineTool<A = any>(t: ToolDef<A>): ToolDef<A>;
   /**
-   * The credential store of any provider (v2 `ProviderCredentialStore(id)`). A plugin bundle gets the store of its
+   * The credential store of any provider. A plugin bundle gets the store of its
    * own provider only, and only while OpenAgentd has accepted that provider; any other id throws a `PermissionError`.
    */
   export function credentialStore(providerId: string, overrides?: Record<string, string>): CredentialStore;
@@ -593,7 +593,7 @@ declare module "openagentd" {
   /** A minimal local HTTP server (OAuth redirect callbacks). Bind failures throw. */
   export function listen(opts?: { host?: string; port?: number }): Promise<{ port: number; accept(timeoutMs?: number): Promise<IncomingRequest | null>; close(): void }>;
 
-  /** Python `json.dumps` text (for values stored alongside v2). */
+  /** Python `json.dumps` text (the format older builds stored values in). */
   export function pyJsonDumps(value: any): string;
   export function pyRepr(s: string): string;
   /** Python `datetime.fromisoformat(...).timestamp()` in seconds, or null. */

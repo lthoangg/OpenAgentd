@@ -372,9 +372,9 @@ pub struct AnthropicProvider {
     pub base_url: String,
     pub base_kwargs: Kwargs,
     headers: std::sync::RwLock<Vec<(String, String)>>,
-    /// Always use `/v1/messages?beta=true` (as in v2).
+    /// Always use `/v1/messages?beta=true`.
     pub beta: bool,
-    /// Request timeout; `None` = no timeout (as in v2).
+    /// Request timeout; `None` = no timeout.
     pub timeout: Option<Duration>,
     client: reqwest::Client,
 }

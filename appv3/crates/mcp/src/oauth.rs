@@ -48,7 +48,7 @@ fn reg_err(m: String) -> McpError {
 // ── cache file ──────────────────────────────────────────────────────────────
 
 /// The cache file's name for server `name`. A name from `mcp.json` (letters,
-/// digits, `_`, `-`) is the file's stem as v2 stored it. A byte outside
+/// digits, `_`, `-`) is the file's stem, as earlier releases stored it. A byte outside
 /// `[A-Za-z0-9._~-]` is written as `%XX`: a plugin's server is
 /// `<plugin>/<server>`, and encoded (`<plugin>%2F<server>`) that stays one
 /// file in `mcp-oauth/` that no name from `mcp.json` can reach (it has
@@ -867,8 +867,8 @@ impl OAuthProvider {
 
     /// `async_auth_flow` for one transport request.
     ///
-    /// `started` fires once the flow lock is held (request ordering matches
-    /// v2, where the auth lock serializes transport requests).
+    /// `started` fires once the flow lock is held: the auth lock serializes
+    /// transport requests, so they reach the server in order.
     pub async fn send(&self, client: &reqwest::Client, req: reqwest::Request, started: Option<tokio::sync::oneshot::Sender<()>>) -> Result<reqwest::Response, McpError> {
         let mut ctx = self.ctx.lock().await;
         if let Some(tx) = started {
@@ -1121,7 +1121,7 @@ impl OAuthProvider {
         Ok(())
     }
 
-    /// AS metadata parse with v2's root-slash issuer normalization.
+    /// AS metadata parse with root-slash issuer normalization.
     fn parse_asm(&self, ctx: &Ctx, r: &Resp) -> Option<AsMeta> {
         let mut v: Value = serde_json::from_slice(&r.body).ok()?;
         let path = r.url.path();

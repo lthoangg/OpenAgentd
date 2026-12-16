@@ -1,5 +1,5 @@
-//! `mimetypes.guess_type` — Python's strict table captured verbatim from the
-//! v2 interpreter (`data/mimetypes.json`, includes the host's
+//! `mimetypes.guess_type` — Python's strict table captured verbatim from a
+//! CPython interpreter (`data/mimetypes.json`, includes the host's
 //! `/etc/**/mime.types` files that CPython reads at init).
 
 use serde_json::Value;

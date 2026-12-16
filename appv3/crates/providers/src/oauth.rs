@@ -149,7 +149,7 @@ pub async fn builtin_login(provider_id: &str, browser: bool, sink: OAuthSink, sl
     }
 }
 
-/// Builtin OAuth modules expose no `callback`/`oauth_callback` in v2.
+/// Builtin OAuth modules expose no `callback`/`oauth_callback`.
 pub async fn builtin_callback(_provider_id: &str, _code: &str, _sink: OAuthSink) -> Option<Result<(), String>> {
     None
 }

@@ -50,9 +50,9 @@ pub enum StrictFrontmatter {
 
 fn split_frontmatter(text: &str) -> Option<(String, String)> {
     static RE: OnceLock<regex::Regex> = OnceLock::new();
-    // v2's pattern minus its `(.*)$` body group: that group always matches,
-    // so dropping it changes neither group 1 nor the match end, but a capture
-    // search no longer runs the PikeVM over the whole body (it dominated
+    // No `(.*)$` body group: it would always match, so leaving it out
+    // changes neither group 1 nor the match end, and a capture search does
+    // not run the PikeVM over the whole body (that dominated
     // `/api/skills` and per-turn skill listing).
     let re = RE.get_or_init(|| regex::Regex::new(r"(?s)\A---\s*\n(.*?)\n---\s*\n").unwrap());
     // Python `\s*` after `---` may also swallow newlines; handle the common case.
@@ -115,7 +115,7 @@ fn load_block(block: &str) -> Result<(appv3_core::pyyaml::Py, bool), appv3_core:
 }
 
 /// `_parse_frontmatter(text)` in lenient (discovery) mode. `Err` carries the
-/// non-YAML exceptions v2 lets escape (`ValueError` from a bad timestamp, …).
+/// non-YAML errors that escape the lenient parse (`ValueError` from a bad timestamp, …).
 pub fn try_parse_frontmatter(text: &str) -> Result<(Map<String, Value>, String), appv3_core::pyyaml::LoadError> {
     parse_lenient(text, None)
 }

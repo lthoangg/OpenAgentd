@@ -245,7 +245,7 @@ fn plan_json(doc: &PlanDoc) -> Value {
 }
 
 /// The session plan (`appv3_agent::plan`), with outside edits folded into
-/// its revision; v2 has no such route.
+/// its revision.
 async fn get_plan(AxPath(sid): AxPath<String>) -> ApiResult<Response> {
     if py_uuid(&sid).is_none() {
         return Err(ApiError::bad_request("Invalid session id."));

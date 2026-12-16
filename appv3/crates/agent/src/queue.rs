@@ -1,4 +1,4 @@
-//! Bounded subscriber queue with v2 asyncio.Queue drop semantics: a full
+//! Bounded subscriber queue: a full
 //! queue can always be terminated (oldest item dropped for the sentinel).
 
 use std::collections::VecDeque;

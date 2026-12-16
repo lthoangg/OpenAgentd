@@ -248,7 +248,7 @@ mod tests {
         assert_eq!(l.classify(Path::new("/cfg/home/.agents/skills/y/SKILL.md")), Some("skills"));
         assert_eq!(l.classify(Path::new("/cfg/agents/media.md")), Some("agents"), "an agent profile file changed");
         assert_eq!(l.classify(Path::new("/cfg/commands/review.md")), Some("commands"));
-        assert_eq!(l.classify(Path::new("/cfg/plugins/scrub.ts")), Some("plugins"));
+        assert_eq!(l.classify(Path::new("/cfg/plugins/scrub-kit/dev.openagentd/plugin.ts")), Some("plugins"));
         assert_eq!(l.classify(Path::new("/cfg/plugins.json")), Some("plugins"), "turning a plugin on or off reloads the plugins");
         assert_eq!(l.classify(Path::new("/cfg/config.toml")), Some("settings"));
         assert_eq!(l.classify(Path::new("/cfg/.settings.yaml.swp")), None);

@@ -533,7 +533,7 @@
     return out;
   }
 
-  // Where a plugin bundle runs (null for a single-file plugin).
+  // Where a plugin bundle runs (null without a sandbox).
   const bundle = sync("bundle", null);
   if (bundle) Object.freeze(bundle);
 

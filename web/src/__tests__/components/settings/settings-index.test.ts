@@ -41,12 +41,9 @@ describe('searchSettings', () => {
     }
   })
 
-  it('finds plugin folders and single-file plugins under Plugins', () => {
+  it('finds plugin folders under Plugins', () => {
     for (const query of ['folder', 'bundle', 'agentd plugin add', 'permissions', 'reload']) {
       expect(labelsFor(query)).toContain('setting:plugins:Plugin folders')
-    }
-    for (const query of ['single-file', 'hooks', 'typescript']) {
-      expect(labelsFor(query)).toContain('setting:plugins:Single-file plugins')
     }
   })
 
@@ -54,7 +51,7 @@ describe('searchSettings', () => {
     const anchors = Object.fromEntries(
       searchSettings('plugins', SETTINGS_SECTIONS).flatMap((hit) => (hit.kind === 'setting' && hit.section === 'plugins' ? [[hit.label, hit.anchor]] : [])),
     )
-    expect(anchors).toEqual({ 'Plugin folders': 'Plugin folders', Marketplace: 'Marketplace', 'Single-file plugins': 'Single-file plugins' })
+    expect(anchors).toEqual({ 'Plugin folders': 'Plugin folders', Marketplace: 'Marketplace' })
   })
 
   it('finds every renamed page by the name it had', () => {

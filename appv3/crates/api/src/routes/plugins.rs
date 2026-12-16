@@ -1,11 +1,7 @@
 //! `GET /api/plugins` — what the plugin runtime loaded, and what it could not.
 //!
-//! A plugin that fails to load, or that a consumer rejects, otherwise leaves
-//! only a log line. Single-file plugins load once per process, so file
-//! changes apply after a restart.
-//!
-//! `bundles` lists the plugin folders (`crate::plugins`), which reload
-//! without a restart: `POST /api/plugins/reload` rescans them, and
+//! `dirs` names the plugin directories; `bundles` lists the plugin folders
+//! (`crate::plugins`), which reload without a restart: `POST /api/plugins/reload` rescans them, and
 //! `PUT /api/plugins/bundles/{name}` turns one on or off.
 //!
 //! What plugin folders add to the app (`crate::plugin_ui`):
@@ -31,7 +27,6 @@ use axum::routing::{get, post, put};
 use axum::Router;
 use serde_json::{json as j, Value};
 use std::collections::{HashMap, HashSet};
-use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 /// Longest a palette command may run.
@@ -223,86 +218,6 @@ async fn put_settings(AxPath(name): AxPath<String>, raw: Bytes) -> ApiResult<Res
 }
 
 async fn plugins_body() -> Value {
-    let mut body = blocking(|| {
-        let dirs = appv3_core::settings().plugins_dirs.clone();
-        // Force both consumers so their contract errors are recorded.
-        let providers: Vec<(PathBuf, String)> = appv3_providers::plugin::provider_plugins().iter().filter_map(|p| Some((p.source()?.to_path_buf(), p.info().id.clone()))).collect();
-        let hooks: Vec<(PathBuf, Vec<&'static str>)> = appv3_agent::plugins::tool_plugins()
-            .iter()
-            .filter_map(|p| {
-                let mut h = vec![];
-                if p.has_before() {
-                    h.push("tool.before");
-                }
-                if p.has_after() {
-                    h.push("tool.after");
-                }
-                Some((p.source()?.to_path_buf(), h))
-            })
-            .collect();
-        status(&dirs, &appv3_jsplugin::plugin_files(&dirs), &providers, &hooks, &appv3_jsplugin::problems())
-    })
-    .await;
-    body["bundles"] = Value::Array(crate::plugins::bundles_json());
-    body
-}
-
-fn stem(p: &Path) -> String {
-    p.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default()
-}
-
-fn file_name(p: &Path) -> String {
-    p.file_name().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default()
-}
-
-pub fn status(dirs: &[PathBuf], files: &[PathBuf], providers: &[(PathBuf, String)], hooks: &[(PathBuf, Vec<&str>)], problems: &[(PathBuf, String)]) -> Value {
-    let plugins: Vec<Value> = files
-        .iter()
-        .map(|f| {
-            let errors: Vec<&str> = problems.iter().filter(|(p, _)| p == f).map(|(_, m)| m.as_str()).collect();
-            let provider = providers.iter().find(|(p, _)| p == f).map(|(_, id)| id.clone());
-            let hook_names: Vec<&str> = hooks.iter().filter(|(p, _)| p == f).flat_map(|(_, h)| h.iter().copied()).collect();
-            j!({
-                "name": stem(f),
-                "file": file_name(f),
-                "path": f.to_string_lossy(),
-                "status": if errors.is_empty() { "loaded" } else { "error" },
-                "provider": provider,
-                "hooks": hook_names,
-                "errors": errors,
-            })
-        })
-        .collect();
-    j!({
-        "dirs": dirs.iter().map(|d| d.to_string_lossy()).collect::<Vec<_>>(),
-        "plugins": plugins,
-    })
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn status_reports_loaded_and_errors() {
-        let d = tempfile::tempdir().unwrap();
-        let p = |n: &str| {
-            let f = d.path().join(n);
-            std::fs::write(&f, "").unwrap();
-            f
-        };
-        let (auth_ts, scrub_ts, bad_ts) = (p("auth.ts"), p("scrub.ts"), p("bad.ts"));
-        p("legacy.py"); // not a plugin
-        let dirs = vec![d.path().to_path_buf()];
-        let files = appv3_jsplugin::plugin_files(&dirs);
-        let v = status(&dirs, &files, &[(auth_ts.clone(), "auth".into())], &[(scrub_ts.clone(), vec!["tool.after"])], &[(bad_ts.clone(), "bad.ts:1:5: Unexpected token".into())]);
-        let by_name = |n: &str| v["plugins"].as_array().unwrap().iter().find(|x| x["name"] == n).cloned().unwrap();
-        assert_eq!(by_name("auth")["provider"], "auth");
-        assert_eq!(by_name("auth")["status"], "loaded");
-        assert_eq!(by_name("scrub")["hooks"], j!(["tool.after"]));
-        assert_eq!(by_name("bad")["status"], "error");
-        assert_eq!(by_name("bad")["errors"], j!(["bad.ts:1:5: Unexpected token"]));
-        assert_eq!(v["plugins"].as_array().unwrap().len(), 3);
-        assert!(v.get("unported").is_none());
-    }
+    let dirs: Vec<String> = appv3_core::settings().plugins_dirs.iter().map(|d| d.to_string_lossy().into_owned()).collect();
+    j!({"dirs": dirs, "bundles": crate::plugins::bundles_json()})
 }

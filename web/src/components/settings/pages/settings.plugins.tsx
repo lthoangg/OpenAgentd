@@ -1,32 +1,25 @@
 /**
- * /settings/plugins — what the plugin runtime loaded (v3 only).
+ * /settings/plugins — what the plugin runtime loaded.
  *
- * Two lists, then the marketplace (`PluginMarketplace`). Plugin folders
+ * The plugin folders, then the marketplace (`PluginMarketplace`). Plugin folders
  * (with a manifest) are managed here: each has a
  * switch and details that say what it adds, what will run on this machine and
- * what its code may do, and Reload rescans the plugin folders. Single-file
- * plugins stay read-only: they are files in the plugin folder, loaded once per
- * backend process, so the page surfaces what otherwise only reaches the
- * backend log: load errors.
+ * what its code may do, and Reload rescans the plugin folders.
  */
-import { Fragment, useEffect, useId, useState, type ReactNode } from 'react'
+import { Fragment, useId, useState, type ReactNode } from 'react'
 import { Puzzle } from 'lucide-react'
 
 import type {
   PluginBundle,
   PluginBundleMcpServer,
   PluginBundleState,
-  PluginStatus,
-  PluginsResponse,
 } from '@/api/client'
-import { CAPABILITY, useServerCapability } from '@/queries'
 import {
   usePluginsQuery,
   useReloadPluginsMutation,
   useSetPluginBundleEnabledMutation,
 } from '@/queries/usePluginsQuery'
-import { useSettingsStore } from '@/stores/useSettingsStore'
-import { useToastStore, type Toast } from '@/stores/useToastStore'
+import { useToastStore } from '@/stores/useToastStore'
 import { Button } from '@/components/ui/button'
 import { PanelSection } from '@/components/ui/panel-section'
 import { Chip, type ChipTone } from '@/components/ui/chip'
@@ -54,7 +47,6 @@ const CODE = cn(INLINE_CODE, '[box-decoration-break:clone]')
 const MONO = 'font-mono text-meta text-(--color-text) [overflow-wrap:anywhere]'
 
 const ADD_BUNDLE_COMMAND = 'agentd plugin add <git-url or folder>'
-const MIGRATE_COMMAND = 'agentd plugin migrate <file>'
 
 
 /** A group's label, with its size once it has something in it ("Skills 2"). */
@@ -67,49 +59,6 @@ function PathText({ path }: { path: string }) {
   return parts.map((part, i) => (
     <Fragment key={i}>{i > 0 && <wbr />}{part}</Fragment>
   ))
-}
-
-/** Hook names as words; the raw name stays in the title for matching docs. */
-const HOOK_LABEL: Record<string, string> = {
-  'tool.before': 'before tool call',
-  'tool.after': 'after tool call',
-}
-
-// ── Single-file plugins ─────────────────────────────────────────────────────
-
-function PluginRow({ plugin }: { plugin: PluginStatus }) {
-  const failed = plugin.status === 'error'
-  return (
-    <li className="flex flex-col gap-1.5 px-4 py-3.5">
-      <div className="flex min-w-0 flex-wrap items-center gap-2">
-        <span className={cn('min-w-0 truncate font-mono', TEXT.label)}>{plugin.file}</span>
-        <Chip tone={failed ? 'error' : 'success'}>{failed ? "Couldn't load" : 'Loaded'}</Chip>
-        <Chip tone="neutral" title={`A single-file plugin cannot add commands, panels or settings. Move it to a folder with: ${MIGRATE_COMMAND}`}>Legacy</Chip>
-      </div>
-      {(plugin.provider || plugin.hooks.length > 0) && (
-        <p className={cn('flex flex-wrap gap-x-3 gap-y-0.5', TEXT.hint)}>
-          {plugin.provider && (
-            <span>Provider: <InlineCode>{plugin.provider}</InlineCode></span>
-          )}
-          {plugin.hooks.length > 0 && (
-            <span>
-              Hooks:{' '}
-              {plugin.hooks.map((h, i) => (
-                <span key={h} title={h}>{i > 0 ? ', ' : ''}{HOOK_LABEL[h] ?? h}</span>
-              ))}
-            </span>
-          )}
-        </p>
-      )}
-      {plugin.errors.length > 0 && (
-        <ul className="space-y-1">
-          {plugin.errors.map((e) => (
-            <li key={e} className="break-words font-mono text-meta leading-relaxed text-(--color-error)">{e}</li>
-          ))}
-        </ul>
-      )}
-    </li>
-  )
 }
 
 /** Renders either the custom sandboxed HTML settings page (API v2) or the JSON Schema form (API v1). */
@@ -386,10 +335,7 @@ export function PluginsSettingsPage() {
   const [toggling, setToggling] = useState<ReadonlySet<string>>(() => new Set())
 
   const bundles = data?.bundles ?? []
-  const plugins = data?.plugins ?? []
   const failedBundles = bundles.filter((b) => b.state === 'failed').length
-  const failedPlugins = plugins.filter((p) => p.status === 'error').length
-  const dir = data?.dirs[0]
 
   const handleReload = async () => {
     try {
@@ -428,7 +374,7 @@ export function PluginsSettingsPage() {
               </Button>
             }
           />
-          <TooltipContent>Rescan the plugin folders and restart the ones that changed. Single-file plugins load only when OpenAgentd starts.</TooltipContent>
+          <TooltipContent>Rescan the plugin folders and restart the ones that changed.</TooltipContent>
         </Tooltip>
       }
     >
@@ -469,81 +415,10 @@ export function PluginsSettingsPage() {
             )}
           </PanelSection>
 
-          {/* Shown once such a plugin exists: an empty section says nothing a new person needs. */}
-          {plugins.length > 0 && (
-            <PanelSection
-              aria-label="Single-file plugins"
-              title="Single-file plugins"
-              description={
-                <>
-                  TypeScript and JavaScript plugins from{' '}
-                  {dir ? <code className={CODE}><PathText path={dir} /></code> : 'the plugin folder'}. Restart OpenAgentd to load new or
-                  changed plugins. Only plugin folders can add commands, panels and settings: move one with{' '}
-                  <code className={CODE}>{MIGRATE_COMMAND}</code>.
-                </>
-              }
-              actions={<span className={cn('tabular-nums', TEXT.hint)}>{countLine(plugins.length, 'plugin', failedPlugins)}</span>}
-              flush
-            >
-              <ul className="divide-y divide-(--color-border-subtle)">
-                {plugins.map((p) => <PluginRow key={p.path} plugin={p} />)}
-              </ul>
-            </PanelSection>
-          )}
         </>
       )}
 
       <PluginMarketplace />
     </SettingsPage>
   )
-}
-
-// ── Startup notice ──────────────────────────────────────────────────────────
-
-/*
- * One-time heads-up when some plugins failed to load. Without it the only
- * trace is a backend log line. Shown once per distinct set of affected files
- * per browser session.
- */
-
-const SEEN_PREFIX = 'oad.pluginNotice:'
-
-export function pluginNoticeText(data: PluginsResponse): { key: string; description: string } | null {
-  const failed = data.plugins.filter((p) => p.status === 'error').map((p) => p.file)
-  if (failed.length === 0) return null
-  return {
-    key: SEEN_PREFIX + [...failed].sort().join(','),
-    description: `${failed.length} failed to load.`,
-  }
-}
-
-/** The heads-up toast, with a button that opens Settings → Plugins. */
-export function pluginNoticeToast(description: string): Omit<Toast, 'id'> {
-  return {
-    tone: 'info',
-    title: 'Some plugins are not running',
-    description,
-    action: { label: 'Open Plugins', onAction: () => useSettingsStore.getState().openSettings('plugins') },
-  }
-}
-
-export function PluginNotice(): null {
-  const supported = useServerCapability(CAPABILITY.plugins)
-  const { data } = usePluginsQuery(supported)
-  const push = useToastStore((s) => s.push)
-
-  useEffect(() => {
-    if (!supported || !data) return
-    const notice = pluginNoticeText(data)
-    if (!notice) return
-    try {
-      if (sessionStorage.getItem(notice.key)) return
-      sessionStorage.setItem(notice.key, '1')
-    } catch {
-      // Storage unavailable (private mode): still show it, just not deduplicated.
-    }
-    push(pluginNoticeToast(notice.description), 12_000)
-  }, [supported, data, push])
-
-  return null
 }

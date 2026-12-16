@@ -34,7 +34,6 @@
 //             plugin's own tools only. `csp: { connectDomains, resourceDomains }` lists the https origins it may use.
 //   settings  a JSON Schema object of string / number / integer / boolean properties, drawn as a form under
 //             Settings → Plugins. `"format": "secret"` marks a write-only value. Read them with `settings()`.
-// Single-file plugins cannot contribute UI; `agentd plugin migrate <file>` turns one into a folder plugin.
 //
 // A bundle's code is sandboxed. Without permissions it can read its own folder (`bundle.root`), read and write its
 // data folder (`bundle.dataDir`), import modules from its own folder, and use the pure helpers (`log`, `sleep`,
@@ -74,8 +73,7 @@
 //   secrets) are not available to bundles.
 // * native(): refused, except for the pure conversion helpers (`httpStatusMessage` and the message/tool converters).
 //
-// A call the permissions do not allow throws a `PermissionError` that names the plugin and what to add. A
-// single-file plugin (not a bundle) is not limited by any of this.
+// A call the permissions do not allow throws a `PermissionError` that names the plugin and what to add.
 
 declare module "openagentd" {
   // ── plugin shapes ───────────────────────────────────────────────────────
@@ -643,9 +641,9 @@ declare module "openagentd" {
   export function native(name: string, arg?: any): any;
   export const platform: "macos" | "linux" | "windows" | string;
   export const version: string;
-  /** Where a plugin bundle runs; `null` in a single-file plugin. `dataDir` is the folder it may write. */
-  export const bundle: { name: string; root: string; dataDir: string } | null;
-  /** The plugin's saved settings, with the defaults its schema declares; `{}` in a single-file plugin. Read fresh on each call. */
+  /** Where the plugin runs. `dataDir` is the folder it may write. */
+  export const bundle: { name: string; root: string; dataDir: string };
+  /** The plugin's saved settings, with the defaults its schema declares. Read fresh on each call. */
   export function settings(): Record<string, Json>;
   /** Push live events to open panels and update contributed status chips (API 2). */
   export const ui: {

@@ -12,11 +12,6 @@ use appv3_providers::{LlmProvider, ProviderError, ProviderResult};
 use std::path::Path;
 use std::sync::{Arc, OnceLock};
 
-/// A single-file provider plugin: bundles' providers come after it.
-const SINGLE_FILE: &str = r#"
-export const provider = { id: "single-file-test", label: "Single File", kind: "api_key", build() { return { base: "anthropic", options: { apiKey: "k" } }; } };
-"#;
-
 /// The code of a plugin bundle that provides a provider (a v2 module).
 const BUNDLE_CODE: &str = r#"
 export default {
@@ -54,7 +49,6 @@ fn setup() -> &'static Path {
         std::env::set_var("OPENAGENTD_PLUGINS_DIRS", root.path().join("plugins"));
         appv3_core::settings::install(appv3_core::settings::Settings::from_env());
         std::fs::create_dir_all(root.path().join("plugins")).unwrap();
-        std::fs::write(root.path().join("plugins").join("single.ts"), SINGLE_FILE).unwrap();
         // A model the registry knows, for a bundle's alias to point at.
         std::fs::create_dir_all(root.path().join("config")).unwrap();
         std::fs::write(root.path().join("config").join("model_registry.yaml"), "\"openai:base-model\":\n  limits:\n    context_length: 1234\n").unwrap();
@@ -154,23 +148,18 @@ async fn a_bundles_provider_comes_and_goes_with_its_module() {
 
     run("plugin:bundle-test", plugin.clone()).await;
 
-    // The plugin list: single files first, then the bundle's provider.
-    let ids = plugin_ids();
-    let at = |id: &str| ids.iter().position(|i| i == id).unwrap_or_else(|| panic!("{id} is not listed: {ids:?}"));
-    assert!(at("single-file-test") < at("bundle-test"), "{ids:?}");
+    assert!(plugin_ids().contains(&"bundle-test".to_string()));
     let found = find_provider_plugin("bundle-test").expect("found while its module runs");
     assert_eq!(found.info().label, "Bundle Test");
     assert_eq!(found.source(), Some(js.path.as_path()));
 
-    // The catalog: builtins first, the bundle's entry after the single files.
+    // The catalog: builtins first, then the bundle's entry.
     let all = catalog::all_providers();
     let builtins = catalog::builtin_providers();
     assert!(all.len() > builtins.len() && all.iter().zip(builtins).all(|(a, b)| a == b), "the builtins lead, unchanged");
     let entry = all.iter().find(|e| e["id"] == "bundle-test").expect("in the catalog").clone();
     assert_eq!((entry["label"].as_str(), entry["kind"].as_str(), entry["env_var"].as_str()), (Some("Bundle Test"), Some("api_key"), Some("BUNDLE_TEST_KEY")));
     assert_eq!(entry["credentials"][0]["name"], "BUNDLE_TEST_KEY");
-    let order = catalog_ids();
-    assert!(order.iter().position(|i| i == "single-file-test") < order.iter().position(|i| i == "bundle-test"), "{order:?}");
     assert_eq!(catalog::find("bundle-test"), Some(entry));
 
     // Calls reach the bundle's code: sync and async, through its provider object.
@@ -206,15 +195,13 @@ async fn a_provider_id_that_is_taken_is_skipped_until_it_is_free() {
     let k = appv3_kernel::global();
     run("plugin:dup-a", stub("dup-test", "First")).await;
     run("plugin:dup-b", stub("dup-test", "Second")).await;
-    // The id of a single-file plugin and the id of a built-in provider are taken too.
-    run("plugin:dup-c", stub("single-file-test", "From a bundle")).await;
+    // The id of a built-in provider is taken too.
     run("plugin:dup-d", stub("openai", "From a bundle")).await;
 
     assert_eq!(plugin_labels("dup-test"), ["First"], "the first bundle keeps the id");
-    assert_eq!(plugin_labels("single-file-test"), ["Single File"]);
     assert!(plugin_labels("openai").is_empty());
     let all = catalog::all_providers();
-    for id in ["dup-test", "single-file-test", "openai"] {
+    for id in ["dup-test", "openai"] {
         assert_eq!(all.iter().filter(|e| e["id"] == id).count(), 1, "{id} is listed once");
     }
     assert_eq!(catalog::find("dup-test").unwrap()["label"], "First");
@@ -227,7 +214,7 @@ async fn a_provider_id_that_is_taken_is_skipped_until_it_is_free() {
     assert_eq!(catalog::find("dup-test").unwrap()["label"], "Second");
     assert_eq!(find_provider_plugin("dup-test").unwrap().info().label, "Second");
 
-    for id in ["plugin:dup-a", "plugin:dup-b", "plugin:dup-c", "plugin:dup-d"] {
+    for id in ["plugin:dup-a", "plugin:dup-b", "plugin:dup-d"] {
         k.remove(id).await;
     }
     assert!(plugin_labels("dup-test").is_empty() && catalog::find("dup-test").is_none());
@@ -256,7 +243,7 @@ async fn the_model_registry_follows_the_aliases_of_a_running_bundle() {
 }
 
 /// The credentials gate asks who owns a provider id: the module whose provider is *accepted*, and nobody
-/// for a built-in provider, a single file's id, or a provider that was skipped.
+/// for a built-in provider or a provider that was skipped.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_provider_belongs_to_the_module_that_has_it_accepted() {
     setup();
@@ -268,13 +255,10 @@ async fn a_provider_belongs_to_the_module_that_has_it_accepted() {
     run("plugin:owner-a", stub("owner-test", "First")).await;
     run("plugin:owner-b", stub("owner-test", "Second")).await;
     run("plugin:owner-c", stub("openai", "From a bundle")).await;
-    run("plugin:owner-d", stub("single-file-test", "From a bundle")).await;
 
     assert_eq!(owner("owner-test").as_deref(), Some("plugin:owner-a"), "the first module that has the id keeps it");
     assert_eq!(plugin_labels("owner-test"), ["First"], "the owner is the provider the lists show");
-    for taken in ["openai", "single-file-test"] {
-        assert_eq!(owner(taken), None, "{taken} is not a bundle's");
-    }
+    assert_eq!(owner("openai"), None, "a built-in provider is not a bundle's");
     // A built-in provider no bundle declares, an id nobody has, and the empty id have no owner either.
     for id in ["anthropic", "codex", "nobody-has-this", ""] {
         assert_eq!(owner(id), None, "{id:?}");
@@ -288,7 +272,7 @@ async fn a_provider_belongs_to_the_module_that_has_it_accepted() {
     k.start("plugin:owner-a").await.unwrap();
     assert_eq!(owner("owner-test").as_deref(), Some("plugin:owner-a"));
 
-    for id in ["plugin:owner-a", "plugin:owner-b", "plugin:owner-c", "plugin:owner-d"] {
+    for id in ["plugin:owner-a", "plugin:owner-b", "plugin:owner-c"] {
         k.remove(id).await;
     }
     assert_eq!(owner("owner-test"), None);
@@ -305,10 +289,9 @@ async fn ids_that_differ_only_in_case_are_one_id() {
     run("plugin:case-a", stub("Case-Test", "First")).await;
     run("plugin:case-b", stub("case-test", "Twin")).await;
     run("plugin:case-c", stub("OpenAI", "Twin of a built-in")).await;
-    run("plugin:case-d", stub("Single-File-Test", "Twin of a single file")).await;
 
     assert_eq!(plugin_labels("Case-Test"), ["First"]);
-    for twin in ["case-test", "OpenAI", "Single-File-Test"] {
+    for twin in ["case-test", "OpenAI"] {
         assert!(plugin_labels(twin).is_empty(), "{twin} is skipped");
         assert_eq!(owner(twin), None, "{twin} has no owner");
     }
@@ -318,7 +301,7 @@ async fn ids_that_differ_only_in_case_are_one_id() {
     k.stop("plugin:case-a").await;
     assert_eq!(owner("case-test").as_deref(), Some("plugin:case-b"));
     assert_eq!(owner("Case-Test"), None);
-    for id in ["plugin:case-a", "plugin:case-b", "plugin:case-c", "plugin:case-d"] {
+    for id in ["plugin:case-a", "plugin:case-b", "plugin:case-c"] {
         k.remove(id).await;
     }
 }
@@ -330,13 +313,13 @@ fn a_module_without_a_provider_has_none() {
     assert!(JsProviderPlugin::from_bundle(tools_only.clone()).unwrap().is_none());
     let no_default = load("no-default", "export const answer = 42;");
     assert!(JsProviderPlugin::from_bundle(no_default.clone()).unwrap().is_none());
-    // A single file's named `provider` export is not a bundle's provider.
+    // A named `provider` export is not the default export's provider.
     let named = load("named-export", r#"export const provider = { id: "named", label: "Named", kind: "api_key", build() { return {}; } };"#);
     assert!(JsProviderPlugin::from_bundle(named.clone()).unwrap().is_none());
 }
 
 #[test]
-fn an_invalid_provider_is_refused_with_the_reason_and_nothing_is_recorded() {
+fn an_invalid_provider_is_refused_with_the_reason() {
     setup();
     let ok = r#"kind: "api_key", build() { return {}; }"#;
     let cases: Vec<(String, &str)> = vec![
@@ -363,21 +346,5 @@ fn an_invalid_provider_is_refused_with_the_reason_and_nothing_is_recorded() {
             Ok(_) => panic!("accepted: {provider}"),
         };
         assert!(err.contains(want), "{provider}\n  got: {err}\n  want: {want}");
-        assert!(!appv3_jsplugin::problems().iter().any(|(p, _)| *p == js.path), "{provider}: a bundle shows its own problem, nothing is recorded");
     }
-}
-
-/// A single file's validation is unchanged: it still logs and records its problem.
-#[test]
-fn a_single_file_provider_is_still_checked_as_before() {
-    setup();
-    let dir = setup().join("v1");
-    std::fs::create_dir_all(&dir).unwrap();
-    let bad = dir.join("bad.ts");
-    std::fs::write(&bad, r#"export const provider = { id: "a:b", label: "L", kind: "api_key", build() { return {}; } };"#).unwrap();
-    let js = JsPlugin::load(&bad).unwrap();
-    assert!(JsProviderPlugin::from_plugin(&js).is_none());
-    let problems: Vec<String> = appv3_jsplugin::problems().into_iter().filter(|(p, _)| *p == bad).map(|(_, m)| m).collect();
-    assert_eq!(problems.len(), 1, "{problems:?}");
-    assert!(problems[0].starts_with("invalid provider plugin id in ") && problems[0].ends_with(": 'a:b'"), "{}", problems[0]);
 }

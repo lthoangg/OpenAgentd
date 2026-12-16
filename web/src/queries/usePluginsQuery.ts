@@ -20,23 +20,23 @@ export const PLUGINS_PENDING_POLL_MS = 2_000
  * bundle's state, unlike an MCP server's.
  */
 export function pluginsPollInterval(data: PluginsResponse | undefined): number | false {
-  const starting = data?.bundles?.some((b) => b.enabled && b.state === 'pending') ?? false
+  const starting = data?.bundles.some((b) => b.enabled && b.state === 'pending') ?? false
   return starting ? PLUGINS_PENDING_POLL_MS : false
 }
 
 /**
- * Plugin status (v3 `api.plugins`). Deliberately not re-exported from the
- * queries barrel: only lazily loaded UI (the Plugins page, the plugin notice)
- * uses it, which keeps it out of the eager bundle.
+ * Plugin status (`api.plugins`). Deliberately not re-exported from the
+ * queries barrel: only lazily loaded UI (the Plugins page) uses it, which
+ * keeps it out of the eager bundle.
  */
 export function usePluginsQuery(enabled = true, options?: { pollWhilePending?: boolean }) {
   return useQuery({
     queryKey: queryKeys.plugins(),
     queryFn: listPlugins,
     enabled,
-    // Single-file plugins load once per server process, and `config_changed`
-    // invalidates this entry when plugin files change on disk. A bundle's own
-    // changes (turning it on or off, Reload) write the answer in place.
+    // `config_changed` invalidates this entry when plugin files change on
+    // disk. A bundle's own changes (turning it on or off, Reload) write the
+    // answer in place.
     staleTime: 60_000,
     // Opt-in: only the page that shows live state wants the extra traffic.
     refetchInterval: options?.pollWhilePending
@@ -57,9 +57,7 @@ function patchBundle(
   patch: (bundle: PluginBundle) => PluginBundle,
 ) {
   client.setQueryData<PluginsResponse>(queryKeys.plugins(), (old) =>
-    old?.bundles
-      ? { ...old, bundles: old.bundles.map((b) => (b.name === name ? patch(b) : b)) }
-      : old,
+    old ? { ...old, bundles: old.bundles.map((b) => (b.name === name ? patch(b) : b)) } : old,
   )
 }
 

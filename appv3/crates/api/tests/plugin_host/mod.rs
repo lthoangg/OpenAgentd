@@ -66,6 +66,17 @@ pub fn write(path: &Path, text: &str) {
     std::fs::write(path, text).unwrap();
 }
 
+/// A plugin folder `plugins/<name>` whose code is `code` and whose code may read the exported variables
+/// `env`; it runs after [`appv3_api::plugins::reload`].
+pub fn plugin_folder(plugins: &Path, name: &str, env: &[&str], code: &str) {
+    let permissions = serde_json::json!({"dev.openagentd": {"permissions": {"env": env}}});
+    write(
+        &plugins.join(name).join("plugin.json"),
+        &format!(r#"{{"$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json", "name": "{name}", "version": "0.1.0", "extensions": {permissions}}}"#),
+    );
+    write(&plugins.join(name).join("dev.openagentd/plugin.ts"), code);
+}
+
 fn ctx() -> ToolContext {
     ToolContext {
         session_id: None,

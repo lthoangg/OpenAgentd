@@ -1,10 +1,10 @@
 # Plugins
 
-A plugin is a **folder** that adds skills, agent profiles, MCP servers and tools. Older
-**single-file** plugins (one `.ts`/`.js` file) still work for providers and
-tool hooks. Both live in `<CONFIG_DIR>/plugins/` (unless
+A plugin is a **folder** that adds skills, agent profiles, MCP servers, tools,
+tool hooks and LLM providers. Plugins live in `<CONFIG_DIR>/plugins/` (unless
 `OPENAGENTD_PLUGINS_DIRS` overrides it; Settings → Plugins shows the active
-directories).
+directories). A lone `.ts`/`.js` file there is not loaded: put it in a plugin
+folder as `dev.openagentd/plugin.ts` and move its exports into `export default`.
 
 ## Plugin folders
 
@@ -148,8 +148,7 @@ Declare them in `plugin.json`, next to `permissions`:
   them with `settings()` from `"openagentd"`. Secrets are never shown back.
 
 A complete example is the `release-notes` plugin in the OpenAgentd repository
-(`appv3/crates/plugins/tests/fixtures/release-notes`). Only plugin folders can
-add these; `agentd plugin migrate <file>` turns a single-file plugin into one.
+(`appv3/crates/plugins/tests/fixtures/release-notes`).
 
 ### Installing, checking, removing
 
@@ -192,29 +191,9 @@ To write a plugin, create the folder with `patch`, run `agentd plugin check`
 on it, and fix what it reports. Settings → Plugins turns a plugin on or off,
 reloads the folders, and shows each plugin's contents and errors.
 
-## Single-file plugins
+### Hooks and providers
 
-Trusted `*.ts`/`*.js` files in the plugin folder, **not sandboxed** (`fs` and
-`subprocess` reach the whole machine), loaded once per process: **restart
-OpenAgentd** after adding or changing one. Skipped: `.*`, `*.d.ts` and `_*`
-files, which are helper modules other
-plugins can import (`import { x } from "./_util.ts"`). Runtime: QuickJS
-(ES2023), no Node.js or npm; TypeScript is stripped, not type-checked.
-
-**Tool hooks** — `export async function plugin()` returning hooks that wrap
-every tool call:
-
-```ts
-import type { ToolHooks } from "openagentd";
-
-export async function plugin(): Promise<ToolHooks> {
-  return {
-    "tool.after": async (input, out) => {
-      if (input.tool === "shell") out.output = out.output.replace(/ghp_[A-Za-z0-9]{36}/g, "[redacted]");
-    },
-  };
-}
-```
+**Tool hooks** — the default export's `hooks` wrap every tool call:
 
 - `tool.before(input, { args })` — mutate `args`; throwing aborts the call and
   the error becomes the tool result. Or return a decision: `{ action: "deny",
@@ -226,16 +205,18 @@ export async function plugin(): Promise<ToolHooks> {
   permission rule that denies still wins over an ask.
 - `tool.after(input, { output })` — replace `output` to change what the model sees.
 - `applies_to(agentName, role)` — limit to some agents (`role` is always `"agent"`).
-- Files run in name order; the first file is the outermost wrapper.
+- Plugins wrap in the order they load; the first is the outermost.
 
-**Provider** — `export const provider = definePlugin({...})` adds an LLM
-provider. Required: `id`, `label`, `description`, `kind` (`"api_key"` or
-`"oauth"`; `oauth` also needs `login`), and `build(ctx)`, which returns either
+**Provider** — the default export's `provider` adds an LLM provider while the
+plugin runs. Required: `id` (letters, digits, `-`, `_`, `.`; not a built-in
+provider's), `label`, `description`, `kind` (`"api_key"` or `"oauth"`; `oauth`
+also needs `login`), and `build(ctx)`, which returns either
 `{ base: "anthropic", options: {...} }` to reuse the built-in Anthropic client,
 or `{ base: "http", request, streamParser, parseResponse }` for a custom
 protocol. Declare `credentials` fields so the user can fill them in Settings →
-Models & keys. Models are then addressed as `<id>:<model>`. A file that exports
-`provider` is only a provider plugin.
+Models & keys; the code reads only its own provider's values, and an exported
+variable only when `permissions.env` lists it. Models are then addressed as
+`<id>:<model>`.
 
 By default a provider plugin has one credential. Set
 `supportsMultipleCredentials: true` to let users add several accounts or keys
@@ -245,12 +226,4 @@ that rotate like the built-in providers; `build(ctx)` then gets
 (document or `null`), `writeOAuth(doc, { expected?, label? })` (compare-and-swap;
 `false` means a refresh raced it, it throws if the account was deleted) and
 `removeOAuth(expected?)`. Tokens then live in `credentials.yaml`, not files;
-`tokenPath`/`readJson`/`writeJson` are per-account (plain names only), and
-old token files are not migrated.
-
-To install one from a URL, fetch the raw file and **review it with the user**
-(what it hooks, what it sends over the network, which commands it runs), write
-it to `<CONFIG_DIR>/plugins/<name>.ts`, and tell the user to restart. After the
-restart, Settings → Plugins shows it as loaded or with its error
-(`path:line:col`); a broken file is skipped, not fatal. To remove one, delete
-its file (or rename it to start with `_`), then restart.
+`tokenPath`/`readJson`/`writeJson` are per-account (plain names only).

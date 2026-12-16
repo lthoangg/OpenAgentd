@@ -1,14 +1,10 @@
-//! Functional tool plugins over JS/TS plugin files (`appv3-jsplugin`).
+//! Tool hooks and tools from plugin bundles (`appv3-jsplugin`).
 //!
-//! A `*.ts` / `*.js` file in `settings.plugins_dirs` whose `plugin()` factory
-//! returns hooks is a tool plugin. Plugins wrap only the tool executor:
-//! `tool.before` may mutate the call's JSON args (re-serialised before
-//! dispatch), `tool.after` may rewrite the result string. Order matches v2:
-//! files sorted by name, the first file is the outermost wrapper.
-//!
-//! A plugin bundle's code (plugin API v2) adds the same hooks from its
-//! default export's `hooks`, after the single-file plugins' ([`ToolHooks`]),
-//! and tools the `mcp` tool finds and calls ([`bundle_tools`]).
+//! A plugin bundle's default export's `hooks` wrap the tool executor
+//! ([`ToolHooks`]): `tool.before` may mutate the call's JSON args
+//! (re-serialised before dispatch), `tool.after` may rewrite the result
+//! string. Bundles wrap in the order they were added, the first outermost.
+//! Its `tools` are what the `mcp` tool finds and calls ([`bundle_tools`]).
 
 use appv3_plugin_host::{CallResult, LoadedPlugin, Mode, PluginError, Target, ToolCtx};
 use appv3_providers::{ContentBlock, ToolCall};
@@ -16,7 +12,7 @@ use appv3_tools::{ToolContext, ToolError, ToolOutput, ToolResult};
 use async_trait::async_trait;
 use serde_json::{json, Map, Value};
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, Mutex};
 
 pub struct PluginCtx<'a> {
     pub tool: &'a str,
@@ -111,13 +107,11 @@ pub type ToolPluginRef = Arc<dyn ToolPlugin>;
 /// `current_role()`'s default.
 const DEFAULT_ROLE: &str = "agent";
 
-/// A JS/TS file's tool hooks: the object returned by its `plugin()` factory
-/// (v2's functional contract: `{"tool.before", "tool.after", "applies_to"}`),
-/// or a plugin bundle's `hooks`.
+/// A plugin bundle's tool hooks: its default export's `hooks` object.
 pub struct JsToolPlugin {
     js: Arc<dyn LoadedPlugin>,
     id: String,
-    /// The hooks object: kept from the factory call, or the bundle's export.
+    /// The hooks object (`default.hooks`).
     hooks: Target,
     before: bool,
     after: bool,
@@ -145,43 +139,6 @@ async fn hook_call(event: &str, call: impl std::future::Future<Output = Result<C
 }
 
 impl JsToolPlugin {
-    fn load(js: &Arc<dyn LoadedPlugin>) -> Result<Option<Self>, String> {
-        let d = js.describe();
-        // Provider plugins share the directory but are loaded by the provider registry.
-        if d.get("provider").is_some() || d.get("providerInvalid").is_some() {
-            return Ok(None);
-        }
-        let Some(factory) = d.get("pluginFactory").and_then(|f| f.as_str()) else {
-            return Err(format!("{} exposes no recognised plugin contract (expected `export async function plugin()`)", js.file_name()));
-        };
-        let r = js.call_blocking(&Target::export(""), factory, &[], Mode::Keep).map_err(|e| e.message)?;
-        let handle = r.handle.ok_or_else(|| format!("plugin() in {} must return an object", js.file_name()))?;
-        let mut unknown: Vec<String> =
-            r.value.as_object().map(|o| o.keys().filter(|k| ![EVENT_BEFORE, EVENT_AFTER, "applies_to"].contains(&k.as_str())).cloned().collect()).unwrap_or_default();
-        unknown.extend(r.methods.iter().filter(|k| ![EVENT_BEFORE, EVENT_AFTER, "applies_to"].contains(&k.as_str())).cloned());
-        unknown.sort();
-        unknown.dedup();
-        if !unknown.is_empty() {
-            tracing::warn!("plugin_unknown_events plugin={} events={:?}", js.stem(), unknown);
-        }
-        if r.value.get("applies_to").is_some_and(|v| !v.is_null()) {
-            js.release(handle);
-            return Err(format!("applies_to in {} must be callable", js.file_name()));
-        }
-        let has = |m: &str| r.methods.iter().any(|x| x == m);
-        Ok(Some(Self {
-            js: js.clone(),
-            id: js.stem().to_string(),
-            hooks: Target::Handle(handle),
-            before: has(EVENT_BEFORE),
-            after: has(EVENT_AFTER),
-            turn_context: false,
-            turn_stopping: false,
-            applies_to: has("applies_to"),
-            applies_cache: Mutex::default(),
-        }))
-    }
-
     /// A plugin bundle's hooks (its default export's `hooks` object), or
     /// `None` when it has no recognised lifecycle hook.
     pub fn from_bundle(js: &Arc<dyn LoadedPlugin>, plugin: &str) -> Result<Option<Self>, String> {
@@ -328,31 +285,6 @@ impl ToolPlugin for JsToolPlugin {
         }
         Ok(None)
     }
-}
-
-fn load() -> Vec<ToolPluginRef> {
-    let mut out: Vec<ToolPluginRef> = vec![];
-    for js in appv3_jsplugin::plugins() {
-        let loaded: Arc<dyn LoadedPlugin> = js.clone();
-        match JsToolPlugin::load(&loaded) {
-            Ok(Some(p)) => {
-                tracing::info!("plugin_loaded file={}", js.file_name);
-                out.push(Arc::new(p));
-            }
-            Ok(None) => {}
-            Err(e) => {
-                tracing::warn!("plugin_load_failed file={} error={}", js.path.display(), e);
-                appv3_plugin_host::report_problem(&js.path, e);
-            }
-        }
-    }
-    out
-}
-
-/// Process-wide plugin list (v2 caches per agent; `applies_to` is cached per agent name).
-pub fn tool_plugins() -> &'static Vec<ToolPluginRef> {
-    static P: OnceLock<Vec<ToolPluginRef>> = OnceLock::new();
-    P.get_or_init(load)
 }
 
 /// Tool hooks a running plugin bundle adds: a kernel contribution of its module.

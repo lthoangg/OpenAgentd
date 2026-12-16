@@ -219,13 +219,7 @@ impl Agent {
                 Ok::<_, Suspension>((out.text, (out.parts, out.mcp_app)))
             }
         };
-        // Single-file plugins' hooks wrap first, then the plugin bundles'.
-        let bundled = crate::plugins::bundle_tool_hooks();
-        let plugins: std::borrow::Cow<[crate::plugins::ToolPluginRef]> = if bundled.is_empty() {
-            std::borrow::Cow::Borrowed(crate::plugins::tool_plugins())
-        } else {
-            std::borrow::Cow::Owned(crate::plugins::tool_plugins().iter().cloned().chain(bundled).collect())
-        };
+        let plugins = crate::plugins::bundle_tool_hooks();
         let (mut text, (mut parts, mut mcp_app)) = if plugins.is_empty() {
             exec(tc.clone(), vec![]).await?
         } else {

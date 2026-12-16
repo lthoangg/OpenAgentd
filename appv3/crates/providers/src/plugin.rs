@@ -1,11 +1,6 @@
 //! Provider plugins.
 //!
-//! v2 loads Python modules exposing `provider = ProviderPlugin(...)`. v3 loads
-//! JavaScript/TypeScript files exporting `provider` (see `appv3-jsplugin` and
-//! [`crate::js_plugin`]) from the same `settings.plugins_dirs`; the `*.py`
-//! files are never read, so both versions can share a plugins directory.
-//!
-//! A plugin bundle's code can provide one as well: its default export's
+//! A plugin bundle's code provides one through its default export's
 //! `provider`. The bundle's module hands it to the kernel as a
 //! [`BundleProvider`], so [`provider_plugins`] and the catalog list it while
 //! the module runs and drop it when the module stops.
@@ -113,22 +108,6 @@ pub trait ProviderPlugin: Send + Sync {
 
 pub type PluginRef = Arc<dyn ProviderPlugin>;
 
-fn load() -> Vec<PluginRef> {
-    crate::js_plugin::register_natives();
-    let mut loaded: Vec<PluginRef> = vec![];
-    for js in appv3_jsplugin::plugins() {
-        let Some(plugin) = crate::js_plugin::JsProviderPlugin::from_plugin(js) else { continue };
-        let id = plugin.info().id.clone();
-        if loaded.iter().any(|p| p.info().id == id) {
-            tracing::warn!("provider_plugin_duplicate id={} file={}", id, js.path.display());
-            appv3_jsplugin::report_problem(&js.path, format!("duplicate provider id {id:?}; another plugin file already provides it"));
-            continue;
-        }
-        loaded.push(Arc::new(plugin));
-    }
-    loaded
-}
-
 /// A provider that a running plugin bundle adds: a kernel contribution of the
 /// bundle's module (`Registrar::add`). It is listed by [`provider_plugins`],
 /// found by [`find_provider_plugin`] and shown in the catalog while the module
@@ -136,32 +115,23 @@ fn load() -> Vec<PluginRef> {
 /// [`crate::js_plugin::JsProviderPlugin::from_bundle`].
 pub struct BundleProvider(pub PluginRef);
 
-/// The single-file provider plugins, loaded once per process (as in v2).
-pub(crate) fn single_file_plugins() -> &'static Vec<PluginRef> {
-    static CACHE: OnceLock<Vec<PluginRef>> = OnceLock::new();
-    CACHE.get_or_init(load)
-}
-
-/// Every provider plugin there is now: the single-file plugins, then the
-/// provider of each running plugin bundle, in the order their modules started.
+/// Every provider plugin there is now: the provider of each running plugin
+/// bundle, in the order their modules started.
 pub fn provider_plugins() -> Vec<PluginRef> {
-    let mut out = single_file_plugins().clone();
-    out.extend(accepted_bundle_providers().into_iter().map(|(_, p)| p));
-    out
+    accepted_bundle_providers().into_iter().map(|(_, p)| p).collect()
 }
 
 /// The providers of the running plugin bundles that are accepted, each with the id of the module (`plugin:<name>`)
-/// that made it, in the order the modules started. A bundle's provider whose id a built-in provider, a single
-/// file or an earlier bundle already has is skipped (and logged once): ids are unique. Ids that differ in
+/// that made it, in the order the modules started. A bundle's provider whose id a built-in provider or an earlier
+/// bundle already has is skipped (and logged once): ids are unique. Ids that differ in
 /// ASCII case only count as one (see [`crate::catalog::is_builtin_id`]).
 fn accepted_bundle_providers() -> Vec<(Arc<str>, PluginRef)> {
-    let single = single_file_plugins();
     let mut out: Vec<(Arc<str>, PluginRef)> = vec![];
     for (module, b) in appv3_kernel::global().contributions_by_module::<BundleProvider>() {
         let id = &b.0.info().id;
         let taken_by = if crate::catalog::is_builtin_id(id) {
             "a built-in provider"
-        } else if single.iter().any(|p| p.info().id.eq_ignore_ascii_case(id)) || out.iter().any(|(_, p)| p.info().id.eq_ignore_ascii_case(id)) {
+        } else if out.iter().any(|(_, p)| p.info().id.eq_ignore_ascii_case(id)) {
             "another plugin"
         } else {
             out.push((module, b.0.clone()));
@@ -173,7 +143,7 @@ fn accepted_bundle_providers() -> Vec<(Arc<str>, PluginRef)> {
 }
 
 /// The module (`plugin:<name>`) whose plugin bundle provides the provider with exactly this `id`, as far as
-/// [`provider_plugins`] lists it. `None` for a built-in provider, a single file's, a provider that was skipped
+/// [`provider_plugins`] lists it. `None` for a built-in provider, a provider that was skipped
 /// because its id was taken, and an id no running bundle has. This is what a bundle's right to the
 /// credentials of its provider id rests on: it follows the modules, so a plugin that stops loses it.
 pub fn bundle_provider_owner(id: &str) -> Option<Arc<str>> {

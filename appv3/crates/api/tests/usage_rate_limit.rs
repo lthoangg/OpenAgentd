@@ -12,7 +12,7 @@ use tower::ServiceExt;
 const PLUGIN: &str = r#"
 import { HttpError } from 'openagentd';
 const calls = {};
-export const provider = {
+export default { provider: {
   id: 'usage-test', label: 'Usage test', kind: 'oauth', description: 'fixture',
   supportsMultipleCredentials: true,
   credentials: [{name:'USAGE_FIXTURE_PIN',label:'Key',secret:true}],
@@ -30,7 +30,7 @@ export const provider = {
     });
     return { provider: 'usage-test', limits: [{limit_id:'five_hour', primary:{used_percent:0}}] };
   },
-};
+} };
 "#;
 
 async fn get(app: &axum::Router, uri: &str) -> (StatusCode, axum::http::HeaderMap, Value) {
@@ -65,7 +65,7 @@ async fn rate_limits_share_one_account_gate_without_affecting_other_accounts() {
         std::env::remove_var(key);
     }
     appv3_core::settings::install(appv3_core::settings::Settings::from_env());
-    std::fs::write(temp.path().join("plugins/usage.ts"), PLUGIN).unwrap();
+    crate::plugin_host::plugin_folder(&temp.path().join("plugins"), "usage-test", &[], PLUGIN);
     appv3_core::credentials::update(|file| {
         for (id, limited) in [("a", true), ("b", false)] {
             file.provider_mut("usage-test").push(appv3_core::credentials::Credential {
@@ -80,7 +80,8 @@ async fn rate_limits_share_one_account_gate_without_affecting_other_accounts() {
     let pool = appv3_db::create_pool(&appv3_core::settings().database_path).await.unwrap();
     appv3_db::migrations::run_migrations(&pool).await.unwrap();
     let app = create_app(AppState { pool }, Policy::from_env());
-    assert!(appv3_providers::plugin::find_provider_plugin("usage-test").is_some(), "{:?}", appv3_jsplugin::problems());
+    appv3_api::plugins::reload().await;
+    assert!(appv3_providers::plugin::find_provider_plugin("usage-test").is_some(), "the fixture plugin runs");
     let path = "/api/settings/providers/usage-test/usage?credential_id=a";
     let (status, headers, body) = get(&app, path).await;
     assert_eq!(status, StatusCode::TOO_MANY_REQUESTS, "{body}");

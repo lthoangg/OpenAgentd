@@ -25,7 +25,7 @@ one holds the file formats, recipes, and when changes take effect.
 | Skills | `{SKILL_DIR}/references/skills.md` | install from a URL, write a new skill or a `/name` prompt, discovery order, overrides, names to avoid |
 | Workspaces | `{SKILL_DIR}/references/workspaces.md` | add, hide, or relocate a sidebar workspace; renaming a repository |
 | Workspace groups | `{SKILL_DIR}/references/workspace-groups.md` | which repos may hand each other work; join or leave a group |
-| Plugins | `{SKILL_DIR}/references/plugins.md` | plugin folders (skills, MCP servers, tools), `agentd plugin add/check/disable`, single-file provider and hook plugins |
+| Plugins | `{SKILL_DIR}/references/plugins.md` | plugin folders (skills, MCP servers, tools, hooks, providers), `agentd plugin add/check/disable` |
 | Plugin API types | `{SKILL_DIR}/references/openagentd.d.ts` | full `openagentd` module typings — read when writing a plugin |
 
 A link or folder with a `plugin.json` at its root is a **plugin**, even when

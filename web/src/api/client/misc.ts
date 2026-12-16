@@ -43,23 +43,11 @@ export function health(): Promise<HealthResponse> {
 
 // ── Plugins (v3 only: `capabilities` includes "api.plugins") ────────────────
 
-export interface PluginStatus {
-  name: string
-  file: string
-  path: string
-  status: 'loaded' | 'error'
-  /** Provider id when the file registers a model provider. */
-  provider: string | null
-  /** Tool hooks the file registers (`tool.before`, `tool.after`). */
-  hooks: string[]
-  errors: string[]
-}
-
 export interface PluginsResponse {
+  /** The plugin directories. */
   dirs: string[]
-  plugins: PluginStatus[]
-  /** Plugin bundles (folders with a manifest). Absent on servers that predate them: read as none. */
-  bundles?: PluginBundle[]
+  /** Plugin bundles (folders with a manifest). */
+  bundles: PluginBundle[]
 }
 
 /**
@@ -181,7 +169,7 @@ export async function listPlugins(): Promise<PluginsResponse> {
 
 /**
  * Rescans the plugin folders and restarts the bundles that changed. Answers with
- * the list, as `listPlugins` does. Single-file plugins still load only at start.
+ * the list, as `listPlugins` does.
  */
 export async function reloadPlugins(): Promise<PluginsResponse> {
   const res = await fetch(`${apiBaseUrl()}/plugins/reload`, { method: 'POST' })

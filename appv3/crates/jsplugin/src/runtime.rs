@@ -179,7 +179,7 @@ impl std::fmt::Debug for JsPlugin {
 
 impl JsPlugin {
     /// Spawn the plugin's runtime thread and evaluate the module, with full
-    /// access (a v1 single-file plugin). Same as [`JsPlugin::load_with`]
+    /// access (no sandbox). Same as [`JsPlugin::load_with`]
     /// with `LoadOptions { sandbox: None }`.
     pub fn load(path: &Path) -> Result<Arc<JsPlugin>, String> {
         Self::load_with(path, LoadOptions::default())

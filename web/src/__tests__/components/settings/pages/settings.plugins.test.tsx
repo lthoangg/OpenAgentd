@@ -9,19 +9,14 @@ import type { PluginBundle, PluginsResponse } from '@/api/client'
 // The marketplace card fetches its own list and has its own tests (PluginMarketplace.test.tsx).
 mock.module('@/components/settings/PluginMarketplace', () => ({ PluginMarketplace: () => null }))
 
-import { PluginsSettingsPage, pluginNoticeText, pluginNoticeToast } from '@/components/settings/pages/settings.plugins'
+import { PluginsSettingsPage } from '@/components/settings/pages/settings.plugins'
 import { revealSetting, SETTINGS_INDEX } from '@/components/settings/settings-index'
 import { queryKeys } from '@/queries'
-import { useSettingsStore } from '@/stores/useSettingsStore'
 import { useToastStore } from '@/stores/useToastStore'
 
 const DATA: PluginsResponse = {
   dirs: ['/home/u/.config/openagentd/plugins'],
-  plugins: [
-    { name: 'agy_auth', file: 'agy_auth.ts', path: '/p/agy_auth.ts', status: 'loaded', provider: 'agy', hooks: [], errors: [] },
-    { name: 'scrub', file: 'scrub.ts', path: '/p/scrub.ts', status: 'loaded', provider: null, hooks: ['tool.after'], errors: [] },
-    { name: 'bad', file: 'bad.ts', path: '/p/bad.ts', status: 'error', provider: null, hooks: [], errors: ['bad.ts:1:5: Unexpected token'] },
-  ],
+  bundles: [],
 }
 
 /** A bundle with code: the full shape, as the server sends it. */
@@ -140,47 +135,6 @@ const bundleRow = (name: string) => screen.getByRole('listitem', { name })
 
 /** The chip that says `text`, inside `scope`. */
 const chipText = (scope: HTMLElement, text: string) => within(scope).getByText(text).closest('[data-slot="chip"]') as HTMLElement
-
-describe('PluginsSettingsPage — single-file plugins', () => {
-  it('lists plugins with their provider, hooks and load errors', () => {
-    renderPage(DATA)
-    const list = screen.getByRole('region', { name: 'Single-file plugins' })
-    expect(within(list).getByText('3 plugins · 1 failed')).toBeInTheDocument()
-    // "Provider: agy" and "Hooks: after tool call" are lines of words; the
-    // raw hook name rides in a title.
-    const lines = within(list).getAllByRole('listitem').map((row) => row.textContent)
-    expect(lines.some((text) => text?.includes('Provider: agy'))).toBe(true)
-    expect(lines.some((text) => text?.includes('Hooks: after tool call'))).toBe(true)
-    expect(within(list).getByTitle('tool.after').textContent).toBe('after tool call')
-    expect(within(list).queryByText('tool.after')).toBeNull()
-    expect(within(list).queryByText('provider: agy')).toBeNull()
-    expect(within(list).getByText('bad.ts:1:5: Unexpected token')).toBeInTheDocument()
-    expect(screen.getByText('/home/u/.config/openagentd/plugins')).toBeInTheDocument()
-  })
-
-  it('says that single-file plugins load only when OpenAgentd starts', () => {
-    renderPage(DATA)
-    const list = screen.getByRole('region', { name: 'Single-file plugins' })
-    expect(within(list).getByText(/Restart OpenAgentd to load new or changed plugins\./)).toBeInTheDocument()
-  })
-
-  it("shows each plugin's state as a Chip: Loaded or Couldn't load", () => {
-    renderPage(DATA)
-    const list = screen.getByRole('region', { name: 'Single-file plugins' })
-    const chips = within(list).getAllByRole('listitem').map((row) => chipIn(row))
-    expect(chips.map((chip) => chip?.textContent)).toEqual(['Loaded', 'Loaded', "Couldn't load"])
-    expect(chips.map((chip) => chip?.getAttribute('data-tone'))).toEqual(['success', 'success', 'error'])
-    expect(within(list).queryByLabelText('Loaded')).toBeNull()
-    expect(within(list).queryByLabelText("Couldn't load")).toBeNull()
-  })
-
-  it('shows no warning and no single-file section when no such plugin is installed', () => {
-    renderPage({ dirs: ['/p'], plugins: [], bundles: [] })
-    expect(screen.queryByRole('alert')).toBeNull()
-    expect(screen.queryByRole('region', { name: 'Single-file plugins' })).toBeNull()
-    expect(screen.queryByText(/single-file plugins/i)).toBeNull()
-  })
-})
 
 describe('PluginsSettingsPage — bundles', () => {
   it('lists each bundle with its name, version, description, state and a switch', () => {
@@ -551,19 +505,9 @@ describe('PluginsSettingsPage — Reload', () => {
   })
 })
 
-describe('PluginsSettingsPage — older servers and empty lists', () => {
-  it('renders a response without `bundles` (a server that predates them)', () => {
-    renderPage(DATA)
-    // The single-file list is whole, and bundles read as none.
-    const files = screen.getByRole('region', { name: 'Single-file plugins' })
-    expect(within(files).getByText('scrub.ts')).toBeInTheDocument()
-    const bundles = screen.getByRole('region', { name: 'Plugin folders' })
-    expect(within(bundles).queryByRole('listitem')).toBeNull()
-    expect(within(bundles).getByText('agentd plugin add <git-url or folder>')).toBeInTheDocument()
-  })
-
+describe('PluginsSettingsPage — empty lists', () => {
   it('points to an agent and `agentd plugin add` when no plugin folder is installed', () => {
-    renderPage({ dirs: ['/p'], plugins: [], bundles: [] })
+    renderPage({ dirs: ['/p'], bundles: [] })
     const bundles = screen.getByRole('region', { name: 'Plugin folders' })
     // The desktop app puts no `agentd` on PATH, so the command alone leaves its users stuck.
     expect(within(bundles).getByText('No plugin folders yet')).toBeInTheDocument()
@@ -581,7 +525,7 @@ describe('PluginsSettingsPage — older servers and empty lists', () => {
   it('has a heading for each plugin entry of the settings search, so a result can scroll to it', () => {
     renderPage(WITH_BUNDLES)
     const entries = SETTINGS_INDEX.filter((entry) => entry.section === 'plugins')
-    expect(entries.map((e) => e.label)).toEqual(['Plugin folders', 'Marketplace', 'Single-file plugins'])
+    expect(entries.map((e) => e.label)).toEqual(['Plugin folders', 'Marketplace'])
     // The marketplace's heading is its own card's (PluginMarketplace.test.tsx).
     for (const entry of entries.filter((e) => e.label !== 'Marketplace')) {
       expect([entry.label, revealSetting(document.body, entry.anchor ?? entry.label)]).toEqual([entry.label, true])
@@ -599,7 +543,7 @@ describe('PluginsSettingsPage — older servers and empty lists', () => {
     globalThis.fetch = (async () => {
       calls += 1
       if (calls === 1) return json({ detail: 'boom' }, 500)
-      return json({ dirs: ['/p'], plugins: [], bundles: [CHANGELOG] })
+      return json({ dirs: ['/p'], bundles: [CHANGELOG] })
     }) as typeof fetch
     renderPage()
 
@@ -607,25 +551,5 @@ describe('PluginsSettingsPage — older servers and empty lists', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
     await waitFor(() => expect(screen.getByRole('listitem', { name: 'changelog-tools' })).toBeInTheDocument())
     expect(screen.queryByText("Couldn't load plugins.")).toBeNull()
-  })
-})
-
-describe('pluginNoticeText', () => {
-  it('summarises failed plugins, keyed by the affected files', () => {
-    const n = pluginNoticeText(DATA)!
-    expect(n.description).toBe('1 failed to load.')
-    expect(n.key).toContain('bad.ts')
-  })
-
-  it('is silent when every plugin runs', () => {
-    expect(pluginNoticeText({ ...DATA, plugins: DATA.plugins.slice(0, 2) })).toBeNull()
-  })
-
-  it('opens Extensions → Plugins from its one button', () => {
-    const toast = pluginNoticeToast('1 failed to load.')
-    expect(toast.action?.label).toBe('Open Plugins')
-    toast.action?.onAction()
-    expect(useSettingsStore.getState().open).toBe(true)
-    expect(useSettingsStore.getState().section).toBe('plugins')
   })
 })

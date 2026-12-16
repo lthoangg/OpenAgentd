@@ -20,13 +20,13 @@ use tower::ServiceExt;
 
 // A key provider that lists two models once a key is stored.
 const KEYONLY: &str = r#"
-export const provider = {
+export default { provider: {
   id: "keyonly", label: "Key only", description: "key", kind: "api_key",
   credentials: [{ name: "KEYONLY_KEY", label: "Key", secret: true, required: true }],
   build() { throw new Error("fixture does not build"); },
   isConfigured(c) { return !!c.get("KEYONLY_KEY"); },
   discoverModels(c) { return c.get("KEYONLY_KEY") ? ["model-a", "model-b"] : []; },
-};
+} };
 "#;
 
 // Fixture values, not real keys.
@@ -74,7 +74,7 @@ async fn saving_the_first_key_sets_the_suggested_model_when_none_is_chosen() {
         std::env::remove_var(k);
     }
     std::fs::create_dir_all(r.join("plugins")).unwrap();
-    std::fs::write(r.join("plugins").join("keyonly.js"), KEYONLY).unwrap();
+    crate::plugin_host::plugin_folder(&r.join("plugins"), "keyonly", &["KEYONLY_KEY"], KEYONLY);
     appv3_core::settings::install(appv3_core::settings::Settings::from_env());
     let s = appv3_core::settings();
     std::fs::create_dir_all(s.database_path.parent().unwrap()).unwrap();
@@ -84,6 +84,7 @@ async fn saving_the_first_key_sets_the_suggested_model_when_none_is_chosen() {
     appv3_db::migrations::run_migrations(&pool).await.unwrap();
     appv3_agent::manager::init(pool.clone(), appv3_agent::loader::default_provider_factory());
     let c = Client { app: create_app(AppState { pool }, Policy::from_env()) };
+    appv3_api::plugins::reload().await;
     let ws = r.join("ws").join("proj");
     std::fs::create_dir_all(&ws).unwrap();
     let registry = format!("/api/agent/agents?workspace={}", form_urlencoded::byte_serialize(ws.display().to_string().as_bytes()).collect::<String>());

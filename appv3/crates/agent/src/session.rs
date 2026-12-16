@@ -177,8 +177,18 @@ pub struct AgentSession {
 }
 
 /// Turn metadata key: the `seq` of the newest assistant row when the turn
-/// began (a lead's turn only), for [`agent_only_since`].
-pub const TURN_FLOOR_META: &str = "turn_floor_seq";
+/// began (a lead's turn only), for [`agent_only_turn`].
+pub(crate) const TURN_FLOOR_META: &str = "turn_floor_seq";
+
+/// Whether only agents worked in the running turn so far (see
+/// [`agent_only_since`]). `false` outside a lead's turn, which has no floor.
+pub(crate) async fn agent_only_turn(pool: &DbPool, session_id: &str, meta: &crate::hooks::SharedMeta) -> bool {
+    let floor = meta.lock().unwrap().get(TURN_FLOOR_META).and_then(serde_json::Value::as_i64);
+    match floor {
+        Some(seq) => agent_only_since(pool, session_id, seq).await,
+        None => false,
+    }
+}
 
 /// Whether only agents worked in the turn whose prompts come after
 /// `after_seq`: nothing the user typed, in a session another workspace's

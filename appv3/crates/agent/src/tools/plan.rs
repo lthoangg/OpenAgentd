@@ -229,8 +229,7 @@ impl PlanTool {
     /// would wait for nobody: the plan goes back to the sending agent in the
     /// final answer instead, as `ask_human` sends its question back.
     async fn agent_only_submit(&self, ctx: &ToolContext, dir: &Path) -> Option<String> {
-        let floor = ctx.metadata.lock().unwrap().get(crate::session::TURN_FLOOR_META).and_then(Value::as_i64)?;
-        if !crate::session::agent_only_since(&self.pool, &self.session_id, floor).await {
+        if !crate::session::agent_only_turn(&self.pool, &self.session_id, &ctx.metadata).await {
             return None;
         }
         let sender = appv3_db::latest_sent_from(&self.pool, &self.session_id).await.ok().flatten();

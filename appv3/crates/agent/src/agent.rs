@@ -653,6 +653,11 @@ impl Agent {
         let mut iteration = 0usize;
         let mut empty_retries = RetryBudget::default();
         let mut dropped_retries = RetryBudget::default();
+        let mut truncated_retries = RetryBudget::default();
+        // The last message is a hidden note the loop added (a cut-off reply,
+        // a dropped call, a plugin's stop steer), so a reply that answers
+        // nothing is retried as it is after a tool result.
+        let mut after_note = false;
         let mut plugin_continuations = 0usize;
         let mut total_tokens = 0i64;
         let mut last_assistant: Option<AssistantMessage> = None;
@@ -737,6 +742,12 @@ impl Agent {
             if !dropped {
                 dropped_retries.reset();
             }
+            // Cut off at the output limit with no call to run: the reply
+            // (thinking included) stays, and a note asks the model to go on.
+            let truncated = tc_list.is_empty() && matches!(extra.get("finish_reason").and_then(Value::as_str), Some("max_tokens" | "length"));
+            if !truncated {
+                truncated_retries.reset();
+            }
             // A call cut short by Stop returns nothing; that is the user
             // stopping, not the model answering empty. Thinking streamed
             // before Stop is not an answer but is kept, like partial text.
@@ -745,10 +756,10 @@ impl Agent {
                 tracing::info!("agent_iteration_interrupted agent={} iteration={}", self.name, iteration);
                 break;
             }
-            if !has_payload(&assistant) && !dropped && !interrupted() {
+            if !has_payload(&assistant) && !dropped && !truncated && !interrupted() {
                 let aborted = !extra.get("finish_reason").map(crate::util::truthy).unwrap_or(false);
                 let prev_tool = matches!(state.messages.last(), Some(ChatMessage::Tool { .. }));
-                if aborted || prev_tool {
+                if aborted || prev_tool || after_note {
                     if empty_retries.take() {
                         let n = empty_retries.used;
                         tracing::warn!("agent_empty_response_retry agent={} iteration={} attempt={}/{} aborted={}", self.name, iteration, n, RetryBudget::CAP, aborted);
@@ -771,7 +782,13 @@ impl Agent {
                         continue;
                     }
                     let who = effective.clone().or_else(|| active.model.clone()).unwrap_or_else(|| "The model".into());
-                    let how = if aborted { "each time disconnecting before signalling end-of-turn" } else { "after a tool result" };
+                    let how = if aborted {
+                        "each time disconnecting before signalling end-of-turn"
+                    } else if prev_tool {
+                        "after a tool result"
+                    } else {
+                        "after being asked to continue"
+                    };
                     return Err(AgentError::Request {
                         message: format!("{who} returned an empty response {} times in a row, {how}.", empty_retries.used),
                         status: None,
@@ -806,6 +823,7 @@ impl Agent {
                 h.after_model(&ctx, &mut state, &mut assistant).await;
             }
             state.messages.push(ChatMessage::Assistant(assistant.clone()));
+            after_note = false;
             last_assistant = Some(assistant.clone());
 
             // ── _handle_finish_reason ──
@@ -814,10 +832,23 @@ impl Agent {
                 if finish.as_deref() == Some("pause_turn") {
                     continue;
                 }
-                if matches!(finish.as_deref(), Some("max_tokens") | Some("length")) {
+                if truncated {
+                    if !truncated_retries.take() {
+                        let who = effective.clone().or_else(|| active.model.clone()).unwrap_or_else(|| "The model".into());
+                        return Err(AgentError::Request {
+                            message: format!(
+                                "{who} hit the output token limit {} times in a row without finishing. Raise the model's output limit or lower its thinking level.",
+                                truncated_retries.used
+                            ),
+                            status: None,
+                            provider: active.model.clone(),
+                        });
+                    }
+                    tracing::warn!("agent_truncated_reply_continue agent={} iteration={} attempt={}/{}", self.name, iteration, truncated_retries.used, RetryBudget::CAP);
                     let dropped_tcs = assistant.meta.extra.as_ref().and_then(|e| e.get("dropped_tool_calls")).map(crate::util::truthy).unwrap_or(false);
                     let content = if dropped_tcs { TRUNCATED_TOOL_CALL_NOTICE } else { TRUNCATED_REPLY_NOTICE };
                     state.messages.push(hidden_note(content, &[]));
+                    after_note = true;
                     Self::sync(opts.checkpointer, &ctx, &mut state).await;
                     continue;
                 }
@@ -836,6 +867,7 @@ impl Agent {
                     }
                     tracing::warn!("agent_dropped_tool_call_retry agent={} iteration={} attempt={}/{}", self.name, iteration, dropped_retries.used, RetryBudget::CAP);
                     state.messages.push(hidden_note(DROPPED_TOOL_CALL_NOTICE, &[]));
+                    after_note = true;
                     Self::sync(opts.checkpointer, &ctx, &mut state).await;
                     continue;
                 }
@@ -851,6 +883,7 @@ impl Agent {
                     if let Some(steer) = crate::plugins::check_turn_stopping(&sctx).await {
                         plugin_continuations += 1;
                         state.messages.push(hidden_note(&steer, &["plugin_stopping_steer"]));
+                        after_note = true;
                         Self::sync(opts.checkpointer, &ctx, &mut state).await;
                         continue;
                     }

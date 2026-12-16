@@ -162,6 +162,12 @@ fn empty_stop() -> appv3_providers::mock::MockTurn {
 
 /// A turn that spends its whole output on reasoning and then ends its turn.
 fn reasoning_only_stop() -> appv3_providers::mock::MockTurn {
+    reasoning_only("stop")
+}
+
+/// A reply that is only reasoning, ending with `finish` ("length": cut off
+/// at the output limit).
+fn reasoning_only(finish: &str) -> appv3_providers::mock::MockTurn {
     use appv3_providers::{ChatCompletionChunk, ChatCompletionDelta, Usage};
     appv3_providers::mock::MockTurn::Chunks(vec![
         ChatCompletionChunk::delta(
@@ -175,7 +181,7 @@ fn reasoning_only_stop() -> appv3_providers::mock::MockTurn {
             "mock",
             "mock",
             ChatCompletionDelta::default(),
-            Some("stop".into()),
+            Some(finish.into()),
             Some(Usage { prompt_tokens: 10, completion_tokens: 14, total_tokens: 24, ..Default::default() }),
         ),
     ])
@@ -214,6 +220,56 @@ async fn reasoning_only_answer_after_a_tool_retries_instead_of_ending() {
 
     assert_eq!(provider.calls.lock().unwrap().len(), 3, "the reasoning-only answer is retried");
     assert!(matches!(out.messages.last(), Some(ChatMessage::Assistant(a)) if a.content.as_deref() == Some("Recovered.")), "{:?}", out.messages.last());
+}
+
+/// A thinking model that spends its whole output limit on reasoning, right
+/// after a tool result, was resent the same request with no note.
+#[tokio::test(start_paused = true)]
+async fn reasoning_cut_off_at_the_output_limit_continues_with_a_note() {
+    use appv3_providers::mock::MockProvider;
+    let provider = Arc::new(MockProvider::new(vec![MockProvider::tool_call("c1", "missing_tool", "{}"), reasoning_only("length"), MockProvider::text("Continued.")]));
+    let agent = Agent::new(provider.clone(), "code", "You help.", vec![], Some("mock:mock".into()));
+    let root = tempfile::tempdir().unwrap();
+
+    let out = agent.run(vec![ChatMessage::user("check CI")], run_opts(root.path(), None)).await.unwrap();
+
+    let calls = provider.calls.lock().unwrap();
+    assert_eq!(calls.len(), 3);
+    let sent = &calls[2].0;
+    assert!(matches!(sent.last(), Some(ChatMessage::User { content: Some(c), .. }) if c == TRUNCATED_REPLY_NOTICE), "{:?}", sent.last());
+    let kept = out.messages.iter().any(|m| matches!(m, ChatMessage::Assistant(a) if a.reasoning_content.as_deref() == Some("Thinking it through, but not answering.")));
+    assert!(kept, "the cut-off reasoning stays in the transcript: {:?}", out.messages);
+    assert!(matches!(out.messages.last(), Some(ChatMessage::Assistant(a)) if a.content.as_deref() == Some("Continued.")), "{:?}", out.messages.last());
+}
+
+/// A model that always hits the output limit ends with an error instead of
+/// looping until the iteration limit.
+#[tokio::test(start_paused = true)]
+async fn replies_cut_off_four_times_in_a_row_end_the_turn_with_an_error() {
+    use appv3_providers::mock::MockProvider;
+    let provider = Arc::new(MockProvider::new((0..4).map(|_| reasoning_only("length")).collect()));
+    let agent = Agent::new(provider.clone(), "code", "You help.", vec![], Some("mock:mock".into()));
+    let root = tempfile::tempdir().unwrap();
+
+    let err = agent.run(vec![ChatMessage::user("prove it")], run_opts(root.path(), None)).await.unwrap_err();
+
+    assert_eq!(provider.calls.lock().unwrap().len(), 4);
+    assert!(err.to_string().contains("output token limit 4 times in a row"), "{err}");
+}
+
+/// After one of the loop's own notes, a reply that is only thinking used to
+/// end the turn: the retry only followed tool results.
+#[tokio::test(start_paused = true)]
+async fn reasoning_only_answer_after_a_hidden_note_retries_instead_of_ending() {
+    use appv3_providers::mock::MockProvider;
+    let provider = Arc::new(MockProvider::new(vec![reasoning_only("length"), reasoning_only_stop(), MockProvider::text("Done.")]));
+    let agent = Agent::new(provider.clone(), "code", "You help.", vec![], Some("mock:mock".into()));
+    let root = tempfile::tempdir().unwrap();
+
+    let out = agent.run(vec![ChatMessage::user("prove it")], run_opts(root.path(), None)).await.unwrap();
+
+    assert_eq!(provider.calls.lock().unwrap().len(), 3, "the thinking-only reply after the note is retried");
+    assert!(matches!(out.messages.last(), Some(ChatMessage::Assistant(a)) if a.content.as_deref() == Some("Done.")), "{:?}", out.messages.last());
 }
 
 /// Bad JSON arguments are dropped while streaming, which used to leave the

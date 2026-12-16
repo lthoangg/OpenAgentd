@@ -5,15 +5,21 @@
  * can pass fresh closures every render without re-registering (which would
  * also change their order).
  */
-import { createContext, createElement, useContext, useEffect, useMemo, useRef, type ReactNode } from 'react'
+import { createContext, createElement, useContext, useEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from 'react'
 
-import { APP_SHORTCUTS, chordOf, type AppShortcut, type AppShortcutName } from '@/lib/app-shortcuts'
+import { APP_SHORTCUTS, chordOf, getKeymapVersion, subscribeKeymap, type AppShortcut, type AppShortcutName } from '@/lib/app-shortcuts'
 
 import { chordId, type KeyChord } from './chord'
 import { installKeyboard, registerShortcut, type ShortcutHandler, type ShortcutOptions } from './dispatcher'
 import { pushLayer, removeLayer, type LayerKind } from './layers'
 
+/** Re-render when the user's keymap changes, so app chords computed during render follow it. */
+function useKeymapVersion(): number {
+  return useSyncExternalStore(subscribeKeymap, getKeymapVersion, getKeymapVersion)
+}
+
 export function useShortcut(chord: KeyChord | null, handler: ShortcutHandler, options: ShortcutOptions = {}): void {
+  useKeymapVersion()
   const latest = useRef({ handler, options })
   latest.current = { handler, options }
   const id = chord ? chordId(chord) : null
@@ -45,6 +51,7 @@ export function useAppShortcut(name: AppShortcutName, handler: ShortcutHandler, 
 
 /** Several shortcuts at once, e.g. a shell's shortcut map. */
 export function useShortcuts(entries: ShortcutEntry[], shared: ShortcutOptions = {}): void {
+  useKeymapVersion()
   const latest = useRef({ entries, shared })
   latest.current = { entries, shared }
   const ids = entries.map((entry) => chordId(entry.chord)).join('|')

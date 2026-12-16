@@ -1,0 +1,88 @@
+// Settings → Keyboard shortcuts: a recorded key replaces the default and
+// works at once, a plugin's default shortcut runs its command, typing in the
+// composer is never taken, and Reset goes back to the default.
+// Feature notes: ../../features/keymap.md
+import { mkdirSync, writeFileSync } from "node:fs"
+
+export default async function keymap({ page, expect, step, phone, open, newSessionInDemo, sandbox, api, run }) {
+  const dialog = page.getByRole("dialog", { name: "Settings" })
+  const dashboardHeading = page.getByRole("heading", { name: "Dashboard", exact: true })
+  const dir = `${sandbox}/config/plugins/key-demo`
+  mkdirSync(`${dir}/dev.openagentd`, { recursive: true })
+  writeFileSync(`${dir}/plugin.json`, JSON.stringify({
+    $schema: "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+    name: "key-demo",
+    extensions: { "dev.openagentd": { api: 2, contributes: {
+      commands: [{ id: "ping", title: "Ping the demo", run: "ping" }],
+      keybindings: [{ command: "ping", key: "Mod+Alt+P" }],
+    } } },
+  }))
+  writeFileSync(`${dir}/dev.openagentd/plugin.ts`, `export default { commands: { ping(ctx) { ctx.toast("Pinged ${run}", "success"); return { ok: true } } } }\n`)
+  await api("POST", "/plugins/reload")
+  await api("PUT", "/settings/keybindings", { bindings: [] })
+
+  const openPage = async () => {
+    if (phone) {
+      await open("/")
+      await page.getByRole("button", { name: "Settings", exact: true }).first().click()
+      await page.getByRole("button", { name: /^Keyboard shortcuts/ }).first().click()
+    } else {
+      await open("/")
+      await page.getByRole("button", { name: "Settings", exact: true }).click()
+      await dialog.getByRole("searchbox", { name: "Search settings" }).fill("keyboard")
+      await dialog.getByRole("list", { name: "Search results" }).getByRole("button", { name: /^Keyboard shortcuts/ }).first().click()
+    }
+    await expect(page.getByRole("heading", { name: "Keyboard shortcuts" }).first()).toBeAttached()
+  }
+
+  await step("Settings → Keyboard shortcuts lists the app's keys and the plugin's command with its default", async () => {
+    await openPage()
+    await expect(page.getByText("Dashboard and the last session", { exact: true })).toBeVisible()
+    await expect(page.getByText("Ping the demo (key-demo)", { exact: true })).toBeVisible()
+  })
+
+  if (phone) return
+
+  await step("a recorded key replaces the default and is saved on the server", async () => {
+    await page.getByRole("button", { name: "Change the shortcut for Dashboard and the last session" }).click()
+    await page.keyboard.press("ControlOrMeta+Shift+Y")
+    await expect(page.getByRole("button", { name: "Reset Dashboard and the last session" })).toBeVisible()
+    const saved = await api("GET", "/settings/keybindings")
+    expect(saved.bindings).toEqual([{ command: "app.dashboardToggle", key: "Mod+Shift+Y" }])
+  })
+
+  await step("the new key opens the Dashboard and the old one no longer does", async () => {
+    await page.keyboard.press("Escape")
+    await expect(dialog).toHaveCount(0)
+    // From a new session (a restored route could be the Dashboard already).
+    await newSessionInDemo()
+    await expect(dashboardHeading).toHaveCount(0)
+    await page.keyboard.press("ControlOrMeta+e")
+    await expect(dashboardHeading).toHaveCount(0)
+    await page.keyboard.press("ControlOrMeta+Shift+Y")
+    await expect(dashboardHeading).toBeVisible()
+  })
+
+  await step("the plugin's default shortcut runs its command", async () => {
+    await page.keyboard.press("ControlOrMeta+Alt+P")
+    await expect(page.getByText(`Pinged ${run}`)).toBeVisible()
+  })
+
+  await step("typing in the composer is never taken by a shortcut", async () => {
+    await page.keyboard.press("ControlOrMeta+Shift+Y")
+    await expect(dashboardHeading).toHaveCount(0)
+    const input = page.getByRole("textbox", { name: "Message input" })
+    await input.click()
+    await page.keyboard.type(`Yes PING ${run}`)
+    await expect(input).toContainText(`Yes PING ${run}`)
+    await expect(dashboardHeading).toHaveCount(0)
+  })
+
+  await step("Reset puts the default back", async () => {
+    await openPage()
+    await page.getByRole("button", { name: "Reset Dashboard and the last session" }).click()
+    await expect(page.getByRole("button", { name: "Reset Dashboard and the last session" })).toHaveCount(0)
+    const saved = await api("GET", "/settings/keybindings")
+    expect(saved.bindings).toEqual([])
+  })
+}

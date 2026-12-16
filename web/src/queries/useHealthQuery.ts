@@ -39,6 +39,8 @@ export const CAPABILITY = {
   mcpEvents: 'events.mcp_status_changed',
   /** `/name args` runs the user's command file on the server: send it as typed. */
   commandFiles: 'chat.command_files',
+  /** The user's keymap lives on the server (`/settings/keybindings`). */
+  keybindings: 'api.keybindings',
 } as const
 
 /**

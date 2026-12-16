@@ -45,6 +45,8 @@ export interface PluginContribution {
   settings_page?: boolean
   /** Status chips contributed to the workspace header (API v2). */
   status_items?: PluginStatusItemContribution[]
+  /** Default shortcuts for its commands, spelled Mod+Alt+T; the user's keymap overrides them. */
+  keybindings?: { command: string; key: string }[]
 }
 
 export interface PluginContributionsResponse {

@@ -9,7 +9,7 @@ import { HISTORY_ALT_BACK, HISTORY_ALT_FORWARD, usesAltArrowHistory } from '@/li
 
 const srcDir = fileURLToPath(new URL('../../', import.meta.url))
 /** Only the table and the low-level helpers may spell out a key. */
-const ALLOWED = new Set(['lib/app-shortcuts.ts', 'lib/keyboard-shortcut.ts'])
+const ALLOWED = new Set(['lib/app-shortcuts.ts', 'lib/keymap.ts', 'lib/keyboard-shortcut.ts'])
 const LITERAL_SHORTCUT = /['"`]Mod\+|formatShortcut\(\s*['"`]|dispatchShortcutKey\(\s*['"`]/
 
 describe('APP_SHORTCUTS', () => {

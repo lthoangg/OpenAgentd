@@ -43,6 +43,8 @@ const DesktopApprovalWatcher = lazy(() =>
 const ComputerNameSync = lazy(() =>
   import('@/components/computers/ComputerNameSync').then((module) => ({ default: module.ComputerNameSync })),
 )
+// The user's keymap and plugins' shortcuts: the defaults work until it loads.
+const KeymapSync = lazy(() => import('@/components/keyboard/KeymapSync').then((module) => ({ default: module.KeymapSync })))
 
 // Settings and Telemetry stay out of the startup bundle; they load while the
 // app is idle after it starts (or when opened first), so they open at once.
@@ -168,6 +170,9 @@ export function Root() {
         </Suspense>
       )}
       <PluginNoticeGate />
+      <Suspense fallback={null}>
+        <KeymapSync />
+      </Suspense>
       <SkipLink />
       <MacTitleBar />
       <WindowCaptionButtons />

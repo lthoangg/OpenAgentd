@@ -32,7 +32,8 @@ export interface ShortcutHelpOptions {
 }
 
 export function shortcutHelp(os: OS, { desktopApp = false }: ShortcutHelpOptions = {}): ShortcutHelpGroup[] {
-  const app = (name: AppShortcutName, label: string): ShortcutHelpEntry => ({ label, keys: [formatChord(chordOf(APP_SHORTCUTS[name]), os)], shortcuts: [name] })
+  // A shortcut the user unbound shows with no key.
+  const app = (name: AppShortcutName, label: string): ShortcutHelpEntry => ({ label, keys: APP_SHORTCUTS[name].unbound ? [] : [formatChord(chordOf(APP_SHORTCUTS[name]), os)], shortcuts: [name] })
   const keys = (label: string, ...chords: KeyChord[]): ShortcutHelpEntry => ({ label, keys: chords.map((chord) => formatChord(chord, os)) })
   // iPadOS with a keyboard follows macOS: ⌘ is its primary modifier too.
   const mac = isPrimaryModifierOS(os)

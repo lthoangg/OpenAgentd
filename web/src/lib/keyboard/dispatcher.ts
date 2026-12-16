@@ -23,7 +23,7 @@
  * ``false`` passes the key on.
  */
 import { getPlatform } from '@/hooks/use-platform'
-import { APP_SHORTCUT_CHORDS } from '@/lib/app-shortcuts'
+import { appShortcutChords } from '@/lib/app-shortcuts'
 import { isEditableTarget } from '@/lib/is-editable-target'
 
 import { isImeComposing, matchChord, type KeyChord } from './chord'
@@ -177,7 +177,7 @@ export function dispatchKey(event: KeyboardEvent): void {
     }
     if (run(switchers, event)) return
   }
-  if (app.length > 0 || APP_SHORTCUT_CHORDS.some((chord) => matchChord(event, chord, os))) {
+  if (app.length > 0 || appShortcutChords().some((chord) => matchChord(event, chord, os))) {
     event.preventDefault()
   }
 }

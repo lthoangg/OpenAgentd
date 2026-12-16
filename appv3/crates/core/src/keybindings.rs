@@ -97,6 +97,9 @@ pub fn normalize_key(raw: &str) -> Result<String, String> {
     if !cmd && !ctrl {
         return Err(format!("'{raw}' needs Mod (⌘ or Ctrl) or Ctrl, so it never fires while you type"));
     }
+    if cmd && ctrl {
+        return Err(format!("'{raw}' has both Mod and Ctrl; use one (off macOS they are the same key)"));
+    }
     let key = if key.chars().count() == 1 {
         key.to_uppercase()
     } else if let Some(named) = NAMED_KEYS.iter().find(|n| n.eq_ignore_ascii_case(key)) {
@@ -185,6 +188,7 @@ mod tests {
         assert_eq!(normalize_key("Mod++").unwrap(), "Mod++");
         assert!(normalize_key("Alt+Shift+G").unwrap_err().contains("never fires while you type"));
         assert!(normalize_key("G").is_err());
+        assert!(normalize_key("Mod+Ctrl+G").unwrap_err().contains("both Mod and Ctrl"));
         assert!(normalize_key("Mod+Hyper+G").unwrap_err().contains("unknown modifier"));
         assert!(normalize_key("Mod+Banana").unwrap_err().contains("unknown key"));
     }

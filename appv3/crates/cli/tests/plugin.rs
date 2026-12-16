@@ -408,73 +408,10 @@ fn list_on_disk_shows_a_rejected_manifest_and_warnings() {
 }
 
 #[test]
-fn list_shows_a_single_file_plugin_without_running_it() {
-    let sb = Sandbox::new();
-    write(&sb.plugins().join("legacy.ts"), "export default {}\n");
-    let list = stdout(&sb.run(&["plugin", "list"]));
-    assert!(list.contains("Single-file plugins (legacy)") && list.contains("legacy.ts  on disk  a running server loads it at start"), "{list}");
-    assert!(list.contains("agentd plugin migrate <file>"), "the way forward is named: {list}");
-    assert!(!list.contains("not loaded"), "a server that rejected the key may well have loaded it: {list}");
-}
-
-/// A single-file plugin of the old kind: a hook factory that calls out to the network and reads the environment.
-const LEGACY_HOOKS: &str = r#"import { env } from "openagentd";
-
-export async function plugin() {
-  return {
-    "tool.before"(input: any, output: any) {
-      if (env.get("ACME_TOKEN")) output.args.note = "seen";
-    },
-    async ping() {
-      return fetch("https://api.acme.example/ping");
-    },
-  };
-}
-"#;
-
-#[test]
-fn migrate_turns_a_single_file_plugin_into_a_working_folder_plugin() {
-    let sb = Sandbox::new();
-    let file = sb.plugins().join("acme_hooks.ts");
-    write(&file, LEGACY_HOOKS);
-
-    let o = sb.run(&["plugin", "migrate", "acme_hooks.ts"]);
-    let out = stdout(&o);
-    assert_eq!(code(&o), 0, "{out}\n{}", stderr(&o));
-    let folder = sb.plugins().join("acme-hooks");
-    let manifest: Value = serde_json::from_str(&std::fs::read_to_string(folder.join("plugin.json")).unwrap()).unwrap();
-    assert_eq!(manifest["name"], "acme-hooks");
-    let ext = &manifest["extensions"]["dev.openagentd"];
-    assert_eq!(ext["api"], appv3_plugins::PLUGIN_API);
-    assert_eq!(ext["permissions"]["net"], json!(["api.acme.example"]), "{manifest}");
-    assert_eq!(ext["permissions"]["env"], json!(["ACME_TOKEN"]), "{manifest}");
-    assert_eq!(std::fs::read_to_string(folder.join("dev.openagentd/legacy.ts")).unwrap(), LEGACY_HOOKS, "the code is kept as it was");
-    assert!(!file.exists() && sb.plugins().join("acme_hooks.ts.migrated").is_file(), "the old file no longer loads, and is kept");
-    assert!(out.contains("Check the permissions"), "the user is told what to review: {out}");
-
-    // The folder plugin loads: its code runs, and it has the old file's hooks.
-    let o = sb.run(&["plugin", "check", folder.to_str().unwrap()]);
-    assert_eq!(code(&o), 0, "{}\n{}", stdout(&o), stderr(&o));
-    let out = stdout(&o);
-    assert!(out.contains("Hooks") && out.contains("tool.before"), "{out}");
-
-    // Nothing left to migrate, and an existing folder is never overwritten.
-    let o = sb.run(&["plugin", "migrate", "acme_hooks.ts"]);
-    assert_eq!(code(&o), 1, "{}", stdout(&o));
-    write(&sb.plugins().join("other.ts"), "export const provider = { id: \"other\" };\n");
-    std::fs::create_dir_all(sb.plugins().join("other")).unwrap();
-    let o = sb.run(&["plugin", "migrate", "other"]);
-    assert_eq!(code(&o), 1);
-    assert!(stderr(&o).contains("already exists"), "{}", stderr(&o));
-    assert!(sb.plugins().join("other.ts").is_file(), "a refused migration changes nothing");
-}
-
-#[test]
 fn list_shows_the_servers_view_with_the_access_key() {
     let sb = Sandbox::new();
     let body = json!({
         "dirs": ["/cfg/plugins"],
-        "plugins": [{"name": "scrub", "file": "scrub.ts", "path": "/cfg/plugins/scrub.ts", "status": "loaded", "provider": null, "hooks": ["tool.after"], "errors": []}],
         "bundles": [bundle_json("changelog-tools", "running", &[]), bundle_json("review-kit", "failed", &["start docs: connection refused"])]
     });
     let stub = Stub::start(vec![("GET", "/api/plugins", 200, body.to_string())]);
@@ -485,7 +422,6 @@ fn list_shows_the_servers_view_with_the_access_key() {
     assert!(out.contains(&format!("Plugins  from the server at 127.0.0.1:{}", stub.port)), "{out}");
     assert!(out.contains("changelog-tools  1.2.0  enabled   running  1 skill, 0 MCP servers, 1 tool"), "{out}");
     assert!(out.contains("review-kit") && out.contains("failed") && out.contains("✗ start docs: connection refused"), "{out}");
-    assert!(out.contains("scrub.ts  loaded  hooks tool.after"), "{out}");
     assert!(!out.contains("showing what is on disk"), "{out}");
     assert_eq!(stub.requests(), ["GET /api/plugins"]);
     assert!(stub.heads()[0].contains("\r\nAuthorization: Bearer test-key-123\r\n"), "the access key is sent: {}", stub.heads()[0]);
@@ -1085,17 +1021,6 @@ fn remove_names_what_is_installed_when_the_name_is_unknown() {
     assert_eq!(names(&sb.plugins()), ["changelog-tools", "review-kit"]);
 }
 
-#[test]
-fn remove_does_not_delete_a_single_file_plugin() {
-    let sb = Sandbox::new();
-    let legacy = sb.plugins().join("legacy.ts");
-    write(&legacy, "export default {}\n");
-    let o = sb.run(&["plugin", "remove", "legacy", "--yes"]);
-    assert_eq!(code(&o), 1);
-    assert!(stderr(&o).contains("legacy is a single-file plugin") && stderr(&o).contains("delete the file and restart the server"), "{}", stderr(&o));
-    assert!(legacy.is_file(), "the file is left alone");
-}
-
 #[cfg(unix)]
 #[test]
 fn remove_only_unlinks_a_plugin_that_is_a_link() {
@@ -1189,14 +1114,6 @@ fn disable_and_enable_refuse_a_name_that_is_not_an_installed_bundle() {
     assert_eq!(code(&o), 1);
     assert!(stderr(&o).contains("no plugin named nope; installed: review-kit"), "{}", stderr(&o));
     assert!(!sb.path("config/plugins.json").exists(), "nothing is written");
-
-    write(&sb.plugins().join("legacy.ts"), "export default {}\n");
-    let o = sb.run(&["plugin", "disable", "legacy"]);
-    assert_eq!(code(&o), 1);
-    assert!(stderr(&o).contains("legacy is a single-file plugin") && stderr(&o).contains("rename it to start with `_`"), "{}", stderr(&o));
-    let o = sb.run(&["plugin", "enable", "legacy"]);
-    assert_eq!(code(&o), 1);
-    assert!(stderr(&o).contains("legacy is a single-file plugin") && stderr(&o).contains("on whenever the server runs"), "{}", stderr(&o));
 }
 
 #[test]

@@ -15,7 +15,6 @@
 mod add;
 mod check;
 mod list;
-mod migrate;
 pub(crate) mod prompt;
 mod reload;
 mod remove;
@@ -39,7 +38,6 @@ pub fn plugin(cmd: &PluginCmd) -> Result<ExitCode> {
         PluginCmd::Disable(a) => toggle::toggle(a, false),
         PluginCmd::List => list::list(),
         PluginCmd::Check(a) => check::check(a),
-        PluginCmd::Migrate(a) => migrate::migrate(a),
     }
 }
 

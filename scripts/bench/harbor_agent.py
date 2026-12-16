@@ -113,7 +113,9 @@ class OpenAgentd(BaseInstalledAgent):
                 logs=self.environment_logs_dir.as_posix(),
                 ca_file=_CA,
             ),
-            env={"OPENAGENTD_CONFIG_DIR": _CONFIG},
+            # The app log goes beside the run's output, which is kept even
+            # when the run times out.
+            env={"OPENAGENTD_CONFIG_DIR": _CONFIG, "OPENAGENTD_STATE_DIR": f"{self.environment_logs_dir.as_posix()}/state"},
         )
 
     def populate_context_post_run(self, context: AgentContext) -> None:

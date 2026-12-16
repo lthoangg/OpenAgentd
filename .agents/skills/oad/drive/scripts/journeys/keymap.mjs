@@ -43,6 +43,14 @@ export default async function keymap({ page, expect, step, phone, open, newSessi
 
   if (phone) return
 
+  await step("Escape stops the recorder and leaves Settings open", async () => {
+    await page.getByRole("button", { name: "Change the shortcut for Dashboard and the last session" }).click()
+    await expect(page.getByRole("button", { name: "Press the new keys for Dashboard and the last session" })).toBeVisible()
+    await page.keyboard.press("Escape")
+    await expect(page.getByRole("button", { name: "Change the shortcut for Dashboard and the last session" })).toBeVisible()
+    await expect(dialog).toBeVisible()
+  })
+
   await step("a recorded key replaces the default and is saved on the server", async () => {
     await page.getByRole("button", { name: "Change the shortcut for Dashboard and the last session" }).click()
     await page.keyboard.press("ControlOrMeta+Shift+Y")

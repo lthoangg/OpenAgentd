@@ -18,6 +18,7 @@ import { isPrimaryModifierOS } from '@/lib/keyboard-shortcut'
 import { DEFAULT_APP_SHORTCUTS, shortcutLabel, type AppShortcutName } from '@/lib/app-shortcuts'
 import { appCommandId, parseShortcutKey, shortcutKey } from '@/lib/keyboard/keymap'
 import { shortcutHelp } from '@/lib/keyboard/help'
+import { useKeyLayer } from '@/lib/keyboard/hooks'
 import { useKeybindingsQuery, useSaveKeybindings } from '@/queries/useKeybindingsQuery'
 import { usePluginContributionsQuery } from '@/queries/usePluginContributionsQuery'
 import { useToastStore } from '@/stores/useToastStore'
@@ -54,6 +55,8 @@ export function KeyboardSettingsPage() {
   const push = useToastStore((s) => s.push)
   const [query, setQuery] = useState('')
   const [recording, setRecording] = useState<string | null>(null)
+  // While it listens, Escape stops the recorder instead of closing Settings.
+  useKeyLayer(recording !== null, { kind: 'transient', onClose: () => setRecording(null) })
 
   const groups = useMemo<Group[]>(() => {
     const mine = new Map(keymap.bindings.map((b) => [b.command, b.key]))

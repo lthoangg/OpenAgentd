@@ -6,12 +6,16 @@ use crate::ui::coded;
 use anyhow::{anyhow, Result};
 use appv3_agent::service::RawAttachment;
 use appv3_agent::session::AgentSession;
-use appv3_agent::{manager, service, stream_store};
+use appv3_agent::session_activity::{self, SessionActivity};
+use appv3_agent::{background_commands, manager, service, stream_store};
 use std::sync::Arc;
 
 pub struct Local {
     pool: appv3_db::DbPool,
     session: Arc<AgentSession>,
+    /// `session_turn_started` events, so a turn a background command's
+    /// report starts is attached to the moment it starts.
+    turn_started: tokio::sync::Mutex<tokio::sync::mpsc::UnboundedReceiver<serde_json::Value>>,
     /// Taken once by the caller.
     pub started: Option<Started>,
 }
@@ -23,6 +27,9 @@ impl Local {
         // limit. A cache younger than its TTL is used as is.
         appv3_providers::registry::refresh_model_registry(false).await;
         manager::init(pool.clone(), appv3_agent::loader::default_provider_factory());
+        // A background command's end report starts the session's next turn,
+        // as on a server; the run follows that turn too (see `super::next_turn`).
+        background_commands::install();
         let Some(session) = manager::get_or_start_agent_session(m.workspace, Some(m.session_id)).await.map_err(|e| anyhow!("{e}"))? else {
             return Err(coded(3, "no agent is configured", Some("open the app once to set up the agent, or check `agentd doctor`")));
         };
@@ -40,16 +47,42 @@ impl Local {
             ..Default::default()
         };
         let (session_id, _, _) = service::dispatch_user_message(&session, dispatch).await.map_err(|e| anyhow!("{e}"))?;
-        let events: super::Events = match stream_store::store().attach(&session_id) {
-            Some(mut sub) => Box::pin(async_stream::stream! {
-                while let Some(ev) = sub.next().await {
-                    yield Ok((ev.event.clone(), ev.data.clone()));
-                }
-            }),
-            None => Box::pin(futures::stream::empty()),
-        };
+        let events = attach(&session_id).unwrap_or_else(|| Box::pin(futures::stream::empty()));
         let lead = vec![session.name()];
-        Ok(Local { pool, session, started: Some(Started { session_id, events, lead }) })
+        let turn_started = tokio::sync::Mutex::new(appv3_agent::broadcaster::broadcaster().tap("session_turn_started"));
+        Ok(Local { pool, session, turn_started, started: Some(Started { session_id, events, lead }) })
+    }
+
+    /// The events of the turn running now, if one runs.
+    pub fn attach(&self, session_id: &str) -> Option<super::Events> {
+        attach(session_id)
+    }
+
+    /// The lead's newest messages, oldest first, as the API shows them.
+    pub async fn messages(&self, session_id: &str) -> Result<Vec<serde_json::Value>> {
+        let (rows, _, _) = appv3_db::history_page(&self.pool, session_id, None).await?;
+        Ok(rows.iter().map(|m| serde_json::json!({"id": m.id, "role": m.role, "kind": m.kind, "content": m.content})).collect())
+    }
+
+    /// Waits up to `most` for a turn of `session_id` to start.
+    pub async fn wait_for_turn(&self, session_id: &str, most: std::time::Duration) {
+        let mut rx = self.turn_started.lock().await;
+        let started = async {
+            while let Some(ev) = rx.recv().await {
+                if ev.get("session_id").and_then(serde_json::Value::as_str).is_some_and(|s| appv3_db::codec::api_uuid(s) == session_id) {
+                    return;
+                }
+            }
+            std::future::pending::<()>().await
+        };
+        let _ = tokio::time::timeout(most, started).await;
+    }
+
+    /// Whether the session will run again by itself: a turn runs, or it
+    /// waits for a background command (or a session it sent work to) whose
+    /// report starts its next turn.
+    pub async fn owes_a_turn(&self, session_id: &str) -> bool {
+        matches!(session_activity::current(&self.pool, session_id).await, SessionActivity::Working | SessionActivity::Waiting)
     }
 
     pub async fn interrupt(&self, session_id: &str) {
@@ -60,4 +93,13 @@ impl Local {
         appv3_api::routes::agent::chat::delete_session(&self.pool, session_id).await?;
         Ok(())
     }
+}
+
+fn attach(session_id: &str) -> Option<super::Events> {
+    let mut sub = stream_store::store().attach(session_id)?;
+    Some(Box::pin(async_stream::stream! {
+        while let Some(ev) = sub.next().await {
+            yield Ok((ev.event.clone(), ev.data.clone()));
+        }
+    }))
 }

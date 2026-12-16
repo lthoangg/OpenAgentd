@@ -4,6 +4,11 @@
 //! a session open in the app is never driven by two processes and the app
 //! shows the run live. Otherwise the agent runs in this process (`local`).
 //!
+//! A turn that ends while the session waits for a background command does
+//! not end the run: the command's report starts the next turn, as in the
+//! app, and the run follows it (`next_turn`) until a turn ends with nothing
+//! pending, or `--timeout` passes.
+//!
 //! `--output text` prints the lead agent's reply; `events` (`--json`) one
 //! `{"event": …, "data": …}` line per stream event, starting with the
 //! `session` event that carries the session id; `result` one JSON object at
@@ -30,6 +35,9 @@ use std::pin::Pin;
 /// watches a one-shot run, and a script around it cannot tell a longer wait
 /// from a hang.
 const QUOTA_WAIT_LIMIT_SECONDS: f64 = 900.0;
+
+/// How often a run whose turn ended looks for the session's next turn.
+const NEXT_TURN_POLL: std::time::Duration = std::time::Duration::from_millis(100);
 
 /// A turn's stream events as `(event, data)`.
 type Events = Pin<Box<dyn Stream<Item = Result<(String, String)>>>>;
@@ -124,6 +132,36 @@ impl Backend {
             Backend::Remote(r) => r.delete(session_id).await,
         }
     }
+
+    async fn attach(&self, session_id: &str) -> Result<Option<Events>> {
+        match self {
+            Backend::Local(l) => Ok(l.attach(session_id)),
+            Backend::Remote(r) => r.attach(session_id).await,
+        }
+    }
+
+    async fn owes_a_turn(&self, session_id: &str) -> Result<bool> {
+        match self {
+            Backend::Local(l) => Ok(l.owes_a_turn(session_id).await),
+            Backend::Remote(r) => Ok(r.state(session_id).await?.1),
+        }
+    }
+
+    async fn messages(&self, session_id: &str) -> Result<Vec<Value>> {
+        match self {
+            Backend::Local(l) => l.messages(session_id).await,
+            Backend::Remote(r) => r.messages(session_id).await,
+        }
+    }
+
+    /// Waits up to `most` for the session's next turn to start; a server's
+    /// is looked for again after the full wait.
+    async fn wait_for_turn(&self, session_id: &str, most: std::time::Duration) {
+        match self {
+            Backend::Local(l) => l.wait_for_turn(session_id, most).await,
+            Backend::Remote(_) => tokio::time::sleep(most).await,
+        }
+    }
 }
 
 /// What the message sent: the session, its event stream, and the names
@@ -142,6 +180,42 @@ enum Ending {
     Stop,
     TimedOut,
     Interrupted,
+}
+
+/// What a run finds after a turn ends.
+enum Next {
+    /// The session's next turn runs: its events.
+    Turn(Events),
+    /// Nothing will run the session again: the run is over.
+    Idle,
+    TimedOut,
+    Interrupted,
+}
+
+/// After a turn ends, waits for the session's next one while the session
+/// still owes one: a background command it waits for starts a turn with its
+/// report when it ends, as in the app. A run ends only when a turn ends with
+/// nothing pending.
+async fn next_turn(backend: &Backend, session_id: &str, deadline: Option<tokio::time::Instant>) -> Result<Next> {
+    loop {
+        if let Some(events) = backend.attach(session_id).await? {
+            return Ok(Next::Turn(events));
+        }
+        if !backend.owes_a_turn(session_id).await? {
+            // A turn that started between the two reads still counts.
+            return Ok(match backend.attach(session_id).await? {
+                Some(events) => Next::Turn(events),
+                None => Next::Idle,
+            });
+        }
+        if deadline.is_some_and(|d| tokio::time::Instant::now() >= d) {
+            return Ok(Next::TimedOut);
+        }
+        tokio::select! {
+            () = backend.wait_for_turn(session_id, NEXT_TURN_POLL) => {}
+            _ = tokio::signal::ctrl_c() => return Ok(Next::Interrupted),
+        }
+    }
 }
 
 async fn follow_events(f: &mut Follow, events: &mut Events, deadline: Option<tokio::time::Instant>) -> Result<Ending> {
@@ -204,34 +278,41 @@ async fn run_turn(args: &RunArgs, input: Input) -> Result<()> {
         writeln!(out, "{}", follow::json_line(&ev.event, &ev.data))?;
         out.flush()?;
     }
-    let ending = follow_events(&mut f, &mut events, deadline).await?;
+    let mut ending = follow_events(&mut f, &mut events, deadline).await?;
     drop(events);
+    if matches!(ending, Ending::Ended) {
+        settle_if_unseen(&mut f, &backend, &session_id, deadline, args, output).await?;
+    }
+    // The newest reply the run has shown: a turn that ran and ended between
+    // two looks (too quickly to attach to) is read from the history after it.
+    let mut seen = if matches!(ending, Ending::Ended) && f.end.is_none() { remote::newest_reply(&backend.messages(&session_id).await?) } else { None };
+    while matches!(ending, Ending::Ended) && f.end.is_none() {
+        ending = match next_turn(&backend, &session_id, deadline).await? {
+            Next::Idle => {
+                let unseen = remote::replies_since(&backend.messages(&session_id).await?, seen.as_deref());
+                f.add_unseen(&mut std::io::stdout().lock(), &unseen)?;
+                break;
+            }
+            Next::TimedOut => Ending::TimedOut,
+            Next::Interrupted => Ending::Interrupted,
+            Next::Turn(mut events) => {
+                f.next_turn();
+                let ending = follow_events(&mut f, &mut events, deadline).await?;
+                drop(events);
+                if f.saw_done {
+                    seen = remote::newest_reply(&backend.messages(&session_id).await?);
+                }
+                ending
+            }
+        };
+    }
     let mut interrupted = false;
     match ending {
-        Ending::Ended => {
-            if let Backend::Remote(r) = &backend {
-                if !f.saw_done && f.end.is_none() {
-                    // The turn ended before the stream attached (or the
-                    // stream broke off): read the reply from the history.
-                    match r.settle(&session_id, deadline).await? {
-                        Some(reply) => {
-                            if output == RunOutput::Text && !reply.is_empty() {
-                                print!("{reply}");
-                            }
-                            f.reply = reply;
-                        }
-                        None => {
-                            backend.interrupt(&session_id).await;
-                            f.end = Some(End::Limit(format!("the run took longer than --timeout {}", format_duration(args.timeout.unwrap_or_default().as_secs_f64()))));
-                        }
-                    }
-                }
-            }
-        }
+        Ending::Ended => {}
         Ending::Stop => backend.interrupt(&session_id).await,
         Ending::TimedOut => {
             backend.interrupt(&session_id).await;
-            f.end = Some(End::Limit(format!("the run took longer than --timeout {}", format_duration(args.timeout.unwrap_or_default().as_secs_f64()))));
+            f.end = Some(timed_out(args));
         }
         Ending::Interrupted => {
             backend.interrupt(&session_id).await;
@@ -239,6 +320,33 @@ async fn run_turn(args: &RunArgs, input: Input) -> Result<()> {
         }
     }
     finish(args, output, &f, &backend, &session_id, interrupted).await
+}
+
+fn timed_out(args: &RunArgs) -> End {
+    End::Limit(format!("the run took longer than --timeout {}", format_duration(args.timeout.unwrap_or_default().as_secs_f64())))
+}
+
+/// Through a server, a turn that ended before the stream attached (or whose
+/// stream broke off) is read from the history: every reply since the run's
+/// message, of which text output prints what it has not printed yet.
+async fn settle_if_unseen(f: &mut Follow, backend: &Backend, session_id: &str, deadline: Option<tokio::time::Instant>, args: &RunArgs, output: RunOutput) -> Result<()> {
+    let Backend::Remote(r) = backend else { return Ok(()) };
+    if f.saw_done || f.end.is_some() {
+        return Ok(());
+    }
+    match r.settle(session_id, deadline).await? {
+        Some(reply) => {
+            if output == RunOutput::Text {
+                print!("{}", reply.strip_prefix(f.reply.as_str()).unwrap_or(&reply));
+            }
+            f.reply = reply;
+        }
+        None => {
+            backend.interrupt(session_id).await;
+            f.end = Some(timed_out(args));
+        }
+    }
+    Ok(())
 }
 
 async fn finish(args: &RunArgs, output: RunOutput, f: &Follow, backend: &Backend, session_id: &str, interrupted: bool) -> Result<()> {

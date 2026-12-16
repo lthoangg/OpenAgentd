@@ -73,6 +73,8 @@ pub struct Follow {
     /// Any event arrived.
     pub saw_events: bool,
     pub saw_done: bool,
+    /// A later turn began: its first reply text starts a new paragraph.
+    pub new_turn: bool,
 }
 
 /// One NDJSON line; `data` is embedded as JSON (a string if it is not).
@@ -91,7 +93,7 @@ pub fn patched_paths(arguments: &str) -> Vec<String> {
 
 impl Follow {
     pub fn new(output: RunOutput, lead: Vec<String>) -> Follow {
-        Follow { output, lead, reply: String::new(), usage: Usage::default(), files: BTreeSet::new(), end: None, saw_events: false, saw_done: false }
+        Follow { output, lead, reply: String::new(), usage: Usage::default(), files: BTreeSet::new(), end: None, saw_events: false, saw_done: false, new_turn: false }
     }
 
     fn is_lead(&self, agent: Option<&str>) -> bool {
@@ -112,7 +114,10 @@ impl Follow {
         let s = |k: &str| data.get(k).and_then(Value::as_str).filter(|v| !v.is_empty()).map(String::from);
         match event {
             "message" if self.is_lead(data.get("agent").and_then(Value::as_str)) => {
-                if let Some(t) = s("text") {
+                if let Some(mut t) = s("text") {
+                    if std::mem::take(&mut self.new_turn) && !self.reply.is_empty() {
+                        t.insert_str(0, "\n\n");
+                    }
                     if self.output == RunOutput::Text {
                         write!(out, "{t}")?;
                         out.flush()?;
@@ -159,6 +164,28 @@ impl Follow {
             _ => {}
         }
         Ok(Step::Go)
+    }
+
+    /// The session's next turn begins (a background command's report
+    /// started it): what follows is a new turn's events.
+    pub fn next_turn(&mut self) {
+        self.saw_done = false;
+        self.new_turn = true;
+    }
+
+    /// Replies of turns that ran without the run seeing their events, read
+    /// from the history: added as a new paragraph, and printed by text output.
+    pub fn add_unseen(&mut self, out: &mut impl Write, text: &str) -> std::io::Result<()> {
+        if text.is_empty() {
+            return Ok(());
+        }
+        let text = if self.reply.is_empty() { text.to_string() } else { format!("\n\n{text}") };
+        if self.output == RunOutput::Text {
+            write!(out, "{text}")?;
+            out.flush()?;
+        }
+        self.reply += &text;
+        Ok(())
     }
 
     /// The `--output result` object.
@@ -235,5 +262,18 @@ mod tests {
         let mut out = Vec::new();
         f.on(&mut out, "message", r#"{"type":"message","agent":"code","text":"hi"}"#).unwrap();
         assert_eq!(String::from_utf8(out).unwrap(), "{\"event\":\"message\",\"data\":{\"type\":\"message\",\"agent\":\"code\",\"text\":\"hi\"}}\n");
+    }
+
+    #[test]
+    fn each_later_turn_starts_a_new_paragraph() {
+        let mut f = follow(RunOutput::Text);
+        let mut out = Vec::new();
+        f.on(&mut out, "message", r#"{"agent":"code","text":"Started."}"#).unwrap();
+        f.next_turn();
+        f.on(&mut out, "message", r#"{"agent":"code","text":"Built."}"#).unwrap();
+        f.add_unseen(&mut out, "Checked.").unwrap();
+        f.add_unseen(&mut out, "").unwrap();
+        assert_eq!(f.reply, "Started.\n\nBuilt.\n\nChecked.");
+        assert_eq!(String::from_utf8(out).unwrap(), f.reply);
     }
 }

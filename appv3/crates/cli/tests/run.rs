@@ -235,6 +235,63 @@ fn an_ephemeral_run_leaves_no_session() {
     assert!(again.stderr.contains("session not found"), "{}", again.stderr);
 }
 
+/// The model's provider: a background command it waits for, then the end of
+/// its turn, then (once the command's report starts the next turn) the
+/// answer that reads it.
+fn waits_for_a_background_command(command: &'static str) -> impl Fn(usize) -> String + Send + 'static {
+    move |n| match n {
+        0 => calls("shell", json!({"command": command, "background": true, "wait": true})),
+        1 => says("Started the build."),
+        _ => says("The build finished."),
+    }
+}
+
+/// A turn that ends while a background command it waits for still runs:
+/// the run waits, the command's report starts a second turn, and the run
+/// ends after that one.
+#[test]
+fn a_run_waits_for_its_background_command_and_answers_its_report() {
+    let root = tempfile::tempdir().unwrap();
+    let (base, bodies) = provider(waits_for_a_background_command("sleep 1; echo BUILD-OUTPUT-LINE"));
+    let ran = agentd_run(root.path(), &base, true, &["--model", "local:mock-1", "--output", "result", "build it"]);
+    assert_eq!(ran.code, 0, "{}", ran.stderr);
+    let bodies = bodies.lock().unwrap();
+    assert_eq!(bodies.len(), 3, "the report started a second turn");
+    assert!(bodies[2].contains("BUILD-OUTPUT-LINE"), "the second turn read the command's output\n{}", bodies[2]);
+    let result: Value = serde_json::from_str(ran.stdout.trim()).unwrap_or_else(|e| panic!("{e}: {}", ran.stdout));
+    assert_eq!(result["status"], "ok");
+    assert_eq!(result["reply"], "Started the build.\n\nThe build finished.");
+}
+
+/// `--timeout` bounds the whole run, the wait for a background command too.
+#[test]
+fn a_run_waiting_for_a_background_command_still_stops_at_its_timeout() {
+    let root = tempfile::tempdir().unwrap();
+    let (base, bodies) = provider(waits_for_a_background_command("sleep 30"));
+    let started = Instant::now();
+    let ran = agentd_run(root.path(), &base, true, &["--model", "local:mock-1", "--timeout", "3s", "--output", "result", "build it"]);
+    assert_eq!(ran.code, 4, "{}", ran.stderr);
+    assert!(started.elapsed() < Duration::from_secs(20), "it did not wait for the command: {:?}", started.elapsed());
+    assert!(ran.stderr.contains("--timeout"), "{}", ran.stderr);
+    assert_eq!(bodies.lock().unwrap().len(), 2, "no turn after the timeout");
+}
+
+/// Through the server, the run follows the turn the report starts as well.
+#[cfg(unix)]
+#[test]
+fn a_run_through_the_server_waits_for_its_background_command() {
+    let root = tempfile::tempdir().unwrap();
+    let (base, bodies) = provider(waits_for_a_background_command("sleep 1; echo SERVER-BUILD-LINE"));
+    let _server = Server::start(root.path(), &base);
+    let ran = agentd_run(root.path(), &base, true, &["--model", "local:mock-1", "--output", "result", "build it"]);
+    assert_eq!(ran.code, 0, "{}", ran.stderr);
+    let bodies = bodies.lock().unwrap();
+    assert_eq!(bodies.len(), 3, "the report started a second turn");
+    assert!(bodies[2].contains("SERVER-BUILD-LINE"), "{}", bodies[2]);
+    let result: Value = serde_json::from_str(ran.stdout.trim()).unwrap_or_else(|e| panic!("{e}: {}", ran.stdout));
+    assert!(result["reply"].as_str().unwrap().ends_with("The build finished."), "{result}");
+}
+
 /// With this install's server running, the run goes through it (so the app
 /// shows it live and only one process drives the session), and its turn is
 /// still unattended: a question is refused and the run goes on.

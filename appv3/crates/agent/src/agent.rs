@@ -251,12 +251,40 @@ fn has_payload(a: &AssistantMessage) -> bool {
     a.content.as_deref().map(|c| !c.trim().is_empty()).unwrap_or(false) || a.tool_calls.as_ref().map(|t| !t.is_empty()).unwrap_or(false)
 }
 
-fn opt_str(s: Option<&str>) -> String {
-    s.map(String::from).unwrap_or_else(|| "None".into())
-}
-
 fn tool_msg(tc: &ToolCall, content: &str) -> ChatMessage {
     ChatMessage::Tool { content: Some(content.to_string()), tool_call_id: tc.id.clone(), name: Some(tc.function.name.clone()), parts: None, meta: MessageMeta::default() }
+}
+
+/// A user message the model reads and the transcript hides: a note from the
+/// loop itself, with any extra marker keys.
+fn hidden_note(content: &str, markers: &[&str]) -> ChatMessage {
+    let mut e = Map::from_iter([("hidden_from_user".to_string(), json!(true))]);
+    for m in markers {
+        e.insert((*m).to_string(), json!(true));
+    }
+    ChatMessage::User { content: Some(content.to_string()), parts: None, meta: MessageMeta { extra: Some(e), ..MessageMeta::default() } }
+}
+
+/// Back-to-back retries of one kind in a run (an empty reply, a tool call
+/// streaming could not assemble). Progress resets it; the turn fails once
+/// [`Self::CAP`] retries in a row are spent.
+#[derive(Default)]
+struct RetryBudget {
+    used: u32,
+}
+
+impl RetryBudget {
+    const CAP: u32 = 3;
+
+    /// Counts one retry; `false` when it is over the cap.
+    fn take(&mut self) -> bool {
+        self.used += 1;
+        self.used <= Self::CAP
+    }
+
+    fn reset(&mut self) {
+        self.used = 0;
+    }
 }
 
 /// Merge duplicate question calls into the primary call.
@@ -373,9 +401,6 @@ impl Agent {
             if let Some(em) = active_model.as_deref().filter(|s| !s.is_empty()) {
                 m.insert("effective_model".into(), json!(em));
             }
-            for (k, v) in &opts.metadata {
-                m.entry(k.clone()).or_insert_with(|| v.clone());
-            }
         }
         if let Some(cp) = opts.checkpointer {
             cp.seed_state(&mut state);
@@ -390,8 +415,8 @@ impl Agent {
         let mut label = active_model.clone().unwrap_or_else(|| "primary".into());
 
         let mut iteration = 0usize;
-        let mut empty_retries = 0u32;
-        let mut dropped_retries = 0u32;
+        let mut empty_retries = RetryBudget::default();
+        let mut dropped_retries = RetryBudget::default();
         let mut plugin_continuations = 0usize;
         let mut total_tokens = 0i64;
         let mut last_assistant: Option<AssistantMessage> = None;
@@ -552,7 +577,7 @@ impl Agent {
             }
             let dropped = extra.get("dropped_tool_calls").map(crate::util::truthy).unwrap_or(false);
             if !dropped {
-                dropped_retries = 0;
+                dropped_retries.reset();
             }
             // A call cut short by Stop returns nothing; that is the user
             // stopping, not the model answering empty. Thinking streamed
@@ -566,12 +591,12 @@ impl Agent {
                 let aborted = !extra.get("finish_reason").map(crate::util::truthy).unwrap_or(false);
                 let prev_tool = matches!(state.messages.last(), Some(ChatMessage::Tool { .. }));
                 if aborted || prev_tool {
-                    empty_retries += 1;
-                    if empty_retries <= 3 {
-                        tracing::warn!("agent_empty_response_retry agent={} iteration={} attempt={}/3 aborted={}", self.name, iteration, empty_retries, aborted);
+                    if empty_retries.take() {
+                        let n = empty_retries.used;
+                        tracing::warn!("agent_empty_response_retry agent={} iteration={} attempt={}/{} aborted={}", self.name, iteration, n, RetryBudget::CAP, aborted);
                         // Back off 0.5 s, 1 s, 2 s: an instant retry resends the
                         // same request into the same state. Stop ends the wait.
-                        let backoff = Duration::from_millis(500 << (empty_retries - 1));
+                        let backoff = Duration::from_millis(500 << (n - 1));
                         match opts.interrupt.as_ref() {
                             Some(stop) => {
                                 tokio::select! {
@@ -587,16 +612,16 @@ impl Agent {
                         }
                         continue;
                     }
-                    let who = effective.clone().or_else(|| active_model.clone());
+                    let who = effective.clone().or_else(|| active_model.clone()).unwrap_or_else(|| "The model".into());
                     let how = if aborted { "each time disconnecting before signalling end-of-turn" } else { "after a tool result" };
                     return Err(AgentError::Request {
-                        message: format!("{} returned an empty response {} times in a row, {}.", opt_str(who.as_deref()), empty_retries, how),
+                        message: format!("{who} returned an empty response {} times in a row, {how}.", empty_retries.used),
                         status: None,
                         provider: active_model.clone(),
                     });
                 }
             } else if has_payload(&assistant) {
-                empty_retries = 0;
+                empty_retries.reset();
             }
             let mut extra = extra;
             extra.insert("duration_ms".into(), json!(round3(run_start.elapsed().as_secs_f64() * 1000.0)));
@@ -639,11 +664,7 @@ impl Agent {
                 if matches!(finish.as_deref(), Some("max_tokens") | Some("length")) {
                     let dropped_tcs = assistant.meta.extra.as_ref().and_then(|e| e.get("dropped_tool_calls")).map(crate::util::truthy).unwrap_or(false);
                     let content = if dropped_tcs { TRUNCATED_TOOL_CALL_NOTICE } else { TRUNCATED_REPLY_NOTICE };
-                    let mut meta = MessageMeta::default();
-                    let mut e = Map::new();
-                    e.insert("hidden_from_user".into(), json!(true));
-                    meta.extra = Some(e);
-                    state.messages.push(ChatMessage::User { content: Some(content.into()), parts: None, meta });
+                    state.messages.push(hidden_note(content, &[]));
                     Self::sync(opts.checkpointer, &ctx, &mut state).await;
                     continue;
                 }
@@ -652,21 +673,16 @@ impl Agent {
                 // for the user. Tell the model, hidden from the user, and let
                 // it retry with valid arguments, at most 3 times in a row.
                 if dropped {
-                    dropped_retries += 1;
-                    if dropped_retries > 3 {
-                        let who = effective.clone().or_else(|| active_model.clone());
+                    if !dropped_retries.take() {
+                        let who = effective.clone().or_else(|| active_model.clone()).unwrap_or_else(|| "The model".into());
                         return Err(AgentError::Request {
-                            message: format!("{} sent an incomplete tool call {} times in a row.", opt_str(who.as_deref()), dropped_retries),
+                            message: format!("{who} sent an incomplete tool call {} times in a row.", dropped_retries.used),
                             status: None,
                             provider: active_model.clone(),
                         });
                     }
-                    tracing::warn!("agent_dropped_tool_call_retry agent={} iteration={} attempt={}/3", self.name, iteration, dropped_retries);
-                    let mut meta = MessageMeta::default();
-                    let mut e = Map::new();
-                    e.insert("hidden_from_user".into(), json!(true));
-                    meta.extra = Some(e);
-                    state.messages.push(ChatMessage::User { content: Some(DROPPED_TOOL_CALL_NOTICE.into()), parts: None, meta });
+                    tracing::warn!("agent_dropped_tool_call_retry agent={} iteration={} attempt={}/{}", self.name, iteration, dropped_retries.used, RetryBudget::CAP);
+                    state.messages.push(hidden_note(DROPPED_TOOL_CALL_NOTICE, &[]));
                     Self::sync(opts.checkpointer, &ctx, &mut state).await;
                     continue;
                 }
@@ -681,12 +697,7 @@ impl Agent {
                     };
                     if let Some(steer) = crate::plugins::check_turn_stopping(&sctx).await {
                         plugin_continuations += 1;
-                        let mut meta = MessageMeta::default();
-                        let mut e = Map::new();
-                        e.insert("hidden_from_user".into(), json!(true));
-                        e.insert("plugin_stopping_steer".into(), json!(true));
-                        meta.extra = Some(e);
-                        state.messages.push(ChatMessage::User { content: Some(steer), parts: None, meta });
+                        state.messages.push(hidden_note(&steer, &["plugin_stopping_steer"]));
                         Self::sync(opts.checkpointer, &ctx, &mut state).await;
                         continue;
                     }

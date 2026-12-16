@@ -68,7 +68,8 @@ export default async function team({ page, expect, step, api, history, run, newS
   await step("an agent's reply waits for the command it waits for", async () => {
     // The copy starts a waited background command and ends its turn ("the
     // tool finished"). That turn must not reply: the command's result starts
-    // its next turn, and that turn's answer is the one reply the lead gets.
+    // its next turn, and that turn's end sends the one reply the lead gets,
+    // carrying the held answer and then the result's.
     const shell = JSON.stringify({ command: `sleep 4; echo built-${run}`, background: true, wait: true })
     await send(`Build ${run} drive:team ${JSON.stringify({ message: `drive:shell ${shell}`, fork: false })}`)
     const agent3 = async () => (await api("GET", `/agent/sessions/${lead}/team`)).team.find((m) => m.handle === "agent#3")
@@ -86,7 +87,9 @@ export default async function team({ page, expect, step, api, history, run, newS
     const replies = await repliesFrom()
     expect(replies).toHaveLength(1)
     expect(replies[0].content).toContain("Background command 1 succeeded")
-    expect(replies[0].content).not.toContain("the tool finished")
+    const held = replies[0].content.indexOf("the tool finished")
+    expect(held).toBeGreaterThanOrEqual(0)
+    expect(held).toBeLessThan(replies[0].content.indexOf("Background command 1 succeeded"))
     if (!phone) {
       // The reply is one line: the agent's name opens its session, where the reply is read.
       await expect(page.getByRole("button", { name: "Expand reply from agent#3", exact: true })).toHaveCount(0)

@@ -253,9 +253,13 @@ async fn run_turn(args: &RunArgs, input: Input) -> Result<()> {
     if let Some(m) = &model {
         check_model(m).await?;
     }
+    // One line per startup phase: a run that hangs before its first event
+    // shows in the app log where it stopped.
+    tracing::info!("run_phase model_checked");
     appv3_api::startup::ensure_workspace_initialized()?;
     let pool = appv3_db::pool::create_pool(&appv3_core::settings().database_path).await?;
     let (workspace, session_id) = pick_session(&pool, args).await?;
+    tracing::info!("run_phase database_ready session={session_id}");
     let deadline = args.timeout.map(|t| tokio::time::Instant::now() + t);
 
     let message =
@@ -273,6 +277,7 @@ async fn run_turn(args: &RunArgs, input: Input) -> Result<()> {
         }
     };
     let Started { session_id, mut events, lead } = started;
+    tracing::info!("run_phase turn_started backend={}", if matches!(backend, Backend::Local(_)) { "local" } else { "server" });
     let mut f = Follow::new(output, lead);
     if output == RunOutput::Events {
         let ev = appv3_agent::events::session(&session_id).to_wire();

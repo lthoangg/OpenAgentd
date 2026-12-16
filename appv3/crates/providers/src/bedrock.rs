@@ -442,7 +442,7 @@ impl LlmProvider for BedrockProvider {
 }
 
 /// The models Mantle lists plus the account's inference profiles on the
-/// runtime. One endpoint failing still lists the other's models.
+/// runtime.
 pub async fn discover_models(overrides: &HashMap<String, String>) -> Result<Vec<String>, String> {
     let creds = crate::creds::CredentialStore::for_provider("bedrock", overrides.clone());
     let resolve = |n: &str| Some(creds.get(n)).filter(|v| !v.is_empty());
@@ -454,40 +454,70 @@ pub async fn discover_models(overrides: &HashMap<String, String>) -> Result<Vec<
     };
     let project = resolve("AWS_BEDROCK_PROJECT");
     let (mantle, profiles) = tokio::join!(mantle_models(&region, &token, project.as_deref()), runtime::inference_profiles(&region, &token));
-    let mut out = match (mantle, profiles) {
-        (Err(e), Err(_)) => return Err(e),
-        (Ok(a), Err(e)) | (Err(e), Ok(a)) => {
-            tracing::warn!("bedrock_models_partial error={e}");
-            a
+    merge_lists(mantle, profiles)
+}
+
+/// Why one of Bedrock's two model lists is missing.
+pub(crate) enum ListError {
+    /// The endpoint answered with an error: it lists nothing for this account.
+    Refused(String),
+    /// It did not answer (timeout, network): its models exist but are unknown now.
+    NoAnswer(String),
+}
+
+/// One list refused still lists the other's models. One list unanswered is
+/// an error: saved, the other list alone would hide its models (a run then
+/// calls them unknown) until the next refresh.
+fn merge_lists(mantle: Result<Vec<String>, ListError>, profiles: Result<Vec<String>, ListError>) -> Result<Vec<String>, String> {
+    let mut out = vec![];
+    let mut refused = vec![];
+    for list in [mantle, profiles] {
+        match list {
+            Ok(ids) => out.extend(ids),
+            Err(ListError::NoAnswer(e)) => return Err(e),
+            Err(ListError::Refused(e)) => refused.push(e),
         }
-        (Ok(mut a), Ok(b)) => {
-            a.extend(b);
-            a
-        }
-    };
+    }
+    match refused.len() {
+        0 => {}
+        1 => tracing::warn!("bedrock_models_partial error={}", refused[0]),
+        _ => return Err(refused.swap_remove(0)),
+    }
     out.sort();
     out.dedup();
     Ok(out)
 }
 
-async fn mantle_models(region: &str, token: &str, project: Option<&str>) -> Result<Vec<String>, String> {
+async fn mantle_models(region: &str, token: &str, project: Option<&str>) -> Result<Vec<String>, ListError> {
     let url = format!("{}/v1/models", mantle_base(region));
     let mut req = crate::openai::shared_client().get(&url).header("Authorization", format!("Bearer {token}")).timeout(std::time::Duration::from_secs(3));
     if let Some((k, v)) = openai_project_header(project.map(str::trim).filter(|p| !p.is_empty())) {
         req = req.header(k, v);
     }
-    let r = req.send().await.map_err(|e| e.to_string())?;
+    let r = req.send().await.map_err(|e| ListError::NoAnswer(e.to_string()))?;
     let st = r.status().as_u16();
     if st >= 400 {
-        return Err(crate::plugin::http_status_message(st, &url));
+        return Err(ListError::Refused(crate::plugin::http_status_message(st, &url)));
     }
-    let data: Value = r.json().await.map_err(|e| e.to_string())?;
+    let data: Value = r.json().await.map_err(|e| ListError::NoAnswer(e.to_string()))?;
     Ok(data.get("data").and_then(|d| d.as_array()).into_iter().flatten().filter_map(|i| i.get("id").and_then(|x| x.as_str()).map(String::from)).collect())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_list_that_did_not_answer_fails_the_whole_listing() {
+        let ids = |v: &[&str]| Ok(v.iter().map(|s| s.to_string()).collect::<Vec<_>>());
+        let refused = || Err(ListError::Refused("HTTP 403".into()));
+        let silent = || Err(ListError::NoAnswer("timed out".into()));
+        assert_eq!(merge_lists(ids(&["b", "a"]), ids(&["global.c", "a"])).unwrap(), ["a", "b", "global.c"]);
+        assert_eq!(merge_lists(ids(&["a"]), refused()).unwrap(), ["a"], "a list the account does not get");
+        assert_eq!(merge_lists(ids(&["a"]), silent()).unwrap_err(), "timed out", "saved, [a] would hide every inference profile");
+        assert_eq!(merge_lists(silent(), ids(&["global.c"])).unwrap_err(), "timed out");
+        assert_eq!(merge_lists(refused(), refused()).unwrap_err(), "HTTP 403");
+    }
 
     #[test]
     fn hmac_known_vector() {

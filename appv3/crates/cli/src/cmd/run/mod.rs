@@ -90,7 +90,11 @@ async fn check_model(model: &str) -> Result<()> {
         return Ok(());
     }
     let provider = model.split(':').next().unwrap_or_default();
-    let listed = appv3_api::providers::list_models_if_none(provider).await;
+    let mut listed = appv3_api::providers::list_models_if_none(provider).await;
+    if listed.is_err() {
+        // Once more: a list request times out now and then on a loaded machine.
+        listed = appv3_api::providers::list_models_if_none(provider).await;
+    }
     if !appv3_api::providers::is_registered_model_id(model) {
         if let Err(why) = listed {
             return Err(models_unavailable(provider, model, &why));

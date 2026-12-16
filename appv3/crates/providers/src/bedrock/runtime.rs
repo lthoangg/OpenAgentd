@@ -284,12 +284,13 @@ async fn legacy_models(region: &str, token: &str) -> std::collections::HashSet<S
 }
 
 /// The account's current system inference profiles in `region` that chat.
-pub(super) async fn inference_profiles(region: &str, token: &str) -> Result<Vec<String>, String> {
+pub(super) async fn inference_profiles(region: &str, token: &str) -> Result<Vec<String>, super::ListError> {
     let (ids, legacy) = tokio::join!(all_profiles(region, token), legacy_models(region, token));
     Ok(current_profiles(ids?, &legacy))
 }
 
-async fn all_profiles(region: &str, token: &str) -> Result<Vec<String>, String> {
+async fn all_profiles(region: &str, token: &str) -> Result<Vec<String>, super::ListError> {
+    use super::ListError::{NoAnswer, Refused};
     let mut out = vec![];
     let mut next: Option<String> = None;
     for _ in 0..10 {
@@ -297,12 +298,12 @@ async fn all_profiles(region: &str, token: &str) -> Result<Vec<String>, String> 
         if let Some(t) = &next {
             url.push_str(&format!("&nextToken={}", quote(t)));
         }
-        let r = shared_client().get(&url).header("Authorization", format!("Bearer {token}")).timeout(Duration::from_secs(5)).send().await.map_err(|e| e.to_string())?;
+        let r = shared_client().get(&url).header("Authorization", format!("Bearer {token}")).timeout(Duration::from_secs(5)).send().await.map_err(|e| NoAnswer(e.to_string()))?;
         let st = r.status().as_u16();
         if st >= 400 {
-            return Err(crate::plugin::http_status_message(st, &url));
+            return Err(Refused(crate::plugin::http_status_message(st, &url)));
         }
-        let data: Value = r.json().await.map_err(|e| e.to_string())?;
+        let data: Value = r.json().await.map_err(|e| NoAnswer(e.to_string()))?;
         let page = data.get("inferenceProfileSummaries").and_then(Value::as_array).into_iter().flatten();
         out.extend(
             page.filter(|p| p.get("status").and_then(Value::as_str).is_none_or(|s| s == "ACTIVE"))

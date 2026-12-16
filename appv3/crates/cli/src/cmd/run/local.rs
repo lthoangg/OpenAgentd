@@ -18,6 +18,10 @@ pub struct Local {
 
 impl Local {
     pub async fn start(pool: appv3_db::DbPool, m: &Message<'_>) -> Result<Local> {
+        // The server refreshes models.dev at startup; a run without one does
+        // it here, or a fresh install knows no model's inputs or context
+        // limit. A cache younger than its TTL is used as is.
+        appv3_providers::registry::refresh_model_registry(false).await;
         manager::init(pool.clone(), appv3_agent::loader::default_provider_factory());
         let Some(session) = manager::get_or_start_agent_session(m.workspace, Some(m.session_id)).await.map_err(|e| anyhow!("{e}"))? else {
             return Err(coded(3, "no agent is configured", Some("open the app once to set up the agent, or check `agentd doctor`")));

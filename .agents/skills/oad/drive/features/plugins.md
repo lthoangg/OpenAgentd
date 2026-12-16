@@ -12,6 +12,11 @@ canvas and a settings page. The journey uses the example plugin,
   plugin's own `latest_notes` tool, which reads the saved settings.
 - The palette command "Draft release notes": a toast, the panel, text in the
   composer (not sent).
+- ⌘K (desktop): a plugin command shows its key (the user's, else the
+  plugin's; set in the journey through `PUT /settings/keybindings`); "<plugin>
+  settings" opens Settings → Plugins; the user's command files
+  (`config/commands/*.md`) are under "Your commands", and a pick puts
+  `/name ` in the message box.
 - Reload after an edit: the new panel title shows with no restart.
 - A plugin folder that fails to load: at startup a toast "Some plugins are
   not running · 1 failed to load." whose Open Plugins opens Settings →

@@ -48,6 +48,30 @@ export default async function plugins({ page, expect, step, phone, open, newSess
   })
 
   if (!phone) {
+    await step("the palette shows the command's key, a settings entry and the user's command files", async () => {
+      await api("PUT", "/settings/keybindings", { bindings: [{ command: "plugin.release-notes.draft", key: "Mod+Alt+Shift+R" }] })
+      mkdirSync(`${sandbox}/config/commands`, { recursive: true })
+      writeFileSync(`${sandbox}/config/commands/notes-${run}.md`, "---\ndescription: Weekly notes\n---\nWrite the weekly notes.\n")
+      await open("/")
+      await newSessionInDemo()
+      await page.getByRole("textbox", { name: "Message input" }).click()
+      await page.keyboard.press("ControlOrMeta+k")
+      const palette = page.getByRole("dialog", { name: "Command palette" })
+      await palette.getByRole("textbox").fill("release")
+      await expect(palette.getByRole("button", { name: /^Draft release notes/ })).toContainText(/R/)
+      await expect(palette.getByRole("button", { name: /^Draft release notes/ }).locator("kbd")).toBeVisible()
+      await palette.getByRole("textbox").fill("release-notes settings")
+      await palette.getByRole("button", { name: /^release-notes settings/ }).click()
+      await expect(dialog.getByRole("listitem", { name: "release-notes" })).toBeVisible()
+      await page.keyboard.press("Escape")
+      await page.getByRole("textbox", { name: "Message input" }).click()
+      await page.keyboard.press("ControlOrMeta+k")
+      await palette.getByRole("textbox").fill(`notes-${run}`)
+      await palette.getByRole("button", { name: new RegExp(`^/notes-${run}`) }).click()
+      await expect(page.getByRole("textbox", { name: "Message input" })).toContainText(`/notes-${run}`)
+      await api("PUT", "/settings/keybindings", { bindings: [] })
+    })
+
     await step("its palette command toasts, shows the panel and fills the composer", async () => {
       await page.getByRole("textbox", { name: "Message input" }).click()
       await page.keyboard.press("ControlOrMeta+k")

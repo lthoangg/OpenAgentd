@@ -97,4 +97,21 @@ export default async function keymap({ page, expect, step, phone, open, newSessi
     const saved = await api("GET", "/settings/keybindings")
     expect(saved.bindings).toEqual([])
   })
+
+  await step("a plugin command takes a recorded key, and its default stops working", async () => {
+    await page.getByRole("button", { name: "Change the shortcut for Ping the demo (key-demo)" }).click()
+    await page.keyboard.press("ControlOrMeta+Alt+K")
+    await expect(page.getByRole("button", { name: "Reset Ping the demo (key-demo)" })).toBeVisible()
+    expect((await api("GET", "/settings/keybindings")).bindings).toEqual([{ command: "plugin.key-demo.ping", key: "Mod+Alt+K" }])
+    await page.keyboard.press("Escape")
+    await expect(dialog).toHaveCount(0)
+    const toasts = page.getByText(`Pinged ${run}`)
+    await expect(toasts).toHaveCount(0, { timeout: 10_000 })
+    await page.keyboard.press("ControlOrMeta+Alt+P")
+    await page.waitForTimeout(1000)
+    await expect(toasts).toHaveCount(0)
+    await page.keyboard.press("ControlOrMeta+Alt+K")
+    await expect(toasts.first()).toBeVisible()
+    await api("PUT", "/settings/keybindings", { bindings: [] })
+  })
 }

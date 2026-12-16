@@ -665,6 +665,8 @@ pub async fn on_turn_closed(pool: &DbPool, session_id: &str, turn: TurnOutcome, 
     let sid = codec::api_uuid(session_id);
     let own_work = delegation::has_pending_work(pool, session_id).await || delegation::has_queued_own_report(pool, session_id).await;
     let error = last_error.map(str::trim).filter(|e| !e.is_empty()).map(String::from);
+    // The newest answer a reply now carries: where the next one starts (`db::owed_answers`).
+    let through = db::last_assistant_seq(pool, session_id).await.ok();
     let mut delivered = false;
     for row in links {
         let source = codec::api_uuid(&row.sender_session_id);
@@ -691,7 +693,10 @@ pub async fn on_turn_closed(pool: &DbPool, session_id: &str, turn: TurnOutcome, 
         };
         let mut extra = Map::new();
         extra.insert("from_agent".into(), json!(row.handle));
-        extra.insert("reply_from".into(), json!({"session_id": sid, "handle": row.handle, "workspace": target_ws, "workspace_name": target_name, "status": outcome}));
+        extra.insert(
+            "reply_from".into(),
+            json!({"session_id": sid, "handle": row.handle, "workspace": target_ws, "workspace_name": target_name, "status": outcome, "through": through}),
+        );
         if let Err(e) = delegation::report::deliver_agent_message(&source, &content, extra, pool).await {
             tracing::warn!("workspace_message_reply_failed source_session_id={} target_session_id={} error={}", source, sid, e);
             continue;

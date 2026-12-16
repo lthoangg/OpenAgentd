@@ -896,7 +896,7 @@ mod tests {
         assert!(keyed.allowed("https://evil.example", None), "the key is the boundary");
 
         let lan = Cors::new(None, &policy("", true));
-        assert!(!lan.reject_disallowed && lan.allowed("http://192.168.1.10:5173", None), "API_ALLOW_INSECURE_LAN keeps v2 behaviour");
+        assert!(!lan.reject_disallowed && lan.allowed("http://192.168.1.10:5173", None), "API_ALLOW_INSECURE_LAN allows LAN origins without a key");
     }
 
     #[test]

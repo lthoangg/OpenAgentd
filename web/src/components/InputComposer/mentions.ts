@@ -333,7 +333,7 @@ export function rankFileRefs(
     limit: limit * 2,
     // fuzzysort only returns subsequence matches and its own floor already sits
     // around 0.24, so this mostly documents intent. Matches the 0.2 used by the
-    // model pickers rather than the v2-era negative sentinel that sat here.
+    // model pickers.
     threshold: 0.2,
   })
 

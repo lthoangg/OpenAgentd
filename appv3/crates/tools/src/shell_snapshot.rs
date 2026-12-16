@@ -141,14 +141,14 @@ fn render(kind: Kind, body: &str, rc_env: &[u8], base: &HashMap<String, String>,
     out
 }
 
-/// Build a snapshot with `shell_bin` (a login+rc shell using `v2_prefix`,
+/// Build a snapshot with `shell_bin` (a login+rc shell using `rc_prefix`,
 /// the rc-sourcing prelude the plain argv runs before `eval`) under `env`.
-pub async fn build(kind: Kind, shell_bin: &str, v2_prefix: &str, env: &HashMap<String, String>, never_export: &[&str], dest: &Path) -> Result<(), String> {
+pub async fn build(kind: Kind, shell_bin: &str, rc_prefix: &str, env: &HashMap<String, String>, never_export: &[&str], dest: &Path) -> Result<(), String> {
     let dir = dest.parent().ok_or("snapshot path has no parent")?;
     std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     let tmp = tempfile::Builder::new().prefix(".snapshot-").tempdir_in(dir).map_err(|e| e.to_string())?;
     let (body_f, env_f) = (tmp.path().join("body"), tmp.path().join("env"));
-    let script = format!("{v2_prefix} {}", kind.dump_script());
+    let script = format!("{rc_prefix} {}", kind.dump_script());
     let mut cmd = tokio::process::Command::new(shell_bin);
     appv3_core::proctree::hide_window(&mut cmd)
         .args(["-l", "-c", &script, "openagentd"])
@@ -221,14 +221,14 @@ impl Cache {
     /// is only older than `max_age` is served as is while one background
     /// rebuild runs: builds take ~0.5 s (p90 0.8 s), and the file is
     /// replaced atomically, so running commands never see a partial one.
-    pub async fn get(&'static self, kind: Kind, shell_bin: &str, v2_prefix: &str, env: &HashMap<String, String>, never_export: &[&str], dir: &Path) -> Option<PathBuf> {
+    pub async fn get(&'static self, kind: Kind, shell_bin: &str, rc_prefix: &str, env: &HashMap<String, String>, never_export: &[&str], dir: &Path) -> Option<PathBuf> {
         let home = appv3_core::home::home_dir_opt()?;
         let rc = kind.rc_files(&home, env);
         let fp = fingerprint(&rc);
         match self.lookup(shell_bin, fp, true) {
             Lookup::Fresh(p) => return p,
             Lookup::Aged(p) => {
-                let (bin, prefix, env, dir) = (shell_bin.to_string(), v2_prefix.to_string(), env.clone(), dir.to_path_buf());
+                let (bin, prefix, env, dir) = (shell_bin.to_string(), rc_prefix.to_string(), env.clone(), dir.to_path_buf());
                 let never: Vec<String> = never_export.iter().map(|s| s.to_string()).collect();
                 tokio::spawn(async move {
                     let _b = self.build_lock.lock().await;
@@ -245,7 +245,7 @@ impl Cache {
         if let Lookup::Fresh(p) = self.lookup(shell_bin, fp, false) {
             return p;
         }
-        let entry = build_entry(kind, shell_bin, v2_prefix, env, never_export, dir, fp).await;
+        let entry = build_entry(kind, shell_bin, rc_prefix, env, never_export, dir, fp).await;
         let path = entry.ok.then(|| entry.path.clone());
         self.entries.lock().unwrap().insert(shell_bin.to_string(), entry);
         path
@@ -276,13 +276,13 @@ enum Lookup {
     Missing,
 }
 
-async fn build_entry(kind: Kind, shell_bin: &str, v2_prefix: &str, env: &HashMap<String, String>, never_export: &[&str], dir: &Path, fp: u64) -> Entry {
+async fn build_entry(kind: Kind, shell_bin: &str, rc_prefix: &str, env: &HashMap<String, String>, never_export: &[&str], dir: &Path, fp: u64) -> Entry {
     let name = crate::shell::shell_name_of(shell_bin);
     let mut h = std::collections::hash_map::DefaultHasher::new();
     shell_bin.hash(&mut h);
     let path = dir.join(format!("{name}-{:016x}.sh", h.finish()));
     let t = Instant::now();
-    let ok = match build(kind, shell_bin, v2_prefix, env, never_export, &path).await {
+    let ok = match build(kind, shell_bin, rc_prefix, env, never_export, &path).await {
         Ok(()) => {
             tracing::info!("shell_snapshot_built shell={} ms={}", name, t.elapsed().as_millis());
             true
@@ -360,8 +360,8 @@ mod tests {
             let mut env: HashMap<String, String> =
                 [("HOME", home.path().to_str().unwrap()), ("PATH", "/usr/bin:/bin"), ("TERM", "dumb")].iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
             env.insert("PYTHONPATH".into(), "/should/stay/unset".into());
-            let v2 = crate::shell::build_argv(&bin, "x");
-            let prefix = v2[2].trim_end_matches("eval \"$1\"").to_string();
+            let plain = crate::shell::build_argv(&bin, "x");
+            let prefix = plain[2].trim_end_matches("eval \"$1\"").to_string();
             let dest = home.path().join("snap/s.sh");
             build(kind, &bin, &prefix, &env, &["PYTHONPATH"], &dest).await.unwrap();
             #[cfg(unix)]

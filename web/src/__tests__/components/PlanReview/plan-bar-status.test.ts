@@ -18,7 +18,7 @@ describe('planBarStatus', () => {
     expect(planBarStatus({ ...PLAN, approved_revision: 2 }, false, null)).toBe('rev 2 · Approved')
   })
 
-  it('drops the revision a v2 server does not have', () => {
+  it('drops the revision a server did not send', () => {
     expect(planBarStatus({ ...PLAN, revision: undefined }, true, null)).toBe('Needs you')
   })
 })

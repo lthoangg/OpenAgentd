@@ -1,14 +1,8 @@
 // Type declarations for OpenAgentd v3 plugins (`import … from "openagentd"`).
 //
-// A plugin is any `*.ts` / `*.js` file in a plugins directory
-// (`{OPENAGENTD_CONFIG_DIR}/plugins`, or `OPENAGENTD_PLUGINS_DIRS`). Files whose
-// name starts with `_` are helper modules: they are not loaded on their own but
-// can be imported with a relative path (`import { x } from "./_util.ts"`).
-//
-// What a file provides is decided by its exports:
-//   export const provider: ProviderPlugin      → an LLM provider (OAuth / API key)
-//   export async function plugin(): ToolHooks  → tool hooks
-// A file that exports `provider` is only a provider plugin.
+// A plugin is a folder in a plugins directory (`{OPENAGENTD_CONFIG_DIR}/plugins`,
+// or `OPENAGENTD_PLUGINS_DIRS`), described below. Its code may import other files
+// in its folder with a relative path (`import { x } from "./lib/util.ts"`).
 //
 // Plugins run in QuickJS (ES2023). There is no Node.js / npm; use the APIs below.
 //

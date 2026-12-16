@@ -1,8 +1,7 @@
 //! `settings.yaml`.
 //!
-//! Field set, defaults and serialisation order match the Pydantic models
-//! (`model_dump(mode="json", exclude_none=True, exclude={"server"})`), so a
-//! file written by v3 is identical to one written by v2.
+//! Field set, defaults and serialisation order are fixed, so saving a file
+//! with no changes rewrites it byte for byte.
 
 use crate::secret_files::write_secret_file;
 use crate::settings::settings;
@@ -534,7 +533,8 @@ pub fn ensure_runtime_settings(path: &Path, provider_model: &str) -> Result<bool
     Ok(true)
 }
 
-/// `yaml.safe_load(text) or {}` with v2's `"{file} YAML parse error: …"` text.
+/// The YAML in `text`, or `{}` when it is empty; a parse error reads
+/// `"{file} YAML parse error: …"`.
 pub(crate) fn load_yaml_or_empty(text: &str, file: &str) -> Result<serde_json::Value> {
     match crate::pyyaml::safe_load_py(text) {
         Ok(p) if !p.truthy() => Ok(serde_json::Value::Object(Default::default())),

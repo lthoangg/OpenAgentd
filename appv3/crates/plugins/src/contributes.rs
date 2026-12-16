@@ -279,6 +279,9 @@ fn keybindings(value: &Value, file: &str, warnings: &mut Vec<String>) -> Vec<Key
             if !modifiers.iter().any(|m| matches!(m.as_str(), "mod" | "ctrl" | "cmd" | "cmdorctrl" | "control")) {
                 return Err(format!("'{key}' needs Mod (⌘ or Ctrl) or Ctrl, so it never fires while someone types"));
             }
+            if reserved_key(&key) {
+                return Err(format!("'{key}' is kept for copy, paste, undo and quit"));
+            }
             if out.iter().any(|k| k.command == command) {
                 return Err(format!("command '{command}' already has a shortcut"));
             }
@@ -290,6 +293,20 @@ fn keybindings(value: &Value, file: &str, warnings: &mut Vec<String>) -> Vec<Key
         }
     }
     out
+}
+
+/// Copy, cut, paste, select all, undo, redo and quit, with Mod or Ctrl:
+/// the same list as the user keymap's (`appv3_core::keybindings::RESERVED_KEYS`;
+/// this crate cannot depend on core).
+fn reserved_key(key: &str) -> bool {
+    let mut parts: Vec<String> = key.split('+').map(|p| p.trim().to_ascii_lowercase()).collect();
+    let last = parts.pop().unwrap_or_default();
+    parts.retain(|m| !matches!(m.as_str(), "mod" | "ctrl" | "cmd" | "cmdorctrl" | "control"));
+    match parts.as_slice() {
+        [] => matches!(last.as_str(), "c" | "x" | "v" | "a" | "z" | "y" | "q"),
+        [shift] => shift == "shift" && last == "z",
+        _ => false,
+    }
 }
 
 /// The plugin API that introduced a `contributes` key; `None` for API 1 keys.
@@ -520,6 +537,9 @@ pub fn check_settings_schema(schema: &Value) -> Result<(), String> {
     for (key, prop) in properties {
         if !valid_handler(key) {
             return Err(format!("property '{}' must be a plain name (letters, digits, '_')", shorten(key, 40)));
+        }
+        if key == "schema_version" {
+            return Err("property 'schema_version' is kept for the settings file's own version".to_string());
         }
         let kind = prop.get("type").and_then(Value::as_str).unwrap_or("");
         if !matches!(kind, "string" | "number" | "integer" | "boolean") {

@@ -113,7 +113,22 @@ pub fn normalize_key(raw: &str) -> Result<String, String> {
             out.push(name);
         }
     }
-    Ok(format!("{}+{key}", out.join("+")))
+    let normalized = format!("{}+{key}", out.join("+"));
+    if is_reserved(&normalized) {
+        return Err(format!("'{raw}' is kept for copy, paste, undo and quit; pick another key"));
+    }
+    Ok(normalized)
+}
+
+/// Editing and window keys no binding may take (copy, cut, paste, select
+/// all, undo, redo, quit), with Mod or with Ctrl, as [`normalize_key`]
+/// spells them.
+pub const RESERVED_KEYS: &[&str] = &["C", "X", "V", "A", "Z", "Shift+Z", "Y", "Q"];
+
+/// Whether a key spelled like [`normalize_key`]'s output is reserved.
+pub fn is_reserved(normalized: &str) -> bool {
+    let rest = normalized.strip_prefix("Mod+").or_else(|| normalized.strip_prefix("Ctrl+"));
+    rest.is_some_and(|rest| RESERVED_KEYS.contains(&rest))
 }
 
 impl Keybindings {
@@ -191,6 +206,10 @@ mod tests {
         assert!(normalize_key("Mod+Ctrl+G").unwrap_err().contains("both Mod and Ctrl"));
         assert!(normalize_key("Mod+Hyper+G").unwrap_err().contains("unknown modifier"));
         assert!(normalize_key("Mod+Banana").unwrap_err().contains("unknown key"));
+        for reserved in ["Mod+C", "ctrl+v", "Mod+Shift+z", "Mod+Q", "Ctrl+A"] {
+            assert!(normalize_key(reserved).unwrap_err().contains("kept for copy, paste, undo and quit"), "{reserved}");
+        }
+        assert_eq!(normalize_key("Mod+Alt+C").unwrap(), "Mod+Alt+C", "only the plain editing keys are kept");
     }
 
     #[test]
@@ -205,7 +224,7 @@ mod tests {
     #[test]
     fn the_last_binding_of_a_command_wins_and_null_unbinds() {
         let k =
-            Keybindings { bindings: vec![b("app.newTab", Some("mod+y")), b("app.newTab", None), b("app.sidebar", Some("Mod+Shift+B"))], ..Default::default() }.validated().unwrap();
+            Keybindings { bindings: vec![b("app.newTab", Some("mod+u")), b("app.newTab", None), b("app.sidebar", Some("Mod+Shift+B"))], ..Default::default() }.validated().unwrap();
         assert_eq!(k.bindings, vec![b("app.newTab", None), b("app.sidebar", Some("Mod+Shift+B"))]);
     }
 

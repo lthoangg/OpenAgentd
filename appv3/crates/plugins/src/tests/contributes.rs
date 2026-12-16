@@ -141,6 +141,9 @@ fn a_settings_schema_the_app_cannot_draw_is_ignored() {
     let bundle = extension(&fixture, ext).bundle();
     assert_eq!(bundle.contributes.settings, None);
     assert!(warned(&bundle, "contributes.settings ignored (property 'nested'"), "{:?}", bundle.warnings);
+    assert!(crate::check_settings_schema(&json!({ "type": "object", "properties": { "schema_version": { "type": "integer" } } }))
+        .unwrap_err()
+        .contains("kept for the settings file"));
 }
 
 #[test]
@@ -204,7 +207,8 @@ fn keybindings_need_a_declared_command_and_a_modifier_that_is_not_typing() {
                 { "command": "next", "key": "Mod+Alt+T" },
                 { "command": "next", "key": "Mod+Alt+Y" },
                 { "command": "missing", "key": "Mod+M" },
-                { "command": "next", "key": "Alt+Shift+G" }
+                { "command": "next", "key": "Alt+Shift+G" },
+                { "command": "next", "key": "Mod+V" }
             ]
         } }),
     )
@@ -213,4 +217,5 @@ fn keybindings_need_a_declared_command_and_a_modifier_that_is_not_typing() {
     assert!(warned(&bundle, "already has a shortcut"), "{:?}", bundle.warnings);
     assert!(warned(&bundle, "no command 'missing'"), "{:?}", bundle.warnings);
     assert!(warned(&bundle, "never fires while someone types"), "{:?}", bundle.warnings);
+    assert!(warned(&bundle, "kept for copy, paste, undo and quit"), "{:?}", bundle.warnings);
 }

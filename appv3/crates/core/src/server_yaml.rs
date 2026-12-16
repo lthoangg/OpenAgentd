@@ -99,9 +99,12 @@ fn try_read_server_yaml_at(path: &Path) -> Result<Option<ServerYaml>> {
 
 /// [`try_read_server_yaml_at`] for building settings: a missing or broken
 /// file gives `None` (the server then uses its defaults; `agentd doctor`
-/// reports the broken file).
+/// reports the broken file, and the log says why it was not used).
 pub fn read_server_yaml_at(path: &Path) -> Option<ServerYaml> {
-    try_read_server_yaml_at(path).ok().flatten()
+    try_read_server_yaml_at(path).unwrap_or_else(|e| {
+        tracing::warn!("server_yaml_ignored path={} error={:#}", path.display(), e);
+        None
+    })
 }
 
 /// `OPENAGENTD_CORS_ORIGINS` text: a JSON list or comma-separated.

@@ -153,7 +153,7 @@ async fn http_api_end_to_end() {
     assert!(live["capabilities"].as_array().unwrap().iter().any(|c| c == "api.plugins"), "{live}");
     let (st, plugins) = c.json("GET", "/api/plugins", None).await;
     assert_eq!(st, StatusCode::OK);
-    assert!(plugins["plugins"].is_array() && plugins["unported"].is_array(), "{plugins}");
+    assert!(plugins["plugins"].is_array(), "{plugins}");
 
     // ── first-run workspace: the built-in agent waits for a model ─────────
     let (st, v) = c.json("GET", "/api/agent/settings", None).await;

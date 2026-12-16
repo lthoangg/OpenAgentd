@@ -39,7 +39,7 @@ function bundle(name: string, over: Partial<PluginBundle> = {}): PluginBundle {
   }
 }
 
-const list = (...bundles: PluginBundle[]): PluginsResponse => ({ dirs: ['/p'], plugins: [], unported: [], bundles })
+const list = (...bundles: PluginBundle[]): PluginsResponse => ({ dirs: ['/p'], plugins: [], bundles })
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
@@ -71,7 +71,7 @@ describe('pluginsPollInterval', () => {
 
   it('does not poll before any data arrives, or on a server without bundles', () => {
     expect(pluginsPollInterval(undefined)).toBe(false)
-    expect(pluginsPollInterval({ dirs: [], plugins: [], unported: [] })).toBe(false)
+    expect(pluginsPollInterval({ dirs: [], plugins: [] })).toBe(false)
   })
 })
 
@@ -157,7 +157,7 @@ describe('useSetPluginBundleEnabledMutation', () => {
 
   it('leaves a list from a server without bundles alone', async () => {
     globalThis.fetch = (async () => json(bundle('a'))) as typeof fetch
-    const old: PluginsResponse = { dirs: ['/p'], plugins: [], unported: [] }
+    const old: PluginsResponse = { dirs: ['/p'], plugins: [] }
     const { client, wrapper } = setup(old)
     const { result } = renderHook(() => useSetPluginBundleEnabledMutation(), { wrapper })
 

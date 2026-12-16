@@ -1,10 +1,8 @@
 //! `GET /api/plugins` — what the plugin runtime loaded, and what it could not.
 //!
-//! v3-only (v2 has no equivalent; the web UI treats 404 as "not available").
 //! A plugin that fails to load, or that a consumer rejects, otherwise leaves
-//! only a log line. The response also lists v2 `*.py` plugins with no
-//! `*.ts`/`*.js` port, which v3 silently ignores. Single-file plugins load
-//! once per process, so file changes apply after a restart (as in v2).
+//! only a log line. Single-file plugins load once per process, so file
+//! changes apply after a restart.
 //!
 //! `bundles` lists the plugin folders (`crate::plugins`), which reload
 //! without a restart: `POST /api/plugins/reload` rescans them, and
@@ -249,27 +247,6 @@ async fn plugins_body() -> Value {
     body
 }
 
-/// v2 `*.py` plugin files across `dirs`, skipping `_*`, deduplicated.
-fn v2_plugin_files(dirs: &[PathBuf]) -> Vec<PathBuf> {
-    let mut seen = HashSet::new();
-    let mut out = vec![];
-    for d in dirs {
-        let Ok(rd) = std::fs::read_dir(d) else { continue };
-        let mut files: Vec<PathBuf> = rd
-            .flatten()
-            .map(|e| e.path())
-            .filter(|p| p.is_file() && p.extension().is_some_and(|e| e == "py") && !p.file_name().and_then(|n| n.to_str()).unwrap_or("_").starts_with('_'))
-            .collect();
-        files.sort();
-        for f in files {
-            if seen.insert(dunce::canonicalize(&f).unwrap_or_else(|_| f.clone())) {
-                out.push(f);
-            }
-        }
-    }
-    out
-}
-
 fn stem(p: &Path) -> String {
     p.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default()
 }
@@ -296,13 +273,9 @@ pub fn status(dirs: &[PathBuf], files: &[PathBuf], providers: &[(PathBuf, String
             })
         })
         .collect();
-    let ported: HashSet<String> = files.iter().map(|f| stem(f)).collect();
-    let unported: Vec<Value> =
-        v2_plugin_files(dirs).iter().filter(|p| !ported.contains(&stem(p))).map(|p| j!({"name": stem(p), "file": file_name(p), "path": p.to_string_lossy()})).collect();
     j!({
         "dirs": dirs.iter().map(|d| d.to_string_lossy()).collect::<Vec<_>>(),
         "plugins": plugins,
-        "unported": unported,
     })
 }
 
@@ -311,7 +284,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn status_reports_loaded_errors_and_unported() {
+    fn status_reports_loaded_and_errors() {
         let d = tempfile::tempdir().unwrap();
         let p = |n: &str| {
             let f = d.path().join(n);
@@ -319,10 +292,7 @@ mod tests {
             f
         };
         let (auth_ts, scrub_ts, bad_ts) = (p("auth.ts"), p("scrub.ts"), p("bad.ts"));
-        p("auth.py"); // ported
-        p("legacy.py"); // not ported
-        p("_helper.py"); // helper module, not a plugin (v2 rule)
-        std::fs::create_dir(d.path().join("__pycache__")).unwrap();
+        p("legacy.py"); // not a plugin
         let dirs = vec![d.path().to_path_buf()];
         let files = appv3_jsplugin::plugin_files(&dirs);
         let v = status(&dirs, &files, &[(auth_ts.clone(), "auth".into())], &[(scrub_ts.clone(), vec!["tool.after"])], &[(bad_ts.clone(), "bad.ts:1:5: Unexpected token".into())]);
@@ -332,6 +302,7 @@ mod tests {
         assert_eq!(by_name("scrub")["hooks"], j!(["tool.after"]));
         assert_eq!(by_name("bad")["status"], "error");
         assert_eq!(by_name("bad")["errors"], j!(["bad.ts:1:5: Unexpected token"]));
-        assert_eq!(v["unported"].as_array().unwrap().iter().map(|x| x["file"].as_str().unwrap()).collect::<Vec<_>>(), ["legacy.py"]);
+        assert_eq!(v["plugins"].as_array().unwrap().len(), 3);
+        assert!(v.get("unported").is_none());
     }
 }

@@ -196,8 +196,8 @@ reloads the folders, and shows each plugin's contents and errors.
 
 Trusted `*.ts`/`*.js` files in the plugin folder, **not sandboxed** (`fs` and
 `subprocess` reach the whole machine), loaded once per process: **restart
-OpenAgentd** after adding or changing one. Skipped: `.*`, `*.d.ts`, `*.py` (v2
-plugins, listed as unported) and `_*` files, which are helper modules other
+OpenAgentd** after adding or changing one. Skipped: `.*`, `*.d.ts` and `_*`
+files, which are helper modules other
 plugins can import (`import { x } from "./_util.ts"`). Runtime: QuickJS
 (ES2023), no Node.js or npm; TypeScript is stripped, not type-checked.
 

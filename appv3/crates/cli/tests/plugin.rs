@@ -475,7 +475,6 @@ fn list_shows_the_servers_view_with_the_access_key() {
     let body = json!({
         "dirs": ["/cfg/plugins"],
         "plugins": [{"name": "scrub", "file": "scrub.ts", "path": "/cfg/plugins/scrub.ts", "status": "loaded", "provider": null, "hooks": ["tool.after"], "errors": []}],
-        "unported": [],
         "bundles": [bundle_json("changelog-tools", "running", &[]), bundle_json("review-kit", "failed", &["start docs: connection refused"])]
     });
     let stub = Stub::start(vec![("GET", "/api/plugins", 200, body.to_string())]);

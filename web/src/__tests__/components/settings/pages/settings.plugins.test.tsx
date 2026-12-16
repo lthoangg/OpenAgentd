@@ -22,7 +22,6 @@ const DATA: PluginsResponse = {
     { name: 'scrub', file: 'scrub.ts', path: '/p/scrub.ts', status: 'loaded', provider: null, hooks: ['tool.after'], errors: [] },
     { name: 'bad', file: 'bad.ts', path: '/p/bad.ts', status: 'error', provider: null, hooks: [], errors: ['bad.ts:1:5: Unexpected token'] },
   ],
-  unported: [{ name: 'legacy', file: 'legacy.py', path: '/p/legacy.py' }],
 }
 
 /** A bundle with code: the full shape, as the server sends it. */
@@ -175,15 +174,8 @@ describe('PluginsSettingsPage — single-file plugins', () => {
     expect(within(list).queryByLabelText("Couldn't load")).toBeNull()
   })
 
-  it('warns about Python plugins the backend does not run', () => {
-    renderPage(DATA)
-    const alert = screen.getByRole('alert')
-    expect(within(alert).getByText('1 Python plugin is not running')).toBeInTheDocument()
-    expect(within(alert).getByText('legacy.py')).toBeInTheDocument()
-  })
-
   it('shows no warning and no single-file section when no such plugin is installed', () => {
-    renderPage({ dirs: ['/p'], plugins: [], unported: [], bundles: [] })
+    renderPage({ dirs: ['/p'], plugins: [], bundles: [] })
     expect(screen.queryByRole('alert')).toBeNull()
     expect(screen.queryByRole('region', { name: 'Single-file plugins' })).toBeNull()
     expect(screen.queryByText(/single-file plugins/i)).toBeNull()
@@ -571,7 +563,7 @@ describe('PluginsSettingsPage — older servers and empty lists', () => {
   })
 
   it('points to an agent and `agentd plugin add` when no plugin folder is installed', () => {
-    renderPage({ dirs: ['/p'], plugins: [], unported: [], bundles: [] })
+    renderPage({ dirs: ['/p'], plugins: [], bundles: [] })
     const bundles = screen.getByRole('region', { name: 'Plugin folders' })
     // The desktop app puts no `agentd` on PATH, so the command alone leaves its users stuck.
     expect(within(bundles).getByText('No plugin folders yet')).toBeInTheDocument()
@@ -607,7 +599,7 @@ describe('PluginsSettingsPage — older servers and empty lists', () => {
     globalThis.fetch = (async () => {
       calls += 1
       if (calls === 1) return json({ detail: 'boom' }, 500)
-      return json({ dirs: ['/p'], plugins: [], unported: [], bundles: [CHANGELOG] })
+      return json({ dirs: ['/p'], plugins: [], bundles: [CHANGELOG] })
     }) as typeof fetch
     renderPage()
 
@@ -619,15 +611,14 @@ describe('PluginsSettingsPage — older servers and empty lists', () => {
 })
 
 describe('pluginNoticeText', () => {
-  it('summarises unported and failed plugins, keyed by the affected files', () => {
+  it('summarises failed plugins, keyed by the affected files', () => {
     const n = pluginNoticeText(DATA)!
-    expect(n.description).toBe('1 Python plugin needs a TypeScript port; 1 failed to load.')
-    expect(n.key).toContain('legacy.py')
+    expect(n.description).toBe('1 failed to load.')
     expect(n.key).toContain('bad.ts')
   })
 
   it('is silent when every plugin runs', () => {
-    expect(pluginNoticeText({ ...DATA, plugins: DATA.plugins.slice(0, 2), unported: [] })).toBeNull()
+    expect(pluginNoticeText({ ...DATA, plugins: DATA.plugins.slice(0, 2) })).toBeNull()
   })
 
   it('opens Extensions → Plugins from its one button', () => {

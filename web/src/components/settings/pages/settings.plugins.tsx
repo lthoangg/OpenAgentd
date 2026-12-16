@@ -29,7 +29,6 @@ import { useSettingsStore } from '@/stores/useSettingsStore'
 import { useToastStore, type Toast } from '@/stores/useToastStore'
 import { Button } from '@/components/ui/button'
 import { PanelSection } from '@/components/ui/panel-section'
-import { Callout } from '@/components/ui/callout'
 import { Chip, type ChipTone } from '@/components/ui/chip'
 import { Collapsible } from '@/components/ui/collapsible'
 import { DisclosureButton } from '@/components/ui/link-row'
@@ -388,7 +387,6 @@ export function PluginsSettingsPage() {
 
   const bundles = data?.bundles ?? []
   const plugins = data?.plugins ?? []
-  const unported = data?.unported ?? []
   const failedBundles = bundles.filter((b) => b.state === 'failed').length
   const failedPlugins = plugins.filter((p) => p.status === 'error').length
   const dir = data?.dirs[0]
@@ -434,22 +432,6 @@ export function PluginsSettingsPage() {
         </Tooltip>
       }
     >
-      {unported.length > 0 && (
-        <Callout
-          tone="warning"
-          role="alert"
-          title={`${unported.length === 1 ? '1 Python plugin is' : `${unported.length} Python plugins are`} not running`}
-          action={
-            <ul className="flex flex-wrap gap-1.5">
-              {unported.map((u) => <li key={u.path}><code className={CODE} title={u.path}>{u.file}</code></li>)}
-            </ul>
-          }
-        >
-          Only <code className={CODE}>.ts</code>/<code className={CODE}>.js</code> plugins run here. Add a
-          TypeScript port with the same name next to each file.
-        </Callout>
-      )}
-
       {isError ? (
         <SettingsLoadError message="Couldn't load plugins." error={error} retrying={isFetching} onRetry={() => void refetch()} />
       ) : isLoading ? (
@@ -519,25 +501,19 @@ export function PluginsSettingsPage() {
 // ── Startup notice ──────────────────────────────────────────────────────────
 
 /*
- * One-time heads-up when the backend is not running some plugins: v2 Python
- * plugins without a TypeScript port (v3 ignores `*.py`), or plugins that failed
- * to load. Without it the only trace is a backend log line. Shown once per
- * distinct set of affected files per browser session; v2 backends never show it
- * (no `api.plugins` capability).
+ * One-time heads-up when some plugins failed to load. Without it the only
+ * trace is a backend log line. Shown once per distinct set of affected files
+ * per browser session.
  */
 
 const SEEN_PREFIX = 'oad.pluginNotice:'
 
 export function pluginNoticeText(data: PluginsResponse): { key: string; description: string } | null {
-  const unported = data.unported.map((u) => u.file)
   const failed = data.plugins.filter((p) => p.status === 'error').map((p) => p.file)
-  if (unported.length === 0 && failed.length === 0) return null
-  const parts: string[] = []
-  if (unported.length) parts.push(`${unported.length} Python plugin${unported.length === 1 ? ' needs' : 's need'} a TypeScript port`)
-  if (failed.length) parts.push(`${failed.length} failed to load`)
+  if (failed.length === 0) return null
   return {
-    key: SEEN_PREFIX + [...unported, '|', ...failed].sort().join(','),
-    description: `${parts.join('; ')}.`,
+    key: SEEN_PREFIX + [...failed].sort().join(','),
+    description: `${failed.length} failed to load.`,
   }
 }
 

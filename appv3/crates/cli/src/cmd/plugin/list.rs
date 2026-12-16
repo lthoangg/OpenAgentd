@@ -158,8 +158,7 @@ fn no_bundles(others: bool) -> Line {
 /// The "Plugins" of a running server: `GET /api/plugins`.
 fn server_view(body: &Value, at: &str) -> Vec<Line> {
     let mut out = vec![vec![ind(2), sp(Tone::Bold, "Plugins"), ind(2), sp(Tone::Dim, format!("from the server at {at}"))], blank()];
-    let python = body.get("unported").and_then(Value::as_array).map(|a| a.iter().filter_map(|p| p.get("file").and_then(Value::as_str)).collect::<Vec<_>>()).unwrap_or_default();
-    let has_files = body.get("plugins").and_then(Value::as_array).is_some_and(|a| !a.is_empty()) || !python.is_empty();
+    let has_files = body.get("plugins").and_then(Value::as_array).is_some_and(|a| !a.is_empty());
     match body.get("bundles").and_then(Value::as_array) {
         None => out.push(vec![ind(2), sp(Tone::Dim, "This server does not report plugin bundles.")]),
         Some(list) if list.is_empty() => out.push(no_bundles(has_files)),
@@ -190,12 +189,6 @@ fn server_view(body: &Value, at: &str) -> Vec<Line> {
         })
         .unwrap_or_default();
     out.extend(render_single_files(&files));
-    if !python.is_empty() {
-        let width = python.iter().map(|f| exact(f).chars().count()).max().unwrap_or(0);
-        out.push(blank());
-        out.push(heading("Not loaded"));
-        out.extend(python.iter().map(|f| vec![ind(4), sp(Tone::Bold, pad(&exact(f), width)), ind(2), sp(Tone::Dim, "Python plugins are not supported")]));
-    }
     let dirs = strings(body.get("dirs"));
     if !dirs.is_empty() {
         out.push(blank());
@@ -283,7 +276,6 @@ mod tests {
                 {"name": "bad", "file": "bad.ts", "path": "/cfg/plugins/bad.ts", "status": "error", "provider": null, "hooks": [], "errors": ["bad.ts:1:5: Unexpected token"]},
                 {"name": "acme", "file": "acme.ts", "path": "/cfg/plugins/acme.ts", "status": "loaded", "provider": "acme", "hooks": [], "errors": []}
             ],
-            "unported": [{"name": "old", "file": "old.py", "path": "/cfg/plugins/old.py"}],
             "bundles": [
                 {"name": "changelog-tools", "version": "1.2.0", "description": "d", "path": "/p", "enabled": true, "state": "running",
                  "errors": [], "warnings": ["plugin.json: unknown field 'x' ignored"],
@@ -313,9 +305,6 @@ mod tests {
                 "      ✗ bad.ts:1:5: Unexpected token",
                 "    acme.ts   loaded  provider acme",
                 "",
-                "  Not loaded",
-                "    old.py  Python plugins are not supported",
-                "",
                 "  Folders  /cfg/plugins",
             ]
         );
@@ -323,15 +312,15 @@ mod tests {
 
     #[test]
     fn a_server_without_bundles_or_with_none_says_so() {
-        let old = json!({"dirs": [], "plugins": [], "unported": []});
+        let old = json!({"dirs": [], "plugins": []});
         assert_eq!(text(&server_view(&old, "h:1")), ["  Plugins  from the server at h:1", "", "  This server does not report plugin bundles."]);
-        let none = json!({"dirs": ["/d"], "plugins": [], "unported": [], "bundles": []});
+        let none = json!({"dirs": ["/d"], "plugins": [], "bundles": []});
         assert_eq!(
             text(&server_view(&none, "h:1")),
             ["  Plugins  from the server at h:1", "", "  No plugin is installed. Add one with: agentd plugin add <folder or git URL>", "", "  Folders  /d"]
         );
         // Single-file plugins only: the bundle line must not say nothing is installed.
-        let files = json!({"dirs": ["/d"], "plugins": [{"file": "agy_auth.ts", "status": "loaded", "provider": "agy"}], "unported": [{"file": "rtk_rewrite.py"}, {"file": "secret_scrubber.py"}], "bundles": []});
+        let files = json!({"dirs": ["/d"], "plugins": [{"file": "agy_auth.ts", "status": "loaded", "provider": "agy"}], "bundles": []});
         assert_eq!(
             text(&server_view(&files, "h:1")),
             [
@@ -342,10 +331,6 @@ mod tests {
                 "  Single-file plugins (legacy)",
                 "    Only folder plugins can add commands, panels and settings. Move one with: agentd plugin migrate <file>",
                 "    agy_auth.ts  loaded  provider agy",
-                "",
-                "  Not loaded",
-                "    rtk_rewrite.py      Python plugins are not supported",
-                "    secret_scrubber.py  Python plugins are not supported",
                 "",
                 "  Folders  /d",
             ]

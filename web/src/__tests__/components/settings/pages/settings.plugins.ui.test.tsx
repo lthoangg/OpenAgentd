@@ -33,7 +33,6 @@ const NOTES: PluginBundle = {
 const DATA: PluginsResponse = {
   dirs: ['/p'],
   plugins: [{ name: 'old', file: 'old.ts', path: '/p/old.ts', status: 'loaded', provider: null, hooks: [], errors: [] }],
-  unported: [],
   bundles: [NOTES],
 }
 

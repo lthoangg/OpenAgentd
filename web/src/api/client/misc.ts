@@ -58,8 +58,6 @@ export interface PluginStatus {
 export interface PluginsResponse {
   dirs: string[]
   plugins: PluginStatus[]
-  /** v2 `*.py` plugins with no `*.ts`/`*.js` port — v3 does not run them. */
-  unported: { name: string; file: string; path: string }[]
   /** Plugin bundles (folders with a manifest). Absent on servers that predate them: read as none. */
   bundles?: PluginBundle[]
 }

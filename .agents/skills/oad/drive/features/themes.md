@@ -1,0 +1,31 @@
+# Themes in Settings → Appearance
+
+A theme is a light and a dark set of the app's public colour tokens. The
+Light / Dark / System setting picks the set; a theme never forces one.
+Themes come from plugins (`contributes.themes`) and from the config
+folder's `themes/*.json`. The pick is kept on this device.
+
+## Sub-features
+
+- Light theme and Dark theme pickers: Paper (built in), then each theme
+  that has a set for that mode, named "<name> · <plugin>" or "· You".
+- The colours change at once, and only for the mode in use.
+- Gradient wash: shown when the picked theme has one; off until turned on;
+  a still gradient behind the app (nothing moves).
+- A reload keeps the theme from the first frame (`public/theme-init.js`).
+- After a plugin update its new colours apply; a removed theme falls back to
+  Paper.
+
+## How to get to it (user POV)
+
+Settings → General → Appearance.
+
+## Driving it with Playwright
+
+- The journey writes the `harbor-themes` plugin and `themes/moss.json` into
+  the sandbox's config folder.
+- Colours are read from `getComputedStyle(document.documentElement)`.
+
+## Gotchas
+
+- None yet.

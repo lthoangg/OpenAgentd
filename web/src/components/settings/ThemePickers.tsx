@@ -1,0 +1,55 @@
+/**
+ * Settings → Appearance: the theme for light and the theme for dark, from
+ * the user's theme files and plugins, and the theme's gradient wash (off
+ * until turned on). The Light / Dark / System setting above picks which
+ * set shows; a theme cannot force one. Kept on this device, like the mode.
+ */
+import { useState } from 'react'
+import { PanelRow } from '@/components/ui/panel-row'
+import { Dropdown, DropdownItem } from '@/components/ui/menu/dropdown'
+import { Switch } from '@/components/ui/switch'
+import { readCustomTheme, setCustomTheme, type CustomThemeChoice } from '@/lib/custom-theme'
+import { useThemesQuery } from '@/queries/useThemesQuery'
+import { themeSet, themesFor, type ThemeMode } from '@/components/theme/theme-sets'
+
+const PAPER = 'paper'
+
+export function ThemePickers() {
+  const { themes, supported } = useThemesQuery()
+  const [choice, setChoice] = useState<CustomThemeChoice>(readCustomTheme)
+  if (!supported) return null
+  const update = (next: CustomThemeChoice) => {
+    setChoice(next)
+    setCustomTheme(next)
+  }
+  const pick = (mode: ThemeMode) => (id: string) => {
+    const entry = themes.find((t) => t.id === id)
+    update({ ...choice, [mode]: id === PAPER || !entry ? null : themeSet(entry, mode) })
+  }
+  const hasWash = Boolean(choice.light?.wash || choice.dark?.wash)
+  const picker = (mode: ThemeMode, label: string) => {
+    const options = themesFor(themes, mode)
+    const current = choice[mode]
+    return (
+      <PanelRow label={label} description={`Used when the mode is ${mode}.`}>
+        <Dropdown aria-label={label} value={current?.id ?? PAPER} onValueChange={pick(mode)} trigger={current?.name ?? 'Paper'}>
+          <DropdownItem value={PAPER}>Paper (built in)</DropdownItem>
+          {options.map((t) => (
+            <DropdownItem key={t.id} value={t.id}>{`${t.name ?? t.id} · ${t.source}`}</DropdownItem>
+          ))}
+        </Dropdown>
+      </PanelRow>
+    )
+  }
+  return (
+    <>
+      {picker('light', 'Light theme')}
+      {picker('dark', 'Dark theme')}
+      {hasWash && (
+        <PanelRow label="Gradient wash" description="A soft, still gradient from the theme behind the app.">
+          <Switch aria-label="Gradient wash" checked={choice.wash} onCheckedChange={(on) => update({ ...choice, wash: on })} />
+        </PanelRow>
+      )}
+    </>
+  )
+}

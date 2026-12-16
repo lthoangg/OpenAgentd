@@ -5,7 +5,8 @@
 import '@testing-library/jest-dom'
 
 import { afterEach, describe, expect, it, mock } from 'bun:test'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, screen } from '@testing-library/react'
+import { renderWithQuery } from '@/__tests__/helpers/comp-nz/render'
 import userEvent from '@testing-library/user-event'
 
 const platform = { isTauri: true, os: 'ios', isMacOverlay: false }
@@ -28,7 +29,7 @@ describe('Appearance in the phone apps', () => {
   it.each(['ios', 'android'])('picks the text size in the app’s own control on %s', async (os) => {
     platform.os = os
     const user = userEvent.setup()
-    render(<AppearanceSettingsPage />)
+    renderWithQuery(<AppearanceSettingsPage />)
 
     const group = screen.getByRole('radiogroup', { name: 'Text size' })
     await user.click(screen.getByRole('radio', { name: 'Large' }))

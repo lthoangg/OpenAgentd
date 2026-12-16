@@ -26,6 +26,28 @@
     var root = document.documentElement;
     root.classList.toggle('dark', resolved === 'dark');
     root.classList.toggle('light', resolved === 'light');
+    // A theme picked in Settings → Appearance (web/src/lib/custom-theme.ts):
+    // its set for this mode, checked the same way before it reaches the page.
+    try {
+      var custom = JSON.parse(localStorage.getItem('oa.customTheme.v1') || 'null');
+      var set = custom && custom[resolved];
+      if (set && set.tokens) {
+        var token = /^--[a-z0-9-]{1,60}$/;
+        var color = /^(#[0-9a-f]{3}|#[0-9a-f]{6}|#[0-9a-f]{8}|rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*(,\s*(0|1|0?\.\d+)\s*)?\))$/i;
+        var set_ = [];
+        for (var key in set.tokens) {
+          var value = set.tokens[key];
+          if (token.test(key) && typeof value === 'string' && color.test(value.trim())) {
+            root.style.setProperty(key, value.trim());
+            set_.push(key);
+          }
+        }
+        // So the app can take them off again (custom-theme.ts).
+        root.dataset.themeTokens = set_.join(' ');
+      }
+    } catch (_e) {
+      // An unreadable choice: the app's own colours.
+    }
   } catch (_e) {
     // Fall back to light (the canonical default in index.css).
     document.documentElement.classList.add('light');

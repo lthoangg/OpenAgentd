@@ -1,0 +1,92 @@
+/**
+ * The theme picked in Settings → Appearance for light and for dark, kept
+ * on this device as the token sets themselves, so the first paint already
+ * has them (`public/theme-init.js` reads the same key; keep them in step).
+ * The user's Light / Dark / System setting picks the set: once this module
+ * is loaded (Settings, or `CustomThemeRefresh` when a theme is picked), it
+ * re-applies whenever the html element's light/dark class changes. It stays
+ * out of the startup bundle; the first frame is `theme-init.js`'s.
+ *
+ * Values were checked by the server (`appv3_core::theme`); they are checked
+ * again here because local storage is not the server: only `--name` tokens
+ * with hex or rgb()/rgba() colours reach the page.
+ */
+export const CUSTOM_THEME_KEY = 'oa.customTheme.v1'
+
+export interface CustomThemeSet {
+  id: string
+  name: string
+  tokens: Record<string, string>
+  /** Two to four [r, g, b] stops and a strength, when the theme has a wash. */
+  wash: { stops: [number, number, number][]; strength: number } | null
+}
+
+export interface CustomThemeChoice {
+  light: CustomThemeSet | null
+  dark: CustomThemeSet | null
+  /** The theme's gradient wash is on (off until the user turns it on). */
+  wash: boolean
+}
+
+const NONE: CustomThemeChoice = { light: null, dark: null, wash: false }
+const TOKEN = /^--[a-z0-9-]{1,60}$/
+const COLOR = /^(#[0-9a-f]{3}|#[0-9a-f]{6}|#[0-9a-f]{8}|rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*(,\s*(0|1|0?\.\d+)\s*)?\))$/i
+
+export function readCustomTheme(): CustomThemeChoice {
+  try {
+    const raw = JSON.parse(localStorage.getItem(CUSTOM_THEME_KEY) ?? 'null') as CustomThemeChoice | null
+    return raw && typeof raw === 'object' ? { light: raw.light ?? null, dark: raw.dark ?? null, wash: raw.wash === true } : NONE
+  } catch {
+    return NONE
+  }
+}
+
+// The tokens on the page now: the first frame's come from theme-init.js.
+let applied: string[] = typeof document === 'undefined' ? [] : (document.documentElement.dataset.themeTokens ?? '').split(' ').filter(Boolean)
+
+/** The wash as a CSS gradient, from numbers only. */
+export function washCss(wash: NonNullable<CustomThemeSet['wash']>): string {
+  const alpha = Math.max(0.02, Math.min(0.3, 0.18 * wash.strength))
+  const stops = wash.stops.map(([r, g, b]) => `rgba(${r | 0}, ${g | 0}, ${b | 0}, ${alpha.toFixed(3)})`)
+  return `linear-gradient(135deg, ${stops.join(', ')})`
+}
+
+/** Puts the chosen set for `resolved` on the page, and takes the other one off. */
+export function applyCustomTheme(resolved: 'light' | 'dark', choice: CustomThemeChoice = readCustomTheme()): void {
+  if (typeof document === 'undefined') return
+  const root = document.documentElement
+  for (const key of applied) root.style.removeProperty(key)
+  applied = []
+  delete root.dataset.themeTokens
+  const set = choice[resolved]
+  for (const [key, value] of Object.entries(set?.tokens ?? {})) {
+    if (!TOKEN.test(key) || typeof value !== 'string' || !COLOR.test(value.trim())) continue
+    root.style.setProperty(key, value.trim())
+    applied.push(key)
+  }
+  if (choice.wash && set?.wash) {
+    root.style.setProperty('--theme-wash', washCss(set.wash))
+    applied.push('--theme-wash')
+    root.dataset.themeWash = ''
+  } else {
+    delete root.dataset.themeWash
+  }
+}
+
+/** Saves the choice on this device and applies it to the mode in use. */
+export function setCustomTheme(choice: CustomThemeChoice): void {
+  try {
+    if (!choice.light && !choice.dark) localStorage.removeItem(CUSTOM_THEME_KEY)
+    else localStorage.setItem(CUSTOM_THEME_KEY, JSON.stringify(choice))
+  } catch {
+    // Storage unavailable: still apply for this page.
+  }
+  applyCustomTheme(document.documentElement.classList.contains('dark') ? 'dark' : 'light', choice)
+}
+
+// Follow the mode: `applyTheme` (lib/theme.ts) flips the html class; the
+// tokens follow here. Setting style properties does not touch the class,
+// so this never feeds itself.
+if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') {
+  new MutationObserver(() => applyCustomTheme(document.documentElement.classList.contains('dark') ? 'dark' : 'light')).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
+}

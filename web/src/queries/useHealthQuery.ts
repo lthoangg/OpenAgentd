@@ -41,6 +41,8 @@ export const CAPABILITY = {
   commandFiles: 'chat.command_files',
   /** The user's keymap lives on the server (`/settings/keybindings`). */
   keybindings: 'api.keybindings',
+  /** Theme files at `/plugins/themes`. */
+  themes: 'api.themes',
 } as const
 
 /**

@@ -100,6 +100,27 @@ export async function listPluginContributions(): Promise<PluginContributionsResp
   return res.json()
 }
 
+/** A theme file, the user's (`source: "You"`) or a plugin's, as the server checked it. */
+export interface ThemeEntry {
+  /** `user.<file>` or `plugin.<plugin>.<id>` */
+  id: string
+  source: string
+  name?: string
+  light?: Record<string, string>
+  dark?: Record<string, string>
+  wash?: { stops: [number, number, number][]; strength: number }
+  warnings?: string[]
+  /** Set instead of the rest when the file is not a theme. */
+  error?: string
+}
+
+/** Theme files (v3; `capabilities` includes "api.themes"). */
+export async function listThemes(): Promise<{ themes: ThemeEntry[] }> {
+  const res = await fetch(`${apiBaseUrl()}/plugins/themes`)
+  if (!res.ok) await parseDetailOrThrow(res, 'listThemes')
+  return res.json()
+}
+
 export async function runPluginCommand(
   plugin: string,
   command: string,

@@ -72,11 +72,11 @@ function rowsFor(settings: RunSettings, query: string): ModelRow[] {
 /** What every run menu takes from the chip. */
 export interface RunMenuProps {
   settings: RunSettings
-  /** Closes the menu. */
+  /** Closes the menu: after a pick on desktop, never after one on touch. */
   onDone: () => void
   /** Moves to the next (1) or previous (-1) run menu. */
   onStep: (dir: 1 | -1) => void
-  /** Phone sheet: taller rows, no key hints, nothing focused on open. */
+  /** Phone sheet: taller rows, no key hints, nothing focused on open, a pick leaves it open. */
   touch?: boolean
 }
 
@@ -200,7 +200,7 @@ export function RunPicker({ settings, onDone, onStep, touch = false }: RunMenuPr
       event.preventDefault()
       if (!rows[active]) return
       pickHighlighted()
-      onDone()
+      if (!touch) onDone()
     }
   }
 
@@ -288,7 +288,7 @@ export function RunPicker({ settings, onDone, onStep, touch = false }: RunMenuPr
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => {
                   if (row.id !== checked) pickModel(row.id)
-                  onDone()
+                  if (!touch) onDone()
                 }}
                 tabIndex={-1}
                 className={rowClass}

@@ -43,7 +43,7 @@ export function RunAccountMenu({ settings, onDone, onStep, touch = false }: RunM
   const pick = (id: string) => {
     selectionHapticFeedback()
     if (id !== locked?.id) void setRun({ credentialId: id })
-    onDone()
+    if (!touch) onDone()
   }
   const reconnect = () => {
     onDone()

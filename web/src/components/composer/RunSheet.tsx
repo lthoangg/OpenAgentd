@@ -5,8 +5,10 @@
  * only when the run has that menu, and with the model alone there is no bar.
  * The sheet keeps one height on every tab. The tab that opens is the run
  * picker's focus: Model from the chip, Thinking from ``/think``, Account
- * from ``/account``. A tap on a row picks it and closes the sheet. While the
- * model search has the keyboard up, the bar steps aside.
+ * from ``/account``. A tap on a row picks it and the sheet stays open, so
+ * the model, thinking and account can be set in one visit; a swipe down or
+ * a tap outside closes it. While the model search has the keyboard up, the
+ * bar steps aside.
  *
  * Changing tab (design/motion.md → expanding tabs):
  * - a tap slides the lists along the tab axis: the old one 28px out and

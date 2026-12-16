@@ -197,7 +197,8 @@ stacked chip (below) is 36px: its two lines need it.
   name over its value ("Thinking / High"); the others show their icon and
   value. With only the model there is no bar. The chip opens on Model,
   `/think` on Thinking and `/account` on Account. A tap on a row picks it and
-  closes the sheet. A sideways swipe on the list changes tab: the list
+  the sheet stays open, so model, thinking and account are set in one visit;
+  a swipe down or a tap outside closes it. A sideways swipe on the list changes tab: the list
   follows the finger with its neighbour beside it, and the tab changes past
   30% of the width or on a flick (design/motion.md → Expanding tabs). While
   the model search has the keyboard up, the bar steps aside.

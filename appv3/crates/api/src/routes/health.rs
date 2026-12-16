@@ -30,6 +30,7 @@ pub const CAPABILITIES: &[&str] = &[
     "api.server_name",
     "api.keybindings",
     "api.themes",
+    "api.plugin_updates",
     "chat.command_files",
 ];
 

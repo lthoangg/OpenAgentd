@@ -7,7 +7,8 @@
 //! anything moves. When it asks for nothing new ([`new_asks`]) it installs;
 //! otherwise it needs `--yes` or a person's OK, and `--auto` (the server's
 //! daily run) records it as pending instead. The installed copy is kept as
-//! `.agentd-backup-<name>` and put back when the new one does not load.
+//! (`plugin_installs::backup_of`) and put back when the new one does not
+//! load.
 
 use super::prompt::{ask, Consent};
 use super::reload::{reload_server, Change};
@@ -20,12 +21,11 @@ use anyhow::{anyhow, bail, Context, Result};
 use appv3_api::marketplace::plugins::PluginEntry;
 use appv3_core::plugin_installs::{self, Install, Pending};
 use appv3_plugin_install::tree::{tree_hash, Limits};
-use appv3_plugins::{data_dir_name, load, new_asks};
-use std::path::{Path, PathBuf};
+use appv3_plugins::{load, new_asks};
+use std::path::Path;
 use std::process::ExitCode;
 
 const STAGING_PREFIX: &str = ".agentd-update-";
-const BACKUP_PREFIX: &str = ".agentd-backup-";
 
 #[derive(Debug, PartialEq, Eq)]
 enum Outcome {
@@ -139,24 +139,24 @@ fn update_one(ctx: &Ctx, name: &str, record: &Install, entry: &PluginEntry, args
         }
     }
 
-    let backup = parent.join(format!("{BACKUP_PREFIX}{}", data_dir_name(name)));
-    swap(&target.folder, &root, &backup)?;
-    let (lines, loads) = reload_server(name, Change::Updated);
-    if !loads {
-        emit(&lines);
-        restore(&target.folder, &backup)?;
-        reload_server(name, Change::Updated);
-        bail!("the new version did not load; put the previous one back");
-    }
+    swap(&target.folder, &root, &plugin_installs::backup_of(&target.folder))?;
     plugin_installs::update(&ctx.config_dir, |all| {
         if let Some(r) = all.plugins.get_mut(name) {
             r.previous_rev = Some(std::mem::replace(&mut r.rev, entry.rev.clone()));
-            r.sha256 = entry.sha256.clone();
+            r.previous_sha256 = Some(std::mem::replace(&mut r.sha256, entry.sha256.clone()));
+            r.rolled_back = None;
             r.updated_at = Some(plugin_installs::now());
             r.auto_updated = args.auto;
             r.pending = None;
         }
     })?;
+    let (lines, loads) = reload_server(name, Change::Updated);
+    if !loads {
+        emit(&lines);
+        plugin_installs::roll_back(&ctx.config_dir, name, &target.folder)?;
+        reload_server(name, Change::Updated);
+        bail!("the new version did not load; put the previous one back");
+    }
     emit(&[verdict(Tone::Good, "✓", &format!("Updated {shown} to {}", &entry.rev[..12]))]);
     emit(&lines);
     Ok(Outcome::Updated)
@@ -176,22 +176,12 @@ fn swap(folder: &Path, new: &Path, backup: &Path) -> Result<()> {
     Ok(())
 }
 
-/// Puts the backup back in place of a new version that did not load.
-fn restore(folder: &Path, backup: &Path) -> Result<()> {
-    let failed: PathBuf = folder.with_file_name(format!("{STAGING_PREFIX}failed"));
-    let _ = std::fs::remove_dir_all(&failed);
-    std::fs::rename(folder, &failed).with_context(|| format!("move the failed version out of {}", pth(folder)))?;
-    std::fs::rename(backup, folder).with_context(|| format!("put the previous version back in {}", pth(folder)))?;
-    let _ = std::fs::remove_dir_all(&failed);
-    Ok(())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
-    fn a_swap_keeps_a_backup_and_a_restore_puts_it_back() {
+    fn a_swap_keeps_a_backup_and_a_failed_one_changes_nothing() {
         let dir = tempfile::tempdir().unwrap();
         let (folder, new, backup) = (dir.path().join("p"), dir.path().join("new"), dir.path().join(".agentd-backup-p"));
         for (d, f) in [(&folder, "old.txt"), (&new, "new.txt"), (&backup, "older.txt")] {
@@ -200,9 +190,7 @@ mod tests {
         }
         swap(&folder, &new, &backup).unwrap();
         assert!(folder.join("new.txt").exists() && backup.join("old.txt").exists() && !backup.join("older.txt").exists());
-        restore(&folder, &backup).unwrap();
-        assert!(folder.join("old.txt").exists() && !backup.exists());
         assert!(swap(&folder, &dir.path().join("missing"), &backup).is_err());
-        assert!(folder.join("old.txt").exists(), "a failed swap leaves the installed copy in place");
+        assert!(folder.join("new.txt").exists(), "a failed swap leaves the installed copy in place");
     }
 }

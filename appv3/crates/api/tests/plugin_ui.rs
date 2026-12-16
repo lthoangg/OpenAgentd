@@ -375,3 +375,33 @@ async fn themes_come_from_the_user_folder_and_plugins_checked_against_the_token_
     assert!(themes.iter().all(|t| t["id"] != "plugin.harbor-themes.outside"), "a path outside dev.openagentd/ is refused");
     std::fs::remove_dir_all(&user).unwrap();
 }
+
+#[tokio::test]
+async fn update_records_and_the_automatic_update_switch_are_served() {
+    let e = env().await;
+    let _g = serial().lock().await;
+    let config = appv3_core::settings().config_dir.clone();
+    appv3_core::plugin_installs::update(&config, |all| {
+        let pending = appv3_core::plugin_installs::Pending { rev: "c".repeat(40), asks: vec!["network access to api.example.com".into()] };
+        all.plugins.insert("office".into(), appv3_core::plugin_installs::Install { rev: "a".repeat(40), marketplace: true, pending: Some(pending), ..Default::default() });
+    })
+    .unwrap();
+
+    let (st, u) = e.call("GET", "/api/plugins/updates", None).await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(u["auto"], true);
+    assert_eq!(u["plugins"]["office"]["pending"]["asks"], json!(["network access to api.example.com"]));
+
+    let (st, u) = e.call("PUT", "/api/plugins/updates", Some(json!({"auto": false}))).await;
+    assert_eq!((st, &u["auto"]), (StatusCode::OK, &json!(false)));
+    assert!(std::fs::read_to_string(config.join("settings.yaml")).unwrap().contains("plugin_auto_update: false"));
+    let (st, u) = e.call("PUT", "/api/plugins/updates", Some(json!({"auto": true}))).await;
+    assert_eq!((st, &u["auto"]), (StatusCode::OK, &json!(true)));
+    assert!(!std::fs::read_to_string(config.join("settings.yaml")).unwrap().contains("plugin_auto_update"), "written only when off");
+    let (st, _) = e.call("PUT", "/api/plugins/updates", Some(json!({"auto": true, "extra": 1}))).await;
+    assert_eq!(st, StatusCode::UNPROCESSABLE_ENTITY);
+
+    let (st, _) = e.call("POST", "/api/plugins/bundles/..%2Fx/update", None).await;
+    assert_eq!(st, StatusCode::BAD_REQUEST, "only a plugin name is updated");
+    std::fs::remove_file(appv3_core::plugin_installs::path(&config)).unwrap();
+}

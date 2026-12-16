@@ -279,6 +279,19 @@ const BUILTIN: &[Spec] = &[
         }),
         stop: Some(|| Box::pin(async { crate::usage_count::stop() })),
     },
+    // Daily automatic updates of marketplace plugins (`plugin_updates`).
+    Spec {
+        id: "plugin_updates",
+        deps: &[],
+        critical: false,
+        start: Some(|_| {
+            Box::pin(async {
+                crate::plugin_updates::start();
+                Ok(())
+            })
+        }),
+        stop: Some(|| Box::pin(async { crate::plugin_updates::stop() })),
+    },
     // OpenAgentd Cloud: reconnects a signed-in host. Last in the table, so
     // it stops first: remote sessions close before anything they use.
     Spec { id: "cloud", deps: &["workspace"], critical: false, start: Some(|_| Box::pin(crate::cloud::start())), stop: Some(|| Box::pin(crate::cloud::stop())) },
@@ -361,7 +374,25 @@ mod tests {
     #[tokio::test]
     async fn builtin_modules_stop_in_the_servers_shutdown_order() {
         let (_, stops) = run_recorded().await;
-        assert_eq!(stops, ["cloud", "usage_count", "model_registry", "terminal", "preview", "scheduler", "snapshots", "sessions", "plugin:demo", "commands", "mcp", "lsp", "otel"]);
+        assert_eq!(
+            stops,
+            [
+                "cloud",
+                "plugin_updates",
+                "usage_count",
+                "model_registry",
+                "terminal",
+                "preview",
+                "scheduler",
+                "snapshots",
+                "sessions",
+                "plugin:demo",
+                "commands",
+                "mcp",
+                "lsp",
+                "otel"
+            ]
+        );
     }
 
     #[tokio::test]

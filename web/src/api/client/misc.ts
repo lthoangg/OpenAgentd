@@ -146,6 +146,22 @@ export interface MarketplacePlugin {
   install_command: string
   /** A plugin of this name is in a plugin folder. */
   installed: boolean
+  /** What it adds, counted by the marketplace from its files; missing on older lists. */
+  adds?: MarketplacePluginAdds | null
+}
+
+export interface MarketplacePluginAdds {
+  commands?: number
+  panels?: number
+  statusItems?: number
+  keybindings?: number
+  themes?: number
+  tools?: number
+  skills?: number
+  mcpServers?: number
+  settings?: boolean
+  /** Names of the permissions it asks for ("net", "workspace"). */
+  permissions: string[]
 }
 
 export interface PluginMarketplace {

@@ -7,6 +7,10 @@
 //! `pending` holds a newer pin that asks for more than the installed one
 //! (`asks`), waiting for the user's OK. A plugin installed from a folder or
 //! an unpinned git URL has no record and is never updated by itself.
+//!
+//! An update keeps the installed folder beside it as
+//! `.agentd-backup-<folder>` ([`backup_of`]); [`roll_back`] puts it back
+//! when the new version does not load.
 
 use crate::schema_version::{Format, SchemaVersion};
 use anyhow::Result;
@@ -42,6 +46,12 @@ pub struct Install {
     /// The commit before the last update, kept for a rollback.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub previous_rev: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub previous_sha256: Option<String>,
+    /// A commit that was installed and did not load, so the previous one
+    /// was put back.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rolled_back: Option<String>,
     /// The last update was made without asking (nothing new asked for).
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub auto_updated: bool,
@@ -64,6 +74,36 @@ pub fn path(config_dir: &Path) -> PathBuf {
 
 pub fn now() -> u64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
+}
+
+/// Where an update keeps the folder it replaced.
+pub fn backup_of(folder: &Path) -> PathBuf {
+    let name = folder.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    folder.with_file_name(format!(".agentd-backup-{name}"))
+}
+
+/// Puts the folder an update replaced back in place of `folder`, and the
+/// record back to its previous pin, noting the commit that did not load.
+pub fn roll_back(config_dir: &Path, name: &str, folder: &Path) -> Result<()> {
+    let backup = backup_of(folder);
+    anyhow::ensure!(backup.is_dir(), "no previous version of {name} is kept");
+    let failed = folder.with_file_name(format!(".agentd-failed-{}", folder.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()));
+    let _ = std::fs::remove_dir_all(&failed);
+    std::fs::rename(folder, &failed)?;
+    if let Err(e) = std::fs::rename(&backup, folder) {
+        std::fs::rename(&failed, folder)?;
+        return Err(e.into());
+    }
+    let _ = std::fs::remove_dir_all(&failed);
+    update(config_dir, |all| {
+        if let Some(r) = all.plugins.get_mut(name) {
+            if let (Some(rev), Some(sha)) = (r.previous_rev.take(), r.previous_sha256.take()) {
+                r.rolled_back = Some(std::mem::replace(&mut r.rev, rev));
+                r.sha256 = sha;
+            }
+            r.auto_updated = false;
+        }
+    })
 }
 
 /// The records, or none when the file is missing.
@@ -113,5 +153,30 @@ mod tests {
         std::fs::write(path(dir.path()), r#"{"schema_version": 2, "plugins": {}}"#).unwrap();
         assert!(load(dir.path()).unwrap_err().to_string().contains("Update OpenAgentd"));
         assert!(update(dir.path(), |_| ()).is_err(), "a newer file is not overwritten");
+    }
+
+    #[test]
+    fn a_roll_back_puts_the_previous_folder_and_pin_back() {
+        let dir = tempfile::tempdir().unwrap();
+        let folder = dir.path().join("office");
+        for (d, f) in [(&folder, "new.txt"), (&backup_of(&folder), "old.txt")] {
+            std::fs::create_dir_all(d).unwrap();
+            std::fs::write(d.join(f), "x").unwrap();
+        }
+        let record = Install {
+            rev: "new".into(),
+            sha256: "n".into(),
+            previous_rev: Some("old".into()),
+            previous_sha256: Some("o".into()),
+            auto_updated: true,
+            marketplace: true,
+            ..Default::default()
+        };
+        update(dir.path(), |all| all.plugins.insert("office".into(), record)).unwrap();
+        roll_back(dir.path(), "office", &folder).unwrap();
+        assert!(folder.join("old.txt").exists() && !backup_of(&folder).exists());
+        let r = &load(dir.path()).unwrap().plugins["office"];
+        assert_eq!((r.rev.as_str(), r.sha256.as_str(), r.rolled_back.as_deref(), r.auto_updated), ("old", "o", Some("new"), false));
+        assert!(roll_back(dir.path(), "office", &folder).is_err(), "nothing kept to go back to");
     }
 }

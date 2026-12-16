@@ -16,7 +16,8 @@ mock.module('lucide-react', () => new Proxy({}, { get: () => () => null }))
 const draft = mock((_text: unknown) => {})
 mock.module('@/hooks/useDraftInNewChat', () => ({ useDraftInNewChat: () => draft }))
 
-import { installsLabel, PluginMarketplace } from '@/components/settings/PluginMarketplace'
+import { addsLine, installsLabel, PluginMarketplace, updateLine } from '@/components/settings/PluginMarketplace'
+import { queryKeys } from '@/queries/keys'
 import { revealSetting } from '@/components/settings/settings-index'
 import type { MarketplacePlugin } from '@/api/client'
 
@@ -52,8 +53,9 @@ function serve(body: unknown, status = 200) {
   server.use(http.get('http://localhost/api/plugins/marketplace', () => HttpResponse.json(body as object, { status })))
 }
 
-function renderCard() {
+function renderCard(capabilities: string[] = []) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  client.setQueryData(queryKeys.health(), { status: 'ok', version: '4.1.0', capabilities })
   return render(<QueryClientProvider client={client}><PluginMarketplace /></QueryClientProvider>)
 }
 
@@ -136,5 +138,65 @@ describe('installsLabel', () => {
     expect([1, 7, 999, 1000, 1234, 12_345, 1_250_000].map(installsLabel)).toEqual(
       ['1 install', '7 installs', '999 installs', '1k installs', '1.2k installs', '12.3k installs', '1.3m installs'],
     )
+  })
+})
+
+describe('Plugin updates', () => {
+  it('says what a plugin adds, from the list', () => {
+    expect(addsLine(undefined)).toBeNull()
+    expect(addsLine({ commands: 3, themes: 1, tools: 0, settings: true, permissions: ['net', 'workspace'] }))
+      .toBe('Adds 3 commands · 1 theme · settings · Asks for net, workspace')
+    expect(addsLine({ permissions: [] })).toBe('Asks for no permissions')
+  })
+
+  it('says when an installed plugin updated, and when one was put back', () => {
+    const now = Date.UTC(2026, 11, 16, 12)
+    expect(updateLine(undefined, now)).toBeNull()
+    expect(updateLine({ rev: REV, marketplace: true }, now)).toBeNull()
+    expect(updateLine({ rev: REV, marketplace: true, updated_at: now / 1000 - 7200, auto_updated: true }, now)).toBe('Updated automatically to 8ed688b · 2h ago')
+    expect(updateLine({ rev: REV, marketplace: true, updated_at: now / 1000 - 60 }, now)).toBe('Updated to 8ed688b · 1m ago')
+    expect(updateLine({ rev: REV, marketplace: true, rolled_back: 'c'.repeat(40) }, now)).toBe("The update to ccccccc didn't load, so the previous version was put back.")
+  })
+
+  it('shows an update that asks for more and installs it on Update; the switch turns updates off', async () => {
+    serve({ source: 'cloud', plugins: [plugin({ id: 'office', name: 'Office', installed: true, adds: { tools: 11, permissions: ['workspace'] } })] })
+    let records = { auto: true, marketplace: true, plugins: { office: { rev: REV, marketplace: true, pending: { rev: 'c'.repeat(40), asks: ['network access to api.example.com'] } } } }
+    const posts: string[] = []
+    const puts: unknown[] = []
+    server.use(
+      http.get('http://localhost/api/plugins/updates', () => HttpResponse.json(records)),
+      http.put('http://localhost/api/plugins/updates', async ({ request }) => {
+        const body = (await request.json()) as { auto: boolean }
+        puts.push(body)
+        records = { ...records, auto: body.auto }
+        return HttpResponse.json(records)
+      }),
+      http.post('http://localhost/api/plugins/bundles/office/update', () => {
+        posts.push('office')
+        records = { ...records, plugins: { office: { rev: 'c'.repeat(40), marketplace: true, pending: undefined as never } } }
+        return HttpResponse.json({ ok: true, output: '' })
+      }),
+      http.get('http://localhost/api/plugins', () => HttpResponse.json({ dirs: [], bundles: [] })),
+    )
+    renderCard(['api.plugin_updates'])
+    const row = await screen.findByRole('listitem', { name: 'Office' })
+    expect(row).toHaveTextContent('Adds 11 tools · Asks for workspace')
+    await waitFor(() => expect(row).toHaveTextContent('Update needs your OK. It asks for: network access to api.example.com.'))
+    await userEvent.click(within(row).getByRole('button', { name: 'Update Office' }))
+    await waitFor(() => expect(posts).toEqual(['office']))
+    await waitFor(() => expect(within(row).getByText('Installed')).toBeInTheDocument())
+
+    const toggle = screen.getByRole('switch', { name: 'Update plugins automatically' })
+    expect(toggle).toBeChecked()
+    await userEvent.click(toggle)
+    await waitFor(() => expect(puts).toEqual([{ auto: false }]))
+    await waitFor(() => expect(toggle).not.toBeChecked())
+  })
+
+  it('shows no switch and no update state on a server without updates', async () => {
+    serve({ source: 'cloud', plugins: [plugin({ id: 'office', name: 'Office', installed: true })] })
+    renderCard()
+    await screen.findByRole('listitem', { name: 'Office' })
+    expect(screen.queryByRole('switch')).toBeNull()
   })
 })

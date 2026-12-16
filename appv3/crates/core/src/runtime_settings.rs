@@ -237,6 +237,10 @@ pub struct RuntimeSettings {
     /// About, `appv3_api::usage_count`). Written only when off.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub usage_count: Option<bool>,
+    /// `false` turns off automatic plugin updates (Settings → Plugins,
+    /// `appv3_api::plugin_updates`). Written only when off.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub plugin_auto_update: Option<bool>,
     /// What this computer is called in the apps' lists; its host name when
     /// unset (`GET|PUT /api/server/name`).
     #[serde(skip_serializing_if = "Option::is_none")]

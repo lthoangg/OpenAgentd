@@ -46,7 +46,7 @@ export function usePluginsQuery(enabled = true, options?: { pollWhilePending?: b
 }
 
 /** The MCP servers and skills a bundle brings come and go with it. */
-function invalidateBundleContent(client: QueryClient) {
+export function invalidateBundleContent(client: QueryClient) {
   void client.invalidateQueries({ queryKey: queryKeys.mcp.all() })
   void client.invalidateQueries({ queryKey: queryKeys.skillFiles.all() })
 }

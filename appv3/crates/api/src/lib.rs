@@ -14,6 +14,7 @@ pub mod mux;
 pub mod network_access;
 pub mod observability;
 pub mod plugin_ui;
+pub mod plugin_updates;
 pub mod plugins;
 pub mod providers;
 pub mod routes;

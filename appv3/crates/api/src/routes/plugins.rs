@@ -16,6 +16,10 @@
 //! `GET /marketplace` lists the marketplace's plugins
 //! (`crate::marketplace::plugins`), each marked `installed` when a plugin
 //! of that name is in a plugin folder; `?refresh=1` fetches it now.
+//!
+//! `GET|PUT /updates` reads the update records and turns automatic updates
+//! on or off; `POST /bundles/{name}/update` installs a plugin's newest pin
+//! after the user saw what it asks for (`crate::plugin_updates`).
 
 use crate::error::{ApiError, ApiResult};
 use crate::schema::Body;
@@ -42,7 +46,9 @@ pub fn router() -> Router<AppState> {
         .route("/contributions", get(contributions))
         .route("/themes", get(themes))
         .route("/marketplace", get(marketplace))
+        .route("/updates", get(updates).put(put_updates))
         .route("/bundles/{name}", put(set_bundle_enabled))
+        .route("/bundles/{name}/update", post(update_bundle))
         .route("/bundles/{name}/commands/{id}", post(run_command))
         .route("/bundles/{name}/panels/{id}/frame", post(panel_frame))
         .route("/bundles/{name}/tools/{tool}", post(call_panel_tool))
@@ -86,6 +92,31 @@ async fn contributions() -> Response {
 
 async fn themes() -> Response {
     json(crate::plugin_ui::themes_json())
+}
+
+async fn updates() -> Response {
+    json(crate::plugin_updates::status_json())
+}
+
+/// `{"auto": bool}`.
+async fn put_updates(raw: Bytes) -> ApiResult<Response> {
+    let v = body_value(&raw)?;
+    let mut b = Body::new(&v)?;
+    let auto = b.bool("auto", None);
+    b.finish(&["auto"])?;
+    blocking(move || crate::plugin_updates::set_enabled(auto)).await.map_err(ApiError::internal)?;
+    Ok(json(crate::plugin_updates::status_json()))
+}
+
+/// Answers `{"ok": true, "output"}`, or 422 with what the update said.
+async fn update_bundle(AxPath(name): AxPath<String>) -> ApiResult<Response> {
+    if !crate::marketplace::valid_id(&name) {
+        return Err(ApiError::bad_request(format!("'{name}' is not a plugin name.")));
+    }
+    match crate::plugin_updates::update_now(&name).await {
+        Ok(output) => Ok(json(j!({"ok": true, "output": output}))),
+        Err(output) => Err(ApiError::new(422, output)),
+    }
 }
 
 /// `{"enabled": bool}`: records the choice in `plugins.json`, reloads, and

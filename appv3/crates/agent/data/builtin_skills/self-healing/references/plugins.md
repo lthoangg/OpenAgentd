@@ -176,6 +176,13 @@ Use the `agentd plugin` command from `shell`:
 4. `agentd plugin disable <name>` turns a plugin off and keeps it installed;
    `agentd plugin enable <name>` turns it back on. Both record the choice in
    `<CONFIG_DIR>/plugins.json`, the file the Settings switch uses.
+5. Marketplace plugins update by themselves once a day when the new version
+   asks for nothing new (no new permission, network host, MCP server or
+   panel origin); the previous version is put back if the new one does not
+   load. One that asks for more waits: `agentd plugin update <name>` shows
+   what it asks for; ask the user, then run it with `--yes`. Plugins added
+   from a folder or a git URL never update; the user turns updates off in
+   Settings → Plugins.
 
 In the desktop app `agentd` lives inside the app, and `shell` adds its folder
 to the end of `PATH`. The user's own terminal does not have it: for them, give

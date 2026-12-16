@@ -30,10 +30,7 @@ declare global {
 }
 
 const TOKEN_KEY = '__OAD_TOKEN__'
-const ACCESS_KEY_STORAGE = 'openagentd.accessKey'
 const ACCESS_KEY_STORAGE_PREFIX = 'openagentd.accessKey:'
-/** Where `use-app-backend-bootstrap` remembers the external server the app was on. */
-const ACTIVE_BACKEND_URL_STORAGE = 'openagentd.activeBackendUrl'
 const nativeAccessKeys = new Map<string, string>()
 const nativeAccessKeyMisses = new Set<string>()
 const nativeAccessKeyReads = new Map<string, Promise<string | undefined>>()
@@ -63,63 +60,14 @@ function accessKeyStorageKey(baseUrl: string | undefined): string | null {
   return scope ? `${ACCESS_KEY_STORAGE_PREFIX}${scope}` : null
 }
 
-function isLoopbackOrigin(origin: string): boolean {
-  try {
-    const host = new URL(origin).hostname
-    return host === 'localhost' || host === '127.0.0.1' || host === '[::1]' || host === '::1'
-  } catch {
-    return false
-  }
-}
-
-/**
- * The one origin the global key from before per-server keys can belong to.
- * That key was typed for a single server, so it is never offered to another:
- * not sent as that server's bearer token, not migrated into its secure slot.
- * A browser is served by its backend, so it is the page's own origin. In a
- * shell it is the server the app was on (`openagentd.activeBackendUrl`); a
- * phone's loopback origin is an account bridge, which never had a typed key.
- */
-function legacyKeyOrigin(): string | null {
-  if (typeof window === 'undefined') return null
-  const { isTauri, os } = getPlatform()
-  if (!isTauri) return window.location.origin
-  let remembered: string | null = null
-  try {
-    remembered = window.localStorage.getItem(ACTIVE_BACKEND_URL_STORAGE)
-  } catch {
-    return null
-  }
-  let origin: string
-  try {
-    origin = new URL(remembered ?? '').origin
-  } catch {
-    return null
-  }
-  if ((os === 'ios' || os === 'android') && isLoopbackOrigin(origin)) return null
-  return origin
-}
-
-/** The pre-scoping global key, only for the origin it plausibly belonged to. */
-function legacyKeyFor(origin: string | null): string | null {
-  if (!origin || typeof window === 'undefined') return null
-  if (legacyKeyOrigin() !== origin) return null
-  return window.localStorage.getItem(ACCESS_KEY_STORAGE) || null
-}
-
 export function getAccessKey(baseUrl?: string): string | undefined {
   if (typeof window === 'undefined') return undefined
   const scopedKey = accessKeyStorageKey(baseUrl)
-  if (scopedKey) {
-    const scoped = window.localStorage.getItem(scopedKey)
-    if (scoped) return scoped
-  }
-  return legacyKeyFor(normalizeAccessKeyScope(baseUrl ?? apiBaseUrl())) ?? undefined
+  return (scopedKey && window.localStorage.getItem(scopedKey)) || undefined
 }
 
-/** Uses the shell credential store when available; browsers and dev retain the
- * existing localStorage behavior. A legacy value is removed only after the
- * shell confirms its secure write. */
+/** Uses the shell credential store when available; browsers and dev keep the
+ * key in localStorage. */
 export async function getStoredAccessKey(baseUrl?: string): Promise<string | undefined> {
   const target = baseUrl ?? apiBaseUrl()
   const origin = normalizeAccessKeyScope(target)
@@ -142,19 +90,6 @@ export async function getStoredAccessKey(baseUrl?: string): Promise<string | und
       nativeAccessKeyMisses.delete(origin)
       installDesktopAuth()
       return stored
-    }
-    const scopedLegacyKey = `${ACCESS_KEY_STORAGE_PREFIX}${origin}`
-    const scopedLegacy = window.localStorage.getItem(scopedLegacyKey)
-    const globalLegacy = legacyKeyFor(origin)
-    const legacyStorageKey = scopedLegacy ? scopedLegacyKey : globalLegacy ? ACCESS_KEY_STORAGE : null
-    const legacy = scopedLegacy || globalLegacy
-    if (legacy && legacyStorageKey) {
-      await invoke('secure_set_access_key', { origin, key: legacy })
-      nativeAccessKeys.set(origin, legacy)
-      nativeAccessKeyMisses.delete(origin)
-      installDesktopAuth()
-      window.localStorage.removeItem(legacyStorageKey)
-      return legacy
     }
     nativeAccessKeyMisses.add(origin)
     return undefined
@@ -237,20 +172,13 @@ export function setAccessKey(key: string, baseUrl?: string): void {
   if (typeof window === 'undefined') return
   const trimmed = key.trim()
   const scopedKey = accessKeyStorageKey(baseUrl)
+  if (!scopedKey) return
   if (trimmed) {
-    if (scopedKey) {
-      window.localStorage.setItem(scopedKey, trimmed)
-    } else {
-      window.localStorage.setItem(ACCESS_KEY_STORAGE, trimmed)
-    }
+    window.localStorage.setItem(scopedKey, trimmed)
     installDesktopAuth()
     return
   }
-  if (scopedKey) {
-    window.localStorage.removeItem(scopedKey)
-    return
-  }
-  window.localStorage.removeItem(ACCESS_KEY_STORAGE)
+  window.localStorage.removeItem(scopedKey)
 }
 
 /**

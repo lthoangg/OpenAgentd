@@ -135,89 +135,25 @@ describe("access key storage", () => {
     expect(invoke.mock.calls.filter((call: unknown[]) => call[0] === 'secure_get_access_key')).toHaveLength(1)
   })
 
-  it("migrates a scoped key only after native storage succeeds and caches it for requests", async () => {
-    window.localStorage.setItem('openagentd.accessKey:https://example.com', 'legacy-key')
+  it('a shell reads its key only from native storage, never from localStorage', async () => {
+    window.localStorage.setItem('openagentd.accessKey:https://example.com', 'old-key')
+    window.localStorage.setItem('openagentd.accessKey', 'old-global-key')
     invoke.mockImplementation(async (...args: unknown[]) => String(args[0]) === 'secure_get_access_key' ? null : undefined)
     const auth = await freshAuth()
 
-    await expect(auth.getStoredAccessKey('https://example.com/api')).resolves.toBe('legacy-key')
-    expect(invoke).toHaveBeenCalledWith('secure_set_access_key', { origin: 'https://example.com', key: 'legacy-key' })
-    expect(window.localStorage.getItem('openagentd.accessKey:https://example.com')).toBeNull()
-  })
-
-  it('keeps legacy storage when native migration fails', async () => {
-    window.localStorage.setItem('openagentd.accessKey:https://example.com', 'legacy-key')
-    invoke.mockImplementation(async (...args: unknown[]) => {
-      if (String(args[0]) === 'secure_get_access_key') return null
-      throw new Error('store unavailable')
-    })
-    const auth = await freshAuth()
-
-    await expect(auth.getStoredAccessKey('https://example.com')).rejects.toThrow('store unavailable')
-    expect(window.localStorage.getItem('openagentd.accessKey:https://example.com')).toBe('legacy-key')
-  })
-
-  it('migrates the pre-scoping global key for an explicitly selected saved server', async () => {
-    window.localStorage.setItem('openagentd.accessKey', 'legacy-global-key')
-    window.localStorage.setItem('openagentd.activeBackendUrl', 'http://192.168.1.20:4082')
-    invoke.mockImplementation(async (...args: unknown[]) => String(args[0]) === 'secure_get_access_key' ? null : undefined)
-    const auth = await freshAuth()
-
-    await expect(auth.getStoredAccessKey('http://192.168.1.20:4082')).resolves.toBe('legacy-global-key')
-    expect(invoke).toHaveBeenCalledWith('secure_set_access_key', {
-      origin: 'http://192.168.1.20:4082',
-      key: 'legacy-global-key',
-    })
-    expect(window.localStorage.getItem('openagentd.accessKey')).toBeNull()
-  })
-
-  it('never hands the pre-scoping global key to another server, nor migrates it there', async () => {
-    // The key was typed for the server the app was on (the remembered one).
-    window.localStorage.setItem('openagentd.accessKey', 'legacy-global-key')
-    window.localStorage.setItem('openagentd.activeBackendUrl', 'http://192.168.1.20:4082')
-    invoke.mockImplementation(async (...args: unknown[]) => String(args[0]) === 'secure_get_access_key' ? null : undefined)
-    const auth = await freshAuth()
-
-    await expect(auth.getStoredAccessKey('http://192.168.1.99:4082')).resolves.toBeUndefined()
-    expect(auth.getAccessKey('http://192.168.1.99:4082')).toBeUndefined()
-    expect(auth.getToken('http://192.168.1.99:4082/api/x')).toBeUndefined()
-    expect(invoke).not.toHaveBeenCalledWith('secure_set_access_key', expect.anything())
-    expect(window.localStorage.getItem('openagentd.accessKey')).toBe('legacy-global-key')
-  })
-
-  it('has no origin for the pre-scoping global key when the shell remembered no server', async () => {
-    window.localStorage.setItem('openagentd.accessKey', 'legacy-global-key')
-    invoke.mockImplementation(async (...args: unknown[]) => String(args[0]) === 'secure_get_access_key' ? null : undefined)
-    const auth = await freshAuth()
-
-    await expect(auth.getStoredAccessKey('http://192.168.1.20:4082')).resolves.toBeUndefined()
+    await expect(auth.getStoredAccessKey('https://example.com/api')).resolves.toBeUndefined()
     expect(invoke).not.toHaveBeenCalledWith('secure_set_access_key', expect.anything())
   })
 
-  it('never gives the global key to a loopback origin on a phone (an account bridge)', async () => {
-    window.localStorage.setItem('openagentd.accessKey', 'legacy-global-key')
-    window.localStorage.setItem('openagentd.activeBackendUrl', 'http://127.0.0.1:5999')
-    invoke.mockImplementation(async (...args: unknown[]) => String(args[0]) === 'secure_get_access_key' ? null : undefined)
-    platform = { isTauri: true, os: 'ios' }
-    try {
-      const auth = await freshAuth()
-      await expect(auth.getStoredAccessKey('http://127.0.0.1:5999')).resolves.toBeUndefined()
-      expect(auth.getAccessKey('http://127.0.0.1:5999')).toBeUndefined()
-      expect(invoke).not.toHaveBeenCalledWith('secure_set_access_key', expect.anything())
-    } finally {
-      platform = { isTauri: true }
-    }
-  })
-
-  it('in a browser the global key belongs to the page origin only', async () => {
-    window.localStorage.setItem('openagentd.accessKey', 'legacy-global-key')
+  it('a browser keeps its key per server and ignores the old global key', async () => {
+    window.localStorage.setItem('openagentd.accessKey', 'old-global-key')
     platform = { isTauri: false }
     try {
       const auth = await freshAuth()
-      expect(auth.getAccessKey(window.location.origin)).toBe('legacy-global-key')
-      expect(auth.getAccessKey('/api')).toBe('legacy-global-key')
+      expect(auth.getAccessKey(window.location.origin)).toBeUndefined()
+      auth.setAccessKey('page-key', window.location.origin)
+      expect(auth.getAccessKey(window.location.origin)).toBe('page-key')
       expect(auth.getAccessKey('http://192.168.1.20:4082')).toBeUndefined()
-      await expect(auth.getStoredAccessKey('http://192.168.1.20:4082')).resolves.toBeUndefined()
     } finally {
       platform = { isTauri: true }
     }
@@ -252,15 +188,6 @@ describe("access key storage", () => {
 
     expect(auth.getAccessKey('http://127.0.0.1:4082')).toBe('alpha')
     expect(auth.getAccessKey('http://192.168.1.20:4082')).toBe('beta')
-    expect(auth.getAccessKey('http://127.0.0.1:4999')).toBeUndefined()
-  })
-
-  it("falls back to the legacy global key for the origin it belonged to when no per-backend key exists", async () => {
-    window.localStorage.setItem('openagentd.accessKey', 'legacy-secret')
-    window.localStorage.setItem('openagentd.activeBackendUrl', 'http://127.0.0.1:4082')
-    const auth = await freshAuth()
-
-    expect(auth.getAccessKey('http://127.0.0.1:4082')).toBe('legacy-secret')
     expect(auth.getAccessKey('http://127.0.0.1:4999')).toBeUndefined()
   })
 

@@ -198,10 +198,11 @@ stacked chip (below) is 36px: its two lines need it.
   value. With only the model there is no bar. The chip opens on Model,
   `/think` on Thinking and `/account` on Account. A tap on a row picks it and
   the sheet stays open, so model, thinking and account are set in one visit;
-  a swipe down or a tap outside closes it. A sideways swipe on the list changes tab: the list
-  follows the finger with its neighbour beside it, and the tab changes past
-  30% of the width or on a flick (design/motion.md → Expanding tabs). While
-  the model search has the keyboard up, the bar steps aside.
+  a swipe down or a tap outside closes it. A sideways swipe on the list
+  changes tab: the list follows the finger with its neighbour beside it, and
+  the tab changes past 30% of the width or on a flick (design/motion.md →
+  Expanding tabs). While the model search has the keyboard up, the bar steps
+  aside.
 - **The context ring** opens the numbers and "Summarize now".
 - **Send** is a keycap fill until there is something to send, then Bark. It is
   36px on a touch tablet like the controls beside it (32px on a phone), so

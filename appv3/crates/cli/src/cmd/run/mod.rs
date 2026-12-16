@@ -100,7 +100,9 @@ async fn check_model(model: &str) -> Result<()> {
     let provider = model.split(':').next().unwrap_or_default();
     let mut listed = appv3_api::providers::list_models_if_none(provider).await;
     if listed.is_err() {
-        // Once more: a list request times out now and then on a loaded machine.
+        // Once more, after a pause: a list request times out now and then on
+        // a loaded machine, and a throttled one needs a moment.
+        tokio::time::sleep(std::time::Duration::from_secs(2)).await;
         listed = appv3_api::providers::list_models_if_none(provider).await;
     }
     if !appv3_api::providers::is_registered_model_id(model) {

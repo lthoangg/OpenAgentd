@@ -290,7 +290,7 @@ pub(super) async fn inference_profiles(region: &str, token: &str) -> Result<Vec<
 }
 
 async fn all_profiles(region: &str, token: &str) -> Result<Vec<String>, super::ListError> {
-    use super::ListError::{NoAnswer, Refused};
+    use super::ListError::NoAnswer;
     let mut out = vec![];
     let mut next: Option<String> = None;
     for _ in 0..10 {
@@ -301,7 +301,7 @@ async fn all_profiles(region: &str, token: &str) -> Result<Vec<String>, super::L
         let r = shared_client().get(&url).header("Authorization", format!("Bearer {token}")).timeout(Duration::from_secs(5)).send().await.map_err(|e| NoAnswer(e.to_string()))?;
         let st = r.status().as_u16();
         if st >= 400 {
-            return Err(Refused(crate::plugin::http_status_message(st, &url)));
+            return Err(super::list_status_error(st, &url));
         }
         let data: Value = r.json().await.map_err(|e| NoAnswer(e.to_string()))?;
         let page = data.get("inferenceProfileSummaries").and_then(Value::as_array).into_iter().flatten();

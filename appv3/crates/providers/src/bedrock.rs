@@ -465,6 +465,17 @@ pub(crate) enum ListError {
     NoAnswer(String),
 }
 
+/// A list's HTTP error status. Throttling (429, common when many runs start
+/// at once) and server errors say nothing about what the account lists.
+pub(crate) fn list_status_error(status: u16, url: &str) -> ListError {
+    let message = crate::plugin::http_status_message(status, url);
+    if status == 408 || status == 429 || status >= 500 {
+        ListError::NoAnswer(message)
+    } else {
+        ListError::Refused(message)
+    }
+}
+
 /// One list refused still lists the other's models. One list unanswered is
 /// an error: saved, the other list alone would hide its models (a run then
 /// calls them unknown) until the next refresh.
@@ -497,7 +508,7 @@ async fn mantle_models(region: &str, token: &str, project: Option<&str>) -> Resu
     let r = req.send().await.map_err(|e| ListError::NoAnswer(e.to_string()))?;
     let st = r.status().as_u16();
     if st >= 400 {
-        return Err(ListError::Refused(crate::plugin::http_status_message(st, &url)));
+        return Err(list_status_error(st, &url));
     }
     let data: Value = r.json().await.map_err(|e| ListError::NoAnswer(e.to_string()))?;
     Ok(data.get("data").and_then(|d| d.as_array()).into_iter().flatten().filter_map(|i| i.get("id").and_then(|x| x.as_str()).map(String::from)).collect())
@@ -517,6 +528,18 @@ mod tests {
         assert_eq!(merge_lists(ids(&["a"]), silent()).unwrap_err(), "timed out", "saved, [a] would hide every inference profile");
         assert_eq!(merge_lists(silent(), ids(&["global.c"])).unwrap_err(), "timed out");
         assert_eq!(merge_lists(refused(), refused()).unwrap_err(), "HTTP 403");
+    }
+
+    /// A throttled or failing list did not answer: saved, the other list
+    /// alone would hide its models. Only an answer about the account refuses.
+    #[test]
+    fn a_throttled_or_failing_list_did_not_answer() {
+        for st in [408, 429, 500, 502, 503, 504] {
+            assert!(matches!(list_status_error(st, "https://bedrock.test/x"), ListError::NoAnswer(_)), "{st}");
+        }
+        for st in [400, 401, 403, 404] {
+            assert!(matches!(list_status_error(st, "https://bedrock.test/x"), ListError::Refused(_)), "{st}");
+        }
     }
 
     #[test]

@@ -18,7 +18,7 @@ use crate::hooks::basic::{QueuedInjectionHook, SystemPromptHook, ToolResultOfflo
 use crate::hooks::publisher::StreamPublisherHook;
 use crate::hooks::summarization::build_summarization_hook;
 use crate::hooks::title::{build_summary_retitle, build_title_generation_hook};
-use crate::hooks::HookRef;
+use crate::hooks::{HookRef, RunMode};
 use crate::notification;
 use crate::question::QuestionState;
 use crate::restart_resume::{self, InflightEvent};
@@ -533,10 +533,6 @@ impl AgentSession {
         if let Some(u) = unattended {
             u.insert_into(&mut meta);
         }
-        if opts.origin.is_compaction() {
-            meta.insert("force_summarization".into(), json!(true));
-            meta.insert("stop_after_before_model".into(), json!(true));
-        }
         if !workspace.is_empty() {
             meta.insert("workspace".into(), json!(workspace));
         }
@@ -545,6 +541,7 @@ impl AgentSession {
                 history,
                 RunOptions {
                     session_id: Some(sid.clone()),
+                    mode: if opts.origin.is_compaction() { RunMode::Compaction } else { RunMode::Conversation },
                     metadata: meta,
                     hooks,
                     injected_tools: injected,

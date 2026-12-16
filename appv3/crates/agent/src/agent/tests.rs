@@ -95,6 +95,7 @@ async fn stop_during_a_model_call_is_not_an_empty_response() {
     let root = tempfile::tempdir().unwrap();
     let opts = RunOptions {
         session_id: None,
+        mode: Default::default(),
         metadata: Map::new(),
         hooks: vec![],
         injected_tools: vec![],
@@ -133,6 +134,7 @@ async fn stop_keeps_the_thinking_streamed_so_far() {
 fn run_opts(root: &Path, interrupt: Option<Event>) -> RunOptions<'_> {
     RunOptions {
         session_id: None,
+        mode: Default::default(),
         metadata: Map::new(),
         hooks: vec![],
         injected_tools: vec![],

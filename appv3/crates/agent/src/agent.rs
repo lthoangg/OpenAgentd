@@ -7,7 +7,7 @@ use dispatch::ToolProgress;
 use crate::checkpointer::Checkpointer;
 use crate::errors::AgentError;
 use crate::hooks::otel::RunEnd;
-use crate::hooks::{AgentState, HookRef, ModelRequest, RunContext};
+use crate::hooks::{AgentState, HookRef, ModelRequest, RunContext, RunMode};
 use crate::streaming::{stream_and_assemble, ModelError, StreamArgs};
 use crate::util::Event;
 use appv3_providers::{usage::usage_to_dict, AssistantMessage, ChatMessage, ContentBlock, LlmProvider, MessageMeta, ToolCall, Usage};
@@ -186,6 +186,7 @@ impl Agent {
 
 pub struct RunOptions<'a> {
     pub session_id: Option<String>,
+    pub mode: RunMode,
     pub metadata: Map<String, Value>,
     pub hooks: Vec<HookRef>,
     pub injected_tools: Vec<ToolRef>,
@@ -370,6 +371,7 @@ impl Agent {
         let messages: Vec<ChatMessage> = history.into_iter().filter(|m| !matches!(m, ChatMessage::System { .. })).collect();
         let ctx = RunContext { session_id: opts.session_id.clone(), run_id: uuid::Uuid::now_v7().to_string(), agent_name: self.name.clone(), workspace: opts.workspace.clone() };
         let mut state = AgentState::new(messages, self.system_prompt.clone());
+        state.mode = opts.mode;
         let base_ctx = ToolContext {
             session_id: ctx.session_id.clone(),
             agent_name: self.name.clone(),
@@ -454,25 +456,17 @@ impl Agent {
                     None => m.shift_remove("thinking_level"),
                 };
             }
-            let otel_hook = hooks.iter().find_map(|h| h.as_otel());
-            if state.meta_get("stop_after_before_model") == Some(Value::Bool(true)) {
-                match otel_hook {
-                    Some(o) => {
-                        let span = o.start_model_span(&ctx, &req);
-                        let _ = appv3_core::otel::scope(Some(span.ctx()), Self::prepare_call(&hooks, &ctx, &mut state, req)).await;
-                        let stub = AssistantMessage::default();
-                        o.end_model_span(&span, crate::hooks::otel::ModelOutcome::Ok(&stub, Default::default()));
-                    }
-                    None => {
-                        let _ = Self::prepare_call(&hooks, &ctx, &mut state, req).await;
-                    }
-                }
+            // Compaction: preparing the call compacts the history; no model
+            // call follows.
+            if state.mode == RunMode::Compaction {
+                let _ = Self::prepare_call(&hooks, &ctx, &mut state, req).await;
                 Self::sync(opts.checkpointer, &ctx, &mut state).await;
-                tracing::info!("agent_iteration_done agent={} iteration={} action=before_model_only", self.name, iteration);
+                tracing::info!("agent_iteration_done agent={} iteration={} action=compaction", self.name, iteration);
                 break;
             }
 
             // ── model call with transient-failure resume ──
+            let otel_hook = hooks.iter().find_map(|h| h.as_otel());
             let model_span = otel_hook.map(|o| (o, o.start_model_span(&ctx, &req)));
             let span_ctx = model_span.as_ref().map(|(_, s)| s.ctx()).or_else(appv3_core::otel::current);
             let call = appv3_core::otel::scope(span_ctx, async {

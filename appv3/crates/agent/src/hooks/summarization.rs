@@ -1,6 +1,6 @@
 //! `SummarizationHook` — context-window summarization.
 
-use super::{AgentState, Hook, ModelRequest, RunContext};
+use super::{AgentState, Hook, ModelRequest, RunContext, RunMode};
 use crate::events::{self, UsageFrame};
 use crate::plan;
 use crate::prompts;
@@ -735,7 +735,7 @@ impl SummarizationHook {
     /// Returns `(summarised, cancelled)`.
     async fn summarise_inner(&self, ctx: &RunContext, state: &mut AgentState, system_prompt: &str, span: &Span) -> (bool, bool) {
         // `/compact` and idle compaction run alone, not inside an agent run.
-        let forced = state.meta_get("force_summarization") == Some(Value::Bool(true));
+        let forced = state.mode == RunMode::Compaction;
         // Every visible message, runtime notes included: the request must
         // match the main turn's history to read its prompt cache.
         let eligible: Vec<usize> =
@@ -945,7 +945,7 @@ impl SummarizationHook {
 #[async_trait]
 impl Hook for SummarizationHook {
     async fn before_model(&self, ctx: &RunContext, state: &mut AgentState, _req: &ModelRequest) -> Option<ModelRequest> {
-        let force = state.meta_get("force_summarization") == Some(Value::Bool(true));
+        let force = state.mode == RunMode::Compaction;
         // A steer may have switched the turn's model; its window sets the trigger.
         let threshold = match state.meta_str("effective_model") {
             Some(m) if Some(&m) != self.model_id.as_ref() => resolve_prompt_token_threshold(Some(&m), (self.custom_threshold)()),

@@ -144,7 +144,7 @@ async fn forced_compaction_marks_its_summary() {
     assert_eq!(forced_of(&auto), None);
 
     let mut state = AgentState::new(history(), String::new());
-    state.meta_set("force_summarization", json!(true));
+    state.mode = RunMode::Compaction;
     assert!(hook(0).summarise(&ctx(), &mut state, "sys").await, "compaction did not run");
     assert_eq!(forced_of(&state), Some(json!(true)));
 }

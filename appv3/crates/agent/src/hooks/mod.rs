@@ -47,9 +47,22 @@ pub struct AgentState {
     pub system_prompt: String,
     pub tool_names: Vec<String>,
     pub tool_defs: Vec<Value>,
+    pub mode: RunMode,
     /// Set by a `before_model` hook to run the rest of the turn on another
     /// provider (a steer sent with another model or thinking level).
     pub model_switch: Option<ModelSwitch>,
+}
+
+/// What a run is for.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum RunMode {
+    /// A turn: call the model until it answers.
+    #[default]
+    Conversation,
+    /// `/compact` or idle compaction: the hooks prepare one model call, the
+    /// summarization hook compacts the history (whatever its threshold
+    /// says), and the run ends without calling the model.
+    Compaction,
 }
 
 /// The provider, model and thinking level the rest of a run switches to.
@@ -61,7 +74,16 @@ pub struct ModelSwitch {
 
 impl AgentState {
     pub fn new(messages: Vec<ChatMessage>, system_prompt: String) -> Self {
-        Self { messages, usage: UsageInfo::default(), metadata: Arc::new(Mutex::new(Map::new())), system_prompt, tool_names: vec![], tool_defs: vec![], model_switch: None }
+        Self {
+            messages,
+            usage: UsageInfo::default(),
+            metadata: Arc::new(Mutex::new(Map::new())),
+            system_prompt,
+            tool_names: vec![],
+            tool_defs: vec![],
+            mode: RunMode::Conversation,
+            model_switch: None,
+        }
     }
     /// Messages visible to the LLM (no system, no excluded), as the model
     /// reads them (see [`summarization::for_model`]).

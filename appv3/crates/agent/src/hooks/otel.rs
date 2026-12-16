@@ -477,6 +477,7 @@ mod tests {
     fn run_opts(hook: &Arc<OtelHook>, metadata: serde_json::Map<String, Value>) -> RunOptions<'static> {
         RunOptions {
             session_id: Some("s-1".into()),
+            mode: Default::default(),
             metadata,
             hooks: vec![hook.clone() as HookRef],
             injected_tools: vec![],
@@ -510,8 +511,8 @@ mod tests {
     #[tokio::test]
     async fn compaction_only_run_ends_its_run_span() {
         let hook = Arc::new(OtelHook::new("lead", Some("mock:mock")));
-        let meta = serde_json::Map::from_iter([("stop_after_before_model".to_string(), json!(true))]);
-        let res = agent(vec![]).run(vec![ChatMessage::user("hi")], run_opts(&hook, meta)).await;
+        let opts = RunOptions { mode: crate::hooks::RunMode::Compaction, ..run_opts(&hook, Default::default()) };
+        let res = agent(vec![]).run(vec![ChatMessage::user("hi")], opts).await;
         assert!(res.is_ok());
         let span = hook.run_span().expect("run span started");
         assert!(!span.is_recording(), "a run without an answer must still write its agent_run span");

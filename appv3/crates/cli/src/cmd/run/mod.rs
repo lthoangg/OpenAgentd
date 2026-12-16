@@ -393,7 +393,6 @@ pub fn run(args: &RunArgs) -> Result<()> {
     appv3_core::env::init_env();
     appv3_core::env::load_config_env(&appv3_core::settings().config_dir);
     crate::logging::setup("ERROR", "DEBUG", true);
-    appv3_providers::credentials_migration::migrate_active();
     crate::dotenv::migrate();
     let input = Input::gather(args)?;
     // The agent's commands inherit this: see `AGENT_MARKER_ENV`.

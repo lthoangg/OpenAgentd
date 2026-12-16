@@ -23,7 +23,8 @@ export function themesFor(themes: readonly ThemeEntry[], mode: ThemeMode): Theme
 /**
  * The kept choice brought up to date with the server: a theme that changed
  * takes its new tokens, one that is gone (its plugin removed) falls back to
- * the app's own colours. Null when nothing changed.
+ * the app's own colours, and one whose file has an error right now (being
+ * edited) keeps the colours it had. Null when nothing changed.
  */
 export function refreshedChoice(choice: CustomThemeChoice, themes: readonly ThemeEntry[]): CustomThemeChoice | null {
   const next: CustomThemeChoice = { ...choice }
@@ -31,6 +32,7 @@ export function refreshedChoice(choice: CustomThemeChoice, themes: readonly Them
     const kept = choice[mode]
     if (!kept) continue
     const entry = themes.find((t) => t.id === kept.id)
+    if (entry?.error) continue
     next[mode] = entry ? themeSet(entry, mode) : null
   }
   return JSON.stringify(next) === JSON.stringify(choice) ? null : next

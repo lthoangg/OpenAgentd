@@ -20,4 +20,9 @@ describe('theme sets', () => {
     expect(refreshedChoice(choice, [updated, both])?.dark?.tokens).toEqual({ '--bg-page': '#111827' })
     expect(refreshedChoice(choice, [both])?.dark).toBeNull()
   })
+
+  it('keeps the colours of a theme whose file has an error right now', () => {
+    const choice = { light: themeSet(both, 'light'), dark: null, wash: false }
+    expect(refreshedChoice(choice, [{ id: 'user.moss', source: 'You', error: 'not JSON' }])).toBeNull()
+  })
 })

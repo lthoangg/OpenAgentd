@@ -17,7 +17,8 @@ const PAPER = 'paper'
 export function ThemePickers() {
   const { themes, supported } = useThemesQuery()
   const [choice, setChoice] = useState<CustomThemeChoice>(readCustomTheme)
-  if (!supported) return null
+  // A server without themes still shows a kept choice, so Paper stays one pick away.
+  if (!supported && !choice.light && !choice.dark) return null
   const update = (next: CustomThemeChoice) => {
     setChoice(next)
     setCustomTheme(next)

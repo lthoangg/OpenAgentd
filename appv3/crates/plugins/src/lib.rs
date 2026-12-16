@@ -36,7 +36,7 @@ mod tests;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-pub use contributes::{check_settings_schema, Command, Contributes, Panel, PanelPlacement, SettingsPage, StatusItem};
+pub use contributes::{check_settings_schema, Command, Contributes, Keybinding, Panel, PanelPlacement, SettingsPage, StatusItem};
 pub use find::discover;
 pub use loader::{data_dir_name, load};
 pub use state::{disabled, set_enabled, STATE_FILE};

@@ -288,3 +288,49 @@ return {
         other => panic!("expected Parts with mcp_app, got {other:?}"),
     }
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn keybindings_save_versioned_and_plugins_contribute_default_shortcuts() {
+    let e = env().await;
+    let _g = serial().lock().await;
+    e.fresh_all().await;
+    let dir = e.plugins.join("key-kit");
+    write(
+        &dir.join("plugin.json"),
+        &json!({
+            "$schema": appv3_plugins::PLUGIN_SCHEMA,
+            "name": "key-kit",
+            "extensions": { "dev.openagentd": { "api": 2, "contributes": {
+                "commands": [{ "id": "next", "title": "Next", "run": "next" }],
+                "keybindings": [{ "command": "next", "key": "alt+mod+t" }]
+            } } }
+        })
+        .to_string(),
+    );
+    write(&dir.join("dev.openagentd/plugin.ts"), "export default { commands: { next() { return { ok: true } } } };\n");
+    let (st, _) = e.call("POST", "/api/plugins/reload", None).await;
+    assert_eq!(st, StatusCode::OK);
+    let (_, c) = e.call("GET", "/api/plugins/contributions", None).await;
+    let p = c["plugins"].as_array().unwrap().iter().find(|p| p["plugin"] == "key-kit").expect("key-kit");
+    assert_eq!(p["keybindings"], json!([{ "command": "next", "key": "Mod+Alt+T" }]), "spelled canonically");
+
+    let (st, k) = e.call("GET", "/api/settings/keybindings", None).await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(k["bindings"], json!([]));
+    let (st, k) = e
+        .call(
+            "PUT",
+            "/api/settings/keybindings",
+            Some(json!({ "bindings": [{ "command": "plugin.key-kit.next", "key": "mod+shift+t" }, { "command": "app.newTab", "key": null }] })),
+        )
+        .await;
+    assert_eq!(st, StatusCode::OK, "{k}");
+    assert_eq!(k["schema_version"], 1);
+    assert_eq!(k["bindings"][0]["key"], "Mod+Shift+T");
+    let (_, k) = e.call("GET", "/api/settings/keybindings", None).await;
+    assert_eq!(k["bindings"][1], json!({ "command": "app.newTab", "key": null }));
+    let (st, err) = e.call("PUT", "/api/settings/keybindings", Some(json!({ "bindings": [{ "command": "app.newTab", "key": "Alt+Shift+G" }] }))).await;
+    assert_eq!(st, StatusCode::UNPROCESSABLE_ENTITY, "{err}");
+    let (st, _) = e.call("PUT", "/api/settings/keybindings", Some(json!({ "bindings": [] }))).await;
+    assert_eq!(st, StatusCode::OK);
+}

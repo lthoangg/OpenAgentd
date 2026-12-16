@@ -172,6 +172,12 @@ fn contribution(f: &Found) -> Option<Value> {
             .collect();
         out.insert("status_items".into(), json!(items));
     }
+    // Spelled canonically, as the user's keymap is; a key that does not parse is left out.
+    let keybindings: Vec<Value> =
+        c.keybindings.iter().filter_map(|k| appv3_core::keybindings::normalize_key(&k.key).ok().map(|key| json!({"command": k.command, "key": key}))).collect();
+    if !keybindings.is_empty() {
+        out.insert("keybindings".into(), json!(keybindings));
+    }
     Some(Value::Object(out))
 }
 

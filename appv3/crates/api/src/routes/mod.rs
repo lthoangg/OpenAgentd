@@ -6,6 +6,7 @@ pub mod agents;
 pub mod desktop;
 pub mod events;
 pub mod health;
+pub mod keybindings;
 pub mod library;
 pub mod mcp;
 pub mod mcp_gallery;
@@ -39,6 +40,7 @@ pub fn router() -> Router<AppState> {
         .nest("/api/snippets", library::snippets_router())
         .nest("/api/scheduler", scheduler::router())
         .nest("/api/settings", settings::router())
+        .nest("/api/settings/keybindings", keybindings::router())
         .nest("/api/settings/web-search", web_search::router())
         .nest("/api/mcp", mcp::router())
         .nest("/api/plugins", plugins::router())

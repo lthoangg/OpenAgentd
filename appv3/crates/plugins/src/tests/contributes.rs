@@ -192,3 +192,25 @@ fn a_key_newer_than_the_declared_api_says_which_api_to_declare() {
     let bundle = extension(&fixture, json!({ "api": 1, "contributes": { "statusItems": [] } })).bundle();
     assert!(warned(&bundle, "contributes.statusItems needs plugin API 2"), "{:?}", bundle.warnings);
 }
+
+#[test]
+fn keybindings_need_a_declared_command_and_a_modifier_that_is_not_typing() {
+    let fixture = Fixture::empty();
+    let bundle = extension(
+        &fixture,
+        json!({ "api": 2, "contributes": {
+            "commands": [{ "id": "next", "title": "Next theme", "run": "next" }],
+            "keybindings": [
+                { "command": "next", "key": "Mod+Alt+T" },
+                { "command": "next", "key": "Mod+Alt+Y" },
+                { "command": "missing", "key": "Mod+M" },
+                { "command": "next", "key": "Alt+Shift+G" }
+            ]
+        } }),
+    )
+    .bundle();
+    assert_eq!(bundle.contributes.keybindings, vec![crate::Keybinding { command: "next".into(), key: "Mod+Alt+T".into() }]);
+    assert!(warned(&bundle, "already has a shortcut"), "{:?}", bundle.warnings);
+    assert!(warned(&bundle, "no command 'missing'"), "{:?}", bundle.warnings);
+    assert!(warned(&bundle, "never fires while someone types"), "{:?}", bundle.warnings);
+}

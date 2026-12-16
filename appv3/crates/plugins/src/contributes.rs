@@ -27,12 +27,24 @@ pub struct Contributes {
     pub settings: Option<Value>,
     /// Optional custom HTML settings page (API v2), mutually exclusive with `settings`.
     pub settings_page: Option<SettingsPage>,
+    /// Default keyboard shortcuts for the plugin's commands; the user can rebind them.
+    pub keybindings: Vec<Keybinding>,
 }
 
 impl Contributes {
     pub fn is_empty(&self) -> bool {
-        self.commands.is_empty() && self.panels.is_empty() && self.status_items.is_empty() && self.settings.is_none() && self.settings_page.is_none()
+        self.commands.is_empty() && self.panels.is_empty() && self.status_items.is_empty() && self.settings.is_none() && self.settings_page.is_none() && self.keybindings.is_empty()
     }
+}
+
+/// A default shortcut for one of the plugin's commands: `{"command", "key"}`.
+/// The key must carry `Mod` (⌘ / Ctrl) or `Ctrl`, so it never takes a key
+/// while someone types; the server spells it canonically before the web
+/// app binds it (`appv3_core::keybindings::normalize_key`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Keybinding {
+    pub command: String,
+    pub key: String,
 }
 
 /// A command palette entry. Running it calls `commands[run](ctx)` in the
@@ -202,6 +214,7 @@ pub(crate) fn parse(value: Option<&Value>, api: u32, root: &Path, file: &str, wa
             "commands" => out.commands = commands(value, file, warnings),
             "panels" => out.panels = panels(value, root, file, warnings),
             "statusItems" => out.status_items = status_items(value, file, warnings),
+            "keybindings" => out.keybindings = keybindings(value, file, warnings),
             "settings" => {
                 if value.as_object().is_some_and(|o| o.contains_key("entry")) {
                     match settings_page(value, root) {
@@ -216,6 +229,47 @@ pub(crate) fn parse(value: Option<&Value>, api: u32, root: &Path, file: &str, wa
                 }
             }
             other => warnings.push(format!("{file}: unknown contribution '{}' ignored", shorten(other, 40))),
+        }
+    }
+    // A shortcut for a command the plugin does not declare would do nothing.
+    let known: HashSet<&str> = out.commands.iter().map(|c| c.id.as_str()).collect();
+    out.keybindings.retain(|k| {
+        let ok = known.contains(k.command.as_str());
+        if !ok {
+            warnings.push(format!("{file}: contributes.keybindings: no command '{}' in contributes.commands; ignored", k.command));
+        }
+        ok
+    });
+    out
+}
+
+fn keybindings(value: &Value, file: &str, warnings: &mut Vec<String>) -> Vec<Keybinding> {
+    let Some(list) = value.as_array() else {
+        warnings.push(format!("{file}: contributes.keybindings is not an array; ignored"));
+        return vec![];
+    };
+    let mut out: Vec<Keybinding> = vec![];
+    for (i, item) in list.iter().enumerate() {
+        let label = format!("contributes.keybindings[{i}]");
+        let parsed = (|| {
+            let item = item.as_object().ok_or("is not an object")?;
+            let command = match item.get("command") {
+                Some(Value::String(s)) if valid_id(s) => s.clone(),
+                _ => return Err("'command' must be a command id".to_string()),
+            };
+            let key = text(item, "key", 40)?;
+            let modifiers: Vec<String> = key.split('+').rev().skip(1).map(|m| m.trim().to_ascii_lowercase()).collect();
+            if !modifiers.iter().any(|m| matches!(m.as_str(), "mod" | "ctrl" | "cmd" | "cmdorctrl" | "control")) {
+                return Err(format!("'{key}' needs Mod (⌘ or Ctrl) or Ctrl, so it never fires while someone types"));
+            }
+            if out.iter().any(|k| k.command == command) {
+                return Err(format!("command '{command}' already has a shortcut"));
+            }
+            Ok(Keybinding { command, key })
+        })();
+        match parsed {
+            Ok(k) => out.push(k),
+            Err(why) => warnings.push(format!("{file}: {label}: {why}; ignored")),
         }
     }
     out

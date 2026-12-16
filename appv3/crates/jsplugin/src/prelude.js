@@ -554,7 +554,7 @@
     platform: sync("platform", null),
     version: sync("version", null),
     bundle,
-    // The plugin's saved settings, with declared defaults (`{}` for a single file).
+    // The plugin's saved settings, with declared defaults (`{}` without a sandbox).
     settings: () => sync("settings", null) ?? {},
     ui: {
       emit: (panel, event, payload = null) => { sync("uiEmit", { panel: String(panel), event: String(event), payload }); },

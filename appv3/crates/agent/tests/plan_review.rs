@@ -448,8 +448,7 @@ async fn one_call_writes_and_submits() {
     assert_eq!(h.stored_result("c1").await, format!("Plan saved as revision 1 (2 lines) at {rel}.\n{}", plan::decision::approved_text(1)));
 }
 
-/// Before the merge, a refused `plan` write and a `submit_plan` in the same
-/// response still put the stale revision up for review.
+/// A refused `plan` write with `submit: true` puts no revision up for review.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_refused_write_submits_nothing() {
     let call = json!({"action": "write", "content": "# P\n1. mine", "submit": true}).to_string();

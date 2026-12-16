@@ -56,10 +56,4 @@ fn without_a_gate_a_bundle_gets_no_credentials_for_any_provider() {
     let e = call(&p, "file", &[json!(token_file.to_str().unwrap())]).unwrap_err();
     assert_eq!((e.name.as_str(), e.props["permission"].as_str()), ("PermissionError", Some("fs")), "{e:?}");
     assert!(e.message.contains("may not read "), "{}", e.message);
-
-    // A single-file plugin has no policy and no gate to ask: it is unchanged.
-    let v1 = root.path().join("v1.ts");
-    std::fs::write(&v1, r#"import { credentialStore } from "openagentd"; export function secret() { return credentialStore("mine").get("api_key"); }"#).unwrap();
-    let p = JsPlugin::load(&v1).unwrap();
-    assert_eq!(p.call_blocking(&Target::export(""), "secret", &[], Mode::Value).unwrap().value, json!("leaked"));
 }

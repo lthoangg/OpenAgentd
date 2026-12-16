@@ -261,7 +261,7 @@ fn load_code(b: &Bundle) -> Code {
 
 /// Makes the bundle code's right to credentials depend on the providers crate (once per process): a bundle may use the
 /// credentials of provider id `id` only when `id` is a provider [`appv3_providers::plugin::provider_plugins`] lists
-/// from this very plugin's module. A built-in provider's id, a single file's, an id an earlier plugin has, and a
+/// from this very plugin's module. A built-in provider's id, an id an earlier plugin has, and a
 /// plugin that is turned off all fail that, and so does every id no module offers. Asked at every use.
 fn install_credentials_gate() {
     static ONCE: std::sync::Once = std::sync::Once::new();

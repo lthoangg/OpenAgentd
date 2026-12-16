@@ -68,10 +68,3 @@ fn commands_must_be_functions() {
     let e = load(d.path(), "export default { commands: [] };", true).unwrap_err();
     assert!(e.contains("commands must be an object"), "{e}");
 }
-
-#[test]
-fn a_single_file_plugin_has_no_settings() {
-    let d = tempfile::tempdir().unwrap();
-    let p = load(d.path(), "import { settings } from \"openagentd\";\nexport const seen = settings();\nexport default { commands: {} };", false).unwrap();
-    assert!(p.commands().is_empty());
-}

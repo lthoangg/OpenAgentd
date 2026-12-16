@@ -22,8 +22,8 @@
 //   import { defineTool } from "openagentd";
 //   export default {
 //     tools: [defineTool({ name: "greet", description: "Say hello.", input: { type: "object", properties: {} }, run: () => "hello" })],
-//     hooks: { "tool.before"(input, output) { /* … */ } },   // optional: what `plugin()` returns in a single file
-//     provider: { /* … */ },                                  // optional: what `export const provider` is in a single file
+//     hooks: { "tool.before"(input, output) { /* … */ } },   // optional: run around every tool call
+//     provider: { /* … */ },                                  // optional: a model provider
 //     commands: { draftNotes(ctx) { ctx.composeMessage("…") } }, // optional: run by the palette commands plugin.json declares
 //   } satisfies Plugin;
 //

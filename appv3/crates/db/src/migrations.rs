@@ -1,28 +1,18 @@
-//! Schema management — a replay of v2's Alembic chain
-//! (revisions `00000001` … `00000022`), then v3's own
-//! revisions (00000023 on).
+//! Schema management. `resources/migrations/000000NN.sql` hold one revision
+//! each, statements separated by `-- ;;`, each file ending with its
+//! `alembic_version` stamp (the table and its name date from the Alembic
+//! chain the schema began as).
 //!
-//! `resources/migrations/000000NN.sql` hold the exact statements v2's Alembic
-//! executes for each revision on SQLite (captured once from `alembic upgrade`
-//! with a `before_cursor_execute` hook, one revision at a time; reflection
-//! PRAGMAs and SELECTs dropped, statements separated by `-- ;;`): the same
-//! DDL, batch-mode table copies, backfill SQL and `alembic_version` stamps.
-//! Replaying them gives a fresh or older database the same `sqlite_master`
-//! and data v2 left behind, so a v2 install upgrades in place.
+//! 00000022 is the baseline: the schema every released build started from,
+//! exactly as the old chain left it in `sqlite_master`, so a new database and
+//! one upgraded years ago read alike. A database stamped before it was made
+//! by OpenAgentd v2 and is refused. From 00000023 the revisions are
+//! hand-written. `DROP INDEX` statements are skipped when the index is
+//! already gone.
 //!
-//! From 00000023 the revisions are v3's: hand-written SQL in the same file
-//! format, each ending with its `alembic_version` stamp. A database stamped
-//! past 00000022 no longer opens in v2, which is end-of-life.
-//!
-//! The data-dependent or introspecting parts of v2's migrations are done in
-//! code: 00000013 slugifies each scheduled task's name in Python, 00000013
-//! and 00000019 skip steps whose target already exists (resuming an
-//! interrupted run), and `DROP INDEX` statements are skipped when the index
-//! is already gone.
-//!
-//! Like v2's Alembic environment, migrations run with `foreign_keys=OFF`
-//! (so the DELETEs in 00000021 do not cascade) under a sibling
-//! `<db>.migrate.lock` file lock, and each revision is applied atomically.
+//! Migrations run with `foreign_keys=OFF` (so a table rebuild's DELETEs do
+//! not cascade) under a sibling `<db>.migrate.lock` file lock, and each
+//! revision is applied atomically.
 //!
 //! Every process holds a shared lock on `<db>.users.lock` while it has the
 //! database open, and one with revisions to apply first waits for that lock
@@ -137,28 +127,7 @@ pub const ALEMBIC_HEAD: &str = "00000043";
 /// - 00000043: `chat_sessions.agent_profile`, the copy of the agent profile
 ///   the session started with, as JSON (`agent::profiles::ProfileCopy`). NULL
 ///   reads as the default profile and is filled on the session's next turn.
-pub const MIGRATIONS: [(&str, &str); 43] = [
-    ("00000001", include_str!("../resources/migrations/00000001.sql")),
-    ("00000002", include_str!("../resources/migrations/00000002.sql")),
-    ("00000003", include_str!("../resources/migrations/00000003.sql")),
-    ("00000004", include_str!("../resources/migrations/00000004.sql")),
-    ("00000005", include_str!("../resources/migrations/00000005.sql")),
-    ("00000006", include_str!("../resources/migrations/00000006.sql")),
-    ("00000007", include_str!("../resources/migrations/00000007.sql")),
-    ("00000008", include_str!("../resources/migrations/00000008.sql")),
-    ("00000009", include_str!("../resources/migrations/00000009.sql")),
-    ("00000010", include_str!("../resources/migrations/00000010.sql")),
-    ("00000011", include_str!("../resources/migrations/00000011.sql")),
-    ("00000012", include_str!("../resources/migrations/00000012.sql")),
-    ("00000013", include_str!("../resources/migrations/00000013.sql")),
-    ("00000014", include_str!("../resources/migrations/00000014.sql")),
-    ("00000015", include_str!("../resources/migrations/00000015.sql")),
-    ("00000016", include_str!("../resources/migrations/00000016.sql")),
-    ("00000017", include_str!("../resources/migrations/00000017.sql")),
-    ("00000018", include_str!("../resources/migrations/00000018.sql")),
-    ("00000019", include_str!("../resources/migrations/00000019.sql")),
-    ("00000020", include_str!("../resources/migrations/00000020.sql")),
-    ("00000021", include_str!("../resources/migrations/00000021.sql")),
+pub const MIGRATIONS: [(&str, &str); 22] = [
     ("00000022", include_str!("../resources/migrations/00000022.sql")),
     ("00000023", include_str!("../resources/migrations/00000023.sql")),
     ("00000024", include_str!("../resources/migrations/00000024.sql")),
@@ -208,7 +177,7 @@ pub fn statements(sql: &str) -> Vec<&str> {
 /// Schema state detected on open.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SchemaState {
-    /// No application tables — v3 created the schema (revisions 1..head).
+    /// No application tables: the schema was created (baseline..head).
     Created,
     /// Already stamped at [`ALEMBIC_HEAD`].
     Current,
@@ -246,93 +215,6 @@ async fn exec_guarded(conn: &mut SqliteConnection, stmt: &str) -> Result<()> {
     exec(conn, stmt).await
 }
 
-/// `slugify` as the scheduler computes it (used by 00000013).
-pub fn slugify(text: &str) -> String {
-    appv3_core::slug::slugify(text)
-}
-
-/// 00000013: add + backfill `scheduled_task.slug`, then Alembic's batch copy.
-async fn migrate_13(conn: &mut SqliteConnection, stmts: &[&str]) -> Result<()> {
-    let cols = column_names(conn, "scheduled_task").await?;
-    let had_index = index_exists(conn, "ix_scheduled_task_slug").await?;
-    for (i, stmt) in stmts.iter().enumerate() {
-        if i == 0 {
-            if !cols.iter().any(|c| c == "slug") {
-                exec(conn, stmt).await?;
-            }
-            let rows: Vec<(Option<String>, Option<String>, Option<String>)> = sqlx::query_as("SELECT id, name, slug FROM scheduled_task").fetch_all(&mut *conn).await?;
-            for (id, name, slug) in rows {
-                if slug.as_deref().map(|s| !s.is_empty()).unwrap_or(false) {
-                    continue;
-                }
-                sqlx::query("UPDATE scheduled_task SET slug=? WHERE scheduled_task.id = ?").bind(slugify(name.as_deref().unwrap_or(""))).bind(id).execute(&mut *conn).await?;
-            }
-            continue;
-        }
-        if had_index && stmt.starts_with("CREATE UNIQUE INDEX ix_scheduled_task_slug ") {
-            continue;
-        }
-        exec_guarded(conn, stmt).await?;
-    }
-    Ok(())
-}
-
-/// 00000019: seq/kind/pinned remodel with v2's resume-safe state detection.
-async fn migrate_19(conn: &mut SqliteConnection, stmts: &[&str]) -> Result<()> {
-    let find = |prefix: &str| stmts.iter().copied().find(|s| s.starts_with(prefix)).unwrap_or_else(|| panic!("00000019 statement {prefix:?} missing"));
-    let cols = column_names(conn, "session_messages").await?;
-    for (col, prefix) in [
-        ("seq", "ALTER TABLE session_messages ADD COLUMN seq "),
-        ("kind", "ALTER TABLE session_messages ADD COLUMN kind "),
-        ("pinned", "ALTER TABLE session_messages ADD COLUMN pinned "),
-    ] {
-        if !cols.iter().any(|c| c == col) {
-            exec(conn, find(prefix)).await?;
-        }
-    }
-    let cols = column_names(conn, "session_messages").await?;
-    let has_is = cols.iter().any(|c| c == "is_summary");
-    let has_ex = cols.iter().any(|c| c == "exclude_from_context");
-    let active_summary = find("CREATE INDEX ix_session_messages_active_summary ");
-    if has_is && has_ex {
-        // Backfill derived state: the five UPDATEs, with the partial index
-        // created before the correlated ones.
-        let updates: Vec<&str> = stmts.iter().copied().filter(|s| s.starts_with("UPDATE session_messages")).collect();
-        if updates.len() != 5 {
-            bail!("00000019: expected 5 backfill statements, found {}", updates.len());
-        }
-        exec(conn, updates[0]).await?;
-        exec(conn, updates[1]).await?;
-        if !index_exists(conn, "ix_session_messages_active_summary").await? {
-            exec(conn, active_summary).await?;
-        }
-        for u in &updates[2..] {
-            exec(conn, u).await?;
-        }
-    }
-    if has_is || has_ex {
-        // Drop legacy columns.
-        let cols = column_names(conn, "session_messages").await?;
-        if cols.iter().any(|c| c == "is_summary") {
-            exec(conn, "ALTER TABLE session_messages DROP COLUMN is_summary").await?;
-        }
-        if cols.iter().any(|c| c == "exclude_from_context") {
-            exec(conn, "ALTER TABLE session_messages DROP COLUMN exclude_from_context").await?;
-        }
-    }
-    // Ensure indexes.
-    if index_exists(conn, "ix_session_messages_session_created_id").await? {
-        exec(conn, "DROP INDEX ix_session_messages_session_created_id").await?;
-    }
-    if !index_exists(conn, "ix_session_messages_session_seq_id").await? {
-        exec(conn, find("CREATE INDEX ix_session_messages_session_seq_id ")).await?;
-    }
-    if !index_exists(conn, "ix_session_messages_active_summary").await? {
-        exec(conn, active_summary).await?;
-    }
-    exec(conn, find("UPDATE alembic_version ")).await
-}
-
 /// 00000034: log how many rows held a status nobody writes (they are
 /// mapped to a safe value), then run the revision.
 async fn migrate_34(conn: &mut SqliteConnection, stmts: &[&str]) -> Result<()> {
@@ -363,8 +245,6 @@ async fn apply(conn: &mut SqliteConnection, rev: &str, sql: &str) -> Result<()> 
     let stmts = statements(&sql);
     let mut tx = conn.begin().await?;
     match rev {
-        "00000013" => migrate_13(&mut tx, &stmts).await?,
-        "00000019" => migrate_19(&mut tx, &stmts).await?,
         "00000034" => migrate_34(&mut tx, &stmts).await?,
         _ => {
             for s in &stmts {
@@ -396,8 +276,11 @@ pub async fn upgrade(conn: &mut SqliteConnection) -> Result<SchemaState> {
         if v == ALEMBIC_HEAD {
             return Ok(SchemaState::Current);
         }
+        if v.as_bytes() < MIGRATIONS[0].0.as_bytes() {
+            bail!("database schema is at revision {v:?}, written by OpenAgentd v2, which this build cannot upgrade. Move the database aside to start with a new one.");
+        }
         if !MIGRATIONS.iter().any(|(r, _)| r == v) {
-            bail!("database schema is at Alembic revision {v:?}, which this OpenAgentd v3 build does not know (head {ALEMBIC_HEAD}). Upgrade v3.");
+            bail!("database schema is at revision {v:?}, which this OpenAgentd build does not know (head {ALEMBIC_HEAD}). Update OpenAgentd.");
         }
     }
     let start = current.clone().unwrap_or_default();
@@ -492,8 +375,7 @@ mod tests {
         assert_eq!(MIGRATIONS.last().unwrap().0, ALEMBIC_HEAD, "ALEMBIC_HEAD in db/src/migrations.rs must name the last migration");
     }
 
-    /// DDL of a v2 database at 00000022 (`sqlite3 openagentd.db .schema`),
-    /// then v3's revisions from 00000023.
+    /// DDL of a database at head (`sqlite3 openagentd.db .schema`).
     const SCHEMA_SQL: &str = r#"
 CREATE TABLE alembic_version (
 	version_num VARCHAR(32) NOT NULL, 
@@ -708,16 +590,13 @@ CREATE TRIGGER ck_inflight_turns_status_update BEFORE UPDATE OF status ON inflig
         assert_eq!(norm(ma), norm(mb));
     }
 
-    /// A database at v2's head upgrades to v3's: with the session-message
-    /// indexes earlier v3 builds created on open (kept) or without them
-    /// (a v2 install, created here), and gains `side_questions`.
+    /// A database at the baseline upgrades to head, with or without the
+    /// session-message indexes the first builds created on open.
     #[tokio::test]
-    async fn v2_head_upgrades_to_v3_head() {
+    async fn baseline_upgrades_to_head() {
         for had_indexes in [false, true] {
             let mut conn = SqliteConnection::connect("sqlite::memory:").await.unwrap();
-            for (rev, sql) in MIGRATIONS.iter().take_while(|(r, _)| *r <= "00000022") {
-                apply(&mut conn, rev, sql).await.unwrap();
-            }
+            apply(&mut conn, MIGRATIONS[0].0, MIGRATIONS[0].1).await.unwrap();
             if had_indexes {
                 exec(&mut conn, "CREATE INDEX ix_session_messages_queued ON session_messages (session_id, seq, id) WHERE kind = 'queued'").await.unwrap();
             }
@@ -732,6 +611,19 @@ CREATE TRIGGER ck_inflight_turns_status_update BEFORE UPDATE OF status ON inflig
             let v: String = sqlx::query_scalar("SELECT version_num FROM alembic_version").fetch_one(&mut conn).await.unwrap();
             assert_eq!(v, ALEMBIC_HEAD);
         }
+    }
+
+    /// A database a v2 install left before the baseline is refused, with
+    /// what to do, and left untouched.
+    #[tokio::test]
+    async fn a_v2_database_before_the_baseline_is_refused() {
+        let mut conn = SqliteConnection::connect("sqlite::memory:").await.unwrap();
+        exec(&mut conn, "CREATE TABLE alembic_version (version_num VARCHAR(32) NOT NULL PRIMARY KEY)").await.unwrap();
+        exec(&mut conn, "INSERT INTO alembic_version (version_num) VALUES ('00000019')").await.unwrap();
+        let err = upgrade(&mut conn).await.unwrap_err().to_string();
+        assert!(err.contains("OpenAgentd v2") && err.contains("Move the database aside"), "{err}");
+        let v: String = sqlx::query_scalar("SELECT version_num FROM alembic_version").fetch_one(&mut conn).await.unwrap();
+        assert_eq!(v, "00000019");
     }
 
     /// Windows checkouts with `core.autocrlf` embed the revision files with
@@ -870,7 +762,7 @@ CREATE TRIGGER ck_inflight_turns_status_update BEFORE UPDATE OF status ON inflig
         assert!(exec(&mut conn, &insert).await.is_err());
         for (table, values) in STATUS_VALUES {
             // 00000034 for the tables it found; a later table brings its own.
-            let sql: String = MIGRATIONS[33..].iter().map(|(_, s)| *s).collect();
+            let sql: String = MIGRATIONS.iter().filter(|(r, _)| *r >= "00000034").map(|(_, s)| *s).collect();
             let list = values.iter().map(|v| format!("'{v}'")).collect::<Vec<_>>().join(", ");
             assert!(sql.contains(&format!("ON {table} WHEN NEW.status NOT IN ({list})")), "{table}: the triggers and STATUS_VALUES disagree");
         }

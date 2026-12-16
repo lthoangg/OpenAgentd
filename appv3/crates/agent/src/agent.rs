@@ -202,8 +202,8 @@ pub struct RunOptions<'a> {
 #[derive(Debug, Default)]
 pub struct RunOutcome {
     pub messages: Vec<ChatMessage>,
-    /// Run metadata written by the loop (`question_suspended`).
-    pub metadata: Map<String, Value>,
+    /// The question the run paused on, waiting for the user's answer.
+    pub question: Option<String>,
 }
 
 struct ToolRunResult {
@@ -241,7 +241,8 @@ impl Drop for RunSpanGuard {
 enum Dispatch {
     Ok,
     Cancelled,
-    Suspended,
+    /// Paused on this question.
+    Suspended(String),
 }
 
 fn round3(x: f64) -> f64 {
@@ -422,6 +423,7 @@ impl Agent {
         let mut plugin_continuations = 0usize;
         let mut total_tokens = 0i64;
         let mut last_assistant: Option<AssistantMessage> = None;
+        let mut question: Option<String> = None;
 
         while iteration < self.max_iterations {
             if interrupted() {
@@ -862,11 +864,9 @@ impl Agent {
                     None => self.run_tool(&ctx, &meta, &hooks, &run_tools, base_ctx, &primary, &sem, None).await,
                 };
                 match outcome {
-                    Err(Suspension::Question { question_id, session_id }) => {
-                        let s = json!({"question_id": question_id, "session_id": session_id, "tool_call_id": primary.id});
-                        state.meta_set("question_suspended", s);
+                    Err(Suspension::Question { question_id, .. }) => {
                         tracing::info!("question_suspended agent={} question_id={}", self.name, question_id);
-                        Dispatch::Suspended
+                        Dispatch::Suspended(question_id)
                     }
                     Ok(r) => {
                         state.messages.push(tool_msg(&primary, &r.text));
@@ -879,7 +879,10 @@ impl Agent {
                     Self::sync(opts.checkpointer, &ctx, &mut state).await;
                     break;
                 }
-                Dispatch::Suspended => break,
+                Dispatch::Suspended(id) => {
+                    question = Some(id);
+                    break;
+                }
                 Dispatch::Ok => {}
             }
             Self::sync(opts.checkpointer, &ctx, &mut state).await;
@@ -904,8 +907,7 @@ impl Agent {
             state.messages.len(),
             total_tokens
         );
-        let metadata = state.metadata.lock().unwrap().clone();
-        Ok(RunOutcome { messages: state.messages, metadata })
+        Ok(RunOutcome { messages: state.messages, question })
     }
 }
 

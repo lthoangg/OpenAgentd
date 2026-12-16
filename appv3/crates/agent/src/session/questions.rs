@@ -246,8 +246,7 @@ pub(super) enum Suspension {
 }
 
 impl Suspension {
-    /// Record the question the run's metadata says it paused on; the
-    /// first is kept.
+    /// Record the question the run paused on; the first is kept.
     pub(super) fn record(&mut self, question: Option<String>) {
         if let (Suspension::None, Some(q)) = (&*self, question) {
             *self = Suspension::Question(q);

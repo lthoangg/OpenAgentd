@@ -558,11 +558,7 @@ impl AgentSession {
         let cancelled_hard = matches!(result, Err(AgentError::Cancelled));
         match result {
             Ok(out) => {
-                let question = match out.metadata.get("question_suspended") {
-                    Some(Value::Object(q)) => Some(crate::pystr::py_str(q.get("question_id").unwrap_or(&Value::Null))),
-                    _ => None,
-                };
-                self.turn_suspension.lock().unwrap().record(question);
+                self.turn_suspension.lock().unwrap().record(out.question);
             }
             Err(AgentError::Cancelled) => {}
             Err(e) => return Err(e),

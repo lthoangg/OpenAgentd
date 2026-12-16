@@ -13,7 +13,6 @@ import { lazySurface } from '@/lib/lazy-surface'
 import { restartNoteInfo } from '@/lib/restart-note'
 import { isChatWorkspacePath } from '@/queries/useChatWorkspace'
 import { useAgentStore } from '@/stores/useAgentStore'
-import { extractSleepPrefix } from '@/utils/format'
 import { fromLead } from '@/utils/lead-messages'
 import { MarkdownBlock } from '@/utils/markdown'
 import { replyFrom, sentFrom } from '@/utils/workspace-messages'
@@ -205,20 +204,6 @@ export const BlockRenderer = memo(function BlockRenderer({ block, isStreaming, s
       )
     }
     case 'text': {
-      // Me sleep sentinel — show any preceding content normally, then append idle pill
-      const sleepPrefix = extractSleepPrefix(block.content)
-      if (sleepPrefix !== null) {
-        return (
-          <div>
-            {sleepPrefix && <MarkdownBlock content={sleepPrefix} sessionId={sessionId} />}
-            <div className="my-3 flex items-center gap-3 text-xs text-(--color-text-muted)" role="note">
-              <span aria-hidden className="h-px flex-1 bg-(--color-border)" />
-              Agent idle
-              <span aria-hidden className="h-px flex-1 bg-(--color-border)" />
-            </div>
-          </div>
-        )
-      }
       // An assistant message. No menu of its own: a right-click or a long
       // press selects text and opens the system's menu (Copy, Look Up); the
       // footer's Copy takes the whole answer.

@@ -15,6 +15,7 @@ import { BASE_SLASH_COMMANDS, parseBuiltInSlashCommand } from "@/components/Agen
 import { FileRefContext, type FileRefOpener } from "@/components/FileRefLink"
 import { restoreDockStrip } from "@/components/WorkspacePanel/dock-strip"
 import { RESULT_TAB } from "@/components/WorkspacePanel/dock-tabs"
+import { sectionDef } from "@/components/settings/sections"
 import { isShellLanguage, registerTerminalRunner } from "@/lib/terminal-run"
 import { MarkdownBlock } from "@/utils/markdown"
 
@@ -56,7 +57,7 @@ afterEach(() => {
 describe("app guide contract (appv3/crates/agent/data/builtin_prompts.json app_guide)", () => {
   it("has a rule for each thing checked here, and no others", () => {
     const titles = guide.split("\n").flatMap((l) => l.match(/^- \*\*(.+?)\.\*\*/)?.[1] ?? [])
-    expect(titles).toEqual(["Commands the user must run", "Documents", "Local pages", "Goals", "Images and video", "Diagrams and math", "Code", "Dashboard", "About the user"])
+    expect(titles).toEqual(["Commands the user must run", "Documents", "Local pages", "Goals", "Images and video", "Diagrams and math", "Code", "Dashboard", "Shortcuts and themes", "About the user"])
   })
 
   it("names the Dashboard as the app offers it: a /dashboard route, the sidebar row and Open Dashboard in ⌘K", () => {
@@ -65,6 +66,11 @@ describe("app guide contract (appv3/crates/agent/data/builtin_prompts.json app_g
     expect(source("components/AgentChatView/useAgentCommands.ts")).toContain("label: 'Open Dashboard'")
     expect(source("router.ts")).toContain("path: '/dashboard'")
     expect(source("components/Sidebar.tsx")).toContain("<DashboardRow")
+  })
+
+  it("names the Settings pages for shortcuts and themes as the app labels them", () => {
+    expect(rule("Shortcuts and themes")).toContain(`Settings → ${sectionDef("keyboard")?.label}`)
+    expect(rule("Shortcuts and themes")).toContain(`Settings → ${sectionDef("appearance")?.label}`)
   })
 
   it("names /onboard, which the app's slash menu lists and opens as a form", () => {

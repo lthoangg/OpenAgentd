@@ -1,5 +1,5 @@
 //! Query layer, one module per table. All functions accept UUIDs in either
-//! spelling and write the v2 on-disk encoding (see [`crate::codec`]).
+//! spelling and write the on-disk encoding in [`crate::codec`].
 
 pub mod delegations;
 pub mod goals;

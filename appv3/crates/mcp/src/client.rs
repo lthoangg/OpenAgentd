@@ -1,5 +1,5 @@
-//! Minimal MCP client (JSON-RPC 2.0) over stdio and Streamable HTTP — the
-//! subset of the Python `mcp` SDK `ClientSession` that v2 uses.
+//! Minimal MCP client (JSON-RPC 2.0) over stdio and Streamable HTTP — a
+//! subset of the Python `mcp` SDK's `ClientSession`.
 
 use crate::config::HttpKind;
 use appv3_core::otel::{self, Span, SpanKind};
@@ -16,11 +16,11 @@ use stdio::stdio_command;
 use stdio::{write_line, Stdio};
 use tokio::sync::oneshot;
 
-/// `LATEST_HANDSHAKE_VERSION` of the v2 SDK (mcp 2.2).
+/// The newest protocol version offered in the handshake.
 pub const PROTOCOL_VERSION: &str = "2025-11-25";
 const HANDSHAKE_PROTOCOL_VERSIONS: [&str; 4] = ["2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25"];
 
-/// The `MCP send …` span. In the v2 SDK, JSON-RPC error responses are raised
+/// The `MCP send …` span. JSON-RPC error responses are raised
 /// after the span has closed and transport / OAuth failures happen in the
 /// transport task (the waiter only sees the connection close), so the span
 /// always ends UNSET; only a dropped (cancelled) future records an exception.
@@ -37,7 +37,7 @@ impl SpanGuard {
 impl Drop for SpanGuard {
     fn drop(&mut self) {
         if let Some(span) = self.0.take() {
-            span.exit_with_exception("asyncio.exceptions.CancelledError", "");
+            span.exit_with_exception("Cancelled", "");
         }
     }
 }
@@ -130,7 +130,7 @@ struct Http {
     /// The session, protocol, GET stream and fallback state of the connection.
     conn: Connection,
     auth: Option<Arc<crate::oauth::OAuthProvider>>,
-    /// In-flight replies to server requests (part of v2's transport task group).
+    /// In-flight replies to server requests (see `stop_replies`).
     replies: Mutex<Vec<tokio::task::JoinHandle<()>>>,
 }
 
@@ -534,8 +534,8 @@ impl Http {
         }
     }
 
-    /// Starts the standalone GET stream, as v2 does when the `initialized`
-    /// notification is sent, and lets it reach the wire before the next request.
+    /// Starts the standalone GET stream when the `initialized` notification
+    /// is sent, and lets it reach the wire before the next request.
     async fn open_get_stream(self: &Arc<Self>) {
         let (tx, rx) = oneshot::channel();
         let task = tokio::spawn(self.clone().run_get_stream(Some(tx)));
@@ -871,7 +871,7 @@ impl McpClient {
         }
     }
 
-    /// First page of `tools/list` (v2 never follows `nextCursor`).
+    /// First page of `tools/list` (`nextCursor` is not followed).
     pub async fn list_tools(&self) -> Result<Vec<Value>, McpError> {
         let r = self.request("tools/list", None).await?;
         Ok(r.get("tools").and_then(|t| t.as_array()).cloned().unwrap_or_default())
@@ -910,8 +910,8 @@ impl McpClient {
         }
     }
 
-    /// Tear down after a transport failure. v2's task group is cancelled by
-    /// the failing POST, so the session DELETE never goes out.
+    /// Tear down after a transport failure. The session DELETE does not go
+    /// out: the transport has already failed.
     pub async fn abort(&self) {
         match self.transport() {
             Transport::Stdio(s) => s.close().await,

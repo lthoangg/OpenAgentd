@@ -13,7 +13,7 @@ import type {
 export interface HealthResponse {
   status: string
   version: string
-  /** Optional server features (v3). Absent on v2, which has none of them. */
+  /** Server features a client may rely on; a server from before one was added does not list it. */
   capabilities?: string[]
 }
 
@@ -43,25 +43,11 @@ export function health(): Promise<HealthResponse> {
 
 // ── Plugins (v3 only: `capabilities` includes "api.plugins") ────────────────
 
-export interface PluginStatus {
-  name: string
-  file: string
-  path: string
-  status: 'loaded' | 'error'
-  /** Provider id when the file registers a model provider. */
-  provider: string | null
-  /** Tool hooks the file registers (`tool.before`, `tool.after`). */
-  hooks: string[]
-  errors: string[]
-}
-
 export interface PluginsResponse {
+  /** The plugin directories. */
   dirs: string[]
-  plugins: PluginStatus[]
-  /** v2 `*.py` plugins with no `*.ts`/`*.js` port — v3 does not run them. */
-  unported: { name: string; file: string; path: string }[]
-  /** Plugin bundles (folders with a manifest). Absent on servers that predate them: read as none. */
-  bundles?: PluginBundle[]
+  /** Plugin bundles (folders with a manifest). */
+  bundles: PluginBundle[]
 }
 
 /**
@@ -160,6 +146,22 @@ export interface MarketplacePlugin {
   install_command: string
   /** A plugin of this name is in a plugin folder. */
   installed: boolean
+  /** What it adds, counted by the marketplace from its files; missing on older lists. */
+  adds?: MarketplacePluginAdds | null
+}
+
+export interface MarketplacePluginAdds {
+  commands?: number
+  panels?: number
+  statusItems?: number
+  keybindings?: number
+  themes?: number
+  tools?: number
+  skills?: number
+  mcpServers?: number
+  settings?: boolean
+  /** Names of the permissions it asks for ("net", "workspace"). */
+  permissions: string[]
 }
 
 export interface PluginMarketplace {
@@ -183,7 +185,7 @@ export async function listPlugins(): Promise<PluginsResponse> {
 
 /**
  * Rescans the plugin folders and restarts the bundles that changed. Answers with
- * the list, as `listPlugins` does. Single-file plugins still load only at start.
+ * the list, as `listPlugins` does.
  */
 export async function reloadPlugins(): Promise<PluginsResponse> {
   const res = await fetch(`${apiBaseUrl()}/plugins/reload`, { method: 'POST' })

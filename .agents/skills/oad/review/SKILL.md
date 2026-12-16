@@ -31,7 +31,7 @@ Missing tests for non-trivial behavior is a required finding; point at `oad/test
 
 **Correctness** — Does it do what was asked? Empty, null, boundary, and error
 paths? State that can drift between the web stores, SSE stream, and DB? Data as it
-really arrives (CRLF from multipart forms, rows written by v2 installs)?
+really arrives (CRLF from multipart forms, rows written by older releases)?
 
 **Readability** — Names and patterns match the nearest `AGENTS.md`? Dead code,
 leftover shims, unused imports, comments that restate the code?

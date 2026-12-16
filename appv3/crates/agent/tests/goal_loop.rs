@@ -649,20 +649,6 @@ async fn pausing_or_clearing_drops_a_queued_continuation() {
     assert_eq!(h.calls(), 0);
 }
 
-/// A session an older release left in Plan mode keeps its stored
-/// `interaction_mode`; nothing reads it now, so its goal takes turns.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_goal_in_a_session_stored_in_plan_mode_takes_turns() {
-    let h = harness("plan-mode", vec![MockProvider::tool_call("a", "work", "{}"), MockProvider::text("Built it.")], Arc::default()).await;
-    h.ensure_session().await;
-    sqlx::query("UPDATE chat_sessions SET interaction_mode = 'plan' WHERE id = ?").bind(appv3_db::codec::db_id(&h.sid)).execute(&h.pool).await.unwrap();
-    h.start_goal("build it", 1).await;
-    h.finish().await;
-
-    let g = h.goal().await;
-    assert_eq!((g.turns_used, g.pause_reason.as_deref()), (1, Some(goal::reason::TURN_LIMIT)));
-}
-
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn resume_grants_more_turns_and_says_so() {
     // After the scripted turns the mock only answers text: two quiet turns

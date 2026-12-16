@@ -435,7 +435,7 @@ impl TerminalSession {
         .unwrap_or(Ok(()))
     }
 
-    /// TIOCSWINSZ + SIGWINCH, clamped like v2.
+    /// TIOCSWINSZ + SIGWINCH, clamped to a sane size.
     pub fn resize(&self, rows: i64, cols: i64) {
         if matches!(*self.life.lock().unwrap(), Life::Closing | Life::Closed) {
             return;
@@ -535,8 +535,7 @@ impl TerminalSession {
 }
 
 /// `create_session` — spawn the user's shell in a PTY rooted at *workspace*.
-/// `Err(message)` mirrors v2's RuntimeError / OSError text.
-/// Windows uses ConPTY (v2 refuses terminals there).
+/// `Err(message)` is the text the client shows. Windows uses ConPTY.
 pub fn create_session(workspace: &str, rows: i64, cols: i64) -> Result<Arc<TerminalSession>, String> {
     if session_count() >= MAX_SESSIONS {
         return Err(format!("Too many open terminal sessions (max {MAX_SESSIONS}). Close an existing terminal first."));

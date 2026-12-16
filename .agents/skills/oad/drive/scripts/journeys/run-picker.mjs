@@ -31,14 +31,17 @@ export default async function runPicker({ page, expect, step, phone, newSessionI
 
   await step("pick the Anthropic stub and set its level to High", async () => {
     if (phone) {
-      // A tap picks and closes; the chip opens again with a Thinking tab.
+      // A tap picks and the sheet stays open, now with a Thinking tab.
       await anthropicStub.click()
-      await expect(sheet).toBeHidden()
-      await chip.click()
+      await expect(sheet).toBeVisible()
+      await expect(anthropicStub).toHaveAttribute("aria-selected", "true")
       await expect(tab("Model")).toHaveAttribute("aria-selected", "true")
       await tab("Thinking").click()
       await expect(level("Auto")).toBeChecked()
       await level("High").click()
+      await expect(level("High")).toBeChecked()
+      await expect(sheet).toBeVisible()
+      await page.keyboard.press("Escape")
     } else {
       // Tab picks the highlighted model and moves on to its levels; a digit picks by position (Auto is 0).
       await search.fill("anthropic:stub")

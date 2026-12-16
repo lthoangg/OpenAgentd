@@ -12,7 +12,15 @@ canvas and a settings page. The journey uses the example plugin,
   plugin's own `latest_notes` tool, which reads the saved settings.
 - The palette command "Draft release notes": a toast, the panel, text in the
   composer (not sent).
+- ⌘K (desktop): a plugin command shows its key (the user's, else the
+  plugin's; set in the journey through `PUT /settings/keybindings`); "<plugin>
+  settings" opens Settings → Plugins; the user's command files
+  (`config/commands/*.md`) are under "Your commands", and a pick puts
+  `/name ` in the message box.
 - Reload after an edit: the new panel title shows with no restart.
+- A plugin folder that fails to load: at startup a toast "Some plugins are
+  not running · 1 failed to load." whose Open Plugins opens Settings →
+  Plugins, where the folder shows Failed with its error. Once per tab session.
 - Marketplace (Settings → Plugins, under the folders): each plugin with "by
   <author> · 1.2k installs", Add or a muted "Installed". Add closes Settings
   and opens a new session whose composer holds `Install the "<name>" plugin
@@ -49,6 +57,9 @@ canvas and a settings page. The journey uses the example plugin,
 
 - Both widths share one server: a run that renames the panel must not leave it
   renamed for the next width, hence the copy at every start.
+- The failed-plugin toast is shown once per tab (sessionStorage). An open page
+  hears `POST /plugins/reload`, shows the toast and marks it seen, so the
+  journey goes to `about:blank` before breaking a folder, then opens the app.
 - The agent's shell gets none of the server's `OPENAGENTD_*` settings, by
   design. A debug `agentd` with no folder settings, run inside the demo
   repository, takes it for a development checkout and installs under

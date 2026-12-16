@@ -244,9 +244,8 @@ enum Callback {
     /// Bound outside a runtime; it becomes a tokio listener on the first wait.
     Bound(std::net::TcpListener),
     Listening(tokio::net::TcpListener),
-    /// v2 keeps the first callback's result (or the timeout) and its `done`
-    /// event set, so a second authorization on the same connection re-reads
-    /// it at once.
+    /// The first callback's result (or the timeout) is kept, so a second
+    /// authorization on the same connection re-reads it at once.
     Done(Result<CodeResult, McpError>),
 }
 

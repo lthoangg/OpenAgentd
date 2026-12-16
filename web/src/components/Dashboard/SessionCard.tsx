@@ -1,15 +1,14 @@
 /**
- * One session on the Dashboard: its state mark, title, an agent's handle,
- * how long it has been at it, and a second line with what it does now. One
+ * One session on the Dashboard: its state mark, title and how long it has
+ * been at it, and a second line with an agent's handle and what it does now. One
  * that needs you shows its one action at rest: Review plan, Answer or
  * Approve. A click (or Enter) does that action, or shows its Changes when it
  * needs nothing (`cardAction`); Review plan and Changes open beside the
- * Dashboard, and the card whose canvas is open stays marked. Hover or focus
- * shows Open, Stop and Changes inline; right-click (or Shift+F10) offers the
- * same as a menu. Space, or resting keyboard focus on it for 300 ms, opens a
- * peek under it: the now line in full and the running call's last output
- * lines. Escape closes the peek. A press sinks it to 98% (not under Reduce
- * motion).
+ * Dashboard, and the card whose canvas is open stays marked. Right-click (or
+ * Shift+F10) offers Open, Stop and Changes as a menu. Space, or resting
+ * keyboard focus on it for 300 ms, opens a peek under it: the now line in
+ * full, the running call's last output lines and the same actions. Escape
+ * closes the peek. A press sinks it to 98% (not under Reduce motion).
  *
  * `touch` (the phone): a tap does what it needs from you, else opens the
  * chat; a long press opens an action sheet with Open, Changes and Stop. No
@@ -134,7 +133,7 @@ export function SessionCard({
         data-dashboard-card-frame=""
         data-marked={marked || undefined}
         className={cn(
-          'group/card flex items-center rounded-xl border bg-(--bg-card) transition-[opacity,border-color,scale] duration-(--motion-instant) motion-safe:has-[[data-dashboard-card]:active]:scale-[0.98]',
+          'flex items-center rounded-xl border bg-(--bg-card) transition-[opacity,border-color,scale] duration-(--motion-instant) motion-safe:has-[[data-dashboard-card]:active]:scale-[0.98]',
           needsYou ? 'border-(--accent-orange-text)/60' : highlighted ? 'border-(--color-border-strong)' : 'border-(--color-border-subtle) hover:border-(--color-border)',
           marked && 'outline-2 outline-offset-1 outline-(--focus-ring)',
           dimmed && 'opacity-55',
@@ -157,20 +156,15 @@ export function SessionCard({
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="flex min-w-0 items-baseline gap-1.5">
             <span className="min-w-0 flex-1 truncate text-xs text-(--color-text)">{session.title}</span>
-            {session.handle && <span className={cn('font-mono text-meta text-(--color-text-subtle)', leadTitle ? 'max-w-[45%] truncate' : 'shrink-0')}>{leadTitle ? `${session.handle} of ${leadTitle}` : session.handle}</span>}
-            {time && <span className="shrink-0 font-mono text-meta tabular-nums text-(--color-text-muted) group-hover/card:hidden group-has-[:focus-visible]/card:hidden">{time}</span>}
+            {time && <span className="shrink-0 font-mono text-meta tabular-nums text-(--color-text-muted)">{time}</span>}
           </span>
-          <span className={cn('min-w-0 truncate font-mono text-meta', needsYou ? 'text-(--accent-orange-text)' : 'text-(--color-text-muted)')}>{nowLine}</span>
+          <span className="flex min-w-0 items-baseline gap-1.5 font-mono text-meta">
+            {session.handle && <span className={cn('text-(--color-text-subtle)', leadTitle ? 'max-w-[45%] truncate' : 'shrink-0')}>{leadTitle ? `${session.handle} of ${leadTitle}` : session.handle}</span>}
+            <span className={cn('min-w-0 truncate', needsYou ? 'text-(--accent-orange-text)' : 'text-(--color-text-muted)')}>{nowLine}</span>
+          </span>
         </span>
       </button>
-      {/* At rest only what it needs from you; on hover or focus, Open / Stop / Changes too. */}
-      {!done && !touch && (
-        <span data-dashboard-quick="" className="mr-2 hidden shrink-0 items-center gap-1 group-hover/card:flex group-has-[:focus-visible]/card:flex">
-          <Button size="xs" variant="quiet" className={PRESS} onClick={() => actions.open(session.id)}>Open</Button>
-          {canStop && <Button size="xs" variant="quiet" className={PRESS} onClick={() => actions.stop(session)}>Stop</Button>}
-          {git && <Button size="xs" variant="quiet" className={PRESS} onClick={() => actions.showChanges(session.id)}>Changes</Button>}
-        </span>
-      )}
+      {/* Only what it needs from you; Open, Stop and Changes are in its menu and peek. */}
       {session.ask && (
         <Button size="xs" variant="primary" className={cn('mr-2.5', PRESS)} onClick={act} data-dashboard-ask={session.ask}>{ASK_LABEL[session.ask]}</Button>
       )}

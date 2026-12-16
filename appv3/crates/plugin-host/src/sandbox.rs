@@ -3,8 +3,8 @@
 //! A bundle is loaded with a [`Sandbox`]. The natives in `host.rs` ask the
 //! [`Policy`] built from it before they touch the network, the file system,
 //! a process or the environment, and a refusal reaches the plugin as a
-//! `PermissionError` that names the plugin and what was denied. A
-//! single-file (v1) plugin has no policy and keeps full access.
+//! `PermissionError` that names the plugin and what was denied. Code loaded
+//! without a sandbox (tests, host-side callers) has no policy and full access.
 //!
 //! Credentials are the one thing a bundle gets only with the host's say-so:
 //! see [`set_credentials_gate`].
@@ -44,7 +44,7 @@ fn credentials_gate() -> &'static RwLock<Option<CredentialsGate>> {
 /// (the host turns it off, or another plugin takes the id) loses its access at
 /// once. With no gate set, no bundle gets credentials at all: that is what a
 /// program that runs no plugin providers wants. A gate that panics refuses.
-/// A single-file plugin has no policy and no gate to ask.
+/// Code loaded without a sandbox has no policy and no gate to ask.
 pub fn set_credentials_gate(gate: CredentialsGate) {
     *credentials_gate().write().unwrap_or_else(|p| p.into_inner()) = Some(gate);
 }
@@ -77,7 +77,7 @@ fn settings_source() -> &'static RwLock<Option<SettingsSource>> {
 
 /// Sets (or replaces) where bundles' `settings()` come from. It is asked at
 /// every call, so a saved change reaches the code without a reload. Without
-/// a source, and for a single-file plugin, `settings()` is `{}`.
+/// a source, and for code loaded without a sandbox, `settings()` is `{}`.
 pub fn set_settings_source(source: SettingsSource) {
     *settings_source().write().unwrap_or_else(|p| p.into_inner()) = Some(source);
 }
@@ -124,7 +124,7 @@ pub const SANDBOX_KEY: &str = "$sandbox";
 /// How a plugin runtime loads a plugin file.
 #[derive(Debug, Clone, Default)]
 pub struct LoadOptions {
-    /// `None`: a v1 single-file plugin, unrestricted as today.
+    /// `None`: no sandbox, full access (tests and host-side callers only).
     pub sandbox: Option<Sandbox>,
     pub limits: Limits,
 }

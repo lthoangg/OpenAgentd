@@ -6,6 +6,13 @@
 /* Motion and palette tokens, shared with the tray popup. */
 @import "./styles/tokens.css";
 
+/* A theme's gradient wash (lib/custom-theme.ts), on only when the user turns it on: static, so nothing moves. */
+html[data-theme-wash] [data-chat-shell],
+html[data-theme-wash] [data-stage-panel],
+html[data-theme-wash] [data-sidebar-panel] {
+  background-image: var(--theme-wash);
+}
+
 /* ─────────────────────────────────────────────────────────────
  * OpenAgentd — syntax highlighting (@tanstack/highlight)
  * The single highlighter for chat fences, the file viewer

@@ -36,7 +36,7 @@ export function RunThinkingMenu({ settings, onDone, onStep, touch = false }: Run
     selectionHapticFeedback()
     // Auto and the agent's own level are stored as none, so the session is back on its defaults.
     if (level !== current) void setRun({ thinkingLevel: level === AUTO || level === agentDefault ? null : level })
-    onDone()
+    if (!touch) onDone()
   }
 
   const radios = () => Array.from(listRef.current?.querySelectorAll<HTMLElement>('[role="radio"]') ?? [])

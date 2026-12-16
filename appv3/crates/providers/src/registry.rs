@@ -143,14 +143,12 @@ fn normalize_models_dev(data: &Value) -> Registry {
                 let out: Vec<&str> = mods.get("output").and_then(|v| v.as_array()).map(|a| a.iter().filter_map(|x| x.as_str()).collect()).unwrap_or_default();
                 let mut caps = Map::new();
                 let mut ic = Map::new();
+                // Every flag is written, so a model listed as text-only is
+                // told apart from one the registry knows nothing about.
                 for (k, n) in [("vision", "image"), ("audio", "audio"), ("video", "video")] {
-                    if inp.contains(&n) {
-                        ic.insert(k.into(), Value::Bool(true));
-                    }
+                    ic.insert(k.into(), Value::Bool(inp.contains(&n)));
                 }
-                if !ic.is_empty() {
-                    caps.insert("input".into(), Value::Object(ic));
-                }
+                caps.insert("input".into(), Value::Object(ic));
                 let (oi, oa, ov) = (out.contains(&"image"), out.contains(&"audio"), out.contains(&"video"));
                 if oi || oa || ov {
                     caps.insert("output".into(), json!({"text": out.contains(&"text"), "image": oi, "audio": oa, "video": ov}));
@@ -235,13 +233,19 @@ fn normalize_models_dev(data: &Value) -> Registry {
                         _ => {}
                     }
                 }
+                // A budget with no effort values becomes the budget ladder.
+                // A model that also toggles keeps Off alone unless it is
+                // Claude: only the Messages adapter turns a level into a
+                // token budget, and others send an effort word such a model
+                // refuses (Gemini 2.5 rejects `thinkingLevel`).
+                if levels.is_empty() && budget && (!toggle || mid.to_lowercase().contains("claude")) {
+                    levels = ["none", "low", "medium", "high"].map(String::from).to_vec();
+                }
                 if toggle && !levels.iter().any(|l| l == "none") {
                     levels.insert(0, "none".into());
                 }
                 if !levels.is_empty() {
                     entry.insert("thinking".into(), json!({"levels": levels}));
-                } else if budget {
-                    entry.insert("thinking".into(), json!({"levels": ["none", "low", "medium", "high"]}));
                 }
             }
             // transport
@@ -641,10 +645,7 @@ pub fn get_model_transport_full(model_id: Option<&str>) -> Option<(String, Strin
 /// Model capabilities as a JSON object: exact match only, except that a
 /// self-hosted model takes its match's.
 pub fn capabilities_dict(model_id: Option<&str>) -> Value {
-    let reg = load_model_registry();
-    let id = model_id.map(str::to_lowercase).unwrap_or_default();
-    let entry = self_hosted_entry(&reg, &id).unwrap_or_else(|| reg.get(&id).cloned());
-    let caps = entry.and_then(|v| v.get("capabilities").cloned()).unwrap_or(json!({}));
+    let caps = registry_capabilities(model_id);
     let i = caps.get("input").cloned().unwrap_or(json!({}));
     let o = caps.get("output").cloned().unwrap_or(json!({}));
     let b = |v: &Value, k: &str, d: bool| v.get(k).and_then(|x| x.as_bool()).unwrap_or(d);
@@ -652,6 +653,46 @@ pub fn capabilities_dict(model_id: Option<&str>) -> Value {
         "input": {"vision": b(&i, "vision", false), "document_text": b(&i, "document_text", true), "audio": b(&i, "audio", false), "video": b(&i, "video", false)},
         "output": {"text": b(&o, "text", true), "image": b(&o, "image", false), "audio": b(&o, "audio", false), "video": b(&o, "video", false)},
     })
+}
+
+fn registry_capabilities(model_id: Option<&str>) -> Value {
+    let reg = load_model_registry();
+    let id = model_id.map(str::to_lowercase).unwrap_or_default();
+    let entry = self_hosted_entry(&reg, &id).unwrap_or_else(|| reg.get(&id).cloned());
+    entry.and_then(|v| v.get("capabilities").cloned()).unwrap_or(json!({}))
+}
+
+/// Whether images may go to `model_id`: false only when the registry lists
+/// its inputs without images, or its provider refused a request that carried
+/// them ([`mark_text_only`]). A model the registry does not describe may take
+/// them, and its provider says so if it does not.
+pub fn may_take_images(model_id: Option<&str>) -> bool {
+    if model_id.is_some_and(|id| TEXT_ONLY.read().unwrap().contains(&id.to_lowercase())) {
+        return false;
+    }
+    takes_images(&registry_capabilities(model_id))
+}
+
+/// Models whose provider refused a request with images, while a request
+/// without them went through. Kept in memory only: a provider that adds
+/// image input is used again after a restart.
+static TEXT_ONLY: std::sync::LazyLock<std::sync::RwLock<std::collections::HashSet<String>>> = std::sync::LazyLock::new(Default::default);
+
+/// Sends no more images to `model_id` in this process.
+pub fn mark_text_only(model_id: &str) {
+    tracing::info!("model_marked_text_only model={model_id}");
+    TEXT_ONLY.write().unwrap().insert(model_id.to_lowercase());
+}
+
+/// What a model that cannot view images reads in place of one. `label` names
+/// the image, as `Image: chart.png`.
+pub fn no_images_note(label: &str, model_id: Option<&str>) -> String {
+    let model = model_id.unwrap_or("This model");
+    format!("[{label}] {model} can't view images. Get what you need from it another way (OCR, image tools, or the data it was made from), or ask the user what it shows.")
+}
+
+fn takes_images(caps: &Value) -> bool {
+    caps.pointer("/input/vision").and_then(Value::as_bool).unwrap_or(true)
 }
 
 #[cfg(test)]
@@ -687,6 +728,39 @@ mod tests {
         assert_eq!(g["thinking"]["levels"], json!(["none", "low", "medium", "high"]));
         // codex inherits openai metadata via metadata_source_provider
         assert!(reg.contains_key("codex:gpt-z"));
+    }
+
+    #[test]
+    fn images_stay_away_only_from_a_model_listed_as_text_only() {
+        let md = json!({"amazon-bedrock": {"id": "amazon-bedrock", "models": {
+            "text-only": {"modalities": {"input": ["text"], "output": ["text"]}},
+            "sees": {"modalities": {"input": ["text", "image"], "output": ["text"]}},
+            "undescribed": {"cost": {"input": 1}}
+        }}});
+        let reg = build_registry(Some(&md), &Registry::new());
+        let caps = |id: &str| reg[id].get("capabilities").cloned().unwrap_or(json!({}));
+        assert!(!takes_images(&caps("bedrock:text-only")));
+        assert!(takes_images(&caps("bedrock:sees")));
+        assert!(takes_images(&caps("bedrock:undescribed")), "no modalities listed: the provider decides");
+        assert!(takes_images(&json!({})), "a model the registry does not list");
+    }
+
+    /// A Claude model that switches thinking on and off and takes a budget
+    /// (Haiku 4.5) lists every budget level, not only Off: a saved High must
+    /// not be fitted down to no thinking. Gemini 2.5 takes the same options
+    /// but rejects the level the Gemini adapter sends, so it keeps Off alone.
+    #[test]
+    fn a_toggle_with_a_budget_lists_the_budget_levels() {
+        let opts = json!([{"type": "toggle"}, {"type": "budget_tokens", "min": 1024}]);
+        let md = json!({
+            "anthropic": {"models": {"claude-haiku-4-5": {"reasoning_options": opts}}},
+            "amazon-bedrock": {"models": {"global.anthropic.claude-haiku-4-5-20251001-v1:0": {"reasoning_options": opts}}},
+            "google": {"models": {"gemini-2.5-flash": {"reasoning_options": opts}}}
+        });
+        let reg = build_registry(Some(&md), &Registry::new());
+        assert_eq!(reg["anthropic:claude-haiku-4-5"]["thinking"]["levels"], json!(["none", "low", "medium", "high"]));
+        assert_eq!(reg["bedrock:global.anthropic.claude-haiku-4-5-20251001-v1:0"]["thinking"]["levels"], json!(["none", "low", "medium", "high"]));
+        assert_eq!(reg["googlegenai:gemini-2.5-flash"]["thinking"]["levels"], json!(["none"]));
     }
 
     #[test]

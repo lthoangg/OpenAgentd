@@ -28,7 +28,7 @@ pub fn py_strip(s: &str) -> String {
     s.trim_matches(|c: char| c.is_whitespace() || ('\u{1c}'..='\u{1f}').contains(&c)).to_string()
 }
 
-/// v2's `commands._parse_frontmatter`: YAML errors escape to the caller.
+/// Strict frontmatter parse: YAML errors escape to the caller.
 pub fn parse_frontmatter(text: &str) -> Result<(Map<String, Value>, String), LoadError> {
     static RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
     let re = RE.get_or_init(|| regex::Regex::new(r"(?s)\A---\s*\n(.*?)\n---\s*\n").unwrap());
@@ -97,7 +97,7 @@ fn read_file(path: &Path, name: String, source: &'static str) -> Option<Result<L
 }
 
 /// Every file of library `kind`, the first of each name winning. A file
-/// whose frontmatter does not parse fails the whole listing, as in v2.
+/// whose frontmatter does not parse fails the whole listing.
 pub fn discover_library(kind: &str, workspace: Option<&Path>) -> Result<Vec<LibraryFile>, LoadError> {
     let mut out: Vec<LibraryFile> = vec![];
     for (root, source) in library_roots(kind, workspace) {

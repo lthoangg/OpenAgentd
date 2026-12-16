@@ -31,7 +31,7 @@ async fn agents_fold_under_their_lead() {
     assert_eq!(lead_row(&v)["agents"], json!({"count": 2, "running": false, "needs_you": false}));
     assert!(v["data"][0].get("agents").is_none(), "a session without agents has no summary: {v}");
 
-    // Without the parameter (a v2 client) every session is a row.
+    // Without the parameter (an older client) every session is a row.
     let (_, v) = local_app::call(&app, "GET", &format!("/api/agent/sessions?workspace={ws}"), None).await;
     assert_eq!(v["data"].as_array().unwrap().len(), 4);
 

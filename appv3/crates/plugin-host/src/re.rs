@@ -2,7 +2,7 @@
 //! Shared across plugin runtimes via `appv3-plugin-host`.
 //!
 //! QuickJS's backtracking `RegExp` is slow on the patterns plugins port from
-//! v2 Python (`\b`/`\s`/`\w` must be emulated with Unicode lookarounds, which
+//! Python (`\b`/`\s`/`\w` must be emulated with Unicode lookarounds, which
 //! also defeats literal-prefix scanning). Rust `regex` speaks that dialect
 //! natively and runs in linear time; `fancy-regex` takes over only when a
 //! pattern needs lookaround or back-references. Only match spans cross back

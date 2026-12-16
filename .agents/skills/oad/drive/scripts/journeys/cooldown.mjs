@@ -56,8 +56,9 @@ async function journey({ page, expect, step, phone, api, newSessionInDemo, send,
   await step("pick 9Router's stub: its account menu lists both keys", async () => {
     await chip.click()
     await picker.getByRole("searchbox", { name: "Search models" }).fill("router9:stub")
-    // A click picks the model and closes the menu.
+    // A click picks the model; the desktop menu closes, a phone's sheet stays open.
     await picker.getByRole("listbox", { name: "Models" }).getByRole("option").first().click()
+    if (phone) await page.keyboard.press("Escape")
     await expect(picker).toBeHidden()
     await expect(chip).toHaveAccessibleName(/^Model router9:stub/)
     await openAccounts()
@@ -87,7 +88,12 @@ async function journey({ page, expect, step, phone, api, newSessionInDemo, send,
 
   await step("lock the session to the first key", async () => {
     await accounts.getByRole("radio", { name: new RegExp(limited) }).click()
-    // A pick closes the menu, as a native menu does; the chip names the locked key.
+    // A pick closes the desktop menu, as a native menu does; a phone's sheet
+    // stays open until dismissed. The chip names the locked key.
+    if (phone) {
+      await expect(accounts.getByRole("radio", { name: new RegExp(limited) })).toBeChecked()
+      await page.keyboard.press("Escape")
+    }
     await expect(accounts).toHaveCount(0)
     if (!phone) await expect(accountPart).toContainText(limited)
   })

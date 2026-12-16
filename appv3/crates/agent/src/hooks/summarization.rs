@@ -1,6 +1,6 @@
 //! `SummarizationHook` — context-window summarization.
 
-use super::{AgentState, Hook, ModelRequest, RunContext};
+use super::{AgentState, Hook, ModelRequest, RunContext, RunMode};
 use crate::events::{self, UsageFrame};
 use crate::plan;
 use crate::prompts;
@@ -29,10 +29,9 @@ fn span_identity(ctx: &RunContext) -> Vec<(&'static str, Value)> {
     attrs
 }
 
-/// A failed summariser LLM call (`type(exc).__name__`, qualified name, `str(exc)`).
+/// A failed summariser LLM call: its error type and message.
 struct LlmFailure {
     name: String,
-    qualified: String,
     message: String,
     cancelled: bool,
 }
@@ -613,11 +612,11 @@ impl SummarizationHook {
         match res {
             Err(f) => {
                 if f.cancelled {
-                    span.exit_with_exception("asyncio.exceptions.CancelledError", "");
+                    span.exit_with_exception(crate::errors::CANCELLED, "");
                 } else {
                     span.set_attr("error.type", f.name.as_str());
                     span.set_error();
-                    span.exit_with_exception(&f.qualified, &f.message);
+                    span.exit_with_exception(&f.name, &f.message);
                 }
                 Err(f)
             }
@@ -684,12 +683,9 @@ impl SummarizationHook {
                 Err(e) => {
                     return Err(match e {
                         crate::streaming::ModelError::Agent(a) => {
-                            let (name, qualified) = crate::errors::python_exception_names(&a);
-                            LlmFailure { name: name.into(), qualified, message: a.to_string(), cancelled: matches!(a, crate::errors::AgentError::Cancelled) }
+                            LlmFailure { name: crate::errors::error_type(&a).into(), message: a.to_string(), cancelled: matches!(a, crate::errors::AgentError::Cancelled) }
                         }
-                        crate::streaming::ModelError::Transient { error_type, message } => {
-                            LlmFailure { qualified: format!("httpx2.{error_type}"), name: error_type, message, cancelled: false }
-                        }
+                        crate::streaming::ModelError::Transient { error_type, message } => LlmFailure { name: error_type, message, cancelled: false },
                     })
                 }
             }
@@ -720,12 +716,12 @@ impl SummarizationHook {
         let _pass = self.guard.as_ref().map(|g| g.enter());
         tracing::info!("summarization_started session_id={:?} agent={}", ctx.session_id, ctx.agent_name);
         let mut attrs = span_identity(ctx);
-        attrs.push(("summarization.prompt_tokens", json!(state.usage.last_prompt_tokens)));
+        attrs.push(("summarization.prompt_tokens", json!(state.last_prompt_tokens)));
         attrs.push(("summarization.threshold", json!(self.threshold())));
         let span = Span::start("summarization", SpanKind::Internal, attrs);
         let (done, cancelled) = otel::scope(Some(span.ctx()), self.summarise_inner(ctx, state, system_prompt, &span)).await;
         if cancelled {
-            span.exit_with_exception("asyncio.exceptions.CancelledError", "");
+            span.exit_with_exception(crate::errors::CANCELLED, "");
         } else {
             span.end();
         }
@@ -735,7 +731,7 @@ impl SummarizationHook {
     /// Returns `(summarised, cancelled)`.
     async fn summarise_inner(&self, ctx: &RunContext, state: &mut AgentState, system_prompt: &str, span: &Span) -> (bool, bool) {
         // `/compact` and idle compaction run alone, not inside an agent run.
-        let forced = state.meta_get("force_summarization") == Some(Value::Bool(true));
+        let forced = state.mode == RunMode::Compaction;
         // Every visible message, runtime notes included: the request must
         // match the main turn's history to read its prompt cache.
         let eligible: Vec<usize> =
@@ -945,7 +941,7 @@ impl SummarizationHook {
 #[async_trait]
 impl Hook for SummarizationHook {
     async fn before_model(&self, ctx: &RunContext, state: &mut AgentState, _req: &ModelRequest) -> Option<ModelRequest> {
-        let force = state.meta_get("force_summarization") == Some(Value::Bool(true));
+        let force = state.mode == RunMode::Compaction;
         // A steer may have switched the turn's model; its window sets the trigger.
         let threshold = match state.meta_str("effective_model") {
             Some(m) if Some(&m) != self.model_id.as_ref() => resolve_prompt_token_threshold(Some(&m), (self.custom_threshold)()),
@@ -954,7 +950,7 @@ impl Hook for SummarizationHook {
         if threshold <= 0 && !force {
             return None;
         }
-        if state.usage.last_prompt_tokens < threshold && !force {
+        if state.last_prompt_tokens < threshold && !force {
             return None;
         }
         if !force && self.failed_at.lock().unwrap().is_some_and(|at| at.elapsed() < RETRY_AFTER_FAILURE) {
@@ -969,7 +965,7 @@ impl Hook for SummarizationHook {
         if !self.support_interrupt && !force && !Self::at_user_turn_boundary(state) {
             return None;
         }
-        tracing::info!("summarization_triggered agent={} last_prompt_tokens={}", ctx.agent_name, state.usage.last_prompt_tokens);
+        tracing::info!("summarization_triggered agent={} last_prompt_tokens={}", ctx.agent_name, state.last_prompt_tokens);
         *self.pending.lock().unwrap() = true;
         None
     }

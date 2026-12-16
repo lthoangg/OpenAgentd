@@ -7,6 +7,12 @@
  * here, so a key changes in one place. Every shortcut uses the platform's
  * primary modifier (⌘ on macOS, Ctrl elsewhere; see ``keyboard-shortcut.ts``),
  * except the few marked ``ctrl``, which are the Control key on every OS (⌃⌥←).
+ *
+ * ``DEFAULT_APP_SHORTCUTS`` is the table as shipped; ``APP_SHORTCUTS`` is the
+ * one in use, with the user's keymap over it (``applyUserShortcuts``, from
+ * ``/settings/keybindings``). A user binding names the shortcut as
+ * ``app.<name>`` and is spelled ``Mod+Shift+E`` (``parseShortcutKey``); it
+ * always carries Mod or Ctrl, so it never takes a key while someone types.
  */
 import type { OS } from '@/hooks/use-platform'
 import { dispatchShortcutKey, formatShortcut, isPrimaryModifierOS } from '@/lib/keyboard-shortcut'
@@ -22,9 +28,11 @@ export interface AppShortcut {
   ctrl?: boolean
   /** May replace an open overlay instead of being blocked by it. */
   switcher?: boolean
+  /** The user took the key away: nothing is bound. */
+  unbound?: boolean
 }
 
-export const APP_SHORTCUTS = {
+export const DEFAULT_APP_SHORTCUTS = {
   newSession: { key: 'N' },
   // Open a folder as a workspace (File → Open Workspace… on the desktop).
   openWorkspace: { key: 'O' },
@@ -81,7 +89,63 @@ export const APP_SHORTCUTS = {
   dockTab9: { key: '9', code: 'Digit9' },
 } as const satisfies Record<string, AppShortcut>
 
-export type AppShortcutName = keyof typeof APP_SHORTCUTS
+export type AppShortcutName = keyof typeof DEFAULT_APP_SHORTCUTS
+
+/** The table in use: the defaults with the user's keymap over them. */
+export const APP_SHORTCUTS: Record<AppShortcutName, AppShortcut> = { ...DEFAULT_APP_SHORTCUTS }
+
+/**
+ * The user's keys as last put in use, kept on this device so they hold from
+ * the first key press: the keymap (`KeymapSync`) loads after the first
+ * screen and then puts the server's in use.
+ */
+export const STORED_SHORTCUTS = 'oa.appShortcuts.v1'
+
+export function restoreStoredShortcuts(): void {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORED_SHORTCUTS) ?? '{}') as Record<string, AppShortcut>
+    for (const [name, shortcut] of Object.entries(saved)) {
+      if (name in DEFAULT_APP_SHORTCUTS && typeof shortcut?.key === 'string') APP_SHORTCUTS[name as AppShortcutName] = shortcut
+    }
+  } catch {
+    // No storage (private mode) or a bad value: the defaults until the keymap loads.
+  }
+}
+restoreStoredShortcuts()
+
+let keymapVersion = 0
+const keymapListeners = new Set<() => void>()
+
+/** Bumped each time the keymap in use changes; shortcut hooks re-render on it. */
+export function getKeymapVersion(): number {
+  return keymapVersion
+}
+
+export function subscribeKeymap(listener: () => void): () => void {
+  keymapListeners.add(listener)
+  return () => keymapListeners.delete(listener)
+}
+
+/** Puts `next` in use (``lib/keyboard/keymap.ts`` builds it); listeners hear of a change. */
+export function setAppShortcuts(next: Record<AppShortcutName, AppShortcut>): boolean {
+  let changed = false
+  for (const name of Object.keys(DEFAULT_APP_SHORTCUTS) as AppShortcutName[]) {
+    if (JSON.stringify(APP_SHORTCUTS[name]) !== JSON.stringify(next[name])) changed = true
+    APP_SHORTCUTS[name] = next[name]
+  }
+  if (changed) {
+    const changes = Object.fromEntries(Object.entries(APP_SHORTCUTS).filter(([name, shortcut]) => JSON.stringify(shortcut) !== JSON.stringify(DEFAULT_APP_SHORTCUTS[name as AppShortcutName])))
+    try {
+      localStorage.setItem(STORED_SHORTCUTS, JSON.stringify(changes))
+    } catch {
+      // No storage: the next start uses the defaults until the keymap loads.
+    }
+    keymapVersion += 1
+    keymapListeners.forEach((listener) => listener())
+  }
+  return changed
+}
+
 
 /** ⌘1–⌘9 in order: the dock tab at that position, the last for 9. */
 export const DOCK_TAB_SHORTCUTS = [
@@ -131,6 +195,8 @@ export function promptStepKeys(os: OS): { previous: KeyChord; next: KeyChord } {
 
 /** The chord the keyboard dispatcher matches for a shortcut. */
 export function chordOf(shortcut: AppShortcut): KeyChord {
+  // Nothing a key press can produce: an unbound shortcut never fires.
+  if (shortcut.unbound) return { key: 'Unbound', code: 'Unbound', mod: true }
   if (shortcut.ctrl) {
     const chord: KeyChord = { key: shortcut.key, ctrl: true, shift: shortcut.shift ?? false, alt: shortcut.alt ?? false }
     if (shortcut.code) chord.code = shortcut.code
@@ -144,21 +210,25 @@ export function chordOf(shortcut: AppShortcut): KeyChord {
   return chord
 }
 
-/** Every app chord: swallowed behind dialogs even when nothing handles it. */
-export const APP_SHORTCUT_CHORDS: readonly KeyChord[] = [
-  ...Object.values(APP_SHORTCUTS).map((s) => chordOf(s)),
-  // The macOS prompt keys carry ⌘, like the table's. Alt+↑ / Alt+↓ are left
-  // out: ⌥↑ / ⌥↓ move the caret by paragraph on a Mac.
-  PROMPT_STEP_KEYS.mac.previous,
-  PROMPT_STEP_KEYS.mac.next,
-]
+/** Every app chord, as bound now: swallowed behind dialogs even when nothing handles it. */
+export function appShortcutChords(): readonly KeyChord[] {
+  return [
+    ...Object.values(APP_SHORTCUTS).filter((s) => !s.unbound).map((s) => chordOf(s)),
+    // The macOS prompt keys carry ⌘, like the table's. Alt+↑ / Alt+↓ are left
+    // out: ⌥↑ / ⌥↓ move the caret by paragraph on a Mac.
+    PROMPT_STEP_KEYS.mac.previous,
+    PROMPT_STEP_KEYS.mac.next,
+  ]
+}
 
-/** Human-readable label, e.g. ``⌘⇧D`` or ``Ctrl+Shift+D``. */
+/** Human-readable label, e.g. ``⌘⇧D`` or ``Ctrl+Shift+D``; empty when unbound. */
 export function shortcutLabel(shortcut: AppShortcut, os: OS): string {
+  if (shortcut.unbound) return ''
   return formatShortcut(shortcut.key, os, { shift: shortcut.shift, alt: shortcut.alt, ctrl: shortcut.ctrl })
 }
 
 /** Fire the shortcut as a synthetic key press (palette items, native menus). */
 export function dispatchAppShortcut(shortcut: AppShortcut, os: OS): void {
+  if (shortcut.unbound) return
   dispatchShortcutKey(shortcut.key.toLowerCase(), os, { shift: shortcut.shift, alt: shortcut.alt, code: shortcut.code, ctrl: shortcut.ctrl })
 }

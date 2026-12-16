@@ -1,7 +1,6 @@
 //! HTTP middleware stack and desktop-token auth.
 //!
-//! Layer order mirrors v2's `add_middleware` sequence (last added =
-//! outermost): CORS → SecurityHeaders → DesktopToken → TagPeer →
+//! Layer order, outermost first: CORS → SecurityHeaders → DesktopToken → TagPeer →
 //! SkipGzipForLoopback → GZip → RequestSizeLimit → NetworkBindGuard → router.
 
 use crate::util::json_status;
@@ -226,7 +225,7 @@ pub async fn request_size_limit(policy: axum::extract::State<Policy>, req: Reque
     }
     let resp = next.run(req).await;
     // Streamed bodies that overflow are cut by `DefaultBodyLimit`; surface
-    // them with v2's JSON 413 rather than axum's plain-text rejection.
+    // them with the JSON 413 every other error uses, not axum's plain-text rejection.
     if resp.status() == StatusCode::PAYLOAD_TOO_LARGE && resp.headers().get(header::CONTENT_TYPE).map(|v| v.as_bytes().starts_with(b"text/plain")).unwrap_or(false) {
         tracing::warn!("request_too_large received_bytes>limit limit={}", policy.max_bytes);
         return detail(StatusCode::PAYLOAD_TOO_LARGE, "Request body too large.");
@@ -372,7 +371,7 @@ pub async fn security_headers(req: Request, next: Next) -> Response {
 
 // ── CORS ────────────────────────────────────────────────────────────────────
 
-/// Port of Starlette's `CORSMiddleware` as configured by v2
+/// Port of Starlette's `CORSMiddleware` configured with
 /// (`allow_credentials=True`, `allow_methods=["*"]`, `allow_headers=["*"]`,
 /// `expose_headers=[Accept-Ranges, Content-Range, Content-Length]`,
 /// `max_age=600`), plus `ETag` exposed so a cross-origin client (the phone
@@ -897,7 +896,7 @@ mod tests {
         assert!(keyed.allowed("https://evil.example", None), "the key is the boundary");
 
         let lan = Cors::new(None, &policy("", true));
-        assert!(!lan.reject_disallowed && lan.allowed("http://192.168.1.10:5173", None), "API_ALLOW_INSECURE_LAN keeps v2 behaviour");
+        assert!(!lan.reject_disallowed && lan.allowed("http://192.168.1.10:5173", None), "API_ALLOW_INSECURE_LAN allows LAN origins without a key");
     }
 
     #[test]

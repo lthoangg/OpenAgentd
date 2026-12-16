@@ -17,6 +17,7 @@ import {
   FolderTree,
   Globe,
   Info,
+  Keyboard,
   KeyRound,
   MessageSquare,
   MessagesSquare,
@@ -83,6 +84,7 @@ export interface SettingsSectionDef {
 const SECTION_DEFS = {
   // General: how the app looks and how sessions show on this device, then the desktop app's own.
   appearance: { label: 'Appearance', description: 'Theme and text size', keywords: ['general', 'look', 'dark mode'], icon: Palette, group: 'general' },
+  keyboard: { label: 'Keyboard shortcuts', description: 'Change any shortcut, for the app and for plugins', keywords: ['general', 'keys', 'keymap', 'keybindings', 'hotkeys', 'rebind'], icon: Keyboard, group: 'general', capability: 'api.keybindings' },
   chat: { label: 'Session view', description: 'How much detail sessions show, and when previews open', keywords: ['general', 'transcript'], icon: MessageSquare, group: 'general' },
   desktop: { label: 'Desktop app', description: 'Open at login, the notch', keywords: ['general', 'desktop', 'this mac', 'startup'], icon: AppWindow, group: 'general', desktopOnly: true },
   // Agent: what it runs on, then what it may use and what it remembers.

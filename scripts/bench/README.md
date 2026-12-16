@@ -89,7 +89,9 @@ affected, resume the job, and say so with the result.
 
 `harbor view .openagentd/bench/jobs` opens the results. Each trial folder
 holds `result.json` (reward, tokens, timing) and `agent/openagentd.jsonl`
-(every event of the run).
+(every event of the run). `agent/state/logs/app/app.log` is the app's own log,
+kept when a run times out; its `run_phase` lines show how far a run got
+before its first event.
 
 ## What a published number must state
 

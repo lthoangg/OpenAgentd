@@ -1,4 +1,4 @@
-//! Live workspace change notifications (v3-only; v2 has no OS watcher).
+//! Live workspace change notifications.
 //!
 //! The web UI only refreshes its file tree, git status and diff after the
 //! agent's own file-mutating tools. This module watches workspaces the UI is

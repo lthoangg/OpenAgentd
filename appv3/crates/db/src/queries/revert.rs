@@ -41,7 +41,7 @@ pub async fn find_undo_target(pool: &DbPool, session: &ChatSession) -> Result<Op
     Ok(row.filter(|r| (r.kind == kind::CHAT || r.kind == kind::SUMMARY) && r.is_from_user()))
 }
 
-/// Next real user chat row after the boundary (v2 redo target).
+/// Next real user chat row after the boundary: the redo target.
 pub async fn find_redo_target(pool: &DbPool, session: &ChatSession, boundary: &SessionMessage) -> Result<Option<SessionMessage>> {
     let sql = format!(
         "SELECT * FROM session_messages WHERE session_id = ? AND {REAL_USER} AND kind = 'chat' \
@@ -50,7 +50,7 @@ pub async fn find_redo_target(pool: &DbPool, session: &ChatSession, boundary: &S
     Ok(sqlx::query_as::<_, SessionMessage>(sqlx::AssertSqlSafe(&*sql)).bind(&session.id).bind(boundary.seq).bind(&boundary.id).fetch_optional(pool).await?)
 }
 
-/// The `chat_sessions.revert` blob v2 writes for a boundary at `target`.
+/// The `chat_sessions.revert` blob for a boundary at `target`.
 /// `keep_files` marks a chain of undos that never rolled files back, so
 /// redo leaves the workspace alone too.
 pub fn revert_state(target: &SessionMessage, anchor: Option<&str>, keep_files: bool) -> Value {

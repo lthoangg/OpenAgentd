@@ -21,6 +21,7 @@ import { useUIStore, _registerCloseSettings } from './useUIStore'
 export const SETTINGS_SECTION_IDS = [
   // General: Appearance, Chat, and the desktop app's own page.
   'appearance',
+  'keyboard',
   'chat',
   'desktop',
   // Remote control: Local servers, Account devices.

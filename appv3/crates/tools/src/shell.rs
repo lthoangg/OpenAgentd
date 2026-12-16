@@ -38,9 +38,9 @@ const LIVE_TRUNCATED: &str = "... [truncated live output] ...\n";
 /// user runs. `server serve` already drops them from its own environment;
 /// this also covers embedders that do not. Children are scrubbed with the
 /// wider [`appv3_core::env::child_env_blocklist`], which adds provider keys
-/// and other `.env` / API-saved values. v2 stripped its own Python/venv
-/// variables here; the native server sets none, so a user's venv passes
-/// through consistently with `PATH`.
+/// and other `.env` / API-saved values. Python/venv variables are not
+/// stripped: the server sets none, so a user's venv passes through
+/// consistently with `PATH`.
 pub const LEAK_KEYS: &[&str] = &appv3_core::auth::CHILD_ENV_SECRETS;
 const BLACKLIST: &[&str] = &["fish", "nu", "nushell"];
 
@@ -440,14 +440,14 @@ fn snapshot_cache() -> &'static crate::shell_snapshot::Cache {
 }
 
 /// argv that sources a cached rc snapshot instead of the rc files
-/// themselves (see `shell_snapshot`); `None` = use v2's [`build_argv`].
+/// themselves (see `shell_snapshot`); `None` = use [`build_argv`].
 async fn snapshot_argv(shell_bin: &str, command: &str) -> Option<Vec<String>> {
     use crate::shell_snapshot as snap;
     if !cfg!(unix) || !snap::enabled() {
         return None;
     }
     let kind = snap::Kind::of(&shell_name_of(shell_bin))?;
-    // v2's rc-sourcing prelude, so the snapshot sees what v2's shell sees.
+    // The plain argv's rc-sourcing prelude, so the snapshot sees what that shell sees.
     let prefix = build_argv(shell_bin, "").get(2)?.strip_suffix("eval \"$1\"")?.to_string();
     let blocked = appv3_core::env::child_env_blocklist();
     let mut env: std::collections::HashMap<String, String> =
@@ -471,8 +471,7 @@ pub fn prewarm_snapshot() {
 }
 
 /// Stops the foreground process group if the tool future is cancelled (the
-/// user stopped the turn). v2 SIGKILLs the group on `CancelledError`; v3
-/// sends SIGTERM first and SIGKILL after [`TERM_GRACE`], like the timeout
+/// user stopped the turn): SIGTERM first and SIGKILL after [`TERM_GRACE`], like the timeout
 /// path, so commands can clean up: git removes `.git/index.lock` on
 /// SIGTERM, while SIGKILL strands it and blocks every later git command.
 struct GroupGuard {
@@ -535,7 +534,8 @@ impl Tool for ShellTool {
         let command = if stop.is_some() { a.str_or(&["command", "cmd"], "") } else { a.req_str(&["command", "cmd"]) };
         let description = a.str_or(&["description"], "");
         let workdir = a.opt_str(&["workdir", "cwd", "dir"]);
-        let timeout_s = a.opt_int(&["timeout_seconds"], Some(1), None).map(|n| n as u64).unwrap_or(DEFAULT_TIMEOUT_SECONDS).min(MAX_TIMEOUT_SECONDS);
+        // `timeout_seconds` was the name until 2026-12; older transcripts and scripts still send it.
+        let timeout_s = a.opt_int(&["timeout", "timeout_seconds"], Some(1), None).map(|n| n as u64).unwrap_or(DEFAULT_TIMEOUT_SECONDS).min(MAX_TIMEOUT_SECONDS);
         let background = a.bool_or(&["background"], false);
         let wait = a.bool_or(&["wait"], false);
         a.finish()?;
@@ -828,7 +828,7 @@ fn handed_off_text(job: &jobs::Job, after_s: u64, so_far: &str) -> String {
 fn timeout_hint(timeout_s: u64, command: &str) -> String {
     let advice = if timeout_s < MAX_TIMEOUT_SECONDS {
         format!(
-            "If this command legitimately takes longer, retry with a higher timeout_seconds value (at most {MAX_TIMEOUT_SECONDS}), or run it with background=true if it may exceed {MAX_TIMEOUT_SECONDS}s."
+            "If this command legitimately takes longer, retry with a higher timeout value (at most {MAX_TIMEOUT_SECONDS}), or run it with background=true if it may exceed {MAX_TIMEOUT_SECONDS}s."
         )
     } else {
         format!(

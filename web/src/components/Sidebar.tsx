@@ -38,8 +38,7 @@ import { usePlatform } from '@/hooks/use-platform'
 import { isMobileApp } from '@/lib/mobile-app'
 import { cn } from '@/lib/utils'
 import { PanelResizeHandle, ResizableAside } from '@/components/ResizableAside'
-import { KeyLayerScope, useKeyLayer } from '@/lib/keyboard/hooks'
-import { APP_SHORTCUTS, shortcutLabel } from '@/lib/app-shortcuts'
+import { KeyLayerScope, useKeyLayer, useShortcutLabel } from '@/lib/keyboard/hooks'
 import { listRowClass } from '@/components/ui/list-row'
 import { isPrimaryModifierOS } from '@/lib/keyboard-shortcut'
 import { useSessionsQuery } from '@/queries/useSessionsQuery'
@@ -186,6 +185,7 @@ export function Sidebar({
   // inert) is left out of it, below.
   const isMobile = useIsMobile() || isPage
   const { isTauri, os } = usePlatform()
+  const shortcut = useShortcutLabel()
   const isTauriMobile = isMobileApp({ isTauri, os })
   // Held rows open the session sheet in the iOS and Android apps while the
   // drawer is open, and on the Sessions page in any phone browser (the page
@@ -613,7 +613,7 @@ export function Sidebar({
           className={listRowClass()}
         >
           <span className="min-w-0 flex-1 truncate">New session</span>
-          <MenuShortcut>{shortcutLabel(APP_SHORTCUTS.newSession, os)}</MenuShortcut>
+          <MenuShortcut>{shortcut('newSession')}</MenuShortcut>
         </button>
       </div>
       )}

@@ -12,10 +12,10 @@ import { PhoneNavBar } from '@/components/phone/PhoneNavBar'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { Skeleton } from '@/components/ui/skeleton'
-import { hasWindowCaption, usePlatform, type OS } from '@/hooks/use-platform'
+import { hasWindowCaption, usePlatform } from '@/hooks/use-platform'
 import { useToggleTween } from '@/hooks/useToggleTween'
 import { PANEL_SLIDE_MS } from '@/components/ResizableAside'
-import { APP_SHORTCUTS, shortcutLabel } from '@/lib/app-shortcuts'
+import { useShortcutLabel } from '@/lib/keyboard/hooks'
 import { createAltTapDetector, hasAppMenuButton, showAppMenu } from '@/lib/native-menu'
 import { MobileHeaderAction } from './MobileHeaderAction'
 import { SidebarButtons } from '@/components/Sidebar/SidebarStageHeader'
@@ -73,8 +73,6 @@ interface AgentChatHeaderProps {
   onWorkspaceFiles: () => void
   /** Optional plugin status chips rendered beside the topbar actions. */
   pluginStatus?: ReactNode
-  /** Desktop and tablet: the Dashboard | session switch (Dashboard/DashboardSwitch). */
-  viewSwitch?: ReactNode
 }
 
 /**
@@ -103,7 +101,8 @@ function changedFilesLabel(count: number): string {
  * While it is hidden and the workspace has uncommitted changes, a count on
  * it says so (the Changes tab's count), and the tip and description name it.
  */
-function CanvasToggle({ dockOpen, onClick, os, changeCount }: { dockOpen: boolean; onClick: () => void; os: OS; changeCount: number | null }) {
+function CanvasToggle({ dockOpen, onClick, changeCount }: { dockOpen: boolean; onClick: () => void; changeCount: number | null }) {
+  const shortcut = useShortcutLabel()
   const count = !dockOpen && changeCount ? changeCount : 0
   const changed = count > 0 ? changedFilesLabel(count) : undefined
   return (
@@ -111,7 +110,7 @@ function CanvasToggle({ dockOpen, onClick, os, changeCount }: { dockOpen: boolea
       <IconButton
         label="Canvas"
         aria-description={changed}
-        tooltip={`${dockOpen ? 'Hide' : 'Show'} canvas (${shortcutLabel(APP_SHORTCUTS.workspaceFiles, os)})${changed ? ` · ${changed}` : ''}`}
+        tooltip={`${dockOpen ? 'Hide' : 'Show'} canvas (${shortcut('workspaceFiles')})${changed ? ` · ${changed}` : ''}`}
         size="md"
         pressed={dockOpen}
         onClick={onClick}
@@ -140,7 +139,6 @@ function CanvasToggle({ dockOpen, onClick, os, changeCount }: { dockOpen: boolea
 export function ChatHeaderLead({
   sidebarShown,
   isMacOverlay,
-  os,
   onSidebarToggle,
   onSearch,
   onNewChat,
@@ -149,7 +147,6 @@ export function ChatHeaderLead({
 }: {
   sidebarShown: boolean
   isMacOverlay: boolean
-  os: OS
   onSidebarToggle: () => void
   onSearch?: () => void
   onNewChat?: () => void
@@ -188,7 +185,6 @@ export function ChatHeaderLead({
           >
             {hasAppMenuButton() && <AppMenuButton hidden={false} altKey={altKey} />}
             <SidebarButtons
-              os={os}
               hideLabel="Show sidebar"
               onToggleSidebar={onSidebarToggle}
               onSearch={onSearch}
@@ -287,10 +283,9 @@ export const AgentChatHeader = memo(function AgentChatHeader({
   workspacePanel,
   onWorkspaceFiles,
   pluginStatus,
-  viewSwitch,
 }: AgentChatHeaderProps) {
   const platform = usePlatform()
-  const { os } = platform
+  const shortcut = useShortcutLabel()
   // Windows: this header is the title bar, and the page's caption buttons
   // (WindowCaptionButtons, fixed at the top right) take its last 3 × 46px.
   const captionInset = hasWindowCaption(platform)
@@ -304,7 +299,7 @@ export const AgentChatHeader = memo(function AgentChatHeader({
   // but never the home path for chat, whose label is already unambiguous.
   const workspaceTooltip = isChatWorkspace ? workspaceName : workspace
   const dockOpen = workspacePanel !== null
-  const sidebarShortcut = shortcutLabel(APP_SHORTCUTS.sidebar, os)
+  const sidebarShortcut = shortcut('sidebar')
   // The Changes tab's count, on the canvas button while the canvas is hidden.
   const changeCount = useWorkspaceChangeCount(workspace, isChatWorkspace)
 
@@ -354,7 +349,6 @@ export const AgentChatHeader = memo(function AgentChatHeader({
         <ChatHeaderLead
           sidebarShown={sidebarShown}
           isMacOverlay={isMacOverlay}
-          os={os}
           onSidebarToggle={onSidebarToggle}
           onSearch={onSearch}
           onNewChat={onNewChat}
@@ -389,9 +383,8 @@ export const AgentChatHeader = memo(function AgentChatHeader({
             // closed that is this header's end.
             className={cn('flex shrink-0 items-center justify-end gap-0.5 pl-1', captionInset && !dockOpen ? 'pr-34.5' : 'pr-1')}
           >
-            {viewSwitch}
             {pluginStatus}
-            {workspace && <CanvasToggle dockOpen={dockOpen} onClick={onWorkspaceFiles} os={os} changeCount={changeCount} />}
+            {workspace && <CanvasToggle dockOpen={dockOpen} onClick={onWorkspaceFiles} changeCount={changeCount} />}
           </div>
         </div>
       </header>

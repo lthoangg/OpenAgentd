@@ -1,6 +1,6 @@
 /**
- * The transcript's rarer rows, as a reader sees them: a reply that ends the
- * agent's turn with a sleep mark, and the provider notes that carry no card.
+ * The transcript's rarer rows, as a reader sees them: the provider notes
+ * that carry no card.
  */
 import { afterEach, describe, expect, it, mock } from "bun:test"
 import { cleanup, render, screen } from "@testing-library/react"
@@ -15,27 +15,6 @@ mock.module("lucide-react", () => new Proxy({}, { get: () => () => null }))
 function view(blocks: ContentBlock[]) {
   return render(<AgentView blocks={blocks} currentBlocks={[]} isWorking={false} />)
 }
-
-describe("AgentView — a reply ending in a sleep mark", () => {
-  it("shows the reply's text and then an Agent idle note, without the mark", () => {
-    view([
-      { id: "u1", type: "user", content: "wait for the build" },
-      { id: "t1", type: "text", content: "Build started. <sleep>" },
-    ])
-    expect(screen.getByText("Build started.")).toBeInTheDocument()
-    expect(screen.getByRole("note")).toHaveTextContent("Agent idle")
-    expect(screen.queryByText(/<sleep>/)).toBeNull()
-  })
-
-  it("shows only the idle note when the reply is the bare mark", () => {
-    view([
-      { id: "u1", type: "user", content: "wait" },
-      { id: "t1", type: "text", content: "[sleep]" },
-    ])
-    expect(screen.getByRole("note")).toHaveTextContent("Agent idle")
-    expect(screen.queryByText(/\[sleep\]/)).toBeNull()
-  })
-})
 
 describe("AgentView — provider notes without a card", () => {
   it("says the pinned account is gone when a pin is released", () => {

@@ -56,7 +56,7 @@ impl Stdio {
         }
         let mut cmd = stdio_command(command, args, env, cwd);
         let mut child = cmd.spawn().map_err(|e| match e.kind() {
-            // v2 (anyio.open_process) surfaces the errno text without the filename.
+            // The errno text, without the filename.
             std::io::ErrorKind::NotFound => McpError::Transport("FileNotFoundError", "[Errno 2] No such file or directory".into()),
             std::io::ErrorKind::PermissionDenied => McpError::Transport("PermissionError", "[Errno 13] Permission denied".into()),
             _ => McpError::Transport("OSError", e.to_string()),

@@ -9,8 +9,7 @@
  * only New chat.
  */
 import type { CodingWorkspaceTreeRepository } from '@/api/types'
-import { APP_SHORTCUTS, shortcutLabel } from '@/lib/app-shortcuts'
-import { usePlatform } from '@/hooks/use-platform'
+import { useShortcutLabel } from '@/lib/keyboard/hooks'
 import { workspaceLabel } from '@/utils/workspace'
 import { useSettingsStore } from '@/stores/useSettingsStore'
 import { ActionSheet, type ActionSheetItem } from '@/components/ui/action-sheet'
@@ -103,7 +102,7 @@ export function WorkspaceActionsContextMenu({
   /** ``aria-keyshortcuts`` for ⌘N. */
   newSessionKeys: string
 }) {
-  const { os } = usePlatform()
+  const shortcut = useShortcutLabel()
   const openSettings = useSettingsStore((s) => s.openSettings)
   if (!desktopWorkspaceActions) return null
   const repository = workspaceByPath.get(desktopWorkspaceActions.path)
@@ -129,7 +128,7 @@ export function WorkspaceActionsContextMenu({
         >
           <span className="min-w-0 flex-1 truncate">New session</span>
           {desktopWorkspaceActions.sessionPath === activeWorkspace && (
-            <MenuShortcut>{shortcutLabel(APP_SHORTCUTS.newSession, os)}</MenuShortcut>
+            <MenuShortcut>{shortcut('newSession')}</MenuShortcut>
           )}
         </button>
         <ContextMenuSeparator />

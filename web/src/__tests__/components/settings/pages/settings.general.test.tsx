@@ -6,6 +6,7 @@ import '@testing-library/jest-dom'
 
 import { afterEach, describe, expect, it } from 'bun:test'
 import { cleanup, render, screen } from '@testing-library/react'
+import { renderWithQuery } from '@/__tests__/helpers/comp-nz/render'
 import userEvent from '@testing-library/user-event'
 
 import { THEME_STORAGE_KEY } from '@/lib/theme'
@@ -22,7 +23,7 @@ afterEach(() => {
 
 describe('General: Appearance and Session view', () => {
   it('gives Appearance its own page: theme and text size, in one card under its title', () => {
-    render(<AppearanceSettingsPage />)
+    renderWithQuery(<AppearanceSettingsPage />)
     expect(screen.getByRole('heading', { level: 1, name: 'Appearance' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { level: 2 })).toBeNull()
     expect(screen.getByRole('radiogroup', { name: 'Theme' })).toBeInTheDocument()
@@ -40,7 +41,7 @@ describe('General: Appearance and Session view', () => {
 
   it('sets the text size at once, for the whole app', async () => {
     const user = userEvent.setup()
-    render(<AppearanceSettingsPage />)
+    renderWithQuery(<AppearanceSettingsPage />)
 
     const size = screen.getByRole('radiogroup', { name: 'Text size' })
     expect(screen.getByRole('radio', { name: 'Default' })).toHaveAttribute('aria-checked', 'true')
@@ -54,7 +55,7 @@ describe('General: Appearance and Session view', () => {
 
   it('picks the theme', async () => {
     const user = userEvent.setup()
-    render(<AppearanceSettingsPage />)
+    renderWithQuery(<AppearanceSettingsPage />)
 
     const theme = screen.getByRole('radiogroup', { name: 'Theme' })
     expect(screen.getByRole('radio', { name: 'System' })).toHaveAttribute('aria-checked', 'true')

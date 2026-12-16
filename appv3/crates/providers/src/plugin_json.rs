@@ -1,5 +1,5 @@
-//! JSON form of the internal chat schema, as seen by JS plugins (snake_case,
-//! the v2 pydantic field names). Round-trips losslessly: optional fields are
+//! JSON form of the internal chat schema, as seen by JS plugins (snake_case
+//! field names). Round-trips losslessly: optional fields are
 //! omitted when `None`; `meta` is present only when it differs from the default.
 
 use crate::types::*;

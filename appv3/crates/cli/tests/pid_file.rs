@@ -46,8 +46,8 @@ fn stop_leaves_alone_a_process_the_pid_file_cannot_vouch_for() {
     let mut stranger = Command::new("sleep").arg("30").spawn().unwrap();
     let pid = stranger.id();
     for content in [
-        // What v2 and earlier builds wrote: a bare pid.
-        format!("{pid}\n"),
+        // A record without a start time, for a process that is no agentd.
+        format!("pid={pid} state=running\n"),
         // A record whose start time is not that process's.
         format!("pid={pid} start=1 state=running\n"),
     ] {

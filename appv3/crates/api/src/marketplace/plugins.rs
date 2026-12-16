@@ -1,10 +1,13 @@
 //! The marketplace's `plugins` list: plugins a user adds from Settings →
 //! Plugins, each pinned to a commit and a fingerprint of its files.
 //!
-//! An entry is data only. The app never installs one itself: **Add** puts
+//! An entry is data only. The app never adds one itself: **Add** puts
 //! [`PluginEntry::install_command`] in a new chat, the agent runs it, and
 //! `agentd plugin add` fetches exactly that commit, refuses other files and
-//! shows the user what the plugin adds before it is installed.
+//! shows the user what the plugin adds before it is installed. Once
+//! installed, a newer pin of the same entry installs by itself when it asks
+//! for nothing new, and waits for the user's OK otherwise
+//! (`crate::plugin_updates`).
 
 use super::{app_at_least, https_url, short_str, valid_id, Source};
 use serde_json::{json, Value};
@@ -29,6 +32,9 @@ pub struct PluginEntry {
     /// The `agentd-plugin-tree-v1` fingerprint of the plugin's files, lowercase.
     pub sha256: String,
     pub installs: Option<u64>,
+    /// What it adds, counted by the marketplace build from its files
+    /// ([`adds`]): only known counts and permission names are kept.
+    pub adds: Option<Value>,
 }
 
 impl PluginEntry {
@@ -42,7 +48,7 @@ impl PluginEntry {
     pub fn to_json(&self) -> Value {
         json!({"id": self.id, "name": self.name, "description": self.description, "category": self.category,
             "author": self.author, "homepage": self.homepage, "source": self.source, "path": self.path,
-            "rev": self.rev, "sha256": self.sha256, "installs": self.installs, "install_command": self.install_command()})
+            "rev": self.rev, "sha256": self.sha256, "installs": self.installs, "adds": self.adds, "install_command": self.install_command()})
     }
 }
 
@@ -73,6 +79,27 @@ fn sub_path(v: Option<&Value>) -> Option<Option<String>> {
     ok.then_some(Some(p))
 }
 
+const ADDS_COUNTS: [&str; 8] = ["commands", "panels", "statusItems", "keybindings", "themes", "tools", "skills", "mcpServers"];
+
+/// The `adds` summary with only the keys the app shows: counts up to 1000,
+/// `settings`, and up to 12 short permission names.
+fn adds(v: Option<&Value>) -> Option<Value> {
+    let o = v?.as_object()?;
+    let mut out = serde_json::Map::new();
+    for k in ADDS_COUNTS {
+        if let Some(n) = o.get(k).and_then(Value::as_u64).filter(|n| *n <= 1000) {
+            out.insert(k.to_string(), json!(n));
+        }
+    }
+    if let Some(b) = o.get("settings").and_then(Value::as_bool) {
+        out.insert("settings".into(), json!(b));
+    }
+    let names: Vec<&str> =
+        o.get("permissions").and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_str).filter(|s| valid_id(s)).take(12).collect()).unwrap_or_default();
+    out.insert("permissions".into(), json!(names));
+    Some(Value::Object(out))
+}
+
 /// One plugin entry, or `None` when this build should not show it: a newer
 /// `min_app`, or anything malformed.
 fn parse_entry(v: &Value, app: &str) -> Option<PluginEntry> {
@@ -97,6 +124,7 @@ fn parse_entry(v: &Value, app: &str) -> Option<PluginEntry> {
         rev: hex(v.get("rev"), &[40, 64])?,
         sha256: hex(v.get("sha256"), &[64])?,
         installs: v.get("installs").and_then(Value::as_u64),
+        adds: adds(v.get("adds")),
     })
 }
 
@@ -216,5 +244,15 @@ mod tests {
         let dup = entry(json!({"name": "Duplicate"}));
         assert_eq!(ids(vec![entry(json!({})), dup, older]), ["release-notes", "older"], "the first of a repeated id wins");
         assert!(parse(r#"{"version": 1, "connectors": []}"#, "3.68.0").is_err());
+    }
+
+    #[test]
+    fn what_a_plugin_adds_keeps_only_known_counts_and_permission_names() {
+        let adds = json!({"commands": 3, "tools": 2, "themes": 5000, "panels": "1", "settings": true, "secret": "x",
+            "permissions": ["net", "workspace", "Bad Name", 7]});
+        let e = parse(&json!({"version": 1, "plugins": [entry(json!({"adds": adds}))]}).to_string(), "3.68.0").unwrap().remove(0);
+        assert_eq!(e.to_json()["adds"], json!({"commands": 3, "tools": 2, "settings": true, "permissions": ["net", "workspace"]}));
+        let none = parse(&json!({"version": 1, "plugins": [entry(json!({}))]}).to_string(), "3.68.0").unwrap().remove(0);
+        assert_eq!(none.to_json()["adds"], Value::Null, "an older list has none");
     }
 }

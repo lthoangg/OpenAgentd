@@ -10,7 +10,6 @@ workspace = true
 [dependencies]
 async-trait.workspace = true
 dunce.workspace = true
-appv3-core.workspace = true
 appv3-plugin-host.workspace = true
 appv3-plugins.workspace = true
 tokio.workspace = true
@@ -28,5 +27,6 @@ oxc_span = "0.162"
 oxc_transformer = "0.162"
 
 [dev-dependencies]
+appv3-core.workspace = true
 tempfile = "3"
 base64 = "0.23"

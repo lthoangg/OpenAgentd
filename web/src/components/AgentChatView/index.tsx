@@ -66,6 +66,7 @@ import { TranscriptFind } from '@/components/TranscriptFind'
 import { AgentChatHeader, ChatHeaderLead } from './AgentChatHeader'
 import { CanvasCoverLead } from './CanvasCoverLead'
 import { PluginStatusChips } from '../plugins/PluginStatusChips'
+import { useDashboardToggle } from '../Dashboard/useDashboardToggle'
 import { ChatFrame, type PhoneStackState } from './ChatFrame'
 import { ChatComposer } from './ChatComposer'
 import { useTitlePending } from './ChatPlaceholders'
@@ -93,7 +94,6 @@ const WorkspacePanel = lazySurface(() => import('../WorkspacePanel'), 'Workspace
 const GettingStartedCard = lazySurface(() => import('../NewSession/GettingStartedCard'), 'GettingStartedCard')
 const UsageProfileCard = lazySurface(() => import('../NewSession/UsageProfileCard'), 'UsageProfileCard')
 const DashboardView = lazySurface(() => import('../Dashboard/DashboardView'), 'DashboardView')
-const DashboardSwitch = lazySurface(() => import('../Dashboard/DashboardSwitch'), 'DashboardSwitch')
 
 const EMPTY_BLOCKS: ContentBlock[] = []
 
@@ -122,7 +122,7 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
   const openSettings = useSettingsStore((s) => s.openSettings)
   const isMobile = useIsMobile()
   const isPhone = useIsPhone()
-  const { isMacOverlay, os } = usePlatform()
+  const { isMacOverlay } = usePlatform()
   const storeWorkspace = useAgentStore((s) => s._workspace)
   const effectiveWorkspace = workspace || storeWorkspace
   // Chat sessions run on the same screen as project workspaces but the root is
@@ -535,8 +535,9 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
   // as it slides back, in step with the chat panel's edge.
   const sidebarShown = stage && (sidebarDrawer ? sidebarDrawerOpen : !sidebarCollapsed)
   const needsYouCount = needsYouSessions(useActiveSessionsQuery().data).length
-  // The session ⌘E and the title bar's switch go back to from the Dashboard.
-  const lastSession = sessionIdState ? { id: sessionIdState, title: sessionTitle || 'Untitled session' } : null
+  // Where ⌘E goes back to from the Dashboard: this session or its draft.
+  const switchChat = sessionIdState ? { sessionId: sessionIdState } : workspace ? { draft: workspace } : null
+  useDashboardToggle({ view: dashboard ? 'dashboard' : 'session', chat: switchChat, enabled: !isPhone })
   const chatHeader = (
     <AgentChatHeader
       dragHandlers={dragHandlers}
@@ -563,7 +564,6 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
       workspacePanel={workspacePanel}
       onWorkspaceFiles={handleWorkspaceFiles}
       pluginStatus={<PluginStatusChips workspace={workspace ?? null} sessionId={sessionIdState ?? null} />}
-      viewSwitch={isPhone ? null : <DashboardSwitch view="session" session={lastSession} shortcut={!dashboard} />}
     />
   )
 
@@ -628,7 +628,7 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
             <DashboardView
               dragHandlers={dragHandlers}
               selectable={isMacOverlay}
-              lastSession={lastSession}
+              chat={switchChat}
               canvasReady={Boolean(workspace)}
               canvasOpen={workspacePanel !== null}
               onOpenCanvas={(view) => (view === 'plan' ? handleOpenPlan : handleOpenGit)()}
@@ -637,7 +637,6 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
                 <ChatHeaderLead
                   sidebarShown={sidebarShown}
                   isMacOverlay={isMacOverlay}
-                  os={os}
                   onSidebarToggle={handleSidebarToggle}
                   onSearch={handleTogglePalette}
                   onNewChat={handleNewSession}
@@ -760,7 +759,6 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
                 <CanvasCoverLead
                   isMacOverlay={isMacOverlay}
                   sidebarShown={sidebarShown}
-                  os={os}
                   onSidebarToggle={handleSidebarToggle}
                   onSearch={handleTogglePalette}
                   onNewChat={handleNewSession}

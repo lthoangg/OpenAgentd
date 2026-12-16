@@ -17,7 +17,6 @@ use crate::plugin_json::*;
 use crate::sse;
 use crate::types::*;
 use crate::usage::usage_to_dict;
-use appv3_jsplugin::JsPlugin;
 use appv3_plugin_host::{CallResult, Callback, LoadedPlugin, Mode, PluginError as JsError, Target};
 use async_trait::async_trait;
 use futures::StreamExt;
@@ -94,7 +93,7 @@ fn same_env_name(a: &str, b: &str) -> bool {
 /// environment variables the bundle may read, and is answered more narrowly: the exported environment only for
 /// a listed name, and the stored credential of exactly the provider asked about (no search over every
 /// provider, no named secrets). Without a plain provider id it reads nothing at all. A call without `$sandbox`
-/// (a single-file plugin, which has full access anyway) is answered as [`CredentialStore::get`] does.
+/// (code loaded without a sandbox, which has full access anyway) is answered as [`CredentialStore::get`] does.
 fn creds_get(a: &Value) -> String {
     let name = a.get("name").and_then(|n| n.as_str()).unwrap_or("");
     let Some(sandbox) = a.get("$sandbox") else { return credentials_from_arg(a).get(name) };
@@ -236,9 +235,7 @@ fn info_from_json(p: &Value) -> PluginInfo {
     }
 }
 
-/// Where the `provider` object lives in the module: `export const provider`
-/// of a single-file plugin, the default export's `provider` of a bundle.
-const FILE_PROVIDER: &str = "provider";
+/// Where the `provider` object lives in the module: the default export's `provider`.
 const BUNDLE_PROVIDER: &str = "default.provider";
 
 /// The function members of the provider object, as `describe` lists them.
@@ -246,15 +243,10 @@ fn method_set(describe: &Value) -> HashSet<String> {
     describe.get("providerMethods").and_then(|m| m.as_array()).into_iter().flatten().filter_map(|m| m.as_str().map(String::from)).collect()
 }
 
-/// The checks a provider object must pass. `file` names the plugin file in
-/// the id message of a single-file plugin; a bundle's problems are shown by
-/// the bundle, which knows its own file.
-fn check_provider(info: &PluginInfo, methods: &HashSet<String>, file: Option<&std::path::Path>) -> Result<(), String> {
+/// The checks a provider object must pass.
+fn check_provider(info: &PluginInfo, methods: &HashSet<String>) -> Result<(), String> {
     if info.id.is_empty() || info.id.contains(':') {
-        return Err(match file {
-            Some(f) => format!("invalid provider plugin id in {}: {}", f.display(), py_repr_str(&info.id)),
-            None => format!("invalid provider id {}: it must not be empty or contain ':'", py_repr_str(&info.id)),
-        });
+        return Err(format!("invalid provider id {}: it must not be empty or contain ':'", py_repr_str(&info.id)));
     }
     if !methods.contains("build") {
         return Err(format!("provider plugin {} must define build", py_repr_str(&info.id)));
@@ -269,34 +261,13 @@ pub struct JsProviderPlugin {
     js: Arc<dyn LoadedPlugin>,
     info: PluginInfo,
     methods: HashSet<String>,
-    /// The module's `provider` object: `provider`, or `default.provider` for a bundle.
+    /// The module's `provider` object (`default.provider`).
     target: Target,
 }
 
 impl JsProviderPlugin {
-    /// The plugin file's `provider` export, validated like v2's. A problem is
-    /// logged and recorded for the plugin status API, and the file is skipped.
-    pub fn from_plugin(js: &Arc<JsPlugin>) -> Option<Self> {
-        let d = &js.describe;
-        let fail = |e: String| {
-            tracing::warn!("provider_plugin_load_failed file={} error={}", js.path.display(), e);
-            appv3_plugin_host::report_problem(&js.path, e);
-            None
-        };
-        if let Some(t) = d.get("providerInvalid").and_then(|t| t.as_str()) {
-            return fail(format!("provider in {} must be an object, got {t}", js.path.display()));
-        }
-        let p = d.get("provider")?;
-        let info = info_from_json(p);
-        let methods = method_set(d);
-        if let Err(e) = check_provider(&info, &methods, Some(&js.path)) {
-            return fail(e);
-        }
-        Some(Self { js: js.clone() as Arc<dyn LoadedPlugin>, info, methods, target: Target::export(FILE_PROVIDER) })
-    }
-
-    /// The `provider` of a plugin bundle's code (its default export), checked
-    /// like a single file's. `Ok(None)` when the code exports none. An `Err`
+    /// The `provider` of a plugin bundle's code (its default export), checked.
+    /// `Ok(None)` when the code exports none. An `Err`
     /// is the reason it cannot be used: nothing is logged or recorded, the
     /// bundle shows it. A provider whose id is not a plain name
     /// ([`appv3_plugin_host::is_plain_provider_id`]) is refused too, since its
@@ -310,7 +281,7 @@ impl JsProviderPlugin {
         let Some(p) = d.get("provider") else { return Ok(None) };
         let info = info_from_json(p);
         let methods = method_set(d);
-        check_provider(&info, &methods, None)?;
+        check_provider(&info, &methods)?;
         if !appv3_plugin_host::is_plain_provider_id(&info.id) {
             return Err(format!("invalid provider id {}: use 1 to 64 letters, digits, '-', '_' or '.', not starting or ending with '.'", py_repr_str(&info.id)));
         }
@@ -435,7 +406,7 @@ impl ProviderPlugin for JsProviderPlugin {
 }
 
 /// Validate a plugin's usage payload into the `ProviderUsageResponse` shape
-/// (every field present, v2 schema order), like pydantic does in v2.
+/// (every field present, in schema order).
 fn normalize_usage(v: &Value) -> Result<Value, String> {
     let o = v.as_object().ok_or("getUsage() must return {provider, limits}")?;
     let int = |x: Option<&Value>| x.and_then(|n| n.as_i64().or_else(|| n.as_f64().map(|f| f as i64)));

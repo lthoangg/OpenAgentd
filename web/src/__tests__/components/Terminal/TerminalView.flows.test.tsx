@@ -76,7 +76,6 @@ mock.module('@/components/Terminal/xterm-instance', () => ({
 const sent: string[] = []
 mock.module('@/api/terminal', () => ({
   connectTerminal: fn(async () => ({
-    protocol: 1,
     sendInput: (data: string) => { sent.push(data) },
     sendResize: () => {},
     close: () => {},

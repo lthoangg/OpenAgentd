@@ -124,11 +124,12 @@ async fn a_reply_waits_for_the_command_the_session_waits_for() {
     assert_eq!(p.link_status(&b).await, "working");
     assert!(delegation::has_waiting(&p.pool, &p.a).await, "A no longer waits for B");
 
-    // The command ends: its report starts B's next turn, whose answer is the reply.
+    // The command ends: its report starts B's next turn, and the reply
+    // carries both answers.
     std::fs::write(&release, "").unwrap();
     wait_until_async("A to get B's reply", async || !p.replies().await.is_empty()).await;
     p.turn_ends(&p.app_ws, &p.a).await;
-    assert_eq!(p.replies().await, vec![("The build passed.".to_string(), "completed".to_string())]);
+    assert_eq!(p.replies().await, vec![("Build started, waiting for it.\n\n---\n\nThe build passed.".to_string(), "completed".to_string())]);
     assert_eq!(p.link_status(&b).await, "answered");
     let read = format!("{:?}", p.copy.calls.lock().unwrap()[2].0);
     assert!(read.contains("[Background command 1 succeeded after"), "B's last turn did not read the result: {read}");
@@ -213,4 +214,39 @@ async fn a_queued_report_of_its_own_work_holds_the_reply() {
     assert!(!wm::on_turn_closed(&p.pool, &b, delegation::state::TurnOutcome::Completed, None).await, "a final answer went out");
     assert_eq!(p.link_status(&b).await, "working");
     assert!(p.replies().await.is_empty());
+}
+
+/// A second request that arrives while the answer to the first is held for
+/// a command does not drop that answer: the one reply carries every answer.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_held_answer_still_goes_out_after_a_second_request() {
+    let tmp = tempfile::tempdir().unwrap();
+    let release = tmp.path().join("release");
+    let p = pair(tmp.path()).await;
+    Pair::script(&p.copy, Pair::background("c1", &release, "built", true));
+    Pair::script(&p.copy, MockProvider::text("Build started, waiting for it."));
+    Pair::script(&p.copy, MockProvider::text("Lint is clean."));
+    Pair::script(&p.copy, MockProvider::text("The build passed."));
+    Pair::script(&p.lead, MockProvider::text("Thanks."));
+
+    let b = p.send("Run the build and tell me how it went.").await;
+    p.turn_ends(&p.infra_ws, &b).await;
+    let again = SendRequest {
+        source_session_id: p.a.clone(),
+        source_workspace: p.app_ws.clone(),
+        workspace: "infra".into(),
+        session_id: Some(b.clone()),
+        message: "Also run the linter.".into(),
+        reply: true,
+        ..Default::default()
+    };
+    wm::send(&p.pool, again).await.unwrap();
+    p.turn_ends(&p.infra_ws, &b).await;
+    assert!(p.replies().await.is_empty(), "A heard from B before its command ended: {:?}", p.replies().await);
+
+    std::fs::write(&release, "").unwrap();
+    wait_until_async("A to get B's reply", async || !p.replies().await.is_empty()).await;
+    p.turn_ends(&p.app_ws, &p.a).await;
+    let want = "Build started, waiting for it.\n\n---\n\nLint is clean.\n\n---\n\nThe build passed.";
+    assert_eq!(p.replies().await, vec![(want.to_string(), "completed".to_string())]);
 }

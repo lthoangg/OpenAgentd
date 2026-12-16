@@ -44,7 +44,6 @@ pub fn models(a: &ModelsArgs) -> Result<ExitCode> {
     appv3_core::env::init_env();
     appv3_core::env::load_config_env(&appv3_core::settings().config_dir);
     crate::logging::setup("ERROR", "DEBUG", true);
-    appv3_providers::credentials_migration::migrate_active();
     let entries: Vec<Value> = match a.provider.as_deref() {
         Some(id) => {
             let Some(entry) = prov::find(id) else {

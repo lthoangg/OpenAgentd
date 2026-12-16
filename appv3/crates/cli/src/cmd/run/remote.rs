@@ -48,6 +48,22 @@ pub fn replies_after(history: &Value, message_id: Option<&str>) -> String {
         .join("\n\n")
 }
 
+fn is_reply(m: &Value) -> bool {
+    m.get("role").and_then(Value::as_str) == Some("assistant") && m.get("kind").and_then(Value::as_str).is_none_or(|k| k == "chat")
+}
+
+/// The id of the newest reply in `messages` (oldest first).
+pub fn newest_reply(messages: &[Value]) -> Option<String> {
+    messages.iter().rev().find(|m| is_reply(m)).and_then(|m| text(m, "id"))
+}
+
+/// The replies in `messages` (oldest first) after the reply `mark`
+/// ([`newest_reply`] of an earlier read; all of them when `None`).
+pub fn replies_since(messages: &[Value], mark: Option<&str>) -> String {
+    let start = mark.and_then(|id| messages.iter().position(|m| m.get("id").and_then(Value::as_str) == Some(id))).map_or(0, |i| i + 1);
+    messages[start..].iter().filter(|m| is_reply(m)).filter_map(|m| text(m, "content")).collect::<Vec<_>>().join("\n\n")
+}
+
 impl Remote {
     pub fn new(client: Client, workspace: String) -> Remote {
         Remote { client, workspace, message_id: Mutex::new(None) }
@@ -89,6 +105,34 @@ impl Remote {
 
     pub async fn delete(&self, session_id: &str) -> Result<()> {
         self.client.delete(&format!("/api/agent/sessions/{session_id}")).await.map(drop)
+    }
+
+    /// `(a turn runs, the session will run again by itself)`: the second
+    /// also holds while it waits for a background command (or a session it
+    /// sent work to) whose report starts its next turn.
+    pub async fn state(&self, session_id: &str) -> Result<(bool, bool)> {
+        let s = self.session(session_id).await?;
+        let running = s.get("running").and_then(Value::as_bool).unwrap_or(false);
+        let owes = running || matches!(s.get("activity").and_then(Value::as_str), Some("working" | "waiting"));
+        Ok((running, owes))
+    }
+
+    async fn session(&self, session_id: &str) -> Result<Value> {
+        self.client.get(&format!("/api/agent/sessions/{session_id}")).await
+    }
+
+    /// The lead's newest messages, oldest first.
+    pub async fn messages(&self, session_id: &str) -> Result<Vec<Value>> {
+        let s = self.session(session_id).await?;
+        Ok(s.get("messages").and_then(Value::as_array).cloned().unwrap_or_default())
+    }
+
+    /// The events of the turn running now, if one runs.
+    pub async fn attach(&self, session_id: &str) -> Result<Option<super::Events>> {
+        if !self.state(session_id).await?.0 {
+            return Ok(None);
+        }
+        Ok(Some(Box::pin(self.client.events(&format!("/api/agent/{session_id}/stream")).await?)))
     }
 
     /// Waits for the turn to end and reads its reply from the history;

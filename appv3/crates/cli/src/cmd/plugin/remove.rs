@@ -30,12 +30,6 @@ pub(super) fn remove(args: &PluginRemoveArgs) -> Result<ExitCode> {
     let target = match found.as_slice() {
         [one] => *one,
         [] => {
-            let single_file = appv3_jsplugin::plugin_files(&ctx.dirs)
-                .into_iter()
-                .find(|f| f.file_stem().is_some_and(|s| s.to_string_lossy() == args.name) || f.file_name().is_some_and(|n| n.to_string_lossy() == args.name));
-            if let Some(file) = single_file {
-                bail!("{wanted} is a single-file plugin ({}); delete the file and restart the server to remove it", pth(&file));
-            }
             let names: Vec<String> = items.iter().map(|i| exact(&i.name())).collect();
             bail!("no plugin named {wanted}; {}", if names.is_empty() { "none is installed".to_string() } else { format!("installed: {}", names.join(", ")) });
         }
@@ -67,7 +61,12 @@ pub(super) fn remove(args: &PluginRemoveArgs) -> Result<ExitCode> {
         }
     }
 
+    let _lock = appv3_core::plugin_installs::lock(&ctx.config_dir).context("wait for other plugin changes to finish")?;
     delete_entry(&target.folder).with_context(|| format!("remove {}", pth(&target.folder)))?;
+    // Copies an update kept beside it; a later install of the same name must never get them back.
+    if let Err(e) = appv3_core::plugin_installs::remove_leftovers(&target.folder) {
+        emit(&[verdict(Tone::Warn, "⚠", &format!("Could not remove the copy an update kept: {e}"))]);
+    }
     println!();
     emit(&[verdict(Tone::Good, "✓", &format!("Removed {}", exact(&name)))]);
     // Drop it from the disabled list, so a plugin of the same name installed later starts enabled.
@@ -79,6 +78,9 @@ pub(super) fn remove(args: &PluginRemoveArgs) -> Result<ExitCode> {
     }
     if data.exists() {
         emit(&[vec![ind(2), sp(Tone::Dim, format!("Data folder kept: {}", pth(&data)))]]);
+    }
+    if let Err(e) = appv3_core::plugin_installs::update(&ctx.config_dir, |all| all.plugins.shift_remove(&name)) {
+        emit(&[verdict(Tone::Warn, "⚠", &format!("Could not update plugin-installs.json: {e:#}"))]);
     }
     emit(&reload_server(&name, Change::Removed).0);
     println!();

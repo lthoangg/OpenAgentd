@@ -4,8 +4,8 @@
 //! - Windows: `USERPROFILE`, else `HOMEDRIVE` + `HOMEPATH`. `HOME` is ignored
 //!   (Python 3.8+), even though Git Bash and MSYS set it.
 //!
-//! v2 keeps its XDG-style dirs (`~/.local/share/openagentd`, …) under this
-//! home on every OS, so v3 must resolve it identically to share them.
+//! The XDG-style dirs (`~/.local/share/openagentd`, …) live under this home
+//! on every OS, so it must resolve as earlier releases did to find them.
 
 use std::path::PathBuf;
 

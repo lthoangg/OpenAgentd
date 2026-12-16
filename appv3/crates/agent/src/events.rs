@@ -1,6 +1,6 @@
 //! Stream event payloads and the stream envelope.
 //!
-//! Payloads are JSON maps in v2 Pydantic field order (serde_json
+//! Payloads are JSON maps in a fixed field order (serde_json
 //! `preserve_order`); every typed event carries `type` first and `metadata`
 //! last, with `None` fields serialised as `null` like `model_dump(mode="json")`.
 //!
@@ -148,7 +148,7 @@ fn meta(m: Option<Value>) -> Value {
     }
 }
 
-// ── Builders (field order == v2 Pydantic models) ─────────────────────────────
+// ── Builders (field order is part of the wire format) ─────────────────────────
 
 pub fn session(session_id: &str) -> Envelope {
     Envelope::typed(json!({"type": "session", "session_id": session_id, "metadata": {}}))

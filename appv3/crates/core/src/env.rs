@@ -64,9 +64,9 @@ pub fn child_env_blocklist() -> Vec<String> {
 }
 
 /// The process environment variable `name`, *without* values that
-/// only exist because a `.env` file was loaded into it. v2 reads those files
-/// through pydantic-settings, which never touches `os.environ`, so checks
-/// such as "is this provider configured" must not see them.
+/// only exist because a `.env` file was loaded into it. Those values are
+/// settings, not environment, so checks such as "is this provider
+/// configured" must not see them.
 pub fn os_environ(name: &str) -> Option<String> {
     let v = std::env::var(name).ok()?;
     match injected().lock().unwrap().get(name) {

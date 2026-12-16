@@ -2,7 +2,7 @@
 // Review panel and (desktop) a palette command, and an edit shows on Reload
 // without a restart.
 // Feature notes: ../../features/plugins.md
-import { cpSync, readFileSync, writeFileSync } from "node:fs"
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 
 export default async function plugins({ page, expect, step, phone, open, newSessionInDemo, openInReviewPanel, run, sandbox, api }) {
   const folder = `${sandbox}/config/plugins/release-notes`
@@ -48,6 +48,30 @@ export default async function plugins({ page, expect, step, phone, open, newSess
   })
 
   if (!phone) {
+    await step("the palette shows the command's key, a settings entry and the user's command files", async () => {
+      await api("PUT", "/settings/keybindings", { bindings: [{ command: "plugin.release-notes.draft", key: "Mod+Alt+Shift+R" }] })
+      mkdirSync(`${sandbox}/config/commands`, { recursive: true })
+      writeFileSync(`${sandbox}/config/commands/notes-${run}.md`, "---\ndescription: Weekly notes\n---\nWrite the weekly notes.\n")
+      await open("/")
+      await newSessionInDemo()
+      await page.getByRole("textbox", { name: "Message input" }).click()
+      await page.keyboard.press("ControlOrMeta+k")
+      const palette = page.getByRole("dialog", { name: "Command palette" })
+      await palette.getByRole("textbox").fill("release")
+      await expect(palette.getByRole("button", { name: /^Draft release notes/ })).toContainText(/R/)
+      await expect(palette.getByRole("button", { name: /^Draft release notes/ }).locator("kbd")).toBeVisible()
+      await palette.getByRole("textbox").fill("release-notes settings")
+      await palette.getByRole("button", { name: /^release-notes settings/ }).click()
+      await expect(dialog.getByRole("listitem", { name: "release-notes" })).toBeVisible()
+      await page.keyboard.press("Escape")
+      await page.getByRole("textbox", { name: "Message input" }).click()
+      await page.keyboard.press("ControlOrMeta+k")
+      await palette.getByRole("textbox").fill(`notes-${run}`)
+      await palette.getByRole("button", { name: new RegExp(`^/notes-${run}`) }).click()
+      await expect(page.getByRole("textbox", { name: "Message input" })).toContainText(`/notes-${run}`)
+      await api("PUT", "/settings/keybindings", { bindings: [] })
+    })
+
     await step("its palette command toasts, shows the panel and fills the composer", async () => {
       await page.getByRole("textbox", { name: "Message input" }).click()
       await page.keyboard.press("ControlOrMeta+k")
@@ -71,4 +95,28 @@ export default async function plugins({ page, expect, step, phone, open, newSess
     await openInReviewPanel(title, (p) => p.locator(`iframe[title="${title}"]`))
     await expect(panel.frameLocator(`iframe[title="${title}"]`).getByText(`Release notes for ${repo} (short)`)).toBeVisible()
   })
+
+  const broken = `${sandbox}/config/plugins/broken-${run}`
+  const toast = page.getByRole("status").filter({ hasText: "Some plugins are not running" })
+  try {
+    await step("a plugin folder that fails to load raises a toast at startup", async () => {
+      // Leave the app first: an open page hears the reload, shows the toast
+      // and marks it seen for this tab, so the next load would stay quiet.
+      await page.goto("about:blank")
+      mkdirSync(broken, { recursive: true })
+      writeFileSync(`${broken}/plugin.json`, "{ not json")
+      await api("POST", "/plugins/reload")
+      await open("/")
+      // The notice mounts after the idle prefetch, which a cold Vite server makes slow.
+      await expect(toast.getByText("1 failed to load.")).toBeVisible({ timeout: 30_000 })
+    })
+
+    await step("the toast's button opens Plugins at the failed folder", async () => {
+      await toast.getByRole("button", { name: "Open Plugins" }).click()
+      await expect(dialog.getByRole("listitem", { name: `broken-${run}` })).toBeVisible()
+    })
+  } finally {
+    rmSync(broken, { recursive: true, force: true })
+    await api("POST", "/plugins/reload")
+  }
 }

@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { isEditableTarget } from '@/lib/is-editable-target'
+import { isEditableTarget } from '@/lib/keyboard/is-editable-target'
 
 /**
  * Chromium/WebView2/WKWebView all treat a bare Backspace outside of an

@@ -25,6 +25,9 @@ export const queryKeys = {
   pluginMarketplace: () => ['plugins', 'marketplace'] as const,
   serverUpdate: () => ['server-update'] as const,
   serverName: () => ['server-name'] as const,
+  keybindings: () => ['keybindings'] as const,
+  /** Under ``plugins``: a plugin reload refreshes its themes too. */
+  themes: () => ['plugins', 'themes'] as const,
   agentRegistry: (workspace?: string | null) => workspace ? ['agents', 'registry', workspace] as const : ['agents', 'registry'] as const,
   session: {
     // NOTE: there is no separate agent-status key: agent status is projected

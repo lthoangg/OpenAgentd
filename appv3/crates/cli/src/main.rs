@@ -6,7 +6,6 @@
 mod cli;
 mod client;
 mod cmd;
-mod dotenv;
 mod logging;
 mod net;
 mod paths;

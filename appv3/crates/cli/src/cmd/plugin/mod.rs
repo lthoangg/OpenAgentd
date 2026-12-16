@@ -15,7 +15,6 @@
 mod add;
 mod check;
 mod list;
-mod migrate;
 pub(crate) mod prompt;
 mod reload;
 mod remove;
@@ -24,6 +23,7 @@ mod server;
 mod source;
 mod summary;
 mod toggle;
+mod update;
 
 use crate::cli::PluginCmd;
 use anyhow::Result;
@@ -39,7 +39,7 @@ pub fn plugin(cmd: &PluginCmd) -> Result<ExitCode> {
         PluginCmd::Disable(a) => toggle::toggle(a, false),
         PluginCmd::List => list::list(),
         PluginCmd::Check(a) => check::check(a),
-        PluginCmd::Migrate(a) => migrate::migrate(a),
+        PluginCmd::Update(a) => update::update(a),
     }
 }
 

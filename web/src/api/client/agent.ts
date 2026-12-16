@@ -471,15 +471,15 @@ export async function listSessions(
   limit = 20,
   filters?: {
     workspace?: string | null
-    /** Sessions in any of these paths (a v3 addition; v2 ignores it). */
+    /** Sessions in any of these paths. */
     workspaces?: readonly string[]
     active?: boolean
     query?: string
-    /** `activity` orders by last touch (v3); v2 ignores it and returns created order. */
+    /** `activity` orders by last touch; the default is created order. */
     sort?: SessionSort
-    /** Only pinned (`true`) or only unpinned (`false`) sessions (v3; v2 ignores it). */
+    /** Only pinned (`true`) or only unpinned (`false`) sessions. */
     pinned?: boolean
-    /** Leave out agent sessions; they fold under their lead (v3; ignored with `query`). */
+    /** Leave out agent sessions; they fold under their lead (ignored with `query`). */
     topLevel?: boolean
     /** The agents this session started, oldest first, in one page (v3). */
     parent?: string
@@ -730,10 +730,9 @@ export async function approvePlan(
   return res.json()
 }
 
-/** The session's saved plan. A v2 backend has no such route: 404 is "no plan". */
+/** The session's saved plan, or `plan: null` when it has none. */
 export async function getSessionPlan(sessionId: string): Promise<SessionPlanResponse> {
   const res = await fetch(`${apiBaseUrl()}/agent/sessions/${encodeURIComponent(sessionId)}/plan`)
-  if (res.status === 404) return { plan: null }
   if (!res.ok) await parseDetailOrThrow(res, 'getSessionPlan')
   return res.json()
 }
@@ -744,8 +743,7 @@ function goalUrl(sessionId: string, action?: 'pause' | 'resume'): string {
 
 /**
  * The session's newest goal. The route answers 404 only for a session that
- * is gone or is a member's (which never has a goal), and a v2 backend has no
- * such route: each means "no goal".
+ * is gone or is a member's (which never has a goal): both mean "no goal".
  */
 export async function getSessionGoal(sessionId: string): Promise<SessionGoalResponse> {
   const res = await fetch(goalUrl(sessionId))

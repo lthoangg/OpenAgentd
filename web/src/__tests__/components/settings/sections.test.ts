@@ -12,7 +12,7 @@ describe('settings sections', () => {
   it("lists Agent's pages in the sidebar, Model providers first, under the Agent heading", () => {
     const under = (group: string) => SETTINGS_SECTIONS.filter((s) => s.group === group).map((s) => s.label)
     expect(SETTINGS_GROUPS.map((g) => g.label)).toEqual(['General', 'Agent', 'Remote control', 'Extensions', null])
-    expect(under('general')).toEqual(['Appearance', 'Session view', 'Desktop app'])
+    expect(under('general')).toEqual(['Appearance', 'Keyboard shortcuts', 'Session view', 'Desktop app'])
     expect(SETTINGS_SECTIONS.find((s) => s.id === 'desktop')?.desktopOnly).toBe(true)
     expect(under('agent')).toEqual(['Model providers', 'Agents', 'Tools', 'Permissions', 'Web search', 'Memory', 'Sessions', 'Workspaces'])
     expect(under('remote')).toEqual(['Local servers', 'Account devices'])

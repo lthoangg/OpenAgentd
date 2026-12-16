@@ -1,7 +1,7 @@
 //! Provider connection state & model discovery used by the settings/agents
 //! routes: credential and connection status, model discovery and OpenCode
 //! access checks. `all_providers()` is the builtin catalog plus provider
-//! plugins: single files, and the providers of running plugin bundles.
+//! plugins: the providers of running plugin bundles.
 
 use appv3_core::runtime_settings::{self as rs, ProviderUiSettings};
 pub use appv3_providers::creds::CredentialStore;

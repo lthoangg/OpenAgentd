@@ -47,7 +47,7 @@ async fn a_delegate_whose_key_is_rejected_tells_its_sender_why() {
     // Its link and the team list carry the same reason.
     let link = appv3_db::get_delegation_by_handle(pool, sid, "agent#1").await.unwrap().expect("a link");
     assert_eq!(link.status, "notified", "{link:?}");
-    let listed = appv3_agent::tools::team::describe(pool, sid).await;
-    assert!(listed.contains("- agent#1 in 'project': failed: mock:lead rejected the request"), "{listed}");
+    let listed = appv3_agent::tools::team::describe(pool, sid, &lead.ws).await;
+    assert!(listed.contains("- agent#1: failed: mock:lead rejected the request"), "{listed}");
     assert!(listed.contains("(a message retries it)"), "{listed}");
 }

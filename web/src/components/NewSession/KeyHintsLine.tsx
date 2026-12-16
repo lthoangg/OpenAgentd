@@ -13,13 +13,12 @@
 import { useEffect, useState } from 'react'
 
 import { KeyHints } from '@/components/ui/kbd'
-import { usePlatform } from '@/hooks/use-platform'
-import { APP_SHORTCUTS, shortcutLabel } from '@/lib/app-shortcuts'
+import { useShortcutLabel } from '@/lib/keyboard/hooks'
 import { hasFinePointer } from '@/lib/pointer'
 import { KEY_HINT_VIEWS, useDisplayPrefsStore } from '@/stores/useDisplayPrefsStore'
 
 export function KeyHintsLine() {
-  const { os } = usePlatform()
+  const shortcut = useShortcutLabel()
   const [shown] = useState(() => hasFinePointer() && useDisplayPrefsStore.getState().keyHintViews < KEY_HINT_VIEWS)
 
   useEffect(() => {
@@ -31,10 +30,10 @@ export function KeyHintsLine() {
     <KeyHints
       className="justify-center"
       hints={[
-        { keys: [shortcutLabel(APP_SHORTCUTS.commandPalette, os)], label: 'search' },
+        { keys: [shortcut('commandPalette')], label: 'search' },
         { keys: ['/'], label: 'commands' },
         { keys: ['@'], label: 'files' },
-        { keys: [shortcutLabel(APP_SHORTCUTS.shortcutsHelp, os)], label: 'all shortcuts' },
+        { keys: [shortcut('shortcutsHelp')], label: 'all shortcuts' },
       ]}
     />
   )

@@ -141,6 +141,9 @@ fn a_settings_schema_the_app_cannot_draw_is_ignored() {
     let bundle = extension(&fixture, ext).bundle();
     assert_eq!(bundle.contributes.settings, None);
     assert!(warned(&bundle, "contributes.settings ignored (property 'nested'"), "{:?}", bundle.warnings);
+    assert!(crate::check_settings_schema(&json!({ "type": "object", "properties": { "schema_version": { "type": "integer" } } }))
+        .unwrap_err()
+        .contains("kept for the settings file"));
 }
 
 #[test]
@@ -161,4 +164,58 @@ fn settings_changes_are_checked_and_secrets_stay_hidden() {
     for bad in [json!({ "limit": "5" }), json!({ "mode": "other" }), json!({ "nope": 1 })] {
         assert!(settings::apply(&schema, &first, bad.as_object().unwrap()).is_err(), "{bad}");
     }
+}
+
+#[test]
+fn engines_inside_the_range_load_and_outside_are_refused() {
+    let fixture = Fixture::empty();
+    let bundle = extension(&fixture, json!({ "api": 2, "engines": { "openagentd": ">=1.0.0" } })).bundle();
+    assert!(bundle.warnings.is_empty(), "{:?}", bundle.warnings);
+    let fixture = Fixture::empty();
+    let err = extension(&fixture, json!({ "api": 2, "engines": { "openagentd": ">=999.0.0" } })).load().unwrap_err();
+    assert!(err.contains("works with OpenAgentd >=999.0.0") && err.contains("Update OpenAgentd or the plugin"), "{err}");
+    let fixture = Fixture::empty();
+    let err = extension(&fixture, json!({ "api": 2, "engines": { "openagentd": "soon" } })).load().unwrap_err();
+    assert!(err.contains("not a version comparator"), "{err}");
+}
+
+#[test]
+fn engines_ranges_compare_versions_numerically() {
+    use crate::contributes::engines_allow;
+    assert!(engines_allow(">=4.1.0 <5", "4.10.2").unwrap());
+    assert!(!engines_allow(">=4.1.0 <5", "5.0.0").unwrap());
+    assert!(engines_allow("4.0", "4.0.0").unwrap(), "a bare version means >=");
+    assert!(!engines_allow(">4.0.0", "4.0.0-beta.1").unwrap());
+    assert!(engines_allow("=4.2.1", "4.2.1").unwrap());
+}
+
+#[test]
+fn a_key_newer_than_the_declared_api_says_which_api_to_declare() {
+    let fixture = Fixture::empty();
+    let bundle = extension(&fixture, json!({ "api": 1, "contributes": { "statusItems": [] } })).bundle();
+    assert!(warned(&bundle, "contributes.statusItems needs plugin API 2"), "{:?}", bundle.warnings);
+}
+
+#[test]
+fn keybindings_need_a_declared_command_and_a_modifier_that_is_not_typing() {
+    let fixture = Fixture::empty();
+    let bundle = extension(
+        &fixture,
+        json!({ "api": 2, "contributes": {
+            "commands": [{ "id": "next", "title": "Next theme", "run": "next" }],
+            "keybindings": [
+                { "command": "next", "key": "Mod+Alt+T" },
+                { "command": "next", "key": "Mod+Alt+Y" },
+                { "command": "missing", "key": "Mod+M" },
+                { "command": "next", "key": "Alt+Shift+G" },
+                { "command": "next", "key": "Mod+V" }
+            ]
+        } }),
+    )
+    .bundle();
+    assert_eq!(bundle.contributes.keybindings, vec![crate::Keybinding { command: "next".into(), key: "Mod+Alt+T".into() }]);
+    assert!(warned(&bundle, "already has a shortcut"), "{:?}", bundle.warnings);
+    assert!(warned(&bundle, "no command 'missing'"), "{:?}", bundle.warnings);
+    assert!(warned(&bundle, "never fires while someone types"), "{:?}", bundle.warnings);
+    assert!(warned(&bundle, "kept for copy, paste, undo and quit"), "{:?}", bundle.warnings);
 }

@@ -19,15 +19,6 @@ pub(super) fn toggle(args: &PluginToggleArgs, enable: bool) -> Result<ExitCode> 
     let target = match found.as_slice() {
         [one] => *one,
         [] => {
-            let single_file = appv3_jsplugin::plugin_files(&ctx.dirs)
-                .into_iter()
-                .find(|f| f.file_stem().is_some_and(|s| s.to_string_lossy() == args.name) || f.file_name().is_some_and(|n| n.to_string_lossy() == args.name));
-            if let Some(file) = single_file {
-                if enable {
-                    bail!("{wanted} is a single-file plugin ({}); it is on whenever the server runs, unless its file name starts with `_`", pth(&file));
-                }
-                bail!("{wanted} is a single-file plugin ({}); rename it to start with `_` and restart the server to turn it off", pth(&file));
-            }
             let names: Vec<String> = items.iter().map(|i| exact(&i.name())).collect();
             bail!("no plugin named {wanted}; {}", if names.is_empty() { "none is installed".to_string() } else { format!("installed: {}", names.join(", ")) });
         }

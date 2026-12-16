@@ -35,7 +35,7 @@ fn ctx() -> RunContext {
 /// One model call at `prompt_tokens`; returns whether the hook compacted.
 async fn model_call_compacts(hook: &dyn Hook, prompt_tokens: i64) -> bool {
     let mut state = AgentState::new(vec![ChatMessage::user("Refactor the settings page."), ChatMessage::assistant("Reading the current code.")], String::new());
-    state.usage.last_prompt_tokens = prompt_tokens;
+    state.last_prompt_tokens = prompt_tokens;
     let req = ModelRequest { messages: state.messages_for_llm(), system_prompt: String::new() };
     hook.before_model(&ctx(), &mut state, &req).await;
     hook.before_model_call(&ctx(), &mut state, "sys").await

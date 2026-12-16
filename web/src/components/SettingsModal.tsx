@@ -54,6 +54,7 @@ import { SettingsSearchField, SettingsSearchResults, useSettingsSearch } from '@
 import { revealSetting, type SettingsHit } from '@/components/settings/settings-index'
 import { AboutSettingsPage } from '@/components/settings/pages/settings.about'
 import { AppearanceSettingsPage, ChatSettingsPage } from '@/components/settings/pages/settings.general'
+import { KeyboardSettingsPage } from '@/components/settings/pages/settings.keyboard'
 import { DesktopSettingsPage } from '@/components/settings/pages/settings.desktop'
 import { AccountDevicesSettingsPage } from '@/components/settings/pages/settings.account_devices'
 import { LocalServersSettingsPage } from '@/components/settings/pages/settings.local_servers'
@@ -274,6 +275,8 @@ function SectionContent({
   switch (section) {
     case 'appearance':
       return <AppearanceSettingsPage />
+    case 'keyboard':
+      return <KeyboardSettingsPage />
     case 'chat':
       return <ChatSettingsPage />
     case 'desktop':

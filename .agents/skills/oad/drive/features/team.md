@@ -17,7 +17,9 @@ lead's next turn.
   worktree). The transcript never shows either.
 - An agent's reply waits for the background command it waits for: its turn
   that starts `wait=true` work and ends sends nothing (the link stays
-  `working`); the turn the command's result starts sends the one reply.
+  `working`); the turn the command's result starts sends the one reply,
+  which carries every answer written since the last reply, the held turn's
+  first, so none is lost.
 - The lead answers a plain message after its delegations.
 - An agent shows only under its lead, at both widths: while it works, the
   phone's Running section lists the lead, never the agent's own row. An agent

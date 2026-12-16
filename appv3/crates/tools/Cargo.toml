@@ -48,18 +48,17 @@ html5ever = "0.40"
 encoding_rs = "0.8"
 scraper = "0.29"
 # Main-content extraction for the web tool's fetch (port of go-trafilatura, the Go port
-# of the Python library v2 uses). No default features: its Markdown converter
+# of the Python trafilatura library). No default features: its Markdown converter
 # is replaced by htmd + our code-block handlers.
 trafilatura = { version = "=0.6.1", default-features = false }
 unicode-normalization = "0.1"
-# PDF/DOCX → Markdown for `read` and the `web` tool: the same Rust crate v2's
-# `firecrawl-anydoc` wheel wraps. 0.2.5 is the first release on zip >= 9.0.5
+# PDF/DOCX → Markdown for `read` and the `web` tool. 0.2.5 is the first release on zip >= 9.0.5
 # (the zip 8 advisories); its only other change is how a table's header row
 # is told from data.
 anydoc = "=0.2.5"
-# Not used directly: pins anydoc's PDF engine. Past the 1.14.2 that v2's
-# anydoc 0.2.4 wheel was built with, so PDF text no longer matches v2 byte
-# for byte (sub/superscripts, de-hyphenation, fenced code).
+# Not used directly: pins anydoc's PDF engine. Newer than 1.14.2, so PDF
+# text differs from older releases' (sub/superscripts, de-hyphenation,
+# fenced code).
 pdf-inspector = "=1.27.2"
 percent-encoding = "2"
 toml = "1.1"

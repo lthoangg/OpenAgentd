@@ -1,10 +1,10 @@
 /**
- * Terminal session endpoints (protocol v2 servers).
+ * Terminal session endpoints.
  *
  *   GET    /api/terminal/sessions?workspace=<abs path>  — shells the server still holds
  *   DELETE /api/terminal/sessions/{session_id}          — explicit kill
  *
- * With protocol v2 a closed socket only *detaches* from its shell, so the
+ * A closed socket only *detaches* from its shell, so the
  * client lists survivors after a reload (restore) and kills explicitly when
  * the user closes a tab. Kept apart from the socket client so callers that
  * only mock the socket do not need to know about these.

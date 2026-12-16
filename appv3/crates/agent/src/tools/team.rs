@@ -19,6 +19,10 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 /// Sends one turn may make (runaway fan-out guard).
 pub const MAX_SENDS_PER_TURN: usize = 20;
 
+/// Finished agents `list` shows, newest first; older ones are only counted,
+/// so a long session that started many agents keeps a short list.
+pub const LIST_FINISHED_MAX: usize = 5;
+
 /// The tool's description (`tool_definitions.json`): fixed text, so the
 /// cached tools block never changes.
 pub fn description() -> String {
@@ -236,7 +240,8 @@ impl TeamTool {
     }
 }
 
-fn status_line(link: &Delegation, workspace: &str) -> String {
+/// `in_workspace`: the workspace's name when it is not the sender's own.
+fn status_line(link: &Delegation, in_workspace: Option<&str>) -> String {
     let sid = db::codec::api_uuid(&link.session_id);
     let status = match DelegationState::of(link) {
         DelegationState::Working => "working".to_string(),
@@ -246,19 +251,46 @@ fn status_line(link: &Delegation, workspace: &str) -> String {
         DelegationState::Stopped => "stopped (a message resumes it)".to_string(),
         DelegationState::HandedOff => "handed off (no report)".to_string(),
     };
-    format!("- {} in '{workspace}': {status}; session {sid}", link.handle)
+    let place = in_workspace.map(|w| format!(" in '{w}'")).unwrap_or_default();
+    format!("- {}{place}: {status}; session {sid}", link.handle)
 }
 
-/// One line per session `sender` started, oldest first.
-pub async fn describe(pool: &DbPool, sender: &str) -> String {
+/// Whether a link still needs the sender: working, stalled or failed.
+fn open(link: &Delegation) -> bool {
+    matches!(DelegationState::of(link), DelegationState::Working | DelegationState::Stalled { .. } | DelegationState::Notified { .. })
+}
+
+/// The links `list` shows: every open one, oldest first, then the newest
+/// [`LIST_FINISHED_MAX`] finished ones, newest first; and how many finished
+/// ones it leaves out.
+fn pick(links: &[Delegation]) -> (Vec<&Delegation>, Vec<&Delegation>, usize) {
+    let (open, finished): (Vec<&Delegation>, Vec<&Delegation>) = links.iter().partition(|l| open(l));
+    let hidden = finished.len().saturating_sub(LIST_FINISHED_MAX);
+    (open, finished.into_iter().rev().take(LIST_FINISHED_MAX).collect(), hidden)
+}
+
+/// The team of `sender`, which runs in `current`: a count per state, the
+/// agents still working or failed, and the latest finished ones.
+pub async fn describe(pool: &DbPool, sender: &str, current: &str) -> String {
     let links = db::delegations_from(pool, sender).await.unwrap_or_default();
     if links.is_empty() {
         return "No agent works for this session yet.".into();
     }
-    let mut lines = vec!["Your team (handle in workspace: status):".to_string()];
-    for link in &links {
+    let (open, finished, hidden) = pick(&links);
+    let failed = open.iter().filter(|l| matches!(DelegationState::of(l), DelegationState::Notified { .. })).count();
+    let counts = [(open.len() - failed, "working"), (failed, "failed"), (links.len() - open.len(), "finished")];
+    let counts: Vec<String> = counts.iter().filter(|(n, _)| *n > 0).map(|(n, what)| format!("{n} {what}")).collect();
+    let mut lines = vec![format!("Your team: {} (handle: status; the workspace when not this one):", counts.join(", "))];
+    for (i, link) in open.iter().chain(&finished).enumerate() {
+        if i == open.len() {
+            lines.push("Finished, newest first:".into());
+        }
         let ws = db::get_session(pool, &link.session_id).await.ok().flatten().map(|r| r.workspace).unwrap_or_default();
-        lines.push(status_line(link, &wm::workspace_name(pool, &ws).await));
+        let name = if wm::same_path(&ws, current) { None } else { Some(wm::workspace_name(pool, &ws).await) };
+        lines.push(status_line(link, name.as_deref()));
+    }
+    if hidden > 0 {
+        lines.push(format!("{hidden} older finished agents are not listed; a message to one by its handle resumes it."));
     }
     lines.join("\n")
 }
@@ -344,7 +376,7 @@ impl Tool for TeamTool {
                 if call.workspace.is_some() {
                     return Ok(ToolOutput::text(reach));
                 }
-                Ok(ToolOutput::text(format!("{}\n\n{reach}", describe(&self.pool, &self.session_id).await)))
+                Ok(ToolOutput::text(format!("{}\n\n{reach}", describe(&self.pool, &self.session_id, &current).await)))
             }
             Action::Stop => {
                 let (sid, link) = match self.resolve(call.target.as_deref().unwrap_or_default()).await {
@@ -360,7 +392,7 @@ impl Tool for TeamTool {
                 Ok(ToolOutput::text(if stopped {
                     format!("{} stopped. It sends no report. Its work so far is kept: send it a message to resume with its context.", link.handle)
                 } else {
-                    format!("{} owed you nothing, so there was nothing to stop ({}).", link.handle, status_line(&link, "").trim_start_matches("- "))
+                    format!("{} owed you nothing, so there was nothing to stop ({}).", link.handle, status_line(&link, None).trim_start_matches("- "))
                 }))
             }
             action @ (Action::Send | Action::Interrupt) => {
@@ -474,5 +506,35 @@ mod tests {
         let d = description();
         assert!(d.contains("Start a copy of yourself") && d.contains("fork=false"), "{d}");
         assert!(!d.contains("profile") && !d.contains("ask_lead") && !d.contains("workspace("), "{d}");
+    }
+
+    fn link(handle: &str, status: &str) -> Delegation {
+        Delegation {
+            id: String::new(),
+            sender_session_id: String::new(),
+            session_id: String::new(),
+            handle: handle.into(),
+            profile: None,
+            status: status.into(),
+            detail: None,
+            created_at: String::new(),
+            updated_at: String::new(),
+        }
+    }
+
+    /// A long session's list keeps every agent still owed and only the
+    /// latest finished ones.
+    #[test]
+    fn list_keeps_open_agents_and_only_the_latest_finished() {
+        let mut links: Vec<Delegation> = (1..=30).map(|i| link(&format!("agent#{i}"), "answered")).collect();
+        links[2] = link("agent#3", "working");
+        links[10] = link("agent#11", "notified");
+        links[20] = link("agent#21", "stalled");
+        links[25] = link("agent#26", "stopped");
+        let (open, finished, hidden) = pick(&links);
+        let handles = |v: &[&Delegation]| v.iter().map(|l| l.handle.clone()).collect::<Vec<_>>();
+        assert_eq!(handles(&open), ["agent#3", "agent#11", "agent#21"]);
+        assert_eq!(handles(&finished), ["agent#30", "agent#29", "agent#28", "agent#27", "agent#26"]);
+        assert_eq!(hidden, 22);
     }
 }

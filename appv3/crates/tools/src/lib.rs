@@ -32,7 +32,7 @@ pub use paths::WorkspacePaths;
 
 const CONTRACT_JSON: &str = include_str!("../data/tool_definitions.json");
 
-/// v2 tool definition for *name*, exactly as v2 sends it to the LLM.
+/// The tool definition for *name*, exactly as it is sent to the model.
 pub fn contract_definition(name: &str) -> Option<Value> {
     static C: OnceLock<serde_json::Map<String, Value>> = OnceLock::new();
     let map = C.get_or_init(|| serde_json::from_str(CONTRACT_JSON).expect("tool contract json"));

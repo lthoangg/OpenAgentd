@@ -50,10 +50,6 @@ pub const WORKSPACE_PLANS_DIR: &str = ".agents/plans";
 const PLANS_GITIGNORE: &str = "*\n";
 pub const PLAN_MAX_CHARS: usize = 100_000;
 
-/// `pending_questions.payload.kind` of a plan review from when a review was
-/// a held question; such a row left open is closed at startup
-/// (`crate::question::close_legacy_plan_reviews`).
-pub const PLAN_REVIEW_KIND: &str = "plan_review";
 /// `pending_questions.payload.kind` of the question a submitted plan holds
 /// its turn on. It carries no `questions`, so clients draw no card for it:
 /// the plan's own review state shows Approve.

@@ -67,9 +67,10 @@ pub(crate) fn parse_agent_plugins(value: Value, home: Option<&Path>) -> Result<M
 
     let namespace = object.get("extensions").and_then(Value::as_object).and_then(|e| e.get(NAMESPACE)).and_then(Value::as_object);
     let api = contributes::api_version(namespace, FILE, &mut warnings)?;
+    contributes::check_engines(namespace, FILE)?;
     let contributes = namespace.and_then(|n| n.get("contributes")).cloned();
     if let Some(namespace) = namespace {
-        for key in namespace.keys().filter(|k| !matches!(k.as_str(), "api" | "permissions" | "contributes")) {
+        for key in namespace.keys().filter(|k| !matches!(k.as_str(), "api" | "engines" | "permissions" | "contributes")) {
             warnings.push(format!("{FILE}: unknown key extensions[\"{NAMESPACE}\"].{} ignored", shorten(key, 40)));
         }
     }

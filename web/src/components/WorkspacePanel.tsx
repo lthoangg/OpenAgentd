@@ -41,6 +41,7 @@ import {
 } from '@/components/ResizableAside'
 import { focusQuietly } from '@/lib/focus/quiet'
 import { usePlatform } from '@/hooks/use-platform'
+import { useShortcutLabel } from '@/lib/keyboard/hooks'
 import { stageCanvasGapClass, stagePanelClass } from '@/components/stage/StageLayout'
 import { useGitPanelStore } from '@/stores/useGitPanelStore'
 import { useLayoutStore } from '@/stores/useLayoutStore'
@@ -209,6 +210,7 @@ export function WorkspacePanel({
   const prefersReducedMotion = useReducedMotion()
   const platform = usePlatform()
   const { os, isTauri } = platform
+  const shortcut = useShortcutLabel()
   // Windows: the window's caption buttons sit at the top right, over the
   // canvas's tab strip while it is a panel of its own (``hasWindowCaption``,
   // spelled out: many tests stand in for the platform module with fields only).
@@ -354,7 +356,7 @@ export function WorkspacePanel({
   // open here everywhere.
   const openIds = new Set(visibleTabs.map((tab) => tab.id))
   const pluginDock = usePluginDockPanels(Boolean(workspace), openTab)
-  const openItems = dockOpenItems(os, {
+  const openItems = dockOpenItems(shortcut, {
     onOpenChanges: noGit ? undefined : () => openGitTab(),
     onOpenHistory: noGit ? undefined : () => openHistoryTab(),
     onOpenResult: openResult && hasGoal ? openResult : undefined,
@@ -518,7 +520,7 @@ export function WorkspacePanel({
       case 'preview':
         return null
       default:
-        return <DockLauncher items={openItems} os={os} phone={phone} />
+        return <DockLauncher items={openItems} phone={phone} />
     }
   }
 

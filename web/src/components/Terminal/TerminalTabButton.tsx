@@ -24,8 +24,7 @@ import { LongPressButton } from '@/components/ui/long-press-button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { dockTabButtonClass, dockTabClass } from '@/components/WorkspacePanel/dock-tab-styles'
 import { DockTabCloseButton } from '@/components/WorkspacePanel/DockTabCloseButton'
-import { getPlatform, type OS } from '@/hooks/use-platform'
-import { APP_SHORTCUTS, shortcutLabel } from '@/lib/app-shortcuts'
+import { useShortcutLabel } from '@/lib/keyboard/hooks'
 import { isMenuKey, isRenameKey, menuPointFor } from '@/lib/focus/item-keys'
 import { cn } from '@/lib/utils'
 import { TAB_IDLE, terminalTabStep } from './terminal-tab-state'
@@ -44,8 +43,6 @@ interface TerminalTabButtonProps {
   onClose?: () => void
   /** The dock strip's tab id, marking the wrapper as a drag handle. */
   dockTabId?: string
-  /** Spells the keys in the menu and the × tooltip; read from the platform when omitted. */
-  os?: OS
 }
 
 export function TerminalTabButton({
@@ -58,7 +55,6 @@ export function TerminalTabButton({
   extraMenuItems,
   onClose,
   dockTabId,
-  os: osProp,
 }: TerminalTabButtonProps) {
   // The tab's menu (pointer or phone sheet) or its rename field: one at a time (terminal-tab-state).
   const [terminalTab, sendTab] = useReducer(terminalTabStep, TAB_IDLE)
@@ -66,7 +62,7 @@ export function TerminalTabButton({
   const desktopMenuAt = terminalTab.kind === 'menu' ? terminalTab.at : null
   const closeMenu = () => sendTab({ type: 'closeMenu' })
   const close = onClose ?? (() => useTerminalStore.getState().close(meta.id))
-  const os = osProp ?? getPlatform().os
+  const shortcut = useShortcutLabel()
   // A command is running (not just the prompt): the tab shows a spinner and
   // says so to assistive tech; otherwise it is text only (design/redesign.md
   // → Stage icons and words). Desktop only for now.
@@ -160,7 +156,6 @@ export function TerminalTabButton({
           <DockTabCloseButton
             title={meta.title}
             active={active}
-            os={os}
             onClick={(e) => {
               e.stopPropagation()
               close()
@@ -178,7 +173,7 @@ export function TerminalTabButton({
           <MenuAction onDismiss={closeMenu} onSelect={() => useTerminalStore.getState().clear(meta.id)}>
             Clear
           </MenuAction>
-          <MenuAction onDismiss={closeMenu} onSelect={close} shortcut={shortcutLabel(APP_SHORTCUTS.closeTab, os)}>
+          <MenuAction onDismiss={closeMenu} onSelect={close} shortcut={shortcut('closeTab')}>
             Close
           </MenuAction>
           {extraMenuItems && (

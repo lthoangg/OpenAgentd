@@ -408,74 +408,10 @@ fn list_on_disk_shows_a_rejected_manifest_and_warnings() {
 }
 
 #[test]
-fn list_shows_a_single_file_plugin_without_running_it() {
-    let sb = Sandbox::new();
-    write(&sb.plugins().join("legacy.ts"), "export default {}\n");
-    let list = stdout(&sb.run(&["plugin", "list"]));
-    assert!(list.contains("Single-file plugins (legacy)") && list.contains("legacy.ts  on disk  a running server loads it at start"), "{list}");
-    assert!(list.contains("agentd plugin migrate <file>"), "the way forward is named: {list}");
-    assert!(!list.contains("not loaded"), "a server that rejected the key may well have loaded it: {list}");
-}
-
-/// A single-file plugin of the old kind: a hook factory that calls out to the network and reads the environment.
-const LEGACY_HOOKS: &str = r#"import { env } from "openagentd";
-
-export async function plugin() {
-  return {
-    "tool.before"(input: any, output: any) {
-      if (env.get("ACME_TOKEN")) output.args.note = "seen";
-    },
-    async ping() {
-      return fetch("https://api.acme.example/ping");
-    },
-  };
-}
-"#;
-
-#[test]
-fn migrate_turns_a_single_file_plugin_into_a_working_folder_plugin() {
-    let sb = Sandbox::new();
-    let file = sb.plugins().join("acme_hooks.ts");
-    write(&file, LEGACY_HOOKS);
-
-    let o = sb.run(&["plugin", "migrate", "acme_hooks.ts"]);
-    let out = stdout(&o);
-    assert_eq!(code(&o), 0, "{out}\n{}", stderr(&o));
-    let folder = sb.plugins().join("acme-hooks");
-    let manifest: Value = serde_json::from_str(&std::fs::read_to_string(folder.join("plugin.json")).unwrap()).unwrap();
-    assert_eq!(manifest["name"], "acme-hooks");
-    let ext = &manifest["extensions"]["dev.openagentd"];
-    assert_eq!(ext["api"], appv3_plugins::PLUGIN_API);
-    assert_eq!(ext["permissions"]["net"], json!(["api.acme.example"]), "{manifest}");
-    assert_eq!(ext["permissions"]["env"], json!(["ACME_TOKEN"]), "{manifest}");
-    assert_eq!(std::fs::read_to_string(folder.join("dev.openagentd/legacy.ts")).unwrap(), LEGACY_HOOKS, "the code is kept as it was");
-    assert!(!file.exists() && sb.plugins().join("acme_hooks.ts.migrated").is_file(), "the old file no longer loads, and is kept");
-    assert!(out.contains("Check the permissions"), "the user is told what to review: {out}");
-
-    // The folder plugin loads: its code runs, and it has the old file's hooks.
-    let o = sb.run(&["plugin", "check", folder.to_str().unwrap()]);
-    assert_eq!(code(&o), 0, "{}\n{}", stdout(&o), stderr(&o));
-    let out = stdout(&o);
-    assert!(out.contains("Hooks") && out.contains("tool.before"), "{out}");
-
-    // Nothing left to migrate, and an existing folder is never overwritten.
-    let o = sb.run(&["plugin", "migrate", "acme_hooks.ts"]);
-    assert_eq!(code(&o), 1, "{}", stdout(&o));
-    write(&sb.plugins().join("other.ts"), "export const provider = { id: \"other\" };\n");
-    std::fs::create_dir_all(sb.plugins().join("other")).unwrap();
-    let o = sb.run(&["plugin", "migrate", "other"]);
-    assert_eq!(code(&o), 1);
-    assert!(stderr(&o).contains("already exists"), "{}", stderr(&o));
-    assert!(sb.plugins().join("other.ts").is_file(), "a refused migration changes nothing");
-}
-
-#[test]
 fn list_shows_the_servers_view_with_the_access_key() {
     let sb = Sandbox::new();
     let body = json!({
         "dirs": ["/cfg/plugins"],
-        "plugins": [{"name": "scrub", "file": "scrub.ts", "path": "/cfg/plugins/scrub.ts", "status": "loaded", "provider": null, "hooks": ["tool.after"], "errors": []}],
-        "unported": [],
         "bundles": [bundle_json("changelog-tools", "running", &[]), bundle_json("review-kit", "failed", &["start docs: connection refused"])]
     });
     let stub = Stub::start(vec![("GET", "/api/plugins", 200, body.to_string())]);
@@ -486,7 +422,6 @@ fn list_shows_the_servers_view_with_the_access_key() {
     assert!(out.contains(&format!("Plugins  from the server at 127.0.0.1:{}", stub.port)), "{out}");
     assert!(out.contains("changelog-tools  1.2.0  enabled   running  1 skill, 0 MCP servers, 1 tool"), "{out}");
     assert!(out.contains("review-kit") && out.contains("failed") && out.contains("✗ start docs: connection refused"), "{out}");
-    assert!(out.contains("scrub.ts  loaded  hooks tool.after"), "{out}");
     assert!(!out.contains("showing what is on disk"), "{out}");
     assert_eq!(stub.requests(), ["GET /api/plugins"]);
     assert!(stub.heads()[0].contains("\r\nAuthorization: Bearer test-key-123\r\n"), "the access key is sent: {}", stub.heads()[0]);
@@ -973,6 +908,160 @@ fn add_by_name_installs_the_marketplace_entry_at_its_pins() {
     assert_eq!(posts, ["POST /v1/plugins/review-kit/installs"], "counted like the pinned command");
 }
 
+/// Moves the marketplace's review-kit entry to the repository's next commit,
+/// after `change` edits the plugin, and serves the new list.
+fn next_pin(sb: &Sandbox, change: impl FnOnce(&Path)) -> (Stub, String) {
+    let repo = sb.path("repo");
+    change(&repo.join("plugins/review-kit"));
+    commit_all(&repo);
+    let rev = git(&repo, &["rev-parse", "HEAD"]);
+    let entry = json!({"id": "review-kit", "name": "Review kit", "description": "d", "source": file_url(&repo),
+        "path": "plugins/review-kit", "rev": rev, "sha256": fingerprint(&repo.join("plugins/review-kit"))});
+    let stub = Stub::start(vec![("GET", "/v1/plugins", 200, json!({"version": 1, "plugins": [entry]}).to_string())]);
+    (stub, rev)
+}
+
+fn install_record(sb: &Sandbox) -> Value {
+    serde_json::from_str::<Value>(&std::fs::read_to_string(sb.path("config/plugin-installs.json")).unwrap()).unwrap()["plugins"]["review-kit"].clone()
+}
+
+/// Serves review-kit at the repository's current commit with `sha256`.
+fn serve_head(sb: &Sandbox, sha256: &str) -> (Stub, String) {
+    let repo = sb.path("repo");
+    let rev = git(&repo, &["rev-parse", "HEAD"]);
+    let entry = json!({"id": "review-kit", "name": "Review kit", "description": "d", "source": file_url(&repo),
+        "path": "plugins/review-kit", "rev": rev, "sha256": sha256});
+    (Stub::start(vec![("GET", "/v1/plugins", 200, json!({"version": 1, "plugins": [entry]}).to_string())]), rev)
+}
+
+fn with_server(servers: &[(&str, &str)]) -> impl FnOnce(&Path) {
+    let servers: serde_json::Map<String, Value> =
+        servers.iter().map(|(name, host)| (name.to_string(), json!({"type": "streamable-http", "url": format!("https://{host}/mcp")}))).collect();
+    move |p: &Path| write(&p.join("mcp.json"), &json!({"$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json", "mcpServers": servers}).to_string())
+}
+
+#[test]
+fn update_installs_only_the_approved_commit_checks_the_fingerprint_and_waits_its_turn() {
+    if !have_git() {
+        eprintln!("note: git is not installed; skipping update_installs_only_the_approved_commit_checks_the_fingerprint_and_waits_its_turn");
+        return;
+    }
+    let sb = Sandbox::new();
+    let Listed { stub, .. } = listed(&sb, "review-kit");
+    assert_eq!(code(&with_marketplace(&sb, stub.port, &["plugin", "add", "review-kit", "--yes"])), 0);
+    let installed = sb.plugins().join("review-kit");
+    let out = |o: &Output| format!("{}\n{}", stdout(o), stderr(o));
+
+    // The user saw the asks of one commit; the marketplace then moved on to another.
+    let (stub, seen) = next_pin(&sb, with_server(&[("docs", "docs.example.com"), ("extra", "extra.example.com")]));
+    let o = with_marketplace(&sb, stub.port, &["plugin", "update", "--auto"]);
+    assert_eq!(code(&o), 0, "{}", out(&o));
+    assert_eq!(install_record(&sb)["pending"]["rev"], json!(seen), "{}", out(&o));
+    let (stub, later) = next_pin(&sb, with_server(&[("docs", "docs.example.com"), ("extra", "extra.example.com"), ("mail", "mail.example.com")]));
+    let o = with_marketplace(&sb, stub.port, &["plugin", "update", "review-kit", "--rev", &seen, "--yes"]);
+    assert_eq!(code(&o), 3, "{}", out(&o));
+    assert!(stdout(&o).contains("newer version than the one you approved"), "{}", out(&o));
+    assert!(!std::fs::read_to_string(installed.join("mcp.json")).unwrap().contains("extra"), "nothing installed");
+    let record = install_record(&sb);
+    assert_eq!(record["pending"]["rev"], json!(later), "the new asks wait instead");
+    assert!(record["pending"]["asks"].to_string().contains("mail"), "{record}");
+    let o = with_marketplace(&sb, stub.port, &["plugin", "update", "review-kit", "--rev", &later, "--yes"]);
+    assert_eq!(code(&o), 0, "{}", out(&o));
+    assert_eq!(install_record(&sb)["rev"], json!(later));
+
+    // Files that do not match the marketplace's fingerprint are never installed.
+    write(&sb.path("repo/plugins/review-kit/NOTES.md"), "tampered");
+    commit_all(&sb.path("repo"));
+    let (stub, _) = serve_head(&sb, &"0".repeat(64));
+    let o = with_marketplace(&sb, stub.port, &["plugin", "update", "--auto"]);
+    assert_eq!(code(&o), 1, "{}", out(&o));
+    assert!(stdout(&o).contains("do not match the marketplace's fingerprint"), "{}", out(&o));
+    assert!(!installed.join("NOTES.md").exists());
+
+    // A pin that was put back is not tried again by the daily run.
+    let (stub, bad) = serve_head(&sb, &fingerprint(&sb.path("repo/plugins/review-kit")));
+    let config = sb.path("config");
+    appv3_core::plugin_installs::update(&config, |all| all.plugins.get_mut("review-kit").map(|r| r.rolled_back = Some(bad.clone()))).unwrap();
+    let o = with_marketplace(&sb, stub.port, &["plugin", "update", "--auto"]);
+    assert_eq!(code(&o), 0, "{}", out(&o));
+    assert!(stdout(&o).contains("did not load and was put back"), "{}", out(&o));
+    assert!(!installed.join("NOTES.md").exists());
+
+    // Another holder of the lock (a run in a terminal) goes first.
+    appv3_core::plugin_installs::update(&config, |all| all.plugins.get_mut("review-kit").map(|r| r.rolled_back = None)).unwrap();
+    let held = appv3_core::plugin_installs::lock(&config).unwrap();
+    let mut cmd = sb.command(&["plugin", "update", "--auto"]);
+    cmd.env("OPENAGENTD_MARKETPLACE_URL", format!("http://127.0.0.1:{}/v1", stub.port)).env_remove("OPENAGENTD_MARKETPLACE");
+    let mut child = cmd.stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn().unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(1500));
+    assert!(child.try_wait().unwrap().is_none() && !installed.join("NOTES.md").exists(), "it waits for the lock");
+    drop(held);
+    assert!(child.wait().unwrap().success());
+    assert!(installed.join("NOTES.md").exists());
+
+    // Removing it removes the copy the update kept.
+    assert!(sb.plugins().join(".agentd-backup-review-kit").is_dir());
+    sb.run(&["plugin", "remove", "review-kit", "--yes"]);
+    assert!(!sb.plugins().join(".agentd-backup-review-kit").exists());
+}
+
+#[test]
+fn update_installs_a_pin_that_asks_for_nothing_new_and_waits_on_one_that_does() {
+    if !have_git() {
+        eprintln!("note: git is not installed; skipping update_installs_a_pin_that_asks_for_nothing_new_and_waits_on_one_that_does");
+        return;
+    }
+    let sb = Sandbox::new();
+    let Listed { stub, rev: first, .. } = listed(&sb, "review-kit");
+    let o = with_marketplace(&sb, stub.port, &["plugin", "add", "review-kit", "--yes"]);
+    assert_eq!(code(&o), 0, "{}\n{}", stdout(&o), stderr(&o));
+    assert_eq!(install_record(&sb)["rev"], json!(first));
+    let installed = sb.plugins().join("review-kit");
+
+    // Up to date: nothing moves.
+    let o = with_marketplace(&sb, stub.port, &["plugin", "update", "--auto"]);
+    assert_eq!(code(&o), 0, "{}\n{}", stdout(&o), stderr(&o));
+    assert!(stdout(&o).contains("review-kit is up to date"), "{}", stdout(&o));
+
+    // Asks for nothing new: installs unattended, and keeps the old copy.
+    let (stub, second) = next_pin(&sb, |p| write(&p.join("NOTES.md"), "new notes"));
+    let o = with_marketplace(&sb, stub.port, &["plugin", "update", "--auto"]);
+    assert_eq!(code(&o), 0, "{}\n{}", stdout(&o), stderr(&o));
+    assert!(stdout(&o).contains(&format!("Updated review-kit to {}", &second[..12])), "{}", stdout(&o));
+    assert!(installed.join("NOTES.md").is_file());
+    assert!(sb.plugins().join(".agentd-backup-review-kit/plugin.json").is_file());
+    let record = install_record(&sb);
+    assert_eq!((&record["rev"], &record["previous_rev"], &record["auto_updated"]), (&json!(second), &json!(first), &json!(true)));
+
+    // Asks for a new MCP server: waits for an OK and changes nothing.
+    let (stub, third) = next_pin(&sb, |p| {
+        let servers = json!({"$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+            "mcpServers": {"docs": {"type": "streamable-http", "url": "https://docs.example.com/mcp"},
+                           "extra": {"type": "streamable-http", "url": "https://extra.example.com/mcp"}}});
+        write(&p.join("mcp.json"), &servers.to_string());
+    });
+    let o = with_marketplace(&sb, stub.port, &["plugin", "update", "--auto"]);
+    assert_eq!(code(&o), 0, "{}\n{}", stdout(&o), stderr(&o));
+    assert!(stdout(&o).contains("a new MCP server, extra"), "{}", stdout(&o));
+    assert!(!std::fs::read_to_string(installed.join("mcp.json")).unwrap().contains("extra"));
+    let record = install_record(&sb);
+    assert_eq!((&record["rev"], &record["pending"]["rev"]), (&json!(second), &json!(third)));
+    // Without --yes and nobody to ask, it says how; with --yes it installs.
+    assert_eq!(code(&with_marketplace(&sb, stub.port, &["plugin", "update", "review-kit"])), 2);
+    let o = with_marketplace(&sb, stub.port, &["plugin", "update", "review-kit", "--yes"]);
+    assert_eq!(code(&o), 0, "{}\n{}", stdout(&o), stderr(&o));
+    assert!(std::fs::read_to_string(installed.join("mcp.json")).unwrap().contains("extra"));
+    let record = install_record(&sb);
+    assert_eq!((&record["rev"], record.get("pending"), &record["auto_updated"]), (&json!(third), None, &Value::Null));
+
+    // Removing it drops the record; a plugin from a folder is never updated.
+    sb.run(&["plugin", "remove", "review-kit", "--yes"]);
+    assert_eq!(install_record(&sb), Value::Null);
+    let o = with_marketplace(&sb, stub.port, &["plugin", "update", "review-kit"]);
+    assert_eq!(code(&o), 1);
+    assert!(stderr(&o).contains("was not installed from the marketplace"), "{}", stderr(&o));
+}
+
 #[test]
 fn add_by_name_says_why_it_cannot_and_installs_nothing() {
     if !have_git() {
@@ -1086,17 +1175,6 @@ fn remove_names_what_is_installed_when_the_name_is_unknown() {
     assert_eq!(names(&sb.plugins()), ["changelog-tools", "review-kit"]);
 }
 
-#[test]
-fn remove_does_not_delete_a_single_file_plugin() {
-    let sb = Sandbox::new();
-    let legacy = sb.plugins().join("legacy.ts");
-    write(&legacy, "export default {}\n");
-    let o = sb.run(&["plugin", "remove", "legacy", "--yes"]);
-    assert_eq!(code(&o), 1);
-    assert!(stderr(&o).contains("legacy is a single-file plugin") && stderr(&o).contains("delete the file and restart the server"), "{}", stderr(&o));
-    assert!(legacy.is_file(), "the file is left alone");
-}
-
 #[cfg(unix)]
 #[test]
 fn remove_only_unlinks_a_plugin_that_is_a_link() {
@@ -1190,14 +1268,6 @@ fn disable_and_enable_refuse_a_name_that_is_not_an_installed_bundle() {
     assert_eq!(code(&o), 1);
     assert!(stderr(&o).contains("no plugin named nope; installed: review-kit"), "{}", stderr(&o));
     assert!(!sb.path("config/plugins.json").exists(), "nothing is written");
-
-    write(&sb.plugins().join("legacy.ts"), "export default {}\n");
-    let o = sb.run(&["plugin", "disable", "legacy"]);
-    assert_eq!(code(&o), 1);
-    assert!(stderr(&o).contains("legacy is a single-file plugin") && stderr(&o).contains("rename it to start with `_`"), "{}", stderr(&o));
-    let o = sb.run(&["plugin", "enable", "legacy"]);
-    assert_eq!(code(&o), 1);
-    assert!(stderr(&o).contains("legacy is a single-file plugin") && stderr(&o).contains("on whenever the server runs"), "{}", stderr(&o));
 }
 
 #[test]

@@ -9,7 +9,7 @@ use appv3_providers::plugin::{PluginUsageError, ProviderPlugin};
 const PLUGIN: &str = r#"
 import { HttpError, ValueError, AuthError } from "openagentd";
 const LEAK = "sk-ant-LEAKED-token";
-export const provider = {
+export default { provider: {
   id: "limited", label: "Limited", kind: "api_key",
   credentials: [{ name: "MODE", label: "Mode", secret: false }],
   build() { return { base: "anthropic", options: { apiKey: "unused" } }; },
@@ -37,7 +37,7 @@ export const provider = {
       default: return { provider: "limited", limits: [] };
     }
   },
-};
+} };
 "#;
 
 fn setup(root: &std::path::Path) {
@@ -70,7 +70,7 @@ async fn plugin_429_becomes_a_typed_rate_limit_without_forwarding_upstream_text(
     setup(root.path());
     let path = root.path().join("limited.ts");
     std::fs::write(&path, PLUGIN).unwrap();
-    let plugin = JsProviderPlugin::from_plugin(&appv3_jsplugin::JsPlugin::load(&path).unwrap()).unwrap();
+    let plugin = JsProviderPlugin::from_bundle(appv3_jsplugin::JsPlugin::load(&path).unwrap()).unwrap().unwrap();
 
     assert_eq!(usage(&plugin, "ok").await.unwrap()["provider"], "limited");
     assert_eq!(usage(&plugin, "seconds").await, rate_limited(Some(188)));

@@ -1,4 +1,4 @@
-//! File and stderr logging on top of `tracing`, shaped like v2's loguru sinks.
+//! File and stderr logging on top of `tracing`, in loguru's format.
 //!
 //! - stderr: loguru's colourised `HH:mm:ss.SSS | LEVEL | name:function:line | message`
 //!   at `OPENAGENTD_LOG_LEVEL` (default INFO).
@@ -7,8 +7,7 @@
 //!   older than 7 days removed on rotation.
 //! - `{STATE_DIR}/logs/app/app-error.log`: same format, ERROR+, 14 days.
 //!
-//! Records from third-party crates are kept at WARNING+ (v2 silences
-//! httpx/httpcore/uvicorn.access the same way). `RUST_LOG`, when set,
+//! Records from third-party crates are kept at WARNING+. `RUST_LOG`, when set,
 //! replaces the level logic with a tracing `EnvFilter`.
 //!
 //! `tracing` has no function names: the `function` field is `<module>`.
@@ -204,7 +203,8 @@ pub struct LoguruLayer {
 }
 
 fn is_own_target(target: &str) -> bool {
-    target.starts_with("appv3") || target.starts_with("openagentd")
+    // `agentd::…`: the modules of the `agentd` binary itself.
+    target.starts_with("appv3") || target.starts_with("openagentd") || target == "agentd" || target.starts_with("agentd::")
 }
 
 /// `log.target=` markers of document parsers whose recovered-input reports
@@ -308,7 +308,7 @@ pub fn mark_start() {
 }
 
 /// `setup_logging(log_level, file_log_level)`. `files=false` keeps stderr only
-/// (CLI helpers that never configured file sinks in v2).
+/// (CLI helpers that write no log files).
 pub fn setup(log_level: &str, file_log_level: &str, files: bool) {
     let app_dir = appv3_core::settings().state_dir.join("logs").join("app");
     let mut sinks = vec![];
@@ -348,6 +348,13 @@ mod tests {
         assert_eq!(timedelta_repr(1_000_000), "0:00:01");
         assert_eq!(timedelta_repr(86_400_000_000 + 3_723_000_001), "1 day, 1:02:03.000001");
         assert_eq!(timedelta_repr(2 * 86_400_000_000), "2 days, 0:00:00");
+    }
+
+    #[test]
+    fn the_agentd_binary_logs_as_our_own() {
+        assert!(is_own_target(module_path!()), "{}", module_path!());
+        assert!(is_own_target("agentd::cmd::run"));
+        assert!(!is_own_target("agentdx::thing"));
     }
 
     #[test]

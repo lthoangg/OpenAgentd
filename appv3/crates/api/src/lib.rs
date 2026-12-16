@@ -1,5 +1,5 @@
 //! HTTP API on axum. Every route lives under
-//! `/api/*` exactly as in v2; there is no static SPA mount.
+//! `/api/*`; there is no static SPA mount.
 #![deny(unsafe_code)]
 
 pub mod cloud;
@@ -14,6 +14,7 @@ pub mod mux;
 pub mod network_access;
 pub mod observability;
 pub mod plugin_ui;
+pub mod plugin_updates;
 pub mod plugins;
 pub mod providers;
 pub mod routes;
@@ -45,7 +46,7 @@ pub fn registry_refresh_gate() -> std::sync::Arc<tokio::sync::RwLock<()>> {
     G.get_or_init(Default::default).clone()
 }
 
-/// `create_app()` — routers + v2 middleware stack.
+/// `create_app()` — routers + middleware stack.
 pub fn create_app(state: AppState, policy: Policy) -> Router {
     let cors = middleware::Cors::new(appv3_core::settings().cors_origins.as_deref(), &policy);
     routes::router()

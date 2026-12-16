@@ -299,25 +299,3 @@ fn natives_called_by_a_bundle_learn_which_environment_variables_it_may_read() {
     let none = load(ECHO);
     assert_eq!(call(&none, "echo", &[json!({})]).unwrap(), json!({"$sandbox": {"env": []}}));
 }
-
-/// A single-file plugin is not a bundle: it is not tagged, and its credentials work as they always did.
-#[test]
-fn a_single_file_plugin_is_not_tagged_and_keeps_its_credentials() {
-    cache();
-    let dir = tempfile::tempdir().unwrap();
-    let file = dir.path().join("v1.ts");
-    std::fs::write(
-        &file,
-        r#"
-import { credentialStore, native } from "openagentd";
-export function echo(arg: any) { return native("http.statusMessage", arg); }
-export function secret() { return credentialStore("never-accepted").get("k"); }
-"#,
-    )
-    .unwrap();
-    let p = JsPlugin::load(&file).unwrap();
-    let run = |method: &str, args: &[Value]| p.call_blocking(&Target::export(""), method, args, Mode::Value).unwrap().value;
-    assert_eq!(run("echo", &[json!({"x": 1})]), json!({"x": 1}));
-    assert_eq!(run("echo", &[json!({"$sandbox": {"env": ["X"]}})]), json!({"$sandbox": {"env": ["X"]}}));
-    assert_eq!(run("secret", &[]), json!("secret-of-never-accepted"));
-}

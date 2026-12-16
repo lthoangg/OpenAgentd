@@ -153,7 +153,7 @@ async fn http_api_end_to_end() {
     assert!(live["capabilities"].as_array().unwrap().iter().any(|c| c == "api.plugins"), "{live}");
     let (st, plugins) = c.json("GET", "/api/plugins", None).await;
     assert_eq!(st, StatusCode::OK);
-    assert!(plugins["plugins"].is_array() && plugins["unported"].is_array(), "{plugins}");
+    assert!(plugins["bundles"].is_array() && plugins.get("plugins").is_none(), "{plugins}");
 
     // ── first-run workspace: the built-in agent waits for a model ─────────
     let (st, v) = c.json("GET", "/api/agent/settings", None).await;
@@ -1635,7 +1635,7 @@ async fn history_paging_flow(c: &Client, pool: &appv3_db::DbPool, ws: &std::path
     assert_eq!(older["members"], json!([]), "older pages must not re-send member rows");
     assert!(older["lead"]["estimated_cost_usd"].is_null(), "older pages skip the session-wide totals: {older}");
 
-    // Cursors are `seq[|id]` and uuid7 ids; v2-era timestamp cursors are gone.
+    // Cursors are `seq[|id]` and uuid7 ids; timestamp cursors are gone.
     let seq_only = cursor.split('|').next().unwrap();
     let (st, by_seq) = c.json("GET", &format!("/api/agent/{lid}/history?before={seq_only}"), None).await;
     assert_eq!(st, StatusCode::OK, "{by_seq}");
@@ -2225,8 +2225,6 @@ async fn plan_review_flow(c: &Client, pool: &appv3_db::DbPool, ws: &std::path::P
     use appv3_agent::plan::{self, PlanChange, PlanTarget};
     let new = appv3_db::NewSession { workspace: ws.display().to_string(), ..Default::default() };
     let psid = appv3_db::codec::api_uuid(&appv3_db::create_session(pool, new).await.unwrap().id);
-    // An older release left this session in Plan mode; nothing reads that now.
-    sqlx::query("UPDATE chat_sessions SET interaction_mode = 'plan' WHERE id = ?").bind(appv3_db::codec::db_id(&psid)).execute(pool).await.unwrap();
     let dir = appv3_tools::paths::session_artifacts_dir(Some(&psid));
     let saved = plan::save_agent(&dir, PlanTarget::Workspace { root: ws, session_id: &psid }, PlanChange::Write("# Ship it\n1. Build")).unwrap();
     let plan_uri = format!("/api/agent/sessions/{psid}/plan");

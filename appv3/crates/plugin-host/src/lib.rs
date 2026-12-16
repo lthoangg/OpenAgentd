@@ -20,8 +20,8 @@ pub use types::{CallResult, CommandCtx, Mode, PluginError, RuntimeKind, Target, 
 
 use async_trait::async_trait;
 use serde_json::Value;
-use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, OnceLock, RwLock};
+use std::path::Path;
+use std::sync::{Arc, OnceLock, RwLock};
 
 /// A loaded plugin instance, regardless of whether it runs in QuickJS or Luau.
 #[async_trait]
@@ -87,24 +87,4 @@ pub fn load_plugin(path: &Path, opts: LoadOptions) -> Result<Arc<dyn LoadedPlugi
         return Err(format!("no plugin runtime registered for '.{ext}' ({})", path.display()));
     };
     rt.load(path, opts)
-}
-
-fn problem_list() -> &'static Mutex<Vec<(PathBuf, String)>> {
-    static P: OnceLock<Mutex<Vec<(PathBuf, String)>>> = OnceLock::new();
-    P.get_or_init(Default::default)
-}
-
-/// Record why a single-file plugin failed to load or was rejected by a consumer,
-/// so the plugin status API can show it.
-pub fn report_problem(path: &Path, message: impl Into<String>) {
-    let message = message.into();
-    let mut list = problem_list().lock().unwrap();
-    if !list.iter().any(|(p, m)| p == path && *m == message) {
-        list.push((path.to_path_buf(), message));
-    }
-}
-
-/// Problems recorded for single-file plugins (in report order).
-pub fn problems() -> Vec<(PathBuf, String)> {
-    problem_list().lock().unwrap().clone()
 }

@@ -1,7 +1,7 @@
 //! `agentd plugin list`: the installed plugins and their state, from the
 //! running server when there is one, else from the plugin folders.
 
-use super::render::{blank, emit, exact, heading, ind, inline, note, pad, plural, sp, verdict, Line, Tone};
+use super::render::{blank, emit, exact, ind, inline, note, pad, plural, sp, verdict, Line, Tone};
 use super::server::{state_tone, strings, text_of, Api, Reply};
 use super::{installed, Ctx, Installed};
 use crate::net::http_get_with_headers;
@@ -38,15 +38,6 @@ impl Row {
         let tools = self.tools.map_or_else(|| "has code".to_string(), |n| plural(n, "tool", "tools"));
         format!("{}, {}, {tools}", plural(self.skills, "skill", "skills"), plural(self.mcp_servers, "MCP server", "MCP servers"))
     }
-}
-
-/// A plugin of one file (`*.ts` / `*.js`), the kind that came before bundles.
-#[derive(Debug, PartialEq, Eq)]
-struct SingleFile {
-    file: String,
-    status: String,
-    detail: String,
-    errors: Vec<String>,
 }
 
 fn server_row(b: &Value) -> Row {
@@ -123,78 +114,20 @@ fn render_rows(rows: &[Row]) -> Vec<Line> {
     out
 }
 
-fn render_single_files(files: &[SingleFile]) -> Vec<Line> {
-    if files.is_empty() {
-        return vec![];
-    }
-    let width = files.iter().map(|f| exact(&f.file).chars().count()).max().unwrap_or(0);
-    let status = files.iter().map(|f| f.status.chars().count()).max().unwrap_or(0);
-    let mut out = vec![blank(), heading("Single-file plugins (legacy)")];
-    out.push(vec![ind(4), sp(Tone::Dim, "Only folder plugins can add commands, panels and settings. Move one with: agentd plugin migrate <file>")]);
-    for f in files {
-        let tone = match f.status.as_str() {
-            "loaded" => Tone::Good,
-            "error" => Tone::Bad,
-            _ => Tone::Dim,
-        };
-        out.push(vec![ind(4), sp(Tone::Bold, pad(&exact(&f.file), width)), ind(2), sp(tone, pad(&f.status, status)), ind(2), sp(Tone::Dim, inline(&f.detail, 120))]);
-        out.extend(f.errors.iter().map(|e| note(6, Tone::Bad, "✗", e)));
-    }
-    out
-}
-
 const ADD_HINT: &str = "agentd plugin add <folder or git URL>";
 
-/// What an empty bundle list says: nothing at all is installed, or only
-/// single-file plugins (listed below it) are.
-fn no_bundles(others: bool) -> Line {
-    if others {
-        vec![ind(2), sp(Tone::Dim, format!("No plugin folders yet. Add one with: {ADD_HINT}"))]
-    } else {
-        vec![ind(2), sp(Tone::Dim, format!("No plugin is installed. Add one with: {ADD_HINT}"))]
-    }
+/// What an empty plugin list says.
+fn no_bundles() -> Line {
+    vec![ind(2), sp(Tone::Dim, format!("No plugin is installed. Add one with: {ADD_HINT}"))]
 }
 
 /// The "Plugins" of a running server: `GET /api/plugins`.
 fn server_view(body: &Value, at: &str) -> Vec<Line> {
     let mut out = vec![vec![ind(2), sp(Tone::Bold, "Plugins"), ind(2), sp(Tone::Dim, format!("from the server at {at}"))], blank()];
-    let python = body.get("unported").and_then(Value::as_array).map(|a| a.iter().filter_map(|p| p.get("file").and_then(Value::as_str)).collect::<Vec<_>>()).unwrap_or_default();
-    let has_files = body.get("plugins").and_then(Value::as_array).is_some_and(|a| !a.is_empty()) || !python.is_empty();
     match body.get("bundles").and_then(Value::as_array) {
         None => out.push(vec![ind(2), sp(Tone::Dim, "This server does not report plugin bundles.")]),
-        Some(list) if list.is_empty() => out.push(no_bundles(has_files)),
+        Some(list) if list.is_empty() => out.push(no_bundles()),
         Some(list) => out.extend(render_rows(&list.iter().map(server_row).collect::<Vec<_>>())),
-    }
-    let files: Vec<SingleFile> = body
-        .get("plugins")
-        .and_then(Value::as_array)
-        .map(|a| {
-            a.iter()
-                .map(|p| {
-                    let mut detail = vec![];
-                    if let Some(id) = p.get("provider").and_then(Value::as_str) {
-                        detail.push(format!("provider {id}"));
-                    }
-                    let hooks = strings(p.get("hooks"));
-                    if !hooks.is_empty() {
-                        detail.push(format!("hooks {}", hooks.join(", ")));
-                    }
-                    SingleFile {
-                        file: p.get("file").and_then(Value::as_str).unwrap_or("?").to_string(),
-                        status: text_of(p, "status"),
-                        detail: detail.join("; "),
-                        errors: strings(p.get("errors")),
-                    }
-                })
-                .collect()
-        })
-        .unwrap_or_default();
-    out.extend(render_single_files(&files));
-    if !python.is_empty() {
-        let width = python.iter().map(|f| exact(f).chars().count()).max().unwrap_or(0);
-        out.push(blank());
-        out.push(heading("Not loaded"));
-        out.extend(python.iter().map(|f| vec![ind(4), sp(Tone::Bold, pad(&exact(f), width)), ind(2), sp(Tone::Dim, "Python plugins are not supported")]));
     }
     let dirs = strings(body.get("dirs"));
     if !dirs.is_empty() {
@@ -223,25 +156,14 @@ fn disk_view(ctx: &Ctx, reason: Line) -> Vec<Line> {
     let items = installed(&ctx.dirs, &ctx.data_root);
     let rows = disk_rows(&items, &disabled(&ctx.config_dir));
     let mut out = vec![vec![ind(2), sp(Tone::Bold, "Plugins")], reason, blank()];
-    let file_paths = appv3_jsplugin::plugin_files(&ctx.dirs);
     if rows.is_empty() {
-        out.push(no_bundles(!file_paths.is_empty()));
+        out.push(no_bundles());
     }
     out.extend(render_rows(&rows));
     if rows.iter().any(|r| r.tools.is_none()) {
         out.push(blank());
         out.push(vec![ind(2), sp(Tone::Dim, "Tools come from plugin code, which only a running server loads.")]);
     }
-    let files: Vec<SingleFile> = file_paths
-        .iter()
-        .map(|f| SingleFile {
-            file: f.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(),
-            status: "on disk".to_string(),
-            detail: "a running server loads it at start".to_string(),
-            errors: vec![],
-        })
-        .collect();
-    out.extend(render_single_files(&files));
     out.push(blank());
     out.push(vec![ind(2), sp(Tone::Dim, format!("Folders  {}", ctx.dirs.iter().map(|d| exact(&d.to_string_lossy())).collect::<Vec<_>>().join(", ")))]);
     out
@@ -278,12 +200,6 @@ mod tests {
     fn the_server_view_lists_bundles_with_state_counts_and_problems() {
         let body = json!({
             "dirs": ["/cfg/plugins"],
-            "plugins": [
-                {"name": "scrub", "file": "scrub.ts", "path": "/cfg/plugins/scrub.ts", "status": "loaded", "provider": null, "hooks": ["tool.after"], "errors": []},
-                {"name": "bad", "file": "bad.ts", "path": "/cfg/plugins/bad.ts", "status": "error", "provider": null, "hooks": [], "errors": ["bad.ts:1:5: Unexpected token"]},
-                {"name": "acme", "file": "acme.ts", "path": "/cfg/plugins/acme.ts", "status": "loaded", "provider": "acme", "hooks": [], "errors": []}
-            ],
-            "unported": [{"name": "old", "file": "old.py", "path": "/cfg/plugins/old.py"}],
             "bundles": [
                 {"name": "changelog-tools", "version": "1.2.0", "description": "d", "path": "/p", "enabled": true, "state": "running",
                  "errors": [], "warnings": ["plugin.json: unknown field 'x' ignored"],
@@ -306,16 +222,6 @@ mod tests {
                 "  broken           0.1.0  enabled   failed    0 skills, 0 MCP servers, 0 tools",
                 "    ✗ start mcp: boom [2J",
                 "",
-                "  Single-file plugins (legacy)",
-                "    Only folder plugins can add commands, panels and settings. Move one with: agentd plugin migrate <file>",
-                "    scrub.ts  loaded  hooks tool.after",
-                "    bad.ts    error",
-                "      ✗ bad.ts:1:5: Unexpected token",
-                "    acme.ts   loaded  provider acme",
-                "",
-                "  Not loaded",
-                "    old.py  Python plugins are not supported",
-                "",
                 "  Folders  /cfg/plugins",
             ]
         );
@@ -323,32 +229,12 @@ mod tests {
 
     #[test]
     fn a_server_without_bundles_or_with_none_says_so() {
-        let old = json!({"dirs": [], "plugins": [], "unported": []});
+        let old = json!({"dirs": []});
         assert_eq!(text(&server_view(&old, "h:1")), ["  Plugins  from the server at h:1", "", "  This server does not report plugin bundles."]);
-        let none = json!({"dirs": ["/d"], "plugins": [], "unported": [], "bundles": []});
+        let none = json!({"dirs": ["/d"], "bundles": []});
         assert_eq!(
             text(&server_view(&none, "h:1")),
             ["  Plugins  from the server at h:1", "", "  No plugin is installed. Add one with: agentd plugin add <folder or git URL>", "", "  Folders  /d"]
-        );
-        // Single-file plugins only: the bundle line must not say nothing is installed.
-        let files = json!({"dirs": ["/d"], "plugins": [{"file": "agy_auth.ts", "status": "loaded", "provider": "agy"}], "unported": [{"file": "rtk_rewrite.py"}, {"file": "secret_scrubber.py"}], "bundles": []});
-        assert_eq!(
-            text(&server_view(&files, "h:1")),
-            [
-                "  Plugins  from the server at h:1",
-                "",
-                "  No plugin folders yet. Add one with: agentd plugin add <folder or git URL>",
-                "",
-                "  Single-file plugins (legacy)",
-                "    Only folder plugins can add commands, panels and settings. Move one with: agentd plugin migrate <file>",
-                "    agy_auth.ts  loaded  provider agy",
-                "",
-                "  Not loaded",
-                "    rtk_rewrite.py      Python plugins are not supported",
-                "    secret_scrubber.py  Python plugins are not supported",
-                "",
-                "  Folders  /d",
-            ]
         );
     }
 

@@ -33,7 +33,7 @@ const BUN_ASSETS: &[(&str, &str, &str, &str)] = &[
     ("windows", "x86_64", "bun-windows-x64-baseline.zip", "538f9c846355d9e847b2671bc00c47da4229a0befb24df3282b739770f3b475f"),
 ];
 
-/// Test seams (v2 tests monkeypatch the equivalent module attributes).
+/// Test seams: tests point these at local servers.
 #[derive(Debug, Clone)]
 pub struct Endpoints {
     pub pypi_base: String,
@@ -63,7 +63,7 @@ fn endpoints() -> Endpoints {
     endpoints_lock().read().unwrap().clone()
 }
 
-/// Python exception categories that v2 callers branch on.
+/// The failure categories callers branch on.
 #[derive(Debug, Clone)]
 pub enum InstallError {
     Permission(String),

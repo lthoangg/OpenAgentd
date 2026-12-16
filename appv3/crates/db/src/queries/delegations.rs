@@ -159,6 +159,57 @@ pub async fn senders_with_waiting_delegations(pool: &DbPool) -> Result<Vec<Strin
     Ok(rows.iter().map(|s| api_uuid(s)).collect())
 }
 
+/// What `session` owes `sender` in a final reply, oldest first: every
+/// answer it wrote for `sender`'s requests since it last replied to
+/// `sender` (a completed `reply_from` row in `sender`). So an answer held
+/// while the session's own work ran, then overtaken by the sender's next
+/// request, still goes out. An answer belongs to the newest request any
+/// session sent before it; a prompt the user typed in between steers that
+/// request's work and keeps it.
+///
+/// A reply names the newest answer it covered (`reply_from.through`, a
+/// `seq` in `session`). Its row's `created_at` is no bound: a reply queued
+/// while the sender was busy takes the time it left the queue, after
+/// answers it never carried. Replies written before `through` existed fall
+/// back to that time.
+pub async fn owed_answers(pool: &DbPool, sender: &str, session: &str) -> Result<Vec<String>> {
+    let (through, since): (Option<i64>, Option<String>) = sqlx::query_as(
+        "SELECT MAX(json_extract(extra, '$.reply_from.through')), MAX(created_at) FROM session_messages WHERE session_id = ? AND extra LIKE '%\"reply_from\"%' \
+         AND json_extract(extra, '$.reply_from.session_id') = ? AND json_extract(extra, '$.reply_from.status') = 'completed'",
+    )
+    .bind(db_id(sender))
+    .bind(api_uuid(session))
+    .fetch_one(pool)
+    .await?;
+    let after = if through.is_some() { "seq > ?" } else { "created_at > ?" };
+    let sql = format!(
+        "SELECT seq, content FROM session_messages WHERE session_id = ? AND role = 'assistant' AND kind = 'chat' AND {after} \
+         AND (tool_calls IS NULL OR tool_calls IN ('', '[]', 'null')) AND TRIM(COALESCE(content, '')) <> '' ORDER BY seq, id"
+    );
+    let query = sqlx::query_as::<_, (i64, String)>(sqlx::AssertSqlSafe(&*sql)).bind(db_id(session));
+    let answers = match through {
+        Some(seq) => query.bind(seq).fetch_all(pool).await?,
+        None => query.bind(since.unwrap_or_default()).fetch_all(pool).await?,
+    };
+    let sender = api_uuid(sender);
+    let mut owed = Vec::new();
+    for (seq, content) in answers {
+        let from: Option<Option<String>> = sqlx::query_scalar(
+            "SELECT json_extract(extra, '$.sent_from.session_id') FROM session_messages WHERE session_id = ? AND role = 'user' \
+             AND kind = 'chat' AND seq < ? AND extra LIKE '%\"sent_from\"%' AND json_extract(extra, '$.sent_from') IS NOT NULL \
+             ORDER BY seq DESC, id DESC LIMIT 1",
+        )
+        .bind(db_id(session))
+        .bind(seq)
+        .fetch_optional(pool)
+        .await?;
+        if from.flatten().is_some_and(|f| api_uuid(&f) == sender) {
+            owed.push(content);
+        }
+    }
+    Ok(owed)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -203,5 +254,57 @@ mod tests {
         assert_eq!(delegations_from(&pool, &lead).await.unwrap().len(), 1);
         crate::delete_session_rows(&pool, &lead).await.unwrap();
         assert!(delegations_to(&pool, &other).await.unwrap().is_empty(), "a deleted sender is owed nothing");
+    }
+
+    #[tokio::test]
+    async fn a_reply_owes_every_answer_to_the_senders_requests_since_its_last_reply() {
+        use crate::{save_message, NewMessage};
+        use serde_json::Map;
+        let dir = tempfile::tempdir().unwrap();
+        let pool = create_pool(dir.path().join("d.db")).await.unwrap();
+        let (lead, child, other) = (session(&pool).await, session(&pool).await, session(&pool).await);
+        let at = |n: u32| Some(format!("2026-01-01 00:00:{n:02}.000000"));
+        let extra = |key: &str, v: Value| Some(Map::from_iter([(key.to_string(), v)]));
+        let request =
+            |from: &str, n: u32| NewMessage { extra: extra("sent_from", json!({"session_id": api_uuid(from), "hops": 1})), created_at: at(n), ..NewMessage::user("do it") };
+        let answer = |text: &str, n: u32| NewMessage { created_at: at(n), ..NewMessage::assistant(Some(text.into())) };
+        let reply = |status: &str, n: u32| NewMessage {
+            extra: extra("reply_from", json!({"session_id": api_uuid(&child), "status": status})),
+            created_at: at(n),
+            ..NewMessage::user("reply")
+        };
+        let rows = [
+            request(&lead, 1),
+            answer("Started, waiting for it.", 2),
+            NewMessage { extra: extra("from_agent", json!("shell")), created_at: at(3), ..NewMessage::user("[Background command 1 succeeded]") },
+            answer("First is done.", 4),
+            request(&other, 5),
+            answer("For the other session.", 6),
+            request(&lead, 7),
+            NewMessage { tool_calls: Some(json!([{"id": "c1"}])), created_at: at(8), ..NewMessage::assistant(Some("Looking.".into())) },
+            answer("Second is done.", 9),
+        ];
+        for row in rows {
+            save_message(&pool, &child, row).await.unwrap();
+        }
+        assert_eq!(owed_answers(&pool, &lead, &child).await.unwrap(), ["Started, waiting for it.", "First is done.", "Second is done."]);
+        save_message(&pool, &lead, reply("stopped", 10)).await.unwrap();
+        assert_eq!(owed_answers(&pool, &lead, &child).await.unwrap().len(), 3, "a notice of a stopped turn answered nothing");
+        save_message(&pool, &lead, reply("completed", 11)).await.unwrap();
+        assert!(owed_answers(&pool, &lead, &child).await.unwrap().is_empty(), "the reply carried them");
+        save_message(&pool, &child, request(&lead, 12)).await.unwrap();
+        let third = save_message(&pool, &child, answer("Third is done.", 13)).await.unwrap();
+        assert_eq!(owed_answers(&pool, &lead, &child).await.unwrap(), ["Third is done."]);
+
+        // The reply carrying "Third" waited in the sender's queue; it left it
+        // (and took that time) after the next answer was written.
+        save_message(&pool, &child, answer("Fourth is done.", 15)).await.unwrap();
+        let carried = NewMessage {
+            extra: extra("reply_from", json!({"session_id": api_uuid(&child), "status": "completed", "through": third.seq})),
+            created_at: at(16),
+            ..NewMessage::user("reply")
+        };
+        save_message(&pool, &lead, carried).await.unwrap();
+        assert_eq!(owed_answers(&pool, &lead, &child).await.unwrap(), ["Fourth is done."], "the reply's own time is not where it ended");
     }
 }

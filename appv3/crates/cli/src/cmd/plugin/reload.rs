@@ -38,13 +38,15 @@ pub(super) enum Change {
     Enabled,
     /// Turned off in `plugins.json`: still listed, in state `disabled`.
     Disabled,
+    /// Replaced by a newer version: reported like `Added`.
+    Updated,
 }
 
 impl Change {
     /// What a server that picks the change up by itself does, and what a stopped one does at its next start.
     fn on_its_own(self) -> (&'static str, &'static str) {
         match self {
-            Change::Added => ("loads the plugin on its own when the folder changes", "loads it when it next starts"),
+            Change::Added | Change::Updated => ("loads the plugin on its own when the folder changes", "loads it when it next starts"),
             Change::Removed => ("drops the plugin on its own when the folder changes", "drops it when it next starts"),
             Change::Enabled => ("turns the plugin on on its own when plugins.json changes", "turns it on when it next starts"),
             Change::Disabled => ("turns the plugin off on its own when plugins.json changes", "leaves it off when it next starts"),
@@ -53,7 +55,7 @@ impl Change {
 
     fn later(self) -> &'static str {
         match self {
-            Change::Added | Change::Enabled => "it loads the plugin when it next starts",
+            Change::Added | Change::Enabled | Change::Updated => "it loads the plugin when it next starts",
             Change::Removed => "it drops the plugin when it next starts",
             Change::Disabled => "it leaves the plugin off when it next starts",
         }
@@ -90,8 +92,10 @@ fn reload_lines(reply: &Reply, name: &str, change: Change, addr: &str) -> Vec<Li
                     say(Tone::Warn, "⚠", format!("The server reloaded but still reports {} as {}; see `agentd server logs`", exact(name), inline(&state, 40)))
                 }
             }
-            (None, Change::Added | Change::Enabled) => say(Tone::Warn, "⚠", format!("The server reloaded but does not list {}; see `agentd server logs`", exact(name))),
-            (Some(b), Change::Added | Change::Enabled) => {
+            (None, Change::Added | Change::Enabled | Change::Updated) => {
+                say(Tone::Warn, "⚠", format!("The server reloaded but does not list {}; see `agentd server logs`", exact(name)))
+            }
+            (Some(b), Change::Added | Change::Enabled | Change::Updated) => {
                 let state = text_of(b, "state");
                 let errors = strings(b.get("errors"));
                 let (mut tone, mut glyph, mut label) = (state_tone(&state).0, state_tone(&state).1, inline(&state, 40));

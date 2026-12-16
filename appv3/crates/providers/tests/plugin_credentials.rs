@@ -1,9 +1,26 @@
 use appv3_core::credentials as store;
 use appv3_providers::creds::CredentialStore;
 use appv3_providers::js_plugin::JsProviderPlugin;
-use appv3_providers::plugin::ProviderPlugin;
+use appv3_providers::plugin::{BundleProvider, PluginRef, ProviderPlugin};
 use serde_json::json;
 use std::sync::{Arc, Mutex};
+
+/// A plugin bundle's module, as far as providers go: it hands the kernel its provider.
+struct Bundle {
+    id: String,
+    provider: PluginRef,
+}
+
+#[async_trait::async_trait]
+impl appv3_kernel::Module for Bundle {
+    fn id(&self) -> &str {
+        &self.id
+    }
+    fn register(&self, r: &mut appv3_kernel::Registrar) -> anyhow::Result<()> {
+        r.add(BundleProvider(self.provider.clone()));
+        Ok(())
+    }
+}
 
 fn setup(root: &std::path::Path) {
     appv3_providers::http::skip_system_roots_for_tests();
@@ -30,17 +47,17 @@ async fn plugin_helpers_honor_the_pinned_credential_instead_of_the_active_one() 
     std::fs::write(
         &path,
         r#"
-export const provider = {
+export default { provider: {
   id: "scoped", label: "Scoped", kind: "api_key",
   credentials: [{ name: "PLUGIN_KEY", label: "Key", secret: true }],
   build() { return { base: "anthropic", options: { apiKey: "unused" } }; },
   isConfigured(c) { return c.get("PLUGIN_KEY") === "pinned"; },
   getUsage(c) { return { provider: "scoped", limits: [{ limit_name: c.get("PLUGIN_KEY") }] }; },
-};
+} };
 "#,
     )
     .unwrap();
-    let plugin = JsProviderPlugin::from_plugin(&appv3_jsplugin::JsPlugin::load(&path).unwrap()).unwrap();
+    let plugin = JsProviderPlugin::from_bundle(appv3_jsplugin::JsPlugin::load(&path).unwrap()).unwrap().unwrap();
     store::update(|f| {
         let mut active = store::Credential::new("Active");
         active.values.insert("PLUGIN_KEY".into(), "active".into());
@@ -63,7 +80,7 @@ async fn verify_oauth_isolation(root: &std::path::Path) {
     std::fs::write(
         &path,
         r#"
-export const provider = {
+export default { provider: {
   id: "accounts", label: "Accounts", kind: "oauth", supportsMultipleCredentials: true,
   build() { return { base: "anthropic", options: { apiKey: "unused" } }; },
   login(emit, ctx) {
@@ -83,11 +100,11 @@ export const provider = {
     emit("success", { id: c.readJson("pending.json").id });
   },
   getUsage(c) { return { provider: "accounts", limits: [{ limit_name: c.readOAuth()?.access_token ?? "revoked" }] }; },
-};
+} };
 "#,
     )
     .unwrap();
-    let plugin = JsProviderPlugin::from_plugin(&appv3_jsplugin::JsPlugin::load(&path).unwrap()).unwrap();
+    let plugin = JsProviderPlugin::from_bundle(appv3_jsplugin::JsPlugin::load(&path).unwrap()).unwrap().unwrap();
     assert!(plugin.info().supports_multiple_credentials);
     let (a, b) = store::update(|f| {
         let a = store::Credential::new("A");
@@ -146,7 +163,7 @@ async fn verify_plugin_pool(root: &std::path::Path) {
         dir.join("pooled.ts"),
         r#"
 import { HttpError, AuthError, NetworkError } from "openagentd";
-export const provider = {
+export default { provider: {
   id: "pooled", label: "Pooled", kind: "api_key", supportsMultipleCredentials: true,
   credentials: [{ name: "PLUGIN_KEY", label: "Key", secret: true }],
   build(ctx) {
@@ -160,17 +177,25 @@ export const provider = {
       },
     };
   },
-};
+} };
 "#,
     )
     .unwrap();
     std::fs::write(
-        dir.join("legacy.ts"),
+        dir.join("unpooled.ts"),
         r#"
-export const provider = { id: "legacy", label: "Legacy", kind: "api_key", build() { return { base: "anthropic", options: { apiKey: "legacy" } }; } };
+export default { provider: { id: "unpooled", label: "Unpooled", kind: "api_key", build() { return { base: "anthropic", options: { apiKey: "unpooled" } }; } } };
 "#,
     )
     .unwrap();
+    for name in ["pooled", "unpooled"] {
+        let js = appv3_jsplugin::JsPlugin::load(&dir.join(format!("{name}.ts"))).unwrap();
+        let provider: PluginRef = Arc::new(JsProviderPlugin::from_bundle(js).unwrap().unwrap());
+        let k = appv3_kernel::global();
+        let id = format!("plugin:{name}");
+        k.add(Bundle { id: id.clone(), provider }).unwrap();
+        k.start(&id).await.unwrap();
+    }
     let first = store::update(|f| {
         let mut a = store::Credential::new("Limited");
         a.values.insert("PLUGIN_KEY".into(), "limited".into());
@@ -183,7 +208,7 @@ export const provider = { id: "legacy", label: "Legacy", kind: "api_key", build(
     })
     .unwrap();
     assert!(appv3_providers::pool::is_poolable("pooled"));
-    assert!(!appv3_providers::pool::is_poolable("legacy"));
+    assert!(!appv3_providers::pool::is_poolable("unpooled"));
     std::env::set_var("PLUGIN_KEY", "exported");
     assert!(appv3_providers::pool::env_pinned("pooled"));
     std::env::remove_var("PLUGIN_KEY");

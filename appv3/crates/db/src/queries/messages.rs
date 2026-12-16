@@ -55,7 +55,7 @@ pub struct NewMessage {
     pub tool_call_id: Option<String>,
     pub name: Option<String>,
     pub extra: Option<Map<String, Value>>,
-    /// Explicit kind; derived like v2 when `None`.
+    /// Explicit kind; derived from the message when `None`.
     pub kind: Option<String>,
     pub is_summary: bool,
     pub pinned: Option<bool>,
@@ -94,7 +94,7 @@ pub async fn get_message<'e, E: sqlx::SqliteExecutor<'e>>(ex: E, id: &str) -> Re
     Ok(sqlx::query_as::<_, SessionMessage>("SELECT * FROM session_messages WHERE id = ?").bind(db_id(id)).fetch_optional(ex).await?)
 }
 
-/// The values `save_message` inserts, derived like v2.
+/// The values `save_message` inserts.
 struct InsertRow {
     id: String,
     sid: String,
@@ -269,7 +269,7 @@ struct LlmWindow {
 impl LlmWindow {
     async fn load(pool: &DbPool, session_id: &str, exclude_queued: bool) -> Result<Self> {
         let sid = db_id(session_id);
-        // v2 tolerates a missing session row (no revert boundary then).
+        // A missing session row is tolerated (no revert boundary then).
         let boundary = match get_session(pool, &sid).await? {
             Some(session) => revert_boundary(pool, &session).await?,
             None => None,
@@ -801,18 +801,17 @@ pub async fn snapshot_marks(pool: &DbPool, db_session_id: &str) -> Result<Vec<St
 }
 
 /// `extra.sent_from` of the newest user row that came from another
-/// workspace (for hop counting), queued rows included.
+/// workspace (for hop counting), queued rows included. `None` when a prompt
+/// the user wrote is newer: the user picked the work back up, so a chain
+/// of agents messaging each other starts again from them.
 pub async fn latest_sent_from(pool: &DbPool, session_id: &str) -> Result<Option<Value>> {
-    let row: Option<(Option<String>,)> = sqlx::query_as(concat!(
-        "SELECT json_extract(extra, '$.sent_from') FROM session_messages WHERE session_id = ? AND role = 'user' \
-         AND (kind = 'chat' OR kind IN ",
+    let sql = format!(
+        "SELECT json_extract(extra, '$.sent_from') FROM session_messages WHERE session_id = ? AND (({PROMPT}) OR (role = 'user' \
+         AND (kind = 'chat' OR kind IN {}) AND extra LIKE '%\"sent_from\"%' \
+         AND json_extract(extra, '$.sent_from') IS NOT NULL)) ORDER BY seq DESC, id DESC LIMIT 1",
         queued_kinds!(),
-        ") AND extra LIKE '%\"sent_from\"%' \
-         AND json_extract(extra, '$.sent_from') IS NOT NULL ORDER BY seq DESC, id DESC LIMIT 1",
-    ))
-    .bind(db_id(session_id))
-    .fetch_optional(pool)
-    .await?;
+    );
+    let row: Option<(Option<String>,)> = sqlx::query_as(sqlx::AssertSqlSafe(&*sql)).bind(db_id(session_id)).fetch_optional(pool).await?;
     Ok(row.and_then(|r| r.0).and_then(|s| serde_json::from_str(&s).ok()))
 }
 

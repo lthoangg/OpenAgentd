@@ -39,12 +39,16 @@ export const CAPABILITY = {
   mcpEvents: 'events.mcp_status_changed',
   /** `/name args` runs the user's command file on the server: send it as typed. */
   commandFiles: 'chat.command_files',
+  /** The user's keymap lives on the server (`/settings/keybindings`). */
+  keybindings: 'api.keybindings',
+  /** Theme files at `/plugins/themes`. */
+  themes: 'api.themes',
 } as const
 
 /**
  * Whether the connected backend advertises `name` in `/health/ready`. False
- * while loading and on v2 (which reports none), so callers keep their v2
- * behaviour (polling, hidden v3-only UI) until the server opts in.
+ * while loading and on a server that predates the feature, so callers keep
+ * their fallback (polling, hidden UI) until the server opts in.
  */
 export function useServerCapability(name: string): boolean {
   const { data } = useHealthQuery()

@@ -192,30 +192,6 @@ pub async fn close_removed_cards(pool: &DbPool) -> anyhow::Result<usize> {
     Ok(closed)
 }
 
-/// Close every plan review an older version left open as a held question:
-/// its `plan` call gets the result a submission returns now, and the plan
-/// stays in review, so the user approves it from the plan. Run at startup,
-/// before any session reads its question. Returns how many it closed.
-pub async fn close_legacy_plan_reviews(pool: &DbPool) -> anyhow::Result<usize> {
-    let mut closed = 0;
-    for id in db::pending_question_ids_of_kind(pool, crate::plan::PLAN_REVIEW_KIND).await? {
-        let Some(row) = db::get_question(pool, &id).await? else { continue };
-        let revision = row.plan_revision().unwrap_or(0);
-        let hold = db::hold_question(&id).await;
-        let text = crate::plan::decision::submitted_text(revision);
-        if resolve(pool, &hold, QuestionEvent::Close(Closed::Superseded), None, Some(&text)).await?.is_none() {
-            continue;
-        }
-        let dir = appv3_tools::paths::session_artifacts_dir(Some(&db::codec::api_uuid(&row.session_id)));
-        if crate::plan::sync(&dir).is_some_and(|d| d.revision == revision) {
-            crate::plan::submit(&dir, revision);
-        }
-        tracing::info!("legacy_plan_review_closed session_id={} question_id={} revision={}", row.session_id, id, revision);
-        closed += 1;
-    }
-    Ok(closed)
-}
-
 /// Move the open question `hold` holds by `event` and write the status the
 /// table lands on: the only writer of `pending_questions.status` after the
 /// insert. Only a `Pending` question moves here, so another resolution wins

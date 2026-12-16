@@ -22,21 +22,21 @@ import { DashboardCounts } from './DashboardCounts'
 import { DashboardGraph } from './DashboardGraph'
 import { applyFilter, filterLabel as labelOf, type DashboardFilter } from './model'
 import { useDashboardData } from './useDashboardData'
-import { DashboardSwitch } from './DashboardSwitch'
+import type { ChatTarget } from './useDashboardToggle'
 import { usePan } from './usePan'
 
 /** Under this main-area width the diagram gives way to cards. */
 export const DIAGRAM_MIN_WIDTH = 720
 const PAD_X = 52
 
-export function DashboardView({ lead, dragHandlers, selectable = false, lastSession = null, canvasReady = false, canvasOpen = false, onOpenCanvas, onCloseCanvas }: {
+export function DashboardView({ lead, dragHandlers, selectable = false, chat = null, canvasReady = false, canvasOpen = false, onOpenCanvas, onCloseCanvas }: {
   /** The chat header's lead (the traffic lights' room, the sidebar buttons when it is hidden). */
   lead?: ReactNode
   dragHandlers?: HTMLAttributes<HTMLElement>
   selectable?: boolean
-  /** The session the switch and ⌘E go back to; null before one was opened. */
-  lastSession?: { id: string; title: string } | null
-  /** The chat under the Dashboard (`lastSession`) knows its workspace, so its canvas can open. */
+  /** The chat under the Dashboard (its canvas opens here); null before one was opened. */
+  chat?: ChatTarget | null
+  /** The chat under the Dashboard knows its workspace, so its canvas can open. */
   canvasReady?: boolean
   /** Its canvas (Plan, Changes) is open beside the Dashboard; that card stays marked. */
   canvasOpen?: boolean
@@ -52,7 +52,7 @@ export function DashboardView({ lead, dragHandlers, selectable = false, lastSess
   const shown = useMemo(() => applyFilter(model.repositories, filter), [model.repositories, filter])
   const scrollRef = useRef<HTMLDivElement>(null)
   const planeRef = useRef<HTMLDivElement>(null)
-  const shownSessionId = canvasReady ? lastSession?.id ?? null : null
+  const shownSessionId = canvasReady && chat && 'sessionId' in chat ? chat.sessionId : null
   const canvasSessionId = canvasOpen ? shownSessionId : null
   // A card asked for a session's Plan or Changes (actions.ts): once the chat
   // under the Dashboard holds that session, open the view there.
@@ -145,9 +145,6 @@ export function DashboardView({ lead, dragHandlers, selectable = false, lastSess
               <X aria-hidden="true" className="size-3" />
             </Button>
           )}
-          <span className={cn('flex min-w-0 justify-end', !filterLabel && 'ml-auto')}>
-            <DashboardSwitch view="dashboard" session={lastSession} />
-          </span>
         </div>
       </header>
       <div

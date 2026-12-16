@@ -9,6 +9,9 @@
 //! shutdown order the server relies on: restart resume marks first, the
 //! scheduler stops before the session manager, and member agents finish
 //! their last saves before MCP, LSP and the database go away.
+//! Plugin modules start after this list, so [`stop_for_shutdown`] stops
+//! the session manager before them: a turn calls plugin hooks and tools
+//! until it ends.
 //!
 //! Place a new entry where its stop belongs.
 //! `builtin_modules_stop_in_the_servers_shutdown_order` pins that order:
@@ -19,7 +22,7 @@
 use appv3_agent::{loader, manager, scheduler};
 use appv3_core::settings;
 use appv3_db::DbPool;
-use appv3_kernel::FnModule;
+use appv3_kernel::{FnModule, Kernel};
 use std::future::Future;
 use std::pin::Pin;
 use std::time::Duration;
@@ -178,8 +181,8 @@ const BUILTIN: &[Spec] = &[
     },
     Spec { id: "preview", deps: &[], critical: false, start: None, stop: Some(|| Box::pin(async { appv3_preview::shutdown() })) },
     Spec { id: "terminal", deps: &[], critical: false, start: None, stop: Some(|| Box::pin(appv3_terminal::close_all())) },
-    // v2: refresh_model_registry(force=True) in the background; the
-    // registry route awaits it. On shutdown, a refresh still on the network
+    // Refresh the model registry in the background; the registry route
+    // awaits it. On shutdown, a refresh still on the network
     // must not outlast the desktop's shutdown grace period.
     Spec {
         id: "model_registry",
@@ -276,6 +279,19 @@ const BUILTIN: &[Spec] = &[
         }),
         stop: Some(|| Box::pin(async { crate::usage_count::stop() })),
     },
+    // Daily automatic updates of marketplace plugins (`plugin_updates`).
+    Spec {
+        id: "plugin_updates",
+        deps: &[],
+        critical: false,
+        start: Some(|_| {
+            Box::pin(async {
+                crate::plugin_updates::start();
+                Ok(())
+            })
+        }),
+        stop: Some(|| Box::pin(async { crate::plugin_updates::stop() })),
+    },
     // OpenAgentd Cloud: reconnects a signed-in host. Last in the table, so
     // it stops first: remote sessions close before anything they use.
     Spec { id: "cloud", deps: &["workspace"], critical: false, start: Some(|_| Box::pin(crate::cloud::start())), stop: Some(|| Box::pin(crate::cloud::stop())) },
@@ -305,13 +321,26 @@ pub fn builtin(pool: &DbPool) -> Vec<FnModule> {
         .collect()
 }
 
+/// Stops every module for the server's shutdown: the built-ins down to
+/// `sessions` first, so running turns end while the plugins they call still
+/// run, then the rest (plugins, then the remaining built-ins) in reverse
+/// start order.
+pub async fn stop_for_shutdown(k: &Kernel) {
+    let ids = builtin_ids();
+    let sessions = ids.iter().position(|id| *id == "sessions").expect("sessions is built in");
+    for id in ids[sessions..].iter().rev() {
+        k.stop(id).await;
+    }
+    k.stop_all().await;
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use appv3_kernel::Kernel;
     use std::sync::{Arc, Mutex};
 
-    /// The built-in specs with their hooks replaced by recorders.
+    /// The built-in specs with their hooks replaced by recorders, plus one
+    /// plugin module added after them as `startup` does.
     async fn run_recorded() -> (Vec<String>, Vec<String>) {
         let (starts, stops) = (Arc::new(Mutex::new(vec![])), Arc::new(Mutex::new(vec![])));
         let k = Kernel::new();
@@ -330,7 +359,14 @@ mod tests {
             k.add(m).unwrap();
         }
         k.start_all().await.unwrap();
-        k.stop_all().await;
+        let b = stops.clone();
+        k.add(FnModule::new("plugin:demo").on_stop(move || {
+            b.lock().unwrap().push("plugin:demo".to_string());
+            async {}
+        }))
+        .unwrap();
+        k.start("plugin:demo").await.unwrap();
+        stop_for_shutdown(&k).await;
         let out = (starts.lock().unwrap().clone(), stops.lock().unwrap().clone());
         out
     }
@@ -338,7 +374,25 @@ mod tests {
     #[tokio::test]
     async fn builtin_modules_stop_in_the_servers_shutdown_order() {
         let (_, stops) = run_recorded().await;
-        assert_eq!(stops, ["cloud", "usage_count", "model_registry", "terminal", "preview", "scheduler", "snapshots", "sessions", "commands", "mcp", "lsp", "otel"]);
+        assert_eq!(
+            stops,
+            [
+                "cloud",
+                "plugin_updates",
+                "usage_count",
+                "model_registry",
+                "terminal",
+                "preview",
+                "scheduler",
+                "snapshots",
+                "sessions",
+                "plugin:demo",
+                "commands",
+                "mcp",
+                "lsp",
+                "otel"
+            ]
+        );
     }
 
     #[tokio::test]

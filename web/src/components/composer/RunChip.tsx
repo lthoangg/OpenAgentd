@@ -25,8 +25,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useIsPhone } from '@/hooks/use-is-phone'
 import { useIsMobile } from '@/hooks/use-mobile'
-import { usePlatform } from '@/hooks/use-platform'
-import { APP_SHORTCUTS, shortcutLabel } from '@/lib/app-shortcuts'
+import { useShortcutLabel } from '@/lib/keyboard/hooks'
 import { lazySurface } from '@/lib/lazy-surface'
 import { splitModelId, thinkingLevelLabel, thinkingLevelShortLabel } from '@/lib/run-settings'
 import { cn } from '@/lib/utils'
@@ -66,7 +65,7 @@ export function RunChip({ settings, disabled = false }: { settings: RunSettings;
   // (``sonnet-4-6``), at 15px, truncating last. The menus and the label have
   // the whole ID.
   const isPhone = useIsPhone()
-  const { os } = usePlatform()
+  const shortcut = useShortcutLabel()
   const open = useUIStore((s) => isOverlayOpen(s, 'runPicker'))
   const focus = useUIStore((s) => runPickerFocusOf(s.uiOverlay))
   // The way the keys last stepped between the menus: a step from the model
@@ -100,8 +99,8 @@ export function RunChip({ settings, disabled = false }: { settings: RunSettings;
   const level = settings.thinkingLevel ? thinkingLevelLabel(settings.thinkingLevel) : null
   // With several accounts the chip always names the one in use.
   const account = settings.inUseAccount?.label ?? null
-  const shortcut = shortcutLabel(APP_SHORTCUTS.sessionSettings, os)
-  const thinkingShortcut = shortcutLabel(APP_SHORTCUTS.runThinking, os)
+  const sessionSettingsShortcut = shortcut('sessionSettings')
+  const thinkingShortcut = shortcut('runThinking')
 
   if (isMobile) {
     // The chip is narrow on a phone: it shows the short level name; its label says it whole.
@@ -228,7 +227,7 @@ export function RunChip({ settings, disabled = false }: { settings: RunSettings;
           type="button"
           disabled={disabled}
           data-run-chip-part="model"
-          aria-label={`Model ${modelId ?? 'not set'}. Change (${shortcut})`}
+          aria-label={`Model ${modelId ?? 'not set'}. Change (${sessionSettingsShortcut})`}
           aria-haspopup="dialog"
           className={cn(partClass, 'max-w-full')}
         >
@@ -239,7 +238,7 @@ export function RunChip({ settings, disabled = false }: { settings: RunSettings;
           </span>
           {last === 'model' && chevron}
         </button>,
-        <><span className="font-mono">{modelId ?? 'No model'}</span> · Change ({shortcut})</>,
+        <><span className="font-mono">{modelId ?? 'No model'}</span> · Change ({sessionSettingsShortcut})</>,
       )}
       {(showThinking || showAccount) && (
         <span className="flex min-w-0 shrink-0 items-center text-(--color-text-muted) @max-[520px]:text-meta">

@@ -1,8 +1,7 @@
 //! Agent lifecycle hooks.
 //!
-//! v2's `wrap_model_call` chains are only used to rewrite the system prompt
-//! (date, workspace instructions), so they map to [`Hook::wrap_system_prompt`]
-//! applied in hook order (outermost first). `wrap_tool_call` maps to
+//! [`Hook::wrap_system_prompt`] rewrites the system prompt (date, workspace
+//! instructions), applied in hook order (outermost first). Tool calls run
 //! [`Hook::before_tool`] (hook order) + [`Hook::after_tool`] (reverse order).
 
 pub mod basic;
@@ -32,24 +31,31 @@ pub struct RunContext {
     pub workspace: Option<String>,
 }
 
-#[derive(Debug, Clone, Default)]
-pub struct UsageInfo {
-    pub last_prompt_tokens: i64,
-    pub last_completion_tokens: i64,
-    pub total_tokens: i64,
-    pub last_usage: Option<Value>,
-}
-
 pub struct AgentState {
     pub messages: Vec<ChatMessage>,
-    pub usage: UsageInfo,
+    /// Prompt tokens of the latest model call: what the summarization
+    /// threshold compares.
+    pub last_prompt_tokens: i64,
     pub metadata: SharedMeta,
     pub system_prompt: String,
     pub tool_names: Vec<String>,
     pub tool_defs: Vec<Value>,
+    pub mode: RunMode,
     /// Set by a `before_model` hook to run the rest of the turn on another
     /// provider (a steer sent with another model or thinking level).
     pub model_switch: Option<ModelSwitch>,
+}
+
+/// What a run is for.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum RunMode {
+    /// A turn: call the model until it answers.
+    #[default]
+    Conversation,
+    /// `/compact` or idle compaction: the hooks prepare one model call, the
+    /// summarization hook compacts the history (whatever its threshold
+    /// says), and the run ends without calling the model.
+    Compaction,
 }
 
 /// The provider, model and thinking level the rest of a run switches to.
@@ -61,7 +67,16 @@ pub struct ModelSwitch {
 
 impl AgentState {
     pub fn new(messages: Vec<ChatMessage>, system_prompt: String) -> Self {
-        Self { messages, usage: UsageInfo::default(), metadata: Arc::new(Mutex::new(Map::new())), system_prompt, tool_names: vec![], tool_defs: vec![], model_switch: None }
+        Self {
+            messages,
+            last_prompt_tokens: 0,
+            metadata: Arc::new(Mutex::new(Map::new())),
+            system_prompt,
+            tool_names: vec![],
+            tool_defs: vec![],
+            mode: RunMode::Conversation,
+            model_switch: None,
+        }
     }
     /// Messages visible to the LLM (no system, no excluded), as the model
     /// reads them (see [`summarization::for_model`]).

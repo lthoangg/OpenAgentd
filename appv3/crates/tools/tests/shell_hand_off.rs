@@ -29,7 +29,7 @@ async fn a_command_at_the_ceiling_moves_to_the_background_instead_of_being_kille
     };
     ctx.metadata.lock().unwrap().insert(jobs::REPORTS_META.into(), serde_json::Value::Bool(true));
 
-    let out = ShellTool.run(&ctx, serde_json::json!({"command": "echo before; sleep 2; echo after", "timeout_seconds": 1})).await.unwrap();
+    let out = ShellTool.run(&ctx, serde_json::json!({"command": "echo before; sleep 2; echo after", "timeout": 1})).await.unwrap();
     let ToolOutput::Text(text) = out else { panic!("{out:?}") };
     assert!(text.starts_with("[Moved to the background after 1s: command 1]\n\nbefore\n"), "{text}");
     assert!(text.contains("Do not run it again"), "{text}");

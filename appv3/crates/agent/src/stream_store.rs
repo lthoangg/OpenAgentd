@@ -1,7 +1,7 @@
 //! In-memory SSE stream store.
 //!
 //! Per-session turn blob for reconnect replay plus live subscriber fan-out.
-//! Single-process only, like v2.
+//! Single-process only.
 //!
 //! Live text deltas are joined before fan-out: a provider streams a few
 //! characters per chunk, and each frame costs ~170 bytes of framing plus a
@@ -106,7 +106,7 @@ struct DeltaStats {
 struct TurnState {
     /// Where the turn is: streaming, or finished with its error.
     life: Lifecycle,
-    // IndexMap-like ordering: v2 dicts keep insertion order.
+    // Insertion order is kept.
     content: Vec<(String, String)>,
     thinking: Vec<(String, String)>,
     tool_calls: Vec<ToolCallReplay>,
@@ -656,7 +656,7 @@ impl StreamStore {
         self.turns.lock().unwrap().get(session_id).map(|s| s.running()).unwrap_or(false)
     }
 
-    /// Expiry pass (replaces v2's per-turn `call_later` timers).
+    /// Expiry pass, instead of a timer per turn.
     pub fn sweep(&self, now: Instant) {
         let mut turns = self.turns.lock().unwrap();
         let mut expired = Vec::new();

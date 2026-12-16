@@ -20,7 +20,7 @@ const DEVICE_CODE_URL: &str = "https://github.com/login/device/code";
 const ACCESS_TOKEN_URL: &str = "https://github.com/login/oauth/access_token";
 /// Environment variables that supply a GitHub token instead of the OAuth file.
 pub const TOKEN_ENV: [&str; 4] = ["COPILOT_GITHUB_TOKEN", "GH_TOKEN", "GITHUB_TOKEN", "GITHUB_COPILOT_TOKEN"];
-/// v2 re-fetches `/models` on every call; v3 keeps it for a short while.
+/// How long the `/models` catalog is kept before it is fetched again.
 const CATALOG_TTL: Duration = Duration::from_secs(300);
 
 /// Older GPT models that stay on chat completions when the live `/models`

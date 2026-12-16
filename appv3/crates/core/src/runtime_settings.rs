@@ -1,8 +1,7 @@
 //! `settings.yaml`.
 //!
-//! Field set, defaults and serialisation order match the Pydantic models
-//! (`model_dump(mode="json", exclude_none=True, exclude={"server"})`), so a
-//! file written by v3 is identical to one written by v2.
+//! Field set, defaults and serialisation order are fixed, so saving a file
+//! with no changes rewrites it byte for byte.
 
 use crate::secret_files::write_secret_file;
 use crate::settings::settings;
@@ -201,16 +200,6 @@ impl ProviderUiSettings {
     }
 }
 
-/// Legacy `server:` block — read for migration, never written.
-#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
-#[serde(default)]
-pub struct LegacyServerBlock {
-    pub host: Option<String>,
-    #[serde(default, deserialize_with = "crate::server_yaml::lax_int_opt")]
-    pub port: Option<i64>,
-    pub access_key: Option<String>,
-}
-
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct AgentSettings {
@@ -224,10 +213,10 @@ pub struct AgentSettings {
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct RuntimeSettings {
+    /// The file's format version (`crate::schema_version`); written first.
+    pub schema_version: crate::schema_version::SchemaVersion<{ SETTINGS_FORMAT.current }>,
     pub title_generation: TitleGenerationSettings,
     pub summarization: SummarizationSettings,
-    #[serde(skip_serializing)]
-    pub server: Option<LegacyServerBlock>,
     pub providers: IndexMap<String, ProviderUiSettings>,
     pub lsp: IndexMap<String, Vec<String>>,
     /// `false` turns language servers off (Settings → Tools → Code checks,
@@ -248,6 +237,10 @@ pub struct RuntimeSettings {
     /// About, `appv3_api::usage_count`). Written only when off.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub usage_count: Option<bool>,
+    /// `false` turns off automatic plugin updates (Settings → Plugins,
+    /// `appv3_api::plugin_updates`). Written only when off.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub plugin_auto_update: Option<bool>,
     /// What this computer is called in the apps' lists; its host name when
     /// unset (`GET|PUT /api/server/name`).
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -361,12 +354,16 @@ pub fn load_runtime_settings_from(path: &Path) -> Result<RuntimeSettings> {
         return Ok(RuntimeSettings::default());
     }
     let text = std::fs::read_to_string(path)?;
-    let raw = load_yaml_or_empty(&text, "settings.yaml")?;
-    match raw {
-        serde_json::Value::Object(_) => Ok(serde_json::from_value(raw)?),
-        _ => bail!("settings.yaml must contain a YAML mapping."),
+    let mut raw = load_yaml_or_empty(&text, "settings.yaml")?;
+    if !raw.is_object() {
+        bail!("settings.yaml must contain a YAML mapping.");
     }
+    SETTINGS_FORMAT.upgrade_value(&mut raw).map_err(anyhow::Error::msg)?;
+    Ok(serde_json::from_value(raw)?)
 }
+
+/// `settings.yaml`'s format. Add a migration here when a key changes shape.
+pub const SETTINGS_FORMAT: crate::schema_version::Format = crate::schema_version::Format { file: "settings.yaml", current: 1, oldest: 1, migrations: &[] };
 
 pub fn load_runtime_settings() -> Result<RuntimeSettings> {
     load_runtime_settings_from(&settings().runtime_settings_path())
@@ -546,7 +543,8 @@ pub fn ensure_runtime_settings(path: &Path, provider_model: &str) -> Result<bool
     Ok(true)
 }
 
-/// `yaml.safe_load(text) or {}` with v2's `"{file} YAML parse error: …"` text.
+/// The YAML in `text`, or `{}` when it is empty; a parse error reads
+/// `"{file} YAML parse error: …"`.
 pub(crate) fn load_yaml_or_empty(text: &str, file: &str) -> Result<serde_json::Value> {
     match crate::pyyaml::safe_load_py(text) {
         Ok(p) if !p.truthy() => Ok(serde_json::Value::Object(Default::default())),
@@ -608,19 +606,38 @@ mod tests {
         let text = to_pyyaml(&cfg).unwrap();
         assert_eq!(
             text,
-            "title_generation:\n  enabled: true\nsummarization: {}\nproviders:\n  openai:\n    visible_models:\n    - gpt-6-luna\n    cached_models: []\n    is_disconnected: false\nlsp: {}\n"
+            "schema_version: 1\ntitle_generation:\n  enabled: true\nsummarization: {}\nproviders:\n  openai:\n    visible_models:\n    - gpt-6-luna\n    cached_models: []\n    is_disconnected: false\nlsp: {}\n"
         );
     }
 
     #[test]
-    fn reads_v2_file_with_unknown_and_legacy_keys() {
+    fn a_file_without_a_version_loads_and_a_newer_one_is_refused() {
         let dir = tempfile::tempdir().unwrap();
         let p = dir.path().join("settings.yaml");
-        std::fs::write(&p, "title_generation:\n  model: codex:gpt-5.4-mini\nserver:\n  access_key: k\nsomething_else: 1\n").unwrap();
+        std::fs::write(&p, "usage_count: false\n").unwrap();
+        let cfg = load_runtime_settings_from(&p).unwrap();
+        assert_eq!(cfg.usage_count, Some(false));
+        assert!(to_pyyaml(&cfg).unwrap().starts_with("schema_version: 1\n"));
+        std::fs::write(&p, "schema_version: 2\nusage_count: false\n").unwrap();
+        let err = load_runtime_settings_from(&p).unwrap_err().to_string();
+        assert!(err.contains("settings.yaml was written by a newer OpenAgentd"), "{err}");
+        // A refused file is not rewritten by an update.
+        assert!(update_runtime_settings_at(&p, |c: &mut RuntimeSettings| -> anyhow::Result<()> {
+            c.usage_count = None;
+            Ok(())
+        })
+        .is_err());
+        assert_eq!(std::fs::read_to_string(&p).unwrap(), "schema_version: 2\nusage_count: false\n");
+    }
+
+    #[test]
+    fn reads_a_file_with_unknown_keys() {
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("settings.yaml");
+        std::fs::write(&p, "title_generation:\n  model: codex:gpt-5.4-mini\nsomething_else: 1\n").unwrap();
         let cfg = load_runtime_settings_from(&p).unwrap();
         assert_eq!(cfg.title_generation.model.as_deref(), Some("codex:gpt-5.4-mini"));
         assert!(cfg.title_generation.enabled);
-        assert_eq!(cfg.server.unwrap().access_key.as_deref(), Some("k"));
     }
 
     /// Messages between workspaces have no switch any more: a file that
@@ -652,7 +669,7 @@ mod tests {
         assert!(!to_pyyaml(&cfg).unwrap().contains("update_after_compaction"));
         cfg.title_generation.update_after_compaction = true;
         let text = to_pyyaml(&cfg).unwrap();
-        assert!(text.starts_with("title_generation:\n  enabled: true\n  update_after_compaction: true\n"), "{text}");
+        assert!(text.starts_with("schema_version: 1\ntitle_generation:\n  enabled: true\n  update_after_compaction: true\n"), "{text}");
         let dir = tempfile::tempdir().unwrap();
         let p = dir.path().join("settings.yaml");
         std::fs::write(&p, &text).unwrap();

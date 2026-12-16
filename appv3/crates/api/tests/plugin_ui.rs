@@ -288,3 +288,165 @@ return {
         other => panic!("expected Parts with mcp_app, got {other:?}"),
     }
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn keybindings_save_versioned_and_plugins_contribute_default_shortcuts() {
+    let e = env().await;
+    let _g = serial().lock().await;
+    e.fresh_all().await;
+    let dir = e.plugins.join("key-kit");
+    write(
+        &dir.join("plugin.json"),
+        &json!({
+            "$schema": appv3_plugins::PLUGIN_SCHEMA,
+            "name": "key-kit",
+            "extensions": { "dev.openagentd": { "api": 2, "contributes": {
+                "commands": [{ "id": "next", "title": "Next", "run": "next" }],
+                "keybindings": [{ "command": "next", "key": "alt+mod+t" }]
+            } } }
+        })
+        .to_string(),
+    );
+    write(&dir.join("dev.openagentd/plugin.ts"), "export default { commands: { next() { return { ok: true } } } };\n");
+    let (st, _) = e.call("POST", "/api/plugins/reload", None).await;
+    assert_eq!(st, StatusCode::OK);
+    let (_, c) = e.call("GET", "/api/plugins/contributions", None).await;
+    let p = c["plugins"].as_array().unwrap().iter().find(|p| p["plugin"] == "key-kit").expect("key-kit");
+    assert_eq!(p["keybindings"], json!([{ "command": "next", "key": "Mod+Alt+T" }]), "spelled canonically");
+
+    let (st, k) = e.call("GET", "/api/settings/keybindings", None).await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(k["bindings"], json!([]));
+    let (st, k) = e
+        .call(
+            "PUT",
+            "/api/settings/keybindings",
+            Some(json!({ "bindings": [{ "command": "plugin.key-kit.next", "key": "mod+shift+t" }, { "command": "app.newTab", "key": null }] })),
+        )
+        .await;
+    assert_eq!(st, StatusCode::OK, "{k}");
+    assert_eq!(k["schema_version"], 1);
+    assert_eq!(k["bindings"][0]["key"], "Mod+Shift+T");
+    let (_, k) = e.call("GET", "/api/settings/keybindings", None).await;
+    assert_eq!(k["bindings"][1], json!({ "command": "app.newTab", "key": null }));
+    let (st, err) = e.call("PUT", "/api/settings/keybindings", Some(json!({ "bindings": [{ "command": "app.newTab", "key": "Alt+Shift+G" }] }))).await;
+    assert_eq!(st, StatusCode::UNPROCESSABLE_ENTITY, "{err}");
+    let (st, _) = e.call("PUT", "/api/settings/keybindings", Some(json!({ "bindings": [] }))).await;
+    assert_eq!(st, StatusCode::OK);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn themes_come_from_the_user_folder_and_plugins_checked_against_the_token_list() {
+    let e = env().await;
+    let _g = serial().lock().await;
+    e.fresh_all().await;
+    let dir = e.plugins.join("harbor-themes");
+    write(
+        &dir.join("plugin.json"),
+        &json!({
+            "$schema": appv3_plugins::PLUGIN_SCHEMA,
+            "name": "harbor-themes",
+            "extensions": { "dev.openagentd": { "api": 2, "contributes": {
+                "themes": [{ "id": "harbor", "path": "themes/harbor.json" }, { "id": "outside", "path": "../plugin.json" }]
+            } } }
+        })
+        .to_string(),
+    );
+    write(
+        &dir.join("dev.openagentd/themes/harbor.json"),
+        &json!({ "schema_version": 1, "name": "Harbor", "light": { "--bg-page": "#F6F8FB", "--made-up": "#000" }, "dark": { "--bg-page": "#0D1522" }, "effects": { "wash": { "stops": [[66, 133, 244], [52, 168, 83]] } } }).to_string(),
+    );
+    let user = appv3_core::settings().config_dir.join("themes");
+    std::fs::create_dir_all(&user).unwrap();
+    std::fs::write(user.join("moss.json"), r##"{"name": "Moss", "dark": {"--bg-page": "#10140f"}}"##).unwrap();
+    let (st, _) = e.call("POST", "/api/plugins/reload", None).await;
+    assert_eq!(st, StatusCode::OK);
+
+    let (st, t) = e.call("GET", "/api/plugins/themes", None).await;
+    assert_eq!(st, StatusCode::OK);
+    let themes = t["themes"].as_array().unwrap();
+    let moss = themes.iter().find(|t| t["id"] == "user.moss").expect("the user's theme");
+    assert_eq!(moss["source"], "You");
+    let harbor = themes.iter().find(|t| t["id"] == "plugin.harbor-themes.harbor").expect("the plugin's theme");
+    assert_eq!(harbor["light"], json!({ "--bg-page": "#F6F8FB" }));
+    assert_eq!(harbor["dark"], json!({ "--bg-page": "#0D1522" }));
+    assert_eq!(harbor["wash"]["stops"], json!([[66, 133, 244], [52, 168, 83]]));
+    assert!(harbor["warnings"][0].as_str().unwrap().contains("--made-up"));
+    assert!(themes.iter().all(|t| t["id"] != "plugin.harbor-themes.outside"), "a path outside dev.openagentd/ is refused");
+    std::fs::remove_dir_all(&user).unwrap();
+}
+
+#[tokio::test]
+async fn update_records_and_the_automatic_update_switch_are_served() {
+    let e = env().await;
+    let _g = serial().lock().await;
+    let config = appv3_core::settings().config_dir.clone();
+    appv3_core::plugin_installs::update(&config, |all| {
+        let pending = appv3_core::plugin_installs::Pending { rev: "c".repeat(40), asks: vec!["network access to api.example.com".into()] };
+        all.plugins.insert("office".into(), appv3_core::plugin_installs::Install { rev: "a".repeat(40), marketplace: true, pending: Some(pending), ..Default::default() });
+        let typed = "https://user:token@git.example.com/p.git".to_string();
+        all.plugins.insert("pinned".into(), appv3_core::plugin_installs::Install { source: typed, rev: "b".repeat(40), ..Default::default() });
+    })
+    .unwrap();
+
+    let (st, u) = e.call("GET", "/api/plugins/updates", None).await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(u["auto"], true);
+    assert_eq!(u["plugins"]["office"]["pending"]["asks"], json!(["network access to api.example.com"]));
+    assert_eq!(u["plugins"]["office"].get("source"), None, "where it came from is not served");
+    assert_eq!(u["plugins"].get("pinned"), None, "only marketplace records are served");
+
+    let (st, u) = e.call("PUT", "/api/plugins/updates", Some(json!({"auto": false}))).await;
+    assert_eq!((st, &u["auto"]), (StatusCode::OK, &json!(false)));
+    assert!(std::fs::read_to_string(config.join("settings.yaml")).unwrap().contains("plugin_auto_update: false"));
+    let (st, u) = e.call("PUT", "/api/plugins/updates", Some(json!({"auto": true}))).await;
+    assert_eq!((st, &u["auto"]), (StatusCode::OK, &json!(true)));
+    assert!(!std::fs::read_to_string(config.join("settings.yaml")).unwrap().contains("plugin_auto_update"), "written only when off");
+    let (st, _) = e.call("PUT", "/api/plugins/updates", Some(json!({"auto": true, "extra": 1}))).await;
+    assert_eq!(st, StatusCode::UNPROCESSABLE_ENTITY);
+
+    let rev = |r: String| Some(json!({ "rev": r }));
+    let (st, _) = e.call("POST", "/api/plugins/bundles/..%2Fx/update", rev("c".repeat(40))).await;
+    assert_eq!(st, StatusCode::BAD_REQUEST, "only a plugin name is updated");
+    let (st, _) = e.call("POST", "/api/plugins/bundles/office/update", rev("--yes".into())).await;
+    assert_eq!(st, StatusCode::BAD_REQUEST, "only a commit id");
+    // Only the commit the user saw: another one, or none waiting, installs nothing.
+    let (st, v) = e.call("POST", "/api/plugins/bundles/office/update", rev("d".repeat(40))).await;
+    assert_eq!(st, StatusCode::CONFLICT, "{v}");
+    assert!(v["detail"].as_str().unwrap().contains("check what it asks for again"), "{v}");
+    let (st, v) = e.call("POST", "/api/plugins/bundles/pinned/update", rev("b".repeat(40))).await;
+    assert_eq!(st, StatusCode::CONFLICT, "{v}");
+    std::fs::remove_file(appv3_core::plugin_installs::path(&config)).unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_update_that_does_not_load_is_put_back() {
+    let e = env().await;
+    let _g = serial().lock().await;
+    e.fresh_all().await;
+    let config = appv3_core::settings().config_dir.clone();
+    let folder = e.plugins.join("future");
+    let good = manifest(json!({"api": 1})).replace("release-notes", "future");
+    write(&appv3_core::plugin_installs::backup_of(&folder).join("plugin.json"), &good);
+    write(&folder.join("plugin.json"), &manifest(json!({"api": appv3_plugins::PLUGIN_API + 1})).replace("release-notes", "future"));
+    let record = |rev: &str| appv3_core::plugin_installs::Install { rev: rev.repeat(40), sha256: "s".repeat(64), marketplace: true, ..Default::default() };
+    let before = appv3_core::plugin_installs::update(&config, |all| {
+        all.plugins.insert("future".into(), record("a"));
+        all.clone()
+    })
+    .unwrap();
+    appv3_core::plugin_installs::update(&config, |all| {
+        let r = all.plugins.get_mut("future").unwrap();
+        *r = appv3_core::plugin_installs::Install { previous_rev: Some("a".repeat(40)), previous_sha256: Some("s".repeat(64)), ..record("b") };
+    })
+    .unwrap();
+
+    appv3_api::plugin_updates::settle(&before).await;
+    assert_eq!(std::fs::read_to_string(folder.join("plugin.json")).unwrap(), good, "the previous version is back");
+    let r = &appv3_core::plugin_installs::load(&config).unwrap().plugins["future"];
+    assert_eq!((r.rev.clone(), r.rolled_back.clone()), ("a".repeat(40), Some("b".repeat(40))));
+    let (_, list) = e.call("GET", "/api/plugins", None).await;
+    assert!(list["bundles"].as_array().unwrap().iter().any(|b| b["name"] == "future" && b["state"] != "failed"), "{list}");
+    std::fs::remove_dir_all(&folder).unwrap();
+    std::fs::remove_file(appv3_core::plugin_installs::path(&config)).unwrap();
+}

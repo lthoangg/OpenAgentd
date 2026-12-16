@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use serde_json::{Map, Value};
 
 use crate::util::{resolve_inside, shorten};
-use crate::{NAMESPACE, PLUGIN_API};
+use crate::{APP_VERSION, NAMESPACE, PLUGIN_API, PLUGIN_API_OLDEST};
 
 /// What a plugin adds to the app's UI. Empty when it declares nothing.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -27,12 +27,40 @@ pub struct Contributes {
     pub settings: Option<Value>,
     /// Optional custom HTML settings page (API v2), mutually exclusive with `settings`.
     pub settings_page: Option<SettingsPage>,
+    /// Default keyboard shortcuts for the plugin's commands; the user can rebind them.
+    pub keybindings: Vec<Keybinding>,
+    /// Theme files (a light and a dark set of colour tokens) the user can pick in Settings → Appearance.
+    pub themes: Vec<ThemeFile>,
 }
 
 impl Contributes {
     pub fn is_empty(&self) -> bool {
-        self.commands.is_empty() && self.panels.is_empty() && self.status_items.is_empty() && self.settings.is_none() && self.settings_page.is_none()
+        self.commands.is_empty()
+            && self.panels.is_empty()
+            && self.status_items.is_empty()
+            && self.settings.is_none()
+            && self.settings_page.is_none()
+            && self.keybindings.is_empty()
+            && self.themes.is_empty()
     }
+}
+
+/// `{"id", "path"}`: a theme file inside `dev.openagentd/`, read and checked
+/// by the server when the app asks for themes (`appv3_core::theme`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ThemeFile {
+    pub id: String,
+    pub path: PathBuf,
+}
+
+/// A default shortcut for one of the plugin's commands: `{"command", "key"}`.
+/// The key must carry `Mod` (⌘ / Ctrl) or `Ctrl`, so it never takes a key
+/// while someone types; the server spells it canonically before the web
+/// app binds it (`appv3_core::keybindings::normalize_key`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Keybinding {
+    pub command: String,
+    pub key: String,
 }
 
 /// A command palette entry. Running it calls `commands[run](ctx)` in the
@@ -104,28 +132,88 @@ pub struct SettingsPage {
 }
 
 /// `api` of the extension object: the plugin API version. A missing value
-/// means 1; anything this server does not know rejects the plugin.
+/// means 1; anything outside [`PLUGIN_API_OLDEST`]..=[`PLUGIN_API`] rejects
+/// the plugin.
 pub(crate) fn api_version(namespace: Option<&Map<String, Value>>, file: &str, warnings: &mut Vec<String>) -> Result<u32, String> {
     let Some(namespace) = namespace else { return Ok(1) };
-    match namespace.get("api") {
+    let api = match namespace.get("api") {
         None => {
             warnings.push(format!("{file}: extensions[\"{NAMESPACE}\"] has no 'api'; assuming 1. Add \"api\": 1 (or {PLUGIN_API}) to keep this plugin loading the same way."));
-            Ok(1)
+            1
         }
         Some(Value::Number(n)) => match n.as_u64() {
-            Some(v) if (1..=u64::from(PLUGIN_API)).contains(&v) => Ok(v as u32),
+            Some(v) if (1..=u64::from(PLUGIN_API)).contains(&v) => v as u32,
             Some(v) if v > u64::from(PLUGIN_API) => {
-                Err(format!("{file}: this plugin needs plugin API {v}, but this OpenAgentd supports plugin API {PLUGIN_API}. Update OpenAgentd to use it."))
+                return Err(format!("{file}: this plugin needs plugin API {v}, but this OpenAgentd supports plugin API {PLUGIN_API}. Update OpenAgentd to use it."));
             }
-            _ => Err(format!("{file}: extensions[\"{NAMESPACE}\"].api must be between 1 and {PLUGIN_API}, not {n}")),
+            _ => return Err(format!("{file}: extensions[\"{NAMESPACE}\"].api must be between 1 and {PLUGIN_API}, not {n}")),
         },
-        Some(other) => Err(format!("{file}: extensions[\"{NAMESPACE}\"].api must be a number, not {}", shorten(&other.to_string(), 40))),
+        Some(other) => return Err(format!("{file}: extensions[\"{NAMESPACE}\"].api must be a number, not {}", shorten(&other.to_string(), 40))),
+    };
+    if api < PLUGIN_API_OLDEST {
+        return Err(format!(
+            "{file}: this plugin is written for plugin API {api}, which this OpenAgentd no longer loads (it supports {PLUGIN_API_OLDEST} to {PLUGIN_API}). Update the plugin."
+        ));
     }
+    Ok(api)
+}
+
+/// `engines.openagentd` of the extension object: the app versions the plugin
+/// works with, as space-separated comparators (`">=4.1.0 <5"`; a bare
+/// version means `>=`). Outside the range the plugin is refused.
+pub(crate) fn check_engines(namespace: Option<&Map<String, Value>>, file: &str) -> Result<(), String> {
+    let Some(engines) = namespace.and_then(|n| n.get("engines")) else { return Ok(()) };
+    let range = match engines.get("openagentd") {
+        None => return Ok(()),
+        Some(Value::String(s)) => s.trim(),
+        Some(_) => return Err(format!("{file}: extensions[\"{NAMESPACE}\"].engines.openagentd must be a string such as \">=4.1.0\"")),
+    };
+    if engines_allow(range, APP_VERSION)? {
+        Ok(())
+    } else {
+        Err(format!("{file}: this plugin works with OpenAgentd {range}, and this is {APP_VERSION}. Update OpenAgentd or the plugin."))
+    }
+}
+
+fn version_parts(text: &str) -> Option<[u64; 3]> {
+    let core = text.split(['-', '+']).next()?;
+    let mut out = [0u64; 3];
+    let parts: Vec<&str> = core.split('.').collect();
+    if parts.is_empty() || parts.len() > 3 {
+        return None;
+    }
+    for (slot, part) in out.iter_mut().zip(&parts) {
+        *slot = part.parse().ok()?;
+    }
+    Some(out)
+}
+
+/// Whether `version` satisfies every comparator in `range`.
+pub(crate) fn engines_allow(range: &str, version: &str) -> Result<bool, String> {
+    let have = version_parts(version).ok_or_else(|| format!("not a version: {version}"))?;
+    if range.is_empty() {
+        return Err("engines.openagentd is empty".into());
+    }
+    for comparator in range.split_whitespace() {
+        let (op, rest) = [">=", "<=", ">", "<", "="].iter().find_map(|op| comparator.strip_prefix(op).map(|rest| (*op, rest))).unwrap_or((">=", comparator));
+        let want = version_parts(rest).ok_or_else(|| format!("engines.openagentd: '{}' is not a version comparator", shorten(comparator, 40)))?;
+        let ok = match op {
+            ">=" => have >= want,
+            "<=" => have <= want,
+            ">" => have > want,
+            "<" => have < want,
+            _ => have == want,
+        };
+        if !ok {
+            return Ok(false);
+        }
+    }
+    Ok(true)
 }
 
 /// Parses `contributes`. `root` is the canonical bundle root; panel pages
 /// resolve inside `root/dev.openagentd/`. Problems become warnings.
-pub(crate) fn parse(value: Option<&Value>, root: &Path, file: &str, warnings: &mut Vec<String>) -> Contributes {
+pub(crate) fn parse(value: Option<&Value>, api: u32, root: &Path, file: &str, warnings: &mut Vec<String>) -> Contributes {
     let mut out = Contributes::default();
     let Some(value) = value else { return out };
     let Some(object) = value.as_object() else {
@@ -133,10 +221,17 @@ pub(crate) fn parse(value: Option<&Value>, root: &Path, file: &str, warnings: &m
         return out;
     };
     for (key, value) in object {
+        // A key newer than the API the plugin declares still loads here, but
+        // an app of that older API would leave it out: say which API to declare.
+        if let Some(since) = since_api(key).filter(|since| *since > api) {
+            warnings.push(format!("{file}: contributes.{key} needs plugin API {since}; declare \"api\": {since} so older apps refuse the plugin instead of leaving it out"));
+        }
         match key.as_str() {
             "commands" => out.commands = commands(value, file, warnings),
             "panels" => out.panels = panels(value, root, file, warnings),
             "statusItems" => out.status_items = status_items(value, file, warnings),
+            "keybindings" => out.keybindings = keybindings(value, file, warnings),
+            "themes" => out.themes = themes(value, root, file, warnings),
             "settings" => {
                 if value.as_object().is_some_and(|o| o.contains_key("entry")) {
                     match settings_page(value, root) {
@@ -153,7 +248,73 @@ pub(crate) fn parse(value: Option<&Value>, root: &Path, file: &str, warnings: &m
             other => warnings.push(format!("{file}: unknown contribution '{}' ignored", shorten(other, 40))),
         }
     }
+    // A shortcut for a command the plugin does not declare would do nothing.
+    let known: HashSet<&str> = out.commands.iter().map(|c| c.id.as_str()).collect();
+    out.keybindings.retain(|k| {
+        let ok = known.contains(k.command.as_str());
+        if !ok {
+            warnings.push(format!("{file}: contributes.keybindings: no command '{}' in contributes.commands; ignored", k.command));
+        }
+        ok
+    });
     out
+}
+
+fn keybindings(value: &Value, file: &str, warnings: &mut Vec<String>) -> Vec<Keybinding> {
+    let Some(list) = value.as_array() else {
+        warnings.push(format!("{file}: contributes.keybindings is not an array; ignored"));
+        return vec![];
+    };
+    let mut out: Vec<Keybinding> = vec![];
+    for (i, item) in list.iter().enumerate() {
+        let label = format!("contributes.keybindings[{i}]");
+        let parsed = (|| {
+            let item = item.as_object().ok_or("is not an object")?;
+            let command = match item.get("command") {
+                Some(Value::String(s)) if valid_id(s) => s.clone(),
+                _ => return Err("'command' must be a command id".to_string()),
+            };
+            let key = text(item, "key", 40)?;
+            let modifiers: Vec<String> = key.split('+').rev().skip(1).map(|m| m.trim().to_ascii_lowercase()).collect();
+            if !modifiers.iter().any(|m| matches!(m.as_str(), "mod" | "ctrl" | "cmd" | "cmdorctrl" | "control")) {
+                return Err(format!("'{key}' needs Mod (⌘ or Ctrl) or Ctrl, so it never fires while someone types"));
+            }
+            if reserved_key(&key) {
+                return Err(format!("'{key}' is kept for copy, paste, undo and quit"));
+            }
+            if out.iter().any(|k| k.command == command) {
+                return Err(format!("command '{command}' already has a shortcut"));
+            }
+            Ok(Keybinding { command, key })
+        })();
+        match parsed {
+            Ok(k) => out.push(k),
+            Err(why) => warnings.push(format!("{file}: {label}: {why}; ignored")),
+        }
+    }
+    out
+}
+
+/// Copy, cut, paste, select all, undo, redo and quit, with Mod or Ctrl:
+/// the same list as the user keymap's (`appv3_core::keybindings::RESERVED_KEYS`;
+/// this crate cannot depend on core).
+fn reserved_key(key: &str) -> bool {
+    let mut parts: Vec<String> = key.split('+').map(|p| p.trim().to_ascii_lowercase()).collect();
+    let last = parts.pop().unwrap_or_default();
+    parts.retain(|m| !matches!(m.as_str(), "mod" | "ctrl" | "cmd" | "cmdorctrl" | "control"));
+    match parts.as_slice() {
+        [] => matches!(last.as_str(), "c" | "x" | "v" | "a" | "z" | "y" | "q"),
+        [shift] => shift == "shift" && last == "z",
+        _ => false,
+    }
+}
+
+/// The plugin API that introduced a `contributes` key; `None` for API 1 keys.
+fn since_api(key: &str) -> Option<u32> {
+    match key {
+        "statusItems" => Some(2),
+        _ => None,
+    }
 }
 
 /// `^[a-z][a-z0-9-]{0,63}$`
@@ -246,6 +407,29 @@ fn domains(item: &Map<String, Value>, key: &str) -> Result<Vec<String>, String> 
         out.push(s.to_string());
     }
     Ok(out)
+}
+
+fn themes(value: &Value, root: &Path, file: &str, warnings: &mut Vec<String>) -> Vec<ThemeFile> {
+    let base = root.join(NAMESPACE);
+    let mut out = vec![];
+    for (label, id, item) in items(value, "themes", file, warnings) {
+        let parsed = (|| {
+            let path = match item.get("path").and_then(Value::as_str) {
+                Some(p) if !p.is_empty() && !Path::new(p).is_absolute() && p.ends_with(".json") => p,
+                _ => return Err(format!("'path' must be a .json file relative to {NAMESPACE}/")),
+            };
+            let real = resolve_inside(root, &base.join(path)).map_err(|why| format!("{NAMESPACE}/{path} {why}"))?;
+            if !real.starts_with(&base) || !real.is_file() {
+                return Err(format!("{NAMESPACE}/{path} must be a file inside {NAMESPACE}/"));
+            }
+            Ok(ThemeFile { id, path: real })
+        })();
+        match parsed {
+            Ok(t) => out.push(t),
+            Err(why) => warnings.push(format!("{file}: {label}: {why}; ignored")),
+        }
+    }
+    out
 }
 
 fn panels(value: &Value, root: &Path, file: &str, warnings: &mut Vec<String>) -> Vec<Panel> {
@@ -353,6 +537,9 @@ pub fn check_settings_schema(schema: &Value) -> Result<(), String> {
     for (key, prop) in properties {
         if !valid_handler(key) {
             return Err(format!("property '{}' must be a plain name (letters, digits, '_')", shorten(key, 40)));
+        }
+        if key == "schema_version" {
+            return Err("property 'schema_version' is kept for the settings file's own version".to_string());
         }
         let kind = prop.get("type").and_then(Value::as_str).unwrap_or("");
         if !matches!(kind, "string" | "number" | "integer" | "boolean") {

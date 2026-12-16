@@ -14,6 +14,7 @@ import type { ReactNode } from 'react'
 import { THEME_OPTIONS } from '@/components/theme-options'
 import { SettingsPage } from '@/components/settings/SettingsPage'
 import { PanelRow } from '@/components/ui/panel-row'
+import { ThemePickers } from '@/components/settings/ThemePickers'
 import { SectionCard } from '@/components/ui/section-card'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { useThemePreference } from '@/hooks/useThemePreference'
@@ -55,6 +56,7 @@ export function AppearanceSettingsPage() {
         <PanelRow label="Theme" description="Follow the system, or always use light or dark.">
           <SegmentedChoice label="Theme" options={THEME_OPTIONS} value={preference} onChange={setPreference} />
         </PanelRow>
+        <ThemePickers />
         <PanelRow label="Text size" description="On phones and tablets, the system text size adds to it.">
           <SegmentedChoice label="Text size" options={TEXT_SIZES} value={textSize} onChange={setTextSize} />
         </PanelRow>

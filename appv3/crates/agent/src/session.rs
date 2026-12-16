@@ -121,6 +121,10 @@ pub struct AgentSession {
     turn_task: Mutex<Option<tokio::task::JoinHandle<()>>>,
     turn_generation: tokio::sync::watch::Sender<u64>,
     config_dirty: AtomicBool,
+    /// The last message came from a one-shot `agentd run`: the turns it
+    /// leads to (a background command's report) are unattended too. The
+    /// next message clears or sets it.
+    one_shot_run: AtomicBool,
     /// What the running turn will pause on when it ends, from its run
     /// metadata.
     /// Cleared when a turn starts; moved into the status when it pauses.
@@ -177,8 +181,18 @@ pub struct AgentSession {
 }
 
 /// Turn metadata key: the `seq` of the newest assistant row when the turn
-/// began (a lead's turn only), for [`agent_only_since`].
-pub const TURN_FLOOR_META: &str = "turn_floor_seq";
+/// began (a lead's turn only), for [`agent_only_turn`].
+pub(crate) const TURN_FLOOR_META: &str = "turn_floor_seq";
+
+/// Whether only agents worked in the running turn so far (see
+/// [`agent_only_since`]). `false` outside a lead's turn, which has no floor.
+pub(crate) async fn agent_only_turn(pool: &DbPool, session_id: &str, meta: &crate::hooks::SharedMeta) -> bool {
+    let floor = meta.lock().unwrap().get(TURN_FLOOR_META).and_then(serde_json::Value::as_i64);
+    match floor {
+        Some(seq) => agent_only_since(pool, session_id, seq).await,
+        None => false,
+    }
+}
 
 /// Whether only agents worked in the turn whose prompts come after
 /// `after_seq`: nothing the user typed, in a session another workspace's
@@ -234,6 +248,7 @@ impl AgentSession {
             turn_task: Mutex::new(None),
             turn_generation: tokio::sync::watch::channel(0).0,
             config_dirty: AtomicBool::new(false),
+            one_shot_run: AtomicBool::new(false),
             turn_suspension: Mutex::new(Suspension::None),
             question_gate: tokio::sync::Mutex::new(()),
             question_track: Mutex::new(Default::default()),
@@ -740,10 +755,20 @@ impl AgentSession {
             note.kind = Some("note".into());
             db::save_message(&self.pool, &sid, note).await?;
         }
+        // A one-shot run (`agentd run`) has no next turn for pending work,
+        // so the agent learns that before it plans its reply.
+        let one_shot_run = crate::agent::is_one_shot_run() || m.extra.as_ref().and_then(|e| e.get(crate::agent::ONE_SHOT_RUN_EXTRA)).and_then(Value::as_bool).unwrap_or(false);
+        self.one_shot_run.store(one_shot_run, Ordering::Relaxed);
+        if one_shot_run {
+            let mut note = NewMessage::user(crate::prompts::s("one_shot_run_note").to_string());
+            note.extra = Some(Map::from_iter([("hidden_from_user".to_string(), json!(true))]));
+            note.kind = Some("note".into());
+            note.pinned = Some(true);
+            db::save_message(&self.pool, &sid, note).await?;
+        }
         store().init_turn(&sid, true);
         *self.turn_suspension.lock().unwrap() = Suspension::None;
-        let one_shot_run = m.extra.as_ref().and_then(|e| e.get(crate::agent::ONE_SHOT_RUN_EXTRA)).and_then(Value::as_bool).unwrap_or(false);
-        self.spawn_turn(TurnOptions::of(TurnOrigin::Message { unattended: m.origin == "scheduler", one_shot: one_shot_run }));
+        self.spawn_turn(TurnOptions::of(TurnOrigin::Message { unattended: m.origin == "scheduler" }));
         Ok((sid, db::codec::api_uuid(&persisted.id)))
     }
 

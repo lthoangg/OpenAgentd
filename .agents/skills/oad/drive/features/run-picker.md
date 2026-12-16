@@ -15,8 +15,8 @@ phone one sheet holds the three as tabs.
   (journey: cooldown).
 - Phone: the sheet "Model and thinking" with a tab bar at its foot (Model,
   Thinking, Account, each only when the run has it; no bar with the model
-  alone). A tap on a row picks and closes. A sideways swipe on the list
-  changes tab. While the search has focus the bar is hidden.
+  alone). A tap on a row picks it and the sheet stays open. A sideways swipe
+  on the list changes tab. While the search has focus the bar is hidden.
 - No Reset to default or Make default.
 
 ## How to get to it (user POV)

@@ -175,18 +175,6 @@ fn start_with_cloud_signs_in_once_the_server_answers() {
 }
 
 #[test]
-fn doctor_moves_server_settings_out_of_dotenv_and_names_the_rest() {
-    let sb = Sandbox::new();
-    sb.write("config/.env", "LOG_LEVEL=WARNING\nOPENAGENTD_FS_WATCH=false\n");
-    let o = sb.run(&["doctor"]);
-    let yaml = std::fs::read_to_string(sb.path("config/server.yaml")).unwrap();
-    assert!(yaml.contains("log_level: WARNING"), "{yaml}");
-    assert_eq!(std::fs::read_to_string(sb.path("config/.env")).unwrap(), "OPENAGENTD_FS_WATCH=false\n");
-    let out = stdout(&o);
-    assert!(out.contains("deprecated") && out.contains("OPENAGENTD_FS_WATCH"), "{out}");
-}
-
-#[test]
 fn openagentd_alias_forwards_to_agentd() {
     let sb = Sandbox::new();
     let o = sb.run_bin(env!("CARGO_BIN_EXE_openagentd"), &["--version"]);
@@ -269,34 +257,30 @@ fn auth_list_shows_logins_and_logout_removes_them() {
     for id in ["codex", "copilot", "grok"] {
         assert!(provider_line(&out, id).contains("not logged in"), "{out}");
     }
-    // A legacy token file is migrated into credentials.yaml on first use and
-    // left in place (never deleted); logout removes the stored account.
-    let token = sb.write("cache/codex_oauth.json", "{}");
+    // A stored OAuth account shows as logged in; logout removes it.
+    let store = sb.write("config/credentials.yaml", "version: 1\nproviders:\n  codex:\n  - id: cred_c\n    label: Account 1\n    oauth: {}\n");
     let out = stdout(&sb.run(&["auth"]));
     assert!(!provider_line(&out, "codex").contains("not logged in"), "{out}");
-    let store = sb.path("config/credentials.yaml");
-    assert!(std::fs::read_to_string(&store).unwrap().contains("codex"));
 
     let o = sb.run(&["auth", "logout", "codex"]);
     assert_eq!(code(&o), 0, "{}", stderr(&o));
     assert!(stdout(&o).contains("Logged out of codex"), "{}", stdout(&o));
     assert!(!std::fs::read_to_string(&store).unwrap().contains("codex:"));
-    assert!(token.exists(), "legacy files are kept as a backup");
     let out = stdout(&sb.run(&["auth", "list"]));
     assert!(provider_line(&out, "codex").contains("not logged in"), "{out}");
     assert!(stdout(&sb.run(&["auth", "logout", "codex"])).contains("was not logged in"));
 }
 
 #[test]
-fn doctor_reads_provider_keys_from_the_config_env() {
+fn doctor_names_provider_keys_a_config_env_sets_and_the_server_ignores() {
     let sb = Sandbox::new();
     sb.write("config/.env", "OPENAI_API_KEY=test-key\n");
     sb.write("config/settings.yaml", "agent:\n  model: openai:gpt-5.5\n");
     let o = sb.run(&["doctor"]);
     let out = stdout(&o);
-    assert_eq!(code(&o), 0, "{out}");
-    assert!(out.contains("API key: OPENAI_API_KEY"), "{out}");
-    assert!(out.contains("Default agent key is set: OPENAI_API_KEY"), "{out}");
+    assert!(out.contains("Ignored provider keys from a .env file: OPENAI_API_KEY"), "{out}");
+    assert!(out.contains("agentd credentials import <file>"), "{out}");
+    assert!(!sb.path("config/credentials.yaml").exists(), "nothing is moved on its own");
 }
 
 #[test]
@@ -306,7 +290,7 @@ fn doctor_fails_an_oauth_lead_provider_without_a_login() {
     let o = sb.run(&["doctor"]);
     assert_eq!(code(&o), 1);
     assert!(stdout(&o).contains("run `agentd auth codex`"), "{}", stdout(&o));
-    sb.write("cache/codex_oauth.json", "{}");
+    sb.write("config/credentials.yaml", "version: 1\nproviders:\n  codex:\n  - id: cred_c\n    label: Account 1\n    oauth: {}\n");
     let o = sb.run(&["doctor"]);
     assert_eq!(code(&o), 0, "{}", stdout(&o));
     assert!(stdout(&o).contains("Default agent provider 'codex' is logged in"));

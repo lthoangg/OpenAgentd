@@ -3,8 +3,7 @@ import type { SlashCommand } from './commands'
 import type { SuggestionMenu, SuggestionRow } from './suggestionEngine'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { useIsPhone } from '@/hooks/use-is-phone'
-import { usePlatform } from '@/hooks/use-platform'
-import { APP_SHORTCUTS, shortcutLabel } from '@/lib/app-shortcuts'
+import { useShortcutLabel } from '@/lib/keyboard/hooks'
 import { MENU_PANEL_CLASS } from '@/components/ui/menu/menu-styles'
 import { KeyHints, MenuShortcut } from '@/components/ui/kbd'
 import { Chip } from '@/components/ui/chip'
@@ -31,7 +30,7 @@ export function InputComposerSuggestions({
 }) {
   const isMobile = useIsMobile()
   const isPhone = useIsPhone()
-  const { os } = usePlatform()
+  const shortcut = useShortcutLabel()
   const containerRef = useRef<HTMLDivElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
   const lastDesktopDirectionRef = useRef<boolean | null>(null)
@@ -309,7 +308,7 @@ export function InputComposerSuggestions({
                     <span className="min-w-0 flex-1 truncate text-(--color-text-2)">
                       {cmd.description}
                     </span>
-                    {cmd.shortcut && <MenuShortcut>{shortcutLabel(APP_SHORTCUTS[cmd.shortcut], os)}</MenuShortcut>}
+                    {cmd.shortcut && <MenuShortcut>{shortcut(cmd.shortcut)}</MenuShortcut>}
                     {categoryBadge(cmd.category)}
                   </>
                 )}

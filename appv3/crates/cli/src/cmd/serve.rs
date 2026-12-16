@@ -123,8 +123,7 @@ pub fn serve(args: &ServeArgs) -> anyhow::Result<()> {
     for n in appv3_core::env::env_notices() {
         tracing::warn!("env_notice {n}");
     }
-    appv3_providers::credentials_migration::migrate_active();
-    crate::dotenv::migrate();
+    appv3_providers::credentials_migration::warn_ignored_dotenv_credentials();
     if let Some(p) = args.parent_pid {
         start_parent_watch(p);
     }

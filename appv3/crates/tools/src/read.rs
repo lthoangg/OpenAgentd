@@ -96,7 +96,7 @@ fn cap_for_context(text: &str, rel: &str) -> String {
     )
 }
 
-/// Decode as UTF-8, else Latin-1 (v2 behaviour).
+/// Decode as UTF-8, else Latin-1.
 pub fn decode_text(raw: &[u8]) -> String {
     match std::str::from_utf8(raw) {
         Ok(s) => s.to_string(),
@@ -221,7 +221,7 @@ pub fn handle_image(resolved: &Path, rel: &str) -> Result<ToolOutput, ToolError>
     })
 }
 
-/// Documents (PDF, DOCX) → Markdown via `anydoc`, like v2's `handle_document`.
+/// Documents (PDF, DOCX) → Markdown via `anydoc`.
 ///
 /// A PDF with no extractable text layer (a scan) fails with `NeedsOcr`; the
 /// raw bytes then go to a vision model instead. Encryption is reported as
@@ -332,7 +332,7 @@ impl Tool for ReadTool {
         };
         a.finish()?;
 
-        // The model this run talks to decides whether audio and video go out.
+        // The model this run talks to decides whether images, audio and video go out.
         let model = ctx.metadata.lock().unwrap().get("effective_model").and_then(Value::as_str).map(String::from);
         let paths = ctx.paths.clone();
         tokio::task::spawn_blocking(move || -> ToolResult {
@@ -348,6 +348,11 @@ impl Tool for ReadTool {
                 return Err(ToolError::Execution(format!("Path is not a regular file: {rel}")));
             }
             match classify_file(&resolved) {
+                // A request carrying an image the model cannot take fails, and
+                // so does every later turn that replays it.
+                "image" if !appv3_providers::registry::may_take_images(model.as_deref()) => {
+                    Ok(ToolOutput::Text(appv3_providers::registry::no_images_note(&format!("Image: {rel}"), model.as_deref())))
+                }
                 "image" => handle_image(&resolved, &rel),
                 "document" => handle_document(&resolved, &rel),
                 "media" => handle_media(&resolved, &rel, model.as_deref(), appv3_providers::media::input_flags(model.as_deref())),

@@ -894,6 +894,32 @@ fn a_session_path_names_the_session_to_open() {
     }
 }
 
+/// A window shows the session in its address; its page's report only
+/// counts where the address names none (the Dashboard keeps a chat under it).
+/// Two windows on A and B, the report of the one on A lost or trailing:
+/// opening A from the notch still finds that window.
+#[test]
+fn a_window_shows_the_session_in_its_address_before_its_report() {
+    let a = "5f0c1d2e-3a4b-4c5d-8e6f-7a8b9c0d1e2f";
+    let b = "6a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
+    let c = "7b2c3d4e-5f6a-4b7c-8d9e-0f1a2b3c4d5e";
+    let viewing: HashMap<String, String> =
+        [("main", id_key(b)), ("main-2", id_key(b)), ("main-3", id_key(c))].into_iter().map(|(l, k)| (l.to_string(), k)).collect();
+    let paths = vec![
+        ("main".to_string(), Some(format!("/{a}"))),
+        ("main-2".to_string(), Some(format!("/{b}"))),
+        ("main-3".to_string(), Some("/dashboard".to_string())),
+        ("main-4".to_string(), Some("/".to_string())),
+    ];
+    let shown = shown_sessions(&viewing, &paths);
+    assert_eq!(shown.get("main"), Some(&id_key(a)), "the address wins over a trailing report");
+    assert_eq!(shown.get("main-3"), Some(&id_key(c)), "no session in the address: the report");
+    assert_eq!(shown.get("main-4"), None);
+    let windows: Vec<String> = paths.iter().map(|(l, _)| l.clone()).collect();
+    let showing = crate::servers::window_showing_session(&id_key(a), &shown, Some("main-2"), &windows);
+    assert_eq!(showing.as_deref(), Some("main"), "the focused window on B is not taken over");
+}
+
 /// A widget's open (the island) asks the page to leave focus
 /// where it is; an OS notification's open does not.
 #[test]

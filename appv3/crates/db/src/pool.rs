@@ -8,10 +8,8 @@ pub type DbPool = SqlitePool;
 
 /// Open (creating if needed) the OpenAgentd SQLite database.
 ///
-/// Connection pragmas match v2's so v2 and
-/// v3 behave identically when both touch the same file (WAL, NORMAL sync,
-/// FK enforcement, 5 s busy handler, bounded WAL, in-memory temp store,
-/// 256 MiB mmap).
+/// Connection pragmas: WAL, NORMAL sync, FK enforcement, 5 s busy handler,
+/// bounded WAL, in-memory temp store, 256 MiB mmap.
 ///
 /// `":memory:"` yields a single-connection pool: every SQLite in-memory
 /// connection is a separate database, so a multi-connection pool would
@@ -109,7 +107,7 @@ fn disable_sqlite_memstatus() {
     });
 }
 
-/// Checkpoint and truncate the WAL; called on graceful shutdown like v2.
+/// Checkpoint and truncate the WAL; called on graceful shutdown.
 pub async fn close_pool(pool: &DbPool) {
     let _ = sqlx::query("PRAGMA analysis_limit=1000").execute(pool).await;
     let _ = sqlx::query("PRAGMA optimize=0x10002").execute(pool).await;

@@ -179,7 +179,7 @@ export interface SessionDetailResponse extends SessionResponse {
   messages: MessageResponse[]
 }
 
-/** Session list order: newest created (v2) or most recently touched (v3). */
+/** Session list order: newest created or most recently touched. */
 export type SessionSort = 'created' | 'activity'
 
 export interface SessionResolveResponse extends SessionResponse {

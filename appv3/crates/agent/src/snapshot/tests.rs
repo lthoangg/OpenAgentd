@@ -1,34 +1,11 @@
 use super::*;
 
-#[tokio::test]
-async fn track_restore_roundtrip() {
-    if !is_available() {
-        return;
-    }
-    let tmp = tempfile::tempdir().unwrap();
-    let ws = tmp.path().join("ws");
-    std::fs::create_dir_all(ws.join("sub")).unwrap();
-    std::fs::write(ws.join("a.txt"), "one").unwrap();
-    std::fs::write(ws.join("sub/b.txt"), "bee").unwrap();
-    // Use an explicit gitdir under tmp by pointing snapshot internals at it.
-    let gitdir = tmp.path().join("snap");
-    assert!(init_repo(&gitdir, &ws).await);
-    let paths = list_candidate_paths(&gitdir, &ws).await;
-    assert_eq!(paths.len(), 2);
-    assert!(stage(&gitdir, &ws, &paths).await);
-    let (gd, wt) = (p(&gitdir), p(&ws));
-    let t1 = git(&wt_args(&gd, &wt, &["write-tree"]), Some(&ws), &[], None).await.text().trim().to_string();
-    assert_eq!(t1.len(), 40);
-    std::fs::write(ws.join("a.txt"), "two").unwrap();
-    std::fs::write(ws.join("c.txt"), "new").unwrap();
-    std::fs::remove_file(ws.join("sub/b.txt")).unwrap();
-    let live = list_candidate_paths(&gitdir, &ws).await;
-    stage(&gitdir, &ws, &live).await;
-    let d = git(&wt_args(&gd, &wt, &["diff-index", "-R", "--cached", "--name-status", "-r", "-z", "--no-renames", &t1]), Some(&ws), &[], None).await;
-    let s = String::from_utf8_lossy(&d.stdout).replace('\0', "|");
-    assert!(s.contains("M|a.txt") && s.contains("A|sub/b.txt") && s.contains("D|c.txt"), "{s}");
-    delete_extras(&ws, &["c.txt".into()]);
-    assert!(!ws.join("c.txt").exists());
+/// `[*CORE_FLAGS, --git-dir, G, --work-tree, W, *rest]`.
+fn wt_args<'a>(gd: &'a str, wt: &'a str, rest: &[&'a str]) -> Vec<&'a str> {
+    let mut v: Vec<&str> = CORE_FLAGS.to_vec();
+    v.extend(["--git-dir", gd, "--work-tree", wt]);
+    v.extend_from_slice(rest);
+    v
 }
 
 /// Two snapshot trees compare file by file, with line counts, whatever made
@@ -45,16 +22,12 @@ async fn diff_trees_lists_what_changed_between_two_snapshots() {
     std::fs::write(ws.join("gone.txt"), "bye\n").unwrap();
     let gitdir = tmp.path().join("snap");
     assert!(init_repo(&gitdir, &ws).await);
-    let write_tree = || async {
-        let live = list_candidate_paths(&gitdir, &ws).await;
-        stage(&gitdir, &ws, &live).await;
-        git(&wt_args(&p(&gitdir), &p(&ws), &["write-tree"]), Some(&ws), &[], None).await.text().trim().to_string()
-    };
-    let before = write_tree().await;
+    let write_tree = || crate::snapshot_gix::track(&gitdir, &ws, None, MAX_FILE_SIZE, MAX_NEW_FILES).unwrap();
+    let before = write_tree();
     std::fs::write(ws.join("a.txt"), "one\ntwo\n").unwrap();
     std::fs::write(ws.join("new.txt"), "x\ny\nz\n").unwrap();
     std::fs::remove_file(ws.join("gone.txt")).unwrap();
-    let after = write_tree().await;
+    let after = write_tree();
     let (names, counts) = diff_trees_in(&gitdir, &before, &after).await.unwrap();
     assert_eq!(names.replace('\0', "|"), "M|a.txt|D|gone.txt|A|new.txt|");
     assert_eq!(counts.replace('\0', "|"), "1\t0\ta.txt|0\t1\tgone.txt|3\t0\tnew.txt|");
@@ -120,14 +93,11 @@ async fn repack_drops_refs_whose_objects_are_gone_and_keeps_the_rest() {
     sh(&ws, &["add", "a.txt"]);
     sh(&ws, &["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "c"]);
     let gitdir = tmp.path().join("snap");
-    assert!(init_repo_cli(&gitdir, &ws).await);
+    assert!(init_repo(&gitdir, &ws).await);
     assert!(gitdir.join("objects/info/alternates").exists(), "seeded from the workspace repo");
-    let (gd, wt) = (p(&gitdir), p(&ws));
+    let gd = p(&gitdir);
     write(&ws, "b.txt", b"new");
-    let paths = list_candidate_paths(&gitdir, &ws).await;
-    assert!(stage(&gitdir, &ws, &paths).await);
-    let borrowed = git(&wt_args(&gd, &wt, &["write-tree"]), Some(&ws), &[], None).await.text().trim().to_string();
-    ensure_ref(&gitdir, &borrowed).await;
+    let borrowed = crate::snapshot_gix::track(&gitdir, &ws, None, MAX_FILE_SIZE, MAX_NEW_FILES).unwrap();
     // A snapshot whose objects all live in the snapshot repo.
     let blob = git(&gd_args(&gd, &["hash-object", "-w", "--stdin"]), None, &[], Some(b"own".to_vec())).await.text().trim().to_string();
     let own = git(&gd_args(&gd, &["mktree"]), None, &[], Some(format!("100644 blob {blob}\town.txt\n").into_bytes())).await.text().trim().to_string();
@@ -146,12 +116,11 @@ async fn repack_drops_refs_whose_objects_are_gone_and_keeps_the_rest() {
     assert_eq!(o.text(), "own");
 }
 
-// ── gix engine vs git CLI engine ────────────────────────────────────────
+// ── track and restore ───────────────────────────────────────────────────
 
 fn sh(dir: &Path, args: &[&str]) {
-    // Both workspaces must produce the same nested commit (its hash is
-    // the gitlink in the tree), so pin the dates and ignore the
-    // developer's global config.
+    // Pin the dates and ignore the developer's global config, so runs are
+    // reproducible.
     let st = std::process::Command::new("git")
         .args(args)
         .current_dir(dir)
@@ -170,7 +139,7 @@ fn write(ws: &Path, rel: &str, data: &[u8]) {
     std::fs::write(p, data).unwrap();
 }
 
-/// One mutation step applied identically to both workspaces.
+/// One mutation step of the workspace.
 fn mutate(ws: &Path, step: usize) {
     match step {
         0 => {
@@ -227,48 +196,44 @@ fn mutate(ws: &Path, step: usize) {
     }
 }
 
+/// A repo made by `git init` (how older builds could create one) tracks and
+/// restores every kind of change: edits, deletes, file ↔ directory swaps,
+/// mode bits, symlinks, ignored and oversized files, nested repos.
 #[tokio::test]
-async fn gix_engine_matches_git_cli() {
+async fn snapshots_track_and_restore_every_kind_of_change() {
     if !is_available() {
         return;
     }
     let tmp = tempfile::tempdir().unwrap();
-    let (ws_g, ws_c) = (tmp.path().join("ws_gix"), tmp.path().join("ws_cli"));
-    let (gd_g, gd_c) = (tmp.path().join("snap_gix"), tmp.path().join("snap_cli"));
+    let ws_g = tmp.path().join("ws");
+    let gd_g = tmp.path().join("snap");
     std::fs::create_dir_all(&ws_g).unwrap();
-    std::fs::create_dir_all(&ws_c).unwrap();
     // Same canonical paths the real callers pass.
-    let (ws_g, ws_c) = (resolve(&ws_g), resolve(&ws_c));
-    crate::snapshot_gix::init(&gd_g, &ws_g).unwrap();
-    assert!(init_repo_cli(&gd_c, &ws_c).await);
-    let key_c = ("cli".to_string(), ws_c.clone());
+    let ws_g = resolve(&ws_g);
+    let (gd, wt) = (p(&gd_g), p(&ws_g));
+    let o = git(&["init", "-q"], None, &[("GIT_DIR", &gd), ("GIT_WORK_TREE", &wt)], None).await;
+    assert_eq!(o.code, 0, "{}", o.err());
+    for (k, v) in [("core.autocrlf", "false"), ("core.symlinks", "true"), ("user.email", "snapshot@openagentd.local"), ("user.name", "openagentd-snapshot")] {
+        git(&["--git-dir", &gd, "config", k, v], None, &[], None).await;
+    }
     let mut last_g: Option<String> = None;
     let mut first = None;
     for step in 0..5 {
         mutate(&ws_g, step);
-        mutate(&ws_c, step);
-        let tg = crate::snapshot_gix::track(&gd_g, &ws_g, last_g.as_deref(), MAX_FILE_SIZE).unwrap();
-        let tc = track_cli("cli", &gd_c, &ws_c, &key_c).await.unwrap();
-        LAST_HASHES.lock().unwrap().insert(key_c.clone(), tc.clone());
-        assert_eq!(tg, tc, "tree mismatch after step {step}");
+        let tg = crate::snapshot_gix::track(&gd_g, &ws_g, last_g.as_deref(), MAX_FILE_SIZE, MAX_NEW_FILES).unwrap();
         // Every step changes the snapshot except the stat-only one.
         assert_eq!(last_g.as_deref() == Some(tg.as_str()), step == 3, "step {step} tree {tg} vs previous {last_g:?}");
         last_g = Some(tg.clone());
         first.get_or_insert(tg);
-        // The index gix wrote must give git (v2) the same tree.
-        let (gd, wt) = (p(&gd_g), p(&ws_g));
-        let cli_tree = git(&wt_args(&gd, &wt, &["write-tree"]), Some(&ws_g), &[], None).await.text().trim().to_string();
-        assert_eq!(cli_tree, last_g.clone().unwrap(), "git write-tree disagrees with gix index after step {step}");
     }
     // The big untracked file and ignored paths are not in the snapshot.
-    let (gd, wt) = (p(&gd_g), p(&ws_g));
     let ls = git(&wt_args(&gd, &wt, &["ls-files", "-s"]), Some(&ws_g), &[], None).await.text();
     assert!(!ls.contains("big.bin") && !ls.contains("debug.log") && !ls.contains("ignored/"), "{ls}");
     assert!(ls.contains("160000") && ls.contains("\tnested"), "gitlink missing: {ls}");
 
     // Restore the first snapshot with gix; re-tracking must reproduce it.
     let first = first.unwrap();
-    let r = crate::snapshot_gix::restore(&gd_g, &ws_g, &first, false, MAX_FILE_SIZE).unwrap();
+    let r = crate::snapshot_gix::restore(&gd_g, &ws_g, &first, false, MAX_FILE_SIZE, MAX_NEW_FILES).unwrap();
     delete_extras(&ws_g, &r.removed);
     assert!(r.added.contains(&"dir/b.txt".to_string()), "{:?}", r.added);
     assert!(r.removed.contains(&"dir/new.txt".to_string()), "{:?}", r.removed);
@@ -280,9 +245,8 @@ async fn gix_engine_matches_git_cli() {
         assert!(std::fs::metadata(ws_g.join("run.sh")).unwrap().permissions().mode() & 0o111 != 0);
         assert_eq!(std::fs::read_link(ws_g.join("link")).unwrap(), Path::new("a.txt"));
     }
-    let again = crate::snapshot_gix::track(&gd_g, &ws_g, None, MAX_FILE_SIZE).unwrap();
+    let again = crate::snapshot_gix::track(&gd_g, &ws_g, None, MAX_FILE_SIZE, MAX_NEW_FILES).unwrap();
     // `nested/` (an untracked repo dir after restore) re-adds as a gitlink.
-    let (gd, wt) = (p(&gd_g), p(&ws_g));
     let d = git(&wt_args(&gd, &wt, &["diff-tree", "-r", "--name-only", &first, &again]), Some(&ws_g), &[], None).await.text();
     assert!(d.trim().is_empty() || d.trim() == "nested", "restore not faithful: {d}");
 }

@@ -43,6 +43,18 @@ const DesktopApprovalWatcher = lazy(() =>
 const ComputerNameSync = lazy(() =>
   import('@/components/computers/ComputerNameSync').then((module) => ({ default: module.ComputerNameSync })),
 )
+// The user's keymap and plugins' shortcuts: the defaults work until it loads.
+const KeymapSync = lazy(() => import('@/components/keyboard/KeymapSync').then((module) => ({ default: module.KeymapSync })))
+// A picked theme follows its plugin's updates; nothing loads without one.
+const CustomThemeRefresh = lazy(() => import('@/components/theme/CustomThemeRefresh').then((module) => ({ default: module.CustomThemeRefresh })))
+// The key of lib/custom-theme.ts, read here so that module stays out of the startup bundle.
+const themePicked = (() => {
+  try {
+    return localStorage.getItem('oa.customTheme.v1') !== null
+  } catch {
+    return false
+  }
+})()
 
 // Settings and Telemetry stay out of the startup bundle; they load while the
 // app is idle after it starts (or when opened first), so they open at once.
@@ -53,7 +65,7 @@ const PluginNotice = lazySurface(() => import('@/components/settings/pages/setti
 // demand, never on the first screen.
 const KeyboardShortcutsSheet = lazySurface(() => import('@/components/KeyboardShortcutsSheet'), 'KeyboardShortcutsSheet')
 
-// Only v3 backends can answer the plugin status request the notice makes.
+// Servers without the plugin runtime cannot answer the status request the notice makes.
 function PluginNoticeGate() {
   const supported = useServerCapability(CAPABILITY.plugins)
   // A notice, not a screen: it can wait for the idle prefetch.
@@ -168,6 +180,14 @@ export function Root() {
         </Suspense>
       )}
       <PluginNoticeGate />
+      <Suspense fallback={null}>
+        <KeymapSync />
+      </Suspense>
+      {themePicked && (
+        <Suspense fallback={null}>
+          <CustomThemeRefresh />
+        </Suspense>
+      )}
       <SkipLink />
       <MacTitleBar />
       <WindowCaptionButtons />

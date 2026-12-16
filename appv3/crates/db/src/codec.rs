@@ -1,5 +1,5 @@
-//! On-disk encoding rules. Ids and datetimes keep the forms the v2
-//! (Python/SQLAlchemy) backend wrote, so existing databases stay readable:
+//! On-disk encoding rules. Every released build wrote these forms (they began
+//! as the SQLAlchemy defaults), so changing one needs a migration:
 //!
 //! | Column type (SQLAlchemy)   | On-disk form                          |
 //! |----------------------------|---------------------------------------|
@@ -101,7 +101,7 @@ pub fn db_dt(raw: &str) -> Option<String> {
     parse_dt(raw).map(|dt| dt_db(&dt))
 }
 
-/// Pydantic v2 JSON rendering of an aware UTC datetime:
+/// Wire rendering of an aware UTC datetime:
 /// `2026-09-23T06:56:28.225815Z`, or `2026-09-23T06:56:28Z` when the
 /// microsecond component is zero.
 pub fn api_dt_from(dt: &DateTime<Utc>) -> String {
@@ -125,7 +125,7 @@ pub fn api_dt(db: &str) -> String {
 
 /// Python `datetime.isoformat()` of an aware UTC value (`+00:00` suffix).
 ///
-/// v2 embeds this form inside JSON blobs (e.g. `chat_sessions.revert`).
+/// The form stored inside JSON blobs (e.g. `chat_sessions.revert`).
 pub fn py_isoformat(dt: &DateTime<Utc>) -> String {
     let base = if dt.timestamp_subsec_micros() == 0 { dt.naive_utc().format("%Y-%m-%dT%H:%M:%S").to_string() } else { dt.naive_utc().format("%Y-%m-%dT%H:%M:%S%.6f").to_string() };
     format!("{base}+00:00")
@@ -184,7 +184,7 @@ mod tests {
         let v = json!({"model": "codex:gpt-5.5", "n": [1, 2], "vi": "Tiếng Việt 😀"});
         assert_eq!(json_db(Some(&v)), r#"{"model":"codex:gpt-5.5","n":[1,2],"vi":"Tiếng Việt 😀"}"#);
         assert_eq!(json_db(None), "null");
-        // Rows written by v2 / earlier v3 builds use Python's json.dumps style.
+        // Rows written by older builds use Python's json.dumps style.
         assert_eq!(json_col(Some(r#"{"model": "codex:gpt-5.5", "n": [1, 2], "vi": "Ti\u1ebfng Vi\u1ec7t \ud83d\ude00"}"#)), Some(v));
         assert_eq!(json_col(Some("null")), None);
         assert_eq!(json_col(None), None);

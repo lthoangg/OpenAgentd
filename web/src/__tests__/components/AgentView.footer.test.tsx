@@ -491,23 +491,6 @@ describe("AgentView — AssistantFooter", () => {
       await user.click(copyBtns[1])
       expect(writeText).toHaveBeenLastCalledWith("New response")
     })
-
-    it("strips sleep sentinels from copied text", async () => {
-      const user = userEvent.setup()
-      const writeText = stubClipboard()
-
-      renderStream({
-        blocks: [
-          makeUserBlock("u1", "Question"),
-          makeTextBlock("b1", "Response<sleep>"),
-        ],
-      })
-
-      const copyBtn = screen.getByRole("button", { name: /copy response/i })
-      await user.click(copyBtn)
-
-      expect(writeText).toHaveBeenCalledWith("Response")
-    })
   })
 
   describe("timestamp rendering", () => {

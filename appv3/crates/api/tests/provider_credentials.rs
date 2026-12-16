@@ -18,7 +18,7 @@ use std::time::Duration;
 use tower::ServiceExt;
 
 const MULTI: &str = r#"
-export const provider = {
+export default { provider: {
   id: "multi", label: "Multi", description: "multi", kind: "oauth", supportsMultipleCredentials: true,
   credentials: [{ name: "MULTI_REGION", label: "Region", secret: false, required: false }],
   build(ctx) { const t = ctx.credentials.readOAuth(); throw new Error("built with " + (t ? t.access_token : "no token")); },
@@ -34,21 +34,21 @@ export const provider = {
   isConfigured(c) { return !!c.readOAuth(); },
   getUsage(c) { return { provider: "multi", limits: [{ limit_id: "m", limit_name: String((c.readOAuth() || {}).access_token) }] }; },
   discoverModels(c) { const t = c.readOAuth(); return ["model-" + (t ? t.access_token : "none")]; },
-};
+} };
 "#;
 
 const MULTIFAIL: &str = r#"
-export const provider = {
+export default { provider: {
   id: "multifail", label: "Multi fail", description: "fails", kind: "oauth", supportsMultipleCredentials: true,
   build() { throw new Error("not used"); },
   login(emit, ctx) { throw new Error("boom"); },
-};
+} };
 "#;
 
 // An opted-in key plugin whose per-account check differs from its
 // provider-wide one, so the two paths of `provider_is_configured` are told apart.
 const KEYED: &str = r#"
-export const provider = {
+export default { provider: {
   id: "keyed", label: "Keyed", description: "keyed", kind: "api_key", supportsMultipleCredentials: true,
   credentials: [
     { name: "KEYED_KEY", label: "Key", secret: true, required: true },
@@ -56,11 +56,11 @@ export const provider = {
   ],
   build() { throw new Error("fixture does not build"); },
   isConfigured(c) { return c.credentialId ? !!c.readOAuth() : !!c.get("KEYED_KEY"); },
-};
+} };
 "#;
 
 const LEGACY: &str = r#"
-export const provider = {
+export default { provider: {
   id: "legacy", label: "Legacy", description: "legacy", kind: "oauth",
   credentials: [{ name: "LEGACY_KEY", label: "Key", secret: true, required: true }],
   build() { throw new Error("not used"); },
@@ -68,7 +68,7 @@ export const provider = {
   oauthCallback(code, emit) { emit("success", {}); },
   isConfigured(c) { return !!c.get("LEGACY_KEY"); },
   getUsage(c) { return { provider: "legacy", limits: [{ limit_id: "l", limit_name: "legacy" }] }; },
-};
+} };
 "#;
 
 struct Client {
@@ -147,8 +147,9 @@ async fn plugin_credentials_over_http() {
         std::env::remove_var(k);
     }
     std::fs::create_dir_all(r.join("plugins")).unwrap();
-    for (name, src) in [("multi.js", MULTI), ("multifail.js", MULTIFAIL), ("legacy.js", LEGACY), ("keyed.js", KEYED)] {
-        std::fs::write(r.join("plugins").join(name), src).unwrap();
+    // The exported variables a fixture reads must be listed, as for any plugin.
+    for (name, env, src) in [("multi", &[][..], MULTI), ("multifail", &[], MULTIFAIL), ("legacy", &["LEGACY_KEY"], LEGACY), ("keyed", &["KEYED_KEY", "KEYED_TOKEN"], KEYED)] {
+        crate::plugin_host::plugin_folder(&r.join("plugins"), name, env, src);
     }
     appv3_core::settings::install(appv3_core::settings::Settings::from_env());
     let s = appv3_core::settings();
@@ -156,6 +157,7 @@ async fn plugin_credentials_over_http() {
     let pool = appv3_db::create_pool(&s.database_path).await.unwrap();
     appv3_db::migrations::run_migrations(&pool).await.unwrap();
     let c = Client { app: create_app(AppState { pool }, Policy::from_env()) };
+    appv3_api::plugins::reload().await;
     let store_text = || std::fs::read_to_string(r.join("config").join(appv3_core::credentials::FILE_NAME)).unwrap_or_default();
 
     // ── capability flags ─────────────────────────────────────────────────

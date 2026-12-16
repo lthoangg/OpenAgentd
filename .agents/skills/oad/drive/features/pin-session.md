@@ -7,6 +7,8 @@ or leaves the sidebar's Pinned section.
 ## Sub-features
 
 - The name follows the state: only one of Pin / Unpin is listed.
+- A pinned lead keeps its agents chip and folds the agents it started under
+  it, as in the session list.
 - No command on a new-session draft or a subagent's session (the sidebar
   has no Pin for them either).
 - A failed request shows "Couldn't pin session" (or unpin) and puts the row

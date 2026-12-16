@@ -25,7 +25,7 @@ import { usePlatform } from '@/hooks/use-platform'
 import { useThemePreference } from '@/hooks/useThemePreference'
 import { TEXT_SIZES, useDisplayPrefsStore } from '@/stores/useDisplayPrefsStore'
 import { useLayoutStore } from '@/stores/useLayoutStore'
-import { APP_SHORTCUTS as KEYS, shortcutLabel } from '@/lib/app-shortcuts'
+import { useShortcutLabel } from '@/lib/keyboard/hooks'
 import { APP_EVENTS, dispatchAppEvent } from '@/lib/app-events'
 import { openNextNeedsYou } from '@/lib/desktop-commands'
 import { THEME_OPTIONS } from '@/components/theme-options'
@@ -114,14 +114,15 @@ export function useAgentCommands({
   const toggleReaderMode = useDisplayPrefsStore((s) => s.toggleTranscriptStyle)
   const textSize = useDisplayPrefsStore((s) => s.textSize)
   const setTextSize = useDisplayPrefsStore((s) => s.setTextSize)
-  const { os, isTauri } = usePlatform()
+  const { isTauri } = usePlatform()
+  const shortcut = useShortcutLabel()
   const router = useRouter()
   // A phone has no Dashboard (its Sessions screen lists what runs).
   const isPhone = useIsPhone()
   return useMemo<Command[]>(() => [
-    { id: 'new-chat', group: 'Session', label: 'New session', description: 'Start a fresh conversation', shortcut: shortcutLabel(KEYS.newSession, os), action: handleNewSession },
+    { id: 'new-chat', group: 'Session', label: 'New session', description: 'Start a fresh conversation', shortcut: shortcut('newSession'), action: handleNewSession },
     ...goalCommands(goal),
-    { id: 'agent-info',       group: 'Session',    label: 'Model and thinking…', description: 'Model, thinking level and account for the next message', keywords: 'model thinking account key reasoning provider switch', shortcut: shortcutLabel(KEYS.sessionSettings, os), action: toggleRunPicker },
+    { id: 'agent-info',       group: 'Session',    label: 'Model and thinking…', description: 'Model, thinking level and account for the next message', keywords: 'model thinking account key reasoning provider switch', shortcut: shortcut('sessionSettings'), action: toggleRunPicker },
     // Only what applies here (DESIGN.md, "Where you are decides"): no Open
     // plan before there is a plan.
     ...(handleOpenPlan && (hasPlan || planAwaitingReview)
@@ -136,7 +137,7 @@ export function useAgentCommands({
           action: handleOpenPlan,
         }]
       : []),
-    { id: 'workspace-files',  group: 'View',       label: 'Show or hide the canvas', description: 'The canvas and its open tabs', keywords: 'toggle changed files dock panel review canvas', shortcut: shortcutLabel(KEYS.workspaceFiles, os), action: handleWorkspaceFiles },
+    { id: 'workspace-files',  group: 'View',       label: 'Show or hide the canvas', description: 'The canvas and its open tabs', keywords: 'toggle changed files dock panel review canvas', shortcut: shortcut('workspaceFiles'), action: handleWorkspaceFiles },
     ...(handleOpenSideQuestions
       ? [{
           id: 'side-questions',
@@ -148,18 +149,18 @@ export function useAgentCommands({
         }]
       : []),
     ...(handleOpenGit
-      ? [{ id: 'open-git', group: 'View' as const, label: 'Open Changes', description: 'The changed files and their diffs in the canvas', keywords: 'git changes diff review working tree', shortcut: shortcutLabel(KEYS.openGit, os), action: handleOpenGit }]
+      ? [{ id: 'open-git', group: 'View' as const, label: 'Open Changes', description: 'The changed files and their diffs in the canvas', keywords: 'git changes diff review working tree', shortcut: shortcut('openGit'), action: handleOpenGit }]
       : []),
     ...(handleOpenHistory
       ? [{ id: 'open-history', group: 'View' as const, label: 'Open History', description: 'This branch\'s commits in the canvas', keywords: 'git history commits log branch', action: handleOpenHistory }]
       : []),
     ...(handleToggleDockMaximized
-      ? [{ id: 'maximize-dock', group: 'View' as const, label: 'Maximize the canvas', description: 'Give the canvas the full width for diffs, files and terminals', keywords: 'dock', shortcut: shortcutLabel(KEYS.maximizeDock, os), action: handleToggleDockMaximized }]
+      ? [{ id: 'maximize-dock', group: 'View' as const, label: 'Maximize the canvas', description: 'Give the canvas the full width for diffs, files and terminals', keywords: 'dock', shortcut: shortcut('maximizeDock'), action: handleToggleDockMaximized }]
       : []),
     ...(handleFindInSession
-      ? [{ id: 'find-in-session', group: 'Session' as const, label: 'Find in session', description: 'Search this conversation', keywords: 'search text transcript', shortcut: shortcutLabel(KEYS.findInSession, os), action: handleFindInSession }]
+      ? [{ id: 'find-in-session', group: 'Session' as const, label: 'Find in session', description: 'Search this conversation', keywords: 'search text transcript', shortcut: shortcut('findInSession'), action: handleFindInSession }]
       : []),
-    { id: 'collapse-sidebar', group: 'View', label: 'Toggle sidebar', description: 'Collapse or expand workspaces and sessions', shortcut: shortcutLabel(KEYS.sidebar, os), action: handleSidebarToggle },
+    { id: 'collapse-sidebar', group: 'View', label: 'Toggle sidebar', description: 'Collapse or expand workspaces and sessions', shortcut: shortcut('sidebar'), action: handleSidebarToggle },
     { id: 'scheduled-tasks',  group: 'View',       label: 'Automations',       description: 'Create, pause and run automations', keywords: 'scheduler schedule cron timed', action: toggleScheduler },
     ...(handleOpenPreview
       ? [{
@@ -172,9 +173,9 @@ export function useAgentCommands({
         }]
       : []),
     { id: 'open-terminal', group: 'View' as const, label: 'Open Terminal', description: 'The last terminal, or a new shell in the workspace (runs on the connected server)', keywords: 'shell console', action: handleOpenTerminal },
-    { id: 'go-settings', group: 'Navigation', label: 'Open Settings',  description: 'Models, appearance, tools and more', keywords: 'preferences providers connectors mcp', shortcut: shortcutLabel(KEYS.settings, os), action: () => openSettings('models') },
-    { id: 'open-workspace', group: 'Navigation', label: 'Open workspace…', description: 'Add a folder as a workspace', keywords: 'folder project repo add', shortcut: shortcutLabel(KEYS.openWorkspace, os), action: () => dispatchAppEvent(APP_EVENTS.openWorkspace) },
-    { id: 'next-needs-you', group: 'Navigation', label: 'Next session that needs you', description: 'Jump to the next session waiting for an answer or a review', keywords: 'waiting attention ask question approve', shortcut: shortcutLabel(KEYS.nextNeedsYou, os), action: () => openNextNeedsYou(router) },
+    { id: 'go-settings', group: 'Navigation', label: 'Open Settings',  description: 'Models, appearance, tools and more', keywords: 'preferences providers connectors mcp', shortcut: shortcut('settings'), action: () => openSettings('models') },
+    { id: 'open-workspace', group: 'Navigation', label: 'Open workspace…', description: 'Add a folder as a workspace', keywords: 'folder project repo add', shortcut: shortcut('openWorkspace'), action: () => dispatchAppEvent(APP_EVENTS.openWorkspace) },
+    { id: 'next-needs-you', group: 'Navigation', label: 'Next session that needs you', description: 'Jump to the next session waiting for an answer or a review', keywords: 'waiting attention ask question approve', shortcut: shortcut('nextNeedsYou'), action: () => openNextNeedsYou(router) },
     ...(isPhone ? [] : [{ id: 'go-dashboard', group: 'Navigation' as const, label: 'Open Dashboard', description: 'Every running session and the branch it works on', keywords: 'overview running agents sessions branches graph', action: () => { void router.navigate({ to: '/dashboard' }) } }]),
     { id: 'go-telemetry', group: 'Navigation', label: 'Open Usage', description: 'Spend, turns and traces by workspace and model', keywords: 'telemetry usage spend cost traces', action: () => openTelemetry() },
     // Remote control's two pages: each opens the page and starts nothing.
@@ -182,7 +183,7 @@ export function useAgentCommands({
     { id: 'go-account-devices', group: 'Navigation', label: 'Open Account devices', description: "Your account's computers and phones", keywords: 'devices remote control connect your phone pair qr account mobile iphone scan sign in add a device', action: () => openSettings('account_devices') },
     // The first-run tips, on a new session: offered, then the new session shows them.
     { id: 'getting-started', group: 'Navigation', label: 'Getting started', description: 'A few tips for a new session', keywords: 'help tour tips start welcome intro learn', action: () => { useGettingStartedStore.getState().offer(); handleNewSession() } },
-    { id: 'keyboard-shortcuts', group: 'Navigation', label: 'Keyboard shortcuts', description: 'Every shortcut, by where it works', keywords: 'keys hotkeys keybindings', shortcut: shortcutLabel(KEYS.shortcutsHelp, os), action: () => useUIStore.getState().toggleShortcutsHelp() },
+    { id: 'keyboard-shortcuts', group: 'Navigation', label: 'Keyboard shortcuts', description: 'Every shortcut, by where it works', keywords: 'keys hotkeys keybindings', shortcut: shortcut('shortcutsHelp'), action: () => useUIStore.getState().toggleShortcutsHelp() },
     {
       // Theme and text size on one page (they were two commands).
       id: 'appearance',
@@ -228,5 +229,5 @@ export function useAgentCommands({
     ...(isTauri
       ? [{ id: 'reload-window', group: 'View', label: 'Reload window', description: 'Reload the app UI (the server and running turns are unaffected)', action: () => window.location.reload() }]
       : []),
-  ], [os, isTauri, isPhone, router, toggleRunPicker, toggleScheduler, handleWorkspaceFiles, handleOpenGit, handleOpenHistory, handleToggleDockMaximized, handleFindInSession, handleOpenPlan, hasPlan, planAwaitingReview, handleOpenPreview, handleOpenSideQuestions, goal, handleSidebarToggle, handleNewSession, handleOpenTerminal, openSettings, theme, setTheme, readerMode, toggleReaderMode, textSize, setTextSize])
+  ], [shortcut, isTauri, isPhone, router, toggleRunPicker, toggleScheduler, handleWorkspaceFiles, handleOpenGit, handleOpenHistory, handleToggleDockMaximized, handleFindInSession, handleOpenPlan, hasPlan, planAwaitingReview, handleOpenPreview, handleOpenSideQuestions, goal, handleSidebarToggle, handleNewSession, handleOpenTerminal, openSettings, theme, setTheme, readerMode, toggleReaderMode, textSize, setTextSize])
 }

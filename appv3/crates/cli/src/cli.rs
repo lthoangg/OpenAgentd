@@ -555,17 +555,15 @@ pub enum PluginCmd {
     /// the code does not load.
     #[command(verbatim_doc_comment)]
     Check(PluginCheckArgs),
-    /// Turn a single-file plugin (`*.ts` / `*.js`) into a plugin folder
+    /// Update marketplace plugins to their newest reviewed commit
     ///
-    /// Single-file plugins still load, but only folder plugins can add
-    /// commands, panels and settings to the app. This writes a folder of the
-    /// same name (`plugin.json` and `dev.openagentd/`), keeps the code as it
-    /// was in `dev.openagentd/legacy.ts`, and renames the old file to
-    /// `<file>.migrated` so it no longer loads. A folder plugin runs in a
-    /// sandbox: the permissions it needs are guessed from the code and should
-    /// be checked.
+    /// An update that asks for nothing new (no new permission, network host,
+    /// MCP server or page origin) installs; one that asks for more is shown
+    /// and needs your OK. The previous version is kept and put back if the
+    /// new one does not load. Plugins from a folder or a git URL are never
+    /// updated here.
     #[command(verbatim_doc_comment)]
-    Migrate(PluginMigrateArgs),
+    Update(PluginUpdateArgs),
 }
 
 #[derive(Debug, Args)]
@@ -610,9 +608,20 @@ pub struct PluginCheckArgs {
 }
 
 #[derive(Debug, Args)]
-pub struct PluginMigrateArgs {
-    /// The plugin file: a path, or a file name or name in a plugins folder
-    pub file: String,
+pub struct PluginUpdateArgs {
+    /// One plugin's name; every marketplace plugin when left out
+    pub name: Option<String>,
+    /// Install an update that asks for more without asking
+    #[arg(short, long)]
+    pub yes: bool,
+    /// Install only this commit (the one whose asks you saw); when the
+    /// marketplace has moved on, nothing is installed and it exits 3
+    #[arg(long, value_name = "COMMIT", requires = "name", conflicts_with = "auto")]
+    pub rev: Option<String>,
+    /// Unattended (the server's daily check): install only updates that ask
+    /// for nothing new and leave the rest waiting for an OK
+    #[arg(long, conflicts_with = "yes")]
+    pub auto: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, ValueEnum)]

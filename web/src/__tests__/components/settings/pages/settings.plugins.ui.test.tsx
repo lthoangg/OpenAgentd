@@ -32,8 +32,6 @@ const NOTES: PluginBundle = {
 
 const DATA: PluginsResponse = {
   dirs: ['/p'],
-  plugins: [{ name: 'old', file: 'old.ts', path: '/p/old.ts', status: 'loaded', provider: null, hooks: [], errors: [] }],
-  unported: [],
   bundles: [NOTES],
 }
 
@@ -69,13 +67,6 @@ afterEach(() => {
 })
 
 describe('PluginsSettingsPage — what plugins add to the app', () => {
-  it('marks single-file plugins as legacy and names the migrate command', () => {
-    renderPage()
-    const list = screen.getByRole('region', { name: 'Single-file plugins' })
-    expect(within(list).getByText('Legacy')).toBeInTheDocument()
-    expect(within(list).getByText('agentd plugin migrate <file>')).toBeInTheDocument()
-  })
-
   it("counts a folder plugin's commands, panels and settings", () => {
     renderPage()
     expect(within(screen.getByRole('listitem', { name: 'release-notes' })).getByText('1 command · 1 panel · settings')).toBeInTheDocument()

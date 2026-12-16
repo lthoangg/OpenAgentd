@@ -18,7 +18,7 @@ use crate::hooks::basic::{QueuedInjectionHook, SystemPromptHook, ToolResultOfflo
 use crate::hooks::publisher::StreamPublisherHook;
 use crate::hooks::summarization::build_summarization_hook;
 use crate::hooks::title::{build_summary_retitle, build_title_generation_hook};
-use crate::hooks::HookRef;
+use crate::hooks::{HookRef, RunMode};
 use crate::notification;
 use crate::question::QuestionState;
 use crate::restart_resume::{self, InflightEvent};
@@ -520,7 +520,7 @@ impl AgentSession {
         use crate::agent::Unattended;
         let unattended = if opts.origin.is_unattended() {
             Some(Unattended::Scheduled)
-        } else if opts.origin.is_one_shot() || crate::agent::is_one_shot_run() {
+        } else if self.one_shot_run.load(std::sync::atomic::Ordering::Relaxed) || crate::agent::is_one_shot_run() {
             Some(Unattended::Run)
         } else if goal.is_some() && !appv3_core::runtime_settings::goal_settings().allow_questions {
             // Nobody watches a goal by default: questions and plan reviews refuse.
@@ -533,10 +533,6 @@ impl AgentSession {
         if let Some(u) = unattended {
             u.insert_into(&mut meta);
         }
-        if opts.origin.is_compaction() {
-            meta.insert("force_summarization".into(), json!(true));
-            meta.insert("stop_after_before_model".into(), json!(true));
-        }
         if !workspace.is_empty() {
             meta.insert("workspace".into(), json!(workspace));
         }
@@ -545,6 +541,7 @@ impl AgentSession {
                 history,
                 RunOptions {
                     session_id: Some(sid.clone()),
+                    mode: if opts.origin.is_compaction() { RunMode::Compaction } else { RunMode::Conversation },
                     metadata: meta,
                     hooks,
                     injected_tools: injected,
@@ -561,11 +558,7 @@ impl AgentSession {
         let cancelled_hard = matches!(result, Err(AgentError::Cancelled));
         match result {
             Ok(out) => {
-                let question = match out.metadata.get("question_suspended") {
-                    Some(Value::Object(q)) => Some(crate::pystr::py_str(q.get("question_id").unwrap_or(&Value::Null))),
-                    _ => None,
-                };
-                self.turn_suspension.lock().unwrap().record(question);
+                self.turn_suspension.lock().unwrap().record(out.question);
             }
             Err(AgentError::Cancelled) => {}
             Err(e) => return Err(e),

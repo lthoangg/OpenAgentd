@@ -55,6 +55,7 @@ describe('terminalWsUrl', () => {
     expect(url.startsWith('ws://')).toBe(true)
     expect(url).toContain('/api/terminal/ws')
     expect(url).toContain('ticket=tkt_xyz')
+    expect(url).toContain('proto=2')
   })
 
   it('uses wss:// for an https backend base url', () => {
@@ -72,19 +73,19 @@ describe('terminalWsUrl', () => {
 
 describe('handleTerminalFrame', () => {
   const callbacks = () => ({
-    onOutput: mock(() => {}),
+    onData: mock(() => {}),
     onExit: mock(() => {}),
     onBusy: mock(() => {}),
     onError: mock(() => {}),
   })
 
-  it('routes output, exit and busy frames', () => {
+  it('routes exit and busy frames and ignores old output frames', () => {
     const cb = callbacks()
     handleTerminalFrame(JSON.stringify({ type: 'output', data: 'hi' }), cb)
     handleTerminalFrame(JSON.stringify({ type: 'busy', busy: true }), cb)
     handleTerminalFrame(JSON.stringify({ type: 'busy', busy: false }), cb)
     handleTerminalFrame(JSON.stringify({ type: 'exit' }), cb)
-    expect(cb.onOutput).toHaveBeenCalledWith('hi')
+    expect(cb.onData).not.toHaveBeenCalled()
     expect(cb.onBusy.mock.calls).toEqual([[true], [false]])
     expect(cb.onExit).toHaveBeenCalledTimes(1)
     expect(cb.onError).not.toHaveBeenCalled()

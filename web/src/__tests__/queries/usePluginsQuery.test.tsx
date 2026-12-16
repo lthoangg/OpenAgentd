@@ -39,7 +39,7 @@ function bundle(name: string, over: Partial<PluginBundle> = {}): PluginBundle {
   }
 }
 
-const list = (...bundles: PluginBundle[]): PluginsResponse => ({ dirs: ['/p'], plugins: [], unported: [], bundles })
+const list = (...bundles: PluginBundle[]): PluginsResponse => ({ dirs: ['/p'], bundles })
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
@@ -69,9 +69,8 @@ describe('pluginsPollInterval', () => {
     expect(pluginsPollInterval(list(bundle('a', { state: 'pending', enabled: false })))).toBe(false)
   })
 
-  it('does not poll before any data arrives, or on a server without bundles', () => {
+  it('does not poll before any data arrives', () => {
     expect(pluginsPollInterval(undefined)).toBe(false)
-    expect(pluginsPollInterval({ dirs: [], plugins: [], unported: [] })).toBe(false)
   })
 })
 
@@ -153,20 +152,6 @@ describe('useSetPluginBundleEnabledMutation', () => {
     expect(stale(queryKeys.plugins())).toBe(true)
     expect(stale(queryKeys.mcp.list())).toBe(true)
     expect(stale(queryKeys.skillFiles.list())).toBe(true)
-  })
-
-  it('leaves a list from a server without bundles alone', async () => {
-    globalThis.fetch = (async () => json(bundle('a'))) as typeof fetch
-    const old: PluginsResponse = { dirs: ['/p'], plugins: [], unported: [] }
-    const { client, wrapper } = setup(old)
-    const { result } = renderHook(() => useSetPluginBundleEnabledMutation(), { wrapper })
-
-    await act(async () => {
-      await result.current.mutateAsync({ name: 'a', enabled: true })
-    })
-    await waitFor(() => expect(result.current.isSuccess).toBe(true))
-
-    expect(client.getQueryData(queryKeys.plugins())).toEqual(old)
   })
 })
 

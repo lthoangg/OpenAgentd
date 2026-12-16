@@ -1,8 +1,4 @@
-//! Query behaviour against a fresh database, plus reading databases that the
-//! v2 (Python) backend wrote (data compat, kept until a migration retires it).
-//!
-//! `fresh_db_*` tests always run. `real_v2_db_*` run against a copy of a real
-//! v2 database when `OAD_V2_DB` points at one (never the original file).
+//! Query behaviour against a fresh database.
 
 use appv3_db::codec::{api_uuid, db_id};
 use appv3_db::migrations::{SchemaState, ALEMBIC_HEAD};
@@ -468,7 +464,7 @@ async fn fresh_db_is_stamped_at_alembic_head() {
 }
 
 #[tokio::test]
-async fn fresh_db_writes_v2_encoding() {
+async fn fresh_db_writes_the_on_disk_encoding() {
     let (_d, pool) = fresh().await;
     let s = create_session(&pool, NewSession { workspace: "/tmp/ws".into(), agent_name: Some("code".into()), ..Default::default() }).await.unwrap();
     assert_eq!(s.id.len(), 32, "uuid must be stored as 32-char hex");
@@ -488,7 +484,7 @@ async fn fresh_db_writes_v2_encoding() {
 }
 
 #[tokio::test]
-async fn undo_boundary_then_cleanup_matches_v2_semantics() {
+async fn undo_boundary_then_cleanup() {
     let (_d, pool) = fresh().await;
     let s = create_session(&pool, NewSession { workspace: "/w".into(), ..Default::default() }).await.unwrap();
     let u1 = save_message(&pool, &s.id, NewMessage::user("one")).await.unwrap();
@@ -933,22 +929,22 @@ async fn a_question_whose_placeholder_cannot_be_saved_is_not_left_open() {
 }
 
 #[tokio::test]
-async fn plan_review_question_names_its_tool_and_takes_the_answer_text() {
+async fn plan_approval_question_names_its_tool_and_takes_the_answer_text() {
     let (_d, pool) = fresh().await;
     let s = create_session(&pool, NewSession { workspace: "/w".into(), ..Default::default() }).await.unwrap();
-    let payload = serde_json::json!({"kind": "plan_review", "plan_revision": 3, "questions": [{"question": "Review plan revision 3.", "header": "Plan review", "options": []}]});
-    let q = create_pending_question_with(&pool, &s.id, "call_p", "submit_plan", &payload).await.unwrap();
-    assert_eq!(q.kind().as_deref(), Some("plan_review"));
+    let payload = serde_json::json!({"kind": "plan_approval", "plan_revision": 3});
+    let q = create_pending_question_with(&pool, &s.id, "call_p", "plan", &payload).await.unwrap();
+    assert_eq!(q.kind().as_deref(), Some("plan_approval"));
     assert_eq!(q.plan_revision(), Some(3));
     let placeholder = llm_window_rows(&pool, &s.id, true).await.unwrap();
-    assert_eq!(placeholder.last().unwrap().name.as_deref(), Some("submit_plan"));
+    assert_eq!(placeholder.last().unwrap().name.as_deref(), Some("plan"));
 
     let resp = api::pending_question_response(&q);
-    assert_eq!(resp["kind"], "plan_review");
+    assert_eq!(resp["kind"], "plan_approval");
     assert_eq!(resp["plan_revision"], 3);
     let plain = create_session(&pool, NewSession { workspace: "/w".into(), ..Default::default() }).await.unwrap();
     let asked = create_pending_question(&pool, &plain.id, "call_q", &[serde_json::json!({"question": "Q?", "header": "H", "options": []})]).await.unwrap();
-    assert!(api::pending_question_response(&asked).get("kind").is_none(), "ask_human rows keep the v2 shape");
+    assert!(api::pending_question_response(&asked).get("kind").is_none(), "ask_human rows carry no kind");
 
     let answers = serde_json::json!([["Approve"]]);
     resolve_pending_question_with(&pool, &q.id, "answered", Some(&answers), Some("The user approved plan revision 3.")).await.unwrap().unwrap();
@@ -966,33 +962,4 @@ async fn refuses_unstamped_foreign_schema() {
     }
     let err = create_pool(&path).await.unwrap_err().to_string();
     assert!(err.contains("alembic_version"), "{err}");
-}
-
-#[tokio::test]
-async fn real_v2_db_reads_existing_history() {
-    let Ok(src) = std::env::var("OAD_V2_DB") else { return };
-    let dir = tempfile::tempdir().unwrap();
-    let copy = dir.path().join("copy.db");
-    std::fs::copy(&src, &copy).unwrap();
-    let pool = create_pool(&copy).await.unwrap();
-
-    let (page, _cursor, _more) = list_sessions_page(&pool, None, 5, &SessionListFilter::default()).await.unwrap();
-    assert!(!page.is_empty(), "expected sessions in the v2 database");
-    for s in &page {
-        let hy = api_uuid(&s.id);
-        let found = get_session(&pool, &hy).await.unwrap().expect("lookup by hyphenated id");
-        assert_eq!(found.id, db_id(&hy));
-        let (rows, _, _) = history_page(&pool, &hy, None).await.unwrap();
-        for r in &rows {
-            assert_eq!(api_uuid(&r.session_id), hy);
-            assert!(api::message_response(r).contains_key("id"));
-        }
-        let _ = session_usage_totals(&pool, &hy).await.unwrap();
-        let _ = llm_window_rows(&pool, &hy, true).await.unwrap();
-    }
-    // Writes from v3 into the v2 file use the v2 encoding.
-    let first = &page[0];
-    let m = save_message(&pool, &api_uuid(&first.id), NewMessage::user("v3 write")).await.unwrap();
-    assert_eq!(m.session_id, first.id);
-    assert_eq!(m.id.len(), 32);
 }

@@ -1,8 +1,8 @@
 //! Self-update from GitHub release archives (`agentd upgrade` when the
 //! binary was not installed by Homebrew).
 //!
-//! v3 is not published to PyPI, so v2's uv/pipx/pip paths would install
-//! the old Python package instead. This downloads
+//! The app is not published to PyPI: a uv/pipx/pip install would get the
+//! old Python package instead. This downloads
 //! `openagentd-<version>-<target>.<tar.gz|zip>` plus its `.sha256` (the
 //! contract written by `.github/workflows/release.yml`), verifies it, and
 //! swaps every executable in the archive into the running binary's

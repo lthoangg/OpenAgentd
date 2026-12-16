@@ -95,9 +95,9 @@ async fn oauth_disconnect(AxPath(id): AxPath<String>, axum::extract::RawQuery(q)
 
 /// Remove a provider plugin's token directory.
 ///
-/// v2 computes `Path(store.token_path("")).parent`, which is the shared
-/// `provider-plugins/` root, and so wipes every plugin's tokens when one is
-/// disconnected. v3 removes only this plugin's own directory.
+/// Only this plugin's own directory: its parent is the shared
+/// `provider-plugins/` root, and removing that would wipe every plugin's
+/// tokens when one is disconnected.
 fn remove_plugin_tokens(id: &str) {
     let dir = appv3_providers::creds::CredentialStore::for_provider(id, Default::default()).token_dir();
     if dir.is_dir() {
@@ -157,8 +157,8 @@ async fn oauth_login(AxPath(id): AxPath<String>, axum::extract::RawQuery(q): axu
         // to, so a pasted code can be sent back for it.
         sink("started", json!({"provider": id}));
     }
-    // v2 runs login() in a worker thread that keeps going if the client
-    // disconnects; the spawned task mirrors that.
+    // The login runs in its own task, so it keeps going if the client
+    // disconnects.
     tokio::spawn(async move {
         let res = match (plugin, &account) {
             (Some(p), Some((cid, _))) => p.login_for(sink, appv3_providers::creds::CredentialStore::for_account(&id, cid)).await,
@@ -364,7 +364,7 @@ async fn oauth_callback(AxPath(id): AxPath<String>, raw: Bytes) -> ApiResult<Res
 
 // ── diagnostics ─────────────────────────────────────────────────────────────
 
-const SECRET_FIELDS: [&str; 17] = [
+const SECRET_FIELDS: [&str; 16] = [
     "ZAI_API_KEY",
     "GOOGLE_API_KEY",
     "ANTHROPIC_API_KEY",
@@ -381,7 +381,6 @@ const SECRET_FIELDS: [&str; 17] = [
     "LOCALAI_API_KEY",
     "VERTEXAI_API_KEY",
     "CLOUDFLARE_API_TOKEN",
-    "DATABASE_URL",
 ];
 const MAX_DIR_ENTRIES: usize = 1000;
 
@@ -433,16 +432,13 @@ fn tail(path: &Path, n: usize) -> Vec<String> {
 }
 
 fn secret_present(name: &str) -> bool {
-    if name == "DATABASE_URL" {
-        return true; // v2 defaults it to the SQLite path under DATA_DIR.
-    }
     std::env::var(name).map(|v| !v.trim().is_empty()).unwrap_or(false)
 }
 
 fn safe_env() -> Map<String, Value> {
     let mut out = Map::new();
     for (k, v) in std::env::vars() {
-        if !["OPENAGENTD_", "APP_", "PYTHON"].iter().any(|p| k.starts_with(p)) {
+        if !k.starts_with("OPENAGENTD_") {
             continue;
         }
         let up = k.to_uppercase();

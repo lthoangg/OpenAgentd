@@ -355,10 +355,11 @@ fn parse_source(ctx: &ToolContext, args: &Value, dirs: &ScriptDirs) -> Result<So
 /// Shorten a nested `shell` call's timeout to the time the script has left.
 fn clamp_shell_timeout(args: &mut Value, left: Duration) {
     let left_s = left.as_secs().max(1);
-    let asked = args.get("timeout_seconds").and_then(Value::as_u64).unwrap_or(appv3_tools::shell::DEFAULT_TIMEOUT_SECONDS);
+    let asked = ["timeout", "timeout_seconds"].iter().find_map(|k| args.get(*k).and_then(Value::as_u64)).unwrap_or(appv3_tools::shell::DEFAULT_TIMEOUT_SECONDS);
     if asked > left_s {
         if let Some(o) = args.as_object_mut() {
-            o.insert("timeout_seconds".into(), Value::from(left_s));
+            o.remove("timeout_seconds");
+            o.insert("timeout".into(), Value::from(left_s));
         }
     }
 }
@@ -538,10 +539,14 @@ mod tests {
     fn shell_timeouts_shrink_to_the_time_left() {
         let mut a = json!({"command": "sleep 1000"});
         clamp_shell_timeout(&mut a, Duration::from_secs(30));
-        assert_eq!(a["timeout_seconds"], 30);
-        let mut a = json!({"command": "x", "timeout_seconds": 5});
+        assert_eq!(a["timeout"], 30);
+        let mut a = json!({"command": "x", "timeout": 5});
         clamp_shell_timeout(&mut a, Duration::from_secs(30));
-        assert_eq!(a["timeout_seconds"], 5);
+        assert_eq!(a["timeout"], 5);
+        // The old name is read too, and replaced when shortened.
+        let mut a = json!({"command": "x", "timeout_seconds": 1000});
+        clamp_shell_timeout(&mut a, Duration::from_secs(30));
+        assert_eq!(a, json!({"command": "x", "timeout": 30}));
     }
 
     #[test]

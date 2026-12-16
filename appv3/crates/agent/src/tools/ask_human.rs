@@ -227,8 +227,7 @@ impl AskHumanTool {
     /// would wait for nobody. The agent is told to ask the sender instead,
     /// through its final answer, or to decide when no answer goes back.
     async fn agent_only_guidance(&self, ctx: &ToolContext) -> Option<String> {
-        let floor = ctx.metadata.lock().unwrap().get(crate::session::TURN_FLOOR_META).and_then(Value::as_i64)?;
-        if !crate::session::agent_only_since(&self.pool, &self.session_id, floor).await {
+        if !crate::session::agent_only_turn(&self.pool, &self.session_id, &ctx.metadata).await {
             return None;
         }
         let sender = appv3_db::latest_sent_from(&self.pool, &self.session_id).await.ok().flatten();

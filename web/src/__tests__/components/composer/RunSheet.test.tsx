@@ -133,11 +133,24 @@ describe('RunSheet tabs', () => {
     expect(ticks).toBe(1)
   })
 
-  it('closes the sheet when a row is picked', async () => {
+  it('stays open when a level is picked, with the pick checked', async () => {
     mount('thinking')
     const levels = await screen.findByRole('radiogroup', { name: /^Thinking for / })
     fireEvent.click(within(levels).getByRole('radio', { name: /Low/ }))
-    expect(isOverlayOpen(useUIStore.getState(), 'runPicker')).toBe(false)
+    expect(isOverlayOpen(useUIStore.getState(), 'runPicker')).toBe(true)
+    expect(within(levels).getByRole('radio', { name: /Low/ }).getAttribute('aria-checked')).toBe('true')
+    expect(screen.getByRole('tab', { name: 'Thinking: Low' })).toBeTruthy()
+  })
+
+  it('stays open when a model or an account is picked', async () => {
+    mount('model')
+    fireEvent.click(await screen.findByRole('option', { name: /haiku/ }))
+    expect(isOverlayOpen(useUIStore.getState(), 'runPicker')).toBe(true)
+    cleanup()
+    mount('account')
+    const accounts = await screen.findByRole('radiogroup', { name: /account/i })
+    fireEvent.click(within(accounts).getByRole('radio', { name: /Home/ }))
+    expect(isOverlayOpen(useUIStore.getState(), 'runPicker')).toBe(true)
   })
 
   it('steps the bar aside while the model search has the keyboard', async () => {

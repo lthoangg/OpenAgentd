@@ -21,7 +21,7 @@ function answerWith(body: unknown, status = 200) {
 
 describe('listPlugins', () => {
   it('reads GET /plugins as it is, with `bundles` when the server has them', async () => {
-    const body = { dirs: ['/p'], plugins: [], unported: [], bundles: [{ name: 'changelog-tools' }] }
+    const body = { dirs: ['/p'], plugins: [], bundles: [{ name: 'changelog-tools' }] }
     const calls = answerWith(body)
 
     expect(await listPlugins()).toEqual(body)
@@ -31,14 +31,14 @@ describe('listPlugins', () => {
   })
 
   it('hands back a response without `bundles` untouched, for an older server', async () => {
-    answerWith({ dirs: ['/p'], plugins: [], unported: [] })
+    answerWith({ dirs: ['/p'], plugins: [] })
     expect((await listPlugins()).bundles).toBeUndefined()
   })
 })
 
 describe('reloadPlugins', () => {
   it('posts to /plugins/reload and returns the list it answers with', async () => {
-    const body = { dirs: ['/p'], plugins: [], unported: [], bundles: [] }
+    const body = { dirs: ['/p'], plugins: [], bundles: [] }
     const calls = answerWith(body)
 
     expect(await reloadPlugins()).toEqual(body)

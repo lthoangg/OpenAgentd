@@ -36,9 +36,6 @@ pub async fn startup(pool: &DbPool) -> anyhow::Result<()> {
     if let Err(e) = appv3_agent::question::close_removed_cards(pool).await {
         tracing::warn!("removed_cards_close_failed error={}", e);
     }
-    if let Err(e) = appv3_agent::question::close_legacy_plan_reviews(pool).await {
-        tracing::warn!("legacy_plan_reviews_close_failed error={}", e);
-    }
     let k = appv3_kernel::global();
     for m in crate::modules::builtin(pool) {
         k.add(m)?;
@@ -61,8 +58,8 @@ pub fn close_event_streams() {
     appv3_agent::stream_store::store().close_all();
 }
 
-/// Lifespan shutdown: stops the modules in reverse start order.
+/// Lifespan shutdown: stops the modules (`crate::modules::stop_for_shutdown`).
 pub async fn shutdown() {
-    appv3_kernel::global().stop_all().await;
+    crate::modules::stop_for_shutdown(appv3_kernel::global()).await;
     tracing::info!("server_shutdown");
 }

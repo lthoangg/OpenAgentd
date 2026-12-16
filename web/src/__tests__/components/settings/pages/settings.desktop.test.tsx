@@ -4,6 +4,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { renderWithQuery } from '@/__tests__/helpers/comp-nz/render'
 import '@testing-library/jest-dom'
 import { DEFAULT_ISLAND_SETTINGS, type IslandSettings } from '@/island/status'
 
@@ -116,7 +117,7 @@ describe('Desktop app page', () => {
   })
 
   it('keeps Appearance to the theme and text size', async () => {
-    render(<AppearanceSettingsPage />)
+    renderWithQuery(<AppearanceSettingsPage />)
     await screen.findByText('Theme')
     expect(screen.queryByText('Agent status in the notch')).toBeNull()
   })

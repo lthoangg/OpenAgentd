@@ -2,14 +2,14 @@
 //! The `web` tool's fetch half, and the free search its search half falls
 //! back to. [`tool::WebTool`] picks the half from the call's arguments.
 //!
-//! HTML → Markdown follows v2's conversion: main-content extraction
+//! HTML → Markdown: main-content extraction
 //! (the `trafilatura` crate, a port of go-trafilatura, standing in for Python
-//! trafilatura), with v2's fallback to `html2txt` (ported below) when the
+//! trafilatura), with a fallback to `html2txt` (ported below) when the
 //! extraction is empty or lost the page's code blocks. Binary documents
-//! convert through `anydoc`, the crate v2's `firecrawl-anydoc` wraps.
+//! convert through `anydoc`.
 //!
-//! Difference (inherent): the free search scrapes DuckDuckGo's HTML endpoint
-//! instead of the `ddgs` library, then falls back to Exa MCP exactly like v2.
+//! The free search scrapes DuckDuckGo's HTML endpoint, then falls back to
+//! Exa MCP.
 //! The search half, with its keyed sources, is in
 //! [`crate::web_search`].
 //!
@@ -327,7 +327,7 @@ const MAX_HTML_CONVERT_BYTES: usize = 5 * 1024 * 1024;
 
 // ── HTML → Markdown / text ──────────────────────────────────────────────────
 
-/// v2 wraps fragments so the parsers see a body.
+/// Wrap fragments so the parsers see a body.
 fn wrap_body(html: &str) -> Cow<'_, str> {
     if html.to_lowercase().contains("<body") {
         Cow::Borrowed(html)
@@ -760,8 +760,8 @@ pub(crate) async fn run_fetch(args: &Value) -> ToolResult {
         Err(e) => render(e),
         Ok(f) if f.status == 204 => "Fetch succeeded but the server returned no content.".into(),
         Ok(f) if f.content.is_empty() => "Fetch succeeded but the response body was empty.".into(),
-        // Extraction is CPU-bound (tens of ms on large pages); v2 runs it
-        // under `to_thread` too.
+        // Extraction is CPU-bound (tens of ms on large pages): keep it off
+        // the async workers.
         Ok(f) => match tokio::task::spawn_blocking(move || process(&f.content, f.content_type.as_deref(), &fmt)).await.map_err(ToolError::exec)? {
             Err(e) => render(e),
             Ok(c) if c.trim().is_empty() => "Fetch succeeded, but no readable page content could be extracted. The page may require JavaScript rendering.".into(),
@@ -947,8 +947,8 @@ pub(crate) mod tests {
         assert_eq!(ddg_target(not_utf8), not_utf8);
     }
 
-    /// A valid single-page PDF with a text layer (exact xref offsets), as in
-    /// v2's `test_document_conversion._minimal_pdf`. `encrypt` adds a
+    /// A valid single-page PDF with a text layer (exact xref offsets).
+    /// `encrypt` adds a
     /// standard-security-handler `/Encrypt` dictionary to the trailer.
     pub(crate) fn minimal_pdf(text: &str, encrypt: bool) -> Vec<u8> {
         let stream = format!("BT /F1 24 Tf 72 700 Td ({text}) Tj ET");
@@ -979,7 +979,7 @@ pub(crate) mod tests {
         out
     }
 
-    /// A minimal DOCX package (v2's `_minimal_docx`).
+    /// A minimal DOCX package.
     pub(crate) fn minimal_docx(text: &str) -> Vec<u8> {
         use std::io::Write;
         let mut buf = std::io::Cursor::new(Vec::new());
@@ -1152,7 +1152,7 @@ verify the installation by printing its version number as shown.</p>
     #[test]
     fn process_html_markdown() {
         let md = process(b"<html><body><h1>Hi</h1><p>there <a href='/x'>link</a></p><script>x()</script></body></html>", Some("text/html; charset=utf-8"), "markdown").unwrap();
-        // A page this short ends in trafilatura's baseline: v2 returns the body's text runs.
+        // A page this short ends in trafilatura's baseline: the body's text runs.
         assert_eq!(md, "Hi\nthere\nlink");
         assert!(process(b"\x89PNG\x00\x00", Some("image/png"), "raw").is_err());
     }

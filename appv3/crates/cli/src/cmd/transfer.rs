@@ -256,12 +256,8 @@ pub fn import(a: &ImportArgs) -> Result<()> {
     // A legacy archive carries provider keys in its dotenv file: move them
     // into the credential store, as the first server start would.
     if written.iter().any(|f| f == ".env") {
-        let src = appv3_providers::credentials_migration::LegacySources {
-            dotenv: cfg.join(".env"),
-            cache_dir: appv3_core::settings().cache_dir.clone(),
-            mcp_json: cfg.join("mcp.json"),
-            store: cfg.join(appv3_core::credentials::FILE_NAME),
-        };
+        let src =
+            appv3_providers::credentials_migration::DotenvSources { dotenv: cfg.join(".env"), mcp_json: cfg.join("mcp.json"), store: cfg.join(appv3_core::credentials::FILE_NAME) };
         let r = appv3_providers::credentials_migration::absorb_dotenv(&src, "Imported").map_err(|e| anyhow!("{e}"))?;
         if !r.is_empty() {
             let names: Vec<String> = r.providers.iter().map(|(p, _)| p.clone()).chain(r.secrets.iter().cloned()).collect();

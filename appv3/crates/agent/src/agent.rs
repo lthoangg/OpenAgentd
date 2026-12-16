@@ -2,12 +2,15 @@
 
 mod dispatch;
 mod gate;
+mod images;
+mod pause;
 use dispatch::ToolProgress;
+use pause::Pause;
 
 use crate::checkpointer::Checkpointer;
 use crate::errors::AgentError;
 use crate::hooks::otel::RunEnd;
-use crate::hooks::{AgentState, HookRef, ModelRequest, RunContext};
+use crate::hooks::{AgentState, HookRef, ModelRequest, RunContext, RunMode};
 use crate::streaming::{stream_and_assemble, ModelError, StreamArgs};
 use crate::util::Event;
 use appv3_providers::{usage::usage_to_dict, AssistantMessage, ChatMessage, ContentBlock, LlmProvider, MessageMeta, ToolCall, Usage};
@@ -87,7 +90,9 @@ impl Unattended {
     fn refusal(self, tool: &str) -> String {
         match self {
             Self::Goal => crate::prompts::s("goal_unattended_refusal").replace("{tool}", tool),
-            Self::Delegate => format!("Error: Tool '{tool}' is unavailable: you work for the agent that sent your task, and the user is not following this session. Decide what you can; if you need a decision, end your turn with the question as your final answer."),
+            Self::Delegate => format!(
+                "Error: Tool '{tool}' is unavailable: you work for the agent that sent your task, and the user is not following this session. Decide what you can; if you need a decision, end your turn with the question as your final answer."
+            ),
             Self::Run | Self::Scheduled => {
                 let why = if self == Self::Run { "this is a one-shot run" } else { "a scheduled task started this turn" };
                 format!("Error: Tool '{tool}' is unavailable: {why}, so nobody is there to answer. Decide on your own and explain your choices in your final reply.")
@@ -130,9 +135,13 @@ fn opens_confirm(call: &ToolCall) -> bool {
 pub const TRUNCATED_TOOL_CALL_NOTICE: &str = "Error: Your tool call was truncated and could not be executed because you exceeded the maximum output token limit (max_tokens). Retry in smaller steps, for example several smaller `patch` calls instead of one large one.";
 pub const TRUNCATED_REPLY_NOTICE: &str =
     "Error: Your response was cut off because you exceeded the maximum output token limit (max_tokens). Please continue your response from where you left off.";
+/// A tool call that streaming could not assemble: its name or JSON arguments
+/// were incomplete. Reasoning alone is not an answer, so this goes back to the
+/// model as a hidden note and the turn continues.
+pub const DROPPED_TOOL_CALL_NOTICE: &str = "Error: Your tool call could not be executed because it was incomplete or its arguments were not valid JSON. Retry the call with a tool name and complete, valid JSON arguments.";
 
 /// Tool names only the session injects; an agent config cannot claim them.
-const RESERVED_TOOLS: [&str; 3] = [ASK_HUMAN, PLAN, crate::tools::plan::LEGACY_SUBMIT_PLAN_TOOL];
+const RESERVED_TOOLS: [&str; 2] = [ASK_HUMAN, PLAN];
 
 #[derive(Clone)]
 pub struct Agent {
@@ -180,6 +189,7 @@ impl Agent {
 
 pub struct RunOptions<'a> {
     pub session_id: Option<String>,
+    pub mode: RunMode,
     pub metadata: Map<String, Value>,
     pub hooks: Vec<HookRef>,
     pub injected_tools: Vec<ToolRef>,
@@ -195,8 +205,8 @@ pub struct RunOptions<'a> {
 #[derive(Debug, Default)]
 pub struct RunOutcome {
     pub messages: Vec<ChatMessage>,
-    /// Run metadata written by the loop (`question_suspended`).
-    pub metadata: Map<String, Value>,
+    /// The question the run paused on, waiting for the user's answer.
+    pub question: Option<String>,
 }
 
 struct ToolRunResult {
@@ -234,7 +244,8 @@ impl Drop for RunSpanGuard {
 enum Dispatch {
     Ok,
     Cancelled,
-    Suspended,
+    /// Paused on this question.
+    Suspended(String),
 }
 
 fn round3(x: f64) -> f64 {
@@ -242,17 +253,77 @@ fn round3(x: f64) -> f64 {
 }
 
 fn has_payload(a: &AssistantMessage) -> bool {
-    a.content.as_deref().map(|c| !c.trim().is_empty()).unwrap_or(false)
-        || a.reasoning_content.as_deref().map(|c| !c.trim().is_empty()).unwrap_or(false)
-        || a.tool_calls.as_ref().map(|t| !t.is_empty()).unwrap_or(false)
-}
-
-fn opt_str(s: Option<&str>) -> String {
-    s.map(String::from).unwrap_or_else(|| "None".into())
+    a.content.as_deref().map(|c| !c.trim().is_empty()).unwrap_or(false) || a.tool_calls.as_ref().map(|t| !t.is_empty()).unwrap_or(false)
 }
 
 fn tool_msg(tc: &ToolCall, content: &str) -> ChatMessage {
     ChatMessage::Tool { content: Some(content.to_string()), tool_call_id: tc.id.clone(), name: Some(tc.function.name.clone()), parts: None, meta: MessageMeta::default() }
+}
+
+/// A user message the model reads and the transcript hides: a note from the
+/// loop itself, with any extra marker keys.
+fn hidden_note(content: &str, markers: &[&str]) -> ChatMessage {
+    let mut e = Map::from_iter([("hidden_from_user".to_string(), json!(true))]);
+    for m in markers {
+        e.insert((*m).to_string(), json!(true));
+    }
+    ChatMessage::User { content: Some(content.to_string()), parts: None, meta: MessageMeta { extra: Some(e), ..MessageMeta::default() } }
+}
+
+/// Back-to-back retries of one kind in a run (an empty reply, a tool call
+/// streaming could not assemble). Progress resets it; the turn fails once
+/// [`Self::CAP`] retries in a row are spent.
+#[derive(Default)]
+struct RetryBudget {
+    used: u32,
+}
+
+impl RetryBudget {
+    const CAP: u32 = 3;
+
+    /// Counts one retry; `false` when it is over the cap.
+    fn take(&mut self) -> bool {
+        self.used += 1;
+        self.used <= Self::CAP
+    }
+
+    fn reset(&mut self) {
+        self.used = 0;
+    }
+}
+
+/// The provider and model a run calls. A steer sent with other settings
+/// switches them mid-turn; hooks read the model through the run metadata
+/// (`effective_model`, `thinking_level`), which only [`Self::switch`] and
+/// the run's start write.
+struct ActiveModel {
+    provider: Arc<dyn LlmProvider>,
+    model: Option<String>,
+}
+
+impl ActiveModel {
+    /// The model id, or "primary" when the provider picks it.
+    fn label(&self) -> String {
+        self.model.clone().unwrap_or_else(|| "primary".into())
+    }
+
+    fn named(&self) -> Option<&str> {
+        self.model.as_deref().filter(|s| !s.is_empty())
+    }
+
+    fn switch(&mut self, sw: crate::hooks::ModelSwitch, meta: &crate::hooks::SharedMeta) {
+        self.provider = sw.provider;
+        self.model = sw.model_id;
+        let mut m = meta.lock().unwrap();
+        match self.named() {
+            Some(em) => m.insert("effective_model".into(), json!(em)),
+            None => m.shift_remove("effective_model"),
+        };
+        match sw.thinking_level.as_deref().filter(|s| !s.is_empty()) {
+            Some(t) => m.insert("thinking_level".into(), json!(t)),
+            None => m.shift_remove("thinking_level"),
+        };
+    }
 }
 
 /// Merge duplicate question calls into the primary call.
@@ -319,16 +390,238 @@ impl Agent {
             Ok(_) => guard.end(RunEnd::Ok),
             Err(AgentError::Cancelled) => guard.end(RunEnd::Cancelled),
             Err(e) => {
-                let (name, qualified) = crate::errors::python_exception_names(e);
-                guard.end(RunEnd::Err(name, &qualified, &e.to_string()));
+                guard.end(RunEnd::Err(crate::errors::error_type(e), &e.to_string()));
             }
         }
         result
     }
 
+    /// One model call, streamed into an assistant message under its `chat`
+    /// span. The stream retries transport failures until the network is back
+    /// or the user stops, so one that still fails ends the turn.
+    #[allow(clippy::too_many_arguments)]
+    async fn call_model(
+        &self,
+        ctx: &RunContext,
+        state: &mut AgentState,
+        hooks: &[HookRef],
+        req: ModelRequest,
+        tool_defs: &[Value],
+        active: &ActiveModel,
+        opts: &RunOptions<'_>,
+    ) -> Result<(AssistantMessage, Option<Usage>), AgentError> {
+        let label = active.label();
+        let otel_hook = hooks.iter().find_map(|h| h.as_otel());
+        let model_span = otel_hook.map(|o| (o, o.start_model_span(ctx, &req)));
+        let span_ctx = model_span.as_ref().map(|(_, s)| s.ctx()).or_else(appv3_core::otel::current);
+        let call = appv3_core::otel::scope(span_ctx, async {
+            let ModelRequest { mut messages, system_prompt } = Self::prepare_call(hooks, ctx, state, req).await;
+            let model = active.named();
+            if !appv3_providers::registry::may_take_images(model) {
+                images::replace_images(&mut messages, model);
+            }
+            if let Some((o, span)) = &model_span {
+                o.record_request(span, ctx, &system_prompt, tool_defs, &messages);
+            }
+            // Kept for one call without images, should the provider refuse them.
+            let mut without_images = images::has_images(&messages).then(|| messages.clone());
+            let mut refused = None;
+            loop {
+                let result = stream_and_assemble(StreamArgs {
+                    ctx,
+                    state: &mut *state,
+                    hooks,
+                    interrupt: opts.interrupt.as_ref(),
+                    hard_cancel: opts.hard_cancel.as_ref(),
+                    system_prompt: &system_prompt,
+                    messages,
+                    tool_defs,
+                    provider: active.provider.clone(),
+                    label: &label,
+                    agent_name: &self.name,
+                    agent_id: &self.id,
+                })
+                .await;
+                match (result, without_images.take()) {
+                    (Err(e @ ModelError::Agent(AgentError::Request { status: Some(400), .. })), Some(mut retry)) => {
+                        tracing::warn!("llm_images_refused model={label}: retrying once without images");
+                        images::replace_images(&mut retry, model);
+                        messages = retry;
+                        refused = Some(e);
+                    }
+                    (Ok(done), _) => {
+                        if let (Some(_), Some(m)) = (&refused, model) {
+                            appv3_providers::registry::mark_text_only(m);
+                        }
+                        break Ok(done);
+                    }
+                    // Refused without images too: the images were not the cause.
+                    (Err(e), _) => break Err(refused.unwrap_or(e)),
+                }
+            }
+        })
+        .await;
+        if let Some((o, span)) = &model_span {
+            use crate::hooks::otel::ModelOutcome;
+            match &call {
+                Ok((a, _, timing)) => o.end_model_span(span, ModelOutcome::Ok(a, *timing)),
+                Err(ModelError::Agent(AgentError::Cancelled)) => {
+                    span.exit_with_exception(crate::errors::CANCELLED, "");
+                }
+                Err(ModelError::Agent(e)) => {
+                    o.end_model_span(span, ModelOutcome::Err(crate::errors::error_type(e), &e.to_string()));
+                }
+                Err(ModelError::Transient { error_type, message }) => o.end_model_span(span, ModelOutcome::Err(error_type, message)),
+            }
+        }
+        match call {
+            Ok((a, u, _)) => Ok((a, u)),
+            Err(ModelError::Agent(e)) => Err(e),
+            Err(ModelError::Transient { error_type, .. }) => Err(AgentError::Connection {
+                message: format!(
+                    "Could not reach the LLM provider after a transient connectivity failure ({error_type}). Check your network connection and the provider's base URL in Settings → Model providers."
+                ),
+                error_type: Some(error_type),
+                provider: Some(label),
+            }),
+        }
+    }
+
+    /// Runs a step's tool calls and records their rows; says whether the
+    /// turn goes on, was stopped, or paused on a question.
+    #[allow(clippy::too_many_arguments)]
+    async fn run_step(
+        &self,
+        ctx: &RunContext,
+        state: &mut AgentState,
+        hooks: &[HookRef],
+        run_tools: &ToolSet,
+        base_ctx: &ToolContext,
+        sem: &tokio::sync::Semaphore,
+        opts: &RunOptions<'_>,
+        tc_list: &[ToolCall],
+    ) -> Dispatch {
+        let interrupted = || opts.interrupt.as_ref().is_some_and(|e| e.is_set());
+        tracing::info!("tool_dispatch agent={} count={}", self.name, tc_list.len());
+        // Calls that wait on a person run one at a time: `ask_human`
+        // first, so its card is open while the others work, and the rest
+        // last (a submitting `plan` ends the turn after the step). In a
+        // turn nobody is watching, `ask_human` refuses and a submitting
+        // `plan` only saves, so they run with the others.
+        let unattended = Unattended::of(&state.metadata.lock().unwrap()).is_some();
+        let (pausing_calls, other_calls): (Vec<ToolCall>, Vec<ToolCall>) = tc_list.iter().cloned().partition(|tc| !unattended && waits_on_a_person(tc));
+        let (user_asks, pausing_calls): (Vec<ToolCall>, Vec<ToolCall>) = pausing_calls.into_iter().partition(|tc| tc.function.name == ASK_HUMAN);
+        let meta = state.metadata.clone();
+        let mut base_ctx = base_ctx.clone();
+        // `skill` reads the conversation; `update_goal` hands it to the
+        // completion check.
+        if tc_list.iter().any(|tc| tc.function.name == "skill" || tc.function.name == crate::tools::goal::UPDATE_GOAL_TOOL) {
+            base_ctx.messages = Some(Arc::new(state.messages_for_llm()));
+        }
+        let base_ctx = &base_ctx;
+        // The question opens now and the turn pauses on it only after the
+        // other calls finish; an answer given meanwhile is in its row by
+        // then. Saved first, so the assistant row precedes the row the
+        // question writes.
+        let mut asked_early: Option<(ToolCall, Result<ToolRunResult, Suspension>)> = None;
+        if let Some(first) = user_asks.first() {
+            let mut primary = first.clone();
+            merge_question_calls(&mut primary, &user_asks[1..]);
+            Self::sync(opts.checkpointer, ctx, state).await;
+            let asked = self.run_tool(ctx, &meta, hooks, run_tools, base_ctx, &primary, sem, None).await;
+            asked_early = Some((primary, asked));
+        }
+        let mut results: Vec<Option<Result<ToolRunResult, Suspension>>> = (0..other_calls.len()).map(|_| None).collect();
+        let progress: Vec<Arc<ToolProgress>> = other_calls.iter().map(|_| Arc::default()).collect();
+        'groups: for group in dispatch::run_order(run_tools, &other_calls) {
+            let mut futs: FuturesUnordered<_> = group
+                .into_iter()
+                .map(|i| {
+                    let fut = self.run_tool(ctx, &meta, hooks, run_tools, base_ctx, &other_calls[i], sem, Some(&progress[i]));
+                    async move { (i, fut.await) }
+                })
+                .collect();
+            loop {
+                let next = match &opts.interrupt {
+                    Some(ev) => tokio::select! {
+                        biased;
+                        _ = ev.wait() => None,
+                        n = futs.next() => Some(n),
+                    },
+                    None => Some(futs.next().await),
+                };
+                match next {
+                    None => break 'groups,
+                    Some(None) => break,
+                    Some(Some((i, r))) => results[i] = Some(r),
+                }
+            }
+        }
+        // Leaving the loop above dropped any call a stop interrupted;
+        // calls of later groups never started.
+        for ((tc, r), p) in other_calls.iter().zip(results).zip(&progress) {
+            match r {
+                None => {
+                    let (duration_ms, text) = p.cancelled();
+                    for h in hooks {
+                        h.on_tool_cancelled(ctx, tc, &text, duration_ms).await;
+                    }
+                    state.messages.push(dispatch::cancelled_msg(tc, &text, duration_ms));
+                }
+                Some(Err(_)) => {
+                    // Only `ask_human` suspends, and it never runs here.
+                    tracing::error!("tool_gather_error error=unexpected suspension tool={}", tc.function.name);
+                }
+                Some(Ok(r)) => state.messages.push(dispatch::result_msg(tc, r)),
+            }
+        }
+        if interrupted() {
+            // A question that opened is dismissed by the stop itself.
+            if let Some((primary, Ok(r))) = &asked_early {
+                state.messages.push(tool_msg(primary, &r.text));
+            }
+            Dispatch::Cancelled
+        } else if let Some(step) = pause::plan(asked_early, pausing_calls) {
+            for tc in user_asks.iter().skip(1) {
+                state.messages.push(tool_msg(tc, ASK_MERGED_INTO_PRIMARY));
+            }
+            for tc in &step.deferred_confirms {
+                state.messages.push(tool_msg(tc, crate::confirm::CONFIRM_DEFERRED));
+            }
+            // A held-back submission still saves its change, in order.
+            for tc in &step.held {
+                crate::tools::plan::hold_submit(&meta, &tc.id, step.held_reason);
+                let text = match self.run_tool(ctx, &meta, hooks, run_tools, base_ctx, tc, sem, None).await {
+                    Ok(r) => r.text,
+                    Err(_) => step.held_reason.to_string(),
+                };
+                state.messages.push(tool_msg(tc, &text));
+            }
+            Self::sync(opts.checkpointer, ctx, state).await;
+            let (primary, outcome) = match step.pause {
+                Pause::Asked { primary, outcome } => (primary, outcome),
+                Pause::Confirm(primary) | Pause::Submit(primary) => {
+                    let outcome = self.run_tool(ctx, &meta, hooks, run_tools, base_ctx, &primary, sem, None).await;
+                    (primary, outcome)
+                }
+            };
+            match outcome {
+                Err(Suspension::Question { question_id, .. }) => {
+                    tracing::info!("question_suspended agent={} question_id={}", self.name, question_id);
+                    Dispatch::Suspended(question_id)
+                }
+                Ok(r) => {
+                    state.messages.push(tool_msg(&primary, &r.text));
+                    Dispatch::Ok
+                }
+            }
+        } else {
+            Dispatch::Ok
+        }
+    }
+
     async fn run_inner(&self, history: Vec<ChatMessage>, opts: RunOptions<'_>) -> Result<RunOutcome, AgentError> {
-        let mut provider = opts.provider.clone().unwrap_or_else(|| self.provider.clone());
-        let mut active_model = opts.model_id.clone().or_else(|| self.model_id.clone());
+        let mut active = ActiveModel { provider: opts.provider.clone().unwrap_or_else(|| self.provider.clone()), model: opts.model_id.clone().or_else(|| self.model_id.clone()) };
         let hooks = opts.hooks.clone();
         let mut run_tools = self.tools.clone();
         for t in &opts.injected_tools {
@@ -338,6 +631,7 @@ impl Agent {
         let messages: Vec<ChatMessage> = history.into_iter().filter(|m| !matches!(m, ChatMessage::System { .. })).collect();
         let ctx = RunContext { session_id: opts.session_id.clone(), run_id: uuid::Uuid::now_v7().to_string(), agent_name: self.name.clone(), workspace: opts.workspace.clone() };
         let mut state = AgentState::new(messages, self.system_prompt.clone());
+        state.mode = opts.mode;
         let base_ctx = ToolContext {
             session_id: ctx.session_id.clone(),
             agent_name: self.name.clone(),
@@ -366,11 +660,8 @@ impl Agent {
                 m.insert("session_id".into(), json!(s));
             }
             m.insert("agent_name".into(), json!(self.name));
-            if let Some(em) = active_model.as_deref().filter(|s| !s.is_empty()) {
+            if let Some(em) = active.named() {
                 m.insert("effective_model".into(), json!(em));
-            }
-            for (k, v) in &opts.metadata {
-                m.entry(k.clone()).or_insert_with(|| v.clone());
             }
         }
         if let Some(cp) = opts.checkpointer {
@@ -383,13 +674,18 @@ impl Agent {
         }
         let sem = tokio::sync::Semaphore::new(MAX_CONCURRENT_TOOLS);
         let interrupted = || opts.interrupt.as_ref().map(|e| e.is_set()).unwrap_or(false);
-        let mut label = active_model.clone().unwrap_or_else(|| "primary".into());
-
         let mut iteration = 0usize;
-        let mut empty_retries = 0u32;
+        let mut empty_retries = RetryBudget::default();
+        let mut dropped_retries = RetryBudget::default();
+        let mut truncated_retries = RetryBudget::default();
+        // The last message is a hidden note the loop added (a cut-off reply,
+        // a dropped call, a plugin's stop steer), so a reply that answers
+        // nothing is retried as it is after a tool result.
+        let mut after_note = false;
         let mut plugin_continuations = 0usize;
         let mut total_tokens = 0i64;
         let mut last_assistant: Option<AssistantMessage> = None;
+        let mut question: Option<String> = None;
 
         while iteration < self.max_iterations {
             if interrupted() {
@@ -411,93 +707,19 @@ impl Agent {
             }
             // A steer moved the turn to other settings: this call already uses them.
             if let Some(sw) = state.model_switch.take() {
-                provider = sw.provider;
-                active_model = sw.model_id;
-                label = active_model.clone().unwrap_or_else(|| "primary".into());
-                let mut m = state.metadata.lock().unwrap();
-                match active_model.as_deref().filter(|s| !s.is_empty()) {
-                    Some(em) => m.insert("effective_model".into(), json!(em)),
-                    None => m.shift_remove("effective_model"),
-                };
-                match sw.thinking_level.as_deref().filter(|s| !s.is_empty()) {
-                    Some(t) => m.insert("thinking_level".into(), json!(t)),
-                    None => m.shift_remove("thinking_level"),
-                };
+                active.switch(sw, &state.metadata);
             }
-            let otel_hook = hooks.iter().find_map(|h| h.as_otel());
-            if state.meta_get("stop_after_before_model") == Some(Value::Bool(true)) {
-                match otel_hook {
-                    Some(o) => {
-                        let span = o.start_model_span(&ctx, &req);
-                        let _ = appv3_core::otel::scope(Some(span.ctx()), Self::prepare_call(&hooks, &ctx, &mut state, req)).await;
-                        let stub = AssistantMessage::default();
-                        o.end_model_span(&span, crate::hooks::otel::ModelOutcome::Ok(&stub, Default::default()));
-                    }
-                    None => {
-                        let _ = Self::prepare_call(&hooks, &ctx, &mut state, req).await;
-                    }
-                }
+            // Compaction: preparing the call compacts the history; no model
+            // call follows.
+            if state.mode == RunMode::Compaction {
+                let _ = Self::prepare_call(&hooks, &ctx, &mut state, req).await;
                 Self::sync(opts.checkpointer, &ctx, &mut state).await;
-                tracing::info!("agent_iteration_done agent={} iteration={} action=before_model_only", self.name, iteration);
+                tracing::info!("agent_iteration_done agent={} iteration={} action=compaction", self.name, iteration);
                 break;
             }
 
-            // ── model call with transient-failure resume ──
-            let model_span = otel_hook.map(|o| (o, o.start_model_span(&ctx, &req)));
-            let span_ctx = model_span.as_ref().map(|(_, s)| s.ctx()).or_else(appv3_core::otel::current);
-            let call = appv3_core::otel::scope(span_ctx, async {
-                let ModelRequest { messages, system_prompt } = Self::prepare_call(&hooks, &ctx, &mut state, req).await;
-                if let Some((o, span)) = &model_span {
-                    o.record_request(span, &ctx, &system_prompt, &tool_defs, &messages);
-                }
-                stream_and_assemble(StreamArgs {
-                    ctx: &ctx,
-                    state: &state,
-                    hooks: &hooks,
-                    interrupt: opts.interrupt.as_ref(),
-                    hard_cancel: opts.hard_cancel.as_ref(),
-                    system_prompt: &system_prompt,
-                    messages,
-                    tool_defs: &tool_defs,
-                    provider: provider.clone(),
-                    label: &label,
-                    agent_name: &self.name,
-                    agent_id: &self.id,
-                })
-                .await
-            })
-            .await;
-            if let Some((o, span)) = &model_span {
-                use crate::hooks::otel::ModelOutcome;
-                match &call {
-                    Ok((a, _, timing)) => o.end_model_span(span, ModelOutcome::Ok(a, *timing)),
-                    Err(ModelError::Agent(AgentError::Cancelled)) => {
-                        span.exit_with_exception("asyncio.exceptions.CancelledError", "");
-                    }
-                    Err(ModelError::Agent(e)) => {
-                        let (name, qual) = crate::errors::python_exception_names(e);
-                        o.end_model_span(span, ModelOutcome::Err(name, &qual, &e.to_string()));
-                    }
-                    Err(ModelError::Transient { error_type, message }) => o.end_model_span(span, ModelOutcome::Err(error_type, &format!("httpx2.{error_type}"), message)),
-                }
-            }
-            let (mut assistant, usage): (AssistantMessage, Option<Usage>) = match call {
-                Ok((a, u, _)) => (a, u),
-                Err(ModelError::Agent(e)) => return Err(e),
-                // The turn's stream retries transport failures until the
-                // network is back or the user stops, so it does not end here.
-                Err(ModelError::Transient { error_type, .. }) => {
-                    return Err(AgentError::Connection {
-                        message: format!(
-                            "Could not reach the LLM provider after a transient connectivity failure ({error_type}). Check your network connection and the provider's base URL in Settings → Model providers."
-                        ),
-                        error_type: Some(error_type),
-                        provider: Some(label.clone()),
-                    });
-                }
-            };
+            let (mut assistant, usage) = self.call_model(&ctx, &mut state, &hooks, req, &tool_defs, &active, &opts).await?;
 
-            // ── _finish_model_iteration ──
             // A name the model meant plainly (`bash` for `shell`) becomes that
             // tool's before history, mode checks, hooks or plugins see it.
             for tc in assistant.tool_calls.iter_mut().flatten() {
@@ -521,19 +743,14 @@ impl Agent {
             let extra = assistant.meta.extra.clone().unwrap_or_default();
             // A safety classifier cut the response off. Anthropic requires the
             // refused turn to leave the context (replaying it is refused
-            // again), and any tool call in it is truncated: drop it, keep the
-            // usage, and end the turn on an error the user can act on.
+            // again), and any tool call in it is truncated: drop it and end
+            // the turn on an error the user can act on.
             if extra.get("finish_reason").and_then(|v| v.as_str()) == Some("refusal") {
                 let details = extra.get("stop_details");
                 let field = |k: &str| details.and_then(|d| d.get(k)).and_then(|v| v.as_str()).map(str::trim).filter(|s| !s.is_empty());
                 tracing::warn!("agent_model_refusal agent={} iteration={} category={:?} dropped_tool_calls={}", self.name, iteration, field("category"), tc_list.len());
-                if let Some(u) = &usage {
-                    total_tokens += u.total_tokens;
-                    state.usage.total_tokens = total_tokens;
-                    state.meta_set("total_tokens", json!(total_tokens));
-                }
                 Self::sync(opts.checkpointer, &ctx, &mut state).await;
-                let who = effective.clone().or_else(|| active_model.clone()).unwrap_or_else(|| "The model".into());
+                let who = effective.clone().or_else(|| active.model.clone()).unwrap_or_else(|| "The model".into());
                 let reason = match field("explanation") {
                     Some(e) => format!(": {}", e.trim_end_matches('.')),
                     None => String::new(),
@@ -542,26 +759,37 @@ impl Agent {
                     message: format!(
                         "{who} declined to continue{reason}. Sending the same request again usually gets declined too: rephrase the request or switch to another model."
                     ),
-                    provider: active_model.clone(),
+                    provider: active.model.clone(),
                 });
             }
             let dropped = extra.get("dropped_tool_calls").map(crate::util::truthy).unwrap_or(false);
+            if !dropped {
+                dropped_retries.reset();
+            }
+            // Cut off at the output limit with no call to run: the reply
+            // (thinking included) stays, and a note asks the model to go on.
+            let truncated = tc_list.is_empty() && matches!(extra.get("finish_reason").and_then(Value::as_str), Some("max_tokens" | "length"));
+            if !truncated {
+                truncated_retries.reset();
+            }
             // A call cut short by Stop returns nothing; that is the user
-            // stopping, not the model answering empty.
-            if !has_payload(&assistant) && !dropped && interrupted() {
+            // stopping, not the model answering empty. Thinking streamed
+            // before Stop is not an answer but is kept, like partial text.
+            let thought = assistant.reasoning_content.as_deref().is_some_and(|r| !r.trim().is_empty());
+            if !has_payload(&assistant) && !thought && !dropped && interrupted() {
                 tracing::info!("agent_iteration_interrupted agent={} iteration={}", self.name, iteration);
                 break;
             }
-            if !has_payload(&assistant) && !dropped {
+            if !has_payload(&assistant) && !dropped && !truncated && !interrupted() {
                 let aborted = !extra.get("finish_reason").map(crate::util::truthy).unwrap_or(false);
                 let prev_tool = matches!(state.messages.last(), Some(ChatMessage::Tool { .. }));
-                if aborted || prev_tool {
-                    empty_retries += 1;
-                    if empty_retries <= 3 {
-                        tracing::warn!("agent_empty_response_retry agent={} iteration={} attempt={}/3 aborted={}", self.name, iteration, empty_retries, aborted);
+                if aborted || prev_tool || after_note {
+                    if empty_retries.take() {
+                        let n = empty_retries.used;
+                        tracing::warn!("agent_empty_response_retry agent={} iteration={} attempt={}/{} aborted={}", self.name, iteration, n, RetryBudget::CAP, aborted);
                         // Back off 0.5 s, 1 s, 2 s: an instant retry resends the
                         // same request into the same state. Stop ends the wait.
-                        let backoff = Duration::from_millis(500 << (empty_retries - 1));
+                        let backoff = Duration::from_millis(500 << (n - 1));
                         match opts.interrupt.as_ref() {
                             Some(stop) => {
                                 tokio::select! {
@@ -577,28 +805,34 @@ impl Agent {
                         }
                         continue;
                     }
-                    let who = effective.clone().or_else(|| active_model.clone());
-                    let how = if aborted { "each time disconnecting before signalling end-of-turn" } else { "after a tool result" };
+                    let who = effective.clone().or_else(|| active.model.clone()).unwrap_or_else(|| "The model".into());
+                    let how = if aborted {
+                        "each time disconnecting before signalling end-of-turn"
+                    } else if prev_tool {
+                        "after a tool result"
+                    } else {
+                        "after being asked to continue"
+                    };
                     return Err(AgentError::Request {
-                        message: format!("{} returned an empty response {} times in a row, {}.", opt_str(who.as_deref()), empty_retries, how),
+                        message: format!("{who} returned an empty response {} times in a row, {how}.", empty_retries.used),
                         status: None,
-                        provider: active_model.clone(),
+                        provider: active.model.clone(),
                     });
                 }
             } else if has_payload(&assistant) {
-                empty_retries = 0;
+                empty_retries.reset();
             }
             let mut extra = extra;
             extra.insert("duration_ms".into(), json!(round3(run_start.elapsed().as_secs_f64() * 1000.0)));
-            let model_for_msg = effective.clone().or_else(|| active_model.clone());
+            let model_for_msg = effective.clone().or_else(|| active.model.clone());
             extra.insert("model".into(), model_for_msg.clone().map(Value::String).unwrap_or(Value::Null));
-            // Additive v3 key; v2 readers ignore it.
+            // Additive key; older readers ignore it.
             if let Some(t) = state.meta_str("thinking_level") {
                 extra.insert("thinking_level".into(), json!(t));
             }
             // Additive v3 keys: the stored credential (key or account) that
             // answered, so the transcript can name it after a reload.
-            if let Some((id, label)) = provider.served_credential() {
+            if let Some((id, label)) = active.provider.served_credential() {
                 extra.insert("credential_id".into(), json!(id));
                 extra.insert("credential_label".into(), json!(label));
             }
@@ -606,18 +840,14 @@ impl Agent {
                 let ud = usage_to_dict(u, model_for_msg.as_deref());
                 extra.insert("usage".into(), ud.clone());
                 total_tokens += u.total_tokens;
-                state.usage.last_prompt_tokens = u.prompt_tokens;
-                state.usage.last_completion_tokens = u.completion_tokens;
-                state.usage.total_tokens = total_tokens;
-                state.usage.last_usage = Some(ud.clone());
-                state.meta_set("total_tokens", json!(total_tokens));
-                state.meta_set("last_usage", ud);
+                state.last_prompt_tokens = u.prompt_tokens;
             }
             assistant.meta.extra = Some(extra);
             for h in &hooks {
                 h.after_model(&ctx, &mut state, &mut assistant).await;
             }
             state.messages.push(ChatMessage::Assistant(assistant.clone()));
+            after_note = false;
             last_assistant = Some(assistant.clone());
 
             // ── _handle_finish_reason ──
@@ -626,14 +856,42 @@ impl Agent {
                 if finish.as_deref() == Some("pause_turn") {
                     continue;
                 }
-                if matches!(finish.as_deref(), Some("max_tokens") | Some("length")) {
+                if truncated {
+                    if !truncated_retries.take() {
+                        let who = effective.clone().or_else(|| active.model.clone()).unwrap_or_else(|| "The model".into());
+                        return Err(AgentError::Request {
+                            message: format!(
+                                "{who} hit the output token limit {} times in a row without finishing. Raise the model's output limit or lower its thinking level.",
+                                truncated_retries.used
+                            ),
+                            status: None,
+                            provider: active.model.clone(),
+                        });
+                    }
+                    tracing::warn!("agent_truncated_reply_continue agent={} iteration={} attempt={}/{}", self.name, iteration, truncated_retries.used, RetryBudget::CAP);
                     let dropped_tcs = assistant.meta.extra.as_ref().and_then(|e| e.get("dropped_tool_calls")).map(crate::util::truthy).unwrap_or(false);
                     let content = if dropped_tcs { TRUNCATED_TOOL_CALL_NOTICE } else { TRUNCATED_REPLY_NOTICE };
-                    let mut meta = MessageMeta::default();
-                    let mut e = Map::new();
-                    e.insert("hidden_from_user".into(), json!(true));
-                    meta.extra = Some(e);
-                    state.messages.push(ChatMessage::User { content: Some(content.into()), parts: None, meta });
+                    state.messages.push(hidden_note(content, &[]));
+                    after_note = true;
+                    Self::sync(opts.checkpointer, &ctx, &mut state).await;
+                    continue;
+                }
+                // Streaming dropped a call it could not assemble: no tool
+                // ran, and a turn left here would end on `done` with nothing
+                // for the user. Tell the model, hidden from the user, and let
+                // it retry with valid arguments, at most 3 times in a row.
+                if dropped {
+                    if !dropped_retries.take() {
+                        let who = effective.clone().or_else(|| active.model.clone()).unwrap_or_else(|| "The model".into());
+                        return Err(AgentError::Request {
+                            message: format!("{who} sent an incomplete tool call {} times in a row.", dropped_retries.used),
+                            status: None,
+                            provider: active.model.clone(),
+                        });
+                    }
+                    tracing::warn!("agent_dropped_tool_call_retry agent={} iteration={} attempt={}/{}", self.name, iteration, dropped_retries.used, RetryBudget::CAP);
+                    state.messages.push(hidden_note(DROPPED_TOOL_CALL_NOTICE, &[]));
+                    after_note = true;
                     Self::sync(opts.checkpointer, &ctx, &mut state).await;
                     continue;
                 }
@@ -648,12 +906,8 @@ impl Agent {
                     };
                     if let Some(steer) = crate::plugins::check_turn_stopping(&sctx).await {
                         plugin_continuations += 1;
-                        let mut meta = MessageMeta::default();
-                        let mut e = Map::new();
-                        e.insert("hidden_from_user".into(), json!(true));
-                        e.insert("plugin_stopping_steer".into(), json!(true));
-                        meta.extra = Some(e);
-                        state.messages.push(ChatMessage::User { content: Some(steer), parts: None, meta });
+                        state.messages.push(hidden_note(&steer, &["plugin_stopping_steer"]));
+                        after_note = true;
                         Self::sync(opts.checkpointer, &ctx, &mut state).await;
                         continue;
                     }
@@ -670,185 +924,19 @@ impl Agent {
                 break;
             }
 
-            // ── _dispatch_tools ──
-            tracing::info!("tool_dispatch agent={} count={}", self.name, tc_list.len());
-            // Calls that wait on a person run one at a time: `ask_human`
-            // first, so its card is open while the others work, and the rest
-            // last (a submitting `plan` ends the turn after the step). In a
-            // turn nobody is watching, `ask_human` refuses and a submitting
-            // `plan` only saves, so they run with the others.
-            let unattended = Unattended::of(&state.metadata.lock().unwrap()).is_some();
-            let (pausing_calls, other_calls): (Vec<ToolCall>, Vec<ToolCall>) = tc_list.iter().cloned().partition(|tc| !unattended && waits_on_a_person(tc));
-            let (user_asks, pausing_calls): (Vec<ToolCall>, Vec<ToolCall>) = pausing_calls.into_iter().partition(|tc| tc.function.name == ASK_HUMAN);
-            let meta = state.metadata.clone();
-            let mut base_ctx = base_ctx.clone();
-            // `skill` reads the conversation; `update_goal` hands it to the
-            // completion check.
-            if tc_list.iter().any(|tc| tc.function.name == "skill" || tc.function.name == crate::tools::goal::UPDATE_GOAL_TOOL) {
-                base_ctx.messages = Some(Arc::new(state.messages_for_llm()));
-            }
-            let base_ctx = &base_ctx;
-            // The question opens now and the turn pauses on it only after the
-            // other calls finish; an answer given meanwhile is in its row by
-            // then. Saved first, so the assistant row precedes the row the
-            // question writes.
-            let mut asked_early: Option<(ToolCall, Result<ToolRunResult, Suspension>)> = None;
-            if let Some(first) = user_asks.first() {
-                let mut primary = first.clone();
-                merge_question_calls(&mut primary, &user_asks[1..]);
-                Self::sync(opts.checkpointer, &ctx, &mut state).await;
-                let asked = self.run_tool(&ctx, &meta, &hooks, &run_tools, base_ctx, &primary, &sem, None).await;
-                asked_early = Some((primary, asked));
-            }
-            let mut results: Vec<Option<Result<ToolRunResult, Suspension>>> = (0..other_calls.len()).map(|_| None).collect();
-            let progress: Vec<Arc<ToolProgress>> = other_calls.iter().map(|_| Arc::default()).collect();
-            'groups: for group in dispatch::run_order(&run_tools, &other_calls) {
-                let mut futs: FuturesUnordered<_> = group
-                    .into_iter()
-                    .map(|i| {
-                        let fut = self.run_tool(&ctx, &meta, &hooks, &run_tools, base_ctx, &other_calls[i], &sem, Some(&progress[i]));
-                        async move { (i, fut.await) }
-                    })
-                    .collect();
-                loop {
-                    let next = match &opts.interrupt {
-                        Some(ev) => tokio::select! {
-                            biased;
-                            _ = ev.wait() => None,
-                            n = futs.next() => Some(n),
-                        },
-                        None => Some(futs.next().await),
-                    };
-                    match next {
-                        None => break 'groups,
-                        Some(None) => break,
-                        Some(Some((i, r))) => results[i] = Some(r),
-                    }
-                }
-            }
-            // Leaving the loop above dropped any call a stop interrupted;
-            // calls of later groups never started.
-            for ((tc, r), p) in other_calls.iter().zip(results).zip(&progress) {
-                match r {
-                    None => {
-                        let (duration_ms, text) = p.cancelled();
-                        for h in &hooks {
-                            h.on_tool_cancelled(&ctx, tc, &text, duration_ms).await;
-                        }
-                        let mut m = tool_msg(tc, &text);
-                        if let (Some(d), ChatMessage::Tool { meta, .. }) = (duration_ms, &mut m) {
-                            meta.extra = Some(Map::from_iter([("duration_ms".to_string(), json!(d))]));
-                        }
-                        state.messages.push(m);
-                    }
-                    Some(Err(_)) => {
-                        // A non-ask tool suspending is unexpected; record it like v2's gather error (dropped).
-                        tracing::error!("tool_gather_error error=unexpected suspension tool={}", tc.function.name);
-                    }
-                    Some(Ok(r)) => {
-                        let mut m = tool_msg(tc, &r.text);
-                        if let ChatMessage::Tool { parts, meta, .. } = &mut m {
-                            let mut e = Map::new();
-                            if let Some(d) = r.duration_ms {
-                                e.insert("duration_ms".into(), json!(d));
-                            }
-                            if let Some(p) = r.permission {
-                                e.insert("permission".into(), json!(p));
-                            }
-                            if let Some(app) = r.mcp_app {
-                                e.insert("mcp_app".into(), app);
-                            }
-                            if !e.is_empty() {
-                                meta.extra = Some(e);
-                            }
-                            *parts = r.parts;
-                        }
-                        state.messages.push(m);
-                    }
-                }
-            }
-            let dispatch = if interrupted() {
-                // A question that opened is dismissed by the stop itself.
-                if let Some((primary, Ok(r))) = &asked_early {
-                    state.messages.push(tool_msg(primary, &r.text));
-                }
-                Dispatch::Cancelled
-            } else if pausing_calls.is_empty() && asked_early.is_none() {
-                Dispatch::Ok
-            } else {
-                // ── _dispatch_question ──
-                // A question wins over a plan submission: the answer may
-                // change the plan, so the submission waits for it. Of several
-                // submissions the last opens the review. A change to confirm
-                // waits behind a question, and opens its card only alone.
-                let (submit_calls, rest): (Vec<ToolCall>, Vec<ToolCall>) = pausing_calls.into_iter().partition(submits_plan);
-                let (confirm_calls, ask_calls): (Vec<ToolCall>, Vec<ToolCall>) = rest.into_iter().partition(opens_confirm);
-                let mut confirm_calls = confirm_calls.into_iter();
-                let (held, held_reason, primary, asked) = if let Some((primary, asked)) = asked_early {
-                    for tc in &user_asks[1..] {
-                        state.messages.push(tool_msg(tc, ASK_MERGED_INTO_PRIMARY));
-                    }
-                    (submit_calls, SUBMIT_DEFERRED, primary, Some(asked))
-                } else if let Some(first) = ask_calls.first() {
-                    let mut primary = first.clone();
-                    let dups = &ask_calls[1..];
-                    if !dups.is_empty() {
-                        merge_question_calls(&mut primary, dups);
-                        for tc in dups {
-                            state.messages.push(tool_msg(tc, ASK_MERGED_INTO_PRIMARY));
-                        }
-                    }
-                    (submit_calls, SUBMIT_DEFERRED, primary, None)
-                } else if let Some(first) = confirm_calls.next() {
-                    (submit_calls, SUBMIT_DEFERRED, first, None)
-                } else {
-                    let mut submits = submit_calls;
-                    let last = submits.pop().expect("a pausing call");
-                    (submits, SUBMIT_MERGED, last, None)
-                };
-                for tc in confirm_calls {
-                    state.messages.push(tool_msg(&tc, crate::confirm::CONFIRM_DEFERRED));
-                }
-                // A held-back submission still saves its change, in order.
-                for tc in &held {
-                    crate::tools::plan::hold_submit(&meta, &tc.id, held_reason);
-                    let text = match self.run_tool(&ctx, &meta, &hooks, &run_tools, base_ctx, tc, &sem, None).await {
-                        Ok(r) => r.text,
-                        Err(_) => held_reason.to_string(),
-                    };
-                    state.messages.push(tool_msg(tc, &text));
-                }
-                Self::sync(opts.checkpointer, &ctx, &mut state).await;
-                let outcome = match asked {
-                    Some(asked) => asked,
-                    None => self.run_tool(&ctx, &meta, &hooks, &run_tools, base_ctx, &primary, &sem, None).await,
-                };
-                match outcome {
-                    Err(Suspension::Question { question_id, session_id }) => {
-                        let s = json!({"question_id": question_id, "session_id": session_id, "tool_call_id": primary.id});
-                        state.meta_set("question_suspended", s);
-                        tracing::info!("question_suspended agent={} question_id={}", self.name, question_id);
-                        Dispatch::Suspended
-                    }
-                    Ok(r) => {
-                        state.messages.push(tool_msg(&primary, &r.text));
-                        Dispatch::Ok
-                    }
-                }
-            };
+            let dispatch = self.run_step(&ctx, &mut state, &hooks, &run_tools, &base_ctx, &sem, &opts, &tc_list).await;
             match dispatch {
                 Dispatch::Cancelled => {
                     Self::sync(opts.checkpointer, &ctx, &mut state).await;
                     break;
                 }
-                Dispatch::Suspended => break,
+                Dispatch::Suspended(id) => {
+                    question = Some(id);
+                    break;
+                }
                 Dispatch::Ok => {}
             }
             Self::sync(opts.checkpointer, &ctx, &mut state).await;
-            let sleep = matches!(assistant.content.as_deref().map(str::trim), Some("<sleep>") | Some("[sleep]"));
-            if sleep {
-                break;
-            }
         }
 
         // ── _finalize_run ──
@@ -866,8 +954,7 @@ impl Agent {
             state.messages.len(),
             total_tokens
         );
-        let metadata = state.metadata.lock().unwrap().clone();
-        Ok(RunOutcome { messages: state.messages, metadata })
+        Ok(RunOutcome { messages: state.messages, question })
     }
 }
 

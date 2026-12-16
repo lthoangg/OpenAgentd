@@ -1005,9 +1005,6 @@ export default { tools: [defineTool({ name: "t", description: "d", input: { type
     let e = b.load(escaping, Permissions::default()).err().unwrap();
     assert!(e.contains("plugin changelog-tools may not import "), "{e}");
     assert!(e.contains("may not import ../outside.ts (outside its folder)"), "{e}");
-    // A single-file plugin imports from anywhere, as before.
-    let entry = write(&b.root(), "index.ts", escaping);
-    assert!(JsPlugin::load(&entry).is_ok());
 }
 
 // ── environment ───────────────────────────────────────────────────────────
@@ -1043,11 +1040,6 @@ async fn only_listed_environment_variables_are_readable() {
     let none = b.load(ENVIRONMENT, Permissions::default()).unwrap();
     assert_eq!(run(&none, "vars", json!({})).await.unwrap(), json!("{}"));
     denied(&run(&none, "vars", json!({"name": "PATH"})).await.unwrap_err(), "env", "may not read the environment variable PATH");
-    // A single-file plugin reads any variable.
-    let v1 = b.load_unrestricted(ENVIRONMENT);
-    assert_eq!(v1.run_tool("vars", json!({"name": "OAD_SB_DENIED"}), ctx()).await.unwrap(), json!("no"));
-    let all: Value = serde_json::from_str(v1.run_tool("vars", json!({}), ctx()).await.unwrap().as_str().unwrap()).unwrap();
-    assert_eq!((all["OAD_SB_ALLOWED"].as_str(), all["OAD_SB_DENIED"].as_str()), (Some("yes"), Some("no")));
 }
 
 // ── registered host natives ───────────────────────────────────────────────
@@ -1072,9 +1064,6 @@ export default { tools: [defineTool({
     // Credentials need a declared provider (see the credentials tests).
     let e = run(&p, "call", json!({"name": "creds.get"})).await.unwrap_err();
     denied(&e, "credentials", "its default export declares no provider");
-    // A single-file plugin may call whatever the host registered.
-    let v1 = b.load_unrestricted(src);
-    assert_eq!(v1.run_tool("call", json!({"name": "oad.sb.secret"}), ctx()).await.unwrap(), json!("leaked"));
 }
 
 // ── reloading ─────────────────────────────────────────────────────────────

@@ -3,56 +3,66 @@
  * repository, tools first where there is no Git); desktop and tablet say no
  * tab is open and point an arrow at "+".
  */
-import { afterEach, describe, expect, it, spyOn } from 'bun:test'
+import { afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test'
 import { cleanup, render, screen } from '@testing-library/react'
 
 import { DockLauncher, dockOpenItems } from '@/components/WorkspacePanel/DockLauncher'
 import { DockOpenMenu } from '@/components/WorkspacePanel/DockOpenMenu'
 import { arrowGeometry } from '@/components/WorkspacePanel/DockEmptyArrow'
+import { restoreNavigatorOS, setNavigatorOS } from '@/__tests__/helpers/navigator-os'
+import { APP_SHORTCUTS, shortcutLabel, type AppShortcutName } from '@/lib/app-shortcuts'
+import type { OS } from '@/hooks/use-platform'
 
-afterEach(cleanup)
+beforeEach(() => setNavigatorOS('macos'))
+afterEach(() => {
+  cleanup()
+  restoreNavigatorOS()
+})
+
+/** The label function a component gets from useShortcutLabel, for one OS. */
+const labelsFor = (os: OS) => (name: AppShortcutName) => shortcutLabel(APP_SHORTCUTS[name], os)
 
 const run = () => {}
 const everything = { onOpenChanges: run, onOpenHistory: run, onOpenPlan: run, onOpenResult: run, onOpenSideQuestions: run, onOpenSchedule: run, onOpenTerminal: run, onOpenPreview: run, onOpenFile: run }
 
 describe('dockOpenItems', () => {
   it('lists views, then tools', () => {
-    expect(dockOpenItems('macos', everything).map((row) => row.label)).toEqual([
+    expect(dockOpenItems(labelsFor('macos'), everything).map((row) => row.label)).toEqual([
       'Changes', 'History', 'Plan', 'Result', 'Side questions', 'Automations', 'Terminal', 'Preview', 'Find file…',
     ])
   })
 
   it('leads with files, preview and terminal where there is no Git', () => {
-    const rows = dockOpenItems('macos', { onOpenPlan: run, onOpenSchedule: run, onOpenTerminal: run, onOpenPreview: run, onOpenFile: run }, new Set(), {}, { toolsFirst: true })
+    const rows = dockOpenItems(labelsFor('macos'), { onOpenPlan: run, onOpenSchedule: run, onOpenTerminal: run, onOpenPreview: run, onOpenFile: run }, new Set(), {}, { toolsFirst: true })
     expect(rows.map((row) => row.label)).toEqual(['Find file…', 'Preview', 'Terminal', 'Plan', 'Automations'])
   })
 
   it('drops a row whose handler is missing', () => {
-    expect(dockOpenItems('macos', { onOpenFile: run }).map((row) => row.id)).toEqual(['file'])
+    expect(dockOpenItems(labelsFor('macos'), { onOpenFile: run }).map((row) => row.id)).toEqual(['file'])
   })
 })
 
 // Menus are text only: a row names what it opens, with no icon beside it.
 describe('rows are words only', () => {
   it('in the "+" menu', () => {
-    render(<DockOpenMenu at={{ x: 0, y: 0 }} items={dockOpenItems('macos', everything)} onDismiss={run} />)
+    render(<DockOpenMenu at={{ x: 0, y: 0 }} items={dockOpenItems(labelsFor('macos'), everything)} onDismiss={run} />)
     for (const row of screen.getAllByRole('menuitem')) expect(row.querySelector('svg')).toBeNull()
   })
 
   it('on a phone, where only the chevron follows the words', () => {
-    render(<DockLauncher phone os="ios" items={dockOpenItems('ios', everything)} />)
+    render(<DockLauncher phone items={dockOpenItems(labelsFor('ios'), everything)} />)
     for (const row of screen.getAllByRole('button')) expect(row.querySelectorAll('svg').length).toBe(1)
   })
 })
 
 describe('DockLauncher on a phone', () => {
   it('puts Views first in a repository', () => {
-    render(<DockLauncher phone os="ios" items={dockOpenItems('ios', { onOpenChanges: run, onOpenSchedule: run, onOpenTerminal: run, onOpenFile: run })} />)
+    render(<DockLauncher phone items={dockOpenItems(labelsFor('ios'), { onOpenChanges: run, onOpenSchedule: run, onOpenTerminal: run, onOpenFile: run })} />)
     expect(screen.getAllByRole('group').map((group) => group.getAttribute('aria-label'))).toEqual(['Views', 'Tools'])
   })
 
   it('puts Tools first where there is no Git, with the files leading', () => {
-    render(<DockLauncher phone os="ios" items={dockOpenItems('ios', { onOpenSchedule: run, onOpenTerminal: run, onOpenPreview: run, onOpenFile: run }, new Set(), {}, { toolsFirst: true })} />)
+    render(<DockLauncher phone items={dockOpenItems(labelsFor('ios'), { onOpenSchedule: run, onOpenTerminal: run, onOpenPreview: run, onOpenFile: run }, new Set(), {}, { toolsFirst: true })} />)
     const groups = screen.getAllByRole('group')
     expect(groups.map((group) => group.getAttribute('aria-label'))).toEqual(['Tools', 'Views'])
     expect(Array.from(groups[0].querySelectorAll('button'), (row) => row.textContent)).toEqual(['Find file', 'Preview', 'Terminal'])
@@ -62,7 +72,7 @@ describe('DockLauncher on a phone', () => {
 
 describe('DockLauncher on desktop and tablet', () => {
   it('says no tab is open, with the way to open one, and lists no rows', () => {
-    render(<DockLauncher os="macos" items={dockOpenItems('macos', everything)} />)
+    render(<DockLauncher items={dockOpenItems(labelsFor('macos'), everything)} />)
     expect(screen.getByText('No tab open')).toBeTruthy()
     expect(screen.queryAllByRole('button')).toHaveLength(0)
     expect(screen.queryByRole('group')).toBeNull()
@@ -74,12 +84,13 @@ describe('DockLauncher on desktop and tablet', () => {
   })
 
   it('spells the shortcut for the platform', () => {
-    render(<DockLauncher os="linux" items={dockOpenItems('linux', everything)} />)
+    setNavigatorOS('linux')
+    render(<DockLauncher items={dockOpenItems(labelsFor('linux'), everything)} />)
     expect(document.querySelector('kbd')?.textContent).toBe('Ctrl+T')
   })
 
   it('draws no arrow without a "+" to point at', () => {
-    render(<DockLauncher os="macos" items={dockOpenItems('macos', everything)} />)
+    render(<DockLauncher items={dockOpenItems(labelsFor('macos'), everything)} />)
     expect(document.querySelector('[data-dock-empty-arrow]')).toBeNull()
   })
 
@@ -98,7 +109,7 @@ describe('DockLauncher on desktop and tablet', () => {
       render(
         <div data-dock-canvas="">
           <div data-dock-strip=""><button type="button" data-dock-add="">+</button></div>
-          <DockLauncher os="macos" items={dockOpenItems('macos', everything)} />
+          <DockLauncher items={dockOpenItems(labelsFor('macos'), everything)} />
         </div>,
       )
       const arrow = document.querySelector('[data-dock-empty-arrow]')!

@@ -1,4 +1,4 @@
-use appv3_jsplugin::{plugin_files, Callback, JsPlugin, Limits, LoadOptions, Mode, Target};
+use appv3_jsplugin::{Callback, JsPlugin, Limits, LoadOptions, Mode, Target};
 use serde_json::{json, Value};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -88,16 +88,6 @@ fn setup() -> (tempfile::TempDir, Arc<JsPlugin>) {
     let p = write(d.path(), "demo.ts", &demo);
     let plugin = JsPlugin::load(&p).unwrap();
     (d, plugin)
-}
-
-#[test]
-fn discovery_skips_helpers_and_declarations() {
-    let d = tempfile::tempdir().unwrap();
-    for n in ["b.ts", "a.js", "_h.ts", "types.d.ts", "x.py", ".hidden.ts"] {
-        write(d.path(), n, "");
-    }
-    let names: Vec<String> = plugin_files(&[d.path().to_path_buf(), d.path().to_path_buf()]).iter().map(|p| p.file_name().unwrap().to_string_lossy().into_owned()).collect();
-    assert_eq!(names, ["a.js", "b.ts"]);
 }
 
 #[test]

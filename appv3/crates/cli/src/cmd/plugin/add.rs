@@ -156,6 +156,8 @@ pub(super) fn add(args: &PluginAddArgs) -> Result<ExitCode> {
         }
     }
 
+    // From here to its record, no update or removal moves plugin folders.
+    let _lock = appv3_core::plugin_installs::lock(&ctx.config_dir).context("wait for other plugin changes to finish")?;
     std::fs::rename(&root, &dest).with_context(|| format!("move the plugin into {}", pth(&dest)))?;
     let staging_path = staging.path().to_path_buf();
     if let Err(e) = staging.close() {
@@ -176,6 +178,22 @@ pub(super) fn add(args: &PluginAddArgs) -> Result<ExitCode> {
         emit(&[vec![ind(2), sp(Tone::Dim, "New sessions get its skills, MCP servers and tools.")]]);
     }
     println!();
+    // A marketplace install is recorded, so it can move to the entry's newer
+    // pins. Nothing else is: a git URL the user typed may carry a token.
+    if let (Some(rev), Some(sha256), Some(entry)) = (&rev, &sha256, &entry) {
+        let record = appv3_core::plugin_installs::Install {
+            source: entry.source.clone(),
+            path: path.as_ref().map(|p| p.to_string_lossy().into_owned()),
+            rev: rev.clone(),
+            sha256: sha256.clone(),
+            marketplace: true,
+            installed_at: appv3_core::plugin_installs::now(),
+            ..Default::default()
+        };
+        if let Err(e) = appv3_core::plugin_installs::update(&ctx.config_dir, |all| all.plugins.insert(bundle.name.clone(), record)) {
+            emit(&[verdict(Tone::Warn, "⚠", &format!("Installed, but could not record where it came from ({e:#}); it will not update by itself"))]);
+        }
+    }
     // A marketplace install (pinned by commit and fingerprint) counts itself.
     if let (Some(rev), Some(sha256)) = (&rev, &sha256) {
         crate::client::block_on(appv3_api::marketplace::count_install(&bundle.name, rev, sha256));

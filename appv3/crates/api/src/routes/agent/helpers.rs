@@ -44,8 +44,7 @@ pub async fn require_started(ws: &str, sid: Option<&str>) -> ApiResult<Arc<Agent
 pub fn validate_model_settings(model: Option<&str>, thinking: Option<&str>) -> ApiResult<(Option<String>, Option<String>)> {
     let m = model.map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
     let t = thinking.map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
-    // v2: `model.strip() if model else None` keeps "" → None; a
-    // whitespace-only model strips to "" which is falsy → no registry check.
+    // An empty or whitespace-only model counts as none: no registry check.
     if let Some(ref id) = m {
         if !crate::providers::is_registered_model_id(id) {
             return Err(ApiError::unprocessable("Choose a model from the registry."));

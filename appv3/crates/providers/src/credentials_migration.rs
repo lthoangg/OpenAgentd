@@ -1,33 +1,26 @@
-//! Move secrets out of legacy stores into `credentials.yaml`: the config
-//! dir's `.env` (provider keys, MCP client secrets, values `mcp.json`
-//! references) and the builtin OAuth token files in the cache dir.
-//!
-//! Runs once, when `credentials.yaml` does not exist yet. Afterwards the
-//! server never reads secrets from a `.env`; `agentd credentials import`
-//! brings in keys from any other dotenv file on request.
+//! Bring secrets from a dotenv file into `credentials.yaml`: provider keys,
+//! MCP client secrets, and values `mcp.json` references. The server never
+//! reads secrets from a `.env`; `agentd credentials import` and `agentd
+//! transfer import` bring them in on request.
 
 use appv3_core::credentials::{self as store, Credential, CredentialsFile};
 use serde_json::Value;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-/// Builtin OAuth providers and their legacy token files (cache dir).
-pub const LEGACY_OAUTH_FILES: [(&str, &str); 3] = [("codex", "codex_oauth.json"), ("copilot", "copilot_oauth.json"), ("grok", "grok_oauth.json")];
-
-/// What a migration or import moved (names only, never values).
+/// What an import moved (names only, never values).
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct ImportReport {
     /// `(provider, variable names)` per credential added.
     pub providers: Vec<(String, Vec<String>)>,
     pub secrets: Vec<String>,
-    pub oauth: Vec<String>,
     /// Provider values already stored identically.
     pub unchanged: Vec<String>,
 }
 
 impl ImportReport {
     pub fn is_empty(&self) -> bool {
-        self.providers.is_empty() && self.secrets.is_empty() && self.oauth.is_empty()
+        self.providers.is_empty() && self.secrets.is_empty()
     }
     /// Every variable name this import took out of the dotenv file.
     pub fn moved_names(&self) -> BTreeSet<String> {
@@ -182,25 +175,17 @@ pub fn oauth_account_label(doc: &Value) -> Option<String> {
     None
 }
 
-/// Paths a migration reads.
-pub struct LegacySources {
+/// The files [`absorb_dotenv`] reads and writes.
+pub struct DotenvSources {
     pub dotenv: PathBuf,
-    pub cache_dir: PathBuf,
     pub mcp_json: PathBuf,
     pub store: PathBuf,
-}
-
-impl LegacySources {
-    pub fn active() -> Self {
-        let s = appv3_core::settings();
-        LegacySources { dotenv: s.env_file(), cache_dir: s.cache_dir.clone(), mcp_json: s.mcp_config_path(), store: store::path() }
-    }
 }
 
 /// Fold a dotenv file's provider keys and referenced secrets into the
 /// store at `src.store`, then drop the moved lines from the file (the
 /// original is kept next to it as `.env.migrated`).
-pub fn absorb_dotenv(src: &LegacySources, label: &str) -> Result<ImportReport, store::CredentialsError> {
+pub fn absorb_dotenv(src: &DotenvSources, label: &str) -> Result<ImportReport, store::CredentialsError> {
     let io = |e: std::io::Error| store::CredentialsError::Io(e.to_string());
     let Ok(text) = std::fs::read_to_string(&src.dotenv) else { return Ok(ImportReport::default()) };
     let entries = parse_dotenv(&text);
@@ -221,67 +206,6 @@ fn strip_moved(dotenv: &Path, text: &str, entries: &[DotenvEntry], report: &Impo
     appv3_core::secret_files::write_secret_file(dotenv, &(kept.join("\n") + "\n"))
 }
 
-/// One-time migration into a store that does not exist yet. Returns `None`
-/// when the store already exists or there was nothing to move. The original
-/// `.env` is kept as `.env.migrated`; the live `.env` keeps only the lines
-/// that were not moved. Legacy OAuth files are left in place.
-pub fn migrate_legacy(src: &LegacySources) -> Result<Option<ImportReport>, store::CredentialsError> {
-    if src.store.exists() {
-        return Ok(None);
-    }
-    let io = |e: std::io::Error| store::CredentialsError::Io(e.to_string());
-    let dotenv_text = std::fs::read_to_string(&src.dotenv).ok();
-    let entries = dotenv_text.as_deref().map(parse_dotenv).unwrap_or_default();
-    let refs = mcp_referenced_names(&src.mcp_json);
-    let mut oauth_docs = vec![];
-    for (pid, file) in LEGACY_OAUTH_FILES {
-        let p = src.cache_dir.join(file);
-        match std::fs::read_to_string(&p).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok()) {
-            Some(doc @ Value::Object(_)) => oauth_docs.push((pid, doc)),
-            _ => {
-                if p.exists() {
-                    tracing::warn!("credentials_migration_skipped_unreadable_oauth provider={} path={}", pid, p.display());
-                }
-            }
-        }
-    }
-    let report = store::update_at(&src.store, |f| {
-        // Another process (the CLI beside the server) migrated first.
-        if !f.providers.is_empty() || !f.secrets.is_empty() {
-            return ImportReport::default();
-        }
-        let mut report = fold_dotenv(f, &entries, "Default", &refs);
-        for (pid, doc) in oauth_docs {
-            let mut c = Credential::new(oauth_account_label(&doc).unwrap_or_else(|| "Account 1".into()));
-            c.oauth = Some(doc);
-            f.provider_mut(pid).push(c);
-            report.oauth.push(pid.to_string());
-        }
-        report
-    })?;
-    if report.is_empty() {
-        return Ok(None);
-    }
-    if let Some(text) = dotenv_text {
-        strip_moved(&src.dotenv, &text, &entries, &report).map_err(io)?;
-    }
-    tracing::info!("credentials_migrated providers={:?} secrets={:?} oauth={:?}", report.providers.iter().map(|(p, _)| p).collect::<Vec<_>>(), report.secrets, report.oauth);
-    Ok(Some(report))
-}
-
-/// [`migrate_legacy`] for the active config, logging instead of failing.
-pub fn migrate_active() -> Option<ImportReport> {
-    let r = match migrate_legacy(&LegacySources::active()) {
-        Ok(r) => r,
-        Err(e) => {
-            tracing::error!("credentials_migration_failed error={}", e);
-            None
-        }
-    };
-    warn_ignored_dotenv_credentials();
-    r
-}
-
 /// Import provider keys and referenced secrets from any dotenv file into
 /// the active store (the file itself is not changed).
 pub fn import_dotenv(path: &Path, label: &str) -> Result<ImportReport, store::CredentialsError> {
@@ -297,7 +221,8 @@ pub fn ignored_dotenv_credentials() -> Vec<String> {
     appv3_core::env::injected_keys().into_iter().filter(|k| owner_of(k).is_some()).collect()
 }
 
-fn warn_ignored_dotenv_credentials() {
+/// Log [`ignored_dotenv_credentials`] once at startup.
+pub fn warn_ignored_dotenv_credentials() {
     let ignored = ignored_dotenv_credentials();
     if !ignored.is_empty() {
         tracing::warn!(
@@ -311,8 +236,8 @@ fn warn_ignored_dotenv_credentials() {
 mod tests {
     use super::*;
 
-    fn sources(d: &Path) -> LegacySources {
-        LegacySources { dotenv: d.join("config/.env"), cache_dir: d.join("cache"), mcp_json: d.join("config/mcp.json"), store: d.join("config/credentials.yaml") }
+    fn sources(d: &Path) -> DotenvSources {
+        DotenvSources { dotenv: d.join("config/.env"), mcp_json: d.join("config/mcp.json"), store: d.join("config/credentials.yaml") }
     }
 
     fn write(p: &Path, text: &str) {
@@ -339,7 +264,7 @@ mod tests {
     }
 
     #[test]
-    fn migrates_env_keys_mcp_secrets_and_oauth_files_once() {
+    fn absorbs_env_keys_and_mcp_secrets_and_strips_them_from_the_file() {
         let d = tempfile::tempdir().unwrap();
         let src = sources(d.path());
         write(
@@ -347,39 +272,22 @@ mod tests {
             "# Generated by openagentd\nAPP_ENV=production\nOPENAI_API_KEY=sk-test-1\nROUTER9_API_KEY=r9\nROUTER9_BASE_URL=http://127.0.0.1:1/v1\nLOG_LEVEL=DEBUG\nGH_MCP_CLIENT_SECRET=\"s3\"\nMY_TOKEN=tok\nEMPTY_KEY=\nOTHER=keep\n",
         );
         write(&src.mcp_json, r#"{"servers":{"x":{"command":"x","env":{"T":"${MY_TOKEN}"}}}}"#);
-        write(&src.cache_dir.join("codex_oauth.json"), r#"{"access_token":"a","refresh_token":"r","expires_at":1.5,"account_id":null}"#);
-        write(&src.cache_dir.join("grok_oauth.json"), "not json");
 
-        let report = migrate_legacy(&src).unwrap().expect("migrated");
+        let report = absorb_dotenv(&src, "Default").unwrap();
         assert_eq!(report.providers, [("openai".to_string(), vec!["OPENAI_API_KEY".to_string()]), ("router9".into(), vec!["ROUTER9_API_KEY".into(), "ROUTER9_BASE_URL".into()])]);
         assert_eq!(report.secrets, ["GH_MCP_CLIENT_SECRET", "MY_TOKEN"]);
-        assert_eq!(report.oauth, ["codex"]);
 
         let f = store::load_from(&src.store).unwrap();
         assert_eq!(f.provider("openai")[0].value("OPENAI_API_KEY"), Some("sk-test-1"));
         assert_eq!(f.provider("openai")[0].label, "Default");
         assert_eq!(f.provider("router9")[0].value("ROUTER9_BASE_URL"), Some("http://127.0.0.1:1/v1"));
         assert_eq!(f.secrets.get("GH_MCP_CLIENT_SECRET").map(String::as_str), Some("s3"));
-        assert_eq!(f.provider("codex")[0].oauth.as_ref().unwrap()["refresh_token"], "r");
-        assert_eq!(f.provider("codex")[0].label, "Account 1");
-        assert!(f.provider("grok").is_empty(), "an unreadable token file is skipped");
 
         let env = std::fs::read_to_string(&src.dotenv).unwrap();
         assert_eq!(env, "# Generated by openagentd\nAPP_ENV=production\nLOG_LEVEL=DEBUG\nEMPTY_KEY=\nOTHER=keep\n");
         assert!(std::fs::read_to_string(src.dotenv.with_file_name(".env.migrated")).unwrap().contains("sk-test-1"), "the original is kept");
-        assert!(src.cache_dir.join("codex_oauth.json").exists(), "legacy token files are left in place");
 
-        assert_eq!(migrate_legacy(&src).unwrap(), None, "runs once");
-    }
-
-    #[test]
-    fn nothing_to_migrate_creates_no_store() {
-        let d = tempfile::tempdir().unwrap();
-        let src = sources(d.path());
-        write(&src.dotenv, "APP_ENV=production\n");
-        assert_eq!(migrate_legacy(&src).unwrap(), None);
-        assert!(!src.store.exists());
-        assert_eq!(std::fs::read_to_string(&src.dotenv).unwrap(), "APP_ENV=production\n");
+        assert!(absorb_dotenv(&src, "Default").unwrap().is_empty(), "the moved lines are gone");
     }
 
     #[test]

@@ -16,7 +16,7 @@
 import { useEffect, type RefObject } from 'react'
 
 import type { OS } from '@/hooks/use-platform'
-import { APP_SHORTCUT_CHORDS } from '@/lib/app-shortcuts'
+import { appShortcutChords } from '@/lib/app-shortcuts'
 import { isPrimaryModifierOS } from '@/lib/keyboard-shortcut'
 
 import type { KeyChord } from './chord'
@@ -56,7 +56,7 @@ function forwardedChord(chord: KeyChord): ForwardedChord {
 export function frameKeymap(os: OS, extra: readonly KeyChord[] = []): FrameKeymap {
   return {
     mac: isPrimaryModifierOS(os),
-    chords: [...APP_SHORTCUT_CHORDS, ...extra].map(forwardedChord),
+    chords: [...appShortcutChords(), ...extra].map(forwardedChord),
     escape: true,
   }
 }

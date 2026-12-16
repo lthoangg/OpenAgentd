@@ -654,8 +654,8 @@ fn reset_redeemed(slot: &TokenSlot) {
 
 static CLI_FAILURE_REPORTED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-/// Whether a CLI-mode login already printed its `failed` message (v2 then
-/// calls `sys.exit(1)` / re-raises), so the CLI need not print the error.
+/// Whether a CLI-mode login already printed its `failed` message, so the CLI
+/// need not print the error.
 pub fn cli_failure_reported() -> bool {
     CLI_FAILURE_REPORTED.load(std::sync::atomic::Ordering::SeqCst)
 }

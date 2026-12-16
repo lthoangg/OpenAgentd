@@ -17,36 +17,19 @@ pub(crate) fn is_builtin_id(id: &str) -> bool {
     builtin_providers().iter().any(|e| e["id"].as_str().is_some_and(|b| b.eq_ignore_ascii_case(id)))
 }
 
-/// The catalog entry of `provider_id`: a builtin, a single-file plugin, or the
-/// provider of a running plugin bundle.
+/// The catalog entry of `provider_id`: a builtin or the provider of a running
+/// plugin bundle.
 pub fn find(provider_id: &str) -> Option<Value> {
-    if let Some(e) = process_providers().iter().find(|e| e["id"] == provider_id) {
+    if let Some(e) = builtin_providers().iter().find(|e| e["id"] == provider_id) {
         return Some(e.clone());
     }
     crate::plugin::provider_plugins().into_iter().find(|p| p.info().id == provider_id).map(|p| crate::plugin::catalog_entry(p.info()))
 }
 
-/// Builtins and single-file plugins (display order), built once per process.
-fn process_providers() -> &'static Vec<Value> {
-    static C: OnceLock<Vec<Value>> = OnceLock::new();
-    C.get_or_init(|| {
-        let mut entries = builtin_providers().clone();
-        for p in crate::plugin::single_file_plugins() {
-            let info = p.info();
-            if entries.iter().any(|e| e["id"] == info.id.as_str()) {
-                continue;
-            }
-            entries.push(crate::plugin::catalog_entry(info));
-        }
-        entries
-    })
-}
-
-/// Builtins, single-file plugins, then the provider of each running plugin
-/// bundle (display order). Owned: a bundle's entry comes and goes with its
-/// module, so only the first two are cached.
+/// Builtins, then the provider of each running plugin bundle (display order).
+/// Owned: a bundle's entry comes and goes with its module.
 pub fn all_providers() -> Vec<Value> {
-    let mut entries = process_providers().clone();
+    let mut entries = builtin_providers().clone();
     for p in crate::plugin::provider_plugins() {
         let info = p.info();
         if entries.iter().any(|e| e["id"] == info.id.as_str()) {

@@ -15,6 +15,7 @@ mock.module('@tanstack/react-router', () => ({
 }))
 mock.module('@/hooks/use-platform', () => ({
   getPlatform: () => ({ isTauri: true, os }),
+  usePlatform: () => ({ isTauri: true, os }),
 }))
 
 const { useHistoryBackForwardShortcuts } = await import('@/hooks/useHistoryBackForwardShortcuts')

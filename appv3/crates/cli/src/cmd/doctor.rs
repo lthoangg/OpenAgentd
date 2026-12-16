@@ -279,8 +279,6 @@ pub fn doctor() -> Result<ExitCode> {
     appv3_core::env::init_env();
     let s = appv3_core::settings();
     appv3_core::env::load_config_env(&s.config_dir);
-    crate::cmd::auth::migrate_first();
-    crate::dotenv::migrate();
 
     ui::header("agentd doctor", &format!("v{}", appv3_core::VERSION));
     let mut checks = Checks::default();

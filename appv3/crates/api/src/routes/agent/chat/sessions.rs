@@ -29,16 +29,16 @@ fn running_set() -> HashSet<String> {
 pub(super) async fn list_sessions(State(st): State<AppState>, q: Qs) -> ApiResult<Response> {
     let before = q.opt("before");
     let limit = q.int("limit", 20, Some(1), Some(100))?;
-    // `workspaces` (repeatable) is a v3 addition: sessions in any listed path,
-    // so the sidebar lists a repository and its worktrees as one page. v2
-    // ignores it. A `workspace` value joins the same list.
+    // `workspaces` (repeatable): sessions in any listed path, so the sidebar
+    // lists a repository and its worktrees as one page. A `workspace` value
+    // joins the same list.
     let mut workspaces: Vec<String> = q.opt("workspace").into_iter().collect();
     workspaces.extend(q.get_all("workspaces"));
     // Which sessions run, wait on the user, or are owed work (delegates,
     // background commands): read once, and every row's activity from it.
     let snapshot = Snapshot::read(&st.pool).await?;
-    // `sort` and `pinned` are v3 additions (the sidebar's view options); v2
-    // ignores them. `sort=activity` orders by `last_message_at`; `pinned=true` is
+    // `sort` and `pinned` are the sidebar's view options.
+    // `sort=activity` orders by `last_message_at`; `pinned=true` is
     // every pinned session in one page, `pinned=false` leaves them out.
     let sort = match q.opt("sort").as_deref() {
         None | Some("") | Some("created") => db::SessionSort::Created,
@@ -52,13 +52,12 @@ pub(super) async fn list_sessions(State(st): State<AppState>, q: Qs) -> ApiResul
     };
     // v3 addition: every session running, waiting on the user, or waiting on
     // work it started (`background_work`), in one page, however old — the
-    // sidebar's "Needs you" list, the badge counts and the notch island. v2
-    // ignores the parameter and returns a normal page.
+    // sidebar's "Needs you" list, the badge counts and the notch island.
     // v3 addition: `remaining` counts the sessions past this page (the
     // sidebar's "Show N more"). Only a paged list with more to show has it.
     let mut remaining: Option<i64> = None;
     // v3 addition: `parent=<id>` lists the agents that session started with
-    // `team`, oldest first, in one page. v2 ignores it.
+    // `team`, oldest first, in one page.
     let parent = q.opt("parent").filter(|p| !p.is_empty()).map(|p| parse_uuid_loc(&["query", "parent"], &p)).transpose()?;
     let active_only = parent.is_none() && q.opt("active").as_deref() == Some("true");
     let (sessions, next_cursor, has_more) = if let Some(parent) = parent {
@@ -73,7 +72,7 @@ pub(super) async fn list_sessions(State(st): State<AppState>, q: Qs) -> ApiResul
     } else if pinned == Some(true) {
         (db::list_pinned_sessions(&st.pool, &workspaces).await?, None, false)
     } else {
-        // `q` is a v3 addition too (sidebar search); v2 ignores it.
+        // `q` is the sidebar search.
         let title_query = q.opt("q");
         let title_query = title_query.as_deref().map(str::trim).filter(|t| !t.is_empty());
         // v3 addition: `top_level=true` leaves out agent sessions (they fold

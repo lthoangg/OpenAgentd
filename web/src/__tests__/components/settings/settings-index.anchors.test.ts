@@ -19,6 +19,7 @@ const P = 'components/settings/pages'
 /** The source files that render each page of the sidebar. */
 const PAGE_SOURCES: Record<TopLevelSection, readonly string[]> = {
   appearance: [`${P}/settings.general.tsx`],
+  keyboard: [`${P}/settings.keyboard.tsx`],
   chat: [`${P}/settings.general.tsx`],
   desktop: [`${P}/settings.desktop.tsx`, 'components/settings/StartupSection.tsx'],
   models: [`${P}/settings.models.tsx`],

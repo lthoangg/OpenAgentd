@@ -144,7 +144,7 @@ async fn forced_compaction_marks_its_summary() {
     assert_eq!(forced_of(&auto), None);
 
     let mut state = AgentState::new(history(), String::new());
-    state.meta_set("force_summarization", json!(true));
+    state.mode = RunMode::Compaction;
     assert!(hook(0).summarise(&ctx(), &mut state, "sys").await, "compaction did not run");
     assert_eq!(forced_of(&state), Some(json!(true)));
 }
@@ -820,7 +820,7 @@ async fn a_failed_compaction_is_not_retried_on_the_next_model_step() {
     let hook = hook_with(provider.clone(), 1);
     let mut state =
         AgentState::new(vec![ChatMessage::user("Fix it."), ChatMessage::assistant("Fixed."), ChatMessage::user("More."), ChatMessage::assistant("Done.")], String::new());
-    state.usage.last_prompt_tokens = 100;
+    state.last_prompt_tokens = 100;
     let req = ModelRequest { messages: vec![], system_prompt: String::new() };
     for _ in 0..3 {
         hook.before_model(&ctx(), &mut state, &req).await;

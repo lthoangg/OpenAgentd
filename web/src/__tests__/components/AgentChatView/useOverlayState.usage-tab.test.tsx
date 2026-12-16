@@ -44,7 +44,7 @@ describe('the Usage tab', () => {
   it('is a canvas view named Usage, in the + launcher', () => {
     expect(viewTab('usage')).toBe(USAGE_TAB)
     expect(dockTabLabel(USAGE_TAB)).toBe('Usage')
-    expect(dockOpenItems('macos', { onOpenUsage: () => {} }).map((row) => row.label)).toEqual(['Usage'])
+    expect(dockOpenItems(() => '', { onOpenUsage: () => {} }).map((row) => row.label)).toEqual(['Usage'])
   })
 
   it('opens in the canvas on the asked range when there is a workspace (a /telemetry?days=7 link)', () => {

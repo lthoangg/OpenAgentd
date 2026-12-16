@@ -3,6 +3,7 @@
     stage.py          stage every session (run once, right after ``run.sh up``)
     stage.py hero     discard the hero's changes and re-run only the hero session
                       (the deleted run still shows in Telemetry; prefer a fresh ``up``)
+    stage.py plan     stage only the plan session (a fresh ``up`` gives just the plan scene)
 
 Talks only to the sandbox backend started by ``run.sh up``. Makes real model
 calls (a few cents). Writes ``$SHOTS_DIR/sessions.json`` mapping scene names to
@@ -30,6 +31,12 @@ HERO_PROMPT = (
     "suite. Leave the changes uncommitted so I can review them."
 )
 SIDE_QUESTION = "Why a fixed window instead of a token bucket here?"
+PLAN_PROMPT = (
+    "Links disappear whenever the server restarts. Write a plan with the plan tool and submit it for my review, "
+    "changing no files yet: move storage from the in-memory LinkStore to SQLite with bun:sqlite, keeping the "
+    "LinkStore API so server.ts barely changes. Cover the schema, counting visits atomically, and tests. "
+    "End it with a Done when section."
+)
 
 
 def req(method: str, path: str, body: dict | None = None) -> dict:
@@ -120,12 +127,7 @@ def stage_all() -> dict[str, str]:
         "for its report without messaging it again, then summarise the findings for me with file:line "
         "references. Don't change any code.",
     )
-    sessions["plan"] = chat(
-        LINKLY,
-        "Links disappear whenever the server restarts. Write a plan with the plan tool and submit it for my review, "
-        "changing no files yet: move storage from the in-memory LinkStore to SQLite with bun:sqlite, keeping the "
-        "LinkStore API so server.ts barely changes. Cover the schema, counting visits atomically, and tests.",
-    )
+    sessions["plan"] = chat(LINKLY, PLAN_PROMPT)
     wait({k: v for k, v in sessions.items() if k != "hero"}, needs_report=("audit",))
     messages = req("GET", f"/agent/{sessions['audit']}/history")["lead"]["messages"]
     reports = agent_reports(messages)
@@ -158,7 +160,13 @@ def restage_hero() -> dict[str, str]:
 
 
 def main() -> None:
-    sessions = restage_hero() if sys.argv[1:] == ["hero"] else stage_all()
+    if sys.argv[1:] == ["plan"]:
+        sessions = {"plan": chat(LINKLY, PLAN_PROMPT)}
+        wait(sessions)
+    elif sys.argv[1:] == ["hero"]:
+        sessions = restage_hero()
+    else:
+        sessions = stage_all()
     with open(SESSIONS_FILE, "w") as fh:
         json.dump(sessions, fh, indent=2)
     time.sleep(8)  # let the /btw answer land before anyone captures

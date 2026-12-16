@@ -665,6 +665,8 @@ pub async fn on_turn_closed(pool: &DbPool, session_id: &str, turn: TurnOutcome, 
     let sid = codec::api_uuid(session_id);
     let own_work = delegation::has_pending_work(pool, session_id).await || delegation::has_queued_own_report(pool, session_id).await;
     let error = last_error.map(str::trim).filter(|e| !e.is_empty()).map(String::from);
+    // The newest answer a reply now carries: where the next one starts (`db::owed_answers`).
+    let through = db::last_assistant_seq(pool, session_id).await.ok();
     let mut delivered = false;
     for row in links {
         let source = codec::api_uuid(&row.sender_session_id);
@@ -685,16 +687,16 @@ pub async fn on_turn_closed(pool: &DbPool, session_id: &str, turn: TurnOutcome, 
             }
         };
         let content = match effect {
-            Effect::SendFinal => {
-                let out = db::last_assistant_content(pool, session_id).await.ok().flatten().filter(|s| !s.trim().is_empty());
-                out.map(|o| prune_reply(&o, &sid)).unwrap_or_else(|| format!("The session in '{target_name}' finished without a text answer."))
-            }
+            Effect::SendFinal => final_reply(pool, &row.sender_session_id, session_id, &sid, &target_name).await,
             Effect::SendInterim => interim_notice(outcome, &target_name, last_error),
             Effect::None | Effect::NotifyStall => continue,
         };
         let mut extra = Map::new();
         extra.insert("from_agent".into(), json!(row.handle));
-        extra.insert("reply_from".into(), json!({"session_id": sid, "handle": row.handle, "workspace": target_ws, "workspace_name": target_name, "status": outcome}));
+        extra.insert(
+            "reply_from".into(),
+            json!({"session_id": sid, "handle": row.handle, "workspace": target_ws, "workspace_name": target_name, "status": outcome, "through": through}),
+        );
         if let Err(e) = delegation::report::deliver_agent_message(&source, &content, extra, pool).await {
             tracing::warn!("workspace_message_reply_failed source_session_id={} target_session_id={} error={}", source, sid, e);
             continue;
@@ -703,6 +705,22 @@ pub async fn on_turn_closed(pool: &DbPool, session_id: &str, turn: TurnOutcome, 
         tracing::info!("workspace_message_replied source_session_id={} target_session_id={} status={}", source, sid, outcome);
     }
     delivered
+}
+
+/// The final reply's text: the answers to the sender's requests that its
+/// earlier replies did not carry (`db::owed_answers`), else the newest answer.
+async fn final_reply(pool: &DbPool, sender: &str, session_id: &str, sid: &str, target_name: &str) -> String {
+    let mut owed = db::owed_answers(pool, sender, session_id).await.unwrap_or_else(|e| {
+        tracing::warn!("owed_answers_failed session_id={} error={}", sid, e);
+        Vec::new()
+    });
+    if owed.is_empty() {
+        owed.extend(db::last_assistant_content(pool, session_id).await.ok().flatten().filter(|s| !s.trim().is_empty()));
+    }
+    if owed.is_empty() {
+        return format!("The session in '{target_name}' finished without a text answer.");
+    }
+    owed.iter().map(|o| prune_reply(o, sid)).collect::<Vec<_>>().join("\n\n---\n\n")
 }
 
 #[cfg(test)]

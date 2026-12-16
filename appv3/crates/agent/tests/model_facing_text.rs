@@ -1,5 +1,5 @@
 //! Text the model reads must only point at tools and commands the model has.
-//! A stale name (a removed tool, a user slash command, a v2 tool) sends the
+//! A stale name (a removed tool or a user slash command) sends the
 //! agent after something that fails, so these tests read the real prompt and
 //! tool definitions of a lead turn and a delegated turn.
 

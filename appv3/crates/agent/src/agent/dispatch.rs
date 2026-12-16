@@ -4,9 +4,9 @@
 
 use super::{opens_confirm, round3, Agent, ToolRunResult, Unattended, ASK_HUMAN, SCRIPT};
 use crate::hooks::{HookRef, RunContext, SharedMeta, ToolCallScope};
-use appv3_providers::{ContentBlock, ToolCall};
+use appv3_providers::{ChatMessage, ContentBlock, MessageMeta, ToolCall};
 use appv3_tools::{Suspension, ToolContext, ToolEffect, ToolSet};
-use serde_json::Value;
+use serde_json::{json, Map, Value};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
@@ -33,6 +33,35 @@ pub(super) fn run_order(tools: &ToolSet, calls: &[ToolCall]) -> Vec<Vec<usize>> 
         }
     }
     groups
+}
+
+/// The tool row of a call that finished.
+pub(super) fn result_msg(tc: &ToolCall, r: ToolRunResult) -> ChatMessage {
+    let mut e = Map::new();
+    if let Some(d) = r.duration_ms {
+        e.insert("duration_ms".into(), json!(d));
+    }
+    if let Some(p) = r.permission {
+        e.insert("permission".into(), json!(p));
+    }
+    if let Some(app) = r.mcp_app {
+        e.insert("mcp_app".into(), app);
+    }
+    let meta = MessageMeta { extra: (!e.is_empty()).then_some(e), ..MessageMeta::default() };
+    ChatMessage::Tool { content: Some(r.text), tool_call_id: tc.id.clone(), name: Some(tc.function.name.clone()), parts: r.parts, meta }
+}
+
+/// The tool row of a call a stop dropped: what it had streamed, then the
+/// cancellation note (see [`ToolProgress::cancelled`]).
+pub(super) fn cancelled_msg(tc: &ToolCall, text: &str, duration_ms: Option<f64>) -> ChatMessage {
+    let extra = duration_ms.map(|d| Map::from_iter([("duration_ms".to_string(), json!(d))]));
+    ChatMessage::Tool {
+        content: Some(text.to_string()),
+        tool_call_id: tc.id.clone(),
+        name: Some(tc.function.name.clone()),
+        parts: None,
+        meta: MessageMeta { extra, ..MessageMeta::default() },
+    }
 }
 
 /// Most streamed output a cancelled call keeps (its tail), well under the
@@ -190,13 +219,7 @@ impl Agent {
                 Ok::<_, Suspension>((out.text, (out.parts, out.mcp_app)))
             }
         };
-        // Single-file plugins' hooks wrap first, then the plugin bundles'.
-        let bundled = crate::plugins::bundle_tool_hooks();
-        let plugins: std::borrow::Cow<[crate::plugins::ToolPluginRef]> = if bundled.is_empty() {
-            std::borrow::Cow::Borrowed(crate::plugins::tool_plugins())
-        } else {
-            std::borrow::Cow::Owned(crate::plugins::tool_plugins().iter().cloned().chain(bundled).collect())
-        };
+        let plugins = crate::plugins::bundle_tool_hooks();
         let (mut text, (mut parts, mut mcp_app)) = if plugins.is_empty() {
             exec(tc.clone(), vec![]).await?
         } else {

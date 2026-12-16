@@ -1,6 +1,5 @@
-//! Row → wire JSON, matching v2's Pydantic response models field-for-field
-//! (declaration order, null-stripping, UUID/datetime
-//! rendering). Keep the wire shapes in sync with the web client's types.
+//! Row → wire JSON: fixed field order, null-stripping, UUID/datetime
+//! rendering. Keep the wire shapes in sync with the web client's types.
 
 use crate::codec::{api_dt, api_uuid, parse_dt, py_isoformat};
 use crate::models::{ChatSession, PendingQuestion, ScheduledTask, SessionMessage};
@@ -68,7 +67,7 @@ pub fn session_response(s: &ChatSession, o: &SessionOverlay) -> Map<String, Valu
     m.insert("updated_at".into(), Value::String(api_dt(&s.updated_at)));
     // v3 addition: the activity time (see `ChatSession::last_message_at`).
     put(&mut m, "last_message_at", s.last_message_at.as_deref().map(|t| Value::String(api_dt(t))));
-    // v3 addition, omitted when unpinned so v2 response shapes are unchanged.
+    // Omitted when unpinned, so an unpinned session's shape stays as it was.
     put(&mut m, "pinned_at", s.pinned_at.as_deref().map(|p| Value::String(api_dt(p))));
     // v3 addition, omitted when false for the same reason.
     if o.background_work {
@@ -326,8 +325,8 @@ impl<'a> DisplayExtra<'a> {
                     e.remove("usage");
                 }
             }
-            // Only the display-stripping branch collapses `{}` to None (v2
-            // does `resp.extra = extra or None` there); `{}` as stored stays.
+            // Only the display-stripping branch collapses `{}` to None; `{}`
+            // as stored stays.
             if stripped && e.is_empty() {
                 return out;
             }
@@ -503,7 +502,7 @@ pub fn pending_question_response(q: &PendingQuestion) -> Value {
         "questions": q.questions(),
         "created_at": created,
     });
-    // v3 plan reviews only, so `ask_human` rows keep v2's exact shape.
+    // Plan reviews only, so `ask_human` rows keep their shape.
     if let Some(kind) = q.kind() {
         v["kind"] = Value::String(kind);
         v["plan_revision"] = q.plan_revision().map(Value::from).unwrap_or(Value::Null);

@@ -533,7 +533,7 @@
     return out;
   }
 
-  // Where a plugin bundle runs (null for a single-file plugin).
+  // Where a plugin bundle runs (null without a sandbox).
   const bundle = sync("bundle", null);
   if (bundle) Object.freeze(bundle);
 
@@ -554,7 +554,7 @@
     platform: sync("platform", null),
     version: sync("version", null),
     bundle,
-    // The plugin's saved settings, with declared defaults (`{}` for a single file).
+    // The plugin's saved settings, with declared defaults (`{}` without a sandbox).
     settings: () => sync("settings", null) ?? {},
     ui: {
       emit: (panel, event, payload = null) => { sync("uiEmit", { panel: String(panel), event: String(event), payload }); },

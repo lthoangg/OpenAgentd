@@ -1,7 +1,7 @@
 //! What a plugin bundle's code reads through `credentialStore(id).get(name)`: the value stored for its own
 //! provider, plus the exported environment variables its `permissions.env` lists. Not another provider's
 //! values, not the named secrets (MCP client secrets), not any other exported variable, and never a search
-//! over every provider. A single-file plugin's lookups, and Rust callers', stay as they were.
+//! over every provider. Untagged lookups (Rust callers', and code loaded without a sandbox) stay as they were.
 //!
 //! Its own test binary: the settings, the natives and the credentials gate are process-wide.
 
@@ -133,8 +133,8 @@ fn a_store_the_host_hands_over_is_read_the_same_way() {
     assert_eq!(configured(typed), Some(true));
 }
 
-/// A single-file plugin (no policy, nothing tagged) reaches the native as before.
-fn single_file() -> (tempfile::TempDir, Arc<JsPlugin>) {
+/// Code loaded without a sandbox (no policy, nothing tagged) reaches the native as Rust callers do.
+fn unsandboxed() -> (tempfile::TempDir, Arc<JsPlugin>) {
     let dir = tempfile::tempdir_in(setup()).unwrap();
     let file = dir.path().join("probe.ts");
     std::fs::write(&file, r#"import { native } from "openagentd"; export function raw(arg: any) { return native("creds.get", arg); }"#).unwrap();
@@ -148,7 +148,7 @@ fn raw(js: &JsPlugin, arg: Value) -> Value {
 
 #[test]
 fn without_the_sandbox_tag_the_native_looks_up_as_it_always_did() {
-    let (_dir, js) = single_file();
+    let (_dir, js) = unsandboxed();
     let get = |provider: &str, name: &str| raw(&js, json!({"provider": provider, "name": name}));
     // No provider id: every provider is searched, then the named secrets.
     assert_eq!(get("", "PROBE_OWN_KEY"), "own-secret");
@@ -167,11 +167,11 @@ fn without_the_sandbox_tag_the_native_looks_up_as_it_always_did() {
     assert_eq!(rust(PROVIDER, "PROBE_UNLISTED"), "exported-unlisted");
 }
 
-/// What the host tags a bundle's calls with is what makes the native strict. A single-file plugin can tag its
+/// What the host tags a bundle's calls with is what makes the native strict. Unsandboxed code can tag its
 /// own call too, which is how the native is exercised here with any provider id.
 #[test]
 fn with_the_sandbox_tag_the_native_reads_one_providers_values_and_the_listed_variables() {
-    let (_dir, js) = single_file();
+    let (_dir, js) = unsandboxed();
     let tagged = |provider: &str, name: &str, env: &[&str]| raw(&js, json!({"provider": provider, "name": name, "$sandbox": {"env": env}}));
 
     // No usable provider id: nothing is searched and nothing is read, whatever is listed.

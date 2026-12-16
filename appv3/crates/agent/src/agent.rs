@@ -87,7 +87,9 @@ impl Unattended {
     fn refusal(self, tool: &str) -> String {
         match self {
             Self::Goal => crate::prompts::s("goal_unattended_refusal").replace("{tool}", tool),
-            Self::Delegate => format!("Error: Tool '{tool}' is unavailable: you work for the agent that sent your task, and the user is not following this session. Decide what you can; if you need a decision, end your turn with the question as your final answer."),
+            Self::Delegate => format!(
+                "Error: Tool '{tool}' is unavailable: you work for the agent that sent your task, and the user is not following this session. Decide what you can; if you need a decision, end your turn with the question as your final answer."
+            ),
             Self::Run | Self::Scheduled => {
                 let why = if self == Self::Run { "this is a one-shot run" } else { "a scheduled task started this turn" };
                 format!("Error: Tool '{tool}' is unavailable: {why}, so nobody is there to answer. Decide on your own and explain your choices in your final reply.")
@@ -130,6 +132,10 @@ fn opens_confirm(call: &ToolCall) -> bool {
 pub const TRUNCATED_TOOL_CALL_NOTICE: &str = "Error: Your tool call was truncated and could not be executed because you exceeded the maximum output token limit (max_tokens). Retry in smaller steps, for example several smaller `patch` calls instead of one large one.";
 pub const TRUNCATED_REPLY_NOTICE: &str =
     "Error: Your response was cut off because you exceeded the maximum output token limit (max_tokens). Please continue your response from where you left off.";
+/// A tool call that streaming could not assemble: its name or JSON arguments
+/// were incomplete. Reasoning alone is not an answer, so this goes back to the
+/// model as a hidden note and the turn continues.
+pub const DROPPED_TOOL_CALL_NOTICE: &str = "Error: Your tool call could not be executed because it was incomplete or its arguments were not valid JSON. Retry the call with a tool name and complete, valid JSON arguments.";
 
 /// Tool names only the session injects; an agent config cannot claim them.
 const RESERVED_TOOLS: [&str; 3] = [ASK_HUMAN, PLAN, crate::tools::plan::LEGACY_SUBMIT_PLAN_TOOL];
@@ -242,9 +248,7 @@ fn round3(x: f64) -> f64 {
 }
 
 fn has_payload(a: &AssistantMessage) -> bool {
-    a.content.as_deref().map(|c| !c.trim().is_empty()).unwrap_or(false)
-        || a.reasoning_content.as_deref().map(|c| !c.trim().is_empty()).unwrap_or(false)
-        || a.tool_calls.as_ref().map(|t| !t.is_empty()).unwrap_or(false)
+    a.content.as_deref().map(|c| !c.trim().is_empty()).unwrap_or(false) || a.tool_calls.as_ref().map(|t| !t.is_empty()).unwrap_or(false)
 }
 
 fn opt_str(s: Option<&str>) -> String {
@@ -387,6 +391,7 @@ impl Agent {
 
         let mut iteration = 0usize;
         let mut empty_retries = 0u32;
+        let mut dropped_retries = 0u32;
         let mut plugin_continuations = 0usize;
         let mut total_tokens = 0i64;
         let mut last_assistant: Option<AssistantMessage> = None;
@@ -546,13 +551,18 @@ impl Agent {
                 });
             }
             let dropped = extra.get("dropped_tool_calls").map(crate::util::truthy).unwrap_or(false);
+            if !dropped {
+                dropped_retries = 0;
+            }
             // A call cut short by Stop returns nothing; that is the user
-            // stopping, not the model answering empty.
-            if !has_payload(&assistant) && !dropped && interrupted() {
+            // stopping, not the model answering empty. Thinking streamed
+            // before Stop is not an answer but is kept, like partial text.
+            let thought = assistant.reasoning_content.as_deref().is_some_and(|r| !r.trim().is_empty());
+            if !has_payload(&assistant) && !thought && !dropped && interrupted() {
                 tracing::info!("agent_iteration_interrupted agent={} iteration={}", self.name, iteration);
                 break;
             }
-            if !has_payload(&assistant) && !dropped {
+            if !has_payload(&assistant) && !dropped && !interrupted() {
                 let aborted = !extra.get("finish_reason").map(crate::util::truthy).unwrap_or(false);
                 let prev_tool = matches!(state.messages.last(), Some(ChatMessage::Tool { .. }));
                 if aborted || prev_tool {
@@ -634,6 +644,29 @@ impl Agent {
                     e.insert("hidden_from_user".into(), json!(true));
                     meta.extra = Some(e);
                     state.messages.push(ChatMessage::User { content: Some(content.into()), parts: None, meta });
+                    Self::sync(opts.checkpointer, &ctx, &mut state).await;
+                    continue;
+                }
+                // Streaming dropped a call it could not assemble: no tool
+                // ran, and a turn left here would end on `done` with nothing
+                // for the user. Tell the model, hidden from the user, and let
+                // it retry with valid arguments, at most 3 times in a row.
+                if dropped {
+                    dropped_retries += 1;
+                    if dropped_retries > 3 {
+                        let who = effective.clone().or_else(|| active_model.clone());
+                        return Err(AgentError::Request {
+                            message: format!("{} sent an incomplete tool call {} times in a row.", opt_str(who.as_deref()), dropped_retries),
+                            status: None,
+                            provider: active_model.clone(),
+                        });
+                    }
+                    tracing::warn!("agent_dropped_tool_call_retry agent={} iteration={} attempt={}/3", self.name, iteration, dropped_retries);
+                    let mut meta = MessageMeta::default();
+                    let mut e = Map::new();
+                    e.insert("hidden_from_user".into(), json!(true));
+                    meta.extra = Some(e);
+                    state.messages.push(ChatMessage::User { content: Some(DROPPED_TOOL_CALL_NOTICE.into()), parts: None, meta });
                     Self::sync(opts.checkpointer, &ctx, &mut state).await;
                     continue;
                 }

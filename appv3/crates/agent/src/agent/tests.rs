@@ -32,6 +32,8 @@ struct StoppedMidCall {
     stop: Event,
     calls: Mutex<usize>,
     kw: Kwargs,
+    /// Thinking streamed before Stop, if any.
+    reasoning: Option<&'static str>,
 }
 
 #[async_trait::async_trait]
@@ -50,8 +52,19 @@ impl LlmProvider for StoppedMidCall {
     }
     async fn stream(&self, _: &[ChatMessage], _: Option<&[ToolSpec]>, _: &Kwargs) -> ProviderResult<ChunkStream> {
         *self.calls.lock().unwrap() += 1;
-        self.stop.set();
-        Ok(Box::pin(futures::stream::pending()))
+        use appv3_providers::{ChatCompletionChunk, ChatCompletionDelta};
+        use futures::StreamExt;
+        let chunks: Vec<ProviderResult<ChatCompletionChunk>> = self
+            .reasoning
+            .map(|r| Ok(ChatCompletionChunk::delta("mock", "mock", ChatCompletionDelta { reasoning_content: Some(r.into()), ..Default::default() }, None, None)))
+            .into_iter()
+            .collect();
+        let stop = self.stop.clone();
+        let after = futures::stream::once(async move {
+            stop.set();
+            futures::future::pending::<ProviderResult<ChatCompletionChunk>>().await
+        });
+        Ok(Box::pin(futures::stream::iter(chunks).chain(after)))
     }
 }
 
@@ -77,7 +90,7 @@ async fn stop_during_a_model_call_is_not_an_empty_response() {
     let subscriber = tracing_subscriber::fmt().with_writer(move || sink.clone()).with_ansi(false).finish();
     let _guard = tracing::subscriber::set_default(subscriber);
     let stop = Event::new();
-    let provider = Arc::new(StoppedMidCall { stop: stop.clone(), calls: Mutex::new(0), kw: Kwargs::new() });
+    let provider = Arc::new(StoppedMidCall { stop: stop.clone(), calls: Mutex::new(0), kw: Kwargs::new(), reasoning: None });
     let agent = Agent::new(provider.clone(), "code", "You help.", vec![], Some("mock:mock".into()));
     let root = tempfile::tempdir().unwrap();
     let opts = RunOptions {
@@ -100,6 +113,21 @@ async fn stop_during_a_model_call_is_not_an_empty_response() {
     let text = String::from_utf8(logs.0.lock().unwrap().clone()).unwrap();
     assert!(!text.contains("agent_empty_response_retry"), "{text}");
     assert!(text.contains("agent_iteration_interrupted"), "{text}");
+}
+
+/// Thinking streamed before Stop is kept, so it is still there after a
+/// reload, even though thinking alone is not an answer.
+#[tokio::test]
+async fn stop_keeps_the_thinking_streamed_so_far() {
+    let stop = Event::new();
+    let provider = Arc::new(StoppedMidCall { stop: stop.clone(), calls: Mutex::new(0), kw: Kwargs::new(), reasoning: Some("Weighing two fixes.") });
+    let agent = Agent::new(provider.clone(), "code", "You help.", vec![], Some("mock:mock".into()));
+    let root = tempfile::tempdir().unwrap();
+
+    let out = agent.run(vec![ChatMessage::user("hi")], run_opts(root.path(), Some(stop))).await.unwrap();
+
+    assert_eq!(*provider.calls.lock().unwrap(), 1);
+    assert!(matches!(out.messages.last(), Some(ChatMessage::Assistant(a)) if a.reasoning_content.as_deref() == Some("Weighing two fixes.")), "{:?}", out.messages.last());
 }
 
 fn run_opts(root: &Path, interrupt: Option<Event>) -> RunOptions<'_> {
@@ -128,6 +156,104 @@ fn empty_stop() -> appv3_providers::mock::MockTurn {
         Some("stop".into()),
         Some(Usage { prompt_tokens: 10, completion_tokens: 14, total_tokens: 24, ..Default::default() }),
     )])
+}
+
+/// A turn that spends its whole output on reasoning and then ends its turn.
+fn reasoning_only_stop() -> appv3_providers::mock::MockTurn {
+    use appv3_providers::{ChatCompletionChunk, ChatCompletionDelta, Usage};
+    appv3_providers::mock::MockTurn::Chunks(vec![
+        ChatCompletionChunk::delta(
+            "mock",
+            "mock",
+            ChatCompletionDelta { reasoning_content: Some("Thinking it through, but not answering.".into()), ..Default::default() },
+            None,
+            None,
+        ),
+        ChatCompletionChunk::delta(
+            "mock",
+            "mock",
+            ChatCompletionDelta::default(),
+            Some("stop".into()),
+            Some(Usage { prompt_tokens: 10, completion_tokens: 14, total_tokens: 24, ..Default::default() }),
+        ),
+    ])
+}
+
+/// A tool call whose argument string is cut off, so streaming drops it.
+fn bad_json_tool_call() -> appv3_providers::mock::MockTurn {
+    use appv3_providers::{ChatCompletionChunk, ChatCompletionDelta, FunctionCallDelta, ToolCallDelta, Usage};
+    let call = ToolCallDelta {
+        index: Some(0),
+        id: Some("call_bad".into()),
+        function: Some(FunctionCallDelta { name: Some("patch".into()), arguments: Some(r#"{"patch_text": "*** Begin Patch"#.into()), ..Default::default() }),
+    };
+    appv3_providers::mock::MockTurn::Chunks(vec![
+        ChatCompletionChunk::delta("mock", "mock", ChatCompletionDelta { tool_calls: Some(vec![call]), ..Default::default() }, None, None),
+        ChatCompletionChunk::delta(
+            "mock",
+            "mock",
+            ChatCompletionDelta::default(),
+            Some("tool_calls".into()),
+            Some(Usage { prompt_tokens: 10, completion_tokens: 14, total_tokens: 24, ..Default::default() }),
+        ),
+    ])
+}
+
+/// Reasoning is not an answer. A model that stops after only thinking, after
+/// a tool result, used to end the turn with nothing visible to the user.
+#[tokio::test(start_paused = true)]
+async fn reasoning_only_answer_after_a_tool_retries_instead_of_ending() {
+    use appv3_providers::mock::MockProvider;
+    let provider = Arc::new(MockProvider::new(vec![MockProvider::tool_call("c1", "missing_tool", "{}"), reasoning_only_stop(), MockProvider::text("Recovered.")]));
+    let agent = Agent::new(provider.clone(), "code", "You help.", vec![], Some("mock:mock".into()));
+    let root = tempfile::tempdir().unwrap();
+
+    let out = agent.run(vec![ChatMessage::user("check CI")], run_opts(root.path(), None)).await.unwrap();
+
+    assert_eq!(provider.calls.lock().unwrap().len(), 3, "the reasoning-only answer is retried");
+    assert!(matches!(out.messages.last(), Some(ChatMessage::Assistant(a)) if a.content.as_deref() == Some("Recovered.")), "{:?}", out.messages.last());
+}
+
+/// Bad JSON arguments are dropped while streaming, which used to leave the
+/// turn with no tool to run and no message: it ended on `done`.
+#[tokio::test(start_paused = true)]
+async fn a_dropped_bad_json_tool_call_gets_a_hidden_notice_and_continues() {
+    use appv3_providers::mock::MockProvider;
+    let provider = Arc::new(MockProvider::new(vec![bad_json_tool_call(), MockProvider::text("Retried with valid JSON.")]));
+    let agent = Agent::new(provider.clone(), "code", "You help.", vec![], Some("mock:mock".into()));
+    let root = tempfile::tempdir().unwrap();
+
+    let out = agent.run(vec![ChatMessage::user("edit a file")], run_opts(root.path(), None)).await.unwrap();
+
+    assert_eq!(provider.calls.lock().unwrap().len(), 2, "the dropped call is followed by another model call");
+    let notices: Vec<&str> = out
+        .messages
+        .iter()
+        .filter_map(|m| match m {
+            ChatMessage::User { content: Some(content), meta, .. } if meta.extra.as_ref().and_then(|e| e.get("hidden_from_user")).and_then(Value::as_bool) == Some(true) => {
+                Some(content.as_str())
+            }
+            _ => None,
+        })
+        .collect();
+    assert_eq!(notices.len(), 1, "{:?}", out.messages);
+    assert!(notices[0].contains("valid JSON"), "{}", notices[0]);
+    assert!(matches!(out.messages.last(), Some(ChatMessage::Assistant(a)) if a.content.as_deref() == Some("Retried with valid JSON.")), "{:?}", out.messages.last());
+}
+
+/// A model that keeps sending broken calls stops after 3 notices instead of
+/// looping until the iteration limit.
+#[tokio::test(start_paused = true)]
+async fn dropped_tool_calls_stop_after_three_retries() {
+    use appv3_providers::mock::MockProvider;
+    let provider = Arc::new(MockProvider::new((0..4).map(|_| bad_json_tool_call()).collect()));
+    let agent = Agent::new(provider.clone(), "code", "You help.", vec![], Some("mock:mock".into()));
+    let root = tempfile::tempdir().unwrap();
+
+    let err = agent.run(vec![ChatMessage::user("edit a file")], run_opts(root.path(), None)).await.unwrap_err();
+
+    assert_eq!(provider.calls.lock().unwrap().len(), 4);
+    assert!(err.to_string().contains("incomplete tool call 4 times in a row"), "{err}");
 }
 
 /// After a tool result the model kept answering empty; the turn used to

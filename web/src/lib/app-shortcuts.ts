@@ -94,6 +94,25 @@ export type AppShortcutName = keyof typeof DEFAULT_APP_SHORTCUTS
 /** The table in use: the defaults with the user's keymap over them. */
 export const APP_SHORTCUTS: Record<AppShortcutName, AppShortcut> = { ...DEFAULT_APP_SHORTCUTS }
 
+/**
+ * The user's keys as last put in use, kept on this device so they hold from
+ * the first key press: the keymap (`KeymapSync`) loads after the first
+ * screen and then puts the server's in use.
+ */
+export const STORED_SHORTCUTS = 'oa.appShortcuts.v1'
+
+export function restoreStoredShortcuts(): void {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORED_SHORTCUTS) ?? '{}') as Record<string, AppShortcut>
+    for (const [name, shortcut] of Object.entries(saved)) {
+      if (name in DEFAULT_APP_SHORTCUTS && typeof shortcut?.key === 'string') APP_SHORTCUTS[name as AppShortcutName] = shortcut
+    }
+  } catch {
+    // No storage (private mode) or a bad value: the defaults until the keymap loads.
+  }
+}
+restoreStoredShortcuts()
+
 let keymapVersion = 0
 const keymapListeners = new Set<() => void>()
 
@@ -115,6 +134,12 @@ export function setAppShortcuts(next: Record<AppShortcutName, AppShortcut>): boo
     APP_SHORTCUTS[name] = next[name]
   }
   if (changed) {
+    const changes = Object.fromEntries(Object.entries(APP_SHORTCUTS).filter(([name, shortcut]) => JSON.stringify(shortcut) !== JSON.stringify(DEFAULT_APP_SHORTCUTS[name as AppShortcutName])))
+    try {
+      localStorage.setItem(STORED_SHORTCUTS, JSON.stringify(changes))
+    } catch {
+      // No storage: the next start uses the defaults until the keymap loads.
+    }
     keymapVersion += 1
     keymapListeners.forEach((listener) => listener())
   }

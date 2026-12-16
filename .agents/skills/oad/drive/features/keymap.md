@@ -30,3 +30,7 @@ Settings → General → Keyboard shortcuts, or search Settings for "keyboard".
 ## Gotchas
 
 - The desktop app's menu bar still shows its own accelerators.
+- Plugin keys work once the keymap and the plugin's commands have loaded
+  from the server, a moment after the page opens; the journey presses until
+  the toast shows. The app's own rebound keys hold from the first key press
+  (kept on the device, `oa.appShortcuts.v1`).

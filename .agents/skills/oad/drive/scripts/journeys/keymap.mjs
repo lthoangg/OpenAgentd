@@ -64,8 +64,12 @@ export default async function keymap({ page, expect, step, phone, open, newSessi
   })
 
   await step("the plugin's default shortcut runs its command", async () => {
-    await page.keyboard.press("ControlOrMeta+Alt+P")
-    await expect(page.getByText(`Pinged ${run}`)).toBeVisible()
+    // Plugin keys work once the plugin's commands have loaded from the
+    // server, a moment after the page: press again until they have.
+    await expect(async () => {
+      await page.keyboard.press("ControlOrMeta+Alt+P")
+      await expect(page.getByText(`Pinged ${run}`).first()).toBeVisible({ timeout: 1000 })
+    }).toPass({ timeout: 10_000 })
   })
 
   await step("typing in the composer is never taken by a shortcut", async () => {

@@ -168,7 +168,10 @@ export const LAZY_SURFACES = ['SettingsModal', 'TelemetryOverlay', 'settings.plu
 // files added 0.7 kB raw / 0.2 kB gzip (2.0134 MB / 680.2 kB). The keymap
 // code stays lazy: `KeymapSync` hands the palette its labels through a
 // small store (`usePluginKeysStore`). The limits rose by that much.
-export const LIMITS = { eagerBytes: 2_013_500, eagerGzipBytes: 680_200, largestChunkBytes: 1_014_500 }
+// Keeping the user's app shortcuts on the device added 0.4 kB raw / 0.2 kB
+// gzip (2.0138 MB / 680.3 kB): without it a rebound key kept its default
+// action until the keymap loaded after the first screen.
+export const LIMITS = { eagerBytes: 2_014_000, eagerGzipBytes: 680_400, largestChunkBytes: 1_014_500 }
 
 /** Each lazy surface must have a chunk of its own, outside the startup path. */
 export function lazySurfaceFailures(directory, names = LAZY_SURFACES) {

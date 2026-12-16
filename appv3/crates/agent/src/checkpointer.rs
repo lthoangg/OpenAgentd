@@ -73,7 +73,7 @@ impl Checkpointer {
     pub fn seed_state(&self, state: &mut AgentState) {
         let t = *self.seeded_tokens.lock().unwrap();
         if t > 0 {
-            state.usage.last_prompt_tokens = t;
+            state.last_prompt_tokens = t;
         }
     }
 

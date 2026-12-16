@@ -820,7 +820,7 @@ async fn a_failed_compaction_is_not_retried_on_the_next_model_step() {
     let hook = hook_with(provider.clone(), 1);
     let mut state =
         AgentState::new(vec![ChatMessage::user("Fix it."), ChatMessage::assistant("Fixed."), ChatMessage::user("More."), ChatMessage::assistant("Done.")], String::new());
-    state.usage.last_prompt_tokens = 100;
+    state.last_prompt_tokens = 100;
     let req = ModelRequest { messages: vec![], system_prompt: String::new() };
     for _ in 0..3 {
         hook.before_model(&ctx(), &mut state, &req).await;

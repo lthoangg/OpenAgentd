@@ -289,6 +289,40 @@ impl RetryBudget {
     }
 }
 
+/// The provider and model a run calls. A steer sent with other settings
+/// switches them mid-turn; hooks read the model through the run metadata
+/// (`effective_model`, `thinking_level`), which only [`Self::switch`] and
+/// the run's start write.
+struct ActiveModel {
+    provider: Arc<dyn LlmProvider>,
+    model: Option<String>,
+}
+
+impl ActiveModel {
+    /// The model id, or "primary" when the provider picks it.
+    fn label(&self) -> String {
+        self.model.clone().unwrap_or_else(|| "primary".into())
+    }
+
+    fn named(&self) -> Option<&str> {
+        self.model.as_deref().filter(|s| !s.is_empty())
+    }
+
+    fn switch(&mut self, sw: crate::hooks::ModelSwitch, meta: &crate::hooks::SharedMeta) {
+        self.provider = sw.provider;
+        self.model = sw.model_id;
+        let mut m = meta.lock().unwrap();
+        match self.named() {
+            Some(em) => m.insert("effective_model".into(), json!(em)),
+            None => m.shift_remove("effective_model"),
+        };
+        match sw.thinking_level.as_deref().filter(|s| !s.is_empty()) {
+            Some(t) => m.insert("thinking_level".into(), json!(t)),
+            None => m.shift_remove("thinking_level"),
+        };
+    }
+}
+
 /// Merge duplicate question calls into the primary call.
 fn merge_question_calls(primary: &mut ToolCall, dups: &[ToolCall]) {
     let parse = |s: &str| serde_json::from_str::<Value>(if s.is_empty() { "{}" } else { s });
@@ -361,8 +395,7 @@ impl Agent {
     }
 
     async fn run_inner(&self, history: Vec<ChatMessage>, opts: RunOptions<'_>) -> Result<RunOutcome, AgentError> {
-        let mut provider = opts.provider.clone().unwrap_or_else(|| self.provider.clone());
-        let mut active_model = opts.model_id.clone().or_else(|| self.model_id.clone());
+        let mut active = ActiveModel { provider: opts.provider.clone().unwrap_or_else(|| self.provider.clone()), model: opts.model_id.clone().or_else(|| self.model_id.clone()) };
         let hooks = opts.hooks.clone();
         let mut run_tools = self.tools.clone();
         for t in &opts.injected_tools {
@@ -401,7 +434,7 @@ impl Agent {
                 m.insert("session_id".into(), json!(s));
             }
             m.insert("agent_name".into(), json!(self.name));
-            if let Some(em) = active_model.as_deref().filter(|s| !s.is_empty()) {
+            if let Some(em) = active.named() {
                 m.insert("effective_model".into(), json!(em));
             }
         }
@@ -415,8 +448,6 @@ impl Agent {
         }
         let sem = tokio::sync::Semaphore::new(MAX_CONCURRENT_TOOLS);
         let interrupted = || opts.interrupt.as_ref().map(|e| e.is_set()).unwrap_or(false);
-        let mut label = active_model.clone().unwrap_or_else(|| "primary".into());
-
         let mut iteration = 0usize;
         let mut empty_retries = RetryBudget::default();
         let mut dropped_retries = RetryBudget::default();
@@ -445,19 +476,9 @@ impl Agent {
             }
             // A steer moved the turn to other settings: this call already uses them.
             if let Some(sw) = state.model_switch.take() {
-                provider = sw.provider;
-                active_model = sw.model_id;
-                label = active_model.clone().unwrap_or_else(|| "primary".into());
-                let mut m = state.metadata.lock().unwrap();
-                match active_model.as_deref().filter(|s| !s.is_empty()) {
-                    Some(em) => m.insert("effective_model".into(), json!(em)),
-                    None => m.shift_remove("effective_model"),
-                };
-                match sw.thinking_level.as_deref().filter(|s| !s.is_empty()) {
-                    Some(t) => m.insert("thinking_level".into(), json!(t)),
-                    None => m.shift_remove("thinking_level"),
-                };
+                active.switch(sw, &state.metadata);
             }
+            let label = active.label();
             // Compaction: preparing the call compacts the history; no model
             // call follows.
             if state.mode == RunMode::Compaction {
@@ -485,7 +506,7 @@ impl Agent {
                     system_prompt: &system_prompt,
                     messages,
                     tool_defs: &tool_defs,
-                    provider: provider.clone(),
+                    provider: active.provider.clone(),
                     label: &label,
                     agent_name: &self.name,
                     agent_id: &self.id,
@@ -547,19 +568,14 @@ impl Agent {
             let extra = assistant.meta.extra.clone().unwrap_or_default();
             // A safety classifier cut the response off. Anthropic requires the
             // refused turn to leave the context (replaying it is refused
-            // again), and any tool call in it is truncated: drop it, keep the
-            // usage, and end the turn on an error the user can act on.
+            // again), and any tool call in it is truncated: drop it and end
+            // the turn on an error the user can act on.
             if extra.get("finish_reason").and_then(|v| v.as_str()) == Some("refusal") {
                 let details = extra.get("stop_details");
                 let field = |k: &str| details.and_then(|d| d.get(k)).and_then(|v| v.as_str()).map(str::trim).filter(|s| !s.is_empty());
                 tracing::warn!("agent_model_refusal agent={} iteration={} category={:?} dropped_tool_calls={}", self.name, iteration, field("category"), tc_list.len());
-                if let Some(u) = &usage {
-                    total_tokens += u.total_tokens;
-                    state.usage.total_tokens = total_tokens;
-                    state.meta_set("total_tokens", json!(total_tokens));
-                }
                 Self::sync(opts.checkpointer, &ctx, &mut state).await;
-                let who = effective.clone().or_else(|| active_model.clone()).unwrap_or_else(|| "The model".into());
+                let who = effective.clone().or_else(|| active.model.clone()).unwrap_or_else(|| "The model".into());
                 let reason = match field("explanation") {
                     Some(e) => format!(": {}", e.trim_end_matches('.')),
                     None => String::new(),
@@ -568,7 +584,7 @@ impl Agent {
                     message: format!(
                         "{who} declined to continue{reason}. Sending the same request again usually gets declined too: rephrase the request or switch to another model."
                     ),
-                    provider: active_model.clone(),
+                    provider: active.model.clone(),
                 });
             }
             let dropped = extra.get("dropped_tool_calls").map(crate::util::truthy).unwrap_or(false);
@@ -608,12 +624,12 @@ impl Agent {
                         }
                         continue;
                     }
-                    let who = effective.clone().or_else(|| active_model.clone()).unwrap_or_else(|| "The model".into());
+                    let who = effective.clone().or_else(|| active.model.clone()).unwrap_or_else(|| "The model".into());
                     let how = if aborted { "each time disconnecting before signalling end-of-turn" } else { "after a tool result" };
                     return Err(AgentError::Request {
                         message: format!("{who} returned an empty response {} times in a row, {how}.", empty_retries.used),
                         status: None,
-                        provider: active_model.clone(),
+                        provider: active.model.clone(),
                     });
                 }
             } else if has_payload(&assistant) {
@@ -621,7 +637,7 @@ impl Agent {
             }
             let mut extra = extra;
             extra.insert("duration_ms".into(), json!(round3(run_start.elapsed().as_secs_f64() * 1000.0)));
-            let model_for_msg = effective.clone().or_else(|| active_model.clone());
+            let model_for_msg = effective.clone().or_else(|| active.model.clone());
             extra.insert("model".into(), model_for_msg.clone().map(Value::String).unwrap_or(Value::Null));
             // Additive v3 key; v2 readers ignore it.
             if let Some(t) = state.meta_str("thinking_level") {
@@ -629,7 +645,7 @@ impl Agent {
             }
             // Additive v3 keys: the stored credential (key or account) that
             // answered, so the transcript can name it after a reload.
-            if let Some((id, label)) = provider.served_credential() {
+            if let Some((id, label)) = active.provider.served_credential() {
                 extra.insert("credential_id".into(), json!(id));
                 extra.insert("credential_label".into(), json!(label));
             }
@@ -637,12 +653,7 @@ impl Agent {
                 let ud = usage_to_dict(u, model_for_msg.as_deref());
                 extra.insert("usage".into(), ud.clone());
                 total_tokens += u.total_tokens;
-                state.usage.last_prompt_tokens = u.prompt_tokens;
-                state.usage.last_completion_tokens = u.completion_tokens;
-                state.usage.total_tokens = total_tokens;
-                state.usage.last_usage = Some(ud.clone());
-                state.meta_set("total_tokens", json!(total_tokens));
-                state.meta_set("last_usage", ud);
+                state.last_prompt_tokens = u.prompt_tokens;
             }
             assistant.meta.extra = Some(extra);
             for h in &hooks {
@@ -670,11 +681,11 @@ impl Agent {
                 // it retry with valid arguments, at most 3 times in a row.
                 if dropped {
                     if !dropped_retries.take() {
-                        let who = effective.clone().or_else(|| active_model.clone()).unwrap_or_else(|| "The model".into());
+                        let who = effective.clone().or_else(|| active.model.clone()).unwrap_or_else(|| "The model".into());
                         return Err(AgentError::Request {
                             message: format!("{who} sent an incomplete tool call {} times in a row.", dropped_retries.used),
                             status: None,
-                            provider: active_model.clone(),
+                            provider: active.model.clone(),
                         });
                     }
                     tracing::warn!("agent_dropped_tool_call_retry agent={} iteration={} attempt={}/{}", self.name, iteration, dropped_retries.used, RetryBudget::CAP);

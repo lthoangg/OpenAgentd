@@ -720,7 +720,7 @@ impl SummarizationHook {
         let _pass = self.guard.as_ref().map(|g| g.enter());
         tracing::info!("summarization_started session_id={:?} agent={}", ctx.session_id, ctx.agent_name);
         let mut attrs = span_identity(ctx);
-        attrs.push(("summarization.prompt_tokens", json!(state.usage.last_prompt_tokens)));
+        attrs.push(("summarization.prompt_tokens", json!(state.last_prompt_tokens)));
         attrs.push(("summarization.threshold", json!(self.threshold())));
         let span = Span::start("summarization", SpanKind::Internal, attrs);
         let (done, cancelled) = otel::scope(Some(span.ctx()), self.summarise_inner(ctx, state, system_prompt, &span)).await;
@@ -954,7 +954,7 @@ impl Hook for SummarizationHook {
         if threshold <= 0 && !force {
             return None;
         }
-        if state.usage.last_prompt_tokens < threshold && !force {
+        if state.last_prompt_tokens < threshold && !force {
             return None;
         }
         if !force && self.failed_at.lock().unwrap().is_some_and(|at| at.elapsed() < RETRY_AFTER_FAILURE) {
@@ -969,7 +969,7 @@ impl Hook for SummarizationHook {
         if !self.support_interrupt && !force && !Self::at_user_turn_boundary(state) {
             return None;
         }
-        tracing::info!("summarization_triggered agent={} last_prompt_tokens={}", ctx.agent_name, state.usage.last_prompt_tokens);
+        tracing::info!("summarization_triggered agent={} last_prompt_tokens={}", ctx.agent_name, state.last_prompt_tokens);
         *self.pending.lock().unwrap() = true;
         None
     }

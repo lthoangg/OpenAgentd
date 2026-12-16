@@ -32,17 +32,11 @@ pub struct RunContext {
     pub workspace: Option<String>,
 }
 
-#[derive(Debug, Clone, Default)]
-pub struct UsageInfo {
-    pub last_prompt_tokens: i64,
-    pub last_completion_tokens: i64,
-    pub total_tokens: i64,
-    pub last_usage: Option<Value>,
-}
-
 pub struct AgentState {
     pub messages: Vec<ChatMessage>,
-    pub usage: UsageInfo,
+    /// Prompt tokens of the latest model call: what the summarization
+    /// threshold compares.
+    pub last_prompt_tokens: i64,
     pub metadata: SharedMeta,
     pub system_prompt: String,
     pub tool_names: Vec<String>,
@@ -76,7 +70,7 @@ impl AgentState {
     pub fn new(messages: Vec<ChatMessage>, system_prompt: String) -> Self {
         Self {
             messages,
-            usage: UsageInfo::default(),
+            last_prompt_tokens: 0,
             metadata: Arc::new(Mutex::new(Map::new())),
             system_prompt,
             tool_names: vec![],

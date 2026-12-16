@@ -201,16 +201,6 @@ impl ProviderUiSettings {
     }
 }
 
-/// Legacy `server:` block — read for migration, never written.
-#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
-#[serde(default)]
-pub struct LegacyServerBlock {
-    pub host: Option<String>,
-    #[serde(default, deserialize_with = "crate::server_yaml::lax_int_opt")]
-    pub port: Option<i64>,
-    pub access_key: Option<String>,
-}
-
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct AgentSettings {
@@ -226,8 +216,6 @@ pub struct AgentSettings {
 pub struct RuntimeSettings {
     pub title_generation: TitleGenerationSettings,
     pub summarization: SummarizationSettings,
-    #[serde(skip_serializing)]
-    pub server: Option<LegacyServerBlock>,
     pub providers: IndexMap<String, ProviderUiSettings>,
     pub lsp: IndexMap<String, Vec<String>>,
     /// `false` turns language servers off (Settings → Tools → Code checks,
@@ -613,14 +601,13 @@ mod tests {
     }
 
     #[test]
-    fn reads_v2_file_with_unknown_and_legacy_keys() {
+    fn reads_a_file_with_unknown_keys() {
         let dir = tempfile::tempdir().unwrap();
         let p = dir.path().join("settings.yaml");
-        std::fs::write(&p, "title_generation:\n  model: codex:gpt-5.4-mini\nserver:\n  access_key: k\nsomething_else: 1\n").unwrap();
+        std::fs::write(&p, "title_generation:\n  model: codex:gpt-5.4-mini\nsomething_else: 1\n").unwrap();
         let cfg = load_runtime_settings_from(&p).unwrap();
         assert_eq!(cfg.title_generation.model.as_deref(), Some("codex:gpt-5.4-mini"));
         assert!(cfg.title_generation.enabled);
-        assert_eq!(cfg.server.unwrap().access_key.as_deref(), Some("k"));
     }
 
     /// Messages between workspaces have no switch any more: a file that

@@ -1,8 +1,7 @@
 //! `server.yaml`: how the server listens (host, port, access key, CORS,
-//! log levels), and the move of those keys out of the legacy `server:`
-//! block of `settings.yaml`.
+//! log levels).
 
-use crate::runtime_settings::{load_yaml_or_empty, to_pyyaml, LegacyServerBlock};
+use crate::runtime_settings::{load_yaml_or_empty, to_pyyaml};
 use crate::secret_files::write_secret_file;
 use crate::settings::settings;
 use anyhow::{bail, Result};
@@ -53,59 +52,10 @@ fn lax_int<'de, D: serde::Deserializer<'de>>(d: D) -> std::result::Result<i64, D
     lax_int_value(&v).ok_or_else(|| serde::de::Error::custom("Input should be a valid integer"))
 }
 
-pub(crate) fn lax_int_opt<'de, D: serde::Deserializer<'de>>(d: D) -> std::result::Result<Option<i64>, D::Error> {
-    let v = serde_json::Value::deserialize(d)?;
-    if v.is_null() {
-        return Ok(None);
-    }
-    lax_int_value(&v).map(Some).ok_or_else(|| serde::de::Error::custom("Input should be a valid integer"))
-}
-
-/// `load_server_settings` (including the one-time migration of a legacy
-/// `server:` block out of `settings.yaml`).
+/// `server.yaml`, or the defaults when it is missing; `Err` when it cannot
+/// be read or parsed.
 pub fn load_server_settings() -> Result<ServerYaml> {
-    let path = settings().server_settings_path();
-    let legacy_path = settings().runtime_settings_path();
-    if path.exists() {
-        let text = std::fs::read_to_string(&path)?;
-        let raw = load_yaml_or_empty(&text, "server.yaml")?;
-        let mut current: ServerYaml = match raw {
-            serde_json::Value::Object(_) => serde_json::from_value(raw)?,
-            _ => bail!("server.yaml must contain a YAML mapping."),
-        };
-        if let Some(legacy) = pop_legacy_server(&legacy_path)? {
-            if current.access_key.is_none() {
-                if let Some(k) = legacy.access_key.filter(|k| !k.is_empty()) {
-                    current.access_key = Some(k);
-                    save_server_settings(&current)?;
-                }
-            }
-        }
-        return Ok(current);
-    }
-    if let Some(legacy) = pop_legacy_server(&legacy_path)? {
-        let migrated =
-            ServerYaml { host: legacy.host.unwrap_or_else(|| "127.0.0.1".into()), port: legacy.port.unwrap_or(4082), access_key: legacy.access_key, ..Default::default() };
-        save_server_settings(&migrated)?;
-        return Ok(migrated);
-    }
-    Ok(ServerYaml::default())
-}
-
-fn pop_legacy_server(path: &Path) -> Result<Option<LegacyServerBlock>> {
-    if !path.exists() {
-        return Ok(None);
-    }
-    let text = std::fs::read_to_string(path)?;
-    let mut raw = load_yaml_or_empty(&text, "settings.yaml")?;
-    let Some(map) = raw.as_object_mut() else {
-        bail!("settings.yaml must contain a YAML mapping.");
-    };
-    let Some(server) = map.shift_remove("server").filter(|v| !v.is_null()) else {
-        return Ok(None);
-    };
-    write_secret_file(path, &crate::pyyaml::safe_dump(&raw))?;
-    Ok(serde_json::from_value(server).ok())
+    Ok(try_read_server_yaml_at(&settings().server_settings_path())?.unwrap_or_default())
 }
 
 pub fn save_server_settings(cfg: &ServerYaml) -> Result<()> {
@@ -117,9 +67,9 @@ fn save_server_yaml_at(path: &Path, cfg: &ServerYaml) -> Result<()> {
     Ok(())
 }
 
-/// `server.yaml` at `path`, without the legacy migration and without
-/// touching the process settings (which are built from it). `None` when it
-/// is missing; `Err` when it cannot be read or parsed.
+/// `server.yaml` at `path`, without touching the process settings (which
+/// are built from it). `None` when it is missing; `Err` when it cannot be
+/// read or parsed.
 fn try_read_server_yaml_at(path: &Path) -> Result<Option<ServerYaml>> {
     if !path.exists() {
         return Ok(None);

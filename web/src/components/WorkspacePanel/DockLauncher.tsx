@@ -12,8 +12,8 @@ import { useRef } from 'react'
 import { ChevronRight } from 'lucide-react'
 import { Kbd } from '@/components/ui/kbd'
 
-import type { OS } from '@/hooks/use-platform'
-import { APP_SHORTCUTS, shortcutLabel } from '@/lib/app-shortcuts'
+import type { AppShortcutName } from '@/lib/app-shortcuts'
+import { useShortcutLabel } from '@/lib/keyboard/hooks'
 import { DockEmptyArrow } from './DockEmptyArrow'
 
 export interface DockOpenItem {
@@ -54,7 +54,7 @@ export interface DockOpenActions {
  * Terminal lead, and the views follow.
  */
 export function dockOpenItems(
-  os: OS,
+  shortcut: (name: AppShortcutName) => string,
   actions: DockOpenActions,
   openIds: ReadonlySet<string> = new Set(),
   counts: Readonly<Record<string, number>> = {},
@@ -62,13 +62,13 @@ export function dockOpenItems(
 ): DockOpenItem[] {
   const views: DockOpenItem[] = []
   const tools: DockOpenItem[] = []
-  const view = (id: string, label: string, run: (() => void) | undefined, shortcut?: string) => {
-    if (run) views.push({ id, label, shortcut, group: 'view', open: openIds.has(id), count: counts[id], run })
+  const view = (id: string, label: string, run: (() => void) | undefined, keys?: string) => {
+    if (run) views.push({ id, label, shortcut: keys, group: 'view', open: openIds.has(id), count: counts[id], run })
   }
-  const tool = (id: string, label: string, run: (() => void) | undefined, shortcut?: string) => {
-    if (run) tools.push({ id, label, shortcut, group: 'tool', run })
+  const tool = (id: string, label: string, run: (() => void) | undefined, keys?: string) => {
+    if (run) tools.push({ id, label, shortcut: keys, group: 'tool', run })
   }
-  view('review', 'Changes', actions.onOpenChanges, shortcutLabel(APP_SHORTCUTS.openGit, os))
+  view('review', 'Changes', actions.onOpenChanges, shortcut('openGit'))
   view('history', 'History', actions.onOpenHistory)
   view('plan', 'Plan', actions.onOpenPlan)
   view('result', 'Result', actions.onOpenResult)
@@ -78,7 +78,7 @@ export function dockOpenItems(
   for (const panel of actions.pluginPanels ?? []) view(panel.id, panel.label, panel.run)
   tool('terminal', 'Terminal', actions.onOpenTerminal)
   tool('preview', 'Preview', actions.onOpenPreview)
-  tool('file', 'Find file…', actions.onOpenFile, shortcutLabel(APP_SHORTCUTS.quickOpen, os))
+  tool('file', 'Find file…', actions.onOpenFile, shortcut('quickOpen'))
   return toolsFirst ? [...[...tools].reverse(), ...views] : [...views, ...tools]
 }
 
@@ -88,7 +88,7 @@ export function dockOpenItems(
  * and the list is the quickest thing to tap. Elsewhere the canvas says that
  * no tab is open and points at the strip's "+" (``DockEmptyArrow``).
  */
-export function DockLauncher({ items, os, phone = false }: { items: DockOpenItem[]; os: OS; phone?: boolean }) {
+export function DockLauncher({ items, phone = false }: { items: DockOpenItem[]; phone?: boolean }) {
   if (phone) {
     // An iOS grouped list: views, then tools, each a 44pt row with a count
     // and a chevron.
@@ -118,11 +118,12 @@ export function DockLauncher({ items, os, phone = false }: { items: DockOpenItem
       </div>
     )
   }
-  return <DockEmpty os={os} itemCount={items.length} />
+  return <DockEmpty itemCount={items.length} />
 }
 
 /** "No tab open", with the arrow to "+" and its shortcut, while there is one. */
-function DockEmpty({ os, itemCount }: { os: OS; itemCount: number }) {
+function DockEmpty({ itemCount }: { itemCount: number }) {
+  const shortcut = useShortcutLabel()
   const bodyRef = useRef<HTMLDivElement>(null)
   const messageRef = useRef<HTMLDivElement>(null)
   return (
@@ -133,7 +134,7 @@ function DockEmpty({ os, itemCount }: { os: OS; itemCount: number }) {
           <p className="flex items-center justify-center gap-1.5 text-xs text-(--color-text-muted)">
             Open one with +
             {/* Hidden on touch, as menu shortcuts are: no keyboard to press it with. */}
-            <Kbd className="pointer-coarse:hidden">{shortcutLabel(APP_SHORTCUTS.newTab, os)}</Kbd>
+            <Kbd className="pointer-coarse:hidden">{shortcut('newTab')}</Kbd>
           </p>
         )}
       </div>

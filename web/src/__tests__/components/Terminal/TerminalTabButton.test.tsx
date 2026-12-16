@@ -7,6 +7,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { restoreNavigatorOS, setNavigatorOS } from '@/__tests__/helpers/navigator-os'
 import { LONG_PRESS_MS } from '@/hooks/use-long-press'
 import { useFakeTimers } from '../../fake-timers'
 import { getTerminalRuntime, useTerminalStore, _resetTerminalStoreForTests } from '@/stores/useTerminalStore'
@@ -20,9 +21,13 @@ mock.module('@/api/terminal', () => ({ connectTerminal: mock(() => new Promise((
 beforeEach(() => {
   _resetTerminalStoreForTests()
 })
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  restoreNavigatorOS()
+})
 
 async function setup(mobile = false, os: 'macos' | 'linux' = 'linux') {
+  setNavigatorOS(os)
   const { TerminalTabButton } = await import('@/components/Terminal/TerminalTabButton')
   const id = useTerminalStore.getState().open({ workspace: '/tmp/ws' }, '/tmp/ws')
   const onActivate = mock(() => {})
@@ -31,7 +36,6 @@ async function setup(mobile = false, os: 'macos' | 'linux' = 'linux') {
       meta={useTerminalStore.getState().sessions[id]}
       active
       mobile={mobile}
-      os={os}
       onActivate={onActivate}
     />,
   )
@@ -50,7 +54,7 @@ describe('TerminalTabButton', () => {
     const id = useTerminalStore.getState().open({ workspace: '/tmp/ws' }, '/tmp/ws')
     const meta = useTerminalStore.getState().sessions[id]
     const tab = (busy: boolean, mobile: boolean) => (
-      <TerminalTabButton meta={{ ...meta, busy }} active mobile={mobile} os="linux" onActivate={() => {}} />
+      <TerminalTabButton meta={{ ...meta, busy }} active mobile={mobile} onActivate={() => {}} />
     )
     const { rerender } = render(tab(false, false))
     const button = screen.getByRole('button', { name: 'Terminal 1' })

@@ -14,8 +14,7 @@ import type { PermissionPreset } from '@/api/client'
 import { usePermissionSettingsQuery } from '@/queries/usePermissionSettingsQuery'
 import { Button } from '@/components/ui/button'
 import { Kbd } from '@/components/ui/kbd'
-import { usePlatform } from '@/hooks/use-platform'
-import { APP_SHORTCUTS, shortcutLabel } from '@/lib/app-shortcuts'
+import { useShortcutLabel } from '@/lib/keyboard/hooks'
 import { hasFinePointer } from '@/lib/pointer'
 import { useGettingStartedStore } from '@/stores/useGettingStartedStore'
 import { useOnboardStore } from '@/stores/useOnboardStore'
@@ -74,12 +73,12 @@ function tipsFor(keys: boolean, searchKeys: string, preset: PermissionPreset | u
 export function GettingStartedCard() {
   const offered = useGettingStartedStore((s) => s.offered)
   const close = useGettingStartedStore((s) => s.close)
-  const { os } = usePlatform()
+  const shortcut = useShortcutLabel()
   const permissions = usePermissionSettingsQuery()
   const onboardSent = useOnboardStore((s) => s.sent)
   if (!offered) return null
   const keys = hasFinePointer()
-  const tips = tipsFor(keys, shortcutLabel(APP_SHORTCUTS.commandPalette, os), permissions.data?.preset)
+  const tips = tipsFor(keys, shortcut('commandPalette'), permissions.data?.preset)
 
   return (
     <section
@@ -122,7 +121,7 @@ export function GettingStartedCard() {
       </ul>
       <div className="mt-2.5 flex items-center justify-between gap-2 text-meta text-(--color-text-muted)">
         <span className="min-w-0">
-          {keys ? <>All shortcuts: <Kbd>{shortcutLabel(APP_SHORTCUTS.shortcutsHelp, os)}</Kbd></> : 'Change the model later in Settings → Model providers.'}
+          {keys ? <>All shortcuts: <Kbd>{shortcut('shortcutsHelp')}</Kbd></> : 'Change the model later in Settings → Model providers.'}
         </span>
         <Button type="button" size="sm" variant="primary" onClick={close} className="pointer-coarse:min-h-9 phone:min-h-(--phone-control)">
           Done

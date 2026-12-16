@@ -3,8 +3,7 @@ import { Check } from 'lucide-react'
 import { CONTEXT_MENU_ITEM_CLASS, ContextMenu, ContextMenuSeparator } from '@/components/ui/menu/context-menu'
 import { useSidebarViewStore } from '@/stores/useSidebarViewStore'
 import type { WorkspaceGroup } from '@/api/types'
-import { usePlatform } from '@/hooks/use-platform'
-import { APP_SHORTCUTS, shortcutLabel } from '@/lib/app-shortcuts'
+import { useShortcutLabel } from '@/lib/keyboard/hooks'
 import { ActionSheet, type ActionSheetItem } from '@/components/ui/action-sheet'
 import { MENU_LABEL_CLASS } from '@/components/ui/menu/menu-styles'
 import { useIsPhone } from '@/hooks/use-is-phone'
@@ -90,7 +89,7 @@ export function SidebarViewMenu({
   onDismiss: () => void
 }) {
   const groupBy = useSidebarViewStore((s) => s.groupBy)
-  const { os } = usePlatform()
+  const shortcut = useShortcutLabel()
   const storedShowDetails = useSidebarViewStore((s) => s.showDetails)
   const groupFilter = useSidebarViewStore((s) => s.groupFilter)
   const setShowDetails = useSidebarViewStore((s) => s.setShowDetails)
@@ -148,7 +147,7 @@ export function SidebarViewMenu({
       <ContextMenuSeparator />
       {onCollapseAll && <ActionItem onSelect={() => { onCollapseAll(); onDismiss() }}>Collapse all workspaces</ActionItem>}
       {onOpenFolder && (
-        <ActionItem shortcut={shortcutLabel(APP_SHORTCUTS.openWorkspace, os)} onSelect={() => { onDismiss(); onOpenFolder() }}>
+        <ActionItem shortcut={shortcut('openWorkspace')} onSelect={() => { onDismiss(); onOpenFolder() }}>
           Open workspace…
         </ActionItem>
       )}

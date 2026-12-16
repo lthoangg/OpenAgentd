@@ -13,7 +13,8 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { useIsPhone } from '@/hooks/use-is-phone'
 import { usePlatform } from '@/hooks/use-platform'
-import { APP_SHORTCUTS, dispatchAppShortcut, shortcutLabel } from '@/lib/app-shortcuts'
+import { APP_SHORTCUTS, dispatchAppShortcut } from '@/lib/app-shortcuts'
+import { useShortcutLabel } from '@/lib/keyboard/hooks'
 import { useAgentStore } from '@/stores/useAgentStore'
 import { isHistoryKnown } from '@/stores/useAgentStore/history-load-state'
 
@@ -23,6 +24,7 @@ export function SessionNotFound() {
   const isMobile = useIsMobile()
   const isPhone = useIsPhone()
   const { os } = usePlatform()
+  const shortcut = useShortcutLabel()
   return (
     <EmptyState
       title="Session not found"
@@ -36,7 +38,7 @@ export function SessionNotFound() {
           </Button>
           {!isMobile && (
             <Button type="button" variant="secondary" onClick={() => dispatchAppShortcut(APP_SHORTCUTS.switchWorkspace, os)}>
-              Find a session <span className="text-(--color-text-muted)">{shortcutLabel(APP_SHORTCUTS.switchWorkspace, os)}</span>
+              Find a session <span className="text-(--color-text-muted)">{shortcut('switchWorkspace')}</span>
             </Button>
           )}
         </div>

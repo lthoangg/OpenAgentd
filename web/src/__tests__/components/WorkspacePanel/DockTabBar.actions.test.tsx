@@ -9,6 +9,7 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { restoreNavigatorOS, setNavigatorOS } from '@/__tests__/helpers/navigator-os'
 import { DockTabBar, type DockTabBarProps } from '@/components/WorkspacePanel/DockTabBar'
 import type { DockOpenItem } from '@/components/WorkspacePanel/DockLauncher'
 import type { DockTab } from '@/components/WorkspacePanel/dock-tabs'
@@ -22,7 +23,10 @@ beforeEach(() => {
   _resetTooltipTimingForTests()
   useDockAddMenuRequest.setState({ pending: false })
 })
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  restoreNavigatorOS()
+})
 
 const tab = (id: string): DockTab => ({ id, type: 'file', title: id, file: { name: id, path: id } } as unknown as DockTab)
 const openItem: DockOpenItem = { id: 'review', label: 'Changes', group: 'view', run: () => {} }
@@ -43,6 +47,8 @@ function renderStrip(overrides: Partial<DockTabBarProps> = {}) {
     onToggleMaximized: () => {},
     ...overrides,
   }
+  // The labels follow the platform the hooks read, not the strip's `os` prop.
+  setNavigatorOS(props.os === 'linux' ? 'linux' : 'macos')
   return render(<DockTabBar {...props} />)
 }
 

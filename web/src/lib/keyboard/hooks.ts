@@ -5,17 +5,35 @@
  * can pass fresh closures every render without re-registering (which would
  * also change their order).
  */
-import { createContext, createElement, useContext, useEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from 'react'
+import { createContext, createElement, useCallback, useContext, useEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from 'react'
 
-import { APP_SHORTCUTS, chordOf, getKeymapVersion, subscribeKeymap, type AppShortcut, type AppShortcutName } from '@/lib/app-shortcuts'
+import { APP_SHORTCUTS, chordOf, getKeymapVersion, shortcutLabel, subscribeKeymap, type AppShortcut, type AppShortcutName } from '@/lib/app-shortcuts'
+import { usePlatform } from '@/hooks/use-platform'
 
 import { chordId, type KeyChord } from './chord'
 import { installKeyboard, registerShortcut, type ShortcutHandler, type ShortcutOptions } from './dispatcher'
 import { pushLayer, removeLayer, type LayerKind } from './layers'
 
 /** Re-render when the user's keymap changes, so app chords computed during render follow it. */
-function useKeymapVersion(): number {
+export function useKeymapVersion(): number {
   return useSyncExternalStore(subscribeKeymap, getKeymapVersion, getKeymapVersion)
+}
+
+/**
+ * The label of an app shortcut as the keymap has it now, e.g. ``⌘⇧D``;
+ * empty when unbound. The returned function changes when the keymap does,
+ * so labels shown in memoized output follow a rebind.
+ */
+export function useShortcutLabel(): (name: AppShortcutName) => string {
+  const version = useKeymapVersion()
+  const { os } = usePlatform()
+  return useCallback(
+    (name: AppShortcutName) => {
+      void version // stands for the mutable APP_SHORTCUTS table read below
+      return shortcutLabel(APP_SHORTCUTS[name], os)
+    },
+    [os, version],
+  )
 }
 
 export function useShortcut(chord: KeyChord | null, handler: ShortcutHandler, options: ShortcutOptions = {}): void {

@@ -37,7 +37,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { CONTEXT_MENU_ITEM_CLASS, ContextMenu, ContextMenuSeparator } from '@/components/ui/menu/context-menu'
 import { TerminalTabButton } from '../Terminal/TerminalTabButton'
 import type { OS } from '@/hooks/use-platform'
-import { APP_SHORTCUTS, DOCK_TAB_SHORTCUTS, shortcutLabel } from '@/lib/app-shortcuts'
+import { DOCK_TAB_SHORTCUTS } from '@/lib/app-shortcuts'
+import { useShortcutLabel } from '@/lib/keyboard/hooks'
 import { isMenuKey, menuPointFor } from '@/lib/focus/item-keys'
 import { matchChord } from '@/lib/keyboard/chord'
 import { useFlipReorder } from '@/hooks/useFlipReorder'
@@ -197,7 +198,7 @@ function tabPath(tab: DockTab, workspace: string): string | null {
  * its strip is the drag's and ⌥⇧←/→'s. ``dismiss`` closes the menu before
  * the action runs.
  */
-export function DockTabMenuItems({ tab, tabs, workspace, dismiss, onClose, onCloseOthers, onCloseToRight, onCloseAll, preview = false, onKeep, onRevealInGit, os }: {
+export function DockTabMenuItems({ tab, tabs, workspace, dismiss, onClose, onCloseOthers, onCloseToRight, onCloseAll, preview = false, onKeep, onRevealInGit }: {
   tab: DockTab
   tabs: DockTab[]
   workspace: string
@@ -209,22 +210,21 @@ export function DockTabMenuItems({ tab, tabs, workspace, dismiss, onClose, onClo
   preview?: boolean
   onKeep?: (id: string) => void
   onRevealInGit?: (path: string) => void
-  /** Spells the key beside Close (⌘W). */
-  os: OS
 }): ReactNode {
+  const shortcut = useShortcutLabel()
   const index = tabs.findIndex((item) => item.id === tab.id)
   const hasOthers = tabs.length > 1
   const hasRight = index >= 0 && index < tabs.length - 1
   const path = tabPath(tab, workspace)
   const changedPath = tab.type === 'diff' ? tab.path : tab.type === 'file' ? tab.file.path : null
-  const item = (label: string, run: () => void, disabled = false, shortcut?: string) => (
-    <MenuAction key={label} onDismiss={dismiss} onSelect={run} disabled={disabled} shortcut={shortcut}>
+  const item = (label: string, run: () => void, disabled = false, keys?: string) => (
+    <MenuAction key={label} onDismiss={dismiss} onSelect={run} disabled={disabled} shortcut={keys}>
       {label}
     </MenuAction>
   )
   const groups: ReactNode[][] = [
     [
-      onClose && item('Close', () => onClose(tab.id), false, shortcutLabel(APP_SHORTCUTS.closeTab, os)),
+      onClose && item('Close', () => onClose(tab.id), false, shortcut('closeTab')),
       onCloseOthers && item('Close others', () => onCloseOthers(tab.id), !hasOthers),
       onCloseToRight && item('Close to the right', () => onCloseToRight(tab.id), !hasRight),
     ],
@@ -284,6 +284,7 @@ export function DockTabBar({
   covering = false,
   dragHandlers,
 }: DockTabBarProps) {
+  const shortcut = useShortcutLabel()
   const stripRef = useRef<HTMLDivElement>(null)
   const drag = useTabDrag({ enabled: !mobile && onMove !== undefined, onMove: onMove ?? (() => {}) })
   // A moved tab's node is re-inserted, which drops its focus: put it back
@@ -307,7 +308,7 @@ export function DockTabBar({
     if (canOpenAdd && plus) sendMenu({ type: 'openAdd', at: menuPointBelow(plus) })
   }, [addMenuRequested, canOpenAdd])
   const menuTab = stripMenu.kind === 'tab' ? tabs.find((tab) => tab.id === stripMenu.id) : undefined
-  const tabMenuProps = { onKeep, onRevealInGit, os }
+  const tabMenuProps = { onKeep, onRevealInGit }
   const sharedMenu = (tab: DockTab, dismiss: () => void) => (
     <DockTabMenuItems
       tab={tab}
@@ -368,7 +369,7 @@ export function DockTabBar({
   const tabNumberKey = (index: number): string | undefined => {
     if (!numberKeys) return undefined
     const slot = index < DOCK_TAB_SHORTCUTS.length - 1 ? index : index === tabs.length - 1 ? DOCK_TAB_SHORTCUTS.length - 1 : -1
-    return slot < 0 ? undefined : shortcutLabel(APP_SHORTCUTS[DOCK_TAB_SHORTCUTS[slot]], os)
+    return slot < 0 ? undefined : shortcut(DOCK_TAB_SHORTCUTS[slot])
   }
   const gapOpensMenu = !mobile && openItems.length > 0
   // The strip is the canvas's header, so its free space moves the window,
@@ -424,7 +425,6 @@ export function DockTabBar({
                 }}
                 active={active}
                 mobile={mobile}
-                os={os}
                 onActivate={() => onActivate(tab.id)}
                 onClose={() => onClose(tab.id)}
                 extraMenuItems={(dismiss) => sharedMenu(tab, dismiss)}
@@ -483,7 +483,7 @@ export function DockTabBar({
                   <TooltipContent side="bottom">{tooltip}</TooltipContent>
                 </Tooltip>
               ) : tabButton}
-              <DockTabCloseButton title={label} active={active} os={os} onClick={() => onClose(tab.id)} />
+              <DockTabCloseButton title={label} active={active} onClick={() => onClose(tab.id)} />
             </div>
           )]
         })}
@@ -532,7 +532,7 @@ export function DockTabBar({
         {openItems.length > 0 && (
           <ActionButton
             label="Open in canvas"
-            tooltip={`Open in canvas (${shortcutLabel(APP_SHORTCUTS.newTab, os)})`}
+            tooltip={`Open in canvas (${shortcut('newTab')})`}
             data-dock-add=""
             expanded={openMenuAt !== null}
             onClick={(event) => sendMenu({ type: 'openAdd', at: menuPointBelow(event.currentTarget) })}
@@ -542,7 +542,7 @@ export function DockTabBar({
         )}
         {!mobile && maximized !== null && (
           <ActionButton
-            label={`${maximized ? 'Restore' : 'Maximize'} canvas (${shortcutLabel(APP_SHORTCUTS.maximizeDock, os)})`}
+            label={`${maximized ? 'Restore' : 'Maximize'} canvas (${shortcut('maximizeDock')})`}
             onClick={onToggleMaximized}
           >
             {maximized
@@ -551,7 +551,7 @@ export function DockTabBar({
           </ActionButton>
         )}
         {covering && onHideCanvas && (
-          <ActionButton label={`Hide canvas (${shortcutLabel(APP_SHORTCUTS.workspaceFiles, os)})`} onClick={onHideCanvas}>
+          <ActionButton label={`Hide canvas (${shortcut('workspaceFiles')})`} onClick={onHideCanvas}>
             <PanelRight size={STRIP_ICON} aria-hidden="true" />
           </ActionButton>
         )}

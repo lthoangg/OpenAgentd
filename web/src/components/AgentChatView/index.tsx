@@ -122,7 +122,7 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
   const openSettings = useSettingsStore((s) => s.openSettings)
   const isMobile = useIsMobile()
   const isPhone = useIsPhone()
-  const { isMacOverlay, os } = usePlatform()
+  const { isMacOverlay } = usePlatform()
   const storeWorkspace = useAgentStore((s) => s._workspace)
   const effectiveWorkspace = workspace || storeWorkspace
   // Chat sessions run on the same screen as project workspaces but the root is
@@ -637,7 +637,6 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
                 <ChatHeaderLead
                   sidebarShown={sidebarShown}
                   isMacOverlay={isMacOverlay}
-                  os={os}
                   onSidebarToggle={handleSidebarToggle}
                   onSearch={handleTogglePalette}
                   onNewChat={handleNewSession}
@@ -760,7 +759,6 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
                 <CanvasCoverLead
                   isMacOverlay={isMacOverlay}
                   sidebarShown={sidebarShown}
-                  os={os}
                   onSidebarToggle={handleSidebarToggle}
                   onSearch={handleTogglePalette}
                   onNewChat={handleNewSession}

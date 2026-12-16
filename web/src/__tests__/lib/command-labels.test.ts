@@ -46,7 +46,7 @@ function menuLabels(): Map<string, string> {
 
 function paletteLabels(): Map<string, string> {
   const labels = new Map<string, string>()
-  for (const m of read('../../components/AgentChatView/useAgentCommands.ts').matchAll(/label: '([^']+)'[^\n]*?shortcut: shortcutLabel\(KEYS\.(\w+)/g)) {
+  for (const m of read('../../components/AgentChatView/useAgentCommands.ts').matchAll(/label: '([^']+)'[^\n]*?shortcut: shortcut\('(\w+)'\)/g)) {
     labels.set(m[2], m[1])
   }
   for (const m of read('../../components/AgentChatView/paletteSwitchCommands.ts').matchAll(/label: '([^']+)',[\s\S]{0,300}?shortcut: input\.shortcuts\?\.(\w+)/g)) {

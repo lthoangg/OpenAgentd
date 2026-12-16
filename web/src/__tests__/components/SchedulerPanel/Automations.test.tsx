@@ -50,7 +50,7 @@ describe('Automations', () => {
   it('is the canvas tab and launcher name', () => {
     expect(SCHEDULE_TAB.title).toBe('Automations')
     expect(dockTabLabel(SCHEDULE_TAB)).toBe('Automations')
-    expect(dockOpenItems('macos', { onOpenSchedule: () => {} }).map((row) => row.label)).toEqual(['Automations'])
+    expect(dockOpenItems(() => '', { onOpenSchedule: () => {} }).map((row) => row.label)).toEqual(['Automations'])
   })
 
   it('has New in words, the computer it runs on, and the hint after the list', async () => {

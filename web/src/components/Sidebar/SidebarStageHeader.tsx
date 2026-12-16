@@ -6,16 +6,14 @@
  */
 import { PanelLeft, Search, SquarePen } from 'lucide-react'
 import type { HTMLAttributes } from 'react'
-import type { OS } from '@/hooks/use-platform'
 
 import { IconButton } from '@/components/ui/icon-button'
 import { usePlatform } from '@/hooks/use-platform'
-import { APP_SHORTCUTS, shortcutLabel } from '@/lib/app-shortcuts'
+import { useShortcutLabel } from '@/lib/keyboard/hooks'
 import { cn } from '@/lib/utils'
 
 /** Hide sidebar, Search and New chat: the sidebar header's buttons, and the chat header's while the sidebar is hidden. */
-export function SidebarButtons({ os, hideLabel = 'Hide sidebar', onToggleSidebar, onSearch, onNewChat, needsYouCount = 0 }: {
-  os: OS
+export function SidebarButtons({ hideLabel = 'Hide sidebar', onToggleSidebar, onSearch, onNewChat, needsYouCount = 0 }: {
   hideLabel?: string
   onToggleSidebar?: () => void
   onSearch?: () => void
@@ -23,6 +21,7 @@ export function SidebarButtons({ os, hideLabel = 'Hide sidebar', onToggleSidebar
   /** Chats waiting on you: a count on the sidebar button (while the sidebar is hidden). */
   needsYouCount?: number
 }) {
+  const shortcut = useShortcutLabel()
   const waiting = needsYouCount > 0 ? `${needsYouCount} ${needsYouCount === 1 ? 'session needs' : 'sessions need'} you` : undefined
   return (
     <>
@@ -31,7 +30,7 @@ export function SidebarButtons({ os, hideLabel = 'Hide sidebar', onToggleSidebar
           size="md"
           label={hideLabel}
           aria-description={waiting}
-          tooltip={`${hideLabel} (${shortcutLabel(APP_SHORTCUTS.sidebar, os)})${waiting ? `. ${waiting}` : ''}`}
+          tooltip={`${hideLabel} (${shortcut('sidebar')})${waiting ? `. ${waiting}` : ''}`}
           onClick={onToggleSidebar}
         >
           <PanelLeft aria-hidden="true" />
@@ -46,10 +45,10 @@ export function SidebarButtons({ os, hideLabel = 'Hide sidebar', onToggleSidebar
           </span>
         )}
       </span>
-      <IconButton size="md" label="Search" tooltip={`Search (${shortcutLabel(APP_SHORTCUTS.commandPalette, os)})`} onClick={onSearch}>
+      <IconButton size="md" label="Search" tooltip={`Search (${shortcut('commandPalette')})`} onClick={onSearch}>
         <Search aria-hidden="true" />
       </IconButton>
-      <IconButton size="md" label="New session" tooltip={`New session (${shortcutLabel(APP_SHORTCUTS.newSession, os)})`} onClick={onNewChat}>
+      <IconButton size="md" label="New session" tooltip={`New session (${shortcut('newSession')})`} onClick={onNewChat}>
         <SquarePen aria-hidden="true" />
       </IconButton>
     </>
@@ -62,7 +61,7 @@ export function SidebarStageHeader({ onHide, onSearch, onNewChat, dragHandlers }
   onNewChat?: () => void
   dragHandlers?: HTMLAttributes<HTMLElement>
 }) {
-  const { isMacOverlay, os } = usePlatform()
+  const { isMacOverlay } = usePlatform()
   return (
     <div
       {...dragHandlers}
@@ -72,7 +71,7 @@ export function SidebarStageHeader({ onHide, onSearch, onNewChat, dragHandlers }
         isMacOverlay ? 'select-none pl-(--spacing-mac-traffic-inset)' : 'pl-3',
       )}
     >
-      <SidebarButtons os={os} onToggleSidebar={onHide} onSearch={onSearch} onNewChat={onNewChat} />
+      <SidebarButtons onToggleSidebar={onHide} onSearch={onSearch} onNewChat={onNewChat} />
     </div>
   )
 }

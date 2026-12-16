@@ -25,9 +25,8 @@ import { PAGE_BODY, TEXT } from '@/components/settings/tokens'
 import type { DraftControls } from '@/components/settings/useSettingsDraft'
 import { settingsRoot } from '@/components/settings/settings-root'
 import { useReducedMotion } from '@/hooks/useReducedMotion'
-import { getPlatform } from '@/hooks/use-platform'
-import { APP_SHORTCUTS, chordOf, shortcutLabel } from '@/lib/app-shortcuts'
-import { useShortcut } from '@/lib/keyboard/hooks'
+import { APP_SHORTCUTS, chordOf } from '@/lib/app-shortcuts'
+import { useShortcut, useShortcutLabel } from '@/lib/keyboard/hooks'
 import { DURATIONS_S, EASINGS } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 
@@ -64,10 +63,11 @@ export function SaveBar({
   discardDescription = 'The edits on this page go back to the last saved values.',
 }: SaveBarProps) {
   const prefersReducedMotion = useReducedMotion()
+  const shortcut = useShortcutLabel()
   const [confirmDiscard, setConfirmDiscard] = useState(false)
   const blocked = !draft.canSave && !draft.isSaving ? saveBlockedReason : null
   const slide = prefersReducedMotion ? SAVE_BAR_MOTION_REDUCED : SAVE_BAR_MOTION
-  const keys = shortcutLabel(APP_SHORTCUTS.save, getPlatform().os)
+  const keys = shortcut('save')
 
   // ⌘S / Ctrl+S saves without hunting for the button, inside Settings only.
   useShortcut(chordOf(APP_SHORTCUTS.save), () => {

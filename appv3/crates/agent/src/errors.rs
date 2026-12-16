@@ -30,21 +30,24 @@ pub enum AgentError {
     Cancelled,
 }
 
-/// `(type(exc).__name__, qualified name)` of the v2 exception class.
-pub fn python_exception_names(e: &AgentError) -> (&'static str, String) {
-    let (name, module) = match e {
-        AgentError::RateLimit(_) => ("ProviderRateLimitError", "app.agent.errors"),
-        AgentError::Connection { .. } => ("ProviderConnectionError", "app.agent.errors"),
-        AgentError::Auth { .. } => ("ProviderAuthenticationError", "app.agent.errors"),
-        AgentError::Request { .. } => ("ProviderRequestError", "app.agent.errors"),
-        AgentError::Unavailable { .. } => ("ProviderUnavailableError", "app.agent.errors"),
-        AgentError::Refusal { .. } => ("ModelRefusalError", "app.agent.errors"),
-        AgentError::Unconfigured(_) => ("UnconfiguredProviderError", "app.agent.providers.unconfigured"),
-        AgentError::Other(_) => ("RuntimeError", "builtins"),
-        AgentError::Cancelled => ("CancelledError", "asyncio.exceptions"),
-    };
-    (name, if module == "builtins" { name.to_string() } else { format!("{module}.{name}") })
+/// The error's `error.type` / `exception.type` on a span. The names stay
+/// the ones older traces hold, so the trace views group them together.
+pub fn error_type(e: &AgentError) -> &'static str {
+    match e {
+        AgentError::RateLimit(_) => "ProviderRateLimitError",
+        AgentError::Connection { .. } => "ProviderConnectionError",
+        AgentError::Auth { .. } => "ProviderAuthenticationError",
+        AgentError::Request { .. } => "ProviderRequestError",
+        AgentError::Unavailable { .. } => "ProviderUnavailableError",
+        AgentError::Refusal { .. } => "ModelRefusalError",
+        AgentError::Unconfigured(_) => "UnconfiguredProviderError",
+        AgentError::Other(_) => "RuntimeError",
+        AgentError::Cancelled => CANCELLED,
+    }
 }
+
+/// `exception.type` of work the user stopped.
+pub const CANCELLED: &str = "Cancelled";
 
 impl AgentError {
     pub fn is_logged_as_warning(&self) -> bool {

@@ -174,8 +174,8 @@ pub fn parse_model_id(model_id: Option<&str>) -> (String, String) {
 /// How a wrapped model call ended.
 pub enum ModelOutcome<'a> {
     Ok(&'a AssistantMessage, StreamTiming),
-    /// `(python class name, qualified name, message)`.
-    Err(&'a str, &'a str, &'a str),
+    /// `(error type, message)`.
+    Err(&'a str, &'a str),
 }
 
 /// How a wrapped tool call ended.
@@ -189,8 +189,8 @@ pub enum RunEnd<'a> {
     Ok,
     /// Stopped by the user, or the run's future was dropped.
     Cancelled,
-    /// `(python class name, qualified name, message)`.
-    Err(&'a str, &'a str, &'a str),
+    /// `(error type, message)`.
+    Err(&'a str, &'a str),
 }
 
 /// What a run's model calls used together, for its `agent_run` span.
@@ -308,13 +308,13 @@ impl OtelHook {
             }
             RunEnd::Cancelled => {
                 span.set_attr(RUN_CANCELLED_ATTR, true);
-                span.record_exception("asyncio.exceptions.CancelledError", "");
+                span.record_exception(crate::errors::CANCELLED, "");
                 span.set_ok();
                 span.end();
             }
-            RunEnd::Err(name, qualified, message) => {
+            RunEnd::Err(name, message) => {
                 span.set_attr("error.type", name);
-                span.exit_with_exception(qualified, message);
+                span.exit_with_exception(name, message);
             }
         }
         if let Some(prev) = restore {
@@ -363,10 +363,10 @@ impl OtelHook {
 
     pub fn end_model_span(&self, span: &Span, outcome: ModelOutcome<'_>) {
         match outcome {
-            ModelOutcome::Err(name, qualified, msg) => {
+            ModelOutcome::Err(name, msg) => {
                 span.set_attr("error.type", name);
                 span.set_error();
-                span.exit_with_exception(qualified, msg);
+                span.exit_with_exception(name, msg);
             }
             ModelOutcome::Ok(result, timing) => {
                 let usage = result.meta.extra.as_ref().and_then(|e| e.get("usage")).cloned().unwrap_or(json!({}));
@@ -409,7 +409,7 @@ impl OtelHook {
             ToolOutcome::QuestionSuspended(msg) => {
                 span.set_attr("tool.suspended", true);
                 span.set_ok();
-                span.exit_with_exception("app.agent.errors.QuestionSuspended", msg);
+                span.exit_with_exception("QuestionSuspended", msg);
             }
             ToolOutcome::Ok(result) => {
                 span.set_attr("tool.result.length", result.chars().count());

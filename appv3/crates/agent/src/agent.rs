@@ -389,8 +389,7 @@ impl Agent {
             Ok(_) => guard.end(RunEnd::Ok),
             Err(AgentError::Cancelled) => guard.end(RunEnd::Cancelled),
             Err(e) => {
-                let (name, qualified) = crate::errors::python_exception_names(e);
-                guard.end(RunEnd::Err(name, &qualified, &e.to_string()));
+                guard.end(RunEnd::Err(crate::errors::error_type(e), &e.to_string()));
             }
         }
         result
@@ -441,13 +440,12 @@ impl Agent {
             match &call {
                 Ok((a, _, timing)) => o.end_model_span(span, ModelOutcome::Ok(a, *timing)),
                 Err(ModelError::Agent(AgentError::Cancelled)) => {
-                    span.exit_with_exception("asyncio.exceptions.CancelledError", "");
+                    span.exit_with_exception(crate::errors::CANCELLED, "");
                 }
                 Err(ModelError::Agent(e)) => {
-                    let (name, qual) = crate::errors::python_exception_names(e);
-                    o.end_model_span(span, ModelOutcome::Err(name, &qual, &e.to_string()));
+                    o.end_model_span(span, ModelOutcome::Err(crate::errors::error_type(e), &e.to_string()));
                 }
-                Err(ModelError::Transient { error_type, message }) => o.end_model_span(span, ModelOutcome::Err(error_type, &format!("httpx2.{error_type}"), message)),
+                Err(ModelError::Transient { error_type, message }) => o.end_model_span(span, ModelOutcome::Err(error_type, message)),
             }
         }
         match call {

@@ -29,10 +29,9 @@ fn span_identity(ctx: &RunContext) -> Vec<(&'static str, Value)> {
     attrs
 }
 
-/// A failed summariser LLM call (`type(exc).__name__`, qualified name, `str(exc)`).
+/// A failed summariser LLM call: its error type and message.
 struct LlmFailure {
     name: String,
-    qualified: String,
     message: String,
     cancelled: bool,
 }
@@ -613,11 +612,11 @@ impl SummarizationHook {
         match res {
             Err(f) => {
                 if f.cancelled {
-                    span.exit_with_exception("asyncio.exceptions.CancelledError", "");
+                    span.exit_with_exception(crate::errors::CANCELLED, "");
                 } else {
                     span.set_attr("error.type", f.name.as_str());
                     span.set_error();
-                    span.exit_with_exception(&f.qualified, &f.message);
+                    span.exit_with_exception(&f.name, &f.message);
                 }
                 Err(f)
             }
@@ -684,12 +683,9 @@ impl SummarizationHook {
                 Err(e) => {
                     return Err(match e {
                         crate::streaming::ModelError::Agent(a) => {
-                            let (name, qualified) = crate::errors::python_exception_names(&a);
-                            LlmFailure { name: name.into(), qualified, message: a.to_string(), cancelled: matches!(a, crate::errors::AgentError::Cancelled) }
+                            LlmFailure { name: crate::errors::error_type(&a).into(), message: a.to_string(), cancelled: matches!(a, crate::errors::AgentError::Cancelled) }
                         }
-                        crate::streaming::ModelError::Transient { error_type, message } => {
-                            LlmFailure { qualified: format!("httpx2.{error_type}"), name: error_type, message, cancelled: false }
-                        }
+                        crate::streaming::ModelError::Transient { error_type, message } => LlmFailure { name: error_type, message, cancelled: false },
                     })
                 }
             }
@@ -725,7 +721,7 @@ impl SummarizationHook {
         let span = Span::start("summarization", SpanKind::Internal, attrs);
         let (done, cancelled) = otel::scope(Some(span.ctx()), self.summarise_inner(ctx, state, system_prompt, &span)).await;
         if cancelled {
-            span.exit_with_exception("asyncio.exceptions.CancelledError", "");
+            span.exit_with_exception(crate::errors::CANCELLED, "");
         } else {
             span.end();
         }

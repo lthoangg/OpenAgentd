@@ -37,7 +37,7 @@ impl SpanGuard {
 impl Drop for SpanGuard {
     fn drop(&mut self) {
         if let Some(span) = self.0.take() {
-            span.exit_with_exception("asyncio.exceptions.CancelledError", "");
+            span.exit_with_exception("Cancelled", "");
         }
     }
 }

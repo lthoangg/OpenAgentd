@@ -8,10 +8,14 @@ import { Dropdown, DropdownItem } from '@/components/ui/menu/dropdown'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 
 const originalOffsetWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth')
+const originalOffsetHeight = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight')
+const originalScrollHeight = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollHeight')
 
 afterEach(() => {
   cleanup()
   if (originalOffsetWidth) Object.defineProperty(HTMLElement.prototype, 'offsetWidth', originalOffsetWidth)
+  if (originalOffsetHeight) Object.defineProperty(HTMLElement.prototype, 'offsetHeight', originalOffsetHeight)
+  if (originalScrollHeight) Object.defineProperty(HTMLElement.prototype, 'scrollHeight', originalScrollHeight)
 })
 
 describe('Dropdown — alignment', () => {
@@ -30,6 +34,53 @@ describe('Dropdown — alignment', () => {
     await userEvent.click(trigger)
 
     expect(screen.getByRole('menu').style.left).toBe('328px')
+  })
+
+  it('caps height to the larger side of the viewport and scrolls long option lists', async () => {
+    Object.defineProperty(HTMLElement.prototype, 'scrollHeight', { configurable: true, get: () => 1200 })
+    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, get: () => 1200 })
+    const options = Array.from({ length: 40 }, (_, i) => `Theme ${i + 1}`)
+    render(
+      <Dropdown trigger="Paper" aria-label="Light theme" value="Theme 1" onValueChange={() => {}}>
+        {options.map((name) => (
+          <DropdownItem key={name} value={name}>{name}</DropdownItem>
+        ))}
+      </Dropdown>,
+    )
+    const trigger = screen.getByRole('button', { name: 'Light theme' })
+    // Trigger sits in the upper half: more room below than above, so keep it below and clamp maxHeight.
+    trigger.getBoundingClientRect = () => ({
+      top: 200, bottom: 228, left: 400, right: 560, width: 160, height: 28, x: 400, y: 200, toJSON: () => ({}),
+    })
+
+    await userEvent.click(trigger)
+    const list = screen.getByRole('listbox')
+    expect(list.className).toContain('overflow-y-auto')
+    expect(list.style.top).toBe('232px')
+    expect(parseFloat(list.style.maxHeight)).toBe(Math.floor(window.innerHeight - 228 - 4 - 8))
+    // Rows keep shrink-0 so flex-col never squishes them inside the max-height scroll container.
+    expect(screen.getByRole('option', { name: 'Theme 1' }).className).toContain('shrink-0')
+  })
+
+  it('flips upward without going off-screen when a long list opens near the bottom', async () => {
+    Object.defineProperty(HTMLElement.prototype, 'scrollHeight', { configurable: true, get: () => 1200 })
+    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, get: () => 1200 })
+    render(
+      <Dropdown trigger="Paper" aria-label="Dark theme" value="a" onValueChange={() => {}}>
+        <DropdownItem value="a">A</DropdownItem>
+        <DropdownItem value="b">B</DropdownItem>
+      </Dropdown>,
+    )
+    const trigger = screen.getByRole('button', { name: 'Dark theme' })
+    const top = window.innerHeight - 80
+    trigger.getBoundingClientRect = () => ({
+      top, bottom: top + 28, left: 400, right: 560, width: 160, height: 28, x: 400, y: top, toJSON: () => ({}),
+    })
+
+    await userEvent.click(trigger)
+    const list = screen.getByRole('listbox')
+    expect(parseFloat(list.style.top)).toBeGreaterThanOrEqual(8)
+    expect(parseFloat(list.style.maxHeight)).toBe(Math.floor(top - 4 - 8))
   })
 })
 

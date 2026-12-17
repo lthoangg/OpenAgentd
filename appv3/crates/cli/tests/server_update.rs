@@ -239,6 +239,21 @@ fn status_file(root: &Path) -> Option<serde_json::Value> {
     serde_json::from_str(&std::fs::read_to_string(root.join("state/upgrade-status.json")).ok()?).ok()
 }
 
+/// Stops the background server when the test ends, passed or failed. A
+/// detached server outlives the test process, so one a failed assertion
+/// left running kept its port and its copy of the binary indefinitely.
+struct StopServer<'a> {
+    bin: &'a Path,
+    root: &'a Path,
+    releases: &'a str,
+}
+
+impl Drop for StopServer<'_> {
+    fn drop(&mut self) {
+        let _ = command(self.bin, self.root, self.releases).args(["server", "stop"]).output();
+    }
+}
+
 #[test]
 fn one_click_update_swaps_the_binary_and_restarts_the_background_server() {
     let root = tempfile::tempdir().unwrap();
@@ -254,6 +269,7 @@ fn one_click_update_swaps_the_binary_and_restarts_the_background_server() {
     }
     let releases = fake_releases("99.0.0", release_archive(Path::new(env!("CARGO_BIN_EXE_agentd"))));
     let port = free_port();
+    let _server = StopServer { bin: &bin, root, releases: &releases };
 
     let o = command(&bin, root, &releases).args(["server", "start", "--port", &port.to_string(), "--wait"]).output().unwrap();
     assert!(o.status.success(), "{}", text(&o));

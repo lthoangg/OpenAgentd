@@ -110,7 +110,7 @@ async fn get_upload(State(st): State<AppState>, AxPath((sid, filename)): AxPath<
         return Err(ApiError::bad_request("Invalid upload filename."));
     }
     if py_uuid(&sid).is_none() {
-        return Err(ApiError::bad_request("Invalid session id."));
+        return Err(ApiError::unprocessable("Invalid session id."));
     }
     let ws = session_workspace(&st, &sid).await?;
     let resolved = safe_resolve(&ws.join("uploads"), &filename)?;
@@ -125,7 +125,7 @@ async fn get_upload(State(st): State<AppState>, AxPath((sid, filename)): AxPath<
 async fn get_media(State(st): State<AppState>, AxPath((sid, file_path)): AxPath<(String, String)>, q: Qs, headers: HeaderMap) -> ApiResult<Response> {
     let download = q.bool("download", false)?;
     if py_uuid(&sid).is_none() {
-        return Err(ApiError::bad_request("Invalid session id."));
+        return Err(ApiError::unprocessable("Invalid session id."));
     }
     let resolved = safe_resolve(&session_workspace(&st, &sid).await?, &file_path)?;
     let mime = guess_mime(&resolved);
@@ -484,7 +484,7 @@ fn list_files_now(root: &Path) -> (Vec<Value>, bool) {
 
 async fn list_session_files(State(st): State<AppState>, AxPath(sid): AxPath<String>) -> ApiResult<Response> {
     if py_uuid(&sid).is_none() {
-        return Err(ApiError::bad_request("Invalid session id."));
+        return Err(ApiError::unprocessable("Invalid session id."));
     }
     let root = session_workspace(&st, &sid).await?;
     crate::watch::touch_session(&root, &sid);

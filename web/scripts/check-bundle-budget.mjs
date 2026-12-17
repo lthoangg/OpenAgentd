@@ -191,7 +191,10 @@ export const LAZY_SURFACES = ['SettingsModal', 'TelemetryOverlay', 'settings.plu
 // raw / 0.55 kB gzip (2.0162 MB / 681.5 kB, the index chunk 1.0156 MB). Both
 // are the sidebar and its event handling on the first screen, so the limits
 // rose by that much.
-export const LIMITS = { eagerBytes: 2_016_300, eagerGzipBytes: 681_550, largestChunkBytes: 1_015_600 }
+// The Dropdown scroll, shortcut hints, install links and the sidebar fold
+// were each measured alone; together they measure 2.0177 MB / 682.2 kB
+// raw / gzip, so the limits rose to that.
+export const LIMITS = { eagerBytes: 2_017_700, eagerGzipBytes: 682_200, largestChunkBytes: 1_015_600 }
 
 /** Each lazy surface must have a chunk of its own, outside the startup path. */
 export function lazySurfaceFailures(directory, names = LAZY_SURFACES) {

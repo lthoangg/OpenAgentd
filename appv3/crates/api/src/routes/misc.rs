@@ -338,7 +338,7 @@ async fn oauth_callback(AxPath(id): AxPath<String>, raw: Bytes) -> ApiResult<Res
     }
     let evs = events.lock().unwrap().clone();
     if let Some((_, d)) = evs.iter().find(|(e, _)| e == "failed") {
-        let msg = d.get("message").map(|m| m.as_str().map(String::from).unwrap_or_else(|| appv3_agent::pystr::py_str(m))).unwrap_or_else(|| "OAuth callback failed".into());
+        let msg = d.get("message").map(|m| m.as_str().map(String::from).unwrap_or_else(|| appv3_core::pyjson::py_str(m))).unwrap_or_else(|| "OAuth callback failed".into());
         return Err(ApiError::new(400, msg));
     }
     if evs.iter().any(|(event, _)| event == "success") {

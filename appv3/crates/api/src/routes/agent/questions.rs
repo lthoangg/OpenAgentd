@@ -91,7 +91,7 @@ fn validate_answers(questions: &[Value], answers: &[Vec<String>], max_chars: usi
         for o in q.get("options").and_then(|o| o.as_array()).into_iter().flatten() {
             let l = match o.get("label") {
                 Some(Value::String(s)) => s.clone(),
-                Some(other) => appv3_agent::pystr::py_str(other),
+                Some(other) => appv3_core::pyjson::py_str(other),
                 None => String::new(),
             };
             if !labels.contains(&l) {

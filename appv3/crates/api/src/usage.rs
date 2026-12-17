@@ -185,7 +185,7 @@ fn fmt_currency(amount: &Value, currency: &str) -> String {
     let Some(val) = py_float(amount) else {
         let shown = match amount {
             Value::String(s) => s.clone(),
-            o => appv3_agent::pystr::py_str(o),
+            o => appv3_core::pyjson::py_str(o),
         };
         return format!("{shown} {currency}");
     };
@@ -225,7 +225,7 @@ async fn deepseek_usage(credential_id: Option<&str>) -> Result<Value, UsageError
         if !item.is_object() {
             continue;
         }
-        let currency = item.get("currency").map(|c| c.as_str().map(String::from).unwrap_or_else(|| appv3_agent::pystr::py_str(c))).unwrap_or_else(|| "USD".into());
+        let currency = item.get("currency").map(|c| c.as_str().map(String::from).unwrap_or_else(|| appv3_core::pyjson::py_str(c))).unwrap_or_else(|| "USD".into());
         let total = item.get("total_balance").cloned().unwrap_or(json!("0.00"));
         if py_float(&total).unwrap_or(0.0) > 0.0 {
             positive = true;

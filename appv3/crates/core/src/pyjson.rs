@@ -30,6 +30,32 @@ pub fn py_type_name(v: &Value) -> &'static str {
     }
 }
 
+/// Python `repr()` of a JSON-decoded value.
+pub fn py_repr(v: &Value) -> String {
+    use crate::pystr::py_repr_str;
+    match v {
+        Value::Null => "None".into(),
+        Value::Bool(true) => "True".into(),
+        Value::Bool(false) => "False".into(),
+        Value::Number(n) => match n.as_f64().filter(|_| n.is_f64()) {
+            Some(f) => float_repr(f),
+            None => n.to_string(),
+        },
+        Value::String(s) => py_repr_str(s),
+        Value::Array(a) => format!("[{}]", a.iter().map(py_repr).collect::<Vec<_>>().join(", ")),
+        Value::Object(o) => format!("{{{}}}", o.iter().map(|(k, v)| format!("{}: {}", py_repr_str(k), py_repr(v))).collect::<Vec<_>>().join(", ")),
+    }
+}
+
+/// Python `str()` of a JSON-decoded value: a string as it is, anything
+/// else as its `repr()`.
+pub fn py_str(v: &Value) -> String {
+    match v {
+        Value::String(s) => s.clone(),
+        other => py_repr(other),
+    }
+}
+
 pub fn dumps(value: &Value) -> String {
     let mut out = String::new();
     write(value, &mut out, ", ", ": ", true);
@@ -212,6 +238,14 @@ fn write_str(s: &str, out: &mut String, ascii: bool) {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn values_render_like_python_repr_and_str() {
+        let v = json!({"a": [1, 2.5, null, true, "it's", "\u{1}"], "big": u64::MAX});
+        assert_eq!(py_repr(&v), format!("{{'a': [1, 2.5, None, True, \"it's\", '\\x01'], 'big': {}}}", u64::MAX));
+        assert_eq!(py_str(&json!("plain")), "plain");
+        assert_eq!(py_str(&json!(1.0)), "1.0");
+    }
 
     #[test]
     fn floats_match_python_repr() {

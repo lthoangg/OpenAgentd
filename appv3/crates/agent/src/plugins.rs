@@ -252,7 +252,7 @@ impl ToolPlugin for JsToolPlugin {
         let r = hook_call(EVENT_AFTER, self.js.call(&self.hooks, EVENT_AFTER, &[Value::Object(input), json!({"output": output.clone()})], Mode::Args)).await?;
         match r.args.as_ref().and_then(|a| a.get(1)).and_then(|o| o.get("output")) {
             Some(Value::String(s)) => *output = s.clone(),
-            Some(other) => *output = crate::pystr::py_str(other),
+            Some(other) => *output = appv3_core::pyjson::py_str(other),
             None => return Err("'output'".into()),
         }
         Ok(())

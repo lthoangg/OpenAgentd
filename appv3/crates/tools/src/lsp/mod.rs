@@ -50,30 +50,7 @@ pub async fn set_enabled(on: bool) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Python `str()` of a JSON-decoded value.
-pub(crate) fn py_str(v: &Value) -> String {
-    match v {
-        Value::Null => "None".into(),
-        Value::Bool(true) => "True".into(),
-        Value::Bool(false) => "False".into(),
-        Value::String(s) => s.clone(),
-        Value::Number(n) => match n.as_i64().or_else(|| n.as_u64().map(|u| u as i64)) {
-            Some(i) if !n.is_f64() => i.to_string(),
-            _ => appv3_core::pyjson::float_repr(n.as_f64().unwrap_or(0.0)),
-        },
-        other => py_repr(other),
-    }
-}
-
-/// Python `repr()` of a JSON-decoded value.
-pub(crate) fn py_repr(v: &Value) -> String {
-    match v {
-        Value::String(s) => crate::py_repr_str(s),
-        Value::Array(a) => format!("[{}]", a.iter().map(py_repr).collect::<Vec<_>>().join(", ")),
-        Value::Object(o) => format!("{{{}}}", o.iter().map(|(k, v)| format!("{}: {}", crate::py_repr_str(k), py_repr(v))).collect::<Vec<_>>().join(", ")),
-        other => py_str(other),
-    }
-}
+pub(crate) use appv3_core::pyjson::py_str;
 
 pub(crate) fn py_strip(s: &str) -> &str {
     s.trim_matches(|c: char| c.is_whitespace() || ('\u{1c}'..='\u{1f}').contains(&c))

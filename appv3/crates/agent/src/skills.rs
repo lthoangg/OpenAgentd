@@ -280,7 +280,7 @@ impl SkillInfo {
 fn meta_str(meta: &Map<String, Value>, key: &str) -> Option<String> {
     meta.get(key).map(|v| match v {
         Value::String(s) => s.clone(),
-        other => crate::pystr::py_str(other),
+        other => appv3_core::pyjson::py_str(other),
     })
 }
 

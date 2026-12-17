@@ -371,7 +371,7 @@ fn skill_meta(name: &str, meta: &serde_json::Map<String, Value>) -> (String, Opt
     if fm_name != Value::String(name.into()) {
         let shown = match &fm_name {
             Value::String(s) => s.clone(),
-            other => appv3_agent::pystr::py_str(other),
+            other => appv3_core::pyjson::py_str(other),
         };
         return (desc, Some(format!("Frontmatter name '{shown}' does not match directory name '{name}'.")));
     }

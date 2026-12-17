@@ -28,7 +28,6 @@ pub mod plan;
 pub mod plugins;
 pub mod profiles;
 pub mod prompts;
-pub mod pystr;
 pub mod question;
 pub mod question_expiry;
 pub mod queue;

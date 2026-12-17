@@ -310,6 +310,9 @@ fn sent_text(sent: &wm::Sent, call: &Call, follow_up: bool, notes: &[String]) ->
             None => text.push_str(&format!(" Created worktree '{}'.", created.name)),
         }
     }
+    if sent.other_checkout {
+        text.push_str(&format!(" It works in '{}' ({}).", sent.target.name, sent.target.path));
+    }
     for note in notes {
         text.push(' ');
         text.push_str(note);

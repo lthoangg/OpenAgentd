@@ -109,6 +109,7 @@ async fn worktrees_file_under_their_repo_and_leads_open_them() {
         MockProvider::text("Billing done."),
         MockProvider::text("Got billing."),
         MockProvider::text("Logout added."),
+        MockProvider::text("Tests added."),
         MockProvider::text("Merged on main."),
         MockProvider::text("Mapped here."),
         MockProvider::text("Notes read."),
@@ -190,6 +191,26 @@ async fn worktrees_file_under_their_repo_and_leads_open_them() {
     .unwrap();
     assert_eq!((sent.target.path.as_str(), sent.created_worktree.is_none(), sent.delivery), (auth_ws.as_str(), true, Delivery::Delivered));
     wait_turn(&auth_ws, &auth_sid).await;
+
+    // The repository and the session id are enough: the session's own
+    // checkout is where the message goes.
+    let to_auth = |session_id: &str| SendRequest {
+        source_session_id: app_sid.clone(),
+        source_workspace: app_ws.clone(),
+        workspace: "app".into(),
+        session_id: Some(session_id.into()),
+        message: "Add tests too.".into(),
+        ..Default::default()
+    };
+    let sent = wm::send(&pool, to_auth(&auth_sid)).await.unwrap();
+    assert_eq!((sent.target.path.as_str(), sent.other_checkout, sent.delivery), (auth_ws.as_str(), true, Delivery::Delivered));
+    wait_turn(&auth_ws, &auth_sid).await;
+    // A session in a folder of no checkout of the repository is still refused.
+    let elsewhere = root.join("elsewhere");
+    std::fs::create_dir_all(&elsewhere).unwrap();
+    let elsewhere_sid = new_session(&pool, &manager::validate_workspace(&elsewhere.display().to_string(), true).unwrap()).await;
+    let refused = wm::send(&pool, to_auth(&elsewhere_sid)).await.unwrap_err();
+    assert!(refused.contains("belongs to workspace") && refused.contains("not 'app'"), "{refused}");
     let worktrees = git(&app, &["worktree", "list", "--porcelain"]);
     assert_eq!(worktrees.matches("\nworktree ").count() + 1, 4, "main, app-fix, auth and billing only: {worktrees}");
 

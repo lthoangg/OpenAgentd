@@ -226,6 +226,9 @@ pub struct Sent {
     pub delivery: Delivery,
     /// Set when the send created a worktree: its branch.
     pub created_worktree: Option<CreatedWorktree>,
+    /// The session runs in another checkout of the repository the request
+    /// named, and the message went there (`target`).
+    pub other_checkout: bool,
     /// The sender's name for the session (`explorer#1`).
     pub handle: String,
 }
@@ -311,6 +314,28 @@ async fn resolve_checkout(pool: &DbPool, target: &Target, source_workspace: &str
     Ok((t, Some(CreatedWorktree { name: info.name, branch: info.branch })))
 }
 
+/// The checkout at `dir` when it belongs to `target`'s repository (its main
+/// checkout or any worktree), as a target; `None` for any other folder.
+async fn sibling_checkout(pool: &DbPool, targets: &[Target], target: &Target, dir: &str) -> Option<Target> {
+    if target.kind == "chat" || dir.is_empty() {
+        return None;
+    }
+    let repo = target.repo();
+    if let Some(t) = targets.iter().find(|t| t.kind != "chat" && same_path(&t.path, dir)) {
+        return same_path(t.repo(), repo).then(|| t.clone());
+    }
+    // A checkout git knows about but the app has not registered yet.
+    let source = match crate::worktrees::placement(Path::new(dir)).await {
+        crate::worktrees::Placement::Repo => dir.to_string(),
+        crate::worktrees::Placement::Worktree { source, .. } | crate::worktrees::Placement::Folder { source } => source,
+    };
+    if !same_path(&source, repo) {
+        return None;
+    }
+    crate::worktrees::register_workspace(pool, dir).await.ok()?;
+    registered_workspaces(pool).await.ok()?.into_iter().find(|t| same_path(&t.path, dir))
+}
+
 /// Send `req.message` to a session in another workspace as a user prompt.
 pub async fn send(pool: &DbPool, req: SendRequest) -> Result<Sent, String> {
     let err = |e: anyhow::Error| e.to_string();
@@ -344,11 +369,11 @@ pub async fn send(pool: &DbPool, req: SendRequest) -> Result<Sent, String> {
             worktree = None;
         }
     }
-    let (target, created_worktree) = match worktree {
+    let (mut target, created_worktree) = match worktree {
         Some(name) => resolve_checkout(pool, &target, &req.source_workspace, name).await?,
         None => (target, None),
     };
-    let ws = manager::validate_workspace(&target.path, true)?;
+    let mut ws = manager::validate_workspace(&target.path, true)?;
     let source_row = db::get_session(pool, &req.source_session_id).await.map_err(err)?;
     let source_name = targets.iter().find(|t| same_path(&t.path, &req.source_workspace)).map(|t| t.name.clone()).unwrap_or_else(|| basename(&req.source_workspace));
     let mut sent_from = Map::new();
@@ -366,6 +391,7 @@ pub async fn send(pool: &DbPool, req: SendRequest) -> Result<Sent, String> {
     extra.insert("sent_from".into(), Value::Object(sent_from));
 
     let source_uuid = codec::parse_uuid(&req.source_session_id);
+    let mut other_checkout = false;
     let (sid, existing) = match req.session_id.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
         Some(raw) => {
             let Some(u) = codec::parse_uuid(raw) else {
@@ -386,7 +412,17 @@ pub async fn send(pool: &DbPool, req: SendRequest) -> Result<Sent, String> {
                 return Err(format!("Session {sid} works for another session. Message that session instead."));
             }
             if !same_path(&row.workspace, &ws) {
-                return Err(format!("Session {sid} belongs to workspace '{}', not '{}'.", row.workspace, target.name));
+                // The session id alone says where the message goes when it
+                // runs in another checkout of the repository `workspace`
+                // names; a checkout named with `worktree` is kept to.
+                match sibling_checkout(pool, &targets, &target, &row.workspace).await {
+                    Some(t) if worktree.is_none() => {
+                        ws = manager::validate_workspace(&t.path, true)?;
+                        target = t;
+                        other_checkout = true;
+                    }
+                    _ => return Err(format!("Session {sid} belongs to workspace '{}', not '{}'.", row.workspace, target.name)),
+                }
             }
             (sid, true)
         }
@@ -489,7 +525,7 @@ pub async fn send(pool: &DbPool, req: SendRequest) -> Result<Sent, String> {
         req.reply,
         hops
     );
-    Ok(Sent { target, session_id: sid, delivery, created_worktree, handle: link.handle })
+    Ok(Sent { target, session_id: sid, delivery, created_worktree, other_checkout, handle: link.handle })
 }
 
 // ── list ─────────────────────────────────────────────────────────────────────

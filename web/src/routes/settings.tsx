@@ -11,7 +11,7 @@ import { useEffect } from 'react'
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router'
 import { LoadingSplash } from '@/components/LoadingSplash'
 import { SETTINGS_SECTIONS } from '@/components/settings/sections'
-import { isPluginId } from '@/lib/plugin-id'
+import { isPluginId } from '@/api/client/misc'
 import { MOVED_SECTIONS, useSettingsStore, type SettingsSection } from '@/stores/useSettingsStore'
 
 /** A sidebar page, or where an old page went; an editor needs its item, so links never name one. */

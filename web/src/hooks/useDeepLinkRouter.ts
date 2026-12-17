@@ -13,7 +13,7 @@ import { loadLastWorkspace } from '@/utils/workspace'
 import { isMobileApp } from '@/lib/mobile-app'
 import { deliveredKey, linkSequence } from '@/lib/link-sequence'
 import { isTelemetryRange, type TelemetryRange } from '@/stores/useTelemetryStore'
-import { isPluginId } from '@/lib/plugin-id'
+import { isPluginId } from '@/api/client/misc'
 
 /** Longest ``prompt`` a ``new`` link fills in; the rest is cut. */
 export const DEEP_LINK_PROMPT_MAX = 8000

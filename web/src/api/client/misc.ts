@@ -129,6 +129,15 @@ export interface PluginBundle {
   contributes?: { commands: number; panels: number; settings: boolean }
 }
 
+/**
+ * A plugin's name as the marketplace lists it: lowercase letters, digits and
+ * hyphens, starting with a letter, at most 40 characters (the server's
+ * `marketplace::valid_id`). A link naming anything else is refused.
+ */
+export function isPluginId(value: unknown): value is string {
+  return typeof value === 'string' && /^[a-z][a-z0-9-]{0,39}$/.test(value)
+}
+
 /** A plugin in the marketplace, pinned to a commit and a fingerprint of its files. */
 export interface MarketplacePlugin {
   /** The plugin's manifest name. */

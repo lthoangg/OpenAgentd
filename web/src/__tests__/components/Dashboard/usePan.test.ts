@@ -1,9 +1,15 @@
 import { describe, expect, it } from 'bun:test'
-import { clampPan, panToShow } from '@/components/Dashboard/usePan'
+import { centrePan, clampPan, panToShow } from '@/components/Dashboard/usePan'
 
 describe('Dashboard pan', () => {
   const view = { width: 800, height: 600 }
   const content = { width: 1200, height: 1000 }
+
+  it('rests centred along an axis the diagram fits in, at its start along one it overflows', () => {
+    expect(centrePan({ width: 600, height: 300 }, view)).toEqual({ x: 100, y: 150 })
+    expect(centrePan({ width: 1200, height: 301 }, view)).toEqual({ x: 0, y: 150 })
+    expect(centrePan(content, view)).toEqual({ x: 0, y: 0 })
+  })
 
   it('keeps part of the diagram on screen whichever way it moves', () => {
     expect(clampPan({ x: 50, y: -20 }, content, view)).toEqual({ x: 50, y: -20 })

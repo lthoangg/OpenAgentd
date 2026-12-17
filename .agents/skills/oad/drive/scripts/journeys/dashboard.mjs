@@ -66,6 +66,17 @@ export default async function dashboard({ page, expect, step, api, seedSession, 
     await expect(page.getByRole("button", { name: new RegExp(`dash-${run}: 1 session$`) })).toBeVisible()
   })
 
+  await step("the diagram rests in the middle of the Dashboard, not in its top-left corner", async () => {
+    const area = await page.getByRole("region", { name: "Dashboard" }).boundingBox()
+    const cards = await Promise.all([working, waiting, elsewhere].map((t) => card(t).boundingBox()))
+    const left = Math.min(...cards.map((b) => b.x))
+    // The repository box's "3 branches" sits 12px inside its right edge.
+    const branches = await page.getByText(/^\d+ branches$/).boundingBox()
+    const right = branches.x + branches.width + 12
+    expect(Math.abs((left - area.x) - (area.x + area.width - right))).toBeLessThan(8)
+    expect(Math.min(...cards.map((b) => b.y)) - area.y).toBeGreaterThan(80)
+  })
+
   await step("a session that asks a question stays on the Dashboard, marked as needing you", async () => {
     await expect(card(asking)).toHaveAccessibleName(/Needs you: Asks: Which table/)
   })
@@ -109,7 +120,7 @@ export default async function dashboard({ page, expect, step, api, seedSession, 
     for (const name of ["Open", "Stop", "Changes"]) await expect(page.getByRole("button", { name, exact: true })).toHaveCount(0)
   })
 
-  await step("a drag on empty space moves the whole diagram together, and Fit brings it back", async () => {
+  await step("a drag on empty space moves the whole diagram together, and Fit centres it again", async () => {
     const area = await page.getByRole("region", { name: "Dashboard" }).boundingBox()
     const before = [await card(working).boundingBox(), await card(elsewhere).boundingBox()]
     // An empty spot: the right end of the area, above the counts.

@@ -4,8 +4,9 @@
  * session at work across every workspace, in the main area where the chat
  * is, so what runs is seen without opening sessions one by one. Sessions
  * point to the repository + branch they work on; one line of counts under
- * the diagram is its legend. The diagram moves as a whole (`usePan`: drag
- * empty space, scroll or the trackpad; Fit brings it back); below 720px of
+ * the diagram is its legend. The diagram rests centred and moves as a whole
+ * (`usePan`: drag empty space, scroll or the trackpad; Fit centres it
+ * again); below 720px of
  * main area it is a scrolling list of cards instead. Loaded on first use
  * (`lazySurface`).
  */

@@ -250,4 +250,21 @@ describe('Dashboard', () => {
     await screen.findByText('Task a')
     expect(plane().style.transform).toBe('translate(0px, -50px)')
   })
+
+  it('rests a diagram smaller than the ground in its centre, and Fit centres it again', async () => {
+    width = 1000
+    const big = { offsetWidth: sizes.offsetWidth, offsetHeight: sizes.offsetHeight }
+    Object.assign(sizes, { offsetWidth: 600, offsetHeight: 400 })
+    try {
+      setup(busy)
+      await screen.findByText('Task a')
+      expect(plane().style.transform).toBe('translate(200px, 100px)')
+      fireEvent.wheel(ground(), { deltaX: 30, deltaY: 20 })
+      expect(plane().style.transform).toBe('translate(170px, 80px)')
+      fireEvent.click(screen.getByRole('button', { name: 'Fit' }))
+      expect(plane().style.transform).toBe('translate(200px, 100px)')
+    } finally {
+      Object.assign(sizes, big)
+    }
+  })
 })

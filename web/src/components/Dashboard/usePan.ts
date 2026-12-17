@@ -5,11 +5,15 @@
  * card, box and curve together. No zoom: text stays at its real size, so a
  * pinch (a wheel event with Control) is left to the browser. A press moves
  * nothing until it travels `PAN_THRESHOLD` px, so a click on the ground
- * stays a click. Fit puts the diagram back where it starts.
+ * stays a click. The diagram rests centred in the ground (along an axis it
+ * fits in; from the top or left edge along one it overflows) and stays
+ * centred as the window or the diagram changes size, until it is moved; Fit
+ * centres it again.
  *
- * The offset lives in a ref and is written to the DOM (no React state per
- * pointer move), and in a module variable, so leaving the Dashboard and
- * coming back (⌘E, the sidebar row) finds it where it was left.
+ * The offset (null while centred) lives in a ref and is written to the DOM
+ * (no React state per pointer move), and in a module variable, so leaving
+ * the Dashboard and coming back (⌘E, the sidebar row) finds it where it was
+ * left.
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
 
@@ -25,11 +29,16 @@ const LINE_PX = 16
 /** Where a press on these is the control's, not a pan. */
 const NOT_GROUND = 'button, a, input, textarea, select, [role="menu"], [data-dashboard-session], [data-dashboard-node], [data-dashboard-peek]'
 
-let remembered: Pan = { x: 0, y: 0 }
+let remembered: Pan | null = null
 
 /** Test seam: forget the remembered offset. */
 export function resetRememberedPan(): void {
-  remembered = { x: 0, y: 0 }
+  remembered = null
+}
+
+/** The resting offset: `content` centred in `view` along each axis it fits in, else at its start. */
+export function centrePan(content: Size, view: Size): Pan {
+  return { x: Math.max(0, Math.round((view.width - content.width) / 2)), y: Math.max(0, Math.round((view.height - content.height) / 2)) }
 }
 
 /** `pan`, kept so at least `KEEP` px of the diagram stays in the view. */
@@ -45,19 +54,26 @@ export function panToShow(pan: Pan, rect: { left: number; top: number; right: nu
 }
 
 export function usePan(viewRef: RefObject<HTMLElement | null>, planeRef: RefObject<HTMLElement | null>, enabled: boolean) {
-  const pan = useRef<Pan>(remembered)
+  /** Where the user moved the diagram; null while it rests centred. */
+  const pan = useRef<Pan | null>(remembered)
+  /** Where it is drawn now. */
+  const at = useRef<Pan>({ x: 0, y: 0 })
   const drag = useRef<{ id: number; x: number; y: number; from: Pan; moved: boolean } | null>(null)
-  const apply = useCallback((next: Pan) => {
+  const apply = useCallback((next: Pan | null) => {
     const view = viewRef.current
     const plane = planeRef.current
     if (!view || !plane) return
-    const clamped = clampPan(next, { width: plane.offsetWidth, height: plane.offsetHeight }, { width: view.clientWidth, height: view.clientHeight })
-    pan.current = clamped
-    remembered = clamped
+    const content = { width: plane.offsetWidth, height: plane.offsetHeight }
+    const room = { width: view.clientWidth, height: view.clientHeight }
+    const clamped = clampPan(next ?? centrePan(content, room), content, room)
+    pan.current = next && clamped
+    remembered = pan.current
+    at.current = clamped
     plane.style.transform = `translate(${clamped.x}px, ${clamped.y}px)`
     view.style.backgroundPosition = `${clamped.x}px ${clamped.y}px`
   }, [viewRef, planeRef])
-  // Every render may change the diagram's size: keep the offset in bounds.
+  // Every render may change the diagram's size: keep the offset in bounds
+  // (and a resting diagram centred).
   useLayoutEffect(() => {
     if (enabled) apply(pan.current)
     else if (planeRef.current) planeRef.current.style.transform = ''
@@ -65,21 +81,27 @@ export function usePan(viewRef: RefObject<HTMLElement | null>, planeRef: RefObje
   useEffect(() => {
     const view = viewRef.current
     if (!view || !enabled) return
+    // The ground changing size without a render (a taller window) too.
+    const observer = new ResizeObserver(() => apply(pan.current))
+    observer.observe(view)
     const onWheel = (event: WheelEvent) => {
       if (event.ctrlKey) return
       event.preventDefault()
       const unit = event.deltaMode === 1 ? LINE_PX : 1
       const dx = event.shiftKey && event.deltaX === 0 ? event.deltaY : event.deltaX
       const dy = event.shiftKey && event.deltaX === 0 ? 0 : event.deltaY
-      apply({ x: pan.current.x - dx * unit, y: pan.current.y - dy * unit })
+      apply({ x: at.current.x - dx * unit, y: at.current.y - dy * unit })
     }
     view.addEventListener('wheel', onWheel, { passive: false })
-    return () => view.removeEventListener('wheel', onWheel)
+    return () => {
+      observer.disconnect()
+      view.removeEventListener('wheel', onWheel)
+    }
   }, [apply, enabled, viewRef])
 
   const onPointerDown = (event: ReactPointerEvent<HTMLElement>) => {
     if (!enabled || event.button !== 0 || (event.target as Element).closest(NOT_GROUND)) return
-    drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, from: pan.current, moved: false }
+    drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, from: at.current, moved: false }
   }
   const onPointerMove = (event: ReactPointerEvent<HTMLElement>) => {
     const d = drag.current
@@ -102,7 +124,7 @@ export function usePan(viewRef: RefObject<HTMLElement | null>, planeRef: RefObje
     delete event.currentTarget.dataset.panning
     return d.moved
   }
-  const fit = useCallback(() => apply({ x: 0, y: 0 }), [apply])
+  const fit = useCallback(() => apply(null), [apply])
   /** Bring a focused element inside the plane into view. */
   const show = useCallback((element: Element) => {
     const view = viewRef.current
@@ -110,7 +132,9 @@ export function usePan(viewRef: RefObject<HTMLElement | null>, planeRef: RefObje
     const box = view.getBoundingClientRect()
     const r = element.getBoundingClientRect()
     const rect = { left: r.left - box.left, top: r.top - box.top, right: r.right - box.left, bottom: r.bottom - box.top }
-    apply(panToShow(pan.current, rect, { width: view.clientWidth, height: view.clientHeight }))
+    const next = panToShow(at.current, rect, { width: view.clientWidth, height: view.clientHeight })
+    // Already in view: a centred diagram stays centred.
+    if (next.x !== at.current.x || next.y !== at.current.y) apply(next)
   }, [apply, viewRef])
   return { onPointerDown, onPointerMove, end, fit, show }
 }

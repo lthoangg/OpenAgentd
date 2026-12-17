@@ -4,11 +4,11 @@ import {
   getPluginMarketplace,
   listPlugins,
   reloadPlugins,
-  removePluginBundle,
   setPluginBundleEnabled,
   type PluginBundle,
   type PluginsResponse,
 } from '@/api/client'
+import { removePluginBundle } from '@/api/client/plugin-updates'
 import { queryKeys } from './keys'
 
 /** How often to re-read the list while an enabled bundle is still starting. */

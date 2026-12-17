@@ -215,15 +215,6 @@ export async function setPluginBundleEnabled(name: string, enabled: boolean): Pr
   return res.json()
 }
 
-/**
- * Removes an installed plugin (v3 `api.plugin_install`): its folder, or only
- * the link when it is one. Its data folder stays.
- */
-export async function removePluginBundle(name: string): Promise<void> {
-  const res = await fetch(`${apiBaseUrl()}/plugins/bundles/${encodeURIComponent(name)}`, { method: 'DELETE' })
-  if (!res.ok) await parseDetailOrThrow(res, `DELETE /plugins/bundles/${name}`)
-}
-
 // ── Agent status derived from /agent/agents ─────────────────────────────────
 //
 // There is no separate status endpoint: this is a projection of

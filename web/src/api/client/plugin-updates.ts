@@ -71,3 +71,12 @@ export async function installPlugin({ id, rev }: { id: string; rev: string }): P
   })
   if (!res.ok) await parseDetailOrThrow(res, `POST /plugins/marketplace/${id}/install`)
 }
+
+/**
+ * Removes an installed plugin (v3 `api.plugin_install`): its folder, or only
+ * the link when it is one. Its data folder stays.
+ */
+export async function removePluginBundle(name: string): Promise<void> {
+  const res = await fetch(`${apiBaseUrl()}/plugins/bundles/${encodeURIComponent(name)}`, { method: 'DELETE' })
+  if (!res.ok) await parseDetailOrThrow(res, `DELETE /plugins/bundles/${name}`)
+}

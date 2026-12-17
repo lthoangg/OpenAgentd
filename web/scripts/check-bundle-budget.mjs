@@ -180,7 +180,13 @@ export const LAZY_SURFACES = ['SettingsModal', 'TelemetryOverlay', 'settings.plu
 // 681.4 kB): `withShortcut`, `aria-keyshortcuts` parsing, `useShortcutHint`
 // and the `IconButton` / `CloseButton` props run on the first screen's
 // buttons, so the limits rose by that much.
-export const LIMITS = { eagerBytes: 2_016_300, eagerGzipBytes: 681_500, largestChunkBytes: 1_014_500 }
+// Install links (`openagentd://plugin/<id>`, `/settings/plugins?install=<id>`)
+// added 0.9 kB raw / 0.24 kB gzip (2.0153 MB / 680.9 kB, the index chunk
+// 1.0146 MB): the deep-link case, the settings route reading `install` and
+// the store field the marketplace reads run before Settings loads. The
+// install dialog and Remove plugin are in the lazy Plugins page, and the
+// remove request moved out of the shared client. The limits rose by that much.
+export const LIMITS = { eagerBytes: 2_016_300, eagerGzipBytes: 681_500, largestChunkBytes: 1_014_600 }
 
 /** Each lazy surface must have a chunk of its own, outside the startup path. */
 export function lazySurfaceFailures(directory, names = LAZY_SURFACES) {

@@ -1,6 +1,6 @@
 //! `GET /api/modules`: the server's modules and the state of each.
 //!
-//! v3-only. `state` is `pending`, `running`, `stopped`, `failed` (its start
+//! `state` is `pending`, `running`, `stopped`, `failed` (its start
 //! returned `error`) or `blocked` (`error` names the dependency it waits
 //! for). `start_ms` is how long its last start took.
 

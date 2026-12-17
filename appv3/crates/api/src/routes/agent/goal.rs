@@ -1,4 +1,4 @@
-//! `/api/agent/sessions/{sid}/goal` — a session's goal (v3 only). A goal
+//! `/api/agent/sessions/{sid}/goal` — a session's goal. A goal
 //! starts when the user approves a plan review with `keep_going`
 //! (`questions.rs`), or later by running the approved plan as a goal (`POST`
 //! here); these routes also read, pause, resume, and clear it.

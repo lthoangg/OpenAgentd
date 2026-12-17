@@ -269,7 +269,7 @@ impl Span {
         g.events.push(json!({"name": name, "timestamp": now_ns(), "attributes": m}));
     }
 
-    /// `span.record_exception` (no Python traceback in v3).
+    /// `span.record_exception` (there is no Python traceback).
     pub fn record_exception(&self, qualified_type: &str, message: &str) {
         self.add_event("exception", vec![("exception.type", json!(qualified_type)), ("exception.message", json!(message))]);
     }

@@ -1,4 +1,4 @@
-//! `/api/settings/web-search` (v3 only): the ordered sources the
+//! `/api/settings/web-search`: the ordered sources the
 //! `web` tool's search tries, the model each provider source searches with,
 //! the Exa / Firecrawl keys, and a test search.
 //!

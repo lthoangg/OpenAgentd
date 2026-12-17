@@ -50,7 +50,7 @@ function setup(active: SessionResponse[], props: Parameters<typeof DashboardView
 }
 
 const busy = [
-  row('a', '/r/oad', 'working', { now: { kind: 'tool', label: 'shell · make verify-v3', tail: 'test ok' } }),
+  row('a', '/r/oad', 'working', { now: { kind: 'tool', label: 'shell · make verify-backend', tail: 'test ok' } }),
   row('b', '/r/oad', 'needs_input', { parent_session_id: 'a', agent_name: 'explorer#5', now: { kind: 'question', label: 'Asks: Which dates?' } }),
   row('c', '/wt/lsp', 'working'),
 ]
@@ -64,7 +64,7 @@ describe('Dashboard', () => {
     expect(pills).toHaveLength(2)
     expect(within(pills[0] as HTMLElement).getByText('main')).toBeTruthy()
     expect(within(pills[1] as HTMLElement).getByText('worktree')).toBeTruthy()
-    expect(screen.getByText('shell · make verify-v3')).toBeTruthy()
+    expect(screen.getByText('shell · make verify-backend')).toBeTruthy()
     expect(screen.getByText('explorer#5')).toBeTruthy()
     expect(document.querySelectorAll('[data-edge-state]')).toHaveLength(3)
     expect(document.querySelector('[data-edge-state="needs_input"]')).toBeTruthy()

@@ -45,11 +45,11 @@ export function useSessionsQuery() {
 /**
  * Sessions in one workspace, or in several checkouts at once (a repository
  * and its worktrees). A single path keeps the per-workspace key and filter;
- * several use the v3 ``workspaces`` filter, which an older server ignores, so
+ * several use the ``workspaces`` filter, which an older server ignores, so
  * callers filter the rows they show.
  *
  * Pinned sessions live in the sidebar's Pinned section, so they are left out
- * here (server-side on v3, and by ``select`` for an older server).
+ * here (server-side, and by ``select`` for an older server).
  */
 export function useWorkspaceSessionsQuery(
   workspace: string | readonly string[],

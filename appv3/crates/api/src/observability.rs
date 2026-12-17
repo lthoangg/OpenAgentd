@@ -25,15 +25,15 @@
 //! cover traces without an `agent_run` span (a turn still running;
 //! compaction and failed runs recorded before v3.21) and turns recorded
 //! before spans carried a workspace.
-//! Also v3: a `session` filter and the `by_session` breakdown, under the
+//! Also: a `session` filter and the `by_session` breakdown, under the
 //! same per-turn rule (spans outside a run use their own conversation id
 //! and their own `provider:model`). The session filter is a set: the route
 //! adds the selected session's sub-agent sessions.
-//! Also v3: streaming speed from `chat` spans — time to first chunk
+//! Also: streaming speed from `chat` spans — time to first chunk
 //! (`latency_ms.ttft_*`, `by_model[].ttft_p50_ms`) and output tokens per
 //! second (`output_tps`, `by_model[].output_tps_p50`). Calls recorded
 //! before spans carried them count as calls but not as samples.
-//! Also v3: `by_session` rolls agent sessions up under their lead (the
+//! Also: `by_session` rolls agent sessions up under their lead (the
 //! session at the top of the chain that started them, `SessionLeads`):
 //! leads are ranked and limited by `with_agents`, their own numbers plus
 //! every agent's, and each lead's agents follow it with `lead_session_id`.

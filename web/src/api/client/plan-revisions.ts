@@ -1,6 +1,6 @@
 /**
  * Earlier revisions of a session plan, for "Changes since rev X". The server
- * keeps every revision of the current plan from v3 releases that store them
+ * keeps every revision of the current plan from the releases that store them
  * on; a plan saved before that lists only later ones, and an older server
  * has no such route (404 reads as "nothing kept").
  */

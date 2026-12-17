@@ -1,5 +1,5 @@
 /**
- * The server's self-update API (v3; `capabilities` includes
+ * The server's self-update API (`capabilities` includes
  * "api.server_update"). A server `agentd server start` launched updates
  * itself, and a desktop app that installs its own updates (macOS, Windows)
  * updates its server by updating itself (`method: 'desktop_app'`); any other

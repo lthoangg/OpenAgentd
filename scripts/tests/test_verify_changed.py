@@ -26,7 +26,7 @@ spec.loader.exec_module(mod)
 # paths-filter output that switches the gate's job on. None: no CI job runs
 # the gate (verify-signing needs macOS; CI's tooling job runs on Linux).
 CI = {
-    "verify-v3": ("appv3.yml", None),
+    "verify-backend": ("appv3.yml", None),
     "verify-web": ("web.yml", None),
     "verify-cloud": ("cloud.yml", None),
     "verify-scripts": ("docs.yml", None),
@@ -59,13 +59,13 @@ def _example(glob: str) -> str:
 
 def test_a_change_selects_every_surface_that_builds_or_reads_it():
     assert mod.targets_for(["web/src/App.tsx"]) == ["verify-web"]
-    assert mod.targets_for(["appv3/crates/api/src/lib.rs"]) == ["verify-v3"]
+    assert mod.targets_for(["appv3/crates/api/src/lib.rs"]) == ["verify-backend"]
     # The backend and the phone link the protocol crate.
-    assert mod.targets_for(["native/cloud/src/lib.rs"]) == ["verify-cloud", "verify-v3", "verify-mobile"]
+    assert mod.targets_for(["native/cloud/src/lib.rs"]) == ["verify-cloud", "verify-backend", "verify-mobile"]
     # Web tests hold the menu's shortcuts to the in-app table.
     assert mod.targets_for(["desktop/src-tauri/src/menu.rs"]) == ["verify-scripts", "verify-web", "verify-desktop"]
-    assert mod.targets_for(["appv3/crates/agent/data/sse_events.json"]) == ["verify-web", "verify-v3"]
-    assert mod.targets_for(["appv3/crates/preview/assets/inspector.js"]) == ["verify-web", "verify-v3", "verify-desktop"]
+    assert mod.targets_for(["appv3/crates/agent/data/sse_events.json"]) == ["verify-web", "verify-backend"]
+    assert mod.targets_for(["appv3/crates/preview/assets/inspector.js"]) == ["verify-web", "verify-backend", "verify-desktop"]
     assert mod.targets_for(["install.sh", "mobile/scripts/publish-apk.sh"]) == ["verify-scripts"]
     # The signing test is out of verify-scripts; a signing change still runs it.
     assert mod.targets_for(["desktop/scripts/sign-macos-release.sh"]) == ["verify-scripts", "verify-signing"]
@@ -185,7 +185,7 @@ def test_a_change_to_text_the_model_reads_runs_the_always_on_budget_test(path: s
     # tests/model_facing_text.rs (a_coding_leads_always_on_text_stays_within_its_budget)
     # is in appv3-agent: every tool description and prompt that feeds the
     # lead's always-on text must select that package.
-    assert "verify-v3" in mod.targets_for([path])
+    assert "verify-backend" in mod.targets_for([path])
     assert "appv3-agent" in mod.v3_packages([path], mod.workspace_crates(REPO_ROOT))
 
 

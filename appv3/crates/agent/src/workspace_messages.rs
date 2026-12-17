@@ -1,4 +1,4 @@
-//! Handing work to another session (v3 only), the send path behind `team`:
+//! Handing work to another session, the send path behind `team`:
 //! a session sends a user prompt to a session it starts (always a delegate:
 //! its own copy, `delegation::engine`) or to an existing one, in this
 //! workspace or another registered one, and, when it asks for one, gets

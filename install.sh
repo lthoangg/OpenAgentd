@@ -258,7 +258,7 @@ verify_sha256() {
 }
 
 # OpenAgentd v2 was a Python package. Its uv/pipx shim usually sits in
-# ~/.local/bin too, so remove it *before* placing v3 (uninstalling later
+# ~/.local/bin too, so remove it *before* placing the new binary (uninstalling later
 # could delete the new binary). A pip install cannot be removed safely from
 # here; the PATH check at the end points it out instead.
 remove_v2() {

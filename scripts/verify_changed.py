@@ -5,7 +5,7 @@
 listed for it in ``RULES``, so a change is checked by every surface that
 compiles or reads it, not only by the one it lives in.
 
-Inside a gate, the tests narrow to the change: ``verify-v3`` tests the
+Inside a gate, the tests narrow to the change: ``verify-backend`` tests the
 changed crates and every crate depending on them, and ``verify-web`` runs
 the tests that import a changed file (Bun's ``--changed``) plus the tests
 that read files from disk. A change that can reach everything (Cargo.lock,
@@ -37,13 +37,13 @@ ROOT = Path(__file__).resolve().parent.parent
 # fails when the workflow that runs a gate in CI is not triggered by a path
 # listed for it here.
 RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
-    ("appv3/**", ("verify-v3",)),
+    ("appv3/**", ("verify-backend",)),
     ("web/**", ("verify-web",)),
     ("scripts/**", ("verify-scripts",)),
     ("desktop/src-tauri/**", ("verify-desktop",)),
     ("mobile/src-tauri/**", ("verify-mobile",)),
     # Cargo path dependencies: a crate change rebuilds everything linking it.
-    ("native/cloud/**", ("verify-cloud", "verify-v3", "verify-mobile")),
+    ("native/cloud/**", ("verify-cloud", "verify-backend", "verify-mobile")),
     ("native/shell-core/**", ("verify-shell-core", "verify-desktop", "verify-mobile")),
     ("mobile/android-plugin/**", ("verify-mobile",)),
     # The preview script: the desktop shell compiles it in for public sites.
@@ -91,7 +91,7 @@ ORDER = (
     "verify-web",
     "verify-shell-core",
     "verify-cloud",
-    "verify-v3",
+    "verify-backend",
     "verify-desktop",
     "verify-mobile",
 )
@@ -134,7 +134,7 @@ def v3_packages(paths: list[str], crates: dict[str, tuple[str, set[str]]]) -> li
     dependency such as native/cloud) can reach every package."""
     touched: set[str] = set()
     for path in paths:
-        if "verify-v3" not in targets_for([path]):
+        if "verify-backend" not in targets_for([path]):
             continue
         match = CRATE.match(path)
         if not match or match.group(1) not in crates:
@@ -249,10 +249,10 @@ def main() -> int:
         print(f"verify_changed: nothing changed against {base}")
         return 0
     targets = ["verify-quick", *targets_for(paths)]
-    if "verify-v3" in targets:
+    if "verify-backend" in targets:
         packages = v3_packages(paths, workspace_crates(ROOT))
         if packages is not None:
-            targets.append("V3_PACKAGES=" + " ".join(f"-p {name}" for name in packages))
+            targets.append("BACKEND_PACKAGES=" + " ".join(f"-p {name}" for name in packages))
     if "verify-web" in targets and web_tests_changed_only(paths, ROOT):
         targets.append(f"WEB_TESTS=--changed={merge_base(ROOT, base)} src/__tests__")
         targets.append("WEB_DISK_TESTS=" + " ".join(disk_reading_tests(ROOT)))

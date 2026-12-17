@@ -57,7 +57,7 @@ Its traps, re-read before trusting a similar analysis:
 4. **A call a `script` makes is not context.** Its result goes to the script, never to the
    model, so the volume table counts it apart (`nested_MB`) from what the model read (`ctx_MB`).
 
-v3 logs no `tool_result_preview` records, so the no-hit columns only fill from v2-era logs.
+The Rust server logs no `tool_result_preview` records, so the no-hit columns only fill from v2-era logs.
 
 ## Common patterns
 
@@ -70,11 +70,11 @@ v3 logs no `tool_result_preview` records, so the no-hit columns only fill from v
 - **Context length exceeded**: summarization thresholds in `agent/src/hooks/summarization.rs`.
 - **History repair noise**: `openai_strip_incomplete_assistant_tool_calls` and
   `openai_drop_orphan_tool_message` warn when interrupted turns are cleaned up on load.
-- **Plugins**: v3 loads `.ts` / `.js` plugins from `<config>/plugins` through QuickJS
+- **Plugins**: the server loads `.ts` / `.js` plugins from `<config>/plugins` through QuickJS
   (`appv3/crates/jsplugin`); `.py` files there are v2 leftovers and are ignored.
   Dev and production config roots are separate: a plugin fixed in one is not fixed in the other.
 
 ## After a fix
 
-Run `make verify-v3` (plus `make verify-web` for wire changes) and re-run the script
+Run `make verify-backend` (plus `make verify-web` for wire changes) and re-run the script
 that showed the problem over a window that starts after the fix.

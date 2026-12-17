@@ -40,7 +40,7 @@ describe("ToolCall — shell display", () => {
   })
 
   it("shows a background call as started, with its command number, not as output or a failure", () => {
-    const args = JSON.stringify({ command: "make verify-v3", background: true, wait: true })
+    const args = JSON.stringify({ command: "make verify-backend", background: true, wait: true })
     const result = "[Started in the background: command 3]\nOutput: /data/sessions/s1/commands/3.log\nIts result arrives as a message when it exits."
     render(<ToolCall name="shell" args={args} done result={result} />)
     const row = document.querySelector("[data-tool-label]") as HTMLElement

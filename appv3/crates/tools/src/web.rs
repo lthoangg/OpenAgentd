@@ -13,7 +13,7 @@
 //! The search half, with its keyed sources, is in
 //! [`crate::web_search`].
 //!
-//! v3 addition: known anti-bot interstitials become a typed "browser
+//! Known anti-bot interstitials become a typed "browser
 //! verification" error instead of junk content.
 
 use crate::args::Args;

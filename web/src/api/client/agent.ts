@@ -58,9 +58,9 @@ export async function postAgentChat(
   mentions?: string[],
   /** With ``interrupt``: leave the session's active goal active (Stop & send). */
   keepGoal = false,
-  /** The account a new session's draft was pinned to (v3); ignored when null. */
+  /** The account a new session's draft was pinned to; ignored when null. */
   credentialId: string | null = null,
-  /** "Queue until done": a message that queues waits for the running turn to end (v3). */
+  /** "Queue until done": a message that queues waits for the running turn to end. */
   holdUntilTurnEnd = false,
 ): Promise<AgentChatResponse> {
   const formData = new FormData()
@@ -481,7 +481,7 @@ export async function listSessions(
     pinned?: boolean
     /** Leave out agent sessions; they fold under their lead (ignored with `query`). */
     topLevel?: boolean
-    /** The agents this session started, oldest first, in one page (v3). */
+    /** The agents this session started, oldest first, in one page. */
     parent?: string
   },
   signal?: AbortSignal,
@@ -568,7 +568,7 @@ export async function updateSessionTitle(id: string, title: string): Promise<Ses
 }
 
 /**
- * Save how the session's next message runs (v3): a present key sets it,
+ * Save how the session's next message runs: a present key sets it,
  * ``null`` clears it (the agent's model or level, or Auto for the account).
  */
 export async function updateSessionRunSettings(
@@ -597,7 +597,7 @@ export async function deleteSession(id: string, options?: { removeWorktree?: boo
   return res.json()
 }
 
-/** Pin or unpin a session in the sidebar (v3). Pinning keeps its `updated_at`. */
+/** Pin or unpin a session in the sidebar. Pinning keeps its `updated_at`. */
 export async function setSessionPinned(id: string, pinned: boolean): Promise<SessionResponse> {
   const res = await fetch(`${apiBaseUrl()}/agent/sessions/${id}`, {
     method: 'PATCH',

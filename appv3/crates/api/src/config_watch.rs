@@ -1,4 +1,4 @@
-//! `config_changed` global events for the settings UI (v3-only).
+//! `config_changed` global events for the settings UI.
 //!
 //! The agent settings, skills, commands, snippets, plugins, `mcp.json` and
 //! the other config files can be edited outside the UI (an editor, `git pull` of a

@@ -89,7 +89,7 @@ jobs:
           tool: nextest
 
       # One process per test, tests of every binary in parallel: the same
-      # runner `make verify-v3` uses.
+      # runner `make verify-backend` uses.
       - name: Cargo test
         run: cargo nextest run --locked --workspace --no-fail-fast
 

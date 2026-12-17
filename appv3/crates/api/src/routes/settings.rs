@@ -115,7 +115,7 @@ async fn get_summarization() -> ApiResult<Response> {
     Ok(json(summarization_json(&cfg.summarization)))
 }
 
-/// `idle_compaction` and `idle_compaction_percent` (v3 only) keep their
+/// `idle_compaction` and `idle_compaction_percent` keep their
 /// stored values when the body omits them, so older clients that send only
 /// the threshold leave them alone.
 async fn put_summarization(raw: Bytes) -> ApiResult<Response> {
@@ -159,7 +159,7 @@ async fn get_title() -> ApiResult<Response> {
     Ok(json(title_json(&cfg.title_generation)))
 }
 
-/// `update_after_compaction` (v3 only) keeps its stored value when the body
+/// `update_after_compaction` keeps its stored value when the body
 /// omits it, so older clients leave it alone. `wait_timeout_seconds`, which
 /// clients before v3.49 still send, is accepted and ignored: nothing waits
 /// for a title any more.
@@ -184,7 +184,7 @@ async fn put_title(raw: Bytes) -> ApiResult<Response> {
     Ok(json(title_json(&saved)))
 }
 
-// ── goals (v3 only) ─────────────────────────────────────────────────────────
+// ── goals ─────────────────────────────────────────────────────────
 
 fn goals_json(g: &rs::GoalSettings) -> Value {
     json!({
@@ -229,7 +229,7 @@ async fn put_goals(raw: Bytes) -> ApiResult<Response> {
     Ok(json(goals_json(&saved)))
 }
 
-// ── telemetry retention (v3 only) ───────────────────────────────────────────
+// ── telemetry retention ───────────────────────────────────────────
 
 fn questions_json(q: &rs::questions::QuestionSettings) -> Value {
     json!({

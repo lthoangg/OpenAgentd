@@ -98,18 +98,18 @@ Key design rules:
 
 Run `make verify-changed` before you open a PR. It picks the `verify-*`
 targets from the paths you changed, including the surfaces that compile or
-read them. `make verify` runs the whole portable set (`verify-v3`,
+read them. `make verify` runs the whole portable set (`verify-backend`,
 `verify-scripts`, `verify-web`, `verify-docs`, `verify-version`). Native
 targets require local platform dependencies. Check the nearest `AGENTS.md`
 before changing a subsystem.
 
-### Backend (v3, Rust)
+### Backend (Rust)
 
 ```bash
 make run                                 # start server on :8000
 make dev                                 # server + web UI (Vite :5173)
 make dev PORT=8001 WEB_PORT=5174         # another checkout at the same time (own .openagentd/dev/)
-make verify-v3                           # fmt check, clippy -D warnings, tests (needs cargo-nextest)
+make verify-backend                           # fmt check, clippy -D warnings, tests (needs cargo-nextest)
 cargo nextest run --manifest-path appv3/Cargo.toml -p appv3-api   # one crate
 ```
 
@@ -134,7 +134,7 @@ Migrations run automatically when the server starts — no manual step needed. I
 
 ### Rust
 
-- Format with `cargo fmt --all` (see `appv3/rustfmt.toml`); `make verify-v3`
+- Format with `cargo fmt --all` (see `appv3/rustfmt.toml`); `make verify-backend`
   rejects unformatted code and any clippy warning.
 
 ### TypeScript
@@ -167,7 +167,7 @@ throw-away `HOME`/XDG roots, so no external services or user data are needed.
 Add focused regression coverage for changed behavior where practical.
 
 ```bash
-make verify-v3                                              # full check
+make verify-backend                                              # full check
 cargo nextest run --manifest-path appv3/Cargo.toml -p appv3-api   # one crate
 ```
 

@@ -20,7 +20,7 @@ implementation, fix the root cause, then run the surface's full suite.
 
 | Surface | Focused | Full gate |
 |---|---|---|
-| Backend `appv3/` | `cargo nextest run --manifest-path appv3/Cargo.toml -p <crate> [name_filter]` | `make verify-v3` (fmt check, clippy `-D warnings`, all tests under `cargo nextest`) |
+| Backend `appv3/` | `cargo nextest run --manifest-path appv3/Cargo.toml -p <crate> [name_filter]` | `make verify-backend` (fmt check, clippy `-D warnings`, all tests under `cargo nextest`) |
 | Web `web/` | `cd web && bun test --parallel src/__tests__/<path>.test.tsx` | `make verify-web` (oxlint, `tsc -b` incl. tests, full suite) |
 | Shared native crate | `cd native/shell-core && cargo test <filter>` | `make verify-shell-core` |
 | Desktop shell | see `references/native.md` | `make verify-desktop` |
@@ -34,7 +34,7 @@ integration files run with `--test <file_stem>`, except in `appv3-agent`,
 `cargo nextest run -p <crate> <file_stem>::`. Use nextest for these four: plain
 `cargo test` runs their tests as threads of one process, and tests that set
 process-wide state (home folder, settings) then collide. `make verify` runs the portable
-set (v3, scripts, web, docs, version); `make verify-native` runs the four native targets.
+set (backend, scripts, web, docs, version); `make verify-native` runs the four native targets.
 On macOS the first run of each newly linked test binary can wait for a malware
 scan. Adding the terminal or app that runs cargo under
 System Settings → Privacy & Security → Developer Tools turns the scan off;

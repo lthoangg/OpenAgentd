@@ -1,4 +1,4 @@
-//! Persistence layer for OpenAgentd v3.
+//! Persistence layer for OpenAgentd.
 //!
 //! See [`codec`] for the on-disk encoding and [`migrations`] for
 //! schema/version handling.

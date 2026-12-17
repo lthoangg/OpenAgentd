@@ -82,7 +82,7 @@ function Test-MsiFile([string]$Path) {
 }
 
 # OpenAgentd v2 was a Python package; its uv/pipx shim would shadow or
-# collide with the v3 binary.
+# collide with the native binary.
 function Remove-V2 {
     if (Get-Command uv -ErrorAction SilentlyContinue) {
         $tools = (& uv tool list 2>$null) -join "`n"

@@ -38,7 +38,7 @@ async fn queued_queries_use_the_queued_index() {
     }
 }
 
-/// v3's extra indexes must not take the history page off `(seq, id)`.
+/// The extra `session_messages` indexes must not take the history page off `(seq, id)`.
 #[tokio::test]
 async fn history_page_keeps_the_seq_index() {
     let dir = tempfile::tempdir().unwrap();

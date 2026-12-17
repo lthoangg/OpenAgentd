@@ -91,7 +91,7 @@ fn basename(p: &str) -> String {
     Path::new(p).file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default()
 }
 
-/// `POST /agent/workspace/relocate {from, to, dry_run?}` (v3 addition): a
+/// `POST /agent/workspace/relocate {from, to, dry_run?}`: a
 /// sidebar repository (its folder renamed, moved, or copied) takes the
 /// folder `to`, keeping its sessions, worktrees, scheduled tasks and
 /// groups. `dry_run` answers what would move, for the confirmation.

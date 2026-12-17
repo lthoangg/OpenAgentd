@@ -32,7 +32,7 @@ export function useBackendStatusQuery() {
   })
 }
 
-/** Server capability names that replace polling or unlock v3-only features. */
+/** Server capability names that replace polling or unlock features. */
 export const CAPABILITY = {
   plugins: 'api.plugins',
   configEvents: 'events.config_changed',

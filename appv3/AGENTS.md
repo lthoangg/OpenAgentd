@@ -1,4 +1,4 @@
-# Rust backend (v3)
+# Rust backend
 
 The `agentd` backend: the CLI release binary and the desktop sidecar. The
 reasons behind the rules below are in the doc comments of the code they
@@ -8,7 +8,7 @@ govern: `core/src/machine.rs`, `kernel/src/lib.rs`, `api/src/modules.rs`,
 ## Commands
 
 ```bash
-make verify-v3            # from the root: fmt --check, clippy -D warnings, all tests
+make verify-backend            # from the root: fmt --check, clippy -D warnings, all tests
 cargo fmt --all           # from appv3/, while iterating
 cargo nextest run -p appv3-api   # one crate, from appv3/
 ```

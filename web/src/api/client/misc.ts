@@ -41,7 +41,7 @@ export function health(): Promise<HealthResponse> {
   return healthWithin(HEALTH_TIMEOUT_MS)
 }
 
-// ── Plugins (v3 only: `capabilities` includes "api.plugins") ────────────────
+// ── Plugins (`capabilities` includes "api.plugins") ────────────────
 
 export interface PluginsResponse {
   /** The plugin directories. */

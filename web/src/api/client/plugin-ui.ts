@@ -114,7 +114,7 @@ export interface ThemeEntry {
   error?: string
 }
 
-/** Theme files (v3; `capabilities` includes "api.themes"). */
+/** Theme files (`capabilities` includes "api.themes"). */
 export async function listThemes(): Promise<{ themes: ThemeEntry[] }> {
   const res = await fetch(`${apiBaseUrl()}/plugins/themes`)
   if (!res.ok) await parseDetailOrThrow(res, 'listThemes')

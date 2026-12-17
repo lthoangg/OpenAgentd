@@ -2,7 +2,7 @@
 //! heal, request-body build, provider stream parsing, Codex provider build.
 //!
 //! Ignored by default; it is a module of this binary so that every
-//! `make verify-v3` compiles it. `scripts/perf/run-backend.sh` runs it in
+//! `make verify-backend` compiles it. `scripts/perf/run-backend.sh` runs it in
 //! release mode, and copies this file into an older checkout to compare.
 //!
 //!   cargo test --release -p appv3-agent --test integration perf_bench:: -- --ignored --nocapture

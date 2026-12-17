@@ -1,5 +1,5 @@
 //! `GET|PUT /api/server/name`: what this computer is called in the apps'
-//! lists (v3 only; `api.server_name` in the health capabilities).
+//! lists (`api.server_name` in the health capabilities).
 //!
 //! The name starts as the computer's host name and is changed from any
 //! client that may use the server, like its other settings. An app reads it

@@ -20,7 +20,7 @@ const EXPLORER: WaitingItem = { kind: 'session', session_id: 'sub-2', title: 'Ma
 const CLOUD: WaitingItem = { kind: 'session', session_id: 'other-1', title: 'Add the offer route', label: 'code#1', workspace: '/r/agentd-cloud', state: 'needs_input' }
 const IDLE: WaitingItem = { kind: 'session', session_id: 'sub-3', title: 'Finished the audit', label: 'explorer#2', workspace: '/repo', state: 'idle' }
 const startedAgo = (seconds: number) => Math.floor(Date.now() / 1000) - seconds
-const BUILD: WaitingItem = { kind: 'command', session_id: 'lead-1', number: 3, title: 'Run the backend check', label: 'make verify-v3', workspace: '', state: 'working', waited: true, started_at: startedAgo(134) }
+const BUILD: WaitingItem = { kind: 'command', session_id: 'lead-1', number: 3, title: 'Run the backend check', label: 'make verify-backend', workspace: '', state: 'working', waited: true, started_at: startedAgo(134) }
 const SERVER: WaitingItem = { kind: 'command', session_id: 'lead-1', number: 2, title: null, label: 'make dev', workspace: '', state: 'working', waited: false, started_at: startedAgo(720) }
 
 function renderLine(items: WaitingItem[] | undefined, sessionId = 'lead-1', openCommand: ((number: number, title: string) => void) | null = null) {

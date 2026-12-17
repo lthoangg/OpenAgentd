@@ -21,8 +21,8 @@ pub struct TitleGenerationSettings {
     pub enabled: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub model: Option<String>,
-    /// Retitle a session from its summary after each compaction (v3 only,
-    /// opt-in). Written only when on, so existing files stay unchanged.
+    /// Retitle a session from its summary after each compaction
+    /// (opt-in). Written only when on, so existing files stay unchanged.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub update_after_compaction: bool,
 }
@@ -73,7 +73,7 @@ impl SummarizationSettings {
 
 /// `goals` — limits of the goal an approved plan runs ("Approve and
 /// keep going"), whether goal turns may ask questions, and whether that
-/// is the main button on a plan review (v3 only). Written only when it differs
+/// is the main button on a plan review. Written only when it differs
 /// from the default, so files stay unchanged. The completion check always
 /// runs on the session's own model, so it reuses the turn's prompt cache.
 /// A goal has no token budget; a `token_budget` left in an older file is
@@ -128,7 +128,7 @@ impl GoalSettings {
     }
 }
 
-/// `telemetry` — how long local spans are kept (v3 only).
+/// `telemetry` — how long local spans are kept.
 /// Written only when it differs from the default, so files stay unchanged.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
@@ -210,7 +210,7 @@ pub struct AgentSettings {
     pub thinking_level: Option<String>,
 }
 
-/// `tools` — tools taken away from every agent (v3 only, no UI;
+/// `tools` — tools taken away from every agent (no UI;
 /// `appv3_agent::tool_registry::Held` applies it). Written only when set,
 /// so existing files stay unchanged.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
@@ -269,7 +269,7 @@ pub struct RuntimeSettings {
     /// unset (`GET|PUT /api/server/name`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub computer_name: Option<String>,
-    /// Where the `web` tool's search gets results (v3 only). Written only when it
+    /// Where the `web` tool's search gets results. Written only when it
     /// differs from the default, so existing files stay unchanged.
     #[serde(skip_serializing_if = "WebSearchSettings::is_default")]
     pub web_search: WebSearchSettings,

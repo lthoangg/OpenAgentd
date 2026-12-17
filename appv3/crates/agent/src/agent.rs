@@ -833,7 +833,7 @@ impl Agent {
             if let Some(t) = state.meta_str("thinking_level") {
                 extra.insert("thinking_level".into(), json!(t));
             }
-            // Additive v3 keys: the stored credential (key or account) that
+            // Additive keys: the stored credential (key or account) that
             // answered, so the transcript can name it after a reload.
             if let Some((id, label)) = active.provider.served_credential() {
                 extra.insert("credential_id".into(), json!(id));

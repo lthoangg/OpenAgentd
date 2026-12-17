@@ -15,7 +15,7 @@ const STARTED = '[Started in the background: command 3]\nOutput: /data/sessions/
 describe('ToolCall — background command output', () => {
   it('opens the started command by its number from the row itself', () => {
     const opened: [number, string][] = []
-    const args = JSON.stringify({ command: 'make verify-v3', background: true, wait: true })
+    const args = JSON.stringify({ command: 'make verify-backend', background: true, wait: true })
     render(
       <OpenCommandContext.Provider value={(number, title) => opened.push([number, title])}>
         <ToolCall name="shell" args={args} done result={STARTED} />
@@ -24,13 +24,13 @@ describe('ToolCall — background command output', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Open output of command 3' }))
     expect(opened.length).toBe(1)
     expect(opened[0][0]).toBe(3)
-    expect(opened[0][1]).toContain('make verify-v3')
+    expect(opened[0][1]).toContain('make verify-backend')
     // No separate chip: the row is the only control.
     expect(screen.queryByText('Open output')).toBeNull()
   })
 
   it('looks busy, with a clock, while the command runs, and settles once it ends', () => {
-    const args = JSON.stringify({ command: 'make verify-v3', background: true })
+    const args = JSON.stringify({ command: 'make verify-backend', background: true })
     const row = (running: Map<number, number | null>) => (
       <RunningCommandsContext.Provider value={running}>
         <ToolCall name="shell" args={args} done result={STARTED} durationMs={40} />

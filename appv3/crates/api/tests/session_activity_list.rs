@@ -62,13 +62,13 @@ async fn the_active_list_says_what_each_session_does_now() {
     let store = appv3_agent::store();
     store.init_turn(&busy_id, false);
     store.push_event(&busy_id, &appv3_agent::events::tool_call("a", Some("t1"), "shell", None), false);
-    store.push_event(&busy_id, &appv3_agent::events::tool_start("a", Some("t1"), "shell", Some("{\"command\":\"make verify-v3\"}")), false);
+    store.push_event(&busy_id, &appv3_agent::events::tool_start("a", Some("t1"), "shell", Some("{\"command\":\"make verify-backend\"}")), false);
     store.push_event(&busy_id, &appv3_agent::events::tool_output_delta("a", Some("t1"), "shell", "test a ... ok\n", 1), false);
     appv3_db::create_pending_question(&pool, &asking.id, "t2", &[json!({"question": "Which dates work for you?"})]).await.unwrap();
 
     let (_, list) = local_app::call(&app, "GET", &format!("/api/agent/sessions?active=true&workspaces={ws}"), None).await;
     let now_of = |id: &str| list["data"].as_array().unwrap().iter().find(|r| r["id"] == json!(id)).map(|r| r["now"].clone()).unwrap_or(Value::Null);
-    assert_eq!(now_of(&busy_id), json!({"kind": "tool", "label": "shell · make verify-v3", "tail": "test a ... ok"}), "{list}");
+    assert_eq!(now_of(&busy_id), json!({"kind": "tool", "label": "shell · make verify-backend", "tail": "test a ... ok"}), "{list}");
     assert_eq!(now_of(&asking_id), json!({"kind": "question", "label": "Asks: Which dates work for you?"}), "{list}");
 
     // An agent with no call running is thinking.

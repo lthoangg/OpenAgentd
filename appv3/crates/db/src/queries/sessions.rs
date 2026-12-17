@@ -80,7 +80,7 @@ pub struct SessionListFilter<'a> {
     /// Keep sessions in any of these paths; empty lists every workspace.
     pub workspaces: &'a [String],
     /// Keep titles containing this, ignoring ASCII case, with `%` and `_`
-    /// matched literally (v3 addition).
+    /// matched literally.
     pub title_query: Option<&'a str>,
     pub sort: SessionSort,
     /// `Some(true)` keeps only pinned sessions, `Some(false)` only unpinned.

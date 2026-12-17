@@ -1,7 +1,10 @@
 # Makefile for openagentd
 
-.PHONY: all run dev kill-dev-ports verify verify-quick verify-changed verify-scripts verify-signing verify-web verify-docs verify-version verify-native verify-cloud verify-shell-core verify-desktop verify-mobile health health-json build-web icons clean clean-stale help
-.PHONY: build-v3 verify-v3 guardrails fmt-v3 fmt-shell-core fmt-cloud web-static
+.PHONY: all run dev build-backend kill-dev-ports help \
+	verify verify-quick verify-changed verify-backend verify-scripts verify-signing verify-web verify-docs \
+	verify-version verify-native verify-cloud verify-shell-core verify-desktop verify-mobile \
+	guardrails static-scans fmt-backend fmt-shell-core fmt-cloud web-static \
+	health health-json build-web icons clean clean-stale
 
 # Default target
 all: help
@@ -15,16 +18,16 @@ WEB_PORT = 5173
 # A debug build already runs in development; pinning the mode as well keeps an
 # inherited OPENAGENTD_ENV=production from moving source checkouts onto the
 # installed app's database.
-run: ## Start the API server only (v3 Rust backend, no frontend; :8000, PORT=…)
+run: ## Start the API server only (Rust backend, no frontend; :8000, PORT=…)
 	OPENAGENTD_ENV=development cargo run --manifest-path appv3/Cargo.toml -p appv3-cli -- server serve --port $(PORT)
 
-dev: kill-dev-ports ## Start the v3 backend (:8000) and Vite (:5173) together; PORT=… WEB_PORT=… to run more
+dev: kill-dev-ports ## Start the backend (:8000) and Vite (:5173) together; PORT=… WEB_PORT=… to run more
 	@trap 'kill 0' INT TERM EXIT; \
 	(OPENAGENTD_ENV=development cargo run --manifest-path appv3/Cargo.toml -p appv3-cli -- server serve --port $(PORT) 2>&1 | sed 's/^/[api] /') & \
 	(while ! nc -z 127.0.0.1 $(PORT) 2>/dev/null; do sleep 0.1; done; cd web && VITE_API_PROXY_TARGET=http://localhost:$(PORT) bun run dev --port $(WEB_PORT) --strictPort 2>&1 | sed 's/^/[web] /') & \
 	wait
 
-build-v3: ## Build optimized OpenAgentd v3 release binary
+build-backend: ## Build the optimized agentd release binary
 	cargo build --release --manifest-path appv3/Cargo.toml -p appv3-cli
 
 # Heavy verify steps (builds and test runs) take a machine-wide lock, so
@@ -40,12 +43,12 @@ export CARGO_BUILD_JOBS := $(JOBS)
 unexport CARGO_TARGET_DIR
 
 # verify_changed.py narrows these to the changed crates and their dependents.
-V3_PACKAGES ?= --workspace
+BACKEND_PACKAGES ?= --workspace
 
-verify-v3: fmt-v3 ## Check and test all appv3 Rust crates
-	$(LOCK) cargo clippy --manifest-path appv3/Cargo.toml $(V3_PACKAGES) --all-targets --locked -- -D warnings
+verify-backend: fmt-backend ## Check and test the backend's Rust crates (appv3/)
+	$(LOCK) cargo clippy --manifest-path appv3/Cargo.toml $(BACKEND_PACKAGES) --all-targets --locked -- -D warnings
 	@cargo nextest --version >/dev/null 2>&1 || { echo "error: cargo-nextest not found; install it with 'cargo install cargo-nextest --locked' or 'brew install cargo-nextest'"; exit 1; }
-	$(LOCK) cargo nextest run --manifest-path appv3/Cargo.toml $(V3_PACKAGES) --locked --test-threads $(JOBS)
+	$(LOCK) cargo nextest run --manifest-path appv3/Cargo.toml $(BACKEND_PACKAGES) --locked --test-threads $(JOBS)
 
 kill-dev-ports: ## Stop processes listening on this checkout's dev ports (PORT, WEB_PORT)
 	@command -v lsof >/dev/null 2>&1 || { echo "error: 'lsof' not found"; exit 1; }
@@ -67,13 +70,12 @@ kill-dev-ports: ## Stop processes listening on this checkout's dev ports (PORT, 
 		fi; \
 	done
 
-verify: verify-v3 verify-scripts verify-web verify-docs verify-version ## Run the portable pre-merge contract
+verify: verify-backend verify-scripts verify-web verify-docs verify-version ## Run the portable pre-merge contract
 
 # Static checks only, so the pre-push hook can afford to run it every time.
 # The command ACL is here because a missing entry compiles, passes every
 # cargo check, and fails at runtime.
-.PHONY: static-scans
-verify-quick: static-scans guardrails verify-docs verify-version fmt-v3 fmt-shell-core fmt-cloud web-static ## Fast static checks (seconds): guardrails, secrets, portable tests, docs, versions, cargo fmt, web lint + types; the pre-push hook runs it
+verify-quick: static-scans guardrails verify-docs verify-version fmt-backend fmt-shell-core fmt-cloud web-static ## Fast static checks (seconds): guardrails, secrets, portable tests, docs, versions, cargo fmt, web lint + types; the pre-push hook runs it
 
 static-scans:
 	python3 scripts/check_no_secrets.py
@@ -82,7 +84,7 @@ static-scans:
 # Steps that several verify-* targets need. Make runs a prerequisite once per
 # invocation, so `verify-changed` (verify-quick plus the selected targets)
 # formats and lints each surface once.
-fmt-v3:
+fmt-backend:
 	cargo fmt --all --check --manifest-path appv3/Cargo.toml
 
 fmt-shell-core:
@@ -181,13 +183,15 @@ clean: ## Remove build and cache artifacts
 
 # Cargo never deletes an output it stopped using: each version bump, feature
 # set and command (check, clippy, test) leaves its own copies, so appv3/target
-# keeps growing. Anything still needed is rebuilt.
+# keeps growing. Anything still needed is rebuilt. It takes the machine lock:
+# a fresh build links outputs whose mtime is old, so deleting them under a
+# running verify breaks it.
 DAYS = 2
 clean-stale: ## Delete appv3 build outputs untouched for DAYS days (default 2); cargo rebuilds what is still needed
 	@du -sh appv3/target 2>/dev/null || true
-	@for dir in appv3/target/*/deps appv3/target/*/incremental appv3/target/*/build appv3/target/*/.fingerprint; do \
+	@$(LOCK) sh -c 'for dir in appv3/target/*/deps appv3/target/*/incremental appv3/target/*/build appv3/target/*/.fingerprint; do \
 		[ -d "$$dir" ] && find "$$dir" -mindepth 1 -maxdepth 1 -mtime +$(DAYS) -exec rm -rf {} +; \
-	done; true
+	done; true'
 	@du -sh appv3/target 2>/dev/null || true
 
 help: ## Show this help message

@@ -1,4 +1,4 @@
-//! Continue the turns a server restart cut off (v3 only).
+//! Continue the turns a server restart cut off.
 //!
 //! Every turn records itself in `inflight_turns` when it starts and clears
 //! the row when it ends (see `AgentSession::run_turn`). A turn the server's

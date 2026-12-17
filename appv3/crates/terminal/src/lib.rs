@@ -1,7 +1,7 @@
 //! Interactive PTY sessions for the user-facing terminal — port of
 //! `app/services/terminal_service.py` on top of `portable-pty`.
 //!
-//! v3 sessions outlive their WebSocket. Every session keeps the last
+//! Sessions outlive their WebSocket. Every session keeps the last
 //! [`RING_BYTES`] of raw PTY output in an [`Output`] ring, with a monotonic
 //! `seq` (the total number of bytes ever produced). A client
 //! [`attach`](TerminalSession::attach)es at a `seq` and reads from there, so a

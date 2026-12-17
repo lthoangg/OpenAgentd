@@ -20,31 +20,31 @@ use serde_json::{json, Value};
 use std::sync::Mutex;
 use std::time::Instant;
 
-/// Span attribute naming the turn's workspace root (v3 addition; GenAI
+/// Span attribute naming the turn's workspace root (GenAI
 /// semantic conventions have no workspace notion).
 pub const WORKSPACE_ATTR: &str = "openagentd.workspace";
 /// `chat` span attribute (GenAI semconv): seconds from issuing the request
 /// to the first chunk carrying output (see [`StreamTiming::ttft`]).
 pub const TTFT_ATTR: &str = "gen_ai.response.time_to_first_chunk";
-/// `chat` span attribute (v3 addition): output tokens per second while the
+/// `chat` span attribute: output tokens per second while the
 /// model streamed output (see [`StreamTiming::output_tokens_per_second`]).
 pub const OUTPUT_TPS_ATTR: &str = "openagentd.response.output_tokens_per_second";
-/// `agent_run` span attribute (v3 addition): the run was stopped before it
+/// `agent_run` span attribute: the run was stopped before it
 /// finished. A stop is not a failure, so such runs keep status OK.
 pub const RUN_CANCELLED_ATTR: &str = "openagentd.run.cancelled";
-/// `chat` span attribute (v3 addition): short hash of the final system prompt.
+/// `chat` span attribute: short hash of the final system prompt.
 pub const SYSTEM_SHA_ATTR: &str = "openagentd.request.system_sha";
-/// `chat` span attribute (v3 addition): short hash of the tool definitions.
+/// `chat` span attribute: short hash of the tool definitions.
 pub const TOOLS_SHA_ATTR: &str = "openagentd.request.tools_sha";
-/// `chat` span attribute (v3 addition): what changed in the part of the
+/// `chat` span attribute: what changed in the part of the
 /// previous call's request this call sends again (`tools`, `system`,
 /// `messages@N` for the first changed message). Absent when the previous
 /// request is an unchanged prefix, which is what a prompt cache needs.
 pub const PREFIX_CHANGE_ATTR: &str = "openagentd.request.prefix_change";
-/// `agent_run` and `goal_check` span attribute (v3 addition): the session goal
+/// `agent_run` and `goal_check` span attribute: the session goal
 /// a goal turn or completion check works for (API id).
 pub const GOAL_ID_ATTR: &str = "openagentd.goal.id";
-/// `agent_run` span attribute (v3 addition): which of its goal's turns the
+/// `agent_run` span attribute: which of its goal's turns the
 /// run is, from 1.
 pub const GOAL_TURN_ATTR: &str = "openagentd.goal.turn";
 /// Exit code of a shell command, read from its `[Succeeded]` / `[Failed — exit code N]`
@@ -52,16 +52,16 @@ pub const GOAL_TURN_ATTR: &str = "openagentd.goal.turn";
 pub const TOOL_EXIT_CODE_ATTR: &str = "openagentd.tool.exit_code";
 /// Set when a shell command hit its timeout (`[Timed out after Ns]`).
 pub const TOOL_TIMED_OUT_ATTR: &str = "openagentd.tool.timed_out";
-/// `execute_tool` span attribute (v3 addition): `read` or `write`, when the
+/// `execute_tool` span attribute: `read` or `write`, when the
 /// call reads or writes a memory page.
 pub const MEMORY_OP_ATTR: &str = "openagentd.memory.op";
-/// `execute_tool` span attribute (v3 addition): the memory pages the call
+/// `execute_tool` span attribute: the memory pages the call
 /// names, relative to the memory root, comma-joined.
 pub const MEMORY_PAGE_ATTR: &str = "openagentd.memory.page";
-/// `execute_tool` span attribute (v3 addition): a memory write was refused
+/// `execute_tool` span attribute: a memory write was refused
 /// (its result starts with [`appv3_memory::REFUSAL_PREFIX`]).
 pub const MEMORY_REFUSED_ATTR: &str = "openagentd.memory.refused";
-/// `agent_run` span attributes (v3 addition): what the session's
+/// `agent_run` span attributes: what the session's
 /// `<openagentd_memory>` block holds ([`appv3_memory::BlockStats`]).
 pub const MEMORY_BLOCK_CHARS_ATTR: &str = "openagentd.memory.block_chars";
 pub const MEMORY_PAGES_ATTR: &str = "openagentd.memory.pages";

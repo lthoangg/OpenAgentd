@@ -17,12 +17,12 @@ mock.module('lucide-react', () => new Proxy({}, { get: () => () => null }))
 afterEach(cleanup)
 
 const exit = (over: Record<string, unknown> = {}) => ({
-  number: 3, command: 'make verify-v3', description: '', end: 'exited', succeeded: false, exit_code: 101, signal: null, ran_seconds: 372, lines: 1203, shown_lines: 2, log_path: '/a/commands/3.log', ...over,
+  number: 3, command: 'make verify-backend', description: '', end: 'exited', succeeded: false, exit_code: 101, signal: null, ran_seconds: 372, lines: 1203, shown_lines: 2, log_path: '/a/commands/3.log', ...over,
 })
 const report = (over: Record<string, unknown> = {}, output = 'test a ... FAILED\n1 failed'): ContentBlock => ({
   id: 'r1',
   type: 'user',
-  content: `[Background command 3 failed: exit code 101 after 6m 12s]\nmake verify-v3\nLast 2 of 1,203 lines (full output: /a/commands/3.log):\n${output}`,
+  content: `[Background command 3 failed: exit code 101 after 6m 12s]\nmake verify-backend\nLast 2 of 1,203 lines (full output: /a/commands/3.log):\n${output}`,
   extra: { from_agent: 'shell', command_exit: exit(over) },
 })
 
@@ -41,7 +41,7 @@ function renderOpenReport(block: ContentBlock) {
 describe('a background command report', () => {
   it('starts closed: the header shows, the output does not until the header is clicked', () => {
     const el = renderReport(report())
-    expect(el.querySelector('[data-command-report-head]')?.textContent).toBe('Commandmake verify-v3exit 101· 6m 12s')
+    expect(el.querySelector('[data-command-report-head]')?.textContent).toBe('Commandmake verify-backendexit 101· 6m 12s')
     expect(el.querySelector('pre')).toBeNull()
     expect(el.textContent).not.toContain('Last 2 of 1,203 lines')
     const toggle = screen.getByRole('button', { name: 'Expand output of command 3' })
@@ -55,7 +55,7 @@ describe('a background command report', () => {
 
   it('names the command, its exit code and how long it ran, then the end of its output', () => {
     const el = renderOpenReport(report())
-    expect(el.querySelector('[data-command-report-head]')?.textContent).toBe('Commandmake verify-v3exit 101· 6m 12s')
+    expect(el.querySelector('[data-command-report-head]')?.textContent).toBe('Commandmake verify-backendexit 101· 6m 12s')
     expect(screen.getByText('exit 101').className).toContain('text-(--color-error)')
     expect(el.querySelector('pre')?.textContent).toBe('test a ... FAILED\n1 failed')
     expect(el.textContent).toContain('Last 2 of 1,203 lines')
@@ -74,7 +74,7 @@ describe('a background command report', () => {
 
   it('says so when the command printed nothing', () => {
     const block = report({ lines: 0, shown_lines: 0 }, '')
-    block.content = '[Background command 3 failed: exit code 101 after 6m 12s]\nmake verify-v3\nNo output.'
+    block.content = '[Background command 3 failed: exit code 101 after 6m 12s]\nmake verify-backend\nNo output.'
     const el = renderOpenReport(block)
     expect(el.querySelector('pre')).toBeNull()
     expect(el.textContent).toContain('No output')

@@ -1,4 +1,4 @@
-//! Opt-in idle compaction (`summarization.idle_compaction`, v3 only).
+//! Opt-in idle compaction (`summarization.idle_compaction`).
 //!
 //! After a lead's or member's turn completes, the session waits [`IDLE_COMPACTION_DELAY`].
 //! If it is still idle and its last prompt reached the configured share of

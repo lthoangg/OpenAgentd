@@ -1,5 +1,5 @@
 /**
- * Automatic plugin updates (`/plugins/updates`, v3 `api.plugin_updates`).
+ * Automatic plugin updates (`/plugins/updates`, `api.plugin_updates`).
  * Not in the `@/api/client` barrel: only Settings → Plugins loads it.
  */
 import { apiBaseUrl } from '../base-url'
@@ -27,7 +27,7 @@ export interface PluginUpdates {
   plugins: Record<string, PluginInstallRecord>
 }
 
-/** Update records (v3; `capabilities` includes "api.plugin_updates"). */
+/** Update records (`capabilities` includes "api.plugin_updates"). */
 export async function getPluginUpdates(): Promise<PluginUpdates> {
   const res = await fetch(`${apiBaseUrl()}/plugins/updates`)
   if (!res.ok) await parseDetailOrThrow(res, 'GET /plugins/updates')
@@ -60,7 +60,7 @@ export async function updatePlugin({ name, rev }: { name: string; rev: string })
 
 /**
  * Installs marketplace entry `id` at `rev`, the commit whose summary the
- * user saw (v3 `api.plugin_install`). The server refuses (409) when it is
+ * user saw (`api.plugin_install`). The server refuses (409) when it is
  * installed or the marketplace has moved on, with a message to show.
  */
 export async function installPlugin({ id, rev }: { id: string; rev: string }): Promise<void> {
@@ -73,7 +73,7 @@ export async function installPlugin({ id, rev }: { id: string; rev: string }): P
 }
 
 /**
- * Removes an installed plugin (v3 `api.plugin_install`): its folder, or only
+ * Removes an installed plugin (`api.plugin_install`): its folder, or only
  * the link when it is one. Its data folder stays.
  */
 export async function removePluginBundle(name: string): Promise<void> {

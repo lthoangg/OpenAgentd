@@ -1,5 +1,5 @@
 //! `GET|POST /api/server/update`: update this server to the latest release
-//! from a client (v3 only; `api.server_update` in the health capabilities).
+//! from a client (`api.server_update` in the health capabilities).
 //!
 //! Only a server `agentd server start` launched (the CLI background server)
 //! updates itself: the CLI knows how to stop, upgrade and start that one. A

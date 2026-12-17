@@ -1,6 +1,6 @@
 //! `TitleGenerationHook` + `title_service.generate_and_save_title`, and the
 //! opt-in retitle from a compaction summary
-//! (`title_generation.update_after_compaction`, v3 only).
+//! (`title_generation.update_after_compaction`).
 
 use super::{AgentState, Hook, RunContext};
 use crate::prompts;

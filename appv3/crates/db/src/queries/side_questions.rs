@@ -1,5 +1,5 @@
 //! `side_questions` — `/btw` exchanges kept beside a session, never part of
-//! its transcript (v3 only, revision 00000023).
+//! its transcript (revision 00000023).
 //!
 //! The table is clustered on `(session_id, id)` with UUIDv7 ids, so every
 //! query here is a range scan over one session's rows in time order.

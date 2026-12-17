@@ -1,4 +1,4 @@
-//! Workspace groups (v3 only): named tags on repositories that scope
+//! Workspace groups: named tags on repositories that scope
 //! cross-workspace messages (`appv3_agent::workspace_messages::can_reach`)
 //! and colour the sidebar. Members are repository paths; a worktree is
 //! tagged through its repository.

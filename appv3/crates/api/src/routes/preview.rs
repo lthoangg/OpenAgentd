@@ -1,4 +1,4 @@
-//! `/api/preview`: start, list, and close built-in web previews (v3 only),
+//! `/api/preview`: start, list, and close built-in web previews,
 //! and tunnel into one from another device.
 //!
 //! Each preview is a loopback listener owned by `appv3-preview`; these

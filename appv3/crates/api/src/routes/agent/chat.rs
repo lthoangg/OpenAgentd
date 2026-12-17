@@ -133,10 +133,10 @@ async fn agent_chat(State(st): State<AppState>, req: Request) -> ApiResult<Respo
     let mut errs = vec![];
     let interrupt = form_bool(&form, "interrupt", &mut errs);
     let keep_goal = form_bool(&form, "keep_goal", &mut errs);
-    // v3 addition: "Queue until done". Only matters when the message queues;
+    // "Queue until done". Only matters when the message queues;
     // an idle agent runs it at once, which is what waiting would have done.
     let hold_until_turn_end = form_bool(&form, "hold_until_turn_end", &mut errs);
-    // v3 addition: `agentd run` sends its prompt here when a server runs.
+    // `agentd run` sends its prompt here when a server runs.
     // Nobody can answer that turn, so it runs unattended.
     let one_shot_run = form_bool(&form, "one_shot_run", &mut errs);
     let workspace = form.opt("workspace");
@@ -150,7 +150,7 @@ async fn agent_chat(State(st): State<AppState>, req: Request) -> ApiResult<Respo
     let session_id = form.opt("session_id");
     let model_raw = form.opt("model");
     let thinking_raw = form.opt("thinking_level");
-    // v3 addition: the account a new session's draft was pinned to.
+    // The account a new session's draft was pinned to.
     let credential_raw = form.opt("credential_id").map(|c| c.trim().to_string()).filter(|c| !c.is_empty());
     let mentions: Option<Vec<String>> = match form.opt("mentions") {
         None => None,
@@ -557,7 +557,7 @@ fn serialize_agent(agent: &appv3_agent::Agent, workspace: Option<&str>, custom: 
         "name": agent.name,
         "description": agent.description.clone().unwrap_or_default(),
         "model": agent.model_id,
-        // v3 only: lets the UI name the agent's level when the session sets none.
+        // Lets the UI name the agent's level when the session sets none.
         "thinking_level": agent.thinking_level,
         "summary_trigger_tokens": appv3_agent::hooks::summarization::threshold::resolve_prompt_token_threshold(agent.model_id.as_deref(), custom),
         "tools": tools.into_iter().map(|(n, d)| json!({"name": n, "description": d})).collect::<Vec<_>>(),

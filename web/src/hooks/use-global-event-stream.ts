@@ -115,14 +115,14 @@ async function flushReplayQuestions(): Promise<void> {
 export function invalidateGlobalEventQueries(queryClient: QueryClient): void {
   queryClient.invalidateQueries({ queryKey: queryKeys.session.sessions.all() })
   queryClient.invalidateQueries({ queryKey: queryKeys.scheduler.list() })
-  // MCP status is pushed instead of polled on v3; resync what a gap missed.
+  // MCP status is pushed instead of polled; resync what a gap missed.
   queryClient.invalidateQueries({ queryKey: queryKeys.mcp.all() })
   // Goal progress arrives as ``session_goal`` events only.
   queryClient.invalidateQueries({ queryKey: queryKeys.goals() })
 }
 
 /**
- * Query prefixes behind each `config_changed` resource (v3 watches the config
+ * Query prefixes behind each `config_changed` resource (the server watches the config
  * dirs). Prefix keys on purpose: e.g. `['agents']` also covers the registry,
  * and `['settings']` covers providers and every settings page.
  */

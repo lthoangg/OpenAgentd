@@ -1,5 +1,5 @@
 /**
- * What the connected server's computer is called (v3; `capabilities`
+ * What the connected server's computer is called (`capabilities`
  * includes "api.server_name"): its host name until someone names it. Text a
  * computer says about itself, at most 40 characters on one line.
  */

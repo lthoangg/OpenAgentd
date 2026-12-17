@@ -1,4 +1,4 @@
-// Type declarations for OpenAgentd v3 plugins (`import … from "openagentd"`).
+// Type declarations for OpenAgentd plugins (`import … from "openagentd"`).
 //
 // A plugin is a folder in a plugins directory (`{OPENAGENTD_CONFIG_DIR}/plugins`,
 // or `OPENAGENTD_PLUGINS_DIRS`), described below. Its code may import other files

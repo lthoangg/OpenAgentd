@@ -4,7 +4,7 @@
 //!
 //! | activity      | kind       | label                                         |
 //! |---------------|------------|-----------------------------------------------|
-//! | `working`     | `tool`     | the running call and its target (`shell · make verify-v3`), else `Thinking` |
+//! | `working`     | `tool`     | the running call and its target (`shell · make verify-backend`), else `Thinking` |
 //! | `needs_input` | `question` | `Asks: <question>`, `Plan waits for your review`, or `Approve <tool>` |
 //! | `waiting`     | `waiting`  | `Waits on: <command>`, else `Waits on its agents` while one works, else `Waits for a report` |
 //!
@@ -110,7 +110,7 @@ mod tests {
 
     #[test]
     fn a_call_names_what_it_works_on() {
-        assert_eq!(tool_label("shell", &json!({"command": "make   verify-v3\n"})), "shell · make verify-v3");
+        assert_eq!(tool_label("shell", &json!({"command": "make   verify-backend\n"})), "shell · make verify-backend");
         assert_eq!(tool_label("read", &json!({"path": "web/src/tray/tray.css"})), "read · web/src/tray/tray.css");
         assert_eq!(tool_label("patch", &json!({"patch_text": "*** Begin Patch\n*** Update File: web/src/a/tray.css\n@@"})), "patch · tray.css");
         assert_eq!(tool_label("plan", &json!({})), "plan");

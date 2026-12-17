@@ -1,6 +1,6 @@
 //! `delegations` — one row per link from a session that handed work out
-//! (`sender_session_id`) to the session doing it (`session_id`) (v3 only,
-//! revision 00000035).
+//! (`sender_session_id`) to the session doing it (`session_id`)
+//! (revision 00000035).
 //!
 //! `status` is the link's state in `agent::delegation::state`, the only
 //! writer of it: what the delegated session still owes its sender. Both

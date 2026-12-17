@@ -1,4 +1,4 @@
-//! `inflight_turns` — sessions whose turn is running (v3 only, revision
+//! `inflight_turns` — sessions whose turn is running (revision
 //! 00000029).
 //!
 //! A turn writes its row when it starts and deletes it when it ends. The

@@ -1,6 +1,6 @@
 /**
- * The user's keyboard shortcuts, kept by the server for every client (v3;
- * `capabilities` includes "api.keybindings"). `command` is `app.<name>` for
+ * The user's keyboard shortcuts, kept by the server for every client
+ * (`capabilities` includes "api.keybindings"). `command` is `app.<name>` for
  * the app's table (`lib/app-shortcuts.ts`) or `plugin.<plugin>.<command>`;
  * `key: null` unbinds it. Keys are spelled Mod+Shift+E (Mod is ⌘ on
  * macOS, Ctrl elsewhere) and always carry Mod or Ctrl.

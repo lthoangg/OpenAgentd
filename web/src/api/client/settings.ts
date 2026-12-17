@@ -86,7 +86,7 @@ export async function updateSummarizationSettings(
 export type TitleGenerationSettings = {
   enabled: boolean
   model: string
-  /** Retitle the session from its summary after each compaction (v3 only). */
+  /** Retitle the session from its summary after each compaction. */
   update_after_compaction: boolean
 }
 

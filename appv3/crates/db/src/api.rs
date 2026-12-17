@@ -18,11 +18,11 @@ pub struct SessionOverlay {
     /// (subagents still running, or a reply another workspace owes it).
     pub background_work: bool,
     /// The session's plan was submitted and waits for the user's decision
-    /// (v3 addition, omitted when false).
+    /// (omitted when false).
     pub plan_review: bool,
     /// What the session is doing as every list shows it (`working`,
     /// `needs_input`, `waiting`, `idle`; see the agent's
-    /// `session_activity`). v3 addition, omitted when unknown.
+    /// `session_activity`). Omitted when unknown.
     pub activity: Option<&'static str>,
     pub estimated_cost_usd: Option<f64>,
     pub completion_tokens: Option<i64>,
@@ -32,7 +32,7 @@ pub struct SessionOverlay {
     /// The live goal's `(turns_used, max_turns)`, if any.
     pub goal_turns: Option<(i64, i64)>,
     /// The session in another workspace whose send started this one:
-    /// `{session_id, workspace, title}` (v3 addition, omitted when none).
+    /// `{session_id, workspace, title}` (omitted when none).
     pub sent_from: Option<Value>,
 }
 
@@ -56,7 +56,7 @@ pub fn session_response(s: &ChatSession, o: &SessionOverlay) -> Map<String, Valu
     m.insert("workspace".into(), Value::String(s.workspace.clone()));
     put(&mut m, "model", s.model.clone().map(Value::String));
     put(&mut m, "thinking_level", s.thinking_level.clone().map(Value::String));
-    // v3 addition, omitted on Auto: the credential the session is pinned to.
+    // Omitted on Auto: the credential the session is pinned to.
     put(&mut m, "credential_id", s.credential_id.clone().map(Value::String));
     put(&mut m, "revert", s.revert_json());
     m.insert("running".into(), Value::Bool(o.running));
@@ -65,11 +65,11 @@ pub fn session_response(s: &ChatSession, o: &SessionOverlay) -> Map<String, Valu
     m.insert("needs_input".into(), Value::Bool(o.needs_input));
     m.insert("created_at".into(), Value::String(api_dt(&s.created_at)));
     m.insert("updated_at".into(), Value::String(api_dt(&s.updated_at)));
-    // v3 addition: the activity time (see `ChatSession::last_message_at`).
+    // The activity time (see `ChatSession::last_message_at`).
     put(&mut m, "last_message_at", s.last_message_at.as_deref().map(|t| Value::String(api_dt(t))));
     // Omitted when unpinned, so an unpinned session's shape stays as it was.
     put(&mut m, "pinned_at", s.pinned_at.as_deref().map(|p| Value::String(api_dt(p))));
-    // v3 addition, omitted when false for the same reason.
+    // Omitted when false for the same reason.
     if o.background_work {
         m.insert("background_work".into(), Value::Bool(true));
     }
@@ -77,14 +77,14 @@ pub fn session_response(s: &ChatSession, o: &SessionOverlay) -> Map<String, Valu
         m.insert("plan_review".into(), Value::Bool(true));
     }
     put(&mut m, "activity", o.activity.map(|a| Value::String(a.into())));
-    // v3 addition, omitted without a live goal.
+    // Omitted without a live goal.
     put(&mut m, "goal_status", o.goal_status.clone().map(Value::String));
     if let Some((used, max)) = o.goal_turns {
         m.insert("goal_turns_used".into(), serde_json::json!(used));
         m.insert("goal_max_turns".into(), serde_json::json!(max));
     }
     put(&mut m, "sent_from", o.sent_from.clone());
-    // v3 addition, omitted unless the last turn stopped on an error and no
+    // Omitted unless the last turn stopped on an error and no
     // turn runs now: what the chat shows in place of the composer.
     put(&mut m, "last_error", s.last_error.clone().filter(|_| !o.running).map(Value::String));
     m

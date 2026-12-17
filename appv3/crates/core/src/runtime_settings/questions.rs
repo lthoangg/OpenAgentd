@@ -39,7 +39,7 @@ impl NoReplyAction {
 }
 
 /// `questions` — what happens to an `ask_human` question nobody answers in
-/// [`QUESTION_REPLY_WINDOW_SECONDS`] (v3 only). Written only when it differs
+/// [`QUESTION_REPLY_WINDOW_SECONDS`]. Written only when it differs
 /// from the default, so files stay unchanged. A hand-edited unknown value
 /// reads as the default rather than failing the whole file.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]

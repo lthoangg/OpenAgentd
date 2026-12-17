@@ -5,12 +5,12 @@ import { commandExit, commandOutcome, commandOutput } from '@/utils/command-repo
 
 const extra = (over: Record<string, unknown> = {}) => ({
   from_agent: 'shell',
-  command_exit: { number: 3, command: 'make verify-v3', description: '', end: 'exited', succeeded: false, exit_code: 101, signal: null, ran_seconds: 372, lines: 1203, shown_lines: 40, log_path: '/a/commands/3.log', ...over },
+  command_exit: { number: 3, command: 'make verify-backend', description: '', end: 'exited', succeeded: false, exit_code: 101, signal: null, ran_seconds: 372, lines: 1203, shown_lines: 40, log_path: '/a/commands/3.log', ...over },
 })
 
 describe('commandExit', () => {
   it('reads the command and how it ended from the row', () => {
-    expect(commandExit(extra())).toEqual({ number: 3, command: 'make verify-v3', description: '', end: 'exited', succeeded: false, exitCode: 101, ranSeconds: 372, lines: 1203, shownLines: 40, logPath: '/a/commands/3.log' })
+    expect(commandExit(extra())).toEqual({ number: 3, command: 'make verify-backend', description: '', end: 'exited', succeeded: false, exitCode: 101, ranSeconds: 372, lines: 1203, shownLines: 40, logPath: '/a/commands/3.log' })
   })
 
   it('is null for any other row', () => {
@@ -44,7 +44,7 @@ describe('commandOutcome', () => {
 
 describe('commandOutput', () => {
   it('is the report without the three lines the agent reads first', () => {
-    const report = '[Background command 3 failed: exit code 101 after 6m 12s]\nmake verify-v3\nLast 2 of 1,203 lines (full output: /a/commands/3.log):\ntest a ... FAILED\n1 failed'
+    const report = '[Background command 3 failed: exit code 101 after 6m 12s]\nmake verify-backend\nLast 2 of 1,203 lines (full output: /a/commands/3.log):\ntest a ... FAILED\n1 failed'
     expect(commandOutput(report)).toBe('test a ... FAILED\n1 failed')
     expect(commandOutput('[Background command 3 succeeded after 2s]\ntrue\nNo output.')).toBe('')
   })

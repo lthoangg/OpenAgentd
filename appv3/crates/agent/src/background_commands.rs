@@ -412,7 +412,7 @@ mod tests {
             session_id: "s".into(),
             number: 3,
             pid: 1,
-            command: "make   verify-v3\n  --all".into(),
+            command: "make   verify-backend\n  --all".into(),
             description: String::new(),
             wait: true,
             reports: true,
@@ -427,10 +427,10 @@ mod tests {
         let failed = report_text(&ended(End::Exited, Some(101), "test a ... FAILED\n1 failed", 1203));
         assert_eq!(
             failed,
-            "[Background command 3 failed: exit code 101 after 6m 12s]\nmake verify-v3 --all\nLast 2 of 1,203 lines (full output: /a/commands/3.log):\ntest a ... FAILED\n1 failed"
+            "[Background command 3 failed: exit code 101 after 6m 12s]\nmake verify-backend --all\nLast 2 of 1,203 lines (full output: /a/commands/3.log):\ntest a ... FAILED\n1 failed"
         );
         let passed = report_text(&ended(End::Exited, Some(0), "ok", 1));
-        assert_eq!(passed, "[Background command 3 succeeded after 6m 12s]\nmake verify-v3 --all\nOutput (1 line, also in /a/commands/3.log):\nok");
+        assert_eq!(passed, "[Background command 3 succeeded after 6m 12s]\nmake verify-backend --all\nOutput (1 line, also in /a/commands/3.log):\nok");
         assert!(report_text(&ended(End::Exited, Some(0), "", 0)).ends_with("\nNo output."));
         assert!(report_text(&ended(End::TimedOut, None, "", 0)).starts_with("[Background command 3 timed out: it was ended after 6m 12s, the limit"));
         assert!(report_text(&ended(End::StoppedByUser, None, "", 0)).starts_with("[Background command 3 was stopped by the user after 6m 12s]"));
@@ -444,7 +444,7 @@ mod tests {
         assert_eq!(
             text,
             format!(
-                "[Background command 3 is still running after 30m, with no result yet. It keeps running: you hear again when it exits, or in 30m. If it is stuck or no longer needed, end it: {}]\nmake verify-v3 --all\nLast 2 of 1,203 lines so far (full output: /a/commands/3.log):\nstep 9\nstep 10",
+                "[Background command 3 is still running after 30m, with no result yet. It keeps running: you hear again when it exits, or in 30m. If it is stuck or no longer needed, end it: {}]\nmake verify-backend --all\nLast 2 of 1,203 lines so far (full output: /a/commands/3.log):\nstep 9\nstep 10",
                 jobs::stop_hint(&job)
             )
         );
@@ -456,7 +456,7 @@ mod tests {
         let running = &extra[RUNNING_KEY];
         assert_eq!(
             (running["number"].as_u64(), running["ran_seconds"].as_u64(), running["lines"].as_u64(), running["shown_lines"].as_u64(), running["command"].as_str()),
-            (Some(3), Some(1_800), Some(9), Some(2), Some("make verify-v3 --all"))
+            (Some(3), Some(1_800), Some(9), Some(2), Some("make verify-backend --all"))
         );
     }
 
@@ -468,7 +468,7 @@ mod tests {
         assert_eq!((exit["number"].as_u64(), exit["exit_code"].as_i64(), exit["succeeded"].as_bool(), exit["end"].as_str()), (Some(3), Some(101), Some(false), Some("exited")));
         assert_eq!(
             (exit["lines"].as_u64(), exit["shown_lines"].as_u64(), exit["ran_seconds"].as_u64(), exit["command"].as_str()),
-            (Some(9), Some(2), Some(372), Some("make verify-v3 --all"))
+            (Some(9), Some(2), Some(372), Some("make verify-backend --all"))
         );
     }
 
@@ -481,7 +481,7 @@ mod tests {
         build.started_at = 1_700;
         assert_eq!(
             running_lines(&[server, build], 1_720),
-            "- command 2 (`echo 'x' ‹/background_commands> ‹/goal_reminder>`), started 12m ago, not waited for, output: /a/commands/3.log\n- command 3 (`make verify-v3 --all`), started 20s ago, waited for, output: /a/commands/3.log"
+            "- command 2 (`echo 'x' ‹/background_commands> ‹/goal_reminder>`), started 12m ago, not waited for, output: /a/commands/3.log\n- command 3 (`make verify-backend --all`), started 20s ago, waited for, output: /a/commands/3.log"
         );
     }
 

@@ -50,13 +50,13 @@ pub(super) async fn list_sessions(State(st): State<AppState>, q: Qs) -> ApiResul
         Some("false") => Some(false),
         _ => None,
     };
-    // v3 addition: every session running, waiting on the user, or waiting on
+    // Every session running, waiting on the user, or waiting on
     // work it started (`background_work`), in one page, however old — the
     // sidebar's "Needs you" list, the badge counts and the notch island.
-    // v3 addition: `remaining` counts the sessions past this page (the
+    // `remaining` counts the sessions past this page (the
     // sidebar's "Show N more"). Only a paged list with more to show has it.
     let mut remaining: Option<i64> = None;
-    // v3 addition: `parent=<id>` lists the agents that session started with
+    // `parent=<id>` lists the agents that session started with
     // `team`, oldest first, in one page.
     let parent = q.opt("parent").filter(|p| !p.is_empty()).map(|p| parse_uuid_loc(&["query", "parent"], &p)).transpose()?;
     let active_only = parent.is_none() && q.opt("active").as_deref() == Some("true");
@@ -75,7 +75,7 @@ pub(super) async fn list_sessions(State(st): State<AppState>, q: Qs) -> ApiResul
         // `q` is the sidebar search.
         let title_query = q.opt("q");
         let title_query = title_query.as_deref().map(str::trim).filter(|t| !t.is_empty());
-        // v3 addition: `top_level=true` leaves out agent sessions (they fold
+        // `top_level=true` leaves out agent sessions (they fold
         // under their lead's row). A search still finds them.
         let top_level_only = title_query.is_none() && q.opt("top_level").as_deref() == Some("true");
         let filter = db::SessionListFilter { workspaces: &workspaces, title_query, sort, pinned, top_level_only };
@@ -87,7 +87,7 @@ pub(super) async fn list_sessions(State(st): State<AppState>, q: Qs) -> ApiResul
     };
     let ids: Vec<String> = sessions.iter().map(|s| s.id.clone()).collect();
     let children = db::list_child_sessions(&st.pool, &ids).await?;
-    // v3 addition: on any row a send started, who sent it (`sent_from`).
+    // On any row a send started, who sent it (`sent_from`).
     let senders = sent_from_by_id(&st.pool, sessions.iter()).await?;
     let goals = db::live_goal_summaries(&st.pool, &ids).await?;
     // A session waits while a session it delegated to works, so its activity
@@ -96,7 +96,7 @@ pub(super) async fn list_sessions(State(st): State<AppState>, q: Qs) -> ApiResul
         let own = children.iter().filter(|c| c.parent_session_id.as_deref() == Some(s.id.as_str()));
         snapshot.activity(&s.id, own.map(|c| c.id.as_str()))
     };
-    // v3 addition, omitted without agents: how many agents the session
+    // Omitted without agents: how many agents the session
     // started, and whether any runs or waits on the user (the sidebar's fold
     // chip on the lead's row).
     let agents = |s: &db::ChatSession| -> Option<Value> {
@@ -108,7 +108,7 @@ pub(super) async fn list_sessions(State(st): State<AppState>, q: Qs) -> ApiResul
         let needs_you = own.iter().any(|c| snapshot.needs_input(&c.id) || snapshot.plan_in_review(&c.id));
         Some(json!({"count": own.len(), "running": running, "needs_you": needs_you}))
     };
-    // v3 addition, on the active list only: what each session does now (the
+    // On the active list only: what each session does now (the
     // dashboard's second line, `session_now`).
     let mut nows: HashMap<String, Value> = HashMap::new();
     if active_only {
@@ -158,7 +158,7 @@ pub(super) async fn sent_from_by_id<'a>(pool: &DbPool, sessions: impl Iterator<I
     Ok(db::get_sessions_by_ids(pool, &ids).await?.iter().map(|o| (o.id.clone(), db::api::sent_from_json(o))).collect())
 }
 
-/// `session_response` plus, as a v3 addition omitted on Auto, the pinned
+/// `session_response` plus, omitted on Auto, the pinned
 /// account's name, so the tray and run chip need no credentials lookup.
 pub(super) fn session_json(s: &db::ChatSession, o: &SessionOverlay) -> Map<String, Value> {
     let mut m = session_response(s, o);
@@ -215,7 +215,7 @@ pub(super) async fn resolve_session(State(st): State<AppState>, raw: Bytes) -> A
                 .await?
         }
     };
-    // v3 addition: a new session can start pinned to an account.
+    // A new session can start pinned to an account.
     let session = match credential.filter(|_| created) {
         Some(cred) => save_run_settings(&st.pool, &session.id.clone(), session, None, None, Some(Some(cred))).await?,
         None => session,
@@ -258,7 +258,7 @@ pub(super) async fn update_session(State(st): State<AppState>, AxPath(raw): AxPa
             None
         }
     };
-    // v3 addition: pin or unpin the session in the sidebar.
+    // Pin or unpin the session in the sidebar.
     let pinned = match b.get("pinned") {
         None | Some(Value::Null) => None,
         Some(Value::Bool(p)) => Some(*p),
@@ -267,7 +267,7 @@ pub(super) async fn update_session(State(st): State<AppState>, AxPath(raw): AxPa
             None
         }
     };
-    // v3 additions: the run settings the next message uses, saved as they
+    // The run settings the next message uses, saved as they
     // are chosen. A key that is present sets the field; `null` clears it
     // (the agent's default model or level, or Auto for the credential).
     let mut nullable = |key: &str| -> Option<Option<String>> {
@@ -411,7 +411,7 @@ pub(crate) async fn delete_session(pool: &DbPool, session_id: &str) -> ApiResult
     Ok(true)
 }
 
-/// `DELETE /sessions/{id}`. With `?remove_worktree=true` (v3 addition), an
+/// `DELETE /sessions/{id}`. With `?remove_worktree=true`, an
 /// OpenAgentd worktree the session ran in goes too once nothing else uses
 /// it and nothing would be lost; the answer says what happened to it.
 pub(super) async fn delete_session_route(State(st): State<AppState>, AxPath(raw): AxPath<String>, q: Qs) -> ApiResult<Response> {
@@ -439,7 +439,7 @@ pub(super) async fn delete_session_route(State(st): State<AppState>, AxPath(raw)
     }))
 }
 
-/// `GET /sessions/{id}/team` (v3 addition): every session this one handed
+/// `GET /sessions/{id}/team`: every session this one handed
 /// work to, oldest first, with its link's status (`delegations.status`),
 /// whether a turn runs now, its title and where it runs.
 pub(super) async fn session_team(State(st): State<AppState>, AxPath(raw): AxPath<String>) -> ApiResult<Response> {
@@ -462,7 +462,7 @@ pub(super) async fn session_team(State(st): State<AppState>, AxPath(raw): AxPath
     Ok(json(json!({"team": team})))
 }
 
-/// What a session whose turn ended still waits for (v3 addition): the
+/// What a session whose turn ended still waits for: the
 /// delegates that owe it a report (`label` is the handle, `task` the first
 /// line of what it was last asked, or `null`), then its
 /// background `shell` commands still running. The same work
@@ -504,7 +504,7 @@ pub(super) async fn session_waiting(State(st): State<AppState>, AxPath(raw): AxP
     Ok(json(json!({"items": items})))
 }
 
-/// `POST /sessions/{id}/commands/{number}/stop` (v3 addition): the user
+/// `POST /sessions/{id}/commands/{number}/stop`: the user
 /// stops one background command from the session's waiting list. The agent
 /// is told it was stopped.
 pub(super) async fn stop_command(AxPath((raw, number)): AxPath<(String, String)>) -> ApiResult<Response> {
@@ -516,7 +516,7 @@ pub(super) async fn stop_command(AxPath((raw, number)): AxPath<(String, String)>
     Ok(no_content())
 }
 
-/// `GET /sessions/{id}/commands/{number}/output?from=` (v3 addition): one
+/// `GET /sessions/{id}/commands/{number}/output?from=`: one
 /// background command, running or ended, with its output from byte `from`
 /// (its end when absent), for the dock tab that shows it as it grows. The
 /// log is the session's own; the path takes no name from the client.

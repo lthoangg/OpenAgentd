@@ -12,7 +12,7 @@ Answers "is any tool underused, slow, or not useful?" by combining two sources:
     wasted turn).
 
 Plain stdlib json: this script joins spans to logs by tool-call id and
-classifies shell commands by regex. v3 logs no ``tool_result_preview``
+classifies shell commands by regex. The Rust server logs no ``tool_result_preview``
 records, so the no-hit columns only fill from older v2 logs.
 
 Four traps this encodes, learned by falling into them:
@@ -52,7 +52,7 @@ STATE_DIRS = [
     Path.home() / ".local/state/openagentd",
     Path(".openagentd/dev/state"),
 ]
-# Loggers that write ``tool_start`` / ``tool_error`` records: the v3 tools
+# Loggers that write ``tool_start`` / ``tool_error`` records: the Rust server's tools
 # crate (module path ``appv3_tools``), then the v2 Python executor for old logs.
 TOOL_LOGGERS = ("appv3_tools", "app.agent.agent_loop.tool_executor")
 # A result that starts with one of these is a successful call that found nothing.

@@ -206,7 +206,7 @@ async fn http_api_end_to_end() {
     let (st, _) = c.json("PUT", "/api/settings/title-generation", Some(json!({"enabled": false, "model": "local:mock-1", "wait_timeout_seconds": 0}))).await;
     assert_eq!(st, StatusCode::OK);
 
-    // ── retitle after compaction (v3 only) ───────────────────────────────
+    // ── retitle after compaction ───────────────────────────────
     let titles = "/api/settings/title-generation";
     let (_, v) = c.json("GET", titles, None).await;
     assert_eq!(v["update_after_compaction"], json!(false));
@@ -231,7 +231,7 @@ async fn http_api_end_to_end() {
     let (st, _) = c.json("GET", "/api/settings/workspace-messages", None).await;
     assert_eq!(st, StatusCode::NOT_FOUND);
 
-    // ── telemetry retention (v3 only) ────────────────────────────────────
+    // ── telemetry retention ────────────────────────────────────
     let tel = "/api/settings/telemetry";
     let (st, v) = c.json("GET", tel, None).await;
     assert_eq!((st, v), (StatusCode::OK, json!({"retention_days": 90, "default_retention_days": 90, "max_retention_days": 3650})));
@@ -303,7 +303,7 @@ async fn http_api_end_to_end() {
     let yaml = std::fs::read_to_string(appv3_core::settings().runtime_settings_path()).unwrap();
     assert!(!yaml.contains("lsp_enabled"), "on is the default, so nothing is written: {yaml}");
 
-    // ── idle compaction (v3 only) ────────────────────────────────────────
+    // ── idle compaction ────────────────────────────────────────
     let summ = "/api/settings/summarization";
     let (st, v) = c.json("GET", summ, None).await;
     assert_eq!((st, v), (StatusCode::OK, json!({"prompt_token_threshold": null, "idle_compaction": true, "idle_compaction_percent": null})));
@@ -334,7 +334,7 @@ async fn http_api_end_to_end() {
     let (_, v) = c.json("GET", &format!("/api/agent/sessions/{sid}"), None).await;
     assert!(v.get("interaction_mode").is_none() && v.get("pending_interaction_mode").is_none(), "{v}");
 
-    // ── session plan (v3 only) ───────────────────────────────────────────
+    // ── session plan ───────────────────────────────────────────
     let plan_uri = format!("/api/agent/sessions/{sid}/plan");
     let (st, v) = c.json("GET", &plan_uri, None).await;
     assert_eq!((st, v), (StatusCode::OK, json!({"plan": null})));
@@ -445,7 +445,7 @@ async fn http_api_end_to_end() {
     assert_eq!(st, StatusCode::OK);
     assert_eq!(v["data"][0]["id"].as_str().or(v["sessions"][0]["id"].as_str()), Some(sid.as_str()), "{v}");
 
-    // `active=true` (v3 addition) lists only sessions running or waiting on the user
+    // `active=true` lists only sessions running or waiting on the user
     let (st, v) = c.json("GET", "/api/agent/sessions?active=true", None).await;
     assert_eq!(st, StatusCode::OK);
     assert_eq!(v, json!({"data": [], "next_cursor": null, "has_more": false}));
@@ -457,7 +457,7 @@ async fn http_api_end_to_end() {
     assert_eq!(v["data"][0]["needs_input"], json!(true));
     assert_eq!(v["has_more"], json!(false));
 
-    // `q` (v3 addition) matches titles case-insensitively; LIKE wildcards are literal
+    // `q` matches titles case-insensitively; LIKE wildcards are literal
     let (st, v) = c.json("GET", "/api/agent/sessions?q=HI", None).await;
     assert_eq!(st, StatusCode::OK);
     assert_eq!(v["data"][0]["id"], json!(sid), "{v}");
@@ -466,7 +466,7 @@ async fn http_api_end_to_end() {
         assert_eq!(v["data"], json!([]), "q={miss}: {v}");
     }
 
-    // `workspaces` (v3 addition, repeatable) keeps sessions in any listed
+    // `workspaces` (repeatable) keeps sessions in any listed
     // path: one sidebar list across a repository and its worktrees.
     let tree = "/elsewhere/tree-a";
     let other = appv3_db::create_session(&pool, appv3_db::NewSession { workspace: tree.into(), ..Default::default() }).await.unwrap();
@@ -485,7 +485,7 @@ async fn http_api_end_to_end() {
     assert_eq!((ids(&v), v["has_more"].clone()), (vec![sid.clone()], json!(false)), "{v}");
     let (_, v) = c.json("GET", "/api/agent/sessions?workspaces=%2Fnowhere", None).await;
     assert_eq!(v["data"], json!([]), "{v}");
-    // `remaining` (v3 addition) counts what is past a page with more to show.
+    // `remaining` counts what is past a page with more to show.
     let (_, v) = c.json("GET", &format!("/api/agent/sessions?workspaces={}&workspaces={}&limit=1", enc(&sid_ws), enc(tree)), None).await;
     assert_eq!((v["has_more"].clone(), v["remaining"].clone()), (json!(true), json!(1)), "{v}");
     let (_, v) = c.json("GET", &format!("/api/agent/sessions?workspaces={}&limit=1", enc(tree)), None).await;
@@ -502,7 +502,7 @@ async fn http_api_end_to_end() {
     assert_eq!(st, StatusCode::OK, "{v}");
     assert!(v["repositories"].as_array().unwrap().iter().any(|r| r["path"] == json!(sid_ws)), "{v}");
 
-    // Workspace groups (v3 addition): tags on repositories, a worktree
+    // Workspace groups: tags on repositories, a worktree
     // tagging its repository, Chat refused, and the tree carrying them.
     let (st, g) = c.json("POST", "/api/agent/workspace/groups", Some(json!({"name": " acme ", "brief": "web = frontend", "color": "#F59E3B"}))).await;
     assert_eq!(st, StatusCode::OK, "{g}");
@@ -557,7 +557,7 @@ async fn http_api_end_to_end() {
     assert_eq!((repo["group_ids"].clone(), v["groups"].clone()), (json!([]), json!([])), "{v}");
     appv3_db::mark_coding_workspace_deleted(&pool, &wt).await.unwrap();
 
-    // Relocate (v3 addition): a repository whose folder is gone takes a new
+    // Relocate: a repository whose folder is gone takes a new
     // folder, with its sessions; a dry run only counts.
     let gone_dir = tempfile::tempdir().unwrap();
     let gone = appv3_db::resolve_path(&gone_dir.path().join("agentd").display().to_string());
@@ -588,7 +588,7 @@ async fn http_api_end_to_end() {
     appv3_db::delete_session_rows(&pool, &moved_id.to_string()).await.unwrap();
     appv3_db::hide_coding_workspace(&pool, &renamed).await.unwrap();
 
-    // `sort` (v3 addition): `activity` orders by the newest message, `created`
+    // `sort`: `activity` orders by the newest message, `created`
     // (the default) by creation; anything else is rejected. A rename is not
     // activity.
     let (st, v) = c.json("GET", "/api/agent/sessions?sort=bogus", None).await;
@@ -602,7 +602,7 @@ async fn http_api_end_to_end() {
     let (_, v) = c.json("GET", &format!("/api/agent/sessions?{both}&sort=created"), None).await;
     assert_eq!(ids(&v), vec![other_id.clone(), sid.clone()], "{v}");
 
-    // `pinned` (v3 addition): PATCH pins without touching `updated_at`; the
+    // `pinned`: PATCH pins without touching `updated_at`; the
     // list filter keeps only pinned or only unpinned sessions.
     let other_uri = format!("/api/agent/sessions/{other_id}");
     let (_, before) = c.json("GET", &other_uri, None).await;
@@ -939,7 +939,7 @@ async fn provider_credentials_flow(c: &Client, pool: &appv3_db::DbPool, root: &s
     assert_eq!(st, StatusCode::OK);
 }
 
-/// A session pinned to one of the provider's credentials (v3 addition):
+/// A session pinned to one of the provider's credentials:
 /// PATCH sets and clears it, it survives a reload, and a pin is refused for
 /// a credential that is not the session model's provider's or not enabled.
 async fn session_pin_flow(c: &Client, pool: &appv3_db::DbPool, root: &std::path::Path, base: &str, personal: &str, work: &str) {
@@ -1091,7 +1091,7 @@ async fn approval_routes_flow(c: &Client) {
     }
 }
 
-/// Session goals (v3 only): settings, starting a goal by approving a plan
+/// Session goals: settings, starting a goal by approving a plan
 /// review with `keep_going`, the loop pausing on no progress, resume, pause,
 /// clear, and a restart.
 async fn goal_flow(c: &Client, pool: &appv3_db::DbPool, root: &std::path::Path) {
@@ -2054,7 +2054,7 @@ async fn workspace_isolation_flow(c: &Client, pool: &appv3_db::DbPool, ws: &std:
     assert_eq!(st, StatusCode::NO_CONTENT);
 }
 
-/// What a session whose turn ended still waits for (v3 addition): the
+/// What a session whose turn ended still waits for: the
 /// sessions in other workspaces that owe it a reply, each with where it runs
 /// and whether it works or needs the user.
 async fn waiting_flow(c: &Client, pool: &appv3_db::DbPool) {
@@ -2100,7 +2100,7 @@ async fn waiting_flow(c: &Client, pool: &appv3_db::DbPool) {
     assert_eq!(st, StatusCode::UNPROCESSABLE_ENTITY);
 }
 
-/// Background `shell` commands on a session (v3 addition): the waiting list
+/// Background `shell` commands on a session: the waiting list
 /// names each one still running, the row is flagged only for one the session
 /// waits for, one can be stopped by its number, and deleting the session
 /// ends the rest.
@@ -2193,7 +2193,7 @@ async fn background_commands_flow(c: &Client, pool: &appv3_db::DbPool) {
     assert!(!dir.exists(), "the session's logs outlived it");
 }
 
-/// Sessions a workspace send started (v3 addition): each is a row of its own
+/// Sessions a workspace send started: each is a row of its own
 /// workspace's list and names its sender (`sent_from`), in the list and in its
 /// detail. Nothing nests under the sender.
 async fn linked_sessions_flow(c: &Client, pool: &appv3_db::DbPool) {

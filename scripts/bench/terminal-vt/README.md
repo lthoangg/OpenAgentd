@@ -185,7 +185,7 @@ are written next to the results.
 ## Integration
 
 The app ships it as the `vt-mirror` cargo feature, a default of `appv3-cli`
-(`appv3/crates/terminal/src/mirror.rs`; `make verify-v3` tests it).
+(`appv3/crates/terminal/src/mirror.rs`; `make verify-backend` tests it).
 A reattach ticket asks for `restore`, and when its `since` fell out of the
 ring, `attached` carries `restore: {data, rows, cols}`. The web client resets
 xterm, applies the stream at that size, then fits back to its view.

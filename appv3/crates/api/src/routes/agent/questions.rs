@@ -1,4 +1,4 @@
-//! `questions.py` and the v3 session plan, with its approval.
+//! `questions.py` and the session plan, with its approval.
 
 use super::helpers::{get_or_start, goal_err, resolve_agent_for_existing_session};
 use crate::error::{loc, verr, ApiError, ApiResult};

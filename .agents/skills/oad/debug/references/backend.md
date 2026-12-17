@@ -50,7 +50,7 @@ appv3/crates/agent/data/sse_events.json   SSE event contract shared with web
 
 ```bash
 cargo nextest run --manifest-path appv3/Cargo.toml -p appv3-api http_api::   # focused
-make verify-v3                                                              # fmt, clippy -D warnings, all tests
+make verify-backend                                                              # fmt, clippy -D warnings, all tests
 ```
 
 A wire or on-disk format change also needs `make verify-web`, and its commit's Impact section names it.

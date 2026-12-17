@@ -34,8 +34,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: openagentd/review-action@5fae6862d6cfd81f95e227730ce69a9c61c59ae4 # v1.4.0
+      - uses: openagentd/review-action@3effb9127dd5128c63d205e842c6e1432ae320b2 # v1.5.0
         with:
           model: ${{ secrets.REVIEW_MODEL }}
           credentials: ${{ secrets.REVIEW_CREDENTIALS }}
+          # Re-adding the label reviews an unchanged diff again and edits
+          # the bot's last review.
+          force: ${{ github.event.action == 'labeled' && github.event.label.name == 'openagentd-review' }}
           show-model: false

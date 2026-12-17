@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, u
 import { invoke } from '@tauri-apps/api/core'
 import { Check, CircleAlert, CircleX, Pause, WifiOff, X } from 'lucide-react'
 import { DURATIONS_S } from '@/lib/motion'
-import { useShellEvent } from '@/lib/use-shell-event'
+import { useShellEvent } from '@/hooks/use-shell-event'
 import { ISLAND_SETTINGS_EVENT } from '@/lib/island-setting'
 import {
   DEFAULT_ISLAND_SETTINGS,

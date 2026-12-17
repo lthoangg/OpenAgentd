@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { invoke } from '@tauri-apps/api/core'
 import { Plug, RefreshCw, WifiOff } from 'lucide-react'
 import { Wordmark } from '@/components/brand/Logo'
-import { useShellEvent } from '@/lib/use-shell-event'
+import { useShellEvent } from '@/hooks/use-shell-event'
 import { ProviderGroupView, ProviderSkeleton } from './ProviderList'
 import { ServerPicker } from './ServerPicker'
 import { groupProviders } from './providerGroups'

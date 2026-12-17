@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import {
   getPluginMarketplace,
@@ -124,10 +124,13 @@ export function useRemovePluginMutation() {
 
 /**
  * The marketplace's plugins. The cached list shows at once; opening it also
- * fetches the list now, as the connector gallery does.
+ * fetches the list now, as the connector gallery does. `fresh` is true once
+ * that fetch has answered (or failed), so a caller looking for one plugin
+ * does not give up on the cached copy alone.
  */
 export function usePluginMarketplaceQuery() {
   const client = useQueryClient()
+  const [fresh, setFresh] = useState(false)
   const query = useQuery({
     queryKey: queryKeys.pluginMarketplace(),
     queryFn: () => getPluginMarketplace(false),
@@ -136,10 +139,16 @@ export function usePluginMarketplaceQuery() {
   useEffect(() => {
     let live = true
     getPluginMarketplace(true)
-      .then((m) => { if (live) client.setQueryData(queryKeys.pluginMarketplace(), m) })
+      .then(async (m) => {
+        if (!live) return
+        // A read of the cached copy still in flight would land over the fresh list.
+        await client.cancelQueries({ queryKey: queryKeys.pluginMarketplace() })
+        client.setQueryData(queryKeys.pluginMarketplace(), m)
+      })
       // The list already shown stays; the next open tries again.
       .catch(() => {})
+      .finally(() => { if (live) setFresh(true) })
     return () => { live = false }
   }, [client])
-  return query
+  return { ...query, fresh }
 }

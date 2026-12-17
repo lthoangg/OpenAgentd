@@ -135,8 +135,12 @@ describe('PluginMarketplace', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Add Office' }))
     const dialog = await screen.findByRole('dialog', { name: 'Install Office?' })
     expect(dialog).toHaveTextContent('Adds a connector. A local connector runs outside the sandbox, with your access to this computer.')
+    // The marketplace moves on while the dialog is open; the server refuses the commit shown.
+    serve({ source: 'cloud', plugins: [plugin({ id: 'office', name: 'Office', rev: 'c'.repeat(40), adds: { mcpServers: 1, permissions: [] } })] })
+    expect(dialog).toHaveTextContent('Pinned to commit 8ed688b')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Install plugin' }))
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('The marketplace has a newer version of Office. Check what it adds again.')
+    await waitFor(() => expect(dialog).toHaveTextContent('Pinned to commit ccccccc'))
     expect(screen.getByRole('dialog', { name: 'Install Office?' })).toBeInTheDocument()
 
     await userEvent.click(within(dialog).getByRole('button', { name: 'Set up with an agent instead' }))
@@ -164,6 +168,17 @@ describe('PluginMarketplace', () => {
   })
 
   it('a link to a plugin that is installed, or not listed, says so and opens nothing', async () => {
+    useToastStore.setState({ toasts: [] })
+    // The server's cached list is older than the plugin the link names; the fresh one has it.
+    server.use(http.get('http://localhost/api/plugins/marketplace', ({ request }) => HttpResponse.json(
+      new URL(request.url).searchParams.get('refresh') ? { source: 'cloud', plugins: [plugin({ id: 'new-kit', name: 'New kit' })] } : { source: 'cache', plugins: [] },
+    )))
+    useSettingsStore.setState({ pluginToInstall: 'new-kit' })
+    const first = renderCard(['api.plugin_install'])
+    expect(await screen.findByRole('dialog', { name: 'Install New kit?' })).toBeInTheDocument()
+    expect(useToastStore.getState().toasts).toEqual([])
+    first.unmount()
+
     useToastStore.setState({ toasts: [] })
     serve({ source: 'cloud', plugins: [plugin({ id: 'review-kit', name: 'Review kit', installed: true })] })
     useSettingsStore.setState({ pluginToInstall: 'review-kit' })

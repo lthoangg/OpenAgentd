@@ -110,28 +110,33 @@ const shortRev = (rev: string) => rev.slice(0, 7)
 
 /**
  * Add's dialog: what `plugin` is, adds and asks for, and the commit it is
- * pinned to; Install plugin installs that commit. A refusal stays in the
- * dialog; one because the marketplace moved on shows the new entry once
- * the list refreshes (`plugin` is read from it).
+ * pinned to; Install plugin installs that commit. It shows the entry as it
+ * was when it opened, so a list refreshed meanwhile never changes what the
+ * user is reading. A refusal stays in the dialog; once the server says the
+ * marketplace moved on (409), it follows the list's `latest` entry, which
+ * the refetch after the refusal brings.
  */
-function InstallDialog({ plugin, onClose, onAgent }: {
+function InstallDialog({ plugin, latest, onClose, onAgent }: {
   plugin: MarketplacePlugin | null
+  latest: MarketplacePlugin | undefined
   onClose: () => void
   onAgent: (p: MarketplacePlugin) => void
 }) {
   const install = useInstallPluginMutation()
   const push = useToastStore((s) => s.push)
   const [refusal, setRefusal] = useState<{ status: number; message: string } | null>(null)
+  const [follow, setFollow] = useState(false)
   const installRef = useRef<HTMLButtonElement>(null)
   // The words it opened with stay while it fades out.
   const last = useRef(plugin)
-  if (plugin) last.current = plugin
+  if (plugin) last.current = follow ? (latest ?? plugin) : plugin
   const p = last.current
   if (!p) return null
   const pending = install.isPending
   const close = () => {
     if (pending) return
     setRefusal(null)
+    setFollow(false)
     onClose()
   }
   const handleInstall = () => {
@@ -139,12 +144,14 @@ function InstallDialog({ plugin, onClose, onAgent }: {
     install.mutate({ id: p.id, rev: p.rev }, {
       onSuccess: () => {
         push({ tone: 'success', title: `Installed ${p.name}`, description: 'New sessions get its tools, skills and connectors.' })
+        setFollow(false)
         onClose()
       },
-      onError: (cause) => setRefusal({
-        status: cause instanceof ApiValidationError ? cause.status : 0,
-        message: cause instanceof Error ? cause.message : String(cause),
-      }),
+      onError: (cause) => {
+        const status = cause instanceof ApiValidationError ? cause.status : 0
+        if (status === 409) setFollow(true)
+        setRefusal({ status, message: cause instanceof Error ? cause.message : String(cause) })
+      },
     })
   }
   const line = byline(p)
@@ -176,7 +183,7 @@ function InstallDialog({ plugin, onClose, onAgent }: {
         </div>
         <DialogFooter>
           <Button type="button" variant="secondary" disabled={pending} onClick={close}>Cancel</Button>
-          <Button ref={installRef} type="button" pending={pending} onClick={handleInstall}>
+          <Button ref={installRef} type="button" variant="primary" pending={pending} onClick={handleInstall}>
             {pending ? 'Installing…' : 'Install plugin'}
           </Button>
         </DialogFooter>
@@ -264,24 +271,26 @@ function AutoUpdateRow() {
 }
 
 export function PluginMarketplace() {
-  const { data, isLoading, error, refetch, isFetching } = usePluginMarketplaceQuery()
+  const { data, isLoading, error, refetch, isFetching, fresh } = usePluginMarketplaceQuery()
   const draft = useDraftInNewChat()
   const [showAll, setShowAll] = useState(false)
   const updates = usePluginUpdatesQuery()
   const update = useUpdatePluginMutation()
   const updating = useUpdatingPlugins()
   const installs = usePluginInstallSupported()
-  const [adding, setAdding] = useState<string | null>(null)
+  const [adding, setAdding] = useState<MarketplacePlugin | null>(null)
   const push = useToastStore((s) => s.push)
   const records = updates.data?.plugins ?? {}
   const linked = useSettingsStore((s) => s.pluginToInstall)
 
   // A link's plugin, once the list is here: its dialog opens, or why not shows. Once only.
+  // One missing from the cached list waits for the fresh one.
   useEffect(() => {
     if (!linked || (!data && !error)) return
+    const p = data?.plugins.find((e) => e.id === linked)
+    if (!p && !fresh) return
     useSettingsStore.getState().setPluginToInstall(null)
     if (!data) return
-    const p = data.plugins.find((e) => e.id === linked)
     if (!p) {
       push({ tone: 'error', title: `No plugin named ${linked} in the marketplace.` })
     } else if (p.installed) {
@@ -289,11 +298,11 @@ export function PluginMarketplace() {
       setShowAll(true)
       requestAnimationFrame(() => document.querySelector(`[data-plugin="${p.id}"]`)?.scrollIntoView({ block: 'center' }))
     } else if (installs) {
-      setAdding(p.id)
+      setAdding(p)
     } else {
       draft(installPrompt(p))
     }
-  }, [linked, data, error, installs, draft, push])
+  }, [linked, data, error, fresh, installs, draft, push])
 
   const handleUpdate = (p: MarketplacePlugin, rev: string) => {
     update.mutate({ name: p.id, rev }, {
@@ -308,8 +317,7 @@ export function PluginMarketplace() {
   const plugins = data?.plugins ?? []
   const shown = showAll ? plugins : plugins.slice(0, MARKETPLACE_SHOWN)
   const more = plugins.length - shown.length
-  const addingPlugin = plugins.find((p) => p.id === adding) ?? null
-  const handleAdd = (p: MarketplacePlugin) => (installs ? setAdding(p.id) : draft(installPrompt(p)))
+  const handleAdd = (p: MarketplacePlugin) => (installs ? setAdding(p) : draft(installPrompt(p)))
 
   let body
   if (isLoading) {
@@ -356,7 +364,12 @@ export function PluginMarketplace() {
     >
       <AutoUpdateRow />
       {body}
-      <InstallDialog plugin={addingPlugin} onClose={() => setAdding(null)} onAgent={(p) => draft(installPrompt(p))} />
+      <InstallDialog
+        plugin={adding}
+        latest={adding ? plugins.find((p) => p.id === adding.id) : undefined}
+        onClose={() => setAdding(null)}
+        onAgent={(p) => draft(installPrompt(p))}
+      />
     </PanelSection>
   )
 }

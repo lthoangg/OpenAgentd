@@ -40,7 +40,6 @@ export function useSaveMemoryFileMutation() {
     onSuccess: (_data, vars) => {
       client.invalidateQueries({ queryKey: queryKeys.memory.tree() })
       client.invalidateQueries({ queryKey: queryKeys.memory.file(vars.path) })
-      client.invalidateQueries({ queryKey: queryKeys.memory.lint() })
     },
   })
 }
@@ -58,7 +57,6 @@ export function useDeleteMemoryFileMutation() {
     onSuccess: (_data, vars) => {
       client.invalidateQueries({ queryKey: queryKeys.memory.tree() })
       client.invalidateQueries({ queryKey: queryKeys.memory.file(vars.path) })
-      client.invalidateQueries({ queryKey: queryKeys.memory.lint() })
     },
   })
 }

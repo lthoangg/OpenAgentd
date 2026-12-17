@@ -66,9 +66,6 @@ export function applyCacheInvalidations(
   const invalidate = (queryKey: readonly unknown[]) => keys.set(JSON.stringify(queryKey), queryKey)
   for (const event of events) {
     switch (event.kind) {
-      case 'workspace_files':
-        invalidate(queryKeys.session.files(event.sessionId))
-        break
       case 'coding_workspace':
         invalidate(queryKeys.coding.files(event.workspace))
         invalidate(queryKeys.coding.pages(event.workspace))

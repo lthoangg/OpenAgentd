@@ -135,12 +135,12 @@ describe("useAgentStore — scheduler invalidation", () => {
   // ── Independence of event branches ───────────────────────────────────────
 
   it("workspace and scheduler events are independent (patch to workspace)", () => {
-    useAgentStore.setState({ sessionId: "sid-123" })
+    useAgentStore.setState({ sessionId: "sid-123", _workspace: "/tmp/proj" })
     primeBlock("claude", "patch", "tc-12", { patch_text: "*** Begin Patch\n*** Update File: notes/scratch.md\n@@\n-old\n+new\n*** End Patch" })
     endTool("claude", "patch", "tc-12", "Patched")
     // Workspace event only — no scheduler event
     expect(useAgentStore.getState().cacheInvalidations).toEqual([
-      { kind: "workspace_files", sessionId: "sid-123" },
+      { kind: "coding_workspace_paths", workspace: "/tmp/proj", paths: ["notes/scratch.md"] },
     ])
   })
 

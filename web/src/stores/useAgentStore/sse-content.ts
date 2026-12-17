@@ -284,9 +284,6 @@ function queueToolEndInvalidations(
       } else {
         events.push({ kind: 'coding_workspace', workspace })
       }
-    } else {
-      const sid = get().sessionId
-      if (sid) events.push({ kind: 'workspace_files', sessionId: sid })
     }
   }
   if (SCHEDULER_MUTATING_TOOLS.has(toolName)) {

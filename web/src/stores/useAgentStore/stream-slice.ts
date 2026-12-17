@@ -60,10 +60,10 @@ function mergeChangedPaths(
 function enqueueWorkspaceInvalidation(
   set: (fn: (draft: AgentStore) => void) => void,
   workspace: string | null,
-  sessionId: string,
-  paths?: string[],
+  paths: string[] | undefined,
 ) {
-  if (workspace && paths !== undefined) {
+  if (!workspace) return
+  if (paths !== undefined) {
     if (paths.length === 0) return
     set((draft) => {
       draft.cacheInvalidations.push({
@@ -75,11 +75,7 @@ function enqueueWorkspaceInvalidation(
     return
   }
   set((draft) => {
-    draft.cacheInvalidations.push(
-      workspace
-        ? { kind: 'coding_workspace', workspace }
-        : { kind: 'workspace_files', sessionId },
-    )
+    draft.cacheInvalidations.push({ kind: 'coding_workspace', workspace })
   })
 }
 
@@ -197,7 +193,7 @@ export const createStreamSlice: StateCreator<
         applyRevert(draft, { type: 'undo_start' })
       })
       const response = await postAgentCommand('undo', sessionId, { keepFiles })
-      enqueueWorkspaceInvalidation(set, workspace, sessionId, mergeChangedPaths(response.changed_paths))
+      enqueueWorkspaceInvalidation(set, workspace, mergeChangedPaths(response.changed_paths))
       if (get().sessionId !== sessionId || get()._sessionGeneration !== generation) return
       const boundaryIso = response.message?.created_at
       const boundaryTime = boundaryIso ? new Date(boundaryIso).getTime() : null
@@ -292,7 +288,7 @@ export const createStreamSlice: StateCreator<
         applyRevert(draft, { type: 'redo_start' })
       })
       const response = await postAgentCommand('redo', sessionId)
-      enqueueWorkspaceInvalidation(set, workspace, sessionId, mergeChangedPaths(response.changed_paths))
+      enqueueWorkspaceInvalidation(set, workspace, mergeChangedPaths(response.changed_paths))
       if (get().sessionId !== sessionId || get()._sessionGeneration !== generation) return
       const boundaryIso = response.message?.created_at
       const boundaryTime = boundaryIso ? new Date(boundaryIso).getTime() : null
@@ -343,7 +339,7 @@ export const createStreamSlice: StateCreator<
         applyRevert(draft, { type: 'redo_start' })
       })
       const response = await postAgentCommand('redo-all', sessionId)
-      enqueueWorkspaceInvalidation(set, workspace, sessionId, mergeChangedPaths(response.changed_paths))
+      enqueueWorkspaceInvalidation(set, workspace, mergeChangedPaths(response.changed_paths))
       if (get().sessionId !== sessionId || get()._sessionGeneration !== generation) return
       set((draft) => {
         const hidden = cutStreams(draft, null)

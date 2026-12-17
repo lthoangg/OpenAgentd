@@ -65,12 +65,6 @@ export const queryKeys = {
         ['session', 'sessions', 'list', offset, limit] as const,
       detail: (id: string) => ['session', 'sessions', id] as const,
     },
-    // Workspace-files listing per session — powers the Artifacts panel *and*
-    // the InputComposer @-mention picker. Both go through the shared query options
-    // in ``queries/workspace-files.ts``; do not add a second key for the same
-    // endpoint, or the ``workspace_files`` invalidation will only reach one of
-    // them and the expensive directory walk will run twice.
-    files: (sessionId: string) => ['session', 'files', sessionId] as const,
     /** The sessions it handed work to (`listTeam`). */
     team: (sessionId: string) => ['session', 'team', sessionId] as const,
     /** What a finished turn still waits for; `waitingAll` is the prefix of every session's. */
@@ -189,7 +183,6 @@ export const queryKeys = {
   memory: {
     tree: () => ['memory', 'tree'] as const,
     file: (path: string) => ['memory', 'file', path] as const,
-    lint: () => ['memory', 'lint'] as const,
   },
   agentProfiles: {
     all: () => ['agent-profiles'] as const,

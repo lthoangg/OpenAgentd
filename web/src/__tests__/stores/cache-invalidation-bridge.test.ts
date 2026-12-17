@@ -32,15 +32,6 @@ function makeMockClient() {
 }
 
 describe('applyCacheInvalidations', () => {
-  it('maps `workspace_files` event to team.files(sessionId)', () => {
-    const client = makeMockClient()
-    applyCacheInvalidations(client, [{ kind: 'workspace_files', sessionId: 'sid-123' }])
-    expect(client.invalidateQueries).toHaveBeenCalledTimes(1)
-    expect(client.invalidateQueries).toHaveBeenCalledWith({
-      queryKey: queryKeys.session.files('sid-123'),
-    })
-  })
-
   it('maps `coding_workspace` event to files, Preview pages, changed paths, every diff body and status', () => {
     const client = makeMockClient()
     applyCacheInvalidations(client, [
@@ -95,13 +86,6 @@ describe('applyCacheInvalidations', () => {
     expect(call.queryKey).toEqual(['scheduler', 'list'])
   })
 
-  it('uses the exact key shape ["session", "files", sessionId] (regression guard)', () => {
-    const client = makeMockClient()
-    applyCacheInvalidations(client, [{ kind: 'workspace_files', sessionId: 'sid-xyz' }])
-    const call = client.invalidateQueries.mock.calls[0][0] as { queryKey: readonly unknown[] }
-    expect(call.queryKey).toEqual(['session', 'files', 'sid-xyz'])
-  })
-
   it('maps `plan` event to the exact key ["plan", sessionId]', () => {
     const client = makeMockClient()
     applyCacheInvalidations(client, [{ kind: 'plan', sessionId: 'sid-plan' }])
@@ -116,18 +100,14 @@ describe('applyCacheInvalidations', () => {
     const client = makeMockClient()
     const events: CacheInvalidation[] = [
       { kind: 'scheduler' },
-      { kind: 'workspace_files', sessionId: 'sid-1' },
       { kind: 'plan', sessionId: 'sid-1' },
     ]
     applyCacheInvalidations(client, events)
-    expect(client.invalidateQueries).toHaveBeenCalledTimes(3)
+    expect(client.invalidateQueries).toHaveBeenCalledTimes(2)
     expect(client.invalidateQueries.mock.calls[0][0]).toEqual({
       queryKey: queryKeys.scheduler.list(),
     })
     expect(client.invalidateQueries.mock.calls[1][0]).toEqual({
-      queryKey: queryKeys.session.files('sid-1'),
-    })
-    expect(client.invalidateQueries.mock.calls[2][0]).toEqual({
       queryKey: queryKeys.plan('sid-1'),
     })
   })
@@ -150,19 +130,15 @@ describe('applyCacheInvalidations', () => {
   it('preserves per-event sessionId across mixed sessions', () => {
     const client = makeMockClient()
     applyCacheInvalidations(client, [
-      { kind: 'workspace_files', sessionId: 'sid-A' },
-      { kind: 'workspace_files', sessionId: 'sid-B' },
       { kind: 'plan', sessionId: 'sid-A' },
+      { kind: 'plan', sessionId: 'sid-B' },
     ])
-    expect(client.invalidateQueries).toHaveBeenCalledTimes(3)
+    expect(client.invalidateQueries).toHaveBeenCalledTimes(2)
     expect(client.invalidateQueries.mock.calls[0][0]).toEqual({
-      queryKey: queryKeys.session.files('sid-A'),
+      queryKey: queryKeys.plan('sid-A'),
     })
     expect(client.invalidateQueries.mock.calls[1][0]).toEqual({
-      queryKey: queryKeys.session.files('sid-B'),
-    })
-    expect(client.invalidateQueries.mock.calls[2][0]).toEqual({
-      queryKey: queryKeys.plan('sid-A'),
+      queryKey: queryKeys.plan('sid-B'),
     })
   })
 
@@ -402,14 +378,14 @@ describe('patchSessionTitle', () => {
     const client = new QueryClient()
     seedInfinite(client, [[makeSession('s1', 'Old')]])
     client.setQueryData(queryKeys.session.sessions.detail('s1'), makeSession('s1', 'Detail'))
-    client.setQueryData(queryKeys.session.files('s1'), ['file-a.txt'])
+    client.setQueryData(queryKeys.session.team('s1'), ['agent-a'])
     client.setQueryData(queryKeys.agentRegistry(), { lead: 'x' })
 
     patchSessionTitle(client, 's1', 'New')
 
     expect(readInfinite(client)!.pages[0].data[0].title).toBe('New')
     expect(client.getQueryData(queryKeys.session.sessions.detail('s1'))).toEqual(makeSession('s1', 'New'))
-    expect(client.getQueryData(queryKeys.session.files('s1'))).toEqual(['file-a.txt'])
+    expect(client.getQueryData(queryKeys.session.team('s1'))).toEqual(['agent-a'])
     expect(client.getQueryData(queryKeys.agentRegistry())).toEqual({ lead: 'x' })
   })
 })

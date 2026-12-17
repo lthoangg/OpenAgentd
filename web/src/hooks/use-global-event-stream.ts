@@ -429,11 +429,7 @@ async function handleEvent(
         queryClient.invalidateQueries({ queryKey: ['coding-workspace-history', workspace] })
       }
     }
-    const sessionIds = Array.isArray(event.session_ids) ? event.session_ids : []
-    for (const sessionId of sessionIds) {
-      if (typeof sessionId === 'string') queryClient.invalidateQueries({ queryKey: queryKeys.session.files(sessionId) })
-    }
-    return workspaces.size > 0 || sessionIds.length > 0
+    return workspaces.size > 0
   }
 
   if (type === 'config_changed') {

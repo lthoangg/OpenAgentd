@@ -65,16 +65,14 @@ describe("useAgentStore — coding_workspace invalidation", () => {
     ])
   })
 
-  it("falls back to workspace_files (session-scoped) when _workspace is unset", () => {
+  it("queues nothing when _workspace is unset (no workspace cache to refresh)", () => {
     resetToolStore({ sessionId: "sess-n1", _workspace: null })
     const envelope = ["*** Begin Patch", "*** Add File: out.txt", "+hi", "*** End Patch"].join(
       "\n",
     )
     primeBlock("claude", "patch", "tc-n1", { patch_text: envelope })
     endTool("claude", "patch", "tc-n1", "Patch applied successfully. Updated paths:\nout.txt")
-    expect(useAgentStore.getState().cacheInvalidations).toEqual([
-      { kind: "workspace_files", sessionId: "sess-n1" },
-    ])
+    expect(useAgentStore.getState().cacheInvalidations).toEqual([])
   })
 
   it("queues one scoped event per patch across a burst (each carries its own path)", () => {

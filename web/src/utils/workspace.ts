@@ -1,8 +1,3 @@
-export function normalizeWorkspaceInput(value: string): string | null {
-  const trimmed = value.trim()
-  return trimmed.length > 0 ? trimmed : null
-}
-
 export function pathBasename(path: string): string {
   const trimmed = path.replace(/[\\/]+$/, '')
   if (!trimmed) return path

@@ -1123,14 +1123,13 @@ describe('handleGlobalEvent', () => {
     expect(client.getQueryState(topList)?.isInvalidated).toBe(false)
   })
 
-  it('invalidates coding and session file queries on workspace_files_changed', async () => {
+  it('invalidates the workspace queries under every spelling on workspace_files_changed', async () => {
     const client = new QueryClient()
     const keys = [
       queryKeys.coding.files('/abs/proj'),
       queryKeys.coding.status('~/proj'),
       queryKeys.coding.diff('~/proj'),
       queryKeys.coding.history('~/proj', 50),
-      queryKeys.session.files('sess-1'),
       queryKeys.coding.files('/other'),
     ]
     for (const key of keys) client.setQueryData(key, {})
@@ -1141,7 +1140,7 @@ describe('handleGlobalEvent', () => {
     }, 1, () => 1)).toBe(true)
 
     const invalidated = (key: readonly unknown[]) => client.getQueryState(key)?.isInvalidated
-    expect(keys.slice(0, 5).map(invalidated)).toEqual([true, true, true, true, true])
+    expect(keys.slice(0, 4).map(invalidated)).toEqual([true, true, true, true])
     expect(invalidated(queryKeys.coding.files('/other'))).toBe(false)
   })
 

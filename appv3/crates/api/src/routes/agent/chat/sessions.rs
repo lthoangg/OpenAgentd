@@ -169,10 +169,7 @@ pub(super) fn session_json(s: &db::ChatSession, o: &SessionOverlay) -> Map<Strin
 }
 
 pub(super) async fn resolve_session(State(st): State<AppState>, raw: Bytes) -> ApiResult<Response> {
-    let b = body_value(&raw)?;
-    if !b.is_object() {
-        return Err(ApiError::validation(vec![verr("model_attributes_type", &loc(&["body"]), "Input should be a valid dictionary or object to extract fields from", b)]));
-    }
+    let b = object_body(&raw)?;
     let workspace = match b.get("workspace") {
         None => return Err(ApiError::validation(vec![verr("missing", &loc(&["body", "workspace"]), "Field required", b.clone())])),
         Some(Value::String(s)) if s.is_empty() => {
@@ -243,10 +240,7 @@ pub(super) async fn session_detail(State(st): State<AppState>, AxPath(raw): AxPa
 
 pub(super) async fn update_session(State(st): State<AppState>, AxPath(raw): AxPath<String>, body: Bytes) -> ApiResult<Response> {
     let sid = path_uuid("session_id", &raw)?;
-    let b = body_value(&body)?;
-    if !b.is_object() {
-        return Err(ApiError::validation(vec![verr("model_attributes_type", &loc(&["body"]), "Input should be a valid dictionary or object to extract fields from", b)]));
-    }
+    let b = object_body(&body)?;
     let mut errs = vec![];
     let title = match b.get("title") {
         None | Some(Value::Null) => None,

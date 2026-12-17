@@ -1,6 +1,6 @@
 //! Git worktree routes.
 
-use crate::error::{loc, verr, verr_ctx, ApiError, ApiResult};
+use crate::error::{loc, verr_ctx, ApiError, ApiResult};
 use crate::util::*;
 use crate::AppState;
 use appv3_agent::manager;
@@ -71,30 +71,8 @@ async fn list_worktrees(q: Qs) -> ApiResult<Response> {
     Ok(json(Value::Array(out)))
 }
 
-fn req_str(b: &Value, k: &str, errs: &mut Vec<Value>) -> String {
-    match b.get(k) {
-        Some(Value::String(s)) => s.clone(),
-        None => {
-            errs.push(verr("missing", &loc(&["body", k]), "Field required", b.clone()));
-            String::new()
-        }
-        Some(o) => {
-            errs.push(verr("string_type", &loc(&["body", k]), "Input should be a valid string", o.clone()));
-            String::new()
-        }
-    }
-}
-
-fn obj_body(raw: &[u8]) -> ApiResult<Value> {
-    let b = body_value(raw)?;
-    if !b.is_object() {
-        return Err(ApiError::validation(vec![verr("model_attributes_type", &loc(&["body"]), "Input should be a valid dictionary or object to extract fields from", b)]));
-    }
-    Ok(b)
-}
-
 async fn remove_worktree(State(st): State<AppState>, raw: Bytes) -> ApiResult<Response> {
-    let b = obj_body(&raw)?;
+    let b = object_body(&raw)?;
     let mut errs = vec![];
     let src = req_str(&b, "source_workspace", &mut errs);
     let dir = req_str(&b, "directory", &mut errs);
@@ -122,7 +100,7 @@ async fn remove_worktree(State(st): State<AppState>, raw: Bytes) -> ApiResult<Re
 }
 
 async fn rename_worktree(State(st): State<AppState>, raw: Bytes) -> ApiResult<Response> {
-    let b = obj_body(&raw)?;
+    let b = object_body(&raw)?;
     let mut errs = vec![];
     let dir = req_str(&b, "directory", &mut errs);
     let name = req_str(&b, "name", &mut errs);
@@ -154,7 +132,7 @@ pub async fn create_worktree(pool: &DbPool, source_workspace: &str, name: Option
 }
 
 async fn create_worktree_route(State(st): State<AppState>, raw: Bytes) -> ApiResult<Response> {
-    let b = obj_body(&raw)?;
+    let b = object_body(&raw)?;
     let mut errs = vec![];
     let src = req_str(&b, "source_workspace", &mut errs);
     if !errs.is_empty() {

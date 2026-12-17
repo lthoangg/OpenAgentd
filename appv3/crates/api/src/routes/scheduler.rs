@@ -43,20 +43,6 @@ fn errs_to_api(errs: Vec<(String, String)>, input: &Value) -> ApiError {
     )
 }
 
-fn req_string(b: &Value, k: &str, errs: &mut Vec<Value>) -> String {
-    match b.get(k) {
-        Some(Value::String(s)) => s.clone(),
-        None => {
-            errs.push(verr("missing", &loc(&["body", k]), "Field required", b.clone()));
-            String::new()
-        }
-        Some(o) => {
-            errs.push(verr("string_type", &loc(&["body", k]), "Input should be a valid string", o.clone()));
-            String::new()
-        }
-    }
-}
-
 fn opt_dt(b: &Value, k: &str) -> ApiResult<Option<chrono::DateTime<chrono::Utc>>> {
     match b.get(k) {
         None | Some(Value::Null) => Ok(None),
@@ -94,10 +80,10 @@ async fn create(raw: Bytes) -> ApiResult<Response> {
 /// A validated `TaskCreate` from a create request's JSON body.
 fn create_body(b: &Value) -> ApiResult<TaskCreate> {
     let mut errs = vec![];
-    let name = req_string(b, "name", &mut errs);
-    let workspace = req_string(b, "workspace", &mut errs);
-    let schedule_type = req_string(b, "schedule_type", &mut errs);
-    let prompt = req_string(b, "prompt", &mut errs);
+    let name = req_str(b, "name", &mut errs);
+    let workspace = req_str(b, "workspace", &mut errs);
+    let schedule_type = req_str(b, "schedule_type", &mut errs);
+    let prompt = req_str(b, "prompt", &mut errs);
     if !errs.is_empty() {
         return Err(ApiError::validation(errs));
     }
@@ -130,10 +116,7 @@ async fn get_task(AxPath(slug): AxPath<String>) -> ApiResult<Response> {
 }
 
 async fn update(AxPath(slug): AxPath<String>, raw: Bytes) -> ApiResult<Response> {
-    let b = body_value(&raw)?;
-    if !b.is_object() {
-        return Err(ApiError::validation(vec![verr("model_attributes_type", &loc(&["body"]), "Input should be a valid dictionary or object to extract fields from", b)]));
-    }
+    let b = object_body(&raw)?;
     let mut body = TaskUpdate {
         slug: opt_str_field(&b, "slug")?,
         workspace: opt_str_field(&b, "workspace")?,

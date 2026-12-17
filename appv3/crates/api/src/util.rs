@@ -213,6 +213,31 @@ pub fn body<T: DeserializeOwned>(bytes: &[u8]) -> ApiResult<T> {
     model(body_value(bytes)?)
 }
 
+/// The request body as a JSON object (`model_attributes_type` otherwise).
+pub fn object_body(bytes: &[u8]) -> ApiResult<Value> {
+    let b = body_value(bytes)?;
+    if !b.is_object() {
+        return Err(ApiError::validation(vec![verr("model_attributes_type", &loc(&["body"]), "Input should be a valid dictionary or object to extract fields from", b)]));
+    }
+    Ok(b)
+}
+
+/// Required string field `k` of body `b`; a missing or non-string value
+/// adds its error to `errs` and reads as empty.
+pub fn req_str(b: &Value, k: &str, errs: &mut Vec<Value>) -> String {
+    match b.get(k) {
+        Some(Value::String(s)) => s.clone(),
+        None => {
+            errs.push(verr("missing", &loc(&["body", k]), "Field required", b.clone()));
+            String::new()
+        }
+        Some(o) => {
+            errs.push(verr("string_type", &loc(&["body", k]), "Input should be a valid string", o.clone()));
+            String::new()
+        }
+    }
+}
+
 fn serde_to_pydantic(msg: &str, input: &Value) -> ApiError {
     static FIELD_RE: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| regex::Regex::new(r"`([^`]+)`").unwrap());
     let field_re = &*FIELD_RE;

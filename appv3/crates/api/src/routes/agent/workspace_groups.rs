@@ -33,14 +33,6 @@ fn group_err(e: GroupError) -> ApiError {
     }
 }
 
-fn obj_body(raw: &[u8]) -> ApiResult<Value> {
-    let b = body_value(raw)?;
-    if !b.is_object() {
-        return Err(ApiError::validation(vec![verr("model_attributes_type", &loc(&["body"]), "Input should be a valid dictionary or object to extract fields from", b)]));
-    }
-    Ok(b)
-}
-
 /// `brief` / `color`: absent → leave as is, `null` → clear, string → set.
 fn nullable_str_field(b: &Value, key: &str) -> ApiResult<Option<Option<String>>> {
     match b.get(key) {
@@ -73,7 +65,7 @@ async fn list_groups(State(st): State<AppState>) -> ApiResult<Response> {
 }
 
 async fn create_group(State(st): State<AppState>, raw: Bytes) -> ApiResult<Response> {
-    let b = obj_body(&raw)?;
+    let b = object_body(&raw)?;
     let Some(name) = opt_str_field(&b, "name")? else {
         return Err(ApiError::validation(vec![verr("missing", &loc(&["body", "name"]), "Field required", b.clone())]));
     };
@@ -87,7 +79,7 @@ async fn create_group(State(st): State<AppState>, raw: Bytes) -> ApiResult<Respo
 
 async fn update_group(State(st): State<AppState>, AxPath(raw_id): AxPath<String>, raw: Bytes) -> ApiResult<Response> {
     let id = path_uuid("group_id", &raw_id)?;
-    let b = obj_body(&raw)?;
+    let b = object_body(&raw)?;
     let name = opt_str_field(&b, "name")?;
     let brief = nullable_str_field(&b, "brief")?;
     let color = nullable_str_field(&b, "color")?;
@@ -105,7 +97,7 @@ async fn delete_group(State(st): State<AppState>, AxPath(raw_id): AxPath<String>
 
 /// Replace a repository's groups. A worktree path tags its repository.
 async fn set_members(State(st): State<AppState>, raw: Bytes) -> ApiResult<Response> {
-    let b = obj_body(&raw)?;
+    let b = object_body(&raw)?;
     let Some(ws) = opt_str_field(&b, "workspace")? else {
         return Err(ApiError::validation(vec![verr("missing", &loc(&["body", "workspace"]), "Field required", b.clone())]));
     };

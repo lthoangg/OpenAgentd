@@ -34,6 +34,10 @@ build-v3: ## Build optimized OpenAgentd v3 release binary
 LOCK := python3 "$(CURDIR)/scripts/machine_lock.py"
 JOBS ?= $(shell n=$$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4); echo $$(( n > 3 ? n / 2 : 2 )))
 export CARGO_BUILD_JOBS := $(JOBS)
+# Each checkout builds into its own target folder. A target folder shared
+# with a worktree reuses test binaries that compiled the worktree's path in
+# (`env!("CARGO_MANIFEST_DIR")`), and they fail once that worktree is gone.
+unexport CARGO_TARGET_DIR
 
 # verify_changed.py narrows these to the changed crates and their dependents.
 V3_PACKAGES ?= --workspace

@@ -115,7 +115,7 @@ pub(crate) async fn rebuild_frame(session: &AgentSession, agent: &Agent, sid: &s
         session_id: Some(sid.to_string()),
         agent_name: agent.name.clone(),
         tool_call_id: String::new(),
-        paths: Arc::new(WorkspacePaths::new(&ws_path, Some(sid.to_string()))),
+        paths: Arc::new(WorkspacePaths::new(&ws_path, Some(sid.to_string())).workspace_only(appv3_core::runtime_settings::permissions::workspace_only())),
         workspace: ws,
         output: None,
         metadata: state.metadata.clone(),

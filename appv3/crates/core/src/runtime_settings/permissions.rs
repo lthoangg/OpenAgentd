@@ -191,6 +191,16 @@ fn lax_preset<'de, D: Deserializer<'de>>(d: D) -> std::result::Result<Preset, D:
     Ok(Value::deserialize(d)?.as_str().and_then(Preset::parse).unwrap_or_default())
 }
 
+/// A value that is not a bool reads as `true`: a mistyped setting never
+/// widens what the file tools reach.
+fn lax_workspace_only<'de, D: Deserializer<'de>>(d: D) -> std::result::Result<bool, D::Error> {
+    let v = Value::deserialize(d)?;
+    Ok(v.as_bool().unwrap_or_else(|| {
+        tracing::warn!("permissions_workspace_only_not_a_bool value={} reading=true", v);
+        true
+    }))
+}
+
 fn non_empty(s: &Option<String>) -> Option<&str> {
     s.as_deref().map(str::trim).filter(|s| !s.is_empty())
 }
@@ -283,10 +293,19 @@ pub struct PermissionSettings {
     /// [`restricted_defaults`].
     #[serde(skip_serializing_if = "Option::is_none", deserialize_with = "lax_opt_rules")]
     pub restricted: Option<Vec<RawRule>>,
+    /// Keep the file tools (`read`, `patch`, the shell's working folder,
+    /// plugin paths) inside the workspace and the session's own artifacts
+    /// (`appv3_tools::WorkspacePaths`). Shell commands are not confined.
+    #[serde(skip_serializing_if = "is_false", deserialize_with = "lax_workspace_only")]
+    pub workspace_only: bool,
 }
 
 fn is_developer(p: &Preset) -> bool {
     *p == Preset::Developer
+}
+
+fn is_false(b: &bool) -> bool {
+    !b
 }
 
 /// A stored rule that does not parse: its place in the list and why.
@@ -366,11 +385,13 @@ pub fn parse_rules(raw: &[RawRule]) -> (Vec<Rule>, Vec<Problem>) {
     (rules, problems)
 }
 
-/// What the cache last read: the file's identity and its active rules.
+/// What the cache last read: the file's identity, its active rules and
+/// `workspace_only`.
 struct Cached {
     path: PathBuf,
     stamp: Option<(SystemTime, u64)>,
     rules: Arc<Vec<Rule>>,
+    workspace_only: bool,
 }
 
 fn cache() -> &'static Mutex<Option<Cached>> {
@@ -383,37 +404,52 @@ fn stamp(path: &Path) -> Option<(SystemTime, u64)> {
     Some((m.modified().ok()?, m.len()))
 }
 
-/// The rules in use from `path`, read again only when the file's modified
-/// time or length changed (one `stat` per call otherwise). An unreadable
-/// file has no rules, as before rules existed; its rules that do not parse
-/// are skipped and logged.
-pub fn active_rules_from(path: &Path) -> Arc<Vec<Rule>> {
+/// The rules in use from `path` and its `workspace_only`, read again only
+/// when the file's modified time or length changed (one `stat` per call
+/// otherwise). An unreadable file has no rules, as before rules existed;
+/// its rules that do not parse are skipped and logged.
+fn cached_from(path: &Path) -> (Arc<Vec<Rule>>, bool) {
     let now = stamp(path);
     let mut c = cache().lock().unwrap();
     if let Some(hit) = c.as_ref().filter(|c| c.path == path && c.stamp == now) {
-        return hit.rules.clone();
+        return (hit.rules.clone(), hit.workspace_only);
     }
-    let rules = match load_runtime_settings_from(path) {
+    let (rules, workspace_only) = match load_runtime_settings_from(path) {
         Ok(cfg) => {
             let (rules, problems) = cfg.permissions.active();
             for p in &problems {
                 tracing::warn!("permission_rule_skipped index={} reason={}", p.index, p.message);
             }
-            rules
+            (rules, cfg.permissions.workspace_only)
         }
         Err(e) => {
             tracing::warn!("permission_rules_unreadable error={}", e);
-            vec![]
+            (vec![], false)
         }
     };
     let rules = Arc::new(rules);
-    *c = Some(Cached { path: path.to_path_buf(), stamp: now, rules: rules.clone() });
-    rules
+    *c = Some(Cached { path: path.to_path_buf(), stamp: now, rules: rules.clone(), workspace_only });
+    (rules, workspace_only)
+}
+
+/// The rules in use from `path` ([`cached_from`]).
+pub fn active_rules_from(path: &Path) -> Arc<Vec<Rule>> {
+    cached_from(path).0
 }
 
 /// [`active_rules_from`] the process's `settings.yaml`.
 pub fn active_rules() -> Arc<Vec<Rule>> {
     active_rules_from(&settings().runtime_settings_path())
+}
+
+/// Whether `path` keeps the file tools inside the workspace ([`cached_from`]).
+pub fn workspace_only_from(path: &Path) -> bool {
+    cached_from(path).1
+}
+
+/// [`workspace_only_from`] the process's `settings.yaml`.
+pub fn workspace_only() -> bool {
+    workspace_only_from(&settings().runtime_settings_path())
 }
 
 /// Permission settings (defaults when the file is unreadable).
@@ -607,5 +643,30 @@ mod tests {
         assert_eq!(rules[0], rule);
         assert_eq!(rules.len(), restricted_defaults().len() + 1);
         assert_eq!(cfg.goals.max_turns(), 20, "the rest of the file is kept");
+    }
+
+    #[test]
+    fn workspace_only_is_off_unwritten_and_a_typo_reads_as_on() {
+        let mut cfg = RuntimeSettings::default();
+        assert!(!cfg.permissions.workspace_only);
+        assert!(!to_pyyaml(&cfg).unwrap().contains("permissions"), "off is not written");
+        cfg.permissions.workspace_only = true;
+        assert!(to_pyyaml(&cfg).unwrap().contains("permissions:\n  workspace_only: true\n"));
+
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("settings.yaml");
+        assert!(!workspace_only_from(&p), "no file: off");
+        for (text, want) in [("true", true), ("false", false), ("yes", true), ("'false'", true), ("[1]", true), ("", true)] {
+            std::fs::write(&p, format!("permissions:\n  workspace_only: {text}\n")).unwrap();
+            assert_eq!(load_runtime_settings_from(&p).unwrap().permissions.workspace_only, want, "{text:?}");
+        }
+        std::fs::write(&p, "permissions:\n  developer: [{tool: shell, action: deny}]\n  workspace_only: true\n").unwrap();
+        assert!(workspace_only_from(&p));
+        update_permissions_at(&p, |s| {
+            s.preset = Preset::Restricted;
+            Ok(())
+        })
+        .unwrap();
+        assert!(workspace_only_from(&p), "a Settings change keeps it");
     }
 }

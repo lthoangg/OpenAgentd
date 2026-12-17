@@ -1,6 +1,9 @@
 //! Where the agent's tools resolve paths: the workspace root, the session's
 //! artifacts dir, and how a path the model writes becomes an absolute one.
-//! Nothing here refuses a path: the tools reach whatever the user can.
+//! By default nothing here refuses a path: the tools reach whatever the user
+//! can. With `permissions.workspace_only` the file tools stay inside the
+//! workspace and the session's own artifacts dir; a shell command is not
+//! confined by it, so a real boundary also needs the shell turned off.
 
 use crate::ToolError;
 use std::path::{Component, Path, PathBuf};
@@ -56,23 +59,46 @@ pub fn resolve(p: &Path) -> PathBuf {
 pub struct WorkspacePaths {
     pub workspace_root: PathBuf,
     pub session_id: Option<String>,
+    /// Refuse a path that resolves outside the workspace and this session's
+    /// artifacts dir (`permissions.workspace_only`).
+    pub workspace_only: bool,
 }
 
 impl WorkspacePaths {
     pub fn new(workspace: &Path, session_id: Option<String>) -> Self {
         let _ = std::fs::create_dir_all(workspace);
-        Self { workspace_root: resolve(workspace), session_id }
+        Self { workspace_root: resolve(workspace), session_id, workspace_only: false }
+    }
+
+    pub fn workspace_only(mut self, on: bool) -> Self {
+        self.workspace_only = on;
+        self
     }
 
     /// `path` as the model wrote it, made absolute (relative paths are
     /// workspace-relative) and resolved through symlinks. A `~` path is
     /// refused rather than guessed: the model names the home folder in full.
+    /// Under [`Self::workspace_only`] the check runs on the resolved path, so
+    /// `..` and a symlink pointing out are refused like an absolute path.
     pub fn resolve_input(&self, path: &str) -> Result<PathBuf, ToolError> {
         if path.starts_with('~') {
             return Err(ToolError::Execution(format!("Tilde paths are not allowed: {path}")));
         }
         let p = Path::new(path);
-        Ok(resolve(&if p.is_absolute() { p.to_path_buf() } else { self.workspace_root.join(p) }))
+        let resolved = resolve(&if p.is_absolute() { p.to_path_buf() } else { self.workspace_root.join(p) });
+        if self.workspace_only && !self.inside(&resolved) {
+            return Err(ToolError::Execution(format!("File access is limited to the workspace: {path}")));
+        }
+        Ok(resolved)
+    }
+
+    fn inside(&self, resolved: &Path) -> bool {
+        if resolved.starts_with(&self.workspace_root) {
+            return true;
+        }
+        // Only this session's artifacts: without a session the dir is every session's.
+        let sid = self.session_id.as_deref().filter(|s| !s.is_empty());
+        sid.is_some_and(|s| resolved.starts_with(resolve(&session_artifacts_dir(Some(s)))))
     }
 
     pub fn display_path(&self, resolved: &Path) -> String {

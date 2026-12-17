@@ -368,6 +368,36 @@ impl Tool for ReadTool {
 mod tests {
     use super::*;
 
+    /// The PR reviewer's case: with `workspace_only`, `read` returns nothing
+    /// from outside the workspace, whatever path the model is talked into.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn workspace_only_read_refuses_files_outside() {
+        let tmp = tempfile::tempdir().unwrap();
+        let ws = tmp.path().join("ws");
+        let secret = tmp.path().join("environ");
+        std::fs::write(&secret, "MODEL_KEY=sk-test").unwrap();
+        let paths = crate::WorkspacePaths::new(&ws, Some("s1".into())).workspace_only(true);
+        std::fs::write(ws.join("a.py"), "print(1)\n").unwrap();
+        std::os::unix::fs::symlink(&secret, ws.join("env-link")).unwrap();
+        let ctx = ToolContext {
+            session_id: Some("s1".into()),
+            agent_name: "reviewer".into(),
+            tool_call_id: "c1".into(),
+            paths: std::sync::Arc::new(paths),
+            workspace: Some(ws.to_string_lossy().into_owned()),
+            output: None,
+            metadata: Default::default(),
+            messages: None,
+        };
+        let ok = ReadTool.run(&ctx, serde_json::json!({"path": "a.py"})).await.unwrap();
+        assert!(matches!(&ok, ToolOutput::Text(t) if t.contains("print(1)")));
+        for p in [secret.to_str().unwrap(), "/proc/self/environ", "../environ", "env-link"] {
+            let err = ReadTool.run(&ctx, serde_json::json!({"path": p})).await.unwrap_err().to_string();
+            assert!(err.contains("limited to the workspace") && !err.contains("sk-test"), "{p}: {err}");
+        }
+    }
+
     #[test]
     fn paginates_like_v2() {
         let d = tempfile::tempdir().unwrap();

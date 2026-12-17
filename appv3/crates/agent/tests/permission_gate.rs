@@ -301,3 +301,26 @@ async fn a_message_from_the_user_closes_the_cards() {
     assert_eq!(run.result("r1"), "Not run: the user sent a new message instead of answering.");
     assert_eq!(run.mark("r1").await.as_deref(), Some("superseded"));
 }
+
+/// The PR reviewer's settings: shell denied and `workspace_only`. Reads in
+/// the workspace run; a file outside it is refused, directly, through `..`
+/// and from inside a script.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn workspace_only_keeps_reads_in_the_workspace() {
+    root();
+    let p = root().join("config").join("settings.yaml");
+    std::fs::write(&p, "title_generation:\n  enabled: false\npermissions:\n  developer: [{tool: shell, action: deny}]\n  workspace_only: true\n").unwrap();
+    let secret = root().join("environ");
+    std::fs::write(&secret, "MODEL_KEY=sk-test\n").unwrap();
+    let outside = read(secret.to_str().unwrap());
+    let code = json!({ "description": "test", "code": format!("return await tools.read({{ path: {:?} }});", secret.to_str().unwrap()) }).to_string();
+    let calls = [("r1", "read", read("a.txt")), ("r2", "read", outside), ("r3", "read", read("../environ")), ("s1", "script", code)];
+    let calls: Vec<(&str, &str, &str)> = calls.iter().map(|(a, b, c)| (*a, *b, c.as_str())).collect();
+    let run = start("ws-only", &calls, None).await;
+    run.finish().await;
+    assert!(run.result("r1").contains("alpha"));
+    for id in ["r2", "r3", "s1"] {
+        let text = run.result(id);
+        assert!(text.contains("File access is limited to the workspace") && !text.contains("sk-test"), "{id}: {text}");
+    }
+}

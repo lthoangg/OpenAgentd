@@ -413,7 +413,7 @@ impl AgentSession {
         let goal = if opts.work().is_conversation() { self.goal_for_turn(&sid).await } else { None };
 
         let ws_path = session_workspace_dir(&sid, Some(&workspace));
-        let paths = Arc::new(WorkspacePaths::new(&ws_path, Some(sid.clone())));
+        let paths = Arc::new(WorkspacePaths::new(&ws_path, Some(sid.clone())).workspace_only(appv3_core::runtime_settings::permissions::workspace_only()));
         let memory = crate::memory_note::stats_in(history.iter().map(|m| m.meta().extra.as_ref())).unwrap_or_default();
         let mut otel_hook = crate::hooks::otel::OtelHook::new(&name, effective_model.as_deref()).with_run_attrs(crate::hooks::otel::memory_run_attrs(&memory));
         if let Some(g) = &goal {

@@ -1080,11 +1080,12 @@ fn add_by_name_says_why_it_cannot_and_installs_nothing() {
     refused(&o, "No plugin named review in the marketplace");
     assert!(stderr(&o).contains("Did you mean review-kit?"), "{}", stderr(&o));
     // The pins come from the entry; given ones would contradict it.
-    for extra in [vec!["--rev", rev.as_str()], vec!["--path", "x"], vec!["--sha256", &"0".repeat(64)]] {
+    for extra in [vec!["--path", "x"], vec!["--sha256", &"0".repeat(64)]] {
         let mut args = vec!["plugin", "add", "review-kit"];
         args.extend(extra);
-        refused(&with_marketplace(&sb, stub.port, &args), "takes no --path, --rev or --sha256");
+        refused(&with_marketplace(&sb, stub.port, &args), "takes no --path or --sha256");
     }
+    refused(&with_marketplace(&sb, stub.port, &["plugin", "add", "review-kit", "--rev", &rev[..7], "--yes"]), "--rev must be a full commit id");
     // Turned off: no lookup, and the way round it.
     let o = sb.run(&["plugin", "add", "review-kit", "--yes"]);
     refused(&o, "the marketplace is off");
@@ -1093,6 +1094,32 @@ fn add_by_name_says_why_it_cannot_and_installs_nothing() {
     refused(&with_marketplace(&sb, free_port(), &["plugin", "add", "review-kit", "--yes"]), "Couldn't reach the marketplace");
     assert!(names(&sb.plugins()).is_empty(), "nothing installed, nothing left: {:?}", names(&sb.plugins()));
     assert!(stub.requests().iter().all(|r| !r.starts_with("POST")), "nothing counted");
+}
+
+#[test]
+fn add_by_name_with_the_rev_the_user_saw_installs_only_that_commit() {
+    if !have_git() {
+        eprintln!("note: git is not installed; skipping add_by_name_with_the_rev_the_user_saw_installs_only_that_commit");
+        return;
+    }
+    let sb = Sandbox::new();
+    let Listed { stub, rev, .. } = listed(&sb, "review-kit");
+    let out = |o: &Output| format!("{}\n{}", stdout(o), stderr(o));
+
+    // The marketplace moved on from the commit the user saw: nothing installs.
+    let seen = git(&sb.path("repo"), &["rev-parse", "HEAD"]);
+    let o = with_marketplace(&sb, stub.port, &["plugin", "add", "review-kit", "--rev", &seen, "--yes"]);
+    assert_eq!(code(&o), 3, "{}", out(&o));
+    assert!(stdout(&o).contains("newer version of review-kit than the one you saw"), "{}", out(&o));
+    assert!(names(&sb.plugins()).is_empty(), "{:?}", names(&sb.plugins()));
+    assert!(stub.requests().iter().all(|r| !r.starts_with("POST")), "nothing counted");
+
+    // Still at the commit the user saw: installs it as a marketplace plugin.
+    let o = with_marketplace(&sb, stub.port, &["plugin", "add", "review-kit", "--rev", &rev.to_uppercase(), "--yes"]);
+    assert_eq!(code(&o), 0, "{}", out(&o));
+    let record = install_record(&sb);
+    assert_eq!((&record["rev"], &record["marketplace"]), (&json!(rev), &json!(true)), "{record}");
+    assert!(stub.requests().iter().any(|r| r == "POST /v1/plugins/review-kit/installs"), "counted");
 }
 
 #[test]

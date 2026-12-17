@@ -574,7 +574,9 @@ pub struct PluginAddArgs {
     /// Folder inside the source that holds the plugin, when it is not the root
     #[arg(long, value_name = "SUBFOLDER")]
     pub path: Option<PathBuf>,
-    /// Install exactly this commit (its full id) of a git URL
+    /// Install exactly this commit (its full id) of a git URL; with a
+    /// marketplace name, install only if its entry is still at this commit
+    /// (exit code 3 when it has moved on)
     #[arg(long, value_name = "COMMIT")]
     pub rev: Option<String>,
     /// Refuse the plugin unless its files have this fingerprint

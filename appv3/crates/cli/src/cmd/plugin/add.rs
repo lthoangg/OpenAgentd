@@ -4,7 +4,9 @@
 //! A name is looked up only when no folder of that name is here, so a local
 //! folder always wins. The entry supplies the source, folder, commit and
 //! fingerprint, and the install then runs exactly as the pinned command
-//! (`--rev`, `--sha256`) would, counted the same way.
+//! (`--rev`, `--sha256`) would, counted the same way. With a name, `--rev`
+//! is the commit the user saw (the app's install dialog passes it): when the
+//! entry has moved on since, nothing installs and the exit code is 3.
 
 use super::prompt::{ask, Consent};
 use super::reload::{reload_server, Change};
@@ -65,8 +67,9 @@ struct Install {
 }
 
 /// The source as given, or, for a name that is no folder here, its
-/// marketplace entry.
-fn resolve(args: &PluginAddArgs) -> Result<Install> {
+/// marketplace entry; `None` when that entry is no longer at the `--rev`
+/// the user saw (already said).
+fn resolve(args: &PluginAddArgs) -> Result<Option<Install>> {
     let name = args.source.as_str();
     let why = match parse_source(name) {
         Ok(source) => {
@@ -74,15 +77,19 @@ fn resolve(args: &PluginAddArgs) -> Result<Install> {
                 emit(&[vec![ind(2), sp(Tone::Dim, format!("Using the folder {name} here. For the marketplace plugin of that name, run this from another folder."))]]);
             }
             let (rev, sha256) = pins(args, &source)?;
-            return Ok(Install { source, path: args.path.clone(), rev, sha256, entry: None });
+            return Ok(Some(Install { source, path: args.path.clone(), rev, sha256, entry: None }));
         }
         Err(why) => why,
     };
     if !valid_id(name) {
         bail!("{why}");
     }
-    if args.path.is_some() || args.rev.is_some() || args.sha256.is_some() {
-        bail!("a marketplace name takes no --path, --rev or --sha256: its entry pins them");
+    if args.path.is_some() || args.sha256.is_some() {
+        bail!("a marketplace name takes no --path or --sha256: its entry pins them");
+    }
+    let seen = args.rev.as_deref().map(str::trim);
+    if seen.is_some_and(|r| !is_hex(r, &[40, 64])) {
+        bail!("--rev must be a full commit id (40 or 64 hex digits)");
     }
     let entry = match crate::client::block_on(lookup(name)) {
         Lookup::Found(entry) => *entry,
@@ -93,11 +100,17 @@ fn resolve(args: &PluginAddArgs) -> Result<Install> {
     };
     let source = parse_source(&entry.source).map_err(|why| anyhow!("the marketplace entry {name} has a source this build refuses: {why}"))?;
     println!("\n  {} ({name}) from the marketplace", inline(&entry.name, 60));
-    Ok(Install { source, path: entry.path.as_ref().map(PathBuf::from), rev: Some(entry.rev.clone()), sha256: Some(entry.sha256.clone()), entry: Some(entry) })
+    if seen.is_some_and(|r| !r.eq_ignore_ascii_case(&entry.rev)) {
+        println!("\n  The marketplace has a newer version of {name} than the one you saw ({}); nothing was installed.\n", &entry.rev[..12]);
+        return Ok(None);
+    }
+    Ok(Some(Install { source, path: entry.path.as_ref().map(PathBuf::from), rev: Some(entry.rev.clone()), sha256: Some(entry.sha256.clone()), entry: Some(entry) }))
 }
 
 pub(super) fn add(args: &PluginAddArgs) -> Result<ExitCode> {
-    let Install { source, path, rev, sha256, entry } = resolve(args)?;
+    let Some(Install { source, path, rev, sha256, entry }) = resolve(args)? else {
+        return Ok(ExitCode::from(3));
+    };
     let ctx = Ctx::new();
     let install_dir = ctx.install_dir()?;
     std::fs::create_dir_all(install_dir).with_context(|| format!("create {}", pth(install_dir)))?;

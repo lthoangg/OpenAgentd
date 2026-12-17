@@ -28,15 +28,24 @@ export function useWorkspaceTree() {
   const groupFilter = useSidebarViewStore((s) => s.groupFilter)
   const {
     data: workspaceTreeData,
-    isPending: workspaceTreePending,
-    isError: workspaceTreeFailed,
+    isPending,
+    isFetching,
+    dataUpdatedAt,
+    errorUpdatedAt,
     refetch: refetchWorkspaceTree,
-    isRefetching: workspaceTreeRetrying,
   } = useQuery({
     queryKey: queryKeys.coding.tree(),
     queryFn: getCodingWorkspaceTree,
     staleTime: WORKSPACE_TREE_STALE_MS,
   })
+  // A fetch of a query that has no data yet resets it to pending and clears
+  // its error (TanStack Query), so after a failed first load any refetch (a
+  // remount, an invalidation, Retry) would swap the error for a blank,
+  // loading list. The last attempt's outcome is read from the timestamps
+  // instead: the error stays, with Retry busy, until a load succeeds.
+  const workspaceTreeFailed = errorUpdatedAt > dataUpdatedAt
+  const workspaceTreePending = isPending && !workspaceTreeFailed
+  const workspaceTreeRetrying = workspaceTreeFailed && isFetching
   const workspaceTree = workspaceTreeData?.repositories ?? NO_REPOSITORIES
   const workspaceByPath = useMemo(
     () => new Map(workspaceTree.map((repo) => [repo.path, repo])),

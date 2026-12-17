@@ -69,10 +69,21 @@ Full instructions the agent reads when it calls skill("skill-name").
   `Description` column (and optionally `Category`): the `/` menu offers
   them after `/<skill> `.
 - `disable-model-invocation: true` leaves the skill out of the model's skill
-  list: the user runs it from the `/` menu, and the `skill` tool still loads
-  it by name. `user-invocable: false` does the opposite: the skill stays out
-  of the `/` menu and only the model loads it. `argument-hint` is shown after
-  the skill's name in the `/` menu.
+  list, and the `skill` tool refuses it: only the user runs it, from the `/`
+  menu. `user-invocable: false` does the opposite: the skill stays out of the
+  `/` menu and only the model loads it. `argument-hint` is shown after the
+  skill's name in the `/` menu.
+- Both flags may also sit under `metadata` as strings, which passes
+  `skills-ref validate`; write them there. To turn a skill off without
+  deleting it, set both, and change nothing else in the file:
+
+  ```yaml
+  metadata:
+    disable-model-invocation: "true"
+    user-invocable: "false"
+  ```
+
+  To turn it back on, remove those two lines (and `metadata:` if it is then empty).
 - `$ARGUMENTS` in the body is replaced by the text typed after `/name`
   (`$0`, `$1`… by its words); without a placeholder that text follows as
   `ARGUMENTS: …`.

@@ -329,13 +329,14 @@ impl GoogleGenAiProvider {
             gc.insert("thinkingConfig".into(), Value::Object(tc));
         }
         body.insert("generationConfig".into(), Value::Object(gc));
-        let has_tools = gtools.is_some();
         if let Some(t) = gtools {
             body.insert("tools".into(), json!(t));
         }
-        if has_tools && kw_str(kw, "tool_choice") == Some("none") {
-            body.insert("toolConfig".into(), json!({"functionCallingConfig": {"mode": "NONE"}}));
-        }
+        // `tool_choice: none` (the summary request) sends no `toolConfig`:
+        // with mode NONE Gemini leaves the function declarations out of the
+        // prompt, so the request shares no prefix with the turn it extends
+        // and nothing of it is read from the cache. The summary prompt asks
+        // for text; a summary that calls a tool instead fails like an empty one.
         if let Some(tier) = kw.get("service_tier").filter(|v| !v.is_null()) {
             body.insert("serviceTier".into(), tier.clone());
         }
@@ -501,6 +502,20 @@ mod tests {
         let body = |model: &str| GoogleGenAiProvider::new("k", model, API_BASE_URL, Kwargs::new()).unwrap().build_request(&[ChatMessage::user("x")], None, &kw);
         assert_eq!(body("gemini-9-zeta")["generationConfig"]["thinkingConfig"]["thinkingLevel"], "low");
         assert!(body("gemma-9-it")["generationConfig"].get("thinkingConfig").is_none());
+    }
+
+    /// A summary request (`tool_choice: none`) keeps the turn's function
+    /// declarations and sends no mode NONE, which would drop them from the
+    /// prompt and leave nothing of the request in the cache.
+    #[test]
+    fn tool_choice_none_keeps_the_declarations_for_the_cache() {
+        let g = GoogleGenAiProvider::new("k", "gemini-9-zeta", API_BASE_URL, Kwargs::new()).unwrap();
+        let tools = [json!({"type": "function", "function": {"name": "read", "description": "Read a file", "parameters": {"type": "object", "properties": {}}}})];
+        let turn = g.build_request(&[ChatMessage::user("x")], Some(&tools), &Kwargs::new());
+        let kw: Kwargs = [("tool_choice".to_string(), json!("none"))].into_iter().collect();
+        let summary = g.build_request(&[ChatMessage::user("x")], Some(&tools), &kw);
+        assert_eq!(summary["tools"], turn["tools"]);
+        assert!(summary.get("toolConfig").is_none(), "{summary}");
     }
 
     #[test]

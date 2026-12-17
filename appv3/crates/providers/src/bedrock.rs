@@ -8,7 +8,9 @@
 //! generated (SigV4 presign) from the AWS credential chain per request. The
 //! credential's profile picks both the token and the region: a cached
 //! `aws login` session belongs to one account, so only the profile's own
-//! entry is used, and one past its expiry is refused rather than signed with.
+//! entry is used. One past its expiry is never signed with: the AWS CLI is
+//! asked to renew it (only the CLI can), and when that fails the user is told
+//! to sign in again.
 //! An optional Mantle project ID (`AWS_BEDROCK_PROJECT`) tags each request
 //! for cost tracking and access control; without it AWS uses the account's
 //! default project. The runtime has no projects.
@@ -145,12 +147,48 @@ fn cache_token_fresh(expires_at: Option<&Value>) -> bool {
 
 /// `resolve_aws_credentials(profile_name)`.
 pub fn resolve_aws_credentials(profile_name: Option<&str>) -> Result<Creds, String> {
-    resolve_aws_credentials_in(&home(), profile_name)
+    resolve_aws_credentials_in(&home(), profile_name, &cli_export_credentials)
 }
 
-/// [`resolve_aws_credentials`] under an explicit `~`, so a test can point
-/// it at a throw-away home instead of the real one.
-fn resolve_aws_credentials_in(base: &Path, profile_name: Option<&str>) -> Result<Creds, String> {
+/// Credentials from the `AccessKeyId` / `SecretAccessKey` / `SessionToken`
+/// object `aws configure export-credentials --format process` prints.
+fn creds_from_cli_export(out: &str) -> Option<Creds> {
+    let v: Value = serde_json::from_str(out).ok()?;
+    let s = |k: &str| v.get(k).and_then(|x| x.as_str()).filter(|x| !x.is_empty()).map(String::from);
+    Some((s("AccessKeyId")?, s("SecretAccessKey")?, s("SessionToken")))
+}
+
+/// Asks the AWS CLI for a profile's credentials. An `aws login` access token
+/// lives 15 minutes and only the CLI can renew it (with the session's refresh
+/// token, for up to 12 hours), so an expired cache entry is renewed by running
+/// it. `None` when the CLI is missing, fails or is too slow: the session is
+/// then past its 12 hours and the user signs in again.
+fn cli_export_credentials(profile: &str) -> Option<Creds> {
+    use std::process::{Command, Stdio};
+    let known = ["/opt/homebrew/bin/aws", "/usr/local/bin/aws", "/usr/local/aws-cli/aws"];
+    let aws = appv3_core::which::which("aws").or_else(|| known.iter().map(PathBuf::from).find(|p| appv3_core::which::is_executable(p)))?;
+    let mut cmd = Command::new(aws);
+    cmd.args(["configure", "export-credentials", "--format", "process", "--profile", profile]);
+    let mut child = appv3_core::proctree::hide_window_std(&mut cmd).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().ok()?;
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
+    loop {
+        if child.try_wait().ok()?.is_some() {
+            break;
+        }
+        if std::time::Instant::now() >= deadline {
+            let _ = child.kill();
+            let _ = child.wait();
+            return None;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    let out = child.wait_with_output().ok().filter(|o| o.status.success())?;
+    creds_from_cli_export(&String::from_utf8_lossy(&out.stdout))
+}
+
+/// [`resolve_aws_credentials`] under an explicit `~` and a way to renew an
+/// expired login session, so a test can use a throw-away home and no CLI.
+fn resolve_aws_credentials_in(base: &Path, profile_name: Option<&str>, renew: &dyn Fn(&str) -> Option<Creds>) -> Result<Creds, String> {
     let profile_name = profile_name.filter(|p| !p.is_empty());
     let profile = profile_name.map(String::from).or_else(|| env("AWS_PROFILE")).unwrap_or_else(|| "default".into());
     if profile == "default" || profile_name.is_none() {
@@ -189,6 +227,9 @@ fn resolve_aws_credentials_in(base: &Path, profile_name: Option<&str>) -> Result
             };
             let Some(token) = token else { continue };
             if !cache_token_fresh(token.get("expiresAt")) {
+                if let Some(c) = renew(&profile) {
+                    return Ok(c);
+                }
                 break;
             }
             if let Some(c) = creds_from_json(&token) {
@@ -364,11 +405,14 @@ pub fn build(model: &str, model_kwargs: Kwargs, creds: &crate::creds::Credential
 }
 
 impl BedrockProvider {
-    fn fresh_token(&self) -> ProviderResult<String> {
+    async fn fresh_token(&self) -> ProviderResult<String> {
         if let Some(t) = self.bearer.as_ref().filter(|t| !t.is_empty()) {
             return Ok(t.clone());
         }
-        generate_bearer_token(&self.region, self.profile.as_deref()).map_err(|_| {
+        // Renewing a login session runs the AWS CLI, so keep it off the executor.
+        let (region, profile) = (self.region.clone(), self.profile.clone());
+        let token = tokio::task::spawn_blocking(move || generate_bearer_token(&region, profile.as_deref())).await.map_err(|e| e.to_string());
+        token.and_then(|t| t).map_err(|_| {
             ProviderError::Other(
                 "Bedrock bearer token generation failed. Reauthenticate the configured AWS profile with `aws login` or `aws sso login`, or configure AWS_BEARER_TOKEN_BEDROCK."
                     .into(),
@@ -376,8 +420,8 @@ impl BedrockProvider {
         })
     }
 
-    fn delegate(&self) -> ProviderResult<Arc<dyn LlmProvider>> {
-        let token = self.fresh_token()?;
+    async fn delegate(&self) -> ProviderResult<Arc<dyn LlmProvider>> {
+        let token = self.fresh_token().await?;
         let model_id = format!("bedrock:{}", self.model);
         let anthropic = is_anthropic_model(&self.model);
         let mut kw = self.kw.clone();
@@ -434,10 +478,10 @@ impl LlmProvider for BedrockProvider {
         &self.kw
     }
     async fn chat(&self, messages: &[ChatMessage], tools: Option<&[ToolSpec]>, kwargs: &Kwargs) -> ProviderResult<AssistantMessage> {
-        self.delegate()?.chat(messages, tools, kwargs).await
+        self.delegate().await?.chat(messages, tools, kwargs).await
     }
     async fn stream(&self, messages: &[ChatMessage], tools: Option<&[ToolSpec]>, kwargs: &Kwargs) -> ProviderResult<ChunkStream> {
-        self.delegate()?.stream(messages, tools, kwargs).await
+        self.delegate().await?.stream(messages, tools, kwargs).await
     }
 }
 
@@ -450,7 +494,10 @@ pub async fn discover_models(overrides: &HashMap<String, String>) -> Result<Vec<
     let region = resolve_bedrock_region(resolve("AWS_BEDROCK_REGION").or_else(|| env("AWS_DEFAULT_REGION")).as_deref(), profile.as_deref())?;
     let token = match resolve("AWS_BEARER_TOKEN_BEDROCK") {
         Some(t) => t,
-        None => generate_bearer_token(&region, profile.as_deref())?,
+        None => {
+            let (region, profile) = (region.clone(), profile.clone());
+            tokio::task::spawn_blocking(move || generate_bearer_token(&region, profile.as_deref())).await.map_err(|e| e.to_string())??
+        }
     };
     let project = resolve("AWS_BEDROCK_PROJECT");
     let (mantle, profiles) = tokio::join!(mantle_models(&region, &token, project.as_deref()), runtime::inference_profiles(&region, &token));
@@ -603,7 +650,7 @@ mod tests {
             "[profile oad-hoang]\nlogin_session = arn:aws:iam::324009945991:user/hoang\nregion = us-west-2\n",
             &[("arn:aws:iam::953305873291:user/hoang", "2099-01-01T00:00:00Z", "ASIAOTHER"), ("arn:aws:iam::324009945991:user/hoang", "2020-01-01T00:00:00Z", "ASIAMINE")],
         );
-        let err = resolve_aws_credentials_in(root.path(), Some("oad-hoang")).unwrap_err();
+        let err = resolve_aws_credentials_in(root.path(), Some("oad-hoang"), &|_| None).unwrap_err();
         assert!(err.contains("aws login"), "the fix is to re-login this profile, got: {err}");
     }
 
@@ -617,8 +664,42 @@ mod tests {
                 ("arn:aws:iam::324009945991:user/hoang", "2099-01-01T00:00:00Z", "ASIALIVE"),
             ],
         );
-        let creds = resolve_aws_credentials_in(root.path(), Some("oad-hoang")).unwrap();
+        let creds = resolve_aws_credentials_in(root.path(), Some("oad-hoang"), &|_| None).unwrap();
         assert_eq!(creds.0, "ASIALIVE", "an expired token must not be signed with");
+    }
+
+    #[test]
+    fn an_expired_login_token_is_renewed_through_the_cli() {
+        let root = aws_home(
+            "[profile oad-hoang]\nlogin_session = arn:aws:iam::324009945991:user/hoang\nregion = us-west-2\n",
+            &[("arn:aws:iam::324009945991:user/hoang", "2020-01-01T00:00:00Z", "ASIAEXPIRED")],
+        );
+        let asked = std::cell::RefCell::new(Vec::new());
+        let renew = |profile: &str| {
+            asked.borrow_mut().push(profile.to_string());
+            Some(("ASIARENEWED".to_string(), "sk".to_string(), Some("st".to_string())))
+        };
+        let creds = resolve_aws_credentials_in(root.path(), Some("oad-hoang"), &renew).unwrap();
+        assert_eq!(creds.0, "ASIARENEWED");
+        assert_eq!(*asked.borrow(), ["oad-hoang"], "the CLI renews the profile the app is configured with");
+    }
+
+    #[test]
+    fn a_live_login_token_does_not_start_the_cli() {
+        let root = aws_home(
+            "[profile oad-hoang]\nlogin_session = arn:aws:iam::324009945991:user/hoang\nregion = us-west-2\n",
+            &[("arn:aws:iam::324009945991:user/hoang", "2099-01-01T00:00:00Z", "ASIALIVE")],
+        );
+        let creds = resolve_aws_credentials_in(root.path(), Some("oad-hoang"), &|_| panic!("a live token needs no renewal")).unwrap();
+        assert_eq!(creds.0, "ASIALIVE");
+    }
+
+    #[test]
+    fn cli_export_output_is_read_as_credentials() {
+        let out = r#"{"Version": 1, "AccessKeyId": "ASIAX", "SecretAccessKey": "sk", "SessionToken": "st", "Expiration": "2026-12-17T19:08:31+00:00"}"#;
+        assert_eq!(creds_from_cli_export(out), Some(("ASIAX".into(), "sk".into(), Some("st".into()))));
+        assert_eq!(creds_from_cli_export("not json"), None);
+        assert_eq!(creds_from_cli_export(r#"{"Version": 1}"#), None);
     }
 
     #[test]
@@ -627,7 +708,7 @@ mod tests {
             "[profile oad-hoang]\nlogin_session = arn:aws:iam::324009945991:user/hoang\nregion = us-west-2\n",
             &[("arn:aws:iam::324009945991:user/hoang", "2020-01-01T00:00:00Z", "ASIAEXPIRED")],
         );
-        let err = resolve_aws_credentials_in(root.path(), Some("oad-hoang")).unwrap_err();
+        let err = resolve_aws_credentials_in(root.path(), Some("oad-hoang"), &|_| None).unwrap_err();
         assert!(err.contains("aws login"), "the error must name the fix, got: {err}");
     }
 

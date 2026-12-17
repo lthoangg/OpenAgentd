@@ -4,15 +4,20 @@
  * the two-proofs notice, and the invitation cancelled when the sheet goes.
  * The shell's commands are faked at `invoke`.
  */
-import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
+import { afterAll, afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { recordingInvoke, type TauriCall, type TauriHandler } from '@/__tests__/helpers/comp-nz/module-stubs'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { StrictMode } from 'react'
 import { useSkippableTimers } from '@/__tests__/fake-timers'
 
-const realPlatform = await import('@/hooks/use-platform')
+// A copy, taken before the mock: the module's namespace is live and would read the mock back.
+const realPlatform = { ...(await import('@/hooks/use-platform')) }
 const phone = { isTauri: true, os: 'ios', isMacOverlay: false, isFullscreen: false }
 mock.module('@/hooks/use-platform', () => ({ ...realPlatform, getPlatform: () => phone, usePlatform: () => phone }))
+// A module mock lasts for the whole process: put the real platform back for the files after this one.
+afterAll(() => {
+  mock.module('@/hooks/use-platform', () => realPlatform)
+})
 
 mock.module('uqr', () => ({
   encode: () => ({ data: Array.from({ length: 29 }, () => Array.from({ length: 29 }, () => true)) }),

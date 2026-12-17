@@ -1,5 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query'
-import { lazy, Suspense, useEffect } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { Link, Outlet, useLocation, useNavigate } from '@tanstack/react-router'
 import { queryClient } from '@/lib/query-client'
 import { TitleTooltipLayer } from '@/components/ui/title-tooltip'
@@ -45,16 +45,29 @@ const ComputerNameSync = lazy(() =>
 )
 // The user's keymap and plugins' shortcuts: the defaults work until it loads.
 const KeymapSync = lazy(() => import('@/components/keyboard/KeymapSync').then((module) => ({ default: module.KeymapSync })))
-// A picked theme follows its plugin's updates; nothing loads without one.
+// A picked theme follows its plugin's updates and goes when its plugin is
+// turned off or removed; nothing loads until a theme is picked.
 const CustomThemeRefresh = lazy(() => import('@/components/theme/CustomThemeRefresh').then((module) => ({ default: module.CustomThemeRefresh })))
-// The key of lib/custom-theme.ts, read here so that module stays out of the startup bundle.
-const themePicked = (() => {
+// The key and event of lib/custom-theme.ts, spelled here so that module stays out of the startup bundle.
+const themePickedAtStart = (() => {
   try {
     return localStorage.getItem('oa.customTheme.v1') !== null
   } catch {
     return false
   }
 })()
+
+/** True once a theme is picked, at startup or later in this page's life. */
+function useThemePicked(): boolean {
+  const [picked, setPicked] = useState(themePickedAtStart)
+  useEffect(() => {
+    if (picked) return
+    const onPick = () => setPicked(true)
+    window.addEventListener('oa:custom-theme', onPick)
+    return () => window.removeEventListener('oa:custom-theme', onPick)
+  }, [picked])
+  return picked
+}
 
 // Settings and Telemetry stay out of the startup bundle; they load while the
 // app is idle after it starts (or when opened first), so they open at once.
@@ -97,6 +110,7 @@ function NeedsYouBadgeSync() {
 }
 
 export function Root() {
+  const themePicked = useThemePicked()
   useDesktopCommands()
   useContainerSelectAll()
   usePreventBackspaceNavigation()

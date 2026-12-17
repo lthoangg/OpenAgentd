@@ -12,6 +12,8 @@
  * with hex or rgb()/rgba() colours reach the page.
  */
 export const CUSTOM_THEME_KEY = 'oa.customTheme.v1'
+/** Sent on `window` when a choice is saved, so the app starts following it (`routes/__root.tsx`). */
+export const CUSTOM_THEME_EVENT = 'oa:custom-theme'
 
 export interface CustomThemeSet {
   id: string
@@ -82,6 +84,7 @@ export function setCustomTheme(choice: CustomThemeChoice): void {
     // Storage unavailable: still apply for this page.
   }
   applyCustomTheme(document.documentElement.classList.contains('dark') ? 'dark' : 'light', choice)
+  window.dispatchEvent(new Event(CUSTOM_THEME_EVENT))
 }
 
 // Follow the mode: `applyTheme` (lib/theme.ts) flips the html class; the

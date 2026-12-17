@@ -15,6 +15,10 @@ folder's `themes/*.json`. The pick is kept on this device.
 - A reload keeps the theme from the first frame (`public/theme-init.js`).
 - After a plugin update its new colours apply; a removed theme falls back to
   Paper.
+- Turning a theme's plugin off falls back to Paper for the mode it was
+  picked for, at once, even when it was picked since the page loaded. The
+  other mode keeps its own pick; turning the plugin on again does not pick
+  the theme again.
 
 ## How to get to it (user POV)
 

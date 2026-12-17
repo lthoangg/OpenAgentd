@@ -58,6 +58,28 @@ export default async function themes({ page, expect, step, phone, open, sandbox,
     await expect.poll(() => page.evaluate(() => "themeWash" in document.documentElement.dataset)).toBe(true)
   })
 
+  // Picked in this page's life, so no reload has started following it yet.
+  await step("turning the plugin off puts Paper back for its mode; the other mode keeps its theme", async () => {
+    const dialog = page.getByRole("dialog").first()
+    // On a phone the search is on Settings' first page.
+    if (phone) await dialog.getByRole("button", { name: "Back to Settings" }).click()
+    await dialog.getByRole("searchbox", { name: "Search settings" }).fill("plugins")
+    await dialog.getByRole("list", { name: "Search results" }).getByRole("button", { name: /^Plugin folders/ }).first().click()
+    await dialog.getByRole("switch", { name: "Enable harbor-themes" }).click()
+    await expect.poll(bgPage).not.toBe("#0d1522")
+    await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("oa.customTheme.v1") ?? "{}").dark ?? null)).toBe(null)
+    await dialog.getByRole("switch", { name: "Enable harbor-themes" }).click()
+    await expect(dialog.getByRole("switch", { name: "Enable harbor-themes" })).toBeChecked()
+    await openAppearance()
+    await mode("Light").click()
+    await expect.poll(bgPage).toBe("#f1f4ec")
+    // Turned back on, it is offered again but not picked again by itself.
+    await page.getByRole("button", { name: "Dark theme" }).click()
+    await page.getByRole("option", { name: "Harbor night · harbor-themes" }).click()
+    await mode("Dark").click()
+    await expect.poll(bgPage).toBe("#0d1522")
+  })
+
   await step("a reload keeps the theme from the first frame", async () => {
     await page.reload()
     await expect.poll(bgPage).toBe("#0d1522")

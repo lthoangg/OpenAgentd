@@ -4,7 +4,7 @@
  */
 import { afterEach, describe, expect, it } from 'bun:test'
 
-import { CUSTOM_THEME_KEY, applyCustomTheme, readCustomTheme, setCustomTheme, washCss, type CustomThemeChoice } from '@/lib/custom-theme'
+import { CUSTOM_THEME_EVENT, CUSTOM_THEME_KEY, applyCustomTheme, readCustomTheme, setCustomTheme, washCss, type CustomThemeChoice } from '@/lib/custom-theme'
 import { applyTheme } from '@/lib/theme'
 
 /** The class change reaches the theme through a MutationObserver. */
@@ -23,6 +23,18 @@ afterEach(() => {
 })
 
 describe('custom theme', () => {
+  // The root starts following a theme picked after startup on this event, so
+  // turning its plugin off takes it away without a reload.
+  it('announces a saved choice under the name the root listens for', () => {
+    let heard = 0
+    const onPick = () => { heard += 1 }
+    window.addEventListener('oa:custom-theme', onPick)
+    setCustomTheme(harbor)
+    window.removeEventListener('oa:custom-theme', onPick)
+    expect(CUSTOM_THEME_EVENT).toBe('oa:custom-theme')
+    expect(heard).toBe(1)
+  })
+
   it('follows the mode: the dark set in dark, the light set in light', async () => {
     setCustomTheme(harbor)
     applyTheme('dark')

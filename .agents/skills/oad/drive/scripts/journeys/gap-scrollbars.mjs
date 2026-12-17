@@ -1,27 +1,13 @@
 // On the desktop stage the transcript's scrubber and the sidebar's scrollbar
 // sit midway in the gap beside their panel, and their thumbs drag the list.
 // Feature notes: ../../features/gap-scrollbars.md
-import { execFileSync } from "node:child_process"
-import { fileURLToPath } from "node:url"
-
-const ROOT = fileURLToPath(new URL("../../../../../../", import.meta.url))
-
-/** Seed a chat straight into the sandbox's database (appv3/crates/db/tests/seed_transcript.rs). */
-function seedChat(sandbox, title, mark, turns) {
-  const out = execFileSync("cargo", ["test", "-q", "--manifest-path", `${ROOT}appv3/Cargo.toml`, "-p", "appv3-db", "--test", "seed_transcript", "--", "--ignored", "--nocapture"], {
-    env: { ...process.env, OAD_SEED_DB: `${sandbox}/data/openagentd.db`, OAD_SEED_WS: `${sandbox}/code/demo`, OAD_SEED_TURNS: String(turns), OAD_SEED_TITLE: title, OAD_SEED_MARK: mark },
-    stdio: ["ignore", "pipe", "inherit"],
-  }).toString()
-  const id = out.match(/SEEDED id=(\S+)/)?.[1]
-  if (!id) throw new Error(`seeding gave no session: ${out}`)
-  return id
-}
+import { seedChat } from "../seed-chat.mjs"
 
 export default async function gapScrollbars({ page, expect, step, run, sandbox, open, phone, seedSession }) {
   if (phone) return // a phone has no stage: native scrolling, nothing in a gap
   // Enough chats in demo for the session list to scroll (made through the API: the sidebar lists those).
   await Promise.all(Array.from({ length: 40 }, (_, i) => seedSession(`Filler ${i} ${run}`)))
-  const id = seedChat(sandbox, `Long chat ${run}`, run, 40)
+  const id = seedChat(sandbox, { title: `Long chat ${run}`, mark: run, turns: 40 })
 
   // The rails are pointer-only and hidden from assistive tech: no role or name reaches them.
   const box = (selector) => page.locator(selector).first().boundingBox()

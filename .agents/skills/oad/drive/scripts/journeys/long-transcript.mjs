@@ -3,25 +3,12 @@
 // stepping prompts into turns out of the page, a fold opened far up, and a
 // reply streaming at the end all still work.
 // Feature notes: ../../features/long-transcript.md
-import { execFileSync } from "node:child_process"
-import { fileURLToPath } from "node:url"
+import { seedChat } from "../seed-chat.mjs"
 
 const TURNS = 300
-const ROOT = fileURLToPath(new URL("../../../../../../", import.meta.url))
-
-/** Seed a chat straight into the sandbox's database (appv3/crates/db/tests/seed_transcript.rs). */
-function seedChat(sandbox, run) {
-  const out = execFileSync("cargo", ["test", "-q", "--manifest-path", `${ROOT}appv3/Cargo.toml`, "-p", "appv3-db", "--test", "seed_transcript", "--", "--ignored", "--nocapture"], {
-    env: { ...process.env, OAD_SEED_DB: `${sandbox}/data/openagentd.db`, OAD_SEED_WS: `${sandbox}/code/demo`, OAD_SEED_TURNS: String(TURNS), OAD_SEED_TITLE: `Long chat ${run}`, OAD_SEED_MARK: run },
-    stdio: ["ignore", "pipe", "inherit"],
-  }).toString()
-  const id = out.match(/SEEDED id=(\S+)/)?.[1]
-  if (!id) throw new Error(`seeding gave no session: ${out}`)
-  return id
-}
 
 export default async function longTranscript({ page, expect, step, run, sandbox, open, phone, send }) {
-  const id = seedChat(sandbox, run)
+  const id = seedChat(sandbox, { title: `Long chat ${run}`, mark: run, turns: TURNS })
   const transcript = page.getByLabel("Transcript", { exact: true })
   const nodes = () => page.evaluate(() => document.getElementsByTagName("*").length)
   const rowsInPage = () => page.locator("[data-window-row]").count()

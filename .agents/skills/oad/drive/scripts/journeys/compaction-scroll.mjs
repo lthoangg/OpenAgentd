@@ -2,26 +2,13 @@
 // the turn ending after it, and Stop each reload the chat, and leave the
 // reader where they were.
 // Feature notes: ../../features/compaction-scroll.md
-import { execFileSync } from "node:child_process"
-import { fileURLToPath } from "node:url"
+import { seedChat } from "../seed-chat.mjs"
 
 // Past the newest history page (500 rows at most), so reading back loads an earlier one.
 const TURNS = 300
-const ROOT = fileURLToPath(new URL("../../../../../../", import.meta.url))
-
-/** Seed a finished chat straight into the sandbox's database (appv3/crates/db/tests/seed_transcript.rs). */
-function seedChat(sandbox, run, turns) {
-  const out = execFileSync("cargo", ["test", "-q", "--manifest-path", `${ROOT}appv3/Cargo.toml`, "-p", "appv3-db", "--test", "seed_transcript", "--", "--ignored", "--nocapture"], {
-    env: { ...process.env, OAD_SEED_DB: `${sandbox}/data/openagentd.db`, OAD_SEED_WS: `${sandbox}/code/demo`, OAD_SEED_TURNS: String(turns), OAD_SEED_TITLE: `Compaction scroll ${run}`, OAD_SEED_MARK: run },
-    stdio: ["ignore", "pipe", "inherit"],
-  }).toString()
-  const id = out.match(/SEEDED id=(\S+)/)?.[1]
-  if (!id) throw new Error(`seeding gave no session: ${out}`)
-  return id
-}
 
 export default async function compactionScroll({ page, expect, step, run, sandbox, open, phone, send, api, history, modelRequests }) {
-  const id = seedChat(sandbox, run, TURNS)
+  const id = seedChat(sandbox, { title: `Compaction scroll ${run}`, mark: run, turns: TURNS })
   const transcript = page.getByLabel("Transcript", { exact: true })
   const jumpToLatest = page.getByRole("button", { name: /^Jump to latest/ }).first()
   const prompt = `Read back ${run} drive:slow-summary 3\ndrive:shell sleep 40`

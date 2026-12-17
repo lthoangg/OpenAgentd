@@ -119,13 +119,18 @@ fn name_re() -> &'static regex::Regex {
 
 pub use appv3_core::pystr::py_repr_str;
 
-/// `validate_server_name`.
+/// The rule for a new server's name.
 pub fn validate_server_name(name: &str) -> Result<(), String> {
-    let core = name.strip_suffix('\n').unwrap_or(name);
-    if !name_re().is_match(core) {
+    if !name_re().is_match(name) {
         return Err(format!("Invalid MCP server name {}: must match ^[a-zA-Z][a-zA-Z0-9_-]*$ (letters, digits, underscore, hyphen; starting with a letter).", py_repr_str(name)));
     }
     Ok(())
+}
+
+/// The rule for a name already in `mcp.json`. Older versions accepted one
+/// trailing newline, so such a file still loads and saves.
+fn validate_stored_server_name(name: &str) -> Result<(), String> {
+    validate_server_name(name.strip_suffix('\n').unwrap_or(name)).map_err(|_| validate_server_name(name).unwrap_err())
 }
 
 pub fn config_path() -> PathBuf {
@@ -370,7 +375,7 @@ pub fn parse_config(raw: &Value) -> Result<McpConfig, String> {
         return Err(format!("{n} validation error{} for MCPConfig\n{}", if n == 1 { "" } else { "s" }, body.join("\n")));
     }
     for name in cfg.servers.keys() {
-        validate_server_name(name)?;
+        validate_stored_server_name(name)?;
     }
     Ok(cfg)
 }
@@ -428,7 +433,7 @@ pub fn py_dumps_indent2_sorted(v: &Value) -> String {
 /// that also keeps secrets out of the file.
 pub fn save_config_to(cfg: &McpConfig, path: &Path) -> Result<(), String> {
     for name in cfg.servers.keys() {
-        validate_server_name(name)?;
+        validate_stored_server_name(name)?;
     }
     let servers: Map<String, Value> = cfg.servers.iter().map(|(k, v)| (k.clone(), v.dump())).collect();
     let text = py_dumps_indent2_sorted(&json!({"schema_version": MCP_FORMAT.current, "servers": servers})) + "\n";

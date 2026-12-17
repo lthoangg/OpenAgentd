@@ -119,7 +119,10 @@ memory. The lint (`design-lint.test.ts`) holds the rules it can check.
 #### Shortcuts in menus and tooltips
 
 Menus show the shortcut of every item that has one, and a tooltip with a
-shortcut reads `Name (⌘X)`. Dates follow Components → Dates.
+shortcut reads `Name (⌘X)`. A button with a key names it once, in
+`aria-keyshortcuts` (`IconButton` / `CloseButton` take `shortcut`), and its
+hint follows: its own tooltip, or the title layer for any other button.
+Dates follow Components → Dates.
 
 #### Buttons
 

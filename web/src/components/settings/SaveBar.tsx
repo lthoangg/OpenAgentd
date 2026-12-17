@@ -20,13 +20,13 @@ import { AnimatePresence, m } from 'framer-motion'
 import { Button } from '@/components/ui/button'
 import { ActionRow } from '@/components/ui/action-row'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { Tooltip, TooltipContent, TooltipTrigger, withShortcut } from '@/components/ui/tooltip'
 import { PAGE_BODY, TEXT } from '@/components/settings/tokens'
 import type { DraftControls } from '@/components/settings/useSettingsDraft'
 import { settingsRoot } from '@/components/settings/settings-root'
 import { useReducedMotion } from '@/hooks/useReducedMotion'
 import { APP_SHORTCUTS, chordOf } from '@/lib/app-shortcuts'
-import { useShortcut, useShortcutLabel } from '@/lib/keyboard/hooks'
+import { useShortcut, useShortcutHint } from '@/lib/keyboard/hooks'
 import { DURATIONS_S, EASINGS } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 
@@ -63,11 +63,11 @@ export function SaveBar({
   discardDescription = 'The edits on this page go back to the last saved values.',
 }: SaveBarProps) {
   const prefersReducedMotion = useReducedMotion()
-  const shortcut = useShortcutLabel()
+  const shortcut = useShortcutHint()
   const [confirmDiscard, setConfirmDiscard] = useState(false)
   const blocked = !draft.canSave && !draft.isSaving ? saveBlockedReason : null
   const slide = prefersReducedMotion ? SAVE_BAR_MOTION_REDUCED : SAVE_BAR_MOTION
-  const keys = shortcut('save')
+  const save = shortcut('save')
 
   // ⌘S / Ctrl+S saves without hunting for the button, inside Settings only.
   useShortcut(chordOf(APP_SHORTCUTS.save), () => {
@@ -109,12 +109,13 @@ export function SaveBar({
                     onClick={onSave}
                     disabled={!draft.canSave}
                     pending={draft.isSaving}
+                    aria-keyshortcuts={save.aria}
                   >
                     {draft.isSaving ? 'Saving…' : saveLabel}
                   </Button>
                 }
               />
-              <TooltipContent>{`${saveLabel} (${keys})`}</TooltipContent>
+              <TooltipContent>{withShortcut(saveLabel, save.label)}</TooltipContent>
             </Tooltip>
           </ActionRow>
           <ConfirmDialog

@@ -10,15 +10,22 @@
  * the caller drew it at.
  *
  * `label` is its accessible name and its tooltip (`tooltip` words the tip
- * differently, e.g. a toggle named "Canvas" tipped "Show canvas (⌘D)"); a
+ * differently, e.g. a toggle named "Canvas" tipped "Show canvas"); a
  * disabled button's tooltip says `disabledReason` instead. `pressed` marks an on/off tool.
+ * `shortcut` is the key that does the same: it becomes `aria-keyshortcuts`
+ * and the tip reads "Show canvas (⌘D)", spelled for the platform;
+ * `tooltipNote` follows it ("… · 3 changed files").
  * `tip="title"` uses the app's title layer instead of a Tooltip, for rows
  * repeated many times (a Tooltip each is costly there).
  */
 import type { ReactNode } from 'react'
 
 import { Button, type ButtonProps } from '@/components/ui/button'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { Tooltip, TooltipContent, TooltipTrigger, withShortcut } from '@/components/ui/tooltip'
+import { getPlatform } from '@/hooks/use-platform'
+import type { AppShortcutName } from '@/lib/app-shortcuts'
+import { ariaChord, formatChord, type KeyChord } from '@/lib/keyboard/chord'
+import { useShortcutHint, type ShortcutHint } from '@/lib/keyboard/hooks'
 import { cn } from '@/lib/utils'
 
 const SIZE = {
@@ -32,8 +39,12 @@ export interface IconButtonProps extends Omit<ButtonProps, 'size' | 'children' |
   label: string
   children: ReactNode
   size?: keyof typeof SIZE
-  /** The tooltip's words when they differ from the name (a toggle's action and key). */
+  /** The tooltip's words when they differ from the name (a toggle's action). */
   tooltip?: string
+  /** The key that does the same thing: an app shortcut (follows the keymap) or a chord. Named in `aria-keyshortcuts` and the tip. */
+  shortcut?: AppShortcutName | KeyChord
+  /** Said after the name and key in the tip (a count, a state). */
+  tooltipNote?: string
   /** Why it is off; the tooltip says this while it is. */
   disabledReason?: string
   /** An on/off tool: `aria-pressed` and the chosen wash while on. */
@@ -46,6 +57,8 @@ export interface IconButtonProps extends Omit<ButtonProps, 'size' | 'children' |
 export function IconButton({
   label,
   tooltip,
+  shortcut,
+  tooltipNote,
   children,
   size = 'sm',
   variant = 'quiet',
@@ -57,8 +70,16 @@ export function IconButton({
   disabled,
   ...props
 }: IconButtonProps) {
+  const shortcutHint = useShortcutHint()
+  // The OS never changes while the app runs.
+  const { os } = getPlatform()
   const reason = disabled ? disabledReason : undefined
-  const tipText = reason ?? tooltip ?? label
+  const hint: ShortcutHint | null = !shortcut
+    ? null
+    : typeof shortcut === 'string'
+      ? shortcutHint(shortcut)
+      : { label: formatChord(shortcut, os), aria: ariaChord(shortcut, os) }
+  const tipText = reason ?? withShortcut(tooltip ?? label, hint?.label, tooltipNote)
   const button = (
     <Button
       type="button"
@@ -67,6 +88,7 @@ export function IconButton({
       aria-label={label}
       aria-description={reason}
       aria-pressed={pressed}
+      aria-keyshortcuts={hint?.aria}
       title={tip === 'title' ? tipText : undefined}
       disabled={disabled}
       data-icon-button=""

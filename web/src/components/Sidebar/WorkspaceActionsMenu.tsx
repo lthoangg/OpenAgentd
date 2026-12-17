@@ -99,8 +99,8 @@ export function WorkspaceActionsContextMenu({
   desktopWorkspaceActions: (WorkspaceMenuTarget & { x: number; y: number }) | null
   setDesktopWorkspaceActions: (target: null) => void
   activeWorkspace: string | null
-  /** ``aria-keyshortcuts`` for ⌘N. */
-  newSessionKeys: string
+  /** ``aria-keyshortcuts`` for ⌘N; ``undefined`` when unbound. */
+  newSessionKeys: string | undefined
 }) {
   const shortcut = useShortcutLabel()
   const openSettings = useSettingsStore((s) => s.openSettings)

@@ -77,3 +77,41 @@ export function formatChord(chord: KeyChord, os: OS): string {
   if (mac) return `${chord.ctrl ? '⌃' : ''}${chord.alt ? '⌥' : ''}${chord.mod ? '⌘' : ''}${chord.shift ? '⇧' : ''}${key}`
   return [(chord.mod || chord.ctrl) && 'Ctrl', chord.alt && 'Alt', chord.shift && 'Shift', key].filter(Boolean).join('+')
 }
+
+/**
+ * The ``aria-keyshortcuts`` value for a chord, e.g. ``Meta+Shift+D`` on
+ * macOS and ``Control+Shift+D`` elsewhere. A button names its key this way
+ * once; its tooltip hint is drawn from it (``parseAriaKeys``).
+ */
+export function ariaChord(chord: KeyChord, os: OS): string {
+  const primary = isPrimaryModifierOS(os) ? 'Meta' : 'Control'
+  const key = chord.key.length === 1 ? chord.key.toUpperCase() : chord.key === 'Esc' ? 'Escape' : chord.key
+  return [chord.ctrl && 'Control', chord.mod && primary, chord.alt && 'Alt', chord.shift && 'Shift', key].filter(Boolean).join('+')
+}
+
+/**
+ * The first chord an ``aria-keyshortcuts`` value names (it may list several,
+ * space-separated), or ``null`` when it names none. ``Meta`` is the primary
+ * modifier on macOS; elsewhere ``Control`` is.
+ */
+export function parseAriaKeys(value: string | null | undefined, os: OS): KeyChord | null {
+  const first = value?.trim().split(/\s+/)[0]
+  if (!first) return null
+  // "Control++" is Control and the "+" key.
+  const plusKey = first.endsWith('++') || first === '+'
+  const parts = (plusKey ? first.slice(0, -1) : first).split('+').filter(Boolean)
+  const key = plusKey ? '+' : parts.pop()
+  if (!key) return null
+  const mac = isPrimaryModifierOS(os)
+  const chord: KeyChord = { key }
+  for (const part of parts) {
+    if (part === 'Shift') chord.shift = true
+    else if (part === 'Alt') chord.alt = true
+    else if (part === 'Meta') chord.mod = true
+    else if (part === 'Control') {
+      if (mac) chord.ctrl = true
+      else chord.mod = true
+    } else return null
+  }
+  return chord
+}

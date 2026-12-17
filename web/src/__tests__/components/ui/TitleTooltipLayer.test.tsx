@@ -8,7 +8,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 
 import { TitleTooltipLayer } from '@/components/ui/title-tooltip'
-import { OPEN_DELAY_MS, _resetTooltipTimingForTests } from '@/components/ui/tooltip'
+import { OPEN_DELAY_MS, Tooltip, TooltipContent, TooltipTrigger, _resetTooltipTimingForTests } from '@/components/ui/tooltip'
+import { getPlatform } from '@/hooks/use-platform'
+import { formatChord } from '@/lib/keyboard/chord'
 
 const desktopMedia = ((query: string) => ({
   matches: false, media: query, onchange: null,
@@ -103,5 +105,46 @@ describe('TitleTooltipLayer', () => {
     fireEvent.focusIn(button)
     await wait(10)
     expect(screen.getByRole('tooltip').textContent).toBe('Pin session')
+  })
+})
+
+describe('TitleTooltipLayer — keys', () => {
+  const os = getPlatform().os
+  const primary = os === 'macos' || os === 'ios' ? 'Meta' : 'Control'
+  const approveKeys = formatChord({ key: 'Enter', mod: true }, os)
+
+  it('hints the key of a button that names one, by its name', async () => {
+    renderWith(<button type="button" aria-keyshortcuts={`${primary}+Enter`}>Approve</button>)
+    fireEvent.pointerOver(screen.getByRole('button', { name: 'Approve' }), { pointerType: 'mouse' })
+    await wait(OPEN_DELAY_MS + 50)
+    expect(screen.getByRole('tooltip').textContent).toBe(`Approve (${approveKeys})`)
+  })
+
+  it('adds the key to a title, once', async () => {
+    renderWith(<button type="button" title="Send" aria-keyshortcuts="Enter"><svg aria-hidden="true" /></button>)
+    fireEvent.pointerOver(screen.getByTitle('Send'), { pointerType: 'mouse' })
+    await wait(OPEN_DELAY_MS + 50)
+    expect(screen.getByRole('tooltip').textContent).toBe(`Send (${formatChord({ key: 'Enter' }, os)})`)
+  })
+
+  it('leaves a button that draws its own Tooltip to it', async () => {
+    renderWith(
+      <Tooltip>
+        <TooltipTrigger render={<button type="button" aria-keyshortcuts="Enter">Send</button>} />
+        <TooltipContent>Own tip</TooltipContent>
+      </Tooltip>,
+    )
+    const button = screen.getByRole('button', { name: 'Send' })
+    fireEvent.pointerOver(button, { pointerType: 'mouse' })
+    fireEvent.mouseEnter(button.parentElement!)
+    await wait(OPEN_DELAY_MS + 50)
+    expect(screen.getAllByRole('tooltip').map((tip) => tip.textContent)).toEqual(['Own tip'])
+  })
+
+  it('draws nothing for a menu row, which shows its key at its end', async () => {
+    renderWith(<button type="button" role="menuitem" aria-keyshortcuts="Enter">Send now</button>)
+    fireEvent.pointerOver(screen.getByRole('menuitem'), { pointerType: 'mouse' })
+    await wait(OPEN_DELAY_MS + 50)
+    expect(screen.queryByRole('tooltip')).toBeNull()
   })
 })

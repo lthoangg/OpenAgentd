@@ -20,7 +20,6 @@ import { listRowClass } from '@/components/ui/list-row'
 import { StatusDot, reachabilityLabel, type Reachability } from '@/components/ui/status-dot'
 import { useComputerName } from '@/hooks/use-computer-name'
 import { useIsPhone } from '@/hooks/use-is-phone'
-import { useShortcutLabel } from '@/lib/keyboard/hooks'
 import { cn } from '@/lib/utils'
 import { useHealthQuery } from '@/queries/useHealthQuery'
 import { openServersScreen } from '@/stores/useServersScreenStore'
@@ -35,7 +34,6 @@ export function SidebarFoot({ layout = 'stage', onClose, onOpenPalette }: {
   /** Opens the command palette (drawer only); the button hides without it. */
   onOpenPalette?: () => void
 }) {
-  const shortcut = useShortcutLabel()
   const phone = useIsPhone()
   const health = useHealthQuery()
   const openSettings = useSettingsStore((s) => s.openSettings)
@@ -77,7 +75,7 @@ export function SidebarFoot({ layout = 'stage', onClose, onOpenPalette }: {
       </IconButton>
       <IconButton
         label="Settings"
-        tooltip={`Settings (${shortcut('settings')})`}
+        shortcut="settings"
         size="md"
         onClick={() => { openSettings(); onClose?.() }}
       >

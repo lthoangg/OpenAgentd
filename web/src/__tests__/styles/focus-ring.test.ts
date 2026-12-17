@@ -64,9 +64,11 @@ describe('keyboard focus ring', () => {
     const header = read('components/AgentChatView/AgentChatHeader.tsx')
     expect(header).toMatch(/const HEADER_LEAD_FOCUS = 'focus-visible:ring-inset'/)
     for (const label of ['Application menu', 'Toggle sidebar']) {
-      const at = header.indexOf(`aria-label="${label}"`)
+      // A <Button aria-label=…> or an <IconButton label=…>.
+      const at = Math.max(header.indexOf(`aria-label="${label}"`), header.indexOf(` label="${label}"`))
       expect(at).toBeGreaterThan(0)
-      const props = header.slice(header.lastIndexOf('<Button', at), header.indexOf('</Button>', at))
+      const tag = header.lastIndexOf('<IconButton', at) > header.lastIndexOf('<Button', at) ? 'IconButton' : 'Button'
+      const props = header.slice(header.lastIndexOf(`<${tag}`, at), header.indexOf(`</${tag}>`, at))
       expect(props).toContain('HEADER_LEAD_FOCUS')
     }
   })

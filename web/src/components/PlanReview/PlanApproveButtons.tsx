@@ -12,8 +12,8 @@
 import { ChevronDown } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverDescription, PopoverTrigger } from '@/components/ui/popover'
-import type { OS } from '@/hooks/use-platform'
-import { formatChord } from '@/lib/keyboard/chord'
+import { getPlatform, type OS } from '@/hooks/use-platform'
+import { ariaChord, formatChord } from '@/lib/keyboard/chord'
 import { cn } from '@/lib/utils'
 import { KeepGoingTurns } from './KeepGoingControl'
 import type { PlanDecision } from './usePlanDecision'
@@ -37,6 +37,10 @@ export function PlanApproveButtons({
   buttonClassName?: string
 }) {
   const keepGoingVariant = decision.onlyKeepGoing ? 'primary' : 'secondary'
+  // The keys PlanAnswerKeys binds, named so each button's hint shows its own.
+  const { os } = getPlatform()
+  const approveKeys = ariaChord({ key: 'Enter', mod: true }, os)
+  const keepGoingKeys = decision.onlyKeepGoing ? approveKeys : ariaChord({ key: 'Enter', mod: true, shift: true }, os)
   const answer = (andKeepGoing: boolean) => {
     if (blocked || decision.submitting) return
     decision.approveAs(andKeepGoing)
@@ -50,6 +54,7 @@ export function PlanApproveButtons({
           variant="primary"
           className={cn('shrink-0', buttonClassName)}
           disabled={blocked || decision.submitting}
+          aria-keyshortcuts={approveKeys}
           onClick={() => answer(false)}
         >
           Approve
@@ -64,6 +69,7 @@ export function PlanApproveButtons({
             className={cn('shrink-0 rounded-r-none', buttonClassName)}
             aria-label={decision.keepGoingLabel}
             aria-description={decision.keepGoingHint}
+            aria-keyshortcuts={keepGoingKeys}
             disabled={blocked || decision.submitting || decision.keepGoingTurnsProblem !== null}
             onClick={() => answer(true)}
           >

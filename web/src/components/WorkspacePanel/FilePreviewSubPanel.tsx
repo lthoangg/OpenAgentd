@@ -228,7 +228,7 @@ export function FilePreviewSubPanel({
             </IconButton>
             {canCopyFileContents(file) && <CopyFileButton workspace={workspace} file={file} />}
             {findable && (
-              <IconButton label="Find in file" aria-keyshortcuts="Meta+F" onClick={() => setFindRequest((n) => n + 1)}>
+              <IconButton label="Find in file" shortcut={{ key: 'F', mod: true }} onClick={() => setFindRequest((n) => n + 1)}>
                 <Search aria-hidden="true" />
               </IconButton>
             )}

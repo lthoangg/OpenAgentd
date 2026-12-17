@@ -97,7 +97,7 @@ export function DiffTabView({ workspace, path, onOpenFile }: DiffTabViewProps) {
               </IconButton>
             )}
             {fileDiff && (
-              <IconButton label="Find in diff" aria-keyshortcuts="Meta+F" onClick={() => setFindRequest((n) => n + 1)}>
+              <IconButton label="Find in diff" shortcut={{ key: 'F', mod: true }} onClick={() => setFindRequest((n) => n + 1)}>
                 <Search aria-hidden="true" />
               </IconButton>
             )}

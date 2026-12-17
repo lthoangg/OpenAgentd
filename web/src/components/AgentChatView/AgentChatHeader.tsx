@@ -15,7 +15,6 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { hasWindowCaption, usePlatform } from '@/hooks/use-platform'
 import { useToggleTween } from '@/hooks/useToggleTween'
 import { PANEL_SLIDE_MS } from '@/components/ResizableAside'
-import { useShortcutLabel } from '@/lib/keyboard/hooks'
 import { createAltTapDetector, hasAppMenuButton, showAppMenu } from '@/lib/native-menu'
 import { MobileHeaderAction } from './MobileHeaderAction'
 import { SidebarButtons } from '@/components/Sidebar/SidebarStageHeader'
@@ -102,7 +101,6 @@ function changedFilesLabel(count: number): string {
  * it says so (the Changes tab's count), and the tip and description name it.
  */
 function CanvasToggle({ dockOpen, onClick, changeCount }: { dockOpen: boolean; onClick: () => void; changeCount: number | null }) {
-  const shortcut = useShortcutLabel()
   const count = !dockOpen && changeCount ? changeCount : 0
   const changed = count > 0 ? changedFilesLabel(count) : undefined
   return (
@@ -110,7 +108,9 @@ function CanvasToggle({ dockOpen, onClick, changeCount }: { dockOpen: boolean; o
       <IconButton
         label="Canvas"
         aria-description={changed}
-        tooltip={`${dockOpen ? 'Hide' : 'Show'} canvas (${shortcut('workspaceFiles')})${changed ? ` · ${changed}` : ''}`}
+        tooltip={`${dockOpen ? 'Hide' : 'Show'} canvas`}
+        shortcut="workspaceFiles"
+        tooltipNote={changed}
         size="md"
         pressed={dockOpen}
         onClick={onClick}
@@ -285,7 +285,6 @@ export const AgentChatHeader = memo(function AgentChatHeader({
   pluginStatus,
 }: AgentChatHeaderProps) {
   const platform = usePlatform()
-  const shortcut = useShortcutLabel()
   // Windows: this header is the title bar, and the page's caption buttons
   // (WindowCaptionButtons, fixed at the top right) take its last 3 × 46px.
   const captionInset = hasWindowCaption(platform)
@@ -299,7 +298,6 @@ export const AgentChatHeader = memo(function AgentChatHeader({
   // but never the home path for chat, whose label is already unambiguous.
   const workspaceTooltip = isChatWorkspace ? workspaceName : workspace
   const dockOpen = workspacePanel !== null
-  const sidebarShortcut = shortcut('sidebar')
   // The Changes tab's count, on the canvas button while the canvas is hidden.
   const changeCount = useWorkspaceChangeCount(workspace, isChatWorkspace)
 
@@ -307,30 +305,17 @@ export const AgentChatHeader = memo(function AgentChatHeader({
     <>
       {hasAppMenuButton() && <AppMenuButton hidden={isMobile} />}
       {/* Toggles the desktop sidebar, or the drawer on mobile. */}
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <Button
-              type="button"
-              variant="quiet"
-              size="icon-sm"
-              onClick={() => {
-                onSidebarToggle()
-              }}
-              aria-label="Toggle sidebar"
-              className={HEADER_LEAD_FOCUS}
-            >
-              {/* Phones open a drawer (menu); desktop folds a rail (panel). */}
-              {isMobile ? (
-                <Menu size={14} aria-hidden="true" />
-              ) : (
-                <PanelLeft size={14} aria-hidden="true" />
-              )}
-            </Button>
-          }
-        />
-        <TooltipContent>{`Toggle sidebar (${sidebarShortcut})`}</TooltipContent>
-      </Tooltip>
+      <IconButton
+        label="Toggle sidebar"
+        shortcut="sidebar"
+        size="md"
+        tooltipSide="top"
+        onClick={() => { onSidebarToggle() }}
+        className={HEADER_LEAD_FOCUS}
+      >
+        {/* Phones open a drawer (menu); desktop folds a rail (panel). */}
+        {isMobile ? <Menu aria-hidden="true" /> : <PanelLeft aria-hidden="true" />}
+      </IconButton>
     </>
   )
 

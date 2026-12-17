@@ -97,6 +97,16 @@ export function isKeyboardFocus(el: Element): boolean {
  * both themes (a cream block glowed brighter than the words in dark mode). */
 export const TOOLTIP_CONTENT_CLASS = 'pointer-events-none fixed z-9999 w-max max-w-xs rounded-md border border-(--color-tooltip-border) px-2 py-1 text-meta bg-(--bg-tooltip) text-(--color-tooltip-text) shadow-(--shadow-depth)'
 
+/**
+ * A hint with its key, as the rulebook writes it: ``Name (⌘X)``, then any
+ * note (``Show canvas (⌘D) · 3 changed files``). Spell ``keys`` with
+ * ``formatChord`` / ``shortcutLabel``, never by hand.
+ */
+export function withShortcut(text: string, keys?: string | null, note?: string | null): string {
+  const named = keys ? `${text} (${keys})` : text
+  return note ? `${named} · ${note}` : named
+}
+
 // ─── Context ────────────────────────────────────────────────────────────────
 
 interface TooltipCtx {

@@ -7,8 +7,8 @@
  */
 import { createContext, createElement, useCallback, useContext, useEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from 'react'
 
-import { APP_SHORTCUTS, chordOf, getKeymapVersion, shortcutLabel, subscribeKeymap, type AppShortcut, type AppShortcutName } from '@/lib/app-shortcuts'
-import { usePlatform } from '@/hooks/use-platform'
+import { APP_SHORTCUTS, ariaShortcut, chordOf, getKeymapVersion, shortcutLabel, subscribeKeymap, type AppShortcut, type AppShortcutName } from '@/lib/app-shortcuts'
+import { getPlatform, usePlatform } from '@/hooks/use-platform'
 
 import { chordId, type KeyChord } from './chord'
 import { installKeyboard, registerShortcut, type ShortcutHandler, type ShortcutOptions } from './dispatcher'
@@ -31,6 +31,32 @@ export function useShortcutLabel(): (name: AppShortcutName) => string {
     (name: AppShortcutName) => {
       void version // stands for the mutable APP_SHORTCUTS table read below
       return shortcutLabel(APP_SHORTCUTS[name], os)
+    },
+    [os, version],
+  )
+}
+
+/** A shortcut's tooltip label and ``aria-keyshortcuts`` value as the keymap has them now. */
+export interface ShortcutHint {
+  /** e.g. ``⌘⇧D``; empty when the user unbound the shortcut. */
+  label: string
+  /** e.g. ``Meta+Shift+D``; ``undefined`` when unbound. */
+  aria: string | undefined
+}
+
+/**
+ * The label and ``aria-keyshortcuts`` of an app shortcut as the keymap has
+ * it now. The returned function changes when the keymap does, so a button's
+ * hint follows a rebind without remounting.
+ */
+export function useShortcutHint(): (name: AppShortcutName) => ShortcutHint {
+  const version = useKeymapVersion()
+  const { os } = getPlatform()
+  return useCallback(
+    (name: AppShortcutName) => {
+      void version // stands for the mutable APP_SHORTCUTS table read below
+      const shortcut = APP_SHORTCUTS[name]
+      return { label: shortcutLabel(shortcut, os), aria: ariaShortcut(shortcut, os) }
     },
     [os, version],
   )

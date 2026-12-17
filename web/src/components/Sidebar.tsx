@@ -38,9 +38,8 @@ import { usePlatform } from '@/hooks/use-platform'
 import { isMobileApp } from '@/lib/mobile-app'
 import { cn } from '@/lib/utils'
 import { PanelResizeHandle, ResizableAside } from '@/components/ResizableAside'
-import { KeyLayerScope, useKeyLayer, useShortcutLabel } from '@/lib/keyboard/hooks'
+import { KeyLayerScope, useKeyLayer, useShortcutHint, useShortcutLabel } from '@/lib/keyboard/hooks'
 import { listRowClass } from '@/components/ui/list-row'
-import { isPrimaryModifierOS } from '@/lib/keyboard-shortcut'
 import { useSessionsQuery } from '@/queries/useSessionsQuery'
 import { queryKeys } from '@/queries/keys'
 import { listSessions } from '@/api/client'
@@ -491,7 +490,7 @@ export function Sidebar({
     hideWorkspaceFromSidebar,
   }
   // ``aria-keyshortcuts`` for ⌘N, on the New session button and its menu entry.
-  const newSessionKeys = isPrimaryModifierOS(os) ? 'Meta+N' : 'Control+N'
+  const newSessionKeys = useShortcutHint()('newSession').aria
   // Status grouping lists the waiting sessions itself. It leads the list.
   const needsYouSection = groupBy !== 'status' && !settling && (
     <NeedsYouSection

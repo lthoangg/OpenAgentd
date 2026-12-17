@@ -496,7 +496,8 @@ export async function saveProvider(
 
 export async function listProviderModels(
   providerId: string,
-  body: { api_key?: string; extra?: Record<string, string> },
+  /** `credential_id` lists with that one stored credential's own values (never the one in use). */
+  body: { api_key?: string; extra?: Record<string, string>; credential_id?: string },
 ): Promise<ProviderModelsResponse> {
   const res = await fetch(`${apiBaseUrl()}/settings/providers/${encodeURIComponent(providerId)}/models`, {
     method: 'POST',

@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { ArrowDown, ArrowUpToLine, BarChart3, CircleCheck, Eye, EyeOff, LogIn, LogOut, MoreHorizontal, Pencil, Trash2 } from 'lucide-react'
 
-import type { ProviderInfo, StoredCredential } from '@/api/client'
+import { listProviderModels, type ProviderInfo, type StoredCredential } from '@/api/client'
 import { ActionSheet, type ActionSheetItem } from '@/components/ui/action-sheet'
 import { useTouchFirst } from '@/hooks/use-touch-first'
 import { Button } from '@/components/ui/button'
@@ -22,7 +22,6 @@ import { useToastStore } from '@/stores/useToastStore'
 import { cn } from '@/lib/utils'
 import { failureToast } from '@/lib/failure-toast'
 import type { UsageLimitReached } from '@/lib/run-settings'
-import { testCredential } from './credentialApi'
 import { UsageScope } from './ProfileUsage'
 import { supportsCredentialUsage, supportsUsage } from './providerUtils'
 
@@ -463,7 +462,7 @@ export function CredentialList({
     const name = c.label || c.id
     setTestingId(c.id)
     try {
-      const { models } = await testCredential(provider.id, c.id)
+      const { models } = await listProviderModels(provider.id, { credential_id: c.id })
       if (models.length > 0) {
         push({ tone: 'success', title: 'Verified', description: `${name}: ${models.length} models available.` })
       } else {

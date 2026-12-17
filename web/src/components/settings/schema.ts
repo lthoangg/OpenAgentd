@@ -12,7 +12,7 @@
  * dealing with ``SafeParseReturn`` objects in JSX.
  */
 import { z } from 'zod'
-import { splitFrontmatter } from './frontmatter'
+import { parseLooseYaml, splitFrontmatter } from './frontmatter'
 
 z.config({ jitless: true })
 
@@ -108,62 +108,5 @@ export function validateSkillDraft(raw: string): Record<string, string> | null {
   if (!fmText.trim()) {
     return { _root: 'Missing YAML frontmatter (needs --- … --- header).' }
   }
-  let fm: Record<string, unknown>
-  try {
-    fm = parseLooseYaml(fmText)
-  } catch (err) {
-    return { _root: (err as Error).message }
-  }
-  return validateSkillForm(fm)
-}
-
-/**
- * Minimal YAML parser — handles scalars, string lists, and the ``name:``
- * / ``description:`` header we care about.
- */
-function parseLooseYaml(text: string): Record<string, unknown> {
-  const out: Record<string, unknown> = {}
-  const lines = text.split(/\r?\n/)
-  let currentList: string[] | null = null
-
-  for (const raw of lines) {
-    const line = raw.replace(/\s+$/, '')
-    if (!line.trim() || line.trim().startsWith('#')) continue
-
-    const listMatch = /^\s+-\s+(.*)$/.exec(line)
-    if (currentList && listMatch) {
-      currentList.push(unquote(listMatch[1]))
-      continue
-    }
-
-    const kvMatch = /^([A-Za-z_][\w-]*):\s*(.*)$/.exec(line)
-    if (!kvMatch) continue
-    const [, key, rawValue] = kvMatch
-    currentList = null
-
-    if (rawValue === '') {
-      currentList = []
-      out[key] = currentList
-      continue
-    }
-    out[key] = coerceScalar(unquote(rawValue))
-  }
-  return out
-}
-
-function unquote(v: string): string {
-  const t = v.trim()
-  if ((t.startsWith('"') && t.endsWith('"')) || (t.startsWith("'") && t.endsWith("'"))) {
-    return t.slice(1, -1).replace(/\\"/g, '"').replace(/\\\\/g, '\\')
-  }
-  return t
-}
-
-function coerceScalar(v: string): unknown {
-  if (v === 'true') return true
-  if (v === 'false') return false
-  if (v === 'null' || v === '~' || v === '') return null
-  const n = Number(v)
-  if (!Number.isNaN(n) && v.trim() !== '') return n
-  return v
+  return validateSkillForm(parseLooseYaml(fmText, 'skip') ?? {})
 }

@@ -71,11 +71,11 @@ function yamlEquals(a: Record<string, unknown>, b: Record<string, unknown>): boo
 
 /**
  * Best-effort YAML parser for the subset the form produces (scalars + string
- * lists).  Returns ``null`` if any line looks like unsupported syntax
- * (nested objects, anchors, block scalars) so the caller can fall back to
- * strict equality.
+ * lists).  A line in unsupported syntax (nested objects, anchors, block
+ * scalars) makes it return ``null`` with ``'fail'``, so a caller can fall
+ * back to strict equality, and is skipped with ``'skip'``.
  */
-function parseLooseYaml(text: string): Record<string, unknown> | null {
+export function parseLooseYaml(text: string, unsupported: 'fail' | 'skip' = 'fail'): Record<string, unknown> | null {
   const out: Record<string, unknown> = {}
   const lines = text.split(/\r?\n/)
   let currentList: string[] | null = null
@@ -92,7 +92,10 @@ function parseLooseYaml(text: string): Record<string, unknown> | null {
     }
 
     const kvMatch = /^([A-Za-z_][\w-]*):\s*(.*)$/.exec(line)
-    if (!kvMatch) return null // bail — unsupported syntax
+    if (!kvMatch) {
+      if (unsupported === 'fail') return null
+      continue
+    }
 
     const [, key, rawValue] = kvMatch
     currentList = null

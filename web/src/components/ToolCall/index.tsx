@@ -26,6 +26,7 @@ import { FileText, GitBranch } from 'lucide-react'
 import { previewsAvailable } from '@/api/preview'
 import { APP_EVENTS, dispatchAppEvent } from '@/lib/app-events'
 import { ToolResult } from '../ToolResult'
+import { tryParseJSON } from '../ToolResult/GenericResult'
 import type { ChatMenuItem } from '../ChatContextMenu'
 import { FileRefContext } from '../FileRefLink'
 import { useOpenCommand, useRunningCommand } from '../AgentView/open-command-context'
@@ -103,15 +104,6 @@ interface ToolCallProps {
   startedAt?: number
   /** Needed by ``ask_human`` to match the call against the open question. */
   toolCallId?: string
-}
-
-
-function tryParseJSON(raw: string): unknown | null {
-  try {
-    return JSON.parse(raw)
-  } catch {
-    return null
-  }
 }
 
 function parseJsonStrings(val: unknown): unknown {

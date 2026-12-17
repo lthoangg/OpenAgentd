@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
 import { invoke } from '@tauri-apps/api/core'
-import { listen } from '@tauri-apps/api/event'
 import { Check, CircleAlert, CircleX, Pause, WifiOff, X } from 'lucide-react'
 import { DURATIONS_S } from '@/lib/motion'
+import { useShellEvent } from '@/lib/use-shell-event'
 import { ISLAND_SETTINGS_EVENT } from '@/lib/island-setting'
 import {
   DEFAULT_ISLAND_SETTINGS,
@@ -70,23 +70,6 @@ const STATE_RETRIES = 5
 
 function openSession(sessionId: string | null) {
   if (sessionId) void invoke(OPEN_COMMAND, { sessionId }).catch(() => {})
-}
-
-/** Listen to a shell event; the cleanup also works if it runs before `listen` resolves. */
-function useShellEvent<T>(event: string, onPayload: (payload: T) => void) {
-  useEffect(() => {
-    let cancelled = false
-    let unlisten: (() => void) | undefined
-    void (async () => {
-      const stop = await listen<T>(event, (e) => onPayload(e.payload))
-      if (cancelled) stop()
-      else unlisten = stop
-    })()
-    return () => {
-      cancelled = true
-      unlisten?.()
-    }
-  }, [event, onPayload])
 }
 
 /**

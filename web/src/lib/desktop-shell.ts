@@ -35,7 +35,8 @@ export function isDesktopShell(): boolean {
   return isTauri && DESKTOP_OS.has(os)
 }
 
-function isEditable(target: EventTarget | null): boolean {
+/** Text fields keep the system menu (Paste, Spelling). */
+export function isEditable(target: EventTarget | null): boolean {
   if (!(target instanceof Element)) return false
   if (target instanceof HTMLElement && target.isContentEditable) return true
   return target.closest('input, textarea, select, [contenteditable="true"]') !== null

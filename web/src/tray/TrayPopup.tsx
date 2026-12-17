@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
-import { listen } from '@tauri-apps/api/event'
 import { Plug, RefreshCw, WifiOff } from 'lucide-react'
 import { Wordmark } from '@/components/brand/Logo'
+import { useShellEvent } from '@/lib/use-shell-event'
 import { ProviderGroupView, ProviderSkeleton } from './ProviderList'
 import { ServerPicker } from './ServerPicker'
 import { groupProviders } from './providerGroups'
@@ -41,23 +41,6 @@ function errorText(err: unknown): string {
 /** What the popup calls a picker option: Auto goes by the server it stands for. */
 function optionName(option: TrayServerOption): string {
   return option.id === AUTO_SERVER ? option.detail ?? option.name : option.name
-}
-
-/** Listen to a shell event; the cleanup also works if it runs before `listen` resolves. */
-function useShellEvent(event: string, onEvent: () => void) {
-  useEffect(() => {
-    let cancelled = false
-    let unlisten: (() => void) | undefined
-    void (async () => {
-      const stop = await listen(event, onEvent)
-      if (cancelled) stop()
-      else unlisten = stop
-    })()
-    return () => {
-      cancelled = true
-      unlisten?.()
-    }
-  }, [event, onEvent])
 }
 
 /**

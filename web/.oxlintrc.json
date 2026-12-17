@@ -61,7 +61,6 @@
     {
       "files": [
         "src/api/**",
-        "src/components/settings/pages/settings.models/credentialApi.ts",
         "src/components/FileViewerPanel.tsx",
         "src/components/viewers/useFileText.ts",
         "src/hooks/useDeepLinkRouter.ts",

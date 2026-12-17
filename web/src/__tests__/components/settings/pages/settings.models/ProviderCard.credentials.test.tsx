@@ -31,11 +31,10 @@ mock.module('@/api/client', () => ({
   configureDefaultModel: () => Promise.resolve({ provider_model: null, set: false }),
 }))
 
-// A per-account Test goes straight to the daemon.
+// Records any request that bypasses the mocked client.
 const originalFetch = globalThis.fetch
 type FetchCall = { method: string; path: string; body: Record<string, unknown> | null }
 let fetchCalls: FetchCall[] = []
-let testReply: () => Response = () => json({ provider: 'openai', models: ['openai:gpt-5.5'], source: 'provider' })
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
 
 function openMore(label: string): string[] {
@@ -90,13 +89,11 @@ beforeEach(() => {
   mockAdd.mockImplementation((...args: unknown[]) => Promise.resolve({ id: 'cred_new', ...(args[1] as object) }))
   useToastStore.setState({ toasts: [] })
   fetchCalls = []
-  testReply = () => json({ provider: 'openai', models: ['openai:gpt-5.5'], source: 'provider' })
   globalThis.fetch = mock(async (...args: unknown[]) => {
     const init = args[1] as RequestInit | undefined
     const method = init?.method ?? 'GET'
     const path = new URL(String(args[0]), 'http://localhost').pathname
     fetchCalls.push({ method, path, body: init?.body ? JSON.parse(String(init.body)) : null })
-    if (method === 'POST' && path.endsWith('/models')) return testReply()
     return json({}, 404)
   }) as unknown as typeof fetch
 })
@@ -268,23 +265,18 @@ describe('ProviderCard — several API keys', () => {
     openMore('Work')
     fireEvent.click(screen.getByRole('menuitem', { name: 'Test' }))
     await waitFor(() => expect(useToastStore.getState().toasts.map((t) => t.title)).toContain('Verified'))
-    expect(fetchCalls).toContainEqual({ method: 'POST', path: '/api/settings/providers/openai/models', body: { credential_id: 'cred_b' } })
+    expect(mockListModels).toHaveBeenCalledWith('openai', { credential_id: 'cred_b' })
     expect(useToastStore.getState().toasts.find((t) => t.title === 'Verified')?.description).toContain('Work')
   })
 
   it('says so when a key does not verify, and shows Checking… while it asks', async () => {
-    let finish: (r: Response) => void = () => {}
-    testReply = () => new Response(null)
-    globalThis.fetch = mock(async (...args: unknown[]) => {
-      const method = (args[1] as RequestInit | undefined)?.method ?? 'GET'
-      if (method === 'POST') return new Promise<Response>((resolve) => { finish = resolve })
-      return json({ credentials: [] })
-    }) as unknown as typeof fetch
+    let finish: (r: unknown) => void = () => {}
+    mockListModels.mockImplementation(() => new Promise((resolve) => { finish = resolve }))
     renderCard(openai)
     openMore('Work')
     fireEvent.click(screen.getByRole('menuitem', { name: 'Test' }))
     expect(await within(rows('OpenAI keys')[1]).findByText('Checking…')).toBeTruthy()
-    finish(json({ provider: 'openai', models: [], source: 'provider' }))
+    finish({ provider: 'openai', models: [], source: 'provider' })
     await waitFor(() => expect(useToastStore.getState().toasts.map((t) => t.title)).toContain("Couldn't verify"))
     expect(within(rows('OpenAI keys')[1]).queryByText('Checking…')).toBeNull()
   })

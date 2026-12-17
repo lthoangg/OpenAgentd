@@ -26,7 +26,7 @@ import { createPortal } from 'react-dom'
 import type { LucideIcon } from 'lucide-react'
 
 import { CONTEXT_MENU_ITEM_CLASS, ContextMenu } from '@/components/ui/menu/context-menu'
-import { hasTextSelection } from '@/lib/desktop-shell'
+import { hasTextSelection, isEditable } from '@/lib/desktop-shell'
 import { isMenuKey, menuPointFor } from '@/lib/focus/item-keys'
 import { registerLongPressSurface } from '@/lib/chat-long-press'
 import { mediumHapticFeedback } from '@/lib/haptics'
@@ -50,13 +50,6 @@ function coarsePointer(): boolean {
 // every surface: the sheet pulls in the motion library.
 const loadSheet = () => import('./ChatMenuSheet')
 const ChatMenuSheet = lazy(loadSheet)
-
-/** Text fields keep the system menu (Paste, Spelling). */
-function isEditable(target: EventTarget | null): boolean {
-  if (!(target instanceof Element)) return false
-  if (target instanceof HTMLElement && target.isContentEditable) return true
-  return target.closest('input, textarea, select, [contenteditable="true"]') !== null
-}
 
 // The menu is portalled, but React events still bubble through the tree:
 // keep its clicks and keys from reaching the link or message that opened it.

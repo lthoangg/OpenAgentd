@@ -8,6 +8,7 @@ import { AgentView } from '@/components/AgentView'
 import { useAgentStore } from '@/stores/useAgentStore'
 import type { ContentBlock } from '@/api/types'
 import { TitleTooltipLayer } from '@/components/ui/title-tooltip'
+import { hoverForTooltip } from '@/__tests__/helpers/tooltip'
 
 const revertToMessage = mock(async () => null)
 const initialRevertToMessage = useAgentStore.getState().revertToMessage
@@ -54,8 +55,7 @@ describe('AgentView — edit any prompt', () => {
 
     // The reason is a title, drawn by the app's title layer.
     render(<TitleTooltipLayer />)
-    await user.hover(edits[0])
-    expect((await screen.findByRole('tooltip')).textContent).toBe('Available when this turn ends')
+    expect((await hoverForTooltip(() => user.hover(edits[0]))).textContent).toBe('Available when this turn ends')
   })
 
   it('hides the prompt row at rest on every prompt, the latest too, and shows it on hover, focus and touch', async () => {

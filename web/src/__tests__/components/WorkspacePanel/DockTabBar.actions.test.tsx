@@ -18,6 +18,7 @@ import { APP_SHORTCUTS, DOCK_TAB_SHORTCUTS, ariaShortcut, shortcutLabel } from '
 import { getPlatform } from '@/hooks/use-platform'
 import { _resetKeyboardForTests } from '@/lib/keyboard/dispatcher'
 import { _resetTooltipTimingForTests } from '@/components/ui/tooltip'
+import { hoverForTooltip } from '@/__tests__/helpers/tooltip'
 
 beforeEach(() => {
   _resetKeyboardForTests()
@@ -209,8 +210,7 @@ describe('the tab menu', () => {
     it('names the key on "+", which keeps its name', async () => {
       renderStrip()
       const plus = screen.getByRole('button', { name: 'Open in canvas' })
-      await userEvent.setup().hover(plus)
-      expect((await screen.findByRole('tooltip')).textContent).toBe(`Open in canvas (${shortcutLabel(APP_SHORTCUTS.newTab, getPlatform().os)})`)
+      expect((await hoverForTooltip(() => userEvent.setup().hover(plus))).textContent).toBe(`Open in canvas (${shortcutLabel(APP_SHORTCUTS.newTab, getPlatform().os)})`)
     })
   })
 
@@ -356,14 +356,14 @@ describe('the tab ×', () => {
   // one hint's exit never has to finish before the next is read.
   it('hints "Close tab (⌘W)" on the open tab, the one ⌘W closes', async () => {
     const { container } = renderStrip()
-    await userEvent.setup().hover(container.querySelector<HTMLElement>('[data-dock-tab="a"] [data-dock-tab-close]')!)
-    expect((await screen.findByRole('tooltip', {}, { timeout: 4000 })).textContent).toBe(`Close tab (${shortcutLabel(APP_SHORTCUTS.closeTab, getPlatform().os)})`)
+    const close = container.querySelector<HTMLElement>('[data-dock-tab="a"] [data-dock-tab-close]')!
+    expect((await hoverForTooltip(() => userEvent.setup().hover(close))).textContent).toBe(`Close tab (${shortcutLabel(APP_SHORTCUTS.closeTab, getPlatform().os)})`)
   })
 
   it('hints "Close tab" on a tab that is not open (⌘W does not close it)', async () => {
     const { container } = renderStrip()
-    await userEvent.setup().hover(container.querySelector<HTMLElement>('[data-dock-tab="b"] [data-dock-tab-close]')!)
-    expect((await screen.findByRole('tooltip', {}, { timeout: 4000 })).textContent).toBe('Close tab')
+    const close = container.querySelector<HTMLElement>('[data-dock-tab="b"] [data-dock-tab-close]')!
+    expect((await hoverForTooltip(() => userEvent.setup().hover(close))).textContent).toBe('Close tab')
   })
 
   it('closes its tab', () => {

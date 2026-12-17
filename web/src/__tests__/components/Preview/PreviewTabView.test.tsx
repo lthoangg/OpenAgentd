@@ -15,6 +15,7 @@ import { useToastStore } from '@/stores/useToastStore'
 import { useAgentStore } from '@/stores/useAgentStore'
 import type { AgentStream } from '@/stores/useAgentStore/types'
 import { useSkippableTimers } from '../../fake-timers'
+import { hoverForTooltip } from '@/__tests__/helpers/tooltip'
 
 const WS = '/Users/me/project'
 const ORIGIN = 'http://127.0.0.1:52011'
@@ -771,8 +772,8 @@ describe('PreviewTabView', () => {
     expect(forward.getAttribute('aria-description')).toBe("Can't go forward yet: the page is still loading")
 
     // The tooltip says the reason, not just "Back", while the button is disabled.
-    fireEvent.mouseEnter(back.parentElement as HTMLElement)
-    expect((await screen.findByRole('tooltip', undefined, { timeout: 1500 })).textContent).toBe("Can't go back yet: the page is still loading")
+    const tip = await hoverForTooltip(() => fireEvent.mouseEnter(back.parentElement as HTMLElement))
+    expect(tip.textContent).toBe("Can't go back yet: the page is still loading")
     fireEvent.mouseLeave(back.parentElement as HTMLElement)
 
     fromPage(frameWindow, { type: 'ready', path: '/pricing', title: 'Pricing', status: 'ok' })

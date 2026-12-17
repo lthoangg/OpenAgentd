@@ -4,6 +4,7 @@ import { useFakeTimers } from '../../fake-timers'
 import userEvent from '@testing-library/user-event'
 import { useSidebarViewStore } from '@/stores/useSidebarViewStore'
 import { TREE_INDENT_PX } from '@/components/Sidebar/tree-indent'
+import { hoverForTooltip } from '@/__tests__/helpers/tooltip'
 import {
   cleanupSidebarHarness,
   codingSession,
@@ -17,7 +18,7 @@ import {
   worktreeChip,
 } from './harness'
 
-describe('Sidebar workspace trust flow', () => {
+describe('Sidebar workspace tree', () => {
   beforeEach(resetSidebarHarness)
   afterEach(cleanupSidebarHarness)
 
@@ -178,8 +179,7 @@ describe('Sidebar workspace trust flow', () => {
     expect(mark.className).toContain('text-(--accent-orange-text)')
     expect(repoRow.querySelector('[data-slot="chip"]')).toBeNull()
     expect(within(repoRow).getByText('project').className).toContain('text-(--color-text-muted)')
-    await user.hover(repoRow)
-    expect((await screen.findByRole('tooltip')).textContent).toBe('Folder not found at /repo/project')
+    expect((await hoverForTooltip(() => user.hover(repoRow))).textContent).toBe('Folder not found at /repo/project')
     await user.unhover(repoRow)
     // Neither the subfolder nor the outside worktree is a repository row.
     expect(screen.queryByLabelText(/(Expand|Collapse) repository (web|project-fix)/)).toBeNull()

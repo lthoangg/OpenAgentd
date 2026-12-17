@@ -8,6 +8,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { isOverlayOpen, plusMenuSectionOf } from '@/stores/overlay-state'
+import { hoverForTooltip } from '@/__tests__/helpers/tooltip'
 
 let mobile = false
 mock.module('@/hooks/use-mobile', () => ({ useIsMobile: () => mobile, MOBILE_QUERY: '(max-width: 767px), (max-height: 580px)' }))
@@ -119,9 +120,7 @@ describe('RunChip', () => {
 
   it('names provider:model in mono in its tooltip, with the shortcut', async () => {
     wrap(<RunChip settings={runSettings()} />)
-    fireEvent.mouseEnter(modelPart().parentElement!)
-    // The hover hint waits 500ms (ui/tooltip); a loaded runner needs the slack.
-    const tip = await screen.findByRole('tooltip', undefined, { timeout: 3000 })
+    const tip = await hoverForTooltip(() => fireEvent.mouseEnter(modelPart().parentElement!))
     expect(tip.querySelector('.font-mono')?.textContent).toBe('anthropic:claude-sonnet-4-5')
     expect(tip.textContent).toMatch(/^anthropic:claude-sonnet-4-5 · Change \((⌘|Ctrl\+)\.\)$/)
   })

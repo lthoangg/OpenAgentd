@@ -8,6 +8,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useGitPanelStore } from '@/stores/useGitPanelStore'
+import { hoverForTooltip } from '@/__tests__/helpers/tooltip'
 
 const WORKSPACE = '/repo/project'
 
@@ -481,16 +482,14 @@ describe('WorkspacePanel – commits_ahead badge', () => {
     await renderWithCommitsSubtab(1)
 
     const badge = await screen.findByText('1↑')
-    await userEvent.hover(badge)
-    expect((await screen.findByRole('tooltip')).textContent).toBe('1 local commit ahead of origin')
+    expect((await hoverForTooltip(() => userEvent.hover(badge))).textContent).toBe('1 local commit ahead of origin')
   })
 
   it('badge title uses plural "commits" for count > 1', async () => {
     await renderWithCommitsSubtab(5)
 
     const badge = await screen.findByText('5↑')
-    await userEvent.hover(badge)
-    expect((await screen.findByRole('tooltip')).textContent).toBe('5 local commits ahead of origin')
+    expect((await hoverForTooltip(() => userEvent.hover(badge))).textContent).toBe('5 local commits ahead of origin')
   })
 
   it('shows both ahead and behind badges when the branch diverged from origin', async () => {
@@ -506,7 +505,6 @@ describe('WorkspacePanel – commits_ahead badge', () => {
     await renderWithCommitsSubtab(0, 1)
 
     const badge = await screen.findByText('1↓')
-    await userEvent.hover(badge)
-    expect((await screen.findByRole('tooltip')).textContent).toBe('1 commit behind origin')
+    expect((await hoverForTooltip(() => userEvent.hover(badge))).textContent).toBe('1 commit behind origin')
   })
 })

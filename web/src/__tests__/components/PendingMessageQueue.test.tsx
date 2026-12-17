@@ -8,6 +8,7 @@ import { useToastStore } from '@/stores/useToastStore'
 import { OPEN_SESSION_EVENT } from '@/utils/workspace-messages'
 import { runOf } from '@/stores/useAgentStore/run-state'
 import { NO_FAILURES, failureOf } from '@/stores/useAgentStore/failure-state'
+import { hoverForTooltip } from '@/__tests__/helpers/tooltip'
 
 mock.module('@/hooks/use-mobile', () => ({ useIsMobile: () => false }))
 const { Composer } = await import('@/components/composer/Composer')
@@ -408,9 +409,7 @@ describe('PendingMessageQueue', () => {
       render(<PendingMessageQueue />)
       const remove = screen.getByRole('button', { name: 'Remove queued message' })
       expect(remove.hasAttribute('title')).toBe(false)
-      await user.hover(remove)
-
-      expect((await screen.findByRole('tooltip')).textContent).toBe('Remove queued message')
+      expect((await hoverForTooltip(() => user.hover(remove))).textContent).toBe('Remove queued message')
     })
   })
 

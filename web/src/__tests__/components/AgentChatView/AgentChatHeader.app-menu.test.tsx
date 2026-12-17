@@ -23,6 +23,7 @@ mock.module('@tauri-apps/api/core', () => ({ invoke }))
 
 import { AgentChatHeader } from '@/components/AgentChatView/AgentChatHeader'
 import { headerProps } from '@/__tests__/helpers/chatview/header-props'
+import { hoverForTooltip } from '@/__tests__/helpers/tooltip'
 
 beforeEach(() => {
   platform = { isTauri: true, os: 'windows' }
@@ -81,8 +82,7 @@ describe('AgentChatHeader application menu', () => {
     const button = screen.getByRole('button', { name: 'Application menu' })
     expect([button.dataset.slot, button.dataset.variant]).toEqual(['button', 'quiet'])
 
-    fireEvent.mouseEnter(button.parentElement!)
-    expect(await screen.findByRole('tooltip')).toHaveTextContent(/^Application menu \(Alt\)$/)
+    expect(await hoverForTooltip(() => fireEvent.mouseEnter(button.parentElement!))).toHaveTextContent(/^Application menu \(Alt\)$/)
   })
 
   it('pops the application menu up at the buttons bottom-left when clicked', async () => {

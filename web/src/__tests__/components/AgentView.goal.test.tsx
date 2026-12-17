@@ -14,6 +14,7 @@ import { composerHistoryPrompts } from '@/components/AgentChatView/helpers'
 import { useAgentStore } from '@/stores/useAgentStore'
 import { useDisplayPrefsStore } from '@/stores/useDisplayPrefsStore'
 import type { ContentBlock } from '@/api/types'
+import { hoverForTooltip } from '@/__tests__/helpers/tooltip'
 
 beforeEach(() => {
   useAgentStore.setState({ sessionId: 'session-1' })
@@ -71,9 +72,7 @@ describe('AgentView — goal markers', () => {
     const user = userEvent.setup()
     render(<AgentView blocks={[...BLOCKS, REJECTED]} currentBlocks={[]} isWorking={false} />)
 
-    await user.hover(screen.getByRole('button', { name: /turn 3\/50/ }))
-
-    const tip = await screen.findByRole('tooltip', undefined, { timeout: 2000 })
+    const tip = await hoverForTooltip(() => user.hover(screen.getByRole('button', { name: /turn 3\/50/ })))
     expect(tip.textContent).toBe('No bun test run after the last patch is shown.')
   })
 

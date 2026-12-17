@@ -7,6 +7,7 @@ import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { RevertNotice } from '@/components/RevertNotice'
 import { TRANSCRIPT_CARD } from '@/components/ui/panel-tokens'
+import { hoverForTooltip } from '@/__tests__/helpers/tooltip'
 
 afterEach(cleanup)
 
@@ -87,9 +88,8 @@ describe('RevertNotice', () => {
     const user = userEvent.setup()
     render(<RevertNotice count={2} onRedo={() => {}} onRedoAll={() => {}} />)
 
-    await user.hover(screen.getByRole('button', { name: 'Redo' }))
-
-    expect((await screen.findByRole('tooltip')).textContent).toContain('last message you undid, with its file changes')
+    const tip = await hoverForTooltip(() => user.hover(screen.getByRole('button', { name: 'Redo' })))
+    expect(tip.textContent).toContain('last message you undid, with its file changes')
   })
 
   it('after Undo messages, says the files were not changed and Redo claims no file changes', async () => {
@@ -97,9 +97,8 @@ describe('RevertNotice', () => {
     render(<RevertNotice count={1} keptFiles onRedo={() => {}} />)
     expect(screen.getByText('Undid the last message. Files were not changed. Redo brings it back; sending a new message discards it.')).toBeTruthy()
 
-    await user.hover(screen.getByRole('button', { name: 'Redo' }))
-
-    expect((await screen.findByRole('tooltip')).textContent).toBe('Redo the last message you undid')
+    const tip = await hoverForTooltip(() => user.hover(screen.getByRole('button', { name: 'Redo' })))
+    expect(tip.textContent).toBe('Redo the last message you undid')
   })
 
   it('shows the undone messages on request, under the row of actions', async () => {

@@ -7,7 +7,6 @@
  */
 import type { MouseEventHandler } from 'react'
 import { CloseButton } from '@/components/ui/close-button'
-import { useShortcutLabel } from '@/lib/keyboard/hooks'
 import { DOCK_TAB_CLOSE_CLASS } from './dock-tab-styles'
 
 export function DockTabCloseButton({ title, active, onClick }: {
@@ -17,12 +16,12 @@ export function DockTabCloseButton({ title, active, onClick }: {
   active: boolean
   onClick: MouseEventHandler<HTMLButtonElement>
 }) {
-  const shortcut = useShortcutLabel()
   return (
     <CloseButton
       size="icon-xs"
       label={`Close ${title}`}
-      tooltip={active ? `Close tab (${shortcut('closeTab')})` : 'Close tab'}
+      tooltip="Close tab"
+      shortcut={active ? 'closeTab' : undefined}
       data-dock-tab-close=""
       className={DOCK_TAB_CLOSE_CLASS}
       onClick={onClick}

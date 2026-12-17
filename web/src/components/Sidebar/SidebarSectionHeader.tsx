@@ -4,7 +4,6 @@ import { IconButton } from '@/components/ui/icon-button'
 import type { WorkspaceGroup } from '@/api/types'
 import { SIDEBAR_GROUP_BY, useSidebarViewStore, type SidebarGroupBy } from '@/stores/useSidebarViewStore'
 import { SegmentedControl } from '@/components/ui/segmented-control'
-import { useShortcutLabel } from '@/lib/keyboard/hooks'
 import { SidebarViewMenu } from './SidebarViewMenu'
 import { SidebarHeading } from './SidebarHeading'
 
@@ -55,8 +54,6 @@ export function SidebarSectionHeader({
   const [viewMenuAt, setViewMenuAt] = useState<{ x: number; y: number } | null>(null)
   const project = groupBy === 'project'
   const setGroupBy = useSidebarViewStore((s) => s.setGroupBy)
-  const shortcut = useShortcutLabel()
-
   if (page && empty) return null
   return (
     <div data-list-header="" className={`sticky top-0 z-10 shrink-0 bg-(--bg-page) ${hold ? 'invisible' : ''}`}>
@@ -76,7 +73,7 @@ export function SidebarSectionHeader({
           {!page && (searchOpen || !searchInHeader) && (
             <IconButton
               label="Search sessions"
-              tooltip={`Search sessions (${shortcut('searchSessions')})`}
+              shortcut="searchSessions"
               pressed={searchOpen}
               ref={searchButtonRef}
               onClick={onToggleSearch}

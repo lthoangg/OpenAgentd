@@ -37,7 +37,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { CONTEXT_MENU_ITEM_CLASS, ContextMenu, ContextMenuSeparator } from '@/components/ui/menu/context-menu'
 import { TerminalTabButton } from '../Terminal/TerminalTabButton'
 import type { OS } from '@/hooks/use-platform'
-import { DOCK_TAB_SHORTCUTS } from '@/lib/app-shortcuts'
+import { DOCK_TAB_SHORTCUTS, type AppShortcutName } from '@/lib/app-shortcuts'
 import { useShortcutLabel } from '@/lib/keyboard/hooks'
 import { isMenuKey, menuPointFor } from '@/lib/focus/item-keys'
 import { matchChord } from '@/lib/keyboard/chord'
@@ -160,10 +160,10 @@ export interface DockTabBarProps {
 }
 
 /** An icon action at the strip's end; one that opens a menu says whether it is showing. */
-function ActionButton({ label, tooltip, onClick, children, expanded, ...data }: {
+function ActionButton({ label, shortcut, onClick, children, expanded, ...data }: {
   label: string
-  /** The tooltip's words when they add to the name (its key). */
-  tooltip?: string
+  /** The app shortcut that does the same; the tooltip names it. */
+  shortcut?: AppShortcutName
   onClick?: (event: React.MouseEvent<HTMLButtonElement>) => void
   children: React.ReactNode
   /** Set on a button that opens a menu: whether it is showing. */
@@ -172,7 +172,7 @@ function ActionButton({ label, tooltip, onClick, children, expanded, ...data }: 
   return (
     <IconButton
       label={label}
-      tooltip={tooltip}
+      shortcut={shortcut}
       onClick={onClick}
       aria-haspopup={expanded === undefined ? undefined : 'menu'}
       aria-expanded={expanded}
@@ -532,7 +532,7 @@ export function DockTabBar({
         {openItems.length > 0 && (
           <ActionButton
             label="Open in canvas"
-            tooltip={`Open in canvas (${shortcut('newTab')})`}
+            shortcut="newTab"
             data-dock-add=""
             expanded={openMenuAt !== null}
             onClick={(event) => sendMenu({ type: 'openAdd', at: menuPointBelow(event.currentTarget) })}
@@ -542,7 +542,8 @@ export function DockTabBar({
         )}
         {!mobile && maximized !== null && (
           <ActionButton
-            label={`${maximized ? 'Restore' : 'Maximize'} canvas (${shortcut('maximizeDock')})`}
+            label={`${maximized ? 'Restore' : 'Maximize'} canvas`}
+            shortcut="maximizeDock"
             onClick={onToggleMaximized}
           >
             {maximized
@@ -551,7 +552,7 @@ export function DockTabBar({
           </ActionButton>
         )}
         {covering && onHideCanvas && (
-          <ActionButton label={`Hide canvas (${shortcut('workspaceFiles')})`} onClick={onHideCanvas}>
+          <ActionButton label="Hide canvas" shortcut="workspaceFiles" onClick={onHideCanvas}>
             <PanelRight size={STRIP_ICON} aria-hidden="true" />
           </ActionButton>
         )}

@@ -50,6 +50,7 @@ view; find code paths in the source when you need them.
 | [Reply actions](reply-actions.md) | `reply-actions` | A held reply opens no app sheet; a sheet a finger opens leaves no focus ring |
 | [Getting started](getting-started.md) | `getting-started` | With no default model the setup card connects the local model and the You're set card follows, with its tips and Done; the palette's Getting started brings it back |
 | [Keyboard shortcuts sheet](keyboard-sheet.md) | `keyboard-sheet` | ⌘/ grouped App, Chat, Canvas, Moving around, Terminal; ⌘J under Moving around |
+| [Shortcut hints on buttons](shortcut-hints.md) | `shortcut-hints` | Hovering a button with a key shows "Name (⌘X)" for the platform (canvas toggle, Send, sidebar buttons); a phone shows none |
 | [Seen on a screen](notify-seen.md) | `notify-seen`, `read-elsewhere` | A session on screen is reported seen when it opens and when its turn's notification arrives; a read on another device clears the Done mark everywhere |
 | [Session activity](session-activity.md) | `session-activity` | A session that waits on a background command after its final answer keeps its spinner, and is Done only after the command's report turn |
 | [Dashboard](dashboard.md) | `dashboard` | The Dashboard row opens the map of running sessions: each card says what it does now, two sessions on main share a pill, a pill filters to its branch, a card opens its session |

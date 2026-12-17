@@ -176,7 +176,11 @@ export const LAZY_SURFACES = ['SettingsModal', 'TelemetryOverlay', 'settings.plu
 // the parser that applies those kept shortcuts at startup, so the limits rose.
 // Long Dropdown menus scrolling inside the visible screen added 0.3 kB raw
 // (2.0144 MB): every Dropdown is drawn by startup code, so eagerBytes rose.
-export const LIMITS = { eagerBytes: 2_014_500, eagerGzipBytes: 680_700, largestChunkBytes: 1_014_500 }
+// Shortcut hints on buttons added 1.8 kB raw / 0.75 kB gzip (2.0163 MB /
+// 681.4 kB): `withShortcut`, `aria-keyshortcuts` parsing, `useShortcutHint`
+// and the `IconButton` / `CloseButton` props run on the first screen's
+// buttons, so the limits rose by that much.
+export const LIMITS = { eagerBytes: 2_016_300, eagerGzipBytes: 681_500, largestChunkBytes: 1_014_500 }
 
 /** Each lazy surface must have a chunk of its own, outside the startup path. */
 export function lazySurfaceFailures(directory, names = LAZY_SURFACES) {

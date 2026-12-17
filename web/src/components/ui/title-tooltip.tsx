@@ -14,11 +14,19 @@
  * tech: an ``aria-label`` when the title was its only name (an icon-only
  * button), otherwise an ``aria-description``. Touch shows nothing, like the
  * OS.
+ *
+ * A button that names its key in ``aria-keyshortcuts`` gets the key in its
+ * hint, "Name (⌘X)", spelled for the platform: its title, or its name when
+ * it has no title. One that draws its own <Tooltip> (``aria-describedby``
+ * on it or its trigger) is left to that tooltip, and menu rows show their
+ * key at the row's end instead.
  */
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
+import { getPlatform } from '@/hooks/use-platform'
 import { useIsMobile } from '@/hooks/use-mobile'
+import { formatChord, parseAriaKeys } from '@/lib/keyboard/chord'
 import { cn } from '@/lib/utils'
 import {
   OPEN_DELAY_MS,
@@ -27,12 +35,17 @@ import {
   isTooltipWarm,
   noteTooltipClosed,
   noteTooltipOpened,
+  withShortcut,
 } from '@/components/ui/tooltip'
 
 const VIEWPORT_MARGIN = 8
 const SIDE_OFFSET = 8
 const HELD = 'data-oa-title'
 const ADDED_ARIA = 'data-oa-title-aria'
+/** Buttons whose ``aria-keyshortcuts`` earns a hint when nothing else draws one. */
+const KEYED = ['button', '[role="button"]', 'a[href]']
+  .map((s) => `${s}[aria-keyshortcuts]:not([aria-describedby]):not([role^="menuitem"]):not([role="option"])`)
+  .join(', ')
 
 /** Take the title off ``el`` (keeping its meaning for assistive tech). */
 function holdTitle(el: Element): string | null {
@@ -70,7 +83,27 @@ function releaseTitle(el: Element): void {
 
 function titledAncestor(target: EventTarget | null): Element | null {
   if (!(target instanceof Element)) return null
-  return target.closest(`[title]:not(iframe), [${HELD}]`)
+  const el = target.closest(`[title]:not(iframe), [${HELD}], ${KEYED}`)
+  // A <Tooltip> trigger wraps its button in a span that carries the link.
+  if (el && !el.hasAttribute('title') && !el.hasAttribute(HELD) && el.parentElement?.hasAttribute('aria-describedby')) return null
+  return el
+}
+
+/** The key ``el`` names for the hint (``⌘X``), or ``null``. */
+function keyLabel(el: Element): string | null {
+  if (!el.matches(KEYED) || el.parentElement?.hasAttribute('aria-describedby')) return null
+  const os = getPlatform().os
+  const chord = parseAriaKeys(el.getAttribute('aria-keyshortcuts'), os)
+  return chord && formatChord(chord, os)
+}
+
+/** What the hint says: the title (or the name), then the key once. */
+function hintFor(el: Element, title: string | null): string | null {
+  const keys = keyLabel(el)
+  if (title?.trim()) return keys && !title.includes(keys) ? withShortcut(title, keys) : title
+  if (!keys) return null
+  const name = el.getAttribute('aria-label') ?? el.textContent?.trim()
+  return name ? withShortcut(name, keys) : null
 }
 
 export function TitleTooltipLayer() {
@@ -107,7 +140,7 @@ export function TitleTooltipLayer() {
     const enter = (el: Element, immediate: boolean) => {
       if (el === currentRef.current) return
       if (currentRef.current) leave(currentRef.current)
-      const text = holdTitle(el)
+      const text = hintFor(el, holdTitle(el))
       currentRef.current = el
       if (!text?.trim()) return
       if (immediate || isTooltipWarm()) open(el, text)

@@ -16,7 +16,7 @@
  */
 import type { OS } from '@/hooks/use-platform'
 import { dispatchShortcutKey, formatShortcut, isPrimaryModifierOS } from '@/lib/keyboard-shortcut'
-import type { KeyChord } from '@/lib/keyboard/chord'
+import { ariaChord, type KeyChord } from '@/lib/keyboard/chord'
 
 export interface AppShortcut {
   key: string
@@ -225,6 +225,12 @@ export function appShortcutChords(): readonly KeyChord[] {
 export function shortcutLabel(shortcut: AppShortcut, os: OS): string {
   if (shortcut.unbound) return ''
   return formatShortcut(shortcut.key, os, { shift: shortcut.shift, alt: shortcut.alt, ctrl: shortcut.ctrl })
+}
+
+/** The ``aria-keyshortcuts`` value, e.g. ``Meta+Shift+D`` or ``Control+Shift+D``; ``undefined`` when unbound. */
+export function ariaShortcut(shortcut: AppShortcut, os: OS): string | undefined {
+  if (shortcut.unbound) return undefined
+  return ariaChord(chordOf(shortcut), os)
 }
 
 /** Fire the shortcut as a synthetic key press (palette items, native menus). */

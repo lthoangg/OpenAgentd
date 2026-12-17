@@ -9,7 +9,6 @@ import type { HTMLAttributes } from 'react'
 
 import { IconButton } from '@/components/ui/icon-button'
 import { usePlatform } from '@/hooks/use-platform'
-import { useShortcutLabel } from '@/lib/keyboard/hooks'
 import { cn } from '@/lib/utils'
 
 /** Hide sidebar, Search and New chat: the sidebar header's buttons, and the chat header's while the sidebar is hidden. */
@@ -21,7 +20,6 @@ export function SidebarButtons({ hideLabel = 'Hide sidebar', onToggleSidebar, on
   /** Chats waiting on you: a count on the sidebar button (while the sidebar is hidden). */
   needsYouCount?: number
 }) {
-  const shortcut = useShortcutLabel()
   const waiting = needsYouCount > 0 ? `${needsYouCount} ${needsYouCount === 1 ? 'session needs' : 'sessions need'} you` : undefined
   return (
     <>
@@ -30,7 +28,8 @@ export function SidebarButtons({ hideLabel = 'Hide sidebar', onToggleSidebar, on
           size="md"
           label={hideLabel}
           aria-description={waiting}
-          tooltip={`${hideLabel} (${shortcut('sidebar')})${waiting ? `. ${waiting}` : ''}`}
+          shortcut="sidebar"
+          tooltipNote={waiting}
           onClick={onToggleSidebar}
         >
           <PanelLeft aria-hidden="true" />
@@ -45,10 +44,10 @@ export function SidebarButtons({ hideLabel = 'Hide sidebar', onToggleSidebar, on
           </span>
         )}
       </span>
-      <IconButton size="md" label="Search" tooltip={`Search (${shortcut('commandPalette')})`} onClick={onSearch}>
+      <IconButton size="md" label="Search" shortcut="commandPalette" onClick={onSearch}>
         <Search aria-hidden="true" />
       </IconButton>
-      <IconButton size="md" label="New session" tooltip={`New session (${shortcut('newSession')})`} onClick={onNewChat}>
+      <IconButton size="md" label="New session" shortcut="newSession" onClick={onNewChat}>
         <SquarePen aria-hidden="true" />
       </IconButton>
     </>
